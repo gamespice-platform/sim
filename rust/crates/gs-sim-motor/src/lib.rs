@@ -15,6 +15,7 @@ pub mod flat;
 pub mod full;
 pub mod ladder;
 pub mod memo;
+pub mod mirror_world;
 pub mod net_pack;
 pub mod net_pull_batch;
 pub mod site;
