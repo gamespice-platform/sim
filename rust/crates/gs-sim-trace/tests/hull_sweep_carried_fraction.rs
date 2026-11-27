@@ -67,7 +67,7 @@ fn cast_hits_shape_godot_hits() {
         None,
         "dm-ig: alone, Godot misses too"
     );
-    for carried in [0.7558594, 0.76171875] {
+    for carried in [387.0 / 512.0, 390.0 / 512.0] {
         assert_eq!(
             run(&hull, from, motion, carried),
             Some((0.16796875, 0.17382813)),
