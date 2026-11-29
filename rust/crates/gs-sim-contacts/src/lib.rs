@@ -12,6 +12,7 @@
 //! [`resident`] keeps the table from tick to tick and works out again only the rows that changed.
 
 pub mod resident;
+pub mod setup;
 pub mod world;
 
 /// Head values before the state columns.

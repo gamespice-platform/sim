@@ -5,13 +5,22 @@
 //! [method fill_table] writes no object at all, only packed columns for gs-bot's `GSBotContactTable`.
 //! [method fill_arms] writes the weapon in hand (`weapon_class`, `magazine`) from interned classes.
 //! [method fill_resident] keeps that table from tick to tick and works out only the rows whose
-//! record changed.
+//! record changed; [method fill_resident_parts] takes the records as each player's head row and
+//! its state's own column array, so the script copies no state, and only the changed rows' cells
+//! of the getters' columns are written.
+//! [method setup_views] is the batched view half of FC's per-bot `think_setup`: the bots' own
+//! table rows written onto their contacts, last tick's recoil correction on the view, and the
+//! teleport test (`gs_sim_contacts::setup`).
 //! [method world_rows] reads the think tiers' rows and the near grid's cells off the filled table.
 
 use godot::prelude::*;
 use gs_sim_contacts::resident::{Columns, Resident};
+use gs_sim_contacts::setup::teleported;
 use gs_sim_contacts::world::{Near, Table, TierRows, near_cells, tier_rows};
-use gs_sim_contacts::{Arms, ROW_FLOATS, STABLE, STRIDE, Stable, contact, lift};
+use gs_sim_contacts::{
+    Arms, HEAD, ROW_AIR_JUMP, ROW_ALIVE, ROW_FLOATS, ROW_GROUNDED, ROW_SLIDING, ROW_WALL_RUNNING,
+    STABLE, STRIDE, Stable, contact, lift,
+};
 
 /// The contact fields written, in [`GSSimBotContacts::fill`]'s order.
 const FIELDS: [&str; 13] = [
@@ -70,6 +79,10 @@ pub struct GSSimBotContacts {
     near: Near,
     /// The table [method fill_resident] keeps; forgotten by every other fill.
     resident: Resident,
+    /// [method fill_resident_parts]' records, put together again each call without a new buffer.
+    scratch: Vec<f64>,
+    /// `GSBotContactTable._synced`, named once.
+    synced_name: Option<StringName>,
 }
 
 #[godot_api]
@@ -149,22 +162,142 @@ impl GSSimBotContacts {
         aim: f64,
         launch_enabled: bool,
     ) -> i64 {
-        self.kept.clear();
-        let had = self.positions.len();
-        let Some(wrote) = self
-            .resident
-            .update(records.as_slice(), eye, aim, launch_enabled)
-        else {
-            return -1;
-        };
-        // Every other fill forgets the kept rows, so an update that wrote none and kept the count
-        // leaves the getters' columns as they are.
-        if wrote > 0 || had != self.resident.columns().len() {
-            let resident = std::mem::take(&mut self.resident);
-            self.take_columns(resident.columns());
-            self.resident = resident;
+        self.update_resident(records.as_slice(), eye, aim, launch_enabled)
+    }
+
+    /// [method fill_resident] on records given in parts: [param heads] holds each player's head
+    /// ([method stride] less its state columns), and [param states] each player's state columns
+    /// as their own array (`GSFpsState.columns()` itself, so the script copies nothing). The same
+    /// table, to the bit, as [method fill_resident] on the records joined; -1, with nothing kept,
+    /// when the parts are not whole.
+    #[func]
+    fn fill_resident_parts(
+        &mut self,
+        heads: PackedFloat64Array,
+        states: VarArray,
+        eye: f64,
+        aim: f64,
+        launch_enabled: bool,
+    ) -> i64 {
+        let n = states.len();
+        let h = heads.as_slice();
+        let mut scratch = std::mem::take(&mut self.scratch);
+        scratch.clear();
+        let mut whole = h.len() == n * HEAD;
+        for i in 0..n {
+            if !whole {
+                break;
+            }
+            let Ok(cols) = states.at(i).try_to::<PackedFloat64Array>() else {
+                whole = false;
+                break;
+            };
+            whole = cols.len() == STRIDE - HEAD;
+            scratch.extend_from_slice(&h[i * HEAD..(i + 1) * HEAD]);
+            scratch.extend_from_slice(cols.as_slice());
         }
-        wrote as i64
+        let wrote = if whole {
+            self.update_resident(&scratch, eye, aim, launch_enabled)
+        } else {
+            self.kept.clear();
+            self.resident.forget();
+            -1
+        };
+        self.scratch = scratch;
+        wrote
+    }
+
+    /// The batched view half of FC's per-bot `think_setup`, for the bots at [param rows] of the
+    /// table [method fill_table] or [method fill_resident] filled and [param table] (gs-bot's
+    /// `GSBotContactTable`) took: each row's contact in [param views] gets its fields from the
+    /// row as the table's own view write gives them (once a tick: the table's `_synced` is
+    /// marked), then, where [param turn] (three per bot: 1 or 0, yaw, pitch) says so, the view
+    /// the bot meant. Per bot, 1 when it moved further than [param jump] since [param last]
+    /// (`Vector3.INF`: no last think; see `gs_sim_contacts::setup::teleported`), else 0. Empty,
+    /// with no contact written, when the arrays do not match, a row is out of the table or the
+    /// table has no `_synced`.
+    #[func]
+    fn setup_views(
+        &mut self,
+        mut table: Gd<Object>,
+        views: VarArray,
+        rows: PackedInt32Array,
+        turn: PackedFloat64Array,
+        last: PackedVector3Array,
+        jump: f64,
+    ) -> PackedByteArray {
+        let n = rows.len();
+        let size = self.positions.len();
+        let rows = rows.as_slice();
+        if turn.len() != n * 3
+            || last.len() != n
+            || views.len() != size
+            || self.floats.len() != size * ROW_FLOATS
+            || rows.iter().any(|&r| r < 0 || r as usize >= size)
+        {
+            return PackedByteArray::new();
+        }
+        let name = self
+            .synced_name
+            .get_or_insert_with(|| StringName::from("_synced"))
+            .clone();
+        let Ok(mut synced) = table.get(&name).try_to::<PackedByteArray>() else {
+            return PackedByteArray::new();
+        };
+        if synced.len() != size {
+            return PackedByteArray::new();
+        }
+        if self.names.is_empty() {
+            self.names = FIELDS.iter().map(|f| StringName::from(*f)).collect();
+        }
+        let mut objs = Vec::with_capacity(n);
+        for &r in rows {
+            let Ok(obj) = views.at(r as usize).try_to::<Gd<Object>>() else {
+                return PackedByteArray::new();
+            };
+            objs.push(obj);
+        }
+        let turn = turn.as_slice();
+        let last = last.as_slice();
+        let mut out = PackedByteArray::new();
+        out.resize(n);
+        let marks = synced.as_mut_slice();
+        let flags = self.flags.as_slice();
+        let floats = self.floats.as_slice();
+        let teams = self.teams.as_slice();
+        let positions = self.positions.as_slice();
+        let velocities = self.velocities.as_slice();
+        let k = &self.names;
+        let hops = out.as_mut_slice();
+        for (j, (&r, obj)) in rows.iter().zip(objs.iter_mut()).enumerate() {
+            let i = r as usize;
+            if marks[i] == 0 {
+                // GSBotContactTable._write_view's order.
+                let f = i * ROW_FLOATS;
+                let bits = flags[i];
+                obj.set(&k[0], &floats[f].to_variant());
+                obj.set(&k[1], &floats[f + 1].to_variant());
+                obj.set(&k[2], &(bits & ROW_ALIVE != 0).to_variant());
+                obj.set(&k[3], &teams[i].to_variant());
+                obj.set(&k[4], &positions[i].to_variant());
+                obj.set(&k[5], &velocities[i].to_variant());
+                obj.set(&k[6], &floats[f + 2].to_variant());
+                obj.set(&k[7], &floats[f + 3].to_variant());
+                obj.set(&k[8], &(bits & ROW_GROUNDED != 0).to_variant());
+                obj.set(&k[9], &(bits & ROW_SLIDING != 0).to_variant());
+                obj.set(&k[10], &(bits & ROW_WALL_RUNNING != 0).to_variant());
+                obj.set(&k[11], &(bits & ROW_AIR_JUMP != 0).to_variant());
+                obj.set(&k[12], &floats[f + 4].to_variant());
+                marks[i] = 1;
+            }
+            if turn[j * 3] != 0.0 {
+                obj.set(&k[6], &turn[j * 3 + 1].to_variant());
+                obj.set(&k[7], &turn[j * 3 + 2].to_variant());
+            }
+            hops[j] = u8::from(teleported(arr3(&positions[i]), arr3(&last[j]), jump));
+        }
+        table.set(&name, &synced.to_variant());
+        out
     }
 
     /// [method fill_resident]'s rows kept as they were and rows worked out, over every call.
@@ -401,6 +534,55 @@ impl GSSimBotContacts {
 }
 
 impl GSSimBotContacts {
+    /// [method fill_resident] on joined records: the resident table brought to them, and only the
+    /// rows it worked out written into the getters' columns (all of them when the row count moved).
+    fn update_resident(
+        &mut self,
+        records: &[f64],
+        eye: f64,
+        aim: f64,
+        launch_enabled: bool,
+    ) -> i64 {
+        self.kept.clear();
+        let had = self.positions.len();
+        let Some(wrote) = self.resident.update(records, eye, aim, launch_enabled) else {
+            return -1;
+        };
+        // Every other fill forgets the kept rows, so an update that wrote none and kept the count
+        // leaves the getters' columns as they are.
+        let resident = std::mem::take(&mut self.resident);
+        if had != resident.columns().len() {
+            self.take_columns(resident.columns());
+        } else if wrote > 0 {
+            self.take_rows(resident.columns(), resident.written_rows());
+        }
+        self.resident = resident;
+        wrote as i64
+    }
+
+    /// Writes `rows` of `cols` into the packed getters, which hold `cols`' row count.
+    fn take_rows(&mut self, cols: &Columns, rows: &[usize]) {
+        let points = self.points.as_mut_slice();
+        let eyes = self.eyes.as_mut_slice();
+        let positions = self.positions.as_mut_slice();
+        let velocities = self.velocities.as_mut_slice();
+        let teams = self.teams.as_mut_slice();
+        let alive = self.alive.as_mut_slice();
+        let floats = self.floats.as_mut_slice();
+        let flags = self.flags.as_mut_slice();
+        for &i in rows {
+            points[i] = vec3(cols.points[i]);
+            eyes[i] = vec3(cols.eyes[i]);
+            positions[i] = vec3(cols.positions[i]);
+            velocities[i] = vec3(cols.velocities[i]);
+            teams[i] = cols.teams[i];
+            alive[i] = cols.alive[i];
+            floats[i * ROW_FLOATS..(i + 1) * ROW_FLOATS]
+                .copy_from_slice(&cols.floats[i * ROW_FLOATS..(i + 1) * ROW_FLOATS]);
+            flags[i] = cols.flags[i];
+        }
+    }
+
     /// Hands `cols` to the packed getters.
     fn take_columns(&mut self, cols: &Columns) {
         self.points = packed3(&cols.points);

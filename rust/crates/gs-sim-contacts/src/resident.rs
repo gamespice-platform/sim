@@ -89,6 +89,8 @@ pub struct Resident {
     pub reused: u64,
     /// Rows worked out again (changed, new, or after a [`Resident::forget`]), over every update.
     pub written: u64,
+    /// The rows the last update worked out, in order.
+    rows: Vec<usize>,
 }
 
 impl Resident {
@@ -97,9 +99,16 @@ impl Resident {
         &self.cols
     }
 
+    /// The rows the last [`Resident::update`] worked out (changed or new), in order; every other
+    /// row holds what it held before.
+    pub fn written_rows(&self) -> &[usize] {
+        &self.rows
+    }
+
     /// Drops the kept rows: the next update works every row out.
     pub fn forget(&mut self) {
         self.key = None;
+        self.rows.clear();
         self.records.clear();
         self.cols.truncate(0);
     }
@@ -114,6 +123,7 @@ impl Resident {
         aim: f64,
         launch_enabled: bool,
     ) -> Option<usize> {
+        self.rows.clear();
         if !records.len().is_multiple_of(STRIDE) {
             self.forget();
             return None;
@@ -140,6 +150,7 @@ impl Resident {
                 self.records.extend_from_slice(rec);
                 self.cols.push(&contact(rec, launch_enabled), eye, aim);
             }
+            self.rows.push(i);
             wrote += 1;
         }
         self.written += wrote as u64;
@@ -196,6 +207,7 @@ mod tests {
         // Moved.
         rows[2][HEAD] += 0.5;
         assert_eq!(check(&mut res, &rows, 1.6, 1.2, true), 1);
+        assert_eq!(res.written_rows(), &[2]);
         // Death, then respawn somewhere else.
         rows[3] = record(4, CONTROLLER | HEALTH);
         assert_eq!(check(&mut res, &rows, 1.6, 1.2, true), 1);
@@ -207,6 +219,7 @@ mod tests {
         // Leave in the middle: the rows after it move up.
         rows.remove(1);
         assert_eq!(check(&mut res, &rows, 1.6, 1.2, true), 4);
+        assert_eq!(res.written_rows(), &[1, 2, 3, 4]);
         // Leave at the end.
         rows.pop();
         assert_eq!(check(&mut res, &rows, 1.6, 1.2, true), 0);
@@ -233,6 +246,7 @@ mod tests {
         check(&mut res, &rows, 1.6, 1.2, true);
         assert_eq!(res.update(&[1.0, 2.0], 1.6, 1.2, true), None);
         assert!(res.columns().is_empty());
+        assert!(res.written_rows().is_empty());
         assert_eq!(check(&mut res, &rows, 1.6, 1.2, true), 3);
         res.forget();
         assert_eq!(check(&mut res, &rows, 1.6, 1.2, true), 3);
