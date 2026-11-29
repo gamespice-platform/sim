@@ -4,13 +4,14 @@
 //! [method fill_changed] writes the fields a player keeps from tick to tick only when they change;
 //! [method fill_table] writes no object at all, only packed columns for gs-bot's `GSBotContactTable`.
 //! [method fill_arms] writes the weapon in hand (`weapon_class`, `magazine`) from interned classes.
+//! [method fill_resident] keeps that table from tick to tick and works out only the rows whose
+//! record changed.
 //! [method world_rows] reads the think tiers' rows and the near grid's cells off the filled table.
 
 use godot::prelude::*;
+use gs_sim_contacts::resident::{Columns, Resident};
 use gs_sim_contacts::world::{Near, Table, TierRows, near_cells, tier_rows};
-use gs_sim_contacts::{
-    Arms, ROW_FLOATS, STABLE, STRIDE, Stable, contact, lift, row_flags, row_floats,
-};
+use gs_sim_contacts::{Arms, ROW_FLOATS, STABLE, STRIDE, Stable, contact, lift};
 
 /// The contact fields written, in [`GSSimBotContacts::fill`]'s order.
 const FIELDS: [&str; 13] = [
@@ -67,6 +68,8 @@ pub struct GSSimBotContacts {
     /// The last [method world_rows]' tier rows and near cells.
     tiers: TierRows,
     near: Near,
+    /// The table [method fill_resident] keeps; forgotten by every other fill.
+    resident: Resident,
 }
 
 #[godot_api]
@@ -124,40 +127,50 @@ impl GSSimBotContacts {
         aim: f64,
         launch_enabled: bool,
     ) -> bool {
-        let r = records.as_slice();
-        if !r.len().is_multiple_of(STRIDE) {
-            return false;
-        }
-        let n = r.len() / STRIDE;
         self.kept.clear();
-        let mut points = Vec::with_capacity(n);
-        let mut eyes = Vec::with_capacity(n);
-        let mut positions = Vec::with_capacity(n);
-        let mut velocities = Vec::with_capacity(n);
-        let mut teams = Vec::with_capacity(n);
-        let mut alive = Vec::with_capacity(n);
-        let mut floats = Vec::with_capacity(n * ROW_FLOATS);
-        let mut flags = Vec::with_capacity(n);
-        for rec in r.as_chunks::<STRIDE>().0 {
-            let c = contact(rec, launch_enabled);
-            points.push(vec3(lift(c.position, aim)));
-            eyes.push(vec3(lift(c.position, eye)));
-            positions.push(vec3(c.position));
-            velocities.push(vec3(c.velocity));
-            teams.push(c.team as i32);
-            alive.push(u8::from(c.alive));
-            floats.extend_from_slice(&row_floats(&c, eye, aim));
-            flags.push(row_flags(&c));
-        }
-        self.points = PackedVector3Array::from(points.as_slice());
-        self.eyes = PackedVector3Array::from(eyes.as_slice());
-        self.positions = PackedVector3Array::from(positions.as_slice());
-        self.velocities = PackedVector3Array::from(velocities.as_slice());
-        self.teams = PackedInt32Array::from(teams.as_slice());
-        self.alive = PackedByteArray::from(alive.as_slice());
-        self.floats = PackedFloat64Array::from(floats.as_slice());
-        self.flags = PackedInt32Array::from(flags.as_slice());
+        self.resident.forget();
+        let Some(cols) = Columns::of(records.as_slice(), eye, aim, launch_enabled) else {
+            return false;
+        };
+        self.take_columns(&cols);
         true
+    }
+
+    /// [method fill_table], kept from call to call: a row whose record is, to the bit, the one in
+    /// its place last call (with the same [param eye], [param aim] and [param launch_enabled])
+    /// keeps its values, and only the others are worked out again; the columns are [method
+    /// fill_table]'s on the same records, to the bit, whatever came before. Any other fill forgets
+    /// the kept rows. The rows worked out; -1, with nothing kept, when the records are not whole.
+    #[func]
+    fn fill_resident(
+        &mut self,
+        records: PackedFloat64Array,
+        eye: f64,
+        aim: f64,
+        launch_enabled: bool,
+    ) -> i64 {
+        self.kept.clear();
+        let had = self.positions.len();
+        let Some(wrote) = self
+            .resident
+            .update(records.as_slice(), eye, aim, launch_enabled)
+        else {
+            return -1;
+        };
+        // Every other fill forgets the kept rows, so an update that wrote none and kept the count
+        // leaves the getters' columns as they are.
+        if wrote > 0 || had != self.resident.columns().len() {
+            let resident = std::mem::take(&mut self.resident);
+            self.take_columns(resident.columns());
+            self.resident = resident;
+        }
+        wrote as i64
+    }
+
+    /// [method fill_resident]'s rows kept as they were and rows worked out, over every call.
+    #[func]
+    fn resident_counts(&self) -> PackedInt64Array {
+        PackedInt64Array::from(&[self.resident.reused as i64, self.resident.written as i64][..])
     }
 
     /// Floats per [method floats] row.
@@ -388,6 +401,18 @@ impl GSSimBotContacts {
 }
 
 impl GSSimBotContacts {
+    /// Hands `cols` to the packed getters.
+    fn take_columns(&mut self, cols: &Columns) {
+        self.points = packed3(&cols.points);
+        self.eyes = packed3(&cols.eyes);
+        self.positions = packed3(&cols.positions);
+        self.velocities = packed3(&cols.velocities);
+        self.teams = PackedInt32Array::from(cols.teams.as_slice());
+        self.alive = PackedByteArray::from(cols.alive.as_slice());
+        self.floats = PackedFloat64Array::from(cols.floats.as_slice());
+        self.flags = PackedInt32Array::from(cols.flags.as_slice());
+    }
+
     fn write(
         &mut self,
         contacts: &VarArray,
@@ -397,6 +422,7 @@ impl GSSimBotContacts {
         launch_enabled: bool,
         changed_only: bool,
     ) -> bool {
+        self.resident.forget();
         let n = contacts.len();
         let r = records.as_slice();
         if r.len() != n * STRIDE {
