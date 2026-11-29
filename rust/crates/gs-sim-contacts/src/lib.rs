@@ -9,8 +9,10 @@
 //! controller has only its position in the first three columns.
 //!
 //! [`world`] reads the think tiers' rows and the near grid's cells off the filled table;
-//! [`resident`] keeps the table from tick to tick and works out again only the rows that changed.
+//! [`resident`] keeps the table from tick to tick and works out again only the rows that changed;
+//! [`plan`] names the brain steps of a bot's setup that are not already done.
 
+pub mod plan;
 pub mod resident;
 pub mod setup;
 pub mod world;

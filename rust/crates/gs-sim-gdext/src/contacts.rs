@@ -10,10 +10,12 @@
 //! of the getters' columns are written.
 //! [method setup_views] is the batched view half of FC's per-bot `think_setup`: the bots' own
 //! table rows written onto their contacts, last tick's recoil correction on the view, and the
-//! teleport test (`gs_sim_contacts::setup`).
+//! teleport test (`gs_sim_contacts::setup`); [method setup_plan] its brain half, the steps not
+//! already done (`gs_sim_contacts::plan`).
 //! [method world_rows] reads the think tiers' rows and the near grid's cells off the filled table.
 
 use godot::prelude::*;
+use gs_sim_contacts::plan::{Keys, Plan};
 use gs_sim_contacts::resident::{Columns, Resident};
 use gs_sim_contacts::setup::teleported;
 use gs_sim_contacts::world::{Near, Table, TierRows, near_cells, tier_rows};
@@ -83,6 +85,10 @@ pub struct GSSimBotContacts {
     scratch: Vec<f64>,
     /// `GSBotContactTable._synced`, named once.
     synced_name: Option<StringName>,
+    /// What [method setup_plan] last asked of each bot.
+    plan: Plan,
+    /// [method setup_plan]'s teams, gathered each call without a new buffer.
+    plan_teams: Vec<i32>,
 }
 
 #[godot_api]
@@ -300,6 +306,51 @@ impl GSSimBotContacts {
         out
     }
 
+    /// The brain steps of FC's per-bot setup still to take, for the bots [param ids] at table
+    /// [param rows] (the last fill's), with input bits [param flags] (1: a brain or world not the
+    /// one last planned, 2: settings that sync every tick): per bot 1 to register its brain, 2 to
+    /// sync its settings, 4 to assign its role (on its row's team, above 0, while [param objective]
+    /// is on). [param epoch] is the world's, bumped whenever a brain or role may have gone, and
+    /// [param revision] the game settings'. Empty, with nothing remembered, when the arrays do not
+    /// match or a row is out of the table (`gs_sim_contacts::plan`).
+    #[func]
+    fn setup_plan(
+        &mut self,
+        ids: PackedInt32Array,
+        rows: PackedInt32Array,
+        flags: PackedByteArray,
+        epoch: i64,
+        revision: i64,
+        objective: bool,
+    ) -> PackedByteArray {
+        let n = ids.len();
+        let teams = self.teams.as_slice();
+        let rows = rows.as_slice();
+        if rows.len() != n || rows.iter().any(|&r| r < 0 || r as usize >= teams.len()) {
+            return PackedByteArray::new();
+        }
+        self.plan_teams.clear();
+        self.plan_teams
+            .extend(rows.iter().map(|&r| teams[r as usize]));
+        let mut out = PackedByteArray::new();
+        out.resize(n);
+        let keys = Keys {
+            epoch,
+            revision,
+            objective,
+        };
+        if !self.plan.step(
+            ids.as_slice(),
+            &self.plan_teams,
+            flags.as_slice(),
+            keys,
+            out.as_mut_slice(),
+        ) {
+            return PackedByteArray::new();
+        }
+        out
+    }
+
     /// [method fill_resident]'s rows kept as they were and rows worked out, over every call.
     #[func]
     fn resident_counts(&self) -> PackedInt64Array {
@@ -404,10 +455,12 @@ impl GSSimBotContacts {
         true
     }
 
-    /// Drops what [method fill_changed] remembers writing, so its next call writes every field.
+    /// Drops what [method fill_changed] remembers writing and what [method setup_plan] asked, so
+    /// their next calls write every field and ask every step.
     #[func]
     fn forget(&mut self) {
         self.kept.clear();
+        self.plan.forget();
     }
 
     /// The last [method fill]'s aim points (`position + UP * aim`).
