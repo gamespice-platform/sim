@@ -60,7 +60,7 @@ godot = { version = "0.5.5", features = ["experimental-threads"] }
 rayon = "1.12"
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "volumes", "unlag", "events", "coast"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -106,6 +106,7 @@ figure = ["dep:gs-sim-figure", "dep:gs-sim-math"]
 navjoin = ["dep:gs-sim-navjoin"]
 navbuild = ["dep:gs-sim-navbuild"]
 npc_ai_senses = ["dep:gs-sim-npcai", "dep:gs-sim-math"]
+npc_ai_avoid = ["dep:gs-sim-npcai"]
 unlag = ["dep:gs-sim-unlag"]
 # A web side module (wasm32-unknown-emscripten, nightly, -Zbuild-std); see docs/web.md.
 web = ["godot/api-custom", "godot/experimental-wasm", "godot/lazy-function-tables"]

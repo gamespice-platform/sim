@@ -44,6 +44,7 @@ const MODULES := {
 	&"navjoin": &"GSSimNavJoin",
 	&"navbuild": &"GSSimNavBuild",
 	&"npc_ai_senses": &"GSSimNpcAiSenses",
+	&"npc_ai_avoid": &"GSSimNpcAiAvoid",
 	&"figure": &"GSSimLegs",
 	&"net_pack": &"GSSimFpsNetPack",
 	&"weapon_net": &"GSSimFpsWeaponNet",

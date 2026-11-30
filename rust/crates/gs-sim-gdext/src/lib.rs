@@ -69,6 +69,8 @@ mod net_pack;
 mod net_pull_batch;
 #[cfg(feature = "net_core")]
 mod net_rest;
+#[cfg(feature = "npc_ai_avoid")]
+mod npc_ai_avoid;
 #[cfg(feature = "npc_ai_senses")]
 mod npc_ai_senses;
 #[cfg(feature = "zombie")]
