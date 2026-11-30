@@ -123,10 +123,10 @@ mod tests {
     /// The script's records: id to last_active_tick, written straight by every note.
     fn script_note(rec: &mut BTreeMap<i64, i64>, ids: &[i64], rows: &[i32], tick: i64) {
         for (&id, &row) in ids.iter().zip(rows) {
-            if row != -1 {
-                if let Some(v) = rec.get_mut(&id) {
-                    *v = tick;
-                }
+            if row != -1
+                && let Some(v) = rec.get_mut(&id)
+            {
+                *v = tick;
             }
         }
     }
@@ -179,7 +179,7 @@ mod tests {
                     .collect();
                 script_note(&mut script, &ids, &rows, tick);
                 col.note(&ids, &rows, tick);
-                if next(&mut seed) % 17 == 0 {
+                if next(&mut seed).is_multiple_of(17) {
                     let k = ids[(next(&mut seed) % ids.len() as u64) as usize];
                     *script.get_mut(&k).unwrap() = tick;
                     *native.get_mut(&k).unwrap() = tick;

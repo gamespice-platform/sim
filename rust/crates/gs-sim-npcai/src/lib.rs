@@ -4,7 +4,11 @@
 //! [`damage::DamageLog`] is `GSNpcAiBrain._sense_damage`'s window of recent hurt. Both follow the
 //! script in its order and precision: positions and velocities are engine `f32` vectors, clocks and
 //! amounts the script's `f64`. The key type is generic so this crate needs no engine type.
+//!
+//! [`avoid::Avoid`] is `GSNpcAiAvoidance`'s own separation pass (the grid, the nearest neighbours and
+//! the sidestep), in the script's order and precision too.
 
+pub mod avoid;
 pub mod damage;
 pub mod memory;
 
