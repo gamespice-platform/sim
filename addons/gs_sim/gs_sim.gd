@@ -44,6 +44,7 @@ const MODULES := {
 	&"clips": &"GSSimClipPlayer",
 	&"timer": &"GSSimTimer",
 	&"navjoin": &"GSSimNavJoin",
+	&"navbuild": &"GSSimNavBuild",
 	&"npc_ai_senses": &"GSSimNpcAiSenses",
 	&"figure": &"GSSimLegs",
 	&"net_pack": &"GSSimFpsNetPack",

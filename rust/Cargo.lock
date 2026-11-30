@@ -228,6 +228,7 @@ dependencies = [
  "gs-sim-interp",
  "gs-sim-math",
  "gs-sim-motor",
+ "gs-sim-navbuild",
  "gs-sim-navjoin",
  "gs-sim-npcai",
  "gs-sim-players",
@@ -281,6 +282,13 @@ version = "0.1.0"
 
 [[package]]
 name = "gs-sim-motor"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
+
+[[package]]
+name = "gs-sim-navbuild"
 version = "0.1.0"
 dependencies = [
  "gs-sim-math",

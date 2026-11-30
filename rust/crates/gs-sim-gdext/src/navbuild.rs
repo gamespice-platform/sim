@@ -1,0 +1,212 @@
+//! `GSSimNavBuild`: the heavy passes of GameSpice NPC's `GSNpcNavBuilder` (placing points clear of the obstacle
+//! boxes, joining neighbours, the cover beside each point), state kept here between calls so the script's
+//! time-sliced phases still slice. The script stays the fallback (no library, the web build, or the builder's
+//! `use_native` off) and GameSpice NPC's selftest holds the two to the same points, edges and cover.
+
+use godot::prelude::*;
+use gs_sim_math::Vec3;
+use gs_sim_navbuild::{Builder, Params};
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimNavBuild {
+    build: Option<Builder>,
+}
+
+#[inline]
+fn v3(v: Vector3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+#[inline]
+fn gd(v: Vec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
+}
+
+/// Threads a pass may use: none beyond the caller's on the web, whose builds are single-threaded.
+fn threads(workers: i64) -> usize {
+    if cfg!(target_family = "wasm") {
+        return 1;
+    }
+    workers.max(1) as usize
+}
+
+#[godot_api]
+impl GSSimNavBuild {
+    /// Starts a build with the builder's settings (`under_feet` and `overhead` already resolved) over the obstacle
+    /// boxes [param boxes] given as (position, size) pairs. Drops any build before it.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn begin(
+        &mut self,
+        spacing: f64,
+        clearance: f64,
+        neighbour_reach: f64,
+        under_feet: f64,
+        overhead: f64,
+        centre_narrow_floors: bool,
+        cover_range: f64,
+        boxes: PackedVector3Array,
+    ) {
+        let flat = boxes.as_slice();
+        let pairs: Vec<(Vec3, Vec3)> = flat
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[a, b]| (v3(a), v3(b)))
+            .collect();
+        let params = Params {
+            spacing,
+            clearance,
+            neighbour_reach,
+            under_feet,
+            overhead,
+            centre_narrow_floors,
+            cover_range,
+        };
+        self.build = Some(Builder::new(params, &pairs));
+    }
+
+    /// Places the grid of one floor rectangle (its X and Z) at [param height]; returns the points it placed.
+    #[func]
+    fn place_floor(&mut self, area: Aabb, height: f64, area_id: i32, point_flags: i32) -> i64 {
+        let Some(b) = self.build.as_mut() else {
+            return 0;
+        };
+        b.place_floor(
+            f64::from(area.position.x),
+            f64::from(area.size.x),
+            f64::from(area.position.z),
+            f64::from(area.size.z),
+            height,
+            area_id,
+            point_flags,
+        ) as i64
+    }
+
+    /// Places [param points] from index [param from] up to [param to] (loose points on uneven ground), in order.
+    #[func]
+    fn place_points(
+        &mut self,
+        points: PackedVector3Array,
+        from: i64,
+        to: i64,
+        max_slope: f64,
+        area_id: i32,
+        point_flags: i32,
+    ) {
+        let Some(b) = self.build.as_mut() else {
+            return;
+        };
+        let all = points.as_slice();
+        let to = (to.max(0) as usize).min(all.len());
+        let from = (from.max(0) as usize).min(to);
+        let list: Vec<Vec3> = all[from..to].iter().map(|&p| v3(p)).collect();
+        b.place_points(&list, max_slope, area_id, point_flags);
+    }
+
+    /// How many points are placed.
+    #[func]
+    fn count(&self) -> i64 {
+        self.build.as_ref().map_or(0, |b| b.positions.len() as i64)
+    }
+
+    #[func]
+    fn positions(&self) -> PackedVector3Array {
+        let Some(b) = self.build.as_ref() else {
+            return PackedVector3Array::new();
+        };
+        b.positions.iter().map(|&p| gd(p)).collect()
+    }
+
+    #[func]
+    fn areas(&self) -> PackedInt32Array {
+        self.build.as_ref().map_or_else(PackedInt32Array::new, |b| {
+            PackedInt32Array::from(b.areas.as_slice())
+        })
+    }
+
+    #[func]
+    fn flags(&self) -> PackedInt32Array {
+        self.build.as_ref().map_or_else(PackedInt32Array::new, |b| {
+            PackedInt32Array::from(b.flags.as_slice())
+        })
+    }
+
+    /// Per point, the slope its set allowed (0 for a floor point), as the script's `PackedFloat32Array` stores it.
+    #[func]
+    fn slopes(&self) -> PackedFloat32Array {
+        self.build
+            .as_ref()
+            .map_or_else(PackedFloat32Array::new, |b| {
+                PackedFloat32Array::from(b.slopes.as_slice())
+            })
+    }
+
+    /// Buckets the placed points for [method edges]; call once after the last point is placed.
+    #[func]
+    fn index_neighbours(&mut self) {
+        if let Some(b) = self.build.as_mut() {
+            b.index_neighbours();
+        }
+    }
+
+    /// The neighbour edges (pairs, lower index first) from point [param from] up to [param to], in the script's
+    /// order, split across [param workers] threads (the same answer at any count).
+    #[func]
+    fn edges(&self, from: i64, to: i64, workers: i64) -> PackedInt32Array {
+        let Some(b) = self.build.as_ref() else {
+            return PackedInt32Array::new();
+        };
+        let pairs = b.edges_parallel(from.max(0) as usize, to.max(0) as usize, threads(workers));
+        PackedInt32Array::from(pairs.as_slice())
+    }
+
+    /// Whether [param p] is inside an obstacle box grown by the clearance, within the box's height band.
+    #[func]
+    fn blocked(&self, p: Vector3) -> bool {
+        self.build.as_ref().is_some_and(|b| b.blocked(v3(p)))
+    }
+
+    /// Whether a sample on the straight line from [param a] to [param b] is blocked.
+    #[func]
+    fn crosses(&self, a: Vector3, b: Vector3) -> bool {
+        self.build.as_ref().is_some_and(|x| x.crosses(v3(a), v3(b)))
+    }
+
+    /// The cover pass for points [param from] up to [param to]: `{"normals": PackedVector3Array, "has":
+    /// PackedByteArray}`, one entry per point. [param point_flags] are the points' flags now; [param no_hide] the
+    /// flag bit that rules a point out.
+    #[func]
+    fn cover(
+        &mut self,
+        point_flags: PackedInt32Array,
+        no_hide: i32,
+        from: i64,
+        to: i64,
+        workers: i64,
+    ) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let Some(b) = self.build.as_mut() else {
+            return out;
+        };
+        let found = b.cover(
+            point_flags.as_slice(),
+            no_hide,
+            from.max(0) as usize,
+            to.max(0) as usize,
+            threads(workers),
+        );
+        let normals: PackedVector3Array = found.iter().map(|&(n, _)| gd(n)).collect();
+        let has: PackedByteArray = found.iter().map(|&(_, h)| u8::from(h)).collect();
+        out.set("normals", &normals.to_variant());
+        out.set("has", &has.to_variant());
+        out
+    }
+
+    /// Drops the build's state.
+    #[func]
+    fn clear(&mut self) {
+        self.build = None;
+    }
+}
