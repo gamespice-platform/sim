@@ -81,6 +81,10 @@ pub struct GSSimBotContacts {
     near: Near,
     /// The table [method fill_resident] keeps; forgotten by every other fill.
     resident: Resident,
+    /// Whether every getter column (velocities, floats and flags too) was last written from [member resident]:
+    /// [method fill] and [method fill_changed] write only points, eyes, positions, teams and alive, so a resident
+    /// update after one of them takes every column even when the row count held.
+    columns_resident: bool,
     /// [method fill_resident_parts]' records, put together again each call without a new buffer.
     scratch: Vec<f64>,
     /// `GSBotContactTable._synced`, named once.
@@ -604,7 +608,7 @@ impl GSSimBotContacts {
         // Every other fill forgets the kept rows, so an update that wrote none and kept the count
         // leaves the getters' columns as they are.
         let resident = std::mem::take(&mut self.resident);
-        if had != resident.columns().len() {
+        if !self.columns_resident || had != resident.columns().len() {
             self.take_columns(resident.columns());
         } else if wrote > 0 {
             self.take_rows(resident.columns(), resident.written_rows());
@@ -638,6 +642,7 @@ impl GSSimBotContacts {
 
     /// Hands `cols` to the packed getters.
     fn take_columns(&mut self, cols: &Columns) {
+        self.columns_resident = true;
         self.points = packed3(&cols.points);
         self.eyes = packed3(&cols.eyes);
         self.positions = packed3(&cols.positions);
@@ -658,6 +663,7 @@ impl GSSimBotContacts {
         changed_only: bool,
     ) -> bool {
         self.resident.forget();
+        self.columns_resident = false;
         let n = contacts.len();
         let r = records.as_slice();
         if r.len() != n * STRIDE {
