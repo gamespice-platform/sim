@@ -57,6 +57,8 @@ mod killview;
 mod motor;
 #[cfg(feature = "motor")]
 mod motor_state;
+#[cfg(feature = "navbuild")]
+mod navbuild;
 #[cfg(feature = "navjoin")]
 mod navjoin;
 #[cfg(feature = "net_core")]

@@ -48,6 +48,7 @@ gs-sim-contacts = { path = "../gs-sim-contacts", optional = true }
 gs-sim-timer = { path = "../gs-sim-timer", optional = true }
 gs-sim-figure = { path = "../gs-sim-figure", optional = true }
 gs-sim-navjoin = { path = "../gs-sim-navjoin", optional = true }
+gs-sim-navbuild = { path = "../gs-sim-navbuild", optional = true }
 gs-sim-npcai = { path = "../gs-sim-npcai", optional = true }
 gs-sim-unlag = { path = "../gs-sim-unlag", optional = true }
 
@@ -59,7 +60,7 @@ godot = { version = "0.5.5", features = ["experimental-threads"] }
 rayon = "1.12"
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "pose", "clips", "timer", "figure", "navjoin", "net_core", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "volumes", "unlag", "events", "coast"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "volumes", "unlag", "events", "coast"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -103,6 +104,7 @@ volumes = ["dep:gs-sim-volumes"]
 contacts = ["dep:gs-sim-contacts"]
 figure = ["dep:gs-sim-figure", "dep:gs-sim-math"]
 navjoin = ["dep:gs-sim-navjoin"]
+navbuild = ["dep:gs-sim-navbuild"]
 npc_ai_senses = ["dep:gs-sim-npcai", "dep:gs-sim-math"]
 unlag = ["dep:gs-sim-unlag"]
 # A web side module (wasm32-unknown-emscripten, nightly, -Zbuild-std); see docs/web.md.
