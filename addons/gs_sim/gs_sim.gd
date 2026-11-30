@@ -39,6 +39,7 @@ const MODULES := {
 	&"server_tick": &"GSSimServerTick",
 	&"present": &"GSSimPresentLod",
 	&"remote_render": &"GSSimRemoteRender",
+	&"world_hold": &"GSSimWorldHold",
 	&"pose": &"GSSimPoseBlend",
 	&"clips": &"GSSimClipPlayer",
 	&"timer": &"GSSimTimer",
