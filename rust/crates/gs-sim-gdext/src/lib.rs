@@ -127,6 +127,8 @@ mod volumes;
 mod weapon;
 #[cfg(feature = "weapon_net")]
 mod weapon_net;
+#[cfg(feature = "weapon")]
+mod weapon_reach;
 #[cfg(feature = "witches")]
 mod witches;
 #[cfg(feature = "world_hold")]

@@ -9,6 +9,7 @@
 use gs_sim_math::{clampf, maxf, minf};
 
 pub mod bullet;
+pub mod reach;
 pub mod shot;
 
 /// `GSWeaponHitscan._NEVER`: the ticks-since-use count before any use, and its ceiling.
