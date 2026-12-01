@@ -1,6 +1,6 @@
 [package]
 name = "gs-sim-navbuild"
-description = "gs-npc GSNpcNavBuilder's heavy passes (point placement, neighbour edges, cover) as the script rounds them: pure Rust, no engine types."
+description = "gs-npc GSNpcNavBuilder's heavy passes (point placement, neighbour edges, cover) and GSNpcNavLine's straight-leg walk, as the script rounds them: pure Rust, no engine types."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

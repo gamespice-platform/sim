@@ -11,6 +11,8 @@ use gs_sim_math::{Vec3, clampf, lerp_f32, maxf, minf};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
+pub mod line;
+
 /// Metres of (x, z) one obstacle or cover bucket covers (`GSNpcNavIndex.OBSTACLE_CELL`).
 pub const OBSTACLE_CELL: f64 = 4.0;
 

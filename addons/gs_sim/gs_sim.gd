@@ -45,6 +45,7 @@ const MODULES := {
 	&"timer": &"GSSimTimer",
 	&"navjoin": &"GSSimNavJoin",
 	&"navbuild": &"GSSimNavBuild",
+	&"navline": &"GSSimNavLine",
 	&"npc_ai_senses": &"GSSimNpcAiSenses",
 	&"npc_ai_avoid": &"GSSimNpcAiAvoid",
 	&"figure": &"GSSimLegs",
