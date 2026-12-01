@@ -338,6 +338,30 @@ impl GSSimMotorBatch {
             slots.as_slice(),
             meta.as_slice(),
             extra.as_slice(),
+            None,
+            from,
+            to,
+        )
+    }
+
+    /// [`Self::run_slots`] answering only the tick's 45 values per row ticked, each row's new
+    /// columns set at its index in `into` as a packed array of their own (gs-player-controller
+    /// 63), so the script takes a row's state columns without cutting them out of the answer.
+    #[func]
+    fn run_slots_into(
+        &mut self,
+        slots: PackedInt64Array,
+        meta: PackedInt64Array,
+        extra: PackedFloat64Array,
+        mut into: VarArray,
+        from: i64,
+        to: i64,
+    ) -> PackedFloat64Array {
+        self.slots_run(
+            slots.as_slice(),
+            meta.as_slice(),
+            extra.as_slice(),
+            Some(&mut into),
             from,
             to,
         )
@@ -520,21 +544,26 @@ impl GSSimMotorBatch {
     }
 
     /// [`Self::run_slots`]: ticks the slots' rows, keeps their new columns, answers
-    /// [`SLOT_STRIDE`] values per row ticked.
+    /// [`SLOT_STRIDE`] values per row ticked; with `into` ([`Self::run_slots_into`]) the tick's
+    /// values per row only, the new columns set in `into` at the row's index.
     fn slots_run(
         &mut self,
         slots: &[i64],
         mp: &[i64],
         ep: &[f64],
+        mut into: Option<&mut VarArray>,
         from: i64,
         to: i64,
     ) -> PackedFloat64Array {
         let first = usize::try_from(from).unwrap_or(0);
-        let last = usize::try_from(to)
+        let mut last = usize::try_from(to)
             .unwrap_or(0)
             .min(slots.len())
             .min(ep.len() / cols::EXTRA_LEN)
             .min(mp.len() / ROWS_META_LEN);
+        if let Some(a) = into.as_deref() {
+            last = last.min(a.len());
+        }
         let mut src = Vec::with_capacity(last.saturating_sub(first));
         let mut held: Vec<(usize, Crouched)> = Vec::with_capacity(src.capacity());
         let mut input = std::mem::take(&mut self.cols_in);
@@ -577,7 +606,12 @@ impl GSSimMotorBatch {
         self.ticks(&src, mp, ROWS_META_LEN, &input, from);
         self.cols_in = input;
         let ticked = held.len().min(self.out.len() / TICK_OUT_LEN);
-        let mut answer = Vec::with_capacity(ticked * SLOT_STRIDE);
+        let stride = if into.is_some() {
+            cols::ROW_OUT
+        } else {
+            SLOT_STRIDE
+        };
+        let mut answer = Vec::with_capacity(ticked * stride);
         let mut new = Vec::new();
         for (i, (slot, crouched)) in held.iter().enumerate().take(ticked) {
             let row = first + i;
@@ -603,7 +637,10 @@ impl GSSimMotorBatch {
                 t.after_at = self.tick;
             }
             answer.extend_from_slice(o);
-            answer.extend_from_slice(&new);
+            match into.as_deref_mut() {
+                Some(a) => a.set(row, &PackedFloat64Array::from(&new[..]).to_variant()),
+                None => answer.extend_from_slice(&new),
+            }
         }
         self.extra_in = ex;
         PackedFloat64Array::from(&answer[..])
