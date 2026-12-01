@@ -3,9 +3,10 @@
 //!
 //! `held` keeps every body's retell gate and shot sequence by instance id (until `forget`) and answers which guns
 //! are told again and how many shots each fired; `place_tags` writes every name tag's screen-parallel transform
-//! itself, skipping a tag that has not moved; `anim` computes the figures' motion numbers from packed rows; `gate`
-//! keeps every body's anim gate and still test by instance id and answers whose clip steps this present; `pose`
-//! turns every body mesh as `_pose_body` does, skipping one that already has the turn.
+//! itself, skipping a tag that has not moved (`adopt_tag` takes one over from the script); `anim` computes the
+//! figures' motion numbers from packed rows; `gate` keeps every body's anim gate and still test by instance id and
+//! answers whose clip steps this present; `pose` turns every body mesh as `_pose_body` does, skipping one that
+//! already has the turn.
 
 use std::collections::HashMap;
 
@@ -202,6 +203,24 @@ impl GSSimRemoteRender {
             self.tags.retain(|_, s| now - s.used < TAG_KEEP);
         }
         PackedInt32Array::from(codes.as_slice())
+    }
+
+    /// Takes [param tag] over from the script's placement: its record ([param xf] as last written, the [param eye] it
+    /// was placed for, and whether it is [param placed]) replaces whatever [method place_tags] kept, so the next
+    /// placement skips or writes exactly as the script's own would. For a tag the script placed since the native stage
+    /// last did (the stage was off, or the body was drawn outside a batch).
+    #[func]
+    fn adopt_tag(&mut self, tag: Gd<Node3D>, xf: Transform3D, eye: Vector3, placed: bool) {
+        let used = self.calls;
+        self.tags.insert(
+            tag.instance_id().to_i64(),
+            TagSlot {
+                xf,
+                eye,
+                placed,
+                used,
+            },
+        );
     }
 
     /// Twelve floats (basis rows, then origin) per tag the last [method place_tags] wrote a transform to, in order.
