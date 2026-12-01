@@ -8,6 +8,7 @@
 //! [`OCCLUSION_CANDIDATE`] names.
 
 pub mod gate;
+pub mod pose;
 pub mod render;
 
 use gs_sim_math::Vec3;

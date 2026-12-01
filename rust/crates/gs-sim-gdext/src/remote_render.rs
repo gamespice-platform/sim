@@ -4,12 +4,14 @@
 //! `held` keeps every body's retell gate and shot sequence by instance id (until `forget`) and answers which guns
 //! are told again and how many shots each fired; `place_tags` writes every name tag's screen-parallel transform
 //! itself, skipping a tag that has not moved; `anim` computes the figures' motion numbers from packed rows; `gate`
-//! keeps every body's anim gate and still test by instance id and answers whose clip steps this present.
+//! keeps every body's anim gate and still test by instance id and answers whose clip steps this present; `pose`
+//! turns every body mesh as `_pose_body` does, skipping one that already has the turn.
 
 use std::collections::HashMap;
 
 use godot::prelude::*;
 use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot};
+use gs_sim_present::pose::{basis_equal_approx, pose_basis};
 use gs_sim_present::render::{
     AnimIn, HeldGate, HeldIn, HeldSlot, Rows, anim_one, tag_basis, zero_approx,
 };
@@ -40,6 +42,7 @@ pub struct GSSimRemoteRender {
     tags: HashMap<i64, TagSlot>,
     calls: u64,
     written: Vec<f32>,
+    posed: Vec<f32>,
     gate: AnimGate,
     gate_inputs: Vec<GateIn>,
 }
@@ -207,6 +210,55 @@ impl GSSimRemoteRender {
         PackedFloat32Array::from(self.written.as_slice())
     }
 
+    /// Turns every mesh of [param meshes] (`Node3D`s) as `_pose_body` does: [param angles] holds two script floats
+    /// per mesh, the yaw (drawn plus the body's own) and the roll, in degrees. With [param skip], a mesh whose global
+    /// basis is already `is_equal_approx` to the turn is left alone. Returns one code per mesh: 0 left, 1 basis
+    /// written, -1 not a `Node3D`; mismatched lengths are an error and return an empty array.
+    /// [method written_bases] then holds the basis written for each code 1.
+    #[func]
+    fn pose(
+        &mut self,
+        meshes: AnyArray,
+        angles: PackedFloat64Array,
+        skip: bool,
+    ) -> PackedInt32Array {
+        let angles = angles.as_slice();
+        let n = meshes.len();
+        if angles.len() != n * 2 {
+            godot_error!(
+                "GSSimRemoteRender.pose: {} meshes, {} angles (two each)",
+                n,
+                angles.len()
+            );
+            return PackedInt32Array::new();
+        }
+        self.posed.clear();
+        let mut codes = Vec::with_capacity(n);
+        for (i, v) in meshes.iter_shared().enumerate() {
+            let Ok(mut mesh) = v.try_to::<Gd<Node3D>>() else {
+                codes.push(-1);
+                continue;
+            };
+            let rows = pose_basis(angles[i * 2], angles[i * 2 + 1]);
+            if skip && basis_equal_approx(&rows_of(&mesh.get_global_basis()), &rows) {
+                codes.push(0);
+                continue;
+            }
+            mesh.set_global_basis(basis_of(&rows));
+            codes.push(1);
+            for r in rows {
+                self.posed.extend_from_slice(&r);
+            }
+        }
+        PackedInt32Array::from(codes.as_slice())
+    }
+
+    /// Nine floats (the rows) per mesh the last [method pose] turned, in order.
+    #[func]
+    fn written_bases(&self) -> PackedFloat32Array {
+        PackedFloat32Array::from(self.posed.as_slice())
+    }
+
     /// `_animate_figure`'s numbers for every body: [param rows] holds fourteen per body (velocity x y z, position
     /// x y z, wall normal x y z, radius, pitch in degrees, previous fire sequence, fire sequence, 1 for a melee
     /// hold). Returns seven per body: speed, aim (radians), wall plane normal x y z and d, 1 for a swing.
@@ -360,5 +412,6 @@ impl GSSimRemoteRender {
         self.gate.clear();
         self.tags.clear();
         self.written.clear();
+        self.posed.clear();
     }
 }
