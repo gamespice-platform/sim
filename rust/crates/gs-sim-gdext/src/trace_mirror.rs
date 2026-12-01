@@ -12,9 +12,9 @@ use godot::classes::{
     PhysicsServer3D, Shape3D, StaticBody3D,
 };
 use godot::prelude::*;
-use gs_sim_trace::gjk::{F3, GShape, Geom, Xf};
 use gs_sim_motor::mirror_world::MirrorWorld;
 use gs_sim_motor::trace::SharedWorld;
+use gs_sim_trace::gjk::{F3, GShape, Geom, Xf};
 use gs_sim_trace::mirror::{Hit, Mirror};
 use gs_sim_trace::piece::{Piece, V3, Xform};
 use std::sync::Arc;

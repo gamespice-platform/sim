@@ -8,8 +8,10 @@
 
 pub mod bake;
 pub mod gjk;
+pub mod hull;
 pub mod mirror;
 pub mod piece;
+pub mod sat;
 
 /// Directions shorter than this on an axis are parallel to that axis's slabs (the script's literal).
 pub const PARALLEL: f64 = 0.000001;

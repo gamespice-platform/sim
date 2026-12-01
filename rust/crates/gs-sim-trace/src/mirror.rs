@@ -7,8 +7,9 @@
 //! shapes are visited by where the swept box first nears them and the walk stops once no later
 //! shape can end nearer; without shapes it is the pieces' exact contact.
 
-use crate::gjk::{CLEAR, GShape, Mover, cast_aabb, narrow};
+use crate::gjk::{CLEAR, F3, GShape, Mover, cast_aabb, narrow};
 use crate::piece::{Piece, V3, add, scale, sub, unit};
+use crate::sat::{Capsule, Rest, solve};
 use std::cell::RefCell;
 use std::sync::RwLock;
 
@@ -25,6 +26,12 @@ thread_local! {
 }
 
 const LEAF: usize = 4;
+
+/// `TEST_MOTION_MARGIN_MIN_VALUE`: `rest_info`'s least margin, the one the motor's probes use.
+const REST_MARGIN: f32 = 0.0001;
+
+/// Slack on the capsule's bounds when picking shapes to test: past the margin and float noise.
+const NEAR: f64 = 0.001;
 
 /// The first thing a query met.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -309,6 +316,98 @@ impl Mirror {
             best.filter(|b| b.0 < 1.0)
                 .map_or((1.0, 1.0), |(low, hi, _, _)| (low, hi))
         })
+    }
+
+    /// Godot's `rest_info` for an upright capsule centred at `at` (identity basis) over the
+    /// engine shapes on `mask`, at the engine's least margin: the deepest contact's point on the
+    /// shape, its normal (shape towards capsule when they overlap) and the shape's index (statics
+    /// first, then dynamic shapes), or `None`.
+    pub fn rest_info(
+        &self,
+        at: V3,
+        radius: f32,
+        height: f32,
+        mask: u32,
+    ) -> Option<(F3, F3, usize)> {
+        let q = Capsule {
+            at: narrow(at),
+            radius,
+            height,
+        };
+        let mut rest = Rest::default();
+        self.each_near(at, radius, height, mask, |i, s| {
+            rest.feed(&q, s, REST_MARGIN, i);
+            false
+        });
+        rest.shape.map(|i| (rest.point, rest.normal, i))
+    }
+
+    /// Godot's `intersect_shape` for the same capsule as a yes or no: whether any engine shape
+    /// on `mask` overlaps it (no margin).
+    pub fn intersect(&self, at: V3, radius: f32, height: f32, mask: u32) -> bool {
+        let q = Capsule {
+            at: narrow(at),
+            radius,
+            height,
+        };
+        let mut hit = false;
+        self.each_near(at, radius, height, mask, |_, s| {
+            hit = solve(&q, s, 0.0, None);
+            hit
+        });
+        hit
+    }
+
+    /// Every engine shape on `mask` whose bounds come near the capsule's, statics by the tree
+    /// then dynamic shapes, until `visit` returns true.
+    fn each_near(
+        &self,
+        at: V3,
+        radius: f32,
+        height: f32,
+        mask: u32,
+        mut visit: impl FnMut(usize, &GShape) -> bool,
+    ) {
+        let half = [
+            f64::from(radius),
+            f64::from(height) * 0.5,
+            f64::from(radius),
+        ];
+        let grow = add(half, [NEAR; 3]);
+        let (lo, hi) = (sub(at, grow), add(at, grow));
+        let near = |a: V3, b: V3| (0..3).all(|k| a[k] <= hi[k] && b[k] >= lo[k]);
+        let mut stack = [0usize; 64];
+        let mut top = usize::from(!self.shape_nodes.is_empty());
+        while top > 0 {
+            top -= 1;
+            let idx = stack[top];
+            let node = self.shape_nodes[idx];
+            if !near(node.lo, node.hi) {
+                continue;
+            }
+            if node.count > 0 {
+                for &i in &self.shape_order[node.first..node.first + node.count] {
+                    let s = &self.shapes[i];
+                    if s.layer & mask != 0 && near(s.lo, s.hi) && visit(i, s) {
+                        return;
+                    }
+                }
+            } else if top + 2 <= stack.len() {
+                stack[top] = node.first;
+                stack[top + 1] = idx + 1;
+                top += 2;
+            }
+        }
+        let dynamic_shapes = self
+            .dynamic_shapes
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
+        let statics = self.shapes.len();
+        for (k, s) in dynamic_shapes.iter().enumerate() {
+            if s.layer & mask != 0 && near(s.lo, s.hi) && visit(statics + k, s) {
+                return;
+            }
+        }
     }
 
     /// The engine-shape cast both [`Self::sweep`] and [`Self::cast_motion`] run: `done` gets the

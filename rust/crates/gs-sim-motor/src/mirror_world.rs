@@ -12,9 +12,11 @@
 //!   are shapes the capsule misses over the whole motion. A trimesh is one shape: starting inside
 //!   any of its triangles ignores all of them. The rest go through the engine's 8-step search for
 //!   the exact first contact, with its 0.5/0.25/0.75 step coefficients.
-//! - `get_rest_info`: the deepest contact deeper than [`MIN_REST_DEPTH`]. The normal points out of
-//!   the piece and the point lies on the piece.
-//! - `intersect_shape`: anything closer to the capsule's core segment than its radius.
+//! - `get_rest_info`: with engine shapes, the engine's SAT rest contact over them
+//!   ([`Mirror::rest_info`]). Without, the deepest contact deeper than [`MIN_REST_DEPTH`]. The
+//!   normal points out of the piece and the point lies on the piece.
+//! - `intersect_shape`: with engine shapes, the engine's SAT overlap ([`Mirror::intersect`]).
+//!   Without, anything closer to the capsule's core segment than its radius.
 //! - `intersect_ray`: the mirror's own ray.
 //!
 //! Distances come from GJK between the capsule's core segment and a piece's vertices. A capsule
@@ -57,6 +59,12 @@ impl MirrorWorld {
         &self.mirror
     }
 
+    /// The engine's four primitive queries over the mirror, for a caller that sizes the capsule
+    /// and sets the mask itself ([`crate::audit`]).
+    pub fn probe(&self) -> Probe<'_> {
+        Probe::new(self)
+    }
+
     fn pieces(&self) -> &[Piece] {
         self.mirror.pieces()
     }
@@ -93,7 +101,7 @@ fn collider_id(p: &Piece) -> i64 {
 }
 
 /// One body's queries against the world: the capsule as the body last sized it.
-struct Probe<'a> {
+pub struct Probe<'a> {
     w: &'a MirrorWorld,
     radius: f64,
     height: f64,
@@ -194,6 +202,16 @@ impl Space for Probe<'_> {
     }
 
     fn rest(&mut self, at: Vec3) -> Option<Contact> {
+        if !self.w.mirror.shapes().is_empty() {
+            let m = &self.w.mirror;
+            let (point, normal, shape) =
+                m.rest_info(v3(at), self.radius as f32, self.height as f32, self.mask)?;
+            return Some(Contact {
+                normal: Vec3::new(normal[0], normal[1], normal[2]),
+                point: Vec3::new(point[0], point[1], point[2]),
+                collider_id: shape as i64 + 1,
+            });
+        }
         let c = self.capsule();
         let at = v3(at);
         let (lo, hi) = c.bounds(at);
@@ -214,6 +232,10 @@ impl Space for Probe<'_> {
     }
 
     fn overlap(&mut self, at: Vec3) -> bool {
+        if !self.w.mirror.shapes().is_empty() {
+            let m = &self.w.mirror;
+            return m.intersect(v3(at), self.radius as f32, self.height as f32, self.mask);
+        }
         let c = self.capsule();
         let at = v3(at);
         let (lo, hi) = c.bounds(at);

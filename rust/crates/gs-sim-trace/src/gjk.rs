@@ -25,37 +25,37 @@ pub const CLEAR: f64 = 0.01;
 const LEAF: usize = 4;
 
 #[inline]
-fn add(a: F3, b: F3) -> F3 {
+pub(crate) fn add(a: F3, b: F3) -> F3 {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
 #[inline]
-fn sub(a: F3, b: F3) -> F3 {
+pub(crate) fn sub(a: F3, b: F3) -> F3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
 #[inline]
-fn neg(a: F3) -> F3 {
+pub(crate) fn neg(a: F3) -> F3 {
     [-a[0], -a[1], -a[2]]
 }
 
 #[inline]
-fn mul(a: F3, s: f32) -> F3 {
+pub(crate) fn mul(a: F3, s: f32) -> F3 {
     [a[0] * s, a[1] * s, a[2] * s]
 }
 
 #[inline]
-fn div(a: F3, s: f32) -> F3 {
+pub(crate) fn div(a: F3, s: f32) -> F3 {
     [a[0] / s, a[1] / s, a[2] / s]
 }
 
 #[inline]
-fn dot(a: F3, b: F3) -> f32 {
+pub(crate) fn dot(a: F3, b: F3) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 #[inline]
-fn cross(a: F3, b: F3) -> F3 {
+pub(crate) fn cross(a: F3, b: F3) -> F3 {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -64,17 +64,17 @@ fn cross(a: F3, b: F3) -> F3 {
 }
 
 #[inline]
-fn lsq(a: F3) -> f32 {
+pub(crate) fn lsq(a: F3) -> f32 {
     dot(a, a)
 }
 
 #[inline]
-fn len(a: F3) -> f32 {
+pub(crate) fn len(a: F3) -> f32 {
     lsq(a).sqrt()
 }
 
 #[inline]
-fn normalized(a: F3) -> F3 {
+pub(crate) fn normalized(a: F3) -> F3 {
     let l = lsq(a);
     if l == 0.0 { [0.0; 3] } else { div(a, l.sqrt()) }
 }
@@ -124,7 +124,7 @@ impl Xf {
 
     /// A direction through the transposed basis, as `Basis::xform_inv`.
     #[inline]
-    fn xform_inv(&self, v: F3) -> F3 {
+    pub(crate) fn xform_inv(&self, v: F3) -> F3 {
         let r = &self.rows;
         [
             r[0][0] * v[0] + r[1][0] * v[1] + r[2][0] * v[2],
@@ -134,7 +134,7 @@ impl Xf {
     }
 
     #[inline]
-    fn column(&self, i: usize) -> F3 {
+    pub(crate) fn column(&self, i: usize) -> F3 {
         [self.rows[0][i], self.rows[1][i], self.rows[2][i]]
     }
 
@@ -301,7 +301,7 @@ impl Faces {
     }
 
     /// Every face whose box Godot's cull keeps for `local` (any order).
-    fn cull(&self, local: &Aabb, mut visit: impl FnMut(u32)) {
+    pub(crate) fn cull(&self, local: &Aabb, mut visit: impl FnMut(u32)) {
         let end = add(local.pos, local.size);
         let mut stack = [0u32; 64];
         let mut top = 1;
@@ -333,7 +333,12 @@ pub enum Geom {
     /// `BoxShape3D`: half extents.
     Box(F3),
     /// `ConvexPolygonShape3D`: the server's hull vertices and their extreme vertices.
-    Hull { verts: Vec<F3>, extreme: Vec<u32> },
+    Hull {
+        verts: Vec<F3>,
+        extreme: Vec<u32>,
+        /// Faces and edges for the SAT rest and overlap tests, built on first use.
+        mesh: crate::hull::MeshCell,
+    },
     /// `ConcavePolygonShape3D`.
     Faces(Faces),
 }
@@ -366,7 +371,11 @@ impl Geom {
                 }
             }
         }
-        Some(Geom::Hull { verts, extreme })
+        Some(Geom::Hull {
+            verts,
+            extreme,
+            mesh: crate::hull::MeshCell::default(),
+        })
     }
 
     /// A trimesh: three verts per face (`get_faces`).
@@ -837,7 +846,7 @@ impl GShape {
         let t0 = entry(self.lo, self.hi).ok_or(false)?;
         let plan = match &self.geom {
             Geom::Box(h) => Plan::Conv(Conv::Box(*h), t0),
-            Geom::Hull { verts, extreme } => Plan::Conv(Conv::Hull(verts, extreme), t0),
+            Geom::Hull { verts, extreme, .. } => Plan::Conv(Conv::Hull(verts, extreme), t0),
             Geom::Faces(faces) => {
                 scratch.clear();
                 faces.cull(&self.local_hint(aabb), |i| {

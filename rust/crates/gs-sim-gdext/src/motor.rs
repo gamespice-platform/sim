@@ -12,10 +12,12 @@ use godot::classes::{
     PhysicsShapeQueryParameters3D,
 };
 use godot::prelude::*;
+use gs_sim_motor::audit::Audit;
 use gs_sim_motor::flat::{FlatWorld, Plane as FlatPlane};
 use gs_sim_motor::full::{self, FullIn, FullTun, MoveCounters, Moves};
 use gs_sim_motor::ladder::{self, LadderTun};
 use gs_sim_motor::memo::MemoSpace;
+use gs_sim_motor::mirror_world::MirrorWorld;
 use gs_sim_motor::slide::{Aabb as SlideBox, Mover, Tun};
 use gs_sim_motor::swim::{self, SwimTun};
 use gs_sim_motor::tick::{self, Post, State, TickCounters, TickTun};
@@ -110,6 +112,9 @@ struct GdSpace {
     ray_ends: Option<(V3, V3)>,
     /// The result keys, built once: a `&str` key is a new string and Variant on every lookup.
     keys: Keys,
+    /// A collision mirror asked every query beside the space, for a parity audit
+    /// (`set_trace_audit`); the space still answers.
+    audit: Option<Box<Audit>>,
 }
 
 struct Keys {
@@ -211,6 +216,7 @@ impl GdSpace {
                 position: "position".to_variant(),
                 collider_id: "collider_id".to_variant(),
             },
+            audit: None,
         }
     }
 
@@ -232,14 +238,23 @@ impl GdSpace {
 impl Space for GdSpace {
     fn set_radius(&mut self, radius: f32) {
         self.shape.set_radius(radius);
+        if let Some(a) = &mut self.audit {
+            a.set_radius(radius);
+        }
     }
 
     fn set_height(&mut self, height: f32) {
         self.shape.set_height(height);
+        if let Some(a) = &mut self.audit {
+            a.set_height(height);
+        }
     }
 
     fn set_mask(&mut self, mask: i64) {
         self.params.set_collision_mask(mask as u32);
+        if let Some(a) = &mut self.audit {
+            a.set_mask(mask);
+        }
     }
 
     fn cast(&mut self, from: V3, motion: V3) -> Option<(f32, f32)> {
@@ -249,16 +264,17 @@ impl Space for GdSpace {
         let r = space.cast_motion(&self.params);
         prof_end(0, at);
         let s = r.as_slice();
-        if s.len() < 2 {
-            return None;
+        let r = (s.len() >= 2).then(|| (s[0], s[1]));
+        if let Some(a) = &mut self.audit {
+            a.cast(from, motion, r);
         }
-        Some((s[0], s[1]))
+        r
     }
 
     fn rest(&mut self, at: V3) -> Option<Contact> {
         self.place(at, None);
         let space = self.space.as_ref()?;
-        let at = prof_start();
+        let t = prof_start();
         let k = &self.keys;
         let r = contact(
             &space.get_rest_info(&self.params),
@@ -266,7 +282,10 @@ impl Space for GdSpace {
             &k.point,
             &k.collider_id,
         );
-        prof_end(1, at);
+        prof_end(1, t);
+        if let Some(a) = &mut self.audit {
+            a.rest(at, r);
+        }
         r
     }
 
@@ -275,13 +294,16 @@ impl Space for GdSpace {
         let Some(space) = self.space.as_mut() else {
             return false;
         };
-        let at = prof_start();
+        let t = prof_start();
         let r = !space
             .intersect_shape_ex(&self.params)
             .max_results(1)
             .done()
             .is_empty();
-        prof_end(2, at);
+        prof_end(2, t);
+        if let Some(a) = &mut self.audit {
+            a.overlap(at, r);
+        }
         r
     }
 
@@ -707,6 +729,42 @@ impl GSSimFpsBody {
     fn set_trace_mirror(&mut self, mut mirror: Gd<GSSimTraceMirror>) {
         let world = mirror.bind_mut().motor_world();
         self.set_trace_world(Some(world));
+    }
+
+    /// A parity audit: every query the physics space answers is also asked of `mirror`'s
+    /// collision model with the same capsule and mask, and disagreements are counted
+    /// (`trace_audit`). The space keeps answering, so the motor runs exactly as without it.
+    #[func]
+    fn set_trace_audit(&mut self, mirror: Gd<GSSimTraceMirror>) {
+        let world = Arc::new(MirrorWorld::new(mirror.bind().mirror()));
+        self.space.inner.audit = Some(Box::new(Audit::new(world)));
+    }
+
+    /// The audit's counts (`casts`, `cast_diff`, `rests`, `rest_presence`, `rest_normal`,
+    /// `rest_depth`, `overlaps`, `overlap_diff`) and its first disagreements (`first`); empty
+    /// without `set_trace_audit`.
+    #[func]
+    fn trace_audit(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some(a) = &self.space.inner.audit else {
+            return d;
+        };
+        let s = &a.stats;
+        for (k, v) in [
+            ("casts", s.casts),
+            ("cast_diff", s.cast_diff),
+            ("rests", s.rests),
+            ("rest_presence", s.rest_presence),
+            ("rest_normal", s.rest_normal),
+            ("rest_depth", s.rest_depth),
+            ("overlaps", s.overlaps),
+            ("overlap_diff", s.overlap_diff),
+        ] {
+            d.set(k, &(v as i64).to_variant());
+        }
+        let first: PackedStringArray = s.first.iter().map(|l| GString::from(l.as_str())).collect();
+        d.set("first", &first.to_variant());
+        d
     }
 
     /// Whether a trace world (flat or collision model) answers in place of the physics space.
