@@ -9,6 +9,7 @@ const NetExactChecks := preload("res://examples/net_exact_checks.gd")
 const ServerTickChecks := preload("res://examples/server_tick_checks.gd")
 const ShotsChecks := preload("res://examples/shots_checks.gd")
 const WorldHoldChecks := preload("res://examples/world_hold_checks.gd")
+const ReachChecks := preload("res://examples/reach_checks.gd")
 
 ## Random sight scans compared one by one.
 const SCANS := 3000
@@ -51,6 +52,9 @@ func _run() -> void:
 		_test_threat()
 	if GSSim.has(&"arms"):
 		_test_arms_parity()
+		if ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm"):
+			print("reach_arm")
+			ReachChecks.run(_check, self)
 	if GSSim.has(&"sight"):
 		await _test_sight_ray_parity()
 		await _test_sight_clear_to_parity()
