@@ -3,11 +3,13 @@
 //!
 //! `held` keeps every body's retell gate and shot sequence by instance id (until `forget`) and answers which guns
 //! are told again and how many shots each fired; `place_tags` writes every name tag's screen-parallel transform
-//! itself, skipping a tag that has not moved; `anim` computes the figures' motion numbers from packed rows.
+//! itself, skipping a tag that has not moved; `anim` computes the figures' motion numbers from packed rows; `gate`
+//! keeps every body's anim gate and still test by instance id and answers whose clip steps this present.
 
 use std::collections::HashMap;
 
 use godot::prelude::*;
+use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot};
 use gs_sim_present::render::{
     AnimIn, HeldGate, HeldIn, HeldSlot, Rows, anim_one, tag_basis, zero_approx,
 };
@@ -15,6 +17,9 @@ use gs_sim_present::render::{
 /// Values per row of [method GSSimRemoteRender.anim]'s input and output.
 const ANIM_IN: usize = 14;
 const ANIM_OUT: usize = 7;
+/// Values per row of [method GSSimRemoteRender.gate]'s input, and in its rules.
+const GATE_IN: usize = 12;
+const GATE_RULES: usize = 5;
 /// Calls after which a tag not placed since is forgotten.
 const TAG_KEEP: u64 = 256;
 
@@ -35,6 +40,8 @@ pub struct GSSimRemoteRender {
     tags: HashMap<i64, TagSlot>,
     calls: u64,
     written: Vec<f32>,
+    gate: AnimGate,
+    gate_inputs: Vec<GateIn>,
 }
 
 fn rows_of(b: &Basis) -> Rows {
@@ -243,17 +250,114 @@ impl GSSimRemoteRender {
         PackedFloat64Array::from(out.as_slice())
     }
 
-    /// Forgets body [param id]'s held gate. The caller forgets every body it freed: a gate is kept until then,
-    /// however long the body goes undrawn.
+    /// One present of `_present_anim_gate` for every body of [param ids] (instance ids). [param rows] holds twelve
+    /// per body: least step time (`_anim_min_dt`), yaw, pitch, crouch fraction, mode, fire sequence, wind-up,
+    /// velocity x y z, 1 alive, delta. [param rules]: 1 gate enabled, presents between gated steps, still clip
+    /// rate, still-after seconds, still speed squared. Returns one value per body: the game time its clip steps
+    /// by, or NaN when it waits. Mismatched lengths are an error and return an empty array.
+    #[func]
+    fn gate(
+        &mut self,
+        ids: PackedInt64Array,
+        rows: PackedFloat64Array,
+        rules: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        let (ids, rows, rules) = (ids.as_slice(), rows.as_slice(), rules.as_slice());
+        if rows.len() != ids.len() * GATE_IN || rules.len() != GATE_RULES {
+            godot_error!(
+                "GSSimRemoteRender.gate: {} ids, {} values, {} rules; want rows of {} and {} rules",
+                ids.len(),
+                rows.len(),
+                rules.len(),
+                GATE_IN,
+                GATE_RULES
+            );
+            return PackedFloat64Array::new();
+        }
+        let rules = GateRules {
+            enabled: rules[0] != 0.0,
+            every: rules[1] as i64,
+            still_hz: rules[2],
+            still_after: rules[3],
+            still_speed2: rules[4],
+        };
+        self.gate_inputs.clear();
+        for r in rows.as_chunks::<GATE_IN>().0 {
+            self.gate_inputs.push(GateIn {
+                min_dt: r[0],
+                key: [r[1] as f32, r[2] as f32, r[3] as f32, r[4] as f32],
+                seq: r[5] as i64,
+                windup: r[6],
+                velocity: [r[7] as f32, r[8] as f32, r[9] as f32],
+                alive: r[10] != 0.0,
+                delta: r[11],
+            });
+        }
+        self.gate.step(ids, &self.gate_inputs, &rules);
+        PackedFloat64Array::from(self.gate.steps.as_slice())
+    }
+
+    /// Body [param id]'s anim gate: owed, phase, frames, still key x y z w, still sequence, still time; empty if it
+    /// has none.
+    #[func]
+    fn gate_slot(&self, id: i64) -> PackedFloat64Array {
+        match self.gate.slot(id) {
+            Some(s) => {
+                let k = s.still_key.map(f64::from);
+                PackedFloat64Array::from(
+                    [
+                        s.owed,
+                        s.phase,
+                        s.frames as f64,
+                        k[0],
+                        k[1],
+                        k[2],
+                        k[3],
+                        s.still_seq as f64,
+                        s.still_for,
+                    ]
+                    .as_slice(),
+                )
+            }
+            None => PackedFloat64Array::new(),
+        }
+    }
+
+    /// Starts body [param id]'s anim gate from the script's counters, in [method gate_slot]'s order.
+    /// Fewer than nine values is an error and leaves the gate as it was.
+    #[func]
+    fn gate_seed(&mut self, id: i64, slot: PackedFloat64Array) {
+        let v = slot.as_slice();
+        if v.len() != 9 {
+            godot_error!("GSSimRemoteRender.gate_seed: {} values, not 9", v.len());
+            return;
+        }
+        self.gate.seed(
+            id,
+            GateSlot {
+                owed: v[0],
+                phase: v[1],
+                frames: v[2] as i64,
+                still_key: [v[3] as f32, v[4] as f32, v[5] as f32, v[6] as f32],
+                still_seq: v[7] as i64,
+                still_for: v[8],
+            },
+        );
+    }
+
+    /// Forgets body [param id]'s held gate and anim gate. The caller forgets every body it freed: a gate is kept
+    /// until then, however long the body goes undrawn.
     #[func]
     fn forget(&mut self, id: i64) {
         self.held.forget(id);
+        self.gate.forget(id);
     }
 
-    /// Forgets every body's held gate and every tag's placement.
+    /// Forgets every body's held gate, anim gate and every tag's placement.
     #[func]
     fn reset(&mut self) {
         self.held.clear();
+        self.gate.clear();
         self.tags.clear();
         self.written.clear();
     }
