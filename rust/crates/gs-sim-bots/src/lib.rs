@@ -9,6 +9,7 @@ use gs_sim_math::rad_to_deg;
 
 pub mod choose;
 pub mod coast;
+pub mod schedule;
 pub mod threat;
 pub mod tier;
 

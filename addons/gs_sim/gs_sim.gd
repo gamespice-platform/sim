@@ -60,6 +60,7 @@ const MODULES := {
 	&"shots": &"GSSimShots",
 	&"trace_mirror": &"GSSimTraceMirror",
 	&"bot_coast": &"GSSimBotCoast",
+	&"bot_schedule": &"GSSimBotSchedule",
 }
 
 

@@ -14,6 +14,8 @@ mod body_sight;
 mod bot_drops;
 #[cfg(feature = "brain")]
 mod bot_finish;
+#[cfg(feature = "coast")]
+mod bot_schedule;
 #[cfg(feature = "bots")]
 mod bots;
 #[cfg(feature = "brain")]
