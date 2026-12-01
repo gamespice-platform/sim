@@ -35,6 +35,10 @@ pub const ROW_EVENTS: i64 = 8;
 /// In `extra[1]`: the row's crouch is the batch's ([`crate::crouch::row`], before the tick): the
 /// script left it, and the row's columns are the ones before it (gs-player-controller 43).
 pub const ROW_CROUCH: i64 = 16;
+/// In `extra[1]`: the script left the row's height (`extra[0]`) to the batch ([`fill_height`] from
+/// the row's columns), and its answer's yaw is the command's (`extra[10]`, [`fill_yaw`]), as the
+/// script's head left it (gs-player-controller 62).
+pub const ROW_FILL: i64 = 32;
 /// Flags [`events`] adds to a row's answer: events were looked at (the bits after it hold), the
 /// mode changed, the height changed, a slide started or ended, a wall run started or ended.
 pub const OUT_EVENTS: i64 = 64;
@@ -154,6 +158,20 @@ pub fn events(c: &[f64], new: &[f64]) -> i64 {
 const _: () = assert!(cols::STRIDE > 12 && cols::ROW_OUT == 45);
 const _: () = assert!(ROW_CONSTS_AT + CONSTS_LEN == 12 + cols::EXTRA_LEN);
 
+/// A `ROW_FILL` row's height into `extra[0]`: its crouch fraction's height under `tun` (the
+/// row's full tun), as `GSFpsMotor._height`. `None` when the tun or columns lack the crouch.
+pub fn fill_height(tun: &[f64], c: &[f64], extra: &mut [f64]) -> Option<()> {
+    let t = crate::crouch::Tun::read(tun)?;
+    extra[0] = t.height_at(*c.get(crate::crouch::FRACTION)?);
+    Some(())
+}
+
+/// A `ROW_FILL` row's answer yaw: the command's (`extra[10]`), which the script's head set on the
+/// state and its apply would keep.
+pub fn fill_yaw(extra: &[f64], new: &mut [f64]) {
+    new[cols::YAW] = extra[cols::EXTRA_YAW];
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,6 +192,25 @@ mod tests {
         e[0] = 1.8;
         e[1] = bits as f64;
         e
+    }
+
+    #[test]
+    fn fill_takes_height_from_fraction_and_yaw_from_extra() {
+        let mut c = vec![0.0; crate::crouch::COLS_LEN];
+        c[crate::crouch::FRACTION] = 0.25;
+        let mut tun = vec![0.0; crate::crouch::TUN_AT + crate::crouch::TUN_LEN];
+        tun[crate::crouch::TUN_AT + 1] = 1.8;
+        tun[crate::crouch::TUN_AT + 2] = 1.0;
+        let mut e = extra(ROW_FILL);
+        e[0] = -1.0;
+        assert_eq!(fill_height(&tun, &c, &mut e), Some(()));
+        assert_eq!(e[0], 1.8 + (1.0 - 1.8) * 0.25);
+        assert_eq!(fill_height(&tun[..3], &c, &mut e), None);
+        assert_eq!(fill_height(&tun, &c[..cols::STRIDE], &mut e), None);
+        e[cols::EXTRA_YAW] = 1.25;
+        let mut new = columns();
+        fill_yaw(&e, &mut new);
+        assert_eq!(new[cols::YAW], 1.25);
     }
 
     #[test]

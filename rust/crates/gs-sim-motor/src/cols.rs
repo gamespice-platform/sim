@@ -12,6 +12,8 @@ pub const STRIDE: usize = 30;
 /// Where the clock block starts in the columns (`GSFpsStateColumns.CLOCKS`), and its length.
 pub const CLOCKS: usize = 14;
 pub const CLOCK_COUNT: usize = 16;
+/// Where the yaw sits in the columns (`GSFpsStateColumns.YAW`).
+pub const YAW: usize = 12;
 /// Where the previous buttons sit in the columns.
 pub const PREVIOUS_BUTTONS: usize = 13;
 /// Where the wall normal sits in the columns (the clock block's last three values).
@@ -24,6 +26,8 @@ pub const EXTRA_LEN: usize = 27;
 /// Where the extra values sit in the row, and where the command's buttons sit in them.
 const ROW_EXTRA: usize = 12;
 const EXTRA_BUTTONS: usize = 6;
+/// Where the command's yaw sits in the extra values.
+pub const EXTRA_YAW: usize = 10;
 /// Values in the whole tick's input row and its answer.
 pub const ROW_IN: usize = 55;
 pub const ROW_OUT: usize = 45;

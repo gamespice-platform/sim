@@ -65,6 +65,9 @@ pub struct GSSimMotorBatch {
     out: Vec<f64>,
     /// [`Self::run_cols`]'s input rows, kept between calls.
     cols_in: Vec<f64>,
+    /// [`Self::run_slots`]'s extra values with its `ROW_FILL` rows' heights filled, kept between
+    /// calls.
+    extra_in: Vec<f64>,
     /// Row, state and the rest stamp it held before [`Self::run_states`] ticked the row.
     rests: Vec<(usize, Gd<GSSimMotorState>, Rest)>,
     /// The players' resident rows ([`Self::slot_add`]).
@@ -370,6 +373,13 @@ impl GSSimMotorBatch {
         true
     }
 
+    /// The row bit ([`mstate::ROW_FILL`]) with which [`Self::run_slots`] fills a row's height
+    /// from its columns and answers the command's yaw (gs-player-controller 62).
+    #[func]
+    fn row_fill(&self) -> i64 {
+        mstate::ROW_FILL
+    }
+
     /// Rows ticked and `run` calls since the last reset.
     #[func]
     fn counters(&self) -> PackedInt64Array {
@@ -530,6 +540,9 @@ impl GSSimMotorBatch {
         let mut input = std::mem::take(&mut self.cols_in);
         input.clear();
         input.resize(last.max(first) * TICK_IN_LEN, 0.0);
+        let mut ex = std::mem::take(&mut self.extra_in);
+        ex.clear();
+        ex.extend_from_slice(&ep[..last * cols::EXTRA_LEN]);
         for row in first..last {
             let Some(slot) = usize::try_from(slots[row]).ok() else {
                 break;
@@ -544,7 +557,13 @@ impl GSSimMotorBatch {
             else {
                 break;
             };
-            let e = &ep[row * cols::EXTRA_LEN..(row + 1) * cols::EXTRA_LEN];
+            let e = &mut ex[row * cols::EXTRA_LEN..(row + 1) * cols::EXTRA_LEN];
+            if e[1] as i64 & mstate::ROW_FILL != 0
+                && mstate::fill_height(sr.data.tun.as_slice(), &sr.cols, e).is_none()
+            {
+                break;
+            }
+            let e = &*e;
             let m = &mp[row * ROWS_META_LEN..(row + 1) * ROWS_META_LEN];
             let r = &mut input[row * TICK_IN_LEN..(row + 1) * TICK_IN_LEN];
             cols::fill_row(&sr.cols, e, r);
@@ -562,13 +581,16 @@ impl GSSimMotorBatch {
         let mut new = Vec::new();
         for (i, (slot, crouched)) in held.iter().enumerate().take(ticked) {
             let row = first + i;
-            let e = &ep[row * cols::EXTRA_LEN..(row + 1) * cols::EXTRA_LEN];
+            let e = &ex[row * cols::EXTRA_LEN..(row + 1) * cols::EXTRA_LEN];
             let o = &mut self.out[i * TICK_OUT_LEN..(i + 1) * TICK_OUT_LEN];
             let Some(sr) = self.slots.get(*slot) else {
                 break;
             };
             let mut state = sr.data.state.clone();
             answer_cols(&sr.cols, crouched.as_ref(), e, o, &mut new);
+            if e[1] as i64 & mstate::ROW_FILL != 0 {
+                mstate::fill_yaw(e, &mut new);
+            }
             let old = state_answer(&mut state, &sr.cols, crouched.as_ref(), &new, e, o);
             self.rests.push((row, state, old));
             self.slots.ticked(row, *slot, &new);
@@ -583,6 +605,7 @@ impl GSSimMotorBatch {
             answer.extend_from_slice(o);
             answer.extend_from_slice(&new);
         }
+        self.extra_in = ex;
         PackedFloat64Array::from(&answer[..])
     }
 }
