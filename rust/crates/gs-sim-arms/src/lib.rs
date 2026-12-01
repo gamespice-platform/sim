@@ -3,8 +3,14 @@
 //! arm per frame (eleven turns of the elbow pole, each an elbow solve and a depth test against the
 //! held weapon's box); it is presentation only and never feeds the simulation.
 
+pub use gs_sim_figure::Pose;
 pub use gs_sim_math::Vec3;
+
+mod reach;
+/// The engine transform [`ArmIn`] and [`Pose`] take (the scan's [`Xform`] is the same layout).
+pub use gs_sim_math::Xform as PoseXform;
 use gs_sim_math::{clampf, maxf, minf};
+pub use reach::{ArmIn, ArmOut, CLEAR, EXTEND, HOLD_CLEAR_TURN, SLIDE, UNWIND, reach_arm};
 
 /// Turns tried, degrees; ties go to the earlier (smaller) one (`GSViewArmsClear.ANGLES`).
 pub const ANGLES: [f64; 11] = [

@@ -1,10 +1,11 @@
 [package]
 name = "gs-sim-arms"
-description = "The view arms' elbow clearance scan (gs-player-char GSViewArmsClear): pure Rust, no engine types."
+description = "The view arms' elbow clearance scan (gs-player-char GSViewArmsClear) and one arm's whole reach (GSPlayerViewArms._reach): pure Rust, no engine types."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+gs-sim-figure = { path = "../gs-sim-figure" }
 gs-sim-math = { path = "../gs-sim-math" }
