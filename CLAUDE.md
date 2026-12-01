@@ -1,6 +1,6 @@
 # GameSpice Sim
 
-**Native twins of hot script code**, one optional GDExtension (Rust, godot-rust `godot` 0.5.5), one module per job: bots (gs-bot's sight scan), snapshot (gs-net's snapshot encode and decode), interp (gs-net's per-frame interpolator draw), motor (gs-player-controller's collision queries and whole motor tick, `GSSimFpsBody`). The script original stays the specification and the fallback.
+**Native twins of hot script code**, one optional GDExtension (Rust, godot-rust `godot` 0.5.5), one module per job: bots (gs-bot's sight scan), snapshot (gs-net's snapshot encode and decode), interp (gs-net's per-frame interpolator draw), motor (gs-player-controller's collision queries and whole motor tick, `GSSimFpsBody`), panes (gs-props' pane impact sweep, `GSSimPaneSweep`). The script original stays the specification and the fallback.
 
 Read the family [CLAUDE.md](../../CLAUDE.md) first; this file is only what is specific to gs-sim. The reasoning is in [docs/design.md](docs/design.md), the browser build and its status in [docs/web.md](docs/web.md).
 

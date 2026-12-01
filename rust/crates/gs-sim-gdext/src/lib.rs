@@ -77,6 +77,8 @@ mod npc_ai_avoid;
 mod npc_ai_senses;
 #[cfg(feature = "zombie")]
 mod pace;
+#[cfg(feature = "panes")]
+mod panes;
 #[cfg(feature = "players")]
 mod players;
 #[cfg(feature = "pose")]

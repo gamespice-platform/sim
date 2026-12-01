@@ -55,6 +55,7 @@ const MODULES := {
 	&"spawn": &"GSSimSpawnPick",
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",
+	&"panes": &"GSSimPaneSweep",
 	&"unlag": &"GSSimUnlagRing",
 	&"events": &"GSSimTickEvents",
 	&"shots": &"GSSimShots",

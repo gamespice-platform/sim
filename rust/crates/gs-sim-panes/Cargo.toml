@@ -1,0 +1,9 @@
+[package]
+name = "gs-sim-panes"
+description = "Breakable panes struck at speed (gs-props GSPropPaneImpacts): which fast movers are into which pane this tick, pure Rust in the engine's f32 order."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

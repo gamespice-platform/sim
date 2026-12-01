@@ -222,8 +222,8 @@ dependencies = [
  "gs-sim-events",
  "gs-sim-figure",
  "gs-sim-grid2d",
- "gs-sim-hold",
  "gs-sim-hazards",
+ "gs-sim-hold",
  "gs-sim-interest",
  "gs-sim-interp",
  "gs-sim-math",
@@ -231,6 +231,7 @@ dependencies = [
  "gs-sim-navbuild",
  "gs-sim-navjoin",
  "gs-sim-npcai",
+ "gs-sim-panes",
  "gs-sim-players",
  "gs-sim-present",
  "gs-sim-pvs",
@@ -304,6 +305,10 @@ version = "0.1.0"
 dependencies = [
  "gs-sim-math",
 ]
+
+[[package]]
+name = "gs-sim-panes"
+version = "0.1.0"
 
 [[package]]
 name = "gs-sim-players"
