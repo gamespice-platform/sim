@@ -151,6 +151,21 @@ impl GSSimCrowdGrid {
             .map_or(Vector3::INF, gv)
     }
 
+    /// For each of [param points], how many of [param at] lie within [param radius] in 3D (gs-npc's
+    /// `GSNpcSpawner.count_near_each` to the bit). Stateless: the grid is not read.
+    #[func]
+    fn count_within(
+        &mut self,
+        points: PackedVector3Array,
+        at: PackedVector3Array,
+        radius: f64,
+    ) -> PackedInt32Array {
+        let p: Vec<Vec3> = points.as_slice().iter().map(|q| v3(*q)).collect();
+        let a: Vec<Vec3> = at.as_slice().iter().map(|q| v3(*q)).collect();
+        gs_sim_crowd::count_within(&p, &a, radius, &mut self.scratch);
+        PackedInt32Array::from(self.scratch.as_slice())
+    }
+
     #[func]
     fn describe(&self) -> VarDictionary {
         let mut d = VarDictionary::new();

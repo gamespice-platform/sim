@@ -258,6 +258,24 @@ impl Grid {
     }
 }
 
+/// gs-npc's `GSNpcSpawner.count_near_each`: for each of `points`, how many of `at` lie within
+/// `radius` in 3D, written to `out` in the points' order. The script's test to the bit: the
+/// `f32` squared distance `(point - at).length_squared()` widened and compared with the `f64`
+/// `radius * radius`. A brute pass: the callers ask for a few dozen points over a few hundred.
+pub fn count_within(points: &[Vec3], at: &[Vec3], radius: f64, out: &mut Vec<i32>) {
+    out.clear();
+    let reach = radius * radius;
+    for point in points {
+        let mut n = 0i32;
+        for p in at {
+            if f64::from((*point - *p).length_squared()) <= reach {
+                n += 1;
+            }
+        }
+        out.push(n);
+    }
+}
+
 /// `GSNpcAiSteering.seek`: the flat unit direction from `from` to `goal`, zero within a millimetre.
 #[inline]
 pub fn seek(from: Vec3, goal: Vec3) -> Vec3 {
@@ -384,5 +402,22 @@ mod tests {
             None
         );
         assert_eq!(seek(v(1.0, 0.0, 1.0), v(1.0, 5.0, 1.0)), Vec3::default());
+    }
+
+    #[test]
+    fn count_within_matches_a_per_point_scan() {
+        let at = [
+            v(0.0, 0.0, 0.0),
+            v(3.0, 0.0, 4.0),
+            v(0.0, 5.0, 0.0),
+            v(-2.0, 0.0, 0.0),
+        ];
+        let mut out = vec![9];
+        count_within(&[v(0.0, 0.0, 0.0), v(100.0, 0.0, 0.0)], &at, 5.0, &mut out);
+        assert_eq!(out, vec![4, 0]);
+        count_within(&[v(0.0, 0.0, 0.0)], &at, 4.999, &mut out);
+        assert_eq!(out, vec![2]);
+        count_within(&[], &at, 5.0, &mut out);
+        assert!(out.is_empty());
     }
 }
