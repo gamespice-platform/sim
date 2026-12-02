@@ -15,6 +15,8 @@
 
 use gs_sim_math::{Quat, lerp_f32, quat_mul, quat_normalized, quat_slerp};
 
+pub mod stride;
+
 /// `CMP_EPSILON`.
 const EPS: f64 = 0.00001;
 
@@ -52,7 +54,7 @@ fn zero_approx_f32(v: f32) -> bool {
 }
 
 /// `Math::fposmod(double, double)`.
-fn fposmod(x: f64, y: f64) -> f64 {
+pub(crate) fn fposmod(x: f64, y: f64) -> f64 {
     let mut value = x % y;
     if (value < 0.0 && y > 0.0) || (value > 0.0 && y < 0.0) {
         value += y;

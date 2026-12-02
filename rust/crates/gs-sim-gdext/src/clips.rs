@@ -12,7 +12,7 @@ use std::sync::Arc;
 use godot::classes::animation::{InterpolationType, LoopMode, TrackType};
 use godot::classes::{AnimationLibrary, Skeleton3D};
 use godot::prelude::*;
-use gs_sim_clips::{Clip, ClipSet, Interp, Player, Track};
+use gs_sim_clips::{Clip, ClipSet, Interp, Player, Track, stride};
 use gs_sim_math::{Vec3, rotation_quaternion};
 
 /// One library on one skeleton, baked. Empty (and [method is_ready] false) when a clip uses
@@ -290,6 +290,55 @@ impl GSSimClipPlayer {
         }
     }
 
+    /// `GSHumanoidFigure._stride_fraction` in one call: how far through its stride [param clip] is,
+    /// 0 to 1, from its distance [param table]; -1 when it is not the clip playing or the table
+    /// cannot be read.
+    #[func]
+    fn stride_fraction(&self, clip: StringName, table: PackedFloat32Array) -> f64 {
+        match self.playing_time(&clip) {
+            Some((position, length)) => stride::fraction(table.as_slice(), position, length),
+            None => -1.0,
+        }
+    }
+
+    /// `GSHumanoidFigure._matched_rate`, the rate set when there is one, then `advance(dt)`, in one
+    /// call: answers the matched rate, or NaN (the rate left as it was) when [param clip] is not
+    /// playing, there is no frame time or the [param table] cannot be read.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn stride_step(
+        &mut self,
+        clip: StringName,
+        table: PackedFloat32Array,
+        speed: f64,
+        dt: f64,
+        back: f64,
+        max_rate: f64,
+        span: f64,
+    ) -> f64 {
+        let matched = match self.playing_time(&clip) {
+            Some((position, length)) => {
+                let gait = stride::Gait {
+                    speed,
+                    dt,
+                    back,
+                    max_rate,
+                    span,
+                };
+                stride::matched_rate(table.as_slice(), position, length, gait)
+            }
+            None => f64::NAN,
+        };
+        if let (Some(set), Some(p)) = (self.set.as_ref(), self.player.as_mut()) {
+            if !matched.is_nan() {
+                p.speed_scale = matched as f32;
+            }
+            p.advance(set, dt);
+        }
+        self.flush();
+        matched
+    }
+
     /// Leaves the bones whose byte in [param skip] is not zero alone from now on (a far figure's
     /// fingers); an empty array poses every bone again.
     #[func]
@@ -298,6 +347,13 @@ impl GSSimClipPlayer {
             let mask: Vec<bool> = skip.as_slice().iter().map(|&b| b != 0).collect();
             p.set_skip(&mask);
         }
+    }
+
+    /// The playing clip's position and length when it is [param clip].
+    fn playing_time(&self, clip: &StringName) -> Option<(f64, f64)> {
+        let (set, p) = (self.set.as_ref()?, self.player.as_ref()?);
+        let i = p.current_animation()?;
+        (self.list[i] == *clip).then(|| (p.current_position(set), p.current_length(set)))
     }
 
     /// The bones the last calls posed, into the skeleton.
