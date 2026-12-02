@@ -212,7 +212,8 @@ mod tests {
         let mut s = GateSlot::default();
         let _ = gate_step(&mut s, 1234, &moving(0.1, 0.01), &RULES);
         assert_eq!(s.phase, (234.0 * 0.618034f64) % 1.0 * 0.1);
-        assert_eq!(s.frames, 1234 % 2 + 1);
+        let parity = 1234 % 2;
+        assert_eq!(s.frames, parity + 1);
     }
 
     #[test]
