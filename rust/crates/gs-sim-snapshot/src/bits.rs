@@ -62,6 +62,18 @@ impl Writer {
         }
     }
 
+    /// `GSNetWriter`'s deferred writes: `fields` is `(value, bits)` pairs, each one `write_bits`.
+    /// An odd last value is ignored.
+    pub fn write_fields(&mut self, fields: &[i64]) {
+        let (pairs, _) = fields.as_chunks::<2>();
+        let end_bits: usize = pairs.iter().map(|p| p[1].clamp(0, 64) as usize).sum();
+        let want = (self.bit_pos + end_bits).div_ceil(8).min(MAX_BYTES);
+        self.bytes.reserve(want.saturating_sub(self.bytes.len()));
+        for &[value, bits] in pairs {
+            self.write_bits(value, bits);
+        }
+    }
+
     /// `write_bytes`' tail: the bytes at the (aligned) end.
     pub fn append_aligned(&mut self, data: &[u8]) {
         if self.bytes.len() + data.len() > MAX_BYTES {
@@ -138,6 +150,42 @@ impl<'a> Reader<'a> {
         let remainder = self.bit_pos & 7;
         if remainder != 0 {
             self.bit_pos += 8 - remainder;
+        }
+    }
+}
+
+#[cfg(test)]
+mod write_fields_tests {
+    use super::Writer;
+
+    #[test]
+    fn fields_match_one_write_at_a_time() {
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for round in 0..200 {
+            let mut a = Writer::new();
+            let mut b = Writer::new();
+            let lead = (round % 9) as i64;
+            if lead > 0 {
+                a.write_bits(0x15, lead);
+                b.write_bits(0x15, lead);
+            }
+            let mut fields = Vec::new();
+            for _ in 0..(next() % 40) {
+                let bits = (next() % 66) as i64 - 1;
+                let value = next() as i64;
+                fields.push(value);
+                fields.push(bits);
+                a.write_bits(value, bits);
+            }
+            b.write_fields(&fields);
+            assert_eq!(a.bytes, b.bytes, "round {round}");
+            assert_eq!(a.bit_pos, b.bit_pos, "round {round}");
         }
     }
 }

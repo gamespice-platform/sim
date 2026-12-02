@@ -50,6 +50,7 @@ const MODULES := {
 	&"npc_ai_senses": &"GSSimNpcAiSenses",
 	&"npc_ai_avoid": &"GSSimNpcAiAvoid",
 	&"figure": &"GSSimLegs",
+	&"net_bits": &"GSSimNetBits",
 	&"net_pack": &"GSSimFpsNetPack",
 	&"weapon_net": &"GSSimFpsWeaponNet",
 	&"net_pull_batch": &"GSSimFpsNetPullBatch",

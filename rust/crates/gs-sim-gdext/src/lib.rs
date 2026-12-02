@@ -68,6 +68,8 @@ mod navjoin;
 mod navline;
 #[cfg(feature = "navbuild")]
 mod navpoints;
+#[cfg(feature = "net_bits")]
+mod net_bits;
 #[cfg(feature = "net_core")]
 mod net_core;
 #[cfg(feature = "net_pack")]
