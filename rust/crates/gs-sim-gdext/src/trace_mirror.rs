@@ -71,10 +71,14 @@ fn shape_geom(shape: &Gd<Shape3D>) -> Option<Geom> {
     }
     if let Ok(c) = shape.clone().try_cast::<ConvexPolygonShape3D>() {
         let data = PhysicsServer3D::singleton().shape_get_data(shape.get_rid());
-        let pts = data
+        let points: Vec<F3> = c.get_points().as_slice().iter().map(|p| f3(*p)).collect();
+        let verts = data
             .try_to::<PackedVector3Array>()
-            .unwrap_or_else(|_| c.get_points());
-        return Geom::hull(pts.as_slice().iter().map(|p| f3(*p)).collect());
+            .map(|d| d.as_slice().iter().map(|p| f3(*p)).collect())
+            .unwrap_or_else(|_| points.clone());
+        // The engine built `verts` from the shape's points on its integer grid; the mirror merges
+        // faces on the same grid.
+        return Geom::hull_on_grid(verts, &points);
     }
     let c = shape.clone().try_cast::<ConcavePolygonShape3D>().ok()?;
     Geom::faces(c.get_faces().as_slice().iter().map(|p| f3(*p)).collect())

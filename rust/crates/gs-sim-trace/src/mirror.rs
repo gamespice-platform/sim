@@ -479,6 +479,12 @@ impl Mirror {
             // Godot carries the last bisection fraction into the next shape's whole-motion test
             // (see `GShape::cast_carried`). Its broadphase order shifts as the BVH re-optimises,
             // so shapes skipped only by that test are retried with the best hit's carry.
+            // That order is not reproducible from here: `GodotBroadPhase3DBVH` culls in tree
+            // order, and the tree moves with every body's update (a leaf's items swap on each
+            // removal, `incremental_optimize` reinserts one item a tick), players included. Only
+            // a port of `BVH_Tree` fed every space update in Godot's order would match it, so
+            // the casts a carry decides (the motor parity audit's `cast_diff`, under 0.1% of
+            // casts on every FC map, some a whole bracket apart) stay a known gap.
             let mut best: Option<(f32, f32, usize)> = None;
             let mut carried = 1.0_f32;
             let mut retry = Vec::new();

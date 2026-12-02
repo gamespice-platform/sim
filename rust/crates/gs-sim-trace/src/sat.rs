@@ -662,12 +662,13 @@ pub fn solve(
         Geom::Hull {
             verts,
             extreme,
+            grid,
             mesh,
         } => {
             let hull = Sh::Hull {
                 verts,
                 extreme: extreme.len(),
-                mesh: mesh.get(verts),
+                mesh: mesh.get(verts, grid.as_ref()),
             };
             let mut s = Sat::new(cap, xq, hull, shape.xf, ma, 0.0);
             capsule_convex(&mut s) && s.contacts(false, out)

@@ -4,7 +4,9 @@
 //! then `f64`s (3, 4 and 3 per item). Version 3 adds the Godot shapes ([`GShape`]): a `u32`
 //! count, then per shape a geometry tag `u8` (0 box: three `f32` half extents; 1 hull, 2
 //! trimesh: a `u32` vertex count then three `f32`s each), the transform as twelve `f32`s (basis
-//! rows, origin), `layer u32`, `shape u32` and its piece range as two `u32`s. Everything else
+//! rows, origin), `layer u32`, `shape u32` and its piece range as two `u32`s. Tag 3 is a hull on
+//! Godot's integer grid: its vertices as tag 1, the grid `scaling` as three `f32`s, then three
+//! `i32`s per vertex (see [`crate::hull::Grid`]). Everything else
 //! (hull extremes, face hierarchy, bounds) is rebuilt from these, the same way every time, so a
 //! blob read back writes the same bytes. Version 2 blobs still load (no shapes).
 
@@ -17,6 +19,7 @@ const VERSION: u32 = 3;
 const TAG_BOX: u8 = 0;
 const TAG_HULL: u8 = 1;
 const TAG_FACES: u8 = 2;
+const TAG_HULL_GRID: u8 = 3;
 
 fn put_f32s(out: &mut Vec<u8>, vs: &[f32]) {
     for v in vs {
@@ -84,6 +87,16 @@ impl Reader<'_> {
             TAG_BOX => Geom::Box(self.f32s::<3>()?),
             TAG_HULL => Geom::hull(self.points()?)?,
             TAG_FACES => Geom::faces(self.points()?)?,
+            TAG_HULL_GRID => {
+                let verts = self.points()?;
+                let scaling = self.f32s::<3>()?;
+                let mut points = Vec::with_capacity(verts.len());
+                for _ in 0..verts.len() {
+                    points.push([self.u32()? as i32, self.u32()? as i32, self.u32()? as i32]);
+                }
+                let grid = crate::hull::Grid { scaling, points };
+                Geom::hull_with(verts, Some(grid))?
+            }
             _ => return None,
         };
         let xf = Xf::from_floats(self.f32s::<12>()?);
@@ -133,6 +146,20 @@ impl Mirror {
                 Geom::Box(h) => {
                     out.push(TAG_BOX);
                     put_f32s(&mut out, h);
+                }
+                Geom::Hull {
+                    verts,
+                    grid: Some(g),
+                    ..
+                } => {
+                    out.push(TAG_HULL_GRID);
+                    put_points(&mut out, verts);
+                    put_f32s(&mut out, &g.scaling);
+                    for k in &g.points {
+                        for c in k {
+                            put_u32(&mut out, *c as u32);
+                        }
+                    }
                 }
                 Geom::Hull { verts, .. } => {
                     out.push(TAG_HULL);

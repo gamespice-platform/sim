@@ -336,6 +336,9 @@ pub enum Geom {
     Hull {
         verts: Vec<F3>,
         extreme: Vec<u32>,
+        /// Godot's integer grid under `verts`, when the shape's points are known: the faces are
+        /// then merged exactly as the engine merges them.
+        grid: Option<crate::hull::Grid>,
         /// Faces and edges for the SAT rest and overlap tests, built on first use.
         mesh: crate::hull::MeshCell,
     },
@@ -344,8 +347,20 @@ pub enum Geom {
 }
 
 impl Geom {
+    /// The hull of the server's vertices (`shape_get_data`) on the grid Godot built them on from
+    /// the shape's `points` ([`crate::hull::Grid::of`]; without it when no grid fits).
+    pub fn hull_on_grid(verts: Vec<F3>, points: &[F3]) -> Option<Geom> {
+        let grid = crate::hull::Grid::of(&verts, points);
+        Geom::hull_with(verts, grid)
+    }
+
     /// The hull of the server's vertices (`shape_get_data`), in its order.
     pub fn hull(verts: Vec<F3>) -> Option<Geom> {
+        Geom::hull_with(verts, None)
+    }
+
+    /// The hull of `verts` on `grid` (see [`Geom::Hull`]).
+    pub fn hull_with(verts: Vec<F3>, grid: Option<crate::hull::Grid>) -> Option<Geom> {
         if verts.is_empty() {
             return None;
         }
@@ -371,9 +386,11 @@ impl Geom {
                 }
             }
         }
+        let grid = grid.filter(|g| g.points.len() == verts.len());
         Some(Geom::Hull {
             verts,
             extreme,
+            grid,
             mesh: crate::hull::MeshCell::default(),
         })
     }
