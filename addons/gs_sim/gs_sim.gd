@@ -46,6 +46,7 @@ const MODULES := {
 	&"navjoin": &"GSSimNavJoin",
 	&"navbuild": &"GSSimNavBuild",
 	&"navline": &"GSSimNavLine",
+	&"navpoints": &"GSSimNavPoints",
 	&"npc_ai_senses": &"GSSimNpcAiSenses",
 	&"npc_ai_avoid": &"GSSimNpcAiAvoid",
 	&"figure": &"GSSimLegs",

@@ -65,6 +65,8 @@ mod navbuild;
 mod navjoin;
 #[cfg(feature = "navbuild")]
 mod navline;
+#[cfg(feature = "navbuild")]
+mod navpoints;
 #[cfg(feature = "net_core")]
 mod net_core;
 #[cfg(feature = "net_pack")]

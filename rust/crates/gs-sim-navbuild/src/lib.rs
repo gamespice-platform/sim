@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
 pub mod line;
+pub mod points;
 
 /// Metres of (x, z) one obstacle or cover bucket covers (`GSNpcNavIndex.OBSTACLE_CELL`).
 pub const OBSTACLE_CELL: f64 = 4.0;

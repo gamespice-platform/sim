@@ -6,6 +6,7 @@
 //! Rounding as the crate's: `Vector3`/`Vector2` stay `f32`, script floats are `f64`, and every
 //! comparison promotes the engine value where the script reads it as a float.
 
+use super::points::PointIndex;
 use super::{CellHasher, Cells, floori};
 use gs_sim_math::{Vec3, lerp_f32, maxf, minf};
 use std::collections::HashSet;
@@ -18,15 +19,13 @@ type CellSet = HashSet<(i32, i32), BuildHasherDefault<CellHasher>>;
 
 /// One filter's view of a nav graph, read-only once built (so worker threads may share it).
 pub struct LineGraph {
-    points: Vec<Vec3>,
+    index: PointIndex,
     passable: Vec<bool>,
     starts: Vec<u32>,
     links: Vec<u32>,
     surrounded: Vec<bool>,
     point_radius: f64,
     grid_spacing: f64,
-    bucket_size: f64,
-    buckets: Cells,
     cuts: Vec<Vec3>,
     cut_size: f64,
     cut_index: Cells,
@@ -51,15 +50,7 @@ impl LineGraph {
         } else {
             point_radius
         };
-        let bucket_size = maxf(spacing * 2.0, 1.0);
-        let mut buckets = Cells::default();
-        for (i, p) in points.iter().enumerate() {
-            let key = (
-                floori(f64::from(p.x) / bucket_size),
-                floori(f64::from(p.z) / bucket_size),
-            );
-            buckets.entry(key).or_default().push(i as u32);
-        }
+        let index = PointIndex::new(points, maxf(spacing * 2.0, 1.0));
 
         let cut_size = maxf(grid_spacing * 2.0, 1.0);
         let mut cut_index = Cells::default();
@@ -82,32 +73,32 @@ impl LineGraph {
         }
 
         let mut g = Self {
-            points,
+            index,
             passable,
             starts,
             links,
             surrounded: Vec::new(),
             point_radius,
             grid_spacing,
-            bucket_size,
-            buckets,
             cuts,
             cut_size,
             cut_index,
             cut_near,
         };
-        g.surrounded = (0..g.points.len()).map(|i| g.sectors_full(i)).collect();
+        g.surrounded = (0..g.index.points().len())
+            .map(|i| g.sectors_full(i))
+            .collect();
         g
     }
 
     /// How many points the snapshot holds.
     pub fn len(&self) -> usize {
-        self.points.len()
+        self.index.points().len()
     }
 
     /// Whether the snapshot holds no point.
     pub fn is_empty(&self) -> bool {
-        self.points.is_empty()
+        self.index.points().is_empty()
     }
 
     fn neighbours(&self, i: usize) -> &[u32] {
@@ -204,7 +195,7 @@ impl LineGraph {
         if self.grid_spacing <= 0.0 {
             return true;
         }
-        if f64::from(at.distance_to(self.points[point])) <= clear {
+        if f64::from(at.distance_to(self.index.points()[point])) <= clear {
             return true;
         }
         self.surrounded[point]
@@ -212,11 +203,11 @@ impl LineGraph {
 
     /// `_surrounded`: a neighbour in every 45 degree sector within two cells.
     fn sectors_full(&self, point: usize) -> bool {
-        let here = self.points[point];
+        let here = self.index.points()[point];
         let reach = self.grid_spacing * 2.0;
         let mut seen = 0u32;
         for &n in self.neighbours(point) {
-            let mut d = self.points[n as usize] - here;
+            let mut d = self.index.points()[n as usize] - here;
             d.y = 0.0;
             let len = f64::from(d.length());
             if len <= reach && len > 0.001 {
@@ -235,51 +226,7 @@ impl LineGraph {
         } else {
             radius
         };
-        let limit_sq = limit * limit;
-        let mut best: i64 = -1;
-        let mut best_sq = f64::INFINITY;
-        let cell = self.bucket_size;
-        let (px, pz) = (f64::from(p.x), f64::from(p.z));
-        let x0 = ((px - limit) / cell).floor() as i64;
-        let x1 = ((px + limit) / cell).floor() as i64;
-        let z0 = ((pz - limit) / cell).floor() as i64;
-        let z1 = ((pz + limit) / cell).floor() as i64;
-
-        if (x1 - x0 + 1).saturating_mul(z1 - z0 + 1) > self.points.len() as i64 {
-            for (i, q) in self.points.iter().enumerate() {
-                let d = f64::from((p - *q).length_squared());
-                let i = i as i64;
-                if d <= limit_sq && (d < best_sq || (d == best_sq && i < best)) {
-                    if !self.passable[i as usize] {
-                        continue;
-                    }
-                    best_sq = d;
-                    best = i;
-                }
-            }
-            return usize::try_from(best).ok();
-        }
-
-        for bx in x0..=x1 {
-            for bz in z0..=z1 {
-                let Some(bucket) = self.buckets.get(&(bx as i32, bz as i32)) else {
-                    continue;
-                };
-                for &i in bucket {
-                    let d = f64::from((p - self.points[i as usize]).length_squared());
-                    let i = i64::from(i);
-                    if d > limit_sq || d > best_sq || (d == best_sq && i > best) {
-                        continue;
-                    }
-                    if !self.passable[i as usize] {
-                        continue;
-                    }
-                    best_sq = d;
-                    best = i;
-                }
-            }
-        }
-        usize::try_from(best).ok()
+        self.index.nearest_by(p, limit, |i| self.passable[i])
     }
 
     /// `GSNpcNavLine.crosses_cut`: whether the line crosses a segment the prune cut.
