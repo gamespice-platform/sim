@@ -29,6 +29,7 @@ impl GSSimKillViewTrack {
     /// Holds the newest [param cap] samples (at least one); clears any held.
     #[func]
     fn setup(&mut self, cap: i32) {
+        crate::calls::hit("GSSimKillViewTrack.setup");
         self.ring = Ring::new(usize::try_from(cap).unwrap_or(0).max(1));
     }
 
@@ -42,6 +43,7 @@ impl GSSimKillViewTrack {
         cursor: Vector2,
         aux: PackedFloat32Array,
     ) {
+        crate::calls::hit("GSSimKillViewTrack.record");
         let b = xform.basis.rows;
         let v = |v: Vector3| Vec3::new(v.x, v.y, v.z);
         let o = xform.origin;
@@ -57,24 +59,28 @@ impl GSSimKillViewTrack {
     /// How many samples are held.
     #[func]
     fn samples(&self) -> i32 {
+        crate::calls::hit("GSSimKillViewTrack.samples");
         self.ring.count as i32
     }
 
     /// The newest sample's time; only meaningful with samples held.
     #[func]
     fn newest(&self) -> f64 {
+        crate::calls::hit("GSSimKillViewTrack.newest");
         self.ring.time_at(self.ring.count.saturating_sub(1))
     }
 
     /// Sample [param i]'s time, oldest first.
     #[func]
     fn time_at(&self, i: i32) -> f64 {
+        crate::calls::hit("GSSimKillViewTrack.time_at");
         self.ring.time_at(usize::try_from(i).unwrap_or(0))
     }
 
     /// Sample [param i]'s row of `STRIDE` floats, oldest first.
     #[func]
     fn row_at(&self, i: i32) -> PackedFloat32Array {
+        crate::calls::hit("GSSimKillViewTrack.row_at");
         PackedFloat32Array::from(self.ring.row_at(usize::try_from(i).unwrap_or(0)))
     }
 }

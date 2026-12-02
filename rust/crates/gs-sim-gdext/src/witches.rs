@@ -108,18 +108,21 @@ impl GSSimWitches {
     /// Forgets level [param key]'s witches and doors (it then has none).
     #[func]
     fn clear_level(&mut self, key: i64) {
+        crate::calls::hit("GSSimWitches.clear_level");
         self.levels.insert(key, Witches::default());
     }
 
     /// Forgets level [param key] altogether (a level freed).
     #[func]
     fn remove_level(&mut self, key: i64) {
+        crate::calls::hit("GSSimWitches.remove_level");
         self.levels.remove(&key);
     }
 
     /// Whether level [param key] is registered.
     #[func]
     fn has_level(&self, key: i64) -> bool {
+        crate::calls::hit("GSSimWitches.has_level");
         self.levels.contains_key(&key)
     }
 
@@ -139,6 +142,7 @@ impl GSSimWitches {
         sight: f64,
         cone: f64,
     ) {
+        crate::calls::hit("GSSimWitches.add_witch");
         self.levels.entry(key).or_default().loops.push(Loop {
             points: points.as_slice().iter().map(|p| v3(*p)).collect(),
             lengths: lengths.as_slice().to_vec(),
@@ -153,12 +157,14 @@ impl GSSimWitches {
     /// Level [param key]'s door bodies by slot (`LmLevel.door_rid`; an invalid RID excludes nothing).
     #[func]
     fn set_doors(&mut self, key: i64, rids: Array<Rid>) {
+        crate::calls::hit("GSSimWitches.set_doors");
         self.levels.entry(key).or_default().doors = rids.iter_shared().collect();
     }
 
     /// How many witches level [param key] has.
     #[func]
     fn witch_count(&self, key: i64) -> i32 {
+        crate::calls::hit("GSSimWitches.witch_count");
         self.levels.get(&key).map_or(0, |w| w.loops.len() as i32)
     }
 
@@ -184,6 +190,7 @@ impl GSSimWitches {
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
         exclude: Array<Rid>,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWitches.watch");
         let Some(level) = self.levels.get(&key) else {
             godot_error!("GSSimWitches.watch: level {key} is not registered");
             return PackedFloat64Array::new();

@@ -96,6 +96,7 @@ impl GSSimBotSenses {
         teams: PackedInt32Array,
         alive: PackedByteArray,
     ) {
+        crate::calls::hit("GSSimBotSenses.load_contacts");
         let n = ids
             .len()
             .min(points.len())
@@ -126,6 +127,7 @@ impl GSSimBotSenses {
     /// scans the whole table. The answer is the same either way.
     #[func]
     fn set_grid_cell(&mut self, cell: f64) {
+        crate::calls::hit("GSSimBotSenses.set_grid_cell");
         self.grid_cell = cell.max(0.0) as f32;
     }
 
@@ -133,6 +135,7 @@ impl GSSimBotSenses {
     /// tests sight to them.
     #[func]
     fn load_eyes(&mut self, eyes: PackedVector3Array) {
+        crate::calls::hit("GSSimBotSenses.load_eyes");
         let pk = Arc::make_mut(&mut self.packed);
         pk.eyes.clear();
         pk.eyes
@@ -144,6 +147,7 @@ impl GSSimBotSenses {
     /// measures the sight LOD's distance to them.
     #[func]
     fn load_positions(&mut self, positions: PackedVector3Array) {
+        crate::calls::hit("GSSimBotSenses.load_positions");
         let pk = Arc::make_mut(&mut self.packed);
         pk.positions.clear();
         pk.positions
@@ -165,6 +169,7 @@ impl GSSimBotSenses {
         target_id: i64,
         visible: bool,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotSenses.candidates");
         let q = Query {
             me_id,
             me_team: me_team as i32,
@@ -184,12 +189,14 @@ impl GSSimBotSenses {
     /// The last scan's scores, one per index it returned.
     #[func]
     fn scores(&self) -> PackedFloat32Array {
+        crate::calls::hit("GSSimBotSenses.scores");
         PackedFloat32Array::from(self.found.scores.as_slice())
     }
 
     /// Whether the last scan found its visible target dead.
     #[func]
     fn target_dead(&self) -> bool {
+        crate::calls::hit("GSSimBotSenses.target_dead");
         self.found.target_dead
     }
 }

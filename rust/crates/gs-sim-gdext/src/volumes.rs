@@ -20,12 +20,14 @@ impl GSSimVolumes {
     /// Forgets every box (a new map).
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimVolumes.clear");
         self.set.clear();
     }
 
     /// Adds one volume (a negative size is flipped, as `AABB.abs()`).
     #[func]
     fn add_box(&mut self, aabb: Aabb) {
+        crate::calls::hit("GSSimVolumes.add_box");
         self.set
             .add(Bounds::from_position_size(v3(aabb.position), v3(aabb.size)));
     }
@@ -33,6 +35,7 @@ impl GSSimVolumes {
     /// Adds every box of [param boxes].
     #[func]
     fn add_boxes(&mut self, boxes: Array<Aabb>) {
+        crate::calls::hit("GSSimVolumes.add_boxes");
         for b in boxes.iter_shared() {
             self.set
                 .add(Bounds::from_position_size(v3(b.position), v3(b.size)));
@@ -41,6 +44,7 @@ impl GSSimVolumes {
 
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimVolumes.count");
         self.set.len() as i64
     }
 
@@ -54,6 +58,7 @@ impl GSSimVolumes {
         below: Vector3,
         above: Vector3,
     ) -> PackedByteArray {
+        crate::calls::hit("GSSimVolumes.clear_of");
         let pts: Vec<[f32; 3]> = points.as_slice().iter().map(|v| v3(*v)).collect();
         let out = self.set.clear_of(&pts, v3(below), v3(above));
         PackedByteArray::from(out.as_slice())

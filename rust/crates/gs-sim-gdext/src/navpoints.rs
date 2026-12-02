@@ -24,6 +24,7 @@ impl GSSimNavPoints {
     /// nothing kept, for a size that is not positive.
     #[func]
     fn build(&mut self, points: PackedVector3Array, bucket_size: f64) -> bool {
+        crate::calls::hit("GSSimNavPoints.build");
         self.index = None;
         if bucket_size.is_nan() || bucket_size <= 0.0 {
             return false;
@@ -36,6 +37,7 @@ impl GSSimNavPoints {
     /// How many points the index holds; -1 with none built.
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimNavPoints.size");
         self.index.as_ref().map_or(-1, |x| x.points().len() as i64)
     }
 
@@ -43,6 +45,7 @@ impl GSSimNavPoints {
     /// points within it, or -1.
     #[func]
     fn nearest(&self, p: Vector3, limit: f64) -> i64 {
+        crate::calls::hit("GSSimNavPoints.nearest");
         self.index
             .as_ref()
             .and_then(|x| x.nearest_by(v3(p), limit, |_| true))
@@ -53,6 +56,7 @@ impl GSSimNavPoints {
     /// the predicate accepts is its answer. Empty with none built.
     #[func]
     fn ranked(&self, p: Vector3, limit: f64) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavPoints.ranked");
         let Some(index) = self.index.as_ref() else {
             return PackedInt32Array::new();
         };

@@ -24,6 +24,7 @@ impl GSSimDoorReach {
     /// Holds [param count] doors, the new ones unposed (identity, zero size); fails loudly below zero.
     #[func]
     fn resize(&mut self, count: i32) {
+        crate::calls::hit("GSSimDoorReach.resize");
         match usize::try_from(count) {
             Ok(n) => self.panels.resize(n, Panel::default()),
             Err(_) => {
@@ -35,6 +36,7 @@ impl GSSimDoorReach {
     /// How many doors are held.
     #[func]
     fn count(&self) -> i32 {
+        crate::calls::hit("GSSimDoorReach.count");
         self.panels.len() as i32
     }
 
@@ -42,6 +44,7 @@ impl GSSimDoorReach {
     /// and its box size. An index outside the table is an error and changes nothing.
     #[func]
     fn set_door(&mut self, index: i32, frame: Transform3D, inverse: Transform3D, size: Vector3) {
+        crate::calls::hit("GSSimDoorReach.set_door");
         let Some(panel) = usize::try_from(index)
             .ok()
             .and_then(|i| self.panels.get_mut(i))
@@ -63,6 +66,7 @@ impl GSSimDoorReach {
     /// [param aim] (or close enough to touch), `-1` for none.
     #[func]
     fn door_for(&self, eyes: Vector3, aim: Vector3, reach: f64) -> i64 {
+        crate::calls::hit("GSSimDoorReach.door_for");
         door_for(&self.panels, v3(eyes), v3(aim), reach)
     }
 
@@ -71,6 +75,7 @@ impl GSSimDoorReach {
     /// for a swinging door). Lengths that do not agree are an error and change nothing.
     #[func]
     fn set_spots(&mut self, places: PackedFloat64Array, swing: PackedByteArray) {
+        crate::calls::hit("GSSimDoorReach.set_spots");
         let p = places.as_slice();
         let w = swing.as_slice();
         if p.len() != w.len() * 4 {
@@ -99,6 +104,7 @@ impl GSSimDoorReach {
     /// How many doors [method set_spots] holds.
     #[func]
     fn spot_count(&self) -> i32 {
+        crate::calls::hit("GSSimDoorReach.spot_count");
         self.spots.len() as i32
     }
 
@@ -106,6 +112,7 @@ impl GSSimDoorReach {
     /// [param radius] flat of their centre, in document order.
     #[func]
     fn near_swing(&mut self, at: Vector3, radius: f64, below: f64, above: f64) -> PackedInt32Array {
+        crate::calls::hit("GSSimDoorReach.near_swing");
         let mut found = std::mem::take(&mut self.found);
         near_swing(&self.spots, v3(at), radius, below, above, &mut found);
         let out = PackedInt32Array::from(found.as_slice());

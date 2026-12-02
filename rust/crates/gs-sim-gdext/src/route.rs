@@ -99,6 +99,7 @@ impl GSSimRouteBots {
         flags: PackedInt32Array,
         finish: Vector3,
     ) -> i64 {
+        crate::calls::hit("GSSimRouteBots.add_route");
         let n = at.len();
         if radius.len() != n || max.len() != n || flags.len() != n {
             godot_error!(
@@ -142,6 +143,7 @@ impl GSSimRouteBots {
     /// A new bot at the start of [param route]; its slot, or -1 for no such route (an error).
     #[func]
     fn add(&mut self, route: i64) -> i64 {
+        crate::calls::hit("GSSimRouteBots.add");
         if usize::try_from(route)
             .ok()
             .is_none_or(|r| r >= self.routes.len())
@@ -161,6 +163,7 @@ impl GSSimRouteBots {
     /// Lets [param slot] go; it is reused by a later `add`.
     #[func]
     fn remove(&mut self, slot: i32) {
+        crate::calls::hit("GSSimRouteBots.remove");
         if let Some(s) = self.slot(slot, "remove") {
             self.bots[s] = None;
             self.free.push(s);
@@ -170,12 +173,14 @@ impl GSSimRouteBots {
     /// Bots held.
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimRouteBots.count");
         (self.bots.len() - self.free.len()) as i64
     }
 
     /// `restart()` for [param slot].
     #[func]
     fn restart(&mut self, slot: i32) {
+        crate::calls::hit("GSSimRouteBots.restart");
         if let Some(s) = self.slot(slot, "restart")
             && let Some((_, bot)) = &mut self.bots[s]
         {
@@ -186,6 +191,7 @@ impl GSSimRouteBots {
     /// `teleported()` for [param slot].
     #[func]
     fn teleported(&mut self, slot: i32) {
+        crate::calls::hit("GSSimRouteBots.teleported");
         if let Some(s) = self.slot(slot, "teleported")
             && let Some((r, bot)) = &mut self.bots[s]
         {
@@ -196,6 +202,7 @@ impl GSSimRouteBots {
     /// `target()` for [param slot]: the point aimed at now, in metres.
     #[func]
     fn target(&self, slot: i32) -> Vector3 {
+        crate::calls::hit("GSSimRouteBots.target");
         match self
             .slot(slot, "target")
             .and_then(|s| self.bots[s].as_ref())
@@ -209,6 +216,7 @@ impl GSSimRouteBots {
     /// unstick_left, unstick_turn (empty for no such slot).
     #[func]
     fn get_state(&self, slot: i32) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRouteBots.get_state");
         match self
             .slot(slot, "get_state")
             .and_then(|s| self.bots[s].as_ref())
@@ -221,6 +229,7 @@ impl GSSimRouteBots {
     /// Writes [param slot]'s state in `get_state`'s layout.
     #[func]
     fn set_state(&mut self, slot: i32, state: PackedFloat64Array) {
+        crate::calls::hit("GSSimRouteBots.set_state");
         let Ok(s) = <&[f64; STATE_LEN]>::try_from(state.as_slice()) else {
             godot_error!(
                 "GSSimRouteBots.set_state: {} values, want {}",
@@ -252,6 +261,7 @@ impl GSSimRouteBots {
         tunables: PackedFloat64Array,
         delta: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRouteBots.drive");
         let n = slots.len();
         if positions.len() != n
             || velocities.len() != n

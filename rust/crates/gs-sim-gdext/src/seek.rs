@@ -50,6 +50,7 @@ impl GSSimHunterSeek {
         kinds: PackedInt32Array,
         kin_near: PackedInt32Array,
     ) {
+        crate::calls::hit("GSSimHunterSeek.set_pieces");
         let (m, f, k) = (middles.as_slice(), feet.as_slice(), kinds.as_slice());
         if m.len() != f.len() || m.len() != k.len() {
             godot_error!(
@@ -74,6 +75,7 @@ impl GSSimHunterSeek {
     /// Piece [param index] broken or whole; an index outside the table is an error.
     #[func]
     fn set_broken(&mut self, index: i32, broken: bool) {
+        crate::calls::hit("GSSimHunterSeek.set_broken");
         if !usize::try_from(index).is_ok_and(|i| self.seek.set_broken(i, broken)) {
             godot_error!(
                 "GSSimHunterSeek.set_broken: index {index} outside {} pieces",
@@ -85,6 +87,7 @@ impl GSSimHunterSeek {
     /// The ray every line of sight asks (bound by the game to its world, mask and all).
     #[func]
     fn set_sight(&mut self, ray: Option<Gd<GSSimSightRay>>) {
+        crate::calls::hit("GSSimHunterSeek.set_sight");
         self.sight = ray;
         self.query = SightQuery::default();
     }
@@ -92,12 +95,14 @@ impl GSSimHunterSeek {
     /// A new round: every hunter's places and cleared list forgotten.
     #[func]
     fn reset(&mut self) {
+        crate::calls::hit("GSSimHunterSeek.reset");
         self.seek.minds.clear();
     }
 
     /// Hunter [param id] forgotten (its state was dropped).
     #[func]
     fn forget(&mut self, id: GString) {
+        crate::calls::hit("GSSimHunterSeek.forget");
         self.seek.minds.remove(&id.to_string());
     }
 
@@ -111,6 +116,7 @@ impl GSSimHunterSeek {
         recheck: f64,
         look_reach: f64,
     ) {
+        crate::calls::hit("GSSimHunterSeek.set_search");
         if at.len() != seen_at.len() {
             godot_error!(
                 "GSSimHunterSeek.set_search: {} places, {} seen times",
@@ -130,6 +136,7 @@ impl GSSimHunterSeek {
     /// The seen times of hunter [param id]'s places as held here (a check against the script's).
     #[func]
     fn seen_of(&self, id: GString) -> PackedFloat64Array {
+        crate::calls::hit("GSSimHunterSeek.seen_of");
         match self.seek.minds.get(&id.to_string()) {
             Some(m) => PackedFloat64Array::from(m.search.seen_at.as_slice()),
             None => PackedFloat64Array::new(),
@@ -148,6 +155,7 @@ impl GSSimHunterSeek {
         kinds: PackedInt32Array,
         ids: PackedStringArray,
     ) {
+        crate::calls::hit("GSSimHunterSeek.set_props");
         let n = at.len();
         if [
             velocity.len(),
@@ -208,6 +216,7 @@ impl GSSimHunterSeek {
         found_at: PackedFloat64Array,
         clearing: PackedStringArray,
     ) -> VarArray {
+        crate::calls::hit("GSSimHunterSeek.sense");
         let r = rules.as_slice();
         let n = ids.len();
         if r.len() != 9
@@ -310,6 +319,7 @@ impl GSSimHunterSeek {
     /// Rays asked since the last read (the suites check the native path cast them).
     #[func]
     fn rays(&mut self) -> i64 {
+        crate::calls::hit("GSSimHunterSeek.rays");
         std::mem::take(&mut self.rays)
     }
 }

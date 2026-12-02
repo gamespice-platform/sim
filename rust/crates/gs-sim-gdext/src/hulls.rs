@@ -69,6 +69,7 @@ impl GSSimHullWorld {
         pair: Callable,
         reach_sq: f64,
     ) {
+        crate::calls::hit("GSSimHullWorld.begin");
         let (ids, d) = (ids.as_slice(), data.as_slice());
         let n = ids.len().min(d.len() / SLOT_LEN);
         self.ids.clear();
@@ -101,6 +102,7 @@ impl GSSimHullWorld {
     /// Slot `slot` has ticked: it now stands at `x, y, z`.
     #[func]
     fn moved(&mut self, slot: i64, x: f64, y: f64, z: f64) {
+        crate::calls::hit("GSSimHullWorld.moved");
         if let Some(f) = usize::try_from(slot)
             .ok()
             .and_then(|s| self.feet.get_mut(s))
@@ -112,6 +114,7 @@ impl GSSimHullWorld {
     /// Slot `slot` died (or came back) during the loop.
     #[func]
     fn set_alive(&mut self, slot: i64, alive: bool) {
+        crate::calls::hit("GSSimHullWorld.set_alive");
         if let Some(f) = usize::try_from(slot)
             .ok()
             .and_then(|s| self.flags.get_mut(s))
@@ -123,6 +126,7 @@ impl GSSimHullWorld {
     /// Slot `slot`'s turn left it at `x, _, z`: re-filed in the hull grid (`FcHullGrid.moved`).
     #[func]
     fn refile(&mut self, slot: i64, x: f64, z: f64) {
+        crate::calls::hit("GSSimHullWorld.refile");
         if let Some(k) = usize::try_from(slot)
             .ok()
             .and_then(|s| self.filed.get_mut(s))
@@ -135,6 +139,7 @@ impl GSSimHullWorld {
     /// for the gathers when `move_feet` (`moved`), and not alive any more when `dead` (`set_alive`).
     #[func]
     fn turn(&mut self, slot: i64, x: f64, y: f64, z: f64, move_feet: bool, dead: bool) {
+        crate::calls::hit("GSSimHullWorld.turn");
         self.refile(slot, x, z);
         if move_feet {
             self.moved(slot, x, y, z);
@@ -148,6 +153,7 @@ impl GSSimHullWorld {
     /// cell the square of half side `sqrt(reach_sq)` touches, ascending.
     #[func]
     fn near(&mut self, x: f64, z: f64, reach_sq: f64) -> PackedInt64Array {
+        crate::calls::hit("GSSimHullWorld.near");
         let mut buf = std::mem::take(&mut self.near_buf);
         hull_grid::near(&self.filed, x as f32, z as f32, reach_sq, &mut buf);
         let out = PackedInt64Array::from(&buf[..]);
@@ -158,11 +164,13 @@ impl GSSimHullWorld {
     /// The loop is over: a motor tick asking from now on gets no answer and gathers by script.
     #[func]
     fn end(&mut self) {
+        crate::calls::hit("GSSimHullWorld.end");
         self.live = false;
     }
 
     #[func]
     fn is_live(&self) -> bool {
+        crate::calls::hit("GSSimHullWorld.is_live");
         self.live
     }
 
@@ -171,6 +179,7 @@ impl GSSimHullWorld {
     /// world is not live.
     #[func]
     fn gather(&mut self, slot: i64, x: f64, y: f64, z: f64) -> VarArray {
+        crate::calls::hit("GSSimHullWorld.gather");
         let mut boxes = Vec::new();
         let me = V3::new(x as f32, y as f32, z as f32);
         let mut out = VarArray::new();
@@ -189,11 +198,13 @@ impl GSSimHullWorld {
     /// Native gathers and pair-callable calls since the last reset.
     #[func]
     fn counters(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimHullWorld.counters");
         PackedInt64Array::from(&[self.gathers, self.pair_calls][..])
     }
 
     #[func]
     fn reset_counters(&mut self) {
+        crate::calls::hit("GSSimHullWorld.reset_counters");
         self.gathers = 0;
         self.pair_calls = 0;
     }

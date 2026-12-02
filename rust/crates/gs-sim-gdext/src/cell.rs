@@ -18,12 +18,14 @@ impl GSSimCell {
     /// True: every binding drop notifies as upstream godot-cell does. False (the default): only when a thread waits.
     #[func]
     fn set_notify_always(on: bool) {
+        crate::calls::hit("GSSimCell.set_notify_always");
         godot_cell::NOTIFY_ALWAYS.store(on, Ordering::Relaxed);
     }
 
     /// Whether binding drops notify always (upstream behaviour).
     #[func]
     fn notify_always() -> bool {
+        crate::calls::hit("GSSimCell.notify_always");
         godot_cell::NOTIFY_ALWAYS.load(Ordering::Relaxed)
     }
 }

@@ -252,6 +252,7 @@ impl GSSimBotMind {
     /// The aim's stream key (`stream(&"gs_bot_aim")`) and the brain's (`stream(&"gs_bot")`).
     #[func]
     fn set_keys(&mut self, aim_key: i64, brain_key: i64) {
+        crate::calls::hit("GSSimBotMind.set_keys");
         self.aim.rng.key = aim_key;
         self.brain_key = brain_key;
     }
@@ -260,12 +261,14 @@ impl GSSimBotMind {
     /// want (2), want_prev (2), in_burst, burst_until, pause_until, the aim stream's counter.
     #[func]
     fn state(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.state");
         PackedFloat64Array::from(&self.aim.to_array()[..])
     }
 
     /// The inverse of [`Self::state`].
     #[func]
     fn load(&mut self, state: PackedFloat64Array) {
+        crate::calls::hit("GSSimBotMind.load");
         self.aim.load(state.as_slice());
     }
 
@@ -282,32 +285,38 @@ impl GSSimBotMind {
         notice: f64,
         aim_error: f64,
     ) -> f64 {
+        crate::calls::hit("GSSimBotMind.engage");
         self.aim
             .engage(resumed, now, off, reaction, react_jitter, notice, aim_error)
     }
 
     #[func]
     fn release(&mut self) {
+        crate::calls::hit("GSSimBotMind.release");
         self.aim.release();
     }
 
     #[func]
     fn forget(&mut self) {
+        crate::calls::hit("GSSimBotMind.forget");
         self.aim.forget();
     }
 
     #[func]
     fn hurt(&mut self, flinch: f64) {
+        crate::calls::hit("GSSimBotMind.hurt");
         self.aim.hurt(flinch);
     }
 
     #[func]
     fn error_deg(&self, now: f64, engaged_at: f64, aim_floor: f64, aim_settle: f64) -> f64 {
+        crate::calls::hit("GSSimBotMind.error_deg");
         self.aim.error_deg(now, engaged_at, aim_floor, aim_settle)
     }
 
     #[func]
     fn on_aim(&self, yaw: f64, pitch: f64, fire_cone: f64) -> bool {
+        crate::calls::hit("GSSimBotMind.on_aim");
         self.aim.on_aim(&View { yaw, pitch }, fire_cone)
     }
 
@@ -324,6 +333,7 @@ impl GSSimBotMind {
         turn_smooth: f64,
         turn_rate: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.turn");
         let mut v = View { yaw, pitch };
         self.aim.turn_to(
             &mut v,
@@ -350,6 +360,7 @@ impl GSSimBotMind {
         turn_smooth: f64,
         turn_rate: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.look");
         let mut v = View { yaw, pitch };
         self.aim.look(
             &mut v,
@@ -373,6 +384,7 @@ impl GSSimBotMind {
         velocity: Vector3,
         io: PackedFloat64Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.track");
         let a = io.as_slice();
         if a.len() < 18 {
             godot_error!("GSSimBotMind.track: io holds {} of 18 values", a.len());
@@ -400,6 +412,7 @@ impl GSSimBotMind {
     /// `trigger`. `io`: yaw, pitch, react_at, then the aim profile.
     #[func]
     fn trigger(&mut self, now: f64, distance: f64, io: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimBotMind.trigger");
         let a = io.as_slice();
         if a.len() < 15 {
             godot_error!("GSSimBotMind.trigger: io holds {} of 15 values", a.len());
@@ -421,6 +434,7 @@ impl GSSimBotMind {
     /// `note_shot`'s error: degrees between the view and `point` from `eye`.
     #[func]
     fn shot_error(&self, yaw: f64, pitch: f64, eye: Vector3, point: Vector3) -> f64 {
+        crate::calls::hit("GSSimBotMind.shot_error");
         rad_to_deg(direction(yaw, pitch).angle_to(v3(point) - v3(eye)) as f64)
     }
 
@@ -437,6 +451,7 @@ impl GSSimBotMind {
         c_pos: Vector3,
         io: PackedFloat64Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.fight");
         let a = io.as_slice();
         if a.len() < io::LEN {
             godot_error!(
@@ -523,6 +538,7 @@ impl GSSimBotMind {
     /// Stage 1 out asks the caller for the wall probe and a call with stage 2 to finish.
     #[func]
     fn tricks(&self, io: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.tricks");
         let mut row = io.to_vec();
         if !gs_sim_brain::tricks::tricks(&mut row, self.brain_key) {
             return PackedFloat64Array::new();
@@ -555,6 +571,7 @@ impl GSSimBotMind {
         bits: i64,
         profile: PackedFloat64Array,
     ) -> i64 {
+        crate::calls::hit("GSSimBotMind.tricks_step");
         let pr = profile.as_slice();
         if pr.len() < 8 {
             godot_error!(
@@ -586,6 +603,7 @@ impl GSSimBotMind {
     /// The heading the wall probe a `tricks_step` asked for looks along.
     #[func]
     fn tricks_heading(&self) -> Vector2 {
+        crate::calls::hit("GSSimBotMind.tricks_heading");
         let (x, y) = self.trick.heading();
         Vector2::new(x as f32, y as f32)
     }
@@ -594,6 +612,7 @@ impl GSSimBotMind {
     /// returns the buttons packed as `tricks_step` does.
     #[func]
     fn tricks_wall(&mut self, wall: Vector3) -> i64 {
+        crate::calls::hit("GSSimBotMind.tricks_wall");
         self.trick.resume(
             [wall.x as f64, wall.y as f64, wall.z as f64],
             self.brain_key,
@@ -603,6 +622,7 @@ impl GSSimBotMind {
     /// The intent's move after the last tricks step (read it when the step's bit 16 is set).
     #[func]
     fn tricks_move(&self) -> Vector2 {
+        crate::calls::hit("GSSimBotMind.tricks_move");
         let (x, y) = self.trick.move_xy();
         Vector2::new(x as f32, y as f32)
     }
@@ -610,6 +630,7 @@ impl GSSimBotMind {
     /// GSBotTricks.reset on the kept state.
     #[func]
     fn tricks_reset(&mut self) {
+        crate::calls::hit("GSSimBotMind.tricks_reset");
         self.trick.reset();
     }
 
@@ -617,12 +638,14 @@ impl GSSimBotMind {
     /// duck_next, air_next, was_crouch (the first 13 slots of `tricks`' row).
     #[func]
     fn tricks_state(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.tricks_state");
         PackedFloat64Array::from(self.trick.state())
     }
 
     /// Takes the state over in `tricks_state`'s layout; false (and keeps its own) when short.
     #[func]
     fn tricks_load(&mut self, state: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimBotMind.tricks_load");
         self.trick.load(state.as_slice())
     }
 
@@ -640,6 +663,7 @@ impl GSSimBotMind {
         can_nudge: bool,
         after: f64,
     ) -> i64 {
+        crate::calls::hit("GSSimBotMind.unstick_step");
         let p = gs_sim_brain::num::Vec3::new(position.x, position.y, position.z);
         self.unstick.step(p, pushing, now, can_nudge, after)
     }
@@ -647,6 +671,7 @@ impl GSSimBotMind {
     /// GSBotUnstick.reset on the kept state (an infinite `position` waits for the next step).
     #[func]
     fn unstick_reset(&mut self, position: Vector3, now: f64) {
+        crate::calls::hit("GSSimBotMind.unstick_reset");
         let p = gs_sim_brain::num::Vec3::new(position.x, position.y, position.z);
         self.unstick.reset(p, now);
     }
@@ -654,12 +679,14 @@ impl GSSimBotMind {
     /// The kept state: level, stuck_since, anchor x y z, anchor_at, pushed, seen, side.
     #[func]
     fn unstick_state(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.unstick_state");
         PackedFloat64Array::from(&self.unstick.state()[..])
     }
 
     /// Takes the state over in `unstick_state`'s layout; false (and keeps its own) when short.
     #[func]
     fn unstick_load(&mut self, state: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimBotMind.unstick_load");
         self.unstick.load(state.as_slice())
     }
 
@@ -669,6 +696,7 @@ impl GSSimBotMind {
     /// unknown mode. No engine calls, so it runs on a worker thread.
     #[func]
     fn steer(&mut self, io: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.steer");
         let mut row = io.to_vec();
         if !gs_sim_brain::act::steer(&mut self.aim, &mut row, self.brain_key) {
             return PackedFloat64Array::new();
@@ -700,6 +728,7 @@ impl GSSimBotMind {
         turn_smooth: f64,
         turn_rate: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.steer_step");
         if !(0..=1).contains(&mode) {
             return PackedFloat64Array::new();
         }
@@ -745,6 +774,7 @@ impl GSSimBotMind {
         turn_smooth: f64,
         turn_rate: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.steer_drift");
         let inp = gs_sim_brain::act::Input {
             mode: gs_sim_brain::act::mode::DRIFT,
             eye: V3::new(0.0, 0.0, 0.0),
@@ -777,12 +807,14 @@ impl GSSimBotMind {
     /// The kept glance: next, until, off.
     #[func]
     fn glance_state(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.glance_state");
         PackedFloat64Array::from(&self.glance.state()[..])
     }
 
     /// Takes the glance over in `glance_state`'s layout; false (and keeps its own) when short.
     #[func]
     fn glance_load(&mut self, state: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimBotMind.glance_load");
         self.glance.load(state.as_slice())
     }
 
@@ -799,6 +831,7 @@ impl GSSimBotMind {
         rows: PackedFloat64Array,
         io: PackedFloat64Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.hear");
         let packed = match senses {
             Some(s) => s.bind().share(),
             None => match &self.held {
@@ -848,6 +881,7 @@ impl GSSimBotMind {
     /// The brain's sight cache: 1 or 0 for a good cached answer about `id`, -1 when sight must be asked.
     #[func]
     fn sight_cached(&self, id: i64, now: f64, stamp: i64) -> i64 {
+        crate::calls::hit("GSSimBotMind.sight_cached");
         match self.sight_held(id, now, stamp) {
             Some(seen) => seen as i64,
             None => -1,
@@ -858,6 +892,7 @@ impl GSSimBotMind {
     /// is held (the caller measured the distance; 0 for a near body or the target).
     #[func]
     fn sight_cached_far(&self, id: i64, now: f64, stamp: i64, far_reuse: f64) -> i64 {
+        crate::calls::hit("GSSimBotMind.sight_cached_far");
         match self.sight_held_far(id, now, stamp, far_reuse) {
             Some(seen) => seen as i64,
             None => -1,
@@ -867,6 +902,7 @@ impl GSSimBotMind {
     /// The sight LOD `perceive` applies (GSBotWorld.sight_far, sight_far_reuse); `far` 0 is off.
     #[func]
     fn set_sight_lod(&mut self, far: f64, far_reuse: f64) {
+        crate::calls::hit("GSSimBotMind.set_sight_lod");
         self.far = far;
         self.far_reuse = far_reuse;
     }
@@ -874,6 +910,7 @@ impl GSSimBotMind {
     /// Files a sight answer about `id`.
     #[func]
     fn sight_put(&mut self, id: i64, now: f64, seen: bool, stamp: i64) {
+        crate::calls::hit("GSSimBotMind.sight_put");
         self.sight.insert(id, (now, seen, stamp));
     }
 
@@ -903,6 +940,7 @@ impl GSSimBotMind {
         stamp: i64,
         los: Callable,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotMind.perceive");
         let held = senses.bind().share();
         self.perceive_in(
             &held,
@@ -943,6 +981,7 @@ impl GSSimBotMind {
         now: f64,
         los: Callable,
     ) -> i64 {
+        crate::calls::hit("GSSimBotMind.pickup_choose");
         use gs_sim_brain::pickup::{ChooseIn, STRIDE, Skip, choose};
         let n = ids.len();
         if at.len() != n || rows.len() < n * STRIDE || skip_until.len() < skip_ids.len() {
@@ -977,6 +1016,7 @@ impl GSSimBotMind {
     /// single-threaded and panic off the main thread, so their brains stay in script there.
     #[func]
     fn worker_safe() -> bool {
+        crate::calls::hit("GSSimBotMind.worker_safe");
         cfg!(not(target_family = "wasm"))
     }
 
@@ -985,12 +1025,14 @@ impl GSSimBotMind {
     /// brains must not bind the one senses object at once. A later repack leaves the handle whole.
     #[func]
     fn hold_senses(&mut self, senses: Gd<GSSimBotSenses>) {
+        crate::calls::hit("GSSimBotMind.hold_senses");
         self.held = Some(senses.bind().share());
     }
 
     /// Drops the handle [`Self::hold_senses`] kept.
     #[func]
     fn drop_senses(&mut self) {
+        crate::calls::hit("GSSimBotMind.drop_senses");
         self.held = None;
     }
 
@@ -1013,6 +1055,7 @@ impl GSSimBotMind {
         stamp: i64,
         los: Callable,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotMind.perceive_held");
         let Some(held) = self.held.clone() else {
             return PackedInt32Array::new();
         };

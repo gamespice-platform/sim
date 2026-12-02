@@ -20,18 +20,21 @@ impl GSSimMotorState {
     /// high halves, height (13 values), for the script to take it over.
     #[func]
     fn rest(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorState.rest");
         PackedFloat64Array::from(&self.rest.to_vals()[..])
     }
 
     /// Sets the rest stamp from the script's, in [`Self::rest`]'s layout.
     #[func]
     fn set_rest(&mut self, vals: PackedFloat64Array) {
+        crate::calls::hit("GSSimMotorState.set_rest");
         self.rest = Rest::from_vals(vals.as_slice());
     }
 
     /// Drops the rest stamp and the kept values.
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimMotorState.clear");
         self.rest.valid = false;
         self.consts = None;
     }
@@ -41,6 +44,7 @@ impl GSSimMotorState {
     /// (gs-player-controller 40). A shorter `vals` drops them; such rows then keep `extra`'s.
     #[func]
     fn set_consts(&mut self, vals: PackedFloat64Array) {
+        crate::calls::hit("GSSimMotorState.set_consts");
         self.consts = vals
             .as_slice()
             .get(..CONSTS_LEN)

@@ -27,6 +27,7 @@ impl GSSimNpcAiAvoid {
         min_forward: f64,
         cell_size: f64,
     ) {
+        crate::calls::hit("GSSimNpcAiAvoid.settings");
         self.avoid.settings = Settings {
             horizon,
             max_neighbours,
@@ -48,6 +49,7 @@ impl GSSimNpcAiAvoid {
         rr: PackedFloat32Array,
         count: i64,
     ) {
+        crate::calls::hit("GSSimNpcAiAvoid.load");
         let n = usize::try_from(count).unwrap_or(0);
         self.avoid.load(
             px.as_slice(),
@@ -63,6 +65,7 @@ impl GSSimNpcAiAvoid {
     /// instead of [param want].
     #[func]
     fn steer(&mut self, index: i64, pos: Vector3, radius: f64, want: Vector3) -> Vector3 {
+        crate::calls::hit("GSSimNpcAiAvoid.steer");
         let out = self
             .avoid
             .steer(index, pos.x, pos.z, radius, [want.x, want.y, want.z]);
@@ -73,6 +76,7 @@ impl GSSimNpcAiAvoid {
     /// into its own once a tick, without an array.
     #[func]
     fn take_stats(&mut self) -> Vector3i {
+        crate::calls::hit("GSSimNpcAiAvoid.take_stats");
         let s = std::mem::take(&mut self.avoid.stats);
         let clamp = |v: i64| v.clamp(0, i64::from(i32::MAX)) as i32;
         Vector3i::new(clamp(s.scanned), clamp(s.avoided), clamp(s.pushed))

@@ -13,6 +13,7 @@ impl GSSimCrc {
     /// The CRC-32 of [param data], as the script returns it (an unsigned 32-bit value in an int).
     #[func]
     fn crc32(&self, data: PackedByteArray) -> i64 {
+        crate::calls::hit("GSSimCrc.crc32");
         i64::from(gs_sim_crc::crc32(data.as_slice()))
     }
 }

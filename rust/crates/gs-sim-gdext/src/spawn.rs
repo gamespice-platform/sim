@@ -29,6 +29,7 @@ impl GSSimSpawnPick {
         radius: f64,
         enemy_radius: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimSpawnPick.scatter_weights");
         let rules = Scatter {
             min_gap,
             radius,
@@ -48,6 +49,7 @@ impl GSSimSpawnPick {
     /// output, or -1 for no sites.
     #[func]
     fn draw(&self, weights: PackedFloat64Array, roll: f64) -> i64 {
+        crate::calls::hit("GSSimSpawnPick.draw");
         if weights.len() < 2 {
             return -1;
         }
@@ -62,6 +64,7 @@ impl GSSimSpawnPick {
         players: PackedVector3Array,
         radius: f64,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimSpawnPick.occupancy");
         let out = gs_sim_spawn::occupancy(&pts(&sites), &pts(&players), radius);
         PackedInt32Array::from(out.as_slice())
     }

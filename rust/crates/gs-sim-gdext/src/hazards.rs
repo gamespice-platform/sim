@@ -32,24 +32,28 @@ impl GSSimHazards {
     /// Forgets every hazard.
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimHazards.clear");
         self.table.hazards.clear();
     }
 
     /// The stage's `tick_rate`, turning ticks into seconds.
     #[func]
     fn set_tick_rate(&mut self, tick_rate: i64) {
+        crate::calls::hit("GSSimHazards.set_tick_rate");
         self.table.tick_rate = tick_rate;
     }
 
     /// The stage's `cull_hazards`.
     #[func]
     fn set_cull(&mut self, cull: bool) {
+        crate::calls::hit("GSSimHazards.set_cull");
         self.table.cull = cull;
     }
 
     /// How many hazards are held.
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimHazards.count");
         self.table.hazards.len() as i64
     }
 
@@ -72,6 +76,7 @@ impl GSSimHazards {
         centre: Vector3,
         reach: f64,
     ) -> bool {
+        crate::calls::hit("GSSimHazards.add");
         let p = params.as_slice();
         let want = match kind.to_string().as_str() {
             "spinner" => 7,
@@ -137,6 +142,7 @@ impl GSSimHazards {
     /// it with at [param tick], [param limits] being `(minimum speed, maximum speed, lift)`.
     #[func]
     fn knock(&self, feet: Vector3, crouched: bool, tick: i64, limits: Vector3) -> Vector3 {
+        crate::calls::hit("GSSimHazards.knock");
         let v = self.table.knock(v3(feet), crouched, tick, v3(limits));
         Vector3::new(v.x, v.y, v.z)
     }
@@ -152,6 +158,7 @@ impl GSSimHazards {
         speed: f64,
         margin_seconds: f64,
     ) -> bool {
+        crate::calls::hit("GSSimHazards.path_clear");
         self.table
             .path_clear(v3(from), v3(to), tick, speed, margin_seconds)
     }

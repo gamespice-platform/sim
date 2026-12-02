@@ -143,6 +143,7 @@ impl GSSimNetRest {
     /// [method set_exact_floats] says sixteen.
     #[func]
     fn exact_floats(&self) -> i64 {
+        crate::calls::hit("GSSimNetRest.exact_floats");
         self.exact_len() as i64
     }
 
@@ -150,6 +151,7 @@ impl GSSimNetRest {
     /// (`EXACT_FLOATS_TIMED`, slide and wall-run time last). False, and nothing changed, for any other length.
     #[func]
     fn set_exact_floats(&mut self, n: i64) -> bool {
+        crate::calls::hit("GSSimNetRest.set_exact_floats");
         match usize::try_from(n) {
             Ok(EXACT_FLOATS) => self.timed = false,
             Ok(EXACT_FLOATS_TIMED) => self.timed = true,
@@ -173,6 +175,7 @@ impl GSSimNetRest {
         columns: i64,
         extra: i64,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimNetRest.pull_rest_rows");
         if self.k.is_empty() {
             self.k = NAMES.iter().map(|n| StringName::from(*n)).collect();
         }
@@ -208,6 +211,7 @@ impl GSSimNetRest {
     /// Drops what this object believes is written on [param net]: something else (its script) wrote the fields.
     #[func]
     fn forget(&mut self, net: Gd<Object>) {
+        crate::calls::hit("GSSimNetRest.forget");
         self.written.remove(&net.instance_id().to_i64());
     }
 }

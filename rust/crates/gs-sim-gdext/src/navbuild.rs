@@ -48,6 +48,7 @@ impl GSSimNavBuild {
         cover_range: f64,
         boxes: PackedVector3Array,
     ) {
+        crate::calls::hit("GSSimNavBuild.begin");
         let flat = boxes.as_slice();
         let pairs: Vec<(Vec3, Vec3)> = flat
             .as_chunks::<2>()
@@ -70,6 +71,7 @@ impl GSSimNavBuild {
     /// Places the grid of one floor rectangle (its X and Z) at [param height]; returns the points it placed.
     #[func]
     fn place_floor(&mut self, area: Aabb, height: f64, area_id: i32, point_flags: i32) -> i64 {
+        crate::calls::hit("GSSimNavBuild.place_floor");
         let Some(b) = self.build.as_mut() else {
             return 0;
         };
@@ -95,6 +97,7 @@ impl GSSimNavBuild {
         area_id: i32,
         point_flags: i32,
     ) {
+        crate::calls::hit("GSSimNavBuild.place_points");
         let Some(b) = self.build.as_mut() else {
             return;
         };
@@ -108,11 +111,13 @@ impl GSSimNavBuild {
     /// How many points are placed.
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimNavBuild.count");
         self.build.as_ref().map_or(0, |b| b.positions.len() as i64)
     }
 
     #[func]
     fn positions(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimNavBuild.positions");
         let Some(b) = self.build.as_ref() else {
             return PackedVector3Array::new();
         };
@@ -121,6 +126,7 @@ impl GSSimNavBuild {
 
     #[func]
     fn areas(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavBuild.areas");
         self.build.as_ref().map_or_else(PackedInt32Array::new, |b| {
             PackedInt32Array::from(b.areas.as_slice())
         })
@@ -128,6 +134,7 @@ impl GSSimNavBuild {
 
     #[func]
     fn flags(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavBuild.flags");
         self.build.as_ref().map_or_else(PackedInt32Array::new, |b| {
             PackedInt32Array::from(b.flags.as_slice())
         })
@@ -136,6 +143,7 @@ impl GSSimNavBuild {
     /// Per point, the slope its set allowed (0 for a floor point), as the script's `PackedFloat32Array` stores it.
     #[func]
     fn slopes(&self) -> PackedFloat32Array {
+        crate::calls::hit("GSSimNavBuild.slopes");
         self.build
             .as_ref()
             .map_or_else(PackedFloat32Array::new, |b| {
@@ -146,6 +154,7 @@ impl GSSimNavBuild {
     /// Buckets the placed points for [method edges]; call once after the last point is placed.
     #[func]
     fn index_neighbours(&mut self) {
+        crate::calls::hit("GSSimNavBuild.index_neighbours");
         if let Some(b) = self.build.as_mut() {
             b.index_neighbours();
         }
@@ -155,6 +164,7 @@ impl GSSimNavBuild {
     /// order, split across [param workers] threads (the same answer at any count).
     #[func]
     fn edges(&self, from: i64, to: i64, workers: i64) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavBuild.edges");
         let Some(b) = self.build.as_ref() else {
             return PackedInt32Array::new();
         };
@@ -165,12 +175,14 @@ impl GSSimNavBuild {
     /// Whether [param p] is inside an obstacle box grown by the clearance, within the box's height band.
     #[func]
     fn blocked(&self, p: Vector3) -> bool {
+        crate::calls::hit("GSSimNavBuild.blocked");
         self.build.as_ref().is_some_and(|b| b.blocked(v3(p)))
     }
 
     /// Whether a sample on the straight line from [param a] to [param b] is blocked.
     #[func]
     fn crosses(&self, a: Vector3, b: Vector3) -> bool {
+        crate::calls::hit("GSSimNavBuild.crosses");
         self.build.as_ref().is_some_and(|x| x.crosses(v3(a), v3(b)))
     }
 
@@ -186,6 +198,7 @@ impl GSSimNavBuild {
         to: i64,
         workers: i64,
     ) -> VarDictionary {
+        crate::calls::hit("GSSimNavBuild.cover");
         let mut out = VarDictionary::new();
         let Some(b) = self.build.as_mut() else {
             return out;
@@ -207,6 +220,7 @@ impl GSSimNavBuild {
     /// Drops the build's state.
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimNavBuild.clear");
         self.build = None;
     }
 }

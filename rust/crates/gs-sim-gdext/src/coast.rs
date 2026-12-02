@@ -26,6 +26,7 @@ impl GSSimBotCoast {
         tick: i64,
         tick_rate: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotCoast.step");
         let (v, s, r) = (views.as_slice(), steps.as_slice(), recoil.as_slice());
         let n = s.len() / 2;
         if v.len() != n * 4 || s.len() != n * 2 || !r.len().is_multiple_of(PREVIEW_LEN) {

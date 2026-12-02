@@ -95,6 +95,7 @@ impl GSSimViewArms {
         up: Vector3,
         prev_turn: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimViewArms.clear_pole");
         let rows = to_anchor.basis.rows;
         let xf = Xform {
             rows: [v3(rows[0]), v3(rows[1]), v3(rows[2])],
@@ -146,6 +147,7 @@ impl GSSimViewArms {
         extend_max: f64,
         state: PackedFloat64Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimViewArms.reach_arm");
         let (b, v, st) = (bones.as_slice(), vecs.as_slice(), state.as_slice());
         if b.len() < 3 || v.len() < 5 || st.len() < 5 {
             godot_error!("GSSimViewArms.reach_arm: 3 bones, 5 vectors and 5 state values");

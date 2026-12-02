@@ -20,6 +20,7 @@ impl GSSimPlayerPost {
     /// ([param flinch_sec]); until then 0 and 0.4.
     #[func]
     fn configure(&mut self, ground_mode: i64, flinch_sec: f64) {
+        crate::calls::hit("GSSimPlayerPost.configure");
         self.cfg = Config {
             ground_mode,
             flinch_sec,
@@ -44,6 +45,7 @@ impl GSSimPlayerPost {
         last_hurt: i64,
         rate: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimPlayerPost.idle_row");
         let p = PostIn {
             vel_x: velocity.x,
             vel_z: velocity.z,
@@ -66,6 +68,7 @@ impl GSSimPlayerPost {
     /// fraction, slide time, wall run time, sprinting, tick, last hurt, rate), 10 floats out per row.
     #[func]
     fn run_rows(&self, input: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimPlayerPost.run_rows");
         let rows = input.len() / gs_sim_players::IN;
         let mut out = vec![0.0; rows * OUT];
         run_rows(input.as_slice(), &self.cfg, &mut out);

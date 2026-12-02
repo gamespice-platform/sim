@@ -44,6 +44,7 @@ impl GSSimPresentLod {
         frustum: Array<Plane>,
         settings: PackedFloat64Array,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.classify");
         self.flat.clear();
         for p in positions.as_slice() {
             self.flat.extend_from_slice(&[p.x, p.y, p.z]);
@@ -63,6 +64,7 @@ impl GSSimPresentLod {
         frustum: Array<Plane>,
         settings: PackedFloat64Array,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.classify_nodes");
         self.flat.clear();
         self.ids.clear();
         let camera = StringName::from("camera");
@@ -87,12 +89,14 @@ impl GSSimPresentLod {
     /// One id per body of the last [method classify_nodes]: its instance id, 0 for the viewer's own.
     #[func]
     fn gathered_ids(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimPresentLod.gathered_ids");
         PackedInt64Array::from(self.ids.as_slice())
     }
 
     /// Indices of the bodies the last [method classify] marked for the occluder ray.
     #[func]
     fn occlusion_candidates(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.occlusion_candidates");
         self.codes
             .iter()
             .enumerate()
@@ -114,6 +118,7 @@ impl GSSimPresentLod {
         delta: f64,
         settings: PackedFloat64Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimPresentLod.schedule");
         let s = settings.as_slice();
         if s.len() < 8 {
             godot_error!("GSSimPresentLod.schedule: {} settings, need 8", s.len());
@@ -140,18 +145,21 @@ impl GSSimPresentLod {
     /// `index << 1 | thin` for each body whose held gun changed thinning in the last [method schedule].
     #[func]
     fn held_changes(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.held_changes");
         PackedInt32Array::from(self.sched.held.as_slice())
     }
 
     /// `index << 1 | beyond` for each body whose figure-range bit changed in the last [method schedule].
     #[func]
     fn beyond_changes(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.beyond_changes");
         PackedInt32Array::from(self.sched.beyond.as_slice())
     }
 
     /// The thinning kept for body [param id]: frames, delta, thin, beyond; empty if it was not in the last crowd.
     #[func]
     fn slot_state(&self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimPresentLod.slot_state");
         match self.sched.slot(id) {
             Some(s) => PackedFloat64Array::from(
                 [
@@ -169,12 +177,14 @@ impl GSSimPresentLod {
     /// Hands out both bits of body [param id] again on the next [method schedule] (it rebuilt its figure or gun).
     #[func]
     fn refresh(&mut self, id: i64) {
+        crate::calls::hit("GSSimPresentLod.refresh");
         self.sched.refresh(id);
     }
 
     /// Forgets every body's thinning.
     #[func]
     fn reset(&mut self) {
+        crate::calls::hit("GSSimPresentLod.reset");
         self.sched.clear();
     }
 }

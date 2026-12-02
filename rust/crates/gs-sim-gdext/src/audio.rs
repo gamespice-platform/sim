@@ -175,6 +175,7 @@ impl GSSimSurfProbe {
         min_normal_y: f64,
         max_normal_y: f64,
     ) -> bool {
+        crate::calls::hit("GSSimSurfProbe.is_surfing");
         self.surfing(&body, probe, mask, min_normal_y, max_normal_y)
     }
 }
@@ -236,6 +237,7 @@ impl GSSimAudioSteps {
     /// The state is held here from now on; `steps_state` reads it back.
     #[func]
     fn steps_load(&mut self, keys: VarArray, state: PackedFloat64Array, grounded: VarArray) {
+        crate::calls::hit("GSSimAudioSteps.steps_load");
         let st = state.as_slice();
         self.steps.clear();
         for (i, key) in keys.iter_shared().enumerate() {
@@ -264,6 +266,7 @@ impl GSSimAudioSteps {
     /// The packed pass's states, `STEP_STRIDE` values per body in the loaded order (dropped bodies gone).
     #[func]
     fn steps_state(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimAudioSteps.steps_state");
         let mut out = Vec::with_capacity(self.steps.len() * STEP_STRIDE);
         for b in &self.steps {
             let s = &b.st;
@@ -297,6 +300,7 @@ impl GSSimAudioSteps {
         ground_probe: f64,
         ground_mask: i64,
     ) -> VarArray {
+        crate::calls::hit("GSSimAudioSteps.steps_tick");
         let mut out = VarArray::new();
         let tun = StepTun::from_slice(tun.as_slice());
         let mut probe = surf.try_to::<Gd<GSSimSurfProbe>>().ok();
@@ -392,6 +396,7 @@ impl GSSimAudioSteps {
         sliding: VarArray,
         surfer: PackedByteArray,
     ) {
+        crate::calls::hit("GSSimAudioSteps.slide_load");
         let (last, on, surfer) = (last.as_slice(), on.as_slice(), surfer.as_slice());
         self.slides.clear();
         for (i, key) in bodies.iter_shared().enumerate() {
@@ -415,6 +420,7 @@ impl GSSimAudioSteps {
     /// The `on` flags after the script handled `slide_tick`'s answers: each value `index * 2 + on`.
     #[func]
     fn slide_on(&mut self, on: PackedInt32Array) {
+        crate::calls::hit("GSSimAudioSteps.slide_on");
         for &v in on.as_slice() {
             if let Some(b) = self.slides.get_mut((v / 2) as usize) {
                 b.on = v % 2 == 1;
@@ -425,6 +431,7 @@ impl GSSimAudioSteps {
     /// Every loaded body's `last` position, in the loaded order.
     #[func]
     fn slide_last(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimAudioSteps.slide_last");
         let v: Vec<Vector3> = self.slides.iter().map(|b| gv(b.last)).collect();
         PackedVector3Array::from(v.as_slice())
     }
@@ -449,6 +456,7 @@ impl GSSimAudioSteps {
         surf_args: PackedFloat64Array,
         surf_on: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimAudioSteps.slide_tick");
         let mut out: Vec<f64> = Vec::with_capacity(self.slides.len() * SLIDE_STRIDE);
         let ear = v3(ear);
         let quiet = (quiet >= 0.0).then_some(quiet);

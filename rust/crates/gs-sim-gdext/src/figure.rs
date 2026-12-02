@@ -240,6 +240,7 @@ impl GSSimLegs {
     /// `GSHumanoidLegs.restore`.
     #[func]
     fn restore(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
+        crate::calls::hit("GSSimLegs.restore");
         let Some(mut skeleton) = skeleton else { return };
         self.parents_for(&skeleton);
         let mut s = Skel::new(
@@ -260,6 +261,7 @@ impl GSSimLegs {
         turn: Option<Gd<GSSimTurnLimit>>,
         stride: Option<Gd<GSSimTurnLimit>>,
     ) {
+        crate::calls::hit("GSSimLegs.restore_with");
         if let Some(mut turn) = turn {
             turn.bind_mut().restore(skeleton.clone());
         }
@@ -273,6 +275,7 @@ impl GSSimLegs {
     /// about [param up] (skeleton space), the hips back by as much.
     #[func]
     fn apply(&mut self, skeleton: Option<Gd<Skeleton3D>>, up: Vector3, twist: f64) {
+        crate::calls::hit("GSSimLegs.apply");
         let Some(mut skeleton) = skeleton else { return };
         let Some((root, hips)) = self.twist_bones(&skeleton) else {
             return;
@@ -296,6 +299,7 @@ impl GSSimLegs {
         floor_y: PackedFloat32Array,
         raised: f64,
     ) {
+        crate::calls::hit("GSSimLegs.on_floor");
         let Some(mut skeleton) = skeleton else { return };
         if floor_y.len() < gs_sim_figure::LEGS {
             return;
@@ -321,6 +325,7 @@ impl GSSimLegs {
         up: Vector3,
         weight: f64,
     ) {
+        crate::calls::hit("GSSimLegs.on_wall");
         let Some(mut skeleton) = skeleton else { return };
         self.parents_for(&skeleton);
         let seen = Seen::of(&skeleton);
@@ -358,6 +363,7 @@ impl GSSimLegs {
         rate: f64,
         dt: f64,
     ) {
+        crate::calls::hit("GSSimLegs.on_wall_with");
         if weight > 0.0 {
             self.on_wall(skeleton.clone(), plane, up, weight);
         }
@@ -389,6 +395,7 @@ impl GSSimLegs {
         floor_y: PackedFloat32Array,
         args: PackedFloat64Array,
     ) -> bool {
+        crate::calls::hit("GSSimLegs.lower");
         let a = args.as_slice();
         if a.len() < 11 {
             return self.legs.holding();
@@ -451,6 +458,7 @@ impl GSSimLegs {
         release: f64,
         dt: f64,
     ) {
+        crate::calls::hit("GSSimLegs.hold_feet");
         let Some(mut skeleton) = skeleton else { return };
         if floor_y.len() < gs_sim_figure::LEGS || dt <= 0.0 {
             return;
@@ -489,6 +497,7 @@ impl GSSimLegs {
         lift: f64,
         dt: f64,
     ) {
+        crate::calls::hit("GSSimLegs.step_off");
         let Some(mut skeleton) = skeleton else { return };
         if dt <= 0.0 || floor_y.len() < gs_sim_figure::LEGS {
             return;
@@ -515,6 +524,7 @@ impl GSSimLegs {
     /// `GSHumanoidLegs.resettle`: on the legs the last call worked out (it does not look again).
     #[func]
     fn resettle(&mut self, skeleton: Option<Gd<Skeleton3D>>, to_world: Transform3D) {
+        crate::calls::hit("GSSimLegs.resettle");
         let Some(mut skeleton) = skeleton else { return };
         if self.legs.floor_legs.is_empty() {
             return;
@@ -531,16 +541,19 @@ impl GSSimLegs {
 
     #[func]
     fn holding(&self) -> bool {
+        crate::calls::hit("GSSimLegs.holding");
         self.legs.holding()
     }
 
     #[func]
     fn arm(&mut self) {
+        crate::calls::hit("GSSimLegs.arm");
         self.legs.arm();
     }
 
     #[func]
     fn let_go(&mut self) {
+        crate::calls::hit("GSSimLegs.let_go");
         self.legs.let_go();
     }
 }
@@ -563,6 +576,7 @@ impl GSSimTurnLimit {
     /// The bones to turn, and those of them the arm rate governs.
     #[func]
     fn setup(&mut self, names: PackedStringArray, arm_names: PackedStringArray) {
+        crate::calls::hit("GSSimTurnLimit.setup");
         self.names = names.as_slice().to_vec();
         self.arm_names = arm_names.as_slice().to_vec();
         self.seen = Seen::default();
@@ -572,6 +586,7 @@ impl GSSimTurnLimit {
     /// `GSHumanoidTurnLimit.step`.
     #[func]
     fn step(&mut self, skeleton: Option<Gd<Skeleton3D>>, rate: f64, dt: f64, arm_rate: f64) {
+        crate::calls::hit("GSSimTurnLimit.step");
         let Some(mut skeleton) = skeleton else {
             self.limit.forget();
             return;
@@ -607,6 +622,7 @@ impl GSSimTurnLimit {
     /// `GSHumanoidTurnLimit.restore`.
     #[func]
     fn restore(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
+        crate::calls::hit("GSSimTurnLimit.restore");
         match skeleton {
             Some(mut skeleton) => {
                 let mut s = Skel::new(
@@ -623,11 +639,13 @@ impl GSSimTurnLimit {
 
     #[func]
     fn turned(&self) -> bool {
+        crate::calls::hit("GSSimTurnLimit.turned");
         self.limit.turned()
     }
 
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimTurnLimit.clear");
         self.limit.clear();
     }
 }
@@ -670,6 +688,7 @@ impl GSSimFigurePose {
         pitch: f64,
         drop: f64,
     ) {
+        crate::calls::hit("GSSimFigurePose.aim");
         let Some(mut skeleton) = skeleton else { return };
         self.parents_for(&skeleton);
         let rows = xf(&to_figure).rows;
@@ -693,6 +712,7 @@ impl GSSimFigurePose {
         pole: Vector3,
         weight: f64,
     ) {
+        crate::calls::hit("GSSimFigurePose.support");
         let Some(mut skeleton) = skeleton else { return };
         let &[a, b, c] = bones.as_slice() else { return };
         self.parents_for(&skeleton);
@@ -722,6 +742,7 @@ impl GSSimFigurePose {
         grip_bones: PackedInt32Array,
         grip_pose: PackedFloat32Array,
     ) {
+        crate::calls::hit("GSSimFigurePose.carry_body");
         self.carry_body = Some(CarryBody {
             chest_chain: chest_chain.to_vec(),
             shoulder,
@@ -748,6 +769,7 @@ impl GSSimFigurePose {
         run_sway: Vector3,
         support: Vector3,
     ) {
+        crate::calls::hit("GSSimFigurePose.carry_style");
         let turns = quats(&turns);
         let (Ok(g), Ok(t), &[follow, kick, kick_climb, bolt, bolt_back, bolt_roll]) = (
             <[Vector3; 5]>::try_from(grips.as_slice()),
@@ -784,6 +806,7 @@ impl GSSimFigurePose {
         to_figure: Transform3D,
         frame: PackedFloat64Array,
     ) -> Vector3 {
+        crate::calls::hit("GSSimFigurePose.carry");
         let none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         let (Some(mut skeleton), Some(body), Some(style)) = (
             skeleton,
@@ -843,6 +866,7 @@ impl GSSimFigurePose {
         support_bones: PackedInt32Array,
         chain: PackedInt32Array,
     ) -> Vector3 {
+        crate::calls::hit("GSSimFigurePose.upper");
         let none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         let Some(mut skeleton) = skeleton else {
             return none;

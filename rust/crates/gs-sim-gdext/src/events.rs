@@ -19,6 +19,7 @@ impl GSSimTickEvents {
     /// `[IN, INTS, FLOATS, kinds]`: the layout the script twin checks before trusting the table.
     #[func]
     fn layout(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimTickEvents.layout");
         PackedInt32Array::from(&[IN as i32, INTS as i32, FLOATS as i32, kind::COUNT][..])
     }
 
@@ -26,6 +27,7 @@ impl GSSimTickEvents {
     /// each, `GSFpsTickEvents`' `IN_*` columns); answers how many events there are.
     #[func]
     fn derive(&mut self, rows: PackedFloat64Array, count: i64) -> i64 {
+        crate::calls::hit("GSSimTickEvents.derive");
         self.table.clear();
         let n = (usize::try_from(count).unwrap_or(0) * IN).min(rows.len());
         self.table.derive_rows(&rows.as_slice()[..n]);
@@ -35,12 +37,14 @@ impl GSSimTickEvents {
     /// The table's `[entity, kind, i0, i1]` per event.
     #[func]
     fn ints(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimTickEvents.ints");
         PackedInt32Array::from(&self.table.ints[..])
     }
 
     /// The table's `[f0, f1]` per event.
     #[func]
     fn floats(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimTickEvents.floats");
         PackedFloat64Array::from(&self.table.floats[..])
     }
 }

@@ -112,6 +112,7 @@ impl GSSimBotDrops {
     /// skipped) and is asked once per weapon id. Safe on a worker thread when `def_row` is.
     #[func]
     fn pack(snapshot: AnyArray, def_row: Callable) -> VarArray {
+        crate::calls::hit("GSSimBotDrops.pack");
         match pack_columns(&snapshot, &def_row) {
             Some((ids, at, rows)) => {
                 varray![&ids.to_variant(), &at.to_variant(), &rows.to_variant()]

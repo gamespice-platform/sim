@@ -35,6 +35,7 @@ impl GSSimNavLine {
         point_radius: f64,
         grid_spacing: f64,
     ) -> bool {
+        crate::calls::hit("GSSimNavLine.load");
         self.graph = None;
         let n = points.len();
         let s = starts.as_slice();
@@ -60,6 +61,7 @@ impl GSSimNavLine {
     /// Whether a snapshot is loaded.
     #[func]
     fn is_loaded(&self) -> bool {
+        crate::calls::hit("GSSimNavLine.is_loaded");
         self.graph.is_some()
     }
 
@@ -67,6 +69,7 @@ impl GSSimNavLine {
     /// graph's `straight_width_ratio`). False with no snapshot.
     #[func]
     fn walk(&self, a: Vector3, b: Vector3, corridor: f64, ratio: f64) -> bool {
+        crate::calls::hit("GSSimNavLine.walk");
         self.graph
             .as_ref()
             .is_some_and(|g| g.can_walk_straight(v3(a), v3(b), corridor, ratio))
@@ -84,6 +87,7 @@ impl GSSimNavLine {
         flank: f64,
         min_length: f64,
     ) -> bool {
+        crate::calls::hit("GSSimNavLine.walk_flanked");
         self.graph
             .as_ref()
             .is_some_and(|g| g.can_walk_flanked(v3(a), v3(b), corridor, ratio, flank, min_length))

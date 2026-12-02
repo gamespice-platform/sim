@@ -35,6 +35,7 @@ impl GSSimPvs {
     /// a set that is not ready loads and answers everything visible, as the script.
     #[func]
     fn load(&mut self, vis: VarDictionary) -> bool {
+        crate::calls::hit("GSSimPvs.load");
         let Some(serial) = field::<i64>(&vis, "serial") else {
             godot_error!("GSSimPvs.load: no serial");
             return false;
@@ -87,30 +88,35 @@ impl GSSimPvs {
     /// The `serial` of the set held, -1 before the first load.
     #[func]
     fn serial(&self) -> i64 {
+        crate::calls::hit("GSSimPvs.serial");
         self.serial
     }
 
     /// `GSNetVisibility.is_ready` of the set held.
     #[func]
     fn is_ready(&self) -> bool {
+        crate::calls::hit("GSSimPvs.is_ready");
         self.ready
     }
 
     /// `GSNetVisibility.cluster_of`: the cluster at [param p], -1 for none.
     #[func]
     fn cluster_of(&self, p: Vector3) -> i32 {
+        crate::calls::hit("GSSimPvs.cluster_of");
         self.pvs.cluster_of(p3(p))
     }
 
     /// `GSNetVisibility.cluster_sees`.
     #[func]
     fn cluster_sees(&self, from: i32, to: i32) -> bool {
+        crate::calls::hit("GSSimPvs.cluster_sees");
         self.pvs.cluster_sees(from, to)
     }
 
     /// `GSNetVisibility.visible`: whether anything at [param from] could see anything at [param to].
     #[func]
     fn visible(&self, from: Vector3, to: Vector3) -> bool {
+        crate::calls::hit("GSSimPvs.visible");
         !self.ready
             || self
                 .pvs
@@ -121,6 +127,7 @@ impl GSSimPvs {
     /// pair (1 visible); an odd last point is dropped.
     #[func]
     fn visible_many(&self, pairs: PackedVector3Array) -> PackedByteArray {
+        crate::calls::hit("GSSimPvs.visible_many");
         pairs
             .as_slice()
             .as_chunks::<2>()

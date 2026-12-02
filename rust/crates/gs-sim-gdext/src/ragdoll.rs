@@ -43,6 +43,7 @@ impl GSSimRagdollPose {
         offsets: Array<Transform3D>,
         order: PackedInt32Array,
     ) -> i32 {
+        crate::calls::hit("GSSimRagdollPose.plan");
         self.bodies = bodies.iter_shared().collect();
         self.at = vec![None; self.bodies.len()];
         let parts = part_of.as_slice();
@@ -68,6 +69,7 @@ impl GSSimRagdollPose {
     /// now; [param base_inverse] is the inverse of the skeleton's transform when built.
     #[func]
     fn pose(&mut self, skeleton: Option<Gd<Skeleton3D>>, base_inverse: Transform3D) {
+        crate::calls::hit("GSSimRagdollPose.pose");
         let Some(mut skeleton) = skeleton else {
             return;
         };

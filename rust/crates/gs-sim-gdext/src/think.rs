@@ -20,12 +20,14 @@ impl GSSimZombieThink {
     /// `_advance_swing`'s clocks: 0 none, 1 the blow lands, 2 the recovery ends, 3 both.
     #[func]
     fn swing_step(&self, swing_at: f64, landed: bool, now: f64, scale: f64) -> i64 {
+        crate::calls::hit("GSSimZombieThink.swing_step");
         think::swing_step(swing_at, landed, now, scale)
     }
 
     /// `_next_swing` for a swing that ends at `now`.
     #[func]
     fn swing_next(&self, now: f64, scale: f64, interval: f64) -> f64 {
+        crate::calls::hit("GSSimZombieThink.swing_next");
         think::swing_next(now, scale, interval)
     }
 
@@ -44,6 +46,7 @@ impl GSSimZombieThink {
         stage: i64,
         delta: f64,
     ) -> i64 {
+        crate::calls::hit("GSSimZombieThink.unstick_step");
         think::unstick_step(
             flying,
             limit,
@@ -60,48 +63,56 @@ impl GSSimZombieThink {
     /// `_think_every` while the state alone decides (0: the distance tiers are next).
     #[func]
     fn every_early(&self, flags: i64, now: f64, swing_at: f64, scale: f64) -> i64 {
+        crate::calls::hit("GSSimZombieThink.every_early");
         think::think_every_early(flags, now, swing_at, scale)
     }
 
     /// `_think_every`'s distance tiers.
     #[func]
     fn every_tier(&self, nearest: f64, dormant: f64, dormant_every: i64) -> i64 {
+        crate::calls::hit("GSSimZombieThink.every_tier");
         think::think_every_tier(nearest, dormant, dormant_every)
     }
 
     /// The body stride and cheap step: `stride | cheap << 8`.
     #[func]
     fn body_stride(&self, nearest: f64, near: f64, far: f64, dormant: f64, cheap_from: f64) -> i64 {
+        crate::calls::hit("GSSimZombieThink.body_stride");
         think::body_stride(nearest, near, far, dormant, cheap_from)
     }
 
     /// The conditions a kind-machine state reads.
     #[func]
     fn kind_needs(&self, state: i64) -> i64 {
+        crate::calls::hit("GSSimZombieThink.kind_needs");
         kind::needs(state)
     }
 
     /// The state to go to before the match (-1 none).
     #[func]
     fn kind_pre(&self, state: i64, conditions: i64) -> i64 {
+        crate::calls::hit("GSSimZombieThink.kind_pre");
         kind::pre(state, conditions)
     }
 
     /// One step: `next | action << 8`.
     #[func]
     fn kind_step(&self, state: i64, conditions: i64) -> i64 {
+        crate::calls::hit("GSSimZombieThink.kind_step");
         kind::step(state, conditions)
     }
 
     /// Investigate after its search: `next | idle << 8`.
     #[func]
     fn kind_after_search(&self, running: bool) -> i64 {
+        crate::calls::hit("GSSimZombieThink.kind_after_search");
         kind::after_search(running)
     }
 
     /// Chase after its `_chase`: `next | idle << 8`.
     #[func]
     fn kind_after_chase(&self, ok: bool, remembers: bool) -> i64 {
+        crate::calls::hit("GSSimZombieThink.kind_after_chase");
         kind::after_chase(ok, remembers)
     }
 }

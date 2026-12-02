@@ -28,6 +28,7 @@ impl GSSimThinkTier {
     /// Returns false, with an error logged and the old settings kept, for a setting it refuses.
     #[func]
     fn configure(&mut self, values: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimThinkTier.configure");
         let v = values.as_slice();
         let d = TierConfig::default();
         let f = |i: usize, def: f64| v.get(i).copied().unwrap_or(def);
@@ -61,6 +62,7 @@ impl GSSimThinkTier {
     /// The longest period the tier takes (0: unlimited); its presence tells a script this library honours `max_period`.
     #[func]
     fn max_period(&self) -> i64 {
+        crate::calls::hit("GSSimThinkTier.max_period");
         self.tier.config.max_period
     }
 
@@ -74,6 +76,7 @@ impl GSSimThinkTier {
         bot_ids: PackedInt32Array,
         bot_positions: PackedVector3Array,
     ) -> i64 {
+        crate::calls::hit("GSSimThinkTier.begin");
         self.eyes.clear();
         self.eyes.extend(eyes.as_slice().iter().map(v3));
         self.looks.clear();
@@ -91,18 +94,21 @@ impl GSSimThinkTier {
     /// Whether the last begin turned tiers on.
     #[func]
     fn is_on(&self) -> bool {
+        crate::calls::hit("GSSimThinkTier.is_on");
         self.tier.is_on()
     }
 
     /// The script's `period`, counted.
     #[func]
     fn period(&mut self, id: i64, position: Vector3, engaged: bool, idle: bool) -> i64 {
+        crate::calls::hit("GSSimThinkTier.period");
         self.tier.period(id, v3(&position), engaged, idle)
     }
 
     /// The script's `body_period`, counted above 1.
     #[func]
     fn body_period(&mut self, id: i64, position: Vector3, engaged: bool, idle: bool) -> i64 {
+        crate::calls::hit("GSSimThinkTier.body_period");
         self.tier.body_period(id, v3(&position), engaged, idle)
     }
 
@@ -120,6 +126,7 @@ impl GSSimThinkTier {
         floor: i64,
         coastable: bool,
     ) -> Vector2i {
+        crate::calls::hit("GSSimThinkTier.schedule");
         let s = self.tier.schedule(
             id,
             v3(&position),
@@ -137,6 +144,7 @@ impl GSSimThinkTier {
     /// engaged_far, near, far, then body near and far.
     #[func]
     fn take_counts(&mut self) -> PackedInt64Array {
+        crate::calls::hit("GSSimThinkTier.take_counts");
         PackedInt64Array::from(&self.tier.take_counts()[..])
     }
 }

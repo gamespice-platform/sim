@@ -32,6 +32,7 @@ impl GSSimRoad {
         distances: PackedFloat32Array,
         yaws: PackedFloat32Array,
     ) -> bool {
+        crate::calls::hit("GSSimRoad.set_samples");
         self.road.points.clear();
         self.road.distances.clear();
         self.road.yaws.clear();
@@ -53,6 +54,7 @@ impl GSSimRoad {
     /// How many samples are held.
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimRoad.count");
         self.road.points.len() as i64
     }
 
@@ -60,6 +62,7 @@ impl GSSimRoad {
     /// ahead of it, nearer its lane's centre than [param lane].
     #[func]
     fn set_yield(&mut self, behind: f64, ahead: f64, lane: f64) {
+        crate::calls::hit("GSSimRoad.set_yield");
         self.road.rule = Yield {
             behind,
             ahead,
@@ -70,12 +73,14 @@ impl GSSimRoad {
     /// `index_at_distance(d)`.
     #[func]
     fn index_at_distance(&self, d: f64) -> i64 {
+        crate::calls::hit("GSSimRoad.index_at_distance");
         self.road.index_at_distance(d)
     }
 
     /// `nearest_index(position, hint)`.
     #[func]
     fn nearest_index(&self, position: Vector3, hint: i64) -> i64 {
+        crate::calls::hit("GSSimRoad.nearest_index");
         self.road.nearest_index(v3(position), hint)
     }
 
@@ -83,6 +88,7 @@ impl GSSimRoad {
     /// [param lateral] metres right of the centreline within the rule ahead of a car at [param d].
     #[func]
     fn car_blocked(&mut self, d: f64, lateral: f64, trucks: PackedVector3Array) -> bool {
+        crate::calls::hit("GSSimRoad.car_blocked");
         self.trucks.clear();
         self.trucks.extend(trucks.as_slice().iter().map(|p| v3(*p)));
         self.road.car_blocked(d, lateral, &self.trucks)

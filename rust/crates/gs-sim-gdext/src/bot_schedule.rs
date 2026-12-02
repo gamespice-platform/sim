@@ -20,6 +20,7 @@ impl GSSimBotSchedule {
         view: PackedFloat32Array,
         tick: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotSchedule.gate");
         match schedule::gate(
             every.as_slice(),
             last_think.as_slice(),

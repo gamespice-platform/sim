@@ -97,6 +97,7 @@ impl GSSimServerTick {
     /// (as `GSSimPlayerPost.configure`).
     #[func]
     fn configure(&mut self, ground_mode: i64, flinch_sec: f64) {
+        crate::calls::hit("GSSimServerTick.configure");
         self.cfg = Config {
             ground_mode,
             flinch_sec,
@@ -107,6 +108,7 @@ impl GSSimServerTick {
     /// `GSFpsMotorBatch.use_native` so the loop's motor rows live where [`Self::step`] reads them.
     #[func]
     fn motor(&mut self) -> Gd<GSSimMotorBatch> {
+        crate::calls::hit("GSSimServerTick.motor");
         self.motor
             .get_or_insert_with(GSSimMotorBatch::new_gd)
             .clone()
@@ -115,6 +117,7 @@ impl GSSimServerTick {
     /// The hull world whose feet [`Self::step`] takes as the table's origins (null: none).
     #[func]
     fn bind_world(&mut self, world: Option<Gd<GSSimHullWorld>>) {
+        crate::calls::hit("GSSimServerTick.bind_world");
         self.world = world;
     }
 
@@ -122,6 +125,7 @@ impl GSSimServerTick {
     /// as the hull world's). This tick's events stay until the next [method derive].
     #[func]
     fn begin(&mut self, rows: PackedFloat64Array) {
+        crate::calls::hit("GSSimServerTick.begin");
         self.table.begin(rows.as_slice());
     }
 
@@ -129,6 +133,7 @@ impl GSSimServerTick {
     /// taking this object as its native table.
     #[func]
     fn layout(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimServerTick.layout");
         PackedInt32Array::from(&[IN as i32, INTS as i32, FLOATS as i32, kind::COUNT][..])
     }
 
@@ -137,6 +142,7 @@ impl GSSimServerTick {
     /// The same derive as `GSSimTickEvents.derive`.
     #[func]
     fn derive(&mut self, rows: PackedFloat64Array, count: i64) -> i64 {
+        crate::calls::hit("GSSimServerTick.derive");
         self.events.clear();
         let n = (usize::try_from(count).unwrap_or(0) * IN).min(rows.len());
         self.events.derive_rows(&rows.as_slice()[..n]);
@@ -153,6 +159,7 @@ impl GSSimServerTick {
     /// a miss ([`Self::counters`]' sixth value).
     #[func]
     fn derive_slots(&mut self, rows: PackedFloat64Array, count: i64) -> i64 {
+        crate::calls::hit("GSSimServerTick.derive_slots");
         self.events.clear();
         let n = (usize::try_from(count).unwrap_or(0) * IN).min(rows.len());
         let motor = self.motor.as_ref().map(|m| m.bind());
@@ -193,6 +200,7 @@ impl GSSimServerTick {
         count: i64,
         slack: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimServerTick.post_head");
         let n = usize::try_from(count)
             .unwrap_or(0)
             .min(rows.len() / post_head::IN);
@@ -222,6 +230,7 @@ impl GSSimServerTick {
     /// `max_gap` is the longest gap made up; the ground mode is [method configure]'s.
     #[func]
     fn pre(&mut self, rows: PackedFloat64Array, count: i64, max_gap: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimServerTick.pre");
         let n = usize::try_from(count)
             .unwrap_or(0)
             .min(rows.len() / pre::IN);
@@ -242,12 +251,14 @@ impl GSSimServerTick {
     /// This tick's events, `[entity, kind, i0, i1]` each (`GSSimTickEvents.ints`).
     #[func]
     fn ints(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimServerTick.ints");
         PackedInt32Array::from(&self.events.ints[..])
     }
 
     /// This tick's events' `[f0, f1]` each (`GSSimTickEvents.floats`).
     #[func]
     fn floats(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimServerTick.floats");
         PackedFloat64Array::from(&self.events.floats[..])
     }
 
@@ -256,6 +267,7 @@ impl GSSimServerTick {
     /// object where it held a `GSSimPlayerPost`).
     #[func]
     fn run_rows(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimServerTick.run_rows");
         let rows = input.len() / gs_sim_players::IN;
         let mut out = vec![0.0; rows * OUT];
         run_rows(input.as_slice(), &self.cfg, &mut out);
@@ -269,6 +281,7 @@ impl GSSimServerTick {
     /// with no events, never the last derived tick's.
     #[func]
     fn step(&mut self, dt: f64) -> i64 {
+        crate::calls::hit("GSSimServerTick.step");
         if !std::mem::take(&mut self.derived) {
             self.events.clear();
         }
@@ -304,6 +317,7 @@ impl GSSimServerTick {
     /// loop's `GSMatch.note_activity` calls for the whole roster in one (`gs_sim_players::activity`).
     #[func]
     fn activity_note(&mut self, ids: PackedInt64Array, rows: PackedInt32Array, tick: i64) {
+        crate::calls::hit("GSSimServerTick.activity_note");
         self.activity.note(ids.as_slice(), rows.as_slice(), tick);
     }
 
@@ -312,6 +326,7 @@ impl GSSimServerTick {
     /// on most ticks.
     #[func]
     fn activity_due(&mut self, tick: i64, threshold: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimServerTick.activity_due");
         self.activity_out.clear();
         self.activity.due(tick, threshold, &mut self.activity_out);
         PackedInt64Array::from(&self.activity_out[..])
@@ -321,12 +336,14 @@ impl GSSimServerTick {
     /// record before the player leaves), else -1.
     #[func]
     fn activity_take(&mut self, id: i64) -> i64 {
+        crate::calls::hit("GSSimServerTick.activity_take");
         self.activity.take(id)
     }
 
     /// Every note never handed over, as `[id, noted]` pairs: before anything reads the records.
     #[func]
     fn activity_flush(&mut self) -> PackedInt64Array {
+        crate::calls::hit("GSSimServerTick.activity_flush");
         self.activity_out.clear();
         self.activity.flush(&mut self.activity_out);
         PackedInt64Array::from(&self.activity_out[..])
@@ -335,12 +352,14 @@ impl GSSimServerTick {
     /// Forgets every player in the column.
     #[func]
     fn activity_clear(&mut self) {
+        crate::calls::hit("GSSimServerTick.activity_clear");
         self.activity.clear();
     }
 
     /// The player table, [constant TABLE_STRIDE] floats per roster slot.
     #[func]
     fn table(&mut self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimServerTick.table");
         self.table.export(&mut self.export);
         PackedFloat64Array::from(&self.export[..])
     }
@@ -348,12 +367,14 @@ impl GSSimServerTick {
     /// The table's digest (FNV-1a over every value's bits): equal only when equal to the bit.
     #[func]
     fn digest(&self) -> i64 {
+        crate::calls::hit("GSSimServerTick.digest");
         self.table.digest() as i64
     }
 
     /// This tick's events as [method ints] (none when the tick derived none), widened ([constant EVENT_STRIDE] values each).
     #[func]
     fn events(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimServerTick.events");
         let wide: Vec<i64> = self.events.ints.iter().map(|&v| i64::from(v)).collect();
         PackedInt64Array::from(&wide[..])
     }
@@ -365,6 +386,7 @@ impl GSSimServerTick {
     /// ([`Self::activity_note`]).
     #[func]
     fn counters(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimServerTick.counters");
         PackedInt64Array::from(
             &[
                 self.steps,
@@ -387,11 +409,13 @@ impl GSSimServerTick {
     /// Seconds stepped since the last reset.
     #[func]
     fn stepped_time(&self) -> f64 {
+        crate::calls::hit("GSSimServerTick.stepped_time");
         self.time
     }
 
     #[func]
     fn reset_counters(&mut self) {
+        crate::calls::hit("GSSimServerTick.reset_counters");
         self.steps = 0;
         self.motor_rows = 0;
         self.feet_rows = 0;

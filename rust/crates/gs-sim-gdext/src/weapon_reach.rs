@@ -18,6 +18,7 @@ impl GSSimWeaponReach {
     /// Replaces the kept positions with `points` (every drop, any order).
     #[func]
     fn set_points(&mut self, points: PackedVector3Array) {
+        crate::calls::hit("GSSimWeaponReach.set_points");
         self.points.clear();
         self.points.extend(points.as_slice().iter().map(|p| Vec3 {
             x: p.x,
@@ -29,6 +30,7 @@ impl GSSimWeaponReach {
     /// Whether any kept position is within `radius` of `at`, as the script's fallback loop answers.
     #[func]
     fn any_within(&self, at: Vector3, radius: f64) -> bool {
+        crate::calls::hit("GSSimWeaponReach.any_within");
         reach::any_within(
             &self.points,
             Vec3 {

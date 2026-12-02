@@ -81,6 +81,7 @@ impl GSSimNetCore {
         accumulators: VarArray,
         starved_ticks: VarArray,
     ) -> i64 {
+        crate::calls::hit("GSSimNetCore.submit_peers_interest");
         let n = observers.len();
         if accumulators.len() != n || starved_ticks.len() != n {
             godot_error!(

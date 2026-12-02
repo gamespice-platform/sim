@@ -21,6 +21,7 @@ impl GSSimBotFinish {
         move_map: PackedInt32Array,
         fire_map: PackedInt32Array,
     ) -> VarArray {
+        crate::calls::hit("GSSimBotFinish.write");
         let (moves, buttons) = (moves.as_slice(), buttons.as_slice());
         let (move_map, fire_map) = (move_map.as_slice(), fire_map.as_slice());
         let n = moves.len();

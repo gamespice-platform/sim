@@ -34,6 +34,7 @@ impl GSSimPoseBlend {
         alpha: f64,
         roots: PackedInt32Array,
     ) -> bool {
+        crate::calls::hit("GSSimPoseBlend.apply");
         let (Some(mut skeleton), Some(mut model)) = (skeleton, model) else {
             return false;
         };

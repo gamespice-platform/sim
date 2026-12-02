@@ -128,6 +128,7 @@ impl GSSimShots {
     /// rows do not add up (the cache is then empty).
     #[func]
     fn set_boxes(&mut self, sets: PackedFloat64Array, boxes: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimShots.set_boxes");
         self.rest.clear();
         self.info.clear();
         self.sets.clear();
@@ -187,6 +188,7 @@ impl GSSimShots {
     /// (`fit_hitboxes_to_crouch`), below 0 for the boxes as cached. False when the rows do not match.
     #[func]
     fn set_poses(&mut self, poses: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimShots.set_poses");
         let p = poses.as_slice();
         if p.len() != self.rest.len() * POSE_STRIDE {
             return false;
@@ -228,6 +230,7 @@ impl GSSimShots {
     /// The world ray; see the class notes for its answer.
     #[func]
     fn set_world(&mut self, ray: Callable) {
+        crate::calls::hit("GSSimShots.set_world");
         self.world = Callback(ray.is_valid().then_some(ray));
     }
 
@@ -236,6 +239,7 @@ impl GSSimShots {
     /// ricochet_enabled, penetration_players]`, and the body cost multiplier per group index.
     #[func]
     fn set_pen(&mut self, params: PackedFloat64Array, zones: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimShots.set_pen");
         let p = params.as_slice();
         if p.len() < 12 {
             self.pen = None;
@@ -262,6 +266,7 @@ impl GSSimShots {
     /// A round that cannot penetrate.
     #[func]
     fn clear_pen(&mut self) {
+        crate::calls::hit("GSSimShots.clear_pen");
         self.pen = None;
     }
 
@@ -276,6 +281,7 @@ impl GSSimShots {
         max_range: f64,
         skip: PackedInt32Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimShots.walk");
         self.skip.clear();
         self.skip.resize(self.sets.len(), false);
         for &i in skip.as_slice() {
@@ -305,6 +311,7 @@ impl GSSimShots {
     /// How many sets the cache holds.
     #[func]
     fn set_count(&self) -> i64 {
+        crate::calls::hit("GSSimShots.set_count");
         self.rest.len() as i64
     }
 }

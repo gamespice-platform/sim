@@ -663,6 +663,7 @@ impl GSSimFpsBody {
     /// The physics space queried; a new one forgets the rest memo.
     #[func]
     fn set_space(&mut self, space: Option<Gd<PhysicsDirectSpaceState3D>>) {
+        crate::calls::hit("GSSimFpsBody.set_space");
         self.space.inner.space = space;
         self.space.forget();
         self.body.invalidate();
@@ -671,6 +672,7 @@ impl GSSimFpsBody {
     /// Bodies left out of every query (the player's own collider); forgets the rest memo.
     #[func]
     fn set_exclude(&mut self, exclude: Array<Rid>) {
+        crate::calls::hit("GSSimFpsBody.set_exclude");
         self.space.inner.params.set_exclude(&exclude);
         self.space.inner.ray.set_exclude(&exclude);
         self.space.forget();
@@ -689,6 +691,7 @@ impl GSSimFpsBody {
         boxes: PackedFloat32Array,
         planes: PackedFloat32Array,
     ) {
+        crate::calls::hit("GSSimFpsBody.set_flat_world");
         let b = boxes.as_slice();
         let p = planes.as_slice();
         let world = FlatWorld {
@@ -718,6 +721,7 @@ impl GSSimFpsBody {
     /// Back to the physics space after [`GSSimFpsBody::set_flat_world`].
     #[func]
     fn clear_flat_world(&mut self) {
+        crate::calls::hit("GSSimFpsBody.clear_flat_world");
         self.set_trace_world(None);
     }
 
@@ -727,6 +731,7 @@ impl GSSimFpsBody {
     /// one world. The mirror must be built first; `clear_flat_world` goes back to the space.
     #[func]
     fn set_trace_mirror(&mut self, mut mirror: Gd<GSSimTraceMirror>) {
+        crate::calls::hit("GSSimFpsBody.set_trace_mirror");
         let world = mirror.bind_mut().motor_world();
         self.set_trace_world(Some(world));
     }
@@ -736,6 +741,7 @@ impl GSSimFpsBody {
     /// (`trace_audit`). The space keeps answering, so the motor runs exactly as without it.
     #[func]
     fn set_trace_audit(&mut self, mirror: Gd<GSSimTraceMirror>) {
+        crate::calls::hit("GSSimFpsBody.set_trace_audit");
         let world = Arc::new(MirrorWorld::new(mirror.bind().mirror()));
         self.space.inner.audit = Some(Box::new(Audit::new(world)));
     }
@@ -745,6 +751,7 @@ impl GSSimFpsBody {
     /// without `set_trace_audit`.
     #[func]
     fn trace_audit(&self) -> VarDictionary {
+        crate::calls::hit("GSSimFpsBody.trace_audit");
         let mut d = VarDictionary::new();
         let Some(a) = &self.space.inner.audit else {
             return d;
@@ -770,12 +777,14 @@ impl GSSimFpsBody {
     /// Whether a trace world (flat or collision model) answers in place of the physics space.
     #[func]
     fn has_trace_world(&self) -> bool {
+        crate::calls::hit("GSSimFpsBody.has_trace_world");
         self.body.has_world()
     }
 
     /// Whether a motor tick may answer a repeated rest query from memory (`GSFpsBody.perf_caches`).
     #[func]
     fn set_perf_caches(&mut self, on: bool) {
+        crate::calls::hit("GSSimFpsBody.set_perf_caches");
         self.body.perf_caches = on;
     }
 
@@ -783,16 +792,19 @@ impl GSSimFpsBody {
     /// at the spot the last tick began with is answered from memory. Off by default.
     #[func]
     fn set_static_world(&mut self, on: bool) {
+        crate::calls::hit("GSSimFpsBody.set_static_world");
         self.body.set_static_world(on);
     }
 
     #[func]
     fn begin_tick(&mut self) {
+        crate::calls::hit("GSSimFpsBody.begin_tick");
         self.body.begin_tick();
     }
 
     #[func]
     fn end_tick(&mut self) {
+        crate::calls::hit("GSSimFpsBody.end_tick");
         self.body.end_tick();
     }
 
@@ -807,6 +819,7 @@ impl GSSimFpsBody {
         collision_mask: i64,
         pass_out_mask: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsBody.sweep");
         let m = Masks {
             collision: collision_mask,
             pass_out: pass_out_mask,
@@ -827,6 +840,7 @@ impl GSSimFpsBody {
         collision_mask: i64,
         pass_out_mask: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsBody.rest_contact");
         let m = Masks {
             collision: collision_mask,
             pass_out: pass_out_mask,
@@ -847,6 +861,7 @@ impl GSSimFpsBody {
         collision_mask: i64,
         pass_out_mask: i64,
     ) -> bool {
+        crate::calls::hit("GSSimFpsBody.overlaps");
         self.crouch_overlaps(mv(at), height, radius, collision_mask, pass_out_mask)
     }
 
@@ -872,6 +887,7 @@ impl GSSimFpsBody {
         collision_mask: i64,
         pass_out_mask: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsBody.move_slide");
         let p = tun.as_slice();
         if p.len() < 7 {
             return PackedFloat64Array::new();
@@ -939,6 +955,7 @@ impl GSSimFpsBody {
     /// The hull world hulls mode 3 gathers from and this body's slot in it; null for none.
     #[func]
     fn set_hull_world(&mut self, world: Option<Gd<GSSimHullWorld>>, slot: i64) {
+        crate::calls::hit("GSSimFpsBody.set_hull_world");
         self.world = world.map(|w| (w, slot));
     }
 
@@ -988,6 +1005,7 @@ impl GSSimFpsBody {
         collision_mask: i64,
         pass_out_mask: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsBody.motor_pre");
         let (sp, tp) = (state.as_slice(), tun.as_slice());
         if sp.len() < STATE_LEN + 4 || tp.len() < TICK_TUN_LEN {
             return PackedFloat64Array::new();
@@ -1035,6 +1053,7 @@ impl GSSimFpsBody {
         collision_mask: i64,
         pass_out_mask: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsBody.motor_post");
         let (sp, tp) = (state.as_slice(), tun.as_slice());
         if sp.len() < STATE_LEN + 23 || tp.len() < TICK_TUN_LEN {
             return PackedFloat64Array::new();
@@ -1104,6 +1123,7 @@ impl GSSimFpsBody {
         collision_mask: i64,
         pass_out_mask: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsBody.motor_tick");
         let mut o = Vec::with_capacity(TICK_OUT_LEN);
         if !self.tick_into(
             state.as_slice(),
@@ -1124,6 +1144,7 @@ impl GSSimFpsBody {
     /// in the same air at `_run_speed`'s speed, so the script need not run those ticks itself.
     #[func]
     fn runs_after_wall_jump() -> bool {
+        crate::calls::hit("GSSimFpsBody.runs_after_wall_jump");
         true
     }
 
@@ -1132,6 +1153,7 @@ impl GSSimFpsBody {
     /// `edge_friction` above 1 native.
     #[func]
     fn has_edge_friction() -> bool {
+        crate::calls::hit("GSSimFpsBody.has_edge_friction");
         true
     }
 
@@ -1139,6 +1161,7 @@ impl GSSimFpsBody {
     /// at [`SWIM_TUN_AT`] when the state is in the tail's mode, so the script may send a swimmer native.
     #[func]
     fn has_swim() -> bool {
+        crate::calls::hit("GSSimFpsBody.has_swim");
         true
     }
 
@@ -1146,12 +1169,14 @@ impl GSSimFpsBody {
     /// tail (kind 2, [`ladder::LadderTun`]) at [`SWIM_TUN_AT`] when the state is in the tail's mode.
     #[func]
     fn has_ladder() -> bool {
+        crate::calls::hit("GSSimFpsBody.has_ladder");
         true
     }
 
     /// Times every engine query and every `motor_tick` from now on (all bodies), for a profile run.
     #[func]
     fn set_profile(on: bool) {
+        crate::calls::hit("GSSimFpsBody.set_profile");
         let was = PROFILE.swap(on, Ordering::Relaxed);
         if was && !on {
             godot_print!("{}", sites_line());
@@ -1161,6 +1186,7 @@ impl GSSimFpsBody {
     /// The per-call-site split of the profiled queries, as `set_profile(false)` prints it.
     #[func]
     fn profile_sites() -> GString {
+        crate::calls::hit("GSSimFpsBody.profile_sites");
         GString::from(sites_line().as_str())
     }
 
@@ -1169,6 +1195,7 @@ impl GSSimFpsBody {
     /// the engine call boundary.
     #[func]
     fn profile_counters() -> PackedInt64Array {
+        crate::calls::hit("GSSimFpsBody.profile_counters");
         (0..PROF.len())
             .map(|i| {
                 let v = PROF[i].load(Ordering::Relaxed) as i64;
@@ -1179,6 +1206,7 @@ impl GSSimFpsBody {
 
     #[func]
     fn reset_profile() {
+        crate::calls::hit("GSSimFpsBody.reset_profile");
         for p in PROF.iter().chain(SITES.iter()) {
             p.store(0, Ordering::Relaxed);
         }
@@ -1187,32 +1215,38 @@ impl GSSimFpsBody {
     /// Queries counted as the script counts them; the script resets it each tick.
     #[func]
     fn query_count(&self) -> i64 {
+        crate::calls::hit("GSSimFpsBody.query_count");
         self.body.query_count
     }
 
     #[func]
     fn set_query_count(&mut self, n: i64) {
+        crate::calls::hit("GSSimFpsBody.set_query_count");
         self.body.query_count = n;
     }
 
     #[func]
     fn flipped_normals(&self) -> i64 {
+        crate::calls::hit("GSSimFpsBody.flipped_normals");
         self.body.flipped_normals
     }
 
     #[func]
     fn static_memo_hits(&self) -> i64 {
+        crate::calls::hit("GSSimFpsBody.static_memo_hits");
         self.body.static_memo_hits
     }
 
     #[func]
     fn rest_memo_hits(&self) -> i64 {
+        crate::calls::hit("GSSimFpsBody.rest_memo_hits");
         self.body.rest_memo_hits
     }
 
     /// Engine rests and casts a native tick answered from its own earlier identical query.
     #[func]
     fn query_memo_hits(&self) -> i64 {
+        crate::calls::hit("GSSimFpsBody.query_memo_hits");
         (self.space.hits[0] + self.space.hits[1]) as i64
     }
 }

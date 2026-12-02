@@ -45,6 +45,7 @@ impl GSSimFigureBatch {
     /// skeleton, turn limit, stride limit), in order. A figure with null legs is skipped.
     #[func]
     fn restore(&self, calls: VarArray) {
+        crate::calls::hit("GSSimFigureBatch.restore");
         let c: Vec<Variant> = calls.iter_shared().collect();
         for f in c.as_chunks::<RESTORE_STRIDE>().0 {
             let Some(mut legs) = obj::<GSSimLegs>(f.first()) else {
@@ -63,6 +64,7 @@ impl GSSimFigureBatch {
     /// figure with no pose object).
     #[func]
     fn upper(&self, calls: VarArray) -> PackedVector3Array {
+        crate::calls::hit("GSSimFigureBatch.upper");
         let c: Vec<Variant> = calls.iter_shared().collect();
         let none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         let mut grips = PackedVector3Array::new();
@@ -91,6 +93,7 @@ impl GSSimFigureBatch {
     /// `lower`'s arguments), in order. Returns each call's `holding` as 1 or 0 (0 for no legs object).
     #[func]
     fn lower(&self, calls: VarArray) -> PackedByteArray {
+        crate::calls::hit("GSSimFigureBatch.lower");
         let c: Vec<Variant> = calls.iter_shared().collect();
         let mut held = PackedByteArray::new();
         for f in c.as_chunks::<LOWER_STRIDE>().0 {

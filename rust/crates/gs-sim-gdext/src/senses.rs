@@ -88,6 +88,7 @@ impl GSSimSenses {
         prune_by_held: bool,
         mask: i64,
     ) {
+        crate::calls::hit("GSSimSenses.configure");
         self.tuning = Tuning {
             switch_ratio,
             grace,
@@ -119,6 +120,7 @@ impl GSSimSenses {
         cand_first: PackedInt32Array,
         blockers: PackedFloat64Array,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimSenses.perceive");
         let f = npc_f.as_slice();
         let ii = npc_i.as_slice();
         let n = (f.len() / NPC_F).min(ii.len() / NPC_I).min(nodes.len());

@@ -47,18 +47,21 @@ impl GSSimWorldHold {
     /// The playing action's keys, packed `t, pos.x, pos.y, pos.z, rot.x, rot.y, rot.z` per key.
     #[func]
     fn set_keys(&mut self, rows: PackedFloat64Array) {
+        crate::calls::hit("GSSimWorldHold.set_keys");
         self.keys = keys_from_rows(rows.as_slice());
     }
 
     /// `AwWeaponPose.sample_field(keys, t, field)` over the keys [method set_keys] gave (field 1 position, 2 rotation).
     #[func]
     fn sample(&self, t: f64, field: i64) -> Vector3 {
+        crate::calls::hit("GSSimWorldHold.sample");
         gv(sample_field(&self.keys, t, field == 2))
     }
 
     /// `Basis.from_euler(euler)` (order YXZ).
     #[func]
     fn euler(&self, euler: Vector3) -> Basis {
+        crate::calls::hit("GSSimWorldHold.euler");
         let r = euler_yxz(v3(euler));
         Basis::from_rows(gv(r[0]), gv(r[1]), gv(r[2]))
     }
@@ -81,6 +84,7 @@ impl GSSimWorldHold {
         wall_tilt: f64,
         push: f64,
     ) -> Transform3D {
+        crate::calls::hit("GSSimWorldHold.hold");
         let h = HoldIn {
             acting,
             action,
@@ -151,6 +155,7 @@ impl GSSimWorldHoldBatch {
     /// A slot for a gun whose pose goes to [param holder]; a closed slot is reused.
     #[func]
     fn open(&mut self, holder: Gd<Node3D>) -> i64 {
+        crate::calls::hit("GSSimWorldHoldBatch.open");
         let slot = Slot {
             holder: holder.instance_id(),
             person: None,
@@ -171,6 +176,7 @@ impl GSSimWorldHoldBatch {
     /// Frees [param slot] for the next [method open].
     #[func]
     fn close(&mut self, slot: i64) {
+        crate::calls::hit("GSSimWorldHoldBatch.close");
         if let Some(s) = self.slots.get_mut(slot as usize) {
             *s = None;
         }
@@ -179,12 +185,14 @@ impl GSSimWorldHoldBatch {
     /// How many slots are open. For a suite.
     #[func]
     fn open_count(&self) -> i64 {
+        crate::calls::hit("GSSimWorldHoldBatch.open_count");
         self.slots.iter().filter(|s| s.is_some()).count() as i64
     }
 
     /// The object told `set_support_grip(point)` for [param slot]; null for none.
     #[func]
     fn set_person(&mut self, slot: i64, person: Option<Gd<Object>>) {
+        crate::calls::hit("GSSimWorldHoldBatch.set_person");
         if let Some(Some(s)) = self.slots.get_mut(slot as usize) {
             s.person = person.map(|p| p.instance_id());
         }
@@ -193,6 +201,7 @@ impl GSSimWorldHoldBatch {
     /// The playing action's keys for [param slot], as `GSSimWorldHold.set_keys` takes them.
     #[func]
     fn set_keys(&mut self, slot: i64, rows: PackedFloat64Array) {
+        crate::calls::hit("GSSimWorldHoldBatch.set_keys");
         if let Some(Some(s)) = self.slots.get_mut(slot as usize) {
             s.keys = keys_from_rows(rows.as_slice());
         }
@@ -209,6 +218,7 @@ impl GSSimWorldHoldBatch {
         sprint_degrees: Vector3,
         support_local: Vector3,
     ) {
+        crate::calls::hit("GSSimWorldHoldBatch.set_art");
         if let Some(Some(s)) = self.slots.get_mut(slot as usize) {
             s.rest = xf(rest);
             s.sprint_offset = v3(sprint_offset);
@@ -220,6 +230,7 @@ impl GSSimWorldHoldBatch {
     /// `AwWorldModel.RELOAD_SUPPORT_KEYS`, packed as [method set_keys] takes them.
     #[func]
     fn set_support_keys(&mut self, rows: PackedFloat64Array) {
+        crate::calls::hit("GSSimWorldHoldBatch.set_support_keys");
         self.support_keys = keys_from_rows(rows.as_slice());
     }
 
@@ -227,6 +238,7 @@ impl GSSimWorldHoldBatch {
     /// is gone is skipped.
     #[func]
     fn step(&self, rows: PackedFloat64Array) {
+        crate::calls::hit("GSSimWorldHoldBatch.step");
         for r in rows.as_slice().as_chunks::<ROW>().0 {
             let Some(Some(s)) = self.slots.get(r[0] as usize) else {
                 continue;

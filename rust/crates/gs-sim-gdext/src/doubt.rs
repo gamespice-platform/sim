@@ -23,6 +23,7 @@ impl GSSimPropDoubt {
     /// Holds the map's pieces, one per middle in [param middles], all whole.
     #[func]
     fn set_pieces(&mut self, middles: PackedVector3Array) {
+        crate::calls::hit("GSSimPropDoubt.set_pieces");
         self.pieces = middles
             .as_slice()
             .iter()
@@ -36,6 +37,7 @@ impl GSSimPropDoubt {
     /// How many pieces are held.
     #[func]
     fn count(&self) -> i32 {
+        crate::calls::hit("GSSimPropDoubt.count");
         self.pieces.len() as i32
     }
 
@@ -43,6 +45,7 @@ impl GSSimPropDoubt {
     /// nothing.
     #[func]
     fn set_broken(&mut self, index: i32, broken: bool) {
+        crate::calls::hit("GSSimPropDoubt.set_broken");
         let Some(piece) = usize::try_from(index)
             .ok()
             .and_then(|i| self.pieces.get_mut(i))
@@ -60,6 +63,7 @@ impl GSSimPropDoubt {
     /// a metre) and within half [param fov] degrees of [param forward], in the map's order.
     #[func]
     fn scan(&mut self, eye: Vector3, forward: Vector3, fov: f64, reach: f64) -> PackedInt32Array {
+        crate::calls::hit("GSSimPropDoubt.scan");
         self.kept.clear();
         scan(
             &self.pieces,

@@ -21,6 +21,7 @@ impl GSSimNavJoin {
         polys: PackedInt32Array,
         offsets: PackedInt32Array,
     ) -> VarDictionary {
+        crate::calls::hit("GSSimNavJoin.topology");
         let points: Vec<[f32; 3]> = vertices
             .as_slice()
             .iter()

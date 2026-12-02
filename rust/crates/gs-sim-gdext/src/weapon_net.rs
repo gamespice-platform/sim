@@ -19,6 +19,7 @@ impl GSSimFpsWeaponNet {
     /// The weapon wire table: [param ids]'s index is an id's wire number. Replaces the last one.
     #[func]
     fn set_wire_ids(&mut self, ids: Array<StringName>) {
+        crate::calls::hit("GSSimFpsWeaponNet.set_wire_ids");
         self.wire.clear();
         for (i, id) in ids.iter_shared().enumerate() {
             self.wire.insert(id, i as i64);
@@ -28,6 +29,7 @@ impl GSSimFpsWeaponNet {
     /// [param id]'s weapon code: 0 for `&""`, else its index in the wire table plus one (0 when absent).
     #[func]
     fn weapon_code(&self, id: StringName) -> i64 {
+        crate::calls::hit("GSSimFpsWeaponNet.weapon_code");
         weapon_code(id.is_empty(), self.wire.get(&id).copied())
     }
 
@@ -49,6 +51,7 @@ impl GSSimFpsWeaponNet {
         windup: f64,
         weapon_id: StringName,
     ) -> PackedInt64Array {
+        crate::calls::hit("GSSimFpsWeaponNet.pull");
         let w = WeaponIn {
             current_slot,
             has_slot,

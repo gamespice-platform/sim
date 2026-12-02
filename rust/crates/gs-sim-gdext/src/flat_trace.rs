@@ -24,6 +24,7 @@ impl GSSimFlatTrace {
         direction: Vector3,
         limit: f64,
     ) -> i64 {
+        crate::calls::hit("GSSimFlatTrace.nearest");
         let c = corners.as_slice();
         let hit = gs_sim_trace::nearest_by(
             c.len() / 2,
@@ -50,6 +51,7 @@ impl GSSimFlatBvh {
     /// Builds over [param corners], each box as `position` then `position + size`.
     #[func]
     fn build(&mut self, corners: PackedVector3Array) {
+        crate::calls::hit("GSSimFlatBvh.build");
         let c: Vec<[f32; 3]> = corners.as_slice().iter().map(|v| arr(*v)).collect();
         self.bvh = Some(gs_sim_trace::Bvh::new(&c));
     }
@@ -57,12 +59,14 @@ impl GSSimFlatBvh {
     /// How many boxes it was built over.
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimFlatBvh.size");
         self.bvh.as_ref().map_or(0, |b| b.len() as i64)
     }
 
     /// The index of the box the ray enters first within [param limit], or -1.
     #[func]
     fn nearest(&self, from: Vector3, direction: Vector3, limit: f64) -> i64 {
+        crate::calls::hit("GSSimFlatBvh.nearest");
         self.bvh
             .as_ref()
             .and_then(|b| b.nearest(arr(from), arr(direction), limit))
@@ -81,6 +85,7 @@ impl GSSimFlatBvh {
         directions: PackedVector3Array,
         limits: PackedFloat64Array,
     ) -> VarDictionary {
+        crate::calls::hit("GSSimFlatBvh.world_rays");
         let n = froms.len().min(directions.len()).min(limits.len());
         let (f, d, l) = (froms.as_slice(), directions.as_slice(), limits.as_slice());
         let mut kind = vec![0u8; n];

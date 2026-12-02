@@ -27,6 +27,7 @@ impl GSSimFpsNetPack {
         stamina_exhausted: bool,
         stamina_delay_left: f64,
     ) -> PackedInt64Array {
+        crate::calls::hit("GSSimFpsNetPack.pack");
         let cols = cols.as_slice();
         if cols.len() < gs_sim_motor::cols::STRIDE {
             return PackedInt64Array::new();
@@ -62,6 +63,7 @@ impl GSSimFpsNetPack {
         held_pitch: f64,
         wire: PackedFloat64Array,
     ) -> PackedInt64Array {
+        crate::calls::hit("GSSimFpsNetPack.pull");
         let cols = cols.as_slice();
         let wire = wire.as_slice();
         if cols.len() < gs_sim_motor::cols::STRIDE || wire.len() < 4 {
@@ -104,6 +106,7 @@ impl GSSimFpsNetPack {
         timers2: i64,
         timer_scale: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsNetPack.unpack");
         let mut cols = cols;
         if cols.len() < gs_sim_motor::cols::STRIDE {
             return PackedFloat64Array::new();
@@ -124,6 +127,7 @@ impl GSSimFpsNetPack {
     /// this method takes only the fourteen-float one.
     #[func]
     fn exact_floats_timed(&self) -> i64 {
+        crate::calls::hit("GSSimFpsNetPack.exact_floats_timed");
         EXACT_FLOATS_TIMED as i64
     }
 
@@ -144,6 +148,7 @@ impl GSSimFpsNetPack {
         timer_scale: f64,
         exact: PackedFloat32Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsNetPack.unpack_exact");
         let mut cols = cols;
         if cols.len() < gs_sim_motor::cols::STRIDE {
             return PackedFloat64Array::new();

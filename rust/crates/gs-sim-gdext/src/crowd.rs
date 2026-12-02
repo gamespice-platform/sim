@@ -28,29 +28,34 @@ impl GSSimCrowdGrid {
     /// Empties the grid with [param cell]-metre cells (at least 0.1).
     #[func]
     fn setup(&mut self, cell: f64) {
+        crate::calls::hit("GSSimCrowdGrid.setup");
         self.grid = Grid::new(cell);
     }
 
     /// The cell side in metres.
     #[func]
     fn cell(&self) -> f64 {
+        crate::calls::hit("GSSimCrowdGrid.cell");
         self.grid.cell()
     }
 
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimCrowdGrid.clear");
         self.grid.clear();
     }
 
     /// Adds [param id] standing at [param at]; its index for the tick.
     #[func]
     fn add(&mut self, id: i64, at: Vector3) -> i32 {
+        crate::calls::hit("GSSimCrowdGrid.add");
         self.grid.add(id, v3(at))
     }
 
     /// Adds every id at its position, in order, as that many [method add] calls.
     #[func]
     fn fill(&mut self, ids: PackedInt64Array, at: PackedVector3Array) {
+        crate::calls::hit("GSSimCrowdGrid.fill");
         for (id, p) in ids.as_slice().iter().zip(at.as_slice()) {
             self.grid.add(*id, v3(*p));
         }
@@ -58,31 +63,37 @@ impl GSSimCrowdGrid {
 
     #[func]
     fn size(&self) -> i32 {
+        crate::calls::hit("GSSimCrowdGrid.size");
         self.grid.size() as i32
     }
 
     #[func]
     fn has(&self, id: i64) -> bool {
+        crate::calls::hit("GSSimCrowdGrid.has");
         self.grid.index_of(id) >= 0
     }
 
     #[func]
     fn index_of(&self, id: i64) -> i32 {
+        crate::calls::hit("GSSimCrowdGrid.index_of");
         self.grid.index_of(id)
     }
 
     #[func]
     fn forget(&mut self, index: i32) {
+        crate::calls::hit("GSSimCrowdGrid.forget");
         self.grid.forget(index);
     }
 
     #[func]
     fn position_of(&self, index: i32) -> Vector3 {
+        crate::calls::hit("GSSimCrowdGrid.position_of");
         gv(self.grid.position_of(index))
     }
 
     #[func]
     fn id_of(&self, index: i32) -> i64 {
+        crate::calls::hit("GSSimCrowdGrid.id_of");
         self.grid.id_of(index)
     }
 
@@ -90,6 +101,7 @@ impl GSSimCrowdGrid {
     /// (the script's is, so callers use the return).
     #[func]
     fn near(&mut self, point: Vector3, radius: f64, _out: PackedInt32Array) -> PackedInt32Array {
+        crate::calls::hit("GSSimCrowdGrid.near");
         self.grid.near(v3(point), radius, &mut self.scratch);
         PackedInt32Array::from(self.scratch.as_slice())
     }
@@ -103,6 +115,7 @@ impl GSSimCrowdGrid {
         query: f64,
         tie_break: Vector3,
     ) -> Vector3 {
+        crate::calls::hit("GSSimCrowdGrid.separation");
         gv(self
             .grid
             .separation(self_index, v3(from), radius, query, v3(tie_break)))
@@ -118,6 +131,7 @@ impl GSSimCrowdGrid {
         query: f64,
         tie_break: Vector3,
     ) -> Vector3 {
+        crate::calls::hit("GSSimCrowdGrid.separation_of");
         gv(self.grid.separation(
             self.grid.index_of(id),
             v3(from),
@@ -140,6 +154,7 @@ impl GSSimCrowdGrid {
         spacing: f64,
         forward: Vector3,
     ) -> Vector3 {
+        crate::calls::hit("GSSimCrowdGrid.spaced_direction");
         self.grid
             .spaced_direction(
                 self.grid.index_of(id),
@@ -160,6 +175,7 @@ impl GSSimCrowdGrid {
         at: PackedVector3Array,
         radius: f64,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimCrowdGrid.count_within");
         let p: Vec<Vec3> = points.as_slice().iter().map(|q| v3(*q)).collect();
         let a: Vec<Vec3> = at.as_slice().iter().map(|q| v3(*q)).collect();
         gs_sim_crowd::count_within(&p, &a, radius, &mut self.scratch);
@@ -168,6 +184,7 @@ impl GSSimCrowdGrid {
 
     #[func]
     fn describe(&self) -> VarDictionary {
+        crate::calls::hit("GSSimCrowdGrid.describe");
         let mut d = VarDictionary::new();
         d.set("entries", self.grid.size() as i64);
         d.set("cells", self.grid.cells() as i64);

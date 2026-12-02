@@ -50,6 +50,7 @@ impl GSSimFpsNetPullBatch {
     /// The fewest state columns (`GSFpsState._f`) a movement row may carry; [method pull] pulls nobody below it.
     #[func]
     fn min_columns(&self) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.min_columns");
         STRIDE as i64
     }
 
@@ -58,6 +59,7 @@ impl GSSimFpsNetPullBatch {
     /// pitch_bits]` (booleans 0 or 1; see `GSSimFpsNetPack.pull`).
     #[func]
     fn move_extra(&self) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.move_extra");
         MOVE_EXTRA as i64
     }
 
@@ -65,18 +67,21 @@ impl GSSimFpsNetPullBatch {
     /// fire_seq, fire_kind, charge_shown, windup]` (see `GSSimFpsWeaponNet.pull`).
     #[func]
     fn weapon_stride(&self) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.weapon_stride");
         WEAPON_STRIDE as i64
     }
 
     /// Integers in one player's output row (see [method pull]).
     #[func]
     fn out_stride(&self) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.out_stride");
         OUT_STRIDE as i64
     }
 
     /// The weapon wire table: [param ids]'s index is an id's wire number. Replaces the last one.
     #[func]
     fn set_wire_ids(&mut self, ids: Array<StringName>) {
+        crate::calls::hit("GSSimFpsNetPullBatch.set_wire_ids");
         self.wire.clear();
         for (i, id) in ids.iter_shared().enumerate() {
             self.wire.insert(id, i as i64);
@@ -97,6 +102,7 @@ impl GSSimFpsNetPullBatch {
         weapon_ids: Array<StringName>,
         timer_scale: f64,
     ) -> PackedInt64Array {
+        crate::calls::hit("GSSimFpsNetPullBatch.pull");
         let codes: Vec<i64> = weapon_ids
             .iter_shared()
             .map(|id| weapon_code(id.is_empty(), self.wire.get(&id).copied()))
@@ -116,6 +122,7 @@ impl GSSimFpsNetPullBatch {
     /// switching]` (the packed modifiers and fitted code as whole numbers, booleans 0 or 1).
     #[func]
     fn apply_extra(&self) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.apply_extra");
         APPLY_EXTRA as i64
     }
 
@@ -138,6 +145,7 @@ impl GSSimFpsNetPullBatch {
         timer_scale: f64,
         extras: PackedFloat64Array,
     ) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.pull_apply");
         let columns = columns.max(0) as usize;
         let codes: Vec<i64> = weapon_ids
             .iter_shared()

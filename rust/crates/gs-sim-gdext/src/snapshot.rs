@@ -96,6 +96,7 @@ impl GSSimSnapshotCodec {
     /// how many of them the codec does itself (the rest stop it, and the script does them).
     #[func]
     fn set_spec(&mut self, rows: VarArray) -> i64 {
+        crate::calls::hit("GSSimSnapshotCodec.set_spec");
         self.decls = rows
             .iter_shared()
             .map(|row| {
@@ -109,6 +110,7 @@ impl GSSimSnapshotCodec {
     /// Whether declaration `index` is the codec's (false: the script's, or no such index).
     #[func]
     fn is_native(&self, index: i64) -> bool {
+        crate::calls::hit("GSSimSnapshotCodec.is_native");
         usize::try_from(index)
             .ok()
             .and_then(|i| self.decls.get(i))
@@ -126,6 +128,7 @@ impl GSSimSnapshotCodec {
         indices: PackedInt32Array,
         values: VarArray,
     ) -> VarArray {
+        crate::calls::hit("GSSimSnapshotCodec.encode");
         let n = indices.len();
         if values.len() != n {
             return VarArray::new();
@@ -167,6 +170,7 @@ impl GSSimSnapshotCodec {
         remaining: i64,
         mut out: VarArray,
     ) -> i64 {
+        crate::calls::hit("GSSimSnapshotCodec.decode");
         let mut r = Reader::at(bytes.as_slice(), bit_pos, end_bits);
         let stop = decode_state(&self.decls, &mut r, remaining, &mut self.decoded);
         out.clear();

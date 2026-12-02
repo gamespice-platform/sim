@@ -39,6 +39,7 @@ impl GSSimClipSet {
         skeleton: Option<Gd<Skeleton3D>>,
         skeleton_path: GString,
     ) -> bool {
+        crate::calls::hit("GSSimClipSet.bake");
         self.set = None;
         self.names.clear();
         self.list.clear();
@@ -65,17 +66,20 @@ impl GSSimClipSet {
 
     #[func]
     fn is_ready(&self) -> bool {
+        crate::calls::hit("GSSimClipSet.is_ready");
         self.set.is_some()
     }
 
     /// Why the last [method bake] failed; empty after a good one.
     #[func]
     fn failure(&self) -> GString {
+        crate::calls::hit("GSSimClipSet.failure");
         self.why.clone()
     }
 
     #[func]
     fn bone_count(&self) -> i32 {
+        crate::calls::hit("GSSimClipSet.bone_count");
         self.set.as_ref().map_or(0, |s| s.bone_count() as i32)
     }
 }
@@ -195,6 +199,7 @@ impl GSSimClipPlayer {
     /// this skeleton's size.
     #[func]
     fn setup(&mut self, set: Option<Gd<GSSimClipSet>>, skeleton: Option<Gd<Skeleton3D>>) -> bool {
+        crate::calls::hit("GSSimClipPlayer.setup");
         let (Some(set), Some(skeleton)) = (set, skeleton) else {
             return false;
         };
@@ -215,12 +220,14 @@ impl GSSimClipPlayer {
 
     #[func]
     fn has_animation(&self, name: StringName) -> bool {
+        crate::calls::hit("GSSimClipPlayer.has_animation");
         self.names.contains_key(&name)
     }
 
     /// `AnimationPlayer.play(name, custom_blend)`; false (nothing changed) for an unknown clip.
     #[func]
     fn play(&mut self, name: StringName, custom_blend: f64) -> bool {
+        crate::calls::hit("GSSimClipPlayer.play");
         let (Some(set), Some(p), Some(&clip)) = (
             self.set.as_ref(),
             self.player.as_mut(),
@@ -236,6 +243,7 @@ impl GSSimClipPlayer {
     /// `AnimationPlayer.seek(time, update)`.
     #[func]
     fn seek(&mut self, time: f64, update: bool) {
+        crate::calls::hit("GSSimClipPlayer.seek");
         let (Some(set), Some(p)) = (self.set.as_ref(), self.player.as_mut()) else {
             return;
         };
@@ -246,6 +254,7 @@ impl GSSimClipPlayer {
     /// `AnimationPlayer.advance(delta)`.
     #[func]
     fn advance(&mut self, delta: f64) {
+        crate::calls::hit("GSSimClipPlayer.advance");
         let (Some(set), Some(p)) = (self.set.as_ref(), self.player.as_mut()) else {
             return;
         };
@@ -255,6 +264,7 @@ impl GSSimClipPlayer {
 
     #[func]
     fn set_speed_scale(&mut self, scale: f32) {
+        crate::calls::hit("GSSimClipPlayer.set_speed_scale");
         if let Some(p) = self.player.as_mut() {
             p.speed_scale = scale;
         }
@@ -262,12 +272,14 @@ impl GSSimClipPlayer {
 
     #[func]
     fn get_speed_scale(&self) -> f32 {
+        crate::calls::hit("GSSimClipPlayer.get_speed_scale");
         self.player.as_ref().map_or(1.0, |p| p.speed_scale)
     }
 
     /// `AnimationPlayer.current_animation`: empty when nothing plays (a one-shot clip that ended).
     #[func]
     fn current_animation(&self) -> StringName {
+        crate::calls::hit("GSSimClipPlayer.current_animation");
         self.player
             .as_ref()
             .and_then(|p| p.current_animation())
@@ -276,6 +288,7 @@ impl GSSimClipPlayer {
 
     #[func]
     fn current_animation_position(&self) -> f64 {
+        crate::calls::hit("GSSimClipPlayer.current_animation_position");
         match (self.set.as_ref(), self.player.as_ref()) {
             (Some(s), Some(p)) => p.current_position(s),
             _ => 0.0,
@@ -284,6 +297,7 @@ impl GSSimClipPlayer {
 
     #[func]
     fn current_animation_length(&self) -> f64 {
+        crate::calls::hit("GSSimClipPlayer.current_animation_length");
         match (self.set.as_ref(), self.player.as_ref()) {
             (Some(s), Some(p)) => p.current_length(s),
             _ => 0.0,
@@ -295,6 +309,7 @@ impl GSSimClipPlayer {
     /// cannot be read.
     #[func]
     fn stride_fraction(&self, clip: StringName, table: PackedFloat32Array) -> f64 {
+        crate::calls::hit("GSSimClipPlayer.stride_fraction");
         match self.playing_time(&clip) {
             Some((position, length)) => stride::fraction(table.as_slice(), position, length),
             None => -1.0,
@@ -316,6 +331,7 @@ impl GSSimClipPlayer {
         max_rate: f64,
         span: f64,
     ) -> f64 {
+        crate::calls::hit("GSSimClipPlayer.stride_step");
         let matched = match self.playing_time(&clip) {
             Some((position, length)) => {
                 let gait = stride::Gait {
@@ -343,6 +359,7 @@ impl GSSimClipPlayer {
     /// fingers); an empty array poses every bone again.
     #[func]
     fn set_skip(&mut self, skip: PackedByteArray) {
+        crate::calls::hit("GSSimClipPlayer.set_skip");
         if let Some(p) = self.player.as_mut() {
             let mask: Vec<bool> = skip.as_slice().iter().map(|&b| b != 0).collect();
             p.set_skip(&mask);

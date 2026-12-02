@@ -100,6 +100,7 @@ impl GSSimBotContacts {
     /// The floats in one player's record (head, then its `GSFpsState` columns).
     #[func]
     fn stride(&self) -> i64 {
+        crate::calls::hit("GSSimBotContacts.stride");
         STRIDE as i64
     }
 
@@ -117,6 +118,7 @@ impl GSSimBotContacts {
         aim: f64,
         launch_enabled: bool,
     ) -> bool {
+        crate::calls::hit("GSSimBotContacts.fill");
         self.write(&contacts, &records, eye, aim, launch_enabled, false)
     }
 
@@ -134,6 +136,7 @@ impl GSSimBotContacts {
         aim: f64,
         launch_enabled: bool,
     ) -> bool {
+        crate::calls::hit("GSSimBotContacts.fill_changed");
         self.write(&contacts, &records, eye, aim, launch_enabled, true)
     }
 
@@ -150,6 +153,7 @@ impl GSSimBotContacts {
         aim: f64,
         launch_enabled: bool,
     ) -> bool {
+        crate::calls::hit("GSSimBotContacts.fill_table");
         self.kept.clear();
         self.resident.forget();
         let Some(cols) = Columns::of(records.as_slice(), eye, aim, launch_enabled) else {
@@ -172,6 +176,7 @@ impl GSSimBotContacts {
         aim: f64,
         launch_enabled: bool,
     ) -> i64 {
+        crate::calls::hit("GSSimBotContacts.fill_resident");
         self.update_resident(records.as_slice(), eye, aim, launch_enabled)
     }
 
@@ -189,6 +194,7 @@ impl GSSimBotContacts {
         aim: f64,
         launch_enabled: bool,
     ) -> i64 {
+        crate::calls::hit("GSSimBotContacts.fill_resident_parts");
         let n = states.len();
         let h = heads.as_slice();
         let mut scratch = std::mem::take(&mut self.scratch);
@@ -236,6 +242,7 @@ impl GSSimBotContacts {
         last: PackedVector3Array,
         jump: f64,
     ) -> PackedByteArray {
+        crate::calls::hit("GSSimBotContacts.setup_views");
         let n = rows.len();
         let size = self.positions.len();
         let rows = rows.as_slice();
@@ -327,6 +334,7 @@ impl GSSimBotContacts {
         revision: i64,
         objective: bool,
     ) -> PackedByteArray {
+        crate::calls::hit("GSSimBotContacts.setup_plan");
         let n = ids.len();
         let teams = self.teams.as_slice();
         let rows = rows.as_slice();
@@ -358,36 +366,42 @@ impl GSSimBotContacts {
     /// [method fill_resident]'s rows kept as they were and rows worked out, over every call.
     #[func]
     fn resident_counts(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimBotContacts.resident_counts");
         PackedInt64Array::from(&[self.resident.reused as i64, self.resident.written as i64][..])
     }
 
     /// Floats per [method floats] row.
     #[func]
     fn row_floats(&self) -> i64 {
+        crate::calls::hit("GSSimBotContacts.row_floats");
         ROW_FLOATS as i64
     }
 
     /// The last [method fill_table]'s velocities.
     #[func]
     fn velocities(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotContacts.velocities");
         self.velocities.clone()
     }
 
     /// The last [method fill_table]'s floats, [method row_floats] per row.
     #[func]
     fn floats(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotContacts.floats");
         self.floats.clone()
     }
 
     /// The last [method fill_table]'s flag bits per row.
     #[func]
     fn flags(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotContacts.flags");
         self.flags.clone()
     }
 
     /// The index of style class [param name] for [method fill_arms], the same for the same name.
     #[func]
     fn intern_class(&mut self, name: StringName) -> i64 {
+        crate::calls::hit("GSSimBotContacts.intern_class");
         if let Some(i) = self.classes.iter().position(|c| *c == name) {
             return i as i64;
         }
@@ -411,6 +425,7 @@ impl GSSimBotContacts {
         rounds: PackedInt64Array,
         changed_only: bool,
     ) -> bool {
+        crate::calls::hit("GSSimBotContacts.fill_arms");
         let n = contacts.len();
         let (cl, ro) = (classes.as_slice(), rounds.as_slice());
         if cl.len() != n
@@ -463,6 +478,7 @@ impl GSSimBotContacts {
     /// their next calls write every field and ask every step.
     #[func]
     fn forget(&mut self) {
+        crate::calls::hit("GSSimBotContacts.forget");
         self.kept.clear();
         self.plan.forget();
     }
@@ -470,30 +486,35 @@ impl GSSimBotContacts {
     /// The last [method fill]'s aim points (`position + UP * aim`).
     #[func]
     fn points(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotContacts.points");
         self.points.clone()
     }
 
     /// The last [method fill]'s eye points (`position + UP * eye`).
     #[func]
     fn eyes(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotContacts.eyes");
         self.eyes.clone()
     }
 
     /// The last [method fill]'s positions.
     #[func]
     fn positions(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotContacts.positions");
         self.positions.clone()
     }
 
     /// The last [method fill]'s teams (`PackedInt32Array`, as the rows take them).
     #[func]
     fn teams(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotContacts.teams");
         self.teams.clone()
     }
 
     /// The last [method fill]'s alive flags (1 or 0).
     #[func]
     fn alive(&self) -> PackedByteArray {
+        crate::calls::hit("GSSimBotContacts.alive");
         self.alive.clone()
     }
 
@@ -513,6 +534,7 @@ impl GSSimBotContacts {
         tiers: bool,
         near_cell: f64,
     ) -> VarArray {
+        crate::calls::hit("GSSimBotContacts.world_rows");
         let positions: Vec<[f32; 3]> = self.positions.as_slice().iter().map(arr3).collect();
         let eyes: Vec<[f32; 3]> = self.eyes.as_slice().iter().map(arr3).collect();
         let t = Table {
@@ -550,42 +572,49 @@ impl GSSimBotContacts {
     /// The last [method world_rows]' live people's eyes.
     #[func]
     fn tier_eyes(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotContacts.tier_eyes");
         packed3(&self.tiers.eyes)
     }
 
     /// The last [method world_rows]' live people's view directions.
     #[func]
     fn tier_looks(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotContacts.tier_looks");
         packed3(&self.tiers.looks)
     }
 
     /// The last [method world_rows]' live bots' ids.
     #[func]
     fn tier_ids(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotContacts.tier_ids");
         self.tiers.ids.iter().map(|&id| id as i32).collect()
     }
 
     /// The last [method world_rows]' live bots' positions.
     #[func]
     fn tier_at(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotContacts.tier_at");
         packed3(&self.tiers.at)
     }
 
     /// The last [method world_rows]' near cells' keys, in the order a row first fell in them.
     #[func]
     fn near_keys(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimBotContacts.near_keys");
         PackedInt64Array::from(self.near.keys.as_slice())
     }
 
     /// Where each near cell's rows start in [method near_rows], and one past the last.
     #[func]
     fn near_starts(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotContacts.near_starts");
         PackedInt32Array::from(self.near.starts.as_slice())
     }
 
     /// The near cells' rows, cell after cell.
     #[func]
     fn near_rows(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotContacts.near_rows");
         PackedInt32Array::from(self.near.rows.as_slice())
     }
 }

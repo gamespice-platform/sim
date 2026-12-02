@@ -73,6 +73,7 @@ impl GSSimRemoteRender {
         retell: i64,
         wrap: i64,
     ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRemoteRender.held");
         let (ids, rows, charges) = (ids.as_slice(), rows.as_slice(), charges.as_slice());
         if rows.len() != ids.len() * 3 || charges.len() != ids.len() {
             godot_error!(
@@ -100,6 +101,7 @@ impl GSSimRemoteRender {
     /// Body [param id]'s held gate: told, state, charge, seen sequence; empty if it has none.
     #[func]
     fn held_slot(&self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.held_slot");
         match self.held.slot(id) {
             Some(s) => PackedFloat64Array::from(
                 [s.told as f64, s.state as f64, s.charge, s.seen as f64].as_slice(),
@@ -112,6 +114,7 @@ impl GSSimRemoteRender {
     /// [param state] and [param charge] told, the fire sequence [param seen].
     #[func]
     fn held_seed(&mut self, id: i64, told: i64, state: i64, charge: f64, seen: i64) {
+        crate::calls::hit("GSSimRemoteRender.held_seed");
         self.held.seed(
             id,
             HeldSlot {
@@ -137,6 +140,7 @@ impl GSSimRemoteRender {
         eye: Vector3,
         basis: Basis,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRemoteRender.place_tags");
         let (at, scales) = (at.as_slice(), scales.as_slice());
         let n = tags.len();
         if at.len() != n || scales.len() != n {
@@ -211,6 +215,7 @@ impl GSSimRemoteRender {
     /// last did (the stage was off, or the body was drawn outside a batch).
     #[func]
     fn adopt_tag(&mut self, tag: Gd<Node3D>, xf: Transform3D, eye: Vector3, placed: bool) {
+        crate::calls::hit("GSSimRemoteRender.adopt_tag");
         let used = self.calls;
         self.tags.insert(
             tag.instance_id().to_i64(),
@@ -226,6 +231,7 @@ impl GSSimRemoteRender {
     /// Twelve floats (basis rows, then origin) per tag the last [method place_tags] wrote a transform to, in order.
     #[func]
     fn written_transforms(&self) -> PackedFloat32Array {
+        crate::calls::hit("GSSimRemoteRender.written_transforms");
         PackedFloat32Array::from(self.written.as_slice())
     }
 
@@ -241,6 +247,7 @@ impl GSSimRemoteRender {
         angles: PackedFloat64Array,
         skip: bool,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRemoteRender.pose");
         let angles = angles.as_slice();
         let n = meshes.len();
         if angles.len() != n * 2 {
@@ -275,6 +282,7 @@ impl GSSimRemoteRender {
     /// Nine floats (the rows) per mesh the last [method pose] turned, in order.
     #[func]
     fn written_bases(&self) -> PackedFloat32Array {
+        crate::calls::hit("GSSimRemoteRender.written_bases");
         PackedFloat32Array::from(self.posed.as_slice())
     }
 
@@ -283,6 +291,7 @@ impl GSSimRemoteRender {
     /// hold). Returns seven per body: speed, aim (radians), wall plane normal x y z and d, 1 for a swing.
     #[func]
     fn anim(&self, rows: PackedFloat64Array, wrap: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.anim");
         let rows = rows.as_slice();
         if !rows.len().is_multiple_of(ANIM_IN) {
             godot_error!(
@@ -333,6 +342,7 @@ impl GSSimRemoteRender {
         rows: PackedFloat64Array,
         rules: PackedFloat64Array,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.gate");
         let (ids, rows, rules) = (ids.as_slice(), rows.as_slice(), rules.as_slice());
         if rows.len() != ids.len() * GATE_IN || rules.len() != GATE_RULES {
             godot_error!(
@@ -372,6 +382,7 @@ impl GSSimRemoteRender {
     /// has none.
     #[func]
     fn gate_slot(&self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.gate_slot");
         match self.gate.slot(id) {
             Some(s) => {
                 let k = s.still_key.map(f64::from);
@@ -398,6 +409,7 @@ impl GSSimRemoteRender {
     /// Fewer than nine values is an error and leaves the gate as it was.
     #[func]
     fn gate_seed(&mut self, id: i64, slot: PackedFloat64Array) {
+        crate::calls::hit("GSSimRemoteRender.gate_seed");
         let v = slot.as_slice();
         if v.len() != 9 {
             godot_error!("GSSimRemoteRender.gate_seed: {} values, not 9", v.len());
@@ -420,6 +432,7 @@ impl GSSimRemoteRender {
     /// until then, however long the body goes undrawn.
     #[func]
     fn forget(&mut self, id: i64) {
+        crate::calls::hit("GSSimRemoteRender.forget");
         self.held.forget(id);
         self.gate.forget(id);
     }
@@ -427,6 +440,7 @@ impl GSSimRemoteRender {
     /// Forgets every body's held gate, anim gate and every tag's placement.
     #[func]
     fn reset(&mut self) {
+        crate::calls::hit("GSSimRemoteRender.reset");
         self.held.clear();
         self.gate.clear();
         self.tags.clear();

@@ -20,6 +20,7 @@ mod bot_schedule;
 mod bots;
 #[cfg(feature = "brain")]
 mod brain;
+mod calls;
 mod cell;
 #[cfg(feature = "clips")]
 mod clips;

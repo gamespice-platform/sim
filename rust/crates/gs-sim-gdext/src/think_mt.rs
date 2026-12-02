@@ -46,6 +46,7 @@ impl GSSimBotThinkMt {
         los: Callable,
         threads: i64,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotThinkMt.perceive_all");
         let rows = rows.as_slice();
         let n = minds.len();
         let mut out = vec![-2i32; n * 2];

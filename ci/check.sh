@@ -18,4 +18,5 @@ for wf in .github/workflows/ci.yml .github/workflows/release.yml; do
         grep -q "platform: $p\$" "$wf" || bad "$wf: matrix has no row for $p"
     done
 done
+python3 tools/native_calls.py --check || bad "a #[func] without crate::calls::hit (tools/native_calls.py --fix)"
 exit $fail

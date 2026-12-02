@@ -25,12 +25,14 @@ impl GSSimThinkPacer {
     /// Appends an NPC, unpaced. False when it already has a row.
     #[func]
     fn add(&mut self, id: i64) -> bool {
+        crate::calls::hit("GSSimThinkPacer.add");
         self.pacer.add(id)
     }
 
     /// Drops an NPC's row; its counters [since, owed, every], or empty when it had none.
     #[func]
     fn remove(&mut self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimThinkPacer.remove");
         counters(self.pacer.remove(id))
     }
 
@@ -45,6 +47,7 @@ impl GSSimThinkPacer {
         owed: f64,
         every: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimThinkPacer.set_paced");
         counters(
             self.pacer
                 .set_paced(id, on, Counters { since, owed, every }),
@@ -54,12 +57,14 @@ impl GSSimThinkPacer {
     /// A brain's `every`, set outside its think. False when it has no row.
     #[func]
     fn set_every(&mut self, id: i64, every: i64) -> bool {
+        crate::calls::hit("GSSimThinkPacer.set_every");
         self.pacer.set_every(id, every)
     }
 
     /// Starts a tick: the due NPCs in order. [method owed] then gives the seconds each owes (-1: unpaced).
     #[func]
     fn advance(&mut self, delta: f64) -> PackedInt64Array {
+        crate::calls::hit("GSSimThinkPacer.advance");
         self.pacer.advance(delta, &mut self.ids, &mut self.owed);
         PackedInt64Array::from(&self.ids[..])
     }
@@ -67,6 +72,7 @@ impl GSSimThinkPacer {
     /// The seconds owed by the NPCs of the last [method advance] or [method due_after].
     #[func]
     fn owed(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimThinkPacer.owed");
         PackedFloat64Array::from(&self.owed[..])
     }
 
@@ -79,6 +85,7 @@ impl GSSimThinkPacer {
         thought: PackedInt64Array,
         every: PackedInt64Array,
     ) -> bool {
+        crate::calls::hit("GSSimThinkPacer.commit_to");
         self.pacer
             .commit_to(id, through, thought.as_slice(), every.as_slice())
     }
@@ -86,6 +93,7 @@ impl GSSimThinkPacer {
     /// The NPCs after `id` still due this tick (all rows when `id` has none); [method owed] as after advance.
     #[func]
     fn due_after(&mut self, id: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimThinkPacer.due_after");
         self.pacer.due_after(id, &mut self.ids, &mut self.owed);
         PackedInt64Array::from(&self.ids[..])
     }
@@ -93,12 +101,14 @@ impl GSSimThinkPacer {
     /// Ends the tick with the NPCs thought since the last commit and their new `every`.
     #[func]
     fn settle(&mut self, thought: PackedInt64Array, every: PackedInt64Array) -> bool {
+        crate::calls::hit("GSSimThinkPacer.settle");
         self.pacer.settle(thought.as_slice(), every.as_slice())
     }
 
     /// An NPC's counters [since, owed, every, paced], or empty when it has no row.
     #[func]
     fn row(&self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimThinkPacer.row");
         match self.pacer.row(id) {
             Some(r) => PackedFloat64Array::from(
                 &[
@@ -115,16 +125,19 @@ impl GSSimThinkPacer {
     /// Whether a tick is open (between advance and settle).
     #[func]
     fn looping(&self) -> bool {
+        crate::calls::hit("GSSimThinkPacer.looping");
         self.pacer.looping()
     }
 
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimThinkPacer.size");
         self.pacer.len() as i64
     }
 
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimThinkPacer.clear");
         self.pacer.clear();
     }
 }

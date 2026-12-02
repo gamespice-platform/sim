@@ -26,6 +26,7 @@ impl GSSimUnlagRing {
     /// The slots a ring made from now on gets (at least 1); existing rings keep theirs.
     #[func]
     fn set_history(&mut self, slots: i64) {
+        crate::calls::hit("GSSimUnlagRing.set_history");
         self.rings.set_len(slots.max(1) as usize);
     }
 
@@ -41,6 +42,7 @@ impl GSSimUnlagRing {
         crouches: PackedFloat32Array,
         cut: f64,
     ) -> bool {
+        crate::calls::hit("GSSimUnlagRing.record");
         let (ids, pos, crouch) = (ids.as_slice(), positions.as_slice(), crouches.as_slice());
         if pos.len() != ids.len() || crouch.len() != ids.len() || tick < 0 {
             return false;
@@ -56,6 +58,7 @@ impl GSSimUnlagRing {
     /// Where player [param id] was at fractional tick [param at]; null when not recorded.
     #[func]
     fn position_at(&self, id: i64, at: f64) -> Variant {
+        crate::calls::hit("GSSimUnlagRing.position_at");
         match self.rings.position_at(id, at) {
             Some(p) => Vector3::new(p[0], p[1], p[2]).to_variant(),
             None => Variant::nil(),
@@ -65,24 +68,28 @@ impl GSSimUnlagRing {
     /// Player [param id]'s crouch fraction at [param at]; -1 when not recorded.
     #[func]
     fn crouch_at(&self, id: i64, at: f64) -> f64 {
+        crate::calls::hit("GSSimUnlagRing.crouch_at");
         self.rings.crouch_at(id, at)
     }
 
     /// Whether player [param id] has a ring.
     #[func]
     fn has(&self, id: i64) -> bool {
+        crate::calls::hit("GSSimUnlagRing.has");
         self.rings.has(id)
     }
 
     /// Drops player [param id]'s ring (a player who left).
     #[func]
     fn forget(&mut self, id: i64) {
+        crate::calls::hit("GSSimUnlagRing.forget");
         self.rings.forget(id);
     }
 
     /// Drops every ring.
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimUnlagRing.clear");
         self.rings.clear();
     }
 }

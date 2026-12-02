@@ -156,6 +156,7 @@ impl GSSimWeaponSpread {
     /// False (and the weapon cleared) for a short row.
     #[func]
     fn set_tuning(&mut self, row: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimWeaponSpread.set_tuning");
         self.tuning = Tuning::from_row(row.as_slice());
         self.tuning.is_some()
     }
@@ -166,6 +167,7 @@ impl GSSimWeaponSpread {
     /// `running_tick_rate()`. False for a row that is neither empty nor whole (the rules are then dropped).
     #[func]
     fn set_frame(&mut self, rules: PackedFloat64Array, cone: bool, rate: i64) -> bool {
+        crate::calls::hit("GSSimWeaponSpread.set_frame");
         let r = rules.as_slice();
         let parsed = Rules::from_row(r);
         self.frame = Frame {
@@ -181,6 +183,7 @@ impl GSSimWeaponSpread {
     /// behaviour's `_shown`), or -1 when it computed none (no context, no tuning).
     #[func]
     fn tick(&self, mut state: VarDictionary, posture: PackedFloat64Array) -> f64 {
+        crate::calls::hit("GSSimWeaponSpread.tick");
         let Some(t) = self.tuning.as_ref() else {
             return -1.0;
         };
@@ -195,6 +198,7 @@ impl GSSimWeaponSpread {
     /// since the last use moved; the cone was not computed), the cone for a tick, -1 with no tuning or a short row.
     #[func]
     fn idle(&self, mut state: VarDictionary, posture: PackedFloat64Array, rest_ok: bool) -> f64 {
+        crate::calls::hit("GSSimWeaponSpread.idle");
         self.idle_on(&mut state, posture.as_slice(), rest_ok)
     }
 
@@ -202,6 +206,7 @@ impl GSSimWeaponSpread {
     /// no tuning or a short posture row.
     #[func]
     fn spread(&self, state: VarDictionary, posture: PackedFloat64Array) -> f64 {
+        crate::calls::hit("GSSimWeaponSpread.spread");
         match (self.tuning.as_ref(), Self::posture(&posture)) {
             (Some(t), Some(p)) => spread_with(t, &p, &self.frame, &self.read(&state)),
             _ => -1.0,
@@ -211,6 +216,7 @@ impl GSSimWeaponSpread {
     /// `GSWeaponSpreadRules.target_factor(ctx)` under the frame's rules (1 with none or disabled).
     #[func]
     fn target_factor(&self, posture: PackedFloat64Array) -> f64 {
+        crate::calls::hit("GSSimWeaponSpread.target_factor");
         match (self.frame.rules.as_ref(), Self::posture(&posture)) {
             (Some(r), Some(p)) => r.target_factor(&p),
             _ => 1.0,
@@ -220,6 +226,7 @@ impl GSSimWeaponSpread {
     /// `GSWeaponBallistics.spread_for(speed, airborne, crouched)`; -1 with no tuning.
     #[func]
     fn spread_for(&self, speed: f64, airborne: bool, crouched: bool) -> f64 {
+        crate::calls::hit("GSSimWeaponSpread.spread_for");
         self.tuning
             .as_ref()
             .map_or(-1.0, |t| t.spread_for(speed, airborne, crouched))
@@ -241,6 +248,7 @@ impl GSSimWeaponSpread {
         row: PackedFloat64Array,
         direction: Vector3,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWeaponSpread.recoil");
         let (Some(r), Some(p)) = (Recoil::from_row(row.as_slice()), Self::posture(&posture)) else {
             return PackedFloat64Array::new();
         };
@@ -282,6 +290,7 @@ impl GSSimWeaponSpread {
         pellet_count: i64,
         fixed: bool,
     ) -> Array<Vector3> {
+        crate::calls::hit("GSSimWeaponSpread.scatter");
         let shot = Shot {
             direction: vec3(direction),
             spread,
@@ -332,6 +341,7 @@ impl GSSimWeaponIdleBatch {
     /// entry or a row out of range. Those changed nothing and the caller ticks them its own way.
     #[func]
     fn run(&self, entries: VarArray, rows: PackedFloat64Array, stride: i64) -> PackedInt32Array {
+        crate::calls::hit("GSSimWeaponIdleBatch.run");
         let r = rows.as_slice();
         let n = entries.len() / ENTRY;
         let mut declined = PackedInt32Array::new();

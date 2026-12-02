@@ -151,6 +151,7 @@ impl GSSimZombieBrains {
         at: PackedVector3Array,
         flags: PackedInt32Array,
     ) -> bool {
+        crate::calls::hit("GSSimZombieBrains.set_survivors");
         self.ids.clear();
         self.survivors.clear();
         let (at, flags) = (at.as_slice(), flags.as_slice());
@@ -185,6 +186,7 @@ impl GSSimZombieBrains {
         runner_fraction: f64,
         down_attack: bool,
     ) {
+        crate::calls::hit("GSSimZombieBrains.set_rules");
         self.rules = Rules {
             walk_speed,
             run_speed,
@@ -210,6 +212,7 @@ impl GSSimZombieBrains {
         crawler: bool,
         here: Vector3,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.plan_chase");
         self.planned += 1;
         let z = Chaser {
             forced: self.who(&forced),
@@ -251,6 +254,7 @@ impl GSSimZombieBrains {
         flags: i32,
         here: Vector3,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.chase");
         self.planned += 1;
         let z = Chaser {
             forced: self.who(&forced),
@@ -288,6 +292,7 @@ impl GSSimZombieBrains {
     /// (`ZzHorde.nearest_survivor_distance`).
     #[func]
     fn nearest(&self, at: Vector3) -> f64 {
+        crate::calls::hit("GSSimZombieBrains.nearest");
         decide::nearest(&self.survivors, v3(at))
     }
 
@@ -303,6 +308,7 @@ impl GSSimZombieBrains {
         cell: f64,
         reach: f64,
     ) -> bool {
+        crate::calls::hit("GSSimZombieBrains.set_barricades");
         self.barricades = Barricades::default();
         self.barricade_ids.clear();
         let (ids, position, size) = (ids.as_slice(), position.as_slice(), size.as_slice());
@@ -335,6 +341,7 @@ impl GSSimZombieBrains {
     /// The id of the barricade a zombie at [param at] wishing [param wish] is pressed against, or "" (`ZzHorde.barricade_in_way`).
     #[func]
     fn barricade_in_way(&self, at: Vector3, wish: Vector3) -> GString {
+        crate::calls::hit("GSSimZombieBrains.barricade_in_way");
         self.barricades
             .in_way(v3(at), v3(wish))
             .and_then(|i| self.barricade_ids.get(i).cloned())
@@ -344,6 +351,7 @@ impl GSSimZombieBrains {
     /// How many barricades [method set_barricades] holds.
     #[func]
     fn barricades(&self) -> i32 {
+        crate::calls::hit("GSSimZombieBrains.barricades");
         i32::try_from(self.barricades.len()).unwrap_or(i32::MAX)
     }
 
@@ -377,6 +385,7 @@ impl GSSimZombieBrains {
         now: f64,
         apply: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.steer_step");
         let names = self.names.get_or_insert_with(Names::new);
         let (Some(facing_at_tick), Some(progress_at), Some(progress_since), Some(stuck_seconds)) = (
             member::<Vector3>(&brain, &names.facing_at_tick),
@@ -438,6 +447,7 @@ impl GSSimZombieBrains {
         waited: f64,
         stuck_seconds: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.steer_walk");
         // `now - progress_since` with `now` = waited and `progress_since` = 0 is `waited`, exactly.
         let watch = BrainWatch {
             facing_at_tick,
@@ -480,6 +490,7 @@ impl GSSimZombieBrains {
         n: PackedInt64Array,
         apply: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.walk");
         let (s, n) = (s.as_slice(), n.as_slice());
         if s.len() < WALK_FLOATS || n.len() < WALK_INTS {
             return PackedFloat64Array::from(&[-1.0]);
@@ -586,6 +597,7 @@ impl GSSimZombieBrains {
         wanted: Vector3,
         delta: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.turn_view");
         let names = self.names.get_or_insert_with(Names::new);
         let Some((mut t, p)) = turn_of(names, &character) else {
             return PackedFloat64Array::from(&[-1.0]);
@@ -613,6 +625,7 @@ impl GSSimZombieBrains {
     /// sweep size first drops the entries of freed brains. False (nothing stored) when [param s] is short.
     #[func]
     fn store_put(&mut self, key: i64, s: PackedFloat64Array, turns: i64, seed: i64) -> bool {
+        crate::calls::hit("GSSimZombieBrains.store_put");
         let s = s.as_slice();
         if s.len() < STORE_FLOATS {
             godot_error!(
@@ -656,6 +669,7 @@ impl GSSimZombieBrains {
     /// when nothing is stored. With [param drop] the entry leaves the store.
     #[func]
     fn store_take(&mut self, key: i64, drop: bool) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.store_take");
         let e = if drop {
             self.store.remove(&key)
         } else {
@@ -682,12 +696,14 @@ impl GSSimZombieBrains {
     /// Zombies in the store (freed brains included until the next sweep).
     #[func]
     fn stored(&self) -> i64 {
+        crate::calls::hit("GSSimZombieBrains.stored");
         self.store.len() as i64
     }
 
     /// The spawner's repath tuning, which [method walk_stored] paths by (the horde's feed sets it each tick).
     #[func]
     fn set_repath(&mut self, drift: f64, interval: f64, drift_ratio: f64, interval_per_m: f64) {
+        crate::calls::hit("GSSimZombieBrains.set_repath");
         self.repath = Some(Repath {
             drift,
             interval,
@@ -717,6 +733,7 @@ impl GSSimZombieBrains {
         n: PackedInt64Array,
         apply: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.walk_stored");
         let (s, n) = (s.as_slice(), n.as_slice());
         if s.len() < WALK_STORED_FLOATS || n.len() < WALK_STORED_INTS {
             return PackedFloat64Array::from(&[-1.0]);
@@ -809,6 +826,7 @@ impl GSSimZombieBrains {
         rough: bool,
         apply: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.steer_stored");
         let Some(e) = self.store.get(&key).copied() else {
             return PackedFloat64Array::from(&[-3.0]);
         };
@@ -867,6 +885,7 @@ impl GSSimZombieBrains {
         delta: f64,
         apply: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.face_stored");
         let Some(e) = self.store.get_mut(&key) else {
             return PackedFloat64Array::from(&[-3.0]);
         };
@@ -906,18 +925,21 @@ impl GSSimZombieBrains {
     /// Steers asked of [method steer_step] since this object was made.
     #[func]
     fn steered(&self) -> i64 {
+        crate::calls::hit("GSSimZombieBrains.steered");
         self.steered
     }
 
     /// Survivors in the table.
     #[func]
     fn survivors(&self) -> i32 {
+        crate::calls::hit("GSSimZombieBrains.survivors");
         self.survivors.len() as i32
     }
 
     /// Plans asked since this object was made.
     #[func]
     fn planned(&self) -> i64 {
+        crate::calls::hit("GSSimZombieBrains.planned");
         self.planned
     }
 }

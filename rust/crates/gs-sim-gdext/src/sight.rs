@@ -216,6 +216,7 @@ impl GSSimSightRay {
         radius: f64,
         reach: f64,
     ) {
+        crate::calls::hit("GSSimSightRay.bind");
         let epoch = EPOCH.fetch_add(1, Ordering::Relaxed);
         let cell = glass_space.filter(|_| glass_mask != 0).map(|space| Cell {
             space,
@@ -240,6 +241,7 @@ impl GSSimSightRay {
     /// physics space). The jail cell's glass rule still asks the space.
     #[func]
     fn bind_mirror(&mut self, mirror: Option<Gd<RefCounted>>) {
+        crate::calls::hit("GSSimSightRay.bind_mirror");
         #[cfg(feature = "trace")]
         {
             self.mirror = mirror
@@ -253,6 +255,7 @@ impl GSSimSightRay {
     /// Whether nothing blocks the line from `from` to `to` (the world's `line_of_sight`).
     #[func]
     fn clear(&self, from: Vector3, to: Vector3) -> bool {
+        crate::calls::hit("GSSimSightRay.clear");
         let mut query = self.query.lock().unwrap_or_else(|e| e.into_inner());
         self.conf.clear(&mut query, from, to)
     }
@@ -261,6 +264,7 @@ impl GSSimSightRay {
     /// end point as given and no short-ray answer (a game's `_clear_between`, to the bit).
     #[func]
     fn clear_to(&self, from: Vector3, to: Vector3) -> bool {
+        crate::calls::hit("GSSimSightRay.clear_to");
         let mut query = self.query.lock().unwrap_or_else(|e| e.into_inner());
         self.conf.clear_to(&mut query, from, to)
     }

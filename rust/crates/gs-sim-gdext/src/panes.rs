@@ -30,6 +30,7 @@ impl GSSimPaneSweep {
         sizes: PackedVector3Array,
         normals: PackedVector3Array,
     ) {
+        crate::calls::hit("GSSimPaneSweep.set_panes");
         let (p, s, n) = (positions.as_slice(), sizes.as_slice(), normals.as_slice());
         let count = p.len().min(s.len()).min(n.len());
         self.panes.clear();
@@ -43,6 +44,7 @@ impl GSSimPaneSweep {
     /// How many panes are kept.
     #[func]
     fn pane_count(&self) -> i64 {
+        crate::calls::hit("GSSimPaneSweep.pane_count");
         self.panes.len() as i64
     }
 
@@ -57,6 +59,7 @@ impl GSSimPaneSweep {
         grows: PackedFloat32Array,
         kinds: PackedByteArray,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimPaneSweep.sweep");
         let (p, v, g, k) = (
             positions.as_slice(),
             speeds.as_slice(),

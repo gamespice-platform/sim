@@ -40,27 +40,32 @@ impl GSSimBotThreat {
     /// Notes zombie [param id]: its body [param height] in metres and its [param flags].
     #[func]
     fn register(&mut self, id: i64, height: f64, flags: i64) {
+        crate::calls::hit("GSSimBotThreat.register");
         self.table.set(id, height, flags as u8);
     }
 
     #[func]
     fn forget(&mut self, id: i64) {
+        crate::calls::hit("GSSimBotThreat.forget");
         self.table.remove(id);
     }
 
     /// Sets or clears the sitting flag of [param id] (a sleeper); false when it is not registered.
     #[func]
     fn set_sitting(&mut self, id: i64, on: bool) -> bool {
+        crate::calls::hit("GSSimBotThreat.set_sitting");
         self.table.set_sitting(id, on)
     }
 
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimBotThreat.clear");
         self.table.clear();
     }
 
     #[func]
     fn registered(&self) -> i32 {
+        crate::calls::hit("GSSimBotThreat.registered");
         self.table.len() as i32
     }
 
@@ -77,6 +82,7 @@ impl GSSimBotThreat {
         radius: f64,
         calm_radius: f64,
     ) -> PackedInt32Array {
+        crate::calls::hit("GSSimBotThreat.rank");
         let g = &grid.bind().grid;
         g.near(v3(feet), radius, &mut self.near);
         self.cands.clear();
@@ -97,12 +103,14 @@ impl GSSimBotThreat {
     /// Whether the last [method rank] found no zombie within its calm radius.
     #[func]
     fn calm(&self) -> bool {
+        crate::calls::hit("GSSimBotThreat.calm");
         self.calm
     }
 
     /// How many commons stand within [param reach] of [param point].
     #[func]
     fn commons(&mut self, grid: Gd<GSSimCrowdGrid>, point: Vector3, reach: f64) -> i32 {
+        crate::calls::hit("GSSimBotThreat.commons");
         let g = &grid.bind().grid;
         g.near(v3(point), reach, &mut self.near);
         threat::commons(self.near.iter().filter_map(|&i| self.table.get(g.id_of(i))))

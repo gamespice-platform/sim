@@ -919,16 +919,19 @@ impl GSSimNetCore {
 impl GSSimNetCore {
     #[func]
     fn abi_version() -> i64 {
+        crate::calls::hit("GSSimNetCore.abi_version");
         ABI
     }
 
     #[func]
     fn visibility_supported() -> bool {
+        crate::calls::hit("GSSimNetCore.visibility_supported");
         true
     }
 
     #[func]
     fn begin_snapshot(&mut self, identities: Variant, params: Variant) {
+        crate::calls::hit("GSSimNetCore.begin_snapshot");
         if self.open {
             self.finish_snapshot();
         }
@@ -982,6 +985,7 @@ impl GSSimNetCore {
         accumulators: Variant,
         starved_ticks: Variant,
     ) {
+        crate::calls::hit("GSSimNetCore.submit_peer");
         if !self.open {
             godot_error!("GSSimNetCore.submit_peer outside begin_snapshot/finish_snapshot.");
             return;
@@ -1016,12 +1020,14 @@ impl GSSimNetCore {
         accumulators: Variant,
         starved_ticks: Variant,
     ) {
+        crate::calls::hit("GSSimNetCore.submit_peer_interest");
         let info = ints(&info);
         self.submit_interest(&observer, &info, &accumulators, &starved_ticks);
     }
 
     #[func]
     fn set_interest(&mut self, cfg: Variant) {
+        crate::calls::hit("GSSimNetCore.set_interest");
         if self.open {
             godot_error!("GSSimNetCore.set_interest inside a snapshot.");
             return;
@@ -1087,6 +1093,7 @@ impl GSSimNetCore {
 
     #[func]
     fn expire_interest(&mut self) {
+        crate::calls::hit("GSSimNetCore.expire_interest");
         if self.open {
             godot_error!("GSSimNetCore.expire_interest inside a snapshot.");
             return;
@@ -1098,6 +1105,7 @@ impl GSSimNetCore {
 
     #[func]
     fn take_ready(&mut self) -> VarArray {
+        crate::calls::hit("GSSimNetCore.take_ready");
         let mut out = VarArray::new();
         if !self.open {
             godot_error!("GSSimNetCore.take_ready outside begin_snapshot/finish_snapshot.");
@@ -1115,6 +1123,7 @@ impl GSSimNetCore {
 
     #[func]
     fn finish_snapshot(&mut self) -> VarArray {
+        crate::calls::hit("GSSimNetCore.finish_snapshot");
         let mut out = VarArray::new();
         if !self.open {
             return out;
@@ -1133,6 +1142,7 @@ impl GSSimNetCore {
 
     #[func]
     fn forget_peer(&mut self, peer_id: i64) {
+        crate::calls::hit("GSSimNetCore.forget_peer");
         if self.open {
             godot_error!("GSSimNetCore.forget_peer inside a snapshot.");
             return;
@@ -1142,6 +1152,7 @@ impl GSSimNetCore {
 
     #[func]
     fn export_budget(&mut self, peer_id: i64, accumulators: Variant, starved_ticks: Variant) {
+        crate::calls::hit("GSSimNetCore.export_budget");
         if self.open {
             godot_error!(
                 "GSSimNetCore.export_budget inside a snapshot: the build threads are writing it."
@@ -1173,6 +1184,7 @@ impl GSSimNetCore {
 
     #[func]
     fn forget_view(&mut self, behaviour: Variant, peer_id: i64) {
+        crate::calls::hit("GSSimNetCore.forget_view");
         if self.open {
             godot_error!("GSSimNetCore.forget_view inside a snapshot.");
             return;
@@ -1189,6 +1201,7 @@ impl GSSimNetCore {
 
     #[func]
     fn view_snapshot(&self, behaviour: Variant, peer_id: i64) -> VarDictionary {
+        crate::calls::hit("GSSimNetCore.view_snapshot");
         self.rec_index(&behaviour)
             .and_then(|bi| self.view_dict(bi, peer_id))
             .unwrap_or_default()
@@ -1196,6 +1209,7 @@ impl GSSimNetCore {
 
     #[func]
     fn view_state(&self, behaviour: Variant, peer_id: i64) -> VarDictionary {
+        crate::calls::hit("GSSimNetCore.view_state");
         let mut out = VarDictionary::new();
         let Some(v) = self
             .rec_index(&behaviour)
@@ -1213,6 +1227,7 @@ impl GSSimNetCore {
 
     #[func]
     fn encode_value(&self, spec: Variant, value: Variant, pad: i64) -> VarArray {
+        crate::calls::hit("GSSimNetCore.encode_value");
         let mut out = VarArray::new();
         let d = NetDecl::from_row(&floats(&spec));
         let Some(e) = native_enc(&d, &value) else {
@@ -1231,6 +1246,7 @@ impl GSSimNetCore {
 
     #[func]
     fn describe(&self) -> VarDictionary {
+        crate::calls::hit("GSSimNetCore.describe");
         let views: i64 = self
             .peers
             .values()

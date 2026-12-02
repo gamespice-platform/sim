@@ -104,6 +104,7 @@ impl GSSimMotorBatch {
     /// Starts a players' loop: forgets the feet kept for [`Self::rollback`].
     #[func]
     fn begin(&mut self) {
+        crate::calls::hit("GSSimMotorBatch.begin");
         self.moved.clear();
         self.rests.clear();
         self.slots.begin();
@@ -124,6 +125,7 @@ impl GSSimMotorBatch {
         from: i64,
         to: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorBatch.run");
         let src = var_src(&bodies, &tuns, from, to);
         self.ticks(&src, meta.as_slice(), META_LEN, input.as_slice(), from);
         PackedFloat64Array::from(&self.out[..])
@@ -141,6 +143,7 @@ impl GSSimMotorBatch {
         from: i64,
         to: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorBatch.run_rows");
         let src = var_src(&bodies, &tuns, from, to);
         self.ticks(&src, meta.as_slice(), ROWS_META_LEN, input.as_slice(), from);
         PackedFloat64Array::from(&self.out[..])
@@ -166,6 +169,7 @@ impl GSSimMotorBatch {
         from: i64,
         to: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorBatch.run_cols");
         self.cols_run(&bodies, &tuns, &meta, &cols, &extra, into, None, from, to);
         PackedFloat64Array::from(&self.out[..])
     }
@@ -197,6 +201,7 @@ impl GSSimMotorBatch {
         from: i64,
         to: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorBatch.run_states");
         self.cols_run(
             &bodies,
             &tuns,
@@ -221,6 +226,7 @@ impl GSSimMotorBatch {
         state: Gd<GSSimMotorState>,
         tun: PackedFloat64Array,
     ) -> i64 {
+        crate::calls::hit("GSSimMotorBatch.slot_add");
         self.slots.add(SlotData {
             body,
             tun,
@@ -232,6 +238,7 @@ impl GSSimMotorBatch {
     /// Drops a player's row; false when there was none.
     #[func]
     fn slot_remove(&mut self, slot: i64) -> bool {
+        crate::calls::hit("GSSimMotorBatch.slot_remove");
         usize::try_from(slot)
             .ok()
             .and_then(|s| self.slots.remove(s))
@@ -244,6 +251,7 @@ impl GSSimMotorBatch {
     /// 32 values long.
     #[func]
     fn slot_push(&mut self, slot: i64, cols: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimMotorBatch.slot_push");
         let tick = self.tick;
         if cols.len() != crouch::COLS_LEN {
             return false;
@@ -265,6 +273,7 @@ impl GSSimMotorBatch {
     /// also its before for the server tick's event rows (`GSSimServerTick.derive_slots`).
     #[func]
     fn slot_push_before(&mut self, slot: i64, cols: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimMotorBatch.slot_push_before");
         let tick = self.tick;
         if cols.len() != crouch::COLS_LEN {
             return false;
@@ -287,6 +296,7 @@ impl GSSimMotorBatch {
     /// Sets a player's tunables (when its motor's changed); false when there is no such row.
     #[func]
     fn slot_tun(&mut self, slot: i64, tun: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimMotorBatch.slot_tun");
         let Some(row) = usize::try_from(slot)
             .ok()
             .and_then(|s| self.slots.get_mut(s))
@@ -300,6 +310,7 @@ impl GSSimMotorBatch {
     /// A player's columns as held here (empty before the first [`Self::slot_push`]).
     #[func]
     fn slot_cols(&self, slot: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorBatch.slot_cols");
         usize::try_from(slot)
             .ok()
             .and_then(|s| self.slots.get(s))
@@ -310,12 +321,14 @@ impl GSSimMotorBatch {
     /// Players' rows held.
     #[func]
     fn slot_count(&self) -> i64 {
+        crate::calls::hit("GSSimMotorBatch.slot_count");
         self.slots.len() as i64
     }
 
     /// Values per ticked row in [`Self::run_slots`]'s answer.
     #[func]
     fn slot_stride(&self) -> i64 {
+        crate::calls::hit("GSSimMotorBatch.slot_stride");
         SLOT_STRIDE as i64
     }
 
@@ -334,6 +347,7 @@ impl GSSimMotorBatch {
         from: i64,
         to: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorBatch.run_slots");
         self.slots_run(
             slots.as_slice(),
             meta.as_slice(),
@@ -357,6 +371,7 @@ impl GSSimMotorBatch {
         from: i64,
         to: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimMotorBatch.run_slots_into");
         self.slots_run(
             slots.as_slice(),
             meta.as_slice(),
@@ -372,6 +387,7 @@ impl GSSimMotorBatch {
 
     #[func]
     fn rollback(&mut self, from: i64) {
+        crate::calls::hit("GSSimMotorBatch.rollback");
         while let Some((row, _, _, _)) = self.moved.last() {
             if (*row as i64) < from {
                 break;
@@ -394,6 +410,7 @@ impl GSSimMotorBatch {
     /// Whether [`Self::run_states`] runs a row's crouch (`ROW_CROUCH`, gs-player-controller 43).
     #[func]
     fn crouch_rows(&self) -> bool {
+        crate::calls::hit("GSSimMotorBatch.crouch_rows");
         true
     }
 
@@ -401,17 +418,20 @@ impl GSSimMotorBatch {
     /// from its columns and answers the command's yaw (gs-player-controller 62).
     #[func]
     fn row_fill(&self) -> i64 {
+        crate::calls::hit("GSSimMotorBatch.row_fill");
         mstate::ROW_FILL
     }
 
     /// Rows ticked and `run` calls since the last reset.
     #[func]
     fn counters(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimMotorBatch.counters");
         PackedInt64Array::from(&[self.rows, self.runs][..])
     }
 
     #[func]
     fn reset_counters(&mut self) {
+        crate::calls::hit("GSSimMotorBatch.reset_counters");
         self.rows = 0;
         self.runs = 0;
     }

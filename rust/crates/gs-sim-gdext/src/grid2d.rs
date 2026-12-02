@@ -27,55 +27,65 @@ impl GSSimGrid2D {
     /// The script grid's `cell_size` (at least 1). Set it while empty.
     #[func]
     fn set_cell_size(&mut self, cell_size: f64) {
+        crate::calls::hit("GSSimGrid2D.set_cell_size");
         self.grid.set_cell(cell_size);
     }
 
     #[func]
     fn cell_size(&self) -> f64 {
+        crate::calls::hit("GSSimGrid2D.cell_size");
         self.grid.cell()
     }
 
     /// `GS2DGrid.place` with the id's worth.
     #[func]
     fn place(&mut self, id: i64, position: Vector2, worth: f64) {
+        crate::calls::hit("GSSimGrid2D.place");
         self.grid.place(id, position.x, position.y, worth);
     }
 
     /// `GS2DGrid.remove`.
     #[func]
     fn remove(&mut self, id: i64) {
+        crate::calls::hit("GSSimGrid2D.remove");
         self.grid.remove(id);
     }
 
     /// `GS2DGrid.clear`.
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimGrid2D.clear");
         self.grid.clear();
     }
 
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimGrid2D.size");
         self.grid.size() as i64
     }
 
     #[func]
     fn cell_count(&self) -> i64 {
+        crate::calls::hit("GSSimGrid2D.cell_count");
         self.grid.cell_count() as i64
     }
 
     #[func]
     fn has(&self, id: i64) -> bool {
+        crate::calls::hit("GSSimGrid2D.has");
         self.grid.has(id)
     }
 
     #[func]
     fn position_of(&self, id: i64) -> Vector2 {
+        crate::calls::hit("GSSimGrid2D.position_of");
         let (x, y) = self.grid.position_of(id);
         Vector2::new(x, y)
     }
 
     #[func]
     fn worth_of(&self, id: i64) -> f64 {
+        crate::calls::hit("GSSimGrid2D.worth_of");
         self.grid.worth_of(id)
     }
 
@@ -91,6 +101,7 @@ impl GSSimGrid2D {
         positions: PackedVector2Array,
         worths: PackedFloat64Array,
     ) -> bool {
+        crate::calls::hit("GSSimGrid2D.adopt");
         self.grid.clear();
         let (keys, counts) = (keys.as_slice(), counts.as_slice());
         let (ids, positions, worths) = (ids.as_slice(), positions.as_slice(), worths.as_slice());
@@ -128,6 +139,7 @@ impl GSSimGrid2D {
     /// `GS2DGrid.query_rect`: the same ids in the same order.
     #[func]
     fn query_rect(&mut self, rect: Rect2, exclude: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimGrid2D.query_rect");
         let r = Rect {
             x: rect.position.x,
             y: rect.position.y,
@@ -151,6 +163,7 @@ impl GSSimGrid2D {
         bias: f64,
         near: f64,
     ) {
+        crate::calls::hit("GSSimGrid2D.set_forage_rules");
         self.rules = ForageRules {
             piece_limit,
             item_base,
@@ -172,6 +185,7 @@ impl GSSimGrid2D {
         exclude: i64,
         pickups_ok: bool,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimGrid2D.forage");
         let f = self.grid.forage(
             &self.rules,
             (origin.x, origin.y),
@@ -211,6 +225,7 @@ impl GSSimGrid2D {
         fear_ratio: f64,
         eat_ratio: f64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimGrid2D.forage_judged");
         let f = self.grid.forage(
             &self.rules,
             (origin.x, origin.y),

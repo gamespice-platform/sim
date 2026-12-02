@@ -280,6 +280,7 @@ impl GSSimTraceMirror {
     /// moving bodies for [method sync_dynamic]. Returns the static piece count.
     #[func]
     fn load_scene(&mut self, root: Gd<Node>) -> i64 {
+        crate::calls::hit("GSSimTraceMirror.load_scene");
         self.staged.clear();
         self.staged_shapes.clear();
         self.movers.clear();
@@ -295,6 +296,7 @@ impl GSSimTraceMirror {
     /// [param bytes] is not a blob; the caller then loads the scene.
     #[func]
     fn load_baked(&mut self, root: Gd<Node>, bytes: PackedByteArray) -> bool {
+        crate::calls::hit("GSSimTraceMirror.load_baked");
         let Some(m) = Mirror::from_bytes(bytes.as_slice()) else {
             return false;
         };
@@ -313,6 +315,7 @@ impl GSSimTraceMirror {
     /// Stages a box of [param size] under [param transform], for [method build].
     #[func]
     fn add_box(&mut self, transform: Transform3D, size: Vector3, layer: i64) {
+        crate::calls::hit("GSSimTraceMirror.add_box");
         let p = Piece::cuboid(&xform(transform), v3(size * 0.5), layer as u32);
         let geom = Some(Geom::Box(f3(size * 0.5)));
         self.stage(p.into_iter().collect(), geom, gxf(transform), layer as u32);
@@ -321,6 +324,7 @@ impl GSSimTraceMirror {
     /// Stages the convex hull of [param points] under [param transform], for [method build].
     #[func]
     fn add_convex(&mut self, transform: Transform3D, points: PackedVector3Array, layer: i64) {
+        crate::calls::hit("GSSimTraceMirror.add_convex");
         let x = xform(transform);
         let pts: Vec<V3> = points.as_slice().iter().map(|p| x.point(v3(*p))).collect();
         let p = Piece::convex(&pts, layer as u32).into_iter().collect();
@@ -331,6 +335,7 @@ impl GSSimTraceMirror {
     /// Stages trimesh [param faces] (three points a triangle) under [param transform].
     #[func]
     fn add_faces(&mut self, transform: Transform3D, faces: PackedVector3Array, layer: i64) {
+        crate::calls::hit("GSSimTraceMirror.add_faces");
         let p = faces_pieces(faces.as_slice(), &xform(transform), layer as u32, false);
         let geom = Geom::faces(faces.as_slice().iter().map(|p| f3(*p)).collect());
         self.stage(p, geom, gxf(transform), layer as u32);
@@ -339,6 +344,7 @@ impl GSSimTraceMirror {
     /// Builds the mirror over everything staged (the staging list empties).
     #[func]
     fn build(&mut self) {
+        crate::calls::hit("GSSimTraceMirror.build");
         let pieces = std::mem::take(&mut self.staged);
         let shapes = std::mem::take(&mut self.staged_shapes);
         self.mirror = Arc::new(Mirror::with_shapes(pieces, shapes));
@@ -348,6 +354,7 @@ impl GSSimTraceMirror {
     /// on the main thread once a tick, before the tick's queries.
     #[func]
     fn sync_dynamic(&mut self) {
+        crate::calls::hit("GSSimTraceMirror.sync_dynamic");
         let mut posed = Vec::new();
         let mut shapes = Vec::new();
         self.movers.retain(|m| {
@@ -373,12 +380,14 @@ impl GSSimTraceMirror {
     /// The static pieces and shapes as a bake blob (`GSCM` v3), for a map converter to store.
     #[func]
     fn to_bytes(&self) -> PackedByteArray {
+        crate::calls::hit("GSSimTraceMirror.to_bytes");
         PackedByteArray::from(self.mirror.to_bytes().as_slice())
     }
 
     /// Replaces the static mirror with a baked blob; false (mirror unchanged) when it is not one.
     #[func]
     fn load_bytes(&mut self, bytes: PackedByteArray) -> bool {
+        crate::calls::hit("GSSimTraceMirror.load_bytes");
         match Mirror::from_bytes(bytes.as_slice()) {
             Some(m) => {
                 self.mirror = Arc::new(m);
@@ -392,6 +401,7 @@ impl GSSimTraceMirror {
     /// `fraction` of the nearest hit, or an empty dictionary (like `intersect_ray`).
     #[func]
     fn ray(&self, from: Vector3, to: Vector3, mask: i64) -> VarDictionary {
+        crate::calls::hit("GSSimTraceMirror.ray");
         let (f, t) = (v3(from), v3(to));
         Self::hit_dict(f, t, self.mirror.ray(f, t, mask as u32))
     }
@@ -399,6 +409,7 @@ impl GSSimTraceMirror {
     /// Whether nothing on [param mask] lies between [param from] and [param to].
     #[func]
     fn clear(&self, from: Vector3, to: Vector3, mask: i64) -> bool {
+        crate::calls::hit("GSSimTraceMirror.clear");
         self.mirror.ray(v3(from), v3(to), mask as u32).is_none()
     }
 
@@ -406,6 +417,7 @@ impl GSSimTraceMirror {
     /// (the end point for a miss) and `normal` (zero for a miss).
     #[func]
     fn rays(&self, froms: PackedVector3Array, tos: PackedVector3Array, mask: i64) -> VarDictionary {
+        crate::calls::hit("GSSimTraceMirror.rays");
         let n = froms.len().min(tos.len());
         let (fs, ts) = (froms.as_slice(), tos.as_slice());
         let mut fraction = vec![1.0f64; n];
@@ -439,6 +451,7 @@ impl GSSimTraceMirror {
     /// `fraction` (1 for no contact), `normal`, `hit` and `start_solid`.
     #[func]
     fn cast_box(&self, from: Vector3, motion: Vector3, half: Vector3, mask: i64) -> VarDictionary {
+        crate::calls::hit("GSSimTraceMirror.cast_box");
         let hit = self
             .mirror
             .sweep(v3(from), v3(motion), v3(half), mask as u32);
@@ -465,6 +478,7 @@ impl GSSimTraceMirror {
         half: Vector3,
         mask: i64,
     ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimTraceMirror.cast_boxes");
         let n = froms.len().min(motions.len());
         let (fs, ms) = (froms.as_slice(), motions.as_slice());
         let h = v3(half);
@@ -481,12 +495,14 @@ impl GSSimTraceMirror {
     /// The layers on [param mask] of every solid holding [param point], 0 for open space.
     #[func]
     fn point_contents(&self, point: Vector3, mask: i64) -> i64 {
+        crate::calls::hit("GSSimTraceMirror.point_contents");
         i64::from(self.mirror.point_contents(v3(point), mask as u32))
     }
 
     /// Static and dynamic piece counts and the skipped shape count.
     #[func]
     fn stats(&self) -> VarDictionary {
+        crate::calls::hit("GSSimTraceMirror.stats");
         let mut out = VarDictionary::new();
         out.set("pieces", &(self.mirror.len() as i64).to_variant());
         out.set("dynamic", &(self.mirror.dynamic_len() as i64).to_variant());

@@ -95,6 +95,7 @@ impl GSSimSnapshotBatch {
     /// false, holding nothing, if anything is not as described.
     #[func]
     fn register(&self, net_id: i64, parts: VarArray, track: Option<Gd<Object>>) -> bool {
+        crate::calls::hit("GSSimSnapshotBatch.register");
         let mut held = Vec::with_capacity(parts.len());
         for row in parts.iter_shared() {
             let Ok(row) = row.try_to::<VarArray>() else {
@@ -171,26 +172,31 @@ impl GSSimSnapshotBatch {
     /// writes `_changed_groups` before its hook. Scripts test for this method.
     #[func]
     fn takes_state_groups(&self) -> bool {
+        crate::calls::hit("GSSimSnapshotBatch.takes_state_groups");
         true
     }
 
     #[func]
     fn has(&self, net_id: i64) -> bool {
+        crate::calls::hit("GSSimSnapshotBatch.has");
         self.entries.borrow().contains_key(&net_id)
     }
 
     #[func]
     fn forget(&self, net_id: i64) {
+        crate::calls::hit("GSSimSnapshotBatch.forget");
         self.entries.borrow_mut().remove(&net_id);
     }
 
     #[func]
     fn clear(&self) {
+        crate::calls::hit("GSSimSnapshotBatch.clear");
         self.entries.borrow_mut().clear();
     }
 
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimSnapshotBatch.size");
         self.entries.borrow().len() as i64
     }
 
@@ -198,18 +204,21 @@ impl GSSimSnapshotBatch {
     /// On: only one that decoded a value differing from its baseline, or registered `always`.
     #[func]
     fn set_skip_unchanged_hooks(&self, on: bool) {
+        crate::calls::hit("GSSimSnapshotBatch.set_skip_unchanged_hooks");
         self.skip_unchanged.set(on);
     }
 
     /// The net ids of the last `apply` whose decoded values changed anything, in wire order.
     #[func]
     fn last_changed(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimSnapshotBatch.last_changed");
         PackedInt64Array::from(self.changed.borrow().as_slice())
     }
 
     /// How many hook calls `set_skip_unchanged_hooks` has saved since the batch was made.
     #[func]
     fn hooks_skipped(&self) -> i64 {
+        crate::calls::hit("GSSimSnapshotBatch.hooks_skipped");
         self.hooks_skipped.get()
     }
 
@@ -225,6 +234,7 @@ impl GSSimSnapshotBatch {
         args: PackedInt64Array,
         mut interp: Gd<GSSimInterpolator>,
     ) -> PackedInt64Array {
+        crate::calls::hit("GSSimSnapshotBatch.apply");
         let &[bit_pos, end_bits, count, id_bits, tick] = args.as_slice() else {
             return PackedInt64Array::new();
         };
