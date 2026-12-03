@@ -11,7 +11,9 @@
 //! [`world`] reads the think tiers' rows and the near grid's cells off the filled table;
 //! [`resident`] keeps the table from tick to tick and works out again only the rows that changed;
 //! [`plan`] names the brain steps of a bot's setup that are not already done.
+//! [`gather`] puts the records together per player as the script does, for one native call a tick.
 
+pub mod gather;
 pub mod plan;
 pub mod resident;
 pub mod setup;

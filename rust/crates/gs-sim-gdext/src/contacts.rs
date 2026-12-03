@@ -13,6 +13,9 @@
 //! teleport test (`gs_sim_contacts::setup`); [method setup_plan] its brain half, the steps not
 //! already done (`gs_sim_contacts::plan`).
 //! [method world_rows] reads the think tiers' rows and the near grid's cells off the filled table.
+//! [method gather] reads the records off the players themselves (`contacts/gather.rs`).
+
+mod gather;
 
 use godot::prelude::*;
 use gs_sim_contacts::plan::{Keys, Plan};
@@ -91,6 +94,8 @@ pub struct GSSimBotContacts {
     synced_name: Option<StringName>,
     /// What [method setup_plan] last asked of each bot.
     plan: Plan,
+    /// What [method gather] keeps between calls.
+    gather: gather::Gather,
     /// [method setup_plan]'s teams, gathered each call without a new buffer.
     plan_teams: Vec<i32>,
 }
