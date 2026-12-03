@@ -30,6 +30,48 @@ pub fn gate(every: &[i32], last_think: &[i64], view: &[f32], tick: i64) -> Optio
     Some(out)
 }
 
+/// [`gate`] and the rest of the rows in one pass: `row, yaw, pitch` per coasting row, then every other row (ascending)
+/// as a bot that thinks this tick. Rows listed in `skip` (bots woken this tick) never coast. `None` when the columns
+/// do not line up or a skip row is out of range.
+pub fn gate_split(
+    every: &[i32],
+    last_think: &[i64],
+    view: &[f32],
+    tick: i64,
+    skip: &[i32],
+) -> Option<(Vec<f64>, Vec<i32>)> {
+    let n = every.len();
+    if last_think.len() != n || view.len() != n * 4 {
+        return None;
+    }
+    let mut held = vec![false; n];
+    for &s in skip {
+        if s < 0 || s as usize >= n {
+            return None;
+        }
+        held[s as usize] = true;
+    }
+    let mut coast = Vec::new();
+    let mut think = Vec::with_capacity(n);
+    for i in 0..n {
+        let (ticks, last) = (every[i] as i64, last_think[i]);
+        if held[i] || ticks <= 1 || last < 0 || tick <= last || tick - last >= ticks {
+            think.push(i as i32);
+            continue;
+        }
+        let (yaw, pitch) = coast_view(
+            (view[i * 4], view[i * 4 + 1]),
+            (view[i * 4 + 2], view[i * 4 + 3]),
+            tick - last,
+            ticks,
+        );
+        coast.push(i as f64);
+        coast.push(yaw);
+        coast.push(pitch);
+    }
+    Some((coast, think))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,5 +105,48 @@ mod tests {
     fn misaligned_columns() {
         assert!(gate(&[4, 4], &[1], &[0.0; 8], 2).is_none());
         assert!(gate(&[4], &[1], &[0.0; 3], 2).is_none());
+    }
+
+    #[test]
+    fn split_matches_gate_and_covers_every_row() {
+        let mut seed: u64 = 0x5eed;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for n in [0usize, 1, 7, 31, 64] {
+            for tick in 0..40i64 {
+                let every: Vec<i32> = (0..n).map(|_| (next() % 6) as i32).collect();
+                let last: Vec<i64> = (0..n).map(|_| tick - 1 - (next() % 6) as i64).collect();
+                let view: Vec<f32> = (0..n * 4).map(|_| (next() % 720) as f32 - 360.0).collect();
+                let skip: Vec<i32> = (0..n)
+                    .filter(|_| next() % 5 == 0)
+                    .map(|i| i as i32)
+                    .collect();
+                let (coast, think) = gate_split(&every, &last, &view, tick, &skip).unwrap();
+                let all = gate(&every, &last, &view, tick).unwrap();
+                let kept: Vec<f64> = all
+                    .chunks(3)
+                    .filter(|c| !skip.contains(&(c[0] as i32)))
+                    .flatten()
+                    .copied()
+                    .collect();
+                assert_eq!(coast, kept);
+                let mut rows: Vec<i32> = coast.chunks(3).map(|c| c[0] as i32).collect();
+                rows.extend(&think);
+                rows.sort();
+                assert_eq!(rows, (0..n as i32).collect::<Vec<_>>());
+                assert!(think.windows(2).all(|w| w[0] < w[1]));
+            }
+        }
+    }
+
+    #[test]
+    fn split_rejects_bad_skip() {
+        assert!(gate_split(&[4], &[1], &[0.0; 4], 2, &[1]).is_none());
+        assert!(gate_split(&[4], &[1], &[0.0; 4], 2, &[-1]).is_none());
+        assert!(gate_split(&[4, 4], &[1], &[0.0; 8], 2, &[]).is_none());
     }
 }
