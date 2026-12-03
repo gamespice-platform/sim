@@ -73,6 +73,7 @@ impl GSSimNavSearch {
     /// How many points the loaded graph has (0 with none).
     #[func]
     fn point_count(&self) -> i64 {
+        crate::calls::hit("GSSimNavSearch.point_count");
         self.graph.as_ref().map_or(0, |g| g.len() as i64)
     }
 
