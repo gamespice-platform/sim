@@ -66,6 +66,8 @@ func _run() -> void:
 		ShotsChecks.run(_check)
 	if ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"pre"):
 		ServerTickChecks.run(_check)
+	if GSSim.has(&"rank"):
+		RankChecks.run(_check)
 	NetExactChecks.run(_check)
 	if GSSim.has(&"world_hold"):
 		WorldHoldChecks.run(_check, self)

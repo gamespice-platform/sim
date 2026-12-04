@@ -33,6 +33,7 @@ const MODULES := {
 	&"pvs": &"GSSimPvs",
 	&"route": &"GSSimRouteBots",
 	&"crc": &"GSSimCrc",
+	&"rank": &"GSSimScoreRank",
 	&"interest": &"GSSimInterestGrid",
 	&"trace": &"GSSimFlatTrace",
 	&"players": &"GSSimPlayerPost",

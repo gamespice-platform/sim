@@ -1,0 +1,9 @@
+[package]
+name = "gs-sim-rank"
+description = "Scoreboard ranking for gs-match's GSScoreboard.ranked(): pure Rust."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

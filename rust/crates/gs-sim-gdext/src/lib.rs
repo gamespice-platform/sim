@@ -102,6 +102,8 @@ mod present;
 mod pvs;
 #[cfg(feature = "ragdoll")]
 mod ragdoll;
+#[cfg(feature = "rank")]
+mod rank;
 #[cfg(feature = "remote_render")]
 mod remote_render;
 #[cfg(feature = "road")]
