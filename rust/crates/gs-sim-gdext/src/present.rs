@@ -86,6 +86,34 @@ impl GSSimPresentLod {
         self.judge(eye, forward, &frustum, &settings)
     }
 
+    /// The feet the lag pass reads, written in one loop: for each value of [param behaviours] (net behaviours with an
+    /// `identity` and a `net_position`) that has an identity that is not predicted ([code]is_predicted()[/code] false),
+    /// `feet[identity.net_id] = net_position`. [param feet] is written in place (same keys frame after frame, no rehash);
+    /// the script's trimming of keys stays with the caller. Returns how many were written.
+    #[func]
+    fn write_feet(&mut self, behaviours: VarDictionary, mut feet: VarDictionary) -> i32 {
+        crate::calls::hit("GSSimPresentLod.write_feet");
+        let identity = StringName::from("identity");
+        let net_id = StringName::from("net_id");
+        let net_position = StringName::from("net_position");
+        let predicted = StringName::from("is_predicted");
+        let mut written = 0;
+        for (_, v) in behaviours.iter_shared() {
+            let Ok(other) = v.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            let Ok(mut who) = other.get(&identity).try_to::<Gd<Object>>() else {
+                continue;
+            };
+            if who.call(&predicted, &[]).booleanize() {
+                continue;
+            }
+            feet.set(&who.get(&net_id), &other.get(&net_position));
+            written += 1;
+        }
+        written
+    }
+
     /// The bodies [param bodies] whose side look may have changed: the indices where `Vector2i(team, version)` differs
     /// from the body's `_team_judged` (the script's first test in `follow_team_body`; the rest of that test, a dead
     /// body or no mesh, stays in script, which is called for these indices only). A slot that is not a `Node3D` is skipped.

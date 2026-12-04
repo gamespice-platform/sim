@@ -11,6 +11,7 @@ const ShotsChecks := preload("res://examples/shots_checks.gd")
 const WorldHoldChecks := preload("res://examples/world_hold_checks.gd")
 const ReachChecks := preload("res://examples/reach_checks.gd")
 const FollowChecks := preload("res://examples/follow_checks.gd")
+const FeetChecks := preload("res://examples/feet_checks.gd")
 
 ## Random sight scans compared one by one.
 const SCANS := 3000
@@ -65,6 +66,7 @@ func _run() -> void:
 		_test_navjoin_parity()
 	if GSSim.has(&"present"):
 		FollowChecks.run(_check)
+		FeetChecks.run(_check)
 	if GSSim.has(&"shots"):
 		ShotsChecks.run(_check)
 	if ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"pre"):
