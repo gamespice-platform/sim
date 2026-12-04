@@ -332,24 +332,17 @@ impl GSSimClipPlayer {
         span: f64,
     ) -> f64 {
         crate::calls::hit("GSSimClipPlayer.stride_step");
-        let matched = match self.playing_time(&clip) {
-            Some((position, length)) => {
-                let gait = stride::Gait {
-                    speed,
-                    dt,
-                    back,
-                    max_rate,
-                    span,
-                };
-                stride::matched_rate(table.as_slice(), position, length, gait)
-            }
-            None => f64::NAN,
+        let gait = stride::Gait {
+            speed,
+            dt,
+            back,
+            max_rate,
+            span,
         };
+        let which = self.names.get(&clip).copied();
+        let mut matched = f64::NAN;
         if let (Some(set), Some(p)) = (self.set.as_ref(), self.player.as_mut()) {
-            if !matched.is_nan() {
-                p.speed_scale = matched as f32;
-            }
-            p.advance(set, dt);
+            matched = gs_sim_clips::stride_step(p, set, which, table.as_slice(), gait);
         }
         self.flush();
         matched
@@ -371,6 +364,23 @@ impl GSSimClipPlayer {
         let (set, p) = (self.set.as_ref()?, self.player.as_ref()?);
         let i = p.current_animation()?;
         (self.list[i] == *clip).then(|| (p.current_position(set), p.current_length(set)))
+    }
+
+    /// The player, the clip set and the index of [param clip] moved out for a pool thread
+    /// ([`GSSimClipBatch`](crate::clip_batch)); None when there is no player to move.
+    pub(crate) fn take_job(
+        &mut self,
+        clip: &StringName,
+    ) -> Option<(Player, Arc<ClipSet>, Option<usize>)> {
+        let which = self.names.get(clip).copied();
+        let set = self.set.clone()?;
+        Some((self.player.take()?, set, which))
+    }
+
+    /// The player [`take_job`](Self::take_job) moved out, back, its poses written into the skeleton.
+    pub(crate) fn put_job(&mut self, player: Player) {
+        self.player = Some(player);
+        self.flush();
     }
 
     /// The bones the last calls posed, into the skeleton.

@@ -23,6 +23,8 @@ mod brain;
 mod calls;
 mod cell;
 #[cfg(feature = "clips")]
+mod clip_batch;
+#[cfg(feature = "clips")]
 mod clips;
 #[cfg(feature = "coast")]
 mod coast;
@@ -90,6 +92,8 @@ mod pace;
 mod panes;
 #[cfg(feature = "players")]
 mod players;
+#[cfg(any(feature = "brain", feature = "clips"))]
+mod pool;
 #[cfg(feature = "pose")]
 mod pose;
 #[cfg(feature = "present")]

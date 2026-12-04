@@ -567,6 +567,33 @@ impl Player {
     }
 }
 
+/// `GSSimClipPlayer.stride_step` without the engine: the matched rate for [param clip] when it is the
+/// clip `player` plays (NaN when not, or when there is no frame time or the table cannot be read),
+/// set as the player's rate when there is one, then `advance(dt)`. Touches nothing but `player`, so a
+/// pool thread can step many figures; the bones it posed wait in [`Player::written`].
+pub fn stride_step(
+    player: &mut Player,
+    set: &ClipSet,
+    clip: Option<usize>,
+    table: &[f32],
+    gait: stride::Gait,
+) -> f64 {
+    let matched = match (clip, player.current_animation()) {
+        (Some(c), Some(p)) if c == p => stride::matched_rate(
+            table,
+            player.current_position(set),
+            player.current_length(set),
+            gait,
+        ),
+        _ => f64::NAN,
+    };
+    if !matched.is_nan() {
+        player.speed_scale = matched as f32;
+    }
+    player.advance(set, gait.dt);
+    matched
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -623,6 +650,37 @@ mod tests {
             vec![rot_track(1, &[0.0, 0.4], &[yaw(-1.0), yaw(0.5)])],
         ));
         s
+    }
+
+    #[test]
+    fn stride_step_matches_the_separate_calls() {
+        let s = set();
+        let table = [0.0f32, 0.1, 0.1, 0.4, 0.6];
+        let gait = stride::Gait {
+            speed: 1.0,
+            dt: 1.0 / 60.0,
+            back: 1.0,
+            max_rate: 3.0,
+            span: 0.0,
+        };
+        let mut a = Player::new(2);
+        let mut b = Player::new(2);
+        a.play(&s, 0, 0.0);
+        b.play(&s, 0, 0.0);
+        for _ in 0..20 {
+            let m = stride_step(&mut a, &s, Some(0), &table, gait);
+            let want =
+                stride::matched_rate(&table, b.current_position(&s), b.current_length(&s), gait);
+            b.speed_scale = want as f32;
+            b.advance(&s, gait.dt);
+            assert_eq!(m.to_bits(), want.to_bits());
+            assert_eq!(a.out_rot, b.out_rot);
+            assert_eq!(a.out_loc, b.out_loc);
+        }
+        // Another clip than the one playing: no rate, the clip still advances.
+        let before = a.current_position(&s);
+        assert!(stride_step(&mut a, &s, Some(1), &table, gait).is_nan());
+        assert!(a.current_position(&s) != before);
     }
 
     #[test]
