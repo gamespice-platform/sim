@@ -86,6 +86,31 @@ impl GSSimPresentLod {
         self.judge(eye, forward, &frustum, &settings)
     }
 
+    /// The bodies [param bodies] whose side look may have changed: the indices where `Vector2i(team, version)` differs
+    /// from the body's `_team_judged` (the script's first test in `follow_team_body`; the rest of that test, a dead
+    /// body or no mesh, stays in script, which is called for these indices only). A slot that is not a `Node3D` is skipped.
+    #[func]
+    fn follow_changes(&mut self, bodies: AnyArray, version: i32) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.follow_changes");
+        let team = StringName::from("team");
+        let judged = StringName::from("_team_judged");
+        let mut out: Vec<i32> = Vec::new();
+        for (i, v) in bodies.iter_shared().enumerate() {
+            let Ok(body) = v.try_to::<Gd<Node3D>>() else {
+                continue;
+            };
+            let want = Vector2i::new(body.get(&team).try_to::<i32>().unwrap_or(0), version);
+            let had = body
+                .get(&judged)
+                .try_to::<Vector2i>()
+                .unwrap_or(Vector2i::new(-1, -1));
+            if want != had {
+                out.push(i as i32);
+            }
+        }
+        PackedInt32Array::from(out.as_slice())
+    }
+
     /// One id per body of the last [method classify_nodes]: its instance id, 0 for the viewer's own.
     #[func]
     fn gathered_ids(&self) -> PackedInt64Array {
