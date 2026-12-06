@@ -588,12 +588,22 @@ fn within_leg(hip: Vec3, target: Vec3, span: f64) -> Vec3 {
 }
 
 /// A limb's turn rate cap, as `GSHumanoidTurnLimit` (bones resolved by the caller).
+///
+/// With `ease > 0` the turn is also acceleration limited: each bone's drawn rotation keeps within `rate / ease`
+/// per second squared of where its last turn would carry it, so a turn reaches and leaves the rate cap over
+/// about `ease` seconds instead of in one frame (the corner the smoothness check reads as a pop). A turn that
+/// stays under the cap and that acceleration is drawn as posed. `ease` 0 is the plain rate cap.
 #[derive(Clone, Debug, Default)]
 pub struct TurnLimit {
     /// The bones to turn, and per bone whether the arm rate governs it.
     pub bones: Vec<i32>,
     pub arm: Vec<bool>,
+    /// Seconds to reach the rate cap from rest; 0 = a hard cap.
+    pub ease: f64,
     drawn: Vec<Quat>,
+    /// The drawn rotations one step before `drawn`, and that step's `dt`.
+    was: Vec<Quat>,
+    was_dt: f64,
     saved: Vec<(i32, Quat)>,
 }
 
@@ -602,48 +612,71 @@ impl TurnLimit {
     pub fn set_bones(&mut self, bones: Vec<i32>, arm: Vec<bool>) {
         self.bones = bones;
         self.arm = arm;
-        self.drawn.clear();
+        self.forget();
     }
 
     /// Forgets the last drawn pose (`rate <= 0`, no skeleton).
     pub fn forget(&mut self) {
         self.drawn.clear();
+        self.was.clear();
     }
 
-    /// Turns each bone no further than `rate * dt` (`arm_rate * dt` for an arm) from its last drawn rotation.
+    /// Turns each bone no further than `rate * dt` (`arm_rate * dt` for an arm) from its last drawn rotation,
+    /// and with `ease` no further than `cap * dt / ease` from where its last turn carries it.
     pub fn step<P: Pose>(&mut self, p: &mut P, rate: f64, dt: f64, arm_rate: f64) {
         if rate <= 0.0 {
-            self.drawn.clear();
+            self.forget();
             return;
         }
         let first = self.drawn.len() != self.bones.len();
         if first {
             self.drawn.resize(self.bones.len(), IDENTITY_Q);
         }
-        let most = rate * dt.max(0.0);
-        let arm_most = if arm_rate < 0.0 {
-            most
-        } else {
-            arm_rate * dt.max(0.0)
-        };
+        let dt = dt.max(0.0);
+        let most = rate * dt;
+        let arm_most = if arm_rate < 0.0 { most } else { arm_rate * dt };
+        let eases =
+            !first && self.ease > 0.0 && self.was_dt > 0.0 && self.was.len() == self.bones.len();
+        let ahead = if eases { 1.0 + dt / self.was_dt } else { 0.0 };
+        if !first && self.was.len() != self.bones.len() {
+            self.was.resize(self.bones.len(), IDENTITY_Q);
+        }
         for n in 0..self.bones.len() {
             let bone = self.bones[n];
-            let mut now = p.rot(bone);
+            let now = p.rot(bone);
+            let mut want = now;
             if !first {
                 let last = self.drawn[n];
-                let angle = quat_angle_to(last, now) as f64;
                 let cap = if self.arm[n] { arm_most } else { most };
-                if cap > 0.0 && angle > cap {
+                let mut held = false;
+                if cap > 0.0 {
+                    let angle = quat_angle_to(last, now) as f64;
+                    if angle > cap {
+                        want = quat_slerp(last, now, (cap / angle) as f32);
+                        held = true;
+                    }
+                    if eases {
+                        let carried = quat_normalized(quat_slerp(self.was[n], last, ahead as f32));
+                        let off = quat_angle_to(carried, want) as f64;
+                        let pull = cap * dt / self.ease;
+                        if off > pull {
+                            want = quat_slerp(carried, want, (pull / off) as f32);
+                            held = true;
+                        }
+                    }
+                }
+                if held {
                     match self.saved.iter_mut().find(|(b, _)| *b == bone) {
                         Some(s) => s.1 = now,
                         None => self.saved.push((bone, now)),
                     }
-                    now = quat_slerp(last, now, (cap / angle) as f32);
-                    p.set_rot(bone, now);
+                    p.set_rot(bone, want);
                 }
+                self.was[n] = last;
             }
-            self.drawn[n] = now;
+            self.drawn[n] = want;
         }
+        self.was_dt = if first { 0.0 } else { dt };
     }
 
     /// Takes the bones' rotations as they are now as the drawn ones, after something posed them since the step (the
@@ -674,7 +707,7 @@ impl TurnLimit {
 
     /// Forgets the last drawn pose and what was held back.
     pub fn clear(&mut self) {
-        self.drawn.clear();
+        self.forget();
         self.saved.clear();
     }
 }
@@ -880,6 +913,57 @@ mod tests {
         limit.step(&mut p, 1.0, 0.1, -1.0);
         assert!(limit.turned());
         assert!((quat_angle_to(p.rot(2), IDENTITY_Q) - 0.6).abs() < 1e-4);
+    }
+
+    /// Drives bone 2 of a leg through `angles` (radians about x) at 60 fps and returns what was drawn.
+    fn turn_through(limit: &mut TurnLimit, angles: &[f32]) -> Vec<f32> {
+        let mut p = leg();
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let mut drawn = Vec::new();
+        for &a in angles {
+            p.set_rot(2, quat_axis_angle(x, a));
+            limit.step(&mut p, 10.0, 1.0 / 60.0, -1.0);
+            let q = p.rot(2);
+            drawn.push(2.0 * q[0].atan2(q[3]));
+            limit.restore(Some(&mut p));
+        }
+        drawn
+    }
+
+    /// The largest pop as the smoothness check reads one: a frame off the middle of its neighbours.
+    fn largest_pop(drawn: &[f32]) -> f32 {
+        drawn
+            .windows(3)
+            .map(|w| (w[1] - (w[0] + w[2]) * 0.5).abs())
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn turn_limit_eases_into_and_out_of_the_cap() {
+        // A turn at twice the cap that reverses: the hard cap corners by the whole step at the reversal.
+        let angles: Vec<f32> = (0..40).map(|k| (k as f32 * 0.25).sin() * 3.0).collect();
+        let mut hard = TurnLimit::default();
+        hard.set_bones(vec![2], vec![false]);
+        let mut eased = hard.clone();
+        eased.ease = 1.0 / 60.0;
+        let cap = 10.0 / 60.0;
+        let hard_pop = largest_pop(&turn_through(&mut hard, &angles));
+        let eased_pop = largest_pop(&turn_through(&mut eased, &angles));
+        assert!(hard_pop > cap * 0.9, "{hard_pop}");
+        assert!(eased_pop <= cap * 0.5 + 1e-4, "{eased_pop}");
+    }
+
+    #[test]
+    fn turn_limit_draws_a_free_turn_as_posed() {
+        // Under the cap and its acceleration, easing changes nothing.
+        let angles: Vec<f32> = (0..40).map(|k| (k as f32 * 0.05).sin() * 0.3).collect();
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![2], vec![false]);
+        limit.ease = 1.0 / 60.0;
+        let drawn = turn_through(&mut limit, &angles);
+        for (d, a) in drawn.iter().zip(&angles) {
+            assert!((d - a).abs() < 1e-5, "{d} {a}");
+        }
     }
 
     /// A root with two legs (upper, lower, foot each), standing at the origin facing +z.

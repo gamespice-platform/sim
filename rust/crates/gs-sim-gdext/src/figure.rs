@@ -661,6 +661,13 @@ impl GSSimTurnLimit {
         self.limit.drawn_as(&s);
     }
 
+    /// `GSHumanoidTurnLimit.ease`: seconds to reach the rate cap from rest; 0 = a hard cap.
+    #[func]
+    fn set_ease(&mut self, seconds: f64) {
+        crate::calls::hit("GSSimTurnLimit.set_ease");
+        self.limit.ease = seconds.max(0.0);
+    }
+
     #[func]
     fn turned(&self) -> bool {
         crate::calls::hit("GSSimTurnLimit.turned");
