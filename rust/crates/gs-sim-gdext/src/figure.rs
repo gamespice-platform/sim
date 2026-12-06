@@ -432,13 +432,18 @@ impl GSSimLegs {
             self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), a[9]);
         }
         let mut turned = false;
-        if let Some(mut turn) = turn {
+        if let Some(turn) = turn.as_ref() {
+            let mut turn = turn.clone();
             turn.bind_mut().step(skeleton.clone(), rate, dt, a[10]);
             turned = turn.bind().turned();
         }
         if grounded && turned {
             self.resettle(skeleton.clone(), to_world);
-            self.on_floor(skeleton, to_figure, floor_y, a[9]);
+            self.on_floor(skeleton.clone(), to_figure, floor_y, a[9]);
+            // The next step turns from the lifted legs, the pose drawn, not from the step's.
+            if let Some(mut turn) = turn {
+                turn.bind_mut().drawn_as(skeleton);
+            }
         }
         self.legs.holding()
     }
@@ -635,6 +640,25 @@ impl GSSimTurnLimit {
             }
             None => self.limit.restore(None::<&mut Skel>),
         }
+    }
+
+    /// `GSHumanoidTurnLimit.drawn_as`.
+    #[func]
+    fn drawn_as(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
+        crate::calls::hit("GSSimTurnLimit.drawn_as");
+        let Some(mut skeleton) = skeleton else {
+            return;
+        };
+        if self.seen != Seen::of(&skeleton) {
+            return;
+        }
+        let s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        self.limit.drawn_as(&s);
     }
 
     #[func]

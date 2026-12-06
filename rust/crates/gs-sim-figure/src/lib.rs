@@ -646,6 +646,17 @@ impl TurnLimit {
         }
     }
 
+    /// Takes the bones' rotations as they are now as the drawn ones, after something posed them since the step (the
+    /// floor lift that follows a held-back step), so the next step turns from what was drawn. Nothing before a step.
+    pub fn drawn_as<P: Pose>(&mut self, p: &P) {
+        if self.drawn.len() != self.bones.len() {
+            return;
+        }
+        for n in 0..self.bones.len() {
+            self.drawn[n] = p.rot(self.bones[n]);
+        }
+    }
+
     /// Puts back what [`TurnLimit::step`] turned.
     pub fn restore<P: Pose>(&mut self, p: Option<&mut P>) {
         if let Some(p) = p {
@@ -851,6 +862,24 @@ mod tests {
         limit.restore(Some(&mut p));
         assert_eq!(p.rot(1), fast);
         assert!(!limit.turned());
+    }
+
+    #[test]
+    fn turn_limit_turns_from_the_pose_taken_as_drawn() {
+        let mut p = leg();
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![1, 2], vec![false, false]);
+        // Nothing to take before a step.
+        limit.drawn_as(&p);
+        limit.step(&mut p, 1.0, 0.1, -1.0);
+        // A lift after the step turns the knee 0.5; the next step turns on from there, not from the step's pose.
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        p.set_rot(2, quat_axis_angle(x, 0.5));
+        limit.drawn_as(&p);
+        p.set_rot(2, quat_axis_angle(x, 1.0));
+        limit.step(&mut p, 1.0, 0.1, -1.0);
+        assert!(limit.turned());
+        assert!((quat_angle_to(p.rot(2), IDENTITY_Q) - 0.6).abs() < 1e-4);
     }
 
     /// A root with two legs (upper, lower, foot each), standing at the origin facing +z.
