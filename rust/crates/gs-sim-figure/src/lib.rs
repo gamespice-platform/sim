@@ -87,10 +87,24 @@ pub fn quat_arc(v0: Vec3, v1: Vec3) -> Quat {
     quat_normalized([c.x * rs, c.y * rs, c.z * rs, s * 0.5])
 }
 
+/// `Quaternion.dot()`.
+fn quat_dot(a: Quat, b: Quat) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+}
+
 /// `Quaternion.angle_to()`.
 pub fn quat_angle_to(a: Quat, b: Quat) -> f32 {
-    let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    let d = quat_dot(a, b);
     (d * d * 2.0 - 1.0).clamp(-1.0, 1.0).acos()
+}
+
+/// `b - a`, or `-b - a` when `b` is in the other hemisphere: the chord from `a` to the nearer sign of `b`.
+fn quat_chord(a: Quat, b: Quat) -> Quat {
+    if quat_dot(a, b) >= 0.0 {
+        [b[0] - a[0], b[1] - a[1], b[2] - a[2], b[3] - a[3]]
+    } else {
+        [-b[0] - a[0], -b[1] - a[1], -b[2] - a[2], -b[3] - a[3]]
+    }
 }
 
 pub(crate) fn times(v: Vec3, s: f32) -> Vec3 {
@@ -590,7 +604,8 @@ fn within_leg(hip: Vec3, target: Vec3, span: f64) -> Vec3 {
 /// A limb's turn rate cap, as `GSHumanoidTurnLimit` (bones resolved by the caller).
 ///
 /// With `ease > 0` the turn is also acceleration limited: each bone's drawn rotation keeps within `rate / ease`
-/// per second squared of where its last turn would carry it, so a turn reaches and leaves the rate cap over
+/// per second squared of where its last turn would carry it (or of any point short of it on the way: slowing
+/// down is free), so a turn reaches and leaves the rate cap over
 /// about `ease` seconds instead of in one frame (the corner the smoothness check reads as a pop). A turn that
 /// stays under the cap and that acceleration is drawn as posed. `ease` 0 is the plain rate cap.
 #[derive(Clone, Debug, Default)]
@@ -600,6 +615,9 @@ pub struct TurnLimit {
     pub arm: Vec<bool>,
     /// Seconds to reach the rate cap from rest; 0 = a hard cap.
     pub ease: f64,
+    /// The leg bones (those the arm rate does not govern) are drawn as posed: the floor IK is stepping a foot off
+    /// its hold, and a leg held back from it would drag the planted foot.
+    pub free_legs: bool,
     drawn: Vec<Quat>,
     /// The drawn rotations one step before `drawn`, and that step's `dt`.
     was: Vec<Quat>,
@@ -635,9 +653,10 @@ impl TurnLimit {
         let dt = dt.max(0.0);
         let most = rate * dt;
         let arm_most = if arm_rate < 0.0 { most } else { arm_rate * dt };
-        let eases =
-            !first && self.ease > 0.0 && self.was_dt > 0.0 && self.was.len() == self.bones.len();
-        let ahead = if eases { 1.0 + dt / self.was_dt } else { 0.0 };
+        let eases = !first && self.ease > 0.0;
+        // Without a last turn (the step after the first) a bone eases from rest.
+        let moving = eases && self.was_dt > 0.0 && self.was.len() == self.bones.len();
+        let ahead = if moving { 1.0 + dt / self.was_dt } else { 0.0 };
         if !first && self.was.len() != self.bones.len() {
             self.was.resize(self.bones.len(), IDENTITY_Q);
         }
@@ -647,7 +666,13 @@ impl TurnLimit {
             let mut want = now;
             if !first {
                 let last = self.drawn[n];
-                let cap = if self.arm[n] { arm_most } else { most };
+                let cap = if self.arm[n] {
+                    arm_most
+                } else if self.free_legs {
+                    0.0
+                } else {
+                    most
+                };
                 let mut held = false;
                 if cap > 0.0 {
                     let angle = quat_angle_to(last, now) as f64;
@@ -656,11 +681,29 @@ impl TurnLimit {
                         held = true;
                     }
                     if eases {
-                        let carried = quat_normalized(quat_slerp(self.was[n], last, ahead as f32));
-                        let off = quat_angle_to(carried, want) as f64;
+                        // Slowing down is free: the pull is measured from the nearest point between stopping
+                        // where it is drawn and carrying on at the last speed, so a limb stops as fast as the
+                        // clip stops it and only speeding up or bending the turn is held back.
+                        let carried = if moving {
+                            quat_normalized(quat_slerp(self.was[n], last, ahead as f32))
+                        } else {
+                            last
+                        };
+                        // Projected along the chord, as the script does: a small `angle_to` is too coarse in
+                        // single precision to project with.
+                        let mut anchor = carried;
+                        let run = quat_chord(last, carried);
+                        let to_want = quat_chord(last, want);
+                        let run_sq = quat_dot(run, run);
+                        if run_sq > 0.0 {
+                            let along =
+                                (quat_dot(to_want, run) as f64 / run_sq as f64).clamp(0.0, 1.0);
+                            anchor = quat_normalized(quat_slerp(last, carried, along as f32));
+                        }
+                        let off = quat_angle_to(anchor, want) as f64;
                         let pull = cap * dt / self.ease;
                         if off > pull {
-                            want = quat_slerp(carried, want, (pull / off) as f32);
+                            want = quat_slerp(anchor, want, (pull / off) as f32);
                             held = true;
                         }
                     }
@@ -939,18 +982,65 @@ mod tests {
     }
 
     #[test]
-    fn turn_limit_eases_into_and_out_of_the_cap() {
-        // A turn at twice the cap that reverses: the hard cap corners by the whole step at the reversal.
+    fn turn_limit_eases_into_the_cap() {
+        // A turn at twice the cap that reverses: the hard cap corners by the whole step at the reversal; eased,
+        // the limb stops at once and starts back at half the cap, a corner of three quarters of it.
         let angles: Vec<f32> = (0..40).map(|k| (k as f32 * 0.25).sin() * 3.0).collect();
         let mut hard = TurnLimit::default();
         hard.set_bones(vec![2], vec![false]);
         let mut eased = hard.clone();
-        eased.ease = 1.0 / 60.0;
+        eased.ease = 1.0 / 30.0;
         let cap = 10.0 / 60.0;
         let hard_pop = largest_pop(&turn_through(&mut hard, &angles));
         let eased_pop = largest_pop(&turn_through(&mut eased, &angles));
         assert!(hard_pop > cap * 0.9, "{hard_pop}");
-        assert!(eased_pop <= cap * 0.5 + 1e-4, "{eased_pop}");
+        assert!(eased_pop <= cap * 0.75 + 1e-4, "{eased_pop}");
+    }
+
+    #[test]
+    fn turn_limit_stops_without_swinging_past() {
+        // At the cap toward 1 radian, then held there: the drawn turn stops at it instead of overshooting by the
+        // distance it would take to brake at the pull, and a cut from rest starts at the pull, not the whole cap.
+        let mut angles = vec![0.0f32; 3];
+        angles.extend((1..12).map(|k| (k as f32 * 0.2).min(1.0)));
+        angles.extend([1.0; 8]);
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![2], vec![false]);
+        limit.ease = 1.0 / 30.0;
+        let cap = 10.0 / 60.0;
+        let drawn = turn_through(&mut limit, &angles);
+        for d in &drawn {
+            assert!(*d <= 1.0 + 1e-4, "{d}");
+        }
+        assert!((drawn[3] - drawn[2]) <= cap * 0.5 + 1e-4, "{drawn:?}");
+        assert!((drawn[drawn.len() - 1] - 1.0).abs() < 1e-4, "{drawn:?}");
+    }
+
+    #[test]
+    fn turn_limit_eases_a_cut_on_its_second_step() {
+        // A cut on the step after the first has no last turn to carry: it starts from rest at the pull, not the
+        // whole cap (the smoothness check reads the whole cap into frame 1 as a snap).
+        let angles = [0.0f32, 1.0, 1.0, 1.0];
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![2], vec![false]);
+        limit.ease = 1.0 / 30.0;
+        let cap = 10.0 / 60.0;
+        let drawn = turn_through(&mut limit, &angles);
+        assert!(drawn[1] > 0.0 && drawn[1] <= cap * 0.5 + 1e-4, "{drawn:?}");
+    }
+
+    #[test]
+    fn turn_limit_frees_the_legs_not_the_arms() {
+        // Freed, a leg bone is drawn as posed; an arm bone is still held to its cap.
+        let angles = [0.0f32, 1.0];
+        let mut leg_limit = TurnLimit::default();
+        leg_limit.set_bones(vec![2], vec![false]);
+        leg_limit.free_legs = true;
+        assert_eq!(turn_through(&mut leg_limit, &angles)[1], 1.0);
+        let mut arm_limit = TurnLimit::default();
+        arm_limit.set_bones(vec![2], vec![true]);
+        arm_limit.free_legs = true;
+        assert!(turn_through(&mut arm_limit, &angles)[1] < 0.5);
     }
 
     #[test]

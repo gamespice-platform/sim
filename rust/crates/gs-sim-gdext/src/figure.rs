@@ -434,6 +434,8 @@ impl GSSimLegs {
         let mut turned = false;
         if let Some(turn) = turn.as_ref() {
             let mut turn = turn.clone();
+            // A foot stepping off its hold is the floor IK's: its leg is not held back from it.
+            turn.bind_mut().limit.free_legs = a[3] as i64 == 2;
             turn.bind_mut().step(skeleton.clone(), rate, dt, a[10]);
             turned = turn.bind().turned();
         }
@@ -666,6 +668,13 @@ impl GSSimTurnLimit {
     fn set_ease(&mut self, seconds: f64) {
         crate::calls::hit("GSSimTurnLimit.set_ease");
         self.limit.ease = seconds.max(0.0);
+    }
+
+    /// `GSHumanoidTurnLimit.free_legs`: the leg bones are drawn as posed until set false.
+    #[func]
+    fn set_free_legs(&mut self, free: bool) {
+        crate::calls::hit("GSSimTurnLimit.set_free_legs");
+        self.limit.free_legs = free;
     }
 
     #[func]
