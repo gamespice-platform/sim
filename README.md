@@ -6,10 +6,24 @@ This is a GameSpice addon (MIT, built with Claude Code). `examples/sim_selftest.
 | --- | --- |
 | bots | The sight scan of GameSpice Bot's brain |
 
-## Install
+## What it does
+
+| Feature | State |
+| --- | --- |
+| Native (Rust) module that replaces the sight scan of GameSpice Bot's brain | Works |
+| `GSSim.has(&"bots")` to detect a loaded module; Bot uses it by itself | Works |
+| Opt-in web build (`ci/web.sh`, see `docs/web.md`) | Works, opt-in |
+| Other modules | None yet: only `bots` is listed |
+
+## Install / Getting started
 
 1. Run `ci/install.sh` (needs a stable Rust toolchain). It builds this machine's library into `addons/gs_sim/bin/<platform>/` and writes `addons/gs_sim/gs_sim.gdextension`. Or unpack a release's `gs_sim-<version>-<platform>.zip` at the project root.
 2. Open or import the project once so the engine lists the extension.
+
+```bash
+git clone https://github.com/gamespice-platform/sim && cd sim
+ci/install.sh   # builds this machine's library into addons/gs_sim/bin/ (needs stable Rust)
+```
 
 ## Use
 
@@ -22,6 +36,10 @@ Keep `addons/gs_sim/bin/` and `gs_sim.gdextension` out of plain-template web exp
 Link the sibling addons (`addons/gs_core`, `addons/gs_bot`), install a library, then run `examples/sim_selftest.tscn` headless with Godot. Its arms section also needs gs-player-char's scan linked (`examples/linked/gs_view_arms_clear.gd`, skipped when absent), and its weapon suite (`examples/sim_weapon_selftest.tscn`) gs-weapon's addon (`addons/gs_weapon`, skipped when absent). Without a library the suite checks the fallback and says the native half was skipped. `cargo test` in `rust/` tests the kernels alone.
 
 Design and numbers: [docs/design.md](docs/design.md). Writing a native twin and its parity suite for any addon: [GameSpice Core native-twins](../gs-core/docs/native-twins.md).
+
+## Documentation
+
+- [`docs/native-ci.md`](docs/native-ci.md): Native build, CI and release.
 
 ## Used by
 
