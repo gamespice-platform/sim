@@ -24,6 +24,8 @@ pub const BUTTON_SPRINT: i64 = 4;
 const WALL_HEADINGS: i64 = 8;
 const WALL_JUMP_COUNT_MAX: i64 = 3;
 const WALL_PROBE_MIN_SPEED: f64 = 0.5;
+/// `GSFpsMotorWalls.WALL_CAP_SLACK`: a wall probe's contact this far above the cylinder is the head's, not a wall's.
+const WALL_CAP_SLACK: f64 = 0.01;
 const WALL_RUN_TIME_SLACK: f64 = 1e-4;
 /// `GSFpsTunables.WALL_RUN_TIME_LIMIT`.
 const WALL_RUN_TIME_LIMIT: f64 = 1.9;
@@ -492,6 +494,20 @@ fn wall_contact<S: Space>(m: &mut Mover<'_, S>, s: &State, x: &Ctx, mv: &mut Mov
         if (hit.normal.dot(direction) as f64) >= 0.0 {
             continue;
         }
+        let hit = if (hit.point.y as f64)
+            > (centre.y as f64) + height * 0.5 - m.t.radius + WALL_CAP_SLACK
+        {
+            let low = below_cap_sweep(m, centre, direction.scale(ft.wall_reach), height);
+            if !low.hit
+                || (low.normal.y.abs() as f64) > steepest
+                || (low.normal.dot(direction) as f64) >= 0.0
+            {
+                continue;
+            }
+            low
+        } else {
+            hit
+        };
         if index < sideways && beside.is_none_or(|b| hit.fraction < b.fraction) {
             beside = Some(hit);
         }
@@ -506,6 +522,16 @@ fn wall_contact<S: Space>(m: &mut Mover<'_, S>, s: &State, x: &Ctx, mv: &mut Mov
         mv.wall_normal = b.normal;
     }
     best
+}
+
+/// `GSFpsMotorWalls._below_cap_sweep`: the wall probe with the capsule's top lowered by up to a radius, its feet kept.
+fn below_cap_sweep<S: Space>(m: &mut Mover<'_, S>, centre: Vec3, motion: Vec3, height: f64) -> Hit {
+    let radius = m.t.radius;
+    let drop = minf(radius, height - 2.0 * radius);
+    if drop <= 0.0 {
+        return Hit::MISS;
+    }
+    m.sweep(centre - UP.scale(drop * 0.5), motion, height - drop)
 }
 
 /// `GSFpsMotorWalls._wall_probe`: 2 inside solid, 1 the face found, 0 not.
