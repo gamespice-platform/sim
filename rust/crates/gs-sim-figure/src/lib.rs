@@ -609,6 +609,12 @@ pub fn legs_free(plan: i64, airborne: bool) -> bool {
     plan == 2 || airborne
 }
 
+/// The rate a lower's stride limit (the legs' clip pose, held before the floor IK reads it) steps at: none in the
+/// air. Held there, it kept the knee back from the take-off's tuck as the turn limit did, and the foot 0.68 shins off.
+pub fn stride_rate(rate: f64, airborne: bool) -> f64 {
+    if airborne { 0.0 } else { rate }
+}
+
 /// A limb's turn rate cap, as `GSHumanoidTurnLimit` (bones resolved by the caller).
 ///
 /// With `ease > 0` the turn is also acceleration limited: each bone's drawn rotation keeps within `rate / ease`
@@ -765,7 +771,13 @@ impl TurnLimit {
 
 #[cfg(test)]
 mod tests {
-    use super::legs_free;
+    use super::{legs_free, stride_rate};
+
+    #[test]
+    fn stride_free_in_the_air() {
+        assert_eq!(stride_rate(17.0, true), 0.0);
+        assert_eq!(stride_rate(17.0, false), 17.0);
+    }
 
     #[test]
     fn legs_free_on_step_off_or_in_the_air() {

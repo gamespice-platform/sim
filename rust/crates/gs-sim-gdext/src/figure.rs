@@ -381,7 +381,7 @@ impl GSSimLegs {
     /// raised [code]args[9][/code] ([method on_floor]). Then [param turn] steps at the same rate
     /// (arm rate [code]args[10][/code]) and, on the floor and turned, the held feet are resettled and
     /// lifted again. [code]args[11][/code] 1, when given, says the body is off the floor: its legs are
-    /// drawn as posed ([method frees_air_legs]). Returns [method holding] after it all.
+    /// drawn as posed by both limits ([method frees_air_stride]). Returns [method holding] after it all.
     #[func]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower(
@@ -402,7 +402,9 @@ impl GSSimLegs {
             return self.legs.holding();
         }
         let (rate, dt) = (a[1], a[2]);
-        self.on_wall_with(skeleton.clone(), wall, up, a[0], stride, rate, dt);
+        let airborne = a.len() > 11 && a[11] > 0.0;
+        let stride_rate = gs_sim_figure::stride_rate(rate, airborne);
+        self.on_wall_with(skeleton.clone(), wall, up, a[0], stride, stride_rate, dt);
         match a[3] as i64 {
             1 => self.hold_feet(
                 skeleton.clone(),
@@ -437,7 +439,6 @@ impl GSSimLegs {
             let mut turn = turn.clone();
             // A foot stepping off its hold is the floor IK's, and a body off the floor (args[11] 1) draws its
             // legs as posed: a leg held back from either leaves its foot off the end of it.
-            let airborne = a.len() > 11 && a[11] > 0.0;
             turn.bind_mut().limit.free_legs = gs_sim_figure::legs_free(a[3] as i64, airborne);
             turn.bind_mut().step(skeleton.clone(), rate, dt, a[10]);
             turned = turn.bind().turned();
@@ -553,6 +554,13 @@ impl GSSimLegs {
     #[func]
     fn frees_air_legs(&self) -> bool {
         crate::calls::hit("GSSimLegs.frees_air_legs");
+        true
+    }
+
+    /// True: with [code]args[11][/code] 1, [method lower] steps the stride limit at no rate as well, not only the turn limit.
+    #[func]
+    fn frees_air_stride(&self) -> bool {
+        crate::calls::hit("GSSimLegs.frees_air_stride");
         true
     }
 
