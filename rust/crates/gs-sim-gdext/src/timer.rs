@@ -1,6 +1,7 @@
 //! `GSSimTimer`: a precise sleep for a loop that paces itself, where `OS.delay_usec` is rounded up to the OS timer tick
 //! (Windows' 15.6 ms). Windows' high-resolution waitable timer, a futex wait elsewhere; and the Windows timer resolution
-//! held while the object lives. No script original: the caller's fallback is `OS.delay_usec` and a spin.
+//! held while the object lives; and a server child's Windows process settings at boot (`apply_process_qos`). No script
+//! original: the caller's fallback is `OS.delay_usec` and a spin, and no process settings.
 
 use godot::prelude::*;
 use gs_sim_timer::{Resolution, Sleeper};
@@ -50,6 +51,36 @@ impl GSSimTimer {
     fn release_resolution(&mut self) {
         crate::calls::hit("GSSimTimer.release_resolution");
         self.resolution = None;
+    }
+
+    /// A self-paced server child's process settings, once at boot, for the caller's cvar [param mode]: 0 or less touches
+    /// nothing (the old path); 1 opts out of Windows power throttling (EcoQoS execution speed and ignored timer resolution),
+    /// holds a 1 ms timer resolution on this object (as [method request_resolution_ms]) and raises the priority class to
+    /// at least normal; 2 or more raises it to at least above normal. A class is never lowered. A no-op on every
+    /// system but Windows. Returns what was set: [code]line[/code] (one log line, e.g. "process qos 2: power throttling
+    /// off, timer 1 ms, priority normal -> above normal"), [code]mode[/code], [code]windows[/code],
+    /// [code]throttling[/code], [code]resolution[/code], [code]priority[/code] (each "done", "refused" or "not asked"),
+    /// [code]resolution_ms[/code], [code]priority_before[/code] and [code]priority_after[/code] (class names, "" when unknown).
+    #[func]
+    fn apply_process_qos(&mut self, mode: i64) -> VarDictionary {
+        crate::calls::hit("GSSimTimer.apply_process_qos");
+        let (a, guard) = gs_sim_timer::qos::apply(mode);
+        if guard.is_some() {
+            self.resolution = None;
+            self.resolution = guard;
+        }
+        let class = |p: Option<gs_sim_timer::qos::Priority>| p.map_or("", |p| p.name());
+        let mut out = VarDictionary::new();
+        out.set("line", &a.line().to_variant());
+        out.set("mode", &a.mode.to_variant());
+        out.set("windows", &a.windows.to_variant());
+        out.set("throttling", &a.throttling.name().to_variant());
+        out.set("resolution", &a.resolution.name().to_variant());
+        out.set("priority", &a.priority.name().to_variant());
+        out.set("resolution_ms", &i64::from(a.resolution_ms).to_variant());
+        out.set("priority_before", &class(a.priority_before).to_variant());
+        out.set("priority_after", &class(a.priority_after).to_variant());
+        out
     }
 
     /// The resolution held in ms, 0 when none.

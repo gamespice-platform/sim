@@ -7,6 +7,8 @@
 
 use std::time::Duration;
 
+pub mod qos;
+
 /// How [`Sleeper::sleep_usec`] waits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -156,6 +158,7 @@ mod win {
     const TIMERR_NOERROR: u32 = 0;
     const PROCESS_POWER_THROTTLING: i32 = 4;
     const PROCESS_POWER_THROTTLING_CURRENT_VERSION: u32 = 1;
+    const PROCESS_POWER_THROTTLING_EXECUTION_SPEED: u32 = 0x1;
     const PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION: u32 = 0x4;
 
     #[repr(C)]
@@ -191,6 +194,8 @@ mod win {
             info: *const c_void,
             size: u32,
         ) -> i32;
+        fn GetPriorityClass(process: *mut c_void) -> u32;
+        fn SetPriorityClass(process: *mut c_void, class: u32) -> i32;
     }
 
     #[link(name = "winmm")]
@@ -262,9 +267,23 @@ mod win {
 
     /// Windows 11 may ignore a timer resolution request of a process it throttles; opt out. Older systems refuse the class, harmlessly.
     pub fn keep_timer_resolution() {
+        throttle_off(PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION);
+    }
+
+    /// Opts this process out of both power throttles: execution speed (EcoQoS: efficient cores, lower clocks) and
+    /// ignored timer resolution. False when refused (before Windows 10 1709 for speed, Windows 11 for the timer).
+    pub fn power_throttling_off() -> bool {
+        throttle_off(
+            PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+                | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        )
+    }
+
+    /// Takes control of the throttles in `mask` with their state off: the system never applies them to this process.
+    fn throttle_off(mask: u32) -> bool {
         let state = PowerThrottlingState {
             version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-            control_mask: PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+            control_mask: mask,
             state_mask: 0,
         };
         // SAFETY: the pseudo-handle of this process and a correctly sized, live struct.
@@ -274,8 +293,19 @@ mod win {
                 PROCESS_POWER_THROTTLING,
                 (&state as *const PowerThrottlingState).cast(),
                 std::mem::size_of::<PowerThrottlingState>() as u32,
-            );
+            ) != 0
         }
+    }
+
+    /// This process' priority class, 0 when the call failed.
+    pub fn priority_class() -> u32 {
+        // SAFETY: plain Win32 call on this process' pseudo-handle.
+        unsafe { GetPriorityClass(GetCurrentProcess()) }
+    }
+
+    pub fn set_priority_class(class: u32) -> bool {
+        // SAFETY: plain Win32 call on this process' pseudo-handle.
+        unsafe { SetPriorityClass(GetCurrentProcess(), class) != 0 }
     }
 }
 

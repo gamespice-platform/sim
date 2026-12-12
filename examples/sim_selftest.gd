@@ -107,6 +107,19 @@ func _test_timer() -> void:
 	_check(int(t.call(&"resolution_ms")) == (1 if raised else 0), "the held resolution reads back")
 	t.call(&"release_resolution")
 	_check(int(t.call(&"resolution_ms")) == 0, "release gives the resolution back")
+	var off: Dictionary = t.call(&"apply_process_qos", 0)
+	_check(str(off.get("line", "")).ends_with("off (old path)") and int(t.call(&"resolution_ms")) == 0,
+		"process qos mode 0 touches nothing", str(off))
+	var on: Dictionary = t.call(&"apply_process_qos", 2)
+	var on_windows := OS.get_name() == "Windows"
+	_check(bool(on.get("windows", false)) == on_windows, "process qos knows whether it is on Windows", str(on))
+	if on_windows:
+		_check(str(on.get("priority_after", "")) in ["above normal", "high", "realtime"], "process qos 2 runs at above normal or higher", str(on))
+		_check(int(t.call(&"resolution_ms")) == int(on.get("resolution_ms", -1)), "process qos holds its timer resolution on the timer", str(on))
+	else:
+		_check(str(on.get("line", "")).ends_with("nothing to set (not Windows)") and int(t.call(&"resolution_ms")) == 0,
+			"process qos is a no-op off Windows", str(on))
+	t.call(&"release_resolution")
 
 
 func _check(ok: bool, what: String, detail: String = "") -> void:
