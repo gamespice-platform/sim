@@ -601,6 +601,14 @@ fn within_leg(hip: Vec3, target: Vec3, span: f64) -> Vec3 {
     Vec3::new(target.x, y as f32, target.z)
 }
 
+/// Whether a lower's turn limit draws the legs as posed (`TurnLimit::free_legs`): the floor IK is stepping a
+/// foot off its hold (`plan` 2), or the body is off the floor and not on a wall (`airborne`). On a take-off the
+/// clip is still the stride's for a frame or two after the hold let go; a knee held back from the tuck then
+/// left the foot control, keyed on the end of the leg, most of a shin off it.
+pub fn legs_free(plan: i64, airborne: bool) -> bool {
+    plan == 2 || airborne
+}
+
 /// A limb's turn rate cap, as `GSHumanoidTurnLimit` (bones resolved by the caller).
 ///
 /// With `ease > 0` the turn is also acceleration limited: each bone's drawn rotation keeps within `rate / ease`
@@ -757,6 +765,17 @@ impl TurnLimit {
 
 #[cfg(test)]
 mod tests {
+    use super::legs_free;
+
+    #[test]
+    fn legs_free_on_step_off_or_in_the_air() {
+        assert!(legs_free(2, false));
+        assert!(legs_free(3, true));
+        assert!(legs_free(0, true));
+        assert!(!legs_free(1, false));
+        assert!(!legs_free(3, false));
+    }
+
     use super::*;
 
     /// A chain of bones: root, upper leg, lower leg, each with a local pose (rotation and offset).

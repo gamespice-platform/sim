@@ -380,7 +380,8 @@ impl GSSimLegs {
     /// 3 lets go, 0 leaves the hold; [code]args[4][/code] 1 keeps the drawn ankles out of the floor
     /// raised [code]args[9][/code] ([method on_floor]). Then [param turn] steps at the same rate
     /// (arm rate [code]args[10][/code]) and, on the floor and turned, the held feet are resettled and
-    /// lifted again. Returns [method holding] after it all.
+    /// lifted again. [code]args[11][/code] 1, when given, says the body is off the floor: its legs are
+    /// drawn as posed ([method frees_air_legs]). Returns [method holding] after it all.
     #[func]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower(
@@ -434,8 +435,10 @@ impl GSSimLegs {
         let mut turned = false;
         if let Some(turn) = turn.as_ref() {
             let mut turn = turn.clone();
-            // A foot stepping off its hold is the floor IK's: its leg is not held back from it.
-            turn.bind_mut().limit.free_legs = a[3] as i64 == 2;
+            // A foot stepping off its hold is the floor IK's, and a body off the floor (args[11] 1) draws its
+            // legs as posed: a leg held back from either leaves its foot off the end of it.
+            let airborne = a.len() > 11 && a[11] > 0.0;
+            turn.bind_mut().limit.free_legs = gs_sim_figure::legs_free(a[3] as i64, airborne);
             turn.bind_mut().step(skeleton.clone(), rate, dt, a[10]);
             turned = turn.bind().turned();
         }
@@ -544,6 +547,12 @@ impl GSSimLegs {
             &mut self.rots,
         );
         self.legs.resettle(&s, &xf(&to_world));
+    }
+
+    /// True: [method lower] reads [code]args[11][/code], the body off the floor, and draws its legs as posed.
+    #[func]
+    fn frees_air_legs(&self) -> bool {
+        true
     }
 
     #[func]
