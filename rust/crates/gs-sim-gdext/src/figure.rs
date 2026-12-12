@@ -552,6 +552,7 @@ impl GSSimLegs {
     /// True: [method lower] reads [code]args[11][/code], the body off the floor, and draws its legs as posed.
     #[func]
     fn frees_air_legs(&self) -> bool {
+        crate::calls::hit("GSSimLegs.frees_air_legs");
         true
     }
 
