@@ -14,6 +14,25 @@ pub fn any_within(points: &[Vec3], at: Vec3, radius: f64) -> bool {
         .any(|&p| f64::from((at - p).length_squared()) <= r2)
 }
 
+/// gs-loadout's pickup reach (`GSPickupField.sweep`'s table test, `GSPickup.in_range` on the values read once per
+/// tick): the ascending indices of the rows whose pickup `at` stands within, i.e. not further than `height` above or
+/// below (`absf(offset.y) > height` skips) and not further than `radius` across (`Vector2(offset.x, offset.z).length()
+/// > radius` skips). The offset and the length are `f32` as the engine computes them; height and radius are the
+/// script's `f64` columns. Clears and fills `out`, so one buffer serves every taker of a tick.
+pub fn pickups_within(pos: &[Vec3], radius: &[f64], height: &[f64], at: Vec3, out: &mut Vec<i32>) {
+    out.clear();
+    for (i, &p) in pos.iter().enumerate() {
+        let o = at - p;
+        if f64::from(o.y.abs()) > height[i] {
+            continue;
+        }
+        if f64::from((o.x * o.x + o.z * o.z).sqrt()) > radius[i] {
+            continue;
+        }
+        out.push(i as i32);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,6 +76,53 @@ mod tests {
                 f64::from(dx * dx + dy * dy + dz * dz) <= radius * radius
             });
             assert_eq!(any_within(&pts, at, radius), plain);
+        }
+    }
+
+    #[test]
+    fn pickups_within_matches_the_script_tests() {
+        let pos = [
+            v(0.0, 0.0, 0.0),
+            v(3.0, 0.0, 4.0),
+            v(0.0, 2.0, 0.0),
+            v(50.0, 0.0, 0.0),
+        ];
+        let radius = [1.0, 5.0, 1.0, 1.0];
+        let height = [1.0, 1.0, 1.0, 1.0];
+        let mut out = Vec::new();
+        pickups_within(&pos, &radius, &height, v(0.0, 0.0, 0.0), &mut out);
+        assert_eq!(out, vec![0, 1]);
+        pickups_within(&pos, &radius, &height, v(0.0, 1.5, 0.0), &mut out);
+        assert_eq!(out, vec![2]);
+    }
+
+    #[test]
+    fn pickups_within_agrees_with_the_plain_loop() {
+        let mut s: u32 = 17;
+        let mut next = || {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (s >> 8) as f32 / (1u32 << 24) as f32 * 20.0 - 10.0
+        };
+        let pos: Vec<Vec3> = (0..40).map(|_| v(next(), next() * 0.2, next())).collect();
+        let radius: Vec<f64> = (0..40).map(|_| f64::from(next().abs()) * 0.3).collect();
+        let height: Vec<f64> = (0..40).map(|_| f64::from(next().abs()) * 0.1).collect();
+        let mut out = Vec::new();
+        for _ in 0..500 {
+            let at = v(next(), next() * 0.2, next());
+            pickups_within(&pos, &radius, &height, at, &mut out);
+            let mut plain = Vec::new();
+            for i in 0..pos.len() {
+                let (dx, dy, dz) = (at.x - pos[i].x, at.y - pos[i].y, at.z - pos[i].z);
+                if f64::from(dy.abs()) > height[i] {
+                    continue;
+                }
+                let len = (dx * dx + dz * dz).sqrt();
+                if f64::from(len) > radius[i] {
+                    continue;
+                }
+                plain.push(i as i32);
+            }
+            assert_eq!(out, plain);
         }
     }
 }

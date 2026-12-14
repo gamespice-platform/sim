@@ -42,3 +42,58 @@ impl GSSimWeaponReach {
         )
     }
 }
+
+/// `GSSimPickupReach`: gs-loadout's pickup reach test (`GSPickupField.sweep`). The script hands over the tick's reach
+/// table once ([`GSSimPickupReach::set_table`]: position, radius and height per pickup), then asks per taker
+/// ([`GSSimPickupReach::within`]) for the table indices in reach, ascending; availability, tags and taking stay script.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimPickupReach {
+    pos: Vec<Vec3>,
+    radius: Vec<f64>,
+    height: Vec<f64>,
+    out: Vec<i32>,
+}
+
+#[godot_api]
+impl GSSimPickupReach {
+    /// Replaces the table. The three columns share one length (the shortest wins, so a bad call cannot read past one).
+    #[func]
+    fn set_table(
+        &mut self,
+        pos: PackedVector3Array,
+        radius: PackedFloat64Array,
+        height: PackedFloat64Array,
+    ) {
+        crate::calls::hit("GSSimPickupReach.set_table");
+        let n = pos.len().min(radius.len()).min(height.len());
+        self.pos.clear();
+        self.pos.extend(pos.as_slice().iter().take(n).map(|p| Vec3 {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+        }));
+        self.radius.clear();
+        self.radius.extend_from_slice(&radius.as_slice()[..n]);
+        self.height.clear();
+        self.height.extend_from_slice(&height.as_slice()[..n]);
+    }
+
+    /// The table indices whose pickup `at` is within reach of, ascending (declaration order).
+    #[func]
+    fn within(&mut self, at: Vector3) -> PackedInt32Array {
+        crate::calls::hit("GSSimPickupReach.within");
+        reach::pickups_within(
+            &self.pos,
+            &self.radius,
+            &self.height,
+            Vec3 {
+                x: at.x,
+                y: at.y,
+                z: at.z,
+            },
+            &mut self.out,
+        );
+        PackedInt32Array::from(self.out.as_slice())
+    }
+}
