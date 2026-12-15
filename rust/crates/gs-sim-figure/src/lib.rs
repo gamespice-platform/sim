@@ -262,6 +262,8 @@ pub struct Legs {
     /// Up to two legs, left then right; set by the caller per skeleton.
     pub floor_legs: Vec<FloorLeg>,
     saved: Vec<(i32, Quat)>,
+    /// `apply`'s root and its position as the clip left it, until `restore` puts it back.
+    saved_root_at: Option<(i32, Vec3)>,
     holds: [Option<Vec3>; 2],
     held: [Vec3; 2],
     letting: [f64; 2],
@@ -278,6 +280,7 @@ impl Default for Legs {
         Self {
             floor_legs: Vec::new(),
             saved: Vec::new(),
+            saved_root_at: None,
             holds: [None, None],
             held: [Vec3::default(); 2],
             letting: [0.0; 2],
@@ -313,18 +316,29 @@ impl Legs {
             p.set_rot(b, q);
         }
         self.saved.clear();
+        if let Some((b, at)) = self.saved_root_at.take() {
+            p.set_pos(b, at);
+        }
     }
 
-    /// Turns `root` by `twist` about `up` (skeleton space) and `hips` back by as much.
+    /// Turns `root` by `twist` about `up` (skeleton space) and `hips` back by as much. The turn
+    /// pivots at the hips, so the upper body stays over the clip's spot.
     pub fn apply<P: Pose>(&mut self, p: &mut P, root: i32, hips: i32, up: Vec3, twist: f64) {
         let r = p.rot(root);
         self.save(root, r);
         let h = p.rot(hips);
         self.save(hips, h);
+        let at = p.pose(root).origin;
+        self.saved_root_at = Some((root, at));
+        let hips_at = global_pose(p, hips).origin;
         let turn = quat_axis_angle(up.normalized(), twist as f32);
         let rp = chain_rotation(p, p.parent(root));
         let q = quat_mul(quat_mul(quat_mul(quat_inverse(rp), turn), rp), r);
         p.set_rot(root, quat_normalized(q));
+        let parent_pose = global_pose(p, p.parent(root));
+        let root_at = parent_pose.xform(at);
+        let pivoted = hips_at + quat_xform(turn, root_at - hips_at);
+        p.set_pos(root, parent_pose.affine_inverse().xform(pivoted));
         let hp = chain_rotation(p, p.parent(hips));
         let q = quat_mul(
             quat_mul(quat_mul(quat_inverse(hp), quat_inverse(turn)), hp),
@@ -909,6 +923,22 @@ mod tests {
         assert!((quat_angle_to(p.rot(0), IDENTITY_Q) - 0.5).abs() < 1e-5);
         legs.restore(&mut p);
         assert_eq!(p.rot, vec![IDENTITY_Q; 3]);
+    }
+
+    #[test]
+    fn apply_pivots_at_the_hips() {
+        // Crouched hips a hand behind the root's floor point: turned about the floor point they
+        // swung sideways (and the head with them); turned about themselves they stay put.
+        let mut p = leg();
+        p.pos[1] = Vec3::new(0.0, 0.4, 0.1);
+        let before = global_pose(&p, 1).origin;
+        let mut legs = Legs::default();
+        legs.apply(&mut p, 0, 1, UP, 1.4);
+        let after = global_pose(&p, 1).origin;
+        assert!((after - before).length() < 1e-5, "{before:?} -> {after:?}");
+        legs.restore(&mut p);
+        assert_eq!(p.rot, vec![IDENTITY_Q; 3]);
+        assert_eq!(p.pos[0], Vec3::new(0.0, 1.0, 0.0));
     }
 
     #[test]
