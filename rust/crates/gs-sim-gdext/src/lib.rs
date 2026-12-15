@@ -144,6 +144,8 @@ mod unlag;
 mod volumes;
 #[cfg(feature = "weapon")]
 mod weapon;
+#[cfg(feature = "weapon")]
+mod weapon_lanes;
 #[cfg(feature = "weapon_net")]
 mod weapon_net;
 #[cfg(feature = "weapon")]

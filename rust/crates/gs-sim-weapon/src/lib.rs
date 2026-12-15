@@ -9,6 +9,7 @@
 use gs_sim_math::{clampf, maxf, minf};
 
 pub mod bullet;
+pub mod lanes;
 pub mod reach;
 pub mod shot;
 

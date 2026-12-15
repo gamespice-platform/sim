@@ -19,6 +19,7 @@ const MODULES := {
 	&"crowd": &"GSSimCrowdGrid",
 	&"weapon": &"GSSimWeaponSpread",
 	&"weapon_idle": &"GSSimWeaponIdleBatch",
+	&"weapon_lanes": &"GSSimWeaponLanes",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
 	&"doors": &"GSSimDoorReach",
