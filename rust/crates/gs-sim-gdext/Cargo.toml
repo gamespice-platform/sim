@@ -54,13 +54,13 @@ gs-sim-navbuild = { path = "../gs-sim-navbuild", optional = true }
 gs-sim-npcai = { path = "../gs-sim-npcai", optional = true }
 gs-sim-unlag = { path = "../gs-sim-unlag", optional = true }
 gs-sim-panes = { path = "../gs-sim-panes", optional = true }
+# The park/wake pool native batches run on (pool.rs); plain std, no threads spawned on the web.
+gs-sim-pool = { path = "../gs-sim-pool" }
 
 # Native brains, aims and motors run on game worker threads (FC bot_threads): without this the
 # binding panics off the main thread. Not on the web: its builds are single-threaded.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 godot = { version = "0.5.5", features = ["experimental-threads"] }
-# The pool GSSimBotThinkMt chooses on (its threads touch no engine object).
-rayon = "1.12"
 
 [features]
 default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast", "world_hold", "panes", "rank"]

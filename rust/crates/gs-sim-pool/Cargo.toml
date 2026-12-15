@@ -1,0 +1,9 @@
+[package]
+name = "gs-sim-pool"
+description = "A small fork-join pool whose idle threads park on a condvar (no spin, no sched_yield) and whose caller works its share."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
