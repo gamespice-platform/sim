@@ -104,6 +104,15 @@ jobs:
                   name: gs_sim-${{ matrix.platform }}
                   path: addons/gs_sim/bin/${{ matrix.platform }}
                   retention-days: 7
+            - name: Package for natives-main
+              if: steps.crate.outputs.present == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+              run: bash ci/package.sh --version "0.0.0-main.g${GITHUB_SHA::12}" --platform ${{ matrix.platform }}
+            - uses: actions/upload-artifact@v4
+              if: steps.crate.outputs.present == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+              with:
+                  name: natives-${{ matrix.platform }}
+                  path: dist/
+                  retention-days: 3
 
     # The web side module (docs/web.md): the pinned nightly with rust-src (-Zbuild-std), emsdk 3.1.74, and a
     # Godot binary for godot-rust's api-custom. Built from the same crate as the desktop rows; a dlink
@@ -169,6 +178,15 @@ jobs:
                   name: gs_sim-${{ matrix.platform }}
                   path: project/addons/gs_sim/bin/${{ matrix.platform }}
                   retention-days: 7
+            - name: Package for natives-main
+              if: env.SKIP != '1' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+              run: cd project && bash ci/package.sh --version "0.0.0-main.g${GITHUB_SHA::12}" --platform ${{ matrix.platform }}
+            - uses: actions/upload-artifact@v4
+              if: env.SKIP != '1' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+              with:
+                  name: natives-${{ matrix.platform }}
+                  path: project/dist/
+                  retention-days: 3
 
     # The suites again, with the library loaded: validate above runs them with no library, so
     # only the script fallback. Here every native module is checked against its script twin
@@ -213,3 +231,26 @@ jobs:
                   GS_SIM_REQUIRE_NATIVE: '1'
                   SUITES: examples/sim_selftest examples/sim_weapon_selftest examples/snapshot_selftest examples/snapshot_batch_selftest
               run: gs-ci/scripts/check.sh project
+
+    # Main's libraries, for gs-bootstrap on a machine whose gs-sim checkout is on main: only after every job
+    # above is green, and only as a complete set (ci/publish-natives.sh says where and why there).
+    publish-natives:
+        needs: [validate, matrix-check, native, web, native-suites]
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        concurrency:
+            group: natives-main
+            cancel-in-progress: false
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+            - uses: actions/download-artifact@v4
+              with:
+                  pattern: natives-*
+                  path: ${{ runner.temp }}/parts
+            - name: Publish to refs/natives/main
+              run: bash ci/publish-natives.sh "$RUNNER_TEMP/parts" "$GITHUB_SHA"
