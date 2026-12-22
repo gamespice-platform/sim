@@ -65,7 +65,13 @@ pub struct Recall {
 
 /// `_act`'s choice between searching, listening and roaming, for a bot no goal ties down.
 pub fn choose(m: &Memory, now: f64, memory: f64) -> Kind {
-    let hold = |committed: bool| if committed { memory } else { memory.min(GLANCE) };
+    let hold = |committed: bool| {
+        if committed {
+            memory
+        } else {
+            memory.min(GLANCE)
+        }
+    };
     if m.last_seen_pos != NOWHERE && now - m.last_seen_at <= hold(m.peeking || m.chase_lost) {
         return Kind::Search;
     }
@@ -362,10 +368,7 @@ mod tests {
         let mut rng = Stream::new(3, 0);
         let near = Vec3::new(12.0, 0.0, 0.0);
         let off = Vec3::new(40.0, 0.0, 0.0);
-        assert_eq!(
-            hunt(&places, here, near, &mut rng),
-            Pick::Place(places[0])
-        );
+        assert_eq!(hunt(&places, here, near, &mut rng), Pick::Place(places[0]));
         assert_eq!(hunt(&places, here, off, &mut rng), Pick::Place(off));
         assert_eq!(rng.counter, 0);
         assert_eq!(
