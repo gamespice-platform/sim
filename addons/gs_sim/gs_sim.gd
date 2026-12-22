@@ -16,6 +16,7 @@ const MODULES := {
 	&"audio": &"GSSimAudioSteps",
 	&"ragdoll": &"GSSimRagdollPose",
 	&"killview": &"GSSimKillViewTrack",
+	&"killview_batch": &"GSSimKillViewBatch",
 	&"crowd": &"GSSimCrowdGrid",
 	&"weapon": &"GSSimWeaponSpread",
 	&"weapon_idle": &"GSSimWeaponIdleBatch",

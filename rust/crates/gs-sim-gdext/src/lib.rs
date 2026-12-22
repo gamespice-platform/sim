@@ -66,6 +66,15 @@ mod interest;
 mod interp;
 #[cfg(feature = "killview")]
 mod killview;
+#[cfg(all(
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+mod killview_batch;
 #[cfg(feature = "motor")]
 mod motor;
 #[cfg(feature = "motor")]

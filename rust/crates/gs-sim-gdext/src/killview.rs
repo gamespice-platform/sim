@@ -13,7 +13,7 @@ use gs_sim_math::{Vec3, orthonormalized, rotation_quaternion};
 /// Floats per row, as `GSKillViewRing.STRIDE`.
 const STRIDE: usize = 23;
 /// Game-defined floats per row, as `GSKillViewRing.AUX`.
-const AUX: usize = 12;
+pub(crate) const AUX: usize = 12;
 /// Floats before the aux ones.
 const HEAD: usize = STRIDE - AUX;
 
@@ -21,7 +21,7 @@ const HEAD: usize = STRIDE - AUX;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimKillViewTrack {
-    ring: Ring,
+    pub(crate) ring: Ring,
 }
 
 #[godot_api]
@@ -86,7 +86,12 @@ impl GSSimKillViewTrack {
 }
 
 /// A row's first `HEAD` floats: the time slot (0), origin, rotation, fov rounded to `f32`, cursor.
-fn row_head(basis: [Vec3; 3], origin: [f32; 3], fov: f64, cursor: [f32; 2]) -> [f32; HEAD] {
+pub(crate) fn row_head(
+    basis: [Vec3; 3],
+    origin: [f32; 3],
+    fov: f64,
+    cursor: [f32; 2],
+) -> [f32; HEAD] {
     let q = rotation_quaternion(&orthonormalized(&basis));
     [
         0.0, origin[0], origin[1], origin[2], q[0], q[1], q[2], q[3], fov as f32, cursor[0],
@@ -96,7 +101,7 @@ fn row_head(basis: [Vec3; 3], origin: [f32; 3], fov: f64, cursor: [f32; 2]) -> [
 
 /// Fixed-size ring of rows, oldest overwritten; the script `_Track`'s slots and order.
 #[derive(Default)]
-struct Ring {
+pub(crate) struct Ring {
     cap: usize,
     count: usize,
     start: usize,
@@ -115,7 +120,7 @@ impl Ring {
         }
     }
 
-    fn push(&mut self, time: f64, head: &[f32; HEAD], aux: &[f32]) {
+    pub(crate) fn push(&mut self, time: f64, head: &[f32; HEAD], aux: &[f32]) {
         if self.cap == 0 {
             *self = Self::new(1);
         }
