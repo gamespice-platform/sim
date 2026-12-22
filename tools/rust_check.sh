@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Rust checks (fmt, clippy, tests), then a release library in build/ when they pass.
-#   tools/rust_check.sh [--fmt] [--lib] [crate...]
-# --fmt formats the sources first; --lib builds the library; crates limit the tests (default: all).
+#   tools/rust_check.sh [--fmt] [--no-test] [--lib] [crate...]
+# --fmt formats the sources first; --no-test skips the tests; --lib builds the library; crates limit the tests (default: all).
 # On a build box: hv <worktree> local tools/rust_check.sh --lib. Then, here, with no build:
 #   CARGO_TARGET_DIR=$PWD/build ci/install.sh --no-build
 # The build cache stays outside the checkout, so a job brings back only the sources and build/.
@@ -28,11 +28,12 @@ if [ -z "${GS_SIM_TARGET:-}" ]; then
         [ $live = 1 ] || { echo "rust_check: pruning ${list%/*}"; rm -rf -- "${list%/*}"; }
     done
 fi
-fmt=0; lib=0; crates=()
+fmt=0; lib=0; test=1; crates=()
 for a in "$@"; do
     case $a in
         --fmt) fmt=1 ;;
         --lib) lib=1 ;;
+        --no-test) test=0 ;;
         -*) echo "rust_check: unknown option $a" >&2; exit 2 ;;
         *) crates+=(-p "$a") ;;
     esac
@@ -42,7 +43,7 @@ cd rust
 [ $fmt = 0 ] || cargo fmt
 cargo fmt --check
 cargo clippy --locked -- -D warnings
-cargo test --locked "${crates[@]}"
+[ $test = 0 ] || cargo test --locked "${crates[@]}"
 if [ $lib = 1 ]; then
     cargo build --locked --release
     out="../build/$(rustc -vV | sed -n 's/^host: //p')/release"

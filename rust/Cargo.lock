@@ -106,6 +106,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-sim-arsenal"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+ "gs-sim-weapon",
+]
+
+[[package]]
 name = "gs-sim-audio"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,11 @@
+[package]
+name = "gs-sim-arsenal"
+description = "A player's weapons whole (gs-weapon GSWeaponArsenal and its stock behaviours): slots, pools, timers and uses. Pure Rust, no engine types."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
+gs-sim-weapon = { path = "../gs-sim-weapon" }

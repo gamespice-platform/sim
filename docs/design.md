@@ -124,6 +124,7 @@ Native (Rust, GDExtension) twins of hot script code in the Gamespice family, one
 | `rust/crates/gs-sim-interest` | the interest spatial hash in the script's key packing and order, pure and tested |
 | `rust/crates/gs-sim-pvs` | the BSP leaf walk and cluster PVS rows in the script's f64 plane order, pure and tested |
 | `rust/crates/gs-sim-navjoin` | the nav mesh edge count and island union-find over plain arrays, f64 centimetre keys rounded half away from zero, pure and tested |
+| `rust/crates/gs-sim-arsenal` | a player's weapons whole, for the all-native server tick: `GSWeaponArsenal`'s slots, shelf, pools and clocks and the stock behaviours' uses, one `simulate` per player per tick; no class exposes it yet, and a weapon with a script behaviour is `Action::Script`, which its caller must run in script |
 | `rust/crates/gs-sim-weapon` | the hitscan spread tick (bloom, settle, rules factor, cone) and a use's recoil kick and pellet scatter (`shot`) over plain rows in the script's f64 order, pure and tested |
 | `rust/crates/gs-sim-players` | the player body's post-motor idle posture row and flinch check over packed rows in the script's f32/f64 order, pure and tested |
 | `rust/crates/gs-sim-events` | a tick's event rows: the controller's motor edges from packed before/after rows, pure and tested |
