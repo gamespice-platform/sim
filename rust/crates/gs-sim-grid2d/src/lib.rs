@@ -73,6 +73,7 @@ struct Entry {
     x: f32,
     y: f32,
     worth: f64,
+    radius: f64,
 }
 
 /// What `HungryBot.command_for` needs to tell its id ranges apart and score a snack. Hungario's
@@ -131,6 +132,7 @@ pub struct Grid {
     cells: Map<Vec<i64>>,
     entries: Map<Entry>,
     scratch: Vec<i64>,
+    largest_radius: f64,
 }
 
 impl Default for Grid {
@@ -147,6 +149,7 @@ impl Grid {
             cells: Map::default(),
             entries: Map::default(),
             scratch: Vec::new(),
+            largest_radius: 0.0,
         }
     }
 
@@ -188,6 +191,49 @@ impl Grid {
     pub fn clear(&mut self) {
         self.cells.clear();
         self.entries.clear();
+        self.largest_radius = 0.0;
+    }
+
+    pub fn radius_of(&self, id: i64) -> f64 {
+        self.entries.get(&id).map_or(0.0, |e| e.radius)
+    }
+
+    pub fn largest_radius(&self) -> f64 {
+        self.largest_radius
+    }
+
+    /// The most ids one cell holds.
+    pub fn largest_cell(&self) -> usize {
+        self.cells.values().map(Vec::len).max().unwrap_or(0)
+    }
+
+    /// Every id, ascending.
+    pub fn ids(&self) -> Vec<i64> {
+        let mut out: Vec<i64> = self.entries.keys().copied().collect();
+        out.sort_unstable();
+        out
+    }
+
+    /// The script's `recompute_bounds`.
+    pub fn recompute_bounds(&mut self) {
+        self.largest_radius = self.entries.values().fold(0.0, |m, e| m.max(e.radius));
+    }
+
+    /// What eating a placed id is worth; an id not placed is ignored.
+    pub fn set_worth(&mut self, id: i64, worth: f64) {
+        if let Some(entry) = self.entries.get_mut(&id) {
+            entry.worth = worth;
+        }
+    }
+
+    /// The script's `place` with its radius. A moved id keeps its worth.
+    pub fn place_sized(&mut self, id: i64, x: f32, y: f32, radius: f64) {
+        let worth = self.worth_of(id);
+        self.place(id, x, y, worth);
+        if let Some(entry) = self.entries.get_mut(&id) {
+            entry.radius = radius;
+        }
+        self.largest_radius = self.largest_radius.max(radius);
     }
 
     #[inline]
@@ -205,6 +251,7 @@ impl Grid {
                 x,
                 y,
                 worth,
+                radius: entry.radius,
             };
             if previous == key {
                 return;
@@ -218,6 +265,7 @@ impl Grid {
                     x,
                     y,
                     worth,
+                    radius: 0.0,
                 },
             );
         }
@@ -260,9 +308,43 @@ impl Grid {
                     x,
                     y,
                     worth,
+                    radius: 0.0,
                 },
             );
         }
+    }
+
+    /// The square of half-side `reach` around a centre, as the script builds its `Rect2`.
+    fn square(x: f32, y: f32, reach: f64) -> Rect {
+        let r = reach as f32;
+        Rect {
+            x: x - r,
+            y: y - r,
+            w: r * 2.0,
+            h: r * 2.0,
+        }
+    }
+
+    /// The script's `query_circle`: ids whose centre is within `radius`.
+    pub fn query_circle(&self, x: f32, y: f32, radius: f64, exclude: i64, out: &mut Vec<i64>) {
+        self.query_rect(&Self::square(x, y, radius), exclude, out);
+        let limit = radius * radius;
+        out.retain(|&id| {
+            let (ex, ey) = self.position_of(id);
+            let (dx, dy) = (ex - x, ey - y);
+            f64::from(dx * dx + dy * dy) <= limit
+        });
+    }
+
+    /// The script's `query_overlapping`: ids whose own circle touches the one asked about.
+    pub fn query_overlapping(&self, x: f32, y: f32, radius: f64, exclude: i64, out: &mut Vec<i64>) {
+        let reach = radius + self.largest_radius;
+        self.query_rect(&Self::square(x, y, reach), exclude, out);
+        out.retain(|&id| {
+            let (ex, ey) = self.position_of(id);
+            let (dx, dy) = (ex - x, ey - y);
+            f64::from((dx * dx + dy * dy).sqrt()) <= radius + self.radius_of(id)
+        });
     }
 
     /// The script's `query_rect`: ids other than `exclude` whose position is inside `rect`,

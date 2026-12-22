@@ -1,6 +1,7 @@
-//! `GSSimGrid2D`: gs-2d's `GS2DGrid` kept in step by the game, and Hungario's bot forage.
+//! `GSSimGrid2D`: gs-2d's `GS2DGrid`, and Hungario's bot forage over it.
 //!
-//! The game mirrors each `place`, `remove` and `clear` of its script grid here (with a worth per
+//! `GS2DGrid` keeps its whole state here (`place_sized` and the `ids_*` queries); the game adds
+//! a worth per id (`set_worth`). With an older gs-2d, or its native grid off, the game mirrors each `place`, `remove` and `clear` of its script grid here (with a worth per
 //! id: Hungario's mass of a pellet), or adopts a grid the script already built in one call
 //! (`adopt`, the cells' lists in order). Then `forage` is `HungryBot.command_for`'s neighbour loop
 //! in one call instead of a rect query, a `position_of` and a `mass_of` per id: the best snack
@@ -42,6 +43,84 @@ impl GSSimGrid2D {
     fn place(&mut self, id: i64, position: Vector2, worth: f64) {
         crate::calls::hit("GSSimGrid2D.place");
         self.grid.place(id, position.x, position.y, worth);
+    }
+
+    /// `GS2DGrid.place` with its radius; the grid then answers every query of the script's.
+    #[func]
+    fn place_sized(&mut self, id: i64, position: Vector2, radius: f64) {
+        crate::calls::hit("GSSimGrid2D.place_sized");
+        self.grid.place_sized(id, position.x, position.y, radius);
+    }
+
+    /// What eating a placed id is worth to `forage`.
+    #[func]
+    fn set_worth(&mut self, id: i64, worth: f64) {
+        crate::calls::hit("GSSimGrid2D.set_worth");
+        self.grid.set_worth(id, worth);
+    }
+
+    #[func]
+    fn radius_of(&self, id: i64) -> f64 {
+        crate::calls::hit("GSSimGrid2D.radius_of");
+        self.grid.radius_of(id)
+    }
+
+    /// `GS2DGrid.recompute_bounds`.
+    #[func]
+    fn recompute_bounds(&mut self) {
+        crate::calls::hit("GSSimGrid2D.recompute_bounds");
+        self.grid.recompute_bounds();
+    }
+
+    #[func]
+    fn largest_radius(&self) -> f64 {
+        crate::calls::hit("GSSimGrid2D.largest_radius");
+        self.grid.largest_radius()
+    }
+
+    #[func]
+    fn largest_cell(&self) -> i64 {
+        crate::calls::hit("GSSimGrid2D.largest_cell");
+        self.grid.largest_cell() as i64
+    }
+
+    /// `GS2DGrid.ids`.
+    #[func]
+    fn ids(&self) -> Array<i64> {
+        crate::calls::hit("GSSimGrid2D.ids");
+        self.grid.ids().into_iter().collect()
+    }
+
+    /// `GS2DGrid.query_rect` as the script's own `Array[int]`.
+    #[func]
+    fn ids_in_rect(&mut self, rect: Rect2, exclude: i64) -> Array<i64> {
+        crate::calls::hit("GSSimGrid2D.ids_in_rect");
+        let r = Rect {
+            x: rect.position.x,
+            y: rect.position.y,
+            w: rect.size.x,
+            h: rect.size.y,
+        };
+        self.grid.query_rect(&r, exclude, &mut self.query);
+        self.query.iter().copied().collect()
+    }
+
+    /// `GS2DGrid.query_circle`.
+    #[func]
+    fn ids_in_circle(&mut self, centre: Vector2, radius: f64, exclude: i64) -> Array<i64> {
+        crate::calls::hit("GSSimGrid2D.ids_in_circle");
+        self.grid
+            .query_circle(centre.x, centre.y, radius, exclude, &mut self.query);
+        self.query.iter().copied().collect()
+    }
+
+    /// `GS2DGrid.query_overlapping`.
+    #[func]
+    fn ids_overlapping(&mut self, centre: Vector2, radius: f64, exclude: i64) -> Array<i64> {
+        crate::calls::hit("GSSimGrid2D.ids_overlapping");
+        self.grid
+            .query_overlapping(centre.x, centre.y, radius, exclude, &mut self.query);
+        self.query.iter().copied().collect()
     }
 
     /// `GS2DGrid.remove`.

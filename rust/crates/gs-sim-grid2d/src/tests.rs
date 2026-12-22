@@ -155,3 +155,25 @@ fn judge_sorts_rivals_like_the_bot() {
     );
     assert_eq!(judge(&[], |_| None, 0, 1.0, 1.15, 1.25), Judged::default());
 }
+
+#[test]
+fn sized_ids_answer_centres_and_edges_apart() {
+    let mut grid = Grid::new(100.0);
+    grid.place_sized(1, 0.0, 0.0, 5.0);
+    grid.place_sized(2, 250.0, 0.0, 245.0);
+    grid.place_sized(3, 8.0, 0.0, 1.0);
+    grid.set_worth(3, 7.0);
+    grid.place_sized(3, 9.0, 0.0, 1.0);
+    let mut out = Vec::new();
+    grid.query_circle(0.0, 0.0, 10.0, 1, &mut out);
+    assert_eq!(out, [3]);
+    grid.query_overlapping(0.0, 0.0, 10.0, 1, &mut out);
+    out.sort_unstable();
+    assert_eq!(out, [2, 3]);
+    assert_eq!(grid.worth_of(3), 7.0);
+    grid.remove(2);
+    assert_eq!(grid.largest_radius(), 245.0);
+    grid.recompute_bounds();
+    assert_eq!(grid.largest_radius(), 5.0);
+    assert_eq!(grid.ids(), [1, 3]);
+}
