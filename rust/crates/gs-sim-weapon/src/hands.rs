@@ -17,6 +17,8 @@ struct Hand {
     cool_ok: bool,
     /// The arsenal changed since the row was written: nothing is answered from it.
     stale: bool,
+    /// The command stored is the one last compared ([`Hands::moved`]).
+    told: bool,
     /// Moves with every write of the row or the command.
     rev: u64,
     /// The revision and tick of the last lent spread tick.
@@ -30,6 +32,8 @@ struct Hand {
 pub struct Hands {
     pub rules: Option<Rules>,
     rows: Vec<Hand>,
+    /// What [`Hands::cooling`] was last told.
+    cooling: Option<bool>,
 }
 
 impl Hands {
@@ -119,7 +123,31 @@ impl Hands {
         hand.slot = wanted;
         hand.prev_buttons = prev;
         hand.cool_ok = cool_ok;
+        hand.told = true;
         hand.rev += 1;
+    }
+
+    /// Whether the caller takes the cooling lane; true when that is not what it said last, so no command stands.
+    pub fn cooling(&mut self, on: bool) -> bool {
+        self.cooling.replace(on) != Some(on)
+    }
+
+    /// Whether `slot`'s command must be written again to stand for `buttons` and `wanted`: another command, none yet,
+    /// one forgotten, or one whose predecessor held other buttons (the weapon tick since made it its own).
+    /// Asking settles it: the caller writes what it is told to.
+    pub fn moved(&mut self, slot: usize, buttons: i64, wanted: i64) -> bool {
+        let hand = self.at(slot);
+        !std::mem::replace(&mut hand.told, true)
+            || hand.buttons != buttons
+            || hand.slot != wanted
+            || hand.prev_buttons != hand.buttons
+    }
+
+    /// The weapon may tick with a command nobody wrote: [`Hands::moved`] is true next.
+    pub fn forget_command(&mut self, slot: usize) {
+        if let Some(hand) = self.rows.get_mut(slot) {
+            hand.told = false;
+        }
     }
 
     /// Forgets a player: the slot answers [`lanes::SCRIPT`] until its row is written again.
@@ -212,6 +240,26 @@ mod tests {
         hands.set_command(0, 1, 2, 1, true);
         hands.idled(0, 4);
         assert!(!hands.rests(0, 5, COOL), "the clock was another command's");
+    }
+
+    #[test]
+    fn a_command_stands_until_it_or_the_one_before_it_moves() {
+        let mut hands = Hands::default();
+        assert!(hands.cooling(true), "never told");
+        assert!(!hands.cooling(true));
+        assert!(hands.cooling(false));
+        assert!(hands.moved(1, 0, 0), "none written");
+        hands.set_command(1, 1, 0, 0, true);
+        assert!(hands.moved(1, 1, 0), "a fresh press");
+        hands.set_command(1, 1, 0, 1, true);
+        assert!(!hands.moved(1, 1, 0));
+        assert!(hands.moved(1, 0, 0));
+        assert!(hands.moved(1, 1, 2));
+        hands.forget_command(1);
+        assert!(hands.moved(1, 1, 0));
+        assert!(!hands.moved(1, 1, 0), "asking settled it");
+        hands.clear(1);
+        assert!(hands.moved(1, 0, 0));
     }
 
     #[test]

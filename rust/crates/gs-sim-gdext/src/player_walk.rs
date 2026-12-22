@@ -86,6 +86,9 @@ impl GSSimPlayerState {
                 hull,
                 map,
             };
+            if !gate.open {
+                self.hands.forget_command(s);
+            }
             self.gates.set_gate(s, gate);
         }
         held.is_some()

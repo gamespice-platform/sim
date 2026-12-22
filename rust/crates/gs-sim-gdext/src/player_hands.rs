@@ -7,6 +7,10 @@ use gs_sim_weapon::lanes::Rules;
 
 #[godot_api(secondary)]
 impl GSSimPlayerState {
+    /// The buttons of a player [method moved_commands] is not asked about.
+    #[constant]
+    const COMMAND_NONE: i64 = i64::MIN;
+
     /// `GSSimWeaponLanes.set_rules`, for [method run_lanes].
     #[func]
     fn set_lane_rules(
@@ -103,6 +107,28 @@ impl GSSimPlayerState {
                 .set_command(s, buttons, wanted, prev_buttons, cool_ok);
         }
         held.is_some()
+    }
+
+    /// The roster indexes of the players whose command [method write_command] must be asked for again, in order (API 12):
+    /// [param commands] holds each roster player's buttons and wanted slot, COMMAND_NONE as the buttons of one not asked
+    /// about. A player whose gate is shut is always named, as his weapon may tick with other buttons than these.
+    #[func]
+    fn moved_commands(&mut self, commands: PackedInt64Array, cooling: bool) -> PackedInt32Array {
+        crate::calls::hit("GSSimPlayerState.moved_commands");
+        let all = self.hands.cooling(cooling);
+        let (commands, _) = commands.as_slice().as_chunks::<2>();
+        let roster = self.states.roster();
+        let mut out = Vec::new();
+        for (row, (&slot, &[buttons, wanted])) in roster.iter().zip(commands).enumerate() {
+            if buttons == Self::COMMAND_NONE {
+                continue;
+            }
+            let moved = self.hands.moved(slot, buttons, wanted);
+            if all || moved || !self.gates.gate(slot).open {
+                out.push(row as i32);
+            }
+        }
+        PackedInt32Array::from(out)
     }
 
     /// Each roster player's weapon lane on [param tick], as `GSSimWeaponLanes.lane` says it: 1 idle, 2 cooling (the
