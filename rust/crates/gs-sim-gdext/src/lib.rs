@@ -136,6 +136,8 @@ mod killview_batch;
 mod living;
 #[cfg(feature = "pvs")]
 mod map_vis;
+#[cfg(feature = "present")]
+mod mesh_cut;
 #[cfg(feature = "motor")]
 mod motor;
 #[cfg(feature = "motor")]
@@ -329,6 +331,8 @@ mod threat;
 mod tier;
 #[cfg(feature = "timer")]
 mod timer;
+#[cfg(feature = "present")]
+mod toy_knocks;
 #[cfg(feature = "trace")]
 mod trace_mirror;
 #[cfg(feature = "unlag")]

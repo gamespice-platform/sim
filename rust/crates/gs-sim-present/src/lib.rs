@@ -7,10 +7,12 @@
 //! The one thing that is not arithmetic is the occluder ray, asked only of a body [`OCCLUSION_CANDIDATE`] names;
 //! [`occlusion`] keeps its answers.
 
+pub mod cut;
 pub mod drops;
 pub mod effects;
 pub mod flash;
 pub mod gate;
+pub mod knocks;
 pub mod nametag;
 pub mod occlusion;
 pub mod pose;

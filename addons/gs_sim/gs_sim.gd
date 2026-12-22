@@ -81,6 +81,8 @@ const MODULES := {
 	&"tracers": &"GSSimTracers",
 	&"knife_trail": &"GSSimKnifeTrail",
 	&"worn_trail": &"GSSimWornTrail",
+	&"mesh_cut": &"GSSimMeshCut",
+	&"toy_knocks": &"GSSimToyKnocks",
 	&"flights": &"GSSimFlights",
 	&"view_roster": &"GSSimViewRoster",
 	&"drop_rows": &"GSSimDropRows",
