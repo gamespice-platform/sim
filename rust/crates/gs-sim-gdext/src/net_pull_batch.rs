@@ -4,6 +4,7 @@
 //! weapon wire table a game hands it with `set_wire_ids`. `pull_apply` also writes the answers onto the players'
 //! net objects, so a server's whole pull is one call with no per-field script. `track` and `pull_resident` keep each
 //! player's weapon row, wire widths and last written fields here, so a tick hands over his movement alone.
+//! `write_rest` and `write_aims` do the rest of the pull (vitals, flags, points, the identity's relevance and aim).
 
 use std::collections::HashMap;
 
@@ -14,6 +15,7 @@ use gs_sim_motor::net_pull_batch::{
     RESIDENT_COLUMNS, Resident, WEAPON_STRIDE, applied, players, pull_all,
 };
 use gs_sim_motor::weapon_net::weapon_code;
+use gs_sim_snapshot::net_rest::{aim_direction, challenge_value_wire, challenge_wire, health_wire};
 
 /// Every carrier's replicated movement and weapon integers in one call.
 #[derive(GodotClass)]
@@ -25,6 +27,10 @@ pub struct GSSimFpsNetPullBatch {
     /// Tracked players by handle; an untracked handle is reused.
     rows: Vec<Option<Tracked>>,
     free: Vec<usize>,
+    /// [`REST`] as names, made on the first [method write_rest].
+    rest: Vec<StringName>,
+    always_relevant: StringName,
+    interest_aim: StringName,
 }
 
 /// One tracked player: his net object and what is kept for it between ticks.
@@ -32,10 +38,39 @@ struct Tracked {
     net: Gd<Object>,
     id: StringName,
     row: Resident,
+    /// The net's identity where this peer has the say over it ([method write_rest]).
+    identity: Option<Gd<Object>>,
+    /// The `interest_aim` last written on it.
+    aim: Option<[f32; 3]>,
 }
 
 /// Values in [method write_weapon]'s row: the weapon row, then `[fitted, reloading, switching]`.
 const WEAPON_WRITE: usize = WEAPON_STRIDE + 3;
+
+/// `GSCombatNetSync.HEALTH_BITS`.
+const HEALTH_BITS: u32 = 11;
+
+/// The net object's properties [method write_rest] writes, in its row's order.
+const REST: [&str; 13] = [
+    "net_blind",
+    "net_challenge",
+    "net_challenge_value",
+    "net_app_points_on",
+    "net_app_points",
+    "net_beacon",
+    "net_flashlight",
+    "net_protected",
+    "net_invulnerable",
+    "net_health",
+    "net_armour",
+    "net_alive",
+    "net_exact",
+];
+/// [`REST`]'s index of the beacon, which also decides the identity's relevance.
+const REST_BEACON: usize = 5;
+/// [`REST`]'s index of the owner's exact copy: the row's value there says whether the server owns the player.
+const REST_EXACT: usize = 12;
+const REST_STRIDE: usize = REST.len();
 
 /// The net object's properties [method pull_apply] writes, in [`GSSimFpsNetPullBatch::write`]'s order.
 const FIELDS: [&str; 19] = [
@@ -222,6 +257,8 @@ impl GSSimFpsNetPullBatch {
             net,
             id: StringName::default(),
             row: Resident::new(weapon_code(true, None)),
+            identity: None,
+            aim: None,
         });
         match self.free.pop() {
             Some(h) => {
@@ -284,6 +321,101 @@ impl GSSimFpsNetPullBatch {
         };
         t.row.wire.copy_from_slice(w);
         true
+    }
+
+    /// Values in [method write_rest]'s row.
+    #[func]
+    fn rest_stride(&self) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.rest_stride");
+        REST_STRIDE as i64
+    }
+
+    /// Writes what the pull takes from [param handle]'s player besides movement and weapon onto his net, as
+    /// `FcPlayerNet._pull_rest` does: [param row] is `[blinded, challenge, challenge_value, app_points_on,
+    /// app_points, beacon, flashlight, protected_view, invulnerable_view, health, armour, alive, server_owned]`
+    /// (booleans 0 or 1). A server-owned player's `net_exact` is emptied; anyone else's is the caller's. The beacon
+    /// also becomes `always_relevant` on [param identity], the net's identity where this peer is its authority (else
+    /// null), which [method write_aims] then keeps aimed. For the caller to repeat when a value changed, or when
+    /// something else wrote these fields. False, writing nothing, for a handle not tracked or a row of another length.
+    #[func]
+    fn write_rest(
+        &mut self,
+        handle: i64,
+        row: PackedFloat64Array,
+        identity: Option<Gd<Object>>,
+    ) -> bool {
+        crate::calls::hit("GSSimFpsNetPullBatch.write_rest");
+        if self.rest.is_empty() {
+            self.rest = REST.iter().map(|f| StringName::from(*f)).collect();
+            self.always_relevant = StringName::from("always_relevant");
+            self.interest_aim = StringName::from("interest_aim");
+        }
+        let v = row.as_slice();
+        let Some(t) = usize::try_from(handle)
+            .ok()
+            .and_then(|h| self.rows.get_mut(h)?.as_mut())
+            .filter(|_| v.len() == REST_STRIDE)
+        else {
+            return false;
+        };
+        for (k, name) in self.rest.iter().enumerate() {
+            let value = match k {
+                1 => challenge_wire(v[k] as i64).to_variant(),
+                2 => challenge_value_wire(v[k] as i64).to_variant(),
+                4 => (v[k] as i64).to_variant(),
+                9 | 10 => health_wire(v[k], HEALTH_BITS).to_variant(),
+                REST_EXACT if v[k] == 0.0 => continue,
+                REST_EXACT => PackedFloat32Array::new().to_variant(),
+                _ => (v[k] != 0.0).to_variant(),
+            };
+            t.net.set(name, &value);
+        }
+        t.identity = identity;
+        t.aim = None;
+        if let Some(on) = t.identity.as_mut() {
+            on.set(&self.always_relevant, &(v[REST_BEACON] != 0.0).to_variant());
+        }
+        true
+    }
+
+    /// Sets `interest_aim` on the identities [method write_rest] was given, where it changed: [param angles] is each
+    /// of [param handles]' `[yaw, pitch]` in degrees, the answer `GSWeaponCommand.aim_direction`'s. Returns how many
+    /// it set; on a row that does not fit it sets none, reports an error and returns -1.
+    #[func]
+    fn write_aims(&mut self, handles: PackedInt64Array, angles: PackedFloat64Array) -> i64 {
+        crate::calls::hit("GSSimFpsNetPullBatch.write_aims");
+        let (hs, a) = (handles.as_slice(), angles.as_slice());
+        if a.len() != hs.len() * 2 {
+            godot_error!(
+                "GSSimFpsNetPullBatch.write_aims: {} angles for {} players",
+                a.len(),
+                hs.len()
+            );
+            return -1;
+        }
+        let mut set = 0;
+        for (h, at) in hs.iter().zip(a.as_chunks::<2>().0) {
+            let Some(t) = usize::try_from(*h)
+                .ok()
+                .and_then(|h| self.rows.get_mut(h)?.as_mut())
+            else {
+                continue;
+            };
+            let Some(on) = t.identity.as_mut().filter(|i| i.is_instance_valid()) else {
+                continue;
+            };
+            let aim = aim_direction(at[0], at[1]);
+            if t.aim.map(|w| w.map(f32::to_bits)) == Some(aim.map(f32::to_bits)) {
+                continue;
+            }
+            on.set(
+                &self.interest_aim,
+                &Vector3::new(aim[0], aim[1], aim[2]).to_variant(),
+            );
+            t.aim = Some(aim);
+            set += 1;
+        }
+        set
     }
 
     /// [method pull_apply] for the tracked players of [param handles]: [param moves] is [param columns] state columns

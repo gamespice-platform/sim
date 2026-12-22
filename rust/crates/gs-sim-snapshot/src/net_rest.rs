@@ -98,9 +98,41 @@ pub fn challenge_value_wire(value: i64) -> i64 {
     value.clamp(0, 65535)
 }
 
+/// `GSWeaponCommand.aim_direction` from its yaw and pitch in degrees: the angles and products in f64, each
+/// component rounded to f32, then `Vector3.normalized` in f32.
+pub fn aim_direction(yaw: f64, pitch: f64) -> [f32; 3] {
+    let (yaw, pitch) = (
+        yaw * (std::f64::consts::PI / 180.0),
+        pitch * (std::f64::consts::PI / 180.0),
+    );
+    let flat = pitch.cos();
+    let v = [
+        (-yaw.sin() * flat) as f32,
+        pitch.sin() as f32,
+        (-yaw.cos() * flat) as f32,
+    ];
+    let squared = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+    if squared == 0.0 {
+        return [0.0; 3];
+    }
+    let length = squared.sqrt();
+    v.map(|c| c / length)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aim_is_minus_z_forward_and_unit_long() {
+        assert_eq!(aim_direction(0.0, 0.0), [-0.0, 0.0, -1.0]);
+        let left = aim_direction(90.0, 0.0);
+        assert!(left[0] == -1.0 && left[2].abs() < 1e-6);
+        let up = aim_direction(-37.0, 89.0);
+        assert!(up[1] > 0.999 && up[0] > 0.0);
+        let l = up.iter().map(|c| c * c).sum::<f32>().sqrt();
+        assert!((l - 1.0).abs() < 1e-6);
+    }
 
     #[test]
     fn exact_row_rounds_each_column_once_in_the_script_order() {
