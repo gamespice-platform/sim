@@ -78,8 +78,9 @@ impl GSSimServerTick {
     /// 10: `walk_span`, a run of settled players' turns taken in one call (builds with the weapon kernels).
     /// 11: `walk_turns`, the same run through players quiet in all but the weapon.
     /// 12: `walk_rows`, the same run from the players' own rows (`GSSimPlayerState.run_walk`), no ask per player.
+    /// 13: `walk_rows` queues the lent spreads of the settled turns it takes, when `run_walk` was told to.
     #[constant]
-    const API: i64 = 12;
+    const API: i64 = 13;
     /// Floats per row of [`Self::pre_states`]'s input (`gs_sim_players::pre::HEAD`).
     #[constant]
     const PRE_STATES_IN: i64 = pre::HEAD as i64;

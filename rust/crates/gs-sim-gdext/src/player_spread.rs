@@ -59,10 +59,59 @@ impl GSSimPlayerState {
     #[func]
     fn run_spreads(&mut self, slots: PackedInt64Array, tick: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimPlayerState.run_spreads");
+        self.spreads(slots.as_slice(), tick)
+    }
+
+    /// [method run_spreads] for the players `GSSimServerTick.walk_rows` queued ([constant WALK_SPREADS]); none wait
+    /// after it. Returns the declined slots.
+    #[func]
+    fn run_due_spreads(&mut self, tick: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimPlayerState.run_due_spreads");
+        let slots = self.due.take();
+        self.spreads(&slots, tick)
+    }
+
+    /// Takes player slot's queued spread back, for a caller that walks its turn after all; whether it was queued.
+    #[func]
+    fn withdraw_spread(&mut self, slot: i64) -> bool {
+        crate::calls::hit("GSSimPlayerState.withdraw_spread");
+        usize::try_from(slot).is_ok_and(|s| self.due.withdraw(s))
+    }
+
+    /// Ends loan [param serial] and writes the state back into [param state]. Returns what the lent ticks showed:
+    /// `[cone of the last tick that computed one (-1: none did), 1 when a rest tick came after it, the
+    /// ticks run while it was lent (API 5)]`, or empty (and [param state] untouched) when that loan is not held.
+    #[func]
+    fn take_spread(
+        &mut self,
+        slot: i64,
+        serial: i64,
+        twin: Gd<GSSimWeaponSpread>,
+        mut state: VarDictionary,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimPlayerState.take_spread");
+        let loan = usize::try_from(slot)
+            .ok()
+            .and_then(|s| self.loans.take(s, serial));
+        let Some(loan) = loan else {
+            return PackedFloat64Array::new();
+        };
+        twin.bind().write_all(&loan.state, &mut state);
+        PackedFloat64Array::from(&[
+            loan.shown.unwrap_or(-1.0),
+            if loan.rested { 1.0 } else { 0.0 },
+            loan.ran as f64,
+        ])
+    }
+}
+
+impl GSSimPlayerState {
+    /// One idle tick of each of `slots`, as [`Self::run_spreads`] numbers them; the entries that could not run.
+    fn spreads(&mut self, slots: &[i64], tick: i64) -> PackedInt64Array {
         let mut declined = PackedInt64Array::new();
         let motor = self.motor.as_ref().map(|m| m.bind());
         let mut row = [0.0; POSTURE];
-        for &entry in slots.as_slice() {
+        for &entry in slots {
             let sprinting = entry < 0;
             let slot = (if sprinting { !entry } else { entry }) as usize;
             let ran = motor
@@ -98,31 +147,5 @@ impl GSSimPlayerState {
             }
         }
         declined
-    }
-
-    /// Ends loan [param serial] and writes the state back into [param state]. Returns what the lent ticks showed:
-    /// `[cone of the last tick that computed one (-1: none did), 1 when a rest tick came after it, the
-    /// ticks run while it was lent (API 5)]`, or empty (and [param state] untouched) when that loan is not held.
-    #[func]
-    fn take_spread(
-        &mut self,
-        slot: i64,
-        serial: i64,
-        twin: Gd<GSSimWeaponSpread>,
-        mut state: VarDictionary,
-    ) -> PackedFloat64Array {
-        crate::calls::hit("GSSimPlayerState.take_spread");
-        let loan = usize::try_from(slot)
-            .ok()
-            .and_then(|s| self.loans.take(s, serial));
-        let Some(loan) = loan else {
-            return PackedFloat64Array::new();
-        };
-        twin.bind().write_all(&loan.state, &mut state);
-        PackedFloat64Array::from(&[
-            loan.shown.unwrap_or(-1.0),
-            if loan.rested { 1.0 } else { 0.0 },
-            loan.ran as f64,
-        ])
     }
 }

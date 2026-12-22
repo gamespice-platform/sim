@@ -12,6 +12,7 @@
 //! the speed is the f32 `Vector2(x, z).length()` the script computes.
 
 pub mod activity;
+pub mod due;
 pub mod hull_grid;
 pub mod post_head;
 pub mod pre;

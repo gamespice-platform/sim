@@ -56,6 +56,11 @@ impl Asks {
         });
     }
 
+    /// Whether ask `ask` was pushed as settled.
+    pub fn settled(&self, ask: usize) -> bool {
+        self.rows.get(ask).is_some_and(|row| row.settled)
+    }
+
     /// Walks the asks from `first` on, at most `count`, for as long as each one's answer still holds: `now` gives
     /// where the player's motor left it, told whether the ask was settled (`None`: dead, no motor run, or its spread
     /// not lent as this walk needs it). `take` gets each one's ask and feet. Answers how many held; the one after them takes its ordinary turn.
@@ -91,6 +96,7 @@ mod tests {
             asks.push(Some(slot), settled, &[2.0, 1.0, x, 0.0, -x]);
         }
         asks.push(None, true, &[2.0, 1.0, 0.0, 0.0, 0.0]);
+        assert!(asks.settled(2) && !asks.settled(3) && !asks.settled(6));
         // Slot 1's ask is quiet only: a walk of settled turns stops there.
         let quiet = |slot: usize| (slot < 100).then_some([slot as f64, 0.0, -(slot as f64)]);
         let still = quiet;

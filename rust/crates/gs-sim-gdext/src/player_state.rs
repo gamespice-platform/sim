@@ -28,6 +28,9 @@ pub struct GSSimPlayerState {
     /// The last [`Self::run_turns`] or [`Self::run_settled`]'s asks, for `GSSimServerTick.walk_span`.
     #[cfg(feature = "weapon")]
     pub(crate) asks: gs_sim_players::settled::Asks,
+    /// The settled players whose spread waits for [`Self::run_due_spreads`].
+    #[cfg(feature = "weapon")]
+    pub(crate) due: gs_sim_players::due::Due,
     /// The players' gates, the rules and the last [`Self::run_walk`]'s tick (`player_walk.rs`).
     #[cfg(all(feature = "weapon", feature = "volumes"))]
     pub(crate) gates: gs_sim_players::walk::Gates,
@@ -76,8 +79,10 @@ impl GSSimPlayerState {
     /// 9: the walk's own rows (`write_gate`, `write_guard`, `write_cool`, `set_walk_rules`, `run_walk`, `walk_lanes`), and
     /// weapon rows that say themselves when they are out of date (`lane_stale`, `stale_lanes`).
     /// 10: a reload's rounds (`write_feed`, `finish_reload`).
+    /// 11: the lent spreads of the players `GSSimServerTick.walk_rows` took (`WALK_SPREADS`, `run_due_spreads`,
+    /// `withdraw_spread`).
     #[constant]
-    const API: i64 = 10;
+    const API: i64 = 11;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -138,6 +143,7 @@ impl GSSimPlayerState {
             self.hands.clear(slot);
             self.feeds.clear(slot);
             self.loans.clear(slot);
+            self.due.withdraw(slot);
         }
         #[cfg(all(feature = "weapon", feature = "volumes"))]
         self.gates.clear(slot);

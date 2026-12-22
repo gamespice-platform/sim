@@ -36,6 +36,10 @@ impl GSSimPlayerState {
     const WALK_QUIETS: i64 = 2;
     #[constant]
     const WALK_COOLING: i64 = 4;
+    /// `GSSimServerTick.walk_rows` queues the lent spread of each settled turn it takes for [method run_due_spreads],
+    /// but for a player holding sprint (API 11).
+    #[constant]
+    const WALK_SPREADS: i64 = 8;
 
     /// For [method run_walk]: the metres a turn may move and stay quiet, the metres above the fall-out height its feet
     /// must end, the light's button, and how far under and over a map volume counts as near it.
@@ -120,6 +124,7 @@ impl GSSimPlayerState {
             map,
             bottom,
         };
+        self.due.begin(how & Self::WALK_SPREADS != 0);
         let volumes = volumes.as_ref().map(|v| v.bind());
         let mut asks = std::mem::take(&mut self.asks);
         asks.clear();
