@@ -62,6 +62,11 @@ impl Loans {
         self.rows.get_mut(slot)?.as_mut()
     }
 
+    /// Whether `slot`'s state is lent.
+    pub fn held(&self, slot: usize) -> bool {
+        self.rows.get(slot).is_some_and(Option::is_some)
+    }
+
     /// Ends loan `serial` of `slot`; `None` when it is not the one held.
     pub fn take(&mut self, slot: usize, serial: i64) -> Option<Loan> {
         self.rows
@@ -130,9 +135,11 @@ mod tests {
         let mut loans = Loans::default();
         let first = loans.lend(2, loan());
         let second = loans.lend(2, loan());
+        assert!(loans.held(2) && !loans.held(1) && !loans.held(9));
         assert_eq!(loans.take(2, first), None);
         assert_eq!(loans.take(2, second).map(|l| l.serial), Some(second));
         assert_eq!(loans.take(2, second), None);
+        assert!(!loans.held(2));
         let third = loans.lend(0, loan());
         loans.clear(0);
         assert_eq!(loans.take(0, third), None);

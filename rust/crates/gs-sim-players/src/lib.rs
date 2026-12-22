@@ -15,6 +15,7 @@ pub mod activity;
 pub mod hull_grid;
 pub mod post_head;
 pub mod pre;
+pub mod settled;
 pub mod state;
 pub mod table;
 pub mod vitals;
