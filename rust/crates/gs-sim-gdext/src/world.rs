@@ -25,7 +25,7 @@ use crate::trace_mirror::GSSimTraceMirror;
 use crate::world_read as read;
 
 /// The motor's rows as the world asks for them: only of a player whose body ran this tick.
-struct Bodies<'a>(GdRef<'a, GSSimMotorBatch>);
+pub(crate) struct Bodies<'a>(pub(crate) GdRef<'a, GSSimMotorBatch>);
 
 impl Site for Bodies<'_> {
     fn cols(&self, slot: usize) -> Option<&[f64]> {
@@ -38,7 +38,7 @@ impl Site for Bodies<'_> {
     }
 }
 
-fn flag(on: bool) -> f64 {
+pub(crate) fn flag(on: bool) -> f64 {
     f64::from(on)
 }
 
@@ -46,7 +46,7 @@ fn index(i: Option<usize>) -> f64 {
     i.map_or(-1.0, |i| i as f64)
 }
 
-fn named(code: f64) -> Option<usize> {
+pub(crate) fn named(code: f64) -> Option<usize> {
     (code >= 0.0).then_some(code as usize)
 }
 
@@ -68,13 +68,13 @@ fn event_row(e: &Event) -> [f64; 4] {
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
 pub struct GSSimWorld {
-    world: World,
-    rings: Rings,
-    walls: MirrorWalls,
-    state: Option<Gd<GSSimPlayerState>>,
+    pub(crate) world: World,
+    pub(crate) rings: Rings,
+    pub(crate) walls: MirrorWalls,
+    pub(crate) state: Option<Gd<GSSimPlayerState>>,
     /// Weapon events of calls between two ticks, told with the next [method turns].
     asides: Vec<(usize, Event)>,
-    tick: i64,
+    pub(crate) tick: i64,
 }
 
 #[godot_api]
@@ -184,7 +184,7 @@ fn refused_code(r: gs_sim_damage::Refused) -> u8 {
 impl GSSimWorld {
     /// The API level: callers check it and say loudly what is missing.
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
     /// Values per row of [method set_orders].
     #[constant]
     const ORDER_STRIDE: i64 = 10;
@@ -200,6 +200,18 @@ impl GSSimWorld {
     /// Values per row of [method marks].
     #[constant]
     const MARK_STRIDE: i64 = EVENT_STRIDE as i64 + 1;
+    /// Values per row of [method flown].
+    #[constant]
+    const FLOWN_STRIDE: i64 = 13;
+    /// Values per row of [method flying].
+    #[constant]
+    const FLYING_STRIDE: i64 = 12;
+    /// Values per row of [method picked].
+    #[constant]
+    const PICKED_STRIDE: i64 = 5;
+    /// Values per row of [method stomped].
+    #[constant]
+    const STOMPED_STRIDE: i64 = 7;
 
     /// The players this world runs. False when [param state] has no motor to read their bodies from.
     #[func]
@@ -521,6 +533,10 @@ impl GSSimWorld {
         combat.hurts.clear();
         combat.marks.clear();
         combat.refused.clear();
+        let systems = &mut self.world.systems;
+        systems.projectiles.flown.clear();
+        systems.pickups.picked.clear();
+        systems.stomped.clear();
         let Some(mut state) = self.state.clone() else {
             return owed;
         };

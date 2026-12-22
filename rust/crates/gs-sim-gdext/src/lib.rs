@@ -358,6 +358,8 @@ mod world_hold;
 mod world_read;
 #[cfg(feature = "world_hold")]
 mod world_settled;
+#[cfg(feature = "world")]
+mod world_systems;
 #[cfg(feature = "zombie")]
 mod zombie;
 

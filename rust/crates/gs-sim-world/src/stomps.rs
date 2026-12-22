@@ -65,6 +65,10 @@ impl Stomps {
         self.last.remove(&id);
     }
 
+    pub fn clear_waits(&mut self) {
+        self.last.clear();
+    }
+
     /// Resolves `falls` (player, speed) in order.
     pub(crate) fn step(
         &mut self,
