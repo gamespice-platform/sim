@@ -8,8 +8,10 @@
 //! (`FcPlayer.present_lod_coded` for all bodies): the script gets back only the rows to present and the held-gun
 //! and figure-range bits that changed.
 
+use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3 as V3;
+use gs_sim_present::occlusion::Occlusion;
 use gs_sim_present::{Config, OCCLUSION_CANDIDATE, Plane as P, Scheduler, Thinning, classify};
 
 /// The judgement of one frame, with its buffers kept between frames.
@@ -22,6 +24,10 @@ pub struct GSSimPresentLod {
     sched: Scheduler,
     hidden: Vec<i32>,
     ids: Vec<i64>,
+    /// Per body of the last `classify_nodes`: whether it stands in the tree.
+    inside: Vec<bool>,
+    occlusion: Occlusion,
+    ray: Option<Gd<PhysicsRayQueryParameters3D>>,
 }
 
 fn v3(v: Vector3) -> V3 {
@@ -67,6 +73,7 @@ impl GSSimPresentLod {
         crate::calls::hit("GSSimPresentLod.classify_nodes");
         self.flat.clear();
         self.ids.clear();
+        self.inside.clear();
         let camera = StringName::from("camera");
         for v in bodies.iter_shared() {
             match v.try_to::<Gd<Node3D>>() {
@@ -74,12 +81,14 @@ impl GSSimPresentLod {
                     let p = body.get_global_position();
                     self.flat.extend_from_slice(&[p.x, p.y, p.z]);
                     let own = !body.get(&camera).is_nil();
+                    self.inside.push(body.is_inside_tree());
                     self.ids
                         .push(if own { 0 } else { body.instance_id().to_i64() });
                 }
                 Err(_) => {
                     self.flat.extend_from_slice(&[0.0, 0.0, 0.0]);
                     self.ids.push(0);
+                    self.inside.push(false);
                 }
             }
         }
@@ -156,6 +165,50 @@ impl GSSimPresentLod {
             .filter(|(_, c)| *c & OCCLUSION_CANDIDATE != 0)
             .map(|(i, _)| i as i32)
             .collect()
+    }
+
+    /// The bodies of the last [method classify_nodes] the solid world hides, as ascending indices for [method schedule]:
+    /// `FcPlayer._behind_world` for each body marked for the occluder ray, with its rays cast in [param space] against
+    /// [param mask] from [param eye] and its answer kept here for [param recheck_msec] from [param now_msec]
+    /// (`Time.get_ticks_msec()`). With a mask of 0 nothing is hidden.
+    #[func]
+    fn hidden_behind(
+        &mut self,
+        space: Gd<PhysicsDirectSpaceState3D>,
+        eye: Vector3,
+        mask: u32,
+        now_msec: i64,
+        recheck_msec: i64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.hidden_behind");
+        let mut out = PackedInt32Array::new();
+        if self.ids.len() != self.codes.len() {
+            return out;
+        }
+        let mut space = space;
+        let ray = self
+            .ray
+            .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd);
+        ray.set_from(eye);
+        ray.set_collision_mask(mask);
+        for (i, code) in self.codes.iter().enumerate() {
+            let id = self.ids[i];
+            if code & OCCLUSION_CANDIDATE == 0 || id == 0 {
+                continue;
+            }
+            let feet = V3::new(self.flat[i * 3], self.flat[i * 3 + 1], self.flat[i * 3 + 2]);
+            let clear = (mask != 0 && self.inside[i]).then_some(|to: V3| {
+                ray.set_to(Vector3::new(to.x, to.y, to.z));
+                space.intersect_ray(&*ray).is_empty()
+            });
+            if self
+                .occlusion
+                .hidden(id, now_msec, recheck_msec, feet, clear)
+            {
+                out.push(i as i32);
+            }
+        }
+        out
     }
 
     /// One frame of thinning over the codes of the last [method classify]: [param ids] one per body (instance id,

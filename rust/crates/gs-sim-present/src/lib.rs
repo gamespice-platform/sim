@@ -4,10 +4,11 @@
 //! sight (the camera's six frustum planes against a sphere round the chest, else the cone round the view axis),
 //! and which distance tier is it in. [`classify`] answers all of that from packed positions, in the script's
 //! order and precision: engine `Vector3` math in `f32`, the thresholds and `sqrt` in `f64`, as GDScript floats are.
-//! What stays in the script is the one thing that is not arithmetic: the occluder ray, asked only of a body
-//! [`OCCLUSION_CANDIDATE`] names.
+//! The one thing that is not arithmetic is the occluder ray, asked only of a body [`OCCLUSION_CANDIDATE`] names;
+//! [`occlusion`] keeps its answers.
 
 pub mod gate;
+pub mod occlusion;
 pub mod pose;
 pub mod render;
 

@@ -46,6 +46,8 @@ mod events;
 mod figure;
 #[cfg(feature = "figure")]
 mod figure_batch;
+#[cfg(feature = "figure")]
+mod figure_ticks;
 #[cfg(feature = "trace")]
 mod flat_trace;
 #[cfg(feature = "grid2d")]
