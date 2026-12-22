@@ -3,6 +3,8 @@
 
 use std::cmp::Ordering;
 
+pub mod stat_tally;
+
 /// One record's sort fields.
 pub struct Row<'a> {
     pub score: i64,

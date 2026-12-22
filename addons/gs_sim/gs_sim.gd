@@ -75,6 +75,7 @@ const MODULES := {
 	&"unlag": &"GSSimUnlagRing",
 	&"events": &"GSSimTickEvents",
 	&"shots": &"GSSimShots",
+	&"stat_tally": &"GSSimStatTally",
 	&"shot_tally": &"GSSimShotTally",
 	&"trace_mirror": &"GSSimTraceMirror",
 	&"bot_coast": &"GSSimBotCoast",

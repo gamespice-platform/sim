@@ -233,6 +233,8 @@ mod snapshot_batch;
 mod snapshot_hold;
 #[cfg(feature = "spawn")]
 mod spawn;
+#[cfg(feature = "rank")]
+mod stat_tally;
 #[cfg(feature = "snapshot_batch")]
 mod state_mirror;
 #[cfg(feature = "audio")]
