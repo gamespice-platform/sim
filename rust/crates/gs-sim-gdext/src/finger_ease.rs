@@ -74,7 +74,7 @@ impl GSSimFingerEase {
     /// the clip with instance id [param animation]. Returns the support grip moved with the gun hand
     /// ([param grip] as it was if the hand did not turn), and in `w` 1.0 if the gun arm was turned.
     #[func]
-    fn ease(
+    pub(crate) fn ease(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         drawn: bool,

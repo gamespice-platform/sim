@@ -15,12 +15,12 @@ use gs_sim_figure::{
 };
 use gs_sim_math::{Quat, Vec3, Xform};
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
 /// Quaternions packed four floats each (x, y, z, w), as the script hands them in.
-fn quats(v: &PackedFloat32Array) -> Vec<Quat> {
+pub(crate) fn quats(v: &PackedFloat32Array) -> Vec<Quat> {
     v.as_slice().as_chunks::<4>().0.to_vec()
 }
 

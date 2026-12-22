@@ -88,6 +88,8 @@ mod figure_batch;
 #[cfg(feature = "figure")]
 mod figure_mind;
 #[cfg(feature = "figure")]
+mod figure_overlay;
+#[cfg(feature = "figure")]
 mod figure_steps;
 #[cfg(feature = "figure")]
 mod figure_ticks;
@@ -293,6 +295,8 @@ mod spawn;
 mod stat_tally;
 #[cfg(feature = "snapshot_batch")]
 mod state_mirror;
+#[cfg(feature = "figure")]
+mod support_hand;
 #[cfg(feature = "audio")]
 mod synth;
 #[cfg(feature = "zombie")]

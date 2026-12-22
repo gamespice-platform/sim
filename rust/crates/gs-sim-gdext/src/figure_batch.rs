@@ -3,7 +3,8 @@
 //! gs-player-char's `GSHumanoidFigure.animate_all` runs each figure's script up to a native call,
 //! queues that call's arguments here, and makes the whole queue one call: [method mind] for what each
 //! figure decides first (`GSSimFigureMind.step`), [method restore] for the
-//! `GSSimLegs.restore_with` calls, [method upper] for the `GSSimFigurePose.upper` calls and
+//! `GSSimLegs.restore_with` calls, [method upper] for the `GSSimFigurePose.upper` calls,
+//! [method hold] for the support hands and finger eases after them and
 //! [method lower] for the `GSSimLegs.lower` calls. Each runs the same functions the single calls run,
 //! one figure after another on this thread (a `Gd` cannot cross threads and the web build has none),
 //! so the pose is the same; what it saves is the engine's dispatch of one call per figure.
@@ -14,6 +15,8 @@ use godot::prelude::*;
 
 use crate::figure::{GSSimFigurePose, GSSimLegs, GSSimTurnLimit};
 use crate::figure_mind::{GSSimFigureMind, OUT_STRIDE};
+use crate::finger_ease::GSSimFingerEase;
+use crate::support_hand::{GSSimSupportHand, HELD, VALUES};
 
 /// Arguments per `restore_with` call in [method GSSimFigureBatch.restore]: legs, skeleton, turn, stride.
 const RESTORE_STRIDE: usize = 4;
@@ -24,6 +27,9 @@ const LOWER_STRIDE: usize = 10;
 /// Entries per `mind` call: the mind, the motion dictionary, the transform; and its numbers: delta,
 /// speed, bits.
 const MIND_STRIDE: usize = 3;
+/// Entries per figure in [method GSSimFigureBatch.hold]: the support hand, the finger ease, the
+/// skeleton, the clip, the arm's bones and the bones above it.
+const HOLD_STRIDE: usize = 6;
 
 fn obj<T: GodotClass>(v: Option<&Variant>) -> Option<Gd<T>> {
     v.and_then(|v| v.try_to::<Gd<T>>().ok())
@@ -120,6 +126,55 @@ impl GSSimFigureBatch {
             grips.push(grip);
         }
         grips
+    }
+
+    /// What follows [method upper] for each figure in [param calls], six entries a figure: its
+    /// `GSSimSupportHand`, its `GSSimFingerEase`, the skeleton, the instance id of the carry's clip,
+    /// the support arm's bones and the bones above it. [param values] has thirteen doubles a figure
+    /// (the target, the pole and up in skeleton space; the reach, wrap and seat weights; bits: 1 the
+    /// target is the grip, 2 no reach and 4 no seat without a finite grip, 8 the carry drew the arm)
+    /// and [param grips] what [method upper] returned. Returns each grip after the ease and, in `w`,
+    /// 1.0 if the ease turned the gun arm.
+    #[func]
+    fn hold(
+        &self,
+        calls: VarArray,
+        values: PackedFloat64Array,
+        grips: PackedVector3Array,
+    ) -> PackedVector4Array {
+        crate::calls::hit("GSSimFigureBatch.hold");
+        let c: Vec<Variant> = calls.iter_shared().collect();
+        let rows = values.as_slice().as_chunks::<VALUES>().0;
+        let mut out = PackedVector4Array::new();
+        for ((f, row), &grip) in c
+            .as_chunks::<HOLD_STRIDE>()
+            .0
+            .iter()
+            .zip(rows)
+            .zip(grips.as_slice())
+        {
+            let held = row[VALUES - 1] as i64 & HELD != 0;
+            // A figure that drew no arm has no answer from `upper`: its row carries its own grip.
+            let grip = if held {
+                grip
+            } else {
+                Vector3::new(row[0] as f32, row[1] as f32, row[2] as f32)
+            };
+            let mut skeleton = obj::<Skeleton3D>(f.get(2));
+            if let (true, Some(mut hand), Some(skeleton)) =
+                (held, obj::<GSSimSupportHand>(f.first()), &mut skeleton)
+            {
+                let bones = val::<PackedInt32Array>(f.get(4));
+                let chain = val::<PackedInt32Array>(f.get(5));
+                hand.bind_mut()
+                    .run(skeleton, bones.as_slice(), chain.as_slice(), row, grip);
+            }
+            out.push(match obj::<GSSimFingerEase>(f.get(1)) {
+                Some(mut ease) => ease.bind_mut().ease(skeleton, held, val(f.get(3)), grip),
+                None => Vector4::new(grip.x, grip.y, grip.z, 0.0),
+            });
+        }
+        out
     }
 
     /// `GSSimLegs.lower` for each figure in [param calls], ten entries a figure (the legs object, then

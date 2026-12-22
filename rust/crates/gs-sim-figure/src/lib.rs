@@ -30,9 +30,11 @@ mod body;
 mod carry;
 pub mod ease;
 pub mod mind;
+pub mod overlay;
 pub mod secondary;
 pub mod steps;
 pub mod ticks;
+pub mod wrap;
 pub use body::{WALL_LIFT, Wall, WallLeg, aim, on_wall, two_bone_under};
 pub use carry::{CarryBody, CarryFrame, CarryStyle, carry};
 
