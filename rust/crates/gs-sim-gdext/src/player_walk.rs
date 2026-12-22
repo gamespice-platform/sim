@@ -7,7 +7,7 @@ use godot::prelude::*;
 use gs_sim_players::settled;
 use gs_sim_players::state::ALIVE;
 use gs_sim_players::walk::{Gate, Guard, Hold, Turn, Walk, Weapon, judge};
-use gs_sim_weapon::lanes;
+use gs_sim_weapon::{aim, lanes};
 
 /// What [`GSSimPlayerState::set_walk_rules`] sets.
 #[derive(Default)]
@@ -40,6 +40,16 @@ impl GSSimPlayerState {
     /// but for a player holding sprint (API 11).
     #[constant]
     const WALK_SPREADS: i64 = 8;
+
+    /// [method walk_aims]' flags.
+    #[constant]
+    const AIM_AIRBORNE: i64 = aim::AIRBORNE;
+    #[constant]
+    const AIM_CROUCHED: i64 = aim::CROUCHES;
+    #[constant]
+    const AIM_SLIDING: i64 = aim::SLIDES;
+    #[constant]
+    const AIM_WALL_RUNNING: i64 = aim::WALL_RUNS;
 
     /// For [method run_walk]: the metres a turn may move and stay quiet, the metres above the fall-out height its feet
     /// must end, the light's button, and how far under and over a map volume counts as near it.
@@ -172,6 +182,38 @@ impl GSSimPlayerState {
         (self.states.roster().iter())
             .map(|&slot| self.hands.lane(slot, walk.tick) as i32)
             .collect()
+    }
+
+    /// What a weapon tick's context reads off each of [param rows] (roster rows) as the motor's last run left it, three
+    /// vectors each: the aim, the muzzle ([param eye] over the feet), then ground speed, sideways speed and the AIM flags.
+    /// [param pitches]: their view pitch in degrees. Empty when a row has no motor answer in this loop.
+    #[func]
+    fn walk_aims(
+        &self,
+        rows: PackedInt32Array,
+        pitches: PackedFloat64Array,
+        eye: f64,
+    ) -> PackedVector3Array {
+        crate::calls::hit("GSSimPlayerState.walk_aims");
+        let Some(motor) = self.motor.as_ref().map(|m| m.bind()) else {
+            return PackedVector3Array::new();
+        };
+        let roster = self.states.roster();
+        let mut out = Vec::with_capacity(rows.len() * 3);
+        for (&row, &pitch) in rows.as_slice().iter().zip(pitches.as_slice()) {
+            let told = (usize::try_from(row).ok())
+                .and_then(|r| roster.get(r))
+                .and_then(|&slot| motor.slot_tick(motor.keyed_slot(slot)))
+                .and_then(|(_, new, _)| aim::aim(new, pitch, eye));
+            let Some(a) = told else {
+                return PackedVector3Array::new();
+            };
+            let at = |v: gs_sim_math::Vec3| Vector3::new(v.x, v.y, v.z);
+            out.push(at(a.direction));
+            out.push(at(a.muzzle));
+            out.push(Vector3::new(a.speed, a.strafe, a.flags as f32));
+        }
+        PackedVector3Array::from(out)
     }
 }
 

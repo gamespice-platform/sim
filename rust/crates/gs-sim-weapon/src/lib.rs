@@ -8,6 +8,7 @@
 
 use gs_sim_math::{clampf, maxf, minf};
 
+pub mod aim;
 pub mod bullet;
 pub mod drop_clock;
 pub mod drop_ray;

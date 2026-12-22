@@ -82,8 +82,9 @@ impl GSSimPlayerState {
     /// 11: the lent spreads of the players `GSSimServerTick.walk_rows` took (`WALK_SPREADS`, `run_due_spreads`,
     /// `withdraw_spread`).
     /// 12: which players' commands moved, asked for the roster at once (`moved_commands`).
+    /// 13: what a busy weapon's context reads off its holder (`walk_aims`).
     #[constant]
-    const API: i64 = 12;
+    const API: i64 = 13;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
