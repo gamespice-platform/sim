@@ -29,6 +29,7 @@ pub trait Pose {
 mod body;
 mod carry;
 pub mod secondary;
+pub mod steps;
 pub mod ticks;
 pub use body::{WALL_LIFT, Wall, WallLeg, aim, on_wall, two_bone_under};
 pub use carry::{CarryBody, CarryFrame, CarryStyle, carry};
