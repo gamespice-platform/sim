@@ -96,6 +96,36 @@ impl GSSimWeaponSpread {
         }
     }
 
+    /// The numbers and state a table needs to tick this weapon itself; `None` with no tuning.
+    pub(crate) fn lendable(&self, state: &VarDictionary) -> Option<(Tuning, Frame, State)> {
+        Some((self.tuning?, self.frame, self.read(state)))
+    }
+
+    /// Every key of `s` into `state`, one it lacks erased: a lent state coming back.
+    pub(crate) fn write_all(&self, s: &State, state: &mut VarDictionary) {
+        let k = &self.keys;
+        match s.since {
+            Some(v) => state.set(&k.since, v),
+            None => {
+                state.remove(&k.since);
+            }
+        }
+        let floats = [
+            (&k.bloom, s.bloom),
+            (&k.motion, s.motion),
+            (&k.factor, s.factor),
+            (&k.now, s.now),
+        ];
+        for (key, value) in floats {
+            match value {
+                Some(v) => state.set(key, v),
+                None => {
+                    state.remove(key);
+                }
+            }
+        }
+    }
+
     fn posture(row: &PackedFloat64Array) -> Option<Posture> {
         Posture::from_row(row.as_slice())
     }

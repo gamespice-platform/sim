@@ -11,6 +11,7 @@ use gs_sim_math::{clampf, maxf, minf};
 pub mod bullet;
 pub mod hands;
 pub mod lanes;
+pub mod loans;
 pub mod reach;
 pub mod shot;
 

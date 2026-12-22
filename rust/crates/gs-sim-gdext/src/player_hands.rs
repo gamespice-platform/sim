@@ -75,7 +75,7 @@ impl GSSimPlayerState {
 }
 
 impl GSSimPlayerState {
-    fn held(&self, slot: i64) -> Option<usize> {
+    pub(crate) fn held(&self, slot: i64) -> Option<usize> {
         let slot = usize::try_from(slot).ok()?;
         self.states().cols(slot).map(|_| slot)
     }

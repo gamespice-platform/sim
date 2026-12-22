@@ -11,12 +11,17 @@ use gs_sim_players::state::{self, SENSE_STRIDE, Sense, States};
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPlayerState {
-    states: States,
-    motor: Option<Gd<GSSimMotorBatch>>,
+    pub(crate) states: States,
+    pub(crate) motor: Option<Gd<GSSimMotorBatch>>,
     out: Vec<f64>,
     /// The weapon rows (`player_hands.rs`).
     #[cfg(feature = "weapon")]
     pub(crate) hands: gs_sim_weapon::hands::Hands,
+    /// The lent spread states and the posture rules they tick under (`player_spread.rs`).
+    #[cfg(feature = "weapon")]
+    pub(crate) loans: gs_sim_weapon::loans::Loans,
+    #[cfg(feature = "weapon")]
+    pub(crate) posture: gs_sim_players::Config,
 }
 
 impl GSSimPlayerState {
@@ -49,8 +54,9 @@ impl GSSimPlayerState {
 impl GSSimPlayerState {
     /// The API level: callers check it and say loudly what is missing. 2: the weapon rows
     /// (`write_lane`, `write_command`, `run_lanes`).
+    /// 3: the lent spread states (`lend_spread`, `run_spreads`, `take_spread`, `set_spread_rules`).
     #[constant]
-    const API: i64 = 2;
+    const API: i64 = 3;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -107,7 +113,10 @@ impl GSSimPlayerState {
             return false;
         };
         #[cfg(feature = "weapon")]
-        self.hands.clear(slot);
+        {
+            self.hands.clear(slot);
+            self.loans.clear(slot);
+        }
         self.states.remove(slot)
     }
 
