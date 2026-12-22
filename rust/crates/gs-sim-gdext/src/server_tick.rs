@@ -15,6 +15,8 @@
 use crate::batch::GSSimMotorBatch;
 use crate::hulls::GSSimHullWorld;
 use crate::player_state::GSSimPlayerState;
+#[cfg(feature = "volumes")]
+use crate::volumes::GSSimVolumes;
 use godot::prelude::*;
 use gs_sim_events::{EventTable, FLOATS, IN, IN_B_MODE, IN_B_Y, INTS, kind, slot};
 use gs_sim_players::activity::Activity;
@@ -72,8 +74,15 @@ impl GSSimServerTick {
     /// 7: the players' last-active column ([`Self::activity_note`], [`Self::activity_due`],
     /// [`Self::activity_take`], [`Self::activity_flush`]).
     /// 8: the resident player state table ([`Self::state`], [`Self::begin_state`]).
+    /// 9: [`Self::pre_states`], the pre-motor pass from the states' own columns, with the map volumes' marks.
     #[constant]
-    const API: i64 = 8;
+    const API: i64 = 9;
+    /// Floats per row of [`Self::pre_states`]'s input (`gs_sim_players::pre::HEAD`).
+    #[constant]
+    const PRE_STATES_IN: i64 = pre::HEAD as i64;
+    /// Floats per row of [`Self::pre_states`]'s answer: [constant PRE_OUT]'s four, then the clear mark.
+    #[constant]
+    const PRE_STATES_OUT: i64 = pre::OUT as i64 + 1;
     /// Floats per row of [`Self::pre`]'s input (`gs_sim_players::pre::IN`).
     #[constant]
     const PRE_IN: i64 = pre::IN as i64;
@@ -276,6 +285,66 @@ impl GSSimServerTick {
                 self.pre_skips += 1;
             }
         }
+        self.pre_rows += n as i64;
+        PackedFloat64Array::from(&self.pre_out[..])
+    }
+
+    /// [method pre] with the state's values read from `states` (each row's `GSFpsState._f`) instead
+    /// of packed by the script, and each tick start asked of the map's volumes in the same call.
+    /// `rows`: [constant PRE_STATES_IN] floats each (body's last tick, its stride, sanitised buttons,
+    /// push waiting, unsanitised move x and y). The answer: [constant PRE_STATES_OUT] floats each,
+    /// [method pre]'s four and 1 where the state's position is clear of every volume
+    /// (`GSSimVolumes.clear_of`), else 0; without `volumes` every mark is 0. Empty, with nothing
+    /// counted, when a row's state is not a column array or the arrays are shorter than `count`.
+    #[cfg(feature = "volumes")]
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn pre_states(
+        &mut self,
+        states: VarArray,
+        rows: PackedFloat64Array,
+        count: i64,
+        tick: i64,
+        delta: f64,
+        max_gap: i64,
+        volumes: Option<Gd<GSSimVolumes>>,
+        below: Vector3,
+        above: Vector3,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimServerTick.pre_states");
+        const WIDE: usize = pre::OUT + 1;
+        let n = usize::try_from(count).unwrap_or(0);
+        if states.len() < n || rows.len() < n * pre::HEAD {
+            return PackedFloat64Array::new();
+        }
+        self.pre_out.resize(n * WIDE, 0.0);
+        let ground = self.cfg.ground_mode;
+        let volumes = volumes.as_ref().map(|v| v.bind());
+        let heads = rows.as_slice()[..n * pre::HEAD]
+            .as_chunks::<{ pre::HEAD }>()
+            .0;
+        let outs = self.pre_out.as_chunks_mut::<WIDE>().0;
+        let mut skips = 0;
+        for (i, (h, o)) in heads.iter().zip(outs.iter_mut()).enumerate() {
+            // Dropped at the end of the row: a reference kept past the call would make the script's next write copy.
+            let Ok(cols) = states.at(i).try_to::<PackedFloat64Array>() else {
+                return PackedFloat64Array::new();
+            };
+            let c = cols.as_slice();
+            let Some(r) = pre::from_state(h, c, tick, delta) else {
+                return PackedFloat64Array::new();
+            };
+            pre::row(&r, max_gap, ground, &mut o[..pre::OUT]);
+            if o[0] == pre::SKIP {
+                skips += 1;
+            }
+            let start = [c[0] as f32, c[1] as f32, c[2] as f32];
+            let clear = volumes
+                .as_ref()
+                .is_some_and(|v| v.is_clear(start, below, above));
+            o[pre::OUT] = f64::from(u8::from(clear));
+        }
+        self.pre_skips += skips;
         self.pre_rows += n as i64;
         PackedFloat64Array::from(&self.pre_out[..])
     }

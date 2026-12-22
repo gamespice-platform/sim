@@ -15,6 +15,13 @@ pub struct GSSimVolumes {
     set: VolumeSet,
 }
 
+impl GSSimVolumes {
+    /// [`Self::clear_of`] for one point, from another class's native loop.
+    pub(crate) fn is_clear(&self, point: [f32; 3], below: Vector3, above: Vector3) -> bool {
+        self.set.is_clear(point, v3(below), v3(above))
+    }
+}
+
 #[godot_api]
 impl GSSimVolumes {
     /// Forgets every box (a new map).

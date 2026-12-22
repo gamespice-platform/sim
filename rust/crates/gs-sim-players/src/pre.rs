@@ -42,6 +42,23 @@ pub const IN_MOVE_X: usize = 11;
 /// The command's move y (f32 widened).
 pub const IN_MOVE_Y: usize = 12;
 
+/// Floats per row of [`from_state`]'s short input: the values that are not in the state's columns.
+pub const HEAD: usize = 6;
+/// `FcPlayerBody.body_last_tick`, `body_every`, the sanitised command's buttons,
+/// `GSFpsController.has_external_velocity()`, the unsanitised move x and y.
+pub const HEAD_LAST: usize = 0;
+pub const HEAD_EVERY: usize = 1;
+pub const HEAD_BUTTONS: usize = 2;
+pub const HEAD_EXT_VEL: usize = 3;
+pub const HEAD_MOVE_X: usize = 4;
+pub const HEAD_MOVE_Y: usize = 5;
+/// `GSFpsState` columns read by [`from_state`] (gs-player-controller's `GSFpsStateColumns`).
+const COL_MODE: usize = 9;
+const COL_YAW: usize = 12;
+const COL_PREV_BUTTONS: usize = 13;
+const COL_SLIDE_TIME: usize = 17;
+const COL_WALL_RUN_TIME: usize = 22;
+
 /// Floats per output row: kind, delta, wish x, wish z.
 pub const OUT: usize = 4;
 /// The gap was out of range: the body's last tick becomes this tick, `d` is the tick's delta.
@@ -102,6 +119,29 @@ pub fn row(r: &[f64], max_gap: i64, ground_mode: i64, out: &mut [f64]) {
     out[1] = d;
     out[2] = f64::from(wx);
     out[3] = f64::from(wz);
+}
+
+/// The [`IN`] row of a player from its short row and its state's own columns, so the caller copies no
+/// state value. `None` when the columns are too short to hold them.
+pub fn from_state(h: &[f64; HEAD], cols: &[f64], tick: i64, delta: f64) -> Option<[f64; IN]> {
+    if cols.len() <= COL_WALL_RUN_TIME {
+        return None;
+    }
+    let mut r = [0.0; IN];
+    r[IN_TICK] = tick as f64;
+    r[IN_LAST] = h[HEAD_LAST];
+    r[IN_EVERY] = h[HEAD_EVERY];
+    r[IN_DELTA] = delta;
+    r[IN_BUTTONS] = h[HEAD_BUTTONS];
+    r[IN_PREV_BUTTONS] = cols[COL_PREV_BUTTONS];
+    r[IN_EXT_VEL] = h[HEAD_EXT_VEL];
+    r[IN_MODE] = cols[COL_MODE];
+    r[IN_SLIDE] = cols[COL_SLIDE_TIME];
+    r[IN_WALL] = cols[COL_WALL_RUN_TIME];
+    r[IN_YAW] = cols[COL_YAW];
+    r[IN_MOVE_X] = h[HEAD_MOVE_X];
+    r[IN_MOVE_Y] = h[HEAD_MOVE_Y];
+    Some(r)
 }
 
 #[cfg(test)]
@@ -176,5 +216,25 @@ mod tests {
         row(&r, 8, 0, &mut out);
         let (wx, wz) = wish(90.0, 0.0, 1.0);
         assert_eq!(out, [SKIP, 0.0, f64::from(wx), f64::from(wz)]);
+    }
+
+    #[test]
+    fn from_state_builds_the_same_row() {
+        let mut want = walker();
+        want[IN_YAW] = 33.0;
+        want[IN_MODE] = 2.0;
+        want[IN_WALL] = 0.5;
+        want[IN_MOVE_X] = 0.25;
+        want[IN_MOVE_Y] = -1.0;
+        want[IN_EXT_VEL] = 1.0;
+        let mut cols = [7.0; 36];
+        cols[9] = 2.0;
+        cols[12] = 33.0;
+        cols[13] = 4.0;
+        cols[17] = -1.0;
+        cols[22] = 0.5;
+        let head = [9.0, 2.0, 4.0, 1.0, 0.25, -1.0];
+        assert_eq!(from_state(&head, &cols, 10, 1.0 / 60.0), Some(want));
+        assert_eq!(from_state(&head, &cols[..22], 10, 1.0 / 60.0), None);
     }
 }

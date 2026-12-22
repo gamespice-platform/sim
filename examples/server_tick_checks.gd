@@ -68,3 +68,41 @@ static func run(check: Callable) -> void:
 	# pre rows and skips: values 9 and 10 (GSSimServerTick.counters).
 	check.call(counters[9] == ROWS and counters[10] == kinds[2],
 			"the counters count the rows and the skips", str(counters))
+	_states(check, st, rows, got)
+
+
+## GSSimServerTick.pre_states: [param rows] given as the states' own columns answer what [param want] (pre) did, each
+## with GSSimVolumes.clear_of's mark for its position; a state that is not a column array answers nothing.
+static func _states(check: Callable, st: Object, rows: PackedFloat64Array, want: PackedFloat64Array) -> void:
+	var vol: Object = ClassDB.instantiate(&"GSSimVolumes")
+	vol.call(&"add_box", AABB(Vector3(-2, -1, -2), Vector3(4, 2, 4)))
+	var below := Vector3(1, 1, 1)
+	var above := Vector3(1, 2, 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2212
+	var wrong := 0
+	var clears := 0
+	const TRIED := 400
+	for i: int in TRIED:
+		var r := i * 13
+		var cols := PackedFloat64Array()
+		cols.resize(36)
+		var at := Vector3(rng.randf_range(-6, 6), rng.randf_range(-4, 4), rng.randf_range(-6, 6))
+		cols[0] = at.x
+		cols[1] = at.y
+		cols[2] = at.z
+		cols[9] = rows[r + 7]
+		cols[12] = rows[r + 10]
+		cols[13] = rows[r + 5]
+		cols[17] = rows[r + 8]
+		cols[22] = rows[r + 9]
+		var head := PackedFloat64Array([rows[r + 1], rows[r + 2], rows[r + 4], rows[r + 6], rows[r + 11], rows[r + 12]])
+		var got: PackedFloat64Array = st.call(&"pre_states", [cols], head, 1, int(rows[r]), rows[r + 3], 8, vol, below, above)
+		var mark: PackedByteArray = vol.call(&"clear_of", PackedVector3Array([at]), below, above)
+		clears += mark[0]
+		if got.size() != 5 or got.slice(0, 4) != want.slice(i * 4, i * 4 + 4) or got[4] != float(mark[0]):
+			wrong += 1
+	check.call(wrong == 0, "GSSimServerTick.pre_states: %d states answer as pre and clear_of do" % TRIED, "%d differ" % wrong)
+	check.call(clears > 0 and clears < TRIED, "the states stand both near and clear of the volume", str(clears))
+	var none: PackedFloat64Array = st.call(&"pre_states", [null], PackedFloat64Array([0, 0, 0, 0, 0, 0]), 1, 1, 0.1, 8, null, below, above)
+	check.call(none.is_empty(), "a row without state columns answers nothing", str(none.size()))

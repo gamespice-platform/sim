@@ -69,14 +69,16 @@ impl VolumeSet {
         self.boxes.iter().any(|b| b.near(point, below, above))
     }
 
+    /// Whether `point` is finite and near no box.
+    pub fn is_clear(&self, point: [f32; 3], below: [f32; 3], above: [f32; 3]) -> bool {
+        point.iter().all(|c| c.is_finite()) && !self.near(point, below, above)
+    }
+
     /// One byte per point: 1 when it is finite and near no box, else 0.
     pub fn clear_of(&self, points: &[[f32; 3]], below: [f32; 3], above: [f32; 3]) -> Vec<u8> {
         points
             .iter()
-            .map(|p| {
-                let finite = p.iter().all(|c| c.is_finite());
-                u8::from(finite && !self.near(*p, below, above))
-            })
+            .map(|p| u8::from(self.is_clear(*p, below, above)))
             .collect()
     }
 }
