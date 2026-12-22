@@ -125,6 +125,176 @@ pub fn applied(m: &[f64], columns: usize, a: &[f64], out: &[i64]) -> Applied {
     }
 }
 
+/// The state columns every controller state carries past gs-sim's own that a resident row reads: the crouch fraction
+/// and whether the crouch key is held (`GSFpsState._f[30]` and `[31]`).
+pub const CROUCH_FRACTION: usize = 30;
+pub const CROUCH_HELD: usize = 31;
+/// The fewest state columns [fn Resident::step] takes.
+pub const RESIDENT_COLUMNS: usize = 32;
+/// Floats per player in a resident pull's loose row: `[pitch, stamina, stamina_exhausted, stamina_delay_left,
+/// modifiers]` (the packed modifiers as a whole number, the boolean 0 or 1).
+pub const LOOSE_STRIDE: usize = 5;
+/// Fields in one player's [struct Fields], in the order [fn Resident::step]'s change bits count them.
+pub const FIELD_COUNT: usize = 19;
+
+/// The velocity, yaw and pitch on a net object before a pull: what the sub-quantum hold compares with.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HeldView {
+    pub velocity: [f32; 3],
+    pub yaw: f64,
+    pub pitch: f64,
+}
+
+/// Every replicated field a pull owns, as it stands on the net object.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Fields {
+    pub position: [f32; 3],
+    pub velocity: [f32; 3],
+    pub yaw: f64,
+    pub pitch: f64,
+    pub crouch: f64,
+    pub flags: i64,
+    pub modifiers: i64,
+    pub timers2: i64,
+    pub slot: i64,
+    pub fitted: i64,
+    pub fire_mode: i64,
+    pub magazine: i64,
+    pub reserve: i64,
+    pub reloading: bool,
+    pub switching: bool,
+    pub fire_seq: i64,
+    pub fire_kind: i64,
+    pub charge: i64,
+    pub weapon: i64,
+}
+
+impl Fields {
+    /// Each field's bits, so a change is told exactly (0.0 and -0.0 differ, a NaN equals itself).
+    fn bits(&self) -> [[u64; 3]; FIELD_COUNT] {
+        let v3 = |v: [f32; 3]| v.map(|x| u64::from(x.to_bits()));
+        let f = |v: f64| [v.to_bits(), 0, 0];
+        let i = |v: i64| [v as u64, 0, 0];
+        [
+            v3(self.position),
+            v3(self.velocity),
+            f(self.yaw),
+            f(self.pitch),
+            f(self.crouch),
+            i(self.flags),
+            i(self.modifiers),
+            i(self.timers2),
+            i(self.slot),
+            i(self.fitted),
+            i(self.fire_mode),
+            i(self.magazine),
+            i(self.reserve),
+            i(i64::from(self.reloading)),
+            i(i64::from(self.switching)),
+            i(self.fire_seq),
+            i(self.fire_kind),
+            i(self.charge),
+            i(self.weapon),
+        ]
+    }
+}
+
+/// One player's pull state kept between ticks: his weapon row, wire widths, and the fields last written, so a tick
+/// hands over his movement alone and writes only what changed.
+#[derive(Clone, Debug, Default)]
+pub struct Resident {
+    pub weapon: [f64; WEAPON_STRIDE],
+    pub fitted: i64,
+    pub reloading: bool,
+    pub switching: bool,
+    pub code: i64,
+    /// `[max_speed, velocity_bits, yaw_bits, pitch_bits]`.
+    pub wire: [f64; 4],
+    last: Option<Fields>,
+}
+
+impl Resident {
+    /// An empty row whose held weapon has the wire number [param code].
+    pub fn new(code: i64) -> Self {
+        Self {
+            code,
+            ..Self::default()
+        }
+    }
+
+    /// The held values of the fields last written, or `None` before the first pull (read them off the net then).
+    pub fn held(&self) -> Option<HeldView> {
+        self.last.map(|l| HeldView {
+            velocity: l.velocity,
+            yaw: l.yaw,
+            pitch: l.pitch,
+        })
+    }
+
+    /// One tick's fields from the state columns [param f] (at least [constant RESIDENT_COLUMNS]) and loose row
+    /// [param x] ([constant LOOSE_STRIDE]), with a bit per field that differs from the last pull (all of them on the
+    /// first, after [param held]'s values). The same integers as [fn pull_one] and values as [fn applied].
+    pub fn step(
+        &mut self,
+        f: &[f64],
+        x: &[f64],
+        held: HeldView,
+        timer_scale: f64,
+    ) -> (Fields, u32) {
+        let mut m = [0.0; STRIDE + MOVE_EXTRA];
+        m[..STRIDE].copy_from_slice(&f[..STRIDE]);
+        m[STRIDE..].copy_from_slice(&[
+            f64::from(u8::from(f[CROUCH_HELD] != 0.0)),
+            x[1],
+            x[2],
+            x[3],
+            x[0],
+            f64::from(held.velocity[0]),
+            f64::from(held.velocity[1]),
+            f64::from(held.velocity[2]),
+            held.yaw,
+            held.pitch,
+            self.wire[0],
+            self.wire[1],
+            self.wire[2],
+            self.wire[3],
+        ]);
+        let out = pull_one(&m, STRIDE, &self.weapon, timer_scale, self.code);
+        let extra = [f[CROUCH_FRACTION], x[4], 0.0, 0.0, 0.0];
+        let a = applied(&m, STRIDE, &extra, &out);
+        let now = Fields {
+            position: a.position,
+            velocity: a.velocity.unwrap_or(held.velocity),
+            yaw: a.yaw.unwrap_or(held.yaw),
+            pitch: a.pitch.unwrap_or(held.pitch),
+            crouch: a.crouch,
+            flags: out[0],
+            modifiers: a.modifiers,
+            timers2: out[1],
+            slot: out[3],
+            fitted: self.fitted,
+            fire_mode: out[4],
+            magazine: out[5],
+            reserve: out[6],
+            reloading: self.reloading,
+            switching: self.switching,
+            fire_seq: out[7],
+            fire_kind: out[8],
+            charge: out[9],
+            weapon: out[10],
+        };
+        let changed = match &self.last {
+            None => (1 << FIELD_COUNT) - 1,
+            Some(last) => {
+                let (was, is) = (last.bits(), now.bits());
+                (0..FIELD_COUNT).fold(0, |b, k| b | (u32::from(was[k] != is[k]) << k))
+            }
+        };
+        self.last = Some(now);
+        (now, changed)
+    }
+}
+
 /// Every player's output row, [constant OUT_STRIDE] each, in row order (see [fn players]).
 pub fn pull_all(
     moves: &[f64],
@@ -264,5 +434,102 @@ mod tests {
         assert_eq!(players(&m, COLUMNS, &w, &[]), 0);
         assert_eq!(players(&m, STRIDE - 1, &w, &[0]), 0);
         assert_eq!(pull_all(&m, COLUMNS, &w, 1.0, &[4]).len(), OUT_STRIDE);
+    }
+
+    /// Consecutive ticks through one resident row: the fields equal the flat-row pull's, held values included, and
+    /// the change bits name exactly the fields that moved.
+    #[test]
+    fn a_resident_row_answers_as_the_flat_rows_and_names_what_changed() {
+        let mut row = Resident {
+            wire: [10.0, 16.0, 12.0, 10.0],
+            code: 7,
+            ..Resident::default()
+        };
+        let mut net = HeldView::default();
+        let mut before: Option<Fields> = None;
+        let mut held_some = false;
+        for t in 0..200u64 {
+            // Every other tick barely moves, so the hold keeps its values.
+            let (mut m, mut w) = rows((t / 4) * 7919 + 3);
+            m[3] += (t % 4) as f64 * 1e-6;
+            m[12] += (t % 4) as f64 * 1e-6;
+            m[CROUCH_HELD] = f64::from(u8::from(t % 3 == 0));
+            w[3] = (30 - t / 10) as f64;
+            row.weapon.copy_from_slice(&w);
+            row.fitted = (t / 50) as i64;
+            row.reloading = t % 20 == 0;
+            m[COLUMNS] = m[CROUCH_HELD];
+            for (k, v) in net.velocity.iter().enumerate() {
+                m[COLUMNS + 5 + k] = f64::from(*v);
+            }
+            m[COLUMNS + 8] = net.yaw;
+            m[COLUMNS + 9] = net.pitch;
+            m[COLUMNS + 10..].copy_from_slice(&row.wire);
+            let x = &m[COLUMNS..];
+            let loose = [x[4], x[1], x[2], x[3], 5.0];
+            let held = row.held().unwrap_or(net);
+            assert_eq!(held, net);
+            let (now, changed) = row.step(&m[..COLUMNS], &loose, held, 0.5);
+            let out = pull_one(&m, COLUMNS, &w, 0.5, 7);
+            let a = applied(
+                &m,
+                COLUMNS,
+                &[
+                    m[CROUCH_FRACTION],
+                    5.0,
+                    row.fitted as f64,
+                    f64::from(u8::from(row.reloading)),
+                    0.0,
+                ],
+                &out,
+            );
+            held_some |= a.velocity.is_none();
+            net = HeldView {
+                velocity: a.velocity.unwrap_or(net.velocity),
+                yaw: a.yaw.unwrap_or(net.yaw),
+                pitch: a.pitch.unwrap_or(net.pitch),
+            };
+            assert_eq!(now.position, a.position);
+            assert_eq!(
+                (now.velocity, now.yaw, now.pitch),
+                (net.velocity, net.yaw, net.pitch)
+            );
+            assert_eq!(
+                (now.crouch, now.modifiers, now.fitted),
+                (a.crouch, a.modifiers, a.fitted)
+            );
+            assert_eq!((now.reloading, now.switching), (a.reloading, a.switching));
+            assert_eq!(
+                [
+                    now.flags,
+                    now.timers2,
+                    now.slot,
+                    now.fire_mode,
+                    now.magazine,
+                    now.reserve,
+                    now.fire_seq,
+                    now.fire_kind,
+                    now.charge,
+                    now.weapon,
+                ],
+                [
+                    out[0], out[1], out[3], out[4], out[5], out[6], out[7], out[8], out[9], out[10]
+                ]
+            );
+            match before {
+                None => assert_eq!(changed, (1 << FIELD_COUNT) - 1),
+                Some(b) => {
+                    for k in 0..FIELD_COUNT {
+                        assert_eq!(
+                            changed >> k & 1 == 1,
+                            b.bits()[k] != now.bits()[k],
+                            "field {k}"
+                        );
+                    }
+                }
+            }
+            before = Some(now);
+        }
+        assert!(held_some, "the rows exercise the sub-quantum hold");
     }
 }
