@@ -29,7 +29,14 @@ const NOBODY: usize = usize::MAX;
 /// One tick's asked players with their answers, in the order they were asked, kept for the walk ([`Asks::reach`]).
 #[derive(Default)]
 pub struct Asks {
-    rows: Vec<(usize, Option<[f64; 3]>)>,
+    rows: Vec<Ask>,
+}
+
+struct Ask {
+    slot: usize,
+    /// Where the answer has its feet, when it gave one.
+    feet: Option<[f64; 3]>,
+    settled: bool,
 }
 
 impl Asks {
@@ -38,26 +45,31 @@ impl Asks {
     }
 
     /// The next ask: player `slot` (`None`: a row that names nobody), `answer` its [`OUT`] floats, `settled` whether
-    /// they say its whole turn is.
+    /// they say its whole turn is; answered but not settled, only its body's half is quiet.
     pub fn push(&mut self, slot: Option<usize>, settled: bool, answer: &[f64]) {
-        let feet = (settled && answer.len() >= OUT).then(|| [answer[2], answer[3], answer[4]]);
-        self.rows.push((slot.unwrap_or(NOBODY), feet));
+        let feet =
+            (answer.len() >= OUT && answer[0] != 0.0).then(|| [answer[2], answer[3], answer[4]]);
+        self.rows.push(Ask {
+            slot: slot.unwrap_or(NOBODY),
+            feet,
+            settled,
+        });
     }
 
-    /// Walks the asks from `first` on, at most `count`, for as long as each one's settled answer still holds: `now`
-    /// gives where the player's motor left it (`None`: dead, its spread not lent any more, or no motor run). `take`
-    /// gets each one's ask and feet. Answers how many held; the one after them takes its ordinary turn.
+    /// Walks the asks from `first` on, at most `count`, for as long as each one's answer still holds: `now` gives
+    /// where the player's motor left it, told whether the ask was settled (`None`: dead, no motor run, or its spread
+    /// not lent as this walk needs it). `take` gets each one's ask and feet. Answers how many held; the one after them takes its ordinary turn.
     pub fn reach(
         &self,
         first: usize,
         count: usize,
-        now: impl Fn(usize) -> Option<[f64; 3]>,
+        now: impl Fn(usize, bool) -> Option<[f64; 3]>,
         mut take: impl FnMut(usize, [f64; 3]),
     ) -> usize {
         let mut held = 0;
-        for (ask, &(slot, feet)) in self.rows.iter().enumerate().skip(first).take(count) {
-            let Some(feet) = feet else { break };
-            if now(slot) != Some(feet) {
+        for (ask, row) in self.rows.iter().enumerate().skip(first).take(count) {
+            let Some(feet) = row.feet else { break };
+            if now(row.slot, row.settled) != Some(feet) {
                 break;
             }
             take(ask, feet);
@@ -79,10 +91,15 @@ mod tests {
             asks.push(Some(slot), settled, &[2.0, 1.0, x, 0.0, -x]);
         }
         asks.push(None, true, &[2.0, 1.0, 0.0, 0.0, 0.0]);
-        let still = |slot: usize| (slot < 100).then_some([slot as f64, 0.0, -(slot as f64)]);
+        // Slot 1's ask is quiet only: a walk of settled turns stops there.
+        let quiet = |slot: usize| (slot < 100).then_some([slot as f64, 0.0, -(slot as f64)]);
+        let still = quiet;
         let walk = |first, count, now: &dyn Fn(usize) -> Option<[f64; 3]>| {
             let mut taken = vec![];
-            let held = asks.reach(first, count, now, |ask, feet| taken.push((ask, feet[0])));
+            let settled_only = |slot, settled: bool| settled.then(|| now(slot)).flatten();
+            let held = asks.reach(first, count, settled_only, |ask, feet| {
+                taken.push((ask, feet[0]))
+            });
             assert_eq!(held, taken.len());
             taken
         };
@@ -104,6 +121,17 @@ mod tests {
             [(0, 4.0)]
         );
         assert_eq!(walk(0, 9, &|s| still(s).filter(|_| s != 2)), [(0, 4.0)]);
+        // A walk that takes quiet turns too goes on to the row that names nobody.
+        let mut taken = vec![];
+        let all = asks.reach(0, 9, |slot, _| quiet(slot), |ask, _| taken.push(ask));
+        assert_eq!((all, taken), (5, vec![0, 1, 2, 3, 4]));
+    }
+
+    #[test]
+    fn an_unanswered_ask_ends_every_walk() {
+        let mut asks = Asks::default();
+        asks.push(Some(0), false, &[0.0; OUT]);
+        assert_eq!(asks.reach(0, 1, |_, _| Some([0.0; 3]), |_, _| ()), 0);
     }
 
     fn cols(x: f64, y: f64, crouch: f64) -> Vec<f64> {

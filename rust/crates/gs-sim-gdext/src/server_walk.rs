@@ -1,5 +1,5 @@
-//! `GSSimServerTick.walk_span`: the part of a server's player walk that is the same for every settled player, taken for
-//! a run of neighbours in one call (`gs_sim_players::settled::Asks`).
+//! `GSSimServerTick.walk_span` and `walk_turns`: the part of a server's player walk that is the same for every settled or
+//! quiet player, taken for a run of neighbours in one call (`gs_sim_players::settled::Asks`).
 
 use crate::server_tick::GSSimServerTick;
 use godot::prelude::*;
@@ -15,6 +15,22 @@ impl GSSimServerTick {
     #[func]
     fn walk_span(&mut self, first: i64, count: i64, hulls: PackedInt64Array) -> i64 {
         crate::calls::hit("GSSimServerTick.walk_span");
+        self.walk(first, count, &hulls, false)
+    }
+
+    /// [method walk_span] that also takes the asks `run_turns` answered 1: a body whose half of the turn is quiet, its
+    /// weapon's tick still the caller's to run. Only a settled ask needs its spread state lent. The caller asks for a
+    /// quiet one only when its weapon tick reaches no other player.
+    #[func]
+    fn walk_turns(&mut self, first: i64, count: i64, hulls: PackedInt64Array) -> i64 {
+        crate::calls::hit("GSSimServerTick.walk_turns");
+        self.walk(first, count, &hulls, true)
+    }
+}
+
+impl GSSimServerTick {
+    /// Refiles the hulls of the run of asks from `first` on that still hold; `quiet` takes the unsettled answers too.
+    fn walk(&mut self, first: i64, count: i64, hulls: &PackedInt64Array, quiet: bool) -> i64 {
         let (Some(state), Some(world)) = (self.state.as_ref(), self.world.as_mut()) else {
             return 0;
         };
@@ -29,9 +45,14 @@ impl GSSimServerTick {
         let hulls = hulls.as_slice();
         // An ask without a hull slot is not taken.
         let count = count.min(hulls.len().saturating_sub(first));
-        let now = |slot: usize| {
+        let now = |slot: usize, settled: bool| {
             let alive = state.states.cols(slot).is_some_and(|own| own[ALIVE] != 0.0);
-            if !alive || !state.loans.held(slot) {
+            let may = if settled {
+                state.loans.held(slot)
+            } else {
+                quiet
+            };
+            if !alive || !may {
                 return None;
             }
             let (_, new, _) = motor.slot_tick(motor.keyed_slot(slot))?;
