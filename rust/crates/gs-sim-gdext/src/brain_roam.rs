@@ -32,7 +32,9 @@ impl GSSimBotMind {
             1 | 2 => (v3(to), NOWHERE),
             _ => return None,
         };
-        let what = roam(&mut self.road, v3(here), dest, mode == 2, waypoint)?;
+        let what = roam(v3(here), dest, mode == 2, waypoint, |to| {
+            self.step_to(v3(here), to)
+        })?;
         let (steer, at, passed) = match what {
             Roam::Hold if v3(face) == NOWHERE => (act::mode::HOLD, (f64::NAN, 0.0), -1.0),
             Roam::Hold => (act::mode::HOLD, (face.x as f64, face.z as f64), -1.0),

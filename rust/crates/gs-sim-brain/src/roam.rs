@@ -1,7 +1,7 @@
 //! GSBotBrain's `_roam` once nothing on the floor is fetched: holding the post of its goal, or
 //! walking to the goal or the waypoint along the route the script was given (`_toward_route`).
-//! Whatever needs the world (a route, a waypoint, a corner that starts a ride or a ladder) is
-//! left to the script with nothing changed here.
+//! The game answers a route and a ladder through [`Guide`]; without one, whatever needs the
+//! world is left to the script with nothing changed here.
 
 use crate::memory::NOWHERE;
 use crate::num::{Vec2, Vec3};
@@ -45,7 +45,94 @@ fn level(a: Vec3, b: Vec3) -> f64 {
     (a.y as f64 - b.y as f64).abs()
 }
 
+/// A ladder's box (its corner and size) and where the ride lands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ladder {
+    pub pos: Vec3,
+    pub size: Vec3,
+    pub to: Vec3,
+}
+
+/// The game's two answers to a walk.
+pub trait Guide {
+    /// The corners from `from` to `to` and per corner the ride it starts (-1 none).
+    fn route(&mut self, from: Vec3, to: Vec3) -> (Vec<Vec3>, Vec<i32>);
+    /// The ladder behind a ride id; `None` when the game takes the ride itself.
+    fn ladder(&mut self, ride: i32) -> Option<Ladder>;
+}
+
+/// One step along the road.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Walked {
+    pub dir: Vec2,
+    pub passed: usize,
+    /// A route was asked for; `passed` counts its corners.
+    pub asked: bool,
+    /// The last ride reached that is no ladder, -1 for none.
+    pub ride: i32,
+    /// The ladder reached; the walk stopped passing corners there.
+    pub ladder: Option<Ladder>,
+}
+
 impl Road {
+    /// Where it leads, the corners left and their rides (fewer when the route had fewer).
+    pub fn left(&self) -> (Vec3, &[Vec3], &[i32]) {
+        (
+            self.goal,
+            self.corners.get(self.next..).unwrap_or_default(),
+            self.rides.get(self.next..).unwrap_or_default(),
+        )
+    }
+
+    /// The whole of `_toward_route`. `riding`: a ladder ride is under way, which passes one
+    /// corner a step at most.
+    pub fn walk(&mut self, here: Vec3, goal: Vec3, riding: bool, guide: &mut impl Guide) -> Walked {
+        let spent = self.next >= self.corners.len();
+        let lost = spent && goal != NOWHERE && level(here, goal) >= ARRIVED_HEIGHT;
+        let asked = goal != self.goal || lost;
+        if asked {
+            let (corners, rides) = guide.route(here, goal);
+            self.load(goal, corners.into_iter(), &rides);
+        }
+        let at = flat(here);
+        let from = self.next;
+        let mut ride = -1;
+        let mut ladder = None;
+        while let Some(&corner) = self.corners.get(self.next) {
+            if (flat(corner) - at).length() as f64 >= CORNER {
+                break;
+            }
+            let id = self.rides.get(self.next).copied().unwrap_or(-1);
+            self.next += 1;
+            if id >= 0 {
+                ladder = guide.ladder(id);
+                if ladder.is_none() {
+                    ride = id;
+                }
+            }
+            if riding || ladder.is_some() {
+                break;
+            }
+        }
+        Walked {
+            dir: self.heading(at),
+            passed: self.next - from,
+            asked,
+            ride,
+            ladder,
+        }
+    }
+
+    /// The flat direction from `at` to the next corner, else to the goal.
+    fn heading(&self, at: Vec2) -> Vec2 {
+        let way = flat(self.corners.get(self.next).copied().unwrap_or(self.goal)) - at;
+        if way.length() as f64 > 0.01 {
+            way.normalized()
+        } else {
+            Vec2::ZERO
+        }
+    }
+
     /// Takes the script's route to `goal`, reusing the buffers.
     pub fn load(&mut self, goal: Vec3, corners: impl Iterator<Item = Vec3>, rides: &[i32]) {
         self.goal = goal;
@@ -99,7 +186,13 @@ pub enum Roam {
 
 /// `_roam`'s choice for a bot at `here`: its goal's `dest` ([`NOWHERE`]: none) first, else its
 /// `waypoint`. `None`, nothing changed, when the script must act.
-pub fn roam(road: &mut Road, here: Vec3, dest: Vec3, urgent: bool, waypoint: Vec3) -> Option<Roam> {
+pub fn roam(
+    here: Vec3,
+    dest: Vec3,
+    urgent: bool,
+    waypoint: Vec3,
+    step: impl FnOnce(Vec3) -> Option<(Vec2, usize)>,
+) -> Option<Roam> {
     let to = if dest != NOWHERE {
         let off = Vec2::of(here.x as f64 - dest.x as f64, here.z as f64 - dest.z as f64);
         if !urgent && level(here, dest) < ARRIVED_HEIGHT && (off.length() as f64) < ARRIVED {
@@ -111,7 +204,7 @@ pub fn roam(road: &mut Road, here: Vec3, dest: Vec3, urgent: bool, waypoint: Vec
     } else {
         waypoint
     };
-    let (dir, passed) = road.toward(here, to)?;
+    let (dir, passed) = step(to)?;
     Some(Roam::Walk(dir, passed))
 }
 
@@ -179,12 +272,59 @@ mod tests {
         let mut r = Road::default();
         let post = Vec3::new(1.0, 0.0, 0.0);
         r.load(post, std::iter::empty(), &[]);
-        assert_eq!(roam(&mut r, HERE, post, false, NOWHERE), Some(Roam::Hold));
+        let mut go =
+            |dest, urgent, waypoint| roam(HERE, dest, urgent, waypoint, |to| r.toward(HERE, to));
+        assert_eq!(go(post, false, NOWHERE), Some(Roam::Hold));
         let walk = Some(Roam::Walk(Vec2::new(1.0, 0.0), 0));
-        assert_eq!(roam(&mut r, HERE, post, true, NOWHERE), walk);
+        assert_eq!(go(post, true, NOWHERE), walk);
         // No goal: a reached or missing waypoint is picked by the script.
-        assert_eq!(roam(&mut r, HERE, NOWHERE, false, post), None);
-        assert_eq!(roam(&mut r, HERE, NOWHERE, false, NOWHERE), None);
+        assert_eq!(go(NOWHERE, false, post), None);
+        assert_eq!(go(NOWHERE, false, NOWHERE), None);
+    }
+
+    /// Answers one route; ride 9 is a ladder.
+    struct Map(Vec<Vec3>, Vec<i32>, usize);
+
+    impl Guide for Map {
+        fn route(&mut self, _from: Vec3, _to: Vec3) -> (Vec<Vec3>, Vec<i32>) {
+            self.2 += 1;
+            (self.0.clone(), self.1.clone())
+        }
+
+        fn ladder(&mut self, ride: i32) -> Option<Ladder> {
+            (ride == 9).then_some(Ladder {
+                pos: HERE,
+                size: FAR,
+                to: FAR,
+            })
+        }
+    }
+
+    #[test]
+    fn a_walk_asks_once_and_passes_rides_up_to_a_ladder() {
+        let near = Vec3::new(0.5, 0.0, 0.0);
+        let mut map = Map(vec![near, near, near, FAR], vec![-1, 4, 9], 0);
+        let mut r = Road::default();
+        let w = r.walk(HERE, FAR, false, &mut map);
+        assert_eq!((w.passed, w.asked, w.ride), (3, true, 4));
+        assert!(w.ladder.is_some());
+        assert_eq!(r.left(), (FAR, &[FAR][..], &[][..]));
+        let w = r.walk(HERE, FAR, false, &mut map);
+        assert_eq!((w.passed, w.asked, w.ride), (0, false, -1));
+        assert_eq!((w.dir, map.2), (Vec2::new(1.0, 0.0), 1));
+    }
+
+    #[test]
+    fn a_rider_passes_one_corner_a_step() {
+        let near = Vec3::new(0.5, 0.0, 0.0);
+        let mut map = Map(vec![near, near], vec![], 0);
+        let mut r = Road::default();
+        assert_eq!(r.walk(HERE, FAR, true, &mut map).passed, 1);
+        assert_eq!(r.walk(HERE, FAR, false, &mut map).passed, 1);
+        // Walked out: a goal on this level is walked at, one above is asked for each time.
+        assert_eq!(r.walk(HERE, FAR, false, &mut map).passed, 0);
+        assert_eq!(map.2, 1);
+        assert!(r.walk(Vec3::new(9.0, 2.0, 9.0), FAR, false, &mut map).asked);
     }
 
     #[test]

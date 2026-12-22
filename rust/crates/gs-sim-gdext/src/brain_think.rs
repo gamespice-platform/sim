@@ -31,6 +31,8 @@ mod flag {
     pub const WALL_RUNNING: i64 = 128;
     pub const AIR_JUMP_READY: i64 = 256;
     pub const RIDING: i64 = 512;
+    /// Walks ask `set_ways`' world for routes and rides.
+    pub const WAYS: i64 = 1024;
 }
 
 /// What is left for the script ([`GSSimBotMind::think_act`]'s first value).
@@ -254,7 +256,7 @@ impl GSSimBotMind {
         if q.flags & flag::GOING != 0 || (q.flags & flag::PRESS != 0 && !o.retreat) {
             // A flag carrier shoots on the move and keeps running home.
             act.press(press::CROUCH, false);
-            match self.road.toward(v3(q.here), v3(q.to)) {
+            match self.step_to(v3(q.here), v3(q.to)) {
                 Some((dir, passed)) => {
                     act.legs = set_move(act.view.yaw, dir + o.sidestep);
                     act.passed = passed as f64;
@@ -347,8 +349,14 @@ impl GSSimBotMind {
             if d & did::LEGS as i64 != 0 {
                 act.legs = Vec2::of(r[7], r[8]);
             } else if r[4] == 3.0 {
-                act.stage = stage::LISTEN_WALK;
-                act.at = [r[10], r[11], r[12]];
+                let to = Vec3::new(r[10] as f32, r[11] as f32, r[12] as f32);
+                if let Some((dir, passed)) = self.step_to(v3(q.here), to) {
+                    act.legs = set_move(act.view.yaw, dir);
+                    act.passed = passed as f64;
+                } else {
+                    act.stage = stage::LISTEN_WALK;
+                    act.at = three(to);
+                }
             }
         } else if r[0] == calm::ROAMED {
             act.view = View {
@@ -429,7 +437,7 @@ impl GSSimBotMind {
         act.press(AIR_JUMP, r & packed::AIR_JUMP != 0);
         act.counter += r >> 32;
         let mut stuck = 0;
-        if q.flags & flag::RIDING == 0 {
+        if q.flags & flag::RIDING == 0 && !self.climbs_now() {
             // A duel strafes on the spot by design; only travelling can be stuck.
             let pushing = act.legs.length() as f64 > 0.3 && act.state != state::FIGHT;
             stuck = self
@@ -519,7 +527,8 @@ impl GSSimBotMind {
     /// One think's `_act`, tricks and unstick on the state this mind keeps. `flags`: `act_calm`'s
     /// 1, 2 and 4 (in a fight 1 lets the style have its say after it), 8 somebody is in sight,
     /// 16 it is on urgent business at `to`, 32 it presses on to `to`, 64 grounded, 128 wall
-    /// running, 256 its air jump is ready, 512 a ride moves its legs (no unstick). `a`, `b`, `c`:
+    /// running, 256 its air jump is ready, 512 a ride moves its legs (no unstick), 1024 its walks
+    /// ask [`Self::set_ways`]' world, so 4 and 5 below never come up. `a`, `b`, `c`:
     /// in a fight the point aimed at, the target's velocity and its position; else
     /// [`Self::roam`]'s `face` and how the target last seen moved. `io`: yaw, pitch, the brain
     /// stream's counter, the style's, now, dt, projectile speed, health, magazine.
@@ -531,7 +540,7 @@ impl GSSimBotMind {
     /// script's too), 1 2 yaw and pitch, 3 4 the move, 5 the buttons (`GSBotIntentTable`'s bits),
     /// 6 the state by number, 7 the brain's counter, 8 9 10 the style's counter, phase and phases
     /// begun, 11 corners passed, 12 what happened (1 the first shot, 2 no picking up now,
-    /// `recall::did` from 4 on), 13 `unstick_step`'s answer, 14 `tricks_step`'s counts, 15 what
+    /// `recall::did` from 4 on, 64 a new route and 128 a ride as [`Self::walk_to`] tells them), 13 `unstick_step`'s answer, 14 `tricks_step`'s counts, 15 what
     /// the calm or styled part chose, 16 the scene by number, 17 18 19 the point, 20 to 23 the
     /// look and its point, 24 25 the sidestep, 26 27 when the first shot went and how far off.
     /// Empty for a short `io`, with nothing changed.
@@ -600,6 +609,7 @@ impl GSSimBotMind {
             look: [0.0; 4],
             sidestep: Vec2::ZERO,
         };
+        self.ways_open(flags & flag::WAYS != 0, flags & flag::RIDING != 0, now);
         if flags & flag::SEEN != 0 {
             self.body_fight(&q, &mut act);
         } else {
@@ -610,6 +620,7 @@ impl GSSimBotMind {
         } else {
             (0, 0)
         };
+        act.events |= self.ways_close();
         let row: [f64; ROW_LEN] = [
             act.stage,
             act.view.yaw,

@@ -81,7 +81,7 @@ impl GSSimBotMind {
                 a[9] = flag(quiet);
                 a[11] = state as f64;
                 (a[12], a[13], a[14]) = (to.x as f64, to.y as f64, to.z as f64);
-                if let Some((dir, passed)) = self.road.toward(at, to) {
+                if let Some((dir, passed)) = self.step_to(at, to) {
                     a[0] = code::WALKED;
                     // By the view it had: the look comes after.
                     let legs = set_move(yaw, dir);
@@ -189,7 +189,7 @@ impl GSSimBotMind {
     /// The legs of a fight answer: code, move x y, corners passed. Without a route to `to` the
     /// script walks.
     pub(crate) fn style_legs(&mut self, here: Vector3, to: Vec3, yaw: f64) -> (f64, Vec2, usize) {
-        match self.road.toward(v3(here), to) {
+        match self.step_to(v3(here), to) {
             Some((dir, passed)) => (code::WALKED, set_move(yaw, dir), passed),
             None => (code::WALK, Vec2::ZERO, 0),
         }
