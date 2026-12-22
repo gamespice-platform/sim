@@ -12,6 +12,7 @@
 
 mod bits;
 pub mod fields;
+pub mod input_batch;
 pub mod net_core;
 pub mod net_rest;
 #[cfg(test)]

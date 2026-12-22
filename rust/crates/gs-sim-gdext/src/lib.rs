@@ -78,6 +78,8 @@ mod grid2d;
 mod hazards;
 #[cfg(feature = "motor")]
 mod hulls;
+#[cfg(feature = "net_bits")]
+mod input_batch;
 #[cfg(feature = "interest")]
 mod interest;
 #[cfg(feature = "interp")]
