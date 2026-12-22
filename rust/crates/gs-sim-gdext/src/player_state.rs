@@ -16,6 +16,8 @@ pub struct GSSimPlayerState {
     out: Vec<f64>,
     /// This tick's commands as their makers told them (`player_told.rs`).
     pub(crate) told: gs_sim_players::told::Commands,
+    /// Where the players look (`player_views.rs`).
+    pub(crate) views: gs_sim_players::views::Views,
     /// The weapon rows (`player_hands.rs`).
     #[cfg(feature = "weapon")]
     pub(crate) hands: gs_sim_weapon::hands::Hands,
@@ -108,8 +110,10 @@ impl GSSimPlayerState {
     /// 16: the tick's commands told by their makers (`begin_told`, `tell_commands`, `moved_told`,
     /// `GSSimBotTable.tell_to`).
     /// 17: a use's rounds and cadence, and a switch's clocks (`spend_use`, `finish_switch`).
+    /// 18: where the players look (`tell_pitches`, `aim_view`, `walk_aims_told`, `LEFT_VIEW`, and
+    /// `GSSimFpsNetPullBatch.write_aims_left`, `GSSimKillViewBatch.record_told`).
     #[constant]
-    const API: i64 = 17;
+    const API: i64 = 18;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -178,6 +182,7 @@ impl GSSimPlayerState {
             self.leaves.clear(slot);
         }
         self.told.clear(slot);
+        self.views.clear(slot);
         self.states.remove(slot)
     }
 

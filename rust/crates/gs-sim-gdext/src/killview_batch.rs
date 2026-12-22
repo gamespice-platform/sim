@@ -10,6 +10,7 @@ use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
 use gs_sim_hold::euler_yxz;
 use gs_sim_math::Vec3;
+use gs_sim_motor::cols::YAW;
 use gs_sim_players::state::ALIVE;
 use gs_sim_players::table::{COL_CROUCH, COL_MODE, COL_POSITION, COL_VELOCITY};
 use gs_sim_weapon::{Posture, loans::Loan, spread_with};
@@ -20,6 +21,8 @@ use std::f64::consts::PI;
 const HELD: usize = AUX + 4;
 /// Floats per row of [method GSSimKillViewBatch.record]: handle, yaw, pitch, spread.
 const ROW: usize = 4;
+/// Floats per row of [method GSSimKillViewBatch.record_told]: handle, spread.
+const ROW_TOLD: usize = 2;
 const SPREAD: usize = 6;
 const FLAGS: usize = 10;
 const SPEED: usize = 11;
@@ -135,23 +138,59 @@ impl GSSimKillViewBatch {
     #[func]
     fn record(&mut self, time: f64, cursor: Vector2, rows: PackedFloat64Array) -> PackedInt32Array {
         crate::calls::hit("GSSimKillViewBatch.record");
-        let mut left = PackedInt32Array::new();
+        let rows = rows.as_slice().as_chunks::<ROW>().0;
+        let told = rows.iter().map(|row| (row[0] as i64, row[3]));
+        self.store(time, cursor, told, |i, _, _, _| {
+            Some([rows[i][1], rows[i][2]])
+        })
+    }
+
+    /// [method record] for rows of handle and cone: the view is the motor row's yaw and the pitch told for [param tick]
+    /// (`GSSimPlayerState.tell_pitches`). A player told none is left too.
+    #[func]
+    fn record_told(
+        &mut self,
+        time: f64,
+        cursor: Vector2,
+        tick: i64,
+        rows: PackedFloat64Array,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimKillViewBatch.record_told");
+        let rows = rows.as_slice().as_chunks::<ROW_TOLD>().0;
+        let told = rows.iter().map(|row| (row[0] as i64, row[1]));
+        self.store(time, cursor, told, |_, state, slot, cols| {
+            Some([*cols.get(YAW)?, state.views.pitch(slot, tick)?])
+        })
+    }
+}
+
+impl GSSimKillViewBatch {
+    /// One sample per (handle, cone) of `rows`, seen along `view(row number, state, slot, motor row)`'s yaw and pitch.
+    /// The row numbers it could not take.
+    fn store(
+        &mut self,
+        time: f64,
+        cursor: Vector2,
+        rows: impl Iterator<Item = (i64, f64)>,
+        view: impl Fn(usize, &GSSimPlayerState, usize, &[f64]) -> Option<[f64; 2]>,
+    ) -> PackedInt32Array {
         let Some(state) = self.state.as_mut() else {
-            left.extend(0..(rows.len() / ROW) as i32);
-            return left;
+            return (0..rows.count() as i32).collect();
         };
+        let mut left = PackedInt32Array::new();
         let mut state = state.bind_mut();
         let motor = state.motor.clone();
         let motor = motor.as_ref().map(|m| m.bind());
-        for (i, row) in rows.as_slice().as_chunks::<ROW>().0.iter().enumerate() {
-            let taken = at_mut(&mut self.eyes, row[0] as i64)
+        for (i, (handle, cone)) in rows.enumerate() {
+            let taken = at_mut(&mut self.eyes, handle)
                 .and_then(Option::as_mut)
                 .and_then(|eye| {
                     let body = eye.body?;
                     let motor = motor.as_ref()?;
                     let cols = motor.resident_cols(motor.keyed_slot(eye.slot))?;
-                    let cone = if row[3] >= 0.0 {
-                        row[3]
+                    let [yaw, pitch] = view(i, &state, eye.slot, cols)?;
+                    let cone = if cone >= 0.0 {
+                        cone
                     } else {
                         lent_cone(state.loans.get_mut(eye.slot)?)?
                     };
@@ -161,7 +200,7 @@ impl GSSimKillViewBatch {
                     aux[FLAGS] += seen.flags;
                     aux[SPEED] = seen.speed;
                     let head = row_head(
-                        eye_basis(row[1], row[2]),
+                        eye_basis(yaw, pitch),
                         seen.eye,
                         body[0],
                         [cursor.x, cursor.y],

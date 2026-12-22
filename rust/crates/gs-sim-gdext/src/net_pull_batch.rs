@@ -15,7 +15,7 @@ use gs_sim_motor::net_pull_batch::{
     RESIDENT_COLUMNS, Resident, WEAPON_STRIDE, applied, players, pull_all,
 };
 use gs_sim_motor::weapon_net::weapon_code;
-use gs_sim_snapshot::net_rest::{aim_direction, challenge_value_wire, challenge_wire, health_wire};
+use gs_sim_snapshot::net_rest::{challenge_value_wire, challenge_wire, health_wire};
 
 /// Every carrier's replicated movement and weapon integers in one call.
 #[derive(GodotClass)]
@@ -25,23 +25,23 @@ pub struct GSSimFpsNetPullBatch {
     /// [`FIELDS`] as names, made on the first [method pull_apply].
     names: Vec<StringName>,
     /// Tracked players by handle; an untracked handle is reused.
-    rows: Vec<Option<Tracked>>,
+    pub(crate) rows: Vec<Option<Tracked>>,
     free: Vec<usize>,
     /// [`REST`] as names, made on the first [method write_rest].
     rest: Vec<StringName>,
     always_relevant: StringName,
-    interest_aim: StringName,
+    pub(crate) interest_aim: StringName,
 }
 
 /// One tracked player: his net object and what is kept for it between ticks.
-struct Tracked {
+pub(crate) struct Tracked {
     net: Gd<Object>,
     id: StringName,
     row: Resident,
     /// The net's identity where this peer has the say over it ([method write_rest]).
-    identity: Option<Gd<Object>>,
+    pub(crate) identity: Option<Gd<Object>>,
     /// The `interest_aim` last written on it.
-    aim: Option<[f32; 3]>,
+    pub(crate) aim: Option<[f32; 3]>,
 }
 
 /// Values in [method write_weapon]'s row: the weapon row, then `[fitted, reloading, switching]`.
@@ -395,25 +395,7 @@ impl GSSimFpsNetPullBatch {
         }
         let mut set = 0;
         for (h, at) in hs.iter().zip(a.as_chunks::<2>().0) {
-            let Some(t) = usize::try_from(*h)
-                .ok()
-                .and_then(|h| self.rows.get_mut(h)?.as_mut())
-            else {
-                continue;
-            };
-            let Some(on) = t.identity.as_mut().filter(|i| i.is_instance_valid()) else {
-                continue;
-            };
-            let aim = aim_direction(at[0], at[1]);
-            if t.aim.map(|w| w.map(f32::to_bits)) == Some(aim.map(f32::to_bits)) {
-                continue;
-            }
-            on.set(
-                &self.interest_aim,
-                &Vector3::new(aim[0], aim[1], aim[2]).to_variant(),
-            );
-            t.aim = Some(aim);
-            set += 1;
+            set += i64::from(self.set_aim(*h, *at) == Some(true));
         }
         set
     }

@@ -195,16 +195,31 @@ impl GSSimPlayerState {
         eye: f64,
     ) -> PackedVector3Array {
         crate::calls::hit("GSSimPlayerState.walk_aims");
+        let pitches = pitches.as_slice();
+        self.aims_of(&rows, eye, |i, _| pitches.get(i).copied())
+    }
+}
+
+impl GSSimPlayerState {
+    /// [`Self::walk_aims`] with `pitch(index in rows, slot)`; empty too when a row has none.
+    pub(crate) fn aims_of(
+        &self,
+        rows: &PackedInt32Array,
+        eye: f64,
+        pitch: impl Fn(usize, usize) -> Option<f64>,
+    ) -> PackedVector3Array {
         let Some(motor) = self.motor.as_ref().map(|m| m.bind()) else {
             return PackedVector3Array::new();
         };
         let roster = self.states.roster();
         let mut out = Vec::with_capacity(rows.len() * 3);
-        for (&row, &pitch) in rows.as_slice().iter().zip(pitches.as_slice()) {
+        for (i, &row) in rows.as_slice().iter().enumerate() {
             let told = (usize::try_from(row).ok())
                 .and_then(|r| roster.get(r))
-                .and_then(|&slot| motor.slot_tick(motor.keyed_slot(slot)))
-                .and_then(|(_, new, _)| aim::aim(new, pitch, eye));
+                .and_then(|&slot| {
+                    let (_, new, _) = motor.slot_tick(motor.keyed_slot(slot))?;
+                    aim::aim(new, pitch(i, slot)?, eye)
+                });
             let Some(a) = told else {
                 return PackedVector3Array::new();
             };
@@ -215,9 +230,7 @@ impl GSSimPlayerState {
         }
         PackedVector3Array::from(out)
     }
-}
 
-impl GSSimPlayerState {
     /// [`judge`]'s word on a player as its rows stand now.
     pub(crate) fn turn(&self, slot: usize, walk: &Walk) -> Turn {
         if self.states.cols(slot).is_none_or(|own| own[ALIVE] == 0.0) {

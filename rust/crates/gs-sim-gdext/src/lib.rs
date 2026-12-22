@@ -152,6 +152,8 @@ mod net_core;
 mod net_pack;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_batch;
+#[cfg(feature = "net_pull_batch")]
+mod net_pull_views;
 #[cfg(feature = "net_core")]
 mod net_rest;
 #[cfg(feature = "npc_ai_avoid")]
@@ -222,6 +224,14 @@ mod player_takers;
     feature = "volumes"
 ))]
 mod player_told;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "volumes"
+))]
+mod player_views;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_vitals;
 #[cfg(all(

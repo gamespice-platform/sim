@@ -13,6 +13,8 @@ pub const SPRINT: i32 = 8;
 pub const COOL: i32 = 16;
 /// Only the body's half is done: the weapon's tick is still to run.
 pub const QUIET: i32 = 32;
+/// The aim the turn left is held here (`crate::views`), for the caller to read when he needs it.
+pub const VIEW: i32 = 64;
 
 /// How a settled or quiet turn leaves a player.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

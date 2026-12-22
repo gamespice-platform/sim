@@ -23,6 +23,7 @@ pub mod settled;
 pub mod state;
 pub mod table;
 pub mod told;
+pub mod views;
 pub mod vitals;
 pub mod walk;
 pub mod zones;

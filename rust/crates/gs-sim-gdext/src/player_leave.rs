@@ -3,7 +3,7 @@
 
 use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
-use gs_sim_motor::cols::PREVIOUS_BUTTONS;
+use gs_sim_motor::cols::{PREVIOUS_BUTTONS, YAW};
 use gs_sim_players::due::BUTTON_SPRINT;
 use gs_sim_players::leave::{self, Left};
 use gs_sim_weapon::lanes;
@@ -25,6 +25,9 @@ impl GSSimPlayerState {
     /// [method leave_turns] only: a quiet turn, whose weapon tick is still the caller's to run.
     #[constant]
     const LEFT_QUIET: i64 = leave::QUIET as i64;
+    /// The aim the turn left is held here, for [method aim_view]: only for a pitch told with [method tell_pitches].
+    #[constant]
+    const LEFT_VIEW: i64 = leave::VIEW as i64;
 
     /// For the roster rows from [param from] up to [param to] that `GSSimServerTick.walk_rows` just took in the last
     /// [method run_walk]'s tick: one word each, -1 for a quiet turn (all of it the caller's), else flags of what the turn
@@ -50,6 +53,7 @@ impl GSSimPlayerState {
         crate::calls::hit("GSSimPlayerState.forget_leave");
         if let Ok(slot) = usize::try_from(slot) {
             self.leaves.clear(slot);
+            self.views.forget(slot);
         }
     }
 }
@@ -75,10 +79,12 @@ impl GSSimPlayerState {
                 continue;
             }
             let ran = motor.slot_tick(motor.keyed_slot(slot));
-            let Some((feet, held)) = ran.and_then(|(_, new, _)| {
-                Some((*new.first_chunk::<3>()?, new[PREVIOUS_BUTTONS] as i64))
+            let Some((feet, held, yaw)) = ran.and_then(|(_, new, _)| {
+                let feet = *new.first_chunk::<3>()?;
+                Some((feet, new[PREVIOUS_BUTTONS] as i64, new[YAW]))
             }) else {
                 self.leaves.clear(slot);
+                self.views.forget(slot);
                 words.push(leave::FRESH | if quiet { leave::QUIET } else { 0 });
                 continue;
             };
@@ -96,6 +102,9 @@ impl GSSimPlayerState {
             }
             if self.hands.lane(slot, tick) == lanes::COOL {
                 word |= leave::COOL;
+            }
+            if self.views.leave(slot, tick, yaw) {
+                word |= leave::VIEW;
             }
             words.push(word);
         }
