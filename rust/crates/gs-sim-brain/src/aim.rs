@@ -84,6 +84,9 @@ pub fn direction(yaw: f64, pitch: f64) -> Vec3 {
     )
 }
 
+/// Where to aim, from the eye, the point and the target's velocity (`GSBotAim.aim_solver`).
+pub type Solver<'a> = &'a dyn Fn(Vec3, Vec3, Vec3) -> Vec3;
+
 impl Aim {
     /// A fresh aim whose stream has `key` (the script's `stream(&"gs_bot_aim")`).
     pub fn new(key: i64) -> Self {
@@ -178,7 +181,7 @@ impl Aim {
         settled + self.flinch
     }
 
-    /// `track` without an aim solver; returns nothing, the view is turned in place.
+    /// `track`; returns nothing, the view is turned in place. `solver` is the game's aim solver.
     #[allow(clippy::too_many_arguments)]
     pub fn track(
         &mut self,
@@ -190,6 +193,7 @@ impl Aim {
         dt: f64,
         projectile_speed: f64,
         engaged_at: f64,
+        solver: Option<Solver>,
         p: &AimProfile,
     ) {
         self.decay(dt);
@@ -202,7 +206,9 @@ impl Aim {
             }
             aim = aim + scale3(self.vel_est - velocity, LAG_REACH);
         }
-        if projectile_speed > 0.0 {
+        if let Some(solve) = solver {
+            aim = solve(eye, aim, velocity);
+        } else if projectile_speed > 0.0 {
             let lead = eye.distance_to(aim) as f64 / projectile_speed;
             aim = aim + scale3(scale3(velocity, lead), p.prediction);
         }
@@ -442,6 +448,7 @@ mod tests {
                 1.0 / 60.0,
                 0.0,
                 0.0,
+                None,
                 &p,
             );
             fired |= aim.trigger(&v, now, 10.0, 0.3, &p);

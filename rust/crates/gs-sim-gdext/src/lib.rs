@@ -36,6 +36,7 @@ mod brain_recall;
 mod brain_roam;
 #[cfg(feature = "brain")]
 mod brain_sense;
+mod brain_solver;
 #[cfg(feature = "brain")]
 mod brain_style;
 #[cfg(feature = "brain")]

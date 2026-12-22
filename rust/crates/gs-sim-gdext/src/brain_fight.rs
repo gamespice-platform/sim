@@ -2,8 +2,9 @@
 //! pushed when it changes and the standoff clock lives here. No engine calls: worker-safe.
 
 use crate::brain::{GSSimBotMind, aim_profile, v3};
+use crate::brain_solver::asked;
 use godot::prelude::*;
-use gs_sim_brain::aim::View;
+use gs_sim_brain::aim::{Solver, View};
 use gs_sim_brain::fight::{FightOut, FirstShot, RETREAT_HEALTH, Standoff};
 use gs_sim_brain::num::{Stream, Vec2};
 use gs_sim_brain::{FightIn, FightProfile, Strafe, fight};
@@ -46,7 +47,17 @@ impl GSSimBotMind {
         i.push = stale && !(i.roll_cover && i.health < RETREAT_HEALTH);
         let mut rng = Stream::new(self.brain_key, counter);
         let profile = &self.fighting.profile;
-        let o = fight(&mut self.aim, view, first, strafe, &mut rng, &i, profile);
+        let solver = asked(&self.solver);
+        let o = fight(
+            &mut self.aim,
+            view,
+            first,
+            strafe,
+            &mut rng,
+            &i,
+            solver.as_ref().map(|f| f as Solver),
+            profile,
+        );
         (o, rng.counter)
     }
 }

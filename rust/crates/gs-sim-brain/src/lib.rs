@@ -8,6 +8,7 @@
 
 pub mod act;
 pub mod aim;
+pub mod ballistic;
 pub mod climb;
 pub mod fight;
 pub mod finish;

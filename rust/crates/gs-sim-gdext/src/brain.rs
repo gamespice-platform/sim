@@ -117,6 +117,8 @@ pub struct GSSimBotMind {
     pub(crate) climb: gs_sim_brain::climb::Climb,
     /// The weapon it fetches ([`Self::set_fetch`]).
     pub(crate) errand: crate::brain_fetch::Errand,
+    /// The game's aim solver, invalid when it has none.
+    pub(crate) solver: Callable,
     /// The world its walks ask, and what they did ([`Self::set_ways`]).
     pub(crate) ways: crate::brain_walk::Ways,
     /// Reaction, first shot, strafe and rolls ([`Self::think_act`]).
@@ -274,6 +276,7 @@ impl IRefCounted for GSSimBotMind {
             fighting: Default::default(),
             climb: Default::default(),
             errand: Default::default(),
+            solver: Callable::invalid(),
             ways: Default::default(),
             body: Default::default(),
         }
@@ -428,6 +431,7 @@ impl GSSimBotMind {
             yaw: a[0],
             pitch: a[1],
         };
+        let solver = crate::brain_solver::asked(&self.solver);
         self.aim.track(
             &mut v,
             v3(eye),
@@ -437,6 +441,7 @@ impl GSSimBotMind {
             a[4],
             a[5],
             a[2],
+            solver.as_ref().map(|f| f as gs_sim_brain::aim::Solver),
             &p,
         );
         view_out(v)
@@ -535,6 +540,7 @@ impl GSSimBotMind {
             eased: a[io::STRAFE_EASED],
         };
         let mut rng = Stream::new(self.brain_key, a[io::COUNTER] as i64);
+        let solver = crate::brain_solver::asked(&self.solver);
         let o = fight(
             &mut self.aim,
             &mut view,
@@ -542,6 +548,7 @@ impl GSSimBotMind {
             &mut strafe,
             &mut rng,
             &i,
+            solver.as_ref().map(|f| f as gs_sim_brain::aim::Solver),
             &p,
         );
         let b = |x: bool| if x { 1.0 } else { 0.0 };

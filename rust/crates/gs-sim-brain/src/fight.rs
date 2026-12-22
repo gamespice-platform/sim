@@ -124,6 +124,7 @@ pub fn fight(
     strafe: &mut Strafe,
     rng: &mut Stream,
     i: &FightIn,
+    solver: Option<crate::aim::Solver>,
     p: &FightProfile,
 ) -> FightOut {
     let mut out = FightOut::default();
@@ -136,6 +137,7 @@ pub fn fight(
         i.dt,
         i.projectile_speed,
         i.engaged_at,
+        solver,
         &p.aim,
     );
 
@@ -306,6 +308,7 @@ mod tests {
                 &mut strafe,
                 &mut rng,
                 &i,
+                None,
                 &p,
             );
             assert_eq!(o.scene, 1);
@@ -358,6 +361,7 @@ mod tests {
                 &mut strafe,
                 &mut rng,
                 &i,
+                None,
                 &p,
             );
             // Facing the target (-Z from yaw 0), walking in is +y in the legs' frame.
