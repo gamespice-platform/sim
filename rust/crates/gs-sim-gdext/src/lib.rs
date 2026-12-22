@@ -241,6 +241,8 @@ mod random;
 mod rank;
 #[cfg(feature = "remote_render")]
 mod remote_render;
+#[cfg(feature = "present")]
+mod ribbons;
 #[cfg(feature = "road")]
 mod road;
 #[cfg(feature = "route")]
