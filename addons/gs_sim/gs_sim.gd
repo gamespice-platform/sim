@@ -39,6 +39,7 @@ const MODULES := {
 	&"trace": &"GSSimFlatTrace",
 	&"players": &"GSSimPlayerPost",
 	&"server_tick": &"GSSimServerTick",
+	&"player_state": &"GSSimPlayerState",
 	&"present": &"GSSimPresentLod",
 	&"remote_render": &"GSSimRemoteRender",
 	&"world_hold": &"GSSimWorldHold",

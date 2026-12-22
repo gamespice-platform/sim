@@ -14,6 +14,7 @@
 
 use crate::batch::GSSimMotorBatch;
 use crate::hulls::GSSimHullWorld;
+use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
 use gs_sim_events::{EventTable, FLOATS, IN, IN_B_MODE, IN_B_Y, INTS, kind, slot};
 use gs_sim_players::activity::Activity;
@@ -26,6 +27,8 @@ pub struct GSSimServerTick {
     cfg: Config,
     motor: Option<Gd<GSSimMotorBatch>>,
     world: Option<Gd<GSSimHullWorld>>,
+    /// The resident player state table ([`Self::state`]).
+    state: Option<Gd<GSSimPlayerState>>,
     table: Table,
     /// This tick's derived motor edges ([`Self::EVENT_STRIDE`] ints and two floats each).
     events: EventTable,
@@ -68,8 +71,9 @@ impl GSSimServerTick {
     /// 6: [`Self::pre`], the players' pre-motor pass (body gate and ladder wish).
     /// 7: the players' last-active column ([`Self::activity_note`], [`Self::activity_due`],
     /// [`Self::activity_take`], [`Self::activity_flush`]).
+    /// 8: the resident player state table ([`Self::state`], [`Self::begin_state`]).
     #[constant]
-    const API: i64 = 7;
+    const API: i64 = 8;
     /// Floats per row of [`Self::pre`]'s input (`gs_sim_players::pre::IN`).
     #[constant]
     const PRE_IN: i64 = pre::IN as i64;
@@ -112,6 +116,34 @@ impl GSSimServerTick {
         self.motor
             .get_or_insert_with(GSSimMotorBatch::new_gd)
             .clone()
+    }
+
+    /// The players' resident state table, made on first call and reading its players' motor rows
+    /// from [method motor]: the script writes a value there when it changes.
+    #[func]
+    fn state(&mut self) -> Gd<GSSimPlayerState> {
+        crate::calls::hit("GSSimServerTick.state");
+        let motor = self
+            .motor
+            .get_or_insert_with(GSSimMotorBatch::new_gd)
+            .clone();
+        self.state
+            .get_or_insert_with(|| GSSimPlayerState::with_motor(motor))
+            .clone()
+    }
+
+    /// [method begin] from [method state]'s roster, with no rows from the script; the rows begun.
+    #[func]
+    fn begin_state(&mut self) -> i64 {
+        crate::calls::hit("GSSimServerTick.begin_state");
+        let Some(state) = self.state.as_ref() else {
+            return 0;
+        };
+        let motor = self.motor.as_ref().map(|m| m.bind());
+        self.table.begin_states(state.bind().states(), |s| {
+            motor.as_ref().map_or(-1, |m| m.keyed_slot(s))
+        });
+        self.table.len() as i64
     }
 
     /// The hull world whose feet [`Self::step`] takes as the table's origins (null: none).

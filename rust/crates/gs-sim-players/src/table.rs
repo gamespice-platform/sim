@@ -8,6 +8,8 @@
 //! resident motor rows (`GSFpsState` columns, [`COL_POSITION`] and on) and the hull world's feet.
 //! [`Table::export`] hands it back as [`STRIDE`] floats per row.
 
+use crate::state::{self, States};
+
 /// Floats per row of [`Table::begin`]'s input.
 pub const BEGIN: usize = 5;
 /// Floats per row of [`Table::export`]'s output.
@@ -59,6 +61,8 @@ pub struct Table {
     pub flags: Vec<u32>,
     pub health: Vec<f64>,
     pub weapon: Vec<i64>,
+    /// [`Self::begin_states`]' rows, kept between ticks.
+    rows: Vec<f64>,
 }
 
 impl Table {
@@ -94,6 +98,27 @@ impl Table {
                 self.ducking[i] = 0.0;
             }
         }
+    }
+
+    /// [`Self::begin`] from the resident state table's roster ([`crate::state`]), `motor_slot` its
+    /// players' resident motor rows (-1: none): no script rows.
+    pub fn begin_states(&mut self, states: &States, motor_slot: impl Fn(usize) -> i64) {
+        let mut rows = std::mem::take(&mut self.rows);
+        rows.clear();
+        for &s in states.roster() {
+            if let (Some(id), Some(c)) = (states.id(s), states.cols(s)) {
+                let motor = motor_slot(s) as f64;
+                rows.extend_from_slice(&[
+                    id as f64,
+                    motor,
+                    c[state::ALIVE],
+                    c[state::HEALTH],
+                    c[state::WEAPON],
+                ]);
+            }
+        }
+        self.begin(&rows);
+        self.rows = rows;
     }
 
     fn resize(&mut self, n: usize) {
@@ -183,6 +208,21 @@ mod tests {
         c[COL_MODE] = mode;
         c[COL_CROUCH] = crouch;
         c
+    }
+
+    #[test]
+    fn the_state_roster_begins_the_same_table_as_script_rows() {
+        let mut st = States::default();
+        let (a, b) = (st.add(4), st.add(6));
+        st.set(a, state::ALIVE, &[1.0, 80.0]);
+        st.set(a, state::WEAPON, &[3.0]);
+        st.set(b, state::ALIVE, &[0.0, 0.0]);
+        assert!(st.set_roster(&[b as i64, a as i64]));
+        let (mut native, mut script) = (Table::default(), Table::default());
+        native.begin_states(&st, |s| if s == a { 12 } else { -1 });
+        script.begin(&[6.0, -1.0, 0.0, 0.0, 0.0, 4.0, 12.0, 1.0, 80.0, 3.0]);
+        assert_eq!(native.digest(), script.digest());
+        assert_eq!(native.len(), 2);
     }
 
     #[test]

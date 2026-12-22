@@ -90,6 +90,8 @@ mod npc_ai_senses;
 mod pace;
 #[cfg(feature = "panes")]
 mod panes;
+#[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+mod player_state;
 #[cfg(feature = "players")]
 mod players;
 #[cfg(any(feature = "brain", feature = "clips"))]

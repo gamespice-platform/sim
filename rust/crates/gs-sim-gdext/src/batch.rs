@@ -55,6 +55,8 @@ struct SlotData {
     tun: PackedFloat64Array,
     state: Gd<GSSimMotorState>,
     tick: SlotTick,
+    /// The player's row in the resident state table ([`GSSimMotorBatch::slot_key`]), or -1.
+    key: i64,
 }
 
 #[derive(GodotClass)]
@@ -72,6 +74,8 @@ pub struct GSSimMotorBatch {
     rests: Vec<(usize, Gd<GSSimMotorState>, Rest)>,
     /// The players' resident rows ([`Self::slot_add`]).
     slots: Slots<SlotData>,
+    /// Motor slot per state table row ([`Self::slot_key`]), -1 for none.
+    by_key: Vec<i64>,
     /// Players' loops begun ([`Self::begin`]); stamps a [`SlotTick`].
     tick: u64,
     rows: i64,
@@ -84,6 +88,22 @@ impl GSSimMotorBatch {
     pub(crate) fn resident_cols(&self, slot: i64) -> Option<&[f64]> {
         let row = self.slots.get(usize::try_from(slot).ok()?)?;
         row.synced().then_some(&row.cols[..])
+    }
+
+    /// The motor slot of state table row `key` ([`Self::slot_key`]), or -1.
+    pub(crate) fn keyed_slot(&self, key: usize) -> i64 {
+        self.by_key.get(key).copied().unwrap_or(-1)
+    }
+
+    /// Row `key` no longer has motor slot `slot` (it keeps a later one).
+    fn unkey(&mut self, key: i64, slot: i64) {
+        if let Some(s) = usize::try_from(key)
+            .ok()
+            .and_then(|k| self.by_key.get_mut(k))
+            && *s == slot
+        {
+            *s = -1;
+        }
     }
 
     /// Slot `slot`'s tick in this loop, for the server tick's event rows: its columns before
@@ -232,17 +252,45 @@ impl GSSimMotorBatch {
             tun,
             state,
             tick: SlotTick::default(),
+            key: -1,
         }) as i64
+    }
+
+    /// Names the player at `slot` by its row in the resident state table (`GSSimPlayerState`'s
+    /// slot; -1 for none), so the table finds this motor row by itself. The name goes when the slot
+    /// is removed. False when there is no such row.
+    #[func]
+    fn slot_key(&mut self, slot: i64, key: i64) -> bool {
+        crate::calls::hit("GSSimMotorBatch.slot_key");
+        let Some(row) = usize::try_from(slot)
+            .ok()
+            .and_then(|s| self.slots.get_mut(s))
+        else {
+            return false;
+        };
+        let old = std::mem::replace(&mut row.data.key, key);
+        self.unkey(old, slot);
+        if let Ok(k) = usize::try_from(key) {
+            if self.by_key.len() <= k {
+                self.by_key.resize(k + 1, -1);
+            }
+            self.by_key[k] = slot;
+        }
+        true
     }
 
     /// Drops a player's row; false when there was none.
     #[func]
     fn slot_remove(&mut self, slot: i64) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_remove");
-        usize::try_from(slot)
+        let Some(data) = usize::try_from(slot)
             .ok()
             .and_then(|s| self.slots.remove(s))
-            .is_some()
+        else {
+            return false;
+        };
+        self.unkey(data.key, slot);
+        true
     }
 
     /// Writes a player's columns (its whole `GSFpsState` columns, gs-player-controller 43's 32

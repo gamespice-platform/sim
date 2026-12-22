@@ -7,6 +7,7 @@ const CHANNEL := "gs.sim.selftest"
 
 const NetExactChecks := preload("res://examples/net_exact_checks.gd")
 const ServerTickChecks := preload("res://examples/server_tick_checks.gd")
+const PlayerStateChecks := preload("res://examples/player_state_checks.gd")
 const ShotsChecks := preload("res://examples/shots_checks.gd")
 const WorldHoldChecks := preload("res://examples/world_hold_checks.gd")
 const ReachChecks := preload("res://examples/reach_checks.gd")
@@ -71,6 +72,8 @@ func _run() -> void:
 		ShotsChecks.run(_check)
 	if ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"pre"):
 		ServerTickChecks.run(_check)
+	if GSSim.has(&"player_state"):
+		PlayerStateChecks.run(_check)
 	if GSSim.has(&"rank"):
 		RankChecks.run(_check)
 	NetExactChecks.run(_check)
