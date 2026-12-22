@@ -1186,15 +1186,12 @@ impl Ctx<'_> {
                     )
                 })
                 .collect();
+            // A NaN score (a position that is not a number) goes last: every pair must have an order, or the
+            // sort may drop an `always` one or panic.
             keys.sort_by(|a, b| {
-                use std::cmp::Ordering::*;
-                if a.0 == b.0 {
-                    a.1.partial_cmp(&b.1).unwrap_or(Equal)
-                } else if a.0 < b.0 {
-                    Less
-                } else {
-                    Greater
-                }
+                (a.0.is_nan().cmp(&b.0.is_nan()))
+                    .then(a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
+                    .then(a.1.total_cmp(&b.1))
             });
             let cap = c.cap as usize;
             let top: Vec<usize> = keys[..cap].iter().map(|k| relevant[k.1 as usize]).collect();
@@ -1560,5 +1557,52 @@ mod tests {
         assert_eq!(r.read_bits(32), 100);
         assert_eq!(r.read_bits(12), 0);
         assert_eq!(r.read_bits(8), TAIL_MARK);
+    }
+
+    /// The peer's own position is not a number, so every score but an `always` one is NaN: the build must still
+    /// finish, with the `always` ones first and the rest in their own order.
+    #[test]
+    fn a_capped_job_survives_a_position_that_is_not_a_number() {
+        let ids: Vec<Option<Ident>> = (0..64)
+            .map(|i| {
+                Some(Ident {
+                    net_id: i + 1,
+                    owner: 2,
+                    always: i % 7 == 3,
+                    ..Ident::default()
+                })
+            })
+            .collect();
+        let all: Vec<usize> = (0..ids.len()).collect();
+        let by_net: HashMap<i64, usize> = all.iter().map(|&r| (r as i64 + 1, r)).collect();
+        let icfg = InterestCfg {
+            on: true,
+            cap: 12,
+            ..InterestCfg::default()
+        };
+        let ctx = Ctx {
+            behs: &[],
+            ids: &ids,
+            all: &all,
+            by_net: &by_net,
+            icfg: &icfg,
+            tick: 100,
+            now_ms: 1000,
+            mtu: 1200,
+            oldest_pending: 0,
+        };
+        let mut job = Job {
+            peer_id: 2,
+            interest: true,
+            has_observer: true,
+            obs_owner: 2,
+            obs_pos: [f32::NAN, 0.0, 0.0],
+            ..Job::default()
+        };
+        ctx.interest_job(&mut Peer::default(), &mut job);
+        assert_eq!(job.cap_count, 64);
+        let mut kept = job.relevant.clone();
+        kept.sort_unstable();
+        assert_eq!(kept, [0, 1, 2, 3, 10, 17, 24, 31, 38, 45, 52, 59]);
     }
 }

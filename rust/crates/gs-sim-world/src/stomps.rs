@@ -8,10 +8,14 @@ use gs_sim_math::Vec3;
 use gs_sim_players::state::{ALIVE, States, TEAM};
 use std::collections::HashMap;
 
+/// `GSStomp.LETHAL_DAMAGE`.
+const LETHAL_DAMAGE: f64 = 100_000.0;
+
 /// `GSStompRules`, with what the game adds to them.
 #[derive(Clone, Copy, Debug)]
 pub struct Rules {
     pub enabled: bool,
+    /// 0 or less kills outright (`sv_stomp_damage` 0).
     pub damage: f64,
     /// The least speed of a fall that counts.
     pub min_speed: f64,
@@ -29,7 +33,7 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             enabled: false,
-            damage: 100_000.0,
+            damage: LETHAL_DAMAGE,
             min_speed: 4.0,
             head_tolerance: 0.35,
             same_team: false,
@@ -37,6 +41,17 @@ impl Default for Rules {
             cooldown_ticks: 0,
             kind: None,
             weapon: None,
+        }
+    }
+}
+
+impl Rules {
+    /// `GSStomp.amount`.
+    fn amount(&self) -> f64 {
+        if self.damage > 0.0 {
+            self.damage
+        } else {
+            LETHAL_DAMAGE
         }
     }
 }
@@ -105,7 +120,7 @@ impl Stomps {
                     weapon: self.rules.weapon,
                     tick,
                     ignores_teams: self.rules.same_team,
-                    ..Damage::new(id, victim, self.rules.damage, self.rules.kind)
+                    ..Damage::new(id, victim, self.rules.amount(), self.rules.kind)
                 },
             );
             if done.refused.is_none() {
