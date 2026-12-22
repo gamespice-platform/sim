@@ -17,6 +17,7 @@ pub mod post_head;
 pub mod pre;
 pub mod state;
 pub mod table;
+pub mod vitals;
 
 /// Floats per input row.
 pub const IN: usize = 10;

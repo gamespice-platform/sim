@@ -6,6 +6,7 @@
 //! only a player without one uses the [`POSITION`], [`VELOCITY`] and [`YAW`] columns.
 
 use crate::table::{COL_CROUCH, COL_MODE, COL_POSITION, COL_STRIDE, COL_VELOCITY};
+use crate::vitals::Regen;
 
 /// Columns of a row.
 pub const TEAM: usize = 0;
@@ -88,6 +89,7 @@ impl Sense {
 struct Row {
     id: i64,
     cols: [f64; COLUMNS],
+    regen: Regen,
 }
 
 /// The table.
@@ -111,7 +113,11 @@ impl States {
         cols[ALIVE] = 1.0;
         cols[HEALTH] = 1.0;
         cols[MAX_HEALTH] = 1.0;
-        let row = Some(Row { id, cols });
+        let row = Some(Row {
+            id,
+            cols,
+            regen: Regen::default(),
+        });
         if let Some(slot) = self.free.pop() {
             self.rows[slot] = row;
             return slot;
@@ -172,6 +178,16 @@ impl States {
 
     pub fn cols(&self, slot: usize) -> Option<&[f64; COLUMNS]> {
         Some(&self.rows.get(slot)?.as_ref()?.cols)
+    }
+
+    /// `slot`'s regeneration rules; false when there is no such row.
+    pub fn set_regen(&mut self, slot: usize, regen: Regen) -> bool {
+        let row = self.rows.get_mut(slot).and_then(Option::as_mut);
+        row.map(|r| r.regen = regen).is_some()
+    }
+
+    pub fn regen(&self, slot: usize) -> Option<Regen> {
+        Some(self.rows.get(slot)?.as_ref()?.regen)
     }
 
     /// The players in the order the tick runs them; false (roster unchanged) when a slot has no row.

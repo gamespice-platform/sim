@@ -72,6 +72,7 @@ static func run(check: Callable) -> void:
 			"a slot with no row is refused", "")
 
 	_lane_rows(state, roster, check)
+	_regen(state, roster[0], check)
 
 	# A freed motor row and a removed player.
 	var keyed := roster[1]
@@ -115,6 +116,25 @@ static func _lane_rows(state: RefCounted, roster: PackedInt64Array, check: Calla
 	check.call(bad == 0 and seen.size() == 4 and before.count(-1) == roster.size(),
 			"GSSimPlayerState.run_lanes: 200 ticks of lanes as GSSimWeaponLanes answers them",
 			"%d ticks differ, %d kinds seen" % [bad, seen.size()])
+
+
+## Health regeneration against `GSHealth.tick`'s own lines, and no step before the tick `regen_at` names.
+static func _regen(state: Object, slot: int, check: Callable) -> void:
+	var delta := 1.0 / 66.0
+	state.call(&"write_vitals", slot, true, 41.7, 100.0, 0.0, 1000)
+	state.call(&"write_regen", slot, 7.3, 330, 60.0)
+	check.call(int(state.call(&"regen_at", slot)) == 1330, "GSSimPlayerState.regen_at names the first tick past the delay", "")
+	var health := 41.7
+	var bad := 0
+	for tick: int in range(990, 1700):
+		var due: bool = tick >= int(state.call(&"regen_at", slot))
+		var before := health
+		if tick - 1000 >= 330 and health < 60.0:
+			health = minf(60.0, health + 7.3 * delta)
+		if float(state.call(&"step_regen", slot, tick, delta)) != health or (health != before and not due):
+			bad += 1
+	check.call(bad == 0 and health == 60.0 and int(state.call(&"regen_at", slot)) > 1 << 60,
+			"GSSimPlayerState.step_regen steps as GSHealth.tick does, and a full player is never due", "%d ticks differ" % bad)
 
 
 static func _const(constant: StringName) -> int:

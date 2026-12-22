@@ -55,8 +55,9 @@ impl GSSimPlayerState {
     /// The API level: callers check it and say loudly what is missing. 2: the weapon rows
     /// (`write_lane`, `write_command`, `run_lanes`).
     /// 3: the lent spread states (`lend_spread`, `run_spreads`, `take_spread`, `set_spread_rules`).
+    /// 4: health regeneration (`write_regen`, `regen_at`, `step_regen`).
     #[constant]
-    const API: i64 = 3;
+    const API: i64 = 4;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
