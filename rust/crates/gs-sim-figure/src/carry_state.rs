@@ -163,6 +163,11 @@ impl CarryState {
         self.eases.swap = on(self.flags.switching);
     }
 
+    /// The kick, the bolt work left, the breathing clock and the seconds reloading.
+    pub fn clocks(&self) -> [f64; 4] {
+        [self.kick, self.bolt, self.clock, self.reload_time]
+    }
+
     pub fn is_out(&self) -> bool {
         self.eases.weight <= OUT
     }

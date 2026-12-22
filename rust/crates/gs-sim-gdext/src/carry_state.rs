@@ -81,6 +81,14 @@ impl GSSimCarryState {
         self.ease = ease;
     }
 
+    /// The kick, the bolt work left, the breathing clock and the seconds reloading, for a frame the
+    /// script draws (a wall ahead).
+    #[func]
+    fn clocks(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimCarryState.clocks");
+        PackedFloat64Array::from(self.state.clocks().to_vec())
+    }
+
     /// One carry's step; returns weight, aim, reload, swap, or nothing when the script must give the
     /// carry its default style first.
     #[func]
