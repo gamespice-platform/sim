@@ -10,6 +10,7 @@ const ServerTickChecks := preload("res://examples/server_tick_checks.gd")
 const PlayerStateChecks := preload("res://examples/player_state_checks.gd")
 const ShotsChecks := preload("res://examples/shots_checks.gd")
 const WorldHoldChecks := preload("res://examples/world_hold_checks.gd")
+const DeadlineChecks := preload("res://examples/deadline_checks.gd")
 const ReachChecks := preload("res://examples/reach_checks.gd")
 const FollowChecks := preload("res://examples/follow_checks.gd")
 const FeetChecks := preload("res://examples/feet_checks.gd")
@@ -65,6 +66,7 @@ func _run() -> void:
 		await _test_sight_clear_to_parity()
 	if GSSim.has(&"timer"):
 		_test_timer()
+		DeadlineChecks.run(_check)
 	if GSSim.has(&"navjoin"):
 		_test_navjoin_parity()
 	if GSSim.has(&"present"):

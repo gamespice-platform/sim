@@ -36,6 +36,8 @@ mod contacts;
 mod crc;
 #[cfg(feature = "crowd")]
 mod crowd;
+#[cfg(feature = "timer")]
+mod deadlines;
 #[cfg(feature = "doors")]
 mod doors;
 #[cfg(feature = "doubt")]
