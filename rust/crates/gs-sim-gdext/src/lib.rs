@@ -237,6 +237,8 @@ mod remote_render;
 mod road;
 #[cfg(feature = "route")]
 mod route;
+#[cfg(feature = "rank")]
+mod score_table;
 #[cfg(feature = "seek")]
 mod secondary;
 mod seek;

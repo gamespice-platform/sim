@@ -4,6 +4,7 @@
 use std::cmp::Ordering;
 
 pub mod stat_tally;
+pub mod table;
 
 /// One record's sort fields.
 pub struct Row<'a> {
