@@ -1,12 +1,15 @@
 //! The server's resident weapon rows: per player slot, the arsenal's packed lane row ([`crate::lanes`]) and the command
 //! in force, both written when they change. [`Hands::lane`] answers a tick's lane question from them alone.
 
-use crate::lanes::{self, Ask, LEN, Rules, SLOT_REV};
+use crate::lanes::{self, Ask, LEN, Rules, SLOT_REV, WAIT_UNTIL};
+
+/// The stored row: the required columns and the optional due tick.
+const STORED: usize = WAIT_UNTIL + 1;
 
 /// One player's row; the default is one never written.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Hand {
-    row: Option<[i64; LEN]>,
+    row: Option<[i64; STORED]>,
     buttons: i64,
     slot: i64,
     prev_buttons: i64,
@@ -30,10 +33,13 @@ impl Hands {
 
     /// The arsenal's lane row, its slot columns read at the revision it carries; false for a short one.
     pub fn set_row(&mut self, slot: usize, row: &[i64]) -> bool {
-        let Some(row) = row.first_chunk::<LEN>() else {
+        if row.len() < LEN {
             return false;
-        };
-        self.at(slot).row = Some(*row);
+        }
+        let mut stored = [-1; STORED];
+        let n = row.len().min(STORED);
+        stored[..n].copy_from_slice(&row[..n]);
+        self.at(slot).row = Some(stored);
         true
     }
 

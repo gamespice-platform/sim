@@ -23,6 +23,9 @@ pub const MODE: usize = 12;
 pub const NEEDS_POSED: usize = 13;
 pub const CAN_PAY: usize = 14;
 pub const LEN: usize = 15;
+/// Optional column past [`LEN`]: the tick a running reload or switch is next due, -1 (or absent) when the script runs
+/// every tick of it. Before that tick nothing about the timer changes, so the idle lane may take the tick.
+pub const WAIT_UNTIL: usize = 15;
 
 /// Neither lane: the full tick.
 pub const NONE: i64 = 0;
@@ -74,8 +77,9 @@ pub fn lane(rules: &Rules, row: &[i64], ask: &Ask) -> i64 {
         if other_slot || ask.prev_buttons > 0 {
             return NONE;
         }
-        if row[SWITCH_DONE] >= 0
-            || row[RELOADING] != 0
+        let timed = row[SWITCH_DONE] >= 0 || row[RELOADING] != 0;
+        let waiting = row.get(WAIT_UNTIL).is_some_and(|&due| ask.tick < due);
+        if (timed && !waiting)
             || row[BURST_LEFT] > 0
             || row[CHARGE_STARTED] >= 0
             || row[BUFFER_UNTIL] >= 0
@@ -206,6 +210,21 @@ mod tests {
         off[DISABLED] = 1;
         assert_eq!(lane(&RULES, &off, &ask(0, 0, 5)), NONE);
         assert_eq!(lane(&RULES, &r[..LEN - 1], &ask(0, 0, 5)), SCRIPT);
+    }
+
+    #[test]
+    fn a_timer_not_yet_due_is_idle() {
+        let mut r = [-1_i64; LEN + 1];
+        r[..LEN].copy_from_slice(&row());
+        r[RELOADING] = 1;
+        assert_eq!(lane(&RULES, &r, &ask(0, 0, 5)), NONE, "no due tick");
+        r[WAIT_UNTIL] = 8;
+        assert_eq!(lane(&RULES, &r, &ask(0, 0, 7)), IDLE);
+        assert_eq!(lane(&RULES, &r, &ask(0, 0, 8)), NONE, "due");
+        assert_eq!(lane(&RULES, &r, &ask(0, 1, 7)), NONE, "a release");
+        r[RELOADING] = 0;
+        r[SWITCH_DONE] = 8;
+        assert_eq!(lane(&RULES, &r, &ask(0, 0, 7)), IDLE);
     }
 
     #[test]
