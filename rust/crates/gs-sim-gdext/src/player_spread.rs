@@ -90,7 +90,10 @@ impl GSSimPlayerState {
             };
             let still = idle_row(&input, &self.posture, &mut row);
             match Posture::from_row(&row) {
-                Some(p) => loan.idle(&p, still),
+                Some(p) => {
+                    loan.idle(&p, still);
+                    self.hands.idled(slot, tick);
+                }
                 None => declined.push(entry),
             }
         }

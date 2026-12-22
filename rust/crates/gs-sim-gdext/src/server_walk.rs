@@ -1,9 +1,11 @@
-//! `GSSimServerTick.walk_span` and `walk_turns`: the part of a server's player walk that is the same for every settled or
+//! `GSSimServerTick.walk_span`, `walk_turns` and `walk_rows`: the part of a server's player walk that is the same for every settled or
 //! quiet player, taken for a run of neighbours in one call (`gs_sim_players::settled::Asks`).
 
 use crate::server_tick::GSSimServerTick;
 use godot::prelude::*;
 use gs_sim_players::state::ALIVE;
+#[cfg(feature = "volumes")]
+use gs_sim_players::walk::Turn;
 
 #[godot_api(secondary)]
 impl GSSimServerTick {
@@ -61,5 +63,44 @@ impl GSSimServerTick {
         state.asks.reach(first, count, now, |ask, feet| {
             world.refile(hulls[ask], feet[0], feet[2]);
         }) as i64
+    }
+}
+
+#[cfg(feature = "volumes")]
+#[godot_api(secondary)]
+impl GSSimServerTick {
+    /// Takes the settled and quiet turns of the roster rows `GSSimPlayerState.run_walk` answered, from [param first] up to
+    /// [param limit], in order and for as long as each still is what it was answered: every row it was judged by is read
+    /// again, so what an earlier turn of the tick did to the player ends the run. A quiet turn is taken only while its weapon
+    /// idles or cools. Each one taken is re-filed in the hull world at its answered feet. Returns the row after the last.
+    #[func]
+    fn walk_rows(&mut self, first: i64, limit: i64) -> i64 {
+        crate::calls::hit("GSSimServerTick.walk_rows");
+        let (Some(state), Some(world)) = (self.state.as_ref(), self.world.as_mut()) else {
+            return first;
+        };
+        let (Ok(from), Ok(to)) = (usize::try_from(first), usize::try_from(limit)) else {
+            return first;
+        };
+        let state = state.bind();
+        let (Some(walk), Some(motor)) = (&state.walk, state.motor.as_ref().map(|m| m.bind()))
+        else {
+            return first;
+        };
+        let mut world = world.bind_mut();
+        let now = |slot: usize, settled: bool| {
+            let least = if settled { Turn::Settled } else { Turn::Quiet };
+            if state.turn(slot, walk) < least {
+                return None;
+            }
+            let (_, new, _) = motor.slot_tick(motor.keyed_slot(slot))?;
+            new.first_chunk::<3>().copied()
+        };
+        let roster = state.states.roster();
+        let count = to.min(roster.len()).saturating_sub(from);
+        let took = state.asks.reach(from, count, now, |row, feet| {
+            world.refile(state.gates.gate(roster[row]).hull, feet[0], feet[2]);
+        });
+        first + took as i64
     }
 }

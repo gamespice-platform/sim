@@ -25,6 +25,13 @@ pub struct GSSimPlayerState {
     /// The last [`Self::run_turns`] or [`Self::run_settled`]'s asks, for `GSSimServerTick.walk_span`.
     #[cfg(feature = "weapon")]
     pub(crate) asks: gs_sim_players::settled::Asks,
+    /// The players' gates, the rules and the last [`Self::run_walk`]'s tick (`player_walk.rs`).
+    #[cfg(all(feature = "weapon", feature = "volumes"))]
+    pub(crate) gates: gs_sim_players::walk::Gates,
+    #[cfg(all(feature = "weapon", feature = "volumes"))]
+    pub(crate) walk_rules: crate::player_walk::Rules,
+    #[cfg(all(feature = "weapon", feature = "volumes"))]
+    pub(crate) walk: Option<gs_sim_players::walk::Walk>,
 }
 
 impl GSSimPlayerState {
@@ -63,8 +70,10 @@ impl GSSimPlayerState {
     /// 6: `run_settled`, which players' turns this tick change nothing but their lent spread.
     /// 7: `run_turns`, the same rows for players whose weapon is busy (body quiet, spread not lent).
     /// 8: `set_lane_wide`, lanes for a held burst, a release tick and a trigger held through a switch.
+    /// 9: the walk's own rows (`write_gate`, `write_guard`, `write_cool`, `set_walk_rules`, `run_walk`, `walk_lanes`), and
+    /// weapon rows that say themselves when they are out of date (`lane_stale`, `stale_lanes`).
     #[constant]
-    const API: i64 = 8;
+    const API: i64 = 9;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -125,6 +134,8 @@ impl GSSimPlayerState {
             self.hands.clear(slot);
             self.loans.clear(slot);
         }
+        #[cfg(all(feature = "weapon", feature = "volumes"))]
+        self.gates.clear(slot);
         self.states.remove(slot)
     }
 

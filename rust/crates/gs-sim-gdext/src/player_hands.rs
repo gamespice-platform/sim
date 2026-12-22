@@ -55,6 +55,36 @@ impl GSSimPlayerState {
         }
     }
 
+    /// Player slot's arsenal changed since its row was written: [method run_lanes] answers -1 for it, and
+    /// [method stale_lanes] names it, until [method write_lane]. The arsenal calls it once per row written (gs-weapon 88).
+    #[func]
+    fn lane_stale(&mut self, slot: i64) {
+        crate::calls::hit("GSSimPlayerState.lane_stale");
+        if let Some(s) = self.held(slot) {
+            self.hands.set_stale(s);
+        }
+    }
+
+    /// The roster indexes of the players whose row must be written before they are asked about, in order.
+    #[func]
+    fn stale_lanes(&mut self) -> PackedInt32Array {
+        crate::calls::hit("GSSimPlayerState.stale_lanes");
+        (self.states().roster().iter().enumerate())
+            .filter(|&(_, &slot)| self.hands.wants_row(slot))
+            .map(|(row, _)| row as i32)
+            .collect()
+    }
+
+    /// The first tick player slot's cooling clock has work on, as its row and command stand
+    /// (`GSWeaponArsenal.cooling_clock`).
+    #[func]
+    fn write_cool(&mut self, slot: i64, until: i64) {
+        crate::calls::hit("GSSimPlayerState.write_cool");
+        if let Some(s) = self.held(slot) {
+            self.hands.set_cool(s, until);
+        }
+    }
+
     /// The command a player's next weapon tick runs, when it changed: its buttons and wanted slot, the buttons of the
     /// command before (-1: none), and whether the cooling lane is open to it. False when there is no such player.
     #[func]

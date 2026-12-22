@@ -1,0 +1,190 @@
+//! `GSSimPlayerState.run_walk`: every roster player's weapon lane and how much of its turn is quiet
+//! (`gs_sim_players::walk`), from resident rows alone. `GSSimServerTick.walk_rows` asks the same again as it walks.
+
+use crate::player_state::GSSimPlayerState;
+use crate::volumes::GSSimVolumes;
+use godot::prelude::*;
+use gs_sim_players::settled;
+use gs_sim_players::state::ALIVE;
+use gs_sim_players::walk::{Gate, Guard, Hold, Turn, Walk, Weapon, judge};
+use gs_sim_weapon::lanes;
+
+/// What [`GSSimPlayerState::set_walk_rules`] sets.
+#[derive(Default)]
+pub(crate) struct Rules {
+    slack: f64,
+    margin: f64,
+    light: i64,
+    below: Vector3,
+    above: Vector3,
+}
+
+#[godot_api(secondary)]
+impl GSSimPlayerState {
+    /// [method write_gate]'s flags: nothing on the body needs its whole turn; it may shoot while it sprints; the light
+    /// button was down on its last turn.
+    #[constant]
+    const GATE_OPEN: i64 = 1;
+    #[constant]
+    const GATE_SHOOTS_SPRINTING: i64 = 2;
+    #[constant]
+    const GATE_LIGHT_HELD: i64 = 4;
+    /// [method run_walk]'s flags: take settled turns, quiet turns, and cooling weapons in settled turns.
+    #[constant]
+    const WALK_SETTLES: i64 = 1;
+    #[constant]
+    const WALK_QUIETS: i64 = 2;
+    #[constant]
+    const WALK_COOLING: i64 = 4;
+
+    /// For [method run_walk]: the metres a turn may move and stay quiet, the metres above the fall-out height its feet
+    /// must end, the light's button, and how far under and over a map volume counts as near it.
+    #[func]
+    fn set_walk_rules(
+        &mut self,
+        slack: f64,
+        margin: f64,
+        light: i64,
+        below: Vector3,
+        above: Vector3,
+    ) {
+        crate::calls::hit("GSSimPlayerState.set_walk_rules");
+        self.walk_rules = Rules {
+            slack,
+            margin,
+            light,
+            below,
+            above,
+        };
+    }
+
+    /// What of player slot's body decides its turn, when it changed: the GATE flags, its hitboxes' crouch height ratio,
+    /// the metres under the map it falls out at, its hull slot and its map as the caller numbers it.
+    #[func]
+    fn write_gate(
+        &mut self,
+        slot: i64,
+        flags: i64,
+        ratio: f64,
+        depth: f64,
+        hull: i64,
+        map: i64,
+    ) -> bool {
+        crate::calls::hit("GSSimPlayerState.write_gate");
+        let held = self.held(slot);
+        if let Some(s) = held {
+            let gate = Gate {
+                open: flags & Self::GATE_OPEN != 0,
+                shoots_sprinting: flags & Self::GATE_SHOOTS_SPRINTING != 0,
+                light_held: flags & Self::GATE_LIGHT_HELD != 0,
+                ratio,
+                depth,
+                hull,
+                map,
+            };
+            self.gates.set_gate(s, gate);
+        }
+        held.is_some()
+    }
+
+    /// Player slot's protection, when it changed: always, or up to and on tick [param until].
+    #[func]
+    fn write_guard(&mut self, slot: i64, always: bool, until: i64) -> bool {
+        crate::calls::hit("GSSimPlayerState.write_guard");
+        let held = self.held(slot);
+        if let Some(s) = held {
+            self.gates.set_guard(s, Guard { always, until });
+        }
+        held.is_some()
+    }
+
+    /// Each roster player's turn on [param tick], in `run_turns`' floats: 2 settled, 1 quiet up to its weapon, 0 neither,
+    /// then the hitbox height scale and the end feet. [param how]: the WALK flags; [param map]: the only map whose players
+    /// are answered, [param bottom] its lowest height and [param volumes] its boxes (null: none).
+    /// [method walk_lanes] has the lanes. The rows stay for `GSSimServerTick.walk_rows`.
+    #[func]
+    fn run_walk(
+        &mut self,
+        tick: i64,
+        how: i64,
+        map: i64,
+        bottom: f64,
+        volumes: Option<Gd<GSSimVolumes>>,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimPlayerState.run_walk");
+        let walk = Walk {
+            tick,
+            settles: how & Self::WALK_SETTLES != 0,
+            quiets: how & Self::WALK_QUIETS != 0,
+            cooling: how & Self::WALK_COOLING != 0,
+            map,
+            bottom,
+        };
+        let volumes = volumes.as_ref().map(|v| v.bind());
+        let mut asks = std::mem::take(&mut self.asks);
+        asks.clear();
+        let motor = self.motor.as_ref().map(|m| m.bind());
+        let roster = self.states.roster();
+        let mut out = vec![0.0; roster.len() * settled::OUT];
+        let (answers, _) = out.as_chunks_mut::<{ settled::OUT }>();
+        for (&slot, answer) in roster.iter().zip(answers) {
+            let turn = self.turn(slot, &walk);
+            let ran = (motor.as_ref().filter(|_| turn != Turn::Whole))
+                .and_then(|m| m.slot_tick(m.keyed_slot(slot)))
+                .map(|(before, new, _)| (before, new))
+                .filter(|(before, _)| {
+                    let at = [before[0] as f32, before[1] as f32, before[2] as f32];
+                    let (below, above) = (self.walk_rules.below, self.walk_rules.above);
+                    volumes
+                        .as_ref()
+                        .is_none_or(|v| v.is_clear(at, below, above))
+                });
+            let gate = self.gates.gate(slot);
+            let floor = bottom - gate.depth + self.walk_rules.margin;
+            settled::row(gate.ratio, floor, self.walk_rules.slack, ran, answer);
+            let whole = turn == Turn::Settled && answer[0] != 0.0;
+            asks.push(Some(slot), whole, answer);
+            if whole {
+                answer[0] = 2.0;
+            }
+        }
+        drop(motor);
+        self.asks = asks;
+        self.walk = Some(walk);
+        PackedFloat64Array::from(out)
+    }
+
+    /// Each roster player's weapon lane on the tick [method run_walk] last answered, as [method run_lanes] says it.
+    #[func]
+    fn walk_lanes(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimPlayerState.walk_lanes");
+        let Some(walk) = &self.walk else {
+            return PackedInt32Array::new();
+        };
+        (self.states.roster().iter())
+            .map(|&slot| self.hands.lane(slot, walk.tick) as i32)
+            .collect()
+    }
+}
+
+impl GSSimPlayerState {
+    /// [`judge`]'s word on a player as its rows stand now.
+    pub(crate) fn turn(&self, slot: usize, walk: &Walk) -> Turn {
+        if self.states.cols(slot).is_none_or(|own| own[ALIVE] == 0.0) {
+            return Turn::Whole;
+        }
+        let lane = self.hands.lane(slot, walk.tick);
+        let hold = Hold {
+            light: self.hands.buttons(slot) & self.walk_rules.light != 0,
+            weapon: match lane {
+                lanes::IDLE => Weapon::Idle,
+                lanes::COOL => Weapon::Cooling,
+                _ => Weapon::Busy,
+            },
+            rests: self.hands.rests(slot, walk.tick, lane),
+            lent: self.loans.held(slot),
+            guarded: self.gates.guarded(slot, walk.tick),
+        };
+        judge(&self.gates.gate(slot), &hold, walk)
+    }
+}

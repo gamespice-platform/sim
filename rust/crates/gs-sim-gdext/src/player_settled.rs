@@ -44,6 +44,10 @@ impl GSSimPlayerState {
         let mut out = vec![0.0; rows.len() * settled::OUT];
         let (answers, _) = out.as_chunks_mut::<{ settled::OUT }>();
         self.asks.clear();
+        #[cfg(all(feature = "weapon", feature = "volumes"))]
+        {
+            self.walk = None;
+        }
         for (row, answer) in rows.iter().zip(answers) {
             // A negative or NaN slot must not read as slot 0.
             if row[0].is_nan() || row[0] < 0.0 {

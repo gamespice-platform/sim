@@ -159,6 +159,14 @@ mod player_spread;
 mod player_state;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_vitals;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "volumes"
+))]
+mod player_walk;
 #[cfg(feature = "players")]
 mod players;
 #[cfg(any(feature = "brain", feature = "clips"))]

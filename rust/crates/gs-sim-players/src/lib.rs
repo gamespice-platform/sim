@@ -19,6 +19,7 @@ pub mod settled;
 pub mod state;
 pub mod table;
 pub mod vitals;
+pub mod walk;
 
 /// Floats per input row.
 pub const IN: usize = 10;
