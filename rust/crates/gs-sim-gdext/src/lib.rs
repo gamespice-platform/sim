@@ -360,6 +360,8 @@ mod world_read;
 mod world_settled;
 #[cfg(feature = "world")]
 mod world_systems;
+#[cfg(feature = "present")]
+mod worn_trail;
 #[cfg(feature = "zombie")]
 mod zombie;
 

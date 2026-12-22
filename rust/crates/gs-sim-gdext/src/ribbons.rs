@@ -10,24 +10,24 @@ use gs_sim_present::ribbon::{
     KnifeStyle, KnifeTrail, TracerStyle, Tracers, Trail, TrailStyle, Vertex,
 };
 
-fn v(a: Vector3) -> Vec3 {
+pub(crate) fn v(a: Vector3) -> Vec3 {
     Vec3::new(a.x, a.y, a.z)
 }
 
-fn rgba(c: Color) -> [f32; 4] {
+pub(crate) fn rgba(c: Color) -> [f32; 4] {
     [c.r, c.g, c.b, c.a]
 }
 
 /// The mesh a ribbon draws in, and whether it holds a surface (an idle one is left alone).
 #[derive(Default)]
-struct Surface {
-    mesh: Option<Gd<ImmediateMesh>>,
+pub(crate) struct Surface {
+    pub(crate) mesh: Option<Gd<ImmediateMesh>>,
     material: Option<Gd<Material>>,
     drawn: bool,
 }
 
 impl Surface {
-    fn write(&mut self, kind: PrimitiveType, vertices: &[Vertex], uv: bool) {
+    pub(crate) fn write(&mut self, kind: PrimitiveType, vertices: &[Vertex], uv: bool) {
         let Some(mesh) = self.mesh.as_mut() else {
             return;
         };

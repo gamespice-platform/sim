@@ -18,6 +18,7 @@ pub mod render;
 pub mod ribbon;
 pub mod shells;
 pub mod tags;
+pub mod worn;
 
 use gs_sim_math::Vec3;
 
