@@ -57,6 +57,7 @@ const MODULES := {
 	&"npc_ai_avoid": &"GSSimNpcAiAvoid",
 	&"figure": &"GSSimLegs",
 	&"figure_steps": &"GSSimFigureSteps",
+	&"finger_ease": &"GSSimFingerEase",
 	&"figure_ticks": &"GSSimFigureTicks",
 	&"net_bits": &"GSSimNetBits",
 	&"net_pack": &"GSSimFpsNetPack",

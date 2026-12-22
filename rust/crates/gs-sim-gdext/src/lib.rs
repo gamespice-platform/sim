@@ -81,6 +81,8 @@ mod figure_batch;
 mod figure_steps;
 #[cfg(feature = "figure")]
 mod figure_ticks;
+#[cfg(feature = "figure")]
+mod finger_ease;
 #[cfg(feature = "present")]
 mod flash_crowd;
 #[cfg(feature = "trace")]
