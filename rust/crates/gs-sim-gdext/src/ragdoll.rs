@@ -6,10 +6,24 @@
 //! `Skeleton3D.set_bone_global_pose` in the same order as the script writes them. When two parts
 //! carry one bone the later part's wins, as the script's dictionary keeps the last write. So every
 //! bone pose is the script's to the bit; only the script's dictionary and variant math go.
+//!
+//! Once armed, `step` is the whole physics step of a falling body: `_hold_walls` (a part that got
+//! through a one-sided wall is put back), the walk of `_watch_motion` (each part's speed, the rest
+//! clock) and the bones. It keeps each part's last place and speed and the rest clock, and answers
+//! 0 unless the script has something to do: a landing, a stalled plank, a body at rest.
 
-use godot::classes::{Node3D, Skeleton3D};
+use godot::classes::{
+    Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D, Skeleton3D,
+};
 use godot::prelude::*;
-use gs_sim_math::{Vec3, Xform};
+use gs_sim_math::{Vec3, Xform, clampf, maxf};
+
+/// [method GSSimRagdollPose.step] answer bits: the one piece hit the floor lying down.
+const LANDED: i32 = 1;
+/// The script must look at its stalled plank or its settle time.
+const REST: i32 = 2;
+/// A plank is tried for landing from this age (the script's `age >= 0.25`).
+const LAND_AGE: f64 = 0.25;
 
 /// One bone write: the bone, the part (an index into the bodies) and the bone's offset in it.
 struct Write {
@@ -26,6 +40,153 @@ pub struct GSSimRagdollPose {
     writes: Vec<Write>,
     /// Scratch: each part's `base_inverse * global_transform` this step.
     at: Vec<Option<Xform>>,
+    fall: Option<Fall>,
+}
+
+/// What `arm` was given and what the steps since have left behind.
+struct Fall {
+    skeleton: Option<Gd<Skeleton3D>>,
+    base_inverse: Transform3D,
+    anchor: Vector3,
+    hold_walls: bool,
+    ray: Gd<PhysicsRayQueryParameters3D>,
+    parts: Vec<Falling>,
+    clock: Clock,
+}
+
+struct Falling {
+    body: Option<Gd<RigidBody3D>>,
+    last_pos: Option<Vector3>,
+    last_speed: Option<f64>,
+}
+
+/// The rest clock and the limits it is read against.
+#[derive(Clone, Copy, Default)]
+struct Clock {
+    settle_speed: f64,
+    settle_time: f64,
+    max_sim_time: f64,
+    land_speed: f64,
+    stall_seconds: f64,
+    give_up_age: f64,
+    still_for: f64,
+    fastest: f64,
+    land_was: f64,
+}
+
+impl Clock {
+    fn new(limits: &[f64], still_for: f64) -> Option<Self> {
+        let &[
+            settle_speed,
+            settle_time,
+            max_sim_time,
+            land_speed,
+            stall_seconds,
+            give_up_age,
+        ] = limits
+        else {
+            return None;
+        };
+        Some(Self {
+            settle_speed,
+            settle_time,
+            max_sim_time,
+            land_speed,
+            stall_seconds,
+            give_up_age,
+            still_for,
+            ..Self::default()
+        })
+    }
+
+    /// Ages the clock by this step's fastest part, and says whether the script has to look.
+    /// [param plank]: one piece, not landed, that turns into a jointed body when it does.
+    fn rest(&mut self, delta: f64, fastest: f64, age: f64, simulated: f64, plank: bool) -> bool {
+        self.fastest = fastest;
+        self.still_for = if fastest < self.settle_speed {
+            self.still_for + delta
+        } else {
+            0.0
+        };
+        (plank && (self.still_for >= self.stall_seconds || age >= self.give_up_age))
+            || self.still_for >= self.settle_time
+            || simulated >= self.max_sim_time
+    }
+}
+
+impl Fall {
+    /// `_hold_walls`: any part whose way since the last step crosses a wall goes back in front of it.
+    fn hold(&mut self) {
+        let mut space: Option<Gd<PhysicsDirectSpaceState3D>> = None;
+        for part in &mut self.parts {
+            let Some(body) = part.body.as_mut().filter(|b| b.is_instance_valid()) else {
+                continue;
+            };
+            let now = body.get_global_position();
+            let before = part.last_pos.unwrap_or(self.anchor);
+            if !now.is_finite() {
+                body.set_global_position(before);
+                body.set_linear_velocity(Vector3::ZERO);
+                body.set_angular_velocity(Vector3::ZERO);
+                continue;
+            }
+            let way = vec3(before) - vec3(now);
+            if f64::from(way.length_squared()) < 0.0001 {
+                part.last_pos.get_or_insert(now);
+                continue;
+            }
+            part.last_pos = Some(now);
+            if space.is_none() {
+                space = body.get_world_3d().and_then(|w| w.get_direct_space_state());
+            }
+            let Some(space) = space.as_mut() else {
+                return;
+            };
+            let Some((at, normal)) = crossing(space, &mut self.ray, before, now) else {
+                continue;
+            };
+            let (back, turned) = put_back(vec3(at), vec3(normal), way);
+            let back = vector3(back);
+            body.set_global_position(back);
+            part.last_pos = Some(back);
+            let v = vec3(body.get_linear_velocity());
+            let into = v.dot(turned);
+            if into < 0.0 {
+                body.set_linear_velocity(vector3(v - turned.scale(f64::from(into))));
+            }
+        }
+    }
+
+    /// The walk of `_watch_motion`: each part's speed, whether the one piece landed, the rest clock.
+    fn watch(&mut self, delta: f64, age: f64, simulated: f64, landed: bool, plank: bool) -> i32 {
+        let one = self.parts.len() == 1;
+        let mut out = 0;
+        let mut fastest = 0.0;
+        for part in &mut self.parts {
+            let Some(body) = part.body.as_ref().filter(|b| b.is_instance_valid()) else {
+                continue;
+            };
+            let speed = f64::from(vec3(body.get_linear_velocity()).length());
+            if one && !landed && age >= LAND_AGE && body.get_contact_count() > 0 {
+                let up = body.get_global_basis().rows[1].y;
+                let was = part.last_speed.unwrap_or(speed);
+                if f64::from(up.abs()) <= 0.3 && was >= self.clock.land_speed {
+                    self.clock.land_was = was;
+                    out |= LANDED;
+                }
+            }
+            part.last_speed = Some(speed);
+            let spin = f64::from(vec3(body.get_angular_velocity()).length());
+            fastest = maxf(fastest, maxf(speed, spin * 0.2));
+        }
+        if self
+            .clock
+            .rest(delta, fastest, age, simulated, one && plank && !landed)
+        {
+            out |= REST;
+        }
+        out
+    }
 }
 
 #[godot_api]
@@ -62,7 +223,133 @@ impl GSSimRagdollPose {
                 })
             })
             .collect();
+        self.fall = None;
         self.writes.len() as i32
+    }
+
+    /// Readies the planned parts for [method step]. [param skeleton] may be null (a body of rigid
+    /// meshes); [param anchor] is where a part is taken to have been before its first step;
+    /// [param hold_walls] and [param mask] are the wall check's. [param limits]: settle speed,
+    /// settle time, longest simulation, landing speed, a plank's stall seconds and give-up age.
+    /// [param still_for] carries the rest clock over from the body's last parts. False when
+    /// [param limits] is not those six.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn arm(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        base_inverse: Transform3D,
+        anchor: Vector3,
+        hold_walls: bool,
+        mask: u32,
+        limits: PackedFloat64Array,
+        still_for: f64,
+    ) -> bool {
+        crate::calls::hit("GSSimRagdollPose.arm");
+        let Some(clock) = Clock::new(limits.as_slice(), still_for) else {
+            self.fall = None;
+            return false;
+        };
+        let mut ray = PhysicsRayQueryParameters3D::new_gd();
+        ray.set_collision_mask(mask);
+        self.fall = Some(Fall {
+            skeleton,
+            base_inverse,
+            anchor,
+            hold_walls,
+            ray,
+            parts: self
+                .bodies
+                .iter()
+                .map(|b| Falling {
+                    body: b.clone().try_cast::<RigidBody3D>().ok(),
+                    last_pos: None,
+                    last_speed: None,
+                })
+                .collect(),
+            clock,
+        });
+        true
+    }
+
+    /// One physics step: walls held, motion watched, bones posed. [param simulated] is how long the
+    /// body has moved since it was built or woken, [param plank] whether it turns jointed when it
+    /// lands. 0 when that was all; otherwise the bones are not posed yet and the script acts first:
+    /// 1 for a landing (see [method land_was]), 2 for a stalled plank or a body at rest, or both.
+    #[func]
+    fn step(&mut self, delta: f64, age: f64, simulated: f64, landed: bool, plank: bool) -> i32 {
+        crate::calls::hit("GSSimRagdollPose.step");
+        let Some(mut fall) = self.fall.take() else {
+            return REST;
+        };
+        if fall.hold_walls {
+            fall.hold();
+        }
+        let out = fall.watch(delta, age, simulated, landed, plank);
+        if out == 0
+            && let Some(skeleton) = fall.skeleton.as_mut().filter(|s| s.is_instance_valid())
+        {
+            self.write_bones(skeleton, &from_godot(&fall.base_inverse));
+        }
+        self.fall = Some(fall);
+        out
+    }
+
+    /// How fast the plank was moving the step before it landed.
+    #[func]
+    fn land_was(&self) -> f64 {
+        crate::calls::hit("GSSimRagdollPose.land_was");
+        self.fall.as_ref().map_or(0.0, |f| f.clock.land_was)
+    }
+
+    /// Part [param part]'s speed at the last step, or -1 before its first.
+    #[func]
+    fn last_speed(&self, part: i32) -> f64 {
+        crate::calls::hit("GSSimRagdollPose.last_speed");
+        usize::try_from(part)
+            .ok()
+            .and_then(|i| self.fall.as_ref()?.parts.get(i)?.last_speed)
+            .unwrap_or(-1.0)
+    }
+
+    /// Seconds every part has been slower than the settle speed.
+    #[func]
+    fn still_for(&self) -> f64 {
+        crate::calls::hit("GSSimRagdollPose.still_for");
+        self.fall.as_ref().map_or(0.0, |f| f.clock.still_for)
+    }
+
+    /// The fastest part's speed at the last step.
+    #[func]
+    fn fastest(&self) -> f64 {
+        crate::calls::hit("GSSimRagdollPose.fastest");
+        self.fall.as_ref().map_or(0.0, |f| f.clock.fastest)
+    }
+
+    /// Starts the rest clock again (the script's `_still_for = 0.0`).
+    #[func]
+    fn stir(&mut self) {
+        crate::calls::hit("GSSimRagdollPose.stir");
+        if let Some(fall) = &mut self.fall {
+            fall.clock.still_for = 0.0;
+        }
+    }
+
+    /// The box round [param points] moved by [param to_local], the outer 5 % (3 % in height)
+    /// trimmed off unless [param whole]: `GSPlayerRagdollMath.trimmed_bounds`. Empty for no points.
+    #[func]
+    fn trimmed(&self, points: PackedVector3Array, to_local: Transform3D, whole: bool) -> Aabb {
+        crate::calls::hit("GSSimRagdollPose.trimmed");
+        let to_local = from_godot(&to_local);
+        let local: Vec<Vec3> = points
+            .as_slice()
+            .iter()
+            .map(|p| to_local.xform(vec3(*p)))
+            .collect();
+        let Some((lo, hi)) = trimmed(&local, whole) else {
+            return Aabb::default();
+        };
+        Aabb::new(vector3(lo), vector3(hi - lo))
     }
 
     /// Writes every planned bone's global pose into [param skeleton], parts read where they are
@@ -73,7 +360,12 @@ impl GSSimRagdollPose {
         let Some(mut skeleton) = skeleton else {
             return;
         };
-        let base_inverse = from_godot(&base_inverse);
+        self.write_bones(&mut skeleton, &from_godot(&base_inverse));
+    }
+}
+
+impl GSSimRagdollPose {
+    fn write_bones(&mut self, skeleton: &mut Gd<Skeleton3D>, base_inverse: &Xform) {
         for (at, body) in self.at.iter_mut().zip(&self.bodies) {
             // A freed part writes nothing: its bones keep their last pose.
             *at = body
@@ -86,6 +378,66 @@ impl GSSimRagdollPose {
             }
         }
     }
+}
+
+/// What lies between two points, from either end: a ray meeting the back of a one-sided triangle
+/// reports nothing, so one cast misses a wall crossed the wrong way.
+fn crossing(
+    space: &mut Gd<PhysicsDirectSpaceState3D>,
+    ray: &mut Gd<PhysicsRayQueryParameters3D>,
+    a: Vector3,
+    b: Vector3,
+) -> Option<(Vector3, Vector3)> {
+    for (from, to) in [(a, b), (b, a)] {
+        ray.set_from(from);
+        ray.set_to(to);
+        let hit = space.intersect_ray(&*ray);
+        if !hit.is_empty() {
+            return Some((hit.get("position")?.to(), hit.get("normal")?.to()));
+        }
+    }
+    None
+}
+
+/// Where a part that crossed a wall at [param at] goes, and the wall's normal turned to the side
+/// it came from; [param way] is from where it is to where it was.
+fn put_back(at: Vec3, normal: Vec3, way: Vec3) -> (Vec3, Vec3) {
+    let turned = if normal.dot(way) < 0.0 {
+        -normal
+    } else {
+        normal
+    };
+    (at + turned.scale(0.08), turned)
+}
+
+fn trimmed(points: &[Vec3], whole: bool) -> Option<(Vec3, Vec3)> {
+    if points.is_empty() {
+        return None;
+    }
+    let axis = |of: fn(&Vec3) -> f32, cut: f64| {
+        let mut values: Vec<f32> = points.iter().map(of).collect();
+        let cut = if whole { 0.0 } else { cut };
+        (quantile(&mut values, cut), quantile(&mut values, 1.0 - cut))
+    };
+    let (x0, x1) = axis(|p| p.x, 0.05);
+    let (y0, y1) = axis(|p| p.y, 0.03);
+    let (z0, z1) = axis(|p| p.z, 0.05);
+    Some((Vec3::new(x0, y0, z0), Vec3::new(x1, y1, z1)))
+}
+
+/// The value [param q] of the way up the sorted [param values], which must not be empty.
+fn quantile(values: &mut [f32], q: f64) -> f32 {
+    let last = values.len() - 1;
+    let at = clampf((q * last as f64).trunc(), 0.0, last as f64) as usize;
+    *values.select_nth_unstable_by(at, f32::total_cmp).1
+}
+
+fn vec3(v: Vector3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+fn vector3(v: Vec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
 }
 
 /// For each bone of [param order] that an entry carries, the last such entry, in write order.
@@ -117,7 +469,53 @@ fn to_godot(t: &Xform) -> Transform3D {
 
 #[cfg(test)]
 mod tests {
-    use super::write_plan;
+    use super::{Clock, put_back, quantile, trimmed, write_plan};
+    use gs_sim_math::Vec3;
+
+    #[test]
+    fn a_part_goes_back_to_the_side_it_came_from() {
+        // It was at x = 1 and is at x = -1; the wall at x = 0 reports either normal.
+        let way = Vec3::new(2.0, 0.0, 0.0);
+        for n in [1.0, -1.0] {
+            let (back, turned) = put_back(Vec3::new(0.0, 0.5, 0.0), Vec3::new(n, 0.0, 0.0), way);
+            assert_eq!((back.x, back.y, turned.x), (0.08, 0.5, 1.0));
+        }
+    }
+
+    #[test]
+    fn the_rest_clock_asks_for_the_script_only_when_there_is_something_to_do() {
+        let mut c = Clock::new(&[0.5, 1.0, 6.0, 2.0, 0.25, 3.0], 0.0).unwrap();
+        assert!(!c.rest(0.2, 0.1, 0.2, 0.2, true));
+        assert!(!c.rest(0.2, 0.9, 0.4, 0.4, true));
+        assert_eq!(c.still_for, 0.0);
+        assert!(!c.rest(0.2, 0.1, 0.6, 0.6, true));
+        // A plank stalls after a quarter second; a jointed body needs its whole settle time.
+        assert!(c.rest(0.2, 0.1, 0.8, 0.8, true));
+        assert!(!c.rest(0.2, 0.1, 1.0, 1.0, false));
+        assert!(c.rest(0.4, 0.1, 1.4, 1.4, false));
+        c.still_for = 0.0;
+        // Never still: the plank's give-up age, then the longest simulation.
+        assert!(c.rest(0.1, 9.0, 3.0, 3.0, true));
+        assert!(!c.rest(0.1, 9.0, 3.1, 3.1, false));
+        assert!(c.rest(0.1, 9.0, 6.0, 6.0, false));
+        assert!(Clock::new(&[1.0], 0.0).is_none());
+    }
+
+    #[test]
+    fn a_box_is_trimmed_at_the_scripts_ranks() {
+        // 0..=100 shuffled: the script takes int(q * 100) of the sorted values.
+        let points: Vec<Vec3> = (0..=100)
+            .map(|i| ((i * 37) % 101) as f32)
+            .map(|v| Vec3::new(v, v, -v))
+            .collect();
+        let (lo, hi) = trimmed(&points, false).unwrap();
+        assert_eq!((lo.x, lo.y, lo.z), (5.0, 3.0, -95.0));
+        assert_eq!((hi.x, hi.y, hi.z), (95.0, 97.0, -5.0));
+        let (lo, hi) = trimmed(&points, true).unwrap();
+        assert_eq!((lo.x, hi.x), (0.0, 100.0));
+        assert!(trimmed(&[], true).is_none());
+        assert_eq!(quantile(&mut [2.0], 0.95), 2.0);
+    }
 
     #[test]
     fn writes_follow_the_order_and_the_last_carrier_wins() {
