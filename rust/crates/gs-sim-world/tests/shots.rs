@@ -1,7 +1,7 @@
 //! Shots over a player table: damage lands on the row, walls stop it, the past is where the shooter saw it.
 
 use gs_sim_arsenal::{Kind, Use};
-use gs_sim_damage::Group;
+use gs_sim_damage::{DamageType, Group};
 use gs_sim_math::Vec3;
 use gs_sim_players::state::{ALIVE, HEALTH, States};
 use gs_sim_unlag::Rings;
@@ -69,6 +69,8 @@ fn rig() -> Rig {
 fn duel() -> (World, States, Ground) {
     let mut states = States::default();
     let mut world = World::default();
+    world.combat.resolver.types = vec![DamageType::default()];
+    world.combat.plain_type = Some(0);
     world.combat.damage_scale = 1.0;
     world.combat.lag_compensation = true;
     world.combat.max_rewind = 60.0;
