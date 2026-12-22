@@ -118,6 +118,8 @@ mod killview;
     feature = "weapon"
 ))]
 mod killview_batch;
+#[cfg(feature = "pvs")]
+mod map_vis;
 #[cfg(feature = "motor")]
 mod motor;
 #[cfg(feature = "motor")]
@@ -301,6 +303,8 @@ mod trace_mirror;
 mod unlag;
 #[cfg(feature = "interp")]
 mod view_targets;
+#[cfg(feature = "audio")]
+mod voice;
 #[cfg(feature = "volumes")]
 mod volumes;
 #[cfg(feature = "weapon")]

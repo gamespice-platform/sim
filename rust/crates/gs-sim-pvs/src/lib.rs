@@ -9,6 +9,9 @@
 //! Conservative as the script: solid, outside the bounds, a broken tree or no data answers
 //! visible, so a caller only ever skips a ray the map's world brushes would have blocked.
 
+pub mod map;
+#[cfg(test)]
+mod map_tests;
 #[cfg(test)]
 mod tests;
 

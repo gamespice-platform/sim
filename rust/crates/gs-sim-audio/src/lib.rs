@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 
 pub mod synth;
+pub mod voice;
 
 pub use gs_sim_math::{Vec3, clampf, maxf};
 
