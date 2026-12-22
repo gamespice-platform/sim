@@ -97,8 +97,8 @@ pub struct GSSimBotMind {
     /// The query this mind asks a [`GSSimSightRay`] with, when that is its `los`.
     pub(crate) query: SightQuery,
     /// GSBotTricks' state, kept here between steps ([`Self::tricks_step`]).
-    trick: gs_sim_brain::tricks::Resident,
-    unstick: gs_sim_brain::unstick::Unstick,
+    pub(crate) trick: gs_sim_brain::tricks::Resident,
+    pub(crate) unstick: gs_sim_brain::unstick::Unstick,
     /// GSBotBrain's glance, kept here between steers ([`Self::steer_step`]).
     pub(crate) glance: gs_sim_brain::act::Glance,
     pub(crate) road: gs_sim_brain::roam::Road,
@@ -115,6 +115,8 @@ pub struct GSSimBotMind {
     pub(crate) fighting: crate::brain_fight::Fighting,
     /// The ladder ride under way ([`Self::climb_step`]).
     pub(crate) climb: gs_sim_brain::climb::Climb,
+    /// Reaction, first shot, strafe and rolls ([`Self::think_act`]).
+    pub(crate) body: crate::brain_think::Body,
 }
 
 impl GSSimBotMind {
@@ -267,6 +269,7 @@ impl IRefCounted for GSSimBotMind {
             calm: Default::default(),
             fighting: Default::default(),
             climb: Default::default(),
+            body: Default::default(),
         }
     }
 }

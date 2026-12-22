@@ -4,7 +4,7 @@
 use crate::brain::{GSSimBotMind, aim_profile, v3};
 use godot::prelude::*;
 use gs_sim_brain::aim::View;
-use gs_sim_brain::fight::{FirstShot, RETREAT_HEALTH, Standoff};
+use gs_sim_brain::fight::{FightOut, FirstShot, RETREAT_HEALTH, Standoff};
 use gs_sim_brain::num::{Stream, Vec2};
 use gs_sim_brain::{FightIn, FightProfile, Strafe, fight};
 
@@ -24,6 +24,31 @@ mod flag {
 pub(crate) struct Fighting {
     profile: FightProfile,
     standoff: Standoff,
+}
+
+impl GSSimBotMind {
+    /// The standoff's clock, then the fight, from `i` without its `push`: the answer and the
+    /// brain stream's counter after it.
+    pub(crate) fn fight_step(
+        &mut self,
+        mut i: FightIn,
+        view: &mut View,
+        first: &mut FirstShot,
+        strafe: &mut Strafe,
+        counter: i64,
+    ) -> (FightOut, i64) {
+        let dist = Vec2::of(
+            i.c_pos.x as f64 - i.me_pos.x as f64,
+            i.c_pos.z as f64 - i.me_pos.z as f64,
+        )
+        .length() as f64;
+        let stale = self.fighting.standoff.step(i.me_pos, dist, i.now);
+        i.push = stale && !(i.roll_cover && i.health < RETREAT_HEALTH);
+        let mut rng = Stream::new(self.brain_key, counter);
+        let profile = &self.fighting.profile;
+        let o = fight(&mut self.aim, view, first, strafe, &mut rng, &i, profile);
+        (o, rng.counter)
+    }
 }
 
 #[godot_api(secondary)]
@@ -89,20 +114,12 @@ impl GSSimBotMind {
             godot_error!("GSSimBotMind.fight_act: {} of {IO_LEN}", io.len());
             return PackedFloat64Array::new();
         };
-        let (me_pos, c_pos) = (v3(me_pos), v3(c_pos));
-        let roll_cover = flags & flag::COVER != 0;
-        let dist = Vec2::of(
-            c_pos.x as f64 - me_pos.x as f64,
-            c_pos.z as f64 - me_pos.z as f64,
-        )
-        .length() as f64;
-        let stale = self.fighting.standoff.step(me_pos, dist, now);
         let i = FightIn {
             eye: v3(eye),
             point: v3(point),
             velocity: v3(velocity),
-            me_pos,
-            c_pos,
+            me_pos: v3(me_pos),
+            c_pos: v3(c_pos),
             now,
             dt,
             projectile_speed,
@@ -111,9 +128,9 @@ impl GSSimBotMind {
             engaged_at,
             roll_stop: flags & flag::STOP != 0,
             roll_crouch: flags & flag::CROUCH != 0,
-            roll_cover,
+            roll_cover: flags & flag::COVER != 0,
             hesitate_until,
-            push: stale && !(roll_cover && health < RETREAT_HEALTH),
+            push: false,
         };
         let mut view = View { yaw, pitch };
         let mut first = FirstShot {
@@ -121,16 +138,7 @@ impl GSSimBotMind {
             error: first_error,
         };
         let mut strafe = Strafe { side, until, eased };
-        let mut rng = Stream::new(self.brain_key, counter as i64);
-        let o = fight(
-            &mut self.aim,
-            &mut view,
-            &mut first,
-            &mut strafe,
-            &mut rng,
-            &i,
-            &self.fighting.profile,
-        );
+        let (o, counter) = self.fight_step(i, &mut view, &mut first, &mut strafe, counter as i64);
         let b = |x: bool| if x { 1.0 } else { 0.0 };
         PackedFloat64Array::from(
             &[
@@ -138,7 +146,7 @@ impl GSSimBotMind {
                 view.pitch,
                 first.at,
                 first.error,
-                rng.counter as f64,
+                counter as f64,
                 b(o.fire),
                 b(o.crouch),
                 b(o.jump),

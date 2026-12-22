@@ -135,6 +135,7 @@ impl GSSimBotMind {
                 };
                 seen = self.memory.see(&r, &s, &look, now, &mut self.aim, &mut rng);
                 events |= seen.events;
+                self.body.saw(&seen, now);
             }
         }
         // A skipped scan keeps the target; a blind or empty one loses it.

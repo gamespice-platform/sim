@@ -13,7 +13,7 @@ use gs_sim_brain::places::P;
 use gs_sim_brain::style::{After, Fought, Lead, Look, Row, Style};
 
 /// What the script does with an answer ([`GSSimBotMind::style_lead`]).
-mod code {
+pub(crate) mod code {
     pub const NO: f64 = 0.0;
     pub const WALKED: f64 = 1.0;
     pub const VANTAGE: f64 = 2.0;
@@ -145,15 +145,50 @@ impl GSSimBotMind {
         a
     }
 
+    /// `GSBotStyle.after_fight`: a [`code`], the move, corners passed, the point.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn after_fight(
+        &mut self,
+        here: Vector3,
+        threat: Vector3,
+        yaw: f64,
+        now: f64,
+        fired: bool,
+        retreating: bool,
+        magazine: f64,
+    ) -> (f64, Vec2, usize, Vec3) {
+        let fought = Fought {
+            here: v3(here),
+            threat: v3(threat),
+            now,
+            fired,
+            retreating,
+            magazine,
+        };
+        let reload = self.style.reload_hide;
+        match self.style.after_fight(&self.style_row, &fought) {
+            After::Keep => (code::NO, Vec2::ZERO, 0, NOWHERE),
+            After::Go(to) => {
+                let (what, legs, passed) = self.style_legs(here, to, yaw);
+                (what, legs, passed, to)
+            }
+            After::Hide if reload && !self.style.reload_hide => {
+                (code::HIDE_RELOAD, Vec2::ZERO, 0, NOWHERE)
+            }
+            After::Hide => (code::HIDE, Vec2::ZERO, 0, NOWHERE),
+            After::Rush(dir) => (code::RUSH, set_move(yaw, dir), 0, NOWHERE),
+        }
+    }
+
     /// The phase and the phases begun since last told.
-    fn style_told(&mut self) -> (f64, f64) {
+    pub(crate) fn style_told(&mut self) -> (f64, f64) {
         let begun = std::mem::take(&mut self.style.begun);
         (self.style.phase as f64, begun as f64)
     }
 
     /// The legs of a fight answer: code, move x y, corners passed. Without a route to `to` the
     /// script walks.
-    fn style_legs(&mut self, here: Vector3, to: Vec3, yaw: f64) -> (f64, Vec2, usize) {
+    pub(crate) fn style_legs(&mut self, here: Vector3, to: Vec3, yaw: f64) -> (f64, Vec2, usize) {
         match self.road.toward(v3(here), to) {
             Some((dir, passed)) => (code::WALKED, set_move(yaw, dir), passed),
             None => (code::WALK, Vec2::ZERO, 0),
@@ -320,27 +355,8 @@ impl GSSimBotMind {
         counter: i64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.style_after_fight");
-        let fought = Fought {
-            here: v3(here),
-            threat: v3(threat),
-            now,
-            fired,
-            retreating,
-            magazine,
-        };
-        let reload = self.style.reload_hide;
-        let (what, legs, passed, to) = match self.style.after_fight(&self.style_row, &fought) {
-            After::Keep => (code::NO, Vec2::ZERO, 0, NOWHERE),
-            After::Go(to) => {
-                let (what, legs, passed) = self.style_legs(here, to, yaw);
-                (what, legs, passed, to)
-            }
-            After::Hide if reload && !self.style.reload_hide => {
-                (code::HIDE_RELOAD, Vec2::ZERO, 0, NOWHERE)
-            }
-            After::Hide => (code::HIDE, Vec2::ZERO, 0, NOWHERE),
-            After::Rush(dir) => (code::RUSH, set_move(yaw, dir), 0, NOWHERE),
-        };
+        let (what, legs, passed, to) =
+            self.after_fight(here, threat, yaw, now, fired, retreating, magazine);
         self.fight_answer(what, counter, legs, passed, to)
     }
 

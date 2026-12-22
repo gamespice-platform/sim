@@ -24,7 +24,7 @@ mod flag {
 /// The profile values a calm bot acts with ([`GSSimBotMind::set_calm`]).
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Calm {
-    memory: f64,
+    pub(crate) memory: f64,
     turn: [f64; 3],
     glance: f64,
 }
@@ -74,45 +74,71 @@ impl GSSimBotMind {
         counter: i64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.act_calm");
+        let view = View { yaw, pitch };
+        let row = self.calm_row(
+            flags,
+            mode,
+            eye,
+            here,
+            seen_vel,
+            to,
+            face,
+            view,
+            now,
+            dt,
+            style_counter,
+            counter,
+        );
+        PackedFloat64Array::from(&row[..])
+    }
+}
+
+impl GSSimBotMind {
+    /// [`Self::act_calm`]'s work and answer.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn calm_row(
+        &mut self,
+        flags: i64,
+        mode: i64,
+        eye: Vector3,
+        here: Vector3,
+        seen_vel: Vector3,
+        to: Vector3,
+        face: Vector3,
+        view: View,
+        now: f64,
+        dt: f64,
+        style_counter: i64,
+        counter: i64,
+    ) -> [f64; 19] {
         let Calm {
             memory,
             turn,
             glance,
         } = self.calm;
-        let view = View { yaw, pitch };
         let mut a = [0.0; 19];
         a[1] = style_counter as f64;
         if flags & flag::STYLE != 0 {
             let free = flags & flag::FREE != 0;
             a = self.lead_row(v3(eye), v3(here), view, now, dt, free, style_counter, turn);
             if a[0] != code::ROAM {
-                return PackedFloat64Array::from(&a[..]);
+                return a;
             }
         }
         if flags & flag::TETHERED == 0 {
-            let (kind, row) = self.recall_row(
-                eye,
-                here,
-                seen_vel,
-                View { yaw, pitch },
-                now,
-                dt,
-                memory,
-                turn,
-            );
+            let (kind, row) = self.recall_row(eye, here, seen_vel, view, now, dt, memory, turn);
             if kind != Kind::Roam {
                 a[0] = code::RECALLED;
                 a[4..13].copy_from_slice(&row);
-                return PackedFloat64Array::from(&a[..]);
+                return a;
             }
         }
-        let view = View { yaw, pitch };
         if let Some(row) = self.roam_row(
             mode, eye, here, to, face, view, now, dt, glance, counter, turn,
         ) {
             a[0] = code::ROAMED;
             a[4..10].copy_from_slice(&row);
         }
-        PackedFloat64Array::from(&a[..])
+        a
     }
 }
