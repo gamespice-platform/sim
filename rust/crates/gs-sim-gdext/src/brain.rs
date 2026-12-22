@@ -100,7 +100,8 @@ pub struct GSSimBotMind {
     trick: gs_sim_brain::tricks::Resident,
     unstick: gs_sim_brain::unstick::Unstick,
     /// GSBotBrain's glance, kept here between steers ([`Self::steer_step`]).
-    glance: gs_sim_brain::act::Glance,
+    pub(crate) glance: gs_sim_brain::act::Glance,
+    pub(crate) road: gs_sim_brain::roam::Road,
     /// GSBotBrain's target, pain and sounds ([`Self::sense`]).
     pub(crate) memory: gs_sim_brain::memory::Memory,
     pub(crate) rules: gs_sim_brain::memory::Rules,
@@ -248,6 +249,7 @@ impl IRefCounted for GSSimBotMind {
             trick: gs_sim_brain::tricks::Resident::default(),
             unstick: gs_sim_brain::unstick::Unstick::default(),
             glance: gs_sim_brain::act::Glance::default(),
+            road: gs_sim_brain::roam::Road::default(),
             memory: gs_sim_brain::memory::Memory::default(),
             rules: gs_sim_brain::memory::Rules::default(),
             me: (0, 0),

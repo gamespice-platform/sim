@@ -25,6 +25,8 @@ mod brain;
 #[cfg(feature = "brain")]
 mod brain_recall;
 #[cfg(feature = "brain")]
+mod brain_roam;
+#[cfg(feature = "brain")]
 mod brain_sense;
 mod calls;
 mod cell;

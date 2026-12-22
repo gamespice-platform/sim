@@ -15,6 +15,7 @@ pub mod memory;
 pub mod num;
 pub mod pickup;
 pub mod recall;
+pub mod roam;
 pub mod tricks;
 pub mod unstick;
 
