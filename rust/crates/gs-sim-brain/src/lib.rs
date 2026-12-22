@@ -14,8 +14,10 @@ pub mod hear;
 pub mod memory;
 pub mod num;
 pub mod pickup;
+pub mod places;
 pub mod recall;
 pub mod roam;
+pub mod style;
 pub mod tricks;
 pub mod unstick;
 

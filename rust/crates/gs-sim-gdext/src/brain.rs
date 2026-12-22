@@ -107,6 +107,10 @@ pub struct GSSimBotMind {
     pub(crate) rules: gs_sim_brain::memory::Rules,
     /// The body thought for: id, team.
     pub(crate) me: (i64, i64),
+    /// GSBotStyle's phases, its row in play and its stream's key ([`Self::style_lead`]).
+    pub(crate) style: gs_sim_brain::style::Style,
+    pub(crate) style_row: gs_sim_brain::style::Row,
+    pub(crate) style_key: i64,
 }
 
 impl GSSimBotMind {
@@ -253,6 +257,9 @@ impl IRefCounted for GSSimBotMind {
             memory: gs_sim_brain::memory::Memory::default(),
             rules: gs_sim_brain::memory::Rules::default(),
             me: (0, 0),
+            style: Default::default(),
+            style_row: Default::default(),
+            style_key: 0,
         }
     }
 }

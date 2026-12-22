@@ -28,6 +28,8 @@ mod brain_recall;
 mod brain_roam;
 #[cfg(feature = "brain")]
 mod brain_sense;
+#[cfg(feature = "brain")]
+mod brain_style;
 mod calls;
 mod cell;
 #[cfg(feature = "clips")]
