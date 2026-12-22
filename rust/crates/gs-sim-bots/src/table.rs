@@ -6,6 +6,7 @@
 
 use crate::Vec3;
 use crate::coast::{coast_view, turn};
+use crate::decide::{Presses, Rules, Throw, Want, presses};
 use crate::tier::Tier;
 use std::collections::HashMap;
 
@@ -56,6 +57,8 @@ pub struct Bot {
     pub comp: (f32, f32),
     /// The held command has not been handed out since it was made.
     pub fresh: bool,
+    /// The grenade throw under way ([`BotTable::decide`] moves it on).
+    pub throw: Throw,
 }
 
 impl Default for Bot {
@@ -75,8 +78,47 @@ impl Default for Bot {
             fire_pitch: 0.0,
             comp: (0.0, 0.0),
             fresh: true,
+            throw: Throw::default(),
         }
     }
+}
+
+/// One bot's think as [`BotTable::decide`] takes it.
+#[derive(Clone, Copy, Debug)]
+pub struct Decision {
+    pub row: usize,
+    pub want: Want,
+    /// The flags above, without [`COASTS`], [`THROWS`] and what a throw decides ([`ROOTED`]).
+    pub flags: i64,
+    pub at: Vec3,
+    pub seed: i64,
+    pub body: (f64, f64),
+    pub rate: f64,
+    /// The (pitch, yaw) recoil turn if the trigger is down.
+    pub recoil: Option<(f32, f32)>,
+}
+
+/// What [`BotTable::decide`] made of one think.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Decided {
+    /// The command to hand out, its view turned for this tick.
+    pub presses: Presses,
+    pub every: i64,
+    pub coasts: bool,
+    pub body_every: i64,
+    /// The throw, when one was or is under way.
+    pub throw: Option<Throw>,
+}
+
+/// What every decision of a tick shares.
+pub struct Tick<'a> {
+    pub tick: i64,
+    pub rate: f64,
+    pub rules: &'a Rules,
+    /// The slot throwables are in.
+    pub thrown: i64,
+    /// Think floors: idle, engaged.
+    pub floors: (i64, i64),
 }
 
 /// One tick's split of the table: rows that coast, those of them holding the trigger, and rows that think.
@@ -174,8 +216,14 @@ impl BotTable {
             fire_pitch: v[14],
             comp: (v[15] as f32, v[16] as f32),
             fresh: true,
+            throw: Throw::default(),
         };
         true
+    }
+
+    /// Row `row` is in the middle of `throw`; false when there is no such row.
+    pub fn import_throw(&mut self, row: usize, throw: Throw) -> bool {
+        self.bots.get_mut(row).map(|b| b.throw = throw).is_some()
     }
 
     /// Bot `id` as [`STATE_LEN`] values: every, last think, from, to, stick, yaw, pitch, buttons, slot, fire buttons,
@@ -406,6 +454,71 @@ impl BotTable {
         Some(out)
     }
 
+    /// Closes the thinks of this tick from what the brains want: each intent into presses (see [`presses`]), its beat
+    /// from `tier`, then [`BotTable::finish`]. `None`, with nothing changed, when a decision's row is not here.
+    pub fn decide(
+        &mut self,
+        t: &Tick,
+        tier: &mut Tier,
+        decisions: &[Decision],
+    ) -> Option<Vec<Decided>> {
+        if decisions.iter().any(|d| d.row >= self.bots.len()) {
+            return None;
+        }
+        let n = decisions.len();
+        let mut out = Vec::with_capacity(n);
+        let mut ints = Vec::with_capacity(n * DECISION_INTS);
+        let mut floats = Vec::with_capacity(n * DECISION_FLOATS);
+        let mut offsets = Vec::new();
+        for d in decisions {
+            let b = &mut self.bots[d.row];
+            let was = b.throw.stage;
+            let p = presses(&d.want, &mut b.throw, t.rules, t.tick, t.rate, t.thrown);
+            let mut flags = d.flags;
+            if b.throw.stage != 0 {
+                flags |= ROOTED;
+            }
+            if b.throw.holds_view() {
+                flags |= THROWS;
+            }
+            if let Some(turn) = d.recoil
+                && p.fire_buttons & t.rules.attack != 0
+            {
+                flags |= RECOILS;
+                offsets.push(turn);
+            }
+            ints.extend([d.row as i64, flags, 0, p.buttons, p.slot, p.fire_buttons]);
+            floats.extend([p.stick.0 as f64, p.stick.1 as f64, p.yaw, p.pitch]);
+            floats.extend([p.fire_yaw, p.fire_pitch, d.body.0, d.body.1, d.rate]);
+            out.push(Decided {
+                presses: p,
+                every: 0,
+                coasts: false,
+                body_every: 1,
+                throw: (was != 0 || b.throw.stage != 0).then_some(b.throw),
+            });
+        }
+        let at: Vec<Vec3> = decisions.iter().map(|d| d.at).collect();
+        let seeds: Vec<i64> = decisions.iter().map(|d| d.seed).collect();
+        let plans = self.tiers(tier, t.tick, &mut ints, &at, &seeds, t.floors)?;
+        let made = self.finish(t.tick, &ints, &floats, t.rules.held, &offsets)?;
+        for (k, o) in out.iter_mut().enumerate() {
+            let (m, flags) = (&made[k], ints[k * DECISION_INTS + 1]);
+            (o.presses.yaw, o.presses.pitch) = (m.yaw, m.pitch);
+            (o.every, o.body_every) = plans[k];
+            o.coasts = flags & COASTS != 0;
+            if m.limited && flags & THROWS != 0 {
+                // A throw that starts on a held-back turn keeps that view.
+                let view = (m.view.0 as f32, m.view.1 as f32);
+                let b = &mut self.bots[decisions[k].row];
+                b.throw.view = view;
+                o.throw = Some(b.throw);
+                (o.presses.fire_yaw, o.presses.fire_pitch) = (view.0 as f64, view.1 as f64);
+            }
+        }
+        Some(out)
+    }
+
     /// The recoil turn of row `row`'s last command (yaw, pitch).
     pub fn comp(&self, row: usize) -> (f32, f32) {
         self.bots.get(row).map_or((0.0, 0.0), |b| b.comp)
@@ -578,6 +691,59 @@ mod tests {
             t.tiers(&mut tier, 9, &mut ints, &[far], &[0], (1, 1))
                 .is_none()
         );
+    }
+
+    #[test]
+    fn a_decision_becomes_a_held_command_and_a_throw_keeps_its_bot_from_coasting() {
+        let rules = Rules {
+            move_map: [0, 2, 1, 8, 32, 0, 0, 0],
+            fire_map: [1, 0, 0, 0, 0, 0, 8, 0],
+            attack: 1,
+            held: (14, 1),
+            cook_sec: 0.3,
+            give_up_sec: 2.5,
+        };
+        let tick = |tick| Tick {
+            tick,
+            rate: 60.0,
+            rules: &rules,
+            thrown: 4,
+            floors: (4, 1),
+        };
+        let one = |bits| Decision {
+            row: 0,
+            want: Want {
+                yaw: 10.0,
+                stick: (0.0, -1.0),
+                bits,
+                flags: crate::decide::ABLE | crate::decide::ARMED,
+                slot: 1,
+                ..Want::default()
+            },
+            flags: LIMITS,
+            at: Vec3::default(),
+            seed: 0,
+            body: (0.0, 0.0),
+            rate: 2.0,
+            recoil: Some((1.0, 0.5)),
+        };
+        let mut t = table(1);
+        let mut tier = Tier::default();
+        let d = t.decide(&tick(0), &mut tier, &[one(1 | 2)]).unwrap()[0];
+        assert_eq!((d.presses.buttons, d.presses.fire_buttons), (2, 1));
+        assert_eq!((d.presses.yaw, d.presses.fire_yaw), (9.5, 10.0));
+        assert_eq!(d.throw, None);
+        // A throw after a gap: no recoil without the trigger, and it keeps the held-back view.
+        let d = t.decide(&tick(3), &mut tier, &[one(32)]).unwrap()[0];
+        assert_eq!((d.presses.slot, d.presses.fire_buttons), (4, 0));
+        assert_eq!(
+            (d.presses.yaw, d.presses.fire_yaw, d.coasts),
+            (2.0, 2.0, false)
+        );
+        assert_eq!(d.throw.map(|t| (t.stage, t.view)), Some((1, (2.0, 0.0))));
+        let mut stray = one(0);
+        stray.row = 1;
+        assert_eq!(t.decide(&tick(4), &mut tier, &[stray]), None);
     }
 
     #[test]

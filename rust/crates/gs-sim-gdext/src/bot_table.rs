@@ -4,7 +4,8 @@
 
 use crate::tier::{GSSimThinkTier, v3};
 use godot::prelude::*;
-use gs_sim_bots::table::{BotTable, STATE_LEN};
+use gs_sim_bots::decide::{Rules, Throw, Want};
+use gs_sim_bots::table::{BotTable, Decided, Decision, RECOILS, STATE_LEN, Tick};
 use gs_sim_weapon::shot::{PREVIEW_LEN, recoil_preview};
 
 /// The resident bot table, one per match.
@@ -12,6 +13,83 @@ use gs_sim_weapon::shot::{PREVIEW_LEN, recoil_preview};
 #[class(base = RefCounted, init)]
 pub struct GSSimBotTable {
     table: BotTable,
+    rules: Rules,
+}
+
+/// Integers per bot in [`GSSimBotTable::act`]: row, flags, intent bits, slot in hand, gun wanted, seed.
+const ACT_INTS: usize = 6;
+/// Floats per bot: yaw, pitch, stick x and y, body yaw, body pitch, turn limit.
+const ACT_FLOATS: usize = 7;
+/// Integers of a [`Rules`]: move map (8), fire map (8), attack, held moves, held fires.
+const RULE_INTS: usize = 19;
+
+/// The decisions in [`GSSimBotTable::act`]'s rows; `None` when they do not line up.
+fn decisions(
+    ints: &[i64],
+    floats: &[f64],
+    at: &[Vector3],
+    recoil: &[f64],
+    tick: i64,
+    rate: f64,
+) -> Option<Vec<Decision>> {
+    let (rows, rest) = ints.as_chunks::<ACT_INTS>();
+    let (vals, left) = floats.as_chunks::<ACT_FLOATS>();
+    let rolled = rows.iter().filter(|i| i[1] & RECOILS != 0).count();
+    if !rest.is_empty()
+        || !left.is_empty()
+        || vals.len() != rows.len()
+        || at.len() != rows.len()
+        || recoil.len() != rolled * PREVIEW_LEN
+    {
+        return None;
+    }
+    let mut turns = offsets(recoil, tick, rate);
+    rows.iter()
+        .zip(vals)
+        .zip(at)
+        .map(|((i, v), at)| {
+            Some(Decision {
+                row: usize::try_from(i[0]).ok()?,
+                want: Want {
+                    yaw: v[0],
+                    pitch: v[1],
+                    stick: (v[2] as f32, v[3] as f32),
+                    bits: i[2],
+                    flags: i[1],
+                    slot: i[3],
+                    gun: i[4],
+                },
+                flags: i[1] & !RECOILS,
+                at: v3(at),
+                seed: i[5],
+                body: (v[4], v[5]),
+                rate: v[6],
+                recoil: if i[1] & RECOILS != 0 {
+                    turns.next()
+                } else {
+                    None
+                },
+            })
+        })
+        .collect()
+}
+
+fn answer(made: &[Decided]) -> PackedFloat64Array {
+    let mut out = Vec::with_capacity(made.len() * 12);
+    for d in made {
+        let p = &d.presses;
+        out.extend([p.stick.0 as f64, p.stick.1 as f64, p.yaw, p.pitch]);
+        out.extend([p.buttons as f64, p.slot as f64, p.fire_buttons as f64]);
+        out.extend([p.fire_yaw, p.fire_pitch, d.every as f64]);
+        out.extend([d.body_every as f64, if d.coasts { 1.0 } else { 0.0 }]);
+    }
+    for (k, d) in made.iter().enumerate() {
+        if let Some(t) = &d.throw {
+            out.extend([k as f64, t.stage as f64, t.view.0 as f64, t.view.1 as f64]);
+            out.extend([t.back as f64, t.at as f64, t.cook_from as f64]);
+        }
+    }
+    PackedFloat64Array::from(out.as_slice())
 }
 
 fn wide(ids: &PackedInt32Array) -> Vec<i64> {
@@ -39,6 +117,108 @@ impl GSSimBotTable {
     fn import_row(&mut self, row: i64, state: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotTable.import_row");
         usize::try_from(row).is_ok_and(|r| self.table.import(r, state.as_slice()))
+    }
+
+    /// Row [param row] is in the middle of a throw: its stage, the view it holds, the slot to draw again, and the ticks
+    /// it began and was cooked from. [method import_row] clears it, so call this after.
+    #[func]
+    fn import_throw(
+        &mut self,
+        row: i64,
+        stage: i64,
+        view: Vector2,
+        back: i64,
+        at: i64,
+        cook_from: i64,
+    ) -> bool {
+        crate::calls::hit("GSSimBotTable.import_throw");
+        let throw = Throw {
+            stage,
+            view: (view.x, view.y),
+            back,
+            at,
+            cook_from,
+        };
+        usize::try_from(row).is_ok_and(|r| self.table.import_throw(r, throw))
+    }
+
+    /// What [method act] presses for an intent: [param ints] are the move button of each of the 8 intent bits, the
+    /// fire button of each, the attack button, and the move and fire buttons a coast repeats; a throw is cooked for
+    /// [param cook_sec] and given up after [param give_up_sec].
+    #[func]
+    fn set_rules(&mut self, ints: PackedInt64Array, cook_sec: f64, give_up_sec: f64) -> bool {
+        crate::calls::hit("GSSimBotTable.set_rules");
+        let v = ints.as_slice();
+        if v.len() != RULE_INTS {
+            return false;
+        }
+        self.rules = Rules {
+            move_map: std::array::from_fn(|k| v[k] as i32),
+            fire_map: std::array::from_fn(|k| v[8 + k] as i32),
+            attack: v[16],
+            held: (v[17], v[18]),
+            cook_sec,
+            give_up_sec,
+        };
+        true
+    }
+
+    /// Turns what the brains want into commands and closes their thinks, under [method set_rules]. [param ints] holds
+    /// `row, flags, intent bits, slot in hand, gun wanted, seed` per bot and [param floats] `yaw, pitch, stick x, stick
+    /// y, body yaw, body pitch, turn limit`; flags as in [method finish_tiered] (32: this bot has a row in [param
+    /// recoil], used if its trigger is down; 4 is worked out here), plus 1024 alive with an arsenal, 2048 has a
+    /// throwable, 4096 switching weapons, 8192 still has the slot from before its throw. [param shared] is the idle
+    /// floor, the engaged floor and the throwables' slot. Returns `stick x, stick y, yaw, pitch, buttons, slot, fire
+    /// buttons, fire yaw, fire pitch, every, body period, 1 when it coasts` per bot, then `index, stage, view yaw, view
+    /// pitch, slot from before, began at, cooked from` per bot whose throw is or was under way; empty, with an error
+    /// logged and nothing taken, when they do not line up.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn act(
+        &mut self,
+        tick: i64,
+        tick_rate: f64,
+        ints: PackedInt64Array,
+        floats: PackedFloat64Array,
+        at: PackedVector3Array,
+        recoil: PackedFloat64Array,
+        mut tier: Gd<GSSimThinkTier>,
+        shared: PackedInt64Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotTable.act");
+        let rows = decisions(
+            ints.as_slice(),
+            floats.as_slice(),
+            at.as_slice(),
+            recoil.as_slice(),
+            tick,
+            tick_rate,
+        );
+        let made = match (rows, shared.as_slice()) {
+            (Some(rows), &[floor, floor_engaged, thrown]) => {
+                let t = Tick {
+                    tick,
+                    rate: tick_rate,
+                    rules: &self.rules,
+                    thrown,
+                    floors: (floor, floor_engaged),
+                };
+                self.table.decide(&t, tier.bind_mut().tier_mut(), &rows)
+            }
+            _ => None,
+        };
+        let Some(made) = made else {
+            godot_error!(
+                "GSSimBotTable.act: {} ints, {} floats, {} positions, {} recoil and {} shared values do not line up",
+                ints.len(),
+                floats.len(),
+                at.len(),
+                recoil.len(),
+                shared.len()
+            );
+            return PackedFloat64Array::new();
+        };
+        answer(&made)
     }
 
     /// Bot [param id] as 17 values: every, last think tick, view from (2), view to (2), stick (2), yaw, pitch,

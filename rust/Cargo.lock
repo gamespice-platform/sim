@@ -116,6 +116,7 @@ dependencies = [
 name = "gs-sim-bots"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-brain",
  "gs-sim-math",
 ]
 

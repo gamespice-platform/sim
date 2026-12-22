@@ -7,4 +7,5 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+gs-sim-brain = { path = "../gs-sim-brain" }
 gs-sim-math = { path = "../gs-sim-math" }
