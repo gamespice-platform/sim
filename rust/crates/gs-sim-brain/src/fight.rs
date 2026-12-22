@@ -7,6 +7,42 @@ use crate::num::{Stream, Vec2, Vec3, deg_to_rad, lerpf, move_toward};
 /// Health fraction under which a bot that rolled for cover backs off (the brain's constant).
 pub const RETREAT_HEALTH: f64 = 0.35;
 
+/// A standoff's limits: seconds near one spot before a bot pushes in, how far still counts as that
+/// spot, and how close it already is (the brain's constants).
+pub const STALE_FIGHT: f64 = 8.0;
+pub const STALE_MOVE: f64 = 3.0;
+pub const STALE_CLOSE: f64 = 3.0;
+
+/// Where this fight has stood and since when, against anybody.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Standoff {
+    spot: Vec3,
+    since: f64,
+    last: f64,
+}
+
+impl Default for Standoff {
+    fn default() -> Self {
+        Self {
+            spot: Vec3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY),
+            since: f64::NEG_INFINITY,
+            last: f64::NEG_INFINITY,
+        }
+    }
+}
+
+impl Standoff {
+    /// One fight step at `at`, `dist` from the target: whether nobody has won it for too long.
+    pub fn step(&mut self, at: Vec3, dist: f64, now: f64) -> bool {
+        if now - self.last > 2.0 || (self.spot - at).length() as f64 > STALE_MOVE {
+            self.spot = at;
+            self.since = now;
+        }
+        self.last = now;
+        dist > STALE_CLOSE && now - self.since > STALE_FIGHT
+    }
+}
+
 /// The profile fields the fight step reads beyond the aim's.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FightProfile {
@@ -68,6 +104,8 @@ pub struct FightOut {
     pub retreat: bool,
     /// 0 fight, 1 close (out of range, going in), 2 flee.
     pub scene: u8,
+    /// What a body on its way somewhere (a carrier, an attacker) adds to its way, world x and z.
+    pub sidestep: Vec2,
 }
 
 /// The engagement's first shot, as `note_shot` records it.
@@ -184,7 +222,9 @@ pub fn fight(
         out.jump = true;
     }
 
-    let world_dir = dir.scale(forward) + Vec2::new(-dir.y, dir.x).scale(side);
+    let across = Vec2::new(-dir.y, dir.x).scale(side);
+    out.sidestep = across.scale(0.35);
+    let world_dir = dir.scale(forward) + across;
     out.move_ = set_move(view.yaw, world_dir);
     out
 }
@@ -323,6 +363,29 @@ mod tests {
             // Facing the target (-Z from yaw 0), walking in is +y in the legs' frame.
             assert_eq!(o.move_.y > 0.5, want_in, "push {push}: move {:?}", o.move_);
         }
+    }
+
+    #[test]
+    fn a_standoff_goes_stale_and_starts_again() {
+        let (here, near, away) = (
+            Vec3::new(1.0, 0.0, 1.0),
+            Vec3::new(3.0, 0.0, 1.0),
+            Vec3::new(9.0, 0.0, 1.0),
+        );
+        let mut s = Standoff::default();
+        for k in 0..=8 {
+            assert!(!s.step(here, 10.0, k as f64), "at {k} s");
+        }
+        assert!(s.step(near, 10.0, 8.5), "2 m on is the same spot");
+        assert!(!s.step(near, 2.0, 8.6), "already close");
+        assert!(!s.step(away, 10.0, 8.7), "moved away");
+        assert!(!s.step(away, 10.0, 10.6));
+        // Out of a fight for over two seconds, the clock starts again.
+        for k in 0..5 {
+            s.step(away, 10.0, 11.0 + k as f64 * 1.5);
+        }
+        assert!(s.step(away, 10.0, 18.0));
+        assert!(!s.step(away, 10.0, 21.0));
     }
 
     #[test]

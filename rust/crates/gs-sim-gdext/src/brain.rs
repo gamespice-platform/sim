@@ -57,7 +57,7 @@ pub(crate) fn v3(v: Vector3) -> V3 {
     V3::new(v.x, v.y, v.z)
 }
 
-fn aim_profile(a: &[f64]) -> AimProfile {
+pub(crate) fn aim_profile(a: &[f64]) -> AimProfile {
     AimProfile {
         prediction: a[0],
         track_lag: a[1],
@@ -112,6 +112,7 @@ pub struct GSSimBotMind {
     pub(crate) style_row: gs_sim_brain::style::Row,
     pub(crate) style_key: i64,
     pub(crate) calm: crate::brain_calm::Calm,
+    pub(crate) fighting: crate::brain_fight::Fighting,
 }
 
 impl GSSimBotMind {
@@ -262,6 +263,7 @@ impl IRefCounted for GSSimBotMind {
             style_row: Default::default(),
             style_key: 0,
             calm: Default::default(),
+            fighting: Default::default(),
         }
     }
 }

@@ -25,6 +25,8 @@ mod brain;
 #[cfg(feature = "brain")]
 mod brain_calm;
 #[cfg(feature = "brain")]
+mod brain_fight;
+#[cfg(feature = "brain")]
 mod brain_recall;
 #[cfg(feature = "brain")]
 mod brain_roam;
