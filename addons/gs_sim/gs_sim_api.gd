@@ -1,0 +1,10 @@
+extends RefCounted
+
+## GameSpice Sim's API level; the bumping rule is on GameSpice Core's GSAddonApi.
+## LEVEL rises by one for anything new a game could call; OLDEST rises to LEVEL when
+## something a game could have called is removed or changes meaning.
+
+# 1: everything up to v0.2.53.
+# 2: the native modules added since v0.2.53, and a threaded web module (gs_sim.threads.wasm) that runs calls from worker threads.
+const LEVEL := 2
+const OLDEST := 1
