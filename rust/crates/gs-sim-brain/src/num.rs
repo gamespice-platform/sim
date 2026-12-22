@@ -223,6 +223,16 @@ impl Stream {
         self.counter = self.counter.wrapping_add(1);
         v
     }
+
+    /// `next_range_i(lo, hi)`: an integer in [lo, hi], one draw even when there is no choice.
+    pub fn next_range_i(&mut self, lo: i64, hi: i64) -> i64 {
+        let unit = self.next_unit();
+        if hi <= lo {
+            return lo;
+        }
+        let span = hi - lo + 1;
+        lo + (unit * span as f64) as i64 % span
+    }
 }
 
 #[cfg(test)]
@@ -236,6 +246,17 @@ mod tests {
         assert_eq!(wrapf(180.0, -180.0, 180.0), -180.0);
         assert_eq!(wrapf(179.999999, -180.0, 180.0), -180.0);
         assert_eq!(wrapf(12.5, -180.0, 180.0), 12.5);
+    }
+
+    #[test]
+    fn next_range_i_stays_in_range_and_always_draws() {
+        let mut s = Stream::new(9, 0);
+        let mut seen = [0; 3];
+        for _ in 0..200 {
+            seen[(s.next_range_i(4, 6) - 4) as usize] += 1;
+        }
+        assert!(seen.iter().all(|&n| n > 30), "{seen:?}");
+        assert_eq!((s.next_range_i(7, 7), s.counter), (7, 201));
     }
 
     #[test]
