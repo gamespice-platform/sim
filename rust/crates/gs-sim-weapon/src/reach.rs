@@ -33,9 +33,52 @@ pub fn pickups_within(pos: &[Vec3], radius: &[f64], height: &[f64], at: Vec3, ou
     }
 }
 
+/// Whether [`pickups_within`] could name any row for a taker up to `margin` from `at` on each axis: a yes may be wrong,
+/// a no never is.
+pub fn any_pickup_near(
+    pos: &[Vec3],
+    radius: &[f64],
+    height: &[f64],
+    at: [f64; 3],
+    margin: f64,
+) -> bool {
+    pos.iter().zip(radius).zip(height).any(|((p, r), h)| {
+        let [x, y, z] = [
+            at[0] - f64::from(p.x),
+            at[1] - f64::from(p.y),
+            at[2] - f64::from(p.z),
+        ];
+        // Two margins across: a taker off by one on both axes is 1.42 margins away.
+        y.abs() <= h + margin && x.hypot(z) <= r + 2.0 * margin
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn near_covers_every_taker_within_the_margin() {
+        let mut s: u32 = 29;
+        let mut next = || {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (s >> 8) as f32 / (1u32 << 24) as f32 * 20.0 - 10.0
+        };
+        let pos: Vec<Vec3> = (0..6).map(|_| v(next(), next() * 0.2, next())).collect();
+        let radius: Vec<f64> = (0..6).map(|_| f64::from(next().abs()) * 0.3).collect();
+        let height: Vec<f64> = (0..6).map(|_| f64::from(next().abs()) * 0.1).collect();
+        let (mut out, mut hits, mut far) = (Vec::new(), 0, 0);
+        for _ in 0..10_000 {
+            let at = v(next(), next() * 0.2, next());
+            let known = [at.x, at.y, at.z].map(|c| f64::from(c) + f64::from(next()) * 0.049);
+            pickups_within(&pos, &radius, &height, at, &mut out);
+            let near = any_pickup_near(&pos, &radius, &height, known, 0.5);
+            assert!(near || out.is_empty());
+            hits += i32::from(!out.is_empty());
+            far += i32::from(!near);
+        }
+        assert!(hits > 100 && far > 100, "{hits} {far}");
+    }
 
     fn v(x: f32, y: f32, z: f32) -> Vec3 {
         Vec3 { x, y, z }

@@ -170,6 +170,13 @@ mod player_settled;
 mod player_spread;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_state;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+mod player_takers;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_vitals;
 #[cfg(all(

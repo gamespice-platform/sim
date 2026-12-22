@@ -47,6 +47,8 @@ struct SlotTick {
     after_at: u64,
     new: Vec<f64>,
     out: Vec<f64>,
+    /// The script's state moved on from the columns ([`GSSimMotorBatch::slot_stale`]).
+    stale: bool,
 }
 
 /// A resident player's native side beside its columns.
@@ -88,6 +90,14 @@ impl GSSimMotorBatch {
     pub(crate) fn resident_cols(&self, slot: i64) -> Option<&[f64]> {
         let row = self.slots.get(usize::try_from(slot).ok()?)?;
         row.synced().then_some(&row.cols[..])
+    }
+
+    /// Whether slot `slot`'s columns are what the script's state holds: written once, and no change said since.
+    pub(crate) fn is_current(&self, slot: i64) -> bool {
+        usize::try_from(slot)
+            .ok()
+            .and_then(|s| self.slots.get(s))
+            .is_some_and(|r| r.synced() && !r.data.tick.stale)
     }
 
     /// The motor slot of state table row `key` ([`Self::slot_key`]), or -1.
@@ -312,9 +322,25 @@ impl GSSimMotorBatch {
         };
         // A write in the loop changes the columns after the player's tick started: those stay its before.
         keep_before(r, tick);
+        r.data.tick.stale = false;
         r.cols.clear();
         r.cols.extend_from_slice(cols.as_slice());
         true
+    }
+
+    /// Says that the script's state changed since its columns were last written or answered (gs-player-controller 72);
+    /// the next write or run of the row ends it. False when there is no such row.
+    #[func]
+    fn slot_stale(&mut self, slot: i64) -> bool {
+        crate::calls::hit("GSSimMotorBatch.slot_stale");
+        let row = usize::try_from(slot)
+            .ok()
+            .and_then(|s| self.slots.get_mut(s));
+        let known = row.is_some();
+        if let Some(r) = row {
+            r.data.tick.stale = true;
+        }
+        known
     }
 
     /// [`Self::slot_push`] at the player's tick start (gs-player-controller 55): these columns are
@@ -338,6 +364,7 @@ impl GSSimMotorBatch {
         t.before.clear();
         t.before.extend_from_slice(cols.as_slice());
         t.before_at = tick;
+        t.stale = false;
         true
     }
 
@@ -703,6 +730,7 @@ impl GSSimMotorBatch {
                 t.out.clear();
                 t.out.extend_from_slice(o);
                 t.after_at = self.tick;
+                t.stale = false;
             }
             answer.extend_from_slice(o);
             match into.as_deref_mut() {

@@ -49,9 +49,9 @@ impl GSSimWeaponReach {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPickupReach {
-    pos: Vec<Vec3>,
-    radius: Vec<f64>,
-    height: Vec<f64>,
+    pub(crate) pos: Vec<Vec3>,
+    pub(crate) radius: Vec<f64>,
+    pub(crate) height: Vec<f64>,
     out: Vec<i32>,
 }
 
