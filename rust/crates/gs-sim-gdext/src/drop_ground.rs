@@ -2,6 +2,7 @@
 //! the surface. The clock holds the bodies, so nothing is pushed for a pass; the script moves the body it is told to.
 
 use crate::drop_clock::GSSimDropClock;
+use godot::builtin::math::ApproxEq;
 use godot::classes::{
     PhysicsServer3D, PhysicsTestMotionParameters3D, PhysicsTestMotionResult3D, RigidBody3D,
 };
@@ -144,7 +145,7 @@ impl GSSimDropClock {
         let landed = Transform3D::new(from.basis, v(at) + v(down));
         let on_it = f64::from(from.origin.distance_to(v(at))) < 0.001 && fell <= gap * 0.5;
         let there = f64::from(landed.origin.distance_to(start.origin)) < 0.002
-            && landed.basis.is_equal_approx(&start.basis);
+            && same_basis(&landed.basis, &start.basis);
         if on_it || there {
             return varray![0, start, fell];
         }
@@ -157,4 +158,12 @@ impl GSSimDropClock {
         crate::calls::hit("GSSimDropClock.floorless");
         self.mark_floorless(id);
     }
+}
+
+/// Godot's own `Basis.is_equal_approx`: every row, by the vector rule.
+fn same_basis(a: &Basis, b: &Basis) -> bool {
+    a.rows
+        .iter()
+        .zip(b.rows.iter())
+        .all(|(left, right)| left.approx_eq(right))
 }
