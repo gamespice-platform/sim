@@ -65,6 +65,7 @@ const MODULES := {
 	&"threat": &"GSSimBotThreat",
 	&"spawn": &"GSSimSpawnPick",
 	&"drop_rays": &"GSSimDropRays",
+	&"drop_clock": &"GSSimDropClock",
 	&"drop_rows": &"GSSimDropRows",
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",

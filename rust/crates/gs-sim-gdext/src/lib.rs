@@ -64,6 +64,8 @@ mod doors;
 #[cfg(feature = "doubt")]
 mod doubt;
 #[cfg(feature = "weapon")]
+mod drop_clock;
+#[cfg(feature = "weapon")]
 mod drop_rays;
 #[cfg(feature = "present")]
 mod drop_rows;
