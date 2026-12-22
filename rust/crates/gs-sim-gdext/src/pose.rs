@@ -1,10 +1,12 @@
-//! `GSSimPoseBlend`: a replayed figure's pose drawn between two recorded rows.
+//! `GSSimPoseBlend`: a figure's pose recorded into a row, and drawn between two recorded rows.
 //!
-//! The twin of `GSHumanoidPoseRecord.apply` (gs-player-char): the model's transform interpolated
+//! The twin of `GSHumanoidPoseRecord` (gs-player-char). `record` reads the pose as drawn: bone
+//! count, the model's transform, every bone's rotation and the root bones' positions.
+//!
+//! `apply` draws between two rows: the model's transform interpolated
 //! (`Transform3D.interpolate_with`, still the engine's), every bone's rotation the slerp of the two
 //! normalized rows' quaternions (`gs_sim_math::quat_slerp`, the engine's order and rounding) and
-//! the root bones' positions lerped, written straight into the skeleton. The script's per-bone
-//! `Quaternion` construction, `normalized`, `slerp` and array reads go; the two rows are plain
+//! the root bones' positions lerped, written straight into the skeleton. The two rows are plain
 //! float arrays, so no script field is read from Rust.
 
 use godot::classes::{Node3D, Skeleton3D};
@@ -21,6 +23,45 @@ pub struct GSSimPoseBlend {}
 
 #[godot_api]
 impl GSSimPoseBlend {
+    /// The pose as drawn now, as one row: bone count, [param model]'s basis columns and origin,
+    /// every bone's rotation, and the positions of the bones in [param roots]. Empty when a node
+    /// is missing or a root is not one of the skeleton's bones.
+    #[func]
+    fn record(
+        &self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        model: Option<Gd<Node3D>>,
+        roots: PackedInt32Array,
+    ) -> PackedFloat32Array {
+        crate::calls::hit("GSSimPoseBlend.record");
+        let (Some(skeleton), Some(model)) = (skeleton, model) else {
+            return PackedFloat32Array::new();
+        };
+        let n = skeleton.get_bone_count();
+        let roots = roots.as_slice();
+        let Ok(count) = usize::try_from(n) else {
+            return PackedFloat32Array::new();
+        };
+        if roots.iter().any(|&bone| bone < 0 || bone >= n) {
+            return PackedFloat32Array::new();
+        }
+        let mut row = Vec::with_capacity(HEAD + count * 4 + roots.len() * 3);
+        row.push(n as f32);
+        let t = model.get_transform();
+        for v in [t.basis.col_a(), t.basis.col_b(), t.basis.col_c(), t.origin] {
+            row.extend([v.x, v.y, v.z]);
+        }
+        for i in 0..n {
+            let q = skeleton.get_bone_pose_rotation(i);
+            row.extend([q.x, q.y, q.z, q.w]);
+        }
+        for &bone in roots {
+            let p = skeleton.get_bone_pose_position(bone);
+            row.extend([p.x, p.y, p.z]);
+        }
+        PackedFloat32Array::from(row)
+    }
+
     /// Draws the pose between rows [param a] and [param b], [param alpha] of the way to [param b],
     /// into [param skeleton] and [param model]; [param roots] are the bones whose position a row
     /// carries. False (and nothing changed) when a row is not this skeleton's.

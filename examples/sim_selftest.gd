@@ -14,6 +14,7 @@ const ReachChecks := preload("res://examples/reach_checks.gd")
 const FollowChecks := preload("res://examples/follow_checks.gd")
 const FeetChecks := preload("res://examples/feet_checks.gd")
 const BotTableChecks := preload("res://examples/bot_table_checks.gd")
+const PoseChecks := preload("res://examples/pose_checks.gd")
 
 ## Random sight scans compared one by one.
 const SCANS := 3000
@@ -79,6 +80,8 @@ func _run() -> void:
 		BotTableChecks.run(_check)
 	if GSSim.has(&"rank"):
 		RankChecks.run(_check)
+	if GSSim.has(&"pose") and ClassDB.class_has_method(&"GSSimPoseBlend", &"record"):
+		PoseChecks.run(_check)
 	NetExactChecks.run(_check)
 	if GSSim.has(&"world_hold"):
 		WorldHoldChecks.run(_check, self)
