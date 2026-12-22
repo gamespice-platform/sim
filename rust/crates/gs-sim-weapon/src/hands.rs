@@ -109,6 +109,11 @@ impl Hands {
         self.rows.get(slot).map_or(0, |hand| hand.buttons)
     }
 
+    /// The weapon slot that command asks for.
+    pub fn wanted(&self, slot: usize) -> i64 {
+        self.rows.get(slot).map_or(-1, |hand| hand.slot)
+    }
+
     /// The command the next weapon tick runs and the buttons of the one before (-1: none).
     pub fn set_command(
         &mut self,

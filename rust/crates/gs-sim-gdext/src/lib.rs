@@ -158,6 +158,14 @@ mod player_hands;
     feature = "motor",
     feature = "players",
     feature = "events",
+    feature = "weapon",
+    feature = "volumes"
+))]
+mod player_leave;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
     feature = "weapon"
 ))]
 mod player_settled;
