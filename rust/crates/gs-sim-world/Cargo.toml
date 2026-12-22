@@ -1,0 +1,13 @@
+[package]
+name = "gs-sim-world"
+description = "The server's per-player turn whole: command, held weapon, sights, bash and regeneration over the resident player table. Pure Rust, no engine types."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-arsenal = { path = "../gs-sim-arsenal" }
+gs-sim-math = { path = "../gs-sim-math" }
+gs-sim-players = { path = "../gs-sim-players" }
+gs-sim-weapon = { path = "../gs-sim-weapon" }

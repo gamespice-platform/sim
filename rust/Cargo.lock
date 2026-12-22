@@ -387,6 +387,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-sim-world"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-arsenal",
+ "gs-sim-math",
+ "gs-sim-players",
+ "gs-sim-weapon",
+]
+
+[[package]]
 name = "gs-sim-zombie"
 version = "0.1.0"
 dependencies = [

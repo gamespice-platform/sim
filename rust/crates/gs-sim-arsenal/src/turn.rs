@@ -2,13 +2,14 @@
 
 use crate::act::{Kind, Use, act};
 use crate::arsenal::{Arsenal, Event};
-use crate::def::{Action, Def, Mode};
+use crate::def::{Action, Def, Mode, RecoilRow};
 use gs_sim_math::Vec3;
-use gs_sim_weapon::{Frame, Posture};
+use gs_sim_weapon::{Frame, Posture, Tuning};
 
 /// `GSWeaponCommand`'s button bits the arsenal reads.
 pub mod button {
     pub const ATTACK: i64 = 1;
+    pub const ALT: i64 = 2;
     pub const RELOAD: i64 = 4;
     pub const NEXT: i64 = 16;
     pub const PREVIOUS: i64 = 32;
@@ -46,6 +47,16 @@ pub struct Context {
     pub posture: Posture,
     pub sprint_blocks_aim: bool,
     pub sprint_blocks_fire: bool,
+    /// The held weapon's cone and kick while this tick's stance changes them; `None`: its [`Def`]'s own.
+    pub posed: Option<Posed>,
+}
+
+/// A weapon's cone and kick as one tick has them, in place of its [`Def`]'s: a script raises its sights by writing
+/// the shared ballistics for the length of a tick, which many players' turns over one list cannot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Posed {
+    pub tuning: Tuning,
+    pub recoil: Option<RecoilRow>,
 }
 
 /// What a tick answered. Keep one and reuse it: the lists keep their room.
@@ -125,7 +136,8 @@ impl Arsenal {
         if command.down(button::FIRE_MODE) && !command.was_down(button::FIRE_MODE) {
             self.cycle_fire_mode(defs, &mut out.events);
         }
-        self.settle(def, number, Some(&ctx.posture), frame);
+        let tuning = ctx.posed.as_ref().map_or(&def.tuning, |p| &p.tuning);
+        self.settle(def, tuning, number, Some(&ctx.posture), frame);
         if self.is_switching() {
             return;
         }
@@ -140,16 +152,23 @@ impl Arsenal {
         self.held_ticks = 0;
         let number = self.current;
         if let Some(def) = self.def_of(defs, number) {
-            self.settle(def, number, posture, frame);
+            self.settle(def, &def.tuning, number, posture, frame);
         }
     }
 
     /// The behaviour's own tick; only a hitscan weapon has one.
-    fn settle(&mut self, def: &Def, number: i64, posture: Option<&Posture>, frame: &Frame) {
+    fn settle(
+        &mut self,
+        def: &Def,
+        tuning: &Tuning,
+        number: i64,
+        posture: Option<&Posture>,
+        frame: &Frame,
+    ) {
         if def.action == Action::Hitscan
             && let Some(slot) = self.slot_mut(number)
         {
-            gs_sim_weapon::tick(&def.tuning, posture, frame, &mut slot.spread);
+            gs_sim_weapon::tick(tuning, posture, frame, &mut slot.spread);
         }
     }
 

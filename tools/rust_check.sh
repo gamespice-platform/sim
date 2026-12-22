@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Rust checks (fmt, clippy, tests), then a release library in build/ when they pass.
 #   tools/rust_check.sh [--fmt] [--no-test] [--lib] [crate...]
-# --fmt formats the sources first; --no-test skips the tests; --lib builds the library; crates limit the tests (default: all).
+# --fmt formats the sources first; --no-test compiles the tests but runs none; --lib builds the library; crates limit the tests (default: all).
 # On a build box: hv <worktree> local tools/rust_check.sh --lib. Then, here, with no build:
 #   CARGO_TARGET_DIR=$PWD/build ci/install.sh --no-build
 # The build cache stays outside the checkout, so a job brings back only the sources and build/.
@@ -43,7 +43,7 @@ cd rust
 [ $fmt = 0 ] || cargo fmt
 cargo fmt --check
 cargo clippy --locked -- -D warnings
-[ $test = 0 ] || cargo test --locked "${crates[@]}"
+if [ $test = 1 ]; then cargo test --locked "${crates[@]}"; else cargo check --locked --tests "${crates[@]}"; fi
 if [ $lib = 1 ]; then
     cargo build --locked --release
     out="../build/$(rustc -vV | sed -n 's/^host: //p')/release"

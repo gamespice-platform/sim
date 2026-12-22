@@ -1,6 +1,7 @@
 //! The arsenal's state, its ammo pools and its reload and switch clocks.
 
-use crate::def::{Def, Mode};
+use crate::def::{Action, Def, Mode};
+use crate::turn::{Command, Context, button};
 use gs_sim_weapon::State;
 use gs_sim_weapon::shot::RecoilState;
 
@@ -258,9 +259,28 @@ impl Arsenal {
         self.buffer_until = -1;
     }
 
-    pub(crate) fn cancel_reload(&mut self) {
+    /// Drops a reload where it stands: a use, or a blow with the weapon ([`crate::Bash`]).
+    pub fn cancel_reload(&mut self) {
         self.reloading = false;
         self.reload_done = -1;
+    }
+
+    /// Nothing this tick reads the aim: the trigger is held and the weapon is between two uses.
+    pub fn is_cooling_for(&self, defs: &[Def], command: &Command, ctx: &Context) -> bool {
+        if self.disabled || self.is_switching() || ctx.posture.tick >= self.next_use {
+            return false;
+        }
+        if command.buttons & (button::ATTACK | button::FIRE_MODE) != button::ATTACK
+            || (ctx.posture.sprinting && ctx.sprint_blocks_fire)
+        {
+            return false;
+        }
+        match self.def_of(defs, self.current) {
+            Some(def) if def.action != Action::Script => {
+                !matches!(self.fire_mode(defs), Some(Mode::Charge | Mode::Burst))
+            }
+            _ => false,
+        }
     }
 
     pub(crate) fn force_select(&mut self, number: i64, events: &mut Vec<Event>) {
@@ -285,6 +305,22 @@ impl Arsenal {
         }
         self.force_select(number, events);
         true
+    }
+
+    /// Ends a switch the shooter's own end has finished, keeping the use clock: `settle_in_hand`. True when it
+    /// changed something.
+    pub fn settle_in_hand(&mut self, number: i64, events: &mut Vec<Event>) -> bool {
+        if self.slot(number).is_none() {
+            return false;
+        }
+        if number != self.current {
+            self.force_select(number, events);
+            return true;
+        }
+        let was = self.is_switching();
+        self.switch_done = -1;
+        self.holstering &= !was;
+        was
     }
 
     /// Starts a switch: the held weapon holsters first.

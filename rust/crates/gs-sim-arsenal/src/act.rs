@@ -84,6 +84,10 @@ pub(crate) fn act(
     rays.clear();
     let b = &def.ballistics;
     let p = &ctx.posture;
+    let (tuning, kick) = match &ctx.posed {
+        Some(p) => (&p.tuning, &p.recoil),
+        None => (&def.tuning, &def.recoil),
+    };
     let mut out = Use {
         def: at,
         slot: number,
@@ -114,9 +118,9 @@ pub(crate) fn act(
             out.splash_hurts_owner = b.splash_hurts_owner;
             shot.pellet_count = b.pellets;
             shot.fixed = b.fixed_pattern;
-            let rules = def.recoil.as_ref().filter(|r| r.pattern).map(|r| &r.row);
+            let rules = kick.as_ref().filter(|r| r.pattern).map(|r| &r.row);
             let fired = fire(
-                &def.tuning,
+                tuning,
                 p,
                 frame,
                 rules,
@@ -132,7 +136,7 @@ pub(crate) fn act(
                 out.recoil = fired.view;
                 out.recoil_recovery = r.recovery;
                 out.recoil_signed = true;
-            } else if let Some(r) = &def.recoil {
+            } else if let Some(r) = kick {
                 let scale = r.row.posture(p) as f32;
                 out.recoil = (r.pitch as f32 * scale, r.yaw as f32 * scale);
             }
@@ -161,7 +165,7 @@ pub(crate) fn act(
                 let t = (held_ticks as f64 / ramp as f64).clamp(0.0, 1.0);
                 out.damage *= gs_sim_weapon::lerpf(ramp_from, 1.0, t);
             }
-            shot.spread = def.tuning.spread_for(p.speed, p.airborne, p.crouched);
+            shot.spread = tuning.spread_for(p.speed, p.airborne, p.crouched);
             out.spread = shot.spread;
             scatter(&shot, rays);
         }
@@ -169,7 +173,7 @@ pub(crate) fn act(
             out.kind = Kind::Spawn;
             out.damage = b.damage_at(charge);
             let mut dir = ctx.direction;
-            if let Some(r) = &def.recoil {
+            if let Some(r) = kick {
                 if r.pattern {
                     let kick = recoil(&r.row, p, &mut slot.recoil);
                     dir = offset_direction(dir, kick.offset.0, kick.offset.1);

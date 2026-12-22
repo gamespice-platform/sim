@@ -88,13 +88,16 @@ impl Ballistics {
     }
 }
 
-/// How a use kicks. With `pattern` the row's rules run whole; without it the kick is `pitch`, `yaw` as authored.
+/// How a use kicks. With `pattern` the row's rules run whole; without it the kick is `pitch`, `yaw`. Those two are the
+/// ballistics' own either way, and `row.pitch`, `row.yaw` are they times the rules' `vertical`, `horizontal`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RecoilRow {
     pub pattern: bool,
     pub row: Recoil,
     pub pitch: f64,
     pub yaw: f64,
+    pub vertical: f64,
+    pub horizontal: f64,
 }
 
 /// `GSWeaponDef`, with names interned by the caller (`id`, `ammo`: 0 or more; `ammo` -1 = no ammo type).

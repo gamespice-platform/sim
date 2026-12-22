@@ -53,7 +53,7 @@ fn rifle(id: i32, slot: i64) -> Def {
             splash_type: 0,
             splash_hurts_owner: false,
         },
-        tuning: Tuning::from_row(&[0.0; 16]),
+        tuning: Tuning::default(),
         recoil: None,
     }
 }
@@ -105,6 +105,7 @@ impl Bench {
             },
             sprint_blocks_aim: true,
             sprint_blocks_fire: true,
+            posed: None,
         };
         let command = Command {
             buttons,
