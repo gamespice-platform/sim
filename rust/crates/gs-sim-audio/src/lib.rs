@@ -9,6 +9,8 @@
 
 use std::collections::HashMap;
 
+pub mod synth;
+
 pub use gs_sim_math::{Vec3, clampf, maxf};
 
 /// The script's `lerpf`: `from + (to - from) * weight`.

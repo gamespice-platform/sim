@@ -165,6 +165,8 @@ mod snapshot;
 mod snapshot_batch;
 #[cfg(feature = "spawn")]
 mod spawn;
+#[cfg(feature = "audio")]
+mod synth;
 #[cfg(feature = "zombie")]
 mod think;
 #[cfg(feature = "brain")]
