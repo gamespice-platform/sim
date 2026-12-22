@@ -152,6 +152,8 @@ mod seek;
 mod senses;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod server_tick;
+#[cfg(feature = "present")]
+mod shells;
 #[cfg(feature = "weapon")]
 mod shots;
 #[cfg(feature = "brain")]

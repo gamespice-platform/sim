@@ -12,6 +12,7 @@ pub mod gate;
 pub mod occlusion;
 pub mod pose;
 pub mod render;
+pub mod shells;
 pub mod tags;
 
 use gs_sim_math::Vec3;
