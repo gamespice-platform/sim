@@ -15,7 +15,7 @@ use gs_sim_math::Vec3;
 use gs_sim_players::state::{ALIVE, States, TEAM};
 use gs_sim_unlag::Rings;
 use gs_sim_weapon::bullet::{
-    BoxInfo, Event, HitSet, Pen, V3, WorldHit, WorldTrace, Xform, distance, walk,
+    BoxInfo, Event, Found, HitSet, Pen, V3, WorldHit, WorldTrace, Xform, distance, trace_ray, walk,
 };
 use gs_sim_weapon::rig::{SetRest, fit_boxes, set_closest, set_contains, set_overlaps};
 
@@ -194,11 +194,11 @@ fn fit(bodies: &[Body], rigs: &[Rig], index: usize, set: &mut HitSet) {
     }
 }
 
-fn v3(v: Vec3) -> V3 {
+pub(crate) fn v3(v: Vec3) -> V3 {
     [v.x, v.y, v.z]
 }
 
-fn vec(v: V3) -> Vec3 {
+pub(crate) fn vec(v: V3) -> Vec3 {
     Vec3::new(v[0], v[1], v[2])
 }
 
@@ -216,7 +216,7 @@ impl Combat {
     }
 
     /// Makes room for the players there are and asks what each of their boxes costs a round.
-    fn gather(&mut self, states: &States) {
+    pub(crate) fn gather(&mut self, states: &States) {
         self.bodies.clear();
         self.costs.clear();
         for &slot in states.roster() {
@@ -239,7 +239,7 @@ impl Combat {
     }
 
     /// Stands every body where `view` = (shooter, tick) saw it, or where it is now.
-    fn pose<S: Site, P: Shown, W>(
+    pub(crate) fn pose<S: Site, P: Shown, W>(
         &mut self,
         states: &States,
         field: &Field<'_, S, P, W>,
@@ -354,28 +354,41 @@ impl Combat {
             return;
         }
         let slot = states.slot_of(damage.victim);
-        let Some((slot, target)) = slot.and_then(|s| Some((s, self.targets.get_mut(s)?.as_mut()?)))
-        else {
+        let Some((slot, body)) = slot.and_then(|s| Some((s, self.guard(states, s)?))) else {
             damage.refuse(Refused::NoHealth);
             return;
         };
-        let Some(cols) = states.cols(slot) else {
-            damage.refuse(Refused::NoHealth);
+        let mut body = body;
+        body.apply(damage, damage.kind.and_then(|k| self.resolver.types.get(k)));
+        if damage.refused.is_some() {
             return;
-        };
-        let body = &mut target.guard;
+        }
+        if damage.lethal
+            && let Some(target) = self.target_mut(slot)
+        {
+            target.died = Some(fired);
+        }
+        self.keep(states, slot, body);
+    }
+
+    fn target_mut(&mut self, slot: usize) -> Option<&mut Target> {
+        self.targets.get_mut(slot)?.as_mut()
+    }
+
+    /// A player's vitals with what the table says of them now.
+    fn guard(&self, states: &States, slot: usize) -> Option<Vitals> {
+        let mut body = self.target(slot)?.guard;
+        let cols = states.cols(slot)?;
         body.alive = cols[ALIVE] != 0.0;
         body.health = cols[ALIVE + 1];
         body.max_health = cols[ALIVE + 2];
         body.armour = cols[ALIVE + 3];
         body.last_damage_tick = cols[ALIVE + 4] as i64;
-        body.apply(damage, damage.kind.and_then(|k| self.resolver.types.get(k)));
-        if damage.refused.is_some() {
-            return;
-        }
-        if damage.lethal {
-            target.died = Some(fired);
-        }
+        Some(body)
+    }
+
+    /// Writes vitals back to the table.
+    fn keep(&mut self, states: &mut States, slot: usize, body: Vitals) {
         let row = [
             f64::from(u8::from(body.alive)),
             body.health,
@@ -384,6 +397,91 @@ impl Combat {
             body.last_damage_tick as f64,
         ];
         states.set(slot, ALIVE, &row);
+        if let Some(target) = self.target_mut(slot) {
+            target.guard = body;
+        }
+    }
+
+    /// Heals the player in table slot `slot`; returns by how much.
+    pub fn heal(&mut self, states: &mut States, slot: usize, amount: f64) -> f64 {
+        let Some(mut body) = self.guard(states, slot) else {
+            return 0.0;
+        };
+        let healed = body.heal(amount);
+        if healed > 0.0 {
+            self.keep(states, slot, body);
+        }
+        healed
+    }
+
+    pub(crate) fn bodies(&self) -> usize {
+        self.bodies.len()
+    }
+
+    pub(crate) fn entity(&self, body: usize) -> i64 {
+        self.bodies[body].entity
+    }
+
+    /// Whether `point` is inside a body's boxes.
+    pub(crate) fn holds(&mut self, body: usize, point: V3) -> bool {
+        let set = &mut self.sets[body];
+        if !set.enabled || f64::from(distance(set.centre, point)) > set.radius {
+            return false;
+        }
+        fit(&self.bodies, &self.rigs, body, set);
+        set_contains(set, point)
+    }
+
+    /// The team mates something `shooter` launches from `muzzle` passes.
+    pub(crate) fn passed(&mut self, states: &States, shooter: i64, muzzle: V3) -> Vec<i64> {
+        self.leave_out(states, shooter, muzzle);
+        let bodies = self.bodies.iter().zip(&self.left);
+        bodies
+            .filter(|(b, left)| **left && b.entity != shooter)
+            .map(|(b, _)| b.entity)
+            .collect()
+    }
+
+    /// The first thing in the way of a step, past the bodies in `skip`.
+    pub(crate) fn sweep<W: Walls>(
+        &mut self,
+        walls: &mut W,
+        skip: &[bool],
+        from: V3,
+        direction: V3,
+        far: f64,
+    ) -> Option<Found> {
+        let mut scene = Scene {
+            walls,
+            bodies: &self.bodies,
+            rigs: &self.rigs,
+        };
+        trace_ray(&mut scene, &mut self.sets, skip, from, direction, far)
+    }
+
+    /// A projectile's blast. `own` scales what it does to its shooter further.
+    pub(crate) fn burst<W: Walls>(
+        &mut self,
+        states: &mut States,
+        walls: &mut W,
+        splash: &Splash,
+        own: Option<f64>,
+        now: i64,
+    ) {
+        let kind = splash.kind.or(self.plain_type);
+        let own = own.zip(kind.filter(|&k| k < self.resolver.types.len()));
+        let before = own.map(|(scale, k)| {
+            let share = &mut self.resolver.types[k].self_scale;
+            let before = *share;
+            *share = before * scale;
+            (k, before)
+        });
+        self.pending.clear();
+        self.around(None, states, walls, splash);
+        if let Some((k, share)) = before {
+            self.resolver.types[k].self_scale = share;
+        }
+        self.settle(states, None, now);
     }
 
     /// `GSCombatManager.apply_damage`: one damage of the map, a fall, a stomp. Returns what came of it.
@@ -472,7 +570,7 @@ impl Combat {
         if used.splash_radius > 0.0 {
             self.splash(at, shot, marks, states, field);
         }
-        self.settle(states, at, fired);
+        self.settle(states, Some(at), fired);
         true
     }
 
@@ -572,29 +670,47 @@ impl Combat {
         }) else {
             return;
         };
-        let shooter = states.id(shot.player).unwrap_or(0);
-        let kind = usize::try_from(used.splash_type)
-            .or_else(|_| usize::try_from(used.damage_type))
-            .ok();
-        for (index, point, away) in self.reached(field.walls, centre, used.splash_radius) {
+        let splash = Splash {
+            centre,
+            radius: used.splash_radius,
+            amount: used.splash_damage,
+            kind: usize::try_from(used.splash_type)
+                .or_else(|_| usize::try_from(used.damage_type))
+                .ok(),
+            shooter: states.id(shot.player).unwrap_or(0),
+            weapon: used.def,
+            tick: used.tick,
+            hurts_owner: used.splash_hurts_owner,
+        };
+        self.around(Some(at), states, field.walls, &splash);
+    }
+
+    /// Resolves what a splash does to everyone it reaches, for [`Combat::settle`] to apply.
+    fn around<W: Walls>(
+        &mut self,
+        shot: Option<usize>,
+        states: &States,
+        walls: &mut W,
+        splash: &Splash,
+    ) {
+        for (index, point, away) in self.reached(walls, splash.centre, splash.radius) {
             let victim = self.bodies[index].entity;
-            let amount =
-                splash_at(used.splash_damage, used.splash_radius, away) * self.damage_scale;
-            if victim == 0 || amount <= 0.0 || (victim == shooter && !used.splash_hurts_owner) {
+            let amount = splash_at(splash.amount, splash.radius, away) * self.damage_scale;
+            if victim == 0 || amount <= 0.0 || (victim == splash.shooter && !splash.hurts_owner) {
                 continue;
             }
             let damage = self.resolved(
                 states,
                 Damage {
                     point: vec(point),
-                    direction: (vec(point) - vec(centre)).normalized(),
-                    weapon: Some(used.def),
-                    tick: used.tick,
-                    ..Damage::new(shooter, victim, amount, kind)
+                    direction: (vec(point) - vec(splash.centre)).normalized(),
+                    weapon: Some(splash.weapon),
+                    tick: splash.tick,
+                    ..Damage::new(splash.shooter, victim, amount, splash.kind)
                 },
             );
             self.pending.push(Hurt {
-                shot: Some(at),
+                shot,
                 damage,
                 hitbox: None,
                 traded: false,
@@ -603,14 +719,15 @@ impl Combat {
     }
 
     /// `GSCombatManager._apply_damages`, with what team mates answer.
-    fn settle(&mut self, states: &mut States, at: usize, fired: i64) {
+    fn settle(&mut self, states: &mut States, at: Option<usize>, fired: i64) {
         let mut next = 0;
         while next < self.pending.len() {
             let mut hurt = self.pending[next];
             next += 1;
             let was_taken = hurt.damage.refused.is_none();
             self.land(states, &mut hurt.damage, fired);
-            hurt.traded = was_taken
+            hurt.traded = at.is_some()
+                && was_taken
                 && hurt.damage.refused == Some(Refused::AlreadyDead)
                 && hurt.damage.attacker != hurt.damage.victim;
             self.hurts.push(hurt);
@@ -620,7 +737,7 @@ impl Combat {
             };
             if let Some(damage) = self.resolver.reflection(&table, &hurt.damage) {
                 self.pending.push(Hurt {
-                    shot: Some(at),
+                    shot: at,
                     damage,
                     hitbox: None,
                     traded: false,
@@ -628,6 +745,18 @@ impl Combat {
             }
         }
     }
+}
+
+/// The blast of something a weapon threw or shot.
+pub(crate) struct Splash {
+    pub centre: V3,
+    pub radius: f64,
+    pub amount: f64,
+    pub kind: Option<usize>,
+    pub shooter: i64,
+    pub weapon: usize,
+    pub tick: i64,
+    pub hurts_owner: bool,
 }
 
 /// An explosion of its own.
@@ -655,6 +784,12 @@ impl World {
         }
         self.combat.gather(states);
         for (at, shot) in self.fired.iter().enumerate().skip(from) {
+            if matches!(shot.used.kind, Kind::Spawn | Kind::Throw) {
+                self.systems
+                    .projectiles
+                    .launch(&mut self.combat, shot, states, field);
+                continue;
+            }
             if !matches!(shot.used.kind, Kind::Shot | Kind::Swing | Kind::Beam) {
                 continue;
             }

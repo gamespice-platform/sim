@@ -14,13 +14,23 @@
 
 mod aim;
 mod limit;
+mod pickups;
 mod player;
+mod projectiles;
 mod shots;
+mod stomps;
+mod systems;
 mod turn;
 mod walls;
+mod zones;
 
 pub use aim::{Ads, Handling, along, look_basis};
+pub use pickups::{Gives, Picked, Pickup, Pickups};
 pub use player::{Order, Player};
+pub use projectiles::{Flown, Projectile, Projectiles, Shell, What};
 pub use shots::{Blast, Claim, Combat, Field, History, Hurt, Rig, Shown, Target};
+pub use stomps::{Rules as StompRules, Stomped, Stomps};
+pub use systems::Systems;
 pub use turn::{Fired, Rules, Site, Stance, World};
 pub use walls::{MirrorWalls, Surface, Walls};
+pub use zones::{Hull, Zone, Zones};
