@@ -61,6 +61,7 @@ const MODULES := {
 	&"figure_steps": &"GSSimFigureSteps",
 	&"finger_ease": &"GSSimFingerEase",
 	&"carry_state": &"GSSimCarryState",
+	&"skin_mesh": &"GSSimSkinMesh",
 	&"support_hand": &"GSSimSupportHand",
 	&"figure_overlay": &"GSSimFigureOverlay",
 	&"figure_mind": &"GSSimFigureMind",

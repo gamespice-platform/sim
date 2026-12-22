@@ -33,6 +33,7 @@ pub mod ease;
 pub mod mind;
 pub mod overlay;
 pub mod secondary;
+pub mod skin;
 pub mod steps;
 pub mod ticks;
 pub mod wrap;
