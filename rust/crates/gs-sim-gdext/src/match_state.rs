@@ -180,6 +180,7 @@ impl GSSimMatch {
     /// `[state, round, state since tick, last outcome, last winner, frozen]`.
     #[func]
     fn now(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimMatch.now");
         let g = &self.game;
         PackedInt64Array::from(
             [
@@ -197,6 +198,7 @@ impl GSSimMatch {
     /// Each team that has won a round and how many, flat.
     #[func]
     fn rounds_won(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimMatch.rounds_won");
         let flat: Vec<i64> = self
             .game
             .rounds_won
