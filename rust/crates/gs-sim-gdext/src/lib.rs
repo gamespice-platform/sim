@@ -153,6 +153,7 @@ mod road;
 #[cfg(feature = "route")]
 mod route;
 #[cfg(feature = "seek")]
+mod secondary;
 mod seek;
 #[cfg(feature = "senses")]
 mod senses;

@@ -24,7 +24,7 @@ fn quats(v: &PackedFloat32Array) -> Vec<Quat> {
     v.as_slice().as_chunks::<4>().0.to_vec()
 }
 
-fn xf(t: &Transform3D) -> Xform {
+pub(crate) fn xf(t: &Transform3D) -> Xform {
     Xform {
         rows: [
             v3(t.basis.rows[0]),
@@ -49,7 +49,7 @@ impl Seen {
 /// poses and rotations read from the engine the first time the call asks for a bone and kept until
 /// the call writes that bone (a written bone's pose is read back from the engine on its next ask,
 /// so a pose is always the engine's own composition). Each read crosses into the engine once.
-struct Skel<'a> {
+pub(crate) struct Skel<'a> {
     gd: &'a mut Gd<Skeleton3D>,
     parents: &'a [i32],
     poses: &'a [Cell<Option<Xform>>],
@@ -57,7 +57,7 @@ struct Skel<'a> {
 }
 
 impl<'a> Skel<'a> {
-    fn new(
+    pub(crate) fn new(
         gd: &'a mut Gd<Skeleton3D>,
         parents: &'a [i32],
         poses: &'a mut Vec<Option<Xform>>,
@@ -126,7 +126,7 @@ impl Pose for Skel<'_> {
     }
 }
 
-fn parents_of(skeleton: &Gd<Skeleton3D>) -> Vec<i32> {
+pub(crate) fn parents_of(skeleton: &Gd<Skeleton3D>) -> Vec<i32> {
     (0..skeleton.get_bone_count())
         .map(|b| skeleton.get_bone_parent(b))
         .collect()

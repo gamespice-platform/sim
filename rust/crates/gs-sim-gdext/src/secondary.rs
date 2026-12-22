@@ -1,0 +1,131 @@
+//! `GSSimSecondary`: one figure's secondary motion (springs, filters and clock) owned here, for
+//! gs-player-char's `GSHumanoidSecondary`. The script hands its tuned values over when one
+//! changes and calls `step` and `apply` each drawn step; the maths is `gs_sim_figure::secondary`.
+
+use godot::classes::Skeleton3D;
+use godot::prelude::*;
+use gs_sim_figure::secondary::{Motion, Secondary};
+use gs_sim_math::{Quat, Vec3, Xform};
+
+use crate::figure::{Skel, parents_of, xf};
+
+/// The bones the stride is read from.
+const THIGHS: [&str; 2] = ["UpperLeg.L", "UpperLeg.R"];
+
+/// What is read off one skeleton once: its id and bone count, parents and thighs.
+#[derive(Default)]
+struct Body {
+    seen: (i64, i32),
+    parents: Vec<i32>,
+    thighs: [i32; 2],
+}
+
+/// One figure's secondary motion.
+#[derive(GodotClass)]
+#[class(init, base=RefCounted)]
+pub struct GSSimSecondary {
+    state: Secondary,
+    body: Body,
+    poses: Vec<Option<Xform>>,
+    rots: Vec<Option<Quat>>,
+}
+
+#[godot_api]
+impl GSSimSecondary {
+    /// The tuned values, in `gs_sim_figure::secondary`'s order.
+    #[func]
+    fn tune(&mut self, values: PackedFloat64Array) {
+        self.state.tune(values.as_slice());
+    }
+
+    /// Lean, side, lag, fold, shrug, twist, weight, clock and stride, by index.
+    #[func]
+    fn value(&self, index: i64) -> f64 {
+        let state = self.state.state();
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| state.get(i).copied())
+            .unwrap_or(0.0)
+    }
+
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn step(
+        &mut self,
+        delta: f64,
+        velocity: Vector3,
+        facing: Basis,
+        on_floor: bool,
+        crouch: f64,
+        pitch: f64,
+        gun: bool,
+        sprint: f64,
+        active: bool,
+    ) {
+        let facing = xf(&Transform3D::new(facing, Vector3::ZERO));
+        self.state.step(
+            delta,
+            &Motion {
+                velocity: Vec3::new(velocity.x, velocity.y, velocity.z),
+                facing,
+                on_floor,
+                crouch,
+                pitch,
+                gun,
+                sprint,
+                active,
+            },
+        );
+    }
+
+    #[func]
+    fn hit(&mut self, strength: f64) {
+        self.state.hit(strength);
+    }
+
+    #[func]
+    fn forget(&mut self) {
+        self.state.forget();
+    }
+
+    /// Drops what was read off the skeleton, for a rebuilt body.
+    #[func]
+    fn clear(&mut self) {
+        self.body = Body::default();
+    }
+
+    /// Turns `bones` (the script's `BONES`, -1 unkeyed) on the skeleton; false when nothing drew.
+    #[func]
+    fn apply(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        bones: PackedInt32Array,
+        to_figure: Transform3D,
+        speed: f64,
+        fade: f64,
+    ) -> bool {
+        let Some(mut skeleton) = skeleton else {
+            return false;
+        };
+        let Ok(bones) = <[i32; 6]>::try_from(bones.as_slice()) else {
+            return false;
+        };
+        let seen = (skeleton.instance_id().to_i64(), skeleton.get_bone_count());
+        if self.body.seen != seen {
+            self.body = Body {
+                seen,
+                parents: parents_of(&skeleton),
+                thighs: THIGHS.map(|name| skeleton.find_bone(name)),
+            };
+        }
+        let mut pose = Skel::new(
+            &mut skeleton,
+            &self.body.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        let into = xf(&to_figure);
+        self.state
+            .apply(&mut pose, &bones, self.body.thighs, &into, speed, fade)
+    }
+}
