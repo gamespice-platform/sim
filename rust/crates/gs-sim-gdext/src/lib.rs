@@ -67,6 +67,8 @@ mod doubt;
 mod drop_rays;
 #[cfg(feature = "present")]
 mod drop_rows;
+#[cfg(feature = "present")]
+mod effects;
 #[cfg(feature = "events")]
 mod events;
 #[cfg(feature = "figure")]

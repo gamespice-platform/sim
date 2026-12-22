@@ -8,6 +8,7 @@
 //! [`occlusion`] keeps its answers.
 
 pub mod drops;
+pub mod effects;
 pub mod gate;
 pub mod occlusion;
 pub mod pose;
