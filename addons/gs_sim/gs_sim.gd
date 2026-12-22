@@ -64,6 +64,7 @@ const MODULES := {
 	&"skin_mesh": &"GSSimSkinMesh",
 	&"support_hand": &"GSSimSupportHand",
 	&"figure_rig": &"GSSimFigureRig",
+	&"camera_crowd": &"GSSimCameraCrowd",
 	&"figure_overlay": &"GSSimFigureOverlay",
 	&"figure_mind": &"GSSimFigureMind",
 	&"figure_ticks": &"GSSimFigureTicks",
