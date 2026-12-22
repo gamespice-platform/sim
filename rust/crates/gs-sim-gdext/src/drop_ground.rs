@@ -50,7 +50,11 @@ impl Tests {
             .body_test_motion_ex(body, &self.sweep)
             .result(&self.result)
             .done();
-        if hit { self.result.get_travel() } else { motion }
+        if hit {
+            self.result.get_travel()
+        } else {
+            motion
+        }
     }
 }
 

@@ -91,6 +91,8 @@ mod flash_crowd;
 mod flat_trace;
 #[cfg(feature = "weapon")]
 mod flights;
+#[cfg(feature = "rank")]
+mod goals;
 #[cfg(feature = "grid2d")]
 mod grid2d;
 #[cfg(feature = "hazards")]

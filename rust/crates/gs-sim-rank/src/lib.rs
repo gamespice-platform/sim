@@ -3,6 +3,7 @@
 
 use std::cmp::Ordering;
 
+pub mod goals;
 pub mod stat_tally;
 pub mod table;
 

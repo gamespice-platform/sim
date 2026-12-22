@@ -23,7 +23,9 @@ impl Zones {
     /// Takes six floats a box, `[position xyz, size xyz]`; an unfinished last one is dropped.
     pub fn set(&mut self, rows: &[f32]) {
         self.boxes = rows
-            .chunks_exact(6)
+            .as_chunks::<6>()
+            .0
+            .iter()
             .map(|b| {
                 let near = |i: usize| f64::from(b[i]) - MARGIN;
                 let far = |i: usize| f64::from(b[i]) + f64::from(b[i + 3]) + MARGIN;

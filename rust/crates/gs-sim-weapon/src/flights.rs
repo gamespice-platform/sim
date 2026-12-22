@@ -78,8 +78,8 @@ impl Flight {
                 scale(sub(self.velocity, into), rules.friction),
                 scale(into, rules.bounce),
             );
-            let slow = f64::from(normal[1]) > FLOOR
-                && f64::from(length(self.velocity)) < rules.rest_speed;
+            let slow =
+                f64::from(normal[1]) > FLOOR && f64::from(length(self.velocity)) < rules.rest_speed;
             if !slow && (rules.max_bounces < 1 || self.bounces < rules.max_bounces) {
                 return;
             }
