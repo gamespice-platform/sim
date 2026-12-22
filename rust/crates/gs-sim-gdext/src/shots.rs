@@ -172,6 +172,73 @@ impl IRefCounted for GSSimShots {
     }
 }
 
+/// The sets and their boxes' costs out of [method GSSimShots.set_boxes] rows; `None` when they do not add up.
+pub(crate) fn sets_of(s: &[f64], b: &[f64]) -> Option<(Vec<SetRest>, Vec<Vec<BoxInfo>>)> {
+    let (rows, spare) = s.as_chunks::<SET_STRIDE>();
+    let (boxes, over) = b.as_chunks::<BOX_STRIDE>();
+    if !spare.is_empty() || !over.is_empty() {
+        return None;
+    }
+    let mut at = 0usize;
+    let mut rests = Vec::with_capacity(rows.len());
+    let mut costs = Vec::with_capacity(rows.len());
+    for r in rows {
+        let count = r[1].max(0.0) as usize;
+        let mine = boxes.get(at..at.checked_add(count)?)?;
+        at += count;
+        rests.push(SetRest {
+            entity: r[0] as i64,
+            local: xform_at(&r[7..19]),
+            bounds_offset: [r[2] as f32, r[3] as f32, r[4] as f32],
+            bounds_radius: r[5],
+            boxes: mine
+                .iter()
+                .map(|x| BoxRest {
+                    local: xform_at(&x[11..23]),
+                    shape: Shape::from_code(x[0] as i64),
+                    radius: x[1],
+                    height: x[2],
+                    half: [x[3] as f32, x[4] as f32, x[5] as f32],
+                    damage_scale: x[6],
+                    precedence: x[7] as i64,
+                    stand_y: x[9],
+                    stand_h: x[10],
+                })
+                .collect(),
+        });
+        costs.push(
+            mine.iter()
+                .map(|x| BoxInfo {
+                    group: x[8].max(0.0) as usize,
+                })
+                .collect(),
+        );
+    }
+    (at == boxes.len()).then_some((rests, costs))
+}
+
+/// A round's penetration out of a [method GSSimShots.set_pen] row; `None` when it is short.
+pub(crate) fn pen_of(p: &[f64], zones: &[f64]) -> Option<Pen> {
+    if p.len() < 12 {
+        return None;
+    }
+    Some(Pen {
+        power: p[0],
+        max_depth: p[1],
+        body_cost: p[2],
+        speed: p[3],
+        reference_speed: p[4],
+        min_damage: p[5],
+        max_passes: p[6] as i64,
+        ricochet_angle: p[7],
+        ricochet_keep: p[8],
+        max_ricochets: p[9] as i64,
+        ricochet_enabled: p[10] != 0.0,
+        players: p[11] != 0.0,
+        zones: zones.to_vec(),
+    })
+}
+
 #[godot_api]
 impl GSSimShots {
     /// Floats per event row.
@@ -190,54 +257,10 @@ impl GSSimShots {
         self.info.clear();
         self.sets.clear();
         self.nodes.clear();
-        let (s, b) = (sets.as_slice(), boxes.as_slice());
-        if !s.len().is_multiple_of(SET_STRIDE) || !b.len().is_multiple_of(BOX_STRIDE) {
+        let Some((rest, info)) = sets_of(sets.as_slice(), boxes.as_slice()) else {
             return false;
-        }
-        let mut at = 0usize;
-        for r in s.as_chunks::<SET_STRIDE>().0 {
-            let count = r[1].max(0.0) as usize;
-            if (at + count) * BOX_STRIDE > b.len() {
-                self.rest.clear();
-                self.info.clear();
-                return false;
-            }
-            let mut rest = SetRest {
-                entity: r[0] as i64,
-                local: xform_at(&r[7..19]),
-                bounds_offset: [r[2] as f32, r[3] as f32, r[4] as f32],
-                bounds_radius: r[5],
-                boxes: Vec::with_capacity(count),
-            };
-            let mut info = Vec::with_capacity(count);
-            for x in b[at * BOX_STRIDE..(at + count) * BOX_STRIDE]
-                .as_chunks::<BOX_STRIDE>()
-                .0
-            {
-                rest.boxes.push(BoxRest {
-                    local: xform_at(&x[11..23]),
-                    shape: Shape::from_code(x[0] as i64),
-                    radius: x[1],
-                    height: x[2],
-                    half: [x[3] as f32, x[4] as f32, x[5] as f32],
-                    damage_scale: x[6],
-                    precedence: x[7] as i64,
-                    stand_y: x[9],
-                    stand_h: x[10],
-                });
-                info.push(BoxInfo {
-                    group: x[8].max(0.0) as usize,
-                });
-            }
-            at += count;
-            self.rest.push(rest);
-            self.info.push(info);
-        }
-        if at * BOX_STRIDE != b.len() {
-            self.rest.clear();
-            self.info.clear();
-            return false;
-        }
+        };
+        (self.rest, self.info) = (rest, info);
         true
     }
 
@@ -391,27 +414,8 @@ impl GSSimShots {
     #[func]
     fn set_pen(&mut self, params: PackedFloat64Array, zones: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimShots.set_pen");
-        let p = params.as_slice();
-        if p.len() < 12 {
-            self.pen = None;
-            return false;
-        }
-        self.pen = Some(Pen {
-            power: p[0],
-            max_depth: p[1],
-            body_cost: p[2],
-            speed: p[3],
-            reference_speed: p[4],
-            min_damage: p[5],
-            max_passes: p[6] as i64,
-            ricochet_angle: p[7],
-            ricochet_keep: p[8],
-            max_ricochets: p[9] as i64,
-            ricochet_enabled: p[10] != 0.0,
-            players: p[11] != 0.0,
-            zones: zones.as_slice().to_vec(),
-        });
-        true
+        self.pen = pen_of(params.as_slice(), zones.as_slice());
+        self.pen.is_some()
     }
 
     /// A round that cannot penetrate.

@@ -55,6 +55,9 @@ gs-sim-navbuild = { path = "../gs-sim-navbuild", optional = true }
 gs-sim-npcai = { path = "../gs-sim-npcai", optional = true }
 gs-sim-unlag = { path = "../gs-sim-unlag", optional = true }
 gs-sim-panes = { path = "../gs-sim-panes", optional = true }
+gs-sim-arsenal = { path = "../gs-sim-arsenal", optional = true }
+gs-sim-damage = { path = "../gs-sim-damage", optional = true }
+gs-sim-world = { path = "../gs-sim-world", optional = true }
 # The park/wake pool native batches run on (pool.rs); plain std, no threads spawned on the web.
 gs-sim-pool = { path = "../gs-sim-pool" }
 
@@ -64,7 +67,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -118,6 +121,7 @@ npc_ai_senses = ["dep:gs-sim-npcai", "dep:gs-sim-math"]
 npc_ai_avoid = ["dep:gs-sim-npcai"]
 unlag = ["dep:gs-sim-unlag"]
 panes = ["dep:gs-sim-panes"]
+world = ["dep:gs-sim-arsenal", "dep:gs-sim-damage", "dep:gs-sim-world", "weapon", "motor", "players", "events", "unlag", "trace"]
 # A web side module (wasm32-unknown-emscripten, nightly, -Zbuild-std); see docs/web.md.
 web = ["godot/api-custom", "godot/experimental-wasm"]
 # Lazy method tables are not thread safe: godot-ffi refuses them next to experimental-threads.

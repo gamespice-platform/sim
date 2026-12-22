@@ -344,10 +344,14 @@ mod weapon_net;
 mod weapon_reach;
 #[cfg(feature = "witches")]
 mod witches;
+#[cfg(feature = "world")]
+mod world;
 #[cfg(feature = "world_hold")]
 mod world_awake;
 #[cfg(feature = "world_hold")]
 mod world_hold;
+#[cfg(feature = "world")]
+mod world_read;
 #[cfg(feature = "world_hold")]
 mod world_settled;
 #[cfg(feature = "zombie")]

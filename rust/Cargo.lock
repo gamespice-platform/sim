@@ -197,6 +197,7 @@ dependencies = [
  "godot",
  "godot-cell",
  "gs-sim-arms",
+ "gs-sim-arsenal",
  "gs-sim-audio",
  "gs-sim-bots",
  "gs-sim-brain",
@@ -204,6 +205,7 @@ dependencies = [
  "gs-sim-contacts",
  "gs-sim-crc",
  "gs-sim-crowd",
+ "gs-sim-damage",
  "gs-sim-doors",
  "gs-sim-doubt",
  "gs-sim-events",
@@ -237,6 +239,7 @@ dependencies = [
  "gs-sim-volumes",
  "gs-sim-weapon",
  "gs-sim-witches",
+ "gs-sim-world",
  "gs-sim-zombie",
 ]
 
