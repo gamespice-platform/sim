@@ -12,6 +12,7 @@ use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3 as V3;
 use gs_sim_present::occlusion::Occlusion;
+use gs_sim_present::tags::TagWatch;
 use gs_sim_present::{Config, OCCLUSION_CANDIDATE, Plane as P, Scheduler, Thinning, classify};
 
 /// The judgement of one frame, with its buffers kept between frames.
@@ -28,6 +29,7 @@ pub struct GSSimPresentLod {
     inside: Vec<bool>,
     occlusion: Occlusion,
     ray: Option<Gd<PhysicsRayQueryParameters3D>>,
+    tags: TagWatch,
 }
 
 fn v3(v: Vector3) -> V3 {
@@ -209,6 +211,47 @@ impl GSSimPresentLod {
             }
         }
         out
+    }
+
+    /// Body [param id]'s name tag shows nothing and cannot until the crosshair nears it: [method wake_tags] says when.
+    #[func]
+    fn watch_tag(&mut self, id: i64) {
+        crate::calls::hit("GSSimPresentLod.watch_tag");
+        self.tags.watch(id);
+    }
+
+    /// Stops watching every tag (a rule they were judged by changed).
+    #[func]
+    fn forget_tags(&mut self) {
+        crate::calls::hit("GSSimPresentLod.forget_tags");
+        self.tags.clear();
+    }
+
+    /// Indices of the watched bodies of the last [method classify_nodes] that the look line from [param eye] along
+    /// [param forward] may touch, each no longer watched. A body is a ball of [param reach] metres around the point
+    /// [param lift] above its feet, no farther than [param range] (0: unlimited).
+    #[func]
+    fn wake_tags(
+        &mut self,
+        eye: Vector3,
+        forward: Vector3,
+        lift: f64,
+        reach: f64,
+        range: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimPresentLod.wake_tags");
+        let mut out = Vec::new();
+        self.tags.wake(
+            &self.ids,
+            &self.flat,
+            v3(eye),
+            v3(forward),
+            lift,
+            reach,
+            range,
+            &mut out,
+        );
+        PackedInt32Array::from(out.as_slice())
     }
 
     /// One frame of thinning over the codes of the last [method classify]: [param ids] one per body (instance id,
