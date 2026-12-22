@@ -3,7 +3,7 @@
 //! standing still. Every body's counters are kept here by instance id, as the script keeps them on the body. In the
 //! script's precision: the still key in f32 (a `Vector4`), everything else in f64.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// One body's gate counters (`_anim_owed`, `_anim_phase`, `_anim_frames`, `_still_key`, `_still_seq`, `_still_for`),
 /// with the script's starting values.
@@ -161,6 +161,57 @@ impl AnimGate {
     }
 }
 
+/// A body's clip steps this present ([method RestGate.step]).
+pub const REST_STEPS: i64 = 1;
+/// A body's present has more to do after its figure ([method RestGate.step]).
+pub const REST_TAIL: i64 = 2;
+
+/// The rest of a remote body's present: which bodies have any of it to do. A body wants its tail while the caller said
+/// so ([method set]: a beacon, a bubble, a level crest, a respawn waited for, something broken) and while it is dead.
+#[derive(Default)]
+pub struct RestGate {
+    wants: HashSet<i64>,
+    /// `(index, REST_* flags, step)` of every body with work in the last [method step]; the step is 0 without
+    /// [constant REST_STEPS].
+    pub due: Vec<(usize, i64, f64)>,
+}
+
+impl RestGate {
+    /// Whether body [param id] wants its tail while alive, kept until told otherwise.
+    pub fn set(&mut self, id: i64, wants: bool) {
+        if wants {
+            self.wants.insert(id);
+        } else {
+            self.wants.remove(&id);
+        }
+    }
+
+    /// One frame: steps [param gate] for every body and lists those with something to do.
+    pub fn step(&mut self, gate: &mut AnimGate, ids: &[i64], inputs: &[GateIn], rules: &GateRules) {
+        gate.step(ids, inputs, rules);
+        self.due.clear();
+        for (n, ((id, i), step)) in ids.iter().zip(inputs).zip(&gate.steps).enumerate() {
+            let steps = !step.is_nan();
+            let tail = !i.alive || self.wants.contains(id);
+            if steps || tail {
+                let flags = i64::from(steps) * REST_STEPS + i64::from(tail) * REST_TAIL;
+                self.due.push((n, flags, if steps { *step } else { 0.0 }));
+            }
+        }
+    }
+
+    /// Forgets body [param id].
+    pub fn forget(&mut self, id: i64) {
+        self.wants.remove(&id);
+    }
+
+    /// Forgets every body.
+    pub fn clear(&mut self) {
+        self.wants.clear();
+        self.due.clear();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,5 +303,36 @@ mod tests {
         assert!(g.slot(2000).is_some());
         g.clear();
         assert!(g.slot(2000).is_none());
+    }
+
+    #[test]
+    fn rest_lists_only_bodies_with_work() {
+        let (mut gate, mut rest) = (AnimGate::default(), RestGate::default());
+        // Ungated: the clip steps every present.
+        let near = moving(0.0, 0.01);
+        // Gated far past this test: the clip waits.
+        let far = moving(1000.0, 0.01);
+        let dead = GateIn {
+            alive: false,
+            ..far
+        };
+        rest.set(1003, true);
+        let ids = [1001, 1002, 1003, 1004];
+        rest.step(&mut gate, &ids, &[near, far, far, dead], &RULES);
+        assert_eq!(
+            rest.due,
+            vec![
+                (0, REST_STEPS, 0.01),
+                (2, REST_TAIL, 0.0),
+                (3, REST_TAIL, 0.0)
+            ]
+        );
+        rest.set(1003, false);
+        rest.set(1001, true);
+        rest.step(&mut gate, &ids, &[near, far, far, far], &RULES);
+        assert_eq!(rest.due, vec![(0, REST_STEPS | REST_TAIL, 0.01)]);
+        rest.forget(1001);
+        rest.step(&mut gate, &ids, &[far; 4], &RULES);
+        assert!(rest.due.is_empty());
     }
 }

@@ -70,6 +70,10 @@ pub fn held_step(slot: &mut HeldSlot, i: &HeldIn, retell: i64, wrap: i64) -> (bo
     (!keep, fired)
 }
 
+/// The state bits that decide whether a gun is drawn (switching 1, shown 8), and their value when it plainly is.
+const HELD_SHOWS: i64 = 1 | 8;
+const HELD_SHOWN: i64 = 8;
+
 /// Every body's held-gun slot, by instance id, kept between frames until the caller forgets it (a body that is
 /// not drawn for a while keeps what it was told, as the script's members do).
 #[derive(Default)]
@@ -87,6 +91,27 @@ impl HeldGate {
             let slot = self.slots.entry(*id).or_default();
             let (tell, fired) = held_step(slot, i, retell, wrap);
             self.codes.push((fired << 1) | i64::from(tell));
+        }
+    }
+
+    /// [method step], answering only the guns with something to do: `(index, code)` of every gun [method step] tells
+    /// again or fires, one that is hidden or switching, and one of [param watched] (its script reads more each frame).
+    pub fn step_due(
+        &mut self,
+        ids: &[i64],
+        inputs: &[HeldIn],
+        watched: impl Fn(usize) -> bool,
+        retell: i64,
+        wrap: i64,
+        due: &mut Vec<i64>,
+    ) {
+        self.step(ids, inputs, retell, wrap);
+        due.clear();
+        for (n, (code, i)) in self.codes.iter().zip(inputs).enumerate() {
+            let at_rest = i.state & HELD_SHOWS == HELD_SHOWN;
+            if *code != 0 || !at_rest || watched(n) {
+                due.extend([n as i64, *code]);
+            }
         }
     }
 
@@ -259,6 +284,32 @@ mod tests {
         g.step(&[3], &[HeldIn { seq: 6, ..i }], 30, 256);
         assert_eq!(g.codes, vec![1 << 1]);
         assert_eq!(g.slot(3).map(|s| s.told), Some(3));
+    }
+
+    #[test]
+    fn held_step_due_answers_only_guns_with_work() {
+        let mut g = HeldGate::default();
+        let i = HeldIn {
+            remote: true,
+            state: 8,
+            same: true,
+            ..Default::default()
+        };
+        let ids = [1, 2, 3, 4, 5];
+        let mut due = vec![9];
+        g.step_due(&ids, &[i; 5], |_| false, 30, 256, &mut due);
+        // The first frame tells every gun.
+        assert_eq!(due, vec![0, 1, 1, 1, 2, 1, 3, 1, 4, 1]);
+        g.step_due(&ids, &[i; 5], |_| false, 30, 256, &mut due);
+        assert!(due.is_empty());
+        // One fired, one watched, one hidden for a second frame (told already, still hidden each frame).
+        let hidden = HeldIn { state: 0, ..i };
+        let shot = HeldIn { seq: 1, ..i };
+        let now = [i, shot, i, hidden, i];
+        g.step_due(&ids, &now, |n| n == 2, 30, 256, &mut due);
+        assert_eq!(due, vec![1, 2, 2, 0, 3, 1]);
+        g.step_due(&ids, &now, |_| false, 30, 256, &mut due);
+        assert_eq!(due, vec![3, 0]);
     }
 
     #[test]

@@ -5,13 +5,14 @@
 //! are told again and how many shots each fired; `place_tags` writes every name tag's screen-parallel transform
 //! itself, skipping a tag that has not moved (`adopt_tag` takes one over from the script); `anim` computes the
 //! figures' motion numbers from packed rows; `gate` keeps every body's anim gate and still test by instance id and
-//! answers whose clip steps this present; `pose` turns every body mesh as `_pose_body` does, skipping one that
+//! answers whose clip steps this present; `held_due` and `rest` are `held` and `gate` answering only the bodies with
+//! something to do; `pose` turns every body mesh as `_pose_body` does, skipping one that
 //! already has the turn.
 
 use std::collections::HashMap;
 
 use godot::prelude::*;
-use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot};
+use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot, RestGate};
 use gs_sim_present::pose::{basis_equal_approx, pose_basis};
 use gs_sim_present::render::{
     AnimIn, HeldGate, HeldIn, HeldSlot, Rows, anim_one, tag_basis, zero_approx,
@@ -46,6 +47,78 @@ pub struct GSSimRemoteRender {
     posed: Vec<f32>,
     gate: AnimGate,
     gate_inputs: Vec<GateIn>,
+    rest: RestGate,
+    due: Vec<i64>,
+}
+
+/// `held`'s rows into [param into]; false on mismatched lengths, an error printed for [param what].
+fn read_held(
+    what: &str,
+    ids: &[i64],
+    rows: &[i64],
+    charges: &[f64],
+    into: &mut Vec<HeldIn>,
+) -> bool {
+    if rows.len() != ids.len() * 3 || charges.len() != ids.len() {
+        godot_error!(
+            "GSSimRemoteRender.{what}: {} ids, {} rows, {} charges",
+            ids.len(),
+            rows.len(),
+            charges.len()
+        );
+        return false;
+    }
+    into.clear();
+    for (r, c) in rows.as_chunks::<3>().0.iter().zip(charges) {
+        into.push(HeldIn {
+            remote: r[0] & 1 != 0,
+            same: r[0] & 2 != 0,
+            state: r[1],
+            seq: r[2],
+            charge: *c,
+        });
+    }
+    true
+}
+
+/// `gate`'s rows into [param into], and its rules; `None` on mismatched lengths, an error printed for [param what].
+fn read_gate(
+    what: &str,
+    ids: &[i64],
+    rows: &[f64],
+    rules: &[f64],
+    into: &mut Vec<GateIn>,
+) -> Option<GateRules> {
+    if rows.len() != ids.len() * GATE_IN || rules.len() != GATE_RULES {
+        godot_error!(
+            "GSSimRemoteRender.{what}: {} ids, {} values, {} rules; want rows of {} and {} rules",
+            ids.len(),
+            rows.len(),
+            rules.len(),
+            GATE_IN,
+            GATE_RULES
+        );
+        return None;
+    }
+    into.clear();
+    for r in rows.as_chunks::<GATE_IN>().0 {
+        into.push(GateIn {
+            min_dt: r[0],
+            key: [r[1] as f32, r[2] as f32, r[3] as f32, r[4] as f32],
+            seq: r[5] as i64,
+            windup: r[6],
+            velocity: [r[7] as f32, r[8] as f32, r[9] as f32],
+            alive: r[10] != 0.0,
+            delta: r[11],
+        });
+    }
+    Some(GateRules {
+        enabled: rules[0] != 0.0,
+        every: rules[1] as i64,
+        still_hz: rules[2],
+        still_after: rules[3],
+        still_speed2: rules[4],
+    })
 }
 
 fn rows_of(b: &Basis) -> Rows {
@@ -74,28 +147,41 @@ impl GSSimRemoteRender {
         wrap: i64,
     ) -> PackedInt64Array {
         crate::calls::hit("GSSimRemoteRender.held");
-        let (ids, rows, charges) = (ids.as_slice(), rows.as_slice(), charges.as_slice());
-        if rows.len() != ids.len() * 3 || charges.len() != ids.len() {
-            godot_error!(
-                "GSSimRemoteRender.held: {} ids, {} rows, {} charges",
-                ids.len(),
-                rows.len(),
-                charges.len()
-            );
+        let ids = ids.as_slice();
+        if !read_held(
+            "held",
+            ids,
+            rows.as_slice(),
+            charges.as_slice(),
+            &mut self.inputs,
+        ) {
             return PackedInt64Array::new();
-        }
-        self.inputs.clear();
-        for (r, c) in rows.as_chunks::<3>().0.iter().zip(charges) {
-            self.inputs.push(HeldIn {
-                remote: r[0] & 1 != 0,
-                same: r[0] & 2 != 0,
-                state: r[1],
-                seq: r[2],
-                charge: *c,
-            });
         }
         self.held.step(ids, &self.inputs, retell, wrap);
         PackedInt64Array::from(self.held.codes.as_slice())
+    }
+
+    /// [method held], answering only the guns with something to do: two per gun, its index in [param ids] and its code.
+    /// A gun is left out when it is not told again, fired nothing, is shown, is not switching, and its flags lack 4
+    /// (the script reads more of it each frame). Mismatched lengths are an error and return `[-1]`.
+    #[func]
+    fn held_due(
+        &mut self,
+        ids: PackedInt64Array,
+        rows: PackedInt64Array,
+        charges: PackedFloat64Array,
+        retell: i64,
+        wrap: i64,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRemoteRender.held_due");
+        let (ids, rows) = (ids.as_slice(), rows.as_slice());
+        if !read_held("held_due", ids, rows, charges.as_slice(), &mut self.inputs) {
+            return PackedInt64Array::from([-1].as_slice());
+        }
+        let watched = |n: usize| rows[n * 3] & 4 != 0;
+        self.held
+            .step_due(ids, &self.inputs, watched, retell, wrap, &mut self.due);
+        PackedInt64Array::from(self.due.as_slice())
     }
 
     /// Body [param id]'s held gate: told, state, charge, seen sequence; empty if it has none.
@@ -343,39 +429,56 @@ impl GSSimRemoteRender {
         rules: PackedFloat64Array,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimRemoteRender.gate");
-        let (ids, rows, rules) = (ids.as_slice(), rows.as_slice(), rules.as_slice());
-        if rows.len() != ids.len() * GATE_IN || rules.len() != GATE_RULES {
-            godot_error!(
-                "GSSimRemoteRender.gate: {} ids, {} values, {} rules; want rows of {} and {} rules",
-                ids.len(),
-                rows.len(),
-                rules.len(),
-                GATE_IN,
-                GATE_RULES
-            );
+        let ids = ids.as_slice();
+        let Some(rules) = read_gate(
+            "gate",
+            ids,
+            rows.as_slice(),
+            rules.as_slice(),
+            &mut self.gate_inputs,
+        ) else {
             return PackedFloat64Array::new();
-        }
-        let rules = GateRules {
-            enabled: rules[0] != 0.0,
-            every: rules[1] as i64,
-            still_hz: rules[2],
-            still_after: rules[3],
-            still_speed2: rules[4],
         };
-        self.gate_inputs.clear();
-        for r in rows.as_chunks::<GATE_IN>().0 {
-            self.gate_inputs.push(GateIn {
-                min_dt: r[0],
-                key: [r[1] as f32, r[2] as f32, r[3] as f32, r[4] as f32],
-                seq: r[5] as i64,
-                windup: r[6],
-                velocity: [r[7] as f32, r[8] as f32, r[9] as f32],
-                alive: r[10] != 0.0,
-                delta: r[11],
-            });
-        }
         self.gate.step(ids, &self.gate_inputs, &rules);
         PackedFloat64Array::from(self.gate.steps.as_slice())
+    }
+
+    /// [method gate], answering only the bodies with anything left to present: three per body, its index in
+    /// [param ids], flags (1 its clip steps, 2 it has work after the figure) and the game time the clip steps by. A
+    /// body has work after the figure while [method rest_set] says so and while it is dead. Mismatched lengths are an
+    /// error and return `[-1]`.
+    #[func]
+    fn rest(
+        &mut self,
+        ids: PackedInt64Array,
+        rows: PackedFloat64Array,
+        rules: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.rest");
+        let ids = ids.as_slice();
+        let Some(rules) = read_gate(
+            "rest",
+            ids,
+            rows.as_slice(),
+            rules.as_slice(),
+            &mut self.gate_inputs,
+        ) else {
+            return PackedFloat64Array::from([-1.0].as_slice());
+        };
+        self.rest
+            .step(&mut self.gate, ids, &self.gate_inputs, &rules);
+        let mut out = Vec::with_capacity(self.rest.due.len() * 3);
+        for (n, flags, step) in &self.rest.due {
+            out.extend([*n as f64, *flags as f64, *step]);
+        }
+        PackedFloat64Array::from(out.as_slice())
+    }
+
+    /// Whether body [param id] has work after its figure while alive, for [method rest]: told when it changes.
+    #[func]
+    fn rest_set(&mut self, id: i64, wants: bool) {
+        crate::calls::hit("GSSimRemoteRender.rest_set");
+        self.rest.set(id, wants);
     }
 
     /// Body [param id]'s anim gate: owed, phase, frames, still key x y z w, still sequence, still time; empty if it
@@ -435,6 +538,7 @@ impl GSSimRemoteRender {
         crate::calls::hit("GSSimRemoteRender.forget");
         self.held.forget(id);
         self.gate.forget(id);
+        self.rest.forget(id);
     }
 
     /// Forgets every body's held gate, anim gate and every tag's placement.
@@ -443,6 +547,7 @@ impl GSSimRemoteRender {
         crate::calls::hit("GSSimRemoteRender.reset");
         self.held.clear();
         self.gate.clear();
+        self.rest.clear();
         self.tags.clear();
         self.written.clear();
         self.posed.clear();
