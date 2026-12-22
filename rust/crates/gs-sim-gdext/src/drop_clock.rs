@@ -2,6 +2,7 @@
 //! settles them, casts the floor ray of the ones that move, and hands back only the ones the script must act on.
 //! The script pushes each write (woken, rested, placed); bodies, signals and the landing sweeps stay with it.
 
+use crate::drop_ground::Tests;
 use godot::classes::{
     AnimatableBody3D, CharacterBody3D, CollisionObject3D, PhysicsDirectSpaceState3D,
     PhysicsRayQueryParameters3D, RigidBody3D,
@@ -23,6 +24,8 @@ struct Drop {
     thin: f64,
     origin: Vector3,
     last: Vector3,
+    /// No floor under it: its support is not asked for until it is woken.
+    floorless: bool,
     row: Row,
 }
 
@@ -120,9 +123,41 @@ pub struct GSSimDropClock {
     points: Vec<Vec3>,
     #[init(val = -1)]
     points_rev: i64,
+    /// The motion queries for this set of drops; none after a drop came or went.
+    tests: Option<Tests>,
 }
 
 impl GSSimDropClock {
+    pub(crate) fn tests(&mut self) -> &mut Tests {
+        let drops = &self.drops;
+        self.tests.get_or_insert_with(|| {
+            let mut skip = Array::new();
+            for d in drops.iter().filter(|d| d.body.is_instance_valid()) {
+                skip.push(d.body.get_rid());
+            }
+            Tests::new(&skip)
+        })
+    }
+
+    /// The resting drops whose support is worth asking for, with the queries to ask it.
+    pub(crate) fn resting(&mut self) -> (Vec<(i64, Gd<RigidBody3D>)>, &mut Tests) {
+        let drops = self
+            .drops
+            .iter()
+            .filter(|d| {
+                d.row.rest && d.row.ground_in < 0 && !d.floorless && d.body.is_instance_valid()
+            })
+            .map(|d| (d.id, d.body.clone()))
+            .collect();
+        (drops, self.tests())
+    }
+
+    pub(crate) fn mark_floorless(&mut self, id: i64) {
+        if let Some(d) = self.find(id) {
+            d.floorless = true;
+        }
+    }
+
     fn find(&mut self, id: i64) -> Option<&mut Drop> {
         self.drops.iter_mut().find(|d| d.id == id)
     }
@@ -190,6 +225,7 @@ impl GSSimDropClock {
                 .min(f64::from(size.z)),
             origin,
             last,
+            floorless: false,
             row: Row {
                 age: t[0],
                 life: t[1],
@@ -201,6 +237,7 @@ impl GSSimDropClock {
                 ground_in: t[7] as i64,
             },
         };
+        self.tests = None;
         match self.find(id) {
             Some(old) => *old = drop,
             None => self.drops.push(drop),
@@ -211,12 +248,14 @@ impl GSSimDropClock {
     fn remove(&mut self, id: i64) {
         crate::calls::hit("GSSimDropClock.remove");
         self.drops.retain(|d| d.id != id);
+        self.tests = None;
     }
 
     #[func]
     fn reset(&mut self) {
         crate::calls::hit("GSSimDropClock.reset");
         self.drops.clear();
+        self.tests = None;
         self.points_rev = -1;
     }
 
@@ -333,6 +372,7 @@ impl GSSimDropClock {
         if let Some(d) = self.find(id) {
             d.row.touched = clock;
             d.row.rest = false;
+            d.floorless = false;
             d.row.ground_in = -1;
             d.row.still = 0.0;
             d.row.moving = 0.0;
