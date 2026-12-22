@@ -87,8 +87,9 @@ impl GSSimPlayerState {
     /// 12: which players' commands moved, asked for the roster at once (`moved_commands`).
     /// 13: what a busy weapon's context reads off its holder (`walk_aims`).
     /// 14: what a settled turn still changes on the player's own objects (`leave_walk`).
+    /// 15: the same for a quiet turn's body (`leave_turns`, `forget_leave`).
     #[constant]
-    const API: i64 = 14;
+    const API: i64 = 15;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;

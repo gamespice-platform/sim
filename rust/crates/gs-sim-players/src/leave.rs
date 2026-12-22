@@ -1,7 +1,7 @@
 //! What a settled turn still changes on the player's own objects (`GSSimPlayerState.leave_walk`): the script writes only
 //! what the flags name, as the turn before left the rest.
 
-/// The turn before was not a settled one answered here, so everything is written.
+/// The turn before was not one answered here, so everything is written.
 pub const FRESH: i32 = 1;
 /// The feet are not where the turn before left them.
 pub const MOVED: i32 = 2;
@@ -11,8 +11,10 @@ pub const COMMAND: i32 = 4;
 pub const SPRINT: i32 = 8;
 /// The weapon cools; without it, it rests.
 pub const COOL: i32 = 16;
+/// Only the body's half is done: the weapon's tick is still to run.
+pub const QUIET: i32 = 32;
 
-/// How a settled turn leaves a player.
+/// How a settled or quiet turn leaves a player.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Left {
     pub tick: i64,
@@ -21,14 +23,14 @@ pub struct Left {
     pub wanted: i64,
 }
 
-/// The last settled turn of each player, by slot.
+/// The last such turn of each player, by slot.
 #[derive(Debug, Default)]
 pub struct Leaves {
     rows: Vec<Option<Left>>,
 }
 
 impl Leaves {
-    /// Books player `slot`'s settled turn; [`FRESH`], or [`MOVED`] and [`COMMAND`] against the tick before. Any other
+    /// Books player `slot`'s turn; [`FRESH`], or [`MOVED`] and [`COMMAND`] against the tick before. Any other
     /// turn in between leaves a gap in the ticks.
     pub fn book(&mut self, slot: usize, now: Left) -> i32 {
         if self.rows.len() <= slot {
