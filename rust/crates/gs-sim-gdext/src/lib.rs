@@ -94,6 +94,13 @@ mod npc_ai_senses;
 mod pace;
 #[cfg(feature = "panes")]
 mod panes;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+mod player_hands;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_state;
 #[cfg(feature = "players")]

@@ -71,6 +71,8 @@ static func run(check: Callable) -> void:
 	check.call(not state.call(&"write", PLAYERS, 0, 1.0) and not state.call(&"set_roster", PackedInt64Array([PLAYERS])),
 			"a slot with no row is refused", "")
 
+	_lane_rows(state, roster, check)
+
 	# A freed motor row and a removed player.
 	var keyed := roster[1]
 	motor.call(&"slot_remove", last_motor)
@@ -81,6 +83,38 @@ static func run(check: Callable) -> void:
 	check.call(state.call(&"remove", keyed) and int(state.call(&"count")) == PLAYERS - 1
 			and (state.call(&"senses") as PackedFloat64Array).size() == (PLAYERS - 1) * stride,
 			"a removed player leaves the roster", "")
+
+
+## [method GSSimPlayerState.run_lanes] over random lane rows and commands against one GSSimWeaponLanes.lane per player.
+static func _lane_rows(state: RefCounted, roster: PackedInt64Array, check: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var one: RefCounted = ClassDB.instantiate(&"GSSimWeaponLanes")
+	var before: PackedInt32Array = state.call(&"run_lanes", 0)
+	one.call(&"set_rules", 1, 14, 3, 2, 1, 4)
+	state.call(&"set_lane_rules", 1, 14, 3, 2, 1, 4)
+	var bad := 0
+	var seen := {}
+	for tick: int in range(200):
+		var want := PackedInt32Array()
+		for slot: int in roster:
+			var busy := rng.randi_range(0, 9)
+			var row := PackedInt64Array([1, 0, rng.randi_range(1, 2), 5 if busy == 0 else -1, 1 if busy == 1 else 0, 0,
+					3 if busy == 2 else -1, -1, tick + rng.randi_range(-1, 3), 1, tick, 1, rng.randi_range(1, 4),
+					1 if busy == 3 else 0, rng.randi_range(0, 1)])
+			var buttons := rng.randi_range(0, 2)
+			var wanted := rng.randi_range(0, 1)
+			var prev := rng.randi_range(-1, 1)
+			var cool := rng.randi_range(0, 3) > 0
+			state.call(&"write_lane", slot, row)
+			state.call(&"write_command", slot, buttons, wanted, prev, cool)
+			var _a := want.append(one.call(&"lane", row, tick, buttons, wanted, prev, tick, false, false, cool))
+			seen[want[-1]] = true
+		if state.call(&"run_lanes", tick) != want:
+			bad += 1
+	check.call(bad == 0 and seen.size() == 4 and before.count(-1) == roster.size(),
+			"GSSimPlayerState.run_lanes: 200 ticks of lanes as GSSimWeaponLanes answers them",
+			"%d ticks differ, %d kinds seen" % [bad, seen.size()])
 
 
 static func _const(constant: StringName) -> int:

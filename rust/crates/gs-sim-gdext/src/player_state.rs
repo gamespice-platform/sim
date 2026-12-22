@@ -14,6 +14,9 @@ pub struct GSSimPlayerState {
     states: States,
     motor: Option<Gd<GSSimMotorBatch>>,
     out: Vec<f64>,
+    /// The weapon rows (`player_hands.rs`).
+    #[cfg(feature = "weapon")]
+    pub(crate) hands: gs_sim_weapon::hands::Hands,
 }
 
 impl GSSimPlayerState {
@@ -44,9 +47,10 @@ impl GSSimPlayerState {
 
 #[godot_api]
 impl GSSimPlayerState {
-    /// The API level: callers check it and say loudly what is missing.
+    /// The API level: callers check it and say loudly what is missing. 2: the weapon rows
+    /// (`write_lane`, `write_command`, `run_lanes`).
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -99,7 +103,12 @@ impl GSSimPlayerState {
     #[func]
     fn remove(&mut self, slot: i64) -> bool {
         crate::calls::hit("GSSimPlayerState.remove");
-        usize::try_from(slot).is_ok_and(|s| self.states.remove(s))
+        let Ok(slot) = usize::try_from(slot) else {
+            return false;
+        };
+        #[cfg(feature = "weapon")]
+        self.hands.clear(slot);
+        self.states.remove(slot)
     }
 
     /// Player [param id]'s slot, or -1.
