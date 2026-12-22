@@ -14,7 +14,7 @@ use godot::global::{bytes_to_var, var_to_bytes};
 use godot::prelude::*;
 use gs_sim_snapshot::net_core::{
     Beh, Ctx, Enc, Ident, InterestCfg, Job, NetDecl, Peer, PeerInterest, Pre, Val, VisTree, ty,
-    val_equal, write_value,
+    val_equal, val_same_bits, write_value,
 };
 use gs_sim_snapshot::{Writer, to_int};
 use std::collections::HashMap;
@@ -23,6 +23,8 @@ use std::time::Instant;
 
 #[path = "net_core_batch.rs"]
 mod batch;
+#[path = "net_core_position.rs"]
+mod position;
 
 const ABI: i64 = 5;
 /// `GSNetVar.MAX_STRING_BYTES`.
@@ -36,6 +38,8 @@ struct BehRec {
     direct: bool,
     est_count: i64,
     est_for_owner: i64,
+    /// `Beh::enc` was encoded from exactly the bits `Beh::reads` holds.
+    enc_current: bool,
     seen: i64,
 }
 
@@ -78,6 +82,8 @@ pub struct GSSimNetCore {
     workers: i64,
     authority_shared: i64,
     read_mode: i64,
+    /// Positions of identities gs-net did not freeze are worked out here ([`position`]).
+    own_positions: bool,
     open: bool,
     jobs: Vec<Pending>,
     taken: usize,
@@ -116,6 +122,7 @@ impl IRefCounted for GSSimNetCore {
             workers: 0,
             authority_shared: 1,
             read_mode: 1,
+            own_positions: false,
             open: false,
             jobs: Vec::new(),
             taken: 0,
@@ -406,7 +413,9 @@ impl GSSimNetCore {
         let mut out: Vec<Variant> = props.iter().map(|p| obj.get(p)).collect();
         let held = obj.get("_native_core");
         let count = if object(&held).is_some() {
-            items(&obj.get("net_vars")).len() as i64
+            obj.get("net_vars")
+                .try_to::<AnyArray>()
+                .map_or(0, |a| a.len() as i64)
         } else {
             -1
         };
@@ -454,22 +463,6 @@ impl GSSimNetCore {
         d
     }
 
-    /// `_position_of`.
-    fn position_of(&mut self, obj: &mut Gd<Object>) -> [f32; 3] {
-        if self.read_mode == 0 || !obj.get("_position_frozen").booleanize() {
-            return v3(&obj.call("world_position", &[]));
-        }
-        let pos = v3(&obj.get("_frozen_position"));
-        if self.read_mode == 2 {
-            let scripted = v3(&obj.call("world_position", &[]));
-            if pos.map(f32::to_bits) != scripted.map(f32::to_bits) {
-                self.mismatch("position", obj);
-                return scripted;
-            }
-        }
-        pos
-    }
-
     /// `_read`.
     fn read(&mut self, bi: usize, obj: &mut Gd<Object>, owner: i64) {
         let mut values = self.values(bi, obj, owner);
@@ -496,15 +489,36 @@ impl GSSimNetCore {
         let beh = self.behs[bi].as_mut().expect("behaviour");
         beh.est_owner = num_i(&values[n]);
         beh.est_other = num_i(&values[n + 1]);
+        let old_enc = std::mem::take(&mut beh.enc);
+        let rec = self.brecs[bi].as_mut().expect("behaviour record");
+        // Which values still have the bits they were last encoded from.
+        let kept: Vec<bool> = match &beh.reads {
+            Some(old) if old.len() == n => old
+                .iter()
+                .zip(&reads)
+                .map(|(a, b)| val_same_bits(a, b))
+                .collect(),
+            _ => vec![false; n],
+        };
+        let reusable = rec.enc_current && old_enc.len() == beh.decls.len();
         let same = beh.reads.as_ref().is_some_and(|old| {
             old.len() == n && old.iter().zip(&reads).all(|(a, b)| val_equal(a, b))
         });
         if !same {
             beh.reads = Some(Arc::new(reads));
         }
+        rec.enc_current = !same || kept.iter().all(|&k| k);
         let decls = beh.decls.clone();
         let mut enc = Vec::with_capacity(decls.len());
         for (i, d) in decls.iter().enumerate() {
+            // GDScript's encodings (`Enc::Pre`) are asked for again: only it knows their inputs.
+            if reusable
+                && kept.get(d.slot).copied().unwrap_or(false)
+                && !matches!(old_enc[i], Enc::Pre(_))
+            {
+                enc.push(old_enc[i].clone());
+                continue;
+            }
             let value = values.get(d.slot).cloned().unwrap_or_default();
             if let Some(e) = native_enc(d, &value) {
                 enc.push(e);
@@ -561,6 +575,7 @@ impl GSSimNetCore {
                     direct: false,
                     est_count: i64::MIN,
                     est_for_owner: i64::MIN,
+                    enc_current: false,
                     seen: 0,
                 });
                 self.beh_by_obj.insert(id, bi);
@@ -612,11 +627,15 @@ impl GSSimNetCore {
             rec.linger_sec = num_f(&obj.get("interest_linger_sec"));
             rec.pos = self.position_of(&mut obj);
             rec.cluster = self.icfg.vis.as_ref().map_or(-1, |t| t.cluster_of(rec.pos));
-            let tags: Vec<String> = obj
-                .get("interest_tags")
-                .try_to::<PackedStringArray>()
-                .map(|t| t.as_slice().iter().map(|s| s.to_string()).collect())
-                .unwrap_or_default();
+            let by_tag = !self.icfg.radius_by_tag.is_empty() || !self.icfg.far_by_tag.is_empty();
+            let tags: Vec<String> = if by_tag {
+                obj.get("interest_tags")
+                    .try_to::<PackedStringArray>()
+                    .map(|t| t.as_slice().iter().map(|s| s.to_string()).collect())
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
             rec.radius = self.icfg.radius;
             rec.score_limit = self.icfg.radius.max(1.0);
             rec.far_dist = self.icfg.far_distance;
@@ -955,6 +974,7 @@ impl GSSimNetCore {
             read_mode = 0;
         }
         self.read_mode = read_mode;
+        self.own_positions = at(7, 0) != 0;
         self.all.clear();
         self.by_net.clear();
         for identity in items(&identities) {

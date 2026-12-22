@@ -144,6 +144,21 @@ pub fn val_equal(a: &Val, b: &Val) -> bool {
     }
 }
 
+/// The same type and the same bits, so both encode to the same bytes. Stricter than
+/// [`val_equal`], where 0.0 equals -0.0.
+pub fn val_same_bits(a: &Val, b: &Val) -> bool {
+    fn bits<const N: usize>(x: &[f32; N], y: &[f32; N]) -> bool {
+        x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())
+    }
+    match (a, b) {
+        (Val::Float(x), Val::Float(y)) => x.to_bits() == y.to_bits(),
+        (Val::V2(x), Val::V2(y)) => bits(x, y),
+        (Val::V3(x), Val::V3(y)) => bits(x, y),
+        (Val::Quat(x), Val::Quat(y)) => bits(x, y),
+        _ => val_equal(a, b),
+    }
+}
+
 #[inline]
 fn len3(d: [f32; 3]) -> f32 {
     (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
@@ -1415,6 +1430,25 @@ impl Ctx<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Equal values with other bits encode to other bytes, so an encoding is not kept for them.
+    #[test]
+    fn same_bits_is_stricter_than_equal() {
+        assert!(val_equal(&Val::Float(0.0), &Val::Float(-0.0)));
+        assert!(!val_same_bits(&Val::Float(0.0), &Val::Float(-0.0)));
+        assert!(val_same_bits(&Val::Float(f64::NAN), &Val::Float(f64::NAN)));
+        assert!(val_equal(&Val::V3([0.0; 3]), &Val::V3([0.0, -0.0, 0.0])));
+        assert!(!val_same_bits(
+            &Val::V3([0.0; 3]),
+            &Val::V3([0.0, -0.0, 0.0])
+        ));
+        assert!(!val_same_bits(&Val::Int(1), &Val::Float(1.0)));
+        assert!(val_same_bits(&Val::Int(7), &Val::Int(7)));
+        assert!(!val_same_bits(
+            &Val::Quat([0.0, 0.0, 0.0, 1.0]),
+            &Val::Quat([0.0, 0.0, -0.0, 1.0])
+        ));
+    }
 
     #[test]
     fn gamma_and_tail_bytes() {

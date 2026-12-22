@@ -2,7 +2,7 @@
 //! method) or every peer of a snapshot in one call (`submit_peers_interest`), which queues the
 //! same jobs in the same order, so the snapshots' bytes are the same.
 
-use super::{GSSimNetCore, dict, job_from, num_i, object, read_ring, v3};
+use super::{GSSimNetCore, dict, job_from, object, read_ring, v3};
 use godot::prelude::*;
 
 impl GSSimNetCore {
@@ -58,8 +58,7 @@ impl GSSimNetCore {
         job.interest = true;
         if let Some(mut obs) = object(observer) {
             job.has_observer = true;
-            job.obs_pos = v3(&obs.call("world_position", &[]));
-            job.obs_owner = num_i(&obs.get("owner_peer_id"));
+            (job.obs_pos, job.obs_owner) = self.observer_at(observer, &mut obs);
             job.obs_aim = v3(&obs.get("interest_aim"));
         }
         self.queue(job, peer, None);
