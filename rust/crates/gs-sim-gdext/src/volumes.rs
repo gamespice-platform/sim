@@ -70,4 +70,13 @@ impl GSSimVolumes {
         let out = self.set.clear_of(&pts, v3(below), v3(above));
         PackedByteArray::from(out.as_slice())
     }
+
+    /// The indices, in order, of the boxes some upright column touches: feet at [param feet], as tall as
+    /// [param heights]. For a caller that then runs its exact test on those boxes only.
+    #[func]
+    fn touched(&self, feet: PackedVector3Array, heights: PackedFloat32Array) -> PackedInt32Array {
+        crate::calls::hit("GSSimVolumes.touched");
+        let at: Vec<[f32; 3]> = feet.as_slice().iter().map(|v| v3(*v)).collect();
+        PackedInt32Array::from(self.set.touched(&at, heights.as_slice()).as_slice())
+    }
 }

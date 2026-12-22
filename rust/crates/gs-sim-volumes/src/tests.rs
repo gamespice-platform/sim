@@ -97,3 +97,24 @@ fn clear_resets() {
     assert!(s.is_empty());
     assert_eq!(s.clear_of(&[[11.0, 1.0, 11.0]], BELOW, ABOVE), vec![1]);
 }
+
+#[test]
+fn columns_touch_boxes_by_feet_and_head() {
+    let mut set = VolumeSet::default();
+    set.add(Bounds::from_position_size([0.0, 0.0, 0.0], [2.0, 1.0, 2.0]));
+    set.add(Bounds::from_position_size(
+        [10.0, 5.0, 0.0],
+        [2.0, 1.0, 2.0],
+    ));
+    set.add(Bounds::from_position_size(
+        [50.0, 0.0, 0.0],
+        [1.0, 1.0, 1.0],
+    ));
+    // Feet on the first box's top face; the second's low face at head height.
+    let feet = [[1.0, 1.0, 1.0], [11.0, 3.0, 1.0]];
+    assert_eq!(set.touched(&feet, &[2.0, 2.0]), vec![0, 1]);
+    // A shorter body stops under the second.
+    assert_eq!(set.touched(&feet, &[2.0, 1.5]), vec![0]);
+    assert!(set.touched(&[], &[]).is_empty());
+    assert_eq!(set.touched(&[[f32::NAN; 3]], &[1.0]), vec![0, 1, 2]);
+}

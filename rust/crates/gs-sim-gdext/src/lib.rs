@@ -77,6 +77,8 @@ mod drop_rows;
 mod effects;
 #[cfg(feature = "events")]
 mod events;
+#[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+mod falls;
 #[cfg(feature = "figure")]
 mod figure;
 #[cfg(feature = "figure")]

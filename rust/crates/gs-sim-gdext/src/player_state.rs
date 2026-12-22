@@ -69,6 +69,21 @@ impl GSSimPlayerState {
             }
         }
     }
+
+    /// [`Self::each_sense`], also telling whether the player's motor row is there and up to date: the script's own
+    /// state answers for one that is not.
+    #[cfg(feature = "events")]
+    pub(crate) fn each_current(&self, mut each: impl FnMut(Sense, bool)) {
+        let motor = self.motor.as_ref().map(|m| m.bind());
+        for &row in self.states.roster() {
+            let held = motor.as_ref().map(|m| (m, m.keyed_slot(row)));
+            let cols = held.and_then(|(m, slot)| m.resident_cols(slot));
+            if let Some(s) = self.states.sense(row, cols) {
+                let current = s.motor && held.is_some_and(|(m, slot)| m.is_current(slot));
+                each(s, current);
+            }
+        }
+    }
 }
 
 #[godot_api]

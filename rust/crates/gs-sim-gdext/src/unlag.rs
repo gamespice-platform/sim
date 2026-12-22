@@ -55,6 +55,29 @@ impl GSSimUnlagRing {
         true
     }
 
+    /// Records tick [param tick] for everybody of [param state]'s roster, off their resident motor rows. Returns the ids
+    /// whose row is missing or out of date: the caller owes [method record] for them.
+    #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+    #[func]
+    fn record_state(
+        &mut self,
+        tick: i64,
+        state: Gd<crate::player_state::GSSimPlayerState>,
+        cut: f64,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimUnlagRing.record_state");
+        let mut owed = PackedInt64Array::new();
+        state.bind().each_current(|s, current| {
+            if current && tick >= 0 {
+                let feet = s.position.map(|v| v as f32);
+                self.rings.record(tick, s.id, feet, s.crouch as f32, cut);
+            } else {
+                owed.push(s.id);
+            }
+        });
+        owed
+    }
+
     /// Where player [param id] was at fractional tick [param at]; null when not recorded.
     #[func]
     fn position_at(&self, id: i64, at: f64) -> Variant {
