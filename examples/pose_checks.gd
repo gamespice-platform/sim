@@ -10,7 +10,7 @@ static func run(check: Callable) -> void:
 	var poser: Object = ClassDB.instantiate(&"GSSimPoseBlend")
 	var skeleton := _skeleton()
 	var model := Node3D.new()
-	model.transform = Transform3D(Basis(Vector3(0.3, 1.0, -0.2).normalized(), 0.7).scaled(Vector3(1.0, 1.1, 0.9)), Vector3(1.5, -2.25, 3.125))
+	model.transform = Transform3D(Basis(Vector3(0.3, 1.0, -0.2).normalized(), 0.7).scaled_local(Vector3(1.0, 1.1, 0.9)), Vector3(1.5, -2.25, 3.125))
 	var roots := PackedInt32Array([0, 1])
 	var want := _expected(skeleton, model, roots)
 
