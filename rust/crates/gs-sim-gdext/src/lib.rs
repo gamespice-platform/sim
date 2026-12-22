@@ -214,6 +214,8 @@ mod player_vitals;
     feature = "volumes"
 ))]
 mod player_walk;
+#[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+mod player_zones;
 #[cfg(feature = "players")]
 mod players;
 #[cfg(any(feature = "brain", feature = "clips"))]

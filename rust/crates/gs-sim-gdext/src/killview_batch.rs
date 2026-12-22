@@ -10,6 +10,7 @@ use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
 use gs_sim_hold::euler_yxz;
 use gs_sim_math::Vec3;
+use gs_sim_players::state::ALIVE;
 use gs_sim_players::table::{COL_CROUCH, COL_MODE, COL_POSITION, COL_VELOCITY};
 use gs_sim_weapon::{Posture, loans::Loan, spread_with};
 use std::f64::consts::PI;
@@ -81,6 +82,23 @@ impl GSSimKillViewBatch {
             }
         };
         at as i64
+    }
+
+    /// The ids of the living players whose turn it is, in roster order: `id mod turns == turn`, everybody at 1 or less.
+    #[func]
+    fn due(&self, turns: i64, turn: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimKillViewBatch.due");
+        let Some(state) = self.state.as_ref() else {
+            return PackedInt64Array::new();
+        };
+        let table = state.bind();
+        let states = table.states();
+        let ids = states.roster().iter().filter_map(|&slot| {
+            let id = states.id(slot)?;
+            let up = states.cols(slot)?[ALIVE] != 0.0;
+            (up && (turns <= 1 || id.rem_euclid(turns) == turn)).then_some(id)
+        });
+        ids.collect()
     }
 
     /// Forgets [param handle]; it may be handed out again.
