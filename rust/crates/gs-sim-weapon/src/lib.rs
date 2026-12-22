@@ -9,6 +9,7 @@
 use gs_sim_math::{clampf, maxf, minf};
 
 pub mod bullet;
+pub mod drop_ray;
 pub mod hands;
 pub mod lanes;
 pub mod loans;

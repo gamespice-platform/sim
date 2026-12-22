@@ -40,6 +40,8 @@ mod crowd;
 mod doors;
 #[cfg(feature = "doubt")]
 mod doubt;
+#[cfg(feature = "weapon")]
+mod drop_rays;
 #[cfg(feature = "present")]
 mod drop_rows;
 #[cfg(feature = "events")]

@@ -23,6 +23,7 @@ impl GSSimRandom {
     /// `GSRandomStream.mix4(a, b, c, d)`. No state: safe from any thread.
     #[func]
     fn mix4(&self, a: i64, b: i64, c: i64, d: i64) -> i64 {
+        crate::calls::hit("GSSimRandom.mix4");
         let mut x = mix(a as u64);
         for v in [b, c, d] {
             x = mix(x ^ (v as u64).wrapping_add(GAMMA));
