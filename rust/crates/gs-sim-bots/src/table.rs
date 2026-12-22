@@ -514,11 +514,10 @@ impl BotTable {
             o.coasts = flags & COASTS != 0;
             if m.limited && flags & THROWS != 0 {
                 // A throw that starts on a held-back turn keeps that view.
-                let view = (m.view.0 as f32, m.view.1 as f32);
                 let b = &mut self.bots[decisions[k].row];
-                b.throw.view = view;
+                b.throw.view = (m.view.0 as f32, m.view.1 as f32);
                 o.throw = Some(b.throw);
-                (o.presses.fire_yaw, o.presses.fire_pitch) = (view.0 as f64, view.1 as f64);
+                (o.presses.fire_yaw, o.presses.fire_pitch) = m.view;
             }
         }
         Some(out)
@@ -746,6 +745,14 @@ mod tests {
             (2.0, 2.0, false)
         );
         assert_eq!(d.throw.map(|t| (t.stage, t.view)), Some((1, (2.0, 0.0))));
+        // The command keeps the turn as worked; only the throw's own view is an f32.
+        let mut fine = one(32);
+        fine.rate = 2.1;
+        let mut t = table(1);
+        t.decide(&tick(0), &mut tier, &[one(0)]).unwrap();
+        let d = t.decide(&tick(3), &mut tier, &[fine]).unwrap()[0];
+        assert_eq!((d.presses.yaw, d.presses.fire_yaw), (2.1, 2.1));
+        assert_eq!(d.throw.map(|t| t.view), Some((2.1, 0.0)));
         let mut stray = one(0);
         stray.row = 1;
         assert_eq!(t.decide(&tick(4), &mut tier, &[stray]), None);
