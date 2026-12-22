@@ -13,6 +13,7 @@
 //! script can resolve is handed back by its index, with nothing changed.
 
 mod aim;
+mod flashlight;
 mod limit;
 mod pickups;
 mod player;
@@ -25,6 +26,7 @@ mod walls;
 mod zones;
 
 pub use aim::{Ads, Handling, along, look_basis};
+pub use flashlight::{Lamp, Torch};
 pub use pickups::{Gives, Picked, Pickup, Pickups};
 pub use player::{Order, Player};
 pub use projectiles::{Flown, Projectile, Projectiles, Shell, What};

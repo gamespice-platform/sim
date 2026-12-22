@@ -362,6 +362,8 @@ mod witches;
 mod world;
 #[cfg(feature = "world_hold")]
 mod world_awake;
+#[cfg(feature = "world")]
+mod world_hands;
 #[cfg(feature = "world_hold")]
 mod world_hold;
 #[cfg(all(feature = "world", feature = "objective"))]

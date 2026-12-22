@@ -7,6 +7,8 @@
 //! whose action is a script ([method scripted]), a player whose body did not run ([method turns]) and a shot the native
 //! walk cannot finish ([method shots]).
 
+use std::collections::HashMap;
+
 use godot::obj::GdRef;
 use godot::prelude::*;
 use gs_sim_arsenal::{Arsenal, Dropped, Event, Mode, Use};
@@ -15,13 +17,14 @@ use gs_sim_unlag::Rings;
 use gs_sim_weapon::bullet::{EVENT_STRIDE, V3};
 use gs_sim_weapon::{Frame, Rules as SpreadRules};
 use gs_sim_world::{
-    Blast, Claim, Field, History, Hurt, MirrorWalls, Order, Player, Rig, Site, Surface, Target,
-    World,
+    Blast, Claim, Field, History, Hurt, Lamp, MirrorWalls, Order, Player, Rig, Site, Surface,
+    Target, Torch, World,
 };
 
 use crate::batch::GSSimMotorBatch;
 use crate::player_state::GSSimPlayerState;
 use crate::trace_mirror::GSSimTraceMirror;
+use crate::world_hands::Asking;
 use crate::world_read as read;
 
 /// The motor's rows as the world asks for them: only of a player whose body ran this tick.
@@ -72,6 +75,9 @@ pub struct GSSimWorld {
     pub(crate) rings: Rings,
     pub(crate) walls: MirrorWalls,
     pub(crate) state: Option<Gd<GSSimPlayerState>>,
+    pub(crate) wall_barrel: Option<Callable>,
+    pub(crate) lamp: Lamp,
+    pub(crate) torches: HashMap<i64, Torch>,
     /// Weapon events of calls between two ticks, told with the next [method turns].
     asides: Vec<(usize, Event)>,
     pub(crate) tick: i64,
@@ -91,6 +97,9 @@ impl IRefCounted for GSSimWorld {
             rings: Rings::new(1),
             walls: MirrorWalls::default(),
             state: None,
+            wall_barrel: None,
+            lamp: Lamp::default(),
+            torches: HashMap::new(),
             asides: Vec::new(),
             tick: -1,
             #[cfg(feature = "objective")]
@@ -551,14 +560,26 @@ impl GSSimWorld {
         let Some(motor) = state.bind().motor.clone() else {
             return owed;
         };
-        let bodies = Bodies(motor.bind());
+        let mut ids = Vec::new();
+        if self.wall_barrel.is_some() {
+            let table = state.bind();
+            for &slot in table.states.roster() {
+                ids.resize(ids.len().max(slot + 1), -1);
+                ids[slot] = table.states.id(slot).unwrap_or(-1);
+            }
+        }
+        let site = Asking {
+            bodies: Bodies(motor.bind()),
+            ask: self.wall_barrel.clone(),
+            ids,
+        };
         let mut table = state.bind_mut();
         for &slot in table.states.roster() {
-            if self.world.player(slot).is_some() && bodies.cols(slot).is_none() {
+            if self.world.player(slot).is_some() && site.cols(slot).is_none() {
                 owed.push(table.states.id(slot).unwrap_or(-1));
             }
         }
-        self.world.turns(&mut table.states, &bodies, tick, delta);
+        self.world.turns(&mut table.states, &site, tick, delta);
         let mut told = std::mem::take(&mut self.asides);
         told.append(&mut self.world.events);
         self.world.events = told;
