@@ -96,4 +96,29 @@ impl GSSimPickupReach {
         );
         PackedInt32Array::from(self.out.as_slice())
     }
+
+    /// The indices into `at` (the takers, in the caller's order) that have any pickup of the table in reach: one call
+    /// for a tick's takers, so the script sweeps only those (`GSPickupField.reachers`).
+    #[func]
+    fn reachers(&mut self, at: PackedVector3Array) -> PackedInt32Array {
+        crate::calls::hit("GSSimPickupReach.reachers");
+        let mut hit = Vec::new();
+        for (k, p) in at.as_slice().iter().enumerate() {
+            reach::pickups_within(
+                &self.pos,
+                &self.radius,
+                &self.height,
+                Vec3 {
+                    x: p.x,
+                    y: p.y,
+                    z: p.z,
+                },
+                &mut self.out,
+            );
+            if !self.out.is_empty() {
+                hit.push(k as i32);
+            }
+        }
+        PackedInt32Array::from(hit.as_slice())
+    }
 }

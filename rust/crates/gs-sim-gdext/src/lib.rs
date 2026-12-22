@@ -115,6 +115,7 @@ mod present;
 mod pvs;
 #[cfg(feature = "ragdoll")]
 mod ragdoll;
+mod random;
 #[cfg(feature = "rank")]
 mod rank;
 #[cfg(feature = "remote_render")]

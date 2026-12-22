@@ -83,11 +83,27 @@ func _run() -> void:
 	if GSSim.has(&"pose") and ClassDB.class_has_method(&"GSSimPoseBlend", &"record"):
 		PoseChecks.run(_check)
 	NetExactChecks.run(_check)
+	if ClassDB.class_exists(&"GSSimRandom"):
+		_test_mix4()
 	if GSSim.has(&"world_hold"):
 		WorldHoldChecks.run(_check, self)
 	print("")
 	print("%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+## GSSimRandom.mix4 against values of gs-core's GSRandomStream.mix4 script.
+func _test_mix4() -> void:
+	var native: Object = ClassDB.instantiate(&"GSSimRandom")
+	var cases: Dictionary[Array, int] = {
+		[0, 0, 0, 0]: 3535263047353250136,
+		[1, 2, 3, 4]: -2045675820119855103,
+		[-1, -2, -3, -4]: -2022855309331007447,
+		[20261221, 7, 4096, 11]: 7810186933650345957,
+	}
+	for c: Array in cases:
+		var got: int = native.callv(&"mix4", c)
+		_check(got == cases[c], "mix4%s equals the script's value" % [c], str(got))
+
+
 ## GSSimTimer: never short, on time where the OS allows (not the 15.6 ms Windows tick), and the resolution only on Windows.
 func _test_timer() -> void:
 	var t: Object = ClassDB.instantiate(&"GSSimTimer")

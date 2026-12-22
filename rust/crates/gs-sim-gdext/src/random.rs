@@ -1,0 +1,32 @@
+//! `GSSimRandom`: gs-core's `GSRandomStream.mix4` (the shot scatter's draw) as one call where the script makes a
+//! call per mix and per shift. splitmix64's finaliser on the script's wrapping 64-bit ints, so bit-identical.
+
+use godot::prelude::*;
+
+const GAMMA: u64 = 0x9E37_79B9_7F4A_7C15;
+const MIX_A: u64 = 0xBF58_476D_1CE4_E5B9;
+const MIX_B: u64 = 0x94D0_49BB_1331_11EB;
+
+fn mix(x: u64) -> u64 {
+    let mut z = x.wrapping_add(GAMMA);
+    z = (z ^ (z >> 30)).wrapping_mul(MIX_A);
+    z = (z ^ (z >> 27)).wrapping_mul(MIX_B);
+    z ^ (z >> 31)
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimRandom {}
+
+#[godot_api]
+impl GSSimRandom {
+    /// `GSRandomStream.mix4(a, b, c, d)`. No state: safe from any thread.
+    #[func]
+    fn mix4(&self, a: i64, b: i64, c: i64, d: i64) -> i64 {
+        let mut x = mix(a as u64);
+        for v in [b, c, d] {
+            x = mix(x ^ (v as u64).wrapping_add(GAMMA));
+        }
+        x as i64
+    }
+}
