@@ -185,6 +185,14 @@ mod player_state;
     feature = "weapon"
 ))]
 mod player_takers;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "volumes"
+))]
+mod player_told;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod player_vitals;
 #[cfg(all(

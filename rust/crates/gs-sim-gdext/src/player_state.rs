@@ -14,6 +14,8 @@ pub struct GSSimPlayerState {
     pub(crate) states: States,
     pub(crate) motor: Option<Gd<GSSimMotorBatch>>,
     out: Vec<f64>,
+    /// This tick's commands as their makers told them (`player_told.rs`).
+    pub(crate) told: gs_sim_players::told::Commands,
     /// The weapon rows (`player_hands.rs`).
     #[cfg(feature = "weapon")]
     pub(crate) hands: gs_sim_weapon::hands::Hands,
@@ -88,8 +90,10 @@ impl GSSimPlayerState {
     /// 13: what a busy weapon's context reads off its holder (`walk_aims`).
     /// 14: what a settled turn still changes on the player's own objects (`leave_walk`).
     /// 15: the same for a quiet turn's body (`leave_turns`, `forget_leave`).
+    /// 16: the tick's commands told by their makers (`begin_told`, `tell_commands`, `moved_told`,
+    /// `GSSimBotTable.tell_to`).
     #[constant]
-    const API: i64 = 15;
+    const API: i64 = 16;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -157,6 +161,7 @@ impl GSSimPlayerState {
             self.gates.clear(slot);
             self.leaves.clear(slot);
         }
+        self.told.clear(slot);
         self.states.remove(slot)
     }
 

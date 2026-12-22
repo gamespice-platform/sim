@@ -14,6 +14,25 @@ use gs_sim_weapon::shot::{PREVIEW_LEN, recoil_preview};
 pub struct GSSimBotTable {
     table: BotTable,
     rules: Rules,
+    /// Who is told each command made, see [`Self::tell_to`].
+    #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+    told: Option<Gd<crate::player_state::GSSimPlayerState>>,
+}
+
+impl GSSimBotTable {
+    /// Hands the player table the `(row, fire buttons, wanted slot)` of every command just made.
+    #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+    fn tell(&mut self, made: impl Iterator<Item = (usize, i64, i64)>) {
+        let Some(told) = &mut self.told else {
+            return;
+        };
+        let mut told = told.bind_mut();
+        for (row, buttons, wanted) in made {
+            if let Some(id) = self.table.id(row) {
+                told.tell(id, buttons, wanted);
+            }
+        }
+    }
 }
 
 /// Integers per bot in [`GSSimBotTable::act`]: row, flags, intent bits, slot in hand, gun wanted, seed.
@@ -110,6 +129,15 @@ impl GSSimBotTable {
     fn roster(&mut self, ids: PackedInt32Array) {
         crate::calls::hit("GSSimBotTable.roster");
         self.table.roster(&wide(&ids));
+    }
+
+    /// From now on [method act] and [method coast] also tell [param players] the weapon command of each bot they answer,
+    /// by player id (`GSSimPlayerState` API 16); null stops it.
+    #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+    #[func]
+    fn tell_to(&mut self, players: Option<Gd<crate::player_state::GSSimPlayerState>>) {
+        crate::calls::hit("GSSimBotTable.tell_to");
+        self.told = players;
     }
 
     /// Row [param row] from the values [method export_bot] gives; false when they do not fit.
@@ -218,6 +246,15 @@ impl GSSimBotTable {
             );
             return PackedFloat64Array::new();
         };
+        #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+        self.tell(
+            ints.as_slice()
+                .as_chunks::<ACT_INTS>()
+                .0
+                .iter()
+                .zip(&made)
+                .map(|(i, d)| (i[0] as usize, d.presses.fire_buttons, d.presses.slot)),
+        );
         answer(&made)
     }
 
@@ -296,6 +333,8 @@ impl GSSimBotTable {
             );
             return PackedFloat64Array::new();
         };
+        #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+        self.tell(made.iter().map(|(b, row)| (*row, b.fire_buttons, b.slot)));
         let mut out = Vec::with_capacity(made.len() * 10);
         for (b, _) in &made {
             out.extend([b.yaw, b.pitch, b.buttons as f64, b.fire_buttons as f64]);

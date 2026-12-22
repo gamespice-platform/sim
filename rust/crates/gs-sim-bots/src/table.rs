@@ -167,6 +167,11 @@ impl BotTable {
         self.bots.is_empty()
     }
 
+    /// The bot of row `row`, if there is one.
+    pub fn id(&self, row: usize) -> Option<i64> {
+        self.ids.get(row).copied().filter(|&id| id >= 0)
+    }
+
     /// The rows are `ids` from now on. A bot already here keeps its state; one that is not listed is forgotten; a
     /// negative id is a row with no bot, which never coasts.
     pub fn roster(&mut self, ids: &[i64]) {
