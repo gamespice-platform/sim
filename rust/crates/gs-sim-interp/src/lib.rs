@@ -21,6 +21,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 mod read;
+pub use read::{Shot, Target};
 #[cfg(test)]
 mod tests;
 

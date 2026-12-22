@@ -180,3 +180,122 @@ impl<O: Other, P> Interp<O, P> {
         between(get(samples[i], key), get(samples[j], key), alpha)
     }
 }
+
+/// One firing command's question to [`Interp::view_target`], the same for every target.
+#[derive(Clone, Copy, Debug)]
+pub struct Shot {
+    pub eye: [f32; 3],
+    pub aim: [f32; 3],
+    /// Cosine of the cone a target must stand in; -1.5 or less names every one.
+    pub cone: f64,
+    /// The tick the shot's view is drawn at.
+    pub render: f64,
+    /// Samples past this tick were not on screen yet.
+    pub newest: i64,
+    /// Whether the drawn frame is recent enough to measure an ease from.
+    pub fresh: bool,
+    /// The snapshot pair the command already names for everyone, (-1, -1) for none.
+    pub room: (i64, i64),
+    /// Ticks past a pair's newer sample that still clamp to it.
+    pub slack: f64,
+    /// Ticks the line runs on past the newer sample before it holds there.
+    pub max_ticks: f64,
+    /// Ease units in a metre.
+    pub per_m: f64,
+}
+
+impl Shot {
+    /// `aim.dot((body + Vector3.UP - eye).normalized()) >= cone`; a body at the eye is in.
+    fn sees(&self, body: [f32; 3]) -> bool {
+        if self.cone <= -1.5 {
+            return true;
+        }
+        let to = [
+            body[0] - self.eye[0],
+            body[1] + 1.0 - self.eye[1],
+            body[2] - self.eye[2],
+        ];
+        let sq = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
+        if sq as f64 <= 0.01 {
+            return true;
+        }
+        let l = sq.sqrt();
+        let n = [to[0] / l, to[1] / l, to[2] / l];
+        let dot = self.aim[0] * n[0] + self.aim[1] * n[1] + self.aim[2] * n[2];
+        dot as f64 >= self.cone
+    }
+
+    /// The indices of the two samples drawn between at `render`: the newest two past the newest.
+    fn pair(&self, ticks: &[i64]) -> Option<(usize, usize)> {
+        let n = ticks.iter().rposition(|t| *t <= self.newest)? + 1;
+        if n < 2 || self.render <= ticks[0] as f64 {
+            return None;
+        }
+        if self.render >= ticks[n - 1] as f64 {
+            return Some((n - 2, n - 1));
+        }
+        (0..n - 1)
+            .rev()
+            .find(|i| self.render > ticks[*i] as f64)
+            .map(|i| (i, i + 1))
+    }
+
+    /// How far `drawn` sits off the line from `a` to `b` at `render`, in `per_m` units, rounded.
+    fn ease(&self, drawn: [f32; 3], a: [f32; 3], b: [f32; 3], older: f64, newer: f64) -> [i32; 3] {
+        let at = if self.render <= newer + self.slack {
+            self.render.clamp(older, newer)
+        } else if self.render - newer > self.max_ticks {
+            newer
+        } else {
+            self.render
+        };
+        let t = ((at - older) / (newer - older)) as f32;
+        let m = self.per_m as f32;
+        std::array::from_fn(|i| ((drawn[i] - lerp32(a[i], b[i], t)) * m).round() as i32)
+    }
+}
+
+/// A target a firing command names: its own sample pair, and the ease it was drawn off it by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Target {
+    pub older: i64,
+    pub newer: i64,
+    pub ease: [i32; 3],
+}
+
+impl<O: Other, P> Interp<O, P> {
+    /// What a firing command says of `net_id`, whose body stands at `body`: `None` out of the cone,
+    /// without a pair, or when the room's pair already says it. `drawn` is where the last frame
+    /// put it; one that frame did not draw stands at `feet`.
+    pub fn view_target(
+        &self,
+        net_id: i64,
+        key: Option<u32>,
+        drawn: impl Fn(&P) -> Option<&Values<O>>,
+        body: [f32; 3],
+        feet: [f32; 3],
+        shot: &Shot,
+    ) -> Option<Target> {
+        if !shot.sees(body) {
+            return None;
+        }
+        let track = self.tracks.get(&net_id)?;
+        let samples: Vec<&Shared<O>> = track.samples.iter().collect();
+        let ticks: Vec<i64> = samples.iter().map(|s| s.borrow().tick).collect();
+        let (i, j) = shot.pair(&ticks)?;
+        let (older, newer) = (ticks[i], ticks[j]);
+        let mut ease = [0; 3];
+        if let (true, Some(key)) = (shot.fresh, key)
+            && let (Some(Value::Vec3(a)), Some(Value::Vec3(b))) =
+                (get(samples[i], key), get(samples[j], key))
+        {
+            let at = match drawn(&track.plan).and_then(|last| find(last, key)) {
+                Some(Value::Vec3(v)) => *v,
+                _ => feet,
+            };
+            ease = shot.ease(at, a, b, older as f64, newer as f64);
+        }
+        let own = (older, newer) != shot.room || shot.render >= newer as f64 || ease != [0; 3];
+        own.then_some(Target { older, newer, ease })
+    }
+}

@@ -287,3 +287,81 @@ fn may_stand_near_keeps_every_place_an_entity_can_be() {
     interp.push(1, 30, vec![(YAW, Value::Float(1.0))]);
     assert!(near(&interp, 1));
 }
+
+fn along(x: f32) -> Values<T> {
+    vec![(POS, Value::Vec3([x, 0.0, 0.0]))]
+}
+
+fn shot(render: f64) -> Shot {
+    Shot {
+        eye: [0.0, 1.0, 0.0],
+        aim: [1.0, 0.0, 0.0],
+        cone: 0.9,
+        render,
+        newest: 1 << 62,
+        fresh: true,
+        room: (-1, -1),
+        slack: 0.2,
+        max_ticks: 6.0,
+        per_m: 1000.0,
+    }
+}
+
+#[test]
+fn a_shot_names_a_targets_own_pair_and_its_ease() {
+    type D = Interp<T, Option<Values<T>>>;
+    let mut interp = D::default();
+    for (t, x) in [(10, 5.0), (12, 6.0), (16, 8.0)] {
+        interp.push(1, t, along(x));
+    }
+    let body = [6.0, 0.0, 0.0];
+    let ask = |i: &D, body, feet, shot: &Shot| {
+        i.view_target(1, Some(POS), |plan| plan.as_ref(), body, feet, shot)
+    };
+    let named = |older, newer, ease| Some(Target { older, newer, ease });
+    // Not drawn: it stands at its feet, here on the line at tick 11, then 0.25 m off it.
+    let on = [5.5, 0.0, 0.0];
+    assert_eq!(ask(&interp, body, on, &shot(11.0)), named(10, 12, [0; 3]));
+    let off = [5.75, 0.0, -0.5];
+    assert_eq!(
+        ask(&interp, body, off, &shot(11.0)),
+        named(10, 12, [250, 0, -500])
+    );
+    // A stale frame measures no ease, and the room's pair then says it all.
+    let mut s = shot(11.0);
+    s.fresh = false;
+    s.room = (10, 12);
+    assert_eq!(ask(&interp, body, off, &s), None);
+    // The last draw goes before the feet.
+    *interp.plan_mut(1).unwrap() = Some(along(5.5));
+    s.fresh = true;
+    assert_eq!(ask(&interp, body, off, &s), None);
+    // Past the newest: run on, then held past the cap. Named even when the room has the pair.
+    let mut s = shot(18.0);
+    s.room = (12, 16);
+    *interp.plan_mut(1).unwrap() = Some(along(9.0));
+    assert_eq!(ask(&interp, body, on, &s), named(12, 16, [0; 3]));
+    s.render = 23.0;
+    assert_eq!(ask(&interp, body, on, &s), named(12, 16, [1000, 0, 0]));
+    // Within the slack it clamps to the newer sample.
+    s.render = 16.125;
+    assert_eq!(ask(&interp, body, on, &s), named(12, 16, [1000, 0, 0]));
+    // A sample the frame on screen had not seen does not count.
+    s.newest = 15;
+    assert_eq!(ask(&interp, body, on, &s).map(|t| t.newer), Some(12));
+    // Before the oldest, one sample only, an unknown entity: nothing to name.
+    assert_eq!(ask(&interp, body, on, &shot(10.0)), None);
+    s.newest = 11;
+    assert_eq!(ask(&interp, body, on, &s), None);
+    assert_eq!(
+        interp.view_target(2, Some(POS), |_| None, body, on, &s),
+        None
+    );
+    // Behind the aim: out, unless the cone names every one or the body is at the eye.
+    let behind = [-6.0, 0.0, 0.0];
+    let mut s = shot(11.0);
+    assert_eq!(ask(&interp, behind, on, &s), None);
+    assert!(ask(&interp, [0.0; 3], on, &s).is_some());
+    s.cone = -2.0;
+    assert!(ask(&interp, behind, on, &s).is_some());
+}
