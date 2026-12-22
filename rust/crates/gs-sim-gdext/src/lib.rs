@@ -249,6 +249,8 @@ mod timer;
 mod trace_mirror;
 #[cfg(feature = "unlag")]
 mod unlag;
+#[cfg(feature = "interp")]
+mod view_targets;
 #[cfg(feature = "volumes")]
 mod volumes;
 #[cfg(feature = "weapon")]

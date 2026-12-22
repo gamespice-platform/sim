@@ -316,7 +316,7 @@ fn a_shot_names_a_targets_own_pair_and_its_ease() {
     }
     let body = [6.0, 0.0, 0.0];
     let ask = |i: &D, body, feet, shot: &Shot| {
-        i.view_target(1, Some(POS), |plan| plan.as_ref(), body, feet, shot)
+        i.view_target(1, Some(POS), |plan| plan.as_ref(), body, || feet, shot)
     };
     let named = |older, newer, ease| Some(Target { older, newer, ease });
     // Not drawn: it stands at its feet, here on the line at tick 11, then 0.25 m off it.
@@ -354,7 +354,7 @@ fn a_shot_names_a_targets_own_pair_and_its_ease() {
     s.newest = 11;
     assert_eq!(ask(&interp, body, on, &s), None);
     assert_eq!(
-        interp.view_target(2, Some(POS), |_| None, body, on, &s),
+        interp.view_target(2, Some(POS), |_| None, body, || on, &s),
         None
     );
     // Behind the aim: out, unless the cone names every one or the body is at the eye.

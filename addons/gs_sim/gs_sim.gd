@@ -67,6 +67,7 @@ const MODULES := {
 	&"drop_rays": &"GSSimDropRays",
 	&"drop_clock": &"GSSimDropClock",
 	&"flights": &"GSSimFlights",
+	&"view_roster": &"GSSimViewRoster",
 	&"drop_rows": &"GSSimDropRows",
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",

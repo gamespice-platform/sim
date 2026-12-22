@@ -266,14 +266,14 @@ pub struct Target {
 impl<O: Other, P> Interp<O, P> {
     /// What a firing command says of `net_id`, whose body stands at `body`: `None` out of the cone,
     /// without a pair, or when the room's pair already says it. `drawn` is where the last frame
-    /// put it; one that frame did not draw stands at `feet`.
+    /// put it; one that frame did not draw stands at `feet`, asked only then.
     pub fn view_target(
         &self,
         net_id: i64,
         key: Option<u32>,
         drawn: impl Fn(&P) -> Option<&Values<O>>,
         body: [f32; 3],
-        feet: [f32; 3],
+        feet: impl FnOnce() -> [f32; 3],
         shot: &Shot,
     ) -> Option<Target> {
         if !shot.sees(body) {
@@ -291,7 +291,7 @@ impl<O: Other, P> Interp<O, P> {
         {
             let at = match drawn(&track.plan).and_then(|last| find(last, key)) {
                 Some(Value::Vec3(v)) => *v,
-                _ => feet,
+                _ => feet(),
             };
             ease = shot.ease(at, a, b, older as f64, newer as f64);
         }

@@ -4,12 +4,12 @@
 use std::collections::HashMap;
 
 use godot::prelude::*;
-use gs_sim_interp::{Config, Counts, Interp, Other, Shot, Value, Values};
+use gs_sim_interp::{Config, Counts, Interp, Other, Value, Values};
 
 /// A value the crate leaves opaque. A quaternion slerps and a colour lerps in the engine itself,
 /// so they match the script's to the bit; everything else switches at the midpoint.
 #[derive(Clone)]
-struct Var(Variant);
+pub(crate) struct Var(Variant);
 
 /// Same type and same value, as the script's `==` compares a drawn dictionary.
 impl PartialEq for Var {
@@ -46,12 +46,12 @@ struct Part {
 }
 
 #[derive(Default)]
-struct Plan {
+pub(crate) struct Plan {
     parts: Vec<Part>,
     /// The last draw `apply_all` wrote, in `frame`: what the settled skip compares with and
     /// `drawn_at` answers from.
-    last: Option<Values<Var>>,
-    frame: u64,
+    pub(crate) last: Option<Values<Var>>,
+    pub(crate) frame: u64,
     /// A push came since that draw: its snapshot hooks may have overwritten what was written, and
     /// the behaviours are looked at again.
     stale: bool,
@@ -60,8 +60,8 @@ struct Plan {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimInterpolator {
-    interp: Interp<Var, Plan>,
-    keys: HashMap<StringName, u32>,
+    pub(crate) interp: Interp<Var, Plan>,
+    pub(crate) keys: HashMap<StringName, u32>,
     names: Vec<StringName>,
     /// Script instance id -> whether it overrides `_net_write_property`.
     hooks: HashMap<i64, bool>,
@@ -70,7 +70,7 @@ pub struct GSSimInterpolator {
     /// `set_lean`: `apply_all` trusts an entity's write plan between pushes and keeps every draw.
     lean: bool,
     /// `apply_all` calls so far, while `settle` or `lean` is on.
-    frame: u64,
+    pub(crate) frame: u64,
     settled: i64,
     /// Behaviour instance id -> the copy that replaces its `_net_interpolated` (`bind_mirror`).
     mirrors: HashMap<InstanceId, Mirror>,
@@ -567,85 +567,6 @@ impl GSSimInterpolator {
             .filter(|(_, id)| near(**id))
             .map(|(i, _)| i as i32)
             .collect()
-    }
-
-    /// A firing command's own targets (Fatal Contact's `_view_targets`), in `net_ids` order: an
-    /// array `[id, tick - older, newer - older]` for each entity in the cone whose drawn sample
-    /// pair the command's shared one does not already say, with the ease `x, y, z` appended when
-    /// the last draw sat off its line. `bodies` is where each stands and `feet` where its state
-    /// says it does, for one the last frame did not draw. `shot` is ten numbers: the command's
-    /// tick, the cone's cosine, the render tick, the newest sample tick on screen, whether that
-    /// frame is fresh (1 or 0), the shared pair's older and newer tick (-1 for none), the clamp
-    /// slack and the extrapolation cap in ticks, and ease units per metre. Needs `set_lean`.
-    #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn view_targets(
-        &self,
-        net_ids: PackedInt64Array,
-        bodies: PackedVector3Array,
-        feet: PackedVector3Array,
-        property: StringName,
-        eye: Vector3,
-        aim: Vector3,
-        shot: PackedFloat64Array,
-    ) -> VarArray {
-        crate::calls::hit("GSSimInterpolator.view_targets");
-        let mut out = VarArray::new();
-        let &[
-            tick,
-            cone,
-            render,
-            newest,
-            fresh,
-            room_a,
-            room_b,
-            slack,
-            max_ticks,
-            per_m,
-        ] = shot.as_slice()
-        else {
-            godot_error!("GSSimInterpolator.view_targets: shot must be ten numbers");
-            return out;
-        };
-        let tick = tick as i64;
-        let shot = Shot {
-            eye: [eye.x, eye.y, eye.z],
-            aim: [aim.x, aim.y, aim.z],
-            cone,
-            render,
-            newest: newest as i64,
-            fresh: fresh != 0.0,
-            room: (room_a as i64, room_b as i64),
-            slack,
-            max_ticks,
-            per_m,
-        };
-        let key = self.keys.get(&property).copied();
-        let frame = self.frame;
-        let rows = net_ids.as_slice().iter().zip(bodies.as_slice());
-        for ((&id, body), feet) in rows.zip(feet.as_slice()) {
-            let body = [body.x, body.y, body.z];
-            let feet = [feet.x, feet.y, feet.z];
-            let target = self.interp.view_target(
-                id,
-                key,
-                |plan| plan.last.as_ref().filter(|_| plan.frame == frame),
-                body,
-                feet,
-                &shot,
-            );
-            let Some(t) = target else {
-                continue;
-            };
-            let mut entry = varray![id, tick - t.older, t.newer - t.older];
-            if t.ease != [0; 3] {
-                for e in t.ease {
-                    entry.push(&(e as i64).to_variant());
-                }
-            }
-            out.push(&entry.to_variant());
-        }
-        out
     }
 
     /// On by default: a bound mirror skips `node.global_position = position` when the node's
