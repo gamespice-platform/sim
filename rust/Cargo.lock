@@ -215,6 +215,7 @@ dependencies = [
  "gs-sim-hold",
  "gs-sim-interest",
  "gs-sim-interp",
+ "gs-sim-match",
  "gs-sim-math",
  "gs-sim-motor",
  "gs-sim-navbuild",
@@ -268,6 +269,10 @@ version = "0.1.0"
 
 [[package]]
 name = "gs-sim-interp"
+version = "0.1.0"
+
+[[package]]
+name = "gs-sim-match"
 version = "0.1.0"
 
 [[package]]

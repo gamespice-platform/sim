@@ -75,6 +75,10 @@ pub struct GSSimWorld {
     /// Weapon events of calls between two ticks, told with the next [method turns].
     asides: Vec<(usize, Event)>,
     pub(crate) tick: i64,
+    #[cfg(feature = "objective")]
+    pub(crate) objectives: Option<Gd<crate::objective::GSSimObjectives>>,
+    #[cfg(feature = "objective")]
+    pub(crate) participants: Vec<crate::world_objectives::Participant>,
 }
 
 #[godot_api]
@@ -89,6 +93,10 @@ impl IRefCounted for GSSimWorld {
             state: None,
             asides: Vec::new(),
             tick: -1,
+            #[cfg(feature = "objective")]
+            objectives: None,
+            #[cfg(feature = "objective")]
+            participants: Vec::new(),
         }
     }
 }

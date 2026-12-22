@@ -136,6 +136,8 @@ mod killview_batch;
 mod living;
 #[cfg(feature = "pvs")]
 mod map_vis;
+#[cfg(feature = "match_state")]
+mod match_state;
 #[cfg(feature = "present")]
 mod mesh_cut;
 #[cfg(feature = "motor")]
@@ -362,6 +364,8 @@ mod world;
 mod world_awake;
 #[cfg(feature = "world_hold")]
 mod world_hold;
+#[cfg(all(feature = "world", feature = "objective"))]
+mod world_objectives;
 #[cfg(feature = "world")]
 mod world_read;
 #[cfg(feature = "world_hold")]

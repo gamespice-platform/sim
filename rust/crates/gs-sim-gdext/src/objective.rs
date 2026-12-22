@@ -149,12 +149,12 @@ pub struct GSSimObjectives {
     /// The keys seen, a key's number being its place.
     keys: Vec<String>,
     numbers: std::collections::HashMap<String, i64>,
-    people: Vec<Person>,
+    pub(crate) people: Vec<Person>,
     events: Vec<Event>,
 }
 
 impl GSSimObjectives {
-    fn number(&mut self, key: &str) -> i64 {
+    pub(crate) fn number(&mut self, key: &str) -> i64 {
         if let Some(&n) = self.numbers.get(key) {
             return n;
         }
@@ -185,6 +185,13 @@ impl GSSimObjectives {
 
 fn place(i: i64) -> usize {
     usize::try_from(i).unwrap_or(usize::MAX)
+}
+
+impl GSSimObjectives {
+    pub(crate) fn run(&mut self, tick: i64) {
+        self.set
+            .advance(tick, People(&self.people), &mut self.events);
+    }
 }
 
 #[godot_api]
@@ -297,8 +304,7 @@ impl GSSimObjectives {
     #[func]
     fn advance(&mut self, tick: i64) {
         crate::calls::hit("GSSimObjectives.advance");
-        self.set
-            .advance(tick, People(&self.people), &mut self.events);
+        self.run(tick);
     }
 
     /// One objective's tick, for a host that acts on events between objectives; then [method finish_advance].
