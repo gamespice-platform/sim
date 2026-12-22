@@ -26,6 +26,8 @@ static func run(check: Callable) -> void:
 	rows = shots.call(&"walk", 0, origin, Vector3.FORWARD, 100.0, PackedInt32Array([0]))
 	check.call(rows.size() == stride and rows[0] == 1.0 and is_equal_approx(rows[4], -100.0), "a skipped set is not hit: an impact at full range", str(rows))
 
+	_live(check, shots, stride, origin)
+
 	shots.call(&"set_world", _slab)
 	shots.call(&"clear_pen")
 	rows = shots.call(&"walk", 0, origin, Vector3.FORWARD, 100.0, PackedInt32Array())
@@ -37,6 +39,40 @@ static func run(check: Callable) -> void:
 	var passed := rows.size() == 3 * stride and rows[0] == 3.0 and is_equal_approx(rows[7], -5.2) and is_equal_approx(rows[15], 0.2)
 	var body := rows.size() == 3 * stride and rows[stride] == 2.0 and rows[stride + 12] == 1.0 and rows[stride + 13] == 1.0 and rows[2 * stride] == 1.0
 	check.call(passed and body, "a penetrating round passes the 0.2 m wall (exit from the reverse ray), then hits the box after one wall, and stops there", str(rows))
+
+
+## The same set posed from live nodes: moved and switched off without another word to the class.
+static func _live(check: Callable, shots: Object, stride: int, origin: Vector3) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var root := Node3D.new()
+	var set_node := LiveSet.new()
+	root.add_child(set_node)
+	tree.root.add_child(root)
+	root.global_position = Vector3(0.0, 1.0, -20.0)
+	check.call(not bool(shots.call(&"pose_live")), "GSSimShots poses nothing live before it has nodes")
+	check.call(not bool(shots.call(&"set_nodes", [], [], PackedByteArray())), "and refuses nodes that do not match its sets")
+	check.call(bool(shots.call(&"set_nodes", [root], [set_node], PackedByteArray([0]))) and bool(shots.call(&"pose_live")), "it takes one root and one set, and poses them")
+	var rows: PackedFloat64Array = shots.call(&"walk", 0, origin, Vector3.FORWARD, 100.0, PackedInt32Array())
+	check.call(rows.size() == 2 * stride and is_equal_approx(rows[10], 19.5), "a shot meets the box where its root stands", str(rows))
+	var near: PackedInt32Array = shots.call(&"sets_near", Vector3(0.0, 1.0, -18.5))
+	var far: PackedInt32Array = shots.call(&"sets_near", origin)
+	check.call(near == PackedInt32Array([0]) and far.is_empty(), "sets_near names the set whose bounds hold a point", "%s %s" % [near, far])
+	set_node.enabled = false
+	shots.call(&"pose_live")
+	rows = shots.call(&"walk", 0, origin, Vector3.FORWARD, 100.0, PackedInt32Array())
+	check.call(rows.size() == stride, "a set switched off is not hit", str(rows))
+	var nobody: PackedFloat64Array = shots.call(&"nearest_to_line", origin, Vector3.FORWARD, Vector3.UP, 1)
+	check.call(nobody.is_empty(), "nearest_to_line answers for players only", str(nobody))
+	root.free()
+	check.call(bool(shots.call(&"pose_live")), "a freed root is posed as gone")
+	rows = shots.call(&"walk", 0, origin, Vector3.FORWARD, 100.0, PackedInt32Array())
+	check.call(rows.size() == stride, "and is not hit", str(rows))
+	var ident := PackedFloat64Array([1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, -10.0, -1.0])
+	shots.call(&"set_poses", ident)
+
+
+class LiveSet extends Node3D:
+	var enabled := true
 
 
 ## A 0.2 m wall from z = -5 to -5.2 as GSSimShots' world ray: `[distance, point, normal, material 4, resistance 1,

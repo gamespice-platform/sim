@@ -58,6 +58,7 @@ fn body(entity: i64, z: f32) -> HitSet {
         centre: [0.0, 0.9, z],
         radius: 1.6,
         boxes: vec![head, torso],
+        pending: false,
     }
 }
 
@@ -84,9 +85,10 @@ fn run(world: &mut Slabs, sets: &[HitSet], p: Option<&Pen>, origin: V3, dir: V3)
         .map(|s| vec![BoxInfo { group: 1 }; s.boxes.len()])
         .collect();
     let mut skip = vec![false; sets.len()];
+    let mut sets = sets.to_vec();
     let mut out = Vec::new();
     walk(
-        world, sets, &info, &mut skip, p, origin, dir, 100.0, &mut out,
+        world, &mut sets, &info, &mut skip, p, origin, dir, 100.0, &mut out,
     );
     out
 }
@@ -254,7 +256,7 @@ fn a_one_sided_sheet_uses_its_listed_thickness() {
     let mut skip = Vec::new();
     walk(
         &mut Sheet,
-        &[],
+        &mut [],
         &[],
         &mut skip,
         Some(&p),
@@ -329,13 +331,13 @@ fn the_world_entity_stops_the_pellet() {
 
 #[test]
 fn excluded_sets_are_not_hit() {
-    let sets = [body(7, -10.0)];
+    let mut sets = [body(7, -10.0)];
     let info = vec![vec![BoxInfo::default(); 2]];
     let mut skip = vec![true];
     let mut out = Vec::new();
     walk(
         &mut Slabs { walls: vec![] },
-        &sets,
+        &mut sets,
         &info,
         &mut skip,
         None,
@@ -416,4 +418,84 @@ fn event_rows_have_the_fixed_stride() {
     assert_eq!(rows.len(), 2 * EVENT_STRIDE);
     assert_eq!(&rows[..5], &[EV_IMPACT, 2.0, 1.0, 2.0, 3.0]);
     assert_eq!(rows[EVENT_STRIDE], EV_SCRIPT);
+}
+
+/// Fills pending sets from a finished copy and counts how many it was asked for.
+struct Lazy {
+    walls: Slabs,
+    full: Vec<HitSet>,
+    asked: Vec<usize>,
+}
+
+impl WorldTrace for Lazy {
+    fn ray(&mut self, from: V3, dir: V3, max: f64) -> Option<WorldHit> {
+        self.walls.ray(from, dir, max)
+    }
+
+    fn resolve(&mut self, index: usize, set: &mut HitSet) {
+        self.asked.push(index);
+        set.enabled = self.full[index].enabled;
+        set.boxes.clone_from(&self.full[index].boxes);
+    }
+}
+
+#[test]
+fn a_pending_set_is_filled_once_and_only_when_a_ray_meets_its_bounds() {
+    let mut full = vec![
+        body(7, -10.0),
+        body(8, -20.0),
+        body(9, -15.0),
+        body(10, 30.0),
+    ];
+    full[2].enabled = false;
+    let mut sets: Vec<HitSet> = full
+        .iter()
+        .map(|s| HitSet {
+            enabled: false,
+            boxes: Vec::new(),
+            pending: true,
+            ..s.clone()
+        })
+        .collect();
+    let info = vec![vec![BoxInfo::default(); 2]; 4];
+    let p = Pen {
+        players: true,
+        ..pen()
+    };
+    let origin = [0.0, 1.1, 0.0];
+    let mut world = Lazy {
+        walls: Slabs { walls: vec![] },
+        full: full.clone(),
+        asked: Vec::new(),
+    };
+    let mut out = Vec::new();
+    let mut skip = vec![false; 4];
+    walk(
+        &mut world,
+        &mut sets,
+        &info,
+        &mut skip,
+        Some(&p),
+        origin,
+        AHEAD,
+        100.0,
+        &mut out,
+    );
+    let mut want = Vec::new();
+    let mut skip = vec![false; 4];
+    walk(
+        &mut Slabs { walls: vec![] },
+        &mut full,
+        &info,
+        &mut skip,
+        Some(&p),
+        origin,
+        AHEAD,
+        100.0,
+        &mut want,
+    );
+    assert_eq!(out, want);
+    world.asked.sort_unstable();
+    // Set 3 is behind the shooter: never filled.
+    assert_eq!(world.asked, vec![0, 1, 2]);
 }

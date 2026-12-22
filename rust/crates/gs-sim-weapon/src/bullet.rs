@@ -344,6 +344,9 @@ pub struct HitSet {
     pub centre: V3,
     pub radius: f64,
     pub boxes: Vec<Hitbox>,
+    /// `enabled` and `boxes` are not filled in yet: [`WorldTrace::resolve`] does it for the first ray
+    /// that meets the bounds, so a set no ray comes near costs its centre only.
+    pub pending: bool,
 }
 
 /// `GSHitboxSet._ray_hits_bounds` (and `GSTrace.ray`'s inline copy of it).
@@ -382,6 +385,9 @@ pub struct WorldHit {
 /// The world ray seam: physics today, a collision model later.
 pub trait WorldTrace {
     fn ray(&mut self, from: V3, dir: V3, max: f64) -> Option<WorldHit>;
+
+    /// Fills in the `pending` set at `index` (`enabled` and `boxes`).
+    fn resolve(&mut self, _index: usize, _set: &mut HitSet) {}
 }
 
 /// What a ray found: the world, or set `set`'s box `index`.
@@ -446,7 +452,7 @@ fn set_ray(set: &HitSet, from: V3, dir: V3, limit: f64) -> Option<(usize, f64, V
 /// back toward the muzzle for a wall the forward ray started inside.
 pub fn trace_ray(
     world: &mut dyn WorldTrace,
-    sets: &[HitSet],
+    sets: &mut [HitSet],
     skip: &[bool],
     from: V3,
     dir: V3,
@@ -458,9 +464,16 @@ pub fn trace_ray(
         hit,
         inside_start: false,
     });
-    for (i, set) in sets.iter().enumerate() {
+    for (i, set) in sets.iter_mut().enumerate() {
         if skip.get(i).copied().unwrap_or(false) {
             continue;
+        }
+        if set.pending {
+            if !hits_bounds(set, from, dir, limit) {
+                continue;
+            }
+            world.resolve(i, set);
+            set.pending = false;
         }
         let Some((index, d, p, n)) = set_ray(set, from, dir, limit) else {
             continue;
@@ -604,7 +617,7 @@ pub enum Event {
 #[allow(clippy::too_many_arguments)]
 pub fn walk(
     world: &mut dyn WorldTrace,
-    sets: &[HitSet],
+    sets: &mut [HitSet],
     info: &[Vec<BoxInfo>],
     skip: &mut Vec<bool>,
     pen: Option<&Pen>,
