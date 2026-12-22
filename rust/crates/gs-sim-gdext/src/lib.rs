@@ -92,6 +92,8 @@ mod figure_mind;
 #[cfg(feature = "figure")]
 mod figure_overlay;
 #[cfg(feature = "figure")]
+mod figure_rig;
+#[cfg(feature = "figure")]
 mod figure_steps;
 #[cfg(feature = "figure")]
 mod figure_ticks;

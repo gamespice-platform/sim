@@ -18,11 +18,11 @@ use crate::figure::{Skel, parents_of, quats, v3};
 /// and seat weights and the bits below.
 pub(crate) const VALUES: usize = 13;
 /// The target is the grip.
-const AT_GRIP: i64 = 1;
+pub(crate) const AT_GRIP: i64 = 1;
 /// No reach without a finite grip.
-const REACH_ON_GRIP: i64 = 2;
+pub(crate) const REACH_ON_GRIP: i64 = 2;
 /// No seat without a finite grip.
-const SEAT_ON_GRIP: i64 = 4;
+pub(crate) const SEAT_ON_GRIP: i64 = 4;
 /// The carry drew the arm this tick.
 pub(crate) const HELD: i64 = 8;
 

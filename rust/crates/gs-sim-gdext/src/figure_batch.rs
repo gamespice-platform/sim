@@ -4,7 +4,8 @@
 //! queues that call's arguments here, and makes the whole queue one call: [method mind] for what each
 //! figure decides first (`GSSimFigureMind.step`), [method restore] for the
 //! `GSSimLegs.restore_with` calls, [method upper] for the `GSSimFigurePose.upper` calls,
-//! [method hold] for the support hands and finger eases after them and
+//! [method hold] for the support hands and finger eases after them ([method rigs] is both, for figures
+//! that own a `GSSimFigureRig`) and
 //! [method lower] for the `GSSimLegs.lower` calls. Each runs the same functions the single calls run,
 //! one figure after another on this thread (a `Gd` cannot cross threads and the web build has none),
 //! so the pose is the same; what it saves is the engine's dispatch of one call per figure.
@@ -16,6 +17,7 @@ use godot::prelude::*;
 use crate::carry_state::GSSimCarryState;
 use crate::figure::{GSSimFigurePose, GSSimLegs, GSSimTurnLimit};
 use crate::figure_mind::{GSSimFigureMind, OUT_STRIDE};
+use crate::figure_rig::{GSSimFigureRig, OUT, ROW};
 use crate::finger_ease::GSSimFingerEase;
 use crate::support_hand::{GSSimSupportHand, HELD, VALUES};
 
@@ -40,6 +42,8 @@ const BITS: usize = 1;
 /// Entries per figure in [method GSSimFigureBatch.hold]: the support hand, the finger ease, the
 /// skeleton, the clip, the arm's bones and the bones above it.
 const HOLD_STRIDE: usize = 6;
+/// Entries per figure in [method GSSimFigureBatch.rigs]: its rig and its skeleton-to-figure transform.
+const RIG_STRIDE: usize = 2;
 
 fn obj<T: GodotClass>(v: Option<&Variant>) -> Option<Gd<T>> {
     v.and_then(|v| v.try_to::<Gd<T>>().ok())
@@ -233,6 +237,29 @@ impl GSSimFigureBatch {
             });
         }
         out
+    }
+
+    /// [method upper] and [method hold] at once for figures with a `GSSimFigureRig`: [param calls] is
+    /// each one's rig and its skeleton-to-figure transform, [param rows] its `GSSimFigureRig.ROW`
+    /// doubles. Returns `GSSimFigureRig.OUT` doubles a figure: the grip, the bits (1 the ease turned
+    /// the gun arm, 2 the support hand was aimed) and the wrap's weight.
+    #[func]
+    fn rigs(&self, calls: VarArray, rows: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFigureBatch.rigs");
+        let c: Vec<Variant> = calls.iter_shared().collect();
+        let mut out: Vec<f64> = Vec::new();
+        for (f, row) in c
+            .as_chunks::<RIG_STRIDE>()
+            .0
+            .iter()
+            .zip(rows.as_slice().as_chunks::<ROW>().0)
+        {
+            out.extend(match obj::<GSSimFigureRig>(f.first()) {
+                Some(mut rig) => rig.bind_mut().run(val(f.get(1)), row),
+                None => [0.0; OUT],
+            });
+        }
+        PackedFloat64Array::from(out)
     }
 
     /// `GSSimLegs.lower` for each figure in [param calls], ten entries a figure (the legs object, then
