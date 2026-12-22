@@ -8,7 +8,7 @@ use godot::prelude::*;
 use gs_sim_brain::aim::View;
 use gs_sim_brain::fight::{FirstShot, set_move};
 use gs_sim_brain::memory::{Seen, event};
-use gs_sim_brain::num::{Vec2, Vec3};
+use gs_sim_brain::num::{Vec2, Vec3, scale3};
 use gs_sim_brain::recall::{Kind, choose, did};
 use gs_sim_brain::tricks::{Input, packed};
 use gs_sim_brain::{FightIn, Strafe};
@@ -33,6 +33,7 @@ mod flag {
     pub const RIDING: i64 = 512;
     /// Walks ask `set_ways`' world for routes and rides.
     pub const WAYS: i64 = 1024;
+    pub const FETCH: i64 = 2048;
 }
 
 /// What is left for the script ([`GSSimBotMind::think_act`]'s first value).
@@ -56,6 +57,7 @@ mod press {
     pub const JUMP: i64 = 4;
     pub const WALK: i64 = 8;
     pub const THROW: i64 = 32;
+    pub const USE: i64 = 64;
 }
 
 /// The states the answer names, by number; the goal's own kind goes by 0, as roaming does.
@@ -68,6 +70,7 @@ mod state {
     pub const RUSH: i64 = 8;
     pub const SEARCH: i64 = 9;
     pub const LISTEN: i64 = 10;
+    pub const PICKUP: i64 = 11;
 }
 
 /// The tricks' scenes, `GSBotTricks._SCENES`' codes.
@@ -85,6 +88,8 @@ mod happened {
     /// Somebody seen, lost or heard: no picking up now.
     pub const BUSY: i64 = 2;
     pub const DID: i64 = 2;
+    /// The floor was looked over: the script need not.
+    pub const LOOKED: i64 = 256;
 }
 
 /// `calm_row`'s first values the script or this step reads.
@@ -94,6 +99,7 @@ mod calm {
     pub const WALK: f64 = 3.0;
     pub const RECALLED: f64 = 5.0;
     pub const ROAMED: f64 = 6.0;
+    pub const FETCHED: f64 = 7.0;
 }
 
 /// What the mind keeps of its body between thinks.
@@ -210,6 +216,7 @@ impl GSSimBotMind {
     /// `GSBotBrain._fight`, on the way to a goal or not, then `GSBotStyle.after_fight`.
     fn body_fight(&mut self, q: &Asked, act: &mut Act) {
         act.events |= happened::BUSY;
+        self.errand.plan.cancel();
         let b = self.body;
         let i = FightIn {
             eye: v3(q.eye),
@@ -311,10 +318,11 @@ impl GSSimBotMind {
     fn body_calm(&mut self, q: &Asked, act: &mut Act) {
         if choose(&self.memory, q.now, self.calm.memory) != Kind::Roam {
             act.events |= happened::BUSY;
+            self.errand.plan.cancel();
         }
         let (peeking, chasing) = (self.memory.peeking, self.memory.chase_sound);
         let r = self.calm_row(
-            q.flags & (flag::STYLE | flag::TETHERED | 2),
+            q.flags & (flag::STYLE | flag::TETHERED | flag::FETCH | 2),
             q.mode,
             q.eye,
             q.here,
@@ -357,6 +365,29 @@ impl GSSimBotMind {
                     act.stage = stage::LISTEN_WALK;
                     act.at = three(to);
                 }
+            }
+        } else if r[0] == calm::FETCHED {
+            let to = Vec3::new(r[4] as f32, r[5] as f32, r[6] as f32);
+            act.state = state::PICKUP;
+            let up = scale3(Vec3::new(0.0, 1.0, 0.0), 0.2);
+            let [prediction, smooth, rate] = self.calm.turn;
+            self.aim.look(
+                &mut act.view,
+                v3(q.eye),
+                to + up,
+                q.dt,
+                prediction,
+                smooth,
+                rate,
+            );
+            if r[7] > 0.0 {
+                act.press(press::USE, true);
+            } else if let Some((dir, passed)) = self.step_to(v3(q.here), to) {
+                act.legs = set_move(act.view.yaw, dir);
+                act.passed = passed as f64;
+            } else {
+                act.stage = stage::LISTEN_WALK;
+                act.at = three(to);
             }
         } else if r[0] == calm::ROAMED {
             act.view = View {
@@ -528,7 +559,8 @@ impl GSSimBotMind {
     /// 1, 2 and 4 (in a fight 1 lets the style have its say after it), 8 somebody is in sight,
     /// 16 it is on urgent business at `to`, 32 it presses on to `to`, 64 grounded, 128 wall
     /// running, 256 its air jump is ready, 512 a ride moves its legs (no unstick), 1024 its walks
-    /// ask [`Self::set_ways`]' world, so 4 and 5 below never come up. `a`, `b`, `c`:
+    /// ask [`Self::set_ways`]' world, so 4 and 5 below never come up, 2048 it looks
+    /// over [`Self::floor_load`]'s floor before roaming ([`Self::set_fetch`]). `a`, `b`, `c`:
     /// in a fight the point aimed at, the target's velocity and its position; else
     /// [`Self::roam`]'s `face` and how the target last seen moved. `io`: yaw, pitch, the brain
     /// stream's counter, the style's, now, dt, projectile speed, health, magazine.
@@ -540,7 +572,8 @@ impl GSSimBotMind {
     /// script's too), 1 2 yaw and pitch, 3 4 the move, 5 the buttons (`GSBotIntentTable`'s bits),
     /// 6 the state by number, 7 the brain's counter, 8 9 10 the style's counter, phase and phases
     /// begun, 11 corners passed, 12 what happened (1 the first shot, 2 no picking up now,
-    /// `recall::did` from 4 on, 64 a new route and 128 a ride as [`Self::walk_to`] tells them), 13 `unstick_step`'s answer, 14 `tricks_step`'s counts, 15 what
+    /// `recall::did` from 4 on, 64 a new route and 128 a ride as [`Self::walk_to`] tells them, 256
+    /// the floor was looked over), 13 `unstick_step`'s answer, 14 `tricks_step`'s counts, 15 what
     /// the calm or styled part chose, 16 the scene by number, 17 18 19 the point, 20 to 23 the
     /// look and its point, 24 25 the sidestep, 26 27 when the first shot went and how far off.
     /// Empty for a short `io`, with nothing changed.
@@ -609,6 +642,7 @@ impl GSSimBotMind {
             look: [0.0; 4],
             sidestep: Vec2::ZERO,
         };
+        self.errand.looked = false;
         self.ways_open(flags & flag::WAYS != 0, flags & flag::RIDING != 0, now);
         if flags & flag::SEEN != 0 {
             self.body_fight(&q, &mut act);
@@ -621,6 +655,9 @@ impl GSSimBotMind {
             (0, 0)
         };
         act.events |= self.ways_close();
+        if self.errand.looked {
+            act.events |= happened::LOOKED;
+        }
         let row: [f64; ROW_LEN] = [
             act.stage,
             act.view.yaw,

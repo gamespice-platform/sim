@@ -12,6 +12,7 @@ mod code {
     pub const ROAM: f64 = 0.0;
     pub const RECALLED: f64 = 5.0;
     pub const ROAMED: f64 = 6.0;
+    pub const FETCHED: f64 = 7.0;
 }
 
 /// [`GSSimBotMind::act_calm`]'s flags.
@@ -19,13 +20,15 @@ mod flag {
     pub const STYLE: i64 = 1;
     pub const FREE: i64 = 2;
     pub const TETHERED: i64 = 4;
+    /// `think_act`'s: look over the weapons on the floor before roaming.
+    pub const FETCH: i64 = 2048;
 }
 
 /// The profile values a calm bot acts with ([`GSSimBotMind::set_calm`]).
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Calm {
     pub(crate) memory: f64,
-    turn: [f64; 3],
+    pub(crate) turn: [f64; 3],
     glance: f64,
 }
 
@@ -76,7 +79,7 @@ impl GSSimBotMind {
         crate::calls::hit("GSSimBotMind.act_calm");
         let view = View { yaw, pitch };
         let row = self.calm_row(
-            flags,
+            flags & !flag::FETCH,
             mode,
             eye,
             here,
@@ -94,7 +97,8 @@ impl GSSimBotMind {
 }
 
 impl GSSimBotMind {
-    /// [`Self::act_calm`]'s work and answer.
+    /// [`Self::act_calm`]'s work and answer; with [`flag::FETCH`] also 7, a weapon to fetch: its
+    /// place from 4 on, then whether to hold use there.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn calm_row(
         &mut self,
@@ -132,6 +136,14 @@ impl GSSimBotMind {
                 a[4..13].copy_from_slice(&row);
                 return a;
             }
+        }
+        if flags & flag::FETCH != 0
+            && let Some(f) = self.fetch(eye, here, now)
+        {
+            a[0] = code::FETCHED;
+            a[4..7].copy_from_slice(&[f.at.x as f64, f.at.y as f64, f.at.z as f64]);
+            a[7] = if f.press { 1.0 } else { 0.0 };
+            return a;
         }
         if let Some(row) = self.roam_row(
             mode, eye, here, to, face, view, now, dt, glance, counter, turn,

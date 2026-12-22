@@ -115,6 +115,8 @@ pub struct GSSimBotMind {
     pub(crate) fighting: crate::brain_fight::Fighting,
     /// The ladder ride under way ([`Self::climb_step`]).
     pub(crate) climb: gs_sim_brain::climb::Climb,
+    /// The weapon it fetches ([`Self::set_fetch`]).
+    pub(crate) errand: crate::brain_fetch::Errand,
     /// The world its walks ask, and what they did ([`Self::set_ways`]).
     pub(crate) ways: crate::brain_walk::Ways,
     /// Reaction, first shot, strafe and rolls ([`Self::think_act`]).
@@ -271,6 +273,7 @@ impl IRefCounted for GSSimBotMind {
             calm: Default::default(),
             fighting: Default::default(),
             climb: Default::default(),
+            errand: Default::default(),
             ways: Default::default(),
             body: Default::default(),
         }

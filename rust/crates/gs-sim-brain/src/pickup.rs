@@ -2,7 +2,7 @@
 //! arithmetic in its order and precision (positions `f32`, the drop's numbers `f64`), and sight asked
 //! for the same drops in the same order, so the native choice is the script's to the bit.
 
-use crate::num::{Vec3, scale3};
+use crate::num::{Vec2, Vec3, scale3};
 
 /// GSBotPickup.MIN_GAIN: least gain worth a walk.
 pub const MIN_GAIN: f64 = 0.1;
@@ -108,6 +108,162 @@ pub fn choose(
     best
 }
 
+/// GSBotPickup.STALE: a plan not stepped for this long is dropped.
+pub const STALE: f64 = 0.5;
+/// GSBotPickup.GIVE_UP: seconds a bot spends on one weapon.
+pub const GIVE_UP: f64 = 12.0;
+/// GSBotPickup.RETRY: seconds a weapon given up on is left alone.
+pub const RETRY: f64 = 20.0;
+/// GSBotPickup.REACH: how near the use key is pressed, metres.
+pub const REACH: f64 = 1.1;
+
+/// The weapons lying about: the drop table's columns.
+#[derive(Clone, Copy, Debug)]
+pub struct Floor<'a> {
+    pub ids: &'a [i64],
+    pub at: &'a [Vec3],
+    pub rows: &'a [f64],
+}
+
+/// What a plan is judged by: the profile's values and the pickup's hold time.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Rules {
+    /// `p.pickup_weapons >= 0.5`.
+    pub on: bool,
+    /// `p.through_walls >= 0.5`.
+    pub through: bool,
+    pub replan_every: f64,
+    pub range: f64,
+    pub reaction: f64,
+    pub hold_time: f64,
+}
+
+/// Where to walk, and whether to hold use there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fetch {
+    pub at: Vec3,
+    pub press: bool,
+}
+
+/// GSBotPickup's state between thinks.
+#[derive(Clone, Debug)]
+pub struct Plan {
+    /// The weapon being fetched, -1 none.
+    pub goal: i64,
+    pub noticed_at: f64,
+    /// When use went down, negative while it has not.
+    pub pressed_at: f64,
+    pub last: f64,
+    pub look_next: f64,
+    /// The weapons left alone and until when.
+    pub skip_ids: Vec<i64>,
+    pub skip_until: Vec<f64>,
+}
+
+impl Default for Plan {
+    fn default() -> Self {
+        Self {
+            goal: -1,
+            noticed_at: 0.0,
+            pressed_at: -1.0,
+            last: f64::NEG_INFINITY,
+            look_next: f64::NEG_INFINITY,
+            skip_ids: Vec::new(),
+            skip_until: Vec::new(),
+        }
+    }
+}
+
+impl Plan {
+    /// `GSBotPickup.cancel`.
+    pub fn cancel(&mut self) {
+        self.goal = -1;
+        self.pressed_at = -1.0;
+    }
+
+    /// `GSBotPickup._drop`.
+    fn drop_goal(&mut self, now: f64) {
+        let until = now + RETRY;
+        match self.skip_ids.iter().position(|&id| id == self.goal) {
+            Some(i) => self.skip_until[i] = until,
+            None => {
+                self.skip_ids.push(self.goal);
+                self.skip_until.push(until);
+            }
+        }
+        self.cancel();
+    }
+
+    /// `GSBotPickup.step` for a quiet bot at `pos`. `ask` gives the loadout's rows and the sight
+    /// ([`choose`]'s `mine` and `sees`), only when a weapon is to be chosen.
+    pub fn step<S: FnMut(Vec3) -> bool>(
+        &mut self,
+        floor: &Floor<'_>,
+        rules: &Rules,
+        pos: Vec3,
+        now: f64,
+        ask: impl FnOnce() -> (Vec<f64>, S),
+    ) -> Option<Fetch> {
+        if now - self.last > STALE {
+            self.cancel();
+        }
+        self.last = now;
+        if !rules.on {
+            self.cancel();
+            return None;
+        }
+        let mut row = floor.ids.iter().position(|&id| id == self.goal);
+        if self.goal != -1 && row.is_none() {
+            self.cancel();
+            return None;
+        }
+        if row.is_none() {
+            if rules.replan_every > 0.0 {
+                if now < self.look_next {
+                    return None;
+                }
+                self.look_next = now + rules.replan_every;
+            }
+            if floor.ids.is_empty() {
+                return None;
+            }
+            let (mine, sees) = ask();
+            let inp = ChooseIn {
+                pos,
+                range: rules.range,
+                through: rules.through,
+                now,
+            };
+            let skip = Skip {
+                ids: &self.skip_ids,
+                until: &self.skip_until,
+            };
+            row = choose(floor.ids, floor.at, floor.rows, &mine, skip, &inp, sees);
+            self.goal = floor.ids[row?];
+            self.noticed_at = now;
+        }
+        let at = floor.at[row?];
+        if now - self.noticed_at > GIVE_UP {
+            self.drop_goal(now);
+            return None;
+        }
+        if now - self.noticed_at < rules.reaction {
+            return None;
+        }
+        let flat = Vec2::of(at.x as f64 - pos.x as f64, at.z as f64 - pos.z as f64);
+        let near = (at.y as f64 - pos.y as f64).abs() < 2.0 && (flat.length() as f64) < REACH;
+        if near {
+            if self.pressed_at < 0.0 {
+                self.pressed_at = now;
+            } else if now - self.pressed_at > rules.hold_time {
+                self.drop_goal(now);
+                return None;
+            }
+        }
+        Some(Fetch { at, press: near })
+    }
+}
+
 /// `GSBotArms.ammo_fraction`: how full a weapon of `full` rounds (magazine plus reserve cap) is with
 /// `magazine` and `reserve` left, 1 for an infinite reserve. The script's ints and its `f64` divide.
 #[inline]
@@ -130,6 +286,51 @@ mod tests {
             through,
             now: 10.0,
         }
+    }
+
+    fn step(plan: &mut Plan, x: f32, now: f64) -> Option<Fetch> {
+        let floor = Floor {
+            ids: &[7],
+            at: &[Vec3::new(5.0, 0.0, 0.0)],
+            rows: &[1.0, 0.6, 1.0],
+        };
+        let rules = Rules {
+            on: true,
+            replan_every: 0.2,
+            range: 20.0,
+            reaction: 0.3,
+            hold_time: 0.8,
+            ..Default::default()
+        };
+        let ask = || (Vec::new(), |_| true);
+        plan.step(&floor, &rules, Vec3::new(x, 0.0, 0.0), now, ask)
+    }
+
+    #[test]
+    fn a_plan_notices_walks_presses_and_gives_up() {
+        let mut plan = Plan::default();
+        assert_eq!(step(&mut plan, 0.0, 10.0), None);
+        assert_eq!((plan.goal, plan.noticed_at), (7, 10.0));
+        assert!(!step(&mut plan, 0.0, 10.4).unwrap().press);
+        assert!(step(&mut plan, 4.5, 10.8).unwrap().press);
+        assert!(step(&mut plan, 4.5, 11.2).unwrap().press);
+        assert_eq!(step(&mut plan, 4.5, 11.7), None);
+        assert_eq!((plan.goal, plan.pressed_at), (-1, -1.0));
+        assert_eq!(
+            (&plan.skip_ids[..], &plan.skip_until[..]),
+            (&[7][..], &[31.7][..])
+        );
+        // Left alone until then.
+        assert_eq!(step(&mut plan, 4.5, 12.0), None);
+        assert_eq!(plan.goal, -1);
+    }
+
+    #[test]
+    fn a_plan_not_stepped_for_a_while_starts_over() {
+        let mut plan = Plan::default();
+        step(&mut plan, 0.0, 10.0);
+        step(&mut plan, 0.0, 11.0);
+        assert_eq!((plan.goal, plan.noticed_at), (7, 11.0));
     }
 
     #[test]
