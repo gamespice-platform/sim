@@ -125,7 +125,7 @@ impl GSSimKillViewBatch {
         let mut state = state.bind_mut();
         let motor = state.motor.clone();
         let motor = motor.as_ref().map(|m| m.bind());
-        for (i, row) in rows.as_slice().chunks_exact(ROW).enumerate() {
+        for (i, row) in rows.as_slice().as_chunks::<ROW>().0.iter().enumerate() {
             let taken = at_mut(&mut self.eyes, row[0] as i64)
                 .and_then(Option::as_mut)
                 .and_then(|eye| {
