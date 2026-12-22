@@ -13,6 +13,7 @@ const WorldHoldChecks := preload("res://examples/world_hold_checks.gd")
 const ReachChecks := preload("res://examples/reach_checks.gd")
 const FollowChecks := preload("res://examples/follow_checks.gd")
 const FeetChecks := preload("res://examples/feet_checks.gd")
+const BotTableChecks := preload("res://examples/bot_table_checks.gd")
 
 ## Random sight scans compared one by one.
 const SCANS := 3000
@@ -74,6 +75,8 @@ func _run() -> void:
 		ServerTickChecks.run(_check)
 	if GSSim.has(&"player_state"):
 		PlayerStateChecks.run(_check)
+	if GSSim.has(&"bot_table"):
+		BotTableChecks.run(_check)
 	if GSSim.has(&"rank"):
 		RankChecks.run(_check)
 	NetExactChecks.run(_check)
