@@ -1,11 +1,12 @@
 //! `GSSimFlights`: Fatal Contact's rockets and grenades in flight (`fc_projectiles.gd`). It holds where each is, flies
 //! the ones whose sweep meets nothing, and hands back only the ones the script must act on: a fuse or a life that ran
-//! out, a wall, a body's bounds on the line. Bounces, detonations and what a sweep leaves out stay with the script.
+//! out, a body's bounds on the line, a wall for one that goes off on contact. A grenade's bounce or stop on the world is
+//! made here (`set_touch`); bounces off bodies, detonations and what a sweep leaves out stay with the script.
 
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_weapon::bullet::V3;
-use gs_sim_weapon::flights::{Flight, Move};
+use gs_sim_weapon::flights::{Bounce, Flight, Move};
 
 use crate::shots::GSSimShots;
 
@@ -16,6 +17,16 @@ struct Row {
     on: Option<(Gd<Node3D>, Vector3)>,
     /// It passes through bodies it was launched inside, a list the script prunes: the script sweeps it.
     passes: bool,
+    /// Its radius and whether it sticks, for one that bounces or stops on the world here; `None` leaves that to the script.
+    touch: Option<(f64, bool)>,
+}
+
+/// What a sweep met of the world.
+enum Met {
+    Nothing,
+    /// Something a script ray named, or a hit without its place.
+    Something,
+    At(Vector3, Vector3),
 }
 
 /// What a sweep asks the world, for one tick.
@@ -26,22 +37,34 @@ struct World<'a> {
 }
 
 impl World<'_> {
-    /// Whether anything solid is on the line. A script world ray answers when there is one, else the space.
-    fn hit(&mut self, from: Vector3, direction: Vector3, distance: f64) -> bool {
+    /// What solid is on the line. A script world ray answers when there is one, else the space.
+    fn hit(&mut self, from: Vector3, direction: Vector3, distance: f64) -> Met {
         if self.blocked.is_valid() {
             let args = [
                 from.to_variant(),
                 direction.to_variant(),
                 distance.to_variant(),
             ];
-            return self.blocked.call(&args).booleanize();
+            return if self.blocked.call(&args).booleanize() {
+                Met::Something
+            } else {
+                Met::Nothing
+            };
         }
         let Some(space) = &mut self.space else {
-            return false;
+            return Met::Nothing;
         };
         self.query.set_from(from);
         self.query.set_to(from + direction * distance as f32);
-        !space.intersect_ray(&self.query).is_empty()
+        let hit = space.intersect_ray(&self.query);
+        if hit.is_empty() {
+            return Met::Nothing;
+        }
+        let of = |key: &str| hit.get(key).and_then(|v| v.try_to::<Vector3>().ok());
+        match (of("position"), of("normal")) {
+            (Some(point), Some(normal)) => Met::At(point, normal),
+            _ => Met::Something,
+        }
     }
 }
 
@@ -59,6 +82,7 @@ fn vector(v: V3) -> Vector3 {
 pub struct GSSimFlights {
     rows: Vec<Row>,
     query: Option<Gd<PhysicsRayQueryParameters3D>>,
+    bounce: Bounce,
 }
 
 impl GSSimFlights {
@@ -121,9 +145,11 @@ impl GSSimFlights {
                 life: t(2),
                 gravity_scale,
                 resting: false,
+                bounces: 0,
             },
             on: None,
             passes,
+            touch: None,
         });
     }
 
@@ -195,6 +221,48 @@ impl GSSimFlights {
         }
     }
 
+    /// This one bounces off the world, or with [param sticks] stops on it, in [method tick] while it has a fuse.
+    #[func]
+    fn set_touch(&mut self, id: i64, radius: f64, sticks: bool) {
+        crate::calls::hit("GSSimFlights.set_touch");
+        if let Some(r) = self.row_mut(id) {
+            r.touch = Some((radius, sticks));
+        }
+    }
+
+    /// How they bounce: speed kept into the surface and along it, the speed they stop below on a floor, and the bounces
+    /// they stop after (0 for no limit).
+    #[func]
+    fn set_bounce(&mut self, bounce: f64, friction: f64, rest_speed: f64, max_bounces: i64) {
+        crate::calls::hit("GSSimFlights.set_bounce");
+        self.bounce = Bounce {
+            bounce,
+            friction,
+            rest_speed,
+            max_bounces,
+        };
+    }
+
+    #[func]
+    fn set_bounces(&mut self, id: i64, bounces: i64) {
+        crate::calls::hit("GSSimFlights.set_bounces");
+        if let Some(r) = self.row_mut(id) {
+            r.flight.bounces = bounces;
+        }
+    }
+
+    #[func]
+    fn bounces_of(&self, id: i64) -> i64 {
+        crate::calls::hit("GSSimFlights.bounces_of");
+        self.row(id).map_or(0, |r| r.flight.bounces)
+    }
+
+    #[func]
+    fn is_resting(&self, id: i64) -> bool {
+        crate::calls::hit("GSSimFlights.is_resting");
+        self.row(id).is_some_and(|r| r.flight.resting)
+    }
+
     /// It stopped: on the floor, or on [param body] at [param offset] from it.
     #[func]
     fn rest(&mut self, id: i64, body: Option<Gd<Node3D>>, offset: Vector3) {
@@ -226,13 +294,13 @@ impl GSSimFlights {
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimFlights.tick");
         // Taken out, so a script world ray that reads a projectile meets no live borrow.
-        let (mut rows, query) = {
+        let (mut rows, query, bounce) = {
             let mut me = this.bind_mut();
             let query = me
                 .query
                 .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd)
                 .clone();
-            (std::mem::take(&mut me.rows), query)
+            (std::mem::take(&mut me.rows), query, me.bounce)
         };
         let mut world = World {
             space,
@@ -268,14 +336,29 @@ impl GSSimFlights {
                             .as_ref()
                             .is_none_or(|s| s.bind().meets(from, direction, distance));
                     let (at, along) = (vector(from), vector(direction));
-                    if bodies || world.hit(at, along, distance) {
-                        say(Self::SWEEP);
-                        continue;
-                    }
+                    let met = if bodies {
+                        Met::Something
+                    } else {
+                        world.hit(at, along, distance)
+                    };
+                    let swept = match (met, row.touch) {
+                        (Met::Nothing, _) => {
+                            row.flight.advance(step);
+                            distance
+                        }
+                        (Met::At(point, normal), Some((radius, sticks))) if row.flight.fuse > 0 => {
+                            row.flight
+                                .touch(v3(point), v3(normal), radius, sticks, &bounce);
+                            f64::from(at.distance_to(point))
+                        }
+                        _ => {
+                            say(Self::SWEEP);
+                            continue;
+                        }
+                    };
                     if watched {
-                        seen.push([at.to_variant(), along.to_variant(), distance.to_variant()]);
+                        seen.push([at.to_variant(), along.to_variant(), swept.to_variant()]);
                     }
-                    row.flight.advance(step);
                 }
             }
             if row.flight.life_over() {

@@ -1,7 +1,7 @@
 //! One projectile's tick before and after its sweep, as Fatal Contact's `fc_projectiles.gd` flies it: age, fuse,
 //! gravity, damping and the step. Vectors are f32 and factors f64, in the script's order, so both land on the same bits.
 
-use crate::bullet::{V3, add, length};
+use crate::bullet::{V3, add, dot, length, neg, normalized, scale, sub};
 
 /// A rocket or a grenade in flight.
 #[derive(Clone, Copy, Debug, Default)]
@@ -14,6 +14,7 @@ pub struct Flight {
     pub life: i64,
     pub gravity_scale: f64,
     pub resting: bool,
+    pub bounces: i64,
 }
 
 /// What a projectile does this tick.
@@ -33,7 +34,60 @@ pub enum Move {
     },
 }
 
+/// How a fused projectile bounces and stops: `sv_grenade_*`, or the script's constants without them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bounce {
+    /// Speed kept into the surface.
+    pub bounce: f64,
+    /// Speed kept along it.
+    pub friction: f64,
+    /// Below this after a bounce off a floor, it stops.
+    pub rest_speed: f64,
+    /// Bounces before it stops anywhere; 0 for no limit.
+    pub max_bounces: i64,
+}
+
+impl Default for Bounce {
+    fn default() -> Self {
+        Bounce {
+            bounce: 0.35,
+            friction: 0.7,
+            rest_speed: 1.2,
+            max_bounces: 12,
+        }
+    }
+}
+
+/// Up enough to be a floor.
+const FLOOR: f64 = 0.7;
+
 impl Flight {
+    /// The world is in its way at `point`: it stops there with `sticks`, else bounces off, and stops on a floor once it is
+    /// slow or anywhere once it has bounced enough. It is left just off the surface, so its next sweep starts outside.
+    pub fn touch(&mut self, point: V3, normal: V3, radius: f64, sticks: bool, rules: &Bounce) {
+        let normal = if f64::from(dot(normal, normal)) < 0.0001 {
+            neg(normalized(self.velocity))
+        } else {
+            normal
+        };
+        self.position = add(point, scale(normal, radius.max(0.02)));
+        if !sticks {
+            self.bounces += 1;
+            let into = scale(normal, f64::from(dot(self.velocity, normal)));
+            self.velocity = sub(
+                scale(sub(self.velocity, into), rules.friction),
+                scale(into, rules.bounce),
+            );
+            let slow = f64::from(normal[1]) > FLOOR
+                && f64::from(length(self.velocity)) < rules.rest_speed;
+            if !slow && (rules.max_bounces < 1 || self.bounces < rules.max_bounces) {
+                return;
+            }
+        }
+        self.velocity = [0.0; 3];
+        self.resting = true;
+    }
+
     /// Ages it and brings its velocity up to this tick. `damp` is the factor a fused one keeps.
     pub fn begin(&mut self, delta: f64, gravity: f64, damp: f64) -> Move {
         self.age += 1;
@@ -134,6 +188,47 @@ mod tests {
             ..Flight::default()
         };
         assert_eq!(f.begin(DT, 22.0, 1.0), Move::Due);
+    }
+
+    #[test]
+    fn a_floor_takes_speed_until_it_rests() {
+        let rules = Bounce::default();
+        let mut f = Flight {
+            velocity: [4.0, -10.0, 0.0],
+            ..rocket()
+        };
+        f.touch([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 0.1, false, &rules);
+        assert_eq!(f.position, [1.0, 0.1, 0.0]);
+        assert_eq!(f.velocity, [4.0 * 0.7, 10.0 * 0.35, 0.0]);
+        assert!(!f.resting && f.bounces == 1);
+        f.velocity = [0.5, -1.0, 0.0];
+        f.touch([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 0.1, false, &rules);
+        assert!(f.resting && f.velocity == [0.0; 3] && f.bounces == 2);
+    }
+
+    #[test]
+    fn a_wall_stops_only_by_count_and_a_sticky_at_once() {
+        let (point, wall) = ([0.0; 3], [0.0, 0.0, 1.0]);
+        let mut rules = Bounce {
+            max_bounces: 0,
+            ..Bounce::default()
+        };
+        let slow = Flight {
+            velocity: [0.0, 0.0, -0.5],
+            ..rocket()
+        };
+        let mut f = slow;
+        f.touch(point, wall, 0.0, false, &rules);
+        assert!(!f.resting);
+        // The least it is held off by, for one with no radius.
+        assert_eq!(f.position, [0.0, 0.0, 0.02]);
+        rules.max_bounces = 2;
+        f.touch(point, wall, 0.0, false, &rules);
+        assert!(f.resting);
+        let mut f = slow;
+        // No normal: it is held off back the way it came.
+        f.touch(point, [0.0; 3], 0.5, true, &rules);
+        assert!(f.resting && f.bounces == 0 && f.position == [0.0, 0.0, 0.5]);
     }
 
     #[test]
