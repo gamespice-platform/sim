@@ -4,7 +4,9 @@
 //! ([`BotTable::finish`]); the ticks in between are worked from here ([`BotTable::begin`], [`BotTable::coast`]). The
 //! arithmetic is FC's `FcBots._schedule_beat`, `_coast` and `recoil_turn`, in the same precision.
 
+use crate::Vec3;
 use crate::coast::{coast_view, turn};
+use crate::tier::Tier;
 use std::collections::HashMap;
 
 /// The decision starts a coast: its turn is spread over the beat.
@@ -19,6 +21,12 @@ pub const MASKED: i64 = 8;
 pub const RELEASED: i64 = 16;
 /// The decision takes one of the recoil offsets, in order.
 pub const RECOILS: i64 = 32;
+/// The row's beat comes from the think tier ([`BotTable::tiers`]), with these inputs.
+pub const TIERED: i64 = 64;
+pub const ENGAGED: i64 = 128;
+pub const IDLE: i64 = 256;
+/// A ride or a throw in hand: the bot does not coast.
+pub const ROOTED: i64 = 512;
 
 /// Values per bot in [`BotTable::export`] and [`BotTable::import`].
 pub const STATE_LEN: usize = 17;
@@ -193,6 +201,63 @@ impl BotTable {
             b.comp.0 as f64,
             b.comp.1 as f64,
         ])
+    }
+
+    /// The think tiers of this tick's decisions, before [`BotTable::finish`]: each row with [`TIERED`] takes its
+    /// period from `tier` (engaged floor when [`ENGAGED`]) into its `every`, and [`COASTS`] when the period is above 1
+    /// and it is not [`ROOTED`]; without that, [`MASKED`] and [`RELEASED`] go. `at`, `seeds` and the (idle, engaged)
+    /// `floors` are the tier's inputs. Returns (every, body period) per decision, (0, 0) for a row without the flag;
+    /// `None`, with `ints` as they were, when the arrays do not line up.
+    pub fn tiers(
+        &self,
+        tier: &mut Tier,
+        tick: i64,
+        ints: &mut [i64],
+        at: &[Vec3],
+        seeds: &[i64],
+        floors: (i64, i64),
+    ) -> Option<Vec<(i64, i64)>> {
+        let n = ints.len() / DECISION_INTS;
+        if ints.len() != n * DECISION_INTS
+            || at.len() != n
+            || seeds.len() != n
+            || ints
+                .as_chunks::<DECISION_INTS>()
+                .0
+                .iter()
+                .any(|i| i[0] < 0 || i[0] as usize >= self.ids.len())
+        {
+            return None;
+        }
+        let rows = ints.as_chunks_mut::<DECISION_INTS>().0;
+        let mut out = Vec::with_capacity(n);
+        for (k, i) in rows.iter_mut().enumerate() {
+            let flags = i[1];
+            if flags & TIERED == 0 {
+                out.push((0, 0));
+                continue;
+            }
+            let engaged = flags & ENGAGED != 0;
+            let coastable = flags & ROOTED == 0;
+            let s = tier.schedule(
+                self.ids[i[0] as usize],
+                at[k],
+                engaged,
+                flags & IDLE != 0,
+                tick,
+                seeds[k],
+                if engaged { floors.1 } else { floors.0 },
+                coastable,
+            );
+            i[2] = s.every;
+            i[1] = if s.every > 1 && coastable {
+                flags | COASTS
+            } else {
+                flags & !(COASTS | MASKED | RELEASED)
+            };
+            out.push((s.every, s.body));
+        }
+        Some(out)
     }
 
     /// Row `row` thinks every tick until its next decision.
@@ -483,6 +548,36 @@ mod tests {
         assert_eq!(t.bot(101), t.bot(100));
         assert!(!t.import(2, &state) && !t.import(0, &state[1..]));
         assert!(t.export(5).is_none());
+    }
+
+    #[test]
+    fn tiers_set_the_beat_and_coasting_of_their_rows_only() {
+        let mut t = table(3);
+        let mut tier = Tier::default();
+        let far = Vec3::new(500.0, 0.0, 0.0);
+        tier.begin(
+            32,
+            &[Vec3::default()],
+            &[Vec3::new(0.0, 0.0, -1.0)],
+            &[],
+            &[],
+        );
+        let mut ints = decide(0, TIERED | MASKED, 1, 0, 0).to_vec();
+        ints.extend(decide(1, TIERED | ROOTED | MASKED | RELEASED, 1, 0, 0));
+        ints.extend(decide(2, 0, 7, 0, 0));
+        let got = t
+            .tiers(&mut tier, 8, &mut ints, &[far; 3], &[0; 3], (1, 1))
+            .unwrap();
+        assert_eq!(got.iter().map(|g| g.0).collect::<Vec<_>>(), [4, 4, 0]);
+        assert_eq!((ints[1], ints[2]), (TIERED | MASKED | COASTS, 4));
+        assert_eq!((ints[7], ints[13], ints[14]), (TIERED | ROOTED, 0, 7));
+        let v = view(0.0, 0.0, (0.0, 0.0)).repeat(3);
+        t.finish(8, &ints, &v, MASKS, &[]).unwrap();
+        assert_eq!(t.begin(9, true, &[], 1).coast, vec![0]);
+        assert!(
+            t.tiers(&mut tier, 9, &mut ints, &[far], &[0], (1, 1))
+                .is_none()
+        );
     }
 
     #[test]

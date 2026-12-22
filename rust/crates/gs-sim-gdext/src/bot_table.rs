@@ -2,6 +2,7 @@
 //! command it holds, its recoil turn), kept in the library. The game pushes a decision once, when a brain thinks, and
 //! reads commands back; nothing is packed from script objects per tick. See gs-sim-bots' `table`.
 
+use crate::tier::{GSSimThinkTier, v3};
 use godot::prelude::*;
 use gs_sim_bots::table::{BotTable, STATE_LEN};
 use gs_sim_weapon::shot::{PREVIEW_LEN, recoil_preview};
@@ -130,6 +131,57 @@ impl GSSimBotTable {
             ]);
         }
         PackedFloat64Array::from(out.as_slice())
+    }
+
+    /// [method finish] for bots on [param tier]'s schedule: a row with flag 64 takes its period and whether it coasts
+    /// from the tier (flags 128 engaged, 256 idle, 512 cannot coast), at [param at] with [param seeds] and the idle and
+    /// engaged floors, one per decision. Returns [method finish]'s answer, then `every, body period` per bot.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn finish_tiered(
+        &mut self,
+        tick: i64,
+        tick_rate: f64,
+        ints: PackedInt64Array,
+        floats: PackedFloat64Array,
+        move_mask: i64,
+        fire_mask: i64,
+        recoil: PackedFloat64Array,
+        mut tier: Gd<GSSimThinkTier>,
+        at: PackedVector3Array,
+        seeds: PackedInt64Array,
+        floor: i64,
+        floor_engaged: i64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotTable.finish_tiered");
+        let mut rows = ints.to_vec();
+        let at: Vec<_> = at.as_slice().iter().map(v3).collect();
+        let plans = self.table.tiers(
+            tier.bind_mut().tier_mut(),
+            tick,
+            &mut rows,
+            &at,
+            seeds.as_slice(),
+            (floor, floor_engaged),
+        );
+        let Some(plans) = plans else {
+            godot_error!(
+                "GSSimBotTable.finish_tiered: {} ints, {} positions and {} seeds do not line up",
+                rows.len(),
+                at.len(),
+                seeds.len()
+            );
+            return PackedFloat64Array::new();
+        };
+        let rows = PackedInt64Array::from(rows.as_slice());
+        let mut out = self.finish(tick, tick_rate, rows, floats, move_mask, fire_mask, recoil);
+        if !out.is_empty() {
+            for (every, body) in plans {
+                out.push(every as f64);
+                out.push(body as f64);
+            }
+        }
+        out
     }
 
     /// Takes the decisions of the bots that thought. [param ints] holds `row, flags, every, buttons, slot, fire

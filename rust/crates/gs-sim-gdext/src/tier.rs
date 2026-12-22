@@ -5,7 +5,7 @@ use godot::prelude::*;
 use gs_sim_bots::Vec3 as V3;
 use gs_sim_bots::tier::{Tier, TierConfig};
 
-fn v3(p: &Vector3) -> V3 {
+pub(crate) fn v3(p: &Vector3) -> V3 {
     V3::new(p.x, p.y, p.z)
 }
 
@@ -18,6 +18,13 @@ pub struct GSSimThinkTier {
     looks: Vec<V3>,
     ids: Vec<i64>,
     at: Vec<V3>,
+}
+
+impl GSSimThinkTier {
+    /// This tick's tier, for the bot table.
+    pub(crate) fn tier_mut(&mut self) -> &mut gs_sim_bots::tier::Tier {
+        &mut self.tier
+    }
 }
 
 #[godot_api]
