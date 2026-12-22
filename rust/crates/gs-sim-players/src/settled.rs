@@ -23,9 +23,88 @@ pub fn row(ratio: f64, floor: f64, slack: f64, ran: Option<(&[f64], &[f64])>, ou
     }
 }
 
+/// The slot of an ask that names no player.
+const NOBODY: usize = usize::MAX;
+
+/// One tick's asked players with their answers, in the order they were asked, kept for the walk ([`Asks::reach`]).
+#[derive(Default)]
+pub struct Asks {
+    rows: Vec<(usize, Option<[f64; 3]>)>,
+}
+
+impl Asks {
+    pub fn clear(&mut self) {
+        self.rows.clear();
+    }
+
+    /// The next ask: player `slot` (`None`: a row that names nobody), `answer` its [`OUT`] floats, `settled` whether
+    /// they say its whole turn is.
+    pub fn push(&mut self, slot: Option<usize>, settled: bool, answer: &[f64]) {
+        let feet = (settled && answer.len() >= OUT).then(|| [answer[2], answer[3], answer[4]]);
+        self.rows.push((slot.unwrap_or(NOBODY), feet));
+    }
+
+    /// Walks the asks from `first` on, at most `count`, for as long as each one's settled answer still holds: `now`
+    /// gives where the player's motor left it (`None`: dead, its spread not lent any more, or no motor run). `take`
+    /// gets each one's ask and feet. Answers how many held; the one after them takes its ordinary turn.
+    pub fn reach(
+        &self,
+        first: usize,
+        count: usize,
+        now: impl Fn(usize) -> Option<[f64; 3]>,
+        mut take: impl FnMut(usize, [f64; 3]),
+    ) -> usize {
+        let mut held = 0;
+        for (ask, &(slot, feet)) in self.rows.iter().enumerate().skip(first).take(count) {
+            let Some(feet) = feet else { break };
+            if now(slot) != Some(feet) {
+                break;
+            }
+            take(ask, feet);
+            held += 1;
+        }
+        held
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_span_ends_at_the_first_ask_that_no_longer_holds() {
+        let mut asks = Asks::default();
+        for (slot, settled) in [(4, true), (2, true), (7, true), (1, false), (3, true)] {
+            let x = slot as f64;
+            asks.push(Some(slot), settled, &[2.0, 1.0, x, 0.0, -x]);
+        }
+        asks.push(None, true, &[2.0, 1.0, 0.0, 0.0, 0.0]);
+        let still = |slot: usize| (slot < 100).then_some([slot as f64, 0.0, -(slot as f64)]);
+        let walk = |first, count, now: &dyn Fn(usize) -> Option<[f64; 3]>| {
+            let mut taken = vec![];
+            let held = asks.reach(first, count, now, |ask, feet| taken.push((ask, feet[0])));
+            assert_eq!(held, taken.len());
+            taken
+        };
+        // The fourth ask was not settled.
+        assert_eq!(walk(0, 9, &still), [(0, 4.0), (1, 2.0), (2, 7.0)]);
+        assert_eq!(walk(1, 1, &still), [(1, 2.0)]);
+        assert_eq!(walk(3, 9, &still), []);
+        // The row that names nobody, past the end, and an empty span.
+        assert_eq!(walk(4, 9, &still), [(4, 3.0)]);
+        assert_eq!(walk(9, 9, &still), []);
+        assert_eq!(walk(0, 0, &still), []);
+        // Slot 2 was moved, then gone.
+        assert_eq!(
+            walk(0, 9, &|s| still(s).map(|f| if s == 2 {
+                [9.0; 3]
+            } else {
+                f
+            })),
+            [(0, 4.0)]
+        );
+        assert_eq!(walk(0, 9, &|s| still(s).filter(|_| s != 2)), [(0, 4.0)]);
+    }
 
     fn cols(x: f64, y: f64, crouch: f64) -> Vec<f64> {
         let mut c = vec![0.0; post_head::COLS_MIN];

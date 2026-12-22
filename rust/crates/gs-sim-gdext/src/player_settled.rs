@@ -20,7 +20,7 @@ impl GSSimPlayerState {
     /// ([method lend_spread]), and its motor run of this loop within [param slack] metres of the tick start and not
     /// below its floor. Changes nothing; the caller compares the end feet with its own state before trusting a row.
     #[func]
-    fn run_settled(&self, rows: PackedFloat64Array, slack: f64) -> PackedFloat64Array {
+    fn run_settled(&mut self, rows: PackedFloat64Array, slack: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimPlayerState.run_settled");
         self.turns(rows.as_slice(), slack, true)
     }
@@ -29,28 +29,32 @@ impl GSSimPlayerState {
     /// 2 for a settled turn (its spread state is lent), 1 when only the body's half of the turn is quiet (head,
     /// volumes and floor as in a settled one; the weapon ticks on its own), 0 when neither.
     #[func]
-    fn run_turns(&self, rows: PackedFloat64Array, slack: f64) -> PackedFloat64Array {
+    fn run_turns(&mut self, rows: PackedFloat64Array, slack: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimPlayerState.run_turns");
         self.turns(rows.as_slice(), slack, false)
     }
 }
 
 impl GSSimPlayerState {
-    /// [`settled::row`] for every row; with `lent_only` a player whose spread state is not lent answers zeros.
-    fn turns(&self, rows: &[f64], slack: f64, lent_only: bool) -> PackedFloat64Array {
+    /// [`settled::row`] for every row; with `lent_only` a player whose spread state is not lent answers zeros. The rows
+    /// and answers stay as this tick's asks.
+    fn turns(&mut self, rows: &[f64], slack: f64, lent_only: bool) -> PackedFloat64Array {
         let motor = self.motor.as_ref().map(|m| m.bind());
         let (rows, _) = rows.as_chunks::<{ settled::IN }>();
         let mut out = vec![0.0; rows.len() * settled::OUT];
         let (answers, _) = out.as_chunks_mut::<{ settled::OUT }>();
+        self.asks.clear();
         for (row, answer) in rows.iter().zip(answers) {
             // A negative or NaN slot must not read as slot 0.
             if row[0].is_nan() || row[0] < 0.0 {
+                self.asks.push(None, false, answer);
                 continue;
             }
             let slot = row[0] as usize;
             let lent = self.loans.held(slot);
             let alive = self.states.cols(slot).is_some_and(|own| own[ALIVE] != 0.0);
             if !alive || (lent_only && !lent) {
+                self.asks.push(Some(slot), false, answer);
                 continue;
             }
             let ran = motor
@@ -58,7 +62,9 @@ impl GSSimPlayerState {
                 .and_then(|m| m.slot_tick(m.keyed_slot(slot)))
                 .map(|(before, new, _)| (before, new));
             settled::row(row[1], row[2], slack, ran, answer);
-            if lent && !lent_only && answer[0] != 0.0 {
+            let settled = lent && answer[0] != 0.0;
+            self.asks.push(Some(slot), settled, answer);
+            if settled && !lent_only {
                 answer[0] = 2.0;
             }
         }

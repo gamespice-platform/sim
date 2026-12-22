@@ -22,6 +22,9 @@ pub struct GSSimPlayerState {
     pub(crate) loans: gs_sim_weapon::loans::Loans,
     #[cfg(feature = "weapon")]
     pub(crate) posture: gs_sim_players::Config,
+    /// The last [`Self::run_turns`] or [`Self::run_settled`]'s asks, for `GSSimServerTick.walk_span`.
+    #[cfg(feature = "weapon")]
+    pub(crate) asks: gs_sim_players::settled::Asks,
 }
 
 impl GSSimPlayerState {

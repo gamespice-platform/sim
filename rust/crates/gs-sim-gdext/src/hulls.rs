@@ -125,7 +125,7 @@ impl GSSimHullWorld {
 
     /// Slot `slot`'s turn left it at `x, _, z`: re-filed in the hull grid (`FcHullGrid.moved`).
     #[func]
-    fn refile(&mut self, slot: i64, x: f64, z: f64) {
+    pub(crate) fn refile(&mut self, slot: i64, x: f64, z: f64) {
         crate::calls::hit("GSSimHullWorld.refile");
         if let Some(k) = usize::try_from(slot)
             .ok()

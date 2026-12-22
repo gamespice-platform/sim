@@ -28,9 +28,9 @@ use gs_sim_players::{Config, OUT, post_head, pre, run_rows};
 pub struct GSSimServerTick {
     cfg: Config,
     motor: Option<Gd<GSSimMotorBatch>>,
-    world: Option<Gd<GSSimHullWorld>>,
+    pub(crate) world: Option<Gd<GSSimHullWorld>>,
     /// The resident player state table ([`Self::state`]).
-    state: Option<Gd<GSSimPlayerState>>,
+    pub(crate) state: Option<Gd<GSSimPlayerState>>,
     table: Table,
     /// This tick's derived motor edges ([`Self::EVENT_STRIDE`] ints and two floats each).
     events: EventTable,
@@ -75,8 +75,9 @@ impl GSSimServerTick {
     /// [`Self::activity_take`], [`Self::activity_flush`]).
     /// 8: the resident player state table ([`Self::state`], [`Self::begin_state`]).
     /// 9: [`Self::pre_states`], the pre-motor pass from the states' own columns, with the map volumes' marks.
+    /// 10: `walk_span`, a run of settled players' turns taken in one call (builds with the weapon kernels).
     #[constant]
-    const API: i64 = 9;
+    const API: i64 = 10;
     /// Floats per row of [`Self::pre_states`]'s input (`gs_sim_players::pre::HEAD`).
     #[constant]
     const PRE_STATES_IN: i64 = pre::HEAD as i64;
