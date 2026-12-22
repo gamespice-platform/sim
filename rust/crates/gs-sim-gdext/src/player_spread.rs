@@ -98,8 +98,8 @@ impl GSSimPlayerState {
     }
 
     /// Ends loan [param serial] and writes the state back into [param state]. Returns what the lent ticks showed:
-    /// `[cone of the last tick that computed one (-1: none did), 1 when a rest tick came after it]`, or empty (and
-    /// [param state] untouched) when that loan is not held.
+    /// `[cone of the last tick that computed one (-1: none did), 1 when a rest tick came after it, the
+    /// ticks run while it was lent (API 5)]`, or empty (and [param state] untouched) when that loan is not held.
     #[func]
     fn take_spread(
         &mut self,
@@ -119,6 +119,7 @@ impl GSSimPlayerState {
         PackedFloat64Array::from(&[
             loan.shown.unwrap_or(-1.0),
             if loan.rested { 1.0 } else { 0.0 },
+            loan.ran as f64,
         ])
     }
 }

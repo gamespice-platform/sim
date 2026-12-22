@@ -18,6 +18,8 @@ pub struct Loan {
     pub shown: Option<f64>,
     /// The last tick rested, so [`Self::shown`] is behind the state.
     pub rested: bool,
+    /// Idle ticks run since it was lent: what a held trigger's count moved by.
+    pub ran: i64,
     /// Which lending this is: a taker with another number gets nothing.
     pub serial: i64,
 }
@@ -25,6 +27,7 @@ pub struct Loan {
 impl Loan {
     /// One idle tick, as `GSSimWeaponSpread.idle` runs it with rest = `rest_ok` and `still`.
     pub fn idle(&mut self, posture: &Posture, still: bool) {
+        self.ran += 1;
         self.rested = still && self.rest_ok && rests(&self.tuning, &self.frame, &self.state);
         if self.rested {
             rest(&mut self.state);
@@ -117,6 +120,7 @@ mod tests {
             assert_eq!(lent.state, s);
         }
         assert!(lent.rested && lent.shown.is_some());
+        assert_eq!(lent.ran, 5);
         lent.idle(&Posture::SETTLED, false);
         assert!(!lent.rested);
     }

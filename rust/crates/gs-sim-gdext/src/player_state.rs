@@ -56,8 +56,9 @@ impl GSSimPlayerState {
     /// (`write_lane`, `write_command`, `run_lanes`).
     /// 3: the lent spread states (`lend_spread`, `run_spreads`, `take_spread`, `set_spread_rules`).
     /// 4: health regeneration (`write_regen`, `regen_at`, `step_regen`).
+    /// 5: `take_spread` also answers how many ticks ran, so a held trigger's count is owned here while lent.
     #[constant]
-    const API: i64 = 4;
+    const API: i64 = 5;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
