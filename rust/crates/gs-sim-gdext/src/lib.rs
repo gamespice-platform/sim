@@ -173,6 +173,8 @@ mod snapshot;
 mod snapshot_batch;
 #[cfg(feature = "spawn")]
 mod spawn;
+#[cfg(feature = "snapshot_batch")]
+mod state_mirror;
 #[cfg(feature = "audio")]
 mod synth;
 #[cfg(feature = "zombie")]

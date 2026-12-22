@@ -35,12 +35,14 @@ impl GSSimSecondary {
     /// The tuned values, in `gs_sim_figure::secondary`'s order.
     #[func]
     fn tune(&mut self, values: PackedFloat64Array) {
+        crate::calls::hit("GSSimSecondary.tune");
         self.state.tune(values.as_slice());
     }
 
     /// Lean, side, lag, fold, shrug, twist, weight, clock and stride, by index.
     #[func]
     fn value(&self, index: i64) -> f64 {
+        crate::calls::hit("GSSimSecondary.value");
         let state = self.state.state();
         usize::try_from(index)
             .ok()
@@ -62,6 +64,7 @@ impl GSSimSecondary {
         sprint: f64,
         active: bool,
     ) {
+        crate::calls::hit("GSSimSecondary.step");
         let facing = xf(&Transform3D::new(facing, Vector3::ZERO));
         self.state.step(
             delta,
@@ -80,17 +83,20 @@ impl GSSimSecondary {
 
     #[func]
     fn hit(&mut self, strength: f64) {
+        crate::calls::hit("GSSimSecondary.hit");
         self.state.hit(strength);
     }
 
     #[func]
     fn forget(&mut self) {
+        crate::calls::hit("GSSimSecondary.forget");
         self.state.forget();
     }
 
     /// Drops what was read off the skeleton, for a rebuilt body.
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimSecondary.clear");
         self.body = Body::default();
     }
 
@@ -104,6 +110,7 @@ impl GSSimSecondary {
         speed: f64,
         fade: f64,
     ) -> bool {
+        crate::calls::hit("GSSimSecondary.apply");
         let Some(mut skeleton) = skeleton else {
             return false;
         };

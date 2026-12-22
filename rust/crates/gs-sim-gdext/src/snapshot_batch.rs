@@ -17,7 +17,7 @@
 //! differs from its baseline (type and value), as `GSNetBehaviour._finish_read` does with
 //! `GSNetConfig.skip_unchanged_state_applied`; `last_changed` lists the entities that moved.
 
-use godot::classes::Object;
+use godot::classes::{Node3D, Object};
 use godot::prelude::*;
 use gs_sim_snapshot::{Decl, Decoded, Reader, Stop, Value, decode_state};
 use std::cell::{Cell, RefCell};
@@ -26,6 +26,7 @@ use std::rc::Rc;
 
 use crate::interp::GSSimInterpolator;
 use crate::snapshot::{GSSimSnapshotCodec, to_variant};
+use crate::state_mirror::StateMirror;
 
 /// One behaviour of a held entity.
 struct Part {
@@ -45,6 +46,8 @@ struct Part {
     /// When set, the batch writes the mask of groups whose values changed to `_changed_groups`
     /// before the hook, as `GSNetBehaviour._apply_read` does.
     groups: Vec<u8>,
+    /// Does the hook's work for a snapshot that moved the player and changed nothing else.
+    mirror: RefCell<Option<Rc<StateMirror>>>,
 }
 
 struct Entry {
@@ -80,6 +83,10 @@ pub struct GSSimSnapshotBatch {
     changed: RefCell<Vec<i64>>,
     /// Hooks not called because nothing changed, since the batch was made.
     hooks_skipped: Cell<i64>,
+    /// Whether the state mirrors are off (`set_state_mirrors`).
+    mirrors_off: Cell<bool>,
+    /// Hooks a state mirror did the work of, since the batch was made.
+    hooks_mirrored: Cell<i64>,
 }
 
 #[godot_api]
@@ -152,6 +159,7 @@ impl GSSimSnapshotBatch {
                 hooked: row.at(4).try_to::<bool>().unwrap_or(false),
                 always: row.len() >= 6 && row.at(5).try_to::<bool>().unwrap_or(false),
                 groups,
+                mirror: RefCell::new(None),
             });
         }
         let identity = held
@@ -220,6 +228,61 @@ impl GSSimSnapshotBatch {
     fn hooks_skipped(&self) -> i64 {
         crate::calls::hit("GSSimSnapshotBatch.hooks_skipped");
         self.hooks_skipped.get()
+    }
+
+    /// Lets the batch do `behaviour`'s `_net_state_applied` itself on a snapshot that changed only its
+    /// movement (see `state_mirror.rs`). `behaviour` is one of held entity `net_id`'s, with
+    /// `GSFpsNetSync`'s properties; `state` its `GSFpsState`, `node` the body it places. `tick_prop`
+    /// names the behaviour's property that takes the tick (empty: none), `guards` rows of
+    /// `[object, property, wanted bool]` that all have to hold, or the hook runs. `timer_scale` is
+    /// `GSFpsNetSync.timer_scale`. Kept until the entity is forgotten or registered again.
+    /// Returns false, binding nothing, if the entity is not held or not as described.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn bind_state_mirror(
+        &self,
+        net_id: i64,
+        behaviour: Gd<Object>,
+        state: Gd<Object>,
+        node: Gd<Node3D>,
+        tick_prop: StringName,
+        guards: VarArray,
+        timer_scale: f64,
+    ) -> bool {
+        crate::calls::hit("GSSimSnapshotBatch.bind_state_mirror");
+        let entry = self.entries.borrow().get(&net_id).map(Rc::clone);
+        let Some(entry) = entry else {
+            return false;
+        };
+        let Some(part) = entry.parts.iter().find(|p| p.object == behaviour) else {
+            return false;
+        };
+        let mirror = StateMirror::new(
+            &behaviour,
+            &part.props,
+            state,
+            node,
+            tick_prop,
+            &guards,
+            timer_scale,
+        );
+        let bound = mirror.is_some();
+        *part.mirror.borrow_mut() = mirror.map(Rc::new);
+        bound
+    }
+
+    /// Off: every hook runs, bound mirror or not. On is the default.
+    #[func]
+    fn set_state_mirrors(&self, on: bool) {
+        crate::calls::hit("GSSimSnapshotBatch.set_state_mirrors");
+        self.mirrors_off.set(!on);
+    }
+
+    /// How many hooks the state mirrors did the work of since the batch was made.
+    #[func]
+    fn hooks_mirrored(&self) -> i64 {
+        crate::calls::hit("GSSimSnapshotBatch.hooks_mirrored");
+        self.hooks_mirrored.get()
     }
 
     /// Applies up to `args[2]` entities from bit `args[0]` of `bytes` (ending at bit `args[1]`,
@@ -301,7 +364,9 @@ impl GSSimSnapshotBatch {
                 read_now.clear();
                 let mut part_changed = false;
                 let mut changed_groups = 0i64;
-                for (_, index, value) in &flat[at..ends[p]] {
+                let mut changed_bits = 0u128;
+                let rows = &flat[at..ends[p]];
+                for (_, index, value) in rows {
                     let variant = to_variant(value);
                     let prop = &part.props[*index];
                     // What GSNetBehaviour._apply_read counts as a change: absent, another type, or unequal.
@@ -309,6 +374,9 @@ impl GSSimSnapshotBatch {
                         .get(prop)
                         .is_none_or(|old| old.get_type() != variant.get_type() || old != variant);
                     part_changed |= differs;
+                    if differs && *index < 128 {
+                        changed_bits |= 1 << *index;
+                    }
                     if differs && let Some(&g) = part.groups.get(*index) {
                         changed_groups |= 1i64 << g;
                     }
@@ -323,7 +391,15 @@ impl GSSimSnapshotBatch {
                 }
                 entity_changed |= part_changed;
                 if part.hooked {
-                    if !skip_unchanged || part.always || part_changed {
+                    let mirror = part.mirror.borrow().clone();
+                    if mirror.as_ref().is_some_and(|m| m.outgrown(changed_bits)) {
+                        *part.mirror.borrow_mut() = None;
+                    }
+                    if !self.mirrors_off.get()
+                        && mirror.is_some_and(|m| m.run(&mut object, rows, changed_bits, &tick_v))
+                    {
+                        self.hooks_mirrored.set(self.hooks_mirrored.get() + 1);
+                    } else if !skip_unchanged || part.always || part_changed {
                         object.call("_net_state_applied", std::slice::from_ref(&tick_v));
                     } else {
                         skipped += 1;
