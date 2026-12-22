@@ -21,7 +21,7 @@
 use godot::prelude::*;
 use gs_sim_weapon::bullet::{
     BoxInfo, EVENT_STRIDE, Event, HitSet, Hitbox, Pen, Shape, V3, WorldHit, WorldTrace, Xform, add,
-    distance, dot, length, scale, sub, walk,
+    distance, dot, hits_bounds, length, scale, sub, walk,
 };
 
 /// Floats per [method set_boxes] set row.
@@ -115,6 +115,16 @@ struct Scene<'a> {
     rest: &'a [SetRest],
     nodes: &'a [LiveSet],
     names: &'a Names,
+}
+
+impl GSSimShots {
+    /// Whether a line meets the bounds of any set of the last [`Self::pose_live`], enabled or not.
+    pub(crate) fn meets(&self, from: V3, dir: V3, max: f64) -> bool {
+        self.sets
+            .iter()
+            .zip(&self.nodes)
+            .any(|(set, at)| at.live && hits_bounds(set, from, dir, max))
+    }
 }
 
 impl WorldTrace for Scene<'_> {

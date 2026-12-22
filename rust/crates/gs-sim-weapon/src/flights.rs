@@ -1,0 +1,164 @@
+//! One projectile's tick before and after its sweep, as Fatal Contact's `fc_projectiles.gd` flies it: age, fuse,
+//! gravity, damping and the step. Vectors are f32 and factors f64, in the script's order, so both land on the same bits.
+
+use crate::bullet::{V3, add, length};
+
+/// A rocket or a grenade in flight.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Flight {
+    pub position: V3,
+    pub velocity: V3,
+    pub age: i64,
+    /// Ticks until it goes off by itself; 0 for one that goes off on contact.
+    pub fuse: i64,
+    pub life: i64,
+    pub gravity_scale: f64,
+    pub resting: bool,
+}
+
+/// What a projectile does this tick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Move {
+    /// Goes off where it is.
+    Due,
+    /// Lies still, or rides on a body.
+    Rest,
+    /// Has no speed: nothing to sweep.
+    Still,
+    /// Sweeps `distance` along `direction` and, clear, moves by `step`.
+    Fly {
+        step: V3,
+        direction: V3,
+        distance: f64,
+    },
+}
+
+impl Flight {
+    /// Ages it and brings its velocity up to this tick. `damp` is the factor a fused one keeps.
+    pub fn begin(&mut self, delta: f64, gravity: f64, damp: f64) -> Move {
+        self.age += 1;
+        if self.due() {
+            return Move::Due;
+        }
+        if self.resting {
+            return Move::Rest;
+        }
+        if self.gravity_scale > 0.0 {
+            let fall = gravity * self.gravity_scale * delta;
+            self.velocity[1] = (f64::from(self.velocity[1]) - fall) as f32;
+        }
+        if self.fuse > 0 {
+            self.velocity = self.velocity.map(|v| v * damp as f32);
+        }
+        let step = self.velocity.map(|v| v * delta as f32);
+        let distance = length(step);
+        if distance <= 0.0 {
+            return Move::Still;
+        }
+        Move::Fly {
+            step,
+            direction: step.map(|v| v / distance),
+            distance: f64::from(distance),
+        }
+    }
+
+    /// The step of a sweep that met nothing.
+    pub fn advance(&mut self, step: V3) {
+        self.position = add(self.position, step);
+    }
+
+    pub fn life_over(&self) -> bool {
+        self.age >= self.life
+    }
+
+    /// A fuse that ran out, or a grenade cooked past its fuse: no fuse and no speed.
+    fn due(&self) -> bool {
+        if self.fuse > 0 {
+            return self.age >= self.fuse;
+        }
+        self.age <= 1 && self.velocity == [0.0; 3]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DT: f64 = 1.0 / 66.0;
+
+    fn rocket() -> Flight {
+        Flight {
+            velocity: [0.0, 0.0, -44.0],
+            life: 100,
+            ..Flight::default()
+        }
+    }
+
+    #[test]
+    fn a_rocket_flies_straight() {
+        let mut f = rocket();
+        let Move::Fly {
+            step,
+            direction,
+            distance,
+        } = f.begin(DT, 22.0, 0.5)
+        else {
+            panic!("it flies");
+        };
+        assert_eq!(direction, [0.0, 0.0, -1.0]);
+        assert!((distance - 44.0 * DT).abs() < 1e-6);
+        // Damping is a grenade's.
+        assert_eq!(f.velocity, [0.0, 0.0, -44.0]);
+        f.advance(step);
+        assert_eq!(f.position, step);
+    }
+
+    #[test]
+    fn a_grenade_falls_and_slows_until_its_fuse() {
+        let mut f = Flight {
+            fuse: 3,
+            gravity_scale: 1.0,
+            ..rocket()
+        };
+        assert!(matches!(f.begin(DT, 22.0, 0.5), Move::Fly { .. }));
+        assert_eq!(f.velocity[2], -22.0);
+        assert_eq!(f.velocity[1], (0.0 - 22.0 * DT) as f32 * 0.5);
+        assert!(matches!(f.begin(DT, 22.0, 1.0), Move::Fly { .. }));
+        assert_eq!(f.begin(DT, 22.0, 1.0), Move::Due);
+    }
+
+    #[test]
+    fn one_cooked_in_the_hand_is_due_at_once() {
+        let mut f = Flight {
+            life: 100,
+            ..Flight::default()
+        };
+        assert_eq!(f.begin(DT, 22.0, 1.0), Move::Due);
+    }
+
+    #[test]
+    fn a_resting_one_only_ages() {
+        let mut f = Flight {
+            resting: true,
+            fuse: 90,
+            life: 2,
+            gravity_scale: 1.0,
+            ..Flight::default()
+        };
+        assert_eq!(f.begin(DT, 22.0, 1.0), Move::Rest);
+        assert_eq!(f.velocity, [0.0; 3]);
+        assert!(!f.life_over());
+        f.begin(DT, 22.0, 1.0);
+        assert!(f.life_over());
+    }
+
+    #[test]
+    fn one_without_speed_is_not_swept() {
+        let mut f = Flight {
+            age: 5,
+            life: 100,
+            ..Flight::default()
+        };
+        assert_eq!(f.begin(DT, 22.0, 1.0), Move::Still);
+    }
+}

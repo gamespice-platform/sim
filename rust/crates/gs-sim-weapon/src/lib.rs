@@ -13,6 +13,7 @@ pub mod drop_clock;
 pub mod drop_ray;
 pub mod feed;
 pub mod fire;
+pub mod flights;
 pub mod hands;
 pub mod lanes;
 pub mod loans;

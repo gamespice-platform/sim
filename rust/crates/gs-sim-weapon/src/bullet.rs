@@ -350,7 +350,7 @@ pub struct HitSet {
 }
 
 /// `GSHitboxSet._ray_hits_bounds` (and `GSTrace.ray`'s inline copy of it).
-fn hits_bounds(set: &HitSet, from: V3, dir: V3, limit: f64) -> bool {
+pub fn hits_bounds(set: &HitSet, from: V3, dir: V3, limit: f64) -> bool {
     let offset = sub(from, set.centre);
     let gap = dot(offset, offset) as f64 - set.radius * set.radius;
     let along = dot(offset, dir) as f64;

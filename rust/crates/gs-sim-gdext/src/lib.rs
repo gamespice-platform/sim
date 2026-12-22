@@ -83,6 +83,8 @@ mod figure_steps;
 mod figure_ticks;
 #[cfg(feature = "trace")]
 mod flat_trace;
+#[cfg(feature = "weapon")]
+mod flights;
 #[cfg(feature = "grid2d")]
 mod grid2d;
 #[cfg(feature = "hazards")]
