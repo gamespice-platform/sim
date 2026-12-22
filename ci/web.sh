@@ -38,7 +38,7 @@ if [ "$BUILD" = 1 ]; then
         # Its own target dir (std is rebuilt with atomics, so the two must not share one). The extra rustflags
         # add to the side-module ones in rust/.cargo/config.toml; -pthread makes the module import shared memory.
         (cd rust && CARGO_TARGET_DIR=target/web-threads cargo "+$NIGHTLY" build --locked --release -p gs-sim-gdext \
-            --features web -Zbuild-std --target "$TARGET" \
+            --features web-threads -Zbuild-std --target "$TARGET" \
             --config 'target.wasm32-unknown-emscripten.rustflags=["-C","target-feature=+atomics,+bulk-memory,+mutable-globals","-C","link-args=-pthread"]')
     else
         (cd rust && cargo "+$NIGHTLY" build --locked --release -p gs-sim-gdext --features web-nothreads \

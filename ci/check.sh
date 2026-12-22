@@ -12,6 +12,9 @@ dups="$(awk -F'\t' '$0!~/^#/{print $1}' ci/targets.tsv | sort | uniq -d)"
 # The threaded file needs its own base name: the engine dlopens a side module by base name.
 [ "$(awk -F'\t' '$0!~/^#/ && $1 ~ /^web/' ci/targets.tsv)" = "$(printf 'web-wasm32\twasm32-unknown-emscripten\tubuntu-22.04\t{crate}.wasm\tweb.wasm32\nweb-wasm32-threads\twasm32-unknown-emscripten\tubuntu-22.04\t{crate}.threads.wasm\tweb.threads.wasm32')" ] ||
     bad "targets.tsv: the web rows must be web-wasm32 ({crate}.wasm, web.wasm32) and web-wasm32-threads ({crate}.threads.wasm, web.threads.wasm32)"
+# Without it the threaded web module panics on the first call from a worker ("different thread than main").
+grep -q '^web-threads = .*"godot/experimental-threads"' rust/crates/gs-sim-gdext/Cargo.toml && grep -q -- '--features web-threads ' ci/web.sh ||
+    bad "the threaded web build must use the web-threads feature (godot/experimental-threads)"
 grep -q 'emscripten-wasm-eh=false' rust/.cargo/config.toml 2>/dev/null || bad "rust/.cargo/config.toml lost the side-module flags"
 for wf in .github/workflows/ci.yml .github/workflows/release.yml; do
     for p in $(awk -F'\t' '$0!~/^#/{print $1}' ci/targets.tsv); do

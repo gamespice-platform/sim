@@ -59,7 +59,7 @@ gs-sim-panes = { path = "../gs-sim-panes", optional = true }
 gs-sim-pool = { path = "../gs-sim-pool" }
 
 # Native brains, aims and motors run on game worker threads (FC bot_threads): without this the
-# binding panics off the main thread. Not on the web: its builds are single-threaded.
+# binding panics off the main thread. The threaded web build needs it too (feature web-threads).
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
@@ -119,5 +119,8 @@ npc_ai_avoid = ["dep:gs-sim-npcai"]
 unlag = ["dep:gs-sim-unlag"]
 panes = ["dep:gs-sim-panes"]
 # A web side module (wasm32-unknown-emscripten, nightly, -Zbuild-std); see docs/web.md.
-web = ["godot/api-custom", "godot/experimental-wasm", "godot/lazy-function-tables"]
-web-nothreads = ["web", "godot/experimental-wasm-nothreads"]
+web = ["godot/api-custom", "godot/experimental-wasm"]
+# Lazy method tables are not thread safe: godot-ffi refuses them next to experimental-threads.
+web-nothreads = ["web", "godot/lazy-function-tables", "godot/experimental-wasm-nothreads"]
+# The pthread side module: Godot calls in from workers, so the binding must allow any thread.
+web-threads = ["web", "godot/experimental-threads"]
