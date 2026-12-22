@@ -33,7 +33,15 @@ impl GSSimWeaponLanes {
             burst,
             auto,
             hold,
+            wide: self.rules.wide,
         };
+    }
+
+    /// `GSWeaponArsenal.wide_lanes`: held bursts, release ticks and held switches get a lane too. Off until called.
+    #[func]
+    fn set_wide(&mut self, on: bool) {
+        crate::calls::hit("GSSimWeaponLanes.set_wide");
+        self.rules.wide = on;
     }
 
     /// 1 idle, 2 cooling, 0 neither, -1 the script decides (`gs_sim_weapon::lanes::lane`).

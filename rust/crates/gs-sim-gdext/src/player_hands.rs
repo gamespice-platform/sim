@@ -19,6 +19,7 @@ impl GSSimPlayerState {
         hold: i64,
     ) {
         crate::calls::hit("GSSimPlayerState.set_lane_rules");
+        let wide = self.hands.rules.is_some_and(|r| r.wide);
         self.hands.rules = Some(Rules {
             attack,
             refused,
@@ -26,7 +27,21 @@ impl GSSimPlayerState {
             burst,
             auto,
             hold,
+            wide,
         });
+    }
+
+    /// `GSSimWeaponLanes.set_wide`, for [method run_lanes]. False, with nothing done, before [method set_lane_rules].
+    #[func]
+    fn set_lane_wide(&mut self, on: bool) -> bool {
+        crate::calls::hit("GSSimPlayerState.set_lane_wide");
+        match self.hands.rules.as_mut() {
+            Some(rules) => {
+                rules.wide = on;
+                true
+            }
+            None => false,
+        }
     }
 
     /// Player slot's `GSWeaponArsenal.lane_row`, when it changed; its slot columns must be read at the revision it

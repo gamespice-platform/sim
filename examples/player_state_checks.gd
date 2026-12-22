@@ -96,7 +96,10 @@ static func _lane_rows(state: RefCounted, roster: PackedInt64Array, check: Calla
 	state.call(&"set_lane_rules", 1, 14, 3, 2, 1, 4)
 	var bad := 0
 	var seen := {}
-	for tick: int in range(200):
+	for tick: int in range(400):
+		if tick == 200:
+			one.call(&"set_wide", true)
+			var _w: Variant = state.call(&"set_lane_wide", true)
 		var want := PackedInt32Array()
 		for slot: int in roster:
 			var busy := rng.randi_range(0, 9)
@@ -114,7 +117,7 @@ static func _lane_rows(state: RefCounted, roster: PackedInt64Array, check: Calla
 		if state.call(&"run_lanes", tick) != want:
 			bad += 1
 	check.call(bad == 0 and seen.size() == 4 and before.count(-1) == roster.size(),
-			"GSSimPlayerState.run_lanes: 200 ticks of lanes as GSSimWeaponLanes answers them",
+			"GSSimPlayerState.run_lanes: 400 ticks of lanes, half of them wide, as GSSimWeaponLanes answers them",
 			"%d ticks differ, %d kinds seen" % [bad, seen.size()])
 
 

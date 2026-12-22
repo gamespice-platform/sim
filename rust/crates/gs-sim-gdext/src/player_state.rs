@@ -59,8 +59,9 @@ impl GSSimPlayerState {
     /// 5: `take_spread` also answers how many ticks ran, so a held trigger's count is owned here while lent.
     /// 6: `run_settled`, which players' turns this tick change nothing but their lent spread.
     /// 7: `run_turns`, the same rows for players whose weapon is busy (body quiet, spread not lent).
+    /// 8: `set_lane_wide`, lanes for a held burst, a release tick and a trigger held through a switch.
     #[constant]
-    const API: i64 = 7;
+    const API: i64 = 8;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;

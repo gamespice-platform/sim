@@ -46,6 +46,9 @@ pub struct Rules {
     pub burst: i64,
     pub auto: i64,
     pub hold: i64,
+    /// `GSWeaponArsenal.wide_lanes`: also take a held burst trigger, the tick a trigger comes up, and a trigger held
+    /// through a pending switch. False: those are the full tick.
+    pub wide: bool,
 }
 
 /// One ask. `prev_buttons` is -1 for no previous command; `cool_ok` carries the caller's own conditions for the
@@ -74,7 +77,9 @@ pub fn lane(rules: &Rules, row: &[i64], ask: &Ask) -> i64 {
     let slot_fresh = row[SLOT_REV] >= 0 && row[SLOT_REV] == ask.revision;
     if ask.buttons == 0 {
         // is_idle_for (a command with nothing pressed never cools).
-        if other_slot || ask.prev_buttons > 0 {
+        // The tick a trigger comes up only tells the behaviour so; one that listens has no fixed `NEEDS_POSED`.
+        let released = rules.wide && ask.prev_buttons == rules.attack;
+        if other_slot || (ask.prev_buttons > 0 && !released) {
             return NONE;
         }
         let timed = row[SWITCH_DONE] >= 0 || row[RELOADING] != 0;
@@ -86,16 +91,22 @@ pub fn lane(rules: &Rules, row: &[i64], ask: &Ask) -> i64 {
         {
             return NONE;
         }
-        if !slot_fresh {
-            return SCRIPT;
-        }
-        if row[HAS_SLOT] == 0 {
+        return rest(row, slot_fresh);
+    }
+    if rules.wide && row[SWITCH_DONE] >= 0 {
+        // A switch not yet due answers "Switching." before the trigger is read.
+        let waiting = row.get(WAIT_UNTIL).is_some_and(|&due| ask.tick < due);
+        if !ask.cool_ok
+            || !waiting
+            || ask.buttons != rules.attack
+            || other_slot
+            || row[BURST_LEFT] > 0
+            || row[CHARGE_STARTED] >= 0
+            || row[BUFFER_UNTIL] >= 0
+        {
             return NONE;
         }
-        if row[POSTURE_VALID] == 0 || row[NEEDS_POSED] < 0 {
-            return SCRIPT;
-        }
-        return if row[NEEDS_POSED] == 0 { IDLE } else { NONE };
+        return rest(row, slot_fresh);
     }
     // cooling_row_for.
     if !ask.cool_ok || row[SWITCH_DONE] >= 0 || row[POSTURE_VALID] == 0 {
@@ -111,7 +122,7 @@ pub fn lane(rules: &Rules, row: &[i64], ask: &Ask) -> i64 {
     {
         return NONE;
     }
-    if row[CHARGE_STARTED] >= 0 || row[BURST_LEFT] > 0 {
+    if row[CHARGE_STARTED] >= 0 || (row[BURST_LEFT] > 0 && !rules.wide) {
         return NONE;
     }
     if !slot_fresh {
@@ -121,10 +132,15 @@ pub fn lane(rules: &Rules, row: &[i64], ask: &Ask) -> i64 {
         return NONE;
     }
     let mode = row[MODE];
-    if mode == rules.charge || mode == rules.burst {
+    let bursting = row[BURST_LEFT] > 0;
+    if mode == rules.burst {
+        // A held trigger starts no burst; one under way fires its next shot when the cadence is up.
+        if !rules.wide || (bursting && ask.tick >= row[NEXT_USE]) {
+            return NONE;
+        }
+    } else if mode == rules.charge || bursting {
         return NONE;
-    }
-    if ask.tick >= row[NEXT_USE] {
+    } else if ask.tick >= row[NEXT_USE] {
         if mode == rules.auto || mode == rules.hold {
             // A trigger that can pay fires (not dry); one that cannot is _dry_held's to judge.
             if row[CAN_PAY] != 0 {
@@ -143,6 +159,20 @@ pub fn lane(rules: &Rules, row: &[i64], ask: &Ask) -> i64 {
     }
 }
 
+/// The slot half of `is_idle_for`: something in hand whose tick reads no context.
+fn rest(row: &[i64], slot_fresh: bool) -> i64 {
+    if !slot_fresh {
+        return SCRIPT;
+    }
+    if row[HAS_SLOT] == 0 {
+        return NONE;
+    }
+    if row[POSTURE_VALID] == 0 || row[NEEDS_POSED] < 0 {
+        return SCRIPT;
+    }
+    if row[NEEDS_POSED] == 0 { IDLE } else { NONE }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +184,11 @@ mod tests {
         burst: 2,
         auto: 1,
         hold: 4,
+        wide: false,
+    };
+    const WIDE: Rules = Rules {
+        wide: true,
+        ..RULES
     };
 
     fn row() -> [i64; LEN] {
@@ -225,6 +260,50 @@ mod tests {
         r[RELOADING] = 0;
         r[SWITCH_DONE] = 8;
         assert_eq!(lane(&RULES, &r, &ask(0, 0, 7)), IDLE);
+    }
+
+    #[test]
+    fn wide_takes_the_release_tick() {
+        let r = row();
+        assert_eq!(lane(&WIDE, &r, &ask(0, 1, 5)), IDLE);
+        assert_eq!(lane(&WIDE, &r, &ask(0, 1 | 4, 5)), NONE, "more was held");
+        let mut heard = r;
+        heard[NEEDS_POSED] = -1;
+        assert_eq!(lane(&WIDE, &heard, &ask(0, 1, 5)), SCRIPT);
+        let mut charge = r;
+        charge[CHARGE_STARTED] = 2;
+        assert_eq!(lane(&WIDE, &charge, &ask(0, 1, 5)), NONE);
+    }
+
+    #[test]
+    fn wide_takes_a_trigger_held_through_a_switch() {
+        let mut r = [-1_i64; LEN + 1];
+        r[..LEN].copy_from_slice(&row());
+        r[SWITCH_DONE] = 20;
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 5)), NONE, "no due tick");
+        r[WAIT_UNTIL] = 8;
+        assert_eq!(lane(&RULES, &r, &ask(1, 1, 5)), NONE);
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 5)), IDLE);
+        assert_eq!(lane(&WIDE, &r, &ask(1, 0, 5)), IDLE, "a fresh press");
+        assert_eq!(lane(&WIDE, &r, &ask(1 | 4, 1, 5)), NONE);
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 8)), NONE, "due");
+        let mut client = ask(1, 1, 5);
+        client.cool_ok = false;
+        assert_eq!(lane(&WIDE, &r, &client), NONE);
+    }
+
+    #[test]
+    fn wide_takes_a_held_burst_between_shots() {
+        let mut r = row();
+        r[MODE] = 2;
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 5)), COOL);
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 100)), COOL, "burst over");
+        r[BURST_LEFT] = 2;
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 99)), COOL);
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 100)), NONE, "the next shot");
+        assert_eq!(lane(&WIDE, &r, &ask(1, 0, 5)), NONE, "a fresh press");
+        r[MODE] = 1;
+        assert_eq!(lane(&WIDE, &r, &ask(1, 1, 5)), NONE, "left from a burst");
     }
 
     #[test]

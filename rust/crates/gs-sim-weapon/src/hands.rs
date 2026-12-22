@@ -108,6 +108,7 @@ mod tests {
             burst: 2,
             auto: 1,
             hold: 4,
+            wide: false,
         });
         assert_eq!(hands.lane(2, 5), IDLE);
         hands.set_command(2, 1, 0, 0, true);
