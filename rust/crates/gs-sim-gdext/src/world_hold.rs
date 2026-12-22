@@ -28,7 +28,7 @@ pub(crate) fn xf(t: Transform3D) -> Xform {
 }
 
 #[inline]
-fn gt(x: Xform) -> Transform3D {
+pub(crate) fn gt(x: Xform) -> Transform3D {
     Transform3D::new(
         Basis::from_rows(gv(x.rows[0]), gv(x.rows[1]), gv(x.rows[2])),
         gv(x.origin),
@@ -98,6 +98,7 @@ impl GSSimWorldHold {
             sprint_degrees: v3(sprint_degrees),
             wall_tilt,
             push,
+            grown: 1.0,
         };
         gt(hold(&self.keys, &h))
     }
@@ -279,6 +280,7 @@ impl GSSimWorldHoldBatch {
                     sprint_degrees: s.sprint_degrees,
                     wall_tilt: r[11],
                     push: r[12],
+                    grown: 1.0,
                 };
                 holder.set_transform(gt(hold(&s.keys, &h)));
             }

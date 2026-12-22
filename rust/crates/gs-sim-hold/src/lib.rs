@@ -8,6 +8,8 @@
 //! composed about the grip. Engine `Vector3`/`Basis` math in `f32`, the script's floats in `f64`, rounded to
 //! `f32` exactly where the engine rounds them, so the answer is the script's to the bit.
 
+pub mod awake;
+
 use gs_sim_math::{Vec3, Xform, clampf, lerp_f32, maxf};
 
 /// A basis as the engine stores it: three rows.
@@ -185,6 +187,8 @@ pub struct HoldIn {
     pub wall_tilt: f64,
     /// `_kick + _wall_amount`: metres back along the grip's z.
     pub push: f64,
+    /// `_regrown`: the size the next thrown weapon is drawn at as it comes up; 1 is full.
+    pub grown: f64,
 }
 
 /// The sprint carry's offset and turn (`AwWorldModel._sprint_carry`).
@@ -205,6 +209,9 @@ pub fn hold(keys: &[Key], h: &HoldIn) -> Xform {
     } else if h.looking {
         moved = h.looked_moved;
         turn = euler_degrees(h.looked_degrees);
+    }
+    if h.grown < 1.0 {
+        turn = turn.map(|row| row.scale(h.grown));
     }
     if h.reload > 0.0 {
         let share = smoothstep01(h.reload);
@@ -361,6 +368,7 @@ mod tests {
             action: 1.0,
             rest,
             push: 0.05,
+            grown: 1.0,
             ..Default::default()
         };
         let x = hold(&[], &h);

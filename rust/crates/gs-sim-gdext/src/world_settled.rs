@@ -17,10 +17,25 @@ const MARGIN: f64 = 0.93;
 const WAKE: f64 = -1.0;
 
 /// The support arm of the person holding the gun.
-struct Arm {
-    skeleton: InstanceId,
-    shoulder: i32,
-    rest: f64,
+pub(crate) struct Arm {
+    pub skeleton: InstanceId,
+    pub shoulder: i32,
+    pub rest: f64,
+}
+
+impl Arm {
+    /// [param at] pulled in to what the arm reaches from [param hand]; none when the body was swapped under the
+    /// gun, for the script to measure the new arm.
+    pub fn reachable(&self, at: V3, hand: V3) -> Option<V3> {
+        let sk = node::<Skeleton3D>(self.skeleton)?;
+        if !sk.is_inside_tree() || sk.is_queued_for_deletion() {
+            return None;
+        }
+        let world = sk.get_global_transform();
+        let reach = self.rest * STRETCH * MARGIN * world.basis.get_scale().x as f64;
+        let shoulder = xf(world).xform(v3(sk.get_bone_global_pose(self.shoulder).origin));
+        Some(reachable(at, hand, shoulder, reach))
+    }
 }
 
 struct Slot {
@@ -42,7 +57,7 @@ enum Frame {
     Probe,
 }
 
-fn node<T: GodotClass + Inherits<Object>>(id: InstanceId) -> Option<Gd<T>> {
+pub(crate) fn node<T: GodotClass + Inherits<Object>>(id: InstanceId) -> Option<Gd<T>> {
     Gd::<T>::try_from_instance_id(id).ok()
 }
 
@@ -73,17 +88,10 @@ impl Slot {
             let held = xf(holder.get_global_transform());
             let mut at = support_point(&held, self.support_local, Reload::default(), &[]);
             if let Some(arm) = &self.arm {
-                // A body swapped under the gun: the script measures the new arm.
-                let Some(sk) = node::<Skeleton3D>(arm.skeleton) else {
+                let Some(near) = arm.reachable(at, held.origin) else {
                     return Frame::Wake;
                 };
-                if !sk.is_inside_tree() || sk.is_queued_for_deletion() {
-                    return Frame::Wake;
-                }
-                let world = sk.get_global_transform();
-                let reach = arm.rest * STRETCH * MARGIN * world.basis.get_scale().x as f64;
-                let shoulder = xf(world).xform(v3(sk.get_bone_global_pose(arm.shoulder).origin));
-                at = reachable(at, held.origin, shoulder, reach);
+                at = near;
             }
             person.call(grip, &[gv(at).to_variant()]);
         }
