@@ -1,5 +1,5 @@
 //! `GSSimPlayerState.run_settled`: which players' turns this tick are settled (`gs_sim_players::settled`), asked once
-//! for the whole roster before the walk.
+//! for the whole roster before the walk; `run_turns` also answers the ones quiet in all but the weapon.
 
 use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
@@ -22,8 +22,24 @@ impl GSSimPlayerState {
     #[func]
     fn run_settled(&self, rows: PackedFloat64Array, slack: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimPlayerState.run_settled");
+        self.turns(rows.as_slice(), slack, true)
+    }
+
+    /// [method run_settled]'s rows for every living player whose motor ran, whatever its weapon does: the first float is
+    /// 2 for a settled turn (its spread state is lent), 1 when only the body's half of the turn is quiet (head,
+    /// volumes and floor as in a settled one; the weapon ticks on its own), 0 when neither.
+    #[func]
+    fn run_turns(&self, rows: PackedFloat64Array, slack: f64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimPlayerState.run_turns");
+        self.turns(rows.as_slice(), slack, false)
+    }
+}
+
+impl GSSimPlayerState {
+    /// [`settled::row`] for every row; with `lent_only` a player whose spread state is not lent answers zeros.
+    fn turns(&self, rows: &[f64], slack: f64, lent_only: bool) -> PackedFloat64Array {
         let motor = self.motor.as_ref().map(|m| m.bind());
-        let (rows, _) = rows.as_slice().as_chunks::<{ settled::IN }>();
+        let (rows, _) = rows.as_chunks::<{ settled::IN }>();
         let mut out = vec![0.0; rows.len() * settled::OUT];
         let (answers, _) = out.as_chunks_mut::<{ settled::OUT }>();
         for (row, answer) in rows.iter().zip(answers) {
@@ -32,9 +48,9 @@ impl GSSimPlayerState {
                 continue;
             }
             let slot = row[0] as usize;
-            let ready = self.loans.held(slot)
-                && self.states.cols(slot).is_some_and(|own| own[ALIVE] != 0.0);
-            if !ready {
+            let lent = self.loans.held(slot);
+            let alive = self.states.cols(slot).is_some_and(|own| own[ALIVE] != 0.0);
+            if !alive || (lent_only && !lent) {
                 continue;
             }
             let ran = motor
@@ -42,6 +58,9 @@ impl GSSimPlayerState {
                 .and_then(|m| m.slot_tick(m.keyed_slot(slot)))
                 .map(|(before, new, _)| (before, new));
             settled::row(row[1], row[2], slack, ran, answer);
+            if lent && !lent_only && answer[0] != 0.0 {
+                answer[0] = 2.0;
+            }
         }
         PackedFloat64Array::from(out)
     }

@@ -58,8 +58,9 @@ impl GSSimPlayerState {
     /// 4: health regeneration (`write_regen`, `regen_at`, `step_regen`).
     /// 5: `take_spread` also answers how many ticks ran, so a held trigger's count is owned here while lent.
     /// 6: `run_settled`, which players' turns this tick change nothing but their lent spread.
+    /// 7: `run_turns`, the same rows for players whose weapon is busy (body quiet, spread not lent).
     #[constant]
-    const API: i64 = 6;
+    const API: i64 = 7;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
