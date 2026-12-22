@@ -13,6 +13,7 @@
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 
+use crate::carry_state::GSSimCarryState;
 use crate::figure::{GSSimFigurePose, GSSimLegs, GSSimTurnLimit};
 use crate::figure_mind::{GSSimFigureMind, OUT_STRIDE};
 use crate::finger_ease::GSSimFingerEase;
@@ -27,6 +28,15 @@ const LOWER_STRIDE: usize = 10;
 /// Entries per `mind` call: the mind, the motion dictionary, the transform; and its numbers: delta,
 /// speed, bits.
 const MIND_STRIDE: usize = 3;
+/// Entries per `mind_carry` call: `mind`'s three, then the carry's state or null.
+const CARRY_STRIDE: usize = 4;
+/// `figure_mind`'s bit for a figure that carries, and the two `mind_carry` adds: the carry was stepped,
+/// and its eases differ from before.
+const CARRYING: i64 = 2;
+const CARRY_STEPPED: i64 = 64;
+const CARRY_CHANGED: i64 = 128;
+/// Where `mind` returns its bits.
+const BITS: usize = 1;
 /// Entries per figure in [method GSSimFigureBatch.hold]: the support hand, the finger ease, the
 /// skeleton, the clip, the arm's bones and the bones above it.
 const HOLD_STRIDE: usize = 6;
@@ -44,6 +54,22 @@ fn plane(v: Option<&Variant>) -> Plane {
 
 fn val<T: FromGodot + Default>(v: Option<&Variant>) -> T {
     v.and_then(|v| v.try_to::<T>().ok()).unwrap_or_default()
+}
+
+fn think(
+    mut mind: Gd<GSSimFigureMind>,
+    f: &[Variant],
+    delta: f64,
+    speed: f64,
+    bits: f64,
+) -> [f64; OUT_STRIDE] {
+    mind.bind_mut().run(
+        &val::<VarDictionary>(f.get(1)),
+        &val::<Transform3D>(f.get(2)),
+        delta,
+        speed,
+        bits as i64,
+    )
 }
 
 #[derive(GodotClass)]
@@ -66,16 +92,48 @@ impl GSSimFigureBatch {
             .zip(values.as_slice().as_chunks::<MIND_STRIDE>().0)
         {
             let told = match obj::<GSSimFigureMind>(f.first()) {
-                Some(mut mind) => mind.bind_mut().run(
-                    &val::<VarDictionary>(f.get(1)),
-                    &val::<Transform3D>(f.get(2)),
-                    delta,
-                    speed,
-                    bits as i64,
-                ),
+                Some(mind) => think(mind, f, delta, speed, bits),
                 None => [0.0; OUT_STRIDE],
             };
             out.extend_from_slice(&told);
+        }
+        PackedFloat64Array::from(out)
+    }
+
+    /// [method mind], then each figure's carry with what its mind decided (`GSSimCarryState.step`):
+    /// [param calls] has a fourth entry a figure, its carry state or null. Returns fifteen values a
+    /// figure: `mind`'s eleven, with 64 added to the bits when the carry was stepped here and 128 when
+    /// that changed an ease, then the carry's weight, aim, reload and swap.
+    #[func]
+    fn mind_carry(&self, calls: VarArray, values: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFigureBatch.mind_carry");
+        let c: Vec<Variant> = calls.iter_shared().collect();
+        let rows = c.as_chunks::<CARRY_STRIDE>().0;
+        let mut out = Vec::with_capacity(rows.len() * (OUT_STRIDE + 4));
+        for (f, &[delta, speed, bits]) in rows
+            .iter()
+            .zip(values.as_slice().as_chunks::<MIND_STRIDE>().0)
+        {
+            let mut told = [0.0; OUT_STRIDE];
+            let mut eases = [0.0; 4];
+            if let Some(mind) = obj::<GSSimFigureMind>(f.first()) {
+                told = think(mind, f, delta, speed, bits);
+                if let Some(mut carry) = obj::<GSSimCarryState>(f.get(3)) {
+                    let mut said = told[BITS] as i64;
+                    let mut carry = carry.bind_mut();
+                    let before = carry.eases();
+                    if let Some(now) = carry.run(delta, said & CARRYING != 0) {
+                        eases = now;
+                        said |= CARRY_STEPPED;
+                        if now != before {
+                            said |= CARRY_CHANGED;
+                        }
+                    }
+                    told[BITS] = said as f64;
+                }
+            }
+            out.extend_from_slice(&told);
+            out.extend_from_slice(&eases);
         }
         PackedFloat64Array::from(out)
     }

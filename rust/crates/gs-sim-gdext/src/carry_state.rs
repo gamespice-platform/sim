@@ -1,0 +1,94 @@
+//! `GSSimCarryState`: one gun carry's eases (`GSHumanoidCarryPose.step`, `fired`, `resume`).
+//!
+//! The kernel is `gs_sim_figure::carry_state`. This side owns the numbers; the script tells it when a
+//! flag, the style or an ease is set, mirrors the four eases a step returns, and hands it to
+//! `GSSimFigurePose.carry_state` so a frame's draw carries only its own arguments.
+//! `GSSimFigureBatch.mind_carry` steps a whole crowd's in one call. Drawing only.
+
+use godot::prelude::*;
+use gs_sim_figure::CarryFrame;
+use gs_sim_figure::carry_state::{CarryDraw, CarryFlags, CarryState};
+
+use crate::finger_ease::GSSimFingerEase;
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimCarryState {
+    state: CarryState,
+    ease: Option<Gd<GSSimFingerEase>>,
+}
+
+impl GSSimCarryState {
+    /// Steps the carry and its finger ease; `None` when the script must give it a style first.
+    pub(crate) fn run(&mut self, delta: f64, active: bool) -> Option<[f64; 4]> {
+        if !self.state.can_step(active) {
+            return None;
+        }
+        self.state.step(delta, active);
+        if let Some(ease) = self.ease.as_mut() {
+            ease.bind_mut().step(delta, self.state.is_out());
+        }
+        Some(self.state.eases.to_array())
+    }
+
+    pub(crate) fn eases(&self) -> [f64; 4] {
+        self.state.eases.to_array()
+    }
+
+    pub(crate) fn frame(&self, draw: CarryDraw) -> CarryFrame {
+        self.state.frame(draw)
+    }
+}
+
+#[godot_api]
+impl GSSimCarryState {
+    #[constant]
+    const API: i64 = 1;
+
+    /// Raised 1, reloading 2, switching 4, has a style 8, the style was chosen 16.
+    #[func]
+    fn flags(&mut self, bits: i64) {
+        crate::calls::hit("GSSimCarryState.flags");
+        self.state.flags = CarryFlags::from_bits(bits);
+    }
+
+    /// A shot; [param bolt] seconds of bolt work, 0 for none.
+    #[func]
+    fn fired(&mut self, bolt: f64) {
+        crate::calls::hit("GSSimCarryState.fired");
+        self.state.fired(bolt);
+    }
+
+    /// Drawn again after a gap. Leaves the finger ease to the script.
+    #[func]
+    fn resume(&mut self) {
+        crate::calls::hit("GSSimCarryState.resume");
+        self.state.resume();
+    }
+
+    /// The script set an ease itself: weight, aim, reload, swap.
+    #[func]
+    fn put(&mut self, weight: f64, aim: f64, reload: f64, swap: f64) {
+        crate::calls::hit("GSSimCarryState.put");
+        let e = &mut self.state.eases;
+        (e.weight, e.aim, e.reload, e.swap) = (weight, aim, reload, swap);
+    }
+
+    /// The finger ease to step with the carry; null for none.
+    #[func]
+    fn set_ease(&mut self, ease: Option<Gd<GSSimFingerEase>>) {
+        crate::calls::hit("GSSimCarryState.set_ease");
+        self.ease = ease;
+    }
+
+    /// One carry's step; returns weight, aim, reload, swap, or nothing when the script must give the
+    /// carry its default style first.
+    #[func]
+    fn step(&mut self, delta: f64, active: bool) -> PackedFloat64Array {
+        crate::calls::hit("GSSimCarryState.step");
+        match self.run(delta, active) {
+            Some(eases) => PackedFloat64Array::from(eases.to_vec()),
+            None => PackedFloat64Array::new(),
+        }
+    }
+}

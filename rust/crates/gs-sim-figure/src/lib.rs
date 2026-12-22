@@ -28,6 +28,7 @@ pub trait Pose {
 
 mod body;
 mod carry;
+pub mod carry_state;
 pub mod ease;
 pub mod mind;
 pub mod overlay;

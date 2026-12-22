@@ -65,7 +65,7 @@ impl GSSimFingerEase {
 
     /// [param delta] seconds on; [param out] when the carry has eased out.
     #[func]
-    fn step(&mut self, delta: f64, out: bool) {
+    pub(crate) fn step(&mut self, delta: f64, out: bool) {
         crate::calls::hit("GSSimFingerEase.step");
         self.ease.step(delta, out);
     }

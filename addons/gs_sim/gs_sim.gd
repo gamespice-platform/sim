@@ -60,6 +60,7 @@ const MODULES := {
 	&"figure": &"GSSimLegs",
 	&"figure_steps": &"GSSimFigureSteps",
 	&"finger_ease": &"GSSimFingerEase",
+	&"carry_state": &"GSSimCarryState",
 	&"support_hand": &"GSSimSupportHand",
 	&"figure_overlay": &"GSSimFigureOverlay",
 	&"figure_mind": &"GSSimFigureMind",

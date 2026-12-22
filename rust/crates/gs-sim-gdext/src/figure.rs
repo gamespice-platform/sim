@@ -10,10 +10,13 @@ use std::cell::Cell;
 
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
+use gs_sim_figure::carry_state::CarryDraw;
 use gs_sim_figure::{
     CarryBody, CarryFrame, CarryStyle, FloorLeg, Legs, Pose, TurnLimit, Wall, WallLeg,
 };
 use gs_sim_math::{Quat, Vec3, Xform};
+
+use crate::carry_state::GSSimCarryState;
 
 pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -721,9 +724,18 @@ pub struct GSSimFigurePose {
     rots: Vec<Option<Quat>>,
     carry_body: Option<CarryBody>,
     carry_style: Option<CarryStyle>,
+    carry_state: Option<Gd<GSSimCarryState>>,
 }
 
 impl GSSimFigurePose {
+    /// The script's full frame, or its short one ([`CarryDraw`]) with the carry state's eases.
+    fn carry_frame(&self, v: &[f64]) -> Option<CarryFrame> {
+        match CarryDraw::from_slice(v) {
+            Some(draw) => Some(self.carry_state.as_ref()?.bind().frame(draw)),
+            None => CarryFrame::from_slice(v),
+        }
+    }
+
     fn parents_for(&mut self, skeleton: &Gd<Skeleton3D>) {
         let seen = Seen::of(skeleton);
         if self.parents_seen != seen {
@@ -852,6 +864,14 @@ impl GSSimFigurePose {
         });
     }
 
+    /// The carry whose eases a short frame takes: weight drawn, sprint, phase, pitch, size, speed, 1
+    /// for the other hand on the gun. Null: every frame is a full one.
+    #[func]
+    fn set_carry_state(&mut self, state: Option<Gd<GSSimCarryState>>) {
+        crate::calls::hit("GSSimFigurePose.set_carry_state");
+        self.carry_state = state;
+    }
+
     /// `GSHumanoidCarryPose.apply` past its checks: poses the gun arm (`bones`: upper, lower,
     /// hand) and returns the support grip, `Vector3.INF` for none. `frame` is the
     /// [`CarryFrame`] layout; `keyed` whether the clip keys each finger root.
@@ -873,8 +893,7 @@ impl GSSimFigurePose {
         ) else {
             return none;
         };
-        let (&[a, b, c], Some(f)) = (bones.as_slice(), CarryFrame::from_slice(frame.as_slice()))
-        else {
+        let (&[a, b, c], Some(f)) = (bones.as_slice(), self.carry_frame(frame.as_slice())) else {
             return none;
         };
         let seen = Seen::of(&skeleton);
@@ -952,6 +971,7 @@ impl GSSimFigurePose {
             let bones = l.bind_mut().twist_bones(&skeleton);
             bones.map(|b| (l, b))
         });
+        let frame = self.carry_frame(carry_frame.as_slice());
         self.parents_for(&skeleton);
         let to = xf(&to_figure);
         let mut s = Skel::new(
@@ -977,7 +997,7 @@ impl GSSimFigurePose {
             carry_bones.as_slice(),
             self.carry_body.as_ref(),
             self.carry_style.as_ref(),
-            CarryFrame::from_slice(carry_frame.as_slice()),
+            frame,
         ) {
             carried = true;
             grip = gs_sim_figure::carry(&mut s, body, style, [a, b, c], keyed.as_slice(), &to, &f);

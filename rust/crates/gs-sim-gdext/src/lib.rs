@@ -46,6 +46,8 @@ mod brain_think;
 #[cfg(feature = "brain")]
 mod brain_walk;
 mod calls;
+#[cfg(feature = "figure")]
+mod carry_state;
 mod cell;
 #[cfg(feature = "clips")]
 mod clip_batch;
