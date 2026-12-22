@@ -1,5 +1,5 @@
 //! `GSSimPlayerState`'s reloads (`gs_sim_weapon::feed`): what a player's weapon holds and draws from while it reloads,
-//! written when the reload starts, and what the end of its clock puts in. The arsenal keeps the mirror and the signals.
+//! written as its clock ends, and what the end of its clock puts in. The arsenal keeps the mirror and the signals.
 
 use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;

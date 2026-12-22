@@ -1,5 +1,5 @@
 //! The server's resident reloads: per player slot, what the weapon in hand holds and draws from while it reloads
-//! (`GSWeaponArsenal`'s magazine and reserve), written when a reload starts, and [`Feeds::finish`] for the tick its
+//! (`GSWeaponArsenal`'s magazine and reserve), written as the reload's clock ends, and [`Feeds::finish`] for the tick its
 //! clock ends: `_fill_script` of `gs_weapon_arsenal_reload.gd`.
 
 /// A reloading weapon's rounds.
