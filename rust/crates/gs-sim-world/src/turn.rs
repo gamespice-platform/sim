@@ -3,10 +3,12 @@
 use crate::aim::{Handling, along, upright};
 use crate::limit;
 use crate::player::Player;
+use crate::shots::Combat;
 use gs_sim_arsenal::{Bash, Command, Context, Def, Event, Kind, Turn, Use, button};
 use gs_sim_math::Vec3;
 use gs_sim_players::state::{ALIVE, EYE_HEIGHT, LAST_HURT, PITCH, States};
 use gs_sim_weapon::aim::{AIRBORNE, CROUCHES, SLIDES, WALL_RUNS, aim};
+use gs_sim_weapon::bullet::{V3, Xform};
 use gs_sim_weapon::{Frame, Posture};
 
 /// The motor's yaw column (`GSFpsStateColumns`).
@@ -18,6 +20,14 @@ const MOTOR: usize = 32;
 pub trait Site {
     /// The motor's columns of the player in table slot `slot`.
     fn cols(&self, slot: usize) -> Option<&[f64]>;
+
+    /// The root of the player's hitboxes with the feet at `feet`; a body that turns its hitboxes says so here.
+    fn root(&self, _slot: usize, feet: V3) -> Xform {
+        Xform {
+            o: feet,
+            ..Xform::IDENTITY
+        }
+    }
 
     /// Where a wall turns the barrel of a player looking along `direction`, in the view's space; `None` = no wall.
     fn barrel(&self, _slot: usize, _stance: &Stance) -> Option<Vec3> {
@@ -73,6 +83,8 @@ pub struct World {
     pub handling: Vec<Handling>,
     pub frame: Frame,
     pub rules: Rules,
+    /// Hitboxes, damage rules and what the shots did.
+    pub combat: Combat,
     /// In turn order.
     pub fired: Vec<Fired>,
     pub rays: Vec<Vec3>,

@@ -7,12 +7,20 @@
 //!
 //! A player who carries a weapon only a script knows is left alone and named in [`World::scripted`]: the caller runs
 //! that player on the script path.
+//!
+//! [`World::shots`] then resolves what was fired: bodies put back where the shooter saw them, pellets through walls and
+//! bodies, splash, and the damage onto the player table. What came of it waits in [`World::combat`]. A shot only the
+//! script can resolve is handed back by its index, with nothing changed.
 
 mod aim;
 mod limit;
 mod player;
+mod shots;
 mod turn;
+mod walls;
 
 pub use aim::{Ads, Handling, along, look_basis};
 pub use player::{Order, Player};
+pub use shots::{Blast, Claim, Combat, Field, History, Hurt, Rig, Shown, Target};
 pub use turn::{Fired, Rules, Site, Stance, World};
+pub use walls::{MirrorWalls, Surface, Walls};

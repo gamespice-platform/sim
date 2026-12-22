@@ -158,6 +158,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-sim-damage"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+ "gs-sim-seek",
+]
+
+[[package]]
 name = "gs-sim-doors"
 version = "0.1.0"
 dependencies = [
@@ -391,8 +399,11 @@ name = "gs-sim-world"
 version = "0.1.0"
 dependencies = [
  "gs-sim-arsenal",
+ "gs-sim-damage",
  "gs-sim-math",
  "gs-sim-players",
+ "gs-sim-trace",
+ "gs-sim-unlag",
  "gs-sim-weapon",
 ]
 

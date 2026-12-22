@@ -20,9 +20,10 @@
 
 use godot::prelude::*;
 use gs_sim_weapon::bullet::{
-    BoxInfo, EVENT_STRIDE, Event, HitSet, Hitbox, Pen, Shape, V3, WorldHit, WorldTrace, Xform, add,
+    BoxInfo, EVENT_STRIDE, Event, HitSet, Pen, Shape, V3, WorldHit, WorldTrace, Xform, add,
     distance, dot, hits_bounds, length, scale, sub, walk,
 };
+use gs_sim_weapon::rig::{BoxRest, SetRest, fit_boxes};
 
 /// Floats per [method set_boxes] set row.
 const SET_STRIDE: usize = 20;
@@ -30,31 +31,6 @@ const SET_STRIDE: usize = 20;
 const BOX_STRIDE: usize = 24;
 /// Floats per [method set_poses] row.
 const POSE_STRIDE: usize = 14;
-
-/// One box as authored: its local transform below the set, and the stand numbers a crouch fit scales.
-#[derive(Clone, Copy)]
-struct BoxRest {
-    local: Xform,
-    shape: Shape,
-    radius: f64,
-    height: f64,
-    half: V3,
-    damage_scale: f64,
-    precedence: i64,
-    /// `stand_y` and `stand_h` metas; NaN when the box is never fitted.
-    stand_y: f64,
-    stand_h: f64,
-}
-
-#[derive(Clone)]
-struct SetRest {
-    entity: i64,
-    /// The set's local transform below its root.
-    local: Xform,
-    bounds_offset: V3,
-    bounds_radius: f64,
-    boxes: Vec<BoxRest>,
-}
 
 /// The nodes a set is read from, and where its root was at the last [`GSSimShots::pose_live`].
 struct LiveSet {
@@ -86,26 +62,6 @@ fn xform_of(t: Transform3D) -> Xform {
     Xform {
         b: t.basis.rows.map(v3),
         o: v3(t.origin),
-    }
-}
-
-/// The set's boxes in the world, crouched by `k` (below 0: as cached), as `fit_hitboxes_to_crouch`
-/// leaves them.
-fn fit_boxes(rest: &SetRest, set_global: &Xform, k: f64, out: &mut Vec<Hitbox>) {
-    out.clear();
-    for b in &rest.boxes {
-        let mut local = b.local;
-        let mut height = b.height;
-        if k >= 0.0 && !b.stand_y.is_nan() {
-            local.o[1] = (b.stand_y * k) as f32;
-            if b.shape == Shape::Capsule && !b.stand_h.is_nan() {
-                height = (b.stand_h * k).max(b.radius * 2.0 + 0.02);
-            }
-        }
-        let mut hb = Hitbox::new(set_global.mul(&local), b.shape, b.radius, height, b.half);
-        hb.damage_scale = b.damage_scale;
-        hb.precedence = b.precedence;
-        out.push(hb);
     }
 }
 

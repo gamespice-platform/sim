@@ -1,0 +1,11 @@
+[package]
+name = "gs-sim-damage"
+description = "What a hit costs: damage types, hit groups, immunity, teams, falloff, criticals, armour, health and splash, in the script's order. Pure Rust, no engine types."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
+gs-sim-seek = { path = "../gs-sim-seek" }

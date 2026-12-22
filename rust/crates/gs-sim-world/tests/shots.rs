@@ -1,0 +1,201 @@
+//! Shots over a player table: damage lands on the row, walls stop it, the past is where the shooter saw it.
+
+use gs_sim_arsenal::{Kind, Use};
+use gs_sim_damage::Group;
+use gs_sim_math::Vec3;
+use gs_sim_players::state::{ALIVE, HEALTH, States};
+use gs_sim_unlag::Rings;
+use gs_sim_weapon::bullet::{BoxInfo, Shape, V3, WorldHit, Xform};
+use gs_sim_weapon::rig::{BoxRest, SetRest};
+use gs_sim_world::{Claim, Field, Fired, History, Rig, Site, Target, Walls, World};
+
+struct Ground(Vec<Vec<f64>>);
+
+impl Site for Ground {
+    fn cols(&self, slot: usize) -> Option<&[f64]> {
+        self.0.get(slot).map(Vec::as_slice)
+    }
+}
+
+/// A wall across x = 0, `wall` metres down -z; none when 0.
+struct Sheet(f64);
+
+impl Walls for Sheet {
+    fn ray(&mut self, from: V3, direction: V3, max: f64) -> Option<WorldHit> {
+        let away = (self.0 + f64::from(from[2])) / -f64::from(direction[2]);
+        (self.0 > 0.0 && away > 0.0 && away <= max).then(|| WorldHit {
+            distance: away,
+            point: [from[0], from[1], -self.0 as f32],
+            normal: [0.0, 0.0, 1.0],
+            material: 0,
+            resistance: 0.0,
+            ricochet: false,
+            sheet: 0.0,
+            pane: false,
+        })
+    }
+}
+
+fn rig() -> Rig {
+    let body = BoxRest {
+        local: Xform {
+            o: [0.0, 0.9, 0.0],
+            ..Xform::IDENTITY
+        },
+        shape: Shape::Box,
+        radius: 0.0,
+        height: 0.0,
+        half: [0.3, 0.9, 0.3],
+        damage_scale: 1.0,
+        precedence: 0,
+        stand_y: f64::NAN,
+        stand_h: f64::NAN,
+    };
+    Rig {
+        rest: SetRest {
+            entity: 0,
+            local: Xform::IDENTITY,
+            bounds_offset: [0.0, 0.9, 0.0],
+            bounds_radius: 1.2,
+            boxes: vec![body],
+        },
+        groups: vec![Group::CHEST],
+        costs: vec![BoxInfo::default()],
+        crouch_ratio: 1.0,
+    }
+}
+
+/// Player 7 at the origin facing player 9, ten metres down -z, with 100 health each.
+fn duel() -> (World, States, Ground) {
+    let mut states = States::default();
+    let mut world = World::default();
+    world.combat.damage_scale = 1.0;
+    world.combat.lag_compensation = true;
+    world.combat.max_rewind = 60.0;
+    world.combat.rigs = vec![rig()];
+    let mut ground = Ground(Vec::new());
+    let mut slots = Vec::new();
+    for (id, z) in [(7, 0.0), (9, -10.0)] {
+        let slot = states.add(id);
+        states.set(slot, ALIVE, &[1.0, 100.0, 100.0, 0.0, -1.0]);
+        slots.push(slot as i64);
+        let mut cols = vec![0.0; 32];
+        cols[2] = z;
+        ground.0.push(cols);
+        world.combat.targets.push(Some(Target::default()));
+    }
+    states.set_roster(&slots);
+    (world, states, ground)
+}
+
+fn fire(world: &mut World) {
+    let used = Use {
+        kind: Kind::Shot,
+        tick: 100,
+        origin: Vec3::new(0.0, 1.0, 0.0),
+        direction: Vec3::new(0.0, 0.0, -1.0),
+        damage: 40.0,
+        damage_type: -1,
+        splash_type: -1,
+        max_range: 100.0,
+        ..Use::default()
+    };
+    world.rays.push(used.direction);
+    let rays = (world.rays.len() - 1, world.rays.len());
+    world.fired.push(Fired {
+        player: 0,
+        used,
+        rays,
+        sights: 0.0,
+        quickscope: false,
+        behind: -1,
+    });
+}
+
+fn health(states: &States, slot: usize) -> f64 {
+    states.cols(slot).map_or(-1.0, |c| c[HEALTH])
+}
+
+fn run(
+    world: &mut World,
+    states: &mut States,
+    ground: &Ground,
+    rings: &Rings,
+    wall: f64,
+) -> Option<usize> {
+    let mut walls = Sheet(wall);
+    let mut field = Field {
+        site: ground,
+        shown: &History,
+        rings,
+        walls: &mut walls,
+        tick: 100,
+    };
+    world.shots(0, states, &mut field)
+}
+
+#[test]
+fn a_shot_takes_health_and_a_wall_stops_it() {
+    let rings = Rings::new(64);
+    let (mut world, mut states, ground) = duel();
+    fire(&mut world);
+    assert_eq!(run(&mut world, &mut states, &ground, &rings, 0.0), None);
+    assert_eq!(health(&states, 1), 60.0);
+    assert_eq!(health(&states, 0), 100.0);
+    let (mut world, mut states, ground) = duel();
+    fire(&mut world);
+    run(&mut world, &mut states, &ground, &rings, 5.0);
+    assert_eq!(health(&states, 1), 100.0);
+}
+
+#[test]
+fn a_later_shot_does_not_hurt_the_dead() {
+    let rings = Rings::new(64);
+    let (mut world, mut states, ground) = duel();
+    for _ in 0..4 {
+        fire(&mut world);
+    }
+    run(&mut world, &mut states, &ground, &rings, 0.0);
+    assert_eq!(health(&states, 1), 0.0);
+    assert_eq!(
+        world
+            .combat
+            .hurts
+            .iter()
+            .filter(|h| h.damage.lethal)
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn a_shot_meets_the_place_it_was_aimed_at() {
+    let mut rings = Rings::new(64);
+    let (mut world, mut states, mut ground) = duel();
+    rings.record(90, 9, [0.0, 0.0, -10.0], 0.0, 1000.0);
+    ground.0[1][0] = 5.0;
+    fire(&mut world);
+    run(&mut world, &mut states, &ground, &rings, 0.0);
+    assert_eq!(health(&states, 1), 100.0, "nobody is there now");
+    world.fired.clear();
+    world.rays.clear();
+    if let Some(shooter) = world.combat.targets[0].as_mut() {
+        shooter.claim = Claim {
+            base: 100,
+            lag: 10.0,
+        };
+    }
+    fire(&mut world);
+    run(&mut world, &mut states, &ground, &rings, 0.0);
+    assert_eq!(health(&states, 1), 60.0, "but they were at tick 90");
+}
+
+#[test]
+fn a_flying_round_is_left_to_the_script() {
+    let rings = Rings::new(64);
+    let (mut world, mut states, ground) = duel();
+    world.combat.flying = vec![true];
+    fire(&mut world);
+    assert_eq!(run(&mut world, &mut states, &ground, &rings, 0.0), Some(0));
+    assert_eq!(health(&states, 1), 100.0);
+}

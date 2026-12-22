@@ -8,6 +8,9 @@ rust-version.workspace = true
 
 [dependencies]
 gs-sim-arsenal = { path = "../gs-sim-arsenal" }
+gs-sim-damage = { path = "../gs-sim-damage" }
 gs-sim-math = { path = "../gs-sim-math" }
 gs-sim-players = { path = "../gs-sim-players" }
+gs-sim-trace = { path = "../gs-sim-trace" }
+gs-sim-unlag = { path = "../gs-sim-unlag" }
 gs-sim-weapon = { path = "../gs-sim-weapon" }

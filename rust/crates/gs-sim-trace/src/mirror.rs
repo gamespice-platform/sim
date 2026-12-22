@@ -170,6 +170,16 @@ impl Mirror {
         }
     }
 
+    /// The engine shape a [`Hit::piece`] came from.
+    pub fn shape_of(&self, piece: usize) -> Option<u32> {
+        let statics = self.len();
+        if piece < statics {
+            return self.pieces().get(piece).map(|p| p.shape);
+        }
+        let dynamic = self.dynamic.read().unwrap_or_else(|e| e.into_inner());
+        dynamic.get(piece - statics).map(|p| p.shape)
+    }
+
     /// The static Godot shapes, in the order given.
     pub fn shapes(&self) -> &[GShape] {
         &self.shapes
