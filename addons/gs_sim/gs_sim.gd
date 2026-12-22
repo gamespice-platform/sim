@@ -66,6 +66,7 @@ const MODULES := {
 	&"spawn": &"GSSimSpawnPick",
 	&"drop_rays": &"GSSimDropRays",
 	&"drop_clock": &"GSSimDropClock",
+	&"flash_crowd": &"GSSimFlashCrowd",
 	&"flights": &"GSSimFlights",
 	&"view_roster": &"GSSimViewRoster",
 	&"drop_rows": &"GSSimDropRows",

@@ -9,7 +9,9 @@
 
 pub mod drops;
 pub mod effects;
+pub mod flash;
 pub mod gate;
+pub mod nametag;
 pub mod occlusion;
 pub mod pose;
 pub mod render;

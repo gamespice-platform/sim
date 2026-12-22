@@ -7,12 +7,14 @@
 //! figures' motion numbers from packed rows; `gate` keeps every body's anim gate and still test by instance id and
 //! answers whose clip steps this present; `held_due` and `rest` are `held` and `gate` answering only the bodies with
 //! something to do; `pose` turns every body mesh as `_pose_body` does, skipping one that
-//! already has the turn.
+//! already has the turn; `watch_tag` and `step_tags` carry a settled tag from frame to frame, its size, fade and place, until
+//! it has to appear or disappear.
 
 use std::collections::HashMap;
 
 use godot::prelude::*;
 use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot, RestGate};
+use gs_sim_present::nametag::{TagLook, Verdict, distance, judge};
 use gs_sim_present::pose::{basis_equal_approx, pose_basis};
 use gs_sim_present::render::{
     AnimIn, HeldGate, HeldIn, HeldSlot, Rows, anim_one, tag_basis, zero_approx,
@@ -35,6 +37,39 @@ struct TagSlot {
     used: u64,
 }
 
+/// A settled tag gs-sim carries by itself.
+struct TagWatch {
+    body: Gd<Node3D>,
+    mesh: Option<Gd<Node3D>>,
+    tag: Option<Gd<Node3D>>,
+    lift: f32,
+    opacity: f64,
+    drawn: bool,
+}
+
+fn xyz(v: Vector3) -> [f32; 3] {
+    [v.x, v.y, v.z]
+}
+
+impl TagWatch {
+    /// The tag's point and scale and what it asks for, seen from [param eye]; `None` when a node it reads is hidden or gone.
+    fn look(&self, eye: Vector3, look: &TagLook) -> Option<(Vector3, f64, Verdict)> {
+        let here = self.body.get_global_position();
+        let over = match &self.mesh {
+            None => here,
+            Some(m) if m.is_instance_valid() && m.is_visible_in_tree() => m.get_global_position(),
+            Some(_) => return None,
+        };
+        let at = over + Vector3::new(0.0, self.lift, 0.0);
+        let verdict = judge(
+            self.drawn,
+            self.opacity,
+            look.opacity(distance(xyz(eye), xyz(here))),
+        );
+        Some((at, look.scale(distance(xyz(eye), xyz(at))), verdict))
+    }
+}
+
 /// The render stages of one frame, with every body's held gate and tag placement kept between frames.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -42,6 +77,8 @@ pub struct GSSimRemoteRender {
     held: HeldGate,
     inputs: Vec<HeldIn>,
     tags: HashMap<i64, TagSlot>,
+    watches: HashMap<i64, TagWatch>,
+    faded: Vec<f64>,
     calls: u64,
     written: Vec<f32>,
     posed: Vec<f32>,
@@ -49,6 +86,53 @@ pub struct GSSimRemoteRender {
     gate_inputs: Vec<GateIn>,
     rest: RestGate,
     due: Vec<i64>,
+}
+
+/// Places [param tag] at [param p] for the view (eye, screen basis), kept in [param tags]; the code [method GSSimRemoteRender.place_tags] answers.
+fn place_one(
+    tags: &mut HashMap<i64, TagSlot>,
+    written: &mut Vec<f32>,
+    tag: &mut Gd<Node3D>,
+    p: Vector3,
+    scale: f64,
+    (eye, rows): (Vector3, &Rows),
+    now: u64,
+) -> i32 {
+    let id = tag.instance_id().to_i64();
+    let slot = tags.entry(id).or_insert(TagSlot {
+        xf: Transform3D::IDENTITY,
+        eye: Vector3::ZERO,
+        placed: false,
+        used: now,
+    });
+    slot.used = now;
+    if !tag.is_inside_tree() {
+        tag.set_global_position(p);
+        slot.placed = false;
+        return 2;
+    }
+    if slot.placed
+        && eye == slot.eye
+        && p == slot.xf.origin
+        && tag.get_global_transform() == slot.xf
+    {
+        return 0;
+    }
+    if zero_approx(xyz(eye - p)) {
+        tag.set_global_position(p);
+        slot.placed = false;
+        return 2;
+    }
+    let xf = Transform3D::new(basis_of(&tag_basis(rows, scale)), p);
+    tag.set_global_transform(xf);
+    slot.xf = tag.get_global_transform();
+    slot.eye = eye;
+    slot.placed = true;
+    for r in xf.basis.rows {
+        written.extend_from_slice(&[r.x, r.y, r.z]);
+    }
+    written.extend_from_slice(&[p.x, p.y, p.z]);
+    1
 }
 
 /// `held`'s rows into [param into]; false on mismatched lengths, an error printed for [param what].
@@ -248,46 +332,15 @@ impl GSSimRemoteRender {
                 codes.push(-1);
                 continue;
             };
-            let p = at[i];
-            let id = tag.instance_id().to_i64();
-            let slot = self.tags.entry(id).or_insert(TagSlot {
-                xf: Transform3D::IDENTITY,
-                eye: Vector3::ZERO,
-                placed: false,
-                used: now,
-            });
-            slot.used = now;
-            if !tag.is_inside_tree() {
-                tag.set_global_position(p);
-                slot.placed = false;
-                codes.push(2);
-                continue;
-            }
-            if slot.placed
-                && eye == slot.eye
-                && p == slot.xf.origin
-                && tag.get_global_transform() == slot.xf
-            {
-                codes.push(0);
-                continue;
-            }
-            let to_eye = eye - p;
-            if zero_approx([to_eye.x, to_eye.y, to_eye.z]) {
-                tag.set_global_position(p);
-                slot.placed = false;
-                codes.push(2);
-                continue;
-            }
-            let xf = Transform3D::new(basis_of(&tag_basis(&rows, scales[i])), p);
-            tag.set_global_transform(xf);
-            slot.xf = tag.get_global_transform();
-            slot.eye = eye;
-            slot.placed = true;
-            codes.push(1);
-            for r in xf.basis.rows {
-                self.written.extend_from_slice(&[r.x, r.y, r.z]);
-            }
-            self.written.extend_from_slice(&[p.x, p.y, p.z]);
+            codes.push(place_one(
+                &mut self.tags,
+                &mut self.written,
+                &mut tag,
+                at[i],
+                scales[i],
+                (eye, &rows),
+                now,
+            ));
         }
         if now.is_multiple_of(TAG_KEEP) {
             self.tags.retain(|_, s| now - s.used < TAG_KEEP);
@@ -312,6 +365,120 @@ impl GSSimRemoteRender {
                 used,
             },
         );
+    }
+
+    /// Hands the settled tag of [param body] over to [method step_tags]: it floats [param lift] metres over [param mesh] (over the
+    /// body without one) and was last told [param opacity]. A tag hidden by its distance is watched with [param drawn] false.
+    #[func]
+    fn watch_tag(
+        &mut self,
+        body: Gd<Node3D>,
+        mesh: Option<Gd<Node3D>>,
+        tag: Option<Gd<Node3D>>,
+        lift: f64,
+        opacity: f64,
+        drawn: bool,
+    ) {
+        crate::calls::hit("GSSimRemoteRender.watch_tag");
+        self.watches.insert(
+            body.instance_id().to_i64(),
+            TagWatch {
+                body,
+                mesh,
+                tag,
+                lift: lift as f32,
+                opacity,
+                drawn,
+            },
+        );
+    }
+
+    /// Takes the tag of the body with instance [param id] back.
+    #[func]
+    fn drop_tag(&mut self, id: i64) {
+        crate::calls::hit("GSSimRemoteRender.drop_tag");
+        self.watches.remove(&id);
+    }
+
+    /// Takes every watched tag back.
+    #[func]
+    fn drop_tags(&mut self) {
+        crate::calls::hit("GSSimRemoteRender.drop_tags");
+        self.watches.clear();
+    }
+
+    /// Places every watched tag for a camera at [param eye] with the orthonormalized [param basis], by [param look]: the base scale, its
+    /// smallest and largest multiple, and the metres its fade starts and ends at. Returns the instance ids of the bodies whose tag needs
+    /// the script, with one value each in [method faded_tags].
+    #[func]
+    fn step_tags(
+        &mut self,
+        eye: Vector3,
+        basis: Basis,
+        look: PackedFloat64Array,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRemoteRender.step_tags");
+        self.faded.clear();
+        let &[base, scale_min, scale_max, fade_start, fade_end] = look.as_slice() else {
+            godot_error!(
+                "GSSimRemoteRender.step_tags: {} look values, want 5",
+                look.len()
+            );
+            return PackedInt64Array::new();
+        };
+        let look = TagLook {
+            base,
+            scale_min,
+            scale_max,
+            fade_start,
+            fade_end,
+        };
+        let rows = rows_of(&basis);
+        let now = self.calls;
+        let mut ids: Vec<i64> = Vec::new();
+        let (tags, written, faded) = (&mut self.tags, &mut self.written, &mut self.faded);
+        written.clear();
+        self.watches.retain(|id, w| {
+            if !w.body.is_instance_valid() {
+                return false;
+            }
+            let seen = if w.body.is_inside_tree() {
+                w.look(eye, &look)
+            } else {
+                None
+            };
+            let tag = w
+                .tag
+                .as_mut()
+                .filter(|t| t.is_instance_valid() && t.is_inside_tree());
+            let keep = match (seen, tag) {
+                (Some((_, _, Verdict::Rest)), _) if !w.drawn => true,
+                (Some((at, scale, verdict)), Some(tag)) if verdict != Verdict::Wake => {
+                    place_one(tags, written, tag, at, scale, (eye, &rows), now);
+                    if let Verdict::Fade(opacity) = verdict {
+                        w.opacity = opacity;
+                        ids.push(*id);
+                        faded.push(opacity);
+                    }
+                    true
+                }
+                _ => false,
+            };
+            if !keep {
+                ids.push(*id);
+                faded.push(f64::NAN);
+            }
+            keep
+        });
+        PackedInt64Array::from(ids.as_slice())
+    }
+
+    /// Per body the last [method step_tags] returned: the opacity its tag now draws at, or NAN when the tag was taken off the watch and the
+    /// script works it out again.
+    #[func]
+    fn faded_tags(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.faded_tags");
+        PackedFloat64Array::from(self.faded.as_slice())
     }
 
     /// Twelve floats (basis rows, then origin) per tag the last [method place_tags] wrote a transform to, in order.
@@ -541,7 +708,7 @@ impl GSSimRemoteRender {
         self.rest.forget(id);
     }
 
-    /// Forgets every body's held gate, anim gate and every tag's placement.
+    /// Forgets every body's held gate, anim gate and every tag's placement; watched tags stay watched.
     #[func]
     fn reset(&mut self) {
         crate::calls::hit("GSSimRemoteRender.reset");
