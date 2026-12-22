@@ -11,6 +11,7 @@ pub mod aim;
 pub mod fight;
 pub mod finish;
 pub mod hear;
+pub mod memory;
 pub mod num;
 pub mod pickup;
 pub mod tricks;

@@ -22,6 +22,7 @@ mod bot_table;
 mod bots;
 #[cfg(feature = "brain")]
 mod brain;
+mod brain_sense;
 mod calls;
 mod cell;
 #[cfg(feature = "clips")]

@@ -82,8 +82,8 @@ fn view_out(v: View) -> PackedFloat64Array {
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
 pub struct GSSimBotMind {
-    aim: Aim,
-    brain_key: i64,
+    pub(crate) aim: Aim,
+    pub(crate) brain_key: i64,
     /// Per target id: when sight was last asked, the answer and the world's sight stamp then.
     pub(crate) sight: HashMap<i64, (f64, bool, i64)>,
     /// Sight LOD (`set_sight_lod`): beyond `far` m (0 = off) a "not seen" is held `far_reuse` s.
@@ -101,6 +101,11 @@ pub struct GSSimBotMind {
     unstick: gs_sim_brain::unstick::Unstick,
     /// GSBotBrain's glance, kept here between steers ([`Self::steer_step`]).
     glance: gs_sim_brain::act::Glance,
+    /// GSBotBrain's target, pain and sounds ([`Self::sense`]).
+    pub(crate) memory: gs_sim_brain::memory::Memory,
+    pub(crate) rules: gs_sim_brain::memory::Rules,
+    /// The body thought for: id, team.
+    pub(crate) me: (i64, i64),
 }
 
 impl GSSimBotMind {
@@ -243,6 +248,9 @@ impl IRefCounted for GSSimBotMind {
             trick: gs_sim_brain::tricks::Resident::default(),
             unstick: gs_sim_brain::unstick::Unstick::default(),
             glance: gs_sim_brain::act::Glance::default(),
+            memory: gs_sim_brain::memory::Memory::default(),
+            rules: gs_sim_brain::memory::Rules::default(),
+            me: (0, 0),
         }
     }
 }
@@ -1079,7 +1087,7 @@ impl GSSimBotMind {
 
 impl GSSimBotMind {
     #[allow(clippy::too_many_arguments)]
-    fn perceive_in(
+    pub(crate) fn perceive_in(
         &mut self,
         held: &Packed,
         me_id: i64,
