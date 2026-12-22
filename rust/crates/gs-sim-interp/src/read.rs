@@ -3,7 +3,7 @@
 //! nothing and never extrapolate. A blend here is the script's global `lerp` on two floats or two
 //! vectors of one kind; any other pair, quaternions included, switches at the midpoint.
 
-use super::{Interp, Other, Shared, Value, find, len2, len3, lerp32};
+use super::{Interp, Other, Shared, Value, Values, find, len2, len3, lerp32};
 
 /// `lerp(a, b, alpha)` for a matching float or vector pair, else `a if alpha < 0.5 else b`.
 fn pick<O: Other>(a: &Value<O>, b: &Value<O>, alpha: f64) -> Value<O> {
@@ -74,7 +74,46 @@ fn jumps_after<O: Clone>(
     false
 }
 
+/// The samples `may_stand_near` looks at, newest first: more than arrive between two drawn frames.
+const NEAR_SAMPLES: usize = 8;
+
+/// Whether `value` is a position within `reach_sq` of `at`; a value that is not one says yes.
+fn within<O>(value: Option<&Value<O>>, at: [f32; 3], reach_sq: f32) -> bool {
+    match value {
+        Some(Value::Vec3(v)) => {
+            let d = [v[0] - at[0], v[1] - at[1], v[2] - at[2]];
+            d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= reach_sq
+        }
+        _ => true,
+    }
+}
+
 impl<O: Other, P> Interp<O, P> {
+    /// Whether an entity whose position is its last draw (`drawn`) or one of its newest samples can
+    /// be within `reach_sq` of `at`. An unknown entity, or one with no kept draw, says yes.
+    pub fn may_stand_near(
+        &self,
+        net_id: i64,
+        key: u32,
+        drawn: impl Fn(&P) -> Option<&Values<O>>,
+        at: [f32; 3],
+        reach_sq: f32,
+    ) -> bool {
+        let Some(track) = self.tracks.get(&net_id) else {
+            return true;
+        };
+        let Some(last) = drawn(&track.plan) else {
+            return true;
+        };
+        within(find(last, key), at, reach_sq)
+            || track
+                .samples
+                .iter()
+                .rev()
+                .take(NEAR_SAMPLES)
+                .any(|s| within(find(&s.borrow().values, key), at, reach_sq))
+    }
+
     /// `value_at(net_id, property, render_tick, cut)`: `None` where the script returns null.
     pub fn value_at(&self, net_id: i64, key: u32, render: f64, cut: f64) -> Option<Value<O>> {
         let track = self.tracks.get(&net_id)?;

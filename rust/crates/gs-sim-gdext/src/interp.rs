@@ -539,6 +539,36 @@ impl GSSimInterpolator {
             .map_or_else(Variant::nil, |(_, v)| to_variant(v))
     }
 
+    /// Indices into `net_ids`, ascending, of the entities that can stand within `reach_sq` of `at`:
+    /// the last draw or one of the newest samples of `property` is, or the interpolator does not
+    /// know (no track, no draw kept). A prefilter: the caller tests the ones returned. Needs
+    /// `set_lean` or `set_settled_skip`, else every entity comes back.
+    #[func]
+    fn near_ids(
+        &self,
+        net_ids: PackedInt64Array,
+        property: StringName,
+        at: Vector3,
+        reach_sq: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimInterpolator.near_ids");
+        let key = self.keys.get(&property).copied();
+        let at = [at.x, at.y, at.z];
+        let near = |id: i64| {
+            key.is_none_or(|key| {
+                self.interp
+                    .may_stand_near(id, key, |plan| plan.last.as_ref(), at, reach_sq as f32)
+            })
+        };
+        net_ids
+            .as_slice()
+            .iter()
+            .enumerate()
+            .filter(|(_, id)| near(**id))
+            .map(|(i, _)| i as i32)
+            .collect()
+    }
+
     /// On by default: a bound mirror skips `node.global_position = position` when the node's
     /// global position already equals it (exact compare, read from the node). Off: always set,
     /// as the script's `_net_interpolated` did before.

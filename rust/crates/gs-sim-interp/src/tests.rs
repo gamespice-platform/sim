@@ -257,3 +257,33 @@ fn push_repeat_equals_pushing_the_newest_values() {
     }
     assert_eq!(a.track(1).unwrap().len(), TRACK_CAPACITY);
 }
+
+#[test]
+fn may_stand_near_keeps_every_place_an_entity_can_be() {
+    let mut interp = Interp::<T, Option<Values<T>>>::default();
+    let near = |i: &Interp<T, Option<Values<T>>>, id| {
+        i.may_stand_near(id, POS, |plan| plan.as_ref(), [0.0; 3], 4.0)
+    };
+    // No track, then a track never drawn: not known, so kept.
+    assert!(near(&interp, 1));
+    interp.push(1, 10, pos(50.0));
+    assert!(near(&interp, 1));
+    // Drawn and sampled far away: dropped.
+    *interp.plan_mut(1).unwrap() = Some(pos(49.0));
+    assert!(!near(&interp, 1));
+    // Drawn near, or a newer sample near: kept. `pos(1.0)` is sqrt(2) m away.
+    *interp.plan_mut(1).unwrap() = Some(pos(1.0));
+    assert!(near(&interp, 1));
+    *interp.plan_mut(1).unwrap() = Some(pos(49.0));
+    interp.push(1, 12, pos(1.0));
+    assert!(near(&interp, 1));
+    // The near sample ages out of the newest ones.
+    for t in 13..21 {
+        assert!(near(&interp, 1));
+        interp.push(1, t, pos(50.0));
+    }
+    assert!(!near(&interp, 1));
+    // A sample without the position says nothing about it: kept.
+    interp.push(1, 30, vec![(YAW, Value::Float(1.0))]);
+    assert!(near(&interp, 1));
+}

@@ -504,6 +504,9 @@ func _test_mirror(run_seed: int, lean: bool) -> void:
 			for i in range(ENTITIES):
 				var drawn: Variant = ib._native.drawn_at(10 + i, &"net_position")
 				if drawn is Vector3:
+					var found: PackedInt32Array = ib._native.near_ids(PackedInt64Array([10 + i, 9999]), &"net_position", drawn, 0.01)
+					if found != PackedInt32Array([0, 1]):
+						first_drawn_bad = frame
 					drawn_seen += 1
 					if drawn != (a[1][i].behaviours[0] as Present).net_position:
 						first_drawn_bad = frame
