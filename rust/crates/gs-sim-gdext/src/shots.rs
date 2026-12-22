@@ -387,7 +387,7 @@ impl GSSimShots {
     /// entity [param attacker] and everybody behind: `[entity, lateral, along]`, empty for nobody. A tie
     /// goes to the lower entity.
     #[func]
-    fn nearest_to_line(
+    pub(crate) fn nearest_to_line(
         &self,
         origin: Vector3,
         direction: Vector3,

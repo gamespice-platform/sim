@@ -220,6 +220,8 @@ mod server_walk;
 #[cfg(feature = "present")]
 mod shells;
 #[cfg(feature = "weapon")]
+mod shot_tally;
+#[cfg(feature = "weapon")]
 mod shots;
 #[cfg(feature = "brain")]
 mod sight;
