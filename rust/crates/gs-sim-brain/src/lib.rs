@@ -8,8 +8,10 @@
 
 pub mod act;
 pub mod aim;
+pub mod climb;
 pub mod fight;
 pub mod finish;
+pub mod goal;
 pub mod hear;
 pub mod memory;
 pub mod num;

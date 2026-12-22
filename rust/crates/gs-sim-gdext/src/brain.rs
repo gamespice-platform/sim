@@ -113,6 +113,8 @@ pub struct GSSimBotMind {
     pub(crate) style_key: i64,
     pub(crate) calm: crate::brain_calm::Calm,
     pub(crate) fighting: crate::brain_fight::Fighting,
+    /// The ladder ride under way ([`Self::climb_step`]).
+    pub(crate) climb: gs_sim_brain::climb::Climb,
 }
 
 impl GSSimBotMind {
@@ -264,6 +266,7 @@ impl IRefCounted for GSSimBotMind {
             style_key: 0,
             calm: Default::default(),
             fighting: Default::default(),
+            climb: Default::default(),
         }
     }
 }
