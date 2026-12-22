@@ -7,6 +7,8 @@
 use std::cell::RefCell;
 
 use godot::prelude::*;
+use gs_sim_snapshot::Writer;
+use gs_sim_snapshot::fps_command::FpsCommand;
 use gs_sim_snapshot::input_batch::{Command, InputBatch, Limits};
 
 /// One client's commands and unsettled taps.
@@ -24,6 +26,32 @@ fn command(tick: i64, delta: f64, attack: bool, body: &PackedByteArray, bits: i6
         body: body.to_vec(),
         bits: bits.max(0) as usize,
     }
+}
+
+/// A shooter's command, its body packed here.
+fn packed(row: &PackedFloat64Array, targets: &PackedInt64Array) -> Option<Command> {
+    let command = FpsCommand::from_row(row.as_slice())?;
+    let mut w = Writer::new();
+    command.write(&mut w, targets.as_slice());
+    let bits = w.bit_length();
+    Some(Command {
+        tick: command.tick,
+        delta: command.delta,
+        attack: command.attack(),
+        body: w.bytes,
+        bits,
+    })
+}
+
+fn limits_of(limits: &PackedInt64Array) -> Option<Limits> {
+    let &[copies, taps, window] = limits.as_slice() else {
+        return None;
+    };
+    Some(Limits {
+        copies: copies.max(1) as usize,
+        taps: taps.max(0) as usize,
+        window,
+    })
 }
 
 #[godot_api]
@@ -55,13 +83,8 @@ impl GSSimInputBatch {
         limits: PackedInt64Array,
     ) -> PackedByteArray {
         crate::calls::hit("GSSimInputBatch.encode");
-        let &[copies, taps, window] = limits.as_slice() else {
+        let Some(limits) = limits_of(&limits) else {
             return PackedByteArray::new();
-        };
-        let limits = Limits {
-            copies: copies.max(1) as usize,
-            taps: taps.max(0) as usize,
-            window,
         };
         let own = command(tick, delta, attack, &body, bits);
         PackedByteArray::from(
@@ -70,6 +93,41 @@ impl GSSimInputBatch {
                 .encode(&own, oldest, limits)
                 .as_slice(),
         )
+    }
+
+    /// [method push] of a shooter's command, its body packed here as Fatal Contact's
+    /// `FcNetCommand._write` does. [param row] is tick, delta, move x and y, yaw, pitch, move
+    /// buttons, slot, fire buttons, weapon, view lag in quarter ticks, view back, view span and
+    /// whether the lag always goes; [param targets] seven whole numbers per view target: id, back,
+    /// span, eased (0 or 1), x, y, z. False, recording nothing, for a row of another length.
+    #[func]
+    fn push_command(&self, row: PackedFloat64Array, targets: PackedInt64Array) -> bool {
+        crate::calls::hit("GSSimInputBatch.push_command");
+        let Some(own) = packed(&row, &targets) else {
+            return false;
+        };
+        self.state.borrow_mut().push(own);
+        true
+    }
+
+    /// [method encode] of a command as [method push_command] takes it, behind [param head] (the
+    /// snapshot acknowledgement). Empty for a bad [param row] or [param limits].
+    #[func]
+    fn encode_command(
+        &self,
+        head: PackedByteArray,
+        row: PackedFloat64Array,
+        targets: PackedInt64Array,
+        oldest: i64,
+        limits: PackedInt64Array,
+    ) -> PackedByteArray {
+        crate::calls::hit("GSSimInputBatch.encode_command");
+        let (Some(own), Some(limits)) = (packed(&row, &targets), limits_of(&limits)) else {
+            return PackedByteArray::new();
+        };
+        let mut out = head.to_vec();
+        out.extend(self.state.borrow_mut().encode(&own, oldest, limits));
+        PackedByteArray::from(out)
     }
 
     /// Forgets every command and tap.

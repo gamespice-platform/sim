@@ -12,6 +12,8 @@
 
 mod bits;
 pub mod fields;
+pub mod fps_command;
+pub mod hold;
 pub mod input_batch;
 pub mod net_core;
 pub mod net_rest;

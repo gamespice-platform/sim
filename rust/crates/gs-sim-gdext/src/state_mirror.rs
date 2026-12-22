@@ -5,7 +5,10 @@
 //! Most snapshots of a remote player change nothing but its movement, and the hook then does
 //! `GSFpsNetSync.push_core`, the pitch and crouch, and the body node's position. The mirror does
 //! exactly that when every changed declaration is one of the six movement ones and every guard
-//! holds; any other snapshot is the hook's, which stays the specification.
+//! holds; any other snapshot is the hook's, which stays the specification. Declarations the hook
+//! only copies into another object ([`Copy`]) may change too, once [`StateMirror::set_copies`] names them.
+
+use std::cell::OnceCell;
 
 use godot::classes::{Node3D, Object};
 use godot::prelude::*;
@@ -29,6 +32,24 @@ const PLAIN: [&str; 6] = [
 /// A decoded value by declaration index.
 pub(crate) type Row = (usize, usize, Value);
 
+/// One declaration the hook copies as it is: `[property, object, target, offset, as float]`.
+struct Copy {
+    property: StringName,
+    object: Gd<Object>,
+    target: StringName,
+    /// Added to a whole number.
+    offset: i64,
+    /// A whole number set as a float.
+    float: bool,
+}
+
+#[derive(Default)]
+struct Copies {
+    rows: Vec<Copy>,
+    /// Bit per declaration index of `rows`.
+    bits: u128,
+}
+
 pub(crate) struct StateMirror {
     state: Gd<Object>,
     node: Gd<Node3D>,
@@ -44,6 +65,7 @@ pub(crate) struct StateMirror {
     /// `[object, property, wanted]`: any that differs sends the snapshot to the hook.
     guards: Vec<(Gd<Object>, StringName, bool)>,
     timer_scale: f64,
+    copies: OnceCell<Copies>,
 }
 
 impl StateMirror {
@@ -107,7 +129,22 @@ impl StateMirror {
             tick_prop,
             guards,
             timer_scale,
+            copies: OnceCell::new(),
         })
+    }
+
+    /// Takes the declarations copied besides the movement, of a carrier declaring `props`. False,
+    /// changing nothing, for a row not as [`Copy`] or a second call.
+    pub(crate) fn set_copies(&self, props: &[StringName], rows: &VarArray) -> bool {
+        let mut copies = Copies::default();
+        for row in rows.iter_shared() {
+            let Some((index, copy)) = copy_of(props, &row) else {
+                return false;
+            };
+            copies.bits |= 1 << index;
+            copies.rows.push(copy);
+        }
+        self.copies.set(copies).is_ok()
     }
 
     /// Whether the carrier got an exact record, which a remote copy never does: the mirror no
@@ -125,7 +162,9 @@ impl StateMirror {
         changed: u128,
         tick: &Variant,
     ) -> bool {
-        if changed == 0 || changed & !self.plain_bits != 0 {
+        let copies = self.copies.get();
+        let copied = copies.map_or(0, |c| c.bits);
+        if changed == 0 || changed & !(self.plain_bits | copied) != 0 {
             return false;
         }
         if !self.node.is_instance_valid() || !self.state.is_instance_valid() {
@@ -141,7 +180,33 @@ impl StateMirror {
         if !guarded {
             return false;
         }
-        self.write(behaviour, rows, tick).is_some()
+        let copies = copies.filter(|c| changed & c.bits != 0);
+        if copies.is_some_and(|c| c.rows.iter().any(|r| !r.object.is_instance_valid())) {
+            return false;
+        }
+        let moved = if changed & self.plain_bits != 0 {
+            self.write(behaviour, rows, tick)
+        } else {
+            self.stay(behaviour, tick)
+        };
+        if moved.is_none() {
+            return false;
+        }
+        // Every row, not the changed ones: what the hook does.
+        for row in copies.iter().flat_map(|c| &c.rows) {
+            row.run(behaviour);
+        }
+        true
+    }
+
+    /// Nothing moved: the tick, and the body where the state already is.
+    fn stay(&self, behaviour: &mut Gd<Object>, tick: &Variant) -> Option<()> {
+        let position: Vector3 = self.state.get("position").try_to().ok()?;
+        if !self.tick_prop.is_empty() {
+            behaviour.set(&self.tick_prop, tick);
+        }
+        self.node.clone().set_global_position(position);
+        Some(())
     }
 
     fn write(&self, behaviour: &mut Gd<Object>, rows: &[Row], tick: &Variant) -> Option<()> {
@@ -206,5 +271,37 @@ impl StateMirror {
             Some(Value::Float(v)) => Some(*v),
             _ => behaviour.get(&self.plain[slot].1).try_to().ok(),
         }
+    }
+}
+
+/// A row of [`StateMirror::set_copies`] and its property's declaration index.
+fn copy_of(props: &[StringName], row: &Variant) -> Option<(usize, Copy)> {
+    let row = row.try_to::<VarArray>().ok()?;
+    if row.len() != 5 {
+        return None;
+    }
+    let property = row.at(0).try_to::<StringName>().ok()?;
+    let index = props.iter().position(|p| *p == property)?;
+    Some((
+        index,
+        Copy {
+            property,
+            object: row.at(1).try_to().ok()?,
+            target: row.at(2).try_to().ok()?,
+            offset: row.at(3).try_to().ok()?,
+            float: row.at(4).try_to().ok()?,
+        },
+    ))
+}
+
+impl Copy {
+    fn run(&self, behaviour: &Gd<Object>) {
+        let value = behaviour.get(&self.property);
+        let value = match value.try_to::<i64>() {
+            Ok(v) if self.float => ((v + self.offset) as f64).to_variant(),
+            Ok(v) if self.offset != 0 => (v + self.offset).to_variant(),
+            _ => value,
+        };
+        self.object.clone().set(&self.target, &value);
     }
 }

@@ -271,6 +271,24 @@ impl GSSimSnapshotBatch {
         bound
     }
 
+    /// After [method bind_state_mirror]: declarations the hook only copies into another object, which
+    /// the mirror then does too when they change. `rows` are `[property, object, target property,
+    /// offset, as float]`: a whole number takes the offset, and is set as a float if asked. All are
+    /// set, in order, when any changed. False, changing nothing, without a mirror, for a property
+    /// not declared, or the second time for one mirror.
+    #[func]
+    fn bind_state_copies(&self, net_id: i64, behaviour: Gd<Object>, rows: VarArray) -> bool {
+        crate::calls::hit("GSSimSnapshotBatch.bind_state_copies");
+        let entry = self.entries.borrow().get(&net_id).map(Rc::clone);
+        entry
+            .as_ref()
+            .and_then(|e| e.parts.iter().find(|p| p.object == behaviour))
+            .is_some_and(|part| {
+                let mirror = part.mirror.borrow().clone();
+                mirror.is_some_and(|m| m.set_copies(&part.props, &rows))
+            })
+    }
+
     /// Off: every hook runs, bound mirror or not. On is the default.
     #[func]
     fn set_state_mirrors(&self, on: bool) {
