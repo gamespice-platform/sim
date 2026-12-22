@@ -207,6 +207,19 @@ impl States {
         &self.roster
     }
 
+    /// The roster ids, in the tick's order, whose hold must change: living and not in `held` while `want`, or
+    /// held and either dead or not wanted.
+    pub fn hold_moves(&self, held: &[i64], want: bool) -> Vec<i64> {
+        let held: std::collections::HashSet<i64> = held.iter().copied().collect();
+        let rows = self
+            .roster
+            .iter()
+            .filter_map(|&s| self.rows.get(s)?.as_ref());
+        rows.filter(|r| (want && r.cols[ALIVE] != 0.0) != held.contains(&r.id))
+            .map(|r| r.id)
+            .collect()
+    }
+
     /// `slot`'s player as others sense it, `motor` its resident motor row's columns when it has any.
     pub fn sense(&self, slot: usize, motor: Option<&[f64]>) -> Option<Sense> {
         let row = self.rows.get(slot)?.as_ref()?;
@@ -277,6 +290,19 @@ mod tests {
         assert_eq!(t.writes, 2);
         assert!(t.set(a, ALIVE, &[1.0, 40.0, 100.0]));
         assert_eq!(t.writes, 2);
+    }
+
+    #[test]
+    fn only_players_whose_hold_must_change_are_named() {
+        let mut t = States::default();
+        let slots: Vec<i64> = [5, 6, 7, 8].iter().map(|&id| t.add(id) as i64).collect();
+        assert!(t.set_roster(&slots));
+        assert!(t.set(1, ALIVE, &[0.0]));
+        assert!(t.set(2, ALIVE, &[0.0]));
+        assert_eq!(t.hold_moves(&[], true), [5, 8]);
+        assert_eq!(t.hold_moves(&[5, 6], true), [6, 8]);
+        assert_eq!(t.hold_moves(&[5, 6], false), [5, 6]);
+        assert!(t.hold_moves(&[5, 8], true).is_empty());
     }
 
     #[test]

@@ -112,8 +112,9 @@ impl GSSimPlayerState {
     /// 17: a use's rounds and cadence, and a switch's clocks (`spend_use`, `finish_switch`).
     /// 18: where the players look (`tell_pitches`, `aim_view`, `walk_aims_told`, `LEFT_VIEW`, and
     /// `GSSimFpsNetPullBatch.write_aims_left`, `GSSimKillViewBatch.record_told`).
+    /// 19: `hold_moves`, whose hold a freeze must change.
     #[constant]
-    const API: i64 = 18;
+    const API: i64 = 19;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -268,6 +269,14 @@ impl GSSimPlayerState {
     fn set_roster(&mut self, slots: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimPlayerState.set_roster");
         self.states.set_roster(slots.as_slice())
+    }
+
+    /// The roster ids whose hold must change ([param held] are held now, [param want] whether the living are to be):
+    /// Fatal Contact's round freeze then visits only those.
+    #[func]
+    fn hold_moves(&self, held: PackedInt64Array, want: bool) -> PackedInt64Array {
+        crate::calls::hit("GSSimPlayerState.hold_moves");
+        PackedInt64Array::from(self.states.hold_moves(held.as_slice(), want).as_slice())
     }
 
     /// Every player of the roster as others sense it, [constant SENSE_STRIDE] floats each.
