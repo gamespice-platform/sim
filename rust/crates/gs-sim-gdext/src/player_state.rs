@@ -92,8 +92,9 @@ impl GSSimPlayerState {
     /// 15: the same for a quiet turn's body (`leave_turns`, `forget_leave`).
     /// 16: the tick's commands told by their makers (`begin_told`, `tell_commands`, `moved_told`,
     /// `GSSimBotTable.tell_to`).
+    /// 17: a use's rounds and cadence, and a switch's clocks (`spend_use`, `finish_switch`).
     #[constant]
-    const API: i64 = 16;
+    const API: i64 = 17;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;

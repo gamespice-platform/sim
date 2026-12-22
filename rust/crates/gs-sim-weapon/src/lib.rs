@@ -21,6 +21,7 @@ pub mod loans;
 pub mod reach;
 pub mod shot;
 pub mod shot_tally;
+pub mod spend;
 
 /// `GSWeaponHitscan._NEVER`: the ticks-since-use count before any use, and its ceiling.
 pub const NEVER: i64 = 1 << 20;
