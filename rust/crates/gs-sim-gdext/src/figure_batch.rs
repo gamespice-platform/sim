@@ -1,7 +1,8 @@
 //! `GSSimFigureBatch`: one call per frame for a step's native bone work across every figure drawn.
 //!
 //! gs-player-char's `GSHumanoidFigure.animate_all` runs each figure's script up to a native call,
-//! queues that call's arguments here, and makes the whole queue one call: [method restore] for the
+//! queues that call's arguments here, and makes the whole queue one call: [method mind] for what each
+//! figure decides first (`GSSimFigureMind.step`), [method restore] for the
 //! `GSSimLegs.restore_with` calls, [method upper] for the `GSSimFigurePose.upper` calls and
 //! [method lower] for the `GSSimLegs.lower` calls. Each runs the same functions the single calls run,
 //! one figure after another on this thread (a `Gd` cannot cross threads and the web build has none),
@@ -12,6 +13,7 @@ use godot::classes::Skeleton3D;
 use godot::prelude::*;
 
 use crate::figure::{GSSimFigurePose, GSSimLegs, GSSimTurnLimit};
+use crate::figure_mind::{GSSimFigureMind, OUT_STRIDE};
 
 /// Arguments per `restore_with` call in [method GSSimFigureBatch.restore]: legs, skeleton, turn, stride.
 const RESTORE_STRIDE: usize = 4;
@@ -19,6 +21,9 @@ const RESTORE_STRIDE: usize = 4;
 const UPPER_STRIDE: usize = 11;
 /// Arguments per `lower` call: the legs object, then `lower`'s nine.
 const LOWER_STRIDE: usize = 10;
+/// Entries per `mind` call: the mind, the motion dictionary, the transform; and its numbers: delta,
+/// speed, bits.
+const MIND_STRIDE: usize = 3;
 
 fn obj<T: GodotClass>(v: Option<&Variant>) -> Option<Gd<T>> {
     v.and_then(|v| v.try_to::<Gd<T>>().ok())
@@ -41,6 +46,34 @@ pub struct GSSimFigureBatch {}
 
 #[godot_api]
 impl GSSimFigureBatch {
+    /// `GSSimFigureMind.step` for each figure in [param calls], three entries a figure (the mind, the
+    /// motion dictionary, the transform) and three in [param values] (delta, speed, bits), in order.
+    /// Returns each call's eleven values one after another, zeros for a figure with no mind.
+    #[func]
+    fn mind(&self, calls: VarArray, values: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFigureBatch.mind");
+        let c: Vec<Variant> = calls.iter_shared().collect();
+        let rows = c.as_chunks::<MIND_STRIDE>().0;
+        let mut out = Vec::with_capacity(rows.len() * OUT_STRIDE);
+        for (f, &[delta, speed, bits]) in rows
+            .iter()
+            .zip(values.as_slice().as_chunks::<MIND_STRIDE>().0)
+        {
+            let told = match obj::<GSSimFigureMind>(f.first()) {
+                Some(mut mind) => mind.bind_mut().run(
+                    &val::<VarDictionary>(f.get(1)),
+                    &val::<Transform3D>(f.get(2)),
+                    delta,
+                    speed,
+                    bits as i64,
+                ),
+                None => [0.0; OUT_STRIDE],
+            };
+            out.extend_from_slice(&told);
+        }
+        PackedFloat64Array::from(out)
+    }
+
     /// `GSSimLegs.restore_with` for each figure in [param calls], four entries a figure (legs,
     /// skeleton, turn limit, stride limit), in order. A figure with null legs is skipped.
     #[func]

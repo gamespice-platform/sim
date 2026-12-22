@@ -29,6 +29,7 @@ pub trait Pose {
 mod body;
 mod carry;
 pub mod ease;
+pub mod mind;
 pub mod secondary;
 pub mod steps;
 pub mod ticks;

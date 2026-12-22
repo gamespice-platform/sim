@@ -85,11 +85,11 @@ pub struct Secondary {
     stride: f64,
 }
 
-fn scaled(v: Vec3, s: f32) -> Vec3 {
+pub(crate) fn scaled(v: Vec3, s: f32) -> Vec3 {
     Vec3::new(v.x * s, v.y * s, v.z * s)
 }
 
-fn move_toward(from: f64, to: f64, delta: f64) -> f64 {
+pub(crate) fn move_toward(from: f64, to: f64, delta: f64) -> f64 {
     if (to - from).abs() <= delta {
         to
     } else {
@@ -97,12 +97,12 @@ fn move_toward(from: f64, to: f64, delta: f64) -> f64 {
     }
 }
 
-fn lerpf(from: f64, to: f64, weight: f64) -> f64 {
+pub(crate) fn lerpf(from: f64, to: f64, weight: f64) -> f64 {
     from + (to - from) * weight
 }
 
 /// The script's `wrapf(v, -PI, PI)`.
-fn wrap_pi(v: f64) -> f64 {
+pub(crate) fn wrap_pi(v: f64) -> f64 {
     let out = v - TAU * ((v + PI) / TAU).floor();
     let tolerance = (1e-5 * out.abs()).max(1e-5);
     if out == PI || (out - PI).abs() < tolerance {
