@@ -180,6 +180,7 @@ mod unlag;
 mod volumes;
 #[cfg(feature = "weapon")]
 mod weapon;
+mod weapon_fire;
 #[cfg(feature = "weapon")]
 mod weapon_lanes;
 #[cfg(feature = "weapon_net")]

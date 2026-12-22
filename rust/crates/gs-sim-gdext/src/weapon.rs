@@ -12,12 +12,12 @@ use gs_sim_weapon::{
 };
 
 /// The behaviour's state keys (`GSWeaponHitscan._SINCE` and the rest), as dictionary keys.
-struct Keys {
-    since: Variant,
-    bloom: Variant,
+pub(crate) struct Keys {
+    pub(crate) since: Variant,
+    pub(crate) bloom: Variant,
     motion: Variant,
     factor: Variant,
-    now: Variant,
+    pub(crate) now: Variant,
     recoil_n: Variant,
     recoil_tick: Variant,
     recoil_ax: Variant,
@@ -45,11 +45,11 @@ impl Keys {
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
 pub struct GSSimWeaponSpread {
-    tuning: Option<Tuning>,
-    frame: Frame,
-    keys: Keys,
+    pub(crate) tuning: Option<Tuning>,
+    pub(crate) frame: Frame,
+    pub(crate) keys: Keys,
     /// [method scatter]'s pellets, kept so a shot allocates no buffer.
-    pellets: Vec<Vec3>,
+    pub(crate) pellets: Vec<Vec3>,
 }
 
 #[godot_api]
@@ -72,7 +72,7 @@ fn float_of(v: &Variant) -> Option<f64> {
     }
 }
 
-fn vec3(v: Vector3) -> Vec3 {
+pub(crate) fn vec3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
@@ -85,7 +85,7 @@ fn int_of(v: &Variant) -> Option<i64> {
 }
 
 impl GSSimWeaponSpread {
-    fn read(&self, state: &VarDictionary) -> State {
+    pub(crate) fn read(&self, state: &VarDictionary) -> State {
         let k = &self.keys;
         State {
             since: int_of(&state.get_or_nil(&k.since)),
@@ -126,8 +126,27 @@ impl GSSimWeaponSpread {
         }
     }
 
-    fn posture(row: &PackedFloat64Array) -> Option<Posture> {
+    pub(crate) fn posture(row: &PackedFloat64Array) -> Option<Posture> {
         Posture::from_row(row.as_slice())
+    }
+
+    pub(crate) fn read_recoil(&self, state: &VarDictionary) -> RecoilState {
+        let k = &self.keys;
+        RecoilState {
+            n: int_of(&state.get_or_nil(&k.recoil_n)),
+            tick: int_of(&state.get_or_nil(&k.recoil_tick)),
+            ax: float_of(&state.get_or_nil(&k.recoil_ax)),
+            ay: float_of(&state.get_or_nil(&k.recoil_ay)),
+        }
+    }
+
+    /// All four recoil keys into `state`, as a use leaves them.
+    pub(crate) fn write_recoil(&self, s: &RecoilState, state: &mut VarDictionary) {
+        let k = &self.keys;
+        state.set(&k.recoil_n, s.n.unwrap_or(0));
+        state.set(&k.recoil_tick, s.tick.unwrap_or(0));
+        state.set(&k.recoil_ax, s.ax.unwrap_or(0.0));
+        state.set(&k.recoil_ay, s.ay.unwrap_or(0.0));
     }
 
     /// [method tick]'s body: tick [param s] (read from [param state]) and write back the keys it changed.
@@ -282,18 +301,9 @@ impl GSSimWeaponSpread {
         let (Some(r), Some(p)) = (Recoil::from_row(row.as_slice()), Self::posture(&posture)) else {
             return PackedFloat64Array::new();
         };
-        let k = &self.keys;
-        let mut s = RecoilState {
-            n: int_of(&state.get_or_nil(&k.recoil_n)),
-            tick: int_of(&state.get_or_nil(&k.recoil_tick)),
-            ax: float_of(&state.get_or_nil(&k.recoil_ax)),
-            ay: float_of(&state.get_or_nil(&k.recoil_ay)),
-        };
+        let mut s = self.read_recoil(&state);
         let kick = recoil(&r, &p, &mut s);
-        state.set(&k.recoil_n, s.n.unwrap_or(0));
-        state.set(&k.recoil_tick, s.tick.unwrap_or(0));
-        state.set(&k.recoil_ax, s.ax.unwrap_or(0.0));
-        state.set(&k.recoil_ay, s.ay.unwrap_or(0.0));
+        self.write_recoil(&s, &mut state);
         let d = offset_direction(vec3(direction), kick.offset.0, kick.offset.1);
         PackedFloat64Array::from(
             &[
