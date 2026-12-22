@@ -152,6 +152,8 @@ mod players;
 mod pool;
 #[cfg(feature = "pose")]
 mod pose;
+#[cfg(feature = "predict")]
+mod predict;
 #[cfg(feature = "present")]
 mod present;
 #[cfg(feature = "pvs")]

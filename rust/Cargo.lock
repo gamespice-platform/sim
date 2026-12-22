@@ -204,6 +204,7 @@ dependencies = [
  "gs-sim-panes",
  "gs-sim-players",
  "gs-sim-pool",
+ "gs-sim-predict",
  "gs-sim-present",
  "gs-sim-pvs",
  "gs-sim-rank",
@@ -288,6 +289,10 @@ version = "0.1.0"
 
 [[package]]
 name = "gs-sim-pool"
+version = "0.1.0"
+
+[[package]]
+name = "gs-sim-predict"
 version = "0.1.0"
 
 [[package]]

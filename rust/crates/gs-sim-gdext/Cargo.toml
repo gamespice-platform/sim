@@ -41,6 +41,7 @@ gs-sim-interest = { path = "../gs-sim-interest", optional = true }
 gs-sim-trace = { path = "../gs-sim-trace", optional = true }
 gs-sim-players = { path = "../gs-sim-players", optional = true }
 gs-sim-events = { path = "../gs-sim-events", optional = true }
+gs-sim-predict = { path = "../gs-sim-predict", optional = true }
 gs-sim-present = { path = "../gs-sim-present", optional = true }
 gs-sim-hold = { path = "../gs-sim-hold", optional = true }
 gs-sim-clips = { path = "../gs-sim-clips", optional = true }
@@ -63,7 +64,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast", "world_hold", "panes", "rank"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -100,6 +101,7 @@ route = ["dep:gs-sim-route", "dep:gs-sim-math"]
 trace = ["dep:gs-sim-trace", "dep:gs-sim-motor"]
 players = ["dep:gs-sim-players"]
 events = ["dep:gs-sim-events"]
+predict = ["dep:gs-sim-predict"]
 present = ["dep:gs-sim-present", "dep:gs-sim-math"]
 remote_render = ["dep:gs-sim-present"]
 world_hold = ["dep:gs-sim-hold", "dep:gs-sim-math"]
