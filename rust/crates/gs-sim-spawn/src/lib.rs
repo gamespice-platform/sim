@@ -107,6 +107,86 @@ pub fn draw(weights: &[f64], roll: f64) -> usize {
     n.saturating_sub(1)
 }
 
+/// How a used site rests (`GSSpawnRules.scatter_rest_*`), and now.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Rest {
+    pub sec: f64,
+    pub floor: f64,
+    pub tick: i64,
+    pub tick_rate: i64,
+}
+
+/// `GSSpawnScoring._rest_factor`: what is left of the weight of a site last used at [param used].
+pub fn rest_factor(rest: &Rest, used: i64) -> f64 {
+    if rest.sec <= 0.0 || rest.tick_rate <= 0 {
+        return 1.0;
+    }
+    let idle = (rest.tick - used) as f64 / rest.tick_rate as f64;
+    if idle >= rest.sec {
+        return 1.0;
+    }
+    rest.floor + (1.0 - rest.floor) * idle.max(0.0) / rest.sec
+}
+
+/// The weights `GSSpawnScoring.pick_scatter` draws from, then their sum, then the gap it was loosened
+/// to (-1 when it was not): a gap that vetoes every site is halved until something is left.
+pub fn scatter_field(
+    rules: &Scatter,
+    rest: &Rest,
+    sites: &[[f32; 3]],
+    weights: &[f64],
+    used: &[i64],
+    recent: &[[f32; 3]],
+    enemies: &[[f32; 3]],
+) -> Vec<f64> {
+    let n = sites.len().min(weights.len()).min(used.len());
+    let mut rules = *rules;
+    let mut relaxed = -1.0;
+    let mut out = Vec::with_capacity(n + 2);
+    loop {
+        out.clear();
+        let mut total = 0.0;
+        for i in 0..n {
+            let mut w = weights[i].max(0.0);
+            if w > 0.0 {
+                w *= damping(&rules, recent, sites[i], enemies);
+                w *= rest_factor(rest, used[i]);
+            }
+            out.push(w);
+            total += w;
+        }
+        if total > 0.0 || rules.min_gap <= 0.0 {
+            out.push(total);
+            out.push(relaxed);
+            return out;
+        }
+        rules.min_gap = if rules.min_gap > 0.05 {
+            rules.min_gap * 0.5
+        } else {
+            0.0
+        };
+        relaxed = rules.min_gap;
+    }
+}
+
+/// `pick_scatter`'s draw over [param weights] (no trailing sum): the first site with weight that
+/// [param roll] is spent on, else the last with weight, or -1 for none.
+pub fn draw_site(weights: &[f64], roll: f64) -> i64 {
+    let mut roll = roll;
+    let mut idx = -1;
+    for (i, w) in weights.iter().enumerate() {
+        if *w <= 0.0 {
+            continue;
+        }
+        idx = i as i64;
+        roll -= *w;
+        if roll <= 0.0 {
+            break;
+        }
+    }
+    idx
+}
+
 /// How many of [param players] stand within [param radius] of each site (`distance_to <= radius`,
 /// the square root in f32 as Godot's `Vector3.distance_to` takes it).
 pub fn occupancy(sites: &[[f32; 3]], players: &[[f32; 3]], radius: f64) -> Vec<i32> {
@@ -181,5 +261,53 @@ mod tests {
             1.5,
         );
         assert_eq!(c, vec![1, 1]);
+    }
+
+    #[test]
+    fn a_used_site_rests_and_ramps_back() {
+        let r = Rest {
+            sec: 8.0,
+            floor: 0.05,
+            tick: 640,
+            tick_rate: 64,
+        };
+        assert_eq!(rest_factor(&r, 640), 0.05);
+        assert_eq!(rest_factor(&r, 700), 0.05);
+        assert_eq!(rest_factor(&r, 384), 0.05 + 0.95 * 4.0 / 8.0);
+        assert_eq!(rest_factor(&r, 128), 1.0);
+        assert_eq!(rest_factor(&Rest { tick_rate: 0, ..r }, 640), 1.0);
+    }
+
+    #[test]
+    fn a_gap_that_vetoes_all_is_halved_and_named() {
+        let r = Scatter {
+            min_gap: 4.0,
+            ..Scatter::default()
+        };
+        let at = [[0.0; 3], [1.0, 0.0, 0.0]];
+        let f = scatter_field(
+            &r,
+            &Rest::default(),
+            &at,
+            &[1.0, 1.0],
+            &[0, 0],
+            &[],
+            &[[-1.0, 0.0, 0.0]],
+        );
+        assert_eq!(f, vec![0.0, 1.0, 1.0, 2.0]);
+        let g = scatter_field(&r, &Rest::default(), &at, &[1.0, -1.0], &[0, 0], &[], &[]);
+        assert_eq!(g, vec![1.0, 0.0, 1.0, -1.0]);
+        let none = scatter_field(&r, &Rest::default(), &at, &[0.0, 0.0], &[0, 0], &[], &[]);
+        assert_eq!(none, vec![0.0, 0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn draw_site_spends_the_roll_on_weighted_sites_only() {
+        let w = [0.0, 1.0, 0.0, 2.0, 0.0];
+        assert_eq!(draw_site(&w, 0.0), 1);
+        assert_eq!(draw_site(&w, 1.5), 3);
+        assert_eq!(draw_site(&w, 99.0), 3);
+        assert_eq!(draw_site(&[0.0], 0.0), -1);
+        assert_eq!(draw_site(&[], 0.0), -1);
     }
 }
