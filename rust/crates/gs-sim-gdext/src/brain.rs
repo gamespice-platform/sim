@@ -111,6 +111,7 @@ pub struct GSSimBotMind {
     pub(crate) style: gs_sim_brain::style::Style,
     pub(crate) style_row: gs_sim_brain::style::Row,
     pub(crate) style_key: i64,
+    pub(crate) calm: crate::brain_calm::Calm,
 }
 
 impl GSSimBotMind {
@@ -260,6 +261,7 @@ impl IRefCounted for GSSimBotMind {
             style: Default::default(),
             style_row: Default::default(),
             style_key: 0,
+            calm: Default::default(),
         }
     }
 }

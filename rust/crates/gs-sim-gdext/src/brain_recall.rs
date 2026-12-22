@@ -26,6 +26,52 @@ fn pick_out(pick: Pick, counter: i64) -> PackedFloat64Array {
     PackedFloat64Array::from(&[what, counter as f64, x, y, z][..])
 }
 
+impl GSSimBotMind {
+    /// What the memory calls for, and [`Self::recall`]'s answer.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn recall_row(
+        &mut self,
+        eye: Vector3,
+        here: Vector3,
+        seen_vel: Vector3,
+        mut view: View,
+        now: f64,
+        dt: f64,
+        memory: f64,
+        turn: [f64; 3],
+    ) -> (Kind, [f64; 9]) {
+        let inp = Input {
+            eye: v3(eye),
+            here: v3(here),
+            seen_vel: v3(seen_vel),
+            now,
+            dt,
+            memory,
+            turn,
+        };
+        let r = recall(&mut self.memory, &mut self.aim, &mut view, &inp);
+        let what = match r.kind {
+            Kind::Roam => 0.0,
+            Kind::Search => 1.0,
+            Kind::Listen => 2.0,
+            Kind::ListenWalk => 3.0,
+        };
+        let at = noise_at(&self.memory);
+        let row = [
+            what,
+            view.yaw,
+            view.pitch,
+            r.legs.x as f64,
+            r.legs.y as f64,
+            r.did as f64,
+            at.x as f64,
+            at.y as f64,
+            at.z as f64,
+        ];
+        (r.kind, row)
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimBotMind {
     /// `GSBotBrain`'s `_search` or `_listen`, whichever its memory calls for, with the turn.
@@ -49,37 +95,10 @@ impl GSSimBotMind {
         turn_rate: f64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.recall");
-        let inp = Input {
-            eye: v3(eye),
-            here: v3(here),
-            seen_vel: v3(seen_vel),
-            now,
-            dt,
-            memory,
-            turn: [prediction, turn_smooth, turn_rate],
-        };
-        let mut view = View { yaw, pitch };
-        let r = recall(&mut self.memory, &mut self.aim, &mut view, &inp);
-        let what = match r.kind {
-            Kind::Roam => 0.0,
-            Kind::Search => 1.0,
-            Kind::Listen => 2.0,
-            Kind::ListenWalk => 3.0,
-        };
-        let at = noise_at(&self.memory);
-        PackedFloat64Array::from(
-            &[
-                what,
-                view.yaw,
-                view.pitch,
-                r.legs.x as f64,
-                r.legs.y as f64,
-                r.did as f64,
-                at.x as f64,
-                at.y as f64,
-                at.z as f64,
-            ][..],
-        )
+        let turn = [prediction, turn_smooth, turn_rate];
+        let view = View { yaw, pitch };
+        let (_, row) = self.recall_row(eye, here, seen_vel, view, now, dt, memory, turn);
+        PackedFloat64Array::from(&row[..])
     }
 
     /// `GSBotBrain._pick_waypoint` over `points`: [what, counter, x, y, z], what 0 nowhere, 1 a

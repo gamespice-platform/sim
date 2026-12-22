@@ -10,6 +10,65 @@ use gs_sim_brain::memory::NOWHERE;
 use gs_sim_brain::roam::{Roam, nearest_enemy, roam};
 use std::sync::Arc;
 
+impl GSSimBotMind {
+    /// [`Self::roam`]'s answer, `None` with nothing changed when the script must roam.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn roam_row(
+        &mut self,
+        mode: i64,
+        eye: Vector3,
+        here: Vector3,
+        to: Vector3,
+        face: Vector3,
+        mut v: View,
+        now: f64,
+        dt: f64,
+        glance: f64,
+        mut counter: i64,
+        turn: [f64; 3],
+    ) -> Option<[f64; 6]> {
+        let (dest, waypoint) = match mode {
+            0 => (NOWHERE, v3(to)),
+            1 | 2 => (v3(to), NOWHERE),
+            _ => return None,
+        };
+        let what = roam(&mut self.road, v3(here), dest, mode == 2, waypoint)?;
+        let (steer, at, passed) = match what {
+            Roam::Hold if v3(face) == NOWHERE => (act::mode::HOLD, (f64::NAN, 0.0), -1.0),
+            Roam::Hold => (act::mode::HOLD, (face.x as f64, face.z as f64), -1.0),
+            Roam::Walk(dir, n) => (act::mode::WALK, (dir.x as f64, dir.y as f64), n as f64),
+        };
+        let inp = act::Input {
+            mode: steer,
+            eye: v3(eye),
+            at,
+            now,
+            dt,
+            id: self.me.0,
+            glance,
+            turn,
+            rate: 0.0,
+        };
+        let legs = act::step(
+            &mut self.aim,
+            &mut v,
+            &mut self.glance,
+            &mut counter,
+            &inp,
+            self.brain_key,
+        )
+        .unwrap_or_default();
+        Some([
+            v.yaw,
+            v.pitch,
+            counter as f64,
+            legs.x as f64,
+            legs.y as f64,
+            passed,
+        ])
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimBotMind {
     /// The script's route: `_route_goal`, `_route` and `_route_rides`. Call it whenever the
@@ -47,51 +106,14 @@ impl GSSimBotMind {
         turn_rate: f64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.roam");
-        let (dest, waypoint) = match mode {
-            0 => (NOWHERE, v3(to)),
-            1 | 2 => (v3(to), NOWHERE),
-            _ => return PackedFloat64Array::new(),
-        };
-        let Some(what) = roam(&mut self.road, v3(here), dest, mode == 2, waypoint) else {
-            return PackedFloat64Array::new();
-        };
-        let (steer, at, passed) = match what {
-            Roam::Hold if v3(face) == NOWHERE => (act::mode::HOLD, (f64::NAN, 0.0), -1.0),
-            Roam::Hold => (act::mode::HOLD, (face.x as f64, face.z as f64), -1.0),
-            Roam::Walk(dir, n) => (act::mode::WALK, (dir.x as f64, dir.y as f64), n as f64),
-        };
-        let inp = act::Input {
-            mode: steer,
-            eye: v3(eye),
-            at,
-            now,
-            dt,
-            id: self.me.0,
-            glance,
-            turn: [prediction, turn_smooth, turn_rate],
-            rate: 0.0,
-        };
-        let mut v = View { yaw, pitch };
-        let mut counter = counter;
-        let legs = act::step(
-            &mut self.aim,
-            &mut v,
-            &mut self.glance,
-            &mut counter,
-            &inp,
-            self.brain_key,
+        let turn = [prediction, turn_smooth, turn_rate];
+        let view = View { yaw, pitch };
+        self.roam_row(
+            mode, eye, here, to, face, view, now, dt, glance, counter, turn,
         )
-        .unwrap_or_default();
-        PackedFloat64Array::from(
-            &[
-                v.yaw,
-                v.pitch,
-                counter as f64,
-                legs.x as f64,
-                legs.y as f64,
-                passed,
-            ][..],
-        )
+        .map_or_else(PackedFloat64Array::new, |row| {
+            PackedFloat64Array::from(&row[..])
+        })
     }
 
     /// `GSBotBrain._nearest_enemy` for the body [`Self::set_rules`] named: the nearest living

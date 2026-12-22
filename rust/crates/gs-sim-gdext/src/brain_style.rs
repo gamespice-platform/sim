@@ -37,6 +37,114 @@ fn flag(b: bool) -> f64 {
 }
 
 impl GSSimBotMind {
+    /// [`Self::style_lead`]'s answer.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn lead_row(
+        &mut self,
+        eye: Vec3,
+        at: Vec3,
+        mut v: View,
+        now: f64,
+        dt: f64,
+        free: bool,
+        counter: i64,
+        turn: [f64; 3],
+    ) -> [f64; 19] {
+        let mut rng = Stream::new(self.style_key, counter);
+        let lead = self.style.lead(
+            &self.style_row,
+            &self.memory,
+            at,
+            eye,
+            now,
+            free,
+            self.me.0,
+            &mut rng,
+        );
+        let mut a = [0.0; 19];
+        a[1] = rng.counter as f64;
+        (a[2], a[3]) = self.style_told();
+        let yaw = v.yaw;
+        let mut aimed = None;
+        match lead {
+            Lead::No => a[0] = code::NO,
+            Lead::Vantage(away) => {
+                a[0] = code::VANTAGE;
+                (a[12], a[13], a[14]) = (away.x as f64, away.y as f64, away.z as f64);
+            }
+            Lead::Go {
+                to,
+                quiet,
+                look,
+                state,
+            } => {
+                a[9] = flag(quiet);
+                a[11] = state as f64;
+                (a[12], a[13], a[14]) = (to.x as f64, to.y as f64, to.z as f64);
+                if let Some((dir, passed)) = self.road.toward(at, to) {
+                    a[0] = code::WALKED;
+                    // By the view it had: the look comes after.
+                    let legs = set_move(yaw, dir);
+                    (a[6], a[7]) = (legs.x as f64, legs.y as f64);
+                    a[8] = passed as f64;
+                    aimed = match look {
+                        Look::At(point) => Some(point),
+                        Look::Along => Some(eye + Vec3::new(dir.x, 0.0, dir.y)),
+                        Look::Keep | Look::Drift => None,
+                    };
+                } else {
+                    a[0] = code::WALK;
+                    match look {
+                        Look::At(p) => {
+                            a[15] = 1.0;
+                            (a[16], a[17], a[18]) = (p.x as f64, p.y as f64, p.z as f64);
+                        }
+                        Look::Along => a[15] = 2.0,
+                        Look::Keep | Look::Drift => {}
+                    }
+                }
+            }
+            Lead::Stand { look, state } => {
+                a[0] = code::STOOD;
+                a[10] = flag(self.style.hold_crouch);
+                a[11] = state as f64;
+                match look {
+                    Look::At(point) => aimed = Some(point),
+                    Look::Drift => {
+                        let inp = act::Input {
+                            mode: act::mode::DRIFT,
+                            eye,
+                            at: (f64::NAN, 0.0),
+                            now,
+                            dt,
+                            id: self.me.0,
+                            glance: 0.0,
+                            turn,
+                            rate: 15.0,
+                        };
+                        // Drifting draws nothing.
+                        let mut unused = 0;
+                        act::step(
+                            &mut self.aim,
+                            &mut v,
+                            &mut self.glance,
+                            &mut unused,
+                            &inp,
+                            self.brain_key,
+                        );
+                    }
+                    Look::Along | Look::Keep => {}
+                }
+            }
+        }
+        if let Some(point) = aimed {
+            self.aim
+                .look(&mut v, eye, point, dt, turn[0], turn[1], turn[2]);
+        }
+        (a[4], a[5]) = (v.yaw, v.pitch);
+        a
+    }
+
     /// The phase and the phases begun since last told.
     fn style_told(&mut self) -> (f64, f64) {
         let begun = std::mem::take(&mut self.style.begun);
@@ -153,99 +261,9 @@ impl GSSimBotMind {
         turn_rate: f64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.style_lead");
-        let (eye, at) = (v3(eye), v3(here));
-        let mut rng = Stream::new(self.style_key, counter);
-        let lead = self.style.lead(
-            &self.style_row,
-            &self.memory,
-            at,
-            eye,
-            now,
-            free,
-            self.me.0,
-            &mut rng,
-        );
-        let mut a = [0.0; 19];
-        a[1] = rng.counter as f64;
-        (a[2], a[3]) = self.style_told();
-        let mut v = View { yaw, pitch };
-        let mut aimed = None;
-        match lead {
-            Lead::No => a[0] = code::NO,
-            Lead::Vantage(away) => {
-                a[0] = code::VANTAGE;
-                (a[12], a[13], a[14]) = (away.x as f64, away.y as f64, away.z as f64);
-            }
-            Lead::Go {
-                to,
-                quiet,
-                look,
-                state,
-            } => {
-                a[9] = flag(quiet);
-                a[11] = state as f64;
-                (a[12], a[13], a[14]) = (to.x as f64, to.y as f64, to.z as f64);
-                if let Some((dir, passed)) = self.road.toward(at, to) {
-                    a[0] = code::WALKED;
-                    // By the view it had: the look comes after.
-                    let legs = set_move(yaw, dir);
-                    (a[6], a[7]) = (legs.x as f64, legs.y as f64);
-                    a[8] = passed as f64;
-                    aimed = match look {
-                        Look::At(point) => Some(point),
-                        Look::Along => Some(eye + Vec3::new(dir.x, 0.0, dir.y)),
-                        Look::Keep | Look::Drift => None,
-                    };
-                } else {
-                    a[0] = code::WALK;
-                    match look {
-                        Look::At(p) => {
-                            a[15] = 1.0;
-                            (a[16], a[17], a[18]) = (p.x as f64, p.y as f64, p.z as f64);
-                        }
-                        Look::Along => a[15] = 2.0,
-                        Look::Keep | Look::Drift => {}
-                    }
-                }
-            }
-            Lead::Stand { look, state } => {
-                a[0] = code::STOOD;
-                a[10] = flag(self.style.hold_crouch);
-                a[11] = state as f64;
-                match look {
-                    Look::At(point) => aimed = Some(point),
-                    Look::Drift => {
-                        let inp = act::Input {
-                            mode: act::mode::DRIFT,
-                            eye,
-                            at: (f64::NAN, 0.0),
-                            now,
-                            dt,
-                            id: self.me.0,
-                            glance: 0.0,
-                            turn: [prediction, turn_smooth, turn_rate],
-                            rate: 15.0,
-                        };
-                        // Drifting draws nothing.
-                        let mut unused = 0;
-                        act::step(
-                            &mut self.aim,
-                            &mut v,
-                            &mut self.glance,
-                            &mut unused,
-                            &inp,
-                            self.brain_key,
-                        );
-                    }
-                    Look::Along | Look::Keep => {}
-                }
-            }
-        }
-        if let Some(point) = aimed {
-            self.aim
-                .look(&mut v, eye, point, dt, prediction, turn_smooth, turn_rate);
-        }
-        (a[4], a[5]) = (v.yaw, v.pitch);
+        let turn = [prediction, turn_smooth, turn_rate];
+        let view = View { yaw, pitch };
+        let a = self.lead_row(v3(eye), v3(here), view, now, dt, free, counter, turn);
         PackedFloat64Array::from(&a[..])
     }
 
