@@ -55,6 +55,7 @@ static func run(check: Callable, host: Node) -> void:
 			miss = i
 	check.call(miss < 0, "2000 native holder transforms equal the script's compose to the bit", str(miss))
 	_batch(check, host, hold, rng)
+	_settled(check, host)
 
 
 ## A stand-in person for GSSimWorldHoldBatch: keeps the last support point it was told.
@@ -63,6 +64,37 @@ class _Grip:
 
 	func set_support_grip(point: Vector3) -> void:
 		got = point
+
+
+## GSSimWorldSettled: a gun at rest sends its support point, runs its probe clock and wakes when hidden.
+static func _settled(check: Callable, host: Node) -> void:
+	if not ClassDB.class_exists(&"GSSimWorldSettled"):
+		check.call(false, "GSSimWorldSettled is in the library", "missing")
+		return
+	var rest: Object = ClassDB.instantiate(&"GSSimWorldSettled")
+	var model := Node3D.new()
+	var holder := Node3D.new()
+	var weapon := Node3D.new()
+	host.add_child(model)
+	model.add_child(holder)
+	holder.add_child(weapon)
+	model.position = Vector3(1, 2, 3)
+	var grip := _Grip.new()
+	var local := Vector3(0.0, 0.05, -0.4)
+	var slot := int(rest.call(&"open", model, holder, weapon, grip, local, true, 0.01))
+	var first: PackedFloat64Array = rest.call(&"step", 0.02)
+	check.call(first.is_empty() and grip.got == holder.global_transform * local,
+		"a settled gun sends its support point and asks for nothing", str(first))
+	var due: PackedFloat64Array = rest.call(&"step", 0.02)
+	check.call(due.size() == 2 and int(due[0]) == slot and is_equal_approx(due[1], 0.05), "its wall probe is due at 0.05 s", str(due))
+	rest.call(&"set_on", slot, false)
+	var off: PackedFloat64Array = rest.call(&"step", 1.0)
+	rest.call(&"set_on", slot, true)
+	weapon.visible = false
+	var hidden: PackedFloat64Array = rest.call(&"step", 0.02)
+	check.call(off.is_empty() and hidden.size() == 2 and hidden[1] < 0.0, "a stopped gun stands still and a hidden one wakes", str(hidden))
+	check.call(float(rest.call(&"close", slot)) == 0.0 and int(rest.call(&"open_count")) == 0, "closing gives the clock back")
+	model.queue_free()
 
 
 ## GSSimWorldHoldBatch: one step over many rows gives each holder GSSimWorldHold.hold's transform and each person

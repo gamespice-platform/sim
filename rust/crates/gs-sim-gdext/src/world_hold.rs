@@ -9,17 +9,17 @@ use gs_sim_hold::{
 use gs_sim_math::{Vec3 as V3, Xform};
 
 #[inline]
-fn v3(v: Vector3) -> V3 {
+pub(crate) fn v3(v: Vector3) -> V3 {
     V3::new(v.x, v.y, v.z)
 }
 
 #[inline]
-fn gv(v: V3) -> Vector3 {
+pub(crate) fn gv(v: V3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
 #[inline]
-fn xf(t: Transform3D) -> Xform {
+pub(crate) fn xf(t: Transform3D) -> Xform {
     let r = t.basis.rows;
     Xform {
         rows: [v3(r[0]), v3(r[1]), v3(r[2])],

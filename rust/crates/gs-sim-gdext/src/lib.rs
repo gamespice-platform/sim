@@ -243,6 +243,8 @@ mod weapon_reach;
 mod witches;
 #[cfg(feature = "world_hold")]
 mod world_hold;
+#[cfg(feature = "world_hold")]
+mod world_settled;
 #[cfg(feature = "zombie")]
 mod zombie;
 

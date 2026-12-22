@@ -271,6 +271,29 @@ pub fn support_point(holder: &Xform, local: Vec3, reload: Reload, keys: &[Key]) 
     lerp_v(fore, path, smoothstep01(reload.blend))
 }
 
+/// `AwWorldModel._reachable`: `point` pulled back along the gun toward `hand` until a support arm that
+/// spans `reach` metres from `shoulder` gets to it; `point` itself when it already does, when there is
+/// no arm to measure (`reach` 0) or when the point is not finite.
+pub fn reachable(point: Vec3, hand: Vec3, shoulder: Vec3, reach: f64) -> Vec3 {
+    let finite = point.x.is_finite() && point.y.is_finite() && point.z.is_finite();
+    if reach <= 0.0 || !finite || point.distance_to(shoulder) as f64 - reach <= 0.0 {
+        return point;
+    }
+    if hand.distance_to(shoulder) as f64 > reach {
+        return shoulder + (hand - shoulder).normalized().scale(reach);
+    }
+    let (mut low, mut high) = (0.0_f64, 1.0_f64);
+    for _ in 0..8 {
+        let mid = (low + high) * 0.5;
+        if lerp_v(point, hand, mid).distance_to(shoulder) as f64 > reach {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    lerp_v(point, hand, high)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,6 +317,21 @@ mod tests {
         assert_eq!(sample_field(&k[..1], 0.5, false), Vec3::default());
         let mid = sample_field(&k, 0.7, true);
         assert!(mid.x > 0.0 && mid.x < 25.0);
+    }
+
+    #[test]
+    fn a_support_point_is_pulled_back_only_when_the_arm_falls_short() {
+        let shoulder = Vec3::default();
+        let hand = Vec3::new(0.2, 0.0, 0.0);
+        let fore = Vec3::new(0.9, 0.0, 0.0);
+        assert_eq!(reachable(fore, hand, shoulder, 0.0), fore);
+        assert_eq!(reachable(fore, hand, shoulder, 1.0), fore);
+        let inf = Vec3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        assert_eq!(reachable(inf, hand, shoulder, 0.5), inf);
+        let near = reachable(fore, hand, shoulder, 0.5);
+        assert!(near.x <= 0.5 && near.x > 0.5 - 0.7 / 128.0, "{near:?}");
+        let short = reachable(fore, hand, shoulder, 0.1);
+        assert!((short.x - 0.1).abs() < 1e-6, "{short:?}");
     }
 
     #[test]
