@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-objective"
+description = "gs-objective's six kinds (capture, bomb, payload, flag, rescue, holdout) and the manager that advances them, rounded as the script does it. Pure Rust, no engine types."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

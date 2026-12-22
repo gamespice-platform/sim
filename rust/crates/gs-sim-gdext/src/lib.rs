@@ -170,6 +170,8 @@ mod net_rest;
 mod npc_ai_avoid;
 #[cfg(feature = "npc_ai_senses")]
 mod npc_ai_senses;
+#[cfg(feature = "objective")]
+mod objective;
 #[cfg(feature = "zombie")]
 mod pace;
 #[cfg(feature = "panes")]

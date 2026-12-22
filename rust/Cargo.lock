@@ -220,6 +220,7 @@ dependencies = [
  "gs-sim-navbuild",
  "gs-sim-navjoin",
  "gs-sim-npcai",
+ "gs-sim-objective",
  "gs-sim-panes",
  "gs-sim-players",
  "gs-sim-pool",
@@ -294,6 +295,13 @@ version = "0.1.0"
 
 [[package]]
 name = "gs-sim-npcai"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
+
+[[package]]
+name = "gs-sim-objective"
 version = "0.1.0"
 dependencies = [
  "gs-sim-math",

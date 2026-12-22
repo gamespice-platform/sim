@@ -22,6 +22,7 @@ gs-sim-motor = { path = "../gs-sim-motor", optional = true }
 gs-sim-arms = { path = "../gs-sim-arms", optional = true }
 gs-sim-audio = { path = "../gs-sim-audio", optional = true }
 gs-sim-math = { path = "../gs-sim-math", optional = true }
+gs-sim-objective = { path = "../gs-sim-objective", optional = true }
 gs-sim-crowd = { path = "../gs-sim-crowd", optional = true }
 gs-sim-weapon = { path = "../gs-sim-weapon", optional = true }
 gs-sim-senses = { path = "../gs-sim-senses", optional = true }
@@ -67,7 +68,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -86,6 +87,7 @@ ragdoll = ["dep:gs-sim-math"]
 killview = ["dep:gs-sim-math"]
 crowd = ["dep:gs-sim-crowd", "dep:gs-sim-math"]
 weapon = ["dep:gs-sim-weapon", "dep:gs-sim-math"]
+objective = ["dep:gs-sim-objective", "dep:gs-sim-math"]
 senses = ["dep:gs-sim-senses", "dep:gs-sim-math"]
 zombie = ["dep:gs-sim-zombie", "dep:gs-sim-math", "crowd"]
 doors = ["dep:gs-sim-doors", "dep:gs-sim-math"]
