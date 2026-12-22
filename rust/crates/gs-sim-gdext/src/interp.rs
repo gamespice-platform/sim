@@ -48,10 +48,13 @@ struct Part {
 #[derive(Default)]
 struct Plan {
     parts: Vec<Part>,
-    /// What the settled skip compares with: the last frame's draw, written in `frame`. Cleared by
-    /// a push, whose snapshot hooks may have overwritten what was written.
+    /// The last draw `apply_all` wrote, in `frame`: what the settled skip compares with and
+    /// `drawn_at` answers from.
     last: Option<Values<Var>>,
     frame: u64,
+    /// A push came since that draw: its snapshot hooks may have overwritten what was written, and
+    /// the behaviours are looked at again.
+    stale: bool,
 }
 
 #[derive(GodotClass)]
@@ -64,7 +67,9 @@ pub struct GSSimInterpolator {
     hooks: HashMap<i64, bool>,
     /// `set_settled_skip`: `apply_all` leaves an entity whose draw equals last frame's alone.
     settle: bool,
-    /// `apply_all` calls so far, while `settle` is on.
+    /// `set_lean`: `apply_all` trusts an entity's write plan between pushes and keeps every draw.
+    lean: bool,
+    /// `apply_all` calls so far, while `settle` or `lean` is on.
     frame: u64,
     settled: i64,
     /// Behaviour instance id -> the copy that replaces its `_net_interpolated` (`bind_mirror`).
@@ -181,13 +186,14 @@ impl GSSimInterpolator {
 }
 
 impl GSSimInterpolator {
-    /// `apply` for one entity, its config worked out by the caller. With `frame`, a draw equal to
-    /// the one written the frame before (no push since) writes nothing and calls no hook.
+    /// `apply` for one entity, its config worked out by the caller; `behaviours` fetches its list
+    /// when it is needed. With `frame` the draw is kept, and under `settle` one equal to the draw
+    /// written the frame before (no push since) writes nothing and calls no hook.
     #[allow(clippy::too_many_arguments)]
     fn apply_one(
         &mut self,
         net_id: i64,
-        behaviours: &AnyArray,
+        behaviours: impl Fn() -> Option<AnyArray>,
         tick: &Variant,
         render: f64,
         frame_elapsed: f64,
@@ -197,19 +203,43 @@ impl GSSimInterpolator {
         let Some(values) = self.interp.draw(net_id, render, frame_elapsed, cfg) else {
             return false;
         };
-        let list: Vec<Gd<Object>> = behaviours
-            .iter_shared()
-            .filter_map(|b| b.try_to::<Gd<Object>>().ok())
-            .collect();
         // Out of the track while hooks run, back in after.
         let mut plan = self
             .interp
             .plan_mut(net_id)
             .map(std::mem::take)
             .unwrap_or_default();
-        if !plan_fits(&plan, &list) {
-            plan = self.build_plan(&list);
-        } else if let (Some(f), Some(last)) = (frame, &plan.last)
+        // Lean and nothing pushed: the plan's own behaviours, unless one is gone.
+        let planned: Option<Vec<Gd<Object>>> = (self.lean && frame.is_some() && !plan.stale)
+            .then(|| {
+                plan.parts
+                    .iter()
+                    .map(|part| Gd::try_from_instance_id(part.id).ok())
+                    .collect()
+            })
+            .flatten();
+        let list = match planned {
+            Some(list) => list,
+            None => {
+                let Some(behaviours) = behaviours() else {
+                    if let Some(slot) = self.interp.plan_mut(net_id) {
+                        *slot = plan;
+                    }
+                    return false;
+                };
+                let list: Vec<Gd<Object>> = behaviours
+                    .iter_shared()
+                    .filter_map(|b| b.try_to::<Gd<Object>>().ok())
+                    .collect();
+                if !plan_fits(&plan, &list) {
+                    plan = self.build_plan(&list);
+                }
+                list
+            }
+        };
+        if self.settle
+            && !plan.stale
+            && let (Some(f), Some(last)) = (frame, &plan.last)
             && plan.frame + 1 == f
             && same_draw(last, &values)
         {
@@ -254,6 +284,7 @@ impl GSSimInterpolator {
         }
         plan.last = frame.map(|_| values);
         plan.frame = frame.unwrap_or(0);
+        plan.stale = false;
         if let Some(slot) = self.interp.plan_mut(net_id) {
             *slot = plan;
         }
@@ -268,7 +299,7 @@ impl GSSimInterpolator {
         }
         self.interp.push(net_id, tick, out);
         if let Some(plan) = self.interp.plan_mut(net_id) {
-            plan.last = None;
+            plan.stale = true;
         }
     }
 
@@ -286,7 +317,7 @@ impl GSSimInterpolator {
         }
         self.interp.push(net_id, tick, out);
         if let Some(plan) = self.interp.plan_mut(net_id) {
-            plan.last = None;
+            plan.stale = true;
         }
     }
 }
@@ -366,7 +397,7 @@ impl GSSimInterpolator {
         for &id in net_ids.as_slice() {
             if self.interp.push_repeat(id, tick) {
                 if let Some(plan) = self.interp.plan_mut(id) {
-                    plan.last = None;
+                    plan.stale = true;
                 }
             } else {
                 missed.push(id);
@@ -401,7 +432,7 @@ impl GSSimInterpolator {
         let tick = (server_tick as i64).to_variant();
         self.apply_one(
             net_id,
-            &behaviours,
+            || Some(behaviours.clone()),
             &tick,
             render,
             frame_elapsed,
@@ -434,8 +465,9 @@ impl GSSimInterpolator {
         let tick = (server_tick as i64).to_variant();
         let net_id_name = StringName::from("net_id");
         let behaviours_name = StringName::from("behaviours");
+        let predicted_name = StringName::from("predicted");
         let mut sampled = 0;
-        let frame = if self.settle {
+        let frame = if self.settle || self.lean {
             self.frame += 1;
             Some(self.frame)
         } else {
@@ -445,16 +477,20 @@ impl GSSimInterpolator {
             let Ok(mut identity) = identity.try_to::<Gd<Object>>() else {
                 continue;
             };
-            if identity.call("is_predicted", &[]).booleanize() {
+            // GameSpice Net's field (its API 34), the method when there is none.
+            let field = self
+                .lean
+                .then(|| identity.get(&predicted_name).try_to::<bool>().ok())
+                .flatten();
+            let predicted =
+                field.unwrap_or_else(|| identity.call("is_predicted", &[]).booleanize());
+            if predicted {
                 continue;
             }
             let net_id = identity.get(&net_id_name).to::<i64>();
-            let Ok(behaviours) = identity.get(&behaviours_name).try_to::<AnyArray>() else {
-                continue;
-            };
             if self.apply_one(
                 net_id,
-                &behaviours,
+                || identity.get(&behaviours_name).try_to::<AnyArray>().ok(),
                 &tick,
                 render,
                 frame_elapsed,
@@ -474,6 +510,33 @@ impl GSSimInterpolator {
     fn set_settled_skip(&mut self, on: bool) {
         crate::calls::hit("GSSimInterpolator.set_settled_skip");
         self.settle = on;
+    }
+
+    /// Off by default: `apply_all` reads an identity's `predicted` field instead of calling
+    /// `is_predicted()`, looks at its behaviours and their declarations only on the first draw
+    /// after a push (or when one was freed), and keeps each draw for `drawn_at`. Same writes and
+    /// hooks for a game that changes an entity's behaviours no later than its next snapshot.
+    #[func]
+    fn set_lean(&mut self, on: bool) {
+        crate::calls::hit("GSSimInterpolator.set_lean");
+        self.lean = on;
+    }
+
+    /// What the latest `apply_all` drew for `property` of `net_id`, whatever was pushed since;
+    /// null when it drew none. Needs `set_lean` or `set_settled_skip`.
+    #[func]
+    fn drawn_at(&mut self, net_id: i64, property: StringName) -> Variant {
+        crate::calls::hit("GSSimInterpolator.drawn_at");
+        let frame = self.frame;
+        let Some(&key) = self.keys.get(&property) else {
+            return Variant::nil();
+        };
+        self.interp
+            .plan_mut(net_id)
+            .filter(|plan| plan.frame == frame)
+            .and_then(|plan| plan.last.as_ref())
+            .and_then(|last| last.iter().find(|(k, _)| *k == key))
+            .map_or_else(Variant::nil, |(_, v)| to_variant(v))
     }
 
     /// On by default: a bound mirror skips `node.global_position = position` when the node's

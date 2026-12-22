@@ -135,8 +135,13 @@ func _run() -> void:
 			_test_stream(run_seed)
 		for run_seed in [7, 9]:
 			_test_stream(run_seed, true)
+		for run_seed in [11, 12]:
+			_test_mirror(run_seed, false)
+		for run_seed in [13, 14]:
+			_test_mirror(run_seed, true)
 		_test_settings_off()
 		_bench()
+		_bench_mirror()
 	print("")
 	print("%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -457,7 +462,7 @@ func _mirror_state(identities: Array[GSNetIdentity]) -> PackedByteArray:
 ## [method GSNetInterpolator.bind_mirror] against the script hook it replaces: the same seeded stream (loss, stalls,
 ## partial ticks, a player freed, a mirror unbound) into a script interpolator running the hook and a native one
 ## running the mirror; every player's global transform and state must be equal to the bit after every frame.
-func _test_mirror(run_seed: int) -> void:
+func _test_mirror(run_seed: int, lean: bool) -> void:
 	var config := _config()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed
@@ -465,10 +470,13 @@ func _test_mirror(run_seed: int) -> void:
 	var b := _mirror_side(config, true, ENTITIES)
 	var ia: GSNetInterpolator = a[0]
 	var ib: GSNetInterpolator = b[0]
+	ib._native.set_lean(lean)
 	_check(ib.mirror_count() == ENTITIES and ia.mirror_count() == 0, "seed %d mirrors bound only natively (%d)" % [run_seed, ib.mirror_count()])
 	var now := 0.0
 	var next_send := 0
 	var first_bad := -1
+	var first_drawn_bad := -1
+	var drawn_seen := 0
 	for frame in range(FRAMES):
 		var dt: float = [1.0 / 144.0, 1.0 / 60.0, 1.0 / 30.0][rng.randi_range(0, 2)]
 		now += dt * float(config.tick_rate)
@@ -492,6 +500,13 @@ func _test_mirror(run_seed: int) -> void:
 					interpolator.apply(identity, now)
 		if first_bad < 0 and _mirror_state(a[1]) != _mirror_state(b[1]):
 			first_bad = frame
+		if lean and frame % 2 == 0 and first_drawn_bad < 0:
+			for i in range(ENTITIES):
+				var drawn: Variant = ib._native.drawn_at(10 + i, &"net_position")
+				if drawn is Vector3:
+					drawn_seen += 1
+					if drawn != (a[1][i].behaviours[0] as Present).net_position:
+						first_drawn_bad = frame
 	var hooks := [0, 0]
 	for i in range(ENTITIES):
 		hooks[0] += (a[1][i].behaviours[0] as Present).hooks
@@ -499,6 +514,8 @@ func _test_mirror(run_seed: int) -> void:
 	var mirrored: int = ib._native.mirrored_count()
 	_check(first_bad < 0, "seed %d mirror: %d frames, transforms and state to the bit" % [run_seed, FRAMES], "first difference at frame %d" % first_bad)
 	_check(mirrored > 0 and hooks[1] > 0 and hooks[0] == hooks[1] + mirrored, "seed %d mirror replaced %d hook calls, %d left to the script after unbind" % [run_seed, mirrored, hooks[1]], str([hooks, mirrored]))
+	if lean:
+		_check(drawn_seen > 0 and first_drawn_bad < 0, "seed %d drawn_at: %d reads equal the written position" % [run_seed, drawn_seen], "first difference at frame %d" % first_drawn_bad)
 	ib.prune(PackedInt64Array([10, 12, 13]))
 	for side in [a, b]:
 		for identity in side[1]:
