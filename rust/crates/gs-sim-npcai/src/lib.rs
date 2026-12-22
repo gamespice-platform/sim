@@ -11,6 +11,7 @@
 pub mod avoid;
 pub mod damage;
 pub mod memory;
+pub mod stress;
 
 /// `GSNpcAiConditions.LIGHT_DAMAGE`: hurt since the last think.
 pub const LIGHT_DAMAGE: i64 = 1 << 4;

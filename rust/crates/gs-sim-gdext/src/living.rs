@@ -1,0 +1,117 @@
+//! `GSSimLivingPlayers`: the living players of the server's resident table as rows an NPC crowd reads, for Fatal
+//! Contact's horde (who the zombies perceive, where the party stood, what the wave director is told).
+
+use crate::player_state::GSSimPlayerState;
+use godot::prelude::*;
+use gs_sim_players::living::{Hearing, Living};
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimLivingPlayers {
+    living: Living,
+    hearing: Hearing,
+    raise: f32,
+    /// The ids `names` was built for.
+    named: Vec<i64>,
+    names: VarArray,
+}
+
+fn vectors(rows: &[[f32; 3]]) -> PackedVector3Array {
+    rows.iter()
+        .map(|p| Vector3::new(p[0], p[1], p[2]))
+        .collect()
+}
+
+#[godot_api]
+impl GSSimLivingPlayers {
+    #[constant]
+    const API: i64 = 1;
+
+    /// How a player is heard: silent under [param still] m/s, else from [param quiet] to [param loud] as the speed
+    /// goes from 0 to [param full], times [param crouched] when ducking. [param raise] lifts [method raised].
+    #[func]
+    fn configure(
+        &mut self,
+        raise: f64,
+        still: f64,
+        quiet: f64,
+        loud: f64,
+        full: f64,
+        crouched: f64,
+    ) {
+        crate::calls::hit("GSSimLivingPlayers.configure");
+        self.raise = raise as f32;
+        self.hearing = Hearing {
+            still,
+            quiet,
+            loud,
+            full,
+            crouched,
+        };
+    }
+
+    /// Reads the living players of [param state]'s roster off their resident rows, in its order. False when one of
+    /// them has no motor row that is up to date: the rows are then not to be used, the caller walks its objects.
+    #[func]
+    fn note(&mut self, state: Gd<GSSimPlayerState>) -> bool {
+        crate::calls::hit("GSSimLivingPlayers.note");
+        self.living.clear();
+        let mut whole = true;
+        let state = state.bind();
+        let states = state.states();
+        state.each_current(|s, current| {
+            if !s.alive || !whole {
+                return;
+            }
+            let vitals = states.slot_of(s.id).and_then(|slot| states.cols(slot));
+            match vitals {
+                Some(v) if current => self.living.note(&s, v, self.raise, &self.hearing),
+                _ => whole = false,
+            }
+        });
+        whole
+    }
+
+    /// The players' ids as StringNames, row for row. The same Array until who is living changes, and a new one then:
+    /// `is_same` tells a reader its own tables still hold. Read only.
+    #[func]
+    fn names(&mut self) -> VarArray {
+        crate::calls::hit("GSSimLivingPlayers.names");
+        if self.named != self.living.ids {
+            self.named.clone_from(&self.living.ids);
+            self.names = self
+                .named
+                .iter()
+                .map(|id| StringName::from(&id.to_string()).to_variant())
+                .collect();
+        }
+        self.names.clone()
+    }
+
+    /// Where each stands (the feet).
+    #[func]
+    fn positions(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimLivingPlayers.positions");
+        vectors(&self.living.feet)
+    }
+
+    /// The feet raised by [method configure]'s height.
+    #[func]
+    fn raised(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimLivingPlayers.raised");
+        vectors(&self.living.raised)
+    }
+
+    #[func]
+    fn loudness(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimLivingPlayers.loudness");
+        PackedFloat64Array::from(self.living.loudness.as_slice())
+    }
+
+    /// Health over the maximum (at least 1).
+    #[func]
+    fn health(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimLivingPlayers.health");
+        PackedFloat64Array::from(self.living.health.as_slice())
+    }
+}

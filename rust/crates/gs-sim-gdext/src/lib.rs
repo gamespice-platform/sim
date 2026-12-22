@@ -61,6 +61,8 @@ mod crc;
 mod crowd;
 #[cfg(feature = "timer")]
 mod deadlines;
+#[cfg(feature = "npc_ai_senses")]
+mod director_stress;
 #[cfg(feature = "doors")]
 mod doors;
 #[cfg(feature = "doubt")]
@@ -122,6 +124,8 @@ mod killview;
     feature = "weapon"
 ))]
 mod killview_batch;
+#[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+mod living;
 #[cfg(feature = "pvs")]
 mod map_vis;
 #[cfg(feature = "motor")]
