@@ -139,6 +139,8 @@ mod map_vis;
 #[cfg(feature = "motor")]
 mod motor;
 #[cfg(feature = "motor")]
+mod motor_places;
+#[cfg(feature = "motor")]
 mod motor_state;
 #[cfg(feature = "navbuild")]
 mod navbuild;

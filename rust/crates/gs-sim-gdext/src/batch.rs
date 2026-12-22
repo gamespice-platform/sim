@@ -17,6 +17,7 @@ use godot::prelude::*;
 use gs_sim_motor::Vec3 as V3;
 use gs_sim_motor::cols;
 use gs_sim_motor::crouch;
+use gs_sim_motor::places::Places;
 use gs_sim_motor::slots::{Row, Slots};
 use gs_sim_motor::state::{self as mstate, Rest};
 
@@ -41,22 +42,22 @@ type Crouched = Option<(Vec<f64>, f64)>;
 /// them), and its new columns and the motor's answer from its last run. Each half counts only in
 /// the loop ([`GSSimMotorBatch::begin`]) whose stamp it holds.
 #[derive(Default)]
-struct SlotTick {
-    before_at: u64,
-    before: Vec<f64>,
-    after_at: u64,
-    new: Vec<f64>,
+pub(crate) struct SlotTick {
+    pub(crate) before_at: u64,
+    pub(crate) before: Vec<f64>,
+    pub(crate) after_at: u64,
+    pub(crate) new: Vec<f64>,
     out: Vec<f64>,
     /// The script's state moved on from the columns ([`GSSimMotorBatch::slot_stale`]).
-    stale: bool,
+    pub(crate) stale: bool,
 }
 
 /// A resident player's native side beside its columns.
-struct SlotData {
-    body: Gd<GSSimFpsBody>,
-    tun: PackedFloat64Array,
+pub(crate) struct SlotData {
+    pub(crate) body: Gd<GSSimFpsBody>,
+    pub(crate) tun: PackedFloat64Array,
     state: Gd<GSSimMotorState>,
-    tick: SlotTick,
+    pub(crate) tick: SlotTick,
     /// The player's row in the resident state table ([`GSSimMotorBatch::slot_key`]), or -1.
     key: i64,
 }
@@ -75,11 +76,13 @@ pub struct GSSimMotorBatch {
     /// Row, state and the rest stamp it held before [`Self::run_states`] ticked the row.
     rests: Vec<(usize, Gd<GSSimMotorState>, Rest)>,
     /// The players' resident rows ([`Self::slot_add`]).
-    slots: Slots<SlotData>,
+    pub(crate) slots: Slots<SlotData>,
     /// Motor slot per state table row ([`Self::slot_key`]), -1 for none.
     by_key: Vec<i64>,
     /// Players' loops begun ([`Self::begin`]); stamps a [`SlotTick`].
-    tick: u64,
+    pub(crate) tick: u64,
+    /// The map's volumes ([`Self::set_places`]).
+    pub(crate) places: Places,
     rows: i64,
     runs: i64,
 }

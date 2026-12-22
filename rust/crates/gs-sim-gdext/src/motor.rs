@@ -6,6 +6,7 @@
 //! halves, since an object id need not fit a double.
 
 use crate::hulls::GSSimHullWorld;
+use crate::motor_places::Ask;
 use crate::trace_mirror::GSSimTraceMirror;
 use godot::classes::{
     CapsuleShape3D, Os, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
@@ -18,6 +19,7 @@ use gs_sim_motor::full::{self, FullIn, FullTun, MoveCounters, Moves};
 use gs_sim_motor::ladder::{self, LadderTun};
 use gs_sim_motor::memo::MemoSpace;
 use gs_sim_motor::mirror_world::MirrorWorld;
+use gs_sim_motor::places::{Places, Visit, Visited};
 use gs_sim_motor::slide::{Aabb as SlideBox, Mover, Tun};
 use gs_sim_motor::swim::{self, SwimTun};
 use gs_sim_motor::tick::{self, Post, State, TickCounters, TickTun};
@@ -1382,6 +1384,38 @@ impl GSSimFpsBody {
         ]);
         prof_end(PROF_TICK, at);
         true
+    }
+
+    /// The map's volumes on a player that has moved ([`Places::act`]), with the row's own full tun.
+    pub(crate) fn visit(
+        &mut self,
+        places: &Places,
+        s: &mut State,
+        mut v: Visit,
+        tp: &[f64],
+        ask: &Ask,
+    ) -> Option<Visited> {
+        if tp.len() < TICK_TUN_LEN {
+            return None;
+        }
+        if places.is_empty() {
+            return Some(Visited::default());
+        }
+        let t = slide_tun(tp, self.math_checks);
+        v.radius = t.radius;
+        let has_hulls = self.take_hulls(ask.hulls, &VarArray::new(), s.position)?;
+        let m = Masks {
+            collision: ask.collision,
+            pass_out: ask.pass_out,
+        };
+        let boxes = has_hulls.then_some(&self.boxes[..]);
+        if self.body.perf_caches {
+            self.space.open();
+        }
+        let mut mover = Mover::new(&mut self.body, &mut self.space, m, boxes, t);
+        let out = places.act(&mut mover, s, &v);
+        mover.space.close();
+        Some(out)
     }
 
     /// The hull world this body gathers from and its slot in it.

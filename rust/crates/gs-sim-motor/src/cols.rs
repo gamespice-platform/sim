@@ -15,7 +15,9 @@ pub const CLOCK_COUNT: usize = 16;
 /// Where the yaw sits in the columns (`GSFpsStateColumns.YAW`).
 pub const YAW: usize = 12;
 /// Where the previous buttons sit in the columns.
+pub const MODE: usize = 9;
 pub const PREVIOUS_BUTTONS: usize = 13;
+pub const TIME_SINCE_JUMP: usize = 14;
 /// Where the wall normal sits in the columns (the clock block's last three values).
 pub const WALL_NORMAL: usize = 27;
 

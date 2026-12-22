@@ -19,6 +19,7 @@ pub mod memo;
 pub mod mirror_world;
 pub mod net_pack;
 pub mod net_pull_batch;
+pub mod places;
 pub mod site;
 pub mod slide;
 pub mod slots;
