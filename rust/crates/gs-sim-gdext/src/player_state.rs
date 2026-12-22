@@ -17,6 +17,9 @@ pub struct GSSimPlayerState {
     /// The weapon rows (`player_hands.rs`).
     #[cfg(feature = "weapon")]
     pub(crate) hands: gs_sim_weapon::hands::Hands,
+    /// The reloads under way (`player_feed.rs`).
+    #[cfg(feature = "weapon")]
+    pub(crate) feeds: gs_sim_weapon::feed::Feeds,
     /// The lent spread states and the posture rules they tick under (`player_spread.rs`).
     #[cfg(feature = "weapon")]
     pub(crate) loans: gs_sim_weapon::loans::Loans,
@@ -72,8 +75,9 @@ impl GSSimPlayerState {
     /// 8: `set_lane_wide`, lanes for a held burst, a release tick and a trigger held through a switch.
     /// 9: the walk's own rows (`write_gate`, `write_guard`, `write_cool`, `set_walk_rules`, `run_walk`, `walk_lanes`), and
     /// weapon rows that say themselves when they are out of date (`lane_stale`, `stale_lanes`).
+    /// 10: a reload's rounds (`write_feed`, `finish_reload`).
     #[constant]
-    const API: i64 = 9;
+    const API: i64 = 10;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -132,6 +136,7 @@ impl GSSimPlayerState {
         #[cfg(feature = "weapon")]
         {
             self.hands.clear(slot);
+            self.feeds.clear(slot);
             self.loans.clear(slot);
         }
         #[cfg(all(feature = "weapon", feature = "volumes"))]

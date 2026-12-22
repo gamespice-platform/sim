@@ -140,6 +140,13 @@ mod panes;
     feature = "events",
     feature = "weapon"
 ))]
+mod player_feed;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
 mod player_hands;
 #[cfg(all(
     feature = "motor",
