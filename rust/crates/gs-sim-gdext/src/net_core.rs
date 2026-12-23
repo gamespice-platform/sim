@@ -13,8 +13,8 @@ use godot::classes::Object;
 use godot::global::{bytes_to_var, var_to_bytes};
 use godot::prelude::*;
 use gs_sim_snapshot::net_core::{
-    Beh, Ctx, Enc, Ident, InterestCfg, Job, NetDecl, Peer, PeerInterest, Pre, Val, VisTree, ty,
-    val_equal, val_same_bits, write_value,
+    Beh, Ctx, Enc, Ident, InterestCfg, Job, MAX_PARTS, NetDecl, Peer, PeerInterest, Pre, Val,
+    VisTree, ty, val_equal, val_same_bits, write_value,
 };
 use gs_sim_snapshot::{Writer, to_int};
 use std::collections::HashMap;
@@ -79,6 +79,7 @@ pub struct GSSimNetCore {
     now_ms: i64,
     mtu: i64,
     oldest_pending: i64,
+    max_parts: usize,
     workers: i64,
     authority_shared: i64,
     read_mode: i64,
@@ -119,6 +120,7 @@ impl IRefCounted for GSSimNetCore {
             now_ms: 0,
             mtu: 1200,
             oldest_pending: 0,
+            max_parts: MAX_PARTS,
             workers: 0,
             authority_shared: 1,
             read_mode: 1,
@@ -759,6 +761,7 @@ impl GSSimNetCore {
                 now_ms: self.now_ms,
                 mtu: self.mtu,
                 oldest_pending: self.oldest_pending,
+                max_parts: self.max_parts,
             };
             let mut work: Vec<(&mut Job, &mut Peer)> = jobs
                 .iter_mut()
@@ -948,6 +951,13 @@ impl GSSimNetCore {
         true
     }
 
+    /// Whether `begin_snapshot` reads the part cap; its presence is the check.
+    #[func]
+    fn takes_part_cap() -> bool {
+        crate::calls::hit("GSSimNetCore.takes_part_cap");
+        true
+    }
+
     #[func]
     fn begin_snapshot(&mut self, identities: Variant, params: Variant) {
         crate::calls::hit("GSSimNetCore.begin_snapshot");
@@ -975,6 +985,7 @@ impl GSSimNetCore {
         }
         self.read_mode = read_mode;
         self.own_positions = at(7, 0) != 0;
+        self.max_parts = at(8, MAX_PARTS as i64).clamp(1, MAX_PARTS as i64) as usize;
         self.all.clear();
         self.by_net.clear();
         for identity in items(&identities) {

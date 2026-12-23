@@ -171,20 +171,27 @@ pub fn dist2(from: [f32; 3], to: [f32; 3]) -> f32 {
     d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
 }
 
+/// Whether a distance is past the epsilon; one that is not a number leaves it to equality
+/// (`GSNetVar._past_epsilon`).
+fn past_epsilon(apart: f64, d: &NetDecl, old: &Val, cur: &Val) -> bool {
+    apart > d.epsilon || (apart.is_nan() && !val_equal(old, cur))
+}
+
 /// `GSNetVar.differs`.
 pub fn differs(d: &NetDecl, old: &Val, cur: &Val) -> bool {
     if d.epsilon <= 0.0 {
         return !val_equal(old, cur);
     }
     match (old, cur) {
-        (Val::Float(a), Val::Float(b)) => (a - b).abs() > d.epsilon,
+        (Val::Float(a), Val::Float(b)) => past_epsilon((a - b).abs(), d, old, cur),
         (Val::V3(a), Val::V3(b)) => {
-            len3([b[0] - a[0], b[1] - a[1], b[2] - a[2]]) as f64 > d.epsilon
+            let apart = len3([b[0] - a[0], b[1] - a[1], b[2] - a[2]]) as f64;
+            past_epsilon(apart, d, old, cur)
         }
         (Val::V2(a), Val::V2(b)) => {
             let x = b[0] - a[0];
             let y = b[1] - a[1];
-            (x * x + y * y).sqrt() as f64 > d.epsilon
+            past_epsilon((x * x + y * y).sqrt() as f64, d, old, cur)
         }
         (Val::Int(a), Val::Int(b)) => a.wrapping_sub(*b).wrapping_abs() > to_int(d.epsilon),
         _ => !val_equal(old, cur),
@@ -965,6 +972,8 @@ pub struct Ctx<'a> {
     pub now_ms: i64,
     pub mtu: i64,
     pub oldest_pending: i64,
+    /// The most parts a snapshot may take, 1 to [`MAX_PARTS`].
+    pub max_parts: usize,
 }
 
 impl Ctx<'_> {
@@ -1408,7 +1417,7 @@ impl Ctx<'_> {
                     }
                 }
                 if at > limit_bits {
-                    if parts.len() >= MAX_PARTS {
+                    if parts.len() >= self.max_parts {
                         job.starved += 1;
                         continue;
                     }
@@ -1453,7 +1462,7 @@ impl Ctx<'_> {
             let bits = tail_bits(&runs);
             if parts[parts.len() - 1].bit_length() as i64 + bits <= limit_bits + TRAILER_BITS {
                 tail_part = Some(parts.len() - 1);
-            } else if parts.len() < MAX_PARTS {
+            } else if parts.len() < self.max_parts {
                 parts.push(self.begin_part());
                 counts.push(0);
                 tail_part = Some(parts.len() - 1);
@@ -1595,6 +1604,7 @@ mod tests {
             now_ms: 1000,
             mtu: 1200,
             oldest_pending: 0,
+            max_parts: MAX_PARTS,
         };
         let mut peer = Peer {
             id: 2,
@@ -1636,6 +1646,100 @@ mod tests {
         assert_eq!(r.read_bits(8), TAIL_MARK);
     }
 
+    /// Forty entities of one 64-bit value at a small MTU want several parts; the cap holds and the rest starve.
+    #[test]
+    fn a_job_keeps_the_part_cap() {
+        let behs: Vec<Option<Beh>> = (0..40)
+            .map(|i| {
+                Some(Beh {
+                    index: i,
+                    decls: vec![decl(ty::UINT, 0)],
+                    nprops: 1,
+                    reads: Some(Arc::new(vec![Val::Int(42)])),
+                    enc: vec![Enc::Int(42)],
+                    est_owner: 64,
+                    est_other: 64,
+                    owner: 1,
+                })
+            })
+            .collect();
+        let ids: Vec<Option<Ident>> = (0..40)
+            .map(|i| {
+                Some(Ident {
+                    net_id: i + 1,
+                    owner: 1,
+                    behs: vec![i as usize],
+                    ..Ident::default()
+                })
+            })
+            .collect();
+        let by_net = HashMap::new();
+        let icfg = InterestCfg::default();
+        let build = |max_parts: usize| {
+            let ctx = Ctx {
+                behs: &behs,
+                ids: &ids,
+                all: &[],
+                by_net: &by_net,
+                icfg: &icfg,
+                tick: 100,
+                now_ms: 1000,
+                mtu: 60,
+                oldest_pending: 0,
+                max_parts,
+            };
+            let mut job = Job {
+                peer_id: 2,
+                relevant: (0..40).collect(),
+                compact: true,
+                remaining: 100_000,
+                ..Job::default()
+            };
+            let mut peer = Peer {
+                id: 2,
+                ..Peer::default()
+            };
+            ctx.run_job(&mut peer, &mut job);
+            job
+        };
+        let free = build(MAX_PARTS);
+        assert!(free.payloads.len() > 3, "{}", free.payloads.len());
+        assert_eq!(
+            (
+                free.starved,
+                free.counts.iter().map(|&c| i64::from(c)).sum::<i64>()
+            ),
+            (0, 40)
+        );
+        for cap in 1..=3 {
+            let job = build(cap);
+            assert_eq!((job.payloads.len(), job.split), (cap, cap > 1));
+            assert_eq!(
+                job.starved + job.counts.iter().map(|&c| i64::from(c)).sum::<i64>(),
+                40
+            );
+        }
+    }
+
+    #[test]
+    fn an_epsilon_reports_a_value_that_stops_being_a_number() {
+        let nan = f32::NAN;
+        let mut d = decl(ty::UINT, 0);
+        d.epsilon = 0.01;
+        let inf = f64::INFINITY;
+        for (old, cur, want) in [
+            (Val::Float(1.0), Val::Float(1.001), false),
+            (Val::Float(1.0), Val::Float(f64::NAN), true),
+            (Val::Float(f64::NAN), Val::Float(1.0), true),
+            (Val::Float(inf), Val::Float(inf), false),
+            (Val::V3([1.0; 3]), Val::V3([1.0, nan, 1.0]), true),
+            (Val::V3([1.0, nan, 1.0]), Val::V3([1.0; 3]), true),
+            (Val::V2([1.0; 2]), Val::V2([nan, 1.0]), true),
+        ] {
+            assert_eq!(differs(&d, &old, &cur), want, "{old:?} {cur:?}");
+        }
+    }
+
     /// The peer's own position is not a number, so every score but an `always` one is NaN: the build must still
     /// finish, with the `always` ones first and the rest in their own order.
     #[test]
@@ -1667,6 +1771,7 @@ mod tests {
             now_ms: 1000,
             mtu: 1200,
             oldest_pending: 0,
+            max_parts: MAX_PARTS,
         };
         let mut job = Job {
             peer_id: 2,

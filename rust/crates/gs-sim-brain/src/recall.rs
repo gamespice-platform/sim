@@ -117,7 +117,12 @@ fn search(m: &mut Memory, aim: &mut Aim, v: &mut View, inp: &Input) -> Recall {
         out.did = did::SEARCHED;
         return out;
     }
-    let dir = flat.div_scalar(dist);
+    // As in script: no direction for a spot that is no number.
+    let dir = if dist > 0.01 {
+        flat.div_scalar(dist)
+    } else {
+        Vec2::new(0.0, 0.0)
+    };
     if m.peeking {
         look(aim, v, inp, guess + scale3(UP, 1.25));
         let side = if since % 1.2 < 0.6 { 1.0 } else { -1.0 };
@@ -288,6 +293,19 @@ mod tests {
         let r = recall(&mut m, &mut Aim::new(1), &mut v, &input(10.2));
         assert_eq!(r.did, did::SEARCHED);
         assert_eq!(m.last_seen_pos, NOWHERE);
+    }
+
+    #[test]
+    fn a_body_that_is_nowhere_does_not_poison_the_legs() {
+        for peeking in [false, true] {
+            let mut m = lost(Vec3::new(0.0, 0.0, -10.0));
+            m.peeking = peeking;
+            let mut inp = input(10.2);
+            inp.here.x = f32::NAN;
+            let r = recall(&mut m, &mut Aim::new(1), &mut View::default(), &inp);
+            assert_eq!((r.kind, r.did), (Kind::Search, did::LEGS));
+            assert_eq!((r.legs.x, r.legs.y), (0.0, 0.0), "peeking {peeking}");
+        }
     }
 
     #[test]

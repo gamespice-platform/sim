@@ -405,7 +405,7 @@ impl BotTable {
         let mut out = Vec::with_capacity(n);
         for (i, v) in rows.iter().zip(vals) {
             let b = &mut self.bots[i[0] as usize];
-            let (flags, every) = (i[1], i[2]);
+            let (flags, every) = (i[1], i[2].max(1));
             let (mut yaw, mut pitch) = (v[2], v[3]);
             let (mut fire_yaw, mut fire_pitch) = (v[4], v[5]);
             let body = (v[6] as f32, v[7] as f32);
@@ -567,6 +567,22 @@ mod tests {
             assert_eq!((got[0].0.slot, got[0].0.stick), (3, (0.5, -0.5)));
         }
         assert_eq!(t.begin(9, true, &[], 1).think, vec![0, 1]);
+    }
+
+    /// A coast of no beats would divide its turn by 0: it lands on the view at once and thinks next tick.
+    #[test]
+    fn a_coast_without_beats_lands_at_once() {
+        for every in [0, -3, 1] {
+            let mut t = table(1);
+            let ints = decide(0, COASTS, every, 0, 0);
+            for body in [(350.0, 0.0), (10.0, 20.0)] {
+                let made = t
+                    .finish(5, &ints, &view(10.0, 20.0, body), MASKS, &[])
+                    .unwrap();
+                assert_eq!((made[0].yaw.rem_euclid(360.0), made[0].pitch), (10.0, 20.0));
+            }
+            assert_eq!(t.begin(6, true, &[], 1).think, vec![0], "every {every}");
+        }
     }
 
     #[test]
