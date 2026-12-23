@@ -110,6 +110,7 @@ fn sample_blends_holds_and_counts() {
     assert_eq!(
         interp.counts,
         Counts {
+            cuts: 0,
             samples: 3,
             stalls: 0,
             extrapolations: 0
@@ -154,6 +155,7 @@ fn extrapolates_positions_up_to_the_cap() {
     assert_eq!(
         interp.counts,
         Counts {
+            cuts: 0,
             samples: 3,
             stalls: 3,
             extrapolations: 1
@@ -368,11 +370,13 @@ fn a_shot_names_a_targets_own_pair_and_its_ease() {
 
 #[test]
 fn a_teleport_is_cut_to_one_tick() {
-    let mut interp = I::default();
-    interp.cut = Some(Cut {
-        key: POS,
-        distance: 30.0,
-    });
+    let mut interp = I {
+        cut: Some(Cut {
+            key: POS,
+            distance: 30.0,
+        }),
+        ..I::default()
+    };
     interp.push(1, 10, pos(0.0));
     interp.push(1, 13, pos(2.0));
     assert_eq!(ticks(&interp, 1), vec![10, 13]);
@@ -399,11 +403,13 @@ fn a_teleport_is_cut_to_one_tick() {
 
 #[test]
 fn a_repeated_sample_moves_the_cut_up() {
-    let mut interp = I::default();
-    interp.cut = Some(Cut {
-        key: POS,
-        distance: 30.0,
-    });
+    let mut interp = I {
+        cut: Some(Cut {
+            key: POS,
+            distance: 30.0,
+        }),
+        ..I::default()
+    };
     interp.push(1, 10, pos(1.0));
     assert!(interp.push_repeat(1, 13));
     interp.push(1, 16, pos(500.0));

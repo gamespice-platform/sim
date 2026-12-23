@@ -8,18 +8,44 @@ use std::collections::HashMap;
 use godot::builtin::AnyArray;
 use godot::classes::camera_3d::{KeepAspect, ProjectionType};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{Camera3D, Engine, MeshInstance3D};
+use godot::classes::{Camera3D, Engine, MeshInstance3D, Skeleton3D};
 use godot::obj::{InstanceId, Singleton};
 use godot::prelude::*;
 use gs_sim_figure::steps::{Entry, Eye, Look, Place, Row, Tune, look};
 use gs_sim_math::Vec3 as V3;
+
+use crate::figure::{GSSimLegs, GSSimTurnLimit, xf};
+use crate::world_hold::gt;
 
 /// One figure: its node, its drawn mesh and its counters.
 struct Figure {
     id: InstanceId,
     mesh: Option<InstanceId>,
     row: Row,
+    bones: Option<Bones>,
 }
+
+/// What a figure's restore and lower need of its body, handed over once per body ([method GSSimFigureSteps.bind_body]).
+struct Bones {
+    legs: Gd<GSSimLegs>,
+    turn: Gd<GSSimTurnLimit>,
+    stride: Gd<GSSimTurnLimit>,
+    skeleton: InstanceId,
+    model: InstanceId,
+    to_model: Transform3D,
+    floor_y: PackedFloat32Array,
+}
+
+impl Bones {
+    fn skeleton(&self) -> Option<Gd<Skeleton3D>> {
+        Gd::try_from_instance_id(self.skeleton).ok()
+    }
+}
+
+/// How many values [method GSSimFigureSteps.lower] reads a figure: `GSSimLegs.lower`'s thirteen, the wall's normal and
+/// distance, and the way up.
+const LOWER_ROW: usize = 20;
+const LOWER_ARGS: usize = 13;
 
 /// The camera of one viewport on one process frame.
 struct View {
@@ -61,6 +87,7 @@ impl GSSimFigureSteps {
             id,
             mesh: None,
             row,
+            bones: None,
         };
         let dead = |f: &Figure| Gd::<Node3D>::try_from_instance_id(f.id).is_err();
         let slot = match self.slots.get(&id) {
@@ -98,6 +125,86 @@ impl GSSimFigureSteps {
             figure.row.details = details;
             figure.row.posed = posed;
             figure.row.height = height;
+        }
+    }
+
+    /// The bones [method restore] and [method lower] pose for the figure in [param slot]: its native legs and limits, the
+    /// skeleton, the model it hangs under with the skeleton's frame in it ([param to_model]) and the drawn height of each
+    /// ankle at rest. Told whenever one of them changes; a null one unbinds. Returns whether the slot is bound.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn bind_body(
+        &mut self,
+        slot: i32,
+        legs: Option<Gd<GSSimLegs>>,
+        turn: Option<Gd<GSSimTurnLimit>>,
+        stride: Option<Gd<GSSimTurnLimit>>,
+        skeleton: Option<Gd<Skeleton3D>>,
+        model: Option<Gd<Node3D>>,
+        to_model: Transform3D,
+        floor_y: PackedFloat32Array,
+    ) -> bool {
+        crate::calls::hit("GSSimFigureSteps.bind_body");
+        let Some(figure) = self.figure(slot) else {
+            return false;
+        };
+        figure.bones = match (legs, turn, stride, skeleton, model) {
+            (Some(legs), Some(turn), Some(stride), Some(skeleton), Some(model)) => Some(Bones {
+                legs,
+                turn,
+                stride,
+                skeleton: skeleton.instance_id(),
+                model: model.instance_id(),
+                to_model,
+                floor_y,
+            }),
+            _ => None,
+        };
+        figure.bones.is_some()
+    }
+
+    /// `GSSimLegs.restore_with` for the bound figure in each of [param slots], in order.
+    #[func]
+    fn restore(&mut self, slots: PackedInt32Array) {
+        crate::calls::hit("GSSimFigureSteps.restore");
+        for slot in slots.as_slice() {
+            let Some(bones) = self.bones(*slot) else {
+                continue;
+            };
+            let skeleton = bones.skeleton();
+            let (turn, stride) = (bones.turn.clone(), bones.stride.clone());
+            bones
+                .legs
+                .bind_mut()
+                .restore_with(skeleton, Some(turn), Some(stride));
+        }
+    }
+
+    /// `GSSimLegs.lower` for the bound figure in each of [param slots], in order, with the frames read from its nodes:
+    /// twenty of [param rows] a figure, `lower`'s thirteen `args`, the wall's normal and distance, and the way up (both in
+    /// skeleton space). Returns each one's `holding`, 0 for a slot with no bound body.
+    #[func]
+    fn lower(&mut self, slots: PackedInt32Array, rows: PackedFloat64Array) -> PackedByteArray {
+        crate::calls::hit("GSSimFigureSteps.lower");
+        let mut held = PackedByteArray::new();
+        for (slot, row) in slots
+            .as_slice()
+            .iter()
+            .zip(rows.as_slice().as_chunks::<LOWER_ROW>().0)
+        {
+            held.push(u8::from(self.lower_one(*slot, row).unwrap_or(false)));
+        }
+        held
+    }
+
+    /// [method shut] for each of [param slots].
+    #[func]
+    fn shut_all(&mut self, slots: PackedInt32Array) {
+        crate::calls::hit("GSSimFigureSteps.shut_all");
+        for slot in slots.as_slice() {
+            if let Some(figure) = self.figure(*slot) {
+                figure.row.shut();
+            }
         }
     }
 
@@ -269,6 +376,40 @@ impl GSSimFigureSteps {
 impl GSSimFigureSteps {
     fn figure(&mut self, slot: i32) -> Option<&mut Figure> {
         self.figures.get_mut(usize::try_from(slot).ok()?)
+    }
+
+    fn bones(&mut self, slot: i32) -> Option<&mut Bones> {
+        self.figure(slot)?.bones.as_mut()
+    }
+
+    /// One figure's [method lower], or none without a live bound body.
+    fn lower_one(&mut self, slot: i32, row: &[f64; LOWER_ROW]) -> Option<bool> {
+        let figure = self.figure(slot)?;
+        let node = Gd::<Node3D>::try_from_instance_id(figure.id).ok()?;
+        let bones = figure.bones.as_mut()?;
+        let skeleton = bones.skeleton()?;
+        let model = Gd::<Node3D>::try_from_instance_id(bones.model).ok()?;
+        // Multiplied as the engine does, so the frames are the script's to the bit.
+        let to_figure = xf(&model.get_transform()).mul(&xf(&bones.to_model));
+        let to_world = xf(&node.get_global_transform()).mul(&to_figure);
+        let at = |i: usize| Vector3::new(row[i] as f32, row[i + 1] as f32, row[i + 2] as f32);
+        let wall = Plane {
+            normal: at(LOWER_ARGS),
+            d: row[LOWER_ARGS + 3] as f32,
+        };
+        let (turn, stride) = (bones.turn.clone(), bones.stride.clone());
+        let held = bones.legs.bind_mut().lower(
+            Some(skeleton),
+            wall,
+            at(LOWER_ARGS + 4),
+            Some(turn),
+            Some(stride),
+            gt(to_world),
+            gt(to_figure),
+            bones.floor_y.clone(),
+            PackedFloat64Array::from(&row[..LOWER_ARGS]),
+        );
+        Some(held)
     }
 
     /// What the cameras see of the figure in [param slot] (`step_for_distance`), its mesh told what follows from it.
