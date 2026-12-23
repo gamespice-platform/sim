@@ -74,6 +74,8 @@ mod clips;
 mod coast;
 #[cfg(feature = "contacts")]
 mod contacts;
+#[cfg(feature = "decks")]
+mod copter;
 #[cfg(feature = "crc")]
 mod crc;
 #[cfg(feature = "crowd")]

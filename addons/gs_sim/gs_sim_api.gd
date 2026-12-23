@@ -20,5 +20,6 @@ extends RefCounted
 # 14: GSSimStandInLegs, GSSimStandIns, GSSimPropBoxes.
 # 15: GSSimCrowdStep.knot, victim and around.
 # 16: GSSimBusRoads, GSSimBusStreets, GSSimBusLookout.
-const LEVEL := 16
+# 17: GSSimCopter.
+const LEVEL := 17
 const OLDEST := 1

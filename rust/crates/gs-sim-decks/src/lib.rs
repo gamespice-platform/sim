@@ -4,10 +4,14 @@
 //! in `f64`, every line in the script's order. Nothing is kept between calls but the layout.
 
 mod bots;
+mod flight;
+mod rules;
 
 use gs_sim_math::{Vec3, Xform, clampf, maxf};
 
 pub use bots::{Bot, FLAG_JUMP, FLAG_RING, FLAG_WALK, Living, Ring, Turn, drive};
+pub use flight::{Act, Flight, INVERTED, OVER_CEILING, fly};
+pub use rules::{Creak, carried, creak, landing, lift, rotor, stick};
 
 /// `ScPlatforms.State`.
 pub const STANDING: i32 = 0;
