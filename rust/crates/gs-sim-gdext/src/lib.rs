@@ -341,6 +341,7 @@ mod toy_knocks;
 mod trace_mirror;
 #[cfg(feature = "unlag")]
 mod unlag;
+mod view_hand;
 #[cfg(feature = "interp")]
 mod view_targets;
 #[cfg(feature = "audio")]

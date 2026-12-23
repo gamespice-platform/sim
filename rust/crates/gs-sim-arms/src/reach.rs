@@ -102,7 +102,7 @@ fn is_finite(v: Vec3) -> bool {
 }
 
 /// `GSHumanoidIk.global_pose_below`: `bone`'s pose walked down from `from`'s, or from the root when `from` is not above it.
-fn below<P: Pose>(p: &P, from: i32, from_pose: &Xform, bone: i32) -> Option<Xform> {
+pub(crate) fn below<P: Pose>(p: &P, from: i32, from_pose: &Xform, bone: i32) -> Option<Xform> {
     if bone == from {
         return Some(*from_pose);
     }
@@ -121,7 +121,7 @@ fn chain<P: Pose>(p: &P, bones: [i32; 3]) -> (Xform, Xform, Xform) {
 }
 
 /// `_reach_local`: the arm's length less a centimetre.
-fn reach_local<P: Pose>(p: &P, bones: [i32; 3]) -> f64 {
+pub(crate) fn reach_local<P: Pose>(p: &P, bones: [i32; 3]) -> f64 {
     let (upper, lower, wrist) = chain(p, bones);
     (lower.origin - upper.origin).length() as f64 + (wrist.origin - lower.origin).length() as f64
         - 0.01

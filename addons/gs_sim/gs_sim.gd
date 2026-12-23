@@ -13,6 +13,7 @@ const MODULES := {
 	&"interp": &"GSSimInterpolator",
 	&"motor": &"GSSimFpsBody",
 	&"arms": &"GSSimViewArms",
+	&"view_hand": &"GSSimViewHand",
 	&"audio": &"GSSimAudioSteps",
 	&"voice": &"GSSimVoice",
 	&"ragdoll": &"GSSimRagdollPose",

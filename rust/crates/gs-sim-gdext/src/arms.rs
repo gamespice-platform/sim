@@ -1,12 +1,16 @@
-//! `GSSimViewArms`: the view arms' elbow clearance scan (gs-player-char `GSViewArmsClear.scan`) and
-//! one arm's whole reach (`GSPlayerViewArms._reach`), bit for bit the script's. Presentation only: it
+//! `GSSimViewArms`: the view arms' elbow clearance scan (gs-player-char `GSViewArmsClear.scan`), one
+//! arm's whole reach (`GSPlayerViewArms._reach`), the lean and stretch before it, and the trunk hold
+//! and swap ease around it, bit for bit the script's. Presentation only: it
 //! never feeds the simulation.
 
 use std::cell::Cell;
 
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
-use gs_sim_arms::{Aabb as Box3, ArmIn, Pose, PoseXform, Vec3 as V3, Xform, reach_arm, scan};
+use gs_sim_arms::{
+    Aabb as Box3, ArmIn, LeanIn, Pose, PoseXform, StretchIn, Swap, Trunk, Vec3 as V3, Xform, lean,
+    reach_arm, scan, stretch, trunk_hold,
+};
 
 #[inline]
 fn v3(v: Vector3) -> V3 {
@@ -69,13 +73,48 @@ impl Pose for Skel<'_> {
     }
 }
 
-/// One per view arms node; keeps the skeleton's parents and a pose cache between calls.
-#[derive(GodotClass)]
-#[class(base = RefCounted, init)]
-pub struct GSSimViewArms {
+/// The skeleton's parents, read once, and the pose cache's memory.
+#[derive(Default)]
+struct Rig {
     skeleton: Option<InstanceId>,
     parents: Vec<i32>,
     poses: Vec<Option<PoseXform>>,
+}
+
+impl Rig {
+    /// `skeleton` as a [`Pose`], with an empty pose cache.
+    fn on<'a>(&'a mut self, skeleton: &'a mut Gd<Skeleton3D>) -> Skel<'a> {
+        let id = skeleton.instance_id();
+        let count = skeleton.get_bone_count().max(0) as usize;
+        if self.skeleton != Some(id) || self.parents.len() != count {
+            self.skeleton = Some(id);
+            self.parents = (0..count as i32)
+                .map(|i| skeleton.get_bone_parent(i))
+                .collect();
+        }
+        self.poses.clear();
+        self.poses.resize(count, None);
+        Skel {
+            gd: skeleton,
+            parents: &self.parents,
+            poses: Cell::from_mut(self.poses.as_mut_slice()).as_slice_of_cells(),
+        }
+    }
+}
+
+/// An arm's three bones, or none when the array is not one arm.
+fn arm(bones: &PackedInt32Array) -> Option<[i32; 3]> {
+    <[i32; 3]>::try_from(bones.as_slice()).ok()
+}
+
+/// One per view arms node; keeps the skeleton's parents, the trunk's means and the last drawn arms.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimViewArms {
+    rig: Rig,
+    trunk: Vec<Trunk>,
+    swap: Swap,
+    moved: Vec<i32>,
 }
 
 #[godot_api]
@@ -153,16 +192,6 @@ impl GSSimViewArms {
             godot_error!("GSSimViewArms.reach_arm: 3 bones, 5 vectors and 5 state values");
             return PackedFloat64Array::new();
         }
-        let id = skeleton.instance_id();
-        let count = skeleton.get_bone_count().max(0) as usize;
-        if self.skeleton != Some(id) || self.parents.len() != count {
-            self.skeleton = Some(id);
-            self.parents = (0..count as i32)
-                .map(|i| skeleton.get_bone_parent(i))
-                .collect();
-        }
-        self.poses.clear();
-        self.poses.resize(count, None);
         let input = ArmIn {
             bones: [b[0], b[1], b[2]],
             skel: pxf(&skel_xf),
@@ -183,12 +212,7 @@ impl GSSimViewArms {
             last_pole: V3::new(st[1] as f32, st[2] as f32, st[3] as f32),
             speed: st[4],
         };
-        let mut skel = Skel {
-            gd: &mut skeleton,
-            parents: &self.parents,
-            poses: Cell::from_mut(self.poses.as_mut_slice()).as_slice_of_cells(),
-        };
-        let o = reach_arm(&mut skel, &input);
+        let o = reach_arm(&mut self.rig.on(&mut skeleton), &input);
         let vals = [
             o.extended,
             o.turn,
@@ -203,5 +227,145 @@ impl GSSimViewArms {
             o.target.z as f64,
         ];
         PackedFloat64Array::from(&vals[..])
+    }
+
+    /// The trunk bones [`Self::trunk_hold`] holds: each one's mean rotation as 4 floats (all 0: leave
+    /// it) and place (not finite: leave it). Set when the skeleton or the clip changes.
+    #[func]
+    fn trunk_set(
+        &mut self,
+        bones: PackedInt32Array,
+        means: PackedFloat32Array,
+        places: PackedVector3Array,
+    ) {
+        crate::calls::hit("GSSimViewArms.trunk_set");
+        self.trunk.clear();
+        if means.len() != bones.len() * 4 || places.len() != bones.len() {
+            godot_error!("GSSimViewArms.trunk_set: 4 mean floats and a place for each bone");
+            return;
+        }
+        let means = means.as_slice().as_chunks::<4>().0;
+        let rows = bones.as_slice().iter().zip(means).zip(places.as_slice());
+        self.trunk
+            .extend(rows.map(|((&bone, &mean), &place)| Trunk {
+                bone,
+                mean,
+                place: v3(place),
+            }));
+    }
+
+    /// `GSPlayerViewArms._hold_trunk`: each trunk bone taken `hold` (0 to 1) of the way to its mean.
+    #[func]
+    fn trunk_hold(&mut self, mut skeleton: Gd<Skeleton3D>, hold: f64) {
+        crate::calls::hit("GSSimViewArms.trunk_hold");
+        trunk_hold(&mut self.rig.on(&mut skeleton), &self.trunk, hold);
+    }
+
+    /// The bones a cut eases, and the firing and support wrist (-1 without one). Forgets the kept pose.
+    #[func]
+    fn swap_set(&mut self, bones: PackedInt32Array, right_wrist: i32, left_wrist: i32) {
+        crate::calls::hit("GSSimViewArms.swap_set");
+        self.swap.set(bones.as_slice(), [right_wrist, left_wrist]);
+    }
+
+    /// `GSPlayerViewArms._swap_blend`'s ease from the pose [`Self::swap_keep`] kept, `t` of the way.
+    /// `starts` is each wrist's distance from the eye at the cut.
+    #[func]
+    fn swap_ease(
+        &mut self,
+        mut skeleton: Gd<Skeleton3D>,
+        skel_xf: Transform3D,
+        eye: Vector3,
+        t: f64,
+        starts: Vector2,
+        folded: bool,
+    ) {
+        crate::calls::hit("GSSimViewArms.swap_ease");
+        let starts = [starts.x as f64, starts.y as f64];
+        let mut skel = self.rig.on(&mut skeleton);
+        self.swap
+            .ease(&mut skel, &pxf(&skel_xf), v3(eye), t, starts, folded);
+    }
+
+    /// Keeps this tick's arm pose for the next cut; the firing and support wrists' distance from the eye.
+    #[func]
+    fn swap_keep(
+        &mut self,
+        mut skeleton: Gd<Skeleton3D>,
+        skel_xf: Transform3D,
+        eye: Vector3,
+    ) -> Vector2 {
+        crate::calls::hit("GSSimViewArms.swap_keep");
+        let skel = self.rig.on(&mut skeleton);
+        let [right, left] = self.swap.keep(&skel, &pxf(&skel_xf), v3(eye));
+        Vector2::new(right as f32, left as f32)
+    }
+
+    /// `GSPlayerViewArms._lean_far`: how far (world) the figure leans so the arms reach. An empty
+    /// `left` has no goal; `limits` is `max_lean` and `lean_shoulder_ahead`.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn lean(
+        &mut self,
+        mut skeleton: Gd<Skeleton3D>,
+        right: PackedInt32Array,
+        left: PackedInt32Array,
+        target: Vector3,
+        support: Vector3,
+        skel_xf: Transform3D,
+        view_xf: Transform3D,
+        limits: PackedFloat64Array,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimViewArms.lean");
+        let (Some(right), &[max, ahead]) = (arm(&right), limits.as_slice()) else {
+            godot_error!("GSSimViewArms.lean: 3 bones and 2 limits");
+            return Vector3::ZERO;
+        };
+        let input = LeanIn {
+            right,
+            left: arm(&left),
+            target: v3(target),
+            support: v3(support),
+            skel: pxf(&skel_xf),
+            view: pxf(&view_xf),
+            max,
+            ahead,
+        };
+        let to = lean(&self.rig.on(&mut skeleton), &input);
+        Vector3::new(to.x, to.y, to.z)
+    }
+
+    /// `GSPlayerViewArms._stretch_upper`: `[short, bones moved...]`, `short` 0 (and no bones) when the
+    /// arm reaches. `limits` is the length the skin's own limit leaves (below 0: none), the most it
+    /// stretches (0: no limit) and `reach_forearm_max`.
+    #[func]
+    fn stretch(
+        &mut self,
+        mut skeleton: Gd<Skeleton3D>,
+        bones: PackedInt32Array,
+        to_skeleton: Transform3D,
+        target: Vector3,
+        limits: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimViewArms.stretch");
+        let (Some(bones), &[leave, max, forearm_max]) = (arm(&bones), limits.as_slice()) else {
+            godot_error!("GSSimViewArms.stretch: 3 bones and 3 limits");
+            return PackedFloat64Array::from(&[0.0][..]);
+        };
+        let input = StretchIn {
+            bones,
+            to_skel: pxf(&to_skeleton),
+            target: v3(target),
+            leave,
+            max,
+            forearm_max,
+        };
+        let count = skeleton.get_bone_count();
+        let mut skel = self.rig.on(&mut skeleton);
+        let scale = |s: &Skel, bone: i32| s.gd.get_bone_pose_scale(bone).x as f64;
+        let short = stretch(&mut skel, &input, count, scale, &mut self.moved);
+        std::iter::once(short)
+            .chain(self.moved.iter().map(|&b| b as f64))
+            .collect()
     }
 }
