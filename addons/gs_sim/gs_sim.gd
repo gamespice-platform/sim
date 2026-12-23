@@ -102,6 +102,7 @@ const MODULES := {
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"traps": &"GSSimTraps",
 	&"hunger": &"GSSimHunger",
+	&"motor2d": &"GSSimMotor2D",
 	&"playlot": &"GSSimPlaylot",
 	&"buses": &"GSSimBuses",
 	&"vehicles": &"GSSimVehicles",

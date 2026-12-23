@@ -86,7 +86,8 @@ impl V2 {
         self.y.atan2(self.x)
     }
 
-    fn near(self, o: V2) -> bool {
+    /// The engine's `is_equal_approx`.
+    pub fn near(self, o: V2) -> bool {
         near32(self.x, o.x) && near32(self.y, o.y)
     }
 }
@@ -108,7 +109,7 @@ pub fn near(a: f64, b: f64) -> bool {
 }
 
 /// The script's `clampf`: the lower bound wins when the range is empty.
-fn clampf(v: f64, low: f64, high: f64) -> f64 {
+pub fn clampf(v: f64, low: f64, high: f64) -> f64 {
     if v < low {
         low
     } else if v > high {
@@ -150,7 +151,7 @@ impl Bounds {
     }
 
     /// `GS2DBodyFlat._clamp_to_bounds`: an axis narrower than the piece is centred.
-    fn hold(&self, at: V2, radius: f64) -> V2 {
+    pub fn hold(&self, at: V2, radius: f64) -> V2 {
         fn axis(at: f32, min: f32, max: f32, radius: f64) -> f32 {
             let (min, max) = (f64::from(min), f64::from(max));
             let (low, high) = (min + radius, max - radius);
@@ -167,7 +168,7 @@ impl Bounds {
     }
 
     /// `GS2DBodyFlat._bounds_normal`.
-    fn normal(&self, at: V2, radius: f64) -> V2 {
+    pub fn normal(&self, at: V2, radius: f64) -> V2 {
         fn axis(at: f32, min: f32, max: f32, radius: f64) -> f32 {
             let at = f64::from(at);
             if at - radius < f64::from(min) {

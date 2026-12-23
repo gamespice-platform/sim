@@ -240,6 +240,7 @@ dependencies = [
  "gs-sim-match",
  "gs-sim-math",
  "gs-sim-motor",
+ "gs-sim-motor2d",
  "gs-sim-movers",
  "gs-sim-navbuild",
  "gs-sim-navjoin",
@@ -317,6 +318,13 @@ version = "0.1.0"
 dependencies = [
  "gs-sim-math",
  "gs-sim-trace",
+]
+
+[[package]]
+name = "gs-sim-motor2d"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-hunger",
 ]
 
 [[package]]

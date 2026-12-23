@@ -154,6 +154,8 @@ mod match_state;
 mod mesh_cut;
 #[cfg(feature = "motor")]
 mod motor;
+#[cfg(feature = "motor2d")]
+mod motor2d;
 #[cfg(feature = "motor")]
 mod motor_places;
 #[cfg(feature = "motor")]

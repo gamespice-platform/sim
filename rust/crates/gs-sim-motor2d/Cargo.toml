@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-motor2d"
+description = "The 2D motor: one tick of a top-down, thrust or blob body from its command, against an arena rectangle and round obstacles."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-hunger = { path = "../gs-sim-hunger" }
