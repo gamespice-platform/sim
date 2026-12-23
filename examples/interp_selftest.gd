@@ -260,6 +260,8 @@ func _values(rng: RandomNumberGenerator, tick: int, entity: int, partial: bool, 
 func _test_stream(run_seed: int, settle: bool = false) -> void:
 	var config := _config()
 	config.skip_settled_interp = settle
+	# Seeds 5 and 6 without the lean plan: a declaration added between snapshots is drawn at once.
+	config.lean_interp = run_seed != 5 and run_seed != 6
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed
 	var a := Rig.new(_interpolator(config, false), config, ENTITIES)
@@ -274,6 +276,7 @@ func _test_stream(run_seed: int, settle: bool = false) -> void:
 	var first_bad := -1
 	var bad_what := ""
 	var drew := 0
+	var grown := false
 	for frame in range(FRAMES):
 		var dt: float = [1.0 / 144.0, 1.0 / 60.0, 1.0 / 30.0, 0.0][rng.randi_range(0, 3)] if run_seed % 2 == 0 else 1.0 / 144.0
 		now += dt * float(config.tick_rate) if dt > 0.0 else 0.25
@@ -310,6 +313,10 @@ func _test_stream(run_seed: int, settle: bool = false) -> void:
 		for side in sides:
 			side.interpolator.advance(dt)
 		_stream_housekeeping(sides, frame)
+		# The lean plan reads declarations again at the entity's next snapshot (GSNetConfig.lean_interp).
+		if not grown and frame >= 1500 and (not config.lean_interp or due.any(func(item: Array) -> bool: return item[2] == 10)):
+			grown = true
+			_grow_plan(sides)
 		for side in sides:
 			if run_seed % 2 == 1:
 				side.interpolator.apply_frame(side.identities, now)
@@ -346,7 +353,7 @@ func _check_stream_counters(a: Rig, b: Rig, run_seed: int) -> void:
 	_check(b.interpolator.sample_count() == 0 and b.interpolator.track_count() == a.interpolator.track_count(), "seed %d reset and track count" % run_seed)
 
 
-## Housekeeping now and then: an entity forgotten, the set pruned, a behaviour's plan grown.
+## Housekeeping now and then: an entity forgotten, the set pruned or cleared, one predicted.
 func _stream_housekeeping(sides: Array[Rig], frame: int) -> void:
 	if frame == 700:
 		for side in sides:
@@ -354,10 +361,6 @@ func _stream_housekeeping(sides: Array[Rig], frame: int) -> void:
 	if frame == 1100:
 		for side in sides:
 			side.interpolator.prune(PackedInt64Array([10, 11, 13]))
-	if frame == 1500:
-		for side in sides:
-			var body := side.identities[0].behaviours[0] as Body
-			body.replicate(&"health", GSNetVar.Type.UINT).interpolated()
 	if frame == 1900:
 		for side in sides:
 			side.interpolator.clear()
@@ -367,6 +370,13 @@ func _stream_housekeeping(sides: Array[Rig], frame: int) -> void:
 			var identity := side.identities[2]
 			identity.authority = GSNetIdentity.Authority.SHARED if frame == 300 else GSNetIdentity.Authority.SERVER
 			identity.is_owner = frame == 300
+
+
+## A behaviour's plan grown: [code]health[/code] declared again, interpolated.
+func _grow_plan(sides: Array[Rig]) -> void:
+	for side in sides:
+		var body := side.identities[0].behaviours[0] as Body
+		body.replicate(&"health", GSNetVar.Type.UINT).interpolated()
 
 
 func _first_difference(a: Rig, b: Rig) -> String:
