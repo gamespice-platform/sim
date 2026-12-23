@@ -111,7 +111,7 @@ impl IRefCounted for GSSimWorld {
 }
 
 impl GSSimWorld {
-    fn slot_of(&self, id: i64) -> Option<usize> {
+    pub(crate) fn slot_of(&self, id: i64) -> Option<usize> {
         self.state.as_ref()?.bind().states().slot_of(id)
     }
 
@@ -138,7 +138,7 @@ impl GSSimWorld {
         out
     }
 
-    fn target_mut(&mut self, slot: usize) -> &mut Option<Target> {
+    pub(crate) fn target_mut(&mut self, slot: usize) -> &mut Option<Target> {
         let targets = &mut self.world.combat.targets;
         if targets.len() <= slot {
             targets.resize(slot + 1, None);
@@ -201,7 +201,7 @@ fn refused_code(r: gs_sim_damage::Refused) -> u8 {
 impl GSSimWorld {
     /// The API level: callers check it and say loudly what is missing.
     #[constant]
-    const API: i64 = 3;
+    const API: i64 = 4;
     /// Values per row of [method set_orders].
     #[constant]
     const ORDER_STRIDE: i64 = 10;

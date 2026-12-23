@@ -28,7 +28,7 @@ mod zones;
 pub use aim::{Ads, Handling, along, look_basis};
 pub use flashlight::{Lamp, Torch};
 pub use pickups::{Gives, Picked, Pickup, Pickups};
-pub use player::{Order, Player};
+pub use player::{Extras, Order, Player};
 pub use projectiles::{Flown, Projectile, Projectiles, Shell, What};
 pub use shots::{Blast, Claim, Combat, Field, History, Hurt, Rig, Shown, Target};
 pub use stomps::{Rules as StompRules, Stomped, Stomps};

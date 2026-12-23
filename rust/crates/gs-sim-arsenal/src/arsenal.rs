@@ -117,6 +117,16 @@ impl Pools {
     pub fn clear(&mut self) {
         self.rows.clear();
     }
+
+    /// Count and cap of every pool up to the last one touched.
+    pub fn rows(&self) -> &[(i64, i64)] {
+        &self.rows
+    }
+
+    /// Takes counts and caps as they are; a count above its cap stays, as it does in the script.
+    pub fn set_rows(&mut self, rows: Vec<(i64, i64)>) {
+        self.rows = rows;
+    }
 }
 
 /// One carried weapon: `GSWeaponSlot` and its behaviour's own state.

@@ -360,6 +360,8 @@ mod weapon_reach;
 mod witches;
 #[cfg(feature = "world")]
 mod world;
+#[cfg(feature = "world")]
+mod world_access;
 #[cfg(feature = "world_hold")]
 mod world_awake;
 #[cfg(feature = "world")]

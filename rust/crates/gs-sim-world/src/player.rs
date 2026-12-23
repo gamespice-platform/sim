@@ -41,6 +41,21 @@ pub struct Player {
     switch_from: i64,
 }
 
+/// What a [`Player`] keeps beside its arsenal, as numbers: the buttons held last tick, ticks aimed, the tick melee is
+/// ready, uses so far, the kind of the last, the sights and their speed factor, the tick the running switch was first
+/// seen and the slot it left.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Extras(pub [f64; 9]);
+
+impl Extras {
+    pub const LEN: usize = 9;
+
+    pub fn from_row(row: &[f64]) -> Option<Self> {
+        let row: [f64; 9] = row.try_into().ok()?;
+        row.iter().all(|v| v.is_finite()).then_some(Self(row))
+    }
+}
+
 impl Player {
     pub fn new(entity: i64, arsenal: Arsenal) -> Self {
         Self {
@@ -61,6 +76,33 @@ impl Player {
             switch_seen: -1,
             switch_from: -1,
         }
+    }
+
+    pub fn extras(&self) -> Extras {
+        Extras([
+            self.previous as f64,
+            self.aim_ticks as f64,
+            self.bash_ready as f64,
+            self.fire_seq as f64,
+            self.fire_kind as f64,
+            self.ads_progress,
+            self.ads_move,
+            self.switch_seen as f64,
+            self.switch_from as f64,
+        ])
+    }
+
+    pub fn set_extras(&mut self, from: &Extras) {
+        let v = &from.0;
+        self.previous = v[0] as i64;
+        self.aim_ticks = v[1] as i64;
+        self.bash_ready = v[2] as i64;
+        self.fire_seq = v[3] as i64;
+        self.fire_kind = v[4] as i64;
+        self.ads_progress = v[5];
+        self.ads_move = v[6];
+        self.switch_seen = v[7] as i64;
+        self.switch_from = v[8] as i64;
     }
 
     /// Remembers when the switch now running began, and from which slot.

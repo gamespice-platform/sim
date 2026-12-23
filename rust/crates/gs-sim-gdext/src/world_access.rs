@@ -1,0 +1,186 @@
+//! What a script reads out of [`GSSimWorld`] and puts into it whole: a player's arsenal clocks, carried weapons, pools
+//! and health. It seeds the world from script objects, writes them back when the script path takes over, and serves
+//! saves and migrations. Nothing here announces anything; the calls that do are the world's own.
+
+use crate::world::GSSimWorld;
+use godot::prelude::*;
+use gs_sim_arsenal::CLOCKS;
+use gs_sim_damage::Vitals;
+use gs_sim_world::Extras;
+
+/// Values of [method GSSimWorld.vitals].
+const VITALS: usize = 14;
+/// Values of [method GSSimWorld.clocks].
+const CLOCK_ROW: usize = CLOCKS + Extras::LEN;
+
+fn vitals_row(v: &Vitals) -> [f64; VITALS] {
+    let flag = |on: bool| f64::from(u8::from(on));
+    [
+        v.health,
+        v.max_health,
+        v.overheal_cap,
+        v.armour,
+        v.max_armour,
+        flag(v.alive),
+        flag(v.invulnerable),
+        v.invulnerable_until as f64,
+        flag(v.cannot_die),
+        v.last_stand,
+        v.spawn_protection_ticks as f64,
+        v.regen_delay_ticks as f64,
+        v.last_damage_tick as f64,
+        v.damage_taken,
+    ]
+}
+
+fn vitals_from(row: &[f64]) -> Option<Vitals> {
+    if row.len() != VITALS || row.iter().any(|v| v.is_nan()) {
+        return None;
+    }
+    Some(Vitals {
+        health: row[0],
+        max_health: row[1],
+        overheal_cap: row[2],
+        armour: row[3],
+        max_armour: row[4],
+        alive: row[5] != 0.0,
+        invulnerable: row[6] != 0.0,
+        invulnerable_until: row[7] as i64,
+        cannot_die: row[8] != 0.0,
+        last_stand: row[9],
+        spawn_protection_ticks: row[10] as i64,
+        regen_delay_ticks: row[11] as i64,
+        last_damage_tick: row[12] as i64,
+        damage_taken: row[13],
+    })
+}
+
+#[godot_api(secondary)]
+impl GSSimWorld {
+    /// The clocks of player [param id]: `[slot in hand, slot before it, next use, use index, slot switched to, switch
+    /// ends, holstering, reloading, reload ends, burst left, charge began, charge announced, ticks held, buffer ends]`,
+    /// then the turn's own `[buttons held last tick, ticks aimed, melee ready, uses so far, kind of the last, sights,
+    /// sights' speed factor, tick the switch was seen, slot it left]`. Empty for nobody.
+    #[func]
+    fn clocks(&self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWorld.clocks");
+        let Some(p) = self.slot_of(id).and_then(|s| self.world.player(s)) else {
+            return PackedFloat64Array::new();
+        };
+        let mut row = p.arsenal.clocks().to_vec();
+        row.extend(p.extras().0);
+        PackedFloat64Array::from(row)
+    }
+
+    /// Takes a row of [method clocks]. Whether it was one; a bad row changes nothing.
+    #[func]
+    fn set_clocks(&mut self, id: i64, row: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimWorld.set_clocks");
+        let row = row.as_slice();
+        if row.len() != CLOCK_ROW {
+            return false;
+        }
+        let Some(extras) = Extras::from_row(&row[CLOCKS..]) else {
+            return false;
+        };
+        let Some(p) = self.slot_of(id).and_then(|s| self.world.player_mut(s)) else {
+            return false;
+        };
+        if !p.arsenal.set_clocks(&row[..CLOCKS]) {
+            return false;
+        }
+        p.set_extras(&extras);
+        true
+    }
+
+    /// Every weapon player [param id] carries, 14 values each: `[slot, 1 on the shelf behind it, weapon, magazine, fire
+    /// mode, spread since, bloom, motion, factor, now, recoil n, tick, ax, ay]`; `NAN` is a key the script's state does
+    /// not have.
+    #[func]
+    fn held(&self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWorld.held");
+        let player = self.slot_of(id).and_then(|s| self.world.player(s));
+        let rows = player.map(|p| p.arsenal.held()).unwrap_or_default();
+        PackedFloat64Array::from(rows.into_iter().flatten().collect::<Vec<f64>>())
+    }
+
+    /// Player [param id] carries exactly these rows of [method held] from now on. Whether they were all weapons this
+    /// world knows, one per slot; otherwise nothing changes.
+    #[func]
+    fn set_held(&mut self, id: i64, rows: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimWorld.set_held");
+        let known = self.world.defs.len();
+        let player = self.slot_of(id).and_then(|s| self.world.player_mut(s));
+        player.is_some_and(|p| p.arsenal.set_held(rows.as_slice(), known))
+    }
+
+    /// Player [param id]'s ammo, `[count, cap]` per pool number; pools it never touched may be missing at the end.
+    #[func]
+    fn pools(&self, id: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimWorld.pools");
+        let player = self.slot_of(id).and_then(|s| self.world.player(s));
+        let rows = player.map(|p| p.arsenal.pools.rows()).unwrap_or_default();
+        PackedInt64Array::from(rows.iter().flat_map(|r| [r.0, r.1]).collect::<Vec<i64>>())
+    }
+
+    /// Replaces every pool of player [param id] with `[count, cap]` rows. Announces nothing.
+    #[func]
+    fn set_pools(&mut self, id: i64, rows: PackedInt64Array) -> bool {
+        crate::calls::hit("GSSimWorld.set_pools");
+        let rows = rows.as_slice();
+        if !rows.len().is_multiple_of(2) {
+            return false;
+        }
+        let Some(p) = self.slot_of(id).and_then(|s| self.world.player_mut(s)) else {
+            return false;
+        };
+        let pairs = rows
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|r| (r[0], r[1]))
+            .collect();
+        p.arsenal.pools.set_rows(pairs);
+        true
+    }
+
+    /// The weapon id player [param id]'s client says it fired, for the next [method turns] only; -1 = it says nothing.
+    /// It ends a switch to that weapon that has all but run its time.
+    #[func]
+    fn set_fired_with(&mut self, id: i64, weapon: i64) -> bool {
+        crate::calls::hit("GSSimWorld.set_fired_with");
+        let Some(p) = self.slot_of(id).and_then(|s| self.world.player_mut(s)) else {
+            return false;
+        };
+        p.fired_with = i32::try_from(weapon).ok().filter(|w| *w >= 0);
+        true
+    }
+
+    /// The health of player [param id] in the order of `world_read::vitals`: `[health, max_health, overheal_cap,
+    /// armour, max_armour, alive, invulnerable, invulnerable_until, cannot_die, last_stand, spawn_protection_ticks,
+    /// regen_delay_ticks, last_damage_tick, damage_taken]`. Empty for one that is no target.
+    #[func]
+    fn vitals(&self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWorld.vitals");
+        let targets = &self.world.combat.targets;
+        let target = self.slot_of(id).and_then(|s| targets.get(s)?.as_ref());
+        target.map_or_else(PackedFloat64Array::new, |t| {
+            PackedFloat64Array::from(vitals_row(&t.guard))
+        })
+    }
+
+    /// Takes a row of [method vitals] for a player [method set_target] made a target. Unlike it, this keeps the claim,
+    /// the immunity and the rig.
+    #[func]
+    fn set_vitals(&mut self, id: i64, row: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimWorld.set_vitals");
+        let (Some(slot), Some(guard)) = (self.slot_of(id), vitals_from(row.as_slice())) else {
+            return false;
+        };
+        let Some(target) = self.target_mut(slot).as_mut() else {
+            return false;
+        };
+        target.guard = guard;
+        true
+    }
+}
