@@ -90,6 +90,7 @@ const MODULES := {
 	&"toy_knocks": &"GSSimToyKnocks",
 	&"toy_push": &"GSSimToyPush",
 	&"flights": &"GSSimFlights",
+	&"bullet_flight": &"GSSimBulletFlight",
 	&"view_roster": &"GSSimViewRoster",
 	&"drop_rows": &"GSSimDropRows",
 	&"body_place": &"GSSimBodyPlace",

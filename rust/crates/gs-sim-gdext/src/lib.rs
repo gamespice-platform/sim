@@ -47,6 +47,8 @@ mod brain_style;
 mod brain_think;
 #[cfg(feature = "brain")]
 mod brain_walk;
+#[cfg(feature = "weapon")]
+mod bullet_flight;
 #[cfg(feature = "buses")]
 mod buses;
 mod calls;
