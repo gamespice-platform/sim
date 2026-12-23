@@ -8,6 +8,8 @@ mod arms;
 mod audio;
 #[cfg(feature = "motor")]
 mod batch;
+#[cfg(feature = "motor")]
+mod body_place;
 #[cfg(feature = "seek")]
 mod body_sight;
 #[cfg(feature = "brain")]
