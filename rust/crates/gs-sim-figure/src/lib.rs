@@ -30,6 +30,7 @@ mod body;
 mod carry;
 pub mod carry_state;
 pub mod ease;
+pub mod floor_plan;
 pub mod mind;
 pub mod overlay;
 pub mod secondary;

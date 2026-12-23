@@ -480,7 +480,7 @@ impl GSSimLegs {
 
     /// `GSHumanoidLegs.lowest_ankle`.
     #[func]
-    fn lowest_ankle(
+    pub(crate) fn lowest_ankle(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         to_figure: Transform3D,
@@ -612,13 +612,13 @@ impl GSSimLegs {
     }
 
     #[func]
-    fn holding(&self) -> bool {
+    pub(crate) fn holding(&self) -> bool {
         crate::calls::hit("GSSimLegs.holding");
         self.legs.holding()
     }
 
     #[func]
-    fn arm(&mut self) {
+    pub(crate) fn arm(&mut self) {
         crate::calls::hit("GSSimLegs.arm");
         self.legs.arm();
     }

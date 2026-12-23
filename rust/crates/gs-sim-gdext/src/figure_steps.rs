@@ -11,6 +11,7 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{Camera3D, Engine, MeshInstance3D, Skeleton3D};
 use godot::obj::{InstanceId, Singleton};
 use godot::prelude::*;
+use gs_sim_figure::floor_plan::{HOLD, Stand};
 use gs_sim_figure::steps::{Entry, Eye, Look, Place, Row, Tune, look};
 use gs_sim_math::Vec3 as V3;
 
@@ -34,6 +35,8 @@ struct Bones {
     model: InstanceId,
     to_model: Transform3D,
     floor_y: PackedFloat32Array,
+    /// The model in its figure as it was built, before any lift ([method GSSimFigureSteps.stand_body]).
+    base: Option<Transform3D>,
 }
 
 impl Bones {
@@ -46,6 +49,11 @@ impl Bones {
 /// distance, and the way up.
 const LOWER_ROW: usize = 20;
 const LOWER_ARGS: usize = 13;
+/// How many [method GSSimFigureSteps.lower_plan] reads: [constant LOWER_ROW], then flags, the lift before this step, the
+/// height, the flight floor, the drop, the hold's reach and settle and release lift, the landing's plant and the step off.
+const PLAN_ROW: usize = 30;
+/// What it answers a figure: the flags, then the drop.
+const PLAN_OUT: usize = 2;
 
 /// The camera of one viewport on one process frame.
 struct View {
@@ -157,6 +165,7 @@ impl GSSimFigureSteps {
                 model: model.instance_id(),
                 to_model,
                 floor_y,
+                base: None,
             }),
             _ => None,
         };
@@ -195,6 +204,38 @@ impl GSSimFigureSteps {
             held.push(u8::from(self.lower_one(*slot, row).unwrap_or(false)));
         }
         held
+    }
+
+    /// The model of the bound figure in [param slot] as it was built, before any lift. [method lower_plan] needs it, and
+    /// [method bind_body] forgets it.
+    #[func]
+    fn stand_body(&mut self, slot: i32, base: Transform3D) {
+        crate::calls::hit("GSSimFigureSteps.stand_body");
+        if let Some(bones) = self.bones(slot) {
+            bones.base = Some(base);
+        }
+    }
+
+    /// [method lower] with `GSHumanoidFigure._floor_plan` decided here too, for bodies that do not lean: the lower
+    /// ankle's height, the drop through a run's flight (the model is moved), the landing and the feet's hold. Thirty of
+    /// [param rows] a figure. Returns two a figure: flags (the plan's three bits, 8 holding, 16 landing) and the drop;
+    /// flags of -1 for a slot with no bound body.
+    #[func]
+    fn lower_plan(
+        &mut self,
+        slots: PackedInt32Array,
+        rows: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFigureSteps.lower_plan");
+        let mut out = Vec::with_capacity(slots.len() * PLAN_OUT);
+        for (slot, row) in slots
+            .as_slice()
+            .iter()
+            .zip(rows.as_slice().as_chunks::<PLAN_ROW>().0)
+        {
+            out.extend(self.plan_one(*slot, row).unwrap_or([-1.0, row[24]]));
+        }
+        PackedFloat64Array::from(out)
     }
 
     /// [method shut] for each of [param slots].
@@ -410,6 +451,71 @@ impl GSSimFigureSteps {
             PackedFloat64Array::from(&row[..LOWER_ARGS]),
         );
         Some(held)
+    }
+
+    /// One figure's [method lower_plan], or none without a live bound body.
+    fn plan_one(&mut self, slot: i32, row: &[f64; PLAN_ROW]) -> Option<[f64; PLAN_OUT]> {
+        let bones = self.bones(slot)?;
+        let base = bones.base?;
+        let skeleton = bones.skeleton()?;
+        let mut model = Gd::<Node3D>::try_from_instance_id(bones.model).ok()?;
+        let flags = row[20] as u32;
+        let (lift, lift_before, drop) = (row[9], row[21], row[24]);
+        // The script's `_model_transform` for an upright body: the lift less the drop, rounded once, over the model.
+        let stood = |lift: f64, drop: f64| {
+            let mut at = base;
+            at.origin.y += (lift - drop) as f32;
+            at
+        };
+        let mut stand = Stand {
+            delta: row[2],
+            grounded: flags & 1 != 0,
+            stride: flags & 2 != 0,
+            in_tree: flags & 4 != 0,
+            on_floor_before: flags & 8 != 0,
+            landing: flags & 16 != 0,
+            height: row[22],
+            flight_floor: row[23],
+            reach: row[25],
+            land_plant: row[28],
+            step_off: row[29],
+        };
+        let mut gap = f64::INFINITY;
+        if flags & 32 != 0 {
+            // Off the pose the clip left and the lift it was drawn with, as the script reads it before the floor's ray.
+            let to_figure = xf(&stood(lift_before, drop)).mul(&xf(&bones.to_model));
+            gap = bones.legs.bind_mut().lowest_ankle(
+                Some(skeleton),
+                gt(to_figure),
+                bones.floor_y.clone(),
+            ) + drop
+                - lift_before;
+        }
+        if stand.lands() {
+            bones.legs.bind_mut().arm();
+            stand.landing = true;
+        }
+        let dropped = stand.drop(gap, drop);
+        if dropped != drop {
+            model.set_transform(stood(lift, dropped));
+        }
+        let holding = bones.legs.bind().holding();
+        let (plan, landing) = stand.plan(holding);
+        stand.landing = landing;
+        let hold = plan & 3;
+        let mut args = [0.0; LOWER_ROW];
+        args.copy_from_slice(&row[..LOWER_ROW]);
+        args[3] = f64::from(hold);
+        args[4] = if plan & 4 != 0 { 1.0 } else { 0.0 };
+        (args[6], args[7]) = if hold == HOLD {
+            (row[26], stand.reach)
+        } else {
+            (stand.off_rate(), row[27])
+        };
+        let held = self.lower_one(slot, &args)?;
+        let answer =
+            f64::from(plan) + if held { 8.0 } else { 0.0 } + if landing { 16.0 } else { 0.0 };
+        Some([answer, dropped])
     }
 
     /// What the cameras see of the figure in [param slot] (`step_for_distance`), its mesh told what follows from it.
