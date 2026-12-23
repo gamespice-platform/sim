@@ -121,6 +121,8 @@ mod hazards;
 mod hulls;
 #[cfg(feature = "hunger")]
 mod hunger;
+#[cfg(feature = "playlot")]
+mod playlot;
 #[cfg(feature = "net_bits")]
 mod input_batch;
 #[cfg(feature = "net_bits")]

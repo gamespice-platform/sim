@@ -102,6 +102,7 @@ const MODULES := {
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"traps": &"GSSimTraps",
 	&"hunger": &"GSSimHunger",
+	&"playlot": &"GSSimPlaylot",
 	&"movers": &"GSSimMovers",
 	&"panes": &"GSSimPaneSweep",
 	&"unlag": &"GSSimUnlagRing",

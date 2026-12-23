@@ -235,6 +235,7 @@ dependencies = [
  "gs-sim-objective",
  "gs-sim-panes",
  "gs-sim-players",
+ "gs-sim-playlot",
  "gs-sim-pool",
  "gs-sim-predict",
  "gs-sim-present",
@@ -349,6 +350,10 @@ version = "0.1.0"
 
 [[package]]
 name = "gs-sim-players"
+version = "0.1.0"
+
+[[package]]
+name = "gs-sim-playlot"
 version = "0.1.0"
 
 [[package]]

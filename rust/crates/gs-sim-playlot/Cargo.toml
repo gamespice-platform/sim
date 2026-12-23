@@ -1,0 +1,7 @@
+[package]
+name = "gs-sim-playlot"
+description = "Playlot's per-tick searches: which bodies are fast enough to break a pane, which debris is due and which doors still swing."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
