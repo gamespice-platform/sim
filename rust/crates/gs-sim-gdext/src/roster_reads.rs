@@ -1,0 +1,368 @@
+//! `GSSimRosterReads`: the short loops over the players around a tick's other passes, each one read of the script objects.
+//! Fatal Contact's `fc_post_head_pass.gd` `run`, `fc_game_tick.gd` `_begin_hull_world`, `fc_game_idle.gd` `_scatter_idle`,
+//! `fc_drops.gd` `tick` and `fc_objectives.gd` `_touch_flags` are the specification.
+
+use crate::roster_tick::{field, put};
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::prelude::*;
+use std::collections::HashMap;
+
+/// Values of a hull slot (`GSSimHullWorld.begin`) and its flags: there, alive, its body gathers from the world.
+const HULL: usize = 6;
+const PRESENT: i64 = 1;
+const ALIVE: i64 = 2;
+const NATIVE: i64 = 4;
+
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        /// The script names read and written here, made once.
+        #[allow(non_snake_case)]
+        struct Names { $($n: StringName),* }
+        impl Names {
+            fn new() -> Self {
+                Self { $($n: StringName::from(stringify!($n))),* }
+            }
+        }
+    };
+}
+
+names! {
+    // The head pass.
+    _settled_tick, _quiet_tick, _head_tick, _head_row, _head_rev, _head_reach, _head_ratio, _head_out, _volumes_clear_tick,
+    head_gate, batch_slot,
+    // The hull world.
+    hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
+    // A player.
+    controller, motor, tunables, state, position, health, alive, is_alive, revision, radius, stand_height,
+    // A weapon turn's outcome.
+    shots, spawns, invulnerable, invulnerable_until_tick, protected_view, erase,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimRosterReads {
+    #[init(val = Names::new())]
+    k: Names,
+    #[init(val = Callable::invalid())]
+    is_plain: Callable,
+    plain: HashMap<InstanceId, bool>,
+    answered: Vec<Gd<Object>>,
+    ids: Vec<i32>,
+    at: Vec<Vector3>,
+}
+
+#[godot_api]
+impl GSSimRosterReads {
+    /// [param is_plain] answers whether a player (asked once per script) keeps the stock `head_gate`, `use_hull_world` and
+    /// `is_alive`; any other has its own called.
+    #[func]
+    fn setup(&mut self, is_plain: Callable) {
+        crate::calls::hit("GSSimRosterReads.setup");
+        self.is_plain = is_plain;
+        self.plain.clear();
+        self.answered.clear();
+    }
+
+    /// The rows of `GSSimServerTick.post_head` for the players of [param ids] whose [param rows] entry is not negative and whose
+    /// turn has not settled on [param tick]; each is told its row. [method give] hands them the answer.
+    #[func]
+    fn heads(
+        &mut self,
+        tick: i64,
+        ids: AnyArray,
+        players: AnyDictionary,
+        rows: PackedInt32Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRosterReads.heads");
+        self.answered.clear();
+        let mut out = Vec::with_capacity(rows.len() * 3);
+        for (id, &row) in ids.iter_shared().zip(rows.as_slice()) {
+            if row < 0 {
+                continue;
+            }
+            let Some(mut player) = players.get(&id).and_then(object) else {
+                continue;
+            };
+            let plain = self.stock(&player);
+            let k = &self.k;
+            if field::<i64>(&player, &k._settled_tick) == Some(tick)
+                || field::<i64>(&player, &k._quiet_tick) == Some(tick)
+            {
+                continue;
+            }
+            let known = if plain { gate(k, &player, tick) } else { None };
+            let gate = known.unwrap_or_else(|| {
+                let told = player.call(&k.head_gate, &[tick.to_variant()]);
+                told.try_to::<f64>().unwrap_or(-1.0)
+            });
+            if gate < 0.0 {
+                continue;
+            }
+            let slot = child(&player, &k.controller)
+                .and_then(|c| child(&c, &k.motor))
+                .and_then(|m| field::<i64>(&m, &k.batch_slot));
+            let Some(slot) = slot else {
+                continue;
+            };
+            let ratio: f64 = field(&player, &k._head_ratio).unwrap_or(1.0);
+            out.extend([slot as f64, gate, ratio]);
+            put(&mut player, &k._head_tick, tick);
+            put(&mut player, &k._head_row, self.answered.len() as i64);
+            self.answered.push(player);
+        }
+        PackedFloat64Array::from(&out[..])
+    }
+
+    /// Hands [param out], `post_head`'s answer, to the players of the last [method heads].
+    #[func]
+    fn give(&mut self, out: PackedFloat64Array) {
+        crate::calls::hit("GSSimRosterReads.give");
+        let out = out.to_variant();
+        for mut player in self.answered.drain(..) {
+            player.set(&self.k._head_out, &out);
+        }
+    }
+
+    /// Files each player of [param roster] in [param world] under its index and returns the slots for `GSSimHullWorld.begin`.
+    /// With [param bind] its body gathers there too, unless [param lagged] and [param lags] (by id) says it plays behind.
+    #[func]
+    fn hulls(
+        &mut self,
+        roster: AnyArray,
+        ids: PackedInt64Array,
+        world: Variant,
+        bind: bool,
+        lagged: bool,
+        lags: Callable,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRosterReads.hulls");
+        let known = lags.is_valid();
+        let mut out = vec![0.0; roster.len() * HULL];
+        let slots = out.as_chunks_mut::<HULL>().0;
+        for (i, (player, slot)) in roster.iter_shared().zip(slots).enumerate() {
+            let Some(mut player) = object(player) else {
+                continue;
+            };
+            let plain = self.stock(&player);
+            let k = &self.k;
+            let Some((feet, radius, height)) = stance(k, &player) else {
+                let none = [Variant::nil(), (-1_i64).to_variant(), false.to_variant()];
+                player.call(&k.use_hull_world, &none);
+                continue;
+            };
+            let alive = child(&player, &k.health).and_then(|h| field(&h, &k.alive));
+            let id = ids.get(i).unwrap_or(-1);
+            let native = bind
+                && (!lagged
+                    || (known
+                        && !lags
+                            .call(&[id.to_variant()])
+                            .try_to::<bool>()
+                            .unwrap_or(true)));
+            let mut flags = PRESENT;
+            if alive.unwrap_or(false) {
+                flags |= ALIVE;
+            }
+            if file(k, &mut player, &world, i as i64, native, plain) && native {
+                flags |= NATIVE;
+            }
+            *slot = [
+                f64::from(feet.x),
+                f64::from(feet.y),
+                f64::from(feet.z),
+                radius,
+                height,
+                flags as f64,
+            ];
+        }
+        PackedFloat64Array::from(&out[..])
+    }
+
+    /// Posts the empty outcomes of the first [param count] players: an unprotected one loses its record in [param anchors] and its
+    /// protected look. Returns the rows with shots, spawns or protection, for the script.
+    #[func]
+    fn settle(
+        &mut self,
+        outs: AnyArray,
+        players: AnyArray,
+        ids: PackedInt64Array,
+        count: i64,
+        tick: i64,
+        anchors: AnyDictionary,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterReads.settle");
+        let k = &self.k;
+        let anchored = !anchors.is_empty();
+        let anchors = anchors.to_variant();
+        let mut rest = Vec::new();
+        for i in 0..count.max(0) as usize {
+            let player = players.get(i).and_then(object);
+            let idle = player.as_ref().and_then(|p| {
+                let out = object(outs.get(i)?)?;
+                let health = child(p, &k.health)?;
+                let still = field::<AnyArray>(&out, &k.shots)?.is_empty()
+                    && field::<AnyArray>(&out, &k.spawns)?.is_empty();
+                let bare = !field::<bool>(&health, &k.invulnerable)?
+                    && tick > field::<i64>(&health, &k.invulnerable_until_tick)?;
+                Some(still && bare)
+            });
+            let (Some(mut player), Some(true)) = (player, idle) else {
+                rest.push(i as i32);
+                continue;
+            };
+            if anchored && let Some(id) = ids.get(i) {
+                anchors.call(&k.erase, &[id.to_variant()]);
+            }
+            put(&mut player, &k.protected_view, false);
+        }
+        PackedInt32Array::from(&rest[..])
+    }
+
+    /// Where everybody in [param players] stands (each a player, or a Dictionary with "position"): the ids, in the
+    /// dictionary's order; [method standing_at] has the places.
+    #[func]
+    fn standing(&mut self, players: AnyDictionary) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterReads.standing");
+        self.ids.clear();
+        self.at.clear();
+        for (id, who) in players.iter_shared() {
+            let at = match object(who.clone()) {
+                Some(player) => place(&self.k, &player),
+                None => who
+                    .try_to::<AnyDictionary>()
+                    .ok()
+                    .and_then(|d| d.get(&self.k.position))
+                    .and_then(|v| v.try_to::<Vector3>().ok()),
+            };
+            self.ids.push(id.try_to::<i64>().unwrap_or(0) as i32);
+            self.at.push(at.unwrap_or(Vector3::ZERO));
+        }
+        PackedInt32Array::from(&self.ids[..])
+    }
+
+    #[func]
+    fn standing_at(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimRosterReads.standing_at");
+        PackedVector3Array::from(&self.at[..])
+    }
+
+    /// The living players of [param ids] no further than [param reach] from [param at], in that order.
+    #[func]
+    fn living_near(
+        &mut self,
+        ids: AnyArray,
+        players: AnyDictionary,
+        at: Vector3,
+        reach: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterReads.living_near");
+        let mut near = Vec::new();
+        for id in ids.iter_shared() {
+            let Some(mut player) = players.get(&id).and_then(object) else {
+                continue;
+            };
+            let Some(from) = place(&self.k, &player) else {
+                continue;
+            };
+            if f64::from(from.distance_to(at)) > reach {
+                continue;
+            }
+            let alive = if self.stock(&player) {
+                child(&player, &self.k.health).and_then(|h| field(&h, &self.k.alive))
+            } else {
+                player.call(&self.k.is_alive, &[]).try_to::<bool>().ok()
+            };
+            if alive.unwrap_or(false)
+                && let Ok(id) = id.try_to::<i64>()
+            {
+                near.push(id as i32);
+            }
+        }
+        PackedInt32Array::from(&near[..])
+    }
+}
+
+impl GSSimRosterReads {
+    /// Whether `player` keeps the stock methods, asked once per script.
+    fn stock(&mut self, player: &Gd<Object>) -> bool {
+        let Some(script) = player.get_script() else {
+            return false;
+        };
+        let ask = &self.is_plain;
+        *self.plain.entry(script.instance_id()).or_insert_with(|| {
+            ask.call(&[player.to_variant()])
+                .try_to::<bool>()
+                .unwrap_or(false)
+        })
+    }
+}
+
+fn object(v: Variant) -> Option<Gd<Object>> {
+    v.try_to().ok()
+}
+
+fn child(from: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
+    field(from, name)
+}
+
+/// `head_gate`; `None` while the player has yet to measure these tunables, which its script does.
+fn gate(k: &Names, player: &Gd<Object>, tick: i64) -> Option<f64> {
+    let controller = child(player, &k.controller)?;
+    let own = child(&controller, &k.tunables)?;
+    let run = child(&child(&controller, &k.motor)?, &k.tunables)?;
+    let rev = field::<i64>(&run, &k.revision)? * 65536 + field::<i64>(&own, &k.revision)?;
+    if rev < 0 || rev != field::<i64>(player, &k._head_rev)? {
+        return None;
+    }
+    let clear = field::<bool>(player, &k._head_reach)?
+        && field::<i64>(player, &k._volumes_clear_tick)? == tick;
+    Some(if clear { 1.0 } else { 0.0 })
+}
+
+fn place(k: &Names, player: &Gd<Object>) -> Option<Vector3> {
+    field(
+        &child(&child(player, &k.controller)?, &k.state)?,
+        &k.position,
+    )
+}
+
+/// A player's feet, radius and standing height; `None` before it has a body.
+fn stance(k: &Names, player: &Gd<Object>) -> Option<(Vector3, f64, f64)> {
+    let feet = place(k, player)?;
+    let tunables = child(&child(player, &k.controller)?, &k.tunables)?;
+    Some((
+        feet,
+        field(&tunables, &k.radius)?,
+        field(&tunables, &k.stand_height)?,
+    ))
+}
+
+/// `use_hull_world`: a plain player whose body and slot stand as last filed is only marked, any other runs its script.
+fn file(
+    k: &Names,
+    player: &mut Gd<Object>,
+    world: &Variant,
+    slot: i64,
+    native: bool,
+    plain: bool,
+) -> bool {
+    let body = if native {
+        child(player, &k.controller).map_or_else(Variant::nil, |c| c.get(&k.body))
+    } else {
+        Variant::nil()
+    };
+    let filed = player.get(&k._hull_body);
+    if plain
+        && body.object_id_unchecked() == filed.object_id_unchecked()
+        && field::<i64>(player, &k._hull_body_slot) == Some(slot)
+    {
+        player.set(&k.hull_world, world);
+        put(player, &k.hull_slot, slot);
+        return field(player, &k._hull_body_ok).unwrap_or(false);
+    }
+    let args = [world.clone(), slot.to_variant(), native.to_variant()];
+    player
+        .call(&k.use_hull_world, &args)
+        .try_to::<bool>()
+        .unwrap_or(false)
+}

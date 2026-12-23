@@ -108,6 +108,8 @@ const MODULES := {
 	&"roster_walk": &"GSSimRosterWalk",
 	&"roster_turn": &"GSSimRosterTurn",
 	&"roster_bots": &"GSSimRosterBots",
+	&"roster_reads": &"GSSimRosterReads",
+	&"roster_setup": &"GSSimRosterSetup",
 	&"net_pull_roster": &"GSSimNetPullRoster",
 	&"npc_steer": &"GSSimNpcSteer",
 	&"prey": &"GSSimPrey",

@@ -19,6 +19,8 @@ mod bot_drops;
 mod bot_finish;
 #[cfg(feature = "bots")]
 mod bot_mlp;
+#[cfg(all(feature = "motor", feature = "coast"))]
+mod bot_recoil;
 #[cfg(feature = "coast")]
 mod bot_schedule;
 #[cfg(feature = "coast")]
@@ -365,6 +367,10 @@ mod roster_fill;
 mod roster_guns;
 #[cfg(feature = "motor")]
 mod roster_leave;
+#[cfg(feature = "motor")]
+mod roster_reads;
+#[cfg(all(feature = "motor", feature = "coast"))]
+mod roster_setup;
 #[cfg(feature = "motor")]
 mod roster_tick;
 #[cfg(feature = "motor")]

@@ -15,5 +15,6 @@ extends RefCounted
 # 9: GSSimDoorState, GSSimCatching, GSSimBotWalk.
 # 10: GSSimCoursePose, GSSimCourseBots.
 # 11: GSSimCourseDeck, GSSimCourseWalk.
-const LEVEL := 11
+# 12: GSSimRosterSetup, GSSimRosterReads.
+const LEVEL := 12
 const OLDEST := 1
