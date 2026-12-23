@@ -16,11 +16,13 @@ impl GSSimSurfCache {
     /// Files [param rides]: rows of x, y, z, vx, vy, vz, action, in metres.
     #[func]
     fn load(&mut self, rides: PackedFloat32Array) {
+        crate::calls::hit("GSSimSurfCache.load");
         self.cache = SurfCache::new(rides.as_slice());
     }
 
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimSurfCache.size");
         self.cache.len() as i64
     }
 
