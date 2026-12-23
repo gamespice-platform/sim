@@ -19,6 +19,7 @@ pub mod pose;
 pub mod render;
 pub mod ribbon;
 pub mod shells;
+pub mod shoves;
 pub mod tags;
 pub mod worn;
 

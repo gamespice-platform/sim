@@ -355,6 +355,8 @@ mod tier;
 mod timer;
 #[cfg(feature = "present")]
 mod toy_knocks;
+#[cfg(all(feature = "grid2d", feature = "present"))]
+mod toy_push;
 #[cfg(feature = "trace")]
 mod trace_mirror;
 #[cfg(feature = "traps")]
