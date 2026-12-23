@@ -106,6 +106,7 @@ const MODULES := {
 	&"buses": &"GSSimBuses",
 	&"vehicles": &"GSSimVehicles",
 	&"vehicle_breakage": &"GSSimVehicleBreakage",
+	&"decks": &"GSSimDecks",
 	&"movers": &"GSSimMovers",
 	&"panes": &"GSSimPaneSweep",
 	&"unlag": &"GSSimUnlagRing",

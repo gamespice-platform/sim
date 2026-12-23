@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-decks"
+description = "Smash Copter's platforms: what stands on each, the spring that leans them, and where its stand-ins walk."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

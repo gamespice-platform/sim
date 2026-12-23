@@ -71,6 +71,8 @@ mod crowd;
 mod crowd_step;
 #[cfg(feature = "timer")]
 mod deadlines;
+#[cfg(feature = "decks")]
+mod decks;
 #[cfg(feature = "npc_ai_senses")]
 mod director_stress;
 #[cfg(feature = "doors")]
