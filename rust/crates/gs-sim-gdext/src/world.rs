@@ -201,7 +201,7 @@ fn refused_code(r: gs_sim_damage::Refused) -> u8 {
 impl GSSimWorld {
     /// The API level: callers check it and say loudly what is missing.
     #[constant]
-    const API: i64 = 2;
+    const API: i64 = 3;
     /// Values per row of [method set_orders].
     #[constant]
     const ORDER_STRIDE: i64 = 10;

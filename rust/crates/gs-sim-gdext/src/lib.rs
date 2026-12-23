@@ -366,6 +366,8 @@ mod world_awake;
 mod world_hands;
 #[cfg(feature = "world_hold")]
 mod world_hold;
+#[cfg(feature = "world")]
+mod world_net;
 #[cfg(all(feature = "world", feature = "objective"))]
 mod world_objectives;
 #[cfg(feature = "world")]

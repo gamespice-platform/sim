@@ -294,7 +294,12 @@ impl GSSimFpsNetPullBatch {
     /// `[fitted, reloading, switching]`, and the held def's id (`&""` for none). False, keeping the old, for a
     /// handle not tracked or a row of another length.
     #[func]
-    fn write_weapon(&mut self, handle: i64, row: PackedFloat64Array, id: StringName) -> bool {
+    pub(crate) fn write_weapon(
+        &mut self,
+        handle: i64,
+        row: PackedFloat64Array,
+        id: StringName,
+    ) -> bool {
         crate::calls::hit("GSSimFpsNetPullBatch.write_weapon");
         let code = weapon_code(id.is_empty(), self.wire.get(&id).copied());
         let w = row.as_slice();
