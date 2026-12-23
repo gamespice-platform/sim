@@ -10,5 +10,6 @@ extends RefCounted
 # 4: GSSimHullView.
 # 5: GSSimDemoTake.
 # 6: GSSimSpawnSpread.
-const LEVEL := 6
+# 7: GSSimWorld.set_flat_walls and shots_until, GSSimRosterWalk, GSSimRosterGuns, GSSimRosterTurn.
+const LEVEL := 7
 const OLDEST := 1
