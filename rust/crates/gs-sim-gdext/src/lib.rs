@@ -382,6 +382,8 @@ mod stat_tally;
 mod state_mirror;
 #[cfg(feature = "figure")]
 mod support_hand;
+#[cfg(feature = "survivors")]
+mod survivors;
 #[cfg(feature = "audio")]
 mod synth;
 #[cfg(feature = "zombie")]

@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-survivors"
+description = "One tick of a co-op team against a horde as a table: who stands in a puddle or on a line, which friend blocks a shot, which pickup or puddle a stand-in looks at, how deep the water is."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

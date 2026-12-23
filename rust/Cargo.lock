@@ -269,6 +269,7 @@ dependencies = [
  "gs-sim-senses",
  "gs-sim-snapshot",
  "gs-sim-spawn",
+ "gs-sim-survivors",
  "gs-sim-timer",
  "gs-sim-trace",
  "gs-sim-traps",
@@ -445,6 +446,13 @@ version = "0.1.0"
 [[package]]
 name = "gs-sim-spawn"
 version = "0.1.0"
+
+[[package]]
+name = "gs-sim-survivors"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
 
 [[package]]
 name = "gs-sim-timer"
