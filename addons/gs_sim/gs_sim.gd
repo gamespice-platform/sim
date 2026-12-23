@@ -81,6 +81,7 @@ const MODULES := {
 	&"net_pull_batch": &"GSSimFpsNetPullBatch",
 	&"threat": &"GSSimBotThreat",
 	&"spawn": &"GSSimSpawnPick",
+	&"spawn_spread": &"GSSimSpawnSpread",
 	&"drop_rays": &"GSSimDropRays",
 	&"drop_clock": &"GSSimDropClock",
 	&"flash_crowd": &"GSSimFlashCrowd",

@@ -9,5 +9,6 @@ extends RefCounted
 # 3: GSSimNetHistory.
 # 4: GSSimHullView.
 # 5: GSSimDemoTake.
-const LEVEL := 5
+# 6: GSSimSpawnSpread.
+const LEVEL := 6
 const OLDEST := 1

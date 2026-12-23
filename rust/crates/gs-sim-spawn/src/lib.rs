@@ -201,6 +201,63 @@ pub fn occupancy(sites: &[[f32; 3]], players: &[[f32; 3]], radius: f64) -> Vec<i
         .collect()
 }
 
+/// `GSSpawnWalkableFloor.sample`'s farthest-point picks: every spot's squared distance to the nearest
+/// site so far, in f32 as the script's packed array holds it.
+#[derive(Clone, Debug, Default)]
+pub struct Spread {
+    spots: Vec<[f32; 3]>,
+    near: Vec<f32>,
+    refused: Vec<bool>,
+}
+
+impl Spread {
+    pub fn new(spots: Vec<[f32; 3]>, existing: &[[f32; 3]]) -> Self {
+        let mut out = Self {
+            near: vec![f32::INFINITY; spots.len()],
+            refused: vec![false; spots.len()],
+            spots,
+        };
+        for at in existing {
+            out.close_in(*at);
+        }
+        out
+    }
+
+    fn close_in(&mut self, at: [f32; 3]) {
+        for (near, spot) in self.near.iter_mut().zip(&self.spots) {
+            let d = dist_sq(*spot, at);
+            *near = if *near < d { *near } else { d };
+        }
+    }
+
+    /// The first spot furthest from every site, or `None` when none is further than `gap_sq`.
+    pub fn farthest(&self, gap_sq: f64) -> Option<usize> {
+        let mut best = None;
+        let mut best_d = -1.0;
+        for (i, (&near, &refused)) in self.near.iter().zip(&self.refused).enumerate() {
+            if near > best_d && !refused {
+                best_d = near;
+                best = Some(i);
+            }
+        }
+        best.filter(|_| f64::from(best_d) > gap_sq)
+    }
+
+    /// A site now stands on spot `i`.
+    pub fn take(&mut self, i: usize) {
+        if let Some(&at) = self.spots.get(i) {
+            self.close_in(at);
+        }
+    }
+
+    /// Spot `i` cannot hold a site.
+    pub fn refuse(&mut self, i: usize) {
+        if let Some(refused) = self.refused.get_mut(i) {
+            *refused = true;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,5 +366,21 @@ mod tests {
         assert_eq!(draw_site(&w, 99.0), 3);
         assert_eq!(draw_site(&[0.0], 0.0), -1);
         assert_eq!(draw_site(&[], 0.0), -1);
+    }
+
+    #[test]
+    fn spread_takes_the_furthest_spot_first_and_stops_at_the_gap() {
+        let spots: Vec<[f32; 3]> = (0..10).map(|x| [x as f32, 0.0, 0.0]).collect();
+        let mut s = Spread::new(spots.clone(), &[[0.0; 3]]);
+        assert_eq!(s.farthest(4.0), Some(9));
+        s.refuse(9);
+        assert_eq!(s.farthest(4.0), Some(8));
+        s.take(8);
+        assert_eq!(s.farthest(4.0), Some(4));
+        s.take(4);
+        assert_eq!(s.farthest(4.0), None);
+        assert_eq!(s.farthest(3.9), Some(2));
+        assert_eq!(Spread::new(spots, &[]).farthest(4.0), Some(0));
+        assert_eq!(Spread::new(Vec::new(), &[]).farthest(0.0), None);
     }
 }

@@ -1,8 +1,9 @@
 //! `GSSimSpawnPick`: gs-spawn's scatter weights and draw and a game's site occupancy, natively
 //! (`gs_sim_spawn`). Stateless; the script keeps the rng, so the draw stays the script's stream.
+//! `GSSimSpawnSpread`: the walkable floor's farthest-point picks, one object per sampling.
 
 use godot::prelude::*;
-use gs_sim_spawn::{Rest, Scatter};
+use gs_sim_spawn::{Rest, Scatter, Spread};
 
 fn pts(a: &PackedVector3Array) -> Vec<[f32; 3]> {
     a.as_slice().iter().map(|v| [v.x, v.y, v.z]).collect()
@@ -115,5 +116,46 @@ impl GSSimSpawnPick {
         crate::calls::hit("GSSimSpawnPick.occupancy");
         let out = gs_sim_spawn::occupancy(&pts(&sites), &pts(&players), radius);
         PackedInt32Array::from(out.as_slice())
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimSpawnSpread {
+    spread: Spread,
+}
+
+#[godot_api]
+impl GSSimSpawnSpread {
+    /// Starts a sampling of [param spots], kept away from the sites in [param existing].
+    #[func]
+    fn open(&mut self, spots: PackedVector3Array, existing: PackedVector3Array) {
+        crate::calls::hit("GSSimSpawnSpread.open");
+        self.spread = Spread::new(pts(&spots), &pts(&existing));
+    }
+
+    /// The first spot furthest from every site, or -1 when none is further than the root of [param gap_sq].
+    #[func]
+    fn farthest(&self, gap_sq: f64) -> i64 {
+        crate::calls::hit("GSSimSpawnSpread.farthest");
+        self.spread.farthest(gap_sq).map_or(-1, |i| i as i64)
+    }
+
+    /// A site now stands on spot [param index].
+    #[func]
+    fn take(&mut self, index: i64) {
+        crate::calls::hit("GSSimSpawnSpread.take");
+        if let Ok(i) = usize::try_from(index) {
+            self.spread.take(i);
+        }
+    }
+
+    /// Spot [param index] cannot hold a site.
+    #[func]
+    fn refuse(&mut self, index: i64) {
+        crate::calls::hit("GSSimSpawnSpread.refuse");
+        if let Ok(i) = usize::try_from(index) {
+            self.spread.refuse(i);
+        }
     }
 }
