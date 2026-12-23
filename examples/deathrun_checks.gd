@@ -41,6 +41,9 @@ static func _steer(check: Callable) -> void:
 	bots.add_point(Vector3(0.0, 0.0, -10.0), 1.0, 1)
 	bots.add_point(Vector3(5.0, 0.0, -10.0), 1.0, 0)
 	var steps: PackedFloat64Array = bots.steer(ids, at, still, grounded, goals, Vector2i(1, 64), rules, 1, null)
-	check.call(steps == PackedFloat64Array([0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0]), "one runs on, one has arrived: %s" % steps)
+	# The script's own yaw, not a typed 0.0: straight ahead it is atan2(-0.0, 10.0) = -0.0, and packed arrays compare to the bit.
+	var toward := Vector3(0.0, 0.0, -10.0)
+	var yaw := rad_to_deg(atan2(-toward.x, -toward.z))
+	check.call(steps == PackedFloat64Array([yaw, 1.0, 1.0, 0.0, yaw, 1.0, 1.0, 1.0]), "one runs on, one has arrived: %s" % steps)
 	check.call(bots.steer(ids, at, still, grounded, PackedInt32Array([0]), Vector2i(1, 64), rules, 1, null).is_empty(),
 			"arrays of unlike length are refused")
