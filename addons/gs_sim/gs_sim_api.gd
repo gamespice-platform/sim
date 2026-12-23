@@ -12,5 +12,6 @@ extends RefCounted
 # 6: GSSimSpawnSpread.
 # 7: GSSimWorld.set_flat_walls and shots_until, GSSimRosterWalk, GSSimRosterGuns, GSSimRosterTurn.
 # 8: GSSimNetPullRoster, GSSimRosterBots.
-const LEVEL := 8
+# 9: GSSimDoorState, GSSimCatching, GSSimBotWalk.
+const LEVEL := 9
 const OLDEST := 1

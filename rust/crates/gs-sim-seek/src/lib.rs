@@ -20,6 +20,8 @@ use std::collections::HashMap;
 mod tests;
 
 pub mod body;
+pub mod catch;
+pub mod walk;
 
 /// The doubt reach (metres): the script's `DOUBT_REACH`.
 pub const DOUBT_REACH: f64 = 12.0;

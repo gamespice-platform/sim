@@ -10,6 +10,8 @@
 
 use gs_sim_math::{Vec3, Xform, clampf};
 
+pub mod state;
+
 /// Within this distance (metres) a panel is used whatever way somebody looks, as the script's `0.6`.
 pub const TOUCH: f64 = 0.6;
 

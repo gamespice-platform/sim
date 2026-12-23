@@ -23,6 +23,8 @@ mod bot_mlp;
 mod bot_schedule;
 #[cfg(feature = "coast")]
 mod bot_table;
+#[cfg(feature = "seek")]
+mod bot_walk;
 #[cfg(feature = "bots")]
 mod bots;
 #[cfg(feature = "brain")]
@@ -57,6 +59,8 @@ mod calls;
 mod camera_crowd;
 #[cfg(feature = "figure")]
 mod carry_state;
+#[cfg(feature = "seek")]
+mod catching;
 mod cell;
 #[cfg(feature = "clips")]
 mod clip_batch;
@@ -82,6 +86,8 @@ mod demo_take;
 mod director_stress;
 #[cfg(feature = "disasters")]
 mod disasters;
+#[cfg(feature = "doors")]
+mod door_state;
 #[cfg(feature = "doors")]
 mod doors;
 #[cfg(feature = "doubt")]
