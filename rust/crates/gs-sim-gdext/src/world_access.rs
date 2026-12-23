@@ -109,6 +109,33 @@ impl GSSimWorld {
         PackedInt64Array::from(ids.collect::<Vec<i64>>())
     }
 
+    /// Ids of the players who let go of a beam in the last [method turns].
+    #[func]
+    fn stopped(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimWorld.stopped");
+        let ids = self.world.stopped.iter().map(|s| self.id_of(*s));
+        PackedInt64Array::from(ids.collect::<Vec<i64>>())
+    }
+
+    /// The sights that moved in the last [method turns], rows of four: `[player, ticks aimed, how far up from 0 to 1,
+    /// share of the walking speed they leave]`. Sights at rest are not listed.
+    #[func]
+    fn sights(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWorld.sights");
+        let mut rows = Vec::with_capacity(self.world.sighted.len() * 4);
+        for &slot in &self.world.sighted {
+            if let Some(p) = self.world.player(slot) {
+                rows.extend_from_slice(&[
+                    self.id_of(slot) as f64,
+                    p.aim_ticks as f64,
+                    p.ads_progress,
+                    p.ads_move,
+                ]);
+            }
+        }
+        PackedFloat64Array::from(rows)
+    }
+
     /// The clocks of player [param id]: `[slot in hand, slot before it, next use, use index, slot switched to, switch
     /// ends, holstering, reloading, reload ends, burst left, charge began, charge announced, ticks held, buffer ends]`,
     /// then the turn's own `[buttons held last tick, ticks aimed, melee ready, uses so far, kind of the last, sights,

@@ -104,6 +104,8 @@ pub struct World {
     /// Players whose clocks, magazine or pools moved in the last [`World::turns`]; the count of ticks a trigger was
     /// held alone is no change.
     pub changed: Vec<usize>,
+    /// Players whose sights moved in the last [`World::turns`]: the ramp or the walking speed it allows.
+    pub sighted: Vec<usize>,
     players: Vec<Option<Player>>,
     order: Vec<usize>,
     turn: Turn,
@@ -138,16 +140,21 @@ impl World {
         self.stopped.clear();
         self.scripted.clear();
         self.changed.clear();
+        self.sighted.clear();
         let mut order = std::mem::take(&mut self.order);
         order.clear();
         order.extend_from_slice(states.roster());
         for &slot in &order {
             let before = self.player(slot).map(clocks_of);
+            let sights = self.player(slot).map(|p| (p.ads_progress, p.ads_move));
             let (used, told) = (self.fired.len(), self.events.len());
             self.turn(states, site, slot, tick, delta);
             let moved = self.fired.len() != used
                 || self.events.len() != told
                 || self.player(slot).map(clocks_of) != before;
+            if self.player(slot).map(|p| (p.ads_progress, p.ads_move)) != sights {
+                self.sighted.push(slot);
+            }
             if moved {
                 self.changed.push(slot);
             }

@@ -35,7 +35,7 @@ pub struct Player {
     /// `GSWeaponNet`'s number of the last use's kind.
     pub fire_kind: i64,
     pub(crate) previous: i64,
-    pub(crate) aim_ticks: i64,
+    pub aim_ticks: i64,
     pub(crate) bash_ready: i64,
     switch_seen: i64,
     switch_from: i64,
