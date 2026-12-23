@@ -123,6 +123,7 @@ const MODULES := {
 	&"unlag": &"GSSimUnlagRing",
 	&"net_history": &"GSSimNetHistory",
 	&"hull_view": &"GSSimHullView",
+	&"demo_take": &"GSSimDemoTake",
 	&"events": &"GSSimTickEvents",
 	&"shots": &"GSSimShots",
 	&"stat_tally": &"GSSimStatTally",

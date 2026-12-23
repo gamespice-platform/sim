@@ -76,6 +76,8 @@ mod crowd_step;
 mod deadlines;
 #[cfg(feature = "decks")]
 mod decks;
+#[cfg(feature = "demo_take")]
+mod demo_take;
 #[cfg(feature = "npc_ai_senses")]
 mod director_stress;
 #[cfg(feature = "disasters")]

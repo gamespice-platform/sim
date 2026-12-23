@@ -8,5 +8,6 @@ extends RefCounted
 # 2: the native modules added since v0.2.53, and a threaded web module (gs_sim.threads.wasm) that runs calls from worker threads.
 # 3: GSSimNetHistory.
 # 4: GSSimHullView.
-const LEVEL := 4
+# 5: GSSimDemoTake.
+const LEVEL := 5
 const OLDEST := 1

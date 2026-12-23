@@ -70,6 +70,7 @@ gs-sim-navbuild = { path = "../gs-sim-navbuild", optional = true }
 gs-sim-npcai = { path = "../gs-sim-npcai", optional = true }
 gs-sim-net-history = { path = "../gs-sim-net-history", optional = true }
 gs-sim-hull-view = { path = "../gs-sim-hull-view", optional = true }
+gs-sim-demo-take = { path = "../gs-sim-demo-take", optional = true }
 gs-sim-unlag = { path = "../gs-sim-unlag", optional = true }
 gs-sim-panes = { path = "../gs-sim-panes", optional = true }
 gs-sim-arsenal = { path = "../gs-sim-arsenal", optional = true }
@@ -84,7 +85,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_ai_sched", "npc_steer", "prey", "volumes", "course", "traps", "hunger", "survivors", "motor2d", "disasters", "playlot", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks", "net_history", "hull_view"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_ai_sched", "npc_steer", "prey", "volumes", "course", "traps", "hunger", "survivors", "motor2d", "disasters", "playlot", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks", "net_history", "hull_view", "demo_take"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -158,6 +159,7 @@ prey = ["dep:gs-sim-senses", "dep:gs-sim-math"]
 unlag = ["dep:gs-sim-unlag"]
 net_history = ["dep:gs-sim-net-history", "dep:gs-sim-math"]
 hull_view = ["dep:gs-sim-hull-view", "dep:gs-sim-math", "dep:gs-sim-motor"]
+demo_take = ["dep:gs-sim-demo-take"]
 panes = ["dep:gs-sim-panes"]
 world = ["dep:gs-sim-arsenal", "dep:gs-sim-damage", "dep:gs-sim-world", "weapon", "motor", "players", "events", "unlag", "trace"]
 # A web side module (wasm32-unknown-emscripten, nightly, -Zbuild-std); see docs/web.md.

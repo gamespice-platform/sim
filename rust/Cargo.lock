@@ -184,6 +184,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-sim-demo-take"
+version = "0.1.0"
+
+[[package]]
 name = "gs-sim-disasters"
 version = "0.1.0"
 dependencies = [
@@ -234,6 +238,7 @@ dependencies = [
  "gs-sim-crowd",
  "gs-sim-damage",
  "gs-sim-decks",
+ "gs-sim-demo-take",
  "gs-sim-disasters",
  "gs-sim-doors",
  "gs-sim-doubt",
