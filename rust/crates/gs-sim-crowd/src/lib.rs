@@ -2,6 +2,7 @@
 //! `GSNpcAiCrowdGrid` to the bit. Cells are linked lists in insertion order and every sum is
 //! spelled in the script's order and precision (f32 vectors, f64 script floats).
 
+pub mod company;
 pub mod round;
 
 use std::collections::HashMap;

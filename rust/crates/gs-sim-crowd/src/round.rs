@@ -9,11 +9,12 @@ const STILL: f64 = 0.1;
 /// Closer than this there is no direction to push in.
 const TOUCHING: f64 = 0.001;
 
-/// One person: their feet, and whether they are in play (alive and not watching).
+/// One person: their feet, whether they are in play (alive and not watching), and the game's own flags.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Person {
     pub at: Vec3,
     pub active: bool,
+    pub flags: i32,
 }
 
 /// How far somebody is stepped round, over what height, and how hard.
@@ -115,6 +116,7 @@ mod tests {
         Person {
             at: Vec3::new(x, y, z),
             active: true,
+            flags: 0,
         }
     }
 

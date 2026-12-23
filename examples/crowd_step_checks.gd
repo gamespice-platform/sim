@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## GSSimCrowdStep against the script it replaces (game-hide-n-seek's and game-murder-mystery's `_step_round_people`
-## and `_nearest_to`), and GSSimBodySight.set_bodies_looking against `set_bodies`, on seeded random crowds.
+## and `_nearest_to`, and `_company` for the latter's `_crowd`, `_pick_victim` and `_witnesses`), and GSSimBodySight.set_bodies_looking against `set_bodies`, on seeded random crowds.
 
 const CROWDS := 400
 const IN_PLAY := 1
@@ -46,8 +46,43 @@ static func run(check: Callable) -> void:
 	check.call(bad_steps == 0, "step: the script's move to the bit on %d asks (%d differ)" % [steps, bad_steps])
 	check.call(turned > steps / 10 and turned < steps, "the crowds reach both outcomes (%d of %d moves turned)" % [turned, steps])
 	check.call(bad_nearest == 0, "nearest: the script's person on %d crowds (%d differ)" % [CROWDS, bad_nearest])
+	if table.has_method(&"knot"):
+		_company(check, table, rng)
 	if ClassDB.class_has_method(&"GSSimBodySight", &"set_bodies_looking"):
 		_looking(check, rng)
+
+
+## knot, victim and around against game-murder-mystery's `_crowd`, `_pick_victim` and `_witnesses`: flag 4 is a
+## fellow murderer, flag 8 a gun.
+static func _company(check: Callable, table: Object, rng: RandomNumberGenerator) -> void:
+	table.set_costs(9.0, 25.0, 10.0, 60.0)
+	var asks := 0
+	var nobody := 0
+	var bad := PackedInt32Array([0, 0, 0])
+	for crowd in CROWDS:
+		var n := rng.randi_range(1, 24)
+		var at := PackedVector3Array()
+		var flags := PackedInt32Array()
+		for i in n:
+			at.append(Vector3(rng.randf_range(-30.0, 30.0), rng.randf_range(0.0, 6.0), rng.randf_range(-30.0, 30.0)))
+			flags.append((IN_PLAY if rng.randf() < 0.85 else 0) | (WATCHING if rng.randf() < 0.1 else 0) | 4 * rng.randi_range(0, 1) | 8 * rng.randi_range(0, 1))
+		table.load(at, flags, IN_PLAY | WATCHING, IN_PLAY)
+		for i in n:
+			asks += 1
+			var desperate := rng.randf() < 0.5
+			var victim := _victim(at, flags, i, desperate)
+			nobody += int(victim < 0)
+			bad[0] += int(table.knot(i, 10.0) != _knot(at, flags, i))
+			bad[1] += int(int(table.victim(i, 4, 8, desperate)) != victim)
+			var reach := rng.randf_range(1.0, 40.0)
+			var near := PackedInt32Array()
+			for j in _others(flags, i, 4):
+				if at[j].distance_to(at[i]) <= reach and flags[j] & 8 != 0:
+					near.append(j)
+			bad[2] += int(table.around(i, reach, 8, 4) != near)
+	check.call(bad[0] == 0, "knot: the script's place on %d asks (%d differ)" % [asks, bad[0]])
+	check.call(bad[1] == 0 and nobody < asks / 2, "victim: the script's person on %d asks, nobody on %d (%d differ)" % [asks, nobody, bad[1]])
+	check.call(bad[2] == 0, "around: the script's people on %d asks (%d differ)" % [asks, bad[2]])
 
 
 ## Two tables of the same bodies, one given aims and one given looks, answer every pair alike.
@@ -96,6 +131,55 @@ static func _looking(check: Callable, rng: RandomNumberGenerator) -> void:
 
 static func _in_play(flag: int) -> bool:
 	return flag & (IN_PLAY | WATCHING) == IN_PLAY
+
+
+static func _others(flags: PackedInt32Array, me: int, skip: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for i in flags.size():
+		if i != me and _in_play(flags[i]) and flags[i] & skip == 0:
+			out.append(i)
+	return out
+
+
+static func _knot(at: PackedVector3Array, flags: PackedInt32Array, me: int) -> Vector3:
+	var others := _others(flags, me, 0)
+	var best := Vector3.INF
+	var best_n := 0
+	var best_d := INF
+	for a in others:
+		var centre := Vector3.ZERO
+		var n := 0
+		for b in others:
+			if at[a].distance_to(at[b]) < 10.0:
+				centre += at[b]
+				n += 1
+		centre /= float(maxi(n, 1))
+		var d := centre.distance_to(at[me])
+		if n > best_n or (n == best_n and d < best_d):
+			best = centre
+			best_n = n
+			best_d = d
+	return best
+
+
+static func _victim(at: PackedVector3Array, flags: PackedInt32Array, me: int, desperate: bool) -> int:
+	var others := _others(flags, me, 4)
+	var best := -1
+	var best_cost := INF
+	for i in others:
+		var company := 0
+		for j in others:
+			if j != i and at[j].distance_to(at[i]) < 9.0:
+				company += 1
+		var cost := at[me].distance_to(at[i]) + 25.0 * float(company)
+		if flags[i] & 8 != 0:
+			cost -= 10.0
+		if not desperate and company > 1:
+			cost += 60.0
+		if cost < best_cost:
+			best_cost = cost
+			best = i
+	return best
 
 
 static func _step(at: PackedVector3Array, flags: PackedInt32Array, me: int, move: Vector2, yaw_degrees: float) -> Vector2:

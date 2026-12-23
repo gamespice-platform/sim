@@ -18,5 +18,6 @@ extends RefCounted
 # 12: GSSimRosterSetup, GSSimRosterReads.
 # 13: GSSimUnlagShown.
 # 14: GSSimStandInLegs, GSSimStandIns, GSSimPropBoxes.
-const LEVEL := 14
+# 15: GSSimCrowdStep.knot, victim and around.
+const LEVEL := 15
 const OLDEST := 1
