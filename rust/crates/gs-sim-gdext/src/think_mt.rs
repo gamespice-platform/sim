@@ -49,67 +49,84 @@ impl GSSimBotThinkMt {
         crate::calls::hit("GSSimBotThinkMt.perceive_all");
         let rows = rows.as_slice();
         let n = minds.len();
-        let mut out = vec![-2i32; n * 2];
         if rows.len() != n * STRIDE {
-            return PackedInt32Array::from(out.as_slice());
+            return PackedInt32Array::from(vec![-2i32; n * 2].as_slice());
         }
-        let mut works = Vec::with_capacity(n);
-        let mut queries = Vec::with_capacity(n);
-        let mut owners = Vec::with_capacity(n);
+        let mut asked = Vec::with_capacity(n);
         for i in 0..n {
-            let Ok(mut mind) = minds.at(i).try_to::<Gd<GSSimBotMind>>() else {
-                continue;
-            };
-            let taken = take(&mut mind.bind_mut(), &rows[i * STRIDE..(i + 1) * STRIDE]);
-            if let Some((work, query)) = taken {
-                works.push(work);
-                queries.push(query);
-                owners.push((mind, i));
+            if let Ok(mind) = minds.at(i).try_to::<Gd<GSSimBotMind>>() {
+                asked.push((mind, i));
             }
         }
-        let direct = direct_conf(&los);
-        let threads = threads.max(0) as usize;
-        loop {
-            crate::pool::each(&mut works, threads, Work::step);
-            let mut asked = false;
-            for (w, query) in works.iter_mut().zip(queries.iter_mut()) {
-                if let Some(Pick::Need(row)) = w.pick {
-                    // Pair sight (flag 4) answers from the tick's pair cache when another bot asked
-                    // first; it is asked here, not on the pool, so the sight cache fills as in
-                    // `perceive_held`.
-                    let seen = if w.pair {
-                        let me_row = w.held.row_of(w.query.me_id);
-                        let me_id = w.query.me_id;
-                        ask_pair(
-                            query, &direct, &los, me_id, w.eye, me_row, &w.held, row, w.stamp,
-                        )
-                    } else {
-                        ask_row(query, &direct, &los, w.eye, &w.held, row)
-                    };
-                    w.sight
-                        .insert(w.held.table.ids[row], (w.now, seen, w.stamp));
-                    w.pick = None;
-                    asked = true;
-                }
-            }
-            if !asked {
-                break;
-            }
-        }
-        for ((w, query), (mut mind, i)) in works.into_iter().zip(queries).zip(owners) {
-            out[i * 2] = match w.pick {
-                Some(Pick::Chosen(row)) => row,
-                _ => -1,
-            };
-            out[i * 2 + 1] = w.found.target_dead as i32;
-            let mut m = mind.bind_mut();
-            m.sight = w.sight;
-            m.found = w.found;
-            m.rows = w.rows;
-            m.query = query;
-        }
+        let out = perceive_rows(asked, rows, STRIDE, n, &los, threads.max(0) as usize);
         PackedInt32Array::from(out.as_slice())
     }
+}
+
+/// [`GSSimBotThinkMt::perceive_all`] for the minds in `asked` (each with its row's index), rows of
+/// `stride` values that begin with [`STRIDE`]'s; [row, dead] for each of `n` rows, -2 where not
+/// asked or not possible.
+pub(crate) fn perceive_rows(
+    asked: Vec<(Gd<GSSimBotMind>, usize)>,
+    rows: &[f64],
+    stride: usize,
+    n: usize,
+    los: &Callable,
+    threads: usize,
+) -> Vec<i32> {
+    let mut out = vec![-2i32; n * 2];
+    let mut works = Vec::with_capacity(n);
+    let mut queries = Vec::with_capacity(n);
+    let mut owners = Vec::with_capacity(n);
+    for (mut mind, i) in asked {
+        let taken = take(&mut mind.bind_mut(), &rows[i * stride..i * stride + STRIDE]);
+        if let Some((work, query)) = taken {
+            works.push(work);
+            queries.push(query);
+            owners.push((mind, i));
+        }
+    }
+    let direct = direct_conf(los);
+    loop {
+        crate::pool::each(&mut works, threads, Work::step);
+        let mut asked = false;
+        for (w, query) in works.iter_mut().zip(queries.iter_mut()) {
+            if let Some(Pick::Need(row)) = w.pick {
+                // Pair sight (flag 4) answers from the tick's pair cache when another bot asked
+                // first; it is asked here, not on the pool, so the sight cache fills as in
+                // `perceive_held`.
+                let seen = if w.pair {
+                    let me_row = w.held.row_of(w.query.me_id);
+                    let me_id = w.query.me_id;
+                    ask_pair(
+                        query, &direct, los, me_id, w.eye, me_row, &w.held, row, w.stamp,
+                    )
+                } else {
+                    ask_row(query, &direct, los, w.eye, &w.held, row)
+                };
+                w.sight
+                    .insert(w.held.table.ids[row], (w.now, seen, w.stamp));
+                w.pick = None;
+                asked = true;
+            }
+        }
+        if !asked {
+            break;
+        }
+    }
+    for ((w, query), (mut mind, i)) in works.into_iter().zip(queries).zip(owners) {
+        out[i * 2] = match w.pick {
+            Some(Pick::Chosen(row)) => row,
+            _ => -1,
+        };
+        out[i * 2 + 1] = w.found.target_dead as i32;
+        let mut m = mind.bind_mut();
+        m.sight = w.sight;
+        m.found = w.found;
+        m.rows = w.rows;
+        m.query = query;
+    }
+    out
 }
 
 /// One bot's perceive as plain data (sendable to a pool thread).

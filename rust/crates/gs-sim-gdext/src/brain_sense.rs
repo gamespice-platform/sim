@@ -1,7 +1,7 @@
 //! `GSSimBotMind`'s memory and its senses: one call a think that notices pain, scans, takes,
 //! keeps or loses the target and hears, on the state the mind keeps (`gs_sim_brain::memory`).
 
-use crate::bots::GSSimBotSenses;
+use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::{GSSimBotMind, v3};
 use godot::prelude::*;
 use gs_sim_brain::Stream;
@@ -82,9 +82,50 @@ impl GSSimBotMind {
                 None => return PackedFloat64Array::new(),
             },
         };
+        match self.sense_core(
+            &held,
+            eye,
+            here,
+            yaw,
+            pitch,
+            flags,
+            now,
+            stamp,
+            &los,
+            answer.as_slice(),
+            sounds.as_slice(),
+            newest,
+            counter,
+        ) {
+            Some(r) => PackedFloat64Array::from(&r[..]),
+            None => PackedFloat64Array::new(),
+        }
+    }
+}
+
+impl GSSimBotMind {
+    /// [`Self::sense`] on plain data, for the batched think (`think_all`): `given` is the
+    /// threaded pass's [row, dead] or empty; `None`, nothing changed, where `sense` is empty.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn sense_core(
+        &mut self,
+        held: &Arc<Packed>,
+        eye: Vector3,
+        here: Vector3,
+        yaw: f64,
+        pitch: f64,
+        flags: i64,
+        now: f64,
+        stamp: i64,
+        los: &Callable,
+        given: &[i32],
+        sounds: &[f64],
+        newest: i64,
+        counter: i64,
+    ) -> Option<[f64; 8]> {
         let table = &held.table;
         if held.eyes.len() != table.len() || held.positions.len() != table.len() {
-            return PackedFloat64Array::new();
+            return None;
         }
         let r = self.rules;
         let (me_id, me_team) = self.me;
@@ -94,13 +135,12 @@ impl GSSimBotMind {
         let mut seen = Seen::default();
         let blind = now < self.memory.blind_until;
         if !blind && flags & SKIP_SCAN == 0 {
-            let given = answer.as_slice();
             let (chosen, dead) = if given.len() == 2 {
                 (given[0], given[1])
             } else {
                 let flags = (flags & 6) | self.memory.visible as i64;
                 let got = self.perceive_in(
-                    &held,
+                    held,
                     me_id,
                     me_team,
                     eye,
@@ -112,7 +152,7 @@ impl GSSimBotMind {
                     flags,
                     now,
                     stamp,
-                    los,
+                    los.clone(),
                 );
                 let got = got.as_slice();
                 (got[0], got[1])
@@ -153,21 +193,19 @@ impl GSSimBotMind {
                 eager: r.aggression,
             };
             let team_of = |id: i64| held.row_of(id).map(|i| table.teams[i] as i64);
-            let heard = hear(sounds.as_slice(), &inp, team_of, &mut rng);
+            let heard = hear(sounds, &inp, team_of, &mut rng);
             events |= self.memory.heard(newest, heard, now);
         }
         let at = self.memory.heard_pos;
-        PackedFloat64Array::from(
-            &[
-                row as f64,
-                events as f64,
-                rng.counter as f64,
-                seen.react_at,
-                seen.hesitate_until,
-                at.x as f64,
-                at.y as f64,
-                at.z as f64,
-            ][..],
-        )
+        Some([
+            row as f64,
+            events as f64,
+            rng.counter as f64,
+            seen.react_at,
+            seen.hesitate_until,
+            at.x as f64,
+            at.y as f64,
+            at.z as f64,
+        ])
     }
 }

@@ -330,6 +330,8 @@ mod synth;
 #[cfg(feature = "zombie")]
 mod think;
 #[cfg(feature = "brain")]
+mod think_all;
+#[cfg(feature = "brain")]
 mod think_mt;
 #[cfg(feature = "threat")]
 mod threat;

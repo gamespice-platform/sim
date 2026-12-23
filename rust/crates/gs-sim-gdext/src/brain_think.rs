@@ -18,11 +18,13 @@ use gs_sim_brain::{FightIn, Strafe};
 const BODY_LEN: usize = 11;
 const RULES_LEN: usize = 9;
 const IO_LEN: usize = 9;
-const ROW_LEN: usize = 28;
+pub(crate) const ROW_LEN: usize = 28;
 
 /// [`GSSimBotMind::think_act`]'s flags. The first three are `act_calm`'s.
-mod flag {
+pub(crate) mod flag {
     pub const STYLE: i64 = 1;
+    /// Nothing holds it to a place (`act_calm`'s, read there from the same bits).
+    pub const FREE: i64 = 2;
     pub const TETHERED: i64 = 4;
     pub const SEEN: i64 = 8;
     pub const GOING: i64 = 16;
@@ -194,22 +196,22 @@ fn three(p: Vec3) -> [f64; 3] {
 }
 
 /// One think's arguments, read.
-struct Asked {
-    flags: i64,
-    mode: i64,
-    eye: Vector3,
-    here: Vector3,
-    velocity: Vector3,
-    to: Vector3,
-    a: Vector3,
-    b: Vector3,
-    c: Vector3,
-    style_counter: i64,
-    now: f64,
-    dt: f64,
-    projectile_speed: f64,
-    health: f64,
-    magazine: f64,
+pub(crate) struct Asked {
+    pub flags: i64,
+    pub mode: i64,
+    pub eye: Vector3,
+    pub here: Vector3,
+    pub velocity: Vector3,
+    pub to: Vector3,
+    pub a: Vector3,
+    pub b: Vector3,
+    pub c: Vector3,
+    pub style_counter: i64,
+    pub now: f64,
+    pub dt: f64,
+    pub projectile_speed: f64,
+    pub health: f64,
+    pub magazine: f64,
 }
 
 impl GSSimBotMind {
@@ -322,7 +324,7 @@ impl GSSimBotMind {
         }
         let (peeking, chasing) = (self.memory.peeking, self.memory.chase_sound);
         let r = self.calm_row(
-            q.flags & (flag::STYLE | flag::TETHERED | flag::FETCH | 2),
+            q.flags & (flag::STYLE | flag::TETHERED | flag::FETCH | flag::FREE),
             q.mode,
             q.eye,
             q.here,
@@ -625,6 +627,21 @@ impl GSSimBotMind {
             health,
             magazine,
         };
+        let row = self.think_core(&q, yaw, pitch, counter, style_counter);
+        PackedFloat64Array::from(&row[..])
+    }
+}
+
+impl GSSimBotMind {
+    /// [`Self::think_act`] on plain data, for it and the batched think (`think_all`).
+    pub(crate) fn think_core(
+        &mut self,
+        q: &Asked,
+        yaw: f64,
+        pitch: f64,
+        counter: f64,
+        style_counter: f64,
+    ) -> [f64; ROW_LEN] {
         let mut act = Act {
             stage: stage::DONE,
             view: View { yaw, pitch },
@@ -643,14 +660,18 @@ impl GSSimBotMind {
             sidestep: Vec2::ZERO,
         };
         self.errand.looked = false;
-        self.ways_open(flags & flag::WAYS != 0, flags & flag::RIDING != 0, now);
-        if flags & flag::SEEN != 0 {
-            self.body_fight(&q, &mut act);
+        self.ways_open(
+            q.flags & flag::WAYS != 0,
+            q.flags & flag::RIDING != 0,
+            q.now,
+        );
+        if q.flags & flag::SEEN != 0 {
+            self.body_fight(q, &mut act);
         } else {
-            self.body_calm(&q, &mut act);
+            self.body_calm(q, &mut act);
         }
         let (counts, stuck) = if act.stage == stage::DONE {
-            self.body_finish(&q, &mut act)
+            self.body_finish(q, &mut act)
         } else {
             (0, 0)
         };
@@ -658,7 +679,7 @@ impl GSSimBotMind {
         if self.errand.looked {
             act.events |= happened::LOOKED;
         }
-        let row: [f64; ROW_LEN] = [
+        [
             act.stage,
             act.view.yaw,
             act.view.pitch,
@@ -687,7 +708,6 @@ impl GSSimBotMind {
             act.sidestep.y as f64,
             self.body.first.at,
             self.body.first.error,
-        ];
-        PackedFloat64Array::from(&row[..])
+        ]
     }
 }

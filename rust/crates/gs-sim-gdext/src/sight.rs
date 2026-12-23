@@ -33,6 +33,8 @@ pub struct SightConf {
     epoch: u64,
     /// The jail cell's glass rule, when one is in force.
     cell: Option<Cell>,
+    /// The world's sight blockers (smoke), as `GSBotWorld.sight_blockers` has them.
+    spheres: Vec<Sphere>,
     /// The map's collision mirror: when bound, the ray asks it instead of the space (static
     /// world only, so the mask's moving bodies and the exclusions no longer matter).
     #[cfg(feature = "trace")]
@@ -50,14 +52,41 @@ struct Cell {
     reach: f64,
 }
 
+/// One sight blocker; the radius stays `f64`, as script squares it.
+#[derive(Clone, Copy)]
+struct Sphere {
+    centre: Vector3,
+    radius: f64,
+}
+
+impl Sphere {
+    /// `GSBotWorld.segment_hits_sphere`, to the bit: `f32` vectors, `f64` scalars.
+    fn hit(&self, from: Vector3, to: Vector3) -> bool {
+        let dot = |a: Vector3, b: Vector3| a.x * b.x + a.y * b.y + a.z * b.z;
+        let d = to - from;
+        let len2 = f64::from(dot(d, d));
+        let t = if len2 < 0.000001 {
+            0.0
+        } else {
+            (f64::from(dot(self.centre - from, d)) / len2).clamp(0.0, 1.0)
+        };
+        let off = self.centre - (from + d * t as f32);
+        f64::from(dot(off, off)) <= self.radius * self.radius
+    }
+}
+
 fn dist(a: Vector3, b: Vector3) -> f32 {
     let d = b - a;
     (d.x * d.x + d.y * d.y + d.z * d.z).sqrt()
 }
 
 impl SightConf {
-    /// Whether nothing blocks `from` to `to`: true for a ray of 0.0001 m or less, or with no space.
+    /// Whether nothing blocks `from` to `to`: false through a sight blocker, true for a ray of
+    /// 0.0001 m or less, or with no space.
     pub fn clear(&self, query: &mut SightQuery, from: Vector3, to: Vector3) -> bool {
+        if self.spheres.iter().any(|s| s.hit(from, to)) {
+            return false;
+        }
         if let Some(cell) = &self.cell
             && (dist(from, cell.centre) as f64) < cell.radius
             && self.glass_blocks(cell, query, from, to)
@@ -170,6 +199,8 @@ pub struct GSSimSightRay {
     conf: Arc<SightConf>,
     /// The query `clear` uses when script (or a callable) asks.
     query: std::sync::Mutex<SightQuery>,
+    /// The sight blockers the next [method bind] takes.
+    spheres: Vec<Sphere>,
     /// The mirror the next [method bind] hands its rays to.
     #[cfg(feature = "trace")]
     mirror: Option<Arc<gs_sim_trace::mirror::Mirror>>,
@@ -186,10 +217,12 @@ impl IRefCounted for GSSimSightRay {
                 lock: None,
                 epoch: 0,
                 cell: None,
+                spheres: Vec::new(),
                 #[cfg(feature = "trace")]
                 mirror: None,
             }),
             query: std::sync::Mutex::new(SightQuery::default()),
+            spheres: Vec::new(),
             #[cfg(feature = "trace")]
             mirror: None,
         }
@@ -232,9 +265,27 @@ impl GSSimSightRay {
             lock,
             epoch,
             cell,
+            spheres: self.spheres.clone(),
             #[cfg(feature = "trace")]
             mirror: self.mirror.clone(),
         });
+    }
+
+    /// The sight blockers (smoke) every later [method bind] refuses `clear` through: x, y, z, radius
+    /// each, `GSBotWorld.segment_hits_sphere`'s rule. `clear_to` ignores them.
+    #[func]
+    fn set_spheres(&mut self, rows: PackedFloat64Array) {
+        crate::calls::hit("GSSimSightRay.set_spheres");
+        self.spheres = rows
+            .as_slice()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|r| Sphere {
+                centre: Vector3::new(r[0] as f32, r[1] as f32, r[2] as f32),
+                radius: r[3],
+            })
+            .collect();
     }
 
     /// Hands the rays of every later [method bind] to a `GSSimTraceMirror` (null: back to the
