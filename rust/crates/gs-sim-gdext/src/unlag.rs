@@ -9,7 +9,7 @@ use gs_sim_unlag::Rings;
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
 pub struct GSSimUnlagRing {
-    rings: Rings,
+    pub(crate) rings: Rings,
 }
 
 #[godot_api]

@@ -451,6 +451,8 @@ mod trace_mirror;
 mod traps;
 #[cfg(feature = "unlag")]
 mod unlag;
+#[cfg(all(feature = "unlag", feature = "motor"))]
+mod unlag_shown;
 #[cfg(feature = "vehicle")]
 mod vehicle;
 mod view_hand;

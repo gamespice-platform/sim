@@ -10,6 +10,9 @@
 
 use std::collections::HashMap;
 
+mod shown;
+pub use shown::{How, KEYS, Limits, Named, Tally, View};
+
 /// One player's history.
 #[derive(Clone, Debug)]
 struct Ring {
