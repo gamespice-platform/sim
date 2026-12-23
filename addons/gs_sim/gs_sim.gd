@@ -95,6 +95,7 @@ const MODULES := {
 	&"drop_rows": &"GSSimDropRows",
 	&"body_place": &"GSSimBodyPlace",
 	&"roster_tick": &"GSSimRosterTick",
+	&"roster_fill": &"GSSimRosterFill",
 	&"npc_steer": &"GSSimNpcSteer",
 	&"prey": &"GSSimPrey",
 	&"contacts": &"GSSimBotContacts",

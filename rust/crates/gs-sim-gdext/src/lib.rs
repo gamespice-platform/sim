@@ -327,6 +327,8 @@ mod remote_render;
 mod ribbons;
 #[cfg(feature = "road")]
 mod road;
+#[cfg(all(feature = "motor", feature = "volumes"))]
+mod roster_fill;
 #[cfg(feature = "motor")]
 mod roster_tick;
 #[cfg(feature = "motor")]

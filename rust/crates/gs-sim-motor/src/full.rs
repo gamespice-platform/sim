@@ -204,7 +204,7 @@ fn forward_for(yaw_degrees: f64) -> Vec3 {
 }
 
 /// The script's `wrapf` on floats.
-fn wrapf(value: f64, min: f64, max: f64) -> f64 {
+pub fn wrapf(value: f64, min: f64, max: f64) -> f64 {
     let range = max - min;
     if range.abs() < 0.00001 {
         return min;
