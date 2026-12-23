@@ -513,6 +513,8 @@ mod world_shots;
 mod world_systems;
 #[cfg(feature = "world")]
 mod world_walls;
+#[cfg(feature = "figure")]
+mod worn_pose;
 #[cfg(feature = "present")]
 mod worn_trail;
 #[cfg(feature = "zombie")]

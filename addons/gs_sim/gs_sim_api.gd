@@ -26,5 +26,6 @@ extends RefCounted
 # 20: GSSimPlaylot.near_bodies, near_nodes, drive, look_at and hold_rope.
 # 21: GSSimBotRows; GSSimBotMind.row_load, row_settle, row_road and row_intent.
 # 22: GSSimWorld.step_roster_lamps.
-const LEVEL := 22
+# 23: GSSimWornPose.
+const LEVEL := 23
 const OLDEST := 1

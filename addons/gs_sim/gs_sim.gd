@@ -75,6 +75,7 @@ const MODULES := {
 	&"carry_state": &"GSSimCarryState",
 	&"skin_mesh": &"GSSimSkinMesh",
 	&"support_hand": &"GSSimSupportHand",
+	&"worn_pose": &"GSSimWornPose",
 	&"figure_rig": &"GSSimFigureRig",
 	&"camera_crowd": &"GSSimCameraCrowd",
 	&"figure_overlay": &"GSSimFigureOverlay",
