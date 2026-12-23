@@ -11,9 +11,12 @@
 //! [`tree::Tree`] walks a behaviour tree's selectors and sequences; its leaves stay in script.
 //!
 //! [`sched::sweep`] is `GSNpcAiScheduler.advance`'s walk over every brain.
+//!
+//! [`director`] is `GSNpcDirector`'s spawn point ranking and distances along the level's route.
 
 pub mod avoid;
 pub mod damage;
+pub mod director;
 pub mod memory;
 pub mod sched;
 pub mod stress;

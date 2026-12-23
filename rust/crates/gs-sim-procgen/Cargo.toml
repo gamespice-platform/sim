@@ -1,0 +1,9 @@
+[package]
+name = "gs-sim-procgen"
+description = "The grid loops of a generated map (cave smoothing, flood fill, sealing what it missed), pure."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]

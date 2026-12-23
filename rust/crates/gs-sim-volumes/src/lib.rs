@@ -4,6 +4,7 @@
 //! f32 math in the engine's order, `AABB.abs()`, then `position - below` and `end + above`, and
 //! closed comparisons, so a point on a grown face counts as near.
 
+pub mod covering;
 #[cfg(test)]
 mod tests;
 

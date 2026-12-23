@@ -212,6 +212,8 @@ mod npc_ai_sched;
 mod npc_ai_senses;
 #[cfg(feature = "npc_ai_tree")]
 mod npc_ai_tree;
+#[cfg(feature = "npc_director")]
+mod npc_director;
 #[cfg(feature = "npc_steer")]
 mod npc_steer;
 #[cfg(feature = "objective")]
@@ -223,6 +225,8 @@ mod prey;
 // The same rules over the script's own objective objects.
 #[cfg(feature = "course")]
 mod course;
+#[cfg(feature = "covering")]
+mod covering;
 #[cfg(feature = "movers")]
 mod movers;
 #[cfg(feature = "objective")]
@@ -323,6 +327,8 @@ mod posed_box;
 mod predict;
 #[cfg(feature = "present")]
 mod present;
+#[cfg(feature = "procgen")]
+mod procgen;
 #[cfg(feature = "pvs")]
 mod pvs;
 #[cfg(feature = "ragdoll")]
@@ -388,6 +394,8 @@ mod stat_tally;
 mod state_mirror;
 #[cfg(feature = "figure")]
 mod support_hand;
+#[cfg(feature = "surf_cache")]
+mod surf_cache;
 #[cfg(feature = "survivors")]
 mod survivors;
 #[cfg(feature = "audio")]

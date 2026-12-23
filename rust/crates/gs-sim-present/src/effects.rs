@@ -16,7 +16,15 @@ pub enum Kind {
     Puff,
     Hit,
     Mist,
+    /// A tracer that may be drawn up to [`WIDE_STREAK`] across.
+    WideTracer,
+    /// A flash that opens as it fades.
+    OpeningFlash,
 }
+
+/// The most a tracer is drawn across, in metres, and a [`Kind::WideTracer`].
+const STREAK: f64 = 0.08;
+const WIDE_STREAK: f64 = 0.25;
 
 impl Kind {
     /// The number the script pushes; anything else is the script's own.
@@ -30,6 +38,8 @@ impl Kind {
             5 => Self::Puff,
             6 => Self::Hit,
             7 => Self::Mist,
+            8 => Self::WideTracer,
+            9 => Self::OpeningFlash,
             _ => Self::Script,
         }
     }
@@ -88,9 +98,9 @@ fn distance_scale(eye: Option<Vec3>, at: Vec3) -> f64 {
 }
 
 /// The script's `_screen_width`: as from four metres with no camera.
-fn screen_width(eye: Option<Vec3>, at: Vec3, per_metre: f64) -> f64 {
+fn screen_width(eye: Option<Vec3>, at: Vec3, per_metre: f64, most: f64) -> f64 {
     let distance = eye.map_or(4.0, |e| f64::from(e.distance_to(at)));
-    clampf(distance * per_metre, 0.004, 0.08)
+    clampf(distance * per_metre, 0.004, most)
 }
 
 /// The script's `_place_along`: a unit box along `along`, or `None` when it points nowhere.
@@ -142,7 +152,8 @@ impl Effect {
         };
         match self.kind {
             Kind::Script => Draw::Script(through),
-            Kind::Tracer => self.streak(through, eye),
+            Kind::Tracer => self.streak(through, eye, STREAK),
+            Kind::WideTracer => self.streak(through, eye, WIDE_STREAK),
             Kind::Beam => Draw::Fade(clampf(
                 (through - self.hold) / (1.0 - self.hold).max(0.001),
                 0.0,
@@ -153,6 +164,12 @@ impl Effect {
                 at: None,
                 scale: size * (1.0 - through * 0.45) as f32,
                 transparency: through,
+                energy: Some(self.energy * (1.0 - through)),
+            },
+            Kind::OpeningFlash => Draw::Look {
+                at: None,
+                scale: size * (1.0 + through * 0.6) as f32,
+                transparency: through * through,
                 energy: Some(self.energy * (1.0 - through)),
             },
             Kind::Spark => look(size * seen() * (1.0 - through * 0.5) as f32, through),
@@ -174,7 +191,7 @@ impl Effect {
     }
 
     /// The bright segment travelling from the gun to the wall.
-    fn streak(&self, through: f64, eye: Option<Vec3>) -> Draw {
+    fn streak(&self, through: f64, eye: Option<Vec3>, most: f64) -> Draw {
         let (from, to) = (self.from, self.to);
         let total = f64::from(from.distance_to(to));
         let head = minf(total, total * through * 1.15 + self.length * 0.5);
@@ -186,7 +203,12 @@ impl Effect {
             lerp_f32(from.z, to.z, w),
         );
         let span = (head - tail).max(0.001);
-        along(mid, to - from, span, screen_width(eye, mid, self.width))
+        along(
+            mid,
+            to - from,
+            span,
+            screen_width(eye, mid, self.width, most),
+        )
     }
 }
 
@@ -250,6 +272,45 @@ mod tests {
         assert!((cols[0].length() - 0.016).abs() < 1e-6, "{cols:?}");
         fx.to = Vec3::default();
         assert_eq!(fx.step(0.1, None, origin), Draw::Still);
+    }
+
+    #[test]
+    fn a_wide_tracer_grows_past_a_tracers_limit() {
+        for (kind, across) in [(Kind::Tracer, 0.08), (Kind::WideTracer, 0.2)] {
+            let mut fx = Effect {
+                to: Vec3::new(0.0, 0.0, 100.0),
+                length: 4.0,
+                width: 0.004,
+                ..effect(kind)
+            };
+            let eye = Some(Vec3::new(0.0, 50.0, 57.5));
+            let Draw::Along(cols, _) = fx.step(0.5, eye, origin) else {
+                panic!("no streak");
+            };
+            assert!(
+                (cols[0].length() - across).abs() < 1e-5,
+                "{kind:?} {cols:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_opening_flash_grows_while_its_light_dies() {
+        let mut fx = Effect {
+            energy: 4.0,
+            ..effect(Kind::OpeningFlash)
+        };
+        let Draw::Look {
+            scale,
+            transparency,
+            energy,
+            ..
+        } = fx.step(0.5, None, origin)
+        else {
+            panic!("no flash");
+        };
+        assert!((scale - 2.6).abs() < 1e-6, "{scale}");
+        assert_eq!((transparency, energy), (0.25, Some(2.0)));
     }
 
     #[test]
