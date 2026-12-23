@@ -67,8 +67,13 @@ fn think(
     speed: f64,
     bits: f64,
 ) -> [f64; OUT_STRIDE] {
+    // Any dictionary, typed or not: a typed one read as a `VarDictionary` would come out empty.
+    let motion = f
+        .get(1)
+        .and_then(|v| v.try_to::<AnyDictionary>().ok())
+        .unwrap_or_else(|| VarDictionary::new().upcast_any_dictionary());
     mind.bind_mut().run(
-        &val::<VarDictionary>(f.get(1)),
+        &motion,
         &val::<Transform3D>(f.get(2)),
         delta,
         speed,

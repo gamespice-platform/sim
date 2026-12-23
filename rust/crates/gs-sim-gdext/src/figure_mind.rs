@@ -54,7 +54,7 @@ impl Default for Keys {
 }
 
 impl Keys {
-    fn read(&self, d: &VarDictionary) -> Motion {
+    fn read(&self, d: &AnyDictionary) -> Motion {
         let num = |key: &Variant| d.get(key).and_then(|v| v.try_to_relaxed::<f64>().ok());
         let on = |key: &Variant, or: bool| d.get(key).map_or(or, |v| v.booleanize());
         let velocity = d
@@ -84,7 +84,7 @@ pub struct GSSimFigureMind {
     mind: Mind,
     keys: Keys,
     /// The rig's own clips for a downed body, shared with the script.
-    downed_clips: VarDictionary,
+    downed_clips: AnyDictionary,
     space: Option<Gd<PhysicsDirectSpaceState3D>>,
     query: Gd<PhysicsRayQueryParameters3D>,
 }
@@ -95,7 +95,7 @@ impl IRefCounted for GSSimFigureMind {
         Self {
             mind: Mind::new(),
             keys: Keys::default(),
-            downed_clips: VarDictionary::new(),
+            downed_clips: VarDictionary::new().upcast_any_dictionary(),
             space: None,
             query: PhysicsRayQueryParameters3D::new_gd(),
         }
@@ -155,7 +155,7 @@ impl GSSimFigureMind {
     /// The figure's switches: [param hold] as `GSHumanoidFigure.Hold`, [param bits] as
     /// `GSHumanoidNativeMind`'s flag constants, and [param downed_clips] read when it is downed.
     #[func]
-    fn flags(&mut self, hold: i64, bits: i64, downed_clips: VarDictionary) {
+    fn flags(&mut self, hold: i64, bits: i64, downed_clips: AnyDictionary) {
         crate::calls::hit("GSSimFigureMind.flags");
         let on = |bit: u32| bits & (1 << bit) != 0;
         self.mind.flags = Flags {
@@ -213,11 +213,12 @@ impl GSSimFigureMind {
     /// run is eased in. Returns eleven values: the state's index, bits (1 stop the action, 2 carrying,
     /// 4 pumping, 8 standing, 16 legs backward, 32 the run is drawn as a sprint), the crouch, fold,
     /// sprint, climb and support blends, the legs' twist and speed along it, and the clip's index and
-    /// rate.
+    /// rate. [param motion] may be a typed Dictionary: a game's `Dictionary[String, Variant]` is one, and
+    /// a `VarDictionary` parameter refuses it by aborting the process.
     #[func]
     fn step(
         &mut self,
-        motion: VarDictionary,
+        motion: AnyDictionary,
         at: Transform3D,
         delta: f64,
         speed: f64,
@@ -232,7 +233,7 @@ impl GSSimFigureMind {
     /// [method step] for a caller with a list of its own.
     pub(crate) fn run(
         &mut self,
-        motion: &VarDictionary,
+        motion: &AnyDictionary,
         at: &Transform3D,
         delta: f64,
         speed: f64,
