@@ -1,7 +1,8 @@
 extends RefCounted
 
-## GSSimZones and GSSimCourseLegs against the script they replace (mg-wipeout's `in_kill`, `teleport_at`, `checkpoint_at`
-## and its bots' `_leg_at`), on seeded turned boxes and paths.
+## GSSimZones, GSSimCourseLegs, GSSimCourseDeck and GSSimCourseWalk against the script they replace (mg-wipeout's
+## `in_kill`, `teleport_at`, `checkpoint_at`, `transform_of`, `carry`, `tile_down` and its bots' `_leg_at`, `_next_point`
+## and `_into_teleport`), on seeded pieces and paths. The game's `deck_verify` holds the rest of the deck to its script.
 
 const ROUNDS := 200
 const POINTS := 24
@@ -18,6 +19,12 @@ static func run(check: Callable) -> void:
 	if GSSim.has(&"course_legs"):
 		print("legs")
 		_legs(check, rng)
+	if GSSim.has(&"course_deck"):
+		print("deck")
+		_deck(check, rng)
+	if GSSim.has(&"course_walk"):
+		print("walk")
+		_walk(check, rng)
 
 
 static func _zones(check: Callable, rng: RandomNumberGenerator) -> void:
@@ -107,3 +114,98 @@ static func _leg_at(from: PackedVector3Array, to: PackedVector3Array, feet: Vect
 
 static func _somewhere(rng: RandomNumberGenerator, span: float) -> Vector3:
 	return Vector3(rng.randf_range(-span, span), rng.randf_range(-1.0, 1.0), rng.randf_range(-span, span))
+
+
+static func _deck(check: Callable, rng: RandomNumberGenerator) -> void:
+	var deck: Object = ClassDB.instantiate(&"GSSimCourseDeck")
+	var dt := 1.0 / 64.0
+	var asked := 0
+	var differ := 0
+	for i in ROUNDS:
+		deck.clear()
+		deck.set_tick_rate(64)
+		var from := _somewhere(rng, 20.0)
+		var to := _somewhere(rng, 20.0)
+		var yaw := Basis(Vector3.UP, deg_to_rad(rng.randf_range(-360.0, 360.0)))
+		var period := rng.randf_range(1.0, 9.0)
+		var phase := rng.randf()
+		var speed := rng.randf_range(-120.0, 120.0)
+		var added: bool = deck.add("mover", Transform3D(yaw, from), PackedFloat64Array([4.0, 1.0, 4.0, to.x, to.y, to.z, period, phase]))
+		added = deck.add("turntable", Transform3D(yaw, from), PackedFloat64Array([6.0, speed, phase])) and added
+		added = deck.add("tiles", Transform3D(yaw, from), PackedFloat64Array([4.0, 5.0, 2.0, 0.25, period, 0.4, float(i)])) and added
+		check.call(added and deck.count() == 3, "three pieces are taken")
+		for n in POINTS:
+			var tick := rng.randi_range(0, 64 * 300)
+			var t := float(tick) * dt
+			var at := from + _somewhere(rng, 4.0)
+			var now := [_mover(yaw, from, to, period, phase, t), _turntable(yaw, from, speed, phase, t)]
+			var next := [_mover(yaw, from, to, period, phase, t + dt), _turntable(yaw, from, speed, phase, t + dt)]
+			for piece in 2:
+				asked += 2
+				differ += int(deck.transform_at(piece, t) != now[piece])
+				differ += int(deck.carry(piece, at, tick) != (next[piece] * now[piece].affine_inverse()) * at - at)
+		# Asked for the first time, a grid gives every tile.
+		var when := rng.randf_range(0.0, 300.0)
+		var down := {}
+		var triples: PackedFloat64Array = deck.tiles_changed(2, when)
+		for k in range(0, triples.size(), 3):
+			down[int(triples[k])] = triples[k + 1] > 0.0
+		for index in 20:
+			asked += 1
+			var offset := float(_mix(i * 7919 + index * 104729) % 1000) / 1000.0
+			differ += int(bool(down.get(index, false)) != (fposmod(when / period + offset, 1.0) < 0.4))
+	check.call(differ == 0, "deck: the script's answer on %d asks (%d differ)" % [asked, differ])
+	check.call(not deck.add("mover", Transform3D.IDENTITY, PackedFloat64Array([1.0])), "a mover of one number is refused")
+
+
+static func _mover(yaw: Basis, from: Vector3, to: Vector3, period: float, phase: float, t: float) -> Transform3D:
+	return Transform3D(yaw, from.lerp(to, 0.5 - 0.5 * cos(TAU * (t / period + phase))))
+
+
+static func _turntable(yaw: Basis, at: Vector3, speed: float, phase: float, t: float) -> Transform3D:
+	return Transform3D(yaw * Basis(Vector3.UP, deg_to_rad(phase + speed * t)), at)
+
+
+static func _mix(value: int) -> int:
+	var x := (value ^ 0x5bd1e995) & 0x7fffffff
+	x = ((x >> 15) ^ x) * 0x2c1b3c6d & 0x7fffffff
+	x = ((x >> 12) ^ x) * 0x297a2d39 & 0x7fffffff
+	return ((x >> 15) ^ x) & 0x7fffffff
+
+
+static func _walk(check: Callable, rng: RandomNumberGenerator) -> void:
+	var walk: Object = ClassDB.instantiate(&"GSSimCourseWalk")
+	var asked := 0
+	var found := 0
+	var differ := 0
+	for i in ROUNDS:
+		var path := PackedVector3Array()
+		var from := PackedVector3Array()
+		var to := PackedVector3Array()
+		for n in rng.randi_range(0, 6):
+			path.append(_somewhere(rng, 2.0))
+		for n in rng.randi_range(1, 6):
+			from.append(_somewhere(rng, 4.0) if rng.randf() < 0.8 else Vector3.INF)
+			to.append(_somewhere(rng, 4.0))
+		walk.set_path(path)
+		check.call(walk.set_teleports(from, to), "two lists of one length are taken")
+		for n in POINTS:
+			var feet := _somewhere(rng, 2.0)
+			var target := to[rng.randi_range(0, to.size() - 1)] + _somewhere(rng, 0.4)
+			var want := Vector3.INF
+			for p in path:
+				if Vector2(p.x - feet.x, p.z - feet.z).length() > 0.6 or absf(p.y - feet.y) > 1.0:
+					want = p
+					break
+			var pad := -1
+			for k in from.size():
+				if from[k] != Vector3.INF and from[k].distance_to(target) > 3.0 \
+						and Vector2(from[k].x - feet.x, from[k].z - feet.z).length() < 2.0 and to[k].distance_to(target) < 1.0:
+					pad = k
+					break
+			asked += 2
+			found += int(pad >= 0)
+			differ += int(walk.next_point(feet) != want) + int(walk.teleport_at(target, feet) != pad)
+	check.call(differ == 0, "walk: the script's answer on %d asks (%d differ)" % [asked, differ])
+	check.call(found > 0, "the feet reach a teleport (%d of %d)" % [found, asked / 2])
+	check.call(not walk.set_teleports(PackedVector3Array([Vector3.ZERO]), PackedVector3Array()), "lists of two lengths are refused")

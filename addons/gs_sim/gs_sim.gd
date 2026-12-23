@@ -118,6 +118,8 @@ const MODULES := {
 	&"procgen": &"GSSimProcgen",
 	&"zones": &"GSSimZones",
 	&"course_legs": &"GSSimCourseLegs",
+	&"course_deck": &"GSSimCourseDeck",
+	&"course_walk": &"GSSimCourseWalk",
 	&"course_zones": &"GSSimCourseZones",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"traps": &"GSSimTraps",

@@ -96,3 +96,100 @@ fn a_leg_needs_its_start_underfoot_and_its_end_on_the_path() {
     assert!(legs.set(0, &[], &[]));
     assert_eq!(legs.count(0), 0);
 }
+
+fn at(origin: Vec3) -> gs_sim_math::Xform {
+    gs_sim_math::Xform {
+        origin,
+        ..gs_sim_math::Xform::IDENTITY
+    }
+}
+
+fn grid() -> Tiles {
+    Tiles {
+        cols: 3,
+        rows: 4,
+        tile: 2.0,
+        gap: 0.25,
+        period: 6.0,
+        down: 0.3,
+        seed: 1,
+    }
+}
+
+#[test]
+fn a_deck_holds_up_what_stands_on_it() {
+    let mut deck = Deck::default();
+    deck.add(Kind::Other, at(v(0.0, 0.0, 0.0)));
+    assert!(!deck.supported(v(0.0, 0.0, 0.0), 0));
+    let size = v(4.0, 1.0, 4.0);
+    deck.add(Kind::Box { size }, at(v(10.0, 0.0, 0.0)));
+    assert_eq!(deck.count(), 2);
+    assert!(deck.supported(v(10.0, 0.5, 0.0), 0));
+    assert!(!deck.supported(v(20.0, 0.5, 0.0), 0));
+    deck.clear();
+    assert_eq!(deck.count(), 0);
+    assert!(deck.transform_at(0, 0.0).is_none());
+}
+
+#[test]
+fn a_belt_carries_and_a_box_does_not() {
+    let mut deck = Deck::default();
+    let size = v(4.0, 1.0, 4.0);
+    deck.add(Kind::Box { size }, at(v(0.0, 0.0, 0.0)));
+    deck.add(
+        Kind::Conveyor {
+            size,
+            speed: 6.4,
+            yaw: 0.0,
+            pitch: 0.0,
+        },
+        at(v(0.0, 0.0, 0.0)),
+    );
+    assert_eq!(deck.carry(0, v(0.0, 0.5, 0.0), 5), Vec3::default());
+    let step = deck.carry(1, v(0.0, 0.5, 0.0), 5);
+    assert!((step.z + 0.1).abs() < 1e-6, "{step:?}");
+    assert_eq!(deck.carry(9, v(0.0, 0.5, 0.0), 5), Vec3::default());
+}
+
+#[test]
+fn tiles_are_found_and_change_once() {
+    let mut deck = Deck::default();
+    deck.add(Kind::Tiles(grid()), at(v(0.0, 0.0, 0.0)));
+    let cell = deck.tile_cell(v(0.0, 0.0, 0.0)).expect("the middle column");
+    assert_eq!((cell.piece, cell.col), (0, 1));
+    assert_eq!(deck.tile_columns(v(0.0, 0.0, 0.0)).len(), 3);
+    // Everything is drawn once, then only what differs.
+    assert_eq!(deck.tiles_changed(0, 1.0).len(), 12);
+    assert!(deck.tiles_changed(0, 1.0).iter().all(|c| c.warning > 0.0));
+    let grid = grid();
+    for tile in 0..12 {
+        let down = grid.is_down(tile, 1.0);
+        assert!(!down || grid.warning(tile, 1.0) == 0.0);
+    }
+}
+
+#[test]
+fn a_walk_answers_the_first_that_fits() {
+    let mut walk = Walk::default();
+    assert_eq!(walk.next_point(v(0.0, 0.0, 0.0)), None);
+    walk.set_path(vec![v(0.3, 0.0, 0.0), v(0.3, 1.5, 0.0), v(4.0, 0.0, 0.0)]);
+    assert_eq!(walk.next_point(v(0.0, 0.0, 0.0)), Some(v(0.3, 1.5, 0.0)));
+    let nowhere = v(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+    assert!(walk.set_teleports(
+        &[nowhere, v(1.0, 0.0, 0.0)],
+        &[v(9.0, 0.0, 0.0), v(9.0, 0.0, 0.0)]
+    ));
+    assert!(!walk.set_teleports(&[nowhere], &[]));
+    assert_eq!(
+        walk.teleport_at(v(9.0, 0.0, 0.5), v(0.0, 0.0, 0.0)),
+        Some(1)
+    );
+    assert_eq!(walk.teleport_at(v(5.0, 0.0, 0.0), v(0.0, 0.0, 0.0)), None);
+    let size = v(2.0, 1.0, 2.0);
+    assert!(walk.set_boxes(
+        &[v(0.0, 0.0, 0.0), v(0.0, 2.5, 0.0), v(1.0, -4.0, 1.0)],
+        &[size; 3]
+    ));
+    assert!(!walk.set_boxes(&[size], &[]));
+    assert_eq!(walk.hurt_at(v(0.0, 0.0, 0.0), v(1.0, 0.0, 1.0)), vec![0, 2]);
+}
