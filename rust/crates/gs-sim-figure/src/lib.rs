@@ -263,6 +263,9 @@ pub struct FloorLeg {
     pub end_local: Vec3,
     pub chain_upper: Vec<i32>,
     pub chain_lower: Vec<i32>,
+    /// The foot control and the root-to-parent chain it hangs from (empty at the root).
+    pub foot: i32,
+    pub chain_foot: Vec<i32>,
 }
 
 /// One figure's legs, as `GSHumanoidLegs` (the parts that pose bones).
@@ -304,6 +307,9 @@ impl Default for Legs {
 
 /// The legs a figure has (`GSHumanoidLegs.LEGS`).
 pub const LEGS: usize = 2;
+
+/// The farthest a foot control is drawn off the end of its leg (`GSHumanoidLegs.FOOT_STRETCH`).
+pub const FOOT_STRETCH: f64 = 0.04;
 
 impl Legs {
     fn save(&mut self, bone: i32, q: Quat) {
@@ -354,6 +360,35 @@ impl Legs {
             h,
         );
         p.set_rot(hips, quat_normalized(q));
+    }
+
+    /// `GSHumanoidLegs.lowest_ankle`: the lower ankle's height over its rest height, infinite without legs.
+    pub fn lowest_ankle<P: Pose>(&self, p: &P, to_figure: &Xform, floor_y: &[f32]) -> f64 {
+        if floor_y.len() < LEGS {
+            return f64::INFINITY;
+        }
+        self.floor_legs
+            .iter()
+            .zip(floor_y)
+            .map(|(leg, &floor)| {
+                let ankle = chain_pose(p, &leg.chain_lower).xform(leg.end_local);
+                to_figure.xform(ankle).y as f64 - floor as f64
+            })
+            .fold(f64::INFINITY, f64::min)
+    }
+
+    /// `GSHumanoidLegs.feet_on_legs`: each foot control back to within [`FOOT_STRETCH`] of its leg's end.
+    pub fn feet_on_legs<P: Pose>(&self, p: &mut P) {
+        for leg in &self.floor_legs {
+            let ankle = chain_pose(p, &leg.chain_lower).xform(leg.end_local);
+            let parent = chain_pose(p, &leg.chain_foot);
+            let off = parent.xform(p.pose(leg.foot).origin) - ankle;
+            if off.length() as f64 <= FOOT_STRETCH {
+                continue;
+            }
+            let drawn = ankle + limit_length(off, FOOT_STRETCH as f32);
+            p.set_pos(leg.foot, parent.affine_inverse().xform(drawn));
+        }
     }
 
     /// Lifts each ankle the pose puts under its floor height back up to it.
@@ -872,7 +907,45 @@ mod tests {
             end_local: Vec3::new(0.0, -0.45, 0.0),
             chain_upper: vec![0, 1],
             chain_lower: vec![0, 1, 2],
+            ..FloorLeg::default()
         }
+    }
+
+    #[test]
+    fn a_foot_control_is_pulled_back_to_its_leg_end() {
+        let mut p = leg();
+        let mut legs = Legs::default();
+        // Bone 2 stands in for the control here: only its distance from the end counts.
+        legs.floor_legs.push(FloorLeg {
+            lower: 1,
+            end_local: Vec3::default(),
+            chain_lower: vec![0, 1],
+            foot: 2,
+            chain_foot: vec![0, 1],
+            ..FloorLeg::default()
+        });
+        legs.feet_on_legs(&mut p);
+        assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
+        legs.feet_on_legs(&mut p);
+        assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
+    }
+
+    #[test]
+    fn the_lowest_ankle_is_read_over_its_rest_height() {
+        let p = leg();
+        let mut legs = Legs::default();
+        assert_eq!(
+            legs.lowest_ankle(&p, &Xform::IDENTITY, &[0.0; 2]),
+            f64::INFINITY
+        );
+        legs.floor_legs.push(floor_leg());
+        let end = chain_pose(&p, &[0, 1, 2]).xform(Vec3::new(0.0, -0.45, 0.0));
+        let low = legs.lowest_ankle(&p, &Xform::IDENTITY, &[0.05, 0.0]);
+        assert!((low - (end.y as f64 - 0.05)).abs() < 1e-6);
+        assert_eq!(
+            legs.lowest_ankle(&p, &Xform::IDENTITY, &[0.05]),
+            f64::INFINITY
+        );
     }
 
     fn close(a: Vec3, b: Vec3) -> bool {

@@ -159,6 +159,8 @@ fn floor_bones(skeleton: &Gd<Skeleton3D>, parents: &[i32]) -> Vec<FloorLeg> {
             end_local,
             chain_upper: gs_sim_figure::chain_to(parent, upper),
             chain_lower: gs_sim_figure::chain_to(parent, lower),
+            foot,
+            chain_foot: gs_sim_figure::chain_to(parent, parent(foot)),
         });
     }
     out
@@ -384,7 +386,8 @@ impl GSSimLegs {
     /// raised [code]args[9][/code] ([method on_floor]). Then [param turn] steps at the same rate
     /// (arm rate [code]args[10][/code]) and, on the floor and turned, the held feet are resettled and
     /// lifted again. [code]args[11][/code] 1, when given, says the body is off the floor: its legs are
-    /// drawn as posed by both limits ([method frees_air_stride]). Returns [method holding] after it all.
+    /// drawn as posed by both limits ([method frees_air_stride]). [code]args[12][/code] 1, when given, ends with
+    /// [method feet_on_legs]. Returns [method holding] after it all.
     #[func]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower(
@@ -451,10 +454,51 @@ impl GSSimLegs {
             self.on_floor(skeleton.clone(), to_figure, floor_y, a[9]);
             // The next step turns from the lifted legs, the pose drawn, not from the step's.
             if let Some(mut turn) = turn {
-                turn.bind_mut().drawn_as(skeleton);
+                turn.bind_mut().drawn_as(skeleton.clone());
             }
         }
+        if a.len() > 12 && a[12] > 0.0 {
+            self.feet_on_legs(skeleton);
+        }
         self.legs.holding()
+    }
+
+    /// `GSHumanoidLegs.feet_on_legs`. A library with it also reads [method lower]'s [code]args[12][/code].
+    #[func]
+    fn feet_on_legs(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
+        crate::calls::hit("GSSimLegs.feet_on_legs");
+        let Some(mut skeleton) = skeleton else { return };
+        self.legs_for(&skeleton);
+        let mut s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        self.legs.feet_on_legs(&mut s);
+    }
+
+    /// `GSHumanoidLegs.lowest_ankle`.
+    #[func]
+    fn lowest_ankle(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        to_figure: Transform3D,
+        floor_y: PackedFloat32Array,
+    ) -> f64 {
+        crate::calls::hit("GSSimLegs.lowest_ankle");
+        let Some(mut skeleton) = skeleton else {
+            return f64::INFINITY;
+        };
+        self.legs_for(&skeleton);
+        let s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        self.legs
+            .lowest_ankle(&s, &xf(&to_figure), floor_y.as_slice())
     }
 
     /// `GSHumanoidLegs.hold_feet`.
