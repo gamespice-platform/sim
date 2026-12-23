@@ -136,6 +136,18 @@ impl GSSimWorld {
         PackedFloat64Array::from(rows)
     }
 
+    /// Who healed on their own in the last [method turns], rows of two: `[player, health now]`. The bound state already
+    /// has it; a script health node has to be told.
+    #[func]
+    fn healed(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWorld.healed");
+        let mut rows = Vec::with_capacity(self.world.healed.len() * 2);
+        for &(slot, health) in &self.world.healed {
+            rows.extend_from_slice(&[self.id_of(slot) as f64, health]);
+        }
+        PackedFloat64Array::from(rows)
+    }
+
     /// The clocks of player [param id]: `[slot in hand, slot before it, next use, use index, slot switched to, switch
     /// ends, holstering, reloading, reload ends, burst left, charge began, charge announced, ticks held, buffer ends]`,
     /// then the turn's own `[buttons held last tick, ticks aimed, melee ready, uses so far, kind of the last, sights,

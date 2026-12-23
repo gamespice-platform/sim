@@ -7,7 +7,7 @@ use crate::shots::Combat;
 use crate::systems::Systems;
 use gs_sim_arsenal::{Bash, CLOCKS, Command, Context, Def, Event, Kind, Turn, Use, button};
 use gs_sim_math::Vec3;
-use gs_sim_players::state::{ALIVE, EYE_HEIGHT, LAST_HURT, PITCH, States};
+use gs_sim_players::state::{ALIVE, EYE_HEIGHT, HEALTH, LAST_HURT, PITCH, States};
 use gs_sim_weapon::aim::{AIRBORNE, CROUCHES, SLIDES, WALL_RUNS, aim};
 use gs_sim_weapon::bullet::{V3, Xform};
 use gs_sim_weapon::{Frame, Posture};
@@ -106,6 +106,8 @@ pub struct World {
     pub changed: Vec<usize>,
     /// Players whose sights moved in the last [`World::turns`]: the ramp or the walking speed it allows.
     pub sighted: Vec<usize>,
+    /// Who healed on their own in the last `turns`, with the health they have now.
+    pub healed: Vec<(usize, f64)>,
     players: Vec<Option<Player>>,
     order: Vec<usize>,
     turn: Turn,
@@ -141,6 +143,7 @@ impl World {
         self.scripted.clear();
         self.changed.clear();
         self.sighted.clear();
+        self.healed.clear();
         let mut order = std::mem::take(&mut self.order);
         order.clear();
         order.extend_from_slice(states.roster());
@@ -204,7 +207,10 @@ impl World {
                 &mut order.slot,
             );
         }
-        states.step_regen(slot, tick, delta);
+        let health = states.step_regen(slot, tick, delta);
+        if health > row[HEALTH] {
+            self.healed.push((slot, health));
+        }
 
         let Some(stance) = aim(cols, row[PITCH], row[EYE_HEIGHT]) else {
             return;
