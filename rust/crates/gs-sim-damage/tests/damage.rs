@@ -149,6 +149,15 @@ fn a_reflection_goes_back_unresolved() {
             && near(back.amount, 20.0)
             && back.reflected_from == 2
     );
+
+    let landed = Damage {
+        health_lost: back.amount,
+        ..back
+    };
+    assert!(
+        resolver.reflection(&sides(), &landed).is_none(),
+        "a reflected hit is not reflected again"
+    );
 }
 
 #[test]

@@ -226,12 +226,14 @@ impl Resolver {
         f64::from(godot_string_hash(&told) & 0x00FF_FFFF) / f64::from(0x0100_0000)
     }
 
-    /// What an attacker takes for hurting a team mate, once `damage` has been applied. It is not resolved again.
+    /// What an attacker takes for hurting a team mate, once `damage` has been applied. It is not resolved again,
+    /// and a reflected hit is not reflected again.
     #[must_use]
     pub fn reflection(&self, sides: &impl Sides, damage: &Damage) -> Option<Damage> {
         if self.rules.friendly_reflect <= 0.0
             || damage.refused.is_some()
             || damage.health_lost <= 0.0
+            || damage.reflected_from != 0
             || !Self::are_team_mates(sides, damage.attacker, damage.victim)
         {
             return None;
