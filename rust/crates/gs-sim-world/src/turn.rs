@@ -5,7 +5,7 @@ use crate::limit;
 use crate::player::Player;
 use crate::shots::Combat;
 use crate::systems::Systems;
-use gs_sim_arsenal::{Bash, Command, Context, Def, Event, Kind, Turn, Use, button};
+use gs_sim_arsenal::{Bash, CLOCKS, Command, Context, Def, Event, Kind, Turn, Use, button};
 use gs_sim_math::Vec3;
 use gs_sim_players::state::{ALIVE, EYE_HEIGHT, LAST_HURT, PITCH, States};
 use gs_sim_weapon::aim::{AIRBORNE, CROUCHES, SLIDES, WALL_RUNS, aim};
@@ -13,6 +13,8 @@ use gs_sim_weapon::bullet::{V3, Xform};
 use gs_sim_weapon::{Frame, Posture};
 
 /// The motor's yaw column (`GSFpsStateColumns`).
+/// Where [`gs_sim_arsenal::Arsenal::clocks`] has the ticks the trigger was held.
+const HELD_TICKS: usize = 12;
 const YAW: usize = 12;
 /// The motor's columns, `GSFpsStateColumns.STRIDE`.
 const MOTOR: usize = 32;
@@ -99,6 +101,9 @@ pub struct World {
     pub scripted: Vec<(usize, usize)>,
     /// Switches ended for a weapon the client had already fired, since the start.
     pub settled: u64,
+    /// Players whose clocks, magazine or pools moved in the last [`World::turns`]; the count of ticks a trigger was
+    /// held alone is no change.
+    pub changed: Vec<usize>,
     players: Vec<Option<Player>>,
     order: Vec<usize>,
     turn: Turn,
@@ -132,11 +137,20 @@ impl World {
         self.events.clear();
         self.stopped.clear();
         self.scripted.clear();
+        self.changed.clear();
         let mut order = std::mem::take(&mut self.order);
         order.clear();
         order.extend_from_slice(states.roster());
         for &slot in &order {
+            let before = self.player(slot).map(clocks_of);
+            let (used, told) = (self.fired.len(), self.events.len());
             self.turn(states, site, slot, tick, delta);
+            let moved = self.fired.len() != used
+                || self.events.len() != told
+                || self.player(slot).map(clocks_of) != before;
+            if moved {
+                self.changed.push(slot);
+            }
         }
         self.order = order;
     }
@@ -344,6 +358,13 @@ impl World {
 }
 
 /// `AwWeaponNet.kind_number`.
+/// The arsenal's clocks without the ticks the trigger was held, which move every tick.
+fn clocks_of(player: &Player) -> [f64; CLOCKS] {
+    let mut row = player.arsenal.clocks();
+    row[HELD_TICKS] = 0.0;
+    row
+}
+
 fn number_of(kind: Kind) -> i64 {
     match kind {
         Kind::None => 0,

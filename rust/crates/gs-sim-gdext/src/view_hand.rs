@@ -66,6 +66,7 @@ impl GSSimViewHand {
     /// The curls eased to, a finger each.
     #[func]
     fn curls(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimViewHand.curls");
         self.fingers
             .curls
             .iter()
@@ -76,6 +77,7 @@ impl GSSimViewHand {
     /// The spread eased to, degrees.
     #[func]
     fn spread(&self) -> f64 {
+        crate::calls::hit("GSSimViewHand.spread");
         self.fingers.spread
     }
 }

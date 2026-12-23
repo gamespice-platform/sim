@@ -3,6 +3,7 @@
 //! saves and migrations. Nothing here announces anything; the calls that do are the world's own.
 
 use crate::world::GSSimWorld;
+use crate::world_read as read;
 use godot::prelude::*;
 use gs_sim_arsenal::CLOCKS;
 use gs_sim_damage::Vitals;
@@ -57,6 +58,57 @@ fn vitals_from(row: &[f64]) -> Option<Vitals> {
 
 #[godot_api(secondary)]
 impl GSSimWorld {
+    /// Adds weapons (rows as [method set_weapons] takes them) behind the known ones, while players carry some: a weapon
+    /// fitted during a match is one. Returns the number of the first, -1 (and nothing added) when one was not
+    /// understood.
+    #[func]
+    fn append_weapons(&mut self, weapons: Array<VarDictionary>) -> i64 {
+        crate::calls::hit("GSSimWorld.append_weapons");
+        let first = self.world.defs.len();
+        let read: Option<Vec<_>> = weapons
+            .iter_shared()
+            .enumerate()
+            .map(|(i, w)| read::weapon(&w, first + i))
+            .collect();
+        let Some(read) = read else {
+            return -1;
+        };
+        for (name, def, handling) in read {
+            self.world.combat.resolver.weapons.push(name);
+            self.world.defs.push(def);
+            self.world.handling.push(handling);
+        }
+        first as i64
+    }
+
+    /// Replaces the numbers of weapon [param weapon] in place, for everyone who carries it: a tuning edit.
+    #[func]
+    fn replace_weapon(&mut self, weapon: i64, row: VarDictionary) -> bool {
+        crate::calls::hit("GSSimWorld.replace_weapon");
+        let Some(at) = usize::try_from(weapon)
+            .ok()
+            .filter(|w| *w < self.world.defs.len())
+        else {
+            return false;
+        };
+        let Some((name, def, handling)) = read::weapon(&row, at) else {
+            return false;
+        };
+        self.world.combat.resolver.weapons[at] = name;
+        self.world.defs[at] = def;
+        self.world.handling[at] = handling;
+        true
+    }
+
+    /// The players whose clocks, magazine or pools the last [method turns] moved: the ones a script copy is stale for.
+    /// The count of ticks a trigger was held, the spread and the sights move without being listed.
+    #[func]
+    fn changed(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimWorld.changed");
+        let ids = self.world.changed.iter().map(|s| self.id_of(*s));
+        PackedInt64Array::from(ids.collect::<Vec<i64>>())
+    }
+
     /// The clocks of player [param id]: `[slot in hand, slot before it, next use, use index, slot switched to, switch
     /// ends, holstering, reloading, reload ends, burst left, charge began, charge announced, ticks held, buffer ends]`,
     /// then the turn's own `[buttons held last tick, ticks aimed, melee ready, uses so far, kind of the last, sights,

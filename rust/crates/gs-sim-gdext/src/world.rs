@@ -115,7 +115,7 @@ impl GSSimWorld {
         self.state.as_ref()?.bind().states().slot_of(id)
     }
 
-    fn id_of(&self, slot: usize) -> i64 {
+    pub(crate) fn id_of(&self, slot: usize) -> i64 {
         let state = self.state.as_ref();
         state.map_or(-1, |s| s.bind().states().id(slot).unwrap_or(-1))
     }
@@ -201,7 +201,7 @@ fn refused_code(r: gs_sim_damage::Refused) -> u8 {
 impl GSSimWorld {
     /// The API level: callers check it and say loudly what is missing.
     #[constant]
-    const API: i64 = 4;
+    const API: i64 = 5;
     /// Values per row of [method set_orders].
     #[constant]
     const ORDER_STRIDE: i64 = 10;
@@ -278,7 +278,7 @@ impl GSSimWorld {
     }
 
     /// The weapons, in the order every other call numbers them. False, and the held ones kept, when one was not
-    /// understood (the error names it). Only while nobody carries any.
+    /// understood (the error names it). Only while nobody carries any; [method append_weapons] adds more later.
     #[func]
     fn set_weapons(&mut self, weapons: Array<VarDictionary>) -> bool {
         crate::calls::hit("GSSimWorld.set_weapons");
