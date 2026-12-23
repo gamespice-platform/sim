@@ -34,6 +34,12 @@ pub enum FieldKind {
     Flag,
     /// Two `FloatRange`s.
     Vec2Range,
+    /// Nothing on the wire: the next `bits` rows were written only if the `Uint` read `min` rows
+    /// back shares a bit with `max`, and are passed over otherwise.
+    When,
+    /// A varint count plus `min` (at most `max`, 0 for no limit), then the next `bits` rows for
+    /// each item, its values in order. A `Flag` among them is not one of the values.
+    Tuples,
 }
 
 /// One layout row.
@@ -58,15 +64,17 @@ pub enum FieldValue {
     /// Each item's `(row, value)` pairs.
     List(Vec<Vec<(usize, FieldValue)>>),
     Map(Vec<(FieldValue, FieldValue)>),
+    Tuples(Vec<Vec<FieldValue>>),
 }
 
 /// The rows of a layout; `None` for an unknown kind, a ragged length, a group that runs past the
-/// end or holds another group, or a flag whose rows run past the end or cut a group.
+/// end or holds another group, a flag whose rows run past the end or cut a group, or a `When` that
+/// tests no `Uint` outside a group.
 pub fn parse(layout: &[f64]) -> Option<Vec<Field>> {
     use FieldKind::*;
-    const KINDS: [FieldKind; 16] = [
+    const KINDS: [FieldKind; 18] = [
         Uint, Bool, Varint, Svarint, FloatRange, Float32, Vec3Range, Vec3F32, Str, Angle, Quat,
-        Optional, List, Map, Flag, Vec2Range,
+        Optional, List, Map, Flag, Vec2Range, When, Tuples,
     ];
     if !layout.len().is_multiple_of(ROW) {
         return None;
@@ -87,9 +95,20 @@ pub fn parse(layout: &[f64]) -> Option<Vec<Field>> {
             ends.pop();
         }
         let room = ends[ends.len() - 1] - (i + 1);
-        if f.kind == Flag {
+        if matches!(f.kind, Flag | When | Tuples) {
             let rows = usize::try_from(f.bits).ok()?;
             if rows > room {
+                return None;
+            }
+            if f.kind == When && !tests_a_uint(&fields, i) {
+                return None;
+            }
+            if f.kind == Tuples
+                && (rows == 0
+                    || fields[i + 1..i + 1 + rows]
+                        .iter()
+                        .any(|g| matches!(g.kind, List | Map | Optional | When | Tuples)))
+            {
                 return None;
             }
             ends.push(i + 1 + rows);
@@ -108,7 +127,7 @@ pub fn parse(layout: &[f64]) -> Option<Vec<Field>> {
         let inner = fields.get(i + 1..i + 1 + span)?;
         if inner
             .iter()
-            .any(|g| matches!(g.kind, List | Map | Optional | Flag))
+            .any(|g| matches!(g.kind, List | Map | Optional | Flag | When | Tuples))
         {
             return None;
         }
@@ -116,10 +135,19 @@ pub fn parse(layout: &[f64]) -> Option<Vec<Field>> {
     Some(fields)
 }
 
+/// Whether the row the `When` at `at` tests is a `Uint` that is no part of a group.
+fn tests_a_uint(fields: &[Field], at: usize) -> bool {
+    let back = fields[at].min as usize;
+    if back == 0 || back > at || fields[at - back].kind != FieldKind::Uint {
+        return false;
+    }
+    !(0..at - back).any(|g| g + span_of(&fields[g]) >= at - back)
+}
+
 /// How many of the rows after `f` belong to it.
 fn span_of(f: &Field) -> usize {
     match f.kind {
-        FieldKind::List => f.bits.max(0) as usize,
+        FieldKind::List | FieldKind::Tuples => f.bits.max(0) as usize,
         FieldKind::Map => 2,
         _ => 0,
     }
@@ -152,7 +180,9 @@ fn read_one(r: &mut Reader<'_>, f: &Field) -> FieldValue {
         | FieldKind::Optional
         | FieldKind::List
         | FieldKind::Map
-        | FieldKind::Flag => FieldValue::Int(r.read_bits(f.bits)),
+        | FieldKind::Flag
+        | FieldKind::When
+        | FieldKind::Tuples => FieldValue::Int(r.read_bits(f.bits)),
     }
 }
 
@@ -176,6 +206,29 @@ pub fn read(r: &mut Reader<'_>, fields: &[Field], out: &mut Vec<(usize, FieldVal
                 if !set {
                     i += f.bits as usize;
                 }
+            }
+            FieldKind::When => {
+                let tested = i - f.min as usize;
+                // A row passed over tests as zero.
+                let value = match out.iter().rev().find(|v| v.0 == tested) {
+                    Some((_, FieldValue::Int(value))) => *value,
+                    _ => 0,
+                };
+                if value & f.max as i64 == 0 {
+                    i += f.bits as usize;
+                }
+            }
+            FieldKind::Tuples => {
+                let written = r.read_varint();
+                let limit = f.max as i64;
+                let count = match written.checked_add(f.min as i64) {
+                    Some(n) if written >= 0 && (limit <= 0 || n <= limit) => n,
+                    _ => return false,
+                };
+                if r.exhausted {
+                    return false;
+                }
+                out.push((i, FieldValue::Tuples(read_tuples(r, &fields[inner], count))));
             }
             FieldKind::List | FieldKind::Map => {
                 let count = r.read_varint();
@@ -217,6 +270,27 @@ fn read_list(
     items
 }
 
+fn read_tuples(r: &mut Reader<'_>, rows: &[Field], count: i64) -> Vec<Vec<FieldValue>> {
+    let mut items = Vec::new();
+    for _ in 0..count {
+        let mut item = Vec::with_capacity(rows.len());
+        let mut k = 0;
+        while k < rows.len() {
+            if rows[k].kind != FieldKind::Flag {
+                item.push(read_one(r, &rows[k]));
+            } else if r.read_bits(1) == 0 {
+                k += rows[k].bits as usize;
+            }
+            k += 1;
+        }
+        if r.exhausted {
+            break;
+        }
+        items.push(item);
+    }
+    items
+}
+
 fn read_map(r: &mut Reader<'_>, rows: &[Field], count: i64) -> Vec<(FieldValue, FieldValue)> {
     let mut pairs = Vec::new();
     for _ in 0..count {
@@ -245,6 +319,8 @@ mod tests {
     const MAP: f64 = 13.0;
     const FLAG: f64 = 14.0;
     const VEC2: f64 = 15.0;
+    const WHEN: f64 = 16.0;
+    const TUPLES: f64 = 17.0;
 
     fn run(bytes: &[u8], layout: &[f64]) -> (bool, Vec<(usize, FieldValue)>, i64) {
         let fields = parse(layout).unwrap();
@@ -380,6 +456,103 @@ mod tests {
         assert!(parse(&[flag(1.0), flag(1.0), uint].concat()).is_none());
         assert!(parse(&[list, flag(0.0)].concat()).is_none());
         assert!(parse(&[flag(0.0), flag(1.0), uint].concat()).is_some());
+    }
+
+    #[test]
+    fn rows_behind_a_when_are_read_only_with_its_bits_set() {
+        let layout = [
+            UINT, 13.0, 0.0, 0.0, BOOL, 0.0, 0.0, 0.0, WHEN, 1.0, 2.0, 5.0, UINT, 6.0, 0.0, 0.0,
+            UINT, 3.0, 0.0, 0.0,
+        ];
+        for (buttons, sent) in [(0, false), (2, false), (1, true), (4, true), (7, true)] {
+            let mut w = Writer::new();
+            w.write_bits(buttons, 13);
+            w.write_bits(1, 1);
+            if sent {
+                w.write_bits(33, 6);
+            }
+            w.write_bits(5, 3);
+            let (ok, out, pos) = run(&w.bytes, &layout);
+            assert!(ok);
+            assert_eq!(pos, w.bit_length() as i64);
+            let rows = out.iter().map(|v| v.0).collect::<Vec<_>>();
+            assert_eq!(
+                rows,
+                if sent {
+                    vec![0, 1, 3, 4]
+                } else {
+                    vec![0, 1, 4]
+                }
+            );
+            assert_eq!(out[out.len() - 1].1, FieldValue::Int(5));
+        }
+        // The tested row passed over by a clear flag counts as zero.
+        let behind = [
+            FLAG, 1.0, 0.0, 0.0, UINT, 4.0, 0.0, 0.0, WHEN, 1.0, 1.0, 15.0, UINT, 4.0, 0.0, 0.0,
+        ];
+        assert_eq!(run(&[0], &behind).1.len(), 1);
+    }
+
+    /// A shooter's targets: id, back, span, and an ease behind a flag.
+    const TARGETS: [f64; 32] = [
+        TUPLES, 7.0, 1.0, 0.0, VARINT, 0.0, 0.0, 0.0, VARINT, 0.0, 0.0, 0.0, VARINT, 0.0, 0.0, 0.0,
+        FLAG, 3.0, 0.0, 0.0, SVARINT, 0.0, 0.0, 0.0, SVARINT, 0.0, 0.0, 0.0, SVARINT, 0.0, 0.0,
+        0.0,
+    ];
+
+    #[test]
+    fn tuples_hold_each_items_values_without_its_flags() {
+        let mut w = Writer::new();
+        w.write_varint(1);
+        for v in [7, 12, 8] {
+            w.write_varint(v);
+        }
+        w.write_bits(0, 1);
+        for v in [9, 14, 300] {
+            w.write_varint(v);
+        }
+        w.write_bits(1, 1);
+        for v in [120, -3, -387] {
+            w.write_svarint(v);
+        }
+        let ints = |v: &[i64]| v.iter().map(|n| FieldValue::Int(*n)).collect::<Vec<_>>();
+        let (ok, out, pos) = run(&w.bytes, &TARGETS);
+        assert!(ok);
+        assert_eq!(pos, w.bit_length() as i64);
+        let items = vec![ints(&[7, 12, 8]), ints(&[9, 14, 300, 120, -3, -387])];
+        assert_eq!(out, vec![(0, FieldValue::Tuples(items))]);
+        for len in 0..w.bytes.len() {
+            assert!(!run(&w.bytes[..len], &TARGETS).0, "{len}");
+        }
+        for count in [i64::MAX, i64::MAX - 1, -1, -2, 1000] {
+            let mut forged = Writer::new();
+            forged.write_varint(count);
+            assert!(!run(&forged.bytes, &TARGETS).0, "{count}");
+        }
+        let mut limited = TARGETS;
+        limited[3] = 1.0;
+        assert!(!run(&w.bytes, &limited).0);
+    }
+
+    #[test]
+    fn a_when_without_a_uint_and_tuples_holding_a_group_are_refused() {
+        let when = |rows: f64, back: f64| [WHEN, rows, back, 1.0];
+        let tuples = |rows: f64| [TUPLES, rows, 0.0, 0.0];
+        let flag = |rows: f64| [FLAG, rows, 0.0, 0.0];
+        let uint = [UINT, 4.0, 0.0, 0.0];
+        let list = [LIST, 1.0, 0.0, 0.0];
+        assert!(parse(&[uint, when(1.0, 1.0), uint].concat()).is_some());
+        assert!(parse(&[uint, when(2.0, 1.0), uint].concat()).is_none());
+        assert!(parse(&[uint, when(1.0, 0.0), uint].concat()).is_none());
+        assert!(parse(&[uint, when(1.0, 2.0), uint].concat()).is_none());
+        assert!(parse(&[flag(0.0), when(1.0, 1.0), uint].concat()).is_none());
+        assert!(parse(&[list, uint, when(1.0, 1.0), uint].concat()).is_none());
+        assert!(parse(&[tuples(0.0), uint].concat()).is_none());
+        assert!(parse(&[tuples(2.0), uint].concat()).is_none());
+        assert!(parse(&[tuples(2.0), flag(1.0), uint].concat()).is_some());
+        assert!(parse(&[tuples(1.0), flag(1.0), uint].concat()).is_none());
+        assert!(parse(&[tuples(2.0), list, uint].concat()).is_none());
+        assert!(parse(&[uint, tuples(2.0), when(0.0, 1.0), uint].concat()).is_none());
     }
 
     #[test]

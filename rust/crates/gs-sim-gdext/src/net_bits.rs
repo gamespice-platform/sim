@@ -103,5 +103,13 @@ pub(crate) fn to_variant(value: FieldValue, names: &[GString]) -> Variant {
             }
             map.to_variant()
         }
+        FieldValue::Tuples(items) => {
+            let mut list = VarArray::new();
+            for item in items {
+                let entry: VarArray = item.into_iter().map(|v| to_variant(v, names)).collect();
+                list.push(&entry.to_variant());
+            }
+            list.to_variant()
+        }
     }
 }

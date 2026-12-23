@@ -42,12 +42,18 @@ impl GSSimBulletFlight {
         self.dt = dt;
         self.rewinds = rewinds;
         self.tunings.clear();
-        self.tunings
-            .extend(tunings.as_slice().as_chunks::<3>().0.iter().map(|r| Tuning {
-                gravity: r[0],
-                drag: r[1],
-                max_range: r[2],
-            }));
+        self.tunings.extend(
+            tunings
+                .as_slice()
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|r| Tuning {
+                    gravity: r[0],
+                    drag: r[1],
+                    max_range: r[2],
+                }),
+        );
     }
 
     /// The world to cast in, as gs-combat's `GSTracePhysics` does, and each body's bounds as they stand now.
