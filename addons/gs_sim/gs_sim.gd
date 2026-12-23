@@ -99,6 +99,7 @@ const MODULES := {
 	&"course_zones": &"GSSimCourseZones",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"traps": &"GSSimTraps",
+	&"hunger": &"GSSimHunger",
 	&"movers": &"GSSimMovers",
 	&"panes": &"GSSimPaneSweep",
 	&"unlag": &"GSSimUnlagRing",

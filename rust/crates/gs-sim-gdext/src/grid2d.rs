@@ -23,6 +23,14 @@ pub struct GSSimGrid2D {
     names: Option<[StringName; 3]>,
 }
 
+impl GSSimGrid2D {
+    /// The grid itself, for a module that asks it many things in one call.
+    #[cfg(feature = "hunger")]
+    pub(crate) fn kernel(&self) -> &Grid {
+        &self.grid
+    }
+}
+
 #[godot_api]
 impl GSSimGrid2D {
     /// The script grid's `cell_size` (at least 1). Set it while empty.

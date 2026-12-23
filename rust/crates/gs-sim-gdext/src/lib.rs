@@ -119,6 +119,8 @@ mod grid2d;
 mod hazards;
 #[cfg(feature = "motor")]
 mod hulls;
+#[cfg(feature = "hunger")]
+mod hunger;
 #[cfg(feature = "net_bits")]
 mod input_batch;
 #[cfg(feature = "interest")]
