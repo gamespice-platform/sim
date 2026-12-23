@@ -8,6 +8,8 @@
 //! Read-only between loads, so worker threads may ask at once.
 
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_pvs::{Pvs, bounds_of};
 
 /// A map's PVS, loaded from `GSNetVisibility.native_dict()`.
@@ -34,8 +36,9 @@ impl GSSimPvs {
     /// one held. False, with an error and the old set kept, when a field is missing or mistyped;
     /// a set that is not ready loads and answers everything visible, as the script.
     #[func]
-    fn load(&mut self, vis: VarDictionary) -> bool {
+    fn load(&mut self, vis: AnyDictionary) -> bool {
         crate::calls::hit("GSSimPvs.load");
+        let vis = any_dict::read(vis);
         let Some(serial) = field::<i64>(&vis, "serial") else {
             godot_error!("GSSimPvs.load: no serial");
             return false;

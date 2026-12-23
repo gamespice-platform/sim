@@ -1,5 +1,6 @@
 //! `GSSimWeaponSpread.fire`: a hitscan use's cone, recoil, pellets and bloom in one call (`gs_sim_weapon::fire`).
 
+use crate::any_dict;
 use crate::weapon::{GSSimWeaponSpread, vec3};
 use godot::prelude::*;
 use gs_sim_weapon::fire::fire;
@@ -16,7 +17,7 @@ impl GSSimWeaponSpread {
     #[allow(clippy::too_many_arguments)]
     fn fire(
         &mut self,
-        mut state: VarDictionary,
+        state: AnyDictionary,
         posture: PackedFloat64Array,
         row: PackedFloat64Array,
         direction: Vector3,
@@ -34,36 +35,42 @@ impl GSSimWeaponSpread {
         if rules.is_none() && !row.is_empty() {
             return PackedFloat64Array::new();
         }
-        let mut s = self.read(&state);
-        let mut rs = self.read_recoil(&state);
-        let mut shot = Shot {
-            direction: vec3(direction),
-            entity,
-            tick: p.tick,
-            index,
-            pellet_count,
-            fixed,
-            ..Shot::default()
-        };
-        let f = fire(
-            &t,
-            &p,
-            &self.frame,
-            rules.as_ref(),
-            &mut s,
-            &mut rs,
-            &mut shot,
-            &mut self.pellets,
-        );
-        if rules.is_some() {
-            self.write_recoil(&rs, &mut state);
-        }
-        let k = &self.keys;
-        if t.bloom > 0.0 {
-            state.set(&k.bloom, s.bloom.unwrap_or(0.0));
-        }
-        state.set(&k.since, 0_i64);
-        state.set(&k.now, f.shown);
+        // Out of `self` while the edit reads the rest of it.
+        let mut scattered = std::mem::take(&mut self.pellets);
+        let f = any_dict::edit(state, |state| {
+            let mut s = self.read(state);
+            let mut rs = self.read_recoil(state);
+            let mut shot = Shot {
+                direction: vec3(direction),
+                entity,
+                tick: p.tick,
+                index,
+                pellet_count,
+                fixed,
+                ..Shot::default()
+            };
+            let f = fire(
+                &t,
+                &p,
+                &self.frame,
+                rules.as_ref(),
+                &mut s,
+                &mut rs,
+                &mut shot,
+                &mut scattered,
+            );
+            if rules.is_some() {
+                self.write_recoil(&rs, state);
+            }
+            let k = &self.keys;
+            if t.bloom > 0.0 {
+                state.set(&k.bloom, s.bloom.unwrap_or(0.0));
+            }
+            state.set(&k.since, 0_i64);
+            state.set(&k.now, f.shown);
+            f
+        });
+        self.pellets = scattered;
         for v in &self.pellets {
             pellets.push(Vector3::new(v.x, v.y, v.z));
         }

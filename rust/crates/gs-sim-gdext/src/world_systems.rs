@@ -5,6 +5,8 @@
 //! A pickup whose taking a script decides is told ([method picked], kind 1) and answered with [method claim_pickup].
 
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_math::Vec3;
 use gs_sim_weapon::flights::Bounce;
 use gs_sim_world::{
@@ -51,8 +53,9 @@ impl GSSimWorld {
     /// four values per weapon of [method set_weapons]: sticks, goes off on contact, its blast throws its owner, and the
     /// owner's share of that damage.
     #[func]
-    fn set_projectiles(&mut self, rules: VarDictionary, shells: PackedFloat64Array) -> bool {
+    fn set_projectiles(&mut self, rules: AnyDictionary, shells: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_projectiles");
+        let rules = any_dict::read(rules);
         let mut r = Read::new(&rules);
         let (gravity, damping) = (r.num("gravity"), r.num("damping"));
         let bounce = Bounce {
@@ -90,11 +93,12 @@ impl GSSimWorld {
     #[func]
     fn set_zones(
         &mut self,
-        rules: VarDictionary,
+        rules: AnyDictionary,
         hurt: PackedFloat64Array,
         supply: PackedFloat64Array,
     ) -> bool {
         crate::calls::hit("GSSimWorld.set_zones");
+        let rules = any_dict::read(rules);
         let mut r = Read::new(&rules);
         let pulse = r.num("pulse");
         let (pulse_ticks, supply_ticks) = (r.int("pulse_ticks"), r.int("supply_ticks"));
@@ -120,8 +124,9 @@ impl GSSimWorld {
     /// How a landing on somebody's head goes (`GSStompRules`): `enabled`, `damage`, `min_speed`, `head_tolerance`,
     /// `same_team`, `bounce`, `cooldown_ticks`, `damage_type`, `weapon`.
     #[func]
-    fn set_stomps(&mut self, rules: VarDictionary) -> bool {
+    fn set_stomps(&mut self, rules: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.set_stomps");
+        let rules = any_dict::read(rules);
         let mut r = Read::new(&rules);
         let read = StompRules {
             enabled: r.flag("enabled"),
@@ -145,8 +150,9 @@ impl GSSimWorld {
     /// script decides), `amount`, `at` (Vector3), `radius`, `height`, and, when they apply, `respawn_ticks` (0 = gone
     /// once taken), `expires` (tick) and `wasteful` (may be taken by someone who has no need of it).
     #[func]
-    fn add_pickup(&mut self, pickup: VarDictionary) -> bool {
+    fn add_pickup(&mut self, pickup: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.add_pickup");
+        let pickup = any_dict::read(pickup);
         let mut r = Read::new(&pickup);
         let (id, code, amount) = (r.int("id"), r.int("gives"), r.num("amount"));
         let at = r.maybe::<Vector3>("at");

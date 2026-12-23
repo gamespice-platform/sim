@@ -4,6 +4,8 @@
 //! ([method set_tuning]) and again only when they change, so a tick marshals the posture row and nothing else.
 
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_math::Vec3;
 use gs_sim_weapon::shot::{Recoil, RecoilState, Shot, offset_direction, recoil, scatter};
 use gs_sim_weapon::{
@@ -231,14 +233,16 @@ impl GSSimWeaponSpread {
     /// wall_running, tick, hurt_tick]`, or empty for a tick with no context. Returns the cone it computed (the
     /// behaviour's `_shown`), or -1 when it computed none (no context, no tuning).
     #[func]
-    fn tick(&self, mut state: VarDictionary, posture: PackedFloat64Array) -> f64 {
+    fn tick(&self, state: AnyDictionary, posture: PackedFloat64Array) -> f64 {
         crate::calls::hit("GSSimWeaponSpread.tick");
         let Some(t) = self.tuning.as_ref() else {
             return -1.0;
         };
         let p = Self::posture(&posture);
-        let mut s = self.read(&state);
-        self.run(t, p.as_ref(), &mut s, &mut state)
+        any_dict::edit(state, |state| {
+            let mut s = self.read(state);
+            self.run(t, p.as_ref(), &mut s, state)
+        })
     }
 
     /// An idle player's tick in one call: [method GSWeaponHitscan.rest_tick] when [param rest_ok] (the carrier is
@@ -246,16 +250,19 @@ impl GSSimWeaponSpread {
     /// would run with [param posture] (the `idle_posture` context as a row). Returns -2 for a rest tick (only the ticks
     /// since the last use moved; the cone was not computed), the cone for a tick, -1 with no tuning or a short row.
     #[func]
-    fn idle(&self, mut state: VarDictionary, posture: PackedFloat64Array, rest_ok: bool) -> f64 {
+    fn idle(&self, state: AnyDictionary, posture: PackedFloat64Array, rest_ok: bool) -> f64 {
         crate::calls::hit("GSSimWeaponSpread.idle");
-        self.idle_on(&mut state, posture.as_slice(), rest_ok)
+        any_dict::edit(state, |state| {
+            self.idle_on(state, posture.as_slice(), rest_ok)
+        })
     }
 
     /// `_spread_with(b, ctx, _rules())`: the cone for [param posture] over [param state], changing nothing; -1 with
     /// no tuning or a short posture row.
     #[func]
-    fn spread(&self, state: VarDictionary, posture: PackedFloat64Array) -> f64 {
+    fn spread(&self, state: AnyDictionary, posture: PackedFloat64Array) -> f64 {
         crate::calls::hit("GSSimWeaponSpread.spread");
+        let state = any_dict::read(state);
         match (self.tuning.as_ref(), Self::posture(&posture)) {
             (Some(t), Some(p)) => spread_with(t, &p, &self.frame, &self.read(&state)),
             _ => -1.0,
@@ -292,7 +299,7 @@ impl GSSimWeaponSpread {
     #[func]
     fn recoil(
         &self,
-        mut state: VarDictionary,
+        state: AnyDictionary,
         posture: PackedFloat64Array,
         row: PackedFloat64Array,
         direction: Vector3,
@@ -301,9 +308,12 @@ impl GSSimWeaponSpread {
         let (Some(r), Some(p)) = (Recoil::from_row(row.as_slice()), Self::posture(&posture)) else {
             return PackedFloat64Array::new();
         };
-        let mut s = self.read_recoil(&state);
-        let kick = recoil(&r, &p, &mut s);
-        self.write_recoil(&s, &mut state);
+        let kick = any_dict::edit(state, |state| {
+            let mut s = self.read_recoil(state);
+            let kick = recoil(&r, &p, &mut s);
+            self.write_recoil(&s, state);
+            kick
+        });
         let d = offset_direction(vec3(direction), kick.offset.0, kick.offset.1);
         PackedFloat64Array::from(
             &[
@@ -399,9 +409,9 @@ impl GSSimWeaponIdleBatch {
     /// One entry at [param at]: the twin's answer, -1 (nothing changed) when it is malformed or declines.
     fn entry(&self, entries: &VarArray, at: usize, rows: &[f64], stride: i64) -> f64 {
         let get = |i: usize| entries.get(at + i).unwrap_or_default();
-        let (Ok(spread), Ok(mut state), Ok(mut behaviour)) = (
+        let (Ok(spread), Ok(state), Ok(mut behaviour)) = (
             get(0).try_to::<Gd<GSSimWeaponSpread>>(),
-            get(1).try_to::<VarDictionary>(),
+            get(1).try_to::<AnyDictionary>(),
             get(2).try_to::<Gd<Object>>(),
         ) else {
             return -1.0;
@@ -410,7 +420,9 @@ impl GSSimWeaponIdleBatch {
             return -1.0;
         };
         let rest_ok = get(4).try_to::<bool>().unwrap_or(false) && row[9] != 0.0;
-        let shown = spread.bind().idle_on(&mut state, &row[..9], rest_ok);
+        let shown = any_dict::edit(state, |state| {
+            spread.bind().idle_on(state, &row[..9], rest_ok)
+        });
         if shown != -1.0 {
             behaviour.call(&self.took, &[shown.to_variant()]);
         }

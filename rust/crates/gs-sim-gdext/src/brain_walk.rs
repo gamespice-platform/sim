@@ -4,6 +4,8 @@
 
 use crate::brain::{GSSimBotMind, gv, v3};
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_brain::climb::Climb;
 use gs_sim_brain::num::{Vec2, Vec3};
 use gs_sim_brain::roam::{Guide, Ladder};
@@ -29,7 +31,7 @@ fn field<T: FromGodot>(d: &VarDictionary, key: &str) -> Option<T> {
 impl Guide for World {
     fn route(&mut self, from: Vec3, to: Vec3) -> (Vec<Vec3>, Vec<i32>) {
         let args = [gv(from).to_variant(), gv(to).to_variant()];
-        let answer: VarDictionary = self.route.call(&args).try_to().unwrap_or_default();
+        let answer = any_dict::element(&self.route.call(&args));
         let points: PackedVector3Array = field(&answer, "points").unwrap_or_default();
         let rides: PackedInt32Array = field(&answer, "rides").unwrap_or_default();
         let points = points.as_slice().iter().map(|&p| v3(p)).collect();
@@ -38,7 +40,7 @@ impl Guide for World {
 
     fn ladder(&mut self, ride: i32) -> Option<Ladder> {
         let answer = self.ladder.call(&[ride.to_variant()]);
-        let answer = answer.try_to::<VarDictionary>().ok()?;
+        let answer = any_dict::read(answer.try_to::<AnyDictionary>().ok()?);
         let ladder: Aabb = field(&answer, "box")?;
         Some(Ladder {
             pos: v3(ladder.position),

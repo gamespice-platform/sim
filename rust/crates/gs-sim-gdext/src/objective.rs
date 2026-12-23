@@ -109,7 +109,7 @@ fn definition(from: &Gd<Object>, ids: &[String], wrong: &mut Vec<String>) -> Def
         d.rescue_starts = v.as_slice().iter().map(|&p| vec3(p)).collect();
     }
     d.rescue_followers = texts(from, "rescue_followers", w).len();
-    if let Some(needs) = read::<VarDictionary>(from, "requires_owned", w) {
+    if let Some(needs) = read::<AnyDictionary>(from, "requires_owned", w) {
         for (team, list) in needs.iter_shared() {
             let Ok(team) = team.try_to::<i64>() else {
                 w.push("requires_owned has a key that is no team".into());

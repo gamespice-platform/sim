@@ -4,6 +4,8 @@
 
 use crate::objective::{GSSimObjectives, out3, place, vec3};
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_math::Vec3;
 use gs_sim_objective::{Field, Fields, Follower, FollowerState, People, Person, follower_state};
 
@@ -73,6 +75,14 @@ fn numbers(from: &VarDictionary, mut key: impl FnMut(&Variant) -> Option<i64>) -
         .collect()
 }
 
+impl Reader<'_> {
+    /// The script's dictionary `name`, typed or not; empty when it is none.
+    fn dictionary(&mut self, name: &'static str) -> VarDictionary {
+        let d = self.get::<AnyDictionary>(name);
+        d.map(any_dict::read).unwrap_or_default()
+    }
+}
+
 impl Fields for Reader<'_> {
     fn field(&mut self, name: &'static str, value: Field) {
         let was = match value {
@@ -98,25 +108,26 @@ impl Fields for Reader<'_> {
                 Was::Who(*v)
             }
             Field::Teams(v) => {
-                let d: VarDictionary = self.get(name).unwrap_or_default();
+                let d = self.dictionary(name);
                 *v = numbers(&d, |k| k.try_to::<i64>().ok());
                 Was::Numbers(v.clone())
             }
             Field::Credits(v) => {
-                let d: VarDictionary = self.get(name).unwrap_or_default();
+                let d = self.dictionary(name);
                 *v = numbers(&d, |k| self.host.who(&k.stringify()));
                 Was::Numbers(v.clone())
             }
             Field::Names(v) => {
-                let d: VarDictionary = self.get(name).unwrap_or_default();
+                let d = self.dictionary(name);
                 *v = d.keys_shared().map(|k| k.to_string()).collect();
                 Was::Names(v.clone())
             }
             Field::Followers(v) => {
-                let d: VarDictionary = self.get(name).unwrap_or_default();
+                let d = self.dictionary(name);
                 v.clear();
                 for id in self.follower_names {
-                    let one = d.get(id).and_then(|f| f.try_to::<VarDictionary>().ok());
+                    let one = d.get(id).and_then(|f| f.try_to::<AnyDictionary>().ok());
+                    let one = one.map(any_dict::read);
                     let read = one.and_then(|f| {
                         Some(Follower {
                             state: follower_state(f.get("state")?.try_to::<i64>().ok()?),
@@ -150,18 +161,19 @@ impl Writer<'_> {
         }
     }
 
-    /// The script's dictionary behind field `i`, emptied: it is refilled in place, as something may hold it.
-    fn emptied(&self, i: usize) -> VarDictionary {
-        let mut d = self.dictionary(i);
-        d.clear();
-        d
+    /// The script's dictionary behind field `i`, emptied and refilled in place, as something may hold it.
+    fn refill(&self, i: usize, fill: impl FnOnce(&mut VarDictionary)) {
+        if let Some(d) = self.dictionary(i) {
+            any_dict::edit(d, |d| {
+                d.clear();
+                fill(d);
+            });
+        }
     }
 
-    fn dictionary(&self, i: usize) -> VarDictionary {
+    fn dictionary(&self, i: usize) -> Option<AnyDictionary> {
         let object = self.row.object.as_ref();
-        object
-            .and_then(|o| o.get(&self.row.names[i]).try_to().ok())
-            .unwrap_or_default()
+        object.and_then(|o| o.get(&self.row.names[i]).try_to().ok())
     }
 }
 
@@ -182,31 +194,38 @@ impl Fields for Writer<'_> {
                 self.set(i, &key.to_variant());
             }
             (Field::Teams(v), Was::Numbers(w)) if v != w => {
-                let mut d = self.emptied(i);
-                for &(team, n) in v.iter() {
-                    d.set(team, n);
-                }
+                self.refill(i, |d| {
+                    for &(team, n) in v.iter() {
+                        d.set(team, n);
+                    }
+                });
             }
             (Field::Credits(v), Was::Numbers(w)) if v != w => {
-                let mut d = self.emptied(i);
-                for &(who, n) in v.iter() {
-                    d.set(&self.host.key(Some(who)), n);
-                }
+                self.refill(i, |d| {
+                    for &(who, n) in v.iter() {
+                        d.set(&self.host.key(Some(who)), n);
+                    }
+                });
             }
             (Field::Names(v), Was::Names(w)) if v != w => {
-                let mut d = self.emptied(i);
-                for name in v.iter() {
-                    d.set(name.as_str(), true);
-                }
+                self.refill(i, |d| {
+                    for name in v.iter() {
+                        d.set(name.as_str(), true);
+                    }
+                });
             }
             (Field::Followers(v), Was::Followers(w)) if v != w => {
-                let d = self.dictionary(i);
+                let Some(d) = self.dictionary(i) else {
+                    return;
+                };
                 for ((id, now), was) in self.follower_names.iter().zip(v.iter()).zip(w) {
-                    let one = d.get(id).and_then(|f| f.try_to::<VarDictionary>().ok());
-                    if let Some(mut one) = one.filter(|_| now != was) {
-                        one.set("state", now.state as i64);
-                        one.set("at", out3(now.at));
-                        one.set("leader", &self.host.key(now.leader));
+                    let one = d.get(id).and_then(|f| f.try_to::<AnyDictionary>().ok());
+                    if let Some(one) = one.filter(|_| now != was) {
+                        any_dict::edit(one, |one| {
+                            one.set("state", now.state as i64);
+                            one.set("at", out3(now.at));
+                            one.set("leader", &self.host.key(now.leader));
+                        });
                     }
                 }
             }

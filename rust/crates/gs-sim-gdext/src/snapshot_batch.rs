@@ -22,6 +22,7 @@
 //! the server's values queued for the script's reconcile (`take_predicted`). `apply_tail` applies a
 //! part's list of unchanged entities to every one held, of either kind.
 
+use crate::any_dict;
 use godot::classes::{Node3D, Object};
 use godot::prelude::*;
 use gs_sim_snapshot::net_core::read_tail;
@@ -328,8 +329,9 @@ impl GSSimSnapshotBatch {
     /// `GSSimInterpolator` holds the samples alone). Returns
     /// false, holding nothing, if anything is not as described.
     #[func]
-    fn register(&self, net_id: i64, parts: VarArray, track: Option<Gd<Object>>) -> bool {
+    fn register(&self, net_id: i64, parts: AnyArray, track: Option<Gd<Object>>) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.register");
+        let parts = any_dict::array(parts);
         self.hold(net_id, read_parts(&parts, false), track, false)
     }
 
@@ -339,8 +341,9 @@ impl GSSimSnapshotBatch {
     /// behaviours whose values are read and written directly. Applied while `set_apply_predicted`
     /// is on. Returns false, holding nothing, if anything is not as described.
     #[func]
-    fn register_predicted(&self, net_id: i64, parts: VarArray) -> bool {
+    fn register_predicted(&self, net_id: i64, parts: AnyArray) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.register_predicted");
+        let parts = any_dict::array(parts);
         self.hold(net_id, read_parts(&parts, true), None, true)
     }
 
@@ -436,10 +439,11 @@ impl GSSimSnapshotBatch {
         state: Gd<Object>,
         node: Gd<Node3D>,
         tick_prop: StringName,
-        guards: VarArray,
+        guards: AnyArray,
         timer_scale: f64,
     ) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.bind_state_mirror");
+        let guards = any_dict::array(guards);
         let entry = self.entries.borrow().get(&net_id).map(Rc::clone);
         let Some(entry) = entry else {
             return false;
@@ -467,8 +471,9 @@ impl GSSimSnapshotBatch {
     /// set, in order, when any changed. False, changing nothing, without a mirror, for a property
     /// not declared, or the second time for one mirror.
     #[func]
-    fn bind_state_copies(&self, net_id: i64, behaviour: Gd<Object>, rows: VarArray) -> bool {
+    fn bind_state_copies(&self, net_id: i64, behaviour: Gd<Object>, rows: AnyArray) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.bind_state_copies");
+        let rows = any_dict::array(rows);
         let entry = self.entries.borrow().get(&net_id).map(Rc::clone);
         entry
             .as_ref()

@@ -3,6 +3,7 @@
 use godot::prelude::*;
 
 #[cfg(feature = "arms")]
+mod any_dict;
 mod arms;
 #[cfg(feature = "audio")]
 mod audio;

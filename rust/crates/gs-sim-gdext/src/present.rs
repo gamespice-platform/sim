@@ -9,6 +9,8 @@
 //! and figure-range bits that changed.
 
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
+
+use crate::any_dict;
 use godot::prelude::*;
 use gs_sim_math::Vec3 as V3;
 use gs_sim_present::occlusion::Occlusion;
@@ -102,27 +104,29 @@ impl GSSimPresentLod {
     /// `feet[identity.net_id] = net_position`. [param feet] is written in place (same keys frame after frame, no rehash);
     /// the script's trimming of keys stays with the caller. Returns how many were written.
     #[func]
-    fn write_feet(&mut self, behaviours: VarDictionary, mut feet: VarDictionary) -> i32 {
+    fn write_feet(&mut self, behaviours: AnyDictionary, feet: AnyDictionary) -> i32 {
         crate::calls::hit("GSSimPresentLod.write_feet");
         let identity = StringName::from("identity");
         let net_id = StringName::from("net_id");
         let net_position = StringName::from("net_position");
         let predicted = StringName::from("is_predicted");
-        let mut written = 0;
-        for (_, v) in behaviours.iter_shared() {
-            let Ok(other) = v.try_to::<Gd<Object>>() else {
-                continue;
-            };
-            let Ok(mut who) = other.get(&identity).try_to::<Gd<Object>>() else {
-                continue;
-            };
-            if who.call(&predicted, &[]).booleanize() {
-                continue;
+        any_dict::edit(feet, |feet| {
+            let mut written = 0;
+            for (_, v) in any_dict::read(behaviours).iter_shared() {
+                let Ok(other) = v.try_to::<Gd<Object>>() else {
+                    continue;
+                };
+                let Ok(mut who) = other.get(&identity).try_to::<Gd<Object>>() else {
+                    continue;
+                };
+                if who.call(&predicted, &[]).booleanize() {
+                    continue;
+                }
+                feet.set(&who.get(&net_id), &other.get(&net_position));
+                written += 1;
             }
-            feet.set(&who.get(&net_id), &other.get(&net_position));
-            written += 1;
-        }
-        written
+            written
+        })
     }
 
     /// The bodies [param bodies] whose side look may have changed: the indices where `Vector2i(team, version)` differs

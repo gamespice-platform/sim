@@ -11,6 +11,8 @@
 //! `state.mass` from the world's pieces, so no piece crosses back to the script.
 
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_grid2d::{ForageRules, Grid, Rect, judge};
 
 /// A script grid's ids, cells and positions, with a worth per id, and the bot forage over them.
@@ -306,13 +308,14 @@ impl GSSimGrid2D {
         sight: f64,
         exclude: i64,
         pickups_ok: bool,
-        pieces: VarDictionary,
+        pieces: AnyDictionary,
         owner: i64,
         head_mass: f64,
         fear_ratio: f64,
         eat_ratio: f64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimGrid2D.forage_judged");
+        let pieces = any_dict::read(pieces);
         let f = self.grid.forage(
             &self.rules,
             (origin.x, origin.y),

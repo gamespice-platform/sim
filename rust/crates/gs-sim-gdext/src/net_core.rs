@@ -10,6 +10,8 @@
 //! `var_to_bytes` serialisation, so two such values are equal when their bytes are.
 
 use godot::classes::Object;
+
+use crate::any_dict;
 use godot::global::{bytes_to_var, var_to_bytes};
 use godot::prelude::*;
 use gs_sim_snapshot::net_core::{
@@ -196,12 +198,7 @@ fn floats(v: &Variant) -> Vec<f64> {
 }
 
 fn dict(v: &Variant) -> Option<VarDictionary> {
-    if let Ok(d) = v.try_to::<VarDictionary>() {
-        return Some(d);
-    }
-    v.try_to::<AnyDictionary>()
-        .ok()
-        .and_then(|d| d.try_cast_var_dictionary().ok())
+    v.try_to::<AnyDictionary>().ok().map(any_dict::read)
 }
 
 fn object(v: &Variant) -> Option<Gd<Object>> {

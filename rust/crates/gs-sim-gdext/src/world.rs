@@ -10,6 +10,8 @@
 use std::collections::HashMap;
 
 use godot::obj::GdRef;
+
+use crate::any_dict;
 use godot::prelude::*;
 use gs_sim_arsenal::{Arsenal, Dropped, Event, Mode, Use};
 use gs_sim_damage::{Damage, Group, GroupScales, Immunity};
@@ -244,12 +246,12 @@ impl GSSimWorld {
     /// The weapons, in the order every other call numbers them. False, and the held ones kept, when one was not
     /// understood (the error names it). Only while nobody carries any; [method append_weapons] adds more later.
     #[func]
-    fn set_weapons(&mut self, weapons: Array<VarDictionary>) -> bool {
+    fn set_weapons(&mut self, weapons: AnyArray) -> bool {
         crate::calls::hit("GSSimWorld.set_weapons");
         let read: Option<Vec<_>> = weapons
             .iter_shared()
             .enumerate()
-            .map(|(i, w)| read::weapon(&w, i))
+            .map(|(i, w)| read::weapon(&any_dict::element(&w), i))
             .collect();
         let Some(read) = read else {
             return false;
@@ -281,8 +283,9 @@ impl GSSimWorld {
 
     /// How a player's turn goes (`world_read::turn_rules`).
     #[func]
-    fn set_turn_rules(&mut self, rules: VarDictionary) -> bool {
+    fn set_turn_rules(&mut self, rules: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.set_turn_rules");
+        let rules = any_dict::read(rules);
         read::turn_rules(&rules)
             .map(|r| self.world.rules = r)
             .is_some()
@@ -291,8 +294,9 @@ impl GSSimWorld {
     /// How damage is settled: `world_read::damage_rules`, with `plain_type`, `damage_scale`, `lag_compensation` and
     /// `max_rewind` (ticks).
     #[func]
-    fn set_damage_rules(&mut self, rules: VarDictionary) -> bool {
+    fn set_damage_rules(&mut self, rules: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.set_damage_rules");
+        let rules = any_dict::read(rules);
         let mut r = read::Read::new(&rules);
         let held = read::damage_rules(&mut r);
         let plain = named(r.num("plain_type"));
@@ -314,16 +318,12 @@ impl GSSimWorld {
     /// The damage types, in the order every other call numbers them, and the scale per hit group (by group number, a
     /// negative one keeps the standard scale).
     #[func]
-    fn set_damage_types(
-        &mut self,
-        types: Array<VarDictionary>,
-        groups: PackedFloat64Array,
-    ) -> bool {
+    fn set_damage_types(&mut self, types: AnyArray, groups: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_damage_types");
         let read: Option<Vec<_>> = types
             .iter_shared()
             .enumerate()
-            .map(|(i, t)| read::damage_type(&t, i))
+            .map(|(i, t)| read::damage_type(&any_dict::element(&t), i))
             .collect();
         let Some(read) = read else {
             return false;
@@ -400,8 +400,9 @@ impl GSSimWorld {
     /// Player [param id] carries weapons from now on, under [param rules] (`world_read::arsenal_rules`), none yet.
     /// False when the player is not in the bound state or a rule was not understood.
     #[func]
-    fn add_player(&mut self, id: i64, rules: VarDictionary) -> bool {
+    fn add_player(&mut self, id: i64, rules: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.add_player");
+        let rules = any_dict::read(rules);
         let (Some(slot), Some(rules)) = (self.slot_of(id), read::arsenal_rules(&rules)) else {
             return false;
         };
@@ -432,10 +433,11 @@ impl GSSimWorld {
         &mut self,
         id: i64,
         rig: i64,
-        guard: VarDictionary,
+        guard: AnyDictionary,
         immune: PackedInt64Array,
     ) -> bool {
         crate::calls::hit("GSSimWorld.set_target");
+        let guard = any_dict::read(guard);
         let (Some(slot), Some(guard)) = (self.slot_of(id), read::vitals(&guard)) else {
             return false;
         };

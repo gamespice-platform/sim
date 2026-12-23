@@ -5,6 +5,8 @@
 use crate::player_state::GSSimPlayerState;
 use crate::weapon::GSSimWeaponSpread;
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_players::state::LAST_HURT;
 use gs_sim_players::table::{COL_CROUCH, COL_MODE, COL_VELOCITY};
 use gs_sim_players::{POSTURE, PostIn, idle_row};
@@ -32,11 +34,12 @@ impl GSSimPlayerState {
         &mut self,
         slot: i64,
         twin: Gd<GSSimWeaponSpread>,
-        state: VarDictionary,
+        state: AnyDictionary,
         rest_ok: bool,
         rate: i64,
     ) -> i64 {
         crate::calls::hit("GSSimPlayerState.lend_spread");
+        let state = any_dict::read(state);
         let (Some(slot), Some((tuning, frame, state))) =
             (self.held(slot), twin.bind().lendable(&state))
         else {
@@ -87,7 +90,7 @@ impl GSSimPlayerState {
         slot: i64,
         serial: i64,
         twin: Gd<GSSimWeaponSpread>,
-        mut state: VarDictionary,
+        state: AnyDictionary,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimPlayerState.take_spread");
         let loan = usize::try_from(slot)
@@ -96,7 +99,7 @@ impl GSSimPlayerState {
         let Some(loan) = loan else {
             return PackedFloat64Array::new();
         };
-        twin.bind().write_all(&loan.state, &mut state);
+        any_dict::edit(state, |state| twin.bind().write_all(&loan.state, state));
         PackedFloat64Array::from(&[
             loan.shown.unwrap_or(-1.0),
             if loan.rested { 1.0 } else { 0.0 },

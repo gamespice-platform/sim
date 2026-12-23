@@ -5,6 +5,8 @@
 use crate::world::GSSimWorld;
 use crate::world_read as read;
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_arsenal::CLOCKS;
 use gs_sim_damage::Vitals;
 use gs_sim_world::Extras;
@@ -62,13 +64,13 @@ impl GSSimWorld {
     /// fitted during a match is one. Returns the number of the first, -1 (and nothing added) when one was not
     /// understood.
     #[func]
-    fn append_weapons(&mut self, weapons: Array<VarDictionary>) -> i64 {
+    fn append_weapons(&mut self, weapons: AnyArray) -> i64 {
         crate::calls::hit("GSSimWorld.append_weapons");
         let first = self.world.defs.len();
         let read: Option<Vec<_>> = weapons
             .iter_shared()
             .enumerate()
-            .map(|(i, w)| read::weapon(&w, first + i))
+            .map(|(i, w)| read::weapon(&any_dict::element(&w), first + i))
             .collect();
         let Some(read) = read else {
             return -1;
@@ -83,8 +85,9 @@ impl GSSimWorld {
 
     /// Replaces the numbers of weapon [param weapon] in place, for everyone who carries it: a tuning edit.
     #[func]
-    fn replace_weapon(&mut self, weapon: i64, row: VarDictionary) -> bool {
+    fn replace_weapon(&mut self, weapon: i64, row: AnyDictionary) -> bool {
         crate::calls::hit("GSSimWorld.replace_weapon");
+        let row = any_dict::read(row);
         let Some(at) = usize::try_from(weapon)
             .ok()
             .filter(|w| *w < self.world.defs.len())

@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_interp::{Config, Counts, Cut, Interp, Other, Value, Values};
 
 /// A value the crate leaves opaque. A quaternion slerps and a colour lerps in the engine itself,
@@ -400,8 +402,9 @@ fn plan_fits(plan: &Plan, behaviours: &[Gd<Object>]) -> bool {
 impl GSSimInterpolator {
     /// `GSNetInterpolator.push`'s track half: a snapshot's values for an entity.
     #[func]
-    fn push(&mut self, net_id: i64, tick: i64, values: VarDictionary) {
+    fn push(&mut self, net_id: i64, tick: i64, values: AnyDictionary) {
         crate::calls::hit("GSSimInterpolator.push");
+        let values = any_dict::read(values);
         self.push_values(net_id, tick, &values);
     }
 
@@ -780,10 +783,11 @@ impl GSSimInterpolator {
         behaviour: Gd<Object>,
         node: Gd<Node3D>,
         chain: PackedStringArray,
-        pairs: VarDictionary,
+        pairs: AnyDictionary,
         position: StringName,
     ) {
         crate::calls::hit("GSSimInterpolator.bind_mirror");
+        let pairs = any_dict::read(pairs);
         let mut list = Vec::with_capacity(pairs.len());
         for (k, v) in pairs.iter_shared() {
             let net = k.to::<StringName>();

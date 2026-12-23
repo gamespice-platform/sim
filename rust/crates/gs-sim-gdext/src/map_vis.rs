@@ -3,6 +3,8 @@
 //! asks `look` once the camera has moved a step and applies only the items `resolve` lists.
 
 use godot::prelude::*;
+
+use crate::any_dict;
 use gs_sim_pvs::map::{Box3, Light, Look, MapData, MapVis, Shadows};
 
 /// The drawn set of one converted map.
@@ -54,8 +56,9 @@ fn map_data(d: &VarDictionary) -> Option<MapData> {
 impl GSSimMapVis {
     /// Copies the map's arrays; false when one is missing or names something past another's end.
     #[func]
-    fn load_map(&mut self, map: VarDictionary) -> bool {
+    fn load_map(&mut self, map: AnyDictionary) -> bool {
         crate::calls::hit("GSSimMapVis.load_map");
+        let map = any_dict::read(map);
         map_data(&map).is_some_and(|data| self.vis.load(data))
     }
 

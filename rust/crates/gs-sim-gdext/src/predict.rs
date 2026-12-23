@@ -6,6 +6,8 @@
 //! `_net_write_property`, and `GSNetVar.matches` for a type without a rule here. No borrow is held over a callback.
 
 use godot::classes::{Object, Time};
+
+use crate::any_dict;
 use godot::prelude::*;
 use gs_sim_predict::{Inputs, Predictor, Reason, Rule, Seen, Tuning};
 use std::cell::{Cell, RefCell};
@@ -507,12 +509,13 @@ impl GSSimPredictor {
         version: i64,
         count: i64,
         server_tick: i64,
-        values: VarDictionary,
+        values: AnyDictionary,
         current_tick: i64,
         delta: f64,
         fixed_now_ms: i64,
     ) -> i64 {
         crate::calls::hit("GSSimPredictor.reconcile");
+        let values = any_dict::read(values);
         let Some(entity) = self.entity(net_id, &identity, version, count) else {
             return UNBOUND;
         };
