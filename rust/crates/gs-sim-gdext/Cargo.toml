@@ -54,6 +54,7 @@ gs-sim-zones = { path = "../gs-sim-zones", optional = true }
 gs-sim-movers = { path = "../gs-sim-movers", optional = true }
 gs-sim-hunger = { path = "../gs-sim-hunger", optional = true }
 gs-sim-motor2d = { path = "../gs-sim-motor2d", optional = true }
+gs-sim-disasters = { path = "../gs-sim-disasters", optional = true }
 gs-sim-playlot = { path = "../gs-sim-playlot", optional = true }
 gs-sim-buses = { path = "../gs-sim-buses", optional = true }
 gs-sim-vehicle = { path = "../gs-sim-vehicle", optional = true }
@@ -80,7 +81,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_steer", "volumes", "course", "traps", "hunger", "motor2d", "playlot", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_steer", "volumes", "course", "traps", "hunger", "motor2d", "disasters", "playlot", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -133,6 +134,7 @@ zones = ["dep:gs-sim-zones"]
 movers = ["dep:gs-sim-movers", "dep:gs-sim-math"]
 hunger = ["dep:gs-sim-hunger", "grid2d"]
 motor2d = ["dep:gs-sim-motor2d", "dep:gs-sim-hunger"]
+disasters = ["dep:gs-sim-disasters", "dep:gs-sim-math"]
 playlot = ["dep:gs-sim-playlot"]
 buses = ["dep:gs-sim-buses"]
 vehicle = ["dep:gs-sim-vehicle", "dep:gs-sim-math"]

@@ -103,6 +103,7 @@ const MODULES := {
 	&"traps": &"GSSimTraps",
 	&"hunger": &"GSSimHunger",
 	&"motor2d": &"GSSimMotor2D",
+	&"disasters": &"GSSimDisasters",
 	&"playlot": &"GSSimPlaylot",
 	&"buses": &"GSSimBuses",
 	&"vehicles": &"GSSimVehicles",

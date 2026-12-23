@@ -75,6 +75,8 @@ mod deadlines;
 mod decks;
 #[cfg(feature = "npc_ai_senses")]
 mod director_stress;
+#[cfg(feature = "disasters")]
+mod disasters;
 #[cfg(feature = "doors")]
 mod doors;
 #[cfg(feature = "doubt")]

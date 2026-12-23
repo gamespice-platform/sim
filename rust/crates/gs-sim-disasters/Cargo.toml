@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-disasters"
+description = "What a storm, a funnel, a quake or a lightning blast gives a body or a person at a point."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
