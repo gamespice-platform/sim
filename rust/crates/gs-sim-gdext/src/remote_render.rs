@@ -17,12 +17,16 @@ use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot, RestGate};
 use gs_sim_present::nametag::{TagLook, Verdict, distance, judge};
 use gs_sim_present::pose::{basis_equal_approx, pose_basis};
 use gs_sim_present::render::{
-    AnimIn, HeldGate, HeldIn, HeldSlot, Rows, anim_one, tag_basis, zero_approx,
+    AnimIn, HeldGate, HeldIn, HeldSlot, Rows, Stride, anim_one, stride_velocity, tag_basis,
+    zero_approx,
 };
 
 /// Values per row of [method GSSimRemoteRender.anim]'s input and output.
 const ANIM_IN: usize = 14;
 const ANIM_OUT: usize = 7;
+/// Values [method GSSimRemoteRender.stride_anim] adds to those rows.
+const STRIDE_IN: usize = 5;
+const STRIDE_OUT: usize = 4;
 /// Values per row of [method GSSimRemoteRender.gate]'s input, and in its rules.
 const GATE_IN: usize = 12;
 const GATE_RULES: usize = 5;
@@ -86,6 +90,33 @@ pub struct GSSimRemoteRender {
     gate_inputs: Vec<GateIn>,
     rest: RestGate,
     due: Vec<i64>,
+}
+
+/// One body's seven motion numbers from its row [param r], moving at [param velocity].
+fn anim_row(r: &[f64], velocity: [f32; 3], wrap: i64) -> [f64; ANIM_OUT] {
+    let f = |k: usize| r[k] as f32;
+    let o = anim_one(
+        &AnimIn {
+            velocity,
+            position: [f(3), f(4), f(5)],
+            wall_normal: [f(6), f(7), f(8)],
+            radius: r[9],
+            pitch: r[10],
+            previous_seq: r[11] as i64,
+            seq: r[12] as i64,
+            melee: r[13] != 0.0,
+        },
+        wrap,
+    );
+    [
+        f64::from(o.speed),
+        o.aim,
+        f64::from(o.wall[0]),
+        f64::from(o.wall[1]),
+        f64::from(o.wall[2]),
+        f64::from(o.wall[3]),
+        f64::from(u8::from(o.swing)),
+    ]
 }
 
 /// Places [param tag] at [param p] for the view (eye, screen basis), kept in [param tags]; the code [method GSSimRemoteRender.place_tags] answers.
@@ -556,29 +587,44 @@ impl GSSimRemoteRender {
         }
         let mut out = Vec::with_capacity(rows.len() / ANIM_IN * ANIM_OUT);
         for r in rows.as_chunks::<ANIM_IN>().0 {
-            let f = |k: usize| r[k] as f32;
-            let o = anim_one(
-                &AnimIn {
-                    velocity: [f(0), f(1), f(2)],
-                    position: [f(3), f(4), f(5)],
-                    wall_normal: [f(6), f(7), f(8)],
-                    radius: r[9],
-                    pitch: r[10],
-                    previous_seq: r[11] as i64,
-                    seq: r[12] as i64,
-                    melee: r[13] != 0.0,
-                },
-                wrap,
+            let velocity = [r[0] as f32, r[1] as f32, r[2] as f32];
+            out.extend_from_slice(&anim_row(r, velocity, wrap));
+        }
+        PackedFloat64Array::from(out.as_slice())
+    }
+
+    /// [method anim] with `_stride_velocity` before it: [param rows] holds nineteen per body, [method anim]'s fourteen
+    /// (the velocity as drawn), then the stride's last ground x and z, its state (1 has a last ground, 0 has none,
+    /// -1 the velocity is cut already), its scale and the seconds since. Returns eleven per body: [method anim]'s
+    /// seven, the stride velocity x y z and the new scale.
+    #[func]
+    fn stride_anim(&self, rows: PackedFloat64Array, wrap: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.stride_anim");
+        const IN: usize = ANIM_IN + STRIDE_IN;
+        let rows = rows.as_slice();
+        if !rows.len().is_multiple_of(IN) {
+            godot_error!(
+                "GSSimRemoteRender.stride_anim: {} values, not rows of {}",
+                rows.len(),
+                IN
             );
-            out.extend_from_slice(&[
-                f64::from(o.speed),
-                o.aim,
-                f64::from(o.wall[0]),
-                f64::from(o.wall[1]),
-                f64::from(o.wall[2]),
-                f64::from(o.wall[3]),
-                f64::from(u8::from(o.swing)),
-            ]);
+            return PackedFloat64Array::new();
+        }
+        let mut out = Vec::with_capacity(rows.len() / IN * (ANIM_OUT + STRIDE_OUT));
+        for r in rows.as_chunks::<IN>().0 {
+            let s = &r[ANIM_IN..];
+            let mut velocity = [r[0] as f32, r[1] as f32, r[2] as f32];
+            let mut stride = Stride {
+                from: (s[2] > 0.0).then_some([s[0] as f32, s[1] as f32]),
+                scale: s[3],
+            };
+            if s[2] >= 0.0 {
+                let at = [r[3] as f32, r[5] as f32];
+                velocity = stride_velocity(&mut stride, velocity, at, s[4]);
+            }
+            out.extend_from_slice(&anim_row(r, velocity, wrap));
+            out.extend(velocity.map(f64::from));
+            out.push(stride.scale);
         }
         PackedFloat64Array::from(out.as_slice())
     }

@@ -213,9 +213,82 @@ pub fn anim_one(i: &AnimIn, wrap: i64) -> AnimOut {
     }
 }
 
+/// The ground speed below which a stride is not cut, in m/s (`FcPlayerFigure.STRIDE_MIN_SPEED`).
+pub const STRIDE_MIN_SPEED: f64 = 0.3;
+/// How fast the stride's scale falls to a blocked body's covered ground, per second (`STRIDE_EASE_HZ`).
+pub const STRIDE_EASE_HZ: f64 = 10.0;
+
+/// What a body's stride carries from frame to frame, as the script keeps it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stride {
+    /// Where the body was drawn when its clip last stepped (x, z); `None` before its first step.
+    pub from: Option<[f32; 2]>,
+    pub scale: f64,
+}
+
+/// `FcPlayerFigure._stride_velocity`: [param velocity] with its ground part cut to the ground the body, now at
+/// [param at] (x, z), covered in [param delta] seconds. Steps [param stride].
+pub fn stride_velocity(
+    stride: &mut Stride,
+    velocity: [f32; 3],
+    at: [f32; 2],
+    delta: f64,
+) -> [f32; 3] {
+    let length = |x: f32, z: f32| f64::from((x * x + z * z).sqrt());
+    let speed = length(velocity[0], velocity[2]);
+    let target = match stride.from {
+        Some(from) if delta > 0.0 && speed > STRIDE_MIN_SPEED => {
+            (length(at[0] - from[0], at[1] - from[1]) / (delta * speed)).clamp(0.0, 1.0)
+        }
+        _ => 1.0,
+    };
+    stride.from = Some(at);
+    stride.scale = if target < stride.scale {
+        stride.scale + (target - stride.scale) * (1.0 - (-STRIDE_EASE_HZ * delta).exp())
+    } else {
+        target
+    };
+    let kept = speed * stride.scale >= STRIDE_MIN_SPEED || speed <= STRIDE_MIN_SPEED;
+    let cut = if kept { stride.scale } else { 0.0 };
+    [
+        (f64::from(velocity[0]) * cut) as f32,
+        velocity[1],
+        (f64::from(velocity[2]) * cut) as f32,
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stride_is_cut_to_the_ground_covered() {
+        let mut s = Stride {
+            from: None,
+            scale: 1.0,
+        };
+        let v = [3.0, -1.0, 4.0];
+        // A first step has no ground to measure.
+        assert_eq!(stride_velocity(&mut s, v, [0.0, 0.0], 0.1), v);
+        // Blocked: the scale eases down, the fall speed is left alone.
+        let blocked = stride_velocity(&mut s, v, [0.0, 0.0], 0.1);
+        assert!((s.scale - (-1.0f64).exp()).abs() < 1e-12);
+        assert!(blocked[0] < 1.2 && blocked[0] > 1.0 && blocked[1] == -1.0);
+        for _ in 0..10 {
+            stride_velocity(&mut s, v, [0.0, 0.0], 0.1);
+        }
+        // Under the floor speed the body stands.
+        assert_eq!(
+            stride_velocity(&mut s, v, [0.0, 0.0], 0.1),
+            [0.0, -1.0, 0.0]
+        );
+        // Free again: the scale rises at once.
+        assert_eq!(stride_velocity(&mut s, v, [3.0, 4.0], 0.1), v);
+        assert_eq!(s.scale, 1.0);
+        // A drift under the floor speed is never cut.
+        let drift = [0.1, 0.0, 0.1];
+        assert_eq!(stride_velocity(&mut s, drift, [3.0, 4.0], 0.1), drift);
+    }
 
     #[test]
     fn uses_between_wraps() {
