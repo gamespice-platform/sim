@@ -1,11 +1,20 @@
 //! Exact zone and brush-volume questions a tick asks for every player: which event a point is in
-//! ([`CourseZones`]), and which boxes a hull touches or a pair of feet stands on ([`HullVolumes`]).
+//! ([`CourseZones`]), which boxes a hull touches or a pair of feet stands on ([`HullVolumes`]) and
+//! what they do to a rider ([`Rider`]), how a bot's ride goes ([`Ride`]), how far along a course's
+//! line a point is ([`GuideLine`]).
 //! Unlike `gs-sim-volumes`, a conservative prefilter, these are the rule itself, so they hold the
 //! script's arithmetic to the bit: engine vectors are f32, script numbers and vector components
 //! read by a script are f64.
 
+mod guide;
+mod rider;
+mod rides;
 #[cfg(test)]
 mod tests;
+
+pub use guide::GuideLine;
+pub use rider::*;
+pub use rides::{Ride, RideRules};
 
 /// Nothing: the point is on the course.
 pub const EVENT_NONE: u8 = 0;
@@ -96,6 +105,7 @@ impl Hull {
 pub struct Volume {
     pub bounds: Hull,
     pub stand: bool,
+    pub effect: Effect,
 }
 
 /// How many kinds of volume a map can hold: one bit each in [`HullVolumes::touches`].
@@ -131,6 +141,11 @@ impl HullVolumes {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+
+    /// The volumes of `kind`, in the order they were added.
+    pub fn of(&self, kind: usize) -> &[Volume] {
+        self.kinds.get(kind).map_or(&[], Vec::as_slice)
     }
 
     fn on(&self, v: &Volume, hull: &Hull, feet: [f32; 3], reach: f64) -> bool {

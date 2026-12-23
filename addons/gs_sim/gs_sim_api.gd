@@ -21,5 +21,6 @@ extends RefCounted
 # 15: GSSimCrowdStep.knot, victim and around.
 # 16: GSSimBusRoads, GSSimBusStreets, GSSimBusLookout.
 # 17: GSSimCopter.
-const LEVEL := 17
+# 18: GSSimHullVolumes.add_effect, GSSimHullRider, GSSimRideBook, GSSimGuideLine, GSSimZoneIndex.
+const LEVEL := 18
 const OLDEST := 1

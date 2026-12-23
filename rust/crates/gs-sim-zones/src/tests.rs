@@ -85,13 +85,22 @@ fn volumes_answer_by_kind_and_in_order() {
         (2, UNIT, true),
         (2, UNIT, false),
     ] {
-        assert!(v.add(kind, Volume { bounds, stand }));
+        let effect = Effect::default();
+        assert!(v.add(
+            kind,
+            Volume {
+                bounds,
+                stand,
+                effect
+            }
+        ));
     }
     assert!(!v.add(
         KINDS,
         Volume {
             bounds: UNIT,
-            stand: false
+            stand: false,
+            effect: Effect::default()
         }
     ));
     assert_eq!(v.len(), 5);
@@ -107,4 +116,153 @@ fn volumes_answer_by_kind_and_in_order() {
     v.clear();
     assert!(v.is_empty());
     assert_eq!(v.touches(&body, far, 0.4), 0);
+}
+
+fn with(effect: Effect) -> Volume {
+    Volume {
+        bounds: UNIT,
+        stand: false,
+        effect,
+    }
+}
+
+fn body(at: [f32; 3], grounded: bool) -> Body {
+    Body {
+        hull: hull(at),
+        feet: at,
+        radius: 0.4,
+        block_reach: 0.36,
+        grounded,
+    }
+}
+
+const RULES: Rules = Rules {
+    lethal: 100.0,
+    gravity: 20.0,
+    delta: 0.5,
+};
+
+const OUT: [f32; 3] = [9.0; 3];
+
+#[test]
+fn a_held_push_becomes_the_riders_own_on_leaving() {
+    let mut v = HullVolumes::default();
+    let push = [3.0, 0.0, 0.0];
+    v.add(
+        PUSH,
+        with(Effect {
+            push,
+            ..Default::default()
+        }),
+    );
+    let mut r = Rider::default();
+    assert_eq!(r.step(&v, &body(OUT, true), 1, &RULES), 0);
+    assert_eq!(r.step(&v, &body([0.0; 3], true), 2, &RULES), PUSHED);
+    assert_eq!((r.base, r.carry), (push, [0.0; 3]));
+    assert_eq!(r.step(&v, &body(OUT, true), 3, &RULES), PUSHED);
+    assert_eq!((r.base, r.carry), ([0.0; 3], push));
+    // The same tick replayed reads the same last tick.
+    assert_eq!(r.step(&v, &body(OUT, true), 3, &RULES), PUSHED);
+    assert_eq!(r.step(&v, &body(OUT, true), 4, &RULES), 0);
+}
+
+#[test]
+fn once_pushes_act_on_entering_and_leave_ones_on_leaving() {
+    let mut v = HullVolumes::default();
+    for (x, leave) in [(1.0, false), (2.0, true)] {
+        v.add(
+            PUSH,
+            with(Effect {
+                push: [x, 1.0, 0.0],
+                once: true,
+                leave,
+                ..Default::default()
+            }),
+        );
+    }
+    let mut r = Rider::default();
+    assert_eq!(r.step(&v, &body([0.0; 3], true), 1, &RULES), PUSHED);
+    assert_eq!(r.impulses, vec![[1.0, 1.0, 0.0]]);
+    assert_eq!(r.step(&v, &body([0.0; 3], true), 2, &RULES), 0);
+    assert_eq!(r.step(&v, &body(OUT, true), 3, &RULES), PUSHED);
+    assert_eq!(r.impulses, vec![[2.0, 1.0, 0.0]]);
+}
+
+#[test]
+fn a_block_sinks_after_its_delay_and_only_under_a_grounded_rider() {
+    let mut v = HullVolumes::default();
+    v.add(
+        BLOCK,
+        with(Effect {
+            amount: 1.0,
+            ..Default::default()
+        }),
+    );
+    let mut r = Rider::default();
+    let at = [0.0; 3];
+    assert_eq!(r.step(&v, &body(at, true), 1, &RULES), 0);
+    assert_eq!(r.step(&v, &body(at, false), 2, &RULES), 0);
+    assert_eq!(r.step(&v, &body(at, true), 3, &RULES), 0);
+    assert_eq!(r.step(&v, &body(at, true), 4, &RULES), SANK);
+    assert_eq!(r.last, 0);
+}
+
+#[test]
+fn gravity_belts_and_hurt_are_told_apart() {
+    let mut v = HullVolumes::default();
+    let amount = |amount| {
+        with(Effect {
+            amount,
+            ..Default::default()
+        })
+    };
+    v.add(GRAVITY, amount(0.25));
+    v.add(CONVEYOR, amount(0.0));
+    let mut r = Rider::default();
+    let at = [0.0; 3];
+    assert_eq!(r.step(&v, &body(at, false), 1, &RULES), FALLS);
+    assert_eq!(r.fall, 0.75 * 20.0 * 0.5);
+    assert_eq!(r.step(&v, &body(at, true), 2, &RULES), CARRIED);
+    v.add(HURT, amount(99.0));
+    v.add(HURT, amount(100.0));
+    assert_eq!(r.step(&v, &body(at, true), 3, &RULES), CARRIED | HURTS);
+    assert_eq!(r.last, 1);
+}
+
+#[test]
+fn a_ride_ends_at_the_goal_the_limit_or_when_it_settles() {
+    let rules = RideRules {
+        limit: 10,
+        settle_ticks: 3,
+        settle_radius: 1.5,
+        tick_rate: 2,
+        ..Default::default()
+    };
+    let mut r = Ride::default();
+    assert!(!r.judge([0.0; 3], EVENT_NONE, &rules));
+    for _ in 0..3 {
+        r.drove([3.0, 4.0, 0.0], 7, &rules);
+    }
+    assert_eq!((r.ticks, r.far, r.worst_usec, r.usec), (3, 5.0, 7, 21));
+    assert!(r.judge([1.0, 0.0, 0.0], EVENT_NONE, &rules));
+    assert_eq!(r.stuck, 1);
+    assert!(!r.judge([9.0, 0.0, 0.0], EVENT_NONE, &rules));
+    assert!(r.judge([9.0, 0.0, 0.0], EVENT_GOAL, &rules));
+    assert_eq!((r.arrived, r.best), (1, 1.5));
+    assert!(r.judge([0.0; 3], EVENT_BELOW, &rules));
+    r.ticks = 10;
+    assert!(r.judge([50.0; 3], EVENT_NONE, &rules));
+    assert_eq!((r.fell, r.stuck), (1, 2));
+}
+
+#[test]
+fn a_guide_line_measures_the_floor_plan() {
+    let line = GuideLine {
+        points: vec![[0.0, 10.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.0, 10.0]],
+    };
+    assert_eq!(line.progress([5.0, -90.0, 1.0]), 5.0);
+    assert_eq!(line.height([5.0, -90.0, 1.0]), 5.0);
+    assert_eq!(line.progress([12.0, 0.0, 4.0]), 14.0);
+    assert_eq!(line.progress([-3.0, 0.0, 0.0]), 0.0);
+    assert_eq!(GuideLine::default().height([0.0, 2.0, 0.0]), 2.0);
 }
