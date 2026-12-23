@@ -353,6 +353,8 @@ mod roster_tick;
 #[cfg(feature = "motor")]
 mod roster_tick_end;
 #[cfg(feature = "motor")]
+mod roster_turn;
+#[cfg(feature = "motor")]
 mod roster_walk;
 #[cfg(feature = "route")]
 mod route;

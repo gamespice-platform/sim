@@ -1,0 +1,441 @@
+//! `GSSimRosterTurn`: the rest of a moving or fighting player's tick after its controller, when `GSSimWorld` takes its weapon
+//! turn. Fatal Contact's `_finish_batched_player` with `tick_post_head` and `_order_turn` is the specification; a row that is
+//! settled, quiet, near a volume, fallen out or not answered by the post-head pass goes back to them untouched.
+
+use crate::hulls::GSSimHullWorld;
+use crate::roster_tick::{field, is, put};
+use godot::builtin::AnyArray;
+use godot::prelude::*;
+use std::collections::HashMap;
+
+/// Bits of `gates`: hulls are fitted by the hull grid, the map has mechanics, those act on their own, the players' rows
+/// keep the regeneration, and a body already on its feet is not written.
+const HULLS: i64 = 1;
+const MECHANICS: i64 = 2;
+const ACTS: i64 = 4;
+const VITALS: i64 = 8;
+const LEAN: i64 = 16;
+/// Bits of the answer: the turn is taken, and it may have moved someone (`_post_moved`).
+const TAKEN: i64 = 1;
+const STIRRED: i64 = 2;
+/// Bits of the same answer: the player's protection was let go.
+const UNPROTECTED: i64 = 4;
+/// Floats per row of the post-head pass.
+const HEAD: usize = 6;
+
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        /// The script names read and written here, made once.
+        struct Names { $($n: StringName),* }
+        impl Names {
+            fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
+        }
+    };
+}
+
+names! {
+    // A player.
+    controller, state_row, _command, health, hitboxes, _combat, player_id, rust_turn, aiming, protected_view, _render,
+    _settled_tick, _quiet_tick, _head_tick, _head_row, _head_out, _volumes_clear_tick, _tick_start, _post_moved, _fit_k,
+    _view_owed, _posture_tick, _late_behind_now, _muzzle, late_fire_aim, late_fire_behind, flag_one_hand, hull_slot,
+    ladder, swim, _fall_out_depth, flashlight_cfg, flashlight_ready, _flashlight_held, rust_lamp, rust_lamp_due, rust_lamp_press,
+    rust_lamp_was, rust_lamp_alive, muzzle_position, _fit_hitboxes_k, _flashlight_hands, global_position,
+    // Its row and health.
+    regen_at, step_regen, owns_regen, tick, alive, invulnerable, invulnerable_until_tick,
+    // A state, a command and a volume list.
+    state, position, sprinting, slot, buttons, yaw, pitch, volumes,
+    set_authoritative_origin, erase,
+}
+
+/// What a player holds from tick to tick, kept while its objects stay the same.
+struct Enrolled {
+    player: Gd<Object>,
+    controller: Gd<Object>,
+    state: Gd<Object>,
+    row: Gd<Object>,
+    health: Gd<Object>,
+    command: Gd<Object>,
+    plain: bool,
+}
+
+/// What stays the same over a tick's turns.
+#[derive(Default)]
+struct Frame {
+    tick: i64,
+    delta: f64,
+    gates: i64,
+    /// Feet further below this than the player's own depth have fallen out of the map.
+    floor: f64,
+    slack_sq: f64,
+    lamp: i64,
+}
+
+/// What a turn reads before anything is written.
+struct Turn {
+    feet: Vector3,
+    scale: Option<f64>,
+    fire: (i64, i64),
+    view: (f64, f64),
+    /// The late fire aim was given, and is used up.
+    late_aim: bool,
+    late: i64,
+    stirred: bool,
+    lamp: Lamp,
+    wish: Variant,
+}
+
+/// How the flashlight's key is taken: held alone, for gs-sim's lamp, or by the script.
+#[derive(Clone, Copy, PartialEq)]
+enum Lamp {
+    Held,
+    Rust,
+    Script,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimRosterTurn {
+    #[init(val = Names::new())]
+    k: Names,
+    #[init(val = Callable::invalid())]
+    is_plain: Callable,
+    aim: i64,
+    plain: HashMap<InstanceId, bool>,
+    players: HashMap<i64, Enrolled>,
+    now: Frame,
+    hulls: Option<Gd<GSSimHullWorld>>,
+    anchors: Variant,
+    orders: Vec<f64>,
+    order_ids: Vec<i64>,
+    ordered: VarArray,
+    moves: VarArray,
+}
+
+#[godot_api]
+impl GSSimRosterTurn {
+    /// [param is_plain] answers whether a player (asked once per script) takes its turn as the stock one does; [param aim]
+    /// and [param lamp] are the weapon command's aim and flashlight buttons; [param slack]: how far a turn may end from its
+    /// start and still count as clear of the volumes.
+    #[func]
+    fn setup(&mut self, is_plain: Callable, aim: i64, lamp: i64, slack: f64) {
+        crate::calls::hit("GSSimRosterTurn.setup");
+        self.is_plain = is_plain;
+        self.aim = aim;
+        self.now.lamp = lamp;
+        self.now.slack_sq = slack * slack;
+        self.plain.clear();
+        self.players.clear();
+    }
+
+    /// Lets go of every player's objects.
+    #[func]
+    fn clear(&mut self) {
+        crate::calls::hit("GSSimRosterTurn.clear");
+        self.players.clear();
+        self.hulls = None;
+        self.anchors = Variant::nil();
+        self.drop_orders();
+    }
+
+    /// Starts tick [param tick]. [param gates]: 1 while hulls are fitted by the grid, 2 with map mechanics, 4 while those act
+    /// on their own, 8 while player rows keep the regeneration, 16 to leave a body that stands on its feet unwritten.
+    /// [param floor]: the map's bottom, which feet below by more than the player's fall-out depth have left. [param hulls]: the hull world that files the cells alone.
+    /// [param anchors]: the protection anchors by player id.
+    #[func]
+    fn begin(
+        &mut self,
+        tick: i64,
+        delta: f64,
+        gates: i64,
+        floor: f64,
+        hulls: Gd<GSSimHullWorld>,
+        anchors: Variant,
+    ) {
+        crate::calls::hit("GSSimRosterTurn.begin");
+        self.now = Frame {
+            tick,
+            delta,
+            gates,
+            floor,
+            ..self.now
+        };
+        self.hulls = Some(hulls);
+        self.anchors = anchors;
+        self.drop_orders();
+    }
+
+    /// Takes the turn of [param player], whose commands are [param pair]; [param told]: the motor batch answered its move.
+    /// 0 changed nothing: the script walks the turn. Else 1, plus 2 when it may have moved someone, plus 4 when its
+    /// protection was let go.
+    #[func]
+    fn take(&mut self, id: i64, player: Gd<Object>, pair: AnyArray, told: bool) -> i64 {
+        crate::calls::hit("GSSimRosterTurn.take");
+        self.enrol(id, player);
+        let turn = match self.players.get(&id) {
+            Some(r) if r.plain => read(&self.k, r, &pair, &self.now),
+            _ => None,
+        };
+        match turn {
+            Some(turn) => self.turn(id, turn, told),
+            None => 0,
+        }
+    }
+
+    /// The weapon turns ordered since the last call, as [rows of ten, ids, players, movement commands]; empty for none.
+    #[func]
+    fn orders(&mut self) -> VarArray {
+        crate::calls::hit("GSSimRosterTurn.orders");
+        if self.order_ids.is_empty() {
+            return VarArray::new();
+        }
+        let out = varray![
+            &PackedFloat64Array::from(&self.orders[..]),
+            &PackedInt64Array::from(&self.order_ids[..]),
+            &self.ordered,
+            &self.moves,
+        ];
+        self.drop_orders();
+        out
+    }
+}
+
+impl GSSimRosterTurn {
+    fn drop_orders(&mut self) {
+        self.orders.clear();
+        self.order_ids.clear();
+        self.ordered = VarArray::new();
+        self.moves = VarArray::new();
+    }
+
+    /// Takes the objects of `player`; it has no row when one is missing.
+    fn enrol(&mut self, id: i64, player: Gd<Object>) {
+        let k = &self.k;
+        if let Some(r) = self.players.get(&id)
+            && player.instance_id() == r.player.instance_id_unchecked()
+            && is(
+                &r.player.get(&k.controller),
+                r.controller.instance_id_unchecked(),
+            )
+            && is(&r.controller.get(&k.state), r.state.instance_id_unchecked())
+            && is(&r.player.get(&k.state_row), r.row.instance_id_unchecked())
+            && is(&r.player.get(&k.health), r.health.instance_id_unchecked())
+            && is(
+                &r.player.get(&k._command),
+                r.command.instance_id_unchecked(),
+            )
+        {
+            return;
+        }
+        self.players.remove(&id);
+        let Some(controller) = field::<Gd<Object>>(&player, &k.controller) else {
+            return;
+        };
+        let (Some(state), Some(row), Some(health), Some(command)) = (
+            field(&controller, &k.state),
+            field(&player, &k.state_row),
+            field(&player, &k.health),
+            field(&player, &k._command),
+        ) else {
+            return;
+        };
+        let plain = player.get_script().is_some_and(|s| {
+            *self.plain.entry(s.instance_id()).or_insert_with(|| {
+                self.is_plain
+                    .call(&[player.to_variant()])
+                    .try_to()
+                    .unwrap_or(false)
+            })
+        });
+        self.players.insert(
+            id,
+            Enrolled {
+                player,
+                controller,
+                state,
+                row,
+                health,
+                command,
+                plain,
+            },
+        );
+    }
+
+    /// Writes player `id`'s turn, in the script's order.
+    fn turn(&mut self, id: i64, t: Turn, told: bool) -> i64 {
+        let Some(r) = self.players.get_mut(&id) else {
+            return 0;
+        };
+        let (k, now) = (&self.k, &self.now);
+        let p = &mut r.player;
+        put(p, &k._head_tick, -1_i64);
+        put(p, &k._post_moved, t.stirred);
+        if let Some(scale) = t.scale {
+            p.call(&k._fit_hitboxes_k, &[scale.to_variant()]);
+        }
+        if now.gates & MECHANICS != 0
+            && (now.gates & LEAN == 0 || field(p, &k.global_position) != Some(t.feet))
+        {
+            put(p, &k.global_position, t.feet);
+        }
+        let (slot, buttons) = t.fire;
+        put(&mut r.command, &k.slot, slot);
+        put(&mut r.command, &k.buttons, buttons);
+        put(&mut r.command, &k.yaw, t.view.0);
+        put(&mut r.command, &k.pitch, t.view.1);
+        put(p, &k._view_owed, false);
+        if t.late_aim {
+            put(p, &k.late_fire_aim, Vector2::new(f32::NAN, 0.0));
+        }
+        put(p, &k._late_behind_now, t.late);
+        if t.late != 0 {
+            put(p, &k.late_fire_behind, 0_i64);
+        }
+        put(p, &k.aiming, buttons & self.aim != 0);
+        light(k, p, t.lamp, buttons & now.lamp != 0, now.delta);
+        if now.gates & VITALS != 0 && field(&r.row, &k.owns_regen) == Some(true) {
+            if now.tick >= field::<i64>(&r.row, &k.regen_at).unwrap_or(0) {
+                let args = [now.tick.to_variant(), now.delta.to_variant()];
+                r.row.call(&k.step_regen, &args);
+            }
+        } else {
+            let args = [now.tick.to_variant(), now.delta.to_variant()];
+            r.health.call(&k.tick, &args);
+        }
+        let muzzle = p.call(&k.muzzle_position, &[]);
+        p.set(&k._muzzle, &muzzle);
+        if let Some(mut combat) = field::<Gd<Object>>(p, &k._combat) {
+            combat.call(&k.set_authoritative_origin, &[p.get(&k.player_id), muzzle]);
+        }
+        put(p, &k._posture_tick, now.tick);
+        self.orders.extend([
+            id as f64,
+            buttons as f64,
+            slot as f64,
+            f64::from(u8::from(field(&r.state, &k.sprinting) == Some(true))),
+            1.0,
+            t.view.0,
+            t.view.1,
+            t.late as f64,
+            -1.0,
+            -1.0,
+        ]);
+        self.order_ids.push(id);
+        self.ordered.push(&p.to_variant());
+        self.moves.push(&t.wish);
+        let mut said = TAKEN | if t.stirred { STIRRED } else { 0 };
+        let protected = field::<bool>(&r.health, &k.invulnerable) == Some(true)
+            || field::<i64>(&r.health, &k.invulnerable_until_tick).is_some_and(|t| now.tick <= t);
+        if !protected {
+            if !self.anchors.is_nil() {
+                self.anchors.call(&k.erase, &[id.to_variant()]);
+            }
+            // The setter tells a drawn body's gate, so it is skipped only where nothing draws.
+            if field::<bool>(p, &k.protected_view) != Some(false) || !p.get(&k._render).is_nil() {
+                put(p, &k.protected_view, false);
+            }
+            said |= UNPROTECTED;
+        }
+        if let Some(hulls) = &mut self.hulls {
+            let slot = field::<i64>(p, &k.hull_slot).unwrap_or(-1);
+            let (x, y, z) = (t.feet.x, t.feet.y, t.feet.z);
+            hulls
+                .bind_mut()
+                .turn(slot, x.into(), y.into(), z.into(), !told, false);
+        }
+        said
+    }
+}
+
+/// `_flashlight_hands` for the key `pressed`.
+fn light(k: &Names, p: &mut Gd<Object>, lamp: Lamp, pressed: bool, delta: f64) {
+    if lamp == Lamp::Script {
+        p.call(
+            &k._flashlight_hands,
+            &[pressed.to_variant(), delta.to_variant()],
+        );
+        return;
+    }
+    let was = field::<bool>(p, &k._flashlight_held).unwrap_or(false);
+    if was != pressed {
+        put(p, &k._flashlight_held, pressed);
+    }
+    if lamp == Lamp::Rust {
+        put(p, &k.rust_lamp_due, true);
+        put(p, &k.rust_lamp_press, pressed);
+        put(p, &k.rust_lamp_was, was);
+        put(p, &k.rust_lamp_alive, true);
+    }
+}
+
+/// Whether `owner` (a ladder or swim object) knows no volume.
+fn dry(k: &Names, player: &Gd<Object>, owner: &StringName) -> Option<bool> {
+    let owner: Gd<Object> = field(player, owner)?;
+    let volumes: AnyArray = field(&owner, &k.volumes)?;
+    Some(volumes.is_empty())
+}
+
+/// What player `r`'s turn reads; `None` when the script has to take it.
+fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Option<Turn> {
+    let p = &r.player;
+    let tick = now.tick;
+    if !field::<bool>(p, &k.rust_turn)?
+        || field::<i64>(p, &k._head_tick)? != tick
+        || field::<i64>(p, &k._volumes_clear_tick)? != tick
+        || field::<i64>(p, &k._settled_tick)? == tick
+        || field::<i64>(p, &k._quiet_tick)? == tick
+        || field::<bool>(p, &k.flag_one_hand)?
+        || !field::<bool>(&r.health, &k.alive)?
+        || pair.len() != 2
+    {
+        return None;
+    }
+    let out: PackedFloat64Array = field(p, &k._head_out)?;
+    let b = usize::try_from(field::<i64>(p, &k._head_row)?).ok()? * HEAD;
+    let head = out.as_slice().get(b..b + HEAD)?;
+    let feet: Vector3 = field(&r.state, &k.position)?;
+    let end = Vector3::new(head[3] as f32, head[4] as f32, head[5] as f32);
+    let start: Vector3 = field(p, &k._tick_start)?;
+    if head[0] != 1.0
+        || head[1] != 1.0
+        || end != feet
+        || f64::from(start.distance_squared_to(feet)) > now.slack_sq
+        || f64::from(feet.y) < now.floor - field::<f64>(p, &k._fall_out_depth)?
+    {
+        return None;
+    }
+    let scale = if p.get(&k.hitboxes).is_nil()
+        || (now.gates & HULLS != 0 && field::<f64>(p, &k._fit_k)? == head[2])
+    {
+        None
+    } else {
+        Some(head[2])
+    };
+    let stirred = now.gates & MECHANICS != 0
+        && (now.gates & ACTS != 0 || !dry(k, p, &k.ladder)? || !dry(k, p, &k.swim)?);
+    let fire: Gd<Object> = pair.at(1).try_to().ok()?;
+    let late: Vector2 = field(p, &k.late_fire_aim)?;
+    let late_aim = !late.x.is_nan();
+    let view = if late_aim {
+        (f64::from(late.x), f64::from(late.y))
+    } else {
+        (field(&r.state, &k.yaw)?, field(&r.state, &k.pitch)?)
+    };
+    let lamp = if p.get(&k.flashlight_cfg).is_nil() {
+        Lamp::Held
+    } else if field::<bool>(p, &k.flashlight_ready)? && field::<bool>(p, &k.rust_lamp)? {
+        Lamp::Rust
+    } else {
+        Lamp::Script
+    };
+    Some(Turn {
+        feet,
+        scale,
+        fire: (field(&fire, &k.slot)?, field(&fire, &k.buttons)?),
+        view,
+        late_aim,
+        late: field(p, &k.late_fire_behind)?,
+        stirred,
+        lamp,
+        wish: pair.at(0),
+    })
+}

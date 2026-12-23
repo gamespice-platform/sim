@@ -138,7 +138,7 @@ impl GSSimHullWorld {
     /// The end of slot `slot`'s turn in one call: re-filed at `x, y, z` (`refile`), standing there
     /// for the gathers when `move_feet` (`moved`), and not alive any more when `dead` (`set_alive`).
     #[func]
-    fn turn(&mut self, slot: i64, x: f64, y: f64, z: f64, move_feet: bool, dead: bool) {
+    pub(crate) fn turn(&mut self, slot: i64, x: f64, y: f64, z: f64, move_feet: bool, dead: bool) {
         crate::calls::hit("GSSimHullWorld.turn");
         self.refile(slot, x, z);
         if move_feet {
