@@ -20,6 +20,7 @@ const MODULES := {
 	&"killview": &"GSSimKillViewTrack",
 	&"killview_batch": &"GSSimKillViewBatch",
 	&"crowd": &"GSSimCrowdGrid",
+	&"crowd_step": &"GSSimCrowdStep",
 	&"weapon": &"GSSimWeaponSpread",
 	&"weapon_idle": &"GSSimWeaponIdleBatch",
 	&"weapon_lanes": &"GSSimWeaponLanes",

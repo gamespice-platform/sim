@@ -66,47 +66,35 @@ impl GSSimBodySight {
         sides: PackedInt32Array,
     ) -> bool {
         crate::calls::hit("GSSimBodySight.set_bodies");
-        let (a, e, f, v, c, fl, s) = (
-            at.as_slice(),
-            eyes.as_slice(),
-            forwards.as_slice(),
-            velocities.as_slice(),
-            crouch.as_slice(),
-            flags.as_slice(),
-            sides.as_slice(),
-        );
-        let n = a.len();
-        if [e.len(), f.len(), v.len(), c.len(), fl.len(), s.len()]
-            .iter()
-            .any(|&l| l != n)
-        {
+        self.keep(&at, &eyes, &forwards, &velocities, &crouch, &flags, &sides)
+    }
+
+    /// As `set_bodies`, but with each body's look as it stands (yaw then pitch, in degrees, two
+    /// per body) instead of its aim: the aim is `GSBotAim.direction` of them, worked out here.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn set_bodies_looking(
+        &mut self,
+        at: PackedVector3Array,
+        eyes: PackedVector3Array,
+        looks: PackedFloat64Array,
+        velocities: PackedVector3Array,
+        crouch: PackedFloat64Array,
+        flags: PackedInt32Array,
+        sides: PackedInt32Array,
+    ) -> bool {
+        crate::calls::hit("GSSimBodySight.set_bodies_looking");
+        let (pairs, rest) = looks.as_slice().as_chunks::<2>();
+        if !rest.is_empty() {
             godot_error!(
-                "GSSimBodySight.set_bodies: {} feet, {} eyes, {} aims, {} velocities, {} crouches, {} flags, {} sides",
-                n,
-                e.len(),
-                f.len(),
-                v.len(),
-                c.len(),
-                fl.len(),
-                s.len()
+                "GSSimBodySight.set_bodies_looking: {} looks (two per body)",
+                looks.len()
             );
             self.bodies.clear();
             return false;
         }
-        self.bodies.clear();
-        self.bodies.extend((0..n).map(|i| Body {
-            at: v3(a[i]),
-            eye: v3(e[i]),
-            forward: v3(f[i]),
-            velocity: v3(v[i]),
-            crouch: c[i],
-            alive: fl[i] & ALIVE != 0,
-            watching: fl[i] & WATCHING != 0,
-            caught: fl[i] & CAUGHT != 0,
-            marked: fl[i] & MARKED != 0,
-            side: s[i],
-        }));
-        true
+        let forwards: PackedVector3Array = pairs.iter().map(|l| direction(l[0], l[1])).collect();
+        self.keep(&at, &eyes, &forwards, &velocities, &crouch, &flags, &sides)
     }
 
     /// The bodies held.
@@ -187,6 +175,74 @@ impl GSSimBodySight {
         crate::calls::hit("GSSimBodySight.rays");
         std::mem::take(&mut self.rays)
     }
+}
+
+impl GSSimBodySight {
+    /// Keeps the tick's bodies when every array has one entry per body; none otherwise.
+    #[allow(clippy::too_many_arguments)]
+    fn keep(
+        &mut self,
+        at: &PackedVector3Array,
+        eyes: &PackedVector3Array,
+        forwards: &PackedVector3Array,
+        velocities: &PackedVector3Array,
+        crouch: &PackedFloat64Array,
+        flags: &PackedInt32Array,
+        sides: &PackedInt32Array,
+    ) -> bool {
+        let (a, e, f, v, c, fl, s) = (
+            at.as_slice(),
+            eyes.as_slice(),
+            forwards.as_slice(),
+            velocities.as_slice(),
+            crouch.as_slice(),
+            flags.as_slice(),
+            sides.as_slice(),
+        );
+        let n = a.len();
+        if [e.len(), f.len(), v.len(), c.len(), fl.len(), s.len()]
+            .iter()
+            .any(|&l| l != n)
+        {
+            godot_error!(
+                "GSSimBodySight.set_bodies: {} feet, {} eyes, {} aims, {} velocities, {} crouches, {} flags, {} sides",
+                n,
+                e.len(),
+                f.len(),
+                v.len(),
+                c.len(),
+                fl.len(),
+                s.len()
+            );
+            self.bodies.clear();
+            return false;
+        }
+        self.bodies.clear();
+        self.bodies.extend((0..n).map(|i| Body {
+            at: v3(a[i]),
+            eye: v3(e[i]),
+            forward: v3(f[i]),
+            velocity: v3(v[i]),
+            crouch: c[i],
+            alive: fl[i] & ALIVE != 0,
+            watching: fl[i] & WATCHING != 0,
+            caught: fl[i] & CAUGHT != 0,
+            marked: fl[i] & MARKED != 0,
+            side: s[i],
+        }));
+        true
+    }
+}
+
+/// `GSBotAim.direction`: the unit aim of a yaw and pitch in degrees.
+fn direction(yaw: f64, pitch: f64) -> Vector3 {
+    let y = yaw * (std::f64::consts::PI / 180.0);
+    let p = pitch * (std::f64::consts::PI / 180.0);
+    Vector3::new(
+        (-y.sin() * p.cos()) as f32,
+        p.sin() as f32,
+        (-y.cos() * p.cos()) as f32,
+    )
 }
 
 fn v3(v: Vector3) -> Vec3 {

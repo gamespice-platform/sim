@@ -63,6 +63,8 @@ mod contacts;
 mod crc;
 #[cfg(feature = "crowd")]
 mod crowd;
+#[cfg(feature = "crowd")]
+mod crowd_step;
 #[cfg(feature = "timer")]
 mod deadlines;
 #[cfg(feature = "npc_ai_senses")]
