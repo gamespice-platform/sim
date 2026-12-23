@@ -97,6 +97,7 @@ const MODULES := {
 	&"body_place": &"GSSimBodyPlace",
 	&"roster_tick": &"GSSimRosterTick",
 	&"roster_fill": &"GSSimRosterFill",
+	&"roster_leave": &"GSSimRosterLeave",
 	&"npc_steer": &"GSSimNpcSteer",
 	&"prey": &"GSSimPrey",
 	&"contacts": &"GSSimBotContacts",
