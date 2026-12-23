@@ -30,7 +30,12 @@ fn frame(body: &Variant) -> Option<Frame> {
 fn list(out: &mut Vec<i32>, points: impl Iterator<Item = bool>) {
     let head = out.len();
     out.push(0);
-    out.extend(points.enumerate().filter(|(_, w)| *w).map(|(at, _)| row(at)));
+    out.extend(
+        points
+            .enumerate()
+            .filter(|(_, w)| *w)
+            .map(|(at, _)| row(at)),
+    );
     out[head] = row(out.len() - head - 1);
 }
 

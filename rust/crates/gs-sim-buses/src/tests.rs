@@ -23,7 +23,11 @@ fn a_turned_bus_covers_along_its_own_length() {
 
 #[test]
 fn a_scaled_frame_is_turned_round_too() {
-    let bus = Frame::new([[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 2.0]], [1.0; 3]).unwrap();
+    let bus = Frame::new(
+        [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 2.0]],
+        [1.0; 3],
+    )
+    .unwrap();
     assert_eq!(bus.to_local([3.0, 5.0, 1.0]), [1.0, 2.0, 0.0]);
 }
 

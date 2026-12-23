@@ -47,6 +47,8 @@ mod brain_style;
 mod brain_think;
 #[cfg(feature = "brain")]
 mod brain_walk;
+#[cfg(feature = "buses")]
+mod buses;
 mod calls;
 #[cfg(feature = "present")]
 mod camera_crowd;
@@ -121,10 +123,6 @@ mod hazards;
 mod hulls;
 #[cfg(feature = "hunger")]
 mod hunger;
-#[cfg(feature = "playlot")]
-mod playlot;
-#[cfg(feature = "buses")]
-mod buses;
 #[cfg(feature = "net_bits")]
 mod input_batch;
 #[cfg(feature = "net_bits")]
@@ -199,6 +197,8 @@ mod npc_ai_tree;
 mod npc_steer;
 #[cfg(feature = "objective")]
 mod objective;
+#[cfg(feature = "playlot")]
+mod playlot;
 // The same rules over the script's own objective objects.
 #[cfg(feature = "course")]
 mod course;
