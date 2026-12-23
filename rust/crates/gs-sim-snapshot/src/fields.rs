@@ -30,6 +30,10 @@ pub enum FieldKind {
     List,
     /// The same count, then a key row and a value row for each pair.
     Map,
+    /// One bit. Clear: the next `bits` rows were not written and are passed over.
+    Flag,
+    /// Two `FloatRange`s.
+    Vec2Range,
 }
 
 /// One layout row.
@@ -47,6 +51,7 @@ pub enum FieldValue {
     Int(i64),
     Bool(bool),
     Float(f64),
+    Vec2([f32; 2]),
     Vec3([f32; 3]),
     Quat([f32; 4]),
     Str(Vec<u8>),
@@ -55,13 +60,13 @@ pub enum FieldValue {
     Map(Vec<(FieldValue, FieldValue)>),
 }
 
-/// The rows of a layout; `None` for an unknown kind, a ragged length or a group that runs past
-/// the end or holds another group.
+/// The rows of a layout; `None` for an unknown kind, a ragged length, a group that runs past the
+/// end or holds another group, or a flag whose rows run past the end or cut a group.
 pub fn parse(layout: &[f64]) -> Option<Vec<Field>> {
     use FieldKind::*;
-    const KINDS: [FieldKind; 14] = [
+    const KINDS: [FieldKind; 16] = [
         Uint, Bool, Varint, Svarint, FloatRange, Float32, Vec3Range, Vec3F32, Str, Angle, Quat,
-        Optional, List, Map,
+        Optional, List, Map, Flag, Vec2Range,
     ];
     if !layout.len().is_multiple_of(ROW) {
         return None;
@@ -75,8 +80,25 @@ pub fn parse(layout: &[f64]) -> Option<Vec<Field>> {
             max: row[3],
         });
     }
+    // Where the rows of the flags around a row end, innermost last.
+    let mut ends = vec![fields.len()];
     for (i, f) in fields.iter().enumerate() {
+        while ends.len() > 1 && ends.last() == Some(&i) {
+            ends.pop();
+        }
+        let room = ends[ends.len() - 1] - (i + 1);
+        if f.kind == Flag {
+            let rows = usize::try_from(f.bits).ok()?;
+            if rows > room {
+                return None;
+            }
+            ends.push(i + 1 + rows);
+            continue;
+        }
         let span = span_of(f);
+        if span > room {
+            return None;
+        }
         if span == 0 {
             if matches!(f.kind, List) {
                 return None;
@@ -86,7 +108,7 @@ pub fn parse(layout: &[f64]) -> Option<Vec<Field>> {
         let inner = fields.get(i + 1..i + 1 + span)?;
         if inner
             .iter()
-            .any(|g| matches!(g.kind, List | Map | Optional))
+            .any(|g| matches!(g.kind, List | Map | Optional | Flag))
         {
             return None;
         }
@@ -110,6 +132,11 @@ fn read_one(r: &mut Reader<'_>, f: &Field) -> FieldValue {
         FieldKind::Svarint => FieldValue::Int(r.read_svarint()),
         FieldKind::FloatRange => FieldValue::Float(r.read_float_range(f.min, f.max, f.bits)),
         FieldKind::Float32 => FieldValue::Float(r.read_float32()),
+        FieldKind::Vec2Range => {
+            let x = r.read_float_range(f.min, f.max, f.bits) as f32;
+            let y = r.read_float_range(f.min, f.max, f.bits) as f32;
+            FieldValue::Vec2([x, y])
+        }
         FieldKind::Vec3Range => FieldValue::Vec3(r.read_vec3_range(f.min, f.max, f.bits)),
         FieldKind::Vec3F32 => {
             let x = r.read_float32() as f32;
@@ -121,9 +148,11 @@ fn read_one(r: &mut Reader<'_>, f: &Field) -> FieldValue {
         FieldKind::Angle => FieldValue::Float(r.read_angle(f.bits)),
         FieldKind::Quat => FieldValue::Quat(r.read_quaternion(f.bits)),
         // Groups are read by `read`; `parse` lets none reach here.
-        FieldKind::Uint | FieldKind::Optional | FieldKind::List | FieldKind::Map => {
-            FieldValue::Int(r.read_bits(f.bits))
-        }
+        FieldKind::Uint
+        | FieldKind::Optional
+        | FieldKind::List
+        | FieldKind::Map
+        | FieldKind::Flag => FieldValue::Int(r.read_bits(f.bits)),
     }
 }
 
@@ -139,6 +168,13 @@ pub fn read(r: &mut Reader<'_>, fields: &[Field], out: &mut Vec<(usize, FieldVal
             FieldKind::Optional => {
                 if r.exhausted || r.end - r.bit_pos < f.bits {
                     break;
+                }
+            }
+            FieldKind::Flag => {
+                let set = r.read_bits(1) == 1;
+                out.push((i, FieldValue::Bool(set)));
+                if !set {
+                    i += f.bits as usize;
                 }
             }
             FieldKind::List | FieldKind::Map => {
@@ -207,6 +243,8 @@ mod tests {
     const OPTIONAL: f64 = 11.0;
     const LIST: f64 = 12.0;
     const MAP: f64 = 13.0;
+    const FLAG: f64 = 14.0;
+    const VEC2: f64 = 15.0;
 
     fn run(bytes: &[u8], layout: &[f64]) -> (bool, Vec<(usize, FieldValue)>, i64) {
         let fields = parse(layout).unwrap();
@@ -294,6 +332,54 @@ mod tests {
         huge.write_varint(0);
         huge.write_varint(i64::MAX);
         assert!(!run(&huge.bytes, &layout).0);
+    }
+
+    #[test]
+    fn a_clear_flag_passes_over_its_rows() {
+        // A view lag, and inside it a back and a span, as the shooters' commands write them.
+        let layout = [
+            FLAG, 4.0, 0.0, 0.0, UINT, 9.0, 0.0, 0.0, FLAG, 2.0, 0.0, 0.0, UINT, 5.0, 0.0, 0.0,
+            UINT, 6.0, 0.0, 0.0, VEC2, 10.0, -1.0, 1.0,
+        ];
+        for (lag, view) in [(false, false), (true, false), (true, true)] {
+            let mut w = Writer::new();
+            let mut rows = vec![0];
+            w.write_bits(lag as i64, 1);
+            if lag {
+                w.write_bits(300, 9);
+                w.write_bits(view as i64, 1);
+                rows.extend([1, 2]);
+                if view {
+                    w.write_bits(17, 5);
+                    w.write_bits(40, 6);
+                    rows.extend([3, 4]);
+                }
+            }
+            w.write_float_range(-1.0, -1.0, 1.0, 10);
+            w.write_float_range(1.0, -1.0, 1.0, 10);
+            rows.push(5);
+            let (ok, out, pos) = run(&w.bytes, &layout);
+            assert!(ok);
+            assert_eq!(pos, w.bit_length() as i64);
+            assert_eq!(out.iter().map(|v| v.0).collect::<Vec<_>>(), rows);
+            assert_eq!(out[0].1, FieldValue::Bool(lag));
+            assert_eq!(out[out.len() - 1].1, FieldValue::Vec2([-1.0, 1.0]));
+        }
+    }
+
+    #[test]
+    fn a_flag_over_the_end_or_over_part_of_a_group_is_refused() {
+        let flag = |rows: f64| [FLAG, rows, 0.0, 0.0];
+        let uint = [UINT, 4.0, 0.0, 0.0];
+        let list = [LIST, 1.0, 0.0, 0.0];
+        assert!(parse(&[flag(1.0), uint].concat()).is_some());
+        assert!(parse(&[flag(2.0), uint].concat()).is_none());
+        assert!(parse(&[flag(-1.0), uint].concat()).is_none());
+        assert!(parse(&[flag(1.0), list, uint].concat()).is_none());
+        assert!(parse(&[flag(2.0), list, uint].concat()).is_some());
+        assert!(parse(&[flag(1.0), flag(1.0), uint].concat()).is_none());
+        assert!(parse(&[list, flag(0.0)].concat()).is_none());
+        assert!(parse(&[flag(0.0), flag(1.0), uint].concat()).is_some());
     }
 
     #[test]

@@ -73,6 +73,7 @@ const MODULES := {
 	&"figure_mind": &"GSSimFigureMind",
 	&"figure_ticks": &"GSSimFigureTicks",
 	&"net_bits": &"GSSimNetBits",
+	&"input_read": &"GSSimInputRead",
 	&"net_pack": &"GSSimFpsNetPack",
 	&"weapon_net": &"GSSimFpsWeaponNet",
 	&"net_pull_batch": &"GSSimFpsNetPullBatch",

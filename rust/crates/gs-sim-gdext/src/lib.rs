@@ -123,6 +123,8 @@ mod hulls;
 mod hunger;
 #[cfg(feature = "net_bits")]
 mod input_batch;
+#[cfg(feature = "net_bits")]
+mod input_read;
 #[cfg(feature = "interest")]
 mod interest;
 #[cfg(feature = "interp")]

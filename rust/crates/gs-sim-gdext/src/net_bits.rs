@@ -68,15 +68,19 @@ impl GSSimNetBits {
 
 fn fill(out: &mut VarDictionary, values: Vec<(usize, FieldValue)>, names: &[GString]) {
     for (row, value) in values {
-        out.set(&names[row], &to_variant(value, names));
+        // A row with no name is read and dropped: a flag that only says whether rows follow.
+        if !names[row].is_empty() {
+            out.set(&names[row], &to_variant(value, names));
+        }
     }
 }
 
-fn to_variant(value: FieldValue, names: &[GString]) -> Variant {
+pub(crate) fn to_variant(value: FieldValue, names: &[GString]) -> Variant {
     match value {
         FieldValue::Int(v) => v.to_variant(),
         FieldValue::Bool(v) => v.to_variant(),
         FieldValue::Float(v) => v.to_variant(),
+        FieldValue::Vec2([x, y]) => Vector2::new(x, y).to_variant(),
         FieldValue::Vec3([x, y, z]) => Vector3::new(x, y, z).to_variant(),
         FieldValue::Quat([x, y, z, w]) => Quaternion::new(x, y, z, w).to_variant(),
         // The engine's own decoder, so bytes that are not UTF-8 give the script's string.
