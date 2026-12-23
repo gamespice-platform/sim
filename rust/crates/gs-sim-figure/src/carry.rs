@@ -7,7 +7,9 @@ use crate::{
     IDENTITY_Q, Pose, basis_rotation, chain_pose, quat_axis_angle, quat_inverse, quat_xform,
     smoothstep,
 };
-use gs_sim_math::{Quat, Vec3, Xform, clampf, lerp_f32, quat_mul, quat_normalized, quat_slerp};
+use gs_sim_math::{
+    Quat, Vec3, Xform, basis_from_quat, clampf, lerp_f32, quat_mul, quat_normalized, quat_slerp,
+};
 use std::f64::consts::{PI, TAU};
 
 /// `GSHumanoidCarryPose.POLE`: where the gun arm's elbow points, in the figure's frame.
@@ -111,22 +113,6 @@ impl CarryFrame {
             support: v[13] != 0.0,
         })
     }
-}
-
-/// `Basis(Quaternion)`: the engine's `set_quaternion`.
-pub(crate) fn basis_from_quat(q: Quat) -> [Vec3; 3] {
-    let [x, y, z, w] = q;
-    let d = x * x + y * y + z * z + w * w;
-    let s = 2.0 / d;
-    let (xs, ys, zs) = (x * s, y * s, z * s);
-    let (wx, wy, wz) = (w * xs, w * ys, w * zs);
-    let (xx, xy, xz) = (x * xs, x * ys, x * zs);
-    let (yy, yz, zz) = (y * ys, y * zs, z * zs);
-    [
-        Vec3::new(1.0 - (yy + zz), xy - wz, xz + wy),
-        Vec3::new(xy + wz, 1.0 - (xx + zz), yz - wx),
-        Vec3::new(xz - wy, yz + wx, 1.0 - (xx + yy)),
-    ]
 }
 
 /// `Quaternion.from_euler` (YXZ).

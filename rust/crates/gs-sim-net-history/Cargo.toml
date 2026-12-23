@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-net-history"
+description = "Lag compensation's recorded transforms (gs-net's GSNetHistory), pure Rust."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

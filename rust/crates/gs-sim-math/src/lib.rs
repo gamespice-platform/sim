@@ -368,6 +368,22 @@ pub fn orthonormalized(rows: &[Vec3; 3]) -> [Vec3; 3] {
     ]
 }
 
+/// `Basis(Quaternion)`: the engine's `set_quaternion`.
+pub fn basis_from_quat(q: Quat) -> [Vec3; 3] {
+    let [x, y, z, w] = q;
+    let d = x * x + y * y + z * z + w * w;
+    let s = 2.0 / d;
+    let (xs, ys, zs) = (x * s, y * s, z * s);
+    let (wx, wy, wz) = (w * xs, w * ys, w * zs);
+    let (xx, xy, xz) = (x * xs, x * ys, x * zs);
+    let (yy, yz, zz) = (y * ys, y * zs, z * zs);
+    [
+        Vec3::new(1.0 - (yy + zz), xy - wz, xz + wy),
+        Vec3::new(xy + wz, 1.0 - (xx + zz), yz - wx),
+        Vec3::new(xz - wy, yz + wx, 1.0 - (xx + yy)),
+    ]
+}
+
 /// `Basis.determinant()`, expanded along the first column as the engine does.
 pub fn determinant(m: &[Vec3; 3]) -> f32 {
     m[0].x * (m[1].y * m[2].z - m[2].y * m[1].z) - m[1].x * (m[0].y * m[2].z - m[2].y * m[0].z)
