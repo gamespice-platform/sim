@@ -5,12 +5,14 @@
 //! wherever its GJK ends early (touching within 1e-4, or a degenerate simplex reading as
 //! separated), and the gate is Godot's answer.
 //!
-//! Two shortcuts keep it fast without changing an answer: a step whose swept box stays
-//! [`CLEAR`] away from a shape's (or a face's) bounds is separated without running GJK (GJK
-//! reports contact only within 1e-4), and the concave cull runs once per cast, not once per
-//! step (its box is the cast's, the same every step).
+//! Shortcuts keep it fast without changing an answer. A step whose swept box stays [`CLEAR`]
+//! away from a shape's (or a face's) bounds is separated without running GJK (GJK reports
+//! contact only within 1e-4), and so is one whose swept shape stays [`CLEAR`] of a face along
+//! one axis: the face's normal first, then the axis GJK last separated the two on. The concave
+//! cull runs once per cast, not once per step (its box is the cast's, the same every step), and
+//! the face that last stopped a step is tested first on the next.
 
-use crate::piece::V3;
+use crate::piece::{self, V3};
 
 /// An f32 vector, as Godot's `Vector3` with `real_t` float.
 pub type F3 = [f32; 3];
@@ -20,8 +22,14 @@ const DUPLICATED_EPS: f32 = 0.0001;
 const ACCURACY: f32 = 0.0001;
 const MAX_ITERATIONS: u32 = 128;
 const IMD3: [usize; 3] = [1, 2, 0];
-/// A swept box this far clear of a shape's bounds is separated from it for GJK.
+/// A swept shape this far clear of a shape's bounds, or of a face along an axis, is separated
+/// from it for GJK.
 pub const CLEAR: f64 = 0.01;
+
+/// The longest face and the longest sweep the axis bounds are used for. In f32, GJK now and
+/// then reports contact with a face hundreds of metres long that is [`CLEAR`] of the shape, and
+/// that answer stands; up to 128 m it never did (`gjk_never_touches_a_face_a_bound_skips`).
+const BOUND_REACH: f64 = 32.0;
 const LEAF: usize = 4;
 
 #[inline]
@@ -495,6 +503,18 @@ impl Mover {
         }
     }
 
+    /// How far the shape reaches from its centre along unit `n`.
+    #[inline]
+    fn reach(&self, n: V3) -> f64 {
+        match *self {
+            Mover::Box(h) => (0..3).map(|a| n[a].abs() * f64::from(h[a])).sum(),
+            Mover::Capsule { radius, height } => {
+                let r = f64::from(radius);
+                r + n[1].abs() * (f64::from(height) * 0.5 - r).max(0.0)
+            }
+        }
+    }
+
     /// `get_support` of the shape for unit `n`.
     #[inline]
     fn support(&self, n: F3) -> F3 {
@@ -646,6 +666,12 @@ fn proj4(a: F3, b: F3, c: F3, d: F3, w: &mut [f32; 4], m: &mut u32) -> f32 {
 /// `gjk_epa_calculate_distance` with the probe as shape A and `conv` posed by `tb`: true when
 /// GJK ends Valid (separated), false for Inside or Failed (touching).
 fn separated(probe: &Probe, conv: Conv, tb: &Xf) -> bool {
+    separation(probe, conv, tb).is_some()
+}
+
+/// [`separated`] with the vector GJK ended on: from the shape towards the probe, about their
+/// nearest points apart. `None` is Inside or Failed.
+fn separation(probe: &Probe, conv: Conv, tb: &Xf) -> Option<F3> {
     let support = |v: F3| -> F3 {
         let d = div(v, len(v));
         let a = probe.support(d);
@@ -672,21 +698,21 @@ fn separated(probe: &Probe, conv: Conv, tb: &Xf) -> bool {
         let next = 1 - cur;
         let rl = len(ray);
         if rl < MIN_DISTANCE {
-            return false;
+            return None;
         }
         let w = support(neg(ray));
         let r = rank[cur];
         sim[cur][r] = w;
         rank[cur] = r + 1;
         if lastw.iter().any(|l| lsq(sub(w, *l)) < DUPLICATED_EPS) {
-            return true;
+            return Some(ray);
         }
         clastw = (clastw + 1) & 3;
         lastw[clastw] = w;
         let omega = dot(ray, w) / rl;
         alpha = if omega > alpha { omega } else { alpha };
         if ((rl - alpha) - (ACCURACY * rl)) <= 0.0 {
-            return true;
+            return Some(ray);
         }
         let mut weights = [0.0_f32; 4];
         let mut mask = 0_u32;
@@ -697,7 +723,7 @@ fn separated(probe: &Probe, conv: Conv, tb: &Xf) -> bool {
             _ => proj4(s[0], s[1], s[2], s[3], &mut weights, &mut mask),
         };
         if sqdist < 0.0 {
-            return true;
+            return Some(ray);
         }
         let mut nr = 0;
         let mut acc = [0.0_f32; 3];
@@ -712,11 +738,11 @@ fn separated(probe: &Probe, conv: Conv, tb: &Xf) -> bool {
         ray = acc;
         cur = next;
         if mask == 15 {
-            return false;
+            return None;
         }
         iterations += 1;
         if iterations >= MAX_ITERATIONS {
-            return false;
+            return None;
         }
     }
 }
@@ -735,7 +761,82 @@ pub struct GShape {
     /// World bounds of every point a support can return.
     pub lo: V3,
     pub hi: V3,
-    face_bounds: Vec<[V3; 2]>,
+    faces: Vec<FaceBound>,
+}
+
+/// A posed face's bounds and its slab along its own normal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FaceBound {
+    lo: V3,
+    hi: V3,
+    /// Unit normal; zero for a face no axis bounds: one with no area, or past [`BOUND_REACH`].
+    normal: V3,
+    /// The least and greatest of the vertices along `normal`.
+    slab: [f64; 2],
+}
+
+impl FaceBound {
+    fn new(v: &[F3; 3]) -> FaceBound {
+        let [lo, hi] = bounds(v);
+        let w = v.map(|p| p.map(f64::from));
+        let n = piece::cross(piece::sub(w[1], w[0]), piece::sub(w[2], w[0]));
+        let size = piece::sub(hi, lo);
+        let near = piece::dot(size, size) <= BOUND_REACH * BOUND_REACH;
+        let normal = piece::unit(n).filter(|_| near).unwrap_or([0.0; 3]);
+        let along = w.map(|p| piece::dot(normal, p));
+        FaceBound {
+            lo,
+            hi,
+            normal,
+            slab: [
+                along[0].min(along[1]).min(along[2]),
+                along[0].max(along[1]).max(along[2]),
+            ],
+        }
+    }
+}
+
+/// A whole cast: `mover` centred at `from`, moved by `motion`.
+#[derive(Clone, Copy)]
+struct Sweep {
+    from: V3,
+    motion: V3,
+    mover: Mover,
+}
+
+impl Sweep {
+    /// Whether the swept shape is within [`BOUND_REACH`] from end to end.
+    fn is_short(&self) -> bool {
+        let half = self.mover.half().map(f64::from);
+        let len = |v: V3| piece::dot(v, v).sqrt();
+        len(self.motion) + 2.0 * len(half) <= BOUND_REACH
+    }
+
+    /// The fraction before which the swept mover stays [`CLEAR`] beyond `top` along unit `n`: 0
+    /// for not even at the start, infinity for the whole motion.
+    #[inline]
+    fn clear_until(&self, n: V3, top: f64) -> f64 {
+        let gap = piece::dot(n, self.from) - self.mover.reach(n) - top - CLEAR;
+        let closing = -piece::dot(n, self.motion);
+        if gap.is_nan() || gap <= 0.0 {
+            0.0
+        } else if closing <= 0.0 {
+            f64::INFINITY
+        } else {
+            gap / closing
+        }
+    }
+
+    /// [`Self::clear_until`] on either side of the face's plane.
+    #[inline]
+    fn clear_of_plane(&self, face: &FaceBound) -> f64 {
+        if face.normal == [0.0; 3] {
+            return 0.0;
+        }
+        let back = face.normal.map(|c| -c);
+        self.clear_until(face.normal, face.slab[1])
+            .max(self.clear_until(back, -face.slab[0]))
+    }
 }
 
 fn bounds(points: &[F3]) -> [V3; 2] {
@@ -753,7 +854,8 @@ fn bounds(points: &[F3]) -> [V3; 2] {
 /// What a cast tests on each step.
 enum Plan<'a> {
     Conv(Conv<'a>, f64),
-    Faces(&'a Faces, &'a [(u32, f64)]),
+    /// Each face with the fraction before which it is known clear.
+    Faces(&'a Faces, &'a mut [(u32, f64)]),
 }
 
 impl GShape {
@@ -766,7 +868,7 @@ impl GShape {
             pieces,
             lo: [0.0; 3],
             hi: [0.0; 3],
-            face_bounds: Vec::new(),
+            faces: Vec::new(),
         };
         s.pose(xf);
         s
@@ -777,25 +879,53 @@ impl GShape {
         self.xf = xf;
         let world: Vec<F3> = self.geom.points().iter().map(|p| xf.xform(*p)).collect();
         [self.lo, self.hi] = bounds(&world);
-        self.face_bounds = match self.geom {
-            Geom::Faces(_) => world.as_chunks::<3>().0.iter().map(|c| bounds(c)).collect(),
+        self.faces = match self.geom {
+            Geom::Faces(_) => {
+                let faces = world.as_chunks::<3>().0;
+                faces.iter().map(FaceBound::new).collect()
+            }
             _ => Vec::new(),
         };
     }
 
-    fn step(&self, plan: &Plan, from: F3, shape: Mover, motion: F3, f: f32) -> bool {
+    /// Whether the probe swept to fraction `f` (by `motion`, that much of the sweep's) is
+    /// separated from the shape. `bound` lets each face's known clear fraction grow.
+    fn step(&self, plan: &mut Plan, sweep: &Sweep, motion: F3, f: f32, bound: bool) -> bool {
         let probe = Probe {
-            from,
-            shape,
+            from: narrow(sweep.from),
+            shape: sweep.mover,
             motion,
         };
         let f = f64::from(f);
-        match *plan {
-            Plan::Conv(conv, t0) => f < t0 || separated(&probe, conv, &self.xf),
-            Plan::Faces(faces, list) => list.iter().all(|&(i, t)| {
-                let k = i as usize * 3;
-                f < t || separated(&probe, Conv::Face(&faces.verts[k..k + 3]), &self.xf)
-            }),
+        match plan {
+            Plan::Conv(conv, t0) => f < *t0 || separated(&probe, *conv, &self.xf),
+            Plan::Faces(faces, list) => {
+                for at in 0..list.len() {
+                    let (i, t) = list[at];
+                    if f < t {
+                        continue;
+                    }
+                    let k = i as usize * 3;
+                    let verts = &faces.verts[k..k + 3];
+                    let Some(ray) = separation(&probe, Conv::Face(verts), &self.xf) else {
+                        if bound {
+                            list.swap(0, at);
+                        }
+                        return false;
+                    };
+                    if bound
+                        && self.faces[i as usize].normal != [0.0; 3]
+                        && let Some(n) = piece::unit(ray.map(f64::from))
+                    {
+                        let top = verts
+                            .iter()
+                            .map(|v| piece::dot(n, self.xf.xform(*v).map(f64::from)))
+                            .fold(f64::NEG_INFINITY, f64::max);
+                        list[at].1 = t.max(sweep.clear_until(n, top));
+                    }
+                }
+                true
+            }
         }
     }
 
@@ -860,35 +990,73 @@ impl GShape {
         scratch: &mut Vec<(u32, f64)>,
         carried: f32,
     ) -> Result<(f32, f32, f32), bool> {
+        #[cfg(test)]
+        if bound_tests::UNBOUNDED.get() {
+            return self.cast_bounded(from, motion, mover, aabb, entry, scratch, carried, false);
+        }
+        self.cast_bounded(from, motion, mover, aabb, entry, scratch, carried, true)
+    }
+
+    /// [`Self::cast_mover`]; without `bound` every face the swept box nears goes to GJK, the
+    /// answer the bounds must not change.
+    #[allow(clippy::too_many_arguments)]
+    fn cast_bounded(
+        &self,
+        from: F3,
+        motion: F3,
+        mover: Mover,
+        aabb: &Aabb,
+        entry: impl Fn(V3, V3) -> Option<f64>,
+        scratch: &mut Vec<(u32, f64)>,
+        carried: f32,
+        bound: bool,
+    ) -> Result<(f32, f32, f32), bool> {
+        let sweep = Sweep {
+            from: from.map(f64::from),
+            motion: motion.map(f64::from),
+            mover,
+        };
+        let bound = bound && sweep.is_short();
         let t0 = entry(self.lo, self.hi).ok_or(false)?;
-        let plan = match &self.geom {
+        let mut plan = match &self.geom {
             Geom::Box(h) => Plan::Conv(Conv::Box(*h), t0),
             Geom::Hull { verts, extreme, .. } => Plan::Conv(Conv::Hull(verts, extreme), t0),
             Geom::Faces(faces) => {
                 scratch.clear();
+                let mut near = false;
                 faces.cull(&self.local_hint(aabb), |i| {
-                    let [lo, hi] = self.face_bounds[i as usize];
-                    if let Some(t) = entry(lo, hi) {
-                        scratch.push((i, t));
+                    let face = &self.faces[i as usize];
+                    if let Some(mut t) = entry(face.lo, face.hi) {
+                        near = true;
+                        if bound {
+                            t = t.max(sweep.clear_of_plane(face));
+                        }
+                        if t <= 1.0 {
+                            scratch.push((i, t));
+                        }
                     }
                 });
-                if scratch.is_empty() {
+                if !near {
                     return Err(false);
+                }
+                if scratch.is_empty() {
+                    // Clear of every face for the whole motion, whatever is carried.
+                    return Err(true);
                 }
                 Plan::Faces(faces, scratch)
             }
         };
-        if !self.step(&plan, from, mover, [0.0; 3], 0.0) {
+        if !self.step(&mut plan, &sweep, [0.0; 3], 0.0, bound) {
             return Err(false);
         }
-        if self.step(&plan, from, mover, mul(motion, carried), carried) {
+        if self.step(&mut plan, &sweep, mul(motion, carried), carried, bound) {
             return Err(true);
         }
         let (mut low, mut hi, mut coeff, mut last) = (0.0_f32, 1.0_f32, 0.5_f32, 1.0_f32);
         for j in 0..8 {
             let fraction = low + (hi - low) * coeff;
             last = fraction;
-            if !self.step(&plan, from, mover, mul(motion, fraction), fraction) {
+            if !self.step(&mut plan, &sweep, mul(motion, fraction), fraction, bound) {
                 hi = fraction;
                 coeff = if j == 0 || low > 0.0 { 0.5 } else { 0.25 };
             } else {
@@ -918,3 +1086,7 @@ impl GShape {
         local
     }
 }
+
+#[cfg(test)]
+#[path = "gjk_bound_tests.rs"]
+mod bound_tests;
