@@ -251,6 +251,7 @@ dependencies = [
  "gs-sim-witches",
  "gs-sim-world",
  "gs-sim-zombie",
+ "gs-sim-zones",
 ]
 
 [[package]]
@@ -437,6 +438,10 @@ version = "0.1.0"
 dependencies = [
  "gs-sim-math",
 ]
+
+[[package]]
+name = "gs-sim-zones"
+version = "0.1.0"
 
 [[package]]
 name = "heck"

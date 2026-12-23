@@ -50,6 +50,7 @@ gs-sim-clips = { path = "../gs-sim-clips", optional = true }
 gs-sim-spawn = { path = "../gs-sim-spawn", optional = true }
 gs-sim-volumes = { path = "../gs-sim-volumes", optional = true }
 gs-sim-course = { path = "../gs-sim-course", optional = true }
+gs-sim-zones = { path = "../gs-sim-zones", optional = true }
 gs-sim-contacts = { path = "../gs-sim-contacts", optional = true }
 gs-sim-timer = { path = "../gs-sim-timer", optional = true }
 gs-sim-figure = { path = "../gs-sim-figure", optional = true }
@@ -70,7 +71,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "course", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state"]
+default = ["bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "volumes", "course", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -119,6 +120,7 @@ timer = ["dep:gs-sim-timer"]
 spawn = ["dep:gs-sim-spawn"]
 volumes = ["dep:gs-sim-volumes"]
 course = ["dep:gs-sim-course", "dep:gs-sim-math"]
+zones = ["dep:gs-sim-zones"]
 contacts = ["dep:gs-sim-contacts"]
 figure = ["dep:gs-sim-figure", "dep:gs-sim-math"]
 navjoin = ["dep:gs-sim-navjoin"]

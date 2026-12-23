@@ -92,6 +92,8 @@ const MODULES := {
 	&"volumes": &"GSSimVolumes",
 	&"zones": &"GSSimZones",
 	&"course_legs": &"GSSimCourseLegs",
+	&"course_zones": &"GSSimCourseZones",
+	&"hull_volumes": &"GSSimHullVolumes",
 	&"panes": &"GSSimPaneSweep",
 	&"unlag": &"GSSimUnlagRing",
 	&"events": &"GSSimTickEvents",

@@ -403,6 +403,8 @@ mod world_walls;
 mod worn_trail;
 #[cfg(feature = "zombie")]
 mod zombie;
+#[cfg(feature = "zones")]
+mod zones;
 
 struct GSSimExtension;
 

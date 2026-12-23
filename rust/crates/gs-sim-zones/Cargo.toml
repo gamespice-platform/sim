@@ -1,0 +1,9 @@
+[package]
+name = "gs-sim-zones"
+description = "Exact zone and brush-volume questions a tick asks for every player: which event a point is in, which boxes a hull touches or stands on. Pure."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
