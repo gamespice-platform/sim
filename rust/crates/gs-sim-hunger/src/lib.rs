@@ -6,6 +6,8 @@
 //! velocities and directions are `f32` in the engine's order, script floats are `f64`, and a script float that scales
 //! a vector is narrowed first, as the engine does.
 
+pub mod rocks;
+pub mod scatter;
 #[cfg(test)]
 mod tests;
 

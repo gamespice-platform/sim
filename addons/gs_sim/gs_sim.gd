@@ -134,6 +134,7 @@ const MODULES := {
 	&"traps": &"GSSimTraps",
 	&"deathrun": &"GSSimCoursePose",
 	&"hunger": &"GSSimHunger",
+	&"hunger_level": &"GSSimHungerLevel",
 	&"survivors": &"GSSimSurvivors",
 	&"water_boxes": &"GSSimWaterBoxes",
 	&"motor2d": &"GSSimMotor2D",

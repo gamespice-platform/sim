@@ -2,13 +2,16 @@
 //!
 //! `roam` is `HungryWorld._simulate_monsters`' inner loop with GameSpice 2D's blob motor in it, `feeders` and
 //! `first_hunter` say which pieces the eating rules have any work for (the script does the eating), and `sweep` is
-//! `_sync_flags` with each monster's mass. Everything is read before anything is written, so a call that cannot read
+//! `_sync_flags` with each monster's mass. `mergers`, `wedged`, `touching` and `hunter_contacts` say in the same way who
+//! merging, shedding, hazards and hunters have work for. Everything is read before anything is written, so a call that cannot read
 //! something says so (`false`, `-2` or an empty answer) with the world as it was and the script does that stage.
 //! `gs_sim_hunger` is the maths; game-hungario's `headless_native_tick` holds both to the script's bits.
 
 use crate::grid2d::GSSimGrid2D;
+use crate::hunger_level::fill;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
+use gs_sim_hunger::rocks::{Rock, WEDGED_DEPTH, wedged_depth};
 use gs_sim_hunger::{
     ADMIN_ALL, Bounds, Diner, FREEZE, Order, Piece, Place, Rules, V2, first_hunter, rider, roam,
 };
@@ -44,6 +47,7 @@ struct Names {
     flags: StringName,
     admin: StringName,
     tick: StringName,
+    alive: StringName,
 }
 
 impl Names {
@@ -65,6 +69,7 @@ impl Names {
             flags: "flags".into(),
             admin: "admin".into(),
             tick: "tick".into(),
+            alive: "alive".into(),
         }
     }
 }
@@ -73,15 +78,15 @@ fn read<T: FromGodot>(from: &Gd<Object>, name: &StringName) -> Option<T> {
     from.get(name).try_to::<T>().ok()
 }
 
-fn v2(v: Vector2) -> V2 {
+pub(crate) fn v2(v: Vector2) -> V2 {
     V2::new(v.x, v.y)
 }
 
-fn vector(v: V2) -> Vector2 {
+pub(crate) fn vector(v: V2) -> Vector2 {
     Vector2::new(v.x, v.y)
 }
 
-fn bounds(r: Rect2) -> Bounds {
+pub(crate) fn bounds(r: Rect2) -> Bounds {
     Bounds::new(v2(r.position), v2(r.size))
 }
 
@@ -111,6 +116,62 @@ pub struct GSSimHunger {
     pieces: Vec<Piece>,
     bodies: Vec<Body>,
     query: Vec<i64>,
+    rocks: Vec<Rock>,
+}
+
+/// A monster's pieces: where each is and how wide.
+type Discs = Vec<(V2, f64)>;
+
+/// Where a piece is and how wide.
+fn disc(names: &Names, piece: &Variant) -> Option<(V2, f64)> {
+    let piece = piece.try_to::<Gd<Object>>().ok()?;
+    let state: Gd<Object> = read(&piece, &names.state)?;
+    Some((
+        v2(read(&state, &names.position)?),
+        read(&state, &names.radius)?,
+    ))
+}
+
+/// Every living monster's discs, with where it is in the list.
+fn discs(names: &Names, monsters: &AnyArray) -> Option<Vec<(usize, Discs)>> {
+    let mut out = Vec::with_capacity(monsters.len());
+    for (i, monster) in monsters.iter_shared().enumerate() {
+        let monster = monster.try_to::<Gd<Object>>().ok()?;
+        if !read::<bool>(&monster, &names.alive)? {
+            continue;
+        }
+        let pieces: AnyArray = read(&monster, &names.pieces)?;
+        let own: Option<Vec<_>> = pieces.iter_shared().map(|p| disc(names, &p)).collect();
+        out.push((i, own?));
+    }
+    Some(out)
+}
+
+/// The discs of `monster`'s pieces that may merge at `tick`.
+fn ready_discs(names: &Names, monster: &Variant, tick: i64) -> Option<Vec<(V2, f64)>> {
+    let monster = monster.try_to::<Gd<Object>>().ok()?;
+    let pieces: AnyArray = read(&monster, &names.pieces)?;
+    let mut out = Vec::new();
+    if pieces.len() < 2 {
+        return Some(out);
+    }
+    for piece in pieces.iter_shared() {
+        let own = piece.try_to::<Gd<Object>>().ok()?;
+        if tick >= read::<i64>(&own, &names.merge_tick)? {
+            out.push(disc(names, &piece)?);
+        }
+    }
+    Some(out)
+}
+
+/// The answer for "something did not read".
+fn unread() -> PackedInt64Array {
+    PackedInt64Array::from(&[-2][..])
+}
+
+fn indexes(found: impl Iterator<Item = usize>) -> PackedInt64Array {
+    let out: Vec<i64> = found.map(|i| i as i64).collect();
+    PackedInt64Array::from(&out[..])
 }
 
 /// The effect bits of a monster's `effects` (flag to the tick it runs out) at `tick`.
@@ -415,5 +476,109 @@ impl GSSimHunger {
             masses.push(mass);
         }
         PackedFloat64Array::from(&masses[..])
+    }
+
+    /// Which monsters, by index, have two pieces that `_resolve_merges` would merge now: both past their merge tick
+    /// and the nearer than the wider one's radius. -2 alone when something did not read.
+    #[func]
+    fn mergers(&mut self, monsters: AnyArray, tick: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimHunger.mergers");
+        let names = self.names.get_or_insert_with(Names::new);
+        let mut out = Vec::new();
+        for (i, monster) in monsters.iter_shared().enumerate() {
+            let Some(ready) = ready_discs(names, &monster, tick) else {
+                return unread();
+            };
+            let touching = ready.iter().enumerate().any(|(a, first)| {
+                ready[a + 1..].iter().any(|second| {
+                    f64::from(first.0.minus(second.0).length()) <= first.1.max(second.1)
+                })
+            });
+            if touching {
+                out.push(i);
+            }
+        }
+        indexes(out.into_iter())
+    }
+
+    /// Which of `pieces`, by index, are still in a rock after being pushed out and held in the arena, as
+    /// `HungryWorld.wedged_depth` measures it. -2 alone when something did not read.
+    #[func]
+    fn wedged(
+        &mut self,
+        pieces: AnyArray,
+        arena: Rect2,
+        blocks: PackedVector3Array,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimHunger.wedged");
+        fill(&mut self.rocks, &blocks);
+        let names = self.names.get_or_insert_with(Names::new);
+        let all: Option<Vec<(V2, f64)>> = pieces.iter_shared().map(|p| disc(names, &p)).collect();
+        let Some(all) = all else {
+            return unread();
+        };
+        let arena = bounds(arena);
+        indexes(
+            all.iter()
+                .enumerate()
+                .filter(|(_, (at, radius))| {
+                    wedged_depth(*at, *radius, arena, &self.rocks) > WEDGED_DEPTH
+                })
+                .map(|(i, _)| i),
+        )
+    }
+
+    /// Which living monsters, by index, have a piece overlapping a disc of the lists (one radius a place): the ones
+    /// a hazard has anything to do to. -2 alone when something did not read.
+    #[func]
+    fn touching(
+        &mut self,
+        monsters: AnyArray,
+        places: PackedVector2Array,
+        radii: PackedFloat64Array,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimHunger.touching");
+        let names = self.names.get_or_insert_with(Names::new);
+        let Some(all) = discs(names, &monsters) else {
+            return unread();
+        };
+        let near = |at: V2, own: f64| {
+            places
+                .as_slice()
+                .iter()
+                .zip(radii.as_slice())
+                .any(|(&place, &radius)| f64::from(at.minus(v2(place)).length()) < radius + own)
+        };
+        indexes(
+            all.iter()
+                .filter(|(_, own)| own.iter().any(|&(at, radius)| near(at, radius)))
+                .map(|&(i, _)| i),
+        )
+    }
+
+    /// The first hunter, by index, that reaches a living monster's piece: no hunter before it meets anybody. -1 for
+    /// none, -2 when something did not read.
+    #[func]
+    fn hunter_contacts(
+        &mut self,
+        monsters: AnyArray,
+        hunters: PackedVector2Array,
+        reaches: PackedFloat64Array,
+    ) -> i64 {
+        crate::calls::hit("GSSimHunger.hunter_contacts");
+        let names = self.names.get_or_insert_with(Names::new);
+        let Some(all) = discs(names, &monsters) else {
+            return -2;
+        };
+        hunters
+            .as_slice()
+            .iter()
+            .zip(reaches.as_slice())
+            .position(|(&hunter, &reach)| {
+                all.iter()
+                    .flat_map(|(_, own)| own)
+                    .any(|&(at, radius)| f64::from(v2(hunter).minus(at).length()) <= reach + radius)
+            })
+            .map_or(-1, |i| i as i64)
     }
 }

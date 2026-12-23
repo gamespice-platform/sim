@@ -22,5 +22,6 @@ extends RefCounted
 # 16: GSSimBusRoads, GSSimBusStreets, GSSimBusLookout.
 # 17: GSSimCopter.
 # 18: GSSimHullVolumes.add_effect, GSSimHullRider, GSSimRideBook, GSSimGuideLine, GSSimZoneIndex.
-const LEVEL := 18
+# 19: GSSimHungerLevel; GSSimHunger.mergers, wedged, touching and hunter_contacts.
+const LEVEL := 19
 const OLDEST := 1
