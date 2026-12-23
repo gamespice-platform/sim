@@ -164,6 +164,13 @@ mod net_core;
 mod net_pack;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_batch;
+#[cfg(all(
+    feature = "net_pull_batch",
+    feature = "motor",
+    feature = "players",
+    feature = "events"
+))]
+mod net_pull_states;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_views;
 #[cfg(feature = "net_core")]

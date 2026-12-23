@@ -23,7 +23,7 @@ use gs_sim_snapshot::net_rest::{challenge_value_wire, challenge_wire, health_wir
 pub struct GSSimFpsNetPullBatch {
     wire: HashMap<StringName, i64>,
     /// [`FIELDS`] as names, made on the first [method pull_apply].
-    names: Vec<StringName>,
+    pub(crate) names: Vec<StringName>,
     /// Tracked players by handle; an untracked handle is reused.
     pub(crate) rows: Vec<Option<Tracked>>,
     free: Vec<usize>,
@@ -35,9 +35,9 @@ pub struct GSSimFpsNetPullBatch {
 
 /// One tracked player: his net object and what is kept for it between ticks.
 pub(crate) struct Tracked {
-    net: Gd<Object>,
+    pub(crate) net: Gd<Object>,
     id: StringName,
-    row: Resident,
+    pub(crate) row: Resident,
     /// The net's identity where this peer has the say over it ([method write_rest]).
     pub(crate) identity: Option<Gd<Object>>,
     /// The `interest_aim` last written on it.
@@ -456,7 +456,7 @@ impl GSSimFpsNetPullBatch {
 }
 
 /// The held movement values on [param net] itself, for a row's first pull.
-fn read_held(net: &Gd<Object>, names: &[StringName]) -> HeldView {
+pub(crate) fn read_held(net: &Gd<Object>, names: &[StringName]) -> HeldView {
     let v = net.get(&names[1]).try_to::<Vector3>().unwrap_or_default();
     HeldView {
         velocity: [v.x, v.y, v.z],
@@ -467,7 +467,7 @@ fn read_held(net: &Gd<Object>, names: &[StringName]) -> HeldView {
 
 /// Sets the fields of [param f] whose bit in [param changed] is on, with the variant types the script's typed
 /// properties hold ([`FIELDS`]' order).
-fn write_changed(net: &mut Gd<Object>, names: &[StringName], f: &Fields, changed: u32) {
+pub(crate) fn write_changed(net: &mut Gd<Object>, names: &[StringName], f: &Fields, changed: u32) {
     let v3 = |p: [f32; 3]| Vector3::new(p[0], p[1], p[2]).to_variant();
     for (k, name) in names.iter().enumerate().take(FIELD_COUNT) {
         if changed >> k & 1 == 0 {
@@ -499,7 +499,7 @@ fn write_changed(net: &mut Gd<Object>, names: &[StringName], f: &Fields, changed
 }
 
 impl GSSimFpsNetPullBatch {
-    fn name_fields(&mut self) {
+    pub(crate) fn name_fields(&mut self) {
         if self.names.is_empty() {
             self.names = FIELDS.iter().map(|f| StringName::from(*f)).collect();
         }
