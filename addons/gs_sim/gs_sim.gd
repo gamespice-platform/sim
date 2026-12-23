@@ -101,6 +101,8 @@ const MODULES := {
 	&"roster_tick": &"GSSimRosterTick",
 	&"roster_fill": &"GSSimRosterFill",
 	&"roster_leave": &"GSSimRosterLeave",
+	&"roster_guns": &"GSSimRosterGuns",
+	&"roster_walk": &"GSSimRosterWalk",
 	&"npc_steer": &"GSSimNpcSteer",
 	&"prey": &"GSSimPrey",
 	&"contacts": &"GSSimBotContacts",

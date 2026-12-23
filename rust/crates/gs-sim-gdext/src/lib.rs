@@ -345,11 +345,15 @@ mod road;
 #[cfg(all(feature = "motor", feature = "volumes"))]
 mod roster_fill;
 #[cfg(feature = "motor")]
+mod roster_guns;
+#[cfg(feature = "motor")]
 mod roster_leave;
 #[cfg(feature = "motor")]
 mod roster_tick;
 #[cfg(feature = "motor")]
 mod roster_tick_end;
+#[cfg(feature = "motor")]
+mod roster_walk;
 #[cfg(feature = "route")]
 mod route;
 #[cfg(feature = "rank")]
