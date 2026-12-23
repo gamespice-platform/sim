@@ -62,13 +62,17 @@ pub struct Swap {
 }
 
 impl Swap {
+    /// Names the bones and wrists. A cut changes the wrists and eases from the pose kept before it, so
+    /// that pose goes only when the bones differ.
     pub fn set(&mut self, bones: &[i32], wrists: [i32; 2]) {
-        self.bones = bones.to_vec();
         self.wrists = wrists;
-        self.from.clear();
+        if self.bones != bones {
+            self.bones = bones.to_vec();
+            self.from.clear();
+        }
     }
 
-    /// Whether [`Swap::keep`] ran since [`Swap::set`]: there is a pose to ease from.
+    /// Whether [`Swap::keep`] ran since the bones were named: there is a pose to ease from.
     pub fn kept(&self) -> bool {
         self.from.len() == self.bones.len()
     }
@@ -367,6 +371,8 @@ mod tests {
         let eye = Vec3::new(0.0, 0.0, 0.0);
         let near = swap.keep(&arm, &Xform::IDENTITY, eye);
         assert!(swap.kept() && near[1].is_infinite());
+        swap.set(&BONES, [-1, 3]);
+        assert!(swap.kept());
         arm.rot[1] = [0.0, 0.0, 1.0, 0.0];
         swap.ease(&mut arm, &Xform::IDENTITY, eye, 0.0, near, false);
         assert_eq!(arm.rot[1], [0.0, 0.0, 0.0, 1.0]);

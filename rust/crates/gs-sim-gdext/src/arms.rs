@@ -261,7 +261,8 @@ impl GSSimViewArms {
         trunk_hold(&mut self.rig.on(&mut skeleton), &self.trunk, hold);
     }
 
-    /// The bones a cut eases, and the firing and support wrist (-1 without one). Forgets the kept pose.
+    /// The bones a cut eases, and the firing and support wrist (-1 without one).
+    /// The kept pose stays while the bones are the same.
     #[func]
     fn swap_set(&mut self, bones: PackedInt32Array, right_wrist: i32, left_wrist: i32) {
         crate::calls::hit("GSSimViewArms.swap_set");
