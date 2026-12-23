@@ -65,12 +65,12 @@ static func _bodies(check: Callable, native: Object, rng: RandomNumberGenerator)
 		found += want.size()
 		if native.fast_bodies(props, LIMIT_SQ) != want:
 			wrong += 1
-	check.call("playlot: the fast bodies are the script's (%d found)" % found, wrong == 0 and found > 0)
+	check.call(wrong == 0 and found > 0, "playlot: the fast bodies are the script's (%d found)" % found)
 	for held in props:
 		if held.node != null:
 			held.node.free()
 	var freed: PackedInt32Array = native.fast_bodies(props, LIMIT_SQ)
-	check.call("playlot: a freed body is handed back for the script to decide", freed.size() == 32)
+	check.call(freed.size() == 32, "playlot: a freed body is handed back for the script to decide")
 
 
 static func _walkers(check: Callable, native: Object, rng: RandomNumberGenerator) -> void:
@@ -94,9 +94,9 @@ static func _walkers(check: Callable, native: Object, rng: RandomNumberGenerator
 		found += want.size()
 		if native.fast_walkers(players, LIMIT_SQ) != want:
 			wrong += 1
-	check.call("playlot: the fast walkers are the script's (%d found)" % found, wrong == 0 and found > 0)
+	check.call(wrong == 0 and found > 0, "playlot: the fast walkers are the script's (%d found)" % found)
 	(players[&"u3"] as Walker).controller = null
-	check.call("playlot: a player that does not read is handed back", (native.fast_walkers(players, 1.0e9) as PackedInt32Array) == PackedInt32Array([3]))
+	check.call((native.fast_walkers(players, 1.0e9) as PackedInt32Array) == PackedInt32Array([3]), "playlot: a player that does not read is handed back")
 
 
 static func _ids(check: Callable, native: Object, rng: RandomNumberGenerator) -> void:
@@ -123,6 +123,6 @@ static func _ids(check: Callable, native: Object, rng: RandomNumberGenerator) ->
 			wrong_due += 1
 		if native.swinging(doors) != moving:
 			wrong_doors += 1
-	check.call("playlot: the due debris is the script's, in order", wrong_due == 0)
-	check.call("playlot: the swinging doors are the script's, in order", wrong_doors == 0)
-	check.call("playlot: a door that does not read is handed back", native.swinging({7: {"open": true}, 8: {"open": true, "t": 1.0}}) == PackedInt64Array([7]))
+	check.call(wrong_due == 0, "playlot: the due debris is the script's, in order")
+	check.call(wrong_doors == 0, "playlot: the swinging doors are the script's, in order")
+	check.call(native.swinging({7: {"open": true}, 8: {"open": true, "t": 1.0}}) == PackedInt64Array([7]), "playlot: a door that does not read is handed back")
