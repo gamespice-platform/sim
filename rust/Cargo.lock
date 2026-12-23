@@ -147,6 +147,13 @@ name = "gs-sim-contacts"
 version = "0.1.0"
 
 [[package]]
+name = "gs-sim-course"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
+
+[[package]]
 name = "gs-sim-crc"
 version = "0.1.0"
 
@@ -203,6 +210,7 @@ dependencies = [
  "gs-sim-brain",
  "gs-sim-clips",
  "gs-sim-contacts",
+ "gs-sim-course",
  "gs-sim-crc",
  "gs-sim-crowd",
  "gs-sim-damage",

@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-course"
+description = "A course's turned zones (kill, teleport, checkpoint, finish) asked for a tick's runners at once, and the legs a bot's path takes: pure."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

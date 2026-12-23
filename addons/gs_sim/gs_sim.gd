@@ -90,6 +90,8 @@ const MODULES := {
 	&"drop_rows": &"GSSimDropRows",
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",
+	&"zones": &"GSSimZones",
+	&"course_legs": &"GSSimCourseLegs",
 	&"panes": &"GSSimPaneSweep",
 	&"unlag": &"GSSimUnlagRing",
 	&"events": &"GSSimTickEvents",

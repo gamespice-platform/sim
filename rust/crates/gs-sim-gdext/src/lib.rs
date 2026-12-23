@@ -184,6 +184,8 @@ mod npc_ai_senses;
 #[cfg(feature = "objective")]
 mod objective;
 // The same rules over the script's own objective objects.
+#[cfg(feature = "course")]
+mod course;
 #[cfg(feature = "objective")]
 mod objective_live;
 #[cfg(feature = "zombie")]
