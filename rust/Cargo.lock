@@ -136,6 +136,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-sim-buses"
+version = "0.1.0"
+
+[[package]]
 name = "gs-sim-clips"
 version = "0.1.0"
 dependencies = [
@@ -208,6 +212,7 @@ dependencies = [
  "gs-sim-audio",
  "gs-sim-bots",
  "gs-sim-brain",
+ "gs-sim-buses",
  "gs-sim-clips",
  "gs-sim-contacts",
  "gs-sim-course",

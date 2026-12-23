@@ -123,6 +123,8 @@ mod hulls;
 mod hunger;
 #[cfg(feature = "playlot")]
 mod playlot;
+#[cfg(feature = "buses")]
+mod buses;
 #[cfg(feature = "net_bits")]
 mod input_batch;
 #[cfg(feature = "net_bits")]
