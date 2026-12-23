@@ -9,10 +9,13 @@
 //! the sidestep), in the script's order and precision too.
 //!
 //! [`tree::Tree`] walks a behaviour tree's selectors and sequences; its leaves stay in script.
+//!
+//! [`sched::sweep`] is `GSNpcAiScheduler.advance`'s walk over every brain.
 
 pub mod avoid;
 pub mod damage;
 pub mod memory;
+pub mod sched;
 pub mod stress;
 pub mod tree;
 

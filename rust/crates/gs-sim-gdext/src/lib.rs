@@ -200,6 +200,8 @@ mod net_pull_views;
 mod net_rest;
 #[cfg(feature = "npc_ai_avoid")]
 mod npc_ai_avoid;
+#[cfg(feature = "npc_ai_sched")]
+mod npc_ai_sched;
 #[cfg(feature = "npc_ai_senses")]
 mod npc_ai_senses;
 #[cfg(feature = "npc_ai_tree")]

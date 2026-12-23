@@ -61,6 +61,7 @@ const MODULES := {
 	&"npc_ai_senses": &"GSSimNpcAiSenses",
 	&"npc_ai_avoid": &"GSSimNpcAiAvoid",
 	&"npc_ai_tree": &"GSSimNpcAiTree",
+	&"npc_ai_sched": &"GSSimNpcAiSched",
 	&"figure": &"GSSimLegs",
 	&"figure_steps": &"GSSimFigureSteps",
 	&"finger_ease": &"GSSimFingerEase",
