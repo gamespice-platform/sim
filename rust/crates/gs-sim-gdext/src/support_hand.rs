@@ -107,6 +107,11 @@ impl GSSimSupportHand {
         }
     }
 
+    /// Whether the hand told last is [param skeleton]'s.
+    pub(crate) fn knows(&self, skeleton: &Gd<Skeleton3D>) -> bool {
+        self.measured_on == skeleton.instance_id().to_i64()
+    }
+
     pub(crate) fn run(
         &mut self,
         skeleton: &mut Gd<Skeleton3D>,

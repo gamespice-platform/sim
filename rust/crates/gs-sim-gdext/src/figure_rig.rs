@@ -44,6 +44,8 @@ const ON_BONE: i64 = 2048;
 /// The answer's bits.
 const EASED: i64 = 1;
 const SUPPORTED: i64 = 2;
+/// The support arm was solved again after the ease moved the gun arm.
+const RESOLVED: i64 = 4;
 
 /// The swap share the other hand lets go at (`GSHumanoidCarryPose.FREE_FROM`).
 const FREE_FROM: f64 = 0.3;
@@ -216,50 +218,110 @@ impl GSSimFigureRig {
                 w.wrap = 0.0;
             }
             out[4] = w.wrap;
-            let mut hold = [0.0; VALUES];
-            let mut how = DREW;
-            if bits & TWO_HANDED != 0 && bits & (DOWNED | GIVEN) == 0 {
-                how |= REACH_ON_GRIP | SEAT_ON_GRIP;
-            }
-            if w.reach > 0.0 || w.seat > 0.0 || w.wrap > 0.0 {
-                if game {
-                    put(&mut hold, 0, grip_now(&skeleton));
-                } else {
-                    how |= AT_GRIP;
-                }
-                put(&mut hold, 3, pole);
-                let up = skeleton.get_global_transform().basis.inverse() * Vector3::UP;
-                put(&mut hold, 6, up);
-            }
-            hold[9] = w.reach;
-            hold[10] = w.wrap;
-            hold[11] = w.seat;
-            hold[12] = how as f64;
-            if let Some(hand) = &mut self.hand {
-                hand.bind_mut().run(
-                    &mut skeleton.clone(),
-                    clip.support.as_slice(),
-                    clip.chain.as_slice(),
-                    &hold,
-                    grip,
-                );
-            }
+            let aim = if game { grip_now(&skeleton) } else { NONE };
+            self.close(&skeleton, bits, w, aim, pole, grip);
         }
 
         let mut told = if supported { SUPPORTED } else { 0 };
         if let Some(ease) = &mut self.ease {
-            let id = if held { clip.id } else { 0 };
-            let eased = ease.bind_mut().ease(Some(skeleton), held, id, grip);
+            let id = if held { self.clip.id } else { 0 };
+            let eased = ease.bind_mut().ease(Some(skeleton.clone()), held, id, grip);
             if eased.w > 0.0 {
                 told |= EASED;
                 if grip.is_finite() {
                     grip = Vector3::new(eased.x, eased.y, eased.z);
+                }
+                let target = if game { grip_now(&skeleton) } else { grip };
+                if held
+                    && supported
+                    && target.is_finite()
+                    && let Some(wrap) =
+                        self.again(&skeleton, row, eases, target, pole, weight, grip)
+                {
+                    out[4] = wrap;
+                    told |= RESOLVED;
                 }
             }
         }
         put(&mut out, 0, grip);
         out[3] = told as f64;
         out
+    }
+
+    /// The support hand stretched to [param aim] (the game's grip, not finite for the carry's own
+    /// [param grip]) and closed round it.
+    fn close(
+        &mut self,
+        skeleton: &Gd<Skeleton3D>,
+        bits: i64,
+        w: Weights,
+        aim: Vector3,
+        pole: Vector3,
+        grip: Vector3,
+    ) {
+        let mut hold = [0.0; VALUES];
+        let mut how = DREW;
+        if bits & TWO_HANDED != 0 && bits & (DOWNED | GIVEN) == 0 {
+            how |= REACH_ON_GRIP | SEAT_ON_GRIP;
+        }
+        if w.reach > 0.0 || w.seat > 0.0 || w.wrap > 0.0 {
+            if bits & GAME_GRIP != 0 {
+                put(&mut hold, 0, aim);
+            } else {
+                how |= AT_GRIP;
+            }
+            put(&mut hold, 3, pole);
+            let up = skeleton.get_global_transform().basis.inverse() * Vector3::UP;
+            put(&mut hold, 6, up);
+        }
+        hold[9] = w.reach;
+        hold[10] = w.wrap;
+        hold[11] = w.seat;
+        hold[12] = how as f64;
+        if let Some(hand) = &mut self.hand {
+            hand.bind_mut().run(
+                &mut skeleton.clone(),
+                self.clip.support.as_slice(),
+                self.clip.chain.as_slice(),
+                &hold,
+                grip,
+            );
+        }
+    }
+
+    /// `GSHumanoidFigure._apply_support` once the ease has moved the gun arm: the arm solved to
+    /// [param target] and the hand closed again. The wrap's weight, or none for a cupped grip whose
+    /// hand is not measured yet, which the script measures and draws.
+    #[allow(clippy::too_many_arguments)]
+    fn again(
+        &mut self,
+        skeleton: &Gd<Skeleton3D>,
+        row: &[f64; ROW],
+        eases: [f64; 4],
+        target: Vector3,
+        pole: Vector3,
+        weight: f64,
+        grip: Vector3,
+    ) -> Option<f64> {
+        let bits = row[0] as i64;
+        let mut w = weights(bits, row[13], eases);
+        if bits & GIVEN == 0 && bits & SHORT != 0 && grip.is_finite() {
+            // A cupped grip closes at the weight a given one would.
+            w.wrap = weights(bits | GIVEN, row[13], eases).wrap;
+        }
+        if w.wrap > 0.0 && !self.hand.as_ref()?.bind().knows(skeleton) {
+            return None;
+        }
+        self.pose.as_mut()?.bind_mut().support(
+            Some(skeleton.clone()),
+            self.clip.support.clone(),
+            self.clip.chain.clone(),
+            target,
+            pole,
+            weight,
+        );
+        self.close(skeleton, bits, w, target, pole, grip);
+        Some(w.wrap)
     }
 }
 

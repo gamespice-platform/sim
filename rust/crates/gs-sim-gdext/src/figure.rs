@@ -817,7 +817,7 @@ impl GSSimFigurePose {
 
     /// `GSHumanoidIk.two_bone_under(skeleton, bones, chain_pose(skeleton, chain), target, pole, weight)`.
     #[func]
-    fn support(
+    pub(crate) fn support(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         bones: PackedInt32Array,
