@@ -91,6 +91,7 @@ const MODULES := {
 	&"view_roster": &"GSSimViewRoster",
 	&"drop_rows": &"GSSimDropRows",
 	&"body_place": &"GSSimBodyPlace",
+	&"npc_steer": &"GSSimNpcSteer",
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",
 	&"zones": &"GSSimZones",

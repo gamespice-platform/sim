@@ -88,6 +88,7 @@ func _run() -> void:
 		checks.call(&"run", _check)
 	if ClassDB.class_exists(&"GSSimRandom"):
 		_test_mix4()
+	preload("res://examples/npc_steer_checks.gd").run(_check, self)
 	if GSSim.has(&"world_hold"):
 		WorldHoldChecks.run(_check, self)
 	print("")

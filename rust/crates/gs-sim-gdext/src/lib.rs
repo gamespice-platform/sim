@@ -185,6 +185,8 @@ mod net_rest;
 mod npc_ai_avoid;
 #[cfg(feature = "npc_ai_senses")]
 mod npc_ai_senses;
+#[cfg(feature = "npc_steer")]
+mod npc_steer;
 #[cfg(feature = "objective")]
 mod objective;
 // The same rules over the script's own objective objects.
