@@ -23,5 +23,6 @@ extends RefCounted
 # 17: GSSimCopter.
 # 18: GSSimHullVolumes.add_effect, GSSimHullRider, GSSimRideBook, GSSimGuideLine, GSSimZoneIndex.
 # 19: GSSimHungerLevel; GSSimHunger.mergers, wedged, touching and hunter_contacts.
-const LEVEL := 19
+# 20: GSSimPlaylot.near_bodies, near_nodes, drive, look_at and hold_rope.
+const LEVEL := 20
 const OLDEST := 1

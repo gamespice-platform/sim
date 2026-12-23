@@ -36,6 +36,9 @@ static func run(check: Callable) -> void:
 	_bodies(check, native, rng)
 	_walkers(check, native, rng)
 	_ids(check, native, rng)
+	_near(check, native, rng)
+	_steps(check, native, rng)
+	_ropes(check, native)
 
 
 static func _speed(rng: RandomNumberGenerator) -> Vector3:
@@ -126,3 +129,96 @@ static func _ids(check: Callable, native: Object, rng: RandomNumberGenerator) ->
 	check.call(wrong_due == 0, "playlot: the due debris is the script's, in order")
 	check.call(wrong_doors == 0, "playlot: the swinging doors are the script's, in order")
 	check.call(native.swinging({7: {"open": true}, 8: {"open": true, "t": 1.0}}) == PackedInt64Array([7]), "playlot: a door that does not read is handed back")
+
+
+static func _spot(rng: RandomNumberGenerator) -> Vector3:
+	return Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-6.0, 6.0))
+
+
+static func _near(check: Callable, native: Object, rng: RandomNumberGenerator) -> void:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var props: Array[Held] = []
+	var nodes: Array[Node3D] = []
+	for i in 30:
+		var held := Held.new()
+		if i % 6 != 0:
+			held.node = RigidBody3D.new()
+			root.add_child(held.node)
+			nodes.append(held.node as Node3D)
+		props.append(held)
+	var wrong := 0
+	var found := 0
+	for round_at in ROUNDS:
+		for node in nodes:
+			node.global_position = _spot(rng)
+		var centre := nodes[round_at % nodes.size()]
+		var bodies := PackedInt32Array()
+		for i in props.size():
+			var body := props[i].node as RigidBody3D
+			if body == null:
+				continue
+			var away := body.global_position - centre.global_position
+			away.y = 0.0
+			if away.length() >= 0.01 and away.length() <= 4.0:
+				bodies.append(i)
+		var spots := PackedVector3Array()
+		for node in nodes:
+			if node != centre and node.global_position.distance_to(centre.global_position) <= 2.4:
+				spots.append(node.global_position)
+		found += bodies.size() + spots.size()
+		if native.near_bodies(props, centre.global_position, 4.0) != bodies or native.near_nodes(nodes, centre, 2.4) != spots:
+			wrong += 1
+	check.call(wrong == 0 and found > 0, "playlot: what is in reach is the script's (%d found)" % found)
+	for node in nodes:
+		node.free()
+
+
+static func _steps(check: Callable, native: Object, rng: RandomNumberGenerator) -> void:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var mine := RigidBody3D.new()
+	var theirs := RigidBody3D.new()
+	root.add_child(mine)
+	root.add_child(theirs)
+	var wrong := 0
+	for round_at in ROUNDS * 4:
+		var direction := _spot(rng)
+		if round_at % 8 == 0:
+			direction = [Vector3.FORWARD, Vector3.BACK, Vector3.UP, Vector3(0.005, 1.0, 0.0)][(round_at / 8) % 4]
+		var speed := rng.randf_range(0.0, 8.0)
+		var grip := rng.randf_range(0.0, 200.0)
+		mine.linear_velocity = _spot(rng)
+		theirs.linear_velocity = mine.linear_velocity
+		mine.angular_velocity = Vector3.ONE
+		theirs.angular_velocity = Vector3.ONE
+		var flat := Vector3(direction.x, 0.0, direction.z)
+		var moves := flat.length_squared() >= 0.0001
+		if moves:
+			var goal := flat.normalized() * speed
+			var blend := clampf(grip * 0.0078125, 0.0, 1.0)
+			var now := theirs.linear_velocity
+			theirs.linear_velocity = Vector3(lerpf(now.x, goal.x, blend), now.y, lerpf(now.z, goal.z, blend))
+			theirs.angular_velocity = Vector3.ZERO
+			theirs.global_transform.basis = Basis(Quaternion(Vector3.FORWARD, flat.normalized()))
+		if native.drive(mine, direction, speed, 0.0078125, grip) != moves or native.look_at(mine, direction) != moves:
+			wrong += 1
+		elif mine.linear_velocity != theirs.linear_velocity or mine.angular_velocity != theirs.angular_velocity or mine.global_transform != theirs.global_transform:
+			wrong += 1
+	check.call(wrong == 0, "playlot: an NPC's step is the script's, to the bit (%d differ)" % wrong)
+	mine.free()
+	theirs.free()
+
+
+## By hand: a 2 kg body a metre past a 2 m rope, leaving at 1 m/s, is pulled back by 3 N s (see the crate's test).
+static func _ropes(check: Callable, native: Object) -> void:
+	var body := RigidBody3D.new()
+	body.mass = 2.0
+	body.gravity_scale = 0.0
+	(Engine.get_main_loop() as SceneTree).root.add_child(body)
+	body.global_position = Vector3(3.0, 0.0, 0.0)
+	body.linear_velocity = Vector3(1.0, 0.0, 0.0)
+	check.call(not native.hold_rope(body, null, Vector3.ZERO, Vector3.ZERO, 3.0, 0.25, 0.5), "playlot: a slack rope pulls nothing")
+	check.call(native.hold_rope(body, null, Vector3.ZERO, Vector3.ZERO, 2.0, 0.25, 0.5), "playlot: a stretched rope pulls")
+	check.call(body.linear_velocity.is_equal_approx(Vector3(-0.5, 0.0, 0.0)), "playlot: a rope's pull is the script's (%s)" % body.linear_velocity)
+	body.freeze = true
+	check.call(not native.hold_rope(body, null, Vector3.ZERO, Vector3.ZERO, 2.0, 0.25, 0.5), "playlot: a frozen body is not pulled")
+	body.free()
