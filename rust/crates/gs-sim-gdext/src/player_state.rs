@@ -39,6 +39,8 @@ pub struct GSSimPlayerState {
     #[cfg(all(feature = "weapon", feature = "volumes"))]
     pub(crate) gates: gs_sim_players::walk::Gates,
     #[cfg(all(feature = "weapon", feature = "volumes"))]
+    pub(crate) rests: gs_sim_players::walk::Rests,
+    #[cfg(all(feature = "weapon", feature = "volumes"))]
     pub(crate) walk_rules: crate::player_walk::Rules,
     #[cfg(all(feature = "weapon", feature = "volumes"))]
     pub(crate) walk: Option<gs_sim_players::walk::Walk>,
@@ -113,8 +115,9 @@ impl GSSimPlayerState {
     /// 18: where the players look (`tell_pitches`, `aim_view`, `walk_aims_told`, `LEFT_VIEW`, and
     /// `GSSimFpsNetPullBatch.write_aims_left`, `GSSimKillViewBatch.record_told`).
     /// 19: `hold_moves`, whose hold a freeze must change.
+    /// 20: the walk while the weapons tick after it (`WALK_TURNS`), resting bodies included (`tell_rests`).
     #[constant]
-    const API: i64 = 19;
+    const API: i64 = 20;
     /// Columns of [`Self::write`] and [`Self::row`].
     #[constant]
     const COL_TEAM: i64 = state::TEAM as i64;
@@ -181,6 +184,7 @@ impl GSSimPlayerState {
         {
             self.gates.clear(slot);
             self.leaves.clear(slot);
+            self.rests.clear(slot);
         }
         self.told.clear(slot);
         self.views.clear(slot);

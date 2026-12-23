@@ -3,7 +3,7 @@
 
 use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
-use gs_sim_motor::cols::{PREVIOUS_BUTTONS, YAW};
+use gs_sim_motor::cols::PREVIOUS_BUTTONS;
 use gs_sim_players::due::BUTTON_SPRINT;
 use gs_sim_players::leave::{self, Left};
 use gs_sim_weapon::lanes;
@@ -78,10 +78,10 @@ impl GSSimPlayerState {
                 words.push(-1);
                 continue;
             }
-            let ran = motor.slot_tick(motor.keyed_slot(slot));
-            let Some((feet, held, yaw)) = ran.and_then(|(_, new, _)| {
-                let feet = *new.first_chunk::<3>()?;
-                Some((feet, new[PREVIOUS_BUTTONS] as i64, new[YAW]))
+            let stood = self.stood(&motor, slot, tick);
+            let Some((feet, held, yaw)) = stood.and_then(|s| {
+                let feet = *s.new.first_chunk::<3>()?;
+                Some((feet, s.new[PREVIOUS_BUTTONS] as i64, s.yaw))
             }) else {
                 self.leaves.clear(slot);
                 self.views.forget(slot);

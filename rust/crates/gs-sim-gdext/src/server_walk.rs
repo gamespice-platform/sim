@@ -97,8 +97,8 @@ impl GSSimServerTick {
             if state.turn(slot, walk) < least {
                 return None;
             }
-            let (_, new, _) = motor.slot_tick(motor.keyed_slot(slot))?;
-            new.first_chunk::<3>().copied()
+            let stood = state.stood(&motor, slot, walk.tick)?;
+            stood.new.first_chunk::<3>().copied()
         };
         let roster = state.states.roster();
         let count = to.min(roster.len()).saturating_sub(from);

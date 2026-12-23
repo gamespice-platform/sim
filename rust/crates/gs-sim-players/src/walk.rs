@@ -21,6 +21,32 @@ pub struct Gate {
     pub map: i64,
 }
 
+/// The bodies that skip their motor this tick, by the player table's slot: the tick told and the yaw their command turned them to.
+#[derive(Debug, Default)]
+pub struct Rests(Vec<Option<(i64, f64)>>);
+
+impl Rests {
+    /// `yaw` is NaN for a body that does not rest.
+    pub fn tell(&mut self, slot: usize, tick: i64, yaw: f64) {
+        if self.0.len() <= slot {
+            self.0.resize(slot + 1, None);
+        }
+        self.0[slot] = (!yaw.is_nan()).then_some((tick, yaw));
+    }
+
+    /// The yaw of a body told to rest on `tick`.
+    pub fn yaw(&self, slot: usize, tick: i64) -> Option<f64> {
+        let (told, yaw) = (*self.0.get(slot)?)?;
+        (told == tick).then_some(yaw)
+    }
+
+    pub fn clear(&mut self, slot: usize) {
+        if let Some(row) = self.0.get_mut(slot) {
+            *row = None;
+        }
+    }
+}
+
 /// Spawn protection and god mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Guard {
@@ -79,6 +105,8 @@ pub struct Walk {
     pub settles: bool,
     pub quiets: bool,
     pub cooling: bool,
+    /// Every weapon ticks after the walk, so any body's half may be quiet whatever its weapon does.
+    pub turns: bool,
     pub map: i64,
     /// Lowest height of the map the feet may end at, a player's depth not taken off.
     pub bottom: f64,
@@ -120,6 +148,9 @@ pub struct Hold {
 pub fn judge(gate: &Gate, hold: &Hold, walk: &Walk) -> Turn {
     if !gate.open || gate.map != walk.map || gate.light_held != hold.light {
         return Turn::Whole;
+    }
+    if walk.turns {
+        return Turn::Quiet;
     }
     let calm = match hold.weapon {
         Weapon::Busy => false,
@@ -163,6 +194,7 @@ mod tests {
         settles: true,
         quiets: true,
         cooling: true,
+        turns: false,
         map: 7,
         bottom: 0.0,
     };
@@ -238,6 +270,41 @@ mod tests {
             ..GATE
         };
         assert_eq!(judge(&strict, &cool, &WALK), Turn::Body);
+    }
+
+    #[test]
+    fn a_walk_before_the_weapons_takes_every_quiet_body() {
+        let walk = Walk {
+            turns: true,
+            quiets: false,
+            ..WALK
+        };
+        let busy = Hold {
+            weapon: Weapon::Busy,
+            guarded: true,
+            ..HOLD
+        };
+        assert_eq!(judge(&GATE, &busy, &walk), Turn::Quiet);
+        assert_eq!(judge(&GATE, &HOLD, &walk), Turn::Quiet);
+        let light = Hold {
+            light: true,
+            ..HOLD
+        };
+        assert_eq!(judge(&GATE, &light, &walk), Turn::Whole);
+    }
+
+    #[test]
+    fn a_body_rests_only_on_the_tick_it_was_told_for() {
+        let mut rests = Rests::default();
+        assert_eq!(rests.yaw(2, 5), None);
+        rests.tell(2, 5, 0.25);
+        assert_eq!(rests.yaw(2, 5), Some(0.25));
+        assert_eq!(rests.yaw(2, 6), None);
+        rests.tell(2, 6, f64::NAN);
+        assert_eq!(rests.yaw(2, 6), None);
+        rests.tell(2, 7, 1.0);
+        rests.clear(2);
+        assert_eq!(rests.yaw(2, 7), None);
     }
 
     #[test]

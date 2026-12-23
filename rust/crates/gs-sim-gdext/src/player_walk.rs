@@ -1,9 +1,11 @@
 //! `GSSimPlayerState.run_walk`: every roster player's weapon lane and how much of its turn is quiet
 //! (`gs_sim_players::walk`), from resident rows alone. `GSSimServerTick.walk_rows` asks the same again as it walks.
 
+use crate::batch::GSSimMotorBatch;
 use crate::player_state::GSSimPlayerState;
 use crate::volumes::GSSimVolumes;
 use godot::prelude::*;
+use gs_sim_motor::cols::YAW;
 use gs_sim_players::settled;
 use gs_sim_players::state::ALIVE;
 use gs_sim_players::walk::{Gate, Guard, Hold, Turn, Walk, Weapon, judge};
@@ -40,6 +42,10 @@ impl GSSimPlayerState {
     /// but for a player holding sprint (API 11).
     #[constant]
     const WALK_SPREADS: i64 = 8;
+    /// Every weapon ticks after the walk (`GSSimWorld.turns`), so each body whose half of the turn is quiet is answered 1
+    /// and taken whatever its weapon does, and none is settled (API 20).
+    #[constant]
+    const WALK_TURNS: i64 = 16;
 
     /// [method walk_aims]' flags.
     #[constant]
@@ -115,6 +121,22 @@ impl GSSimPlayerState {
         held.is_some()
     }
 
+    /// The roster players whose body skips its motor on [param tick]: the yaw, in the unit the motor's rows have
+    /// it, that their command turned them to; NaN for all others. [method run_walk] then answers them from their resident
+    /// row, so tell none whose script state changed without being pushed. False, nothing taken, when it is not one per roster row.
+    #[func]
+    fn tell_rests(&mut self, tick: i64, yaws: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimPlayerState.tell_rests");
+        let roster = self.states.roster();
+        if roster.len() != yaws.len() {
+            return false;
+        }
+        for (&slot, &yaw) in roster.iter().zip(yaws.as_slice()) {
+            self.rests.tell(slot, tick, yaw);
+        }
+        true
+    }
+
     /// Each roster player's turn on [param tick], in `run_turns`' floats: 2 settled, 1 quiet up to its weapon, 0 neither,
     /// then the hitbox height scale and the end feet. [param how]: the WALK flags; [param map]: the only map whose players
     /// are answered, [param bottom] its lowest height and [param volumes] its boxes (null: none).
@@ -134,6 +156,7 @@ impl GSSimPlayerState {
             settles: how & Self::WALK_SETTLES != 0,
             quiets: how & Self::WALK_QUIETS != 0,
             cooling: how & Self::WALK_COOLING != 0,
+            turns: how & Self::WALK_TURNS != 0,
             map,
             bottom,
         };
@@ -148,8 +171,8 @@ impl GSSimPlayerState {
         for (&slot, answer) in roster.iter().zip(answers) {
             let turn = self.turn(slot, &walk);
             let ran = (motor.as_ref().filter(|_| turn != Turn::Whole))
-                .and_then(|m| m.slot_tick(m.keyed_slot(slot)))
-                .map(|(before, new, _)| (before, new))
+                .and_then(|m| self.stood(m, slot, tick))
+                .map(|stood| (stood.before, stood.new))
                 .filter(|(before, _)| {
                     let at = [before[0] as f32, before[1] as f32, before[2] as f32];
                     let (below, above) = (self.walk_rules.below, self.walk_rules.above);
@@ -200,7 +223,35 @@ impl GSSimPlayerState {
     }
 }
 
+/// A player's motor columns before and after his tick, and the yaw it left.
+pub(crate) struct Stood<'a> {
+    pub before: &'a [f64],
+    pub new: &'a [f64],
+    pub yaw: f64,
+}
+
 impl GSSimPlayerState {
+    /// What player `slot`'s motor did on `tick`: its run in this loop, or its unchanged row when it was told to rest.
+    pub(crate) fn stood<'a>(
+        &self,
+        motor: &'a GSSimMotorBatch,
+        slot: usize,
+        tick: i64,
+    ) -> Option<Stood<'a>> {
+        let key = motor.keyed_slot(slot);
+        if let Some((before, new, _)) = motor.slot_tick(key) {
+            let yaw = new[YAW];
+            return Some(Stood { before, new, yaw });
+        }
+        let yaw = self.rests.yaw(slot, tick)?;
+        let new = motor.resident_cols(key).filter(|_| motor.is_current(key))?;
+        Some(Stood {
+            before: new,
+            new,
+            yaw,
+        })
+    }
+
     /// [`Self::walk_aims`] with `pitch(index in rows, slot)`; empty too when a row has none.
     pub(crate) fn aims_of(
         &self,
