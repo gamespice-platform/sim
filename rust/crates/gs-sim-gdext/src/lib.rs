@@ -323,6 +323,10 @@ mod remote_render;
 mod ribbons;
 #[cfg(feature = "road")]
 mod road;
+#[cfg(feature = "motor")]
+mod roster_tick;
+#[cfg(feature = "motor")]
+mod roster_tick_end;
 #[cfg(feature = "route")]
 mod route;
 #[cfg(feature = "rank")]

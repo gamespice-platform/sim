@@ -1,0 +1,696 @@
+//! `GSSimRosterTick`: the tick start and tick end gs-player-controller's `GSFpsControllerBatch` runs per player, over its whole
+//! roster in one call each, for plain players on a steady tick. Any other row is refused with nothing written and the script
+//! runs it: `_begin_filled`, `batch_steady`, `batch_apply_cols` and `_end_plain` there are the specification.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::{Node3D, Script};
+use godot::prelude::*;
+use gs_sim_motor::state::{
+    ROW_BODY, ROW_CONSTS, ROW_CROUCH, ROW_EVENTS, ROW_FILL, ROW_REUSE, ROW_SCRIPT_OK,
+};
+use std::collections::HashMap;
+
+/// Flags of a pass (`GSFpsMotorBatch.ROSTER_*`).
+const FLAG_OPENS_BODIES: i64 = 1;
+const FLAG_EVENTS: i64 = 2;
+const FLAG_BEFORE: i64 = 4;
+
+const ABSENT: i32 = -1;
+const NO_MOTOR: i32 = -2;
+const REMOTE: i64 = 2;
+/// Columns of `GSFpsState._f` ([`gs_sim_motor::state`]'s order).
+pub(crate) const COLS: usize = 32;
+pub(crate) const MODE: usize = 9;
+pub(crate) const YAW: usize = 12;
+const BUTTONS: usize = 13;
+const CROUCH: usize = 30;
+pub(crate) const GROUND: i64 = 0;
+pub(crate) const AIR: i64 = 1;
+const META: usize = 4;
+const EXTRA: usize = 27;
+const BUTTON_CROUCH: i64 = 2;
+const BUTTON_SPRINT: i64 = 4;
+const BUTTON_WALK: i64 = 8;
+
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        /// The script names read and written here, made once.
+        #[allow(non_snake_case)]
+        pub(crate) struct Names { $(pub(crate) $n: StringName),* }
+        impl Names {
+            fn new() -> Self { Self { $($n: StringName::from(stringify!($n).trim_start_matches("r#"))),* } }
+        }
+    };
+}
+
+names! {
+    // The roster and its batch.
+    controllers, rows, deltas, _plain, _count, _motors, _states, _commands, _stage, _deltas, _meta, _extra, _slots,
+    _sent_position, _sent_velocity, _out, _out_from, _out_to, _cols_new, _applied_row, _applied_at, steady, opened,
+    // The event table.
+    row_count, slot_rows, side,
+    // A controller.
+    motor, state, tunables, body, current_command, _previous_state, _started, drive, _external_velocity, _replaying,
+    _position_two_back, _before_f, _before_surface, _before_launches, _before_dashes, _before_wall_jumps, _tick,
+    _body_node, _capsule, _apply_collider, _ev_side, event_entity, _last_modifiers, observe_stats, stats, _stats_previous,
+    observe,
+    // A state and a command.
+    _f, surface, modifiers, airborne_time, tick, pitch, ground_ticks, sprinting, stamina, stamina_exhausted,
+    stamina_delay_left, batch_dirty, mark_dirty, buttons, r#move, yaw,
+    // Tunables and surfaces.
+    can_noclip, collision_mask, revision, stamina_enabled, can_sprint, can_crouch, can_walk, pitch_min, pitch_max,
+    step_height, push, jump_scale, max_speed_scale, friction_scale, accelerate_scale, deny_move,
+    // A motor.
+    launches, dashes, wall_jumps, batch_events, tick_events, batch_before, batch_events_allowed, batch_slot,
+    batch_slot_owner, batch_slot_state, batch_slot_body, batch_slot_tun_for, batch_slot_tun_rev, batch_slot_tun_scale,
+    batch_slot_tun_custom, batch_slot_position, batch_slot_velocity, _fill_for, _fill_rev, _fill_scale, _fill_load,
+    _fill_buttons, _fill_clean, _fill_speed, load_fraction, _consts_native, _consts_surface, _consts_speed, _consts_c,
+    _consts_push, _consts_scales, _surface, _effects, _effects_clean, _modes, surfaces, perf_caches, idle_fast_path,
+    reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
+    _ground_node, batch_body, batch_states, batch_crouch, batch_fill, batch_tun_custom, batch_clocks, _crouch_pending,
+    _body_waits, view_turn, ticks_simulated, settled_ground_ticks, reused_ground_ticks,
+    // A body.
+    native_batch_open, native_batch, native_batch_done, begin_tick, end_tick,
+}
+
+/// Reads `name` of `obj` as `T`; `None` when it holds anything else.
+pub(crate) fn field<T: FromGodot>(obj: &Gd<Object>, name: &StringName) -> Option<T> {
+    obj.get(name).try_to::<T>().ok()
+}
+
+pub(crate) fn put<T: ToGodot>(obj: &mut Gd<Object>, name: &StringName, value: T) {
+    obj.set(name, &value.to_variant());
+}
+
+pub(crate) fn add(obj: &mut Gd<Object>, name: &StringName, by: i64) {
+    let now: i64 = field(obj, name).unwrap_or(0);
+    put(obj, name, now + by);
+}
+
+/// Whether `v` holds the object `id`.
+pub(crate) fn is(v: &Variant, id: InstanceId) -> bool {
+    v.object_id_unchecked() == Some(id)
+}
+
+pub(crate) fn vec3(c: &[f64], at: usize) -> Vector3 {
+    Vector3::new(c[at] as f32, c[at + 1] as f32, c[at + 2] as f32)
+}
+
+pub(crate) fn packed(c: &[f64]) -> PackedFloat64Array {
+    PackedFloat64Array::from(c)
+}
+
+/// The objects one roster row runs on, kept while its controller holds the same ones.
+pub(crate) struct Enrolled {
+    controller: InstanceId,
+    pub(crate) motor: Gd<Object>,
+    pub(crate) state: Gd<Object>,
+    previous: Gd<Object>,
+}
+
+/// A tunables resource as this pass read it.
+#[derive(Clone, Copy)]
+pub(crate) struct Tun {
+    can_noclip: bool,
+    mask: i64,
+    revision: i64,
+    stamina: bool,
+    can_sprint: bool,
+    can_crouch: bool,
+    can_walk: bool,
+    pitch_min: f64,
+    pitch_max: f64,
+    pub(crate) step_height: f64,
+}
+
+/// A surface's push and jump, speed, friction and acceleration scales.
+type Surface = (Vector3, [f64; 4]);
+
+/// One row's tick start, read and checked, with nothing written yet.
+struct Start {
+    motor: Gd<Object>,
+    state: Gd<Object>,
+    previous: Gd<Object>,
+    command: Variant,
+    body: Gd<Object>,
+    f: PackedFloat64Array,
+    slot: i64,
+    slot_body: InstanceId,
+    position: Vector3,
+    velocity: Vector3,
+    buttons: i64,
+    wish: Vector2,
+    yaw: f64,
+    pitch: f64,
+    grounded: bool,
+    sprint: bool,
+    rest: bool,
+    bits: i64,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimRosterTick {
+    #[init(val = Names::new())]
+    pub(crate) k: Names,
+    #[init(val = Callable::invalid())]
+    is_plain: Callable,
+    motor_script: Option<InstanceId>,
+    state_script: Option<InstanceId>,
+    pub(crate) ready: i64,
+    plain: HashMap<InstanceId, bool>,
+    pub(crate) rows: Vec<Option<Enrolled>>,
+    tuns: Vec<(InstanceId, Tun)>,
+    surfaces: Vec<(InstanceId, Surface)>,
+}
+
+#[godot_api]
+impl GSSimRosterTick {
+    /// What makes a player plain: [param is_plain] answers whether a controller's script is (asked once a script), its motor
+    /// and state have exactly [param motor_script] and [param state_script]; [param ready] is the motor's BATCH_READY.
+    #[func]
+    fn setup(
+        &mut self,
+        is_plain: Callable,
+        motor_script: Gd<Script>,
+        state_script: Gd<Script>,
+        ready: i64,
+    ) {
+        crate::calls::hit("GSSimRosterTick.setup");
+        self.is_plain = is_plain;
+        self.motor_script = Some(motor_script.instance_id());
+        self.state_script = Some(state_script.instance_id());
+        self.ready = ready;
+        self.plain.clear();
+        self.rows.clear();
+    }
+
+    /// Lets go of every player's objects; the next pass takes them again.
+    #[func]
+    fn clear(&mut self) {
+        crate::calls::hit("GSSimRosterTick.clear");
+        self.rows.clear();
+    }
+
+    /// Starts [param roster]'s rows from [param from] on in [param batch] (room made beforehand, [param native] its motor
+    /// batch), up to the first one the script has to start. Answers that row and the motor ticks started.
+    #[func]
+    fn begin_rows(
+        &mut self,
+        mut roster: Gd<Object>,
+        mut batch: Gd<Object>,
+        native: Gd<Object>,
+        from: i64,
+        flags: i64,
+    ) -> Vector2i {
+        crate::calls::hit("GSSimRosterTick.begin_rows");
+        self.tuns.clear();
+        self.surfaces.clear();
+        let from = usize::try_from(from).unwrap_or(0);
+        self.begin(&mut roster, &mut batch, native.instance_id(), from, flags)
+            .unwrap_or(Vector2i::new(from as i32, 0))
+    }
+
+    /// Ends the motor and controller ticks of [param roster]'s rows [param from] up to [param to], whose answers
+    /// [param batch] has, up to the first one the script has to end. Answers that row, the motor ticks ended, the scene
+    /// nodes looked at and the ones moved.
+    #[func]
+    fn finish_rows(
+        &mut self,
+        roster: Gd<Object>,
+        mut batch: Gd<Object>,
+        mut events: Gd<Object>,
+        tick: i64,
+        from: i64,
+        to: i64,
+    ) -> Vector4i {
+        crate::calls::hit("GSSimRosterTick.finish_rows");
+        self.tuns.clear();
+        let from = usize::try_from(from).unwrap_or(0);
+        let to = usize::try_from(to).unwrap_or(0);
+        self.finish(&roster, &mut batch, &mut events, tick, from, to)
+            .unwrap_or(Vector4i::new(from as i32, 0, 0, 0))
+    }
+}
+
+impl GSSimRosterTick {
+    fn begin(
+        &mut self,
+        roster: &mut Gd<Object>,
+        batch: &mut Gd<Object>,
+        native: InstanceId,
+        from: usize,
+        flags: i64,
+    ) -> Option<Vector2i> {
+        let controllers: AnyArray = field(roster, &self.k.controllers)?;
+        let deltas: PackedFloat64Array = field(roster, &self.k.deltas)?;
+        let n = controllers.len().min(deltas.len());
+        if self.rows.len() != n {
+            self.rows.resize_with(n, || None);
+        }
+        let mut rows: PackedInt32Array = field(roster, &self.k.rows)?;
+        let mut plain: PackedByteArray = field(roster, &self.k._plain)?;
+        // The body writes its part of the row into the batch's own array, so this one stays the shared Variant until the end.
+        let meta = batch.get(&self.k._meta);
+        let mut extra: PackedFloat64Array = field(batch, &self.k._extra)?;
+        let mut stage: PackedByteArray = field(batch, &self.k._stage)?;
+        let mut lens: PackedFloat64Array = field(batch, &self.k._deltas)?;
+        let mut slots: PackedInt64Array = field(batch, &self.k._slots)?;
+        let mut sent_p: PackedVector3Array = field(batch, &self.k._sent_position)?;
+        let mut sent_v: PackedVector3Array = field(batch, &self.k._sent_velocity)?;
+        let held = [
+            batch.get(&self.k._motors),
+            batch.get(&self.k._states),
+            batch.get(&self.k._commands),
+        ];
+        let lists: Vec<AnyArray> = held.iter().filter_map(|v| v.try_to().ok()).collect();
+        let first = usize::try_from(field::<i64>(batch, &self.k._count)?).ok()?;
+        let room = stage.len();
+        if lists.len() != 3 || rows.len() < n || plain.len() < n {
+            return None;
+        }
+        let mut row = first;
+        let mut opened = 0;
+        let mut clocks: Vec<i64> = Vec::new();
+        let mut i = from;
+        while i < n {
+            let delta = deltas.as_slice()[i];
+            let cv = controllers.at(i);
+            if cv.is_nil() || delta < 0.0 {
+                if cv.is_nil() {
+                    self.rows[i] = None;
+                }
+                rows.as_mut_slice()[i] = ABSENT;
+                i += 1;
+                continue;
+            }
+            let Ok(mut c) = cv.try_to::<Gd<Object>>() else {
+                break;
+            };
+            if !self.plain_controller(&c) {
+                break;
+            }
+            let remote = delta != 0.0
+                && (!field::<bool>(&c, &self.k._started).unwrap_or(false)
+                    || field::<i64>(&c, &self.k.drive) == Some(REMOTE));
+            if delta == 0.0 || remote {
+                rows.as_mut_slice()[i] = NO_MOTOR;
+                plain.as_mut_slice()[i] = 1;
+                i += 1;
+                continue;
+            }
+            if row >= room {
+                break;
+            }
+            let Some(mut s) = self.start(i, &c, native, flags) else {
+                break;
+            };
+            let Some(waits) = self.open_body(&mut s, &meta, row, flags) else {
+                break;
+            };
+            self.write_start(&mut c, &mut s, flags, waits);
+            clocks.push(if s.grounded { 3 } else { 1 });
+            opened += i64::from(waits);
+            let e = &mut extra.as_mut_slice()[row * EXTRA..][..EXTRA];
+            e[0] = 0.0;
+            e[1] = s.bits as f64;
+            e[5] = delta;
+            e[6] = s.buttons as f64;
+            e[7] = s.f.as_slice()[BUTTONS].trunc();
+            e[8] = f64::from(s.wish.x);
+            e[9] = f64::from(s.wish.y);
+            e[10] = s.yaw;
+            stage.as_mut_slice()[row] = self.ready as u8;
+            lens.as_mut_slice()[row] = delta;
+            slots.as_mut_slice()[row] = s.slot;
+            sent_p.as_mut_slice()[row] = s.position;
+            sent_v.as_mut_slice()[row] = s.velocity;
+            // Typed arrays of script classes: written through the engine, and only when another object was there.
+            let now = [
+                s.motor.to_variant(),
+                s.state.to_variant(),
+                s.command.clone(),
+            ];
+            for ((list, var), v) in lists.iter().zip(&held).zip(now) {
+                if list.at(row).object_id_unchecked() != v.object_id_unchecked() {
+                    var.call("set", &[(row as i64).to_variant(), v]);
+                }
+            }
+            rows.as_mut_slice()[i] = row as i32;
+            plain.as_mut_slice()[i] = 1;
+            row += 1;
+            i += 1;
+        }
+        if i == from {
+            return None;
+        }
+        put(roster, &self.k.rows, rows);
+        put(roster, &self.k._plain, plain);
+        let begun = row - first;
+        if begun > 0 {
+            let mut m: PackedInt64Array = meta.try_to().ok()?;
+            for (j, clock) in clocks.iter().enumerate() {
+                m.as_mut_slice()[(first + j) * META + 3] = *clock;
+            }
+            put(batch, &self.k._meta, m);
+            put(batch, &self.k._extra, extra);
+            put(batch, &self.k._stage, stage);
+            put(batch, &self.k._deltas, lens);
+            put(batch, &self.k._slots, slots);
+            put(batch, &self.k._sent_position, sent_p);
+            put(batch, &self.k._sent_velocity, sent_v);
+            put(batch, &self.k._count, row as i64);
+            add(batch, &self.k.steady, begun as i64);
+            add(batch, &self.k.opened, opened);
+        }
+        Some(Vector2i::new(i as i32, begun as i32))
+    }
+
+    /// Whether `c`'s script leaves the tick hooks alone; the script side is asked once a script.
+    fn plain_controller(&mut self, c: &Gd<Object>) -> bool {
+        let Some(script) = c.get_script() else {
+            return false;
+        };
+        let id = script.instance_id();
+        if let Some(&known) = self.plain.get(&id) {
+            return known;
+        }
+        let answer = self.is_plain.call(&[script.to_variant()]);
+        let known = answer.try_to::<bool>().unwrap_or(false);
+        self.plain.insert(id, known);
+        known
+    }
+
+    /// Takes the objects row `i` runs on; false when one is missing or has a script of its own.
+    fn enrol(&mut self, i: usize, c: &Gd<Object>) -> bool {
+        let k = &self.k;
+        let motor = c.get(&k.motor);
+        let state = c.get(&k.state);
+        let previous = c.get(&k._previous_state);
+        if let Some(r) = &self.rows[i]
+            && r.controller == c.instance_id()
+            && is(&motor, r.motor.instance_id())
+            && is(&state, r.state.instance_id())
+            && is(&previous, r.previous.instance_id())
+        {
+            return true;
+        }
+        self.rows[i] = None;
+        let taken = (|| {
+            let motor = motor.try_to::<Gd<Object>>().ok()?;
+            let state = state.try_to::<Gd<Object>>().ok()?;
+            let previous = previous.try_to::<Gd<Object>>().ok()?;
+            let script = |o: &Gd<Object>| o.get_script().map(|s| s.instance_id());
+            (script(&motor) == self.motor_script
+                && script(&state) == self.state_script
+                && script(&previous) == self.state_script)
+                .then(|| Enrolled {
+                    controller: c.instance_id(),
+                    motor,
+                    state,
+                    previous,
+                })
+        })();
+        self.rows[i] = taken;
+        self.rows[i].is_some()
+    }
+
+    /// `t`'s values, read once a pass.
+    pub(crate) fn tun(&mut self, t: &Gd<Object>) -> Option<Tun> {
+        let id = t.instance_id();
+        if let Some((_, kept)) = self.tuns.iter().find(|(of, _)| *of == id) {
+            return Some(*kept);
+        }
+        let k = &self.k;
+        let read = Tun {
+            can_noclip: field(t, &k.can_noclip)?,
+            mask: field(t, &k.collision_mask)?,
+            revision: field(t, &k.revision)?,
+            stamina: field(t, &k.stamina_enabled)?,
+            can_sprint: field(t, &k.can_sprint)?,
+            can_crouch: field(t, &k.can_crouch)?,
+            can_walk: field(t, &k.can_walk)?,
+            pitch_min: field(t, &k.pitch_min)?,
+            pitch_max: field(t, &k.pitch_max)?,
+            step_height: field(t, &k.step_height)?,
+        };
+        self.tuns.push((id, read));
+        Some(read)
+    }
+
+    /// `s`'s values, read once a pass.
+    fn surface(&mut self, s: &Gd<Object>) -> Option<Surface> {
+        let id = s.instance_id();
+        if let Some((_, kept)) = self.surfaces.iter().find(|(of, _)| *of == id) {
+            return Some(*kept);
+        }
+        let k = &self.k;
+        let read = (
+            field(s, &k.push)?,
+            [
+                field(s, &k.jump_scale)?,
+                field(s, &k.max_speed_scale)?,
+                field(s, &k.friction_scale)?,
+                field(s, &k.accelerate_scale)?,
+            ],
+        );
+        self.surfaces.push((id, read));
+        Some(read)
+    }
+
+    /// Row `i`'s tick start when it is a steady one (`batch_steady`'s conditions); reads only.
+    fn start(&mut self, i: usize, c: &Gd<Object>, native: InstanceId, flags: i64) -> Option<Start> {
+        if !self.enrol(i, c) {
+            return None;
+        }
+        let k = &self.k;
+        if field::<Vector3>(c, &k._external_velocity)? != Vector3::ZERO {
+            return None;
+        }
+        let command = c.get(&k.current_command);
+        let cmd: Gd<Object> = command.try_to().ok()?;
+        let tunables: Gd<Object> = field(c, &k.tunables)?;
+        let body: Gd<Object> = field(c, &k.body)?;
+        let t = self.tun(&tunables)?;
+        let t_id = tunables.instance_id();
+        let k = &self.k;
+        if t.can_noclip || t.stamina || field::<i64>(&body, &k.collision_mask)? != t.mask {
+            return None;
+        }
+        let r = self.rows[i].as_ref()?;
+        let (m, s) = (&r.motor, &r.state);
+        let slot: i64 = field(m, &k.batch_slot)?;
+        if slot < 0
+            || field::<bool>(s, &k.batch_dirty)?
+            || !field::<bool>(m, &k._effects_clean)?
+            || !is(&m.get(&k.batch_slot_owner), native)
+            || !is(&m.get(&k.batch_slot_state), s.instance_id())
+            || !is(&m.get(&k.batch_slot_tun_for), t_id)
+            || !is(&m.get(&k._fill_for), t_id)
+            || !is(&m.get(&k.tunables), t_id)
+            || !is(&m.get(&k.body), body.instance_id())
+            || field::<bool>(m, &k.batch_slot_tun_custom)?
+            || !m.get(&k.surfaces).is_nil()
+            || !field::<bool>(m, &k.perf_caches)?
+            || !field::<bool>(m, &k._consts_native)?
+            || !field::<AnyArray>(s, &k.modifiers)?.is_empty()
+        {
+            return None;
+        }
+        let scale: f64 = field(m, &k.max_speed_scale)?;
+        if field::<i64>(m, &k.batch_slot_tun_rev)? != t.revision
+            || field::<i64>(m, &k._fill_rev)? != t.revision
+            || field::<f64>(m, &k.batch_slot_tun_scale)? != scale
+            || field::<f64>(m, &k._fill_scale)? != scale
+            || field::<f64>(m, &k._fill_load)? != field::<f64>(m, &k.load_fraction)?
+        {
+            return None;
+        }
+        // `_consts_kept`.
+        let clean: PackedFloat64Array = field(m, &k._fill_clean)?;
+        let consts: PackedFloat64Array = field(m, &k._consts_c)?;
+        let surface: Gd<Object> = field(m, &k._surface)?;
+        if clean.is_empty()
+            || clean.as_slice() != consts.as_slice()
+            || !is(&m.get(&k._consts_surface), surface.instance_id())
+            || field::<f64>(m, &k._fill_speed)? != field::<f64>(m, &k._consts_speed)?
+        {
+            return None;
+        }
+        let (push, scales) = self.surface(&surface)?;
+        let k = &self.k;
+        let r = self.rows[i].as_ref()?;
+        let (m, s) = (&r.motor, &r.state);
+        if push != field::<Vector3>(m, &k._consts_push)?
+            || field::<PackedFloat64Array>(m, &k._consts_scales)?.as_slice() != &scales[..]
+        {
+            return None;
+        }
+        let f: PackedFloat64Array = field(s, &k._f)?;
+        let cols = f.as_slice();
+        if cols.len() != COLS {
+            return None;
+        }
+        let mode = cols[MODE] as i64;
+        let grounded = mode == GROUND;
+        if (!grounded && mode != AIR) || !field::<AnyDictionary>(m, &k._modes)?.is_empty() {
+            return None;
+        }
+        let buttons: i64 = field(&cmd, &k.buttons)?;
+        let wish: Vector2 = field(&cmd, &k.r#move)?;
+        let sprint = buttons & BUTTON_SPRINT != 0
+            && t.can_sprint
+            && f64::from(wish.length_squared()) > 0.0001
+            && !(t.can_crouch && buttons & BUTTON_CROUCH != 0)
+            && !(t.can_walk && buttons & BUTTON_WALK != 0)
+            && !field::<bool>(&field::<Gd<Object>>(m, &k._effects)?, &k.deny_move)?;
+        let filled = if sprint {
+            buttons
+        } else {
+            buttons & !BUTTON_SPRINT
+        };
+        let position = vec3(cols, 0);
+        let velocity = vec3(cols, 3);
+        if filled != field::<i64>(m, &k._fill_buttons)?
+            || position != field::<Vector3>(m, &k.batch_slot_position)?
+            || velocity != field::<Vector3>(m, &k.batch_slot_velocity)?
+        {
+            return None;
+        }
+        let rest = grounded && field::<bool>(m, &k._rest_valid)?;
+        let mut bits = ROW_CONSTS | ROW_CROUCH | ROW_FILL;
+        if rest {
+            if !field::<bool>(m, &k._rest_native)?
+                || (buttons == 0 && wish == Vector2::ZERO && field::<bool>(m, &k.idle_fast_path)?)
+            {
+                return None;
+            }
+            if field::<StringName>(s, &k.surface)? == field::<StringName>(m, &k._rest_surface)?
+                && self.ground_unmoved(m)?
+            {
+                bits |= ROW_SCRIPT_OK;
+            }
+        }
+        if field::<bool>(m, &k.reuse_settled_ground)? {
+            bits |= ROW_REUSE;
+        }
+        if flags & FLAG_EVENTS != 0 {
+            bits |= ROW_EVENTS;
+        }
+        let pitch: f64 = field(&cmd, &k.pitch)?;
+        Some(Start {
+            motor: m.clone(),
+            state: s.clone(),
+            previous: r.previous.clone(),
+            slot_body: m.get(&k.batch_slot_body).object_id_unchecked()?,
+            command,
+            body,
+            slot,
+            position,
+            velocity,
+            buttons,
+            wish,
+            yaw: field(&cmd, &k.yaw)?,
+            pitch: if pitch < t.pitch_min {
+                t.pitch_min
+            } else if pitch > t.pitch_max {
+                t.pitch_max
+            } else {
+                pitch
+            },
+            grounded,
+            sprint,
+            rest,
+            bits,
+            f,
+        })
+    }
+
+    /// `_rest_ground_unmoved`; `None` for a freed ground, which the script judges.
+    fn ground_unmoved(&self, m: &Gd<Object>) -> Option<bool> {
+        let node = m.get(&self.k._rest_ground_node);
+        if node.is_nil() {
+            return Some(true);
+        }
+        let node: Option<Gd<Node3D>> = node.try_to().ok()?;
+        let Some(node) = node else {
+            return Some(true);
+        };
+        Some(
+            node.is_inside_tree()
+                && node.get_global_transform()
+                    == field::<Transform3D>(m, &self.k._rest_ground_xform)?,
+        )
+    }
+
+    /// Opens the row's body, by the batch where it can; whether it did. `None` when it is not the resident row's body: the
+    /// script opens it again.
+    fn open_body(&self, s: &mut Start, meta: &Variant, row: usize, flags: i64) -> Option<bool> {
+        let args = [meta.clone(), ((row * META) as i64).to_variant()];
+        if flags & FLAG_OPENS_BODIES != 0 {
+            let got = s.body.call(&self.k.native_batch_open, &args);
+            if !got.is_nil() {
+                s.bits |= ROW_BODY;
+                return is(&got, s.slot_body).then_some(true);
+            }
+        }
+        s.body.call(&self.k.begin_tick, &[]);
+        let got = s.body.call(&self.k.native_batch, &args);
+        is(&got, s.slot_body).then_some(false)
+    }
+
+    /// Everything a steady row's start leaves in the script's objects.
+    fn write_start(&self, c: &mut Gd<Object>, s: &mut Start, flags: i64, waits: bool) {
+        let k = &self.k;
+        let previous = &mut s.previous;
+        if let Some(mut pf) = field::<PackedFloat64Array>(previous, &k._f) {
+            put(c, &k._position_two_back, vec3(pf.as_slice(), 0));
+            let to = pf.as_mut_slice();
+            to[..3].copy_from_slice(&s.f.as_slice()[..3]);
+            to[CROUCH] = s.f.as_slice()[CROUCH];
+            put(previous, &k._f, pf);
+            if field::<bool>(previous, &k.batch_dirty) == Some(false) {
+                previous.call(&k.mark_dirty, &[]);
+            }
+        }
+        put(c, &k._before_f, s.f.clone());
+        let (m, st) = (&mut s.motor, &mut s.state);
+        c.set(&k._before_surface, &st.get(&k.surface));
+        c.set(&k._before_launches, &m.get(&k.launches));
+        c.set(&k._before_dashes, &m.get(&k.dashes));
+        c.set(&k._before_wall_jumps, &m.get(&k.wall_jumps));
+        put(m, &k.batch_events, 0i64);
+        put(m, &k.tick_events, 0i64);
+        put(m, &k.batch_events_allowed, true);
+        put(m, &k.batch_before, flags & FLAG_BEFORE != 0);
+        let body = m.get(&k.batch_slot_body);
+        m.set(&k.batch_body, &body);
+        put(m, &k._body_waits, waits);
+        put(m, &k.batch_states, true);
+        put(m, &k.batch_crouch, true);
+        put(m, &k.batch_fill, true);
+        put(m, &k.batch_tun_custom, false);
+        put(m, &k._crouch_pending, true);
+        put(m, &k.view_turn, 0.0);
+        add(m, &k.ticks_simulated, 1);
+        put(m, &k._rest_valid, s.rest);
+        put(m, &k.batch_clocks, if s.grounded { 3i64 } else { 1 });
+        add(st, &k.tick, 1);
+        if s.f.as_slice()[YAW].to_bits() != s.yaw.to_bits() {
+            let mut turned = packed(s.f.as_slice());
+            turned.as_mut_slice()[YAW] = s.yaw;
+            put(st, &k._f, turned);
+        }
+        put(st, &k.pitch, s.pitch);
+        let ticks: i64 = if s.grounded {
+            field(st, &k.ground_ticks).unwrap_or(0) + 1
+        } else {
+            0
+        };
+        put(st, &k.ground_ticks, ticks);
+        put(st, &k.sprinting, s.sprint);
+        put(st, &k.stamina, 1.0);
+        put(st, &k.stamina_exhausted, false);
+        put(st, &k.stamina_delay_left, 0.0);
+    }
+}
