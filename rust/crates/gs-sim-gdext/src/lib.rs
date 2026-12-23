@@ -186,6 +186,8 @@ mod objective;
 // The same rules over the script's own objective objects.
 #[cfg(feature = "course")]
 mod course;
+#[cfg(feature = "movers")]
+mod movers;
 #[cfg(feature = "objective")]
 mod objective_live;
 #[cfg(feature = "zombie")]

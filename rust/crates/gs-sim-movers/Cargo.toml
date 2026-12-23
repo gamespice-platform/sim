@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-movers"
+description = "Which moving map brushes have anybody to push this tick, and how far each has travelled: pure and tested"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

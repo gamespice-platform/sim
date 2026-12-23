@@ -83,7 +83,7 @@ func _run() -> void:
 		RankChecks.run(_check)
 	if GSSim.has(&"pose") and ClassDB.class_has_method(&"GSSimPoseBlend", &"record"):
 		PoseChecks.run(_check)
-	for checks: GDScript in [preload("res://examples/crowd_step_checks.gd"), preload("res://examples/course_checks.gd"), preload("res://examples/zones_checks.gd"), preload("res://examples/traps_checks.gd"), NetExactChecks]:
+	for checks: GDScript in [preload("res://examples/crowd_step_checks.gd"), preload("res://examples/course_checks.gd"), preload("res://examples/zones_checks.gd"), preload("res://examples/traps_checks.gd"), preload("res://examples/movers_checks.gd"), NetExactChecks]:
 		checks.call(&"run", _check)
 	if ClassDB.class_exists(&"GSSimRandom"):
 		_test_mix4()
