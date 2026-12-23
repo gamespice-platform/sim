@@ -17,6 +17,16 @@ impl Vec3 {
         Self { x, y, z }
     }
 
+    /// `Vector3.is_equal_approx()`: per component, with the tolerance taken from `self`.
+    #[inline]
+    pub fn is_equal_approx(self, o: Self) -> bool {
+        let near = |a: f32, b: f32| {
+            let tolerance = 0.00001f32 * a.abs();
+            a == b || (a - b).abs() < tolerance.max(0.00001)
+        };
+        near(self.x, o.x) && near(self.y, o.y) && near(self.z, o.z)
+    }
+
     /// Dot product, summed x, y, z as the engine does.
     #[inline]
     pub fn dot(self, o: Self) -> f32 {

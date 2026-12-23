@@ -242,6 +242,7 @@ dependencies = [
  "gs-sim-grid2d",
  "gs-sim-hazards",
  "gs-sim-hold",
+ "gs-sim-hull-view",
  "gs-sim-hunger",
  "gs-sim-interest",
  "gs-sim-interp",
@@ -297,6 +298,13 @@ dependencies = [
 
 [[package]]
 name = "gs-sim-hold"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
+
+[[package]]
+name = "gs-sim-hull-view"
 version = "0.1.0"
 dependencies = [
  "gs-sim-math",

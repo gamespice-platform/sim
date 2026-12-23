@@ -122,6 +122,7 @@ const MODULES := {
 	&"panes": &"GSSimPaneSweep",
 	&"unlag": &"GSSimUnlagRing",
 	&"net_history": &"GSSimNetHistory",
+	&"hull_view": &"GSSimHullView",
 	&"events": &"GSSimTickEvents",
 	&"shots": &"GSSimShots",
 	&"stat_tally": &"GSSimStatTally",

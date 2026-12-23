@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-hull-view"
+description = "Where players stood on a mover's screen (gs-player-controller's GSPlayerHullView), pure Rust."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

@@ -126,6 +126,8 @@ mod goals;
 mod grid2d;
 #[cfg(feature = "hazards")]
 mod hazards;
+#[cfg(feature = "hull_view")]
+mod hull_view;
 #[cfg(feature = "motor")]
 mod hulls;
 #[cfg(feature = "hunger")]
