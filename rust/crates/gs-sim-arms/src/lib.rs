@@ -13,6 +13,8 @@ pub use fingers::Fingers;
 /// The engine transform [`ArmIn`] and [`Pose`] take (the scan's [`Xform`] is the same layout).
 pub use gs_sim_math::Xform as PoseXform;
 use gs_sim_math::{clampf, maxf, minf};
+mod posed_box;
+pub use posed_box::posed_box;
 pub use reach::{ArmIn, ArmOut, CLEAR, EXTEND, HOLD_CLEAR_TURN, SLIDE, UNWIND, reach_arm};
 pub use swap::{LeanIn, StretchIn, Swap, Trunk, lean, stretch, trunk_hold};
 

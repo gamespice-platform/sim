@@ -264,6 +264,8 @@ mod players;
 mod pool;
 #[cfg(feature = "pose")]
 mod pose;
+#[cfg(all(feature = "arms", feature = "world_hold"))]
+mod posed_box;
 #[cfg(feature = "predict")]
 mod predict;
 #[cfg(feature = "present")]
