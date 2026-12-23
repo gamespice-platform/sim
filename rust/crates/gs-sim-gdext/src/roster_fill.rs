@@ -33,7 +33,7 @@ macro_rules! names {
 
 names! {
     // A player.
-    controller, health, alive, ladder, input_idle, _tick_start, _yaw_before_tick, _position_two_back, _hull_tick,
+    controller, health, alive, ladder, input_idle, input_held, _tick_start, _yaw_before_tick, _position_two_back, _hull_tick,
     body_last_tick, body_every, body_d, ctl_usec, _volumes_asked_tick, _volumes_clear_tick, pre_head, pre_apply,
     // A ladder mode.
     now, wish,
@@ -373,11 +373,17 @@ impl GSSimRosterFill {
     /// The movement command of a player whose keys are idle (`_keys_idle`); `None` when its input has to run.
     fn idle_command(&self, player: &Gd<Object>, pair: &Variant) -> Option<Gd<Object>> {
         let pair = pair.try_to::<AnyArray>().ok()?;
-        if pair.len() != 2 || !field::<bool>(player, &self.k.input_idle)? {
+        if pair.len() != 2 {
             return None;
         }
         let fire = object(&pair, 1)?;
-        if field::<i64>(&fire, &self.k.buttons)? & self.keys != 0 {
+        let held = field::<i64>(&fire, &self.k.buttons)? & self.keys;
+        let rests = if held == 0 {
+            field::<bool>(player, &self.k.input_idle)?
+        } else {
+            field::<i64>(player, &self.k.input_held)? == held
+        };
+        if !rests {
             return None;
         }
         object(&pair, 0)

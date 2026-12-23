@@ -17,6 +17,8 @@ const COOLED: usize = 1;
 const QUIETS: usize = 2;
 const UNPROTECTED: usize = 3;
 const SPENT: usize = 4;
+const FIRSTS: usize = 5;
+const SPRINTS: usize = 6;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -33,8 +35,9 @@ names! {
     controller, state_row, weapons, _command, health, hitboxes, _combat, player_id, rust_turn, ctl_usec, aiming,
     protected_view, _render, _settled_tick, _settled_at, _quiet_tick, _post_moved, _fit_k, _view_owed, _posture_tick,
     _cool_now, _idle_now, _late_behind_now, _muzzle, muzzle_position,
+    _volumes_clear_tick, _tick_start, _aim_tick, _fit_hitboxes_k, global_position,
     // Its row, weapons and health.
-    regen_at, hands_rev, _idle_rev, _idle_tick, _last_tick, invulnerable, invulnerable_until_tick,
+    regen_at, step_regen, owns_regen, hands_rev, _idle_rev, _idle_tick, _last_tick, invulnerable, invulnerable_until_tick,
     // A state and a command.
     state, _f, sprinting, slot, buttons, yaw, pitch,
     set_authoritative_origin, erase,
@@ -59,6 +62,21 @@ struct Turn {
     /// A quiet row's: whether it sprints, whether it is protected, and the movement command.
     quiet: Option<(bool, bool, Variant)>,
     hands_rev: i64,
+    /// The scale its hitboxes have to be fitted to.
+    refit: Option<f64>,
+    /// Whether its regeneration steps this tick.
+    regen: bool,
+    /// Where its body moves to, on a map whose mechanics watch the bodies.
+    body: Option<Vector3>,
+}
+
+/// What a run's rows are read against.
+struct Asks<'a> {
+    tick: i64,
+    fits: &'a [f64],
+    gates: i64,
+    /// Squared reach of [method GSSimRosterLeave.follow]; `None` leaves the rarer rows to script.
+    reach: Option<f64>,
 }
 
 #[derive(GodotClass)]
@@ -71,7 +89,10 @@ pub struct GSSimRosterLeave {
     aim: i64,
     plain: HashMap<InstanceId, bool>,
     rows: Vec<Option<Enrolled>>,
-    tally: [i64; 5],
+    tally: [i64; 7],
+    /// The tick length and squared reach of [method follow].
+    follow: Option<(f64, f64)>,
+    sprinters: VarArray,
     orders: Vec<f64>,
     order_ids: Vec<i64>,
     ordered: VarArray,
@@ -91,11 +112,27 @@ impl GSSimRosterLeave {
         self.rows.clear();
     }
 
+    /// Also takes a first quiet turn, a due regeneration, a refit, a body mechanics watch and a settled sprint
+    /// ([method sprinters]). [param delta]: the tick's length; [param slack]: how far a first turn may start from its feet.
+    #[func]
+    fn follow(&mut self, delta: f64, slack: f64) {
+        crate::calls::hit("GSSimRosterLeave.follow");
+        self.follow = Some((delta, slack * slack));
+    }
+
+    /// The players of the settled sprints left since the last call, whose spread the script still queues.
+    #[func]
+    fn sprinters(&mut self) -> VarArray {
+        crate::calls::hit("GSSimRosterLeave.sprinters");
+        std::mem::take(&mut self.sprinters)
+    }
+
     /// Lets go of every player's objects.
     #[func]
     fn clear(&mut self) {
         crate::calls::hit("GSSimRosterLeave.clear");
         self.rows.clear();
+        self.sprinters = VarArray::new();
         self.drop_orders();
     }
 
@@ -119,13 +156,20 @@ impl GSSimRosterLeave {
     ) -> i64 {
         crate::calls::hit("GSSimRosterLeave.take");
         if at == 0 {
-            self.tally = [0; 5];
+            self.tally = [0; 7];
+            self.sprinters = VarArray::new();
             self.drop_orders();
         }
         let from = from.max(0) as usize;
         if self.rows.len() < ids.len() {
             self.rows.resize_with(ids.len(), || None);
         }
+        let asks = Asks {
+            tick,
+            fits: fits.as_slice(),
+            gates,
+            reach: self.follow.map(|f| f.1),
+        };
         for (k, &word) in words.as_slice().iter().enumerate().skip(at.max(0) as usize) {
             let i = from + k;
             if i >= ids.len() || i >= pairs.len() {
@@ -134,9 +178,7 @@ impl GSSimRosterLeave {
             let id = ids.at(i);
             self.enrol(i, players.get(&id));
             let turn = match &self.rows[i] {
-                Some(r) if r.plain => {
-                    read(&self.k, r, &pairs.at(i), word, tick, fits.as_slice(), gates)
-                }
+                Some(r) if r.plain => read(&self.k, r, &pairs.at(i), word, &asks),
                 _ => None,
             };
             let Some(turn) = turn else {
@@ -147,8 +189,8 @@ impl GSSimRosterLeave {
         -1
     }
 
-    /// Of the run so far: settled rows, those whose weapon cools, quiet rows, quiet rows without protection, and the
-    /// microseconds their controllers took.
+    /// Of the run so far: settled rows, those whose weapon cools, quiet rows, quiet rows without protection, the
+    /// microseconds their controllers took, first quiet turns, and settled sprints.
     #[func]
     fn tallies(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRosterLeave.tallies");
@@ -230,9 +272,19 @@ impl GSSimRosterLeave {
         };
         let k = &self.k;
         let p = &mut r.player;
+        let first = t.word & FRESH != 0;
         self.tally[SPENT] += t.spent;
-        put(p, &k._settled_tick, -1_i64);
+        // A first turn is `quiet_turn`, which leaves the settled marks alone.
+        if !first {
+            put(p, &k._settled_tick, -1_i64);
+        }
         put(p, &k._post_moved, false);
+        if let Some(scale) = t.refit {
+            p.call(&k._fit_hitboxes_k, &[scale.to_variant()]);
+        }
+        if let Some(at) = t.body {
+            put(p, &k.global_position, at);
+        }
         if let Some((slot, buttons)) = t.fire {
             put(&mut r.command, &k.slot, slot);
             put(&mut r.command, &k.buttons, buttons);
@@ -243,22 +295,36 @@ impl GSSimRosterLeave {
             put(&mut r.command, &k.yaw, yaw);
             put(&mut r.command, &k.pitch, pitch);
         }
+        if t.regen {
+            let delta = self.follow.map_or(0.0, |f| f.0);
+            r.row
+                .call(&k.step_regen, &[tick.to_variant(), delta.to_variant()]);
+        }
         put(p, &k._posture_tick, tick);
         let Some((sprints, protected, wish)) = t.quiet else {
             let cools = t.word & COOL != 0;
             put(p, &k._cool_now, cools);
             put(p, &k._idle_now, !cools);
             unprotect(k, p, id, anchors);
-            put(&mut r.weapons, &k._last_tick, tick);
-            put(&mut r.row, &k._idle_rev, t.hands_rev);
-            put(&mut r.row, &k._idle_tick, tick);
+            if t.word & SPRINT != 0 {
+                self.sprinters.push(&p.to_variant());
+                self.tally[SPRINTS] += 1;
+            } else {
+                put(&mut r.weapons, &k._last_tick, tick);
+                put(&mut r.row, &k._idle_rev, t.hands_rev);
+                put(&mut r.row, &k._idle_tick, tick);
+            }
             self.tally[LEAN] += 1;
             self.tally[COOLED] += i64::from(cools);
             return;
         };
         put(p, &k._quiet_tick, -1_i64);
-        put(p, &k._idle_now, false);
-        put(p, &k._cool_now, false);
+        if first {
+            self.tally[FIRSTS] += 1;
+        } else {
+            put(p, &k._idle_now, false);
+            put(p, &k._cool_now, false);
+        }
         put(p, &k._late_behind_now, 0_i64);
         let muzzle = p.call(&k.muzzle_position, &[]);
         p.set(&k._muzzle, &muzzle);
@@ -301,33 +367,53 @@ fn unprotect(k: &Names, p: &mut Gd<Object>, id: &Variant, anchors: &Variant) {
     }
 }
 
-/// What row `r`'s turn reads; `None` when the script has to leave it.
-fn read(
+/// Whether a first quiet turn still stands on the feet it was answered for: `FcSettledPass.quiet`'s asks.
+fn stands(
     k: &Names,
     r: &Enrolled,
-    pair: &Variant,
-    word: i32,
-    tick: i64,
-    fits: &[f64],
-    gates: i64,
-) -> Option<Turn> {
+    feet: Vector3,
+    at: usize,
+    asks: &Asks,
+    reach: f64,
+) -> Option<bool> {
+    let p = &r.player;
+    let told = asks.fits.get(at + 2..at + 5)?;
+    let told = Vector3::new(told[0] as f32, told[1] as f32, told[2] as f32);
+    let start: Vector3 = field(p, &k._tick_start)?;
+    Some(
+        told == feet
+            && field::<i64>(p, &k._volumes_clear_tick)? == asks.tick
+            && field::<i64>(p, &k._aim_tick)? != asks.tick
+            && field::<bool>(&r.row, &k.owns_regen)?
+            && f64::from(start.distance_squared_to(feet)) <= reach,
+    )
+}
+
+/// What row `r`'s turn reads; `None` when the script has to leave it.
+fn read(k: &Names, r: &Enrolled, pair: &Variant, word: i32, asks: &Asks) -> Option<Turn> {
+    let (tick, gates) = (asks.tick, asks.gates);
+    let quiet = word & QUIET != 0;
+    let first = word & FRESH != 0;
+    let regen = tick >= field::<i64>(&r.row, &k.regen_at)?;
+    let watched = gates & MECHANICS != 0 && (first || word & MOVED != 0);
     if word < 0
-        || word & (FRESH | SPRINT) != 0
-        || (word & MOVED != 0 && gates & MECHANICS != 0)
-        || tick >= field::<i64>(&r.row, &k.regen_at)?
+        || (first && !quiet)
+        || (asks.reach.is_none() && (first || regen || watched || word & SPRINT != 0))
     {
         return None;
     }
     let p = &r.player;
-    let quiet = word & QUIET != 0;
     let turns: bool = field(p, &k.rust_turn)?;
     if quiet && (!turns || field::<i64>(p, &k._quiet_tick)? != tick) {
         return None;
     }
+    let at = usize::try_from(field::<i64>(p, &k._settled_at)?);
+    let mut refit = None;
     if !p.get(&k.hitboxes).is_nil() {
-        let at = usize::try_from(field::<i64>(p, &k._settled_at)? + 1).ok()?;
-        if gates & HULLS == 0 || *fits.get(at)? != field::<f64>(p, &k._fit_k)? {
-            return None;
+        let scale = *asks.fits.get(at.ok()? + 1)?;
+        if gates & HULLS == 0 || scale != field::<f64>(p, &k._fit_k)? {
+            asks.reach?;
+            refit = Some(scale);
         }
     }
     let told = word & COMMAND != 0 || turns;
@@ -343,11 +429,23 @@ fn read(
         }
         None => None,
     };
-    let state: Option<Gd<Object>> = if quiet || word & VIEW == 0 {
+    let state: Option<Gd<Object>> = if quiet || watched || word & VIEW == 0 {
         Some(field(&r.controller, &k.state)?)
     } else {
         None
     };
+    let mut body = None;
+    if first || watched {
+        let f: PackedFloat64Array = field(state.as_ref()?, &k._f)?;
+        let f = f.as_slice().get(..3)?;
+        let feet = Vector3::new(f[0] as f32, f[1] as f32, f[2] as f32);
+        if first && !stands(k, r, feet, at.ok()?, asks, asks.reach?)? {
+            return None;
+        }
+        if watched && field::<Vector3>(p, &k.global_position)? != feet {
+            body = Some(feet);
+        }
+    }
     let view = match &state {
         Some(s) if word & VIEW == 0 => {
             let f: PackedFloat64Array = field(s, &k._f)?;
@@ -371,5 +469,8 @@ fn read(
         view,
         quiet,
         hands_rev: field(&r.row, &k.hands_rev)?,
+        refit,
+        regen,
+        body,
     })
 }
