@@ -31,8 +31,8 @@ pub struct Flag {
     pub dropper: Option<i64>,
     pub pickup_delay_left: i64,
     pub carrier_team: i64,
-    home: Vec3,
-    last_fraction: f64,
+    pub(crate) home: Vec3,
+    pub(crate) last_fraction: f64,
 }
 
 impl Flag {

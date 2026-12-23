@@ -14,10 +14,10 @@ pub struct Payload {
     pub receding: bool,
     pub blocked: bool,
     pub total: f64,
-    idle_ticks: i64,
+    pub(crate) idle_ticks: i64,
     /// Checkpoints passed, keyed as the script keys them (four decimals).
-    latched: Vec<String>,
-    last_fraction: f64,
+    pub(crate) latched: Vec<String>,
+    pub(crate) last_fraction: f64,
 }
 
 impl Payload {

@@ -17,7 +17,13 @@ pub enum State {
     Holdout(Holdout),
 }
 
-#[derive(Clone, Debug)]
+impl Default for State {
+    fn default() -> Self {
+        State::Capture(Capture::new(&Def::default()))
+    }
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct Objective {
     pub def: Def,
     pub base: Base,

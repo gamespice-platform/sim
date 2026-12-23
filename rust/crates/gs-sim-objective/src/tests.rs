@@ -1,6 +1,6 @@
 use gs_sim_math::Vec3;
 
-use crate::{Area, Def, Event, Kind, People, Person, Phase, Rules, Set};
+use crate::{Area, Def, Event, Field, Fields, Kind, People, Person, Phase, Rules, Set};
 
 fn person(key: i64, team: i64) -> Person {
     Person {
@@ -35,4 +35,44 @@ fn a_capture_that_wins_the_round_sweeps_the_set() {
     assert_eq!(set.objectives[0].base.phase, Phase::Complete);
     let said: Vec<&str> = out.iter().map(|e| e.what).collect();
     assert!(said.ends_with(&["completed", "round_met", "all_captured"]));
+}
+
+/// Writes every number as one more than it was and lists the names.
+struct Bump(Vec<&'static str>);
+
+impl Fields for Bump {
+    fn field(&mut self, name: &'static str, value: Field) {
+        self.0.push(name);
+        match value {
+            Field::Int(v) => *v += 1,
+            Field::Float(v) => *v += 1.0,
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn fields_open_the_state_both_ways() {
+    for kind in [
+        Kind::Capture,
+        Kind::Bomb,
+        Kind::Payload,
+        Kind::Flag,
+        Kind::Rescue,
+        Kind::Holdout,
+    ] {
+        let def = Def {
+            kind,
+            ..Def::default()
+        };
+        let mut set = Set::new(Rules::default(), vec![def]);
+        let o = &mut set.objectives[0];
+        let (phase, owner) = (o.base.phase as i64, o.base.owner);
+        let (mut first, mut again) = (Bump(Vec::new()), Bump(Vec::new()));
+        o.fields(&mut first);
+        assert_eq!((o.base.phase as i64, o.base.owner), (phase + 1, owner + 1));
+        o.fields(&mut again);
+        assert_eq!(first.0, again.0);
+        assert_eq!(first.0[..4], ["phase", "owner_team", "tick", "locked"]);
+    }
 }

@@ -29,7 +29,7 @@ pub struct Bomb {
     pub with_kit: bool,
     pub planted_by: Option<i64>,
     pub defusing_team: i64,
-    last_fraction: f64,
+    pub(crate) last_fraction: f64,
 }
 
 impl Bomb {

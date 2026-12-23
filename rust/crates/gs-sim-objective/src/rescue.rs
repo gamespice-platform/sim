@@ -14,7 +14,7 @@ pub enum FollowerState {
     Lost = 3,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Follower {
     pub state: FollowerState,
     pub at: Vec3,
@@ -25,7 +25,7 @@ pub struct Follower {
 pub struct Rescue {
     pub followers: Vec<Follower>,
     pub rescued: i64,
-    last_fraction: f64,
+    pub(crate) last_fraction: f64,
 }
 
 fn waiting(def: &Def, i: usize) -> Follower {

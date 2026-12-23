@@ -19,10 +19,10 @@ pub struct Capture {
     pub total: f64,
     pub capturing_team: i64,
     pub blocked: bool,
-    attempt: i64,
-    block_credit: Vec<(i64, i64)>,
-    recovery_until: i64,
-    last_fraction: f64,
+    pub(crate) attempt: i64,
+    pub(crate) block_credit: Vec<(i64, i64)>,
+    pub(crate) recovery_until: i64,
+    pub(crate) last_fraction: f64,
 }
 
 impl Capture {

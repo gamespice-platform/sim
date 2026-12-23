@@ -9,7 +9,7 @@ pub struct Holdout {
     /// Team and ticks left, in the order the teams first ran (which decides a tie for the leader).
     pub clocks: Vec<(i64, i64)>,
     pub leader: i64,
-    last_fraction: f64,
+    pub(crate) last_fraction: f64,
 }
 
 impl Holdout {

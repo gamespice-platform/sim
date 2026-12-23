@@ -9,15 +9,16 @@ use gs_sim_math::Vec3;
 use gs_sim_objective::{Area, Def, Event, Kind, People, Person, Rules, Set, Shape, State, Touch};
 
 /// Bumped when a method's meaning or arguments change.
-const API: i64 = 1;
+/// 2: `begin`, `ready`, `set_rows`, `absent`, `add_person`, `run_from`.
+const API: i64 = 2;
 /// Values per person in `set_people`: team, value, may capture, may block.
 const PERSON: usize = 4;
 
-fn vec3(v: Vector3) -> Vec3 {
+pub(crate) fn vec3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn out3(v: Vec3) -> Vector3 {
+pub(crate) fn out3(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
@@ -142,15 +143,16 @@ fn definition(from: &Gd<Object>, ids: &[String], wrong: &mut Vec<String>) -> Def
 #[derive(GodotClass)]
 #[class(init, base=RefCounted)]
 pub struct GSSimObjectives {
-    set: Set,
+    pub(crate) set: Set,
     ids: Vec<String>,
     /// Each objective's follower ids, for a rescue's wire and events.
-    followers: Vec<Vec<String>>,
+    pub(crate) followers: Vec<Vec<String>>,
     /// The keys seen, a key's number being its place.
     keys: Vec<String>,
     numbers: std::collections::HashMap<String, i64>,
     pub(crate) people: Vec<Person>,
-    events: Vec<Event>,
+    pub(crate) events: Vec<Event>,
+    pub(crate) live: crate::objective_live::Live,
 }
 
 impl GSSimObjectives {
@@ -164,12 +166,12 @@ impl GSSimObjectives {
         n
     }
 
-    fn who(&mut self, key: &GString) -> Option<i64> {
+    pub(crate) fn who(&mut self, key: &GString) -> Option<i64> {
         let key = key.to_string();
         (!key.is_empty()).then(|| self.number(&key))
     }
 
-    fn key(&self, who: Option<i64>) -> GString {
+    pub(crate) fn key(&self, who: Option<i64>) -> GString {
         who.and_then(|n| usize::try_from(n).ok())
             .and_then(|n| self.keys.get(n))
             .map_or_else(GString::new, |k| GString::from(k.as_str()))
@@ -183,7 +185,7 @@ impl GSSimObjectives {
     }
 }
 
-fn place(i: i64) -> usize {
+pub(crate) fn place(i: i64) -> usize {
     usize::try_from(i).unwrap_or(usize::MAX)
 }
 
@@ -239,6 +241,7 @@ impl GSSimObjectives {
         }
         let ok = wrong.is_empty();
         self.set = Set::new(self.set.rules, read_defs);
+        self.live = Default::default();
         ok
     }
 
