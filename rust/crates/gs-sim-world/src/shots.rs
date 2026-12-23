@@ -790,11 +790,23 @@ impl World {
         states: &mut States,
         field: &mut Field<'_, S, P, W>,
     ) -> Option<usize> {
-        if from >= self.fired.len() {
+        self.shots_until(from, usize::MAX, states, field)
+    }
+
+    /// [`World::shots`] up to and without `until`, for a script that resolves shots of its own in between.
+    pub fn shots_until<S: Site, P: Shown, W: Walls>(
+        &mut self,
+        from: usize,
+        until: usize,
+        states: &mut States,
+        field: &mut Field<'_, S, P, W>,
+    ) -> Option<usize> {
+        let until = until.min(self.fired.len());
+        if from >= until {
             return None;
         }
         self.combat.gather(states);
-        for (at, shot) in self.fired.iter().enumerate().skip(from) {
+        for (at, shot) in self.fired.iter().enumerate().take(until).skip(from) {
             if matches!(shot.used.kind, Kind::Spawn | Kind::Throw) {
                 self.systems
                     .projectiles

@@ -14,6 +14,7 @@
 
 mod aim;
 mod flashlight;
+mod flat_walls;
 mod game;
 mod limit;
 mod pickups;
@@ -28,6 +29,7 @@ mod zones;
 
 pub use aim::{Ads, Handling, along, look_basis};
 pub use flashlight::{Lamp, Torch};
+pub use flat_walls::FlatWalls;
 pub use game::{Game, Standing};
 pub use pickups::{Gives, Picked, Pickup, Pickups};
 pub use player::{Extras, Order, Player};

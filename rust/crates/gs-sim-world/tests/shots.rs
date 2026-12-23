@@ -151,6 +151,28 @@ fn a_shot_takes_health_and_a_wall_stops_it() {
 }
 
 #[test]
+fn a_span_leaves_the_shots_after_it() {
+    let rings = Rings::new(64);
+    let (mut world, mut states, ground) = duel();
+    fire(&mut world);
+    fire(&mut world);
+    let mut walls = Sheet(0.0);
+    let mut field = Field {
+        site: &ground,
+        shown: &History,
+        rings: &rings,
+        walls: &mut walls,
+        tick: 100,
+    };
+    assert_eq!(world.shots_until(0, 1, &mut states, &mut field), None);
+    assert_eq!(health(&states, 1), 60.0);
+    assert_eq!(world.shots_until(1, 1, &mut states, &mut field), None);
+    assert_eq!(health(&states, 1), 60.0);
+    assert_eq!(world.shots(1, &mut states, &mut field), None);
+    assert_eq!(health(&states, 1), 20.0);
+}
+
+#[test]
 fn a_later_shot_does_not_hurt_the_dead() {
     let rings = Rings::new(64);
     let (mut world, mut states, ground) = duel();

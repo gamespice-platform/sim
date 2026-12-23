@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, World3D};
 use godot::prelude::*;
 use gs_sim_weapon::bullet::{V3, WorldHit, add, distance, scale, sub};
-use gs_sim_world::{MirrorWalls, Shown, Standing, Surface, Walls};
+use gs_sim_world::{FlatWalls, MirrorWalls, Shown, Standing, Surface, Walls};
 
 use crate::trace_mirror::GSSimTraceMirror;
 use crate::world::GSSimWorld;
@@ -57,7 +57,7 @@ fn gv(v: V3) -> Vector3 {
     Vector3::new(v[0], v[1], v[2])
 }
 
-fn surface(row: &[f64; 5]) -> Surface {
+pub(crate) fn surface(row: &[f64; 5]) -> Surface {
     Surface {
         material: row[0] as i64,
         resistance: row[1],
@@ -130,14 +130,20 @@ impl Walls for SpaceWalls {
     }
 }
 
-/// The world's walls: the engine's space when it was given one, else the mirror.
+/// The world's walls: the floor and boxes or the engine's space when it was given one, else the mirror.
 #[derive(Default)]
 pub(crate) struct MapWalls {
     mirror: MirrorWalls,
     space: Option<SpaceWalls>,
+    flat: Option<FlatWalls>,
 }
 
 impl MapWalls {
+    pub(crate) fn set_flat(&mut self, flat: FlatWalls) {
+        self.space = None;
+        self.flat = Some(flat);
+    }
+
     /// Before the first ray of a call.
     pub(crate) fn ready(&mut self) {
         if let Some(held) = &mut self.space {
@@ -148,16 +154,18 @@ impl MapWalls {
 
 impl Walls for MapWalls {
     fn ray(&mut self, from: V3, direction: V3, max: f64) -> Option<WorldHit> {
-        match &mut self.space {
-            Some(space) => space.ray(from, direction, max),
-            None => self.mirror.ray(from, direction, max),
+        match (&mut self.flat, &mut self.space) {
+            (Some(flat), _) => flat.ray(from, direction, max),
+            (None, Some(space)) => space.ray(from, direction, max),
+            (None, None) => self.mirror.ray(from, direction, max),
         }
     }
 
     fn clear(&mut self, from: V3, to: V3) -> bool {
-        match &mut self.space {
-            Some(space) => space.clear(from, to),
-            None => self.mirror.clear(from, to),
+        match (&mut self.flat, &mut self.space) {
+            (Some(flat), _) => flat.clear(from, to),
+            (None, Some(space)) => space.clear(from, to),
+            (None, None) => self.mirror.clear(from, to),
         }
     }
 }
@@ -178,12 +186,12 @@ impl Shown for Screens {
 
 impl GSSimWorld {
     /// Every shooter from use `from` on whose shot looks back, with the tick it saw.
-    pub(crate) fn views(&self, from: usize) -> Vec<(i64, f64)> {
+    pub(crate) fn views(&self, from: usize, until: usize) -> Vec<(i64, f64)> {
         let mut views: Vec<(i64, f64)> = Vec::new();
         if self.shown.is_none() {
             return views;
         }
-        for shot in self.world.fired.iter().skip(from) {
+        for shot in self.world.fired.iter().take(until).skip(from) {
             let shooter = self.id_of(shot.player);
             if views.iter().any(|v| v.0 == shooter) {
                 continue;
@@ -225,6 +233,7 @@ impl GSSimWorld {
     fn set_walls(&mut self, mirror: Gd<GSSimTraceMirror>, shot_mask: i64, sight_mask: i64) {
         crate::calls::hit("GSSimWorld.set_walls");
         self.walls.space = None;
+        self.walls.flat = None;
         self.walls.mirror.mirror = Some(mirror.bind().mirror());
         self.walls.mirror.shot_mask = shot_mask as u32;
         self.walls.mirror.sight_mask = sight_mask as u32;
@@ -268,6 +277,7 @@ impl GSSimWorld {
         query.set_collide_with_areas(false);
         query.set_collide_with_bodies(true);
         query.set_hit_from_inside(false);
+        self.walls.flat = None;
         self.walls.space = Some(SpaceWalls {
             world,
             space: None,
