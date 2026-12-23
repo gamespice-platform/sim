@@ -3,7 +3,21 @@
 
 use godot::classes::Node3D;
 use godot::prelude::*;
+use gs_sim_math::{Vec3, Xform};
 use gs_sim_weapon::drop_ray;
+
+fn v3(v: Vector3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+/// The engine's own inverse: gdext's `affine_inverse` rounds differently, and the script's ray uses the engine's.
+fn inverse(t: &Transform3D) -> Xform {
+    Xform {
+        rows: t.basis.rows.map(v3),
+        origin: v3(t.origin),
+    }
+    .affine_inverse()
+}
 
 struct Drop {
     id: i64,
@@ -65,9 +79,9 @@ impl GSSimDropRays {
             if !d.body.is_instance_valid() {
                 continue;
             }
-            let inv = d.body.get_global_transform().affine_inverse();
-            let o = inv * from;
-            let dir = inv.basis * unit;
+            let inv = inverse(&d.body.get_global_transform());
+            let o = inv.xform(v3(from));
+            let dir = inv.basis_xform(v3(unit));
             let hit = drop_ray::entry(
                 [o.x, o.y, o.z],
                 [dir.x, dir.y, dir.z],
