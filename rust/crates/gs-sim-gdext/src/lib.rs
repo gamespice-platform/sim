@@ -357,6 +357,8 @@ mod timer;
 mod toy_knocks;
 #[cfg(feature = "trace")]
 mod trace_mirror;
+#[cfg(feature = "traps")]
+mod traps;
 #[cfg(feature = "unlag")]
 mod unlag;
 mod view_hand;

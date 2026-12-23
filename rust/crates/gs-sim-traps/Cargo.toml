@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-traps"
+description = "Pressed traps and always-moving pieces of a course as pure functions of the tick: what kills, credits, blows and carries a body, and how far along the route it is."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
