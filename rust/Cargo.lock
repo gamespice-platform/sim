@@ -256,6 +256,7 @@ dependencies = [
  "gs-sim-trace",
  "gs-sim-traps",
  "gs-sim-unlag",
+ "gs-sim-vehicle",
  "gs-sim-volumes",
  "gs-sim-weapon",
  "gs-sim-witches",
@@ -439,6 +440,13 @@ dependencies = [
 [[package]]
 name = "gs-sim-unlag"
 version = "0.1.0"
+
+[[package]]
+name = "gs-sim-vehicle"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
 
 [[package]]
 name = "gs-sim-volumes"

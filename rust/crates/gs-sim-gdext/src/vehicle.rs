@@ -1,0 +1,597 @@
+//! `GSSimVehicles` and `GSSimVehicleRig`: every stock gs-vehicle vehicle's steering, engine, brakes or hover springs in
+//! one call a tick. `GSSimVehicleBreakage`: what one vehicle's body felt and what its damaged wheels do to it.
+//!
+//! The arithmetic is gs-sim-vehicle's. A script that overrides a step keeps its vehicle on the GDScript path, and what
+//! a hit or a landing breaks stays script: it is handed back.
+
+use godot::builtin::AnyArray;
+use godot::classes::{
+    PhysicsDirectBodyState3D, PhysicsRayQueryParameters3D, PhysicsServer3D, RigidBody3D,
+    VehicleBody3D, VehicleWheel3D,
+};
+use godot::prelude::*;
+use gs_sim_math::{Vec3, Xform};
+use gs_sim_vehicle::{
+    Command, Contact, Handling, Hover, Motion, Rolling, Rub, Wheel, felt, right_of, up_of,
+};
+
+/// Numbers per vehicle in [method GSSimVehicles.drive]'s inputs: throttle, steer, brake, handbrake, steering, then a
+/// hover's ride height, lateral damping and ground mask.
+const STRIDE: usize = 8;
+
+fn v3(v: Vector3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+fn vector(v: Vec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
+}
+
+fn xf(t: &Transform3D) -> Xform {
+    Xform {
+        rows: t.basis.rows.map(v3),
+        origin: v3(t.origin),
+    }
+}
+
+/// A script property as a float; 0 when it is not a number.
+fn number(from: &Gd<Object>, name: &StringName) -> f64 {
+    let v = from.get(name);
+    v.try_to::<f64>()
+        .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
+        .unwrap_or(0.0)
+}
+
+fn push(body: &mut Gd<RigidBody3D>, force: Vec3, arm: Vec3) {
+    body.apply_force_ex(vector(force))
+        .position(vector(arm))
+        .done();
+}
+
+fn motion(body: &Gd<RigidBody3D>) -> Motion {
+    Motion {
+        at: xf(&body.get_global_transform()),
+        linear: v3(body.get_linear_velocity()),
+        angular: v3(body.get_angular_velocity()),
+    }
+}
+
+/// The `GSVehicleTunables` property names, made once.
+struct Names {
+    handling: [StringName; 9],
+    hover: [StringName; 3],
+}
+
+impl Default for Names {
+    fn default() -> Self {
+        Self {
+            handling: [
+                "engine_force",
+                "top_speed",
+                "reverse_fraction",
+                "brake_force",
+                "handbrake_force",
+                "steering_limit_deg",
+                "steering_rate_deg",
+                "steering_speed_falloff",
+                "steering_return_deg",
+            ]
+            .map(StringName::from),
+            hover: ["suspension_stiffness", "damping_compression", "mass"].map(StringName::from),
+        }
+    }
+}
+
+impl Names {
+    fn handling(&self, tunables: &Gd<Object>) -> Handling {
+        let [
+            engine_force,
+            top_speed,
+            reverse_fraction,
+            brake_force,
+            handbrake_force,
+            limit_deg,
+            rate_deg,
+            falloff,
+            return_deg,
+        ] = std::array::from_fn(|i| number(tunables, &self.handling[i]));
+        Handling {
+            engine_force,
+            top_speed,
+            reverse_fraction,
+            brake_force,
+            handbrake_force,
+            limit_deg,
+            rate_deg,
+            falloff,
+            return_deg,
+        }
+    }
+}
+
+struct Wheeled {
+    body: Gd<VehicleBody3D>,
+    /// Each wheel, and whether the handbrake acts on it.
+    wheels: Vec<(Gd<VehicleWheel3D>, bool)>,
+    driven: usize,
+    held: usize,
+}
+
+struct Floating {
+    body: Gd<RigidBody3D>,
+    mounts: Vec<Vec3>,
+    query: Gd<PhysicsRayQueryParameters3D>,
+}
+
+enum Kind {
+    Wheeled(Wheeled),
+    Hover(Floating),
+}
+
+/// One vehicle as [GSSimVehicles] drives it: its body, its tunables and what holds it up.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimVehicleRig {
+    tunables: Option<Gd<Object>>,
+    kind: Option<Kind>,
+}
+
+#[godot_api]
+impl GSSimVehicleRig {
+    /// A `GSVehicleWheeled`: `handbrake` is 1 for each of `wheels` the handbrake acts on, `driven` how many have traction.
+    #[func]
+    fn set_wheeled(
+        &mut self,
+        body: Gd<VehicleBody3D>,
+        tunables: Gd<Object>,
+        wheels: AnyArray,
+        handbrake: PackedByteArray,
+        driven: i64,
+    ) -> bool {
+        crate::calls::hit("GSSimVehicleRig.set_wheeled");
+        let held = handbrake.as_slice();
+        let rows: Vec<_> = wheels
+            .iter_shared()
+            .zip(held)
+            .filter_map(|(w, h)| Some((w.try_to::<Gd<VehicleWheel3D>>().ok()?, *h != 0)))
+            .collect();
+        if rows.is_empty() || rows.len() != wheels.len() {
+            return false;
+        }
+        self.tunables = Some(tunables);
+        self.kind = Some(Kind::Wheeled(Wheeled {
+            body,
+            held: rows.iter().filter(|(_, h)| *h).count(),
+            wheels: rows,
+            driven: usize::try_from(driven).unwrap_or(0),
+        }));
+        true
+    }
+
+    /// A `GSVehicleHover`, pushed up at `mounts` (body space).
+    #[func]
+    fn set_hover(
+        &mut self,
+        body: Gd<RigidBody3D>,
+        tunables: Gd<Object>,
+        mounts: PackedVector3Array,
+    ) -> bool {
+        crate::calls::hit("GSSimVehicleRig.set_hover");
+        let mut query = PhysicsRayQueryParameters3D::new_gd();
+        query.set_exclude(&array![body.get_rid()]);
+        self.tunables = Some(tunables);
+        self.kind = Some(Kind::Hover(Floating {
+            body,
+            mounts: mounts.as_slice().iter().map(|m| v3(*m)).collect(),
+            query,
+        }));
+        true
+    }
+}
+
+impl GSSimVehicleRig {
+    /// One tick; returns the steering after it.
+    fn drive(&mut self, names: &Names, row: &[f64; STRIDE], fallback: f64, delta: f64) -> f64 {
+        let [
+            throttle,
+            steer,
+            brake,
+            handbrake,
+            steering,
+            ride_height,
+            lateral_damping,
+            mask,
+        ] = *row;
+        let cmd = Command {
+            throttle,
+            steer,
+            brake,
+            handbrake: handbrake != 0.0,
+        };
+        let (Some(tunables), Some(kind)) = (&self.tunables, &mut self.kind) else {
+            return steering;
+        };
+        if !tunables.is_instance_valid() {
+            return steering;
+        }
+        let h = names.handling(tunables);
+        match kind {
+            Kind::Wheeled(w) => w.drive(&h, &cmd, steering, fallback, delta),
+            Kind::Hover(f) => {
+                let [stiffness, damping, mass] =
+                    std::array::from_fn(|i| number(tunables, &names.hover[i]));
+                let hover = Hover {
+                    ride_height,
+                    lateral_damping,
+                    stiffness,
+                    damping,
+                    mass,
+                };
+                f.drive(&h, &hover, &cmd, steering, mask as u32, delta)
+            }
+        }
+    }
+}
+
+impl Wheeled {
+    fn drive(&mut self, h: &Handling, cmd: &Command, was: f64, fallback: f64, delta: f64) -> f64 {
+        if !self.body.is_instance_valid() {
+            return was;
+        }
+        let speed = motion(&self.body.clone().upcast()).forward_speed();
+        let steering = h.steer(was, cmd.steer, speed, delta);
+        self.body.set_steering((-steering) as f32);
+        let force = h.engine(cmd.throttle, speed);
+        self.body
+            .set_engine_force((-force / self.driven.max(1) as f64) as f32);
+        let step = Some(&self.body)
+            .filter(|b| b.is_inside_tree())
+            .map(|b| b.get_physics_process_delta_time())
+            .filter(|s| *s > 0.0)
+            .unwrap_or(fallback);
+        let (foot, hand) = h.brakes(cmd, step, self.wheels.len(), self.held);
+        for (wheel, held) in &mut self.wheels {
+            if wheel.is_instance_valid() {
+                wheel.set_brake((foot + if *held { hand } else { 0.0 }) as f32);
+            }
+        }
+        steering
+    }
+}
+
+impl Floating {
+    fn drive(
+        &mut self,
+        h: &Handling,
+        hover: &Hover,
+        cmd: &Command,
+        was: f64,
+        mask: u32,
+        delta: f64,
+    ) -> f64 {
+        if !self.body.is_instance_valid() {
+            return was;
+        }
+        let now = motion(&self.body);
+        let steering = h.steer(was, cmd.steer, now.forward_speed(), delta);
+        let Some(mut space) = self
+            .body
+            .get_world_3d()
+            .and_then(|w| w.get_direct_space_state())
+        else {
+            return steering;
+        };
+        self.query.set_collision_mask(mask);
+        let mut grounded = false;
+        for mount in &self.mounts {
+            let (from, to) = hover.ray(&now.at, *mount);
+            self.query.set_from(vector(from));
+            self.query.set_to(vector(to));
+            let hit = space.intersect_ray(&self.query);
+            let Some(ground) = hit.get("position").and_then(|p| p.try_to::<Vector3>().ok()) else {
+                continue;
+            };
+            grounded = true;
+            let (force, arm) = hover.spring(&now, from, v3(ground));
+            push(&mut self.body, force, arm);
+        }
+        if !grounded {
+            return steering;
+        }
+        let thrust = hover.thrust(h, &now, cmd, steering, delta);
+        self.body.apply_central_force(vector(thrust.engine));
+        if let Some(braking) = thrust.braking {
+            self.body.apply_central_force(vector(braking));
+        }
+        self.body.apply_torque(vector(thrust.torque));
+        self.body.apply_central_force(vector(thrust.lateral));
+        steering
+    }
+}
+
+/// Drives rigs, all of a tick's in one call.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimVehicles {
+    names: Names,
+}
+
+#[godot_api]
+impl GSSimVehicles {
+    /// Steers and drives each of `rigs` by its [`STRIDE`] numbers of `inputs`, in order. `step` is the physics step of
+    /// a body outside the tree. Returns each one's steering after the tick, in radians.
+    #[func]
+    fn drive(
+        &mut self,
+        rigs: AnyArray,
+        inputs: PackedFloat64Array,
+        delta: f64,
+        step: f64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicles.drive");
+        let rows = inputs.as_slice().as_chunks::<STRIDE>().0;
+        rigs.iter_shared()
+            .zip(rows)
+            .map(|(rig, row)| match rig.try_to::<Gd<GSSimVehicleRig>>() {
+                Ok(mut rig) => rig.bind_mut().drive(&self.names, row, step, delta),
+                Err(_) => row[4],
+            })
+            .collect()
+    }
+}
+
+struct Corner {
+    node: Gd<VehicleWheel3D>,
+    phase: f64,
+    was_in_contact: bool,
+    last_v: Vec3,
+}
+
+/// The `GSVehicleDamage` property names, made once.
+struct DamageNames {
+    wheels: StringName,
+    state: StringName,
+    wear: StringName,
+    rub: [StringName; 4],
+}
+
+impl Default for DamageNames {
+    fn default() -> Self {
+        Self {
+            wheels: "wheels".into(),
+            state: "state".into(),
+            wear: "wear".into(),
+            rub: ["popped_drag", "hub_drag", "popped_wobble", "worn_wobble"].map(StringName::from),
+        }
+    }
+}
+
+/// The per-tick half of one `GSVehicleBreakage`.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimVehicleBreakage {
+    body: Option<Gd<RigidBody3D>>,
+    damage: Option<Gd<Object>>,
+    wheels: Vec<Corner>,
+    names: DamageNames,
+    prev_v: Vec3,
+    mirror_last: Vec3,
+}
+
+#[godot_api]
+impl GSSimVehicleBreakage {
+    /// Watches `body` and its `wheels` from rest; `damage` is the model that says what is left of each wheel.
+    #[func]
+    fn load(&mut self, body: Gd<RigidBody3D>, damage: Gd<Object>, wheels: AnyArray) -> bool {
+        crate::calls::hit("GSSimVehicleBreakage.load");
+        let corners: Vec<Corner> = wheels
+            .iter_shared()
+            .filter_map(|w| w.try_to::<Gd<VehicleWheel3D>>().ok())
+            .map(|node| Corner {
+                node,
+                phase: 0.0,
+                was_in_contact: true,
+                last_v: Vec3::default(),
+            })
+            .collect();
+        if corners.len() != wheels.len() {
+            return false;
+        }
+        self.wheels = corners;
+        self.body = Some(body);
+        self.damage = Some(damage);
+        self.prev_v = Vec3::default();
+        self.mirror_last = Vec3::default();
+        true
+    }
+
+    /// Another damage model for the same body and wheels, which stay as they are.
+    #[func]
+    fn set_damage(&mut self, damage: Gd<Object>) {
+        crate::calls::hit("GSSimVehicleBreakage.set_damage");
+        self.damage = Some(damage);
+    }
+
+    /// What the body felt in the last step: `[-1, x, y, z, dv]` for a hit (world position), after which the script calls
+    /// [method land] from 0; `[wheel, down]` for a wheel that came down hard, then [method land] from the next; or empty.
+    #[func]
+    fn feel(&mut self, hit_threshold: f64, landing_threshold: f64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleBreakage.feel");
+        let Some(body) = self.body.clone().filter(Gd::is_instance_valid) else {
+            return PackedFloat64Array::new();
+        };
+        let Some(state) = PhysicsServer3D::singleton().body_get_direct_state(body.get_rid()) else {
+            return PackedFloat64Array::new();
+        };
+        let linear = v3(body.get_linear_velocity());
+        let lost =
+            self.prev_v - linear + v3(state.get_total_gravity()).scale(f64::from(state.get_step()));
+        self.prev_v = linear;
+        let hit = felt(
+            contacts(&state),
+            lost,
+            f64::from(body.get_mass()),
+            hit_threshold,
+        );
+        if let Some((at, dv)) = hit {
+            let [x, y, z] = [at.x, at.y, at.z].map(f64::from);
+            return PackedFloat64Array::from([-1.0, x, y, z, dv]);
+        }
+        self.landing(&body, 0, landing_threshold)
+    }
+
+    /// The first wheel from `from` on that came down at `landing_threshold` or faster: `[wheel, down]`, or empty.
+    #[func]
+    fn land(&mut self, from: i64, landing_threshold: f64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleBreakage.land");
+        match self.body.clone().filter(Gd::is_instance_valid) {
+            Some(body) => {
+                self.landing(&body, usize::try_from(from).unwrap_or(0), landing_threshold)
+            }
+            None => PackedFloat64Array::new(),
+        }
+    }
+
+    /// Puts the damaged wheels' drag and shake on the body; a mirror (`simulate` off) only scrapes. Returns five
+    /// numbers for each wheel throwing sparks: wheel, position, speed.
+    #[func]
+    fn drag(&mut self, delta: f64, simulate: bool) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleBreakage.drag");
+        let mut out = PackedFloat64Array::new();
+        let live = self.body.clone().filter(Gd::is_instance_valid);
+        let (Some(mut body), Some(damage)) = (live, self.damage.clone()) else {
+            return out;
+        };
+        self.rub(&mut body, &damage, delta, simulate, &mut out);
+        self.mirror_last = v3(body.get_global_position());
+        out
+    }
+}
+
+fn contacts(state: &Gd<PhysicsDirectBodyState3D>) -> impl Iterator<Item = Contact> {
+    (0..state.get_contact_count()).map(|i| Contact {
+        impulse: v3(state.get_contact_impulse(i)),
+        at: v3(state.get_contact_local_position(i)),
+        normal: v3(state.get_contact_local_normal(i)),
+    })
+}
+
+fn scrape(out: &mut PackedFloat64Array, wheel: usize, at: Vec3, speed: f64) {
+    out.push(wheel as f64);
+    for v in [at.x, at.y, at.z] {
+        out.push(f64::from(v));
+    }
+    out.push(speed);
+}
+
+impl GSSimVehicleBreakage {
+    fn landing(
+        &mut self,
+        body: &Gd<RigidBody3D>,
+        from: usize,
+        threshold: f64,
+    ) -> PackedFloat64Array {
+        let now = motion(body);
+        for (i, wheel) in self.wheels.iter_mut().enumerate().skip(from) {
+            if !wheel.node.is_instance_valid() {
+                continue;
+            }
+            let contact = wheel.node.is_in_contact();
+            let arm = now.at.basis_xform(v3(wheel.node.get_position()));
+            let point_v = now.linear + now.angular.cross(arm);
+            let landed = contact && !wheel.was_in_contact;
+            let before = std::mem::replace(&mut wheel.last_v, point_v);
+            wheel.was_in_contact = contact;
+            if !landed {
+                continue;
+            }
+            let down = -f64::from(before.dot(v3(wheel.node.get_contact_normal())));
+            if down >= threshold {
+                return PackedFloat64Array::from([i as f64, down]);
+            }
+        }
+        PackedFloat64Array::new()
+    }
+
+    fn rub(
+        &mut self,
+        body: &mut Gd<RigidBody3D>,
+        damage: &Gd<Object>,
+        delta: f64,
+        simulate: bool,
+        out: &mut PackedFloat64Array,
+    ) {
+        let Ok(left) = damage.get(&self.names.wheels).try_to::<AnyArray>() else {
+            return;
+        };
+        let hurt: Vec<(usize, Wheel, f64)> = left
+            .iter_shared()
+            .take(self.wheels.len())
+            .enumerate()
+            .filter_map(|(i, w)| self.hurt(i, &w))
+            .collect();
+        if hurt.is_empty() {
+            return;
+        }
+        let [popped_drag, hub_drag, popped_wobble, worn_wobble] =
+            std::array::from_fn(|i| number(damage, &self.names.rub[i]));
+        let rub = Rub {
+            popped_drag,
+            hub_drag,
+            popped_wobble,
+            worn_wobble,
+        };
+        let now = motion(body);
+        let mass = f64::from(body.get_mass());
+        let load = mass * 9.8 / self.wheels.len().max(1) as f64;
+        let moved = f64::from((now.at.origin - self.mirror_last).length())
+            / gs_sim_math::maxf(delta, 0.001);
+        for (i, state, worn) in hurt {
+            let wheel = &mut self.wheels[i];
+            if !wheel.node.is_instance_valid() {
+                continue;
+            }
+            let radius = f64::from(wheel.node.get_radius());
+            if !simulate {
+                if state != Wheel::Intact && moved > 2.0 && moved < 80.0 {
+                    let at = v3(wheel.node.get_global_position()) - up_of(&now.at).scale(radius);
+                    scrape(out, i, at, moved);
+                }
+                continue;
+            }
+            if !wheel.node.is_in_contact() {
+                continue;
+            }
+            let arm = now.at.basis_xform(v3(wheel.node.get_position()));
+            let rolling = Rolling {
+                state,
+                worn,
+                radius,
+                point_v: now.linear + now.angular.cross(arm),
+                right: right_of(&now.at),
+                mass,
+                load,
+            };
+            let did = rub.step(&rolling, &mut wheel.phase, delta);
+            for force in [did.drag, did.shake].into_iter().flatten() {
+                push(body, force, arm);
+            }
+            if state == Wheel::Lost && did.speed > 2.0 {
+                scrape(out, i, v3(wheel.node.get_contact_point()), did.speed);
+            }
+        }
+    }
+
+    /// Wheel `i` with its state and wear, when it is worn enough to be felt.
+    fn hurt(&self, i: usize, wheel: &Variant) -> Option<(usize, Wheel, f64)> {
+        let wheel = wheel.try_to::<Gd<Object>>().ok()?;
+        match number(&wheel, &self.names.state) as i64 {
+            0 => {
+                let wear = number(&wheel, &self.names.wear);
+                (wear >= 0.3).then_some((i, Wheel::Intact, wear))
+            }
+            1 => Some((i, Wheel::Popped, 1.0)),
+            _ => Some((i, Wheel::Lost, 1.0)),
+        }
+    }
+}

@@ -383,6 +383,8 @@ mod trace_mirror;
 mod traps;
 #[cfg(feature = "unlag")]
 mod unlag;
+#[cfg(feature = "vehicle")]
+mod vehicle;
 mod view_hand;
 #[cfg(feature = "interp")]
 mod view_targets;

@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-vehicle"
+description = "Driving and breakage arithmetic of gs-vehicle: steering, engine, brakes, hover springs, contact hits, tyre drag."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
