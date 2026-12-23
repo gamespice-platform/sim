@@ -151,7 +151,8 @@ impl Timing {
         self.delay + self.out + self.hold + self.back
     }
 
-    fn running(&self, since: f64) -> f64 {
+    /// Seconds the parts have been running, `since` seconds after the press.
+    pub fn running(&self, since: f64) -> f64 {
         if since < 0.0 {
             return 0.0;
         }
@@ -210,7 +211,7 @@ impl Mover {
 }
 
 impl Presses<'_> {
-    fn hertz(&self) -> f64 {
+    pub fn hertz(&self) -> f64 {
         self.rate.max(1) as f64
     }
 
@@ -218,7 +219,8 @@ impl Presses<'_> {
         self.fired.get(trap).copied().filter(|tick| *tick >= 0)
     }
 
-    fn since(&self, trap: usize, seconds: f64) -> f64 {
+    /// Seconds from trap `trap`'s press to `seconds`, or -1 when it was not pressed.
+    pub fn since(&self, trap: usize, seconds: f64) -> f64 {
         match self.pressed(trap) {
             Some(tick) => seconds - f64::from(tick) / self.hertz(),
             None => -1.0,

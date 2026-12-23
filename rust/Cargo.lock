@@ -177,6 +177,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-sim-deathrun"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+ "gs-sim-traps",
+]
+
+[[package]]
 name = "gs-sim-decks"
 version = "0.1.0"
 dependencies = [
@@ -237,6 +245,7 @@ dependencies = [
  "gs-sim-crc",
  "gs-sim-crowd",
  "gs-sim-damage",
+ "gs-sim-deathrun",
  "gs-sim-decks",
  "gs-sim-demo-take",
  "gs-sim-disasters",

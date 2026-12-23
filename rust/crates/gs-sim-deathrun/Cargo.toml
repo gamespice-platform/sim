@@ -1,0 +1,11 @@
+[package]
+name = "gs-sim-deathrun"
+description = "A trap course's stand-in runners and the drawing of its traps: steering along a route of jumps, the trap worth pressing, and which traps a frame must place again."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
+gs-sim-traps = { path = "../gs-sim-traps" }

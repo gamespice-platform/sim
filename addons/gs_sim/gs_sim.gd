@@ -121,6 +121,7 @@ const MODULES := {
 	&"course_zones": &"GSSimCourseZones",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"traps": &"GSSimTraps",
+	&"deathrun": &"GSSimCoursePose",
 	&"hunger": &"GSSimHunger",
 	&"survivors": &"GSSimSurvivors",
 	&"water_boxes": &"GSSimWaterBoxes",

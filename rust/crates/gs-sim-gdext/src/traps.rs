@@ -5,15 +5,15 @@ use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 use gs_sim_traps::{Body, Course, Mover, Part, Presses, Timing, Trap, Turn};
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn out(v: Vec3) -> Vector3 {
+pub(crate) fn out(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-fn frame(at: Transform3D) -> Xform {
+pub(crate) fn frame(at: Transform3D) -> Xform {
     Xform {
         rows: at.basis.rows.map(v3),
         origin: v3(at.origin),
@@ -27,14 +27,14 @@ fn turned(basis: Basis) -> Xform {
     }
 }
 
-fn index(i: i64) -> usize {
+pub(crate) fn index(i: i64) -> usize {
     usize::try_from(i).unwrap_or(usize::MAX)
 }
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimTraps {
-    course: Course,
+    pub(crate) course: Course,
 }
 
 #[godot_api]

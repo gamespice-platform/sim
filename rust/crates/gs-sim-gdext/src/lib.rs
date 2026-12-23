@@ -78,6 +78,8 @@ mod crowd;
 mod crowd_step;
 #[cfg(feature = "timer")]
 mod deadlines;
+#[cfg(feature = "deathrun")]
+mod deathrun;
 #[cfg(feature = "decks")]
 mod decks;
 #[cfg(feature = "demo_take")]
