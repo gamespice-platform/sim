@@ -391,7 +391,7 @@ impl GSSimInterpolator {
     /// with its newest sample's values. Returns the ids it could not repeat (no track, or one
     /// already at `tick` or later), which the script pushes the values of.
     #[func]
-    fn push_repeat(&mut self, net_ids: PackedInt64Array, tick: i64) -> PackedInt64Array {
+    pub(crate) fn push_repeat(&mut self, net_ids: PackedInt64Array, tick: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimInterpolator.push_repeat");
         let mut missed = Vec::new();
         for &id in net_ids.as_slice() {
@@ -567,6 +567,60 @@ impl GSSimInterpolator {
             .filter(|(_, id)| near(**id))
             .map(|(i, _)| i as i32)
             .collect()
+    }
+
+    /// The entities of `net_ids` a mover at `at` can touch where its view had them, in order, as rows
+    /// `[index, 1, x, y, z]`: `near_ids` within `near_sq`, then `property` read with `value_between`
+    /// (`older` to `newer`; `older` < 0: `value_at`) at `render`, one farther than `reach_sq` left
+    /// out. A row `[index, 0, 0, 0, 0]` has no such reading: the caller places that one itself.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn near_between(
+        &self,
+        net_ids: PackedInt64Array,
+        property: StringName,
+        at: Vector3,
+        near_sq: f64,
+        reach_sq: f64,
+        older: i64,
+        newer: i64,
+        render: f64,
+        cut: f64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimInterpolator.near_between");
+        let key = self.keys.get(&property).copied();
+        let me = [at.x, at.y, at.z];
+        let mut out: Vec<f64> = Vec::new();
+        for (i, &id) in net_ids.as_slice().iter().enumerate() {
+            let near = key.is_none_or(|key| {
+                self.interp
+                    .may_stand_near(id, key, |plan| plan.last.as_ref(), me, near_sq as f32)
+            });
+            if !near {
+                continue;
+            }
+            let value = key.and_then(|key| {
+                if older >= 0 {
+                    self.interp
+                        .value_between(id, key, older, newer, render, cut)
+                } else {
+                    self.interp.value_at(id, key, render, cut)
+                }
+            });
+            let row = match value {
+                Some(Value::Vec3(v)) => {
+                    let d = [v[0] - me[0], v[1] - me[1], v[2] - me[2]];
+                    if f64::from(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) > reach_sq {
+                        continue;
+                    }
+                    [1.0, f64::from(v[0]), f64::from(v[1]), f64::from(v[2])]
+                }
+                _ => [0.0; 4],
+            };
+            out.push(i as f64);
+            out.extend_from_slice(&row);
+        }
+        PackedFloat64Array::from(out)
     }
 
     /// On by default: a bound mirror skips `node.global_position = position` when the node's

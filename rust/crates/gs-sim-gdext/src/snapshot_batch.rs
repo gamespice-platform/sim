@@ -16,9 +16,15 @@
 //! With `set_skip_unchanged_hooks(true)` a behaviour's hook runs only when a value it decoded
 //! differs from its baseline (type and value), as `GSNetBehaviour._finish_read` does with
 //! `GSNetConfig.skip_unchanged_state_applied`; `last_changed` lists the entities that moved.
+//!
+//! With `set_apply_predicted(true)` it also holds the predicted entities offered to
+//! `register_predicted`: the server's state read under the prediction and the prediction put back,
+//! the server's values queued for the script's reconcile (`take_predicted`). `apply_tail` applies a
+//! part's list of unchanged entities to every one held, of either kind.
 
 use godot::classes::{Node3D, Object};
 use godot::prelude::*;
+use gs_sim_snapshot::net_core::read_tail;
 use gs_sim_snapshot::{Decl, Decoded, Reader, Stop, Value, decode_state};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -27,6 +33,11 @@ use std::rc::Rc;
 use crate::interp::GSSimInterpolator;
 use crate::snapshot::{GSSimSnapshotCodec, to_variant};
 use crate::state_mirror::StateMirror;
+
+/// `Part::rules`: the client computes this value itself (`GSNetVar.client_predicts`).
+const PREDICTS: u8 = 1;
+/// `Part::rules`: sent at a rate of its own (`GSNetVar.max_rate > 0`), so absent is not "as before".
+const RATED: u8 = 2;
 
 /// One behaviour of a held entity.
 struct Part {
@@ -48,9 +59,32 @@ struct Part {
     groups: Vec<u8>,
     /// Does the hook's work for a snapshot that moved the player and changed nothing else.
     mirror: RefCell<Option<Rc<StateMirror>>>,
+    /// [`PREDICTS`] and [`RATED`] per declaration index; empty for a remote entity.
+    rules: Vec<u8>,
+}
+
+impl Part {
+    /// Calls `_net_state_applied` as `GSNetBehaviour._finish_read` does, or has the mirror do it.
+    /// Returns whether it was the mirror.
+    fn applied(
+        &self,
+        object: &mut Gd<Object>,
+        rows: &[(usize, usize, Value)],
+        changed_bits: u128,
+        tick_v: &Variant,
+        mirrors: bool,
+    ) -> bool {
+        let mirror = self.mirror.borrow().clone();
+        if mirror.as_ref().is_some_and(|m| m.outgrown(changed_bits)) {
+            *self.mirror.borrow_mut() = None;
+        }
+        mirrors && mirror.is_some_and(|m| m.run(object, rows, changed_bits, tick_v))
+    }
 }
 
 struct Entry {
+    /// Whether the client predicts it: its state goes to `take_predicted`, not the interpolator.
+    predicted: bool,
     parts: Vec<Part>,
     /// The interpolator's script track for this entity (`push(tick, values)`); none when the
     /// interpolator keeps its samples natively only.
@@ -66,7 +100,9 @@ impl Entry {
     fn live(&self) -> bool {
         self.parts.iter().all(|p| p.object.is_instance_valid())
             && self.identity.as_ref().is_none_or(|identity| {
-                identity.is_instance_valid() && identity.get("_registered").booleanize()
+                identity.is_instance_valid()
+                    && identity.get("_registered").booleanize()
+                    && (!self.predicted || identity.get("predicted").booleanize())
             })
     }
 }
@@ -87,6 +123,197 @@ pub struct GSSimSnapshotBatch {
     mirrors_off: Cell<bool>,
     /// Hooks a state mirror did the work of, since the batch was made.
     hooks_mirrored: Cell<i64>,
+    /// Whether held predicted entities are applied here (`set_apply_predicted`).
+    apply_predicted: Cell<bool>,
+    /// The predicted entities applied since `take_predicted`: net id, the server's values.
+    predicted: RefCell<Vec<(i64, VarDictionary)>>,
+}
+
+/// The behaviours of a `register` (rows of 5 to 7) or a `register_predicted` (rows of 8).
+fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
+    let mut held = Vec::with_capacity(parts.len());
+    for row in parts.iter_shared() {
+        let row = row.try_to::<VarArray>().ok()?;
+        let sized = if predicted {
+            row.len() == 8
+        } else {
+            (5..=7).contains(&row.len())
+        };
+        if !sized {
+            return None;
+        }
+        let object = row.at(0).try_to::<Gd<Object>>().ok()?;
+        let decls = match row.at(1).try_to::<Gd<GSSimSnapshotCodec>>() {
+            Ok(codec) => codec.bind().decls().to_vec(),
+            Err(_) => Vec::new(),
+        };
+        let names = row.at(2).try_to::<VarArray>().ok()?;
+        let flags = row.at(3).try_to::<PackedByteArray>().ok()?;
+        if names.len() != decls.len() || flags.len() != decls.len() {
+            return None;
+        }
+        let groups = if row.len() >= 7 {
+            row.at(6).try_to::<PackedByteArray>().ok()?.to_vec()
+        } else {
+            Vec::new()
+        };
+        if !groups.is_empty() && (groups.len() != decls.len() || groups.iter().any(|&g| g > 62)) {
+            return None;
+        }
+        let rules = if predicted {
+            row.at(7).try_to::<PackedByteArray>().ok()?.to_vec()
+        } else {
+            Vec::new()
+        };
+        if predicted && rules.len() != decls.len() {
+            return None;
+        }
+        let baseline = object.get("_baseline").try_to::<VarDictionary>().ok()?;
+        let read_now = object.get("_read_now").try_to::<VarDictionary>().ok()?;
+        held.push(Part {
+            object,
+            decls,
+            props: names
+                .iter_shared()
+                .map(|v| v.try_to::<StringName>().unwrap_or_default())
+                .collect(),
+            interpolated: flags.as_slice().iter().map(|&b| b != 0).collect(),
+            baseline,
+            read_now,
+            hooked: row.at(4).try_to::<bool>().unwrap_or(false),
+            always: row.len() >= 6 && row.at(5).try_to::<bool>().unwrap_or(false),
+            groups,
+            mirror: RefCell::new(None),
+            rules,
+        });
+    }
+    Some(held)
+}
+
+impl GSSimSnapshotBatch {
+    fn hold(
+        &self,
+        net_id: i64,
+        parts: Option<Vec<Part>>,
+        track: Option<Gd<Object>>,
+        predicted: bool,
+    ) -> bool {
+        let Some(parts) = parts else {
+            return false;
+        };
+        let identity = parts
+            .first()
+            .and_then(|p| p.object.get("identity").try_to::<Gd<Object>>().ok());
+        let entry = Rc::new(Entry {
+            predicted,
+            parts,
+            track,
+            identity,
+        });
+        self.entries.borrow_mut().insert(net_id, entry);
+        true
+    }
+
+    /// The live entry of `net_id` this batch may apply now. One unregistered or freed since it was
+    /// held is dropped: the script applies the registry's identity, and holds that one.
+    fn entry(&self, net_id: i64) -> Option<Rc<Entry>> {
+        let entry = self.entries.borrow().get(&net_id).map(Rc::clone)?;
+        if !entry.live() {
+            self.entries.borrow_mut().remove(&net_id);
+            return None;
+        }
+        (!entry.predicted || self.apply_predicted.get()).then_some(entry)
+    }
+
+    /// `GSNetManager._apply_entity` for a predicted entity under `reconcile_once_per_frame`: per
+    /// behaviour `read_state(..., rewind = true)`, or `apply_unchanged(tick, true)` with no `flat`
+    /// rows, the server's whole state gathered, and the prediction put back into what the client
+    /// predicts. The first `n` behaviours, `ends` where each one's rows of `flat` end.
+    fn rewind(
+        &self,
+        net_id: i64,
+        entry: &Entry,
+        n: usize,
+        flat: &[(usize, usize, Value)],
+        ends: &[usize; 64],
+        tick_v: &Variant,
+    ) {
+        let mut values = VarDictionary::new();
+        let mut at = 0;
+        for (p, part) in entry.parts.iter().take(n).enumerate() {
+            let rows = &flat[at..ends[p]];
+            at = ends[p];
+            if !part.object.is_instance_valid() {
+                continue;
+            }
+            let mut object = part.object.clone();
+            let mut read_now = part.read_now.clone();
+            let mut baseline = part.baseline.clone();
+            let mut mine: Vec<(&StringName, Variant)> = Vec::new();
+            for (prop, rule) in part.props.iter().zip(&part.rules) {
+                if rule & PREDICTS != 0 {
+                    mine.push((prop, object.get(prop)));
+                }
+            }
+            read_now.clear();
+            for (_, index, value) in rows {
+                let variant = to_variant(value);
+                let prop = &part.props[*index];
+                object.set(prop, &variant);
+                baseline.set(prop, &variant);
+                read_now.set(prop, true);
+            }
+            object.set("_changed_groups", &(-1i64).to_variant());
+            for (prop, rule) in part.props.iter().zip(&part.rules) {
+                if rule & RATED == 0
+                    && !read_now.contains_key(prop)
+                    && let Some(v) = baseline.get(prop)
+                {
+                    object.set(prop, &v);
+                }
+            }
+            object.set("_read_tick", tick_v);
+            if part.hooked {
+                object.call("_net_state_applied", std::slice::from_ref(tick_v));
+            }
+            for (prop, rule) in part.props.iter().zip(&part.rules) {
+                if (rule & RATED == 0 || read_now.contains_key(prop))
+                    && let Some(v) = baseline.get(prop)
+                {
+                    values.set(prop, &v);
+                }
+            }
+            for (prop, v) in &mine {
+                object.set(*prop, v);
+            }
+        }
+        self.predicted.borrow_mut().push((net_id, values));
+    }
+
+    /// `GSNetBehaviour.apply_unchanged(tick)` on every behaviour of a remote entity.
+    fn still(&self, entry: &Entry, tick_v: &Variant) {
+        for part in &entry.parts {
+            if !part.object.is_instance_valid() {
+                continue;
+            }
+            let mut object = part.object.clone();
+            part.read_now.clone().clear();
+            object.set("_read_tick", tick_v);
+            if !part.groups.is_empty() {
+                object.set("_changed_groups", &0i64.to_variant());
+            }
+            if !part.hooked {
+                continue;
+            }
+            if self.skip_unchanged.get() && !part.always {
+                self.hooks_skipped.set(self.hooks_skipped.get() + 1);
+            } else if part.applied(&mut object, &[], 0, tick_v, !self.mirrors_off.get()) {
+                self.hooks_mirrored.set(self.hooks_mirrored.get() + 1);
+            } else {
+                object.call("_net_state_applied", std::slice::from_ref(tick_v));
+            }
+        }
+    }
 }
 
 #[godot_api]
@@ -103,77 +330,40 @@ impl GSSimSnapshotBatch {
     #[func]
     fn register(&self, net_id: i64, parts: VarArray, track: Option<Gd<Object>>) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.register");
-        let mut held = Vec::with_capacity(parts.len());
-        for row in parts.iter_shared() {
-            let Ok(row) = row.try_to::<VarArray>() else {
-                return false;
-            };
-            if !(5..=7).contains(&row.len()) {
-                return false;
-            }
-            let Ok(object) = row.at(0).try_to::<Gd<Object>>() else {
-                return false;
-            };
-            let decls = match row.at(1).try_to::<Gd<GSSimSnapshotCodec>>() {
-                Ok(codec) => codec.bind().decls().to_vec(),
-                Err(_) => Vec::new(),
-            };
-            let (Ok(names), Ok(flags)) = (
-                row.at(2).try_to::<VarArray>(),
-                row.at(3).try_to::<PackedByteArray>(),
-            ) else {
-                return false;
-            };
-            if names.len() != decls.len() || flags.len() != decls.len() {
-                return false;
-            }
-            let groups: Vec<u8> = if row.len() == 7 {
-                let Ok(groups) = row.at(6).try_to::<PackedByteArray>() else {
-                    return false;
-                };
-                if !groups.is_empty()
-                    && (groups.len() != decls.len() || groups.as_slice().iter().any(|&g| g > 62))
-                {
-                    return false;
-                }
-                groups.to_vec()
-            } else {
-                Vec::new()
-            };
-            let (Ok(baseline), Ok(read_now)) = (
-                object.get("_baseline").try_to::<VarDictionary>(),
-                object.get("_read_now").try_to::<VarDictionary>(),
-            ) else {
-                return false;
-            };
-            held.push(Part {
-                object,
-                decls,
-                props: names
-                    .iter_shared()
-                    .map(|v| v.try_to::<StringName>().unwrap_or_default())
-                    .collect(),
-                interpolated: flags.as_slice().iter().map(|&b| b != 0).collect(),
-                baseline,
-                read_now,
-                hooked: row.at(4).try_to::<bool>().unwrap_or(false),
-                always: row.len() >= 6 && row.at(5).try_to::<bool>().unwrap_or(false),
-                groups,
-                mirror: RefCell::new(None),
-            });
+        self.hold(net_id, read_parts(&parts, false), track, false)
+    }
+
+    /// Holds entity `net_id` as one the client predicts: `register`'s row for each behaviour, all
+    /// seven elements, then a `PackedByteArray` per declaration index, 1 where the client predicts
+    /// the value (`GSNetVar.client_predicts`) plus 2 where it has a rate of its own. Only for
+    /// behaviours whose values are read and written directly. Applied while `set_apply_predicted`
+    /// is on. Returns false, holding nothing, if anything is not as described.
+    #[func]
+    fn register_predicted(&self, net_id: i64, parts: VarArray) -> bool {
+        crate::calls::hit("GSSimSnapshotBatch.register_predicted");
+        self.hold(net_id, read_parts(&parts, true), None, true)
+    }
+
+    /// Off (the default): a held predicted entity is left to the script. On: it is applied here as
+    /// `GSNetConfig.reconcile_once_per_frame` has the script do, its values left for
+    /// `take_predicted`.
+    #[func]
+    fn set_apply_predicted(&self, on: bool) {
+        crate::calls::hit("GSSimSnapshotBatch.set_apply_predicted");
+        self.apply_predicted.set(on);
+    }
+
+    /// The predicted entities applied since the last call, in wire order: `[net id, values, ...]`,
+    /// `values` the server's state by property, for the reconcile.
+    #[func]
+    fn take_predicted(&self) -> VarArray {
+        crate::calls::hit("GSSimSnapshotBatch.take_predicted");
+        let mut out = VarArray::new();
+        for (net_id, values) in self.predicted.borrow_mut().drain(..) {
+            out.push(&net_id.to_variant());
+            out.push(&values.to_variant());
         }
-        let identity = held
-            .first()
-            .and_then(|p| p.object.get("identity").try_to::<Gd<Object>>().ok());
-        self.entries.borrow_mut().insert(
-            net_id,
-            Rc::new(Entry {
-                parts: held,
-                track,
-                identity,
-            }),
-        );
-        true
+        out
     }
 
     /// True: `register` takes a row's seventh element, the behaviour's state groups, and `apply`
@@ -307,7 +497,8 @@ impl GSSimSnapshotBatch {
     /// negative: the buffer's end), at tick `args[4]`; each is a net id (`args[3]` bits), a behaviour count (6) and the
     /// behaviours' states. Stops before the first entity it cannot do. Returns
     /// `[bit position, entities left]`; the script applies the entity at that position, if any
-    /// are left, and calls again.
+    /// are left, and calls again. A third element, only there when not 0: how many predicted
+    /// entities wait in `take_predicted`.
     #[func]
     fn apply(
         &self,
@@ -334,20 +525,13 @@ impl GSSimSnapshotBatch {
             let start = r.bit_pos;
             let net_id = r.read_bits(id_bits);
             let n = r.read_bits(6) as usize;
-            let entry = match self.entries.borrow().get(&net_id) {
-                Some(e) if !r.exhausted && n <= e.parts.len() => Rc::clone(e),
+            let entry = match self.entry(net_id) {
+                Some(e) if !r.exhausted && n <= e.parts.len() => e,
                 _ => {
                     r.bit_pos = start;
                     break;
                 }
             };
-            if !entry.live() {
-                // Unregistered or freed since it was held: the script applies the registry's
-                // identity, and holds that one.
-                self.entries.borrow_mut().remove(&net_id);
-                r.bit_pos = start;
-                break;
-            }
 
             flat.clear();
             let mut ends = [0usize; 64];
@@ -364,6 +548,12 @@ impl GSSimSnapshotBatch {
             if !ok {
                 r.bit_pos = start;
                 break;
+            }
+
+            if entry.predicted {
+                self.rewind(net_id, &entry, n, &flat, &ends, &tick_v);
+                left -= 1;
+                continue;
             }
 
             // The interpolated values in the script dictionary's order: parts, then declarations,
@@ -409,13 +599,8 @@ impl GSSimSnapshotBatch {
                 }
                 entity_changed |= part_changed;
                 if part.hooked {
-                    let mirror = part.mirror.borrow().clone();
-                    if mirror.as_ref().is_some_and(|m| m.outgrown(changed_bits)) {
-                        *part.mirror.borrow_mut() = None;
-                    }
-                    if !self.mirrors_off.get()
-                        && mirror.is_some_and(|m| m.run(&mut object, rows, changed_bits, &tick_v))
-                    {
+                    let mirrors = !self.mirrors_off.get();
+                    if part.applied(&mut object, rows, changed_bits, &tick_v, mirrors) {
                         self.hooks_mirrored.set(self.hooks_mirrored.get() + 1);
                     } else if !skip_unchanged || part.always || part_changed {
                         object.call("_net_state_applied", std::slice::from_ref(&tick_v));
@@ -458,6 +643,65 @@ impl GSSimSnapshotBatch {
         let mut out = PackedInt64Array::new();
         out.push(r.bit_pos);
         out.push(left);
+        let waiting = self.predicted.borrow().len() as i64;
+        if waiting > 0 {
+            out.push(waiting);
+        }
         out
+    }
+
+    /// `GSNetManager._apply_unchanged_tail` with `GSNetConfig.batch_unchanged`, for the entities
+    /// held here: the list at bit `args[0]` of `bytes` (ending at bit `args[1]`) read whole, then
+    /// each of them applied as an entity with an empty body at tick `args[3]`, a remote one's
+    /// newest interpolator sample repeated. `args[2]` is the bits of an id, `args[4]` the list's
+    /// mark, `args[5]` the most ids it may hold. Only where `interp` keeps the only samples.
+    ///
+    /// Returns `[bit position, ids listed, predicted entities waiting, ids not held, those ids...,
+    /// then the ids without a sample to repeat]`. Empty, nothing applied, for a list the script
+    /// refuses: it reads it again and says why.
+    #[func]
+    fn apply_tail(
+        &self,
+        bytes: PackedByteArray,
+        args: PackedInt64Array,
+        mut interp: Gd<GSSimInterpolator>,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimSnapshotBatch.apply_tail");
+        let &[bit_pos, end_bits, id_bits, tick, mark, max_listed] = args.as_slice() else {
+            return PackedInt64Array::new();
+        };
+        let mut r = Reader::at(bytes.as_slice(), bit_pos, end_bits);
+        let max_listed = max_listed.max(0) as usize;
+        let Some(ids) = read_tail(&mut r, mark, id_bits, max_listed) else {
+            return PackedInt64Array::new();
+        };
+        let tick_v = tick.to_variant();
+        let mut others = Vec::new();
+        let mut repeat = Vec::new();
+        for &net_id in &ids {
+            match self.entry(net_id) {
+                Some(entry) if entry.predicted => {
+                    let n = entry.parts.len();
+                    self.rewind(net_id, &entry, n, &[], &[0; 64], &tick_v);
+                }
+                Some(entry) => {
+                    self.still(&entry, &tick_v);
+                    repeat.push(net_id);
+                }
+                None => others.push(net_id),
+            }
+        }
+        let missed = if repeat.is_empty() {
+            PackedInt64Array::new()
+        } else {
+            interp
+                .bind_mut()
+                .push_repeat(PackedInt64Array::from(repeat.as_slice()), tick)
+        };
+        let waiting = self.predicted.borrow().len() as i64;
+        let mut out = vec![r.bit_pos, ids.len() as i64, waiting, others.len() as i64];
+        out.extend(&others);
+        out.extend(missed.as_slice());
+        PackedInt64Array::from(out.as_slice())
     }
 }

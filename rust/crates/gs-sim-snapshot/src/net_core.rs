@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
-use crate::{Writer, to_int};
+use crate::{Reader, Writer, to_int};
 
 pub const ID_BITS: i64 = 24;
 pub const MAX_PARTS: usize = 16;
@@ -301,6 +301,83 @@ pub fn write_tail(w: &mut Writer, runs: &[i64]) {
         w.write_gamma(r[0] - cursor);
         w.write_gamma(r[1] - 1);
         cursor = r[0] + r[1];
+    }
+}
+
+impl Reader<'_> {
+    /// [`Writer::write_gamma`]'s value, or -1 as `GSNetManager._read_gamma` answers.
+    pub fn read_gamma(&mut self) -> i64 {
+        let mut width = 0i64;
+        while self.read_bits(1) == 0 {
+            width += 1;
+            if self.exhausted || width > ID_BITS {
+                return -1;
+            }
+        }
+        let mut n = 1i64;
+        for _ in 0..width {
+            n = (n << 1) | self.read_bits(1);
+        }
+        if self.exhausted { -1 } else { n - 1 }
+    }
+}
+
+/// The ids [`write_tail`] listed, in order, the reader left at the part trailer. None, for the
+/// caller to report, for anything `GSNetManager._apply_unchanged_tail` refuses.
+pub fn read_tail(r: &mut Reader, mark: i64, id_bits: i64, max_listed: usize) -> Option<Vec<i64>> {
+    if r.read_bits(8) != mark || r.exhausted {
+        return None;
+    }
+    let runs = r.read_gamma();
+    if runs < 0 || runs as usize > max_listed {
+        return None;
+    }
+    let mut ids = Vec::new();
+    let mut cursor = 0i64;
+    for _ in 0..runs {
+        let gap = r.read_gamma();
+        let length = r.read_gamma() + 1;
+        if gap < 0 || length < 1 || ids.len() + length as usize > max_listed {
+            return None;
+        }
+        let first = cursor + gap;
+        cursor = first + length;
+        if cursor > 1i64 << id_bits {
+            return None;
+        }
+        ids.extend(first..cursor);
+    }
+    Some(ids)
+}
+
+#[cfg(test)]
+mod tail_tests {
+    use super::*;
+
+    #[test]
+    fn a_tail_reads_back_and_a_cut_one_is_refused() {
+        for ids in [vec![], vec![0], vec![3, 4, 5, 9, 70_000, 70_001]] {
+            let runs = unchanged_runs(ids.clone());
+            let mut w = Writer::new();
+            w.write_bits(5, 3);
+            write_tail(&mut w, &runs);
+            let end = w.bit_pos as i64;
+            let mut r = Reader::at(&w.bytes, 3, end);
+            assert_eq!(read_tail(&mut r, TAIL_MARK, ID_BITS, 1 << 16), Some(ids));
+            assert_eq!(r.bit_pos, end);
+            let mut cut = Reader::at(&w.bytes, 3, end - 1);
+            assert_eq!(read_tail(&mut cut, TAIL_MARK, ID_BITS, 1 << 16), None);
+        }
+    }
+
+    #[test]
+    fn a_list_over_the_cap_or_the_id_range_is_refused() {
+        let mut w = Writer::new();
+        write_tail(&mut w, &[250, 10]);
+        let read = |bits, max| read_tail(&mut Reader::new(&w.bytes), TAIL_MARK, bits, max);
+        assert_eq!(read(24, 9), None);
+        assert_eq!(read(8, 10), None);
+        assert_eq!(read(24, 10).map(|ids| ids.len()), Some(10));
     }
 }
 
