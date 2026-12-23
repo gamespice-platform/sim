@@ -68,6 +68,7 @@ func _run() -> void:
 		_test_timer()
 		DeadlineChecks.run(_check)
 	preload("res://examples/nav_join_checks.gd").run(_check)
+	preload("res://examples/nav_poly_checks.gd").run(_check)
 	if GSSim.has(&"present"):
 		FollowChecks.run(_check)
 		FeetChecks.run(_check)

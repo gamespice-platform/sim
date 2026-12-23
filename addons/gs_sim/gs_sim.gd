@@ -53,6 +53,7 @@ const MODULES := {
 	&"clips": &"GSSimClipPlayer",
 	&"timer": &"GSSimTimer",
 	&"navjoin": &"GSSimNavJoin",
+	&"navpoly": &"GSSimNavPoly",
 	&"navbuild": &"GSSimNavBuild",
 	&"navline": &"GSSimNavLine",
 	&"navpoints": &"GSSimNavPoints",

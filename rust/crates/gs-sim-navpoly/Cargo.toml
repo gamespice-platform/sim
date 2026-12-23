@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-navpoly"
+description = "The nearest point on a navigation mesh within a metre, and the polygon under a point, as GameSpice Bot's GSBotNav rounds them: pure Rust, no engine types."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
