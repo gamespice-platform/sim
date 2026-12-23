@@ -199,6 +199,13 @@ mod net_pull_batch;
     feature = "players",
     feature = "events"
 ))]
+mod net_pull_roster;
+#[cfg(all(
+    feature = "net_pull_batch",
+    feature = "motor",
+    feature = "players",
+    feature = "events"
+))]
 mod net_pull_states;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_views;
@@ -342,6 +349,8 @@ mod remote_render;
 mod ribbons;
 #[cfg(feature = "road")]
 mod road;
+#[cfg(all(feature = "motor", feature = "coast"))]
+mod roster_bots;
 #[cfg(all(feature = "motor", feature = "volumes"))]
 mod roster_fill;
 #[cfg(feature = "motor")]

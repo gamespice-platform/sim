@@ -12,7 +12,7 @@ type Movement = ([f64; RESIDENT_COLUMNS], [f64; 5]);
 
 impl GSSimPlayerState {
     /// State row `slot`'s motor columns facing `view` (`[yaw, pitch]`), or `None` while the script holds newer ones.
-    fn movement(&self, slot: i32, view: [f64; 2]) -> Option<Movement> {
+    pub(crate) fn movement(&self, slot: i32, view: [f64; 2]) -> Option<Movement> {
         let motor = self.motor.as_ref()?.bind();
         let at = motor.keyed_slot(usize::try_from(slot).ok()?);
         if !motor.is_current(at) {

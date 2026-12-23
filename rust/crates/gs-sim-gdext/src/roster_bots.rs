@@ -1,0 +1,465 @@
+//! `GSSimRosterBots`: the loops around `GSSimBotTable.act` and `coast`, over the bots' own objects, and the command table a
+//! tick is played from. Fatal Contact's `fc_bot_commands.gd` (`_push`, `_take`), `fc_bot_state.gd` (`coast`) and
+//! `fc_net_bridge_players.gd` (`_commands`) are the specification; a bot that throws, rides, is stranded or may change guns
+//! is handed back untouched.
+
+use crate::roster_tick::{field, put};
+use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
+use godot::prelude::*;
+
+/// Flags of a `GSSimBotTable.act` row (`gs-sim-bots/src/table.rs`).
+const LIMITS: i64 = 2;
+const MASKED: i64 = 8;
+const RELEASED: i64 = 16;
+const TIERED: i64 = 64;
+const ENGAGED: i64 = 128;
+const IDLE: i64 = 256;
+/// The row sizes of `act`'s input and answer, and of `coast`'s answer.
+const INTS: usize = 6;
+const FLOATS: usize = 7;
+const MADE: usize = 12;
+const COAST: usize = 4;
+const FRESH: usize = 6;
+/// What a script still has to do for a row of [method GSSimRosterBots.push]: all of it, or its recoil numbers.
+const WHOLE: i32 = 0;
+const RECOIL: i32 = 1;
+
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        /// The script names read and written here, made once.
+        struct Names { $($n: StringName),* }
+        impl Names {
+            fn new() -> Self {
+                Self { $($n: StringName::from(stringify!($n).trim_start_matches("r#"))),* }
+            }
+        }
+    };
+}
+
+names! {
+    // A bot's mind.
+    t_world, t_me, t_intent, brain, ride, throw_stage, seed, far, out, every, coasting,
+    // Its brain and intent.
+    aim, _n, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
+    target_id, state,
+    // Its contact, player and commands.
+    position, view_yaw, view_pitch, arsenal, player_id, bot_loadout, body_every, buttons, slot,
+    // Its net.
+    last_move, last_fire, last_view_lag, last_view_back, last_view_tick, last_view_base, command_row,
+}
+
+/// The state name of a dead bot's intent and the array method a typed array is written with.
+struct Words {
+    dead: StringName,
+    set: StringName,
+}
+
+impl Words {
+    fn new() -> Self {
+        Self {
+            dead: StringName::from("dead"),
+            set: StringName::from("set"),
+        }
+    }
+}
+
+/// What one [method GSSimRosterBots.push] asks for every bot.
+struct Pass<'a> {
+    world: InstanceId,
+    brains: &'a AnyDictionary,
+    tick: i64,
+    tick_rate: f64,
+    coasting: bool,
+    recoil: bool,
+    gun_beat: i64,
+}
+
+/// One bot's row, as `act` takes it.
+struct Row {
+    ints: [i64; INTS],
+    floats: [f64; FLOATS],
+    at: Vector3,
+    recoil: bool,
+    native: bool,
+    player: i64,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimRosterBots {
+    #[init(val = Names::new())]
+    k: Names,
+    #[init(val = Words::new())]
+    w: Words,
+    ints: Vec<i64>,
+    floats: Vec<f64>,
+    ats: Vec<Vector3>,
+    tallies: Vector2i,
+}
+
+#[godot_api]
+impl GSSimRosterBots {
+    /// The rows of the [param pending] bots' intents for `GSSimBotTable.act` ([method ints], [method floats], [method ats]).
+    /// Returns, in order, pairs of a row and what a script has to do for it: 0 all of it (nothing was written), 1 its recoil
+    /// numbers. [param clock] is the tick and how often a bot with a kit asks for its gun.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn push(
+        &mut self,
+        minds: AnyArray,
+        players: AnyArray,
+        pending: AnyArray,
+        world: Gd<Object>,
+        mut woken: AnyDictionary,
+        brains: AnyDictionary,
+        clock: Vector2i,
+        tick_rate: f64,
+        coasting: bool,
+        recoil: bool,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterBots.push");
+        let n = pending.len();
+        self.ints.clear();
+        self.ints.resize(n * INTS, 0);
+        self.floats.clear();
+        self.floats.resize(n * FLOATS, 0.0);
+        self.ats.clear();
+        self.ats.resize(n, Vector3::ZERO);
+        self.tallies = Vector2i::ZERO;
+        let pass = Pass {
+            world: world.instance_id_unchecked(),
+            brains: &brains,
+            tick: i64::from(clock.x),
+            tick_rate,
+            coasting,
+            recoil,
+            gun_beat: i64::from(clock.y).max(1),
+        };
+        let mut left = Vec::new();
+        for k in 0..n {
+            let Some((i, mut mind, bot)) = entry(&minds, &players, &pending, k) else {
+                left.extend([k as i32, WHOLE]);
+                continue;
+            };
+            let Some(mut row) = self.read(&pass, &mind, &bot) else {
+                left.extend([k as i32, WHOLE]);
+                continue;
+            };
+            row.ints[0] = i as i64;
+            woken.erase(&row.player.to_variant());
+            put(&mut mind, &self.k.far, false);
+            if row.native {
+                self.tallies.x += 1;
+            } else {
+                self.tallies.y += 1;
+            }
+            self.ints[k * INTS..(k + 1) * INTS].copy_from_slice(&row.ints);
+            self.floats[k * FLOATS..(k + 1) * FLOATS].copy_from_slice(&row.floats);
+            self.ats[k] = row.at;
+            if row.recoil {
+                left.extend([k as i32, RECOIL]);
+            }
+        }
+        PackedInt32Array::from(&left[..])
+    }
+
+    /// The ints of the last [method push].
+    #[func]
+    fn ints(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimRosterBots.ints");
+        PackedInt64Array::from(&self.ints[..])
+    }
+
+    /// The floats of the last [method push].
+    #[func]
+    fn floats(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRosterBots.floats");
+        PackedFloat64Array::from(&self.floats[..])
+    }
+
+    /// Where each bot of the last [method push] stands.
+    #[func]
+    fn ats(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimRosterBots.ats");
+        PackedVector3Array::from(&self.ats[..])
+    }
+
+    /// How many bots of the last [method push] aim in gs-sim, and how many in script.
+    #[func]
+    fn tallies(&self) -> Vector2i {
+        crate::calls::hit("GSSimRosterBots.tallies");
+        self.tallies
+    }
+
+    /// `act`'s answer [param got] onto the [param pending] bots, their command pairs into [param out]. False, with nothing
+    /// written, when a bot has no pair yet.
+    #[func]
+    fn take(
+        &self,
+        got: PackedFloat64Array,
+        minds: AnyArray,
+        players: AnyArray,
+        pending: AnyArray,
+        out: Variant,
+    ) -> bool {
+        crate::calls::hit("GSSimRosterBots.take");
+        let k = &self.k;
+        let rows = got.as_slice().as_chunks::<MADE>().0;
+        let n = pending.len();
+        if rows.len() < n {
+            return false;
+        }
+        let mut held = Vec::with_capacity(n);
+        for i in 0..n {
+            let Some((row, mind, bot)) = entry(&minds, &players, &pending, i) else {
+                return false;
+            };
+            let Some(pair) = self.pair(&mind) else {
+                return false;
+            };
+            held.push((row, mind, bot, pair));
+        }
+        for ((row, mut mind, mut bot, mut pair), v) in held.into_iter().zip(rows) {
+            put(
+                &mut pair.r#move,
+                &k.r#move,
+                Vector2::new(v[0] as f32, v[1] as f32),
+            );
+            put(&mut pair.r#move, &k.yaw, v[2]);
+            put(&mut pair.r#move, &k.pitch, v[3]);
+            put(&mut pair.r#move, &k.buttons, v[4] as i64);
+            put(&mut pair.fire, &k.slot, v[5] as i64);
+            put(&mut pair.fire, &k.buttons, v[6] as i64);
+            put(&mut pair.fire, &k.yaw, v[7]);
+            put(&mut pair.fire, &k.pitch, v[8]);
+            put(&mut mind, &k.every, v[9] as i64);
+            put(&mut bot, &k.body_every, v[10] as i64);
+            put(&mut mind, &k.coasting, v[11] != 0.0);
+            for held in [&k.t_me, &k.t_world, &k.t_intent] {
+                mind.set(held, &Variant::nil());
+            }
+            out.call(&self.w.set, &[(row as i64).to_variant(), pair.array]);
+        }
+        true
+    }
+
+    /// `coast`'s answer [param got] onto the [param coasting] bots, their command pairs into [param out]. False, with
+    /// nothing written, when a bot has no pair yet.
+    #[func]
+    fn coast(
+        &self,
+        got: PackedFloat64Array,
+        coasting: PackedInt32Array,
+        minds: AnyArray,
+        out: Variant,
+    ) -> bool {
+        crate::calls::hit("GSSimRosterBots.coast");
+        let k = &self.k;
+        let (rows, n) = (coasting.as_slice(), coasting.len());
+        let Some((held, fresh)) = got.as_slice().split_at_checked(n * COAST) else {
+            return false;
+        };
+        let mut pairs = Vec::with_capacity(n);
+        for &row in rows {
+            let pair = usize::try_from(row)
+                .ok()
+                .and_then(|i| minds.get(i))
+                .and_then(|m| m.try_to::<Gd<Object>>().ok())
+                .and_then(|m| self.pair(&m));
+            let Some(pair) = pair else {
+                return false;
+            };
+            pairs.push(pair);
+        }
+        for ((pair, v), &row) in pairs.iter_mut().zip(held.as_chunks::<COAST>().0).zip(rows) {
+            put(&mut pair.r#move, &k.yaw, v[0]);
+            put(&mut pair.r#move, &k.pitch, v[1]);
+            put(&mut pair.r#move, &k.buttons, v[2] as i64);
+            put(&mut pair.fire, &k.buttons, v[3] as i64);
+            out.call(
+                &self.w.set,
+                &[i64::from(row).to_variant(), pair.array.clone()],
+            );
+        }
+        // The rest of a command is as it was left, but for a bot whose held command is new.
+        for v in fresh.as_chunks::<FRESH>().0 {
+            let Some(pair) = pairs.get_mut(v[0] as usize) else {
+                continue;
+            };
+            put(
+                &mut pair.r#move,
+                &k.r#move,
+                Vector2::new(v[1] as f32, v[2] as f32),
+            );
+            put(&mut pair.fire, &k.slot, v[3] as i64);
+            put(&mut pair.fire, &k.yaw, v[4]);
+            put(&mut pair.fire, &k.pitch, v[5]);
+        }
+        true
+    }
+
+    /// Leaves each bot's command pair of [param made] in its net, as a command seen without lag.
+    #[func]
+    fn drive(&self, driven: AnyArray, made: AnyArray) {
+        crate::calls::hit("GSSimRosterBots.drive");
+        let k = &self.k;
+        for (net, pair) in driven.iter_shared().zip(made.iter_shared()) {
+            let (Ok(mut net), Ok(pair)) = (net.try_to::<Gd<Object>>(), pair.try_to::<AnyArray>())
+            else {
+                continue;
+            };
+            let (Some(steps), Some(shot)) = (pair.get(0), pair.get(1)) else {
+                continue;
+            };
+            net.set(&k.last_move, &steps);
+            net.set(&k.last_fire, &shot);
+            put(&mut net, &k.last_view_lag, -1.0_f64);
+            for held in [&k.last_view_back, &k.last_view_tick, &k.last_view_base] {
+                put(&mut net, held, -1_i64);
+            }
+        }
+    }
+
+    /// Each net's command row, filled in place, into [param out] by player id. Returns the player id, buttons and wanted slot
+    /// of each that is not in [param bots], or nothing without [param tell].
+    #[func]
+    fn table(
+        &self,
+        nets: AnyDictionary,
+        mut out: VarDictionary,
+        bots: AnyDictionary,
+        tell: bool,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRosterBots.table");
+        let k = &self.k;
+        let mut told = Vec::new();
+        for (id, net) in nets.iter_shared() {
+            let (Ok(id), Ok(net)) = (id.try_to::<i64>(), net.try_to::<Gd<Object>>()) else {
+                continue;
+            };
+            let Some(mut row) = field::<VarArray>(&net, &k.command_row).filter(|r| r.len() >= 4)
+            else {
+                continue;
+            };
+            let shot = net.get(&k.last_fire);
+            if tell
+                && !bots.contains_key(&id.to_variant())
+                && let Ok(fire) = shot.try_to::<Gd<Object>>()
+            {
+                let int = |name| field::<i64>(&fire, name).unwrap_or(0);
+                told.extend([id, int(&k.buttons), int(&k.slot)]);
+            }
+            row.set(0, &net.get(&k.last_move));
+            row.set(1, &shot);
+            row.set(2, &net.get(&k.last_view_lag));
+            row.set(3, &net.get(&k.last_view_base));
+            out.set(&id.to_variant(), &row.to_variant());
+        }
+        PackedInt64Array::from(&told[..])
+    }
+}
+
+/// A bot's kept command pair, and the script's array of it.
+struct Pair {
+    array: Variant,
+    r#move: Gd<Object>,
+    fire: Gd<Object>,
+}
+
+impl GSSimRosterBots {
+    fn pair(&self, mind: &Gd<Object>) -> Option<Pair> {
+        let array = mind.get(&self.k.out);
+        let held = array.try_to::<AnyArray>().ok()?;
+        Some(Pair {
+            r#move: held.get(0)?.try_to().ok()?,
+            fire: held.get(1)?.try_to().ok()?,
+            array,
+        })
+    }
+
+    /// One bot's row, or `None` when the script has to press for it.
+    fn read(&self, pass: &Pass, mind: &Gd<Object>, bot: &Gd<Object>) -> Option<Row> {
+        let k = &self.k;
+        let intent: Gd<Object> = field(mind, &k.t_intent)?;
+        let me: Gd<Object> = field(mind, &k.t_me)?;
+        let brain: Gd<Object> = field(mind, &k.brain)?;
+        let seed: i64 = field(mind, &k.seed)?;
+        if mind.get(&k.t_world).object_id_unchecked() != Some(pass.world)
+            || !mind.get(&k.ride).is_nil()
+            || field::<i64>(mind, &k.throw_stage)? != 0
+            || ((pass.tick + seed) % pass.gun_beat == 0 && bot.has_meta(&k.bot_loadout))
+        {
+            return None;
+        }
+        let mut bits = 0;
+        for (b, name) in [
+            &k.fire,
+            &k.crouch,
+            &k.jump,
+            &k.walk,
+            &k.air_jump,
+            &k.throw,
+            &k.r#use,
+            &k.stranded,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            bits |= i64::from(field::<bool>(&intent, name)?) << b;
+        }
+        // A throw reads the arsenal; a stranded bot respawns.
+        if bits & (1 << 5 | 1 << 7) != 0 {
+            return None;
+        }
+        let target: i64 = field(&intent, &k.target_id)?;
+        let mut flags = TIERED | MASKED;
+        if field::<StringName>(&intent, &k.state)? == self.w.dead {
+            flags |= RELEASED;
+        }
+        if target < 0 {
+            flags |= IDLE;
+        } else if !pass.brains.contains_key(&target.to_variant()) {
+            flags |= ENGAGED;
+        }
+        let mut rate = 0.0;
+        if pass.coasting {
+            flags |= LIMITS;
+            let settings: Gd<Object> = field(&brain, &k.settings)?;
+            let profile: Gd<Object> = field(&settings, &k.profile)?;
+            rate = field::<f64>(&profile, &k.turn_rate)? / pass.tick_rate;
+        }
+        let aim: Gd<Object> = field(&brain, &k.aim)?;
+        let stick: Vector2 = field(&intent, &k.r#move)?;
+        Some(Row {
+            ints: [0, flags, bits, 0, 0, seed],
+            floats: [
+                field(&intent, &k.yaw)?,
+                field(&intent, &k.pitch)?,
+                f64::from(stick.x),
+                f64::from(stick.y),
+                field(&me, &k.view_yaw)?,
+                field(&me, &k.view_pitch)?,
+                rate,
+            ],
+            at: field(&me, &k.position)?,
+            recoil: pass.recoil && bits & 1 != 0 && !bot.get(&k.arsenal).is_nil(),
+            native: !aim.get(&k._n).is_nil(),
+            player: field(bot, &k.player_id)?,
+        })
+    }
+}
+
+/// Row `k` of `pending`: the bot's index, its mind and its player.
+fn entry(
+    minds: &AnyArray,
+    players: &AnyArray,
+    pending: &AnyArray,
+    k: usize,
+) -> Option<(usize, Gd<Object>, Gd<Object>)> {
+    let i = usize::try_from(pending.get(k)?.try_to::<i64>().ok()?).ok()?;
+    Some((
+        i,
+        minds.get(i)?.try_to().ok()?,
+        players.get(i)?.try_to().ok()?,
+    ))
+}
