@@ -20,6 +20,7 @@ pub mod render;
 pub mod ribbon;
 pub mod shells;
 pub mod shoves;
+pub mod sight_mesh;
 pub mod tags;
 pub mod worn;
 

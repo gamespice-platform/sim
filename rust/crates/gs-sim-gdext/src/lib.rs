@@ -359,6 +359,8 @@ mod shot_tally;
 mod shots;
 #[cfg(feature = "brain")]
 mod sight;
+#[cfg(feature = "present")]
+mod sight_mesh;
 #[cfg(feature = "figure")]
 mod skin_mesh;
 #[cfg(feature = "snapshot")]
