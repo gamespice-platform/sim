@@ -55,6 +55,8 @@ mod brain_walk;
 #[cfg(feature = "weapon")]
 mod bullet_flight;
 #[cfg(feature = "buses")]
+mod bus_roads;
+#[cfg(feature = "buses")]
 mod buses;
 mod calls;
 #[cfg(feature = "present")]

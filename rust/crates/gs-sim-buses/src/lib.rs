@@ -71,5 +71,8 @@ fn offset(point: [f32; 3], origin: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+pub mod roads;
+pub mod streets;
+
 #[cfg(test)]
 mod tests;
