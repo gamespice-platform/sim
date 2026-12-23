@@ -11,12 +11,14 @@
 //! through a one-sided wall is put back), the walk of `_watch_motion` (each part's speed, the rest
 //! clock) and the bones. It keeps each part's last place and speed and the rest clock, and answers
 //! 0 unless the script has something to do: a landing, a stalled plank, a body at rest.
+//!
+//! `bends` and `brake` are `_brake_bends`: a lower limb about to turn past its stop is slowed.
 
 use godot::classes::{
     Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D, Skeleton3D,
 };
 use godot::prelude::*;
-use gs_sim_math::{Vec3, Xform, clampf, maxf};
+use gs_sim_math::{Vec3, Xform, clampf, maxf, rotation_quaternion, wrapf};
 
 /// [method GSSimRagdollPose.step] answer bits: the one piece hit the floor lying down.
 const LANDED: i32 = 1;
@@ -24,6 +26,11 @@ const LANDED: i32 = 1;
 const REST: i32 = 2;
 /// A plank is tried for landing from this age (the script's `age >= 0.25`).
 const LAND_AGE: f64 = 0.25;
+
+/// A turn within one step smaller than this (radians) is never braked (the script's `BRAKE_FROM`).
+const BRAKE_FROM: f64 = 0.05;
+/// How much of the way back from past a stop one step may take (the script's `BRAKE_BACK`).
+const BRAKE_BACK: f64 = 0.3;
 
 /// One bone write: the bone, the part (an index into the bodies) and the bone's offset in it.
 struct Write {
@@ -41,6 +48,57 @@ pub struct GSSimRagdollPose {
     /// Scratch: each part's `base_inverse * global_transform` this step.
     at: Vec<Option<Xform>>,
     fall: Option<Fall>,
+    bends: Vec<Bend>,
+}
+
+/// An elbow or a knee: the script's `Bend`.
+struct Bend {
+    upper: Gd<RigidBody3D>,
+    lower: Gd<RigidBody3D>,
+    hinge: Hinge,
+}
+
+/// A bend's numbers: the axis in the upper part, the rest turn, the angle it was built at and its stops.
+#[derive(Clone, Copy)]
+struct Hinge {
+    axis: Vec3,
+    rest: Xform,
+    start: f64,
+    least: f64,
+    most: f64,
+}
+
+impl Hinge {
+    /// `Bend.angle()`, the parts' global bases given.
+    fn angle(&self, upper: &Xform, lower: &Xform) -> f64 {
+        let turned = upper.affine_inverse().mul(lower).mul(&self.rest);
+        let [x, y, z, w] = rotation_quaternion(&turned.rows);
+        let along = Vec3::new(x, y, z).dot(self.axis) as f64;
+        let pi = std::f64::consts::PI;
+        self.start + wrapf(2.0 * along.atan2(w as f64), -pi, pi)
+    }
+
+    /// The lower part's slowed spin, or `None` when it stays inside its stops this step.
+    fn braked(
+        &self,
+        upper: &Xform,
+        lower: &Xform,
+        upper_spin: Vec3,
+        spin: Vec3,
+        delta: f64,
+    ) -> Option<Vec3> {
+        let axis = upper.basis_xform(self.axis);
+        let rate = (spin - upper_spin).dot(axis) as f64;
+        if rate.abs() * delta < BRAKE_FROM {
+            return None;
+        }
+        let angle = self.angle(upper, lower);
+        let (low, high) = (self.least - angle, self.most - angle);
+        let low = if low < 0.0 { low } else { low * BRAKE_BACK };
+        let high = if high > 0.0 { high } else { high * BRAKE_BACK };
+        let allowed = clampf(rate * delta, low, high) / delta;
+        (allowed != rate).then(|| spin + axis.scale(allowed - rate))
+    }
 }
 
 /// What `arm` was given and what the steps since have left behind.
@@ -224,6 +282,7 @@ impl GSSimRagdollPose {
             })
             .collect();
         self.fall = None;
+        self.bends.clear();
         self.writes.len() as i32
     }
 
@@ -293,6 +352,67 @@ impl GSSimRagdollPose {
         }
         self.fall = Some(fall);
         out
+    }
+
+    /// Hands over the body's elbows and knees for [method brake], one entry of each array a bend:
+    /// the two parts, the axis in the upper one, the rest turn, and in [param stops] the angle it
+    /// was built at, its least and its most. False (and none kept) when the sizes do not match.
+    #[func]
+    fn bends(
+        &mut self,
+        uppers: Array<Gd<RigidBody3D>>,
+        lowers: Array<Gd<RigidBody3D>>,
+        axes: PackedVector3Array,
+        rests: Array<Basis>,
+        stops: PackedFloat64Array,
+    ) -> bool {
+        crate::calls::hit("GSSimRagdollPose.bends");
+        self.bends.clear();
+        let n = uppers.len();
+        if lowers.len() != n || axes.len() != n || rests.len() != n || stops.len() != n * 3 {
+            return false;
+        }
+        let parts = uppers.iter_shared().zip(lowers.iter_shared());
+        let numbers = axes.as_slice().iter().zip(rests.iter_shared());
+        self.bends = parts
+            .zip(numbers.zip(stops.as_slice().as_chunks::<3>().0))
+            .map(|((upper, lower), ((axis, rest), stop))| Bend {
+                upper,
+                lower,
+                hinge: Hinge {
+                    axis: vec3(*axis),
+                    rest: from_godot(&Transform3D::new(rest, Vector3::ZERO)),
+                    start: stop[0],
+                    least: stop[1],
+                    most: stop[2],
+                },
+            })
+            .collect();
+        true
+    }
+
+    /// `_brake_bends`: slows each lower limb that would turn past its stop within [param delta].
+    #[func]
+    fn brake(&mut self, delta: f64) {
+        crate::calls::hit("GSSimRagdollPose.brake");
+        if delta <= 0.0 {
+            return;
+        }
+        for b in &mut self.bends {
+            if !b.upper.is_instance_valid() || !b.lower.is_instance_valid() {
+                continue;
+            }
+            let slowed = b.hinge.braked(
+                &from_godot(&b.upper.get_global_transform()),
+                &from_godot(&b.lower.get_global_transform()),
+                vec3(b.upper.get_angular_velocity()),
+                vec3(b.lower.get_angular_velocity()),
+                delta,
+            );
+            if let Some(spin) = slowed {
+                b.lower.set_angular_velocity(vector3(spin));
+            }
+        }
     }
 
     /// How fast the plank was moving the step before it landed.
@@ -469,8 +589,35 @@ fn to_godot(t: &Xform) -> Transform3D {
 
 #[cfg(test)]
 mod tests {
-    use super::{Clock, put_back, quantile, trimmed, write_plan};
-    use gs_sim_math::Vec3;
+    use super::{Clock, Hinge, put_back, quantile, trimmed, write_plan};
+    use gs_sim_math::{Vec3, Xform};
+
+    #[test]
+    fn a_limb_is_slowed_to_its_stop_and_eased_back_from_past_it() {
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let hinge = Hinge {
+            axis: x,
+            rest: Xform::IDENTITY,
+            start: 0.0,
+            least: 0.0,
+            most: 1.0,
+        };
+        let still = Vec3::default();
+        let up = Xform::IDENTITY;
+        let spun = |angle: f32, rate: f32| {
+            let low = Xform::from_axis_angle(x, angle);
+            hinge.braked(&up, &low, still, Vec3::new(rate, 0.0, 0.0), 0.1)
+        };
+        assert!((hinge.angle(&up, &Xform::from_axis_angle(x, 0.75)) - 0.75).abs() < 1e-6);
+        // Inside its stops, or hardly turning, it is left alone.
+        assert!(spun(0.5, 2.0).is_none());
+        assert!(spun(1.5, 0.4).is_none());
+        // 0.25 short of the stop in 0.1 s is 2.5 a second, not 10.
+        assert!((spun(0.75, 10.0).unwrap().x - 2.5).abs() < 1e-4);
+        // 0.5 past it: sent back 0.3 of the way.
+        assert!((spun(1.5, 10.0).unwrap().x + 1.5).abs() < 1e-4);
+        assert!((spun(-0.5, -10.0).unwrap().x - 1.5).abs() < 1e-4);
+    }
 
     #[test]
     fn a_part_goes_back_to_the_side_it_came_from() {

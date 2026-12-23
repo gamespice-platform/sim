@@ -272,6 +272,21 @@ pub fn clampf(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
+/// The script's `wrapf`: `v` in `lo..hi`, and `lo` where the engine's `is_equal_approx` calls it `hi`.
+pub fn wrapf(v: f64, lo: f64, hi: f64) -> f64 {
+    let range = hi - lo;
+    if range.abs() < 0.00001 {
+        return lo;
+    }
+    let out = v - range * ((v - lo) / range).floor();
+    let near = maxf(0.00001 * out.abs(), 0.00001);
+    if out == hi || (out - hi).abs() < near {
+        lo
+    } else {
+        out
+    }
+}
+
 /// Radians to degrees in `f64`, as the script's `rad_to_deg`.
 #[inline]
 pub fn rad_to_deg(r: f64) -> f64 {
@@ -478,6 +493,15 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn wrapf_is_the_engine_wrap() {
+        use std::f64::consts::PI;
+        assert_eq!(wrapf(0.5, -PI, PI), 0.5);
+        assert_eq!(wrapf(PI + 0.25, -PI, PI), -PI + 0.25);
+        assert_eq!(wrapf(PI, -PI, PI), -PI);
+        assert_eq!(wrapf(3.0, 1.0, 1.0), 1.0);
+    }
 
     #[test]
     fn axis_angle_quarter_turn_about_up_sends_x_to_minus_z() {
