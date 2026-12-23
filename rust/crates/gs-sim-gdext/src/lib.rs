@@ -346,6 +346,8 @@ mod predict;
 mod present;
 #[cfg(feature = "procgen")]
 mod procgen;
+#[cfg(feature = "seek")]
+mod prop_boxes;
 #[cfg(feature = "pvs")]
 mod pvs;
 #[cfg(feature = "ragdoll")]
@@ -417,6 +419,8 @@ mod snapshot_batch;
 mod snapshot_hold;
 #[cfg(feature = "spawn")]
 mod spawn;
+#[cfg(feature = "seek")]
+mod stand_ins;
 #[cfg(feature = "rank")]
 mod stat_tally;
 #[cfg(feature = "snapshot_batch")]

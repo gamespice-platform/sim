@@ -17,5 +17,6 @@ extends RefCounted
 # 11: GSSimCourseDeck, GSSimCourseWalk.
 # 12: GSSimRosterSetup, GSSimRosterReads.
 # 13: GSSimUnlagShown.
-const LEVEL := 13
+# 14: GSSimStandInLegs, GSSimStandIns, GSSimPropBoxes.
+const LEVEL := 14
 const OLDEST := 1
