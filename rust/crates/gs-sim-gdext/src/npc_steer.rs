@@ -1,10 +1,10 @@
 //! `GSSimNpcSteer`: a tick's NPC bodies steered and turned in one call.
 //!
-//! gs-npc's `GSNpcBrain.steer_toward` and `face` for a list of 3D bodies, one after another in the
-//! list's order, so a body meets the ones before it where they already moved to, as the script's do.
+//! gs-npc's `GSNpcBrain.steer_toward` and `face` for a list of bodies, one after another in the list's
+//! order, so a body meets the ones before it where they already moved to, as the script's do.
 
 use godot::builtin::math::ApproxEq;
-use godot::classes::{CharacterBody3D, Node3D, RigidBody3D};
+use godot::classes::{CharacterBody2D, CharacterBody3D, Node2D, Node3D, RigidBody2D, RigidBody3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 
@@ -62,6 +62,61 @@ fn steer_one(mut body: Gd<Node3D>, to: Vector3, speed: f64, delta: f64) -> bool 
     true
 }
 
+/// A 2D body's step toward `to`, whose `x` and `z` are the plane's; false when it is there already.
+fn steer_flat(mut body: Gd<Node2D>, to: Vector3, speed: f64, delta: f64) -> bool {
+    let at = body.get_global_position();
+    let Some(way) = heading(Vector3::new(at.x, 0.0, at.y), to) else {
+        return false;
+    };
+    let wanted = way.scale(speed);
+    let velocity = Vector2::new(wanted.x, wanted.z);
+    if let Ok(mut rigid) = body.clone().try_cast::<RigidBody2D>() {
+        rigid.set_linear_velocity(velocity);
+    } else if let Ok(mut walker) = body.clone().try_cast::<CharacterBody2D>() {
+        walker.set_velocity(velocity);
+        walker.move_and_slide();
+    } else {
+        let step = wanted.scale(delta);
+        body.set_global_position(at + Vector2::new(step.x, step.z));
+    }
+    body.set_global_rotation(way.z.atan2(way.x));
+    true
+}
+
+/// Which bodies a call steers.
+#[derive(Clone, Copy, PartialEq)]
+enum Bodies {
+    Solid,
+    Any,
+}
+
+fn steer_all(
+    bodies: Bodies,
+    nodes: &VarArray,
+    targets: &[Vector3],
+    speeds: &[f64],
+    deltas: &[f64],
+) -> i64 {
+    let n = nodes.len();
+    if targets.len() != n || speeds.len() != n || deltas.len() != n {
+        return -1;
+    }
+    let mut steered = 0;
+    for (i, ((&to, &speed), &delta)) in targets.iter().zip(speeds).zip(deltas).enumerate() {
+        let Some(node) = nodes.get(i) else {
+            continue;
+        };
+        if let Ok(Some(body)) = node.try_to::<Option<Gd<Node3D>>>() {
+            steered += i64::from(steer_one(body, to, speed, delta));
+        } else if bodies == Bodies::Any
+            && let Ok(Some(body)) = node.try_to::<Option<Gd<Node2D>>>()
+        {
+            steered += i64::from(steer_flat(body, to, speed, delta));
+        }
+    }
+    steered
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcSteer {}
@@ -80,21 +135,33 @@ impl GSSimNpcSteer {
         deltas: PackedFloat64Array,
     ) -> i64 {
         crate::calls::hit("GSSimNpcSteer.steer");
-        let n = nodes.len();
-        if targets.len() != n || speeds.len() != n || deltas.len() != n {
-            return -1;
-        }
-        let mut steered = 0;
-        for (i, &to) in targets.as_slice().iter().enumerate() {
-            let body = nodes
-                .get(i)
-                .and_then(|v| v.try_to::<Option<Gd<Node3D>>>().ok().flatten());
-            if let Some(body) = body {
-                let (speed, delta) = (speeds.as_slice()[i], deltas.as_slice()[i]);
-                steered += i64::from(steer_one(body, to, speed, delta));
-            }
-        }
-        steered
+        steer_all(
+            Bodies::Solid,
+            &nodes,
+            targets.as_slice(),
+            speeds.as_slice(),
+            deltas.as_slice(),
+        )
+    }
+
+    /// [method steer] for a list that may hold 2D bodies too: those move on the target's `x` and `z`, and
+    /// turn to where they go. A null, freed or other node is passed over.
+    #[func]
+    fn steer_any(
+        &self,
+        nodes: VarArray,
+        targets: PackedVector3Array,
+        speeds: PackedFloat64Array,
+        deltas: PackedFloat64Array,
+    ) -> i64 {
+        crate::calls::hit("GSSimNpcSteer.steer_any");
+        steer_all(
+            Bodies::Any,
+            &nodes,
+            targets.as_slice(),
+            speeds.as_slice(),
+            deltas.as_slice(),
+        )
     }
 }
 

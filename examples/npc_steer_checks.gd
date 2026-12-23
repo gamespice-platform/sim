@@ -55,8 +55,94 @@ static func run(check: Callable, host: Node) -> void:
 		and mine[2].global_position == still, "a target overhead moves nothing", str(mine[2].global_position))
 	check.call(steer.call(&"steer", [null], PackedVector3Array([still]), one, one) == 0, "a null body is passed over", "")
 	check.call(steer.call(&"steer", [mine[2]], PackedVector3Array(), one, one) == -1, "lists of different length are refused", "")
+
+	if steer.has_method(&"steer_any"):
+		_flat(check, steer, world, rng)
+
 	host.remove_child(world)
 	world.queue_free()
+
+
+## `steer_any` on 2D twins, with a 3D body in the list.
+static func _flat(check: Callable, steer: Object, world: Node3D, rng: RandomNumberGenerator) -> void:
+	var solid := Node3D.new()
+	world.add_child(solid)
+	var mine: Array = [solid]
+	var theirs: Array[Node2D] = []
+
+	for i in BODIES * 2:
+		var body: Node2D = CharacterBody2D.new() if i % 3 == 0 else (RigidBody2D.new() if i % 3 == 1 else Node2D.new())
+
+		if body is PhysicsBody2D:
+			(body as PhysicsBody2D).collision_layer = 0
+			(body as PhysicsBody2D).collision_mask = 0
+
+		body.position = Vector2(i / 2.0, 3.0) if i < BODIES else mine[i - BODIES + 1].position
+		world.add_child(body)
+
+		if i < BODIES:
+			mine.append(body)
+		else:
+			theirs.append(body)
+
+	var differ := 0
+	var steered := 0
+
+	for step in STEPS:
+		var targets := PackedVector3Array([Vector3(90.0, 0.0, 90.0)])
+		var speeds := PackedFloat64Array([1.0])
+		var deltas := PackedFloat64Array([0.01])
+
+		for i in BODIES:
+			targets.append(Vector3(rng.randf_range(-20.0, 20.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-20.0, 20.0)))
+			speeds.append(rng.randf_range(0.5, 90.0))
+			deltas.append(rng.randf_range(0.004, 0.2))
+
+		steered += int(steer.call(&"steer_any", mine, targets, speeds, deltas))
+
+		for i in BODIES:
+			_steer_flat(theirs[i], targets[i + 1], speeds[i + 1], deltas[i + 1])
+			if var_to_bytes(_state_flat(mine[i + 1])) != var_to_bytes(_state_flat(theirs[i])):
+				differ += 1
+
+	check.call(steered == STEPS * (BODIES + 1), "2D and 3D bodies are steered in one list", str(steered))
+	check.call(differ == 0, "%d native 2D steps equal the script's to the bit" % (STEPS * BODIES), str(differ))
+	var one := PackedFloat64Array([1.0])
+	check.call(steer.call(&"steer", [mine[1]], PackedVector3Array([Vector3(50.0, 0.0, 50.0)]), one, one) == 0,
+		"steer passes a 2D body over", "")
+
+
+static func _state_flat(body: Node2D) -> Array:
+	var speed := Vector2.ZERO
+
+	if body is CharacterBody2D:
+		speed = (body as CharacterBody2D).velocity
+	elif body is RigidBody2D:
+		speed = (body as RigidBody2D).linear_velocity
+
+	return [body.global_transform, speed]
+
+
+## `GSNpcBrain.steer_toward`'s 2D half, then `face`.
+static func _steer_flat(body: Node2D, to: Vector3, speed: float, delta: float) -> void:
+	var direction := to - Vector3(body.global_position.x, 0.0, body.global_position.y)
+	direction.y = 0.0
+
+	if direction.length() < 0.001:
+		return
+
+	direction = direction.normalized()
+	var flat := Vector2(direction.x, direction.z)
+
+	if body is RigidBody2D:
+		(body as RigidBody2D).linear_velocity = flat * speed
+	elif body is CharacterBody2D:
+		(body as CharacterBody2D).velocity = flat * speed
+		(body as CharacterBody2D).move_and_slide()
+	else:
+		body.global_position += flat * speed * delta
+
+	body.global_rotation = flat.angle()
 
 
 ## A floor on a layer of its own, so nothing else in the suite's world is stood on.

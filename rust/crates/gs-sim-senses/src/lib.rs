@@ -8,6 +8,7 @@
 
 use gs_sim_math::{Vec3, clampf, maxf, minf};
 
+pub mod prey;
 #[cfg(test)]
 mod tests;
 

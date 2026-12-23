@@ -209,6 +209,8 @@ mod npc_steer;
 mod objective;
 #[cfg(feature = "playlot")]
 mod playlot;
+#[cfg(feature = "prey")]
+mod prey;
 // The same rules over the script's own objective objects.
 #[cfg(feature = "course")]
 mod course;
