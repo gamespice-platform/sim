@@ -233,6 +233,7 @@ impl GSSimWorld {
         };
         let (pairs, _) = falls.as_slice().as_chunks::<2>();
         let falls: Vec<(i64, f64)> = pairs.iter().map(|p| (p[0] as i64, p[1])).collect();
+        self.walls.ready();
         let bodies = Bodies(motor.bind());
         let mut table = state.bind_mut();
         let mut field = Field {

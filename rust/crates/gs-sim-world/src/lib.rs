@@ -14,6 +14,7 @@
 
 mod aim;
 mod flashlight;
+mod game;
 mod limit;
 mod pickups;
 mod player;
@@ -27,6 +28,7 @@ mod zones;
 
 pub use aim::{Ads, Handling, along, look_basis};
 pub use flashlight::{Lamp, Torch};
+pub use game::{Game, Standing};
 pub use pickups::{Gives, Picked, Pickup, Pickups};
 pub use player::{Extras, Order, Player};
 pub use projectiles::{Flown, Projectile, Projectiles, Shell, What};

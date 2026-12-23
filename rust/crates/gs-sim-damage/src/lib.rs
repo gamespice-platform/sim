@@ -19,7 +19,8 @@ pub use resolve::{DamageType, Immunity, Resolver, Rules, Sides};
 pub use vitals::Vitals;
 
 /// `is_equal_approx` over two floats, as the engine has it.
-pub(crate) fn is_equal_approx(a: f64, b: f64) -> bool {
+#[must_use]
+pub fn is_equal_approx(a: f64, b: f64) -> bool {
     const EPSILON: f64 = 0.00001;
     #[allow(clippy::float_cmp)]
     if a == b {

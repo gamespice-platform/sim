@@ -5,6 +5,7 @@
 //! who the shots before it killed. A shot the script must resolve (a breakable pane in its way, a simulated bullet)
 //! changes nothing here: its index is returned, the caller resolves it in script and calls again from the next.
 
+use crate::game::Game;
 use crate::turn::{Fired, Site, World};
 use crate::walls::Walls;
 use gs_sim_arsenal::Kind;
@@ -111,6 +112,8 @@ pub struct Combat {
     pub pens: Vec<Option<Pen>>,
     /// By weapon definition: its rounds fly, which the script does.
     pub flying: Vec<bool>,
+    /// The game's say over each damage.
+    pub game: Game,
     /// By slot in the player table.
     pub targets: Vec<Option<Target>>,
     /// In the order it happened, until the caller clears it.
@@ -338,13 +341,13 @@ impl Combat {
 
     fn resolved(&self, states: &States, mut damage: Damage) -> Damage {
         damage.kind = damage.kind.or(self.plain_type);
-        self.resolver.resolve(
-            &Table {
-                states,
-                targets: &self.targets,
-            },
-            &mut damage,
-        );
+        let sides = Table {
+            states,
+            targets: &self.targets,
+        };
+        self.resolver.before_adjust(&sides, &mut damage);
+        self.game.adjust(&mut damage);
+        self.resolver.after_adjust(&mut damage);
         damage
     }
 
@@ -529,6 +532,24 @@ impl Combat {
         }
     }
 
+    /// The tick a shot counts as fired on, and the one its shooter saw; `None` = the present.
+    #[must_use]
+    pub fn view_of(&self, shot: &Fired, tick: i64) -> (i64, Option<f64>) {
+        let claim = self
+            .target(shot.player)
+            .map(|t| t.claim)
+            .unwrap_or_default();
+        let fired = if claim.base >= 0 {
+            claim.base.min(tick)
+        } else {
+            tick
+        };
+        let view = fired as f64 - claim.lag;
+        let seen = self.lag_compensation && claim.lag >= 0.0 && view >= 0.0;
+        let view = seen.then(|| view.max(shot.used.tick as f64 - self.max_rewind));
+        (fired, view)
+    }
+
     /// One use. `false`: the script must resolve it, and nothing was changed.
     fn one<S: Site, P: Shown, W: Walls>(
         &mut self,
@@ -544,18 +565,8 @@ impl Combat {
             self.refused.push(at);
             return true;
         }
-        let claim = self
-            .target(shot.player)
-            .map(|t| t.claim)
-            .unwrap_or_default();
-        let fired = if claim.base >= 0 {
-            claim.base.min(field.tick)
-        } else {
-            field.tick
-        };
-        let view = fired as f64 - claim.lag;
-        let view = (self.lag_compensation && claim.lag >= 0.0 && view >= 0.0)
-            .then(|| (shooter, view.max(used.tick as f64 - self.max_rewind)));
+        let (fired, view) = self.view_of(shot, field.tick);
+        let view = view.map(|v| (shooter, v));
         let muzzle = v3(used.origin);
         self.pose(states, field, view);
         self.leave_out(states, shooter, muzzle);

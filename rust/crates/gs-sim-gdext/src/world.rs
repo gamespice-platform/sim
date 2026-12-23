@@ -17,15 +17,14 @@ use gs_sim_unlag::Rings;
 use gs_sim_weapon::bullet::{EVENT_STRIDE, V3};
 use gs_sim_weapon::{Frame, Rules as SpreadRules};
 use gs_sim_world::{
-    Blast, Claim, Field, History, Hurt, Lamp, MirrorWalls, Order, Player, Rig, Site, Surface,
-    Target, Torch, World,
+    Blast, Claim, Field, History, Hurt, Lamp, Order, Player, Rig, Site, Target, Torch, World,
 };
 
 use crate::batch::GSSimMotorBatch;
 use crate::player_state::GSSimPlayerState;
-use crate::trace_mirror::GSSimTraceMirror;
 use crate::world_hands::Asking;
 use crate::world_read as read;
+use crate::world_walls::MapWalls;
 
 /// The motor's rows as the world asks for them: only of a player whose body ran this tick.
 pub(crate) struct Bodies<'a>(pub(crate) GdRef<'a, GSSimMotorBatch>);
@@ -73,7 +72,9 @@ fn event_row(e: &Event) -> [f64; 4] {
 pub struct GSSimWorld {
     pub(crate) world: World,
     pub(crate) rings: Rings,
-    pub(crate) walls: MirrorWalls,
+    pub(crate) walls: MapWalls,
+    /// What a shooter's screen showed ([method set_shown]).
+    pub(crate) shown: Option<Callable>,
     pub(crate) state: Option<Gd<GSSimPlayerState>>,
     pub(crate) wall_barrel: Option<Callable>,
     pub(crate) lamp: Lamp,
@@ -95,7 +96,8 @@ impl IRefCounted for GSSimWorld {
         Self {
             world,
             rings: Rings::new(1),
-            walls: MirrorWalls::default(),
+            walls: MapWalls::default(),
+            shown: None,
             state: None,
             wall_barrel: None,
             lamp: Lamp::default(),
@@ -201,7 +203,7 @@ fn refused_code(r: gs_sim_damage::Refused) -> u8 {
 impl GSSimWorld {
     /// The API level: callers check it and say loudly what is missing.
     #[constant]
-    const API: i64 = 8;
+    const API: i64 = 9;
     /// Values per row of [method set_orders].
     #[constant]
     const ORDER_STRIDE: i64 = 10;
@@ -237,44 +239,6 @@ impl GSSimWorld {
         let ok = state.bind().motor.is_some();
         self.state = ok.then_some(state);
         ok
-    }
-
-    /// The map's collision, and which layers stop a shot and a line of sight. Again after a map change: the shapes are
-    /// shared, moving ones are where `sync_dynamic` last put them, so a map with movers sends it every tick.
-    #[func]
-    fn set_walls(&mut self, mirror: Gd<GSSimTraceMirror>, shot_mask: i64, sight_mask: i64) {
-        crate::calls::hit("GSSimWorld.set_walls");
-        self.walls.mirror = Some(mirror.bind().mirror());
-        self.walls.shot_mask = shot_mask as u32;
-        self.walls.sight_mask = sight_mask as u32;
-    }
-
-    /// What the shapes are made of, rows of `[shape, material, resistance, ricochet, sheet, pane]`; shape -1 is every
-    /// shape without a row. Replaces the rows held.
-    #[func]
-    fn set_surfaces(&mut self, rows: PackedFloat64Array) -> bool {
-        crate::calls::hit("GSSimWorld.set_surfaces");
-        let (rows, rest) = rows.as_slice().as_chunks::<6>();
-        if !rest.is_empty() {
-            return false;
-        }
-        self.walls.surfaces.clear();
-        self.walls.plain = Surface::default();
-        for r in rows {
-            let made = Surface {
-                material: r[1] as i64,
-                resistance: r[2],
-                ricochet: r[3] != 0.0,
-                sheet: r[4],
-                pane: r[5] != 0.0,
-            };
-            if r[0] < 0.0 {
-                self.walls.plain = made;
-            } else {
-                self.walls.surfaces.insert(r[0] as u32, made);
-            }
-        }
-        true
     }
 
     /// The weapons, in the order every other call numbers them. False, and the held ones kept, when one was not
@@ -456,6 +420,7 @@ impl GSSimWorld {
         if let Some(t) = self.world.combat.targets.get_mut(slot) {
             *t = None;
         }
+        self.world.combat.game.forget(id);
         self.asides.retain(|(s, _)| *s != slot);
         self.world.remove(slot).is_some()
     }
@@ -597,11 +562,14 @@ impl GSSimWorld {
         let Some(motor) = state.bind().motor.clone() else {
             return -1;
         };
+        let views = self.views(from.max(0) as usize);
+        let screens = self.screens(&views);
+        self.walls.ready();
         let bodies = Bodies(motor.bind());
         let mut table = state.bind_mut();
         let mut field = Field {
             site: &bodies,
-            shown: &History,
+            shown: &screens,
             rings: &self.rings,
             walls: &mut self.walls,
             tick: self.tick,
@@ -690,6 +658,7 @@ impl GSSimWorld {
         let Some(motor) = state.bind().motor.clone() else {
             return;
         };
+        self.walls.ready();
         let bodies = Bodies(motor.bind());
         let mut table = state.bind_mut();
         let mut field = Field {
