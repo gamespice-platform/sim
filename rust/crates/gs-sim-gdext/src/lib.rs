@@ -187,6 +187,8 @@ mod net_rest;
 mod npc_ai_avoid;
 #[cfg(feature = "npc_ai_senses")]
 mod npc_ai_senses;
+#[cfg(feature = "npc_ai_tree")]
+mod npc_ai_tree;
 #[cfg(feature = "npc_steer")]
 mod npc_steer;
 #[cfg(feature = "objective")]

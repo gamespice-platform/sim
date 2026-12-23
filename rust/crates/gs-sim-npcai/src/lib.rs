@@ -7,11 +7,14 @@
 //!
 //! [`avoid::Avoid`] is `GSNpcAiAvoidance`'s own separation pass (the grid, the nearest neighbours and
 //! the sidestep), in the script's order and precision too.
+//!
+//! [`tree::Tree`] walks a behaviour tree's selectors and sequences; its leaves stay in script.
 
 pub mod avoid;
 pub mod damage;
 pub mod memory;
 pub mod stress;
+pub mod tree;
 
 /// `GSNpcAiConditions.LIGHT_DAMAGE`: hurt since the last think.
 pub const LIGHT_DAMAGE: i64 = 1 << 4;

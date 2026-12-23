@@ -60,6 +60,7 @@ const MODULES := {
 	&"navsearch": &"GSSimNavSearch",
 	&"npc_ai_senses": &"GSSimNpcAiSenses",
 	&"npc_ai_avoid": &"GSSimNpcAiAvoid",
+	&"npc_ai_tree": &"GSSimNpcAiTree",
 	&"figure": &"GSSimLegs",
 	&"figure_steps": &"GSSimFigureSteps",
 	&"finger_ease": &"GSSimFingerEase",

@@ -1,0 +1,316 @@
+//! `GSSimNpcAiTree`: one NPC's behaviour tree walked natively ([`gs_sim_npcai::tree`]).
+//!
+//! The script nodes stay the tree a game builds and reads. This holds a plan of them: the stock selectors, sequences,
+//! conditions and actions run here, so a think crosses into script once per callable. Any other node (a decorator, a
+//! class a game wrote) is one opaque step: its own script `tick` and `abort` run, with everything below it.
+//!
+//! `is_running` and `last_status` are written to a script node when they change. `_running_child` is written by
+//! [`GSSimNpcAiTree::hand_over`], which a script `tick` or `abort` of a planned node calls first; the walk then reads
+//! all three back before it goes on. Every method takes `&self`, so a callable may call back in during a walk.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use godot::prelude::*;
+use gs_sim_npcai::tree::{Host, Kind, Node as Step, Status, Tree};
+
+/// One planned script node and the callables of a leaf.
+struct Bound {
+    node: Gd<RefCounted>,
+    /// A condition's `test` or an action's `act`.
+    run: Callable,
+    on_abort: Callable,
+    condition: bool,
+    /// A composite's own `_children`, to notice one added.
+    children: Option<AnyArray>,
+}
+
+struct Plan {
+    tree: Tree,
+    bound: Vec<Bound>,
+    names: Names,
+    /// The script side may have moved on: read its state before the next step.
+    dirty: Cell<bool>,
+    calls: Cell<i64>,
+}
+
+struct Names {
+    tick: StringName,
+    abort: StringName,
+    is_running: StringName,
+    last_status: StringName,
+    running_child: StringName,
+}
+
+/// A walk in progress: the plan and the think's context.
+struct Walk<'a> {
+    plan: &'a Plan,
+    ctx: Variant,
+}
+
+impl Plan {
+    /// Reads the three state fields of every planned node back from script.
+    fn pull(&self) {
+        for (step, bound) in self.tree.nodes.iter().zip(&self.bound) {
+            if step.kind == Kind::Opaque {
+                continue;
+            }
+            step.running
+                .set(bound.node.get(&self.names.is_running).booleanize());
+            step.last
+                .set(status_of(&bound.node.get(&self.names.last_status)));
+            if step.kind != Kind::Leaf {
+                let child = bound.node.get(&self.names.running_child);
+                step.child.set(child.try_to::<i64>().unwrap_or(-1));
+            }
+        }
+        self.dirty.set(false);
+    }
+
+    /// Writes `_running_child`, the one field script does not get as it changes.
+    fn push(&self) {
+        for (step, bound) in self.tree.nodes.iter().zip(&self.bound) {
+            if matches!(step.kind, Kind::Selector | Kind::Sequence) {
+                let child = step.child.get().to_variant();
+                bound.node.clone().set(&self.names.running_child, &child);
+            }
+        }
+    }
+}
+
+impl Walk<'_> {
+    /// Calls into script, then takes over whatever it did to the tree.
+    fn script(&self, call: impl FnOnce(&[Variant]) -> Variant) -> Variant {
+        self.plan.calls.set(self.plan.calls.get() + 1);
+        let out = call(std::slice::from_ref(&self.ctx));
+        if self.plan.dirty.get() {
+            self.plan.pull();
+        }
+        out
+    }
+}
+
+impl Host for Walk<'_> {
+    fn tick(&self, at: usize) -> Status {
+        let bound = &self.plan.bound[at];
+        if self.plan.tree.nodes[at].kind == Kind::Opaque {
+            let mut node = bound.node.clone();
+            return status_of(&self.script(|args| node.call(&self.plan.names.tick, args)));
+        }
+        if !bound.run.is_valid() {
+            return Status::Failure;
+        }
+        let said = self.script(|args| bound.run.call(args));
+        if bound.condition {
+            return passed(said.booleanize());
+        }
+        match said.get_type() {
+            VariantType::BOOL => passed(said.booleanize()),
+            VariantType::INT => Status::from_raw(said.to::<i64>()).unwrap_or(Status::Success),
+            _ => Status::Success,
+        }
+    }
+
+    fn abort(&self, at: usize) {
+        let bound = &self.plan.bound[at];
+        if self.plan.tree.nodes[at].kind == Kind::Opaque {
+            let mut node = bound.node.clone();
+            self.script(|args| node.call(&self.plan.names.abort, args));
+        } else if bound.on_abort.is_valid() {
+            self.script(|args| bound.on_abort.call(args));
+        }
+    }
+
+    fn running(&self, at: usize) -> bool {
+        let node = &self.plan.bound[at].node;
+        node.get(&self.plan.names.is_running).booleanize()
+    }
+
+    fn changed(&self, at: usize, step: &Step) {
+        let mut node = self.plan.bound[at].node.clone();
+        let names = &self.plan.names;
+        node.set(&names.is_running, &step.running.get().to_variant());
+        node.set(&names.last_status, &(step.last.get() as i64).to_variant());
+    }
+}
+
+fn passed(yes: bool) -> Status {
+    if yes {
+        Status::Success
+    } else {
+        Status::Failure
+    }
+}
+
+fn status_of(raw: &Variant) -> Status {
+    let raw = raw.try_to::<i64>().ok();
+    raw.and_then(Status::from_raw).unwrap_or(Status::Failure)
+}
+
+fn callable(node: &Gd<RefCounted>, field: &str) -> Callable {
+    let found = node.get(field).try_to::<Callable>();
+    found.unwrap_or_else(|_| Callable::invalid())
+}
+
+/// One NPC's behaviour tree, walked natively over its script nodes.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimNpcAiTree {
+    plan: RefCell<Option<Rc<Plan>>>,
+    /// A callable, a child or `reactive` was changed on a script node: plan again before the next tick.
+    stale: Cell<bool>,
+    ticks: Cell<i64>,
+    calls: Cell<i64>,
+}
+
+impl GSSimNpcAiTree {
+    fn current(&self) -> Option<Rc<Plan>> {
+        self.plan.borrow().clone()
+    }
+}
+
+#[godot_api]
+impl GSSimNpcAiTree {
+    /// A node kind of [method load].
+    #[constant]
+    const SELECTOR: i32 = 0;
+    #[constant]
+    const SEQUENCE: i32 = 1;
+    #[constant]
+    const CONDITION: i32 = 2;
+    #[constant]
+    const ACTION: i32 = 3;
+    /// Run whole in script.
+    #[constant]
+    const OPAQUE: i32 = 4;
+
+    /// Plans a tree: its nodes, the root first and every parent before its children in their order, each one's kind
+    /// and the index of its parent (-1 for the root). The state the nodes are in is taken over. False, and no plan,
+    /// for lists that do not fit together.
+    #[func]
+    fn load(&self, nodes: AnyArray, kinds: PackedInt32Array, parents: PackedInt32Array) -> bool {
+        crate::calls::hit("GSSimNpcAiTree.load");
+        self.plan.replace(None);
+        self.stale.set(false);
+        if nodes.is_empty() || nodes.len() != kinds.len() || nodes.len() != parents.len() {
+            return false;
+        }
+        let mut tree = Tree::default();
+        let mut bound = Vec::with_capacity(nodes.len());
+        for at in 0..nodes.len() {
+            let Ok(node) = nodes.at(at).try_to::<Gd<RefCounted>>() else {
+                return false;
+            };
+            let code = kinds.as_slice()[at];
+            let kind = match code {
+                Self::SELECTOR => Kind::Selector,
+                Self::SEQUENCE => Kind::Sequence,
+                Self::CONDITION | Self::ACTION => Kind::Leaf,
+                _ => Kind::Opaque,
+            };
+            let composite = matches!(kind, Kind::Selector | Kind::Sequence);
+            let parent = parents.as_slice()[at];
+            if at > 0 {
+                match usize::try_from(parent) {
+                    Ok(parent) if parent < at => tree.nodes[parent].kids.push(at),
+                    _ => return false,
+                }
+            }
+            let reactive = composite && node.get("reactive").booleanize();
+            tree.nodes.push(Step::new(kind, reactive));
+            bound.push(Bound {
+                run: match code {
+                    Self::CONDITION => callable(&node, "test"),
+                    Self::ACTION => callable(&node, "act"),
+                    _ => Callable::invalid(),
+                },
+                on_abort: if code == Self::ACTION {
+                    callable(&node, "on_abort")
+                } else {
+                    Callable::invalid()
+                },
+                condition: code == Self::CONDITION,
+                children: composite
+                    .then(|| node.get("_children").try_to::<AnyArray>().ok())
+                    .flatten(),
+                node,
+            });
+        }
+        let plan = Plan {
+            tree,
+            bound,
+            names: Names {
+                tick: StringName::from("tick"),
+                abort: StringName::from("abort"),
+                is_running: StringName::from("is_running"),
+                last_status: StringName::from("last_status"),
+                running_child: StringName::from("_running_child"),
+            },
+            dirty: Cell::new(true),
+            calls: Cell::new(0),
+        };
+        self.plan.replace(Some(Rc::new(plan)));
+        true
+    }
+
+    /// `GSNpcAiNode.tick` of the root with [param ctx]. -1, and nothing run, when there is no plan or it is out of
+    /// date: [method load] again.
+    #[func]
+    fn tick(&self, ctx: Variant) -> i64 {
+        crate::calls::hit("GSSimNpcAiTree.tick");
+        let Some(plan) = self.current() else {
+            return -1;
+        };
+        let grown = plan.tree.nodes.iter().zip(&plan.bound).any(|(step, b)| {
+            b.children
+                .as_ref()
+                .is_some_and(|c| c.len() != step.kids.len())
+        });
+        if self.stale.get() || grown {
+            return -1;
+        }
+        if plan.dirty.get() {
+            plan.pull();
+        }
+        let status = plan.tree.tick(&Walk { plan: &plan, ctx }, 0);
+        self.ticks.set(self.ticks.get() + 1);
+        self.calls.set(self.calls.get() + plan.calls.take());
+        // A callable let go of the tree during the walk: script needs where it ended.
+        if !self.current().is_some_and(|now| Rc::ptr_eq(&now, &plan)) {
+            plan.push();
+        }
+        status as i64
+    }
+
+    /// Script is about to tick or abort a planned node itself: gives it the whole state, and the walk reads it back.
+    #[func]
+    fn hand_over(&self) {
+        crate::calls::hit("GSSimNpcAiTree.hand_over");
+        if let Some(plan) = self.current().filter(|p| !p.dirty.get()) {
+            plan.push();
+            plan.dirty.set(true);
+        }
+    }
+
+    /// Something [method load] read from a script node has changed.
+    #[func]
+    fn touch(&self) {
+        crate::calls::hit("GSSimNpcAiTree.touch");
+        self.stale.set(true);
+    }
+
+    /// Hands the state over and lets go of every node.
+    #[func]
+    fn clear(&self) {
+        crate::calls::hit("GSSimNpcAiTree.clear");
+        self.hand_over();
+        self.plan.replace(None);
+    }
+
+    /// Ticks walked here and calls made into script since the last call of this, then counted from zero.
+    #[func]
+    fn take_stats(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimNpcAiTree.take_stats");
+        PackedInt64Array::from([self.ticks.take(), self.calls.take()])
+    }
+}
