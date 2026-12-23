@@ -266,6 +266,83 @@ pub fn slide_gate(
     }
 }
 
+/// How a slide's level and pitch follow its speed, before the body's own `loudness` is multiplied in.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SlideCurve {
+    /// `GSAudioSlide._shape`.
+    Scrape {
+        quiet: f64,
+        full: f64,
+        pitch_drop: f64,
+        volume: f64,
+    },
+    /// `GSAudioSurf._shape` over `GSAudioSurfRules.shape`.
+    Glide {
+        quiet: f64,
+        full: f64,
+        pitch_low: f64,
+        pitch_high: f64,
+        rules_volume: f64,
+        volume: f64,
+    },
+}
+
+impl SlideCurve {
+    /// 4 values are a scrape and 6 a glide, in the fields' order; any other count is no curve (the script shapes).
+    pub fn from_slice(v: &[f64]) -> Option<Self> {
+        match *v {
+            [quiet, full, pitch_drop, volume] => Some(Self::Scrape {
+                quiet,
+                full,
+                pitch_drop,
+                volume,
+            }),
+            [quiet, full, pitch_low, pitch_high, rules_volume, volume] => Some(Self::Glide {
+                quiet,
+                full,
+                pitch_low,
+                pitch_high,
+                rules_volume,
+                volume,
+            }),
+            _ => None,
+        }
+    }
+
+    /// `(level, pitch)` at `speed`: the script multiplies `loudness` into the level, then rounds both to a `Vector2`.
+    pub fn at(&self, speed: f64) -> (f64, f64) {
+        let ramp =
+            |quiet: f64, full: f64| clampf((speed - quiet) / maxf(full - quiet, 0.01), 0.0, 1.0);
+        match *self {
+            Self::Scrape {
+                quiet,
+                full,
+                pitch_drop,
+                volume,
+            } => {
+                let t = ramp(quiet, full);
+                let pitch = lerpf(1.0 - pitch_drop, 1.0, t) + 0.1 * maxf(speed / full - 1.0, 0.0);
+                (t * volume, pitch)
+            }
+            Self::Glide {
+                quiet,
+                full,
+                pitch_low,
+                pitch_high,
+                rules_volume,
+                volume,
+            } => {
+                let t = ramp(quiet, full);
+                // The rules answer a Vector2: the level is rounded to f32 once before the slider.
+                let level = (t * rules_volume) as f32 as f64;
+                let pitch = lerpf(pitch_low, pitch_high, t)
+                    + 0.05 * maxf(speed / maxf(full, 0.01) - 1.0, 0.0);
+                (level * volume, pitch)
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -419,5 +496,18 @@ mod tests {
         );
         assert_eq!(slide_speed(v(0.0, 0.0, 0.0), v(2.0, 0.0, 0.0), 0.01), 0.0);
         assert_eq!(slide_speed(v(0.0, 0.0, 0.0), v(0.5, 0.0, 0.0), 0.1), 5.0);
+    }
+
+    #[test]
+    fn slide_curves() {
+        let scrape = SlideCurve::from_slice(&[1.0, 9.0, 0.25, 0.5]).unwrap();
+        assert_eq!(scrape.at(0.5), (0.0, 0.75));
+        assert_eq!(scrape.at(5.0), (0.25, 0.875));
+        assert_eq!(scrape.at(18.0), (0.5, 1.1));
+        let glide = SlideCurve::from_slice(&[4.0, 22.0, 0.75, 1.35, 0.6, 1.0]).unwrap();
+        assert_eq!(glide.at(4.0), (0.0, 0.75));
+        // 0.6 rounded to f32 by the rules' Vector2.
+        assert_eq!(glide.at(22.0).0, 0.6f32 as f64);
+        assert_eq!(SlideCurve::from_slice(&[]), None);
     }
 }

@@ -11,7 +11,7 @@ use godot::classes::{
     PhysicsRayQueryParameters3D,
 };
 use godot::prelude::*;
-use gs_sim_audio::{self as audio, SeenCache, SlideGate, StepState, StepTun, Vec3};
+use gs_sim_audio::{self as audio, SeenCache, SlideCurve, SlideGate, StepState, StepTun, Vec3};
 
 #[inline]
 fn v3(v: Vector3) -> Vec3 {
@@ -205,6 +205,31 @@ struct SlideBody {
 
 /// The values per answer of `slide_tick`: index, code, previous last x, y, z.
 const SLIDE_STRIDE: usize = 5;
+/// The values per answer of `slide_step`: index, code, speed, level, pitch, position x, y, z.
+const SLIDE_ROW: usize = 8;
+
+/// What a slide pass leaves for the script; the numbers are the codes the script reads.
+#[derive(Clone, Copy, PartialEq)]
+enum SlideCode {
+    Dropped = 0,
+    OutOfReach = 1,
+    Unasked = 2,
+    Slides = 3,
+    Stops = 4,
+}
+
+/// One tick's settings of a slide pass, as `slide_tick` and `slide_step` take them.
+struct SlideTick<'a> {
+    delta: f64,
+    reach_sq: f64,
+    ear: Vec3,
+    enabled: bool,
+    quiet: f64,
+    surf: Variant,
+    surf_args: &'a [f64],
+    surf_on: bool,
+}
+
 /// One body of the packed footstep pass: its key in the script's dictionary, the node and what it is, its state.
 struct StepBody {
     key: Variant,
@@ -458,12 +483,100 @@ impl GSSimAudioSteps {
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimAudioSteps.slide_tick");
         let mut out: Vec<f64> = Vec::with_capacity(self.slides.len() * SLIDE_STRIDE);
-        let ear = v3(ear);
-        let quiet = (quiet >= 0.0).then_some(quiet);
-        let mut probe = surf.try_to::<Gd<GSSimSurfProbe>>().ok();
+        let tick = SlideTick {
+            delta,
+            reach_sq,
+            ear: v3(ear),
+            enabled,
+            quiet,
+            surf,
+            surf_args: surf_args.as_slice(),
+            surf_on,
+        };
+        self.gate_slides(&tick, |i, code, last, _pos, _on| {
+            out.extend_from_slice(&[
+                i as f64,
+                code as u8 as f64,
+                last.x as f64,
+                last.y as f64,
+                last.z as f64,
+            ]);
+        });
+        PackedFloat64Array::from(out.as_slice())
+    }
+
+    /// `slide_tick` with the rest of the row kept here: `on` follows each answer (`slide_on` only corrects a script that
+    /// decided otherwise) and a sliding body comes with its speed and, with a `curve` (`SlideCurve::from_slice`), its
+    /// level before `loudness` and its pitch. Returns `SLIDE_ROW` values per body to handle; codes 0, 1, 3 and 4.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn slide_step(
+        &mut self,
+        delta: f64,
+        reach_sq: f64,
+        ear: Vector3,
+        enabled: bool,
+        quiet: f64,
+        surf: Variant,
+        surf_args: PackedFloat64Array,
+        surf_on: bool,
+        curve: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimAudioSteps.slide_step");
+        let curve = SlideCurve::from_slice(curve.as_slice());
+        let mut out: Vec<f64> = Vec::new();
+        let tick = SlideTick {
+            delta,
+            reach_sq,
+            ear: v3(ear),
+            enabled,
+            quiet,
+            surf,
+            surf_args: surf_args.as_slice(),
+            surf_on,
+        };
+        self.gate_slides(&tick, |i, code, last, pos, on| {
+            // No callable to ask reads as not sliding, as calling an empty one does.
+            let code = match code {
+                SlideCode::Unasked if !*on => return,
+                SlideCode::Unasked => SlideCode::Stops,
+                c => c,
+            };
+            *on = code == SlideCode::Slides;
+            let (speed, (level, pitch)) = if *on {
+                let speed = audio::slide_speed(last, pos, delta);
+                (speed, curve.map_or((0.0, 0.0), |c| c.at(speed)))
+            } else {
+                (0.0, (0.0, 0.0))
+            };
+            out.reserve(SLIDE_ROW);
+            out.extend_from_slice(&[
+                i as f64,
+                code as u8 as f64,
+                speed,
+                level,
+                pitch,
+                pos.x as f64,
+                pos.y as f64,
+                pos.z as f64,
+            ]);
+        });
+        PackedFloat64Array::from(out.as_slice())
+    }
+}
+
+impl GSSimAudioSteps {
+    /// The gate both slide passes share. `answer` gets each body left for the script: index, code, the `last` before
+    /// this tick, its position (its `last` when dropped) and its `on` flag.
+    fn gate_slides(
+        &mut self,
+        t: &SlideTick,
+        mut answer: impl FnMut(usize, SlideCode, Vec3, Vec3, &mut bool),
+    ) {
+        let quiet = (t.quiet >= 0.0).then_some(t.quiet);
+        let mut probe = t.surf.try_to::<Gd<GSSimSurfProbe>>().ok();
         let mut probe = probe.as_mut().map(|p| p.bind_mut());
-        let sa = surf_args.as_slice();
-        let sa = |i: usize| sa.get(i).copied().unwrap_or(0.0);
+        let sa = |i: usize| t.surf_args.get(i).copied().unwrap_or(0.0);
         let (s_probe, s_mask, s_min, s_max) = (sa(0), sa(1) as i64, sa(2), sa(3));
         let mut frame: Option<u64> = None;
         let no_args = &self.no_args;
@@ -471,39 +584,30 @@ impl GSSimAudioSteps {
             let Some(node) = b.node.as_ref() else {
                 continue;
             };
-            let mut send = |code: f64, last: Vec3| {
-                out.extend_from_slice(&[
-                    i as f64,
-                    code,
-                    last.x as f64,
-                    last.y as f64,
-                    last.z as f64,
-                ]);
-            };
+            let last = b.last;
             if !(node.is_instance_valid() && node.is_inside_tree()) {
                 b.node = None;
-                send(0.0, b.last);
+                answer(i, SlideCode::Dropped, last, last, &mut b.on);
                 continue;
             }
             let pos = v3(node.get_global_position());
-            let last = b.last;
             b.last = pos;
             let gate = audio::slide_gate(
-                audio::distance_squared(pos, ear),
-                reach_sq,
+                audio::distance_squared(pos, t.ear),
+                t.reach_sq,
                 b.on,
-                enabled,
-                || audio::slide_speed(last, pos, delta),
+                t.enabled,
+                || audio::slide_speed(last, pos, t.delta),
                 quiet,
             );
-            match gate {
-                SlideGate::KeepFar | SlideGate::KeepQuiet => {}
-                SlideGate::StopFar => send(1.0, last),
-                SlideGate::Advance if b.on && !enabled => send(4.0, last),
+            let code = match gate {
+                SlideGate::KeepFar | SlideGate::KeepQuiet => continue,
+                SlideGate::StopFar => SlideCode::OutOfReach,
+                SlideGate::Advance if b.on && !t.enabled => SlideCode::Stops,
                 SlideGate::Advance => {
                     let asked = match (&mut probe, b.surfer) {
                         (Some(p), true) => Some(
-                            surf_on && {
+                            t.surf_on && {
                                 let f = *frame.get_or_insert_with(|| {
                                     Engine::singleton().get_physics_frames()
                                 });
@@ -524,14 +628,14 @@ impl GSSimAudioSteps {
                         _ => b.sliding.as_ref().map(|c| c.callv(no_args).booleanize()),
                     };
                     match asked {
-                        Some(true) => send(3.0, last),
-                        Some(false) if b.on => send(4.0, last),
-                        Some(false) => {}
-                        None => send(2.0, last),
+                        Some(true) => SlideCode::Slides,
+                        Some(false) if b.on => SlideCode::Stops,
+                        Some(false) => continue,
+                        None => SlideCode::Unasked,
                     }
                 }
-            }
+            };
+            answer(i, code, last, pos, &mut b.on);
         }
-        PackedFloat64Array::from(out.as_slice())
     }
 }
