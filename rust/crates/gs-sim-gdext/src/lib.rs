@@ -155,6 +155,8 @@ mod motor;
 #[cfg(feature = "motor")]
 mod motor_places;
 #[cfg(feature = "motor")]
+mod motor_row_body;
+#[cfg(feature = "motor")]
 mod motor_state;
 #[cfg(feature = "navbuild")]
 mod navbuild;

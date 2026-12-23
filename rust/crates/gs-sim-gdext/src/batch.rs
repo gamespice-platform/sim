@@ -695,13 +695,25 @@ impl GSSimMotorBatch {
             let r = &mut input[row * TICK_IN_LEN..(row + 1) * TICK_IN_LEN];
             cols::fill_row(&sr.cols, e, r);
             let d = &sr.data;
+            let opened = e[1] as i64 & mstate::ROW_BODY != 0;
+            if opened {
+                d.body.clone().bind_mut().body.begin_tick();
+            }
             let Some(crouched) = state_row(&d.state, &d.body, &d.tun, m, &sr.cols, e, r) else {
+                if opened {
+                    d.body.clone().bind_mut().body.end_tick();
+                }
                 break;
             };
             src.push((d.body.clone(), d.tun.clone()));
             held.push((slot, crouched));
         }
         self.ticks(&src, mp, ROWS_META_LEN, &input, from);
+        for (i, (body, _)) in src.iter().enumerate() {
+            if ex[(first + i) * cols::EXTRA_LEN + 1] as i64 & mstate::ROW_BODY != 0 {
+                body.clone().bind_mut().body.end_tick();
+            }
+        }
         self.cols_in = input;
         let ticked = held.len().min(self.out.len() / TICK_OUT_LEN);
         let stride = if into.is_some() {

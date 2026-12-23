@@ -337,7 +337,7 @@ impl Space for GdSpace {
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
 pub struct GSSimFpsBody {
-    body: Body,
+    pub(crate) body: Body,
     /// The engine queries; a whole native tick ([`GSSimFpsBody::tick_into`]) repeats none.
     space: MemoSpace<GdSpace>,
     boxes: Vec<SlideBox>,
