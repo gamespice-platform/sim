@@ -25,6 +25,8 @@ pub struct Player {
     pub late_behind: i64,
     /// The weapon ([`Def::id`]) the client says it fired, for the next turn only.
     pub fired_with: Option<i32>,
+    /// Sent no command: takes no part in the next turn, and is not timed by it.
+    pub sits_out: bool,
     /// Only these slots may be used while it is not empty, best first.
     pub allowed: Vec<i64>,
     /// How far up the sights are, 0..1, and the walking speed they leave.
@@ -65,6 +67,7 @@ impl Player {
             late_aim: None,
             late_behind: 0,
             fired_with: None,
+            sits_out: false,
             allowed: Vec::new(),
             ads_progress: 0.0,
             ads_move: 1.0,

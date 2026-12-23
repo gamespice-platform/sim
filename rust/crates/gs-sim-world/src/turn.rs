@@ -169,6 +169,9 @@ impl World {
         let Some(player) = self.players.get_mut(slot).and_then(Option::as_mut) else {
             return;
         };
+        if std::mem::take(&mut player.sits_out) {
+            return;
+        }
         let Some(&row) = states.cols(slot) else {
             return;
         };

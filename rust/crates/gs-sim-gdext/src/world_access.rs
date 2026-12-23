@@ -247,6 +247,24 @@ impl GSSimWorld {
         true
     }
 
+    /// Players who sent no command: they take no part in the next [method turns] (no repeat of their last order, no late
+    /// shot, nothing owed) and only that one. Returns how many are known here.
+    #[func]
+    fn sit_out(&mut self, ids: PackedInt64Array) -> i64 {
+        crate::calls::hit("GSSimWorld.sit_out");
+        let mut known = 0;
+        for &id in ids.as_slice() {
+            if let Some(p) = self.slot_of(id).and_then(|s| self.world.player_mut(s)) {
+                p.sits_out = true;
+                p.late_aim = None;
+                p.late_behind = 0;
+                p.fired_with = None;
+                known += 1;
+            }
+        }
+        known
+    }
+
     /// The health of player [param id] in the order of `world_read::vitals`: `[health, max_health, overheal_cap,
     /// armour, max_armour, alive, invulnerable, invulnerable_until, cannot_die, last_stand, spawn_protection_ticks,
     /// regen_delay_ticks, last_damage_tick, damage_taken]`. Empty for one that is no target.
