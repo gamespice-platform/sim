@@ -621,6 +621,11 @@ impl GSSimSnapshotBatch {
             }
             if !values.is_empty() {
                 if let Some(track) = &entry.track {
+                    let held = interp.bind().held(net_id, tick, &values);
+                    if let Some(held) = held {
+                        let before = (tick - 1).to_variant();
+                        track.clone().call("push", &[before, held.to_variant()]);
+                    }
                     let mut dict = VarDictionary::new();
                     for (k, v) in &values {
                         dict.set(k, v);

@@ -67,6 +67,8 @@ pub struct Config {
 /// The script's counters: `_samples`, `_stalls`, `_extrapolations`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
+    /// Teleports `Interp::cut` cut.
+    pub cuts: i64,
     pub samples: i64,
     pub stalls: i64,
     pub extrapolations: i64,
@@ -430,9 +432,18 @@ fn find_offset(offsets: &[(u32, Offset)], key: u32) -> Option<Offset> {
     offsets.iter().find(|(k, _)| *k == key).map(|(_, o)| *o)
 }
 
+/// What makes a sample a teleport (`GSNetConfig.teleport_property` and `teleport_distance`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cut {
+    pub key: u32,
+    pub distance: f64,
+}
+
 /// Every entity's track, and the counters: the native half of a `GSNetInterpolator`.
 pub struct Interp<O, P> {
     tracks: HashMap<i64, Track<O, P>>,
+    /// `push` draws a teleport at once instead of gliding across the gap; `None` leaves it be.
+    pub cut: Option<Cut>,
     pub counts: Counts,
 }
 
@@ -440,18 +451,36 @@ impl<O, P> Default for Interp<O, P> {
     fn default() -> Self {
         Interp {
             tracks: HashMap::new(),
+            cut: None,
             counts: Counts::default(),
         }
     }
 }
 
 impl<O: Other, P: Default> Interp<O, P> {
-    /// `push`'s track half: the binding mirrors every push here.
+    /// `push`'s track half: the binding mirrors every push here. A teleport under `cut` first
+    /// holds the old place until the tick before it.
     pub fn push(&mut self, net_id: i64, tick: i64, values: Values<O>) {
-        self.tracks
-            .entry(net_id)
-            .or_insert_with(Track::new)
-            .push(tick, values);
+        let at = self.cut.and_then(|cut| find(&values, cut.key));
+        let held = at.and_then(|at| self.held(net_id, tick, at));
+        self.counts.cuts += i64::from(held.is_some());
+        let track = self.tracks.entry(net_id).or_insert_with(Track::new);
+        if let Some(held) = held {
+            track.push(tick - 1, held);
+        }
+        track.push(tick, values);
+    }
+
+    /// `GSNetTeleportCut`: the newest sample's values, to hold at `tick - 1`, when the cut
+    /// property standing at `at` at `tick` is a teleport from there; `None` when it is not.
+    pub fn held(&self, net_id: i64, tick: i64, at: &Value<O>) -> Option<Values<O>> {
+        let cut = self.cut?;
+        let newest = self.tracks.get(&net_id)?.samples.back()?.borrow();
+        let (Value::Vec3(to), Some(Value::Vec3(from))) = (at, find(&newest.values, cut.key)) else {
+            return None;
+        };
+        let moved = len3([to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
+        (tick - newest.tick > 1 && f64::from(moved) > cut.distance).then(|| newest.values.clone())
     }
 
     /// A sample at `tick` for an entity whose state did not change: the newest one's values,

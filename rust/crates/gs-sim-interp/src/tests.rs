@@ -365,3 +365,47 @@ fn a_shot_names_a_targets_own_pair_and_its_ease() {
     s.cone = -2.0;
     assert!(ask(&interp, behind, on, &s).is_some());
 }
+
+#[test]
+fn a_teleport_is_cut_to_one_tick() {
+    let mut interp = I::default();
+    interp.cut = Some(Cut {
+        key: POS,
+        distance: 30.0,
+    });
+    interp.push(1, 10, pos(0.0));
+    interp.push(1, 13, pos(2.0));
+    assert_eq!(ticks(&interp, 1), vec![10, 13]);
+
+    // Held where it stood until the tick before the jump.
+    interp.push(1, 16, pos(500.0));
+    assert_eq!(ticks(&interp, 1), vec![10, 13, 15, 16]);
+    assert_eq!(interp.counts.cuts, 1);
+    let out = interp.sample(1, 14.9, &CFG);
+    assert_eq!(get(&out, POS), Value::Vec3([2.0, 0.0, -2.0]));
+
+    // One tick apart, late, or without the property: nothing to cut.
+    interp.push(1, 17, pos(0.0));
+    interp.push(1, 12, pos(900.0));
+    interp.push(1, 20, vec![(YAW, Value::Float(0.5))]);
+    assert_eq!(ticks(&interp, 1), vec![10, 12, 13, 15, 16, 17, 20]);
+
+    // Off: the jump is glided across the gap.
+    interp.cut = None;
+    interp.push(2, 10, pos(0.0));
+    interp.push(2, 13, pos(500.0));
+    assert_eq!(ticks(&interp, 2), vec![10, 13]);
+}
+
+#[test]
+fn a_repeated_sample_moves_the_cut_up() {
+    let mut interp = I::default();
+    interp.cut = Some(Cut {
+        key: POS,
+        distance: 30.0,
+    });
+    interp.push(1, 10, pos(1.0));
+    assert!(interp.push_repeat(1, 13));
+    interp.push(1, 16, pos(500.0));
+    assert_eq!(ticks(&interp, 1), vec![10, 13, 15, 16]);
+}

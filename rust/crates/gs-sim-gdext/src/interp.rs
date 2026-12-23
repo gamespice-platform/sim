@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use godot::prelude::*;
-use gs_sim_interp::{Config, Counts, Interp, Other, Value, Values};
+use gs_sim_interp::{Config, Counts, Cut, Interp, Other, Value, Values};
 
 /// A value the crate leaves opaque. A quaternion slerps and a colour lerps in the engine itself,
 /// so they match the script's to the bit; everything else switches at the midpoint.
@@ -291,6 +291,24 @@ impl GSSimInterpolator {
         true
     }
 
+    /// The values a GDScript track holds at `tick - 1` before `values`, when they are a teleport
+    /// (`set_teleport_cut`); this interpolator's own `push_list` does the same by itself.
+    pub(crate) fn held(
+        &self,
+        net_id: i64,
+        tick: i64,
+        values: &[(StringName, Variant)],
+    ) -> Option<VarDictionary> {
+        let property = &self.names[self.interp.cut?.key as usize];
+        let (_, at) = values.iter().find(|(name, _)| name == property)?;
+        let held = self.interp.held(net_id, tick, &to_value(at))?;
+        let mut dict = VarDictionary::new();
+        for (key, value) in &held {
+            dict.set(&self.names[*key as usize], &to_variant(value));
+        }
+        Some(dict)
+    }
+
     /// `GSSimSnapshotBatch`'s push: decoded values in wire order, no dictionary between.
     pub(crate) fn push_list(&mut self, net_id: i64, tick: i64, values: Vec<(StringName, Variant)>) {
         let mut out: Values<Var> = Vec::with_capacity(values.len());
@@ -510,6 +528,23 @@ impl GSSimInterpolator {
     fn set_settled_skip(&mut self, on: bool) {
         crate::calls::hit("GSSimInterpolator.set_settled_skip");
         self.settle = on;
+    }
+
+    /// `GSNetTeleportCut`, off at 0 (the default): a push whose `property` (a `Vector3`) jumps
+    /// further than `distance` since the entity's newest sample, more than a tick older, is drawn
+    /// at the new place from the tick before it, not glided to across the gap.
+    #[func]
+    fn set_teleport_cut(&mut self, property: StringName, distance: f64) {
+        crate::calls::hit("GSSimInterpolator.set_teleport_cut");
+        let key = self.key(property);
+        self.interp.cut = (distance > 0.0).then_some(Cut { key, distance });
+    }
+
+    /// Teleports cut (`set_teleport_cut`) since the last `reset_counts`.
+    #[func]
+    fn cut_count(&self) -> i64 {
+        crate::calls::hit("GSSimInterpolator.cut_count");
+        self.interp.counts.cuts
     }
 
     /// Off by default: `apply_all` reads an identity's `predicted` field instead of calling
