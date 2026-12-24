@@ -6,7 +6,10 @@ use godot::prelude::*;
 mod air_pose;
 #[cfg(feature = "arms")]
 mod any_dict;
+#[cfg(feature = "arms")]
 mod arms;
+#[cfg(feature = "arms")]
+mod arms_pass;
 #[cfg(feature = "audio")]
 mod audio;
 #[cfg(feature = "motor")]

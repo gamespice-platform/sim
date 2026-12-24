@@ -62,5 +62,6 @@ extends RefCounted
 # 55: GSSimWeaponPose.
 # 56: GSSimReloadSequence.
 # 57: GSSimViewHands.
-const LEVEL := 57
+# 58: GSSimViewArms.reach_pass, reach_release.
+const LEVEL := 58
 const OLDEST := 1

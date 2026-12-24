@@ -13,12 +13,12 @@ use gs_sim_arms::{
 };
 
 #[inline]
-fn v3(v: Vector3) -> V3 {
+pub(crate) fn v3(v: Vector3) -> V3 {
     V3::new(v.x, v.y, v.z)
 }
 
 #[inline]
-fn pxf(t: &Transform3D) -> PoseXform {
+pub(crate) fn pxf(t: &Transform3D) -> PoseXform {
     let rows = t.basis.rows;
     PoseXform {
         rows: [v3(rows[0]), v3(rows[1]), v3(rows[2])],
@@ -28,8 +28,8 @@ fn pxf(t: &Transform3D) -> PoseXform {
 
 /// The skeleton behind [`Pose`]: parents read once per skeleton, local poses read once per call and
 /// dropped when a bone is set.
-struct Skel<'a> {
-    gd: &'a mut Gd<Skeleton3D>,
+pub(crate) struct Skel<'a> {
+    pub(crate) gd: &'a mut Gd<Skeleton3D>,
     parents: &'a [i32],
     poses: &'a [Cell<Option<PoseXform>>],
 }
@@ -75,7 +75,7 @@ impl Pose for Skel<'_> {
 
 /// The skeleton's parents, read once, and the pose cache's memory.
 #[derive(Default)]
-struct Rig {
+pub(crate) struct Rig {
     skeleton: Option<InstanceId>,
     parents: Vec<i32>,
     poses: Vec<Option<PoseXform>>,
@@ -83,7 +83,7 @@ struct Rig {
 
 impl Rig {
     /// `skeleton` as a [`Pose`], with an empty pose cache.
-    fn on<'a>(&'a mut self, skeleton: &'a mut Gd<Skeleton3D>) -> Skel<'a> {
+    pub(crate) fn on<'a>(&'a mut self, skeleton: &'a mut Gd<Skeleton3D>) -> Skel<'a> {
         let id = skeleton.instance_id();
         let count = skeleton.get_bone_count().max(0) as usize;
         if self.skeleton != Some(id) || self.parents.len() != count {
@@ -103,7 +103,7 @@ impl Rig {
 }
 
 /// An arm's three bones, or none when the array is not one arm.
-fn arm(bones: &PackedInt32Array) -> Option<[i32; 3]> {
+pub(crate) fn arm(bones: &PackedInt32Array) -> Option<[i32; 3]> {
     <[i32; 3]>::try_from(bones.as_slice()).ok()
 }
 
@@ -111,10 +111,12 @@ fn arm(bones: &PackedInt32Array) -> Option<[i32; 3]> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimViewArms {
-    rig: Rig,
+    pub(crate) rig: Rig,
     trunk: Vec<Trunk>,
     swap: Swap,
-    moved: Vec<i32>,
+    pub(crate) moved: Vec<i32>,
+    /// What the whole reach (`arms_pass`) stretched and puts back.
+    pub(crate) pass: crate::arms_pass::Stretched,
 }
 
 #[godot_api]

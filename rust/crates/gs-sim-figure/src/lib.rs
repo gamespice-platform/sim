@@ -144,7 +144,7 @@ fn limit_length(v: Vec3, len: f32) -> Vec3 {
 }
 
 /// `Vector3.move_toward()`.
-fn move_toward(from: Vec3, to: Vec3, delta: f32) -> Vec3 {
+pub fn move_toward(from: Vec3, to: Vec3, delta: f32) -> Vec3 {
     let vd = to - from;
     let len = vd.length();
     if len <= delta || len < CMP_EPSILON {
