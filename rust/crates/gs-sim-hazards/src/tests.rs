@@ -231,3 +231,52 @@ fn segments_meet_where_they_cross() {
         2.0
     );
 }
+
+fn runner(at: Vec3, heading: Vec3, tick: i64) -> Run {
+    Run {
+        at,
+        heading,
+        speed: 7.0,
+        tick,
+        rate: 64,
+        limits: LIMITS,
+    }
+}
+
+#[test]
+fn a_runner_with_nothing_near_neither_hops_nor_waits() {
+    let run = runner(Vec3::new(200.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0), 40);
+
+    assert_eq!(course().hop(&run, true), 0);
+    assert!(!course().wait(&run));
+}
+
+#[test]
+fn a_low_arm_is_jumped_and_never_ducked_without_a_high_one_near() {
+    let mut course = Hazards::new(64);
+    let mut low = spinner_at(Vec3::new(0.0, 0.0, 0.0));
+    if let Kind::Spinner { arm_height, .. } = &mut low.kind {
+        *arm_height = 0.3;
+    }
+    course.hazards.push(low);
+    let asks: Vec<i64> = (0..256)
+        .map(|tick| {
+            let run = runner(Vec3::new(3.0, 0.0, -2.0), Vec3::new(0.0, 0.0, 1.0), tick);
+            course.hop(&run, false)
+        })
+        .collect();
+
+    assert!(asks.contains(&HOP_JUMP), "{asks:?}");
+    assert!(asks.contains(&0));
+    assert!(asks.iter().all(|flags| flags & HOP_DUCK == 0));
+}
+
+#[test]
+fn a_runner_struck_where_it_stands_does_not_wait() {
+    let mut course = Hazards::new(64);
+    course.hazards.push(fall_at(Vec3::default(), 1.0));
+    let run = runner(Vec3::default(), Vec3::new(0.0, 0.0, 1.0), 0);
+
+    assert_ne!(course.knock(run.at, false, 0, LIMITS), Vec3::default());
+    assert!(!course.wait(&run));
+}

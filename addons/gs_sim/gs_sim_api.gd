@@ -35,5 +35,6 @@ extends RefCounted
 # 29: GSSimKillViewBatch.watch, settle, take and took.
 # 30: GSSimFigureSteps.bind_mind and minds.
 # 31: GSSimCourseDeck.drive and pose.
-const LEVEL := 31
+# 32: GSSimHazards.hop and wait.
+const LEVEL := 32
 const OLDEST := 1

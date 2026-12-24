@@ -78,6 +78,11 @@ pub struct Hazard {
     pub kind: Kind,
 }
 
+/// [`Hazards::hop`]: something high is coming, and crouching clears it.
+pub const HOP_DUCK: i64 = 1;
+/// [`Hazards::hop`]: something low is coming, and a jump clears it.
+pub const HOP_JUMP: i64 = 2;
+
 /// A course's hazards and the asks over them.
 #[derive(Clone, Debug, Default)]
 pub struct Hazards {
@@ -176,6 +181,67 @@ impl Hazards {
         }
 
         true
+    }
+
+    /// `bot_hop_script`: what a runner at `at` going along `heading` should do about the next
+    /// half second, as [`HOP_DUCK`] and [`HOP_JUMP`] bits.
+    pub fn hop(&self, run: &Run, high_arm: bool) -> i64 {
+        let mut out = 0;
+
+        for ahead in [0.0, 0.2, 0.3, 0.4, 0.6] {
+            let standing = run.at + run.heading.scale(run.speed).scale(ahead);
+            let tick = run.tick_in(ahead);
+
+            if self.knock(standing, false, tick, run.limits) == ZERO {
+                continue;
+            }
+
+            // Crouched, a runner goes at two fifths of the run.
+            let crouched = run.at + run.heading.scale(run.speed).scale(0.4).scale(ahead);
+
+            if high_arm && self.knock(crouched, true, tick, run.limits) == ZERO {
+                out |= HOP_DUCK;
+            } else if (0.2..=0.4).contains(&ahead)
+                && self.knock(standing + Vec3::new(0.0, 1.0, 0.0), false, tick, run.limits) == ZERO
+            {
+                out |= HOP_JUMP;
+            }
+        }
+
+        out
+    }
+
+    /// `bot_wait_script`: whether a jump now lands in a hazard's way while standing still for half
+    /// a second meets none.
+    pub fn wait(&self, run: &Run) -> bool {
+        let lands = [0.72, 0.85].into_iter().any(|ahead| {
+            let there = run.at + run.heading.scale(run.speed).scale(ahead);
+            self.knock(there, false, run.tick_in(ahead), run.limits) != ZERO
+        });
+
+        lands
+            && [0.0, 0.15, 0.3, 0.45]
+                .into_iter()
+                .all(|ahead| self.knock(run.at, false, run.tick_in(ahead), run.limits) == ZERO)
+    }
+}
+
+/// A stand-in's run, as [`Hazards::hop`] and [`Hazards::wait`] look ahead along it.
+#[derive(Clone, Copy, Debug)]
+pub struct Run {
+    pub at: Vec3,
+    /// Flat and of length 1.
+    pub heading: Vec3,
+    pub speed: f64,
+    pub tick: i64,
+    /// Ticks a second.
+    pub rate: i64,
+    pub limits: Vec3,
+}
+
+impl Run {
+    fn tick_in(&self, seconds: f64) -> i64 {
+        self.tick + (seconds * self.rate as f64) as i64
     }
 }
 

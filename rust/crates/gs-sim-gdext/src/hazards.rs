@@ -1,4 +1,4 @@
-//! `GSSimHazards`: mg-wipeout's `WoCourse.knock` and `path_clear` over a table of the course's
+//! `GSSimHazards`: mg-wipeout's `WoCourse.knock`, `path_clear` and stand-in hop asks over a table of the course's
 //! hazards.
 //!
 //! The course writes each hazard once after it is built (`add`: its root frame, the spec's numbers,
@@ -8,7 +8,7 @@
 //! `knock_verify` hold the two together). Bots ask it; the players' own knock stays in script.
 
 use godot::prelude::*;
-use gs_sim_hazards::{Hazard, Hazards, Kind};
+use gs_sim_hazards::{Hazard, Hazards, Kind, Run};
 use gs_sim_math::{Vec3, Xform};
 
 /// A course's hazards and the knock asks over them.
@@ -161,6 +161,53 @@ impl GSSimHazards {
         crate::calls::hit("GSSimHazards.path_clear");
         self.table
             .path_clear(v3(from), v3(to), tick, speed, margin_seconds)
+    }
+
+    /// `WoCourse.bot_hop`: whether a stand-in at [param at] running along [param heading] should
+    /// duck (1) or jump (2) for the next half second, both bits when both answers came up.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn hop(
+        &self,
+        at: Vector3,
+        heading: Vector3,
+        speed: f64,
+        tick: i64,
+        rate: i64,
+        high_arm: bool,
+        limits: Vector3,
+    ) -> i64 {
+        crate::calls::hit("GSSimHazards.hop");
+        self.table
+            .hop(&run(at, heading, speed, tick, rate, limits), high_arm)
+    }
+
+    /// `WoCourse.bot_wait`: whether a jump now lands in a hazard's way and standing still does not
+    /// meet one.
+    #[func]
+    fn wait(
+        &self,
+        at: Vector3,
+        heading: Vector3,
+        speed: f64,
+        tick: i64,
+        rate: i64,
+        limits: Vector3,
+    ) -> bool {
+        crate::calls::hit("GSSimHazards.wait");
+        self.table
+            .wait(&run(at, heading, speed, tick, rate, limits))
+    }
+}
+
+fn run(at: Vector3, heading: Vector3, speed: f64, tick: i64, rate: i64, limits: Vector3) -> Run {
+    Run {
+        at: v3(at),
+        heading: v3(heading),
+        speed,
+        tick,
+        rate,
+        limits: v3(limits),
     }
 }
 
