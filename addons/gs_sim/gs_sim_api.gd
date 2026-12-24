@@ -25,5 +25,6 @@ extends RefCounted
 # 19: GSSimHungerLevel; GSSimHunger.mergers, wedged, touching and hunter_contacts.
 # 20: GSSimPlaylot.near_bodies, near_nodes, drive, look_at and hold_rope.
 # 21: GSSimBotRows; GSSimBotMind.row_load, row_settle, row_road and row_intent.
-const LEVEL := 21
+# 22: GSSimWorld.step_roster_lamps.
+const LEVEL := 22
 const OLDEST := 1
