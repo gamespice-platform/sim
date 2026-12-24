@@ -12,12 +12,15 @@
 //!
 //! [`sched::sweep`] is `GSNpcAiScheduler.advance`'s walk over every brain.
 //!
+//! [`ring::place`] is one waiter's place in `GSNpcAiBrain.surround`'s ring.
+//!
 //! [`director`] is `GSNpcDirector`'s spawn point ranking and distances along the level's route.
 
 pub mod avoid;
 pub mod damage;
 pub mod director;
 pub mod memory;
+pub mod ring;
 pub mod sched;
 pub mod stress;
 pub mod tree;

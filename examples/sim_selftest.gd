@@ -92,6 +92,7 @@ func _run() -> void:
 		_test_mix4()
 	preload("res://examples/npc_steer_checks.gd").run(_check, self)
 	preload("res://examples/prey_checks.gd").run(_check, self)
+	preload("res://examples/npc_ai_ring_checks.gd").run(_check)
 	preload("res://examples/roster_leaver_checks.gd").run(_check)
 	preload("res://examples/thrown_checks.gd").run(_check, self)
 	await preload("res://examples/gun_wall_checks.gd").run(_check, self)
