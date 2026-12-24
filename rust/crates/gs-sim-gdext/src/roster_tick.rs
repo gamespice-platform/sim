@@ -389,9 +389,9 @@ impl GSSimRosterTick {
         let previous = c.get(&k._previous_state);
         if let Some(r) = &self.rows[i]
             && r.controller == c.instance_id()
-            && is(&motor, r.motor.instance_id())
-            && is(&state, r.state.instance_id())
-            && is(&previous, r.previous.instance_id())
+            && is(&motor, r.motor.instance_id_unchecked())
+            && is(&state, r.state.instance_id_unchecked())
+            && is(&previous, r.previous.instance_id_unchecked())
         {
             return true;
         }

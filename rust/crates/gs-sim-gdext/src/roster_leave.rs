@@ -227,11 +227,17 @@ impl GSSimRosterLeave {
     fn enrol(&mut self, i: usize, player: Option<Variant>) {
         let k = &self.k;
         if let (Some(p), Some(r)) = (&player, &self.rows[i])
-            && is(p, r.player.instance_id())
-            && is(&r.player.get(&k.controller), r.controller.instance_id())
-            && is(&r.player.get(&k.state_row), r.row.instance_id())
-            && is(&r.player.get(&k.weapons), r.weapons.instance_id())
-            && is(&r.player.get(&k._command), r.command.instance_id())
+            && is(p, r.player.instance_id_unchecked())
+            && is(
+                &r.player.get(&k.controller),
+                r.controller.instance_id_unchecked(),
+            )
+            && is(&r.player.get(&k.state_row), r.row.instance_id_unchecked())
+            && is(&r.player.get(&k.weapons), r.weapons.instance_id_unchecked())
+            && is(
+                &r.player.get(&k._command),
+                r.command.instance_id_unchecked(),
+            )
         {
             return;
         }

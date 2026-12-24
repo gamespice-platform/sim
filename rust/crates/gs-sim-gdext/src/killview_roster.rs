@@ -226,7 +226,7 @@ impl Watched {
         let p = &self.player;
         let object = |of: &Gd<Object>, name| field::<Gd<Object>>(of, name);
         if !is(&p.get(&k.weapons), self.weapons.instance_id())
-            || !is(&p.get(&k.arsenal), self.arsenal.instance_id())
+            || !is(&p.get(&k.arsenal), self.arsenal.instance_id_unchecked())
             || field::<bool>(p, &k.mirrored)?
             || !p.get(&k.camera).is_nil()
             || !field::<bool>(&object(p, &k.health)?, &k.alive)?
@@ -241,7 +241,10 @@ impl Watched {
         let state = object(&controller, &k.state)?;
         let motor = object(&controller, &k.motor)?;
         if field::<bool>(&state, &k.batch_dirty)?
-            || !is(&motor.get(&k.tunables), self.tunables.instance_id())
+            || !is(
+                &motor.get(&k.tunables),
+                self.tunables.instance_id_unchecked(),
+            )
             || self.values(k)? != *settled
         {
             return None;

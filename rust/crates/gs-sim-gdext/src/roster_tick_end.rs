@@ -113,7 +113,8 @@ impl GSSimRosterTick {
             return false;
         };
         let held = self.rows[i].as_ref().is_some_and(|h| {
-            is(&e.motors.at(r), h.motor.instance_id()) && is(&e.states.at(r), h.state.instance_id())
+            is(&e.motors.at(r), h.motor.instance_id_unchecked())
+                && is(&e.states.at(r), h.state.instance_id_unchecked())
         });
         if !held {
             return false;
@@ -200,7 +201,9 @@ impl GSSimRosterTick {
         let k = &self.k;
         let e = self.rows[i].as_mut()?;
         let (m, s) = (&mut e.motor, &mut e.state);
-        if !is(&c.get(&k.motor), m.instance_id()) || !is(&c.get(&k.state), s.instance_id()) {
+        if !is(&c.get(&k.motor), m.instance_id_unchecked())
+            || !is(&c.get(&k.state), s.instance_id_unchecked())
+        {
             return None;
         }
         let f: PackedFloat64Array = field(s, &k._f)?;

@@ -128,7 +128,7 @@ impl GSSimRosterFill {
             let Some(r) = &self.rows[i] else {
                 continue;
             };
-            if !is(&controllers.at(i), r.controller.instance_id()) {
+            if !is(&controllers.at(i), r.controller.instance_id_unchecked()) {
                 held.call(
                     &self.k.set,
                     &[(i as i64).to_variant(), r.controller.to_variant()],
@@ -331,10 +331,13 @@ impl GSSimRosterFill {
             return;
         };
         if let Some(r) = &self.rows[i]
-            && is(&player, r.player.instance_id())
-            && is(&r.player.get(&k.controller), r.controller.instance_id())
-            && is(&r.player.get(&k.health), r.health.instance_id())
-            && is(&r.player.get(&k.ladder), r.ladder.instance_id())
+            && is(&player, r.player.instance_id_unchecked())
+            && is(
+                &r.player.get(&k.controller),
+                r.controller.instance_id_unchecked(),
+            )
+            && is(&r.player.get(&k.health), r.health.instance_id_unchecked())
+            && is(&r.player.get(&k.ladder), r.ladder.instance_id_unchecked())
         {
             return;
         }
