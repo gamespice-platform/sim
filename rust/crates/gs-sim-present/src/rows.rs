@@ -4,13 +4,19 @@
 //! gates are the caller's.
 
 use crate::gate::GateIn;
-use crate::render::HeldIn;
+use crate::render::{HeldIn, Stride, stride_velocity, uses_between};
 
 /// Values of `GSFpsState._f` a row reads, and how many the block must hold at least.
+const POSITION: usize = 0;
 const VELOCITY: usize = 3;
 const MODE: usize = 9;
 const YAW: usize = 12;
+const BUTTONS: usize = 13;
+const SLIDE_TIME: usize = 17;
+const LAUNCH_LEFT: usize = 19;
+const DASH_LEFT: usize = 20;
 const WALL_RUN_TIME: usize = 22;
+const WALL_JUMPS: usize = 25;
 const CROUCH: usize = 30;
 pub const STATE_LEN: usize = CROUCH + 1;
 
@@ -108,6 +114,14 @@ pub struct DrawnRow {
     pub yaw: f64,
     pub pitch: f64,
     pub crouch: f64,
+    /// Where it stands, x and z.
+    pub at: [f32; 2],
+    pub buttons: i64,
+    pub sliding: bool,
+    /// The launch and dash cooldowns left, and the wall jumps taken in this air time.
+    pub launch: f64,
+    pub dash: f64,
+    pub walls: i64,
 }
 
 impl DrawnRow {
@@ -127,7 +141,172 @@ impl DrawnRow {
             yaw: f[YAW],
             pitch,
             crouch: f[CROUCH],
+            at: [f[POSITION] as f32, f[POSITION + 2] as f32],
+            buttons: f[BUTTONS] as i64,
+            sliding: f[SLIDE_TIME] >= 0.0 && f[MODE] as i64 == GROUND,
+            launch: f[LAUNCH_LEFT],
+            dash: f[DASH_LEFT],
+            walls: f[WALL_JUMPS] as i64,
         })
+    }
+}
+
+/// `GSFpsState.Mode.GROUND`, and the buttons a sprint is read from.
+const GROUND: i64 = 0;
+const CROUCH_KEY: i64 = 1 << 1;
+const SPRINT_KEY: i64 = 1 << 2;
+const WALK_KEY: i64 = 1 << 3;
+const SPRINT_SPEED: f32 = 1.0;
+
+/// A cooldown that jumped up by more than this was just started: the move was made.
+const MOVE_ROSE: f64 = 0.2;
+
+/// What a clip step leaves the script to do: the figure's aim changed; its sprint changed, and to what; it swings; and
+/// the move it made, in the two bits from [constant MOVE_SHIFT].
+pub const EVENT_AIM: i64 = 1;
+pub const EVENT_SPRINT: i64 = 2;
+pub const EVENT_SPRINTING: i64 = 4;
+pub const EVENT_SWING: i64 = 8;
+pub const MOVE_SHIFT: i64 = 4;
+pub const MOVE_DASH: i64 = 1;
+pub const MOVE_LAUNCH: i64 = 2;
+pub const MOVE_WALL_JUMP: i64 = 3;
+
+/// Numbers a clip row is armed with, in the order of [method ClipRow::read].
+pub const CLIP_NUMS: usize = 14;
+
+fn flat_speed(v: &[f32; 3]) -> f32 {
+    (v[0] * v[0] + v[2] * v[2]).sqrt()
+}
+
+impl DrawnRow {
+    /// Whether the wire says it sprints: the key held, not crouched or walked, and moving.
+    pub fn sprints(&self) -> bool {
+        self.buttons & SPRINT_KEY != 0
+            && self.buttons & (CROUCH_KEY | WALK_KEY) == 0
+            && flat_speed(&self.velocity) > SPRINT_SPEED
+    }
+}
+
+/// The motion a figure picks its clip from, as far as an armed body changes it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Motion {
+    pub on_floor: bool,
+    pub crouched: bool,
+    pub sliding: bool,
+    pub swimming: bool,
+    pub climbing: bool,
+    pub sprinting: bool,
+    pub vertical: f64,
+    pub crouch: f64,
+    pub aim: f64,
+    pub velocity: [f32; 3],
+}
+
+/// A body's clip input kept between its clip steps: the stride, the moves it was last seen to make, the shot it was last
+/// seen to fire and what its figure was last told.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipRow {
+    pub stride: Stride,
+    /// The fire sequence the figure last saw, and the body's own, which a row holds still.
+    pub fire_seq: i64,
+    seq: i64,
+    melee: bool,
+    pub dash: f64,
+    pub launch: f64,
+    pub walls: i64,
+    /// Mode ids of the map's water and ladders, -1 for a map without.
+    swim: i64,
+    ladder: i64,
+    /// The motion's sprint, and the figure's own, which follows it a step later.
+    sprint: bool,
+    drawn_sprint: bool,
+    aim: Option<f64>,
+}
+
+/// One clip step of a [ClipRow].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipOut {
+    pub speed: f32,
+    pub motion: Motion,
+    pub events: i64,
+}
+
+impl ClipRow {
+    pub fn read(v: &[f64; CLIP_NUMS]) -> Self {
+        Self {
+            fire_seq: v[0] as i64,
+            seq: v[1] as i64,
+            melee: v[2] != 0.0,
+            stride: Stride {
+                from: (v[5] != 0.0).then_some([v[3] as f32, v[4] as f32]),
+                scale: v[6],
+            },
+            dash: v[7],
+            launch: v[8],
+            walls: v[9] as i64,
+            swim: v[10] as i64,
+            ladder: v[11] as i64,
+            sprint: v[12] != 0.0,
+            drawn_sprint: v[13] != 0.0,
+            aim: None,
+        }
+    }
+
+    /// The move made since the last step, 0 for none.
+    fn moved(&mut self, drawn: &DrawnRow) -> i64 {
+        let made = if self.dash < 0.0 {
+            0
+        } else if drawn.dash > self.dash + MOVE_ROSE {
+            MOVE_DASH
+        } else if drawn.launch > self.launch + MOVE_ROSE {
+            MOVE_LAUNCH
+        } else if drawn.walls > self.walls {
+            MOVE_WALL_JUMP
+        } else {
+            0
+        };
+        self.dash = drawn.dash;
+        self.launch = drawn.launch;
+        self.walls = drawn.walls;
+        made
+    }
+
+    /// Steps the clip input by [param delta] from what the body is drawn from; [param wrap] is the fire sequence's.
+    pub fn step(&mut self, drawn: &DrawnRow, delta: f64, wrap: i64) -> ClipOut {
+        let mut events = self.moved(drawn) << MOVE_SHIFT;
+        let velocity = stride_velocity(&mut self.stride, drawn.velocity, drawn.at, delta);
+        let aim = drawn.pitch * (std::f64::consts::PI / 180.0);
+        if self.aim != Some(aim) {
+            self.aim = Some(aim);
+            events |= EVENT_AIM;
+        }
+        // The figure is told the motion before its sprint is read anew, so it sprints a step late.
+        if self.drawn_sprint != self.sprint {
+            self.drawn_sprint = self.sprint;
+            events |= EVENT_SPRINT | if self.sprint { EVENT_SPRINTING } else { 0 };
+        }
+        self.sprint = drawn.sprints();
+        if uses_between(self.fire_seq, self.seq, wrap) > 0 && self.melee {
+            events |= EVENT_SWING;
+        }
+        self.fire_seq = self.seq;
+        ClipOut {
+            speed: flat_speed(&velocity),
+            motion: Motion {
+                on_floor: drawn.mode == GROUND,
+                crouched: drawn.crouch > 0.5,
+                sliding: drawn.sliding,
+                swimming: drawn.mode == self.swim,
+                climbing: drawn.mode == self.ladder,
+                sprinting: self.sprint,
+                vertical: f64::from(velocity[1]),
+                crouch: drawn.crouch,
+                aim,
+                velocity,
+            },
+            events,
+        }
     }
 }
 
@@ -183,5 +362,80 @@ mod tests {
         assert!(row.tag_due(4) && row.tag_due(-1));
         row.tag_epoch = -1;
         assert!(row.tag_due(3));
+    }
+
+    fn clip() -> ClipRow {
+        let mut nums = [0.0; CLIP_NUMS];
+        nums[6] = 1.0;
+        nums[10] = -1.0;
+        nums[11] = -1.0;
+        ClipRow::read(&nums)
+    }
+
+    fn drawn(f: &[f64; STATE_LEN]) -> DrawnRow {
+        DrawnRow::read(f, 10.0).expect("on no wall")
+    }
+
+    #[test]
+    fn a_clip_row_strides_as_the_queued_anim_does() {
+        let (mut row, mut stride) = (clip(), clip().stride);
+        let mut f = block();
+        f[MODE] = 0.0;
+        for i in 0..6 {
+            f[POSITION] = f64::from(i) * 0.03;
+            f[POSITION + 2] = f64::from(i) * -0.01;
+            let d = drawn(&f);
+            let want = stride_velocity(&mut stride, d.velocity, d.at, 0.02);
+            let out = row.step(&d, 0.02, 256);
+            assert_eq!(out.motion.velocity, want);
+            assert_eq!(out.speed, (want[0] * want[0] + want[2] * want[2]).sqrt());
+            assert!(out.motion.on_floor);
+        }
+        assert_eq!(row.stride, stride);
+    }
+
+    #[test]
+    fn a_still_clip_row_has_no_events_after_its_first_step() {
+        let mut row = clip();
+        let d = drawn(&block());
+        assert_eq!(row.step(&d, 0.02, 256).events, EVENT_AIM);
+        assert_eq!(row.step(&d, 0.02, 256).events, 0);
+    }
+
+    #[test]
+    fn a_figure_sprints_a_step_after_its_motion() {
+        let mut row = clip();
+        let mut f = block();
+        f[BUTTONS] = SPRINT_KEY as f64;
+        let first = row.step(&drawn(&f), 0.02, 256);
+        assert!(first.motion.sprinting);
+        assert_eq!(first.events & EVENT_SPRINT, 0);
+        let second = row.step(&drawn(&f), 0.02, 256);
+        assert_eq!(second.events, EVENT_SPRINT | EVENT_SPRINTING);
+        f[BUTTONS] = (SPRINT_KEY | WALK_KEY) as f64;
+        assert!(!row.step(&drawn(&f), 0.02, 256).motion.sprinting);
+        assert_eq!(row.step(&drawn(&f), 0.02, 256).events, EVENT_SPRINT);
+    }
+
+    #[test]
+    fn a_swing_and_a_move_are_told_once() {
+        let mut nums = [0.0; CLIP_NUMS];
+        (nums[1], nums[2], nums[6]) = (3.0, 1.0, 1.0);
+        let mut row = ClipRow::read(&nums);
+        let mut f = block();
+        f[DASH_LEFT] = 1.0;
+        let out = row.step(&drawn(&f), 0.02, 256).events;
+        assert_eq!(out & EVENT_SWING, EVENT_SWING);
+        assert_eq!(out >> MOVE_SHIFT, MOVE_DASH);
+        assert_eq!(row.step(&drawn(&f), 0.02, 256).events, 0);
+        f[WALL_JUMPS] = 1.0;
+        assert_eq!(
+            row.step(&drawn(&f), 0.02, 256).events >> MOVE_SHIFT,
+            MOVE_WALL_JUMP
+        );
+        // Before the first look at a body its cooldowns say nothing.
+        row.dash = -1.0;
+        f[LAUNCH_LEFT] = 2.0;
+        assert_eq!(row.step(&drawn(&f), 0.02, 256).events, 0);
     }
 }

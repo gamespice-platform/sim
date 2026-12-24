@@ -9,7 +9,9 @@ use crate::remote_render::{GSSimRemoteRender, basis_of, read_rules, rows_of};
 use godot::classes::MeshInstance3D;
 use godot::prelude::*;
 use gs_sim_present::pose::{basis_equal_approx, pose_basis};
-use gs_sim_present::rows::{DrawnRow, ROW_NUMS, RowNums, WORK_TAG, WORK_TELL};
+use gs_sim_present::rows::{
+    CLIP_NUMS, ClipRow, DrawnRow, Motion, ROW_NUMS, RowNums, WORK_STEPS, WORK_TAG, WORK_TELL,
+};
 
 /// Values of [method GSSimRemoteRender.crowd_arm]'s refs.
 const ROW_REFS: usize = 7;
@@ -22,6 +24,73 @@ struct Row {
     held: Gd<Node3D>,
     fore: Option<InstanceId>,
     nums: RowNums,
+    clip: Option<Clip>,
+}
+
+/// The clip input of a body whose steps are taken here too ([method GSSimRemoteRender.crowd_clip_arm]): its figure's
+/// motion dictionary, and what was last written into it.
+struct Clip {
+    row: ClipRow,
+    motion: VarDictionary,
+    last: Option<Motion>,
+}
+
+impl Clip {
+    /// Writes what [param now] changed into the figure's dictionary.
+    fn write(&mut self, now: Motion) {
+        let was = self.last.replace(now);
+        let mut set = |key: &str, same: fn(&Motion, &Motion) -> bool, value: Variant| {
+            if was.is_none_or(|w| !same(&w, &now)) {
+                self.motion.set(key, &value);
+            }
+        };
+        set(
+            "on_floor",
+            |a, b| a.on_floor == b.on_floor,
+            now.on_floor.to_variant(),
+        );
+        set(
+            "vertical",
+            |a, b| a.vertical == b.vertical,
+            now.vertical.to_variant(),
+        );
+        set(
+            "crouched",
+            |a, b| a.crouched == b.crouched,
+            now.crouched.to_variant(),
+        );
+        set(
+            "crouch",
+            |a, b| a.crouch == b.crouch,
+            now.crouch.to_variant(),
+        );
+        set(
+            "sliding",
+            |a, b| a.sliding == b.sliding,
+            now.sliding.to_variant(),
+        );
+        set(
+            "swimming",
+            |a, b| a.swimming == b.swimming,
+            now.swimming.to_variant(),
+        );
+        set(
+            "climbing",
+            |a, b| a.climbing == b.climbing,
+            now.climbing.to_variant(),
+        );
+        set(
+            "velocity",
+            |a, b| a.velocity == b.velocity,
+            Vector3::from_array(now.velocity).to_variant(),
+        );
+        set("aim", |a, b| a.aim == b.aim, now.aim.to_variant());
+        set(
+            "sprinting",
+            |a, b| a.sprinting == b.sprinting,
+            now.sprinting.to_variant(),
+        );
+    }
 }
 
 /// A body presented here this frame: its index in the crowd, id and delta, then its work.
@@ -31,6 +100,7 @@ struct Stepped {
     delta: f64,
     flags: i64,
     step: f64,
+    drawn: DrawnRow,
 }
 
 /// Every armed row and the frame being presented.
@@ -94,6 +164,7 @@ impl Row {
             held: node(refs[5])?,
             fore,
             nums: RowNums::read(nums),
+            clip: None,
         })
     }
 
@@ -176,6 +247,91 @@ impl GSSimRemoteRender {
             .map_or(f64::NAN, |r| r.nums.min_dt)
     }
 
+    /// Takes over the clip steps of armed body [param id] too, until [method crowd_drop]: [param motion] is the
+    /// dictionary its figure picks a clip from, written here as it changes, and [param nums] the fire sequence its figure
+    /// last saw, the body's own, whether it holds something swung, its stride (from x and z, whether that is set, the
+    /// scale), dash and launch cooldowns and wall jumps as last seen (dash under 0 for never), the mode ids of water and
+    /// ladders (-1 for none), and the motion's and the figure's own sprint. False for a body not armed; a wrong length is
+    /// an error too.
+    #[func]
+    fn crowd_clip_arm(&mut self, id: i64, motion: VarDictionary, nums: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimRemoteRender.crowd_clip_arm");
+        let Ok(nums) = <&[f64; CLIP_NUMS]>::try_from(nums.as_slice()) else {
+            godot_error!(
+                "GSSimRemoteRender.crowd_clip_arm: {} numbers, not {CLIP_NUMS}",
+                nums.len()
+            );
+            return false;
+        };
+        let Some(r) = self.crowd.rows.get_mut(&id) else {
+            return false;
+        };
+        r.clip = Some(Clip {
+            row: ClipRow::read(nums),
+            motion,
+            last: None,
+        });
+        true
+    }
+
+    /// Hands body [param id]'s clip steps back, before [method crowd_drop]: the fire sequence its figure last saw, its
+    /// stride (from x and z, whether that is set, the scale), dash, launch and wall jumps as last seen, and the velocity
+    /// last strode with (x, y, z; NaN when no step was taken here). Empty for a body whose steps are not taken here.
+    #[func]
+    fn crowd_clip_drop(&mut self, id: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.crowd_clip_drop");
+        let clip = self.crowd.rows.get_mut(&id).and_then(|r| r.clip.take());
+        let Some(Clip { row, last, .. }) = clip else {
+            return PackedFloat64Array::new();
+        };
+        let from = row.stride.from.unwrap_or_default();
+        let v = last.map_or([f32::NAN; 3], |m| m.velocity);
+        PackedFloat64Array::from([
+            row.fire_seq as f64,
+            f64::from(from[0]),
+            f64::from(from[1]),
+            f64::from(row.stride.from.is_some()),
+            row.stride.scale,
+            row.dash,
+            row.launch,
+            row.walls as f64,
+            f64::from(v[0]),
+            f64::from(v[1]),
+            f64::from(v[2]),
+        ])
+    }
+
+    /// Takes the clip steps due in the last [method crowd_step] for the bodies armed with [method crowd_clip_arm], before
+    /// [method crowd_work], which then leaves them out. Five values each: the body's index in the crowd, its ground
+    /// speed, the time its clip steps by, what is left for the script (1 its figure's aim is the fifth value, 2 its
+    /// figure's sprint changed to the bit 4, 8 it swings, and in bits 4 and 5 a move it made: 1 dash, 2 launch, 3 wall
+    /// jump) and the aim in radians. [param wrap] is the fire sequence's.
+    #[func]
+    fn crowd_clips(&mut self, wrap: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRemoteRender.crowd_clips");
+        let mut out = Vec::new();
+        let crowd = &mut self.crowd;
+        for s in &mut crowd.stepped {
+            if s.flags & WORK_STEPS == 0 {
+                continue;
+            }
+            let Some(clip) = crowd.rows.get_mut(&s.id).and_then(|r| r.clip.as_mut()) else {
+                continue;
+            };
+            s.flags &= !WORK_STEPS;
+            let step = clip.row.step(&s.drawn, s.step, wrap);
+            clip.write(step.motion);
+            out.extend([
+                s.at as f64,
+                f64::from(step.speed),
+                s.step,
+                step.events as f64,
+                step.motion.aim,
+            ]);
+        }
+        PackedFloat64Array::from(out.as_slice())
+    }
+
     /// Armed body [param id]'s tag is quiet in tag epoch [param epoch], -1 for not quiet.
     #[func]
     fn crowd_tag(&mut self, id: i64, epoch: i64) {
@@ -253,6 +409,7 @@ impl GSSimRemoteRender {
                 delta,
                 flags: 0,
                 step: 0.0,
+                drawn,
             });
             self.inputs.push(r.nums.held());
             self.gate_inputs.push(r.nums.gate(&drawn, delta));
