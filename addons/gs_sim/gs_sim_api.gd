@@ -28,5 +28,6 @@ extends RefCounted
 # 22: GSSimWorld.step_roster_lamps.
 # 23: GSSimWornPose.
 # 24: GSSimNavRoute; GSSimBotMind reads "later" in a route answer.
-const LEVEL := 24
+# 25: GSSimNetPullRoster.code_fittings.
+const LEVEL := 25
 const OLDEST := 1

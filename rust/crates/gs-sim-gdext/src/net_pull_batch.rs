@@ -45,7 +45,7 @@ pub(crate) struct Tracked {
 }
 
 /// Values in [method write_weapon]'s row: the weapon row, then `[fitted, reloading, switching]`.
-const WEAPON_WRITE: usize = WEAPON_STRIDE + 3;
+pub(crate) const WEAPON_WRITE: usize = WEAPON_STRIDE + 3;
 
 /// `GSCombatNetSync.HEALTH_BITS`.
 const HEALTH_BITS: u32 = 11;
@@ -70,7 +70,7 @@ const REST: [&str; 13] = [
 const REST_BEACON: usize = 5;
 /// [`REST`]'s index of the owner's exact copy: the row's value there says whether the server owns the player.
 const REST_EXACT: usize = 12;
-const REST_STRIDE: usize = REST.len();
+pub(crate) const REST_STRIDE: usize = REST.len();
 
 /// The net object's properties [method pull_apply] writes, in [`GSSimFpsNetPullBatch::write`]'s order.
 const FIELDS: [&str; 19] = [
@@ -343,7 +343,7 @@ impl GSSimFpsNetPullBatch {
     /// null), which [method write_aims] then keeps aimed. For the caller to repeat when a value changed, or when
     /// something else wrote these fields. False, writing nothing, for a handle not tracked or a row of another length.
     #[func]
-    fn write_rest(
+    pub(crate) fn write_rest(
         &mut self,
         handle: i64,
         row: PackedFloat64Array,
