@@ -4,6 +4,7 @@
 
 pub mod company;
 pub mod round;
+pub mod spacing;
 
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};

@@ -36,6 +36,8 @@ mod bot_rows;
 #[cfg(feature = "coast")]
 mod bot_schedule;
 mod bot_seats;
+#[cfg(all(feature = "motor", feature = "crowd"))]
+mod bot_spacing;
 #[cfg(feature = "coast")]
 mod bot_table;
 #[cfg(feature = "seek")]

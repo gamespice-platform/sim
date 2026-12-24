@@ -134,6 +134,7 @@ const MODULES := {
 	&"roster_walk": &"GSSimRosterWalk",
 	&"roster_turn": &"GSSimRosterTurn",
 	&"roster_bots": &"GSSimRosterBots",
+	&"bot_spacing": &"GSSimBotSpacing",
 	&"roster_reads": &"GSSimRosterReads",
 	&"spawn_sight": &"GSSimSpawnSight",
 	&"flag_flight": &"GSSimFlagFlight",
