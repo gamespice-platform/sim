@@ -533,7 +533,9 @@ impl GSSimRosterTick {
         }
         let mode = cols[MODE] as i64;
         let grounded = mode == GROUND;
-        if (!grounded && mode != AIR) || !field::<AnyDictionary>(m, &k._modes)?.is_empty() {
+        if (!grounded && mode != AIR)
+            || field::<AnyDictionary>(m, &k._modes)?.contains_key(&mode.to_variant())
+        {
             return None;
         }
         let buttons: i64 = field(&cmd, &k.buttons)?;
