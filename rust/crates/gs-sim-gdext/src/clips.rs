@@ -308,7 +308,7 @@ impl GSSimClipPlayer {
     /// 0 to 1, from its distance [param table]; -1 when it is not the clip playing or the table
     /// cannot be read.
     #[func]
-    fn stride_fraction(&self, clip: StringName, table: PackedFloat32Array) -> f64 {
+    pub(crate) fn stride_fraction(&self, clip: StringName, table: PackedFloat32Array) -> f64 {
         crate::calls::hit("GSSimClipPlayer.stride_fraction");
         match self.playing_time(&clip) {
             Some((position, length)) => stride::fraction(table.as_slice(), position, length),

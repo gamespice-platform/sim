@@ -122,6 +122,8 @@ mod figure;
 #[cfg(feature = "figure")]
 mod figure_batch;
 #[cfg(feature = "figure")]
+mod figure_held;
+#[cfg(feature = "figure")]
 mod figure_mind;
 #[cfg(feature = "figure")]
 mod figure_overlay;

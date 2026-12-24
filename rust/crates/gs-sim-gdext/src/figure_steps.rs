@@ -18,15 +18,18 @@ use gs_sim_math::Vec3 as V3;
 use crate::carry_state::GSSimCarryState;
 use crate::figure::{GSSimLegs, GSSimTurnLimit, xf};
 use crate::figure_batch::{MIND_ROW, carry_on};
+use crate::figure_held::{Held, Mood};
 use crate::figure_mind::GSSimFigureMind;
 use crate::world_hold::gt;
 
 /// One figure: its node, its drawn mesh and its counters.
-struct Figure {
+pub(crate) struct Figure {
     id: InstanceId,
     mesh: Option<InstanceId>,
-    row: Row,
-    bones: Option<Bones>,
+    pub(crate) row: Row,
+    pub(crate) mood: Mood,
+    pub(crate) held: Option<Held>,
+    pub(crate) bones: Option<Bones>,
     mind: Option<Mind>,
 }
 
@@ -42,12 +45,12 @@ struct Mind {
 const MIND_ARGS: usize = 4;
 
 /// What a figure's restore and lower need of its body, handed over once per body ([method GSSimFigureSteps.bind_body]).
-struct Bones {
+pub(crate) struct Bones {
     legs: Gd<GSSimLegs>,
     turn: Gd<GSSimTurnLimit>,
     stride: Gd<GSSimTurnLimit>,
     skeleton: InstanceId,
-    model: InstanceId,
+    pub(crate) model: InstanceId,
     to_model: Transform3D,
     floor_y: PackedFloat32Array,
     /// The model in its figure as it was built, before any lift ([method GSSimFigureSteps.stand_body]).
@@ -57,7 +60,7 @@ struct Bones {
 }
 
 impl Bones {
-    fn skeleton(&self) -> Option<Gd<Skeleton3D>> {
+    pub(crate) fn skeleton(&self) -> Option<Gd<Skeleton3D>> {
         Gd::try_from_instance_id(self.skeleton).ok()
     }
 }
@@ -83,7 +86,7 @@ struct View {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFigureSteps {
-    figures: Vec<Figure>,
+    pub(crate) figures: Vec<Figure>,
     slots: HashMap<InstanceId, usize>,
     tune: Tune,
     view: Option<View>,
@@ -111,6 +114,8 @@ impl GSSimFigureSteps {
             id,
             mesh: None,
             row,
+            mood: Mood::default(),
+            held: None,
             bones: None,
             mind: None,
         };
@@ -508,14 +513,6 @@ impl GSSimFigureSteps {
 }
 
 impl GSSimFigureSteps {
-    fn figure(&mut self, slot: i32) -> Option<&mut Figure> {
-        self.figures.get_mut(usize::try_from(slot).ok()?)
-    }
-
-    fn bones(&mut self, slot: i32) -> Option<&mut Bones> {
-        self.figure(slot)?.bones.as_mut()
-    }
-
     /// One figure's row of [method minds], or none without a live figure and its mind.
     fn think_one(
         &mut self,
@@ -533,7 +530,9 @@ impl GSSimFigureSteps {
             .mind
             .bind_mut()
             .run(&own.motion, &at, delta, speed, bits as i64);
-        Some(carry_on(told, own.carry.as_mut(), delta))
+        let told = carry_on(told, own.carry.as_mut(), delta);
+        figure.mood = Mood::of(&told);
+        Some(told)
     }
 
     /// One figure's [method lower], or none without a live bound body.

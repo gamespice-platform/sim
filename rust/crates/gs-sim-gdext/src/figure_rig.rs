@@ -25,21 +25,21 @@ pub(crate) const OUT: usize = 5;
 
 /// The row's bits: the clip's aim plan applies, the legs turn, the carry draws the arm, the figure is
 /// near enough for a support hand, and downed.
-const AIM: i64 = 1;
-const TWIST: i64 = 2;
-const HELD: i64 = 4;
-const RANGE: i64 = 8;
-const DOWNED: i64 = 16;
+pub(crate) const AIM: i64 = 1;
+pub(crate) const TWIST: i64 = 2;
+pub(crate) const HELD: i64 = 4;
+pub(crate) const RANGE: i64 = 8;
+pub(crate) const DOWNED: i64 = 16;
 /// The game gave the grip this tick, gave it by hand, or gave one at all.
-const GAME_GRIP: i64 = 32;
-const HANDED: i64 = 64;
-const GIVEN: i64 = 128;
+pub(crate) const GAME_GRIP: i64 = 32;
+pub(crate) const HANDED: i64 = 64;
+pub(crate) const GIVEN: i64 = 128;
 /// The style: two hands, set by the game, and a grip close enough to the gun hand to cup it.
-const TWO_HANDED: i64 = 256;
-const EXPLICIT: i64 = 512;
-const SHORT: i64 = 1024;
+pub(crate) const TWO_HANDED: i64 = 256;
+pub(crate) const EXPLICIT: i64 = 512;
+pub(crate) const SHORT: i64 = 1024;
 /// The game's grip is a point on a bone, read before and after the arms move.
-const ON_BONE: i64 = 2048;
+pub(crate) const ON_BONE: i64 = 2048;
 
 /// The answer's bits.
 const EASED: i64 = 1;
@@ -51,13 +51,13 @@ const RESOLVED: i64 = 4;
 const FREE_FROM: f64 = 0.3;
 /// Where the support elbow points (`GSHumanoidFigure.SUPPORT_POLE`).
 const SUPPORT_POLE: Vector3 = Vector3::new(-0.5, -1.0, 0.4);
-const NONE: Vector3 = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+pub(crate) const NONE: Vector3 = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
 
 fn at(row: &[f64; ROW], i: usize) -> Vector3 {
     Vector3::new(row[i] as f32, row[i + 1] as f32, row[i + 2] as f32)
 }
 
-fn put(row: &mut [f64], i: usize, v: Vector3) {
+pub(crate) fn put(row: &mut [f64], i: usize, v: Vector3) {
     row[i] = f64::from(v.x);
     row[i + 1] = f64::from(v.y);
     row[i + 2] = f64::from(v.z);
@@ -112,7 +112,7 @@ pub struct GSSimFigureRig {
     legs: Option<Gd<GSSimLegs>>,
     hand: Option<Gd<GSSimSupportHand>>,
     ease: Option<Gd<GSSimFingerEase>>,
-    carry: Option<Gd<GSSimCarryState>>,
+    pub(crate) carry: Option<Gd<GSSimCarryState>>,
     clip: Clip,
 }
 
