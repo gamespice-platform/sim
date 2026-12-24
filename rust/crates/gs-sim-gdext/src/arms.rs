@@ -117,6 +117,8 @@ pub struct GSSimViewArms {
     pub(crate) moved: Vec<i32>,
     /// What the whole reach (`arms_pass`) stretched and puts back.
     pub(crate) pass: crate::arms_pass::Stretched,
+    /// The right and left gloves the sleeves end in (`arms_sleeve`).
+    pub(crate) sleeves: [Option<crate::arms_sleeve::Glove>; 2],
 }
 
 #[godot_api]

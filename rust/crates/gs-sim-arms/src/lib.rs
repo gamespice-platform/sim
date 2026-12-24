@@ -17,6 +17,7 @@ use gs_sim_math::{clampf, maxf, minf};
 pub mod near;
 mod pass;
 mod posed_box;
+pub mod sleeve;
 pub mod wall;
 pub mod wall_spring;
 pub use pass::{Cut, Eye, bind_stretch, ease_lean, extend_limit_to, finite};

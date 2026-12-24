@@ -318,7 +318,7 @@ impl Vec3 {
 
     /// `Vector3 * real_t` with an `f32` scalar.
     #[inline]
-    fn times(self, s: f32) -> Self {
+    pub fn times(self, s: f32) -> Self {
         Self::new(self.x * s, self.y * s, self.z * s)
     }
 }

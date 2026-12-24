@@ -12,6 +12,7 @@ mod arms;
 mod arms_hands;
 #[cfg(feature = "arms")]
 mod arms_pass;
+mod arms_sleeve;
 #[cfg(feature = "audio")]
 mod audio;
 #[cfg(feature = "motor")]

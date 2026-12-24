@@ -33,6 +33,11 @@ pub(crate) struct Stretched {
     /// Each bone's bind in `skin`, -1 without one.
     bind_of: HashMap<i32, i32>,
     binds: Vec<(i32, Transform3D)>,
+    /// `_hold_cuts`: each arm's upper bind cut past the shoulder (-1: none), its elbow in that
+    /// bind's space, and its share of the upper arm.
+    cuts: [(i32, Vector3, f64); 2],
+    /// The forearm bone of each cut.
+    forearms: [i32; 2],
 }
 
 impl Stretched {
@@ -73,6 +78,29 @@ impl Stretched {
                 continue;
             }
             self.stretch_bind(skel, mesh, parent, &by);
+        }
+        self.hold_cuts(skel, mesh);
+    }
+
+    /// `_hold_cuts`: the arms' cuts stay at the shoulder when the upper arm stretched. No cuts until
+    /// [`GSSimViewArms::hold_cuts`] gives them (zeroed shares move nothing).
+    fn hold_cuts(&self, skel: &Skel, mesh: &mut Gd<MeshInstance3D>) {
+        let Some(mut skin) = mesh.get_skin() else {
+            return;
+        };
+        for (i, &(bind, elbow, share)) in self.cuts.iter().enumerate() {
+            let forearm = self.forearms[i];
+            if bind < 0 || forearm < 0 || share == 0.0 {
+                continue;
+            }
+            let mut pose = skin.get_bind_pose(bind);
+            let rest = skel.gd.get_bone_rest(forearm).origin;
+            let by = pose * elbow - rest;
+            if (by.length_squared() as f64) < 0.000001 || by.dot(rest) <= 0.0 {
+                continue;
+            }
+            pose.origin -= by * share as f32;
+            skin.set_bind_pose(bind, pose);
         }
     }
 
@@ -408,6 +436,27 @@ impl GSSimViewArms {
             engine_xf(&above[0]),
             engine_xf(&above[1])
         ]
+    }
+
+    /// `GSPlayerViewArms._find_cuts`' answer, right then left: the upper bind (-1: none), the elbow
+    /// in its space, its share of the upper arm, and the forearm bone. Applied after every stretch
+    /// of the skin binds from then on (`_hold_cuts`).
+    #[func]
+    fn hold_cuts(
+        &mut self,
+        binds: PackedInt32Array,
+        elbows: PackedVector3Array,
+        shares: PackedFloat64Array,
+        forearms: PackedInt32Array,
+    ) {
+        crate::calls::hit("GSSimViewArms.hold_cuts");
+        for i in 0..2 {
+            self.pass.cuts[i] = match (binds.get(i), elbows.get(i), shares.get(i)) {
+                (Some(bind), Some(elbow), Some(share)) => (bind, elbow, share),
+                _ => (-1, Vector3::ZERO, 0.0),
+            };
+            self.pass.forearms[i] = forearms.get(i).unwrap_or(-1);
+        }
     }
 
     /// Puts back what the last [`Self::reach_pass`] stretched: a reach let go, or taken up by the script.

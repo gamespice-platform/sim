@@ -14,6 +14,7 @@ const DeadlineChecks := preload("res://examples/deadline_checks.gd")
 const ReachChecks := preload("res://examples/reach_checks.gd")
 const ReachPassChecks := preload("res://examples/reach_pass_checks.gd")
 const ViewArmsHandsChecks := preload("res://examples/view_arms_hands_checks.gd")
+const ViewArmsSleeveChecks := preload("view_arms_sleeve_checks.gd")
 const FollowChecks := preload("res://examples/follow_checks.gd")
 const FeetChecks := preload("res://examples/feet_checks.gd")
 const BotTableChecks := preload("res://examples/bot_table_checks.gd")
@@ -67,6 +68,9 @@ func _run() -> void:
 		if ClassDB.class_has_method(&"GSSimViewArms", &"aim_hands"):
 			print("view arms hands")
 			ViewArmsHandsChecks.run(_check, self)
+		if ClassDB.class_has_method(&"GSSimViewArms", &"sleeve_plane"):
+			print("view arms sleeve")
+			ViewArmsSleeveChecks.run(_check, self)
 	if GSSim.has(&"sight"):
 		await _test_sight_ray_parity()
 		await _test_sight_clear_to_parity()

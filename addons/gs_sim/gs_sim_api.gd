@@ -95,8 +95,9 @@ extends RefCounted
 # 87: GSSimVehicleCraft.tick and mounts_step.
 # 88: GSSimFigureMind.API 3 (the air state is held over the touch between two hops).
 # 89: GSSimBotMind.set_places, pick_told and row_waypoint.
-# 91: GSSimRagdollPose.seed_between (90 is held by the unlanded view arms sleeve twin).
+# 91: GSSimRagdollPose.seed_between (90 was never landed).
 # 92: GSSimVehicleAnim (vehicle model posing: setup, fire, step).
 # 93: GSSimRosterTurn.rests and take_rest.
-const LEVEL := 93
+# 94: GSSimViewArms.sleeve_glove, sleeve_plane and hold_cuts.
+const LEVEL := 94
 const OLDEST := 1
