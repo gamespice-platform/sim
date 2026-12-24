@@ -529,6 +529,8 @@ mod weapon_fire;
 mod weapon_lanes;
 #[cfg(feature = "weapon_net")]
 mod weapon_net;
+#[cfg(feature = "world_hold")]
+mod weapon_pose;
 #[cfg(feature = "weapon")]
 mod weapon_reach;
 #[cfg(feature = "witches")]

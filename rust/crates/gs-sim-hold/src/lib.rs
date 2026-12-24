@@ -9,6 +9,8 @@
 //! `f32` exactly where the engine rounds them, so the answer is the script's to the bit.
 
 pub mod awake;
+pub mod weapon_pose;
+pub mod weapon_pose_row;
 
 use gs_sim_math::{Vec3, Xform, clampf, lerp_f32, maxf};
 
