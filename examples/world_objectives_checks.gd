@@ -11,6 +11,9 @@ const KINDS: Array[int] = [5, 4]
 
 
 static func run(check: Callable) -> void:
+	# No library: only the script half runs. A library without the method still fails below.
+	if not ClassDB.class_exists(&"GSSimWorld"):
+		return
 	if not ClassDB.class_has_method(&"GSSimWorld", &"begin_objectives"):
 		check.call(false, "GSSimWorld has begin_objectives", "")
 		return
