@@ -2,6 +2,8 @@
 //! stand on each site. The same answers as the script to the bit: distances squared in f32 (Godot's
 //! `Vector3.distance_squared_to`), the square root and every factor in f64 (GDScript's `float`).
 
+pub mod watch;
+
 /// The scatter rules a weight reads (`GSSpawnRules.scatter_*`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Scatter {

@@ -40,5 +40,6 @@ extends RefCounted
 # 34: GSSimZombieBody.
 # 35: GSSimRemoteRender.crowd_arm, crowd_drop, crowd_tag, crowd_step, crowd_work and crowd_armed.
 # 36: GSSimWorldAwake.set_reload_dip.
-const LEVEL := 36
+# 37: GSSimSpawnWatch.
+const LEVEL := 37
 const OLDEST := 1

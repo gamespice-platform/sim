@@ -443,6 +443,8 @@ mod snapshot_hold;
 mod spawn;
 #[cfg(feature = "spawn")]
 mod spawn_sight;
+#[cfg(feature = "spawn")]
+mod spawn_watch;
 #[cfg(feature = "seek")]
 mod stand_ins;
 #[cfg(feature = "rank")]
