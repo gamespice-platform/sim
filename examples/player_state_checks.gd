@@ -73,6 +73,7 @@ static func run(check: Callable) -> void:
 
 	_lane_rows(state, roster, check)
 	_regen(state, roster[0], check)
+	_added_in_loop(check)
 
 	# A freed motor row and a removed player.
 	var keyed := roster[1]
@@ -84,6 +85,65 @@ static func run(check: Callable) -> void:
 	check.call(state.call(&"remove", keyed) and int(state.call(&"count")) == PLAYERS - 1
 			and (state.call(&"senses") as PackedFloat64Array).size() == (PLAYERS - 1) * stride,
 			"a removed player leaves the roster", "")
+
+
+## A player added inside a players' loop has no columns when the loop starts: its first write or run must not keep
+## an empty before, which [method GSSimPlayerState.run_walk] read past (player_walk.rs, "len is 0"). It answers
+## as a player with the same columns written before the loop does.
+static func _added_in_loop(check: Callable) -> void:
+	var tick: Object = ClassDB.instantiate(&"GSSimServerTick")
+	tick.call(&"configure", 0, 0.4)
+	var motor: Object = tick.call(&"motor")
+	var state: Object = tick.call(&"state")
+	var tun := PackedFloat64Array()
+	tun.resize(81)
+	var cols := PackedFloat64Array()
+	cols.resize(MOTOR_COLUMNS)
+	cols[0] = 3.0
+	cols[1] = 4.0
+	cols[2] = 5.0
+	var roster := PackedInt64Array()
+	var slots := PackedInt64Array()
+	# Written before the loop; added in it and written first; added in it and run before its first write.
+	for i: int in 3:
+		var slot: int = state.call(&"add", 2000 + i)
+		var body: Object = ClassDB.instantiate(&"GSSimFpsBody")
+		body.call(&"set_flat_world", 0.0, PackedFloat32Array(), PackedFloat32Array())
+		var row: int = motor.call(&"slot_add", body, ClassDB.instantiate(&"GSSimMotorState"), tun)
+		motor.call(&"slot_key", row, slot)
+		state.call(&"write_vitals", slot, true, 100.0, 100.0, 0.0, 0)
+		state.call(&"write_gate", slot, 1, 1.0, 0.0, -1, 0)
+		roster.append(slot)
+		slots.append(row)
+	state.call(&"set_roster", roster)
+	motor.call(&"slot_push", slots[0], cols)
+	motor.call(&"begin")
+	var early: PackedFloat64Array = _run_slot(motor, slots[2])
+	for i: int in [1, 2]:
+		motor.call(&"slot_push", slots[i], cols)
+	var ran := 0
+	for row: int in slots:
+		ran += 0 if _run_slot(motor, row).is_empty() else 1
+	check.call(early.is_empty() and ran == 3, "a row with no columns is not run, and runs once written",
+			"early %d values, %d of 3 ran" % [early.size(), ran])
+	var out := _walk(state)
+	var stride := int(out.size() / 3.0)
+	check.call(stride > 0 and out.slice(stride, 2 * stride) == out.slice(0, stride)
+			and out.slice(2 * stride) == out.slice(0, stride),
+			"GSSimPlayerState.run_walk: a player added in the loop walks as one written before it", str(out))
+
+
+## Its own function: a panic is a script error that ends the caller, and the check above would go uncounted.
+static func _walk(state: Object) -> PackedFloat64Array:
+	# 16: WALK_TURNS, so every open gate takes its motor's answer.
+	return state.call(&"run_walk", 1, 16, 0, -100.0, null)
+
+
+static func _run_slot(motor: Object, row: int) -> PackedFloat64Array:
+	var meta := PackedInt64Array([0, 0, 0, 0])
+	var extra := PackedFloat64Array()
+	extra.resize(27)
+	return motor.call(&"run_slots", PackedInt64Array([row]), meta, extra, 0, 1)
 
 
 ## [method GSSimPlayerState.run_lanes] over random lane rows and commands against one GSSimWeaponLanes.lane per player.
