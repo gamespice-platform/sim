@@ -193,6 +193,16 @@ mod kill_lens;
     feature = "motor",
     feature = "players",
     feature = "events",
+    feature = "weapon",
+    feature = "pose"
+))]
+mod killcam_poses;
+#[cfg(all(
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
     feature = "weapon"
 ))]
 mod killcam_rows;

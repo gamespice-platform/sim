@@ -81,5 +81,6 @@ extends RefCounted
 # 73: GSSimWorld.set_flags, step_flags; GSSimFlagFlight.
 # 74: GSSimKillcamRows; GSSimRosterTick starts held modifiers.
 # 75: GSSimBotSpacing.
-const LEVEL := 75
+# 76: GSSimKillcamPoses.
+const LEVEL := 76
 const OLDEST := 1

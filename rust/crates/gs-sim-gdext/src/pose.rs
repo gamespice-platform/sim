@@ -37,29 +37,7 @@ impl GSSimPoseBlend {
         let (Some(skeleton), Some(model)) = (skeleton, model) else {
             return PackedFloat32Array::new();
         };
-        let n = skeleton.get_bone_count();
-        let roots = roots.as_slice();
-        let Ok(count) = usize::try_from(n) else {
-            return PackedFloat32Array::new();
-        };
-        if roots.iter().any(|&bone| bone < 0 || bone >= n) {
-            return PackedFloat32Array::new();
-        }
-        let mut row = Vec::with_capacity(HEAD + count * 4 + roots.len() * 3);
-        row.push(n as f32);
-        let t = model.get_transform();
-        for v in [t.basis.col_a(), t.basis.col_b(), t.basis.col_c(), t.origin] {
-            row.extend([v.x, v.y, v.z]);
-        }
-        for i in 0..n {
-            let q = skeleton.get_bone_pose_rotation(i);
-            row.extend([q.x, q.y, q.z, q.w]);
-        }
-        for &bone in roots {
-            let p = skeleton.get_bone_pose_position(bone);
-            row.extend([p.x, p.y, p.z]);
-        }
-        PackedFloat32Array::from(row)
+        read(&skeleton, &model, &roots)
     }
 
     /// Draws the pose between rows [param a] and [param b], [param alpha] of the way to [param b],
@@ -111,6 +89,37 @@ impl GSSimPoseBlend {
         }
         true
     }
+}
+
+/// [`GSSimPoseBlend::record`] of nodes known to be there.
+pub(crate) fn read(
+    skeleton: &Gd<Skeleton3D>,
+    model: &Gd<Node3D>,
+    roots: &PackedInt32Array,
+) -> PackedFloat32Array {
+    let n = skeleton.get_bone_count();
+    let roots = roots.as_slice();
+    let Ok(count) = usize::try_from(n) else {
+        return PackedFloat32Array::new();
+    };
+    if roots.iter().any(|&bone| bone < 0 || bone >= n) {
+        return PackedFloat32Array::new();
+    }
+    let mut row = Vec::with_capacity(HEAD + count * 4 + roots.len() * 3);
+    row.push(n as f32);
+    let t = model.get_transform();
+    for v in [t.basis.col_a(), t.basis.col_b(), t.basis.col_c(), t.origin] {
+        row.extend([v.x, v.y, v.z]);
+    }
+    for i in 0..n {
+        let q = skeleton.get_bone_pose_rotation(i);
+        row.extend([q.x, q.y, q.z, q.w]);
+    }
+    for &bone in roots {
+        let p = skeleton.get_bone_pose_position(bone);
+        row.extend([p.x, p.y, p.z]);
+    }
+    PackedFloat32Array::from(row)
 }
 
 /// A row's model transform: the basis's three columns' components in order, then the origin.
