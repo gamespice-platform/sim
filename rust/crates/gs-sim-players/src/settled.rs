@@ -23,6 +23,21 @@ pub fn row(ratio: f64, floor: f64, slack: f64, ran: Option<(&[f64], &[f64])>, ou
     }
 }
 
+/// The slack to ask [`row`] with for a run `ran` that began clear of every volume. Volumes act on where a run began and
+/// where it ended, never between, so one that ended past `slack` is as quiet when its end is `clear` too: a body that
+/// sat ticks out moves that far in one run.
+pub fn reach(slack: f64, ran: Option<(&[f64], &[f64])>, clear: impl Fn(&[f64]) -> bool) -> f64 {
+    let far = |(before, new): (&[f64], &[f64])| {
+        let moved: f64 = (0..3).map(|i| (new[i] - before[i]).powi(2)).sum();
+        moved.is_finite() && moved > slack * slack && clear(&new[..3])
+    };
+    if ran.is_some_and(far) {
+        f64::INFINITY
+    } else {
+        slack
+    }
+}
+
 /// The slot of an ask that names no player.
 const NOBODY: usize = usize::MAX;
 
@@ -131,6 +146,31 @@ mod tests {
         let mut taken = vec![];
         let all = asks.reach(0, 9, |slot, _| quiet(slot), |ask, _| taken.push(ask));
         assert_eq!((all, taken), (5, vec![0, 1, 2, 3, 4]));
+    }
+
+    #[test]
+    fn a_far_run_is_quiet_only_where_it_ends_clear() {
+        let (from, near, far) = (
+            cols(0.0, 1.0, 0.0),
+            cols(0.5, 1.0, 0.0),
+            cols(3.0, 1.0, 0.0),
+        );
+        let answer = |new: &[f64], clear: bool| {
+            let ran = Some((&from[..], new));
+            let mut out = [9.0; OUT];
+            let slack = reach(1.0, ran, |_| clear);
+            row(0.6, 0.0, slack, ran, &mut out);
+            out
+        };
+        let feet = answer(&far, true);
+        assert_eq!((feet[0], feet[2], feet[3]), (1.0, 3.0, 1.0));
+        assert_eq!(answer(&far, false), [0.0; OUT]);
+        // Inside the slack the end is not asked about.
+        assert_eq!(answer(&near, false)[0], 1.0);
+        // The floor still holds, and no number is never far enough to be let through.
+        assert_eq!(answer(&cols(3.0, -1.0, 0.0), true), [0.0; OUT]);
+        assert_eq!(answer(&cols(f64::NAN, 1.0, 0.0), true), [0.0; OUT]);
+        assert_eq!(reach(1.0, None, |_| true), 1.0);
     }
 
     #[test]

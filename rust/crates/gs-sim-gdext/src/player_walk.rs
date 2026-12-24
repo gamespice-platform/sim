@@ -165,6 +165,11 @@ impl GSSimPlayerState {
         let mut asks = std::mem::take(&mut self.asks);
         asks.clear();
         let motor = self.motor.as_ref().map(|m| m.bind());
+        let (below, above) = (self.walk_rules.below, self.walk_rules.above);
+        let clear = |at: &[f64]| {
+            let at = [at[0] as f32, at[1] as f32, at[2] as f32];
+            (volumes.as_ref()).is_none_or(|v| v.is_clear(at, below, above))
+        };
         let roster = self.states.roster();
         let mut out = vec![0.0; roster.len() * settled::OUT];
         let (answers, _) = out.as_chunks_mut::<{ settled::OUT }>();
@@ -173,16 +178,11 @@ impl GSSimPlayerState {
             let ran = (motor.as_ref().filter(|_| turn != Turn::Whole))
                 .and_then(|m| self.stood(m, slot, tick))
                 .map(|stood| (stood.before, stood.new))
-                .filter(|(before, _)| {
-                    let at = [before[0] as f32, before[1] as f32, before[2] as f32];
-                    let (below, above) = (self.walk_rules.below, self.walk_rules.above);
-                    volumes
-                        .as_ref()
-                        .is_none_or(|v| v.is_clear(at, below, above))
-                });
+                .filter(|(before, _)| clear(before));
             let gate = self.gates.gate(slot);
             let floor = bottom - gate.depth + self.walk_rules.margin;
-            settled::row(gate.ratio, floor, self.walk_rules.slack, ran, answer);
+            let slack = settled::reach(self.walk_rules.slack, ran, clear);
+            settled::row(gate.ratio, floor, slack, ran, answer);
             let whole = turn == Turn::Settled && answer[0] != 0.0;
             asks.push(Some(slot), whole, answer);
             if whole {
