@@ -60,6 +60,35 @@ fn val<T: FromGodot + Default>(v: Option<&Variant>) -> T {
     v.and_then(|v| v.try_to::<T>().ok()).unwrap_or_default()
 }
 
+/// One figure's row of [method GSSimFigureBatch.mind_carry]: what its mind decided, with the carry's bits, then the eases.
+pub(crate) const MIND_ROW: usize = OUT_STRIDE + 4;
+
+/// Steps the carry with what the mind decided in [param told] and returns both as one row.
+pub(crate) fn carry_on(
+    mut told: [f64; OUT_STRIDE],
+    carry: Option<&mut Gd<GSSimCarryState>>,
+    delta: f64,
+) -> [f64; MIND_ROW] {
+    let mut eases = [0.0; 4];
+    if let Some(carry) = carry {
+        let mut said = told[BITS] as i64;
+        let mut carry = carry.bind_mut();
+        let before = carry.eases();
+        if let Some(now) = carry.run(delta, said & CARRYING != 0) {
+            eases = now;
+            said |= CARRY_STEPPED;
+            if now != before {
+                said |= CARRY_CHANGED;
+            }
+        }
+        told[BITS] = said as f64;
+    }
+    let mut row = [0.0; MIND_ROW];
+    row[..OUT_STRIDE].copy_from_slice(&told);
+    row[OUT_STRIDE..].copy_from_slice(&eases);
+    row
+}
+
 fn think(
     mut mind: Gd<GSSimFigureMind>,
     f: &[Variant],
@@ -118,31 +147,19 @@ impl GSSimFigureBatch {
         crate::calls::hit("GSSimFigureBatch.mind_carry");
         let c: Vec<Variant> = calls.iter_shared().collect();
         let rows = c.as_chunks::<CARRY_STRIDE>().0;
-        let mut out = Vec::with_capacity(rows.len() * (OUT_STRIDE + 4));
+        let mut out = Vec::with_capacity(rows.len() * MIND_ROW);
         for (f, &[delta, speed, bits]) in rows
             .iter()
             .zip(values.as_slice().as_chunks::<MIND_STRIDE>().0)
         {
-            let mut told = [0.0; OUT_STRIDE];
-            let mut eases = [0.0; 4];
-            if let Some(mind) = obj::<GSSimFigureMind>(f.first()) {
-                told = think(mind, f, delta, speed, bits);
-                if let Some(mut carry) = obj::<GSSimCarryState>(f.get(3)) {
-                    let mut said = told[BITS] as i64;
-                    let mut carry = carry.bind_mut();
-                    let before = carry.eases();
-                    if let Some(now) = carry.run(delta, said & CARRYING != 0) {
-                        eases = now;
-                        said |= CARRY_STEPPED;
-                        if now != before {
-                            said |= CARRY_CHANGED;
-                        }
-                    }
-                    told[BITS] = said as f64;
-                }
-            }
-            out.extend_from_slice(&told);
-            out.extend_from_slice(&eases);
+            out.extend_from_slice(&match obj::<GSSimFigureMind>(f.first()) {
+                Some(mind) => carry_on(
+                    think(mind, f, delta, speed, bits),
+                    obj::<GSSimCarryState>(f.get(3)).as_mut(),
+                    delta,
+                ),
+                None => [0.0; MIND_ROW],
+            });
         }
         PackedFloat64Array::from(out)
     }

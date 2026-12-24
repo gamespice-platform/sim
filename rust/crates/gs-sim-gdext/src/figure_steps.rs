@@ -15,7 +15,10 @@ use gs_sim_figure::floor_plan::{HOLD, Stand};
 use gs_sim_figure::steps::{Entry, Eye, Look, Place, Row, Tune, look};
 use gs_sim_math::Vec3 as V3;
 
+use crate::carry_state::GSSimCarryState;
 use crate::figure::{GSSimLegs, GSSimTurnLimit, xf};
+use crate::figure_batch::{MIND_ROW, carry_on};
+use crate::figure_mind::GSSimFigureMind;
 use crate::world_hold::gt;
 
 /// One figure: its node, its drawn mesh and its counters.
@@ -24,7 +27,19 @@ struct Figure {
     mesh: Option<InstanceId>,
     row: Row,
     bones: Option<Bones>,
+    mind: Option<Mind>,
 }
+
+/// What a figure decides with, handed over once ([method GSSimFigureSteps.bind_mind]): its mind, its carry's clocks and the
+/// motion Dictionary its game fills, the same one the script holds.
+struct Mind {
+    mind: Gd<GSSimFigureMind>,
+    carry: Option<Gd<GSSimCarryState>>,
+    motion: AnyDictionary,
+}
+
+/// How many values [method GSSimFigureSteps.minds] reads a figure: its slot, delta, speed and `GSSimFigureMind.step`'s bits.
+const MIND_ARGS: usize = 4;
 
 /// What a figure's restore and lower need of its body, handed over once per body ([method GSSimFigureSteps.bind_body]).
 struct Bones {
@@ -96,6 +111,7 @@ impl GSSimFigureSteps {
             mesh: None,
             row,
             bones: None,
+            mind: None,
         };
         let dead = |f: &Figure| Gd::<Node3D>::try_from_instance_id(f.id).is_err();
         let slot = match self.slots.get(&id) {
@@ -170,6 +186,41 @@ impl GSSimFigureSteps {
             _ => None,
         };
         figure.bones.is_some()
+    }
+
+    /// The mind of the figure in [param slot], its carry's clocks (or null) and its motion Dictionary, which is read where it
+    /// is, not copied. Told when one of them is another object; a null mind unbinds. Returns whether the slot has a mind.
+    #[func]
+    fn bind_mind(
+        &mut self,
+        slot: i32,
+        mind: Option<Gd<GSSimFigureMind>>,
+        carry: Option<Gd<GSSimCarryState>>,
+        motion: AnyDictionary,
+    ) -> bool {
+        crate::calls::hit("GSSimFigureSteps.bind_mind");
+        let Some(figure) = self.figure(slot) else {
+            return false;
+        };
+        figure.mind = mind.map(|mind| Mind {
+            mind,
+            carry,
+            motion,
+        });
+        figure.mind.is_some()
+    }
+
+    /// `GSSimFigureBatch.mind_carry` for figures with a bound mind, each standing where its node is: [param rows] has four
+    /// values a figure (its slot, delta, speed and bits). Returns the same fifteen a figure, zeros for one without a mind.
+    #[func]
+    fn minds(&mut self, rows: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFigureSteps.minds");
+        let rows = rows.as_slice().as_chunks::<MIND_ARGS>().0;
+        let mut out = Vec::with_capacity(rows.len() * MIND_ROW);
+        for row in rows {
+            out.extend_from_slice(&self.think_one(row).unwrap_or([0.0; MIND_ROW]));
+        }
+        PackedFloat64Array::from(out)
     }
 
     /// `GSSimLegs.restore_with` for the bound figure in each of [param slots], in order.
@@ -421,6 +472,26 @@ impl GSSimFigureSteps {
 
     fn bones(&mut self, slot: i32) -> Option<&mut Bones> {
         self.figure(slot)?.bones.as_mut()
+    }
+
+    /// One figure's row of [method minds], or none without a live figure and its mind.
+    fn think_one(
+        &mut self,
+        &[slot, delta, speed, bits]: &[f64; MIND_ARGS],
+    ) -> Option<[f64; MIND_ROW]> {
+        let figure = self.figure(slot as i32)?;
+        let node = Gd::<Node3D>::try_from_instance_id(figure.id).ok()?;
+        let own = figure.mind.as_mut()?;
+        let at = if node.is_inside_tree() {
+            node.get_global_transform()
+        } else {
+            node.get_transform()
+        };
+        let told = own
+            .mind
+            .bind_mut()
+            .run(&own.motion, &at, delta, speed, bits as i64);
+        Some(carry_on(told, own.carry.as_mut(), delta))
     }
 
     /// One figure's [method lower], or none without a live bound body.

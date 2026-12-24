@@ -33,5 +33,6 @@ extends RefCounted
 # 27: GSSimSpawnSight; GSSimRosterReads.living.
 # 28: GSSimRosterReads.bodies.
 # 29: GSSimKillViewBatch.watch, settle, take and took.
-const LEVEL := 29
+# 30: GSSimFigureSteps.bind_mind and minds.
+const LEVEL := 30
 const OLDEST := 1
