@@ -69,5 +69,6 @@ extends RefCounted
 # 62: GSSimCreaturePose, GSSimBugPose.
 # 63: GSSimZombieBody.walk.
 # 64: GSSimHungerLevel.draw_scatter.
-const LEVEL := 64
+# 65: GSSimWorld.begin_objectives, GSSimObjectives.keys_at.
+const LEVEL := 65
 const OLDEST := 1

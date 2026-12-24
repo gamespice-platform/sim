@@ -100,6 +100,7 @@ func _run() -> void:
 	preload("res://examples/reload_seq_checks.gd").run(_check, self)
 	preload("res://examples/view_hands_checks.gd").run(_check, self)
 	await preload("res://examples/room_rays_checks.gd").run(_check, self)
+	preload("res://examples/world_objectives_checks.gd").run(_check)
 	if GSSim.has(&"world_hold"):
 		WorldHoldChecks.run(_check, self)
 	print("")

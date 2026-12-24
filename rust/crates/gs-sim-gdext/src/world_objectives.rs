@@ -6,7 +6,7 @@ use gs_sim_objective::Person;
 use gs_sim_players::state::{ALIVE, POSITION, TEAM};
 use gs_sim_world::Site;
 
-use crate::objective::GSSimObjectives;
+use crate::objective::{GSSimObjectives, vec3};
 use crate::world::{Bodies, GSSimWorld};
 
 /// A player as the objectives know them.
@@ -101,6 +101,69 @@ impl GSSimWorld {
             });
         }
         true
+    }
+
+    /// `GSSimObjectives.begin` with the living read off the player table instead of handed over: reads `objects` and
+    /// returns the places whose teams and values the tick needs, for `set_rows` (their keys from `keys_at`). A living
+    /// player whose body has no current row is asked for: `ask(id) -> Vector3`. `ready` is false afterwards when a
+    /// participant has no row at all; begin with the script's own list then.
+    #[func]
+    fn begin_objectives(&mut self, objects: AnyArray, ask: Callable) -> PackedInt32Array {
+        crate::calls::hit("GSSimWorld.begin_objectives");
+        let none = PackedInt32Array::new();
+        let (Some(mut objectives), Some(state)) = (self.objectives.clone(), self.state.clone())
+        else {
+            return none;
+        };
+        objectives.bind_mut().unread();
+        let mut people = Vec::with_capacity(self.participants.len());
+        let mut unplaced = Vec::new();
+        {
+            let state = state.bind();
+            let Some(motor) = state.motor.clone() else {
+                return none;
+            };
+            let bodies = Bodies(motor.bind());
+            let table = state.states();
+            for p in &self.participants {
+                let Some((slot, row)) = table
+                    .slot_of(p.id)
+                    .and_then(|slot| Some((slot, table.cols(slot)?)))
+                else {
+                    return none;
+                };
+                if row[ALIVE] == 0.0 {
+                    continue;
+                }
+                let at = bodies.cols(slot).map_or(Vec3::new(0.0, 0.0, 0.0), |b| {
+                    Vec3::new(b[0] as f32, b[1] as f32, b[2] as f32)
+                });
+                if bodies.cols(slot).is_none() {
+                    unplaced.push((people.len(), p.id));
+                }
+                people.push(Person {
+                    key: p.key,
+                    at,
+                    team: 0,
+                    value: 0,
+                    may_capture: false,
+                    may_block: false,
+                });
+            }
+        }
+        // Asked with nothing held: the script may read the motor to answer.
+        for (i, id) in unplaced {
+            match ask.call(&[id.to_variant()]).try_to::<Vector3>() {
+                Ok(at) => people[i].at = vec3(at),
+                Err(_) => return none,
+            }
+        }
+        let mut objectives = objectives.bind_mut();
+        if !objectives.load_all(&objects) {
+            return none;
+        }
+        objectives.people = people;
+        objectives.wanted()
     }
 
     /// [method feed_objectives] and the whole manager's tick; what was said waits in the objectives' `take_events`.

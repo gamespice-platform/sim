@@ -275,6 +275,61 @@ impl GSSimObjectives {
         self.set.objectives[i] = o;
     }
 
+    /// Reads every script object. False (said once a call) when one could not be read: nothing may be written then.
+    pub(crate) fn load_all(&mut self, objects: &AnyArray) -> bool {
+        let mut wrong = Vec::new();
+        let n = self.set.objectives.len();
+        if objects.len() == n {
+            self.live.rows.resize_with(n, Row::default);
+            if self.live.follower_names.len() != n {
+                self.live.follower_names = self
+                    .followers
+                    .iter()
+                    .map(|ids| ids.iter().map(StringName::from).collect())
+                    .collect();
+            }
+            for (i, object) in objects.iter_shared().enumerate() {
+                match object.try_to::<Gd<Object>>() {
+                    Ok(object) => self.load(i, object, &mut wrong),
+                    Err(_) => wrong.push(format!("objective {i} is no object")),
+                }
+            }
+        } else {
+            wrong.push("the objects do not match the definitions".to_string());
+        }
+        self.live.ok = wrong.is_empty();
+        if !self.live.ok {
+            godot_error!("GSSimObjectives: begin: {}", wrong.join(", "));
+        }
+        self.live.ok
+    }
+
+    /// The tick may not run on what was read: [method GSSimObjectives.ready] says no.
+    pub(crate) fn unread(&mut self) {
+        self.live.ok = false;
+    }
+
+    /// The places of the people somebody's area holds or an objective follows.
+    pub(crate) fn wanted(&self) -> PackedInt32Array {
+        let rules = self.set.rules;
+        let areas: Vec<_> = self
+            .set
+            .objectives
+            .iter()
+            .filter_map(|o| o.counted_area(&rules))
+            .collect();
+        let mut followed = Vec::new();
+        for o in &self.set.objectives {
+            o.followed(&mut followed);
+        }
+        self.people
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| followed.contains(&p.key) || areas.iter().any(|a| a.contains(p.at)))
+            .map(|(i, _)| i as i32)
+            .collect()
+    }
+
     /// The number of the living's `i`th key, by last tick's list where it still holds.
     fn seen(&mut self, i: usize, key: &GString) -> i64 {
         if let Some((_, n)) = self.live.seen.get(i).filter(|(k, _)| k == key) {
@@ -300,30 +355,13 @@ impl GSSimObjectives {
         at: PackedVector3Array,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimObjectives.begin");
-        let mut wrong = Vec::new();
-        let n = self.set.objectives.len();
-        if objects.len() != n || keys.len() != at.len() {
-            wrong.push("the objects or the people do not match".to_string());
-        } else {
-            self.live.rows.resize_with(n, Row::default);
-            if self.live.follower_names.len() != n {
-                self.live.follower_names = self
-                    .followers
-                    .iter()
-                    .map(|ids| ids.iter().map(StringName::from).collect())
-                    .collect();
-            }
-            for (i, object) in objects.iter_shared().enumerate() {
-                match object.try_to::<Gd<Object>>() {
-                    Ok(object) => self.load(i, object, &mut wrong),
-                    Err(_) => wrong.push(format!("objective {i} is no object")),
-                }
-            }
-        }
-        self.live.ok = wrong.is_empty();
         self.people.clear();
-        if !self.live.ok {
-            godot_error!("GSSimObjectives: begin: {}", wrong.join(", "));
+        if keys.len() != at.len() {
+            self.live.ok = false;
+            godot_error!("GSSimObjectives: begin: the keys and positions do not match");
+            return PackedInt32Array::new();
+        }
+        if !self.load_all(&objects) {
             return PackedInt32Array::new();
         }
         for (i, (key, &p)) in keys.as_slice().iter().zip(at.as_slice()).enumerate() {
@@ -337,22 +375,17 @@ impl GSSimObjectives {
                 may_block: false,
             });
         }
-        let rules = self.set.rules;
-        let areas: Vec<_> = self
-            .set
-            .objectives
+        self.wanted()
+    }
+
+    /// The keys of the people at `places`, as [method begin] or `GSSimWorld.begin_objectives` returned them.
+    #[func]
+    fn keys_at(&self, places: PackedInt32Array) -> PackedStringArray {
+        crate::calls::hit("GSSimObjectives.keys_at");
+        places
+            .as_slice()
             .iter()
-            .filter_map(|o| o.counted_area(&rules))
-            .collect();
-        let mut followed = Vec::new();
-        for o in &self.set.objectives {
-            o.followed(&mut followed);
-        }
-        self.people
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| followed.contains(&p.key) || areas.iter().any(|a| a.contains(p.at)))
-            .map(|(i, _)| i as i32)
+            .map(|&i| self.key(self.people.get(place(i64::from(i))).map(|p| p.key)))
             .collect()
     }
 
