@@ -119,18 +119,17 @@ impl GSSimRagdollPose {
         true
     }
 
-    /// `_keep_joined`: brings parts back to the ones they hang from, twice over. True if any moved.
+    /// `_keep_joined`: brings parts back to the ones they hang from, trunk outwards. True if any moved.
     #[func]
     fn keep_joined(&mut self, hold_walls: bool, mask: u32) -> bool {
         crate::calls::hit("GSSimRagdollPose.keep_joined");
         let mut moved = false;
-        let count = self.links.len();
-        for i in (0..count).chain(0..count) {
+        for i in 0..self.links.len() {
             let link = &self.links[i];
             if !link.parent.is_instance_valid() || !link.child.is_instance_valid() {
                 continue;
             }
-            let (mut parent, mut child) = (link.parent.clone(), link.child.clone());
+            let (parent, mut child) = (link.parent.clone(), link.child.clone());
             let arm = at(&child).basis_xform(link.in_child);
             let socket = at(&parent).basis_xform(link.in_parent);
             let place = vec3(child.get_global_position());
@@ -142,9 +141,7 @@ impl GSSimRagdollPose {
             let out = apart.div_scalar(gap);
             let pull = out.scale(gap - JOINT_GIVE);
             if hold_walls && self.pulled_into_wall(&child, place, pull, mask) {
-                // The trunk sees this part, so the upper one is the part that is through the wall.
-                let held = vec3(parent.get_global_position());
-                parent.set_global_position(vector3(held + pull));
+                self.bring_rest(i, pull);
                 moved = true;
                 continue;
             }
@@ -314,6 +311,26 @@ impl GSSimRagdollPose {
 }
 
 impl GSSimRagdollPose {
+    /// `_bring_rest`: moves all of the body but what hangs from joint [param torn] by [param by].
+    fn bring_rest(&self, torn: usize, by: Vec3) {
+        let bring = |body: &Gd<RigidBody3D>| {
+            if body.is_instance_valid() {
+                let mut body = body.clone();
+                let place = vec3(body.get_global_position());
+                body.set_global_position(vector3(place + by));
+            }
+        };
+        bring(&self.links[0].parent);
+        let mut hanging = vec![self.links[torn].child.instance_id()];
+        for (i, link) in self.links.iter().enumerate() {
+            if hanging.contains(&link.parent.instance_id()) {
+                hanging.push(link.child.instance_id());
+            } else if i != torn {
+                bring(&link.child);
+            }
+        }
+    }
+
     /// `_pulled_into_wall`: whether bringing [param part] back by [param pull] puts it in a wall the
     /// trunk (the first joint's parent) is in front of too.
     fn pulled_into_wall(&self, part: &Gd<RigidBody3D>, place: Vec3, pull: Vec3, mask: u32) -> bool {

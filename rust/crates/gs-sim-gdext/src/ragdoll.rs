@@ -276,8 +276,22 @@ fn pushed_out(hit: Vec3, normal: Vec3, centre: Vec3, tip: Vec3) -> (Vec3, Vec3) 
     (normal.scale(depth + 0.01), normal)
 }
 
-/// The middles of a box's faces round its [param centre]: a limb's two ends, all six of a [param head].
-fn reach_ends(size: Vec3, centre: Vec3, head: bool) -> Vec<Vec3> {
+/// The ends of a box round its [param centre]: a limb's two, or every corner of a [param wide] part.
+fn reach_ends(size: Vec3, centre: Vec3, wide: bool) -> Vec<Vec3> {
+    let side = |half: f32, positive: bool| if positive { half } else { -half };
+    if wide {
+        let half = size.scale(0.5);
+        return (0..8)
+            .map(|corner| {
+                centre
+                    + Vec3::new(
+                        side(half.x, corner & 1 != 0),
+                        side(half.y, corner & 2 != 0),
+                        side(half.z, corner & 4 != 0),
+                    )
+            })
+            .collect();
+    }
     let s = [size.x, size.y, size.z];
     let longest = if s[0] < s[1] {
         if s[1] < s[2] { 2 } else { 1 }
@@ -286,15 +300,10 @@ fn reach_ends(size: Vec3, centre: Vec3, head: bool) -> Vec<Vec3> {
     } else {
         0
     };
-    let mut ends = Vec::with_capacity(6);
-    for axis in (0..3).filter(|&a| a == longest || head) {
-        let mut half = [0.0; 3];
-        half[axis] = s[axis] * 0.5;
-        let half = Vec3::new(half[0], half[1], half[2]);
-        ends.push(centre + half);
-        ends.push(centre + -half);
-    }
-    ends
+    let mut half = [0.0; 3];
+    half[longest] = s[longest] * 0.5;
+    let half = Vec3::new(half[0], half[1], half[2]);
+    vec![centre + half, centre + -half]
 }
 
 fn alive(body: &Option<Gd<RigidBody3D>>) -> Option<Gd<RigidBody3D>> {
@@ -684,31 +693,31 @@ impl GSSimRagdollPose {
 
     /// Hands over the planned parts' boxes for [method hold_reach], one entry of each array a part
     /// in the order of [method plan]'s bodies: its size, its middle in the part's frame, and 1 for a
-    /// head. [param mask] is the wall check's. False (and none kept) when the sizes do not match.
+    /// wide one (the trunk, the head, a thick limb). [param mask] is the wall check's. False (and none kept) when the sizes do not match.
     #[func]
     fn reaches(
         &mut self,
         sizes: PackedVector3Array,
         centres: PackedVector3Array,
-        heads: PackedByteArray,
+        wide: PackedByteArray,
         mask: u32,
     ) -> bool {
         crate::calls::hit("GSSimRagdollPose.reaches");
         self.reach = None;
-        if [sizes.len(), centres.len(), heads.len()] != [self.bodies.len(); 3] {
+        if [sizes.len(), centres.len(), wide.len()] != [self.bodies.len(); 3] {
             return false;
         }
         let mut ray = PhysicsRayQueryParameters3D::new_gd();
         ray.set_collision_mask(mask);
         let boxes = sizes.as_slice().iter().zip(centres.as_slice());
-        let parts = self.bodies.iter().zip(boxes.zip(heads.as_slice()));
+        let parts = self.bodies.iter().zip(boxes.zip(wide.as_slice()));
         self.reach = Some(Reach {
             ray,
             parts: parts
-                .map(|(body, ((&size, &centre), &head))| Reaching {
+                .map(|(body, ((&size, &centre), &wide))| Reaching {
                     body: body.clone().try_cast::<RigidBody3D>().ok(),
                     centre: vec3(centre),
-                    ends: reach_ends(vec3(size), vec3(centre), head != 0),
+                    ends: reach_ends(vec3(size), vec3(centre), wide != 0),
                 })
                 .collect(),
         });
@@ -1052,17 +1061,20 @@ mod tests {
     }
 
     #[test]
-    fn a_limb_reaches_along_its_length_and_a_head_all_round() {
+    fn a_limb_reaches_along_its_length_and_a_wide_part_to_its_corners() {
         let centre = Vec3::new(1.0, 0.0, 0.0);
         let limb = reach_ends(Vec3::new(0.2, 0.6, 0.2), centre, false);
         assert_eq!(limb, [Vec3::new(1.0, 0.3, 0.0), Vec3::new(1.0, -0.3, 0.0)]);
-        let head = reach_ends(Vec3::new(0.2, 0.2, 0.2), centre, true);
-        assert_eq!(head.len(), 6);
-        assert_eq!(head[0], Vec3::new(1.1, 0.0, 0.0));
+        let wide = reach_ends(Vec3::new(0.2, 0.4, 0.6), centre, true);
+        assert_eq!(wide.len(), 8);
+        // x turns over first, then y, then z: the script's order.
+        assert_eq!(wide[0], centre + Vec3::new(-0.1, -0.2, -0.3));
+        assert_eq!(wide[1], centre + Vec3::new(0.1, -0.2, -0.3));
+        assert_eq!(wide[6], centre + Vec3::new(-0.1, 0.2, 0.3));
         // Equal sides: the script's max_axis_index takes the first.
         assert_eq!(
             reach_ends(Vec3::new(0.2, 0.2, 0.2), centre, false),
-            head[..2]
+            [Vec3::new(1.1, 0.0, 0.0), Vec3::new(0.9, 0.0, 0.0)]
         );
     }
 
