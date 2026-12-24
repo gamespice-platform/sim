@@ -147,8 +147,8 @@ impl GSSimBotMind {
         put(r, 22, gv(goal.face));
         let free = goal.dest == NOWHERE;
         let presses = goal.kind == Kind::Grab && !free;
-        let strays = goal.anchor != NOWHERE
-            && f64::from(gv(here).distance_to(kept.anchor)) > goal.leash;
+        let strays =
+            goal.anchor != NOWHERE && f64::from(gv(here).distance_to(kept.anchor)) > goal.leash;
         let mut options = options & !(opt::URGENT | opt::PRESSES | opt::TETHERED);
         for (is, bit) in [
             (goal.urgent, opt::URGENT),

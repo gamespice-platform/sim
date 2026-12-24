@@ -5,8 +5,8 @@
 //! intent stays in the mind for whoever writes the commands ([`Resident::intent`]), and what the
 //! script's mirrors missed is owed until it asks ([`GSSimBotMind::row_settle`]).
 
-use crate::bots::{GSSimBotSenses, Packed};
 use crate::bot_jobs::{Job, Jobs};
+use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::{GSSimBotMind, gv, v3};
 use crate::brain_think::{flag, happened, stage};
 use crate::brain_walk::event as way;

@@ -5,8 +5,8 @@
 //! its own streams, so the answers are the three calls' to the bit. A bot that got to its target or
 //! lost it to a death is only sensed: the script's `_on_engaged` and `_target_down` come first.
 
-use crate::bots::{GSSimBotSenses, Packed};
 use crate::bot_jobs::Jobs;
+use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::GSSimBotMind;
 use crate::brain_think::{Asked, ROW_LEN, flag};
 use crate::think_mt::perceive_rows;

@@ -17,12 +17,12 @@ mod body_sight;
 mod bot_drops;
 #[cfg(feature = "brain")]
 mod bot_finish;
+#[cfg(feature = "brain")]
+mod bot_jobs;
 #[cfg(feature = "bots")]
 mod bot_mlp;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_recoil;
-#[cfg(feature = "brain")]
-mod bot_jobs;
 mod bot_rows;
 #[cfg(feature = "coast")]
 mod bot_schedule;
