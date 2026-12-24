@@ -8,6 +8,7 @@ use godot::prelude::*;
 use gs_sim_motor::state::{
     CONSTS_LEN, ROW_BODY, ROW_CONSTS, ROW_CROUCH, ROW_EVENTS, ROW_FILL, ROW_REUSE, ROW_SCRIPT_OK,
 };
+use std::cell::Cell;
 use std::collections::HashMap;
 
 use crate::motor_state::GSSimMotorState;
@@ -213,7 +214,37 @@ pub struct GSSimRosterTick {
     pub(crate) rows: Vec<Option<Enrolled>>,
     pub(crate) tuns: Vec<(InstanceId, Tun)>,
     surfaces: Vec<(InstanceId, Surface)>,
+    /// What a row is being asked, and how often a pass stopped at each question ([`WHYS`] in order).
+    asked: Cell<Why>,
+    #[init(val = [0; WHYS.len()])]
+    refused: [i64; WHYS.len()],
 }
+
+/// The question a row's tick start is at, in the order they are asked.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Why {
+    #[default]
+    Script,
+    Room,
+    Objects,
+    Push,
+    Limits,
+    Unsynced,
+    Extras,
+    Tunables,
+    Mode,
+    Moved,
+    Rest,
+    Idle,
+    Refill,
+    Body,
+}
+
+/// [`Why`]'s names for a report, in order.
+const WHYS: [&str; 14] = [
+    "script", "room", "objects", "push", "limits", "unsynced", "extras", "tunables", "mode",
+    "moved", "rest", "idle", "refill", "body",
+];
 
 #[godot_api]
 impl GSSimRosterTick {
@@ -233,6 +264,7 @@ impl GSSimRosterTick {
         self.state_script = Some(state_script.instance_id());
         self.ready = ready;
         self.plain.clear();
+        self.refused = [0; WHYS.len()];
         self.rows.clear();
     }
 
@@ -260,6 +292,17 @@ impl GSSimRosterTick {
         let from = usize::try_from(from).unwrap_or(0);
         self.begin(&mut roster, &mut batch, native.instance_id(), from, flags)
             .unwrap_or(Vector2i::new(from as i32, 0))
+    }
+
+    /// How often a pass of [method begin_rows] left a row to the script since the last [method setup], by what refused it.
+    #[func]
+    fn refusals(&self) -> VarDictionary {
+        crate::calls::hit("GSSimRosterTick.refusals");
+        let mut out = VarDictionary::new();
+        for (name, &n) in WHYS.iter().zip(&self.refused) {
+            out.set(*name, n);
+        }
+        out
     }
 
     /// Ends the motor and controller ticks of [param roster]'s rows [param from] up to [param to], whose answers
@@ -338,7 +381,9 @@ impl GSSimRosterTick {
             let Ok(mut c) = cv.try_to::<Gd<Object>>() else {
                 break;
             };
+            self.asked.set(Why::Script);
             if !self.plain_controller(&c) {
+                self.refuse();
                 break;
             }
             let remote = delta != 0.0
@@ -351,12 +396,17 @@ impl GSSimRosterTick {
                 continue;
             }
             if row >= room {
+                self.asked.set(Why::Room);
+                self.refuse();
                 break;
             }
             let Some(mut s) = self.start(i, &c, native, flags) else {
+                self.refuse();
                 break;
             };
             let Some(waits) = self.open_body(&mut s, &meta, row, flags) else {
+                self.asked.set(Why::Body);
+                self.refuse();
                 break;
             };
             self.write_start(&mut c, &mut s, flags, waits);
@@ -415,6 +465,11 @@ impl GSSimRosterTick {
             add(batch, &self.k.opened, opened);
         }
         Some(Vector2i::new(i as i32, begun as i32))
+    }
+
+    /// Counts the row being asked against the question it stopped at.
+    fn refuse(&mut self) {
+        self.refused[self.asked.get() as usize] += 1;
     }
 
     /// Whether `c`'s script leaves the tick hooks alone; the script side is asked once a script.
@@ -511,13 +566,16 @@ impl GSSimRosterTick {
 
     /// Row `i`'s tick start when it is a steady one (`batch_steady`'s conditions); reads only.
     fn start(&mut self, i: usize, c: &Gd<Object>, native: InstanceId, flags: i64) -> Option<Start> {
+        self.asked.set(Why::Objects);
         if !self.enrol(i, c) {
             return None;
         }
         let k = &self.k;
+        self.asked.set(Why::Push);
         if field::<Vector3>(c, &k._external_velocity)? != Vector3::ZERO {
             return None;
         }
+        self.asked.set(Why::Limits);
         let command = c.get(&k.current_command);
         let cmd: Gd<Object> = command.try_to().ok()?;
         let tunables: Gd<Object> = field(c, &k.tunables)?;
@@ -531,6 +589,7 @@ impl GSSimRosterTick {
         let r = self.rows[i].as_ref()?;
         let (m, s) = (&r.motor, &r.state);
         let slot: i64 = field(m, &k.batch_slot)?;
+        self.asked.set(Why::Unsynced);
         if slot < 0
             || field::<bool>(s, &k.batch_dirty)?
             || !field::<bool>(m, &k._effects_clean)?
@@ -540,7 +599,11 @@ impl GSSimRosterTick {
             || !is(&m.get(&k._fill_for), t_id)
             || !is(&m.get(&k.tunables), t_id)
             || !is(&m.get(&k.body), body.instance_id())
-            || field::<bool>(m, &k.batch_slot_tun_custom)?
+        {
+            return None;
+        }
+        self.asked.set(Why::Extras);
+        if field::<bool>(m, &k.batch_slot_tun_custom)?
             || !m.get(&k.surfaces).is_nil()
             || !field::<bool>(m, &k.perf_caches)?
             || !field::<bool>(m, &k._consts_native)?
@@ -548,6 +611,7 @@ impl GSSimRosterTick {
         {
             return None;
         }
+        self.asked.set(Why::Tunables);
         let scale: f64 = field(m, &k.max_speed_scale)?;
         if field::<i64>(m, &k.batch_slot_tun_rev)? != t.revision
             || field::<i64>(m, &k._fill_rev)? != t.revision
@@ -564,6 +628,7 @@ impl GSSimRosterTick {
         if cols.len() != COLS {
             return None;
         }
+        self.asked.set(Why::Mode);
         let mode = cols[MODE] as i64;
         let grounded = mode == GROUND;
         if (!grounded && mode != AIR)
@@ -584,6 +649,7 @@ impl GSSimRosterTick {
         } else {
             buttons & !BUTTON_SPRINT
         };
+        self.asked.set(Why::Moved);
         let position = vec3(cols, 0);
         let velocity = vec3(cols, 3);
         if position != field::<Vector3>(m, &k.batch_slot_position)?
@@ -591,12 +657,15 @@ impl GSSimRosterTick {
         {
             return None;
         }
+        self.asked.set(Why::Rest);
         let rest = grounded && field::<bool>(m, &k._rest_valid)?;
         let mut bits = ROW_CONSTS | ROW_CROUCH | ROW_FILL;
         if rest {
-            if !field::<bool>(m, &k._rest_native)?
-                || (buttons == 0 && wish == Vector2::ZERO && field::<bool>(m, &k.idle_fast_path)?)
-            {
+            if !field::<bool>(m, &k._rest_native)? {
+                return None;
+            }
+            if buttons == 0 && wish == Vector2::ZERO && field::<bool>(m, &k.idle_fast_path)? {
+                self.asked.set(Why::Idle);
                 return None;
             }
             if field::<StringName>(s, &k.surface)? == field::<StringName>(m, &k._rest_surface)?
@@ -611,6 +680,7 @@ impl GSSimRosterTick {
         if flags & FLAG_EVENTS != 0 {
             bits |= ROW_EVENTS;
         }
+        self.asked.set(Why::Refill);
         let pitch: f64 = field(&cmd, &k.pitch)?;
         let (refill, reconsts) = self.refill(i, &tunables, filled, scale, clean)?;
         let k = &self.k;
