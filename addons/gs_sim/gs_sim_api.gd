@@ -65,5 +65,6 @@ extends RefCounted
 # 58: GSSimViewArms.reach_pass, reach_release.
 # 59: GSSimNpcAiRing.
 # 60: GSSimBotMind.row_marks, set_walkable.
-const LEVEL := 60
+# 61: GSSimZombieLegs.
+const LEVEL := 61
 const OLDEST := 1

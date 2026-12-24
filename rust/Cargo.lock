@@ -565,6 +565,7 @@ dependencies = [
 name = "gs-sim-zombie"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-figure",
  "gs-sim-math",
 ]
 

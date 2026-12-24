@@ -582,6 +582,8 @@ mod worn_trail;
 mod zombie;
 #[cfg(feature = "zombie")]
 mod zombie_body;
+#[cfg(all(feature = "zombie", feature = "figure"))]
+mod zombie_legs;
 #[cfg(feature = "zones")]
 mod zones;
 

@@ -86,6 +86,7 @@ const MODULES := {
 	&"figure_overlay": &"GSSimFigureOverlay",
 	&"figure_mind": &"GSSimFigureMind",
 	&"air_pose": &"GSSimAirPose",
+	&"zombie_legs": &"GSSimZombieLegs",
 	&"figure_ticks": &"GSSimFigureTicks",
 	&"net_bits": &"GSSimNetBits",
 	&"input_read": &"GSSimInputRead",

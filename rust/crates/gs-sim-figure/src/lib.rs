@@ -32,6 +32,7 @@ mod carry;
 pub mod carry_state;
 pub mod ease;
 pub mod floor_plan;
+pub mod foot_plant;
 pub mod mind;
 pub mod overlay;
 pub mod secondary;
@@ -128,7 +129,7 @@ fn finite(v: Vec3) -> bool {
 }
 
 /// `Vector2(x, y)` from two script floats, then its length (both in `f32`).
-fn flat_length(x: f64, y: f64) -> f32 {
+pub fn flat_length(x: f64, y: f64) -> f32 {
     let (x, y) = (x as f32, y as f32);
     (x * x + y * y).sqrt()
 }
@@ -155,7 +156,7 @@ pub fn move_toward(from: Vec3, to: Vec3, delta: f32) -> Vec3 {
 }
 
 /// `smoothstep(from, to, x)` in `f64`.
-fn smoothstep(from: f64, to: f64, x: f64) -> f64 {
+pub fn smoothstep(from: f64, to: f64, x: f64) -> f64 {
     let s = ((x - from) / (to - from)).clamp(0.0, 1.0);
     s * s * (3.0 - 2.0 * s)
 }
