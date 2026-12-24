@@ -3,7 +3,7 @@
 //! what the script holds on each body (`_occluded`, `_occlusion_next_msec`) and the order it asks in.
 
 use gs_sim_math::Vec3;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// `FcPlayer._OCCLUSION_LIFTS`: chest, head and knee above the feet.
 pub const LIFTS: [f32; 3] = [1.0, 1.7, 0.4];
@@ -16,9 +16,17 @@ const SWEEP_EVERY: u32 = 1024;
 pub struct Occlusion {
     slots: HashMap<i64, (i64, bool)>,
     asked: u32,
+    /// Bodies no wall hides (a team-mate seen through walls).
+    shown: HashSet<i64>,
 }
 
 impl Occlusion {
+    /// From now on the bodies `ids`, and only those, are never hidden.
+    pub fn set_always_shown(&mut self, ids: &[i64]) {
+        self.shown.clear();
+        self.shown.extend(ids);
+    }
+
     /// Whether body `id`, standing at `feet`, is hidden at `now` (msec). An answer holds for `recheck` msec. `clear`
     /// casts one ray from the eye to a point and says whether it meets nothing: one clear ray and the body shows.
     /// `None` for a body no ray can be asked about (no world mask, outside the tree): never hidden.
@@ -30,6 +38,9 @@ impl Occlusion {
         feet: Vec3,
         clear: Option<F>,
     ) -> bool {
+        if self.shown.contains(&id) {
+            return false;
+        }
         if let Some(&(next, hidden)) = self.slots.get(&id)
             && now < next
         {
@@ -116,6 +127,17 @@ mod tests {
         assert!(!o.hidden(1, 0, 100, FEET, None::<fn(Vec3) -> bool>));
         assert!(!o.hidden(1, 99, 100, FEET, Some(|_: Vec3| false)));
         assert!(o.hidden(1, 100, 100, FEET, Some(|_: Vec3| false)));
+    }
+
+    #[test]
+    fn an_always_shown_body_is_never_hidden_until_the_list_drops_it() {
+        let mut o = Occlusion::default();
+        assert!(o.hidden(1, 0, 100, FEET, Some(|_: Vec3| false)));
+        o.set_always_shown(&[1]);
+        assert!(!o.hidden(1, 1, 100, FEET, Some(|_: Vec3| false)));
+        assert!(o.hidden(2, 1, 100, FEET, Some(|_: Vec3| false)));
+        o.set_always_shown(&[]);
+        assert!(o.hidden(1, 2, 100, FEET, Some(|_: Vec3| false)));
     }
 
     #[test]

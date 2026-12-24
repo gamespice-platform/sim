@@ -54,6 +54,13 @@ impl TagLook {
     }
 }
 
+impl TagLook {
+    /// [`TagLook::opacity`], never fainter than `floor` (a team-mate's tag drawn through walls; 0 is no floor).
+    pub fn opacity_floored(&self, distance: f64, floor: f64) -> f64 {
+        self.opacity(distance).max(floor)
+    }
+}
+
 /// What a watched tag asks for this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Verdict {
@@ -87,6 +94,13 @@ mod tests {
         fade_start: 25.0,
         fade_end: 60.0,
     };
+
+    #[test]
+    fn a_floored_tag_never_fades_past_its_floor() {
+        assert_eq!(LOOK.opacity_floored(10.0, 0.6), 1.0);
+        assert_eq!(LOOK.opacity_floored(500.0, 0.6), 0.6);
+        assert_eq!(LOOK.opacity_floored(500.0, 0.0), 0.0);
+    }
 
     #[test]
     fn scale_holds_the_screen_size_within_its_limits() {

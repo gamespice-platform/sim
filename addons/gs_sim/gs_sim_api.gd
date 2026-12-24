@@ -45,5 +45,6 @@ extends RefCounted
 #   GSSimFigureSteps.limits_body, lower_told.
 # 39: GSSimRosterTurn.run.
 # 40: GSSimFrameTree, GSSimRoundView, GSSimKnifeView.
-const LEVEL := 40
+# 41: GSSimRemoteRender.keep_tag; GSSimPresentLod.set_always_shown.
+const LEVEL := 41
 const OLDEST := 1

@@ -50,6 +50,8 @@ struct TagWatch {
     lift: f32,
     opacity: f64,
     drawn: bool,
+    /// The faintest its distance fade takes it ([method GSSimRemoteRender.keep_tag]).
+    floor: f64,
 }
 
 fn xyz(v: Vector3) -> [f32; 3] {
@@ -69,7 +71,7 @@ impl TagWatch {
         let verdict = judge(
             self.drawn,
             self.opacity,
-            look.opacity(distance(xyz(eye), xyz(here))),
+            look.opacity_floored(distance(xyz(eye), xyz(here)), self.floor),
         );
         Some((at, look.scale(distance(xyz(eye), xyz(at))), verdict))
     }
@@ -430,8 +432,19 @@ impl GSSimRemoteRender {
                 lift: lift as f32,
                 opacity,
                 drawn,
+                floor: 0.0,
             },
         );
+    }
+
+    /// Keeps the watched tag of the body with instance [param id] no fainter than [param floor] (0 to 1) at any distance.
+    /// Told after each [method watch_tag]; a body without a watched tag is left alone.
+    #[func]
+    fn keep_tag(&mut self, id: i64, floor: f64) {
+        crate::calls::hit("GSSimRemoteRender.keep_tag");
+        if let Some(w) = self.watches.get_mut(&id) {
+            w.floor = floor;
+        }
     }
 
     /// Takes the tag of the body with instance [param id] back.
