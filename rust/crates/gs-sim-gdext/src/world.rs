@@ -90,6 +90,8 @@ pub struct GSSimWorld {
     pub(crate) objectives: Option<Gd<crate::objective::GSSimObjectives>>,
     #[cfg(feature = "objective")]
     pub(crate) participants: Vec<crate::world_objectives::Participant>,
+    #[cfg(feature = "objective")]
+    pub(crate) flags: crate::world_flags::Flags,
 }
 
 #[godot_api]
@@ -114,6 +116,8 @@ impl IRefCounted for GSSimWorld {
             objectives: None,
             #[cfg(feature = "objective")]
             participants: Vec::new(),
+            #[cfg(feature = "objective")]
+            flags: Default::default(),
         }
     }
 }

@@ -135,6 +135,7 @@ const MODULES := {
 	&"roster_bots": &"GSSimRosterBots",
 	&"roster_reads": &"GSSimRosterReads",
 	&"spawn_sight": &"GSSimSpawnSight",
+	&"flag_flight": &"GSSimFlagFlight",
 	&"roster_setup": &"GSSimRosterSetup",
 	&"net_pull_roster": &"GSSimNetPullRoster",
 	&"npc_steer": &"GSSimNpcSteer",

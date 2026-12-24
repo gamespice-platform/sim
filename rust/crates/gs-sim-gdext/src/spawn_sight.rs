@@ -11,16 +11,16 @@ use std::collections::HashMap;
 const SLACK: f64 = 0.05;
 
 /// `GSMapGlassSight.shot_mask`: a ray from inside the cell meets the glass, one from outside passes it.
-struct Cell {
-    glass_mask: u32,
-    world_mask: u32,
-    centre: Vector3,
-    radius: f64,
-    blocks: bool,
+pub(crate) struct Cell {
+    pub(crate) glass_mask: u32,
+    pub(crate) world_mask: u32,
+    pub(crate) centre: Vector3,
+    pub(crate) radius: f64,
+    pub(crate) blocks: bool,
 }
 
 impl Cell {
-    fn mask(&self, from: Vector3, mask: u32) -> u32 {
+    pub(crate) fn mask(&self, from: Vector3, mask: u32) -> u32 {
         if self.blocks && f64::from(from.distance_to(self.centre)) < self.radius {
             mask | self.glass_mask
         } else {

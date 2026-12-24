@@ -78,5 +78,6 @@ extends RefCounted
 # 70: GSSimRosterBots.set_surf.
 # 71: GSSimRagdollPose.cones, brake_cones, reaches, hold_reach.
 # 72: GSSimPackPose.
-const LEVEL := 72
+# 73: GSSimWorld.set_flags, step_flags; GSSimFlagFlight.
+const LEVEL := 73
 const OLDEST := 1

@@ -147,6 +147,8 @@ mod figure_steps;
 mod figure_ticks;
 #[cfg(feature = "figure")]
 mod finger_ease;
+#[cfg(all(feature = "spawn", feature = "objective"))]
+mod flag_flight;
 #[cfg(feature = "present")]
 mod flag_view;
 #[cfg(feature = "present")]
@@ -568,6 +570,8 @@ mod world;
 mod world_access;
 #[cfg(feature = "world_hold")]
 mod world_awake;
+#[cfg(all(feature = "world", feature = "objective"))]
+mod world_flags;
 #[cfg(feature = "world")]
 mod world_flat;
 #[cfg(feature = "world")]

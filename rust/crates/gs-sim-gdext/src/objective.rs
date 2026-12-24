@@ -68,7 +68,7 @@ fn texts(from: &Gd<Object>, name: &str, wrong: &mut Vec<String>) -> Vec<String> 
 }
 
 /// One `GSObjectiveDef`; the ids it names are resolved against `ids`.
-fn definition(from: &Gd<Object>, ids: &[String], wrong: &mut Vec<String>) -> Def {
+pub(crate) fn definition(from: &Gd<Object>, ids: &[String], wrong: &mut Vec<String>) -> Def {
     let w = wrong;
     let mut d = Def::default();
     let place = |id: &str| ids.iter().position(|n| n == id);
