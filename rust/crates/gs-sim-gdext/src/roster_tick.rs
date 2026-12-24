@@ -73,6 +73,8 @@ names! {
     idle_fast_path, reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
     _ground_node, batch_body, batch_states, batch_crouch, batch_fill, batch_tun_custom, batch_clocks, _crouch_pending,
     _body_waits, view_turn, ticks_simulated, settled_ground_ticks, reused_ground_ticks,
+    depenetrated_ticks, embedded_ticks, lifted_ticks, stuck_ticks, duplicate_plane_ticks, crease_leg_ticks, split_leg_ticks,
+    slides, wall_runs,
     // A body.
     native_batch_open, native_batch, native_batch_done, begin_tick, end_tick,
 }

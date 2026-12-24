@@ -2,7 +2,7 @@
 //! into its state, its motor's and controller's bookkeeping, the scene nodes and the event rows.
 
 use crate::roster_tick::{
-    AIR, COLS, GROUND, GSSimRosterTick, MODE, YAW, add, field, is, packed, put, vec3,
+    AIR, COLS, GROUND, GSSimRosterTick, MODE, Names, YAW, add, field, is, packed, put, vec3,
 };
 use godot::builtin::AnyArray;
 use godot::classes::Node3D;
@@ -13,6 +13,9 @@ const OUT: usize = 45;
 /// `GSFpsTickEvents`' row, and the side bit of a simulated tick.
 const EVENT_IN: usize = 18;
 const SIDE_SIMULATED: i32 = 4;
+/// The counters of a row's answer, from its first value on (`_native_tick_flags`, `_native_full_counters`).
+const COUNTS_TICK: usize = 13;
+const COUNTS_FULL: usize = 40;
 /// Bits of a row's answer (`batch_apply_cols`).
 const OUT_REUSED: i64 = 2;
 const OUT_SURFACE: i64 = 4;
@@ -36,6 +39,39 @@ pub(crate) struct Ends {
     out: PackedFloat64Array,
     out_from: i64,
     out_to: i64,
+}
+
+/// Adds each of `by` to the counter of the same place in `names`.
+fn count(m: &mut Gd<Object>, names: &[&StringName], by: &[f64]) {
+    for (name, by) in names.iter().zip(by) {
+        if *by as i64 != 0 {
+            add(m, name, *by as i64);
+        }
+    }
+}
+
+impl Names {
+    fn tick_counts(&self) -> [&StringName; 7] {
+        [
+            &self.depenetrated_ticks,
+            &self.embedded_ticks,
+            &self.lifted_ticks,
+            &self.stuck_ticks,
+            &self.duplicate_plane_ticks,
+            &self.crease_leg_ticks,
+            &self.split_leg_ticks,
+        ]
+    }
+
+    fn full_counts(&self) -> [&StringName; 5] {
+        [
+            &self.slides,
+            &self.launches,
+            &self.dashes,
+            &self.wall_runs,
+            &self.wall_jumps,
+        ]
+    }
 }
 
 impl Ends {
@@ -191,7 +227,7 @@ impl GSSimRosterTick {
         nodes: &mut Vec<(Gd<Node3D>, Vector3)>,
     ) -> Option<[f64; 4]> {
         let flags = out[12] as i64;
-        if flags & OUT_EVENTS == 0 || flags & (OUT_COUNTED | OUT_BAD) != 0 {
+        if flags & OUT_EVENTS == 0 || flags & OUT_BAD != 0 {
             return None;
         }
         let new: PackedFloat64Array = cols.try_to().ok()?;
@@ -247,6 +283,10 @@ impl GSSimRosterTick {
             put(s, &k._f, own);
         }
         put(m, &k.view_turn, out[39]);
+        if flags & OUT_COUNTED != 0 {
+            count(m, &k.tick_counts(), &out[COUNTS_TICK..]);
+            count(m, &k.full_counts(), &out[COUNTS_FULL..]);
+        }
         if flags & OUT_SURFACE != 0 {
             put(s, &k.surface, surface.clone());
         }
