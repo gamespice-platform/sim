@@ -15,6 +15,7 @@ use crate::think_mt::perceive_rows;
 use godot::prelude::*;
 use gs_sim_brain::fight::Standoff;
 use gs_sim_brain::memory::{Memory, event};
+use gs_sim_brain::recall::did;
 use gs_sim_math::Vec3 as V3;
 use std::sync::Arc;
 
@@ -40,6 +41,19 @@ const PAIR_SIGHT: i64 = 4;
 const TRICKS: usize = 6;
 /// The throw button: the script empties the hand.
 const THROW: i64 = 32;
+
+/// The sense events that change nothing but the memory, which `row_settle` hands over whole: a hit
+/// taken, a target seen or lost (and what the bot makes of the loss), a sound heard.
+const REMEMBERED: u32 = event::HURT
+    | event::LOST
+    | event::PEEK
+    | event::CHASE
+    | event::GRENADE
+    | event::SEEN
+    | event::HEARD
+    | event::CHASE_SOUND;
+/// What a recall did, likewise; the thrown grenade is the script's.
+const RECALLED: i64 = ((did::SEARCHED | did::HEARD_OUT | did::LEGS) as i64) << happened::DID;
 
 /// `think_act`'s `what` for a calm think (`brain_think::calm`).
 mod calm {
@@ -236,11 +250,11 @@ impl Resident {
     /// Whether the script has no part in the think just answered.
     fn is_plain(&self) -> bool {
         let (sensed, a) = self.answer[1..].split_at(SENSED);
-        let quiet = happened::BUSY | happened::LOOKED | way::ROUTE;
+        let quiet = happened::BUSY | happened::LOOKED | way::ROUTE | RECALLED;
         self.keep
             && self.answer[0] == 2.0
             && a[0] == stage::DONE
-            && sensed[1] as i64 & !i64::from(event::SEEN) == 0
+            && sensed[1] as i64 & !i64::from(REMEMBERED) == 0
             && a[12] as i64 & !quiet == 0
             && a[5] as i64 & THROW == 0
             && a[13] == 0.0
@@ -656,5 +670,40 @@ impl GSSimBotMind {
                 wish.target as f64,
             ][..],
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answered(sense: u32, act: i64) -> bool {
+        let mut kept = Resident {
+            keep: true,
+            ..Resident::default()
+        };
+        kept.answer[0] = 2.0;
+        kept.answer[2] = f64::from(sense);
+        kept.answer[1 + SENSED] = stage::DONE;
+        kept.answer[1 + SENSED + 12] = act as f64;
+        kept.is_plain()
+    }
+
+    #[test]
+    fn what_only_the_memory_knows_is_plain() {
+        let heard = event::SEEN | event::HEARD | event::CHASE_SOUND;
+        assert!(answered(heard, happened::BUSY));
+        assert!(answered(event::HURT | heard, happened::BUSY));
+        assert!(answered(event::LOST | event::PEEK | event::GRENADE, 0));
+        assert!(answered(0, RECALLED | happened::BUSY));
+    }
+
+    #[test]
+    fn what_the_script_mirrors_itself_is_told() {
+        for sense in [event::REACT, event::ENGAGED, event::DOWN, event::HESITATE] {
+            assert!(!answered(event::SEEN | sense, 0));
+        }
+        assert!(!answered(0, happened::FIRST_SHOT));
+        assert!(!answered(0, i64::from(did::THROW) << happened::DID));
     }
 }
