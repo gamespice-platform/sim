@@ -2,6 +2,8 @@
 
 use godot::prelude::*;
 
+#[cfg(feature = "figure")]
+mod air_pose;
 #[cfg(feature = "arms")]
 mod any_dict;
 mod arms;

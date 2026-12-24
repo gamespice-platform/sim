@@ -57,6 +57,7 @@ pub enum Clip {
     Slide,
     ZombieIdle,
     ZombieWalk,
+    AirTuck,
     /// The full-body action's clip.
     Action = -1,
     /// The rig's own propped clip.
@@ -140,6 +141,9 @@ pub struct Flags {
     pub has_zombie_idle: bool,
     pub has_zombie_walk: bool,
     pub has_sprint: bool,
+    /// The script leaves the clips of a body off the floor to this side ([`Mind::air_clip`]), and has the tucked one.
+    pub air: bool,
+    pub has_air_tuck: bool,
     /// The rig names its own propped and crawl clips.
     pub own_propped: bool,
     pub own_crawl: bool,
@@ -159,6 +163,8 @@ pub struct Motion {
     pub sliding: bool,
     pub crouch: Option<f64>,
     pub wall_running: bool,
+    /// The game sent the wall it runs on, and that is an empty plane: it found none.
+    pub no_wall: bool,
     pub has_sprinting: bool,
     pub velocity: Vec3,
 }
@@ -176,6 +182,7 @@ impl Default for Motion {
             sliding: false,
             crouch: None,
             wall_running: false,
+            no_wall: false,
             has_sprinting: false,
             velocity: Vec3::new(0.0, 0.0, 0.0),
         }
@@ -339,6 +346,9 @@ impl Mind {
         if f.anim {
             self.head_legs(&now.at, m.velocity, delta);
             (out.clip, out.rate) = self.clip_for(m, speed);
+            if self.flags.air {
+                (out.clip, out.rate) = self.air_clip(m, out.clip, out.rate);
+            }
         }
         out
     }
@@ -548,6 +558,29 @@ impl Mind {
         }
     }
 
+    /// The clip and rate of a body off the floor, from what [`Self::clip_for`] chose: a wall run whose game found no
+    /// wall falls, and a crouched body tucks (`GSHumanoidFigure._tuck_in_air`).
+    fn air_clip(&self, m: &Motion, clip: Clip, rate: f64) -> (Clip, f64) {
+        let mut chosen = (clip, rate);
+        let stride = matches!(
+            clip,
+            Clip::Walk | Clip::WalkGun | Clip::Run | Clip::RunGun | Clip::CrouchWalk | Clip::Sprint
+        );
+        if stride && m.wall_running && m.no_wall {
+            chosen = match self.state {
+                State::Jump => (Clip::Jump, 1.0),
+                State::Fall => (Clip::Fall, 1.0),
+                State::Land => (Clip::Land, 1.4),
+                _ => chosen,
+            };
+        }
+        if m.crouched && matches!(chosen.0, Clip::Jump | Clip::Fall | Clip::Land) {
+            let tuck = self.flags.has_air_tuck;
+            return (if tuck { Clip::AirTuck } else { Clip::Crouch }, 1.0);
+        }
+        chosen
+    }
+
     /// The clip for the state and its rate (`_clip_for`).
     fn clip_for(&mut self, m: &Motion, speed: f64) -> (Clip, f64) {
         let f = self.flags;
@@ -704,6 +737,68 @@ mod tests {
         ] {
             let out = mind.step(&m, &now(speed), clear);
             assert_eq!((mind.state, out.clip), (state, clip), "at {speed}");
+        }
+    }
+
+    #[test]
+    fn a_body_off_the_floor_tucks_and_never_strides_on_nothing() {
+        let play = |vertical: f64, crouched: bool, wall: Option<bool>, air: bool, tuck: bool| {
+            let mut mind = drawn();
+            mind.flags.air = air;
+            mind.flags.has_air_tuck = tuck;
+            let m = Motion {
+                on_floor: false,
+                vertical,
+                crouched,
+                wall_running: wall.is_some(),
+                no_wall: wall == Some(false),
+                ..Motion::default()
+            };
+            let mut out = Out::default();
+            for _ in 0..12 {
+                out = mind.step(&m, &now(5.0), clear);
+            }
+            (out.clip, out.rate)
+        };
+        assert_eq!(play(4.0, false, None, true, true), (Clip::Jump, 1.0));
+        assert_eq!(play(-4.0, true, None, true, true), (Clip::AirTuck, 1.0));
+        assert_eq!(play(-4.0, true, None, true, false), (Clip::Crouch, 1.0));
+        assert_eq!(play(-4.0, true, None, false, true), (Clip::Fall, 1.0));
+        assert_eq!(
+            play(-4.0, false, Some(false), true, true),
+            (Clip::Fall, 1.0)
+        );
+        assert_eq!(play(4.0, false, Some(false), true, true), (Clip::Jump, 1.0));
+        assert_eq!(
+            play(-4.0, true, Some(false), true, true),
+            (Clip::AirTuck, 1.0)
+        );
+        assert_eq!(play(-4.0, true, Some(true), true, true), (Clip::Run, 1.0));
+        assert_eq!(
+            play(-4.0, false, Some(false), false, true),
+            (Clip::Run, 1.0)
+        );
+    }
+
+    #[test]
+    fn a_landing_with_no_wall_or_crouched_is_not_a_stride() {
+        for (crouched, no_wall, clip) in [
+            (false, true, (Clip::Land, 1.4)),
+            (true, true, (Clip::AirTuck, 1.0)),
+            (false, false, (Clip::Run, 1.0)),
+        ] {
+            let mut mind = drawn();
+            mind.flags.air = true;
+            mind.flags.has_air_tuck = true;
+            mind.state = State::Land;
+            let m = Motion {
+                wall_running: true,
+                crouched,
+                no_wall,
+                ..Motion::default()
+            };
+            let was = mind.clip_for(&m, 5.0);
+            assert_eq!(mind.air_clip(&m, was.0, was.1), clip);
         }
     }
 

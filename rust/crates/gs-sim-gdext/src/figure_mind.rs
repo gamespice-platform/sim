@@ -29,6 +29,7 @@ struct Keys {
     sliding: Variant,
     crouch: Variant,
     wall_running: Variant,
+    wall: Variant,
     sprinting: Variant,
     velocity: Variant,
 }
@@ -47,6 +48,7 @@ impl Default for Keys {
             sliding: key("sliding"),
             crouch: key("crouch"),
             wall_running: key("wall_running"),
+            wall: key("wall"),
             sprinting: key("sprinting"),
             velocity: key("velocity"),
         }
@@ -72,6 +74,10 @@ impl Keys {
             sliding: on(&self.sliding, false),
             crouch: num(&self.crouch),
             wall_running: on(&self.wall_running, false),
+            no_wall: d
+                .get(&self.wall)
+                .and_then(|v| v.try_to::<Plane>().ok())
+                .is_some_and(|p| p.normal == Vector3::ZERO),
             has_sprinting: d.contains_key(&self.sprinting),
             velocity: Vec3::new(velocity.x, velocity.y, velocity.z),
         }
@@ -104,8 +110,9 @@ impl IRefCounted for GSSimFigureMind {
 
 #[godot_api]
 impl GSSimFigureMind {
+    /// 2: [method flags]' bits 17 and 18, the clips of a body off the floor chosen here, and clip 21 (the air tuck).
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
 
     /// The figure's numbers, in order: height, sprint speed, run clip's top speed, wall reach, floor
     /// mask, then `GSAnimationLocomotion`'s run, run exit, move and move exit speeds, air grace, jump
@@ -181,6 +188,8 @@ impl GSSimFigureMind {
             has_zombie_idle: on(14),
             has_zombie_walk: on(15),
             has_sprint: on(16),
+            air: on(17),
+            has_air_tuck: on(18),
             own_propped: false,
             own_crawl: false,
         };

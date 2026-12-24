@@ -6,6 +6,15 @@ extends RefCounted
 
 ## `flags`' bit for a downed body, the only one whose clips are read.
 const DOWNED := 1
+## `flags`' bits for an animation player, for the air clips chosen natively, and for a rig with the tucked one.
+const ANIM := 1 << 11
+const AIR := 1 << 17
+const HAS_AIR_TUCK := 1 << 18
+## Clip numbers.
+const RUN := 4
+const CROUCH := 6
+const FALL := 9
+const AIR_TUCK := 21
 const DELTA := 1.0 / 60.0
 const SPEED := 2.2
 const FRAMES := 90
@@ -25,6 +34,37 @@ static func run(check: Callable) -> void:
 	check.call(typed[4] == untyped[4], "flags: typed downed clips decide what untyped ones do")
 	check.call(untyped[0] == untyped[1], "step and mind decide the same")
 	check.call(untyped[0] != untyped[3], "the motion is read: an empty one decides something else")
+	if ClassDB.class_get_integer_constant(&"GSSimFigureMind", &"API") >= 2:
+		_air(check)
+
+
+## The clips of a body off the floor, against GameSpice Player Char's `GSHumanoidFigure._tuck_in_air`.
+static func _air(check: Callable) -> void:
+	var all := AIR | HAS_AIR_TUCK
+	var tuck := {"on_floor": false, "vertical": -4.0, "crouched": true}
+	check.call(_clip(all, tuck) == [AIR_TUCK, 1.0], "air: a crouched body off the floor tucks")
+	check.call(_clip(AIR, tuck) == [CROUCH, 1.0], "air: without the tucked clip it crouches")
+	check.call(_clip(HAS_AIR_TUCK, tuck) == [FALL, 1.0], "air: a figure that does not ask keeps the falling clip")
+	check.call(_clip(all, {"on_floor": false, "vertical": -4.0}) == [FALL, 1.0], "air: an upright one falls")
+	var wall := {"on_floor": false, "vertical": -1.0, "wall_running": true}
+	check.call(_clip(all, wall)[0] == RUN, "air: a wall run that names no wall runs")
+	wall["wall"] = Plane(Vector3.LEFT, -0.4)
+	check.call(_clip(all, wall)[0] == RUN, "air: beside a wall it runs")
+	wall["wall"] = Plane()
+	check.call(_clip(all, wall) == [FALL, 1.0], "air: a wall run that found no wall falls")
+	check.call(_clip(0, wall)[0] == RUN, "air: a figure that does not ask still runs")
+	wall["crouched"] = true
+	check.call(_clip(all, wall) == [AIR_TUCK, 1.0], "air: and tucks when crouched")
+
+
+## The clip and rate after half a second of [param motion] with [param air] among the switches.
+static func _clip(air: int, motion: Dictionary) -> Array:
+	var mind: Object = ClassDB.instantiate(&"GSSimFigureMind")
+	mind.call(&"flags", 0, ANIM | air, {})
+	var out := PackedFloat64Array()
+	for i in 30:
+		out = mind.call(&"step", motion, Transform3D.IDENTITY, DELTA, SPEED, 0)
+	return [int(out[9]), out[10]]
 
 
 ## Every value [method GSSimFigureMind.step], `mind` and `mind_carry` return over the frames, then

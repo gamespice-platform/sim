@@ -26,6 +26,7 @@ pub trait Pose {
     fn set_pos(&mut self, bone: i32, v: Vec3);
 }
 
+pub mod air_pose;
 mod body;
 mod carry;
 pub mod carry_state;
