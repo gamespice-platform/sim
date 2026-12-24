@@ -3,6 +3,7 @@
 //!
 //! The arithmetic is gs-sim-vehicle's. A script that overrides a step keeps its vehicle on the GDScript path, and what
 //! a hit or a landing breaks stays script: it is handed back.
+//! `GSSimVehicleCraft`: the tracked, bike, boat and jet chassis' arithmetic and ray loops, and turret traverse.
 
 use godot::builtin::AnyArray;
 use godot::classes::{
@@ -12,7 +13,7 @@ use godot::classes::{
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 use gs_sim_vehicle::{
-    Command, Contact, Handling, Hover, Motion, Rolling, Rub, Wheel, felt, right_of, up_of,
+    Command, Contact, Handling, Hover, Motion, Rolling, Rub, Wheel, craft, felt, right_of, up_of,
 };
 
 /// Numbers per vehicle in [method GSSimVehicles.drive]'s inputs: throttle, steer, brake, handbrake, steering, then a
@@ -593,5 +594,143 @@ impl GSSimVehicleBreakage {
             1 => Some((i, Wheel::Popped, 1.0)),
             _ => Some((i, Wheel::Lost, 1.0)),
         }
+    }
+}
+
+/// A chassis input long enough to read; empty forces for a short one.
+fn solve(input: &PackedFloat64Array, f: fn(&[f64]) -> Vec<f64>) -> PackedFloat64Array {
+    let input = input.as_slice();
+    if input.len() < craft::ROWS {
+        return PackedFloat64Array::new();
+    }
+    PackedFloat64Array::from(f(input))
+}
+
+/// gs-vehicle's `gs_vehicle_physics.gd` and the ray loops of `gs_vehicle_craft.gd`, `gs_vehicle_boat.gd`.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+struct GSSimVehicleCraft {}
+
+#[godot_api]
+impl GSSimVehicleCraft {
+    /// One ray of `length` down the body from each of `mounts`, as rows of nine.
+    #[func]
+    fn probe(
+        &mut self,
+        body: Gd<RigidBody3D>,
+        mounts: PackedVector3Array,
+        sides: PackedFloat64Array,
+        length: f64,
+        mask: i64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.probe");
+        let mut out = vec![0.0; mounts.len() * craft::ROW];
+        let Some(mut space) = body.get_world_3d().and_then(|w| w.get_direct_space_state()) else {
+            return PackedFloat64Array::from(out);
+        };
+        let mut query = PhysicsRayQueryParameters3D::new_gd();
+        query.set_collision_mask(mask as u32);
+        let mut exclude = Array::new();
+        exclude.push(body.get_rid());
+        query.set_exclude(&exclude);
+        let at = body.get_global_transform();
+        let down = -at.basis.col_b();
+        for ((row, mount), side) in out
+            .as_chunks_mut::<{ craft::ROW }>()
+            .0
+            .iter_mut()
+            .zip(mounts.as_slice())
+            .zip(sides.as_slice())
+        {
+            let from = at * *mount;
+            row[0] = f64::from(from.x);
+            row[1] = f64::from(from.y);
+            row[2] = f64::from(from.z);
+            row[8] = *side;
+            query.set_from(from);
+            query.set_to(from + down * length as f32);
+            let hit = space.intersect_ray(&query);
+            let (Some(position), Some(normal)) = (hit.get("position"), hit.get("normal")) else {
+                continue;
+            };
+            let normal = normal.to::<Vector3>();
+            row[3] = 1.0;
+            row[4] = f64::from(from.distance_to(position.to::<Vector3>()));
+            row[5] = f64::from(normal.x);
+            row[6] = f64::from(normal.y);
+            row[7] = f64::from(normal.z);
+        }
+        PackedFloat64Array::from(out)
+    }
+
+    /// The water's height at each of `mounts`, from `water(x, z)`; NaN is no water.
+    #[func]
+    fn water(
+        &mut self,
+        body: Gd<RigidBody3D>,
+        mounts: PackedVector3Array,
+        sides: PackedFloat64Array,
+        water: Callable,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.water");
+        let mut out = vec![0.0; mounts.len() * craft::ROW];
+        let at = body.get_global_transform();
+        for ((row, mount), side) in out
+            .as_chunks_mut::<{ craft::ROW }>()
+            .0
+            .iter_mut()
+            .zip(mounts.as_slice())
+            .zip(sides.as_slice())
+        {
+            let point = at * *mount;
+            row[0] = f64::from(point.x);
+            row[1] = f64::from(point.y);
+            row[2] = f64::from(point.z);
+            row[8] = *side;
+            let height = water.call(&[
+                f64::from(point.x).to_variant(),
+                f64::from(point.z).to_variant(),
+            ]);
+            if let Ok(height) = height.try_to::<f64>()
+                && !height.is_nan()
+            {
+                row[3] = 1.0;
+                row[4] = height;
+            }
+        }
+        PackedFloat64Array::from(out)
+    }
+
+    #[func]
+    fn tracked(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.tracked");
+        solve(&input, craft::tracked)
+    }
+
+    #[func]
+    fn bike(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.bike");
+        solve(&input, craft::bike)
+    }
+
+    #[func]
+    fn boat(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.boat");
+        solve(&input, craft::boat)
+    }
+
+    #[func]
+    fn jet(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.jet");
+        solve(&input, craft::jet)
+    }
+
+    /// Turret rows stepped by `delta`.
+    #[func]
+    fn mounts(&mut self, rows: PackedFloat64Array, delta: f64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.mounts");
+        let mut out = rows.to_vec();
+        craft::mounts(&mut out, delta);
+        PackedFloat64Array::from(out)
     }
 }

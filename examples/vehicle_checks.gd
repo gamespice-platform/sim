@@ -49,3 +49,10 @@ static func run(check: Callable) -> void:
 	var sparks: PackedFloat64Array = felt.call(&"drag", step, true)
 	check.call(quiet.is_empty() and sparks.is_empty(), "and one at rest feels nothing")
 	body.free()
+
+	var craft: Object = ClassDB.instantiate(&"GSSimVehicleCraft")
+	var turret := PackedFloat64Array([0.0, 0.0, 1.0, 1.0, 0.5, PI, -0.2, 0.3, 0.0, 0.0, 0.0])
+	var turned: PackedFloat64Array = craft.call(&"mounts", turret, 1.0)
+	check.call(is_equal_approx(turned[0], 0.5) and is_equal_approx(turned[1], 0.3), "a turret traverses at its rate, inside its limits")
+	var short: PackedFloat64Array = craft.call(&"jet", PackedFloat64Array())
+	check.call(short.is_empty(), "and a chassis input of the wrong size is refused")

@@ -174,6 +174,7 @@ const MODULES := {
 	&"bus_lookout": &"GSSimBusLookout",
 	&"vehicles": &"GSSimVehicles",
 	&"vehicle_breakage": &"GSSimVehicleBreakage",
+	&"vehicle_craft": &"GSSimVehicleCraft",
 	&"decks": &"GSSimDecks",
 	&"copter": &"GSSimCopter",
 	&"movers": &"GSSimMovers",

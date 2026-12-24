@@ -85,5 +85,6 @@ extends RefCounted
 # 77: GSSimVolumes.add_masked and near_bits, GSSimCrowdGrid.fill_nodes.
 # 78: GSSimRagdollPose.links, keep_joined, drives, drive, cap_spins, tip_plank.
 # 79: GSSimRosterTurn.refusals, take_headed; GSSimMotorBatch.reused_rows.
-const LEVEL := 79
+# 80: GSSimVehicleCraft (probe, water, tracked, bike, boat, jet, mounts).
+const LEVEL := 80
 const OLDEST := 1
