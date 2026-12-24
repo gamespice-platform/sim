@@ -75,5 +75,6 @@ extends RefCounted
 #   weapon row's wall_row.
 # 68: GSSimRosterBots.guns, .gather.
 # 69: GSSimAhead, GSSimSurfCache.set_moves.
-const LEVEL := 69
+# 70: GSSimRosterBots.set_surf.
+const LEVEL := 70
 const OLDEST := 1

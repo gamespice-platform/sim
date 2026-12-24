@@ -39,7 +39,7 @@ macro_rules! names {
 
 names! {
     // A bot's mind.
-    t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, seed, far, out, every, coasting,
+    t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, seed, far, out, every, coasting, teleported, door,
     // Its brain and intent.
     aim, _n, _mind, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
     target_id, state,
@@ -55,6 +55,7 @@ struct Words {
     dead: StringName,
     set: StringName,
     append: StringName,
+    roam: StringName,
 }
 
 impl Words {
@@ -63,6 +64,7 @@ impl Words {
             dead: StringName::from("dead"),
             set: StringName::from("set"),
             append: StringName::from("append"),
+            roam: StringName::from("roam"),
         }
     }
 }
@@ -100,6 +102,8 @@ pub struct GSSimRosterBots {
     ats: Vec<Vector3>,
     tallies: Vector2i,
     guns: Option<GunRules>,
+    /// Whether the map has ride edges, and whether some of them are teleports a roamer can walk into.
+    surf: Option<bool>,
 }
 
 #[godot_api]
@@ -149,6 +153,14 @@ impl GSSimRosterBots {
             players.call(&self.w.append, &[player]);
             driven_minds.call(&self.w.append, &[mind]);
         }
+    }
+
+    /// Whether the map has ride edges ([param on]) and teleport doors among them ([param doors]), for the [method push]es
+    /// after it: a bot that rides, starts a ride or could walk into a door is then the script's, whose pilot steers it.
+    #[func]
+    fn set_surf(&mut self, on: bool, doors: bool) {
+        crate::calls::hit("GSSimRosterBots.set_surf");
+        self.surf = on.then_some(doors);
     }
 
     /// The rows of the [param pending] bots' intents for `GSSimBotTable.act` ([method ints], [method floats], [method ats]).
@@ -440,6 +452,11 @@ impl GSSimRosterBots {
         {
             return None;
         }
+        if let Some(doors) = self.surf
+            && self.steered(mind, doors)?
+        {
+            return None;
+        }
         let throwing = field::<i64>(mind, &k.throw_stage)? != 0;
         let beat = (pass.tick + seed) % pass.gun_beat == 0 && bot.has_meta(&k.bot_loadout);
         let wish = self.wish(mind, &brain)?;
@@ -544,6 +561,28 @@ struct Wish {
 }
 
 impl GSSimRosterBots {
+    /// Whether the map's surf pilot could change what a bot without a ride does this tick: its route reached a ride edge, a
+    /// teleport took it, or it walks (or, roaming, could start to walk) into a teleport's door.
+    fn steered(&self, mind: &Gd<Object>, doors: bool) -> Option<bool> {
+        let k = &self.k;
+        if field::<bool>(mind, &k.teleported)?
+            || field::<Vector3>(mind, &k.door)?
+                != Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY)
+        {
+            return Some(true);
+        }
+        let intent = mind.get(&k.t_intent);
+        if intent.is_nil() {
+            // A native mind's own intent never starts a ride; its state is not read here.
+            return Some(doors);
+        }
+        let intent: Gd<Object> = intent.try_to().ok()?;
+        Some(
+            field::<i64>(&intent, &k.ride)? >= 0
+                || (doors && field::<StringName>(&intent, &k.state)? == self.w.roam),
+        )
+    }
+
     /// The bot's intent; without one, what its brain's native mind decided (`GSSimBotRows`).
     fn wish(&self, mind: &Gd<Object>, brain: &Gd<Object>) -> Option<Wish> {
         let k = &self.k;
