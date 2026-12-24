@@ -378,6 +378,15 @@ impl GSSimWorldAwake {
         }
     }
 
+    /// How far a reload lowers this gun ([method open] gives the magazine guns' dip): a launcher's is smaller.
+    #[func]
+    fn set_reload_dip(&mut self, slot: i64, dip: Vector3) {
+        crate::calls::hit("GSSimWorldAwake.set_reload_dip");
+        if let Some(s) = self.slot(slot) {
+            s.gun.reload_dip = v3(dip);
+        }
+    }
+
     /// `AwWorldModel.on_inspect`, told every frame the owner looks the gun over.
     #[func]
     fn inspect(&mut self, slot: i64, fraction: f64) {

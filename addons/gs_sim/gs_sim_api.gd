@@ -39,5 +39,6 @@ extends RefCounted
 # 33: GSSimRagdollPose.note_between, forget_between, pose_between and between_at.
 # 34: GSSimZombieBody.
 # 35: GSSimRemoteRender.crowd_arm, crowd_drop, crowd_tag, crowd_step, crowd_work and crowd_armed.
-const LEVEL := 35
+# 36: GSSimWorldAwake.set_reload_dip.
+const LEVEL := 36
 const OLDEST := 1

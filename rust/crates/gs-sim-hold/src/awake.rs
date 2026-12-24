@@ -15,7 +15,7 @@ const INSPECT_EASE: f64 = 0.2;
 pub const RELEASE: f64 = 0.36;
 pub const BACK: f64 = 0.9;
 /// `CARRY_RELOAD_DIP` and `CARRY_RELOAD_ROLL`.
-const RELOAD_DIP: Vec3 = Vec3 {
+pub const RELOAD_DIP: Vec3 = Vec3 {
     x: 0.0,
     y: -0.06,
     z: 0.02,
@@ -47,6 +47,8 @@ pub struct Awake {
     pub kick: f64,
     pub reloading: bool,
     pub reload: Reload,
+    /// How far a reload lowers the gun: [`RELOAD_DIP`], or a launcher's own.
+    pub reload_dip: Vec3,
     pub inspect: f64,
     pub inspect_shown: f64,
     pub inspect_told: bool,
@@ -80,6 +82,7 @@ impl Default for Awake {
                 time: 0.0,
                 period: 1.5,
             },
+            reload_dip: RELOAD_DIP,
             inspect: 1.0,
             inspect_shown: 0.0,
             inspect_told: false,
@@ -234,7 +237,7 @@ impl Awake {
                 (deg_to_rad(RELOAD_ROLL) * share) as f32,
             );
             at.rows = basis_mul(&at.rows, &roll.rows);
-            at.origin = at.origin + RELOAD_DIP.scale(share);
+            at.origin = at.origin + self.reload_dip.scale(share);
         }
         Posed {
             wall_pull,
@@ -339,6 +342,22 @@ mod tests {
             frame(&mut g);
         }
         assert!(frame(&mut g).at_rest);
+    }
+
+    #[test]
+    fn a_launcher_is_lowered_by_its_own_dip() {
+        let dip = Vec3::new(0.0, -0.015, 0.005);
+        let mut g = Awake {
+            reloading: true,
+            reload_dip: dip,
+            ..Awake::default()
+        };
+        for _ in 0..13 {
+            frame(&mut g);
+        }
+        let at = frame(&mut g).holder.unwrap();
+        assert_eq!(at.origin, dip);
+        assert!((at.rows[1].x as f64 - deg_to_rad(20.0).sin()).abs() < 1e-6);
     }
 
     #[test]
