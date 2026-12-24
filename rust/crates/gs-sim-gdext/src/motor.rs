@@ -1275,6 +1275,34 @@ impl GSSimFpsBody {
         timers: i64,
         o: &mut Vec<f64>,
     ) -> bool {
+        let Some(has_hulls) = self.take_hulls(hulls_mode, hulls, v3(sp, 0)) else {
+            return false;
+        };
+        let masks = (collision_mask, pass_out_mask);
+        self.tick_gathered(sp, tp, has_hulls, masks, timers, o)
+    }
+
+    /// [`Self::take_hulls`] for a row starting at `sp`'s position in its hull world: whether the
+    /// row has hulls, `None` where it cannot tick.
+    pub(crate) fn gather(&mut self, hulls_mode: i64, sp: &[f64]) -> Option<bool> {
+        self.take_hulls(hulls_mode, &VarArray::new(), v3(sp, 0))
+    }
+
+    /// The boxes last gathered.
+    pub(crate) fn gathered(&self) -> &[SlideBox] {
+        &self.boxes
+    }
+
+    /// [`Self::tick_into`] on the boxes last gathered. `masks`: collision, pass out.
+    pub(crate) fn tick_gathered(
+        &mut self,
+        sp: &[f64],
+        tp: &[f64],
+        has_hulls: bool,
+        masks: (i64, i64),
+        timers: i64,
+        o: &mut Vec<f64>,
+    ) -> bool {
         let at = prof_start();
         if sp.len() < STATE_LEN + FULL_IN_LEN || tp.len() < TICK_TUN_LEN + FULL_TUN_LEN {
             return false;
@@ -1282,12 +1310,9 @@ impl GSSimFpsBody {
         let t = slide_tun(tp, self.math_checks);
         let tt = tick_tun(tp);
         let ft = full_tun(tp);
-        let Some(has_hulls) = self.take_hulls(hulls_mode, hulls, v3(sp, 0)) else {
-            return false;
-        };
         let m = Masks {
-            collision: collision_mask,
-            pass_out: pass_out_mask,
+            collision: masks.0,
+            pass_out: masks.1,
         };
         let boxes = if has_hulls {
             Some(&self.boxes[..])

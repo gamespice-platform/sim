@@ -15,6 +15,7 @@ use crate::motor::{FULL_TUN_LEN, GSSimFpsBody, TICK_IN_LEN, TICK_OUT_LEN, TICK_T
 use crate::motor_state::GSSimMotorState;
 use godot::prelude::*;
 use gs_sim_motor::Vec3 as V3;
+use gs_sim_motor::answers::Answers;
 use gs_sim_motor::cols;
 use gs_sim_motor::crouch;
 use gs_sim_motor::places::Places;
@@ -83,6 +84,9 @@ pub struct GSSimMotorBatch {
     pub(crate) tick: u64,
     /// The map's volumes ([`Self::set_places`]).
     pub(crate) places: Places,
+    /// What the loop's rows answered: a row taken back whose question did not change is not
+    /// ticked again.
+    answers: Answers,
     rows: i64,
     runs: i64,
 }
@@ -161,6 +165,7 @@ impl GSSimMotorBatch {
         self.moved.clear();
         self.rests.clear();
         self.slots.begin();
+        self.answers.begin();
         self.tick += 1;
     }
 
@@ -512,9 +517,18 @@ impl GSSimMotorBatch {
         PackedInt64Array::from(&[self.rows, self.runs][..])
     }
 
+    /// Rows of [`Self::counters`] answered from the same loop's earlier tick of the row: taken back
+    /// for another player's move that did not reach them.
+    #[func]
+    fn reused_rows(&self) -> i64 {
+        crate::calls::hit("GSSimMotorBatch.reused_rows");
+        self.answers.reused
+    }
+
     #[func]
     fn reset_counters(&mut self) {
         crate::calls::hit("GSSimMotorBatch.reset_counters");
+        self.answers.reused = 0;
         self.rows = 0;
         self.runs = 0;
     }
@@ -523,7 +537,6 @@ impl GSSimMotorBatch {
 impl GSSimMotorBatch {
     /// Ticks `src`'s rows in order, `src[i]` row `first + i`: fills [`Self::out`].
     fn ticks(&mut self, src: &[Src], mp: &[i64], stride: usize, ip: &[f64], first: i64) {
-        let hulls = VarArray::new();
         self.out.clear();
         self.runs += 1;
         let first = usize::try_from(first).unwrap_or(0);
@@ -535,19 +548,25 @@ impl GSSimMotorBatch {
             let timers = if stride > META_LEN { m[META_LEN] } else { 0 };
             let sp = &ip[row * TICK_IN_LEN..(row + 1) * TICK_IN_LEN];
             let at = self.out.len();
+            let id = body.instance_id().to_i64();
             let mut body = body.clone();
             let mut b = body.bind_mut();
-            if !b.tick_into(
-                sp,
-                tun.as_slice(),
-                m[0],
-                &hulls,
-                m[1],
-                m[2],
-                timers,
-                &mut self.out,
-            ) {
+            let tp = tun.as_slice();
+            let Some(has_hulls) = b.gather(m[0], sp) else {
                 break;
+            };
+            self.answers.ask(&[id, m[0], m[1], m[2], timers], [sp, tp]);
+            if has_hulls {
+                for h in b.gathered() {
+                    let (p, s) = (h.pos, h.size);
+                    self.answers.ask_box([p.x, p.y, p.z, s.x, s.y, s.z]);
+                }
+            }
+            if !self.answers.answer(row, &mut self.out) {
+                if !b.tick_gathered(sp, tp, has_hulls, (m[1], m[2]), timers, &mut self.out) {
+                    break;
+                }
+                self.answers.keep(row, &self.out[at..]);
             }
             debug_assert_eq!(self.out.len(), at + TICK_OUT_LEN);
             self.rows += 1;

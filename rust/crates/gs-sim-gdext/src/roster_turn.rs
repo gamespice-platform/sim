@@ -126,6 +126,8 @@ pub struct GSSimRosterTurn {
     order_ids: Vec<i64>,
     ordered: VarArray,
     moves: VarArray,
+    /// Turns refused by [`Why`]: by `take`, and the rows a `run` stopped at.
+    refused: [[i64; WHYS.len()]; 2],
 }
 
 #[godot_api]
@@ -191,12 +193,31 @@ impl GSSimRosterTurn {
         let turn = match self.players.get(&id) {
             Some(r) if r.plain => due(&self.k, r, &pair, self.now.tick)
                 .and_then(|()| read(&self.k, r, &pair, &self.now)),
-            _ => None,
+            _ => Err(Why::NotPlain),
         };
         match turn {
-            Some(turn) => self.turn(id, turn, told),
-            None => 0,
+            Ok(turn) => self.turn(id, turn, told),
+            Err(why) => {
+                self.refused[0][why as usize] += 1;
+                0
+            }
         }
+    }
+
+    /// Turns left to the script since this object was made, by reason, as two dictionaries: [method take]'s refusals and the rows
+    /// [method run] stopped at (each of which [method take] is then asked about).
+    #[func]
+    fn refusals(&self) -> VarArray {
+        crate::calls::hit("GSSimRosterTurn.refusals");
+        let mut said = VarArray::new();
+        for counts in &self.refused {
+            let mut d = VarDictionary::new();
+            for (name, n) in WHYS.iter().zip(counts).filter(|(_, n)| **n > 0) {
+                d.set(*name, *n);
+            }
+            said.push(&d.to_variant());
+        }
+        said
     }
 
     /// Ends the controllers and takes the turns of the moving and fighting players from row [param from] on, one player
@@ -258,21 +279,31 @@ impl GSSimRosterTurn {
             self.enrol(id, player);
             let k = &self.k;
             let Some(r) = self.players.get(&id).filter(|r| r.plain) else {
+                self.refused[1][Why::NotPlain as usize] += 1;
                 break;
             };
-            if field(&r.controller, &k._external_velocity) != Some(Vector3::ZERO)
-                || due(k, r, &pair, tick).is_none()
-                || !ticks.bind_mut().end_row(i, &ends, tick, &mut ended)
-            {
+            let still = field(&r.controller, &k._external_velocity) == Some(Vector3::ZERO);
+            let ready = want(still, Why::Pushed)
+                .and_then(|()| due(k, r, &pair, tick))
+                .and_then(|()| {
+                    let ended = ticks.bind_mut().end_row(i, &ends, tick, &mut ended);
+                    want(ended, Why::End)
+                });
+            if let Err(why) = ready {
+                self.refused[1][why as usize] += 1;
                 break;
             }
             // The turn reads the node: a muzzle is asked of it.
             ended.place();
             last = row;
             let told = meta.as_slice().get(row as usize * width as usize) == Some(&TOLD);
-            let Some(turn) = read(k, r, &pair, &self.now) else {
-                said[WAITS] = 1 + i64::from(told);
-                break;
+            let turn = match read(k, r, &pair, &self.now) {
+                Ok(turn) => turn,
+                Err(why) => {
+                    self.refused[1][why as usize] += 1;
+                    said[WAITS] = 1 + i64::from(told);
+                    break;
+                }
             };
             said[SPENT] += field::<i64>(&r.player, &k.ctl_usec).unwrap_or(0);
             let took = self.turn(id, turn, told);
@@ -490,37 +521,102 @@ fn dry(k: &Names, player: &Gd<Object>, owner: &StringName) -> Option<bool> {
     Some(volumes.is_empty())
 }
 
-/// Whether player `r` is one of the moving and fighting players of `tick`, before its feet are looked at.
-fn due(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Option<()> {
-    let p = &r.player;
-    let ours = field::<bool>(p, &k.rust_turn)?
-        && field::<i64>(p, &k._head_tick)? == tick
-        && field::<i64>(p, &k._volumes_clear_tick)? == tick
-        && field::<i64>(p, &k._settled_tick)? != tick
-        && field::<i64>(p, &k._quiet_tick)? != tick
-        && !field::<bool>(p, &k.flag_one_hand)?
-        && field::<bool>(&r.health, &k.alive)?
-        && pair.len() == 2;
-    ours.then_some(())
+/// Why a turn was left to the script ([`GSSimRosterTurn::refusals`]).
+#[derive(Clone, Copy)]
+#[repr(usize)]
+enum Why {
+    NotPlain,
+    Unarmed,
+    HeadTick,
+    VolumesClear,
+    Settled,
+    Quiet,
+    OneHand,
+    Dead,
+    Pair,
+    HeadRow,
+    HeadRan,
+    HeadSkip,
+    HeadEnd,
+    Far,
+    FellOut,
+    Field,
+    Pushed,
+    End,
 }
 
-/// What the turn of player `r`, who is [`due`], reads; `None` when the script has to take it.
-fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Option<Turn> {
+const WHYS: [&str; 18] = [
+    "not_plain",
+    "unarmed",
+    "head_tick",
+    "volumes_clear",
+    "settled",
+    "quiet",
+    "one_hand",
+    "dead",
+    "pair",
+    "head_row",
+    "head_ran",
+    "head_skip",
+    "head_end",
+    "far",
+    "fell_out",
+    "field",
+    "pushed",
+    "end",
+];
+
+fn want(ok: bool, why: Why) -> Result<(), Why> {
+    if ok { Ok(()) } else { Err(why) }
+}
+
+/// Whether player `r` is one of the moving and fighting players of `tick`, before its feet are looked at.
+fn due(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Result<(), Why> {
     let p = &r.player;
-    let out: PackedFloat64Array = field(p, &k._head_out)?;
-    let b = usize::try_from(field::<i64>(p, &k._head_row)?).ok()? * HEAD;
-    let head = out.as_slice().get(b..b + HEAD)?;
-    let feet: Vector3 = field(&r.state, &k.position)?;
+    let at = |name| field::<i64>(p, name).ok_or(Why::Field);
+    let is = |o, name| field::<bool>(o, name).ok_or(Why::Field);
+    want(is(p, &k.rust_turn)?, Why::Unarmed)?;
+    want(at(&k._head_tick)? == tick, Why::HeadTick)?;
+    want(at(&k._volumes_clear_tick)? == tick, Why::VolumesClear)?;
+    want(at(&k._settled_tick)? != tick, Why::Settled)?;
+    want(at(&k._quiet_tick)? != tick, Why::Quiet)?;
+    want(!is(p, &k.flag_one_hand)?, Why::OneHand)?;
+    want(is(&r.health, &k.alive)?, Why::Dead)?;
+    want(pair.len() == 2, Why::Pair)
+}
+
+/// What the turn of player `r`, who is [`due`], reads; why not when the script has to take it.
+fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Result<Turn, Why> {
+    let p = &r.player;
+    let out: PackedFloat64Array = field(p, &k._head_out).ok_or(Why::Field)?;
+    let row = field::<i64>(p, &k._head_row).ok_or(Why::Field)?;
+    let head = usize::try_from(row)
+        .ok()
+        .and_then(|b| out.as_slice().get(b * HEAD..(b + 1) * HEAD))
+        .ok_or(Why::HeadRow)?;
+    let feet: Vector3 = field(&r.state, &k.position).ok_or(Why::Field)?;
     let end = Vector3::new(head[3] as f32, head[4] as f32, head[5] as f32);
-    let start: Vector3 = field(p, &k._tick_start)?;
-    if head[0] != 1.0
-        || head[1] != 1.0
-        || end != feet
-        || f64::from(start.distance_squared_to(feet)) > now.slack_sq
-        || f64::from(feet.y) < now.floor - field::<f64>(p, &k._fall_out_depth)?
-    {
-        return None;
-    }
+    let start: Vector3 = field(p, &k._tick_start).ok_or(Why::Field)?;
+    let depth: f64 = field(p, &k._fall_out_depth).ok_or(Why::Field)?;
+    want(head[0] == 1.0, Why::HeadRan)?;
+    want(head[1] == 1.0, Why::HeadSkip)?;
+    want(end == feet, Why::HeadEnd)?;
+    let far = f64::from(start.distance_squared_to(feet)) > now.slack_sq;
+    want(!far, Why::Far)?;
+    want(f64::from(feet.y) >= now.floor - depth, Why::FellOut)?;
+    turn_of(k, r, pair, now, head, feet).ok_or(Why::Field)
+}
+
+/// [`read`]'s turn of a player at `feet`, clear of the volumes; `None` when a field is missing.
+fn turn_of(
+    k: &Names,
+    r: &Enrolled,
+    pair: &AnyArray,
+    now: &Frame,
+    head: &[f64],
+    feet: Vector3,
+) -> Option<Turn> {
+    let p = &r.player;
     let scale = if p.get(&k.hitboxes).is_nil()
         || (now.gates & HULLS != 0 && field::<f64>(p, &k._fit_k)? == head[2])
     {
