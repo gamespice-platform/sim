@@ -54,12 +54,14 @@ impl GSSimBotSeat {
     /// Something the row was written from changed: the script checks it before the next think.
     #[func]
     fn row_touch(&self) {
+        crate::calls::hit("GSSimBotSeat.row_touch");
         self.sure.set(false);
     }
 
     /// Whether the seat still vouches for the row, as far as the script's setters know.
     #[func]
     fn row_sure(&self) -> bool {
+        crate::calls::hit("GSSimBotSeat.row_sure");
         self.sure.get()
     }
 }
