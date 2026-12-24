@@ -337,6 +337,23 @@ pub fn recoil(r: &Recoil, p: &Posture, s: &mut RecoilState) -> Kick {
     }
 }
 
+/// The bullet offset of the last of `rounds` uses that end at `p.tick`, `interval` ticks apart, the burst `s` carried
+/// through each: `fc_shot_recoil_trace.gd`'s loop over `GSWeaponRecoilRules.apply`.
+pub fn recoil_rounds(
+    r: &Recoil,
+    p: &Posture,
+    rounds: i64,
+    interval: i64,
+    s: &mut RecoilState,
+) -> (f32, f32) {
+    let mut offset = (0.0, 0.0);
+    for back in (0..rounds).rev() {
+        let tick = p.tick - back * interval;
+        offset = recoil(r, &Posture { tick, ..*p }, s).offset;
+    }
+    offset
+}
+
 /// Number of values in a [`recoil_preview`] row.
 pub const PREVIEW_LEN: usize = 18;
 

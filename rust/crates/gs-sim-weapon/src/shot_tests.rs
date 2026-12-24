@@ -187,6 +187,20 @@ fn recoil_posture_multiplies_rules_and_weapon() {
     );
 }
 
+/// Rounds drawn in one frame are the same burst as those rounds one at a time.
+#[test]
+fn recoil_rounds_are_the_uses_one_by_one() {
+    let r = rules();
+    let (mut whole, mut single) = (RecoilState::default(), RecoilState::default());
+    let mut last = (0.0, 0.0);
+    for tick in [100, 106, 112] {
+        last = recoil(&r, &at(tick), &mut single).offset;
+    }
+    assert_eq!(recoil_rounds(&r, &at(112), 3, 6, &mut whole), last);
+    assert_eq!(whole, single);
+    assert_ne!(last, (0.0, 0.0));
+}
+
 /// With no posture and a whole share, the preview is the offset the use itself then fires with, bit for bit.
 #[test]
 fn recoil_preview_is_the_next_use_offset() {

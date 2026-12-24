@@ -49,5 +49,6 @@ extends RefCounted
 # 42: GSSimBotSeats, GSSimBotSeat, GSSimBotMind.row_told.
 # 43: GSSimFigureSteps.hold_rig, GSSimFigureSteps.rigs.
 # 44: GSSimRemoteRender.crowd_clip_arm, crowd_clip_drop, crowd_clips.
-const LEVEL := 44
+# 45: GSSimShotTrace.
+const LEVEL := 45
 const OLDEST := 1
