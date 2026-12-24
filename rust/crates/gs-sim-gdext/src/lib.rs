@@ -400,6 +400,8 @@ mod ragdoll;
 mod random;
 #[cfg(feature = "rank")]
 mod rank;
+#[cfg(feature = "world_hold")]
+mod reload_seq;
 #[cfg(feature = "remote_render")]
 mod remote_render;
 #[cfg(feature = "remote_render")]
