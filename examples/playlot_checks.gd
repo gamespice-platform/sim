@@ -38,7 +38,7 @@ static func run(check: Callable) -> void:
 	_ids(check, native, rng)
 	_near(check, native, rng)
 	_steps(check, native, rng)
-	_ropes(check, native)
+	await _ropes(check, native)
 
 
 static func _speed(rng: RandomNumberGenerator) -> Vector3:
@@ -213,12 +213,20 @@ static func _ropes(check: Callable, native: Object) -> void:
 	var body := RigidBody3D.new()
 	body.mass = 2.0
 	body.gravity_scale = 0.0
-	(Engine.get_main_loop() as SceneTree).root.add_child(body)
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(body)
+	# The physics server takes a new mass at its next step; until then an impulse meets 1 kg.
+	await tree.physics_frame
+	await tree.physics_frame
+	var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
+	check.call(is_equal_approx(state.inverse_mass, 0.5), "playlot: the physics server has the 2 kg body (%s)" % state.inverse_mass)
 	body.global_position = Vector3(3.0, 0.0, 0.0)
 	body.linear_velocity = Vector3(1.0, 0.0, 0.0)
 	check.call(not native.hold_rope(body, null, Vector3.ZERO, Vector3.ZERO, 3.0, 0.25, 0.5), "playlot: a slack rope pulls nothing")
 	check.call(native.hold_rope(body, null, Vector3.ZERO, Vector3.ZERO, 2.0, 0.25, 0.5), "playlot: a stretched rope pulls")
-	check.call(body.linear_velocity.is_equal_approx(Vector3(-0.5, 0.0, 0.0)), "playlot: a rope's pull is the script's (%s)" % body.linear_velocity)
+	# Asked of the physics server: the node keeps its old velocity until the next physics step.
+	var pulled := state.linear_velocity
+	check.call(pulled.is_equal_approx(Vector3(-0.5, 0.0, 0.0)), "playlot: a rope's pull is the script's (%s)" % pulled)
 	body.freeze = true
 	check.call(not native.hold_rope(body, null, Vector3.ZERO, Vector3.ZERO, 2.0, 0.25, 0.5), "playlot: a frozen body is not pulled")
 	body.free()
