@@ -136,6 +136,8 @@ mod figure_ticks;
 #[cfg(feature = "figure")]
 mod finger_ease;
 #[cfg(feature = "present")]
+mod flag_view;
+#[cfg(feature = "present")]
 mod flash_crowd;
 #[cfg(feature = "trace")]
 mod flat_trace;
@@ -163,6 +165,8 @@ mod input_read;
 mod interest;
 #[cfg(feature = "interp")]
 mod interp;
+#[cfg(feature = "present")]
+mod kill_lens;
 #[cfg(feature = "killview")]
 mod killview;
 #[cfg(all(
@@ -261,6 +265,8 @@ mod objective;
 mod playlot;
 #[cfg(feature = "prey")]
 mod prey;
+#[cfg(feature = "present")]
+mod tag_judge;
 // The same rules over the script's own objective objects.
 #[cfg(feature = "course")]
 mod course;

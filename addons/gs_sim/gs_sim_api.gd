@@ -50,5 +50,6 @@ extends RefCounted
 # 43: GSSimFigureSteps.hold_rig, GSSimFigureSteps.rigs.
 # 44: GSSimRemoteRender.crowd_clip_arm, crowd_clip_drop, crowd_clips.
 # 45: GSSimShotTrace.
-const LEVEL := 45
+# 46: GSSimFlagView, GSSimTagJudge, GSSimKillLens.
+const LEVEL := 46
 const OLDEST := 1
