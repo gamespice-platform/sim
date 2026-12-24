@@ -122,6 +122,8 @@ jobs:
               run: |
                   sudo apt-get update -qq
                   sudo apt-get install -y -qq --no-install-recommends llvm
+                  # Ubuntu links only llvm-lipo-<version> into /usr/bin; the plain name is in LLVM's own directory.
+                  llvm-config --bindir >> "$GITHUB_PATH"
             - name: Join and lay out the library
               run: bash ci/install.sh --platform ${{ matrix.platform }} --no-build
             - name: Package
