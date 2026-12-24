@@ -88,5 +88,6 @@ extends RefCounted
 # 80: GSSimVehicleCraft (probe, water, tracked, bike, boat, jet, mounts).
 # 81: GSSimRosterBots.press.
 # 82: GSSimFpsBody.move_slide_world.
-const LEVEL := 82
+# 83: GSSimRagdollPose.hold_reach_turn, plan_copies and copies_between.
+const LEVEL := 83
 const OLDEST := 1

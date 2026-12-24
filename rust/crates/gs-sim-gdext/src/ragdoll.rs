@@ -67,6 +67,15 @@ pub struct GSSimRagdollPose {
     driven: Vec<tether::Driven>,
     /// Each part's transform before and after the last noted step; empty until [method note_between].
     between: Vec<(Transform3D, Transform3D)>,
+    /// The rigid meshes [method copies_between] moves, a part's one after another.
+    copies: Vec<Copied>,
+}
+
+/// A rigid mesh hanging on part `part`, and its transform there at rest.
+struct Copied {
+    part: usize,
+    mesh: Gd<Node3D>,
+    rest: Xform,
 }
 
 /// An elbow or a knee: the script's `Bend`.
@@ -206,8 +215,8 @@ struct Reaching {
 }
 
 impl Reach {
-    /// `_hold_reach`: every end of every part, each read where the last one left the part.
-    fn hold(&mut self) {
+    /// `_hold_reach`: the ends [param turn] looks at of every part, each read where the last one left it.
+    fn hold(&mut self, turn: EndTurn) {
         let mut space: Option<Gd<PhysicsDirectSpaceState3D>> = None;
         // The part whose middle says which side of a wall is the body's: the first, or for it the second.
         let second = 1.min(self.parts.len().saturating_sub(1));
@@ -223,36 +232,81 @@ impl Reach {
             };
             let trunk = &self.parts[if i > 0 { 0 } else { second }];
             let part = &self.parts[i];
-            for &end in &part.ends {
-                hold_end(space, &mut self.ray, &mut body, part.centre, end, trunk);
+            let mut at = from_godot(&body.get_global_transform());
+            for (nth, &end) in part.ends.iter().enumerate() {
+                if turn.skips(nth) {
+                    continue;
+                }
+                if hold_end(
+                    space,
+                    &mut self.ray,
+                    &mut body,
+                    &at,
+                    part.centre,
+                    end,
+                    trunk,
+                ) {
+                    at = from_godot(&body.get_global_transform());
+                }
             }
         }
     }
 }
 
-/// `_hold_end`: a part whose [param end] is through a wall its middle is in front of moves back out.
+/// Which of a part's ends one pass looks at.
+#[derive(Clone, Copy)]
+enum EndTurn {
+    All,
+    Even,
+    Odd,
+}
+
+impl EndTurn {
+    /// The turn of a counter: negative for every end, else by whether it is even.
+    fn of(turn: i64) -> Self {
+        match turn {
+            t if t < 0 => Self::All,
+            t if t & 1 == 0 => Self::Even,
+            _ => Self::Odd,
+        }
+    }
+
+    /// Whether this pass leaves out end [param nth]. A box's corners go by how many of their sides are
+    /// positive, so each pass has two opposite corners of every face; a limb's two ends take turns.
+    fn skips(self, nth: usize) -> bool {
+        let odd = nth.count_ones() & 1 == 1;
+        match self {
+            Self::All => false,
+            Self::Even => odd,
+            Self::Odd => !odd,
+        }
+    }
+}
+
+/// `_hold_end`: a part [param at] a place where its [param end] is through a wall its middle is in front of
+/// moves back out. True when it moved.
 fn hold_end(
     space: &mut Gd<PhysicsDirectSpaceState3D>,
     ray: &mut Gd<PhysicsRayQueryParameters3D>,
     body: &mut Gd<RigidBody3D>,
+    at: &Xform,
     middle: Vec3,
     end: Vec3,
     trunk: &Reaching,
-) {
-    let at = from_godot(&body.get_global_transform());
+) -> bool {
     let (centre, tip) = (at.xform(middle), at.xform(end));
     let Some((hit, normal)) = first_hit(space, ray, vector3(tip), vector3(centre)) else {
-        return;
+        return false;
     };
     if first_hit(space, ray, vector3(centre), vector3(tip)).is_some() {
-        return;
+        return false;
     }
     let Some(held) = alive(&trunk.body) else {
-        return;
+        return false;
     };
     let from = from_godot(&held.get_global_transform()).xform(trunk.centre);
     if crossing(space, ray, vector3(from), vector3(centre)).is_some() {
-        return;
+        return false;
     }
     let (out, normal) = pushed_out(vec3(hit), vec3(normal), centre, tip);
     let now = vec3(body.get_global_position());
@@ -262,6 +316,7 @@ fn hold_end(
     if into < 0.0 {
         body.set_linear_velocity(vector3(v - normal.scale(into)));
     }
+    true
 }
 
 /// How far a part moves so its [param tip] is 1 cm in front of a wall met at [param hit], and the
@@ -495,6 +550,7 @@ impl GSSimRagdollPose {
         self.cones.clear();
         self.reach = None;
         self.between.clear();
+        self.copies.clear();
         self.writes.len() as i32
     }
 
@@ -729,7 +785,17 @@ impl GSSimRagdollPose {
     fn hold_reach(&mut self) {
         crate::calls::hit("GSSimRagdollPose.hold_reach");
         if let Some(reach) = &mut self.reach {
-            reach.hold();
+            reach.hold(EndTurn::All);
+        }
+    }
+
+    /// [method hold_reach] over half of each part's ends, the other half when [param turn] is odd: a
+    /// counter passed in sees every end in two steps for half the rays. A negative turn looks at all.
+    #[func]
+    fn hold_reach_turn(&mut self, turn: i64) {
+        crate::calls::hit("GSSimRagdollPose.hold_reach_turn");
+        if let Some(reach) = &mut self.reach {
+            reach.hold(EndTurn::of(turn));
         }
     }
 
@@ -868,6 +934,62 @@ impl GSSimRagdollPose {
             .map_or(Transform3D::IDENTITY, |(from, to)| {
                 interpolated(from, to, fraction)
             })
+    }
+
+    /// Takes the rigid meshes that hang on the parts, for [method copies_between]: mesh `i` of [param meshes] is
+    /// part [param part_of]`[i]`'s, at [param rest]`[i]` in it. One part's meshes come one after another.
+    #[func]
+    fn plan_copies(
+        &mut self,
+        part_of: PackedInt32Array,
+        meshes: Array<Gd<Node3D>>,
+        rest: Array<Transform3D>,
+    ) {
+        crate::calls::hit("GSSimRagdollPose.plan_copies");
+        self.copies = part_of
+            .as_slice()
+            .iter()
+            .zip(meshes.iter_shared())
+            .zip(rest.iter_shared())
+            .filter_map(|((&part, mesh), rest)| {
+                Some(Copied {
+                    part: usize::try_from(part).ok()?,
+                    mesh,
+                    rest: from_godot(&rest),
+                })
+            })
+            .collect();
+    }
+
+    /// The script's `_copies_between`: every planned mesh moved within its part to where the part is drawn
+    /// [param fraction] of the way through the last noted step.
+    #[func]
+    fn copies_between(&mut self, fraction: f64) {
+        crate::calls::hit("GSSimRagdollPose.copies_between");
+        let mut last: Option<(usize, Xform)> = None;
+        for copy in &mut self.copies {
+            let off = match last {
+                Some((part, off)) if part == copy.part => off,
+                _ => {
+                    let (Some(body), Some((from, to))) =
+                        (self.bodies.get(copy.part), self.between.get(copy.part))
+                    else {
+                        continue;
+                    };
+                    if !body.is_instance_valid() {
+                        continue;
+                    }
+                    let drawn = from_godot(&interpolated(from, to, fraction));
+                    from_godot(&body.get_global_transform())
+                        .affine_inverse()
+                        .mul(&drawn)
+                }
+            };
+            last = Some((copy.part, off));
+            if copy.mesh.is_instance_valid() {
+                copy.mesh.set_transform(to_godot(&off.mul(&copy.rest)));
+            }
+        }
     }
 }
 
