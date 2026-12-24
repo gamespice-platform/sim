@@ -86,5 +86,6 @@ extends RefCounted
 # 78: GSSimRagdollPose.links, keep_joined, drives, drive, cap_spins, tip_plank.
 # 79: GSSimRosterTurn.refusals, take_headed; GSSimMotorBatch.reused_rows.
 # 80: GSSimVehicleCraft (probe, water, tracked, bike, boat, jet, mounts).
-const LEVEL := 80
+# 81: GSSimRosterBots.press.
+const LEVEL := 81
 const OLDEST := 1

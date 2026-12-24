@@ -15,6 +15,12 @@ const RELEASED: i64 = 16;
 const TIERED: i64 = 64;
 const ENGAGED: i64 = 128;
 const IDLE: i64 = 256;
+/// The bit of an intent that wants to shoot, and where a row of ints has its intent.
+const FIRE: i64 = 1;
+const BITS: usize = 2;
+/// `GSWeaponDef.Fire`'s modes that fire on a fresh press only.
+const SEMI: i64 = 0;
+const BURST: i64 = 2;
 /// The row sizes of `act`'s input and answer, and of `coast`'s answer.
 const INTS: usize = 6;
 const FLOATS: usize = 7;
@@ -48,6 +54,8 @@ names! {
     // Its net.
     player,
     last_move, last_fire, last_view_lag, last_view_back, last_view_tick, last_view_base, command_row,
+    // Its trigger.
+    trigger_down, current, fire_mode,
 }
 
 /// The state name of a dead bot's intent and the array method a typed array is written with.
@@ -232,6 +240,41 @@ impl GSSimRosterBots {
     fn ints(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRosterBots.ints");
         PackedInt64Array::from(&self.ints[..])
+    }
+
+    /// The rows [param ints] of the [param pending] bots with their triggers let go between the shots of a semi-automatic or
+    /// burst gun, which fires on a fresh press only. Each mind keeps its trigger (Fatal Contact's `fc_bot_trigger.gd`).
+    #[func]
+    fn press(
+        &self,
+        ints: PackedInt64Array,
+        minds: AnyArray,
+        players: AnyArray,
+        pending: AnyArray,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRosterBots.press");
+        let mut rows = ints;
+        for (i, row) in rows
+            .as_mut_slice()
+            .as_chunks_mut::<INTS>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
+            let Some((_, mut mind, bot)) = entry(&minds, &players, &pending, i) else {
+                continue;
+            };
+            let want = row[BITS] & FIRE != 0;
+            let was = field::<bool>(&mind, &self.k.trigger_down).unwrap_or(false);
+            let down = want && !(was && self.fresh_press_only(&bot));
+            if down != was {
+                put(&mut mind, &self.k.trigger_down, down);
+            }
+            if want && !down {
+                row[BITS] &= !FIRE;
+            }
+        }
+        rows
     }
 
     /// The floats of the last [method push].
@@ -561,6 +604,22 @@ struct Wish {
 }
 
 impl GSSimRosterBots {
+    /// Whether the gun in the bot's hands fires once a press. No gun counts as automatic.
+    fn fresh_press_only(&self, bot: &Gd<Object>) -> bool {
+        let k = &self.k;
+        let Some(mut arsenal) = field::<Option<Gd<Object>>>(bot, &k.arsenal).flatten() else {
+            return false;
+        };
+        let Ok(Some(mut slot)) = arsenal.call(&k.current, &[]).try_to::<Option<Gd<Object>>>()
+        else {
+            return false;
+        };
+        matches!(
+            slot.call(&k.fire_mode, &[]).try_to::<i64>(),
+            Ok(SEMI | BURST)
+        )
+    }
+
     /// Whether the map's surf pilot could change what a bot without a ride does this tick: its route reached a ride edge, a
     /// teleport took it, or it walks (or, roaming, could start to walk) into a teleport's door.
     fn steered(&self, mind: &Gd<Object>, doors: bool) -> Option<bool> {
