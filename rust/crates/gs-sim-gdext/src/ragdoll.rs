@@ -18,6 +18,9 @@
 //! `bends` and `brake` are `_brake_bends`: a lower limb about to turn past its stop is slowed.
 //! `cones` and `brake_cones` are `_brake_cones`, the same for the joints that swing and twist;
 //! `reaches` and `hold_reach` are `_hold_reach`, a limb whose end is through a wall moved back out.
+//! The joints' passes are in [`tether`].
+
+mod tether;
 
 use godot::classes::{
     Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D, Skeleton3D,
@@ -60,6 +63,8 @@ pub struct GSSimRagdollPose {
     bends: Vec<Bend>,
     cones: Vec<Cone>,
     reach: Option<Reach>,
+    links: Vec<tether::Link>,
+    driven: Vec<tether::Driven>,
     /// Each part's transform before and after the last noted step; empty until [method note_between].
     between: Vec<(Transform3D, Transform3D)>,
 }

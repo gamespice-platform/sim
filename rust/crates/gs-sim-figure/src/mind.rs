@@ -220,6 +220,8 @@ pub struct Out {
     pub rate: f64,
 }
 
+/// How long feet on the floor may last and still be the touch between two hops, in seconds.
+const HOP_TOUCH: f64 = 0.05;
 const SPRINT_SECONDS: f64 = 0.2;
 const CLIMB_SECONDS: f64 = 0.3;
 const SUPPORT_SECONDS: f64 = 0.15;
@@ -266,6 +268,7 @@ pub struct Mind {
     air_vertical: f64,
     was_on_floor: bool,
     land_left: f64,
+    touch: f64,
 }
 
 impl Mind {
@@ -289,6 +292,7 @@ impl Mind {
         self.air_time = 0.0;
         self.was_on_floor = true;
         self.land_left = 0.0;
+        self.touch = 0.0;
     }
 
     /// One step. `blocked` is asked whether the straight line between two world points hits a wall,
@@ -353,6 +357,19 @@ impl Mind {
         out
     }
 
+    /// Whether this is still the touch between two hops, in which the air state is held: the run
+    /// clip showed once a hop (`GSPlayerAnimState._hop_touch`).
+    fn hop_touch(&mut self, m: &Motion, delta: f64, speed: f64) -> bool {
+        let airborne = matches!(self.state, State::Jump | State::Fall);
+        let touching = airborne && m.on_floor && !m.swimming && !m.climbing;
+        self.touch = if touching && speed > self.tune.move_speed {
+            self.touch + delta
+        } else {
+            0.0
+        };
+        self.touch > 0.0 && self.touch < HOP_TOUCH
+    }
+
     /// The movement state after `delta` more seconds (`GSAnimationLocomotion.advance`).
     fn advance(&mut self, m: &Motion, delta: f64, speed: f64) {
         let t = self.tune;
@@ -361,6 +378,9 @@ impl Mind {
             return;
         }
         let speed = if speed.is_nan() { m.speed } else { speed };
+        if self.hop_touch(m, delta, speed) {
+            return;
+        }
         if m.swimming || m.climbing {
             self.state = if m.swimming {
                 State::Swim
