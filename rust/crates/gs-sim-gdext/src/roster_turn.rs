@@ -1,6 +1,7 @@
 //! `GSSimRosterTurn`: the rest of a moving or fighting player's tick after its controller, when `GSSimWorld` takes its weapon
 //! turn. Fatal Contact's `_finish_batched_player` with `tick_post_head` and `_order_turn` is the specification; a row that is
-//! settled, quiet, near a volume, fallen out or not answered by the post-head pass goes back to them untouched.
+//! settled, quiet, near a volume, fallen out or not answered by the post-head pass goes back to them untouched; with
+//! `take_headed` the last three run the script's head and only the rest here.
 
 use crate::hulls::GSSimHullWorld;
 use crate::roster_tick::{GSSimRosterTick, field, is, put};
@@ -21,6 +22,9 @@ const TAKEN: i64 = 1;
 const STIRRED: i64 = 2;
 /// Bits of the same answer: the player's protection was let go.
 const UNPROTECTED: i64 = 4;
+/// Bits of `take_headed`'s answer: the script's own head ran, and the player does not stand where the motor left it.
+const HEADED: i64 = 8;
+const CARRIED: i64 = 16;
 /// Floats per row of the post-head pass.
 const HEAD: usize = 6;
 /// The motor batch's word for a row whose move gs-sim's hull world was told of (`GSFpsMotorBatch.told`).
@@ -55,6 +59,7 @@ names! {
     _view_owed, _posture_tick, _late_behind_now, _muzzle, late_fire_aim, late_fire_behind, flag_one_hand, hull_slot,
     ladder, swim, _fall_out_depth, flashlight_cfg, flashlight_ready, _flashlight_held, rust_lamp, rust_lamp_due, rust_lamp_press,
     rust_lamp_was, rust_lamp_alive, muzzle_position, _fit_hitboxes_k, _flashlight_hands, global_position,
+    _post_head,
     // Its row and health.
     regen_at, step_regen, owns_regen, tick, alive, invulnerable, invulnerable_until_tick,
     // A state, a command and a volume list.
@@ -97,6 +102,10 @@ struct Turn {
     late_aim: bool,
     late: i64,
     stirred: bool,
+    /// The script fitted the hitboxes and ran the map's volumes: only what comes after them is written.
+    headed: bool,
+    /// The volumes moved the player from where the motor left it.
+    carried: bool,
     lamp: Lamp,
     wish: Variant,
 }
@@ -192,6 +201,7 @@ impl GSSimRosterTurn {
         self.enrol(id, player);
         let turn = match self.players.get(&id) {
             Some(r) if r.plain => due(&self.k, r, &pair, self.now.tick)
+                .and_then(|()| clear(&self.k, r, self.now.tick))
                 .and_then(|()| read(&self.k, r, &pair, &self.now)),
             _ => Err(Why::NotPlain),
         };
@@ -200,6 +210,72 @@ impl GSSimRosterTurn {
             Err(why) => {
                 self.refused[0][why as usize] += 1;
                 0
+            }
+        }
+    }
+
+    /// [method take] for a player the map's volumes may reach too: when only that stands in the way, the player's own
+    /// `_post_head(tick, delta)` runs (hitboxes, the map's volumes, pits), and the rest of the turn is taken from where it
+    /// left the player. Its bits plus 8 when that head ran, plus 16 when it moved the player from the motor's end. 8 or 24
+    /// alone: the script owes the turn after its head. A refusal is counted as [method take]'s only when the turn is the script's.
+    #[func(gd_self)]
+    fn take_headed(
+        mut this: Gd<Self>,
+        id: i64,
+        player: Gd<Object>,
+        pair: AnyArray,
+        told: bool,
+    ) -> i64 {
+        crate::calls::hit("GSSimRosterTurn.take_headed");
+        let (mut player, rested, tick, delta, head) = {
+            let mut me = this.bind_mut();
+            let me = &mut *me;
+            me.enrol(id, player.clone());
+            let (k, now) = (&me.k, &me.now);
+            let asked = match me.players.get(&id) {
+                Some(r) if r.plain => due(k, r, &pair, now.tick).map(|()| r),
+                _ => Err(Why::NotPlain),
+            };
+            let refused = match asked {
+                Ok(r) => {
+                    let whole = clear(k, r, now.tick).and_then(|()| read(k, r, &pair, now));
+                    match (whole, field::<Vector3>(&r.state, &k.position)) {
+                        (Ok(turn), _) => return me.turn(id, turn, told),
+                        (Err(_), Some(at)) => Ok(at),
+                        (Err(why), None) => Err(why),
+                    }
+                }
+                Err(why) => Err(why),
+            };
+            match refused {
+                Ok(at) => (player, at, now.tick, now.delta, k._post_head.clone()),
+                Err(why) => {
+                    me.refused[0][why as usize] += 1;
+                    return 0;
+                }
+            }
+        };
+        // Script of the map and the game: nothing of this object is held while it runs.
+        player.call(&head, &[tick.to_variant(), delta.to_variant()]);
+        let mut me = this.bind_mut();
+        let me = &mut *me;
+        me.enrol(id, player);
+        let turn = match me.players.get(&id) {
+            Some(r) => after_head(&me.k, r, &pair, &me.now, rested),
+            None => Err(Why::Field),
+        };
+        match turn {
+            Ok(turn) => {
+                let carried = turn.carried;
+                me.turn(id, turn, told) | HEADED | if carried { CARRIED } else { 0 }
+            }
+            Err(why) => {
+                me.refused[0][why as usize] += 1;
+                let at = me
+                    .players
+                    .get(&id)
+                    .and_then(|r| field::<Vector3>(&r.state, &me.k.position));
+                HEADED | if at == Some(rested) { 0 } else { CARRIED }
             }
         }
     }
@@ -285,6 +361,7 @@ impl GSSimRosterTurn {
             let still = field(&r.controller, &k._external_velocity) == Some(Vector3::ZERO);
             let ready = want(still, Why::Pushed)
                 .and_then(|()| due(k, r, &pair, tick))
+                .and_then(|()| clear(k, r, tick))
                 .and_then(|()| {
                     let ended = ticks.bind_mut().end_row(i, &ends, tick, &mut ended);
                     want(ended, Why::End)
@@ -415,11 +492,14 @@ impl GSSimRosterTurn {
         let (k, now) = (&self.k, &self.now);
         let p = &mut r.player;
         put(p, &k._head_tick, -1_i64);
-        put(p, &k._post_moved, t.stirred);
+        if !t.headed {
+            put(p, &k._post_moved, t.stirred);
+        }
         if let Some(scale) = t.scale {
             p.call(&k._fit_hitboxes_k, &[scale.to_variant()]);
         }
-        if now.gates & MECHANICS != 0
+        if !t.headed
+            && now.gates & MECHANICS != 0
             && (now.gates & LEAN == 0 || field(p, &k.global_position) != Some(t.feet))
         {
             put(p, &k.global_position, t.feet);
@@ -485,9 +565,14 @@ impl GSSimRosterTurn {
         if let Some(hulls) = &mut self.hulls {
             let slot = field::<i64>(p, &k.hull_slot).unwrap_or(-1);
             let (x, y, z) = (t.feet.x, t.feet.y, t.feet.z);
-            hulls
-                .bind_mut()
-                .turn(slot, x.into(), y.into(), z.into(), !told, false);
+            hulls.bind_mut().turn(
+                slot,
+                x.into(),
+                y.into(),
+                z.into(),
+                !told || t.carried,
+                false,
+            );
         }
         said
     }
@@ -570,6 +655,12 @@ fn want(ok: bool, why: Why) -> Result<(), Why> {
     if ok { Ok(()) } else { Err(why) }
 }
 
+/// Whether the prefilter marked player `r` clear of the map's volumes for `tick`.
+fn clear(k: &Names, r: &Enrolled, tick: i64) -> Result<(), Why> {
+    let at = field::<i64>(&r.player, &k._volumes_clear_tick).ok_or(Why::Field)?;
+    want(at == tick, Why::VolumesClear)
+}
+
 /// Whether player `r` is one of the moving and fighting players of `tick`, before its feet are looked at.
 fn due(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Result<(), Why> {
     let p = &r.player;
@@ -577,7 +668,6 @@ fn due(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Result<(), Why> {
     let is = |o, name| field::<bool>(o, name).ok_or(Why::Field);
     want(is(p, &k.rust_turn)?, Why::Unarmed)?;
     want(at(&k._head_tick)? == tick, Why::HeadTick)?;
-    want(at(&k._volumes_clear_tick)? == tick, Why::VolumesClear)?;
     want(at(&k._settled_tick)? != tick, Why::Settled)?;
     want(at(&k._quiet_tick)? != tick, Why::Quiet)?;
     want(!is(p, &k.flag_one_hand)?, Why::OneHand)?;
@@ -585,7 +675,7 @@ fn due(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Result<(), Why> {
     want(pair.len() == 2, Why::Pair)
 }
 
-/// What the turn of player `r`, who is [`due`], reads; why not when the script has to take it.
+/// What the turn of player `r`, who is [`due`] and [`clear`], reads; why not when the script has to take it.
 fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Result<Turn, Why> {
     let p = &r.player;
     let out: PackedFloat64Array = field(p, &k._head_out).ok_or(Why::Field)?;
@@ -604,28 +694,55 @@ fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Result<Turn, W
     let far = f64::from(start.distance_squared_to(feet)) > now.slack_sq;
     want(!far, Why::Far)?;
     want(f64::from(feet.y) >= now.floor - depth, Why::FellOut)?;
-    turn_of(k, r, pair, now, head, feet).ok_or(Why::Field)
+    let turn = turn_of(k, r, pair, now, Some(head[2]), feet);
+    turn.ok_or(Why::Field)
 }
 
-/// [`read`]'s turn of a player at `feet`, clear of the volumes; `None` when a field is missing.
+/// [`read`] for a player whose own `_post_head` just ran, `rested` being where the motor left it.
+fn after_head(
+    k: &Names,
+    r: &Enrolled,
+    pair: &AnyArray,
+    now: &Frame,
+    rested: Vector3,
+) -> Result<Turn, Why> {
+    let is = |o, name| field::<bool>(o, name).ok_or(Why::Field);
+    want(is(&r.player, &k.rust_turn)?, Why::Unarmed)?;
+    want(!is(&r.player, &k.flag_one_hand)?, Why::OneHand)?;
+    want(is(&r.health, &k.alive)?, Why::Dead)?;
+    let feet: Vector3 = field(&r.state, &k.position).ok_or(Why::Field)?;
+    let mut turn = turn_of(k, r, pair, now, None, feet).ok_or(Why::Field)?;
+    turn.carried = feet != rested;
+    Ok(turn)
+}
+
+/// The turn of a player at `feet`: clear of the volumes with its hitboxes at height scale `scale`, or `None` after its own
+/// head. No turn when a field is missing.
 fn turn_of(
     k: &Names,
     r: &Enrolled,
     pair: &AnyArray,
     now: &Frame,
-    head: &[f64],
+    scale: Option<f64>,
     feet: Vector3,
 ) -> Option<Turn> {
     let p = &r.player;
-    let scale = if p.get(&k.hitboxes).is_nil()
-        || (now.gates & HULLS != 0 && field::<f64>(p, &k._fit_k)? == head[2])
-    {
-        None
-    } else {
-        Some(head[2])
+    let headed = scale.is_none();
+    let scale = match scale {
+        Some(k_now)
+            if !p.get(&k.hitboxes).is_nil()
+                && (now.gates & HULLS == 0 || field::<f64>(p, &k._fit_k)? != k_now) =>
+        {
+            Some(k_now)
+        }
+        _ => None,
     };
-    let stirred = now.gates & MECHANICS != 0
-        && (now.gates & ACTS != 0 || !dry(k, p, &k.ladder)? || !dry(k, p, &k.swim)?);
+    let stirred = if headed {
+        field::<bool>(p, &k._post_moved)?
+    } else {
+        now.gates & MECHANICS != 0
+            && (now.gates & ACTS != 0 || !dry(k, p, &k.ladder)? || !dry(k, p, &k.swim)?)
+    };
     let fire: Gd<Object> = pair.at(1).try_to().ok()?;
     let late: Vector2 = field(p, &k.late_fire_aim)?;
     let late_aim = !late.x.is_nan();
@@ -649,6 +766,8 @@ fn turn_of(
         late_aim,
         late: field(p, &k.late_fire_behind)?,
         stirred,
+        headed,
+        carried: false,
         lamp,
         wish: pair.at(0),
     })

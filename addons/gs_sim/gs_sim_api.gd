@@ -84,5 +84,6 @@ extends RefCounted
 # 76: GSSimKillcamPoses.
 # 77: GSSimVolumes.add_masked and near_bits, GSSimCrowdGrid.fill_nodes.
 # 78: GSSimRagdollPose.links, keep_joined, drives, drive, cap_spins, tip_plank.
-const LEVEL := 78
+# 79: GSSimRosterTurn.refusals, take_headed; GSSimMotorBatch.reused_rows.
+const LEVEL := 79
 const OLDEST := 1
