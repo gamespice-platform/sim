@@ -268,6 +268,7 @@ dependencies = [
  "gs-sim-navbuild",
  "gs-sim-navjoin",
  "gs-sim-navpoly",
+ "gs-sim-navroute",
  "gs-sim-net-history",
  "gs-sim-npcai",
  "gs-sim-objective",
@@ -380,6 +381,13 @@ version = "0.1.0"
 
 [[package]]
 name = "gs-sim-navpoly"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
+
+[[package]]
+name = "gs-sim-navroute"
 version = "0.1.0"
 dependencies = [
  "gs-sim-math",

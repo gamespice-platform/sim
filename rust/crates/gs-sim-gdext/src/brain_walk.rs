@@ -29,13 +29,16 @@ fn field<T: FromGodot>(d: &VarDictionary, key: &str) -> Option<T> {
 }
 
 impl Guide for World {
-    fn route(&mut self, from: Vec3, to: Vec3) -> (Vec<Vec3>, Vec<i32>) {
+    fn route(&mut self, from: Vec3, to: Vec3) -> Option<(Vec<Vec3>, Vec<i32>)> {
         let args = [gv(from).to_variant(), gv(to).to_variant()];
         let answer = any_dict::element(&self.route.call(&args));
+        if field(&answer, "later").unwrap_or(false) {
+            return None;
+        }
         let points: PackedVector3Array = field(&answer, "points").unwrap_or_default();
         let rides: PackedInt32Array = field(&answer, "rides").unwrap_or_default();
         let points = points.as_slice().iter().map(|&p| v3(p)).collect();
-        (points, rides.as_slice().to_vec())
+        Some((points, rides.as_slice().to_vec()))
     }
 
     fn ladder(&mut self, ride: i32) -> Option<Ladder> {

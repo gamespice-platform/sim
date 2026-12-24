@@ -56,7 +56,8 @@ pub struct Ladder {
 /// The game's two answers to a walk.
 pub trait Guide {
     /// The corners from `from` to `to` and per corner the ride it starts (-1 none).
-    fn route(&mut self, from: Vec3, to: Vec3) -> (Vec<Vec3>, Vec<i32>);
+    /// `None` when the game has no time for it now: the walk goes on as it was and asks again.
+    fn route(&mut self, from: Vec3, to: Vec3) -> Option<(Vec<Vec3>, Vec<i32>)>;
     /// The ladder behind a ride id; `None` when the game takes the ride itself.
     fn ladder(&mut self, ride: i32) -> Option<Ladder>;
 }
@@ -66,7 +67,7 @@ pub trait Guide {
 pub struct Walked {
     pub dir: Vec2,
     pub passed: usize,
-    /// A route was asked for; `passed` counts its corners.
+    /// A route was taken; `passed` counts its corners.
     pub asked: bool,
     /// The last ride reached that is no ladder, -1 for none.
     pub ride: i32,
@@ -90,9 +91,15 @@ impl Road {
         let spent = self.next >= self.corners.len();
         let lost = spent && goal != NOWHERE && level(here, goal) >= ARRIVED_HEIGHT;
         let asked = goal != self.goal || lost;
+        let mut answered = false;
         if asked {
-            let (corners, rides) = guide.route(here, goal);
-            self.load(goal, corners.into_iter(), &rides);
+            if let Some((corners, rides)) = guide.route(here, goal) {
+                self.load(goal, corners.into_iter(), &rides);
+                answered = true;
+            } else {
+                // still on the old corners; the goal is not theirs, so the next step asks again
+                self.goal = NOWHERE;
+            }
         }
         let at = flat(here);
         let from = self.next;
@@ -115,17 +122,17 @@ impl Road {
             }
         }
         Walked {
-            dir: self.heading(at),
+            dir: self.heading(at, goal),
             passed: self.next - from,
-            asked,
+            asked: answered,
             ride,
             ladder,
         }
     }
 
-    /// The flat direction from `at` to the next corner, else to the goal.
-    fn heading(&self, at: Vec2) -> Vec2 {
-        let way = flat(self.corners.get(self.next).copied().unwrap_or(self.goal)) - at;
+    /// The flat direction from `at` to the next corner, else to `goal`.
+    fn heading(&self, at: Vec2, goal: Vec3) -> Vec2 {
+        let way = flat(self.corners.get(self.next).copied().unwrap_or(goal)) - at;
         if way.length() as f64 > 0.01 {
             way.normalized()
         } else {
@@ -286,9 +293,9 @@ mod tests {
     struct Map(Vec<Vec3>, Vec<i32>, usize);
 
     impl Guide for Map {
-        fn route(&mut self, _from: Vec3, _to: Vec3) -> (Vec<Vec3>, Vec<i32>) {
+        fn route(&mut self, _from: Vec3, _to: Vec3) -> Option<(Vec<Vec3>, Vec<i32>)> {
             self.2 += 1;
-            (self.0.clone(), self.1.clone())
+            (!self.0.is_empty()).then(|| (self.0.clone(), self.1.clone()))
         }
 
         fn ladder(&mut self, ride: i32) -> Option<Ladder> {
@@ -312,6 +319,20 @@ mod tests {
         let w = r.walk(HERE, FAR, false, &mut map);
         assert_eq!((w.passed, w.asked, w.ride), (0, false, -1));
         assert_eq!((w.dir, map.2), (Vec2::new(1.0, 0.0), 1));
+    }
+
+    #[test]
+    fn a_route_put_off_is_asked_for_again() {
+        let mut r = Road::default();
+        let mut busy = Map(vec![], vec![], 0);
+        let side = Vec3::new(0.0, 0.0, 5.0);
+        r.walk(HERE, side, false, &mut Map(vec![side], vec![], 0));
+        let w = r.walk(HERE, FAR, false, &mut busy);
+        assert_eq!((w.asked, w.dir), (false, Vec2::new(0.0, 1.0)));
+        assert!(!r.walk(HERE, FAR, false, &mut busy).asked);
+        assert_eq!(busy.2, 2);
+        let w = r.walk(HERE, FAR, false, &mut Map(vec![FAR], vec![], 0));
+        assert_eq!((w.asked, w.dir), (true, Vec2::new(1.0, 0.0)));
     }
 
     #[test]

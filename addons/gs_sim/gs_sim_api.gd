@@ -27,5 +27,6 @@ extends RefCounted
 # 21: GSSimBotRows; GSSimBotMind.row_load, row_settle, row_road and row_intent.
 # 22: GSSimWorld.step_roster_lamps.
 # 23: GSSimWornPose.
-const LEVEL := 23
+# 24: GSSimNavRoute; GSSimBotMind reads "later" in a route answer.
+const LEVEL := 24
 const OLDEST := 1

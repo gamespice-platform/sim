@@ -199,6 +199,8 @@ mod navline;
 mod navpoints;
 #[cfg(feature = "navpoly")]
 mod navpoly;
+#[cfg(feature = "navroute")]
+mod navroute;
 #[cfg(feature = "navbuild")]
 mod navsearch;
 #[cfg(feature = "net_bits")]

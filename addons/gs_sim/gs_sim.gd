@@ -60,6 +60,7 @@ const MODULES := {
 	&"timer": &"GSSimTimer",
 	&"navjoin": &"GSSimNavJoin",
 	&"navpoly": &"GSSimNavPoly",
+	&"navroute": &"GSSimNavRoute",
 	&"navbuild": &"GSSimNavBuild",
 	&"navline": &"GSSimNavLine",
 	&"navpoints": &"GSSimNavPoints",
