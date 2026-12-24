@@ -12,10 +12,20 @@ use gs_sim_brain::num::{Stream, Vec3};
 const IO_LEN: usize = 25;
 
 /// The world's two answers, asked when the plan needs them.
-struct World {
+pub(crate) struct World {
     points: Callable,
     walkable: Callable,
     held: PackedVector3Array,
+}
+
+impl World {
+    pub(crate) fn new(points: Callable, walkable: Callable) -> Self {
+        Self {
+            points,
+            walkable,
+            held: PackedVector3Array::new(),
+        }
+    }
 }
 
 impl Ground for World {
@@ -43,7 +53,7 @@ impl Ground for World {
     }
 }
 
-fn rows(a: &PackedVector3Array) -> Vec<Vec3> {
+pub(crate) fn rows(a: &PackedVector3Array) -> Vec<Vec3> {
     a.as_slice().iter().map(|&v| v3(v)).collect()
 }
 
@@ -122,11 +132,7 @@ impl GSSimBotMind {
                 owner: a[22] as i64,
             }),
         };
-        let mut world = World {
-            points,
-            walkable,
-            held: PackedVector3Array::new(),
-        };
+        let mut world = World::new(points, walkable);
         let mut rng = Stream::new(self.brain_key, a[15] as i64);
         goal.plan(&me, &flags, &mut world, &mut rng);
         let (d, n, f) = (goal.dest, goal.anchor, goal.face);

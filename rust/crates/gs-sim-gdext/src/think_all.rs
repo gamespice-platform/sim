@@ -6,6 +6,7 @@
 //! lost it to a death is only sensed: the script's `_on_engaged` and `_target_down` come first.
 
 use crate::bots::{GSSimBotSenses, Packed};
+use crate::bot_jobs::Jobs;
 use crate::brain::GSSimBotMind;
 use crate::brain_think::{Asked, ROW_LEN, flag};
 use crate::think_mt::perceive_rows;
@@ -111,6 +112,7 @@ impl GSSimBotThinkAll {
                 pick,
                 (sounds.as_slice(), newest),
                 &|| row[18],
+                None,
                 &mut out[i * ANSWER..(i + 1) * ANSWER],
             );
         }
@@ -134,6 +136,7 @@ pub(crate) fn think(
     pick: &[i32],
     (sounds, newest): (&[f64], i64),
     speed: &dyn Fn() -> f64,
+    jobs: Option<&mut Jobs>,
     out: &mut [f64],
 ) -> i64 {
     let (eye, here) = (vec3(r, 2), vec3(r, 34));
@@ -160,8 +163,19 @@ pub(crate) fn think(
     if sensed[1] as u32 & (event::ENGAGED | event::DOWN) != 0 {
         return 0;
     }
+    let mut counter = sensed[2];
+    let planned;
+    let r = match jobs.and_then(|j| mind.plan_due(j, counter)) {
+        Some(drawn) => {
+            counter = drawn;
+            out[3] = drawn;
+            planned = mind.resident.row;
+            &planned[..]
+        }
+        None => r,
+    };
     let q = asked(held, r, velocities, sensed[0], (eye, here), speed);
-    let acted = mind.think_core(&q, yaw, pitch, sensed[2], r[16]);
+    let acted = mind.think_core(&q, yaw, pitch, counter, r[16]);
     out[0] = 2.0;
     out[1 + SENSED..].copy_from_slice(&acted);
     q.flags

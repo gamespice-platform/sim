@@ -6,6 +6,7 @@
 //! script's mirrors missed is owed until it asks ([`GSSimBotMind::row_settle`]).
 
 use crate::bots::{GSSimBotSenses, Packed};
+use crate::bot_jobs::{Job, Jobs};
 use crate::brain::{GSSimBotMind, gv, v3};
 use crate::brain_think::{flag, happened, stage};
 use crate::brain_walk::event as way;
@@ -86,7 +87,7 @@ struct Owed {
 /// A bot's row, kept between thinks.
 pub(crate) struct Resident {
     /// `think_all`'s row; its moving values are renewed every think.
-    row: [f64; ROW],
+    pub(crate) row: [f64; ROW],
     loaded: bool,
     /// Whether the row may serve the next think too, when this one is plain.
     keep: bool,
@@ -96,8 +97,10 @@ pub(crate) struct Resident {
     scan_turn: i64,
     brain_id: i64,
     /// Where the bot is tied to and how far it may stray (infinity: nowhere).
-    anchor: Vector3,
-    leash: f64,
+    pub(crate) anchor: Vector3,
+    pub(crate) leash: f64,
+    /// The job, where the mind plans it.
+    pub(crate) job: Job,
     /// Whether the mind holds the pick-up plan (else the script does).
     held_errand: bool,
     standoff: Standoff,
@@ -124,6 +127,7 @@ impl Default for Resident {
             brain_id: 0,
             anchor: Vector3::INF,
             leash: 0.0,
+            job: Job::default(),
             held_errand: false,
             standoff: Standoff::default(),
             hint: 0,
@@ -293,7 +297,7 @@ impl Resident {
     }
 }
 
-fn put(r: &mut [f64], at: usize, v: Vector3) {
+pub(crate) fn put(r: &mut [f64], at: usize, v: Vector3) {
     r[at] = f64::from(v.x);
     r[at + 1] = f64::from(v.y);
     r[at + 2] = f64::from(v.z);
@@ -348,7 +352,8 @@ impl<'a> Tick<'a> {
 }
 
 /// One think of every mind in `minds` with a loaded row, `ANSWER` values each; `body` and
-/// `magazines` give a mind's contact and rounds. All 0 for one that did not think.
+/// `magazines` give a mind's contact and rounds, `jobs` the objective a due job is planned from. All 0 for one that did not think.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn think_minds(
     held: &Arc<Packed>,
     minds: Vec<Option<Gd<GSSimBotMind>>>,
@@ -357,6 +362,7 @@ pub(crate) fn think_minds(
     tick: &Tick,
     los: &Callable,
     shot_speed: &Callable,
+    mut jobs: Option<&mut Jobs>,
 ) -> Vec<f64> {
     let n = minds.len();
     let mut out = vec![0.0f64; n * ANSWER];
@@ -403,6 +409,7 @@ pub(crate) fn think_minds(
             pick,
             (tick.sounds, tick.newest),
             &speed,
+            jobs.as_deref_mut(),
             answer,
         );
         mind.row_answered(answer, held, tick.velocities, flags);
@@ -469,6 +476,7 @@ impl GSSimBotRows {
             &tick,
             &los,
             &shot_speed,
+            None,
         ))
     }
 }
@@ -548,6 +556,7 @@ impl GSSimBotMind {
         kept.held_errand = holds != 0.0;
         kept.anchor = anchor;
         kept.leash = leash;
+        kept.job = Job::default();
         kept.untold = 0;
         kept.standoff = Standoff::resumed(v3(spot), since, last);
         kept.owed = Owed::default();

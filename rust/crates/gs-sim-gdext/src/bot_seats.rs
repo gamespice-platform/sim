@@ -4,13 +4,18 @@
 //! [`GSSimBotSeat::row_touch`]. A tick then asks the script only about the bots whose seat no
 //! longer holds ([`GSSimBotSeats::rows_due`]) and tells it only of the thinks it has a part in.
 
+use crate::bot_jobs::Jobs;
 use crate::bot_rows::{PLAIN, Tick, think_minds};
 use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::GSSimBotMind;
+use crate::brain_goal::{World, rows};
 use crate::think_all::ANSWER;
 use godot::builtin::AnyArray;
 use godot::obj::InstanceId;
 use godot::prelude::*;
+use gs_sim_brain::goal::Hill;
+use gs_sim_brain::memory::NOWHERE;
+use gs_sim_brain::num::Vec3;
 use std::cell::Cell;
 use std::collections::HashMap;
 
@@ -47,6 +52,8 @@ pub struct GSSimBotSeat {
     due: f64,
     /// Whether the bot looks over the drops.
     looks: bool,
+    /// The roles' stamp where the mind plans the job itself.
+    job: Option<i64>,
 }
 
 #[godot_api]
@@ -75,13 +82,17 @@ impl GSSimBotSeat {
         facts: &Facts,
         held: &Packed,
         flags: &[i32],
+        roles: Option<i64>,
     ) -> bool {
         if !self.sure.get()
             || self.me != Some(me)
             || self.facts.stamp != facts.stamp
             || self.facts.world != facts.world
             || (self.looks && (facts.floor < 0 || self.facts.floor != facts.floor))
-            || (facts.jobs && now >= self.due)
+            || match self.job {
+                Some(_) => self.job != roles,
+                None => facts.jobs && now >= self.due,
+            }
         {
             return false;
         }
@@ -107,6 +118,9 @@ pub struct GSSimBotSeats {
     bodies: Vec<Variant>,
     minds: Vec<Option<Gd<GSSimBotMind>>>,
     facts: Facts,
+    /// This tick's objective, where the minds plan their jobs, and the plans they made of it.
+    jobs: Option<Jobs>,
+    planned: Vec<f64>,
 }
 
 #[godot_api]
@@ -183,6 +197,8 @@ impl GSSimBotSeats {
             return;
         };
         self.minds[at] = Some(mind.clone());
+        let planning = mind.bind().resident.job.on;
+        let job = self.jobs.as_ref().filter(|_| planning).map(|j| j.roles);
         self.seats.insert(brain, seat.instance_id());
         let mut seat = seat;
         let mut s = seat.bind_mut();
@@ -193,7 +209,62 @@ impl GSSimBotSeats {
         s.team = team as i32;
         s.due = due;
         s.looks = looks;
+        s.job = job;
         s.sure.set(sure);
+    }
+
+    /// The objective this tick's due jobs are planned from, before [`Self::rows_due`]; without
+    /// this call a due job is the script's. `facts`: whether it is active, the hill (3, INF for
+    /// none), its radius and owner, and a stamp that moves with any role. `musters` is 1 for a
+    /// team whose wave has yet to go; the rest as in `GSSimBotMind.goal_plan`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn jobs_due(
+        &mut self,
+        facts: PackedFloat64Array,
+        musters: PackedByteArray,
+        known: PackedByteArray,
+        home: PackedVector3Array,
+        flag: PackedVector3Array,
+        capture: PackedVector3Array,
+        state: PackedInt32Array,
+        carrier: PackedInt64Array,
+        points: Callable,
+        walkable: Callable,
+    ) {
+        crate::calls::hit("GSSimBotSeats.jobs_due");
+        self.jobs = None;
+        let &[active, x, y, z, radius, owner, roles] = facts.as_slice() else {
+            return;
+        };
+        let at = Vec3::new(x as f32, y as f32, z as f32);
+        let jobs = Jobs {
+            active: active != 0.0,
+            known: known.to_vec(),
+            home: rows(&home),
+            flag: rows(&flag),
+            capture: rows(&capture),
+            state: state.to_vec(),
+            carrier: carrier.to_vec(),
+            hill: (at != NOWHERE).then_some(Hill {
+                at,
+                radius,
+                owner: owner as i64,
+            }),
+            musters: musters.to_vec(),
+            roles: roles as i64,
+            world: World::new(points, walkable),
+        };
+        self.jobs = jobs.whole().then_some(jobs);
+    }
+
+    /// The jobs [`Self::think_due`] planned, 16 values each: the place in its `brains`, kind,
+    /// urgent, dest (3), anchor (3), leash, face (3), free_until, hold_until, when it is due next.
+    /// The script's `GSBotGoal` takes them before anything else of the tick.
+    #[func]
+    fn row_jobs(&mut self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotSeats.row_jobs");
+        PackedFloat64Array::from(std::mem::take(&mut self.planned))
     }
 
     /// One think of every bot of the tick that has its row ready, as `GSSimBotRows.think_rows`
@@ -214,6 +285,8 @@ impl GSSimBotSeats {
         tick: PackedFloat64Array,
     ) -> VarArray {
         crate::calls::hit("GSSimBotSeats.think_due");
+        let mut jobs = self.jobs.take();
+        self.planned.clear();
         let minds = std::mem::take(&mut self.minds);
         let bodies = std::mem::take(&mut self.bodies);
         let held = senses.bind().share();
@@ -243,7 +316,22 @@ impl GSSimBotSeats {
             })
             .collect();
         let body = |i: usize| bodies[i].clone();
-        let out = think_minds(&held, minds, &body, &magazines, &tick, &los, &shot_speed);
+        let thinkers = if jobs.is_some() {
+            minds.clone()
+        } else {
+            Vec::new()
+        };
+        let out = think_minds(
+            &held,
+            minds,
+            &body,
+            &magazines,
+            &tick,
+            &los,
+            &shot_speed,
+            jobs.as_mut(),
+        );
+        self.mark_planned(thinkers);
         let mut words = vec![0u8; asked.len()];
         let (mut told, mut answers) = (Vec::new(), Vec::new());
         for (i, answer) in out.as_chunks::<ANSWER>().0.iter().enumerate() {
@@ -266,13 +354,28 @@ impl GSSimBotSeats {
 }
 
 impl GSSimBotSeats {
+    /// Keeps the plans `minds` made this tick for [`Self::row_jobs`], and when each is due again.
+    fn mark_planned(&mut self, minds: Vec<Option<Gd<GSSimBotMind>>>) {
+        for (i, mind) in minds.into_iter().enumerate() {
+            let Some(mut mind) = mind else {
+                continue;
+            };
+            let mut m = mind.bind_mut();
+            if !std::mem::take(&mut m.resident.job.planned) {
+                continue;
+            }
+            self.planned.extend(m.job_record(i));
+        }
+    }
+
     /// The mind of the tick's bot `i` when its seat holds.
     fn seated(&self, i: usize, now: f64, held: &Packed, flags: &[i32]) -> Option<Gd<GSSimBotMind>> {
         let seat = *self.seats.get(&self.brains[i]?)?;
         let mut seat = Gd::<GSSimBotSeat>::try_from_instance_id(seat).ok()?;
         let me = self.bodies[i].object_id()?;
         let mut seat = seat.bind_mut();
-        if seat.holds(me, now, &self.facts, held, flags) {
+        let roles = self.jobs.as_ref().map(|j| j.roles);
+        if seat.holds(me, now, &self.facts, held, flags, roles) {
             seat.mind.clone()
         } else {
             None

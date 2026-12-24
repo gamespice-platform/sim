@@ -53,5 +53,6 @@ extends RefCounted
 # 46: GSSimFlagView, GSSimTagJudge, GSSimKillLens.
 # 47: GSSimNetCore.submit_ledger, finish_ledger, export_ledger.
 # 48: GSSimNetPullRoster.own_copies.
-const LEVEL := 48
+# 49: GSSimBotSeats.jobs_due, .row_jobs and GSSimBotMind.row_job.
+const LEVEL := 49
 const OLDEST := 1
