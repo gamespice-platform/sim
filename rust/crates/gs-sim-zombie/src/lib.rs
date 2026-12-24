@@ -9,6 +9,7 @@
 use gs_sim_math::{Vec3, minf};
 
 pub mod decide;
+pub mod ground;
 pub mod kind;
 pub mod legs;
 pub mod open_move;

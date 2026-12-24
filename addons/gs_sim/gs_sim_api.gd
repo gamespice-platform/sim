@@ -67,5 +67,6 @@ extends RefCounted
 # 60: GSSimBotMind.row_marks, set_walkable.
 # 61: GSSimZombieLegs.
 # 62: GSSimCreaturePose, GSSimBugPose.
-const LEVEL := 62
+# 63: GSSimZombieBody.walk.
+const LEVEL := 63
 const OLDEST := 1
