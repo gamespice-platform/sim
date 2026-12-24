@@ -269,6 +269,9 @@ mod tests {
 
     #[test]
     fn the_variant_picks_the_dragged_leg_and_the_arms() {
+        // Level hips: their roll would tilt the axis the foot is measured about.
+        let mut level = gait();
+        level.numbers.hip = 0.0;
         for (variant, dragged, free) in [(0, 9, 8), (2, 8, 9)] {
             let mut p = rig();
             let frame = Frame {
@@ -277,7 +280,7 @@ mod tests {
                 variant,
                 ..Frame::default()
             };
-            gait().apply(&mut p, &frame);
+            level.apply(&mut p, &frame);
             assert!((about_x(&p, dragged) + 0.3).abs() < 1e-4);
             assert!(about_x(&p, free).abs() < 1e-6);
         }
