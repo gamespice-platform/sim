@@ -1,6 +1,7 @@
 //! `GSSimCrowdGrid`: gs-npc-ai's `GSNpcAiCrowdGrid` with the same methods and the same
 //! answers to the bit (`gs_sim_crowd::Grid`), plus `fill` to add a whole tick's crowd in one call.
 
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_crowd::Grid;
 use gs_sim_math::Vec3;
@@ -59,6 +60,28 @@ impl GSSimCrowdGrid {
         for (id, p) in ids.as_slice().iter().zip(at.as_slice()) {
             self.grid.add(*id, v3(*p));
         }
+    }
+
+    /// [method fill] from each node's global position; a node below [param kill_y] or not at a finite place is
+    /// left out, and the rows left out are the answer, in order.
+    #[func]
+    fn fill_nodes(
+        &mut self,
+        ids: PackedInt64Array,
+        nodes: Array<Gd<Node3D>>,
+        kill_y: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimCrowdGrid.fill_nodes");
+        let mut out = Vec::new();
+        for (row, (id, node)) in ids.as_slice().iter().zip(nodes.iter_shared()).enumerate() {
+            let p = node.get_global_position();
+            if f64::from(p.y) < kill_y || !p.is_finite() {
+                out.push(row as i32);
+            } else {
+                self.grid.add(*id, v3(p));
+            }
+        }
+        PackedInt32Array::from(out.as_slice())
     }
 
     #[func]

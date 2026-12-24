@@ -82,5 +82,6 @@ extends RefCounted
 # 74: GSSimKillcamRows; GSSimRosterTick starts held modifiers.
 # 75: GSSimBotSpacing.
 # 76: GSSimKillcamPoses.
-const LEVEL := 76
+# 77: GSSimVolumes.add_masked and near_bits, GSSimCrowdGrid.fill_nodes.
+const LEVEL := 77
 const OLDEST := 1

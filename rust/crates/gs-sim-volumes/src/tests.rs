@@ -118,3 +118,26 @@ fn columns_touch_boxes_by_feet_and_head() {
     assert!(set.touched(&[], &[]).is_empty());
     assert_eq!(set.touched(&[[f32::NAN; 3]], &[1.0]), vec![0, 1, 2]);
 }
+
+#[test]
+fn near_bits_joins_the_near_boxes() {
+    let mut set = VolumeSet::default();
+    set.add_masked(
+        Bounds::from_position_size([0.0, 0.0, 0.0], [2.0, 1.0, 2.0]),
+        1,
+    );
+    set.add_masked(
+        Bounds::from_position_size([1.0, 0.0, 0.0], [2.0, 1.0, 2.0]),
+        4,
+    );
+    set.add(Bounds::from_position_size([0.0, 0.0, 0.0], [9.0, 9.0, 9.0]));
+    let (below, above) = ([0.5, 2.0, 0.5], [0.5, 0.0, 0.5]);
+    assert_eq!(set.near_bits([1.5, 0.5, 1.0], below, above), 5);
+    // Feet two metres under the boxes, on the grown face, and just past it.
+    assert_eq!(set.near_bits([0.0, -2.0, 0.0], below, above), 1);
+    assert_eq!(set.near_bits([0.0, -2.01, 0.0], below, above), 0);
+    assert_eq!(set.near_bits([3.5, 1.0, 2.5], below, above), 4);
+    assert_eq!(set.near_bits([f32::NAN, 0.0, 0.0], below, above), -1);
+    set.clear();
+    assert_eq!(set.near_bits([1.5, 0.5, 1.0], below, above), 0);
+}

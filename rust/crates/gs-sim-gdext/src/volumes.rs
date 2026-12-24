@@ -49,6 +49,24 @@ impl GSSimVolumes {
         }
     }
 
+    /// Adds one volume with [param bits] for [method near_bits].
+    #[func]
+    fn add_masked(&mut self, aabb: Aabb, bits: i64) {
+        crate::calls::hit("GSSimVolumes.add_masked");
+        self.set.add_masked(
+            Bounds::from_position_size(v3(aabb.position), v3(aabb.size)),
+            bits,
+        );
+    }
+
+    /// The bits of every volume [param point] is near, or-ed together: near as in [method clear_of], and
+    /// every bit for a point that is not finite.
+    #[func]
+    fn near_bits(&self, point: Vector3, below: Vector3, above: Vector3) -> i64 {
+        crate::calls::hit("GSSimVolumes.near_bits");
+        self.set.near_bits(v3(point), v3(below), v3(above))
+    }
+
     #[func]
     fn count(&self) -> i64 {
         crate::calls::hit("GSSimVolumes.count");

@@ -46,15 +46,37 @@ impl Bounds {
 #[derive(Clone, Debug, Default)]
 pub struct VolumeSet {
     boxes: Vec<Bounds>,
+    /// A caller's own bits a box, for [`VolumeSet::near_bits`]; 0 for a plain [`VolumeSet::add`].
+    bits: Vec<i64>,
 }
 
 impl VolumeSet {
     pub fn clear(&mut self) {
         self.boxes.clear();
+        self.bits.clear();
     }
 
     pub fn add(&mut self, b: Bounds) {
+        self.add_masked(b, 0);
+    }
+
+    /// [`Self::add`] with `bits` that [`Self::near_bits`] reports.
+    pub fn add_masked(&mut self, b: Bounds, bits: i64) {
         self.boxes.push(b);
+        self.bits.push(bits);
+    }
+
+    /// The bits of every box `point` is near (see [`Bounds::near`]) or-ed together; every bit (-1) for a
+    /// point that is not finite, so the caller's exact rules answer for it.
+    pub fn near_bits(&self, point: [f32; 3], below: [f32; 3], above: [f32; 3]) -> i64 {
+        if !point.iter().all(|c| c.is_finite()) {
+            return -1;
+        }
+        self.boxes
+            .iter()
+            .zip(&self.bits)
+            .filter(|(b, _)| b.near(point, below, above))
+            .fold(0, |out, (_, bits)| out | bits)
     }
 
     pub fn len(&self) -> usize {
