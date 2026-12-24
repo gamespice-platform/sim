@@ -87,5 +87,6 @@ extends RefCounted
 # 79: GSSimRosterTurn.refusals, take_headed; GSSimMotorBatch.reused_rows.
 # 80: GSSimVehicleCraft (probe, water, tracked, bike, boat, jet, mounts).
 # 81: GSSimRosterBots.press.
-const LEVEL := 81
+# 82: GSSimFpsBody.move_slide_world.
+const LEVEL := 82
 const OLDEST := 1

@@ -660,6 +660,74 @@ fn full_in(p: &[f64]) -> (FullIn, Moves) {
     (inp, mv)
 }
 
+impl GSSimFpsBody {
+    /// The slide of `move_slide` against the map and, when `has_hulls`, `self.boxes`; `tun` has its 7 values.
+    #[allow(clippy::too_many_arguments)]
+    fn slide(
+        &mut self,
+        from: Vector3,
+        velocity: Vector3,
+        motion: Vector3,
+        height: f64,
+        mode: i64,
+        flag: bool,
+        tun: &PackedFloat64Array,
+        has_hulls: bool,
+        collision_mask: i64,
+        pass_out_mask: i64,
+    ) -> PackedFloat64Array {
+        let p = tun.as_slice();
+        let t = Tun {
+            max_slide_iterations: p[0] as i64,
+            crease_slide: p[1] != 0.0,
+            skin_width: p[2],
+            max_slide_planes: p[3] as i64,
+            step_height: p[4],
+            radius: p[5],
+            max_slope: p[6],
+            math_checks: self.math_checks,
+        };
+        let m = Masks {
+            collision: collision_mask,
+            pass_out: pass_out_mask,
+        };
+        let boxes = if has_hulls {
+            Some(&self.boxes[..])
+        } else {
+            None
+        };
+        let mut mover = Mover::new(&mut self.body, &mut self.space, m, boxes, t);
+        let (from, velocity, motion) = (mv(from), mv(velocity), mv(motion));
+        let r = if mode == 0 {
+            mover.move_walking(from, velocity, motion, height, flag)
+        } else {
+            mover.move_and_slide(from, velocity, motion, height, flag)
+        };
+        let c = mover.counters;
+        let flags = r.blocked as i64
+            | (r.ran_out as i64) << 1
+            | (r.stopped_on_duplicate as i64) << 2
+            | (r.met_steep_face as i64) << 3;
+        PackedFloat64Array::from(
+            &[
+                r.position.x as f64,
+                r.position.y as f64,
+                r.position.z as f64,
+                r.velocity.x as f64,
+                r.velocity.y as f64,
+                r.velocity.z as f64,
+                r.travelled,
+                flags as f64,
+                c.crease_leg_ticks as f64,
+                c.split_leg_ticks as f64,
+                c.world_touches as f64,
+                c.hull_blocks as f64,
+                c.hull_stops as f64,
+            ][..],
+        )
+    }
+}
+
 #[godot_api]
 impl GSSimFpsBody {
     /// The physics space queried; a new one forgets the rest memo.
@@ -890,20 +958,9 @@ impl GSSimFpsBody {
         pass_out_mask: i64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimFpsBody.move_slide");
-        let p = tun.as_slice();
-        if p.len() < 7 {
+        if tun.len() < 7 {
             return PackedFloat64Array::new();
         }
-        let t = Tun {
-            max_slide_iterations: p[0] as i64,
-            crease_slide: p[1] != 0.0,
-            skin_width: p[2],
-            max_slide_planes: p[3] as i64,
-            step_height: p[4],
-            radius: p[5],
-            max_slope: p[6],
-            math_checks: self.math_checks,
-        };
         self.boxes.clear();
         if has_hulls {
             for v in hulls.iter_shared() {
@@ -914,43 +971,61 @@ impl GSSimFpsBody {
                 });
             }
         }
-        let m = Masks {
-            collision: collision_mask,
-            pass_out: pass_out_mask,
+        self.slide(
+            from,
+            velocity,
+            motion,
+            height,
+            mode,
+            flag,
+            &tun,
+            has_hulls,
+            collision_mask,
+            pass_out_mask,
+        )
+    }
+
+    /// [`Self::move_slide`] from the feet `from` with the boxes of the hull world ([`Self::set_hull_world`])
+    /// as this body's own turn sees them ([`GSSimHullWorld::fill_in_turn`]); empty when it has no answer
+    /// (no world, the loop is not running, a lag-compensated mover): the script gathers.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn move_slide_world(
+        &mut self,
+        from: Vector3,
+        velocity: Vector3,
+        motion: Vector3,
+        height: f64,
+        mode: i64,
+        flag: bool,
+        tun: PackedFloat64Array,
+        collision_mask: i64,
+        pass_out_mask: i64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFpsBody.move_slide_world");
+        if tun.len() < 7 {
+            return PackedFloat64Array::new();
+        }
+        let Some((world, slot)) = self.world.as_mut() else {
+            return PackedFloat64Array::new();
         };
-        let boxes = if has_hulls {
-            Some(&self.boxes[..])
-        } else {
-            None
-        };
-        let mut mover = Mover::new(&mut self.body, &mut self.space, m, boxes, t);
-        let (from, velocity, motion) = (mv(from), mv(velocity), mv(motion));
-        let r = if mode == 0 {
-            mover.move_walking(from, velocity, motion, height, flag)
-        } else {
-            mover.move_and_slide(from, velocity, motion, height, flag)
-        };
-        let c = mover.counters;
-        let flags = r.blocked as i64
-            | (r.ran_out as i64) << 1
-            | (r.stopped_on_duplicate as i64) << 2
-            | (r.met_steep_face as i64) << 3;
-        PackedFloat64Array::from(
-            &[
-                r.position.x as f64,
-                r.position.y as f64,
-                r.position.z as f64,
-                r.velocity.x as f64,
-                r.velocity.y as f64,
-                r.velocity.z as f64,
-                r.travelled,
-                flags as f64,
-                c.crease_leg_ticks as f64,
-                c.split_leg_ticks as f64,
-                c.world_touches as f64,
-                c.hull_blocks as f64,
-                c.hull_stops as f64,
-            ][..],
+        if !world
+            .bind_mut()
+            .fill_in_turn(*slot, mv(from), &mut self.boxes)
+        {
+            return PackedFloat64Array::new();
+        }
+        self.slide(
+            from,
+            velocity,
+            motion,
+            height,
+            mode,
+            flag,
+            &tun,
+            true,
+            collision_mask,
+            pass_out_mask,
         )
     }
 

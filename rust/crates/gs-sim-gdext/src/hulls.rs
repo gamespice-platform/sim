@@ -32,6 +32,8 @@ pub struct GSSimHullWorld {
     live: bool,
     ids: Vec<i64>,
     feet: Vec<V3>,
+    /// Where the game last said each stands: `feet` without a batch's ticks run ahead (`set_feet`).
+    stood: Vec<V3>,
     radius: Vec<f64>,
     height: Vec<f64>,
     flags: Vec<i64>,
@@ -74,6 +76,7 @@ impl GSSimHullWorld {
         let n = ids.len().min(d.len() / SLOT_LEN);
         self.ids.clear();
         self.feet.clear();
+        self.stood.clear();
         self.radius.clear();
         self.height.clear();
         self.flags.clear();
@@ -92,6 +95,7 @@ impl GSSimHullWorld {
                 hull_grid::UNFILED
             });
         }
+        self.stood.extend_from_slice(&self.feet);
         self.memo.clear();
         self.memo.resize(n * n, 0);
         self.pair = pair.is_valid().then_some(pair);
@@ -103,11 +107,10 @@ impl GSSimHullWorld {
     #[func]
     fn moved(&mut self, slot: i64, x: f64, y: f64, z: f64) {
         crate::calls::hit("GSSimHullWorld.moved");
-        if let Some(f) = usize::try_from(slot)
-            .ok()
-            .and_then(|s| self.feet.get_mut(s))
-        {
-            *f = V3::new(x as f32, y as f32, z as f32);
+        let at = V3::new(x as f32, y as f32, z as f32);
+        if let Some(s) = usize::try_from(slot).ok().filter(|s| *s < self.feet.len()) {
+            self.feet[s] = at;
+            self.stood[s] = at;
         }
     }
 
@@ -231,6 +234,23 @@ impl GSSimHullWorld {
     /// Fills `out` with the boxes slot `slot`, standing at `me`, stops at. False (nothing
     /// written) when the world is not live or, unless `any`, the slot may not gather natively.
     pub fn fill(&mut self, slot: i64, me: V3, any: bool, out: &mut Vec<SlideBox>) -> bool {
+        self.fill_at(slot, me, any, false, out)
+    }
+
+    /// [`Self::fill`] in slot `slot`'s own turn after its motor (a push volume's slide): the slots
+    /// after it have not had theirs, so they stand where the game last said, whatever a batch ran ahead.
+    pub fn fill_in_turn(&mut self, slot: i64, me: V3, out: &mut Vec<SlideBox>) -> bool {
+        self.fill_at(slot, me, false, true, out)
+    }
+
+    fn fill_at(
+        &mut self,
+        slot: i64,
+        me: V3,
+        any: bool,
+        in_turn: bool,
+        out: &mut Vec<SlideBox>,
+    ) -> bool {
         let n = self.ids.len();
         let Ok(me_i) = usize::try_from(slot) else {
             return false;
@@ -245,7 +265,11 @@ impl GSSimHullWorld {
             if i == me_i || self.flags[i] & PRESENT == 0 {
                 continue;
             }
-            let f = self.feet[i];
+            let f = if in_turn && i > me_i {
+                self.stood[i]
+            } else {
+                self.feet[i]
+            };
             let (dx, dy, dz) = (me.x - f.x, me.y - f.y, me.z - f.z);
             let d2 = dx * dx + dy * dy + dz * dz;
             if d2 as f64 > self.reach_sq || self.flags[i] & ALIVE == 0 {
