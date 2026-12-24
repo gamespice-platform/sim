@@ -124,11 +124,11 @@ fn bind_of(skel: &Skel, skin: &Gd<Skin>, bone: i32) -> i32 {
         .unwrap_or(-1)
 }
 
-fn engine_v(v: V3) -> Vector3 {
+pub(crate) fn engine_v(v: V3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-fn engine_xf(x: &PoseXform) -> Transform3D {
+pub(crate) fn engine_xf(x: &PoseXform) -> Transform3D {
     let [a, b, c] = x.rows.map(engine_v);
     Transform3D::new(Basis::from_rows(a, b, c), engine_v(x.origin))
 }

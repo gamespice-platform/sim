@@ -70,5 +70,6 @@ extends RefCounted
 # 63: GSSimZombieBody.walk.
 # 64: GSSimHungerLevel.draw_scatter.
 # 65: GSSimWorld.begin_objectives, GSSimObjectives.keys_at.
-const LEVEL := 65
+# 66: GSSimViewArms.aim_hands, seat_hands, sway; GSSimGunSpring, GSSimWeaponCycle, GSSimViewReload.
+const LEVEL := 66
 const OLDEST := 1

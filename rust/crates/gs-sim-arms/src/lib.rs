@@ -7,6 +7,7 @@ pub use gs_sim_figure::Pose;
 pub use gs_sim_math::Vec3;
 
 mod fingers;
+pub mod hands;
 mod reach;
 mod swap;
 pub use fingers::Fingers;
@@ -17,6 +18,7 @@ pub mod near;
 mod pass;
 mod posed_box;
 pub mod wall;
+pub mod wall_spring;
 pub use pass::{Cut, Eye, bind_stretch, ease_lean, extend_limit_to, finite};
 pub use posed_box::{merge, posed_box, xform_box};
 pub use reach::{ArmIn, ArmOut, CLEAR, EXTEND, HOLD_CLEAR_TURN, SLIDE, UNWIND, reach_arm};

@@ -13,6 +13,7 @@ const WorldHoldChecks := preload("res://examples/world_hold_checks.gd")
 const DeadlineChecks := preload("res://examples/deadline_checks.gd")
 const ReachChecks := preload("res://examples/reach_checks.gd")
 const ReachPassChecks := preload("res://examples/reach_pass_checks.gd")
+const ViewArmsHandsChecks := preload("res://examples/view_arms_hands_checks.gd")
 const FollowChecks := preload("res://examples/follow_checks.gd")
 const FeetChecks := preload("res://examples/feet_checks.gd")
 const BotTableChecks := preload("res://examples/bot_table_checks.gd")
@@ -63,6 +64,9 @@ func _run() -> void:
 			print("reach_arm")
 			ReachChecks.run(_check, self)
 			ReachPassChecks.run(_check, self)
+		if ClassDB.class_has_method(&"GSSimViewArms", &"aim_hands"):
+			print("view arms hands")
+			ViewArmsHandsChecks.run(_check, self)
 	if GSSim.has(&"sight"):
 		await _test_sight_ray_parity()
 		await _test_sight_clear_to_parity()
@@ -99,6 +103,7 @@ func _run() -> void:
 	preload("res://examples/weapon_pose_checks.gd").run(_check, self)
 	preload("res://examples/reload_seq_checks.gd").run(_check, self)
 	preload("res://examples/view_hands_checks.gd").run(_check, self)
+	preload("res://examples/gun_view_checks.gd").run(_check, self)
 	await preload("res://examples/room_rays_checks.gd").run(_check, self)
 	preload("res://examples/world_objectives_checks.gd").run(_check)
 	if GSSim.has(&"world_hold"):

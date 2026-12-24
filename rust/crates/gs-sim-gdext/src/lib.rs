@@ -9,6 +9,8 @@ mod any_dict;
 #[cfg(feature = "arms")]
 mod arms;
 #[cfg(feature = "arms")]
+mod arms_hands;
+#[cfg(feature = "arms")]
 mod arms_pass;
 #[cfg(feature = "audio")]
 mod audio;
@@ -155,6 +157,8 @@ mod flights;
 mod goals;
 #[cfg(feature = "grid2d")]
 mod grid2d;
+#[cfg(all(feature = "arms", feature = "world_hold"))]
+mod gun_spring;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_wall;
 #[cfg(feature = "hazards")]
@@ -527,6 +531,8 @@ mod vehicle;
 mod view_hand;
 #[cfg(feature = "world_hold")]
 mod view_hands;
+#[cfg(feature = "world_hold")]
+mod view_reload;
 #[cfg(feature = "interp")]
 mod view_targets;
 #[cfg(feature = "audio")]
@@ -535,6 +541,8 @@ mod voice;
 mod volumes;
 #[cfg(feature = "weapon")]
 mod weapon;
+#[cfg(feature = "world_hold")]
+mod weapon_cycle;
 mod weapon_fire;
 #[cfg(feature = "weapon")]
 mod weapon_lanes;
