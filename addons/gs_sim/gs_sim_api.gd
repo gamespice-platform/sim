@@ -76,5 +76,6 @@ extends RefCounted
 # 68: GSSimRosterBots.guns, .gather.
 # 69: GSSimAhead, GSSimSurfCache.set_moves.
 # 70: GSSimRosterBots.set_surf.
-const LEVEL := 70
+# 71: GSSimRagdollPose.cones, brake_cones, reaches, hold_reach.
+const LEVEL := 71
 const OLDEST := 1

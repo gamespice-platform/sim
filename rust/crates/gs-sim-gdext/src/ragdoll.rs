@@ -16,12 +16,14 @@
 //! before and after the last step stay here, and a frame hands over only how far through the step it is.
 //!
 //! `bends` and `brake` are `_brake_bends`: a lower limb about to turn past its stop is slowed.
+//! `cones` and `brake_cones` are `_brake_cones`, the same for the joints that swing and twist;
+//! `reaches` and `hold_reach` are `_hold_reach`, a limb whose end is through a wall moved back out.
 
 use godot::classes::{
     Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D, Skeleton3D,
 };
 use godot::prelude::*;
-use gs_sim_math::{Vec3, Xform, clampf, maxf, rotation_quaternion, wrapf};
+use gs_sim_math::{Vec3, Xform, clampf, maxf, orthonormalized, rotation_quaternion, wrapf};
 
 /// [method GSSimRagdollPose.step] answer bits: the one piece hit the floor lying down.
 const LANDED: i32 = 1;
@@ -34,6 +36,10 @@ const LAND_AGE: f64 = 0.25;
 const BRAKE_FROM: f64 = 0.05;
 /// How much of the way back from past a stop one step may take (the script's `BRAKE_BACK`).
 const BRAKE_BACK: f64 = 0.3;
+/// The share of a cone a part may use before it is braked (the script's `CONE_HOLD`).
+const CONE_HOLD: f64 = 0.9;
+/// The fastest a part past its cone is sent back, radians a second (the script's `CONE_RETURN_MAX`).
+const CONE_RETURN_MAX: f64 = 5.0;
 
 /// One bone write: the bone, the part (an index into the bodies) and the bone's offset in it.
 struct Write {
@@ -52,6 +58,8 @@ pub struct GSSimRagdollPose {
     at: Vec<Option<Xform>>,
     fall: Option<Fall>,
     bends: Vec<Bend>,
+    cones: Vec<Cone>,
+    reach: Option<Reach>,
     /// Each part's transform before and after the last noted step; empty until [method note_between].
     between: Vec<(Transform3D, Transform3D)>,
 }
@@ -104,6 +112,188 @@ impl Hinge {
         let allowed = clampf(rate * delta, low, high) / delta;
         (allowed != rate).then(|| spin + axis.scale(allowed - rate))
     }
+}
+
+/// A shoulder, a hip or a neck: the script's `Cone`.
+struct Cone {
+    parent: Gd<RigidBody3D>,
+    child: Gd<RigidBody3D>,
+    limit: ConeLimit,
+}
+
+/// A cone's numbers: its axis in the parent, the part's own long axis, the rest turn and the spans.
+#[derive(Clone, Copy)]
+struct ConeLimit {
+    axis: Vec3,
+    along: Vec3,
+    rest: Xform,
+    swing: f64,
+    twist: f64,
+}
+
+impl ConeLimit {
+    /// `Cone.twist_angle()`, the parts' global bases given.
+    fn twist_angle(&self, parent: &Xform, child: &Xform) -> f64 {
+        let square = |t: &Xform| Xform {
+            rows: orthonormalized(&t.rows),
+            origin: Vec3::default(),
+        };
+        let turned = square(parent)
+            .affine_inverse()
+            .mul(&square(child))
+            .mul(&self.rest);
+        let [x, y, z, w] = rotation_quaternion(&turned.rows);
+        let along = Vec3::new(x, y, z).dot(self.axis) as f64;
+        let pi = std::f64::consts::PI;
+        wrapf(2.0 * along.atan2(w as f64), -pi, pi)
+    }
+
+    /// The part's slowed spin, or `None` when it stays inside its cone this step.
+    fn braked(
+        &self,
+        parent: &Xform,
+        child: &Xform,
+        parent_spin: Vec3,
+        spin: Vec3,
+        delta: f64,
+    ) -> Option<Vec3> {
+        let rel = spin - parent_spin;
+        let centre = parent.basis_xform(self.axis);
+        let limb = child.basis_xform(self.along);
+        let out = centre.cross(limb).normalized();
+        let mut change = Vec3::default();
+        if out != Vec3::default() {
+            let angle = f64::from(centre.angle_to(limb));
+            change = change
+                + out.scale(cone_excess(
+                    f64::from(rel.dot(out)),
+                    angle,
+                    self.swing,
+                    delta,
+                ));
+        }
+        let turned = self.twist_angle(parent, child);
+        let about = limb.scale(if turned < 0.0 { -1.0 } else { 1.0 });
+        let rate = f64::from(rel.dot(about));
+        change = change + about.scale(cone_excess(rate, turned.abs(), self.twist, delta));
+        (change != Vec3::default()).then(|| spin - change)
+    }
+}
+
+/// `_cone_excess`: how much of an outward [param rate] to take off a part [param angle] from its centre.
+fn cone_excess(rate: f64, angle: f64, span: f64, delta: f64) -> f64 {
+    let room = span * CONE_HOLD - angle;
+    let share = if room > 0.0 { 1.0 } else { BRAKE_BACK };
+    maxf(rate - maxf(room * share / delta, -CONE_RETURN_MAX), 0.0)
+}
+
+/// Every part's own middle and the ends looked at from it.
+struct Reach {
+    ray: Gd<PhysicsRayQueryParameters3D>,
+    parts: Vec<Reaching>,
+}
+
+struct Reaching {
+    body: Option<Gd<RigidBody3D>>,
+    centre: Vec3,
+    /// The ends in the part's own frame, in the script's order.
+    ends: Vec<Vec3>,
+}
+
+impl Reach {
+    /// `_hold_reach`: every end of every part, each read where the last one left the part.
+    fn hold(&mut self) {
+        let mut space: Option<Gd<PhysicsDirectSpaceState3D>> = None;
+        // The part whose middle says which side of a wall is the body's: the first, or for it the second.
+        let second = 1.min(self.parts.len().saturating_sub(1));
+        for i in 0..self.parts.len() {
+            let Some(mut body) = alive(&self.parts[i].body) else {
+                continue;
+            };
+            if space.is_none() {
+                space = body.get_world_3d().and_then(|w| w.get_direct_space_state());
+            }
+            let Some(space) = space.as_mut() else {
+                return;
+            };
+            let trunk = &self.parts[if i > 0 { 0 } else { second }];
+            let part = &self.parts[i];
+            for &end in &part.ends {
+                hold_end(space, &mut self.ray, &mut body, part.centre, end, trunk);
+            }
+        }
+    }
+}
+
+/// `_hold_end`: a part whose [param end] is through a wall its middle is in front of moves back out.
+fn hold_end(
+    space: &mut Gd<PhysicsDirectSpaceState3D>,
+    ray: &mut Gd<PhysicsRayQueryParameters3D>,
+    body: &mut Gd<RigidBody3D>,
+    middle: Vec3,
+    end: Vec3,
+    trunk: &Reaching,
+) {
+    let at = from_godot(&body.get_global_transform());
+    let (centre, tip) = (at.xform(middle), at.xform(end));
+    let Some((hit, normal)) = first_hit(space, ray, vector3(tip), vector3(centre)) else {
+        return;
+    };
+    if first_hit(space, ray, vector3(centre), vector3(tip)).is_some() {
+        return;
+    }
+    let Some(held) = alive(&trunk.body) else {
+        return;
+    };
+    let from = from_godot(&held.get_global_transform()).xform(trunk.centre);
+    if crossing(space, ray, vector3(from), vector3(centre)).is_some() {
+        return;
+    }
+    let (out, normal) = pushed_out(vec3(hit), vec3(normal), centre, tip);
+    let now = vec3(body.get_global_position());
+    body.set_global_position(vector3(now + out));
+    let v = vec3(body.get_linear_velocity());
+    let into = f64::from(v.dot(normal));
+    if into < 0.0 {
+        body.set_linear_velocity(vector3(v - normal.scale(into)));
+    }
+}
+
+/// How far a part moves so its [param tip] is 1 cm in front of a wall met at [param hit], and the
+/// wall's normal turned to the side of the part's [param centre].
+fn pushed_out(hit: Vec3, normal: Vec3, centre: Vec3, tip: Vec3) -> (Vec3, Vec3) {
+    let normal = if normal.dot(centre - tip) < 0.0 {
+        -normal
+    } else {
+        normal
+    };
+    let depth = f64::from((hit - tip).dot(normal));
+    (normal.scale(depth + 0.01), normal)
+}
+
+/// The middles of a box's faces round its [param centre]: a limb's two ends, all six of a [param head].
+fn reach_ends(size: Vec3, centre: Vec3, head: bool) -> Vec<Vec3> {
+    let s = [size.x, size.y, size.z];
+    let longest = if s[0] < s[1] {
+        if s[1] < s[2] { 2 } else { 1 }
+    } else if s[0] < s[2] {
+        2
+    } else {
+        0
+    };
+    let mut ends = Vec::with_capacity(6);
+    for axis in (0..3).filter(|&a| a == longest || head) {
+        let mut half = [0.0; 3];
+        half[axis] = s[axis] * 0.5;
+        let half = Vec3::new(half[0], half[1], half[2]);
+        ends.push(centre + half);
+        ends.push(centre + -half);
+    }
+    ends
+}
+
+fn alive(body: &Option<Gd<RigidBody3D>>) -> Option<Gd<RigidBody3D>> {
+    body.as_ref().filter(|b| b.is_instance_valid()).cloned()
 }
 
 /// What `arm` was given and what the steps since have left behind.
@@ -288,6 +478,8 @@ impl GSSimRagdollPose {
             .collect();
         self.fall = None;
         self.bends.clear();
+        self.cones.clear();
+        self.reach = None;
         self.between.clear();
         self.writes.len() as i32
     }
@@ -418,6 +610,112 @@ impl GSSimRagdollPose {
             if let Some(spin) = slowed {
                 b.lower.set_angular_velocity(vector3(spin));
             }
+        }
+    }
+
+    /// Hands over the body's cones for [method brake_cones], one entry of each array a joint: the
+    /// two parts, the cone's axis in the first, the second's long axis, the rest turn, and in
+    /// [param spans] its swing and its twist. False (and none kept) when the sizes do not match.
+    #[func]
+    fn cones(
+        &mut self,
+        parents: Array<Gd<RigidBody3D>>,
+        children: Array<Gd<RigidBody3D>>,
+        axes: PackedVector3Array,
+        alongs: PackedVector3Array,
+        rests: Array<Basis>,
+        spans: PackedFloat64Array,
+    ) -> bool {
+        crate::calls::hit("GSSimRagdollPose.cones");
+        self.cones.clear();
+        let n = parents.len();
+        let sizes = [children.len(), axes.len(), alongs.len(), rests.len()];
+        if sizes != [n; 4] || spans.len() != n * 2 {
+            return false;
+        }
+        let (axes, alongs, spans) = (axes.as_slice(), alongs.as_slice(), spans.as_slice());
+        let parts = parents.iter_shared().zip(children.iter_shared());
+        self.cones = parts
+            .zip(rests.iter_shared())
+            .enumerate()
+            .map(|(i, ((parent, child), rest))| Cone {
+                parent,
+                child,
+                limit: ConeLimit {
+                    axis: vec3(axes[i]),
+                    along: vec3(alongs[i]),
+                    rest: from_godot(&Transform3D::new(rest, Vector3::ZERO)),
+                    swing: spans[i * 2],
+                    twist: spans[i * 2 + 1],
+                },
+            })
+            .collect();
+        true
+    }
+
+    /// `_brake_cones`: slows each part that would swing or twist past its cone within [param delta].
+    #[func]
+    fn brake_cones(&mut self, delta: f64) {
+        crate::calls::hit("GSSimRagdollPose.brake_cones");
+        if delta <= 0.0 {
+            return;
+        }
+        for c in &mut self.cones {
+            if !c.parent.is_instance_valid() || !c.child.is_instance_valid() {
+                continue;
+            }
+            let slowed = c.limit.braked(
+                &from_godot(&c.parent.get_global_transform()),
+                &from_godot(&c.child.get_global_transform()),
+                vec3(c.parent.get_angular_velocity()),
+                vec3(c.child.get_angular_velocity()),
+                delta,
+            );
+            if let Some(spin) = slowed {
+                c.child.set_angular_velocity(vector3(spin));
+            }
+        }
+    }
+
+    /// Hands over the planned parts' boxes for [method hold_reach], one entry of each array a part
+    /// in the order of [method plan]'s bodies: its size, its middle in the part's frame, and 1 for a
+    /// head. [param mask] is the wall check's. False (and none kept) when the sizes do not match.
+    #[func]
+    fn reaches(
+        &mut self,
+        sizes: PackedVector3Array,
+        centres: PackedVector3Array,
+        heads: PackedByteArray,
+        mask: u32,
+    ) -> bool {
+        crate::calls::hit("GSSimRagdollPose.reaches");
+        self.reach = None;
+        if [sizes.len(), centres.len(), heads.len()] != [self.bodies.len(); 3] {
+            return false;
+        }
+        let mut ray = PhysicsRayQueryParameters3D::new_gd();
+        ray.set_collision_mask(mask);
+        let boxes = sizes.as_slice().iter().zip(centres.as_slice());
+        let parts = self.bodies.iter().zip(boxes.zip(heads.as_slice()));
+        self.reach = Some(Reach {
+            ray,
+            parts: parts
+                .map(|(body, ((&size, &centre), &head))| Reaching {
+                    body: body.clone().try_cast::<RigidBody3D>().ok(),
+                    centre: vec3(centre),
+                    ends: reach_ends(vec3(size), vec3(centre), head != 0),
+                })
+                .collect(),
+        });
+        true
+    }
+
+    /// `_hold_reach`: moves each part back whose end is through a wall its middle is in front of.
+    #[func]
+    fn hold_reach(&mut self) {
+        crate::calls::hit("GSSimRagdollPose.hold_reach");
+        if let Some(reach) = &mut self.reach {
+            reach.hold();
         }
     }
 
@@ -598,15 +896,23 @@ fn crossing(
     a: Vector3,
     b: Vector3,
 ) -> Option<(Vector3, Vector3)> {
-    for (from, to) in [(a, b), (b, a)] {
-        ray.set_from(from);
-        ray.set_to(to);
-        let hit = space.intersect_ray(&*ray);
-        if !hit.is_empty() {
-            return Some((hit.get("position")?.to(), hit.get("normal")?.to()));
-        }
+    first_hit(space, ray, a, b).or_else(|| first_hit(space, ray, b, a))
+}
+
+/// Where a ray from [param from] to [param to] first hits, and the normal there.
+fn first_hit(
+    space: &mut Gd<PhysicsDirectSpaceState3D>,
+    ray: &mut Gd<PhysicsRayQueryParameters3D>,
+    from: Vector3,
+    to: Vector3,
+) -> Option<(Vector3, Vector3)> {
+    ray.set_from(from);
+    ray.set_to(to);
+    let hit = space.intersect_ray(&*ray);
+    if hit.is_empty() {
+        return None;
     }
-    None
+    Some((hit.get("position")?.to(), hit.get("normal")?.to()))
 }
 
 /// Where a part that crossed a wall at [param at] goes, and the wall's normal turned to the side
@@ -679,7 +985,9 @@ fn to_godot(t: &Xform) -> Transform3D {
 
 #[cfg(test)]
 mod tests {
-    use super::{Clock, Hinge, put_back, quantile, trimmed, write_plan};
+    use super::{
+        Clock, ConeLimit, Hinge, pushed_out, put_back, quantile, reach_ends, trimmed, write_plan,
+    };
     use gs_sim_math::{Vec3, Xform};
 
     #[test]
@@ -707,6 +1015,59 @@ mod tests {
         // 0.5 past it: sent back 0.3 of the way.
         assert!((spun(1.5, 10.0).unwrap().x + 1.5).abs() < 1e-4);
         assert!((spun(-0.5, -10.0).unwrap().x - 1.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_part_is_slowed_before_it_swings_or_twists_past_its_cone() {
+        let (y, z) = (Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 0.0, 1.0));
+        let cone = ConeLimit {
+            axis: y,
+            along: y,
+            rest: Xform::IDENTITY,
+            swing: 1.0,
+            twist: 0.5,
+        };
+        let up = Xform::IDENTITY;
+        let spun = |about: Vec3, angle: f32, rate: f64| {
+            let low = Xform::from_axis_angle(about, angle);
+            cone.braked(&up, &low, Vec3::default(), about.scale(rate), 0.1)
+        };
+        // Well inside, or on the way back in, it is left alone.
+        assert!(spun(z, 0.5, 2.0).is_none());
+        assert!(spun(z, 0.5, -20.0).is_none());
+        assert!(spun(y, 0.2, 1.0).is_none());
+        // 0.2 short of the 0.9 it may use, in 0.1 s, is 2 a second.
+        assert!((spun(z, 0.7, 10.0).unwrap().z - 2.0).abs() < 1e-3);
+        // Twisted 0.35 of the 0.45 it may use: 1 a second, either way round.
+        assert!((spun(y, 0.35, 10.0).unwrap().y - 1.0).abs() < 1e-3);
+        assert!((spun(y, -0.35, -10.0).unwrap().y + 1.0).abs() < 1e-3);
+        // Past the cone it is sent back 0.3 of the way, never faster than 5 a second.
+        assert!((spun(z, 1.4, 10.0).unwrap().z + 1.5).abs() < 1e-3);
+        assert!((spun(z, 2.9, 10.0).unwrap().z + 5.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_limb_reaches_along_its_length_and_a_head_all_round() {
+        let centre = Vec3::new(1.0, 0.0, 0.0);
+        let limb = reach_ends(Vec3::new(0.2, 0.6, 0.2), centre, false);
+        assert_eq!(limb, [Vec3::new(1.0, 0.3, 0.0), Vec3::new(1.0, -0.3, 0.0)]);
+        let head = reach_ends(Vec3::new(0.2, 0.2, 0.2), centre, true);
+        assert_eq!(head.len(), 6);
+        assert_eq!(head[0], Vec3::new(1.1, 0.0, 0.0));
+        // Equal sides: the script's max_axis_index takes the first.
+        assert_eq!(
+            reach_ends(Vec3::new(0.2, 0.2, 0.2), centre, false),
+            head[..2]
+        );
+    }
+
+    #[test]
+    fn an_end_through_a_wall_comes_out_on_the_middles_side() {
+        let (hit, tip) = (Vec3::new(1.0, 0.0, 0.0), Vec3::new(1.2, 0.0, 0.0));
+        let normal = Vec3::new(1.0, 0.0, 0.0);
+        let (out, turned) = pushed_out(hit, normal, Vec3::default(), tip);
+        assert_eq!(turned, -normal);
+        assert!((out.x + 0.21).abs() < 1e-6);
     }
 
     #[test]
