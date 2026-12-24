@@ -1,12 +1,13 @@
 #!/bin/bash
-# Refuses a push to main whose Rust is not formatted: CI stops at that check, which skips clippy, the tests and
-# publish-natives, so one such commit blocks every native build. Checks the pushed commit, not the working tree.
+# Refuses a push to main that holds conflict markers or whose Rust is not formatted: CI stops at the format check, which
+# skips clippy, the tests and publish-natives, so one such commit blocks every native build. Checks the pushed commit, not the working tree.
 # Once per clone (all its worktrees share it; the machine-wide hook runs it after its own checks):
 #   ln -s ../../ci/pre-push .git/hooks/pre-push
 set -uo pipefail
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 while read -r _ sha ref old; do
     [ "${ref:-}" = refs/heads/main ] && [[ ! $sha =~ ^0+$ ]] || continue
+    bash "$here/conflict-check.sh" "$sha" || { echo "pre-push: refusing ${sha:0:9}, it holds conflict markers." >&2; exit 1; }
     if git cat-file -e "$old^{commit}" 2>/dev/null && git diff --quiet "$old" "$sha" -- rust; then continue; fi
     # No rustfmt refuses too: a push nobody checked is what this is here to stop.
     "$here/fmt-check.sh" "$sha" || { echo "pre-push: refusing ${sha:0:9}, CI's fmt check would fail on main." >&2; exit 1; }

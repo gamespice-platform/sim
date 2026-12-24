@@ -21,6 +21,7 @@ for wf in .github/workflows/ci.yml .github/workflows/release.yml; do
         grep -q "platform: $p\$" "$wf" || bad "$wf: matrix has no row for $p"
     done
 done
+bash ci/conflict-check.sh || bad "conflict markers in tracked files"
 python3 tools/native_calls.py --check || bad "a #[func] without crate::calls::hit (tools/native_calls.py --fix)"
 # In CI the native job checks the format, with the toolchain it builds with.
 if [ -z "${CI:-}" ]; then
