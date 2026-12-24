@@ -10,7 +10,8 @@
 | `ci/targets.tsv` | the platform matrix: platform, rust target, runner, library file, Godot feature key. The `web-wasm32` row is the dlink side module: `ci/web.sh` builds it (pinned nightly, emsdk), `ci/install.sh` only lays it out (`--no-build`) |
 | `ci/install.sh` | build one platform and lay it out under `addons/gs_sim/bin/<platform>/`, then regenerate `addons/gs_sim/gs_sim.gdextension` (both gitignored) |
 | `ci/package.sh` | zip one platform into `dist/gs_sim-<version>-<platform>.zip`, append `SHA256SUMS`, merge `natives.json` |
-| `ci/check.sh` | offline: scripts parse, `targets.tsv` is whole, both workflows' matrices name every platform. No toolchain needed |
+| `ci/check.sh` | offline: scripts parse, `targets.tsv` is whole, both workflows' matrices name every platform, and the Rust is formatted where rustfmt is installed. Compiles nothing |
+| `ci/fmt-check.sh`, `ci/pre-push` | CI's `cargo fmt --check` on the checkout or on one commit; the hook refuses an unformatted push to main. Link it once per clone: `ln -s ../../ci/pre-push .git/hooks/pre-push` |
 
 ## Workflows
 
@@ -24,7 +25,7 @@ It does not go from here. The site publishes an addon's pack from its release (h
 ## Local
 
 ```bash
-bash ci/check.sh                               # no toolchain
+bash ci/check.sh                               # no build
 heavy -- bash ci/install.sh                    # builds for this machine (cargo; the build is heavy)
 bash ci/package.sh --version 0.1.0 --platform linux-x86_64
 heavy -- bash ci/web.sh                        # web side module (emsdk activated, GODOT4_BIN set)
