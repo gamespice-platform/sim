@@ -31,5 +31,6 @@ extends RefCounted
 # 25: GSSimNetPullRoster.code_fittings.
 # 26: GSSimWorld.set_guest, remove_guest, pose_guests and stale_targets.
 # 27: GSSimSpawnSight; GSSimRosterReads.living.
-const LEVEL := 27
+# 28: GSSimRosterReads.bodies.
+const LEVEL := 28
 const OLDEST := 1

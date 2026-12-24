@@ -1,6 +1,6 @@
 //! `GSSimRosterReads`: the short loops over the players around a tick's other passes, each one read of the script objects.
 //! Fatal Contact's `fc_post_head_pass.gd` `run`, `fc_game_tick.gd` `_begin_hull_world`, `fc_game_idle.gd` `_scatter_idle`,
-//! `fc_drops.gd` `tick` and `fc_objectives.gd` `_touch_flags` are the specification.
+//! `fc_drops.gd` `tick`, `fc_objectives.gd` `_touch_flags` and `fc_map_io.gd` `bodies` are the specification.
 
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -33,7 +33,7 @@ names! {
     // The hull world.
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
     // A player.
-    controller, motor, tunables, state, position, health, alive, is_alive, revision, radius, stand_height,
+    controller, motor, tunables, state, position, health, alive, is_alive, revision, radius, stand_height, height,
     // A weapon turn's outcome.
     shots, spawns, invulnerable, invulnerable_until_tick, protected_view, erase,
 }
@@ -270,6 +270,43 @@ impl GSSimRosterReads {
             }
         }
         PackedInt32Array::from(&self.ids[..])
+    }
+
+    /// The living of [param ids] with a body, in that order; each one's Dictionary in [param bodies] (by id) is told its
+    /// "position", "height" and "radius". One without a Dictionary is returned all the same, for the script to make.
+    #[func]
+    fn bodies(
+        &mut self,
+        ids: AnyArray,
+        players: AnyDictionary,
+        bodies: AnyDictionary,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterReads.bodies");
+        let mut living = Vec::new();
+        for id in ids.iter_shared() {
+            let Some(mut player) = players.get(&id).and_then(object) else {
+                continue;
+            };
+            let Some((feet, radius, height)) = stance(&self.k, &player) else {
+                continue;
+            };
+            if !self.lives(&mut player) {
+                continue;
+            }
+            let Ok(number) = id.try_to::<i64>() else {
+                continue;
+            };
+            if let Some(mut body) = bodies
+                .get(&id)
+                .and_then(|b| b.try_to::<VarDictionary>().ok())
+            {
+                body.set(&self.k.position, feet);
+                body.set(&self.k.height, height);
+                body.set(&self.k.radius, radius);
+            }
+            living.push(number as i32);
+        }
+        PackedInt32Array::from(&living[..])
     }
 
     /// The living players of [param ids] no further than [param reach] from [param at], in that order.
