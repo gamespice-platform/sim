@@ -444,6 +444,8 @@ mod roster_setup;
 #[cfg(feature = "motor")]
 mod roster_tick;
 #[cfg(feature = "motor")]
+mod roster_tick_effects;
+#[cfg(feature = "motor")]
 mod roster_tick_end;
 #[cfg(feature = "motor")]
 mod roster_turn;

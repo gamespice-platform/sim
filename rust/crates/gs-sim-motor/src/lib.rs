@@ -12,6 +12,7 @@ use gs_sim_math::{clampf, maxf, minf};
 pub mod audit;
 pub mod cols;
 pub mod crouch;
+pub mod effects;
 pub mod flat;
 pub mod full;
 pub mod ladder;

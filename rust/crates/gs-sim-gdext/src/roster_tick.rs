@@ -8,10 +8,11 @@ use godot::prelude::*;
 use gs_sim_motor::state::{
     CONSTS_LEN, ROW_BODY, ROW_CONSTS, ROW_CROUCH, ROW_EVENTS, ROW_FILL, ROW_REUSE, ROW_SCRIPT_OK,
 };
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use crate::motor_state::GSSimMotorState;
+use crate::roster_tick_effects::{Definition, Rebuilt};
 
 /// Flags of a pass (`GSFpsMotorBatch.ROSTER_*`).
 const FLAG_OPENS_BODIES: i64 = 1;
@@ -35,7 +36,7 @@ const BUTTON_CROUCH: i64 = 2;
 const BUTTON_SPRINT: i64 = 4;
 const BUTTON_WALK: i64 = 8;
 /// Values in `_fill_clean`.
-const CLEAN: usize = 9;
+pub(crate) const CLEAN: usize = 9;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -65,6 +66,10 @@ names! {
     // Tunables and surfaces.
     can_noclip, collision_mask, revision, stamina_enabled, can_sprint, can_crouch, can_walk, pitch_min, pitch_max,
     step_height, push, jump_scale, max_speed_scale, friction_scale, accelerate_scale, deny_move,
+    jump_velocity, air_accelerate, gravity, wall_run_gravity_scale,
+    // A modifier's definition and what the held ones add up to.
+    _modifier_order, modifier_defs, air_accelerate_scale, gravity_scale, deny_jump, deny_crouch, forces_noclip,
+    grants_noclip, max_speed, accelerate, friction, jump, force_noclip, grant_noclip,
     // A motor.
     launches, dashes, wall_jumps, batch_events, tick_events, batch_before, batch_events_allowed, batch_slot,
     batch_slot_owner, batch_slot_state, batch_slot_body, batch_slot_tun_for, batch_slot_tun_rev, batch_slot_tun_scale,
@@ -107,7 +112,7 @@ pub(crate) fn packed(c: &[f64]) -> PackedFloat64Array {
     PackedFloat64Array::from(c)
 }
 
-/// Values 23..38 of a row as `_fill_full_extra` writes them: `c` is `_fill_clean`, `scales` the surface's jump, speed,
+/// Values 23..38 of a row as `_fill_full_extra` writes them: `c` is `_fill_clean` or a held modifier's values, `scales` the surface's jump, speed,
 /// friction and acceleration.
 fn consts_of(c: &[f64], speed: f64, push: Vector3, scales: [f64; 4]) -> [f64; CONSTS_LEN] {
     let [jump, top, friction, accelerate] = scales;
@@ -198,6 +203,8 @@ struct Start {
     bits: i64,
     refill: Option<Refill>,
     reconsts: Option<Reconsts>,
+    /// For a player who holds modifiers or whose aggregate is not all ones.
+    rebuilt: Option<Rebuilt>,
 }
 
 #[derive(GodotClass)]
@@ -214,6 +221,8 @@ pub struct GSSimRosterTick {
     pub(crate) rows: Vec<Option<Enrolled>>,
     pub(crate) tuns: Vec<(InstanceId, Tun)>,
     surfaces: Vec<(InstanceId, Surface)>,
+    /// The modifier definitions this pass has read.
+    pub(crate) definitions: RefCell<Vec<(InstanceId, Definition)>>,
     /// What a row is being asked, and how often a pass stopped at each question ([`WHYS`] in order).
     asked: Cell<Why>,
     #[init(val = [0; WHYS.len()])]
@@ -289,6 +298,7 @@ impl GSSimRosterTick {
         crate::calls::hit("GSSimRosterTick.begin_rows");
         self.tuns.clear();
         self.surfaces.clear();
+        self.definitions.borrow_mut().clear();
         let from = usize::try_from(from).unwrap_or(0);
         self.begin(&mut roster, &mut batch, native.instance_id(), from, flags)
             .unwrap_or(Vector2i::new(from as i32, 0))
@@ -592,7 +602,6 @@ impl GSSimRosterTick {
         self.asked.set(Why::Unsynced);
         if slot < 0
             || field::<bool>(s, &k.batch_dirty)?
-            || !field::<bool>(m, &k._effects_clean)?
             || !is(&m.get(&k.batch_slot_owner), native)
             || !is(&m.get(&k.batch_slot_state), s.instance_id())
             || !is(&m.get(&k.batch_slot_tun_for), t_id)
@@ -607,10 +616,16 @@ impl GSSimRosterTick {
             || !m.get(&k.surfaces).is_nil()
             || !field::<bool>(m, &k.perf_caches)?
             || !field::<bool>(m, &k._consts_native)?
-            || !field::<AnyArray>(s, &k.modifiers)?.is_empty()
         {
             return None;
         }
+        let rebuilt = if field::<bool>(m, &k._effects_clean)?
+            && field::<AnyArray>(s, &k.modifiers)?.is_empty()
+        {
+            None
+        } else {
+            Some(self.rebuilt(m, s)?)
+        };
         self.asked.set(Why::Tunables);
         let scale: f64 = field(m, &k.max_speed_scale)?;
         if field::<i64>(m, &k.batch_slot_tun_rev)? != t.revision
@@ -619,9 +634,11 @@ impl GSSimRosterTick {
         {
             return None;
         }
-        let clean: PackedFloat64Array = field(m, &k._fill_clean)?;
-        if clean.len() != CLEAN {
-            return None;
+        let mut clean: PackedFloat64Array = field(m, &k._fill_clean)?;
+        match &rebuilt {
+            Some(r) if !r.clean => clean = self.effect_values(r, clean.as_slice(), &tunables)?,
+            _ if clean.len() != CLEAN => return None,
+            _ => {}
         }
         let f: PackedFloat64Array = field(s, &k._f)?;
         let cols = f.as_slice();
@@ -713,6 +730,7 @@ impl GSSimRosterTick {
             f,
             refill,
             reconsts,
+            rebuilt,
         })
     }
 
@@ -821,6 +839,9 @@ impl GSSimRosterTick {
         c.set(&k._before_launches, &m.get(&k.launches));
         c.set(&k._before_dashes, &m.get(&k.dashes));
         c.set(&k._before_wall_jumps, &m.get(&k.wall_jumps));
+        if let Some(r) = s.rebuilt.take() {
+            self.write_effects(m, st, r);
+        }
         if let Some(r) = s.refill.take() {
             put(m, &k._fill_speed, r.speed);
             put(m, &k._fill_buttons, r.buttons);
