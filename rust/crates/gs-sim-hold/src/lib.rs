@@ -10,6 +10,7 @@
 
 pub mod awake;
 pub mod magazine_hand;
+pub mod pack_pose;
 pub mod reload_seq;
 pub mod view_hands;
 pub mod weapon_cycle;

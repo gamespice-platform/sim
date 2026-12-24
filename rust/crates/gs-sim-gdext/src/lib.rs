@@ -310,6 +310,8 @@ mod movers;
 mod objective_live;
 #[cfg(feature = "zombie")]
 mod pace;
+#[cfg(feature = "world_hold")]
+mod pack_pose;
 #[cfg(feature = "panes")]
 mod panes;
 #[cfg(all(
