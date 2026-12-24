@@ -46,6 +46,7 @@ class Player:
 
 class Net:
 	var last_move: Command = null
+	var last_fire: Command = null
 	var last_view_lag := 5.0
 	var last_view_back := 5
 	var last_view_tick := 5
@@ -76,12 +77,15 @@ static func run(check: Callable) -> void:
 	var turned := 0
 	var written := 0
 	var bad_nets := 0
+	var bad_made := 0
 	for crowd in CROWDS:
 		var game := Game.new()
 		var players := _players(game, rng)
 		var moves: Array = []
 		var nets: Array = []
 		var before: Array = []
+		var made: Array = []
+		var fresh: Array = []
 		for player in players:
 			var c := Command.new()
 			c.move = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).limit_length(1.0)
@@ -93,10 +97,13 @@ static func run(check: Callable) -> void:
 			var net := Net.new()
 			net.last_move = c
 			nets.append(net)
+			made.append([c, Command.new()])
+			fresh.append(Net.new())
 		var want := _script(spacing, game, players, moves)
 		var got := moves.duplicate()
 		var n: int = native.turn(game, players, players, got, {}, spacing.radius, spacing.weight)
 		var m: int = native.drive(game, players, players, nets, {}, spacing.radius, spacing.weight)
+		var o: int = native.drive_made(game, players, players, fresh, made, {}, spacing.radius, spacing.weight)
 		var changed := 0
 		for i in players.size():
 			var is_turned: bool = got[i] != moves[i]
@@ -106,10 +113,16 @@ static func run(check: Callable) -> void:
 			var net: Net = nets[i]
 			bad_nets += int(not _same(net.last_move, want[i]) or net.last_view_lag != -1.0 or net.last_view_back != -1
 					or net.last_view_tick != -1 or net.last_view_base != -1)
+			var one: Net = fresh[i]
+			bad_made += int(not _same(one.last_move, want[i]) or (one.last_move == moves[i]) != (want[i] == moves[i])
+					or one.last_fire != made[i][1] or one.last_view_lag != -1.0 or one.last_view_back != -1
+					or one.last_view_tick != -1 or one.last_view_base != -1)
 		bad += int(n != changed or m != changed)
+		bad_made += int(o != changed)
 		turned += changed
 	check.call(turned > 200 and bad == 0, "bots are turned off their team mates as the script turns them", "%d turned, %d differ" % [turned, bad])
 	check.call(bad_nets == 0, "a net gets the same command, seen without lag", str(bad_nets))
+	check.call(bad_made == 0, "the decided pairs give a net the same command in one pass", str(bad_made))
 	check.call(written == 0, "the command a bot had is not written", str(written))
 	_edges(check, native)
 
@@ -134,6 +147,10 @@ static func _edges(check: Callable, native: Object) -> void:
 	native.turn(game, pair, pair, moves, turned, 0.9, 0.6)
 	check.call(moves[0] == own and own != first and turned[1] == own, "a bot's own copy is used again, in a typed array and dictionary")
 	check.call(native.turn(game, [RefCounted.new()], pair, moves, turned, 0.9, 0.6) == -1, "what is no player is refused")
+	var net := Net.new()
+	check.call(native.drive_made(game, [RefCounted.new()], [pair[0]], [net], [[first, first]], turned, 0.9, 0.6) == -1
+			and native.drive_made(game, pair, [pair[0]], [net], [[first]], turned, 0.9, 0.6) == -1
+			and net.last_move == null and net.last_view_tick == 5, "a pass that is refused writes no net")
 
 
 static func _players(game: Game, rng: RandomNumberGenerator) -> Array[Player]:

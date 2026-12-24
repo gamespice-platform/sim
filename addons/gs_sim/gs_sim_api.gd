@@ -89,5 +89,6 @@ extends RefCounted
 # 81: GSSimRosterBots.press.
 # 82: GSSimFpsBody.move_slide_world.
 # 83: GSSimRagdollPose.hold_reach_turn, plan_copies and copies_between.
-const LEVEL := 83
+# 84: GSSimBotSpacing.drive_made.
+const LEVEL := 84
 const OLDEST := 1

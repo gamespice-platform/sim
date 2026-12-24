@@ -26,7 +26,7 @@ names! {
     // A command.
     r#move, yaw, pitch, buttons, duplicate_command,
     // A net.
-    last_move, last_view_lag, last_view_back, last_view_tick, last_view_base,
+    last_move, last_fire, last_view_lag, last_view_back, last_view_tick, last_view_base,
 }
 
 /// A living player who may be in somebody's way.
@@ -113,22 +113,80 @@ impl GSSimBotSpacing {
         let Some(turns) = self.read(game, &players, &bots, &moves, radius, weight) else {
             return -1;
         };
-        let k = &self.k;
         for net in &mut held {
-            put(net, &k.last_view_lag, -1.0_f64);
-            for name in [&k.last_view_back, &k.last_view_tick, &k.last_view_base] {
-                put(net, name, -1_i64);
-            }
+            self.unlagged(net);
         }
         for turn in &turns {
             let command = self.own(turn, &turned);
-            held[turn.row].set(&k.last_move, &command);
+            held[turn.row].set(&self.k.last_move, &command);
+        }
+        turns.len() as i64
+    }
+
+    /// The decided commands of a tick in one pass: [param made] holds one [move, fire] pair per bot of [param bots]. Each
+    /// net gets its pair as a command seen without view lag, a crowded grounded bot its own turned copy of the move, as
+    /// `GSSimRosterBots.drive` and then [method drive] leave them, each field written once. Returns how many were turned, or
+    /// -1 with nothing written when an object is not what it should be.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn drive_made(
+        &mut self,
+        game: Gd<Object>,
+        players: AnyArray,
+        bots: AnyArray,
+        nets: AnyArray,
+        made: AnyArray,
+        turned: AnyDictionary,
+        radius: f64,
+        weight: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimBotSpacing.drive_made");
+        if nets.len() != made.len() || nets.len() != bots.len() {
+            return -1;
+        }
+        let mut held: Vec<Gd<Object>> = Vec::with_capacity(nets.len());
+        let mut steps: Vec<Variant> = Vec::with_capacity(nets.len());
+        let mut shots: Vec<Variant> = Vec::with_capacity(nets.len());
+        let mut moves = VarArray::new();
+        for (net, pair) in nets.iter_shared().zip(made.iter_shared()) {
+            let (Ok(net), Ok(pair)) = (net.try_to::<Gd<Object>>(), pair.try_to::<AnyArray>())
+            else {
+                return -1;
+            };
+            let (Some(step), Some(shot)) = (pair.get(0), pair.get(1)) else {
+                return -1;
+            };
+            moves.push(&step);
+            held.push(net);
+            steps.push(step);
+            shots.push(shot);
+        }
+        let Some(turns) = self.read(game, &players, &bots, &moves, radius, weight) else {
+            return -1;
+        };
+        for turn in &turns {
+            steps[turn.row] = self.own(turn, &turned);
+        }
+        let k = &self.k;
+        for ((net, step), shot) in held.iter_mut().zip(&steps).zip(&shots) {
+            net.set(&k.last_move, step);
+            net.set(&k.last_fire, shot);
+            self.unlagged(net);
         }
         turns.len() as i64
     }
 }
 
 impl GSSimBotSpacing {
+    /// Leaves `net`'s command as one seen without view lag.
+    fn unlagged(&self, net: &mut Gd<Object>) {
+        let k = &self.k;
+        put(net, &k.last_view_lag, -1.0_f64);
+        for name in [&k.last_view_back, &k.last_view_tick, &k.last_view_base] {
+            put(net, name, -1_i64);
+        }
+    }
+
     /// Who has to turn and to what; `None` when an object is not what it should be.
     fn read(
         &mut self,
