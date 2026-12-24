@@ -1,9 +1,9 @@
 //! `GSSimFalls`: how fast each living player of the server's resident table fell as the tick began, for Fatal Contact's
-//! `_resolve_stomps`.
+//! `_resolve_stomps`, and whose head is under them.
 
 use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
-use gs_sim_players::falls::Falls;
+use gs_sim_players::falls::{Falls, Landing};
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -56,5 +56,33 @@ impl GSSimFalls {
     fn speeds(&self, least: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimFalls.speeds");
         self.falls.at_least(least).map(|(_, fall)| fall).collect()
+    }
+
+    /// The ids, ascending, of the living players of [param state]'s roster but [param attacker] whose head may be under
+    /// [param feet]: [param body] is the shared hull's radius and standing height, then the head gap allowed. A player
+    /// whose motor row is missing or out of date is named too: the script's own test follows for each.
+    #[func]
+    fn under(
+        &self,
+        state: Gd<GSSimPlayerState>,
+        attacker: i64,
+        feet: Vector3,
+        body: Vector3,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimFalls.under");
+        let landing = Landing {
+            feet: [feet.x, feet.y, feet.z].map(f64::from),
+            radius: f64::from(body.x),
+            height: f64::from(body.y),
+            tolerance: f64::from(body.z),
+        };
+        let mut ids = Vec::new();
+        state.bind().each_current(|s, current| {
+            if s.alive && s.id != attacker && (!current || landing.over(s.position)) {
+                ids.push(s.id);
+            }
+        });
+        ids.sort_unstable();
+        ids.into()
     }
 }

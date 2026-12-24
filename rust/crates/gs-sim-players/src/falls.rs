@@ -1,5 +1,28 @@
 //! How fast each living player fell as the tick began: what a landing on somebody's head is judged by.
 
+/// Metres a landing's tests are loosened by, so an f32 rounding of the script's own never finds a head this one missed.
+const MARGIN: f64 = 0.05;
+
+/// The feet of somebody falling, and the hull and head gap every head is tested with.
+#[derive(Debug, Clone, Copy)]
+pub struct Landing {
+    pub feet: [f64; 3],
+    pub radius: f64,
+    pub height: f64,
+    /// Metres between the feet and a head, up or down, that still land on it.
+    pub tolerance: f64,
+}
+
+impl Landing {
+    /// Whether a head of a player whose feet are at `other` may be under these feet.
+    pub fn over(&self, other: [f64; 3]) -> bool {
+        let gap = self.feet[1] - (other[1] + self.height);
+        let reach = self.radius * 2.0 + MARGIN;
+        let (dx, dz) = (self.feet[0] - other[0], self.feet[2] - other[2]);
+        gap.abs() <= self.tolerance + MARGIN && dx * dx + dz * dz <= reach * reach
+    }
+}
+
 /// One tick's players in the order they were noted; a speed still owed by the caller is None.
 #[derive(Debug, Default)]
 pub struct Falls {
@@ -34,6 +57,22 @@ impl Falls {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_landing_is_over_the_head_beneath_it_alone() {
+        let on = Landing {
+            feet: [1.0, 1.8, 2.0],
+            radius: 0.4,
+            height: 1.8,
+            tolerance: 0.3,
+        };
+        for other in [[1.0, 0.0, 2.0], [1.8, 0.3, 2.0], [1.0, -0.3, 1.2]] {
+            assert!(on.over(other), "{other:?}");
+        }
+        for other in [[1.0, 1.8, 2.0], [1.9, 0.0, 2.0], [1.0, -0.4, 2.0]] {
+            assert!(!on.over(other), "{other:?}");
+        }
+    }
 
     #[test]
     fn the_fast_fallers_come_in_the_order_noted() {
