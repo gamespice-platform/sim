@@ -20,6 +20,8 @@ mod batch;
 mod body_place;
 #[cfg(feature = "seek")]
 mod body_sight;
+#[cfg(feature = "killview")]
+mod body_turns;
 #[cfg(feature = "brain")]
 mod bot_drops;
 #[cfg(feature = "brain")]

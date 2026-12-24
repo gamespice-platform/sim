@@ -71,5 +71,7 @@ extends RefCounted
 # 64: GSSimHungerLevel.draw_scatter.
 # 65: GSSimWorld.begin_objectives, GSSimObjectives.keys_at.
 # 66: GSSimViewArms.aim_hands, seat_hands, sway; GSSimGunSpring, GSSimWeaponCycle, GSSimViewReload.
-const LEVEL := 66
+# 67: GSSimBodyTurns, GSSimFalls.under, GSSimRosterTick.refusals; GSSimWorld.set_wall_rules, set_wall_hands and a
+#   weapon row's wall_row.
+const LEVEL := 67
 const OLDEST := 1

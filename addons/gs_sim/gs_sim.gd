@@ -124,6 +124,7 @@ const MODULES := {
 	&"view_roster": &"GSSimViewRoster",
 	&"drop_rows": &"GSSimDropRows",
 	&"body_place": &"GSSimBodyPlace",
+	&"body_turns": &"GSSimBodyTurns",
 	&"roster_tick": &"GSSimRosterTick",
 	&"roster_fill": &"GSSimRosterFill",
 	&"roster_leave": &"GSSimRosterLeave",
