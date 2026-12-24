@@ -535,6 +535,8 @@ mod worn_pose;
 mod worn_trail;
 #[cfg(feature = "zombie")]
 mod zombie;
+#[cfg(feature = "zombie")]
+mod zombie_body;
 #[cfg(feature = "zones")]
 mod zones;
 

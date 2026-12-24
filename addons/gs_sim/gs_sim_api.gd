@@ -37,5 +37,6 @@ extends RefCounted
 # 31: GSSimCourseDeck.drive and pose.
 # 32: GSSimHazards.hop and wait.
 # 33: GSSimRagdollPose.note_between, forget_between, pose_between and between_at.
-const LEVEL := 33
+# 34: GSSimZombieBody.
+const LEVEL := 34
 const OLDEST := 1
