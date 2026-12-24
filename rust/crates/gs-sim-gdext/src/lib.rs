@@ -295,6 +295,8 @@ mod room_rays;
 #[cfg(feature = "present")]
 mod tag_judge;
 // The same rules over the script's own objective objects.
+#[cfg(all(feature = "motor", feature = "coast"))]
+mod bot_guns;
 #[cfg(feature = "course")]
 mod course;
 mod course_nodes;

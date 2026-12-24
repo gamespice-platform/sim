@@ -1,8 +1,9 @@
 //! `GSSimRosterBots`: the loops around `GSSimBotTable.act` and `coast`, over the bots' own objects, and the command table a
 //! tick is played from. Fatal Contact's `fc_bot_commands.gd` (`_push`, `_take`), `fc_bot_state.gd` (`coast`) and
-//! `fc_net_bridge_players.gd` (`_commands`) are the specification; a bot that throws, rides, is stranded or may change guns
-//! is handed back untouched.
+//! `fc_net_bridge_players.gd` (`_commands`) are the specification; a bot that rides, is stranded or carries an arsenal a game
+//! extends is handed back untouched, and one that throws or may change guns until [method GSSimRosterBots.guns] is told how.
 
+use crate::bot_guns::GunRules;
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::prelude::*;
@@ -38,13 +39,14 @@ macro_rules! names {
 
 names! {
     // A bot's mind.
-    t_world, t_me, t_intent, brain, ride, throw_stage, seed, far, out, every, coasting,
+    t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, seed, far, out, every, coasting,
     // Its brain and intent.
     aim, _n, _mind, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
     target_id, state,
     // Its contact, player and commands.
-    position, view_yaw, view_pitch, arsenal, player_id, bot_loadout, body_every, buttons, slot,
+    position, view_yaw, view_pitch, arsenal, health, alive, player_id, bot_loadout, body_every, buttons, slot,
     // Its net.
+    player,
     last_move, last_fire, last_view_lag, last_view_back, last_view_tick, last_view_base, command_row,
 }
 
@@ -52,6 +54,7 @@ names! {
 struct Words {
     dead: StringName,
     set: StringName,
+    append: StringName,
 }
 
 impl Words {
@@ -59,13 +62,14 @@ impl Words {
         Self {
             dead: StringName::from("dead"),
             set: StringName::from("set"),
+            append: StringName::from("append"),
         }
     }
 }
 
 /// What one [method GSSimRosterBots.push] asks for every bot.
 struct Pass<'a> {
-    world: InstanceId,
+    world: Gd<Object>,
     brains: &'a AnyDictionary,
     tick: i64,
     tick_rate: f64,
@@ -95,10 +99,58 @@ pub struct GSSimRosterBots {
     floats: Vec<f64>,
     ats: Vec<Vector3>,
     tallies: Vector2i,
+    guns: Option<GunRules>,
 }
 
 #[godot_api]
 impl GSSimRosterBots {
+    /// How a bot chooses the gun it holds, so [method push] answers for throws and gun changes too. [param stock] is the
+    /// scripts of a stock arsenal, weapon slot, ammo store and weapon definition: anything else stays in script.
+    /// [param kinds] says per slot whether it holds a primary (1), a sidearm (2) or no gun (0), [param thrown] is the
+    /// grenades' slot, and a weapon tagged [param scoped] does not suit inside [param close] metres.
+    #[func]
+    fn guns(
+        &mut self,
+        stock: AnyArray,
+        kinds: PackedInt32Array,
+        thrown: i64,
+        close: f64,
+        scoped: StringName,
+    ) -> bool {
+        crate::calls::hit("GSSimRosterBots.guns");
+        self.guns = GunRules::new(&stock, &kinds, thrown, close, scoped);
+        self.guns.is_some()
+    }
+
+    /// The bots of [param minds] (a mind by session id) whose net in [param nets] has a player: the net, the player and the
+    /// mind of each, added to three empty script arrays in that order.
+    #[func]
+    fn gather(
+        &self,
+        minds: AnyDictionary,
+        nets: AnyDictionary,
+        driven: Variant,
+        players: Variant,
+        driven_minds: Variant,
+    ) {
+        crate::calls::hit("GSSimRosterBots.gather");
+        for (id, mind) in minds.iter_shared() {
+            let Some(net) = nets.get(&id) else {
+                continue;
+            };
+            let Ok(held) = net.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            let player = held.get(&self.k.player);
+            if player.is_nil() {
+                continue;
+            }
+            driven.call(&self.w.append, &[net]);
+            players.call(&self.w.append, &[player]);
+            driven_minds.call(&self.w.append, &[mind]);
+        }
+    }
+
     /// The rows of the [param pending] bots' intents for `GSSimBotTable.act` ([method ints], [method floats], [method ats]).
     /// Returns, in order, pairs of a row and what a script has to do for it: 0 all of it (nothing was written), 1 its recoil
     /// numbers. [param clock] is the tick and how often a bot with a kit asks for its gun.
@@ -127,7 +179,7 @@ impl GSSimRosterBots {
         self.ats.resize(n, Vector3::ZERO);
         self.tallies = Vector2i::ZERO;
         let pass = Pass {
-            world: world.instance_id_unchecked(),
+            world: world.clone(),
             brains: &brains,
             tick: i64::from(clock.x),
             tick_rate,
@@ -383,20 +435,33 @@ impl GSSimRosterBots {
         let me: Gd<Object> = field(mind, &k.t_me)?;
         let brain: Gd<Object> = field(mind, &k.brain)?;
         let seed: i64 = field(mind, &k.seed)?;
-        if mind.get(&k.t_world).object_id_unchecked() != Some(pass.world)
+        if mind.get(&k.t_world).object_id_unchecked() != Some(pass.world.instance_id_unchecked())
             || !mind.get(&k.ride).is_nil()
-            || field::<i64>(mind, &k.throw_stage)? != 0
-            || ((pass.tick + seed) % pass.gun_beat == 0 && bot.has_meta(&k.bot_loadout))
         {
             return None;
         }
+        let throwing = field::<i64>(mind, &k.throw_stage)? != 0;
+        let beat = (pass.tick + seed) % pass.gun_beat == 0 && bot.has_meta(&k.bot_loadout);
         let wish = self.wish(mind, &brain)?;
         let (bits, target) = (wish.bits, wish.target);
-        // A throw reads the arsenal; a stranded bot respawns.
-        if bits & (1 << 5 | 1 << 7) != 0 {
+        // A stranded bot respawns.
+        if bits & (1 << 7) != 0 {
             return None;
         }
-        let mut flags = TIERED | MASKED;
+        let me_at: Vector3 = field(&me, &k.position)?;
+        let throws = throwing || bits & (1 << 5) != 0;
+        let gun = if throws || beat {
+            let back = throwing.then(|| field::<i64>(mind, &k.throw_back));
+            self.gun(
+                pass,
+                bot,
+                (throws, back.flatten()),
+                beat.then_some((target, me_at)),
+            )?
+        } else {
+            [0; 3]
+        };
+        let mut flags = TIERED | MASKED | gun[0];
         if wish.dead {
             flags |= RELEASED;
         }
@@ -414,7 +479,7 @@ impl GSSimRosterBots {
         }
         let aim: Gd<Object> = field(&brain, &k.aim)?;
         Some(Row {
-            ints: [0, flags, bits, 0, 0, seed],
+            ints: [0, flags, bits, gun[1], gun[2], seed],
             floats: [
                 wish.yaw,
                 wish.pitch,
@@ -424,11 +489,46 @@ impl GSSimRosterBots {
                 field(&me, &k.view_pitch)?,
                 rate,
             ],
-            at: field(&me, &k.position)?,
-            recoil: pass.recoil && bits & 1 != 0 && !bot.get(&k.arsenal).is_nil(),
+            at: me_at,
+            recoil: pass.recoil && (throws || bits & 1 != 0) && !bot.get(&k.arsenal).is_nil(),
             native: !aim.get(&k._n).is_nil(),
             player: field(bot, &k.player_id)?,
         })
+    }
+}
+
+impl GSSimRosterBots {
+    /// What the arsenal of a bot that throws, or whose gun is due against `duel`, adds to its row: flags, the slot in hand
+    /// and the slot it wants. `None` for the script.
+    fn gun(
+        &self,
+        pass: &Pass,
+        bot: &Gd<Object>,
+        (throws, back): (bool, Option<i64>),
+        duel: Option<(i64, Vector3)>,
+    ) -> Option<[i64; 3]> {
+        let k = &self.k;
+        let rules = self.guns.as_ref()?;
+        let arsenal = bot.get(&k.arsenal);
+        if arsenal.is_nil() {
+            return Some([0; 3]);
+        }
+        let health: Gd<Object> = field(bot, &k.health)?;
+        if !field::<bool>(&health, &k.alive)? {
+            return Some([0; 3]);
+        }
+        let carried = rules.open(&arsenal)?;
+        let mut out = [0; 3];
+        if throws {
+            out[0] = carried.throw_flags(back)?;
+            out[1] = carried.current;
+        }
+        if let Some((target, at)) = duel
+            && !carried.switching
+        {
+            out[2] = carried.wanted(rules.dist(&mut pass.world.clone(), target, at)?)?;
+        }
+        Some(out)
     }
 }
 

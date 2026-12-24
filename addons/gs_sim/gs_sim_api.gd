@@ -73,5 +73,6 @@ extends RefCounted
 # 66: GSSimViewArms.aim_hands, seat_hands, sway; GSSimGunSpring, GSSimWeaponCycle, GSSimViewReload.
 # 67: GSSimBodyTurns, GSSimFalls.under, GSSimRosterTick.refusals; GSSimWorld.set_wall_rules, set_wall_hands and a
 #   weapon row's wall_row.
-const LEVEL := 67
+# 68: GSSimRosterBots.guns, .gather.
+const LEVEL := 68
 const OLDEST := 1
