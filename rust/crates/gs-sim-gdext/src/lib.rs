@@ -87,6 +87,8 @@ mod contacts;
 mod copter;
 #[cfg(feature = "crc")]
 mod crc;
+#[cfg(feature = "creature")]
+mod creature_pose;
 #[cfg(feature = "crowd")]
 mod crowd;
 #[cfg(feature = "crowd")]

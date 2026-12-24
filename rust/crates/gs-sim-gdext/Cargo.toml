@@ -47,6 +47,7 @@ gs-sim-events = { path = "../gs-sim-events", optional = true }
 gs-sim-predict = { path = "../gs-sim-predict", optional = true }
 gs-sim-present = { path = "../gs-sim-present", optional = true }
 gs-sim-hold = { path = "../gs-sim-hold", optional = true }
+gs-sim-creature = { path = "../gs-sim-creature", optional = true }
 gs-sim-clips = { path = "../gs-sim-clips", optional = true }
 gs-sim-spawn = { path = "../gs-sim-spawn", optional = true }
 gs-sim-survivors = { path = "../gs-sim-survivors", optional = true }
@@ -88,7 +89,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["covering", "surf_cache", "procgen", "bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navroute", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_ai_sched", "npc_director", "npc_steer", "prey", "volumes", "course", "traps", "deathrun", "hunger", "survivors", "motor2d", "disasters", "playlot", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks", "net_history", "hull_view", "demo_take"]
+default = ["creature", "covering", "surf_cache", "procgen", "bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navroute", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_ai_sched", "npc_director", "npc_steer", "prey", "volumes", "course", "traps", "deathrun", "hunger", "survivors", "motor2d", "disasters", "playlot", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks", "net_history", "hull_view", "demo_take"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -130,6 +131,7 @@ events = ["dep:gs-sim-events"]
 predict = ["dep:gs-sim-predict"]
 present = ["dep:gs-sim-present", "dep:gs-sim-math"]
 remote_render = ["dep:gs-sim-present"]
+creature = ["dep:gs-sim-creature", "dep:gs-sim-math"]
 world_hold = ["dep:gs-sim-hold", "dep:gs-sim-math"]
 pose = ["dep:gs-sim-math"]
 clips = ["dep:gs-sim-clips", "dep:gs-sim-math"]

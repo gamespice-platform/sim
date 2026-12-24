@@ -162,6 +162,14 @@ name = "gs-sim-crc"
 version = "0.1.0"
 
 [[package]]
+name = "gs-sim-creature"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-hold",
+ "gs-sim-math",
+]
+
+[[package]]
 name = "gs-sim-crowd"
 version = "0.1.0"
 dependencies = [
@@ -243,6 +251,7 @@ dependencies = [
  "gs-sim-contacts",
  "gs-sim-course",
  "gs-sim-crc",
+ "gs-sim-creature",
  "gs-sim-crowd",
  "gs-sim-damage",
  "gs-sim-deathrun",
