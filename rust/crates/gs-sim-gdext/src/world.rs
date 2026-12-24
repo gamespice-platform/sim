@@ -79,6 +79,8 @@ pub struct GSSimWorld {
     pub(crate) shown: Option<Callable>,
     pub(crate) state: Option<Gd<GSSimPlayerState>>,
     pub(crate) wall_barrel: Option<Callable>,
+    #[cfg(all(feature = "arms", feature = "world_hold"))]
+    pub(crate) gun_walls: crate::world_gun_walls::GunWalls,
     pub(crate) lamp: Lamp,
     pub(crate) torches: HashMap<i64, Torch>,
     /// Weapon events of calls between two ticks, told with the next [method turns].
@@ -102,6 +104,8 @@ impl IRefCounted for GSSimWorld {
             shown: None,
             state: None,
             wall_barrel: None,
+            #[cfg(all(feature = "arms", feature = "world_hold"))]
+            gun_walls: Default::default(),
             lamp: Lamp::default(),
             torches: HashMap::new(),
             asides: Vec::new(),
@@ -426,6 +430,8 @@ impl GSSimWorld {
     fn remove_player(&mut self, id: i64) -> bool {
         crate::calls::hit("GSSimWorld.remove_player");
         self.rings.forget(id);
+        #[cfg(all(feature = "arms", feature = "world_hold"))]
+        self.gun_walls.forget(id);
         let Some(slot) = self.slot_of(id) else {
             return false;
         };
@@ -532,8 +538,12 @@ impl GSSimWorld {
         let Some(motor) = state.bind().motor.clone() else {
             return owed;
         };
+        #[cfg(all(feature = "arms", feature = "world_hold"))]
+        let hands = self.gun_walls.open();
+        #[cfg(not(all(feature = "arms", feature = "world_hold")))]
+        let hands: Option<()> = None;
         let mut ids = Vec::new();
-        if self.wall_barrel.is_some() {
+        if self.wall_barrel.is_some() || hands.is_some() {
             let table = state.bind();
             for &slot in table.states.roster() {
                 ids.resize(ids.len().max(slot + 1), -1);
@@ -544,6 +554,8 @@ impl GSSimWorld {
             bodies: Bodies(motor.bind()),
             ask: self.wall_barrel.clone(),
             ids,
+            #[cfg(all(feature = "arms", feature = "world_hold"))]
+            hands: hands.map(std::cell::RefCell::new),
         };
         let mut table = state.bind_mut();
         for &slot in table.states.roster() {
@@ -552,6 +564,10 @@ impl GSSimWorld {
             }
         }
         self.world.turns(&mut table.states, &site, tick, delta);
+        #[cfg(all(feature = "arms", feature = "world_hold"))]
+        if let Some(hands) = site.hands {
+            self.gun_walls.close(hands.into_inner());
+        }
         let mut told = std::mem::take(&mut self.asides);
         told.append(&mut self.world.events);
         self.world.events = told;

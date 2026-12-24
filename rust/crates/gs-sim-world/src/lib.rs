@@ -28,7 +28,7 @@ mod turn;
 mod walls;
 mod zones;
 
-pub use aim::{Ads, Handling, along, look_basis};
+pub use aim::{Ads, Handling, WallGun, along, look_basis};
 pub use flashlight::{Lamp, Torch};
 pub use flat_walls::FlatWalls;
 pub use game::{Game, Standing};

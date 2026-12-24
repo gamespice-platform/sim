@@ -566,6 +566,8 @@ mod world_awake;
 mod world_flat;
 #[cfg(feature = "world")]
 mod world_guests;
+#[cfg(all(feature = "world", feature = "arms", feature = "world_hold"))]
+mod world_gun_walls;
 #[cfg(feature = "world")]
 mod world_hands;
 #[cfg(feature = "world_hold")]

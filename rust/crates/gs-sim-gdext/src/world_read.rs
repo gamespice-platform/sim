@@ -10,7 +10,7 @@ use gs_sim_arsenal::{
 use gs_sim_damage::{DamageType, Rules as DamageRules, Vitals};
 use gs_sim_math::Vec3;
 use gs_sim_weapon::{Tuning, shot::Recoil};
-use gs_sim_world::{Ads, Handling, Rules};
+use gs_sim_world::{Ads, Handling, Rules, WallGun};
 
 /// One dictionary being read.
 pub(crate) struct Read<'a> {
@@ -215,6 +215,37 @@ fn ads(r: &mut Read) -> Option<Ads> {
     })
 }
 
+/// `[view scale, reach, margin, max, floor look, cast, spread, impulse, lean]`.
+fn wall(r: &mut Read) -> Option<WallGun> {
+    let held = row(r, "wall_row")?;
+    let &[
+        view_scale,
+        reach,
+        margin,
+        cap,
+        floor_look,
+        cast,
+        spread,
+        impulse,
+        lean,
+    ] = held.as_slice()
+    else {
+        r.wrong.push(format!("wall_row has {} values", held.len()));
+        return None;
+    };
+    Some(WallGun {
+        view_scale,
+        reach,
+        margin,
+        cap,
+        floor_look,
+        cast,
+        spread,
+        impulse,
+        lean,
+    })
+}
+
 /// One weapon: its name (for the kill feed's reasons), its definition and how it is handled. `None` when something in it was not understood.
 pub(crate) fn weapon(from: &VarDictionary, index: usize) -> Option<(String, Def, Handling)> {
     let mut read = Read::new(from);
@@ -267,6 +298,7 @@ pub(crate) fn weapon(from: &VarDictionary, index: usize) -> Option<(String, Def,
             .maybe::<Vector3>("sprint_barrel")
             .map(|v| Vec3::new(v.x, v.y, v.z)),
         wall_barrel: r.flag_or("wall_barrel", false),
+        wall: wall(r),
         can_bash: r.flag_or("can_bash", false),
     };
     read.done(&format!("weapon {index}"))

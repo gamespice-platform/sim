@@ -29,6 +29,21 @@ pub struct Ads {
     pub scoped: bool,
 }
 
+/// A gun's `wall_*` numbers for a barrel a wall turns, with the scale its view is drawn at.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WallGun {
+    pub view_scale: f64,
+    pub reach: f64,
+    pub margin: f64,
+    /// The most a wall pushes the gun back.
+    pub cap: f64,
+    pub floor_look: f64,
+    pub cast: f64,
+    pub spread: f64,
+    pub impulse: f64,
+    pub lean: f64,
+}
+
 /// What the art and the rules say of one [`Def`], worked out by the caller once and on a change.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Handling {
@@ -38,6 +53,8 @@ pub struct Handling {
     pub sprint_barrel: Option<Vec3>,
     /// A wall in front turns the barrel: ask [`crate::Site::barrel`].
     pub wall_barrel: bool,
+    /// With what numbers, for a [`crate::Site`] that measures the wall itself.
+    pub wall: Option<WallGun>,
     pub can_bash: bool,
 }
 

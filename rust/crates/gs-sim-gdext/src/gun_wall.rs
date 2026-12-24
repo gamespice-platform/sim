@@ -27,7 +27,7 @@ struct Keys {
     rid: Variant,
 }
 
-struct Tools {
+pub(crate) struct Tools {
     ray: Gd<PhysicsRayQueryParameters3D>,
     ball: Gd<SphereShape3D>,
     sweep: Gd<PhysicsShapeQueryParameters3D>,
@@ -36,10 +36,10 @@ struct Tools {
 }
 
 /// What stops a probe: the layers, whether characters are walked through, and the bodies never hit.
-struct Stops {
-    mask: u32,
-    ignore_characters: bool,
-    exclude: Array<Rid>,
+pub(crate) struct Stops {
+    pub(crate) mask: u32,
+    pub(crate) ignore_characters: bool,
+    pub(crate) exclude: Array<Rid>,
 }
 
 struct Hit {
@@ -48,11 +48,27 @@ struct Hit {
 }
 
 /// A gun's `wall_*` numbers, read out of the script's row.
-struct Numbers {
-    margin: f64,
-    cap: f64,
-    floor_look: f64,
-    cast: f64,
+pub(crate) struct Numbers {
+    pub(crate) margin: f64,
+    pub(crate) cap: f64,
+    pub(crate) floor_look: f64,
+    pub(crate) cast: f64,
+}
+
+/// A held gun, asked how a wall turns its barrel.
+pub(crate) struct Gun {
+    pub(crate) numbers: Numbers,
+    pub(crate) reach: f64,
+    pub(crate) spread: f64,
+    pub(crate) impulse: f64,
+    pub(crate) lean: f64,
+    /// In the view's space.
+    pub(crate) muzzle: Vec3,
+    pub(crate) scale: f64,
+    pub(crate) retract: f64,
+    pub(crate) tilt: f64,
+    pub(crate) speed: f64,
+    pub(crate) aim: f64,
 }
 
 struct Found {
@@ -100,7 +116,7 @@ fn with(list: &Array<Rid>, rid: Option<Variant>) -> Array<Rid> {
 }
 
 impl Tools {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mut ray = PhysicsRayQueryParameters3D::new_gd();
         ray.set_collide_with_areas(false);
         let ball = SphereShape3D::new_gd();
@@ -345,6 +361,54 @@ impl Tools {
             obstruction(reach * along, d * along, w.margin, w.cap)
         })
     }
+
+    /// `AwWallSlam.barrel_turn`: the rotation (view space) a wall puts on the barrel, `None` for no wall in front.
+    /// `bound`: one sphere query first, which ends it for a gun in open air.
+    pub(crate) fn barrel(
+        &mut self,
+        space: &mut Gd<PhysicsDirectSpaceState3D>,
+        stops: &Stops,
+        eye: &Xform,
+        gun: &Gun,
+        bound: bool,
+    ) -> Option<Xform> {
+        let dist = f64::from(gun.muzzle.length());
+        if dist < 0.01 || gun.retract <= 0.0 {
+            return None;
+        }
+        let w = &gun.numbers;
+        let reach = reach_of(dist, gun.scale, gun.reach);
+        if reach <= 0.01 {
+            return None;
+        }
+        let radius = maxf(reach + w.margin, w.cast) + BOUND_SLACK;
+        if bound && self.open_air(space, stops, eye.origin, radius) {
+            return None;
+        }
+        let dir = eye.basis_xform(gun.muzzle).div_scalar(dist);
+        let depth = self.depth(space, stops, eye, reach, dir, w).depth;
+        if depth <= 0.0 {
+            return None;
+        }
+        let spread = gun.spread / maxf(gun.scale, 0.1);
+        let sides = if spread > 0.0 {
+            self.sides(space, stops, eye, reach, dir, w, spread)
+        } else {
+            [0.0; 4]
+        };
+        Some(barrel(&Turn {
+            depth,
+            sides,
+            muzzle: gun.muzzle,
+            speed: gun.speed,
+            aim: gun.aim,
+            retract: gun.retract,
+            tilt: gun.tilt,
+            impulse: gun.impulse,
+            cap: w.cap,
+            lean: gun.lean,
+        }))
+    }
 }
 
 /// `-eye.basis.z.normalized()`.
@@ -427,50 +491,28 @@ impl GSSimGunWall {
         let &[scale, retract, tilt, speed, aim] = pose.as_slice() else {
             return Basis::IDENTITY;
         };
-        let muzzle = v3(muzzle);
-        let dist = f64::from(muzzle.length());
-        if dist < 0.01 || retract <= 0.0 {
-            return Basis::IDENTITY;
-        }
-        let (eye, w) = (xf(eye), numbers(&row));
-        let reach = reach_of(dist, scale, number(&row, "reach"));
-        if reach <= 0.01 {
-            return Basis::IDENTITY;
-        }
-        let tools = self.tools.get_or_insert_with(Tools::new);
+        let gun = Gun {
+            numbers: numbers(&row),
+            reach: number(&row, "reach"),
+            spread: number(&row, "spread"),
+            impulse: number(&row, "impulse"),
+            lean: number(&row, "lean"),
+            muzzle: v3(muzzle),
+            scale,
+            retract,
+            tilt,
+            speed,
+            aim,
+        };
         let stops = Stops {
             mask: mask as u32,
             ignore_characters,
             exclude,
         };
-        let radius = maxf(reach + w.margin, w.cast) + BOUND_SLACK;
-        if bound && tools.open_air(&mut space, &stops, eye.origin, radius) {
-            return Basis::IDENTITY;
-        }
-        let dir = eye.basis_xform(muzzle).div_scalar(dist);
-        let depth = tools.depth(&mut space, &stops, &eye, reach, dir, &w).depth;
-        if depth <= 0.0 {
-            return Basis::IDENTITY;
-        }
-        let spread = number(&row, "spread") / maxf(scale, 0.1);
-        let sides = if spread > 0.0 {
-            tools.sides(&mut space, &stops, &eye, reach, dir, &w, spread)
-        } else {
-            [0.0; 4]
-        };
-        gt(barrel(&Turn {
-            depth,
-            sides,
-            muzzle,
-            speed,
-            aim,
-            retract,
-            tilt,
-            impulse: number(&row, "impulse"),
-            cap: w.cap,
-            lean: number(&row, "lean"),
-        }))
-        .basis
+        self.tools
+            .get_or_insert_with(Tools::new)
+            .barrel(&mut space, &stops, &xf(eye), &gun, bound)
+            .map_or(Basis::IDENTITY, |turn| gt(turn).basis)
     }
 
     /// The rays of the view model's `_drawn_gun_world_share` from [param eye] to [param points]: the nearest hit as a

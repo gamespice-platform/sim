@@ -1,6 +1,6 @@
 //! Every living player's turn, after the moves and before any shot is resolved.
 
-use crate::aim::{Handling, along, upright};
+use crate::aim::{Handling, WallGun, along, upright};
 use crate::limit;
 use crate::player::Player;
 use crate::shots::Combat;
@@ -49,6 +49,8 @@ pub struct Stance {
     /// How far up the sights were after the last tick.
     pub sights: f64,
     pub strafe: f64,
+    /// [`crate::Handling::wall`] of the weapon.
+    pub wall: Option<WallGun>,
 }
 
 /// Rules one game sets for every player.
@@ -282,6 +284,7 @@ impl World {
                 speed: f64::from(stance.speed),
                 sights: player.ads_progress,
                 strafe: f64::from(stance.strafe),
+                wall: handling.wall,
             };
             if !unread && let Some(barrel) = site.barrel(slot, &ask) {
                 ctx.direction = along(ctx.direction, barrel);

@@ -12,6 +12,9 @@ pub(crate) struct Asking<'a> {
     pub(crate) ask: Option<Callable>,
     /// Ids by table slot, read before the table is borrowed for the turns.
     pub(crate) ids: Vec<i64>,
+    /// The hands that are measured here instead of asked for.
+    #[cfg(all(feature = "arms", feature = "world_hold"))]
+    pub(crate) hands: Option<std::cell::RefCell<crate::world_gun_walls::Measure>>,
 }
 
 impl Site for Asking<'_> {
@@ -20,8 +23,14 @@ impl Site for Asking<'_> {
     }
 
     fn barrel(&self, slot: usize, stance: &Stance) -> Option<Vec3> {
-        let ask = self.ask.as_ref()?;
         let id = *self.ids.get(slot)?;
+        #[cfg(all(feature = "arms", feature = "world_hold"))]
+        if let Some(hands) = &self.hands
+            && let Some(answer) = hands.borrow_mut().barrel(id, stance)
+        {
+            return answer;
+        }
+        let ask = self.ask.as_ref()?;
         let origin = stance.origin;
         let direction = stance.direction;
         let answer = ask.call(&[
