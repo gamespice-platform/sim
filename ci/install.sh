@@ -8,8 +8,9 @@
 # addon runs its GDScript twins, so a missing or failed build is never fatal to a game.
 # --no-build installs a library already built under rust/target (or $CARGO_TARGET_DIR when set, as cargo does). Cross builds need the rust
 # target installed (rustup target add); the workflows do that. Exit 3: no rust/ crate yet.
-# macos-universal is one fat dylib: it builds both Apple targets and joins them with lipo (macOS only; the
-# row's rust target column lists both, comma separated). The .gdextension then points macos.universal and,
+# macos-universal is one fat dylib: both Apple targets (the row's rust target column lists them, comma
+# separated) joined with lipo or llvm-lipo. The workflows pass --no-build and join the libraries the two
+# per-arch jobs built; without it both are compiled here, one after the other (macOS only). The .gdextension then points macos.universal and,
 # where no per-arch library is installed, macos.arm64 and macos.x86_64 at it.
 # --gdextension-only rewrites the .gdextension from what is installed and builds nothing (ci/web.sh).
 # The cargo step is the only heavy one: run this under `heavy` (or on a box with cargo).

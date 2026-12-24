@@ -57,10 +57,6 @@ jobs:
                     - platform: macos-x86_64
                       target: x86_64-apple-darwin
                       runner: macos-15-intel
-                    # One fat dylib (lipo of both Apple targets) for a universal macOS export; ci/install.sh joins them.
-                    - platform: macos-universal
-                      target: aarch64-apple-darwin,x86_64-apple-darwin
-                      runner: macos-15-intel
         defaults:
             run:
                 shell: bash
@@ -89,7 +85,7 @@ jobs:
                   cargo clippy --manifest-path rust/Cargo.toml --target ${{ matrix.target }} --locked -- -D warnings
             # Not on macos-arm64: an Intel runner cannot execute arm64 tests (macos-x86_64 runs them).
             - name: Unit tests (the library's own, no engine needed)
-              if: steps.crate.outputs.present == 'true' && matrix.platform != 'macos-arm64' && matrix.platform != 'macos-universal'
+              if: steps.crate.outputs.present == 'true' && matrix.platform != 'macos-arm64'
               run: cargo test --manifest-path rust/Cargo.toml --target ${{ matrix.target }} --locked
             # The patched godot-cell (rust/vendor/godot-cell/README.gs-sim.md): its own tests, the wakeup test among them.
             - name: Vendored godot-cell tests
@@ -109,6 +105,53 @@ jobs:
               run: bash ci/package.sh --version "0.0.0-main.g${GITHUB_SHA::12}" --platform ${{ matrix.platform }}
             - uses: actions/upload-artifact@v4
               if: steps.crate.outputs.present == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+              with:
+                  name: natives-${{ matrix.platform }}
+                  path: dist/
+                  retention-days: 3
+
+    # One fat dylib for a universal macOS export: the two libraries the macos-arm64 and macos-x86_64 rows
+    # just built, joined. It compiles nothing: building both targets again here, one after the other on one
+    # Intel runner, took as long as those two rows together and ran into the 40 minute limit.
+    macos-universal:
+        needs: native
+        name: native ${{ matrix.platform }}
+        runs-on: ubuntu-22.04
+        timeout-minutes: 10
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - platform: macos-universal
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/download-artifact@v4
+              with:
+                  name: gs_sim-macos-arm64
+                  path: rust/target/aarch64-apple-darwin/release
+            - uses: actions/download-artifact@v4
+              with:
+                  name: gs_sim-macos-x86_64
+                  path: rust/target/x86_64-apple-darwin/release
+            - name: llvm-lipo
+              run: |
+                  sudo apt-get update -qq
+                  sudo apt-get install -y -qq --no-install-recommends llvm
+            - name: Join and lay out the library
+              run: bash ci/install.sh --platform ${{ matrix.platform }} --no-build
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: gs_sim-${{ matrix.platform }}
+                  path: addons/gs_sim/bin/${{ matrix.platform }}
+                  retention-days: 7
+            - name: Package
+              if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+              run: bash ci/package.sh --version "0.0.0-main.g${GITHUB_SHA::12}" --platform ${{ matrix.platform }}
+            - uses: actions/upload-artifact@v4
+              if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
               with:
                   name: natives-${{ matrix.platform }}
                   path: dist/
@@ -235,7 +278,7 @@ jobs:
     # Main's libraries, for gs-bootstrap on a machine whose gs-sim checkout is on main: only after every job
     # above is green, and only as a complete set (ci/publish-natives.sh says where and why there).
     publish-natives:
-        needs: [validate, matrix-check, native, web, native-suites]
+        needs: [validate, matrix-check, native, macos-universal, web, native-suites]
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         runs-on: ubuntu-latest
         timeout-minutes: 10

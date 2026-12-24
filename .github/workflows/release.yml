@@ -53,10 +53,6 @@ jobs:
                     - platform: macos-x86_64
                       target: x86_64-apple-darwin
                       runner: macos-15-intel
-                    # One fat dylib (lipo of both Apple targets) for a universal macOS export; ci/install.sh joins them.
-                    - platform: macos-universal
-                      target: aarch64-apple-darwin,x86_64-apple-darwin
-                      runner: macos-15-intel
         defaults:
             run:
                 shell: bash
@@ -80,8 +76,57 @@ jobs:
               run: |
                   bash ci/install.sh --platform ${{ matrix.platform }}
                   bash ci/package.sh --version "${GITHUB_REF_NAME}" --platform ${{ matrix.platform }}
+            - name: The Apple libraries, for job macos-universal
+              if: env.SKIP != '1' && startsWith(matrix.platform, 'macos-')
+              uses: actions/upload-artifact@v4
+              with:
+                  name: gs_sim-${{ matrix.platform }}
+                  path: addons/gs_sim/bin/${{ matrix.platform }}
+                  retention-days: 3
             - uses: actions/upload-artifact@v4
               if: env.SKIP != '1'
+              with:
+                  name: natives-${{ matrix.platform }}
+                  path: dist/
+                  retention-days: 3
+
+    # One fat dylib for a universal macOS export: the two libraries the macos-arm64 and macos-x86_64 rows
+    # just built, joined. It compiles nothing: building both targets again here, one after the other on one
+    # Intel runner, took as long as those two rows together and ran into the 40 minute limit.
+    macos-universal:
+        needs: native
+        # Another platform's failure must not withhold this one (job attach takes whatever was built).
+        if: ${{ !cancelled() && needs.native.result != 'skipped' }}
+        name: native ${{ matrix.platform }}
+        runs-on: ubuntu-22.04
+        timeout-minutes: 10
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - platform: macos-universal
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/download-artifact@v4
+              with:
+                  name: gs_sim-macos-arm64
+                  path: rust/target/aarch64-apple-darwin/release
+            - uses: actions/download-artifact@v4
+              with:
+                  name: gs_sim-macos-x86_64
+                  path: rust/target/x86_64-apple-darwin/release
+            - name: llvm-lipo
+              run: |
+                  sudo apt-get update -qq
+                  sudo apt-get install -y -qq --no-install-recommends llvm
+            - name: Join and lay out the library
+              run: bash ci/install.sh --platform ${{ matrix.platform }} --no-build
+            - name: Package
+              run: bash ci/package.sh --version "${GITHUB_REF_NAME}" --platform ${{ matrix.platform }}
+            - uses: actions/upload-artifact@v4
               with:
                   name: natives-${{ matrix.platform }}
                   path: dist/
@@ -156,7 +201,7 @@ jobs:
                   retention-days: 3
 
     attach:
-        needs: [addon, native, web]
+        needs: [addon, native, macos-universal, web]
         # A platform that cannot build (a macOS runner the account cannot get) must not withhold the
         # others: attach whatever was built; natives.json names exactly what is there.
         if: ${{ !cancelled() && needs.addon.result == 'success' }}
