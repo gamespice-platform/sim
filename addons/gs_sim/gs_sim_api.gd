@@ -74,5 +74,6 @@ extends RefCounted
 # 67: GSSimBodyTurns, GSSimFalls.under, GSSimRosterTick.refusals; GSSimWorld.set_wall_rules, set_wall_hands and a
 #   weapon row's wall_row.
 # 68: GSSimRosterBots.guns, .gather.
-const LEVEL := 68
+# 69: GSSimAhead, GSSimSurfCache.set_moves.
+const LEVEL := 69
 const OLDEST := 1

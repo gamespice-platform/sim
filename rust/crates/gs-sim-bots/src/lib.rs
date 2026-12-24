@@ -12,6 +12,7 @@ pub mod coast;
 pub mod decide;
 pub mod mlp;
 pub mod schedule;
+pub mod surf_ahead;
 pub mod surf_cache;
 pub mod table;
 pub mod threat;

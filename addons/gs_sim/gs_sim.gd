@@ -142,6 +142,7 @@ const MODULES := {
 	&"volumes": &"GSSimVolumes",
 	&"covering": &"GSSimCovering",
 	&"surf_cache": &"GSSimSurfCache",
+	&"surf_ahead": &"GSSimAhead",
 	&"procgen": &"GSSimProcgen",
 	&"zones": &"GSSimZones",
 	&"course_legs": &"GSSimCourseLegs",

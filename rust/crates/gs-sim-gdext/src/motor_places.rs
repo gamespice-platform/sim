@@ -42,7 +42,7 @@ const FELL: i64 = 2;
 /// The row was not run, and the script runs it.
 const UNRUN: i64 = 4;
 
-fn at(r: &[f64], i: usize) -> Vec3 {
+pub(crate) fn at(r: &[f64], i: usize) -> Vec3 {
     Vec3::new(r[i] as f32, r[i + 1] as f32, r[i + 2] as f32)
 }
 
@@ -56,6 +56,79 @@ fn bounds(r: &[f64]) -> Aabb {
 fn rows<const N: usize, T>(from: &PackedFloat64Array, one: fn(&[f64; N]) -> T) -> Option<Vec<T>> {
     let (rows, rest) = from.as_slice().as_chunks::<N>();
     rest.is_empty().then(|| rows.iter().map(one).collect())
+}
+
+/// A map's volumes from the rows [`GSSimMotorBatch::set_places`] describes; `None`, and said,
+/// when any of them is not that.
+pub(crate) fn read_places(
+    rules: &PackedFloat64Array,
+    pushes: &PackedFloat64Array,
+    gravities: &PackedFloat64Array,
+    conveyors: &PackedFloat64Array,
+    pits: &PackedFloat64Array,
+    ladder: &PackedFloat64Array,
+    swim: &PackedFloat64Array,
+) -> Option<Places> {
+    let [
+        touch_below,
+        stand_tolerance,
+        gravity,
+        pit_body,
+        floor,
+        grab_speed,
+        grab_grace,
+    ] = *rules.as_slice()
+    else {
+        godot_error!("GSSim: the map volume rules are {RULES} values");
+        return None;
+    };
+    let read = Rules {
+        touch_below,
+        stand_tolerance,
+        gravity,
+        pit_body,
+        floor,
+        grab_speed,
+        grab_grace: grab_grace as i64,
+    };
+    let push = |r: &[f64; PUSH]| Push {
+        bounds: bounds(r),
+        push: at(r, 6),
+        once: r[9] != 0.0,
+    };
+    let gravity = |r: &[f64; GRAVITY]| Gravity {
+        bounds: bounds(r),
+        scale: r[6],
+    };
+    let conveyor = |r: &[f64; CONVEYOR]| Conveyor {
+        bounds: bounds(r),
+        push: at(r, 6),
+    };
+    let (Some(pushes), Some(gravities), Some(conveyors), Some(pits)) = (
+        rows(pushes, push),
+        rows(gravities, gravity),
+        rows(conveyors, conveyor),
+        rows(pits, |r: &[f64; PIT]| bounds(r)),
+    ) else {
+        godot_error!("GSSim: a map volume list has a part row");
+        return None;
+    };
+    let (ladder, swim) = (ladder.to_vec(), swim.to_vec());
+    if !ladder.is_empty() && LadderTun::read(&ladder).is_none()
+        || !swim.is_empty() && SwimTun::read(&swim).is_none()
+    {
+        godot_error!("GSSim: a ladder or swim tail cannot be read");
+        return None;
+    }
+    Some(Places {
+        rules: read,
+        pushes,
+        gravities,
+        conveyors,
+        pits,
+        ladder,
+        swim,
+    })
 }
 
 /// What a player's command adds to a [`GSSimMotorBatch::visit`].
@@ -154,68 +227,12 @@ impl GSSimMotorBatch {
         swim: PackedFloat64Array,
     ) -> bool {
         crate::calls::hit("GSSimMotorBatch.set_places");
-        self.places = Places::default();
-        let [
-            touch_below,
-            stand_tolerance,
-            gravity,
-            pit_body,
-            floor,
-            grab_speed,
-            grab_grace,
-        ] = *rules.as_slice()
-        else {
-            godot_error!("GSSimMotorBatch: the map volume rules are {RULES} values");
-            return false;
-        };
-        let read = Rules {
-            touch_below,
-            stand_tolerance,
-            gravity,
-            pit_body,
-            floor,
-            grab_speed,
-            grab_grace: grab_grace as i64,
-        };
-        let push = |r: &[f64; PUSH]| Push {
-            bounds: bounds(r),
-            push: at(r, 6),
-            once: r[9] != 0.0,
-        };
-        let gravity = |r: &[f64; GRAVITY]| Gravity {
-            bounds: bounds(r),
-            scale: r[6],
-        };
-        let conveyor = |r: &[f64; CONVEYOR]| Conveyor {
-            bounds: bounds(r),
-            push: at(r, 6),
-        };
-        let (Some(pushes), Some(gravities), Some(conveyors), Some(pits)) = (
-            rows(&pushes, push),
-            rows(&gravities, gravity),
-            rows(&conveyors, conveyor),
-            rows(&pits, |r: &[f64; PIT]| bounds(r)),
-        ) else {
-            godot_error!("GSSimMotorBatch: a map volume list has a part row");
-            return false;
-        };
-        let (ladder, swim) = (ladder.to_vec(), swim.to_vec());
-        if !ladder.is_empty() && LadderTun::read(&ladder).is_none()
-            || !swim.is_empty() && SwimTun::read(&swim).is_none()
-        {
-            godot_error!("GSSimMotorBatch: a ladder or swim tail cannot be read");
-            return false;
-        }
-        self.places = Places {
-            rules: read,
-            pushes,
-            gravities,
-            conveyors,
-            pits,
-            ladder,
-            swim,
-        };
-        true
+        let read = read_places(
+            &rules, &pushes, &gravities, &conveyors, &pits, &ladder, &swim,
+        );
+        let ok = read.is_some();
+        self.places = read.unwrap_or_default();
+        ok
     }
 
     /// Runs the volumes on [param slots]' players in order, each after its own motor tick. [param meta] is three values

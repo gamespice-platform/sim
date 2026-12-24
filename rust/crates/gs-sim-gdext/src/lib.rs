@@ -497,6 +497,8 @@ mod stat_tally;
 mod state_mirror;
 #[cfg(feature = "figure")]
 mod support_hand;
+#[cfg(all(feature = "motor", feature = "surf_cache"))]
+mod surf_ahead;
 #[cfg(feature = "surf_cache")]
 mod surf_cache;
 #[cfg(feature = "survivors")]
