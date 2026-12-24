@@ -10,6 +10,7 @@
 
 pub mod awake;
 pub mod reload_seq;
+pub mod view_hands;
 pub mod weapon_pose;
 pub mod weapon_pose_row;
 

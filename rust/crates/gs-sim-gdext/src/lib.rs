@@ -518,6 +518,8 @@ mod unlag_shown;
 #[cfg(feature = "vehicle")]
 mod vehicle;
 mod view_hand;
+#[cfg(feature = "world_hold")]
+mod view_hands;
 #[cfg(feature = "interp")]
 mod view_targets;
 #[cfg(feature = "audio")]
