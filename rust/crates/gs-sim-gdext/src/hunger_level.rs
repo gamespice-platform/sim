@@ -5,7 +5,9 @@
 
 use crate::hunger::{bounds, v2, vector};
 use godot::builtin::VarArray;
+use godot::classes::RenderingServer;
 use godot::prelude::*;
+use gs_sim_hunger::crumbs;
 use gs_sim_hunger::rocks::{self, Rock};
 use gs_sim_hunger::scatter::{Scatter, in_view, tier};
 use gs_sim_hunger::{Rules, V2, clampf};
@@ -160,6 +162,48 @@ impl GSSimHungerLevel {
             .map(|&index| vector(field.position(index)))
             .collect();
         PackedVector2Array::from(&out[..])
+    }
+
+    /// Draws the food slots `indexes` on the canvas item `item` as one batch, by tier: `radii` and `colours`
+    /// hold one entry a step of `cutoffs`. For a `_draw`, in place of a `draw_circle` a crumb.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn draw_scatter(
+        &self,
+        item: Rid,
+        indexes: PackedInt64Array,
+        seed: i64,
+        area: Rect2,
+        margin: f64,
+        cutoffs: PackedFloat64Array,
+        radii: PackedFloat64Array,
+        colours: PackedColorArray,
+    ) {
+        crate::calls::hit("GSSimHungerLevel.draw_scatter");
+        let field = Scatter::new(seed, v2(area.position), v2(area.size), margin);
+        let tints: Vec<[f32; 4]> = colours
+            .as_slice()
+            .iter()
+            .map(|c| [c.r, c.g, c.b, c.a])
+            .collect();
+        let discs = crumbs::discs(
+            &field,
+            indexes.as_slice(),
+            cutoffs.as_slice(),
+            radii.as_slice(),
+            &tints,
+        );
+        if discs.points.is_empty() {
+            return;
+        }
+        let points: PackedVector2Array = discs.points.iter().map(|&at| vector(at)).collect();
+        let shades: PackedColorArray = discs
+            .colours
+            .iter()
+            .map(|c| Color::from_rgba(c[0], c[1], c[2], c[3]))
+            .collect();
+        let corners = PackedInt32Array::from(&discs.indexes[..]);
+        RenderingServer::singleton().canvas_item_add_triangle_array(item, &corners, &points, &shades);
     }
 
     /// Which step of `cutoffs` each slot's variant falls in.
