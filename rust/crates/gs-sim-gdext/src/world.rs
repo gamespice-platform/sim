@@ -201,6 +201,17 @@ fn refused_code(r: gs_sim_damage::Refused) -> u8 {
     }
 }
 
+/// Damage types nobody feels, -1 = all.
+pub(crate) fn immunity(types: &[i64]) -> Immunity {
+    Immunity {
+        all: types.contains(&-1),
+        types: types
+            .iter()
+            .filter_map(|t| usize::try_from(*t).ok())
+            .collect(),
+    }
+}
+
 #[godot_api]
 impl GSSimWorld {
     /// The API level: callers check it and say loudly what is missing.
@@ -447,19 +458,13 @@ impl GSSimWorld {
         else {
             return false;
         };
-        let types = immune.as_slice();
         *self.target_mut(slot) = Some(Target {
             rig,
             claim: Claim::default(),
             died: None,
-            immunity: Immunity {
-                all: types.contains(&-1),
-                types: types
-                    .iter()
-                    .filter_map(|t| usize::try_from(*t).ok())
-                    .collect(),
-            },
+            immunity: immunity(immune.as_slice()),
             guard,
+            told: false,
         });
         true
     }

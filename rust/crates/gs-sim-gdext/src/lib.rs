@@ -496,6 +496,8 @@ mod world_awake;
 #[cfg(feature = "world")]
 mod world_flat;
 #[cfg(feature = "world")]
+mod world_guests;
+#[cfg(feature = "world")]
 mod world_hands;
 #[cfg(feature = "world_hold")]
 mod world_hold;

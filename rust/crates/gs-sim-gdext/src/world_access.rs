@@ -274,25 +274,34 @@ impl GSSimWorld {
     #[func]
     fn vitals(&self, id: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimWorld.vitals");
-        let targets = &self.world.combat.targets;
-        let target = self.slot_of(id).and_then(|s| targets.get(s)?.as_ref());
+        let combat = &self.world.combat;
+        let target = match self.slot_of(id) {
+            Some(slot) => combat.targets.get(slot).and_then(Option::as_ref),
+            None => combat.guest(id).map(|g| &g.target),
+        };
         target.map_or_else(PackedFloat64Array::new, |t| {
             PackedFloat64Array::from(vitals_row(&t.guard))
         })
     }
 
-    /// Takes a row of [method vitals] for a player [method set_target] made a target. Unlike it, this keeps the claim,
-    /// the immunity and the rig.
+    /// Takes a row of [method vitals] for a player [method set_target] made a target, or a guest ([method set_guest]).
+    /// Unlike those, this keeps the claim, the immunity and the rig. The row holds until the target is made again
+    /// ([method stale_targets]).
     #[func]
     fn set_vitals(&mut self, id: i64, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_vitals");
-        let (Some(slot), Some(guard)) = (self.slot_of(id), vitals_from(row.as_slice())) else {
+        let Some(guard) = vitals_from(row.as_slice()) else {
             return false;
         };
-        let Some(target) = self.target_mut(slot).as_mut() else {
+        let target = match self.slot_of(id) {
+            Some(slot) => self.target_mut(slot).as_mut(),
+            None => self.world.combat.guest_mut(id).map(|g| &mut g.target),
+        };
+        let Some(target) = target else {
             return false;
         };
         target.guard = guard;
+        target.told = true;
         true
     }
 }

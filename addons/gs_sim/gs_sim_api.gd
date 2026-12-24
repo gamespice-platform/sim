@@ -29,5 +29,6 @@ extends RefCounted
 # 23: GSSimWornPose.
 # 24: GSSimNavRoute; GSSimBotMind reads "later" in a route answer.
 # 25: GSSimNetPullRoster.code_fittings.
-const LEVEL := 25
+# 26: GSSimWorld.set_guest, remove_guest, pose_guests and stale_targets.
+const LEVEL := 26
 const OLDEST := 1

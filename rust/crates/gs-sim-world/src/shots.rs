@@ -6,6 +6,7 @@
 //! changes nothing here: its index is returned, the caller resolves it in script and calls again from the next.
 
 use crate::game::Game;
+use crate::guests::Guest;
 use crate::turn::{Fired, Site, World};
 use crate::walls::Walls;
 use gs_sim_arsenal::Kind;
@@ -83,6 +84,8 @@ pub struct Target {
     pub immunity: Immunity,
     /// Everything of the player's health the player table has no column for.
     pub guard: Vitals,
+    /// [`Target::guard`] is the script's own since the target was made ([`Combat::stale`]).
+    pub told: bool,
 }
 
 /// One damage a shot, a blast or the map did, refused or not.
@@ -116,6 +119,8 @@ pub struct Combat {
     pub game: Game,
     /// By slot in the player table.
     pub targets: Vec<Option<Target>>,
+    /// The bodies without a row in the player table.
+    pub guests: Vec<Guest>,
     /// In the order it happened, until the caller clears it.
     pub hurts: Vec<Hurt>,
     /// What the pellets did on their way: shot, pellet, event. For effects only.
@@ -131,10 +136,19 @@ pub struct Combat {
     pending: Vec<Hurt>,
 }
 
-/// One player as a target for the shot at hand.
+/// Where what a body is comes from.
+#[derive(Clone, Copy, Debug)]
+enum Seat {
+    /// A slot of the player table.
+    Player(usize),
+    /// An index into [`Combat::guests`].
+    Guest(usize),
+}
+
+/// One player or guest as a target for the shot at hand.
 #[derive(Clone, Copy, Debug)]
 struct Body {
-    slot: usize,
+    seat: Seat,
     entity: i64,
     rig: usize,
     global: Xform,
@@ -150,25 +164,32 @@ pub struct Field<'a, S, P, W> {
     pub tick: i64,
 }
 
-/// Teams and immunities, off the player table.
+/// Teams and immunities, off the player table and the guests.
 struct Table<'a> {
     states: &'a States,
     targets: &'a [Option<Target>],
+    guests: &'a [Guest],
+}
+
+impl Table<'_> {
+    fn guest(&self, entity: i64) -> Option<&Guest> {
+        self.guests.iter().find(|g| g.entity == entity)
+    }
 }
 
 impl Sides for Table<'_> {
     fn team_of(&self, entity: i64) -> i64 {
-        self.states
-            .slot_of(entity)
-            .and_then(|s| self.states.cols(s))
-            .map_or(0, |c| c[TEAM] as i64)
+        let Some(slot) = self.states.slot_of(entity) else {
+            return self.guest(entity).map_or(0, |g| g.team);
+        };
+        self.states.cols(slot).map_or(0, |c| c[TEAM] as i64)
     }
 
     fn immunity(&self, entity: i64) -> Option<&Immunity> {
-        self.targets
-            .get(self.states.slot_of(entity)?)?
-            .as_ref()
-            .map(|t| &t.immunity)
+        let Some(slot) = self.states.slot_of(entity) else {
+            return self.guest(entity).map(|g| &g.target.immunity);
+        };
+        self.targets.get(slot)?.as_ref().map(|t| &t.immunity)
     }
 }
 
@@ -214,11 +235,11 @@ fn standing(cols: &[f64]) -> (V3, f64) {
 }
 
 impl Combat {
-    fn target(&self, slot: usize) -> Option<&Target> {
+    pub(crate) fn target(&self, slot: usize) -> Option<&Target> {
         self.targets.get(slot)?.as_ref()
     }
 
-    /// Makes room for the players there are and asks what each of their boxes costs a round.
+    /// Makes room for the players and guests there are and asks what each of their boxes costs a round.
     pub(crate) fn gather(&mut self, states: &States) {
         self.bodies.clear();
         self.costs.clear();
@@ -230,11 +251,27 @@ impl Combat {
                 continue;
             };
             self.bodies.push(Body {
-                slot,
+                seat: Seat::Player(slot),
                 entity,
                 rig: target.rig,
                 global: Xform::IDENTITY,
                 fit: -1.0,
+            });
+            self.costs.push(rig.costs.clone());
+        }
+        for (index, guest) in self.guests.iter().enumerate() {
+            let Some(rig) = self.rigs.get(guest.target.rig) else {
+                continue;
+            };
+            if states.slot_of(guest.entity).is_some() {
+                continue;
+            }
+            self.bodies.push(Body {
+                seat: Seat::Guest(index),
+                entity: guest.entity,
+                rig: guest.target.rig,
+                global: guest.global,
+                fit: 1.0,
             });
             self.costs.push(rig.costs.clone());
         }
@@ -249,13 +286,24 @@ impl Combat {
         view: Option<(i64, f64)>,
     ) {
         for (body, set) in self.bodies.iter_mut().zip(&mut self.sets) {
-            let alive = states.cols(body.slot).is_some_and(|c| c[ALIVE] != 0.0);
-            let died = self.targets[body.slot].as_ref().and_then(|t| t.died);
+            let rig = &self.rigs[body.rig];
             set.entity = body.entity;
+            set.boxes.clear();
+            let slot = match body.seat {
+                Seat::Player(slot) => slot,
+                Seat::Guest(index) => {
+                    set.enabled = self.guests[index].stands();
+                    set.pending = set.enabled;
+                    set.centre = body.global.xform(rig.rest.bounds_offset);
+                    set.radius = rig.rest.bounds_radius;
+                    continue;
+                }
+            };
+            let alive = states.cols(slot).is_some_and(|c| c[ALIVE] != 0.0);
+            let died = self.targets[slot].as_ref().and_then(|t| t.died);
             set.enabled = alive;
             set.pending = true;
-            set.boxes.clear();
-            let Some(cols) = field.site.cols(body.slot) else {
+            let Some(cols) = field.site.cols(slot) else {
                 set.enabled = false;
                 set.pending = false;
                 continue;
@@ -280,9 +328,8 @@ impl Combat {
                 }
             }
             set.pending = set.enabled;
-            let rig = &self.rigs[body.rig];
             body.fit = 1.0 + (rig.crouch_ratio - 1.0) * crouch.clamp(0.0, 1.0);
-            body.global = field.site.root(body.slot, feet).mul(&rig.rest.local);
+            body.global = field.site.root(slot, feet).mul(&rig.rest.local);
             set.centre = body.global.xform(rig.rest.bounds_offset);
             set.radius = rig.rest.bounds_radius;
         }
@@ -294,6 +341,7 @@ impl Combat {
         let table = Table {
             states,
             targets: &self.targets,
+            guests: &self.guests,
         };
         self.left.clear();
         for (index, body) in self.bodies.iter().enumerate() {
@@ -344,6 +392,7 @@ impl Combat {
         let sides = Table {
             states,
             targets: &self.targets,
+            guests: &self.guests,
         };
         self.resolver.before_adjust(&sides, &mut damage);
         self.game.adjust(&mut damage);
@@ -351,13 +400,16 @@ impl Combat {
         damage
     }
 
-    /// Applies one resolved damage to its victim's row.
+    /// Applies one resolved damage to its victim's row, or to the guest it is.
     fn land(&mut self, states: &mut States, damage: &mut Damage, fired: i64) {
         if damage.refused.is_some() {
             return;
         }
-        let slot = states.slot_of(damage.victim);
-        let Some((slot, body)) = slot.and_then(|s| Some((s, self.guard(states, s)?))) else {
+        let Some(slot) = states.slot_of(damage.victim) else {
+            self.land_on_guest(damage, fired);
+            return;
+        };
+        let Some(body) = self.guard(states, slot) else {
             damage.refuse(Refused::NoHealth);
             return;
         };
@@ -745,6 +797,7 @@ impl Combat {
             let table = Table {
                 states,
                 targets: &self.targets,
+                guests: &self.guests,
             };
             if let Some(damage) = self.resolver.reflection(&table, &hurt.damage) {
                 self.pending.push(Hurt {

@@ -1,13 +1,13 @@
 //! Shots over a player table: damage lands on the row, walls stop it, the past is where the shooter saw it.
 
 use gs_sim_arsenal::{Kind, Use};
-use gs_sim_damage::{DamageType, Group};
+use gs_sim_damage::{DamageType, Group, Vitals};
 use gs_sim_math::Vec3;
 use gs_sim_players::state::{ALIVE, HEALTH, States};
 use gs_sim_unlag::Rings;
 use gs_sim_weapon::bullet::{BoxInfo, Shape, V3, WorldHit, Xform};
 use gs_sim_weapon::rig::{BoxRest, SetRest};
-use gs_sim_world::{Claim, Field, Fired, History, Rig, Site, Target, Walls, World};
+use gs_sim_world::{Claim, Field, Fired, Guest, History, Rig, Site, Target, Walls, World};
 
 struct Ground(Vec<Vec<f64>>);
 
@@ -222,4 +222,84 @@ fn a_flying_round_is_left_to_the_script() {
     fire(&mut world);
     assert_eq!(run(&mut world, &mut states, &ground, &rings, 0.0), Some(0));
     assert_eq!(health(&states, 1), 100.0);
+}
+
+/// A monster five metres down -z, before player 9, with 60 health.
+fn monster(world: &mut World) {
+    world.combat.put_guest(Guest {
+        entity: -3,
+        team: 0,
+        enabled: true,
+        global: Xform {
+            o: [0.0, 0.0, -5.0],
+            ..Xform::IDENTITY
+        },
+        target: Target {
+            guard: Vitals {
+                health: 60.0,
+                max_health: 60.0,
+                overheal_cap: 60.0,
+                alive: true,
+                ..Target::default().guard
+            },
+            ..Target::default()
+        },
+    });
+}
+
+fn guest_health(world: &World) -> f64 {
+    world
+        .combat
+        .guest(-3)
+        .map_or(-1.0, |g| g.target.guard.health)
+}
+
+#[test]
+fn a_guest_takes_the_shot_and_is_out_of_the_way_once_dead() {
+    let rings = Rings::new(64);
+    let (mut world, mut states, ground) = duel();
+    monster(&mut world);
+    for _ in 0..3 {
+        fire(&mut world);
+    }
+    assert_eq!(run(&mut world, &mut states, &ground, &rings, 0.0), None);
+    let victims: Vec<i64> = world.combat.hurts.iter().map(|h| h.damage.victim).collect();
+    assert_eq!(victims, [-3, -3, 9]);
+    assert!(world.combat.hurts[1].damage.lethal);
+    assert_eq!(guest_health(&world), 0.0);
+    assert_eq!(health(&states, 1), 60.0);
+}
+
+#[test]
+fn a_guest_behind_a_wall_or_switched_off_is_left_alone() {
+    let rings = Rings::new(64);
+    let (mut world, mut states, ground) = duel();
+    monster(&mut world);
+    fire(&mut world);
+    run(&mut world, &mut states, &ground, &rings, 2.0);
+    assert_eq!(guest_health(&world), 60.0);
+    if let Some(guest) = world.combat.guest_mut(-3) {
+        guest.enabled = false;
+    }
+    run(&mut world, &mut states, &ground, &rings, 0.0);
+    assert_eq!(guest_health(&world), 60.0);
+    assert_eq!(health(&states, 1), 60.0);
+    assert!(world.combat.remove_guest(-3));
+    assert!(!world.combat.remove_guest(-3));
+}
+
+#[test]
+fn a_target_made_again_is_stale_until_told() {
+    let (mut world, states, _) = duel();
+    monster(&mut world);
+    assert_eq!(world.combat.stale(&states), [7, 9, -3]);
+    for target in world.combat.targets.iter_mut().flatten() {
+        target.told = true;
+    }
+    if let Some(guest) = world.combat.guest_mut(-3) {
+        guest.target.told = true;
+    }
+    assert!(world.combat.stale(&states).is_empty());
+    world.combat.targets[1] = None;
+    assert_eq!(world.combat.stale(&states), [9]);
 }
