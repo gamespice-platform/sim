@@ -17,6 +17,7 @@ pub mod hold;
 pub mod input_batch;
 pub mod net_core;
 pub mod net_rest;
+pub mod send_ledger;
 #[cfg(test)]
 mod tests;
 

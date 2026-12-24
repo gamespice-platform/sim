@@ -51,5 +51,6 @@ extends RefCounted
 # 44: GSSimRemoteRender.crowd_clip_arm, crowd_clip_drop, crowd_clips.
 # 45: GSSimShotTrace.
 # 46: GSSimFlagView, GSSimTagJudge, GSSimKillLens.
-const LEVEL := 46
+# 47: GSSimNetCore.submit_ledger, finish_ledger, export_ledger.
+const LEVEL := 47
 const OLDEST := 1

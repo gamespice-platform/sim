@@ -18,6 +18,7 @@ use gs_sim_snapshot::net_core::{
     Beh, Ctx, Enc, Ident, InterestCfg, Job, MAX_PARTS, NetDecl, Peer, PeerInterest, Pre, Val,
     VisTree, ty, val_equal, val_same_bits, write_value,
 };
+use gs_sim_snapshot::send_ledger::SendPeer;
 use gs_sim_snapshot::{Writer, to_int};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -25,6 +26,8 @@ use std::time::Instant;
 
 #[path = "net_core_batch.rs"]
 mod batch;
+#[path = "net_core_ledger.rs"]
+mod ledger;
 #[path = "net_core_position.rs"]
 mod position;
 
@@ -72,6 +75,9 @@ pub struct GSSimNetCore {
     id_by_obj: HashMap<i64, usize>,
     free_ids: Vec<usize>,
     peers: HashMap<i64, Box<Peer>>,
+    /// The peers whose sends are counted here, and this snapshot's starvation edges ([`ledger`]).
+    sends: HashMap<i64, SendPeer>,
+    edges: Vec<i64>,
     icfg: InterestCfg,
     all: Vec<usize>,
     by_net: HashMap<i64, usize>,
@@ -113,6 +119,8 @@ impl IRefCounted for GSSimNetCore {
             id_by_obj: HashMap::new(),
             free_ids: Vec::new(),
             peers: HashMap::new(),
+            sends: HashMap::new(),
+            edges: Vec::new(),
             icfg: InterestCfg::default(),
             all: Vec::new(),
             by_net: HashMap::new(),
@@ -1176,6 +1184,7 @@ impl GSSimNetCore {
             return;
         }
         self.peers.remove(&peer_id);
+        self.sends.remove(&peer_id);
     }
 
     #[func]
