@@ -185,6 +185,15 @@ mod interest;
 mod interp;
 #[cfg(feature = "present")]
 mod kill_lens;
+#[cfg(all(
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+mod killcam_rows;
 #[cfg(feature = "killview")]
 mod killview;
 #[cfg(all(

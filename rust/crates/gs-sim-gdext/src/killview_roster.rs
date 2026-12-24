@@ -18,6 +18,7 @@ macro_rules! names {
         }
     };
 }
+pub(crate) use names;
 
 names! {
     // A player.

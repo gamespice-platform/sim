@@ -79,5 +79,6 @@ extends RefCounted
 # 71: GSSimRagdollPose.cones, brake_cones, reaches, hold_reach.
 # 72: GSSimPackPose.
 # 73: GSSimWorld.set_flags, step_flags; GSSimFlagFlight.
-const LEVEL := 73
+# 74: GSSimKillcamRows; GSSimRosterTick starts held modifiers.
+const LEVEL := 74
 const OLDEST := 1

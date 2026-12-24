@@ -19,6 +19,7 @@ const MODULES := {
 	&"ragdoll": &"GSSimRagdollPose",
 	&"killview": &"GSSimKillViewTrack",
 	&"killview_batch": &"GSSimKillViewBatch",
+	&"killcam_rows": &"GSSimKillcamRows",
 	&"crowd": &"GSSimCrowdGrid",
 	&"crowd_step": &"GSSimCrowdStep",
 	&"weapon": &"GSSimWeaponSpread",
