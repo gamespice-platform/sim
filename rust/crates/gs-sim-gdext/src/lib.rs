@@ -261,6 +261,7 @@ mod prey;
 // The same rules over the script's own objective objects.
 #[cfg(feature = "course")]
 mod course;
+mod course_nodes;
 #[cfg(feature = "covering")]
 mod covering;
 #[cfg(feature = "movers")]

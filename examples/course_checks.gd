@@ -22,6 +22,7 @@ static func run(check: Callable) -> void:
 	if GSSim.has(&"course_deck"):
 		print("deck")
 		_deck(check, rng)
+		_driven(check, rng)
 	if GSSim.has(&"course_walk"):
 		print("walk")
 		_walk(check, rng)
@@ -156,6 +157,75 @@ static func _deck(check: Callable, rng: RandomNumberGenerator) -> void:
 			differ += int(bool(down.get(index, false)) != (fposmod(when / period + offset, 1.0) < 0.4))
 	check.call(differ == 0, "deck: the script's answer on %d asks (%d differ)" % [asked, differ])
 	check.call(not deck.add("mover", Transform3D.IDENTITY, PackedFloat64Array([1.0])), "a mover of one number is refused")
+
+
+## Every kind of moving node posed at once, against the lines the script poses each with.
+static func _driven(check: Callable, rng: RandomNumberGenerator) -> void:
+	var deck: Object = ClassDB.instantiate(&"GSSimCourseDeck")
+	var differ := 0
+	var refused := 0
+	for i in ROUNDS:
+		deck.clear()
+		var nodes: Array[Node3D] = []
+		for n in 5:
+			nodes.append(Node3D.new())
+		for n in 4:
+			nodes[4].add_child(Node3D.new())
+		var from := _somewhere(rng, 20.0)
+		var to := _somewhere(rng, 20.0)
+		var degrees := rng.randf_range(-360.0, 360.0)
+		var yaw := Basis(Vector3.UP, deg_to_rad(degrees))
+		var period := rng.randf_range(1.0, 9.0)
+		var phase := rng.randf()
+		var speed := rng.randf_range(-120.0, 120.0)
+		var duty := rng.randf_range(0.0, 1.0)
+		var belt := Vector3(3.0, rng.randf_range(0.2, 2.0), rng.randf_range(3.0, 12.0))
+		deck.add("mover", Transform3D(yaw, from), PackedFloat64Array([4.0, 1.0, 4.0, to.x, to.y, to.z, period, phase]))
+		refused += int(not deck.drive(0, nodes[0], "piece", PackedFloat64Array()))
+		refused += int(not deck.drive(0, nodes[1], "spinner", PackedFloat64Array([speed, phase])))
+		refused += int(not deck.drive(0, nodes[2], "pendulum", PackedFloat64Array([speed, period, phase])))
+		refused += int(not deck.drive(0, nodes[3], "pusher", PackedFloat64Array([from.x, from.y, from.z, degrees, 3.0, period, phase, duty])))
+		refused += int(not deck.drive(0, nodes[4], "slats", PackedFloat64Array([belt.y, belt.z, speed * 0.05])))
+		for n in 8:
+			var t := rng.randf_range(0.0, 300.0)
+			deck.pose(t)
+			var arms := Node3D.new()
+			arms.rotation = Vector3(0.0, deg_to_rad(phase + speed * t), 0.0)
+			var arm := Node3D.new()
+			arm.rotation = Vector3(0.0, 0.0, deg_to_rad(speed) * sin(TAU * (t / period + phase)))
+			var out := _ram(t, period, phase, duty) * 3.0
+			differ += int(nodes[0].transform != _mover(yaw, from, to, period, phase, t))
+			differ += int(nodes[1].transform != arms.transform)
+			differ += int(nodes[2].transform != arm.transform)
+			differ += int(nodes[3].transform != Transform3D(yaw, from + yaw * Vector3(0.0, 0.0, -out)))
+			var spacing := belt.z / 4.0
+			var run := fposmod(speed * 0.05 * t, spacing)
+			for k in 4:
+				var z := fposmod(-belt.z * 0.5 + float(k) * spacing - run + belt.z * 0.5, belt.z) - belt.z * 0.5
+				differ += int((nodes[4].get_child(k) as Node3D).position != Vector3(0.0, belt.y * 0.5 + 0.03, z))
+			arms.free()
+			arm.free()
+		for node in nodes:
+			node.free()
+	check.call(refused == 0, "every kind of moving node is taken (%d refused)" % refused)
+	check.call(differ == 0, "pose: the script's place for every node (%d differ)" % differ)
+	# Its nodes are gone by now, as after a course is torn down.
+	deck.pose(1.0)
+	var spare := Node3D.new()
+	check.call(not deck.drive(0, spare, "spinner", PackedFloat64Array([1.0])), "a spinner of one number is refused")
+	check.call(not deck.drive(99, spare, "piece", PackedFloat64Array()), "a piece that is not there is refused")
+	spare.free()
+
+
+static func _ram(t: float, period: float, phase: float, duty: float) -> float:
+	var u := fposmod(t / period + phase, 1.0)
+	duty = clampf(duty, 0.1, 0.8)
+	if u < 0.08:
+		return smoothstep(0.0, 1.0, u / 0.08)
+	if u < duty:
+		return 1.0
+	var back := minf(0.2, 1.0 - duty)
+	return 1.0 - smoothstep(0.0, 1.0, (u - duty) / back) if u < duty + back else 0.0
 
 
 static func _mover(yaw: Basis, from: Vector3, to: Vector3, period: float, phase: float, t: float) -> Transform3D:

@@ -3,6 +3,8 @@
 //! moving pieces and tiles are, what they hold up and carry. `GSSimCourseWalk`: a bot's next path point, the teleport it
 //! walks into and the boxes that hurt ahead. Each is written when the course or the path changes.
 
+use crate::course_nodes::Nodes;
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_course::{Deck, Kind, LegSet, Pace, Reach, Tiles, Walk, Zone, ZoneSet};
 use gs_sim_math::{Vec3, Xform};
@@ -199,6 +201,7 @@ fn pace_of(speeds: &PackedFloat64Array) -> Option<Pace> {
 #[class(base = RefCounted, init)]
 pub struct GSSimCourseDeck {
     deck: Deck,
+    nodes: Nodes,
 }
 
 #[godot_api]
@@ -208,6 +211,7 @@ impl GSSimCourseDeck {
     fn clear(&mut self) {
         crate::calls::hit("GSSimCourseDeck.clear");
         self.deck.clear();
+        self.nodes.clear();
     }
 
     #[func]
@@ -232,6 +236,35 @@ impl GSSimCourseDeck {
             },
         );
         found.is_some()
+    }
+
+    /// Keeps [param node] for [method pose]. [param kind] is `piece` (piece [param index] itself: no numbers), or a part
+    /// of one: `spinner` (speed, phase), `pendulum` (swing, period, phase), `pusher` (x, y, z, yaw, reach, period,
+    /// phase, duty) or `slats` (a belt's height, length and speed; the node's children run). False, keeping nothing,
+    /// for a kind, a count of numbers or a piece that is not known.
+    #[func]
+    fn drive(
+        &mut self,
+        index: i64,
+        node: Gd<Node3D>,
+        kind: GString,
+        numbers: PackedFloat64Array,
+    ) -> bool {
+        crate::calls::hit("GSSimCourseDeck.drive");
+        self.nodes.add(
+            &self.deck,
+            index,
+            node,
+            &kind.to_string(),
+            numbers.as_slice(),
+        )
+    }
+
+    /// Puts every node [method drive] kept where it is at [param t] seconds, bodies in the physics server too.
+    #[func]
+    fn pose(&mut self, t: f64) {
+        crate::calls::hit("GSSimCourseDeck.pose");
+        self.nodes.pose(&self.deck, t);
     }
 
     #[func]

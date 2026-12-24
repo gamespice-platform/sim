@@ -1,17 +1,20 @@
 //! What a server asks of a course every tick, to the bit of the script it replaces (mg-wipeout's `in_kill`,
 //! `teleport_at`, `checkpoint_at`, `in_finish` and its bots' `_leg_at`): which turned box of a group holds each
 //! runner ([`ZoneSet`]), and which leg starts under a bot and lies on its path ([`LegSet`]);
-//! where its moving pieces and tiles are on a tick ([`Deck`]), and a bot's next path point ([`Walk`]).
+//! where its moving pieces and tiles are on a tick ([`Deck`]), how the parts that hang from them move
+//! ([`Motion`]), and a bot's next path point ([`Walk`]).
 //! A vector's arithmetic is `f32` in the engine's order; a component the script reads widens to `f64`.
 
 use gs_sim_math::Vec3;
 
 mod deck;
+mod motion;
 #[cfg(test)]
 mod tests;
 mod walk;
 
 pub use deck::{Cell, Change, Deck, Kind, Pace, Tiles};
+pub use motion::{Motion, Pose, Slats};
 pub use walk::Walk;
 
 /// Groups a set takes: a caller's typo must not allocate without bound.

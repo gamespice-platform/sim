@@ -34,5 +34,6 @@ extends RefCounted
 # 28: GSSimRosterReads.bodies.
 # 29: GSSimKillViewBatch.watch, settle, take and took.
 # 30: GSSimFigureSteps.bind_mind and minds.
-const LEVEL := 30
+# 31: GSSimCourseDeck.drive and pose.
+const LEVEL := 31
 const OLDEST := 1

@@ -14,7 +14,7 @@ const TILE_WARN_SECONDS: f64 = 0.6;
 const PLAN_RATE: f64 = 16.0;
 const PLAN_SLOTS: usize = 128;
 
-const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);
+pub(crate) const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);
 const RIGHT: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 
 /// A grid of tiles that drop and come back, each on its own offset of one cycle.
@@ -110,13 +110,13 @@ pub struct Change {
 }
 
 #[inline]
-fn deg_to_rad(d: f64) -> f64 {
+pub(crate) fn deg_to_rad(d: f64) -> f64 {
     d * (PI / 180.0)
 }
 
 /// The engine's `Math::fposmod`.
 #[inline]
-fn fposmod(x: f64, y: f64) -> f64 {
+pub(crate) fn fposmod(x: f64, y: f64) -> f64 {
     let mut value = x % y;
     if (value < 0.0 && y > 0.0) || (value > 0.0 && y < 0.0) {
         value += y;
