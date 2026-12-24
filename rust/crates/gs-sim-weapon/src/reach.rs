@@ -14,6 +14,30 @@ pub fn any_within(points: &[Vec3], at: Vec3, radius: f64) -> bool {
         .any(|&p| f64::from((at - p).length_squared()) <= r2)
 }
 
+/// `GSWeaponDrops._nearest`'s score of a drop at `p` for a taker at `at` who looks along `dir` (unit length, zero for
+/// none): the distance, less half of how squarely it lies ahead. `None` beyond `radius`. Vectors are `f32`, the
+/// score `f64`, as in the script.
+#[inline]
+pub fn score(p: Vec3, at: Vec3, dir: Vec3, radius: f64) -> Option<f64> {
+    let offset = p - at;
+    let d = f64::from(offset.length());
+    if d > radius {
+        return None;
+    }
+    let facing = if dir != Vec3::default() && d > 0.01 {
+        f64::from(offset.normalized().dot(dir))
+    } else {
+        0.0
+    };
+    Some(d - facing * 0.5)
+}
+
+/// Best (lowest) score first; equal scores keep the order they came in, so the first one a taker may have is the one
+/// the script's `score < best_score` walk ends on.
+pub fn rank(found: &mut [(f64, i64)]) {
+    found.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+}
+
 /// gs-loadout's pickup reach (`GSPickupField.sweep`'s table test, `GSPickup.in_range` on the values read once per
 /// tick): the ascending indices of the rows whose pickup `at` stands within, i.e. not further than `height` above or
 /// below (`absf(offset.y) > height` skips) and not further than `radius` across (`Vector2(offset.x, offset.z).length()
@@ -82,6 +106,44 @@ mod tests {
 
     fn v(x: f32, y: f32, z: f32) -> Vec3 {
         Vec3 { x, y, z }
+    }
+
+    #[test]
+    fn the_first_ranked_one_allowed_is_the_walks_best() {
+        let mut s: u32 = 83;
+        let mut next = || {
+            s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (s >> 8) as f32 / (1u32 << 24) as f32 * 4.0 - 2.0
+        };
+        // Every place twice, so equal scores happen.
+        let half: Vec<Vec3> = (0..8).map(|_| v(next(), next(), next())).collect();
+        let pts: Vec<Vec3> = half.iter().chain(&half).copied().collect();
+        let mut hits = 0;
+        for round in 0..2000 {
+            let at = v(next(), next(), next());
+            let dir = if round % 3 == 0 {
+                Vec3::default()
+            } else {
+                v(next(), next(), next()).normalized()
+            };
+            let allowed = |i: i64| (i + round) % 3 != 0;
+            let (mut best, mut best_score) = (-1, f64::INFINITY);
+            let mut found = Vec::new();
+            for (i, p) in pts.iter().enumerate() {
+                let Some(sc) = score(*p, at, dir, 2.0) else {
+                    continue;
+                };
+                found.push((sc, i as i64));
+                if allowed(i as i64) && sc < best_score {
+                    (best, best_score) = (i as i64, sc);
+                }
+            }
+            rank(&mut found);
+            let first = found.iter().find(|f| allowed(f.1)).map_or(-1, |f| f.1);
+            assert_eq!(first, best);
+            hits += i32::from(best >= 0);
+        }
+        assert!(hits > 500, "{hits}");
     }
 
     #[test]

@@ -63,6 +63,26 @@ impl GSSimDropRays {
         self.drops.len() as i64
     }
 
+    /// A sphere round each box, in the order added: [centres, radii].
+    #[func]
+    fn bounds(&self) -> VarArray {
+        crate::calls::hit("GSSimDropRays.bounds");
+        let mut centres = PackedVector3Array::new();
+        let mut radii = PackedFloat64Array::new();
+        for d in self.drops.iter().filter(|d| d.body.is_instance_valid()) {
+            let t = d.body.get_global_transform();
+            let pose = Xform {
+                rows: t.basis.rows.map(v3),
+                origin: v3(t.origin),
+            };
+            let at = pose.xform(Vec3::new(d.centre[0], d.centre[1], d.centre[2]));
+            centres.push(Vector3::new(at.x, at.y, at.z));
+            let half = Vec3::new(d.half[0], d.half[1], d.half[2]);
+            radii.push(f64::from(half.length()));
+        }
+        varray![&centres, &radii]
+    }
+
     /// The first box the segment from [param from] to [param to] enters, as [id, distance]; empty for none.
     #[func]
     fn raycast(&self, from: Vector3, to: Vector3) -> PackedFloat64Array {

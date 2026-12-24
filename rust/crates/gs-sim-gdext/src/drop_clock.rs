@@ -437,6 +437,31 @@ impl GSSimDropClock {
         }
     }
 
+    /// The drops within [param radius] of [param at] that may be taken now, best first for a taker who looks along
+    /// [param direction]: near ones, and of two as near the one ahead. Equal ones keep the order they were added in.
+    #[func]
+    fn nearest(&self, at: Vector3, direction: Vector3, radius: f64) -> PackedInt64Array {
+        crate::calls::hit("GSSimDropClock.nearest");
+        let v3 = |v: Vector3| Vec3::new(v.x, v.y, v.z);
+        let (at, dir) = (v3(at), v3(direction).normalized());
+        let mut found: Vec<(f64, i64)> = self
+            .drops
+            .iter()
+            .filter(|d| d.row.delay <= 0.0 && d.body.is_instance_valid())
+            .filter_map(|d| {
+                reach::score(v3(d.body.get_global_position()), at, dir, radius).map(|s| (s, d.id))
+            })
+            .collect();
+        reach::rank(&mut found);
+        found.iter().map(|f| f.1).collect()
+    }
+
+    #[func]
+    fn count(&self) -> i64 {
+        crate::calls::hit("GSSimDropClock.count");
+        self.drops.len() as i64
+    }
+
     /// Whether any drop lies within [param radius] of [param at]. The places are read once per [param revision].
     #[func]
     fn any_within(&mut self, at: Vector3, radius: f64, revision: i64) -> bool {

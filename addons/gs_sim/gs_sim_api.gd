@@ -55,5 +55,6 @@ extends RefCounted
 # 48: GSSimNetPullRoster.own_copies.
 # 49: GSSimBotSeats.jobs_due, .row_jobs and GSSimBotMind.row_job.
 # 50: GSSimGunWall, GSSimRoomRays.
-const LEVEL := 50
+# 51: GSSimDropClock.nearest, GSSimDropClock.count, GSSimDropRays.bounds.
+const LEVEL := 51
 const OLDEST := 1
