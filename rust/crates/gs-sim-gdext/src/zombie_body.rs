@@ -103,7 +103,7 @@ impl Ground for Walker<'_> {
     }
 
     fn barred(&self) -> bool {
-        let mut body = self.held.body.clone();
+        let body = self.held.body.clone();
         (0..body.get_slide_collision_count()).any(|i| {
             body.get_slide_collision(i)
                 .and_then(|hit| hit.get_collider())

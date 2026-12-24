@@ -84,10 +84,7 @@ pub fn advance(ground: &mut impl Ground, ask: &Ask, no_step: &mut NoStep) -> Don
         stood,
         decays,
     };
-    if f64::from(h.length_squared()) < STILL
-        && on_floor
-        && f64::from(ask.velocity.y).abs() < 0.01
-    {
+    if f64::from(h.length_squared()) < STILL && on_floor && f64::from(ask.velocity.y).abs() < 0.01 {
         return done(Vec3::default(), false, false);
     }
     let down = f64::from(ask.velocity.y);

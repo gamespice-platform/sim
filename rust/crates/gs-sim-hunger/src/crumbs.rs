@@ -41,8 +41,9 @@ pub fn discs(
     radii: &[f64],
     colours: &[[f32; 4]],
 ) -> Discs {
-    let rim: [V2; RIM] =
-        std::array::from_fn(|step| V2::from_angle(std::f64::consts::TAU * step as f64 / RIM as f64));
+    let rim: [V2; RIM] = std::array::from_fn(|step| {
+        V2::from_angle(std::f64::consts::TAU * step as f64 / RIM as f64)
+    });
     let mut out = Discs::default();
     out.points.reserve(slots.len() * (RIM + 1));
     out.colours.reserve(slots.len() * (RIM + 1));
@@ -114,6 +115,10 @@ mod tests {
     #[test]
     fn a_tier_with_no_look_is_left_out() {
         let field = Scatter::new(5, V2::ZERO, V2::new(900.0, 900.0), 10.0);
-        assert!(discs(&field, &[1, 2, 3], &CUTOFFS, &[], &[]).points.is_empty());
+        assert!(
+            discs(&field, &[1, 2, 3], &CUTOFFS, &[], &[])
+                .points
+                .is_empty()
+        );
     }
 }

@@ -203,7 +203,8 @@ impl GSSimHungerLevel {
             .map(|c| Color::from_rgba(c[0], c[1], c[2], c[3]))
             .collect();
         let corners = PackedInt32Array::from(&discs.indexes[..]);
-        RenderingServer::singleton().canvas_item_add_triangle_array(item, &corners, &points, &shades);
+        RenderingServer::singleton()
+            .canvas_item_add_triangle_array(item, &corners, &points, &shades);
     }
 
     /// Which step of `cutoffs` each slot's variant falls in.
