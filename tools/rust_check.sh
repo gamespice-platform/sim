@@ -10,6 +10,10 @@
 # The cache root is ~/gpu/cargo-target where that is on /mnt/gpufs (a build box's small system disk fills with
 # them), else ~/.cache/gs-sim-target; a run also deletes the root's caches whose checkouts are all gone.
 # GS_SIM_TARGET names one cache directory instead.
+# cargo takes a source older than its last build for unchanged, and a job's copy keeps the mtimes of the tree it came
+# from: after a rebase, or in the box's second workspace of the same worktree, the cache returned an old library. So
+# each source gets the time this cache first saw its content, runs on one cache take turns, and --lib fails when a
+# #[class] or #[func] of the sources is not in the library.
 # gpu-offload: ok
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -39,15 +43,30 @@ for a in "$@"; do
     esac
 done
 [ ${#crates[@]} -gt 0 ] || crates=(--workspace)
+mkdir -p "$CARGO_TARGET_DIR"
+exec 9>>"$CARGO_TARGET_DIR/.run.lock"
+flock -n 9 || { echo "rust_check: waiting for another run on $CARGO_TARGET_DIR"; flock 9; }
 cd rust
 [ $fmt = 0 ] || cargo fmt
 cargo fmt --check
+# "<sha256> <first seen> <path>" per source. The list is replaced before the build: a run that dies leaves later times
+# than any build, never earlier ones.
+seen="$CARGO_TARGET_DIR/.sources"; now=$(date +%s.%N); declare -A was=()
+if [ -f "$seen" ]; then while read -r sum at path; do was[$path]="$sum $at"; done <"$seen"; fi
+while read -r sum path; do
+    at=$now; old=${was[$path]:-}
+    [ "${old% *}" != "$sum" ] || at=${old#* }
+    touch -d "@$at" "$path"
+    echo "$sum $at $path"
+done < <(find . -path ./target -prune -o -type f -print0 | xargs -0 sha256sum) >"$seen.new"
+mv "$seen.new" "$seen"
 cargo clippy --locked -- -D warnings
 if [ $test = 1 ]; then cargo test --locked "${crates[@]}"; else cargo check --locked --tests "${crates[@]}"; fi
 if [ $lib = 1 ]; then
     cargo build --locked --release
     out="../build/$(rustc -vV | sed -n 's/^host: //p')/release"
     mkdir -p "$out"
+    python3 ../tools/lib_names_check.py crates/gs-sim-gdext/src "$CARGO_TARGET_DIR"/release/lib*.so
     cp "$CARGO_TARGET_DIR"/release/lib*.so "$out/"
 fi
 echo "rust_check: ok"
