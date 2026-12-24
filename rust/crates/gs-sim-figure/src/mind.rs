@@ -361,7 +361,9 @@ impl Mind {
     /// clip showed once a hop (`GSPlayerAnimState._hop_touch`).
     fn hop_touch(&mut self, m: &Motion, delta: f64, speed: f64) -> bool {
         let airborne = matches!(self.state, State::Jump | State::Fall);
-        let touching = airborne && m.on_floor && !m.swimming && !m.climbing;
+        // Air with no rise or fall in it was not a hop (a wall run's end).
+        let hopped = self.air_vertical != 0.0;
+        let touching = airborne && hopped && m.on_floor && !m.swimming && !m.climbing;
         self.touch = if touching && speed > self.tune.move_speed {
             self.touch + delta
         } else {
