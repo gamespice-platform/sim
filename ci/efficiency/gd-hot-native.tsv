@@ -1,0 +1,3 @@
+# gd-native
+# Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
+addons/gs_sim/gs_sim.gd::has::hot_gdscript	2
