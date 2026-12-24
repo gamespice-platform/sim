@@ -32,6 +32,16 @@ impl Default for Standoff {
 }
 
 impl Standoff {
+    /// A stand-off taken over at `spot`, since and last seen when given.
+    pub fn resumed(spot: Vec3, since: f64, last: f64) -> Self {
+        Self { spot, since, last }
+    }
+
+    /// Where it stands, since when, and when it was last stepped.
+    pub fn state(&self) -> (Vec3, f64, f64) {
+        (self.spot, self.since, self.last)
+    }
+
     /// One fight step at `at`, `dist` from the target: whether nobody has won it for too long.
     pub fn step(&mut self, at: Vec3, dist: f64, now: f64) -> bool {
         if now - self.last > 2.0 || (self.spot - at).length() as f64 > STALE_MOVE {

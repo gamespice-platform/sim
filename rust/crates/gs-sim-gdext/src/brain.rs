@@ -123,6 +123,8 @@ pub struct GSSimBotMind {
     pub(crate) ways: crate::brain_walk::Ways,
     /// Reaction, first shot, strafe and rolls ([`Self::think_act`]).
     pub(crate) body: crate::brain_think::Body,
+    /// Its row between batched thinks ([`Self::row_load`]).
+    pub(crate) resident: crate::bot_rows::Resident,
 }
 
 impl GSSimBotMind {
@@ -279,6 +281,7 @@ impl IRefCounted for GSSimBotMind {
             solver: Callable::invalid(),
             ways: Default::default(),
             body: Default::default(),
+            resident: Default::default(),
         }
     }
 }

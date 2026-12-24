@@ -39,7 +39,7 @@ pub(crate) mod flag {
 }
 
 /// What is left for the script ([`GSSimBotMind::think_act`]'s first value).
-mod stage {
+pub(crate) mod stage {
     pub const DONE: f64 = 0.0;
     pub const ROAM: f64 = 1.0;
     pub const STYLE_WALK: f64 = 2.0;
@@ -85,7 +85,7 @@ mod scene {
 }
 
 /// What happened, for the script's mirrors; the `recall::did` bits sit from [`DID`](happened::DID).
-mod happened {
+pub(crate) mod happened {
     pub const FIRST_SHOT: i64 = 1;
     /// Somebody seen, lost or heard: no picking up now.
     pub const BUSY: i64 = 2;

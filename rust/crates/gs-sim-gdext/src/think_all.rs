@@ -13,12 +13,12 @@ use godot::prelude::*;
 use gs_sim_brain::memory::event;
 use std::sync::Arc;
 
-const ROW: usize = 40;
-const SENSED: usize = 8;
-const ANSWER: usize = 1 + SENSED + ROW_LEN;
+pub(crate) const ROW: usize = 40;
+pub(crate) const SENSED: usize = 8;
+pub(crate) const ANSWER: usize = 1 + SENSED + ROW_LEN;
 
 /// A row's option bits (value 31).
-mod opt {
+pub(crate) mod opt {
     pub const URGENT: i64 = 1;
     pub const PRESSES: i64 = 2;
     pub const TETHERED: i64 = 4;
@@ -33,7 +33,7 @@ mod opt {
 }
 
 /// `sense`'s flag for a think that keeps last think's scan.
-const SKIP_SCAN: i64 = 8;
+pub(crate) const SKIP_SCAN: i64 = 8;
 
 /// Stateless: one per caller is enough.
 #[derive(GodotClass)]
@@ -110,6 +110,7 @@ impl GSSimBotThinkAll {
                 &los,
                 pick,
                 (sounds.as_slice(), newest),
+                &|| row[18],
                 &mut out[i * ANSWER..(i + 1) * ANSWER],
             );
         }
@@ -121,9 +122,10 @@ fn vec3(r: &[f64], at: usize) -> Vector3 {
     Vector3::new(r[at] as f32, r[at + 1] as f32, r[at + 2] as f32)
 }
 
-/// One bot's senses and decision from its row, into its answer.
+/// One bot's senses and decision from its row, into its answer; returns the flags it thought with
+/// (0 when it only sensed). `speed` is its shot's, asked only for a target.
 #[allow(clippy::too_many_arguments)]
-fn think(
+pub(crate) fn think(
     mind: &mut GSSimBotMind,
     held: &Arc<Packed>,
     r: &[f64],
@@ -131,8 +133,9 @@ fn think(
     los: &Callable,
     pick: &[i32],
     (sounds, newest): (&[f64], i64),
+    speed: &dyn Fn() -> f64,
     out: &mut [f64],
-) {
+) -> i64 {
     let (eye, here) = (vec3(r, 2), vec3(r, 34));
     let (yaw, pitch, now) = (r[5], r[6], r[11]);
     let Some(sensed) = mind.sense_core(
@@ -150,17 +153,18 @@ fn think(
         newest,
         r[15] as i64,
     ) else {
-        return;
+        return 0;
     };
     out[0] = 1.0;
     out[1..=SENSED].copy_from_slice(&sensed);
     if sensed[1] as u32 & (event::ENGAGED | event::DOWN) != 0 {
-        return;
+        return 0;
     }
-    let q = asked(held, r, velocities, sensed[0], (eye, here));
+    let q = asked(held, r, velocities, sensed[0], (eye, here), speed);
     let acted = mind.think_core(&q, yaw, pitch, sensed[2], r[16]);
     out[0] = 2.0;
     out[1 + SENSED..].copy_from_slice(&acted);
+    q.flags
 }
 
 /// `GSBotBrain._think_native`'s arguments for the target in `row` (-1 none).
@@ -170,6 +174,7 @@ fn asked(
     velocities: &[Vector3],
     row: f64,
     (eye, here): (Vector3, Vector3),
+    speed: &dyn Fn() -> f64,
 ) -> Asked {
     let options = r[31] as i64;
     let on = |bit: i64| options & bit != 0;
@@ -210,7 +215,7 @@ fn asked(
         q.a = Vector3::new(point.x, point.y, point.z);
         q.b = velocities[i];
         q.c = Vector3::new(at.x, at.y, at.z);
-        q.projectile_speed = r[18];
+        q.projectile_speed = speed();
         return q;
     }
     if free {

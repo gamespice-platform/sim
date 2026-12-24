@@ -40,7 +40,7 @@ names! {
     // A bot's mind.
     t_world, t_me, t_intent, brain, ride, throw_stage, seed, far, out, every, coasting,
     // Its brain and intent.
-    aim, _n, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
+    aim, _n, _mind, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
     target_id, state,
     // Its contact, player and commands.
     position, view_yaw, view_pitch, arsenal, player_id, bot_loadout, body_every, buttons, slot,
@@ -380,7 +380,6 @@ impl GSSimRosterBots {
     /// One bot's row, or `None` when the script has to press for it.
     fn read(&self, pass: &Pass, mind: &Gd<Object>, bot: &Gd<Object>) -> Option<Row> {
         let k = &self.k;
-        let intent: Gd<Object> = field(mind, &k.t_intent)?;
         let me: Gd<Object> = field(mind, &k.t_me)?;
         let brain: Gd<Object> = field(mind, &k.brain)?;
         let seed: i64 = field(mind, &k.seed)?;
@@ -391,6 +390,68 @@ impl GSSimRosterBots {
         {
             return None;
         }
+        let wish = self.wish(mind, &brain)?;
+        let (bits, target) = (wish.bits, wish.target);
+        // A throw reads the arsenal; a stranded bot respawns.
+        if bits & (1 << 5 | 1 << 7) != 0 {
+            return None;
+        }
+        let mut flags = TIERED | MASKED;
+        if wish.dead {
+            flags |= RELEASED;
+        }
+        if target < 0 {
+            flags |= IDLE;
+        } else if !pass.brains.contains_key(&target.to_variant()) {
+            flags |= ENGAGED;
+        }
+        let mut rate = 0.0;
+        if pass.coasting {
+            flags |= LIMITS;
+            let settings: Gd<Object> = field(&brain, &k.settings)?;
+            let profile: Gd<Object> = field(&settings, &k.profile)?;
+            rate = field::<f64>(&profile, &k.turn_rate)? / pass.tick_rate;
+        }
+        let aim: Gd<Object> = field(&brain, &k.aim)?;
+        Some(Row {
+            ints: [0, flags, bits, 0, 0, seed],
+            floats: [
+                wish.yaw,
+                wish.pitch,
+                f64::from(wish.stick.x),
+                f64::from(wish.stick.y),
+                field(&me, &k.view_yaw)?,
+                field(&me, &k.view_pitch)?,
+                rate,
+            ],
+            at: field(&me, &k.position)?,
+            recoil: pass.recoil && bits & 1 != 0 && !bot.get(&k.arsenal).is_nil(),
+            native: !aim.get(&k._n).is_nil(),
+            player: field(bot, &k.player_id)?,
+        })
+    }
+}
+
+/// What a bot wants of its body this tick.
+struct Wish {
+    /// Fire, crouch, jump, walk, air jump, throw, use and stranded from bit 0 on.
+    bits: i64,
+    target: i64,
+    dead: bool,
+    stick: Vector2,
+    yaw: f64,
+    pitch: f64,
+}
+
+impl GSSimRosterBots {
+    /// The bot's intent; without one, what its brain's native mind decided (`GSSimBotRows`).
+    fn wish(&self, mind: &Gd<Object>, brain: &Gd<Object>) -> Option<Wish> {
+        let k = &self.k;
+        let intent = mind.get(&k.t_intent);
+        if intent.is_nil() {
+            return self.resident_wish(brain);
+        }
+        let intent: Gd<Object> = intent.try_to().ok()?;
         let mut bits = 0;
         for (b, name) in [
             &k.fire,
@@ -407,45 +468,34 @@ impl GSSimRosterBots {
         {
             bits |= i64::from(field::<bool>(&intent, name)?) << b;
         }
-        // A throw reads the arsenal; a stranded bot respawns.
-        if bits & (1 << 5 | 1 << 7) != 0 {
-            return None;
-        }
-        let target: i64 = field(&intent, &k.target_id)?;
-        let mut flags = TIERED | MASKED;
-        if field::<StringName>(&intent, &k.state)? == self.w.dead {
-            flags |= RELEASED;
-        }
-        if target < 0 {
-            flags |= IDLE;
-        } else if !pass.brains.contains_key(&target.to_variant()) {
-            flags |= ENGAGED;
-        }
-        let mut rate = 0.0;
-        if pass.coasting {
-            flags |= LIMITS;
-            let settings: Gd<Object> = field(&brain, &k.settings)?;
-            let profile: Gd<Object> = field(&settings, &k.profile)?;
-            rate = field::<f64>(&profile, &k.turn_rate)? / pass.tick_rate;
-        }
-        let aim: Gd<Object> = field(&brain, &k.aim)?;
-        let stick: Vector2 = field(&intent, &k.r#move)?;
-        Some(Row {
-            ints: [0, flags, bits, 0, 0, seed],
-            floats: [
-                field(&intent, &k.yaw)?,
-                field(&intent, &k.pitch)?,
-                f64::from(stick.x),
-                f64::from(stick.y),
-                field(&me, &k.view_yaw)?,
-                field(&me, &k.view_pitch)?,
-                rate,
-            ],
-            at: field(&me, &k.position)?,
-            recoil: pass.recoil && bits & 1 != 0 && !bot.get(&k.arsenal).is_nil(),
-            native: !aim.get(&k._n).is_nil(),
-            player: field(bot, &k.player_id)?,
+        Some(Wish {
+            bits,
+            target: field(&intent, &k.target_id)?,
+            dead: field::<StringName>(&intent, &k.state)? == self.w.dead,
+            stick: field(&intent, &k.r#move)?,
+            yaw: field(&intent, &k.yaw)?,
+            pitch: field(&intent, &k.pitch)?,
         })
+    }
+
+    #[cfg(feature = "brain")]
+    fn resident_wish(&self, brain: &Gd<Object>) -> Option<Wish> {
+        let mind: Gd<crate::brain::GSSimBotMind> = field(brain, &self.k._mind)?;
+        let mind = mind.bind();
+        let wish = mind.resident.intent(&mind.memory)?;
+        Some(Wish {
+            bits: wish.buttons,
+            target: wish.target,
+            dead: false,
+            stick: wish.stick,
+            yaw: wish.yaw,
+            pitch: wish.pitch,
+        })
+    }
+
+    #[cfg(not(feature = "brain"))]
+    fn resident_wish(&self, _brain: &Gd<Object>) -> Option<Wish> {
+        None
     }
 }
 

@@ -1,0 +1,592 @@
+//! `GSSimBotRows`: the batched bot think with the bots' rows resident in their minds. The script
+//! writes a bot's row once ([`GSSimBotMind::row_load`]); from then on a think derives what moves
+//! (body, view, clock, memory, stream counters) from the tick's table and the mind, and the script
+//! is only told of thinks it has a part in. A think that did all its work here is *plain*: its
+//! intent stays in the mind for whoever writes the commands ([`Resident::intent`]), and what the
+//! script's mirrors missed is owed until it asks ([`GSSimBotMind::row_settle`]).
+
+use crate::bots::{GSSimBotSenses, Packed};
+use crate::brain::{GSSimBotMind, gv, v3};
+use crate::brain_think::{flag, happened, stage};
+use crate::brain_walk::event as way;
+use crate::think_all::{ANSWER, ROW, SENSED, SKIP_SCAN, opt, think};
+use crate::think_mt::perceive_rows;
+use godot::prelude::*;
+use gs_sim_brain::fight::Standoff;
+use gs_sim_brain::memory::{Memory, event};
+use gs_sim_math::Vec3 as V3;
+use std::sync::Arc;
+
+/// Values a body in the table's `floats`, and where the ones read here are.
+const FLOATS: usize = 5;
+const VIEW_YAW: usize = 2;
+const VIEW_PITCH: usize = 3;
+const HEALTH: usize = 4;
+
+/// The table's body flags.
+mod body {
+    pub const ALIVE: i32 = 1;
+    pub const GROUNDED: i32 = 2;
+    pub const WALL_RUNNING: i32 = 8;
+    pub const AIR_JUMP: i32 = 16;
+}
+
+/// The first value of an answer whose think the script has no part in.
+const PLAIN: f64 = 3.0;
+/// The scan flag for "sight answers are shared between a pair of bodies", set per tick.
+const PAIR_SIGHT: i64 = 4;
+/// The tricks counted in `think_act`'s counts, four bits each from bit 8.
+const TRICKS: usize = 6;
+/// The throw button: the script empties the hand.
+const THROW: i64 = 32;
+
+/// `think_act`'s `what` for a calm think (`brain_think::calm`).
+mod calm {
+    pub const RECALLED: i64 = 5;
+    pub const ROAMED: i64 = 6;
+    pub const FETCHED: i64 = 7;
+}
+
+/// `think_act`'s `state` of a retreat.
+const RETREAT: i64 = 2;
+
+/// Where the plain thinks are counted for the brain's counters, in `row_settle`'s order.
+mod tally {
+    pub const THINKS: usize = 0;
+    pub const STYLES: usize = 1;
+    pub const FIGHTS: usize = 2;
+    pub const GOING: usize = 3;
+    pub const CALMS: usize = 4;
+    pub const ACTED: usize = 5;
+    pub const RECALLS: usize = 6;
+    pub const ROAMS: usize = 7;
+    pub const FETCHES: usize = 8;
+    pub const LOOKS: usize = 9;
+    pub const ROUTES: usize = 10;
+    pub const CORNERS: usize = 11;
+    pub const LEN: usize = 12;
+}
+
+/// What the plain thinks since the last settle did that the script mirrors.
+#[derive(Clone, Default)]
+struct Owed {
+    tally: [i64; tally::LEN],
+    tricks: [i64; TRICKS],
+    /// The style stream's counter and phase, once a style ran.
+    style: Option<(f64, f64)>,
+    scene: f64,
+    scene_up: f64,
+    /// The script's own pick-up plan was called off.
+    cancelled: bool,
+    /// The corners passed since the last route (or settle), and that route.
+    passed: f64,
+    road: Option<(V3, Vec<V3>, Vec<i32>)>,
+}
+
+/// A bot's row, kept between thinks.
+pub(crate) struct Resident {
+    /// `think_all`'s row; its moving values are renewed every think.
+    row: [f64; ROW],
+    loaded: bool,
+    /// Whether the row may serve the next think too, when this one is plain.
+    keep: bool,
+    /// The last think's clock (NaN before the first), and the longest step.
+    at: f64,
+    max_step: f64,
+    scan_turn: i64,
+    brain_id: i64,
+    /// Where the bot is tied to and how far it may stray (infinity: nowhere).
+    anchor: Vector3,
+    leash: f64,
+    /// Whether the mind holds the pick-up plan (else the script does).
+    held_errand: bool,
+    standoff: Standoff,
+    /// The bot's row in the last table.
+    hint: usize,
+    /// The memory as the last think found it: what the script's mirrors are behind by at most.
+    before: Memory,
+    answer: [f64; ANSWER],
+    plain: bool,
+    owed: Owed,
+}
+
+impl Default for Resident {
+    fn default() -> Self {
+        Self {
+            row: [0.0; ROW],
+            loaded: false,
+            keep: false,
+            at: f64::NAN,
+            max_step: 0.0,
+            scan_turn: 0,
+            brain_id: 0,
+            anchor: Vector3::INF,
+            leash: 0.0,
+            held_errand: false,
+            standoff: Standoff::default(),
+            hint: 0,
+            before: Memory::default(),
+            answer: [0.0; ANSWER],
+            plain: false,
+            owed: Owed::default(),
+        }
+    }
+}
+
+/// What a plain think wants of its body.
+pub(crate) struct Wish {
+    pub yaw: f64,
+    pub pitch: f64,
+    pub stick: Vector2,
+    /// Fire, crouch, jump, walk, air jump, throw, use from bit 0 on.
+    pub buttons: i64,
+    /// The body it sees and fights, -1 none.
+    pub target: i64,
+}
+
+impl Resident {
+    /// The last think's wish, `None` when the script has it.
+    pub(crate) fn intent(&self, memory: &Memory) -> Option<Wish> {
+        let a = &self.answer[1 + SENSED..];
+        self.plain.then(|| Wish {
+            yaw: a[1],
+            pitch: a[2],
+            stick: Vector2::new(a[3] as f32, a[4] as f32),
+            buttons: a[5] as i64,
+            target: if memory.visible { memory.target_id } else { -1 },
+        })
+    }
+
+    /// Renews what moved since the last think. `false`: the bot is not in the table, or a sound it
+    /// must hear was not handed over, so the script thinks.
+    fn renew(&mut self, memory: &Memory, held: &Packed, tick: &Tick, magazine: f64) -> bool {
+        self.before = *memory;
+        let id = self.row[0] as i64;
+        if held.table.ids.get(self.hint) != Some(&id) {
+            let Some(at) = held.row_of(id) else {
+                return false;
+            };
+            self.hint = at;
+        }
+        let i = self.hint;
+        let flags = tick.flags[i];
+        if flags & body::ALIVE == 0 || (memory.heard_seq != tick.newest && tick.sounds.is_empty()) {
+            return false;
+        }
+        let floats = &tick.floats[i * FLOATS..(i + 1) * FLOATS];
+        let (eye, here, speed) = (held.eyes[i], held.positions[i], tick.velocities[i]);
+        let r = &mut self.row;
+        if !floats[VIEW_YAW].is_nan() {
+            r[5] = floats[VIEW_YAW];
+            r[6] = if floats[VIEW_PITCH].is_nan() {
+                0.0
+            } else {
+                floats[VIEW_PITCH]
+            };
+        }
+        let blind = tick.now < memory.blind_until;
+        let skip = !blind
+            && !memory.visible
+            && tick.scan_every > 1
+            && (self.scan_turn + self.brain_id) % tick.scan_every != 0;
+        let shared = r[13] as i64 & 2 | if tick.pair_sight { PAIR_SIGHT } else { 0 };
+        r[1] = f64::from(held.table.teams[i]);
+        put(r, 2, gv(eye));
+        r[9] = memory.target_id as f64;
+        r[10] = (shared | i64::from(memory.visible)) as f64;
+        r[11] = tick.now;
+        r[12] = tick.stamp as f64;
+        r[13] = (shared | if skip { SKIP_SCAN } else { 0 }) as f64;
+        r[14] = if self.at.is_nan() {
+            0.0
+        } else {
+            (tick.now - self.at).clamp(0.0, self.max_step)
+        };
+        r[17] = magazine;
+        r[33] = floats[HEALTH];
+        put(r, 34, gv(here));
+        put(r, 37, speed);
+        let mut options = r[31] as i64
+            & !(opt::TETHERED | opt::GROUNDED | opt::WALL_RUNNING | opt::AIR_JUMP | opt::BLIND);
+        let strays = self.anchor != Vector3::INF
+            && f64::from(gv(here).distance_to(self.anchor)) > self.leash;
+        for (is, bit) in [
+            (
+                options & (opt::URGENT | opt::PRESSES) != 0 || strays,
+                opt::TETHERED,
+            ),
+            (flags & body::GROUNDED != 0, opt::GROUNDED),
+            (flags & body::WALL_RUNNING != 0, opt::WALL_RUNNING),
+            (flags & body::AIR_JUMP != 0, opt::AIR_JUMP),
+            (blind, opt::BLIND),
+        ] {
+            options |= if is { bit } else { 0 };
+        }
+        r[31] = options as f64;
+        true
+    }
+
+    /// Whether the script has no part in the think just answered.
+    fn is_plain(&self) -> bool {
+        let (sensed, a) = self.answer[1..].split_at(SENSED);
+        let quiet = happened::BUSY | happened::LOOKED | way::ROUTE;
+        self.keep
+            && self.answer[0] == 2.0
+            && a[0] == stage::DONE
+            && sensed[1] as i64 & !i64::from(event::SEEN) == 0
+            && a[12] as i64 & !quiet == 0
+            && a[5] as i64 & THROW == 0
+            && a[13] == 0.0
+            && a[10] == 0.0
+    }
+
+    /// Enters a plain think's results where the next think reads them, and what the script is owed.
+    fn enter(&mut self, held: &Packed, velocities: &[Vector3], flags: i64) {
+        let (sensed, a) = self.answer[1..].split_at(SENSED);
+        let (r, owed) = (&mut self.row, &mut self.owed);
+        let (now, options, events) = (r[11], r[31] as i64, a[12] as i64);
+        self.at = now;
+        if options & opt::BLIND == 0 {
+            self.scan_turn += 1;
+        }
+        (r[5], r[6], r[15]) = (a[1], a[2], a[7]);
+        let mut count = |what: usize, n: i64| owed.tally[what] += n;
+        count(tally::THINKS, 1);
+        if flags & flag::STYLE != 0 {
+            r[16] = a[8];
+            owed.style = Some((a[8], a[9]));
+            count(tally::STYLES, 1);
+        }
+        owed.scene = a[16];
+        owed.scene_up = 0.0;
+        if flags & flag::SEEN != 0 {
+            let i = sensed[0] as usize;
+            put(r, 28, velocities[i]);
+            let (them, here) = (held.positions[i], held.positions[self.hint]);
+            owed.scene_up = f64::from(them.y) - f64::from(here.y);
+            self.standoff.step(here, 0.0, now);
+            count(tally::FIGHTS, 1);
+            let going =
+                flags & flag::GOING != 0 || (flags & flag::PRESS != 0 && a[6] as i64 != RETREAT);
+            count(tally::GOING, i64::from(going));
+        } else {
+            let what = a[15] as i64;
+            count(tally::CALMS, 1);
+            count(tally::ACTED, i64::from(what != 0));
+            count(tally::RECALLS, i64::from(what == calm::RECALLED));
+            count(tally::ROAMS, i64::from(what == calm::ROAMED));
+            count(tally::FETCHES, i64::from(what == calm::FETCHED));
+        }
+        count(tally::LOOKS, i64::from(events & happened::LOOKED != 0));
+        count(tally::ROUTES, i64::from(events & way::ROUTE != 0));
+        count(tally::CORNERS, a[11] as i64);
+        if events & happened::LOOKED == 0 && events & happened::BUSY != 0 && !self.held_errand {
+            owed.cancelled = true;
+        }
+        let tricks = a[14] as i64;
+        for (i, n) in owed.tricks.iter_mut().enumerate() {
+            *n += (tricks >> (8 + 4 * i)) & 15;
+        }
+    }
+}
+
+fn put(r: &mut [f64], at: usize, v: Vector3) {
+    r[at] = f64::from(v.x);
+    r[at + 1] = f64::from(v.y);
+    r[at + 2] = f64::from(v.z);
+}
+
+/// What one tick's thinks share.
+struct Tick<'a> {
+    now: f64,
+    stamp: i64,
+    scan_every: i64,
+    pair_sight: bool,
+    newest: i64,
+    sounds: &'a [f64],
+    floats: &'a [f64],
+    flags: &'a [i32],
+    velocities: &'a [Vector3],
+}
+
+/// Stateless: one per caller is enough.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimBotRows {}
+
+#[godot_api]
+impl GSSimBotRows {
+    /// The stride of [`Self::think_rows`]' answer.
+    #[constant]
+    const ANSWER: i64 = ANSWER as i64;
+
+    /// One think of every mind in `minds` (GSSimBotMind, each with a row from
+    /// [`GSSimBotMind::row_load`]) on `senses`' bodies; `floats`, `flags` and `velocities` are the
+    /// contact table's columns for them. `magazines` holds a mind's rounds, `bodies` its contact,
+    /// which `shot_speed` is asked with once it has a target. `tick`: the clock, the sight stamp,
+    /// how many thinks share a scan, whether pairs share sight, the newest sound and the threads.
+    ///
+    /// Returns [`Self::ANSWER`] values a mind as `GSSimBotThinkAll.think_all` does, the first 3
+    /// when the script has no part in the think. All 0 where the sizes do not match.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn think_rows(
+        &self,
+        senses: Gd<GSSimBotSenses>,
+        minds: VarArray,
+        bodies: VarArray,
+        magazines: PackedFloat64Array,
+        floats: PackedFloat64Array,
+        flags: PackedInt32Array,
+        velocities: PackedVector3Array,
+        los: Callable,
+        shot_speed: Callable,
+        sounds: PackedFloat64Array,
+        tick: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotRows.think_rows");
+        let n = minds.len();
+        let mut out = vec![0.0f64; n * ANSWER];
+        let held = senses.bind().share();
+        let len = held.table.len();
+        let whole = held.eyes.len() == len
+            && held.positions.len() == len
+            && velocities.len() == len
+            && flags.len() == len
+            && floats.len() == len * FLOATS;
+        if !whole || bodies.len() != n || magazines.len() != n || tick.len() != 6 {
+            return PackedFloat64Array::from(out.as_slice());
+        }
+        let t = tick.as_slice();
+        let tick = Tick {
+            now: t[0],
+            stamp: t[1] as i64,
+            scan_every: t[2] as i64,
+            pair_sight: t[3] != 0.0,
+            newest: t[4] as i64,
+            sounds: sounds.as_slice(),
+            floats: floats.as_slice(),
+            flags: flags.as_slice(),
+            velocities: velocities.as_slice(),
+        };
+        let mut rows = vec![0.0f64; n * ROW];
+        let mut thinkers = Vec::with_capacity(n);
+        let mut scans = Vec::with_capacity(n);
+        for i in 0..n {
+            let Ok(mut mind) = minds.at(i).try_to::<Gd<GSSimBotMind>>() else {
+                continue;
+            };
+            {
+                let mut m = mind.bind_mut();
+                let m = &mut *m;
+                m.resident.plain = false;
+                if !m.resident.loaded
+                    || !m
+                        .resident
+                        .renew(&m.memory, &held, &tick, magazines.as_slice()[i])
+                {
+                    continue;
+                }
+                m.held = Some(Arc::clone(&held));
+                rows[i * ROW..(i + 1) * ROW].copy_from_slice(&m.resident.row);
+            }
+            let row = &rows[i * ROW..(i + 1) * ROW];
+            if row[31] as i64 & opt::BLIND == 0 && row[13] as i64 & SKIP_SCAN == 0 {
+                scans.push((mind.clone(), i));
+            }
+            thinkers.push((mind, i));
+        }
+        let picks = perceive_rows(scans, &rows, ROW, n, &los, t[5].max(0.0) as usize);
+        for (mut mind, i) in thinkers {
+            let answer = &mut out[i * ANSWER..(i + 1) * ANSWER];
+            let pick = &picks[i * 2..i * 2 + 2];
+            // -2: not scanned (blind or skipping), which `sense_core` knows by itself.
+            let pick = if pick[0] == -2 { &[][..] } else { pick };
+            let speed = || {
+                let told = shot_speed.call(&[bodies.at(i)]);
+                told.try_to_relaxed::<f64>().unwrap_or(0.0)
+            };
+            let mut mind = mind.bind_mut();
+            let flags = think(
+                &mut mind,
+                &held,
+                &rows[i * ROW..(i + 1) * ROW],
+                tick.velocities,
+                &los,
+                pick,
+                (tick.sounds, tick.newest),
+                &speed,
+                answer,
+            );
+            mind.row_answered(answer, &held, tick.velocities, flags);
+        }
+        PackedFloat64Array::from(out.as_slice())
+    }
+}
+
+impl GSSimBotMind {
+    /// Takes the think's `answer`: into the resident row when it is plain, else the script has the
+    /// rest and writes a new row for the next think.
+    fn row_answered(
+        &mut self,
+        answer: &mut [f64],
+        held: &Packed,
+        velocities: &[Vector3],
+        flags: i64,
+    ) {
+        let kept = &mut self.resident;
+        kept.answer.copy_from_slice(answer);
+        if !kept.is_plain() {
+            kept.loaded = answer[0] == 0.0 && kept.loaded;
+            return;
+        }
+        answer[0] = PLAIN;
+        kept.plain = true;
+        kept.enter(held, velocities, flags);
+        let a = &answer[1 + SENSED..];
+        let events = a[12] as i64;
+        if events & way::ROUTE != 0 {
+            let (goal, corners, rides) = self.road.left();
+            kept.owed.road = Some((goal, corners.to_vec(), rides.to_vec()));
+            kept.owed.passed = 0.0;
+        } else {
+            kept.owed.passed += a[11];
+        }
+        let idle = events & (happened::LOOKED | happened::BUSY) == 0;
+        let roamed = flags & flag::SEEN == 0 && a[15] as i64 == calm::ROAMED;
+        if idle && roamed && kept.row[31] as i64 & opt::URGENT == 0 {
+            self.errand.plan.cancel();
+            self.errand.plan.last = kept.at;
+        }
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimBotMind {
+    /// Keeps `row` (`GSSimBotThinkAll.ROW` values from `at` on in `rows`) for
+    /// `GSSimBotRows.think_rows`. `more`: the last think's clock (NaN before the first), the longest
+    /// step, the scan turn, the brain's id, whether the mind holds the pick-up plan, the leash, and
+    /// the stand-off's two clocks; `anchor` and `spot` go with the last two. `keep`: the row may
+    /// serve later thinks too; `false` has the script write one every think.
+    #[func]
+    fn row_load(
+        &mut self,
+        rows: PackedFloat64Array,
+        at: i64,
+        more: PackedFloat64Array,
+        anchor: Vector3,
+        spot: Vector3,
+        keep: bool,
+    ) -> bool {
+        crate::calls::hit("GSSimBotMind.row_load");
+        let at = at.max(0) as usize;
+        let kept = &mut self.resident;
+        kept.loaded = false;
+        kept.plain = false;
+        let (Some(row), &[clock, max_step, turn, id, holds, leash, since, last]) =
+            (rows.as_slice().get(at..at + ROW), more.as_slice())
+        else {
+            return false;
+        };
+        kept.row.copy_from_slice(row);
+        kept.loaded = true;
+        kept.keep = keep;
+        kept.at = clock;
+        kept.max_step = max_step;
+        kept.scan_turn = turn as i64;
+        kept.brain_id = id as i64;
+        kept.held_errand = holds != 0.0;
+        kept.anchor = anchor;
+        kept.leash = leash;
+        kept.standoff = Standoff::resumed(v3(spot), since, last);
+        kept.owed = Owed::default();
+        true
+    }
+
+    /// What the plain thinks since the last call (or `row_load`) did that the script's fields do
+    /// not know, as they stood before the think now being taken when that one is not plain; and the
+    /// row is let go. In order: the last plain think's clock, the thinks' step, the options of the
+    /// row, the scan turn, the yaw and pitch, the brain's stream counter, whether a style ran, its
+    /// counter and phase, the scene and how far up it is, the target's last seen velocity, the
+    /// stand-off's spot and clocks, whether the pick-up was called off, the corners passed, whether
+    /// a route was asked for (`row_road`); `tally`'s counts, the tricks', and `memory_state`'s row.
+    #[func]
+    fn row_settle(&mut self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.row_settle");
+        let kept = &mut self.resident;
+        let memory = if kept.plain { self.memory } else { kept.before };
+        kept.loaded = false;
+        let (r, owed) = (&kept.row, &kept.owed);
+        let style = owed.style.unwrap_or_default();
+        let (spot, since, last) = kept.standoff.state();
+        let is = |on: bool| if on { 1.0 } else { 0.0 };
+        let mut out = vec![
+            kept.at,
+            r[14],
+            r[31],
+            kept.scan_turn as f64,
+            r[5],
+            r[6],
+            r[15],
+            is(owed.style.is_some()),
+            style.0,
+            style.1,
+            owed.scene,
+            owed.scene_up,
+            r[28],
+            r[29],
+            r[30],
+            f64::from(spot.x),
+            f64::from(spot.y),
+            f64::from(spot.z),
+            since,
+            last,
+            is(owed.cancelled),
+            owed.passed,
+            is(owed.road.is_some()),
+        ];
+        out.extend(owed.tally.iter().map(|&n| n as f64));
+        out.extend(owed.tricks.iter().map(|&n| n as f64));
+        out.extend(memory.to_row());
+        let road = kept.owed.road.take();
+        kept.owed = Owed {
+            road,
+            ..Owed::default()
+        };
+        PackedFloat64Array::from(out)
+    }
+
+    /// The road of the last route a plain think asked for, once `row_settle` told of one: where it
+    /// leads, its corners and their rides.
+    #[func]
+    fn row_road(&mut self) -> VarArray {
+        crate::calls::hit("GSSimBotMind.row_road");
+        let Some((goal, corners, rides)) = self.resident.owed.road.take() else {
+            return VarArray::new();
+        };
+        let corners: PackedVector3Array = corners.into_iter().map(gv).collect();
+        varray![gv(goal), &corners, &PackedInt32Array::from(rides)]
+    }
+
+    /// The last think's intent when it was plain, else empty: yaw, pitch, the stick, the buttons
+    /// (fire, crouch, jump, walk, air jump, throw, use from bit 0 on), `think_act`'s state and the
+    /// body it sees (-1 none).
+    #[func]
+    fn row_intent(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.row_intent");
+        let Some(wish) = self.resident.intent(&self.memory) else {
+            return PackedFloat64Array::new();
+        };
+        PackedFloat64Array::from(
+            &[
+                wish.yaw,
+                wish.pitch,
+                f64::from(wish.stick.x),
+                f64::from(wish.stick.y),
+                wish.buttons as f64,
+                self.resident.answer[1 + SENSED + 6],
+                wish.target as f64,
+            ][..],
+        )
+    }
+}

@@ -24,5 +24,6 @@ extends RefCounted
 # 18: GSSimHullVolumes.add_effect, GSSimHullRider, GSSimRideBook, GSSimGuideLine, GSSimZoneIndex.
 # 19: GSSimHungerLevel; GSSimHunger.mergers, wedged, touching and hunter_contacts.
 # 20: GSSimPlaylot.near_bodies, near_nodes, drive, look_at and hold_rope.
-const LEVEL := 20
+# 21: GSSimBotRows; GSSimBotMind.row_load, row_settle, row_road and row_intent.
+const LEVEL := 21
 const OLDEST := 1
