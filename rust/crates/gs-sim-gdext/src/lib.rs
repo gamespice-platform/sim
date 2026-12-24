@@ -148,6 +148,8 @@ mod flights;
 mod goals;
 #[cfg(feature = "grid2d")]
 mod grid2d;
+#[cfg(all(feature = "arms", feature = "world_hold"))]
+mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
 #[cfg(feature = "hull_view")]
@@ -273,6 +275,8 @@ mod objective;
 mod playlot;
 #[cfg(feature = "prey")]
 mod prey;
+#[cfg(feature = "audio")]
+mod room_rays;
 #[cfg(feature = "present")]
 mod tag_judge;
 // The same rules over the script's own objective objects.

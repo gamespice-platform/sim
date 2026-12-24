@@ -15,6 +15,7 @@ pub use gs_sim_math::Xform as PoseXform;
 use gs_sim_math::{clampf, maxf, minf};
 pub mod near;
 mod posed_box;
+pub mod wall;
 pub use posed_box::{merge, posed_box, xform_box};
 pub use reach::{ArmIn, ArmOut, CLEAR, EXTEND, HOLD_CLEAR_TURN, SLIDE, UNWIND, reach_arm};
 pub use swap::{LeanIn, StretchIn, Swap, Trunk, lean, stretch, trunk_hold};

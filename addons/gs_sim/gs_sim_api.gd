@@ -54,5 +54,6 @@ extends RefCounted
 # 47: GSSimNetCore.submit_ledger, finish_ledger, export_ledger.
 # 48: GSSimNetPullRoster.own_copies.
 # 49: GSSimBotSeats.jobs_due, .row_jobs and GSSimBotMind.row_job.
-const LEVEL := 49
+# 50: GSSimGunWall, GSSimRoomRays.
+const LEVEL := 50
 const OLDEST := 1
