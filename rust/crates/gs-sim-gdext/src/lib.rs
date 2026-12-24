@@ -429,6 +429,8 @@ mod snapshot_batch;
 mod snapshot_hold;
 #[cfg(feature = "spawn")]
 mod spawn;
+#[cfg(feature = "spawn")]
+mod spawn_sight;
 #[cfg(feature = "seek")]
 mod stand_ins;
 #[cfg(feature = "rank")]

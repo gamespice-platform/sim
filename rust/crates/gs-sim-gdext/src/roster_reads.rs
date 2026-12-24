@@ -246,6 +246,32 @@ impl GSSimRosterReads {
         PackedVector3Array::from(&self.at[..])
     }
 
+    /// The living of [param players] with a body, but for [param skip], in the dictionary's order; [method standing_at] has
+    /// the places.
+    #[func]
+    fn living(&mut self, players: AnyDictionary, skip: i64) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterReads.living");
+        self.ids.clear();
+        self.at.clear();
+        for (key, who) in players.iter_shared() {
+            let id = key.try_to::<i64>().unwrap_or(-1);
+            if id == skip {
+                continue;
+            }
+            let Some(mut player) = object(who) else {
+                continue;
+            };
+            if !self.lives(&mut player) {
+                continue;
+            }
+            if let Some(at) = place(&self.k, &player) {
+                self.ids.push(id as i32);
+                self.at.push(at);
+            }
+        }
+        PackedInt32Array::from(&self.ids[..])
+    }
+
     /// The living players of [param ids] no further than [param reach] from [param at], in that order.
     #[func]
     fn living_near(
@@ -267,12 +293,7 @@ impl GSSimRosterReads {
             if f64::from(from.distance_to(at)) > reach {
                 continue;
             }
-            let alive = if self.stock(&player) {
-                child(&player, &self.k.health).and_then(|h| field(&h, &self.k.alive))
-            } else {
-                player.call(&self.k.is_alive, &[]).try_to::<bool>().ok()
-            };
-            if alive.unwrap_or(false)
+            if self.lives(&mut player)
                 && let Ok(id) = id.try_to::<i64>()
             {
                 near.push(id as i32);
@@ -283,6 +304,15 @@ impl GSSimRosterReads {
 }
 
 impl GSSimRosterReads {
+    fn lives(&mut self, player: &mut Gd<Object>) -> bool {
+        let alive = if self.stock(player) {
+            child(player, &self.k.health).and_then(|h| field(&h, &self.k.alive))
+        } else {
+            player.call(&self.k.is_alive, &[]).try_to::<bool>().ok()
+        };
+        alive.unwrap_or(false)
+    }
+
     /// Whether `player` keeps the stock methods, asked once per script.
     fn stock(&mut self, player: &Gd<Object>) -> bool {
         let Some(script) = player.get_script() else {
