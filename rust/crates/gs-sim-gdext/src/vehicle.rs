@@ -606,6 +606,19 @@ fn solve(input: &PackedFloat64Array, f: fn(&[f64]) -> Vec<f64>) -> PackedFloat64
     PackedFloat64Array::from(f(input))
 }
 
+/// What a water callback answered; anything but a number is no water.
+fn height_of(answer: &Variant) -> f64 {
+    answer.try_to_relaxed::<f64>().unwrap_or(f64::NAN)
+}
+
+/// The water over one hull point; NaN is none.
+fn surface(row: &mut [f64; craft::ROW], height: f64) {
+    if !height.is_nan() {
+        row[3] = 1.0;
+        row[4] = height;
+    }
+}
+
 /// gs-vehicle's `gs_vehicle_physics.gd` and the ray loops of `gs_vehicle_craft.gd`, `gs_vehicle_boat.gd`.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -691,14 +704,84 @@ impl GSSimVehicleCraft {
                 f64::from(point.x).to_variant(),
                 f64::from(point.z).to_variant(),
             ]);
-            if let Ok(height) = height.try_to::<f64>()
-                && !height.is_nan()
-            {
-                row[3] = 1.0;
-                row[4] = height;
-            }
+            surface(row, height_of(&height));
         }
         PackedFloat64Array::from(out)
+    }
+
+    /// One whole tick of a stock chassis: read `body`, probe the ground (or `water`, a Callable or a flat height),
+    /// solve and push. `numbers` is the command's nine then the chassis' own. Returns the four state numbers.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn step(
+        &mut self,
+        kind: i64,
+        mut body: Gd<RigidBody3D>,
+        numbers: PackedFloat64Array,
+        mounts: PackedVector3Array,
+        sides: PackedFloat64Array,
+        length: f64,
+        mask: i64,
+        gravity: f64,
+        delta: f64,
+        water: Variant,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.step");
+        let at = body.get_global_transform();
+        let com = at * body.get_center_of_mass();
+        let mut input = Vec::with_capacity(craft::ROWS + mounts.len() * craft::ROW);
+        for v in [
+            at.basis.col_a(),
+            at.basis.col_b(),
+            at.basis.col_c(),
+            at.origin,
+            body.get_linear_velocity(),
+            body.get_angular_velocity(),
+        ] {
+            input.extend([f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
+        }
+        let i = body.get_inertia();
+        input.extend([f64::from(body.get_mass()), delta]);
+        input.extend([f64::from(i.x), f64::from(i.y), f64::from(i.z), gravity]);
+        input.extend([f64::from(com.x), f64::from(com.y), f64::from(com.z)]);
+        input.extend_from_slice(numbers.as_slice());
+        input.resize(craft::ROWS, 0.0);
+        let rows = if water.is_nil() {
+            self.probe(body.clone(), mounts, sides, length, mask)
+        } else if let Ok(water) = water.try_to::<Callable>() {
+            self.water(body.clone(), mounts, sides, water)
+        } else {
+            let height = height_of(&water);
+            let mut out = vec![0.0; mounts.len() * craft::ROW];
+            for ((row, mount), side) in out
+                .as_chunks_mut::<{ craft::ROW }>()
+                .0
+                .iter_mut()
+                .zip(mounts.as_slice())
+                .zip(sides.as_slice())
+            {
+                let point = at * *mount;
+                row[0] = f64::from(point.x);
+                row[1] = f64::from(point.y);
+                row[2] = f64::from(point.z);
+                row[8] = *side;
+                surface(row, height);
+            }
+            PackedFloat64Array::from(out)
+        };
+        input.extend_from_slice(rows.as_slice());
+        let Some(out) = craft::solve(kind, &input) else {
+            return PackedFloat64Array::new();
+        };
+        let at3 = |i: usize| Vector3::new(out[i] as f32, out[i + 1] as f32, out[i + 2] as f32);
+        let torque = at3(4);
+        if torque != Vector3::ZERO {
+            body.apply_torque(torque);
+        }
+        for f in (craft::HEAD..out.len()).step_by(6) {
+            body.apply_force_ex(at3(f)).position(at3(f + 3)).done();
+        }
+        PackedFloat64Array::from(&out[..4])
     }
 
     #[func]

@@ -56,6 +56,18 @@ fn rows(input: &[f64]) -> std::slice::Iter<'_, [f64; ROW]> {
     input[ROWS..].as_chunks::<ROW>().0.iter()
 }
 
+/// The chassis [`solve`] knows, by `gs_vehicle_physics.gd`'s numbers.
+pub fn solve(kind: i64, input: &[f64]) -> Option<Vec<f64>> {
+    let f = match kind {
+        0 => tracked,
+        1 => bike,
+        2 => boat,
+        3 => jet,
+        _ => return None,
+    };
+    (input.len() >= ROWS).then(|| f(input))
+}
+
 /// What every chassis reads of the body.
 struct Body {
     right: Vec3,
@@ -112,6 +124,7 @@ fn tyre(
     brake: f64,
     share: f64,
     dt: f64,
+    g: f64,
 ) -> (Vec3, Vec3) {
     let along = (heading - normal.scale(dot(heading, normal))).normalized();
     let across = along.cross(normal);
@@ -119,8 +132,12 @@ fn tyre(
     let v = dot(point_v, across);
     let mut fx = push
         + clampf((target - u) * share / dt * 0.25, -servo, servo)
-        + clampf(-u * share / dt * 0.5, -brake, brake);
-    let mut fy = -v * share / dt * 0.5;
+        + clampf(
+            -u * share / dt * 0.5 + share * g * f64::from(along.y),
+            -brake,
+            brake,
+        );
+    let mut fy = -v * share / dt * 0.5 + share * g * f64::from(across.y);
     let ex = fx / maxf(mu.0 * load_n, 0.001);
     let ey = fy / maxf(mu.1 * load_n, 0.001);
     let over = (ex * ex + ey * ey).sqrt();
@@ -143,7 +160,8 @@ pub fn tracked(input: &[f64]) -> Vec<f64> {
     let c = 1.2 * (k * share).sqrt();
     let throttle = input[THROTTLE];
     let steer = input[STEER];
-    let engaged = throttle.abs() > 0.01 || steer.abs() > 0.01;
+    let locked = input[HANDBRAKE] != 0.0;
+    let engaged = !locked && (throttle.abs() > 0.01 || steer.abs() > 0.01);
     let wanted = -steer * p[5];
     let half = p[0];
     let top = p[1];
@@ -156,12 +174,21 @@ pub fn tracked(input: &[f64]) -> Vec<f64> {
         );
     }
     out[0] = trim;
-    let base = if throttle >= 0.0 {
+    let mut base = if throttle >= 0.0 {
         throttle * top
     } else {
         throttle * top * p[2]
     };
+    let stop = if locked { 1.0 } else { input[BRAKE] };
+    base *= 1.0 - stop;
     let turn = -(wanted * half + trim);
+    let along = dot(b.v, forward);
+    let still = along.abs() < 1.0;
+    if engaged && steer.abs() > 0.01 {
+        let push = minf(p[3] + p[4] * stop, p[8] * b.mass * b.g);
+        let reach = push * b.dt * 4.0 / b.mass * (1.0 - 0.5 * steer.abs());
+        base = clampf(base, along - reach, along + reach);
+    }
     let mut left = 0usize;
     let mut right = 0usize;
     for row in rows(input) {
@@ -173,10 +200,6 @@ pub fn tracked(input: &[f64]) -> Vec<f64> {
             }
         }
     }
-    let stop = maxf(
-        input[BRAKE],
-        if input[HANDBRAKE] != 0.0 { 1.0 } else { 0.0 },
-    );
     for row in rows(input) {
         if row[3] == 0.0 {
             continue;
@@ -189,10 +212,13 @@ pub fn tracked(input: &[f64]) -> Vec<f64> {
         let target = if side < 0.0 { base + turn } else { base - turn };
         let mut servo = 0.0;
         let mut brake = 0.0;
-        if stop > 0.0 {
-            brake = p[4] * stop / (left + right).max(1) as f64;
-        } else if engaged {
+        if engaged {
             servo = p[3] * 0.5 / (if side < 0.0 { left } else { right }).max(1) as f64;
+            servo += p[4] * stop / (left + right).max(1) as f64;
+        } else if stop > 0.0 {
+            brake = p[4] * stop / (left + right).max(1) as f64;
+        } else if still {
+            brake = p[4] / (left + right).max(1) as f64;
         } else {
             brake = 0.15 * b.mass * b.g / (left + right).max(1) as f64;
         }
@@ -208,6 +234,7 @@ pub fn tracked(input: &[f64]) -> Vec<f64> {
             brake,
             share,
             b.dt,
+            b.g,
         );
         force(&mut out, normal.scale(load_n) + fx + fy, point - b.origin);
     }
@@ -231,6 +258,7 @@ pub fn bike(input: &[f64]) -> Vec<f64> {
     );
     let mut grounded = false;
     let mut rear = false;
+    let mut ground = WORLD_UP;
     let mut tipping = 0.0;
     for row in rows(input) {
         if row[3] == 0.0 {
@@ -238,9 +266,12 @@ pub fn bike(input: &[f64]) -> Vec<f64> {
         }
         grounded = true;
         let front = row[8] > 0.0;
-        rear = rear || !front;
         let point = vec(row, 0) - b.up.scale(row[4]);
         let normal = vec(row, 5);
+        if !front {
+            rear = true;
+            ground = normal;
+        }
         let point_v = b.velocity_at(point);
         let load_n = load(&b, row, point_v, normal, p[4], k, c);
         let heading = if front {
@@ -260,6 +291,7 @@ pub fn bike(input: &[f64]) -> Vec<f64> {
             p[1] * stop / n.max(1) as f64,
             share,
             b.dt,
+            b.g,
         );
         let arm = point - b.origin;
         let push = normal.scale(load_n) + fx;
@@ -267,30 +299,33 @@ pub fn bike(input: &[f64]) -> Vec<f64> {
         force(&mut out, fy, arm - b.up.scale(dot(point - b.com, b.up)));
         tipping += dot((point - b.com).cross(push), forward);
     }
-    if f64::from(b.up.y) <= 0.25 {
-        return out;
-    }
     let inertia = vec(input, INERTIA);
+    let u = dot(b.v, forward);
     let roll = f64::from(-b.right.y).atan2(f64::from(b.up.y));
     let mut t = Vec3::default();
     if grounded {
-        let u = dot(b.v, forward);
         let yaw_rate = u * steering.tan() / maxf(p[3], 0.1);
         let target = clampf((u * yaw_rate).atan2(b.g), -p[8], p[8]);
         let lean =
             f64::from(inertia.z) * (40.0 * (target - roll) - 12.0 * dot(b.w, forward)) - tipping;
         t = t + forward.scale(lean);
     } else {
-        let level = f64::from(inertia.z) * (-10.0 * roll - 5.0 * dot(b.w, forward));
-        t = t + forward.scale(level);
+        let rolling = dot(b.w, forward);
+        let mut level = -5.0 * rolling;
+        if f64::from(b.v.length()) < 3.0 {
+            level = -40.0 * roll - 12.0 * rolling;
+        } else if f64::from(b.up.y) > 0.25 {
+            level = -10.0 * roll - 5.0 * rolling;
+        }
+        t = t + forward.scale(f64::from(inertia.z) * level);
         let air = f64::from(inertia.x) * 4.0 * (input[PITCH] * p[9] - dot(b.w, b.right));
         t = t + b.right.scale(air);
     }
     if input[STUNT] != 0.0 && rear {
-        let nose = clampf(f64::from(forward.y), -1.0, 1.0).asin();
+        let nose = clampf(dot(forward, ground), -1.0, 1.0).asin();
         let lift = f64::from(inertia.x) * (30.0 * (p[7] - nose) - 10.0 * dot(b.w, b.right))
             + b.mass * b.g * p[10] * nose.cos();
-        t = t + b.right.scale(lift);
+        t = t + b.right.scale(lift * clampf(u.abs() / 3.0, 0.0, 1.0));
     }
     torque(&mut out, t);
     out
@@ -301,6 +336,7 @@ pub fn boat(input: &[f64]) -> Vec<f64> {
     let mut out = vec![0.0; HEAD];
     let p = &input[PARAMS..ROWS];
     let b = Body::new(input);
+    out[0] = f64::from(b.v.y);
     let n = rows(input).count();
     let share = b.mass / n.max(1) as f64;
     let draft = maxf(p[1], 0.05);
@@ -344,7 +380,7 @@ pub fn boat(input: &[f64]) -> Vec<f64> {
     }
     let inertia = vec(input, INERTIA);
     if wet == 0 {
-        if f64::from(b.v.y).abs() < 0.5 {
+        if f64::from(b.v.y) - p[8] > -0.5 * b.g * b.dt {
             let mut hold = (b.v - WORLD_UP.scale(f64::from(b.v.y))).scale(-b.mass / b.dt * 0.2);
             let most = 0.8 * b.mass * b.g;
             if f64::from(hold.length()) > most {
@@ -366,8 +402,12 @@ pub fn boat(input: &[f64]) -> Vec<f64> {
         force(&mut out, f.scale(thrust) + s.scale(side), arm);
     }
     let spin = WORLD_UP.scale(f64::from(b.w.y));
-    let t = spin.scale(-f64::from(inertia.y) * 1.5 * wetted)
+    let mut t = spin.scale(-f64::from(inertia.y) * 1.5 * wetted)
         + (b.w - spin).scale(-f64::from(inertia.x) * wetted);
+    if f64::from(b.up.y) < 0.5 {
+        let roll = f64::from(-b.right.y).atan2(f64::from(b.up.y));
+        t = t + ahead.scale(f64::from(inertia.z) * -8.0 * roll);
+    }
     torque(&mut out, t);
     out
 }
@@ -390,12 +430,12 @@ pub fn jet(input: &[f64]) -> Vec<f64> {
         * (1.0 - 0.8 * minf(speed / 50.0, 1.0));
     let held_brake = input[HANDBRAKE] != 0.0 || (input[THROTTLE] < 0.0 && lever <= 0.0);
     let stop = maxf(input[BRAKE], if held_brake { 1.0 } else { 0.0 });
-    let mut grounded = false;
+    let mut down = 0usize;
     for row in rows(input) {
         if row[3] == 0.0 {
             continue;
         }
-        grounded = true;
+        down += 1;
         let point = vec(row, 0) - b.up.scale(row[4]);
         let normal = vec(row, 5);
         let point_v = b.velocity_at(point);
@@ -418,11 +458,13 @@ pub fn jet(input: &[f64]) -> Vec<f64> {
             brake,
             share,
             b.dt,
+            b.g,
         );
         let arm = point - b.origin;
         force(&mut out, normal.scale(load_n) + fx, arm);
         force(&mut out, fy, arm - b.up.scale(dot(point - b.com, b.up)));
     }
+    let grounded = down >= 2;
     let centre = b.com - b.origin;
     let mut thrust = p[1] * lever;
     if input[BOOST] != 0.0 {
@@ -462,7 +504,7 @@ pub fn jet(input: &[f64]) -> Vec<f64> {
         authority *= 0.4;
     }
     let mut pull = input[PITCH];
-    if pull > 0.0 && alpha > stall * 0.9 {
+    if (pull > 0.0 && alpha > stall * 0.9) || (pull < 0.0 && alpha < -stall * 0.9) {
         pull = 0.0;
     }
     let mut wanted = b.right.scale(pull * p[4] * authority);
@@ -548,6 +590,38 @@ mod tests {
         input[ROLL] = 0.0;
         input[YAW] = 1.0;
         assert!(jet(&input)[5] < 0.0, "nose right is about down");
+    }
+
+    #[test]
+    fn a_tyre_carries_its_weight_down_a_slope() {
+        let normal = Vec3::new(0.0, 0.980_066_6, 0.198_669_33);
+        let ahead = Vec3::new(0.0, 0.198_669_33, -0.980_066_6);
+        let still = Vec3::new(0.0, 0.0, 0.0);
+        let (fx, fy) = tyre(
+            still,
+            normal,
+            ahead,
+            900.0,
+            (1.0, 1.0),
+            0.0,
+            0.0,
+            0.0,
+            1e4,
+            100.0,
+            0.016,
+            9.8,
+        );
+        assert!((dot(fx, ahead) - 980.0 * 0.198_669_33).abs() < 0.01);
+        assert!(f64::from(fy.length()) < 0.01);
+    }
+
+    #[test]
+    fn a_boat_in_the_air_is_not_aground() {
+        let mut input = level(1);
+        input[LINEAR] = 5.0;
+        assert!(boat(&input).len() > HEAD, "held up: dragged to a stop");
+        input[LINEAR + 1] = -0.17;
+        assert_eq!(boat(&input).len(), HEAD, "falling: left alone");
     }
 
     #[test]
