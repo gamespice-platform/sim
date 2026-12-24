@@ -44,5 +44,6 @@ extends RefCounted
 # 38: GSSimPosedBox.body_slide, pulled_cut, cut_depth.
 #   GSSimFigureSteps.limits_body, lower_told.
 # 39: GSSimRosterTurn.run.
-const LEVEL := 39
+# 40: GSSimFrameTree, GSSimRoundView, GSSimKnifeView.
+const LEVEL := 40
 const OLDEST := 1

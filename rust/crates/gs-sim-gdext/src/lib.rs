@@ -264,6 +264,8 @@ mod course;
 mod course_nodes;
 #[cfg(feature = "covering")]
 mod covering;
+#[cfg(feature = "present")]
+mod frame_tree;
 #[cfg(feature = "movers")]
 mod movers;
 #[cfg(feature = "objective")]
@@ -467,6 +469,8 @@ mod think_all;
 mod think_mt;
 #[cfg(feature = "threat")]
 mod threat;
+#[cfg(feature = "present")]
+mod thrown;
 #[cfg(feature = "bots")]
 mod tier;
 #[cfg(feature = "timer")]

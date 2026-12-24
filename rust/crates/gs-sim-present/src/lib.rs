@@ -11,6 +11,7 @@ pub mod cut;
 pub mod drops;
 pub mod effects;
 pub mod flash;
+pub mod frame_tree;
 pub mod gate;
 pub mod knocks;
 pub mod nametag;
@@ -23,6 +24,7 @@ pub mod shells;
 pub mod shoves;
 pub mod sight_mesh;
 pub mod tags;
+pub mod thrown;
 pub mod worn;
 
 use gs_sim_math::Vec3;
