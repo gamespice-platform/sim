@@ -8,6 +8,7 @@ use crate::bot_jobs::Jobs;
 use crate::bot_rows::{PLAIN, Tick, think_minds};
 use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::GSSimBotMind;
+use crate::brain_fetch::DropRows;
 use crate::brain_goal::{World, rows};
 use crate::think_all::ANSWER;
 use godot::builtin::AnyArray;
@@ -74,7 +75,9 @@ impl GSSimBotSeat {
 }
 
 impl GSSimBotSeat {
-    /// Whether the mind's row serves a think of `me` at `now` without asking the script.
+    /// Whether the mind's row serves a think of `me` at `now` without asking the script. `floor`:
+    /// the tick's drops, for a mind that has older ones.
+    #[allow(clippy::too_many_arguments)]
     fn holds(
         &mut self,
         me: InstanceId,
@@ -83,12 +86,13 @@ impl GSSimBotSeat {
         held: &Packed,
         flags: &[i32],
         roles: Option<i64>,
+        floor: Option<&DropRows>,
     ) -> bool {
         if !self.sure.get()
             || self.me != Some(me)
             || self.facts.stamp != facts.stamp
             || self.facts.world != facts.world
-            || (self.looks && (facts.floor < 0 || self.facts.floor != facts.floor))
+            || (self.looks && !self.floored(facts, floor))
             || match self.job {
                 Some(_) => self.job != roles,
                 None => facts.jobs && now >= self.due,
@@ -102,8 +106,22 @@ impl GSSimBotSeat {
             };
             self.hint = at;
         }
-        flags.get(self.hint).is_some_and(|f| f & ALIVE != 0)
-            && held.table.teams[self.hint] == self.team
+        let holds = flags.get(self.hint).is_some_and(|f| f & ALIVE != 0)
+            && held.table.teams[self.hint] == self.team;
+        if holds && self.looks && self.facts.floor != facts.floor {
+            // Everything else stands: the drops that moved are all the mind lacks.
+            let (Some(mind), Some(floor)) = (self.mind.as_mut(), floor) else {
+                return false;
+            };
+            mind.bind_mut().errand.floor.copy(floor);
+            self.facts.floor = facts.floor;
+        }
+        holds
+    }
+
+    /// Whether the mind has the tick's drops, or can be given them.
+    fn floored(&self, facts: &Facts, floor: Option<&DropRows>) -> bool {
+        facts.floor >= 0 && (self.facts.floor == facts.floor || floor.is_some())
     }
 }
 
@@ -121,6 +139,10 @@ pub struct GSSimBotSeats {
     /// This tick's objective, where the minds plan their jobs, and the plans they made of it.
     jobs: Option<Jobs>,
     planned: Vec<f64>,
+    /// The drops last handed over, and their stamp ([`Facts::floor`]); negative for none.
+    floor: DropRows,
+    #[init(val = -1)]
+    floor_stamp: i64,
 }
 
 #[godot_api]
@@ -258,6 +280,26 @@ impl GSSimBotSeats {
         self.jobs = jobs.whole().then_some(jobs);
     }
 
+    /// The drops lying about, `GSBotWorld.drop_table`'s columns, under the `stamp` that
+    /// [`Self::rows_due`] is told: a seat whose drops alone moved takes them from here and holds.
+    /// Call it before [`Self::rows_due`] when the stamp moved; without it such a row is the
+    /// script's to check. False when the columns do not match.
+    #[func]
+    fn floor_due(
+        &mut self,
+        stamp: i64,
+        ids: PackedInt64Array,
+        at: PackedVector3Array,
+        rows: PackedFloat64Array,
+    ) -> bool {
+        crate::calls::hit("GSSimBotSeats.floor_due");
+        let whole = self
+            .floor
+            .load(ids.as_slice(), at.as_slice(), rows.as_slice());
+        self.floor_stamp = if whole { stamp } else { -1 };
+        whole
+    }
+
     /// The jobs [`Self::think_due`] planned, 16 values each: the place in its `brains`, kind,
     /// urgent, dest (3), anchor (3), leash, face (3), free_until, hold_until, when it is due next.
     /// The script's `GSBotGoal` takes them before anything else of the tick.
@@ -375,7 +417,8 @@ impl GSSimBotSeats {
         let me = self.bodies[i].object_id()?;
         let mut seat = seat.bind_mut();
         let roles = self.jobs.as_ref().map(|j| j.roles);
-        if seat.holds(me, now, &self.facts, held, flags, roles) {
+        let floor = (self.floor_stamp == self.facts.floor).then_some(&self.floor);
+        if seat.holds(me, now, &self.facts, held, flags, roles, floor) {
             seat.mind.clone()
         } else {
             None

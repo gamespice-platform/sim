@@ -58,5 +58,6 @@ extends RefCounted
 # 51: GSSimDropClock.nearest, GSSimDropClock.count, GSSimDropRays.bounds.
 # 52: GSSimToySwings, GSSimToyPush.tend, rests, set_rests, rested_at.
 # 53: GSSimAirPose; GSSimFigureMind.API 2 (flags bits 17 and 18, the clips of a body off the floor).
-const LEVEL := 53
+# 54: GSSimBotSeats.floor_due.
+const LEVEL := 54
 const OLDEST := 1

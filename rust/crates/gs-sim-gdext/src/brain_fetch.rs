@@ -10,13 +10,42 @@ use gs_sim_brain::pickup::{Fetch, Floor, MINE_STRIDE, Plan, Rules, STRIDE};
 /// How many values [`GSSimBotMind::fetch_load`]'s marks hold.
 const MARKS: usize = 4;
 
+/// The weapons lying about, `GSBotWorld.drop_table`'s columns.
+#[derive(Default)]
+pub(crate) struct DropRows {
+    ids: Vec<i64>,
+    at: Vec<Vec3>,
+    rows: Vec<f64>,
+}
+
+impl DropRows {
+    /// Takes the columns; false, and empty, when they do not match.
+    pub(crate) fn load(&mut self, ids: &[i64], at: &[Vector3], rows: &[f64]) -> bool {
+        self.ids.clear();
+        self.at.clear();
+        self.rows.clear();
+        if at.len() != ids.len() || rows.len() < ids.len() * STRIDE {
+            return false;
+        }
+        self.ids.extend_from_slice(ids);
+        self.at.extend(at.iter().map(|&p| v3(p)));
+        self.rows.extend_from_slice(rows);
+        true
+    }
+
+    /// Becomes `other`, in the memory it has.
+    pub(crate) fn copy(&mut self, other: &Self) {
+        self.ids.clone_from(&other.ids);
+        self.at.clone_from(&other.at);
+        self.rows.clone_from(&other.rows);
+    }
+}
+
 /// The errand, what it is judged by and the floor.
 pub(crate) struct Errand {
     pub(crate) plan: Plan,
     rules: Rules,
-    ids: Vec<i64>,
-    at: Vec<Vec3>,
-    rows: Vec<f64>,
+    pub(crate) floor: DropRows,
     asked: Callable,
     /// Whether this think looked over the floor.
     pub(crate) looked: bool,
@@ -27,9 +56,7 @@ impl Default for Errand {
         Self {
             plan: Plan::default(),
             rules: Rules::default(),
-            ids: Vec::new(),
-            at: Vec::new(),
-            rows: Vec::new(),
+            floor: DropRows::default(),
             asked: Callable::invalid(),
             looked: false,
         }
@@ -42,9 +69,9 @@ impl GSSimBotMind {
         let e = &mut self.errand;
         e.looked = true;
         let floor = Floor {
-            ids: &e.ids,
-            at: &e.at,
-            rows: &e.rows,
+            ids: &e.floor.ids,
+            at: &e.floor.at,
+            rows: &e.floor.rows,
         };
         let asked = &e.asked;
         let ask = || {
@@ -107,17 +134,9 @@ impl GSSimBotMind {
         rows: PackedFloat64Array,
     ) -> bool {
         crate::calls::hit("GSSimBotMind.floor_load");
-        let e = &mut self.errand;
-        e.ids.clear();
-        e.at.clear();
-        e.rows.clear();
-        if at.len() != ids.len() || rows.len() < ids.len() * STRIDE {
-            return false;
-        }
-        e.ids.extend_from_slice(ids.as_slice());
-        e.at.extend(at.as_slice().iter().map(|&p| v3(p)));
-        e.rows.extend_from_slice(rows.as_slice());
-        true
+        self.errand
+            .floor
+            .load(ids.as_slice(), at.as_slice(), rows.as_slice())
     }
 
     /// Takes the errand over from the script: the weapon's id (-1 none), when it was noticed,
