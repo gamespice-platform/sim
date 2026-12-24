@@ -32,5 +32,6 @@ extends RefCounted
 # 26: GSSimWorld.set_guest, remove_guest, pose_guests and stale_targets.
 # 27: GSSimSpawnSight; GSSimRosterReads.living.
 # 28: GSSimRosterReads.bodies.
-const LEVEL := 28
+# 29: GSSimKillViewBatch.watch, settle, take and took.
+const LEVEL := 29
 const OLDEST := 1

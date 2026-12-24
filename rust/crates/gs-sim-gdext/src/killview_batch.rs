@@ -6,7 +6,9 @@
 //! `GSKillViewRing.record` stores from the script's eye and aux floats.
 
 use crate::killview::{AUX, GSSimKillViewTrack, row_head};
+use crate::killview_roster::Watched;
 use crate::player_state::GSSimPlayerState;
+use crate::roster_tick::is;
 use godot::prelude::*;
 use gs_sim_hold::euler_yxz;
 use gs_sim_math::Vec3;
@@ -29,12 +31,14 @@ const SPEED: usize = 11;
 const GROUNDED: f32 = 1.0;
 const CROUCHED: f32 = 2.0;
 
-struct Eye {
+pub(crate) struct Eye {
     track: Gd<GSSimKillViewTrack>,
     slot: usize,
     aux: [f32; AUX],
     /// fov, stand height, crouch height, radius; `None` until written.
     body: Option<[f64; 4]>,
+    /// The objects [method GSSimKillViewBatch.take] reads him from.
+    pub(crate) watched: Option<Watched>,
 }
 
 /// One server's players; [method setup] names the state table and the ground mode first.
@@ -44,6 +48,8 @@ pub struct GSSimKillViewBatch {
     state: Option<Gd<GSSimPlayerState>>,
     ground: i64,
     eyes: Vec<Option<Eye>>,
+    /// What the last [method take] stored, and of those the ones along a told view.
+    pub(crate) took: Vector2i,
 }
 
 #[godot_api]
@@ -73,6 +79,7 @@ impl GSSimKillViewBatch {
             slot,
             aux: [0.0; AUX],
             body: None,
+            watched: None,
         });
         let at = match self.eyes.iter().position(Option::is_none) {
             Some(free) => {
@@ -91,17 +98,7 @@ impl GSSimKillViewBatch {
     #[func]
     fn due(&self, turns: i64, turn: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimKillViewBatch.due");
-        let Some(state) = self.state.as_ref() else {
-            return PackedInt64Array::new();
-        };
-        let table = state.bind();
-        let states = table.states();
-        let ids = states.roster().iter().filter_map(|&slot| {
-            let id = states.id(slot)?;
-            let up = states.cols(slot)?[ALIVE] != 0.0;
-            (up && (turns <= 1 || id.rem_euclid(turns) == turn)).then_some(id)
-        });
-        ids.collect()
+        self.living(turns, turn).iter().map(|&(id, _)| id).collect()
     }
 
     /// Forgets [param handle]; it may be handed out again.
@@ -159,15 +156,47 @@ impl GSSimKillViewBatch {
         let rows = rows.as_slice().as_chunks::<ROW_TOLD>().0;
         let told = rows.iter().map(|row| (row[0] as i64, row[1]));
         self.store(time, cursor, told, |_, state, slot, cols| {
-            Some([*cols.get(YAW)?, state.views.pitch(slot, tick)?])
+            told_view(state, slot, tick, cols)
         })
     }
 }
 
 impl GSSimKillViewBatch {
+    pub(crate) fn eye_mut(&mut self, handle: i64) -> Option<&mut Eye> {
+        at_mut(&mut self.eyes, handle)?.as_mut()
+    }
+
+    pub(crate) fn table_id(&self) -> Option<InstanceId> {
+        self.state.as_ref().map(|s| s.instance_id())
+    }
+
+    /// The handle and objects of the player in state table row `slot` recorded into `track`.
+    pub(crate) fn watched_at(&self, slot: usize, track: &Variant) -> Option<(i64, &Watched)> {
+        self.eyes.iter().enumerate().find_map(|(handle, eye)| {
+            let eye = eye.as_ref()?;
+            let his = eye.slot == slot && is(track, eye.track.instance_id());
+            his.then_some((handle as i64, eye.watched.as_ref()?))
+        })
+    }
+
+    /// The id and row of the living players whose turn it is, in roster order ([method due]).
+    pub(crate) fn living(&self, turns: i64, turn: i64) -> Vec<(i64, usize)> {
+        let Some(state) = self.state.as_ref() else {
+            return Vec::new();
+        };
+        let table = state.bind();
+        let states = table.states();
+        let rows = states.roster().iter().filter_map(|&slot| {
+            let id = states.id(slot)?;
+            let up = states.cols(slot)?[ALIVE] != 0.0;
+            (up && (turns <= 1 || id.rem_euclid(turns) == turn)).then_some((id, slot))
+        });
+        rows.collect()
+    }
+
     /// One sample per (handle, cone) of `rows`, seen along `view(row number, state, slot, motor row)`'s yaw and pitch.
     /// The row numbers it could not take.
-    fn store(
+    pub(crate) fn store(
         &mut self,
         time: f64,
         cursor: Vector2,
@@ -214,6 +243,16 @@ impl GSSimKillViewBatch {
         }
         left
     }
+}
+
+/// The motor row's yaw and the pitch told for `tick`.
+pub(crate) fn told_view(
+    state: &GSSimPlayerState,
+    slot: usize,
+    tick: i64,
+    cols: &[f64],
+) -> Option<[f64; 2]> {
+    Some([*cols.get(YAW)?, state.views.pitch(slot, tick)?])
 }
 
 fn at_mut(eyes: &mut [Option<Eye>], handle: i64) -> Option<&mut Option<Eye>> {

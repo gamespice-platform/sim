@@ -171,6 +171,15 @@ mod killview;
     feature = "weapon"
 ))]
 mod killview_batch;
+#[cfg(all(
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+mod killview_roster;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod living;
 #[cfg(feature = "pvs")]
