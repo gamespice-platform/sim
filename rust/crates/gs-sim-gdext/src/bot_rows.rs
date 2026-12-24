@@ -32,7 +32,7 @@ mod body {
 }
 
 /// The first value of an answer whose think the script has no part in.
-const PLAIN: f64 = 3.0;
+pub(crate) const PLAIN: f64 = 3.0;
 /// The scan flag for "sight answers are shared between a pair of bodies", set per tick.
 const PAIR_SIGHT: i64 = 4;
 /// The tricks counted in `think_act`'s counts, four bits each from bit 8.
@@ -107,6 +107,8 @@ pub(crate) struct Resident {
     before: Memory,
     answer: [f64; ANSWER],
     plain: bool,
+    /// Plain thinks the script was not told of yet (`GSSimBotMind::row_told`).
+    untold: i64,
     owed: Owed,
 }
 
@@ -128,6 +130,7 @@ impl Default for Resident {
             before: Memory::default(),
             answer: [0.0; ANSWER],
             plain: false,
+            untold: 0,
             owed: Owed::default(),
         }
     }
@@ -297,7 +300,7 @@ fn put(r: &mut [f64], at: usize, v: Vector3) {
 }
 
 /// What one tick's thinks share.
-struct Tick<'a> {
+pub(crate) struct Tick<'a> {
     now: f64,
     stamp: i64,
     scan_every: i64,
@@ -307,6 +310,104 @@ struct Tick<'a> {
     floats: &'a [f64],
     flags: &'a [i32],
     velocities: &'a [Vector3],
+    threads: usize,
+}
+
+impl<'a> Tick<'a> {
+    /// From `think_rows`' arrays; `None` where a column does not fit `held`.
+    pub(crate) fn of(
+        held: &Packed,
+        tick: &[f64],
+        sounds: &'a [f64],
+        floats: &'a [f64],
+        flags: &'a [i32],
+        velocities: &'a [Vector3],
+    ) -> Option<Self> {
+        let len = held.table.len();
+        let whole = held.eyes.len() == len
+            && held.positions.len() == len
+            && velocities.len() == len
+            && flags.len() == len
+            && floats.len() == len * FLOATS;
+        let (true, &[now, stamp, scan_every, pair, newest, threads]) = (whole, tick) else {
+            return None;
+        };
+        Some(Self {
+            now,
+            stamp: stamp as i64,
+            scan_every: scan_every as i64,
+            pair_sight: pair != 0.0,
+            newest: newest as i64,
+            sounds,
+            floats,
+            flags,
+            velocities,
+            threads: threads.max(0.0) as usize,
+        })
+    }
+}
+
+/// One think of every mind in `minds` with a loaded row, `ANSWER` values each; `body` and
+/// `magazines` give a mind's contact and rounds. All 0 for one that did not think.
+pub(crate) fn think_minds(
+    held: &Arc<Packed>,
+    minds: Vec<Option<Gd<GSSimBotMind>>>,
+    body: &dyn Fn(usize) -> Variant,
+    magazines: &[f64],
+    tick: &Tick,
+    los: &Callable,
+    shot_speed: &Callable,
+) -> Vec<f64> {
+    let n = minds.len();
+    let mut out = vec![0.0f64; n * ANSWER];
+    let mut rows = vec![0.0f64; n * ROW];
+    let mut thinkers = Vec::with_capacity(n);
+    let mut scans = Vec::with_capacity(n);
+    for (i, mind) in minds.into_iter().enumerate() {
+        let Some(mut mind) = mind else {
+            continue;
+        };
+        {
+            let mut m = mind.bind_mut();
+            let m = &mut *m;
+            m.resident.plain = false;
+            if !m.resident.loaded || !m.resident.renew(&m.memory, held, tick, magazines[i]) {
+                continue;
+            }
+            m.held = Some(Arc::clone(held));
+            rows[i * ROW..(i + 1) * ROW].copy_from_slice(&m.resident.row);
+        }
+        let row = &rows[i * ROW..(i + 1) * ROW];
+        if row[31] as i64 & opt::BLIND == 0 && row[13] as i64 & SKIP_SCAN == 0 {
+            scans.push((mind.clone(), i));
+        }
+        thinkers.push((mind, i));
+    }
+    let picks = perceive_rows(scans, &rows, ROW, n, los, tick.threads);
+    for (mut mind, i) in thinkers {
+        let answer = &mut out[i * ANSWER..(i + 1) * ANSWER];
+        let pick = &picks[i * 2..i * 2 + 2];
+        // -2: not scanned (blind or skipping), which `sense_core` knows by itself.
+        let pick = if pick[0] == -2 { &[][..] } else { pick };
+        let speed = || {
+            let told = shot_speed.call(&[body(i)]);
+            told.try_to_relaxed::<f64>().unwrap_or(0.0)
+        };
+        let mut mind = mind.bind_mut();
+        let flags = think(
+            &mut mind,
+            held,
+            &rows[i * ROW..(i + 1) * ROW],
+            tick.velocities,
+            los,
+            pick,
+            (tick.sounds, tick.newest),
+            &speed,
+            answer,
+        );
+        mind.row_answered(answer, held, tick.velocities, flags);
+    }
+    out
 }
 
 /// Stateless: one per caller is enough.
@@ -346,81 +447,29 @@ impl GSSimBotRows {
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotRows.think_rows");
         let n = minds.len();
-        let mut out = vec![0.0f64; n * ANSWER];
         let held = senses.bind().share();
-        let len = held.table.len();
-        let whole = held.eyes.len() == len
-            && held.positions.len() == len
-            && velocities.len() == len
-            && flags.len() == len
-            && floats.len() == len * FLOATS;
-        if !whole || bodies.len() != n || magazines.len() != n || tick.len() != 6 {
-            return PackedFloat64Array::from(out.as_slice());
-        }
-        let t = tick.as_slice();
-        let tick = Tick {
-            now: t[0],
-            stamp: t[1] as i64,
-            scan_every: t[2] as i64,
-            pair_sight: t[3] != 0.0,
-            newest: t[4] as i64,
-            sounds: sounds.as_slice(),
-            floats: floats.as_slice(),
-            flags: flags.as_slice(),
-            velocities: velocities.as_slice(),
+        let columns = Tick::of(
+            &held,
+            tick.as_slice(),
+            sounds.as_slice(),
+            floats.as_slice(),
+            flags.as_slice(),
+            velocities.as_slice(),
+        );
+        let (Some(tick), true) = (columns, bodies.len() == n && magazines.len() == n) else {
+            return PackedFloat64Array::from(vec![0.0f64; n * ANSWER]);
         };
-        let mut rows = vec![0.0f64; n * ROW];
-        let mut thinkers = Vec::with_capacity(n);
-        let mut scans = Vec::with_capacity(n);
-        for i in 0..n {
-            let Ok(mut mind) = minds.at(i).try_to::<Gd<GSSimBotMind>>() else {
-                continue;
-            };
-            {
-                let mut m = mind.bind_mut();
-                let m = &mut *m;
-                m.resident.plain = false;
-                if !m.resident.loaded
-                    || !m
-                        .resident
-                        .renew(&m.memory, &held, &tick, magazines.as_slice()[i])
-                {
-                    continue;
-                }
-                m.held = Some(Arc::clone(&held));
-                rows[i * ROW..(i + 1) * ROW].copy_from_slice(&m.resident.row);
-            }
-            let row = &rows[i * ROW..(i + 1) * ROW];
-            if row[31] as i64 & opt::BLIND == 0 && row[13] as i64 & SKIP_SCAN == 0 {
-                scans.push((mind.clone(), i));
-            }
-            thinkers.push((mind, i));
-        }
-        let picks = perceive_rows(scans, &rows, ROW, n, &los, t[5].max(0.0) as usize);
-        for (mut mind, i) in thinkers {
-            let answer = &mut out[i * ANSWER..(i + 1) * ANSWER];
-            let pick = &picks[i * 2..i * 2 + 2];
-            // -2: not scanned (blind or skipping), which `sense_core` knows by itself.
-            let pick = if pick[0] == -2 { &[][..] } else { pick };
-            let speed = || {
-                let told = shot_speed.call(&[bodies.at(i)]);
-                told.try_to_relaxed::<f64>().unwrap_or(0.0)
-            };
-            let mut mind = mind.bind_mut();
-            let flags = think(
-                &mut mind,
-                &held,
-                &rows[i * ROW..(i + 1) * ROW],
-                tick.velocities,
-                &los,
-                pick,
-                (tick.sounds, tick.newest),
-                &speed,
-                answer,
-            );
-            mind.row_answered(answer, &held, tick.velocities, flags);
-        }
-        PackedFloat64Array::from(out.as_slice())
+        let minds = minds.iter_shared().map(|m| m.try_to().ok()).collect();
+        let body = |i: usize| bodies.at(i);
+        PackedFloat64Array::from(think_minds(
+            &held,
+            minds,
+            &body,
+            magazines.as_slice(),
+            &tick,
+            &los,
+            &shot_speed,
+        ))
     }
 }
 
@@ -442,6 +491,7 @@ impl GSSimBotMind {
         }
         answer[0] = PLAIN;
         kept.plain = true;
+        kept.untold += 1;
         kept.enter(held, velocities, flags);
         let a = &answer[1 + SENSED..];
         let events = a[12] as i64;
@@ -498,9 +548,18 @@ impl GSSimBotMind {
         kept.held_errand = holds != 0.0;
         kept.anchor = anchor;
         kept.leash = leash;
+        kept.untold = 0;
         kept.standoff = Standoff::resumed(v3(spot), since, last);
         kept.owed = Owed::default();
         true
+    }
+
+    /// How many plain thinks there were since the last call: the script asks before it reads or
+    /// writes its mirrors, as `GSSimBotSeats` does not tell it of them.
+    #[func]
+    fn row_told(&mut self) -> i64 {
+        crate::calls::hit("GSSimBotMind.row_told");
+        std::mem::take(&mut self.resident.untold)
     }
 
     /// What the plain thinks since the last call (or `row_load`) did that the script's fields do
