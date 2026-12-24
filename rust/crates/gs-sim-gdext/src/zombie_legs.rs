@@ -2,7 +2,8 @@
 //!
 //! The twin of game-zombie-zone's `zz_zombie_view_legs.gd` with `zz_zombie_view_feet.gd`: the feet
 //! held where they landed, the pelvis lowered to its legs, soles off the floor, the shamble's leg
-//! turn cap, a crawler's hands. The kernel is `gs_sim_zombie::legs`. The script measures a body once
+//! turn cap, a crawler's hands. Before the feet, what the gait does over the clip
+//! (`gs_sim_zombie::shamble`). The kernel is `gs_sim_zombie::legs`. The script measures a body once
 //! ([method bind]) and says each frame how it moves; which clip plays stays the script's. Drawing
 //! only.
 
@@ -10,6 +11,7 @@ use godot::classes::{Engine, Skeleton3D};
 use godot::prelude::*;
 use gs_sim_math::{Quat, Xform};
 use gs_sim_zombie::legs::{Leg, Look, Pelvis, Stride, ZombieLegs};
+use gs_sim_zombie::shamble::{Bones, Frame, Gait, Numbers, Rests};
 
 use crate::figure::{Skel, parents_of, quats, v3, xf};
 
@@ -17,6 +19,8 @@ use crate::figure::{Skel, parents_of, quats, v3, xf};
 #[class(base = RefCounted, init)]
 pub struct GSSimZombieLegs {
     kernel: ZombieLegs,
+    /// What the gait does over the clip, once told.
+    gait: Option<Gait>,
     /// The skeleton the parents are for.
     armed: i64,
     parents: Vec<i32>,
@@ -230,6 +234,113 @@ impl GSSimZombieLegs {
             );
             self.kernel.seat(&mut pose, hips);
         }
+    }
+
+    /// What the gait turns. [param bones]: abdomen, torso and head to pitch, then torso, hips and
+    /// head of the body's own, then left and right of the upper leg, lower leg, foot, upper arm and
+    /// lower arm (-1 for none). [param rests]: the rest rotations of both upper legs, both lower
+    /// legs and the hips. [param numbers]: stoop, head, arms, hang, trail, sway, hip, lurch, tuck.
+    #[func]
+    fn bind_gait(
+        &mut self,
+        bones: PackedInt32Array,
+        rests: PackedFloat32Array,
+        numbers: PackedFloat64Array,
+    ) {
+        crate::calls::hit("GSSimZombieLegs.bind_gait");
+        let rests = quats(&rests);
+        self.gait = match (bones.as_slice(), rests.as_slice(), numbers.as_slice()) {
+            (
+                &[
+                    abdomen,
+                    chest,
+                    face,
+                    torso,
+                    hips,
+                    head,
+                    ul,
+                    ur,
+                    ll,
+                    lr,
+                    fl,
+                    fr,
+                    al,
+                    ar,
+                    el,
+                    er,
+                ],
+                &[tl, tr, sl, sr, seat],
+                &[stoop, nod, arms, hang, trail, sway, hip, lurch, tuck],
+            ) => Some(Gait {
+                bones: Bones {
+                    spine: [abdomen, chest, face],
+                    torso,
+                    hips,
+                    head,
+                    upper_leg: [ul, ur],
+                    lower_leg: [ll, lr],
+                    foot: [fl, fr],
+                    upper_arm: [al, ar],
+                    lower_arm: [el, er],
+                },
+                rests: Rests {
+                    upper_leg: [tl, tr],
+                    lower_leg: [sl, sr],
+                    hips: seat,
+                },
+                numbers: Numbers {
+                    stoop,
+                    head: nod,
+                    arms,
+                    hang,
+                    trail,
+                    sway,
+                    hip,
+                    lurch,
+                    tuck,
+                },
+            }),
+            _ => {
+                godot_error!("GSSimZombieLegs.bind_gait: 16 bones, 5 rests and 9 numbers");
+                None
+            }
+        };
+    }
+
+    /// The shamble, the run's lean ([param lean], 0 when it does not run) and the tucked arms over
+    /// the clip's pose.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn gait(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        shamble: f64,
+        phase: f64,
+        stride: f64,
+        variant: i64,
+        lean: f64,
+        tucked: bool,
+    ) {
+        crate::calls::hit("GSSimZombieLegs.gait");
+        let (Some(mut skeleton), Some(gait)) = (skeleton, self.gait) else {
+            return;
+        };
+        self.know(&skeleton);
+        let mut pose = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        let frame = Frame {
+            shamble,
+            phase,
+            stride,
+            variant,
+            lean,
+            tucked,
+        };
+        gait.apply(&mut pose, &frame);
     }
 
     fn know(&mut self, skeleton: &Gd<Skeleton3D>) {

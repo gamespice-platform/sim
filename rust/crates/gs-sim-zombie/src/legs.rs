@@ -351,13 +351,7 @@ fn turn_foot<P: Pose>(p: &mut P, leg: &Leg, twist: f32, roll: f32, weight: f64) 
 }
 
 /// `_swing_clear`: `pivot_bone` turned so the lowest of `joints` comes up to `clear` over the floor.
-fn swing_clear<P: Pose>(
-    p: &mut P,
-    to_self: &Xform,
-    pivot_bone: i32,
-    joints: &[i32],
-    clear: f64,
-) {
+fn swing_clear<P: Pose>(p: &mut P, to_self: &Xform, pivot_bone: i32, joints: &[i32], clear: f64) {
     let to_skeleton = to_self.affine_inverse();
     for _ in 0..2 {
         let at_pivot = to_self.xform(global_pose(p, pivot_bone).origin);
@@ -381,7 +375,9 @@ fn swing_clear<P: Pose>(
         if f64::from(flat.length_squared()) < 0.0001 {
             flat = -KNEE;
         }
-        let out = flat.normalized().scale((reach * reach - drop * drop).sqrt());
+        let out = flat
+            .normalized()
+            .scale((reach * reach - drop * drop).sqrt());
         let target = at_pivot + out + (-UP).scale(drop);
         let pivot = to_skeleton.xform(at_pivot);
         let swing = quat_arc(
@@ -704,6 +700,8 @@ mod tests {
     }
 
     const HIPS: Vec3 = Vec3::new(0.0, 0.9, 0.0);
+    /// Hips low enough for a leg to reach its foot flat; from `HIPS` it only reaches one rolled on its toe or heel.
+    const BENT: Vec3 = Vec3::new(0.0, 0.84, 0.0);
 
     /// Root, hips, then thigh, shin and a foot hung from the root for each side.
     fn body() -> (Bones, ZombieLegs) {
@@ -749,8 +747,8 @@ mod tests {
             },
             velocity: KNEE,
             pelvis: Pelvis {
-                base: HIPS,
-                mean: HIPS,
+                base: BENT,
+                mean: BENT,
             },
             phase,
             speed: 1.0,

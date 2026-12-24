@@ -13,6 +13,7 @@ pub mod kind;
 pub mod legs;
 pub mod open_move;
 pub mod pace;
+pub mod shamble;
 pub mod steer;
 pub mod think;
 pub mod walk;
