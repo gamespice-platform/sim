@@ -124,7 +124,7 @@ impl GSSimMotorBatch {
     /// `None` unless the row ran in this loop.
     pub(crate) fn slot_tick(&self, slot: i64) -> Option<(&[f64], &[f64], &[f64])> {
         let t = &self.slots.get(usize::try_from(slot).ok()?)?.data.tick;
-        (t.before_at == self.tick && t.after_at == self.tick).then_some((
+        (t.before_at == self.tick && t.after_at == self.tick && !t.before.is_empty()).then_some((
             &t.before[..],
             &t.new[..],
             &t.out[..],
@@ -759,10 +759,11 @@ impl GSSimMotorBatch {
 }
 
 /// Keeps `r`'s columns as its before in loop `tick` unless it has one there already: the first
-/// write or run of the loop finds them as the loop began.
+/// write or run of the loop finds them as the loop began. A row never written has none yet: a
+/// player added in the loop gets the columns its first run finds.
 fn keep_before(r: &mut Row<SlotData>, tick: u64) {
     let t = &mut r.data.tick;
-    if t.before_at != tick {
+    if t.before_at != tick && !r.cols.is_empty() {
         t.before.clear();
         t.before.extend_from_slice(&r.cols);
         t.before_at = tick;
