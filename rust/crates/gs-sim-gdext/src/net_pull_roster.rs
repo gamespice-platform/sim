@@ -5,6 +5,7 @@
 use crate::net_pull_batch::{
     GSSimFpsNetPullBatch, REST_STRIDE, WEAPON_WRITE, read_held, write_changed,
 };
+use crate::net_pull_exact::{ExactNames, FLOATS, own_copy};
 use crate::player_state::GSSimPlayerState;
 use crate::roster_tick::{field, is, put};
 use godot::builtin::AnyArray;
@@ -107,6 +108,10 @@ pub struct GSSimNetPullRoster {
     fitted: Callable,
     plain: HashMap<InstanceId, bool>,
     kept: HashMap<InstanceId, Kept>,
+    #[init(val = ExactNames::new())]
+    exact: ExactNames,
+    /// Whether the owned nets' copies and masks are written here ([`Self::own_copies`]).
+    copies: bool,
     owners: PackedInt32Array,
     pulled: i64,
     views: i64,
@@ -129,6 +134,15 @@ impl GSSimNetPullRoster {
     fn code_fittings(&mut self, fitted: Callable) {
         crate::calls::hit("GSSimNetPullRoster.code_fittings");
         self.fitted = fitted;
+    }
+
+    /// Has [method pull] fill the exact copy and carry mask of the nets a peer plays too, for a copy of [param floats]
+    /// values. False, leaving them to the caller, for a layout this library does not write.
+    #[func]
+    fn own_copies(&mut self, floats: i64) -> bool {
+        crate::calls::hit("GSSimNetPullRoster.own_copies");
+        self.copies = floats == FLOATS as i64;
+        self.copies
     }
 
     /// Lets go of every net's row.
@@ -189,14 +203,15 @@ impl GSSimNetPullRoster {
             }
             self.pulled += 1;
             self.views += i64::from(pull.aim.is_none());
-            if pull.owned {
+            if pull.owned && !(self.copies && own_copy(&self.exact, &mut net, pull.slot, &table)) {
                 self.owners.push(i as i32);
             }
         }
         left
     }
 
-    /// The indexes of the last [method pull] that a peer plays: their exact copy and carry mask are the caller's.
+    /// The indexes of the last [method pull] that a peer plays and whose exact copy and carry mask are the
+    /// caller's: all of them without [method own_copies].
     #[func]
     fn owners(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimNetPullRoster.owners");

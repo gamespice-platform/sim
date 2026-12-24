@@ -52,5 +52,6 @@ extends RefCounted
 # 45: GSSimShotTrace.
 # 46: GSSimFlagView, GSSimTagJudge, GSSimKillLens.
 # 47: GSSimNetCore.submit_ledger, finish_ledger, export_ledger.
-const LEVEL := 47
+# 48: GSSimNetPullRoster.own_copies.
+const LEVEL := 48
 const OLDEST := 1

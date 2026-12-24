@@ -235,6 +235,13 @@ mod net_pull_batch;
     feature = "players",
     feature = "events"
 ))]
+mod net_pull_exact;
+#[cfg(all(
+    feature = "net_pull_batch",
+    feature = "motor",
+    feature = "players",
+    feature = "events"
+))]
 mod net_pull_roster;
 #[cfg(all(
     feature = "net_pull_batch",

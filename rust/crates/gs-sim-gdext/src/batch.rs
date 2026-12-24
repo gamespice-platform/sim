@@ -108,6 +108,26 @@ impl GSSimMotorBatch {
         self.by_key.get(key).copied().unwrap_or(-1)
     }
 
+    /// [`Self::slot_push`], for another kernel's write that leaves the script's state the same.
+    pub(crate) fn rewrite(&mut self, slot: i64, cols: &[f64]) -> bool {
+        let tick = self.tick;
+        if cols.len() != crouch::COLS_LEN {
+            return false;
+        }
+        let Some(r) = usize::try_from(slot)
+            .ok()
+            .and_then(|s| self.slots.get_mut(s))
+        else {
+            return false;
+        };
+        // A write in the loop changes the columns after the player's tick started: those stay its before.
+        keep_before(r, tick);
+        r.data.tick.stale = false;
+        r.cols.clear();
+        r.cols.extend_from_slice(cols);
+        true
+    }
+
     /// Row `key` no longer has motor slot `slot` (it keeps a later one).
     fn unkey(&mut self, key: i64, slot: i64) {
         if let Some(s) = usize::try_from(key)
@@ -313,22 +333,7 @@ impl GSSimMotorBatch {
     #[func]
     fn slot_push(&mut self, slot: i64, cols: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_push");
-        let tick = self.tick;
-        if cols.len() != crouch::COLS_LEN {
-            return false;
-        }
-        let Some(r) = usize::try_from(slot)
-            .ok()
-            .and_then(|s| self.slots.get_mut(s))
-        else {
-            return false;
-        };
-        // A write in the loop changes the columns after the player's tick started: those stay its before.
-        keep_before(r, tick);
-        r.data.tick.stale = false;
-        r.cols.clear();
-        r.cols.extend_from_slice(cols.as_slice());
-        true
+        self.rewrite(slot, cols.as_slice())
     }
 
     /// Says that the script's state changed since its columns were last written or answered (gs-player-controller 72);
