@@ -43,5 +43,6 @@ extends RefCounted
 # 37: GSSimSpawnWatch.
 # 38: GSSimPosedBox.body_slide, pulled_cut, cut_depth.
 #   GSSimFigureSteps.limits_body, lower_told.
-const LEVEL := 38
+# 39: GSSimRosterTurn.run.
+const LEVEL := 39
 const OLDEST := 1

@@ -3,8 +3,9 @@
 //! settled, quiet, near a volume, fallen out or not answered by the post-head pass goes back to them untouched.
 
 use crate::hulls::GSSimHullWorld;
-use crate::roster_tick::{field, is, put};
-use godot::builtin::AnyArray;
+use crate::roster_tick::{GSSimRosterTick, field, is, put};
+use crate::roster_tick_end::Ended;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use std::collections::HashMap;
 
@@ -22,6 +23,20 @@ const STIRRED: i64 = 2;
 const UNPROTECTED: i64 = 4;
 /// Floats per row of the post-head pass.
 const HEAD: usize = 6;
+/// The motor batch's word for a row whose move gs-sim's hull world was told of (`GSFpsMotorBatch.told`).
+const TOLD: i64 = 3;
+/// A roster row left out this tick (`GSFpsControllerBatch.ABSENT`).
+const ABSENT: i64 = -1;
+/// What `run` answers, by place.
+const NEXT: usize = 0;
+const WAITS: usize = 1;
+const ENDED: usize = 2;
+const PLACED: usize = 3;
+const MOVED: usize = 4;
+const TURNS: usize = 5;
+const STIRS: usize = 6;
+const LET_GO: usize = 7;
+const SPENT: usize = 8;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -45,6 +60,8 @@ names! {
     // A state, a command and a volume list.
     state, position, sprinting, slot, buttons, yaw, pitch, volumes,
     set_authoritative_origin, erase,
+    // A run's controllers and motor batch.
+    ctl_usec, _external_velocity, _meta, _meta_len, runs, retakes,
 }
 
 /// What a player holds from tick to tick, kept while its objects stay the same.
@@ -172,13 +189,112 @@ impl GSSimRosterTurn {
         crate::calls::hit("GSSimRosterTurn.take");
         self.enrol(id, player);
         let turn = match self.players.get(&id) {
-            Some(r) if r.plain => read(&self.k, r, &pair, &self.now),
+            Some(r) if r.plain => due(&self.k, r, &pair, self.now.tick)
+                .and_then(|()| read(&self.k, r, &pair, &self.now)),
             _ => None,
         };
         match turn {
             Some(turn) => self.turn(id, turn, told),
             None => 0,
         }
+    }
+
+    /// Ends the controllers and takes the turns of the moving and fighting players from row [param from] on, one player
+    /// after the other, until a row is the script's: marked in [param spans], without a motor tick, or not one [method take]
+    /// or [method GSSimRosterTick.finish_rows] would take. [param roster]: the controller batch, whose rows [param ticks]
+    /// holds; [param batch]: its motor batch; [param players] by the id in [param ids], [param pairs] their commands.
+    /// Answers [the row it stopped at, 1 when that row's controller has ended and only its turn is left (2: and the hull
+    /// world was told), controllers ended, nodes placed, nodes moved, turns taken, of those that may have moved someone,
+    /// of those that let protection go, the turns' `ctl_usec`]. A first row not taken has nothing written.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn run(
+        &mut self,
+        mut ticks: Gd<GSSimRosterTick>,
+        roster: Gd<Object>,
+        mut batch: Gd<Object>,
+        mut events: Gd<Object>,
+        from: i64,
+        spans: PackedByteArray,
+        players: AnyDictionary,
+        ids: AnyArray,
+        pairs: AnyArray,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRosterTurn.run");
+        let mut said = [0i64; SPENT + 1];
+        said[NEXT] = from;
+        let ends = ticks.bind().ends(&roster, &batch);
+        let meta: Option<PackedInt64Array> = field(&batch, &self.k._meta);
+        let width: Option<i64> = field(&batch, &self.k._meta_len);
+        let (Some(ends), Some(meta), Some(width)) = (ends, meta, width) else {
+            return PackedInt64Array::from(&said[..]);
+        };
+        // A turn runs script, which may take the motor's answers back: the run ends there.
+        let answers = |k: &Names, b: &Gd<Object>| (b.get(&k.runs), b.get(&k.retakes));
+        let before = answers(&self.k, &batch);
+        ticks.bind_mut().tuns.clear();
+        let tick = self.now.tick;
+        let to = ends.len().min(ids.len()).min(pairs.len());
+        let mut ended = Ended::default();
+        let mut last = -1i64;
+        let mut i = usize::try_from(from).unwrap_or(to);
+        while i < to {
+            let row = ends.row(i);
+            if row == ABSENT {
+                i += 1;
+                continue;
+            }
+            if row < 0 || spans.as_slice().get(i).is_some_and(|&s| s != 0) {
+                break;
+            }
+            let key = ids.at(i);
+            let (Ok(id), Some(Ok(player)), Ok(pair)) = (
+                key.try_to::<i64>(),
+                players.get(&key).map(|p| p.try_to::<Gd<Object>>()),
+                pairs.at(i).try_to::<AnyArray>(),
+            ) else {
+                break;
+            };
+            self.enrol(id, player);
+            let k = &self.k;
+            let Some(r) = self.players.get(&id).filter(|r| r.plain) else {
+                break;
+            };
+            if field(&r.controller, &k._external_velocity) != Some(Vector3::ZERO)
+                || due(k, r, &pair, tick).is_none()
+                || !ticks.bind_mut().end_row(i, &ends, tick, &mut ended)
+            {
+                break;
+            }
+            // The turn reads the node: a muzzle is asked of it.
+            ended.place();
+            last = row;
+            let told = meta.as_slice().get(row as usize * width as usize) == Some(&TOLD);
+            let Some(turn) = read(k, r, &pair, &self.now) else {
+                said[WAITS] = 1 + i64::from(told);
+                break;
+            };
+            said[SPENT] += field::<i64>(&r.player, &k.ctl_usec).unwrap_or(0);
+            let took = self.turn(id, turn, told);
+            said[TURNS] += 1;
+            said[STIRS] += i64::from(took & STIRRED != 0);
+            said[LET_GO] += i64::from(took & UNPROTECTED != 0);
+            i += 1;
+            if answers(&self.k, &batch) != before {
+                last = -1;
+                break;
+            }
+        }
+        let ticks = ticks.bind();
+        if last >= 0 {
+            ticks.applied(&mut batch, &ends, last);
+        }
+        ticks.record(&mut events, &ended.told);
+        said[NEXT] = i as i64;
+        said[ENDED] = ended.told.len() as i64;
+        said[PLACED] = i64::from(ended.placed);
+        said[MOVED] = i64::from(ended.moved);
+        PackedInt64Array::from(&said[..])
     }
 
     /// The weapon turns ordered since the last call, as [rows of ten, ids, players, movement commands]; empty for none.
@@ -374,21 +490,23 @@ fn dry(k: &Names, player: &Gd<Object>, owner: &StringName) -> Option<bool> {
     Some(volumes.is_empty())
 }
 
-/// What player `r`'s turn reads; `None` when the script has to take it.
+/// Whether player `r` is one of the moving and fighting players of `tick`, before its feet are looked at.
+fn due(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Option<()> {
+    let p = &r.player;
+    let ours = field::<bool>(p, &k.rust_turn)?
+        && field::<i64>(p, &k._head_tick)? == tick
+        && field::<i64>(p, &k._volumes_clear_tick)? == tick
+        && field::<i64>(p, &k._settled_tick)? != tick
+        && field::<i64>(p, &k._quiet_tick)? != tick
+        && !field::<bool>(p, &k.flag_one_hand)?
+        && field::<bool>(&r.health, &k.alive)?
+        && pair.len() == 2;
+    ours.then_some(())
+}
+
+/// What the turn of player `r`, who is [`due`], reads; `None` when the script has to take it.
 fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Option<Turn> {
     let p = &r.player;
-    let tick = now.tick;
-    if !field::<bool>(p, &k.rust_turn)?
-        || field::<i64>(p, &k._head_tick)? != tick
-        || field::<i64>(p, &k._volumes_clear_tick)? != tick
-        || field::<i64>(p, &k._settled_tick)? == tick
-        || field::<i64>(p, &k._quiet_tick)? == tick
-        || field::<bool>(p, &k.flag_one_hand)?
-        || !field::<bool>(&r.health, &k.alive)?
-        || pair.len() != 2
-    {
-        return None;
-    }
     let out: PackedFloat64Array = field(p, &k._head_out)?;
     let b = usize::try_from(field::<i64>(p, &k._head_row)?).ok()? * HEAD;
     let head = out.as_slice().get(b..b + HEAD)?;

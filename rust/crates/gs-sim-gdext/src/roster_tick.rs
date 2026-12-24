@@ -160,7 +160,7 @@ pub struct GSSimRosterTick {
     pub(crate) ready: i64,
     plain: HashMap<InstanceId, bool>,
     pub(crate) rows: Vec<Option<Enrolled>>,
-    tuns: Vec<(InstanceId, Tun)>,
+    pub(crate) tuns: Vec<(InstanceId, Tun)>,
     surfaces: Vec<(InstanceId, Surface)>,
 }
 

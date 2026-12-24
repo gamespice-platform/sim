@@ -21,7 +21,123 @@ const OUT_BAD: i64 = 16;
 const OUT_COUNTED: i64 = 32;
 const OUT_EVENTS: i64 = 64;
 
+/// The columns the controller batch and its motor batch hold for a pass over answered rows.
+pub(crate) struct Ends {
+    controllers: AnyArray,
+    rows: PackedInt32Array,
+    plain: PackedByteArray,
+    deltas: PackedFloat64Array,
+    motors: AnyArray,
+    states: AnyArray,
+    cols_new: AnyArray,
+    stage: PackedByteArray,
+    sent_p: PackedVector3Array,
+    sent_v: PackedVector3Array,
+    out: PackedFloat64Array,
+    out_from: i64,
+    out_to: i64,
+}
+
+impl Ends {
+    pub(crate) fn len(&self) -> usize {
+        self.controllers.len().min(self.rows.len())
+    }
+
+    /// The motor row of roster row `i`; negative without one.
+    pub(crate) fn row(&self, i: usize) -> i64 {
+        i64::from(self.rows.as_slice()[i])
+    }
+}
+
+/// What a pass ended and has not told yet: event markers and the nodes to put in place.
+#[derive(Default)]
+pub(crate) struct Ended {
+    pub(crate) told: Vec<[f64; 4]>,
+    nodes: Vec<(Gd<Node3D>, Vector3)>,
+    pub(crate) placed: i32,
+    pub(crate) moved: i32,
+}
+
+impl Ended {
+    /// Puts the waiting nodes where their rows ended.
+    pub(crate) fn place(&mut self) {
+        for (mut node, p) in self.nodes.drain(..) {
+            self.placed += 1;
+            if node.get_global_position() != p {
+                node.set_global_position(p);
+                self.moved += 1;
+            }
+        }
+    }
+}
+
 impl GSSimRosterTick {
+    pub(crate) fn ends(&self, roster: &Gd<Object>, batch: &Gd<Object>) -> Option<Ends> {
+        let k = &self.k;
+        Some(Ends {
+            controllers: field(roster, &k.controllers)?,
+            rows: field(roster, &k.rows)?,
+            plain: field(roster, &k._plain)?,
+            deltas: field(roster, &k.deltas)?,
+            motors: field(batch, &k._motors)?,
+            states: field(batch, &k._states)?,
+            cols_new: field(batch, &k._cols_new)?,
+            stage: field(batch, &k._stage)?,
+            sent_p: field(batch, &k._sent_position)?,
+            sent_v: field(batch, &k._sent_velocity)?,
+            out: field(batch, &k._out)?,
+            out_from: field(batch, &k._out_from)?,
+            out_to: field(batch, &k._out_to)?,
+        })
+    }
+
+    /// Ends roster row `i`, which has a motor row; false with nothing written when the script has to.
+    pub(crate) fn end_row(&mut self, i: usize, e: &Ends, tick: i64, ended: &mut Ended) -> bool {
+        let row = e.row(i);
+        if i >= self.rows.len()
+            || row < e.out_from.max(0)
+            || row >= e.out_to
+            || e.plain.as_slice()[i] == 0
+        {
+            return false;
+        }
+        let r = row as usize;
+        if i64::from(e.stage.as_slice()[r]) != self.ready {
+            return false;
+        }
+        let at = (row - e.out_from) as usize * OUT;
+        let Some(answer) = e.out.as_slice().get(at..at + OUT) else {
+            return false;
+        };
+        let Ok(mut c) = e.controllers.at(i).try_to::<Gd<Object>>() else {
+            return false;
+        };
+        let held = self.rows[i].as_ref().is_some_and(|h| {
+            is(&e.motors.at(r), h.motor.instance_id()) && is(&e.states.at(r), h.state.instance_id())
+        });
+        if !held {
+            return false;
+        }
+        let event = self.end(
+            i,
+            &mut c,
+            answer,
+            &e.cols_new.at(r),
+            (e.sent_p.as_slice()[r], e.sent_v.as_slice()[r]),
+            tick,
+            e.deltas.as_slice()[i],
+            &mut ended.nodes,
+        );
+        ended.told.extend(event);
+        event.is_some()
+    }
+
+    /// Tells `batch` that motor row `row` is the last one ended with its answer.
+    pub(crate) fn applied(&self, batch: &mut Gd<Object>, e: &Ends, row: i64) {
+        put(batch, &self.k._applied_row, row);
+        put(batch, &self.k._applied_at, (row - e.out_from) * OUT as i64);
+    }
+
     pub(crate) fn finish(
         &mut self,
         roster: &Gd<Object>,
@@ -31,85 +147,31 @@ impl GSSimRosterTick {
         from: usize,
         to: usize,
     ) -> Option<Vector4i> {
-        let controllers: AnyArray = field(roster, &self.k.controllers)?;
-        let rows: PackedInt32Array = field(roster, &self.k.rows)?;
-        let plain: PackedByteArray = field(roster, &self.k._plain)?;
-        let deltas: PackedFloat64Array = field(roster, &self.k.deltas)?;
-        let motors: AnyArray = field(batch, &self.k._motors)?;
-        let states: AnyArray = field(batch, &self.k._states)?;
-        let cols_new: AnyArray = field(batch, &self.k._cols_new)?;
-        let stage: PackedByteArray = field(batch, &self.k._stage)?;
-        let sent_p: PackedVector3Array = field(batch, &self.k._sent_position)?;
-        let sent_v: PackedVector3Array = field(batch, &self.k._sent_velocity)?;
-        let out: PackedFloat64Array = field(batch, &self.k._out)?;
-        let out_from: i64 = field(batch, &self.k._out_from)?;
-        let out_to: i64 = field(batch, &self.k._out_to)?;
-        let to = to.min(controllers.len()).min(self.rows.len());
-        let mut nodes: Vec<(Gd<Node3D>, Vector3)> = Vec::new();
-        let mut told: Vec<[f64; 4]> = Vec::new();
+        let ends = self.ends(roster, batch)?;
+        let to = to.min(ends.len()).min(self.rows.len());
+        let mut ended = Ended::default();
         let mut last = -1i64;
         let mut i = from;
         while i < to {
-            let row = i64::from(rows.as_slice()[i]);
-            if row < 0 {
-                i += 1;
-                continue;
+            let row = ends.row(i);
+            if row >= 0 {
+                if !self.end_row(i, &ends, tick, &mut ended) {
+                    break;
+                }
+                last = row;
             }
-            let r = row as usize;
-            if row < out_from || row >= out_to || plain.as_slice()[i] == 0 {
-                break;
-            }
-            if i64::from(stage.as_slice()[r]) != self.ready {
-                break;
-            }
-            let at = (row - out_from) as usize * OUT;
-            let Some(answer) = out.as_slice().get(at..at + OUT) else {
-                break;
-            };
-            let Ok(mut c) = controllers.at(i).try_to::<Gd<Object>>() else {
-                break;
-            };
-            let held = self.rows[i].as_ref().is_some_and(|e| {
-                is(&motors.at(r), e.motor.instance_id()) && is(&states.at(r), e.state.instance_id())
-            });
-            if !held {
-                break;
-            }
-            let sent = (sent_p.as_slice()[r], sent_v.as_slice()[r]);
-            let Some(event) = self.end(
-                i,
-                &mut c,
-                answer,
-                &cols_new.at(r),
-                sent,
-                tick,
-                deltas.as_slice()[i],
-                &mut nodes,
-            ) else {
-                break;
-            };
-            told.push(event);
-            last = row;
             i += 1;
         }
         if last >= 0 {
-            put(batch, &self.k._applied_row, last);
-            put(batch, &self.k._applied_at, (last - out_from) * OUT as i64);
+            self.applied(batch, &ends, last);
         }
-        self.record(events, &told);
-        let placed = nodes.len();
-        let mut moved = 0;
-        for (mut node, p) in nodes {
-            if node.get_global_position() != p {
-                node.set_global_position(p);
-                moved += 1;
-            }
-        }
+        self.record(events, &ended.told);
+        ended.place();
         Some(Vector4i::new(
             i as i32,
-            told.len() as i32,
-            placed as i32,
-            moved,
+            ended.told.len() as i32,
+            ended.placed,
+            ended.moved,
         ))
     }
 
@@ -252,7 +314,7 @@ impl GSSimRosterTick {
     }
 
     /// `record_slot` and `mark_side` of every row a pass ended.
-    fn record(&self, events: &mut Gd<Object>, told: &[[f64; 4]]) {
+    pub(crate) fn record(&self, events: &mut Gd<Object>, told: &[[f64; 4]]) {
         if told.is_empty() {
             return;
         }
