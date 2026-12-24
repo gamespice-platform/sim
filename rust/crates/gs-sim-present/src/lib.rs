@@ -18,6 +18,7 @@ pub mod occlusion;
 pub mod pose;
 pub mod render;
 pub mod ribbon;
+pub mod rows;
 pub mod shells;
 pub mod shoves;
 pub mod sight_mesh;

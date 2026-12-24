@@ -8,10 +8,11 @@
 //! answers whose clip steps this present; `held_due` and `rest` are `held` and `gate` answering only the bodies with
 //! something to do; `pose` turns every body mesh as `_pose_body` does, skipping one that
 //! already has the turn; `watch_tag` and `step_tags` carry a settled tag from frame to frame, its size, fade and place, until
-//! it has to appear or disappear.
+//! it has to appear or disappear; `crowd_step` and `crowd_work` carry a whole settled body (`remote_rows`).
 
 use std::collections::HashMap;
 
+use crate::remote_rows::CrowdRows;
 use godot::prelude::*;
 use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot, RestGate};
 use gs_sim_present::nametag::{TagLook, Verdict, distance, judge};
@@ -78,18 +79,19 @@ impl TagWatch {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimRemoteRender {
-    held: HeldGate,
-    inputs: Vec<HeldIn>,
+    pub(crate) held: HeldGate,
+    pub(crate) inputs: Vec<HeldIn>,
     tags: HashMap<i64, TagSlot>,
     watches: HashMap<i64, TagWatch>,
     faded: Vec<f64>,
     calls: u64,
     written: Vec<f32>,
     posed: Vec<f32>,
-    gate: AnimGate,
-    gate_inputs: Vec<GateIn>,
-    rest: RestGate,
-    due: Vec<i64>,
+    pub(crate) gate: AnimGate,
+    pub(crate) gate_inputs: Vec<GateIn>,
+    pub(crate) rest: RestGate,
+    pub(crate) due: Vec<i64>,
+    pub(crate) crowd: CrowdRows,
 }
 
 /// One body's seven motion numbers from its row [param r], moving at [param velocity].
@@ -227,21 +229,29 @@ fn read_gate(
             delta: r[11],
         });
     }
+    read_rules(rules)
+}
+
+/// `gate`'s five rules; `None` for any other number of them.
+pub(crate) fn read_rules(rules: &[f64]) -> Option<GateRules> {
+    let &[enabled, every, still_hz, still_after, still_speed2] = rules else {
+        return None;
+    };
     Some(GateRules {
-        enabled: rules[0] != 0.0,
-        every: rules[1] as i64,
-        still_hz: rules[2],
-        still_after: rules[3],
-        still_speed2: rules[4],
+        enabled: enabled != 0.0,
+        every: every as i64,
+        still_hz,
+        still_after,
+        still_speed2,
     })
 }
 
-fn rows_of(b: &Basis) -> Rows {
+pub(crate) fn rows_of(b: &Basis) -> Rows {
     let r = |v: Vector3| [v.x, v.y, v.z];
     [r(b.rows[0]), r(b.rows[1]), r(b.rows[2])]
 }
 
-fn basis_of(r: &Rows) -> Basis {
+pub(crate) fn basis_of(r: &Rows) -> Basis {
     let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
     Basis::from_rows(v(r[0]), v(r[1]), v(r[2]))
 }
@@ -744,7 +754,7 @@ impl GSSimRemoteRender {
         );
     }
 
-    /// Forgets body [param id]'s held gate and anim gate. The caller forgets every body it freed: a gate is kept
+    /// Forgets body [param id]'s held gate, anim gate and crowd row. The caller forgets every body it freed: a gate is kept
     /// until then, however long the body goes undrawn.
     #[func]
     fn forget(&mut self, id: i64) {
@@ -752,15 +762,17 @@ impl GSSimRemoteRender {
         self.held.forget(id);
         self.gate.forget(id);
         self.rest.forget(id);
+        self.crowd.forget(id);
     }
 
-    /// Forgets every body's held gate, anim gate and every tag's placement; watched tags stay watched.
+    /// Forgets every body's held gate, anim gate and crowd row, and every tag's placement; watched tags stay watched.
     #[func]
     fn reset(&mut self) {
         crate::calls::hit("GSSimRemoteRender.reset");
         self.held.clear();
         self.gate.clear();
         self.rest.clear();
+        self.crowd.clear();
         self.tags.clear();
         self.written.clear();
         self.posed.clear();

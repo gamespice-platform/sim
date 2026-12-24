@@ -38,5 +38,6 @@ extends RefCounted
 # 32: GSSimHazards.hop and wait.
 # 33: GSSimRagdollPose.note_between, forget_between, pose_between and between_at.
 # 34: GSSimZombieBody.
-const LEVEL := 34
+# 35: GSSimRemoteRender.crowd_arm, crowd_drop, crowd_tag, crowd_step, crowd_work and crowd_armed.
+const LEVEL := 35
 const OLDEST := 1
