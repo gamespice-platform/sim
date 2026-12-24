@@ -3,7 +3,8 @@
 //! a bot: the scans on the thread pool ([`crate::think_mt::perceive_rows`]), the rest here in row
 //! order, because a think may ask the game (sight, routes) on the main thread. Each mind draws from
 //! its own streams, so the answers are the three calls' to the bit. A bot that got to its target or
-//! lost it to a death is only sensed: the script's `_on_engaged` and `_target_down` come first.
+//! lost it to a death is only sensed, as the script's `_on_engaged` and `_target_down` come first,
+//! unless its row says the mind does those too ([`opt::MARKS`]).
 
 use crate::bot_jobs::Jobs;
 use crate::bots::{GSSimBotSenses, Packed};
@@ -31,6 +32,8 @@ pub(crate) mod opt {
     pub const WALL_RUNNING: i64 = 256;
     pub const AIR_JUMP: i64 = 512;
     pub const BLIND: i64 = 1024;
+    /// The mind engages, lets go and hides by itself: script takes that from `row_marks`.
+    pub const MARKS: i64 = 2048;
 }
 
 /// `sense`'s flag for a think that keeps last think's scan.
@@ -160,8 +163,16 @@ pub(crate) fn think(
     };
     out[0] = 1.0;
     out[1..=SENSED].copy_from_slice(&sensed);
-    if sensed[1] as u32 & (event::ENGAGED | event::DOWN) != 0 {
-        return 0;
+    let (events, options) = (sensed[1] as u32, r[31] as i64);
+    let marks = options & opt::MARKS != 0;
+    let mut style_counter = r[16];
+    if events & (event::ENGAGED | event::DOWN) != 0 {
+        if !marks {
+            return 0;
+        }
+        if options & opt::STYLE != 0 {
+            style_counter = mind.style_sensed(events, style_counter as i64) as f64;
+        }
     }
     let mut counter = sensed[2];
     let planned;
@@ -174,8 +185,13 @@ pub(crate) fn think(
         }
         None => r,
     };
-    let q = asked(held, r, velocities, sensed[0], (eye, here), speed);
-    let acted = mind.think_core(&q, yaw, pitch, counter, r[16]);
+    let mut q = asked(held, r, velocities, sensed[0], (eye, here), speed);
+    q.style_counter = style_counter as i64;
+    if marks && sensed[0] >= 0.0 {
+        let e = held.eyes[sensed[0] as usize];
+        q.cover = Some((los, Vector3::new(e.x, e.y, e.z)));
+    }
+    let acted = mind.think_core(&q, yaw, pitch, counter, style_counter);
     out[0] = 2.0;
     out[1 + SENSED..].copy_from_slice(&acted);
     q.flags
@@ -189,7 +205,7 @@ fn asked(
     row: f64,
     (eye, here): (Vector3, Vector3),
     speed: &dyn Fn() -> f64,
-) -> Asked {
+) -> Asked<'static> {
     let options = r[31] as i64;
     let on = |bit: i64| options & bit != 0;
     let set = |bit: i64, flag: i64| if on(bit) { flag } else { 0 };
@@ -215,6 +231,7 @@ fn asked(
         projectile_speed: 0.0,
         health: r[33],
         magazine: r[17],
+        cover: None,
     };
     if row >= 0.0 {
         let i = row as usize;

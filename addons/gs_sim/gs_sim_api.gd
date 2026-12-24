@@ -63,6 +63,10 @@ extends RefCounted
 # 56: GSSimReloadSequence.
 # 57: GSSimViewHands.
 # 58: GSSimViewArms.reach_pass, reach_release.
+<<<<<<< HEAD
 # 59: GSSimNpcAiRing.
+=======
+# 59: GSSimBotMind.row_marks, set_walkable.
+>>>>>>> 6c56e58 (Bot seats: an engagement, a kill, the first shot and a walk to cover stay in the mind (API level 59))
 const LEVEL := 59
 const OLDEST := 1

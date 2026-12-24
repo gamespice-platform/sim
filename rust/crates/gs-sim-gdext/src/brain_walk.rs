@@ -143,6 +143,14 @@ impl GSSimBotMind {
         self.ways.world = World { route, ladder };
     }
 
+    /// The world's `walkable_near(at) -> Vector3`, or an empty callable for a game with none: where
+    /// a batched think that marks its engagements (`think_all`) looks for cover.
+    #[func]
+    fn set_walkable(&mut self, walkable: Callable) {
+        crate::calls::hit("GSSimBotMind.set_walkable");
+        self.walkable = walkable;
+    }
+
     /// `GSBotBrain._toward_route`, asking [`Self::set_ways`]' world. `riding`: a ladder ride is
     /// under way. Returns the direction x y, the corners passed and what the script mirrors (64
     /// a route was asked for, 128 a ride was reached). Empty without a world.

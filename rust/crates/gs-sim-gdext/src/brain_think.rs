@@ -196,7 +196,7 @@ fn three(p: Vec3) -> [f64; 3] {
 }
 
 /// One think's arguments, read.
-pub(crate) struct Asked {
+pub(crate) struct Asked<'a> {
     pub flags: i64,
     pub mode: i64,
     pub eye: Vector3,
@@ -212,6 +212,9 @@ pub(crate) struct Asked {
     pub projectile_speed: f64,
     pub health: f64,
     pub magazine: f64,
+    /// The sight line and the target's eye, where the mind finds cover itself (else the script
+    /// asks `style_hide`).
+    pub cover: Option<(&'a Callable, Vector3)>,
 }
 
 impl GSSimBotMind {
@@ -281,17 +284,25 @@ impl GSSimBotMind {
     }
 
     fn body_styled(&mut self, q: &Asked, act: &mut Act, fired: bool, retreating: bool) {
-        let (what, legs, passed, to) = self.after_fight(
-            q.here,
-            q.c,
-            act.view.yaw,
-            q.now,
-            fired,
-            retreating,
-            q.magazine,
-        );
+        let yaw = act.view.yaw;
+        let (mut what, mut legs, mut passed, mut to) =
+            self.after_fight(q.here, q.c, yaw, q.now, fired, retreating, q.magazine);
+        let mut counter = q.style_counter;
+        if let (styled::HIDE | styled::HIDE_RELOAD, Some((los, eye))) = (what, q.cover) {
+            let walkable = self.walkable.clone();
+            let crouch = self.body.tricks[2];
+            (what, legs, passed, to) = self.hide_from(
+                &walkable,
+                los,
+                (q.here, q.c, eye),
+                yaw,
+                q.now,
+                crouch,
+                &mut counter,
+            );
+        }
         let (phase, begun) = self.style_told();
-        act.style = [q.style_counter as f64, phase, begun];
+        act.style = [counter as f64, phase, begun];
         act.what = what;
         act.stage = match what {
             styled::WALK => stage::COVER_WALK,
@@ -626,6 +637,7 @@ impl GSSimBotMind {
             projectile_speed,
             health,
             magazine,
+            cover: None,
         };
         let row = self.think_core(&q, yaw, pitch, counter, style_counter);
         PackedFloat64Array::from(&row[..])
@@ -651,7 +663,7 @@ impl GSSimBotMind {
             scene: scene::ROAM,
             up: 0.0,
             counter: counter as i64,
-            style: [style_counter, 0.0, 0.0],
+            style: [style_counter, self.style.phase as f64, 0.0],
             passed: 0.0,
             events: 0,
             what: 0.0,

@@ -119,6 +119,8 @@ pub struct GSSimBotMind {
     pub(crate) errand: crate::brain_fetch::Errand,
     /// The game's aim solver, invalid when it has none.
     pub(crate) solver: Callable,
+    /// The world's `walkable_near`, invalid when the game has none ([`Self::set_walkable`]).
+    pub(crate) walkable: Callable,
     /// The world its walks ask, and what they did ([`Self::set_ways`]).
     pub(crate) ways: crate::brain_walk::Ways,
     /// Reaction, first shot, strafe and rolls ([`Self::think_act`]).
@@ -279,6 +281,7 @@ impl IRefCounted for GSSimBotMind {
             climb: Default::default(),
             errand: Default::default(),
             solver: Callable::invalid(),
+            walkable: Callable::invalid(),
             ways: Default::default(),
             body: Default::default(),
             resident: Default::default(),

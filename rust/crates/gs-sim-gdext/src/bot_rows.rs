@@ -8,7 +8,7 @@
 use crate::bot_jobs::{Job, Jobs};
 use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::{GSSimBotMind, gv, v3};
-use crate::brain_think::{flag, happened, stage};
+use crate::brain_think::{Body, flag, happened, stage};
 use crate::brain_walk::event as way;
 use crate::think_all::{ANSWER, ROW, SENSED, SKIP_SCAN, opt, think};
 use crate::think_mt::perceive_rows;
@@ -52,6 +52,17 @@ const REMEMBERED: u32 = event::HURT
     | event::SEEN
     | event::HEARD
     | event::CHASE_SOUND;
+/// The marks of an engagement, plain where the row lets the mind make them ([`opt::MARKS`]):
+/// `row_marks` hands them over.
+const MARKED: u32 = event::REACT
+    | event::ENGAGED
+    | event::DOWN
+    | event::HESITATE
+    | event::STOP
+    | event::CROUCH
+    | event::COVER;
+/// A style's phases.
+const PHASES: usize = 5;
 /// What a recall did, likewise; the thrown grenade is the script's.
 const RECALLED: i64 = ((did::SEARCHED | did::HEARD_OUT | did::LEGS) as i64) << happened::DID;
 
@@ -89,6 +100,9 @@ struct Owed {
     tricks: [i64; TRICKS],
     /// The style stream's counter and phase, once a style ran.
     style: Option<(f64, f64)>,
+    /// The phases begun, and whether the body's marks moved: `row_marks`.
+    begun: [i64; PHASES],
+    marked: bool,
     scene: f64,
     scene_up: f64,
     /// The script's own pick-up plan was called off.
@@ -122,6 +136,8 @@ pub(crate) struct Resident {
     hint: usize,
     /// The memory as the last think found it: what the script's mirrors are behind by at most.
     before: Memory,
+    /// The body likewise.
+    body_before: Body,
     answer: [f64; ANSWER],
     plain: bool,
     /// Plain thinks the script was not told of yet (`GSSimBotMind::row_told`).
@@ -146,6 +162,7 @@ impl Default for Resident {
             standoff: Standoff::default(),
             hint: 0,
             before: Memory::default(),
+            body_before: Body::default(),
             answer: [0.0; ANSWER],
             plain: false,
             untold: 0,
@@ -180,8 +197,15 @@ impl Resident {
 
     /// Renews what moved since the last think. `false`: the bot is not in the table, or a sound it
     /// must hear was not handed over, so the script thinks.
-    fn renew(&mut self, memory: &Memory, held: &Packed, tick: &Tick, magazine: f64) -> bool {
+    fn renew(
+        &mut self,
+        (memory, body): (&Memory, &Body),
+        held: &Packed,
+        tick: &Tick,
+        magazine: f64,
+    ) -> bool {
         self.before = *memory;
+        self.body_before = *body;
         let id = self.row[0] as i64;
         if held.table.ids.get(self.hint) != Some(&id) {
             let Some(at) = held.row_of(id) else {
@@ -250,15 +274,21 @@ impl Resident {
     /// Whether the script has no part in the think just answered.
     fn is_plain(&self) -> bool {
         let (sensed, a) = self.answer[1..].split_at(SENSED);
-        let quiet = happened::BUSY | happened::LOOKED | way::ROUTE | RECALLED;
+        let marks = self.row[31] as i64 & opt::MARKS != 0;
+        let known = REMEMBERED | if marks { MARKED } else { 0 };
+        let quiet = happened::BUSY
+            | happened::LOOKED
+            | way::ROUTE
+            | RECALLED
+            | if marks { happened::FIRST_SHOT } else { 0 };
         self.keep
             && self.answer[0] == 2.0
             && a[0] == stage::DONE
-            && sensed[1] as i64 & !i64::from(REMEMBERED) == 0
+            && sensed[1] as i64 & !i64::from(known) == 0
             && a[12] as i64 & !quiet == 0
             && a[5] as i64 & THROW == 0
             && a[13] == 0.0
-            && a[10] == 0.0
+            && (marks || a[10] == 0.0)
     }
 
     /// Enters a plain think's results where the next think reads them, and what the script is owed.
@@ -273,10 +303,15 @@ impl Resident {
         (r[5], r[6], r[15]) = (a[1], a[2], a[7]);
         let mut count = |what: usize, n: i64| owed.tally[what] += n;
         count(tally::THINKS, 1);
-        if flags & flag::STYLE != 0 {
+        count(tally::STYLES, i64::from(flags & flag::STYLE != 0));
+        let sense = sensed[1] as i64;
+        if flags & flag::STYLE != 0 || sense & i64::from(event::ENGAGED) != 0 {
             r[16] = a[8];
             owed.style = Some((a[8], a[9]));
-            count(tally::STYLES, 1);
+        }
+        owed.marked |= sense & i64::from(MARKED) != 0 || events & happened::FIRST_SHOT != 0;
+        for (i, n) in owed.begun.iter_mut().enumerate() {
+            *n += (a[10] as i64 >> i) & 1;
         }
         owed.scene = a[16];
         owed.scene_up = 0.0;
@@ -391,7 +426,11 @@ pub(crate) fn think_minds(
             let mut m = mind.bind_mut();
             let m = &mut *m;
             m.resident.plain = false;
-            if !m.resident.loaded || !m.resident.renew(&m.memory, held, tick, magazines[i]) {
+            if !m.resident.loaded
+                || !m
+                    .resident
+                    .renew((&m.memory, &m.body), held, tick, magazines[i])
+            {
                 continue;
             }
             m.held = Some(Arc::clone(held));
@@ -588,8 +627,8 @@ impl GSSimBotMind {
     /// What the plain thinks since the last call (or `row_load`) did that the script's fields do
     /// not know, as they stood before the think now being taken when that one is not plain; and the
     /// row is let go. In order: the last plain think's clock, the thinks' step, the options of the
-    /// row, the scan turn, the yaw and pitch, the brain's stream counter, whether a style ran, its
-    /// counter and phase, the scene and how far up it is, the target's last seen velocity, the
+    /// row, the scan turn, the yaw and pitch, the brain's stream counter, whether a style ran (1) and
+    /// whether `row_marks` has something (2), the style's counter and phase, the scene and how far up it is, the target's last seen velocity, the
     /// stand-off's spot and clocks, whether the pick-up was called off, the corners passed, whether
     /// a route was asked for (`row_road`); `tally`'s counts, the tricks', and `memory_state`'s row.
     #[func]
@@ -600,6 +639,7 @@ impl GSSimBotMind {
         kept.loaded = false;
         let (r, owed) = (&kept.row, &kept.owed);
         let style = owed.style.unwrap_or_default();
+        let marks = owed.marked || owed.begun != [0; PHASES];
         let (spot, since, last) = kept.standoff.state();
         let is = |on: bool| if on { 1.0 } else { 0.0 };
         let mut out = vec![
@@ -610,7 +650,7 @@ impl GSSimBotMind {
             r[5],
             r[6],
             r[15],
-            is(owed.style.is_some()),
+            is(owed.style.is_some()) + 2.0 * is(marks),
             style.0,
             style.1,
             owed.scene,
@@ -633,8 +673,37 @@ impl GSSimBotMind {
         let road = kept.owed.road.take();
         kept.owed = Owed {
             road,
+            begun: kept.owed.begun,
             ..Owed::default()
         };
+        PackedFloat64Array::from(out)
+    }
+
+    /// The engagement as `row_settle`'s thinks left it, once that told of one: react_at, engaged_at,
+    /// the first shot's time and error, until when it hesitates, the rolls (stops to shoot, crouches,
+    /// backs off hurt), then how often each phase of the style began.
+    #[func]
+    fn row_marks(&mut self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotMind.row_marks");
+        let kept = &mut self.resident;
+        let b = if kept.plain {
+            self.body
+        } else {
+            kept.body_before
+        };
+        let is = |on: bool| if on { 1.0 } else { 0.0 };
+        let mut out = vec![
+            b.react_at,
+            b.engaged_at,
+            b.first.at,
+            b.first.error,
+            b.hesitate_until,
+            is(b.stop),
+            is(b.crouch),
+            is(b.cover),
+        ];
+        let begun = std::mem::take(&mut kept.owed.begun);
+        out.extend(begun.iter().map(|&n| n as f64));
         PackedFloat64Array::from(out)
     }
 
@@ -678,10 +747,15 @@ mod tests {
     use super::*;
 
     fn answered(sense: u32, act: i64) -> bool {
+        answered_with(0, sense, act)
+    }
+
+    fn answered_with(options: i64, sense: u32, act: i64) -> bool {
         let mut kept = Resident {
             keep: true,
             ..Resident::default()
         };
+        kept.row[31] = options as f64;
         kept.answer[0] = 2.0;
         kept.answer[2] = f64::from(sense);
         kept.answer[1 + SENSED] = stage::DONE;
@@ -696,6 +770,16 @@ mod tests {
         assert!(answered(event::HURT | heard, happened::BUSY));
         assert!(answered(event::LOST | event::PEEK | event::GRENADE, 0));
         assert!(answered(0, RECALLED | happened::BUSY));
+    }
+
+    #[test]
+    fn a_marking_mind_keeps_its_engagements() {
+        let met = event::SEEN | event::REACT | event::ENGAGED | event::HESITATE | event::STOP;
+        assert!(answered_with(opt::MARKS, met, happened::BUSY));
+        assert!(answered_with(opt::MARKS, event::DOWN, 0));
+        assert!(answered_with(opt::MARKS, event::SEEN, happened::FIRST_SHOT));
+        let throw = i64::from(did::THROW) << happened::DID;
+        assert!(!answered_with(opt::MARKS, 0, throw));
     }
 
     #[test]

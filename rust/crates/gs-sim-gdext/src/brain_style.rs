@@ -7,7 +7,7 @@ use godot::prelude::*;
 use gs_sim_brain::act;
 use gs_sim_brain::aim::View;
 use gs_sim_brain::fight::set_move;
-use gs_sim_brain::memory::NOWHERE;
+use gs_sim_brain::memory::{NOWHERE, event};
 use gs_sim_brain::num::{Stream, Vec2, Vec3};
 use gs_sim_brain::places::P;
 use gs_sim_brain::style::{After, Fought, Lead, Look, Row, Style};
@@ -260,16 +260,14 @@ impl GSSimBotMind {
     #[func]
     fn style_engage(&mut self, counter: i64) -> i64 {
         crate::calls::hit("GSSimBotMind.style_engage");
-        let mut rng = Stream::new(self.style_key, counter);
-        self.style.engage(&self.style_row, &mut rng);
-        rng.counter
+        self.style_sensed(event::ENGAGED, counter)
     }
 
     /// `GSBotStyle.on_kill` of an active style.
     #[func]
     fn style_kill(&mut self) {
         crate::calls::hit("GSSimBotMind.style_kill");
-        self.style.killed = true;
+        self.style_sensed(event::DOWN, 0);
     }
 
     /// `GSBotStyle.lead` in a world, with its legs and look, on the loaded route and the
@@ -378,8 +376,30 @@ impl GSSimBotMind {
         counter: i64,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.style_hide");
-        let mut rng = Stream::new(self.style_key, counter);
-        let direct = direct_conf(&los);
+        let mut counter = counter;
+        let who = (here, threat, threat_eye);
+        let (what, legs, passed, to) =
+            self.hide_from(&walkable, &los, who, yaw, now, cover_crouch, &mut counter);
+        self.fight_answer(what, counter, legs, passed, to)
+    }
+}
+
+impl GSSimBotMind {
+    /// [`Self::style_hide`] on plain data, for it and the batched think: from the bot at `here`, the
+    /// threat's position and its eye. Leaves the stream's new counter in `counter`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn hide_from(
+        &mut self,
+        walkable: &Callable,
+        los: &Callable,
+        (here, threat, threat_eye): (Vector3, Vector3, Vector3),
+        yaw: f64,
+        now: f64,
+        cover_crouch: f64,
+        counter: &mut i64,
+    ) -> (f64, Vec2, usize, Vec3) {
+        let mut rng = Stream::new(self.style_key, *counter);
+        let direct = direct_conf(los);
         let query = &mut self.query;
         self.style.hide(
             &self.style_row,
@@ -403,7 +423,21 @@ impl GSSimBotMind {
             },
         );
         let to = self.style.spot;
+        *counter = rng.counter;
         let (what, legs, passed) = self.style_legs(here, to, yaw);
-        self.fight_answer(what, rng.counter, legs, passed, to)
+        (what, legs, passed, to)
+    }
+
+    /// What [`event::ENGAGED`] and [`event::DOWN`] do to an active style: the stream's new counter.
+    pub(crate) fn style_sensed(&mut self, events: u32, counter: i64) -> i64 {
+        if events & event::DOWN != 0 {
+            self.style.killed = true;
+        }
+        if events & event::ENGAGED == 0 {
+            return counter;
+        }
+        let mut rng = Stream::new(self.style_key, counter);
+        self.style.engage(&self.style_row, &mut rng);
+        rng.counter
     }
 }
