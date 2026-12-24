@@ -2,9 +2,10 @@
 //! use a skinned mesh's bind-pose box. Presentation only: it never feeds the simulation.
 
 use crate::world_hold::{gv, v3, xf};
-use godot::classes::{MeshInstance3D, Skeleton3D};
+use godot::classes::{Geometry2D, MeshInstance3D, Skeleton3D};
 use godot::prelude::*;
-use gs_sim_arms::{Aabb as Box3, merge, posed_box, xform_box};
+use gs_sim_arms::{Aabb as Box3, merge, near, posed_box, xform_box};
+use gs_sim_math::{Vec3 as V3, maxf};
 
 /// Holds nothing: one instance serves every skeleton.
 #[derive(GodotClass)]
@@ -28,7 +29,7 @@ impl GSSimPosedBox {
         crate::calls::hit("GSSimPosedBox.drawn_box");
         let mut whole: Option<Box3> = None;
         for mesh in meshes.iter_shared() {
-            if mesh.get_mesh().is_none() || !mesh.is_visible_in_tree() {
+            if !drawn(&mesh) {
                 continue;
             }
             let skeleton = mesh
@@ -37,14 +38,7 @@ impl GSSimPosedBox {
                 .filter(|s| s.get_bone_count() > 0);
             let one = match skeleton {
                 Some(skeleton) => bones_box(&skeleton, pad),
-                None => {
-                    let own = mesh.get_aabb();
-                    let own = Box3 {
-                        position: v3(own.position),
-                        size: v3(own.size),
-                    };
-                    xform_box(&xf(mesh.get_global_transform()), &own)
-                }
+                None => xform_box(&xf(mesh.get_global_transform()), &own_box(&mesh)),
             };
             whole = Some(whole.map_or(one, |w| merge(&w, &one)));
         }
@@ -53,6 +47,122 @@ impl GSSimPosedBox {
             None => Aabb::new(Vector3::ZERO, -Vector3::ONE),
         }
     }
+
+    /// How far along its own back axis `eye` must see the drawn, unskinned meshes of `meshes` slide away so none has a box
+    /// point nearer than `keep` metres. Meshes under `skip_under`, and any with the meta `skip_meta` on it or its parent, do not count.
+    #[func]
+    fn body_slide(
+        &self,
+        meshes: Array<Gd<MeshInstance3D>>,
+        eye: Transform3D,
+        keep: f64,
+        skip_under: Option<Gd<Node>>,
+        skip_meta: StringName,
+    ) -> f64 {
+        crate::calls::hit("GSSimPosedBox.body_slide");
+        let eye = xf(eye);
+        let inverse = eye.affine_inverse();
+        let mut slide = 0.0;
+        for mesh in meshes.iter_shared() {
+            if !drawn(&mesh) || mesh.get_skin().is_some() {
+                continue;
+            }
+            let to_mesh = xf(mesh.get_global_transform());
+            let Some(one) = near::slide_off_eye(&eye, &inverse, &to_mesh, &own_box(&mesh), keep)
+            else {
+                continue;
+            };
+            // Asked only of a part that is too near: most never are.
+            let skipped = skip_under.as_ref().is_some_and(|n| n.is_ancestor_of(&mesh))
+                || mesh.has_meta(&skip_meta)
+                || mesh.get_parent().is_some_and(|p| p.has_meta(&skip_meta));
+            if !skipped {
+                slide = maxf(slide, one);
+            }
+        }
+        slide
+    }
+
+    /// How far a gun pulled to the share `pull` of its distance must slide away so the plane `clear` metres ahead of the eye
+    /// (`to_eye`: world to view) cuts none of `meshes`: the pull's own cut, or the whole cut times `fade`, whichever is more.
+    #[func]
+    fn pulled_cut(
+        &self,
+        meshes: Array<Gd<MeshInstance3D>>,
+        to_eye: Transform3D,
+        clear: f64,
+        pull: f64,
+        fade: f64,
+    ) -> f64 {
+        crate::calls::hit("GSSimPosedBox.pulled_cut");
+        let to_eye = xf(to_eye);
+        let (mut share, mut whole) = (0.0, 0.0);
+        for mesh in meshes.iter_shared().filter(drawn) {
+            let nearest = near::nearest(&seen_corners(&to_eye, &mesh));
+            whole = maxf(whole, clear - nearest);
+            share = maxf(share, near::pulled_share(nearest, clear, pull));
+        }
+        maxf(share, whole * fade)
+    }
+
+    /// How far the drawn meshes of `meshes` reach through the plane `clear` metres ahead of the eye (`to_eye`: world to view),
+    /// counting only those it cuts inside `view` (a polygon on that plane; an empty one counts them all). 0 when none does.
+    #[func]
+    fn cut_depth(
+        &self,
+        meshes: Array<Gd<MeshInstance3D>>,
+        to_eye: Transform3D,
+        clear: f64,
+        view: PackedVector2Array,
+    ) -> f64 {
+        crate::calls::hit("GSSimPosedBox.cut_depth");
+        let to_eye = xf(to_eye);
+        let mut worst = 0.0;
+        for mesh in meshes.iter_shared().filter(drawn) {
+            let corners = seen_corners(&to_eye, &mesh);
+            let cut = clear - near::nearest(&corners);
+            // A mesh no deeper than the worst cannot change the answer, so its section is never worked out.
+            if cut > worst && (view.is_empty() || section_meets(&corners, clear, &view)) {
+                worst = cut;
+            }
+        }
+        worst
+    }
+}
+
+fn drawn(mesh: &Gd<MeshInstance3D>) -> bool {
+    mesh.get_mesh().is_some() && mesh.is_visible_in_tree()
+}
+
+fn own_box(mesh: &Gd<MeshInstance3D>) -> Box3 {
+    let own = mesh.get_aabb();
+    Box3 {
+        position: v3(own.position),
+        size: v3(own.size),
+    }
+}
+
+fn seen_corners(to_eye: &gs_sim_math::Xform, mesh: &Gd<MeshInstance3D>) -> [V3; 8] {
+    near::corners(
+        &to_eye.mul(&xf(mesh.get_global_transform())),
+        &own_box(mesh),
+    )
+}
+
+/// Whether the box's section on the plane overlaps `view`: the engine's own hull and polygon clip, as the script asks them.
+fn section_meets(corners: &[V3; 8], clear: f64, view: &PackedVector2Array) -> bool {
+    let cut = near::section(corners, clear);
+    if cut.len() < 3 {
+        return false;
+    }
+    let points: PackedVector2Array = cut.iter().map(|&(x, y)| Vector2::new(x, y)).collect();
+    let mut geometry = Geometry2D::singleton();
+    let mut hull = geometry.convex_hull(&points);
+    let last = hull.len().saturating_sub(1);
+    if hull.len() > 1 && hull[0] == hull[last] {
+        hull.remove(last);
+    }
+    hull.len() >= 3 && !geometry.intersect_polygons(&hull, view).is_empty()
 }
 
 fn bones_box(skeleton: &Gd<Skeleton3D>, pad: f64) -> Box3 {

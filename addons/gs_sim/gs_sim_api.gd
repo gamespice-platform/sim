@@ -41,5 +41,7 @@ extends RefCounted
 # 35: GSSimRemoteRender.crowd_arm, crowd_drop, crowd_tag, crowd_step, crowd_work and crowd_armed.
 # 36: GSSimWorldAwake.set_reload_dip.
 # 37: GSSimSpawnWatch.
-const LEVEL := 37
+# 38: GSSimPosedBox.body_slide, pulled_cut, cut_depth.
+#   GSSimFigureSteps.limits_body, lower_told.
+const LEVEL := 38
 const OLDEST := 1

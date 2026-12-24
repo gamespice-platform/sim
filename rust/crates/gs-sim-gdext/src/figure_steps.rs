@@ -11,7 +11,7 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::{Camera3D, Engine, MeshInstance3D, Skeleton3D};
 use godot::obj::{InstanceId, Singleton};
 use godot::prelude::*;
-use gs_sim_figure::floor_plan::{HOLD, Stand};
+use gs_sim_figure::floor_plan::{HOLD, Limits, PLAN_ROW, Stand, TOLD_ROW};
 use gs_sim_figure::steps::{Entry, Eye, Look, Place, Row, Tune, look};
 use gs_sim_math::Vec3 as V3;
 
@@ -52,6 +52,8 @@ struct Bones {
     floor_y: PackedFloat32Array,
     /// The model in its figure as it was built, before any lift ([method GSSimFigureSteps.stand_body]).
     base: Option<Transform3D>,
+    /// What only a setting changes ([method GSSimFigureSteps.limits_body]).
+    limits: Option<Limits>,
 }
 
 impl Bones {
@@ -64,9 +66,8 @@ impl Bones {
 /// distance, and the way up.
 const LOWER_ROW: usize = 20;
 const LOWER_ARGS: usize = 13;
-/// How many [method GSSimFigureSteps.lower_plan] reads: [constant LOWER_ROW], then flags, the lift before this step, the
-/// height, the flight floor, the drop, the hold's reach and settle and release lift, the landing's plant and the step off.
-const PLAN_ROW: usize = 30;
+// [method GSSimFigureSteps.lower_plan] reads `PLAN_ROW` a figure: [constant LOWER_ROW], then flags, the lift before this step, the
+// height, the flight floor, the drop, the hold's reach and settle and release lift, the landing's plant and the step off.
 /// What it answers a figure: the flags, then the drop.
 const PLAN_OUT: usize = 2;
 
@@ -182,6 +183,7 @@ impl GSSimFigureSteps {
                 to_model,
                 floor_y,
                 base: None,
+                limits: None,
             }),
             _ => None,
         };
@@ -285,6 +287,46 @@ impl GSSimFigureSteps {
             .zip(rows.as_slice().as_chunks::<PLAN_ROW>().0)
         {
             out.extend(self.plan_one(*slot, row).unwrap_or([-1.0, row[24]]));
+        }
+        PackedFloat64Array::from(out)
+    }
+
+    /// What a planned lower of the bound figure in [param slot] takes that only a setting changes: its height, flight
+    /// floor, the hold's reach, settle speed and step's lift, the landing's plant and the step off, the hold's height and
+    /// release, and 1 to draw the shoes on the legs.
+    /// [method lower_told] needs it, and [method bind_body] forgets it. Returns whether it was taken.
+    #[func]
+    fn limits_body(&mut self, slot: i32, values: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimFigureSteps.limits_body");
+        let Ok(values) = <&[f64; Limits::VALUES]>::try_from(values.as_slice()) else {
+            return false;
+        };
+        let Some(bones) = self.bones(slot) else {
+            return false;
+        };
+        bones.limits = Some(Limits::from_values(values));
+        true
+    }
+
+    /// [method lower_plan] for bodies off the walls, told seven of [param rows] a figure: bits, delta, the lift, the lift
+    /// before it, the drop and the turn rates of legs and arms; the rest is what [method limits_body] was told. The bits
+    /// are the plan's six, then 64 seen and 128 the legs drawn as posed. The same answer.
+    #[func]
+    fn lower_told(
+        &mut self,
+        slots: PackedInt32Array,
+        rows: PackedFloat64Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimFigureSteps.lower_told");
+        let mut out = Vec::with_capacity(slots.len() * PLAN_OUT);
+        for (slot, told) in slots
+            .as_slice()
+            .iter()
+            .zip(rows.as_slice().as_chunks::<TOLD_ROW>().0)
+        {
+            let limits = self.bones(*slot).and_then(|bones| bones.limits);
+            let answer = limits.and_then(|limits| self.plan_one(*slot, &limits.row(told)));
+            out.extend(answer.unwrap_or([-1.0, told[4]]));
         }
         PackedFloat64Array::from(out)
     }

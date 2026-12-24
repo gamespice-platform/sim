@@ -88,9 +88,95 @@ impl Stand {
     }
 }
 
+/// How many values a figure's planned lower takes, and how many of them change from step to step ([`Limits::row`]).
+pub const PLAN_ROW: usize = 30;
+pub const TOLD_ROW: usize = 7;
+
+/// What a figure's planned lower takes that only a setting changes, told once.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Limits {
+    pub height: f64,
+    pub flight_floor: f64,
+    pub reach: f64,
+    pub settle: f64,
+    pub step_lift: f64,
+    pub land_plant: f64,
+    pub step_off: f64,
+    pub hold_height: f64,
+    pub release: f64,
+    pub follows_feet: bool,
+}
+
+impl Limits {
+    /// How many values [`Limits::from_values`] reads.
+    pub const VALUES: usize = 10;
+
+    pub fn from_values(v: &[f64; Self::VALUES]) -> Self {
+        Self {
+            height: v[0],
+            flight_floor: v[1],
+            reach: v[2],
+            settle: v[3],
+            step_lift: v[4],
+            land_plant: v[5],
+            step_off: v[6],
+            hold_height: v[7],
+            release: v[8],
+            follows_feet: v[9] > 0.0,
+        }
+    }
+
+    /// The planned lower's thirty values for a body off the walls, out of the seven a step tells: bits, delta, the
+    /// lift, the lift before it, the drop, and the turn rates of legs and arms. The bits are the plan's own six (1 to
+    /// 32), then 64 seen and 128 the legs drawn as posed.
+    pub fn row(&self, told: &[f64; TOLD_ROW]) -> [f64; PLAN_ROW] {
+        let bits = told[0] as u32;
+        let on = |bit: u32| bits & bit != 0;
+        let flag = |on: bool| if on { 1.0 } else { 0.0 };
+        let mut row = [0.0; PLAN_ROW];
+        row[1] = told[5];
+        row[2] = told[1];
+        row[5] = self.hold_height;
+        row[8] = self.release;
+        row[9] = told[2];
+        row[10] = told[6];
+        row[11] = flag(on(128));
+        row[12] = flag(on(64) && self.follows_feet);
+        // No wall: a plane and a way up that are whole, for a weight of 0.
+        row[14] = 1.0;
+        row[18] = 1.0;
+        row[20] = f64::from(bits & 63);
+        row[21] = told[3];
+        row[22] = self.height;
+        row[23] = self.flight_floor;
+        row[24] = told[4];
+        row[25] = self.reach;
+        row[26] = self.settle;
+        row[27] = self.step_lift;
+        row[28] = self.land_plant;
+        row[29] = self.step_off;
+        row
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_told_row_is_the_planned_row() {
+        let limits = Limits::from_values(&[1.8, 0.08, 0.15, 0.5, 0.16, 0.3, 0.31, 0.05, 0.1, 1.0]);
+        let row = limits.row(&[97.0, 0.016, 0.2, 0.1, 0.03, 12.0, 22.0]);
+        assert_eq!(row[..5], [0.0, 12.0, 0.016, 0.0, 0.0]);
+        assert_eq!(row[5..13], [0.05, 0.0, 0.0, 0.1, 0.2, 22.0, 0.0, 1.0]);
+        assert_eq!(
+            row[20..],
+            [33.0, 0.1, 1.8, 0.08, 0.03, 0.15, 0.5, 0.16, 0.3, 0.31]
+        );
+        // The legs drawn as posed; unseen feet follow nothing.
+        let row = limits.row(&[128.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0]);
+        assert_eq!((row[10], row[11], row[12]), (-1.0, 1.0, 0.0));
+    }
 
     fn stand() -> Stand {
         Stand {
