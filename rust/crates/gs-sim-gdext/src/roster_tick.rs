@@ -6,9 +6,11 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, Script};
 use godot::prelude::*;
 use gs_sim_motor::state::{
-    ROW_BODY, ROW_CONSTS, ROW_CROUCH, ROW_EVENTS, ROW_FILL, ROW_REUSE, ROW_SCRIPT_OK,
+    CONSTS_LEN, ROW_BODY, ROW_CONSTS, ROW_CROUCH, ROW_EVENTS, ROW_FILL, ROW_REUSE, ROW_SCRIPT_OK,
 };
 use std::collections::HashMap;
+
+use crate::motor_state::GSSimMotorState;
 
 /// Flags of a pass (`GSFpsMotorBatch.ROSTER_*`).
 const FLAG_OPENS_BODIES: i64 = 1;
@@ -31,6 +33,8 @@ const EXTRA: usize = 27;
 const BUTTON_CROUCH: i64 = 2;
 const BUTTON_SPRINT: i64 = 4;
 const BUTTON_WALK: i64 = 8;
+/// Values in `_fill_clean`.
+const CLEAN: usize = 9;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -65,8 +69,8 @@ names! {
     batch_slot_owner, batch_slot_state, batch_slot_body, batch_slot_tun_for, batch_slot_tun_rev, batch_slot_tun_scale,
     batch_slot_tun_custom, batch_slot_position, batch_slot_velocity, _fill_for, _fill_rev, _fill_scale, _fill_load,
     _fill_buttons, _fill_clean, _fill_speed, load_fraction, _consts_native, _consts_surface, _consts_speed, _consts_c,
-    _consts_push, _consts_scales, _surface, _effects, _effects_clean, _modes, surfaces, perf_caches, idle_fast_path,
-    reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
+    _consts_push, _consts_scales, _mstate, speed_for, _surface, _effects, _effects_clean, _modes, surfaces, perf_caches,
+    idle_fast_path, reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
     _ground_node, batch_body, batch_states, batch_crouch, batch_fill, batch_tun_custom, batch_clocks, _crouch_pending,
     _body_waits, view_turn, ticks_simulated, settled_ground_ticks, reused_ground_ticks,
     // A body.
@@ -100,6 +104,30 @@ pub(crate) fn packed(c: &[f64]) -> PackedFloat64Array {
     PackedFloat64Array::from(c)
 }
 
+/// Values 23..38 of a row as `_fill_full_extra` writes them: `c` is `_fill_clean`, `scales` the surface's jump, speed,
+/// friction and acceleration.
+fn consts_of(c: &[f64], speed: f64, push: Vector3, scales: [f64; 4]) -> [f64; CONSTS_LEN] {
+    let [jump, top, friction, accelerate] = scales;
+    [
+        c[0],
+        c[1],
+        c[2] * jump * c[1],
+        speed,
+        c[3],
+        top,
+        friction,
+        c[4],
+        accelerate,
+        c[5],
+        c[6],
+        f64::from(push.x),
+        f64::from(push.y),
+        f64::from(push.z),
+        c[7],
+        c[8],
+    ]
+}
+
 /// The objects one roster row runs on, kept while its controller holds the same ones.
 pub(crate) struct Enrolled {
     controller: InstanceId,
@@ -126,6 +154,25 @@ pub(crate) struct Tun {
 /// A surface's push and jump, speed, friction and acceleration scales.
 type Surface = (Vector3, [f64; 4]);
 
+/// The speed to fill a row with when the buttons, load or scale are not the last row's.
+struct Refill {
+    speed: f64,
+    buttons: i64,
+    load: f64,
+    scale: f64,
+}
+
+/// The kept values to make again when what they were made from changed (`_consts_keep`).
+struct Reconsts {
+    state: Gd<GSSimMotorState>,
+    vals: [f64; CONSTS_LEN],
+    clean: PackedFloat64Array,
+    speed: f64,
+    surface: Gd<Object>,
+    push: Vector3,
+    scales: [f64; 4],
+}
+
 /// One row's tick start, read and checked, with nothing written yet.
 struct Start {
     motor: Gd<Object>,
@@ -146,6 +193,8 @@ struct Start {
     sprint: bool,
     rest: bool,
     bits: i64,
+    refill: Option<Refill>,
+    reconsts: Option<Reconsts>,
 }
 
 #[derive(GodotClass)]
@@ -501,29 +550,11 @@ impl GSSimRosterTick {
         if field::<i64>(m, &k.batch_slot_tun_rev)? != t.revision
             || field::<i64>(m, &k._fill_rev)? != t.revision
             || field::<f64>(m, &k.batch_slot_tun_scale)? != scale
-            || field::<f64>(m, &k._fill_scale)? != scale
-            || field::<f64>(m, &k._fill_load)? != field::<f64>(m, &k.load_fraction)?
         {
             return None;
         }
-        // `_consts_kept`.
         let clean: PackedFloat64Array = field(m, &k._fill_clean)?;
-        let consts: PackedFloat64Array = field(m, &k._consts_c)?;
-        let surface: Gd<Object> = field(m, &k._surface)?;
-        if clean.is_empty()
-            || clean.as_slice() != consts.as_slice()
-            || !is(&m.get(&k._consts_surface), surface.instance_id())
-            || field::<f64>(m, &k._fill_speed)? != field::<f64>(m, &k._consts_speed)?
-        {
-            return None;
-        }
-        let (push, scales) = self.surface(&surface)?;
-        let k = &self.k;
-        let r = self.rows[i].as_ref()?;
-        let (m, s) = (&r.motor, &r.state);
-        if push != field::<Vector3>(m, &k._consts_push)?
-            || field::<PackedFloat64Array>(m, &k._consts_scales)?.as_slice() != &scales[..]
-        {
+        if clean.len() != CLEAN {
             return None;
         }
         let f: PackedFloat64Array = field(s, &k._f)?;
@@ -553,8 +584,7 @@ impl GSSimRosterTick {
         };
         let position = vec3(cols, 0);
         let velocity = vec3(cols, 3);
-        if filled != field::<i64>(m, &k._fill_buttons)?
-            || position != field::<Vector3>(m, &k.batch_slot_position)?
+        if position != field::<Vector3>(m, &k.batch_slot_position)?
             || velocity != field::<Vector3>(m, &k.batch_slot_velocity)?
         {
             return None;
@@ -580,6 +610,10 @@ impl GSSimRosterTick {
             bits |= ROW_EVENTS;
         }
         let pitch: f64 = field(&cmd, &k.pitch)?;
+        let (refill, reconsts) = self.refill(i, &tunables, filled, scale, clean)?;
+        let k = &self.k;
+        let r = self.rows[i].as_ref()?;
+        let (m, s) = (&r.motor, &r.state);
         Some(Start {
             motor: m.clone(),
             state: s.clone(),
@@ -605,7 +639,61 @@ impl GSSimRosterTick {
             rest,
             bits,
             f,
+            refill,
+            reconsts,
         })
+    }
+
+    /// The part of `_fill_full_extra` that a changed button, load, scale or surface makes again: the speed, asked of the
+    /// tunables' own `speed_for` so a script's override answers, and the kept values (`_consts_kept`, `_consts_keep`).
+    fn refill(
+        &mut self,
+        i: usize,
+        tunables: &Gd<Object>,
+        buttons: i64,
+        scale: f64,
+        clean: PackedFloat64Array,
+    ) -> Option<(Option<Refill>, Option<Reconsts>)> {
+        let surface: Gd<Object> = field(&self.rows[i].as_ref()?.motor, &self.k._surface)?;
+        let (push, scales) = self.surface(&surface)?;
+        let k = &self.k;
+        let m = &self.rows[i].as_ref()?.motor;
+        let load: f64 = field(m, &k.load_fraction)?;
+        let mut speed: f64 = field(m, &k._fill_speed)?;
+        let mut refill = None;
+        if buttons != field::<i64>(m, &k._fill_buttons)?
+            || load != field::<f64>(m, &k._fill_load)?
+            || scale != field::<f64>(m, &k._fill_scale)?
+        {
+            let args = [buttons.to_variant(), load.to_variant(), scale.to_variant()];
+            let said = tunables.clone().call(&k.speed_for, &args);
+            speed = said.try_to().ok()?;
+            refill = Some(Refill {
+                speed,
+                buttons,
+                load,
+                scale,
+            });
+        }
+        let kept = is(&m.get(&k._consts_surface), surface.instance_id())
+            && speed == field::<f64>(m, &k._consts_speed)?
+            && clean.as_slice() == field::<PackedFloat64Array>(m, &k._consts_c)?.as_slice()
+            && push == field::<Vector3>(m, &k._consts_push)?
+            && field::<PackedFloat64Array>(m, &k._consts_scales)?.as_slice() == &scales[..];
+        if kept {
+            return Some((refill, None));
+        }
+        let vals = consts_of(clean.as_slice(), speed, push, scales);
+        let reconsts = Reconsts {
+            state: field(m, &k._mstate)?,
+            vals,
+            clean: packed(clean.as_slice()),
+            speed,
+            surface,
+            push,
+            scales,
+        };
+        Some((refill, Some(reconsts)))
     }
 
     /// `_rest_ground_unmoved`; `None` for a freed ground, which the script judges.
@@ -661,6 +749,20 @@ impl GSSimRosterTick {
         c.set(&k._before_launches, &m.get(&k.launches));
         c.set(&k._before_dashes, &m.get(&k.dashes));
         c.set(&k._before_wall_jumps, &m.get(&k.wall_jumps));
+        if let Some(r) = s.refill.take() {
+            put(m, &k._fill_speed, r.speed);
+            put(m, &k._fill_buttons, r.buttons);
+            put(m, &k._fill_load, r.load);
+            put(m, &k._fill_scale, r.scale);
+        }
+        if let Some(mut r) = s.reconsts.take() {
+            put(m, &k._consts_c, r.clean);
+            put(m, &k._consts_speed, r.speed);
+            m.set(&k._consts_surface, &r.surface.to_variant());
+            put(m, &k._consts_push, r.push);
+            put(m, &k._consts_scales, packed(&r.scales));
+            r.state.bind_mut().consts = Some(r.vals);
+        }
         put(m, &k.batch_events, 0i64);
         put(m, &k.tick_events, 0i64);
         put(m, &k.batch_events_allowed, true);
