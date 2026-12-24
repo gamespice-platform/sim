@@ -12,6 +12,9 @@
 //! clock) and the bones. It keeps each part's last place and speed and the rest clock, and answers
 //! 0 unless the script has something to do: a landing, a stalled plank, a body at rest.
 //!
+//! `note_between` and `pose_between` draw between physics steps (`GSPlayerRagdoll.draw_between`): each part's transforms
+//! before and after the last step stay here, and a frame hands over only how far through the step it is.
+//!
 //! `bends` and `brake` are `_brake_bends`: a lower limb about to turn past its stop is slowed.
 
 use godot::classes::{
@@ -49,6 +52,8 @@ pub struct GSSimRagdollPose {
     at: Vec<Option<Xform>>,
     fall: Option<Fall>,
     bends: Vec<Bend>,
+    /// Each part's transform before and after the last noted step; empty until [method note_between].
+    between: Vec<(Transform3D, Transform3D)>,
 }
 
 /// An elbow or a knee: the script's `Bend`.
@@ -283,6 +288,7 @@ impl GSSimRagdollPose {
             .collect();
         self.fall = None;
         self.bends.clear();
+        self.between.clear();
         self.writes.len() as i32
     }
 
@@ -482,6 +488,85 @@ impl GSSimRagdollPose {
         };
         self.write_bones(&mut skeleton, &from_godot(&base_inverse));
     }
+
+    /// Notes where a physics step left the parts, for [method pose_between]. The first note since the plan or
+    /// [method forget_between] has no step before it. A part that is freed or not finite keeps its last place.
+    #[func]
+    fn note_between(&mut self) {
+        crate::calls::hit("GSSimRagdollPose.note_between");
+        let first = self.between.len() != self.bodies.len();
+        if first {
+            self.between = vec![(Transform3D::IDENTITY, Transform3D::IDENTITY); self.bodies.len()];
+        }
+        for ((from, to), body) in self.between.iter_mut().zip(&self.bodies) {
+            let now = body
+                .is_instance_valid()
+                .then(|| body.get_global_transform());
+            if first {
+                let now = now.unwrap_or(Transform3D::IDENTITY);
+                (*from, *to) = (now, now);
+                continue;
+            }
+            *from = *to;
+            if let Some(now) = now.filter(Transform3D::is_finite) {
+                *to = now;
+            }
+        }
+    }
+
+    /// Drops what [method note_between] kept.
+    #[func]
+    fn forget_between(&mut self) {
+        crate::calls::hit("GSSimRagdollPose.forget_between");
+        self.between.clear();
+    }
+
+    /// [method pose] with every part [param fraction] of the way through the last noted step, the parts untouched.
+    /// False, and nothing written, before the first [method note_between].
+    #[func]
+    fn pose_between(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        base_inverse: Transform3D,
+        fraction: f64,
+    ) -> bool {
+        crate::calls::hit("GSSimRagdollPose.pose_between");
+        let Some(mut skeleton) = skeleton else {
+            return false;
+        };
+        if self.between.is_empty() || self.between.len() != self.at.len() {
+            return false;
+        }
+        let base_inverse = from_godot(&base_inverse);
+        for (at, (from, to)) in self.at.iter_mut().zip(&self.between) {
+            *at = Some(base_inverse.mul(&from_godot(&interpolated(from, to, fraction))));
+        }
+        self.write_planned(&mut skeleton);
+        true
+    }
+
+    /// Part [param part]'s transform [param fraction] of the way through the last noted step, for the rigid meshes
+    /// the script moves itself; the identity for a part never noted.
+    #[func]
+    fn between_at(&self, part: i32, fraction: f64) -> Transform3D {
+        crate::calls::hit("GSSimRagdollPose.between_at");
+        usize::try_from(part)
+            .ok()
+            .and_then(|p| self.between.get(p))
+            .map_or(Transform3D::IDENTITY, |(from, to)| {
+                interpolated(from, to, fraction)
+            })
+    }
+}
+
+/// The engine's own `from.interpolate_with(to, fraction)`, called rather than repeated so it is the script's to the bit.
+fn interpolated(from: &Transform3D, to: &Transform3D, fraction: f64) -> Transform3D {
+    from.to_variant()
+        .call(
+            "interpolate_with",
+            &[to.to_variant(), fraction.to_variant()],
+        )
+        .to()
 }
 
 impl GSSimRagdollPose {
@@ -492,6 +577,11 @@ impl GSSimRagdollPose {
                 .is_instance_valid()
                 .then(|| base_inverse.mul(&from_godot(&body.get_global_transform())));
         }
+        self.write_planned(skeleton);
+    }
+
+    /// Writes the planned bones from the parts' places in `at`.
+    fn write_planned(&self, skeleton: &mut Gd<Skeleton3D>) {
         for w in &self.writes {
             if let Some(at) = &self.at[w.part] {
                 skeleton.set_bone_global_pose(w.bone, to_godot(&at.mul(&w.offset)));
