@@ -502,6 +502,7 @@ mod timer;
 mod toy_knocks;
 #[cfg(all(feature = "grid2d", feature = "present"))]
 mod toy_push;
+mod toy_swings;
 #[cfg(feature = "trace")]
 mod trace_mirror;
 #[cfg(feature = "traps")]

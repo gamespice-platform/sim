@@ -16,6 +16,10 @@ const SCRIPTED: u8 = 2;
 const BEARS: u8 = 4;
 /// A ball light enough to be kicked off the floor.
 const LIGHT: u8 = 8;
+/// A toy on a hinge, moved by its angle and never asleep.
+const DRIVEN: u8 = 16;
+/// How many numbers `rests` has a toy.
+const REST_FIELDS: usize = 7;
 
 struct Toy {
     node: Gd<Node3D>,
@@ -28,9 +32,88 @@ struct Toy {
     cells: Option<[(i64, i64); 2]>,
     /// Where the script found it at rest for good.
     settled: Option<Vector3>,
+    /// Where it was this tick.
+    at: Vector3,
+    rest: Rest,
+}
+
+/// What the box's tick remembers of a toy: `GSPropBodyBox`'s `_calm` and `_rested`, and the toy's `still_for`.
+#[derive(Clone, Copy, Default)]
+struct Rest {
+    /// Seconds it has been nearly still, for being at rest somewhere and for being put to sleep.
+    calm: f64,
+    still_for: f64,
+    rested: Option<Vector3>,
+    /// The height it was placed at.
+    home_y: f64,
+}
+
+/// When the box's tick loses a toy and when it puts one to sleep.
+struct Bounds {
+    delta: f64,
+    kill_y: f64,
+    fall_limit: f64,
+    sleep_after: f64,
 }
 
 impl Toy {
+    /// The script's `_settled`, for a body that sleeps.
+    fn is_settled(&self, kill_y: f64) -> bool {
+        self.kind & DRIVEN == 0
+            && self.rest.calm >= 0.3
+            && f64::from(self.at.y) >= kill_y
+            && self.rest.rested == Some(self.at)
+    }
+
+    /// Whether the script's `_lost` would lose it where it is.
+    fn is_lost(&self, bounds: &Bounds) -> bool {
+        let y = f64::from(self.at.y);
+        let floor = self
+            .rest
+            .rested
+            .map_or(self.rest.home_y, |at| f64::from(at.y));
+        y < bounds.kill_y
+            || !self.at.is_finite()
+            || (bounds.fall_limit > 0.0 && y < floor - bounds.fall_limit)
+    }
+
+    /// The script's tick of a toy that is not lost: its rest, then its sleep. True when it is awake after it.
+    fn tend(&mut self, bounds: &Bounds) -> bool {
+        let Some(mut body) = self.live_body().cloned() else {
+            return false;
+        };
+        let speed = f64::from(body.get_linear_velocity().length_squared());
+        self.rest.calm = if speed < 0.04 {
+            self.rest.calm + bounds.delta
+        } else {
+            0.0
+        };
+        if self.rest.calm >= 0.3 {
+            self.rest.rested = Some(self.at);
+        }
+        if self.kind & DRIVEN != 0 || body.is_freeze_enabled() || body.is_sleeping() {
+            return false;
+        }
+        if bounds.sleep_after <= 0.0 {
+            return true;
+        }
+        let still =
+            speed < 0.0025 && f64::from(body.get_angular_velocity().length_squared()) < 0.01;
+        self.rest.still_for = if still {
+            self.rest.still_for + bounds.delta
+        } else {
+            0.0
+        };
+        if self.rest.still_for < bounds.sleep_after {
+            return true;
+        }
+        self.rest.still_for = 0.0;
+        body.set_linear_velocity(Vector3::ZERO);
+        body.set_angular_velocity(Vector3::ZERO);
+        body.set_sleeping(true);
+        false
+    }
+
     /// Its moving part, while both it and the toy are still there.
     fn live_body(&self) -> Option<&Gd<RigidBody3D>> {
         self.body
@@ -87,6 +170,8 @@ pub struct GSSimToyPush {
     #[init(val = 8.0)]
     cell: f64,
     pushes: i64,
+    /// Scratch of `tend`: the toys it has something to do for.
+    busy: Vec<usize>,
 }
 
 impl GSSimToyPush {
@@ -135,6 +220,8 @@ impl GSSimToyPush {
                     tip: tips.get(i).unwrap_or_default(),
                     cells: None,
                     settled: None,
+                    at: Vector3::ZERO,
+                    rest: Rest::default(),
                 })
             })
             .collect();
@@ -284,6 +371,102 @@ impl GSSimToyPush {
         for toy in self.toys.iter_mut().flatten() {
             toy.settled = None;
         }
+    }
+
+    /// The box's whole tick for its toys: who lies still where, who goes to sleep. The toys awake after it, by index;
+    /// or only `-1`, and nothing done, when the box is about to lose one, which its script does.
+    #[func]
+    fn tend(
+        &mut self,
+        delta: f64,
+        kill_y: f64,
+        fall_limit: f64,
+        sleep_after: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimToyPush.tend");
+        let bounds = Bounds {
+            delta,
+            kill_y,
+            fall_limit,
+            sleep_after,
+        };
+        self.busy.clear();
+        for (i, slot) in self.toys.iter_mut().enumerate() {
+            let Some(toy) = slot else { continue };
+            let Some(body) = toy.live_body() else {
+                continue;
+            };
+            let sleeps = body.is_sleeping();
+            let at = body.get_global_position();
+            toy.at = at;
+            if sleeps && toy.is_settled(kill_y) {
+                continue;
+            }
+            if toy.is_lost(&bounds) {
+                return PackedInt32Array::from([-1]);
+            }
+            self.busy.push(i);
+        }
+        let mut awake = PackedInt32Array::new();
+        for &i in &self.busy {
+            if self.toys[i].as_mut().is_some_and(|t| t.tend(&bounds)) {
+                awake.push(i as i32);
+            }
+        }
+        awake
+    }
+
+    /// What [method tend] remembers, seven numbers a toy: seconds calm, whether it has rested, where (x, y, z), seconds
+    /// still, and the height it was placed at.
+    #[func]
+    fn rests(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimToyPush.rests");
+        let mut out = Vec::with_capacity(self.toys.len() * REST_FIELDS);
+        for toy in &self.toys {
+            let rest = toy.as_ref().map(|t| t.rest).unwrap_or_default();
+            let at = rest.rested.unwrap_or(Vector3::ZERO);
+            out.extend([
+                rest.calm,
+                f64::from(u8::from(rest.rested.is_some())),
+                f64::from(at.x),
+                f64::from(at.y),
+                f64::from(at.z),
+                rest.still_for,
+                rest.home_y,
+            ]);
+        }
+        out.into()
+    }
+
+    /// Takes what [method rests] gives.
+    #[func]
+    fn set_rests(&mut self, all: PackedFloat64Array) {
+        crate::calls::hit("GSSimToyPush.set_rests");
+        for (slot, row) in self
+            .toys
+            .iter_mut()
+            .zip(all.as_slice().as_chunks::<REST_FIELDS>().0)
+        {
+            let (Some(toy), &[calm, has, x, y, z, still_for, home_y]) = (slot, row) else {
+                continue;
+            };
+            toy.rest = Rest {
+                calm,
+                still_for,
+                rested: (has > 0.0).then(|| Vector3::new(x as f32, y as f32, z as f32)),
+                home_y,
+            };
+        }
+    }
+
+    /// Whether toy [param index] has lain still anywhere.
+    #[func]
+    fn rested_at(&self, index: i64) -> bool {
+        crate::calls::hit("GSSimToyPush.rested_at");
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.toys.get(i))
+            .is_some_and(|t| t.as_ref().is_some_and(|t| t.rest.rested.is_some()))
     }
 
     /// Pushes given here since the table was made.

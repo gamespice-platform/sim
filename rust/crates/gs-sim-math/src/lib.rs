@@ -287,6 +287,15 @@ pub fn wrapf(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
+/// The script's `fposmod`: the remainder of `x / y` with the sign of `y`.
+pub fn fposmod(x: f64, y: f64) -> f64 {
+    let mut v = x % y;
+    if (v < 0.0 && y > 0.0) || (v > 0.0 && y < 0.0) {
+        v += y;
+    }
+    v + 0.0
+}
+
 /// Radians to degrees in `f64`, as the script's `rad_to_deg`.
 #[inline]
 pub fn rad_to_deg(r: f64) -> f64 {

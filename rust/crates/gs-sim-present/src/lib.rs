@@ -25,6 +25,7 @@ pub mod rows;
 pub mod shells;
 pub mod shoves;
 pub mod sight_mesh;
+pub mod swings;
 pub mod tag_judge;
 pub mod tags;
 pub mod thrown;

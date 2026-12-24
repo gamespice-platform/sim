@@ -8,11 +8,11 @@ use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 use gs_sim_present::thrown::{self, Ease};
 
-fn g(p: Vec3) -> Vector3 {
+pub(crate) fn g(p: Vec3) -> Vector3 {
     Vector3::new(p.x, p.y, p.z)
 }
 
-fn placed(x: &Xform) -> Transform3D {
+pub(crate) fn placed(x: &Xform) -> Transform3D {
     Transform3D::new(
         Basis::from_rows(g(x.rows[0]), g(x.rows[1]), g(x.rows[2])),
         g(x.origin),

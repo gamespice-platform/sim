@@ -56,5 +56,6 @@ extends RefCounted
 # 49: GSSimBotSeats.jobs_due, .row_jobs and GSSimBotMind.row_job.
 # 50: GSSimGunWall, GSSimRoomRays.
 # 51: GSSimDropClock.nearest, GSSimDropClock.count, GSSimDropRays.bounds.
-const LEVEL := 51
+# 52: GSSimToySwings, GSSimToyPush.tend, rests, set_rests, rested_at.
+const LEVEL := 52
 const OLDEST := 1
