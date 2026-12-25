@@ -67,12 +67,14 @@ impl GSSimStatGraph {
     /// Forgets every bucket.
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimStatGraph.clear");
         self.history.clear();
     }
 
     /// How many buckets are held.
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimStatGraph.size");
         self.history.len() as i64
     }
 
@@ -235,6 +237,7 @@ impl GSSimStatGraph {
     /// For a check.
     #[func]
     fn drawn(&self) -> PackedFloat32Array {
+        crate::calls::hit("GSSimStatGraph.drawn");
         self.bars
             .iter()
             .flat_map(|bar| bar.rect.into_iter().chain(bar.colour))
