@@ -90,8 +90,8 @@ pub struct GSSimBotContacts {
     columns_resident: bool,
     /// [method fill_resident_parts]' records, put together again each call without a new buffer.
     scratch: Vec<f64>,
-    /// `GSBotContactTable._synced`, named once.
-    synced_name: Option<StringName>,
+    /// `GSBotContactTable._synced` and `.floats`, named once.
+    table_names: Option<(StringName, StringName)>,
     /// What [method setup_plan] last asked of each bot.
     plan: Plan,
     /// What [method gather] keeps between calls.
@@ -233,10 +233,11 @@ impl GSSimBotContacts {
     /// `GSBotContactTable`) took: each row's contact in [param views] gets its fields from the
     /// row as the table's own view write gives them (once a tick: the table's `_synced` is
     /// marked), then, where [param turn] (three per bot: 1 or 0, yaw, pitch) says so, the view
-    /// the bot meant. Per bot, 1 when it moved further than [param jump] since [param last]
+    /// the bot meant, on the contact and in the table's own `floats` row (a kept think row reads
+    /// the columns; [method floats] keeps the body's view). Per bot, 1 when it moved further than [param jump] since [param last]
     /// (`Vector3.INF`: no last think; see `gs_sim_contacts::setup::teleported`), else 0. Empty,
-    /// with no contact written, when the arrays do not match, a row is out of the table or the
-    /// table has no `_synced`.
+    /// with nothing written, when the arrays do not match, a row is out of the table or the
+    /// table has no `_synced`, or no whole `floats` for a turned view.
     #[func]
     fn setup_views(
         &mut self,
@@ -259,9 +260,9 @@ impl GSSimBotContacts {
         {
             return PackedByteArray::new();
         }
-        let name = self
-            .synced_name
-            .get_or_insert_with(|| StringName::from("_synced"))
+        let (name, floats_name) = self
+            .table_names
+            .get_or_insert_with(|| (StringName::from("_synced"), StringName::from("floats")))
             .clone();
         let Ok(mut synced) = table.get(&name).try_to::<PackedByteArray>() else {
             return PackedByteArray::new();
@@ -280,6 +281,15 @@ impl GSSimBotContacts {
             objs.push(obj);
         }
         let turn = turn.as_slice();
+        let turns = (0..n).any(|j| turn[j * 3] != 0.0);
+        // The table's array, not `self.floats`: a kept row must still find the body's view there.
+        let mut columns = PackedFloat64Array::new();
+        if turns {
+            match table.get(&floats_name).try_to::<PackedFloat64Array>() {
+                Ok(c) if c.len() == size * ROW_FLOATS => columns = c,
+                _ => return PackedByteArray::new(),
+            }
+        }
         let last = last.as_slice();
         let mut out = PackedByteArray::new();
         out.resize(n);
@@ -291,6 +301,11 @@ impl GSSimBotContacts {
         let velocities = self.velocities.as_slice();
         let k = &self.names;
         let hops = out.as_mut_slice();
+        let turned: &mut [f64] = if turns {
+            columns.as_mut_slice()
+        } else {
+            &mut []
+        };
         for (j, (&r, obj)) in rows.iter().zip(objs.iter_mut()).enumerate() {
             let i = r as usize;
             if marks[i] == 0 {
@@ -315,11 +330,25 @@ impl GSSimBotContacts {
             if turn[j * 3] != 0.0 {
                 obj.set(&k[6], &turn[j * 3 + 1].to_variant());
                 obj.set(&k[7], &turn[j * 3 + 2].to_variant());
+                let f = i * ROW_FLOATS;
+                turned[f + 2] = turn[j * 3 + 1];
+                turned[f + 3] = turn[j * 3 + 2];
             }
             hops[j] = u8::from(teleported(arr3(&positions[i]), arr3(&last[j]), jump));
         }
         table.set(&name, &synced.to_variant());
+        if turns {
+            table.set(&floats_name, &columns.to_variant());
+        }
         out
+    }
+
+    /// Whether [method setup_views] writes a turned view into the table's `floats` too: true. A
+    /// library without this method leaves that write to its caller.
+    #[func]
+    fn turns_rows(&self) -> bool {
+        crate::calls::hit("GSSimBotContacts.turns_rows");
+        true
     }
 
     /// The brain steps of FC's per-bot setup still to take, for the bots [param ids] at table

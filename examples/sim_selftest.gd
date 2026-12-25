@@ -18,6 +18,7 @@ const ViewArmsSleeveChecks := preload("view_arms_sleeve_checks.gd")
 const FollowChecks := preload("res://examples/follow_checks.gd")
 const FeetChecks := preload("res://examples/feet_checks.gd")
 const BotTableChecks := preload("res://examples/bot_table_checks.gd")
+const ContactTurnChecks := preload("res://examples/contact_turn_checks.gd")
 const PoseChecks := preload("res://examples/pose_checks.gd")
 
 ## Random sight scans compared one by one.
@@ -90,6 +91,7 @@ func _run() -> void:
 		PlayerStateChecks.run(_check)
 	if GSSim.has(&"bot_table"):
 		BotTableChecks.run(_check)
+		ContactTurnChecks.run(_check)
 	if GSSim.has(&"rank"):
 		RankChecks.run(_check)
 	if GSSim.has(&"pose") and ClassDB.class_has_method(&"GSSimPoseBlend", &"record"):
