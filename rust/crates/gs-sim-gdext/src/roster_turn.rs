@@ -85,8 +85,10 @@ names! {
     // A motor near a volume.
     motor, tunables, radius, stand_height, gravity, reach, waist, batch_slot, batch_slot_position,
     batch_slot_velocity, stuck_ticks, _f,
-    // A body that sits a tick out.
-    crouch_fraction, crouch_height,
+    // A player answered without the post-head pass.
+    crouch_fraction, crouch_height, batch_dirty, batch_slot_owner, batch_slot_state, batch_slot_body, batch_body,
+    batch_slot_tun_for, batch_slot_tun_rev, batch_slot_tun_scale, batch_slot_tun_custom, batch_tun_custom, revision,
+    max_speed_scale, body, collision_mask, pass_out_mask,
 }
 
 /// What a player holds from tick to tick, kept while its objects stay the same.
@@ -142,6 +144,9 @@ struct Moved {
     state: State,
     ran_out: i64,
 }
+
+/// The motor batch that holds a player's row, with the player's collision and pass-out masks.
+type Moves = (Gd<GSSimMotorBatch>, i64, i64);
 
 /// What a turn reads before anything is written.
 struct Turn {
@@ -319,7 +324,7 @@ impl GSSimRosterTurn {
     /// [method take] for a player the map's volumes may reach too: when only that stands in the way, the player's own
     /// `_post_head(tick, delta)` runs (hitboxes, the map's volumes, pits), and the rest of the turn is taken from where it
     /// left the player. Its bits plus 8 when that head ran, plus 16 when it moved the player from the motor's end. 8 or 24
-    /// alone: the script owes the turn after its head. A refusal is counted as [method take]'s only when the turn is the script's.
+    /// alone: the script owes the turn after its head. 16 without 8: the map's volumes moved it here, without that head. A refusal is counted as [method take]'s only when the turn is the script's.
     #[func(gd_self)]
     fn take_headed(this: Gd<Self>, id: i64, player: Gd<Object>, pair: AnyArray, told: bool) -> i64 {
         crate::calls::hit("GSSimRosterTurn.take_headed");
@@ -413,14 +418,14 @@ impl GSSimRosterTurn {
                 break;
             };
             if rests {
-                let turn = match self.resting(r, &pair) {
+                let turn = match self.unasked(r, &pair, || current(k, r)) {
                     Ok(turn) => turn,
                     Err(why) => {
                         self.refused[1][why as usize] += 1;
                         break;
                     }
                 };
-                // It has no motor row: nothing of the batch is told of it.
+                // It has no motor row: nothing of the batch is told of it, as `_finish_batched_player` tells nothing.
                 said[SPENT] += field::<i64>(&r.player, &k.ctl_usec).unwrap_or(0);
                 count(&mut said, self.turn(id, turn, false));
                 i += 1;
@@ -530,10 +535,19 @@ impl GSSimRosterTurn {
                         Body::Moved(_) => {
                             clear(k, r, now.tick).and_then(|()| read(k, r, pair, now, false))
                         }
-                        Body::Rests => me.resting(r, pair),
+                        Body::Rests => Err(Why::HeadEnd),
+                    };
+                    let whole = match whole {
+                        Err(why) if why.asks_again() && me.rests.is_some() => {
+                            me.unasked(r, pair, || current(k, r))
+                        }
+                        whole => whole,
                     };
                     match (whole, field::<Vector3>(&r.state, &k.position)) {
-                        (Ok(turn), _) => return me.turn(id, turn, told),
+                        (Ok(turn), _) => {
+                            let carried = turn.carried;
+                            return me.turn(id, turn, told) | if carried { CARRIED } else { 0 };
+                        }
                         (Err(why), Some(at)) => {
                             me.refused[2][why as usize] += 1;
                             Ok(at)
@@ -641,28 +655,34 @@ impl GSSimRosterTurn {
     ) -> Result<Turn, Why> {
         let (k, now) = (&self.k, &self.now);
         let whole = clear(k, r, now.tick).and_then(|()| read(k, r, pair, now, false));
+        let at = usize::try_from(row * width).map_err(|_| Why::Field)?;
+        let masks = meta.as_slice().get(at..at + 3).ok_or(Why::Field)?;
+        let moves = || {
+            let native = field(batch, &k._native)?;
+            (masks[0] == TOLD).then_some((native, masks[1], masks[2]))
+        };
         let near = match (whole, &self.near) {
+            // The pass answered for another end than the motor's (it ran again since).
+            (Err(Why::HeadEnd), _) if self.rests.is_some() => return self.unasked(r, pair, moves),
             (Err(Why::VolumesClear | Why::HeadSkip | Why::Far), Some(near)) => near,
             (whole, _) => return whole,
         };
-        let mut turn = read(k, r, pair, now, true)?;
-        let at = usize::try_from(row * width).map_err(|_| Why::Field)?;
-        let masks = meta.as_slice().get(at..at + 3).ok_or(Why::Field)?;
-        want(masks[0] == TOLD && now.gates & MECHANICS != 0, Why::Brush)?;
-        let moves = Some((batch, masks[1], masks[2]));
-        let Some(moved) = near.visit(k, r, now, moves, turn.feet)? else {
-            return Ok(turn);
+        let turn = match read(k, r, pair, now, true) {
+            Err(Why::HeadEnd) if self.rests.is_some() => return self.unasked(r, pair, moves),
+            turn => turn?,
         };
-        let feet = vector(moved.state.position);
-        moved.keep(k, r).ok_or(Why::Field)?;
-        turn.carried = feet != turn.feet;
-        turn.feet = feet;
-        Ok(turn)
+        let moved = near.visit(k, r, now, moves, turn.feet)?;
+        turn.moved(k, r, moved)
     }
 
-    /// The turn of player `r`, whose body sits the tick out: `_post_head` without a post-head row, for one the map leaves
-    /// where it is.
-    fn resting(&self, r: &Enrolled, pair: &AnyArray) -> Result<Turn, Why> {
+    /// The turn of player `r` from its state alone: `_post_head` without a post-head row, for one whose body sits the tick out
+    /// or for whom the pass answered something else. `moves` is asked when a push, gravity or conveyor may have it.
+    fn unasked(
+        &self,
+        r: &Enrolled,
+        pair: &AnyArray,
+        moves: impl FnOnce() -> Option<Moves>,
+    ) -> Result<Turn, Why> {
         let (k, now) = (&self.k, &self.now);
         let rests = self.rests.ok_or(Why::HeadTick)?;
         fit(k, r, pair, now.tick)?;
@@ -683,18 +703,24 @@ impl GSSimRosterTurn {
             let within = side <= rests.side && up <= rests.up && slack <= rests.down;
             want(!far && within, Why::Far)
         });
-        match (seen, &self.near) {
-            (Err(Why::VolumesClear | Why::Far), Some(near)) => {
-                near.visit(k, r, now, None, feet)?;
+        let near = match (seen, &self.near) {
+            (Err(Why::VolumesClear | Why::Far), Some(near)) => Some(near),
+            (seen, _) => {
+                seen?;
+                None
             }
-            (seen, _) => seen?,
-        }
+        };
         let tunables = part(&r.controller, &k.tunables)?;
         let crouched = num(&tunables, &k.crouch_height)? + rests.lift;
         let ratio = (crouched / num(&tunables, &k.stand_height)?.max(0.01)).clamp(0.0, 1.0);
         let crouch = num(&r.state, &k.crouch_fraction)?.clamp(0.0, 1.0);
         let scale = 1.0 + (ratio - 1.0) * crouch;
-        turn_of(k, r, pair, now, Some(scale), feet).ok_or(Why::Field)
+        let turn = turn_of(k, r, pair, now, Some(scale), feet).ok_or(Why::Field)?;
+        let moved = match near {
+            Some(near) => near.visit(k, r, now, moves, feet)?,
+            None => None,
+        };
+        turn.moved(k, r, moved)
     }
 
     /// Writes player `id`'s turn, in the script's order.
@@ -793,14 +819,14 @@ impl GSSimRosterTurn {
 
 impl Near {
     /// `_map_volumes_act` and the pit lookup on player `r` at `feet`: `None` when they leave it as it is, and a refusal, with
-    /// nothing written, when a ladder, water or a teleport has it. `moves`: the motor batch with the player's collision and
-    /// pass-out masks; without it (a body that sits the tick out) a push, gravity or conveyor is the script's.
+    /// nothing written, when a ladder, water or a teleport has it. `moves` is asked for a player that a push, gravity or
+    /// conveyor may have; when it has none, that player is the script's.
     fn visit(
         &self,
         k: &Names,
         r: &Enrolled,
         now: &Frame,
-        moves: Option<(&Gd<Object>, i64, i64)>,
+        moves: impl FnOnce() -> Option<Moves>,
         feet: Vector3,
     ) -> Result<Option<Moved>, Why> {
         let f: PackedFloat64Array = field(&r.state, &k._f).ok_or(Why::Field)?;
@@ -844,8 +870,8 @@ impl Near {
         if (held(feet)? | volumes.bits(start, below, above)) & BRUSH == 0 {
             return Ok(None);
         }
-        let (batch, collision, pass_out) = moves.ok_or(Why::Brush)?;
-        let native: Gd<GSSimMotorBatch> = field(batch, &k._native).ok_or(Why::Field)?;
+        want(now.gates & MECHANICS != 0, Why::Brush)?;
+        let (native, collision, pass_out) = moves().ok_or(Why::Brush)?;
         let slot: i64 = field(&motor, &k.batch_slot).ok_or(Why::Field)?;
         let ask = Ask {
             hulls: TOLD,
@@ -878,6 +904,58 @@ impl Near {
             ran_out: out.ran_out,
         }))
     }
+}
+
+impl Turn {
+    /// This turn once the volumes made `moved` of player `r`, which is written.
+    fn moved(mut self, k: &Names, r: &Enrolled, moved: Option<Moved>) -> Result<Turn, Why> {
+        let Some(moved) = moved else {
+            return Ok(self);
+        };
+        let feet = vector(moved.state.position);
+        moved.keep(k, r).ok_or(Why::Field)?;
+        self.carried = feet != self.feet;
+        self.feet = feet;
+        Ok(self)
+    }
+}
+
+/// The motor batch of player `r`, when its row there still holds the player's state, body and tunables (`batch_steady`, and
+/// `_slot_for` of the batch's script); `None` leaves the player to the script.
+fn current(k: &Names, r: &Enrolled) -> Option<Moves> {
+    let motor: Gd<Object> = field(&r.controller, &k.motor)?;
+    let tunables: Gd<Object> = field(&motor, &k.tunables)?;
+    let same = |a: &StringName, b: &StringName| motor.get(a) == motor.get(b);
+    let off = |o: &Gd<Object>, name| field::<bool>(o, name) == Some(false);
+    let f: PackedFloat64Array = field(&r.state, &k._f)?;
+    let c = f.as_slice().get(..6)?;
+    let at = |i: usize| Vector3::new(c[i] as f32, c[i + 1] as f32, c[i + 2] as f32);
+    let holds = field::<i64>(&motor, &k.batch_slot)? >= 0
+        && off(&r.state, &k.batch_dirty)
+        && off(&motor, &k.batch_slot_tun_custom)
+        && off(&motor, &k.batch_tun_custom)
+        && is(
+            &motor.get(&k.batch_slot_state),
+            r.state.instance_id_unchecked(),
+        )
+        && is(
+            &motor.get(&k.batch_slot_tun_for),
+            tunables.instance_id_unchecked(),
+        )
+        && motor.get(&k.batch_slot_tun_rev) == tunables.get(&k.revision)
+        && same(&k.batch_slot_tun_scale, &k.max_speed_scale)
+        && same(&k.batch_slot_body, &k.batch_body)
+        && field::<Vector3>(&motor, &k.batch_slot_position)? == at(0)
+        && field::<Vector3>(&motor, &k.batch_slot_velocity)? == at(3);
+    if !holds {
+        return None;
+    }
+    let body: Gd<Object> = field(&motor, &k.body)?;
+    Some((
+        field(&motor, &k.batch_slot_owner)?,
+        field(&body, &k.collision_mask)?,
+        field(&body, &k.pass_out_mask)?,
+    ))
 }
 
 impl Moved {
@@ -989,6 +1067,21 @@ const WHYS: [&str; 23] = [
     "pit",
     "brush",
 ];
+
+impl Why {
+    /// Whether [`GSSimRosterTurn::unasked`] may still take the turn: only the post-head pass or the prefilter stood in the way.
+    fn asks_again(self) -> bool {
+        matches!(
+            self,
+            Why::VolumesClear
+                | Why::HeadRow
+                | Why::HeadRan
+                | Why::HeadSkip
+                | Why::HeadEnd
+                | Why::Far
+        )
+    }
+}
 
 /// Adds a taken turn's bits to what `run` answers.
 fn count(said: &mut [i64; SPENT + 1], took: i64) {
