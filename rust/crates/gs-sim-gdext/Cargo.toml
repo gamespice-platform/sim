@@ -14,6 +14,8 @@ crate-type = ["cdylib"]
 godot = "0.5.5"
 # The binding's cell, patched (rust/vendor/godot-cell): GSSimCell switches its notify mode.
 godot-cell = "0.5.5"
+# The binding's object checks, patched (rust/vendor/godot-core): GSSimCell switches them back too.
+godot-core = "0.5.5"
 gs-sim-bots = { path = "../gs-sim-bots", optional = true }
 gs-sim-brain = { path = "../gs-sim-brain", optional = true }
 gs-sim-snapshot = { path = "../gs-sim-snapshot", optional = true }
