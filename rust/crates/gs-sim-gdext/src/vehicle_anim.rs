@@ -32,6 +32,7 @@ impl GSSimVehicleAnim {
         ops: PackedFloat64Array,
         targets: VarArray,
     ) -> bool {
+        crate::calls::hit("GSSimVehicleAnim.setup");
         let p = params.as_slice();
         if p.len() < 6 || !ops.len().is_multiple_of(ROW) {
             return false;
@@ -61,6 +62,7 @@ impl GSSimVehicleAnim {
 
     #[func]
     fn fire(&mut self, index: i64) {
+        crate::calls::hit("GSSimVehicleAnim.fire");
         if let (Some(anim), Ok(i)) = (self.anim.as_mut(), usize::try_from(index)) {
             anim.fire(i);
         }
@@ -70,6 +72,7 @@ impl GSSimVehicleAnim {
     /// bits, or -1 before `setup`.
     #[func]
     fn step(&mut self, delta: f64, body: Transform3D, inputs: PackedFloat64Array) -> i64 {
+        crate::calls::hit("GSSimVehicleAnim.step");
         let Some(anim) = self.anim.as_mut() else {
             return -1;
         };
