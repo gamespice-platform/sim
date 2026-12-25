@@ -4,6 +4,7 @@
 
 use gs_sim_math::{Vec3, Xform, clampf, maxf, minf};
 
+pub mod anim;
 pub mod craft;
 
 const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);

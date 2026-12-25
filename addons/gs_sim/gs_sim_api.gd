@@ -96,5 +96,6 @@ extends RefCounted
 # 88: GSSimFigureMind.API 3 (the air state is held over the touch between two hops).
 # 89: GSSimBotMind.set_places, pick_told and row_waypoint.
 # 91: GSSimRagdollPose.seed_between (90 is held by the unlanded view arms sleeve twin).
-const LEVEL := 91
+# 92: GSSimVehicleAnim (vehicle model posing: setup, fire, step).
+const LEVEL := 92
 const OLDEST := 1
