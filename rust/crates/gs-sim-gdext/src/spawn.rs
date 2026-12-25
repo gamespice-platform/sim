@@ -105,6 +105,34 @@ impl GSSimSpawnPick {
         gs_sim_spawn::draw_site(weights.as_slice(), roll)
     }
 
+    /// The distance from each of [param sites] to the nearest of [param points], INF for none.
+    #[func]
+    fn nearest_to(
+        &self,
+        sites: PackedVector3Array,
+        points: PackedVector3Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimSpawnPick.nearest_to");
+        PackedFloat64Array::from(gs_sim_spawn::nearest_to(&pts(&sites), &pts(&points)).as_slice())
+    }
+
+    /// The indices of the weighted [param sites] no friend stands within [param gap] of, the gap halved
+    /// while that leaves none; empty when the whole pool stands.
+    #[func]
+    fn clear_of(
+        &self,
+        sites: PackedVector3Array,
+        weights: PackedFloat64Array,
+        friends: PackedVector3Array,
+        gap: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimSpawnPick.clear_of");
+        gs_sim_spawn::clear_of(&pts(&sites), weights.as_slice(), &pts(&friends), gap)
+            .into_iter()
+            .map(|i| i as i32)
+            .collect()
+    }
+
     /// How many of [param players] stand within [param radius] of each of [param sites].
     #[func]
     fn occupancy(

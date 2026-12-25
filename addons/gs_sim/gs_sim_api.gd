@@ -111,5 +111,6 @@ extends RefCounted
 # 104: GSSimDeathEyes.
 # 105: GSSimRosterTurn.modes (climbing and swimming at the map's volumes).
 # 106: GSSimRosterGuns.throwers and throwers_of (who holds a throwable).
-const LEVEL := 106
+# 107: GSSimSpawnPick.clear_of and nearest_to (spawn sites against friends and earlier picks).
+const LEVEL := 107
 const OLDEST := 1

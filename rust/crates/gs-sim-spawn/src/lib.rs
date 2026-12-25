@@ -29,6 +29,54 @@ pub fn nearest(at: [f32; 3], points: &[[f32; 3]]) -> f64 {
     best.sqrt()
 }
 
+/// `GSSpawnScoring.nearest_distance` per site: Godot's `Vector3.distance_to`, so the root is an f32's.
+pub fn nearest_to(sites: &[[f32; 3]], points: &[[f32; 3]]) -> Vec<f64> {
+    let near = |at: &[f32; 3]| {
+        let mut best = f32::INFINITY;
+        for p in points {
+            let d = dist_sq(*at, *p);
+            if d < best {
+                best = d;
+            }
+        }
+        f64::from(best.sqrt())
+    };
+    sites.iter().map(near).collect()
+}
+
+/// `GSSpawnScoring._clear_of_friends`: the weighted sites no friend stands within `gap` of, the gap
+/// halved while that leaves none. Empty when the whole pool stands (no gap, no friends, or a friend
+/// on every site).
+pub fn clear_of(
+    sites: &[[f32; 3]],
+    weights: &[f64],
+    friends: &[[f32; 3]],
+    mut gap: f64,
+) -> Vec<usize> {
+    if friends.is_empty() || gap <= 0.1 {
+        return Vec::new();
+    }
+    let near: Vec<(usize, f64)> = sites
+        .iter()
+        .zip(weights)
+        .enumerate()
+        .filter(|(_, (_, w))| **w > 0.0)
+        .map(|(i, (at, _))| (i, nearest(*at, friends)))
+        .collect();
+    while gap > 0.1 {
+        let clear: Vec<usize> = near
+            .iter()
+            .filter(|(_, d)| *d >= gap)
+            .map(|(i, _)| *i)
+            .collect();
+        if !clear.is_empty() {
+            return clear;
+        }
+        gap *= 0.5;
+    }
+    Vec::new()
+}
+
 /// `GSSpawnScoring._damping`: 0 inside the minimum gap of an enemy or a recent pick, else the
 /// product of the recent-pick and enemy falloffs.
 pub fn damping(rules: &Scatter, recent: &[[f32; 3]], at: [f32; 3], enemies: &[[f32; 3]]) -> f64 {
@@ -268,6 +316,24 @@ mod tests {
     fn nearest_is_inf_for_no_points() {
         assert_eq!(nearest([0.0; 3], &[]), f64::INFINITY);
         assert_eq!(nearest([0.0; 3], &[[3.0, 4.0, 0.0], [0.0, 0.0, 6.0]]), 5.0);
+    }
+
+    #[test]
+    fn nearest_to_answers_per_site() {
+        let near = nearest_to(&[[0.0; 3], [3.0, 0.0, 0.0]], &[[3.0, 4.0, 0.0]]);
+        assert_eq!(near, vec![5.0, 4.0]);
+        assert_eq!(nearest_to(&[[0.0; 3]], &[]), vec![f64::INFINITY]);
+    }
+
+    #[test]
+    fn clear_of_halves_the_gap_until_a_site_stands_clear() {
+        let sites = [[0.0; 3], [1.5, 0.0, 0.0], [9.0, 0.0, 0.0]];
+        let friends = [[0.0; 3]];
+        assert_eq!(clear_of(&sites, &[1.0; 3], &friends, 2.0), vec![2]);
+        assert_eq!(clear_of(&sites, &[1.0, 1.0, 0.0], &friends, 2.0), vec![1]);
+        assert!(clear_of(&sites[..1], &[1.0], &friends, 2.0).is_empty());
+        assert!(clear_of(&sites, &[1.0; 3], &[], 2.0).is_empty());
+        assert!(clear_of(&sites, &[1.0; 3], &friends, 0.0).is_empty());
     }
 
     #[test]
