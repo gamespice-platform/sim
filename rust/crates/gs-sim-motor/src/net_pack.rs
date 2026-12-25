@@ -3,6 +3,8 @@
 //! call instead of a property read per field. Same integers as the script, bit for bit. [`pull`] adds the
 //! sub-quantum hold a carrier applies after it, so the whole movement pull is one call.
 
+use crate::stamina::Stamina;
+
 /// `GSFpsCommand.BUTTON_BITS`.
 pub const BUTTON_BITS: u32 = 8;
 
@@ -158,9 +160,27 @@ pub fn pack_timers2(cols: &[f64]) -> i64 {
 
 /// `GSFpsNetSync.pack_stamina`.
 pub fn pack_stamina(extra: &Extra) -> i64 {
-    roundi(gs_sim_math::clampf(extra.stamina, 0.0, 1.0) * 16383.0)
-        | i64::from(extra.stamina_exhausted) << 14
-        | roundi(extra.stamina_delay_left * 2048.0).clamp(0, 8191) << 15
+    pack_stamina_of(Stamina {
+        left: extra.stamina,
+        exhausted: extra.stamina_exhausted,
+        delay_left: extra.stamina_delay_left,
+    })
+}
+
+/// `pack_stamina` of the stamina alone.
+pub fn pack_stamina_of(s: Stamina) -> i64 {
+    roundi(gs_sim_math::clampf(s.left, 0.0, 1.0) * 16383.0)
+        | i64::from(s.exhausted) << 14
+        | roundi(s.delay_left * 2048.0).clamp(0, 8191) << 15
+}
+
+/// `GSFpsNetSync.unpack_stamina`.
+pub fn unpack_stamina(code: i64) -> Stamina {
+    Stamina {
+        left: (code & 16383) as f64 / 16383.0,
+        exhausted: (code >> 14) & 1 == 1,
+        delay_left: ((code >> 15) & 8191) as f64 / 2048.0,
+    }
 }
 
 /// All four: `[flags, timers, timers2, stamina]`. `cols` is at least `GSFpsStateColumns.STRIDE` long.

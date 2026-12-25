@@ -103,5 +103,6 @@ extends RefCounted
 # 96: GSSimKillcamFires.
 # 97: GSSimMarkCrowd.
 # 98: GSSimRosterTick.walk_row.
-const LEVEL := 98
+# 99: GSSimRosterTick runs sprint stamina.
+const LEVEL := 99
 const OLDEST := 1

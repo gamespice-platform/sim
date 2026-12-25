@@ -5,6 +5,7 @@
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, Script};
 use godot::prelude::*;
+use gs_sim_motor::stamina::{self, Rules, Stamina};
 use gs_sim_motor::state::{
     CONSTS_LEN, ROW_BODY, ROW_CONSTS, ROW_CROUCH, ROW_EVENTS, ROW_FILL, ROW_REUSE, ROW_SCRIPT_OK,
 };
@@ -64,7 +65,8 @@ names! {
     _f, surface, modifiers, airborne_time, tick, pitch, ground_ticks, sprinting, stamina, stamina_exhausted,
     stamina_delay_left, batch_dirty, mark_dirty, buttons, r#move, yaw,
     // Tunables and surfaces.
-    can_noclip, collision_mask, revision, stamina_enabled, can_sprint, can_crouch, can_walk, pitch_min, pitch_max,
+    can_noclip, collision_mask, revision, stamina_enabled, stamina_drain, sprint_load_drain, stamina_recover,
+    stamina_resume_at, stamina_exhaust_delay, can_sprint, can_crouch, can_walk, pitch_min, pitch_max,
     step_height, push, jump_scale, max_speed_scale, friction_scale, accelerate_scale, deny_move,
     jump_velocity, air_accelerate, gravity, wall_run_gravity_scale,
     // A modifier's definition and what the held ones add up to.
@@ -150,7 +152,8 @@ pub(crate) struct Tun {
     can_noclip: bool,
     mask: i64,
     revision: i64,
-    stamina: bool,
+    /// Its sprint stamina, when it has any.
+    stamina: Option<Rules>,
     can_sprint: bool,
     can_crouch: bool,
     can_walk: bool,
@@ -199,6 +202,7 @@ pub(crate) struct Start {
     pitch: f64,
     grounded: bool,
     sprint: bool,
+    stamina: Stamina,
     rest: bool,
     bits: i64,
     refill: Option<Refill>,
@@ -276,6 +280,10 @@ const WHYS: [&str; 14] = [
 
 #[godot_api]
 impl GSSimRosterTick {
+    /// 2: sprint stamina is run here; before, a player with it was left to the script.
+    #[constant]
+    const API: i64 = 2;
+
     /// What makes a player plain: [param is_plain] answers whether a controller's script is (asked once a script), its motor
     /// and state have exactly [param motor_script] and [param state_script]; [param ready] is the motor's BATCH_READY.
     #[func]
@@ -429,7 +437,7 @@ impl GSSimRosterTick {
                 self.refuse();
                 break;
             }
-            let Some(mut s) = self.start(i, &c, native, flags) else {
+            let Some(mut s) = self.start(i, &c, native, flags, delta) else {
                 self.refuse();
                 break;
             };
@@ -553,7 +561,17 @@ impl GSSimRosterTick {
             can_noclip: field(t, &k.can_noclip)?,
             mask: field(t, &k.collision_mask)?,
             revision: field(t, &k.revision)?,
-            stamina: field(t, &k.stamina_enabled)?,
+            stamina: if field(t, &k.stamina_enabled)? {
+                Some(Rules {
+                    drain: field(t, &k.stamina_drain)?,
+                    load_drain: field(t, &k.sprint_load_drain)?,
+                    recover: field(t, &k.stamina_recover)?,
+                    resume_at: field(t, &k.stamina_resume_at)?,
+                    exhaust_delay: field(t, &k.stamina_exhaust_delay)?,
+                })
+            } else {
+                None
+            },
             can_sprint: field(t, &k.can_sprint)?,
             can_crouch: field(t, &k.can_crouch)?,
             can_walk: field(t, &k.can_walk)?,
@@ -592,6 +610,7 @@ impl GSSimRosterTick {
         c: &Gd<Object>,
         native: InstanceId,
         flags: i64,
+        delta: f64,
     ) -> Option<Start> {
         self.asked.set(Why::Objects);
         if !self.enrol(i, c) {
@@ -610,7 +629,7 @@ impl GSSimRosterTick {
         let t = self.tun(&tunables)?;
         let t_id = tunables.instance_id();
         let k = &self.k;
-        if t.can_noclip || t.stamina || field::<i64>(&body, &k.collision_mask)? != t.mask {
+        if t.can_noclip || field::<i64>(&body, &k.collision_mask)? != t.mask {
             return None;
         }
         let r = self.rows[i].as_ref()?;
@@ -672,12 +691,23 @@ impl GSSimRosterTick {
         }
         let buttons: i64 = field(&cmd, &k.buttons)?;
         let wish: Vector2 = field(&cmd, &k.r#move)?;
-        let sprint = buttons & BUTTON_SPRINT != 0
+        let wants = buttons & BUTTON_SPRINT != 0
             && t.can_sprint
             && f64::from(wish.length_squared()) > 0.0001
             && !(t.can_crouch && buttons & BUTTON_CROUCH != 0)
             && !(t.can_walk && buttons & BUTTON_WALK != 0)
             && !field::<bool>(&field::<Gd<Object>>(m, &k._effects)?, &k.deny_move)?;
+        let (sprint, stamina) = match &t.stamina {
+            Some(rules) => {
+                let now = Stamina {
+                    left: field(s, &k.stamina)?,
+                    exhausted: field(s, &k.stamina_exhausted)?,
+                    delay_left: field(s, &k.stamina_delay_left)?,
+                };
+                stamina::tick(rules, now, wants, field(m, &k.load_fraction)?, delta)
+            }
+            None => (wants, stamina::FULL),
+        };
         let filled = if sprint {
             buttons
         } else {
@@ -742,6 +772,7 @@ impl GSSimRosterTick {
             },
             grounded,
             sprint,
+            stamina,
             rest,
             bits,
             f,
@@ -910,8 +941,8 @@ impl GSSimRosterTick {
         };
         put(st, &k.ground_ticks, ticks);
         put(st, &k.sprinting, s.sprint);
-        put(st, &k.stamina, 1.0);
-        put(st, &k.stamina_exhausted, false);
-        put(st, &k.stamina_delay_left, 0.0);
+        put(st, &k.stamina, s.stamina.left);
+        put(st, &k.stamina_exhausted, s.stamina.exhausted);
+        put(st, &k.stamina_delay_left, s.stamina.delay_left);
     }
 }

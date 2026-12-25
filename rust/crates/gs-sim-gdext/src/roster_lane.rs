@@ -77,7 +77,7 @@ impl GSSimRosterTick {
             self.refuse();
             return 0;
         }
-        let Some(mut s) = self.start(0, &c, native.instance_id(), flags) else {
+        let Some(mut s) = self.start(0, &c, native.instance_id(), flags, delta) else {
             self.refuse();
             return 0;
         };
