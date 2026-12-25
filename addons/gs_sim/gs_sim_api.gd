@@ -109,5 +109,7 @@ extends RefCounted
 # 102: GSSimCell.set_checks_as_upstream and checks_as_upstream.
 # 103: GSSimVehicleRunOver.step and GSSimVehicleWalker (next, forget, clear).
 # 104: GSSimDeathEyes.
-const LEVEL := 104
+# 105: GSSimRosterTurn.modes (climbing and swimming at the map's volumes).
+# 106: GSSimRosterGuns.throwers and throwers_of (who holds a throwable).
+const LEVEL := 106
 const OLDEST := 1

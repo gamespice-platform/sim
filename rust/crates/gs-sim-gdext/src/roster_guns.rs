@@ -12,6 +12,9 @@ use std::collections::{HashMap, HashSet};
 const DIRTY: i32 = 1;
 const OTHER_RULES: i32 = 2;
 const FIRED: i32 = 4;
+/// Flags of [method GSSimRosterGuns.throwers]: the throwable is up, and its last throw's trigger is still down.
+const IN_HAND: i32 = 1;
+const LATCHED: i32 = 2;
 /// Floats per row of `GSSimWorld.sights`.
 const SIGHT: usize = 4;
 
@@ -28,11 +31,14 @@ macro_rules! names {
 names! {
     // A player.
     controller, weapons, arsenal, health, _command, rust_turn, fire_weapon, fire_settle_slack_ticks, _late_behind_now,
+    nade_latch,
     // Its controller.
     state, tunables, batch_dirty, sprint_can_shoot, sprint_shot_follows_barrel,
     // Its rig, health and commands.
     _last_tick, _previous_command, _aim_ticks, _ads_progress, _ads_move, buttons, slot, invulnerable,
     invulnerable_until_tick,
+    // Its arsenal.
+    _current, current_slot,
 }
 
 /// A player's objects, kept while they stay the same.
@@ -52,6 +58,8 @@ pub struct GSSimRosterGuns {
     #[init(val = Callable::invalid())]
     is_plain: Callable,
     plain: HashMap<InstanceId, bool>,
+    /// Whether an arsenal's script leaves `current_slot` as the stock one has it.
+    stock: HashMap<InstanceId, bool>,
     players: HashMap<i64, Enrolled>,
     rules: Vector3,
 }
@@ -151,6 +159,38 @@ impl GSSimRosterGuns {
         PackedInt32Array::from(&out[..])
     }
 
+    /// The rows of [param ordered] with a throwable up or its trigger latched, as pairs of index and flags (1 in hand, 2
+    /// latched). [param slot] is the throwables' slot; [param is_stock] answers, once per script of an arsenal, whether its
+    /// `current_slot` is the stock one. Any other arsenal is asked itself.
+    #[func]
+    fn throwers(&mut self, ordered: AnyArray, slot: i64, is_stock: Callable) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterGuns.throwers");
+        let mut out = Vec::new();
+        for i in 0..ordered.len() {
+            self.note_thrower(i, &ordered.at(i), slot, &is_stock, &mut out);
+        }
+        PackedInt32Array::from(&out[..])
+    }
+
+    /// [method throwers] for the players [param ids] names in [param players], by index into [param ids].
+    #[func]
+    fn throwers_of(
+        &mut self,
+        ids: AnyArray,
+        players: AnyDictionary,
+        slot: i64,
+        is_stock: Callable,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterGuns.throwers_of");
+        let mut out = Vec::new();
+        for i in 0..ids.len() {
+            if let Some(player) = players.get(&ids.at(i)) {
+                self.note_thrower(i, &player, slot, &is_stock, &mut out);
+            }
+        }
+        PackedInt32Array::from(&out[..])
+    }
+
     /// The first player's settle slack, whether a sprint blocks fire, and whether a sprint's shot follows the barrel.
     #[func]
     fn rules(&self) -> Vector3 {
@@ -233,6 +273,48 @@ impl GSSimRosterGuns {
 }
 
 impl GSSimRosterGuns {
+    /// Adds `player`'s row to `out` when it holds a throwable or has the latch on.
+    fn note_thrower(
+        &mut self,
+        row: usize,
+        player: &Variant,
+        slot: i64,
+        is_stock: &Callable,
+        out: &mut Vec<i32>,
+    ) {
+        let Ok(player) = player.try_to::<Gd<Object>>() else {
+            return;
+        };
+        let mut flags = 0;
+        if field::<bool>(&player, &self.k.nade_latch).unwrap_or(false) {
+            flags |= LATCHED;
+        }
+        if let Some(arsenal) = field::<Gd<Object>>(&player, &self.k.arsenal)
+            && self.slot_up(arsenal, is_stock) == Some(slot)
+        {
+            flags |= IN_HAND;
+        }
+        if flags != 0 {
+            out.extend([row as i32, flags]);
+        }
+    }
+
+    /// The slot `arsenal` has up; an overriding script answers for itself.
+    fn slot_up(&mut self, mut arsenal: Gd<Object>, is_stock: &Callable) -> Option<i64> {
+        let stock = arsenal.get_script().is_some_and(|s| {
+            *self.stock.entry(s.instance_id()).or_insert_with(|| {
+                is_stock
+                    .call(&[arsenal.to_variant()])
+                    .try_to()
+                    .unwrap_or(false)
+            })
+        });
+        if stock {
+            return field(&arsenal, &self.k._current);
+        }
+        arsenal.call(&self.k.current_slot, &[]).try_to().ok()
+    }
+
     /// Ends one unused turn; false, with nothing written, when a script has to.
     fn end(&mut self, id: i64, player: &Variant, tick: i64) -> bool {
         self.enrol(id, player);

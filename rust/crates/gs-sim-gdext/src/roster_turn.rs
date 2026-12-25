@@ -2,19 +2,23 @@
 //! turn. Fatal Contact's `_finish_batched_player` with `tick_post_head` and `_order_turn` is the specification; a row that is
 //! settled, quiet, near a volume, fallen out or not answered by the post-head pass goes back to them untouched; with
 //! `take_headed` the last three run the script's head and only the rest here. A `run` told of the map's [`Near`] takes the
-//! pushes, gravity and conveyors of a player near a volume itself, and stops only at a ladder, water or a pit. Told how
+//! pushes, gravity and conveyors of a player near a volume itself, and stops only at a ladder, water or a pit; told of the
+//! two modes as well (`modes`), only at a pit. Told how
 //! resting bodies are fitted (`rests`), it also takes the turns of players whose body sits the tick out, and those of bodies
 //! the post-head pass did not answer, from the player's state alone.
 
 use crate::batch::GSSimMotorBatch;
 use crate::hulls::GSSimHullWorld;
-use crate::motor_places::Ask;
+use crate::motor_places::{Ask, read_places};
 use crate::roster_tick::{AIR, GROUND, GSSimRosterTick, MODE, add, field, is, put};
 use crate::roster_tick_end::Ended;
 use crate::volumes::GSSimVolumes;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_motor::Vec3;
+use gs_sim_motor::ladder::LadderTun;
+use gs_sim_motor::places::Places;
+use gs_sim_motor::swim::SwimTun;
 use gs_sim_motor::tick::State;
 use std::collections::HashMap;
 
@@ -72,7 +76,7 @@ names! {
     controller, state_row, _command, health, hitboxes, _combat, player_id, rust_turn, aiming, protected_view, _render,
     _settled_tick, _quiet_tick, _head_tick, _head_row, _head_out, _volumes_clear_tick, _tick_start, _post_moved, _fit_k,
     _view_owed, _posture_tick, _late_behind_now, _muzzle, late_fire_aim, late_fire_behind, flag_one_hand, hull_slot,
-    ladder, swim, _fall_out_depth, flashlight_cfg, flashlight_ready, _flashlight_held, rust_lamp, rust_lamp_due, rust_lamp_press,
+    ladder, swim, mode_id, float_depth, wish, now, _jumped_off_tick, _fall_out_depth, flashlight_cfg, flashlight_ready, _flashlight_held, rust_lamp, rust_lamp_due, rust_lamp_press,
     rust_lamp_was, rust_lamp_alive, muzzle_position, _fit_hitboxes_k, _flashlight_hands, global_position,
     _post_head,
     // Its row and health.
@@ -124,6 +128,16 @@ struct Near {
     /// Added to every reach, and how far over a volume still counts as near it.
     slop: f64,
     top: f64,
+}
+
+/// A map's volumes with its ladders and water, and what a player's two modes must be for them to run here.
+struct Modes {
+    places: Places,
+    ladder_id: i64,
+    ladder_reach: f64,
+    swim_id: i64,
+    waist: f64,
+    float_depth: f64,
 }
 
 /// How a resting body is fitted and found clear of the volumes ([`GSSimRosterTurn::rests`]).
@@ -194,6 +208,7 @@ pub struct GSSimRosterTurn {
     players: HashMap<i64, Enrolled>,
     now: Frame,
     near: Option<Near>,
+    modes: Option<Modes>,
     rests: Option<Rests>,
     hulls: Option<Gd<GSSimHullWorld>>,
     anchors: Variant,
@@ -228,6 +243,7 @@ impl GSSimRosterTurn {
         self.players.clear();
         self.hulls = None;
         self.near = None;
+        self.modes = None;
         self.anchors = Variant::nil();
         self.drop_orders();
     }
@@ -283,6 +299,33 @@ impl GSSimRosterTurn {
             slop,
             top,
         });
+    }
+
+    /// Lets a player near a volume climb and swim here too: the map's volumes as [method GSSimMotorBatch.set_places] takes
+    /// them, with its ladders and water as the tails of a stock player's two modes. A player whose modes have another id,
+    /// reach, waist or float depth is the script's, and so is a teleport. Told once a map; empty tails take it back. False,
+    /// with nothing kept, when either tail is empty or a row cannot be read.
+    #[func]
+    fn modes(
+        &mut self,
+        rules: PackedFloat64Array,
+        pushes: PackedFloat64Array,
+        gravities: PackedFloat64Array,
+        conveyors: PackedFloat64Array,
+        ladder: PackedFloat64Array,
+        swim: PackedFloat64Array,
+    ) -> bool {
+        crate::calls::hit("GSSimRosterTurn.modes");
+        self.modes = None;
+        if ladder.is_empty() || swim.is_empty() {
+            return false;
+        }
+        let none = PackedFloat64Array::new();
+        let read = read_places(
+            &rules, &pushes, &gravities, &conveyors, &none, &ladder, &swim,
+        );
+        self.modes = read.and_then(Modes::of);
+        self.modes.is_some()
     }
 
     /// Lets [method run] and [method take_rest] take players whose body sits the tick out (no motor tick, no post-head row).
@@ -679,7 +722,7 @@ impl GSSimRosterTurn {
             }
             turn => turn?,
         };
-        let moved = near.visit(k, r, now, moves, turn.feet)?;
+        let moved = near.visit(k, r, now, self.modes.as_ref(), moves, turn.feet)?;
         turn.moved(k, r, moved)
     }
 
@@ -725,7 +768,7 @@ impl GSSimRosterTurn {
         let scale = 1.0 + (ratio - 1.0) * crouch;
         let turn = turn_of(k, r, pair, now, Some(scale), feet).ok_or(Why::Field)?;
         let moved = match near {
-            Some(near) => near.visit(k, r, now, moves, feet)?,
+            Some(near) => near.visit(k, r, now, self.modes.as_ref(), moves, feet)?,
             None => None,
         };
         turn.moved(k, r, moved)
@@ -825,22 +868,57 @@ impl GSSimRosterTurn {
     }
 }
 
+impl Modes {
+    /// `None` without both modes on the players.
+    fn of(places: Places) -> Option<Self> {
+        let (ladder, swim) = (
+            LadderTun::read(&places.ladder)?,
+            SwimTun::read(&places.swim)?,
+        );
+        let (ladder_id, ladder_reach) = (ladder.mode_id, ladder.reach);
+        let (swim_id, waist, float_depth) = (swim.mode_id, swim.waist, swim.float_depth);
+        (ladder_id >= 0 && swim_id >= 0 && ladder_id != swim_id).then_some(Self {
+            places,
+            ladder_id,
+            ladder_reach,
+            swim_id,
+            waist,
+            float_depth,
+        })
+    }
+
+    /// Whether a player's `ladder` and `swim` are the modes this was told of.
+    fn fits(&self, k: &Names, ladder: &Gd<Object>, swim: &Gd<Object>) -> Option<bool> {
+        Some(
+            field::<i64>(ladder, &k.mode_id)? == self.ladder_id
+                && field::<f64>(ladder, &k.reach)? == self.ladder_reach
+                && field::<i64>(swim, &k.mode_id)? == self.swim_id
+                && field::<f64>(swim, &k.waist)? == self.waist
+                && field::<f64>(swim, &k.float_depth)? == self.float_depth,
+        )
+    }
+}
+
 impl Near {
     /// `_map_volumes_act` and the pit lookup on player `r` at `feet`: `None` when they leave it as it is, and a refusal, with
-    /// nothing written, when a ladder, water or a teleport has it. `moves` is asked for a player that a push, gravity or
-    /// conveyor may have; when it has none, that player is the script's.
+    /// nothing written, when a teleport has it, or without `modes` a ladder or water. `moves` is asked for a player that a
+    /// volume may have; when it has none, that player is the script's.
     fn visit(
         &self,
         k: &Names,
         r: &Enrolled,
         now: &Frame,
+        modes: Option<&Modes>,
         moves: impl FnOnce() -> Option<Moves>,
         feet: Vector3,
     ) -> Result<Option<Moved>, Why> {
         let f: PackedFloat64Array = field(&r.state, &k._f).ok_or(Why::Field)?;
         let mode = f.as_slice().get(MODE).map(|m| *m as i64);
-        // Climbing, swimming and flying have rules of their own at a volume.
-        want(matches!(mode, Some(GROUND | AIR)), Why::Mode)?;
+        let climbs = modes.is_some_and(|m| mode == Some(m.ladder_id));
+        let swims = modes.is_some_and(|m| mode == Some(m.swim_id));
+        // Any other mode, flying too, has rules of its own at a volume.
+        let known = climbs || swims || matches!(mode, Some(GROUND | AIR));
+        want(known, Why::Mode)?;
         let part = |o: &Gd<Object>, name| field::<Gd<Object>>(o, name).ok_or(Why::Field);
         let num = |o: &Gd<Object>, name| field::<f64>(o, name).ok_or(Why::Field);
         let motor = part(&r.controller, &k.motor)?;
@@ -849,6 +927,9 @@ impl Near {
         let script = |o: &Gd<Object>| o.get_script().map(|s| s.instance_id());
         let stock = script(&ladder) == self.ladder && script(&swim) == self.swim;
         want(stock, Why::NotPlain)?;
+        if let Some(m) = modes {
+            want(m.fits(k, &ladder, &swim).ok_or(Why::Field)?, Why::NotPlain)?;
+        }
         let (reach, waist) = (num(&ladder, &k.reach)?, num(&swim, &k.waist)?);
         let start: Vector3 = field(&r.player, &k._tick_start).ok_or(Why::Field)?;
         let depth = num(&r.player, &k._fall_out_depth)?;
@@ -859,14 +940,17 @@ impl Near {
         let below = Vector3::new(side, (tall + self.slop) as f32, side);
         let above = Vector3::new(side, self.top as f32, side);
         let volumes = self.volumes.bind();
-        // Below zero (a place that is no number) has every bit.
+        // The bits near a place, WATER only for a wet waist. Below zero (a place that is no number) has every bit.
         let held = |at: Vector3| {
-            let bits = volumes.bits(at, below, above);
-            want(bits & LADDER == 0, Why::Ladder)?;
+            let mut bits = volumes.bits(at, below, above);
+            want(modes.is_some() || bits & LADDER == 0, Why::Ladder)?;
             if bits & WATER != 0 {
                 let middle = at + Vector3::UP * waist as f32;
                 let wet = volumes.bits(middle, Vector3::ZERO, Vector3::ZERO) & WATER != 0;
-                want(!wet, Why::Water)?;
+                want(modes.is_some() || !wet, Why::Water)?;
+                if !wet {
+                    bits &= !WATER;
+                }
             }
             if bits & PIT != 0 {
                 let body = Vector3::new(0.0, (self.pit_body + self.slop) as f32, 0.0);
@@ -875,26 +959,47 @@ impl Near {
             }
             Ok(bits)
         };
-        if (held(feet)? | volumes.bits(start, below, above)) & BRUSH == 0 {
+        let bits = held(feet)? | volumes.bits(start, below, above) & BRUSH;
+        // A climber is past both modes' `update`, a swimmer past its own.
+        let asks = match (climbs, swims) {
+            (true, _) => BRUSH,
+            (_, true) => BRUSH | LADDER,
+            _ => BRUSH | LADDER | WATER,
+        };
+        if bits & asks == 0 {
             return Ok(None);
         }
-        want(now.gates & MECHANICS != 0, Why::Brush)?;
-        let (native, collision, pass_out) = moves().ok_or(Why::Brush)?;
+        let why = match bits & asks {
+            b if b & BRUSH != 0 => Why::Brush,
+            b if b & LADDER != 0 => Why::Ladder,
+            _ => Why::Water,
+        };
+        want(now.gates & MECHANICS != 0, why)?;
+        let (native, collision, pass_out) = moves().ok_or(why)?;
         let slot: i64 = field(&motor, &k.batch_slot).ok_or(Why::Field)?;
+        let (wish, since_ladder) = match modes {
+            Some(_) => {
+                let at: i64 = field(&ladder, &k.now).ok_or(Why::Field)?;
+                let off: i64 = field(&ladder, &k._jumped_off_tick).ok_or(Why::Field)?;
+                (field(&ladder, &k.wish).ok_or(Why::Field)?, at - off)
+            }
+            None => (Vector3::ZERO, 0),
+        };
         let ask = Ask {
             hulls: TOLD,
             collision,
             pass_out,
-            wish: Vec3::default(),
+            wish: Vec3::new(wish.x, wish.y, wish.z),
             start: Some(Vec3::new(start.x, start.y, start.z)),
-            since_ladder: 0,
+            since_ladder,
             delta: now.delta,
         };
         let gravity = num(&tunables, &k.gravity)?;
         let (out, state) = {
             let batch = native.bind();
-            want(batch.places.rules.gravity == gravity, Why::Brush)?;
-            batch.visit_dry(slot, &ask).ok_or(Why::Brush)?
+            let places = modes.map_or(&batch.places, |m| &m.places);
+            want(places.rules.gravity == gravity, why)?;
+            batch.visit_of(places, slot, &ask).ok_or(why)?
         };
         if !out.changed && out.ran_out == 0 {
             return Ok(None);

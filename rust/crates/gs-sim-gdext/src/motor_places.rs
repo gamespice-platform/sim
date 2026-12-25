@@ -156,6 +156,16 @@ impl GSSimMotorBatch {
 
     /// What [`Self::visit`] would make of slot `slot`; nothing is written.
     pub(crate) fn visit_dry(&self, slot: i64, ask: &Ask) -> Option<(Visited, State)> {
+        self.visit_of(&self.places, slot, ask)
+    }
+
+    /// [`Self::visit_dry`] with the volumes `places` instead of the batch's own.
+    pub(crate) fn visit_of(
+        &self,
+        places: &Places,
+        slot: i64,
+        ask: &Ask,
+    ) -> Option<(Visited, State)> {
         let row = self.slots.get(usize::try_from(slot).ok()?)?;
         let (d, c) = (&row.data, &row.cols);
         if c.len() != crouch::COLS_LEN || d.tick.stale {
@@ -185,7 +195,7 @@ impl GSSimMotorBatch {
         let mut body = d.body.clone();
         let out = body
             .bind_mut()
-            .visit(&self.places, &mut s, v, d.tun.as_slice(), ask)?;
+            .visit(places, &mut s, v, d.tun.as_slice(), ask)?;
         Some((out, s))
     }
 
