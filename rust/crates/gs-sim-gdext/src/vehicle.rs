@@ -686,7 +686,7 @@ impl GSSimVehicleCraft {
     /// `GSVehicleChassis` craft's `_feel_crash`: the speed change of a crash, or 0.
     fn felt(&mut self, at: Vector3, v: Vector3, crash_speed: f64, g: f64, delta: f64) -> f64 {
         let placed = f64::from(at.distance_to(self.last_at))
-            > f64::from(self.last_velocity.length() + v.length()) * delta + 1.0;
+            > (f64::from(self.last_velocity.length()) + f64::from(v.length())) * delta + 1.0;
         self.last_at = at;
         let change = f64::from(
             (v - self.last_velocity + Vector3::new(0.0, (g * delta) as f32, 0.0)).length(),
@@ -1044,7 +1044,6 @@ impl GSSimVehicleCraft {
         solve(&input, craft::jet)
     }
 
-    /// Turret rows stepped by `delta`.
     /// `GSVehicleMounts.step`: the timers and aim of every mount, and the nodes turned to match.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -1069,17 +1068,17 @@ impl GSSimVehicleCraft {
         {
             if let Ok(Some(mut node)) = yaw.try_to::<Option<Gd<Node3D>>>() {
                 let mut turn = node.get_rotation();
-                let wanted = f64::from(rest.x) + row[0];
-                if f64::from(turn.y) != wanted {
-                    turn.y = wanted as f32;
+                let wanted = rest.x + row[0] as f32;
+                if turn.y != wanted {
+                    turn.y = wanted;
                     node.set_rotation(turn);
                 }
             }
             if let Ok(Some(mut node)) = pitch.try_to::<Option<Gd<Node3D>>>() {
                 let mut turn = node.get_rotation();
-                let wanted = f64::from(rest.y) + row[1];
-                if f64::from(turn.x) != wanted {
-                    turn.x = wanted as f32;
+                let wanted = rest.y + row[1] as f32;
+                if turn.x != wanted {
+                    turn.x = wanted;
                     node.set_rotation(turn);
                 }
             }
@@ -1087,6 +1086,7 @@ impl GSSimVehicleCraft {
         PackedFloat64Array::from(out)
     }
 
+    /// Turret rows stepped by `delta`.
     #[func]
     fn mounts(&mut self, rows: PackedFloat64Array, delta: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimVehicleCraft.mounts");
