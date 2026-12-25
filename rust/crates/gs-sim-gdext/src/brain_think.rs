@@ -36,6 +36,8 @@ pub(crate) mod flag {
     /// Walks ask `set_ways`' world for routes and rides.
     pub const WAYS: i64 = 1024;
     pub const FETCH: i64 = 2048;
+    /// It picks its own next waypoint (batched thinks only).
+    pub const PICK: i64 = 4096;
 }
 
 /// What is left for the script ([`GSSimBotMind::think_act`]'s first value).
@@ -335,7 +337,7 @@ impl GSSimBotMind {
         }
         let (peeking, chasing) = (self.memory.peeking, self.memory.chase_sound);
         let r = self.calm_row(
-            q.flags & (flag::STYLE | flag::TETHERED | flag::FETCH | flag::FREE),
+            q.flags & (flag::STYLE | flag::TETHERED | flag::FETCH | flag::FREE | flag::PICK),
             q.mode,
             q.eye,
             q.here,

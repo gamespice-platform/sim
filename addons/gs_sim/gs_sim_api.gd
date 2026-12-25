@@ -94,5 +94,6 @@ extends RefCounted
 # 86: GSSimRosterTurn.places.
 # 87: GSSimVehicleCraft.tick and mounts_step.
 # 88: GSSimFigureMind.API 3 (the air state is held over the touch between two hops).
-const LEVEL := 88
+# 89: GSSimBotMind.set_places, pick_told and row_waypoint.
+const LEVEL := 89
 const OLDEST := 1

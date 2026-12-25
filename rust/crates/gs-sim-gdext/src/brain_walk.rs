@@ -7,8 +7,10 @@ use godot::prelude::*;
 
 use crate::any_dict;
 use gs_sim_brain::climb::Climb;
-use gs_sim_brain::num::{Vec2, Vec3};
-use gs_sim_brain::roam::{Guide, Ladder};
+use gs_sim_brain::memory::NOWHERE;
+use gs_sim_brain::num::{Stream, Vec2, Vec3};
+use gs_sim_brain::recall::{Pick, hunt, waypoint};
+use gs_sim_brain::roam::{Guide, Ladder, arrived};
 
 /// What a walk did that the script mirrors.
 pub(crate) mod event {
@@ -16,6 +18,8 @@ pub(crate) mod event {
     pub const ROUTE: i64 = 64;
     /// A ride was reached: read `ride_told`.
     pub const RIDE: i64 = 128;
+    /// A waypoint was picked: read `pick_told`.
+    pub const PICK: i64 = 512;
 }
 
 /// The game's answers.
@@ -63,6 +67,11 @@ pub(crate) struct Ways {
     asked: bool,
     ride: i32,
     ladder: Option<Ladder>,
+    /// The world's places to roam to and the profile's map_knowledge ([`GSSimBotMind::set_places`]).
+    places: Callable,
+    knowledge: f64,
+    /// The waypoint this call picked.
+    pub(crate) picked: Option<Vec3>,
 }
 
 impl Default for Ways {
@@ -78,6 +87,9 @@ impl Default for Ways {
             asked: false,
             ride: -1,
             ladder: None,
+            places: Callable::invalid(),
+            knowledge: 0.0,
+            picked: None,
         }
     }
 }
@@ -92,6 +104,7 @@ impl GSSimBotMind {
         ways.asked = false;
         ways.ride = -1;
         ways.ladder = None;
+        ways.picked = None;
     }
 
     /// The [`event`]s since [`Self::ways_open`].
@@ -105,7 +118,43 @@ impl GSSimBotMind {
         if ways.ride >= 0 || ways.ladder.is_some() {
             told |= event::RIDE;
         }
+        if ways.picked.is_some() {
+            told |= event::PICK;
+        }
         told
+    }
+
+    /// `_pick_waypoint` for a free bot that has none or reached it, and the brain's counter after.
+    /// `None`, nothing changed, when it need not or the script must pick.
+    pub(crate) fn pick_place(
+        &mut self,
+        here: Vector3,
+        to: Vector3,
+        counter: i64,
+    ) -> Option<(Vector3, i64)> {
+        let ways = &self.ways;
+        if !ways.open || !ways.places.is_valid() || !arrived(v3(here), v3(to)) {
+            return None;
+        }
+        let prey = self.prey_in(self.held.as_ref()?, v3(here))?;
+        let points: PackedVector3Array = ways.places.call(&[]).try_to().ok()?;
+        let points: Vec<_> = points.as_slice().iter().map(|&p| v3(p)).collect();
+        let mut rng = Stream::new(self.brain_key, counter);
+        let mut pick = waypoint(
+            &mut self.memory,
+            &points,
+            v3(here),
+            self.ways.knowledge,
+            &mut rng,
+        );
+        if matches!(pick, Pick::Hunt) {
+            pick = hunt(&points, v3(here), prey, &mut rng);
+        }
+        let (Pick::Known(at) | Pick::Place(at)) = pick else {
+            return None;
+        };
+        self.ways.picked = Some(at);
+        Some((gv(at), rng.counter))
     }
 
     /// Whether this call's walk began a ladder ride.
@@ -135,6 +184,23 @@ impl GSSimBotMind {
 
 #[godot_api(secondary)]
 impl GSSimBotMind {
+    /// The world's `waypoints() -> PackedVector3Array` and the profile's map_knowledge, for thinks
+    /// that pick their own waypoint. Like [`Self::set_ways`]' it must not call back into this mind.
+    #[func]
+    fn set_places(&mut self, places: Callable, map_knowledge: f64) {
+        crate::calls::hit("GSSimBotMind.set_places");
+        self.ways.places = places;
+        self.ways.knowledge = map_knowledge;
+    }
+
+    /// The waypoint the last think picked and the known enemy it left (`Vector3.INF`: none).
+    #[func]
+    fn pick_told(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimBotMind.pick_told");
+        let picked = self.ways.picked.unwrap_or(NOWHERE);
+        PackedVector3Array::from([gv(picked), gv(self.memory.known_enemy)])
+    }
+
     /// The world's `route_detail(from, to) -> {points, rides}` and `ladder(ride) -> {box, to}`
     /// (empty for a ride the game takes itself). Call it when the world changed.
     #[func]

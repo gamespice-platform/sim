@@ -22,6 +22,8 @@ mod flag {
     pub const TETHERED: i64 = 4;
     /// `think_act`'s: look over the weapons on the floor before roaming.
     pub const FETCH: i64 = 2048;
+    /// `think_act`'s: pick the next waypoint where the last is reached.
+    pub const PICK: i64 = 4096;
 }
 
 /// The profile values a calm bot acts with ([`GSSimBotMind::set_calm`]).
@@ -79,7 +81,7 @@ impl GSSimBotMind {
         crate::calls::hit("GSSimBotMind.act_calm");
         let view = View { yaw, pitch };
         let row = self.calm_row(
-            flags & !flag::FETCH,
+            flags & !(flag::FETCH | flag::PICK),
             mode,
             eye,
             here,
@@ -144,6 +146,14 @@ impl GSSimBotMind {
             a[4..7].copy_from_slice(&[f.at.x as f64, f.at.y as f64, f.at.z as f64]);
             a[7] = if f.press { 1.0 } else { 0.0 };
             return a;
+        }
+        let (mut mode, mut to, mut counter) = (mode, to, counter);
+        if flags & flag::PICK != 0
+            && mode == 0
+            && let Some((at, next)) = self.pick_place(here, to, counter)
+        {
+            // A fresh pick is walked to however near it is, as in script: mode 2 asks nothing of it.
+            (mode, to, counter) = (2, at, next);
         }
         if let Some(row) = self.roam_row(
             mode, eye, here, to, face, view, now, dt, glance, counter, turn,

@@ -34,6 +34,8 @@ pub(crate) mod opt {
     pub const BLIND: i64 = 1024;
     /// The mind engages, lets go and hides by itself: script takes that from `row_marks`.
     pub const MARKS: i64 = 2048;
+    /// The mind picks its next waypoint itself, among `set_places`' places.
+    pub const PICKS: i64 = 4096;
 }
 
 /// `sense`'s flag for a think that keeps last think's scan.
@@ -251,6 +253,7 @@ fn asked(
     }
     if free {
         q.to = vec3(r, 25);
+        q.flags |= set(opt::PICKS, flag::PICK);
     }
     q.mode = r[32] as i64;
     q.flags |= set(opt::FETCH, flag::FETCH) | set(opt::TETHERED, flag::TETHERED);

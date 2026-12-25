@@ -1,16 +1,34 @@
 //! `GSSimBotMind` roaming: walking the route the script was given, holding a goal's post, and
 //! the hunt's nearest enemy (`gs_sim_brain::roam`). No engine calls: worker-safe.
 
-use crate::bots::GSSimBotSenses;
+use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::{GSSimBotMind, gv, v3};
 use godot::prelude::*;
 use gs_sim_brain::act;
 use gs_sim_brain::aim::View;
 use gs_sim_brain::memory::NOWHERE;
+use gs_sim_brain::num::Vec3;
 use gs_sim_brain::roam::{Roam, nearest_enemy, roam};
 use std::sync::Arc;
 
 impl GSSimBotMind {
+    /// The nearest living enemy to `here` among `bodies`, `NOWHERE` for none; `None` when they
+    /// are not all there to read.
+    pub(crate) fn prey_in(&self, bodies: &Packed, here: Vec3) -> Option<Vec3> {
+        let t = &bodies.table;
+        if bodies.positions.len() != t.ids.len() {
+            return None;
+        }
+        let rows = t
+            .ids
+            .iter()
+            .zip(&t.teams)
+            .zip(&t.alive)
+            .zip(&bodies.positions);
+        let rows = rows.map(|(((&id, &team), &alive), &at)| (id, team as i64, alive, at));
+        Some(nearest_enemy(self.me, here, rows))
+    }
+
     /// [`Self::roam`]'s answer, `None` with nothing changed when the script must roam.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn roam_row(
@@ -132,17 +150,6 @@ impl GSSimBotMind {
                 None => return unread,
             },
         };
-        let t = &bodies.table;
-        if bodies.positions.len() != t.ids.len() {
-            return unread;
-        }
-        let rows = t
-            .ids
-            .iter()
-            .zip(&t.teams)
-            .zip(&t.alive)
-            .zip(&bodies.positions);
-        let rows = rows.map(|(((&id, &team), &alive), &at)| (id, team as i64, alive, at));
-        gv(nearest_enemy(self.me, v3(here), rows))
+        self.prey_in(&bodies, v3(here)).map_or(unread, gv)
     }
 }

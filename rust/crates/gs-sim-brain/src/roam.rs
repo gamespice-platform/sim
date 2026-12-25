@@ -191,6 +191,11 @@ pub enum Roam {
     Walk(Vec2, usize),
 }
 
+/// Whether a free bot at `here` must pick its next waypoint: it has none, or reached it.
+pub fn arrived(here: Vec3, waypoint: Vec3) -> bool {
+    waypoint == NOWHERE || ((flat(waypoint) - flat(here)).length() as f64) < REACHED
+}
+
 /// `_roam`'s choice for a bot at `here`: its goal's `dest` ([`NOWHERE`]: none) first, else its
 /// `waypoint`. `None`, nothing changed, when the script must act.
 pub fn roam(
@@ -206,7 +211,7 @@ pub fn roam(
             return Some(Roam::Hold);
         }
         dest
-    } else if waypoint == NOWHERE || ((flat(waypoint) - flat(here)).length() as f64) < REACHED {
+    } else if arrived(here, waypoint) {
         return None;
     } else {
         waypoint

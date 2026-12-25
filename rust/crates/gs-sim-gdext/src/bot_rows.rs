@@ -279,6 +279,7 @@ impl Resident {
         let quiet = happened::BUSY
             | happened::LOOKED
             | way::ROUTE
+            | way::PICK
             | RECALLED
             | if marks { happened::FIRST_SHOT } else { 0 };
         self.keep
@@ -544,6 +545,7 @@ impl GSSimBotMind {
         velocities: &[Vector3],
         flags: i64,
     ) {
+        let picked = self.ways.picked;
         let kept = &mut self.resident;
         kept.answer.copy_from_slice(answer);
         if !kept.is_plain() {
@@ -562,6 +564,11 @@ impl GSSimBotMind {
             kept.owed.passed = 0.0;
         } else {
             kept.owed.passed += a[11];
+        }
+        if events & way::PICK != 0
+            && let Some(at) = picked
+        {
+            kept.row[25..28].copy_from_slice(&[at.x as f64, at.y as f64, at.z as f64]);
         }
         let idle = events & (happened::LOOKED | happened::BUSY) == 0;
         let roamed = flags & flag::SEEN == 0 && a[15] as i64 == calm::ROAMED;
@@ -622,6 +629,14 @@ impl GSSimBotMind {
     fn row_told(&mut self) -> i64 {
         crate::calls::hit("GSSimBotMind.row_told");
         std::mem::take(&mut self.resident.untold)
+    }
+
+    /// Where a roaming bot walks to as of its last plain think.
+    #[func]
+    fn row_waypoint(&self) -> Vector3 {
+        crate::calls::hit("GSSimBotMind.row_waypoint");
+        let r = &self.resident.row;
+        Vector3::new(r[25] as f32, r[26] as f32, r[27] as f32)
     }
 
     /// What the plain thinks since the last call (or `row_load`) did that the script's fields do
@@ -770,6 +785,7 @@ mod tests {
         assert!(answered(event::HURT | heard, happened::BUSY));
         assert!(answered(event::LOST | event::PEEK | event::GRENADE, 0));
         assert!(answered(0, RECALLED | happened::BUSY));
+        assert!(answered(0, way::PICK | happened::LOOKED));
     }
 
     #[test]
