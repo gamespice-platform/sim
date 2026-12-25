@@ -93,6 +93,7 @@ const MODULES := {
 	&"air_pose": &"GSSimAirPose",
 	&"death_eyes": &"GSSimDeathEyes",
 	&"stat_graph": &"GSSimStatGraph",
+	&"crowd_look": &"GSSimCrowdLook",
 	&"zombie_legs": &"GSSimZombieLegs",
 	&"creature_pose": &"GSSimCreaturePose",
 	&"bug_pose": &"GSSimBugPose",

@@ -98,6 +98,7 @@ mod crc;
 mod creature_pose;
 #[cfg(feature = "crowd")]
 mod crowd;
+mod crowd_look;
 #[cfg(feature = "crowd")]
 mod crowd_step;
 #[cfg(feature = "timer")]

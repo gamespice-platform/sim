@@ -112,6 +112,7 @@ func _run() -> void:
 	await preload("res://examples/gun_wall_checks.gd").run(_check, self)
 	await preload("res://examples/death_eyes_checks.gd").run(_check, self)
 	preload("res://examples/stat_graph_checks.gd").run(_check)
+	preload("res://examples/crowd_look_checks.gd").run(_check)
 	preload("res://examples/body_turns_checks.gd").run(_check, self)
 	preload("res://examples/weapon_pose_checks.gd").run(_check, self)
 	preload("res://examples/pack_pose_checks.gd").run(_check, self)

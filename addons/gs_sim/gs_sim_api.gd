@@ -113,5 +113,6 @@ extends RefCounted
 # 106: GSSimRosterGuns.throwers and throwers_of (who holds a throwable).
 # 107: GSSimSpawnPick.clear_of and nearest_to (spawn sites against friends and earlier picks).
 # 108: GSSimStatGraph (the bars of a connection overlay, one batch a graph).
-const LEVEL := 108
+# 109: GSSimCrowdLook (who lost health since the last look, and the figures a camera may fade).
+const LEVEL := 109
 const OLDEST := 1
