@@ -7,13 +7,14 @@
 
 use godot::builtin::AnyArray;
 use godot::classes::{
-    PhysicsDirectBodyState3D, PhysicsRayQueryParameters3D, PhysicsServer3D, RigidBody3D,
+    Node3D, PhysicsDirectBodyState3D, PhysicsRayQueryParameters3D, PhysicsServer3D, RigidBody3D,
     VehicleBody3D, VehicleWheel3D,
 };
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 use gs_sim_vehicle::{
-    Command, Contact, Handling, Hover, Motion, Rolling, Rub, Wheel, craft, felt, right_of, up_of,
+    Command, Contact, Handling, Hover, Motion, Rolling, Rub, Wheel, craft, deg_to_rad, felt,
+    right_of, up_of,
 };
 
 /// Numbers per vehicle in [method GSSimVehicles.drive]'s inputs: throttle, steer, brake, handbrake, steering, then a
@@ -622,7 +623,83 @@ fn surface(row: &mut [f64; craft::ROW], height: f64) {
 /// gs-vehicle's `gs_vehicle_physics.gd` and the ray loops of `gs_vehicle_craft.gd`, `gs_vehicle_boat.gd`.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-struct GSSimVehicleCraft {}
+struct GSSimVehicleCraft {
+    cache: Option<Box<Cache>>,
+    last_at: Vector3,
+    last_velocity: Vector3,
+    moving: bool,
+}
+
+/// The chassis properties [`GSSimVehicleCraft::tick`] reads, in [`KEYS`]' order.
+const KEYS: [&str; 31] = [
+    "steering",
+    "_state",
+    "_extent",
+    "_inertia_mass",
+    "ground_mask",
+    "crash_speed",
+    "turn_rate_deg",
+    "grip_along",
+    "grip_across",
+    "grip",
+    "wheelie_deg",
+    "max_lean_deg",
+    "air_pitch_rate_deg",
+    "draft",
+    "side_damping",
+    "drag_along",
+    "rudder",
+    "heave_damping",
+    "water_height",
+    "water_level",
+    "boost_multiple",
+    "stall_speed",
+    "stall_angle_deg",
+    "corner_speed",
+    "pitch_rate_deg",
+    "roll_rate_deg",
+    "yaw_rate_deg",
+    "nose_wheel_deg",
+    "zero_lift_drag",
+    "lever_rate",
+    "suspension_travel",
+];
+
+struct Cache {
+    names: Names,
+    keys: [StringName; 31],
+}
+
+impl Cache {
+    fn get(&self, from: &Gd<Object>, key: &str) -> Variant {
+        let i = KEYS.iter().position(|k| *k == key).unwrap_or(0);
+        from.get(&self.keys[i])
+    }
+
+    fn number(&self, from: &Gd<Object>, key: &str) -> f64 {
+        let i = KEYS.iter().position(|k| *k == key).unwrap_or(0);
+        number(from, &self.keys[i])
+    }
+}
+
+impl GSSimVehicleCraft {
+    /// `GSVehicleChassis` craft's `_feel_crash`: the speed change of a crash, or 0.
+    fn felt(&mut self, at: Vector3, v: Vector3, crash_speed: f64, g: f64, delta: f64) -> f64 {
+        let placed = f64::from(at.distance_to(self.last_at))
+            > f64::from(self.last_velocity.length() + v.length()) * delta + 1.0;
+        self.last_at = at;
+        let change = f64::from(
+            (v - self.last_velocity + Vector3::new(0.0, (g * delta) as f32, 0.0)).length(),
+        );
+        self.last_velocity = v;
+        let had = std::mem::replace(&mut self.moving, true);
+        if had && !placed && crash_speed > 0.0 && change > crash_speed {
+            change
+        } else {
+            0.0
+        }
+    }
+}
 
 #[godot_api]
 impl GSSimVehicleCraft {
@@ -784,6 +861,165 @@ impl GSSimVehicleCraft {
         PackedFloat64Array::from(&out[..4])
     }
 
+    /// A stock craft chassis' whole tick: the steering, its `_params`, the step and the crash check.
+    /// `command` is throttle, steer, brake, handbrake, pitch, roll, yaw, boost, stunt, already sanitised.
+    /// Answers the steering, the four state numbers and the speed change of a crash (0 for none).
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn tick(
+        &mut self,
+        kind: i64,
+        mut chassis: Gd<Object>,
+        tunables: Gd<Object>,
+        body: Gd<RigidBody3D>,
+        command: PackedFloat64Array,
+        mounts: PackedVector3Array,
+        sides: PackedFloat64Array,
+        gravity: f64,
+        delta: f64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.tick");
+        let cache = self.cache.take().unwrap_or_else(|| {
+            Box::new(Cache {
+                names: Names::default(),
+                keys: KEYS.map(StringName::from),
+            })
+        });
+        let cmd = command.as_slice();
+        if cmd.len() < 9 {
+            self.cache = Some(cache);
+            return PackedFloat64Array::new();
+        }
+        let h = cache.names.handling(&tunables);
+        let at = body.get_global_transform();
+        let v = body.get_linear_velocity();
+        let forward = f64::from(v.dot(-at.basis.col_c()));
+        let steering = h.steer(cache.number(&chassis, "steering"), cmd[1], forward, delta);
+        let mut state = cache
+            .get(&chassis, "_state")
+            .try_to::<PackedFloat64Array>()
+            .map(|s| s.to_vec())
+            .unwrap_or_default();
+        state.resize(4, 0.0);
+        let g = gravity * f64::from(body.get_gravity_scale());
+        let mut change = 0.0;
+        if body.is_inside_tree() && delta > 0.0 {
+            let mass = f64::from(body.get_mass());
+            if mass != cache.number(&chassis, "_inertia_mass") {
+                chassis.call("_fit_inertia", &[body.to_variant()]);
+            }
+            let extent = cache
+                .get(&chassis, "_extent")
+                .try_to::<Vector3>()
+                .unwrap_or_default();
+            let travel = number(&tunables, &cache.keys[30]);
+            let ray = f64::from(extent.y) + travel;
+            let n = |key: &str| cache.number(&chassis, key);
+            let rad = |key: &str| deg_to_rad(cache.number(&chassis, key));
+            let mut numbers = cmd[..9].to_vec();
+            let mut water = Variant::nil();
+            match kind {
+                0 => numbers.extend([
+                    f64::from(extent.x) * 0.85,
+                    h.top_speed,
+                    h.reverse_fraction,
+                    h.engine_force,
+                    h.brake_force,
+                    rad("turn_rate_deg"),
+                    ray,
+                    travel * 0.5,
+                    n("grip_along"),
+                    n("grip_across"),
+                    state[0],
+                ]),
+                1 => numbers.extend([
+                    h.engine(cmd[0], forward),
+                    h.brake_force,
+                    steering,
+                    f64::from(extent.z) * 1.8,
+                    ray,
+                    travel * 0.5,
+                    n("grip"),
+                    rad("wheelie_deg"),
+                    rad("max_lean_deg"),
+                    rad("air_pitch_rate_deg"),
+                    f64::from(extent.z) * 0.9,
+                ]),
+                2 => {
+                    let surface = cache.get(&chassis, "water_height");
+                    water = match surface.try_to::<Callable>() {
+                        Ok(c) if c.is_valid() => surface,
+                        _ => cache.get(&chassis, "water_level"),
+                    };
+                    numbers.extend([
+                        h.engine(cmd[0], forward),
+                        n("draft"),
+                        n("side_damping"),
+                        n("drag_along"),
+                        steering,
+                        n("rudder"),
+                        n("heave_damping"),
+                        f64::from(extent.z),
+                        state[0],
+                    ]);
+                }
+                _ => {
+                    let stall = n("stall_speed");
+                    let cl = 0.15 + 4.5 * rad("stall_angle_deg");
+                    let tunable_mass = number(&tunables, &cache.names.hover[2]);
+                    numbers.extend([
+                        state[0],
+                        h.engine_force,
+                        n("boost_multiple"),
+                        tunable_mass * gravity / (0.6125 * stall * stall * cl),
+                        rad("pitch_rate_deg"),
+                        rad("roll_rate_deg"),
+                        rad("yaw_rate_deg"),
+                        n("corner_speed"),
+                        rad("stall_angle_deg"),
+                        ray,
+                        travel * 0.5,
+                        h.brake_force,
+                        rad("nose_wheel_deg"),
+                        n("zero_lift_drag"),
+                        n("lever_rate"),
+                    ]);
+                }
+            }
+            let mask = cache
+                .get(&chassis, "ground_mask")
+                .try_to::<i64>()
+                .unwrap_or(1);
+            let out = self.step(
+                kind,
+                body,
+                PackedFloat64Array::from(numbers),
+                mounts,
+                sides,
+                ray,
+                mask,
+                g,
+                delta,
+                water,
+            );
+            if out.len() == 4 {
+                state = out.to_vec();
+            }
+            change = self.felt(
+                at.origin,
+                v,
+                cache.number(&chassis, "crash_speed"),
+                g,
+                delta,
+            );
+        }
+        self.cache = Some(cache);
+        let mut answer = vec![steering];
+        answer.extend(state);
+        answer.push(change);
+        PackedFloat64Array::from(answer)
+    }
+
     #[func]
     fn tracked(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimVehicleCraft.tracked");
@@ -809,6 +1045,48 @@ impl GSSimVehicleCraft {
     }
 
     /// Turret rows stepped by `delta`.
+    /// `GSVehicleMounts.step`: the timers and aim of every mount, and the nodes turned to match.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn mounts_step(
+        &mut self,
+        rows: PackedFloat64Array,
+        delta: f64,
+        rests: PackedVector2Array,
+        yaw_nodes: AnyArray,
+        pitch_nodes: AnyArray,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.mounts_step");
+        let mut out = rows.to_vec();
+        craft::mounts(&mut out, delta);
+        let nodes = yaw_nodes.iter_shared().zip(pitch_nodes.iter_shared());
+        for ((row, rest), (yaw, pitch)) in out
+            .as_chunks::<{ craft::MOUNT_ROW }>()
+            .0
+            .iter()
+            .zip(rests.as_slice())
+            .zip(nodes)
+        {
+            if let Ok(Some(mut node)) = yaw.try_to::<Option<Gd<Node3D>>>() {
+                let mut turn = node.get_rotation();
+                let wanted = f64::from(rest.x) + row[0];
+                if f64::from(turn.y) != wanted {
+                    turn.y = wanted as f32;
+                    node.set_rotation(turn);
+                }
+            }
+            if let Ok(Some(mut node)) = pitch.try_to::<Option<Gd<Node3D>>>() {
+                let mut turn = node.get_rotation();
+                let wanted = f64::from(rest.y) + row[1];
+                if f64::from(turn.x) != wanted {
+                    turn.x = wanted as f32;
+                    node.set_rotation(turn);
+                }
+            }
+        }
+        PackedFloat64Array::from(out)
+    }
+
     #[func]
     fn mounts(&mut self, rows: PackedFloat64Array, delta: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimVehicleCraft.mounts");

@@ -32,7 +32,8 @@ pub struct Handling {
     pub return_deg: f64,
 }
 
-fn deg_to_rad(d: f64) -> f64 {
+/// The script's `deg_to_rad`.
+pub fn deg_to_rad(d: f64) -> f64 {
     d * (std::f64::consts::PI / 180.0)
 }
 

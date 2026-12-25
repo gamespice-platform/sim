@@ -545,7 +545,8 @@ pub fn mounts(out: &mut [f64], delta: f64) {
             row[0] = move_toward(row[0], clampf(wrapf(row[2], -PI, PI), -limit, limit), most);
         }
         row[1] = move_toward(row[1], clampf(row[3], row[6], row[7]), most);
-        row[8] = maxf(row[8] - delta, 0.0);
+        // What is left below zero is kept for one tick, so a held trigger fires at its own rate.
+        row[8] = if row[8] > 0.0 { row[8] - delta } else { 0.0 };
         row[10] = 0.0;
         if row[9] > 0.0 {
             row[9] = maxf(row[9] - delta, 0.0);
