@@ -577,6 +577,8 @@ mod unlag_shown;
 mod vehicle;
 #[cfg(feature = "vehicle")]
 mod vehicle_anim;
+#[cfg(feature = "vehicle")]
+mod vehicle_people;
 mod view_hand;
 #[cfg(feature = "world_hold")]
 mod view_hands;
