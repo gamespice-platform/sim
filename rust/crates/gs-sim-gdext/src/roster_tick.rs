@@ -624,12 +624,15 @@ impl GSSimRosterTick {
         self.asked.set(Why::Limits);
         let command = c.get(&k.current_command);
         let cmd: Gd<Object> = command.try_to().ok()?;
-        let tunables: Gd<Object> = field(c, &k.tunables)?;
+        let owned: Gd<Object> = field(c, &k.tunables)?;
         let body: Gd<Object> = field(c, &k.body)?;
+        // A host may put new tunables on a running controller: the motor moves on its own until a setup, as in the script.
+        let tunables: Gd<Object> = field(&self.rows[i].as_ref()?.motor, &k.tunables)?;
+        let own = self.tun(&owned)?;
         let t = self.tun(&tunables)?;
         let t_id = tunables.instance_id();
         let k = &self.k;
-        if t.can_noclip || field::<i64>(&body, &k.collision_mask)? != t.mask {
+        if own.can_noclip || t.can_noclip || field::<i64>(&body, &k.collision_mask)? != own.mask {
             return None;
         }
         let r = self.rows[i].as_ref()?;
@@ -642,7 +645,6 @@ impl GSSimRosterTick {
             || !is(&m.get(&k.batch_slot_state), s.instance_id())
             || !is(&m.get(&k.batch_slot_tun_for), t_id)
             || !is(&m.get(&k._fill_for), t_id)
-            || !is(&m.get(&k.tunables), t_id)
             || !is(&m.get(&k.body), body.instance_id())
         {
             return None;
