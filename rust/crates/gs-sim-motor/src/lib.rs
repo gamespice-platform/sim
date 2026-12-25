@@ -16,6 +16,7 @@ pub mod crouch;
 pub mod effects;
 pub mod flat;
 pub mod full;
+pub mod glide;
 pub mod ladder;
 pub mod memo;
 pub mod mirror_world;

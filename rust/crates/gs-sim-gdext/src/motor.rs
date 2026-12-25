@@ -16,6 +16,7 @@ use godot::prelude::*;
 use gs_sim_motor::audit::Audit;
 use gs_sim_motor::flat::{FlatWorld, Plane as FlatPlane};
 use gs_sim_motor::full::{self, FullIn, FullTun, MoveCounters, Moves};
+use gs_sim_motor::glide::{self, GlideTun};
 use gs_sim_motor::ladder::{self, LadderTun};
 use gs_sim_motor::memo::MemoSpace;
 use gs_sim_motor::mirror_world::MirrorWorld;
@@ -1250,6 +1251,14 @@ impl GSSimFpsBody {
         true
     }
 
+    /// Whether [`Self::motor_tick`] also runs a glider's tick (a game's parachute mode) from the
+    /// tail (kind 3, [`glide::GlideTun`]) at [`SWIM_TUN_AT`] when the state is in the tail's mode.
+    #[func]
+    fn has_glide() -> bool {
+        crate::calls::hit("GSSimFpsBody.has_glide");
+        true
+    }
+
     /// Times every engine query and every `motor_tick` from now on (all bodies), for a profile run.
     #[func]
     fn set_profile(on: bool) {
@@ -1442,6 +1451,36 @@ impl GSSimFpsBody {
                 &mut mover,
                 &mut s,
                 &lt,
+                &tt,
+                &mut c,
+                inp.yaw,
+                inp.buttons,
+                inp.move_x,
+                inp.move_y,
+                inp.delta,
+            );
+            mover.space.close();
+            c.stuck += ran_out as i64;
+            let flags = (s.surface_cleared as i64) << 2;
+            o.extend_from_slice(&tick_vals(&s, flags, &c, &mover.counters));
+            push_clocks(o, &mv);
+            o.extend_from_slice(&[0.0; 6]);
+            prof_end(PROF_TICK, at);
+            return true;
+        }
+        if let Some(gt) = tp.get(SWIM_TUN_AT..).and_then(GlideTun::read)
+            && gt.mode_id == s.mode
+        {
+            // A glider's whole tick: no rest, no crouch, the timers and wall normal as they came;
+            // the ground check may clear the surface.
+            if self.body.perf_caches {
+                self.space.open();
+            }
+            let mut mover = Mover::new(&mut self.body, &mut self.space, m, boxes, t);
+            let ran_out = glide::tick(
+                &mut mover,
+                &mut s,
+                &gt,
                 &tt,
                 &mut c,
                 inp.yaw,
