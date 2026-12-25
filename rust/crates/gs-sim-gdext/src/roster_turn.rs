@@ -662,13 +662,17 @@ impl GSSimRosterTurn {
             (masks[0] == TOLD).then_some((native, masks[1], masks[2]))
         };
         let near = match (whole, &self.near) {
-            // The pass answered for another end than the motor's (it ran again since).
-            (Err(Why::HeadEnd), _) if self.rests.is_some() => return self.unasked(r, pair, moves),
+            // The pass has no answer for this end: the motor ran after it (a row ahead held the batch up), or again since.
+            (Err(why), _) if why.unanswered() && self.rests.is_some() => {
+                return self.unasked(r, pair, moves);
+            }
             (Err(Why::VolumesClear | Why::HeadSkip | Why::Far), Some(near)) => near,
             (whole, _) => return whole,
         };
         let turn = match read(k, r, pair, now, true) {
-            Err(Why::HeadEnd) if self.rests.is_some() => return self.unasked(r, pair, moves),
+            Err(why) if why.unanswered() && self.rests.is_some() => {
+                return self.unasked(r, pair, moves);
+            }
             turn => turn?,
         };
         let moved = near.visit(k, r, now, moves, turn.feet)?;
@@ -1071,15 +1075,12 @@ const WHYS: [&str; 23] = [
 impl Why {
     /// Whether [`GSSimRosterTurn::unasked`] may still take the turn: only the post-head pass or the prefilter stood in the way.
     fn asks_again(self) -> bool {
-        matches!(
-            self,
-            Why::VolumesClear
-                | Why::HeadRow
-                | Why::HeadRan
-                | Why::HeadSkip
-                | Why::HeadEnd
-                | Why::Far
-        )
+        self.unanswered() || matches!(self, Why::VolumesClear | Why::HeadSkip | Why::Far)
+    }
+
+    /// Whether the post-head pass says nothing of where the motor left the player.
+    fn unanswered(self) -> bool {
+        matches!(self, Why::HeadRow | Why::HeadRan | Why::HeadEnd)
     }
 }
 
