@@ -330,6 +330,8 @@ mod prey;
 #[cfg(feature = "audio")]
 mod room_rays;
 #[cfg(feature = "present")]
+mod stat_graph;
+#[cfg(feature = "present")]
 mod tag_judge;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
