@@ -21,6 +21,7 @@ const MODULES := {
 	&"killview_batch": &"GSSimKillViewBatch",
 	&"killcam_rows": &"GSSimKillcamRows",
 	&"killcam_poses": &"GSSimKillcamPoses",
+	&"killcam_fires": &"GSSimKillcamFires",
 	&"crowd": &"GSSimCrowdGrid",
 	&"crowd_step": &"GSSimCrowdStep",
 	&"weapon": &"GSSimWeaponSpread",

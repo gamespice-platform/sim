@@ -100,5 +100,6 @@ extends RefCounted
 # 93: GSSimRosterTurn.rests and take_rest.
 # 94: GSSimViewArms.sleeve_glove, sleeve_plane and hold_cuts.
 # 95: GSSimBotContacts.turns_rows; its setup_views writes a turned view into the table's floats.
-const LEVEL := 95
+# 96: GSSimKillcamFires.
+const LEVEL := 96
 const OLDEST := 1
