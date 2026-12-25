@@ -125,6 +125,7 @@ fn tyre(
     share: f64,
     dt: f64,
     g: f64,
+    tracks: bool,
 ) -> (Vec3, Vec3) {
     let along = (heading - normal.scale(dot(heading, normal))).normalized();
     let across = along.cross(normal);
@@ -138,6 +139,10 @@ fn tyre(
             brake,
         );
     let mut fy = -v * share / dt * 0.5 + share * g * f64::from(across.y);
+    // A skidding track scrubs far past its grip: capped first, so the demand cannot eat the drive that turns it.
+    if tracks {
+        fy = clampf(fy, -mu.1 * load_n, mu.1 * load_n);
+    }
     let ex = fx / maxf(mu.0 * load_n, 0.001);
     let ey = fy / maxf(mu.1 * load_n, 0.001);
     let over = (ex * ex + ey * ey).sqrt();
@@ -235,6 +240,7 @@ pub fn tracked(input: &[f64]) -> Vec<f64> {
             share,
             b.dt,
             b.g,
+            true,
         );
         force(&mut out, normal.scale(load_n) + fx + fy, point - b.origin);
     }
@@ -260,6 +266,7 @@ pub fn bike(input: &[f64]) -> Vec<f64> {
     let mut rear = false;
     let mut ground = WORLD_UP;
     let mut tipping = 0.0;
+    let mut pitching = 0.0;
     for row in rows(input) {
         if row[3] == 0.0 {
             continue;
@@ -292,12 +299,14 @@ pub fn bike(input: &[f64]) -> Vec<f64> {
             share,
             b.dt,
             b.g,
+            false,
         );
         let arm = point - b.origin;
         let push = normal.scale(load_n) + fx;
         force(&mut out, push, arm);
         force(&mut out, fy, arm - b.up.scale(dot(point - b.com, b.up)));
         tipping += dot((point - b.com).cross(push), forward);
+        pitching += dot((point - b.com).cross(push), b.right);
     }
     let inertia = vec(input, INERTIA);
     let u = dot(b.v, forward);
@@ -321,10 +330,11 @@ pub fn bike(input: &[f64]) -> Vec<f64> {
         let air = f64::from(inertia.x) * 4.0 * (input[PITCH] * p[9] - dot(b.w, b.right));
         t = t + b.right.scale(air);
     }
+    // The ground's own pitching moment is taken out, so a wheelie holds its angle instead of flipping over.
     if input[STUNT] != 0.0 && rear {
         let nose = clampf(dot(forward, ground), -1.0, 1.0).asin();
-        let lift = f64::from(inertia.x) * (30.0 * (p[7] - nose) - 10.0 * dot(b.w, b.right))
-            + b.mass * b.g * p[10] * nose.cos();
+        let lift =
+            f64::from(inertia.x) * (30.0 * (p[7] - nose) - 10.0 * dot(b.w, b.right)) - pitching;
         t = t + b.right.scale(lift * clampf(u.abs() / 3.0, 0.0, 1.0));
     }
     torque(&mut out, t);
@@ -459,6 +469,7 @@ pub fn jet(input: &[f64]) -> Vec<f64> {
             share,
             b.dt,
             b.g,
+            false,
         );
         let arm = point - b.origin;
         force(&mut out, normal.scale(load_n) + fx, arm);
@@ -611,6 +622,7 @@ mod tests {
             100.0,
             0.016,
             9.8,
+            false,
         );
         assert!((dot(fx, ahead) - 980.0 * 0.198_669_33).abs() < 0.01);
         assert!(f64::from(fy.length()) < 0.01);
