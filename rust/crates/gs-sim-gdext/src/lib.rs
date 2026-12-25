@@ -240,6 +240,8 @@ mod killview_roster;
 mod living;
 #[cfg(feature = "pvs")]
 mod map_vis;
+#[cfg(feature = "present")]
+mod mark_crowd;
 #[cfg(feature = "match_state")]
 mod match_state;
 #[cfg(feature = "present")]

@@ -187,6 +187,17 @@ impl GSSimShotEffects {
     #[func]
     fn advance_marks(&mut self, delta: f64, life: f64) -> i64 {
         crate::calls::hit("GSSimShotEffects.advance_marks");
+        self.age_marks(delta, life) as i64
+    }
+}
+
+impl GSSimShotEffects {
+    pub(crate) fn has_marks(&self) -> bool {
+        !self.marks.is_empty()
+    }
+
+    /// [`Self::advance_marks`] without its call count, for a crowd stepping many shooters.
+    pub(crate) fn age_marks(&mut self, delta: f64, life: f64) -> usize {
         self.clock += delta;
         let mut done = 0;
         for (node, born) in &mut self.marks {
@@ -203,6 +214,6 @@ impl GSSimShotEffects {
             }
         }
         self.marks.drain(..done);
-        done as i64
+        done
     }
 }

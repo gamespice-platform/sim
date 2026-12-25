@@ -22,6 +22,7 @@ const MODULES := {
 	&"killcam_rows": &"GSSimKillcamRows",
 	&"killcam_poses": &"GSSimKillcamPoses",
 	&"killcam_fires": &"GSSimKillcamFires",
+	&"mark_crowd": &"GSSimMarkCrowd",
 	&"crowd": &"GSSimCrowdGrid",
 	&"crowd_step": &"GSSimCrowdStep",
 	&"weapon": &"GSSimWeaponSpread",
