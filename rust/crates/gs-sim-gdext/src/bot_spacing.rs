@@ -3,6 +3,7 @@
 
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary, VarArray};
+use godot::classes::Script;
 use godot::prelude::*;
 use gs_sim_crowd::spacing::{Spacing, nudge};
 use gs_sim_math::Vec3;
@@ -22,7 +23,7 @@ macro_rules! names {
 
 names! {
     // A player.
-    controller, state, health, alive, position, player_id, is_grounded, team_of,
+    controller, state, health, alive, position, player_id, is_grounded, team_of, _f,
     // A command.
     r#move, yaw, pitch, buttons, duplicate_command,
     // A net.
@@ -53,10 +54,23 @@ pub struct GSSimBotSpacing {
     #[init(val = Names::new())]
     k: Names,
     spacing: Spacing,
+    /// The state script whose `position` is read off its columns ([method stock_state]).
+    stock: Option<InstanceId>,
+    /// Per player row, the state read last and whether it is a stock one.
+    known: Vec<(InstanceId, bool)>,
 }
 
 #[godot_api]
 impl GSSimBotSpacing {
+    /// The script (gs-player-controller's `GSFpsState`) whose `position` getter is its columns' (`_f`) first three: a state with
+    /// exactly this script is read without a script call, one that extends it, or any while this is null, through `position`.
+    #[func]
+    fn stock_state(&mut self, state: Option<Gd<Script>>) {
+        crate::calls::hit("GSSimBotSpacing.stock_state");
+        self.stock = state.map(|s| s.instance_id());
+        self.known.clear();
+    }
+
     /// [param moves], one per bot of [param bots], with each grounded bot that has a team mate within [param radius] metres
     /// given its own turned copy, kept in [param turned] by player id; the command it had is not written. Sides are asked of
     /// [param game]'s `team_of`, 0 being none, and only for players who stand close to another. Returns how many were turned,
@@ -206,7 +220,11 @@ impl GSSimBotSpacing {
         let k = &self.k;
         let mut bodies = Vec::with_capacity(players.len());
         let mut at = Vec::with_capacity(players.len());
-        for player in players.iter_shared() {
+        if self.stock.is_some() && self.known.len() < players.len() {
+            let none = InstanceId::from_i64(i64::MAX);
+            self.known.resize(players.len(), (none, false));
+        }
+        for (row, player) in players.iter_shared().enumerate() {
             let player: Gd<Object> = player.try_to().ok()?;
             // Read first: what has no id is no player, while one without a controller has no body yet.
             let id: i64 = field(&player, &k.player_id)?;
@@ -219,8 +237,27 @@ impl GSSimBotSpacing {
                 continue;
             }
             let state: Gd<Object> = state.try_to().ok()?;
-            let here: Vector3 = field(&state, &k.position)?;
-            at.push(Vec3::new(here.x, here.y, here.z));
+            let plain = self.stock.is_some() && {
+                let id = state.instance_id_unchecked();
+                let known = &mut self.known[row];
+                if known.0 != id {
+                    *known = (
+                        id,
+                        state.get_script().map(|s| s.instance_id()) == self.stock,
+                    );
+                }
+                known.1
+            };
+            if plain {
+                let cols: PackedFloat64Array = field(&state, &k._f)?;
+                let [x, y, z, ..] = cols.as_slice() else {
+                    return None;
+                };
+                at.push(Vec3::new(*x as f32, *y as f32, *z as f32));
+            } else {
+                let here: Vector3 = field(&state, &k.position)?;
+                at.push(Vec3::new(here.x, here.y, here.z));
+            }
             bodies.push(Body {
                 key: player.instance_id_unchecked(),
                 id,

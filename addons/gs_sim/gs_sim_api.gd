@@ -105,5 +105,6 @@ extends RefCounted
 # 98: GSSimRosterTick.walk_row.
 # 99: GSSimRosterTick runs sprint stamina.
 # 100: GSSimRosterTick runs a motor whose tunables are not its controller's.
-const LEVEL := 100
+# 101: GSSimBotContacts.gather_stock and GSSimBotSpacing.stock_state (stock scripts read without a call).
+const LEVEL := 101
 const OLDEST := 1

@@ -5,6 +5,8 @@
 //! contact, arsenal, revision or slot in hand moved are listed for the script to work out again.
 
 use super::GSSimBotContacts;
+use godot::builtin::{AnyDictionary, VarArray};
+use godot::classes::Script;
 use godot::prelude::*;
 use gs_sim_contacts::gather::{ArmKey, ArmKeys, Head};
 use gs_sim_contacts::{HEAD, STRIDE};
@@ -23,6 +25,12 @@ struct Names {
     arsenal: StringName,
     revision: StringName,
     current: StringName,
+    /// The stock scripts' own members, behind the methods above.
+    alive: StringName,
+    columns_member: StringName,
+    revision_box: StringName,
+    slots: StringName,
+    current_slot: StringName,
 }
 
 impl Names {
@@ -40,6 +48,11 @@ impl Names {
             arsenal: "arsenal".into(),
             revision: "revision".into(),
             current: "current".into(),
+            alive: "alive".into(),
+            columns_member: "_f".into(),
+            revision_box: "_revision_box".into(),
+            slots: "_slots".into(),
+            current_slot: "_current".into(),
         }
     }
 }
@@ -52,6 +65,47 @@ pub(super) struct Gather {
     arms: ArmKeys,
     /// Whether the arsenals have `revision()`, looked up on the first arsenal.
     by_revision: Option<bool>,
+    stock: Stock,
+    /// Per row, the objects read last and which of them are stock.
+    known: Vec<Known>,
+}
+
+/// The scripts whose small methods [method GSSimBotContacts.gather] may answer from their members.
+#[derive(Default)]
+struct Stock {
+    player: Option<InstanceId>,
+    state: Option<InstanceId>,
+    arsenal: Option<InstanceId>,
+}
+
+/// Whether an object has exactly the stock script, asked again only for another object.
+#[derive(Clone, Copy, Default)]
+struct Plain {
+    id: Option<InstanceId>,
+    plain: bool,
+}
+
+impl Plain {
+    fn of(&mut self, o: &Gd<Object>, stock: Option<InstanceId>) -> bool {
+        if stock.is_none() {
+            return false;
+        }
+        let id = Some(o.instance_id_unchecked());
+        if self.id != id {
+            self.id = id;
+            self.plain = o.get_script().map(|s| s.instance_id()) == stock;
+        }
+        self.plain
+    }
+}
+
+#[derive(Default)]
+struct Known {
+    player: Plain,
+    state: Plain,
+    arsenal: Plain,
+    /// The stock arsenal's change counter: one array it keeps for life, shared by reference.
+    revision: Option<(InstanceId, VarArray)>,
 }
 
 /// A number member as the script's `PackedFloat64Array` store takes it (int or float).
@@ -128,6 +182,28 @@ impl GSSimBotContacts {
         wrote
     }
 
+    /// The scripts whose one-line methods [method gather] may answer from their members, without a script call: a
+    /// player's `is_alive()` (its `health.alive`), a state's `columns()` (`_f`), an arsenal's `revision()` and
+    /// `current()`. Only an object with exactly that script is read so; one of a script that extends it, or any
+    /// object while its script is null here, is asked through its methods, so an override answers. Whether an object has
+    /// the script is asked once, when its row first holds it: call this again after a `set_script` on a live one.
+    #[func]
+    fn gather_stock(
+        &mut self,
+        player: Option<Gd<Script>>,
+        state: Option<Gd<Script>>,
+        arsenal: Option<Gd<Script>>,
+    ) {
+        crate::calls::hit("GSSimBotContacts.gather_stock");
+        let id = |s: Option<Gd<Script>>| s.map(|s| s.instance_id());
+        self.gather.stock = Stock {
+            player: id(player),
+            state: id(state),
+            arsenal: id(arsenal),
+        };
+        self.gather.known.clear();
+    }
+
     /// The weapon rows the last [method gather] with arms found moved, in order.
     #[func]
     fn gather_arm_rows(&self) -> PackedInt32Array {
@@ -140,6 +216,22 @@ impl GSSimBotContacts {
     fn gather_records(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotContacts.gather_records");
         PackedFloat64Array::from(self.scratch.as_slice())
+    }
+}
+
+impl Known {
+    /// The stock arsenal `a`'s `revision()` and `current()`; `None` when it does not hold the members they answer from.
+    fn in_hand(&mut self, a: &Gd<Object>, k: &Names) -> Option<(i64, Option<Gd<Object>>)> {
+        let id = a.instance_id_unchecked();
+        if self.revision.as_ref().is_none_or(|(held, _)| *held != id) {
+            let counter = a.get(&k.revision_box).try_to::<VarArray>().ok()?;
+            self.revision = Some((id, counter));
+        }
+        let (_, counter) = self.revision.as_ref()?;
+        let revision = counter.get(0)?.try_to::<i64>().ok()?;
+        let slots = a.get(&k.slots).try_to::<AnyDictionary>().ok()?;
+        let slot = slots.get(&a.get(&k.current_slot)).unwrap_or_default();
+        Some((revision, object(&slot)))
     }
 }
 
@@ -164,13 +256,20 @@ fn gather_records(
         g.arms.begin(n, keep_arms);
     }
     let k = g.names.get_or_insert_with(Names::new);
+    g.known.resize_with(n, Known::default);
     let mut controlled = false;
     let mut bare = [0.0; STRIDE - HEAD];
     for i in 0..n {
         let mut p = object(&players.at(i))?;
-        let alive = p.call(&k.is_alive, &[]).try_to::<bool>().ok()?;
+        let known = &mut g.known[i];
+        let body = object(&p.get(&k.health));
+        let alive = match &body {
+            Some(h) if known.player.of(&p, g.stock.player) => h.get(&k.alive),
+            _ => p.call(&k.is_alive, &[]),
+        };
+        let alive = alive.try_to::<bool>().ok()?;
         let team = if teams { num(&p.get(&k.team))? } else { 0.0 };
-        let health = match object(&p.get(&k.health)) {
+        let health = match body {
             Some(h) => Some((num(&h.get(&k.health))?, num(&h.get(&k.max_health))?)),
             None => None,
         };
@@ -181,10 +280,12 @@ fn gather_records(
         match state {
             Some(mut s) => {
                 let pitch = num(&s.get(&k.pitch))?;
-                let cols = s
-                    .call(&k.columns, &[])
-                    .try_to::<PackedFloat64Array>()
-                    .ok()?;
+                let own = known.state.of(&s, g.stock.state);
+                let own = own.then(|| s.get(&k.columns_member).try_to::<PackedFloat64Array>().ok());
+                let cols = match own.flatten() {
+                    Some(cols) => cols,
+                    None => s.call(&k.columns, &[]).try_to().ok()?,
+                };
                 if cols.len() != STRIDE - HEAD {
                     return None;
                 }
@@ -205,7 +306,13 @@ fn gather_records(
             let contact = object(&contacts.at(i))?;
             let arsenal = object(&p.get(&k.arsenal));
             let (mut revision, mut slot) = (-1, None);
-            if let Some(mut a) = arsenal.clone() {
+            let own = arsenal.as_ref().and_then(|a| {
+                let plain = known.arsenal.of(a, g.stock.arsenal);
+                plain.then(|| known.in_hand(a, k)).flatten()
+            });
+            if let Some(own) = own {
+                (revision, slot) = own;
+            } else if let Some(mut a) = arsenal.clone() {
                 let by_rev = *g
                     .by_revision
                     .get_or_insert_with(|| a.has_method(&k.revision));

@@ -30,8 +30,32 @@ class State:
 		return grounded
 
 
+## A state that keeps its place in columns, as gs-player-controller's does, and one that extends it with a getter of its own.
+class ColumnState:
+	extends RefCounted
+	var _f := PackedFloat64Array([0.0, 0.0, 0.0])
+	var asked := 0
+	var position: Vector3:
+		get:
+			asked += 1
+			return _place()
+
+	func _place() -> Vector3:
+		return Vector3(_f[0], _f[1], _f[2])
+
+	func is_grounded() -> bool:
+		return true
+
+
+class MovedState:
+	extends ColumnState
+
+	func _place() -> Vector3:
+		return super._place() + Vector3(50.0, 0.0, 0.0)
+
+
 class Controller:
-	var state: State = State.new()
+	var state: RefCounted = State.new()
 
 
 class Health:
@@ -125,6 +149,34 @@ static func run(check: Callable) -> void:
 	check.call(bad_made == 0, "the decided pairs give a net the same command in one pass", str(bad_made))
 	check.call(written == 0, "the command a bot had is not written", str(written))
 	_edges(check, native)
+	if native.has_method(&"stock_state"):
+		_stock(check, native)
+
+
+## A state of the stock script is read off its columns; one that extends it is asked for its position.
+static func _stock(check: Callable, native: Object) -> void:
+	var game := Game.new()
+	var pair: Array[Player] = []
+	for i in 2:
+		var player := Player.new()
+		player.player_id = i + 1
+		var state := ColumnState.new()
+		state._f[0] = 0.2 * i
+		player.controller.state = state
+		game.teams[i + 1] = 1
+		pair.append(player)
+	var moves: Array[Command] = [Command.new(), Command.new()]
+	native.stock_state(ColumnState)
+	var n: int = native.turn(game, pair, pair, moves.duplicate(), {}, 0.9, 0.6)
+	var asked: int = pair[0].controller.state.asked + pair[1].controller.state.asked
+	check.call(n == 2 and asked == 0, "a stock state's place is read without its getter", "%d turned, %d asked" % [n, asked])
+	var moved := MovedState.new()
+	pair[1].controller.state = moved
+	n = native.turn(game, pair, pair, moves.duplicate(), {}, 0.9, 0.6)
+	check.call(n == 0 and moved.asked == 1, "a state with a place of its own is asked for it", "%d turned, %d asked" % [n, moved.asked])
+	native.stock_state(null)
+	native.turn(game, pair, pair, moves.duplicate(), {}, 0.9, 0.6)
+	check.call(pair[0].controller.state.asked == 1, "without a stock script every state is asked")
 
 
 static func _edges(check: Callable, native: Object) -> void:
