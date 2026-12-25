@@ -99,10 +99,12 @@ impl GSSimVehicleWalker {
             .tick(v3(to), delta);
         // No borrow is held: the script's path search may call back into this walker.
         let answer = (search && path.is_valid()).then(|| {
-            path.call(&[from.to_variant(), to.to_variant()])
-                .try_to::<PackedVector3Array>()
-                .ok()
-                .map(|points| points.as_slice().iter().map(|&p| v3(p)).collect())
+            let found = path.call(&[from.to_variant(), to.to_variant()]);
+            // By type, as the script's `is`: a conversion would take null for an empty route.
+            (found.get_type() == VariantType::PACKED_VECTOR3_ARRAY).then(|| {
+                let points: PackedVector3Array = found.to();
+                points.as_slice().iter().map(|&p| v3(p)).collect()
+            })
         });
         let mut me = this.bind_mut();
         let walk = me.walks.entry(bot).or_default();
