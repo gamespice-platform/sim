@@ -892,6 +892,17 @@ impl GSSimRagdollPose {
         }
     }
 
+    /// Gives every part a last step before its first note, [param from] to [param to] in the order planned, so the
+    /// first [method note_between] has a step to draw within. Ignored unless there is one of each for every part.
+    #[func]
+    fn seed_between(&mut self, from: Array<Transform3D>, to: Array<Transform3D>) {
+        crate::calls::hit("GSSimRagdollPose.seed_between");
+        if from.len() != self.bodies.len() || to.len() != self.bodies.len() {
+            return;
+        }
+        self.between = from.iter_shared().zip(to.iter_shared()).collect();
+    }
+
     /// Drops what [method note_between] kept.
     #[func]
     fn forget_between(&mut self) {
