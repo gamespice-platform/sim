@@ -108,5 +108,6 @@ extends RefCounted
 # 101: GSSimBotContacts.gather_stock and GSSimBotSpacing.stock_state (stock scripts read without a call).
 # 102: GSSimCell.set_checks_as_upstream and checks_as_upstream.
 # 103: GSSimVehicleRunOver.step and GSSimVehicleWalker (next, forget, clear).
-const LEVEL := 103
+# 104: GSSimDeathEyes.
+const LEVEL := 104
 const OLDEST := 1

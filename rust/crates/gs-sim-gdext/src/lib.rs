@@ -102,6 +102,8 @@ mod crowd;
 mod crowd_step;
 #[cfg(feature = "timer")]
 mod deadlines;
+#[cfg(feature = "figure")]
+mod death_eyes;
 #[cfg(feature = "deathrun")]
 mod deathrun;
 #[cfg(feature = "decks")]
