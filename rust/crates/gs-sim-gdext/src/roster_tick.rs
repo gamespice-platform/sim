@@ -243,6 +243,8 @@ pub struct GSSimRosterTick {
     plain: HashMap<InstanceId, bool>,
     pub(crate) rows: Vec<Option<Enrolled>>,
     pub(crate) tuns: Vec<(InstanceId, Tun)>,
+    /// Whether [`Self::tun`] asks a kept entry's `revision`: `tuns` outlives the pass (a lane's).
+    pub(crate) recheck: bool,
     pub(crate) surfaces: Vec<(InstanceId, Surface)>,
     /// The modifier definitions this pass has read.
     pub(crate) definitions: RefCell<Vec<(InstanceId, Definition)>>,
@@ -324,6 +326,7 @@ impl GSSimRosterTick {
     ) -> Vector2i {
         crate::calls::hit("GSSimRosterTick.begin_rows");
         self.tuns.clear();
+        self.recheck = false;
         self.surfaces.clear();
         self.definitions.borrow_mut().clear();
         let from = usize::try_from(from).unwrap_or(0);
@@ -357,6 +360,7 @@ impl GSSimRosterTick {
     ) -> Vector4i {
         crate::calls::hit("GSSimRosterTick.finish_rows");
         self.tuns.clear();
+        self.recheck = false;
         let from = usize::try_from(from).unwrap_or(0);
         let to = usize::try_from(to).unwrap_or(0);
         self.finish(&roster, &mut batch, &mut events, tick, from, to)
@@ -550,13 +554,17 @@ impl GSSimRosterTick {
         self.rows[i].is_some()
     }
 
-    /// `t`'s values, read once a pass.
+    /// `t`'s values, read once a pass; in a lane again when its `revision`, which every setter bumps, has moved.
     pub(crate) fn tun(&mut self, t: &Gd<Object>) -> Option<Tun> {
         let id = t.instance_id();
-        if let Some((_, kept)) = self.tuns.iter().find(|(of, _)| *of == id) {
-            return Some(*kept);
-        }
         let k = &self.k;
+        if let Some(at) = self.tuns.iter().position(|(of, _)| *of == id) {
+            let kept = self.tuns[at].1;
+            if !self.recheck || field(t, &k.revision) == Some(kept.revision) {
+                return Some(kept);
+            }
+            self.tuns.swap_remove(at);
+        }
         let read = Tun {
             can_noclip: field(t, &k.can_noclip)?,
             mask: field(t, &k.collision_mask)?,

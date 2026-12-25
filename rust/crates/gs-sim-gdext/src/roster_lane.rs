@@ -62,7 +62,11 @@ impl GSSimRosterTick {
         if flags & NEEDS != NEEDS || delta <= 0.0 {
             return 0;
         }
-        self.tuns.clear();
+        // Two objects at most: the controller's and the motor's. More are old ones a game has replaced.
+        if !self.recheck || self.tuns.len() > 2 {
+            self.tuns.clear();
+        }
+        self.recheck = true;
         self.surfaces.clear();
         self.definitions.borrow_mut().clear();
         self.rows.resize_with(1, || None);

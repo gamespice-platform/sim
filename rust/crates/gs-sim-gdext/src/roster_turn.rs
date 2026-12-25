@@ -387,7 +387,11 @@ impl GSSimRosterTurn {
         // A turn runs script, which may take the motor's answers back: the run ends there.
         let answers = |k: &Names, b: &Gd<Object>| (b.get(&k.runs), b.get(&k.retakes));
         let before = answers(&self.k, &batch);
-        ticks.bind_mut().tuns.clear();
+        {
+            let mut held = ticks.bind_mut();
+            held.tuns.clear();
+            held.recheck = false;
+        }
         let tick = self.now.tick;
         let to = ends.len().min(ids.len()).min(pairs.len());
         let mut ended = Ended::default();
