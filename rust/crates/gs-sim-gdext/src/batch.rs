@@ -668,7 +668,7 @@ impl GSSimMotorBatch {
     /// [`Self::run_slots`]: ticks the slots' rows, keeps their new columns, answers
     /// [`SLOT_STRIDE`] values per row ticked; with `into` ([`Self::run_slots_into`]) the tick's
     /// values per row only, the new columns set in `into` at the row's index.
-    fn slots_run(
+    pub(crate) fn slots_run(
         &mut self,
         slots: &[i64],
         mp: &[i64],

@@ -102,5 +102,6 @@ extends RefCounted
 # 95: GSSimBotContacts.turns_rows; its setup_views writes a turned view into the table's floats.
 # 96: GSSimKillcamFires.
 # 97: GSSimMarkCrowd.
-const LEVEL := 97
+# 98: GSSimRosterTick.walk_row.
+const LEVEL := 98
 const OLDEST := 1

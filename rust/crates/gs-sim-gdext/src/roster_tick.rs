@@ -16,8 +16,8 @@ use crate::roster_tick_effects::{Definition, Rebuilt};
 
 /// Flags of a pass (`GSFpsMotorBatch.ROSTER_*`).
 const FLAG_OPENS_BODIES: i64 = 1;
-const FLAG_EVENTS: i64 = 2;
-const FLAG_BEFORE: i64 = 4;
+pub(crate) const FLAG_EVENTS: i64 = 2;
+pub(crate) const FLAG_BEFORE: i64 = 4;
 
 const ABSENT: i32 = -1;
 const NO_MOTOR: i32 = -2;
@@ -30,8 +30,8 @@ const BUTTONS: usize = 13;
 const CROUCH: usize = 30;
 pub(crate) const GROUND: i64 = 0;
 pub(crate) const AIR: i64 = 1;
-const META: usize = 4;
-const EXTRA: usize = 27;
+pub(crate) const META: usize = 4;
+pub(crate) const EXTRA: usize = 27;
 const BUTTON_CROUCH: i64 = 2;
 const BUTTON_SPRINT: i64 = 4;
 const BUTTON_WALK: i64 = 8;
@@ -52,7 +52,7 @@ macro_rules! names {
 names! {
     // The roster and its batch.
     controllers, rows, deltas, _plain, _count, _motors, _states, _commands, _stage, _deltas, _meta, _extra, _slots,
-    _sent_position, _sent_velocity, _out, _out_from, _out_to, _cols_new, _applied_row, _applied_at, steady, opened,
+    _sent_position, _sent_velocity, _out, _out_from, _out_to, _cols_new, _applied_row, _applied_at, steady, opened, reserve,
     // The event table.
     row_count, slot_rows, side,
     // A controller.
@@ -182,17 +182,17 @@ struct Reconsts {
 }
 
 /// One row's tick start, read and checked, with nothing written yet.
-struct Start {
-    motor: Gd<Object>,
-    state: Gd<Object>,
+pub(crate) struct Start {
+    pub(crate) motor: Gd<Object>,
+    pub(crate) state: Gd<Object>,
     previous: Gd<Object>,
-    command: Variant,
+    pub(crate) command: Variant,
     body: Gd<Object>,
     f: PackedFloat64Array,
-    slot: i64,
+    pub(crate) slot: i64,
     slot_body: InstanceId,
-    position: Vector3,
-    velocity: Vector3,
+    pub(crate) position: Vector3,
+    pub(crate) velocity: Vector3,
     buttons: i64,
     wish: Vector2,
     yaw: f64,
@@ -205,6 +205,25 @@ struct Start {
     reconsts: Option<Reconsts>,
     /// For a player who holds modifiers or whose aggregate is not all ones.
     rebuilt: Option<Rebuilt>,
+}
+
+impl Start {
+    /// The row's clocks, last of its meta values.
+    pub(crate) fn clocks(&self) -> i64 {
+        if self.grounded { 3 } else { 1 }
+    }
+
+    /// The row's extra values; the ones left out come from the resident row and its kept values.
+    pub(crate) fn extra(&self, delta: f64, e: &mut [f64]) {
+        e[0] = 0.0;
+        e[1] = self.bits as f64;
+        e[5] = delta;
+        e[6] = self.buttons as f64;
+        e[7] = self.f.as_slice()[BUTTONS].trunc();
+        e[8] = f64::from(self.wish.x);
+        e[9] = f64::from(self.wish.y);
+        e[10] = self.yaw;
+    }
 }
 
 #[derive(GodotClass)]
@@ -220,18 +239,18 @@ pub struct GSSimRosterTick {
     plain: HashMap<InstanceId, bool>,
     pub(crate) rows: Vec<Option<Enrolled>>,
     pub(crate) tuns: Vec<(InstanceId, Tun)>,
-    surfaces: Vec<(InstanceId, Surface)>,
+    pub(crate) surfaces: Vec<(InstanceId, Surface)>,
     /// The modifier definitions this pass has read.
     pub(crate) definitions: RefCell<Vec<(InstanceId, Definition)>>,
     /// What a row is being asked, and how often a pass stopped at each question ([`WHYS`] in order).
-    asked: Cell<Why>,
+    pub(crate) asked: Cell<Why>,
     #[init(val = [0; WHYS.len()])]
     refused: [i64; WHYS.len()],
 }
 
 /// The question a row's tick start is at, in the order they are asked.
 #[derive(Clone, Copy, Default, PartialEq)]
-enum Why {
+pub(crate) enum Why {
     #[default]
     Script,
     Room,
@@ -420,17 +439,9 @@ impl GSSimRosterTick {
                 break;
             };
             self.write_start(&mut c, &mut s, flags, waits);
-            clocks.push(if s.grounded { 3 } else { 1 });
+            clocks.push(s.clocks());
             opened += i64::from(waits);
-            let e = &mut extra.as_mut_slice()[row * EXTRA..][..EXTRA];
-            e[0] = 0.0;
-            e[1] = s.bits as f64;
-            e[5] = delta;
-            e[6] = s.buttons as f64;
-            e[7] = s.f.as_slice()[BUTTONS].trunc();
-            e[8] = f64::from(s.wish.x);
-            e[9] = f64::from(s.wish.y);
-            e[10] = s.yaw;
+            s.extra(delta, &mut extra.as_mut_slice()[row * EXTRA..][..EXTRA]);
             stage.as_mut_slice()[row] = self.ready as u8;
             lens.as_mut_slice()[row] = delta;
             slots.as_mut_slice()[row] = s.slot;
@@ -478,12 +489,12 @@ impl GSSimRosterTick {
     }
 
     /// Counts the row being asked against the question it stopped at.
-    fn refuse(&mut self) {
+    pub(crate) fn refuse(&mut self) {
         self.refused[self.asked.get() as usize] += 1;
     }
 
     /// Whether `c`'s script leaves the tick hooks alone; the script side is asked once a script.
-    fn plain_controller(&mut self, c: &Gd<Object>) -> bool {
+    pub(crate) fn plain_controller(&mut self, c: &Gd<Object>) -> bool {
         let Some(script) = c.get_script() else {
             return false;
         };
@@ -575,7 +586,13 @@ impl GSSimRosterTick {
     }
 
     /// Row `i`'s tick start when it is a steady one (`batch_steady`'s conditions); reads only.
-    fn start(&mut self, i: usize, c: &Gd<Object>, native: InstanceId, flags: i64) -> Option<Start> {
+    pub(crate) fn start(
+        &mut self,
+        i: usize,
+        c: &Gd<Object>,
+        native: InstanceId,
+        flags: i64,
+    ) -> Option<Start> {
         self.asked.set(Why::Objects);
         if !self.enrol(i, c) {
             return None;
@@ -805,7 +822,13 @@ impl GSSimRosterTick {
 
     /// Opens the row's body, by the batch where it can; whether it did. `None` when it is not the resident row's body: the
     /// script opens it again.
-    fn open_body(&self, s: &mut Start, meta: &Variant, row: usize, flags: i64) -> Option<bool> {
+    pub(crate) fn open_body(
+        &self,
+        s: &mut Start,
+        meta: &Variant,
+        row: usize,
+        flags: i64,
+    ) -> Option<bool> {
         let args = [meta.clone(), ((row * META) as i64).to_variant()];
         if flags & FLAG_OPENS_BODIES != 0 {
             let got = s.body.call(&self.k.native_batch_open, &args);
@@ -820,7 +843,7 @@ impl GSSimRosterTick {
     }
 
     /// Everything a steady row's start leaves in the script's objects.
-    fn write_start(&self, c: &mut Gd<Object>, s: &mut Start, flags: i64, waits: bool) {
+    pub(crate) fn write_start(&self, c: &mut Gd<Object>, s: &mut Start, flags: i64, waits: bool) {
         let k = &self.k;
         let previous = &mut s.previous;
         if let Some(mut pf) = field::<PackedFloat64Array>(previous, &k._f) {
@@ -834,6 +857,7 @@ impl GSSimRosterTick {
             }
         }
         put(c, &k._before_f, s.f.clone());
+        let clocks = s.clocks();
         let (m, st) = (&mut s.motor, &mut s.state);
         c.set(&k._before_surface, &st.get(&k.surface));
         c.set(&k._before_launches, &m.get(&k.launches));
@@ -871,7 +895,7 @@ impl GSSimRosterTick {
         put(m, &k.view_turn, 0.0);
         add(m, &k.ticks_simulated, 1);
         put(m, &k._rest_valid, s.rest);
-        put(m, &k.batch_clocks, if s.grounded { 3i64 } else { 1 });
+        put(m, &k.batch_clocks, clocks);
         add(st, &k.tick, 1);
         if s.f.as_slice()[YAW].to_bits() != s.yaw.to_bits() {
             let mut turned = packed(s.f.as_slice());

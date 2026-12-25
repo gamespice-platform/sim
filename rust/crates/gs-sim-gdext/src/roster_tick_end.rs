@@ -9,9 +9,9 @@ use godot::classes::Node3D;
 use godot::prelude::*;
 
 /// Values of a row's answer.
-const OUT: usize = 45;
+pub(crate) const OUT: usize = 45;
 /// `GSFpsTickEvents`' row, and the side bit of a simulated tick.
-const EVENT_IN: usize = 18;
+pub(crate) const EVENT_IN: usize = 18;
 const SIDE_SIMULATED: i32 = 4;
 /// The counters of a row's answer, from its first value on (`_native_tick_flags`, `_native_full_counters`).
 const COUNTS_TICK: usize = 13;
@@ -39,6 +39,13 @@ pub(crate) struct Ends {
     out: PackedFloat64Array,
     out_from: i64,
     out_to: i64,
+}
+
+/// Writes a tick's event row: a marker that names the motor slot its values come from.
+pub(crate) fn marker(told: &[f64; 4], into: &mut [f64]) {
+    into[..3].copy_from_slice(&told[..3]);
+    into[3] = -1.0;
+    into[4] = told[3];
 }
 
 /// Adds each of `by` to the counter of the same place in `names`.
@@ -89,7 +96,7 @@ impl Ends {
 #[derive(Default)]
 pub(crate) struct Ended {
     pub(crate) told: Vec<[f64; 4]>,
-    nodes: Vec<(Gd<Node3D>, Vector3)>,
+    pub(crate) nodes: Vec<(Gd<Node3D>, Vector3)>,
     pub(crate) placed: i32,
     pub(crate) moved: i32,
 }
@@ -215,7 +222,7 @@ impl GSSimRosterTick {
     /// Row `i`'s motor answer and controller tick end; its event marker, or `None` with nothing written when the script has
     /// to end it (a write since the tick start, a rare flag, a change to report).
     #[allow(clippy::too_many_arguments)]
-    fn end(
+    pub(crate) fn end(
         &mut self,
         i: usize,
         c: &mut Gd<Object>,
@@ -381,10 +388,7 @@ impl GSSimRosterTick {
         }
         let into = rows.as_mut_slice();
         for (j, e) in told.iter().enumerate() {
-            let o = (first + j) * EVENT_IN;
-            into[o..o + 3].copy_from_slice(&e[..3]);
-            into[o + 3] = -1.0;
-            into[o + 4] = e[3];
+            marker(e, &mut into[(first + j) * EVENT_IN..][..EVENT_IN]);
         }
         side.as_mut_slice()[first..count].fill(SIDE_SIMULATED);
         put(events, &k.rows, rows);

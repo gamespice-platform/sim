@@ -15,6 +15,7 @@
 use crate::batch::GSSimMotorBatch;
 use crate::hulls::GSSimHullWorld;
 use crate::player_state::GSSimPlayerState;
+use crate::roster_lane::Lane;
 #[cfg(feature = "volumes")]
 use crate::volumes::GSSimVolumes;
 use godot::prelude::*;
@@ -62,6 +63,41 @@ pub struct GSSimServerTick {
     /// The players' last-active column ([`Self::activity_note`]) and its answers, kept between calls.
     activity: Activity,
     activity_out: Vec<i64>,
+    /// The row of `GSSimRosterTick.walk_row`.
+    lane: Lane,
+}
+
+impl GSSimServerTick {
+    /// The resident motor and the row a walk's lanes share, for `GSSimRosterTick.walk_row`.
+    pub(crate) fn lane(&mut self) -> (Gd<GSSimMotorBatch>, Lane) {
+        let motor = self.motor.get_or_insert_with(GSSimMotorBatch::new_gd);
+        (motor.clone(), self.lane.clone())
+    }
+
+    /// Whether one [`Self::derive_slots`] marker row gives no event, counted as that call counts it; false when it gives
+    /// one or its slot did not run, and the caller derives it as any row.
+    pub(crate) fn quiet(&mut self, marker: &[f64; IN]) -> bool {
+        self.events.clear();
+        self.derived = true;
+        let ran = self.motor.as_ref().and_then(|m| {
+            let m = m.bind();
+            let (b, new, out) = m.slot_tick(marker[IN_B_Y] as i64)?;
+            Some((slot::before(b)?, slot::after(new, out)?))
+        });
+        let Some((b, a)) = ran else {
+            return false;
+        };
+        self.scratch.clear();
+        self.scratch.extend_from_slice(marker);
+        slot::fill(&mut self.scratch, &b, &a);
+        self.events.derive_row(&self.scratch);
+        if !self.events.is_empty() {
+            return false;
+        }
+        self.slot_rows += 1;
+        self.event_rows += 1;
+        true
+    }
 }
 
 #[godot_api]
