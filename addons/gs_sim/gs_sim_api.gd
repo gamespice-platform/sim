@@ -91,5 +91,6 @@ extends RefCounted
 # 83: GSSimRagdollPose.hold_reach_turn, plan_copies and copies_between.
 # 84: GSSimBotSpacing.drive_made.
 # 85: GSSimVehicleCraft.step; the craft kernels hold on slopes, a boat's input carries its last vertical speed.
-const LEVEL := 85
+# 86: GSSimRosterTurn.places.
+const LEVEL := 86
 const OLDEST := 1

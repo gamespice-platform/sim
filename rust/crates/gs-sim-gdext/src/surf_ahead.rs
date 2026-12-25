@@ -215,6 +215,7 @@ impl GSSimAhead {
             delta,
         };
         let ask = Ask {
+            start: None,
             hulls: plan.hulls,
             collision: plan.collision,
             pass_out: plan.pass_out,

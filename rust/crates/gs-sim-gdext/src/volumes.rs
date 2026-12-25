@@ -20,6 +20,11 @@ impl GSSimVolumes {
     pub(crate) fn is_clear(&self, point: [f32; 3], below: Vector3, above: Vector3) -> bool {
         self.set.is_clear(point, v3(below), v3(above))
     }
+
+    /// [`Self::near_bits`] from another class's native loop.
+    pub(crate) fn bits(&self, point: Vector3, below: Vector3, above: Vector3) -> i64 {
+        self.set.near_bits(v3(point), v3(below), v3(above))
+    }
 }
 
 #[godot_api]

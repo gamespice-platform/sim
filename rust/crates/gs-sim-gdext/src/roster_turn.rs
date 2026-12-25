@@ -1,13 +1,19 @@
 //! `GSSimRosterTurn`: the rest of a moving or fighting player's tick after its controller, when `GSSimWorld` takes its weapon
 //! turn. Fatal Contact's `_finish_batched_player` with `tick_post_head` and `_order_turn` is the specification; a row that is
 //! settled, quiet, near a volume, fallen out or not answered by the post-head pass goes back to them untouched; with
-//! `take_headed` the last three run the script's head and only the rest here.
+//! `take_headed` the last three run the script's head and only the rest here. A `run` told of the map's [`Near`] takes the
+//! pushes, gravity and conveyors of a player near a volume itself, and stops only at a ladder, water or a pit.
 
+use crate::batch::GSSimMotorBatch;
 use crate::hulls::GSSimHullWorld;
-use crate::roster_tick::{GSSimRosterTick, field, is, put};
+use crate::motor_places::Ask;
+use crate::roster_tick::{AIR, GROUND, GSSimRosterTick, MODE, add, field, is, put};
 use crate::roster_tick_end::Ended;
+use crate::volumes::GSSimVolumes;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
+use gs_sim_motor::Vec3;
+use gs_sim_motor::tick::State;
 use std::collections::HashMap;
 
 /// Bits of `gates`: hulls are fitted by the hull grid, the map has mechanics, those act on their own, the players' rows
@@ -41,6 +47,11 @@ const TURNS: usize = 5;
 const STIRS: usize = 6;
 const LET_GO: usize = 7;
 const SPENT: usize = 8;
+/// The kinds of a map volume (`near_bits`).
+const BRUSH: i64 = 1;
+const LADDER: i64 = 2;
+const WATER: i64 = 4;
+const PIT: i64 = 8;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -66,7 +77,10 @@ names! {
     state, position, sprinting, slot, buttons, yaw, pitch, volumes,
     set_authoritative_origin, erase,
     // A run's controllers and motor batch.
-    ctl_usec, _external_velocity, _meta, _meta_len, runs, retakes,
+    ctl_usec, _external_velocity, _meta, _meta_len, runs, retakes, _native, moved_after,
+    // A motor near a volume.
+    motor, tunables, radius, stand_height, gravity, reach, waist, batch_slot, batch_slot_position,
+    batch_slot_velocity, stuck_ticks, _f,
 }
 
 /// What a player holds from tick to tick, kept while its objects stay the same.
@@ -90,6 +104,27 @@ struct Frame {
     floor: f64,
     slack_sq: f64,
     lamp: i64,
+}
+
+/// The map's volumes, for a player they may reach.
+struct Near {
+    volumes: Gd<GSSimVolumes>,
+    /// The stock ladder and swim scripts: a player with one of its own is the script's.
+    ladder: Option<InstanceId>,
+    swim: Option<InstanceId>,
+    pit_body: f64,
+    /// Added to every reach, and how far over a volume still counts as near it.
+    slop: f64,
+    top: f64,
+}
+
+/// What the volumes made of a player, not written yet.
+struct Moved {
+    native: Gd<GSSimMotorBatch>,
+    motor: Gd<Object>,
+    slot: i64,
+    state: State,
+    ran_out: i64,
 }
 
 /// What a turn reads before anything is written.
@@ -129,6 +164,7 @@ pub struct GSSimRosterTurn {
     plain: HashMap<InstanceId, bool>,
     players: HashMap<i64, Enrolled>,
     now: Frame,
+    near: Option<Near>,
     hulls: Option<Gd<GSSimHullWorld>>,
     anchors: Variant,
     orders: Vec<f64>,
@@ -161,6 +197,7 @@ impl GSSimRosterTurn {
         crate::calls::hit("GSSimRosterTurn.clear");
         self.players.clear();
         self.hulls = None;
+        self.near = None;
         self.anchors = Variant::nil();
         self.drop_orders();
     }
@@ -192,6 +229,32 @@ impl GSSimRosterTurn {
         self.drop_orders();
     }
 
+    /// Lets [method run] take players near the map's volumes: [param volumes] with a kind bit each (1 pushes, gravity and
+    /// conveyors, 2 ladders, 4 water, 8 teleports), the same map's [method GSSimMotorBatch.set_places] being on the motor
+    /// batch. [param ladder] and [param swim]: the scripts of a player's two modes that this knows. [param pit_body]: the
+    /// body height a teleport is tested with; [param slop]: added to every reach; [param top]: how far over a volume the
+    /// feet still touch it. Null [param volumes]: each of them is the script's.
+    #[func]
+    fn places(
+        &mut self,
+        volumes: Option<Gd<GSSimVolumes>>,
+        ladder: Option<Gd<Object>>,
+        swim: Option<Gd<Object>>,
+        pit_body: f64,
+        slop: f64,
+        top: f64,
+    ) {
+        crate::calls::hit("GSSimRosterTurn.places");
+        self.near = volumes.map(|volumes| Near {
+            volumes,
+            ladder: ladder.map(|s| s.instance_id()),
+            swim: swim.map(|s| s.instance_id()),
+            pit_body,
+            slop,
+            top,
+        });
+    }
+
     /// Takes the turn of [param player], whose commands are [param pair]; [param told]: the motor batch answered its move.
     /// 0 changed nothing: the script walks the turn. Else 1, plus 2 when it may have moved someone, plus 4 when its
     /// protection was let go.
@@ -202,7 +265,7 @@ impl GSSimRosterTurn {
         let turn = match self.players.get(&id) {
             Some(r) if r.plain => due(&self.k, r, &pair, self.now.tick)
                 .and_then(|()| clear(&self.k, r, self.now.tick))
-                .and_then(|()| read(&self.k, r, &pair, &self.now)),
+                .and_then(|()| read(&self.k, r, &pair, &self.now, false)),
             _ => Err(Why::NotPlain),
         };
         match turn {
@@ -238,7 +301,7 @@ impl GSSimRosterTurn {
             };
             let refused = match asked {
                 Ok(r) => {
-                    let whole = clear(k, r, now.tick).and_then(|()| read(k, r, &pair, now));
+                    let whole = clear(k, r, now.tick).and_then(|()| read(k, r, &pair, now, false));
                     match (whole, field::<Vector3>(&r.state, &k.position)) {
                         (Ok(turn), _) => return me.turn(id, turn, told),
                         (Err(_), Some(at)) => Ok(at),
@@ -361,7 +424,10 @@ impl GSSimRosterTurn {
             let still = field(&r.controller, &k._external_velocity) == Some(Vector3::ZERO);
             let ready = want(still, Why::Pushed)
                 .and_then(|()| due(k, r, &pair, tick))
-                .and_then(|()| clear(k, r, tick))
+                .and_then(|()| match clear(k, r, tick) {
+                    Err(Why::VolumesClear) if self.near.is_some() => Ok(()),
+                    other => other,
+                })
                 .and_then(|()| {
                     let ended = ticks.bind_mut().end_row(i, &ends, tick, &mut ended);
                     want(ended, Why::End)
@@ -374,7 +440,7 @@ impl GSSimRosterTurn {
             ended.place();
             last = row;
             let told = meta.as_slice().get(row as usize * width as usize) == Some(&TOLD);
-            let turn = match read(k, r, &pair, &self.now) {
+            let turn = match self.moving(r, &pair, &batch, row, &meta, width) {
                 Ok(turn) => turn,
                 Err(why) => {
                     self.refused[1][why as usize] += 1;
@@ -383,11 +449,19 @@ impl GSSimRosterTurn {
                 }
             };
             said[SPENT] += field::<i64>(&r.player, &k.ctl_usec).unwrap_or(0);
+            let carried = turn.carried;
             let took = self.turn(id, turn, told);
             said[TURNS] += 1;
             said[STIRS] += i64::from(took & STIRRED != 0);
             said[LET_GO] += i64::from(took & UNPROTECTED != 0);
             i += 1;
+            if carried {
+                // The rows after it were answered against where it no longer stands.
+                ticks.bind().applied(&mut batch, &ends, last);
+                batch.call(&self.k.moved_after, &[row.to_variant()]);
+                last = -1;
+                break;
+            }
             if answers(&self.k, &batch) != before {
                 last = -1;
                 break;
@@ -484,6 +558,36 @@ impl GSSimRosterTurn {
         );
     }
 
+    /// The turn of player `r`, whose controller has ended: [`read`], with the map's volumes run on one near them.
+    fn moving(
+        &self,
+        r: &Enrolled,
+        pair: &AnyArray,
+        batch: &Gd<Object>,
+        row: i64,
+        meta: &PackedInt64Array,
+        width: i64,
+    ) -> Result<Turn, Why> {
+        let (k, now) = (&self.k, &self.now);
+        let whole = clear(k, r, now.tick).and_then(|()| read(k, r, pair, now, false));
+        let near = match (whole, &self.near) {
+            (Err(Why::VolumesClear | Why::HeadSkip | Why::Far), Some(near)) => near,
+            (whole, _) => return whole,
+        };
+        let mut turn = read(k, r, pair, now, true)?;
+        let at = usize::try_from(row * width).map_err(|_| Why::Field)?;
+        let masks = meta.as_slice().get(at..at + 3).ok_or(Why::Field)?;
+        want(masks[0] == TOLD && now.gates & MECHANICS != 0, Why::Brush)?;
+        let Some(moved) = near.visit(k, r, now, batch, turn.feet, (masks[1], masks[2]))? else {
+            return Ok(turn);
+        };
+        let feet = vector(moved.state.position);
+        moved.keep(k, r).ok_or(Why::Field)?;
+        turn.carried = feet != turn.feet;
+        turn.feet = feet;
+        Ok(turn)
+    }
+
     /// Writes player `id`'s turn, in the script's order.
     fn turn(&mut self, id: i64, t: Turn, told: bool) -> i64 {
         let Some(r) = self.players.get_mut(&id) else {
@@ -578,6 +682,121 @@ impl GSSimRosterTurn {
     }
 }
 
+impl Near {
+    /// `_map_volumes_act` and the pit lookup on player `r` at `feet`: `None` when they leave it as it is, and a refusal, with
+    /// nothing written, when a ladder, water or a teleport has it.
+    fn visit(
+        &self,
+        k: &Names,
+        r: &Enrolled,
+        now: &Frame,
+        batch: &Gd<Object>,
+        feet: Vector3,
+        (collision, pass_out): (i64, i64),
+    ) -> Result<Option<Moved>, Why> {
+        let f: PackedFloat64Array = field(&r.state, &k._f).ok_or(Why::Field)?;
+        let mode = f.as_slice().get(MODE).map(|m| *m as i64);
+        // Climbing, swimming and flying have rules of their own at a volume.
+        want(matches!(mode, Some(GROUND | AIR)), Why::Mode)?;
+        let part = |o: &Gd<Object>, name| field::<Gd<Object>>(o, name).ok_or(Why::Field);
+        let num = |o: &Gd<Object>, name| field::<f64>(o, name).ok_or(Why::Field);
+        let motor = part(&r.controller, &k.motor)?;
+        let tunables = part(&motor, &k.tunables)?;
+        let (ladder, swim) = (part(&r.player, &k.ladder)?, part(&r.player, &k.swim)?);
+        let script = |o: &Gd<Object>| o.get_script().map(|s| s.instance_id());
+        let stock = script(&ladder) == self.ladder && script(&swim) == self.swim;
+        want(stock, Why::NotPlain)?;
+        let (reach, waist) = (num(&ladder, &k.reach)?, num(&swim, &k.waist)?);
+        let start: Vector3 = field(&r.player, &k._tick_start).ok_or(Why::Field)?;
+        let depth = num(&r.player, &k._fall_out_depth)?;
+        let side = (num(&tunables, &k.radius)? + reach.max(0.0) + self.slop) as f32;
+        let tall = num(&tunables, &k.stand_height)?
+            .max(waist)
+            .max(self.pit_body);
+        let below = Vector3::new(side, (tall + self.slop) as f32, side);
+        let above = Vector3::new(side, self.top as f32, side);
+        let volumes = self.volumes.bind();
+        // Below zero (a place that is no number) has every bit.
+        let held = |at: Vector3| {
+            let bits = volumes.bits(at, below, above);
+            want(bits & LADDER == 0, Why::Ladder)?;
+            if bits & WATER != 0 {
+                let middle = at + Vector3::UP * waist as f32;
+                let wet = volumes.bits(middle, Vector3::ZERO, Vector3::ZERO) & WATER != 0;
+                want(!wet, Why::Water)?;
+            }
+            if bits & PIT != 0 {
+                let body = Vector3::new(0.0, (self.pit_body + self.slop) as f32, 0.0);
+                let fell = volumes.bits(at, body, Vector3::ZERO) & PIT != 0;
+                want(!fell, Why::Pit)?;
+            }
+            Ok(bits)
+        };
+        if (held(feet)? | volumes.bits(start, below, above)) & BRUSH == 0 {
+            return Ok(None);
+        }
+        let native: Gd<GSSimMotorBatch> = field(batch, &k._native).ok_or(Why::Field)?;
+        let slot: i64 = field(&motor, &k.batch_slot).ok_or(Why::Field)?;
+        let ask = Ask {
+            hulls: TOLD,
+            collision,
+            pass_out,
+            wish: Vec3::default(),
+            start: Some(Vec3::new(start.x, start.y, start.z)),
+            since_ladder: 0,
+            delta: now.delta,
+        };
+        let gravity = num(&tunables, &k.gravity)?;
+        let (out, state) = {
+            let batch = native.bind();
+            want(batch.places.rules.gravity == gravity, Why::Brush)?;
+            batch.visit_dry(slot, &ask).ok_or(Why::Brush)?
+        };
+        if !out.changed && out.ran_out == 0 {
+            return Ok(None);
+        }
+        let to = vector(state.position);
+        if to != feet {
+            held(to)?;
+            want(f64::from(to.y) >= now.floor - depth, Why::FellOut)?;
+        }
+        Ok(Some(Moved {
+            native,
+            motor,
+            slot,
+            state,
+            ran_out: out.ran_out,
+        }))
+    }
+}
+
+impl Moved {
+    /// Writes it to the motor batch's row, and to the state and motor of player `r` as sent and answered.
+    fn keep(mut self, k: &Names, r: &Enrolled) -> Option<()> {
+        let mut state = r.state.clone();
+        let mut f: PackedFloat64Array = field(&state, &k._f)?;
+        let (position, velocity) = (vector(self.state.position), vector(self.state.velocity));
+        let c = f.as_mut_slice();
+        let now = [position, velocity].map(|v| [v.x, v.y, v.z]);
+        for (c, v) in c.iter_mut().zip(now.as_flattened()) {
+            *c = f64::from(*v);
+        }
+        c[MODE] = self.state.mode as f64;
+        self.native.bind_mut().visit_keep(self.slot, &self.state);
+        put(&mut state, &k._f, f);
+        put(&mut self.motor, &k.batch_slot_position, position);
+        put(&mut self.motor, &k.batch_slot_velocity, velocity);
+        if self.ran_out != 0 {
+            add(&mut self.motor, &k.stuck_ticks, self.ran_out);
+        }
+        Some(())
+    }
+}
+
+fn vector(v: Vec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
+}
+
 /// `_flashlight_hands` for the key `pressed`.
 fn light(k: &Names, p: &mut Gd<Object>, lamp: Lamp, pressed: bool, delta: f64) {
     if lamp == Lamp::Script {
@@ -628,9 +847,14 @@ enum Why {
     Field,
     Pushed,
     End,
+    Mode,
+    Ladder,
+    Water,
+    Pit,
+    Brush,
 }
 
-const WHYS: [&str; 18] = [
+const WHYS: [&str; 23] = [
     "not_plain",
     "unarmed",
     "head_tick",
@@ -649,6 +873,11 @@ const WHYS: [&str; 18] = [
     "field",
     "pushed",
     "end",
+    "mode",
+    "ladder",
+    "water",
+    "pit",
+    "brush",
 ];
 
 fn want(ok: bool, why: Why) -> Result<(), Why> {
@@ -676,7 +905,8 @@ fn due(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Result<(), Why> {
 }
 
 /// What the turn of player `r`, who is [`due`] and [`clear`], reads; why not when the script has to take it.
-fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Result<Turn, Why> {
+/// `near`: its volumes are looked at apart, so it need not be clear of them.
+fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame, near: bool) -> Result<Turn, Why> {
     let p = &r.player;
     let out: PackedFloat64Array = field(p, &k._head_out).ok_or(Why::Field)?;
     let row = field::<i64>(p, &k._head_row).ok_or(Why::Field)?;
@@ -689,10 +919,10 @@ fn read(k: &Names, r: &Enrolled, pair: &AnyArray, now: &Frame) -> Result<Turn, W
     let start: Vector3 = field(p, &k._tick_start).ok_or(Why::Field)?;
     let depth: f64 = field(p, &k._fall_out_depth).ok_or(Why::Field)?;
     want(head[0] == 1.0, Why::HeadRan)?;
-    want(head[1] == 1.0, Why::HeadSkip)?;
+    want(near || head[1] == 1.0, Why::HeadSkip)?;
     want(end == feet, Why::HeadEnd)?;
     let far = f64::from(start.distance_squared_to(feet)) > now.slack_sq;
-    want(!far, Why::Far)?;
+    want(near || !far, Why::Far)?;
     want(f64::from(feet.y) >= now.floor - depth, Why::FellOut)?;
     let turn = turn_of(k, r, pair, now, Some(head[2]), feet);
     turn.ok_or(Why::Field)

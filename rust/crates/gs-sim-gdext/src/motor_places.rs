@@ -138,6 +138,8 @@ pub(crate) struct Ask {
     pub(crate) collision: i64,
     pub(crate) pass_out: i64,
     pub(crate) wish: Vec3,
+    /// Where the player's tick started; `None` for where the motor's did.
+    pub(crate) start: Option<Vec3>,
     pub(crate) since_ladder: i64,
     pub(crate) delta: f64,
 }
@@ -145,16 +147,20 @@ pub(crate) struct Ask {
 impl GSSimMotorBatch {
     /// The map's turn on slot `slot`, whose motor has ticked; `None` when the row cannot be run.
     pub(crate) fn visit(&mut self, slot: i64, ask: &Ask) -> Option<Visited> {
-        let tick = self.tick;
-        let row = self.slots.get_mut(usize::try_from(slot).ok()?)?;
-        if row.cols.len() != crouch::COLS_LEN {
+        let (out, s) = self.visit_dry(slot, ask)?;
+        if out.changed {
+            self.visit_keep(slot, &s);
+        }
+        Some(out)
+    }
+
+    /// What [`Self::visit`] would make of slot `slot`; nothing is written.
+    pub(crate) fn visit_dry(&self, slot: i64, ask: &Ask) -> Option<(Visited, State)> {
+        let row = self.slots.get(usize::try_from(slot).ok()?)?;
+        let (d, c) = (&row.data, &row.cols);
+        if c.len() != crouch::COLS_LEN || d.tick.stale {
             return None;
         }
-        let d = &mut row.data;
-        if d.tick.stale {
-            return None;
-        }
-        let c = &mut row.cols;
         let height = crouch::Tun::read(d.tun.as_slice())?.height_at(c[crouch::FRACTION]);
         let mut s = State {
             position: at(c, 0),
@@ -163,12 +169,12 @@ impl GSSimMotorBatch {
             height,
             ..Default::default()
         };
-        let started = d.tick.before_at == tick && d.tick.before.len() == c.len();
+        let started = d.tick.before_at == self.tick && d.tick.before.len() == c.len();
         let v = Visit {
-            start: if started {
-                at(&d.tick.before, 0)
-            } else {
-                s.position
+            start: match ask.start {
+                Some(start) => start,
+                None if started => at(&d.tick.before, 0),
+                None => s.position,
             },
             radius: 0.0, // the body's own, filled in with its tunables
             since_jump: c[cols::TIME_SINCE_JUMP],
@@ -177,11 +183,22 @@ impl GSSimMotorBatch {
             delta: ask.delta,
         };
         let mut body = d.body.clone();
-        let mut body = body.bind_mut();
-        let out = body.visit(&self.places, &mut s, v, d.tun.as_slice(), ask)?;
-        if !out.changed {
-            return Some(out);
-        }
+        let out = body
+            .bind_mut()
+            .visit(&self.places, &mut s, v, d.tun.as_slice(), ask)?;
+        Some((out, s))
+    }
+
+    /// Writes what [`Self::visit_dry`] made of slot `slot`.
+    pub(crate) fn visit_keep(&mut self, slot: i64, s: &State) {
+        let tick = self.tick;
+        let Some(row) = usize::try_from(slot)
+            .ok()
+            .and_then(|i| self.slots.get_mut(i))
+        else {
+            return;
+        };
+        let (d, c) = (&mut row.data, &mut row.cols);
         let now = [
             s.position.x,
             s.position.y,
@@ -198,10 +215,9 @@ impl GSSimMotorBatch {
         if ran {
             d.tick.new.copy_from_slice(c);
         }
-        if let Some((mut world, at)) = body.hull_world() {
+        if let Some((mut world, at)) = d.body.bind().hull_world() {
             world.bind_mut().set_feet(at, s.position);
         }
-        Some(out)
     }
 }
 
@@ -253,6 +269,7 @@ impl GSSimMotorBatch {
         for (i, slot) in slots.as_slice().iter().enumerate() {
             let ran = metas.get(i).zip(extras.get(i)).and_then(|(m, e)| {
                 let ask = Ask {
+                    start: None,
                     hulls: m[0],
                     collision: m[1],
                     pass_out: m[2],
