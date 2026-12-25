@@ -111,8 +111,10 @@ impl IRefCounted for GSSimFigureMind {
 #[godot_api]
 impl GSSimFigureMind {
     /// 2: [method flags]' bits 17 and 18, the clips of a body off the floor chosen here, and clip 21 (the air tuck).
+    /// 3: the air state is held over the touch between two hops. Callers require it, so an older library leaves the figure to
+    /// the script.
     #[constant]
-    const API: i64 = 2;
+    const API: i64 = 3;
 
     /// The figure's numbers, in order: height, sprint speed, run clip's top speed, wall reach, floor
     /// mask, then `GSAnimationLocomotion`'s run, run exit, move and move exit speeds, air grace, jump

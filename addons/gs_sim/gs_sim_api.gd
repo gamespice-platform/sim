@@ -93,5 +93,6 @@ extends RefCounted
 # 85: GSSimVehicleCraft.step; the craft kernels hold on slopes, a boat's input carries its last vertical speed.
 # 86: GSSimRosterTurn.places.
 # 87: GSSimVehicleCraft.tick and mounts_step.
-const LEVEL := 87
+# 88: GSSimFigureMind.API 3 (the air state is held over the touch between two hops).
+const LEVEL := 88
 const OLDEST := 1
