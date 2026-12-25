@@ -97,5 +97,6 @@ extends RefCounted
 # 89: GSSimBotMind.set_places, pick_told and row_waypoint.
 # 91: GSSimRagdollPose.seed_between (90 is held by the unlanded view arms sleeve twin).
 # 92: GSSimVehicleAnim (vehicle model posing: setup, fire, step).
-const LEVEL := 92
+# 93: GSSimRosterTurn.rests and take_rest.
+const LEVEL := 93
 const OLDEST := 1
