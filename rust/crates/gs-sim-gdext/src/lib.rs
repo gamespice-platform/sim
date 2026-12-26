@@ -175,6 +175,8 @@ mod gun_spring;
 mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
+#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+mod horde_bodies;
 #[cfg(feature = "motor")]
 mod hull_rows;
 #[cfg(feature = "hull_view")]

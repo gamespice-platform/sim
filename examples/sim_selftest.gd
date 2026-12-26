@@ -103,9 +103,7 @@ func _run() -> void:
 		await checks.call(&"run", _check)
 	if ClassDB.class_exists(&"GSSimRandom"):
 		_test_mix4()
-	preload("res://examples/npc_steer_checks.gd").run(_check, self)
-	preload("res://examples/prey_checks.gd").run(_check, self)
-	preload("res://examples/npc_ai_ring_checks.gd").run(_check)
+	_run_npc_checks()
 	preload("res://examples/roster_leaver_checks.gd").run(_check)
 	preload("res://examples/bot_trigger_checks.gd").run(_check)
 	preload("res://examples/thrown_checks.gd").run(_check, self)
@@ -127,6 +125,15 @@ func _run() -> void:
 	print("")
 	print("%d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _run_npc_checks() -> void:
+	preload("res://examples/npc_steer_checks.gd").run(_check, self)
+	preload("res://examples/horde_bodies_checks.gd").run(_check, self)
+	preload("res://examples/prey_checks.gd").run(_check, self)
+	preload("res://examples/npc_ai_ring_checks.gd").run(_check)
+
+
 ## GSSimRandom.mix4 against values of gs-core's GSRandomStream.mix4 script.
 func _test_mix4() -> void:
 	var native: Object = ClassDB.instantiate(&"GSSimRandom")

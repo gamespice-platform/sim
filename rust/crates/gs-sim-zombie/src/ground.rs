@@ -4,8 +4,8 @@
 
 use gs_sim_math::{Vec3, maxf, minf};
 
-const GRAVITY: f64 = 20.0;
-const FALL_FASTEST: f64 = 25.0;
+pub(crate) const GRAVITY: f64 = 20.0;
+pub(crate) const FALL_FASTEST: f64 = 25.0;
 /// How far past a lip the lift goes.
 const STEP_REACH: f64 = 0.2;
 /// The lifts tried over a lip, lowest first.
@@ -75,6 +75,15 @@ pub struct Done {
     pub decays: bool,
 }
 
+/// `_sweep`: the engine moves by its own tick, so a move of several is swept at that many times the velocity.
+pub fn sweep(ground: &mut impl Ground, velocity: Vec3, ticks: i64) -> Vec3 {
+    if ticks <= 1 {
+        return ground.slide(velocity);
+    }
+    let ticks = ticks as f64;
+    ground.slide(velocity.scale(ticks)).div_scalar(ticks)
+}
+
 /// Moves the body once.
 pub fn advance(ground: &mut impl Ground, ask: &Ask, no_step: &mut NoStep) -> Done {
     let h = ask.horizontal;
@@ -98,12 +107,7 @@ pub fn advance(ground: &mut impl Ground, ask: &Ask, no_step: &mut NoStep) -> Don
         return done(velocity, true, false);
     }
     let before = ground.at();
-    velocity = if ask.ticks <= 1 {
-        ground.slide(velocity)
-    } else {
-        let ticks = ask.ticks as f64;
-        ground.slide(velocity.scale(ticks)).div_scalar(ticks)
-    };
+    velocity = sweep(ground, velocity, ask.ticks);
     if ground.on_floor() && f64::from(h.length_squared()) > 0.04 {
         let now = ground.at();
         let flat = Vec3::new(now.x - before.x, 0.0, now.z - before.z);

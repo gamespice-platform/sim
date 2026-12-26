@@ -8,6 +8,7 @@
 
 use gs_sim_math::{Vec3, minf};
 
+pub mod body;
 pub mod decide;
 pub mod ground;
 pub mod kind;

@@ -152,5 +152,6 @@ extends RefCounted
 #      GSSimRosterReads.hulls gives a crouched player's height. Additive.
 # 134: GSSimCourseTick (what a course does to its players after their move, their figures and resting weapons). Additive.
 # 135: GSSimRosterLanes (a game's whole player loop over GSSimRosterTick.walk_row). Additive.
-const LEVEL := 135
+# 136: GSSimHordeBodies (Zombie Zone's whole body loop). Additive.
+const LEVEL := 136
 const OLDEST := 1

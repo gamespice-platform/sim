@@ -8,26 +8,39 @@ use gs_sim_math::Vec3;
 use gs_sim_zombie::ground::{Ask, Ground, NoStep, advance};
 use gs_sim_zombie::open_move::{Move, Size, open_move};
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn gv(v: Vec3) -> Vector3 {
+pub(crate) fn gv(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-struct Held {
-    body: Gd<CharacterBody3D>,
+pub(crate) struct Held {
+    pub(crate) body: Gd<CharacterBody3D>,
     query: Gd<PhysicsRayQueryParameters3D>,
     step_up: f64,
     position: Variant,
     normal: Variant,
     barricade: StringName,
     landing: Gd<KinematicCollision3D>,
-    no_step: NoStep,
+    pub(crate) no_step: NoStep,
 }
 
 impl Held {
+    pub(crate) fn new(body: Gd<CharacterBody3D>, step_up: f64) -> Self {
+        Self {
+            body,
+            query: PhysicsRayQueryParameters3D::new_gd(),
+            step_up,
+            position: "position".to_variant(),
+            normal: "normal".to_variant(),
+            barricade: StringName::from("barricade"),
+            landing: KinematicCollision3D::new_gd(),
+            no_step: NoStep::default(),
+        }
+    }
+
     fn open(&mut self, motion: Vec3, radius: f64, height: f64) -> bool {
         let Some(mut space) = self
             .body
@@ -72,10 +85,10 @@ impl Held {
 }
 
 /// A body as one move sees it, with the size its rays run by.
-struct Walker<'a> {
-    held: &'a mut Held,
-    radius: f64,
-    height: f64,
+pub(crate) struct Walker<'a> {
+    pub(crate) held: &'a mut Held,
+    pub(crate) radius: f64,
+    pub(crate) height: f64,
 }
 
 impl Ground for Walker<'_> {
@@ -145,16 +158,7 @@ impl GSSimZombieBody {
     #[func]
     fn bind(&mut self, body: Gd<CharacterBody3D>, step_up: f64) {
         crate::calls::hit("GSSimZombieBody.bind");
-        self.held = Some(Held {
-            body,
-            query: PhysicsRayQueryParameters3D::new_gd(),
-            step_up,
-            position: "position".to_variant(),
-            normal: "normal".to_variant(),
-            barricade: StringName::from("barricade"),
-            landing: KinematicCollision3D::new_gd(),
-            no_step: NoStep::default(),
-        });
+        self.held = Some(Held::new(body, step_up));
     }
 
     /// Moves the body by [param motion] when nothing is ahead and a floor it can walk on is there. False, having moved

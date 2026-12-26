@@ -1,0 +1,320 @@
+//! `GSSimHordeBodies`: the whole of Zombie Zone's body loop (`zz_horde.gd`'s `_tick_bodies`). It holds every zombie's
+//! body from one roster change to the next, gives each its pace and its move, and stops only at a row a script has to
+//! see: a body with a script of its own, or one the stuck watch looks at. What a body is told and what is left on it
+//! stay members of its script, so a brain, a pin or a mod reads and writes them as before.
+
+use godot::classes::CharacterBody3D;
+use godot::prelude::*;
+use gs_sim_math::Vec3;
+use gs_sim_zombie::body::{Body, step, waits};
+
+use crate::roster_tick::{field, is, put};
+use crate::survivors::GSSimWaterBoxes;
+use crate::zombie_body::{Held, Walker, gv, v3};
+
+/// `enrol`: no script of its own overrides a step of this body.
+const PLAIN: u8 = 1;
+/// `enrol`: a special, which keeps the mutants' pace.
+const SPECIAL: u8 = 2;
+/// `next`: the script has to tick this row.
+const TICK: i64 = 1;
+/// `next`: the stuck watch may look at this row.
+const LOOK: i64 = 2;
+
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        /// The members read and written here, made once.
+        #[allow(non_snake_case)]
+        struct Names { $($n: StringName),* }
+        impl Names {
+            fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
+        }
+    };
+}
+
+names! {
+    _waited, stride, flying, hovering, hover_velocity, push, anchored, climb_top, climb_speed, wish, cheap_step,
+    ticks_since_leap, last_floor_at, landed_this_tick, speed_scale, limb_mask, limb_speed_scale, radius, height, mirror,
+}
+
+struct Row {
+    held: Held,
+    object: Gd<Object>,
+    plain: bool,
+    special: bool,
+    /// `runner_roll`, NaN for a brain without one.
+    roll: f64,
+    radius: f64,
+    height: f64,
+    mirror: bool,
+    /// `limb_mask` when `limbs` was asked for.
+    mask: i64,
+    limbs: f64,
+    /// `landed_this_tick` may be true.
+    landed: bool,
+    /// When the stuck watch was last shown this row.
+    looked: Option<f64>,
+}
+
+/// What one tick is run with.
+#[derive(Default)]
+struct Told {
+    delta: f64,
+    count: i64,
+    speed: f64,
+    /// A pace box is on: the sprinters' pace, the mutants' pace, and the rolls under which a common sprints.
+    boxes: Option<(f64, f64, f64)>,
+    water: Option<(Gd<GSSimWaterBoxes>, f64, f64)>,
+    now: f64,
+    look_every: Option<f64>,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted)]
+pub struct GSSimHordeBodies {
+    k: Names,
+    ids: Vec<Option<InstanceId>>,
+    rows: Vec<Option<Row>>,
+    told: Told,
+    at: usize,
+}
+
+#[godot_api]
+impl IRefCounted for GSSimHordeBodies {
+    fn init(_base: Base<RefCounted>) -> Self {
+        Self {
+            k: Names::new(),
+            ids: Vec::new(),
+            rows: Vec::new(),
+            told: Told::default(),
+            at: 0,
+        }
+    }
+}
+
+#[godot_api]
+impl GSSimHordeBodies {
+    /// Whether [param npcs] are the ones enrolled, in the same order.
+    #[func]
+    fn holds(&self, npcs: AnyArray) -> bool {
+        crate::calls::hit("GSSimHordeBodies.holds");
+        npcs.len() == self.ids.len()
+            && self
+                .ids
+                .iter()
+                .enumerate()
+                .all(|(i, id)| id.is_some_and(|id| is(&npcs.at(i), id)))
+    }
+
+    /// Takes the living [param npcs] and each one's body: null where it has none of the horde's own, which no tick then
+    /// touches. [param flags] hold 1 for a body no script overrides and 2 for a special, [param rolls] the roll that
+    /// makes a sprinter (NaN without). A body lifts itself over a lip of [param step_up] metres.
+    #[func]
+    fn enrol(
+        &mut self,
+        npcs: AnyArray,
+        bodies: Array<Option<Gd<CharacterBody3D>>>,
+        flags: PackedByteArray,
+        rolls: PackedFloat64Array,
+        step_up: f64,
+    ) {
+        crate::calls::hit("GSSimHordeBodies.enrol");
+        let mut old: std::collections::HashMap<InstanceId, Row> = std::mem::take(&mut self.rows)
+            .into_iter()
+            .flatten()
+            .map(|row| (row.held.body.instance_id_unchecked(), row))
+            .collect();
+        self.ids = npcs
+            .iter_shared()
+            .map(|npc| npc.object_id_unchecked())
+            .collect();
+        self.at = usize::MAX;
+        let k = &self.k;
+        self.rows = bodies
+            .iter_shared()
+            .enumerate()
+            .map(|(i, body)| {
+                let body = body.filter(|b| b.is_instance_valid())?;
+                let object = body.clone().upcast::<Object>();
+                let had = old.remove(&body.instance_id());
+                let looked = had.as_ref().and_then(|r| r.looked);
+                let bits = flags.get(i).unwrap_or(0);
+                Some(Row {
+                    plain: bits & PLAIN != 0,
+                    special: bits & SPECIAL != 0,
+                    roll: rolls.get(i).unwrap_or(f64::NAN),
+                    radius: field(&object, &k.radius).unwrap_or(0.32),
+                    height: field(&object, &k.height).unwrap_or(1.75),
+                    mirror: field(&object, &k.mirror).unwrap_or(false),
+                    mask: -1,
+                    limbs: 1.0,
+                    landed: true,
+                    looked,
+                    held: had.map_or_else(|| Held::new(body, step_up), |r| r.held),
+                    object,
+                })
+            })
+            .collect();
+    }
+
+    /// Starts a tick of [param count] ticks of [param delta] seconds at [param speed] times each body's own pace, with
+    /// the stuck watch shown a row every [param look_every] seconds of [param now] (never when negative). The rows are
+    /// then run by [method next].
+    #[func]
+    fn begin(&mut self, delta: f64, count: i64, speed: f64, now: f64, look_every: f64) {
+        crate::calls::hit("GSSimHordeBodies.begin");
+        self.told = Told {
+            delta,
+            count,
+            speed,
+            now,
+            look_every: (look_every >= 0.0).then_some(look_every),
+            ..Told::default()
+        };
+        self.at = 0;
+    }
+
+    /// This tick's pace boxes: a common whose roll is under [param share] goes [param sprint] times its pace, a special
+    /// [param mutant] times.
+    #[func]
+    fn begin_boxes(&mut self, sprint: f64, mutant: f64, share: f64) {
+        crate::calls::hit("GSSimHordeBodies.begin_boxes");
+        self.told.boxes = Some((sprint, mutant, share));
+    }
+
+    /// This tick's water: the pace of a body that wades and of one in the deep.
+    #[func]
+    fn begin_water(&mut self, water: Gd<GSSimWaterBoxes>, wade: f64, deep: f64) {
+        crate::calls::hit("GSSimHordeBodies.begin_water");
+        self.told.water = Some((water, wade, deep));
+    }
+
+    /// Runs rows until one a script has to see: four times its row, plus 1 when the script ticks that body itself (its
+    /// pace too), plus 2 when the stuck watch is due a look at it. -1 when every row has had its tick.
+    #[func]
+    fn next(&mut self) -> i64 {
+        crate::calls::hit("GSSimHordeBodies.next");
+        while let Some(row) = self.rows.get_mut(self.at) {
+            let at = self.at as i64;
+            self.at += 1;
+            let Some(row) = row else { continue };
+            if !row.held.body.is_instance_valid() {
+                continue;
+            }
+            let mut asks = 0;
+            if row.plain {
+                run(&self.k, row, &self.told);
+            } else {
+                asks |= TICK;
+            }
+            if self.told.look_every.is_some_and(|every| {
+                row.looked
+                    .is_none_or(|then| self.told.now - then >= every || self.told.now < then)
+            }) {
+                row.looked = Some(self.told.now);
+                asks |= LOOK;
+            }
+            if asks != 0 {
+                return at * 4 + asks;
+            }
+        }
+        -1
+    }
+}
+
+fn pace(k: &Names, row: &mut Row, told: &Told) -> f64 {
+    let boxed = told.boxes.map_or(1.0, |(sprint, mutant, share)| {
+        if row.special {
+            mutant
+        } else if row.roll < share {
+            sprint
+        } else {
+            1.0
+        }
+    });
+    let mask: i64 = field(&row.object, &k.limb_mask).unwrap_or(0);
+    if mask != row.mask {
+        row.mask = mask;
+        row.limbs = row
+            .object
+            .call(&k.limb_speed_scale, &[])
+            .try_to()
+            .unwrap_or(1.0);
+    }
+    let water = told.water.as_ref().map_or(1.0, |(boxes, wade, deep)| {
+        match boxes.bind().depth(row.held.body.get_global_position()) {
+            2 => *deep,
+            1 => *wade,
+            _ => 1.0,
+        }
+    });
+    told.speed * boxed * row.limbs * water
+}
+
+/// `zz_zombie_body.gd`'s `tick`.
+fn run(k: &Names, row: &mut Row, told: &Told) {
+    let pace = pace(k, row, told);
+    let o = &mut row.object;
+    put(o, &k.speed_scale, pace);
+    if row.landed {
+        row.landed = false;
+        put(o, &k.landed_this_tick, false);
+    }
+    let waited = field::<i64>(o, &k._waited).unwrap_or(0) + told.count;
+    let ticks_since_leap = field::<i64>(o, &k.ticks_since_leap).unwrap_or(0) + told.count;
+    put(o, &k.ticks_since_leap, ticks_since_leap);
+    let stride = field(o, &k.stride).unwrap_or(1);
+    let flying = field(o, &k.flying).unwrap_or(false);
+    let hovering = field(o, &k.hovering).unwrap_or(false);
+    let push = v3(field(o, &k.push).unwrap_or_default());
+    if waits(waited, stride, flying, hovering, push) {
+        put(o, &k._waited, waited);
+        return;
+    }
+    put(o, &k._waited, 0_i64);
+    let vector = |o: &Gd<Object>, name| -> Vec3 { v3(field(o, name).unwrap_or_default()) };
+    let body = Body {
+        velocity: v3(row.held.body.get_velocity()),
+        wish: vector(o, &k.wish),
+        pace,
+        push,
+        held: row.mirror || field(o, &k.anchored).unwrap_or(false),
+        hover: hovering.then(|| vector(o, &k.hover_velocity)),
+        flying,
+        ticks_since_leap,
+        climb_top: field(o, &k.climb_top).unwrap_or(f64::NEG_INFINITY),
+        climb_speed: field(o, &k.climb_speed).unwrap_or(0.0),
+        cheap: field(o, &k.cheap_step).unwrap_or(false),
+    };
+    let mut no_step = row.held.no_step;
+    let mut walker = Walker {
+        held: &mut row.held,
+        radius: row.radius,
+        height: row.height,
+    };
+    let left = step(
+        &mut walker,
+        &body,
+        told.delta * waited as f64,
+        waited,
+        &mut no_step,
+    );
+    row.held.no_step = no_step;
+    row.held.body.set_velocity(gv(left.velocity));
+    if left.stood {
+        put(o, &k.last_floor_at, row.held.body.get_global_position());
+    }
+    if left.push != push {
+        put(o, &k.push, gv(left.push));
+    }
+    if left.flying != flying {
+        put(o, &k.flying, left.flying);
+    }
+    if left.landed {
+        row.landed = true;
+        put(o, &k.landed_this_tick, true);
+    }
+    if left.topped {
+        put(o, &k.climb_top, f64::NEG_INFINITY);
+    }
+}

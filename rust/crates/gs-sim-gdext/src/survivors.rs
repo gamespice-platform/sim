@@ -200,7 +200,7 @@ impl GSSimWaterBoxes {
 
     /// 2 where the water is a metre deep over [param feet], 1 over the ankles, 0 dry.
     #[func]
-    fn depth(&self, feet: Vector3) -> i64 {
+    pub(crate) fn depth(&self, feet: Vector3) -> i64 {
         crate::calls::hit("GSSimWaterBoxes.depth");
         self.water.depth(v3(feet))
     }
