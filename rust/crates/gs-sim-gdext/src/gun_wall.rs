@@ -42,8 +42,8 @@ pub(crate) struct Stops {
     pub(crate) exclude: Array<Rid>,
 }
 
-struct Hit {
-    at: Vec3,
+pub(crate) struct Hit {
+    pub(crate) at: Vec3,
     normal: Vec3,
 }
 
@@ -135,14 +135,14 @@ impl Tools {
         }
     }
 
-    fn aim(&mut self, stops: &Stops, from: Vec3) {
+    pub(crate) fn aim(&mut self, stops: &Stops, from: Vec3) {
         self.ray.set_from(gv(from));
         self.ray.set_collision_mask(stops.mask);
         self.ray.set_exclude(&stops.exclude);
     }
 
     /// The first thing on the way from the point of [method aim] to `to` that `stops` stops at, through at most `hops` bodies.
-    fn cast(
+    pub(crate) fn cast(
         &mut self,
         space: &mut Gd<PhysicsDirectSpaceState3D>,
         stops: &Stops,

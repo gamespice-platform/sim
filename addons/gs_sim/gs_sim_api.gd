@@ -115,5 +115,6 @@ extends RefCounted
 # 108: GSSimStatGraph (the bars of a connection overlay, one batch a graph).
 # 109: GSSimCrowdLook (who lost health since the last look, and the figures a camera may fade).
 # 110: GSSimFigureTicks.follow and due_between (a far figure that moved has no frame between its clip steps).
-const LEVEL := 110
+# 111: GSSimWorldSettled and GSSimWorldAwake.set_wall_probe: a held gun's wall probe without the script. Additive.
+const LEVEL := 111
 const OLDEST := 1

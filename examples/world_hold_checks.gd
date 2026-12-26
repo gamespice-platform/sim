@@ -56,6 +56,7 @@ static func run(check: Callable, host: Node) -> void:
 	check.call(miss < 0, "2000 native holder transforms equal the script's compose to the bit", str(miss))
 	_batch(check, host, hold, rng)
 	_settled(check, host)
+	_settled_open_air(check, host)
 
 
 ## A stand-in person for GSSimWorldHoldBatch: keeps the last support point it was told.
@@ -94,6 +95,29 @@ static func _settled(check: Callable, host: Node) -> void:
 	var hidden: PackedFloat64Array = rest.call(&"step", 0.02)
 	check.call(off.is_empty() and hidden.size() == 2 and hidden[1] < 0.0, "a stopped gun stands still and a hidden one wakes", str(hidden))
 	check.call(float(rest.call(&"close", slot)) == 0.0 and int(rest.call(&"open_count")) == 0, "closing gives the clock back")
+	model.queue_free()
+
+
+## A settled gun given its own wall probe asks for no script in open air, and again once the probe's facing node is gone.
+static func _settled_open_air(check: Callable, host: Node) -> void:
+	var rest: Object = ClassDB.instantiate(&"GSSimWorldSettled")
+	if rest == null or not rest.has_method(&"set_wall_probe"):
+		check.call(false, "GSSimWorldSettled.set_wall_probe is in the library", "missing")
+		return
+	var model := Node3D.new()
+	var weapon := Node3D.new()
+	var facing := Node3D.new()
+	host.add_child(model)
+	host.add_child(facing)
+	model.add_child(weapon)
+	model.position = Vector3(0, 900, 0)
+	var slot := int(rest.call(&"open", model, model, weapon, null, Vector3.ZERO, true, 0.0))
+	rest.call(&"set_wall_probe", slot, facing, RID(), 1, 0.3, Vector3(0, 0, -0.6))
+	var open: PackedFloat64Array = rest.call(&"step", 0.06)
+	facing.free()
+	var gone: PackedFloat64Array = rest.call(&"step", 0.06)
+	check.call(open.is_empty() and gone.size() == 2 and is_equal_approx(gone[1], 0.06),
+		"a settled gun's own wall probe is quiet in open air and handed back without its facing", "%s %s" % [open, gone])
 	model.queue_free()
 
 

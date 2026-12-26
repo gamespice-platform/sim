@@ -169,7 +169,7 @@ mod goals;
 mod grid2d;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_spring;
-#[cfg(all(feature = "arms", feature = "world_hold"))]
+#[cfg(feature = "world_hold")]
 mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
@@ -642,6 +642,8 @@ mod world_settled;
 mod world_shots;
 #[cfg(feature = "world")]
 mod world_systems;
+#[cfg(feature = "world_hold")]
+mod world_wall_probe;
 #[cfg(feature = "world")]
 mod world_walls;
 #[cfg(feature = "figure")]

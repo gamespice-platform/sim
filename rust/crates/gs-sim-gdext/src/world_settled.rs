@@ -2,7 +2,9 @@
 //! hands its frame over here; this class owns the list, the wall-probe clocks and the loop, and names the guns
 //! whose script has to run again. Presentation only: it never feeds the simulation.
 
+use crate::gun_wall::Tools;
 use crate::world_hold::{gv, v3, xf};
+use crate::world_wall_probe::Probe;
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_hold::{Reload, reachable, support_point};
@@ -48,6 +50,7 @@ struct Slot {
     support_local: V3,
     wall: bool,
     clock: f64,
+    probe: Option<Probe>,
     on: bool,
 }
 
@@ -112,6 +115,7 @@ impl Slot {
 pub struct GSSimWorldSettled {
     slots: Vec<Option<Slot>>,
     grip: StringName,
+    tools: Option<Tools>,
 }
 
 #[godot_api]
@@ -120,6 +124,7 @@ impl IRefCounted for GSSimWorldSettled {
         Self {
             slots: Vec::new(),
             grip: StringName::from("set_support_grip"),
+            tools: None,
         }
     }
 }
@@ -151,6 +156,7 @@ impl GSSimWorldSettled {
             support_local: v3(support_local),
             wall,
             clock,
+            probe: None,
             on: true,
         };
         if let Some(i) = self.slots.iter().position(Option::is_none) {
@@ -172,6 +178,26 @@ impl GSSimWorldSettled {
                 shoulder: shoulder as i32,
                 rest,
             });
+        }
+    }
+
+    /// Answers [param slot]'s wall probes here (`AwWorldModel._probe_wall`): a ray along [param facing]'s forward past
+    /// [param carrier] and any character, for the layers of [param mask]. [param muzzle] is in the weapon's space.
+    /// [method step] then names the gun only when a wall is in its way.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn set_wall_probe(
+        &mut self,
+        slot: i64,
+        facing: Gd<Node3D>,
+        carrier: Rid,
+        mask: i64,
+        max_pull: f64,
+        muzzle: Vector3,
+    ) {
+        crate::calls::hit("GSSimWorldSettled.set_wall_probe");
+        if let Some(s) = self.slots.get_mut(slot as usize).and_then(Option::as_mut) {
+            s.probe = Some(Probe::new(&facing, carrier, mask, max_pull, muzzle));
         }
     }
 
@@ -208,14 +234,22 @@ impl GSSimWorldSettled {
     fn step(&mut self, delta: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimWorldSettled.step");
         let mut out: Vec<f64> = Vec::new();
-        for (i, entry) in self.slots.iter_mut().enumerate() {
+        let Self { slots, grip, tools } = self;
+        for (i, entry) in slots.iter_mut().enumerate() {
             let Some(s) = entry else { continue };
-            match s.step(delta, &self.grip) {
+            match s.step(delta, grip) {
                 Frame::Quiet => {}
                 Frame::Wake => out.extend([i as f64, WAKE]),
                 Frame::Probe => {
-                    out.extend([i as f64, s.clock]);
-                    s.clock = 0.0;
+                    let clock = std::mem::take(&mut s.clock);
+                    let (holder, weapon) = (s.holder, s.weapon);
+                    let open = s
+                        .probe
+                        .as_mut()
+                        .and_then(|p| p.ask(tools, holder, weapon, clock, 0.0));
+                    if open != Some(0.0) {
+                        out.extend([i as f64, clock]);
+                    }
                 }
             }
         }

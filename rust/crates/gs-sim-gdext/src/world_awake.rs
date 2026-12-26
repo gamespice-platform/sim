@@ -2,8 +2,10 @@
 //! wall). fc-weapons' `AwWorldModel` hands its animation state over and tells this class of each change as it is
 //! made, so no frame reads the script back. Presentation only: it never feeds the simulation.
 
+use crate::gun_wall::Tools;
 use crate::world_hold::{gt, gv, v3, xf};
 use crate::world_settled::{Arm, node};
+use crate::world_wall_probe::Probe;
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_hold::awake::{Awake, BACK, RELEASE};
@@ -33,6 +35,7 @@ struct Slot {
     support_local: V3,
     support_sent: bool,
     gun: Awake,
+    probe: Option<Probe>,
     /// The person's sprint blend is above zero, so it is read.
     sprinting: bool,
     /// The weapon is in the hand (a throw empties it).
@@ -151,6 +154,7 @@ pub struct GSSimWorldAwake {
     support_keys: Vec<Key>,
     inspect_keys: Vec<Key>,
     names: Names,
+    tools: Option<Tools>,
 }
 
 #[godot_api]
@@ -165,6 +169,7 @@ impl IRefCounted for GSSimWorldAwake {
                 sprint: StringName::from("sprint_blend"),
                 wall_pull: StringName::from("wall_pull"),
             },
+            tools: None,
         }
     }
 }
@@ -213,6 +218,7 @@ impl GSSimWorldAwake {
             support_local: v3(support_local),
             support_sent,
             gun: Awake::default(),
+            probe: None,
             sprinting: false,
             shown: true,
             parts: false,
@@ -416,6 +422,26 @@ impl GSSimWorldAwake {
         }
     }
 
+    /// Answers [param slot]'s wall probes here (`AwWorldModel._probe_wall`): a ray along [param facing]'s forward past
+    /// [param carrier] and any character, for the layers of [param mask]. [param muzzle] is in the weapon's space.
+    /// [method begin] then names the gun only to wake it.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn set_wall_probe(
+        &mut self,
+        slot: i64,
+        facing: Gd<Node3D>,
+        carrier: Rid,
+        mask: i64,
+        max_pull: f64,
+        muzzle: Vector3,
+    ) {
+        crate::calls::hit("GSSimWorldAwake.set_wall_probe");
+        if let Some(s) = self.slot(slot) {
+            s.probe = Some(Probe::new(&facing, carrier, mask, max_pull, muzzle));
+        }
+    }
+
     /// Whether [method finish] names [param slot] after each pose, for its magazine or round to move.
     #[func]
     fn set_parts(&mut self, slot: i64, on: bool) {
@@ -461,6 +487,7 @@ impl GSSimWorldAwake {
             slots,
             support_keys,
             names,
+            tools,
             ..
         } = self;
         for (i, entry) in slots.iter_mut().enumerate() {
@@ -468,7 +495,17 @@ impl GSSimWorldAwake {
             match s.begin(delta, support_keys, names) {
                 Begin::Quiet => {}
                 Begin::Wake => out.extend([i as f64, WAKE, 0.0]),
-                Begin::Probe(since) => out.extend([i as f64, since, s.gun.carry_wall]),
+                Begin::Probe(since) => {
+                    let (holder, weapon, pull) = (s.holder, s.weapon, s.gun.carry_wall);
+                    let found = s
+                        .probe
+                        .as_mut()
+                        .and_then(|p| p.ask(tools, holder, weapon, since, pull));
+                    match found {
+                        Some(target) => s.gun.wall_target = target,
+                        None => out.extend([i as f64, since, pull]),
+                    }
+                }
             }
         }
         PackedFloat64Array::from(out)
