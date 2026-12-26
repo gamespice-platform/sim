@@ -3,7 +3,7 @@
 /// A solid wider than this on both axes is a sealing slab, not a building.
 const SLAB: f32 = 300.0;
 /// Footprints smaller than this (square metres) are not drawn.
-const SPECK: f32 = 0.05;
+const SPECK: f64 = 0.05;
 
 struct Piece {
     low: f32,
@@ -54,7 +54,7 @@ impl Footprints {
     }
 
     pub fn mesh(mut self) -> Mesh {
-        self.pieces.sort_by(|a, b| a.high.total_cmp(&b.high));
+        self.pieces.sort_by(|a, b| order(a.high, b.high));
         let mut out = Mesh::default();
         for piece in &self.pieces {
             let base = out.vertices.len() as i32;
@@ -74,13 +74,18 @@ impl Footprints {
     }
 }
 
+/// As the script's `<` orders them: -0 and 0 are equal.
+fn order(a: f32, b: f32) -> std::cmp::Ordering {
+    a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal)
+}
+
 fn cross(o: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
 }
 
 /// The convex hull, counter-clockwise, without the repeated first point (monotone chain).
 fn hull(mut points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
-    points.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    points.sort_by(|a, b| order(a[0], b[0]).then(order(a[1], b[1])));
     points.dedup();
     if points.len() < 3 {
         return points;
@@ -103,10 +108,11 @@ fn hull(mut points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
     out
 }
 
-fn area(ring: &[[f32; 2]]) -> f32 {
-    let mut sum = 0.0;
+/// Summed in f64, as the script sums it.
+fn area(ring: &[[f32; 2]]) -> f64 {
+    let mut sum = 0.0f64;
     for i in 1..ring.len().saturating_sub(1) {
-        sum += cross(ring[0], ring[i], ring[i + 1]);
+        sum += f64::from(cross(ring[0], ring[i], ring[i + 1]));
     }
     sum.abs() * 0.5
 }

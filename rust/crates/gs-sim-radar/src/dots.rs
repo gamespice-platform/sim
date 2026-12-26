@@ -10,8 +10,6 @@ const STEP: usize = 32;
 const PING: f64 = 0.5;
 /// A gap between frames longer than this forgets the fire counts: what moved in it is not a shot seen.
 const STALE: f64 = 0.5;
-/// Fire counts wrap here.
-const WRAP: i64 = 4096;
 
 /// What the viewer and the server's rules say, for one frame.
 #[derive(Clone, Copy, Default)]
@@ -48,8 +46,7 @@ pub struct Body {
     /// Degrees.
     pub yaw: f64,
     pub alive: bool,
-    pub fire_count: i64,
-    /// Whether what is in hand is a gun (a swung blade or a thrown grenade gives nobody away).
+    /// Whether it fired on this frame with a gun (a swung blade or a thrown grenade gives nobody away).
     pub loud: bool,
 }
 
@@ -57,7 +54,8 @@ pub struct Body {
 struct Mark {
     at: f64,
     pos: [f32; 3],
-    yaw: f64,
+    /// Kept in f32, as the script's `Vector4` keeps it.
+    yaw: f32,
 }
 
 /// The fire counts and shot marks of a match.
@@ -67,6 +65,7 @@ pub struct Radar {
     marks: HashMap<i64, Mark>,
     fired: HashSet<i64>,
     last: f64,
+    wrap: i64,
     buffer: Vec<f32>,
     count: usize,
 }
@@ -79,20 +78,26 @@ impl Radar {
         self.count = 0;
     }
 
-    /// The players whose count moved on this frame, before [`Self::frame`] decides what that marks: the caller asks what
-    /// only these hold. A player seen for the first time, or after a gap, has not fired.
-    pub fn scan(&mut self, now: f64, id: i64, fire_count: i64) -> bool {
+    /// Starts a frame, before any [`Self::scan`]: fire counts wrap at `wrap`, and a gap forgets them all.
+    pub fn begin(&mut self, now: f64, wrap: i64) {
         if now - self.last > STALE {
             self.seen.clear();
         }
-        let before = self.seen.insert(id, fire_count).unwrap_or(fire_count);
-        let fresh = (fire_count - before).rem_euclid(WRAP);
-        fresh > 0 && fresh < WRAP / 2
+        self.last = now;
+        self.wrap = wrap.max(1);
+    }
+
+    /// Whether a player's count moved on this frame: the caller asks what only these hold. A player seen for the first
+    /// time, or after a gap, has not fired. The count is only a few bits, so any step is a shot, a wrap included.
+    pub fn scan(&mut self, id: i64, fire_count: i64) -> bool {
+        let count = fire_count.rem_euclid(self.wrap.max(1));
+        self.seen
+            .insert(id, count)
+            .is_some_and(|before| before != count)
     }
 
     /// The dots of `bodies`; `fired` holds the ids [`Self::scan`] named that have a gun in hand.
     pub fn frame(&mut self, view: &View, bodies: &[Body]) -> (&[f32], usize) {
-        self.last = view.now;
         self.buffer.clear();
         self.count = 0;
         for b in bodies {
@@ -106,7 +111,7 @@ impl Radar {
                     Mark {
                         at: view.now,
                         pos: b.pos,
-                        yaw: b.yaw,
+                        yaw: b.yaw as f32,
                     },
                 );
             }
@@ -135,7 +140,7 @@ impl Radar {
         } else {
             let strength = shot_strength(age, v.shot_time, v.shot_fade);
             match mark {
-                Some(m) if strength > 0.0 => (m.pos, m.yaw, strength, false),
+                Some(m) if strength > 0.0 => (m.pos, f64::from(m.yaw), strength, false),
                 _ => return,
             }
         };
@@ -292,12 +297,19 @@ mod tests {
     }
 
     #[test]
-    fn a_count_after_a_gap_is_no_shot() {
+    fn a_wrap_is_a_shot_and_a_gap_forgets_everyone_once() {
         let mut radar = Radar::default();
-        assert!(!radar.scan(1.0, 2, 5));
-        radar.frame(&view(1.0), &[]);
-        assert!(radar.scan(1.1, 2, 6));
-        radar.frame(&view(1.1), &[]);
-        assert!(!radar.scan(9.0, 2, 20));
+        radar.begin(1.0, 16);
+        assert!(!radar.scan(2, 15));
+        assert!(!radar.scan(3, 5));
+        radar.begin(1.1, 16);
+        assert!(radar.scan(2, 0));
+        assert!(radar.scan(3, 6));
+        radar.begin(9.0, 16);
+        assert!(!radar.scan(2, 4));
+        assert!(!radar.scan(3, 9));
+        radar.begin(9.1, 16);
+        assert!(radar.scan(2, 5));
+        assert!(radar.scan(3, 10));
     }
 }

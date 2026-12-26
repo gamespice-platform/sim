@@ -31,7 +31,8 @@ impl GSSimRadar {
 
     /// The 2D MultiMesh buffer (colours and custom data) of [param players]' dots. [param view] is, in order: now, eye
     /// x, y, z, yaw, pixels per metre, half width, half height, circle, viewer id, viewer team, sided, team dots, enemy
-    /// dots, always, shot time, shot fade, floor band, floor alpha, margin, the team colour's r, g, b and the enemy's.
+    /// dots, always, shot time, shot fade, floor band, floor alpha, margin, the team colour's r, g, b and the enemy's, and
+    /// where the fire counts wrap.
     /// [param silent] names the weapons whose use gives nobody away. [method count] says how many dots it holds.
     #[func]
     fn frame(
@@ -43,7 +44,7 @@ impl GSSimRadar {
         crate::calls::hit("GSSimRadar.frame");
         self.count = 0;
         let v = view.as_slice();
-        if v.len() < 26 {
+        if v.len() < 27 {
             return PackedFloat32Array::new();
         }
         let view = View {
@@ -67,10 +68,11 @@ impl GSSimRadar {
             team_colour: [v[20] as f32, v[21] as f32, v[22] as f32],
             enemy_colour: [v[23] as f32, v[24] as f32, v[25] as f32],
         };
+        self.radar.begin(view.now, v[26] as i64);
         self.bodies.clear();
         for player in players.iter_shared() {
             if let Ok(player) = player.try_to::<Gd<Node>>()
-                && let Some(body) = self.read(&player.upcast::<Object>(), view.now, &silent)
+                && let Some(body) = self.read(&player.upcast::<Object>(), &silent)
             {
                 self.bodies.push(body);
             }
@@ -131,7 +133,7 @@ impl GSSimRadar {
 }
 
 impl GSSimRadar {
-    fn read(&mut self, p: &Gd<Object>, now: f64, silent: &PackedStringArray) -> Option<Body> {
+    fn read(&mut self, p: &Gd<Object>, silent: &PackedStringArray) -> Option<Body> {
         let k = &self.k;
         let id = field::<i64>(p, &k.player_id)?;
         let state = field::<Gd<Object>>(p, &k.controller)
@@ -145,7 +147,7 @@ impl GSSimRadar {
                 .and_then(|rig| field::<i64>(&rig, &k.fire_seq))
                 .unwrap_or(0)
         };
-        let fired = self.radar.scan(now, id, fire_count % 4096);
+        let fired = self.radar.scan(id, fire_count);
         // What is in hand is only asked of those whose count moved.
         let loud = fired && {
             let held = if mirrored {
@@ -165,7 +167,6 @@ impl GSSimRadar {
             alive: field::<Gd<Object>>(p, &k.health)
                 .and_then(|h| field::<bool>(&h, &k.alive))
                 .unwrap_or(false),
-            fire_count,
             loud,
         })
     }

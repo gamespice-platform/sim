@@ -175,7 +175,7 @@ net_history = ["dep:gs-sim-net-history", "dep:gs-sim-math"]
 hull_view = ["dep:gs-sim-hull-view", "dep:gs-sim-math", "dep:gs-sim-motor"]
 demo_take = ["dep:gs-sim-demo-take"]
 panes = ["dep:gs-sim-panes"]
-radar = ["dep:gs-sim-radar", "killview"]
+radar = ["dep:gs-sim-radar", "killview", "world_hold", "motor", "players", "events", "weapon"]
 world = ["dep:gs-sim-arsenal", "dep:gs-sim-damage", "dep:gs-sim-world", "weapon", "motor", "players", "events", "unlag", "trace"]
 # A web side module (wasm32-unknown-emscripten, nightly, -Zbuild-std); see docs/web.md.
 web = ["godot/api-custom", "godot/experimental-wasm"]
