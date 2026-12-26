@@ -585,6 +585,8 @@ mod vehicle;
 #[cfg(feature = "vehicle")]
 mod vehicle_anim;
 #[cfg(feature = "vehicle")]
+mod vehicle_game;
+#[cfg(feature = "vehicle")]
 mod vehicle_people;
 mod view_hand;
 #[cfg(feature = "world_hold")]
