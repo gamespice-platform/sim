@@ -96,6 +96,8 @@ impl CarryDraw {
 pub struct CarryState {
     pub flags: CarryFlags,
     pub eases: CarryEases,
+    /// Metres a wall ahead takes from the gun's reach.
+    pub wall: f64,
     fire_hold: f64,
     was_raised: bool,
     stepped: bool,
@@ -189,6 +191,7 @@ impl CarryState {
             clock: self.clock,
             reload_time: self.reload_time,
             support: d.support,
+            wall: self.wall,
         }
     }
 }

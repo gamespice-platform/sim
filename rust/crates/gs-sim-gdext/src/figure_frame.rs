@@ -78,6 +78,8 @@ pub(crate) struct Frame {
     pop: f64,
     pop_most: f64,
     gain: f64,
+    /// A one-shot over the next step in the idle hands' place: source, time, weight and gain.
+    over: Option<(i64, f64, f64, f64)>,
     up: [f64; 3],
     plan: i64,
 }
@@ -178,7 +180,8 @@ impl GSSimFigureSteps {
             clips,
             clip,
             table: table.to_vec(),
-            overlay: overlay.filter(|_| source != 0).map(|o| (o, source)),
+            overlay: overlay.map(|o| (o, source)),
+            over: None,
             sway,
             sway_bones,
             state: n[0],
@@ -209,6 +212,21 @@ impl GSSimFigureSteps {
         if let Some(figure) = self.figure(slot) {
             figure.frame = None;
         }
+    }
+
+    /// Plays [param source] at [param t] over the next step of the armed [param slot] instead of the idle hands: a
+    /// flinch, whose clip the overlay was told. False when the slot is not armed with an overlay.
+    #[func]
+    fn frame_over(&mut self, slot: i32, source: i64, t: f64, weight: f64, gain: f64) -> bool {
+        crate::calls::hit("GSSimFigureSteps.frame_over");
+        let Some(frame) = self.figure(slot).and_then(|f| f.frame.as_mut()) else {
+            return false;
+        };
+        if frame.overlay.is_none() {
+            return false;
+        }
+        frame.over = Some((source, t, weight, gain));
+        true
     }
 
     /// The whole step of every armed figure in [param rows] (`ROW` numbers each), the clips on up to [param threads]
@@ -424,9 +442,13 @@ impl GSSimFigureSteps {
                 (frame.pop * row[1].max(0.0)).min(frame.pop_most)
             };
             let bones = Some(skeleton.clone());
-            overlay
-                .bind_mut()
-                .write(bones, *source, 0.0, 1.0, frame.gain, most);
+            let (source, t, weight, gain) =
+                frame.over.take().unwrap_or((*source, 0.0, 1.0, frame.gain));
+            if source != 0 {
+                overlay
+                    .bind_mut()
+                    .write(bones, source, t, weight, gain, most);
+            }
         }
         let Some(sway) = frame.sway.as_mut() else {
             return;

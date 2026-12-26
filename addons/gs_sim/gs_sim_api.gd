@@ -128,5 +128,7 @@ extends RefCounted
 # 119: GSSimFigureSteps.frame_arm, frame_drop and frames (a settled figure's whole step in one call). Additive.
 # 120: GSSimRadar.frame and map_mesh (a HUD radar's dots and footprint mesh). Additive.
 # 121: GSSimAudioSteps marks a landing (tun[6] > 0 reports -2.0) and has steps_marks_landings. Additive.
-const LEVEL := 121
+# 122: GSSimCarryState.wall (a gun drawn back from a wall) and GSSimFigureSteps.frame_over (a flinch over a whole
+# step). Additive.
+const LEVEL := 122
 const OLDEST := 1

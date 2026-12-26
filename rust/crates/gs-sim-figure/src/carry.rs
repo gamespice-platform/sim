@@ -86,7 +86,14 @@ pub struct CarryFrame {
     pub reload_time: f64,
     /// Whether the other hand takes the gun (`two_handed and explicit and swap < 0.5`).
     pub support: bool,
+    /// Metres a wall ahead takes from the gun's reach (`wall_pull`), 0 for none.
+    pub wall: f64,
 }
+
+/// How far a wall draws the gun back before it tilts up, the tilt a metre and the most of it.
+const WALL_DRAW: f64 = 0.15;
+const WALL_TILT_PER_M: f64 = 150.0;
+const WALL_TILT_MAX: f64 = 60.0;
 
 impl CarryFrame {
     /// Number of floats in [`CarryFrame::from_slice`]'s layout.
@@ -111,6 +118,7 @@ impl CarryFrame {
             clock: v[11],
             reload_time: v[12],
             support: v[13] != 0.0,
+            wall: 0.0,
         })
     }
 }
@@ -221,6 +229,16 @@ pub fn carry<P: Pose>(
     let tilt = quat_axis_angle(RIGHT, (f.pitch * share) as f32);
     grip = shoulder + quat_xform(tilt, grip - shoulder);
     turn = quat_mul(tilt, turn);
+    // Drawn back from a wall, then tilted up.
+    if f.wall > 0.0 {
+        let draw = f.wall.min(WALL_DRAW * size);
+        grip = grip + quat_xform(turn, v3(0.0, 0.0, draw));
+        if f.wall > draw {
+            let tilt =
+                ((f.wall - draw) * WALL_TILT_PER_M.to_radians()).min(WALL_TILT_MAX.to_radians());
+            turn = quat_mul(turn, quat_axis_angle(RIGHT, tilt as f32));
+        }
+    }
     // The kick.
     if f.kick > 0.0 {
         grip = grip + quat_xform(turn, v3(0.0, 0.0, s.kick * f.kick * size));
@@ -449,6 +467,33 @@ mod tests {
         assert!((fore - hand.xform(s.support)).length() < 1e-6);
         // The unkeyed finger root follows the hand from its rest.
         assert_eq!(p.rot[6], quat_normalized(p.rot[5]));
+    }
+
+    #[test]
+    fn a_wall_draws_the_gun_back_then_tilts_it() {
+        let s = style();
+        let hand = |wall: f64| {
+            let mut p = arm();
+            let b = body(&p);
+            let f = CarryFrame {
+                w: 1.0,
+                size: 1.0,
+                phase: -1.0,
+                wall,
+                ..Default::default()
+            };
+            carry(&mut p, &b, &s, [3, 4, 5], &[0], &Xform::IDENTITY, &f);
+            (global_pose(&p, 5).origin, p.rot[5])
+        };
+        let (free, near, pressed, far) = (hand(0.0), hand(0.1), hand(0.4), hand(9.0));
+        assert!(((near.0 - free.0).length() - 0.1).abs() < 1e-3);
+        assert!(((pressed.0 - free.0).length() - 0.15).abs() < 1e-3);
+        let turned = |a: Quat, b: Quat| {
+            let d = a.iter().zip(b).map(|(p, q)| p * q).sum::<f32>().abs();
+            2.0 * (d as f64).min(1.0).acos().to_degrees()
+        };
+        assert!(turned(near.1, pressed.1) > 1.0);
+        assert!(turned(pressed.1, far.1) > 1.0);
     }
 
     #[test]

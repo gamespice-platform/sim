@@ -66,6 +66,13 @@ impl GSSimCarryState {
         self.state.resume();
     }
 
+    /// The metres a wall ahead takes from the gun's reach (`wall_pull`), 0 for none.
+    #[func]
+    fn wall(&mut self, pull: f64) {
+        crate::calls::hit("GSSimCarryState.wall");
+        self.state.wall = pull;
+    }
+
     /// The script set an ease itself: weight, aim, reload, swap.
     #[func]
     fn put(&mut self, weight: f64, aim: f64, reload: f64, swap: f64) {
