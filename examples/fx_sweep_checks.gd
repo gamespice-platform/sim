@@ -18,7 +18,7 @@ static func run(host: Node, check: Callable) -> void:
 	var alphas: Array[float] = []
 	for entry in blood:
 		alphas.append(((entry["node"] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a)
-	check.call(alphas == [1.0, 0.75, 0.25, 1.0] as Array[float], "fx sweep: those past the hold fade, the finished one is left", str(alphas))
+	check.call(alphas == ([1.0, 0.75, 0.25, 1.0] as Array[float]), "fx sweep: those past the hold fade, the finished one is left", str(alphas))
 	check.call(blood[0]["age"] == 0.5 and blood[3]["age"] == 3.5, "fx sweep: every age is written back", str(blood))
 	var live: Array[Dictionary] = []
 	for i in range(3):
