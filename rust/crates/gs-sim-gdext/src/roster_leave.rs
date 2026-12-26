@@ -1,6 +1,7 @@
 //! `GSSimRosterLeave`: what a run of settled and quiet turns leaves on its players, for one word per row (`leave_turns`).
 //! Fatal Contact's `_span_left` and `settled_again` are the specification; a row it does not know goes back to them untouched.
 
+use crate::parachute::Chute;
 use crate::roster_tick::{field, is, put};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
@@ -84,6 +85,7 @@ struct Asks<'a> {
 pub struct GSSimRosterLeave {
     #[init(val = Names::new())]
     k: Names,
+    chute: Chute,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
     aim: i64,
@@ -292,6 +294,7 @@ impl GSSimRosterLeave {
             put(p, &k.global_position, at);
         }
         if let Some((slot, buttons)) = t.fire {
+            let (slot, buttons) = self.chute.hands(p, &r.controller, slot, buttons);
             put(&mut r.command, &k.slot, slot);
             put(&mut r.command, &k.buttons, buttons);
             put(p, &k.aiming, buttons & self.aim != 0);

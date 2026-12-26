@@ -10,6 +10,7 @@
 use crate::batch::GSSimMotorBatch;
 use crate::hulls::GSSimHullWorld;
 use crate::motor_places::{Ask, read_places};
+use crate::parachute::Chute;
 use crate::roster_tick::{AIR, GROUND, GSSimRosterTick, MODE, add, field, is, put};
 use crate::roster_tick_end::Ended;
 use crate::volumes::GSSimVolumes;
@@ -201,6 +202,7 @@ enum Body {
 pub struct GSSimRosterTurn {
     #[init(val = Names::new())]
     k: Names,
+    chute: Chute,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
     aim: i64,
@@ -794,7 +796,7 @@ impl GSSimRosterTurn {
         {
             put(p, &k.global_position, t.feet);
         }
-        let (slot, buttons) = t.fire;
+        let (slot, buttons) = self.chute.hands(p, &r.controller, t.fire.0, t.fire.1);
         put(&mut r.command, &k.slot, slot);
         put(&mut r.command, &k.buttons, buttons);
         put(&mut r.command, &k.yaw, t.view.0);

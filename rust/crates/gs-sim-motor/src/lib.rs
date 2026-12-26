@@ -11,6 +11,7 @@ use gs_sim_math::{clampf, maxf, minf};
 
 pub mod answers;
 pub mod audit;
+pub mod chute;
 pub mod cols;
 pub mod crouch;
 pub mod effects;

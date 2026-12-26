@@ -324,6 +324,8 @@ mod npc_director;
 mod npc_steer;
 #[cfg(feature = "objective")]
 mod objective;
+#[cfg(feature = "motor")]
+mod parachute;
 #[cfg(feature = "playlot")]
 mod playlot;
 #[cfg(feature = "prey")]

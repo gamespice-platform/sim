@@ -198,6 +198,7 @@ const MODULES := {
 	&"bot_schedule": &"GSSimBotSchedule",
 	&"bot_table": &"GSSimBotTable",
 	&"calls": &"GSSimCalls",
+	&"parachute": &"GSSimParachute",
 }
 
 
