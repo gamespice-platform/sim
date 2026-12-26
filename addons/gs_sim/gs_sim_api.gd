@@ -140,5 +140,6 @@ extends RefCounted
 #      (a crowd's name tags kept off each other), GSSimVolumes.mark and mark_one (the players clear of every volume). Additive.
 # 128: GSSimFxSweep (the ages of a game's blood splatters and effects, and which weather volumes a viewer is near). Additive.
 # 129: GSSimInputWire (a command written, rounded through the wire and copied by its layout). Additive.
-const LEVEL := 129
+# 130: GSSimNetClock (a client's net clock). Additive.
+const LEVEL := 130
 const OLDEST := 1

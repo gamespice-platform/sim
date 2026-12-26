@@ -11,6 +11,7 @@
 //! (`GSNetBehaviour._encode` / `read_state`).
 
 mod bits;
+pub mod clock;
 pub mod fields;
 pub mod fields_write;
 pub mod fps_command;

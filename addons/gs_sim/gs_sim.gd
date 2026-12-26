@@ -107,6 +107,7 @@ const MODULES := {
 	&"net_bits": &"GSSimNetBits",
 	&"input_read": &"GSSimInputRead",
 	&"input_wire": &"GSSimInputWire",
+	&"net_clock": &"GSSimNetClock",
 	&"net_pack": &"GSSimFpsNetPack",
 	&"weapon_net": &"GSSimFpsWeaponNet",
 	&"net_pull_batch": &"GSSimFpsNetPullBatch",

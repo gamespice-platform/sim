@@ -281,6 +281,8 @@ mod navroute;
 mod navsearch;
 #[cfg(feature = "net_bits")]
 mod net_bits;
+#[cfg(feature = "net_bits")]
+mod net_clock;
 #[cfg(feature = "net_core")]
 mod net_core;
 #[cfg(feature = "net_history")]
