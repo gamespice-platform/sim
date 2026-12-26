@@ -44,6 +44,7 @@ impl GSSimVehicleSound {
     /// vehicle has no such sound, and each one's gain in dB.
     #[func]
     fn bind(&mut self, loops: AnyArray, gains: PackedFloat64Array) {
+        crate::calls::hit("GSSimVehicleSound.bind");
         self.loops = loops
             .iter_shared()
             .map(|one| {

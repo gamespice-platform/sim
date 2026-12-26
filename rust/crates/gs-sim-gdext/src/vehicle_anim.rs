@@ -63,6 +63,7 @@ impl GSSimVehicleAnim {
     /// Says `rotor` is a source here; a library without this has the suspension one place earlier.
     #[func]
     fn has_rotor(&self) -> bool {
+        crate::calls::hit("GSSimVehicleAnim.has_rotor");
         true
     }
 
