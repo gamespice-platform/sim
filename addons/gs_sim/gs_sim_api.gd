@@ -138,5 +138,6 @@ extends RefCounted
 # 126: GSSimViewLights.sweep (which of the world's lights a view model's layer takes, now and as they are added). Additive.
 # 127: GSSimTreeWatch (a script called for the nodes it asked for, not for every node a tree gains), GSSimTagDeclutter.sweep
 #      (a crowd's name tags kept off each other), GSSimVolumes.mark and mark_one (the players clear of every volume). Additive.
-const LEVEL := 127
+# 128: GSSimFxSweep (the ages of a game's blood splatters and effects, and which weather volumes a viewer is near). Additive.
+const LEVEL := 128
 const OLDEST := 1

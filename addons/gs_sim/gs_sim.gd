@@ -33,6 +33,7 @@ const MODULES := {
 	&"view_lights": &"GSSimViewLights",
 	&"tree_watch": &"GSSimTreeWatch",
 	&"tag_declutter": &"GSSimTagDeclutter",
+	&"fx_sweep": &"GSSimFxSweep",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
 	&"doors": &"GSSimDoorReach",
