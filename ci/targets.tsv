@@ -9,5 +9,10 @@ macos-arm64	aarch64-apple-darwin	macos-15-intel	lib{crate}.dylib	macos.arm64
 macos-x86_64	x86_64-apple-darwin	macos-15-intel	lib{crate}.dylib	macos.x86_64
 # macos-universal: the macos-arm64 and macos-x86_64 libraries joined into one dylib (ci/install.sh --no-build, llvm-lipo).
 macos-universal	aarch64-apple-darwin,x86_64-apple-darwin	ubuntu-22.04	lib{crate}.dylib	macos.universal
+# Phones: cross-built (ci/install.sh sets the NDK linker; iOS needs a Mac with Xcode). android-x86_64 is for
+# emulators and x86 devices. ios-arm64 is devices only: the iOS simulator has no library and runs GDScript.
+android-arm64	aarch64-linux-android	ubuntu-22.04	lib{crate}.so	android.arm64
+android-x86_64	x86_64-linux-android	ubuntu-22.04	lib{crate}.so	android.x86_64
+ios-arm64	aarch64-apple-ios	macos-15-intel	lib{crate}.dylib	ios.arm64
 web-wasm32	wasm32-unknown-emscripten	ubuntu-22.04	{crate}.wasm	web.wasm32
 web-wasm32-threads	wasm32-unknown-emscripten	ubuntu-22.04	{crate}.threads.wasm	web.threads.wasm32
