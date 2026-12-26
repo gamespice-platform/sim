@@ -23,6 +23,7 @@ const MODULES := {
 	&"killcam_poses": &"GSSimKillcamPoses",
 	&"killcam_fires": &"GSSimKillcamFires",
 	&"radar": &"GSSimRadar",
+	&"weather": &"GSSimSnowBake",
 	&"mark_crowd": &"GSSimMarkCrowd",
 	&"crowd": &"GSSimCrowdGrid",
 	&"crowd_step": &"GSSimCrowdStep",

@@ -304,6 +304,7 @@ dependencies = [
  "gs-sim-vehicle",
  "gs-sim-volumes",
  "gs-sim-weapon",
+ "gs-sim-weather",
  "gs-sim-witches",
  "gs-sim-world",
  "gs-sim-zombie",
@@ -553,6 +554,10 @@ version = "0.1.0"
 dependencies = [
  "gs-sim-math",
 ]
+
+[[package]]
+name = "gs-sim-weather"
+version = "0.1.0"
 
 [[package]]
 name = "gs-sim-witches"

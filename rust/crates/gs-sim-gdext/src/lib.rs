@@ -349,6 +349,8 @@ mod stat_graph;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
+#[cfg(feature = "weather")]
+mod weather;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;

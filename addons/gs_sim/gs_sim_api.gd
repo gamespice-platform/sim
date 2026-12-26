@@ -144,5 +144,6 @@ extends RefCounted
 # 131: GSSimBulletFlight API 2: `wind` (the air drag works against) and `rewound` (where lag compensation may put a body, so a
 #      bullet with lag flies here too); GSSimUnlagRing.swept fills it; GSSimTracers.add_sized (a bullet's own width and length).
 #      Additive: begin, aim, fly and add take what they took.
-const LEVEL := 131
+# 132: GSSimSnowBake and GSSimWindLoop (GameSpice Weather's snow and wind bakes). Additive.
+const LEVEL := 132
 const OLDEST := 1
