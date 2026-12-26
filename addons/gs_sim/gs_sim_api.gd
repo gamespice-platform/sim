@@ -114,5 +114,6 @@ extends RefCounted
 # 107: GSSimSpawnPick.clear_of and nearest_to (spawn sites against friends and earlier picks).
 # 108: GSSimStatGraph (the bars of a connection overlay, one batch a graph).
 # 109: GSSimCrowdLook (who lost health since the last look, and the figures a camera may fade).
-const LEVEL := 109
+# 110: GSSimFigureTicks.follow and due_between (a far figure that moved has no frame between its clip steps).
+const LEVEL := 110
 const OLDEST := 1

@@ -7,12 +7,16 @@ use godot::prelude::*;
 use gs_sim_figure::ticks::Ticks;
 use gs_sim_math::Vec3 as V3;
 
+use crate::figure_steps::GSSimFigureSteps;
+
 /// One ticker's figures, by the slot [method join] gave each.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFigureTicks {
     ticks: Ticks,
     nodes: Vec<Option<InstanceId>>,
+    /// Each slot's place on the batch's step list ([method follow]), None before its first batch.
+    follows: Vec<Option<(Gd<GSSimFigureSteps>, usize)>>,
     out: Vec<i32>,
 }
 
@@ -25,7 +29,9 @@ impl GSSimFigureTicks {
         let slot = self.ticks.join(always);
         if slot == self.nodes.len() {
             self.nodes.push(None);
+            self.follows.push(None);
         }
+        self.follows[slot] = None;
         self.nodes[slot] = Some(figure.instance_id());
         slot as i32
     }
@@ -38,6 +44,7 @@ impl GSSimFigureTicks {
             && self.ticks.leave(slot)
         {
             self.nodes[slot] = None;
+            self.follows[slot] = None;
         }
     }
 
@@ -60,11 +67,37 @@ impl GSSimFigureTicks {
         }
     }
 
+    /// The figure in [param slot] is [param step_slot] on [param steps]: [method due_between] reads there how far it was
+    /// from the camera and whether it was seen. A negative [param step_slot] forgets it.
+    #[func]
+    fn follow(&mut self, slot: i32, steps: Gd<GSSimFigureSteps>, step_slot: i32) {
+        crate::calls::hit("GSSimFigureTicks.follow");
+        if let Ok(slot) = usize::try_from(slot)
+            && self.ticks.used(slot)
+        {
+            self.follows[slot] = usize::try_from(step_slot).ok().map(|at| (steps, at));
+        }
+    }
+
     /// The slots with a frame to run, in slot order: moved off their settled place, always run, or freed (the caller
     /// drops those with [method leave]). A figure outside the tree is not due.
     #[func]
     fn due(&mut self) -> PackedInt32Array {
         crate::calls::hit("GSSimFigureTicks.due");
+        self.gather(None)
+    }
+
+    /// [method due] without the moved figures that would not look for their floor before their next clip step: past
+    /// [param lift_range] from the camera or out of its view (0: none), as the list they [method follow] last counted.
+    #[func]
+    fn due_between(&mut self, lift_range: f64) -> PackedInt32Array {
+        crate::calls::hit("GSSimFigureTicks.due_between");
+        self.gather(Some(lift_range))
+    }
+}
+
+impl GSSimFigureTicks {
+    fn gather(&mut self, lift_range: Option<f64>) -> PackedInt32Array {
         self.out.clear();
         for (slot, id) in self.nodes.iter().enumerate() {
             let Some(id) = id else {
@@ -74,6 +107,13 @@ impl GSSimFigureTicks {
                 self.out.push(slot as i32);
                 continue;
             };
+            if let Some(range) = lift_range
+                && !self.ticks.always(slot)
+                && let Some((steps, at)) = &self.follows[slot]
+                && !steps.bind().between(*at, *id, range)
+            {
+                continue;
+            }
             if !node.is_inside_tree() {
                 continue;
             }

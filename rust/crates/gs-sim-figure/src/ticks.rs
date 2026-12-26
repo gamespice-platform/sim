@@ -64,6 +64,11 @@ impl Ticks {
         }
     }
 
+    /// Whether the figure in `slot` runs every frame.
+    pub fn always(&self, slot: usize) -> bool {
+        self.rows.get(slot).is_some_and(|r| r.always)
+    }
+
     /// Whether the figure in `slot`, now drawn at `at`, has a frame to run.
     pub fn due(&self, slot: usize, at: Vec3) -> bool {
         self.rows.get(slot).is_some_and(|r| {
@@ -94,7 +99,7 @@ mod tests {
         let a = t.join(true);
         let at = Vec3::new(0.0, 0.0, 0.0);
         t.settle(a, at);
-        assert!(t.due(a, at));
+        assert!(t.due(a, at) && t.always(a) && !t.always(7));
         t.set_always(a, false);
         assert!(!t.due(a, at));
     }

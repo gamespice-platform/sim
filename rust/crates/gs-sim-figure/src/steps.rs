@@ -214,6 +214,11 @@ pub struct Told {
 }
 
 impl Row {
+    /// Whether the body follows the floor on a frame its clip does not step (`_lifts_between_steps`).
+    pub fn between(&self, lift_range: f64) -> bool {
+        lift_range <= 0.0 || (self.seen && self.distance <= lift_range)
+    }
+
     /// Counts one entry (`_step_count`, and `_step_shut` for a skipped one). [param at] is None outside the tree.
     pub fn count(
         &mut self,
@@ -239,7 +244,7 @@ impl Row {
                 if self.step == LAZY_STEP {
                     self.owed = minf(self.owed, LAZY_OWED_MAX);
                 }
-                let between = lift_range <= 0.0 || (self.seen && self.distance <= lift_range);
+                let between = self.between(lift_range);
                 if !self.lifting && at.is_none_or(|at| at != self.lift_at && between) {
                     self.lifting = true;
                     told.lift = true;

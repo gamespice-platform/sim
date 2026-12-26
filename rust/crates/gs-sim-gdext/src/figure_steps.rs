@@ -97,6 +97,16 @@ pub struct GSSimFigureSteps {
     out: Vec<f64>,
 }
 
+impl GSSimFigureSteps {
+    /// Whether `id`, in `slot`, follows the floor between its clip's steps. True when the slot holds another figure:
+    /// the caller then asks the script.
+    pub(crate) fn between(&self, slot: usize, id: InstanceId, lift_range: f64) -> bool {
+        self.figures
+            .get(slot)
+            .is_none_or(|f| f.id != id || f.row.between(lift_range))
+    }
+}
+
 #[godot_api]
 impl GSSimFigureSteps {
     /// Puts [param figure] on the list with its counters as the script left them ([method write]'s fields in order) and
