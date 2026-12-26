@@ -125,6 +125,31 @@ impl Rings {
         }
     }
 
+    /// For each player with a tick recorded at or after `floor(oldest)`, the middle of the box around
+    /// those positions and half its diagonal: a sphere holding every answer [`Rings::position_at`]
+    /// has from `oldest` on.
+    pub fn swept(&self, oldest: f64) -> impl Iterator<Item = ([f32; 3], f64)> + '_ {
+        let from = oldest.floor().max(0.0) as i64;
+        self.rows.values().filter_map(move |ring| {
+            let mut kept = ring
+                .ticks
+                .iter()
+                .zip(&ring.pos)
+                .filter(|(t, _)| i64::from(**t) >= from)
+                .map(|(_, p)| *p);
+            let first = kept.next()?;
+            let (lo, hi) = kept.fold((first, first), |(lo, hi), p| {
+                (
+                    std::array::from_fn(|k| lo[k].min(p[k])),
+                    std::array::from_fn(|k| hi[k].max(p[k])),
+                )
+            });
+            let middle = std::array::from_fn(|k| lo[k] + (hi[k] - lo[k]) * 0.5);
+            // Both ends, as the middle is rounded.
+            Some((middle, f64::from(dist(middle, lo).max(dist(middle, hi)))))
+        })
+    }
+
     /// Whether player `id` has a ring.
     pub fn has(&self, id: i64) -> bool {
         self.rows.contains_key(&id)
@@ -167,6 +192,26 @@ mod tests {
         r.record(3, 1, [50.0, 0.0, 0.0], 0.0, 10.0);
         assert_eq!(r.position_at(1, 2.0), None);
         assert_eq!(r.position_at(1, 3.0), Some([50.0, 0.0, 0.0]));
+    }
+
+    #[test]
+    fn a_sweep_holds_every_rewound_position() {
+        let mut r = Rings::new(16);
+        for t in 0..12 {
+            let x = t as f32;
+            r.record(t, 1, [x * 0.3, (x * 0.7).sin(), -x * x * 0.02], 0.0, 10.0);
+        }
+        r.record(2, 9, [90.0, 0.0, 0.0], 0.0, 10.0);
+        let swept: Vec<_> = r.swept(5.5).collect();
+        assert_eq!(swept.len(), 1, "player 9 has nothing that recent");
+        let (centre, radius) = swept[0];
+        for i in 0..60 {
+            let at = 5.5 + f64::from(i) * 0.1;
+            let p = r.position_at(1, at).unwrap();
+            assert!(f64::from(dist(centre, p)) <= radius + 1e-5);
+        }
+        let early = r.position_at(1, 0.0).unwrap();
+        assert!(f64::from(dist(centre, early)) > radius);
     }
 
     #[test]

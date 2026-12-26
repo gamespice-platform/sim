@@ -149,6 +149,22 @@ impl GSSimTracers {
         self.tracers.add(v(from), v(to), life, most);
     }
 
+    /// [method add] with the segment's own [param width] and [param streak] length in metres, 0 for the style's.
+    #[func]
+    fn add_sized(
+        &mut self,
+        from: Vector3,
+        to: Vector3,
+        life: f64,
+        most: i64,
+        width: f64,
+        streak: f64,
+    ) {
+        crate::calls::hit("GSSimTracers.add_sized");
+        self.tracers
+            .add_sized(v(from), v(to), life, most, (width, streak));
+    }
+
     /// `GSWeaponTracers._process`: ages the segments and rebuilds the ribbons facing [param eye]. Returns how many are
     /// left; at 0 the mesh is empty and the script need not call again until the next [method add].
     #[func]

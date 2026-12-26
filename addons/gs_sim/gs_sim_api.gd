@@ -141,5 +141,8 @@ extends RefCounted
 # 128: GSSimFxSweep (the ages of a game's blood splatters and effects, and which weather volumes a viewer is near). Additive.
 # 129: GSSimInputWire (a command written, rounded through the wire and copied by its layout). Additive.
 # 130: GSSimNetClock (a client's net clock). Additive.
-const LEVEL := 130
+# 131: GSSimBulletFlight API 2: `wind` (the air drag works against) and `rewound` (where lag compensation may put a body, so a
+#      bullet with lag flies here too); GSSimUnlagRing.swept fills it; GSSimTracers.add_sized (a bullet's own width and length).
+#      Additive: begin, aim, fly and add take what they took.
+const LEVEL := 131
 const OLDEST := 1

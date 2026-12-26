@@ -34,13 +34,17 @@ pub struct Bullet {
     pub flown: f32,
 }
 
-/// One sub-step: the new position and velocity.
-pub fn step(position: V3, velocity: V3, t: &Tuning, dt: f64) -> (V3, V3) {
+/// One sub-step: the new position and velocity. Drag slows the bullet against `air`, the wind.
+pub fn step(position: V3, velocity: V3, t: &Tuning, air: V3, dt: f64) -> (V3, V3) {
     let fall = scale(scale(scale([0.0, -1.0, 0.0], GRAVITY), t.gravity), dt);
     let mut velocity = add(velocity, fall);
-    let speed = f64::from(length(velocity));
+    // Still air keeps the plain product: `air + (v - air) * k` can round differently.
+    let still = air == [0.0; 3];
+    let through = if still { velocity } else { sub(velocity, air) };
+    let speed = f64::from(length(through));
     if speed > 0.0 && t.drag > 0.0 {
-        velocity = scale(velocity, (1.0 - t.drag * speed * dt).max(0.0));
+        let kept = scale(through, (1.0 - t.drag * speed * dt).max(0.0));
+        velocity = if still { kept } else { add(air, kept) };
     }
     (add(position, scale(velocity, dt)), velocity)
 }
@@ -63,13 +67,14 @@ fn near(body: &Bounds, from: V3, direction: V3, reach: f64) -> bool {
 pub fn fly(
     bullet: Bullet,
     t: &Tuning,
+    air: V3,
     (subs, dt): (i64, f64),
     bodies: &[Bounds],
     blocked: &mut impl FnMut(V3, V3, f64) -> bool,
 ) -> Option<Bullet> {
     let mut b = bullet;
     for _ in 0..subs {
-        let (next, velocity) = step(b.position, b.velocity, t, dt);
+        let (next, velocity) = step(b.position, b.velocity, t, air, dt);
         let offset = sub(next, b.position);
         let reach = f64::from(length(offset));
         if reach > 0.0 {
@@ -103,6 +108,7 @@ mod tests {
         max_range: 500.0,
     };
     const TICK: (i64, f64) = (2, 1.0 / 120.0);
+    const CALM: V3 = [0.0; 3];
 
     fn shot() -> Bullet {
         Bullet {
@@ -114,16 +120,16 @@ mod tests {
 
     #[test]
     fn a_clear_bullet_flies_its_steps() {
-        let b = fly(shot(), &T, TICK, &[], &mut |_, _, _| false).unwrap();
-        let (p, v) = step([0.0; 3], [0.0, 0.0, -600.0], &T, TICK.1);
-        assert_eq!((b.position, b.velocity), step(p, v, &T, TICK.1));
+        let b = fly(shot(), &T, CALM, TICK, &[], &mut |_, _, _| false).unwrap();
+        let (p, v) = step([0.0; 3], [0.0, 0.0, -600.0], &T, CALM, TICK.1);
+        assert_eq!((b.position, b.velocity), step(p, v, &T, CALM, TICK.1));
         assert!(b.position[1] < 0.0 && b.flown > 7.0 && b.flown < 10.0);
     }
 
     #[test]
     fn a_wall_on_any_step_leaves_it_to_the_script() {
         let mut rays = 0;
-        let met = fly(shot(), &T, TICK, &[], &mut |_, _, _| {
+        let met = fly(shot(), &T, CALM, TICK, &[], &mut |_, _, _| {
             rays += 1;
             rays == 2
         });
@@ -136,9 +142,21 @@ mod tests {
             centre: [x, 0.0, z],
             radius: 1.5,
         };
-        let clear = |b: Bounds| fly(shot(), &T, TICK, &[b], &mut |_, _, _| false).is_some();
+        let clear = |b: Bounds| fly(shot(), &T, CALM, TICK, &[b], &mut |_, _, _| false).is_some();
         assert!(!clear(body(0.0, -6.0)) && !clear(body(1.0, 0.0)));
         assert!(clear(body(3.0, -6.0)) && clear(body(0.0, -30.0)) && clear(body(0.0, 4.0)));
+    }
+
+    #[test]
+    fn wind_pushes_a_bullet_only_through_its_drag() {
+        let wind = [10.0, 0.0, 0.0];
+        let at =
+            |t: &Tuning, air: V3| fly(shot(), t, air, TICK, &[], &mut |_, _, _| false).unwrap();
+        assert!(at(&T, wind).velocity[0] > 0.0 && at(&T, wind).position[0] > 0.0);
+        let (tail, calm) = (at(&T, [0.0, 0.0, -50.0]), at(&T, CALM));
+        assert!(tail.velocity[2] < calm.velocity[2]);
+        let slick = Tuning { drag: 0.0, ..T };
+        assert_eq!(at(&slick, wind), at(&slick, CALM));
     }
 
     #[test]
@@ -152,7 +170,7 @@ mod tests {
             ..shot()
         };
         for b in [far, slow] {
-            assert!(fly(b, &T, TICK, &[], &mut |_, _, _| false).is_none());
+            assert!(fly(b, &T, CALM, TICK, &[], &mut |_, _, _| false).is_none());
         }
     }
 }

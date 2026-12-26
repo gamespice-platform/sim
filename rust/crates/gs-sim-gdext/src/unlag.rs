@@ -95,6 +95,20 @@ impl GSSimUnlagRing {
         self.rings.crouch_at(id, at)
     }
 
+    /// `[centres, radii]`, one sphere per player recorded since [param oldest]: every position [method position_at] can
+    /// answer from that tick on, moved by [param offset] and widened by [param pad] metres (feet to body, and the body's
+    /// own size). What `GSSimBulletFlight.rewound` takes.
+    #[func]
+    fn swept(&self, oldest: f64, offset: Vector3, pad: f64) -> VarArray {
+        crate::calls::hit("GSSimUnlagRing.swept");
+        let (mut centres, mut radii) = (PackedVector3Array::new(), PackedFloat64Array::new());
+        for (c, r) in self.rings.swept(oldest) {
+            centres.push(Vector3::new(c[0], c[1], c[2]) + offset);
+            radii.push(r + pad);
+        }
+        varray![&centres, &radii]
+    }
+
     /// Whether player [param id] has a ring.
     #[func]
     fn has(&self, id: i64) -> bool {

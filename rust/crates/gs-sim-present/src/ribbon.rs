@@ -134,6 +134,9 @@ struct Segment {
     to: Vec3,
     age: f32,
     life: f32,
+    /// This segment's own width and streak length in metres; 0 takes the style's.
+    width: f64,
+    streak: f64,
 }
 
 /// `GSWeaponTracers`: every flying segment, in the order they were fired, as loose triangles.
@@ -150,11 +153,25 @@ impl Tracers {
 
     /// A segment shown for `life` seconds; past `most` (above 0) the oldest goes.
     pub fn add(&mut self, from: Vec3, to: Vec3, life: f64, most: i64) {
+        self.add_sized(from, to, life, most, (0.0, 0.0));
+    }
+
+    /// [`Tracers::add`] with the segment's own width and streak length, 0 for the style's.
+    pub fn add_sized(
+        &mut self,
+        from: Vec3,
+        to: Vec3,
+        life: f64,
+        most: i64,
+        (width, streak): (f64, f64),
+    ) {
         self.segments.push(Segment {
             from,
             to,
             age: 0.0,
             life: life as f32,
+            width,
+            streak,
         });
         if most > 0 && self.segments.len() as i64 > most {
             self.segments.remove(0);
@@ -162,13 +179,13 @@ impl Tracers {
     }
 
     /// `GSWeaponTracers.span_at`: the drawn part of a segment as fractions of its length.
-    fn span(&self, dist: f64, age: f64) -> (f32, f32) {
-        let s = self.style;
-        if s.speed <= 0.0 || dist <= s.streak {
+    fn span(&self, dist: f64, age: f64, streak: f64) -> (f32, f32) {
+        let speed = self.style.speed;
+        if speed <= 0.0 || dist <= streak {
             return (0.0, 1.0);
         }
-        let head = minf(s.streak + age * s.speed, dist);
-        (((head - s.streak) / dist) as f32, (head / dist) as f32)
+        let head = minf(streak + age * speed, dist);
+        (((head - streak) / dist) as f32, (head / dist) as f32)
     }
 
     /// Ages every segment by `delta` and drops the finished ones. Returns how many are left.
@@ -185,7 +202,10 @@ impl Tracers {
         out.clear();
         let style = self.style;
         for s in &self.segments {
-            let (tail, head) = self.span(f64::from(s.from.distance_to(s.to)), f64::from(s.age));
+            let or = |own: f64, all: f64| if own > 0.0 { own } else { all };
+            let (width, streak) = (or(s.width, style.width), or(s.streak, style.streak));
+            let dist = f64::from(s.from.distance_to(s.to));
+            let (tail, head) = self.span(dist, f64::from(s.age), streak);
             let along = |w: f32| {
                 Vec3::new(
                     lerp_f32(s.from.x, s.to.x, w),
@@ -198,7 +218,7 @@ impl Tracers {
             if f64::from(side.length_squared()) < 0.000001 {
                 continue;
             }
-            let side = side.normalized().scale(style.width).scale(0.5);
+            let side = side.normalized().scale(width).scale(0.5);
             let (mut head_alpha, mut tail_alpha) = (1.0, 0.0);
             if style.speed <= 0.0 {
                 head_alpha = clampf(1.0 - f64::from(s.age) / f64::from(s.life), 0.0, 1.0);
@@ -412,6 +432,19 @@ mod tests {
         t.draw(EYE, &mut out);
         assert_eq!(out.len(), 6);
         assert!(out.iter().all(|v| v.color[3] == 0.5));
+    }
+
+    #[test]
+    fn a_sized_tracer_draws_its_own_width_and_length() {
+        let (mut t, mut out) = (Tracers::default(), Vec::new());
+        let to = Vec3::new(40.0, 0.0, 0.0);
+        t.add(UP.scale(0.0), to, 1.0, 0);
+        t.add_sized(UP.scale(0.0), to, 1.0, 0, (0.2, 6.0));
+        t.draw(EYE, &mut out);
+        let size = |v: &[Vertex]| (v[0].at.distance_to(v[1].at), v[2].at.x - v[0].at.x);
+        let (plain, big) = (size(&out[..6]), size(&out[6..]));
+        assert!((plain.0 - 0.05).abs() < 1e-5 && (plain.1 - 1.5).abs() < 1e-3);
+        assert!((big.0 - 0.2).abs() < 1e-5 && (big.1 - 6.0).abs() < 1e-3);
     }
 
     #[test]

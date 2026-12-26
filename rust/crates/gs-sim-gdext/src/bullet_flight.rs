@@ -1,5 +1,6 @@
 //! `GSSimBulletFlight`: gs-weapon's simulated bullets (`GSWeaponBullets.step`). It flies a run of bullets that meet
-//! nothing in one call, world rays included, and stops at the first the script must fly: a hit, an end, a rewind.
+//! nothing in one call, world rays included, and stops at the first the script must fly: a hit, an end, or a rewind whose
+//! bodies it was not told of (`rewound`).
 
 use godot::classes::{PhysicsRayQueryParameters3D, World3D};
 use godot::prelude::*;
@@ -14,6 +15,13 @@ fn vector(v: V3) -> Vector3 {
     Vector3::new(v[0], v[1], v[2])
 }
 
+fn spheres(centres: &[Vector3], radii: &[f64]) -> impl Iterator<Item = Bounds> {
+    centres.iter().zip(radii).map(|(c, r)| Bounds {
+        centre: v3(*c),
+        radius: *r,
+    })
+}
+
 /// What the bullets of one tick fly by and against.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -22,7 +30,11 @@ pub struct GSSimBulletFlight {
     subs: i64,
     dt: f64,
     rewinds: bool,
+    air: V3,
     bodies: Vec<Bounds>,
+    /// How many of `bodies` stand as they are now; the rest are where a rewind may put one.
+    present: usize,
+    swept: bool,
     world: Option<Gd<World3D>>,
     query: Option<Gd<PhysicsRayQueryParameters3D>>,
 }
@@ -31,16 +43,19 @@ pub struct GSSimBulletFlight {
 impl GSSimBulletFlight {
     /// Raised when a call here changes shape.
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
 
     /// The tick's [param subs] steps of [param dt] seconds, and gravity, drag and max range per tuning in
-    /// [param tunings]. With [param rewinds] a bullet with lag is the script's.
+    /// [param tunings]. With [param rewinds] a bullet with lag is the script's until
+    /// [method rewound] is called. The air is still until [method wind] is called.
     #[func]
     fn begin(&mut self, subs: i64, dt: f64, rewinds: bool, tunings: PackedFloat64Array) {
         crate::calls::hit("GSSimBulletFlight.begin");
         self.subs = subs;
         self.dt = dt;
         self.rewinds = rewinds;
+        self.air = [0.0; 3];
+        self.swept = false;
         self.tunings.clear();
         self.tunings.extend(
             tunings
@@ -54,6 +69,24 @@ impl GSSimBulletFlight {
                     max_range: r[2],
                 }),
         );
+    }
+
+    /// The air's velocity this tick in m/s, which drag pulls bullets towards (API 2). Call after [method begin].
+    #[func]
+    fn wind(&mut self, air: Vector3) {
+        crate::calls::hit("GSSimBulletFlight.wind");
+        self.air = v3(air);
+    }
+
+    /// Spheres around everywhere a rewind of this tick may put a body (API 2): a bullet with lag that stays clear of
+    /// them, and of the present ones, flies here too. Call after each [method aim].
+    #[func]
+    fn rewound(&mut self, centres: PackedVector3Array, radii: PackedFloat64Array) {
+        crate::calls::hit("GSSimBulletFlight.rewound");
+        self.bodies.truncate(self.present);
+        self.bodies
+            .extend(spheres(centres.as_slice(), radii.as_slice()));
+        self.swept = true;
     }
 
     /// The world to cast in, as gs-combat's `GSTracePhysics` does, and each body's bounds as they stand now.
@@ -77,11 +110,10 @@ impl GSSimBulletFlight {
         query.set_collide_with_bodies(true);
         query.set_hit_from_inside(false);
         self.bodies.clear();
-        let rows = centres.as_slice().iter().zip(radii.as_slice());
-        self.bodies.extend(rows.map(|(c, r)| Bounds {
-            centre: v3(*c),
-            radius: *r,
-        }));
+        self.bodies
+            .extend(spheres(centres.as_slice(), radii.as_slice()));
+        self.present = self.bodies.len();
+        self.swept = false;
     }
 
     /// Flies bullet [param last] and those below it, last first, until one is the script's. Returns
@@ -121,9 +153,15 @@ impl GSSimBulletFlight {
             let (Some(position), Some(velocity), Some(flown), Some(lag), Some(tuning)) = row else {
                 break;
             };
-            if self.rewinds && lag > 0.0 {
+            let lagged = self.rewinds && lag > 0.0;
+            if lagged && !self.swept {
                 break;
             }
+            let bodies = if lagged {
+                &self.bodies[..]
+            } else {
+                &self.bodies[..self.present]
+            };
             let Some(tuning) = self.tunings.get(tuning as usize) else {
                 break;
             };
@@ -133,7 +171,7 @@ impl GSSimBulletFlight {
                 flown,
             };
             let time = (self.subs, self.dt);
-            match fly(bullet, tuning, time, &self.bodies, &mut blocked) {
+            match fly(bullet, tuning, self.air, time, bodies, &mut blocked) {
                 Some(b) => flew.push(b),
                 None => break,
             }
