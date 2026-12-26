@@ -132,5 +132,7 @@ extends RefCounted
 # step). Additive.
 # 123: GSSimRagdollPose.after_step (a falling body's passes after its step in one call) and GSSimRagdollFade
 #      (a ragdoll's or a broken body's fade). Additive.
-const LEVEL := 123
+# 124: GSSimSpectate (which spectators a tick has work for), GSSimShotProof (whether the kept shot rows still name every hitbox set),
+#      GSSimHullRows (the hulls a lag-compensated mover stops at), GSSimNetUnsent (players the server stopped sending). Additive.
+const LEVEL := 124
 const OLDEST := 1

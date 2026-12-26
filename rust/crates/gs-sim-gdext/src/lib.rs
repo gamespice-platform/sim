@@ -174,6 +174,8 @@ mod gun_spring;
 mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
+#[cfg(feature = "motor")]
+mod hull_rows;
 #[cfg(feature = "hull_view")]
 mod hull_view;
 #[cfg(feature = "motor")]
@@ -309,6 +311,8 @@ mod net_pull_states;
 mod net_pull_views;
 #[cfg(feature = "net_core")]
 mod net_rest;
+#[cfg(all(feature = "motor", feature = "net_core"))]
+mod net_unsent;
 #[cfg(feature = "npc_ai_avoid")]
 mod npc_ai_avoid;
 #[cfg(feature = "npc_ai_sched")]
@@ -516,6 +520,8 @@ mod server_tick;
 mod server_walk;
 #[cfg(feature = "present")]
 mod shells;
+#[cfg(all(feature = "motor", feature = "weapon"))]
+mod shot_proof;
 #[cfg(feature = "weapon")]
 mod shot_tally;
 #[cfg(feature = "weapon")]
@@ -540,6 +546,8 @@ mod spawn;
 mod spawn_sight;
 #[cfg(feature = "spawn")]
 mod spawn_watch;
+#[cfg(all(feature = "motor", feature = "players"))]
+mod spectate;
 #[cfg(feature = "seek")]
 mod stand_ins;
 #[cfg(feature = "rank")]

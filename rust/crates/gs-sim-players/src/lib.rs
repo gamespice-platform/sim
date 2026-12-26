@@ -20,6 +20,7 @@ pub mod living;
 pub mod post_head;
 pub mod pre;
 pub mod settled;
+pub mod spectate;
 pub mod state;
 pub mod table;
 pub mod told;
