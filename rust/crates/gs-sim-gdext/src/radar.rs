@@ -85,6 +85,7 @@ impl GSSimRadar {
     /// The dots in the last [method frame]'s buffer.
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimRadar.count");
         self.count
     }
 
