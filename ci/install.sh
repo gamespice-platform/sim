@@ -47,7 +47,7 @@ host_platform() {
 # iOS: an @rpath install name, so the exported app finds the library inside its own bundle.
 phone_env() {
     local t="$1" u ndk bin
-    u="${t//-/_}"; u="${u^^}"
+    u="$(printf %s "${t//-/_}" | tr "[:lower:]" "[:upper:]")"   # macOS bash is 3.2
     case $t in
         *-linux-android)
             ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}}"
