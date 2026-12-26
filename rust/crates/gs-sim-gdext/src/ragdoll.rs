@@ -18,8 +18,9 @@
 //! `bends` and `brake` are `_brake_bends`: a lower limb about to turn past its stop is slowed.
 //! `cones` and `brake_cones` are `_brake_cones`, the same for the joints that swing and twist;
 //! `reaches` and `hold_reach` are `_hold_reach`, a limb whose end is through a wall moved back out.
-//! The joints' passes are in [`tether`].
+//! The joints' passes are in [`tether`]; [`pass`] runs a tick's passes in one call and fades a body.
 
+mod pass;
 mod tether;
 
 use godot::classes::{

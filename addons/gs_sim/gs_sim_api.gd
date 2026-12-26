@@ -130,5 +130,7 @@ extends RefCounted
 # 121: GSSimAudioSteps marks a landing (tun[6] > 0 reports -2.0) and has steps_marks_landings. Additive.
 # 122: GSSimCarryState.wall (a gun drawn back from a wall) and GSSimFigureSteps.frame_over (a flinch over a whole
 # step). Additive.
-const LEVEL := 122
+# 123: GSSimRagdollPose.after_step (a falling body's passes after its step in one call) and GSSimRagdollFade
+#      (a ragdoll's or a broken body's fade). Additive.
+const LEVEL := 123
 const OLDEST := 1

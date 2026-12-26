@@ -121,7 +121,7 @@ impl GSSimRagdollPose {
 
     /// `_keep_joined`: brings parts back to the ones they hang from, trunk outwards. True if any moved.
     #[func]
-    fn keep_joined(&mut self, hold_walls: bool, mask: u32) -> bool {
+    pub(super) fn keep_joined(&mut self, hold_walls: bool, mask: u32) -> bool {
         crate::calls::hit("GSSimRagdollPose.keep_joined");
         let mut moved = false;
         for i in 0..self.links.len() {
@@ -212,7 +212,7 @@ impl GSSimRagdollPose {
     /// `_drive_to_clip`'s joints: each turns toward its clip's pose at [param age], closing
     /// [param grip] of the way, and the parent gives back what the child gains.
     #[func]
-    fn drive(&mut self, age: f64, grip: f64) {
+    pub(super) fn drive(&mut self, age: f64, grip: f64) {
         crate::calls::hit("GSSimRagdollPose.drive");
         let time = age / DRIVE_STEP;
         let index = time as i64;
@@ -264,7 +264,7 @@ impl GSSimRagdollPose {
 
     /// `_cap_limb_spin`: every planned part but the first turns no faster than [param ceiling].
     #[func]
-    fn cap_spins(&mut self, ceiling: f64) {
+    pub(super) fn cap_spins(&mut self, ceiling: f64) {
         crate::calls::hit("GSSimRagdollPose.cap_spins");
         for part in self.bodies.iter().skip(1) {
             if !part.is_instance_valid() {
