@@ -288,6 +288,7 @@ dependencies = [
  "gs-sim-present",
  "gs-sim-procgen",
  "gs-sim-pvs",
+ "gs-sim-radar",
  "gs-sim-rank",
  "gs-sim-road",
  "gs-sim-route",
@@ -459,6 +460,10 @@ version = "0.1.0"
 
 [[package]]
 name = "gs-sim-pvs"
+version = "0.1.0"
+
+[[package]]
+name = "gs-sim-radar"
 version = "0.1.0"
 
 [[package]]

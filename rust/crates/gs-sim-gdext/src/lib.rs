@@ -331,6 +331,8 @@ mod parachute;
 mod playlot;
 #[cfg(feature = "prey")]
 mod prey;
+#[cfg(feature = "radar")]
+mod radar;
 #[cfg(feature = "audio")]
 mod room_rays;
 #[cfg(feature = "present")]

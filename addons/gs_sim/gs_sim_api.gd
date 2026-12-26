@@ -126,5 +126,6 @@ extends RefCounted
 #      GSSimFigurePose.brace: both hands on a mounted gun. Additive.
 # 118: GSSimVehicleDriver.step (the bot ground driver) and GSSimVehicleCrew.look (crew aim and mount arcs). Additive.
 # 119: GSSimFigureSteps.frame_arm, frame_drop and frames (a settled figure's whole step in one call). Additive.
-const LEVEL := 119
+# 120: GSSimRadar.frame and map_mesh (a HUD radar's dots and footprint mesh). Additive.
+const LEVEL := 120
 const OLDEST := 1

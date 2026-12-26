@@ -1,0 +1,9 @@
+[package]
+name = "gs-sim-radar"
+description = "A HUD radar's dots (shot marks, sides, floors, projection into a 2D MultiMesh buffer) and its building footprints, pure Rust in the script's order and precision."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
