@@ -147,6 +147,23 @@ impl Default for StepState {
     }
 }
 
+/// `GSAudioFootsteps.in_water`: whether `pos`, or the point `reach` under it, is in a box. A box is its
+/// two corners (`position` and `position + size`), inclusive as `AABB.has_point` is.
+pub fn in_water(pos: Vec3, boxes: &[(Vec3, Vec3)], reach: f64) -> bool {
+    let has = |p: Vec3, (min, max): (Vec3, Vec3)| {
+        p.x >= min.x && p.y >= min.y && p.z >= min.z && p.x <= max.x && p.y <= max.y && p.z <= max.z
+    };
+    let feet = Vec3::new(pos.x, pos.y - reach as f32, pos.z);
+    boxes.iter().any(|&b| has(pos, b) || has(feet, b))
+}
+
+/// One body of `GSAudioFootsteps.splash_pass`: whether it splashes now (dry before, wet now; a body first
+/// seen in water makes none). `wet` is remembered.
+pub fn splashes(wet: &mut Option<bool>, now: bool) -> bool {
+    let was = wet.replace(now).unwrap_or(now);
+    now && !was
+}
+
 /// The steps of one advance, in the order the script plays them: a landing (loudness 1.0) and
 /// then a stride step with its loudness. Both can come in one frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -349,6 +366,24 @@ mod tests {
 
     fn v(x: f32, y: f32, z: f32) -> Vec3 {
         Vec3::new(x, y, z)
+    }
+
+    #[test]
+    fn water_holds_a_body_or_its_feet() {
+        let boxes = [(v(0.0, 0.0, 0.0), v(2.0, 1.0, 2.0))];
+        assert!(in_water(v(2.0, 1.0, 2.0), &boxes, 0.8));
+        assert!(in_water(v(1.0, 1.5, 1.0), &boxes, 0.8));
+        assert!(!in_water(v(1.0, 2.0, 1.0), &boxes, 0.8));
+        assert!(!in_water(v(2.1, 0.5, 1.0), &boxes, 0.8));
+    }
+
+    #[test]
+    fn a_splash_is_going_in_only() {
+        let mut wet = None;
+        assert!(!splashes(&mut wet, true));
+        assert!(!splashes(&mut wet, false));
+        assert!(splashes(&mut wet, true));
+        assert!(!splashes(&mut wet, true));
     }
 
     /// Walks a body `n` frames at `speed` m/s on the ground and counts the steps.

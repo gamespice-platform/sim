@@ -238,6 +238,8 @@ struct StepBody {
     rid: Option<Rid>,
     grounded: Option<Callable>,
     st: StepState,
+    /// Whether it was in water at the last splash pass (None: not asked yet).
+    wet: Option<bool>,
 }
 
 /// The values per body of `steps_load` and `steps_state`: last x, y, z, travelled, air, grounded (0 or 1).
@@ -284,6 +286,7 @@ impl GSSimAudioSteps {
                     air: at(4),
                     grounded: at(5) != 0.0,
                 },
+                wet: None,
             });
         }
     }
@@ -312,6 +315,60 @@ impl GSSimAudioSteps {
             ]);
         }
         PackedFloat64Array::from(out.as_slice())
+    }
+
+    /// Hands the loaded bodies their water state, in the loaded order: 0 not asked yet, 1 dry, 2 in water.
+    #[func]
+    fn splash_load(&mut self, wet: PackedByteArray) {
+        crate::calls::hit("GSSimAudioSteps.splash_load");
+        for (b, w) in self.steps.iter_mut().zip(wet.as_slice()) {
+            b.wet = match w {
+                1 => Some(false),
+                2 => Some(true),
+                _ => None,
+            };
+        }
+    }
+
+    /// The loaded bodies' water states, coded as `splash_load` takes them.
+    #[func]
+    fn splash_state(&self) -> PackedByteArray {
+        crate::calls::hit("GSSimAudioSteps.splash_state");
+        let out: Vec<u8> = self
+            .steps
+            .iter()
+            .map(|b| b.wet.map_or(0, |w| 1 + u8::from(w)))
+            .collect();
+        PackedByteArray::from(out.as_slice())
+    }
+
+    /// `GSAudioFootsteps.splash_pass` over the loaded bodies, before the tick's steps: returns
+    /// `[key, position, ...]` for each body that went into one of the `water` boxes. A freed body or one out
+    /// of the tree is skipped (`steps_tick` drops it).
+    #[func]
+    fn splash_tick(&mut self, water: Array<Aabb>, reach: f64) -> VarArray {
+        crate::calls::hit("GSSimAudioSteps.splash_tick");
+        let boxes: Vec<(Vec3, Vec3)> = water
+            .iter_shared()
+            .map(|b| (v3(b.position), v3(b.position + b.size)))
+            .collect();
+        let mut out = VarArray::new();
+        for b in &mut self.steps {
+            let Some(node) = b
+                .node
+                .as_ref()
+                .filter(|n| n.is_instance_valid() && n.is_inside_tree())
+            else {
+                continue;
+            };
+            let pos = node.get_global_position();
+            let now = audio::in_water(v3(pos), &boxes, reach);
+            if audio::splashes(&mut b.wet, now) {
+                out.push(&b.key);
+                out.push(&pos.to_variant());
+            }
+        }
+        out
     }
 
     /// One `GSAudioFootsteps._physics_process` over the loaded bodies: returns `[key, loudness, ...]` in order, -1 for a body
