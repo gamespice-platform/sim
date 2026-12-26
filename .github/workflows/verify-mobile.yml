@@ -1,0 +1,100 @@
+# Throwaway (branch verify-mobile only, never merged): does the phone library load in a real export?
+name: verify-mobile
+on:
+    push:
+        branches: ['verify-mobile']
+env:
+    GODOT_REL: https://github.com/godotengine/godot/releases/download/4.7.2-stable
+    PAGE: https://content.gamespice.net/godot/20261222-1821/embed.html
+jobs:
+    android:
+        runs-on: ubuntu-22.04
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v4
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: x86_64-linux-android,aarch64-linux-android
+            - uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: '17'
+            - name: Libraries
+              run: |
+                  bash ci/install.sh --platform android-arm64
+                  bash ci/install.sh --platform android-x86_64
+                  cat addons/gs_sim/gs_sim.gdextension
+                  for f in addons/gs_sim/bin/android-*/*.so; do file "$f"; readelf -lW "$f" | grep LOAD | head -2; readelf -Ws "$f" | grep -c gdext_rust_init; done
+            - name: Godot and templates
+              run: |
+                  cd "$RUNNER_TEMP"
+                  curl -sSfLO $GODOT_REL/Godot_v4.7.2-stable_linux.x86_64.zip && unzip -q Godot_v4.7.2-stable_linux.x86_64.zip
+                  curl -sSfLO $GODOT_REL/Godot_v4.7.2-stable_export_templates.tpz && unzip -q Godot_v4.7.2-stable_export_templates.tpz
+                  mkdir -p ~/.local/share/godot/export_templates && mv templates ~/.local/share/godot/export_templates/4.7.2.stable
+            - name: Export the check project
+              run: |
+                  bash .verify/project.sh "$RUNNER_TEMP/p"
+                  keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 1000 -dname CN=debug
+                  mkdir -p ~/.config/godot
+                  printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > ~/.config/godot/editor_settings-4.7.tres
+                  export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+                  G="$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64"
+                  timeout 300 "$G" --headless --path "$RUNNER_TEMP/p" --import || true
+                  timeout 600 "$G" --headless --path "$RUNNER_TEMP/p" --export-debug Android "$RUNNER_TEMP/check.apk"
+                  unzip -l "$RUNNER_TEMP/check.apk" | grep '\.so'
+            - name: KVM
+              run: |
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+                  sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+            - name: Run it in the emulator
+              uses: reactivecircus/android-emulator-runner@v2
+              with:
+                  api-level: 34
+                  arch: x86_64
+                  target: google_apis
+                  emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+                  script: bash .verify/android-run.sh "$RUNNER_TEMP/check.apk"
+    ios:
+        runs-on: macos-15-intel
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v4
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: aarch64-apple-ios,x86_64-apple-ios
+            - name: Device library (the shipped row) and a simulator slice (this check only)
+              run: |
+                  bash ci/install.sh --platform ios-arm64
+                  cat addons/gs_sim/gs_sim.gdextension
+                  otool -D addons/gs_sim/bin/ios-arm64/*.dylib; vtool -show-build addons/gs_sim/bin/ios-arm64/*.dylib
+                  IPHONEOS_DEPLOYMENT_TARGET=14.0 cargo build --manifest-path rust/Cargo.toml -p gs-sim-gdext --release --locked --target x86_64-apple-ios
+            - name: Godot and templates
+              run: |
+                  cd "$RUNNER_TEMP"
+                  curl -sSfLO $GODOT_REL/Godot_v4.7.2-stable_macos.universal.zip && unzip -q Godot_v4.7.2-stable_macos.universal.zip
+                  curl -sSfLO $GODOT_REL/Godot_v4.7.2-stable_export_templates.tpz && unzip -q Godot_v4.7.2-stable_export_templates.tpz
+                  d="$HOME/Library/Application Support/Godot/export_templates"; mkdir -p "$d" && mv templates "$d/4.7.2.stable"
+            - name: Device export, linked by Xcode without signing
+              run: bash .verify/ios.sh device
+            - name: Simulator
+              if: always()
+              run: bash .verify/ios.sh simulator
+            - name: Published web shell in the simulator's Mobile Safari
+              if: always()
+              run: |
+                  udid="$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')"
+                  xcrun simctl boot "$udid" || true; xcrun simctl bootstatus "$udid" -b >/dev/null
+                  xcrun simctl openurl "$udid" "$PAGE" && sleep 90
+                  xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/safari.png"
+            - name: Published web shell in Playwright WebKit, iPhone 15
+              if: always()
+              run: |
+                  mkdir "$RUNNER_TEMP/pw" && cp .verify/webcheck.js "$RUNNER_TEMP/pw/" && cd "$RUNNER_TEMP/pw"
+                  npm init -y >/dev/null && npm i -s playwright && npx playwright install webkit
+                  node webcheck.js "$PAGE"
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: ios-shots
+                  path: ${{ runner.temp }}/*.png
+                  retention-days: 3
