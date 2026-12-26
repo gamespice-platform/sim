@@ -52,7 +52,7 @@ impl GSSimSecondary {
 
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         delta: f64,
         velocity: Vector3,
@@ -102,7 +102,7 @@ impl GSSimSecondary {
 
     /// Turns `bones` (the script's `BONES`, -1 unkeyed) on the skeleton; false when nothing drew.
     #[func]
-    fn apply(
+    pub(crate) fn apply(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         bones: PackedInt32Array,

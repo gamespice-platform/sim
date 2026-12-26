@@ -125,5 +125,6 @@ extends RefCounted
 # 117: GSSimVehiclePilot (begin, looks, found, fly): bot pilots that look where they fly;
 #      GSSimFigurePose.brace: both hands on a mounted gun. Additive.
 # 118: GSSimVehicleDriver.step (the bot ground driver) and GSSimVehicleCrew.look (crew aim and mount arcs). Additive.
-const LEVEL := 118
+# 119: GSSimFigureSteps.frame_arm, frame_drop and frames (a settled figure's whole step in one call). Additive.
+const LEVEL := 119
 const OLDEST := 1

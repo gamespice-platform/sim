@@ -16,9 +16,12 @@ use crate::world_hold::{gt, xf as world};
 
 /// A figure's numbers in one frame: slot, flags, aim pitch, legs twist, up, overlay weight, speed,
 /// the grip solved last and the game's grip in the skeleton's space.
-const FRAME: usize = 15;
+pub(crate) const FRAME: usize = 15;
 /// The rig's own answer, then whether the carry was drawn.
-const TOLD: usize = OUT + 1;
+pub(crate) const TOLD: usize = OUT + 1;
+/// The answer of a figure with no live body or hold.
+pub(crate) const UNDRAWN: [f64; TOLD] =
+    [f64::INFINITY, f64::INFINITY, f64::INFINITY, 0.0, 0.0, 0.0];
 
 /// What the script told of the hold.
 const TWO_HANDED: i64 = 1;
@@ -27,14 +30,14 @@ const HAS_PLAN: i64 = 4;
 const HAS_ARM: i64 = 8;
 
 /// What the script says of this frame.
-const SEEN: i64 = 1;
-const NEAR: i64 = 2;
-const IN_RANGE: i64 = 4;
+pub(crate) const SEEN: i64 = 1;
+pub(crate) const NEAR: i64 = 2;
+pub(crate) const IN_RANGE: i64 = 4;
 const DOWNED: i64 = 8;
-const AIMS: i64 = 16;
-const EXPLICIT: i64 = 32;
-const GIVEN: i64 = 64;
-const TWISTED: i64 = 128;
+pub(crate) const AIMS: i64 = 16;
+pub(crate) const EXPLICIT: i64 = 32;
+pub(crate) const GIVEN: i64 = 64;
+pub(crate) const TWISTED: i64 = 128;
 
 /// The weight a carry is drawn from, and the engine's own `is_zero_approx`.
 const DRAWN: f64 = 0.001;
@@ -68,12 +71,19 @@ pub(crate) struct Held {
     lift: f64,
     pitch_up: f64,
     size: f64,
-    base: Transform3D,
+    pub(crate) base: Transform3D,
     clips: Option<Gd<GSSimClipPlayer>>,
     clip: StringName,
     stride: PackedFloat32Array,
     node: Option<InstanceId>,
     offset: Vector3,
+}
+
+impl Held {
+    /// Whether the script told the arm a carry is drawn with.
+    pub(crate) fn has_arm(&self) -> bool {
+        self.flags & HAS_ARM != 0
+    }
 }
 
 impl Held {
@@ -145,7 +155,11 @@ fn place(by: &Xform, v: Vector3) -> Vector3 {
 }
 
 /// The skeleton's space in the figure's, as the script's `_to_figure`.
-fn to_figure(base: Transform3D, bones: &Bones, skeleton: &Gd<Skeleton3D>) -> Option<Transform3D> {
+pub(crate) fn to_figure(
+    base: Transform3D,
+    bones: &Bones,
+    skeleton: &Gd<Skeleton3D>,
+) -> Option<Transform3D> {
     let model = Gd::<Node3D>::try_from_instance_id(bones.model).ok()?;
     let mut inner = Xform::IDENTITY;
     if model.is_inside_tree() {
@@ -160,7 +174,7 @@ fn to_figure(base: Transform3D, bones: &Bones, skeleton: &Gd<Skeleton3D>) -> Opt
 }
 
 /// One figure's arms from its frame, or none without a live body and hold.
-fn draw(figure: &mut Figure, frame: &[f64; FRAME]) -> Option<[f64; TOLD]> {
+pub(crate) fn draw(figure: &mut Figure, frame: &[f64; FRAME]) -> Option<[f64; TOLD]> {
     let mood = figure.mood;
     let fresh = figure.row.grip_fresh();
     let bones = figure.bones.as_ref()?;
@@ -320,14 +334,7 @@ impl GSSimFigureSteps {
             let told = self
                 .figure(frame[0] as i32)
                 .and_then(|figure| draw(figure, frame));
-            out.extend_from_slice(&told.unwrap_or([
-                f64::INFINITY,
-                f64::INFINITY,
-                f64::INFINITY,
-                0.0,
-                0.0,
-                0.0,
-            ]));
+            out.extend_from_slice(&told.unwrap_or(UNDRAWN));
         }
         PackedFloat64Array::from(out)
     }

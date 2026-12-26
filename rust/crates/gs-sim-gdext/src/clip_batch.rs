@@ -16,17 +16,17 @@ use crate::clips::GSSimClipPlayer;
 const STRIDE: usize = 8;
 
 /// One figure's step as plain data.
-struct Job {
-    player: Player,
-    set: Arc<ClipSet>,
-    clip: Option<usize>,
-    table: Vec<f32>,
-    gait: stride::Gait,
-    matched: f64,
+pub(crate) struct Job {
+    pub(crate) player: Player,
+    pub(crate) set: Arc<ClipSet>,
+    pub(crate) clip: Option<usize>,
+    pub(crate) table: Vec<f32>,
+    pub(crate) gait: stride::Gait,
+    pub(crate) matched: f64,
 }
 
 impl Job {
-    fn run(&mut self) {
+    pub(crate) fn run(&mut self) {
         self.matched = gs_sim_clips::stride_step(
             &mut self.player,
             &self.set,

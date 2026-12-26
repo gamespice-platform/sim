@@ -366,6 +366,13 @@ impl GSSimClipPlayer {
         (self.list[i] == *clip).then(|| (p.current_position(set), p.current_length(set)))
     }
 
+    /// The player's speed scale, told from Rust.
+    pub(crate) fn scale(&mut self, scale: f32) {
+        if let Some(p) = self.player.as_mut() {
+            p.speed_scale = scale;
+        }
+    }
+
     /// The player, the clip set and the index of [param clip] moved out for a pool thread
     /// ([`GSSimClipBatch`](crate::clip_batch)); None when there is no player to move.
     pub(crate) fn take_job(

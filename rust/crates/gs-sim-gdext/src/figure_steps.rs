@@ -18,27 +18,29 @@ use gs_sim_math::Vec3 as V3;
 use crate::carry_state::GSSimCarryState;
 use crate::figure::{GSSimLegs, GSSimTurnLimit, xf};
 use crate::figure_batch::{MIND_ROW, carry_on};
+use crate::figure_frame::Frame;
 use crate::figure_held::{Held, Mood};
 use crate::figure_mind::GSSimFigureMind;
 use crate::world_hold::gt;
 
 /// One figure: its node, its drawn mesh and its counters.
 pub(crate) struct Figure {
-    id: InstanceId,
+    pub(crate) id: InstanceId,
     mesh: Option<InstanceId>,
     pub(crate) row: Row,
     pub(crate) mood: Mood,
     pub(crate) held: Option<Held>,
     pub(crate) bones: Option<Bones>,
-    mind: Option<Mind>,
+    pub(crate) mind: Option<Mind>,
+    pub(crate) frame: Option<Frame>,
 }
 
 /// What a figure decides with, handed over once ([method GSSimFigureSteps.bind_mind]): its mind, its carry's clocks and the
 /// motion Dictionary its game fills, the same one the script holds.
-struct Mind {
+pub(crate) struct Mind {
     mind: Gd<GSSimFigureMind>,
     carry: Option<Gd<GSSimCarryState>>,
-    motion: AnyDictionary,
+    pub(crate) motion: AnyDictionary,
 }
 
 /// How many values [method GSSimFigureSteps.minds] reads a figure: its slot, delta, speed and `GSSimFigureMind.step`'s bits.
@@ -46,9 +48,9 @@ const MIND_ARGS: usize = 4;
 
 /// What a figure's restore and lower need of its body, handed over once per body ([method GSSimFigureSteps.bind_body]).
 pub(crate) struct Bones {
-    legs: Gd<GSSimLegs>,
-    turn: Gd<GSSimTurnLimit>,
-    stride: Gd<GSSimTurnLimit>,
+    pub(crate) legs: Gd<GSSimLegs>,
+    pub(crate) turn: Gd<GSSimTurnLimit>,
+    pub(crate) stride: Gd<GSSimTurnLimit>,
     skeleton: InstanceId,
     pub(crate) model: InstanceId,
     to_model: Transform3D,
@@ -56,7 +58,7 @@ pub(crate) struct Bones {
     /// The model in its figure as it was built, before any lift ([method GSSimFigureSteps.stand_body]).
     base: Option<Transform3D>,
     /// What only a setting changes ([method GSSimFigureSteps.limits_body]).
-    limits: Option<Limits>,
+    pub(crate) limits: Option<Limits>,
 }
 
 impl Bones {
@@ -128,6 +130,7 @@ impl GSSimFigureSteps {
             held: None,
             bones: None,
             mind: None,
+            frame: None,
         };
         let dead = |f: &Figure| Gd::<Node3D>::try_from_instance_id(f.id).is_err();
         let slot = match self.slots.get(&id) {
@@ -524,7 +527,7 @@ impl GSSimFigureSteps {
 
 impl GSSimFigureSteps {
     /// One figure's row of [method minds], or none without a live figure and its mind.
-    fn think_one(
+    pub(crate) fn think_one(
         &mut self,
         &[slot, delta, speed, bits]: &[f64; MIND_ARGS],
     ) -> Option<[f64; MIND_ROW]> {
@@ -576,7 +579,7 @@ impl GSSimFigureSteps {
     }
 
     /// One figure's [method lower_plan], or none without a live bound body.
-    fn plan_one(&mut self, slot: i32, row: &[f64; PLAN_ROW]) -> Option<[f64; PLAN_OUT]> {
+    pub(crate) fn plan_one(&mut self, slot: i32, row: &[f64; PLAN_ROW]) -> Option<[f64; PLAN_OUT]> {
         let bones = self.bones(slot)?;
         let base = bones.base?;
         let skeleton = bones.skeleton()?;

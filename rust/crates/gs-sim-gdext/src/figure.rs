@@ -743,7 +743,7 @@ impl GSSimTurnLimit {
     }
 
     #[func]
-    fn turned(&self) -> bool {
+    pub(crate) fn turned(&self) -> bool {
         crate::calls::hit("GSSimTurnLimit.turned");
         self.limit.turned()
     }

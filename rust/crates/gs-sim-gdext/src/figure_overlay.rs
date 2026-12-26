@@ -67,7 +67,7 @@ impl GSSimFigureOverlay {
     /// [param most] is the most radians a bone may turn since the last frame, below 0 for no limit.
     /// False when the clip was never told.
     #[func]
-    fn write(
+    pub(crate) fn write(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         source: i64,
