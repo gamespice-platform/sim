@@ -288,6 +288,13 @@ impl GSSimAudioSteps {
         }
     }
 
+    /// Whether `steps_tick` marks landings (`tun[6]`); the script asks before it relies on it.
+    #[func]
+    fn steps_marks_landings(&self) -> bool {
+        crate::calls::hit("GSSimAudioSteps.steps_marks_landings");
+        true
+    }
+
     /// The packed pass's states, `STEP_STRIDE` values per body in the loaded order (dropped bodies gone).
     #[func]
     fn steps_state(&self) -> PackedFloat64Array {
@@ -309,7 +316,8 @@ impl GSSimAudioSteps {
 
     /// One `GSAudioFootsteps._physics_process` over the loaded bodies: returns `[key, loudness, ...]` in order, -1 for a body
     /// dropped (freed or out of the tree) that the script erases.
-    /// `tun` is `[quiet_speed, run_speed, stride_walk, stride_run, walk_loudness, landing_air_time]`;
+    /// `tun` is `[quiet_speed, run_speed, stride_walk, stride_run, walk_loudness, landing_air_time, mark_landings]`;
+    /// with `mark_landings` above 0 a landing's loudness is -2 (the script plays it at 1), else 1.
     /// `hear_distance` 0 when there is no manager. `surf` is null (no surf muting), a `GSSimSurfProbe` asked with
     /// `surf_args` `[probe, mask, min_normal_y, max_normal_y]`, or a `Callable(body) -> bool`.
     #[func]
@@ -327,6 +335,11 @@ impl GSSimAudioSteps {
     ) -> VarArray {
         crate::calls::hit("GSSimAudioSteps.steps_tick");
         let mut out = VarArray::new();
+        let landing = if tun.as_slice().get(6).is_some_and(|&m| m > 0.0) {
+            -2.0f64
+        } else {
+            1.0
+        };
         let tun = StepTun::from_slice(tun.as_slice());
         let mut probe = surf.try_to::<Gd<GSSimSurfProbe>>().ok();
         let callable = if probe.is_none() {
@@ -400,7 +413,7 @@ impl GSSimAudioSteps {
             );
             if steps.landing {
                 out.push(&b.key);
-                out.push(&1.0f64.to_variant());
+                out.push(&landing.to_variant());
             }
             if let Some(l) = steps.stride {
                 out.push(&b.key);
