@@ -117,5 +117,7 @@ extends RefCounted
 # 110: GSSimFigureTicks.follow and due_between (a far figure that moved has no frame between its clip steps).
 # 111: GSSimWorldSettled and GSSimWorldAwake.set_wall_probe: a held gun's wall probe without the script. Additive.
 # 112: GSSimParachute (opening, the hand rule in the roster turns, the canopies). Additive.
-const LEVEL := 112
+# 113: GSSimKillcamRows records bodies drawn by their controller's own clock, and refusals says why it leaves one;
+#      GSSimHullWorld.sides answers the pairs by side, with no pair callable. Additive.
+const LEVEL := 113
 const OLDEST := 1

@@ -41,6 +41,11 @@ pub struct GSSimHullWorld {
     pair: Option<Callable>,
     /// Pair answers this loop, row-major by slot: 0 unasked, 1 blocks, 2 passes.
     memo: Vec<u8>,
+    /// Each slot's side when the game filed them ([`Self::sides`]; 0 none), else empty.
+    side: Vec<i64>,
+    /// The answers for a pair on one side and for any other pair, with `side` filed.
+    same_blocks: bool,
+    other_blocks: bool,
     gathers: i64,
     pair_calls: i64,
     /// Per slot the hull grid cell it is filed in ([`hull_grid::UNFILED`]: not present).
@@ -99,8 +104,26 @@ impl GSSimHullWorld {
         self.memo.clear();
         self.memo.resize(n * n, 0);
         self.pair = pair.is_valid().then_some(pair);
+        self.side.clear();
         self.reach_sq = reach_sq;
         self.live = true;
+    }
+
+    /// After `begin`, for a pair test that only compares sides: `side` per slot (0 or less: none),
+    /// `same` whether two of one side block, `other` whether any other two do. The loop's pairs are
+    /// then answered here and the pair callable is not asked. False (the callable stays in use)
+    /// when the world is not live or `side` is not one per slot.
+    #[func]
+    fn sides(&mut self, side: PackedInt64Array, same: bool, other: bool) -> bool {
+        crate::calls::hit("GSSimHullWorld.sides");
+        self.side.clear();
+        if !self.live || side.len() != self.ids.len() {
+            return false;
+        }
+        self.side.extend_from_slice(side.as_slice());
+        self.same_blocks = same;
+        self.other_blocks = other;
+        true
     }
 
     /// Slot `slot` has ticked: it now stands at `x, y, z`.
@@ -275,7 +298,17 @@ impl GSSimHullWorld {
             if d2 as f64 > self.reach_sq || self.flags[i] & ALIVE == 0 {
                 continue;
             }
-            if let Some(pair) = &self.pair {
+            if !self.side.is_empty() {
+                let one_side = self.side[me_i] > 0 && self.side[me_i] == self.side[i];
+                let blocks = if one_side {
+                    self.same_blocks
+                } else {
+                    self.other_blocks
+                };
+                if !blocks {
+                    continue;
+                }
+            } else if let Some(pair) = &self.pair {
                 let mut known = self.memo[me_i * n + i];
                 if known == 0 {
                     self.pair_calls += 1;
