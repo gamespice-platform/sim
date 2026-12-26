@@ -189,6 +189,8 @@ mod hunger_level;
 mod input_batch;
 #[cfg(feature = "net_bits")]
 mod input_read;
+#[cfg(feature = "net_bits")]
+mod input_wire;
 #[cfg(feature = "interest")]
 mod interest;
 #[cfg(feature = "interp")]

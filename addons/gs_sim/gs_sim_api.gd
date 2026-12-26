@@ -139,5 +139,6 @@ extends RefCounted
 # 127: GSSimTreeWatch (a script called for the nodes it asked for, not for every node a tree gains), GSSimTagDeclutter.sweep
 #      (a crowd's name tags kept off each other), GSSimVolumes.mark and mark_one (the players clear of every volume). Additive.
 # 128: GSSimFxSweep (the ages of a game's blood splatters and effects, and which weather volumes a viewer is near). Additive.
-const LEVEL := 128
+# 129: GSSimInputWire (a command written, rounded through the wire and copied by its layout). Additive.
+const LEVEL := 129
 const OLDEST := 1

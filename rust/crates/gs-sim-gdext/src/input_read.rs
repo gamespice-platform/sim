@@ -16,23 +16,37 @@ const MAX_TICK: i64 = 0xFFFF_FFFF;
 
 /// One command script's layout.
 #[derive(Default)]
-struct Command {
-    rows: Vec<Field>,
-    names: Vec<GString>,
+pub(crate) struct Command {
+    pub rows: Vec<Field>,
+    pub names: Vec<GString>,
     /// The property each row sets, none for a row that is only read.
-    paths: Vec<Option<NodePath>>,
+    pub paths: Vec<Option<NodePath>>,
 }
 
 /// One command as read: its tick, its delta, its fields.
-struct Read {
-    tick: i64,
+pub(crate) struct Read {
+    pub tick: i64,
     delta: f64,
     values: Vec<(usize, FieldValue)>,
 }
 
 impl Command {
+    /// The rows of a layout with one name per row; none for a layout this library does not know.
+    pub fn parse(layout: &PackedFloat64Array, names: &PackedStringArray) -> Option<Command> {
+        let rows = fields::parse(layout.as_slice())?;
+        if rows.is_empty() || rows.len() != names.len() {
+            return None;
+        }
+        let names = names.to_vec();
+        let paths = names
+            .iter()
+            .map(|n| (!n.is_empty()).then(|| NodePath::from(&n.to_string())))
+            .collect();
+        Some(Command { rows, names, paths })
+    }
+
     /// Reads a delta and the fields. False when the packet ran out or a count was over its limit.
-    fn read(&self, r: &mut Reader<'_>, tick: i64) -> (Read, bool) {
+    pub fn read(&self, r: &mut Reader<'_>, tick: i64) -> (Read, bool) {
         let delta = r.read_float_range(0.0, 0.5, 12);
         let mut values = Vec::with_capacity(self.rows.len());
         let ok = fields::read(r, &self.rows, &mut values);
@@ -46,7 +60,7 @@ impl Command {
         )
     }
 
-    fn apply(&self, read: Read, input: &mut Gd<Object>) {
+    pub fn apply(&self, read: Read, input: &mut Gd<Object>) {
         input.set("tick", &read.tick.to_variant());
         input.set("delta", &read.delta.to_variant());
         for (row, value) in read.values {
@@ -72,18 +86,10 @@ impl GSSimInputRead {
     #[func]
     fn configure(&self, layout: PackedFloat64Array, names: PackedStringArray) -> bool {
         crate::calls::hit("GSSimInputRead.configure");
-        let Some(rows) = fields::parse(layout.as_slice()) else {
+        let Some(command) = Command::parse(&layout, &names) else {
             return false;
         };
-        if rows.is_empty() || rows.len() != names.len() {
-            return false;
-        }
-        let names = names.to_vec();
-        let paths = names
-            .iter()
-            .map(|n| (!n.is_empty()).then(|| NodePath::from(&n.to_string())))
-            .collect();
-        *self.command.borrow_mut() = Command { rows, names, paths };
+        *self.command.borrow_mut() = command;
         true
     }
 
