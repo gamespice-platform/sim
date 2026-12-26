@@ -840,6 +840,48 @@ impl GSSimFigurePose {
         gs_sim_figure::two_bone_under(&mut s, [a, b, c], &under, v3(target), v3(pole), weight);
     }
 
+    /// Both hands on a mounted gun, the waist leaning at most [param lean] radians to reach:
+    /// [param arms] is upper, lower and hand of the right arm then the left, targets and poles in
+    /// skeleton space (`gs_sim_figure::brace`). [param hinge] -1 never leans.
+    #[func]
+    fn brace(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        hinge: i32,
+        arms: PackedInt32Array,
+        targets: PackedVector3Array,
+        poles: PackedVector3Array,
+        lean: f64,
+    ) {
+        crate::calls::hit("GSSimFigurePose.brace");
+        let Some(mut skeleton) = skeleton else { return };
+        let (&[a, b, c, d, e, f], &[right, left], &[out_right, out_left]) =
+            (arms.as_slice(), targets.as_slice(), poles.as_slice())
+        else {
+            return;
+        };
+        let count = skeleton.get_bone_count();
+        let known = |bone: &i32| (0..count).contains(bone);
+        if hinge >= count || !arms.as_slice().iter().all(known) {
+            return;
+        }
+        self.parents_for(&skeleton);
+        let mut s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        gs_sim_figure::brace(
+            &mut s,
+            hinge,
+            &[[a, b, c], [d, e, f]],
+            &[v3(right), v3(left)],
+            &[v3(out_right), v3(out_left)],
+            lean,
+        );
+    }
+
     /// What `GSHumanoidCarryPose._measure` found on a body, quaternions packed four floats each.
     #[func]
     #[allow(clippy::too_many_arguments)]

@@ -1,11 +1,12 @@
 //! `GSSimVehicleRunOver`: the loop over people on foot in `GSVehicleRunOver.step`, one call a moving vehicle.
-//! `GSSimVehicleWalker`: `GSVehicleWalker`'s walks. The arithmetic is gs-sim-vehicle's; the scripts are the spec.
+//! `GSSimVehicleWalker`: `GSVehicleWalker`'s walks. `GSSimVehiclePilot`: `gs_vehicle_pilot.gd`, one bot pilot. The arithmetic is gs-sim-vehicle's; the scripts are the spec.
 
 use std::collections::HashMap;
 
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 use gs_sim_vehicle::people::{Sweep, Walk};
+use gs_sim_vehicle::pilot::{Clear, Pilot};
 
 fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -125,5 +126,63 @@ impl GSSimVehicleWalker {
     fn clear(&mut self) {
         crate::calls::hit("GSSimVehicleWalker.clear");
         self.walks.clear();
+    }
+}
+
+fn frame(t: Transform3D) -> Xform {
+    Xform {
+        rows: t.basis.rows.map(v3),
+        origin: v3(t.origin),
+    }
+}
+
+/// One bot pilot's looks and stick (`GSVehiclePilot`).
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimVehiclePilot {
+    pilot: Pilot,
+}
+
+#[godot_api]
+impl GSSimVehiclePilot {
+    #[func]
+    fn begin(&mut self, heli: bool, ground: f64) {
+        crate::calls::hit("GSSimVehiclePilot.begin");
+        self.pilot = Pilot::new(heli, ground);
+    }
+
+    /// The ends of the lines to look along: ahead, ahead to the left and right, down and up.
+    #[func]
+    fn looks(&mut self, at: Transform3D, velocity: Vector3) -> PackedVector3Array {
+        crate::calls::hit("GSSimVehiclePilot.looks");
+        self.pilot
+            .looks(&frame(at), v3(velocity))
+            .iter()
+            .map(|p| Vector3::new(p.x, p.y, p.z))
+            .collect()
+    }
+
+    /// The metres clear along each look, infinite where nothing was met.
+    #[func]
+    fn found(&mut self, clear: PackedFloat64Array) {
+        crate::calls::hit("GSSimVehiclePilot.found");
+        if let &[ahead, left, right, down, up] = clear.as_slice() {
+            self.pilot.clear = Clear {
+                ahead,
+                left,
+                right,
+                down,
+                up,
+            };
+        }
+    }
+
+    /// This tick's throttle, pitch, roll and yaw, and 1 where a gun along the nose bears.
+    #[func]
+    fn fly(&mut self, at: Transform3D, to: Vector3, mode: i64, delta: f64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehiclePilot.fly");
+        let s = self.pilot.fly(&frame(at), v3(to), mode, delta);
+        let bears = if s.bears { 1.0 } else { 0.0 };
+        PackedFloat64Array::from([s.throttle, s.pitch, s.roll, s.yaw, bears])
     }
 }

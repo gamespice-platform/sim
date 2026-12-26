@@ -111,6 +111,64 @@ pub fn two_bone_under<P: Pose>(
     p.set_rot(bones[1], r);
 }
 
+/// How far inside a straight arm [`brace`] stops leaning, metres.
+pub const BRACE_SLACK: f64 = 0.005;
+
+/// Both hands on a mounted gun, as fatal-contact's `fc_vehicle_hands.gd` does it: the waist (`hinge`,
+/// -1 for none) leans the shoulders toward the grips by what the arms are short, `lean` radians at
+/// most, then each arm (upper, lower, hand) reaches its target with [`two_bone_under`]. All in
+/// skeleton space.
+pub fn brace<P: Pose>(
+    p: &mut P,
+    hinge: i32,
+    arms: &[[i32; 3]; 2],
+    targets: &[Vec3; 2],
+    poles: &[Vec3; 2],
+    lean: f64,
+) {
+    let mut left = if hinge >= 0 { lean } else { 0.0 };
+    for _ in 0..3 {
+        if left <= 0.0 {
+            break;
+        }
+        let pivot = global_pose(p, hinge).origin;
+        let mut short = 0.0f64;
+        let mut middle = Vec3::default();
+        for (arm, &target) in arms.iter().zip(targets) {
+            let shoulder = global_pose(p, arm[0]).origin;
+            let elbow = global_pose(p, arm[1]).origin;
+            let hand = global_pose(p, arm[2]).origin;
+            let reach = (elbow - shoulder).length() as f64 + (hand - elbow).length() as f64;
+            short = short.max((target - shoulder).length() as f64 - (reach - BRACE_SLACK));
+            middle = middle + shoulder.scale(0.5);
+        }
+        let from = middle - pivot;
+        let to = (targets[0] + targets[1]).scale(0.5) - pivot;
+        let axis = from.cross(to);
+        let across = axis.length() as f64;
+        let long = from.length() as f64;
+        if short <= 0.0 || across < 0.0001 || long < 0.0001 {
+            break;
+        }
+        let angle = across
+            .atan2(from.dot(to) as f64)
+            .min(left)
+            .min(short / long);
+        left -= angle;
+        let turn = quat_axis_angle(axis.normalized(), angle as f32);
+        let above = basis_rotation(&global_pose(p, p.parent(hinge)));
+        let q = quat_mul(
+            quat_mul(quat_mul(quat_inverse(above), turn), above),
+            p.rot(hinge),
+        );
+        p.set_rot(hinge, quat_normalized(q));
+    }
+    for i in 0..2 {
+        let under = global_pose(p, p.parent(arms[i][0]));
+        two_bone_under(p, arms[i], &under, targets[i], poles[i], 1.0);
+    }
+}
+
 /// One leg [`on_wall`] poses: its upper, lower and foot bones, the foot's rest origin in skeleton
 /// space, and that origin in the lower bone's rest frame.
 #[derive(Clone, Debug, Default)]

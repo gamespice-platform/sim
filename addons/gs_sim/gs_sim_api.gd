@@ -122,5 +122,7 @@ extends RefCounted
 # 115: the helicopter: GSSimVehicleStepper kind 4 (heli) and GSSimVehicleAnim.has_rotor (the rotor source), GSSimVehicleShots.through (walls casts pass). Additive.
 # 116: vehicle mount rows to the wire, the still command, seat poses, the HUD numbers, GSSimVehicleSound and
 #      GSSimVehicleEye. Additive.
-const LEVEL := 116
+# 117: GSSimVehiclePilot (begin, looks, found, fly): bot pilots that look where they fly;
+#      GSSimFigurePose.brace: both hands on a mounted gun. Additive.
+const LEVEL := 117
 const OLDEST := 1

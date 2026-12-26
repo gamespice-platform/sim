@@ -41,7 +41,7 @@ pub mod steps;
 pub mod ticks;
 pub mod worn;
 pub mod wrap;
-pub use body::{WALL_LIFT, Wall, WallLeg, aim, on_wall, two_bone_under};
+pub use body::{BRACE_SLACK, WALL_LIFT, Wall, WallLeg, aim, brace, on_wall, two_bone_under};
 pub use carry::{CarryBody, CarryFrame, CarryStyle, carry};
 
 pub(crate) const IDENTITY_Q: Quat = [0.0, 0.0, 0.0, 1.0];
@@ -932,6 +932,50 @@ mod tests {
         assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
         legs.feet_on_legs(&mut p);
         assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
+    }
+
+    #[test]
+    fn a_gunner_leans_only_as_far_as_the_arms_are_short() {
+        // Waist, chest, then an arm of 0.2 + 0.2 on each side.
+        let body = || Bones {
+            parent: vec![-1, 0, 1, 2, 3, 1, 5, 6],
+            rot: vec![IDENTITY_Q; 8],
+            pos: vec![
+                Vec3::new(0.0, 1.0, 0.0),
+                Vec3::new(0.0, 0.1, 0.0),
+                Vec3::new(0.2, 0.3, 0.0),
+                Vec3::new(0.0, -0.2, 0.0),
+                Vec3::new(0.0, -0.2, 0.0),
+                Vec3::new(-0.2, 0.3, 0.0),
+                Vec3::new(0.0, -0.2, 0.0),
+                Vec3::new(0.0, -0.2, 0.0),
+            ],
+        };
+        let arms = [[2, 3, 4], [5, 6, 7]];
+        let poles = [Vec3::new(0.0, -1.0, 0.0); 2];
+        let hold = |z: f32, lean: f64| {
+            let mut p = body();
+            let grips = [Vec3::new(0.1, 1.3, z), Vec3::new(-0.1, 1.3, z)];
+            brace(&mut p, 1, &arms, &grips, &poles, lean);
+            let miss = (global_pose(&p, 4).origin - grips[0])
+                .length()
+                .max((global_pose(&p, 7).origin - grips[1]).length());
+            (miss, p.rot[1])
+        };
+        let (miss, waist) = hold(0.3, 0.8);
+        assert!(miss < 0.002, "within reach: {miss}");
+        assert_eq!(waist, IDENTITY_Q, "no lean when the arms reach");
+        let (miss, waist) = hold(0.5, 0.8);
+        assert!(miss < 0.002, "the lean brings it in reach: {miss}");
+        assert!(waist != IDENTITY_Q);
+        let (miss, _) = hold(0.5, 0.0);
+        assert!(miss > 0.05, "short without the lean: {miss}");
+        let (_, waist) = hold(2.0, 0.3);
+        let turned = 2.0 * (waist[3] as f64).acos();
+        assert!(
+            (turned - 0.3).abs() < 1e-3,
+            "never past the limit: {turned}"
+        );
     }
 
     #[test]
