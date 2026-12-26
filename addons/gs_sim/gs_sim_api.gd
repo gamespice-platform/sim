@@ -120,5 +120,7 @@ extends RefCounted
 # 113: GSSimKillcamRows records bodies drawn by their controller's own clock, and refusals says why it leaves one;
 #      GSSimHullWorld.sides answers the pairs by side, with no pair callable. Additive.
 # 115: the helicopter: GSSimVehicleStepper kind 4 (heli) and GSSimVehicleAnim.has_rotor (the rotor source), GSSimVehicleShots.through (walls casts pass). Additive.
-const LEVEL := 115
+# 116: vehicle mount rows to the wire, the still command, seat poses, the HUD numbers, GSSimVehicleSound and
+#      GSSimVehicleEye. Additive.
+const LEVEL := 116
 const OLDEST := 1

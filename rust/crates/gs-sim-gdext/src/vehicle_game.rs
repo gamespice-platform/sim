@@ -2,10 +2,11 @@
 //! replication pull and draw. The game's scripts are the spec and remain the fallback.
 
 use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};
-use godot::classes::{Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
+use godot::classes::{Camera3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_vehicle::ride;
+use std::f64::consts::{PI, TAU};
 
 fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -113,6 +114,108 @@ impl GSSimVehicleRider {
         command.set("roll", &roll.to_variant());
         command.set("pitch", &pitch.to_variant());
     }
+
+    /// A rider's own body does nothing: `quiet` takes `move`'s look with no stick and no keys, `fire` the held
+    /// command's slot and aim with no buttons. Both are written whole, so a holder can reuse them.
+    #[func]
+    fn still(
+        look: Gd<Object>,
+        mut quiet: Gd<Object>,
+        held: Option<Gd<Object>>,
+        mut fire: Gd<Object>,
+    ) {
+        crate::calls::hit("GSSimVehicleRider.still");
+        quiet.set("move", &Vector2::ZERO.to_variant());
+        quiet.set("yaw", &look.get("yaw"));
+        quiet.set("pitch", &look.get("pitch"));
+        quiet.set("buttons", &0i64.to_variant());
+        fire.set("buttons", &0i64.to_variant());
+        for name in ["slot", "yaw", "pitch"] {
+            if let Some(from) = &held {
+                fire.set(name, &from.get(name));
+            } else if name == "slot" {
+                fire.set(name, &0i64.to_variant());
+            } else {
+                fire.set(name, &0.0f64.to_variant());
+            }
+        }
+    }
+
+    /// Where a seat is in the world: its offset from its attach node, else from the vehicle.
+    #[func]
+    fn seat_position(vehicle: Gd<Node3D>, attach: NodePath, offset: Vector3) -> Vector3 {
+        crate::calls::hit("GSSimVehicleRider.seat_position");
+        seat_at(&vehicle, &attach, offset)
+    }
+
+    /// A seen rider's body on its seat: upright with the hull, turned `facing_deg` about it, sunk by `drop` along it.
+    #[func]
+    fn seated(
+        mut body: Gd<Node3D>,
+        vehicle: Gd<Node3D>,
+        attach: NodePath,
+        offset: Vector3,
+        drop: f64,
+        facing_deg: f64,
+    ) {
+        crate::calls::hit("GSSimVehicleRider.seated");
+        let hull = vehicle.get_global_basis().orthonormalized();
+        let at = seat_at(&vehicle, &attach, offset);
+        let facing = Basis::from_axis_angle(Vector3::UP, (facing_deg as real).to_radians());
+        body.set_global_basis(hull * facing);
+        body.set_global_position(at - hull.col_b() * drop as real);
+    }
+
+    /// The vehicle HUD's numbers for one frame, written into `held`.
+    #[func]
+    fn hud(
+        mut held: VarDictionary,
+        vehicle: Gd<Node3D>,
+        health: f64,
+        max_health: f64,
+        view_yaw: f64,
+        speed: f64,
+    ) {
+        crate::calls::hit("GSSimVehicleRider.hud");
+        let turn = vehicle.get_global_basis().get_euler_with(EulerOrder::YXZ);
+        held.set("health", health / max_health.max(1.0));
+        held.set("hull_yaw", f64::from(turn.y));
+        held.set("turret_yaw", f64::from(turn.y));
+        held.set("view_yaw", view_yaw);
+        held.set("speed", speed);
+        held.set("altitude", f64::from(vehicle.get_global_position().y));
+        held.set("pitch", f64::from(turn.x));
+        held.set("roll", f64::from(turn.z));
+        held.remove("gun_mark");
+    }
+
+    /// The HUD's gun numbers, and where the barrel points on screen when that is ahead of the camera.
+    #[func]
+    fn hud_gun(
+        mut held: VarDictionary,
+        camera: Gd<Camera3D>,
+        muzzle: Transform3D,
+        aim_yaw: f64,
+        ammo: i64,
+        reloading: bool,
+    ) {
+        crate::calls::hit("GSSimVehicleRider.hud_gun");
+        let hull = held.get("hull_yaw").and_then(|v| num(&v)).unwrap_or(0.0);
+        held.set("ammo", ammo);
+        held.set("reload", if reloading { 1.0f64 } else { 0.0f64 });
+        held.set("turret_yaw", hull + aim_yaw);
+        let far = muzzle.origin - muzzle.basis.col_c() * 200.0;
+        if !camera.is_position_behind(far) {
+            held.set("gun_mark", camera.unproject_position(far));
+        }
+    }
+}
+
+fn seat_at(vehicle: &Gd<Node3D>, attach: &NodePath, offset: Vector3) -> Vector3 {
+    let found = (!attach.to_string().is_empty())
+        .then(|| vehicle.try_get_node_as::<Node3D>(attach))
+        .flatten();
+    found.as_ref().unwrap_or(vehicle).get_global_transform() * offset
 }
 
 fn aim(basis: Basis, yaw_deg: f64, pitch_deg: f64) -> Vector2 {
@@ -291,6 +394,53 @@ pub struct GSSimVehicleWire {}
 
 #[godot_api]
 impl GSSimVehicleWire {
+    /// The mounts' rows into their net properties (`net_aim_yaw_i`, `net_aim_pitch_i`, `net_ammo_i`).
+    #[func]
+    fn mounts_pull(
+        mut into: Gd<Object>,
+        rows: PackedFloat64Array,
+        ammo: PackedInt32Array,
+        names: Array<StringName>,
+    ) {
+        crate::calls::hit("GSSimVehicleWire.mounts_pull");
+        let row = rows.len() / ammo.len().max(1);
+        for i in 0..ammo.len() {
+            let yaw = wrap(rows[i * row], 0.0, TAU) / TAU * 4096.0;
+            let pitch = (rows[i * row + 1] / PI + 0.5) * 4095.0;
+            into.set(&names.at(i * 3), &(yaw.round() as i64 % 4096).to_variant());
+            into.set(
+                &names.at(i * 3 + 1),
+                &(pitch.round() as i64).clamp(0, 4095).to_variant(),
+            );
+            into.set(
+                &names.at(i * 3 + 2),
+                &(i64::from(ammo[i]) + 1).clamp(0, 65535).to_variant(),
+            );
+        }
+    }
+
+    /// [`Self::mounts_pull`] the other way; returns `[rows, ammo]`. A mount the sender does not have is left alone.
+    #[func]
+    fn mounts_apply(
+        from: Gd<Object>,
+        mut rows: PackedFloat64Array,
+        mut ammo: PackedInt32Array,
+        names: Array<StringName>,
+    ) -> VarArray {
+        crate::calls::hit("GSSimVehicleWire.mounts_apply");
+        let row = rows.len() / ammo.len().max(1);
+        for i in 0..ammo.len() {
+            let Some(yaw) = num(&from.get(&names.at(i * 3))) else {
+                continue;
+            };
+            let pitch = num(&from.get(&names.at(i * 3 + 1))).unwrap_or(0.0);
+            rows[i * row] = wrap(yaw / 4096.0 * TAU, -PI, PI);
+            rows[i * row + 1] = (pitch / 4095.0 - 0.5) * PI;
+            ammo[i] = (num(&from.get(&names.at(i * 3 + 2))).unwrap_or(0.0) as i64 - 1) as i32;
+        }
+        varray![&rows, &ammo]
+    }
+
     /// `GSVehicleNetSync.pull` plus the riders (`riders[i]` names seat `i`) and the horn, for a living vehicle.
     #[func]
     fn pull(mut vehicle: Gd<Object>, mut values: VarDictionary, riders: AnyArray) {
