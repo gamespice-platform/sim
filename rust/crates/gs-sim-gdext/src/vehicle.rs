@@ -3,7 +3,7 @@
 //!
 //! The arithmetic is gs-sim-vehicle's. A script that overrides a step keeps its vehicle on the GDScript path, and what
 //! a hit or a landing breaks stays script: it is handed back.
-//! `GSSimVehicleCraft`: the tracked, bike, boat and jet chassis' arithmetic and ray loops, and turret traverse.
+//! `GSSimVehicleCraft`: the tracked, bike, boat, jet and helicopter chassis' arithmetic and ray loops, and turret traverse.
 
 use godot::builtin::AnyArray;
 use godot::classes::{
@@ -631,7 +631,7 @@ struct GSSimVehicleCraft {
 }
 
 /// The chassis properties [`GSSimVehicleCraft::tick`] reads, in [`KEYS`]' order.
-const KEYS: [&str; 31] = [
+const KEYS: [&str; 39] = [
     "steering",
     "_state",
     "_extent",
@@ -663,11 +663,19 @@ const KEYS: [&str; 31] = [
     "zero_lift_drag",
     "lever_rate",
     "suspension_travel",
+    "_crew_on",
+    "spool_up",
+    "spool_down",
+    "climb",
+    "sink",
+    "forward_drag",
+    "max_tilt_deg",
+    "stability",
 ];
 
 struct Cache {
     names: Names,
-    keys: [StringName; 31],
+    keys: [StringName; KEYS.len()],
 }
 
 impl Cache {
@@ -963,6 +971,24 @@ impl GSSimVehicleCraft {
                         state[0],
                     ]);
                 }
+                4 => numbers.extend([
+                    state[0],
+                    h.engine_force,
+                    n("_crew_on"),
+                    n("spool_up"),
+                    n("spool_down"),
+                    n("climb"),
+                    n("sink"),
+                    n("heave_damping"),
+                    n("forward_drag"),
+                    ray,
+                    travel * 0.5,
+                    rad("pitch_rate_deg"),
+                    rad("roll_rate_deg"),
+                    rad("yaw_rate_deg"),
+                    rad("max_tilt_deg"),
+                    n("stability"),
+                ]),
                 _ => {
                     let stall = n("stall_speed");
                     let cl = 0.15 + 4.5 * rad("stall_angle_deg");
@@ -1042,6 +1068,12 @@ impl GSSimVehicleCraft {
     fn jet(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimVehicleCraft.jet");
         solve(&input, craft::jet)
+    }
+
+    #[func]
+    fn heli(&mut self, input: PackedFloat64Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimVehicleCraft.heli");
+        solve(&input, craft::heli)
     }
 
     /// `GSVehicleMounts.step`: the timers and aim of every mount, and the nodes turned to match.

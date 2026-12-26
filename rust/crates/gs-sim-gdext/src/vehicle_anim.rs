@@ -60,6 +60,12 @@ impl GSSimVehicleAnim {
         true
     }
 
+    /// Says `rotor` is a source here; a library without this has the suspension one place earlier.
+    #[func]
+    fn has_rotor(&self) -> bool {
+        true
+    }
+
     #[func]
     fn fire(&mut self, index: i64) {
         crate::calls::hit("GSSimVehicleAnim.fire");

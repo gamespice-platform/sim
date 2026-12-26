@@ -1,4 +1,4 @@
-//! gs-vehicle's `gs_vehicle_physics.gd`: the tracked, bike, boat and jet chassis and turret traverse over flat arrays.
+//! gs-vehicle's `gs_vehicle_physics.gd`: the tracked, bike, boat, jet and helicopter chassis and turret traverse over flat arrays.
 //! The script is the spec; the operation order here is its, so the answers are its to the bit.
 
 use gs_sim_math::{Vec3, clampf, maxf, minf, wrapf};
@@ -63,6 +63,7 @@ pub fn solve(kind: i64, input: &[f64]) -> Option<Vec<f64>> {
         1 => bike,
         2 => boat,
         3 => jet,
+        4 => heli,
         _ => return None,
     };
     (input.len() >= ROWS).then(|| f(input))
@@ -544,6 +545,129 @@ pub fn jet(input: &[f64]) -> Vec<f64> {
     out
 }
 
+/// `gs_vehicle_physics.gd::heli`.
+pub fn heli(input: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0; HEAD];
+    let p = &input[PARAMS..ROWS];
+    let b = Body::new(input);
+    let wanted_spool = if p[2] != 0.0 { 1.0 } else { 0.0 };
+    let rate = if wanted_spool > p[0] { p[3] } else { p[4] };
+    let spool = move_toward(clampf(p[0], 0.0, 1.0), wanted_spool, rate * b.dt);
+    out[0] = spool;
+    let grounded = skids(input, &b, &mut out) >= 2;
+    let collective = clampf(input[THROTTLE], -1.0, 1.0);
+    let mut factor = 1.0 + collective * (if collective > 0.0 { p[5] } else { p[6] });
+    if grounded {
+        factor = 0.75 + (1.0 + p[5] - 0.75) * maxf(collective, 0.0);
+    }
+    let mut thrust = b.mass * b.g * spool * spool * factor;
+    if p[1] > 0.0 {
+        thrust = minf(thrust, p[1]);
+    }
+    let centre = b.com - b.origin;
+    let lift = b.up.scale(thrust) - b.up.scale(dot(b.v, b.up) * b.mass * p[7] * spool);
+    force(&mut out, lift, centre);
+    let forward = -b.back;
+    let along = dot(b.v, forward);
+    let across = dot(b.v, b.right);
+    let mut drag = forward.scale(-b.mass * (p[8] * along * along.abs() + 0.03 * along));
+    drag = drag
+        + b.right
+            .scale(-b.mass * (p[8] * 6.0 * across * across.abs() + 0.2 * across));
+    force(&mut out, drag, centre);
+    let mut light = 1.0;
+    if grounded {
+        light = clampf((thrust / maxf(b.mass * b.g, 0.001) - 0.8) / 0.2, 0.0, 1.0);
+    }
+    heli_torque(input, &b, &mut out, spool * spool * light, grounded);
+    out
+}
+
+fn skids(input: &[f64], b: &Body, out: &mut Vec<f64>) -> usize {
+    let p = &input[PARAMS..ROWS];
+    let forward = -b.back;
+    let n = rows(input).count();
+    let share = b.mass / n.max(1) as f64;
+    let k = b.mass * b.g / (n.max(1) as f64 * maxf(p[10], 0.01));
+    let c = 1.6 * (k * share).sqrt();
+    let brake = b.mass * b.g / n.max(1) as f64;
+    let mut down = 0usize;
+    for row in rows(input) {
+        if row[3] == 0.0 {
+            continue;
+        }
+        down += 1;
+        let point = vec(row, 0) - b.up.scale(row[4]);
+        let normal = vec(row, 5);
+        let point_v = b.velocity_at(point);
+        let load_n = load(b, row, point_v, normal, p[9], k, c);
+        let (fx, fy) = tyre(
+            point_v,
+            normal,
+            forward,
+            load_n,
+            (0.8, 0.8),
+            0.0,
+            0.0,
+            0.0,
+            brake,
+            share,
+            b.dt,
+            b.g,
+            false,
+        );
+        let arm = point - b.origin;
+        force(out, normal.scale(load_n) + fx, arm);
+        force(out, fy, arm - b.up.scale(dot(point - b.com, b.up)));
+    }
+    down
+}
+
+fn heli_torque(input: &[f64], b: &Body, out: &mut [f64], authority: f64, grounded: bool) {
+    let p = &input[PARAMS..ROWS];
+    let forward = -b.back;
+    let most = p[14];
+    let nose = clampf(f64::from(forward.y), -1.0, 1.0).asin();
+    let bank = (-f64::from(b.right.y)).atan2(f64::from(b.up.y));
+    let mut pull = clampf(input[PITCH], -1.0, 1.0);
+    if (pull > 0.0 && nose >= most) || (pull < 0.0 && nose <= -most) {
+        pull = 0.0;
+    }
+    let mut lean = clampf(input[ROLL], -1.0, 1.0);
+    if (lean > 0.0 && bank >= most) || (lean < 0.0 && bank <= -most) {
+        lean = 0.0;
+    }
+    let mut pitch_rate = pull * p[11];
+    let mut roll_rate = lean * p[12];
+    if !grounded {
+        if pull.abs() < 0.05 {
+            pitch_rate += clampf(-nose, -0.5, 0.5) * p[15];
+        }
+        if lean.abs() < 0.05 {
+            roll_rate += clampf(-bank, -1.0, 1.0) * p[15];
+        }
+    }
+    let mut wanted = b.right.scale(pitch_rate);
+    wanted = wanted + forward.scale(roll_rate);
+    wanted = wanted + b.up.scale(-input[YAW] * p[13]);
+    let d = wanted - b.w;
+    let inertia = vec(input, INERTIA);
+    let held = authority * 4.0;
+    let mut t = b.right.scale(dot(d, b.right) * f64::from(inertia.x) * held);
+    t = t + forward.scale(dot(d, forward) * f64::from(inertia.z) * held);
+    t = t + b.up.scale(dot(d, b.up) * f64::from(inertia.y) * held);
+    if !grounded {
+        let along = dot(b.v, forward);
+        if along > 1.0 {
+            let slip = dot(b.v, b.right).atan2(along);
+            t = t + b
+                .up
+                .scale(-slip * f64::from(inertia.y) * 1.2 * minf(along / 30.0, 1.0) * authority);
+        }
+    }
+    torque(out, t);
+}
+
 /// `gs_vehicle_physics.gd::mounts`, in place.
 pub fn mounts(out: &mut [f64], delta: f64) {
     for row in out.as_chunks_mut::<MOUNT_ROW>().0 {
@@ -635,6 +759,32 @@ mod tests {
         assert!(boat(&input).len() > HEAD, "held up: dragged to a stop");
         input[LINEAR + 1] = -0.17;
         assert_eq!(boat(&input).len(), HEAD, "falling: left alone");
+    }
+
+    #[test]
+    fn a_helicopter_hovers_sits_and_answers_its_controls() {
+        let mut input = level(0);
+        input[PARAMS..PARAMS + 16].copy_from_slice(&[
+            1.0, 0.0, 1.0, 0.25, 0.12, 0.45, 0.4, 0.45, 0.0012, 2.0, 0.2, 0.8, 1.2, 1.0, 1.0, 0.6,
+        ]);
+        let lift = |input: &[f64]| heli(input)[HEAD + 1];
+        assert!((lift(&input) - 9800.0).abs() < 0.01, "neutral is a hover");
+        input[THROTTLE] = 1.0;
+        assert!(lift(&input) > 14000.0, "collective up climbs");
+        input[THROTTLE] = 0.0;
+        input[PITCH] = 1.0;
+        assert!(heli(&input)[4] > 0.0, "nose up is about right");
+        input[PITCH] = 0.0;
+        input[ROLL] = 1.0;
+        assert!(heli(&input)[6] < 0.0, "right side down is about forward");
+        input[ROLL] = 0.0;
+        input[YAW] = 1.0;
+        assert!(heli(&input)[5] < 0.0, "nose right is about down");
+        input[PARAMS] = 0.0;
+        assert!(
+            lift(&input).abs() < 1.0 && heli(&input)[0] > 0.0,
+            "spools up"
+        );
     }
 
     #[test]

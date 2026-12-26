@@ -148,6 +148,19 @@ impl GSSimVehicleShots {
         self.reach = reach;
     }
 
+    /// Walls the next casts pass through (an aircraft's sky box); an invalid RID for none.
+    #[func]
+    fn through(&mut self, walls: Rid) {
+        crate::calls::hit("GSSimVehicleShots.through");
+        let mut exclude: Array<Rid> = Array::new();
+        if walls.is_valid() {
+            exclude.push(walls);
+        }
+        self.query
+            .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd)
+            .set_exclude(&exclude);
+    }
+
     /// The first pellet at or after `start` whose ray strikes something near a vehicle, as `[index, collider]`;
     /// empty when none does.
     #[func]

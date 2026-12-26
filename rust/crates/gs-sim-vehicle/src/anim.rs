@@ -1,5 +1,5 @@
 //! What gs-vehicle's `GSVehicleAnimator` reads off a vehicle's motion each drawn frame: wheel travel, steering,
-//! control surfaces, afterburner, recoil, and whether the gear, canopy and stand should be out. Client only; the
+//! control surfaces, afterburner, recoil, rotor angle, and whether the gear, canopy and stand should be out. Client only; the
 //! script twin is `gs_vehicle_anim_script.gd`, in the same order.
 
 use gs_sim_math::clampf;
@@ -17,7 +17,14 @@ pub const FREE_R: usize = 8;
 pub const FREE_STEER: usize = 9;
 pub const RECOIL: usize = 10;
 pub const RECOILS: usize = 4;
-pub const SUSPENSION: usize = 14;
+/// A rotor's turned angle, radians; a tail rotor takes it with a larger gain.
+pub const ROTOR: usize = 14;
+pub const SUSPENSION: usize = 15;
+/// Flat out, radians a second.
+pub const ROTOR_RATE: f64 = 28.0;
+/// Parts of full speed gained and lost a second, with and without someone aboard.
+pub const ROTOR_UP: f64 = 0.25;
+pub const ROTOR_DOWN: f64 = 0.12;
 
 pub const GEAR_DOWN: i64 = 1;
 pub const CANOPY_OPEN: i64 = 2;
@@ -46,6 +53,8 @@ pub struct Anim {
     dist: [f64; 2],
     recoil: [f64; RECOILS],
     gear_down: bool,
+    spool: f64,
+    rotor: f64,
 }
 
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -66,6 +75,8 @@ impl Anim {
             dist: [0.0; 2],
             recoil: [0.0; RECOILS],
             gear_down: true,
+            spool: 0.0,
+            rotor: 0.0,
         }
     }
 
@@ -136,6 +147,13 @@ impl Anim {
             *r *= fade;
         }
 
+        self.spool = if occupied {
+            (self.spool + ROTOR_UP * dt).min(1.0)
+        } else {
+            (self.spool - ROTOR_DOWN * dt).max(0.0)
+        };
+        self.rotor += ROTOR_RATE * self.spool * dt;
+
         let extra = inputs.len().saturating_sub(3);
         sources.clear();
         sources.resize(SUSPENSION + extra, 0.0);
@@ -152,6 +170,7 @@ impl Anim {
             sources[FREE_STEER] = self.steer;
         }
         sources[RECOIL..RECOIL + RECOILS].copy_from_slice(&self.recoil);
+        sources[ROTOR] = self.rotor;
         if extra > 0 {
             sources[SUSPENSION..].copy_from_slice(&inputs[3..]);
         }
@@ -202,6 +221,24 @@ mod tests {
         assert!(out[DIST_L] > 100.0 && out[DIST_L] == out[FREE_R]);
         assert!(out[BURN] > 0.9, "{}", out[BURN]);
         assert_eq!(flags, 0);
+    }
+
+    #[test]
+    fn a_rotor_spools_up_with_crew_and_runs_down_without() {
+        let mut anim = Anim::new(params());
+        let mut out = Vec::new();
+        for _ in 0..100 {
+            anim.step(0.05, [0.0; 3], LEVEL, &[1.0, 0.0, 1.0], &mut out);
+        }
+        let before = out[ROTOR];
+        anim.step(0.05, [0.0; 3], LEVEL, &[1.0, 0.0, 1.0], &mut out);
+        assert!((out[ROTOR] - before - ROTOR_RATE * 0.05).abs() < 1e-9);
+        for _ in 0..200 {
+            anim.step(0.05, [0.0; 3], LEVEL, &[0.0, 0.0, 1.0], &mut out);
+        }
+        let still = out[ROTOR];
+        anim.step(0.05, [0.0; 3], LEVEL, &[0.0, 0.0, 1.0], &mut out);
+        assert_eq!(out[ROTOR], still);
     }
 
     #[test]

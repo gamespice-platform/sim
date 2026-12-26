@@ -119,5 +119,6 @@ extends RefCounted
 # 112: GSSimParachute (opening, the hand rule in the roster turns, the canopies). Additive.
 # 113: GSSimKillcamRows records bodies drawn by their controller's own clock, and refusals says why it leaves one;
 #      GSSimHullWorld.sides answers the pairs by side, with no pair callable. Additive.
-const LEVEL := 114
+# 115: the helicopter: GSSimVehicleStepper kind 4 (heli) and GSSimVehicleAnim.has_rotor (the rotor source), GSSimVehicleShots.through (walls casts pass). Additive.
+const LEVEL := 115
 const OLDEST := 1
