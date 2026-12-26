@@ -2,7 +2,7 @@
 name: verify-mobile
 on:
     push:
-        branches: ['verify-mobile']
+        branches: ['verify-mobile2']
 env:
     GODOT_REL: https://github.com/godotengine/godot/releases/download/4.7.2-stable
     PAGE: https://content.gamespice.net/godot/20261222-1821/embed.html
