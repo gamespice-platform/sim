@@ -29,6 +29,8 @@ const MODULES := {
 	&"weapon": &"GSSimWeaponSpread",
 	&"weapon_idle": &"GSSimWeaponIdleBatch",
 	&"weapon_lanes": &"GSSimWeaponLanes",
+	&"weapon_show": &"GSSimWeaponShow",
+	&"view_lights": &"GSSimViewLights",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
 	&"doors": &"GSSimDoorReach",

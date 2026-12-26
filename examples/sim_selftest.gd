@@ -99,7 +99,7 @@ func _run() -> void:
 		RankChecks.run(_check)
 	if GSSim.has(&"pose") and ClassDB.class_has_method(&"GSSimPoseBlend", &"record"):
 		PoseChecks.run(_check)
-	for checks: GDScript in [preload("res://examples/near_checks.gd"), preload("res://examples/crowd_step_checks.gd"), preload("res://examples/bot_spacing_checks.gd"), preload("res://examples/gather_checks.gd"), preload("res://examples/course_checks.gd"), preload("res://examples/zones_checks.gd"), preload("res://examples/traps_checks.gd"), preload("res://examples/deathrun_checks.gd"), preload("res://examples/hunger_checks.gd"), preload("res://examples/motor2d_checks.gd"), preload("res://examples/playlot_checks.gd"), preload("res://examples/buses_checks.gd"), preload("res://examples/movers_checks.gd"), preload("res://examples/figure_mind_checks.gd"), preload("res://examples/air_pose_checks.gd"), preload("res://examples/vehicle_checks.gd"), preload("res://examples/decks_checks.gd"), preload("res://examples/dict_checks.gd"), preload("res://examples/binding_checks.gd"), NetExactChecks]:
+	for checks: GDScript in [preload("res://examples/near_checks.gd"), preload("res://examples/crowd_step_checks.gd"), preload("res://examples/bot_spacing_checks.gd"), preload("res://examples/gather_checks.gd"), preload("res://examples/course_checks.gd"), preload("res://examples/zones_checks.gd"), preload("res://examples/traps_checks.gd"), preload("res://examples/deathrun_checks.gd"), preload("res://examples/hunger_checks.gd"), preload("res://examples/motor2d_checks.gd"), preload("res://examples/playlot_checks.gd"), preload("res://examples/buses_checks.gd"), preload("res://examples/movers_checks.gd"), preload("res://examples/figure_mind_checks.gd"), preload("res://examples/air_pose_checks.gd"), preload("res://examples/vehicle_checks.gd"), preload("res://examples/decks_checks.gd"), preload("res://examples/dict_checks.gd"), preload("res://examples/binding_checks.gd"), preload("res://examples/weapon_show_checks.gd"), NetExactChecks]:
 		await checks.call(&"run", _check)
 	if ClassDB.class_exists(&"GSSimRandom"):
 		_test_mix4()
@@ -114,6 +114,7 @@ func _run() -> void:
 	preload("res://examples/stat_graph_checks.gd").run(_check)
 	preload("res://examples/crowd_look_checks.gd").run(_check)
 	preload("res://examples/body_turns_checks.gd").run(_check, self)
+	await preload("res://examples/view_lights_checks.gd").run(self, _check)
 	preload("res://examples/weapon_pose_checks.gd").run(_check, self)
 	preload("res://examples/pack_pose_checks.gd").run(_check, self)
 	preload("res://examples/reload_seq_checks.gd").run(_check, self)

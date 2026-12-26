@@ -134,5 +134,7 @@ extends RefCounted
 #      (a ragdoll's or a broken body's fade). Additive.
 # 124: GSSimSpectate (which spectators a tick has work for), GSSimShotProof (whether the kept shot rows still name every hitbox set),
 #      GSSimHullRows (the hulls a lag-compensated mover stops at), GSSimNetUnsent (players the server stopped sending). Additive.
-const LEVEL := 124
+# 125: GSSimWeaponShow.quiet and forget (whether a weapon rig has anything new to tell its models). Additive.
+# 126: GSSimViewLights.sweep (which of the world's lights a view model's layer takes, now and as they are added). Additive.
+const LEVEL := 126
 const OLDEST := 1

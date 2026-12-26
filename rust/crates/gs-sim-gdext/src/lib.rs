@@ -604,6 +604,8 @@ mod vehicle_people;
 mod view_hand;
 #[cfg(feature = "world_hold")]
 mod view_hands;
+#[cfg(feature = "weapon")]
+mod view_lights;
 #[cfg(feature = "world_hold")]
 mod view_reload;
 #[cfg(feature = "interp")]
@@ -625,6 +627,8 @@ mod weapon_net;
 mod weapon_pose;
 #[cfg(feature = "weapon")]
 mod weapon_reach;
+#[cfg(feature = "weapon")]
+mod weapon_show;
 #[cfg(feature = "witches")]
 mod witches;
 #[cfg(feature = "world")]
