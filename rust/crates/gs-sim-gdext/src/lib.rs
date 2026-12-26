@@ -341,6 +341,7 @@ mod radar;
 mod room_rays;
 #[cfg(feature = "present")]
 mod stat_graph;
+mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
 // The same rules over the script's own objective objects.
@@ -587,6 +588,7 @@ mod toy_swings;
 mod trace_mirror;
 #[cfg(feature = "traps")]
 mod traps;
+mod tree_watch;
 #[cfg(feature = "unlag")]
 mod unlag;
 #[cfg(all(feature = "unlag", feature = "motor"))]

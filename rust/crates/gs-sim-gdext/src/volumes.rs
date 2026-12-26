@@ -2,8 +2,11 @@
 //! clear of all of them (`gs_sim_volumes`). A conservative prefilter: the caller skips its own
 //! per-player volume scripts only where this says clear, so the script stays the rule.
 
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_volumes::{Bounds, VolumeSet};
+
+use crate::roster_tick::{field, put};
 
 fn v3(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
@@ -13,6 +16,9 @@ fn v3(v: Vector3) -> [f32; 3] {
 #[class(base = RefCounted, init)]
 pub struct GSSimVolumes {
     set: VolumeSet,
+    #[init(val = ["_volumes_asked_tick", "_volumes_clear_tick", "_tick_start", "controller", "state", "position"]
+        .map(StringName::from))]
+    k: [StringName; 6],
 }
 
 impl GSSimVolumes {
@@ -24,6 +30,12 @@ impl GSSimVolumes {
     /// [`Self::near_bits`] from another class's native loop.
     pub(crate) fn bits(&self, point: Vector3, below: Vector3, above: Vector3) -> i64 {
         self.set.near_bits(v3(point), v3(below), v3(above))
+    }
+
+    /// Where `player`'s motor left it.
+    fn stands(&self, player: &Gd<Object>) -> Option<Vector3> {
+        let controller: Gd<Object> = field(player, &self.k[3])?;
+        field(&field::<Gd<Object>>(&controller, &self.k[4])?, &self.k[5])
     }
 }
 
@@ -101,5 +113,64 @@ impl GSSimVolumes {
         crate::calls::hit("GSSimVolumes.touched");
         let at: Vec<[f32; 3]> = feet.as_slice().iter().map(|v| v3(*v)).collect();
         PackedInt32Array::from(self.set.touched(&at, heights.as_slice()).as_slice())
+    }
+    /// FC's `FcVolumePrefilter.mark`: every player of [param ids] whose [param rows] entry is not -1 is asked about on
+    /// [param tick] and, with [param ready] (the set is its map's), marked clear when its tick start is, as [method clear_of].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn mark(
+        &self,
+        tick: i64,
+        ids: Variant,
+        players: AnyDictionary,
+        rows: PackedInt32Array,
+        ready: bool,
+        below: Vector3,
+        above: Vector3,
+    ) {
+        crate::calls::hit("GSSimVolumes.mark");
+        let one = |i: usize, id: &Variant| {
+            if rows.as_slice().get(i).is_none_or(|&row| row == -1) {
+                return;
+            }
+            let Some(mut player) = players.get(id).and_then(|p| p.try_to::<Gd<Object>>().ok())
+            else {
+                return;
+            };
+            put(&mut player, &self.k[0], tick);
+            let clear = ready
+                && (self.set.is_empty()
+                    || field(&player, &self.k[2])
+                        .is_some_and(|at: Vector3| self.is_clear(v3(at), below, above)));
+            if clear {
+                put(&mut player, &self.k[1], tick);
+            }
+        };
+        if let Ok(list) = ids.try_to::<PackedInt32Array>() {
+            for (i, id) in list.as_slice().iter().enumerate() {
+                one(i, &id.to_variant());
+            }
+        } else if let Ok(list) = ids.try_to::<PackedInt64Array>() {
+            for (i, id) in list.as_slice().iter().enumerate() {
+                one(i, &id.to_variant());
+            }
+        } else if let Ok(list) = ids.try_to::<AnyArray>() {
+            for (i, id) in list.iter_shared().enumerate() {
+                one(i, &id);
+            }
+        }
+    }
+
+    /// FC's `FcVolumePrefilter.mark_one` once the set is known to be [param player]'s map's: marked clear on [param tick]
+    /// when both its tick start and where its motor left it are.
+    #[func]
+    fn mark_one(&self, tick: i64, player: Gd<Object>, below: Vector3, above: Vector3) {
+        crate::calls::hit("GSSimVolumes.mark_one");
+        let clear = |at: Option<Vector3>| at.is_some_and(|at| self.is_clear(v3(at), below, above));
+        if self.set.is_empty() || (clear(field(&player, &self.k[2])) && clear(self.stands(&player)))
+        {
+            let mut player = player;
+            put(&mut player, &self.k[1], tick);
+        }
     }
 }

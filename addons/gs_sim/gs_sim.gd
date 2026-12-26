@@ -31,6 +31,8 @@ const MODULES := {
 	&"weapon_lanes": &"GSSimWeaponLanes",
 	&"weapon_show": &"GSSimWeaponShow",
 	&"view_lights": &"GSSimViewLights",
+	&"tree_watch": &"GSSimTreeWatch",
+	&"tag_declutter": &"GSSimTagDeclutter",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
 	&"doors": &"GSSimDoorReach",

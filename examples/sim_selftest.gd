@@ -115,11 +115,10 @@ func _run() -> void:
 	preload("res://examples/crowd_look_checks.gd").run(_check)
 	preload("res://examples/body_turns_checks.gd").run(_check, self)
 	await preload("res://examples/view_lights_checks.gd").run(self, _check)
-	preload("res://examples/weapon_pose_checks.gd").run(_check, self)
-	preload("res://examples/pack_pose_checks.gd").run(_check, self)
-	preload("res://examples/reload_seq_checks.gd").run(_check, self)
-	preload("res://examples/view_hands_checks.gd").run(_check, self)
-	preload("res://examples/gun_view_checks.gd").run(_check, self)
+	preload("res://examples/tree_watch_checks.gd").run(self, _check)
+	for checks: GDScript in [preload("res://examples/weapon_pose_checks.gd"), preload("res://examples/pack_pose_checks.gd"), preload("res://examples/reload_seq_checks.gd"),
+			preload("res://examples/view_hands_checks.gd"), preload("res://examples/gun_view_checks.gd")]:
+		checks.call(&"run", _check, self)
 	await preload("res://examples/room_rays_checks.gd").run(_check, self)
 	preload("res://examples/world_objectives_checks.gd").run(_check)
 	if GSSim.has(&"world_hold"):
