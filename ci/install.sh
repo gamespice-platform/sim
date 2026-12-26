@@ -42,6 +42,26 @@ host_platform() {
     esac
 }
 
+# The linker and flags a phone target needs, exported for cargo. Android: the NDK (ANDROID_NDK_HOME, as
+# GitHub's Ubuntu runners set it) at API 24, and 16 KB pages, which Android 15 devices may require.
+# iOS: an @rpath install name, so the exported app finds the library inside its own bundle.
+phone_env() {
+    local t="$1" u ndk bin
+    u="${t//-/_}"; u="${u^^}"
+    case $t in
+        *-linux-android)
+            ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}}"
+            [ -d "$ndk" ] || { echo "install.sh: $t needs the Android NDK (set ANDROID_NDK_HOME)" >&2; exit 1; }
+            bin="$(echo "$ndk"/toolchains/llvm/prebuilt/*/bin)"
+            export "CARGO_TARGET_${u}_LINKER=$bin/${t}24-clang"
+            export "CARGO_TARGET_${u}_RUSTFLAGS=-Clink-arg=-Wl,-z,max-page-size=16384"
+            export "CC_${t//-/_}=$bin/${t}24-clang" "AR_${t//-/_}=$bin/llvm-ar" ;;
+        *-apple-ios*)
+            export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-14.0}"
+            export "CARGO_TARGET_${u}_RUSTFLAGS=-Clink-arg=-Wl,-install_name,@rpath/lib$CRATE.dylib" ;;
+    esac
+}
+
 # The library's file stem: [lib] name if set, else the package name, dashes to underscores.
 # In a workspace (rust/Cargo.toml has [workspace]) it is read from the crate building the cdylib.
 crate_name() {
@@ -74,6 +94,7 @@ if [ "$INSTALL" = 1 ]; then
         for t in ${TARGET//,/ }; do
             flags=(--manifest-path rust/Cargo.toml --target "$t" --locked)
             [ "$PROFILE" = release ] && flags+=(--release)
+            phone_env "$t"
             cargo build "${flags[@]}"
         done
     fi

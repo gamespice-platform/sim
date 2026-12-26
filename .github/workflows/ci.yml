@@ -57,6 +57,15 @@ jobs:
                     - platform: macos-x86_64
                       target: x86_64-apple-darwin
                       runner: macos-15-intel
+                    - platform: android-arm64
+                      target: aarch64-linux-android
+                      runner: ubuntu-22.04
+                    - platform: android-x86_64
+                      target: x86_64-linux-android
+                      runner: ubuntu-22.04
+                    - platform: ios-arm64
+                      target: aarch64-apple-ios
+                      runner: macos-15-intel
         defaults:
             run:
                 shell: bash
@@ -83,9 +92,9 @@ jobs:
               run: |
                   cargo fmt --all --manifest-path rust/Cargo.toml --check
                   cargo clippy --manifest-path rust/Cargo.toml --target ${{ matrix.target }} --locked -- -D warnings
-            # Not on macos-arm64: an Intel runner cannot execute arm64 tests (macos-x86_64 runs them).
+            # Not on macos-arm64 or the phone targets: the runner cannot execute them (the other rows run the tests).
             - name: Unit tests (the library's own, no engine needed)
-              if: steps.crate.outputs.present == 'true' && matrix.platform != 'macos-arm64'
+              if: steps.crate.outputs.present == 'true' && matrix.platform != 'macos-arm64' && !startsWith(matrix.platform, 'android-') && !startsWith(matrix.platform, 'ios-')
               run: cargo test --manifest-path rust/Cargo.toml --target ${{ matrix.target }} --locked
             # The patched godot-cell (rust/vendor/godot-cell/README.gs-sim.md): its own tests, the wakeup test among them.
             - name: Vendored godot-cell tests
