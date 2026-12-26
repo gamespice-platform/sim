@@ -6,7 +6,7 @@ use crate::killview::AUX;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, vec3};
 use godot::builtin::AnyArray;
-use godot::classes::Node3D;
+use godot::classes::{Engine, Node3D};
 use godot::prelude::*;
 use gs_sim_motor::cols::{MODE, YAW};
 use std::collections::{HashMap, HashSet};
@@ -18,7 +18,8 @@ const VELOCITY: usize = 3;
 const CROUCHED_FROM: f64 = 0.001;
 /// Counters wrap here, as `fill_aux` wraps them.
 const WRAP: i64 = 4096;
-/// `GSFpsController.Drive.REMOTE`.
+/// `GSFpsController.Drive.LOCAL` and `REMOTE`.
+const LOCAL: i64 = 0;
 const REMOTE: i64 = 2;
 /// Checked objects kept before the set starts over.
 const CHECKED_MAX: usize = 4096;
@@ -29,7 +30,7 @@ names! {
     _position_two_back, health, alive, mirrored, mirror_weapon, mirror_fire_seq, mirror_fire_kind, arsenal, weapons,
     aim_held, spread_degrees,
     // Its controller.
-    state, motor, tunables, _previous_state, drive, tick_rate, _f, pitch, stand_height, crouch_height, radius,
+    state, motor, tunables, _previous_state, drive, tick_rate, _accumulator, render_clock, render_position, _f, pitch, stand_height, crouch_height, radius,
     // Its weapons.
     _slots, _current, _ammo, _pools, def, id, magazine, ammo_type, fire_seq, fire_kind,
     // `KillPov.Marks`.
@@ -49,6 +50,10 @@ pub struct GSSimKillcamRows {
     /// Objects whose script was found to be a known one.
     checked: HashSet<InstanceId>,
     hashes: HashMap<StringName, f32>,
+    /// What [method record] is reading of the player at hand: the reason counted when it leaves him.
+    #[init(val = "")]
+    at: &'static str,
+    refused: Vec<(&'static str, i64)>,
 }
 
 #[godot_api]
@@ -95,16 +100,35 @@ impl GSSimKillcamRows {
         }
         let mut left = PackedInt32Array::new();
         for (i, player) in players.iter_shared().enumerate() {
+            self.at = "no player";
             let player = player.try_to::<Gd<Object>>().ok();
             match player.and_then(|p| Some((p.get(&self.k.player_id), self.row(&p)?))) {
                 Some((id, row)) if i < ids.len() => {
                     ids.set(i, &id);
                     shot.set(&id, &row.to_variant());
                 }
-                _ => left.push(i as i32),
+                _ => {
+                    left.push(i as i32);
+                    match self.refused.iter_mut().find(|r| r.0 == self.at) {
+                        Some(reason) => reason.1 += 1,
+                        None => self.refused.push((self.at, 1)),
+                    }
+                }
             }
         }
         left
+    }
+
+    /// Players left to the script since this object was made, counted by what could not be read of them:
+    /// `{reason: count}`. A count that grows with every [method record] is a player recorded by the script each time.
+    #[func]
+    fn refusals(&self) -> VarDictionary {
+        crate::calls::hit("GSSimKillcamRows.refusals");
+        let mut said = VarDictionary::new();
+        for (reason, count) in &self.refused {
+            said.set(*reason, *count);
+        }
+        said
     }
 }
 
@@ -129,9 +153,11 @@ impl GSSimKillcamRows {
 
     /// `_player_state`.
     fn row(&mut self, p: &Gd<Object>) -> Option<VarArray> {
+        self.at = "player script";
         if !self.known(p, Some(0)) {
             return None;
         }
+        self.at = "controller, motor or tunables script";
         let controller = object(p, &self.k.controller)?;
         let motor = object(&controller, &self.k.motor)?;
         let tunables = object(&motor, &self.k.tunables)?;
@@ -141,6 +167,7 @@ impl GSSimKillcamRows {
         {
             return None;
         }
+        self.at = "state";
         let state = object(&controller, &self.k.state)?;
         let cols = field::<PackedFloat64Array>(&state, &self.k._f)?;
         let cols = cols.as_slice();
@@ -148,6 +175,7 @@ impl GSSimKillcamRows {
             return None;
         }
         let aux = self.aux(p, cols)?;
+        self.at = "tunables or view";
         let k = &self.k;
         let size = |name| field::<f64>(&tunables, name);
         let position = vec3(cols, 0);
@@ -167,10 +195,12 @@ impl GSSimKillcamRows {
             view.try_to::<Gd<Node3D>>().ok()?.get_global_position()
                 - Vector3::new(0.0, eye_h as f32, 0.0)
         } else if !p.get(&k.body_mesh).is_nil() && field::<bool>(p, &k.interpolate_body)? {
+            self.at = "drawn position";
             self.drawn(p, &controller, position)?
         } else {
             p.clone().try_cast::<Node3D>().ok()?.get_global_position()
         };
+        self.at = "health, or no place in ids";
         let alive = field::<bool>(&object(p, &k.health)?, &k.alive)?;
         let mut row = varray![feet, yaw, pitch, alive, eye_h];
         for v in aux {
@@ -179,17 +209,26 @@ impl GSSimKillcamRows {
         Some(row)
     }
 
-    /// `_render_position(drawn_alpha)`; a NaN alpha asks the controller's own clock, which is the script's.
+    /// `_render_position(drawn_alpha)`. A NaN alpha (every body but the local player's) is the controller's own
+    /// `render_position()`, whose script [method setup] was told; one with a [member render_clock] is asked.
     fn drawn(&self, p: &Gd<Object>, controller: &Gd<Object>, now: Vector3) -> Option<Vector3> {
         let k = &self.k;
-        let alpha = field::<f64>(p, &k.drawn_alpha)?;
-        if alpha.is_nan() {
-            return None;
-        }
-        if field::<i64>(controller, &k.drive)? == REMOTE
-            || field::<i64>(controller, &k.tick_rate)? <= 0
-        {
+        let mut alpha = field::<f64>(p, &k.drawn_alpha)?;
+        let drive = field::<i64>(controller, &k.drive)?;
+        let tick_rate = field::<i64>(controller, &k.tick_rate)?;
+        if drive == REMOTE || tick_rate <= 0 {
             return Some(now);
+        }
+        if alpha.is_nan() {
+            alpha = if drive == LOCAL {
+                field::<f64>(controller, &k._accumulator)? / (1.0 / tick_rate as f64)
+            } else if controller.get(&k.render_clock).is_nil() {
+                Engine::singleton().get_physics_interpolation_fraction()
+            } else {
+                let at = controller.clone().call(&k.render_position, &[]);
+                return at.try_to::<Vector3>().ok();
+            }
+            .clamp(0.0, 1.0);
         }
         let before = object(controller, &k._previous_state)?;
         let before = field::<PackedFloat64Array>(&before, &k._f)?;
@@ -207,6 +246,7 @@ impl GSSimKillcamRows {
 
     /// `KillPov.fill_aux`.
     fn aux(&mut self, p: &Gd<Object>, cols: &[f64]) -> Option<[f32; AUX]> {
+        self.at = "mirrored weapon";
         let mut aux = [0.0; AUX];
         let mirrored = field::<bool>(p, &self.k.mirrored)?;
         let mut held = if mirrored {
@@ -214,12 +254,15 @@ impl GSSimKillcamRows {
         } else {
             StringName::default()
         };
+        self.at = "arsenal script";
         let arsenal = object(p, &self.k.arsenal)?;
         if !self.known(&arsenal, Some(3)) {
             return None;
         }
         let k = &self.k;
+        self.at = "player's marks";
         aux[7] = (field::<i64>(&marks(p, k)?, &k.hits)? % WRAP) as f32;
+        self.at = "held weapon";
         let slots = field::<VarDictionary>(&arsenal, &k._slots)?;
         if let Some(slot) = slots.get(&arsenal.get(&k._current)).filter(|v| !v.is_nil()) {
             let slot = slot.try_to::<Gd<Object>>().ok()?;
@@ -239,6 +282,7 @@ impl GSSimKillcamRows {
             let spread = p.clone().call(&k.spread_degrees, &[]);
             aux[6] = spread.try_to::<f64>().ok()? as f32;
         }
+        self.at = "fire counters";
         aux[1] = f32::from(field::<bool>(p, &k.aim_held)?);
         let mut flags = 0.0;
         if mirrored {
@@ -250,6 +294,7 @@ impl GSSimKillcamRows {
                 let rig = weapons.try_to::<Gd<Object>>().ok()?;
                 aux[2] = (field::<i64>(&rig, &k.fire_seq)? % WRAP) as f32;
                 aux[3] = field::<i64>(&rig, &k.fire_kind)? as f64 as f32;
+                self.at = "weapon rig's marks";
                 let kick = field::<Vector3>(&marks(&rig, k)?, &k.kick)?;
                 (aux[8], aux[9]) = (kick.x, kick.y);
                 flags = if kick.z > 0.0 { 4.0 } else { 0.0 };

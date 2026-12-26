@@ -116,5 +116,7 @@ extends RefCounted
 # 109: GSSimCrowdLook (who lost health since the last look, and the figures a camera may fade).
 # 110: GSSimFigureTicks.follow and due_between (a far figure that moved has no frame between its clip steps).
 # 111: GSSimWorldSettled and GSSimWorldAwake.set_wall_probe: a held gun's wall probe without the script. Additive.
-const LEVEL := 111
+# 112: GSSimKillcamRows records bodies drawn by their controller's own clock, and refusals says why it leaves one;
+#      GSSimHullWorld.sides answers the pairs by side, with no pair callable. Additive.
+const LEVEL := 112
 const OLDEST := 1
