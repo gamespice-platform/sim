@@ -1,6 +1,7 @@
 //! `GSSimZzGait`: sprint and slide for Zombie Zone's stand-ins, one call after a drive has made their commands. It
 //! reads each stand-in's run from the bots' memory and adds the buttons to the command its controller holds.
 
+use crate::zz_survivor::{object, read};
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_survivors::{Gait, gait};
@@ -16,14 +17,6 @@ const MOVING: f32 = 0.3;
 pub struct GSSimZzGait {
     // Stand-in -> (its command, the buttons the bots gave it), so a command applied again starts clean.
     seen: HashMap<i64, (InstanceId, i64)>,
-}
-
-fn object(of: Variant) -> Option<Gd<Object>> {
-    of.try_to().ok()
-}
-
-fn read<T: FromGodot + Default>(of: &Gd<Object>, name: &str) -> T {
-    of.get(name).try_to().unwrap_or_default()
 }
 
 #[godot_api]

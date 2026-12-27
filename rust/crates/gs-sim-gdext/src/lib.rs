@@ -837,16 +837,36 @@ mod zombie_legs;
 mod zones;
 #[cfg(feature = "zombie")]
 mod zz_ballistics;
+#[cfg(feature = "survivors")]
+mod zz_bodies;
 #[cfg(feature = "zombie")]
 mod zz_bullet_wire;
+#[cfg(feature = "survivors")]
+mod zz_carry_watch;
 #[cfg(feature = "zombie")]
 mod zz_disasters;
 #[cfg(feature = "survivors")]
 mod zz_gait;
 #[cfg(feature = "zombie")]
 mod zz_hands;
+#[cfg(all(feature = "survivors", feature = "brain"))]
+mod zz_line;
+#[cfg(all(feature = "survivors", feature = "interp"))]
+mod zz_mirrors;
+#[cfg(feature = "survivors")]
+mod zz_modifiers;
+#[cfg(feature = "survivors")]
+mod zz_motor_turns;
 #[cfg(feature = "zombie")]
 mod zz_shot_hits;
+#[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]
+mod zz_sight;
+#[cfg(feature = "survivors")]
+mod zz_survivor;
+#[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
+mod zz_team;
+#[cfg(feature = "survivors")]
+mod zz_walkers;
 #[cfg(feature = "zombie")]
 mod zz_world_wire;
 

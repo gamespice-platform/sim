@@ -32,15 +32,15 @@ pub struct GSSimBotThreat {
 
 /// Where on a zombie `height` metres tall a look is tried: the chest, then the head.
 #[cfg(feature = "brain")]
-const LOOKS: [f64; 2] = [0.72, 0.9];
+pub(crate) const LOOKS: [f64; 2] = [0.72, 0.9];
 
 /// One smoke cloud: its centre and radius (`f64`, as script squares it).
 #[cfg(feature = "brain")]
-type Smoke = (Vector3, f64);
+pub(crate) type Smoke = (Vector3, f64);
 
 /// The blockers of a `GSNpcSenses` still live at its clock.
 #[cfg(feature = "brain")]
-fn smoke(senses: Option<Gd<Object>>) -> Vec<Smoke> {
+pub(crate) fn smoke(senses: Option<Gd<Object>>) -> Vec<Smoke> {
     let Some(senses) = senses else {
         return Vec::new();
     };
@@ -60,7 +60,7 @@ fn smoke(senses: Option<Gd<Object>>) -> Vec<Smoke> {
 
 /// `GSNpcSenses.sight_blocked` for one cloud, to the bit: `f32` vectors, `f64` scalars.
 #[cfg(feature = "brain")]
-fn smoked((centre, radius): Smoke, from: Vector3, to: Vector3) -> bool {
+pub(crate) fn smoked((centre, radius): Smoke, from: Vector3, to: Vector3) -> bool {
     let d = to - from;
     let len2 = f64::from(d.length_squared());
     let t = if len2 < 0.000001 {
@@ -150,25 +150,19 @@ impl GSSimBotThreat {
         senses: Option<Gd<Object>>,
     ) -> i64 {
         crate::calls::hit("GSSimBotThreat.pick");
-        self.order(&grid, feet, eye, radius, calm_radius);
-        if self.top.is_empty() {
+        let (ranked, _) = self.ranked(&grid, feet, eye, radius, calm_radius);
+        if ranked.is_empty() {
             return -1;
         }
         let clouds = smoke(senses);
         let conf = ray.bind().conf();
-        let g = &grid.bind().grid;
-        for &i in &self.top {
-            let Some(info) = self.table.get(g.id_of(i)) else {
-                continue;
-            };
-            let p = g.position_of(i);
-            let at = Vector3::new(p.x, p.y, p.z);
+        for (row, at, height) in ranked {
             for share in LOOKS {
-                let to = at + Vector3::new(0.0, (info.height * share) as f32, 0.0);
+                let to = at + Vector3::new(0.0, (height * share) as f32, 0.0);
                 if !clouds.iter().any(|&c| smoked(c, eye, to))
                     && conf.clear_to(&mut self.query, eye, to)
                 {
-                    return i64::from(i);
+                    return i64::from(row);
                 }
             }
         }
@@ -193,6 +187,30 @@ impl GSSimBotThreat {
 }
 
 impl GSSimBotThreat {
+    /// [method rank] as (crowd index, feet, height), and whether nobody is within `calm_radius`.
+    #[cfg(feature = "brain")]
+    pub(crate) fn ranked(
+        &mut self,
+        grid: &Gd<GSSimCrowdGrid>,
+        feet: Vector3,
+        eye: Vector3,
+        radius: f64,
+        calm_radius: f64,
+    ) -> (Vec<(i32, Vector3, f64)>, bool) {
+        self.order(grid, feet, eye, radius, calm_radius);
+        let g = &grid.bind().grid;
+        let ranked = self
+            .top
+            .iter()
+            .filter_map(|&i| {
+                let info = self.table.get(g.id_of(i))?;
+                let p = g.position_of(i);
+                Some((i, Vector3::new(p.x, p.y, p.z), info.height))
+            })
+            .collect();
+        (ranked, self.calm)
+    }
+
     /// The ranking behind [method rank] and [method pick], into `top` and `calm`.
     fn order(
         &mut self,
