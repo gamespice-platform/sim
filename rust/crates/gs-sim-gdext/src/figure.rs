@@ -445,7 +445,7 @@ impl GSSimLegs {
             let mut turn = turn.clone();
             // A foot stepping off its hold is the floor IK's, and a body off the floor (args[11] 1) draws its
             // legs as posed: a leg held back from either leaves its foot off the end of it.
-            turn.bind_mut().limit.free_legs = gs_sim_figure::legs_free(a[3] as i64, airborne);
+            turn.bind_mut().limit.free_legs = self.legs.drawn_free(a[3] as i64, airborne);
             turn.bind_mut().step(skeleton.clone(), rate, dt, a[10]);
             turned = turn.bind().turned();
         }
@@ -609,6 +609,20 @@ impl GSSimLegs {
     fn frees_air_stride(&self) -> bool {
         crate::calls::hit("GSSimLegs.frees_air_stride");
         true
+    }
+
+    /// The standing foot planter in place of the step off: a planted foot steps once the pose is
+    /// [param distance] m or [param angle] radians from it, one foot at a time, a step [param seconds]
+    /// long and [param lift] m high. A distance of 0 turns it off (the step off of both feet at once).
+    #[func]
+    fn set_stand(&mut self, distance: f64, angle: f64, seconds: f64, lift: f64) {
+        crate::calls::hit("GSSimLegs.set_stand");
+        self.legs.set_stand(gs_sim_figure::stand::StandTune {
+            distance,
+            angle,
+            seconds,
+            lift,
+        });
     }
 
     #[func]

@@ -180,3 +180,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 176 | `GSSimMapPlaces`: a map's volumes (`GSSimMotorBatch.set_places`' rows) on one player outside a batch, a client's own or one ticked alone; says a fall out of the map even inside a teleport. Additive. |
 | 177 | `GSSimNavRoute.avoid` and `route_for`: ground one side of the bodies keeps off, with every other side's paths as before. GSSimBotMind reads "short" in a route answer (it stands at the road's end instead of walking on to the goal) and tells it as event 1024. Additive. |
 | 178 | `GSSimNavBuild.adjacency` and `label`, `GSSimNavSearch.pieces`: a navigation graph's adjacency, strongly connected pieces with their reach table, and two-way pieces in one call each. Additive. |
+| 179 | `GSSimLegs.set_stand` (a standing figure's feet stay put, then step to the pose) and a knee that stays in front when the leg is nearly straight. Additive. |

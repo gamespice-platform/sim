@@ -37,6 +37,7 @@ pub mod mind;
 pub mod overlay;
 pub mod secondary;
 pub mod skin;
+pub mod stand;
 pub mod steps;
 pub mod ticks;
 pub mod worn;
@@ -204,6 +205,36 @@ pub(crate) fn basis_rotation(x: &Xform) -> Quat {
     rotation_quaternion(&x.rows)
 }
 
+/// How far ahead of the hip to ankle line a solved knee sits at least, as a share of the leg.
+const KNEE_AHEAD: f64 = 0.12;
+
+/// The pole for a leg's IK, taken from the drawn knee and pushed toward `ahead` (the figure's forward
+/// in skeleton space) while it is near that line or behind it: a straight leg names no knee plane, and
+/// its noise bent the knee backward. With `keep` off the pole is the drawn knee's, as the scripts take it.
+pub fn knee_pole(hip: Vec3, knee: Vec3, ankle: Vec3, ahead: Vec3, keep: bool) -> Vec3 {
+    let span = ((knee - hip).length() + (ankle - knee).length()) as f64;
+    let pole = knee - (hip + ankle).scale(0.5);
+    if !keep {
+        return if (pole.length_squared() as f64) < 1e-8 {
+            ahead
+        } else {
+            pole
+        };
+    }
+    let along = (ankle - hip).normalized();
+    let front = ahead - along.scale(ahead.dot(along) as f64);
+    if (front.length_squared() as f64) < 1e-8 {
+        return pole;
+    }
+    let front = front.normalized();
+    let short = KNEE_AHEAD * span - pole.dot(front) as f64;
+    if short > 0.0 {
+        pole + front.scale(short)
+    } else {
+        pole
+    }
+}
+
 /// `GSHumanoidIk.two_bone_to`: turns `upper` and `lower` so the point `end_local` (in `lower`'s
 /// frame) reaches `target` (skeleton space), the knee toward `pole_dir`. Returns where it reached.
 pub fn two_bone_to<P: Pose>(
@@ -288,6 +319,9 @@ pub struct Legs {
     off_from: [Vec3; 2],
     stepped: [bool; 2],
     armed: bool,
+    stand: stand::StandTune,
+    feet: [stand::StandFoot; 2],
+    unwind: [f64; 2],
 }
 
 impl Default for Legs {
@@ -305,6 +339,9 @@ impl Default for Legs {
             off_from: [Vec3::default(); 2],
             stepped: [false; 2],
             armed: false,
+            stand: Default::default(),
+            feet: Default::default(),
+            unwind: [0.0; 2],
         }
     }
 }
@@ -420,11 +457,9 @@ impl Legs {
                 let q = p.rot(bone);
                 self.save_once(bone, q);
             }
-            let mut pole =
-                knee.origin - (chain_pose(p, &leg.chain_upper).origin + ankle).scale(0.5);
-            if (pole.length_squared() as f64) < 1e-8 {
-                pole = to_skel.basis_xform(FORWARD);
-            }
+            let hip = chain_pose(p, &leg.chain_upper).origin;
+            let ahead = to_skel.basis_xform(FORWARD);
+            let pole = knee_pole(hip, knee.origin, ankle, ahead, self.stands());
             let target = to_skel.xform(at + UP.scale(lift));
             two_bone_to(p, leg.upper, leg.lower, leg.end_local, target, pole, 1.0);
         }
@@ -450,6 +485,8 @@ impl Legs {
         self.off = [-1.0; 2];
         self.stepped = [false; 2];
         self.armed = true;
+        self.leave_stand(release);
+        self.unwind_stand(p, to_world, dt);
         let to_skel = to_world.affine_inverse();
         let n = self.floor_legs.len();
         let mut knees = [Xform::IDENTITY; 2];
@@ -514,7 +551,8 @@ impl Legs {
             if (shift.length_squared() as f64) < 1e-10 {
                 continue;
             }
-            self.pin(p, &leg, &knee, ankle_s, to_world, &to_skel, shift);
+            let ahead = to_figure.affine_inverse().basis_xform(FORWARD);
+            self.pin(p, &leg, &knee, ankle_s, to_world, &to_skel, shift, ahead);
         }
     }
 
@@ -528,6 +566,7 @@ impl Legs {
         to_world: &Xform,
         to_skel: &Xform,
         shift: Vec3,
+        ahead: Vec3,
     ) {
         for bone in [leg.upper, leg.lower] {
             let q = p.rot(bone);
@@ -535,10 +574,7 @@ impl Legs {
         }
         let ankle = to_world.xform(ankle_s);
         let hip_s = chain_pose(p, &leg.chain_upper).origin;
-        let mut pole = knee.origin - (hip_s + ankle_s).scale(0.5);
-        if (pole.length_squared() as f64) < 1e-8 {
-            pole = to_skel.basis_xform(FORWARD);
-        }
+        let pole = knee_pole(hip_s, knee.origin, ankle_s, ahead, self.stands());
         let knee_w = to_world.xform(knee.origin);
         let hip_w = to_world.xform(hip_s);
         let span = knee_w.distance_to(hip_w) as f64 + knee_w.distance_to(ankle) as f64;
@@ -556,7 +592,13 @@ impl Legs {
 
     /// Whether any foot is held or still stepping off its hold.
     pub fn holding(&self) -> bool {
-        self.armed
+        self.armed || self.stands()
+    }
+
+    /// [`legs_free`], less a standing planter's frames with both feet on the pose: those turn no faster
+    /// than the limit, as any other.
+    pub fn drawn_free(&self, plan: i64, airborne: bool) -> bool {
+        airborne || (legs_free(plan, false) && (!self.stands() || self.standing_off()))
     }
 
     /// Makes [`Legs::step_off`] follow through without a stride before it.
@@ -580,6 +622,10 @@ impl Legs {
         dt: f64,
     ) {
         if dt <= 0.0 || floor_y.len() < LEGS {
+            return;
+        }
+        if self.stands() {
+            self.stand_step(p, to_world, to_figure, floor_y, height, dt);
             return;
         }
         let to_skel = to_world.affine_inverse();
@@ -621,7 +667,8 @@ impl Legs {
                 (lift * (std::f64::consts::PI * t).sin()) as f32,
                 ((from.z as f64 - ankle.z as f64) * (1.0 - along)) as f32,
             );
-            self.pin(p, &leg, &knee, ankle_s, to_world, &to_skel, shift);
+            let ahead = to_figure.affine_inverse().basis_xform(FORWARD);
+            self.pin(p, &leg, &knee, ankle_s, to_world, &to_skel, shift, ahead);
         }
         if !pending {
             self.armed = false;
@@ -646,6 +693,8 @@ impl Legs {
         self.was = [inf; 2];
         self.off = [-1.0; 2];
         self.armed = false;
+        self.feet = Default::default();
+        self.unwind = [0.0; 2];
     }
 }
 
@@ -1026,6 +1075,57 @@ mod tests {
         assert!(close(reached, target), "{reached:?}");
         let again = global_pose(&p, 2).xform(Vec3::new(0.0, -0.45, 0.0));
         assert!(close(again, target));
+    }
+
+    #[test]
+    fn knee_pole_keeps_a_straight_or_backward_knee_in_front() {
+        let hip = Vec3::new(0.0, 1.0, 0.0);
+        let ankle = Vec3::new(0.0, 0.0, 0.0);
+        for knee_z in [0.0, -0.009, 0.1] {
+            let pole = knee_pole(hip, Vec3::new(0.0, 0.5, knee_z), ankle, FORWARD, true);
+            assert!(pole.z as f64 <= -KNEE_AHEAD * 0.99, "{pole:?}");
+        }
+        // A knee already well in front is left as it is.
+        let pole = knee_pole(hip, Vec3::new(0.05, 0.5, -0.3), ankle, FORWARD, true);
+        assert!(close(pole, Vec3::new(0.05, 0.0, -0.3)), "{pole:?}");
+    }
+
+    /// Runs one standing frame with the pose moved `x` metres aside; returns the drawn ankle.
+    fn stand_frame(p: &mut Bones, legs: &mut Legs, x: f32) -> Vec3 {
+        legs.restore(p);
+        p.pos[0].x = x;
+        let id = Xform::IDENTITY;
+        legs.step_off(p, &id, &id, &[0.1, 0.1], 0.05, 0.0, 0.0, 1.0 / 60.0);
+        global_pose(p, 2).xform(Vec3::new(0.0, -0.45, 0.0))
+    }
+
+    #[test]
+    fn a_standing_foot_stays_put_then_steps_to_the_pose() {
+        let mut p = leg();
+        let mut legs = Legs {
+            floor_legs: vec![floor_leg()],
+            ..Legs::default()
+        };
+        legs.set_stand(stand::StandTune {
+            distance: 0.08,
+            angle: 0.6,
+            seconds: 0.2,
+            lift: 0.09,
+        });
+        let start = stand_frame(&mut p, &mut legs, 0.0);
+        // Under the step distance: the foot holds its world point.
+        let held = stand_frame(&mut p, &mut legs, 0.05);
+        assert!((held.x - start.x).abs() < 1e-3, "{held:?} {start:?}");
+        // Past it: the foot lifts and comes down on the pose.
+        let mut high = start.y;
+        let mut end = start;
+        for _ in 0..30 {
+            end = stand_frame(&mut p, &mut legs, 0.15);
+            high = high.max(end.y);
+        }
+        assert!(high > start.y + 0.02, "{high} {start:?}");
+        assert!((end.x - (start.x + 0.15)).abs() < 1e-3, "{end:?}");
+        assert!(!legs.standing_off());
     }
 
     #[test]
