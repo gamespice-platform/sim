@@ -462,6 +462,8 @@ mod shot_player;
 mod snow_live;
 #[cfg(feature = "present")]
 mod stat_graph;
+#[cfg(any(feature = "playlot", feature = "airdrift"))]
+mod stock;
 #[cfg(feature = "crowd")]
 mod stomp_pairs;
 mod tag_declutter;
@@ -537,6 +539,8 @@ mod player_hands;
     feature = "volumes"
 ))]
 mod player_leave;
+#[cfg(any(feature = "playlot", feature = "airdrift"))]
+mod player_present;
 #[cfg(all(
     feature = "motor",
     feature = "players",

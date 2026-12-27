@@ -1,5 +1,6 @@
 //! game-playlot's tick code ported on rust-all.
 
+mod faces;
 mod flight;
 mod tick;
 
