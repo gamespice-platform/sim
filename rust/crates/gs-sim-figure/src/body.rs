@@ -8,7 +8,8 @@ use crate::{
     quat_xform, times, two_bone_to,
 };
 use gs_sim_math::{
-    Quat, Vec3, Xform, clampf, determinant, lerp_f32, quat_mul, quat_normalized, quat_slerp,
+    Quat, Vec3, Xform, basis_from_quat, clampf, determinant, lerp_f32, quat_mul, quat_normalized,
+    quat_slerp,
 };
 
 /// `GSHumanoidLegs.WALL_LIFT`: how far a raised foot stands off the wall per metre it is raised.
@@ -59,8 +60,64 @@ pub fn two_bone_under<P: Pose>(
     pole_dir: Vec3,
     weight: f64,
 ) {
-    let upper = upper_global_parent.mul(&p.pose(bones[0]));
-    let lower = if p.parent(bones[1]) == bones[0] {
+    two_bone_from(
+        p,
+        bones,
+        upper_global_parent,
+        None,
+        target,
+        pole_dir,
+        weight,
+    );
+}
+
+/// The local pose of `bone` with its rotation replaced by `rot`, its scale and origin kept.
+fn posed_at<P: Pose>(p: &P, bone: i32, rot: Quat) -> Xform {
+    let now = p.pose(bone);
+    let delta = Xform {
+        rows: basis_from_quat(quat_normalized(quat_mul(rot, quat_inverse(p.rot(bone))))),
+        origin: Vec3::default(),
+    };
+    Xform {
+        rows: delta.mul(&now).rows,
+        origin: now.origin,
+    }
+}
+
+/// The `base` of [`two_bone_from`] from the skeleton-space poses of the shoulder and both arm bones
+/// at the reference pose: each bone's local rotation against its parent's.
+pub fn held_turns(shoulder: &Xform, upper: &Xform, lower: &Xform) -> [Quat; 2] {
+    let turn = |under: &Xform, x: &Xform| {
+        quat_normalized(quat_mul(
+            quat_inverse(basis_rotation(under)),
+            basis_rotation(x),
+        ))
+    };
+    [turn(shoulder, upper), turn(upper, lower)]
+}
+
+/// [`two_bone_under`] solved from `base`, the two bones' local rotations in a fixed reference pose
+/// (the held-gun pose), instead of from whatever the clip under it left. The shortest arc onto the
+/// target keeps the roll it starts from, so from the current pose a walk and a jump clip solved the
+/// same hand target with the upper arm rolled 125 degrees apart. `None` solves from the current
+/// pose, and so does a lower bone that does not hang off the upper one.
+pub fn two_bone_from<P: Pose>(
+    p: &mut P,
+    bones: [i32; 3],
+    upper_global_parent: &Xform,
+    base: Option<&[Quat; 2]>,
+    target: Vec3,
+    pole_dir: Vec3,
+    weight: f64,
+) {
+    let base = base.filter(|_| p.parent(bones[1]) == bones[0]);
+    let upper = match base {
+        Some(q) => upper_global_parent.mul(&posed_at(p, bones[0], q[0])),
+        None => upper_global_parent.mul(&p.pose(bones[0])),
+    };
+    let lower = if let Some(q) = base {
+        upper.mul(&posed_at(p, bones[1], q[1]))
+    } else if p.parent(bones[1]) == bones[0] {
         upper.mul(&p.pose(bones[1]))
     } else {
         global_pose(p, bones[1])

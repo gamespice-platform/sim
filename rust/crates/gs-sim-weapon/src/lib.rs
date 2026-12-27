@@ -18,6 +18,7 @@ pub mod feed;
 pub mod fire;
 pub mod flights;
 pub mod hands;
+pub mod homing;
 pub mod lanes;
 pub mod loans;
 pub mod reach;

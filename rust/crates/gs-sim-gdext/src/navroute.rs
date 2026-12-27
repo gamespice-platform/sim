@@ -6,7 +6,10 @@ use std::cell::RefCell;
 
 use godot::prelude::*;
 use gs_sim_math::Vec3;
-use gs_sim_navroute::{Cells, RouteMesh, Scratch, Way};
+use gs_sim_navroute::{Cells, Hold, RouteMesh, Scratch, Sides, Way};
+
+/// The side that keeps off nothing.
+const NOBODY: i32 = i32::MIN;
 
 thread_local! {
     static SCRATCH: RefCell<Scratch> = RefCell::default();
@@ -15,7 +18,7 @@ thread_local! {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNavRoute {
-    mesh: Option<RouteMesh>,
+    mesh: Option<Sides>,
 }
 
 #[inline]
@@ -32,9 +35,18 @@ fn packed(points: &[Vec3]) -> PackedVector3Array {
 }
 
 impl GSSimNavRoute {
-    fn way(&self, from: Vector3, to: Vector3) -> Option<Way> {
+    fn way(&self, side: i32, from: Vector3, to: Vector3) -> Option<Way> {
         let mesh = self.mesh.as_ref()?;
-        SCRATCH.with_borrow_mut(|scratch| mesh.way(v3(from), v3(to), scratch))
+        SCRATCH.with_borrow_mut(|scratch| mesh.way(side, v3(from), v3(to), scratch))
+    }
+
+    fn answer(way: Option<Way>) -> VarDictionary {
+        let mut answer = VarDictionary::new();
+        if let Some(way) = way {
+            answer.set("points", &packed(&way.points));
+            answer.set("rides", &PackedInt32Array::from(way.rides));
+        }
+        answer
     }
 }
 
@@ -59,7 +71,9 @@ impl GSSimNavRoute {
             merge: merge_scale as f32,
         };
         let points = all(&vertices);
-        self.mesh = RouteMesh::new(&points, polys.as_slice(), offsets.as_slice(), cells).ok();
+        self.mesh = RouteMesh::new(&points, polys.as_slice(), offsets.as_slice(), cells)
+            .ok()
+            .map(Sides::new);
         self.mesh.is_some()
     }
 
@@ -82,17 +96,41 @@ impl GSSimNavRoute {
     #[func]
     fn path(&self, from: Vector3, to: Vector3) -> PackedVector3Array {
         crate::calls::hit("GSSimNavRoute.path");
-        packed(&self.way(from, to).unwrap_or_default().points)
+        packed(&self.way(NOBODY, from, to).unwrap_or_default().points)
     }
 
     /// `{"points", "rides"}` as `GSBotNav.route` answers; empty when it cannot, and the script asks the server.
     #[func]
     fn route(&self, from: Vector3, to: Vector3) -> VarDictionary {
         crate::calls::hit("GSSimNavRoute.route");
-        let mut answer = VarDictionary::new();
-        if let Some(way) = self.way(from, to) {
-            answer.set("points", &packed(&way.points));
-            answer.set("rides", &PackedInt32Array::from(way.rides));
+        Self::answer(self.way(NOBODY, from, to))
+    }
+
+    /// Replaces the ground [param side] keeps off: the boxes from `lows[i]` to `highs[i]` that a body's feet must stay
+    /// out of (none: it goes everywhere again). How many polygons it is kept off, -1 on input that is not taken. Like
+    /// [method links] it must not run beside a query; the links hold for every side, whichever call comes first.
+    #[func]
+    fn avoid(&mut self, side: i32, lows: PackedVector3Array, highs: PackedVector3Array) -> i64 {
+        crate::calls::hit("GSSimNavRoute.avoid");
+        let Some(mesh) = self.mesh.as_mut().filter(|_| lows.len() == highs.len()) else {
+            return -1;
+        };
+        let holds: Vec<Hold> = all(&lows).into_iter().zip(all(&highs)).collect();
+        mesh.avoid(side, &holds).map_or(-1, |held| held as i64)
+    }
+
+    /// [method route] for a body of [param side], around the ground it keeps off; one that stands there is led out.
+    /// Without a way it ends as near [param to] as that side may go, with `"short": true`. A side that keeps off
+    /// nothing gets [method route]'s answer.
+    #[func]
+    fn route_for(&self, from: Vector3, to: Vector3, side: i32) -> VarDictionary {
+        crate::calls::hit("GSSimNavRoute.route_for");
+        let kept = self.mesh.as_ref().is_some_and(|mesh| mesh.avoids(side));
+        let way = self.way(side, from, to);
+        let short = kept && way.as_ref().is_some_and(|way| way.short);
+        let mut answer = Self::answer(way);
+        if short {
+            answer.set("short", true);
         }
         answer
     }

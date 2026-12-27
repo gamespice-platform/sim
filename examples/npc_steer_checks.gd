@@ -8,7 +8,19 @@ const STEPS := 40
 const BODIES := 12
 
 
+## What GSSimNpcTurns reads of a GSNpcInstance.
+class Npc extends RefCounted:
+	var alive := true
+	var node: Node = null
+	var def: RefCounted = null
+	var sense_quiet := false
+	var target_id := &""
+
+
 static func run(check: Callable, host: Node) -> void:
+	if GSSim.has(&"npc_turns"):
+		_turns(check, host)
+
 	if not GSSim.has(&"npc_steer"):
 		return
 
@@ -220,3 +232,26 @@ static func _steer(body: Node3D, to: Vector3, speed: float, delta: float) -> voi
 
 	if origin.is_finite() and not target.is_equal_approx(origin):
 		body.look_at(target, Vector3.UP)
+
+
+static func _turns(check: Callable, host: Node) -> void:
+	print("npc_turns")
+	var turns: Object = ClassDB.instantiate(&"GSSimNpcTurns")
+	var npcs := {}
+
+	for i in 6:
+		var npc := Npc.new()
+		npc.node = host
+		npc.def = RefCounted.new()
+		npcs[i] = npc
+
+	npcs[1].alive = false
+	npcs[2].node = null
+	npcs[4].sense_quiet = true
+	npcs[5].def = null
+	# The living are 0, 3, 4 and 5, at places 1 to 4.
+	check.call(turns.due(npcs, 1, 2, 4) == [npcs[0], npcs[4]], "npc_turns names the living whose place is due")
+	check.call(turns.due(npcs, 3, 2, 4) == [npcs[0]], "npc_turns lets a quiet one wait the longer period")
+	npcs[4].target_id = &"prey"
+	check.call(turns.due(npcs, 3, 2, 4) == [npcs[0], npcs[4]], "npc_turns looks at the usual pace with a target")
+	check.call(turns.due(npcs, 0, 2, 4) == [npcs[3]], "npc_turns passes over one without a definition")

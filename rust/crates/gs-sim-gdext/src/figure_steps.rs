@@ -38,8 +38,8 @@ pub(crate) struct Figure {
 /// What a figure decides with, handed over once ([method GSSimFigureSteps.bind_mind]): its mind, its carry's clocks and the
 /// motion Dictionary its game fills, the same one the script holds.
 pub(crate) struct Mind {
-    mind: Gd<GSSimFigureMind>,
-    carry: Option<Gd<GSSimCarryState>>,
+    pub(crate) mind: Gd<GSSimFigureMind>,
+    pub(crate) carry: Option<Gd<GSSimCarryState>>,
     pub(crate) motion: AnyDictionary,
 }
 
@@ -371,7 +371,7 @@ impl GSSimFigureSteps {
 
     /// The figure in [param slot] looked for the floor under [param at].
     #[func]
-    fn settle(&mut self, slot: i32, at: Vector3) {
+    pub(crate) fn settle(&mut self, slot: i32, at: Vector3) {
         crate::calls::hit("GSSimFigureSteps.settle");
         if let Some(figure) = self.figure(slot) {
             figure.row.lift_at = v3(at);

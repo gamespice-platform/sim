@@ -39,8 +39,19 @@ names! {
     // A player.
     controller, motor, tunables, state, position, health, alive, is_alive, revision, radius, stand_height, height,
     crouch_height, crouch_fraction, team,
+    // A side.
+    id, spawn_tag,
     // A weapon turn's outcome.
     shots, spawns, invulnerable, invulnerable_until_tick, protected_view, erase,
+}
+
+/// The team number a map's filters speak (Source's 2 red, 3 blue) for a side's spawn tag, 0 for any other.
+fn map_side(tag: &str) -> i64 {
+    match tag {
+        "red" => 2,
+        "blue" => 3,
+        _ => 0,
+    }
 }
 
 #[derive(GodotClass)]
@@ -54,6 +65,8 @@ pub struct GSSimRosterReads {
     answered: Vec<Gd<Object>>,
     ids: Vec<i32>,
     at: Vec<Vector3>,
+    /// `map_bodies`: each player's Dictionary, the same one every tick.
+    map_body: HashMap<i64, VarDictionary>,
 }
 
 #[godot_api]
@@ -374,6 +387,71 @@ impl GSSimRosterReads {
             living.push(&body.to_variant());
         }
         living.to_variant()
+    }
+
+    /// The map world's list of bodies: the living of [param ids] with a body, in that order, each a Dictionary
+    /// with "id", "body" (the id too), "position", "height", "radius" and "team": 2 or 3 when its side in
+    /// [param teams] spawns on "red" or "blue", else no such key. Its side is [param records]' "team" (a
+    /// scoreboard's, by the id as text; none is side 0). A player's Dictionary is the same one every call.
+    #[func]
+    fn map_bodies(
+        &mut self,
+        ids: AnyArray,
+        players: AnyDictionary,
+        records: AnyDictionary,
+        teams: AnyArray,
+    ) -> VarArray {
+        crate::calls::hit("GSSimRosterReads.map_bodies");
+        let sides: Vec<(i64, i64)> = teams
+            .iter_shared()
+            .filter_map(object)
+            .filter_map(|side| {
+                let tag = field::<StringName>(&side, &self.k.spawn_tag)?;
+                let source = map_side(&tag.to_string());
+                Some((field::<i64>(&side, &self.k.id)?, source))
+            })
+            .filter(|&(id, source)| id != 0 && source != 0)
+            .collect();
+        let mut living = VarArray::new();
+        for id in ids.iter_shared() {
+            let Some(mut player) = players.get(&id).and_then(object) else {
+                continue;
+            };
+            let Some((feet, radius, height)) = stance(&self.k, &player) else {
+                continue;
+            };
+            if !self.lives(&mut player) {
+                continue;
+            }
+            let Ok(number) = id.try_to::<i64>() else {
+                continue;
+            };
+            let k = &self.k;
+            let body = self.map_body.entry(number).or_insert_with(|| {
+                let mut fresh = VarDictionary::new();
+                fresh.set("id", number);
+                fresh.set("body", number);
+                fresh
+            });
+            body.set(&k.position, feet);
+            body.set(&k.height, height);
+            body.set(&k.radius, radius);
+            let side = if sides.is_empty() {
+                0
+            } else {
+                records
+                    .get(&id.stringify())
+                    .and_then(object)
+                    .and_then(|r| field::<i64>(&r, &k.team))
+                    .unwrap_or(0)
+            };
+            match sides.iter().find(|(known, _)| *known == side) {
+                Some(&(_, source)) => body.set(TEAM, source),
+                None => drop(body.remove(TEAM)),
+            }
+            living.push(&body.to_variant());
+        }
+        living
     }
 
     /// The living players of [param ids] no further than [param reach] from [param at], in that order.

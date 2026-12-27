@@ -297,7 +297,7 @@ impl GSSimLegs {
 
     /// `GSHumanoidLegs.on_floor`.
     #[func]
-    fn on_floor(
+    pub(crate) fn on_floor(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         to_figure: Transform3D,
@@ -445,7 +445,7 @@ impl GSSimLegs {
             let mut turn = turn.clone();
             // A foot stepping off its hold is the floor IK's, and a body off the floor (args[11] 1) draws its
             // legs as posed: a leg held back from either leaves its foot off the end of it.
-            turn.bind_mut().limit.free_legs = gs_sim_figure::legs_free(a[3] as i64, airborne);
+            turn.bind_mut().limit.free_legs = self.legs.drawn_free(a[3] as i64, airborne);
             turn.bind_mut().step(skeleton.clone(), rate, dt, a[10]);
             turned = turn.bind().turned();
         }
@@ -465,7 +465,7 @@ impl GSSimLegs {
 
     /// `GSHumanoidLegs.feet_on_legs`. A library with it also reads [method lower]'s [code]args[12][/code].
     #[func]
-    fn feet_on_legs(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
+    pub(crate) fn feet_on_legs(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
         crate::calls::hit("GSSimLegs.feet_on_legs");
         let Some(mut skeleton) = skeleton else { return };
         self.legs_for(&skeleton);
@@ -609,6 +609,20 @@ impl GSSimLegs {
     fn frees_air_stride(&self) -> bool {
         crate::calls::hit("GSSimLegs.frees_air_stride");
         true
+    }
+
+    /// The standing foot planter in place of the step off: a planted foot steps once the pose is
+    /// [param distance] m or [param angle] radians from it, one foot at a time, a step [param seconds]
+    /// long and [param lift] m high. A distance of 0 turns it off (the step off of both feet at once).
+    #[func]
+    fn set_stand(&mut self, distance: f64, angle: f64, seconds: f64, lift: f64) {
+        crate::calls::hit("GSSimLegs.set_stand");
+        self.legs.set_stand(gs_sim_figure::stand::StandTune {
+            distance,
+            angle,
+            seconds,
+            lift,
+        });
     }
 
     #[func]
@@ -769,9 +783,46 @@ pub struct GSSimFigurePose {
     carry_body: Option<CarryBody>,
     carry_style: Option<CarryStyle>,
     carry_state: Option<Gd<GSSimCarryState>>,
+    /// The ease out of a clip cut the next [`GSSimFigurePose::upper`] writes over its aim.
+    pub(crate) pending: Option<Blend>,
+    /// The reference rotations each arm solves from, by upper-arm bone ([method arm_base]).
+    arm_bases: Vec<(i32, [Quat; 2])>,
+}
+
+/// One step of `GSHumanoidBlend`: the pose left behind, and how far the drawn one is from it.
+pub(crate) struct Blend {
+    pub(crate) rots: Vec<(i32, Quat)>,
+    pub(crate) spots: Vec<(i32, Vec3)>,
+    pub(crate) weight: f32,
+}
+
+impl Blend {
+    fn write(&self, s: &mut Skel) {
+        for &(bone, from) in &self.rots {
+            let now = s.rot(bone);
+            s.set_rot(bone, gs_sim_math::quat_slerp(from, now, self.weight));
+        }
+        for &(bone, from) in &self.spots {
+            let now = s.pose(bone).origin;
+            let lerp = |a, b| gs_sim_math::lerp_f32(a, b, self.weight);
+            let at = Vec3 {
+                x: lerp(from.x, now.x),
+                y: lerp(from.y, now.y),
+                z: lerp(from.z, now.z),
+            };
+            s.set_pos(bone, at);
+        }
+    }
 }
 
 impl GSSimFigurePose {
+    fn arm_base_of(&self, upper: i32) -> Option<[Quat; 2]> {
+        self.arm_bases
+            .iter()
+            .find(|(bone, _)| *bone == upper)
+            .map(|(_, q)| *q)
+    }
+
     /// The script's full frame, or its short one ([`CarryDraw`]) with the carry state's eases.
     fn carry_frame(&self, v: &[f64]) -> Option<CarryFrame> {
         match CarryDraw::from_slice(v) {
@@ -829,6 +880,7 @@ impl GSSimFigurePose {
         crate::calls::hit("GSSimFigurePose.support");
         let Some(mut skeleton) = skeleton else { return };
         let &[a, b, c] = bones.as_slice() else { return };
+        let base = self.arm_base_of(a);
         self.parents_for(&skeleton);
         let mut s = Skel::new(
             &mut skeleton,
@@ -837,7 +889,15 @@ impl GSSimFigurePose {
             &mut self.rots,
         );
         let under = gs_sim_figure::chain_pose(&s, chain.as_slice());
-        gs_sim_figure::two_bone_under(&mut s, [a, b, c], &under, v3(target), v3(pole), weight);
+        gs_sim_figure::two_bone_from(
+            &mut s,
+            [a, b, c],
+            &under,
+            base.as_ref(),
+            v3(target),
+            v3(pole),
+            weight,
+        );
     }
 
     /// Both hands on a mounted gun, the waist leaning at most [param lean] radians to reach:
@@ -905,12 +965,31 @@ impl GSSimFigurePose {
             hand_frame: xf(&hand_frame),
             hand_frame_inv: xf(&hand_frame_inv),
             chest_ref: xf(&chest_ref),
+            arm_base: None,
             hand_rest: [hand_rest.x, hand_rest.y, hand_rest.z, hand_rest.w],
             fingers: fingers.to_vec(),
             finger_rest: quats(&finger_rest),
             grip_bones: grip_bones.to_vec(),
             grip_pose: quats(&grip_pose),
         });
+    }
+
+    /// The pose an arm is solved from, by its upper-arm bone [param bone]: the skeleton-space poses
+    /// of the shoulder, upper and lower arm at the held-gun idle. [method carry], [method support]
+    /// and [method upper] then start the solve from these rather than from the clip's pose, so the
+    /// arm's roll holds through a clip change. Given once a body.
+    #[func]
+    fn arm_base(
+        &mut self,
+        bone: i32,
+        shoulder: Transform3D,
+        upper: Transform3D,
+        lower: Transform3D,
+    ) {
+        crate::calls::hit("GSSimFigurePose.arm_base");
+        let turns = gs_sim_figure::held_turns(&xf(&shoulder), &xf(&upper), &xf(&lower));
+        self.arm_bases.retain(|(b, _)| *b != bone);
+        self.arm_bases.push((bone, turns));
     }
 
     /// A `GSHumanoidCarry` as the carry reads it: the five grips and baked turns (ready, sprint,
@@ -962,7 +1041,7 @@ impl GSSimFigurePose {
     /// hand) and returns the support grip, `Vector3.INF` for none. `frame` is the
     /// [`CarryFrame`] layout; `keyed` whether the clip keys each finger root.
     #[func]
-    fn carry(
+    pub(crate) fn carry(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         bones: PackedInt32Array,
@@ -972,6 +1051,10 @@ impl GSSimFigurePose {
     ) -> Vector3 {
         crate::calls::hit("GSSimFigurePose.carry");
         let none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        let base = bones.as_slice().first().and_then(|&a| self.arm_base_of(a));
+        if let Some(body) = self.carry_body.as_mut() {
+            body.arm_base = base;
+        }
         let (Some(mut skeleton), Some(body), Some(style)) = (
             skeleton,
             self.carry_body.as_ref(),
@@ -1058,8 +1141,20 @@ impl GSSimFigurePose {
             bones.map(|b| (l, b))
         });
         let frame = self.carry_frame(carry_frame.as_slice());
+        let base = support_bones
+            .as_slice()
+            .first()
+            .and_then(|&a| self.arm_base_of(a));
+        let gun_base = carry_bones
+            .as_slice()
+            .first()
+            .and_then(|&a| self.arm_base_of(a));
+        if let Some(body) = self.carry_body.as_mut() {
+            body.arm_base = gun_base;
+        }
         self.parents_for(&skeleton);
         let to = xf(&to_figure);
+        let ease = self.pending.take();
         let mut s = Skel::new(
             &mut skeleton,
             &self.parents,
@@ -1068,6 +1163,9 @@ impl GSSimFigurePose {
         );
         if !plan.is_empty() {
             gs_sim_figure::aim(&mut s, plan.as_slice(), &to.rows, pitch, drop);
+        }
+        if let Some(ease) = ease {
+            ease.write(&mut s);
         }
         if let Some((l, (root, hips))) = legs.as_mut() {
             let up = Vec3 {
@@ -1107,7 +1205,15 @@ impl GSSimFigurePose {
                     z: pz as f32,
                 };
                 let under = gs_sim_figure::chain_pose(&s, chain.as_slice());
-                gs_sim_figure::two_bone_under(&mut s, [a, b, c], &under, t, pole, weight);
+                gs_sim_figure::two_bone_from(
+                    &mut s,
+                    [a, b, c],
+                    &under,
+                    base.as_ref(),
+                    t,
+                    pole,
+                    weight,
+                );
             }
         }
         match grip {

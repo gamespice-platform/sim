@@ -18,23 +18,23 @@ use crate::secondary::GSSimSecondary;
 
 /// What the script passes a figure: slot, delta, speed, the mind's bits, distance, its flags, aim pitch, the grip solved
 /// last, the game's grip, the lift, the lift before this step, the flight's drop and the hips' side turn.
-const ROW: usize = 17;
+pub(crate) const ROW: usize = 17;
 /// What it is answered: the kind, the mind, the clip's rate, the rig, the legs' twist and side turn, the plan, the drop
 /// and whether the turn limit turned the chest after the arms were solved.
-const OUT: usize = 1 + MIND_ROW + 1 + TOLD + 5;
+pub(crate) const OUT: usize = 1 + MIND_ROW + 1 + TOLD + 5;
 /// What [`GSSimFigureSteps::frame_arm`] is told, in the order [`Frame`] reads it.
 const ARM: usize = 19;
 
 /// The kinds of answer: nothing was stepped, only the mind was, or all was.
 const NOTHING: f64 = 0.0;
 const MINDED: f64 = 1.0;
-const DRAWN: f64 = 2.0;
+pub(crate) const DRAWN: f64 = 2.0;
 
-const SEEN: i64 = 1;
-const EXPLICIT: i64 = 2;
-const GIVEN: i64 = 4;
-const BEFORE: i64 = 8;
-const LANDING: i64 = 16;
+pub(crate) const SEEN: i64 = 1;
+pub(crate) const EXPLICIT: i64 = 2;
+pub(crate) const GIVEN: i64 = 4;
+pub(crate) const BEFORE: i64 = 8;
+pub(crate) const LANDING: i64 = 16;
 
 /// The mind's own bits that leave a plain step, and its backward stride.
 const STOP: i64 = 1;
@@ -57,10 +57,10 @@ struct Keys {
 /// What an armed figure's step is made from, until a setting, its state or its clip changes.
 pub(crate) struct Frame {
     keys: Keys,
-    clips: Gd<GSSimClipPlayer>,
-    clip: StringName,
+    pub(crate) clips: Gd<GSSimClipPlayer>,
+    pub(crate) clip: StringName,
     table: Vec<f32>,
-    overlay: Option<(Gd<GSSimFigureOverlay>, i64)>,
+    pub(crate) overlay: Option<(Gd<GSSimFigureOverlay>, i64)>,
     sway: Option<Gd<GSSimSecondary>>,
     sway_bones: PackedInt32Array,
     state: f64,
@@ -68,7 +68,7 @@ pub(crate) struct Frame {
     side: f64,
     sides: i64,
     near: f64,
-    far: f64,
+    pub(crate) far: f64,
     range: f64,
     max_rate: f64,
     span: f64,
@@ -79,7 +79,11 @@ pub(crate) struct Frame {
     pop_most: f64,
     gain: f64,
     /// A one-shot over the next step in the idle hands' place: source, time, weight and gain.
-    over: Option<(i64, f64, f64, f64)>,
+    pub(crate) over: Option<(i64, f64, f64, f64)>,
+    /// What `crowd` checks it against; none keeps it on the script.
+    pub(crate) crowd: Option<crate::figure_crowd::Crowd>,
+    /// The figure's `GSHumanoidBlend`, stepped here once [method GSSimFigureSteps.frame_ease] gave it.
+    pub(crate) ease: Option<Gd<Object>>,
     up: [f64; 3],
     plan: i64,
 }
@@ -123,7 +127,7 @@ impl Frame {
     }
 }
 
-fn toward(from: f64, to: f64, by: f64) -> f64 {
+pub(crate) fn toward(from: f64, to: f64, by: f64) -> f64 {
     if (to - from).abs() <= by {
         to
     } else {
@@ -182,6 +186,8 @@ impl GSSimFigureSteps {
             table: table.to_vec(),
             overlay: overlay.map(|o| (o, source)),
             over: None,
+            crowd: None,
+            ease: None,
             sway,
             sway_bones,
             state: n[0],
@@ -214,6 +220,18 @@ impl GSSimFigureSteps {
         }
     }
 
+    /// Gives [param slot]'s armed frame the figure's stock `GSHumanoidBlend`, so a step also eases out of a clip cut.
+    /// False when the slot is not armed.
+    #[func]
+    fn frame_ease(&mut self, slot: i32, blend: Option<Gd<Object>>) -> bool {
+        crate::calls::hit("GSSimFigureSteps.frame_ease");
+        let Some(frame) = self.figure(slot).and_then(|f| f.frame.as_mut()) else {
+            return false;
+        };
+        frame.ease = blend;
+        frame.ease.is_some()
+    }
+
     /// Plays [param source] at [param t] over the next step of the armed [param slot] instead of the idle hands: a
     /// flinch, whose clip the overlay was told. False when the slot is not armed with an overlay.
     #[func]
@@ -236,7 +254,14 @@ impl GSSimFigureSteps {
     #[func]
     fn frames(&mut self, rows: PackedFloat64Array, threads: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimFigureSteps.frames");
-        let rows = rows.as_slice().as_chunks::<ROW>().0;
+        let out = self.frames_run(rows.as_slice().as_chunks::<ROW>().0, threads);
+        PackedFloat64Array::from(out.as_flattened())
+    }
+}
+
+impl GSSimFigureSteps {
+    /// Steps armed figures whole, a `ROW` in and an `OUT` back each.
+    pub(crate) fn frames_run(&mut self, rows: &[[f64; ROW]], threads: i64) -> Vec<[f64; OUT]> {
         let mut out = vec![[NOTHING; OUT]; rows.len()];
         let mut works = Vec::with_capacity(rows.len());
         for (at, row) in rows.iter().enumerate() {
@@ -271,7 +296,7 @@ impl GSSimFigureSteps {
                 figure.frame = Some(work.frame);
             }
         }
-        PackedFloat64Array::from(out.as_flattened())
+        out
     }
 }
 
@@ -384,9 +409,18 @@ impl GSSimFigureSteps {
         arms[4..7].copy_from_slice(&frame.up);
         arms[8] = row[2];
         arms[9..15].copy_from_slice(&row[7..13]);
+        let ease = frame.ease.clone();
         let rig = self
             .figure(slot)
-            .and_then(|figure| held::draw(figure, &arms))
+            .and_then(|figure| {
+                if let (Some(blend), Some(held)) = (ease, figure.held.as_ref()) {
+                    let pose = held.rig.bind().pose.clone();
+                    if let Some(mut pose) = pose {
+                        pose.bind_mut().pending = crate::figure_ease::step(blend, row[1]);
+                    }
+                }
+                held::draw(figure, &arms)
+            })
             .unwrap_or(held::UNDRAWN);
         let mut at = 2 + MIND_ROW;
         out[at..at + TOLD].copy_from_slice(&rig);

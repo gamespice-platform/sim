@@ -56,8 +56,9 @@ impl Concussion {
         self.fade = strength / (seconds * (0.35 + 0.65 * strength));
     }
 
+    /// Over at once (a death). The sway it had turned the aim by is forgotten with it, so the next one starts from there.
     pub fn clear(&mut self) {
-        self.level = 0.0;
+        (self.level, self.yaw, self.pitch) = (0.0, 0.0, 0.0);
     }
 
     pub fn step(&mut self, delta: f64) -> Shake {

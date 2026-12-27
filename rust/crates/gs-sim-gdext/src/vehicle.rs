@@ -19,17 +19,17 @@ use gs_sim_vehicle::{
 
 /// Numbers per vehicle in [method GSSimVehicles.drive]'s inputs: throttle, steer, brake, handbrake, steering, then a
 /// hover's ride height, lateral damping and ground mask.
-const STRIDE: usize = 8;
+pub(crate) const STRIDE: usize = 8;
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn vector(v: Vec3) -> Vector3 {
+pub(crate) fn vector(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-fn xf(t: &Transform3D) -> Xform {
+pub(crate) fn xf(t: &Transform3D) -> Xform {
     Xform {
         rows: t.basis.rows.map(v3),
         origin: v3(t.origin),
@@ -37,7 +37,7 @@ fn xf(t: &Transform3D) -> Xform {
 }
 
 /// A script property as a float; 0 when it is not a number.
-fn number(from: &Gd<Object>, name: &StringName) -> f64 {
+pub(crate) fn number(from: &Gd<Object>, name: &StringName) -> f64 {
     let v = from.get(name);
     v.try_to::<f64>()
         .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
@@ -50,7 +50,7 @@ fn push(body: &mut Gd<RigidBody3D>, force: Vec3, arm: Vec3) {
         .done();
 }
 
-fn motion(body: &Gd<RigidBody3D>) -> Motion {
+pub(crate) fn motion(body: &Gd<RigidBody3D>) -> Motion {
     Motion {
         at: xf(&body.get_global_transform()),
         linear: v3(body.get_linear_velocity()),
@@ -59,7 +59,7 @@ fn motion(body: &Gd<RigidBody3D>) -> Motion {
 }
 
 /// The `GSVehicleTunables` property names, made once.
-struct Names {
+pub(crate) struct Names {
     handling: [StringName; 9],
     hover: [StringName; 3],
 }
@@ -192,8 +192,18 @@ impl GSSimVehicleRig {
 }
 
 impl GSSimVehicleRig {
+    pub(crate) fn floats(&self) -> bool {
+        matches!(self.kind, Some(Kind::Hover(_)))
+    }
+
     /// One tick; returns the steering after it.
-    fn drive(&mut self, names: &Names, row: &[f64; STRIDE], fallback: f64, delta: f64) -> f64 {
+    pub(crate) fn drive(
+        &mut self,
+        names: &Names,
+        row: &[f64; STRIDE],
+        fallback: f64,
+        delta: f64,
+    ) -> f64 {
         let [
             throttle,
             steer,

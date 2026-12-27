@@ -549,6 +549,9 @@ pub(crate) const FULL_TUN_LEN: usize = 56;
 
 fn full_tun(p: &[f64]) -> FullTun {
     let mut r = Rd { p, i: TICK_TUN_LEN };
+    // Set by `wall_run_requires_forward`'s value, which carries both entry rules: bit 0 forward, bit 1 sprint. No
+    // column was added, so an addon and natives of different ages still agree on the layout.
+    let wall_run_sprint;
     FullTun {
         can_jump: r.b(),
         auto_hop: r.b(),
@@ -592,7 +595,12 @@ fn full_tun(p: &[f64]) -> FullTun {
         wall_reach: r.f(),
         wall_run_max_time: r.f(),
         wall_run_end_speed: r.f(),
-        wall_run_requires_forward: r.b(),
+        wall_run_requires_forward: {
+            let rules = r.n();
+            wall_run_sprint = rules & 2 != 0;
+            rules & 1 != 0
+        },
+        wall_run_requires_sprint: wall_run_sprint,
         wall_run_max_fall_speed: r.f(),
         wall_run_max_approach_angle: r.f(),
         wall_run_min_height: r.f(),
@@ -1525,7 +1533,8 @@ impl GSSimFpsBody {
         true
     }
 
-    /// The map's volumes on a player that has moved ([`Places::act`]), with the row's own full tun.
+    /// The map's volumes on a player that has moved ([`Places::act`]), with the row's own full tun. `hulls` are
+    /// the boxes of hulls mode 1.
     pub(crate) fn visit(
         &mut self,
         places: &Places,
@@ -1533,6 +1542,7 @@ impl GSSimFpsBody {
         mut v: Visit,
         tp: &[f64],
         ask: &Ask,
+        hulls: &VarArray,
     ) -> Option<Visited> {
         if tp.len() < TICK_TUN_LEN {
             return None;
@@ -1542,7 +1552,7 @@ impl GSSimFpsBody {
         }
         let t = slide_tun(tp, self.math_checks);
         v.radius = t.radius;
-        let has_hulls = self.take_hulls(ask.hulls, &VarArray::new(), s.position)?;
+        let has_hulls = self.take_hulls(ask.hulls, hulls, s.position)?;
         let m = Masks {
             collision: ask.collision,
             pass_out: ask.pass_out,

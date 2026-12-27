@@ -156,9 +156,40 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 152 | GSSimMotorBatch.stand_hulls and the row bit 128: a crouched walker's stand-up test sees hulls resting on their own. Additive. |
 | 153 | GSSimMotorBatch.hull_above: the stand-up test against a list of hulls, for a tick run outside the batch. Additive. |
 | 154 | GSSimShotCrowd (every watched shooter's flash, streak, impact and mark: one call a shot, one a frame). Additive. |
-| 155 | `GSSimConcussion`; the round view reports knocks and rolling. Additive. |
+| 155 | `GSSimConcussion`; the round view reports knocks and rolling; the flight step's `blocked` callable may answer [point, normal] (a PackedVector3Array) as well as a bool. Additive. |
 | 156 | `GSSimRosterGuns.finish_guarded` and `note_guarded` (the idle weapon turns of spawn-protected players, and their protection record), `GSSimHullWorld.sides_from` (every slot's side from a scoreboard's records). Additive. |
 | 157 | `GSSimZzBallistics` writes and hears the flown bullets on the wire (and the weather and disaster parts, `serve_world`, `hear_world`) and does a shot's toys and marks itself (`shoot_toys`, `push_toy`, `crate_shoot`, `collect_marks`, `mark_shot`); it no longer calls the game's `_shoot_toys` or `_mark_shot`. Additive but for that, which only Zombie Zone relies on. |
 | 158 | GSSimRunBook (a tick of every player's timed run in one call), GSSimRunRows (a game's players read into its rows), GSSimRunFeed (one player's replay recorder) and GSSimRunTape (a replay's frames). Additive. |
 | 159 | `GSSimBotTable.set_sprint`: the button a calm moving bot holds, for a game whose plain run is slower than its sprint. Additive. |
-| 160 | `GSSimSecondary.shape`: the upper body's shape for one figure (hip twist, sway and roll, strafe hips and lean, head held on aim, chest steadied, overlap, per-figure variation); all off until called. `state()` gains a tenth value. Additive. |
+| 160 | GSSimVehicleFleet (a spawner's tick: every stock vehicle's command and drive in one call), GSSimVehiclePads (the look at the spawn pads) and GSSimVehicleWreckClock (a crash's clock and smoke). Additive. |
+| 161 | `GSSimSeeker` (a launcher's lock-on, directional mine triggers) and `GSSimFlights.set_homing` (guided and top-attack projectiles). Additive. |
+| 162 | The motor's `wall_run_requires_sprint` (bit 1 of the `wall_run_requires_forward` tunable column; a run then starts only with sprint held in jumped air), and `GSSimBotTable` keeps a crouching runner's sprint held, so it slides. Behaviour, no new calls. |
+| 163 | `GSSimFigureSteps.frame_crowd` and `crowd`: every armed figure a batch owes a step is gathered, stepped and written back in one call; only the figures that need script are answered. Additive. |
+| 164 | `GSSimKillcamPoses.draw`: a replayed kill view frame's bodies placed, posed and stood on the floor in one call; the bodies that need script are answered. Additive. |
+| 165 | `GSSimSeeker.trips_table`: directional mine triggers read off the resident player table, owner and own side left out. Additive. |
+| 166 | `GSSimRosterTick.PUSHES_DIRTY`: `begin_rows` and `walk_row` tick a player whose state a script write changed since his last tick (a client's own player, rounded to the wire's floats after every tick), instead of leaving him to the script. Additive. |
+| 167 | GSSimTrailerRoll (a trailer's drag, brakes and grip, as its child) and GSSimBridgeDecks (a route's plank bridges: loads, sag, failure and what to send), for Dangerous Delivery. Additive. |
+| 168 | GSSimNpcTurns (the NPCs whose turn it is to look this tick), for gs-npc. Additive. |
+| 169 | `GSSimFigureSteps.frame_ease`: an armed figure easing out of a clip cut (`GSHumanoidBlend`) stays on the whole native step, `crowd` included. Additive. |
+| 170 | `GSSimFlights` mine and seeker rows (`add_spawn`, `mine_kind`, `seeker_kind`, `set_trip_state`, `hold`; armed mines trip in `tick`) and `flare` (an illumination round's falling light); `GSSimShotCrowd.petals` (muzzle flash petal placement). Additive. |
+| 171 | `GSSimOwnPull.pull`: a predicting client's own player pulled whole in one call (movement with its hold, weapon fields, exact copy, rest); 0 leaves it to the script, 2 leaves only `net_fitted`. Additive. |
+| 172 | `GSSimRagdollYard`: every falling and lying ragdoll of one `GSPlayerRagdolls` ticked, faded and drawn in one loop; a body goes back to its script for an event tick, a face plant, a topple or an overridden hook. Additive. |
+| 173 | `GSSimMapPulses` (a map's hurt and regen volumes over the whole roster, one pulse per interval); `GSSimDeadlines.wait` and `advance` (waits in seconds on the class's own clock). Additive. |
+| 174 | `GSSimRoomRays.step`: a room step's rays, sweep, easing, tail class and effects in one call, on the enclosure's own properties. `GSSimAudioSteps.ground_names` (called once: `steps_tick` then answers `[key, loudness, surface]`) and `slide_voices` (called once: `slide_step` then shapes and carries the running loops). Additive. |
+| 175 | `GSSimFalls` API 2: `note_all`, `set_stomps` and `land` (a tick's falls and who landed on whose head in one call each) and `GSSimUnlagRing.record_all` (the rewind ring's whole tick); a player whose row is out of date is read in Rust. Additive. |
+| 176 | `GSSimMapPlaces`: a map's volumes (`GSSimMotorBatch.set_places`' rows) on one player outside a batch, a client's own or one ticked alone; says a fall out of the map even inside a teleport. Additive. |
+| 177 | `GSSimNavRoute.avoid` and `route_for`: ground one side of the bodies keeps off, with every other side's paths as before. GSSimBotMind reads "short" in a route answer (it stands at the road's end instead of walking on to the goal) and tells it as event 1024. Additive. |
+| 178 | `GSSimNavBuild.adjacency` and `label`, `GSSimNavSearch.pieces`: a navigation graph's adjacency, strongly connected pieces with their reach table, and two-way pieces in one call each. Additive. |
+| 179 | `GSSimKnifeTrail.fly` (a thrown knife's whole frame: camera, ribbon, glint, model) and `GSSimHurtSway` (the held gun's sway after a hit). Additive. |
+| 180 | `GSSimNameTags` (`name_tags`): every remote body's name and health tag, read, judged, faded and placed in one call a frame. Additive. |
+| 181 | `GSSimRosterReads.map_bodies`: the map world's bodies with their sides, from the roster in one call a tick; it keeps each player's Dictionary. Additive. |
+| 182 | `GSSimKillcamPoses.draw` puts the hands of a pose recorded with a hand off its gun back on it (`GSHumanoidFigure._solve_unheld`) instead of leaving the body to the script. Additive. |
+| 183 | `GSSimVehicleMatch` (setup, ride, crew, seat, shoot, water_surface, watch_sky, strays): a vehicle match's server tick in whole passes. `GSSimMapPlaces.ladder_touched`: whether a hull touches the ladder of a written tail. Additive. |
+| 184 | `GSSimViewFollow` (setup, frame, fit, size, depth, bounds, fingers, hands): a player's own arms on the drawn weapon, one call a frame, tuned by a script's static vars. `GSSimViewArmsGuard` (drawable, guard, set_plain, reset): whether they draw, and their plain material copies. Additive. |
+| 185 | `GSSimOwnPull.setup`, `gate`, `run`, `taken`: the predicting player's net pull with its own checks (authority, overrides, switches), hold widths, wire table and fitting code, in one call. Additive. |
+| 186 | `GSSimLegs.set_stand` (a standing figure's feet stay put, then step to the pose) and a knee that stays in front when the leg is nearly straight. Additive. |
+| 187 | `GSSimFigurePose.arm_base`: a carrying arm is solved from a fixed reference pose, so its roll does not flip. Additive. |
+| 188 | `GSSimTraverse.step` (a figure's swim and ladder pose with the held item stowed on the back, in one call a step). Additive. |
+| 189 | GSSimNavEdit: manual navigation edits replayed by position, the connectivity check, and the nav editor's window, pick and line mesh. Additive. |
+| 190 | `GSSimNavBuild.link_pairs`: one-way link tables as the from/to pairs `label` takes, in one call. Additive. |
+| 191 | `GSSimSecondary.shape`: the upper body's shape for one figure (hip twist, sway and roll, strafe hips and lean, head held on aim, chest steadied, overlap, per-figure variation); all off until called. `state()` gains a tenth value. Additive but for the ragdoll yard's limb spin ceiling: 10 rad/s (was 14), and 18 in the first 0.4 s (was unheld). |

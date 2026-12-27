@@ -426,6 +426,7 @@ mod tests {
             wall_run_max_time: 0.6,
             wall_run_end_speed: 2.0,
             wall_run_requires_forward: true,
+            wall_run_requires_sprint: false,
             wall_run_max_fall_speed: 8.0,
             wall_run_max_approach_angle: 60.0,
             wall_run_min_height: 1.0,

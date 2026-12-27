@@ -14,6 +14,8 @@
 //!
 //! [`ring::place`] is one waiter's place in `GSNpcAiBrain.surround`'s ring.
 //!
+//! [`turns`] is the spawner's stagger: which NPCs look this tick.
+//!
 //! [`director`] is `GSNpcDirector`'s spawn point ranking and distances along the level's route.
 
 pub mod avoid;
@@ -24,6 +26,7 @@ pub mod ring;
 pub mod sched;
 pub mod stress;
 pub mod tree;
+pub mod turns;
 
 /// `GSNpcAiConditions.LIGHT_DAMAGE`: hurt since the last think.
 pub const LIGHT_DAMAGE: i64 = 1 << 4;

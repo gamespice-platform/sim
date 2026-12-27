@@ -1,6 +1,6 @@
 extends RefCounted
 
-## GSSimVehicles and GSSimVehicleBreakage load, drive and answer. The parity with the script is gs-vehicle's suite.
+## GSSimVehicles and GSSimVehicleBreakage load, drive and answer; the pads' look counts. The parity with the script is gs-vehicle's suite.
 
 
 class Tunables:
@@ -66,3 +66,35 @@ static func run(check: Callable) -> void:
 	state = craft.call(&"step", 9, hull, numbers, points, PackedFloat64Array([1.0]), 1.0, 1, 9.8, 1.0 / 60.0, null)
 	check.call(state.is_empty(), "and a kind it does not know is left alone")
 	hull.free()
+
+	if GSSim.has(&"vehicle_pads"):
+		var pads: Object = ClassDB.instantiate(&"GSSimVehiclePads")
+		pads.call(&"configure", 10.0, 6.0, 60.0)
+		var pad := {"enabled": true, "min_players": 0, "max_players": 0, "abandon_sec": 0.0, "pos": Vector3.ZERO}
+		var looks: Array = [{"pad": pad, "vehicle": 7, "wait": 0.0, "away": 0.0, "on": true, "turn": 0}]
+		var acts: PackedByteArray = pads.call(&"step", looks, {}, -1, 0.5)
+		check.call(acts == PackedByteArray([2]), "a pad whose vehicle is not there says so")
+		var strays := {5: {"away": 0.0, "limit": 1.0}}
+		var up: PackedInt64Array = pads.call(&"strays", strays, {}, 0.5)
+		check.call(up.is_empty() and strays.is_empty(), "and a stray that is gone is forgotten")
+
+	if GSSim.has(&"trailer_roll"):
+		var trailer := RigidBody3D.new()
+		var wheel := VehicleWheel3D.new()
+		var roll: Node = ClassDB.instantiate(&"GSSimTrailerRoll")
+		trailer.mass = 1000.0
+		roll.call(&"configure", [wheel], 0.01, 1.5, 5.0)
+		trailer.add_child(roll)
+		roll.call(&"set_braking", 0.5, 0.1)
+		roll.call(&"set_grip", 0.5)
+		check.call(is_equal_approx(wheel.brake, 250.0) and is_equal_approx(wheel.wheel_friction_slip, 1.5), "a trailer's wheels brake and grip as told")
+		wheel.free()
+		trailer.free()
+
+	if GSSim.has(&"bridge_decks"):
+		var decks: Node = ClassDB.instantiate(&"GSSimBridgeDecks")
+		decks.call(&"configure", null, [], PackedVector3Array(), 0.05)
+		decks.call(&"bridge_report", Vector3.ZERO, 1000.0, 5.0)
+		var moved: Array = decks.call(&"bridge_changes")
+		check.call(moved.is_empty(), "a route with no bridges has nothing to send")
+		decks.free()

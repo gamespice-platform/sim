@@ -35,7 +35,7 @@ pub struct GSSimKillcamPoses {
     death: StringName,
     support_range: f64,
     /// Objects whose script was found to be a known one.
-    checked: HashSet<InstanceId>,
+    pub(crate) checked: HashSet<InstanceId>,
 }
 
 enum Taken {
@@ -86,9 +86,7 @@ impl GSSimKillcamPoses {
         keep: bool,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimKillcamPoses.record");
-        if self.checked.len() > CHECKED_MAX {
-            self.checked.clear();
-        }
+        self.trim();
         let now = Engine::singleton().get_process_frames() as i64;
         let mut kept = 0;
         let mut out = PackedInt32Array::new();
@@ -121,7 +119,14 @@ impl GSSimKillcamPoses {
 }
 
 impl GSSimKillcamPoses {
-    fn known(&mut self, obj: &Gd<Object>, which: usize) -> bool {
+    /// Before a call: an install that ran for hours starts its checked set over.
+    pub(crate) fn trim(&mut self) {
+        if self.checked.len() > CHECKED_MAX {
+            self.checked.clear();
+        }
+    }
+
+    pub(crate) fn known(&mut self, obj: &Gd<Object>, which: usize) -> bool {
         let id = obj.instance_id();
         if self.checked.contains(&id) {
             return true;

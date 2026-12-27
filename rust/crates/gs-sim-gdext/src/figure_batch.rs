@@ -35,8 +35,8 @@ const CARRY_STRIDE: usize = 4;
 /// `figure_mind`'s bit for a figure that carries, and the two `mind_carry` adds: the carry was stepped,
 /// and its eases differ from before.
 const CARRYING: i64 = 2;
-const CARRY_STEPPED: i64 = 64;
-const CARRY_CHANGED: i64 = 128;
+pub(crate) const CARRY_STEPPED: i64 = 64;
+pub(crate) const CARRY_CHANGED: i64 = 128;
 /// Where `mind` returns its bits.
 const BITS: usize = 1;
 /// Entries per figure in [method GSSimFigureBatch.hold]: the support hand, the finger ease, the

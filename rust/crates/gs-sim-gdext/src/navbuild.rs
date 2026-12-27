@@ -5,7 +5,7 @@
 
 use godot::prelude::*;
 use gs_sim_math::Vec3;
-use gs_sim_navbuild::{Builder, Params};
+use gs_sim_navbuild::{Builder, Params, graph};
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -215,6 +215,63 @@ impl GSSimNavBuild {
         out.set("normals", &normals.to_variant());
         out.set("has", &has.to_variant());
         out
+    }
+
+    /// The undirected edge list [param edges] (flat pairs) over [param count] points as the script graph's
+    /// adjacency: each point index to its neighbours, both ways, in edge order.
+    #[func]
+    fn adjacency(&self, count: i64, edges: PackedInt32Array) -> VarDictionary {
+        crate::calls::hit("GSSimNavBuild.adjacency");
+        let lists = graph::adjacency(count.max(0) as usize, edges.as_slice());
+        let mut out = VarDictionary::new();
+        for i in 0..lists.len() {
+            let row: Vec<i32> = lists.of(i).iter().map(|&t| t as i32).collect();
+            out.set(i as i64, &PackedInt32Array::from(row.as_slice()));
+        }
+        out
+    }
+
+    /// The strongly connected pieces of the graph a walker has: the edge list [param edges] both ways, without the
+    /// edges rising more than [param max_rise] between [param points] (INF cuts none), plus the one-way
+    /// [param links] (flat from/to pairs). "component" is each point's piece, "pieces" how many, "reach" which
+    /// leads to which as "words" 64-bit words of bits a piece (empty when no edge leaves a piece).
+    #[func]
+    fn label(
+        &self,
+        points: PackedVector3Array,
+        edges: PackedInt32Array,
+        links: PackedInt32Array,
+        max_rise: f64,
+    ) -> VarDictionary {
+        crate::calls::hit("GSSimNavBuild.label");
+        let height: Vec<f32> = points.as_slice().iter().map(|p| p.y).collect();
+        let both = graph::adjacency(height.len(), edges.as_slice());
+        let walk = graph::walkable(&both, &height, max_rise, links.as_slice());
+        let (component, pieces) = graph::strong_pieces(&walk);
+        let (reach, words) = graph::reach(&walk, &component, pieces);
+        let mut out = VarDictionary::new();
+        out.set("component", &PackedInt32Array::from(component.as_slice()));
+        out.set("pieces", pieces as i64);
+        out.set("reach", &PackedInt64Array::from(reach.as_slice()));
+        out.set("words", words as i64);
+        out
+    }
+
+    /// One-way link [param tables] (dictionaries, point to the PackedInt32Array it links to) as the flat from/to
+    /// pairs [method label] takes.
+    #[func]
+    fn link_pairs(&self, tables: VarArray) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavBuild.link_pairs");
+        let mut out: Vec<i32> = Vec::new();
+        for table in tables.iter_shared() {
+            for (from, to) in table.to::<VarDictionary>().iter_shared() {
+                let from = from.to::<i64>() as i32;
+                for &to in to.to::<PackedInt32Array>().as_slice() {
+                    out.extend([from, to]);
+                }
+            }
+        }
+        PackedInt32Array::from(out.as_slice())
     }
 
     /// Drops the build's state.

@@ -18,10 +18,12 @@
 //! `bends` and `brake` are `_brake_bends`: a lower limb about to turn past its stop is slowed.
 //! `cones` and `brake_cones` are `_brake_cones`, the same for the joints that swing and twist;
 //! `reaches` and `hold_reach` are `_hold_reach`, a limb whose end is through a wall moved back out.
-//! The joints' passes are in [`tether`]; [`pass`] runs a tick's passes in one call and fades a body.
+//! The joints' passes are in [`tether`]; [`pass`] runs a tick's passes in one call and fades a body;
+//! [`yard`] ticks and draws a whole yard of bodies.
 
 mod pass;
 mod tether;
+mod yard;
 
 use godot::classes::{
     Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D, Skeleton3D,
@@ -512,6 +514,81 @@ impl Fall {
     }
 }
 
+/// What the script and the [`yard`] both run, uncounted.
+impl GSSimRagdollPose {
+    /// [method step].
+    fn advance(&mut self, delta: f64, age: f64, simulated: f64, landed: bool, plank: bool) -> i32 {
+        let Some(mut fall) = self.fall.take() else {
+            return REST;
+        };
+        if fall.hold_walls {
+            fall.hold();
+        }
+        let out = fall.watch(delta, age, simulated, landed, plank);
+        if out == 0
+            && let Some(skeleton) = fall.skeleton.as_mut().filter(|s| s.is_instance_valid())
+        {
+            self.write_bones(skeleton, &from_godot(&fall.base_inverse));
+        }
+        self.fall = Some(fall);
+        out
+    }
+
+    /// [method pose_between] on a skeleton known to be there.
+    fn draw_between(
+        &mut self,
+        skeleton: &mut Gd<Skeleton3D>,
+        base_inverse: &Transform3D,
+        fraction: f64,
+    ) -> bool {
+        if self.between.is_empty() || self.between.len() != self.at.len() {
+            return false;
+        }
+        let base_inverse = from_godot(base_inverse);
+        for (at, (from, to)) in self.at.iter_mut().zip(&self.between) {
+            *at = Some(base_inverse.mul(&from_godot(&interpolated(from, to, fraction))));
+        }
+        self.write_planned(skeleton);
+        true
+    }
+
+    /// [method copies_between].
+    fn move_copies(&mut self, fraction: f64) {
+        let mut last: Option<(usize, Xform)> = None;
+        for copy in &mut self.copies {
+            let off = match last {
+                Some((part, off)) if part == copy.part => off,
+                _ => {
+                    let (Some(body), Some((from, to))) =
+                        (self.bodies.get(copy.part), self.between.get(copy.part))
+                    else {
+                        continue;
+                    };
+                    if !body.is_instance_valid() {
+                        continue;
+                    }
+                    let drawn = from_godot(&interpolated(from, to, fraction));
+                    from_godot(&body.get_global_transform())
+                        .affine_inverse()
+                        .mul(&drawn)
+                }
+            };
+            last = Some((copy.part, off));
+            if copy.mesh.is_instance_valid() {
+                copy.mesh.set_transform(to_godot(&off.mul(&copy.rest)));
+            }
+        }
+    }
+
+    fn landing_speed(&self) -> f64 {
+        self.fall.as_ref().map_or(0.0, |f| f.clock.land_was)
+    }
+
+    fn rested(&self) -> f64 {
+        self.fall.as_ref().map_or(0.0, |f| f.clock.still_for)
+    }
+}
+
 #[godot_api]
 impl GSSimRagdollPose {
     /// Plans the writes. Entry `i` of [param bones], [param offsets] and [param part_of] is one
@@ -607,20 +684,7 @@ impl GSSimRagdollPose {
     #[func]
     fn step(&mut self, delta: f64, age: f64, simulated: f64, landed: bool, plank: bool) -> i32 {
         crate::calls::hit("GSSimRagdollPose.step");
-        let Some(mut fall) = self.fall.take() else {
-            return REST;
-        };
-        if fall.hold_walls {
-            fall.hold();
-        }
-        let out = fall.watch(delta, age, simulated, landed, plank);
-        if out == 0
-            && let Some(skeleton) = fall.skeleton.as_mut().filter(|s| s.is_instance_valid())
-        {
-            self.write_bones(skeleton, &from_godot(&fall.base_inverse));
-        }
-        self.fall = Some(fall);
-        out
+        self.advance(delta, age, simulated, landed, plank)
     }
 
     /// Hands over the body's elbows and knees for [method brake], one entry of each array a bend:
@@ -804,7 +868,7 @@ impl GSSimRagdollPose {
     #[func]
     fn land_was(&self) -> f64 {
         crate::calls::hit("GSSimRagdollPose.land_was");
-        self.fall.as_ref().map_or(0.0, |f| f.clock.land_was)
+        self.landing_speed()
     }
 
     /// Part [param part]'s speed at the last step, or -1 before its first.
@@ -821,7 +885,7 @@ impl GSSimRagdollPose {
     #[func]
     fn still_for(&self) -> f64 {
         crate::calls::hit("GSSimRagdollPose.still_for");
-        self.fall.as_ref().map_or(0.0, |f| f.clock.still_for)
+        self.rested()
     }
 
     /// The fastest part's speed at the last step.
@@ -921,18 +985,7 @@ impl GSSimRagdollPose {
         fraction: f64,
     ) -> bool {
         crate::calls::hit("GSSimRagdollPose.pose_between");
-        let Some(mut skeleton) = skeleton else {
-            return false;
-        };
-        if self.between.is_empty() || self.between.len() != self.at.len() {
-            return false;
-        }
-        let base_inverse = from_godot(&base_inverse);
-        for (at, (from, to)) in self.at.iter_mut().zip(&self.between) {
-            *at = Some(base_inverse.mul(&from_godot(&interpolated(from, to, fraction))));
-        }
-        self.write_planned(&mut skeleton);
-        true
+        skeleton.is_some_and(|mut s| self.draw_between(&mut s, &base_inverse, fraction))
     }
 
     /// Part [param part]'s transform [param fraction] of the way through the last noted step, for the rigid meshes
@@ -978,30 +1031,7 @@ impl GSSimRagdollPose {
     #[func]
     fn copies_between(&mut self, fraction: f64) {
         crate::calls::hit("GSSimRagdollPose.copies_between");
-        let mut last: Option<(usize, Xform)> = None;
-        for copy in &mut self.copies {
-            let off = match last {
-                Some((part, off)) if part == copy.part => off,
-                _ => {
-                    let (Some(body), Some((from, to))) =
-                        (self.bodies.get(copy.part), self.between.get(copy.part))
-                    else {
-                        continue;
-                    };
-                    if !body.is_instance_valid() {
-                        continue;
-                    }
-                    let drawn = from_godot(&interpolated(from, to, fraction));
-                    from_godot(&body.get_global_transform())
-                        .affine_inverse()
-                        .mul(&drawn)
-                }
-            };
-            last = Some((copy.part, off));
-            if copy.mesh.is_instance_valid() {
-                copy.mesh.set_transform(to_godot(&off.mul(&copy.rest)));
-            }
-        }
+        self.move_copies(fraction);
     }
 }
 

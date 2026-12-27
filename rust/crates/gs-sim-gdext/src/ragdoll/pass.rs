@@ -8,14 +8,14 @@ use godot::prelude::*;
 use gs_sim_math::Xform;
 
 /// [method GSSimRagdollPose.after_step] flag bits: the passes this tick runs.
-const REACH: i64 = 1;
-const JOIN: i64 = 2;
-const WALLS: i64 = 4;
-const DRIVE: i64 = 8;
-const BRAKE: i64 = 16;
-const CONES: i64 = 32;
-const CAP: i64 = 64;
-const NOTE: i64 = 128;
+pub(super) const REACH: i64 = 1;
+pub(super) const JOIN: i64 = 2;
+pub(super) const WALLS: i64 = 4;
+pub(super) const DRIVE: i64 = 8;
+pub(super) const BRAKE: i64 = 16;
+pub(super) const CONES: i64 = 32;
+pub(super) const CAP: i64 = 64;
+pub(super) const NOTE: i64 = 128;
 
 #[godot_api(secondary)]
 impl GSSimRagdollPose {
@@ -37,6 +37,35 @@ impl GSSimRagdollPose {
         ceiling: f64,
     ) {
         crate::calls::hit("GSSimRagdollPose.after_step");
+        self.run_passes(
+            skeleton,
+            base_inverse,
+            flags,
+            turn,
+            mask,
+            delta,
+            age,
+            grip,
+            ceiling,
+        );
+    }
+}
+
+impl GSSimRagdollPose {
+    /// [method after_step], for the script and the yard.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn run_passes(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        base_inverse: Transform3D,
+        flags: i64,
+        turn: i64,
+        mask: u32,
+        delta: f64,
+        age: f64,
+        grip: f64,
+        ceiling: f64,
+    ) {
         if flags & REACH != 0 {
             self.hold_reach_turn(turn);
         }
@@ -123,34 +152,7 @@ impl GSSimRagdollFade {
     #[func]
     fn fade(&mut self, left: f64, about: Transform3D) {
         crate::calls::hit("GSSimRagdollFade.fade");
-        let about = from_godot(&about);
-        let clear = (1.0 - left) as f32;
-        for part in &mut self.parts {
-            if !part.body.is_instance_valid() {
-                continue;
-            }
-            let at = from_godot(&part.body.get_global_transform());
-            let shrink = at.affine_inverse().mul(&about).mul(&at);
-            for copy in &mut part.copies {
-                if !copy.mesh.is_instance_valid() {
-                    continue;
-                }
-                copy.mesh.set_transparency(clear);
-                if let Some(rest) = &copy.rest {
-                    copy.mesh.set_transform(to_godot(&shrink.mul(rest)));
-                }
-            }
-        }
-        if let Some((skeleton, base)) = &mut self.skeleton {
-            if skeleton.is_instance_valid() {
-                skeleton.set_global_transform(to_godot(&about.mul(base)));
-            }
-            for mesh in &mut self.skinned {
-                if mesh.is_instance_valid() {
-                    mesh.set_transparency(clear);
-                }
-            }
-        }
+        self.fade_to(left, &from_godot(&about));
     }
 
     /// Takes a broken body's pieces for [method shrink]: each piece's mesh is its first child, at [param sizes].
@@ -177,4 +179,47 @@ impl GSSimRagdollFade {
             }
         }
     }
+}
+
+impl GSSimRagdollFade {
+    /// [method fade], for the script and the yard.
+    pub(super) fn fade_to(&mut self, left: f64, about: &Xform) {
+        let clear = (1.0 - left) as f32;
+        for part in &mut self.parts {
+            if !part.body.is_instance_valid() {
+                continue;
+            }
+            let at = from_godot(&part.body.get_global_transform());
+            let shrink = at.affine_inverse().mul(about).mul(&at);
+            for copy in &mut part.copies {
+                if !copy.mesh.is_instance_valid() {
+                    continue;
+                }
+                copy.mesh.set_transparency(clear);
+                if let Some(rest) = &copy.rest {
+                    copy.mesh.set_transform(to_godot(&shrink.mul(rest)));
+                }
+            }
+        }
+        if let Some((skeleton, base)) = &mut self.skeleton {
+            if skeleton.is_instance_valid() {
+                skeleton.set_global_transform(to_godot(&about.mul(base)));
+            }
+            for mesh in &mut self.skinned {
+                if mesh.is_instance_valid() {
+                    mesh.set_transparency(clear);
+                }
+            }
+        }
+    }
+}
+
+/// The script's `about`: everything scaled to [param left] (never quite 0) around [param pivot].
+pub(super) fn about_fade(left: f64, pivot: Vector3) -> Xform {
+    let size = left.max(0.01) as f32;
+    let at = |origin| Transform3D::new(Basis::IDENTITY, origin);
+    let squeeze = Transform3D::new(Basis::from_scale(Vector3::splat(size)), Vector3::ZERO);
+    from_godot(&at(pivot))
+        .mul(&from_godot(&squeeze))
+        .mul(&from_godot(&at(-pivot)))
 }

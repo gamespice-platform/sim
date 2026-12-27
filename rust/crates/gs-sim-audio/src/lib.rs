@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+pub mod room;
 pub mod synth;
 pub mod voice;
 
@@ -360,12 +361,32 @@ impl SlideCurve {
     }
 }
 
+/// A held loop's player settings, as `GSAudioManager.shape` and the stock sink write them: the sound's own gain, trim and
+/// pitch with this tick's volume and pitch over them (single precision, as the script's `Vector2` carries them).
+pub fn voice_shape(gain_db: f64, trim_db: f64, own_pitch: f64, vol: f64, pitch: f64) -> (f32, f32) {
+    let (vol, pitch) = ((vol as f32) as f64, (pitch as f32) as f64);
+    let scale = if vol > 0.0 {
+        room::linear_to_db(vol)
+    } else {
+        -80.0
+    };
+    let pitch = clampf(own_pitch * maxf(pitch, 0.01), 0.05, 4.0);
+    ((gain_db + scale + trim_db) as f32, pitch as f32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn v(x: f32, y: f32, z: f32) -> Vec3 {
         Vec3::new(x, y, z)
+    }
+
+    #[test]
+    fn a_held_voice_is_shaped_over_its_own_gain() {
+        assert_eq!(voice_shape(-6.0, 2.0, 1.5, 1.0, 2.0), (-4.0, 3.0));
+        assert_eq!(voice_shape(-6.0, 2.0, 1.5, 0.0, 9.0), (-84.0, 4.0));
+        assert_eq!(voice_shape(0.0, 0.0, 1.0, 1.0, 0.0).1, 0.05);
     }
 
     #[test]

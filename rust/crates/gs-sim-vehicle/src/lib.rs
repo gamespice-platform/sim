@@ -7,6 +7,8 @@ use gs_sim_math::{Vec3, Xform, clampf, maxf, minf};
 pub mod anim;
 pub mod craft;
 pub mod driver;
+pub mod fleet;
+pub mod haul;
 pub mod people;
 pub mod pilot;
 pub mod ride;

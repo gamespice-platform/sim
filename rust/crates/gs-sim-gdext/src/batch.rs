@@ -132,6 +132,28 @@ impl GSSimMotorBatch {
         true
     }
 
+    /// [`Self::slot_push_before`]: writes `slot`'s columns as its player's tick starts.
+    pub(crate) fn push_before(&mut self, slot: i64, cols: &[f64]) -> bool {
+        let tick = self.tick;
+        if cols.len() != crouch::COLS_LEN {
+            return false;
+        }
+        let Some(r) = usize::try_from(slot)
+            .ok()
+            .and_then(|s| self.slots.get_mut(s))
+        else {
+            return false;
+        };
+        r.cols.clear();
+        r.cols.extend_from_slice(cols);
+        let t = &mut r.data.tick;
+        t.before.clear();
+        t.before.extend_from_slice(cols);
+        t.before_at = tick;
+        t.stale = false;
+        true
+    }
+
     /// Row `key` no longer has motor slot `slot` (it keeps a later one).
     fn unkey(&mut self, key: i64, slot: i64) {
         if let Some(s) = usize::try_from(key)
@@ -361,24 +383,7 @@ impl GSSimMotorBatch {
     #[func]
     fn slot_push_before(&mut self, slot: i64, cols: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimMotorBatch.slot_push_before");
-        let tick = self.tick;
-        if cols.len() != crouch::COLS_LEN {
-            return false;
-        }
-        let Some(r) = usize::try_from(slot)
-            .ok()
-            .and_then(|s| self.slots.get_mut(s))
-        else {
-            return false;
-        };
-        r.cols.clear();
-        r.cols.extend_from_slice(cols.as_slice());
-        let t = &mut r.data.tick;
-        t.before.clear();
-        t.before.extend_from_slice(cols.as_slice());
-        t.before_at = tick;
-        t.stale = false;
-        true
+        self.push_before(slot, cols.as_slice())
     }
 
     /// Sets a player's tunables (when its motor's changed); false when there is no such row.

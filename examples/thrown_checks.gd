@@ -96,7 +96,7 @@ static func _step(r: Array[Node3D], held: Array, at: Vector3, velocity: Vector3,
 	if not fused and velocity.length_squared() > 0.01:
 		node.look_at(at + velocity, Vector3.RIGHT if absf(velocity.normalized().dot(Vector3.UP)) > 0.99 else Vector3.UP)
 	elif not resting:
-		node.rotate_x(0.2)
+		node.rotate_x(minf(velocity.length() * delta * 1.4, 0.5))
 
 
 static func _knives(check: Callable, rng: RandomNumberGenerator, world: Node3D) -> void:

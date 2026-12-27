@@ -57,38 +57,56 @@ impl GSSimPoseBlend {
         let (Some(mut skeleton), Some(mut model)) = (skeleton, model) else {
             return false;
         };
-        let (a, b, roots) = (a.as_slice(), b.as_slice(), roots.as_slice());
-        let n = skeleton.get_bone_count();
-        let Ok(count) = usize::try_from(n) else {
-            return false;
-        };
-        if a.is_empty() || a.len() != b.len() || a[0] as i64 != i64::from(n) {
-            return false;
-        }
-        if a.len() != HEAD + count * 4 + roots.len() * 3 {
-            return false;
-        }
-        let w = alpha as f32;
-        model.set_transform(model_transform(a, b, w));
-        for i in 0..count {
-            let k = HEAD + i * 4;
-            let qa = quat_normalized([a[k], a[k + 1], a[k + 2], a[k + 3]]);
-            let qb = quat_normalized([b[k], b[k + 1], b[k + 2], b[k + 3]]);
-            let q = quat_slerp(qa, qb, w);
-            skeleton.set_bone_pose_rotation(i as i32, Quaternion::new(q[0], q[1], q[2], q[3]));
-        }
-        let mut k = HEAD + count * 4;
-        for &bone in roots {
-            let p = Vector3::new(
-                lerp_f32(a[k], b[k], w),
-                lerp_f32(a[k + 1], b[k + 1], w),
-                lerp_f32(a[k + 2], b[k + 2], w),
-            );
-            skeleton.set_bone_pose_position(bone, p);
-            k += 3;
-        }
-        true
+        blend(
+            &mut skeleton,
+            &mut model,
+            a.as_slice(),
+            b.as_slice(),
+            alpha,
+            roots.as_slice(),
+        )
     }
+}
+
+/// `apply` past its nodes: false, with nothing changed, when a row is not this skeleton's.
+pub(crate) fn blend(
+    skeleton: &mut Gd<Skeleton3D>,
+    model: &mut Gd<Node3D>,
+    a: &[f32],
+    b: &[f32],
+    alpha: f64,
+    roots: &[i32],
+) -> bool {
+    let n = skeleton.get_bone_count();
+    let Ok(count) = usize::try_from(n) else {
+        return false;
+    };
+    if a.is_empty() || a.len() != b.len() || a[0] as i64 != i64::from(n) {
+        return false;
+    }
+    if a.len() != HEAD + count * 4 + roots.len() * 3 {
+        return false;
+    }
+    let w = alpha as f32;
+    model.set_transform(model_transform(a, b, w));
+    for i in 0..count {
+        let k = HEAD + i * 4;
+        let qa = quat_normalized([a[k], a[k + 1], a[k + 2], a[k + 3]]);
+        let qb = quat_normalized([b[k], b[k + 1], b[k + 2], b[k + 3]]);
+        let q = quat_slerp(qa, qb, w);
+        skeleton.set_bone_pose_rotation(i as i32, Quaternion::new(q[0], q[1], q[2], q[3]));
+    }
+    let mut k = HEAD + count * 4;
+    for &bone in roots {
+        let p = Vector3::new(
+            lerp_f32(a[k], b[k], w),
+            lerp_f32(a[k + 1], b[k + 1], w),
+            lerp_f32(a[k + 2], b[k + 2], w),
+        );
+        skeleton.set_bone_pose_position(bone, p);
+        k += 3;
+    }
+    true
 }
 
 /// [`GSSimPoseBlend::record`] of nodes known to be there.

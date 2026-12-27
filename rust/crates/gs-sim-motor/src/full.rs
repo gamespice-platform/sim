@@ -83,6 +83,9 @@ pub struct FullTun {
     pub wall_run_max_time: f64,
     pub wall_run_end_speed: f64,
     pub wall_run_requires_forward: bool,
+    /// A run starts only with sprint held, in air a jump (or wall jump, or launch) began: walking or running off a
+    /// ledge, a stair or a slope starts none.
+    pub wall_run_requires_sprint: bool,
     pub wall_run_max_fall_speed: f64,
     pub wall_run_max_approach_angle: f64,
     pub wall_run_min_height: f64,
@@ -780,6 +783,7 @@ fn try_jump_run<S: Space>(
     }
     if mv.time_since_grounded < WALL_ENTRY_MIN_AIR
         || mv.time_since_jump_pressed > ft.jump_buffer_time
+        || !sprinted_off(x, mv)
     {
         return false;
     }
@@ -789,6 +793,13 @@ fn try_jump_run<S: Space>(
     turn_along(s, x, mv, turned, view_turn, mc);
     mv.time_since_jump_pressed = 1000.0;
     true
+}
+
+/// `GSFpsMotorWalls._sprinted_off`: whether this air may start a wall run. A jump sets the grounded clock to its cap,
+/// so air walked into has a small one.
+fn sprinted_off(x: &Ctx, mv: &Moves) -> bool {
+    !x.ft.wall_run_requires_sprint
+        || (x.inp.buttons & BUTTON_SPRINT != 0 && mv.time_since_grounded >= TIMER_CAP)
 }
 
 /// `GSFpsMotorWalls._try_auto_run`.
@@ -812,6 +823,7 @@ fn try_auto_run<S: Space>(
     if mv.wall_run_cooldown_left > 0.0
         || inp.deny_move
         || mv.time_since_grounded < WALL_ENTRY_MIN_AIR
+        || !sprinted_off(x, mv)
     {
         return;
     }
@@ -947,6 +959,7 @@ fn update_wall_run<S: Space>(
     if s.mode != AIR
         || mv.wall_run_cooldown_left > 0.0
         || mv.time_since_grounded < WALL_ENTRY_MIN_AIR
+        || !sprinted_off(x, mv)
     {
         return;
     }
