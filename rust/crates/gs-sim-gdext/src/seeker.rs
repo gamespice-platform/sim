@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use godot::prelude::*;
 use gs_sim_weapon::homing::{Lock, cone_pick};
 
+use crate::player_state::GSSimPlayerState;
+
 fn points_of(points: &PackedVector3Array) -> Vec<[f32; 3]> {
     points.as_slice().iter().map(|v| [v.x, v.y, v.z]).collect()
 }
@@ -89,5 +91,54 @@ impl GSSimSeeker {
             }
         }
         PackedInt32Array::from(out.as_slice())
+    }
+
+    /// [method trips] off the server's resident player table: `[mine, victim id]` pairs for every living player inside a
+    /// mine's cone, leaving out its owner and, with a side, the owner's side. Points are the feet raised by [param lift].
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn trips_table(
+        &self,
+        mines: PackedVector3Array,
+        facings: PackedVector3Array,
+        owners: PackedInt64Array,
+        teams: PackedInt64Array,
+        cos_half: f64,
+        range: f64,
+        state: Gd<GSSimPlayerState>,
+        lift: f64,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimSeeker.trips_table");
+        let table = state.bind();
+        let motor = table.motor.as_ref().map(|m| m.bind());
+        let states = table.states();
+        let mut out: Vec<i64> = Vec::new();
+        for &row in states.roster() {
+            let cols = motor
+                .as_ref()
+                .and_then(|m| m.resident_cols(m.keyed_slot(row)));
+            let Some(s) = states.sense(row, cols) else {
+                continue;
+            };
+            if !s.alive {
+                continue;
+            }
+            let p = s.position;
+            let point = [p[0] as f32, (p[1] + lift) as f32, p[2] as f32];
+            let cones = mines.as_slice().iter().zip(facings.as_slice());
+            for (i, (at, facing)) in cones.enumerate() {
+                let own = owners.get(i) == Some(s.id);
+                let side = teams.get(i).unwrap_or(0);
+                if own || (side > 0 && side == s.team) {
+                    continue;
+                }
+                let at = [at.x, at.y, at.z];
+                let facing = [facing.x, facing.y, facing.z];
+                if cone_pick(at, facing, cos_half, range, &[point]).is_some() {
+                    out.extend([i as i64, s.id]);
+                }
+            }
+        }
+        PackedInt64Array::from(out.as_slice())
     }
 }
