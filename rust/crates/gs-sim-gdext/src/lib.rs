@@ -475,6 +475,8 @@ mod weather_live;
 mod weather_roof;
 #[cfg(all(feature = "course", feature = "hazards"))]
 mod wipeout;
+#[cfg(all(feature = "seek", feature = "brain"))]
+mod prophunt;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;
