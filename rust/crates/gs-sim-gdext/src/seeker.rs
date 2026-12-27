@@ -11,6 +11,36 @@ fn points_of(points: &PackedVector3Array) -> Vec<[f32; 3]> {
     points.as_slice().iter().map(|v| [v.x, v.y, v.z]).collect()
 }
 
+/// One player of the resident table, as a mine senses it.
+pub(crate) struct Sensed {
+    pub id: i64,
+    pub team: i64,
+    pub alive: bool,
+    pub position: [f64; 3],
+}
+
+/// Everyone on the resident table.
+pub(crate) fn sensed(state: &Gd<GSSimPlayerState>) -> Vec<Sensed> {
+    let table = state.bind();
+    let motor = table.motor.as_ref().map(|m| m.bind());
+    let states = table.states();
+    let mut out = Vec::new();
+    for &row in states.roster() {
+        let cols = motor
+            .as_ref()
+            .and_then(|m| m.resident_cols(m.keyed_slot(row)));
+        if let Some(s) = states.sense(row, cols) {
+            out.push(Sensed {
+                id: s.id,
+                team: s.team,
+                alive: s.alive,
+                position: s.position,
+            });
+        }
+    }
+    out
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimSeeker {
@@ -109,17 +139,8 @@ impl GSSimSeeker {
         lift: f64,
     ) -> PackedInt64Array {
         crate::calls::hit("GSSimSeeker.trips_table");
-        let table = state.bind();
-        let motor = table.motor.as_ref().map(|m| m.bind());
-        let states = table.states();
         let mut out: Vec<i64> = Vec::new();
-        for &row in states.roster() {
-            let cols = motor
-                .as_ref()
-                .and_then(|m| m.resident_cols(m.keyed_slot(row)));
-            let Some(s) = states.sense(row, cols) else {
-                continue;
-            };
+        for s in sensed(&state) {
             if !s.alive {
                 continue;
             }

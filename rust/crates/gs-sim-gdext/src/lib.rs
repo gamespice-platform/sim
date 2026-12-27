@@ -168,11 +168,13 @@ mod finger_ease;
 mod flag_flight;
 #[cfg(feature = "present")]
 mod flag_view;
+#[cfg(feature = "weapon")]
+mod flare;
 #[cfg(feature = "present")]
 mod flash_crowd;
+mod flash_petals;
 #[cfg(feature = "trace")]
 mod flat_trace;
-#[cfg(feature = "weapon")]
 mod flights;
 mod fx_sweep;
 mod fx_weather;
