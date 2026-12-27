@@ -371,7 +371,7 @@ impl GSSimFigureSteps {
 
     /// The figure in [param slot] looked for the floor under [param at].
     #[func]
-    fn settle(&mut self, slot: i32, at: Vector3) {
+    pub(crate) fn settle(&mut self, slot: i32, at: Vector3) {
         crate::calls::hit("GSSimFigureSteps.settle");
         if let Some(figure) = self.figure(slot) {
             figure.row.lift_at = v3(at);

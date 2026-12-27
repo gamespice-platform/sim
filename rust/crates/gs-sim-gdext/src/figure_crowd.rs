@@ -94,17 +94,17 @@ struct Ready {
     over: bool,
 }
 
-type Part = Option<Gd<Object>>;
+pub(crate) type Part = Option<Gd<Object>>;
 
-fn part(obj: &Gd<Object>, name: &StringName) -> Part {
+pub(crate) fn part(obj: &Gd<Object>, name: &StringName) -> Part {
     field::<Gd<Object>>(obj, name)
 }
 
-fn on(obj: &Gd<Object>, name: &StringName) -> Option<bool> {
+pub(crate) fn on(obj: &Gd<Object>, name: &StringName) -> Option<bool> {
     field::<bool>(obj, name)
 }
 
-fn num(obj: &Gd<Object>, name: &StringName) -> Option<f64> {
+pub(crate) fn num(obj: &Gd<Object>, name: &StringName) -> Option<f64> {
     field::<f64>(obj, name)
 }
 
@@ -131,7 +131,7 @@ fn ease(arms: &mut Gd<Object>, name: &StringName, to: f64, by: f64) -> f64 {
 }
 
 /// The floor under a figure's feet, as metres over them: `GSHumanoidLegs.floor_lift`.
-fn floor_under(node: &Gd<Node3D>, at: Vector3, mask: i64, reach: f64) -> f64 {
+pub(crate) fn floor_under(node: &Gd<Node3D>, at: Vector3, mask: i64, reach: f64) -> f64 {
     if mask == 0 || reach <= 0.0 {
         return 0.0;
     }

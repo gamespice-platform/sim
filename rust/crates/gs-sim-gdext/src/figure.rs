@@ -297,7 +297,7 @@ impl GSSimLegs {
 
     /// `GSHumanoidLegs.on_floor`.
     #[func]
-    fn on_floor(
+    pub(crate) fn on_floor(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         to_figure: Transform3D,
