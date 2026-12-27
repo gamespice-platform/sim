@@ -83,6 +83,24 @@ impl GSSimNetClock {
         self.row(steps)
     }
 
+    /// One `advance` of a server's own clock, which follows nobody.
+    #[func]
+    fn advance_authority(&mut self, delta: f64, max_ticks: i64, tick: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimNetClock.advance_authority");
+        self.clock.tick = tick;
+        let steps = self.clock.advance_authority(delta, max_ticks);
+        self.row(steps)
+    }
+
+    /// Ticks the clock is behind (+) or ahead (-) of where it is steered.
+    #[func]
+    fn lead_error(&mut self, tick: i64, received: i64) -> f64 {
+        crate::calls::hit("GSSimNetClock.lead_error");
+        self.clock.tick = tick;
+        self.clock.received_tick = received;
+        self.clock.lead_error()
+    }
+
     /// `GSNetClock.sync_from_server`, as `advance`; `trace` asks for a note of the sample itself.
     #[func]
     #[allow(clippy::too_many_arguments)]

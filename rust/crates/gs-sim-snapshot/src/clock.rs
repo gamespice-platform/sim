@@ -411,6 +411,24 @@ impl Clock {
         steps
     }
 
+    /// A server's clock: whole ticks out of the time given, no pace, drift, estimate or lead.
+    pub fn advance_authority(&mut self, delta: f64, max_ticks: i64) -> i64 {
+        self.accumulator += delta;
+        let step = self.tick_duration();
+        let mut steps = 0;
+        while self.accumulator >= step && steps < max_ticks {
+            self.accumulator -= step;
+            self.tick += 1;
+            steps += 1;
+        }
+        if self.accumulator >= step {
+            let dropped = (self.accumulator / step) as i64;
+            self.accumulator %= step;
+            self.note(Note::Dropped { ticks: dropped });
+        }
+        steps
+    }
+
     /// The first line of `GSNetClock.advance`, before the engine is followed.
     pub fn begin_advance(&mut self, delta: f64) {
         self.accumulator += delta;
