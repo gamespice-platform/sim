@@ -182,6 +182,8 @@ mod fx_weather;
 mod goals;
 #[cfg(feature = "grid2d")]
 mod grid2d;
+#[cfg(feature = "audio")]
+mod ground_names;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_spring;
 #[cfg(feature = "world_hold")]
