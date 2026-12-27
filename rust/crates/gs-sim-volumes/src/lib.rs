@@ -105,27 +105,48 @@ impl VolumeSet {
             .collect()
     }
 
-    /// Indices, in order, of the boxes that some upright column touches: feet at `feet[i]`, `heights[i]`
-    /// tall. Skips a box only on a strict miss, so a coordinate that is no number touches every box, as
-    /// the script's cull (`GSMapVolumeNode.step`) leaves it to the exact test. The head is summed in f64,
-    /// as the script does. Columns beyond the shorter slice are not read.
+    /// The indices, in order, of the boxes some upright column touches: feet at `feet`, `heights` tall
+    /// (a face counts; a position that is no number touches every box).
     pub fn touched(&self, feet: &[[f32; 3]], heights: &[f32]) -> Vec<i32> {
+        (0..self.boxes.len())
+            .filter(|&i| {
+                feet.iter()
+                    .zip(heights)
+                    .any(|(at, h)| column_hits(&self.boxes[i], at, *h))
+            })
+            .map(|i| i as i32)
+            .collect()
+    }
+
+    /// [`Self::touched`] with the columns that touch each box: for every touched box its index, how many
+    /// columns touch it, then their indices in order.
+    pub fn touched_columns(&self, feet: &[[f32; 3]], heights: &[f32]) -> Vec<i32> {
         let mut out = Vec::new();
         for (i, b) in self.boxes.iter().enumerate() {
-            let lo = b.position;
-            let hi = [lo[0] + b.size[0], lo[1] + b.size[1], lo[2] + b.size[2]];
-            let hit = feet.iter().zip(heights).any(|(at, h)| {
-                !(at[0] < lo[0]
-                    || at[0] > hi[0]
-                    || at[2] < lo[2]
-                    || at[2] > hi[2]
-                    || at[1] > hi[1]
-                    || f64::from(at[1]) + f64::from(*h) < f64::from(lo[1]))
-            });
-            if hit {
-                out.push(i as i32);
+            let head = out.len();
+            out.extend([i as i32, 0]);
+            for (k, (at, h)) in feet.iter().zip(heights).enumerate() {
+                if column_hits(b, at, *h) {
+                    out.push(k as i32);
+                }
+            }
+            match out.len() - head - 2 {
+                0 => out.truncate(head),
+                n => out[head + 1] = n as i32,
             }
         }
         out
     }
+}
+
+/// Whether the column from `at` up `h` metres reaches the box.
+fn column_hits(b: &Bounds, at: &[f32; 3], h: f32) -> bool {
+    let lo = b.position;
+    let hi = [lo[0] + b.size[0], lo[1] + b.size[1], lo[2] + b.size[2]];
+    !(at[0] < lo[0]
+        || at[0] > hi[0]
+        || at[2] < lo[2]
+        || at[2] > hi[2]
+        || at[1] > hi[1]
+        || f64::from(at[1]) + f64::from(h) < f64::from(lo[1]))
 }

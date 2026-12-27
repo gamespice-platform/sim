@@ -114,6 +114,19 @@ impl GSSimVolumes {
         let at: Vec<[f32; 3]> = feet.as_slice().iter().map(|v| v3(*v)).collect();
         PackedInt32Array::from(self.set.touched(&at, heights.as_slice()).as_slice())
     }
+    /// [method touched] with the columns that touch each box, flat: box, column count, column indices.
+    /// For a caller that then runs its exact test on those bodies only.
+    #[func]
+    fn touched_columns(
+        &self,
+        feet: PackedVector3Array,
+        heights: PackedFloat32Array,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimVolumes.touched_columns");
+        let at: Vec<[f32; 3]> = feet.as_slice().iter().map(|v| v3(*v)).collect();
+        PackedInt32Array::from(self.set.touched_columns(&at, heights.as_slice()).as_slice())
+    }
+
     /// FC's `FcVolumePrefilter.mark`: every player of [param ids] whose [param rows] entry is not -1 is asked about on
     /// [param tick] and, with [param ready] (the set is its map's), marked clear when its tick start is, as [method clear_of].
     #[func]

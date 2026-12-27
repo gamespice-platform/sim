@@ -115,6 +115,11 @@ fn columns_touch_boxes_by_feet_and_head() {
     assert_eq!(set.touched(&feet, &[2.0, 2.0]), vec![0, 1]);
     // A shorter body stops under the second.
     assert_eq!(set.touched(&feet, &[2.0, 1.5]), vec![0]);
+    assert_eq!(
+        set.touched_columns(&feet, &[2.0, 2.0]),
+        vec![0, 1, 0, 1, 1, 1]
+    );
+    assert_eq!(set.touched_columns(&feet, &[2.0, 1.5]), vec![0, 1, 0]);
     assert!(set.touched(&[], &[]).is_empty());
     assert_eq!(set.touched(&[[f32::NAN; 3]], &[1.0]), vec![0, 1, 2]);
 }
