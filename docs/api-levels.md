@@ -181,3 +181,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 177 | `GSSimNavRoute.avoid` and `route_for`: ground one side of the bodies keeps off, with every other side's paths as before. GSSimBotMind reads "short" in a route answer (it stands at the road's end instead of walking on to the goal) and tells it as event 1024. Additive. |
 | 178 | `GSSimNavBuild.adjacency` and `label`, `GSSimNavSearch.pieces`: a navigation graph's adjacency, strongly connected pieces with their reach table, and two-way pieces in one call each. Additive. |
 | 179 | `GSSimKnifeTrail.fly` (a thrown knife's whole frame: camera, ribbon, glint, model) and `GSSimHurtSway` (the held gun's sway after a hit). Additive. |
+| 180 | `GSSimNameTags` (`name_tags`): every remote body's name and health tag, read, judged, faded and placed in one call a frame. Additive. |

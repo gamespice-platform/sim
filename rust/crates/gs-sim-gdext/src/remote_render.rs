@@ -34,11 +34,12 @@ const GATE_RULES: usize = 5;
 /// Calls after which a tag not placed since is forgotten.
 const TAG_KEEP: u64 = 256;
 
-#[derive(Clone, Copy)]
-struct TagSlot {
+/// Where a tag was last put, and for which eye.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct TagSlot {
     xf: Transform3D,
     eye: Vector3,
-    placed: bool,
+    pub placed: bool,
     used: u64,
 }
 
@@ -135,39 +136,52 @@ fn place_one(
 ) -> i32 {
     let id = tag.instance_id().to_i64();
     let slot = tags.entry(id).or_insert(TagSlot {
-        xf: Transform3D::IDENTITY,
-        eye: Vector3::ZERO,
-        placed: false,
         used: now,
+        ..TagSlot::default()
     });
     slot.used = now;
+    let (code, xf) = place_slot(slot, tag, p, scale, (eye, rows));
+    if let Some(xf) = xf {
+        for r in xf.basis.rows {
+            written.extend_from_slice(&[r.x, r.y, r.z]);
+        }
+        written.extend_from_slice(&[p.x, p.y, p.z]);
+    }
+    code
+}
+
+/// Places `tag` at `p` for the view (eye, screen basis): the code [method GSSimRemoteRender.place_tags] answers, and the
+/// transform written with code 1.
+pub(crate) fn place_slot(
+    slot: &mut TagSlot,
+    tag: &mut Gd<Node3D>,
+    p: Vector3,
+    scale: f64,
+    (eye, rows): (Vector3, &Rows),
+) -> (i32, Option<Transform3D>) {
     if !tag.is_inside_tree() {
         tag.set_global_position(p);
         slot.placed = false;
-        return 2;
+        return (2, None);
     }
     if slot.placed
         && eye == slot.eye
         && p == slot.xf.origin
         && tag.get_global_transform() == slot.xf
     {
-        return 0;
+        return (0, None);
     }
     if zero_approx(xyz(eye - p)) {
         tag.set_global_position(p);
         slot.placed = false;
-        return 2;
+        return (2, None);
     }
     let xf = Transform3D::new(basis_of(&tag_basis(rows, scale)), p);
     tag.set_global_transform(xf);
     slot.xf = tag.get_global_transform();
     slot.eye = eye;
     slot.placed = true;
-    for r in xf.basis.rows {
-        written.extend_from_slice(&[r.x, r.y, r.z]);
-    }
-    written.extend_from_slice(&[p.x, p.y, p.z]);
-    1
+    (1, Some(xf))
 }
 
 /// `held`'s rows into [param into]; false on mismatched lengths, an error printed for [param what].

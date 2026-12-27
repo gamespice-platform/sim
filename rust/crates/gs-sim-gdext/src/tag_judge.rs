@@ -19,15 +19,22 @@ fn v(a: Vector3) -> Vec3 {
     Vec3::new(a.x, a.y, a.z)
 }
 
-#[derive(GodotClass)]
-#[class(base = RefCounted, init)]
-pub struct GSSimTagJudge {
-    rules: Rules,
+/// The rules every tag is judged by, and where they are seen from.
+#[derive(Default)]
+pub(crate) struct TagView {
+    pub rules: Rules,
     /// Walls the crosshair does not see through (0 is none).
     occluders: u32,
     ray: Option<Gd<PhysicsRayQueryParameters3D>>,
-    eye: Option<Vector3>,
-    forward: Vector3,
+    /// None without a camera: no tag fades and nothing is under the crosshair.
+    pub eye: Option<Vector3>,
+    pub forward: Vector3,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimTagJudge {
+    view: TagView,
     hover_age: f64,
     shown_opacity: f64,
     opacity: f64,
@@ -35,8 +42,8 @@ pub struct GSSimTagJudge {
     at: Vector3,
 }
 
-impl GSSimTagJudge {
-    fn under_cursor(&mut self, body: &Gd<Node3D>, feet: Vector3, height: f64) -> bool {
+impl TagView {
+    pub(crate) fn under_cursor(&mut self, body: &Gd<Node3D>, feet: Vector3, height: f64) -> bool {
         let Some(eye) = self.eye else {
             return false;
         };
@@ -60,16 +67,9 @@ impl GSSimTagJudge {
         ray.set_collision_mask(self.occluders);
         space.intersect_ray(&*ray).is_empty()
     }
-}
 
-#[godot_api]
-impl GSSimTagJudge {
-    /// The rules every tag is judged by. [param modes]: the client's and server's bar masks, their name masks, the
-    /// enemy bar and name modes, team names (0 or 1), the occluder mask. [param numbers]: hover hold, fade and range,
-    /// tag height, team offset, the team-mates' fade floor, then size, its least and most, fade start and end.
-    #[func]
-    fn set_rules(&mut self, modes: PackedInt64Array, numbers: PackedFloat64Array) -> bool {
-        crate::calls::hit("GSSimTagJudge.set_rules");
+    /// Takes the rules as [method GSSimTagJudge.set_rules] gets them; false when either list has another length.
+    pub(crate) fn tell(&mut self, modes: &[i64], numbers: &[f64]) -> bool {
         let (
             &[
                 client_bars,
@@ -94,7 +94,7 @@ impl GSSimTagJudge {
                 fade_start,
                 fade_end,
             ],
-        ) = (modes.as_slice(), numbers.as_slice())
+        ) = (modes, numbers)
         else {
             return false;
         };
@@ -124,12 +124,30 @@ impl GSSimTagJudge {
         true
     }
 
+    /// Metres from the eye to `to`; 0 without one.
+    pub(crate) fn far(&self, to: Vector3) -> f64 {
+        self.eye
+            .map_or(0.0, |eye| f64::from(v(eye).distance_to(v(to))))
+    }
+}
+
+#[godot_api]
+impl GSSimTagJudge {
+    /// The rules every tag is judged by. [param modes]: the client's and server's bar masks, their name masks, the
+    /// enemy bar and name modes, team names (0 or 1), the occluder mask. [param numbers]: hover hold, fade and range,
+    /// tag height, team offset, the team-mates' fade floor, then size, its least and most, fade start and end.
+    #[func]
+    fn set_rules(&mut self, modes: PackedInt64Array, numbers: PackedFloat64Array) -> bool {
+        crate::calls::hit("GSSimTagJudge.set_rules");
+        self.view.tell(modes.as_slice(), numbers.as_slice())
+    }
+
     /// Where the tags judged next are seen from; without a camera none fades and nothing is under the crosshair.
     #[func]
     fn look_from(&mut self, there: bool, eye: Vector3, forward: Vector3) {
         crate::calls::hit("GSSimTagJudge.look_from");
-        self.eye = there.then_some(eye);
-        self.forward = forward;
+        self.view.eye = there.then_some(eye);
+        self.view.forward = forward;
     }
 
     /// Judges the tag of [param body], standing [param height] tall and drawn as [param mesh] (null draws as itself),
@@ -156,30 +174,26 @@ impl GSSimTagJudge {
         let root = body.get_global_position();
         let over = mesh.map_or(root, |m| m.get_global_position());
         let shown: Shown = if friend {
-            self.rules.friend(hurt)
+            self.view.rules.friend(hurt)
         } else {
-            if self.rules.hovers() {
-                self.hover_age = if self.under_cursor(&body, over, height) {
+            if self.view.rules.hovers() {
+                self.hover_age = if self.view.under_cursor(&body, over, height) {
                     0.0
                 } else {
                     age + delta
                 };
             }
-            self.rules.enemy(self.hover_age)
+            self.view.rules.enemy(self.hover_age)
         };
         self.shown_opacity = shown.opacity;
         let mut bits = i64::from(shown.bar) * BAR + i64::from(shown.named) * NAMED;
         if bits == 0 {
             return 0;
         }
-        let far = |to: Vector3| {
-            self.eye
-                .map_or(0.0, |eye| f64::from(v(eye).distance_to(v(to))))
-        };
-        if let Some(opacity) = self.rules.faded(shown, friend, far(root)) {
-            let lift = self.rules.lift(friend);
+        if let Some(opacity) = self.view.rules.faded(shown, friend, self.view.far(root)) {
+            let lift = self.view.rules.lift(friend);
             self.at = over + Vector3::new(lift.x, lift.y, lift.z);
-            self.scale = self.rules.look.scale(far(self.at));
+            self.scale = self.view.rules.look.scale(self.view.far(self.at));
             self.opacity = opacity;
             bits |= DRAWN;
         }

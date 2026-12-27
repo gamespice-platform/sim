@@ -129,6 +129,7 @@ const MODULES := {
 	&"kill_lens": &"GSSimKillLens",
 	&"room_rays": &"GSSimRoomRays",
 	&"tag_judge": &"GSSimTagJudge",
+	&"name_tags": &"GSSimNameTags",
 	&"map_trail": &"GSSimMapTrail",
 	&"tracers": &"GSSimTracers",
 	&"knife_trail": &"GSSimKnifeTrail",
