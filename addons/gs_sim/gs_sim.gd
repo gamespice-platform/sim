@@ -186,6 +186,7 @@ const MODULES := {
 	&"wipeout_after": &"GSSimWipeoutAfter",
 	&"wipeout_machines": &"GSSimWipeoutMachines",
 	&"wipeout_watch": &"GSSimWipeoutWatch",
+	&"wipeout_hands": &"GSSimWipeoutHands",
 	&"wipeout_runners": &"GSSimWipeoutRunners",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"hull_rider": &"GSSimHullRider",
