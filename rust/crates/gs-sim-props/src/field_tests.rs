@@ -46,7 +46,7 @@ fn a_shot_barrel_burns_then_blows_up_for_who_shot_it() {
     let Some(Order::Push { impulse, .. }) = field.drain_orders().next() else {
         panic!("a push");
     };
-    assert!((f64::from(impulse.x) - 9.0).abs() < 1e-4);
+    assert!((f64::from(impulse.x) - 60.0).abs() < 1e-4);
     assert_eq!(
         field.drain_events().next().map(|e| e.what),
         Some(What::Ignited)

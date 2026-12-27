@@ -444,17 +444,20 @@ impl GSSimPropField {
 
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimPropField.count");
         self.rows.len() as i64
     }
 
     /// How many moved in the last tick.
     #[func]
     fn awake(&self) -> i64 {
+        crate::calls::hit("GSSimPropField.awake");
         self.field.awake() as i64
     }
 
     #[func]
     fn is_gone(&self, id: i64) -> bool {
+        crate::calls::hit("GSSimPropField.is_gone");
         usize::try_from(id)
             .ok()
             .and_then(|id| self.rows.get(id))
@@ -463,6 +466,7 @@ impl GSSimPropField {
 
     #[func]
     fn is_burning(&self, id: i64) -> bool {
+        crate::calls::hit("GSSimPropField.is_burning");
         let Ok(id) = usize::try_from(id) else {
             return false;
         };
@@ -472,6 +476,7 @@ impl GSSimPropField {
     /// Health left (a server's; 0 for a prop that cannot break).
     #[func]
     fn health_of(&self, id: i64) -> f64 {
+        crate::calls::hit("GSSimPropField.health_of");
         usize::try_from(id).map_or(0.0, |id| self.field.health(id).max(0.0))
     }
 }

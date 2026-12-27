@@ -108,7 +108,7 @@ impl Default for Rules {
             push_mass: 40.0,
             push_mass_max: 250.0,
             push_scale: 1.0,
-            shot_push: 0.6,
+            shot_push: 4.0,
             shot_speed_max: 4.0,
             blast_speed_max: 18.0,
             blast_lift: 0.35,
