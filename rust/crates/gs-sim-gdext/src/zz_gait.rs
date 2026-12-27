@@ -1,6 +1,7 @@
 //! `GSSimZzGait`: sprint and slide for Zombie Zone's stand-ins, one call after a drive has made their commands. It
 //! reads each stand-in's run from the bots' memory and adds the buttons to the command its controller holds.
 
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_survivors::{Gait, gait};
 use std::collections::HashMap;
@@ -32,7 +33,7 @@ impl GSSimZzGait {
 
     /// `roster` is the team, `memories` the bots' `player_id -> memory` with `last_command`, `goal` and `aiming`.
     #[func]
-    fn drive(&mut self, roster: VarArray, memories: VarDictionary) {
+    fn drive(&mut self, roster: AnyArray, memories: VarDictionary) {
         crate::calls::hit("GSSimZzGait.drive");
         for entry in roster.iter_shared() {
             let Some(mut player) = object(entry) else {
