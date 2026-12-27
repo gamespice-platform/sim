@@ -332,6 +332,7 @@ impl GSSimZzBallistics {
         _mult: Variant,
         _tuning: Variant,
     ) {
+        crate::calls::hit("GSSimZzBallistics.send_hit");
         self.send_ended(id);
     }
 
