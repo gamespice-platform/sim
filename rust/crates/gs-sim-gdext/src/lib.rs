@@ -468,6 +468,8 @@ mod course_tick;
 mod covering;
 #[cfg(feature = "present")]
 mod frame_tree;
+#[cfg(feature = "movers")]
+mod map_movers;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 #[cfg(feature = "motor")]
 mod map_places;
