@@ -12,6 +12,68 @@ use crate::{Pose, basis_rotation, chain_rotation, quat_inverse, quat_xform};
 /// How many tuned values [`Secondary::tune`] takes.
 pub const PARAMS: usize = 21;
 
+/// How many values [`Secondary::shape`] takes.
+pub const SHAPE_PARAMS: usize = 10;
+
+/// The whole-upper-body shaping laid over the springs; all zero (the default) draws none of it.
+#[derive(Clone, Copy, Default)]
+struct Shape {
+    /// 0 to 1: how far this figure's own seed bends its timing, amplitudes and posture.
+    variation: f64,
+    seed: u64,
+    /// The pelvis's turn with the stride, degrees, against the chest's counter.
+    hip_twist_deg: f64,
+    /// The pelvis's side shift over the standing leg, metres.
+    hip_sway_m: f64,
+    hip_roll_deg: f64,
+    /// The pelvis's turn into a strafe, degrees, the chest staying on aim.
+    strafe_hip_deg: f64,
+    strafe_lean_deg: f64,
+    /// 0 to 1: how much of the head's turn off the facing is taken back.
+    head_aim: f64,
+    /// 0 to 1: how much of the clip's chest swing a held gun takes back.
+    chest_steady: f64,
+    /// 0 to 1: the chest's and head's own slower springs (they overshoot and settle after the hips).
+    overlap: f64,
+}
+
+/// What [`Secondary::set_rig`] reads off a skeleton.
+#[derive(Clone, Copy)]
+pub struct Rig {
+    /// The pelvis bone when the legs do not hang from it, else -1.
+    pub hips: i32,
+    /// The head's and chest's rest rotations in skeleton space.
+    pub head_rest: Quat,
+    pub chest_rest: Quat,
+}
+
+impl Default for Rig {
+    fn default() -> Self {
+        Self {
+            hips: -1,
+            head_rest: [0.0, 0.0, 0.0, 1.0],
+            chest_rest: [0.0, 0.0, 0.0, 1.0],
+        }
+    }
+}
+
+/// The pelvis as last written, so that a clip which does not key it cannot pile turns up.
+#[derive(Clone, Copy, Default)]
+struct Pelvis {
+    wrote: Option<(Quat, Vec3)>,
+    base: (Quat, Vec3),
+}
+
+/// A value in -1..1 fixed by `seed` and `k` (splitmix64).
+fn roll_of(seed: u64, k: u64) -> f64 {
+    let mut z = seed
+        .wrapping_add(k.wrapping_add(1).wrapping_mul(0x9E37_79B9_7F4A_7C15))
+        .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    (z >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+}
+
 const KICK: f64 = 1.0 / 0.441;
 const SUBSTEP: f64 = 1.0 / 120.0;
 const MAX_STEP: f64 = 0.1;
@@ -83,6 +145,19 @@ pub struct Secondary {
     fall: f64,
     pitch: f64,
     stride: f64,
+    shape: Shape,
+    rig: Rig,
+    pelvis: Pelvis,
+    /// How much of a gun is held, eased.
+    held: f64,
+    speed: f64,
+    strafe: [f64; 2],
+    follow_lean: [f64; 2],
+    follow_side: [f64; 2],
+    nod: [f64; 2],
+    chest_stride: [f64; 2],
+    sway: [f64; 2],
+    last_stride: f64,
 }
 
 pub(crate) fn scaled(v: Vec3, s: f32) -> Vec3 {
@@ -116,6 +191,10 @@ pub(crate) fn wrap_pi(v: f64) -> f64 {
 fn spring(s: &mut [f64; 2], to: f64, w: f64, zeta: f64, h: f64) {
     let v = s[1] + (w * w * (to - s[0]) - 2.0 * zeta * w * s[1]) * h;
     *s = [f64::from((s[0] + v * h) as f32), f64::from(v as f32)];
+}
+
+fn close_q(a: Quat, b: Quat) -> bool {
+    a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 1e-5)
 }
 
 /// `Quaternion.from_euler` (the engine's YXZ order).
@@ -162,8 +241,39 @@ impl Secondary {
         };
     }
 
-    /// Lean, side, lag, fold, shrug, twist, weight, clock and stride, as the script names them.
-    pub fn state(&self) -> [f64; 9] {
+    /// Takes the shaping values in [`Shape`]'s order (the seed as a whole number); a short list
+    /// changes nothing.
+    pub fn shape(&mut self, p: &[f64]) {
+        let Ok(p) = <[f64; SHAPE_PARAMS]>::try_from(p) else {
+            return;
+        };
+        self.shape = Shape {
+            variation: clampf(p[0], 0.0, 1.0),
+            seed: p[1].max(0.0) as u64,
+            hip_twist_deg: p[2],
+            hip_sway_m: p[3],
+            hip_roll_deg: p[4],
+            strafe_hip_deg: p[5],
+            strafe_lean_deg: p[6],
+            head_aim: clampf(p[7], 0.0, 1.0),
+            chest_steady: clampf(p[8], 0.0, 1.0),
+            overlap: clampf(p[9], 0.0, 1.0),
+        };
+    }
+
+    /// The skeleton's pelvis and rest rotations; a new skeleton forgets the pelvis written.
+    pub fn set_rig(&mut self, rig: Rig) {
+        self.rig = rig;
+        self.pelvis = Pelvis::default();
+    }
+
+    /// This figure's own -1..1 number `k`, scaled by the variation (0 when off).
+    fn own(&self, k: u64) -> f64 {
+        roll_of(self.shape.seed, k) * self.shape.variation
+    }
+
+    /// Lean, side, lag, fold, shrug, twist, weight, clock, stride and strafe, as the script names them.
+    pub fn state(&self) -> [f64; 10] {
         [
             self.lean[0],
             self.side[0],
@@ -174,6 +284,7 @@ impl Secondary {
             self.weight,
             self.clock,
             self.stride,
+            self.strafe[0],
         ]
     }
 
@@ -206,7 +317,13 @@ impl Secondary {
             self.on_floor = m.on_floor;
             self.weight = if m.active { 1.0 } else { 0.0 };
         }
-        self.clock = (self.clock + dt) % (t.breath_seconds * t.shift_seconds * 4.0);
+        // A varied figure's periods do not divide the script's wrap, so it wraps where no one looks.
+        let wrap = if self.shape.variation > 0.0 {
+            86_400.0
+        } else {
+            t.breath_seconds * t.shift_seconds * 4.0
+        };
+        self.clock = (self.clock + dt) % wrap;
         self.pitch = if m.pitch.is_finite() { m.pitch } else { 0.0 };
         let span = dt.max(1.0 / 240.0) as f32;
         let d = velocity - self.velocity;
@@ -265,6 +382,29 @@ impl Secondary {
         };
         self.twist = move_toward(self.twist, twist_to, dt * t.aim_twist_deg * 3.0);
         self.weight = move_toward(self.weight, if m.active { 1.0 } else { 0.0 }, dt / 0.25);
+        let shape = self.shape;
+        self.speed = flat_speed;
+        self.held = move_toward(self.held, if m.gun { 1.0 } else { 0.0 }, dt * 3.0);
+        let moving = clampf(flat_speed / t.stride_full_speed.max(0.1), 0.0, 1.0);
+        // How far sideways the body travels, right positive; a backpedal's pelvis turns the other way.
+        let travel = if flat_speed > 0.3 && f64::from(determinant(&m.facing.rows)).abs() > 1e-6 {
+            let own = m.facing.affine_inverse().basis_xform(velocity);
+            let along = f64::from(own.x) / flat_speed;
+            let back = f64::from(own.z) > 0.3 * flat_speed;
+            clampf(along, -1.0, 1.0) * if back { -1.0 } else { 1.0 } * moving
+        } else {
+            0.0
+        };
+        // Weight goes over the leg that is not swinging forward, a quarter step behind the stride.
+        let swing = clampf(
+            (self.stride - self.last_stride) / span as f64 / 6.0,
+            -1.0,
+            1.0,
+        );
+        self.last_stride = self.stride;
+        let sway_to = swing * moving;
+        let stride_to = self.stride * moving;
+        let quick = 1.0 + 0.2 * self.own(4);
         let mut left = dt;
         while left > 0.0 {
             let h = left.min(SUBSTEP);
@@ -274,6 +414,14 @@ impl Secondary {
             spring(&mut self.lag, lag_to, 10.0, 1.0, h);
             spring(&mut self.fold, fold_to, 14.0, 0.75, h);
             spring(&mut self.shrug, 0.0, 12.0, 0.75, h);
+            if shape.overlap > 0.0 || shape.strafe_hip_deg != 0.0 || shape.hip_sway_m != 0.0 {
+                spring(&mut self.strafe, travel, 9.0 * quick, 0.8, h);
+                spring(&mut self.follow_lean, lean_to, 7.0 * quick, 0.45, h);
+                spring(&mut self.follow_side, side_to, 7.5 * quick, 0.45, h);
+                spring(&mut self.nod, self.follow_lean[0], 8.0 * quick, 0.5, h);
+                spring(&mut self.chest_stride, stride_to, 16.0 * quick, 0.7, h);
+                spring(&mut self.sway, sway_to, 11.0 * quick, 0.8, h);
+            }
         }
     }
 
@@ -295,6 +443,14 @@ impl Secondary {
         self.accel = Vec3::default();
         self.yaw_rate = 0.0;
         self.fall = 0.0;
+        self.strafe = [0.0; 2];
+        self.follow_lean = [0.0; 2];
+        self.follow_side = [0.0; 2];
+        self.nod = [0.0; 2];
+        self.chest_stride = [0.0; 2];
+        self.sway = [0.0; 2];
+        self.stride = 0.0;
+        self.last_stride = 0.0;
     }
 
     /// `GSHumanoidSecondary.apply`: `bones` as its `BONES` (-1 unkeyed), `thighs` left and right
@@ -310,14 +466,26 @@ impl Secondary {
         fade: f64,
     ) -> bool {
         let t = self.tune;
+        let c = self.shape;
         let w = t.amount * self.weight * clampf(fade, 0.0, 1.0);
         if w <= 0.001 || f64::from(determinant(&to_figure.rows)).abs() < 1e-9 {
+            self.rest_pelvis(pose);
             return false;
         }
         let into = basis_rotation(to_figure);
+        let out = quat_inverse(into);
         let rest = 1.0 - clampf(speed / 1.5, 0.0, 1.0);
-        let b = (TAU * self.clock / t.breath_seconds).sin() * t.breath_deg * lerpf(0.35, 1.0, rest);
-        let s = (TAU * self.clock / t.shift_seconds).sin() * t.shift_deg * rest;
+        let (breath_seconds, shift_seconds) = (
+            t.breath_seconds * (1.0 + 0.2 * self.own(0)),
+            t.shift_seconds * (1.0 + 0.25 * self.own(1)),
+        );
+        let size = 1.0 + 0.3 * self.own(3);
+        let b = (TAU * (self.clock / breath_seconds + 0.5 * self.own(2))).sin()
+            * t.breath_deg
+            * size
+            * lerpf(0.35, 1.0, rest);
+        let shift = (TAU * (self.clock / shift_seconds + 0.5 * self.own(7))).sin();
+        let s = shift * t.shift_deg * size * rest;
         let [lean, side, lag, fold, shrug] = [
             self.lean[0],
             self.side[0],
@@ -325,38 +493,75 @@ impl Secondary {
             self.fold[0],
             self.shrug[0],
         ];
-        let fwd_a = 0.45 * lean + 0.5 * fold + 0.4 * b;
-        let fwd_t = 0.35 * lean + 0.4 * fold - b - 0.5 * shrug;
-        let roll_a = 0.5 * side + s;
-        let roll_t = 0.3 * side - 1.4 * s;
+        // The chest and head go on past the pelvis's lean and come back to it.
+        let chest_lean = lerpf(lean, self.follow_lean[0], c.overlap);
+        let chest_side = lerpf(side, self.follow_side[0], c.overlap);
+        // Eyes held on the aim nod past a stop only a little.
+        let nod = (self.nod[0] - lean) * c.overlap * (1.0 - 0.7 * c.head_aim);
+        let moving = clampf(speed / t.stride_full_speed.max(0.1), 0.0, 1.0);
+        let strafe = self.strafe[0];
+        let into_strafe = strafe * c.strafe_lean_deg;
+        let fwd_a = 0.45 * chest_lean + 0.5 * fold + 0.4 * b + 1.2 * self.own(8);
+        let fwd_t = 0.35 * chest_lean + 0.4 * fold - b - 0.5 * shrug;
+        let roll_a = 0.5 * chest_side + s + 0.45 * into_strafe + 1.5 * self.own(9);
+        let roll_t = 0.3 * chest_side - 1.4 * s + 0.55 * into_strafe - 1.5 * self.own(9);
         self.stride = Self::stride_of(pose, thighs, into);
-        let counter = self.stride
-            * t.stride_counter_deg
-            * clampf(speed / t.stride_full_speed.max(0.1), 0.0, 1.0);
-        let yaw_a = -0.6 * self.twist + 0.5 * lag + counter / 3.0;
-        let yaw_t = -0.4 * self.twist + 0.5 * lag + counter * 2.0 / 3.0;
+        let counter_stride = lerpf(self.stride * moving, self.chest_stride[0], c.overlap);
+        // A held gun keeps the chest on the aim, so it takes back that share of the counter-turn too.
+        let steady = c.chest_steady * self.held;
+        let counter = counter_stride * t.stride_counter_deg * (1.0 - steady);
+        // The pelvis: with the leading leg, into a strafe, over the standing leg. A standing figure shifts its weight.
+        let size_hips = 1.0 + 0.3 * self.own(10);
+        let hips_yaw =
+            (-self.stride * moving * c.hip_twist_deg - strafe * c.strafe_hip_deg) * size_hips;
+        let sway = (self.sway[0] + 0.8 * shift * rest) * size_hips;
+        let hips_roll =
+            self.sway[0] * c.hip_roll_deg * size_hips + 0.5 * shift * rest * c.hip_roll_deg;
+        let pelvis = self.rig.hips >= 0 && (hips_yaw != 0.0 || hips_roll != 0.0 || sway != 0.0);
+        let hips_yaw = if self.rig.hips >= 0 { hips_yaw } else { 0.0 };
+        let hips_roll = if self.rig.hips >= 0 { hips_roll } else { 0.0 };
+        // What the clip itself swings the chest by, which a held gun takes back.
+        let clip_yaw = if steady > 0.0 && bones[1] >= 0 {
+            Self::yaw_off(pose, bones[1], self.rig.chest_rest, into).clamp(-45.0, 45.0) * steady
+        } else {
+            0.0
+        };
+        let back_yaw = -0.5 * (hips_yaw + clip_yaw);
+        let yaw_a = -0.6 * self.twist + 0.5 * lag + counter / 3.0 + back_yaw + 1.2 * self.own(5);
+        let yaw_t =
+            -0.4 * self.twist + 0.5 * lag + counter * 2.0 / 3.0 + back_yaw + 1.8 * self.own(5);
         let body_fwd = fwd_a + fwd_t;
-        let body_roll = roll_a + roll_t;
+        let body_roll = roll_a + roll_t - hips_roll;
         let body_yaw = yaw_a + yaw_t;
         let lead = -lag * t.head_lead;
         let gaze_yaw = -body_yaw * t.head_level * 0.5 + lead * 0.5;
         let gaze_roll = body_roll * t.head_level * 0.5;
         let turn = |x: f64, y: f64, z: f64| Vec3::new(x as f32, y as f32, z as f32);
         let turns = [
-            turn(-fwd_a, yaw_a, -roll_a),
+            turn(-fwd_a, yaw_a, -roll_a + hips_roll),
             turn(-fwd_t, yaw_t, -roll_t),
-            turn(body_fwd * t.head_level * 0.55, gaze_yaw, gaze_roll),
             turn(
-                body_fwd * t.head_level * 0.45 + 0.3 * shrug,
+                body_fwd * t.head_level * 0.55 - 0.6 * nod,
                 gaze_yaw,
-                gaze_roll,
+                gaze_roll + 1.5 * self.own(6),
             ),
-            turn(0.0, 0.0, -shrug),
-            turn(0.0, 0.0, shrug),
+            turn(
+                body_fwd * t.head_level * 0.45 + 0.3 * shrug - 0.4 * nod + 1.5 * self.own(11),
+                gaze_yaw,
+                gaze_roll + 1.5 * self.own(6),
+            ),
+            turn(0.0, 0.0, -shrug - 1.5 * self.own(12)),
+            turn(0.0, 0.0, shrug + 1.5 * self.own(13)),
         ];
-        let out = quat_inverse(into);
         let scale = (w * PI / 180.0) as f32;
         let mut drew = false;
+        if pelvis {
+            let side = sway * c.hip_sway_m * w;
+            self.turn_pelvis(pose, turn(0.0, hips_yaw, -hips_roll), scale, side, into);
+            drew = true;
+        } else {
+            self.rest_pelvis(pose);
+        }
         for (k, (&bone, &by)) in bones.iter().zip(&turns).enumerate() {
             if bone < 0 {
                 continue;
@@ -365,19 +570,102 @@ impl Secondary {
             if k == 3 {
                 e.x = (f64::from(e.x) + self.pitch * t.head_aim_share * w) as f32;
             }
-            if e.x.abs() < 1e-5 && e.y.abs() < 1e-5 && e.z.abs() < 1e-5 {
-                continue;
+            drew |= Self::turn_bone(pose, bone, e, into, out);
+        }
+        // Then the eyes: whatever the clip and the layer left the head turned off the facing comes back.
+        if c.head_aim > 0.0 && bones[3] >= 0 {
+            let off = Self::yaw_off(pose, bones[3], self.rig.head_rest, into).clamp(-60.0, 60.0);
+            let lagging = -lag * t.head_lead * 0.5;
+            let back = (lagging - off) * c.head_aim * w;
+            let neck = if bones[2] >= 0 { 0.5 } else { 0.0 };
+            for (bone, part) in [(bones[2], neck), (bones[3], 1.0 - neck)] {
+                if bone >= 0 {
+                    let e = turn(0.0, back * part * PI / 180.0, 0.0);
+                    drew |= Self::turn_bone(pose, bone, e, into, out);
+                }
             }
-            let turned = quat_mul(quat_mul(out, from_euler(e)), into);
-            let p = chain_rotation(pose, pose.parent(bone));
-            let q = quat_mul(
-                quat_mul(quat_mul(quat_inverse(p), turned), p),
-                pose.rot(bone),
-            );
-            pose.set_rot(bone, quat_normalized(q));
-            drew = true;
         }
         drew
+    }
+
+    /// Turns `bone` by the figure-space euler `e` (radians); false when too small to draw.
+    fn turn_bone<P: Pose>(pose: &mut P, bone: i32, e: Vec3, into: Quat, out: Quat) -> bool {
+        if e.x.abs() < 1e-5 && e.y.abs() < 1e-5 && e.z.abs() < 1e-5 {
+            return false;
+        }
+        let turned = quat_mul(quat_mul(out, from_euler(e)), into);
+        let p = chain_rotation(pose, pose.parent(bone));
+        let q = quat_mul(
+            quat_mul(quat_mul(quat_inverse(p), turned), p),
+            pose.rot(bone),
+        );
+        pose.set_rot(bone, quat_normalized(q));
+        true
+    }
+
+    /// Degrees `bone` faces off the figure's forward, left positive, from its turn since `rest`.
+    fn yaw_off<P: Pose>(pose: &P, bone: i32, rest: Quat, into: Quat) -> f64 {
+        let since = quat_mul(chain_rotation(pose, bone), quat_inverse(rest));
+        let turned = quat_mul(quat_mul(into, since), quat_inverse(into));
+        let f = quat_xform(turned, Vec3::new(0.0, 0.0, -1.0));
+        let yaw = f64::from(-f.x).atan2(f64::from(-f.z));
+        if yaw.is_finite() {
+            yaw * 180.0 / PI
+        } else {
+            0.0
+        }
+    }
+
+    /// The pelvis's own pose this step: what the clip left, or what was under the last write.
+    fn pelvis_base<P: Pose>(&self, pose: &P) -> (Quat, Vec3) {
+        let now = (pose.rot(self.rig.hips), pose.pose(self.rig.hips).origin);
+        match self.pelvis.wrote {
+            Some((q, p)) => (
+                if close_q(q, now.0) {
+                    self.pelvis.base.0
+                } else {
+                    now.0
+                },
+                if (p - now.1).length() < 1e-5 {
+                    self.pelvis.base.1
+                } else {
+                    now.1
+                },
+            ),
+            None => now,
+        }
+    }
+
+    /// Turns the pelvis by `e` (degrees before `scale`) and shifts it `side` metres to the right.
+    fn turn_pelvis<P: Pose>(&mut self, pose: &mut P, e: Vec3, scale: f32, side: f64, into: Quat) {
+        let hips = self.rig.hips;
+        let (rot, pos) = self.pelvis_base(pose);
+        pose.set_rot(hips, rot);
+        pose.set_pos(hips, pos);
+        let out = quat_inverse(into);
+        Self::turn_bone(pose, hips, scaled(e, scale), into, out);
+        let p = chain_rotation(pose, pose.parent(hips));
+        let shift = quat_xform(
+            quat_inverse(p),
+            quat_xform(out, Vec3::new(side as f32, 0.0, 0.0)),
+        );
+        let moved = pos + shift;
+        pose.set_pos(hips, moved);
+        self.pelvis = Pelvis {
+            wrote: Some((pose.rot(hips), moved)),
+            base: (rot, pos),
+        };
+    }
+
+    /// Puts an unkeyed pelvis back where the layer found it.
+    fn rest_pelvis<P: Pose>(&mut self, pose: &mut P) {
+        if self.rig.hips < 0 || self.pelvis.wrote.is_none() {
+            return;
+        }
+        let (rot, pos) = self.pelvis_base(pose);
+        pose.set_rot(self.rig.hips, rot);
+        pose.set_pos(self.rig.hips, pos);
+        self.pelvis = Pelvis::default();
     }
 
     fn stride_of<P: Pose>(pose: &P, thighs: [i32; 2], into: Quat) -> f64 {
@@ -445,5 +733,163 @@ mod tests {
         }
         // Short of 7: the semi-implicit steps damp first, as the script's do.
         assert!((peak - 6.048).abs() < 0.01, "peak {peak}");
+    }
+}
+
+#[cfg(test)]
+mod shape_tests {
+    use super::*;
+
+    const HIPS: i32 = 1;
+    const HEAD: i32 = 5;
+    const BONES: [i32; 6] = [2, 3, 4, 5, -1, -1];
+    const THIGHS: [i32; 2] = [6, 7];
+
+    /// Body, Hips, Abdomen, Torso, Neck, Head, then two thighs off Body; all rest at identity but
+    /// the thighs, which point down.
+    #[derive(Clone)]
+    struct Rig8 {
+        rot: [Quat; 8],
+        pos: [Vec3; 8],
+    }
+
+    impl Rig8 {
+        fn new() -> Self {
+            Self {
+                rot: [[0.0, 0.0, 0.0, 1.0]; 8],
+                pos: [Vec3::default(); 8],
+            }
+        }
+    }
+
+    impl Pose for Rig8 {
+        fn parent(&self, bone: i32) -> i32 {
+            [-1, 0, 1, 2, 3, 4, 0, 0][bone as usize]
+        }
+        fn pose(&self, bone: i32) -> Xform {
+            let mut x = Xform::IDENTITY;
+            x.origin = self.pos[bone as usize];
+            x
+        }
+        fn rot(&self, bone: i32) -> Quat {
+            self.rot[bone as usize]
+        }
+        fn set_rot(&mut self, bone: i32, q: Quat) {
+            self.rot[bone as usize] = q;
+        }
+        fn set_pos(&mut self, bone: i32, v: Vec3) {
+            self.pos[bone as usize] = v;
+        }
+    }
+
+    fn yaw_about(deg: f64) -> Quat {
+        let half = deg * PI / 360.0;
+        [0.0, half.sin() as f32, 0.0, half.cos() as f32]
+    }
+
+    fn figure(shape: [f64; SHAPE_PARAMS], gun: bool) -> Secondary {
+        let mut s = Secondary::default();
+        s.tune(&[
+            1.0, 3.8, 0.0, 7.5, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0, 9.0, 0.5, 0.0, 10.0, 0.0, 0.0, 0.0,
+            0.8, 0.0, 4.0, 0.0,
+        ]);
+        s.shape(&shape);
+        s.set_rig(Rig {
+            hips: HIPS,
+            ..Rig::default()
+        });
+        for _ in 0..120 {
+            s.step(1.0 / 60.0, &motion(Vec3::default(), gun));
+        }
+        s
+    }
+
+    fn motion(velocity: Vec3, gun: bool) -> Motion {
+        Motion {
+            velocity,
+            facing: Xform::IDENTITY,
+            on_floor: true,
+            crouch: 0.0,
+            pitch: 0.0,
+            gun,
+            sprint: 0.0,
+            active: true,
+        }
+    }
+
+    fn draw(s: &mut Secondary, pose: &mut Rig8, speed: f64) -> bool {
+        s.apply(pose, &BONES, THIGHS, &Xform::IDENTITY, speed, 1.0)
+    }
+
+    fn yaw(pose: &Rig8, bone: i32) -> f64 {
+        Secondary::yaw_off(pose, bone, [0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 0.0, 1.0])
+    }
+
+    #[test]
+    fn the_head_comes_back_to_the_facing_and_a_held_gun_steadies_the_chest() {
+        let mut shape = [0.0; SHAPE_PARAMS];
+        shape[7] = 1.0;
+        shape[8] = 0.5;
+        let mut s = figure(shape, true);
+        let mut pose = Rig8::new();
+        pose.rot[3] = yaw_about(20.0);
+        assert!(draw(&mut s, &mut pose, 0.0));
+        assert!((yaw(&pose, 3) - 10.0).abs() < 0.1, "{}", yaw(&pose, 3));
+        assert!(yaw(&pose, HEAD).abs() < 0.1, "{}", yaw(&pose, HEAD));
+        let mut s = figure(shape, false);
+        let mut pose = Rig8::new();
+        pose.rot[3] = yaw_about(20.0);
+        draw(&mut s, &mut pose, 0.0);
+        assert!(
+            (yaw(&pose, 3) - 20.0).abs() < 0.1,
+            "unarmed keeps its swing"
+        );
+    }
+
+    #[test]
+    fn a_strafe_turns_the_pelvis_under_a_chest_on_aim_and_never_piles_up() {
+        let mut shape = [0.0; SHAPE_PARAMS];
+        shape[5] = 10.0;
+        let mut s = figure(shape, true);
+        let right = Vec3::new(5.0, 0.0, 0.0);
+        for _ in 0..240 {
+            s.step(1.0 / 60.0, &motion(right, true));
+        }
+        // An unkeyed pelvis keeps what was written: the same pose drawn again must not turn it further.
+        let mut pose = Rig8::new();
+        draw(&mut s, &mut pose, 5.0);
+        let (hips, chest) = (yaw(&pose, HIPS), yaw(&pose, 3));
+        assert!(
+            (hips + 10.0).abs() < 0.2,
+            "moving right turns it right: {hips}"
+        );
+        assert!(chest.abs() < 0.2, "chest {chest}");
+        for bone in BONES.iter().filter(|b| **b >= 0) {
+            pose.rot[*bone as usize] = [0.0, 0.0, 0.0, 1.0];
+        }
+        draw(&mut s, &mut pose, 5.0);
+        assert!((yaw(&pose, HIPS) - hips).abs() < 0.01, "piled up");
+        s.tune(&[0.0; 21]);
+        draw(&mut s, &mut pose, 5.0);
+        assert!(yaw(&pose, HIPS).abs() < 0.01, "off puts the pelvis back");
+    }
+
+    #[test]
+    fn two_seeds_stand_apart_and_none_is_the_old_figure() {
+        let mut shape = [0.0; SHAPE_PARAMS];
+        let pose_of = |shape| {
+            let mut s = figure(shape, true);
+            let mut pose = Rig8::new();
+            draw(&mut s, &mut pose, 0.0);
+            chain_rotation(&pose, HEAD)
+        };
+        let plain = pose_of(shape);
+        assert!(plain[3].abs() > 0.99999, "{plain:?}");
+        shape[0] = 1.0;
+        shape[1] = 3.0;
+        let a = pose_of(shape);
+        shape[1] = 4.0;
+        let b = pose_of(shape);
+        assert!(!close_q(a, b), "{a:?} {b:?}");
     }
 }
