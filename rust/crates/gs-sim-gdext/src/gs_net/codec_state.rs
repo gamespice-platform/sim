@@ -235,12 +235,6 @@ impl GSSimSnapshotCodec {
     fn encode_state(&self, mut behaviour: Gd<Object>, declarations: AnyArray, pad: i64) -> VarArray {
         crate::calls::hit("GSSimSnapshotCodec.encode_state");
         let l = &self.layout;
-        let open = behaviour.get("_snapshot_reads_open").booleanize();
-        let mut reads = if open {
-            dictionary(&behaviour, "_snapshot_reads")
-        } else {
-            VarDictionary::new()
-        };
         let mut recorded = VarDictionary::new();
         let mut rated: Array<StringName> = Array::new();
         let mut out = Writer::new();
@@ -254,20 +248,10 @@ impl GSSimSnapshotCodec {
                 continue;
             };
             let prop = &l.props[index];
-            // `_read_for_send`: once per property while a snapshot is open.
-            let value = match reads.get(prop) {
-                Some(value) => value,
-                None => {
-                    let value = if l.direct_reads {
-                        behaviour.get(prop)
-                    } else {
-                        behaviour.call("_net_read_property", &[prop.to_variant()])
-                    };
-                    if open {
-                        reads.set(prop, &value);
-                    }
-                    value
-                }
+            let value = if l.direct_reads {
+                behaviour.get(prop)
+            } else {
+                behaviour.call("_net_read_property", &[prop.to_variant()])
             };
             out.write_bits(index as i64, 6);
             let d = &self.decls()[index];
