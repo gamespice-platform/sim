@@ -62,7 +62,9 @@ pub struct GSSimDualPeer {
     warn: Callable,
     #[var]
     debug: Callable,
+    #[var(no_set)]
     demux: Option<Gd<GSSimUdpDemux>>,
+    #[var(no_set)]
     screen: Option<Gd<GSSimTcpScreen>>,
     members: BTreeMap<i32, Member>,
     /// WebSocket peer id -> the client behind the screen, read when it joins: the screen's link may close before the
