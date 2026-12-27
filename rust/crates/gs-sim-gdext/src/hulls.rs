@@ -250,6 +250,8 @@ impl GSSimHullWorld {
     fn end(&mut self) {
         crate::calls::hit("GSSimHullWorld.end");
         self.live = false;
+        // The next loop tracks again when its reads are native; a script loop must find no heights.
+        self.tracked.clear();
     }
 
     #[func]

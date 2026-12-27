@@ -153,3 +153,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 149 | GSSimZzHands, GSSimZzBallistics, GSSimZzDisasters (Zombie Zone's per-tick grenade, bot, supply, bullet and disaster hooks). Additive. |
 | 150 | `GSSimZzGait` (stand-in sprint and slide, one call a drive); `GSSimZzBallistics` takes the game in `resolve_shot` and lands flown bullets itself (`on_spawned`, `on_hit`, `on_expired`). Additive but for `resolve_shot`, which only Zombie Zone calls. |
 | 151 | GSSimBarrelSmoke (the heat of every gun barrel drawn and the smoke off them) and `GSSimCarryState.set_kick` (how the gun in hand kicks the figure). Additive. |
+| 152 | GSSimMotorBatch.stand_hulls and the row bit 128: a crouched walker's stand-up test sees hulls resting on their own. Additive. |

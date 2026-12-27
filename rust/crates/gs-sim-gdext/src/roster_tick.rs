@@ -79,7 +79,7 @@ names! {
     _fill_buttons, _fill_clean, _fill_speed, load_fraction, _consts_native, _consts_surface, _consts_speed, _consts_c,
     _consts_push, _consts_scales, _mstate, speed_for, _surface, _effects, _effects_clean, _modes, surfaces, perf_caches,
     idle_fast_path, reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
-    _ground_node, batch_body, batch_states, batch_crouch, batch_fill, batch_tun_custom, batch_clocks, _crouch_pending,
+    _ground_node, batch_body, batch_states, batch_crouch, batch_fill, batch_tun_custom, batch_clocks, _crouch_pending, batch_stand_hulls,
     _body_waits, view_turn, ticks_simulated, settled_ground_ticks, reused_ground_ticks,
     depenetrated_ticks, embedded_ticks, lifted_ticks, stuck_ticks, duplicate_plane_ticks, crease_leg_ticks, split_leg_ticks,
     slides, wall_runs,
@@ -733,7 +733,9 @@ impl GSSimRosterTick {
         }
         self.asked.set(Why::Rest);
         let rest = grounded && field::<bool>(m, &k._rest_valid)?;
-        let mut bits = ROW_CONSTS | ROW_CROUCH | ROW_FILL;
+        // The addon's own stand-hulls bit (gs-player-controller 89); 0 where it has none.
+        let stand = field::<i64>(m, &k.batch_stand_hulls).unwrap_or(0);
+        let mut bits = ROW_CONSTS | ROW_CROUCH | ROW_FILL | stand;
         if rest {
             if !field::<bool>(m, &k._rest_native)? {
                 return None;

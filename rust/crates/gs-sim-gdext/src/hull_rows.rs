@@ -177,7 +177,7 @@ impl GSSimHullRows {
                 continue;
             }
             let height = body.height(part);
-            out.push(&hull_against(feet, height, body.radius, me).to_variant());
+            out.push(&hull_against(feet, height, body.radius, body.crouch, me).to_variant());
         }
         out
     }
@@ -312,7 +312,7 @@ impl GSSimHullRows {
             } else {
                 (body.feet, body.height(None))
             };
-            out.push(&hull_against(feet, height, body.radius, mover.me).to_variant());
+            out.push(&hull_against(feet, height, body.radius, body.crouch, mover.me).to_variant());
         }
         out
     }
@@ -349,13 +349,14 @@ impl GSSimHullRows {
 }
 
 /// `FcSolidBody.hull_against`: scalars in f64 and vector parts in f32, as GDScript keeps them.
-fn hull_against(feet: Vector3, height: f64, radius: f64, me: Vector3) -> Aabb {
+/// A mover `crouch` or more under `feet` is under the hull, not beside it: no set-back.
+fn hull_against(feet: Vector3, height: f64, radius: f64, crouch: f64, me: Vector3) -> Aabb {
     let r = radius as f32;
     let wide = (radius * 2.0) as f32;
     let mut at = feet - Vector3::new(r, 0.0, r);
     let mut size = Vector3::new(wide, height as f32, wide);
     let up = f64::from(me.y) - f64::from(feet.y);
-    if up < height && up > -height * 0.7 {
+    if up < height && up > -(height * 0.7).min(crouch - TOP_OVERLAP) {
         let dx = f64::from(me.x) - f64::from(feet.x);
         let dz = f64::from(me.z) - f64::from(feet.z);
         let in_x = radius * 2.0 - dx.abs();
@@ -389,27 +390,33 @@ mod tests {
 
     #[test]
     fn a_far_hull_is_whole() {
-        let hull = hull_against(Vector3::new(2.0, 0.0, 0.0), 1.8, 0.4, ME);
+        let hull = hull_against(Vector3::new(2.0, 0.0, 0.0), 1.8, 0.4, 1.2, ME);
         assert_eq!(hull.size, Vector3::new(0.8, 1.8, 0.8));
     }
 
     #[test]
     fn a_shallow_overlap_is_set_back_to_the_mover() {
         // The mover stands on the hull's low side (dx < 0), 0.1 m inside it.
-        let hull = hull_against(Vector3::new(0.7, 0.0, 0.0), 1.8, 0.4, ME);
+        let hull = hull_against(Vector3::new(0.7, 0.0, 0.0), 1.8, 0.4, 1.2, ME);
         assert!((hull.position.x - 0.4005).abs() < 1e-5);
         assert!((hull.size.x - 0.6995).abs() < 1e-5);
-        let hull = hull_against(Vector3::new(0.0, 0.0, -0.7), 1.8, 0.4, ME);
+        let hull = hull_against(Vector3::new(0.0, 0.0, -0.7), 1.8, 0.4, 1.2, ME);
         assert!((hull.position.z + 1.1).abs() < 1e-5);
         assert!((hull.size.z - 0.6995).abs() < 1e-5);
     }
 
     #[test]
     fn a_mover_on_top_trims_the_top_and_a_deep_overlap_is_left() {
-        let hull = hull_against(Vector3::new(0.7, -1.78, 0.0), 1.8, 0.4, ME);
+        let hull = hull_against(Vector3::new(0.7, -1.78, 0.0), 1.8, 0.4, 1.2, ME);
         assert!((hull.size.y - 1.7795).abs() < 1e-5);
-        let hull = hull_against(Vector3::new(0.1, 0.0, 0.0), 1.8, 0.4, ME);
+        let hull = hull_against(Vector3::new(0.1, 0.0, 0.0), 1.8, 0.4, 1.2, ME);
         assert_eq!(hull.size.x, 0.8);
+    }
+
+    #[test]
+    fn a_hull_over_a_crouched_mover_is_not_set_back() {
+        let hull = hull_against(Vector3::new(0.7, 1.2, 0.0), 1.8, 0.4, 1.2, ME);
+        assert_eq!(hull.size, Vector3::new(0.8, 1.8, 0.8));
     }
 
     #[cfg(feature = "unlag")]

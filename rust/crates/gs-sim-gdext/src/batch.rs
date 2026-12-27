@@ -510,6 +510,14 @@ impl GSSimMotorBatch {
         mstate::ROW_FILL
     }
 
+    /// The row bit ([`mstate::ROW_STAND_HULLS`]) with which a crouching row's stand-up test sees
+    /// hulls resting on the walker's (gs-player-controller 89).
+    #[func]
+    fn stand_hulls(&self) -> i64 {
+        crate::calls::hit("GSSimMotorBatch.stand_hulls");
+        mstate::ROW_STAND_HULLS
+    }
+
     /// Rows ticked and `run` calls since the last reset.
     #[func]
     fn counters(&self) -> PackedInt64Array {
@@ -640,11 +648,18 @@ impl GSSimMotorBatch {
                 let Some(m) = mp.get(row * ROWS_META_LEN..(row + 1) * ROWS_META_LEN) else {
                     break;
                 };
-                let Some(crouched) = state_row(&state, body, tun, m, c.as_slice(), e, r) else {
+                let ahead = !held.is_empty();
+                let Some(crouched) = state_row(&state, body, tun, m, c.as_slice(), e, r, ahead)
+                else {
                     break;
                 };
+                let last_of_run = resizes(m, c.as_slice(), &crouched);
                 held_states.push(state);
                 held_crouch.push(crouched);
+                if last_of_run {
+                    held.push(c);
+                    break;
+                }
             }
             held.push(c);
         }
@@ -723,14 +738,20 @@ impl GSSimMotorBatch {
             if opened {
                 d.body.clone().bind_mut().body.begin_tick();
             }
-            let Some(crouched) = state_row(&d.state, &d.body, &d.tun, m, &sr.cols, e, r) else {
+            let ahead = !held.is_empty();
+            let crouched = state_row(&d.state, &d.body, &d.tun, m, &sr.cols, e, r, ahead);
+            let Some(crouched) = crouched else {
                 if opened {
                     d.body.clone().bind_mut().body.end_tick();
                 }
                 break;
             };
+            let last_of_run = resizes(m, &sr.cols, &crouched);
             src.push((d.body.clone(), d.tun.clone()));
             held.push((slot, crouched));
+            if last_of_run {
+                break;
+            }
         }
         self.ticks(&src, mp, ROWS_META_LEN, &input, from);
         for (i, (body, _)) in src.iter().enumerate() {
@@ -816,8 +837,9 @@ fn var_src(bodies: &VarArray, tuns: &VarArray, from: i64, to: i64) -> Vec<Src> {
 }
 
 /// A state row's input past its columns: its kept values, its crouch when it asks for one
-/// (`ROW_CROUCH`), then its rest stamp. `None` when a crouching row lacks the crouch columns or
-/// tun (the run ends there and the script ticks it).
+/// (`ROW_CROUCH`), then its rest stamp. `None` ends the run before the row: it lacks the crouch
+/// columns or tun, or (`ahead`: the run holds earlier rows) it has to see where they end up.
+#[allow(clippy::too_many_arguments)]
 fn state_row(
     state: &Gd<GSSimMotorState>,
     body: &Gd<GSSimFpsBody>,
@@ -826,11 +848,12 @@ fn state_row(
     c: &[f64],
     e: &[f64],
     r: &mut [f64],
+    ahead: bool,
 ) -> Option<Crouched> {
     let st = state.bind();
     mstate::fill_consts(st.consts.as_ref(), e, r);
     let crouched = if e[1] as i64 & mstate::ROW_CROUCH != 0 {
-        crouch_row(body, tun, m, c, e, r)?
+        crouch_row(body, tun, m, c, e, r, ahead)?
     } else {
         None
     };
@@ -901,8 +924,17 @@ fn state_answer(
     old
 }
 
+/// Whether the row's crouch changes a hull's height. It is then the last of its run: the game's
+/// turn resizes the hull before a later player gathers it.
+fn resizes(m: &[i64], c: &[f64], crouched: &Crouched) -> bool {
+    m[0] == 3
+        && crouched
+            .as_ref()
+            .is_some_and(|(cc, _)| cc[crouch::FRACTION] != c[crouch::FRACTION])
+}
+
 /// A `ROW_CROUCH` row's crouch ([`crouch::row`]) through its own body: `None` when the row lacks
-/// the crouch columns or tun.
+/// the crouch columns or tun, or its stand-up test needs rows still ahead of the game (`ahead`).
 fn crouch_row(
     body: &Gd<GSSimFpsBody>,
     tun: &PackedFloat64Array,
@@ -910,6 +942,7 @@ fn crouch_row(
     c: &[f64],
     e: &[f64],
     r: &mut [f64],
+    ahead: bool,
 ) -> Option<Crouched> {
     if c.len() < crouch::COLS_LEN {
         return None;
@@ -917,7 +950,23 @@ fn crouch_row(
     let t = crouch::Tun::read(tun.as_slice())?;
     let mut body = body.clone();
     let mut b = body.bind_mut();
-    Some(crouch::row(&t, c, e, r, |at, h, radius| {
-        b.crouch_overlaps(at, h, radius, m[1], m[2])
-    }))
+    // Bit 128 on a hull-world row: hulls resting on the walker's own block standing up too.
+    let hulls = e[1] as i64 & mstate::ROW_STAND_HULLS != 0 && m[0] == 3;
+    let mut unanswered = false;
+    let row = crouch::row(&t, c, e, r, |at, h, radius| {
+        if b.crouch_overlaps(at, h, radius, m[1], m[2]) {
+            return true;
+        }
+        if !hulls {
+            return false;
+        }
+        // Earlier rows of this run have not moved in the hull world yet.
+        if ahead || b.gather(m[0], c).is_none() {
+            unanswered = true;
+            return true;
+        }
+        let boxes = b.gathered().iter().map(|s| (s.pos, s.size));
+        crouch::hull_above(boxes, at, h, radius)
+    });
+    (!unanswered).then_some(row)
 }

@@ -42,6 +42,9 @@ pub const ROW_FILL: i64 = 32;
 /// In `extra[1]`: the script did not open the row's body for the tick: the batch begins it before
 /// the row's crouch and ends it after the run (gs-player-controller 75).
 pub const ROW_BODY: i64 = 64;
+/// In `extra[1]`, with [`ROW_CROUCH`]: the stand-up test also sees hulls resting on the walker's
+/// (gs-player-controller 89, `GSFpsBody.stand_blocked`).
+pub const ROW_STAND_HULLS: i64 = 128;
 /// Flags [`events`] adds to a row's answer: events were looked at (the bits after it hold), the
 /// mode changed, the height changed, a slide started or ended, a wall run started or ended.
 pub const OUT_EVENTS: i64 = 64;

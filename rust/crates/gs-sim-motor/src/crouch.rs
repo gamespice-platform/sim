@@ -108,6 +108,29 @@ fn position_for(tun: &Tun, current: f64, fraction: f64, airborne: bool, pos: Vec
     moved
 }
 
+/// The hull half of `GSFpsHullBody.stand_blocked`: whether a box (`(pos, size)`) resting at or
+/// above `at.y` meets the walker's box of `height` centred on `at`. f32 as `AABB.intersects`.
+pub fn hull_above(
+    boxes: impl IntoIterator<Item = (Vec3, Vec3)>,
+    at: Vec3,
+    height: f64,
+    radius: f64,
+) -> bool {
+    let half = Vec3::new(radius as f32, (height * 0.5) as f32, radius as f32);
+    let (from, size) = (at - half, half + half);
+    let end = from + size;
+    boxes.into_iter().any(|(pos, box_size)| {
+        let far = pos + box_size;
+        pos.y >= at.y
+            && from.x < far.x
+            && end.x > pos.x
+            && from.y < far.y
+            && end.y > pos.y
+            && from.z < far.z
+            && end.z > pos.z
+    })
+}
+
 /// `_update_crouch(state, command, delta)`. `overlaps(centre, height, radius)` is the body's.
 #[allow(clippy::too_many_arguments)]
 pub fn update(
@@ -198,6 +221,18 @@ pub fn row(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hull_above_takes_only_a_box_resting_at_or_over_the_probe() {
+        let at = Vec3::new(0.0, 0.9, 0.0);
+        let size = Vec3::new(0.6, 1.0, 0.6);
+        let over = (Vec3::new(-0.3, 1.2, -0.3), size);
+        let beside = (Vec3::new(-0.3, 0.0, -0.3), size);
+        let aside = (Vec3::new(0.3, 1.2, -0.3), size);
+        assert!(hull_above([over], at, 1.8, 0.3));
+        assert!(!hull_above([beside], at, 1.8, 0.3));
+        assert!(!hull_above([aside], at, 1.8, 0.3));
+    }
 
     const TUN: Tun = Tun {
         can_crouch: true,
