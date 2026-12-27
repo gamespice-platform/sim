@@ -71,6 +71,34 @@ static func run(check: Callable, host: Node) -> void:
 	skeleton.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.5, 0.0))
 	var falling: Transform3D = eyes.call(&"eye", skeleton, bone, face_down, face_down, face_down, 0.0, space, query)
 	check.call(falling.basis.is_equal_approx(face_down.basis), "a head in the air keeps its view")
+	# A face planted on the floor turns through straight down and beyond.
+	skeleton.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, 0.0))
+	var upright := true
+	var furthest := 0.0
+	var was := Quaternion.IDENTITY
+	for degrees in range(0, 141, 2):
+		var turned := Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(float(degrees))), Vector3.ZERO)
+		var seen: Transform3D = eyes.call(&"eye", skeleton, bone, turned, turned, turned, 0.0, space, query)
+		var now := seen.basis.get_rotation_quaternion()
+		upright = upright and seen.basis.y.y > 0.0 and seen.basis.is_conformal()
+		if degrees > 0:
+			furthest = maxf(furthest, rad_to_deg(was.angle_to(now)))
+		was = now
+	check.call(upright and furthest < 5.0, "a face tipping past straight down keeps its view up and steady (%.1f deg)" % furthest)
+	var shelf := StaticBody3D.new()
+	var plank := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(4.0, 0.05, 4.0)
+	plank.shape = slab
+	shelf.add_child(plank)
+	shelf.position = Vector3(0.0, 0.45, 0.0)
+	world.add_child(shelf)
+	await host.get_tree().physics_frame
+	await host.get_tree().physics_frame
+	var under := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.2, 0.0))
+	var below: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, under, under, 1.0, space, query)
+	check.call(below.origin.y < 0.42, "an eye under a shelf stays under it (%.2f m)" % below.origin.y)
+	shelf.free()
 	var trunk := Skeleton3D.new()
 	trunk.add_bone("Hips")
 	trunk.add_bone("Neck")
@@ -83,6 +111,10 @@ static func run(check: Callable, host: Node) -> void:
 	var pushed: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, inside, inside, 1.0, space, query)
 	check.call(pushed.origin.is_equal_approx(Vector3(0.3, 1.8, 0.0)),
 		"an eye inside its own trunk is put beside it (%s)" % pushed.origin)
+	var collar := Transform3D(Basis.IDENTITY, Vector3(0.1, 2.25, 0.0))
+	var over: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, collar, collar, 1.0, space, query)
+	check.call(over.origin.is_equal_approx(Vector3(0.3, 2.25, 0.0)),
+		"and one just over the open neck is put beside it (%s)" % over.origin)
 	var clear_of := Transform3D(Basis.IDENTITY, Vector3(0.5, 1.8, 0.0))
 	var left: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, clear_of, clear_of, 1.0, space, query)
 	check.call(left.origin.is_equal_approx(clear_of.origin), "and one clear of it stays (%s)" % left.origin)

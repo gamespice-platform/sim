@@ -17,6 +17,9 @@ const DOWN_AT_CLEAR: f32 = -0.25;
 /// How close to the line of its own body's trunk a severed head's eye comes, metres: nearer it looked
 /// out from inside the chest or the pack.
 const TRUNK: f32 = 0.3;
+/// How far that line runs on past the `Neck`, metres: the collar stands open where the head came off,
+/// and an eye just over it looked down inside the body.
+const COLLAR: f32 = 0.2;
 
 fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -104,7 +107,8 @@ impl GSSimDeathEyes {
                 let to_world = skeleton.get_global_transform();
                 let low = to_world * skeleton.get_bone_global_pose(*hips).origin;
                 let high = to_world * skeleton.get_bone_global_pose(*neck).origin;
-                out.origin = out_of(out.origin, low, high);
+                let collar = (high - low).normalized_or_zero() * COLLAR;
+                out.origin = out_of(out.origin, low, high + collar);
             }
         }
         query.set_from(from);
@@ -148,7 +152,15 @@ fn off_the_ground(
     space: &mut Gd<PhysicsDirectSpaceState3D>,
     query: &mut Gd<PhysicsRayQueryParameters3D>,
 ) -> Transform3D {
-    query.set_from(out.origin + Vector3::UP * SINK);
+    // Under a shelf or a stair the ground is looked for from under it, not from on top of it. A head
+    // sunk into the floor starts inside it, which the ray up does not report.
+    query.set_from(out.origin);
+    query.set_to(out.origin + Vector3::UP * SINK);
+    let roof = space.intersect_ray(&*query).get("position");
+    let from = roof.map_or(out.origin + Vector3::UP * SINK, |point| {
+        point.to::<Vector3>() - Vector3::UP * 0.01
+    });
+    query.set_from(from);
     query.set_to(out.origin - Vector3::UP * LOW);
     let Some(point) = space.intersect_ray(&*query).get("position") else {
         return out;
@@ -157,21 +169,39 @@ fn off_the_ground(
     out.origin.y = out.origin.y.max(ground + CLEAR);
     let height = ((out.origin.y - ground - CLEAR) / (LOW - CLEAR)).clamp(0.0, 1.0);
     let limit = DOWN_AT_CLEAR + (-1.0 - DOWN_AT_CLEAR) * height;
-    let ahead = -out.basis.col_c();
-    if ahead.y >= limit {
-        return out;
-    }
-    // About the level axis across the view; looking straight down there is none, so the eye's own.
-    let across = ahead.cross(Vector3::UP);
-    let axis = if across.length_squared() > 1e-6 {
-        across.normalized()
-    } else {
-        let right = out.basis.col_a();
-        Vector3::new(right.x, 0.0, right.z).normalized()
-    };
-    if axis.is_normalized() {
-        let turn = limit.asin() - ahead.y.clamp(-1.0, 1.0).asin();
-        out.basis = Basis::from_axis_angle(axis, turn) * out.basis;
-    }
+    out.basis = levelled(out.basis, limit);
     out
+}
+
+/// [param view] looking no further down than [param limit] (the look direction's y), its roll kept.
+fn levelled(view: Basis, limit: f32) -> Basis {
+    let right = view.col_a();
+    let ahead = -view.col_c();
+    if ahead.y >= limit {
+        return view;
+    }
+    let level = |v: Vector3| Vector3::new(v.x, 0.0, v.z);
+    // Past straight down the look itself points backwards: the heading then comes from the eye's
+    // right side, which tipping forward does not turn.
+    let flat = level(ahead);
+    let steady = Vector3::UP.cross(right) + flat * (1.0 - level(right).length_squared()).max(0.0);
+    let weight = ((limit - ahead.y) / 0.3)
+        .max((-ahead.y - 0.7) / 0.2)
+        .clamp(0.0, 1.0);
+    let mut heading =
+        flat.normalized_or_zero() * (1.0 - weight) + steady.normalized_or_zero() * weight;
+    if heading.length_squared() < 1e-6 {
+        // On its side and looking straight down: the way the crown points.
+        heading = level(view.col_b());
+    }
+    if heading.length_squared() < 1e-6 {
+        return view;
+    }
+    let look = heading.normalized() * (1.0 - limit * limit).max(0.0).sqrt() + Vector3::UP * limit;
+    let side = right - look * right.dot(look);
+    if side.length_squared() < 1e-6 {
+        return view;
+    }
+    let side = side.normalized();
+    Basis::from_cols(side, (-look).cross(side), -look)
 }
