@@ -48,7 +48,7 @@ pub use body::{
     BRACE_SLACK, WALL_LIFT, Wall, WallLeg, aim, brace, held_turns, on_wall, two_bone_from,
     two_bone_under,
 };
-pub use carry::{CarryBody, CarryFrame, CarryStyle, carry};
+pub use carry::{CarryBody, CarryFrame, CarryStyle, ChestKick, body_kick, carry};
 
 pub(crate) const IDENTITY_Q: Quat = [0.0, 0.0, 0.0, 1.0];
 pub(crate) const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);

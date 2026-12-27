@@ -781,6 +781,7 @@ pub struct GSSimFigurePose {
     poses: Vec<Option<Xform>>,
     rots: Vec<Option<Quat>>,
     carry_body: Option<CarryBody>,
+    chest_kick: gs_sim_figure::ChestKick,
     carry_style: Option<CarryStyle>,
     carry_state: Option<Gd<GSSimCarryState>>,
     /// The ease out of a clip cut the next [`GSSimFigurePose::upper`] writes over its aim.
@@ -959,6 +960,7 @@ impl GSSimFigurePose {
         grip_pose: PackedFloat32Array,
     ) {
         crate::calls::hit("GSSimFigurePose.carry_body");
+        self.chest_kick = None;
         self.carry_body = Some(CarryBody {
             chest_chain: chest_chain.to_vec(),
             shoulder,
@@ -992,8 +994,15 @@ impl GSSimFigurePose {
         self.arm_bases.push((bone, turns));
     }
 
+    /// Whether [`GSSimFigurePose::carry_style`] reads a seventh value, the body kick in degrees.
+    #[func]
+    fn carry_kicks_body(&self) -> bool {
+        crate::calls::hit("GSSimFigurePose.carry_kicks_body");
+        true
+    }
+
     /// A `GSHumanoidCarry` as the carry reads it: the five grips and baked turns (ready, sprint,
-    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll.
+    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll[, body_kick].
     #[func]
     fn carry_style(
         &mut self,
@@ -1006,11 +1015,24 @@ impl GSSimFigurePose {
     ) {
         crate::calls::hit("GSSimFigurePose.carry_style");
         let turns = quats(&turns);
-        let (Ok(g), Ok(t), &[follow, kick, kick_climb, bolt, bolt_back, bolt_roll]) = (
+        let (
+            Ok(g),
+            Ok(t),
+            &[
+                follow,
+                kick,
+                kick_climb,
+                bolt,
+                bolt_back,
+                bolt_roll,
+                ref more @ ..,
+            ],
+        ) = (
             <[Vector3; 5]>::try_from(grips.as_slice()),
             <[Quat; 5]>::try_from(turns.as_slice()),
             values.as_slice(),
-        ) else {
+        )
+        else {
             self.carry_style = None;
             return;
         };
@@ -1022,6 +1044,7 @@ impl GSSimFigurePose {
             run_sway: v3(run_sway),
             kick,
             kick_climb,
+            body_kick: more.first().copied().unwrap_or(0.0),
             bolt,
             bolt_back,
             bolt_roll,
@@ -1075,6 +1098,13 @@ impl GSSimFigurePose {
             &self.parents,
             &mut self.poses,
             &mut self.rots,
+        );
+        gs_sim_figure::body_kick(
+            &mut s,
+            &body.chest_chain,
+            &xf(&to_figure),
+            style.body_kick * f.kick,
+            &mut self.chest_kick,
         );
         match gs_sim_figure::carry(
             &mut s,
@@ -1220,6 +1250,13 @@ impl GSSimFigurePose {
             frame,
         ) {
             carried = true;
+            gs_sim_figure::body_kick(
+                &mut s,
+                &body.chest_chain,
+                &to,
+                style.body_kick * f.kick,
+                &mut self.chest_kick,
+            );
             grip = gs_sim_figure::carry(&mut s, body, style, [a, b, c], keyed.as_slice(), &to, &f);
         }
         if let &[a, b, c] = support_bones.as_slice() {
