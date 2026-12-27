@@ -142,6 +142,7 @@ const MODULES := {
 	&"toy_swings": &"GSSimToySwings",
 	&"flights": &"GSSimFlights",
 	&"bullet_flight": &"GSSimBulletFlight",
+	&"bullets": &"GSSimBullets",
 	&"view_roster": &"GSSimViewRoster",
 	&"drop_rows": &"GSSimDropRows",
 	&"body_place": &"GSSimBodyPlace",

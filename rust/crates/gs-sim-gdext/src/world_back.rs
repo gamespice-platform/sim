@@ -1,5 +1,5 @@
 //! [`GSSimWorld::write_back`]: what a turn moved, written into the arsenals the scripts hold. gs-weapon's
-//! `gs_weapon_native_world.gd` `_take` is the specification, and runs whatever is left to it.
+//! `gs_weapon_native_world.gd` is the table: it is asked only to make a weapon a turn moved, added or dropped.
 
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use crate::any_dict;
 use crate::roster_tick::{field, is, put};
-use crate::world::GSSimWorld;
+use crate::world::{GSSimWorld, event_row};
 
 /// The first of a held row's nine state values.
 const STATE: usize = 5;
@@ -28,6 +28,8 @@ names! {
     _next_use_tick, _use_index, _switch_to, _holstering, _charge_announced, _previous, _burst_left, _charge_started,
     _held_ticks, _buffer_until, _switch_done_tick, _reload_done_tick, _reloading, _current,
     def, magazine, fire_mode_index, behaviour, state,
+    _rebuild, dry_used, reload_started, reload_finished, charge_full, switched, fire_mode_changed, ammo_changed,
+    carried_changed,
     since_use, bloom, motion, spread_factor, spread_now, recoil_n, recoil_tick, recoil_ax, recoil_ay,
 }
 
@@ -63,15 +65,16 @@ struct Row {
 impl GSSimWorld {
     /// Writes what the last [method turns] moved into [param arsenals] (`{player: GSWeaponArsenal}`): the weapons, the pools
     /// (named by [param pools]) and the clocks, then calls [param rig_in] with the player and its [method clocks] and has
-    /// the arsenal tell [param table] of the next change. [param defs] are the weapon definitions by number. Returns the
-    /// players left with nothing written, for the script: a turn moved, added or dropped one of their weapons.
+    /// the arsenal tell [param table] of the next change. [param defs] are the weapon definitions by number. When a turn
+    /// moved, added or dropped a weapon, `table._rebuild(held rows, arsenal)` lays the script's weapons out first.
+    /// Returns the players left with nothing written: that failed, or [param table] has no such method.
     #[func(gd_self)]
     fn write_back(
         this: Gd<Self>,
         arsenals: AnyDictionary,
         defs: AnyArray,
         pools: AnyArray,
-        table: Gd<Object>,
+        mut table: Gd<Object>,
         rig_in: Callable,
     ) -> PackedInt64Array {
         crate::calls::hit("GSSimWorld.write_back");
@@ -98,19 +101,32 @@ impl GSSimWorld {
         let told = rig_in.is_valid();
         let mut left = Vec::new();
         NAMES.with(|n| {
+            let rebuilds = table.has_method(&n._rebuild);
             for (id, mut arsenal, row) in rows {
                 if !arsenal.is_instance_valid() {
                     continue;
                 }
-                let Some(pieces) = pieces_of(n, &arsenal, &row.held, &defs) else {
-                    left.push(id);
-                    continue;
-                };
                 let Some(mut told_box) = field::<VarArray>(&arsenal, &n._revision_box) else {
                     left.push(id);
                     continue;
                 };
                 told_box.set(1, false);
+                let mut pieces = pieces_of(n, &arsenal, &row.held, &defs);
+                if pieces.is_none() && rebuilds {
+                    let held = PackedFloat64Array::from(row.held.concat());
+                    let args = [held.to_variant(), arsenal.to_variant()];
+                    if table
+                        .call(&n._rebuild, &args)
+                        .try_to::<bool>()
+                        .unwrap_or(false)
+                    {
+                        pieces = pieces_of(n, &arsenal, &row.held, &defs);
+                    }
+                }
+                let Some(pieces) = pieces else {
+                    left.push(id);
+                    continue;
+                };
                 for (mut piece, values) in pieces.into_iter().zip(&row.held) {
                     write_piece(n, &mut piece, values);
                 }
@@ -130,6 +146,54 @@ impl GSSimWorld {
             }
         });
         PackedInt64Array::from(left)
+    }
+
+    /// Emits what the last [method turns] did ([method events]) on the signals of [param arsenals] (`{player:
+    /// GSWeaponArsenal}`), in the order things happened. [param pools] names the pools. A listener may write to any
+    /// arsenal, seat or unseat one, or ask this world anything.
+    #[func(gd_self)]
+    fn raise_events(this: Gd<Self>, arsenals: AnyDictionary, pools: AnyArray) {
+        crate::calls::hit("GSSimWorld.raise_events");
+        // Copied out first: nothing here may be borrowed while a listener runs.
+        let told: Vec<(i64, [f64; 4])> = {
+            let me = this.bind();
+            let events = me.world.events.iter();
+            events
+                .map(|(slot, event)| (me.id_of(*slot), event_row(event)))
+                .collect()
+        };
+        if told.is_empty() {
+            return;
+        }
+        NAMES.with(|n| {
+            for (id, [kind, a, b, _]) in told {
+                let arsenal = arsenals.get(id).map(|v| v.try_to::<Gd<Object>>());
+                let Some(Ok(mut arsenal)) = arsenal else {
+                    continue;
+                };
+                if !arsenal.is_instance_valid() {
+                    continue;
+                }
+                let (a, b) = (a as i64, b as i64);
+                let one = [a.to_variant()];
+                let two = [a.to_variant(), b.to_variant()];
+                match kind as i64 {
+                    0 => arsenal.emit_signal(&n.dry_used, &one),
+                    1 => arsenal.emit_signal(&n.reload_started, &one),
+                    2 => arsenal.emit_signal(&n.reload_finished, &two),
+                    3 => arsenal.emit_signal(&n.charge_full, &one),
+                    4 => arsenal.emit_signal(&n.switched, &two),
+                    5 => arsenal.emit_signal(&n.fire_mode_changed, &two),
+                    6 => {
+                        let Some(pool) = pools.get(a as usize) else {
+                            continue;
+                        };
+                        arsenal.emit_signal(&n.ammo_changed, &[pool, b.to_variant()])
+                    }
+                    _ => arsenal.emit_signal(&n.carried_changed, &[]),
+                };
+            }
+        });
     }
 }
 

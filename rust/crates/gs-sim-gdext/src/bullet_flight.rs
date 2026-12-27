@@ -1,4 +1,4 @@
-//! `GSSimBulletFlight`: gs-weapon's simulated bullets (`GSWeaponBullets.step`). It flies a run of bullets that meet
+//! `GSSimBulletFlight`: the simulated bullets of gs-weapon before API 104 (`GSSimBullets` since). It flies a run of bullets that meet
 //! nothing in one call, world rays included, and stops at the first the script must fly: a hit, an end, or a rewind whose
 //! bodies it was not told of (`rewound`).
 
@@ -7,15 +7,15 @@ use godot::prelude::*;
 use gs_sim_weapon::bullet::V3;
 use gs_sim_weapon::bullet_flight::{Bounds, Bullet, Tuning, fly};
 
-fn v3(v: Vector3) -> V3 {
+pub(crate) fn v3(v: Vector3) -> V3 {
     [v.x, v.y, v.z]
 }
 
-fn vector(v: V3) -> Vector3 {
+pub(crate) fn vector(v: V3) -> Vector3 {
     Vector3::new(v[0], v[1], v[2])
 }
 
-fn spheres(centres: &[Vector3], radii: &[f64]) -> impl Iterator<Item = Bounds> {
+pub(crate) fn spheres(centres: &[Vector3], radii: &[f64]) -> impl Iterator<Item = Bounds> {
     centres.iter().zip(radii).map(|(c, r)| Bounds {
         centre: v3(*c),
         radius: *r,

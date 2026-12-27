@@ -7,7 +7,7 @@ use crate::bullet::{V3, add, distance, dot, length, scale, sub};
 /// `GSWeaponTrajectory.GRAVITY`.
 const GRAVITY: f64 = 9.8;
 /// Under this speed (m/s) the script ends a bullet.
-const SLOWEST: f64 = 5.0;
+pub const SLOWEST: f64 = 5.0;
 /// Metres a body's bounds are widened by, so a graze goes to the script's exact test.
 const MARGIN: f64 = 0.01;
 
@@ -96,6 +96,15 @@ pub fn fly(
         }
     }
     Some(b)
+}
+
+/// Damage multiplier at `flown` metres, `GSWeaponTrajectory.falloff`: 1 up to `start`, then linear to `min` at
+/// `max_range`.
+pub fn falloff(flown: f64, start: f64, min: f64, max_range: f64) -> f64 {
+    if min >= 1.0 || flown <= start || max_range <= start {
+        return 1.0;
+    }
+    1.0 + (min - 1.0) * ((flown - start) / (max_range - start)).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]

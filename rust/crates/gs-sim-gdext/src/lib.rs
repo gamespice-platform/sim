@@ -78,6 +78,8 @@ mod brain_think;
 mod brain_walk;
 #[cfg(feature = "weapon")]
 mod bullet_flight;
+#[cfg(feature = "weapon")]
+mod bullets;
 #[cfg(feature = "buses")]
 mod bus_roads;
 #[cfg(feature = "buses")]
