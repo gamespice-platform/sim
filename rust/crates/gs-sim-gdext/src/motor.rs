@@ -1533,7 +1533,8 @@ impl GSSimFpsBody {
         true
     }
 
-    /// The map's volumes on a player that has moved ([`Places::act`]), with the row's own full tun.
+    /// The map's volumes on a player that has moved ([`Places::act`]), with the row's own full tun. `hulls` are
+    /// the boxes of hulls mode 1.
     pub(crate) fn visit(
         &mut self,
         places: &Places,
@@ -1541,6 +1542,7 @@ impl GSSimFpsBody {
         mut v: Visit,
         tp: &[f64],
         ask: &Ask,
+        hulls: &VarArray,
     ) -> Option<Visited> {
         if tp.len() < TICK_TUN_LEN {
             return None;
@@ -1550,7 +1552,7 @@ impl GSSimFpsBody {
         }
         let t = slide_tun(tp, self.math_checks);
         v.radius = t.radius;
-        let has_hulls = self.take_hulls(ask.hulls, &VarArray::new(), s.position)?;
+        let has_hulls = self.take_hulls(ask.hulls, hulls, s.position)?;
         let m = Masks {
             collision: ask.collision,
             pass_out: ask.pass_out,

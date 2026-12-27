@@ -430,6 +430,8 @@ mod covering;
 #[cfg(feature = "present")]
 mod frame_tree;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+#[cfg(feature = "motor")]
+mod map_places;
 mod map_pulses;
 #[cfg(feature = "movers")]
 mod movers;
