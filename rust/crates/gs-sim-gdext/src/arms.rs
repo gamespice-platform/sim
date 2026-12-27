@@ -5,6 +5,7 @@
 
 use std::cell::Cell;
 
+use godot::builtin::{AnyDictionary, Variant};
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_arms::{
@@ -123,6 +124,28 @@ pub struct GSSimViewArms {
 
 #[godot_api]
 impl GSSimViewArms {
+    /// The hand kind a held weapon poses with: its art's own id in `kinds`, else its pose's in `poses`, else a rifle.
+    #[func]
+    fn hand_kind(
+        art: Option<Gd<godot::classes::Object>>,
+        kinds: AnyDictionary,
+        pose: StringName,
+        poses: AnyDictionary,
+    ) -> StringName {
+        crate::calls::hit("GSSimViewArms.hand_kind");
+        let id = art.map_or_else(Variant::nil, |a| a.get("id"));
+        let id = if id.is_nil() {
+            StringName::default().to_variant()
+        } else {
+            id
+        };
+        crate::any_dict::read(kinds)
+            .get(&id)
+            .or_else(|| crate::any_dict::read(poses).get(&pose.to_variant()))
+            .and_then(|v| v.try_to::<StringName>().ok())
+            .unwrap_or_else(|| StringName::from("rifle"))
+    }
+
     /// `GSViewArmsClear.scan`'s `[turned.x, turned.y, turned.z, turn, depth]`.
     #[allow(clippy::too_many_arguments)]
     #[func]

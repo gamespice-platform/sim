@@ -81,6 +81,7 @@ mod calls;
 mod camera_crowd;
 #[cfg(feature = "figure")]
 mod carry_state;
+mod carry_words;
 #[cfg(feature = "seek")]
 mod catching;
 mod cell;

@@ -195,3 +195,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 191 | A shooter command's row (`GSSimInputBatch.push_command`, `encode_command`, `GSSimInputWire`'s `by_row`) may end with the bits its weapon index takes, 8 without it (was a fixed 6, which garbled Fatal Contact's firing commands); `GSSimKnifeTrail.fly` draws a `top_level` trail. |
 | 192 | `GSSimRosterReads.map_bodies` takes `swapped`: a Day of Defeat map's numbers, red 3 and blue 2. Additive. |
 | 193 | `GSSimMatchAir`: the per-tick weather clock of a game that rolls its own skies (age, gusting wind written to the bullets, snow depth, timed reroll, disaster nodes' step), and `GSSimMatchAirView`, which drives the weather node, wind sound and disaster camera shake each frame. Additive. |
+| 194 | `GSSimCarryWords` (`words`, `holds`, `apply`): a gs-weapon arsenal against the net carry words; `GSSimViewArms.hand_kind`. Additive. |
