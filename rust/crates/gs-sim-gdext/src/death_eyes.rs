@@ -58,6 +58,7 @@ impl GSSimDeathEyes {
     /// Keeps the eye of a severed head out of the trunk of [param body], from its `Hips` to its `Neck`.
     #[func]
     fn keep_out(&mut self, body: Option<Gd<Skeleton3D>>) {
+        crate::calls::hit("GSSimDeathEyes.keep_out");
         self.trunk = body.and_then(|skeleton| {
             let hips = skeleton.find_bone("Hips");
             let neck = skeleton.find_bone("Neck");
