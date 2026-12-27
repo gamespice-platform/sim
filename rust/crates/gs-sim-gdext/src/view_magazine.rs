@@ -20,10 +20,26 @@ pub(crate) struct MagazineHand {
     of: Cell<i64>,
     /// 0 on the gun, 1 on the magazine.
     weight: Cell<f64>,
+    /// The reload fraction of the frame before, for how fast the reload runs.
+    fraction: Cell<f64>,
 }
 
 impl MagazineHand {
-    /// Moves the hand of the arms `host` toward the magazine (`held`) or back to the gun over `delta` seconds; its
+    /// Whether the reload of `model` puts the magazine in the hand within the time the hand needs to take its grip: the
+    /// fingers open on the way, so they are around the magazine on the first frame it is carried.
+    pub(crate) fn coming(&self, model: &mut Gd<Object>, delta: f64) -> bool {
+        let now = crate::vehicle_game::num(&model.get("_reload_fraction")).unwrap_or(0.0);
+        let Some(at) = ahead(self.fraction.replace(now), now, delta) else {
+            return false;
+        };
+        crate::vehicle_game::object(model, "_seq").is_some_and(|mut seq| {
+            seq.call("holds_magazine", &[at.to_variant()])
+                .try_to::<bool>()
+                .unwrap_or(false)
+        })
+    }
+
+    /// Moves the hand of the arms `host` toward the magazine (`held`, or about to be) or back to the gun over `delta` seconds; its
     /// eased weight. A node seen for the first time starts where it is.
     pub(crate) fn follow(&self, host: i64, held: bool, delta: f64) -> f64 {
         let to = if held { 1.0 } else { 0.0 };
@@ -35,6 +51,15 @@ impl MagazineHand {
         self.weight.set(now);
         now * now * (3.0 - 2.0 * now)
     }
+}
+
+/// The reload fraction the time of one grip change after `now`; None while no reload runs on that far.
+fn ahead(was: f64, now: f64, delta: f64) -> Option<f64> {
+    if now <= was || delta <= 0.0 {
+        return None;
+    }
+    let at = now + (now - was) / delta * (EASE + delta);
+    (at < 1.0).then_some(at)
 }
 
 fn step(from: f64, to: f64, delta: f64) -> f64 {
@@ -117,6 +142,22 @@ mod tests {
         }
         assert_eq!(last, 1.0);
         assert!(hand.follow(7, false, 1.0 / 60.0) > 0.8);
+    }
+
+    #[test]
+    fn the_hand_is_on_the_magazine_when_it_comes() {
+        let (hand, delta, seconds, takes) = (MagazineHand::default(), 1.0 / 60.0, 2.0, 0.3);
+        let (mut was, mut grips) = (0.0, 0.0);
+        hand.follow(7, false, delta);
+        while was < takes {
+            let now = was + delta / seconds;
+            let near = ahead(was, now, delta).is_some_and(|at| at >= takes);
+            grips = hand.follow(7, near || now >= takes, delta);
+            was = now;
+        }
+        assert_eq!(grips, 1.0);
+        assert_eq!(ahead(0.5, 0.5, delta), None);
+        assert_eq!(ahead(0.98, 0.99, delta), None);
     }
 
     #[test]

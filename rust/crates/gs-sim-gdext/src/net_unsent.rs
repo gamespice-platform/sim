@@ -1,6 +1,6 @@
 //! `GSSimNetUnsent`: one client tick over the players the server stopped sending, so a client neither draws them nor stops
-//! at them: who came back, and every few ticks who fell behind. Fatal Contact's `fc_net_unsent.gd` `step` is the
-//! specification and the fallback; the list of hidden players stays its own.
+//! at them: who came back, and every few ticks who fell behind. Fatal Contact's `fc_net_unsent.gd` calls it, with no script
+//! twin; the list of hidden players stays the script's.
 
 use crate::roster_tick::field;
 use godot::builtin::{AnyArray, AnyDictionary};
@@ -14,6 +14,11 @@ pub struct GSSimNetUnsent {
         "append", "_native_only", "_native",
     ].map(StringName::from))]
     k: [StringName; 12],
+    /// The interpolator has a `newest_tick` of its own (a game's override): it is asked, not the library's tracks.
+    #[var]
+    scripted: bool,
+    /// `replay` at the last step.
+    replayed: bool,
 }
 
 const IDENTITY: usize = 0;
@@ -32,11 +37,12 @@ const NATIVE: usize = 11;
 #[godot_api]
 impl GSSimNetUnsent {
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
 
     /// Shows again the players of [param hidden] whose newest state in [param interpolator] is at most [param gap] ticks
     /// behind the local player's, and with [param look] hides those of [param nets] (by player id) further behind.
-    /// [param on] false shows everyone. [param replay]: a replay poses the bodies, so none is taken off the screen.
+    /// [param on] false shows everyone. [param replay]: a replay poses the bodies, so none is taken off the screen, and the
+    /// hidden ones show from the step it starts to the one it ends.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn step(
@@ -54,17 +60,20 @@ impl GSSimNetUnsent {
         let now = if on { self.own_tick(&nets) } else { -1 };
         let oldest = now - gap;
         // The library's own tracks when it alone keeps them: no script call a player.
-        let mut tracks = if field::<bool>(&interpolator, &k[NATIVE_ONLY]) == Some(true) {
-            field::<Gd<Object>>(&interpolator, &k[NATIVE]).unwrap_or(interpolator)
-        } else {
-            interpolator
-        };
+        let mut tracks =
+            if !self.scripted && field::<bool>(&interpolator, &k[NATIVE_ONLY]) == Some(true) {
+                field::<Gd<Object>>(&interpolator, &k[NATIVE]).unwrap_or(interpolator)
+            } else {
+                interpolator
+            };
         let mut newest = |net_id: i64| -> i64 {
             tracks
                 .call(&k[NEWEST_TICK], &[net_id.to_variant()])
                 .try_to::<i64>()
                 .unwrap_or(-1)
         };
+        let turned = replay != self.replayed;
+        self.replayed = replay;
         // The caller's list is typed to its own script: changed by name, and only when somebody comes or goes.
         let list = hidden.to_variant();
         for i in (0..hidden.len()).rev() {
@@ -80,6 +89,8 @@ impl GSSimNetUnsent {
                 list.call(&k[REMOVE_AT], &[(i as i64).to_variant()]);
                 player.set(&k[UNSENT], &false.to_variant());
                 player.set(&k[VISIBLE], &true.to_variant());
+            } else if turned {
+                player.set(&k[VISIBLE], &replay.to_variant());
             }
         }
         if !look || now < 0 {

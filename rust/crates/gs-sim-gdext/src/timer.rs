@@ -4,6 +4,7 @@
 //! original: the caller's fallback is `OS.delay_usec` and a spin, and no process settings.
 
 use godot::prelude::*;
+use gs_sim_timer::pacer::Pacer;
 use gs_sim_timer::{Resolution, Sleeper};
 
 /// One pacing thread's sleeper; drop it (or call [method release_resolution]) to give the timer resolution back.
@@ -88,5 +89,86 @@ impl GSSimTimer {
     fn resolution_ms(&self) -> i64 {
         crate::calls::hit("GSSimTimer.resolution_ms");
         self.resolution.as_ref().map_or(0, |r| i64::from(r.ms()))
+    }
+}
+
+/// Paces a sim host's frames to its tick rate and measures why a tick came late. Holds a 1 ms OS timer resolution while it
+/// lives (Windows; nothing elsewhere).
+#[derive(GodotClass)]
+#[class(base = RefCounted)]
+pub struct GSSimPacer {
+    pacer: Pacer,
+    resolution: Option<Resolution>,
+}
+
+#[godot_api]
+impl IRefCounted for GSSimPacer {
+    fn init(_base: Base<RefCounted>) -> Self {
+        GSSimPacer {
+            pacer: Pacer::default(),
+            resolution: gs_sim_timer::request_resolution(1),
+        }
+    }
+}
+
+#[godot_api]
+impl GSSimPacer {
+    /// Call once per physics tick, as it starts.
+    #[func]
+    fn note_tick(&mut self) {
+        crate::calls::hit("GSSimPacer.note_tick");
+        self.pacer.note_tick();
+    }
+
+    /// Call once per frame, last: blocks until the next tick at [param rate] ticks a second is due and returns how long it
+    /// waited (usec). With [param catch_up] a frame that ran late starts the next one at once.
+    #[func]
+    fn pace(&mut self, rate: i64, catch_up: bool) -> i64 {
+        crate::calls::hit("GSSimPacer.pace");
+        if rate <= 0 {
+            return 0;
+        }
+        self.pacer.pace(1_000_000 / rate, catch_up)
+    }
+
+    /// The window since the last [method reset_window] at [param rate], times in usec: [code][tick gaps, their p50, p95, max,
+    /// gaps over 1.5 periods, sleep overshoot max, spin stalls, stall max, spin time, frames, frames over a period, wall
+    /// time][/code].
+    #[func]
+    fn window(&self, rate: i64) -> PackedInt64Array {
+        crate::calls::hit("GSSimPacer.window");
+        let w = self.pacer.window(1_000_000 / rate.max(1));
+        PackedInt64Array::from([
+            w.gaps,
+            w.gap_p50,
+            w.gap_p95,
+            w.gap_max,
+            w.late,
+            w.over_max,
+            w.stalls,
+            w.stall_max,
+            w.spin,
+            w.frames,
+            w.frames_over,
+            w.wall,
+        ])
+    }
+
+    #[func]
+    fn reset_window(&mut self) {
+        crate::calls::hit("GSSimPacer.reset_window");
+        self.pacer.reset_window();
+    }
+
+    /// How the wait sleeps, for a log line: the sleep's kind, and whether the 1 ms resolution is held.
+    #[func]
+    fn sleep_line(&self) -> GString {
+        crate::calls::hit("GSSimPacer.sleep_line");
+        let held = if self.resolution.is_some() {
+            ", 1 ms resolution held"
+        } else {
+            ""
+        };
+        (&format!("{}{held}", self.pacer.sleeper().kind().name())).into()
     }
 }

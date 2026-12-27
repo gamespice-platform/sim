@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 
 use crate::mesh::{Bad, RouteMesh, Step};
+use crate::reach::Reach;
+use crate::search::POLYGONS_MAX;
 use crate::{Scratch, Way};
 use gs_sim_math::Vec3;
 
@@ -253,6 +255,7 @@ impl Rides {
 #[derive(Debug, Default)]
 pub struct Sides {
     plain: RouteMesh,
+    reach: Reach,
     rides: Rides,
     kept: HashMap<i32, RouteMesh>,
 }
@@ -260,6 +263,7 @@ pub struct Sides {
 impl Sides {
     pub fn new(plain: RouteMesh) -> Self {
         Self {
+            reach: Reach::new(&plain),
             plain,
             ..Self::default()
         }
@@ -281,7 +285,9 @@ impl Sides {
         for mesh in self.kept.values_mut() {
             self.rides.attach(mesh);
         }
-        self.rides.attach(&mut self.plain)
+        let taken = self.rides.attach(&mut self.plain);
+        self.reach.set_links(&self.plain);
+        taken
     }
 
     /// Replaces what `side` keeps off; nothing, on no holds. How many polygons it is held from.
@@ -304,11 +310,38 @@ impl Sides {
         self.kept.contains_key(&side)
     }
 
-    /// [`RouteMesh::way`] for `side`.
+    /// The point of the mesh nearest to `at`; `at` itself without a mesh.
+    pub fn closest(&self, at: Vec3) -> Vec3 {
+        self.plain.nearest(at).map_or(at, |on| on.at)
+    }
+
+    /// Whether there is a walk from `from` to `to`, both taken to the mesh, over rides too and whatever a side keeps
+    /// off. No search.
+    pub fn joined(&self, from: Vec3, to: Vec3) -> bool {
+        let ends = self.plain.nearest(from).zip(self.plain.nearest(to));
+        ends.is_some_and(|(a, b)| self.reach.joins(a.polygon, b.polygon))
+    }
+
+    /// Whether `way` ends away from a goal that can be walked to: its search was given up.
+    fn cut_short(&self, way: &Way, from: Vec3, to: Vec3) -> bool {
+        let Some(&end) = way.points.last().filter(|_| way.short) else {
+            return false;
+        };
+        self.plain.count() > POLYGONS_MAX
+            && end.distance_to(to) > 1.0
+            && end.distance_to(self.closest(to)) > 1.0
+            && self.joined(from, to)
+    }
+
+    /// [`RouteMesh::way`] for `side`. A goal that can be walked to is searched for to the end.
     pub fn way(&self, side: i32, from: Vec3, to: Vec3, scratch: &mut Scratch) -> Option<Way> {
-        self.kept
-            .get(&side)
-            .unwrap_or(&self.plain)
-            .way(from, to, scratch)
+        if let Some(mesh) = self.kept.get(&side) {
+            return mesh.way(from, to, scratch);
+        }
+        let way = self.plain.way(from, to, scratch)?;
+        if self.cut_short(&way, from, to) {
+            return self.plain.way_within(from, to, usize::MAX, scratch);
+        }
+        Some(way)
     }
 }

@@ -126,6 +126,14 @@ fn net_vars(behaviour: &Gd<Object>) -> Option<AnyArray> {
 }
 
 impl GSSimInterpolator {
+    /// The newest sample's tick for `net_id`, -1 when it has none.
+    pub(crate) fn newest(&self, net_id: i64) -> i64 {
+        self.interp
+            .track(net_id)
+            .and_then(|t| t.newest_tick())
+            .unwrap_or(-1)
+    }
+
     fn key(&mut self, name: StringName) -> u32 {
         if let Some(k) = self.keys.get(&name) {
             return *k;
@@ -784,10 +792,7 @@ impl GSSimInterpolator {
     #[func]
     fn newest_tick(&self, net_id: i64) -> i64 {
         crate::calls::hit("GSSimInterpolator.newest_tick");
-        self.interp
-            .track(net_id)
-            .and_then(|t| t.newest_tick())
-            .unwrap_or(-1)
+        self.newest(net_id)
     }
 
     /// `GSNetInterpolator.sample` at `render`, counted as it counts: for a suite.

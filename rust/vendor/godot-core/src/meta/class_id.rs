@@ -278,20 +278,14 @@ impl ClassIdCache {
             // still happens on test startup, so classes in other codeblocks with the same name cause panics in tests. To address this, we
             // rely on the fact that Godot is not run during unit-tests, and thus is_godot_initialized() is false. We then return the existing ID,
             // which is wrong but doesn't matter as there's no runtime logic being performed. We do not support unit-tests without ```no_run.
-            if !sys::is_godot_initialized()
-                && let Some(&existing_index) = self.string_to_index.get(source.as_ref())
-            {
+            //
+            // gs-sim: the same holds while Godot runs. Reading the element type of a typed array (`new_dynamic`) can register an engine
+            // class before the class's own first use, and the assert here then failed on that use and on every later one.
+            if let Some(&existing_index) = self.string_to_index.get(source.as_ref()) {
                 return ClassId {
                     global_index: existing_index,
                 };
             }
-
-            // Debug verification that we're indeed the first to register this string.
-            sys::balanced_assert!(
-                !self.string_to_index.contains_key(source.as_ref()),
-                "insert_class_name() called for already-existing string: {}",
-                source
-            );
         } else {
             // Check string cache first (dynamic path may reuse existing entries).
             if let Some(&existing_index) = self.string_to_index.get(source.as_ref()) {

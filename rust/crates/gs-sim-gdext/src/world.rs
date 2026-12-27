@@ -55,7 +55,7 @@ pub(crate) fn named(code: f64) -> Option<usize> {
 }
 
 /// The kind number and up to three values of a weapon event.
-fn event_row(e: &Event) -> [f64; 4] {
+pub(crate) fn event_row(e: &Event) -> [f64; 4] {
     match *e {
         Event::DryUsed(slot) => [0.0, slot as f64, 0.0, 0.0],
         Event::ReloadStarted(slot) => [1.0, slot as f64, 0.0, 0.0],

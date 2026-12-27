@@ -233,6 +233,11 @@ impl Stream {
         let span = hi - lo + 1;
         lo + (unit * span as f64) as i64 % span
     }
+
+    /// `next_range_f(lo, hi)`: a float in [lo, hi), one draw.
+    pub fn next_range_f(&mut self, lo: f64, hi: f64) -> f64 {
+        lo + self.next_unit() * (hi - lo)
+    }
 }
 
 #[cfg(test)]

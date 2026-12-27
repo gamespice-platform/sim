@@ -269,3 +269,29 @@ fn overlapping_hurts_leave_the_ways_between() {
         }
     }
 }
+
+#[test]
+fn rides_join_the_parts_one_way_and_one_after_the_other() {
+    let mut sides = Sides::new(floor(&[(0, 0), (1, 0), (5, 0), (9, 0)]));
+    let at = |x: f32| v(x, 0.0, 1.0);
+    assert!(sides.joined(at(0.5), at(3.5)));
+    assert!(!sides.joined(at(0.5), at(11.0)));
+    let (from, to) = ([at(3.5), at(11.5)], [at(10.5), at(18.5)]);
+    assert!(sides.set_links(&from, &to, &[1, 2], &[1.0, 1.0]));
+    assert!(sides.joined(at(0.5), at(11.0)));
+    assert!(sides.joined(at(0.5), at(19.0)));
+    assert!(!sides.joined(at(19.0), at(11.0)));
+    assert!(sides.set_links(&[], &[], &[], &[]));
+    assert!(!sides.joined(at(0.5), at(11.0)));
+}
+
+#[test]
+fn a_far_goal_that_can_be_walked_to_is_reached() {
+    let places: Vec<_> = (0..5000).map(|x| (x, 0)).collect();
+    let mesh = floor(&places);
+    let (from, to) = (v(1.0, 0.0, 1.0), v(9999.0, 0.0, 1.0));
+    assert!(way(&mesh, from, to).short);
+    let w = side_way(&Sides::new(mesh), 0, from, to);
+    assert!(!w.short);
+    assert!(ends_at(&w, to), "{:?}", w.points.last());
+}

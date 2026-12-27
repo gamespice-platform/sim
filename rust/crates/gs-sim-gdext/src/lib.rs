@@ -43,6 +43,8 @@ mod bot_rows;
 #[cfg(feature = "coast")]
 mod bot_schedule;
 mod bot_seats;
+#[cfg(feature = "brain")]
+mod bot_settle;
 #[cfg(all(feature = "motor", feature = "crowd"))]
 mod bot_spacing;
 #[cfg(feature = "coast")]
@@ -76,6 +78,8 @@ mod brain_think;
 mod brain_walk;
 #[cfg(feature = "weapon")]
 mod bullet_flight;
+#[cfg(feature = "weapon")]
+mod bullets;
 #[cfg(feature = "buses")]
 mod bus_roads;
 #[cfg(feature = "buses")]
@@ -294,6 +298,10 @@ mod killview_batch;
     feature = "weapon"
 ))]
 mod killview_roster;
+#[cfg(all(feature = "weapon", feature = "present"))]
+mod knives;
+#[cfg(feature = "net_core")]
+mod layer_watch;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod living;
 #[cfg(feature = "pvs")]
@@ -402,6 +410,8 @@ mod objective;
     feature = "weapon_net"
 ))]
 mod own_pull;
+#[cfg(all(feature = "motor", feature = "players"))]
+mod own_tick;
 #[cfg(feature = "motor")]
 mod parachute;
 #[cfg(feature = "playlot")]
@@ -464,6 +474,7 @@ mod map_places;
 mod map_pulses;
 #[cfg(feature = "movers")]
 mod movers;
+mod moves;
 #[cfg(all(feature = "present", feature = "remote_render"))]
 mod name_tags;
 #[cfg(feature = "objective")]
@@ -828,16 +839,36 @@ mod zombie_legs;
 mod zones;
 #[cfg(feature = "zombie")]
 mod zz_ballistics;
+#[cfg(feature = "survivors")]
+mod zz_bodies;
 #[cfg(feature = "zombie")]
 mod zz_bullet_wire;
+#[cfg(feature = "survivors")]
+mod zz_carry_watch;
 #[cfg(feature = "zombie")]
 mod zz_disasters;
 #[cfg(feature = "survivors")]
 mod zz_gait;
 #[cfg(feature = "zombie")]
 mod zz_hands;
+#[cfg(all(feature = "survivors", feature = "brain"))]
+mod zz_line;
+#[cfg(all(feature = "survivors", feature = "interp"))]
+mod zz_mirrors;
+#[cfg(feature = "survivors")]
+mod zz_modifiers;
+#[cfg(feature = "survivors")]
+mod zz_motor_turns;
 #[cfg(feature = "zombie")]
 mod zz_shot_hits;
+#[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]
+mod zz_sight;
+#[cfg(feature = "survivors")]
+mod zz_survivor;
+#[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
+mod zz_team;
+#[cfg(feature = "survivors")]
+mod zz_walkers;
 #[cfg(feature = "zombie")]
 mod zz_world_wire;
 

@@ -8,6 +8,7 @@
 //! the think's two other questions of the horde off the same tick's tables.
 
 use crate::crowd::GSSimCrowdGrid;
+use godot::builtin::AnyDictionary;
 use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
@@ -175,6 +176,31 @@ impl GSSimZombieBrains {
         true
     }
 
+    /// [method set_survivors] from the horde's own table: `id -> {position, alive, down}`.
+    #[func]
+    fn feed_survivors(&mut self, survivors: AnyDictionary) {
+        crate::calls::hit("GSSimZombieBrains.feed_survivors");
+        self.ids.clear();
+        self.survivors.clear();
+        for (id, facts) in survivors.iter_shared() {
+            let (Ok(id), Ok(facts)) = (id.try_to::<StringName>(), facts.try_to::<AnyDictionary>())
+            else {
+                continue;
+            };
+            let is = |name: &str| facts.get(name).is_some_and(|value| value.booleanize());
+            let at: Vector3 = facts
+                .get("position")
+                .and_then(|at| at.try_to().ok())
+                .unwrap_or_default();
+            self.ids.push(id);
+            self.survivors.push(Survivor {
+                at: v3(at),
+                alive: is("alive"),
+                down: is("down"),
+            });
+        }
+    }
+
     /// The tick's chase rules: the walking and running chase speeds, whether an Angry Box is on
     /// and the share of rolls that run under it, and whether a downed survivor is struck on the ground.
     #[func]
@@ -336,6 +362,33 @@ impl GSSimZombieBrains {
         self.barricades = table;
         self.barricade_ids = ids.to_vec();
         true
+    }
+
+    /// [method set_barricades] from the horde's own table: `id -> {bounds: AABB}`. False when `cell` is not above zero.
+    #[func]
+    fn feed_barricades(&mut self, barricades: AnyDictionary, cell: f64, reach: f64) -> bool {
+        crate::calls::hit("GSSimZombieBrains.feed_barricades");
+        let (ids, boxes): (Vec<GString>, Vec<Barricade>) = barricades
+            .iter_shared()
+            .filter_map(|(id, of)| {
+                let bounds: Aabb = of
+                    .try_to::<AnyDictionary>()
+                    .ok()?
+                    .get("bounds")?
+                    .try_to()
+                    .ok()?;
+                let barricade = Barricade {
+                    position: v3(bounds.position),
+                    size: v3(bounds.size),
+                };
+                Some((id.to_string().as_str().into(), barricade))
+            })
+            .unzip();
+        let table = Barricades::new(boxes, cell, reach);
+        let taken = table.is_some();
+        self.barricades = table.unwrap_or_default();
+        self.barricade_ids = if taken { ids } else { Vec::new() };
+        taken
     }
 
     /// The id of the barricade a zombie at [param at] wishing [param wish] is pressed against, or "" (`ZzHorde.barricade_in_way`).

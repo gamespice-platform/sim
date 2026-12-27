@@ -1,16 +1,18 @@
 //! `GSSimBotMind` acting one whole think (`GSBotBrain._act`, `GSBotTricks.apply` and
 //! `GSBotUnstick.step`) on state that stays here between thinks. It stops where the script must
-//! answer a query, and says where. No engine calls: worker-safe.
+//! answer a query, and says where; what it asks itself are the world's callables, on the main thread.
 
 use crate::brain::{GSSimBotMind, v3};
+use crate::brain_goal::walkable_near;
 use crate::brain_style::code as styled;
 use godot::prelude::*;
 use gs_sim_brain::aim::View;
 use gs_sim_brain::fight::{FirstShot, set_move};
 use gs_sim_brain::memory::{Seen, event};
-use gs_sim_brain::num::{Vec2, Vec3, scale3};
+use gs_sim_brain::num::{Stream, Vec2, Vec3, scale3};
 use gs_sim_brain::recall::{Kind, choose, did};
 use gs_sim_brain::tricks::{Input, packed};
+use gs_sim_brain::unstick::{self, Legs};
 use gs_sim_brain::{FightIn, Strafe};
 
 /// How many values [`GSSimBotMind::body_load`], [`GSSimBotMind::set_think`],
@@ -38,6 +40,8 @@ pub(crate) mod flag {
     pub const FETCH: i64 = 2048;
     /// It picks its own next waypoint (batched thinks only).
     pub const PICK: i64 = 4096;
+    /// It probes for walls and frees itself when stuck (batched thinks only).
+    pub const FREES: i64 = 8192;
 }
 
 /// What is left for the script ([`GSSimBotMind::think_act`]'s first value).
@@ -469,7 +473,13 @@ impl GSSimBotMind {
             bits,
             profile: self.body.tricks,
         };
-        let r = self.trick.step(&input, self.brain_key);
+        let frees = q.flags & flag::FREES != 0;
+        let mut r = self.trick.step(&input, self.brain_key);
+        if r & packed::PROBE != 0 && frees {
+            let (x, y) = self.trick.heading();
+            let wall = self.wall_beside(v3(q.here), Vec2::of(x, y));
+            r = self.trick.resume(wall, self.brain_key);
+        }
         if r & packed::PROBE != 0 {
             act.stage = stage::WALL;
             return (0, 0);
@@ -489,8 +499,41 @@ impl GSSimBotMind {
             stuck = self
                 .unstick
                 .step(v3(q.here), pushing, q.now, true, self.body.stranded);
+            if frees && stuck != 0 {
+                self.free(q, act, stuck);
+                stuck |= unstick::APPLIED;
+            }
         }
         (r & 0xFFFF_FF00, stuck)
+    }
+
+    /// `GSBotBrain._stuck_act`: the unstick's answer onto the intent, and the road given up.
+    fn free(&mut self, q: &Asked, act: &mut Act, stuck: i64) {
+        let mut legs = Legs {
+            moves: act.legs,
+            ..Legs::default()
+        };
+        let mut stream = Stream::new(self.brain_key, act.counter);
+        let near = |at| walkable_near(&self.walkable, at);
+        unstick::free(
+            stuck,
+            v3(q.here),
+            act.view.yaw,
+            &mut legs,
+            &mut stream,
+            near,
+        );
+        act.counter = stream.counter;
+        act.legs = legs.moves;
+        if legs.jump {
+            act.press(press::JUMP, true);
+        }
+        if legs.crouch {
+            act.press(press::CROUCH, true);
+        }
+        if stuck & unstick::REPLAN != 0 {
+            self.road.forget();
+        }
     }
 }
 
@@ -588,7 +631,7 @@ impl GSSimBotMind {
     /// 6 the state by number, 7 the brain's counter, 8 9 10 the style's counter, phase and phases
     /// begun, 11 corners passed, 12 what happened (1 the first shot, 2 no picking up now,
     /// `recall::did` from 4 on, 64 a new route and 128 a ride as [`Self::walk_to`] tells them, 256
-    /// the floor was looked over), 13 `unstick_step`'s answer, 14 `tricks_step`'s counts, 15 what
+    /// the floor was looked over), 13 `unstick_step`'s answer (bit 40: on the intent already), 14 `tricks_step`'s counts, 15 what
     /// the calm or styled part chose, 16 the scene by number, 17 18 19 the point, 20 to 23 the
     /// look and its point, 24 25 the sidestep, 26 27 when the first shot went and how far off.
     /// Empty for a short `io`, with nothing changed.

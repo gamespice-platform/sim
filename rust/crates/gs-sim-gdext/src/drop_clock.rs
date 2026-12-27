@@ -462,6 +462,32 @@ impl GSSimDropClock {
         self.drops.len() as i64
     }
 
+    /// Where each drop in [param ids] lies, in order. Empty when one of them is not here. Reads the global transform, as
+    /// a worker thread may, never the global position.
+    #[func]
+    fn positions_of(&self, ids: PackedInt64Array) -> PackedVector3Array {
+        crate::calls::hit("GSSimDropClock.positions_of");
+        let ids = ids.as_slice();
+        // A reader asks in the order the drops were added, so the search goes on from the last one found.
+        let mut at = 0;
+        let mut out = Vec::with_capacity(ids.len());
+        for id in ids {
+            let (before, after) = self.drops.split_at(at.min(self.drops.len()));
+            let step = after.iter().chain(before).position(|d| d.id == *id);
+            let Some(step) = step else {
+                return PackedVector3Array::new();
+            };
+            let found = (at + step) % self.drops.len();
+            let body = &self.drops[found].body;
+            if !body.is_instance_valid() {
+                return PackedVector3Array::new();
+            }
+            out.push(body.get_global_transform().origin);
+            at = found + 1;
+        }
+        PackedVector3Array::from(out)
+    }
+
     /// Whether any drop lies within [param radius] of [param at]. The places are read once per [param revision].
     #[func]
     fn any_within(&mut self, at: Vector3, radius: f64, revision: i64) -> bool {

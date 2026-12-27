@@ -2,11 +2,12 @@
 //! a hop to a crouch-hop and side-step, then to a nudge toward a standable point. The script's
 //! arithmetic in its order and precision (the position `f32`, the clocks `f64`).
 //!
-//! The nudge's target (`GSBotWorld.walkable_near`, a world query, and the random fallback on the
-//! brain's stream) stays in the script: a step that wants one says so ([`NUDGE`]) and the script
-//! asks the world, as it would have.
+//! [`free`] puts the answer on the intent. The world query it needs (`GSBotWorld.walkable_near`)
+//! is the caller's closure.
 
-use crate::num::Vec3;
+use crate::fight::set_move;
+use crate::memory::NOWHERE;
+use crate::num::{Stream, Vec2, Vec3, deg_to_rad, scale3};
 
 /// Seconds of no progress that raise the level one step (GSBotUnstick.WINDOW).
 pub const WINDOW: f64 = 1.0;
@@ -28,6 +29,73 @@ pub const STUCK: i64 = 64;
 /// The step wants the nudge toward a standable point.
 pub const NUDGE: i64 = 128;
 pub const LEVEL_SHIFT: u32 = 8;
+/// The answer is on the intent already ([`free`]). Above any level, so masked off before the shift.
+pub const APPLIED: i64 = 1 << 40;
+
+/// The side-step's look at the floor: this far out, no more than this up or down, and the nearest
+/// walkable point no further off than the slack.
+const SIDE_REACH: f64 = 1.0;
+const SIDE_RISE: f64 = 1.0;
+const SIDE_SLACK: f64 = 0.5;
+
+/// What [`free`] writes: the legs and the two keys.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Legs {
+    pub moves: Vec2,
+    pub jump: bool,
+    pub crouch: bool,
+}
+
+fn over(a: Vec3, b: Vec3) -> Vec2 {
+    Vec2::new(a.x - b.x, a.z - b.z)
+}
+
+/// Where a [`NUDGE`] walks: the nearest walkable point, or a random one 3 m off when `near` is
+/// nowhere or underfoot.
+fn nudge_to(here: Vec3, near: Vec3, stream: &mut Stream) -> Vec3 {
+    if near != NOWHERE && f64::from(over(near, here).length()) > 0.35 {
+        return near;
+    }
+    let a = stream.next_range_f(0.0, std::f64::consts::TAU);
+    here + scale3(Vec3::new(a.cos() as f32, 0.0, a.sin() as f32), 3.0)
+}
+
+/// Whether a side-step to `to` keeps to the floor, `at` being the walkable point nearest it.
+fn side_floor(to: Vec3, at: Vec3) -> bool {
+    at == NOWHERE
+        || (f64::from(at.y - to.y).abs() < SIDE_RISE
+            && f64::from(over(at, to).length()) < SIDE_SLACK)
+}
+
+/// `_stuck_act`: [`Unstick::step`]'s answer `r` onto the intent at view `yaw` (degrees). `walkable`
+/// gives the walkable point nearest a place, or [`NOWHERE`].
+pub fn free(
+    r: i64,
+    here: Vec3,
+    yaw: f64,
+    legs: &mut Legs,
+    stream: &mut Stream,
+    mut walkable: impl FnMut(Vec3) -> Vec3,
+) {
+    let nudge = (r & NUDGE != 0).then(|| nudge_to(here, walkable(here), stream));
+    legs.jump |= r & JUMP != 0;
+    legs.crouch |= r & CROUCH != 0;
+    if r & STRAFE != 0 {
+        let side = if r & STRAFE_LEFT != 0 { -1.0 } else { 1.0 };
+        let y = deg_to_rad(yaw);
+        let right = Vec3::new(y.cos() as f32, 0.0, (-y.sin()) as f32);
+        let to = here + scale3(right, side * SIDE_REACH);
+        if side_floor(to, walkable(to)) {
+            legs.moves = Vec2::new(side as f32, legs.moves.y).limit_length(1.0);
+        }
+    }
+    if let Some(to) = nudge {
+        let d = over(to, here);
+        if f64::from(d.length()) > 0.01 {
+            legs.moves = set_move(yaw, d.normalized());
+        }
+    }
+}
 
 /// The kept state's length ([`Unstick::state`]).
 pub const STATE_LEN: usize = 9;
@@ -187,6 +255,35 @@ mod tests {
         assert_ne!(r & NUDGE, 0);
         assert_ne!(r & STRAFE, 0);
         assert_ne!(r & (REPLAN | JUMP), 0);
+    }
+
+    fn freed(r: i64, near: Vec3) -> (Legs, Stream) {
+        let mut legs = Legs::default();
+        let mut stream = Stream::new(7, 3);
+        free(r, at(0.0), 0.0, &mut legs, &mut stream, |_| near);
+        (legs, stream)
+    }
+
+    #[test]
+    fn a_nudge_walks_to_the_near_floor_or_draws_a_way() {
+        // yaw 0 faces -z, so a point at -z is straight ahead
+        let (legs, stream) = freed(JUMP | NUDGE, Vec3::new(0.0, 0.0, -2.0));
+        assert!(legs.jump && !legs.crouch);
+        assert_eq!((legs.moves.x, legs.moves.y), (0.0, 1.0));
+        assert_eq!(stream.counter, 3);
+        for near in [NOWHERE, at(0.2)] {
+            let (legs, stream) = freed(NUDGE, near);
+            assert_eq!(stream.counter, 4);
+            assert!((legs.moves.length() - 1.0).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn a_side_step_stays_off_a_ledge() {
+        assert_eq!(freed(STRAFE, at(1.2)).0.moves.x, 1.0);
+        assert_eq!(freed(STRAFE | STRAFE_LEFT, NOWHERE).0.moves.x, -1.0);
+        assert_eq!(freed(STRAFE, at(0.2)).0.moves.x, 0.0);
+        assert_eq!(freed(STRAFE, Vec3::new(1.0, -1.5, 0.0)).0.moves.x, 0.0);
     }
 
     #[test]

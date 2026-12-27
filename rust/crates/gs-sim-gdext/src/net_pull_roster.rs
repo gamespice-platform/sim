@@ -1,16 +1,19 @@
-//! `GSSimNetPullRoster`: the players' net pulls gathered here, their weapon row and vitals written again when one moved.
-//! Fatal Contact's `fc_net_pull_batch.gd` with `fc_net_pull_row.gd` is the specification; a net on its first pull, or
-//! with another owner, arsenal or wire width, goes back to them untouched.
+//! `GSSimNetPullRoster`: every player's net pull in one call. It keeps each net's row in `GSSimFpsNetPullBatch`, writes
+//! its weapon, widths and vitals again when one moved, its movement every pull, and a peer's exact copy with it. Only a
+//! net with another pull of its own, or with parts this cannot read, goes back to Fatal Contact's `fc_player_net.gd`.
 
 use crate::net_pull_batch::{
     GSSimFpsNetPullBatch, REST_STRIDE, WEAPON_WRITE, read_held, write_changed,
 };
-use crate::net_pull_exact::{ExactNames, FLOATS, own_copy};
+use crate::net_pull_exact::{ExactNames, own_copy};
+use crate::net_pull_states::Movement;
+use crate::own_pull::modifier_mask;
 use crate::player_state::GSSimPlayerState;
 use crate::roster_tick::{field, is, put};
 use godot::builtin::AnyArray;
 use godot::prelude::*;
-use std::collections::HashMap;
+use gs_sim_motor::net_pull_batch::RESIDENT_COLUMNS;
+use std::collections::{HashMap, HashSet};
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -24,18 +27,16 @@ macro_rules! names {
 
 names! {
     // A net object, its declared velocity and its per-player pull.
-    player, bridge, identity, _batched_tick, _pull_row, _velocity_var, _config, _native_pull, _wire_built,
-    _wire_config, _wire, is_authoritative, owner_peer_id,
+    player, bridge, identity, net_chute, _batched_tick, _velocity_var, _config, _native_pull, _wire_built,
+    _wire_config, _wire, _wire_for, is_authoritative, owner_peer_id,
     // A player and what it holds.
     weapons, controller, state, state_row, health, _command, _view_owed, windup, blinded, challenge, challenge_value,
-    app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
+    chute_worn, app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
     // A weapon rig and its arsenal.
     arsenal, fire_seq, fire_kind, charge_shown, _revision_box, _current, _reloading, _switch_done_tick,
-    current, ammo, count, attachments, fitting, fire_mode_index, magazine, def, ammo_type, id,
+    current, current_def, ammo, count, attachments, fitting, fire_mode_index, magazine, def, ammo_type, id,
     // A state and its row.
     _f, stamina, stamina_exhausted, stamina_delay_left, modifiers, slot, _table,
-    // The script's row of a net.
-    handle, wire, revision, reloading, switching, charge, flags, owner_peer,
 }
 
 /// A weapon as its row was written from: `[revision, slot, reloading, switching, fire_seq, fire_kind]` and
@@ -44,34 +45,40 @@ type Weapon = ([i64; 6], [f64; 2]);
 /// The vitals and flags as they were written: `[flags, challenge, challenge_value, app_points]` and `[health, armour]`.
 type Rest = ([i64; 4], [f64; 2]);
 
-/// What the script's row of a net says was last written, and the tick of the pull this copy was good for.
+/// What was last written of a net, and the tick of the pull that did it: another in `_batched_tick` means something else
+/// wrote the fields since.
 struct Kept {
-    row: Gd<Object>,
-    handle: usize,
-    weapon: Weapon,
-    arsenal: Option<InstanceId>,
-    rest: Rest,
-    identity: Option<InstanceId>,
+    handle: i64,
+    wire: [f64; 4],
+    /// The weapon written and the arsenal it is from; `None` for one to write every pull.
+    weapon: Option<(Weapon, InstanceId)>,
+    /// The vitals written, for this identity and owner.
+    rest: Option<Rest>,
+    identity: InstanceId,
     owner: i64,
     pulled: i64,
 }
 
 /// The pull of one net, read before anything is written.
 struct Pull {
-    handle: usize,
-    slot: i32,
-    view: [f64; 2],
-    /// The player's own aim, or `None` while its last turn left it in the state table.
-    aim: Option<[f64; 2]>,
-    owned: bool,
-    /// The weapon row and the vitals to write first, where they moved since the last pull.
+    movement: Movement,
+    aim: [f64; 2],
+    /// Whether the player's last turn left that aim in the state table.
+    seen: bool,
+    wire: [f64; 4],
+    owner: i64,
+    identity: Gd<Object>,
     gun: Option<Gun>,
-    rest: Option<(Rest, Gd<Object>)>,
+    /// Whether anything of `rest` moved.
+    rested: bool,
+    rest: Rest,
 }
 
 /// A weapon row to write: what it was built from, `write_weapon`'s values and the held def's id.
 struct Gun {
     from: Weapon,
+    /// The arsenal `from` tells apart, or `None` where the player holds another than his rig.
+    arsenal: Option<InstanceId>,
     row: [f64; WEAPON_WRITE],
     id: StringName,
 }
@@ -110,9 +117,8 @@ pub struct GSSimNetPullRoster {
     kept: HashMap<InstanceId, Kept>,
     #[init(val = ExactNames::new())]
     exact: ExactNames,
-    /// Whether the owned nets' copies and masks are written here ([`Self::own_copies`]).
-    copies: bool,
-    owners: PackedInt32Array,
+    /// The batch that has the kept rows.
+    batch: Option<Gd<GSSimFpsNetPullBatch>>,
     pulled: i64,
     views: i64,
 }
@@ -125,37 +131,34 @@ impl GSSimNetPullRoster {
         crate::calls::hit("GSSimNetPullRoster.setup");
         self.is_plain = is_plain;
         self.plain.clear();
-        self.kept.clear();
     }
 
-    /// [param fitted] gives an arsenal's weapon slot the number its fitting has on the wire. Without it a changed weapon
-    /// that has a fitting is the script's to write.
+    /// [param fitted] gives an arsenal's weapon slot the number its fitting has on the wire. Without it a player whose
+    /// weapon has a fitting is the script's to pull.
     #[func]
     fn code_fittings(&mut self, fitted: Callable) {
         crate::calls::hit("GSSimNetPullRoster.code_fittings");
         self.fitted = fitted;
     }
 
-    /// Has [method pull] fill the exact copy and carry mask of the nets a peer plays too, for a copy of [param floats]
-    /// values. False, leaving them to the caller, for a layout this library does not write.
-    #[func]
-    fn own_copies(&mut self, floats: i64) -> bool {
-        crate::calls::hit("GSSimNetPullRoster.own_copies");
-        self.copies = floats == FLOATS as i64;
-        self.copies
-    }
-
     /// Lets go of every net's row.
     #[func]
     fn clear(&mut self) {
         crate::calls::hit("GSSimNetPullRoster.clear");
+        if let Some(batch) = &mut self.batch {
+            let mut batch = batch.bind_mut();
+            for (_, kept) in self.kept.drain() {
+                batch.untrack(kept.handle);
+            }
+        }
         self.kept.clear();
     }
 
     /// Pulls [param nets] for [param tick] into [param batch], their movement from [param table]. [param gates]: 1 while
     /// [param bridge]'s snapshot is due, 2 to leave the players nobody plays alone when it is not, 4 while sub-quantum
     /// changes are held, 8 while [param table] keeps the aims the players' turns left. Returns the indexes left for the
-    /// script, untouched; those it did carry [param tick] in `_batched_tick`.
+    /// script to pull whole; those it did carry [param tick] in `_batched_tick`. Any other writer of a net's fields says
+    /// so by changing that. A net no longer in [param nets] loses its row.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn pull(
@@ -178,44 +181,65 @@ impl GSSimNetPullRoster {
             bridge: bridge.map(|b| b.instance_id()),
             table: &table,
         };
-        self.owners.clear();
         (self.pulled, self.views) = (0, 0);
+        if self.batch.as_ref() != Some(&batch) {
+            self.clear();
+            self.batch = Some(batch.clone());
+        }
         let mut batch = batch;
         let mut left = PackedInt32Array::new();
+        let mut seen = HashSet::with_capacity(self.kept.len());
         for (i, net) in nets.iter_shared().enumerate() {
             let Ok(mut net) = net.try_to::<Gd<Object>>() else {
                 left.push(i as i32);
                 continue;
             };
-            let pull = match self.way(&net, &now) {
+            seen.insert(net.instance_id());
+            let done = match self.way(&net, &now) {
                 Way::Idle => continue,
-                Way::Script => None,
-                Way::Here(pull) => Some(pull),
+                Way::Script => false,
+                Way::Here(pull) => self.write(&mut batch, &mut net, pull, tick, timer_scale),
             };
-            let Some(pull) = pull.filter(|p| write(&mut batch, p, &table, timer_scale)) else {
+            if !done {
+                if let Some(kept) = self.kept.remove(&net.instance_id()) {
+                    batch.bind_mut().untrack(kept.handle);
+                }
                 left.push(i as i32);
-                continue;
-            };
-            put(&mut net, &self.k._batched_tick, tick);
-            if let Some(kept) = self.kept.get_mut(&net.instance_id()) {
-                kept.pulled = tick;
-                note(&self.k, kept, &pull);
             }
-            self.pulled += 1;
-            self.views += i64::from(pull.aim.is_none());
-            if pull.owned && !(self.copies && own_copy(&self.exact, &mut net, pull.slot, &table)) {
-                self.owners.push(i as i32);
-            }
+        }
+        if self.kept.len() > seen.len() || self.kept.keys().any(|id| !seen.contains(id)) {
+            let mut batch = batch.bind_mut();
+            self.kept.retain(|id, kept| {
+                let stays = seen.contains(id);
+                if !stays {
+                    batch.untrack(kept.handle);
+                }
+                stays
+            });
         }
         left
     }
 
-    /// The indexes of the last [method pull] that a peer plays and whose exact copy and carry mask are the
-    /// caller's: all of them without [method own_copies].
+    /// Whether every net with stock hooks is pulled whole here: the first pull, the exact copy and the carry mask too.
+    /// A library without this leaves those to a script gather Fatal Contact no longer has.
+    #[func]
+    fn whole(&self) -> bool {
+        crate::calls::hit("GSSimNetPullRoster.whole");
+        true
+    }
+
+    /// For a game built before [method whole], which asked for the owned players' exact copies here: always done.
+    #[func]
+    fn own_copies(&mut self, _floats: i64) -> bool {
+        crate::calls::hit("GSSimNetPullRoster.own_copies");
+        true
+    }
+
+    /// For the same game: the nets whose exact copy is left to the script, always none.
     #[func]
     fn owners(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimNetPullRoster.owners");
-        self.owners.clone()
+        PackedInt32Array::new()
     }
 
     /// How many nets the last [method pull] pulled.
@@ -265,107 +289,130 @@ impl GSSimNetPullRoster {
         if !field::<bool>(&identity, &k.is_authoritative)? || (!now.due && now.idle && owner == 0) {
             return Some(Way::Idle);
         }
-        let row = net.get(&k._pull_row);
-        let id = net.instance_id();
-        // Any pull of the script's stamps the net, and may have rewritten the row.
-        let current = self
+        let kept = self
             .kept
-            .get(&id)
-            .is_some_and(|o| o.pulled == batched && is(&row, o.row.instance_id_unchecked()));
-        if !current {
-            self.kept.remove(&id);
-            let fresh = keep(k, net, row.try_to().ok()?, batched, now.hold)?;
-            self.kept.insert(id, fresh);
-        }
-        let kept = self.kept.get(&id)?;
-        if owner != kept.owner || kept.identity != Some(identity.instance_id()) {
-            return None;
-        }
+            .get(&net.instance_id())
+            .filter(|o| o.pulled == batched);
         let player: Gd<Object> = field(net, &k.player)?;
-        if !wired(k, net, now.hold) {
-            return None;
-        }
         let gun = armed(k, &player, kept, &self.fitted)?;
-        let rest = Some(vitals(k, &player)?)
-            .filter(|r| *r != kept.rest)
-            .map(|r| (r, identity));
-        let pull = moved(k, &player, now)?;
+        let rest = vitals(k, &player)?;
+        let same = |o: &Kept| {
+            o.rest == Some(rest) && o.owner == owner && o.identity == identity.instance_id()
+        };
+        let rested = !kept.is_some_and(same);
+        let wire = if now.hold { widths(k, net)? } else { [0.0; 4] };
+        let (movement, slot) = moved(k, &player, now)?;
+        let (aim, seen) = aimed(k, &player, slot, now)?;
         Some(Way::Here(Pull {
-            handle: kept.handle,
-            owned: owner != 0,
+            movement,
+            aim,
+            seen,
+            wire,
+            owner,
+            identity,
             gun,
+            rested,
             rest,
-            ..pull
         }))
     }
+
+    /// Writes one pull. False where the script must pull the net after all; it writes every field again.
+    fn write(
+        &mut self,
+        batch: &mut Gd<GSSimFpsNetPullBatch>,
+        net: &mut Gd<Object>,
+        p: Pull,
+        tick: i64,
+        timer_scale: f64,
+    ) -> bool {
+        let id = net.instance_id();
+        let batched: Option<i64> = field(net, &self.k._batched_tick);
+        let mut batch = batch.bind_mut();
+        batch.name_fields();
+        let batch = &mut *batch;
+        if let Some(old) = self.kept.get(&id)
+            && Some(old.pulled) != batched
+        {
+            batch.untrack(old.handle);
+            self.kept.remove(&id);
+        }
+        let kept = self.kept.entry(id).or_insert_with(|| Kept {
+            handle: batch.track(net.clone()),
+            // No width is this, so the first pull writes them.
+            wire: [f64::NAN; 4],
+            weapon: None,
+            rest: None,
+            identity: p.identity.instance_id(),
+            owner: p.owner,
+            pulled: tick,
+        });
+        let handle = kept.handle;
+        if p.wire != kept.wire {
+            if !batch.write_wire(handle, PackedFloat64Array::from(&p.wire)) {
+                return false;
+            }
+            kept.wire = p.wire;
+        }
+        if let Some(gun) = p.gun {
+            if !batch.write_weapon(handle, PackedFloat64Array::from(&gun.row), gun.id) {
+                return false;
+            }
+            kept.weapon = gun.arsenal.map(|a| (gun.from, a));
+        }
+        let names = &batch.names;
+        let Some(t) = batch.rows.get_mut(handle as usize).and_then(Option::as_mut) else {
+            return false;
+        };
+        let held = t.row.held().unwrap_or_else(|| read_held(&t.net, names));
+        let (row, loose) = &p.movement;
+        let (now, changed) = t.row.step(row, loose, held, timer_scale);
+        write_changed(&mut t.net, names, &now, changed);
+        if p.rested {
+            let row = PackedFloat64Array::from(&rest_row(&p.rest, p.owner != 0));
+            if !batch.write_rest(handle, row, Some(p.identity.clone())) {
+                return false;
+            }
+            put(net, &self.k.net_chute, p.rest.0[0] >> CHUTE_BIT & 1 != 0);
+            (kept.rest, kept.owner) = (Some(p.rest), p.owner);
+            kept.identity = p.identity.instance_id();
+        }
+        batch.set_aim(handle, p.aim);
+        if p.owner != 0 && !own_copy(&self.exact, net) {
+            return false;
+        }
+        kept.pulled = tick;
+        put(net, &self.k._batched_tick, tick);
+        self.pulled += 1;
+        self.views += i64::from(p.seen);
+        true
+    }
 }
 
-/// Copies the script's `row`; `None` when it is not what the net's next pull would find.
-fn keep(k: &Names, net: &Gd<Object>, row: Gd<Object>, pulled: i64, hold: bool) -> Option<Kept> {
-    let flags: i64 = field(&row, &k.flags)?;
-    let wire: PackedFloat64Array = field(&row, &k.wire)?;
-    if flags < 0 || wire.is_empty() {
-        return None;
-    }
-    let widths = if hold {
-        field::<PackedFloat64Array>(&field(net, &k._native_pull)?, &k._wire)?
-    } else {
-        PackedFloat64Array::from(&[0.0; 4])
-    };
-    if widths != wire {
-        return None;
-    }
-    Some(Kept {
-        handle: usize::try_from(field::<i64>(&row, &k.handle)?).ok()?,
-        weapon: (
-            [
-                field(&row, &k.revision)?,
-                field(&row, &k.slot)?,
-                i64::from(field::<bool>(&row, &k.reloading)?),
-                i64::from(field::<bool>(&row, &k.switching)?),
-                field(&row, &k.fire_seq)?,
-                field(&row, &k.fire_kind)?,
-            ],
-            [field(&row, &k.charge)?, field(&row, &k.windup)?],
-        ),
-        arsenal: row.get(&k.arsenal).object_id_unchecked(),
-        rest: (
-            [
-                flags,
-                field(&row, &k.challenge)?,
-                field(&row, &k.challenge_value)?,
-                field(&row, &k.app_points)?,
-            ],
-            [field(&row, &k.health)?, field(&row, &k.armour)?],
-        ),
-        identity: row.get(&k.identity).object_id_unchecked(),
-        owner: field(&row, &k.owner_peer)?,
-        pulled,
-        row,
-    })
-}
-
-/// Whether the net's wire widths are the ones built last.
-fn wired(k: &Names, net: &Gd<Object>, hold: bool) -> bool {
-    if !hold {
-        return true;
-    }
-    let Some(own) = field::<Gd<Object>>(net, &k._native_pull) else {
-        return false;
-    };
+/// `FcNetPullNative._wire_for`'s widths, which that script builds once per declaration; `None` where only it can hold.
+fn widths(k: &Names, net: &Gd<Object>) -> Option<[f64; 4]> {
+    let mut own: Gd<Object> = field(net, &k._native_pull)?;
     let config = field::<Gd<Object>>(net, &k._velocity_var)
         .and_then(|v| v.get(&k._config).object_id_unchecked());
-    field(&own, &k._wire_built) == Some(true)
-        && own.get(&k._wire_config).object_id_unchecked() == config
+    let built = field(&own, &k._wire_built) == Some(true)
+        && own.get(&k._wire_config).object_id_unchecked() == config;
+    let wire: PackedFloat64Array = if built {
+        field(&own, &k._wire)?
+    } else {
+        own.call(&k._wire_for, &[net.to_variant()]).try_to().ok()?
+    };
+    wire.as_slice().try_into().ok()
 }
 
-/// `Row.sync`: the weapon row to write, or `Some(None)` while the last one stands; `None` for the script.
-fn armed(k: &Names, player: &Gd<Object>, kept: &Kept, fitted: &Callable) -> Option<Option<Gun>> {
+/// The weapon row to write, or `Some(None)` while the last one stands; `None` for the script. An arsenal's revision covers
+/// the slot's def, magazine, fire mode and fitting and the ammo pools.
+fn armed(
+    k: &Names,
+    player: &Gd<Object>,
+    kept: Option<&Kept>,
+    fitted: &Callable,
+) -> Option<Option<Gun>> {
     let rig: Gd<Object> = field(player, &k.weapons)?;
     let a: Gd<Object> = field(&rig, &k.arsenal)?;
-    if kept.arsenal != Some(a.instance_id()) {
-        return None;
-    }
     let revision = field::<VarArray>(&a, &k._revision_box)?.get(0)?;
     let from: Weapon = (
         [
@@ -378,12 +425,8 @@ fn armed(k: &Names, player: &Gd<Object>, kept: &Kept, fitted: &Callable) -> Opti
         ],
         [field(&rig, &k.charge_shown)?, field(player, &k.windup)?],
     );
-    if from == kept.weapon {
+    if kept.is_some_and(|o| o.weapon == Some((from, a.instance_id()))) {
         return Some(None);
-    }
-    // Two arsenals have two revisions: the script writes such a player every pull.
-    if !is(&player.get(&k.arsenal), a.instance_id()) {
-        return None;
     }
     let ([_, at, reloading, switching, seq, kind], [charge, windup]) = from;
     let mut row = [0.0; WEAPON_WRITE];
@@ -414,10 +457,23 @@ fn armed(k: &Names, player: &Gd<Object>, kept: &Kept, fitted: &Callable) -> Opti
         }
         id = field(&def, &k.id)?;
     }
-    Some(Some(Gun { from, row, id }))
+    // The held weapon's name is the player's own arsenal's; one that is not his rig's has a revision of its own.
+    let own = player.get(&k.arsenal);
+    let arsenal = is(&own, a.instance_id()).then(|| a.instance_id());
+    if arsenal.is_none() {
+        let def = own.try_to::<Gd<Object>>().ok();
+        let def = def.and_then(|mut o| o.call(&k.current_def, &[]).try_to::<Gd<Object>>().ok());
+        id = def.map_or(Some(StringName::default()), |d| field(&d, &k.id))?;
+    }
+    Some(Some(Gun {
+        from,
+        arsenal,
+        row,
+        id,
+    }))
 }
 
-/// `Row.sync_rest`'s row for `write_rest`.
+/// The row `write_rest` takes.
 fn rest_row(rest: &Rest, owned: bool) -> [f64; REST_STRIDE] {
     let ([flags, challenge, value, points], [health, armour]) = *rest;
     let bit = |n: i64| (flags >> n & 1) as f64;
@@ -438,34 +494,10 @@ fn rest_row(rest: &Rest, owned: bool) -> [f64; REST_STRIDE] {
     ]
 }
 
-/// Leaves what `pull` wrote in the script's row and in `kept`, so either side compares the next pull with it.
-fn note(k: &Names, kept: &mut Kept, pull: &Pull) {
-    let row = &mut kept.row;
-    if let Some(gun) = &pull.gun {
-        let ([revision, slot, reloading, switching, seq, kind], [charge, windup]) = gun.from;
-        put(row, &k.revision, revision);
-        put(row, &k.slot, slot);
-        put(row, &k.reloading, reloading != 0);
-        put(row, &k.switching, switching != 0);
-        put(row, &k.fire_seq, seq);
-        put(row, &k.fire_kind, kind);
-        put(row, &k.charge, charge);
-        put(row, &k.windup, windup);
-        kept.weapon = gun.from;
-    }
-    if let Some((rest, _)) = &pull.rest {
-        let ([flags, challenge, value, points], [health, armour]) = *rest;
-        put(row, &k.flags, flags);
-        put(row, &k.challenge, challenge);
-        put(row, &k.challenge_value, value);
-        put(row, &k.app_points, points);
-        put(row, &k.health, health);
-        put(row, &k.armour, armour);
-        kept.rest = *rest;
-    }
-}
+/// The parachute's bit in the vitals row's flags, past those `write_rest` reads.
+const CHUTE_BIT: u32 = 7;
 
-/// The values `Row.sync_rest` compares.
+/// What `FcPlayerNet._pull_rest` writes, as it is compared.
 fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
     let body: Gd<Object> = field(player, &k.health)?;
     let mut flags = i64::from(field::<bool>(&body, &k.alive)?) << 6;
@@ -480,6 +512,8 @@ fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
     for (bit, name) in bits.into_iter().enumerate() {
         flags |= i64::from(field::<bool>(player, name)?) << bit;
     }
+    // A bit gs-sim's rest columns do not write (`pull` does); a game without parachutes has no such field.
+    flags |= i64::from(field::<bool>(player, &k.chute_worn).unwrap_or(false)) << CHUTE_BIT;
     Some((
         [
             flags,
@@ -491,93 +525,44 @@ fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
     ))
 }
 
-/// Where `player` stands and looks, for one whose motor row says the rest; its handle and owner are the caller's.
-fn moved(k: &Names, player: &Gd<Object>, now: &Frame) -> Option<Pull> {
+/// Where `player` stands and looks, from his motor row where that is current and his state otherwise; and his table row.
+fn moved(k: &Names, player: &Gd<Object>, now: &Frame) -> Option<(Movement, i32)> {
     let state: Gd<Object> = field(&field(player, &k.controller)?, &k.state)?;
-    let row: Gd<Object> = field(player, &k.state_row)?;
-    let slot = i32::try_from(field::<i64>(&row, &k.slot)?).ok()?;
-    if slot < 0
-        || !is(&row.get(&k._table), now.table.instance_id())
-        || field::<f64>(&state, &k.stamina)? != 1.0
-        || field::<bool>(&state, &k.stamina_exhausted)?
-        || field::<f64>(&state, &k.stamina_delay_left)? != 0.0
-        || !state
-            .get(&k.modifiers)
-            .try_to::<AnyArray>()
-            .ok()?
-            .is_empty()
-    {
-        return None;
-    }
-    let cols: PackedFloat64Array = field(&state, &k._f)?;
-    let view = [cols.get(gs_sim_motor::cols::YAW)?, field(&state, &k.pitch)?];
-    let aim = if field::<bool>(player, &k._view_owed)? {
-        // The script takes the view itself when the table has none.
-        let left = now.table.bind().views.aim(slot as usize);
-        if !now.views || left.is_none() {
-            return None;
+    let row: Option<Gd<Object>> = field(player, &k.state_row);
+    let slot = row
+        .filter(|r| is(&r.get(&k._table), now.table.instance_id()))
+        .and_then(|r| i32::try_from(field::<i64>(&r, &k.slot)?).ok())
+        .unwrap_or(-1);
+    let modifiers: Array<Vector2i> = field(&state, &k.modifiers)?;
+    let loose = [
+        field(&state, &k.pitch)?,
+        field(&state, &k.stamina)?,
+        f64::from(u8::from(field::<bool>(&state, &k.stamina_exhausted)?)),
+        field(&state, &k.stamina_delay_left)?,
+        modifier_mask(modifiers.iter_shared().map(|e| e.x)) as f64,
+    ];
+    let held: PackedFloat64Array = field(&state, &k._f)?;
+    let columns = held.as_slice().first_chunk::<RESIDENT_COLUMNS>()?;
+    if slot >= 0 && loose[1..] == [1.0, 0.0, 0.0, 0.0] {
+        // Bound for the read alone: a net object's setter may push into the table.
+        let view = [columns[gs_sim_motor::cols::YAW], loose[0]];
+        if let Some(movement) = now.table.bind().movement(slot, view) {
+            return Some((movement, slot));
         }
-        None
-    } else {
-        let command: Gd<Object> = field(player, &k._command)?;
-        Some([field(&command, &k.yaw)?, field(&command, &k.pitch)?])
-    };
-    Some(Pull {
-        handle: 0,
-        slot,
-        view,
-        aim,
-        owned: false,
-        gun: None,
-        rest: None,
-    })
+    }
+    Some(((*columns, loose), slot))
 }
 
-/// Writes one pull as `write_weapon`, `pull_states`, `write_rest` and `write_aims` do; false, writing nothing, for a motor row the script has changed
-/// since or a handle not tracked.
-fn write(
-    batch: &mut Gd<GSSimFpsNetPullBatch>,
-    p: &Pull,
-    table: &Gd<GSSimPlayerState>,
-    timer_scale: f64,
-) -> bool {
-    // Bound for the reads alone: a net object's setter may push into the table.
-    let (movement, left) = {
-        let table = table.bind();
-        (
-            table.movement(p.slot, p.view),
-            table.views.aim(p.slot as usize),
-        )
-    };
-    let Some((row, loose)) = movement else {
-        return false;
-    };
-    let mut batch = batch.bind_mut();
-    batch.name_fields();
-    let batch = &mut *batch;
-    let handle = p.handle as i64;
-    if !batch.rows.get(p.handle).is_some_and(Option::is_some) {
-        return false;
+/// `FcPlayer.aim_direction`'s yaw and pitch, and whether the player's last turn left them in the state table.
+fn aimed(k: &Names, player: &Gd<Object>, slot: i32, now: &Frame) -> Option<([f64; 2], bool)> {
+    if field::<bool>(player, &k._view_owed)? {
+        // The script takes the view itself when the table has none.
+        let slot = usize::try_from(slot).ok().filter(|_| now.views)?;
+        return Some((now.table.bind().views.aim(slot)?, true));
     }
-    if let Some(gun) = &p.gun {
-        batch.write_weapon(handle, PackedFloat64Array::from(&gun.row), gun.id.clone());
-    }
-    let names = &batch.names;
-    let Some(t) = batch.rows.get_mut(p.handle).and_then(Option::as_mut) else {
-        return false;
-    };
-    let held = t.row.held().unwrap_or_else(|| read_held(&t.net, names));
-    let (now, changed) = t.row.step(&row, &loose, held, timer_scale);
-    write_changed(&mut t.net, names, &now, changed);
-    if let Some((rest, identity)) = &p.rest {
-        batch.write_rest(
-            handle,
-            PackedFloat64Array::from(&rest_row(rest, p.owned)),
-            Some(identity.clone()),
-        );
-    }
-    if let Some(aim) = p.aim.or(left) {
-        batch.set_aim(handle, aim);
-    }
-    true
+    let command: Gd<Object> = field(player, &k._command)?;
+    Some((
+        [field(&command, &k.yaw)?, field(&command, &k.pitch)?],
+        false,
+    ))
 }

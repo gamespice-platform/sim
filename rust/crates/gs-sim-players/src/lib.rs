@@ -17,6 +17,7 @@ pub mod falls;
 pub mod hull_grid;
 pub mod leave;
 pub mod living;
+pub mod own_tick;
 pub mod post_head;
 pub mod pre;
 pub mod pulses;

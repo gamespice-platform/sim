@@ -222,9 +222,12 @@ impl GSSimViewFollow {
                 m.has_method("support_holds_magazine") && yes(&mut m, "support_holds_magazine")
             });
             let delta = node.get_process_delta_time();
+            let coming = model
+                .clone()
+                .is_some_and(|mut m| self.magazine.coming(&mut m, delta));
             held = self
                 .magazine
-                .follow(node.instance_id().to_i64(), magazine, delta);
+                .follow(node.instance_id().to_i64(), magazine || coming, delta);
             let poses = arms.get("hand_poses").try_to::<VarDictionary>().ok();
             let named = view_magazine::pose(poses, &grip.get("kind"), held);
             grip.set("support_kind", &StringName::from(named).to_variant());

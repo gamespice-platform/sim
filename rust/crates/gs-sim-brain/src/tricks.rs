@@ -1,13 +1,64 @@
 //! GSBotTricks' `apply`: slides, hops, wall runs, cover crouches and air jumps, in the script's
 //! order and precision. One step runs over a flat `f64` row ([`io`]) the script packs and unpacks.
 //!
-//! The one thing it cannot do is the wall probe (`GSBotWorld.wall_ahead`, a physics query). When
-//! a look wants one, the step stops with [`io::STAGE`] 1 and the heading in [`io::HEADING`]; the
-//! script runs `_find_wall` and calls again with [`io::STAGE`] 2 and the wall in [`io::WALL_IN`],
-//! and the step carries on from where it stopped. The random draws happen in the same order either
+//! The wall probe (`GSBotWorld.wall_ahead`, a physics query) is the caller's: when a look wants one,
+//! the step stops with [`io::STAGE`] 1 and the heading in [`io::HEADING`]; the caller probes both
+//! [`sides`], picks with [`Nearest`], and calls again with [`io::STAGE`] 2 and the wall in
+//! [`io::WALL_IN`], and the step carries on from where it stopped. The random draws happen in the same order either
 //! way, so the bot makes the script's choices to the bit.
 
-use crate::num::{Stream, Vec2, deg_to_rad};
+use crate::num::{Stream, Vec2, Vec3, deg_to_rad};
+
+/// How far to each side a wall is looked for, from this high over the feet.
+pub const WALL_REACH: f64 = 2.2;
+pub const WALL_FROM: f32 = 1.0;
+/// A wall more head-on than this is not one to run along.
+const WALL_SHALLOW: f64 = 0.6;
+
+/// The two ways a wall is looked for, in the order they are asked.
+pub fn sides(heading: Vec2) -> [Vec2; 2] {
+    let side = Vec2::new(-heading.y, heading.x);
+    [side.scale(-1.0), side.scale(1.0)]
+}
+
+/// The nearest wall worth running along (`_find_wall`'s choice).
+#[derive(Clone, Copy, Debug)]
+pub struct Nearest {
+    heading: Vec2,
+    normal: Vec3,
+    distance: f64,
+}
+
+impl Nearest {
+    pub fn new(heading: Vec2) -> Self {
+        Self {
+            heading,
+            normal: Vec3::default(),
+            distance: f64::INFINITY,
+        }
+    }
+
+    /// Takes one probe's hit into account.
+    pub fn hit(&mut self, normal: Vec3, distance: f64) {
+        let across = Vec2::new(normal.x, normal.z).normalized().dot(self.heading);
+        if f64::from(normal.y).abs() > 0.3 || f64::from(across).abs() > WALL_SHALLOW {
+            return;
+        }
+        if distance < self.distance {
+            self.distance = distance;
+            self.normal = normal;
+        }
+    }
+
+    /// The wall's normal (zero: none), as [`Resident::resume`] takes it.
+    pub fn wall(&self) -> [f64; 3] {
+        [
+            f64::from(self.normal.x),
+            f64::from(self.normal.y),
+            f64::from(self.normal.z),
+        ]
+    }
+}
 
 /// The row's layout. State slots are carried between steps; the rest are filled each step.
 pub mod io {
@@ -564,6 +615,23 @@ impl Resident {
 mod tests {
     use super::*;
     use crate::num::mix;
+
+    #[test]
+    fn the_nearest_shallow_wall_is_run_along() {
+        let heading = Vec2::new(0.0, -1.0);
+        let [left, right] = sides(heading);
+        assert_eq!((left.x, right.x), (-1.0, 1.0));
+        let mut n = Nearest::new(heading);
+        assert_eq!(n.wall(), [0.0; 3]);
+        n.hit(Vec3::new(0.0, 0.0, 1.0), 0.1); // head-on
+        n.hit(Vec3::new(0.6, 0.8, 0.0), 0.2); // a slope
+        assert_eq!(n.wall(), [0.0; 3]);
+        n.hit(Vec3::new(1.0, 0.0, 0.0), 1.5);
+        n.hit(Vec3::new(-1.0, 0.0, 0.0), 1.5); // no nearer: the first stays
+        assert_eq!(n.wall(), [1.0, 0.0, 0.0]);
+        n.hit(Vec3::new(-1.0, 0.0, 0.0), 0.5);
+        assert_eq!(n.wall(), [-1.0, 0.0, 0.0]);
+    }
 
     fn row() -> Vec<f64> {
         let mut r = vec![0.0; io::LEN];

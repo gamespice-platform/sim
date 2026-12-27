@@ -8,7 +8,7 @@ use gs_sim_math::Vec3;
 
 /// The engine stops widening a search after so many polygons (`path_search_max_polygons`) and goes to the nearest one
 /// reached.
-const POLYGONS_MAX: usize = 4096;
+pub(crate) const POLYGONS_MAX: usize = 4096;
 
 /// No polygon behind this one.
 pub(crate) const NONE: u32 = u32::MAX;
@@ -102,7 +102,14 @@ struct Reached {
 }
 
 impl RouteMesh {
-    pub(crate) fn search(&self, begin: On, end: On, target: Vec3, scratch: &mut Scratch) -> Found {
+    pub(crate) fn search(
+        &self,
+        begin: On,
+        end: On,
+        target: Vec3,
+        most: usize,
+        scratch: &mut Scratch,
+    ) -> Found {
         scratch.begin(self.nodes(), begin);
         let mut end = end;
         let mut at = begin.polygon;
@@ -116,7 +123,7 @@ impl RouteMesh {
             self.widen(at, end.at, scratch);
             seen += 1;
             // A held mesh is searched to its end: "short" has to mean no way, not a search given up.
-            if seen == POLYGONS_MAX && !self.has_held() {
+            if seen == most && !self.has_held() {
                 heap::clear(&mut scratch.heap, &mut scratch.nodes);
             }
             let Some(next) = heap::pop(&mut scratch.heap, &mut scratch.nodes) else {
