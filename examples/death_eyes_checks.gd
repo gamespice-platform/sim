@@ -57,6 +57,20 @@ static func run(check: Callable, host: Node) -> void:
 		if var_to_bytes(native) != var_to_bytes(out):
 			differ += 1
 	check.call(differ == 0 and held > 0, "the eye is the script's to the bit (%d of 400 differ, %d held off the wall)" % [differ, held])
+	wall.position = Vector3(0.0, -0.1, 0.0)
+	box.size = Vector3(8.0, 0.2, 8.0)
+	await host.get_tree().physics_frame
+	await host.get_tree().physics_frame
+	skeleton.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.35, 0.0))
+	skeleton.set_bone_pose_rotation(bone, Quaternion.IDENTITY)
+	var face_down := Transform3D(Basis(Vector3.RIGHT, -PI * 0.45), Vector3.ZERO)
+	var lying: Transform3D = eyes.call(&"eye", skeleton, bone, face_down, face_down, face_down, 0.0, space, query)
+	check.call(lying.origin.y > 0.19, "a head under the floor still looks from over it (%.2f m)" % lying.origin.y)
+	check.call(-lying.basis.z.y > -0.27 and lying.basis.is_conformal(),
+		"and looks along the floor, not into it (down %.2f)" % lying.basis.z.y)
+	skeleton.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.5, 0.0))
+	var falling: Transform3D = eyes.call(&"eye", skeleton, bone, face_down, face_down, face_down, 0.0, space, query)
+	check.call(falling.basis.is_equal_approx(face_down.basis), "a head in the air keeps its view")
 	world.queue_free()
 
 
