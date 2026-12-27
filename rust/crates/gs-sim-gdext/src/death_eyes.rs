@@ -14,6 +14,9 @@ const LOW: f32 = 0.45;
 const SINK: f32 = 0.35;
 /// The furthest down the view points (the look direction's y) with the eye at [`CLEAR`].
 const DOWN_AT_CLEAR: f32 = -0.25;
+/// How close to the line of its own body's trunk a severed head's eye comes, metres: nearer it looked
+/// out from inside the chest or the pack.
+const TRUNK: f32 = 0.3;
 
 fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -42,10 +45,23 @@ fn to_godot(t: &Xform) -> Transform3D {
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimDeathEyes {}
+pub struct GSSimDeathEyes {
+    /// The body a severed head's eye stays out of: its skeleton, hips and neck.
+    trunk: Option<(Gd<Skeleton3D>, i32, i32)>,
+}
 
 #[godot_api]
 impl GSSimDeathEyes {
+    /// Keeps the eye of a severed head out of the trunk of [param body], from its `Hips` to its `Neck`.
+    #[func]
+    fn keep_out(&mut self, body: Option<Gd<Skeleton3D>>) {
+        self.trunk = body.and_then(|skeleton| {
+            let hips = skeleton.find_bone("Hips");
+            let neck = skeleton.find_bone("Neck");
+            (hips >= 0 && neck >= 0).then_some((skeleton, hips, neck))
+        });
+    }
+
     /// The eye: [param offset] from [param anchor]'s [param bone], or with [param bone] below 0 from
     /// [param fraction] of the way from [param before] to [param last] (a body's last two physics
     /// steps). Kept out of whatever [param query]'s ray finds between the head and the eye, off the
@@ -83,6 +99,14 @@ impl GSSimDeathEyes {
         };
         let mut out = to_godot(&at.mul(&from_godot(&offset)));
         let from = to_godot(&at).origin;
+        if let Some((skeleton, hips, neck)) = &self.trunk {
+            if skeleton.is_instance_valid() {
+                let to_world = skeleton.get_global_transform();
+                let low = to_world * skeleton.get_bone_global_pose(*hips).origin;
+                let high = to_world * skeleton.get_bone_global_pose(*neck).origin;
+                out.origin = out_of(out.origin, low, high);
+            }
+        }
         query.set_from(from);
         query.set_to(out.origin);
         let hit = space.intersect_ray(&query);
@@ -95,6 +119,28 @@ impl GSSimDeathEyes {
         }
         off_the_ground(out, &mut space, &mut query)
     }
+}
+
+/// [param eye], or the nearest point [`TRUNK`] from the line from [param low] to [param high].
+fn out_of(eye: Vector3, low: Vector3, high: Vector3) -> Vector3 {
+    let along = high - low;
+    let t = if along.length_squared() > 1e-6 {
+        ((eye - low).dot(along) / along.length_squared()).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let nearest = low + along * t;
+    let away = eye - nearest;
+    if away.length() >= TRUNK {
+        return eye;
+    }
+    // On the line itself there is no way out of its own: up.
+    let way = if away.length_squared() > 1e-8 {
+        away.normalized()
+    } else {
+        Vector3::UP
+    };
+    nearest + way * TRUNK
 }
 
 fn off_the_ground(
