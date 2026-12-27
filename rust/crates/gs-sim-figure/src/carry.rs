@@ -39,6 +39,9 @@ pub struct CarryBody {
     pub hand_frame_inv: Xform,
     /// The chest's skeleton-space pose at the held-gun pose.
     pub chest_ref: Xform,
+    /// The gun arm's upper and lower local rotations the solve starts from
+    /// ([`crate::two_bone_from`]); `None` starts from the clip's pose.
+    pub arm_base: Option<[Quat; 2]>,
     /// The hand bone's rest rotation, the other finger roots and their rest rotations.
     pub hand_rest: Quat,
     pub fingers: Vec<i32>,
@@ -277,7 +280,15 @@ pub fn carry<P: Pose>(
     }
     .affine_inverse()
     .basis_xform(POLE);
-    crate::two_bone_under(p, bones, &shoulder_global, hand.origin, pole, w);
+    crate::two_bone_from(
+        p,
+        bones,
+        &shoulder_global,
+        body.arm_base.as_ref(),
+        hand.origin,
+        pole,
+        w,
+    );
     let upper_global = shoulder_global.mul(&p.pose(bones[0]));
     let lower_global = upper_global.mul(&p.pose(bones[1]));
     let lower = basis_rotation(&lower_global);
@@ -404,6 +415,7 @@ mod tests {
             hand_frame: Xform::IDENTITY,
             hand_frame_inv: Xform::IDENTITY,
             chest_ref,
+            arm_base: None,
             hand_rest: IDENTITY_Q,
             fingers: vec![6],
             finger_rest: vec![IDENTITY_Q],

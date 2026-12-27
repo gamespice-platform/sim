@@ -42,7 +42,10 @@ pub mod steps;
 pub mod ticks;
 pub mod worn;
 pub mod wrap;
-pub use body::{BRACE_SLACK, WALL_LIFT, Wall, WallLeg, aim, brace, on_wall, two_bone_under};
+pub use body::{
+    BRACE_SLACK, WALL_LIFT, Wall, WallLeg, aim, brace, held_turns, on_wall, two_bone_from,
+    two_bone_under,
+};
 pub use carry::{CarryBody, CarryFrame, CarryStyle, carry};
 
 pub(crate) const IDENTITY_Q: Quat = [0.0, 0.0, 0.0, 1.0];
@@ -1424,6 +1427,40 @@ mod tests {
         );
         let end = global_pose(&p, 3).origin;
         assert!((end - target).length() < 1e-4, "{end:?}");
+    }
+
+    #[test]
+    fn two_bone_from_holds_the_roll_through_whatever_the_clip_left() {
+        let arm = |twist: f32| {
+            let mut p = leg();
+            p.pos.push(Vec3::new(0.0, -0.45, 0.0));
+            p.parent.push(2);
+            p.rot.push(IDENTITY_Q);
+            let (s, c) = (twist / 2.0).sin_cos();
+            p.rot[1] = [0.0, s, 0.0, c];
+            p
+        };
+        let target = Vec3::new(0.4, 0.6, 0.3);
+        let solve = |mut p: Bones| {
+            let under = global_pose(&p, 0);
+            two_bone_from(
+                &mut p,
+                [1, 2, 3],
+                &under,
+                Some(&[IDENTITY_Q; 2]),
+                target,
+                Vec3::new(0.0, 0.0, 1.0),
+                1.0,
+            );
+            assert!((global_pose(&p, 3).origin - target).length() < 1e-4);
+            p
+        };
+        let (walk, jump) = (solve(arm(0.0)), solve(arm(2.2)));
+        for bone in [1, 2] {
+            let (a, b) = (walk.rot(bone), jump.rot(bone));
+            let dot: f32 = a.iter().zip(&b).map(|(x, y)| x * y).sum();
+            assert!(dot.abs() > 0.99999, "bone {bone}: {a:?} {b:?}");
+        }
     }
 
     #[test]
