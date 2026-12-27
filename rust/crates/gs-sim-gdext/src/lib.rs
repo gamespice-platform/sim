@@ -769,6 +769,8 @@ mod vehicle_haul;
 #[cfg(feature = "vehicle")]
 mod vehicle_match;
 #[cfg(feature = "vehicle")]
+mod vehicle_net;
+#[cfg(feature = "vehicle")]
 mod vehicle_people;
 #[cfg(feature = "vehicle")]
 mod vehicle_port;
