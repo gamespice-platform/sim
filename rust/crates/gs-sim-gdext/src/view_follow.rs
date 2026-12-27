@@ -2,6 +2,7 @@
 //! the game's tuning statics by name and writes what the arms draw from. `GSSimViewArmsGuard` watches that they draw.
 
 use crate::vehicle_game::{float, num, object};
+use crate::view_magazine::{self, MagazineHand};
 use godot::builtin::{AnyDictionary, EulerOrder};
 use godot::classes::{Camera3D, MeshInstance3D, Node, Node3D, Script, ShaderMaterial};
 use godot::prelude::*;
@@ -104,6 +105,8 @@ pub struct GSSimViewFollow {
     curl: Option<Gd<Object>>,
     /// The script of the bodies a side wears: `forced` and a `version` counted up with every change.
     bodies: Option<Gd<Object>>,
+    /// How far the support hand is into a carried magazine's grip.
+    magazine: MagazineHand,
 }
 
 #[godot_api]
@@ -193,6 +196,8 @@ impl GSSimViewFollow {
         kind: StringName,
     ) {
         crate::calls::hit("GSSimViewFollow.hands");
+        let node = host.clone();
+        let mut held = 0.0;
         let mut host: Gd<Object> = host.upcast();
         host.set("_depth", &depth_of(&anchor).to_variant());
         let (Some(mut grip), Some(arms)) = (object(&host, "_grip"), object(&host, "arms")) else {
@@ -216,14 +221,19 @@ impl GSSimViewFollow {
             let magazine = model.clone().is_some_and(|mut m| {
                 m.has_method("support_holds_magazine") && yes(&mut m, "support_holds_magazine")
             });
-            let held = if magazine { "magazine" } else { "" };
-            grip.set("support_kind", &StringName::from(held).to_variant());
+            let delta = node.get_process_delta_time();
+            held = self
+                .magazine
+                .follow(node.instance_id().to_i64(), magazine, delta);
+            let poses = arms.get("hand_poses").try_to::<VarDictionary>().ok();
+            let named = view_magazine::pose(poses, &grip.get("kind"), held);
+            grip.set("support_kind", &StringName::from(named).to_variant());
         }
         if !flag(&host, "_bolt_axes") {
             return;
         }
         if two {
-            let up = self.support_up(&host, &grip, &anchor);
+            let up = self.support_up(&host, &grip, &anchor, 1.0 - held);
             grip.set("support_up", &up.unwrap_or(Vector3::INF).to_variant());
         }
         let turned = model.clone().and_then(|m| bolt_axes(m, &anchor));
@@ -495,12 +505,13 @@ impl GSSimViewFollow {
     }
 
     /// The support hand's up, rolled round the barrel onto the flank that faces the eye with the palm toward the gun;
-    /// None keeps the gun's own.
+    /// None keeps the gun's own. `weight` is how much of the hand is still on the gun, not on a magazine.
     fn support_up(
         &self,
         host: &Gd<Object>,
         grip: &Gd<Object>,
         anchor: &Gd<Node3D>,
+        weight: f64,
     ) -> Option<Vector3> {
         let script = self.script.as_ref()?;
         let bare = self.curl.clone()?.call("bare", &[grip.get("kind")]);
@@ -512,7 +523,7 @@ impl GSSimViewFollow {
                 .and_then(|v| num(&v))
                 .unwrap_or(0.0)
         };
-        if roll == 0.0 || !grip.get("support_kind").to_string().is_empty() {
+        if roll == 0.0 || weight <= 0.0 {
             return None;
         }
         let eye = host
@@ -532,7 +543,7 @@ impl GSSimViewFollow {
         };
         let about = read("forward")?.try_normalized()?;
         let up = read("up")?.try_normalized()?;
-        Some(up.rotated(about, (roll.to_radians() * away) as f32))
+        Some(up.rotated(about, (roll.to_radians() * away * weight) as f32))
     }
 }
 

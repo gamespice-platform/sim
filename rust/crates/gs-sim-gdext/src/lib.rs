@@ -739,6 +739,8 @@ mod view_hand;
 mod view_hands;
 #[cfg(feature = "weapon")]
 mod view_lights;
+#[cfg(feature = "vehicle")] // view_follow's magazine hand
+mod view_magazine;
 #[cfg(feature = "world_hold")]
 mod view_reload;
 #[cfg(feature = "interp")]
