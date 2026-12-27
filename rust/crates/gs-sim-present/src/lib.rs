@@ -36,6 +36,7 @@ pub mod swings;
 pub mod tag_judge;
 pub mod tags;
 pub mod thrown;
+pub mod view_motion;
 pub mod worn;
 
 use gs_sim_math::Vec3;

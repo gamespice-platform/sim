@@ -431,6 +431,15 @@ mod own_tick;
 mod parachute;
 #[cfg(feature = "playlot")]
 mod playlot;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present"
+))]
+mod player_controller;
 #[cfg(feature = "prey")]
 mod prey;
 #[cfg(feature = "radar")]
