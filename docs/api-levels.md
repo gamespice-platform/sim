@@ -190,3 +190,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 186 | `GSSimLegs.set_stand` (a standing figure's feet stay put, then step to the pose) and a knee that stays in front when the leg is nearly straight. Additive. |
 | 187 | `GSSimFigurePose.arm_base`: a carrying arm is solved from a fixed reference pose, so its roll does not flip. Additive. |
 | 188 | `GSSimTraverse.step` (a figure's swim and ladder pose with the held item stowed on the back, in one call a step). Additive. |
+| 189 | GSSimNavEdit: manual navigation edits replayed by position, the connectivity check, and the nav editor's window, pick and line mesh. Additive. |

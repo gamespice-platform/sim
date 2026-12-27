@@ -312,6 +312,8 @@ mod motor_state;
 mod names;
 #[cfg(feature = "navbuild")]
 mod navbuild;
+#[cfg(feature = "navbuild")]
+mod navedit;
 #[cfg(feature = "navjoin")]
 mod navjoin;
 #[cfg(feature = "navbuild")]
