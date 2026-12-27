@@ -2,4 +2,8 @@
 
 mod after;
 mod machines;
+#[cfg(feature = "brain")]
+mod race;
+#[cfg(feature = "brain")]
+mod runners;
 mod watch;
