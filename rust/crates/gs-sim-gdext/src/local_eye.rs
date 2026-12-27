@@ -35,7 +35,7 @@ pub struct GSSimLocalEye {
 impl GSSimLocalEye {
     /// One frame of [param player]'s eye. Returns the state it is drawn in; the controller's own state is never moved.
     #[func]
-    fn frame(&mut self, player: Gd<Object>, delta: f64) -> Option<Gd<Object>> {
+    pub(crate) fn frame(&mut self, player: Gd<Object>, delta: f64) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimLocalEye.frame");
         let k = &self.k;
         let mut controller: Gd<Object> = field(&player, &k.controller)?;

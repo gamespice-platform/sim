@@ -151,7 +151,7 @@ impl GSSimFcHeld {
     #[func]
     fn open_batch(&mut self) {
         crate::calls::hit("GSSimFcHeld.open_batch");
-        self.open = self.render.is_some();
+        self.begin();
     }
 
     /// One body's held gun this frame. `remote`: a body this client only draws.
@@ -313,6 +313,11 @@ impl GSSimFcHeld {
             put(&mut player, &k._held_told_charge, charge);
             put(&mut player, &k._seen_fire_seq, seen);
         }
+    }
+
+    /// What [method open_batch] does.
+    pub(crate) fn begin(&mut self) {
+        self.open = self.render.is_some();
     }
 
     pub(crate) fn beyond(&self, player: &Script, far: bool) {

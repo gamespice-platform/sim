@@ -43,7 +43,22 @@ names! {
     mirrored, pitch, sprinting, state, visible, wall_normal, weapons, windup,
 }
 
-/// What [method GSSimRemoteRender.crowd_play] leaves for [method GSSimRemoteRender.crowd_close].
+/// A remote body presented this frame whose figure and tail wait for the frame's close.
+pub(crate) struct Waiting {
+    pub(crate) body: Gd<Object>,
+    pub(crate) drawn: Gd<Object>,
+    pub(crate) delta: f64,
+}
+
+impl Waiting {
+    /// The body and the state it was drawn from, `None` when either is gone since.
+    fn live(&self) -> Option<(Gd<Object>, Gd<Object>)> {
+        (self.body.is_instance_valid() && self.drawn.is_instance_valid())
+            .then(|| (self.body.clone(), self.drawn.clone()))
+    }
+}
+
+/// What [fn crowd_play] leaves for [fn crowd_close].
 #[derive(Default)]
 pub(crate) struct Closing {
     /// The queued bodies with work after their figure.
@@ -237,6 +252,19 @@ fn animate(
     }
 }
 
+/// One clip step of a body outside the batch.
+pub(crate) fn step_figure(
+    this: &mut Gd<GSSimRemoteRender>,
+    figures: &mut Gd<GSSimFcFigures>,
+    body: &mut Gd<Object>,
+    drawn: &Gd<Object>,
+    step: f64,
+    wrap: i64,
+) {
+    let names = this.bind_mut().close_names();
+    animate(this, figures, body, drawn, step, wrap, &names);
+}
+
 impl GSSimRemoteRender {
     fn close_names(&mut self) -> std::rc::Rc<Names> {
         self.closing
@@ -246,7 +274,7 @@ impl GSSimRemoteRender {
     }
 
     /// Whether [param body] runs the player script itself, not one extending it.
-    fn plain_body(&mut self, body: &Gd<Object>) -> bool {
+    pub(crate) fn plain_body(&mut self, body: &Gd<Object>) -> bool {
         let Some(own) = body.get_script() else {
             return false;
         };
@@ -273,196 +301,170 @@ impl GSSimRemoteRender {
     }
 }
 
-#[godot_api(secondary)]
-impl GSSimRemoteRender {
-    /// Runs the anim gate of the first [param n] bodies of [param queue], presented by the script from [param drawn]
-    /// after [param deltas], and then every step and gun retelling the last [method crowd_step] left for [param bodies].
-    /// The figures are stepped through [param figures], which queues them while its batch is open. [param rules] are
-    /// [method rest]'s, [param wrap] the fire sequence's and [param dead] a dead figure's state. [method crowd_close]
-    /// ends it.
-    #[allow(clippy::too_many_arguments)]
-    #[func(gd_self)]
-    fn crowd_play(
-        mut this: Gd<Self>,
-        bodies: VarArray,
-        queue: VarArray,
-        drawn: VarArray,
-        deltas: PackedFloat64Array,
-        n: i64,
-        rules: PackedFloat64Array,
-        wrap: i64,
-        mut figures: Gd<GSSimFcFigures>,
-        dead: StringName,
-    ) {
-        crate::calls::hit("GSSimRemoteRender.crowd_play");
-        let names = this.bind_mut().close_names();
-        let k = &*names;
-        let mut stepped = std::mem::take(&mut this.bind_mut().crowd.stepped);
-        this.bind_mut().closing.tails.clear();
+/// Runs the anim gate of every body of [param queue], and then every step and gun retelling the last
+/// [method GSSimRemoteRender.crowd_step] left for [param bodies]. The figures are stepped through [param figures], which
+/// queues them while its batch is open. [param rules] are [method GSSimRemoteRender.rest]'s, [param wrap] the fire
+/// sequence's and [param dead] a dead figure's state. [fn crowd_close] ends it.
+pub(crate) fn crowd_play(
+    this: &mut Gd<GSSimRemoteRender>,
+    bodies: &VarArray,
+    queue: &[Waiting],
+    rules: &PackedFloat64Array,
+    wrap: i64,
+    figures: &mut Gd<GSSimFcFigures>,
+    dead: &StringName,
+) {
+    let names = this.bind_mut().close_names();
+    let k = &*names;
+    let mut stepped = std::mem::take(&mut this.bind_mut().crowd.stepped);
+    this.bind_mut().closing.tails.clear();
 
-        for s in stepped.iter().filter(|s| s.flags & WORK_TELL != 0) {
-            let Some(body) = bodies.get(s.at).as_ref().and_then(live) else {
-                continue;
-            };
-            if child(&body, &k.held).is_some() {
-                let told = body.get(&k._held_told_id).try_to().unwrap_or_default();
-                let charge = body.get(&k.mirror_charge).try_to().unwrap_or(0.0);
-                held::tell(&body, &told, held_bits(&body, k), charge);
-            }
-        }
-
-        let Some(rules) = read_rules(rules.as_slice()) else {
-            godot_error!("GSSimRemoteRender.crowd_play: {} rules, not 5", rules.len());
-            return;
+    for s in stepped.iter().filter(|s| s.flags & WORK_TELL != 0) {
+        let Some(body) = bodies.get(s.at).as_ref().and_then(live) else {
+            continue;
         };
-        let n = usize::try_from(n).unwrap_or(0).min(queue.len());
-        let (mut at, mut ids, mut inputs) = (Vec::new(), Vec::new(), Vec::new());
-        for i in 0..n {
-            let (Some(mut body), Some(state)) = (
-                queue.get(i).as_ref().and_then(live),
-                drawn.get(i).as_ref().and_then(live),
-            ) else {
-                continue;
-            };
-            let id = body.instance_id().to_i64();
-            if !yes(&body, &k._gate_native) {
-                body.set(&k._gate_native, &true.to_variant());
-                let wants = body.call(&k._tail_wanted, &[]);
-                body.set(&k._tail_told, &wants);
-                this.bind_mut()
-                    .rest
-                    .set(id, wants.try_to().unwrap_or(false));
-            }
-            let delta = deltas.get(i).unwrap_or(0.0);
-            if let Some(input) = gate_in(&mut body, &state, delta, k) {
-                at.push(i);
-                ids.push(id);
-                inputs.push(input);
-            }
+        if child(&body, &k.held).is_some() {
+            let told = body.get(&k._held_told_id).try_to().unwrap_or_default();
+            let charge = body.get(&k.mirror_charge).try_to().unwrap_or(0.0);
+            held::tell(&body, &told, held_bits(&body, k), charge);
         }
-        let due = {
-            let mut me = this.bind_mut();
-            let me = &mut *me;
-            me.rest.step(&mut me.gate, &ids, &inputs, &rules);
-            me.closing.tails.extend(
-                me.rest
-                    .due
-                    .iter()
-                    .filter(|(_, flags, _)| flags & REST_TAIL != 0)
-                    .map(|(row, _, _)| at[*row]),
-            );
-            me.rest.due.clone()
-        };
-        for (row, flags, step) in due {
-            if flags & REST_STEPS == 0 {
-                continue;
-            }
-            let i = at[row];
-            if let (Some(mut body), Some(state)) = (
-                queue.get(i).as_ref().and_then(live),
-                drawn.get(i).as_ref().and_then(live),
-            ) {
-                animate(&mut this, &mut figures, &mut body, &state, step, wrap, k);
-            }
-        }
-
-        for s in stepped.iter_mut().filter(|s| s.flags & WORK_STEPS != 0) {
-            let clip = this.bind_mut().clip_step(s, wrap);
-            let Some(mut body) = bodies.get(s.at).as_ref().and_then(live) else {
-                continue;
-            };
-            let (Some(controller), Some(mut figure)) =
-                (child(&body, &k.controller), child(&body, &k.figure))
-            else {
-                continue;
-            };
-            let Some(mut state) = child(&controller, &k.state) else {
-                continue;
-            };
-            // An armed body is on no wall.
-            if field::<Vector3>(&state, &k.wall_normal).is_some_and(|w| w != Vector3::ZERO) {
-                state.set(&k.wall_normal, &Vector3::ZERO.to_variant());
-            }
-            let shown = child(&body, &k.body_mesh).is_some_and(|m| yes(&m, &k.visible));
-            match clip {
-                Some(_) if !shown => {
-                    // Hidden: the script freezes it.
-                    body.call(&k._row_drop, &[]);
-                    animate(&mut this, &mut figures, &mut body, &state, s.step, wrap, k);
-                    continue;
-                }
-                Some(c) => take_step(&mut body, &mut figure, &c, s.step, &mut figures, k),
-                None => {
-                    animate(&mut this, &mut figures, &mut body, &state, s.step, wrap, k);
-                }
-            }
-            if yes(&body, &k._row_armed)
-                && field::<StringName>(&figure, &k.state).is_some_and(|f| f == dead)
-            {
-                body.call(&k._row_drop, &[]);
-            }
-        }
-        this.bind_mut().crowd.stepped = stepped;
     }
 
-    /// Ends what [method crowd_play] began, with the same arguments, once the queued clips are written: the work after
-    /// the figure of every body that has some, then every queued body that has settled is armed for [method crowd_step]
-    /// and offered to [method crowd_clip_arm].
-    #[func(gd_self)]
-    fn crowd_close(
-        mut this: Gd<Self>,
-        bodies: VarArray,
-        queue: VarArray,
-        drawn: VarArray,
-        deltas: PackedFloat64Array,
-        n: i64,
-        dead: StringName,
-    ) {
-        crate::calls::hit("GSSimRemoteRender.crowd_close");
-        let names = this.bind_mut().close_names();
-        let k = &*names;
-        let tails = std::mem::take(&mut this.bind_mut().closing.tails);
-        let stepped = std::mem::take(&mut this.bind_mut().crowd.stepped);
-        for i in tails {
-            if let (Some(body), Some(state)) = (
-                queue.get(i).as_ref().and_then(live),
-                drawn.get(i).as_ref().and_then(live),
-            ) {
-                held::tail(&body, deltas.get(i).unwrap_or(0.0), &state);
+    let Some(rules) = read_rules(rules.as_slice()) else {
+        godot_error!("GSSimFcCrowd.close: {} rules, not 5", rules.len());
+        return;
+    };
+    let (mut at, mut ids, mut inputs) = (Vec::new(), Vec::new(), Vec::new());
+    for (i, w) in queue.iter().enumerate() {
+        let Some((mut body, state)) = w.live() else {
+            continue;
+        };
+        let id = body.instance_id().to_i64();
+        if !yes(&body, &k._gate_native) {
+            body.set(&k._gate_native, &true.to_variant());
+            let wants = body.call(&k._tail_wanted, &[]);
+            body.set(&k._tail_told, &wants);
+            this.bind_mut()
+                .rest
+                .set(id, wants.try_to().unwrap_or(false));
+        }
+        if let Some(input) = gate_in(&mut body, &state, w.delta, k) {
+            at.push(i);
+            ids.push(id);
+            inputs.push(input);
+        }
+    }
+    let due = {
+        let mut me = this.bind_mut();
+        let me = &mut *me;
+        me.rest.step(&mut me.gate, &ids, &inputs, &rules);
+        me.closing.tails.extend(
+            me.rest
+                .due
+                .iter()
+                .filter(|(_, flags, _)| flags & REST_TAIL != 0)
+                .map(|(row, _, _)| at[*row]),
+        );
+        me.rest.due.clone()
+    };
+    for (row, flags, step) in due {
+        if flags & REST_STEPS == 0 {
+            continue;
+        }
+        if let Some((mut body, state)) = queue[at[row]].live() {
+            animate(this, figures, &mut body, &state, step, wrap, k);
+        }
+    }
+
+    for s in stepped.iter_mut().filter(|s| s.flags & WORK_STEPS != 0) {
+        let clip = this.bind_mut().clip_step(s, wrap);
+        let Some(mut body) = bodies.get(s.at).as_ref().and_then(live) else {
+            continue;
+        };
+        let (Some(controller), Some(mut figure)) =
+            (child(&body, &k.controller), child(&body, &k.figure))
+        else {
+            continue;
+        };
+        let Some(mut state) = child(&controller, &k.state) else {
+            continue;
+        };
+        // An armed body is on no wall.
+        if field::<Vector3>(&state, &k.wall_normal).is_some_and(|w| w != Vector3::ZERO) {
+            state.set(&k.wall_normal, &Vector3::ZERO.to_variant());
+        }
+        let shown = child(&body, &k.body_mesh).is_some_and(|m| yes(&m, &k.visible));
+        match clip {
+            Some(_) if !shown => {
+                // Hidden: the script freezes it.
+                body.call(&k._row_drop, &[]);
+                animate(this, figures, &mut body, &state, s.step, wrap, k);
+                continue;
+            }
+            Some(c) => take_step(&mut body, &mut figure, &c, s.step, figures, k),
+            None => {
+                animate(this, figures, &mut body, &state, s.step, wrap, k);
             }
         }
-        for s in stepped.iter().filter(|s| s.flags & WORK_TAIL != 0) {
-            let Some(body) = bodies.get(s.at).as_ref().and_then(live) else {
-                continue;
-            };
-            if let Some(state) = child(&body, &k.controller).and_then(|c| child(&c, &k.state)) {
-                held::tail(&body, s.delta, &state);
-            }
+        if yes(&body, &k._row_armed)
+            && field::<StringName>(&figure, &k.state).is_some_and(|f| f == *dead)
+        {
+            body.call(&k._row_drop, &[]);
         }
-        for i in 0..usize::try_from(n).unwrap_or(0).min(queue.len()) {
-            let Some(mut body) = queue.get(i).as_ref().and_then(live) else {
-                continue;
-            };
-            if yes(&body, &k._row_armed) || !this.bind_mut().plain_body(&body) {
-                continue;
-            }
-            let Some((refs, nums)) = settled(&mut body, &dead, k) else {
-                continue;
-            };
-            let Some(row) = Row::read(&refs, &nums) else {
-                continue;
-            };
-            this.bind_mut().crowd.rows.insert(refs[0], row);
-            body.set(&k._row_armed, &true.to_variant());
+    }
+    this.bind_mut().crowd.stepped = stepped;
+}
+
+/// Ends what [fn crowd_play] began, with the same arguments, once the queued clips are written: the work after the
+/// figure of every body that has some, then every queued body that has settled is armed for
+/// [method GSSimRemoteRender.crowd_step] and offered to [method GSSimRemoteRender.crowd_clip_arm].
+pub(crate) fn crowd_close(
+    this: &mut Gd<GSSimRemoteRender>,
+    bodies: &VarArray,
+    queue: &[Waiting],
+    dead: &StringName,
+) {
+    let names = this.bind_mut().close_names();
+    let k = &*names;
+    let tails = std::mem::take(&mut this.bind_mut().closing.tails);
+    let stepped = std::mem::take(&mut this.bind_mut().crowd.stepped);
+    for i in tails {
+        let Some(w) = queue.get(i) else { continue };
+        if let Some((body, state)) = w.live() {
+            held::tail(&body, w.delta, &state);
+        }
+    }
+    for s in stepped.iter().filter(|s| s.flags & WORK_TAIL != 0) {
+        let Some(body) = bodies.get(s.at).as_ref().and_then(live) else {
+            continue;
+        };
+        if let Some(state) = child(&body, &k.controller).and_then(|c| child(&c, &k.state)) {
+            held::tail(&body, s.delta, &state);
+        }
+    }
+    for w in queue {
+        let Some((mut body, _)) = w.live() else {
+            continue;
+        };
+        if yes(&body, &k._row_armed) || !this.bind_mut().plain_body(&body) {
+            continue;
+        }
+        let Some((refs, nums)) = settled(&mut body, dead, k) else {
+            continue;
+        };
+        let Some(row) = Row::read(&refs, &nums) else {
+            continue;
+        };
+        this.bind_mut().crowd.rows.insert(refs[0], row);
+        body.set(&k._row_armed, &true.to_variant());
+        body.call(&k._clip_arm, &[]);
+    }
+    // Still armed, but the script stepped its clip: a gun not in the hand yet, a charge.
+    for s in stepped.iter().filter(|s| s.flags & WORK_STEPS != 0) {
+        if let Some(mut body) = bodies.get(s.at).as_ref().and_then(live)
+            && yes(&body, &k._row_armed)
+        {
             body.call(&k._clip_arm, &[]);
-        }
-        // Still armed, but the script stepped its clip: a gun not in the hand yet, a charge.
-        for s in stepped.iter().filter(|s| s.flags & WORK_STEPS != 0) {
-            if let Some(mut body) = bodies.get(s.at).as_ref().and_then(live)
-                && yes(&body, &k._row_armed)
-            {
-                body.call(&k._clip_arm, &[]);
-            }
         }
     }
 }

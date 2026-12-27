@@ -348,7 +348,7 @@ impl GSSimRemoteRender {
     /// the rows left for the script: a body not armed, and one that is dead, hidden, on a wall or missing a node.
     /// Wrong lengths are an error and return [param schedule].
     #[func]
-    fn crowd_step(
+    pub(crate) fn crowd_step(
         &mut self,
         ids: PackedInt64Array,
         schedule: PackedFloat64Array,

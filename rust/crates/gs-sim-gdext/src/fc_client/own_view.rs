@@ -380,7 +380,7 @@ impl GSSimFcOwnView {
     /// Places [param player]'s camera for this frame on [param drawn]: the recoil punch, the landing dip, roll and
     /// widening, then third person or the own body, and the field of view.
     #[func(gd_self)]
-    fn aim(this: Gd<Self>, player: Gd<Object>, drawn: Gd<Object>, delta: f64) {
+    pub(crate) fn aim(this: Gd<Self>, player: Gd<Object>, drawn: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcOwnView.aim");
         let mut this = this;
         let k = names_of(&mut this);
@@ -454,7 +454,7 @@ impl GSSimFcOwnView {
 
     /// Turns every queued body, before the frame's guns and tags are placed on them.
     #[func]
-    fn apply_queued(&mut self, skip: bool) {
+    pub(crate) fn apply_queued(&mut self, skip: bool) {
         crate::calls::hit("GSSimFcOwnView.apply_queued");
         for mut turned in self.queue.drain(..) {
             if turned.mesh.is_instance_valid() {
