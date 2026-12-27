@@ -16,7 +16,7 @@ macro_rules! names {
 }
 
 names! {
-    player, controller, state, motor, arsenal, net_exact, net_carry, _carry, mask, _f,
+    player, controller, state, motor, arsenal, net_exact, net_carry, net_carry_hi, _carry, mask, hi, _f,
     batch_slot, batch_slot_owner, batch_slot_state, batch_slot_position, batch_slot_velocity,
 }
 
@@ -51,6 +51,14 @@ pub(crate) fn own_copy(
     table: &Gd<GSSimPlayerState>,
 ) -> bool {
     copy(k, net, slot, table).is_some()
+}
+
+/// The carry's second word, which its `mask` call left in `hi`; a game with one word has neither property.
+pub(crate) fn carry_hi(net: &mut Gd<Object>, carry: &Gd<Object>, to: &StringName, hi: &StringName) {
+    let word = carry.get(hi);
+    if !word.is_nil() {
+        net.set(to, &word);
+    }
 }
 
 fn copy(
@@ -89,6 +97,7 @@ fn copy(
     }
     put(net, &k.net_exact, PackedFloat32Array::from(&exact));
     put(net, &k.net_carry, mask);
+    carry_hi(net, &carry, &k.net_carry_hi, &k.hi);
     Some(())
 }
 

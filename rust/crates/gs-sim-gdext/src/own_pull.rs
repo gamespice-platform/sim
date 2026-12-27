@@ -4,7 +4,7 @@
 //! simulated and replayed tick. The kernels are the ones the server's pull uses; an authority's own net is refused.
 
 use crate::batch::GSSimMotorBatch;
-use crate::net_pull_exact::{FLOATS, rounded};
+use crate::net_pull_exact::{FLOATS, carry_hi, rounded};
 use crate::net_rest::GSSimNetRest;
 use crate::roster_tick::{field, is, put, vec3};
 use crate::weapon_net::GSSimFpsWeaponNet;
@@ -32,7 +32,7 @@ names! {
     fire_mode_index, magazine, fire_seq, fire_kind, charge_shown, is_reloading, is_switching,
     net_slot, net_fitted, net_fire_mode, net_magazine, net_reserve, net_reloading, net_switching,
     net_fire_seq, net_fire_kind, net_charge, net_weapon,
-    net_carry, net_chute, chute_worn, net_invulnerable, invulnerable_view,
+    net_carry, net_carry_hi, hi, net_chute, chute_worn, net_invulnerable, invulnerable_view,
 }
 
 /// `GSFpsNetSync.MODIFIER_BITS`.
@@ -198,6 +198,7 @@ impl GSSimOwnPull {
         }
         let bits = carry.call(&k.mask, &[player.get(&k.arsenal)]);
         net.set(&k.net_carry, &bits);
+        carry_hi(&mut net, &carry, &k.net_carry_hi, &k.hi);
         net.set(&k.net_chute, &player.get(&k.chute_worn));
         net.set(&k.net_invulnerable, &player.get(&k.invulnerable_view));
         self.rest.pull_fresh(&mut net, timed, interest_aim)?;
