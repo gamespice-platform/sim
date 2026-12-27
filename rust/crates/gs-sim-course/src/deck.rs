@@ -330,6 +330,12 @@ impl Deck {
         }
     }
 
+    /// Whether tile `tile` of a grid started its warning between two times.
+    pub fn tile_began_warning(&self, piece: usize, tile: i64, before: f64, now: f64) -> bool {
+        self.grid(piece)
+            .is_some_and(|(g, _)| g.warning(tile, before) <= 0.0 && g.warning(tile, now) > 0.0)
+    }
+
     /// Where a piece is at `t` seconds: a still one where it was built. None past the last piece.
     pub fn transform_at(&self, piece: usize, t: f64) -> Option<Xform> {
         self.pieces.get(piece).map(|p| p.at(t))
