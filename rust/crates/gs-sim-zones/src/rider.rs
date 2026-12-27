@@ -101,6 +101,12 @@ impl Rider {
         self.leave_block();
     }
 
+    /// Whether the last tick left a push to carry on or to answer for: without one, and outside every push volume,
+    /// [`Rider::step`] never answers [`PUSHED`].
+    pub fn holds_push(&self, tick: i64) -> bool {
+        self.pushed.contains_key(&(tick - 1))
+    }
+
     fn leave_block(&mut self) {
         self.on = -1;
         self.on_time = 0.0;

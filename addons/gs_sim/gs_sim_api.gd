@@ -150,5 +150,6 @@ extends RefCounted
 #      GSSimWorld.write_back (what a turn moved, into the script arsenals), GSSimBodyTurns.hold and still (whether
 #      any target moved since it was looked at), GSSimRosterReads.bodies_sided (map bodies with their sides);
 #      GSSimRosterReads.hulls gives a crouched player's height. Additive.
-const LEVEL := 133
+# 134: GSSimCourseTick (what a course does to its players after their move, their figures and resting weapons). Additive.
+const LEVEL := 134
 const OLDEST := 1

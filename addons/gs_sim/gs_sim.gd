@@ -170,6 +170,7 @@ const MODULES := {
 	&"course_deck": &"GSSimCourseDeck",
 	&"course_walk": &"GSSimCourseWalk",
 	&"course_zones": &"GSSimCourseZones",
+	&"course_tick": &"GSSimCourseTick",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"hull_rider": &"GSSimHullRider",
 	&"ride_book": &"GSSimRideBook",

@@ -10,7 +10,7 @@ use gs_sim_zones::{
     Zone,
 };
 
-fn v3(v: Vector3) -> [f32; 3] {
+pub(crate) fn v3(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
 }
 
@@ -18,7 +18,7 @@ fn gd(v: [f32; 3]) -> Vector3 {
     Vector3::new(v[0], v[1], v[2])
 }
 
-fn hull_of(b: Aabb) -> Hull {
+pub(crate) fn hull_of(b: Aabb) -> Hull {
     Hull {
         position: v3(b.position),
         size: v3(b.size),
@@ -111,7 +111,7 @@ impl GSSimCourseZones {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimHullVolumes {
-    volumes: HullVolumes,
+    pub(crate) volumes: HullVolumes,
 }
 
 #[godot_api]
@@ -205,7 +205,7 @@ impl GSSimHullVolumes {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimHullRider {
-    rider: Rider,
+    pub(crate) rider: Rider,
 }
 
 #[godot_api]

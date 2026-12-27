@@ -357,6 +357,13 @@ mod bot_guns;
 #[cfg(feature = "course")]
 mod course;
 mod course_nodes;
+#[cfg(all(
+    feature = "zones",
+    feature = "weapon",
+    feature = "motor",
+    feature = "arms"
+))]
+mod course_tick;
 #[cfg(feature = "covering")]
 mod covering;
 #[cfg(feature = "present")]
