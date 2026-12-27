@@ -157,6 +157,8 @@ mod events;
 mod falls;
 #[cfg(feature = "figure")]
 mod fc_client;
+#[cfg(feature = "motor")]
+mod fc_lamp;
 mod figure;
 #[cfg(feature = "figure")]
 mod figure_batch;

@@ -6,14 +6,7 @@ pub(crate) mod crowd;
 pub(crate) mod figure;
 #[cfg(feature = "remote_render")]
 pub(crate) mod held;
-#[cfg(all(
-    feature = "killview",
-    feature = "motor",
-    feature = "players",
-    feature = "events",
-    feature = "weapon",
-    feature = "present"
-))]
+#[cfg(feature = "remote_render")]
 pub(crate) mod own_view;
 #[cfg(feature = "remote_render")]
 pub(crate) mod view;

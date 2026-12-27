@@ -35,7 +35,7 @@ names! {
     _tick_start, _yaw_before_tick, _position_two_back, _hull_tick, solid_hulls_fn, player_id,
     body_last_tick, body_d, body_every, body_skipped,
     _command, _view_owed, late_fire_aim, _late_behind_now, late_fire_behind, rust_turn, flag_one_hand, nade_latch,
-    aiming, _flashlight_hands, state_row, owns_regen, regen_at, step_regen, _muzzle, muzzle_position, _combat,
+    aiming, state_row, owns_regen, regen_at, step_regen, _muzzle, muzzle_position, _combat,
     set_authoritative_origin, _posture_tick, _idle_now, _cool_now, idle_row_lane,
     fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
     lane_for, weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
@@ -507,8 +507,7 @@ impl GSSimOwnTick {
         put(&mut command, &k.slot, slot);
         put(&mut command, &k.buttons, buttons);
         put(p, &k.aiming, buttons & AIM != 0);
-        let lamp = (buttons & LAMP != 0).to_variant();
-        p.call(&k._flashlight_hands, &[lamp, delta.to_variant()]);
+        crate::fc_lamp::hands(p, buttons & LAMP != 0, delta);
         let part = lap(&k.pt_command, start);
 
         let mut row: Gd<Object> = field(p, &k.state_row)?;

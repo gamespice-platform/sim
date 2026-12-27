@@ -2,6 +2,7 @@
 //! turn of every drawn body. Bodies presented inside the frame's batch queue their turn here and are turned by one
 //! call. Nothing is bound across a script call.
 
+use crate::fc_client::held::{self, GSSimFcHeld};
 use crate::killview_roster::names;
 use crate::player_controller::view_motion::GSSimFpsViewMotion;
 use crate::player_controller::wall_probe;
@@ -52,15 +53,24 @@ const POSE_SETTLED_DEG: f32 = 1e-3;
 /// How far to either side, and how high over the feet, a run's wall is looked for.
 const WALL_REACH: f32 = 1.0;
 const WALL_CHEST: f32 = 1.0;
+/// The figure's `first_person`: whole (seen from outside), only the legs, or all but the head.
+const VIEW_WHOLE: i64 = 0;
+const VIEW_LEGS: i64 = 1;
+const VIEW_BODY: i64 = 2;
+/// The render layer of the shadow-only copy of your own body (19): the eye and its flashlight leave it out.
+const OWN_SHADOW_BIT: u32 = 1 << 18;
 const YAW: usize = 12;
 const WALL_RUN_TIME: usize = 22;
 const WALL_NORMAL: usize = 27;
 
 names! {
-    _base_fov, _f, _make_body_motion, _make_third_person_probe, _scope_breath, _tp_probe, _view_fov_scale,
-    body_mesh, body_motion, camera, camera_motion, camera_offset, camera_roll, collision_mask, controller, eye_height,
-    eye_position, figure, first_person_look_down_back, is_alive, look_down_back_override, motor, native, own_body_mode,
-    pitch, pose_skip_enabled, position, recoil_view, reset, resolve, skeleton, step, third_person, third_person_mask,
+    _base_fov, _f, _fell, _first_person, _held_side, _make_body_motion, _make_first_person, _make_third_person_probe,
+    _own_shadow_figure, _scope_breath, _tp_probe, _view_fov_scale, apply, arsenal, attach_body_mesh, avatar,
+    body_mesh, body_motion, camera, camera_motion, camera_offset, camera_roll, collision_mask, controller, current_def, eye_height,
+    eye_position, figure, first_person, first_person_look_down_back, held, held_side, id,
+    is_alive, is_reloading, look_down_back_override, motor, native, own_body_mode,
+    own_shadow_layers, pitch, pose_skip_enabled, position, recoil_view, reload_hides_body, reset, resolve,
+    restore, state, skeleton, step, third_person, third_person_mask,
     tunables, view, wall_normal,
 }
 
@@ -375,8 +385,130 @@ fn own_body(
     body.set_global_position(feet + turn * Vector3::new(0.0, sink, back as f32));
 }
 
+/// Whether the gun in hand is being reloaded and is one whose reload hides the body (`reload_hides_body`).
+fn reload_hides(player: &Gd<Object>, k: &Names) -> bool {
+    let Some(arsenal) = field::<Gd<Object>>(player, &k.arsenal) else {
+        return false;
+    };
+    if !ask::<bool>(&arsenal, &k.is_reloading, &[]).unwrap_or(false) {
+        return false;
+    }
+    let hiding: Option<Array<StringName>> = field(player, &k.reload_hides_body);
+    let id = ask::<Gd<Object>>(&arsenal, &k.current_def, &[])
+        .and_then(|def| field::<StringName>(&def, &k.id));
+    hiding
+        .zip(id)
+        .is_some_and(|(hiding, id)| hiding.contains(&id))
+}
+
+/// The drawn body, built on the first ask.
+fn body_of(player: &Gd<Object>, k: &Names) -> Option<Gd<Node3D>> {
+    let body = field::<Gd<Node3D>>(player, &k.body_mesh);
+    if body.is_some() {
+        return body;
+    }
+    let args = [Color::WHITE.to_variant(), player.get(&k.avatar)];
+    player.clone().call(&k.attach_body_mesh, &args);
+    field(player, &k.body_mesh)
+}
+
+/// Makes a box avatar's cut body whole again.
+fn restore(player: &Gd<Object>, k: &Names) {
+    if let Some(mut cut) = field::<Gd<Object>>(player, &k._first_person) {
+        cut.call(&k.restore, &[]);
+    }
+}
+
+fn show(node: Option<Gd<Node3D>>, shown: bool) {
+    if let Some(mut node) = node {
+        node.set_visible(shown);
+    }
+}
+
+/// Seen from behind: the whole body and the gun in its hands. [`own_body`]'s place is given by the view.
+fn show_whole(player: &Gd<Object>, k: &Names) {
+    let Some(mut body) = body_of(player, k) else {
+        return;
+    };
+    restore(player, k);
+    if let Some(mut figure) = field::<Gd<Object>>(player, &k.figure) {
+        put(&mut figure, &k.first_person, VIEW_WHOLE);
+        put(&mut figure, &k.position, Vector3::ZERO);
+    }
+    body.set_visible(true);
+    let side = field::<Gd<GSSimFcHeld>>(player, &k._held_side)
+        .or_else(|| ask(player, &k.held_side, &[]));
+    if let Some(side) = side {
+        held::present(&side, player.clone(), false);
+    }
+}
+
 #[godot_api]
 impl GSSimFcOwnView {
+    /// Shows [param player]'s own body as [param mode] says (GSPlayerViewRules' off, legs or full), or hides it: in
+    /// third person whole with its gun; in first person never while dead, on a wall run (the legs against the wall fill
+    /// the view over the gun) or in a reload that brings the tube past the chest. Placed by [method aim].
+    #[func(gd_self)]
+    fn show_body(this: Gd<Self>, player: Gd<Object>, mode: i64) {
+        crate::calls::hit("GSSimFcOwnView.show_body");
+        let k = names_of(&mut { this });
+        let camera = field::<Gd<Camera3D>>(&player, &k.camera).filter(|c| c.is_current());
+        let alive = ask::<bool>(&player, &k.is_alive, &[]).unwrap_or(false);
+        if alive && camera.is_some() && yes(&player, &k.third_person) {
+            show_whole(&player, &k);
+            return;
+        }
+        let on_wall = || {
+            field::<Gd<Object>>(&player, &k.controller)
+                .and_then(|c| field::<Gd<Object>>(&c, &k.state))
+                .and_then(|state| field::<PackedFloat64Array>(&state, &k._f))
+                .and_then(|f| f.get(WALL_RUN_TIME))
+                .is_some_and(|time| time >= 0.0)
+        };
+        let drawn = camera.filter(|_| {
+            mode > 0
+                && alive
+                && !yes(&player, &k._fell)
+                && !on_wall()
+                && !reload_hides(&player, &k)
+        });
+        let Some(mut camera) = drawn else {
+            restore(&player, &k);
+            if let Some(mut figure) = field::<Gd<Object>>(&player, &k.figure) {
+                put(&mut figure, &k.first_person, VIEW_WHOLE);
+            }
+            show(field(&player, &k.body_mesh), false);
+            show(field(&player, &k.held), false);
+            return;
+        };
+        let Some(mut body) = body_of(&player, &k) else {
+            return;
+        };
+        show(field(&player, &k.held), false);
+        body.set_visible(true);
+        if let Some(mut figure) = field::<Gd<Object>>(&player, &k.figure) {
+            let view = if mode >= 2 { VIEW_BODY } else { VIEW_LEGS };
+            put(&mut figure, &k.first_person, view);
+            // The shadow-only copy (head included) goes on its own layer, once a figure.
+            if field::<Gd<Object>>(&player, &k._own_shadow_figure).as_ref() != Some(&figure) {
+                put(&mut player.clone(), &k._own_shadow_figure, figure.clone());
+                put(&mut figure, &k.own_shadow_layers, i64::from(OWN_SHADOW_BIT));
+            }
+            // The eye never draws that layer: the copy still reached the colour pass as a dark cut-out of the arms
+            // beside the gun. The lights cast it.
+            let seen = camera.get_cull_mask();
+            if seen & OWN_SHADOW_BIT != 0 {
+                camera.set_cull_mask(seen & !OWN_SHADOW_BIT);
+            }
+            return;
+        }
+        let cut = field::<Gd<Object>>(&player, &k._first_person)
+            .or_else(|| ask(&player, &k._make_first_person, &[]));
+        if let Some(mut cut) = cut {
+            cut.call(&k.apply, &[body.to_variant()]);
+        }
+    }
+
     /// Places [param player]'s camera for this frame on [param drawn]: the recoil punch, the landing dip, roll and
     /// widening, then third person or the own body, and the field of view.
     #[func(gd_self)]

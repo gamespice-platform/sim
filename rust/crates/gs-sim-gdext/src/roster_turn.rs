@@ -78,7 +78,7 @@ names! {
     _settled_tick, _quiet_tick, _head_tick, _head_row, _head_out, _volumes_clear_tick, _tick_start, _post_moved, _fit_k,
     _view_owed, _posture_tick, _late_behind_now, _muzzle, late_fire_aim, late_fire_behind, flag_one_hand, hull_slot,
     ladder, swim, mode_id, float_depth, wish, now, _jumped_off_tick, _fall_out_depth, flashlight_cfg, flashlight_ready, _flashlight_held, rust_lamp, rust_lamp_due, rust_lamp_press,
-    rust_lamp_was, rust_lamp_alive, muzzle_position, _fit_hitboxes_k, _flashlight_hands, global_position,
+    rust_lamp_was, rust_lamp_alive, muzzle_position, _fit_hitboxes_k, global_position,
     _post_head,
     // Its row and health.
     regen_at, step_regen, owns_regen, tick, alive, invulnerable, invulnerable_until_tick,
@@ -1100,13 +1100,10 @@ fn vector(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-/// `_flashlight_hands` for the key `pressed`.
+/// The flashlight switch for the key `pressed`.
 fn light(k: &Names, p: &mut Gd<Object>, lamp: Lamp, pressed: bool, delta: f64) {
     if lamp == Lamp::Script {
-        p.call(
-            &k._flashlight_hands,
-            &[pressed.to_variant(), delta.to_variant()],
-        );
+        crate::fc_lamp::hands(p, pressed, delta);
         return;
     }
     let was = field::<bool>(p, &k._flashlight_held).unwrap_or(false);
