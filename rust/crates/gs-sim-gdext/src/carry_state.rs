@@ -7,7 +7,7 @@
 
 use godot::prelude::*;
 use gs_sim_figure::CarryFrame;
-use gs_sim_figure::carry_state::{CarryDraw, CarryFlags, CarryState};
+use gs_sim_figure::carry_state::{CarryDraw, CarryFlags, CarryKick, CarryState};
 
 use crate::finger_ease::GSSimFingerEase;
 
@@ -57,6 +57,18 @@ impl GSSimCarryState {
     fn fired(&mut self, bolt: f64) {
         crate::calls::hit("GSSimCarryState.fired");
         self.state.fired(bolt);
+    }
+
+    /// How the gun in hand kicks from now on: a multiplier on the style's kick and climb, degrees of roll at its top and
+    /// the seconds it takes to go. Told when the gun changes; 1, 0 and 0.18 is the style's own kick.
+    #[func]
+    fn set_kick(&mut self, strength: f64, roll: f64, seconds: f64) {
+        crate::calls::hit("GSSimCarryState.set_kick");
+        self.state.kick_of = CarryKick {
+            strength,
+            roll,
+            seconds,
+        };
     }
 
     /// Drawn again after a gap. Leaves the finger ease to the script.

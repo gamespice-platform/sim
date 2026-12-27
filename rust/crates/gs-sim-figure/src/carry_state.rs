@@ -92,12 +92,34 @@ impl CarryDraw {
     }
 }
 
+/// How the gun in hand kicks its holder, against its carry style's own kick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CarryKick {
+    /// Multiplier on the style's kick and climb.
+    pub strength: f64,
+    /// Degrees the gun rolls at the kick's top.
+    pub roll: f64,
+    /// Seconds the kick takes to go.
+    pub seconds: f64,
+}
+
+impl Default for CarryKick {
+    fn default() -> Self {
+        Self {
+            strength: 1.0,
+            roll: 0.0,
+            seconds: KICK_SECONDS,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CarryState {
     pub flags: CarryFlags,
     pub eases: CarryEases,
     /// Metres a wall ahead takes from the gun's reach.
     pub wall: f64,
+    pub kick_of: CarryKick,
     fire_hold: f64,
     was_raised: bool,
     stepped: bool,
@@ -144,7 +166,7 @@ impl CarryState {
             self.kick = move_toward(self.kick, 1.0, delta / KICK_RISE);
             self.kick_rising = self.kick < 1.0;
         } else {
-            self.kick = move_toward(self.kick, 0.0, delta / KICK_SECONDS);
+            self.kick = move_toward(self.kick, 0.0, delta / self.kick_of.seconds.max(0.01));
         }
         self.bolt = (self.bolt - delta).max(0.0);
         self.clock = (self.clock + delta) % CLOCK_WRAP;
@@ -167,7 +189,12 @@ impl CarryState {
 
     /// The kick, the bolt work left, the breathing clock and the seconds reloading.
     pub fn clocks(&self) -> [f64; 4] {
-        [self.kick, self.bolt, self.clock, self.reload_time]
+        [
+            self.kick * self.kick_of.strength,
+            self.bolt,
+            self.clock,
+            self.reload_time,
+        ]
     }
 
     pub fn is_out(&self) -> bool {
@@ -186,7 +213,8 @@ impl CarryState {
             pitch: d.pitch,
             size: d.size,
             speed: d.speed,
-            kick: self.kick,
+            kick: self.kick * self.kick_of.strength,
+            kick_roll: self.kick * self.kick_of.roll,
             bolt: self.bolt,
             clock: self.clock,
             reload_time: self.reload_time,
@@ -241,6 +269,27 @@ mod tests {
         s.flags.raised = false;
         s.step(AIM_OUT, true);
         assert_eq!(s.eases.aim, 0.0, "letting go ends the hold");
+    }
+
+    #[test]
+    fn a_guns_own_kick_scales_rolls_and_takes_its_time() {
+        let mut s = styled(0);
+        s.kick_of = CarryKick {
+            strength: 2.0,
+            roll: 3.0,
+            seconds: 0.4,
+        };
+        s.fired(0.0);
+        s.step(KICK_RISE, true);
+        assert_eq!(
+            (s.frame(draw()).kick, s.frame(draw()).kick_roll),
+            (2.0, 3.0)
+        );
+        assert_eq!(s.clocks()[0], 2.0);
+        s.step(0.2, true);
+        assert!((s.frame(draw()).kick - 1.0).abs() < 1e-12);
+        s.step(0.2, true);
+        assert_eq!(s.frame(draw()).kick, 0.0);
     }
 
     #[test]

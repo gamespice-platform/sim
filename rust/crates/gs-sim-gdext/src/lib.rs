@@ -15,6 +15,8 @@ mod arms_pass;
 mod arms_sleeve;
 #[cfg(feature = "audio")]
 mod audio;
+#[cfg(feature = "present")]
+mod barrel_smoke;
 #[cfg(feature = "motor")]
 mod batch;
 #[cfg(feature = "motor")]

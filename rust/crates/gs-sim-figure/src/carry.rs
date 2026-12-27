@@ -88,6 +88,8 @@ pub struct CarryFrame {
     pub support: bool,
     /// Metres a wall ahead takes from the gun's reach (`wall_pull`), 0 for none.
     pub wall: f64,
+    /// Degrees the shot's kick rolls the gun now.
+    pub kick_roll: f64,
 }
 
 /// How far a wall draws the gun back before it tilts up, the tilt a metre and the most of it.
@@ -119,6 +121,7 @@ impl CarryFrame {
             reload_time: v[12],
             support: v[13] != 0.0,
             wall: 0.0,
+            kick_roll: 0.0,
         })
     }
 }
@@ -246,6 +249,9 @@ pub fn carry<P: Pose>(
             turn,
             quat_axis_angle(RIGHT, (s.kick_climb * (PI / 180.0) * f.kick) as f32),
         );
+        if f.kick_roll != 0.0 {
+            turn = quat_mul(turn, quat_axis_angle(BACK, f.kick_roll.to_radians() as f32));
+        }
     }
     // The action worked after a shot.
     if f.bolt > 0.0 && s.bolt > 0.0 {
