@@ -15,6 +15,10 @@ mod arms_pass;
 mod arms_sleeve;
 #[cfg(feature = "audio")]
 mod audio;
+#[cfg(feature = "audio")]
+mod audio_desk;
+#[cfg(feature = "audio")]
+mod audio_steps_play;
 #[cfg(feature = "present")]
 mod barrel_smoke;
 #[cfg(feature = "motor")]
@@ -165,6 +169,8 @@ mod figure_steps;
 mod figure_ticks;
 #[cfg(feature = "figure")]
 mod finger_ease;
+#[cfg(feature = "weapon")]
+mod fired_queue;
 #[cfg(all(feature = "spawn", feature = "objective"))]
 mod flag_flight;
 #[cfg(feature = "present")]
@@ -412,6 +418,10 @@ mod run_rows;
 mod runs;
 #[cfg(feature = "present")]
 mod shot_crowd;
+#[cfg(feature = "audio")]
+mod shot_impacts;
+#[cfg(feature = "audio")]
+mod shot_player;
 #[cfg(feature = "weather")]
 mod snow_live;
 #[cfg(feature = "present")]
@@ -730,6 +740,8 @@ mod view_hand;
 mod view_hands;
 #[cfg(feature = "weapon")]
 mod view_lights;
+#[cfg(feature = "vehicle")] // view_follow's magazine hand
+mod view_magazine;
 #[cfg(feature = "world_hold")]
 mod view_reload;
 #[cfg(feature = "interp")]

@@ -9,7 +9,9 @@
 
 use std::collections::HashMap;
 
+pub mod desk;
 pub mod room;
+pub mod shot_plan;
 pub mod synth;
 pub mod voice;
 

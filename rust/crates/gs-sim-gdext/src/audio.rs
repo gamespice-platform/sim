@@ -372,7 +372,7 @@ impl GSSimAudioSteps {
     /// `[key, position, ...]` for each body that went into one of the `water` boxes. A freed body or one out
     /// of the tree is skipped (`steps_tick` drops it).
     #[func]
-    fn splash_tick(&mut self, water: Array<Aabb>, reach: f64) -> VarArray {
+    pub(crate) fn splash_tick(&mut self, water: Array<Aabb>, reach: f64) -> VarArray {
         crate::calls::hit("GSSimAudioSteps.splash_tick");
         let boxes: Vec<(Vec3, Vec3)> = water
             .iter_shared()
@@ -397,6 +397,43 @@ impl GSSimAudioSteps {
         out
     }
 
+    /// `splash_tick` and `steps_tick` with every sound they are due played through `desk`, and `stepped` emitted on
+    /// `owner` (a `GSAudioFootsteps`). With no `desk` the owner's manager is asked by `play_at` (it overrides it), and
+    /// with no manager nothing plays. A dropped body leaves the owner's tables here. Nothing here is borrowed while a sound or a signal runs.
+    #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)]
+    fn steps_run(
+        mut this: Gd<Self>,
+        owner: Gd<Node>,
+        desk: Option<Gd<crate::audio_desk::GSSimAudioDesk>>,
+        delta: f64,
+        tun: PackedFloat64Array,
+        hear_distance: f64,
+        surf: Variant,
+        surf_args: PackedFloat64Array,
+    ) {
+        crate::calls::hit("GSSimAudioSteps.steps_run");
+        let mut play = crate::audio_steps_play::StepPlay::new(owner, desk);
+        let (water, reach) = play.water();
+        if !water.is_empty() {
+            let splashed = this.bind_mut().splash_tick(water, reach);
+            play.splashes(&splashed);
+        }
+        let (listener, probe, mask) = play.ear_and_ground();
+        let rows = this.bind_mut().steps_tick(
+            delta,
+            tun.clone(),
+            listener,
+            hear_distance,
+            surf,
+            surf_args,
+            probe,
+            mask,
+        );
+        let named = this.bind().ground.ready();
+        play.steps(&rows, named, tun.as_slice().get(4).copied().unwrap_or(1.0));
+    }
+
     /// One `GSAudioFootsteps._physics_process` over the loaded bodies: returns `[key, loudness, ...]` in order, -1 for a body
     /// dropped (freed or out of the tree) that the script erases.
     /// `tun` is `[quiet_speed, run_speed, stride_walk, stride_run, walk_loudness, landing_air_time, mark_landings]`;
@@ -406,7 +443,7 @@ impl GSSimAudioSteps {
     /// `surf_args` `[probe, mask, min_normal_y, max_normal_y]`, or a `Callable(body) -> bool`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn steps_tick(
+    pub(crate) fn steps_tick(
         &mut self,
         delta: f64,
         tun: PackedFloat64Array,

@@ -49,6 +49,12 @@ impl GroundNames {
         self.fresh = false;
     }
 
+    /// For a caller with no script to read settings from: only `metas` name a node, and nothing is the default.
+    pub fn set_lookup(&mut self, lookup: Callable, metas: Vec<StringName>) {
+        self.lookup = lookup.is_valid().then_some(lookup);
+        self.metas = metas;
+    }
+
     /// Whether the script handed over how a name is read.
     pub fn ready(&self) -> bool {
         self.lookup.is_some()
@@ -112,7 +118,7 @@ impl GroundNames {
         None
     }
 
-    fn of_collider(&mut self, collider: Gd<Object>, shape: i64) -> Option<StringName> {
+    pub fn of_collider(&mut self, collider: Gd<Object>, shape: i64) -> Option<StringName> {
         if let (true, Ok(body)) = (shape >= 0, collider.clone().try_cast::<CollisionObject3D>()) {
             let owner = body.shape_find_owner(shape as i32);
             let named = body
