@@ -180,6 +180,7 @@ mod figure_ticks;
 mod finger_ease;
 #[cfg(feature = "weapon")]
 mod fired_queue;
+mod fitting_code;
 #[cfg(all(feature = "spawn", feature = "objective"))]
 mod flag_flight;
 #[cfg(feature = "present")]

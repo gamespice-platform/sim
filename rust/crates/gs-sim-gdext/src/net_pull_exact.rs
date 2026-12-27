@@ -2,6 +2,7 @@
 //! `fc_player_net.gd`'s `_pull_exact` with gs-player-controller's `GSFpsNetSync.push_exact` is the specification.
 
 use crate::batch::GSSimMotorBatch;
+use crate::carry_words::words_of;
 use crate::roster_tick::{field, is, put, vec3};
 use godot::prelude::*;
 
@@ -19,6 +20,7 @@ names! {
     player, controller, state, motor, arsenal, net_exact, net_carry, net_carry_hi, _carry, mask, hi, _f,
     batch_slot, batch_slot_owner, batch_slot_state, batch_slot_position, batch_slot_velocity,
     stamina, stamina_exhausted, stamina_delay_left, batch_dirty, batch_sink, mark_dirty,
+    _revision_box,
 }
 
 /// Floats of the copy (`GSFpsNetSync.EXACT_FLOATS`), the only layout written here.
@@ -38,36 +40,79 @@ pub(crate) fn rounded(f: &[f64], stamina: [f32; 3]) -> Option<([f32; FLOATS], Ve
     Some((exact, after))
 }
 
-/// The carry's second word, which its `mask` call left in `hi`; a game with one word has neither property.
-pub(crate) fn carry_hi(net: &mut Gd<Object>, carry: &Gd<Object>, to: &StringName, hi: &StringName) {
-    let word = carry.get(hi);
-    if !word.is_nil() {
-        net.set(to, &word);
-    }
+/// The arsenal and revision a player's carry words were last built from, and the words.
+pub(crate) type Carried = Option<((InstanceId, i64), [i64; 2])>;
+
+/// Writes `net`'s carry words, over the wire table `ids`; the script's `_carry` is asked where a game gave no table.
+pub(crate) fn write_carry(
+    k: &ExactNames,
+    net: &mut Gd<Object>,
+    player: &Gd<Object>,
+    ids: Option<&Array<StringName>>,
+    kept: &mut Carried,
+) -> Option<()> {
+    let arsenal = player.get(&k.arsenal);
+    let Some(ids) = ids else {
+        let mut carry: Gd<Object> = field(net, &k._carry)?;
+        let mask: i64 = carry.call(&k.mask, &[arsenal]).try_to().ok()?;
+        put(net, &k.net_carry, mask);
+        // A game with one word has neither property.
+        let word = carry.get(&k.hi);
+        if !word.is_nil() {
+            net.set(&k.net_carry_hi, &word);
+        }
+        return Some(());
+    };
+    let words = match arsenal.try_to::<Gd<Object>>() {
+        Err(_) => [0; 2],
+        Ok(a) => {
+            // A gs-weapon arsenal without a revision is walked every time.
+            let revision = field::<VarArray>(&a, &k._revision_box)
+                .and_then(|b| b.get(0)?.try_to::<i64>().ok())
+                .map(|r| (a.instance_id(), r));
+            match *kept {
+                Some((from, words)) if Some(from) == revision => words,
+                _ => {
+                    let words = words_of(&a, ids);
+                    *kept = revision.map(|r| (r, words));
+                    words
+                }
+            }
+        }
+    };
+    put(net, &k.net_carry, words[0]);
+    put(net, &k.net_carry_hi, words[1]);
+    Some(())
 }
 
 /// Fills `net`'s copy and mask from its player, and has the state and its motor row go on from the copy. False where a
 /// part it reads is not there: the script's to do.
-pub(crate) fn own_copy(k: &ExactNames, net: &mut Gd<Object>) -> bool {
-    copy(k, net).is_some()
+pub(crate) fn own_copy(
+    k: &ExactNames,
+    net: &mut Gd<Object>,
+    ids: Option<&Array<StringName>>,
+    kept: &mut Carried,
+) -> bool {
+    copy(k, net, ids, kept).is_some()
 }
 
-fn copy(k: &ExactNames, net: &mut Gd<Object>) -> Option<()> {
+fn copy(
+    k: &ExactNames,
+    net: &mut Gd<Object>,
+    ids: Option<&Array<StringName>>,
+    kept: &mut Carried,
+) -> Option<()> {
     let player: Gd<Object> = field(net, &k.player)?;
     let controller: Gd<Object> = field(&player, &k.controller)?;
     let mut state: Gd<Object> = field(&controller, &k.state)?;
     let motor: Gd<Object> = field(&controller, &k.motor)?;
-    let mut carry: Gd<Object> = field(net, &k._carry)?;
     let left: f64 = field(&state, &k.stamina)?;
     let delay: f64 = field(&state, &k.stamina_delay_left)?;
     let exhausted: bool = field(&state, &k.stamina_exhausted)?;
     let stamina = [left as f32, f32::from(u8::from(exhausted)), delay as f32];
     let held: PackedFloat64Array = field(&state, &k._f)?;
     let (exact, after) = rounded(held.as_slice(), stamina)?;
-    let mask: i64 = carry
-        .call(&k.mask, &[player.get(&k.arsenal)])
-        .try_to()
-        .ok()?;
+    write_carry(k, net, &player, ids, kept)?;
     go_on(k, &mut state, motor, held.as_slice(), &after);
     for (name, was, to) in [
         (&k.stamina, left, stamina[0]),
@@ -78,8 +123,6 @@ fn copy(k: &ExactNames, net: &mut Gd<Object>) -> Option<()> {
         }
     }
     put(net, &k.net_exact, PackedFloat32Array::from(&exact));
-    put(net, &k.net_carry, mask);
-    carry_hi(net, &carry, &k.net_carry_hi, &k.hi);
     Some(())
 }
 

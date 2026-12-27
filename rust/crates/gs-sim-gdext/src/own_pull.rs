@@ -3,7 +3,8 @@
 //! `GSFpsNetSync.push_exact` behind it, and `_pull_rest`. A predicting client runs it for its own player after every
 //! simulated and replayed tick. The kernels are the ones the server's pull uses; an authority's own net is refused.
 
-use crate::net_pull_exact::{ExactNames, FLOATS, carry_hi, go_on, rounded};
+use crate::fitting_code::{self, FittingNames};
+use crate::net_pull_exact::{Carried, ExactNames, FLOATS, go_on, rounded, write_carry};
 use crate::net_rest::GSSimNetRest;
 use crate::roster_tick::{field, put, vec3};
 use crate::weapon_net::GSSimFpsWeaponNet;
@@ -24,7 +25,7 @@ macro_rules! names {
 }
 
 names! {
-    player, controller, state, motor, identity, arsenal, weapons, windup, _carry, mask,
+    player, controller, state, motor, identity, arsenal, weapons, windup,
     _f, pitch, modifiers, stamina, stamina_exhausted, stamina_delay_left,
     is_authoritative, predicted,
     net_position, net_velocity, net_yaw, net_pitch, net_crouch, net_flags, net_modifiers, net_timers2,
@@ -32,7 +33,7 @@ names! {
     fire_mode_index, magazine, fire_seq, fire_kind, charge_shown, is_reloading, is_switching,
     net_slot, net_fitted, net_fire_mode, net_magazine, net_reserve, net_reloading, net_switching,
     net_fire_seq, net_fire_kind, net_charge, net_weapon,
-    net_carry, net_carry_hi, hi, net_chute, chute_worn, net_invulnerable, invulnerable_view,
+    net_chute, chute_worn, net_invulnerable, invulnerable_view,
     _native_pull, _wire_for, _wire, _wire_built, _wire_config, _velocity_var, _config,
 }
 
@@ -59,6 +60,10 @@ pub struct GSSimOwnPull {
     k: Names,
     #[init(val = ExactNames::new())]
     exact: ExactNames,
+    #[init(val = FittingNames::new())]
+    fittings: FittingNames,
+    /// The carry words as last built over `ids`.
+    carried: Carried,
     rest: GSSimNetRest,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
@@ -95,7 +100,7 @@ impl GSSimOwnPull {
         interest_aim: bool,
     ) -> i64 {
         crate::calls::hit("GSSimOwnPull.pull");
-        self.whole(net, &weapons, wire.as_slice(), timer_scale, interest_aim)
+        self.whole(net, &weapons, wire.as_slice(), timer_scale, interest_aim, None)
             .unwrap_or(LEFT)
     }
 
@@ -171,14 +176,20 @@ impl GSSimOwnPull {
             PackedFloat64Array::from([0.0; 4])
         };
         let table = self.table(ids);
-        let done = self.whole(net.clone(), &table, wire.as_slice(), timer_scale, false)?;
+        let ids = self.ids.clone();
+        let done = self.whole(net.clone(), &table, wire.as_slice(), timer_scale, false, ids)?;
         if done == FITTED_LEFT {
             // Asked after the rest is written: the code depends on the arsenal alone.
             let rig: Gd<Object> =
                 field(&field::<Gd<Object>>(&net, &self.k.player)?, &self.k.weapons)?;
             let mut arsenal: Gd<Object> = field(&rig, &self.k.arsenal)?;
             let slot = arsenal.call(&self.k.current, &[]);
-            let code = self.fitted.call(&[arsenal.to_variant(), slot]);
+            let held = slot.try_to::<Gd<Object>>().ok();
+            let code = held.and_then(|s| fitting_code::code(&self.fittings, &arsenal, &s));
+            let code = match code {
+                Some(code) => code.to_variant(),
+                None => self.fitted.call(&[arsenal.to_variant(), slot]),
+            };
             net.set(&self.k.net_fitted, &code);
         }
         Some(())
@@ -215,6 +226,7 @@ impl GSSimOwnPull {
         if !kept.is_some_and(|k| is_same(&k.to_variant(), &ids.to_variant())) {
             table.bind_mut().set_wire_ids(ids.clone());
             self.ids = Some(ids);
+            self.carried = None;
         }
         table.clone()
     }
@@ -226,6 +238,7 @@ impl GSSimOwnPull {
         wire: &[f64],
         timer_scale: f64,
         interest_aim: bool,
+        ids: Option<Array<StringName>>,
     ) -> Option<i64> {
         let k = &self.k;
         let &[speed, velocity_bits, yaw_bits, pitch_bits] = wire else {
@@ -268,7 +281,6 @@ impl GSSimOwnPull {
             pitch_bits: pitch_bits as i64,
         };
         let hand = self.hand(&player, weapons)?;
-        let mut carry: Gd<Object> = field(&net, &k._carry)?;
 
         let identity: Option<Gd<Object>> = field(&net, &k.identity);
         let flag = |name: &StringName| {
@@ -326,9 +338,7 @@ impl GSSimOwnPull {
             put(&mut state, &k.stamina, f64::from(stamina[0]));
             put(&mut state, &k.stamina_delay_left, f64::from(stamina[2]));
         }
-        let bits = carry.call(&k.mask, &[player.get(&k.arsenal)]);
-        net.set(&k.net_carry, &bits);
-        carry_hi(&mut net, &carry, &k.net_carry_hi, &k.hi);
+        write_carry(&self.exact, &mut net, &player, ids.as_ref(), &mut self.carried)?;
         net.set(&k.net_chute, &player.get(&k.chute_worn));
         net.set(&k.net_invulnerable, &player.get(&k.invulnerable_view));
         self.rest.pull_fresh(&mut net, timed, interest_aim)?;
