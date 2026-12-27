@@ -57,33 +57,25 @@ pub fn mean_bearing(center: Vec3, positions: &[Vec3]) -> f64 {
     }
 }
 
-/// The point the waiter `mine` of `positions` walks at, or `None` when script must settle it: no such
-/// waiter, a bearing that is no number, or another waiter on exactly its bearing (the script's sort
-/// decides who is first).
-pub fn place(ask: &Ask, positions: &[Vec3], mine: usize) -> Option<Vec3> {
-    let own = *positions.get(mine)?;
+/// The point the waiter `mine` of `positions` walks at; `None` for one with no place, sent to the middle of
+/// the arc. Two on one bearing take their places in the order given.
+pub fn place(ask: &Ask, positions: &[Vec3], mine: Option<usize>) -> Vec3 {
     let mut focus = mean_bearing(ask.center, positions);
     if f64::from(ask.facing.length_squared()) > 0.0001 {
         let behind = f64::from(-ask.facing.z).atan2(f64::from(-ask.facing.x));
         focus = lerp_angle(focus, behind, ask.tactics);
     }
+    let Some((mine, &own)) = mine.and_then(|i| Some((i, positions.get(i)?))) else {
+        return toward(ask, focus);
+    };
 
     let rel = |at: Vec3| wrapf(bearing(at - ask.center) - focus, -PI, PI);
     let own_rel = rel(own);
-    let mut before = 0_usize;
-    for (i, &at) in positions.iter().enumerate() {
-        if i == mine {
-            continue;
-        }
-        match rel(at).partial_cmp(&own_rel)? {
-            std::cmp::Ordering::Less => before += 1,
-            std::cmp::Ordering::Equal => return None,
-            std::cmp::Ordering::Greater => {}
-        }
-    }
-    if own_rel.is_nan() {
-        return None;
-    }
+    let before = positions
+        .iter()
+        .enumerate()
+        .filter(|&(i, &at)| i != mine && rel(at).total_cmp(&own_rel).then(i.cmp(&mine)).is_lt())
+        .count();
 
     let n = positions.len();
     let gaps = (n - 1) as f64;
@@ -91,7 +83,7 @@ pub fn place(ask: &Ask, positions: &[Vec3], mine: usize) -> Option<Vec3> {
     let gap = if n > 1 { arc / gaps } else { 0.0 };
     // The script keeps the bearings in a PackedFloat32Array.
     let given = f64::from((focus - arc * 0.5 + gap * before as f64) as f32);
-    Some(toward(ask, given))
+    toward(ask, given)
 }
 
 /// `GSNpcAiTactics.ring_toward`.
@@ -132,7 +124,7 @@ mod tests {
     #[test]
     fn a_lone_waiter_keeps_its_bearing() {
         let here = Vec3::new(0.0, 0.0, 7.0);
-        let at = place(&ask(here), &[here], 0).unwrap();
+        let at = place(&ask(here), &[here], Some(0));
         assert!(at.distance_to(Vec3::new(0.0, 0.0, 4.0)) < 1e-5);
     }
 
@@ -144,7 +136,7 @@ mod tests {
             Vec3::new(5.0, 0.0, 0.1),
         ];
         let mut got: Vec<f64> = (0..3)
-            .map(|i| bearing(place(&ask(ring[i]), &ring, i).unwrap()))
+            .map(|i| bearing(place(&ask(ring[i]), &ring, Some(i))))
             .collect();
         assert!(got[1] < got[2] && got[2] < got[0]);
         got.sort_by(f64::total_cmp);
@@ -158,17 +150,15 @@ mod tests {
         from_front.facing = Vec3::new(1.0, 0.0, 0.0);
         from_front.tactics = 1.0;
         from_front.lead = 0.8;
-        let at = place(&from_front, &[here], 0).unwrap();
+        let at = place(&from_front, &[here], Some(0));
         assert!((bearing(at).abs() - 0.8).abs() < 1e-5);
     }
 
     #[test]
-    fn what_script_must_settle_is_refused() {
+    fn two_on_one_spot_get_a_place_each() {
         let here = Vec3::new(3.0, 0.0, 1.0);
-        assert!(place(&ask(here), &[here], 1).is_none());
-        assert!(place(&ask(here), &[here, here], 0).is_none());
-        let lost = Vec3::new(f32::NAN, 0.0, 0.0);
-        assert!(place(&ask(here), &[here, lost], 0).is_none());
-        assert!(place(&ask(lost), &[lost], 0).is_none());
+        let first = place(&ask(here), &[here, here], Some(0));
+        let second = place(&ask(here), &[here, here], Some(1));
+        assert!(first.distance_to(second) > 1.0);
     }
 }
