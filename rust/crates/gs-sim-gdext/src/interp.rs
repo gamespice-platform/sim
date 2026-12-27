@@ -328,7 +328,7 @@ impl GSSimInterpolator {
                 mirror.run(&behaviour, drawn, self.same_skip);
                 self.mirrored += 1;
             } else {
-                behaviour.call("_net_interpolated", std::slice::from_ref(tick));
+                crate::body_mirror::interpolated(&mut behaviour, tick);
             }
         }
         plan.last = frame.map(|_| values);

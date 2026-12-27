@@ -96,8 +96,8 @@ impl Layout {
             }
         }
         object.set("_read_tick", &tick.to_variant());
-        if self.listens && (rewind || at.changed || hears_all(object)) {
-            object.call("_net_state_applied", &[tick.to_variant()]);
+        if (self.listens || crate::body_mirror::listens(object)) && (rewind || at.changed || hears_all(object)) {
+            crate::body_mirror::applied(object, &tick.to_variant());
         }
     }
 }

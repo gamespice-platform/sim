@@ -51,7 +51,7 @@ names! {
     // A body.
     global_position, body, on, count,
     // A machine, and a falling floor.
-    vehicle, pull, platforms, index, decks, lean, sink, net_lean_x, net_lean_y, net_sink, net_state,
+    platforms, index, decks, lean, sink, net_lean_x, net_lean_y, net_sink, net_state,
 }
 
 /// One table set, made once per bridge. Nothing here is written after `setup`, so a hook that comes back in finds it
@@ -481,17 +481,15 @@ impl GSSimSeatWire {
     }
 
     fn say_body(&self, net: &mut Obj) {
+        if crate::body_mirror::pull_one(net) {
+            return;
+        }
         let n = &self.names;
         let toy = live(&net.get(&n.toy));
         let Some(holder) = toy.clone().or_else(|| live(&net.get(&n.prop))) else {
             self.say_deck(net);
             return;
         };
-        // A machine says itself: its layout is the vehicle's, a handful of them a map.
-        if live(&net.get(&n.vehicle)).is_some() {
-            net.call(&n.pull, &[]);
-            return;
-        }
         let Ok(holder) = holder.try_cast::<Node3D>() else {
             return;
         };

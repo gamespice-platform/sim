@@ -456,7 +456,12 @@ impl GSSimPlaylot {
                 continue;
             };
             let script = net.get_script().map(|script| script.instance_id());
-            if script != Some(stock) || !pull_one(names, &mut net) {
+            let pulled = if script == Some(stock) {
+                pull_one(names, &mut net)
+            } else {
+                crate::body_mirror::pull_one(&mut net)
+            };
+            if !pulled {
                 left.push(id);
             }
         }

@@ -189,6 +189,7 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
         }
         let baseline = object.get("_baseline").try_to::<VarDictionary>().ok()?;
         let read_now = object.get("_read_now").try_to::<VarDictionary>().ok()?;
+        let hooked = row.at(4).try_to::<bool>().unwrap_or(false) || crate::body_mirror::listens(&object);
         held.push(Part {
             object,
             decls,
@@ -199,7 +200,7 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
             interpolated: flags.as_slice().iter().map(|&b| b != 0).collect(),
             baseline,
             read_now,
-            hooked: row.at(4).try_to::<bool>().unwrap_or(false),
+            hooked,
             always: row.len() >= 6 && row.at(5).try_to::<bool>().unwrap_or(false),
             groups,
             mirror: RefCell::new(None),
@@ -293,7 +294,7 @@ impl GSSimSnapshotBatch {
             }
             object.set("_read_tick", tick_v);
             if part.hooked {
-                object.call("_net_state_applied", std::slice::from_ref(tick_v));
+                crate::body_mirror::applied(&mut object, tick_v);
             }
             for (prop, rule) in part.props.iter().zip(&part.rules) {
                 if (rule & RATED == 0 || read_now.contains_key(prop))
@@ -329,7 +330,7 @@ impl GSSimSnapshotBatch {
             } else if part.applied(&mut object, &[], 0, tick_v, !self.mirrors_off.get()) {
                 self.hooks_mirrored.set(self.hooks_mirrored.get() + 1);
             } else {
-                object.call("_net_state_applied", std::slice::from_ref(tick_v));
+                crate::body_mirror::applied(&mut object, tick_v);
             }
         }
     }
@@ -626,7 +627,7 @@ impl GSSimSnapshotBatch {
                     if part.applied(&mut object, rows, changed_bits, &tick_v, mirrors) {
                         self.hooks_mirrored.set(self.hooks_mirrored.get() + 1);
                     } else if !skip_unchanged || part.always || part_changed {
-                        object.call("_net_state_applied", std::slice::from_ref(&tick_v));
+                        crate::body_mirror::applied(&mut object, &tick_v);
                     } else {
                         skipped += 1;
                     }

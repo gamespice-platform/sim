@@ -6,7 +6,7 @@ use godot::prelude::*;
 mod air_pose;
 #[cfg(feature = "audio")]
 mod ambience;
-#[cfg(feature = "arms")]
+#[cfg_attr(not(feature = "arms"), allow(dead_code))]
 mod any_dict;
 #[cfg(feature = "arms")]
 mod arms;
@@ -25,6 +25,7 @@ mod audio_steps_play;
 mod barrel_smoke;
 #[cfg(feature = "motor")]
 mod batch;
+mod body_mirror;
 #[cfg(feature = "motor")]
 mod body_place;
 #[cfg(feature = "seek")]
