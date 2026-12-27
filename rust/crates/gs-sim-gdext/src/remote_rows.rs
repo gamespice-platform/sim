@@ -16,7 +16,7 @@ use gs_sim_present::rows::{
 /// Values of [method GSSimRemoteRender.crowd_arm]'s refs.
 const ROW_REFS: usize = 7;
 
-struct Row {
+pub(crate) struct Row {
     controller: Gd<Object>,
     health: Gd<Object>,
     mesh: Gd<Node3D>,
@@ -24,20 +24,20 @@ struct Row {
     held: Gd<Node3D>,
     fore: Option<InstanceId>,
     nums: RowNums,
-    clip: Option<Clip>,
+    pub(crate) clip: Option<Clip>,
 }
 
 /// The clip input of a body whose steps are taken here too ([method GSSimRemoteRender.crowd_clip_arm]): its figure's
 /// motion dictionary, and what was last written into it.
-struct Clip {
-    row: ClipRow,
+pub(crate) struct Clip {
+    pub(crate) row: ClipRow,
     motion: VarDictionary,
     last: Option<Motion>,
 }
 
 impl Clip {
     /// Writes what [param now] changed into the figure's dictionary.
-    fn write(&mut self, now: Motion) {
+    pub(crate) fn write(&mut self, now: Motion) {
         let was = self.last.replace(now);
         let mut set = |key: &str, same: fn(&Motion, &Motion) -> bool, value: Variant| {
             if was.is_none_or(|w| !same(&w, &now)) {
@@ -94,20 +94,20 @@ impl Clip {
 }
 
 /// A body presented here this frame: its index in the crowd, id and delta, then its work.
-struct Stepped {
-    at: usize,
-    id: i64,
-    delta: f64,
-    flags: i64,
-    step: f64,
-    drawn: DrawnRow,
+pub(crate) struct Stepped {
+    pub(crate) at: usize,
+    pub(crate) id: i64,
+    pub(crate) delta: f64,
+    pub(crate) flags: i64,
+    pub(crate) step: f64,
+    pub(crate) drawn: DrawnRow,
 }
 
 /// Every armed row and the frame being presented.
 #[derive(Default)]
 pub(crate) struct CrowdRows {
-    rows: HashMap<i64, Row>,
-    stepped: Vec<Stepped>,
+    pub(crate) rows: HashMap<i64, Row>,
+    pub(crate) stepped: Vec<Stepped>,
     ids: Vec<i64>,
     names: Option<Names>,
 }
@@ -147,7 +147,7 @@ fn node<T: Inherits<Object> + GodotClass>(id: i64) -> Option<Gd<T>> {
 }
 
 impl Row {
-    fn read(refs: &[i64], nums: &[f64; ROW_NUMS]) -> Option<Self> {
+    pub(crate) fn read(refs: &[i64], nums: &[f64; ROW_NUMS]) -> Option<Self> {
         let skin = match refs[4] {
             0 => None,
             id => Some(node(id)?),

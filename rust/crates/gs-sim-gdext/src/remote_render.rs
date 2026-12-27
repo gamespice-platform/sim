@@ -95,6 +95,7 @@ pub struct GSSimRemoteRender {
     pub(crate) rest: RestGate,
     pub(crate) due: Vec<i64>,
     pub(crate) crowd: CrowdRows,
+    pub(crate) closing: crate::remote_close::Closing,
 }
 
 /// One body's seven motion numbers from its row [param r], moving at [param velocity].
