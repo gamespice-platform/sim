@@ -105,9 +105,11 @@ impl GSSimFiredQueue {
 
     /// The gun's kick by shot kind, `other` for the rest, and the eye's height over the feet.
     #[func]
-    fn configure(&mut self, kicks: Dictionary<i64, Vector2>, other: Vector2, eye: f64) {
+    fn configure(&mut self, kicks: AnyDictionary, other: Vector2, eye: f64) {
         crate::calls::hit("GSSimFiredQueue.configure");
-        self.kicks = kicks.iter_shared().collect();
+        // A script constant is an untyped dictionary, which a typed parameter refuses.
+        let row = |(k, v): (Variant, Variant)| Some((k.try_to().ok()?, v.try_to().ok()?));
+        self.kicks = kicks.iter_shared().filter_map(row).collect();
         self.kick = other;
         self.eye = eye;
     }

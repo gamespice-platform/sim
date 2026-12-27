@@ -8,6 +8,7 @@
 use godot::classes::{
     AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, AudioStreamPlayer3D, Engine, Time,
 };
+use godot::meta::AsArg;
 use godot::prelude::*;
 use gs_sim_audio::desk;
 use std::cell::{Cell, RefCell};
@@ -40,6 +41,113 @@ struct Voice {
     max_distance: f64,
     looping: bool,
     priority: i64,
+}
+
+/// The names and keys a start uses, made once: building each on every read cost more than the script's own start.
+struct Names {
+    listener_position: StringName,
+    shed_far_per_frame: StringName,
+    shed_near: StringName,
+    far_shed: StringName,
+    catalogue: StringName,
+    by_id: StringName,
+    defs: StringName,
+    max_distance: StringName,
+    cooldown_ms: StringName,
+    max_concurrent: StringName,
+    pitch_min: StringName,
+    pitch_max: StringName,
+    gain_db: StringName,
+    loudness_trim_db: StringName,
+    variants: StringName,
+    path: StringName,
+    bus: StringName,
+    kind: StringName,
+    unit_size: StringName,
+    ceiling_lift_db: StringName,
+    looping: StringName,
+    priority: StringName,
+    roll_source: StringName,
+    roll_index: StringName,
+    host: StringName,
+    next: StringName,
+    capacity: StringName,
+    played: StringName,
+    gs_audio_handle: StringName,
+    load_native_stream: StringName,
+    unit_at: StringName,
+    key_player: Variant,
+    key_priority: Variant,
+    key_id: Variant,
+    key_looping: Variant,
+    key_trim_db: Variant,
+    key_gain_db: Variant,
+    key_pitch: Variant,
+    whys: Vec<(&'static str, Variant)>,
+}
+
+impl Default for Names {
+    fn default() -> Self {
+        let key = |k: &str| GString::from(k).to_variant();
+        Self {
+            listener_position: "listener_position".into(),
+            shed_far_per_frame: "shed_far_per_frame".into(),
+            shed_near: "shed_near".into(),
+            far_shed: "far_shed".into(),
+            catalogue: "catalogue".into(),
+            by_id: "_by_id".into(),
+            defs: "defs".into(),
+            max_distance: "max_distance".into(),
+            cooldown_ms: "cooldown_ms".into(),
+            max_concurrent: "max_concurrent".into(),
+            pitch_min: "pitch_min".into(),
+            pitch_max: "pitch_max".into(),
+            gain_db: "gain_db".into(),
+            loudness_trim_db: "loudness_trim_db".into(),
+            variants: "variants".into(),
+            path: "path".into(),
+            bus: "bus".into(),
+            kind: "kind".into(),
+            unit_size: "unit_size".into(),
+            ceiling_lift_db: "ceiling_lift_db".into(),
+            looping: "looping".into(),
+            priority: "priority".into(),
+            roll_source: "roll_source".into(),
+            roll_index: "_roll_index".into(),
+            host: "host".into(),
+            next: "_next".into(),
+            capacity: "capacity".into(),
+            played: "played".into(),
+            gs_audio_handle: "gs_audio_handle".into(),
+            load_native_stream: "load_native_stream".into(),
+            unit_at: "unit_at".into(),
+            key_player: key("player"),
+            key_priority: key("priority"),
+            key_id: key("id"),
+            key_looping: key("looping"),
+            key_trim_db: key("trim_db"),
+            key_gain_db: key("gain_db"),
+            key_pitch: key("pitch"),
+            whys: [
+                "ok",
+                "shed",
+                "unknown",
+                "distance",
+                "cooldown",
+                "concurrent",
+                "voices",
+            ]
+            .map(|w| (w, StringName::from(w).to_variant()))
+            .to_vec(),
+        }
+    }
+}
+
+impl Names {
+    fn why(&self, why: &str) -> Variant {
+        let kept = self.whys.iter().find(|w| w.0 == why);
+        kept.map_or_else(|| StringName::from(why).to_variant(), |w| w.1.clone())
+    }
 }
 
 struct Bound {
@@ -87,6 +195,7 @@ impl Player {
         at: Vector3,
         trim_db: f64,
         handle: i64,
+        meta: &StringName,
     ) {
         let volume = (v.volume_db + trim_db) as f32;
         let pitch = v.pitch as f32;
@@ -97,7 +206,7 @@ impl Player {
                 p.set_bus(&v.bus);
                 p.set_volume_db(volume);
                 p.set_pitch_scale(pitch);
-                p.set_meta("gs_audio_handle", &tag);
+                p.set_meta(meta, &tag);
                 p.play();
             }
             Self::Two(p) => {
@@ -107,7 +216,7 @@ impl Player {
                 p.set_pitch_scale(pitch);
                 p.set_global_position(Vector2::new(at.x, at.z));
                 p.set_max_distance(v.max_distance as f32);
-                p.set_meta("gs_audio_handle", &tag);
+                p.set_meta(meta, &tag);
                 p.play();
             }
             Self::Three(p) => {
@@ -119,7 +228,7 @@ impl Player {
                 p.set_unit_size(v.unit_size as f32);
                 p.set_max_distance(v.max_distance as f32);
                 p.set_max_db((CEILING_DB + v.lift_db + trim_db) as f32);
-                p.set_meta("gs_audio_handle", &tag);
+                p.set_meta(meta, &tag);
                 p.play();
             }
         }
@@ -134,14 +243,14 @@ impl Player {
     }
 }
 
-pub(crate) fn num(o: &Gd<Object>, name: &str) -> f64 {
+pub(crate) fn num(o: &Gd<Object>, name: impl AsArg<StringName>) -> f64 {
     let v = o.get(name);
     v.try_to::<f64>()
         .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
         .unwrap_or(0.0)
 }
 
-fn int(o: &Gd<Object>, name: &str) -> i64 {
+fn int(o: &Gd<Object>, name: impl AsArg<StringName>) -> i64 {
     o.get(name).try_to().unwrap_or(0)
 }
 
@@ -150,7 +259,18 @@ fn count(d: &VarDictionary, key: &Variant) -> i64 {
 }
 
 /// A settled stream and the level its copy is made up by.
-type Settled = Option<(Gd<AudioStream>, f64)>;
+type Settled = Option<Kept>;
+
+/// How long an answer the sink may still change is played before it is asked again.
+const UNSETTLED_MS: u64 = 250;
+
+#[derive(Clone)]
+struct Kept {
+    stream: Gd<AudioStream>,
+    trim_db: f64,
+    /// When to ask the sink again, or `u64::MAX`.
+    until_ms: u64,
+}
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -161,6 +281,7 @@ pub struct GSSimAudioDesk {
     /// The frame the far sounds are counted in, and how many it has had.
     shed: Cell<(u64, i64)>,
     spent_usec: Cell<i64>,
+    names: Names,
 }
 
 #[godot_api]
@@ -267,23 +388,20 @@ impl GSSimAudioDesk {
         self.spent_usec.set(self.spent_usec.get() + spent as i64);
         let mut manager = bound.manager.clone();
         manager.emit_signal(
-            "played",
-            &[
-                id.to_variant(),
-                handle.to_variant(),
-                StringName::from(why).to_variant(),
-            ],
+            &self.names.played,
+            &[id.to_variant(), handle.to_variant(), self.names.why(why)],
         );
         handle
     }
 
     /// Whether this far sound goes: the manager's `shed_far_per_frame` (0 off) of them a frame are kept.
     fn sheds(&self, manager: &mut Gd<Node>, listener: Vector3, at: Vector3) -> bool {
-        let keep: i64 = manager.get("shed_far_per_frame").try_to().unwrap_or(0);
+        let n = &self.names;
+        let keep: i64 = manager.get(&n.shed_far_per_frame).try_to().unwrap_or(0);
         if keep <= 0 {
             return false;
         }
-        let near: f64 = manager.get("shed_near").try_to().unwrap_or(0.0);
+        let near: f64 = manager.get(&n.shed_near).try_to().unwrap_or(0.0);
         if f64::from(listener.distance_squared_to(at)) <= near * near {
             return false;
         }
@@ -294,23 +412,24 @@ impl GSSimAudioDesk {
         if seen <= keep {
             return false;
         }
-        let total: i64 = manager.get("far_shed").try_to().unwrap_or(0);
-        manager.set("far_shed", &(total + 1).to_variant());
+        let total: i64 = manager.get(&n.far_shed).try_to().unwrap_or(0);
+        manager.set(&n.far_shed, &(total + 1).to_variant());
         true
     }
 
     fn run(&self, b: &Bound, id: &StringName, ask: &Ask) -> Result<i64, &'static str> {
+        let n = &self.names;
         let mut manager = b.manager.clone();
         let listener: Vector3 = manager
-            .get("listener_position")
+            .get(&n.listener_position)
             .try_to()
             .unwrap_or_default();
         if ask.positioned && self.sheds(&mut manager, listener, ask.position) {
             return Err("shed");
         }
         let key = id.to_variant();
-        let def = find(&manager, &key).ok_or("unknown")?;
-        let max_distance = num(&def, "max_distance");
+        let def = find(n, &manager, &key).ok_or("unknown")?;
+        let max_distance = num(&def, &n.max_distance);
         if ask.positioned
             && max_distance > 0.0
             && f64::from(listener.distance_to(ask.position)) > max_distance
@@ -318,14 +437,14 @@ impl GSSimAudioDesk {
             return Err("distance");
         }
         let now = Time::singleton().get_ticks_msec() as i64;
-        let cooldown = int(&def, "cooldown_ms");
+        let cooldown = int(&def, &n.cooldown_ms);
         if cooldown > 0 {
             let last = b.last_started.get(&key).and_then(|v| v.try_to().ok());
             if now - last.unwrap_or(-1_000_000i64) < cooldown {
                 return Err("cooldown");
             }
         }
-        let cap = int(&def, "max_concurrent");
+        let cap = int(&def, &n.max_concurrent);
         if cap > 0 && count(&b.concurrent, &key) >= cap {
             // At its cap only: a paused tree reaps nothing in `_process`.
             manager.call("_reap", &[]);
@@ -333,29 +452,29 @@ impl GSSimAudioDesk {
                 return Err("concurrent");
             }
         }
-        let (roll_a, roll_b) = rolls(&mut manager);
-        let own_pitch = desk::pick_pitch(num(&def, "pitch_min"), num(&def, "pitch_max"), roll_b);
-        let gain_db = num(&def, "gain_db") + num(&manager.clone().upcast(), "loudness_trim_db");
-        let variants: Array<GString> = def.get("variants").try_to().unwrap_or_default();
+        let (roll_a, roll_b) = rolls(n, &mut manager);
+        let own_pitch = desk::pick_pitch(num(&def, &n.pitch_min), num(&def, &n.pitch_max), roll_b);
+        let gain_db = num(&def, &n.gain_db) + num(&manager.clone().upcast(), &n.loudness_trim_db);
+        let variants: Array<GString> = def.get(&n.variants).try_to().unwrap_or_default();
         let path = match desk::pick_variant(variants.len(), roll_a) {
             Some(i) => variants.at(i),
-            None => def.get("path").try_to().unwrap_or_default(),
+            None => def.get(&n.path).try_to().unwrap_or_default(),
         };
         let voice = Voice {
             path,
-            bus: def.get("bus").try_to().unwrap_or_default(),
+            bus: def.get(&n.bus).try_to().unwrap_or_default(),
             volume_db: desk::start_gain_db(gain_db, ask.volume),
             pitch: desk::start_pitch(own_pitch, ask.pitch),
             kind: if ask.positioned {
-                int(&def, "kind")
+                int(&def, &n.kind)
             } else {
                 FLAT
             },
-            unit_size: num(&def, "unit_size"),
-            lift_db: num(&def, "ceiling_lift_db"),
+            unit_size: num(&def, &n.unit_size),
+            lift_db: num(&def, &n.ceiling_lift_db),
             max_distance,
-            looping: def.get("looping").try_to().unwrap_or(false),
-            priority: int(&def, "priority"),
+            looping: def.get(&n.looping).try_to().unwrap_or(false),
+            priority: int(&def, &n.priority),
         };
         let handle = if b.pool {
             self.pooled(b, id, &voice, ask.position)
@@ -367,8 +486,8 @@ impl GSSimAudioDesk {
         }
         let hv = handle.to_variant();
         let mut base = VarDictionary::new();
-        base.set("gain_db", gain_db);
-        base.set("pitch", own_pitch);
+        base.set(&n.key_gain_db, gain_db);
+        base.set(&n.key_pitch, own_pitch);
         b.playing.clone().set(&hv, &key);
         b.voice_base.clone().set(&hv, &base.to_variant());
         b.concurrent
@@ -380,31 +499,33 @@ impl GSSimAudioDesk {
 
     /// `GSAudioSinkGodot.play` over its own pool.
     fn pooled(&self, b: &Bound, id: &StringName, v: &Voice, at: Vector3) -> i64 {
+        let n = &self.names;
         let mut sink = b.sink.clone();
-        match sink.get("host").try_to::<Gd<Node>>() {
+        match sink.get(&n.host).try_to::<Gd<Node>>() {
             Ok(host) if host.is_instance_valid() => {}
             _ => return 0,
         }
         let Some((stream, trim_db)) = self.stream(&mut sink, id, v) else {
             return 0;
         };
-        let Some(mut player) = take(b, &mut sink, v.kind, v.priority) else {
+        let Some(mut player) = take(n, b, &mut sink, v.kind, v.priority) else {
             return 0;
         };
-        let handle: i64 = sink.get("_next").try_to().unwrap_or(1);
-        sink.set("_next", &(handle + 1).to_variant());
+        let handle: i64 = sink.get(&n.next).try_to().unwrap_or(1);
+        sink.set(&n.next, &(handle + 1).to_variant());
         let mut entry = VarDictionary::new();
-        entry.set("player", &player.node().to_variant());
-        entry.set("priority", v.priority);
-        entry.set("id", &GString::from(id).to_variant());
-        entry.set("looping", v.looping);
-        entry.set("trim_db", trim_db);
+        entry.set(&n.key_player, &player.node().to_variant());
+        entry.set(&n.priority, v.priority);
+        entry.set(&n.key_id, &GString::from(id).to_variant());
+        entry.set(&n.key_looping, v.looping);
+        entry.set(&n.key_trim_db, trim_db);
         b.busy.clone().set(handle, &entry.to_variant());
-        player.start(&stream, v, at, trim_db, handle);
+        player.start(&stream, v, at, trim_db, handle, &n.gs_audio_handle);
         handle
     }
 
-    /// The stream to play and its make-up level: kept once the sink says it will not change, asked for until then.
+    /// The stream to play and its make-up level: kept once the sink says it will not change, else for [`UNSETTLED_MS`],
+    /// so a banked sound does not call script on every play.
     fn stream(
         &self,
         sink: &mut Gd<RefCounted>,
@@ -417,11 +538,12 @@ impl GSSimAudioDesk {
             .borrow()
             .get(&v.path)
             .and_then(|s| s[slot].clone())
+            && Time::singleton().get_ticks_msec() < kept.until_ms
         {
-            return Some(kept);
+            return Some((kept.stream, kept.trim_db));
         }
         let answer = sink.call(
-            "load_native_stream",
+            &self.names.load_native_stream,
             &[
                 GString::from(id).to_variant(),
                 v.path.to_variant(),
@@ -431,19 +553,25 @@ impl GSSimAudioDesk {
         let row: VarArray = answer.try_to().ok()?;
         let stream: Gd<AudioStream> = row.get(0)?.try_to().ok()?;
         let found = (stream, row.get(1)?.try_to().ok()?);
-        if row.get(2)?.try_to().unwrap_or(false) {
-            self.streams.borrow_mut().entry(v.path.clone()).or_default()[slot] =
-                Some(found.clone());
-        }
+        let until_ms = if row.get(2)?.try_to().unwrap_or(false) {
+            u64::MAX
+        } else {
+            Time::singleton().get_ticks_msec() + UNSETTLED_MS
+        };
+        self.streams.borrow_mut().entry(v.path.clone()).or_default()[slot] = Some(Kept {
+            stream: found.0.clone(),
+            trim_db: found.1,
+            until_ms,
+        });
         Some(found)
     }
 }
 
 /// `GSAudioCatalogue.find`, by its index when that is current.
-fn find(manager: &Gd<Node>, key: &Variant) -> Option<Gd<Object>> {
-    let mut catalogue: Gd<Object> = manager.get("catalogue").try_to().ok()?;
-    let index = catalogue.get("_by_id").try_to::<AnyDictionary>().ok();
-    let defs = catalogue.get("defs").try_to::<AnyArray>().ok();
+fn find(n: &Names, manager: &Gd<Node>, key: &Variant) -> Option<Gd<Object>> {
+    let mut catalogue: Gd<Object> = manager.get(&n.catalogue).try_to().ok()?;
+    let index = catalogue.get(&n.by_id).try_to::<AnyDictionary>().ok();
+    let defs = catalogue.get(&n.defs).try_to::<AnyArray>().ok();
     if let (Some(index), Some(defs)) = (index, defs)
         && index.len() == defs.len()
     {
@@ -456,17 +584,17 @@ fn find(manager: &Gd<Node>, key: &Variant) -> Option<Gd<Object>> {
 }
 
 /// `GSAudioManager._roll` twice: the game's stream when it set one, else the engine's.
-fn rolls(manager: &mut Gd<Node>) -> (f64, f64) {
-    let source = manager.get("roll_source").try_to::<Gd<Object>>().ok();
-    let Some(mut source) = source.filter(|s| s.is_instance_valid() && s.has_method("unit_at"))
+fn rolls(n: &Names, manager: &mut Gd<Node>) -> (f64, f64) {
+    let source = manager.get(&n.roll_source).try_to::<Gd<Object>>().ok();
+    let Some(mut source) = source.filter(|s| s.is_instance_valid() && s.has_method(&n.unit_at))
     else {
         return (godot::global::randf(), godot::global::randf());
     };
-    let at: i64 = manager.get("_roll_index").try_to().unwrap_or(0);
-    manager.set("_roll_index", &(at + 2).to_variant());
+    let at: i64 = manager.get(&n.roll_index).try_to().unwrap_or(0);
+    manager.set(&n.roll_index, &(at + 2).to_variant());
     let mut roll = |i: i64| -> f64 {
         source
-            .call("unit_at", &[i.to_variant()])
+            .call(&n.unit_at, &[i.to_variant()])
             .try_to()
             .unwrap_or(0.0)
     };
@@ -497,7 +625,13 @@ fn handed(b: &Bound, id: &StringName, v: &Voice, at: Vector3) -> i64 {
 
 /// `GSAudioSinkGodot._take`: a free player of the kind, a new one under the capacity, else the least important voice of
 /// the kind below `priority`.
-fn take(b: &Bound, sink: &mut Gd<RefCounted>, kind: i64, priority: i64) -> Option<Player> {
+fn take(
+    n: &Names,
+    b: &Bound,
+    sink: &mut Gd<RefCounted>,
+    kind: i64,
+    priority: i64,
+) -> Option<Player> {
     let mut free = b.free.clone();
     for i in 0..free.len() {
         if let Some(player) = Player::of(free.at(i), kind) {
@@ -505,7 +639,7 @@ fn take(b: &Bound, sink: &mut Gd<RefCounted>, kind: i64, priority: i64) -> Optio
             return Some(player);
         }
     }
-    let capacity: i64 = sink.get("capacity").try_to().unwrap_or(0);
+    let capacity: i64 = sink.get(&n.capacity).try_to().unwrap_or(0);
     if (free.len() + b.busy.len()) as i64 >= capacity
         && let Some(mut other) = free.pop()
     {
@@ -520,12 +654,12 @@ fn take(b: &Bound, sink: &mut Gd<RefCounted>, kind: i64, priority: i64) -> Optio
         let Ok(entry) = entry.try_to::<VarDictionary>() else {
             continue;
         };
-        let p = count(&entry, &"priority".to_variant());
+        let p = count(&entry, &n.key_priority);
         if p >= worst.as_ref().map_or(priority, |w| w.1) {
             continue;
         }
         let node = entry
-            .get("player")
+            .get(&n.key_player)
             .and_then(|v| v.try_to::<Gd<Node>>().ok());
         if let Some(player) = node.and_then(|n| Player::of(n, kind)) {
             worst = Some((handle, p, player));
