@@ -753,6 +753,8 @@ mod vehicle_haul;
 mod vehicle_match;
 #[cfg(feature = "vehicle")]
 mod vehicle_people;
+#[cfg(feature = "vehicle")]
+mod vehicle_port;
 #[cfg(feature = "vehicle")] // for vehicle_game's by-name reads
 mod view_follow;
 mod view_hand;
