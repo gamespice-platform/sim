@@ -311,6 +311,15 @@ mod layer_watch;
 mod living;
 #[cfg(feature = "pvs")]
 mod map_vis;
+#[cfg(all(
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+mod local_eye;
 #[cfg(feature = "present")]
 mod mark_crowd;
 #[cfg(feature = "weather")]

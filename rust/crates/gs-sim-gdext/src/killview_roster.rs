@@ -12,9 +12,9 @@ const LENT: f64 = -1.0;
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
         /// The script names read here, made once.
-        struct Names { $($n: StringName),* }
+        pub(crate) struct Names { $($n: StringName),* }
         impl Names {
-            fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
+            pub(crate) fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
         }
     };
 }
