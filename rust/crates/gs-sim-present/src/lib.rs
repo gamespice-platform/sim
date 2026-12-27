@@ -8,6 +8,7 @@
 //! [`occlusion`] keeps its answers.
 
 pub mod barrel;
+pub mod camera_arm;
 pub mod concussion;
 pub mod cut;
 pub mod drops;

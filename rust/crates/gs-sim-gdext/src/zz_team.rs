@@ -3,7 +3,7 @@
 
 use crate::names::{held, names, read, write};
 use crate::sight::{GSSimSightRay, SightQuery};
-use crate::zz_survivor::{is_alive, is_pinned, is_up, object, stand};
+use crate::zz_survivor::{aim, is_alive, is_pinned, is_up, object, stand};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -22,10 +22,6 @@ const HALF: f32 = 0.9;
 names!(Keys {
     watching,
     life,
-    controller,
-    state,
-    pitch,
-    yaw,
     in_end_area,
     alive,
     node
@@ -125,15 +121,6 @@ impl GSSimZzTeam {
             .filter(|player| is_alive(player) && !self.watching(player))
             .filter_map(|player| feet(&player))
             .map(|feet| feet + Vector3::UP * HALF)
-    }
-
-    /// `ZzPlayer.aim_direction`.
-    fn aim(&self, player: &Gd<Object>) -> Option<Vector3> {
-        let controller: Gd<Object> = held(player, &self.k.controller)?;
-        let state: Gd<Object> = held(&controller, &self.k.state)?;
-        let angle = |name| read::<f64>(&state, name).to_radians() as f32;
-        let turned = Vector3::new(angle(&self.k.pitch), angle(&self.k.yaw), 0.0);
-        Some(-Basis::from_euler(EulerOrder::YXZ, turned).col_c())
     }
 }
 
@@ -352,7 +339,7 @@ impl GSSimZzTeam {
         }
         let (mut seen_far, mut blocked) = (false, false);
         let (_, eye) = stand(&player)?;
-        let aim = this.bind().aim(&player)?;
+        let along = aim(&player)?;
         let conf = ray.map(|ray| ray.bind().conf());
         let (watching, life) = (this.bind().k.watching.clone(), this.bind().k.life.clone());
         // Taken out, so that a hook may ask too.
@@ -374,7 +361,7 @@ impl GSSimZzTeam {
                 continue;
             }
             let to = (middle - eye).try_normalized().unwrap_or(Vector3::ZERO);
-            let d = f64::from(aim.dot(to)) + wider;
+            let d = f64::from(along.dot(to)) + wider;
             if d <= best_dot {
                 continue;
             }

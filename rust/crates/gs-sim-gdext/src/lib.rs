@@ -4,6 +4,8 @@ use godot::prelude::*;
 
 #[cfg(feature = "figure")]
 mod air_pose;
+#[cfg(feature = "audio")]
+mod ambience;
 #[cfg(feature = "arms")]
 mod any_dict;
 #[cfg(feature = "arms")]
@@ -87,6 +89,9 @@ mod buses;
 mod calls;
 #[cfg(feature = "present")]
 mod camera_crowd;
+mod camera_fade;
+mod camera_probe;
+mod camera_sweep;
 #[cfg(feature = "figure")]
 mod carry_state;
 mod carry_words;
@@ -468,10 +473,14 @@ mod course_tick;
 mod covering;
 #[cfg(feature = "present")]
 mod frame_tree;
+#[cfg(feature = "movers")]
+mod map_movers;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 #[cfg(feature = "motor")]
 mod map_places;
 mod map_pulses;
+#[cfg(feature = "volumes")]
+mod map_volumes;
 #[cfg(feature = "movers")]
 mod movers;
 mod moves;
@@ -861,6 +870,8 @@ mod zz_mirrors;
 mod zz_modifiers;
 #[cfg(feature = "survivors")]
 mod zz_motor_turns;
+#[cfg(all(feature = "survivors", feature = "present"))]
+mod zz_onlookers;
 #[cfg(feature = "zombie")]
 mod zz_shot_hits;
 #[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]

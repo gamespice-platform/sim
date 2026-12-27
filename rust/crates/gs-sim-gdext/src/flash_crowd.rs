@@ -23,7 +23,7 @@ pub struct GSSimFlashCrowd {
 }
 
 impl GSSimFlashCrowd {
-    fn put(&mut self, id: i64, origin: Vector3, direction: Vector3) {
+    pub(crate) fn put(&mut self, id: i64, origin: Vector3, direction: Vector3) {
         if let Some((at, (cols, stands))) = self.crowd.place(id, v(origin), v(direction))
             && self.lights[at].is_instance_valid()
         {

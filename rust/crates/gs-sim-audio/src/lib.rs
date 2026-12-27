@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+pub mod ambience;
 pub mod desk;
 pub mod room;
 pub mod shot_plan;

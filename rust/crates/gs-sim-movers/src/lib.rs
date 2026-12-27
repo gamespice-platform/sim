@@ -5,6 +5,8 @@
 //! and neither does one with no body within reach of anywhere its box can be. [`Movers::due`] answers both for every
 //! mover at once, as GameSpice Map's `GSMapMoverNode` works them out one mover at a time, to the bit.
 
+pub mod pose;
+
 use gs_sim_math::{Vec3, clampf};
 
 /// The numbers a mover's row is written from, in the order [`Mover::from_row`] reads them.
@@ -173,7 +175,7 @@ impl Mover {
     }
 
     /// Whether any body could ride the box or be pushed by it in some pose of its travel.
-    fn any_near(&self, bodies: Bodies, ride: f64, pushes: bool) -> bool {
+    pub fn any_near(&self, bodies: Bodies, ride: f64, pushes: bool) -> bool {
         if self.off < 0.0 {
             return true;
         }
@@ -226,5 +228,7 @@ impl Movers {
     }
 }
 
+#[cfg(test)]
+mod pose_tests;
 #[cfg(test)]
 mod tests;

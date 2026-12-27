@@ -5,6 +5,7 @@
 //! hardware threads and at most [`GSSimPool::set_max_threads`] (0 = the cores), the calling thread being one of them.
 
 use godot::prelude::*;
+use gs_sim_pool::{Batch, Pool, Timing};
 #[cfg(not(target_family = "wasm"))]
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
@@ -26,47 +27,62 @@ mod native {
     }
 }
 
-/// `f` over every item, on up to `threads` threads (the caller one of them; the helpers kept between calls) when
-/// that is two or more; on this thread otherwise, while another batch holds the pool, and always on the web, whose
-/// build is single-threaded. The same answers whatever ran where.
+/// Calls `run` with the pool sized for a batch of `items` on up to `threads` threads (the caller one of them; the
+/// helpers kept between calls), or with `None`, meaning run inline: fewer than two threads or items, or another batch
+/// holds the pool.
 #[cfg(not(target_family = "wasm"))]
-pub(crate) fn each<T: Send>(items: &mut [T], threads: usize, f: fn(&mut T)) {
+fn on_pool<R>(threads: usize, items: usize, run: impl FnOnce(Option<&Pool>) -> R) -> R {
     use std::sync::TryLockError;
-    if threads < 2 || items.len() < 2 {
-        items.iter_mut().for_each(f);
-        return;
+    if threads < 2 || items < 2 {
+        return run(None);
     }
     let workers = gs_sim_pool::sized(threads, native::cores(), CAP.load(Ordering::Relaxed)) - 1;
     if workers == 0 {
-        items.iter_mut().for_each(f);
-        return;
+        return run(None);
     }
     let mut kept = match native::POOL.try_lock() {
         Ok(g) => g,
         Err(TryLockError::Poisoned(e)) => e.into_inner(),
         // A batch from inside a batch, or another thread's: run it here rather than wait.
-        Err(TryLockError::WouldBlock) => {
-            items.iter_mut().for_each(f);
-            return;
-        }
+        Err(TryLockError::WouldBlock) => return run(None),
     };
     let spin = SPIN_US.load(Ordering::Relaxed);
     if kept.as_ref().is_none_or(|p| p.workers() != workers) {
         *kept = None;
-        *kept = Some(gs_sim_pool::Pool::new(workers, "gs-sim-pool", spin));
+        *kept = Some(Pool::new(workers, "gs-sim-pool", spin));
     }
-    match kept.as_ref() {
-        Some(pool) if pool.workers() > 0 => {
-            pool.set_spin_us(spin);
-            pool.each(items, f);
-        }
-        _ => items.iter_mut().for_each(f),
+    let pool = kept.as_ref().filter(|p| p.workers() > 0);
+    if let Some(p) = pool {
+        p.set_spin_us(spin);
     }
+    run(pool)
 }
 
+/// The web build is single-threaded: always inline.
 #[cfg(target_family = "wasm")]
-pub(crate) fn each<T: Send>(items: &mut [T], _threads: usize, f: fn(&mut T)) {
-    items.iter_mut().for_each(f);
+fn on_pool<R>(_threads: usize, _items: usize, run: impl FnOnce(Option<&Pool>) -> R) -> R {
+    run(None)
+}
+
+/// `f` over every item, on up to `threads` threads when that is two or more; inline otherwise (see [`on_pool`]). The
+/// same answers whatever ran where.
+pub(crate) fn each<T: Send>(items: &mut [T], threads: usize, f: fn(&mut T)) {
+    on_pool(threads, items.len(), |pool| match pool {
+        Some(p) => p.each(items, f),
+        None => items.iter_mut().for_each(f),
+    });
+}
+
+/// The batch form for ported loops: owned rows in, one result a row in row order, `ctx` shared and read-only, on the
+/// same pool with the same inline fallback as [`each`]. Returns the batch's size, helpers and wall time.
+#[allow(dead_code)] // No native caller yet: the ports after the Rust rewrite are the users.
+pub(crate) fn batch<I: Send, O: Send + Default, C: Sync>(
+    rows: &mut Batch<I, O>,
+    threads: usize,
+    ctx: &C,
+    job: fn(&C, &I, &mut O),
+) -> Timing {
+    on_pool(threads, rows.len(), |pool| rows.run(pool, ctx, job))
 }
 
 /// The native batch pool's settings, all static (`ClassDB.class_call_static(&"GSSimPool", ...)`): a game binds them to

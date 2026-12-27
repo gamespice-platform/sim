@@ -97,6 +97,8 @@ const MODULES := {
 	&"worn_pose": &"GSSimWornPose",
 	&"figure_rig": &"GSSimFigureRig",
 	&"camera_crowd": &"GSSimCameraCrowd",
+	&"camera_probe": &"GSSimCameraProbe",
+	&"camera_fade": &"GSSimCameraFade",
 	&"figure_overlay": &"GSSimFigureOverlay",
 	&"figure_mind": &"GSSimFigureMind",
 	&"air_pose": &"GSSimAirPose",

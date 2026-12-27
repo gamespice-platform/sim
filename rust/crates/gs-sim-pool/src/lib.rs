@@ -9,6 +9,9 @@
 //! Every item is handed out exactly once and `f` sees only its own item, so the result is the same whatever thread
 //! ran which item and whatever the thread count: the batches stay deterministic.
 
+mod batch;
+pub use batch::{Batch, Timing};
+
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -132,6 +135,11 @@ impl Pool {
     /// `f` over every item, each item exactly once, on the caller and up to `items.len() - 1` woken workers.
     /// A panic in `f` (on any thread) is re-raised here after every worker has left the job.
     pub fn each<T: Send>(&self, items: &mut [T], f: fn(&mut T)) {
+        self.each_with(items, f);
+    }
+
+    /// [`Pool::each`] for a closure; [`Batch::run`] uses it to hand every row its shared context.
+    fn each_with<T: Send, F: Fn(&mut T) + Sync>(&self, items: &mut [T], f: F) {
         let n = items.len();
         let helpers = self.handles.len().min(n.saturating_sub(1));
         if helpers == 0 {
