@@ -287,6 +287,46 @@ impl GSSimZombieViews {
         self.corpses.len() as i64
     }
 
+    /// The view whose chest is nearest to [param point], within [param reach] metres; null for none.
+    #[func]
+    fn nearest(&self, point: Vector3, reach: f64) -> Option<Gd<Node3D>> {
+        crate::calls::hit("GSSimZombieViews.nearest");
+        self.rows
+            .iter()
+            .filter(|row| row.view.is_instance_valid() && row.view.is_inside_tree())
+            .map(|row| {
+                let chest = row.view.get_global_position() + Vector3::UP;
+                (chest.distance_to(point), row)
+            })
+            .filter(|(d, _)| f64::from(*d) < reach)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, row)| row.view.clone())
+    }
+
+    /// `[key, kind, variant, position, yaw, anim, flags]` of each zombie within [param radius] of [param centre].
+    #[func]
+    fn around(&self, centre: Vector3, radius: f64) -> VarArray {
+        crate::calls::hit("GSSimZombieViews.around");
+        let mut out = VarArray::new();
+        for row in self.rows.iter().filter(|row| alive(row)) {
+            let at = row.body.get_global_position();
+            if f64::from(at.distance_to(centre)) > radius {
+                continue;
+            }
+            let one = varray![
+                &row.key,
+                &row.kind,
+                &row.view.get("variant"),
+                &at,
+                &f64::from(row.body.get_global_rotation().y),
+                &int(&row.body, "anim"),
+                &int(&row.body, "flags"),
+            ];
+            out.push(&one.to_variant());
+        }
+        out
+    }
+
     /// One frame of the living. [param lod] is the crowd's `GSGameCrowdLod`, [param audio] null for silence. Returns the
     /// keys whose body or view is gone, already dropped here.
     #[func(gd_self)]

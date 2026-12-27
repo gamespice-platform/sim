@@ -511,6 +511,8 @@ impl GSSimZombieView {
             "strike_phase" => m.strike_phase.to_variant(),
             "stride_phase" => m.stride_phase.to_variant(),
             "kneel" => m.kneel.to_variant(),
+            "shamble" => m.shamble.to_variant(),
+            "shambles" => m.shambles.to_variant(),
             "dead_for" => m.dead_for.to_variant(),
             "last_region" => m.last_region.to_variant(),
             "flinch" => m.flinch.to_variant(),
