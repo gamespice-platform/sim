@@ -452,6 +452,7 @@ mod map_places;
 mod map_pulses;
 #[cfg(feature = "movers")]
 mod movers;
+mod moves;
 #[cfg(all(feature = "present", feature = "remote_render"))]
 mod name_tags;
 #[cfg(feature = "objective")]
