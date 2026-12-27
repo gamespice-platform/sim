@@ -8,9 +8,11 @@ use crate::net_pull_exact::{FLOATS, carry_hi, rounded};
 use crate::net_rest::GSSimNetRest;
 use crate::roster_tick::{field, is, put, vec3};
 use crate::weapon_net::GSSimFpsWeaponNet;
+use godot::global::is_same;
 use godot::prelude::*;
 use gs_sim_motor::net_pack::{Extra, Held, Wire, pull};
 use gs_sim_motor::weapon_net::WeaponIn;
+use std::collections::HashMap;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -33,6 +35,7 @@ names! {
     net_slot, net_fitted, net_fire_mode, net_magazine, net_reserve, net_reloading, net_switching,
     net_fire_seq, net_fire_kind, net_charge, net_weapon,
     net_carry, net_carry_hi, hi, net_chute, chute_worn, net_invulnerable, invulnerable_view,
+    _native_pull, _wire_for, _wire, _wire_built, _wire_config, _velocity_var, _config,
 }
 
 /// `GSFpsNetSync.MODIFIER_BITS`.
@@ -57,6 +60,23 @@ pub struct GSSimOwnPull {
     #[init(val = Names::new())]
     k: Names,
     rest: GSSimNetRest,
+    #[init(val = Callable::invalid())]
+    is_plain: Callable,
+    #[init(val = Callable::invalid())]
+    fitted: Callable,
+    plain: HashMap<InstanceId, bool>,
+    gates: Vec<Gate>,
+    /// [method run]'s wire table and the list it was filled from.
+    table: Option<Gd<GSSimFpsWeaponNet>>,
+    ids: Option<Array<StringName>>,
+    taken: i64,
+}
+
+/// A script's static switch and the value it has while [method GSSimOwnPull.run] may pull.
+struct Gate {
+    script: Gd<Object>,
+    name: StringName,
+    want: bool,
 }
 
 #[godot_api]
@@ -78,6 +98,47 @@ impl GSSimOwnPull {
         self.whole(net, &weapons, wire.as_slice(), timer_scale, interest_aim)
             .unwrap_or(LEFT)
     }
+
+    /// What [method run] asks its game: [param is_plain], once per script, whether a net pulls as the stock one does;
+    /// [param fitted], the number an arsenal's weapon slot's fitting has on the wire.
+    #[func]
+    fn setup(&mut self, is_plain: Callable, fitted: Callable) {
+        crate::calls::hit("GSSimOwnPull.setup");
+        self.is_plain = is_plain;
+        self.fitted = fitted;
+        self.plain.clear();
+    }
+
+    /// Has [method run] leave every net to the script while [param script]'s static [param name] is not [param want].
+    #[func]
+    fn gate(&mut self, script: Gd<Object>, name: StringName, want: bool) {
+        crate::calls::hit("GSSimOwnPull.gate");
+        self.gates.push(Gate { script, name, want });
+    }
+
+    /// Pulls all of [param net], `net_fitted` too, with the weapon wire table [param ids] and, where [param hold], the
+    /// widths of its `_native_pull`. False with nothing written where the script must pull: an authority's net, one
+    /// that overrides a part ([method setup]), a [method gate] shut, or a declaration only the script can hold.
+    #[func]
+    fn run(
+        &mut self,
+        net: Gd<Object>,
+        ids: Array<StringName>,
+        hold: bool,
+        timer_scale: f64,
+    ) -> bool {
+        crate::calls::hit("GSSimOwnPull.run");
+        let done = self.dispatch(net, ids, hold, timer_scale).is_some();
+        self.taken += i64::from(done);
+        done
+    }
+
+    /// How many pulls [method run] has made.
+    #[func]
+    fn taken(&self) -> i64 {
+        crate::calls::hit("GSSimOwnPull.taken");
+        self.taken
+    }
 }
 
 /// What the held weapon says, read before anything is written.
@@ -89,6 +150,75 @@ struct Hand {
 }
 
 impl GSSimOwnPull {
+    fn dispatch(
+        &mut self,
+        mut net: Gd<Object>,
+        ids: Array<StringName>,
+        hold: bool,
+        timer_scale: f64,
+    ) -> Option<()> {
+        let identity: Gd<Object> = field(&net, &self.k.identity)?;
+        if field(&identity, &self.k.is_authoritative)? {
+            return None;
+        }
+        let open = |g: &Gate| field::<bool>(&g.script, &g.name) == Some(g.want);
+        if !self.gates.iter().all(open) || !self.stock(&net) {
+            return None;
+        }
+        let wire = if hold {
+            self.wire(&net)?
+        } else {
+            PackedFloat64Array::from([0.0; 4])
+        };
+        let table = self.table(ids);
+        let done = self.whole(net.clone(), &table, wire.as_slice(), timer_scale, false)?;
+        if done == FITTED_LEFT {
+            // Asked after the rest is written: the code depends on the arsenal alone.
+            let rig: Gd<Object> =
+                field(&field::<Gd<Object>>(&net, &self.k.player)?, &self.k.weapons)?;
+            let mut arsenal: Gd<Object> = field(&rig, &self.k.arsenal)?;
+            let slot = arsenal.call(&self.k.current, &[]);
+            let code = self.fitted.call(&[arsenal.to_variant(), slot]);
+            net.set(&self.k.net_fitted, &code);
+        }
+        Some(())
+    }
+
+    /// The hold widths of [param net]'s declaration; its script builds them once per declaration.
+    fn wire(&self, net: &Gd<Object>) -> Option<PackedFloat64Array> {
+        let k = &self.k;
+        let mut own: Gd<Object> = field(net, &k._native_pull)?;
+        let config = field::<Gd<Object>>(net, &k._velocity_var)
+            .and_then(|v| v.get(&k._config).object_id_unchecked());
+        if field(&own, &k._wire_built) == Some(true)
+            && own.get(&k._wire_config).object_id_unchecked() == config
+        {
+            return field(&own, &k._wire);
+        }
+        own.call(&k._wire_for, &[net.to_variant()]).try_to().ok()
+    }
+
+    fn stock(&mut self, net: &Gd<Object>) -> bool {
+        let Some(script) = net.get_script() else {
+            return false;
+        };
+        let ask = &self.is_plain;
+        *self.plain.entry(script.instance_id()).or_insert_with(|| {
+            ask.is_valid() && ask.call(&[net.to_variant()]).try_to().unwrap_or(false)
+        })
+    }
+
+    /// The wire table, filled again when [param ids] is another list than the last.
+    fn table(&mut self, ids: Array<StringName>) -> Gd<GSSimFpsWeaponNet> {
+        let table = self.table.get_or_insert_with(GSSimFpsWeaponNet::new_gd);
+        let kept = self.ids.as_ref();
+        if !kept.is_some_and(|k| is_same(&k.to_variant(), &ids.to_variant())) {
+            table.bind_mut().set_wire_ids(ids.clone());
+            self.ids = Some(ids);
+        }
+        table.clone()
+    }
+
     fn whole(
         &mut self,
         mut net: Gd<Object>,
