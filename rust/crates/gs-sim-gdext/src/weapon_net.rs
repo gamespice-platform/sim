@@ -18,7 +18,7 @@ pub struct GSSimFpsWeaponNet {
 impl GSSimFpsWeaponNet {
     /// The weapon wire table: [param ids]'s index is an id's wire number. Replaces the last one.
     #[func]
-    fn set_wire_ids(&mut self, ids: Array<StringName>) {
+    pub(crate) fn set_wire_ids(&mut self, ids: Array<StringName>) {
         crate::calls::hit("GSSimFpsWeaponNet.set_wire_ids");
         self.wire.clear();
         for (i, id) in ids.iter_shared().enumerate() {

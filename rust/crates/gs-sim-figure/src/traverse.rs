@@ -16,6 +16,17 @@ pub const CLIMB: i32 = 2;
 /// Drops the pose at once: a death or a seat takes the body over.
 pub const DROP: i32 = -1;
 
+/// The pose a figure wants: [`DROP`] when something else holds the body (`off`), else the water or
+/// the ladder it is in.
+pub fn mode_of(off: bool, swim: bool, climb: bool) -> i32 {
+    match (off, swim, climb) {
+        (true, ..) => DROP,
+        (_, true, _) => SWIM,
+        (_, _, true) => CLIMB,
+        _ => NONE,
+    }
+}
+
 const BLEND_SECONDS: f64 = 0.25;
 /// Speeds (m/s) between which treading turns into the stroke.
 const TREAD_SPEED: f64 = 0.2;

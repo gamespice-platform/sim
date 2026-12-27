@@ -4,7 +4,7 @@
 use godot::classes::{BoneAttachment3D, Node3D, Skeleton3D};
 use godot::prelude::*;
 use gs_sim_figure::quat_inverse;
-use gs_sim_figure::traverse::{Bones, Limb, Motion, Traverse};
+use gs_sim_figure::traverse::{Bones, Limb, Motion, Traverse, mode_of};
 use gs_sim_math::{Quat, Vec3, Xform, quat_mul, rotation_quaternion};
 
 use crate::figure::{Skel, parents_of, xf};
@@ -90,7 +90,7 @@ pub struct GSSimTraverse {
 
 #[godot_api]
 impl GSSimTraverse {
-    /// Poses `skeleton` for `mode` (0 none, 1 swim, 2 climb, -1 drop at once) and moves `mount`
+    /// Poses `skeleton` swimming or climbing, or drops the pose at once (`off`), and moves `mount`
     /// (the hand's, under a `BoneAttachment3D`, or null) to the back. Returns the pose's weight.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -99,7 +99,9 @@ impl GSSimTraverse {
         skeleton: Option<Gd<Skeleton3D>>,
         mount: Option<Gd<Node3D>>,
         to_figure: Transform3D,
-        mode: i64,
+        off: bool,
+        swim: bool,
+        climb: bool,
         delta: f64,
         speed: f64,
         vertical: f64,
@@ -119,7 +121,7 @@ impl GSSimTraverse {
             return 0.0;
         };
         let motion = Motion {
-            mode: mode as i32,
+            mode: mode_of(off, swim, climb),
             delta,
             speed,
             vertical,

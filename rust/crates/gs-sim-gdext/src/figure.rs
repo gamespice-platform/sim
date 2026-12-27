@@ -1041,7 +1041,7 @@ impl GSSimFigurePose {
     /// hand) and returns the support grip, `Vector3.INF` for none. `frame` is the
     /// [`CarryFrame`] layout; `keyed` whether the clip keys each finger root.
     #[func]
-    fn carry(
+    pub(crate) fn carry(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         bones: PackedInt32Array,

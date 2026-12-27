@@ -1,5 +1,5 @@
 //! A vehicle game's per-tick and per-frame bridge: a rider's command, shots at hulls, who is on foot, and the
-//! replication pull and draw. The game's scripts are the spec and remain the fallback.
+//! replication pull and draw.
 
 use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};
 use godot::classes::{Camera3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
@@ -8,23 +8,23 @@ use gs_sim_math::Vec3;
 use gs_sim_vehicle::ride;
 use std::f64::consts::{PI, TAU};
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
 /// A GDScript number: `try_to::<f64>` alone refuses an int.
-fn num(value: &Variant) -> Option<f64> {
+pub(crate) fn num(value: &Variant) -> Option<f64> {
     value
         .try_to::<f64>()
         .ok()
         .or_else(|| value.try_to::<i64>().ok().map(|i| i as f64))
 }
 
-fn float(of: &Gd<Object>, name: &str) -> f64 {
+pub(crate) fn float(of: &Gd<Object>, name: &str) -> f64 {
     num(&of.get(name)).unwrap_or(0.0)
 }
 
-fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
+pub(crate) fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
     of.get(name).try_to::<Option<Gd<Object>>>().ok().flatten()
 }
 
@@ -50,7 +50,7 @@ impl GSSimVehicleRider {
     /// Writes one tick's keys onto `command` and answers the hull aim of the look in degrees. `keys` is (handbrake, crouch, sprint) as bits 1, 2 and 4.
     #[func]
     fn drive(
-        mut command: Gd<Object>,
+        command: Gd<Object>,
         basis: Basis,
         yaw_deg: f64,
         pitch_deg: f64,
@@ -58,24 +58,7 @@ impl GSSimVehicleRider {
         keys: i64,
     ) -> Vector2 {
         crate::calls::hit("GSSimVehicleRider.drive");
-        let at = aim(basis, yaw_deg, pitch_deg);
-        let handbrake = keys & 1 != 0;
-        command.set(
-            "throttle",
-            &f64::from(stick.y).clamp(-1.0, 1.0).to_variant(),
-        );
-        command.set("steer", &f64::from(stick.x).clamp(-1.0, 1.0).to_variant());
-        command.set("handbrake", &handbrake.to_variant());
-        command.set("brake", &f64::from(u8::from(handbrake)).to_variant());
-        command.set("stunt", &(keys & 2 != 0).to_variant());
-        command.set("boost", &(keys & 4 != 0).to_variant());
-        command.set("exit_requested", &false.to_variant());
-        command.set("aim_yaw", &f64::from(at.x).to_variant());
-        command.set("aim_pitch", &f64::from(at.y).to_variant());
-        for axis in ["yaw", "roll", "pitch"] {
-            command.set(axis, &0.0f64.to_variant());
-        }
-        at
+        Self::put_keys(command, basis, yaw_deg, pitch_deg, stick, keys)
     }
 
     /// The flying seat's keys after [method drive]: the rudder is the steer, the mouse rolls and pitches. `held`'s
@@ -83,8 +66,8 @@ impl GSSimVehicleRider {
     /// (degrees) are the script's constants.
     #[func]
     fn jet(
-        mut command: Gd<Object>,
-        mut held: VarDictionary,
+        command: Gd<Object>,
+        held: VarDictionary,
         yaw_deg: f64,
         pitch_deg: f64,
         gain: f64,
@@ -92,53 +75,15 @@ impl GSSimVehicleRider {
         jump: f64,
     ) {
         crate::calls::hit("GSSimVehicleRider.jet");
-        let number =
-            |held: &VarDictionary, key: &str| held.get(key).and_then(|v| num(&v)).unwrap_or(0.0);
-        let yawed = wrap(yaw_deg - number(&held, "yaw"), -180.0, 180.0);
-        let pitched = pitch_deg - number(&held, "pitch");
-        let (roll, pitch) = ride::jet_stick(
-            (number(&held, "roll"), number(&held, "stick")),
-            yawed,
-            pitched,
-            gain,
-            hold,
-            jump,
-        );
-        held.set("yaw", yaw_deg);
-        held.set("pitch", pitch_deg);
-        held.set("roll", roll);
-        held.set("stick", pitch);
-        let rudder = command.get("steer");
-        command.set("yaw", &rudder);
-        command.set("steer", &0.0f64.to_variant());
-        command.set("roll", &roll.to_variant());
-        command.set("pitch", &pitch.to_variant());
+        Self::put_stick(command, held, yaw_deg, pitch_deg, gain, hold, jump);
     }
 
     /// A rider's own body does nothing: `quiet` takes `move`'s look with no stick and no keys, `fire` the held
     /// command's slot and aim with no buttons. Both are written whole, so a holder can reuse them.
     #[func]
-    fn still(
-        look: Gd<Object>,
-        mut quiet: Gd<Object>,
-        held: Option<Gd<Object>>,
-        mut fire: Gd<Object>,
-    ) {
+    fn still(look: Gd<Object>, quiet: Gd<Object>, held: Option<Gd<Object>>, fire: Gd<Object>) {
         crate::calls::hit("GSSimVehicleRider.still");
-        quiet.set("move", &Vector2::ZERO.to_variant());
-        quiet.set("yaw", &look.get("yaw"));
-        quiet.set("pitch", &look.get("pitch"));
-        quiet.set("buttons", &0i64.to_variant());
-        fire.set("buttons", &0i64.to_variant());
-        for name in ["slot", "yaw", "pitch"] {
-            if let Some(from) = &held {
-                fire.set(name, &from.get(name));
-            } else if name == "slot" {
-                fire.set(name, &0i64.to_variant());
-            } else {
-                fire.set(name, &0.0f64.to_variant());
-            }
-        }
+        Self::put_still(look, quiet, held, fire);
     }
 
     /// Where a seat is in the world: its offset from its attach node, else from the vehicle.
@@ -211,14 +156,98 @@ impl GSSimVehicleRider {
     }
 }
 
-fn seat_at(vehicle: &Gd<Node3D>, attach: &NodePath, offset: Vector3) -> Vector3 {
+impl GSSimVehicleRider {
+    pub(crate) fn put_keys(
+        mut command: Gd<Object>,
+        basis: Basis,
+        yaw_deg: f64,
+        pitch_deg: f64,
+        stick: Vector2,
+        keys: i64,
+    ) -> Vector2 {
+        let at = aim(basis, yaw_deg, pitch_deg);
+        let handbrake = keys & 1 != 0;
+        command.set(
+            "throttle",
+            &f64::from(stick.y).clamp(-1.0, 1.0).to_variant(),
+        );
+        command.set("steer", &f64::from(stick.x).clamp(-1.0, 1.0).to_variant());
+        command.set("handbrake", &handbrake.to_variant());
+        command.set("brake", &f64::from(u8::from(handbrake)).to_variant());
+        command.set("stunt", &(keys & 2 != 0).to_variant());
+        command.set("boost", &(keys & 4 != 0).to_variant());
+        command.set("exit_requested", &false.to_variant());
+        command.set("aim_yaw", &f64::from(at.x).to_variant());
+        command.set("aim_pitch", &f64::from(at.y).to_variant());
+        for axis in ["yaw", "roll", "pitch"] {
+            command.set(axis, &0.0f64.to_variant());
+        }
+        at
+    }
+
+    pub(crate) fn put_stick(
+        mut command: Gd<Object>,
+        mut held: VarDictionary,
+        yaw_deg: f64,
+        pitch_deg: f64,
+        gain: f64,
+        hold: f64,
+        jump: f64,
+    ) {
+        let number =
+            |held: &VarDictionary, key: &str| held.get(key).and_then(|v| num(&v)).unwrap_or(0.0);
+        let yawed = wrap(yaw_deg - number(&held, "yaw"), -180.0, 180.0);
+        let pitched = pitch_deg - number(&held, "pitch");
+        let (roll, pitch) = ride::jet_stick(
+            (number(&held, "roll"), number(&held, "stick")),
+            yawed,
+            pitched,
+            gain,
+            hold,
+            jump,
+        );
+        held.set("yaw", yaw_deg);
+        held.set("pitch", pitch_deg);
+        held.set("roll", roll);
+        held.set("stick", pitch);
+        let rudder = command.get("steer");
+        command.set("yaw", &rudder);
+        command.set("steer", &0.0f64.to_variant());
+        command.set("roll", &roll.to_variant());
+        command.set("pitch", &pitch.to_variant());
+    }
+
+    pub(crate) fn put_still(
+        look: Gd<Object>,
+        mut quiet: Gd<Object>,
+        held: Option<Gd<Object>>,
+        mut fire: Gd<Object>,
+    ) {
+        quiet.set("move", &Vector2::ZERO.to_variant());
+        quiet.set("yaw", &look.get("yaw"));
+        quiet.set("pitch", &look.get("pitch"));
+        quiet.set("buttons", &0i64.to_variant());
+        fire.set("buttons", &0i64.to_variant());
+        for name in ["slot", "yaw", "pitch"] {
+            if let Some(from) = &held {
+                fire.set(name, &from.get(name));
+            } else if name == "slot" {
+                fire.set(name, &0i64.to_variant());
+            } else {
+                fire.set(name, &0.0f64.to_variant());
+            }
+        }
+    }
+}
+
+pub(crate) fn seat_at(vehicle: &Gd<Node3D>, attach: &NodePath, offset: Vector3) -> Vector3 {
     let found = (!attach.to_string().is_empty())
         .then(|| vehicle.try_get_node_as::<Node3D>(attach))
         .flatten();
     found.as_ref().unwrap_or(vehicle).get_global_transform() * offset
 }
 
-fn aim(basis: Basis, yaw_deg: f64, pitch_deg: f64) -> Vector2 {
+pub(crate) fn aim(basis: Basis, yaw_deg: f64, pitch_deg: f64) -> Vector2 {
     let angles = Vector3::new(
         pitch_deg.to_radians() as real,
         yaw_deg.to_radians() as real,

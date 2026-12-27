@@ -204,6 +204,7 @@ mod hunger;
 mod hunger_bot;
 #[cfg(feature = "hunger")]
 mod hunger_level;
+mod hurt_sway;
 #[cfg(feature = "net_bits")]
 mod input_batch;
 #[cfg(feature = "net_bits")]
@@ -236,6 +237,17 @@ mod killcam_draw;
     feature = "weapon"
 ))]
 mod killcam_fires;
+#[cfg(all(
+    feature = "figure",
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "pose"
+))]
+mod killcam_hold;
 #[cfg(all(
     feature = "killview",
     feature = "world_hold",
@@ -435,6 +447,8 @@ mod map_places;
 mod map_pulses;
 #[cfg(feature = "movers")]
 mod movers;
+#[cfg(all(feature = "present", feature = "remote_render"))]
+mod name_tags;
 #[cfg(feature = "objective")]
 mod objective_live;
 #[cfg(feature = "zombie")]
@@ -700,7 +714,11 @@ mod vehicle_game;
 #[cfg(feature = "vehicle")]
 mod vehicle_haul;
 #[cfg(feature = "vehicle")]
+mod vehicle_match;
+#[cfg(feature = "vehicle")]
 mod vehicle_people;
+#[cfg(feature = "vehicle")] // for vehicle_game's by-name reads
+mod view_follow;
 mod view_hand;
 #[cfg(feature = "world_hold")]
 mod view_hands;

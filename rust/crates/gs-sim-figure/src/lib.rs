@@ -326,6 +326,8 @@ pub struct Legs {
     stand: stand::StandTune,
     feet: [stand::StandFoot; 2],
     unwind: [f64; 2],
+    /// The body's heading at the last standing step.
+    stood_yaw: Option<f64>,
 }
 
 impl Default for Legs {
@@ -346,6 +348,7 @@ impl Default for Legs {
             stand: Default::default(),
             feet: Default::default(),
             unwind: [0.0; 2],
+            stood_yaw: None,
         }
     }
 }

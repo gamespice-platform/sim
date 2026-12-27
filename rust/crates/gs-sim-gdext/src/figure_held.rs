@@ -89,17 +89,7 @@ impl Held {
 impl Held {
     /// How far the carried gun looks up, as the script's `_carry_pitch`.
     fn pitch(&self, aim: f64, mood: &Mood) -> f64 {
-        let look = if self.pitch_up <= 0.0 {
-            aim
-        } else {
-            aim.min(self.pitch_up.to_radians())
-        };
-        let raised = if self.lift <= 0.0 {
-            look
-        } else {
-            look + self.lift.to_radians() * mood.fold.clamp(-1.0, 1.0)
-        };
-        raised * (1.0 - mood.climb)
+        carry_pitch(aim, self.lift, self.pitch_up, mood.fold, mood.climb)
     }
 
     fn phase(&self) -> f64 {
@@ -110,48 +100,72 @@ impl Held {
         })
     }
 
-    /// The drawn fore-end in the skeleton's space, or on the bone it hangs from.
+    /// [`fore_end`] of the node this figure's gun was told.
     fn fore_end(&self, skeleton: &Gd<Skeleton3D>) -> Option<(Vector3, Option<i32>)> {
-        let node = Gd::<Node3D>::try_from_instance_id(self.node?).ok()?;
-        if !node.is_visible_in_tree() {
-            return None;
-        }
-        let bones = skeleton.instance_id();
-        let mut rel = Xform::IDENTITY;
-        let mut walk = Some(node.clone().upcast::<Node>());
-        while let Some(step) = walk {
-            if step.instance_id() == bones {
-                break;
-            }
-            let parent = step.get_parent();
-            let step = match step.try_cast::<BoneAttachment3D>() {
-                Ok(hung) => {
-                    let bone = hung.get_bone_idx();
-                    let ours = parent.as_ref().is_some_and(|p| p.instance_id() == bones);
-                    if bone >= 0 && ours {
-                        return Some((place(&rel, self.offset), Some(bone)));
-                    }
-                    break;
-                }
-                Err(step) => step,
-            };
-            if let Ok(step) = step.try_cast::<Node3D>() {
-                rel = xf(&step.get_transform()).mul(&rel);
-            }
-            walk = parent;
-        }
-        if !skeleton.is_inside_tree() || !node.is_inside_tree() {
-            return None;
-        }
-        let at = place(&xf(&node.get_global_transform()), self.offset);
-        let from = xf(&skeleton.get_global_transform()).affine_inverse();
-        Some((place(&from, at), None))
+        fore_end(self.node?, self.offset, skeleton)
     }
 }
 
 fn place(by: &Xform, v: Vector3) -> Vector3 {
     let out = by.xform(crate::figure::v3(v));
     Vector3::new(out.x, out.y, out.z)
+}
+
+/// The drawn fore-end in the skeleton's space, or on the bone it hangs from.
+pub(crate) fn fore_end(
+    node: InstanceId,
+    offset: Vector3,
+    skeleton: &Gd<Skeleton3D>,
+) -> Option<(Vector3, Option<i32>)> {
+    let node = Gd::<Node3D>::try_from_instance_id(node).ok()?;
+    if !node.is_visible_in_tree() {
+        return None;
+    }
+    let bones = skeleton.instance_id();
+    let mut rel = Xform::IDENTITY;
+    let mut walk = Some(node.clone().upcast::<Node>());
+    while let Some(step) = walk {
+        if step.instance_id() == bones {
+            break;
+        }
+        let parent = step.get_parent();
+        let step = match step.try_cast::<BoneAttachment3D>() {
+            Ok(hung) => {
+                let bone = hung.get_bone_idx();
+                let ours = parent.as_ref().is_some_and(|p| p.instance_id() == bones);
+                if bone >= 0 && ours {
+                    return Some((place(&rel, offset), Some(bone)));
+                }
+                break;
+            }
+            Err(step) => step,
+        };
+        if let Ok(step) = step.try_cast::<Node3D>() {
+            rel = xf(&step.get_transform()).mul(&rel);
+        }
+        walk = parent;
+    }
+    if !skeleton.is_inside_tree() || !node.is_inside_tree() {
+        return None;
+    }
+    let at = place(&xf(&node.get_global_transform()), offset);
+    let from = xf(&skeleton.get_global_transform()).affine_inverse();
+    Some((place(&from, at), None))
+}
+
+/// `_carry_pitch`: the look up to the style's cap, raised by a crouch's lift, none of it on a ladder.
+pub(crate) fn carry_pitch(aim: f64, lift: f64, pitch_up: f64, fold: f64, climb: f64) -> f64 {
+    let look = if pitch_up <= 0.0 {
+        aim
+    } else {
+        aim.min(pitch_up.to_radians())
+    };
+    let raised = if lift <= 0.0 {
+        look
+    } else {
+        look + lift.to_radians() * fold.clamp(-1.0, 1.0)
+    };
+    raised * (1.0 - climb)
 }
 
 /// The skeleton's space in the figure's, as the script's `_to_figure`.
@@ -161,6 +175,15 @@ pub(crate) fn to_figure(
     skeleton: &Gd<Skeleton3D>,
 ) -> Option<Transform3D> {
     let model = Gd::<Node3D>::try_from_instance_id(bones.model).ok()?;
+    Some(space(base, &model, skeleton))
+}
+
+/// [`to_figure`] of a model at hand.
+pub(crate) fn space(
+    base: Transform3D,
+    model: &Gd<Node3D>,
+    skeleton: &Gd<Skeleton3D>,
+) -> Transform3D {
     let mut inner = Xform::IDENTITY;
     if model.is_inside_tree() {
         let stands = xf(&model.get_global_transform());
@@ -170,7 +193,7 @@ pub(crate) fn to_figure(
                 .mul(&xf(&skeleton.get_global_transform()));
         }
     }
-    Some(gt(world(base).mul(&inner)))
+    gt(world(base).mul(&inner))
 }
 
 /// One figure's arms from its frame, or none without a live body and hold.

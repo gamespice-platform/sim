@@ -3,7 +3,7 @@
 //! and its node, reads the camera and pushes the look when it changes.
 
 use godot::classes::mesh::PrimitiveType;
-use godot::classes::{ImmediateMesh, Material};
+use godot::classes::{GeometryInstance3D, ImmediateMesh, Material, VisualInstance3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_present::ribbon::{
@@ -191,6 +191,54 @@ pub struct GSSimKnifeTrail {
     trail: KnifeTrail,
     surface: Surface,
     vertices: Vec<Vertex>,
+    model: KnifeModel,
+}
+
+/// What [method GSSimKnifeTrail.fly] keeps of the knife's model between frames.
+#[derive(Default)]
+struct KnifeModel {
+    /// The scaled model and its own scale.
+    scaled: Option<(InstanceId, Vector3)>,
+    hidden: bool,
+    layers: u32,
+}
+
+impl KnifeModel {
+    /// The model's meshes, every child of `model` but `trail`, off while `hidden`.
+    fn hide(&mut self, model: &Gd<Node3D>, trail: InstanceId, hidden: bool) {
+        if hidden == self.hidden {
+            return;
+        }
+        self.hidden = hidden;
+        // A model that is itself the mesh: off its render layers, as hiding it would hide the streak too.
+        if let Ok(mut mesh) = model.clone().try_cast::<VisualInstance3D>() {
+            if hidden {
+                self.layers = mesh.get_layer_mask();
+                mesh.set_layer_mask(0);
+            } else {
+                mesh.set_layer_mask(self.layers);
+            }
+        }
+        for child in model.get_children().iter_shared() {
+            if child.instance_id() == trail {
+                continue;
+            }
+            if let Ok(mut part) = child.try_cast::<Node3D>() {
+                part.set_visible(!hidden);
+            }
+        }
+    }
+
+    /// The model `by` times its own size.
+    fn scale(&mut self, model: &mut Gd<Node3D>, by: f64) {
+        let id = model.instance_id();
+        let rest = match self.scaled {
+            Some((known, rest)) if known == id => rest,
+            _ => model.get_scale(),
+        };
+        self.scaled = Some((id, rest));
+        model.set_scale(rest * by as f32);
+    }
 }
 
 #[godot_api]
@@ -239,6 +287,47 @@ impl GSSimKnifeTrail {
         self.surface
             .write(PrimitiveType::TRIANGLE_STRIP, &self.vertices, true);
         self.trail.flying()
+    }
+
+    /// A whole frame of the thrown knife [param trail] is a child of: [method step] at the knife's middle for the
+    /// viewport's camera, the [param glint] there and as clear as the flight look says, the model hidden with the camera
+    /// on it and drawn up to [param flight_scale] times its size in flight. Returns [method step]'s answer.
+    #[func]
+    fn fly(
+        &mut self,
+        trail: Gd<Node3D>,
+        glint: Option<Gd<GeometryInstance3D>>,
+        delta: f64,
+        flight_scale: f64,
+    ) -> f64 {
+        crate::calls::hit("GSSimKnifeTrail.fly");
+        let Some(mut model) = trail.get_parent_node_3d() else {
+            return self.trail.flying();
+        };
+        // The holder, as the model spins about it: the model's own origin would draw a corkscrew.
+        let at = match model.get_parent_node_3d() {
+            Some(holder) => holder.get_global_position(),
+            None => model.get_global_position(),
+        };
+        let eye = trail
+            .get_viewport()
+            .and_then(|view| view.get_camera_3d())
+            .map(|camera| v(camera.get_global_position()));
+        self.trail.step(delta, v(at), eye, &mut self.vertices);
+        self.surface
+            .write(PrimitiveType::TRIANGLE_STRIP, &self.vertices, true);
+        let (flying, near) = (self.trail.flying(), self.trail.near());
+        self.model.hide(&model, trail.instance_id(), near >= 1.0);
+        if let Some(mut glint) = glint {
+            glint.set_visible(flying > 0.01);
+            glint.set_global_position(at);
+            glint.set_transparency((1.0 - flying) as f32);
+        }
+        if flight_scale != 1.0 && flight_scale.is_finite() && flight_scale > 0.0 {
+            let by = 1.0 + (flight_scale - 1.0) * (flying * (1.0 - near));
+            self.model.scale(&mut model, by);
+        }
+        flying
     }
 
     /// How near the camera was at the last [method step]: 1 hides the knife, 0 shows it all.

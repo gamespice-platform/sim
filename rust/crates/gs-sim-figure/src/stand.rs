@@ -22,6 +22,8 @@ pub struct StandTune {
 const MOST_TURN: f64 = 1.25;
 /// A planted foot this far from the pose's is a teleport: it goes there.
 const TELEPORT: f64 = 0.9;
+/// A heading that changes this much (radians) in one step was set, not turned: planted feet go with it.
+const SNAP_TURN: f64 = 1.5;
 /// How fast a standing heading left on a foot unwinds once the body strides off (radians per second).
 const UNWIND: f64 = 8.0;
 
@@ -128,6 +130,10 @@ impl Legs {
         let ahead = to_world.basis_xform(crate::FORWARD);
         let body = (-ahead.x as f64).atan2(-ahead.z as f64);
         let to_skel = to_world.affine_inverse();
+        let snapped = self
+            .stood_yaw
+            .replace(body)
+            .is_some_and(|last| wrap(body - last).abs() > SNAP_TURN);
         let n = self.floor_legs.len().min(LEGS);
         self.unwind = [0.0; 2];
         let mut knees = [Xform::IDENTITY; 2];
@@ -141,7 +147,7 @@ impl Legs {
             let low = to_figure.xform(ankle_s).y as f64 - floor_y[k] as f64;
             let hold = self.holds[k].take();
             let f = &mut self.feet[k];
-            if f.set && flat(f.at, ankles[k]) > TELEPORT {
+            if f.set && (snapped || flat(f.at, ankles[k]) > TELEPORT) {
                 f.set = false;
             }
             if !f.set {

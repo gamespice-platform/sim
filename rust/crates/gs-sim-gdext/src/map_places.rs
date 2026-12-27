@@ -6,6 +6,7 @@ use crate::motor_places::{Ask, at, read_places};
 use godot::prelude::*;
 use gs_sim_motor::cols;
 use gs_sim_motor::crouch;
+use gs_sim_motor::ladder::LadderTun;
 use gs_sim_motor::places::{Places, Visit};
 use gs_sim_motor::tick::State;
 
@@ -119,5 +120,17 @@ impl GSSimMapPlaces {
             v.z as f64,
             s.mode as f64,
         ])
+    }
+
+    /// Whether the hull at [param feet] touches a ladder of the tail `GSFpsLadderMode.write_native_tail` wrote at
+    /// [param at] of [param tail]: a jump lets go of it then.
+    #[func]
+    fn ladder_touched(&self, tail: PackedFloat64Array, at: i64, feet: Vector3) -> bool {
+        crate::calls::hit("GSSimMapPlaces.ladder_touched");
+        let feet = gs_sim_motor::Vec3::new(feet.x, feet.y, feet.z);
+        tail.as_slice()
+            .get(at.max(0) as usize..)
+            .and_then(LadderTun::read)
+            .is_some_and(|l| l.touching(feet).is_some())
     }
 }
