@@ -10,3 +10,5 @@ pub(crate) mod codec_state;
 mod history_roster;
 #[cfg(feature = "predict")]
 mod predict_roster;
+#[cfg(feature = "snapshot")]
+mod server_roster;
