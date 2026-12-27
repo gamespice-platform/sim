@@ -3,7 +3,9 @@
 //! specification: the same rays, the first enemy that sees ends the question, each pair is asked once a tick.
 
 use godot::builtin::AnyArray;
-use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
+use godot::classes::{
+    PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RandomNumberGenerator,
+};
 use godot::prelude::*;
 use std::collections::HashMap;
 
@@ -106,6 +108,43 @@ impl GSSimSpawnSight {
         enemies
             .iter_shared()
             .any(|e| e.try_to::<Vector3>().is_ok_and(|from| self.pair(from, at)))
+    }
+
+    /// `GSSpawnScoring.pick_scatter`'s draws: a site by weight, asked for sight, struck and redrawn while an enemy sees it, up to
+    /// [param budget] draws (0 = no limit); then one of the seen by its distance to the nearest enemy. [param rng] is rolled as
+    /// the script rolls it. Returns the site's index (-1 for none), the draws made, and 1 when every one drawn was seen.
+    #[func]
+    fn draw_clear(
+        &mut self,
+        weights: PackedFloat64Array,
+        total: f64,
+        sites: PackedVector3Array,
+        enemies: PackedVector3Array,
+        budget: i64,
+        mut rng: Gd<RandomNumberGenerator>,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimSpawnSight.draw_clear");
+        let at = sites.as_slice();
+        let near: Vec<[f32; 3]> = enemies.as_slice().iter().map(|e| [e.x, e.y, e.z]).collect();
+        let n = weights.len().min(at.len());
+        let drawn = gs_sim_spawn::draw_clear(
+            &mut weights.as_slice()[..n].to_vec(),
+            total,
+            budget,
+            || f64::from(rng.randf()),
+            |i| {
+                enemies
+                    .as_slice()
+                    .iter()
+                    .any(|from| self.pair(*from, at[i]))
+            },
+            |i| gs_sim_spawn::nearest([at[i].x, at[i].y, at[i].z], &near),
+        );
+        PackedFloat64Array::from([
+            drawn.site.map_or(-1.0, |i| i as f64),
+            drawn.draws as f64,
+            f64::from(u8::from(drawn.all_seen)),
+        ])
     }
 
     /// Whether an enemy standing at [param from] sees a site at [param to].

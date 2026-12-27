@@ -163,6 +163,7 @@ const MODULES := {
 	&"covering": &"GSSimCovering",
 	&"surf_cache": &"GSSimSurfCache",
 	&"surf_ahead": &"GSSimAhead",
+	&"surf_pilot": &"GSSimSurfPilot",
 	&"procgen": &"GSSimProcgen",
 	&"zones": &"GSSimZones",
 	&"course_legs": &"GSSimCourseLegs",

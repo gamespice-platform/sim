@@ -237,6 +237,52 @@ pub fn draw_site(weights: &[f64], roll: f64) -> i64 {
     idx
 }
 
+/// What [`draw_clear`] came to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Drawn {
+    pub site: Option<usize>,
+    pub draws: i64,
+    /// No clear site was drawn; `site` is one of those in sight.
+    pub all_seen: bool,
+}
+
+/// The loop of `GSSpawnScoring.pick_scatter`: draw by weight, strike a seen site and draw again, up to `budget` draws (0 or less
+/// = no limit); then one of the seen by weight and squared distance to the nearest enemy. `roll` is asked in the script's order.
+pub fn draw_clear(
+    weights: &mut [f64],
+    mut total: f64,
+    budget: i64,
+    mut roll: impl FnMut() -> f64,
+    mut seen: impl FnMut(usize) -> bool,
+    near: impl Fn(usize) -> f64,
+) -> Drawn {
+    let mut out = Drawn::default();
+    let mut seen_w = vec![0.0; weights.len()];
+    while total > 1e-12 && (budget <= 0 || out.draws < budget) {
+        let Ok(i) = usize::try_from(draw_site(weights, roll() * total)) else {
+            break;
+        };
+        out.draws += 1;
+        if !seen(i) {
+            out.site = Some(i);
+            return out;
+        }
+        let d = near(i);
+        seen_w[i] = weights[i] * (d * d + 0.01);
+        total -= weights[i];
+        weights[i] = 0.0;
+    }
+    let mut seen_total = 0.0;
+    for w in &seen_w {
+        seen_total += *w;
+    }
+    out.all_seen = seen_total > 0.0;
+    if out.all_seen {
+        out.site = usize::try_from(draw_site(&seen_w, roll() * seen_total)).ok();
+    }
+    out
+}
+
 /// How many of [param players] stand within [param radius] of each site (`distance_to <= radius`,
 /// the square root in f32 as Godot's `Vector3.distance_to` takes it).
 pub fn occupancy(sites: &[[f32; 3]], players: &[[f32; 3]], radius: f64) -> Vec<i32> {
@@ -311,6 +357,31 @@ impl Spread {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn draw_clear_strikes_the_seen_and_falls_back_to_the_farthest_seen() {
+        let clear = draw_clear(&mut [1.0, 1.0, 1.0], 3.0, 0, || 0.0, |i| i < 2, |_| 1.0);
+        assert_eq!(
+            (clear.site, clear.draws, clear.all_seen),
+            (Some(2), 3, false)
+        );
+        let all = draw_clear(
+            &mut [1.0, 1.0],
+            2.0,
+            0,
+            || 0.5,
+            |_| true,
+            |i| [0.0, 10.0][i],
+        );
+        assert_eq!((all.site, all.draws, all.all_seen), (Some(1), 2, true));
+        let short = draw_clear(&mut [1.0, 1.0], 2.0, 1, || 0.0, |_| true, |_| 1.0);
+        assert_eq!(
+            (short.site, short.draws, short.all_seen),
+            (Some(0), 1, true)
+        );
+        let none = draw_clear(&mut [0.0], 0.0, 0, || 0.0, |_| true, |_| 1.0);
+        assert_eq!(none, Drawn::default());
+    }
 
     #[test]
     fn nearest_is_inf_for_no_points() {

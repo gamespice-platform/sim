@@ -28,7 +28,9 @@ const TRIANGLE: usize = 11;
 const PLAN: usize = 10;
 /// Where an answer's sums start, how many there are, and where the columns follow them.
 const SUMS: usize = 4;
-const SUM_COUNT: usize = 19;
+pub(crate) const SUM_COUNT: usize = 19;
+/// The sum that is the last tick's, not a total.
+pub(crate) const SUM_VIEW_TURN: usize = 15;
 const HEAD: usize = SUMS + SUM_COUNT;
 /// The event of a ride whose next tick is the script's.
 const UNRUN: i64 = -1;
@@ -44,7 +46,7 @@ const OUT_MOVES: std::ops::Range<usize> = 40..45;
 /// Flags of a tick's answer: the start check reused the last rest, the surface was cleared, the
 /// end check settled, the velocity was not finite.
 const REUSED: i64 = 2;
-const CLEARED: i64 = 4;
+pub(crate) const CLEARED: i64 = 4;
 const SETTLED: i64 = 8;
 const NONFINITE: i64 = 16;
 
@@ -56,31 +58,43 @@ pub struct GSSimAhead {
 }
 
 /// What a ride is asked for.
-struct Plan {
-    steps: i64,
+pub(crate) struct Plan {
+    pub(crate) steps: i64,
     /// The action of the first `held` ticks; negative for the policy from the start.
-    first: i64,
-    held: i64,
-    hulls: i64,
-    collision: i64,
-    pass_out: i64,
-    reuse: bool,
-    ground_ticks: i64,
-    path: bool,
-    jump_button: i64,
+    pub(crate) first: i64,
+    pub(crate) held: i64,
+    pub(crate) hulls: i64,
+    pub(crate) collision: i64,
+    pub(crate) pass_out: i64,
+    pub(crate) reuse: bool,
+    pub(crate) ground_ticks: i64,
+    pub(crate) path: bool,
+    pub(crate) jump_button: i64,
 }
 
 /// A ride under way.
-struct Ride {
-    c: Vec<f64>,
-    ground_ticks: i64,
-    used: i64,
-    flags: i64,
-    sums: [f64; SUM_COUNT],
-    path: Vec<f64>,
+pub(crate) struct Ride {
+    pub(crate) c: Vec<f64>,
+    pub(crate) ground_ticks: i64,
+    pub(crate) used: i64,
+    pub(crate) flags: i64,
+    pub(crate) sums: [f64; SUM_COUNT],
+    pub(crate) path: Vec<f64>,
 }
 
 impl Ride {
+    /// A ride of no ticks yet, from the columns `c`.
+    pub(crate) fn new(c: Vec<f64>, ground_ticks: i64) -> Self {
+        Self {
+            c,
+            ground_ticks,
+            used: 0,
+            flags: 0,
+            sums: [0.0; SUM_COUNT],
+            path: Vec::new(),
+        }
+    }
+
     /// Adds a tick's counters.
     fn count(&mut self, out: &[f64], ran_out: i64) {
         let flags = out[OUT_FLAGS] as i64;
@@ -89,7 +103,7 @@ impl Ride {
         for (sum, v) in self.sums.iter_mut().zip(counts) {
             *sum += v;
         }
-        let at = OUT_COUNTS.len() + OUT_MOVES.len();
+        let at = SUM_VIEW_TURN;
         self.sums[at] = out[OUT_VIEW_TURN];
         self.sums[at + 1] += (flags & REUSED != 0) as i64 as f64;
         self.sums[at + 2] += (flags & SETTLED != 0) as i64 as f64;
@@ -107,8 +121,9 @@ impl Ride {
 }
 
 impl GSSimAhead {
+    /// Runs `plan` on from `r`: the event it ended with, `None` when the next tick is the script's.
     #[allow(clippy::too_many_arguments)]
-    fn ride(
+    pub(crate) fn ride(
         &self,
         body: &mut GSSimFpsBody,
         moves: &Moves,
@@ -351,14 +366,7 @@ impl GSSimAhead {
             path: path != 0,
             jump_button,
         };
-        let mut ride = Ride {
-            c: columns.to_vec(),
-            ground_ticks: plan.ground_ticks,
-            used: 0,
-            flags: 0,
-            sums: [0.0; SUM_COUNT],
-            path: Vec::new(),
-        };
+        let mut ride = Ride::new(columns.to_vec(), plan.ground_ticks);
         let mut body = body;
         let event = self.ride(
             &mut body.bind_mut(),

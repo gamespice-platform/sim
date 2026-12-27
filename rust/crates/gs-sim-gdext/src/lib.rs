@@ -568,6 +568,8 @@ mod support_hand;
 mod surf_ahead;
 #[cfg(feature = "surf_cache")]
 mod surf_cache;
+#[cfg(all(feature = "motor", feature = "surf_cache"))]
+mod surf_pilot;
 #[cfg(feature = "survivors")]
 mod survivors;
 #[cfg(feature = "audio")]
@@ -646,6 +648,8 @@ mod world;
 mod world_access;
 #[cfg(feature = "world_hold")]
 mod world_awake;
+#[cfg(feature = "world")]
+mod world_back;
 #[cfg(all(feature = "world", feature = "objective"))]
 mod world_flags;
 #[cfg(feature = "world")]

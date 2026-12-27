@@ -145,5 +145,10 @@ extends RefCounted
 #      bullet with lag flies here too); GSSimUnlagRing.swept fills it; GSSimTracers.add_sized (a bullet's own width and length).
 #      Additive: begin, aim, fly and add take what they took.
 # 132: GSSimSnowBake and GSSimWindLoop (GameSpice Weather's snow and wind bakes). Additive.
-const LEVEL := 132
+# 133: GSSimSurfPilot (a surf bot's whole pilot tick: forecast, veto and what they simulate), GSSimSpawnSight.draw_clear (a
+#      whole scatter pick over the sight rays), GSSimRosterGuns.behind (whose motor row a shot cannot go by),
+#      GSSimWorld.write_back (what a turn moved, into the script arsenals), GSSimBodyTurns.hold and still (whether
+#      any target moved since it was looked at), GSSimRosterReads.bodies_sided (map bodies with their sides);
+#      GSSimRosterReads.hulls gives a crouched player's height. Additive.
+const LEVEL := 133
 const OLDEST := 1

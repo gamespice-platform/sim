@@ -5,6 +5,7 @@
 //! sent. The nodes are read live, so a script that turns a body is heard.
 
 use godot::classes::Node3D;
+use godot::obj::InstanceId;
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 
@@ -13,6 +14,8 @@ const SET_ROW: usize = 20;
 const TURN_AT: usize = 7;
 /// The engine's `CMP_EPSILON`.
 const EPSILON: f32 = 0.00001;
+/// Numbers in one row of `hold`.
+const HELD_ROW: usize = 5;
 
 struct Body {
     set_node: Gd<Node3D>,
@@ -22,6 +25,60 @@ struct Body {
     sent: Basis,
     /// The last turn found standing.
     stood: Option<Basis>,
+}
+
+fn field<T: FromGodot>(obj: &Gd<Object>, name: &StringName) -> Option<T> {
+    obj.get(name).try_to::<T>().ok()
+}
+
+/// What a caller last saw of the target in one rig row.
+struct Held {
+    health: Gd<Object>,
+    alive: bool,
+    revision: i64,
+    owner: Option<InstanceId>,
+    guard: i64,
+    /// It may be alive with its set off.
+    guest: bool,
+}
+
+struct Names {
+    alive: StringName,
+    enabled: StringName,
+    revision: StringName,
+    guard_revision: StringName,
+}
+
+impl Default for Names {
+    fn default() -> Self {
+        Self {
+            alive: StringName::from("alive"),
+            enabled: StringName::from("enabled"),
+            revision: StringName::from("revision"),
+            guard_revision: StringName::from("guard_revision"),
+        }
+    }
+}
+
+impl Held {
+    /// Whether nothing moved since it was held; `None` when something did or cannot be read.
+    fn still(&self, set_node: &Gd<Node3D>, names: &Names, fired: bool) -> Option<()> {
+        if !self.health.is_instance_valid() || !set_node.is_instance_valid() {
+            return None;
+        }
+        let set_node = set_node.clone().upcast::<Object>();
+        let same = field::<i64>(&set_node, &names.revision)? == self.revision
+            && self.owner?.lookup_validity();
+        let alive: bool = field(&self.health, &names.alive)?;
+        let holds = if fired {
+            let enabled: bool = field(&set_node, &names.enabled)?;
+            (enabled == alive || (self.guest && !enabled))
+                && field::<i64>(&self.health, &names.guard_revision)? == self.guard
+        } else {
+            alive == self.alive
+        };
+        (same && holds).then_some(())
+    }
 }
 
 fn near(a: f32, b: f32) -> bool {
@@ -76,6 +133,8 @@ impl Body {
 #[class(base = RefCounted, init)]
 pub struct GSSimBodyTurns {
     bodies: Vec<Option<Body>>,
+    held: Vec<Option<Held>>,
+    names: Names,
 }
 
 #[godot_api]
@@ -87,6 +146,7 @@ impl GSSimBodyTurns {
     fn set_bodies(&mut self, set_nodes: VarArray, upright: PackedByteArray) -> bool {
         crate::calls::hit("GSSimBodyTurns.set_bodies");
         self.bodies.clear();
+        self.held.clear();
         if set_nodes.len() != upright.len() {
             return false;
         }
@@ -146,5 +206,55 @@ impl GSSimBodyTurns {
             any = true;
         }
         if any { sets } else { PackedFloat64Array::new() }
+    }
+
+    /// Keeps what the caller last saw of every target, in the rows of `set_bodies`: its health, null
+    /// for a row that is not asked, and five numbers `[alive, set revision, owner's instance id, guard
+    /// revision, guest]`. False, with nothing kept, when the rows do not match the bodies.
+    #[func]
+    fn hold(&mut self, healths: VarArray, numbers: PackedInt64Array) -> bool {
+        crate::calls::hit("GSSimBodyTurns.hold");
+        self.held.clear();
+        if healths.len() != self.bodies.len() || numbers.len() != healths.len() * HELD_ROW {
+            return false;
+        }
+        let rows = healths
+            .iter_shared()
+            .zip(numbers.as_slice().as_chunks::<HELD_ROW>().0);
+        self.held.extend(rows.map(|(v, n)| {
+            let health = v.try_to::<Option<Gd<Object>>>().ok().flatten()?;
+            Some(Held {
+                health,
+                alive: n[0] != 0,
+                revision: n[1],
+                owner: InstanceId::try_from_i64(n[2]),
+                guard: n[3],
+                guest: n[4] != 0,
+            })
+        }));
+        let whole = self
+            .held
+            .iter()
+            .zip(&self.bodies)
+            .all(|(held, body)| held.is_none() || body.is_some());
+        if !whole {
+            self.held.clear();
+        }
+        whole
+    }
+
+    /// Whether every target held is as it was: the same boxes under the same owner, and alive or dead
+    /// as before. With [param fired], asked before a shot is traced: zones on for the living and off
+    /// for the dead, and no health rule moved. False when nothing is held.
+    #[func]
+    fn still(&self, fired: bool) -> bool {
+        crate::calls::hit("GSSimBodyTurns.still");
+        self.held.len() == self.bodies.len()
+            && !self.held.is_empty()
+            && self.held.iter().zip(&self.bodies).all(|(held, body)| {
+                let Some(held) = held else { return true };
+                body.as_ref()
+                    .is_some_and(|b| held.still(&b.set_node, &self.names, fired).is_some())
+            })
     }
 }

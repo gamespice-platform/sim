@@ -12,6 +12,8 @@ const HULL: usize = 6;
 const PRESENT: i64 = 1;
 const ALIVE: i64 = 2;
 const NATIVE: i64 = 4;
+/// The key a map body's side has.
+const TEAM: &str = "team";
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -34,6 +36,7 @@ names! {
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
     // A player.
     controller, motor, tunables, state, position, health, alive, is_alive, revision, radius, stand_height, height,
+    crouch_height, crouch_fraction, team,
     // A weapon turn's outcome.
     shots, spawns, invulnerable, invulnerable_until_tick, protected_view, erase,
 }
@@ -166,6 +169,7 @@ impl GSSimRosterReads {
             if file(k, &mut player, &world, i as i64, native, plain) && native {
                 flags |= NATIVE;
             }
+            let height = crouched(k, &player).unwrap_or(height);
             *slot = [
                 f64::from(feet.x),
                 f64::from(feet.y),
@@ -309,6 +313,60 @@ impl GSSimRosterReads {
         PackedInt32Array::from(&living[..])
     }
 
+    /// [method bodies] with the sides: each living player's Dictionary in [param bodies] also gets the "team" that
+    /// [param sides] has for its [param records] entry (a scoreboard's, by the id as text; none is side 0), or loses that key
+    /// for 0. Returns those Dictionaries in that order; nil (one has none yet): the caller does all of it.
+    #[func]
+    fn bodies_sided(
+        &mut self,
+        ids: AnyArray,
+        players: AnyDictionary,
+        bodies: AnyDictionary,
+        records: AnyDictionary,
+        sides: AnyDictionary,
+    ) -> Variant {
+        crate::calls::hit("GSSimRosterReads.bodies_sided");
+        let mut living = VarArray::new();
+        let one_side = records.is_empty();
+        for id in ids.iter_shared() {
+            let Some(mut player) = players.get(&id).and_then(object) else {
+                continue;
+            };
+            let Some((feet, radius, height)) = stance(&self.k, &player) else {
+                continue;
+            };
+            if !self.lives(&mut player) {
+                continue;
+            }
+            let Some(mut body) = bodies
+                .get(&id)
+                .and_then(|b| b.try_to::<VarDictionary>().ok())
+            else {
+                return Variant::nil();
+            };
+            let k = &self.k;
+            body.set(&k.position, feet);
+            body.set(&k.height, height);
+            body.set(&k.radius, radius);
+            let side = if one_side {
+                0
+            } else {
+                records
+                    .get(&id.stringify())
+                    .and_then(object)
+                    .and_then(|r| field::<i64>(&r, &k.team))
+                    .unwrap_or(0)
+            };
+            let known = sides.get(side).and_then(|s| s.try_to::<i64>().ok());
+            match known.unwrap_or(0) {
+                0 => drop(body.remove(TEAM)),
+                source => body.set(TEAM, source),
+            }
+            living.push(&body.to_variant());
+        }
+        living.to_variant()
+    }
+
     /// The living players of [param ids] no further than [param reach] from [param at], in that order.
     #[func]
     fn living_near(
@@ -384,6 +442,19 @@ fn gate(k: &Names, player: &Gd<Object>, tick: i64) -> Option<f64> {
     let clear = field::<bool>(player, &k._head_reach)?
         && field::<i64>(player, &k._volumes_clear_tick)? == tick;
     Some(if clear { 1.0 } else { 0.0 })
+}
+
+/// How tall a player that crouches at all is; `None` for one who stands.
+fn crouched(k: &Names, player: &Gd<Object>) -> Option<f64> {
+    let controller = child(player, &k.controller)?;
+    let part: f64 = field(&child(&controller, &k.state)?, &k.crouch_fraction)?;
+    if part <= 0.0 {
+        return None;
+    }
+    let tunables = child(&controller, &k.tunables)?;
+    let stand: f64 = field(&tunables, &k.stand_height)?;
+    let low: f64 = field(&tunables, &k.crouch_height)?;
+    Some(stand + (low - stand) * part)
 }
 
 fn place(k: &Names, player: &Gd<Object>) -> Option<Vector3> {

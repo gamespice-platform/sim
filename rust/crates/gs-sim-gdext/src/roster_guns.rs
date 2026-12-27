@@ -15,6 +15,11 @@ const FIRED: i32 = 4;
 /// Flags of [method GSSimRosterGuns.throwers]: the throwable is up, and its last throw's trigger is still down.
 const IN_HAND: i32 = 1;
 const LATCHED: i32 = 2;
+/// Flags of [method GSSimRosterGuns.behind]: a living player's state was written by a script, a living player has no motor
+/// row, and the player is dead.
+const WRITTEN: i32 = 1;
+const NO_ROW: i32 = 2;
+const DEAD: i32 = 4;
 /// Floats per row of `GSSimWorld.sights`.
 const SIGHT: usize = 4;
 
@@ -39,6 +44,8 @@ names! {
     invulnerable_until_tick,
     // Its arsenal.
     _current, current_slot,
+    // Its motor.
+    motor, alive, batch_slot, batch_slot_state,
 }
 
 /// A player's objects, kept while they stay the same.
@@ -191,6 +198,25 @@ impl GSSimRosterGuns {
         PackedInt32Array::from(&out[..])
     }
 
+    /// The players [param ids] names in [param players] a shot's world does not see by their motor row, as pairs of index
+    /// and flags (1 alive with a state a script wrote, 2 alive without a row, 4 dead). A player it cannot read says 7.
+    #[func]
+    fn behind(&self, ids: AnyArray, players: AnyDictionary) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterGuns.behind");
+        let mut out = Vec::new();
+        for i in 0..ids.len() {
+            let flags = players
+                .get(&ids.at(i))
+                .and_then(|p| p.try_to::<Gd<Object>>().ok())
+                .and_then(|p| self.row_flags(&p))
+                .unwrap_or(WRITTEN | NO_ROW | DEAD);
+            if flags != 0 {
+                out.extend([i as i32, flags]);
+            }
+        }
+        PackedInt32Array::from(&out[..])
+    }
+
     /// The first player's settle slack, whether a sprint blocks fire, and whether a sprint's shot follows the barrel.
     #[func]
     fn rules(&self) -> Vector3 {
@@ -273,6 +299,28 @@ impl GSSimRosterGuns {
 }
 
 impl GSSimRosterGuns {
+    /// [method behind] of one player.
+    fn row_flags(&self, player: &Gd<Object>) -> Option<i32> {
+        let k = &self.k;
+        let health: Gd<Object> = field(player, &k.health)?;
+        if !field::<bool>(&health, &k.alive)? {
+            return Some(DEAD);
+        }
+        let ctl: Gd<Object> = field(player, &k.controller)?;
+        let state: Gd<Object> = field(&ctl, &k.state)?;
+        let motor: Gd<Object> = field(&ctl, &k.motor)?;
+        let seated = field::<i64>(&motor, &k.batch_slot)? >= 0
+            && is(&motor.get(&k.batch_slot_state), state.instance_id());
+        if !seated {
+            return Some(NO_ROW);
+        }
+        Some(if field::<bool>(&state, &k.batch_dirty)? {
+            WRITTEN
+        } else {
+            0
+        })
+    }
+
     /// Adds `player`'s row to `out` when it holds a throwable or has the latch on.
     fn note_thrower(
         &mut self,
