@@ -183,7 +183,7 @@ mod finger_ease;
 mod fired_queue;
 #[cfg(all(feature = "spawn", feature = "objective"))]
 mod flag_flight;
-#[cfg(feature = "present")]
+#[cfg(feature = "remote_render")]
 mod flag_view;
 #[cfg(feature = "weapon")]
 mod flare;
