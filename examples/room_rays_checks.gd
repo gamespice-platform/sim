@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## GSSimRoomRays before one wall: distances, misses, the wrapping cursor and an excluded body.
-## Its parity with the script it replaces is checked where the script lives (gs-audio's steps_native_parity).
+## GameSpice Audio's room rays run here only: there is no script to compare with.
 
 const FAR := 40.0
 

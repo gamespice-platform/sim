@@ -179,6 +179,40 @@ impl Player {
         }
     }
 
+    /// A pool player whose kind is not at hand.
+    fn any(node: Gd<Node>) -> Option<Self> {
+        node.try_cast()
+            .map(Self::Flat)
+            .or_else(|node| node.try_cast().map(Self::Three))
+            .or_else(|node| node.try_cast().map(Self::Two))
+            .ok()
+    }
+
+    fn is_playing(&self) -> bool {
+        match self {
+            Self::Flat(p) => p.is_playing(),
+            Self::Two(p) => p.is_playing(),
+            Self::Three(p) => p.is_playing(),
+        }
+    }
+
+    fn shape(&mut self, volume_db: f32, pitch: f32) {
+        match self {
+            Self::Flat(p) => {
+                p.set_volume_db(volume_db);
+                p.set_pitch_scale(pitch);
+            }
+            Self::Two(p) => {
+                p.set_volume_db(volume_db);
+                p.set_pitch_scale(pitch);
+            }
+            Self::Three(p) => {
+                p.set_volume_db(volume_db);
+                p.set_pitch_scale(pitch);
+            }
+        }
+    }
+
     fn node(&self) -> Gd<Node> {
         match self {
             Self::Flat(p) => p.clone().upcast(),
@@ -370,6 +404,42 @@ impl GSSimAudioDesk {
                 pitch,
             },
         )
+    }
+
+    /// `GSAudioManager.shape` through the stock sink, for the other natives: whether there was a voice to shape.
+    pub(crate) fn shape(&self, handle: i64, scale: f64, pitch: f64) -> bool {
+        let n = &self.names;
+        let Some(b) = self.bound.borrow().clone() else {
+            return false;
+        };
+        let key = handle.to_variant();
+        if !b.manager.is_instance_valid() || !b.playing.contains_key(&key) {
+            return false;
+        }
+        let entry: Option<VarDictionary> = b.busy.get(&key).and_then(|v| v.try_to().ok());
+        let player = entry
+            .as_ref()
+            .and_then(|e| e.get(&n.key_player))
+            .and_then(|p| p.try_to::<Gd<Node>>().ok())
+            .and_then(Player::any);
+        let (Some(entry), Some(mut player)) = (entry, player.filter(Player::is_playing)) else {
+            // Ended since the last reap, which does not run while the tree is paused.
+            b.manager.clone().call("_release", &[key]);
+            return false;
+        };
+        let base: VarDictionary = b
+            .voice_base
+            .get(&key)
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or_default();
+        let real = |d: &VarDictionary, key: &Variant, or: f64| {
+            d.get(key).and_then(|v| v.try_to().ok()).unwrap_or(or)
+        };
+        let volume_db = desk::start_gain_db(real(&base, &n.key_gain_db, 0.0), scale)
+            + real(&entry, &n.key_trim_db, 0.0);
+        let pitch = desk::start_pitch(real(&base, &n.key_pitch, 1.0), pitch);
+        player.shape(volume_db as f32, pitch as f32);
+        true
     }
 
     fn begin(&self, id: &StringName, ask: &Ask) -> i64 {

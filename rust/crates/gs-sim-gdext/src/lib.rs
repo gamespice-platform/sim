@@ -4,6 +4,8 @@ use godot::prelude::*;
 
 #[cfg(feature = "figure")]
 mod air_pose;
+#[cfg(feature = "audio")]
+mod ambience;
 #[cfg(feature = "arms")]
 mod any_dict;
 #[cfg(feature = "arms")]
@@ -470,6 +472,8 @@ mod frame_tree;
 #[cfg(feature = "motor")]
 mod map_places;
 mod map_pulses;
+#[cfg(feature = "volumes")]
+mod map_volumes;
 #[cfg(feature = "movers")]
 mod movers;
 mod moves;
