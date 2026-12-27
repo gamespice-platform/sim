@@ -428,6 +428,8 @@ mod parachute;
 mod playlot;
 #[cfg(feature = "playlot")]
 mod playlot_port;
+#[cfg(feature = "airdrift")]
+mod airdrift_port;
 #[cfg(feature = "prey")]
 mod prey;
 #[cfg(feature = "radar")]

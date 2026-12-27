@@ -94,7 +94,7 @@ gs-sim-pool = { path = "../gs-sim-pool" }
 godot = { version = "0.5.5", features = ["experimental-threads"] }
 
 [features]
-default = ["weather", "creature", "covering", "surf_cache", "procgen", "bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navroute", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_ai_sched", "npc_director", "npc_steer", "prey", "volumes", "course", "traps", "deathrun", "hunger", "survivors", "motor2d", "disasters", "playlot", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks", "net_history", "hull_view", "demo_take", "radar", "runs"]
+default = ["weather", "creature", "covering", "surf_cache", "procgen", "bots", "brain", "snapshot", "interp", "snapshot_batch", "motor", "arms", "audio", "ragdoll", "killview", "crowd", "weapon", "senses", "zombie", "doors", "grid2d", "witches", "doubt", "hazards", "road", "pvs", "route", "seek", "crc", "interest", "trace", "players", "present", "remote_render", "pose", "clips", "timer", "figure", "navjoin", "navpoly", "navroute", "navbuild", "net_core", "net_bits", "net_pack", "net_pull_batch", "weapon_net", "threat", "spawn", "contacts", "npc_ai_senses", "npc_ai_avoid", "npc_ai_tree", "npc_ai_sched", "npc_director", "npc_steer", "prey", "volumes", "course", "traps", "deathrun", "hunger", "survivors", "motor2d", "disasters", "playlot", "airdrift", "buses", "vehicle", "movers", "unlag", "events", "coast", "world_hold", "panes", "rank", "predict", "world", "objective", "match_state", "zones", "decks", "net_history", "hull_view", "demo_take", "radar", "runs"]
 bots = ["dep:gs-sim-bots"]
 coast = ["bots", "weapon"]
 brain = ["dep:gs-sim-brain", "bots"]
@@ -155,6 +155,7 @@ hunger = ["dep:gs-sim-hunger", "grid2d"]
 motor2d = ["dep:gs-sim-motor2d", "dep:gs-sim-hunger"]
 disasters = ["dep:gs-sim-disasters", "dep:gs-sim-math"]
 playlot = ["dep:gs-sim-playlot"]
+airdrift = []
 buses = ["dep:gs-sim-buses"]
 vehicle = ["dep:gs-sim-vehicle", "dep:gs-sim-math"]
 decks = ["dep:gs-sim-decks", "dep:gs-sim-math"]
