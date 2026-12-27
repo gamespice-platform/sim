@@ -294,6 +294,8 @@ mod killview_batch;
     feature = "weapon"
 ))]
 mod killview_roster;
+#[cfg(all(feature = "weapon", feature = "present"))]
+mod knives;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod living;
 #[cfg(feature = "pvs")]

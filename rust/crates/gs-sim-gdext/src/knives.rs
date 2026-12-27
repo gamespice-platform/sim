@@ -1,0 +1,749 @@
+//! `GSSimKnives`: the whole tick, mirror flight and frame of gs-weapon's `GSWeaponKnives` in one call each.
+//! The layer keeps its `Knife` objects and rules; this reads and writes them by name. Only events go back to the script
+//! (`_kill`, `_tell`, `_finish`, `_give_back`, `_end_bare_hands`, `_make_holder`, `_mark_wound`), plus the game's hooks: its
+//! players, `near_ids` and the combat manager's trace.
+
+use crate::ribbons::v;
+use crate::roster_tick::{field, put};
+use crate::thrown::{g, placed};
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::Node3D;
+use godot::prelude::*;
+use gs_sim_math::{Vec3, Xform, minf};
+use gs_sim_present::thrown::{knife_holder, knife_tumble};
+use gs_sim_weapon::knives::{self, Path};
+use std::rc::Rc;
+
+/// `GSWeaponKnives.Phase`.
+const FLY: i64 = 0;
+const STUCK: i64 = 2;
+const GONE: i64 = 3;
+/// Seconds a flight, and a knife lying about, last before it goes back to its owner.
+const FLIGHT_SECONDS: f64 = 10.0;
+const LIFETIME_SECONDS: f64 = 90.0;
+/// How far the tip goes in, how far off a ragdoll part may be, and how long one is looked for.
+const EMBED: f32 = 0.07;
+const PART_REACH: f64 = 1.2;
+const SEEK_SECONDS: f64 = 0.6;
+/// Radians a second it tumbles.
+const SPIN: f64 = 22.0;
+
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        struct Names { $($n: StringName),* }
+        impl Names {
+            fn new() -> Self {
+                Self { $($n: StringName::from(stringify!($n))),* }
+            }
+        }
+    };
+}
+
+names! {
+    // The layer.
+    _knives, _empty_for, _model_box, rules, weapon_id, is_authority, tick_rate, glide_sync_ticks, combat, player_for,
+    player_ids, near_ids, ragdolls, _kill, _tell, _finish, _give_back, _end_bare_hands, _make_holder, _mark_wound,
+    // A knife.
+    owner, phase, victim, at, velocity, facing, age, bounces, holder, part, part_local, seek, spun, bled, settled,
+    drawn_phase, drawn_at, drawn_facing, speed, boomerang, glide, turn, origin, path_dir, path_side, path_out,
+    path_radius, path_angle, path_flown, path_len, leg, homing, riding, offset,
+    // A player.
+    is_alive, arsenal, carries, controller, state, position, muzzle_position,
+    // Combat and the ragdolls.
+    trace, exclude, ray, ok, hitbox_sets, hitboxes_of, point, normal, blocked, live, part_nodes,
+}
+
+type Obj = Gd<Object>;
+
+fn vec(o: &Obj, name: &StringName) -> Vec3 {
+    v(field(o, name).unwrap_or(Vector3::ZERO))
+}
+
+fn float(o: &Obj, name: &StringName) -> f64 {
+    field(o, name).unwrap_or(0.0)
+}
+
+fn int(o: &Obj, name: &StringName) -> i64 {
+    field(o, name).unwrap_or(0)
+}
+
+fn on(o: &Obj, name: &StringName) -> bool {
+    field(o, name).unwrap_or(false)
+}
+
+fn put_vec(o: &mut Obj, name: &StringName, value: Vec3) {
+    put(o, name, g(value));
+}
+
+/// Player ids as a game answers them: packed, or an array of ints.
+fn id_list(answer: &Variant) -> Vec<i64> {
+    if let Ok(packed) = answer.try_to::<PackedInt64Array>() {
+        return packed.to_vec();
+    }
+    if let Ok(packed) = answer.try_to::<PackedInt32Array>() {
+        return packed.as_slice().iter().map(|&id| i64::from(id)).collect();
+    }
+    let Ok(list) = answer.try_to::<AnyArray>() else {
+        return Vec::new();
+    };
+    list.iter_shared()
+        .filter_map(|id| id.try_to_relaxed::<i64>().ok())
+        .collect()
+}
+
+/// The knives of [param layer] as they are now: a script may add or erase some while they are walked.
+fn knives_of(layer: &Obj, k: &Names) -> Vec<Obj> {
+    let Some(all) = field::<AnyDictionary>(layer, &k._knives) else {
+        return Vec::new();
+    };
+    all.values_array()
+        .iter_shared()
+        .filter_map(|knife| knife.try_to().ok())
+        .collect()
+}
+
+fn path_of(knife: &Obj, k: &Names) -> Path {
+    Path {
+        origin: vec(knife, &k.origin),
+        dir: vec(knife, &k.path_dir),
+        side: vec(knife, &k.path_side),
+        out: float(knife, &k.path_out),
+        radius: float(knife, &k.path_radius),
+        angle: float(knife, &k.path_angle),
+    }
+}
+
+/// One contact of a sweep.
+struct Contact {
+    hit: Obj,
+    point: Vec3,
+    normal: Vec3,
+    blocked: bool,
+}
+
+/// One pass over the layer: what it reads once, and the names.
+struct Pass<'a> {
+    k: &'a Names,
+    layer: Obj,
+    combat: Option<Obj>,
+    player_for: Callable,
+    rules: VarDictionary,
+    weapon_id: Variant,
+    delta: f64,
+    authority: bool,
+    /// Everybody's feet, or those `near_ids` named, gathered when a knife first asks.
+    everybody: Option<Vec<(i64, Obj, Vec3)>>,
+    near: Option<Vec<(i64, Obj, Vec3)>>,
+}
+
+impl<'a> Pass<'a> {
+    fn new(layer: Obj, delta: f64, k: &'a Names) -> Self {
+        Self {
+            k,
+            combat: field(&layer, &k.combat),
+            player_for: field(&layer, &k.player_for).unwrap_or_else(Callable::invalid),
+            rules: crate::any_dict::element(&layer.get(&k.rules)),
+            weapon_id: layer.get(&k.weapon_id),
+            delta,
+            authority: on(&layer, &k.is_authority),
+            everybody: None,
+            near: None,
+            layer,
+        }
+    }
+
+    fn rule(&self, name: &str, unset: f64) -> f64 {
+        self.rules
+            .get(name)
+            .and_then(|value| value.try_to_relaxed().ok())
+            .unwrap_or(unset)
+    }
+
+    fn tell(&mut self, knife: &Obj) {
+        self.layer.call(&self.k._tell, &[knife.to_variant()]);
+    }
+
+    fn finish(&mut self, knife: &Obj, to: i64, returning: bool) {
+        let args = [knife.to_variant(), to.to_variant(), returning.to_variant()];
+        self.layer.call(&self.k._finish, &args);
+    }
+
+    /// Player [param id] when there is one and they live.
+    fn living(&self, id: i64) -> Option<Obj> {
+        if !self.player_for.is_valid() {
+            return None;
+        }
+        let mut player: Obj = self.player_for.call(&[id.to_variant()]).try_to().ok()?;
+        self.lives(&mut player).then_some(player)
+    }
+
+    fn lives(&self, player: &mut Obj) -> bool {
+        player.call(&self.k.is_alive, &[]).booleanize()
+    }
+
+    /// Whether [param player] has an arsenal without this knife in it.
+    fn wants(&self, player: &Obj) -> bool {
+        field::<Obj>(player, &self.k.arsenal).is_some_and(|mut arsenal| {
+            let carried = arsenal.call(&self.k.carries, std::slice::from_ref(&self.weapon_id));
+            !carried.booleanize()
+        })
+    }
+
+    fn feet(&self, player: &Obj) -> Option<Vec3> {
+        let controller: Obj = field(player, &self.k.controller)?;
+        let state: Obj = field(&controller, &self.k.state)?;
+        field(&state, &self.k.position).map(v)
+    }
+
+    /// The hand of knife [param knife]'s thrower, while they live and could take it back.
+    fn hand(&self, knife: &Obj) -> Option<Vec3> {
+        let mut thrower = self.living(int(knife, &self.k.owner))?;
+        if !self.wants(&thrower) {
+            return None;
+        }
+        let at = thrower.call(&self.k.muzzle_position, &[]);
+        at.try_to::<Vector3>().ok().map(v)
+    }
+
+    /// What the blade meets on [param step]: bodies too until its first bounce, on the server. The game's own trace casts it.
+    fn sweep(&self, knife: &Obj, step: Vec3) -> Option<Contact> {
+        let k = self.k;
+        let mut combat = self.combat.clone()?;
+        let mut trace: Obj = field(&combat, &k.trace)?;
+        let length = step.length();
+        if length <= 0.0 {
+            return None;
+        }
+        let mut args = vec![
+            knife.get(&k.at),
+            g(step.normalized()).to_variant(),
+            f64::from(length).to_variant(),
+        ];
+        if self.authority && int(knife, &k.bounces) == 0 {
+            args.push(combat.call(&k.hitbox_sets, &[]));
+        }
+        let mut excluded = VarArray::new();
+        let own = combat.call(&k.hitboxes_of, &[knife.get(&k.owner)]);
+        if !own.is_nil() {
+            excluded.push(&own);
+        }
+        trace.set(&k.exclude, &excluded.to_variant());
+        let hit = trace.call(&k.ray, &args).try_to::<Obj>();
+        excluded.clear();
+        let mut hit = hit.ok()?;
+        if !hit.call(&k.ok, &[]).booleanize() {
+            return None;
+        }
+        Some(Contact {
+            point: vec(&hit, &k.point),
+            normal: vec(&hit, &k.normal),
+            blocked: on(&hit, &k.blocked),
+            hit,
+        })
+    }
+
+    fn bounce(&self, knife: &mut Obj, contact: &Contact) {
+        let k = self.k;
+        let after = knives::bounce(
+            vec(knife, &k.velocity),
+            vec(knife, &k.facing),
+            int(knife, &k.bounces),
+            contact.point,
+            contact.normal,
+        );
+        put_vec(knife, &k.at, after.at);
+        put_vec(knife, &k.velocity, after.velocity);
+        put(knife, &k.bounces, after.bounces);
+        if after.rests {
+            put_vec(knife, &k.facing, after.facing);
+            put(knife, &k.phase, 1_i64);
+        }
+    }
+
+    /// A Boomerang that will not be caught falls from where it is.
+    fn drop_out(&mut self, knife: &mut Obj) {
+        let k = self.k;
+        put(knife, &k.glide, false);
+        put(knife, &k.homing, false);
+        put_vec(knife, &k.turn, Vec3::ZERO);
+        put_vec(knife, &k.velocity, Vec3::ZERO);
+        put(knife, &k.bounces, int(knife, &k.bounces).max(1));
+        self.tell(knife);
+    }
+
+    /// Bends a homing one toward the hand; false when it is over (caught, or nobody to catch it).
+    fn home(&mut self, knife: &mut Obj) -> bool {
+        let k = self.k;
+        let Some(hand) = self.hand(knife) else {
+            self.drop_out(knife);
+            return false;
+        };
+        let to = hand - vec(knife, &k.at);
+        let speed = float(knife, &k.speed);
+        if f64::from(to.length()) <= self.rule("pickup", 1.0) + speed * self.delta {
+            self.finish(knife, int(knife, &k.owner), true);
+            return false;
+        }
+        let bent = knives::home(vec(knife, &k.velocity), to, speed);
+        put_vec(knife, &k.velocity, bent);
+        true
+    }
+
+    /// Whether the thrower catches it as it passes their hand on the way back.
+    fn catches(&mut self, knife: &Obj) -> bool {
+        let reach = self.rule("boomerang_catch", 0.0);
+        if reach <= 0.0 {
+            return false;
+        }
+        let at = vec(knife, &self.k.at);
+        let near = self
+            .hand(knife)
+            .is_some_and(|hand| f64::from(hand.distance_to(at)) <= reach);
+        if near {
+            self.finish(knife, int(knife, &self.k.owner), true);
+        }
+        near
+    }
+
+    /// Moves the Boomerang along its path: the step to take, and whether that is its end.
+    fn along_path(&mut self, knife: &mut Obj) -> (Vec3, bool) {
+        let k = self.k;
+        let (path, speed) = (path_of(knife, k), float(knife, &k.speed));
+        let length = float(knife, &k.path_len);
+        let flown = minf(float(knife, &k.path_flown) + speed * self.delta, length);
+        let mut arrived = flown >= length;
+        let (place, heading) = path.point(flown);
+        put(knife, &k.path_flown, flown);
+        put_vec(knife, &k.velocity, heading.scale(speed));
+        let step = if arrived { path.origin } else { place } - vec(knife, &k.at);
+        let leg = path.leg(flown);
+        if leg != int(knife, &k.leg) {
+            put(knife, &k.leg, leg);
+            put_vec(knife, &k.turn, path.turn(leg, speed));
+            if leg == 2 && self.rule("boomerang_to_thrower", 0.0) != 0.0 {
+                put(knife, &k.homing, true);
+                put(knife, &k.path_len, 0.0);
+                arrived = false;
+            }
+            self.tell(knife);
+        }
+        (step, arrived)
+    }
+
+    /// The velocity after the tick's fall or turn, written back.
+    fn coast(&self, knife: &mut Obj, glides: bool) -> Vec3 {
+        let k = self.k;
+        let velocity = vec(knife, &k.velocity);
+        let velocity = if glides {
+            knives::glide(velocity, vec(knife, &k.turn), self.delta)
+        } else {
+            knives::fall(velocity, int(knife, &k.bounces), self.delta)
+        };
+        put_vec(knife, &k.velocity, velocity);
+        velocity
+    }
+
+    fn fly(&mut self, knife: &mut Obj) {
+        let k = self.k;
+        let glides = on(knife, &k.glide);
+        let homing = glides && on(knife, &k.homing);
+        let (step, arrived) = if glides && !homing && float(knife, &k.path_len) > 0.0 {
+            self.along_path(knife)
+        } else {
+            if homing && !self.home(knife) {
+                return;
+            }
+            (self.coast(knife, glides).scale(self.delta), false)
+        };
+        if let Some(contact) = self.sweep(knife, step) {
+            let args = [knife.to_variant(), contact.hit.to_variant()];
+            if !contact.blocked && self.layer.call(&k._kill, &args).booleanize() {
+                return;
+            }
+            put(knife, &k.glide, false);
+            put_vec(knife, &k.turn, Vec3::ZERO);
+            self.bounce(knife, &contact);
+            self.tell(knife);
+            return;
+        }
+        put_vec(knife, &k.at, vec(knife, &k.at) + step);
+        let velocity = vec(knife, &k.velocity);
+        if velocity.length() > 0.5 {
+            put_vec(knife, &k.facing, velocity.normalized());
+        }
+        let returning = on(knife, &k.boomerang) && glides && int(knife, &k.leg) == 2;
+        if returning && self.catches(knife) {
+            return;
+        }
+        if arrived {
+            put_vec(knife, &k.at, vec(knife, &k.origin));
+            self.drop_out(knife);
+        }
+    }
+
+    /// Keeps a knife in a living body with it; once they are dead it stays where it was.
+    fn ride(&mut self, knife: &mut Obj) {
+        let k = self.k;
+        let Some(victim) = self.living(int(knife, &k.victim)) else {
+            put(knife, &k.riding, false);
+            self.tell(knife);
+            return;
+        };
+        if let Some(feet) = self.feet(&victim) {
+            put_vec(knife, &k.at, feet + vec(knife, &k.offset));
+        }
+    }
+
+    /// The players of [param ids] with a body, and where it stands.
+    fn gather(&self, ids: &[i64]) -> Vec<(i64, Obj, Vec3)> {
+        ids.iter()
+            .filter_map(|&id| {
+                let player: Obj = self.player_for.call(&[id.to_variant()]).try_to().ok()?;
+                let feet = self.feet(&player)?;
+                Some((id, player, feet))
+            })
+            .collect()
+    }
+
+    /// The knives lying still handed to the game's `near_ids`, for who may be by one.
+    fn ask_near(&mut self, all: &[Obj], reach: f64) {
+        let k = self.k;
+        let near_ids: Callable = field(&self.layer, &k.near_ids).unwrap_or_else(Callable::invalid);
+        if reach <= 0.0 || !near_ids.is_valid() {
+            return;
+        }
+        let still: PackedVector3Array = all
+            .iter()
+            .filter(|knife| int(knife, &k.phase) != FLY && !on(knife, &k.riding))
+            .map(|knife| g(vec(knife, &k.at)))
+            .collect();
+        if still.is_empty() {
+            return;
+        }
+        let answer = near_ids.call(&[still.to_variant(), reach.to_variant()]);
+        if !answer.is_nil() {
+            self.near = Some(self.gather(&id_list(&answer)));
+        }
+    }
+
+    /// Whoever lives without a knife within reach of one lying still takes it.
+    fn offer(&mut self, knife: &Obj, was_still: bool, reach: f64) {
+        let k = self.k;
+        let player_ids: Callable =
+            field(&self.layer, &k.player_ids).unwrap_or_else(Callable::invalid);
+        if reach <= 0.0 || int(knife, &k.phase) == FLY || !player_ids.is_valid() {
+            return;
+        }
+        let from_near = was_still && self.near.is_some();
+        if !from_near && self.everybody.is_none() {
+            self.everybody = Some(self.gather(&id_list(&player_ids.call(&[]))));
+        }
+        let at = vec(knife, &k.at);
+        let rider = on(knife, &k.riding).then(|| int(knife, &k.victim));
+        let people = if from_near {
+            &self.near
+        } else {
+            &self.everybody
+        };
+        let by: Vec<(i64, Obj)> = people
+            .iter()
+            .flatten()
+            .filter(|(id, _, feet)| Some(*id) != rider && knives::in_reach(*feet, at, reach))
+            .map(|(id, player, _)| (*id, player.clone()))
+            .collect();
+        for (id, mut player) in by {
+            if !self.lives(&mut player) || !self.wants(&player) {
+                continue;
+            }
+            let args = [player.to_variant(), knife.to_variant()];
+            if self.layer.call(&k._give_back, &args).booleanize() {
+                self.finish(knife, id, false);
+                return;
+            }
+        }
+    }
+
+    /// Ends the bare-handed wait of every thrower whose Boomerang no longer glides back.
+    fn end_waits(&mut self) {
+        let k = self.k;
+        let Some(waits) = field::<AnyDictionary>(&self.layer, &k._empty_for) else {
+            return;
+        };
+        if waits.is_empty() {
+            return;
+        }
+        let knives = crate::any_dict::element(&self.layer.get(&k._knives));
+        for owner in waits.keys_array().iter_shared() {
+            let knife = waits.get(&owner).and_then(|id| knives.get(&id));
+            let flies = knife
+                .and_then(|w| w.try_to::<Obj>().ok())
+                .is_some_and(|w| int(&w, &k.phase) == FLY && on(&w, &k.glide));
+            if !flies {
+                self.layer.call(&k._end_bare_hands, &[owner]);
+            }
+        }
+    }
+
+    fn server(&mut self) {
+        let k = self.k;
+        let all = knives_of(&self.layer, k);
+        let reach = self.rule("pickup", 1.0);
+        let rate = int(&self.layer, &k.tick_rate) as f64;
+        let sync = int(&self.layer, &k.glide_sync_ticks);
+        self.ask_near(&all, reach);
+        for mut knife in all {
+            let age = int(&knife, &k.age) + 1;
+            put(&mut knife, &k.age, age);
+            let phase = int(&knife, &k.phase);
+            let still = phase != FLY && !on(&knife, &k.riding);
+            if phase == FLY {
+                self.fly(&mut knife);
+            }
+            let phase = int(&knife, &k.phase);
+            if phase == GONE {
+                continue;
+            }
+            if phase == FLY && sync > 0 && age % sync == 0 && on(&knife, &k.glide) {
+                self.tell(&knife);
+            }
+            if on(&knife, &k.riding) {
+                self.ride(&mut knife);
+            }
+            let lasts = if phase == FLY {
+                FLIGHT_SECONDS
+            } else {
+                LIFETIME_SECONDS
+            };
+            if age >= (lasts * rate) as i64 {
+                self.finish(&knife, int(&knife, &k.owner), true);
+                continue;
+            }
+            self.offer(&knife, still, reach);
+        }
+        self.end_waits();
+    }
+
+    /// A client's mirrors between the server's events, against the world only.
+    fn mirrors(&mut self) {
+        let k = self.k;
+        for mut knife in knives_of(&self.layer, k) {
+            if int(&knife, &k.phase) != FLY {
+                continue;
+            }
+            let age = int(&knife, &k.age) + 1;
+            put(&mut knife, &k.age, age);
+            let glides = on(&knife, &k.glide);
+            let step = self.coast(&mut knife, glides).scale(self.delta);
+            if let Some(contact) = self.sweep(&knife, step) {
+                put(&mut knife, &k.glide, false);
+                self.bounce(&mut knife, &contact);
+            } else {
+                let at = vec(&knife, &k.at) + step;
+                put_vec(&mut knife, &k.at, at);
+            }
+        }
+    }
+
+    /// Whether it was drawn at rest where it still is.
+    fn stays(&self, knife: &Obj) -> bool {
+        let k = self.k;
+        on(knife, &k.settled)
+            && knife.get(&k.phase) == knife.get(&k.drawn_phase)
+            && knife.get(&k.at) == knife.get(&k.drawn_at)
+            && knife.get(&k.facing) == knife.get(&k.drawn_facing)
+            && !on(knife, &k.riding)
+            && float(knife, &k.seek) <= 0.0
+    }
+
+    fn settle(&self, knife: &mut Obj) {
+        let k = self.k;
+        put(knife, &k.settled, true);
+        for (drawn, now) in [
+            (&k.drawn_phase, &k.phase),
+            (&k.drawn_at, &k.at),
+            (&k.drawn_facing, &k.facing),
+        ] {
+            let value = knife.get(now);
+            knife.set(drawn, &value);
+        }
+    }
+
+    fn draw(&mut self, knife: &mut Obj) -> Option<()> {
+        let k = self.k;
+        let mut holder = match field::<Gd<Node3D>>(knife, &k.holder) {
+            Some(holder) => holder,
+            None => {
+                let made = self.layer.call(&k._make_holder, &[]);
+                knife.set(&k.holder, &made);
+                made.try_to().ok()?
+            }
+        };
+        put(knife, &k.settled, false);
+        let mut model = holder.get_child(0)?.try_cast::<Node3D>().ok()?;
+        let size: Aabb = field(&self.layer, &k._model_box)?;
+        let phase = int(knife, &k.phase);
+        if phase == STUCK {
+            self.draw_stuck(knife, &mut holder, &mut model, size);
+            return Some(());
+        }
+        let (at, facing) = (vec(knife, &k.at), vec(knife, &k.facing));
+        let centre = v(size.center());
+        holder.set_global_transform(placed(&knife_holder(facing, at)));
+        if phase == FLY {
+            // End over end about its own centre.
+            let spun = float(knife, &k.spun) + SPIN * self.delta;
+            put(knife, &k.spun, spun);
+            model.set_transform(placed(&knife_tumble(spun, centre)));
+        } else {
+            // Flat on its side, a hair over the floor.
+            let quarter = std::f64::consts::FRAC_PI_2 as f32;
+            let mut lie = Xform::from_axis_angle(Vec3::new(0.0, 0.0, -1.0), quarter);
+            let up = (f64::from(size.size.x) * 0.5 + 0.005) as f32;
+            lie.origin = Vec3::new(0.0, up, 0.0) + lie.basis_xform(-centre);
+            model.set_transform(placed(&lie));
+            self.settle(knife);
+        }
+        Some(())
+    }
+
+    /// In the body: the tip past the hit point, with the living victim, then with the ragdoll part nearest it.
+    fn draw_stuck(
+        &mut self,
+        knife: &mut Obj,
+        holder: &mut Gd<Node3D>,
+        model: &mut Gd<Node3D>,
+        size: Aabb,
+    ) {
+        let k = self.k;
+        let centre = size.center();
+        let place = Vector3::new(-centre.x, -centre.y, -size.position.z - EMBED);
+        model.set_transform(Transform3D::new(Basis::IDENTITY, place));
+        if !on(knife, &k.bled) || holder.get_child_count() < 2 {
+            self.layer.call(&k._mark_wound, &[knife.to_variant()]);
+        }
+        let facing = vec(knife, &k.facing);
+        if on(knife, &k.riding) {
+            let rider = self.living(int(knife, &k.victim));
+            if let Some(feet) = rider.and_then(|rider| self.feet(&rider)) {
+                let at = feet + vec(knife, &k.offset);
+                holder.set_global_transform(placed(&knife_holder(facing, at)));
+                return;
+            }
+            put(knife, &k.riding, false);
+            put(knife, &k.seek, SEEK_SECONDS);
+        }
+        if !knife.get(&k.part).is_nil() {
+            let part: Option<Gd<Node3D>> = field(knife, &k.part);
+            if let Some(part) = part.filter(|part| part.is_inside_tree()) {
+                let local: Transform3D = field(knife, &k.part_local).unwrap_or_default();
+                holder.set_global_transform(part.get_global_transform() * local);
+                return;
+            }
+            knife.set(&k.part, &Variant::nil());
+        }
+        let at = vec(knife, &k.at);
+        let here = placed(&knife_holder(facing, at));
+        holder.set_global_transform(here);
+        let mut seek = float(knife, &k.seek);
+        if seek > 0.0 {
+            seek -= self.delta;
+            if let Some(part) = self.nearest_part(g(at)) {
+                let local = part.get_global_transform().affine_inverse() * here;
+                put(knife, &k.part, part);
+                put(knife, &k.part_local, local);
+                put(knife, &k.seek, 0.0);
+                return;
+            }
+            put(knife, &k.seek, seek);
+        }
+        if seek <= 0.0 {
+            self.settle(knife);
+        }
+    }
+
+    /// The part of the game's ragdolls nearest [param at], within [constant PART_REACH].
+    fn nearest_part(&self, at: Vector3) -> Option<Gd<Node3D>> {
+        let k = self.k;
+        let mut ragdolls: Obj = field(&self.layer, &k.ragdolls)?;
+        if !ragdolls.has_method(&k.live) {
+            return None;
+        }
+        let dolls: AnyArray = ragdolls.call(&k.live, &[]).try_to().ok()?;
+        let mut best = None;
+        let mut least = PART_REACH;
+        for doll in dolls.iter_shared() {
+            let Ok(mut doll) = doll.try_to::<Obj>() else {
+                continue;
+            };
+            if !doll.has_method(&k.part_nodes) {
+                continue;
+            }
+            let Ok(parts) = doll.call(&k.part_nodes, &[]).try_to::<AnyArray>() else {
+                continue;
+            };
+            for part in parts.iter_shared() {
+                let Ok(part) = part.try_to::<Gd<Node3D>>() else {
+                    continue;
+                };
+                let away = f64::from(v(part.get_global_position()).distance_to(v(at)));
+                if away < least {
+                    least = away;
+                    best = Some(part);
+                }
+            }
+        }
+        best
+    }
+}
+
+/// Nothing of it is borrowed while a script runs, so an event may come back in.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimKnives {
+    #[init(val = Rc::new(Names::new()))]
+    k: Rc<Names>,
+}
+
+#[godot_api]
+impl GSSimKnives {
+    #[constant]
+    const API: i64 = 1;
+
+    /// One server tick of [param layer], after the players moved: flight, contacts, bounces, the Boomerang's return, the
+    /// knives in bodies, expiry, pickups and the bare-handed waits.
+    #[func(gd_self)]
+    fn tick(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimKnives.tick");
+        let names = this.bind().k.clone();
+        Pass::new(layer, delta, &names).server();
+    }
+
+    /// One client tick: the mirrored knives in flight, against the world only.
+    #[func(gd_self)]
+    fn mirror_tick(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimKnives.mirror_tick");
+        let names = this.bind().k.clone();
+        Pass::new(layer, delta, &names).mirrors();
+    }
+
+    /// One frame: every knife placed that does not lie where it was drawn last.
+    #[func(gd_self)]
+    fn draw(this: Gd<Self>, layer: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimKnives.draw");
+        let names = this.bind().k.clone();
+        let mut pass = Pass::new(layer, delta, &names);
+        for mut knife in knives_of(&pass.layer, &names) {
+            if !pass.stays(&knife) {
+                pass.draw(&mut knife);
+            }
+        }
+    }
+
+    /// Where the Boomerang [param knife] is after [param metres] of its path, and the unit direction it points there.
+    #[func]
+    fn path_point(&self, knife: Gd<Object>, metres: f64) -> VarArray {
+        crate::calls::hit("GSSimKnives.path_point");
+        let (place, heading) = path_of(&knife, &self.k).point(metres);
+        varray![g(place), g(heading)]
+    }
+}

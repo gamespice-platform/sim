@@ -19,6 +19,7 @@ pub mod fire;
 pub mod flights;
 pub mod hands;
 pub mod homing;
+pub mod knives;
 pub mod lanes;
 pub mod loans;
 pub mod reach;

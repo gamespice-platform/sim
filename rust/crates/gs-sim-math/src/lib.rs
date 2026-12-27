@@ -12,6 +12,9 @@ pub struct Vec3 {
 }
 
 impl Vec3 {
+    /// `Vector3.ZERO`.
+    pub const ZERO: Self = Self::new(0.0, 0.0, 0.0);
+
     /// A vector from its components.
     pub const fn new(x: f32, y: f32, z: f32) -> Self {
         Self { x, y, z }
