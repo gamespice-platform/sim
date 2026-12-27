@@ -713,6 +713,8 @@ mod vehicle_game;
 #[cfg(feature = "vehicle")]
 mod vehicle_haul;
 #[cfg(feature = "vehicle")]
+mod vehicle_match;
+#[cfg(feature = "vehicle")]
 mod vehicle_people;
 mod view_hand;
 #[cfg(feature = "world_hold")]

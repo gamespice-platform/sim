@@ -184,3 +184,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 180 | `GSSimNameTags` (`name_tags`): every remote body's name and health tag, read, judged, faded and placed in one call a frame. Additive. |
 | 181 | `GSSimRosterReads.map_bodies`: the map world's bodies with their sides, from the roster in one call a tick; it keeps each player's Dictionary. Additive. |
 | 182 | `GSSimKillcamPoses.draw` puts the hands of a pose recorded with a hand off its gun back on it (`GSHumanoidFigure._solve_unheld`) instead of leaving the body to the script. Additive. |
+| 183 | `GSSimVehicleMatch` (setup, ride, crew, seat, shoot, water_surface, watch_sky, strays): a vehicle match's server tick in whole passes. `GSSimMapPlaces.ladder_touched`: whether a hull touches the ladder of a written tail. Additive. |
