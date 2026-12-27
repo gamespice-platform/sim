@@ -170,3 +170,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 166 | `GSSimRosterTick.PUSHES_DIRTY`: `begin_rows` and `walk_row` tick a player whose state a script write changed since his last tick (a client's own player, rounded to the wire's floats after every tick), instead of leaving him to the script. Additive. |
 | 167 | GSSimTrailerRoll (a trailer's drag, brakes and grip, as its child) and GSSimBridgeDecks (a route's plank bridges: loads, sag, failure and what to send), for Dangerous Delivery. Additive. |
 | 168 | GSSimNpcTurns (the NPCs whose turn it is to look this tick), for gs-npc. Additive. |
+| 169 | `GSSimFigureSteps.frame_ease`: an armed figure easing out of a clip cut (`GSHumanoidBlend`) stays on the whole native step, `crowd` included. Additive. |

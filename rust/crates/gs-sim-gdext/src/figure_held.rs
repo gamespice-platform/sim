@@ -66,7 +66,7 @@ impl Mood {
 }
 
 pub(crate) struct Held {
-    rig: Gd<GSSimFigureRig>,
+    pub(crate) rig: Gd<GSSimFigureRig>,
     flags: i64,
     lift: f64,
     pitch_up: f64,

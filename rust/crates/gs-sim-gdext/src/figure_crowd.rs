@@ -108,6 +108,12 @@ pub(crate) fn num(obj: &Gd<Object>, name: &StringName) -> Option<f64> {
     field::<f64>(obj, name)
 }
 
+/// Whether a figure's ease is over, or is the one its armed frame steps.
+fn eased(blend: &Gd<Object>, left: &StringName, known: Option<&Gd<Object>>) -> Option<bool> {
+    let same = known.is_some_and(|k| k.instance_id() == blend.instance_id());
+    Some(same || num(blend, left)? <= 0.0)
+}
+
 /// Whether a value is unset: an empty text, list or dictionary, or no object.
 fn empty(obj: &Gd<Object>, name: &StringName) -> bool {
     !obj.get(name).booleanize()
@@ -293,7 +299,7 @@ impl GSSimFigureSteps {
             && empty(&f, &n._action_full)
             && empty(&f, &n.action)
             && num(&f, &n._action_left)? == f64::INFINITY
-            && num(&part(&f, &n._ease)?, &n.left)? <= 0.0
+            && eased(&part(&f, &n._ease)?, &n.left, frame.ease.as_ref())?
             && on(&f, &n._clips_far)? == (far > frame.far)
             && on(&f, &n._holds)?
             && on(&f, &n._step_plans)?

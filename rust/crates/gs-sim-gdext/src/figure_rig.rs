@@ -108,7 +108,7 @@ struct Clip {
 #[class(base = RefCounted, init)]
 pub struct GSSimFigureRig {
     skeleton: Option<Gd<Skeleton3D>>,
-    pose: Option<Gd<GSSimFigurePose>>,
+    pub(crate) pose: Option<Gd<GSSimFigurePose>>,
     legs: Option<Gd<GSSimLegs>>,
     hand: Option<Gd<GSSimSupportHand>>,
     ease: Option<Gd<GSSimFingerEase>>,

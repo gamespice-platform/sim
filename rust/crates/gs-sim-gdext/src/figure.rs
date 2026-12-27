@@ -769,6 +769,34 @@ pub struct GSSimFigurePose {
     carry_body: Option<CarryBody>,
     carry_style: Option<CarryStyle>,
     carry_state: Option<Gd<GSSimCarryState>>,
+    /// The ease out of a clip cut the next [`GSSimFigurePose::upper`] writes over its aim.
+    pub(crate) pending: Option<Blend>,
+}
+
+/// One step of `GSHumanoidBlend`: the pose left behind, and how far the drawn one is from it.
+pub(crate) struct Blend {
+    pub(crate) rots: Vec<(i32, Quat)>,
+    pub(crate) spots: Vec<(i32, Vec3)>,
+    pub(crate) weight: f32,
+}
+
+impl Blend {
+    fn write(&self, s: &mut Skel) {
+        for &(bone, from) in &self.rots {
+            let now = s.rot(bone);
+            s.set_rot(bone, gs_sim_math::quat_slerp(from, now, self.weight));
+        }
+        for &(bone, from) in &self.spots {
+            let now = s.pose(bone).origin;
+            let lerp = |a, b| gs_sim_math::lerp_f32(a, b, self.weight);
+            let at = Vec3 {
+                x: lerp(from.x, now.x),
+                y: lerp(from.y, now.y),
+                z: lerp(from.z, now.z),
+            };
+            s.set_pos(bone, at);
+        }
+    }
 }
 
 impl GSSimFigurePose {
@@ -1060,6 +1088,7 @@ impl GSSimFigurePose {
         let frame = self.carry_frame(carry_frame.as_slice());
         self.parents_for(&skeleton);
         let to = xf(&to_figure);
+        let ease = self.pending.take();
         let mut s = Skel::new(
             &mut skeleton,
             &self.parents,
@@ -1068,6 +1097,9 @@ impl GSSimFigurePose {
         );
         if !plan.is_empty() {
             gs_sim_figure::aim(&mut s, plan.as_slice(), &to.rows, pitch, drop);
+        }
+        if let Some(ease) = ease {
+            ease.write(&mut s);
         }
         if let Some((l, (root, hips))) = legs.as_mut() {
             let up = Vec3 {
