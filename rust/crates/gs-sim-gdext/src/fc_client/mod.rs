@@ -15,3 +15,5 @@ pub(crate) mod held;
     feature = "present"
 ))]
 pub(crate) mod own_view;
+#[cfg(feature = "remote_render")]
+pub(crate) mod view;
