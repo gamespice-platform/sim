@@ -1,37 +1,228 @@
-//! `GSNpcAiScheduler`'s per-tick walk over every registered brain, and the nearest-player distance a
-//! brain is tiered by.
+//! `GSNpcAiScheduler`'s slots, grants and budget, and the nearest-player distance a brain is
+//! tiered by.
 //!
-//! Most brains are asleep or between their ticks, so the walk only names the ones script has work for.
+//! Most brains are asleep or between their ticks, so only the ones whose turn it is are named.
+
+use std::collections::{HashMap, VecDeque};
 
 use gs_sim_math::Vec3;
 
-/// The walk over the slots in order: calls `visit(index, retier)` for each one script must look at,
-/// and returns how many it skipped (`stats["skipped"]`).
-///
-/// `mix`, `interval` and `busy` are the slots' columns; a busy slot is owed a turn or holds a grant.
-/// A slot due a retier is always visited, since its interval may change there.
-pub fn sweep(
-    mix: &[i64],
-    interval: &[i32],
-    busy: &[u8],
-    tick: i64,
-    retier_every: i64,
-    mut visit: impl FnMut(usize, bool),
-) -> i64 {
-    let mut skipped = 0;
-    for (i, ((&mix, &interval), &busy)) in mix.iter().zip(interval).zip(busy).enumerate() {
-        let phase = tick.wrapping_add(mix);
-        if phase.checked_rem(retier_every) == Some(0) {
-            visit(i, true);
-        } else if busy == 0 {
-            if phase.checked_rem(i64::from(interval)) == Some(0) {
-                visit(i, false);
+/// One registered brain's place in the walk.
+#[derive(Clone, Copy)]
+struct Slot {
+    key: u64,
+    mix: i64,
+    tier: i32,
+    interval: i32,
+    last_time: f64,
+    started_us: i64,
+    owed: bool,
+    go: bool,
+}
+
+/// The slots, the turns owed to deferred brains and the frame's budget. Slots are removed by
+/// swapping with the last, as the script's own list is.
+#[derive(Default)]
+pub struct Gate {
+    slots: Vec<Slot>,
+    index: HashMap<u64, usize>,
+    queue: VecDeque<u64>,
+    serial: u64,
+    used_us: i64,
+    admitted: i64,
+    pub est_cost_us: f64,
+}
+
+impl Gate {
+    pub fn add(&mut self, mix: i64, now: f64) {
+        self.serial += 1;
+        self.index.insert(self.serial, self.slots.len());
+        self.slots.push(Slot {
+            key: self.serial,
+            mix,
+            tier: -1,
+            interval: 1,
+            last_time: now,
+            started_us: -1,
+            owed: false,
+            go: false,
+        });
+    }
+
+    pub fn remove(&mut self, i: usize) {
+        if i >= self.slots.len() {
+            return;
+        }
+        let gone = self.slots.swap_remove(i);
+        self.index.remove(&gone.key);
+        if let Some(moved) = self.slots.get(i) {
+            self.index.insert(moved.key, i);
+        }
+        if gone.owed {
+            self.queue.retain(|&k| k != gone.key);
+        }
+    }
+
+    /// Starts a frame: nothing spent, nobody admitted.
+    pub fn begin(&mut self) {
+        self.used_us = 0;
+        self.admitted = 0;
+    }
+
+    /// Forgets every owed turn: the scheduler was turned off.
+    pub fn forget_owed(&mut self) {
+        for slot in &mut self.slots {
+            slot.owed = false;
+        }
+        self.queue.clear();
+    }
+
+    /// The slots due a retier at `tick`.
+    pub fn due_retier(&self, tick: i64, every: i64) -> impl Iterator<Item = usize> + '_ {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter(move |(_, s)| tick.wrapping_add(s.mix).checked_rem(every) == Some(0))
+            .map(|(i, _)| i)
+    }
+
+    /// Tiers slot `i` by `bands` and returns the new tier.
+    pub fn retier(
+        &mut self,
+        i: usize,
+        bands: &Bands,
+        nearest: Option<f64>,
+        engaged: bool,
+        unseen: bool,
+    ) -> i32 {
+        let Some(slot) = self.slots.get_mut(i) else {
+            return bands.idle;
+        };
+        (slot.tier, slot.interval) = bands.retier(nearest, slot.tier, engaged, unseen);
+        slot.tier
+    }
+
+    /// The slots the script must ask whether they are alive: the owed ones in queue order, then
+    /// the ones whose tick it is. Returns the owed count and how many were skipped.
+    pub fn candidates(&self, tick: i64, out: &mut Vec<usize>) -> (usize, i64) {
+        out.extend(self.queue.iter().filter_map(|k| self.index.get(k).copied()));
+        let owed = out.len();
+        let mut skipped = 0;
+        for (i, slot) in self.slots.iter().enumerate() {
+            // A grant stays until the brain asks, so a host ticking slower starves nobody.
+            if slot.owed || slot.go {
+                continue;
+            }
+            if tick.wrapping_add(slot.mix).checked_rem(i64::from(slot.interval)) == Some(0) {
+                out.push(i);
             } else {
                 skipped += 1;
             }
         }
+        (owed, skipped)
     }
-    skipped
+
+    /// Grants up to the frame's allowance among [`Gate::candidates`], owed turns first so a
+    /// deferred brain cannot starve. Calls `granted(index)` and returns how many were deferred.
+    pub fn grant(
+        &mut self,
+        candidates: &[usize],
+        owed: usize,
+        alive: &[u8],
+        budget_us: f64,
+        mut granted: impl FnMut(usize),
+    ) -> i64 {
+        let mut allowance = ((budget_us / self.est_cost_us.max(1.0)) as i64).max(1);
+        let mut deferred = 0;
+        for (n, (&i, &alive)) in candidates.iter().zip(alive).enumerate() {
+            if i >= self.slots.len() {
+                continue;
+            }
+            if n < owed {
+                if allowance <= 0 {
+                    continue;
+                }
+                self.queue.pop_front();
+                self.slots[i].owed = false;
+            } else if self.slots[i].owed || self.slots[i].go {
+                continue;
+            }
+            if alive == 0 {
+                continue;
+            }
+            if allowance > 0 {
+                self.slots[i].go = true;
+                granted(i);
+                allowance -= 1;
+            } else {
+                self.defer(i);
+                deferred += 1;
+            }
+        }
+        deferred
+    }
+
+    fn defer(&mut self, i: usize) {
+        self.slots[i].owed = true;
+        self.queue.push_back(self.slots[i].key);
+    }
+
+    /// Grants slot `i` this tick unless it sleeps or already waits.
+    pub fn wake(&mut self, i: usize) -> bool {
+        match self.slots.get_mut(i) {
+            Some(s) if s.interval != 0 && !s.owed && !s.go => {
+                s.go = true;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Spends slot `i`'s grant. None when it had none or the frame is full (it is then owed one,
+    /// and the second value says so); otherwise the time since its last think.
+    pub fn admit(
+        &mut self,
+        i: usize,
+        now: f64,
+        active_from: f64,
+        max_catchup: f64,
+        budget_us: f64,
+        now_us: i64,
+    ) -> (Option<f64>, bool) {
+        let Some(slot) = self.slots.get_mut(i) else {
+            return (None, false);
+        };
+        if !slot.go {
+            return (None, false);
+        }
+        slot.go = false;
+        if self.used_us as f64 + self.est_cost_us > budget_us && self.admitted > 0 {
+            self.defer(i);
+            return (None, true);
+        }
+        let dt = (now - slot.last_time.max(active_from)).min(max_catchup);
+        slot.last_time = now;
+        slot.started_us = now_us;
+        self.admitted += 1;
+        (Some(dt), false)
+    }
+
+    /// Charges slot `i`'s think to the frame and returns the frame's total; None if it was not admitted.
+    pub fn finish(&mut self, i: usize, now_us: i64) -> Option<i64> {
+        let slot = self.slots.get_mut(i)?;
+        if slot.started_us < 0 {
+            return None;
+        }
+        let cost = now_us - slot.started_us;
+        slot.started_us = -1;
+        self.used_us += cost;
+        self.est_cost_us += (cost as f64 - self.est_cost_us) * 0.1;
+        Some(self.used_us)
+    }
+
+    pub fn owed(&self) -> usize {
+        self.queue.len()
+    }
 }
 
 /// The distance from `at` to the nearest of `players`, infinite with none: `minf` over `distance_to`.
@@ -111,29 +302,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn visits_what_the_script_loop_would_act_on() {
-        let mix = [0, 1, 2, 3, 4, 5];
-        let interval = [1, 2, 0, 3, 1, 4];
-        let busy = [0, 0, 0, 0, 1, 1];
-        for tick in 1..200 {
-            let mut seen = Vec::new();
-            let skipped = sweep(&mix, &interval, &busy, tick, 7, |i, r| seen.push((i, r)));
-            let mut want = Vec::new();
-            let mut want_skipped = 0;
-            for i in 0..mix.len() {
-                let phase = tick + mix[i];
-                if phase % 7 == 0 {
-                    want.push((i, true));
-                } else if busy[i] != 0 {
-                    continue;
-                } else if interval[i] == 0 || phase % i64::from(interval[i]) != 0 {
-                    want_skipped += 1;
-                } else {
-                    want.push((i, false));
-                }
-            }
-            assert_eq!((seen, skipped), (want, want_skipped));
+    fn owed_turns_go_first() {
+        let mut gate = Gate { est_cost_us: 100.0, ..Gate::default() };
+        for _ in 0..3 {
+            gate.add(0, 0.0);
         }
+        let mut order = Vec::new();
+        for tick in 1..=3 {
+            let mut due = Vec::new();
+            let (owed, _) = gate.candidates(tick, &mut due);
+            gate.grant(&due, owed, &[1; 3], 100.0, |i| order.push(i));
+            let at = order[order.len() - 1];
+            gate.begin();
+            assert!(gate.admit(at, tick as f64, 0.0, 1.0, 100.0, 0).0.is_some());
+        }
+        assert_eq!(order, [0, 1, 2]);
+    }
+
+    #[test]
+    fn removal_keeps_the_queue() {
+        let mut gate = Gate { est_cost_us: 100.0, ..Gate::default() };
+        for _ in 0..3 {
+            gate.add(0, 0.0);
+        }
+        gate.grant(&[0, 1, 2], 0, &[1; 3], 100.0, |_| {});
+        assert_eq!(gate.owed(), 2);
+        gate.remove(1);
+        let mut due = Vec::new();
+        let (owed, _) = gate.candidates(1, &mut due);
+        assert_eq!((owed, due[0]), (1, 1));
     }
 
     #[test]

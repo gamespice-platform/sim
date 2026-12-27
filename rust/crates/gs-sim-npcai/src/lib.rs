@@ -10,7 +10,7 @@
 //!
 //! [`tree::Tree`] walks a behaviour tree's selectors and sequences; its leaves stay in script.
 //!
-//! [`sched::sweep`] is `GSNpcAiScheduler.advance`'s walk over every brain.
+//! [`sched::Gate`] is `GSNpcAiScheduler`'s slots, grants and budget.
 //!
 //! [`ring::place`] is one waiter's place in `GSNpcAiBrain.surround`'s ring.
 //!
