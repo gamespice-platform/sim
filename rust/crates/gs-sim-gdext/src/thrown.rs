@@ -37,7 +37,8 @@ pub struct GSSimRoundView {
 #[godot_api]
 impl GSSimRoundView {
     /// Draws on [param node]. [param trail] is its CPUParticles3D or null, never born along less than [param least]
-    /// metres either way and starting [param back] metres behind the middle.
+    /// metres either way and starting [param back] metres behind the middle. A launcher's own `Missile` under [param node]
+    /// puts its motor at its own tail instead, sized to the round.
     #[func]
     fn bind(&mut self, node: Gd<Node3D>, trail: Option<Gd<Node3D>>, least: f64, back: f64) {
         crate::calls::hit("GSSimRoundView.bind");
@@ -45,6 +46,10 @@ impl GSSimRoundView {
         self.half = extents
             .and_then(|e| e.try_to::<Vector3>().ok())
             .map_or(0.0, |e| e.z);
+        let fitted = trail
+            .as_ref()
+            .and_then(|t| crate::motor_fit::fit(&node, t.clone(), least));
+        let back = fitted.unwrap_or(back);
         self.node = Some(node);
         self.trail = trail;
         self.light = None;

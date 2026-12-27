@@ -82,6 +82,18 @@ pub struct WeaponPose {
     pub action: Vec<Key>,
 }
 
+/// The most the drawn kick moves a gun held at the sight, degrees and metres: the camera's recoil moves the aim, so the
+/// sight picture only nudges and never leaves the screen (a scope's eyepiece sits centimetres from the eye).
+const ADS_KICK_PITCH: f64 = 1.2;
+const ADS_KICK_YAW: f64 = 0.6;
+const ADS_KICK_ROLL: f64 = 1.5;
+const ADS_KICK_BACK: f64 = 0.008;
+
+/// `value` at the hip; aimed, eased towards `most` without a hard stop.
+fn aimed_ease(value: f64, most: f64, aim: f64) -> f64 {
+    lerpf(value, value / (1.0 + value.abs() / most), aim)
+}
+
 impl WeaponPose {
     /// `AwWeaponPose.advance`.
     pub fn advance(&self, s: &mut State, p: &Posture, delta: f64, m: &Motion) {
@@ -412,11 +424,12 @@ impl WeaponPose {
         let carried = maxf(0.1, p.weight) * maxf(0.0, p.feel);
         let trail = -s.strafe * t.strafe_slide * carried * p.tilt;
         let trail_kept = lerpf(1.0, clampf(p.ads_strafe, 0.0, 1.0), p.aim) * gun_aim;
+        let shove = (s.kick + s.extra_back) * maxf(0.0, p.kick) * kf;
         Vec3::new(
             (s.sway_x * p.sway * steady_x + trail * trail_kept) as f32,
             (s.sway_y * p.sway * steady - s.landing * p.landing) as f32,
-            ((s.kick + s.extra_back) * maxf(0.0, p.kick) * kf
-                + s.charge * t.charge_pull * (1.0 - p.aim)) as f32,
+            (aimed_ease(shove, ADS_KICK_BACK, p.aim) + s.charge * t.charge_pull * (1.0 - p.aim))
+                as f32,
         )
     }
 
@@ -456,7 +469,12 @@ impl WeaponPose {
         let held = lerpf(1.0, clampf(p.ads_kick, 0.0, 1.0), p.aim) * maxf(0.0, p.kick) * kf;
         let mut degrees = s.kick_rot;
         bump(&mut degrees.x, s.extra_pitch);
-        euler_yxz(degrees.scale(deg_to_rad(held)))
+        let turn = degrees.scale(deg_to_rad(held));
+        euler_yxz(Vec3::new(
+            aimed_ease(f64::from(turn.x), deg_to_rad(ADS_KICK_PITCH), p.aim) as f32,
+            aimed_ease(f64::from(turn.y), deg_to_rad(ADS_KICK_YAW), p.aim) as f32,
+            aimed_ease(f64::from(turn.z), deg_to_rad(ADS_KICK_ROLL), p.aim) as f32,
+        ))
     }
 
     /// `AwWeaponPose.kick_carry`: what the kick alone adds, for the hands.
@@ -583,6 +601,19 @@ mod tests {
             pose.advance(&mut s, &p, delta, &Motion::default());
         }
         assert_eq!(before, s.row());
+    }
+
+    #[test]
+    fn an_aimed_kick_is_small_however_hard_the_shot() {
+        let (pose, (mut s, mut p)) = (pose(), rest());
+        s.kick = 0.5;
+        s.kick_rot = Vec3::new(20.0, 8.0, 8.0);
+        let hip = pose.kick_carry(&s, &p).origin.length();
+        p.aim = 1.0;
+        p.ads_kick = 0.8;
+        let moved = pose.offset(&s, &p, true).origin - pose.offset(&s, &p, false).origin;
+        assert!(f64::from(moved.z) <= ADS_KICK_BACK && moved.length() < 0.02);
+        assert!(hip > 0.3);
     }
 
     #[test]
