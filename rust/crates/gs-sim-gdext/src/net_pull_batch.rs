@@ -251,7 +251,7 @@ impl GSSimFpsNetPullBatch {
     /// Keeps a row for [param net] and returns its handle for the calls below. Write its weapon and wire before its
     /// first pull. The caller untracks it when the net goes, or when anything else writes the pull's fields on it.
     #[func]
-    fn track(&mut self, net: Gd<Object>) -> i64 {
+    pub(crate) fn track(&mut self, net: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimFpsNetPullBatch.track");
         let t = Some(Tracked {
             net,
@@ -274,7 +274,7 @@ impl GSSimFpsNetPullBatch {
 
     /// Drops [param handle]'s row; the handle may be given out again. Nothing for one not tracked.
     #[func]
-    fn untrack(&mut self, handle: i64) {
+    pub(crate) fn untrack(&mut self, handle: i64) {
         crate::calls::hit("GSSimFpsNetPullBatch.untrack");
         if let Ok(h) = usize::try_from(handle)
             && self.rows.get_mut(h).and_then(Option::take).is_some()
@@ -318,7 +318,7 @@ impl GSSimFpsNetPullBatch {
     /// [param handle]'s wire widths until the next write: `[max_speed, velocity_bits, yaw_bits, pitch_bits]`. False
     /// for a handle not tracked or a row of another length.
     #[func]
-    fn write_wire(&mut self, handle: i64, row: PackedFloat64Array) -> bool {
+    pub(crate) fn write_wire(&mut self, handle: i64, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimFpsNetPullBatch.write_wire");
         let w = row.as_slice();
         let Some(t) = self.tracked_mut(handle).filter(|_| w.len() == 4) else {

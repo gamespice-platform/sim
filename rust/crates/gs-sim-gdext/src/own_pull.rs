@@ -3,10 +3,9 @@
 //! `GSFpsNetSync.push_exact` behind it, and `_pull_rest`. A predicting client runs it for its own player after every
 //! simulated and replayed tick. The kernels are the ones the server's pull uses; an authority's own net is refused.
 
-use crate::batch::GSSimMotorBatch;
-use crate::net_pull_exact::{FLOATS, carry_hi, rounded};
+use crate::net_pull_exact::{ExactNames, FLOATS, carry_hi, go_on, rounded};
 use crate::net_rest::GSSimNetRest;
-use crate::roster_tick::{field, is, put, vec3};
+use crate::roster_tick::{field, put, vec3};
 use crate::weapon_net::GSSimFpsWeaponNet;
 use godot::global::is_same;
 use godot::prelude::*;
@@ -26,8 +25,7 @@ macro_rules! names {
 
 names! {
     player, controller, state, motor, identity, arsenal, weapons, windup, _carry, mask,
-    _f, pitch, modifiers, stamina, stamina_exhausted, stamina_delay_left, batch_dirty, batch_sink, mark_dirty,
-    batch_slot, batch_slot_owner, batch_slot_state, batch_slot_position, batch_slot_velocity,
+    _f, pitch, modifiers, stamina, stamina_exhausted, stamina_delay_left,
     is_authoritative, predicted,
     net_position, net_velocity, net_yaw, net_pitch, net_crouch, net_flags, net_modifiers, net_timers2,
     current, current_slot, current_def, ammo, ammo_type, count, attachments, fitting, def, id,
@@ -47,7 +45,7 @@ const DONE: i64 = 1;
 const FITTED_LEFT: i64 = 2;
 
 /// `GSFpsNetSync.pack_modifiers`.
-fn modifier_mask(entries: impl Iterator<Item = i32>) -> i64 {
+pub(crate) fn modifier_mask(entries: impl Iterator<Item = i32>) -> i64 {
     entries
         .filter(|x| (0..MODIFIER_BITS).contains(x))
         .fold(0, |mask, x| mask | (1 << x))
@@ -59,6 +57,8 @@ fn modifier_mask(entries: impl Iterator<Item = i32>) -> i64 {
 pub struct GSSimOwnPull {
     #[init(val = Names::new())]
     k: Names,
+    #[init(val = ExactNames::new())]
+    exact: ExactNames,
     rest: GSSimNetRest,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
@@ -322,7 +322,7 @@ impl GSSimOwnPull {
         let mut timed = [0.0_f32; FLOATS + 2];
         timed[..FLOATS].copy_from_slice(&exact);
         if goes_on {
-            go_on(k, &mut state, motor, c, &after);
+            go_on(&self.exact, &mut state, motor, c, &after);
             put(&mut state, &k.stamina, f64::from(stamina[0]));
             put(&mut state, &k.stamina_delay_left, f64::from(stamina[2]));
         }
@@ -375,37 +375,6 @@ impl GSSimOwnPull {
             switching: a.call(&k.is_switching, &[]).try_to().ok()?,
         })
     }
-}
-
-/// Leaves the state's columns as the copy has them (`GSFpsNetSync.push_exact`). Where the motor's resident row is this
-/// state's and current it is written too and stays current; otherwise the state is marked changed, as its setters do.
-fn go_on(k: &Names, state: &mut Gd<Object>, mut motor: Gd<Object>, before: &[f64], after: &[f64]) {
-    if before == after {
-        return;
-    }
-    put(state, &k._f, PackedFloat64Array::from(after));
-    if field(state, &k.batch_dirty).unwrap_or(true) {
-        return;
-    }
-    if rewritten(k, state, &motor, after) {
-        put(&mut motor, &k.batch_slot_position, vec3(after, 0));
-        put(&mut motor, &k.batch_slot_velocity, vec3(after, 3));
-    } else {
-        state.call(&k.mark_dirty, &[]);
-    }
-}
-
-fn rewritten(k: &Names, state: &Gd<Object>, motor: &Gd<Object>, after: &[f64]) -> bool {
-    let Some(mut rows) = field::<Gd<GSSimMotorBatch>>(motor, &k.batch_slot_owner) else {
-        return false;
-    };
-    let at: i64 = field(motor, &k.batch_slot).unwrap_or(-1);
-    if !state.get(&k.batch_sink).is_nil() {
-        return false;
-    }
-    let ours = is(&motor.get(&k.batch_slot_state), state.instance_id());
-    let current = rows.bind().is_current(at);
-    ours && current && rows.bind_mut().rewrite(at, after)
 }
 
 #[cfg(test)]

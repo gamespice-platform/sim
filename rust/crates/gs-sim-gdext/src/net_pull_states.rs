@@ -8,7 +8,7 @@ use gs_sim_motor::cols;
 use gs_sim_motor::net_pull_batch::RESIDENT_COLUMNS;
 
 /// One player's movement columns and `[pitch, stamina, exhausted, delay, modifiers]`.
-type Movement = ([f64; RESIDENT_COLUMNS], [f64; 5]);
+pub(crate) type Movement = ([f64; RESIDENT_COLUMNS], [f64; 5]);
 
 impl GSSimPlayerState {
     /// State row `slot`'s motor columns facing `view` (`[yaw, pitch]`), or `None` while the script holds newer ones.

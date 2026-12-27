@@ -1,7 +1,7 @@
 //! `GSSimNetPullRoster`'s owned nets: the unquantised copy a player's own client rewinds from, and his carry mask.
 //! `fc_player_net.gd`'s `_pull_exact` with gs-player-controller's `GSFpsNetSync.push_exact` is the specification.
 
-use crate::player_state::GSSimPlayerState;
+use crate::batch::GSSimMotorBatch;
 use crate::roster_tick::{field, is, put, vec3};
 use godot::prelude::*;
 
@@ -18,16 +18,15 @@ macro_rules! names {
 names! {
     player, controller, state, motor, arsenal, net_exact, net_carry, net_carry_hi, _carry, mask, hi, _f,
     batch_slot, batch_slot_owner, batch_slot_state, batch_slot_position, batch_slot_velocity,
+    stamina, stamina_exhausted, stamina_delay_left, batch_dirty, batch_sink, mark_dirty,
 }
 
 /// Floats of the copy (`GSFpsNetSync.EXACT_FLOATS`), the only layout written here.
 pub(crate) const FLOATS: usize = 14;
-/// Stamina, exhausted and the delay left of a player at full stamina.
-const FULL_STAMINA: [f32; 3] = [1.0, 0.0, 0.0];
 /// The state column of each of the copy's first values; the last three are the stamina's.
 const COLUMNS: [usize; FLOATS - 3] = [0, 1, 2, 3, 4, 5, 30, 15, 14, 16, 21];
 
-/// The copy of a player at full stamina whose columns are `f`, and `f` as that copy leaves it.
+/// The copy of a player whose columns are `f` and whose `stamina` is `[left, exhausted, delay]`, and `f` as that copy leaves it.
 pub(crate) fn rounded(f: &[f64], stamina: [f32; 3]) -> Option<([f32; FLOATS], Vec<f64>)> {
     let mut exact = [0.0; FLOATS];
     let mut after = f.to_vec();
@@ -39,20 +38,6 @@ pub(crate) fn rounded(f: &[f64], stamina: [f32; 3]) -> Option<([f32; FLOATS], Ve
     Some((exact, after))
 }
 
-/// Fills `net`'s copy and mask from the player at full stamina in state row `slot`, and has the state and its motor row
-/// go on from the copy. False, writing nothing, where the row is not that state's: the script's to do.
-///
-/// The script's write marks the state changed, so every person's next tick left the resident row; both sides are
-/// written here and the row stays current.
-pub(crate) fn own_copy(
-    k: &ExactNames,
-    net: &mut Gd<Object>,
-    slot: i32,
-    table: &Gd<GSSimPlayerState>,
-) -> bool {
-    copy(k, net, slot, table).is_some()
-}
-
 /// The carry's second word, which its `mask` call left in `hi`; a game with one word has neither property.
 pub(crate) fn carry_hi(net: &mut Gd<Object>, carry: &Gd<Object>, to: &StringName, hi: &StringName) {
     let word = carry.get(hi);
@@ -61,39 +46,36 @@ pub(crate) fn carry_hi(net: &mut Gd<Object>, carry: &Gd<Object>, to: &StringName
     }
 }
 
-fn copy(
-    k: &ExactNames,
-    net: &mut Gd<Object>,
-    slot: i32,
-    table: &Gd<GSSimPlayerState>,
-) -> Option<()> {
+/// Fills `net`'s copy and mask from its player, and has the state and its motor row go on from the copy. False where a
+/// part it reads is not there: the script's to do.
+pub(crate) fn own_copy(k: &ExactNames, net: &mut Gd<Object>) -> bool {
+    copy(k, net).is_some()
+}
+
+fn copy(k: &ExactNames, net: &mut Gd<Object>) -> Option<()> {
     let player: Gd<Object> = field(net, &k.player)?;
     let controller: Gd<Object> = field(&player, &k.controller)?;
     let mut state: Gd<Object> = field(&controller, &k.state)?;
-    let mut motor: Gd<Object> = field(&controller, &k.motor)?;
+    let motor: Gd<Object> = field(&controller, &k.motor)?;
     let mut carry: Gd<Object> = field(net, &k._carry)?;
-    let mut rows = table.bind().motor.clone()?;
-    let at = rows.bind().keyed_slot(usize::try_from(slot).ok()?);
-    if field::<i64>(&motor, &k.batch_slot)? != at
-        || !is(&motor.get(&k.batch_slot_owner), rows.instance_id())
-        || !is(&motor.get(&k.batch_slot_state), state.instance_id())
-        || !rows.bind().is_current(at)
-    {
-        return None;
-    }
+    let left: f64 = field(&state, &k.stamina)?;
+    let delay: f64 = field(&state, &k.stamina_delay_left)?;
+    let exhausted: bool = field(&state, &k.stamina_exhausted)?;
+    let stamina = [left as f32, f32::from(u8::from(exhausted)), delay as f32];
     let held: PackedFloat64Array = field(&state, &k._f)?;
-    let (exact, after) = rounded(held.as_slice(), FULL_STAMINA)?;
+    let (exact, after) = rounded(held.as_slice(), stamina)?;
     let mask: i64 = carry
         .call(&k.mask, &[player.get(&k.arsenal)])
         .try_to()
         .ok()?;
-    if after != held.as_slice() {
-        if !rows.bind_mut().rewrite(at, &after) {
-            return None;
+    go_on(k, &mut state, motor, held.as_slice(), &after);
+    for (name, was, to) in [
+        (&k.stamina, left, stamina[0]),
+        (&k.stamina_delay_left, delay, stamina[2]),
+    ] {
+        if was != f64::from(to) {
+            put(&mut state, name, f64::from(to));
         }
-        put(&mut state, &k._f, PackedFloat64Array::from(&after[..]));
-        put(&mut motor, &k.batch_slot_position, vec3(&after, 0));
-        put(&mut motor, &k.batch_slot_velocity, vec3(&after, 3));
     }
     put(net, &k.net_exact, PackedFloat32Array::from(&exact));
     put(net, &k.net_carry, mask);
@@ -101,9 +83,48 @@ fn copy(
     Some(())
 }
 
+/// Leaves the state's columns as the copy has them (`GSFpsNetSync.push_exact`). Where the motor's resident row is this
+/// state's and current it is written too and stays current; otherwise the state is marked changed, as its setters do.
+pub(crate) fn go_on(
+    k: &ExactNames,
+    state: &mut Gd<Object>,
+    mut motor: Gd<Object>,
+    before: &[f64],
+    after: &[f64],
+) {
+    if before == after {
+        return;
+    }
+    put(state, &k._f, PackedFloat64Array::from(after));
+    if field(state, &k.batch_dirty).unwrap_or(true) {
+        return;
+    }
+    if rewritten(k, state, &motor, after) {
+        put(&mut motor, &k.batch_slot_position, vec3(after, 0));
+        put(&mut motor, &k.batch_slot_velocity, vec3(after, 3));
+    } else {
+        state.call(&k.mark_dirty, &[]);
+    }
+}
+
+fn rewritten(k: &ExactNames, state: &Gd<Object>, motor: &Gd<Object>, after: &[f64]) -> bool {
+    let Some(mut rows) = field::<Gd<GSSimMotorBatch>>(motor, &k.batch_slot_owner) else {
+        return false;
+    };
+    let at: i64 = field(motor, &k.batch_slot).unwrap_or(-1);
+    if !state.get(&k.batch_sink).is_nil() {
+        return false;
+    }
+    let ours = is(&motor.get(&k.batch_slot_state), state.instance_id());
+    let current = rows.bind().is_current(at);
+    ours && current && rows.bind_mut().rewrite(at, after)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FULL_STAMINA: [f32; 3] = [1.0, 0.0, 0.0];
 
     #[test]
     fn the_copy_is_the_scripts_order_and_leaves_its_float32s() {
