@@ -1,11 +1,40 @@
 //! `GSSimVehicleAnim`: gs-vehicle's animator for one vehicle. The motion arithmetic is `gs_sim_vehicle::anim`; this
 //! reads the body and writes the nodes, so one call a drawn frame does the whole vehicle.
 
-use godot::classes::{BaseMaterial3D, Node3D};
+use godot::classes::{
+    BaseMaterial3D, Node3D, PhysicsRayQueryParameters3D, RigidBody3D, VehicleWheel3D,
+};
 use godot::prelude::*;
 use gs_sim_vehicle::anim::{Anim, Params};
 
 const ROW: usize = 7;
+/// Never fed, a vehicle faster than this counts as occupied.
+const MOVING_SPEED: f32 = 1.3;
+/// Past this from the camera the wheels stop feeling for the ground.
+const RAY_RANGE: f32 = 80.0;
+/// How far down the gear looks for the ground.
+const HEIGHT_REACH: f32 = 200.0;
+
+struct Wheel {
+    /// The hub at rest, in the body's space.
+    rest: Vector3,
+    radius: f32,
+    travel: f32,
+    /// A `VehicleWheel3D` of a simulated body already moves itself.
+    driven: bool,
+}
+
+/// What the physics tick asks of the world for one drawn vehicle.
+struct Ground {
+    body: Gd<Node3D>,
+    ray: Gd<PhysicsRayQueryParameters3D>,
+    wheels: Vec<Wheel>,
+    rises: Vec<f64>,
+    height: f64,
+    height_wait: f64,
+    last_at: Vector3,
+    moving: bool,
+}
 
 enum Target {
     Node(Gd<Node3D>, Transform3D),
@@ -19,6 +48,8 @@ struct GSSimVehicleAnim {
     targets: Vec<Target>,
     ops: Vec<f64>,
     sources: Vec<f64>,
+    ground: Option<Ground>,
+    inputs: Vec<f64>,
 }
 
 #[godot_api]
@@ -60,6 +91,151 @@ impl GSSimVehicleAnim {
         true
     }
 
+    /// Takes the ground queries: `ray` excludes the body already, `wheels` are the hubs that feel for the ground,
+    /// with their `radius` and `travel` in the same order.
+    #[func]
+    fn rig_ground(
+        &mut self,
+        body: Gd<Node3D>,
+        ray: Gd<PhysicsRayQueryParameters3D>,
+        wheels: VarArray,
+        radius: PackedFloat32Array,
+        travel: PackedFloat32Array,
+    ) -> bool {
+        crate::calls::hit("GSSimVehicleAnim.rig_ground");
+        let inverse = body.get_global_transform().affine_inverse();
+        let mut rigged = Vec::with_capacity(wheels.len());
+        for (i, wheel) in wheels.iter_shared().enumerate() {
+            let (Ok(node), Some(&radius), Some(&travel)) = (
+                wheel.try_to::<Gd<Node3D>>(),
+                radius.as_slice().get(i),
+                travel.as_slice().get(i),
+            ) else {
+                return false;
+            };
+            rigged.push(Wheel {
+                rest: inverse * node.get_global_position(),
+                radius,
+                travel,
+                driven: node.try_cast::<VehicleWheel3D>().is_ok(),
+            });
+        }
+        let rises = vec![0.0; rigged.len()];
+        let last_at = body.get_global_position();
+        self.ground = Some(Ground {
+            body,
+            ray,
+            wheels: rigged,
+            rises,
+            height: 0.0,
+            height_wait: 0.0,
+            last_at,
+            moving: false,
+        });
+        true
+    }
+
+    /// One physics tick: the speed and the height over the ground four times a second, the wheels' rise every tick
+    /// while a camera is near. `gear` says something needs the height.
+    #[func]
+    fn feel(&mut self, delta: f64, gear: bool) {
+        crate::calls::hit("GSSimVehicleAnim.feel");
+        let Some(ground) = self.ground.as_mut() else {
+            return;
+        };
+        if !ground.body.is_instance_valid() || !ground.body.is_visible_in_tree() {
+            return;
+        }
+        ground.height_wait -= delta;
+        let measure = ground.height_wait <= 0.0;
+        if measure {
+            ground.height_wait = 0.25;
+            let here = ground.body.get_global_position();
+            ground.moving =
+                here.distance_squared_to(ground.last_at) > MOVING_SPEED * MOVING_SPEED / 16.0;
+            ground.last_at = here;
+        }
+        if !(measure && gear) && ground.wheels.is_empty() {
+            return;
+        }
+        let Some(mut space) = ground
+            .body
+            .get_world_3d()
+            .and_then(|w| w.get_direct_space_state())
+        else {
+            return;
+        };
+        if measure && gear {
+            let from = ground.body.get_global_position();
+            ground.ray.set_from(from);
+            ground.ray.set_to(from + Vector3::DOWN * HEIGHT_REACH);
+            let hit = space.intersect_ray(&ground.ray);
+            ground.height = f64::from(
+                hit.get("position")
+                    .and_then(|p| p.try_to::<Vector3>().ok())
+                    .map_or(HEIGHT_REACH, |p| from.y - p.y),
+            );
+        }
+        if ground.wheels.is_empty() {
+            return;
+        }
+        let at = ground.body.get_global_transform();
+        let near = ground
+            .body
+            .get_viewport()
+            .and_then(|v| v.get_camera_3d())
+            .is_some_and(|c| {
+                c.get_global_position().distance_squared_to(at.origin) < RAY_RANGE * RAY_RANGE
+            });
+        let up = at.basis.col_b();
+        let simulated = ground
+            .body
+            .clone()
+            .try_cast::<RigidBody3D>()
+            .is_ok_and(|b| !b.is_freeze_enabled());
+        for (wheel, rise) in ground.wheels.iter().zip(ground.rises.iter_mut()) {
+            *rise = 0.0;
+            if !near || (simulated && wheel.driven) {
+                continue;
+            }
+            let hub = at * wheel.rest;
+            ground.ray.set_from(hub + up * wheel.travel);
+            ground.ray.set_to(hub - up * (wheel.radius + wheel.travel));
+            let hit = space.intersect_ray(&ground.ray);
+            *rise = f64::from(
+                hit.get("position")
+                    .and_then(|p| p.try_to::<Vector3>().ok())
+                    .map_or(-wheel.travel, |p| {
+                        ((p - hub).dot(up) + wheel.radius).clamp(-wheel.travel, wheel.travel)
+                    }),
+            );
+        }
+    }
+
+    /// One drawn frame with what [`Self::feel`] found. `occupied` is 1 or 0 when the game feeds it, -1 to go by the
+    /// speed; returns as [`Self::step`] does.
+    #[func]
+    fn step_felt(&mut self, delta: f64, body: Transform3D, occupied: i64, frozen: bool) -> i64 {
+        crate::calls::hit("GSSimVehicleAnim.step_felt");
+        let mut inputs = std::mem::take(&mut self.inputs);
+        inputs.clear();
+        let ground = self.ground.as_ref();
+        let aboard = match occupied {
+            0 => false,
+            1 => true,
+            _ => ground.is_some_and(|g| g.moving),
+        };
+        inputs.push(if aboard { 1.0 } else { 0.0 });
+        inputs.push(ground.map_or(0.0, |g| g.height));
+        inputs.push(if frozen { 1.0 } else { 0.0 });
+        if let Some(ground) = ground {
+            inputs.extend_from_slice(&ground.rises);
+        }
+        let flags = self.advance(delta, body, &inputs);
+        self.inputs = inputs;
+        flags
+    }
+
     /// Says `rotor` is a source here; a library without this has the suspension one place earlier.
     #[func]
     fn has_rotor(&self) -> bool {
@@ -80,6 +256,12 @@ impl GSSimVehicleAnim {
     #[func]
     fn step(&mut self, delta: f64, body: Transform3D, inputs: PackedFloat64Array) -> i64 {
         crate::calls::hit("GSSimVehicleAnim.step");
+        self.advance(delta, body, inputs.as_slice())
+    }
+}
+
+impl GSSimVehicleAnim {
+    fn advance(&mut self, delta: f64, body: Transform3D, inputs: &[f64]) -> i64 {
         let Some(anim) = self.anim.as_mut() else {
             return -1;
         };
@@ -93,7 +275,7 @@ impl GSSimVehicleAnim {
             delta,
             wide(body.origin),
             basis,
-            inputs.as_slice(),
+            inputs,
             &mut self.sources,
         );
         let rows = self.ops.len() / ROW;
