@@ -78,7 +78,7 @@ impl GSSimBotWalk {
             v3(dir),
             height,
             grounded,
-            &mut feet.as_slice().iter().map(|p| v3(*p)),
+            feet.as_slice().iter().map(|p| v3(*p)),
             &mut |a, b| ray.line(gv(a), gv(b)),
         ))
     }

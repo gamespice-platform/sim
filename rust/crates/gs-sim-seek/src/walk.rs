@@ -59,7 +59,7 @@ pub fn hop_and_duck(
     dir: Vec3,
     height: f64,
     grounded: bool,
-    feet: &mut dyn Iterator<Item = Vec3>,
+    mut feet: impl Iterator<Item = Vec3>,
     clear: &mut dyn FnMut(Vec3, Vec3) -> bool,
 ) -> u8 {
     let mut bits = 0;
@@ -217,7 +217,7 @@ mod hop_tests {
                 along,
                 1.8,
                 grounded,
-                &mut feet.iter().copied(),
+                feet.iter().copied(),
                 &mut |_, _| open,
             )
         };
