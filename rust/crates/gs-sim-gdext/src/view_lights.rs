@@ -1,7 +1,7 @@
 //! `GSSimViewLights`: a view model's watch over the world's lights, fc-weapons' `aw_view_lights.gd`. The tree's
 //! `node_added` reaches it for every node a match adds; anything but a light is dropped here with no script run.
 
-use godot::classes::{DirectionalLight3D, Light3D, Node, SceneTree};
+use godot::classes::{DirectionalLight3D, Light3D, Node, SceneTree, Window};
 use godot::prelude::*;
 
 /// One view model's watch. It ends with the object: the engine drops a freed object's connections.
@@ -30,7 +30,8 @@ impl GSSimViewLights {
         if !tree.is_connected("node_added", &added) {
             tree.connect("node_added", &added);
         }
-        let Some(root) = tree.get_root() else {
+        // From: get_root is nullable in the desktop API and not in the web build's generated one.
+        let Some(root) = Option::<Gd<Window>>::from(tree.get_root()) else {
             return;
         };
         let lights = root

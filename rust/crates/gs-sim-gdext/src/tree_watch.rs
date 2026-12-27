@@ -18,7 +18,7 @@ enum Kind {
     Environment,
     Probe,
     Particles2D,
-    Named(GString),
+    Named(String),
 }
 
 impl Kind {
@@ -30,7 +30,7 @@ impl Kind {
             "WorldEnvironment" => Self::Environment,
             "ReflectionProbe" => Self::Probe,
             "GPUParticles2D" => Self::Particles2D,
-            _ => Self::Named(name.clone()),
+            _ => Self::Named(name.to_string()),
         }
     }
 
@@ -45,7 +45,8 @@ impl Kind {
             Self::Environment => cast::<WorldEnvironment>(node),
             Self::Probe => cast::<ReflectionProbe>(node),
             Self::Particles2D => cast::<GpuParticles2D>(node),
-            Self::Named(name) => node.is_class(name),
+            // A str: the web build's generated API takes a StringName here, the desktop one a GString.
+            Self::Named(name) => node.is_class(name.as_str()),
         }
     }
 }
