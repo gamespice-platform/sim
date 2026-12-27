@@ -63,6 +63,7 @@ impl GSSimWorld {
             friction: r.num("friction"),
             rest_speed: r.num("rest_speed"),
             max_bounces: r.int("max_bounces"),
+            ..Bounce::default()
         };
         if !r.done("projectile rules") {
             return false;

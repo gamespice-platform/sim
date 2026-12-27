@@ -6,6 +6,55 @@ use gs_sim_math::{Vec3, Xform};
 const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);
 const RIGHT: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 
+/// A velocity change this sharp in one frame is a knock: more than gravity makes of one, even a slow frame.
+const KNOCK: f32 = 1.4;
+/// Seconds between the sounds of a rolling grenade.
+const ROLL_EVERY: f64 = 0.2;
+/// Seconds after something last held it up that it still counts as on the ground.
+const GROUNDED: f64 = 0.18;
+
+/// What a fused round in flight has to say: its knocks and its rolling, read off how its velocity changes.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Heard {
+    last: Vec3,
+    grounded: f64,
+    clock: f64,
+}
+
+impl Heard {
+    /// Above 0 the speed it knocked with, and away from what; below 0 the speed it rolls at; 0 nothing.
+    pub fn step(&mut self, velocity: Vec3, fresh: bool, resting: bool, delta: f64) -> (f64, Vec3) {
+        let was = self.last;
+        self.last = velocity;
+        if fresh {
+            self.grounded = 0.0;
+            return (0.0, Vec3::default());
+        }
+        let change = Vec3::new(velocity.x - was.x, velocity.y - was.y, velocity.z - was.z);
+        let length = (change.x * change.x + change.y * change.y + change.z * change.z).sqrt();
+        // Something held it up: the fall it had is less, or it is going up again.
+        if change.y > 0.2 {
+            self.grounded = GROUNDED;
+        } else {
+            self.grounded -= delta;
+        }
+        if length > KNOCK {
+            let away = Vec3::new(change.x / length, change.y / length, change.z / length);
+            self.clock = 0.0;
+            return (f64::from(length), away);
+        }
+        let along = f64::from((velocity.x * velocity.x + velocity.z * velocity.z).sqrt());
+        if !resting && self.grounded > 0.0 && along > 0.6 {
+            self.clock += delta;
+            if self.clock >= ROLL_EVERY {
+                self.clock = 0.0;
+                return (-along, Vec3::default());
+            }
+        }
+        (0.0, Vec3::default())
+    }
+}
+
 /// A round's launch offset (muzzle minus true origin), eased out over `seconds`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Ease {
@@ -136,5 +185,29 @@ mod tests {
         let centre = Vec3::new(0.1, 0.2, -0.3);
         let mid = knife_tumble(2.5, centre).xform(centre);
         assert!(mid.length() < 1e-6);
+    }
+}
+
+#[cfg(test)]
+mod heard_tests {
+    use super::*;
+
+    #[test]
+    fn a_bounce_knocks_and_a_fall_does_not() {
+        let mut h = Heard::default();
+        h.step(Vec3::new(4.0, -5.0, 0.0), true, false, 0.016);
+        assert_eq!(h.step(Vec3::new(4.0, -5.3, 0.0), false, false, 0.016).0, 0.0);
+        let (speed, away) = h.step(Vec3::new(3.0, 2.0, 0.0), false, false, 0.016);
+        assert!(speed > 7.0 && away.y > 0.9);
+    }
+
+    #[test]
+    fn the_top_of_a_throw_is_not_rolling() {
+        let mut h = Heard::default();
+        h.step(Vec3::new(9.0, 0.1, 0.0), true, false, 0.016);
+        for i in 0..60 {
+            let y = -0.2 * i as f32;
+            assert_eq!(h.step(Vec3::new(9.0, y, 0.0), false, false, 0.016).0, 0.0);
+        }
     }
 }

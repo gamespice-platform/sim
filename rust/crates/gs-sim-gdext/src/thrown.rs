@@ -30,6 +30,8 @@ pub struct GSSimRoundView {
     least: f64,
     back: f64,
     ease: Ease,
+    heard: thrown::Heard,
+    normal: Vector3,
 }
 
 #[godot_api]
@@ -49,6 +51,7 @@ impl GSSimRoundView {
         self.least = least;
         self.back = back;
         self.ease = Ease::default();
+        self.heard = thrown::Heard::default();
     }
 
     /// Starts the round [param offset] off its path, back on it after [param seconds]; [param light] (or null) is shown then.
@@ -61,7 +64,9 @@ impl GSSimRoundView {
 
     /// One frame: the place, the smoke's length, whether it shows and the turn. A round with a fuse ([param fused]) tumbles
     /// until it is [param resting]; one without points along [param velocity], hidden within [param near] metres of the
-    /// camera while it eases. [param fresh] is its first frame.
+    /// camera while it eases. [param fresh] is its first frame. Answers what there is to hear of a fused one: above 0
+    /// the speed it just knocked into something with ([method impact_normal] points away from it), below 0 the speed it
+    /// is rolling at (now and then, not every frame), 0 nothing.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn step(
@@ -73,11 +78,19 @@ impl GSSimRoundView {
         fresh: bool,
         near: f64,
         delta: f64,
-    ) {
+    ) -> f64 {
         crate::calls::hit("GSSimRoundView.step");
         let Some(node) = self.node.as_mut().filter(|n| n.is_instance_valid()) else {
-            return;
+            return 0.0;
         };
+        let (heard, normal) = if fused {
+            self.heard.step(v(velocity), fresh, resting, delta)
+        } else {
+            (0.0, Vec3::default())
+        };
+        if heard > 0.0 {
+            self.normal = g(normal);
+        }
         let was = node.get_global_position();
         let easing = self.ease.running();
         node.set_global_position(position + g(self.ease.step(delta)));
@@ -109,8 +122,18 @@ impl GSSimRoundView {
             let up = g(thrown::flight_up(v(velocity)));
             node.look_at_ex(position + velocity).up(up).done();
         } else if !resting {
-            node.rotate_x(0.2);
+            // Tumbles as fast as it travels, whatever the frame rate.
+            let turn = (f64::from(velocity.length()) * delta * 1.4).min(0.5);
+            node.rotate_x(turn as f32);
         }
+        heard
+    }
+
+    /// Away from what the last knock [method step] answered was against.
+    #[func]
+    fn impact_normal(&self) -> Vector3 {
+        crate::calls::hit("GSSimRoundView.impact_normal");
+        self.normal
     }
 }
 

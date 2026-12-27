@@ -240,7 +240,17 @@ impl GSSimFlights {
             friction,
             rest_speed,
             max_bounces,
+            ..self.bounce
         };
+    }
+
+    /// A floor met slower than `impact` metres a second into it is rolled along, keeping `keep` of its speed each
+    /// contact, instead of bounced off; 0 for never.
+    #[func]
+    fn set_roll(&mut self, impact: f64, keep: f64) {
+        crate::calls::hit("GSSimFlights.set_roll");
+        self.bounce.roll_impact = impact;
+        self.bounce.roll_keep = keep;
     }
 
     #[func]

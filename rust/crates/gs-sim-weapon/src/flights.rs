@@ -45,6 +45,10 @@ pub struct Bounce {
     pub rest_speed: f64,
     /// Bounces before it stops anywhere; 0 for no limit.
     pub max_bounces: i64,
+    /// Meeting a floor slower than this into it, it rolls instead of bouncing; 0 for never.
+    pub roll_impact: f64,
+    /// Speed a rolling contact keeps along the floor.
+    pub roll_keep: f64,
 }
 
 impl Default for Bounce {
@@ -54,12 +58,18 @@ impl Default for Bounce {
             friction: 0.7,
             rest_speed: 1.2,
             max_bounces: 12,
+            roll_impact: 0.0,
+            roll_keep: 0.93,
         }
     }
 }
 
 /// Up enough to be a floor.
 const FLOOR: f64 = 0.7;
+/// A rolling one slower than this stops.
+const ROLL_STOP: f64 = 0.5;
+/// How far off the floor a rolling one is left: small, so it does not visibly hop.
+const ROLL_LIFT: f64 = 0.04;
 
 impl Flight {
     /// The world is in its way at `point`: it stops there with `sticks`, else bounces off, and stops on a floor once it is
@@ -71,7 +81,15 @@ impl Flight {
             normal
         };
         self.position = add(point, scale(normal, radius.max(0.02)));
-        if !sticks {
+        let closing = -f64::from(dot(self.velocity, normal));
+        if !sticks && f64::from(normal[1]) > FLOOR && closing >= 0.0 && closing < rules.roll_impact {
+            self.position = add(point, scale(normal, ROLL_LIFT));
+            let into = scale(normal, f64::from(dot(self.velocity, normal)));
+            self.velocity = scale(sub(self.velocity, into), rules.roll_keep);
+            if f64::from(length(self.velocity)) >= ROLL_STOP {
+                return;
+            }
+        } else if !sticks {
             self.bounces += 1;
             let into = scale(normal, f64::from(dot(self.velocity, normal)));
             self.velocity = sub(
@@ -137,6 +155,23 @@ impl Flight {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_slow_floor_contact_rolls_without_counting_a_bounce() {
+        let rules = Bounce {
+            roll_impact: 2.5,
+            ..Bounce::default()
+        };
+        let mut f = Flight {
+            velocity: [3.0, -1.0, 0.0],
+            ..Flight::default()
+        };
+        f.touch([0.0; 3], [0.0, 1.0, 0.0], 0.12, false, &rules);
+        assert!(!f.resting && f.bounces == 0 && f.velocity[1] == 0.0 && f.velocity[0] > 2.7);
+        f.velocity = [0.3, -1.0, 0.0];
+        f.touch([0.0; 3], [0.0, 1.0, 0.0], 0.12, false, &rules);
+        assert!(f.resting);
+    }
 
     const DT: f64 = 1.0 / 66.0;
 

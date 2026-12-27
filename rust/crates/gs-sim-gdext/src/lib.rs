@@ -89,6 +89,7 @@ mod clip_batch;
 #[cfg(feature = "clips")]
 mod clips;
 #[cfg(feature = "coast")]
+mod concussion;
 mod coast;
 #[cfg(feature = "contacts")]
 mod contacts;
@@ -691,6 +692,7 @@ mod weapon_show;
 mod witches;
 #[cfg(feature = "world")]
 mod world;
+
 #[cfg(feature = "world")]
 mod world_access;
 #[cfg(feature = "world_hold")]
