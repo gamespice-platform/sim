@@ -151,3 +151,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 147 | GSSimMatchWeather (a match's weather: roll, wire snapshot, wind on the bullets and the client's view). Additive. |
 | 148 | GSSimHungerBot (every Hungario bot's command for a tick in one call). Additive. |
 | 149 | GSSimZzHands, GSSimZzBallistics, GSSimZzDisasters (Zombie Zone's per-tick grenade, bot, supply, bullet and disaster hooks). Additive. |
+| 150 | `GSSimZzGait` (stand-in sprint and slide, one call a drive); `GSSimZzBallistics` takes the game in `resolve_shot` and lands flown bullets itself (`on_spawned`, `on_hit`, `on_expired`). Additive but for `resolve_shot`, which only Zombie Zone calls. |

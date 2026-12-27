@@ -739,6 +739,8 @@ mod zones;
 mod zz_ballistics;
 #[cfg(feature = "zombie")]
 mod zz_disasters;
+#[cfg(feature = "survivors")]
+mod zz_gait;
 #[cfg(feature = "zombie")]
 mod zz_hands;
 

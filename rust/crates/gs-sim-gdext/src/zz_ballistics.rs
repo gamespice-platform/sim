@@ -1,11 +1,15 @@
 //! `GSSimZzBallistics`: Zombie Zone's per-shot and per-tick bullet hooks, a child of its `zz_ballistics.gd` node
 //! (the host). The authority's flight is stepped by the game; a client steps its mirrors of the server's bullets
 //! here. The bullets themselves are gs-weapon's (`bridge`, `mirrors` on the host).
+//!
+//! What a shot touches on the game (toys, impact marks) is told at once for a hitscan shot and, for a flown one, when
+//! each of its bullets hits or runs out.
 
 use godot::classes::{INode, Node};
 use godot::prelude::*;
 use gs_sim_zombie::hands::Mirrors;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 
 #[derive(GodotClass)]
 #[class(base = Node)]
@@ -16,10 +20,19 @@ pub struct GSSimZzBallistics {
     // Cells, since a bullet step fires signals and casts that come back in here.
     traced: Cell<bool>,
     mirrors: RefCell<Mirrors>,
+    /// The shot being resolved and whether any of its bullets took off.
+    firing: RefCell<Option<Variant>>,
+    flew: Cell<bool>,
+    /// Bullet id -> its shot and direction.
+    flying: RefCell<HashMap<i64, (Variant, Vector3)>>,
 }
 
 fn part(host: &Gd<Node>, name: &str) -> Option<Gd<Object>> {
     host.get(name).try_to().ok()
+}
+
+fn point(of: &Gd<Object>, name: &str) -> Vector3 {
+    of.get(name).try_to().unwrap_or_default()
 }
 
 fn count(of: &mut Gd<Object>) -> i64 {
@@ -35,6 +48,9 @@ impl INode for GSSimZzBallistics {
             tick_rate: 0,
             traced: Cell::default(),
             mirrors: RefCell::default(),
+            firing: RefCell::default(),
+            flew: Cell::default(),
+            flying: RefCell::default(),
         }
     }
 
@@ -77,20 +93,95 @@ impl GSSimZzBallistics {
         self.fly(now_tick);
     }
 
-    /// `GSCombatManager.resolve_shot` with the shot's bullets flown when `def` has flight data.
+    /// `GSCombatManager.resolve_shot` with the shot's bullets flown when `def` has flight data. `game` hears of what
+    /// a hitscan shot touches (`_shoot_toys`, `_mark_shot`); of a flown one as its bullets land.
     #[func]
-    fn resolve_shot(&self, shot: Variant, def: Option<Gd<Object>>) -> Variant {
+    fn resolve_shot(&self, mut game: Gd<Node>, shot: Variant, def: Option<Gd<Object>>) -> Variant {
         crate::calls::hit("GSSimZzBallistics.resolve_shot");
         let Some(host) = self.host.as_ref() else {
             return shot;
         };
-        if let Some(mut bridge) = part(host, "bridge") {
+        self.flew.set(false);
+        let resolved = if let Some(mut bridge) = part(host, "bridge") {
             let tuning = def.map_or_else(Variant::nil, |d| d.get("tuning"));
-            return bridge.call("resolve_shot", &[shot, tuning]);
+            self.firing.replace(Some(shot.clone()));
+            let resolved = bridge.call("resolve_shot", &[shot.clone(), tuning]);
+            self.firing.replace(None);
+            resolved
+        } else {
+            match part(host, "combat") {
+                Some(mut combat) => combat.call("resolve_shot", std::slice::from_ref(&shot)),
+                None => shot.clone(),
+            }
+        };
+        if !self.flew.get() {
+            game.call("_shoot_toys", std::slice::from_ref(&shot));
+            game.call("_mark_shot", &[shot]);
         }
-        match part(host, "combat") {
-            Some(mut combat) => combat.call("resolve_shot", &[shot]),
-            None => shot,
+        resolved
+    }
+
+    /// The bridge's `bullet_spawned`.
+    #[func]
+    fn on_spawned(
+        &self,
+        id: i64,
+        _owner: Variant,
+        _weapon: Variant,
+        _origin: Variant,
+        velocity: Vector3,
+    ) {
+        crate::calls::hit("GSSimZzBallistics.on_spawned");
+        if let Some(shot) = self.firing.borrow().clone() {
+            self.flew.set(true);
+            self.flying
+                .borrow_mut()
+                .insert(id, (shot, velocity.normalized_or_zero()));
+        }
+    }
+
+    /// The bullets' `hit`, connected after the bridge's own handler so the damage is dealt first.
+    #[func]
+    fn on_hit(
+        &self,
+        id: i64,
+        _owner: Variant,
+        info: VarDictionary,
+        _distance: Variant,
+        _mult: Variant,
+        _tuning: Variant,
+    ) {
+        crate::calls::hit("GSSimZzBallistics.on_hit");
+        let Some((shot, _)) = self.flying.borrow_mut().remove(&id) else {
+            return;
+        };
+        let Ok(shot) = shot.try_to::<Gd<Object>>() else {
+            return;
+        };
+        let end = info
+            .get("position")
+            .and_then(|p| p.try_to().ok())
+            .unwrap_or_else(|| point(&shot, "origin"));
+        // Only a blocked hit (a wall) has a face to mark.
+        let normal = info
+            .get("trace")
+            .and_then(|t| t.try_to::<Gd<Object>>().ok())
+            .filter(|t| t.get("blocked").booleanize())
+            .map_or(Vector3::ZERO, |t| point(&t, "normal"));
+        self.land(&shot, end, normal);
+    }
+
+    /// The bullets' `expired`.
+    #[func]
+    fn on_expired(&self, id: i64) {
+        crate::calls::hit("GSSimZzBallistics.on_expired");
+        let Some((shot, along)) = self.flying.borrow_mut().remove(&id) else {
+            return;
+        };
+        if let Ok(shot) = shot.try_to::<Gd<Object>>() {
+            let range: f64 = shot.get("max_range").try_to().unwrap_or_default();
+            let end = point(&shot, "origin") + along * range as f32;
+            self.land(&shot, end, Vector3::ZERO);
         }
     }
 
@@ -190,6 +281,7 @@ impl GSSimZzBallistics {
     fn clear(&self) {
         crate::calls::hit("GSSimZzBallistics.clear");
         self.mirrors.borrow_mut().clear();
+        self.flying.borrow_mut().clear();
     }
 
     /// The mirrors' `cast_fn` where gs-weapon has no native bullet world.
@@ -238,6 +330,43 @@ impl GSSimZzBallistics {
 }
 
 impl GSSimZzBallistics {
+    /// A flown bullet's end: the toys along its straight path from the muzzle, and the mark on a face.
+    fn land(&self, shot: &Gd<Object>, end: Vector3, normal: Vector3) {
+        let Some(mut game) = self
+            .host
+            .as_ref()
+            .and_then(|h| h.get("game").try_to::<Gd<Node>>().ok())
+        else {
+            return;
+        };
+        let origin = point(shot, "origin");
+        if let Some(mut leg) = shot
+            .get_script()
+            .and_then(|mut s| s.call("new", &[]).try_to::<Gd<Object>>().ok())
+        {
+            leg.set("origin", &origin.to_variant());
+            leg.set(
+                "direction",
+                &(end - origin).normalized_or_zero().to_variant(),
+            );
+            let reach = f64::from(origin.distance_to(end)) + 0.05;
+            leg.set("max_range", &reach.to_variant());
+            leg.set("damage", &shot.get("damage"));
+            leg.set("weapon_id", &shot.get("weapon_id"));
+            game.call("_shoot_toys", &[leg.to_variant()]);
+        }
+        if normal.length_squared() >= 0.25
+            && !game.get_signal_connection_list("shot_marked").is_empty()
+        {
+            let mut mark = VarArray::new();
+            mark.push(&end.to_variant());
+            mark.push(&normal.normalized().to_variant());
+            let mut marks = VarArray::new();
+            marks.push(&mark.to_variant());
+            game.emit_signal("shot_marked", &[marks.to_variant()]);
+        }
+    }
+
     fn fly(&self, now_tick: f64) {
         let Some(mut host) = self.host.clone() else {
             return;
