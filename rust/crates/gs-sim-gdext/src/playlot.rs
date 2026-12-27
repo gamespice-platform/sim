@@ -5,11 +5,13 @@
 //! bodies they are given: `drive` and `look_at` are a toy NPC's step, `hold_rope` a rope's.
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{Node3D, RigidBody3D};
+use godot::classes::{Node3D, RigidBody3D, Script};
 use godot::prelude::*;
 use gs_sim_math::{Vec3, maxf};
+use std::collections::HashMap;
+
 use gs_sim_playlot::{
-    RopeEnd, drive, facing, in_reach, is_due, is_fast, is_near, is_swinging, rope_pull,
+    RopeEnd, drive, facing, in_box, in_reach, is_due, is_fast, is_near, is_swinging, rope_pull,
 };
 
 /// The names read, made once.
@@ -155,10 +157,89 @@ fn index(at: usize) -> i32 {
     i32::try_from(at).unwrap_or(i32::MAX)
 }
 
+/// The property names a prop pull reads and writes.
+struct PullNames {
+    prop: StringName,
+    ropes: StringName,
+    rope_peers: [StringName; 3],
+    size_scale: StringName,
+    tint: StringName,
+    position: StringName,
+    rotation: StringName,
+    frozen: StringName,
+    scale: StringName,
+    net_tint: StringName,
+}
+
+impl PullNames {
+    fn new() -> Self {
+        let name = |text: &str| StringName::from(text);
+        Self {
+            prop: name("prop"),
+            ropes: name("ropes"),
+            rope_peers: [
+                name("net_rope_peer"),
+                name("net_rope1_peer"),
+                name("net_rope2_peer"),
+            ],
+            size_scale: name("size_scale"),
+            tint: name("tint"),
+            position: name("net_position"),
+            rotation: name("net_rotation"),
+            frozen: name("net_frozen"),
+            scale: name("net_scale"),
+            net_tint: name("net_tint"),
+        }
+    }
+}
+
+/// One stock behaviour's pull. False, with nothing written, when its ropes are the script's to describe.
+fn pull_one(names: &PullNames, net: &mut Gd<Object>) -> bool {
+    let Ok(prop) = net.get(&names.prop).try_to::<Gd<Node3D>>() else {
+        return true;
+    };
+    let roped = prop
+        .get(&names.ropes)
+        .try_to::<AnyArray>()
+        .is_ok_and(|ropes| !ropes.is_empty())
+        || names
+            .rope_peers
+            .iter()
+            .any(|peer| net.get(peer).try_to::<i64>().ok() != Some(-1));
+    if roped {
+        return false;
+    }
+    let transform = prop.get_global_transform();
+    net.set(&names.position, &transform.origin.to_variant());
+    net.set(
+        &names.rotation,
+        &transform.basis.get_quaternion().to_variant(),
+    );
+    let scale = number(&prop.get(&names.size_scale)).unwrap_or(1.0);
+    net.set(&names.scale, &scale.to_variant());
+    let tint = prop.get(&names.tint);
+    let painted = tint.try_to::<Color>().is_ok_and(|color| color.a > 0.0);
+    let packed = if painted {
+        tint.call("to_rgba32", &[])
+    } else {
+        0_i64.to_variant()
+    };
+    net.set(&names.net_tint, &packed);
+    if let Ok(body) = prop.try_cast::<RigidBody3D>() {
+        net.set(&names.frozen, &body.is_freeze_enabled().to_variant());
+    }
+    true
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylot {
     names: Option<Names>,
+    pull: Option<PullNames>,
+    /// The liquids' splash boxes (low corner, high corner, surface), and who was wet last frame and this one.
+    liquids: Vec<(Vector3, Vector3, f32)>,
+    wet: HashMap<i64, bool>,
+    wet_next: HashMap<i64, bool>,
 }
 
 #[godot_api]
@@ -303,5 +384,108 @@ impl GSSimPlaylot {
             tug(&mut b, &far, along, size);
         }
         true
+    }
+
+    /// Forgets who was wet and takes the liquids' splash boxes, with each one's surface height.
+    #[func]
+    fn set_liquids(&mut self, boxes: AnyArray, tops: PackedFloat32Array) {
+        crate::calls::hit("GSSimPlaylot.set_liquids");
+        self.wet.clear();
+        self.liquids = boxes
+            .iter_shared()
+            .zip(tops.as_slice())
+            .filter_map(|(area, top)| {
+                let area = area.try_to::<Aabb>().ok()?;
+                Some((area.position, area.position + area.size, *top))
+            })
+            .collect();
+    }
+
+    /// Where a body crossed into a liquid since the last call: `players` (id to node), then the `props` (gs-props
+    /// instances), then the nodes behind `nets` (id to behaviour with `prop`).
+    #[func]
+    fn splashes(
+        &mut self,
+        players: AnyDictionary,
+        props: AnyArray,
+        nets: AnyDictionary,
+    ) -> PackedVector3Array {
+        crate::calls::hit("GSSimPlaylot.splashes");
+        let node_name = StringName::from("node");
+        let prop_name = StringName::from("prop");
+        self.wet_next.clear();
+        let mut found = Vec::new();
+        for (_, player) in players.iter_shared() {
+            self.splash(&player, &mut found);
+        }
+        for instance in props.iter_shared() {
+            if let Ok(Some(instance)) = object(&instance) {
+                self.splash(&instance.get(&node_name), &mut found);
+            }
+        }
+        for (_, net) in nets.iter_shared() {
+            if let Ok(Some(net)) = object(&net) {
+                self.splash(&net.get(&prop_name), &mut found);
+            }
+        }
+        std::mem::swap(&mut self.wet, &mut self.wet_next);
+        PackedVector3Array::from(found)
+    }
+
+    /// Writes each stock behaviour's replicated fields from its prop, as `PlaylotPropNet.pull` does. Returns the ids
+    /// left to the script: another script (an NPC's, a vehicle's, a mod's) and a prop with ropes to tell or withdraw.
+    #[func]
+    fn pull_props(&mut self, nets: AnyDictionary, stock: Gd<Script>) -> PackedInt64Array {
+        crate::calls::hit("GSSimPlaylot.pull_props");
+        let names = self.pull.get_or_insert_with(PullNames::new);
+        let stock = stock.instance_id();
+        let mut left = Vec::new();
+        for (id, net) in nets.iter_shared() {
+            let Ok(id) = id.try_to::<i64>() else {
+                continue;
+            };
+            let Ok(Some(mut net)) = object(&net) else {
+                continue;
+            };
+            let script = net.get_script().map(|script| script.instance_id());
+            if script != Some(stock) || !pull_one(names, &mut net) {
+                left.push(id);
+            }
+        }
+        PackedInt64Array::from(left)
+    }
+}
+
+impl GSSimPlaylot {
+    /// Notes whether the node in `value` is in a liquid, and where it splashed if it was dry last time.
+    fn splash(&mut self, value: &Variant, found: &mut Vec<Vector3>) {
+        let Ok(body) = value.try_to::<Gd<Node3D>>() else {
+            return;
+        };
+        if !body.is_inside_tree() {
+            return;
+        }
+        let key = body.instance_id().to_i64();
+        // A sleeping body the physics moves has not moved since it was last asked.
+        let asleep = body
+            .clone()
+            .try_cast::<RigidBody3D>()
+            .is_ok_and(|rigid| rigid.is_sleeping() && !rigid.is_freeze_enabled());
+        if asleep && let Some(&was) = self.wet.get(&key) {
+            self.wet_next.insert(key, was);
+            return;
+        }
+        let at = body.get_global_position();
+        let surface = self
+            .liquids
+            .iter()
+            .find(|(low, high, _)| in_box(vec3(at), vec3(*low), vec3(*high)))
+            .map(|(_, _, top)| *top);
+        self.wet_next.insert(key, surface.is_some());
+        if let Some(top) = surface
+            && self.wet.get(&key) == Some(&false)
+        {
+            found.push(Vector3::new(at.x, top, at.z));
+        }
     }
 }

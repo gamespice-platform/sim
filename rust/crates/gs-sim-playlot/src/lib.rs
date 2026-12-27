@@ -125,5 +125,16 @@ pub fn rope_pull(
     Some((along, wanted / (a.inv_mass + b.inv_mass)))
 }
 
+/// Whether `at` is in the box from `low` to `high`, its faces included (`AABB.has_point`).
+#[must_use]
+pub fn in_box(at: Vec3, low: Vec3, high: Vec3) -> bool {
+    at.x >= low.x
+        && at.y >= low.y
+        && at.z >= low.z
+        && at.x <= high.x
+        && at.y <= high.y
+        && at.z <= high.z
+}
+
 #[cfg(test)]
 mod tests;

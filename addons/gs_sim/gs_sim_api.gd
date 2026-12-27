@@ -165,5 +165,6 @@ extends RefCounted
 # 144: GSSimDeathrunWalk (a stand-in activator's arrival time at every trap's button, its sight and floor rays with them). Additive.
 # 145: GSSimHullRows API 2: `lagged` (a server's lag-compensated hulls in one call) and `viewed` (a client's), both at the
 #      crouch height the mover's view had. Additive.
-const LEVEL := 145
+# 146: GSSimPlaylot.pull_props (the server's prop pull) and set_liquids, splashes (a client's splash check). Additive.
+const LEVEL := 146
 const OLDEST := 1
