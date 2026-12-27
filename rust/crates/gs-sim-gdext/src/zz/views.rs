@@ -1,0 +1,378 @@
+//! Every zombie a client draws, once a frame: how much each is worth, its pose, its flinch and its voice; and the dead
+//! ones until they sink.
+
+use godot::classes::{AnimationPlayer, Camera3D, Node3D};
+use godot::prelude::*;
+use gs_sim_present::{Config, Plane as P, classify};
+
+use super::view::{GSSimZombieView, present_one};
+use super::view_clips::anim;
+use crate::figure::v3;
+
+/// Past this nobody hears a zombie.
+const HEARD: f32 = 45.0;
+/// The most a snapshot's rounding moves the health without a hit.
+const HIT_LEAST: f64 = 0.5;
+const SINK_LAST: f64 = 1.0;
+const SINK_RATE: f64 = 0.6;
+const FULL: i64 = -1;
+
+struct Row {
+    key: i64,
+    body: Gd<Node3D>,
+    view: Gd<Node3D>,
+    /// None for a pack's own view, whose script draws it.
+    core: Option<Gd<GSSimZombieView>>,
+    kind: StringName,
+    common: bool,
+    mutant: bool,
+    voice: i64,
+    last: i64,
+    health: Option<f64>,
+    moan: f64,
+}
+
+struct Corpse {
+    view: Gd<Node3D>,
+    core: Option<Gd<GSSimZombieView>>,
+    left: f64,
+}
+
+/// The crowd's rows.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimZombieViews {
+    rows: Vec<Row>,
+    corpses: Vec<Corpse>,
+}
+
+fn int(node: &Gd<Node3D>, name: &str) -> i64 {
+    node.get(name).try_to::<i64>().unwrap_or(0)
+}
+
+fn real(v: &Variant) -> f64 {
+    v.try_to::<f64>()
+        .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
+        .unwrap_or(0.0)
+}
+
+fn alive(row: &Row) -> bool {
+    row.body.is_instance_valid() && row.view.is_instance_valid()
+}
+
+/// Each row's code from the crowd's LOD object, empty at full cost; and its `offscreen_every`.
+fn codes_of(rows: &[Row], lod: &mut Gd<Object>, camera: Option<&Gd<Camera3D>>) -> (Vec<i32>, i64) {
+    let camera = camera.map_or_else(Variant::nil, |c| c.to_variant());
+    lod.call("refresh", &[camera]);
+    let every = lod.get("offscreen_every").try_to::<i64>().unwrap_or(1);
+    let mut codes = Vec::new();
+    if !lod.call("judges", &[]).booleanize() {
+        return (codes, every);
+    }
+    let Ok(s) = lod.call("settings", &[]).try_to::<PackedFloat64Array>() else {
+        return (codes, every);
+    };
+    let s = s.as_slice();
+    if s.len() < 10 {
+        return (codes, every);
+    }
+    let cfg = Config {
+        near2: s[0],
+        cone: s[1],
+        radius: s[2],
+        farthest2: s[3],
+        far2: s[4],
+        anim_far2: s[5],
+        anim_near2: s[6],
+        figure2: s[7],
+        frustum_on: s[8] != 0.0,
+        occlusion: s[9] != 0.0,
+    };
+    let eye = lod
+        .get("camera_at")
+        .try_to::<Vector3>()
+        .unwrap_or(Vector3::ZERO);
+    let ahead = lod
+        .get("_forward")
+        .try_to::<Vector3>()
+        .unwrap_or(Vector3::FORWARD);
+    let planes: Vec<P> = lod
+        .get("_planes")
+        .try_to::<Array<Plane>>()
+        .map(|planes| {
+            planes
+                .iter_shared()
+                .map(|p| P {
+                    normal: v3(p.normal),
+                    d: p.d,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut flat = Vec::with_capacity(rows.len() * 3);
+    for row in rows {
+        let at = if alive(row) && row.view.is_inside_tree() {
+            row.view.get_global_position()
+        } else {
+            Vector3::splat(f32::INFINITY)
+        };
+        flat.extend([at.x, at.y, at.z]);
+    }
+    classify(&cfg, &flat, v3(eye), v3(ahead), &planes, &mut codes);
+    (codes, every)
+}
+
+fn draw(
+    view: &mut Gd<Node3D>,
+    core: Option<&Gd<GSSimZombieView>>,
+    delta: f64,
+    frame: (i64, i64),
+    code: i64,
+    every: i64,
+) {
+    if let Some(core) = core {
+        present_one(core, delta, frame.0, frame.1, code, every);
+    } else {
+        view.set("lod_code", &code.to_variant());
+        view.call(
+            "present",
+            &[
+                delta.to_variant(),
+                frame.0.to_variant(),
+                frame.1.to_variant(),
+            ],
+        );
+    }
+}
+
+fn cue(audio: &mut Gd<Object>, kind: &StringName, what: &str, at: Vector3) {
+    audio.call(
+        "cue_at",
+        &[
+            kind.to_variant(),
+            StringName::from(what).to_variant(),
+            at.to_variant(),
+        ],
+    );
+}
+
+/// What a zombie says as it starts `a`.
+fn speak(audio: &mut Gd<Object>, row: &Row, a: i64, at: Vector3) {
+    let own = match a {
+        anim::RAGE if row.common => return cue(audio, &row.kind, "rage", at),
+        anim::ATTACK | anim::PIN => return cue(audio, &row.kind, "attack", at),
+        anim::THROW if row.mutant => return cue(audio, &row.kind, "throw", at),
+        anim::FLY if row.mutant && row.last != anim::CHARGE_UP => {
+            return cue(audio, &row.kind, "jet", at);
+        }
+        anim::RAGE
+        | anim::LEAP
+        | anim::CHARGE
+        | anim::VOMIT
+        | anim::SPIT
+        | anim::TONGUE
+        | anim::THROW
+        | anim::SCREAM
+        | anim::GRAB => true,
+        _ => false,
+    };
+    if own {
+        audio.call("special_voice", &[row.kind.to_variant(), at.to_variant()]);
+    }
+}
+
+fn voice(audio: &mut Gd<Object>, row: &mut Row, a: i64, delta: f64, listener: Vector3) {
+    let at = row.body.get_global_position();
+    if row.voice != 0 {
+        audio.call("move", &[row.voice.to_variant(), at.to_variant()]);
+    }
+    if at.distance_to(listener) <= HEARD {
+        if a != row.last {
+            speak(audio, row, a, at);
+        }
+        row.moan -= delta;
+        if row.moan <= 0.0 {
+            row.moan = godot::global::randf_range(4.0, 14.0);
+            if row.common {
+                audio.call(
+                    "cue_at",
+                    &[
+                        row.kind.to_variant(),
+                        StringName::from("idle").to_variant(),
+                        at.to_variant(),
+                        0.8_f64.to_variant(),
+                    ],
+                );
+            }
+        }
+    }
+    row.last = a;
+}
+
+/// Whether a pack's "death" clip has played out: presenting that view again can start it over.
+fn played_out(view: &Gd<Node3D>) -> bool {
+    view.get_children()
+        .iter_shared()
+        .filter_map(|child| child.try_cast::<AnimationPlayer>().ok())
+        .find(|player| player.get_assigned_animation().to_string() == "death")
+        .is_some_and(|player| !player.is_playing())
+}
+
+#[godot_api]
+impl GSSimZombieViews {
+    #[constant]
+    const API: i64 = 1;
+
+    /// Draws [param view] on [param body] from the next frame on. [param core] is the view's native half, null when the
+    /// view's own script draws it. [param voice] is a sound that follows it, 0 for none.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn add(
+        &mut self,
+        key: i64,
+        body: Gd<Node3D>,
+        view: Gd<Node3D>,
+        core: Option<Gd<GSSimZombieView>>,
+        kind: StringName,
+        voice: i64,
+        moan: f64,
+    ) {
+        crate::calls::hit("GSSimZombieViews.add");
+        self.rows.retain(|row| row.key != key);
+        self.rows.push(Row {
+            key,
+            body,
+            view,
+            core,
+            common: kind == StringName::from("common"),
+            mutant: kind == StringName::from("mutant"),
+            kind,
+            voice,
+            last: -1,
+            health: None,
+            moan,
+        });
+    }
+
+    #[func]
+    fn remove(&mut self, key: i64) {
+        crate::calls::hit("GSSimZombieViews.remove");
+        self.rows.retain(|row| row.key != key);
+    }
+
+    /// Keeps a dead [param view] on the floor for [param seconds].
+    #[func]
+    fn lay(&mut self, view: Gd<Node3D>, core: Option<Gd<GSSimZombieView>>, seconds: f64) {
+        crate::calls::hit("GSSimZombieViews.lay");
+        self.corpses.push(Corpse {
+            view,
+            core,
+            left: seconds,
+        });
+    }
+
+    #[func]
+    fn show_corpses(&mut self, on: bool) {
+        crate::calls::hit("GSSimZombieViews.show_corpses");
+        for corpse in &mut self.corpses {
+            if corpse.view.is_instance_valid() {
+                corpse.view.set_visible(on);
+            }
+        }
+    }
+
+    #[func]
+    fn corpse_count(&self) -> i64 {
+        crate::calls::hit("GSSimZombieViews.corpse_count");
+        self.corpses.len() as i64
+    }
+
+    /// One frame of the living. [param lod] is the crowd's `GSGameCrowdLod`, [param audio] null for silence. Returns the
+    /// keys whose body or view is gone, already dropped here.
+    #[func(gd_self)]
+    fn present(
+        mut this: Gd<Self>,
+        delta: f64,
+        listener: Vector3,
+        camera: Option<Gd<Camera3D>>,
+        mut lod: Gd<Object>,
+        mut audio: Option<Gd<Object>>,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimZombieViews.present");
+        // Taken out: a view's script may add or remove a zombie while the crowd is drawn.
+        let mut rows = std::mem::take(&mut this.bind_mut().rows);
+        let (codes, every) = codes_of(&rows, &mut lod, camera.as_ref());
+        let mut gone = PackedInt64Array::new();
+        for (i, row) in rows.iter_mut().enumerate() {
+            if !alive(row) {
+                gone.push(row.key);
+                continue;
+            }
+            let a = int(&row.body, "anim");
+            let flags = int(&row.body, "flags");
+            let health = real(&row.body.get("health"));
+            let was = row.health.replace(health).unwrap_or(health);
+            if health < was - HIT_LEAST && health > 0.0 {
+                let code = int(&row.body, "hit_code");
+                row.view.call(
+                    "flinch_from",
+                    &[code.to_variant(), (health as i64).to_variant()],
+                );
+            }
+            let code = codes.get(i).map_or(FULL, |&c| i64::from(c));
+            draw(
+                &mut row.view,
+                row.core.as_ref(),
+                delta,
+                (a, flags),
+                code,
+                every,
+            );
+            if let Some(audio) = audio.as_mut().filter(|_| row.body.is_instance_valid()) {
+                voice(audio, row, a, delta, listener);
+            }
+        }
+        rows.retain(alive);
+        let mut me = this.bind_mut();
+        let added = std::mem::take(&mut me.rows);
+        rows.retain(|row| added.iter().all(|new| new.key != row.key));
+        rows.extend(added);
+        me.rows = rows;
+        gone
+    }
+
+    /// One frame of the dead: the fall, then the last second sinking.
+    #[func(gd_self)]
+    fn present_corpses(mut this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimZombieViews.present_corpses");
+        let mut corpses = std::mem::take(&mut this.bind_mut().corpses);
+        corpses.retain_mut(|corpse| {
+            corpse.left -= delta;
+            if !corpse.view.is_instance_valid() {
+                return false;
+            }
+            if corpse.core.is_some() || !played_out(&corpse.view) {
+                draw(
+                    &mut corpse.view,
+                    corpse.core.as_ref(),
+                    delta,
+                    (anim::DEAD, 0),
+                    FULL,
+                    1,
+                );
+            }
+            if corpse.left < SINK_LAST {
+                let mut at = corpse.view.get_position();
+                at.y -= (delta * SINK_RATE) as f32;
+                corpse.view.set_position(at);
+            }
+            if corpse.left <= 0.0 {
+                corpse.view.queue_free();
+            }
+            corpse.left > 0.0
+        });
+        let mut me = this.bind_mut();
+        corpses.append(&mut me.corpses);
+        me.corpses = corpses;
+    }
+}

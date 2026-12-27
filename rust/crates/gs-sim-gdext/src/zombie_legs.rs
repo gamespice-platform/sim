@@ -93,6 +93,7 @@ impl GSSimZombieLegs {
         let look = Look {
             height,
             run_duty,
+            run_stride: 1.0,
             limited,
         };
         self.kernel.bind(legs, look, arms);
@@ -189,6 +190,7 @@ impl GSSimZombieLegs {
             held,
             delta,
             running,
+            crawling: false,
             drop_kept,
             lean,
             frame: Engine::singleton().get_process_frames() as i64,
@@ -352,7 +354,7 @@ impl GSSimZombieLegs {
     }
 }
 
-fn pelvis(base: Vector3, mean: Vector3) -> Pelvis {
+pub(crate) fn pelvis(base: Vector3, mean: Vector3) -> Pelvis {
     Pelvis {
         base: v3(base),
         mean: v3(mean),
@@ -360,7 +362,7 @@ fn pelvis(base: Vector3, mean: Vector3) -> Pelvis {
 }
 
 /// Every bone under `bone`, the last child first, as the script walks them.
-fn under(skeleton: &Gd<Skeleton3D>, bone: i32) -> Vec<i32> {
+pub(crate) fn under(skeleton: &Gd<Skeleton3D>, bone: i32) -> Vec<i32> {
     let mut out = Vec::new();
     let mut open = skeleton.get_bone_children(bone).to_vec();
     while let Some(next) = open.pop() {

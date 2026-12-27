@@ -870,6 +870,8 @@ mod zombie_body;
 mod zombie_legs;
 #[cfg(feature = "zones")]
 mod zones;
+#[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
+mod zz;
 #[cfg(feature = "zombie")]
 mod zz_ballistics;
 #[cfg(feature = "survivors")]

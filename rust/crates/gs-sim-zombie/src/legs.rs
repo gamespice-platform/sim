@@ -42,6 +42,8 @@ const WALK_DIP: f64 = 0.12;
 const RUN_DIP: f64 = 0.2;
 const LEAN_DROP: f64 = 0.22;
 const DROP_FALL: f64 = 1.5;
+/// A crawl's step of an upright one's: its hips are low and behind, and a longer stance drags the toe at both ends.
+const CRAWL_STEP: f64 = 0.5;
 /// The body height the paces are measured on.
 const TALL: f64 = 1.75;
 
@@ -85,6 +87,8 @@ pub struct Look {
     pub height: f64,
     /// The least share of a run's cycle a foot stands.
     pub run_duty: f64,
+    /// The look's own share of a run's stride, 1 for none.
+    pub run_stride: f64,
     /// Whether the leg bones' turn is capped (every kind but the common).
     pub limited: bool,
 }
@@ -107,6 +111,8 @@ pub struct Stride {
     pub held: f64,
     pub delta: f64,
     pub running: bool,
+    /// On all fours with both legs: shorter steps, centred where the clip has the feet.
+    pub crawling: bool,
     pub drop_kept: f64,
     pub lean: f64,
     /// The drawn frame's number and length, for the turn cap.
@@ -136,6 +142,7 @@ impl Default for ZombieLegs {
             look: Look {
                 height: TALL,
                 run_duty: 0.0,
+                run_stride: 1.0,
                 limited: false,
             },
             arms: Vec::new(),
@@ -408,6 +415,22 @@ impl ZombieLegs {
         self.yaw.clear();
     }
 
+    /// The ground one gait cycle covers at this frame's pace ([`Self::plant`]'s own), for the phase the caller keeps.
+    pub fn cycle(&self, speed: f64, scale: f64, running: bool, crawling: bool) -> f64 {
+        if !running || self.legs.is_empty() {
+            let share = if crawling { CRAWL_STEP } else { 1.0 };
+            return 2.0 * step_length(speed, self.look.height) * share;
+        }
+        let reach = clampf(remap(self.pace(speed), 1.0, 6.0, 0.6, 1.05), 0.5, 1.1)
+            * self.look.run_stride;
+        self.legs[0].length * scale * reach / self.run_duty(speed)
+    }
+
+    /// Whether both legs were measured.
+    pub fn has_legs(&self) -> bool {
+        !self.legs.is_empty()
+    }
+
     /// The leg bones' last rotations forgotten.
     pub fn forget_turns(&mut self) {
         self.prev.fill([None; 2]);
@@ -500,22 +523,25 @@ impl ZombieLegs {
 
     /// `_cycle_metres`: the ground one gait cycle covers.
     fn cycle_metres(&self, s: &Stride) -> f64 {
-        if !s.running {
-            return 2.0 * step_length(s.speed, self.look.height);
-        }
-        let reach = clampf(remap(self.pace(s.speed), 1.0, 6.0, 0.6, 1.05), 0.5, 1.1);
-        self.legs[0].length * scale_y(&s.to_world) * reach / self.run_duty(s.speed)
+        self.cycle(s.speed, scale_y(&s.to_world), s.running, s.crawling)
     }
 
-    /// `_hips_ahead`: how far a run's clip carries the hips ahead of its feet's rest.
-    fn hips_ahead<P: Pose>(&self, p: &P, running: bool) -> f64 {
-        if !running {
+    /// `_hips_ahead`: how far a run's clip carries the hips ahead of its feet's rest; a crawl's steps are centred where its
+    /// clip has the feet, well behind where the body stands.
+    fn hips_ahead<P: Pose>(&self, p: &P, s: &Stride) -> f64 {
+        if !s.running && !s.crawling {
             return 0.0;
         }
         let ahead = self.legs.iter().fold(0.0, |sum, leg| {
-            sum + (f64::from(global_pose(p, leg.upper).origin.z) - f64::from(leg.rest.z))
+            let at = if s.crawling {
+                leg.ankle_now(p)
+            } else {
+                global_pose(p, leg.upper).origin
+            };
+            sum + (f64::from(at.z) - f64::from(leg.rest.z))
         });
-        HIPS_AHEAD_SHARE * ahead / self.legs.len() as f64
+        let share = if s.crawling { 1.0 } else { HIPS_AHEAD_SHARE };
+        share * ahead / self.legs.len() as f64
     }
 
     /// `_twist_of`: a foot's heading from its body's, held while it stands and brought round while it swings.
@@ -542,7 +568,7 @@ impl ZombieLegs {
         }
         self.lift_pelvis(p, Vec3::default(), &s.pelvis, s.held);
         let to_skeleton = s.to_world.affine_inverse();
-        let ahead = vec(0.0, 0.0, self.hips_ahead(p, s.running));
+        let ahead = vec(0.0, 0.0, self.hips_ahead(p, s));
         let mut feet: Vec<Vec3> = self
             .legs
             .iter()
@@ -733,6 +759,7 @@ mod tests {
         let look = Look {
             height: 1.75,
             run_duty: 0.0,
+            run_stride: 1.0,
             limited: true,
         };
         out.bind(legs, look, Vec::new());
@@ -755,6 +782,7 @@ mod tests {
             held: 1.0,
             delta: 1.0 / 60.0,
             running: false,
+            crawling: false,
             drop_kept: 0.0,
             lean: 0.0,
             frame,
