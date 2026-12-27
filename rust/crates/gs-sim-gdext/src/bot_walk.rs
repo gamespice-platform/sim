@@ -7,7 +7,7 @@
 use crate::sight::{GSSimSightRay, SightQuery};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
-use gs_sim_seek::walk::{Rules, body_clear, next_corner};
+use gs_sim_seek::walk::{Rules, body_clear, hop_and_duck, next_corner};
 
 /// The body a stand-in walks, and what stops it.
 #[derive(GodotClass)]
@@ -52,6 +52,35 @@ impl GSSimBotWalk {
             Some(c) => c.clear_to(query, gv(a), gv(b)),
             None => true,
         })
+    }
+
+    /// game-hide-n-seek's `_hop_and_duck`: bit 1 to jump (the corner is above a step and a jump
+    /// link's foot in `feet` is near), bit 2 to crouch (`ray` meets something over the head one
+    /// pace along `dir`).
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn hop_and_duck(
+        &self,
+        ray: Gd<GSSimSightRay>,
+        feet: PackedVector3Array,
+        at: Vector3,
+        corner: Vector3,
+        dir: Vector3,
+        height: f64,
+        grounded: bool,
+    ) -> i64 {
+        crate::calls::hit("GSSimBotWalk.hop_and_duck");
+        let ray = ray.bind();
+        i64::from(hop_and_duck(
+            &self.rules,
+            v3(at),
+            v3(corner),
+            v3(dir),
+            height,
+            grounded,
+            &mut feet.as_slice().iter().map(|p| v3(*p)),
+            &mut |a, b| ray.line(gv(a), gv(b)),
+        ))
     }
 
     /// `_next_corner`: the corner of [param path] a walker at [param at] is on its way to, from

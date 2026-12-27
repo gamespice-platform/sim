@@ -352,6 +352,8 @@ mod room_rays;
 mod snow_live;
 #[cfg(feature = "present")]
 mod stat_graph;
+#[cfg(feature = "crowd")]
+mod stomp_pairs;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;

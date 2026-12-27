@@ -27,6 +27,7 @@ const MODULES := {
 	&"mark_crowd": &"GSSimMarkCrowd",
 	&"crowd": &"GSSimCrowdGrid",
 	&"crowd_step": &"GSSimCrowdStep",
+	&"stomp": &"GSSimStompPairs",
 	&"weapon": &"GSSimWeaponSpread",
 	&"weapon_idle": &"GSSimWeaponIdleBatch",
 	&"weapon_lanes": &"GSSimWeaponLanes",

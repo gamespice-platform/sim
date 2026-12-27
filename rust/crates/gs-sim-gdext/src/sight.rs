@@ -319,9 +319,37 @@ impl GSSimSightRay {
         let mut query = self.query.lock().unwrap_or_else(|e| e.into_inner());
         self.conf.clear_to(&mut query, from, to)
     }
+
+    /// How many of `slots` (without `skip`) have a line from their `eyes` entry to `to`, each
+    /// asked as `clear_to` asks it (a game's `_witnesses`). A slot outside `eyes` counts nobody.
+    #[func]
+    fn clear_count(
+        &self,
+        eyes: PackedVector3Array,
+        slots: PackedInt32Array,
+        skip: i64,
+        to: Vector3,
+    ) -> i64 {
+        crate::calls::hit("GSSimSightRay.clear_count");
+        let eyes = eyes.as_slice();
+        let seen = slots
+            .as_slice()
+            .iter()
+            .filter(|&&slot| i64::from(slot) != skip)
+            .filter_map(|&slot| usize::try_from(slot).ok().and_then(|i| eyes.get(i)))
+            .filter(|&&eye| self.line(eye, to))
+            .count();
+        seen as i64
+    }
 }
 
 impl GSSimSightRay {
+    /// `clear_to` for another class of this library, on this ray's own query.
+    pub fn line(&self, from: Vector3, to: Vector3) -> bool {
+        let mut query = self.query.lock().unwrap_or_else(|e| e.into_inner());
+        self.conf.clear_to(&mut query, from, to)
+    }
+
     /// The bound configuration, for a mind that asks it directly.
     pub fn conf(&self) -> Arc<SightConf> {
         self.conf.clone()

@@ -44,6 +44,46 @@ pub fn pass_within(path: &[Vec3], i: usize) -> f64 {
     }
 }
 
+/// [`hop_and_duck`]'s bits.
+pub const JUMP: u8 = 1;
+pub const CROUCH: u8 = 2;
+
+/// Whether a walker hops or ducks on its way: [`JUMP`] when the corner is more than a step up, it
+/// is grounded and a jump link's foot is near; [`CROUCH`] when the way over its head one pace
+/// along `dir` is not `clear`. `height` is the standing body's.
+#[allow(clippy::too_many_arguments)]
+pub fn hop_and_duck(
+    rules: &Rules,
+    at: Vec3,
+    corner: Vec3,
+    dir: Vec3,
+    height: f64,
+    grounded: bool,
+    feet: &mut dyn Iterator<Item = Vec3>,
+    clear: &mut dyn FnMut(Vec3, Vec3) -> bool,
+) -> u8 {
+    let mut bits = 0;
+    if f64::from(corner.y) - f64::from(at.y) > rules.step + 0.05
+        && grounded
+        && feet.any(|foot| {
+            let (x, z) = flat(at, foot);
+            f64::from(Vec3::new(x, 0.0, z).length()) < 1.2
+                && (f64::from(foot.y) - f64::from(at.y)).abs() < 0.6
+        })
+    {
+        bits |= JUMP;
+    }
+    if f64::from(dir.length()) > 0.01 {
+        let ahead = at + dir.normalized().scale(0.6);
+        let low = ahead + Vec3::new(0.0, 0.5, 0.0);
+        let high = ahead + Vec3::new(0.0, (height + 0.05) as f32, 0.0);
+        if !clear(low, high) {
+            bits |= CROUCH;
+        }
+    }
+    bits
+}
+
 /// `_body_clear`: whether a body walking straight from `at` to `to` meets nothing on three lines
 /// at two heights.
 pub fn body_clear(
@@ -149,5 +189,41 @@ mod tests {
         assert_eq!(asked[2].1, Vec3::new(2.0, 0.47, -0.35));
         let up = Vec3::new(2.0, 0.5, 0.0);
         assert!(body_clear(&RULES, at(0.0, 0.0), up, &mut |_, _| false));
+    }
+}
+
+#[cfg(test)]
+mod hop_tests {
+    use super::*;
+
+    #[test]
+    fn jumps_at_a_near_foot_and_ducks_under_a_blocked_head() {
+        let rules = Rules {
+            radius: 0.35,
+            step: 0.4,
+            corner_close: 0.2,
+            level: 1.0,
+        };
+        let at = Vec3::default();
+        let up = Vec3::new(0.0, 1.0, 1.0);
+        let along = Vec3::new(0.0, 0.0, 1.0);
+        let near = [Vec3::new(0.5, 0.0, 0.5)];
+        let far = [Vec3::new(3.0, 0.0, 0.0)];
+        let ask = |feet: &[Vec3], grounded, open: bool| {
+            hop_and_duck(
+                &rules,
+                at,
+                up,
+                along,
+                1.8,
+                grounded,
+                &mut feet.iter().copied(),
+                &mut |_, _| open,
+            )
+        };
+        assert_eq!(ask(&near, true, true), JUMP);
+        assert_eq!(ask(&near, false, true), 0);
+        assert_eq!(ask(&far, true, false), CROUCH);
+        assert_eq!(ask(&near, true, false), JUMP | CROUCH);
     }
 }
