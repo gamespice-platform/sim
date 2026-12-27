@@ -3,8 +3,8 @@
 /// `names!(Keys { doc, lightning, upper = "Upper" })`: a struct of `StringName`s, each its field's name or the text given.
 macro_rules! names {
     ($name:ident { $($field:ident $(= $text:literal)?),* $(,)? }) => {
-        struct $name {
-            $($field: godot::prelude::StringName,)*
+        pub(crate) struct $name {
+            $(pub(crate) $field: godot::prelude::StringName,)*
         }
 
         impl Default for $name {

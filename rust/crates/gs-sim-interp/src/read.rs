@@ -3,7 +3,7 @@
 //! nothing and never extrapolate. A blend here is the script's global `lerp` on two floats or two
 //! vectors of one kind; any other pair, quaternions included, switches at the midpoint.
 
-use super::{Interp, Other, Shared, Value, Values, find, len2, len3, lerp32};
+use super::{Interp, Other, Shared, Value, Values, find, len2, len3, lerp_degrees, lerp32};
 
 /// `lerp(a, b, alpha)` for a matching float or vector pair, else `a if alpha < 0.5 else b`.
 fn pick<O: Other>(a: &Value<O>, b: &Value<O>, alpha: f64) -> Value<O> {
@@ -31,8 +31,16 @@ fn get<O: Clone>(sample: &Shared<O>, key: u32) -> Option<Value<O>> {
 }
 
 /// The script's `if a == null or b == null: return b if b != null else a`, then the blend.
-fn between<O: Other>(a: Option<Value<O>>, b: Option<Value<O>>, alpha: f64) -> Option<Value<O>> {
+fn between<O: Other>(
+    a: Option<Value<O>>,
+    b: Option<Value<O>>,
+    alpha: f64,
+    angle: bool,
+) -> Option<Value<O>> {
     match (a, b) {
+        (Some(Value::Float(a)), Some(Value::Float(b))) if angle => {
+            Some(Value::Float(lerp_degrees(a, b, alpha)))
+        }
         (Some(a), Some(b)) => Some(pick(&a, &b, alpha)),
         (a, None) => a,
         (None, b) => b,
@@ -140,7 +148,8 @@ impl<O: Other, P> Interp<O, P> {
             } else {
                 (render - older) / (newer - older)
             };
-            return between(get(samples[i], key), get(samples[i + 1], key), alpha);
+            let angle = track.angles().contains(&key);
+            return between(get(samples[i], key), get(samples[i + 1], key), alpha, angle);
         }
         get(samples[last], key)
     }
@@ -177,7 +186,8 @@ impl<O: Other, P> Interp<O, P> {
         } else {
             ((render - older_tick as f64) / (newer_tick - older_tick) as f64).clamp(0.0, 1.0)
         };
-        between(get(samples[i], key), get(samples[j], key), alpha)
+        let angle = track.angles().contains(&key);
+        between(get(samples[i], key), get(samples[j], key), alpha, angle)
     }
 }
 

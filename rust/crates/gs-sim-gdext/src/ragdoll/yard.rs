@@ -17,8 +17,9 @@ use godot::classes::{Engine, INode, Node, Node3D, Script, Skeleton3D, Time};
 use godot::prelude::*;
 use gs_sim_math::clampf;
 
-/// The script's `LIMB_SPIN_CEILING` and `LIMB_SPIN_FREE_SECONDS`.
-const SPIN_CEILING: f64 = 14.0;
+/// The script's `LIMB_SPIN_CEILING`, `LIMB_SPIN_START_CEILING` and `LIMB_SPIN_FREE_SECONDS`.
+const SPIN_CEILING: f64 = 10.0;
+const SPIN_START_CEILING: f64 = 18.0;
 const SPIN_FREE_SECONDS: f64 = 0.4;
 /// The script's `DRIVE_FULL`, `DRIVE_LAND_FADE` and `DRIVE_GRIP`.
 const DRIVE_FULL: f64 = 0.35;
@@ -500,9 +501,12 @@ fn follow_step(
         turn = 1 - turn;
         write(body, &k.reach_turn, turn);
     }
-    if age >= SPIN_FREE_SECONDS {
-        flags |= CAP;
-    }
+    flags |= CAP;
+    let ceiling = if age >= SPIN_FREE_SECONDS {
+        SPIN_CEILING
+    } else {
+        SPIN_START_CEILING
+    };
     fall.steps_noted = read::<i64>(body, &k.steps_noted) + 1;
     write(body, &k.steps_noted, fall.steps_noted);
     fall.poser.bind_mut().run_passes(
@@ -514,7 +518,7 @@ fn follow_step(
         delta,
         age,
         grip,
-        SPIN_CEILING,
+        ceiling,
     );
 }
 

@@ -4,7 +4,7 @@
 
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
-use gs_sim_figure::secondary::{Motion, Secondary};
+use gs_sim_figure::secondary::{Motion, Rig, Secondary};
 use gs_sim_math::{Quat, Vec3, Xform};
 
 use crate::figure::{Skel, parents_of, xf};
@@ -18,6 +18,34 @@ struct Body {
     seen: (i64, i32),
     parents: Vec<i32>,
     thighs: [i32; 2],
+}
+
+/// The pelvis (only when the legs hang from somewhere else) and the head's and chest's rests.
+fn rig_of(skeleton: &Gd<Skeleton3D>, body: &Body) -> Rig {
+    let rest = |name: &str| {
+        let bone = skeleton.find_bone(name);
+        if bone < 0 {
+            return [0.0, 0.0, 0.0, 1.0];
+        }
+        let q = skeleton.get_bone_global_rest(bone).basis.get_quaternion();
+        [q.x, q.y, q.z, q.w]
+    };
+    let mut hips = skeleton.find_bone("Hips");
+    for &thigh in &body.thighs {
+        let mut at = thigh;
+        while at >= 0 {
+            if at == hips {
+                hips = -1;
+                break;
+            }
+            at = body.parents.get(at as usize).copied().unwrap_or(-1);
+        }
+    }
+    Rig {
+        hips,
+        head_rest: rest("Head"),
+        chest_rest: rest("Torso"),
+    }
 }
 
 /// One figure's secondary motion.
@@ -39,7 +67,15 @@ impl GSSimSecondary {
         self.state.tune(values.as_slice());
     }
 
-    /// Lean, side, lag, fold, shrug, twist, weight, clock and stride, by index.
+    /// The shaping values (variation, seed, pelvis, strafe, head, chest, overlap), in
+    /// `gs_sim_figure::secondary`'s order.
+    #[func]
+    fn shape(&mut self, values: PackedFloat64Array) {
+        crate::calls::hit("GSSimSecondary.shape");
+        self.state.shape(values.as_slice());
+    }
+
+    /// Lean, side, lag, fold, shrug, twist, weight, clock, stride and strafe, by index.
     #[func]
     fn value(&self, index: i64) -> f64 {
         crate::calls::hit("GSSimSecondary.value");
@@ -124,6 +160,7 @@ impl GSSimSecondary {
                 parents: parents_of(&skeleton),
                 thighs: THIGHS.map(|name| skeleton.find_bone(name)),
             };
+            self.state.set_rig(rig_of(&skeleton, &self.body));
         }
         let mut pose = Skel::new(
             &mut skeleton,

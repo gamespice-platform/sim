@@ -96,6 +96,8 @@ pub struct Track<O, P> {
     samples: VecDeque<Shared<O>>,
     offsets: Vec<(u32, Offset)>,
     ahead_from: Option<(Shared<O>, Shared<O>)>,
+    /// Keys blended as degrees (`GSNetVar.Type.ANGLE`); `None` until the binding has read them.
+    angles: Option<Vec<u32>>,
     pub plan: P,
 }
 
@@ -105,6 +107,7 @@ impl<O, P: Default> Track<O, P> {
             samples: VecDeque::new(),
             offsets: Vec::new(),
             ahead_from: None,
+            angles: None,
             plan: P::default(),
         }
     }
@@ -134,6 +137,10 @@ impl<O: Clone, P> Track<O, P> {
 }
 
 impl<O, P> Track<O, P> {
+    fn angles(&self) -> &[u32] {
+        self.angles.as_deref().unwrap_or_default()
+    }
+
     /// `Track.push`: in tick order, a duplicate tick merged into the stored sample.
     fn push(&mut self, tick: i64, values: Values<O>) {
         let s = &mut self.samples;
@@ -194,6 +201,13 @@ fn len2(v: [f32; 2]) -> f32 {
     (v[0] * v[0] + v[1] * v[1]).sqrt()
 }
 
+/// An `ANGLE` in degrees, the short way round: `from` starts a whole turn over when that brings it
+/// nearer `to`, so the result ends on `to` and may leave 0..360. The script's `snappedf` sum.
+pub fn lerp_degrees(from: f64, to: f64, alpha: f64) -> f64 {
+    let from = from + ((to - from) / 360.0 + 0.5).floor() * 360.0;
+    from + (to - from) * alpha
+}
+
 /// `_blend_value`, with `_blend`'s inlined float and `Vector3` cases (the same arithmetic).
 fn blend_value<O: Other>(from: &Value<O>, to: &Value<O>, alpha: f64) -> Value<O> {
     match (from, to) {
@@ -219,7 +233,7 @@ fn blend_value<O: Other>(from: &Value<O>, to: &Value<O>, alpha: f64) -> Value<O>
 }
 
 /// `_blend`: newer's keys in order, then those only the older sample has.
-fn blend<O: Other>(older: &Values<O>, newer: &Values<O>, alpha: f64) -> Values<O> {
+fn blend<O: Other>(older: &Values<O>, newer: &Values<O>, alpha: f64, angles: &[u32]) -> Values<O> {
     let mut out: Values<O> = Vec::with_capacity(newer.len().max(older.len()));
     let mut shared = 0;
     for (k, to) in newer {
@@ -227,7 +241,15 @@ fn blend<O: Other>(older: &Values<O>, newer: &Values<O>, alpha: f64) -> Values<O
             None => out.push((*k, to.clone())),
             Some(from) => {
                 shared += 1;
-                out.push((*k, blend_value(from, to, alpha)));
+                out.push((
+                    *k,
+                    match (from, to) {
+                        (Value::Float(a), Value::Float(b)) if angles.contains(k) => {
+                            Value::Float(lerp_degrees(*a, *b, alpha))
+                        }
+                        _ => blend_value(from, to, alpha),
+                    },
+                ));
             }
         }
     }
@@ -324,7 +346,7 @@ fn sample_track<O: Other, P>(
                 (render - older_tick) / span
             }
             .clamp(0.0, 1.0);
-            return blend(&older.values, &newer.values, alpha);
+            return blend(&older.values, &newer.values, alpha, track.angles());
         }
     }
     newest.values.clone()
@@ -515,6 +537,18 @@ impl<O: Other, P: Default> Interp<O, P> {
             return None;
         }
         Some(ease_resume(track, values, render, frame_elapsed, cfg))
+    }
+
+    /// Whether `net_id` has a track still waiting for [`Interp::set_angles`].
+    pub fn wants_angles(&self, net_id: i64) -> bool {
+        self.tracks.get(&net_id).is_some_and(|t| t.angles.is_none())
+    }
+
+    /// The keys of `net_id`'s track that are angles in degrees, for every later blend and read.
+    pub fn set_angles(&mut self, net_id: i64, angles: Vec<u32>) {
+        if let Some(track) = self.tracks.get_mut(&net_id) {
+            track.angles = Some(angles);
+        }
     }
 
     /// The binding's write plan for `net_id`'s track.

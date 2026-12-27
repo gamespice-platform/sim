@@ -11,6 +11,10 @@ use gs_sim_math::{Quat, Vec3, Xform, lerp_f32, maxf, minf, quat_slerp};
 const NEAR_STEPS: usize = 1;
 const NEAR_SLACK: f64 = 0.005;
 const NEAR_ADVANCE: f64 = 0.2;
+/// How far (m) under the view's bottom edge every arm joint must lie to be out of sight: a hand past its knuckle.
+const UNSEEN_MARGIN: f32 = 0.12;
+/// The narrowest view taken for that (half-height at 1 m): under a zoom the arms keep their own lens.
+const UNSEEN_EDGE_MIN: f32 = 0.5;
 /// `LEAN_SLACK`.
 const LEAN_SLACK: f64 = 0.97;
 
@@ -59,9 +63,36 @@ pub struct Swap {
     pub wrists: [i32; 2],
     from: Vec<Quat>,
     to: Vec<Quat>,
+    /// How far the running ease was (none: the next one is new), whether this tick eased, and whether it is skipped.
+    last: Option<f64>,
+    eased: bool,
+    cut: bool,
+}
+
+/// The camera a cut is judged from: the skeleton in its space, and the view's half-height at 1 m.
+#[derive(Clone, Copy, Debug)]
+pub struct SwapView {
+    pub skel_to_eye: Xform,
+    pub edge: f32,
 }
 
 impl Swap {
+    /// Whether the kept pose lies wholly under the view: nobody sees a jump from it. Leaves the pose at `to`.
+    fn unseen<P: Pose>(&self, p: &mut P, view: &SwapView) -> bool {
+        for (&b, &from) in self.bones.iter().zip(&self.from) {
+            p.set_rot(b, from);
+        }
+        let edge = view.edge.max(UNSEEN_EDGE_MIN);
+        let under = self.bones.iter().all(|&b| {
+            let at = view.skel_to_eye.xform(global_pose(p, b).origin);
+            at.y - at.z * edge < -UNSEEN_MARGIN
+        });
+        for (&b, &to) in self.bones.iter().zip(&self.to) {
+            p.set_rot(b, to);
+        }
+        under
+    }
+
     /// Names the bones and wrists. A cut changes the wrists and eases from the pose kept before it, so
     /// that pose goes only when the bones differ.
     pub fn set(&mut self, bones: &[i32], wrists: [i32; 2]) {
@@ -79,7 +110,9 @@ impl Swap {
 
     /// `_swap_blend`'s ease: from the kept pose to this tick's, `t` of the way, taken further on where a
     /// wrist would pass nearer the eye than both ends. `starts` is each wrist's distance at the cut;
-    /// `folded`: the support arm is folding away and has no floor.
+    /// `folded`: the support arm is folding away and has no floor. A cut made while the kept pose lay out
+    /// of `view` (asked once a cut) is not eased: that held the hands off the new weapon's grips for nothing.
+    #[allow(clippy::too_many_arguments)]
     pub fn ease<P: Pose>(
         &mut self,
         p: &mut P,
@@ -88,12 +121,21 @@ impl Swap {
         mut t: f64,
         starts: [f64; 2],
         folded: bool,
+        view: impl FnOnce() -> Option<SwapView>,
     ) {
         if !self.kept() {
             return;
         }
         self.to.clear();
         self.to.extend(self.bones.iter().map(|&b| p.rot(b)));
+        if self.last.is_none_or(|last| t <= last) {
+            self.cut = view().is_some_and(|v| self.unseen(p, &v));
+        }
+        self.eased = true;
+        self.last = Some(t);
+        if self.cut {
+            return;
+        }
         let [right, left] = self.wrists;
         let floor_right = minf(wrist_eye(p, skel, eye, right), starts[0]);
         let floor_left = if folded {
@@ -121,6 +163,9 @@ impl Swap {
     pub fn keep<P: Pose>(&mut self, p: &P, skel: &Xform, eye: Vec3) -> [f64; 2] {
         self.from.clear();
         self.from.extend(self.bones.iter().map(|&b| p.rot(b)));
+        if !std::mem::take(&mut self.eased) {
+            self.last = None;
+        }
         self.wrists.map(|w| wrist_eye(p, skel, eye, w))
     }
 }
@@ -374,8 +419,48 @@ mod tests {
         swap.set(&BONES, [-1, 3]);
         assert!(swap.kept());
         arm.rot[1] = [0.0, 0.0, 1.0, 0.0];
-        swap.ease(&mut arm, &Xform::IDENTITY, eye, 0.0, near, false);
+        swap.ease(&mut arm, &Xform::IDENTITY, eye, 0.0, near, false, || None);
         assert_eq!(arm.rot[1], [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// The arm rotations after a cut to a turned pose, eased to `t` with the skeleton `down` metres under the eye.
+    fn cut_at(swap: &mut Swap, arm: &mut Arm, down: f32, t: f64) -> Quat {
+        let view = SwapView {
+            skel_to_eye: Xform {
+                origin: Vec3::new(0.0, -down, -0.4),
+                ..Xform::IDENTITY
+            },
+            edge: 0.7,
+        };
+        arm.rot[1] = [0.0, 0.0, 1.0, 0.0];
+        let far = [f64::INFINITY; 2];
+        swap.ease(
+            arm,
+            &Xform::IDENTITY,
+            Vec3::default(),
+            t,
+            far,
+            false,
+            || Some(view),
+        );
+        arm.rot[1]
+    }
+
+    #[test]
+    fn a_cut_out_of_sight_is_not_eased() {
+        let (old, new) = ([0.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 0.0]);
+        let mut arm = Arm::new();
+        let mut swap = Swap::default();
+        swap.set(&BONES, [3, -1]);
+        swap.keep(&arm, &Xform::IDENTITY, Vec3::default());
+        assert_eq!(cut_at(&mut swap, &mut arm, 1.5, 0.0), new);
+        // Decided once a cut: arms that rise into view later stay on the new pose.
+        assert_eq!(cut_at(&mut swap, &mut arm, 0.3, 0.2), new);
+        // The next cut starts over, seen this time.
+        arm.rot[1] = old;
+        swap.keep(&arm, &Xform::IDENTITY, Vec3::default());
+        assert_eq!(cut_at(&mut swap, &mut arm, 0.3, 0.0), old);
+        assert_ne!(cut_at(&mut swap, &mut arm, 1.5, 0.5), new);
     }
 
     #[test]

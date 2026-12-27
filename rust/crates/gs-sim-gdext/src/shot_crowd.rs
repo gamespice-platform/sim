@@ -16,6 +16,9 @@ use gs_sim_math::Vec3;
 use gs_sim_present::effects::{Draw, Effect, Kind, Mark, distance_scale, mark};
 use gs_sim_present::shot;
 
+#[cfg(feature = "audio")]
+use crate::shot_impacts::{Heard, Impacts};
+
 /// How many bodies the ray may pass when the game says where a body is hit.
 const PASSES: usize = 8;
 /// How far behind the muzzle a flash light's own shooter stands clear of a wall, metres.
@@ -120,13 +123,12 @@ struct Rules {
 }
 
 #[derive(GodotClass)]
-#[class(base = RefCounted, init)]
+#[class(base = RefCounted)]
 pub struct GSSimShotCrowd {
     host: Option<Gd<Node>>,
     quad: Option<Gd<Mesh>>,
     streak: Option<Gd<Mesh>>,
     materials: Vec<Option<Gd<Material>>>,
-    #[init(val = Callable::invalid())]
     light_ok: Callable,
     trim_secs: f64,
     window: f64,
@@ -135,6 +137,34 @@ pub struct GSSimShotCrowd {
     rows: Vec<Row>,
     scars: VecDeque<Scar>,
     clock: f64,
+    #[cfg(feature = "audio")]
+    impacts: Option<Impacts>,
+    placing: bool,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for GSSimShotCrowd {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            host: Default::default(),
+            quad: Default::default(),
+            streak: Default::default(),
+            materials: Default::default(),
+            light_ok: Callable::invalid(),
+            trim_secs: Default::default(),
+            window: Default::default(),
+            shelves: Default::default(),
+            lamps: Default::default(),
+            rows: Default::default(),
+            scars: Default::default(),
+            clock: Default::default(),
+            #[cfg(feature = "audio")]
+            impacts: Default::default(),
+            placing: Default::default(),
+            base,
+        }
+    }
 }
 
 #[godot_api]
@@ -165,6 +195,23 @@ impl GSSimShotCrowd {
         self.trim_secs = trim_secs;
     }
 
+    /// The sounds of landed shots play here from now on, on the shooter's own `_voices`: [param variants] answers a stock
+    /// sound's recordings once per name, [param lookup] is `GSAudioStock.surface_of` (invalid: no surfaces), [param copy]
+    /// answers a recording's decoded copy, which plays [param headroom_db] louder.
+    #[cfg(feature = "audio")]
+    #[func]
+    fn set_impacts(
+        &mut self,
+        variants: Callable,
+        lookup: Callable,
+        copy: Callable,
+        headroom_db: f64,
+    ) {
+        crate::calls::hit("GSSimShotCrowd.set_impacts");
+        let lookup = lookup.is_valid().then_some(lookup);
+        self.impacts = Some(Impacts::new(variants, lookup, copy, headroom_db));
+    }
+
     /// Builds idle quads up to [param quads] of each look and flash lights up to [param lights], so a crowd's first shots
     /// create nothing.
     #[func]
@@ -192,7 +239,9 @@ impl GSSimShotCrowd {
     /// Draws one shot of [param owner] from [param muzzle] along [param direction]. [param flash_size] of 0 draws no
     /// flash. [param flash]: light, the class's size, light reach, petals, petal length, petal life, petal hold, 1 for a
     /// sniper. [param round]: tracer width, tracer length, hit scale. [param rules]: live effects, marks, reach, light
-    /// scale, lights (0 = none), light distance, impact distance, the clear way past the camera, collision mask.
+    /// scale, lights (0 = none), light distance, impact distance, the clear way past the camera, collision mask; then, for
+    /// the impact to be heard (see [method set_impacts]): decibels, how far it is heard (0 anywhere), voices, 1 where a
+    /// voice start is slow. The pieces riding a gun place themselves once the guns are posed.
     /// [param body_trace] set, the ray passes characters and it decides them. The flash rides [param carrier], whose
     /// barrel is at [param barrel] now, and [param pack] (a flash already placed) with it.
     /// Returns empty for no impact, else [position, on a body, collider, shape, drawn].
@@ -233,6 +282,9 @@ impl GSSimShotCrowd {
         };
         let id = owner.instance_id().to_i64();
         let eye = self.eye();
+        if carrier.is_some() {
+            self.place_soon();
+        }
         let mut space = owner
             .get_world_3d()
             .and_then(|w| w.get_direct_space_state());
@@ -259,6 +311,28 @@ impl GSSimShotCrowd {
         };
         let body = is_body(found.collider.as_ref());
         let drew = self.impact(id, &found, body, round[2], &rules, eye);
+        #[cfg(feature = "audio")]
+        if r.len() >= 13 {
+            let heard = Heard {
+                volume_db: r[9],
+                distance: r[10],
+                cap: r[11].max(1.0) as usize,
+                slow: r[12] != 0.0,
+            };
+            let mut owner = owner.clone();
+            let hit = (found.collider.clone(), found.shape);
+            let stream = self
+                .impacts
+                .as_mut()
+                .and_then(|i| i.play(&mut owner, found.at, body, hit, eye.map(g), &heard));
+            if let Some(stream) = stream
+                && !owner.get_signal_connection_list("heard").is_empty()
+            {
+                // Unborrowed: who listens may ask this crowd something.
+                let _free = self.base_mut();
+                owner.emit_signal("heard", &[stream.to_variant()]);
+            }
+        }
         out.push(&found.at.to_variant());
         out.push(&body.to_variant());
         out.push(&found.collider.to_variant());
@@ -268,7 +342,7 @@ impl GSSimShotCrowd {
     }
 
     /// Ages every effect and mark by [param delta], a mark living [param mark_life]. Returns -1 with nothing left to
-    /// step, else how many pieces ride a gun: with any, call [method place] once the guns are posed.
+    /// step, else how many pieces ride a gun; those place themselves once the guns are posed.
     #[func]
     fn advance(&mut self, delta: f64, mark_life: f64) -> i64 {
         crate::calls::hit("GSSimShotCrowd.advance");
@@ -293,6 +367,9 @@ impl GSSimShotCrowd {
         let surplus = self.trim(delta);
         if self.rows.is_empty() && self.scars.is_empty() && !surplus {
             return -1;
+        }
+        if riding > 0 {
+            self.place_soon();
         }
         riding
     }
@@ -336,15 +413,27 @@ impl GSSimShotCrowd {
     #[func]
     fn place(&mut self) {
         crate::calls::hit("GSSimShotCrowd.place");
+        self.placing = false;
         for row in &mut self.rows {
             row.place();
         }
+    }
+
+    /// The first of [method place]'s two deferrals: the second runs behind the skeletons' own deferred update.
+    #[func]
+    fn place_behind(&mut self) {
+        crate::calls::hit("GSSimShotCrowd.place_behind");
+        self.to_gd().call_deferred("place", &[]);
     }
 
     /// Takes back everything the shooter of instance [param owner] has on screen.
     #[func]
     fn forget(&mut self, owner: i64) {
         crate::calls::hit("GSSimShotCrowd.forget");
+        #[cfg(feature = "audio")]
+        if let Some(impacts) = &mut self.impacts {
+            impacts.forget(owner);
+        }
         let Self {
             rows,
             shelves,
@@ -412,6 +501,13 @@ impl GSSimShotCrowd {
 }
 
 impl GSSimShotCrowd {
+    /// Has [method place] run once this frame, after the guns are posed.
+    fn place_soon(&mut self) {
+        if !std::mem::replace(&mut self.placing, true) {
+            self.to_gd().call_deferred("place_behind", &[]);
+        }
+    }
+
     fn eye(&self) -> Option<Vec3> {
         let host = self.host.as_ref().filter(|h| h.is_instance_valid())?;
         if !host.is_inside_tree() {
