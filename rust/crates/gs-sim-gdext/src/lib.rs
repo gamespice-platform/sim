@@ -480,6 +480,7 @@ mod weather_roof;
 mod wipeout;
 #[cfg(all(feature = "seek", feature = "brain"))]
 mod prophunt;
+mod rounds;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;

@@ -192,6 +192,7 @@ const MODULES := {
 	&"wipeout_view": &"GSSimWipeoutView",
 	&"prop_minds": &"GSSimPropMinds",
 	&"seat_wire": &"GSSimSeatWire",
+	&"round_frame": &"GSSimRoundFrame",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"hull_rider": &"GSSimHullRider",
 	&"ride_book": &"GSSimRideBook",
