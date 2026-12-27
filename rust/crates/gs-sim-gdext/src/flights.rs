@@ -7,6 +7,7 @@ use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_weapon::bullet::V3;
 use gs_sim_weapon::flights::{Bounce, Flight, Move};
+use gs_sim_weapon::homing::{Homing, steer};
 
 use crate::shots::GSSimShots;
 
@@ -19,6 +20,8 @@ struct Row {
     passes: bool,
     /// Its radius and whether it sticks, for one that bounces or stops on the world here; `None` leaves that to the script.
     touch: Option<(f64, bool)>,
+    /// The mark it is guided at, where on it, and how its seeker flies.
+    homing: Option<(Gd<Node3D>, Vector3, Homing)>,
 }
 
 /// What a sweep met of the world.
@@ -116,6 +119,17 @@ fn follow(row: &mut Row) {
     }
 }
 
+/// Turns a guided one toward its mark before it flies.
+fn guide(row: &mut Row, delta: f64) {
+    let Some((mark, offset, homing)) = &row.homing else {
+        return;
+    };
+    if !row.flight.resting && mark.is_instance_valid() && mark.is_inside_tree() {
+        let to = v3(mark.get_global_position() + *offset);
+        row.flight.velocity = steer(row.flight.velocity, row.flight.position, to, homing, delta);
+    }
+}
+
 #[godot_api]
 impl GSSimFlights {
     /// Raised when a call here changes shape.
@@ -159,6 +173,7 @@ impl GSSimFlights {
             on: None,
             passes,
             touch: None,
+            homing: None,
         });
     }
 
@@ -292,6 +307,16 @@ impl GSSimFlights {
         }
     }
 
+    /// Guides this one at [param mark] (at [param offset] from its origin), turning [param turn] radians a second;
+    /// [param loft] above 0 is a top attack that high. A mark that is gone leaves it flying straight.
+    #[func]
+    fn set_homing(&mut self, id: i64, mark: Gd<Node3D>, offset: Vector3, turn: f64, loft: f64) {
+        crate::calls::hit("GSSimFlights.set_homing");
+        if let Some(r) = self.row_mut(id) {
+            r.homing = Some((mark, offset, Homing { turn, loft }));
+        }
+    }
+
     /// Flies everything one tick. `[index, what]` pairs, last projectile first, for the ones the script must act on.
     ///
     /// [param damp] is what a fused one keeps of its speed. [param shots] has the hitbox sets posed for now; without it
@@ -337,6 +362,7 @@ impl GSSimFlights {
         let mut out: Vec<i32> = Vec::new();
         for (i, row) in rows.iter_mut().enumerate().rev() {
             let mut say = |what: i64| out.extend([i as i32, what as i32]);
+            guide(row, delta);
             match row.flight.begin(delta, gravity, damp) {
                 Move::Due => {
                     say(Self::DUE);

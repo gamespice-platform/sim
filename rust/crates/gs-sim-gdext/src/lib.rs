@@ -559,6 +559,7 @@ mod score_table;
 #[cfg(feature = "seek")]
 mod secondary;
 mod seek;
+mod seeker;
 #[cfg(feature = "senses")]
 mod senses;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]

@@ -162,3 +162,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 158 | GSSimRunBook (a tick of every player's timed run in one call), GSSimRunRows (a game's players read into its rows), GSSimRunFeed (one player's replay recorder) and GSSimRunTape (a replay's frames). Additive. |
 | 159 | `GSSimBotTable.set_sprint`: the button a calm moving bot holds, for a game whose plain run is slower than its sprint. Additive. |
 | 160 | GSSimVehicleFleet (a spawner's tick: every stock vehicle's command and drive in one call), GSSimVehiclePads (the look at the spawn pads) and GSSimVehicleWreckClock (a crash's clock and smoke). Additive. |
+| 161 | `GSSimSeeker` (a launcher's lock-on, directional mine triggers) and `GSSimFlights.set_homing` (guided and top-attack projectiles). Additive. |
