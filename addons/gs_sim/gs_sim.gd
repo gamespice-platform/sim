@@ -195,6 +195,7 @@ const MODULES := {
 	&"water_boxes": &"GSSimWaterBoxes",
 	&"motor2d": &"GSSimMotor2D",
 	&"disasters": &"GSSimDisasters",
+	&"prop_field": &"GSSimPropField",
 	&"playlot": &"GSSimPlaylot",
 	&"buses": &"GSSimBuses",
 	&"bus_roads": &"GSSimBusRoads",

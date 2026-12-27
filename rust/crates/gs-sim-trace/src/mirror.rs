@@ -1,16 +1,17 @@
 //! A map's static collision as a bounding-volume hierarchy over convex pieces: ray, box sweep and
 //! point contents without a physics server. Built once at map load from the scene's shapes (or
 //! read back from a baked blob, [`Mirror::to_bytes`]), then read-only and shared across threads.
-//! Moving bodies (doors, platforms) are a short dynamic list, re-posed per tick and tested
-//! linearly. Rays and point contents match Godot Physics within float noise. A box sweep over a
+//! Moving bodies (doors, platforms, loose props) are dynamic lists, re-posed as they move
+//! ([`crate::moving`]). Rays and point contents match Godot Physics within float noise. A box sweep over a
 //! mirror built [`Mirror::with_shapes`] is Godot's `cast_motion` to the bit ([`crate::gjk`]): the
 //! shapes are visited by where the swept box first nears them and the walk stops once no later
 //! shape can end nearer; without shapes it is the pieces' exact contact.
 
 use crate::gjk::{CLEAR, F3, GShape, Mover, cast_aabb, narrow};
+use crate::moving::Moving;
 use crate::piece::{Piece, V3, add, scale, sub, unit};
 use crate::sat::{Capsule, Rest, solve};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::RwLock;
 
 /// Per-thread scratch for box sweeps: candidate shapes by entry, and a concave shape's faces.
@@ -47,13 +48,13 @@ pub struct Hit {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Node {
-    lo: V3,
-    hi: V3,
+pub(crate) struct Node {
+    pub lo: V3,
+    pub hi: V3,
     /// Leaf: first entry in `order`; inner: index of the right child (the left is the next node).
-    first: usize,
+    pub first: usize,
     /// Pieces in a leaf; 0 for an inner node.
-    count: usize,
+    pub count: usize,
 }
 
 /// A map's collision mirror.
@@ -62,15 +63,15 @@ pub struct Mirror {
     pieces: Vec<Piece>,
     nodes: Vec<Node>,
     order: Vec<usize>,
-    dynamic: RwLock<Vec<Piece>>,
+    dynamic: RwLock<Moving<Piece>>,
     shapes: Vec<GShape>,
     shape_nodes: Vec<Node>,
     shape_order: Vec<usize>,
-    dynamic_shapes: RwLock<Vec<GShape>>,
+    dynamic_shapes: RwLock<Moving<GShape>>,
 }
 
 /// A hierarchy over `bounds` (any order): its nodes and the leaf order.
-fn tree(bounds: &[[V3; 2]]) -> (Vec<Node>, Vec<usize>) {
+pub(crate) fn tree(bounds: &[[V3; 2]]) -> (Vec<Node>, Vec<usize>) {
     let mut nodes = Vec::new();
     let mut order: Vec<usize> = (0..bounds.len()).collect();
     if !bounds.is_empty() {
@@ -162,11 +163,11 @@ impl Mirror {
             pieces,
             nodes,
             order,
-            dynamic: RwLock::new(Vec::new()),
+            dynamic: RwLock::new(Moving::default()),
             shapes,
             shape_nodes,
             shape_order,
-            dynamic_shapes: RwLock::new(Vec::new()),
+            dynamic_shapes: RwLock::new(Moving::default()),
         }
     }
 
@@ -177,7 +178,7 @@ impl Mirror {
             return self.pieces().get(piece).map(|p| p.shape);
         }
         let dynamic = self.dynamic.read().unwrap_or_else(|e| e.into_inner());
-        dynamic.get(piece - statics).map(|p| p.shape)
+        dynamic.items().get(piece - statics).map(|p| p.shape)
     }
 
     /// The static Godot shapes, in the order given.
@@ -187,10 +188,10 @@ impl Mirror {
 
     /// Replaces the dynamic shapes (posed); their piece ranges index the dynamic pieces.
     pub fn set_dynamic_shapes(&self, shapes: Vec<GShape>) {
-        *self
-            .dynamic_shapes
+        self.dynamic_shapes
             .write()
-            .unwrap_or_else(|e| e.into_inner()) = shapes;
+            .unwrap_or_else(|e| e.into_inner())
+            .edit(|all| *all = shapes);
     }
 
     /// How many static pieces.
@@ -209,12 +210,31 @@ impl Mirror {
 
     /// Replaces the dynamic pieces (already posed in world space).
     pub fn set_dynamic(&self, pieces: Vec<Piece>) {
-        *self.dynamic.write().unwrap_or_else(|e| e.into_inner()) = pieces;
+        self.dynamic
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .edit(|all| *all = pieces);
+    }
+
+    /// Edits the dynamic pieces and shapes in place, as one step to every query: a few that moved
+    /// among many that did not. Their number and order must not change.
+    pub fn edit_dynamic(&self, change: impl FnOnce(&mut [Piece], &mut [GShape])) {
+        // The order `cast_shapes` takes them in.
+        let mut shapes = self
+            .dynamic_shapes
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut pieces = self.dynamic.write().unwrap_or_else(|e| e.into_inner());
+        pieces.edit(|p| shapes.edit(|s| change(p, s)));
     }
 
     /// How many dynamic pieces.
     pub fn dynamic_len(&self) -> usize {
-        self.dynamic.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.dynamic
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .items()
+            .len()
     }
 
     /// Walks the leaves whose box (grown by `grow`) the segment enters before the best hit so far;
@@ -255,14 +275,18 @@ impl Mirror {
             }
         }
         let dynamic = self.dynamic.read().unwrap_or_else(|e| e.into_inner());
-        for (k, p) in dynamic.iter().enumerate() {
-            if p.layer & mask != 0
-                && seg_box(from, inv, sub(p.lo, grow), add(p.hi, grow), best).is_some()
-                && let Some(t) = test(self.pieces.len() + k, p, best)
-            {
-                best = t;
-            }
-        }
+        let best = Cell::new(best);
+        dynamic.each(
+            |lo, hi| seg_box(from, inv, sub(lo, grow), add(hi, grow), best.get()).is_some(),
+            |k, p| {
+                if p.layer & mask != 0
+                    && let Some(t) = test(self.pieces.len() + k, p, best.get())
+                {
+                    best.set(t);
+                }
+                false
+            },
+        );
     }
 
     /// The ray from `from` to `to` against every piece on `mask`: the nearest hit, if any.
@@ -307,6 +331,7 @@ impl Mirror {
                 .dynamic_shapes
                 .read()
                 .unwrap_or_else(|e| e.into_inner())
+                .items()
                 .is_empty();
         if none {
             return self.sweep_pieces(from, motion, half, mask);
@@ -413,11 +438,7 @@ impl Mirror {
             .read()
             .unwrap_or_else(|e| e.into_inner());
         let statics = self.shapes.len();
-        for (k, s) in dynamic_shapes.iter().enumerate() {
-            if s.layer & mask != 0 && near(s.lo, s.hi) && visit(statics + k, s) {
-                return;
-            }
-        }
+        dynamic_shapes.each(near, |k, s| s.layer & mask != 0 && visit(statics + k, s));
     }
 
     /// The engine-shape cast both [`Self::sweep`] and [`Self::cast_motion`] run: `done` gets the
@@ -445,7 +466,7 @@ impl Mirror {
             if i < statics {
                 &self.shapes[i]
             } else {
-                &dynamic_shapes[i - statics]
+                &dynamic_shapes.items()[i - statics]
             }
         };
         SCRATCH.with(|cell| {
@@ -476,13 +497,17 @@ impl Mirror {
                     top += 2;
                 }
             }
-            for (k, s) in dynamic_shapes.iter().enumerate() {
-                if s.layer & mask != 0
-                    && let Some(t) = entry(s.lo, s.hi)
-                {
-                    cands.push((t, statics + k));
-                }
-            }
+            dynamic_shapes.each(
+                |lo, hi| entry(lo, hi).is_some(),
+                |k, s| {
+                    if s.layer & mask != 0
+                        && let Some(t) = entry(s.lo, s.hi)
+                    {
+                        cands.push((t, statics + k));
+                    }
+                    false
+                },
+            );
             cands.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             // A shape first nearer than `t` ends its bisection no lower than `t` less the last
             // bracket (0.75 * 0.5^7 < CLEAR), so none past `best + CLEAR` can beat `best`.
@@ -547,7 +572,7 @@ impl Mirror {
     ) -> Hit {
         let dynamic = self.dynamic.read().unwrap_or_else(|e| e.into_inner());
         let (pieces, base) = if moving {
-            (&dynamic[..], self.pieces.len())
+            (dynamic.items(), self.pieces.len())
         } else {
             (&self.pieces[..], 0)
         };
@@ -623,11 +648,12 @@ impl Mirror {
             }
         }
         let dynamic = self.dynamic.read().unwrap_or_else(|e| e.into_inner());
-        for q in dynamic.iter() {
+        dynamic.each(inside, |_, q| {
             if q.layer & mask != 0 && q.contains(p) {
                 layers |= q.layer & mask;
             }
-        }
+            false
+        });
         layers
     }
 

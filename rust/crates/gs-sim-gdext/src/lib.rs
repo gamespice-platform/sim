@@ -367,6 +367,8 @@ mod parachute;
 mod playlot;
 #[cfg(feature = "prey")]
 mod prey;
+#[cfg(feature = "prop_field")]
+mod prop_field;
 #[cfg(feature = "radar")]
 mod radar;
 #[cfg(feature = "audio")]
