@@ -1,4 +1,4 @@
-//! `GSSimCourseWalk` (`gs_sim_deathrun::Walkway`): a stand-in activator's walk to every trap's button in one call,
+//! `GSSimDeathrunWalk` (`gs_sim_deathrun::Walkway`): a stand-in activator's walk to every trap's button in one call,
 //! with the sight and floor rays it takes.
 
 use crate::traps::v3;
@@ -46,14 +46,14 @@ impl World for Rays<'_> {
 /// A course's walkway as stand-in activators use it.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimCourseWalk {
+pub struct GSSimDeathrunWalk {
     walkway: Walkway,
     #[init(val = PhysicsRayQueryParameters3D::new_gd())]
     ray: Gd<PhysicsRayQueryParameters3D>,
 }
 
 #[godot_api]
-impl GSSimCourseWalk {
+impl GSSimDeathrunWalk {
     /// The course: the walkway's points, and per trap its button and the point it is pressed from (-1: none).
     #[func]
     fn set_course(
@@ -62,7 +62,7 @@ impl GSSimCourseWalk {
         buttons: PackedVector3Array,
         stops: PackedInt32Array,
     ) {
-        crate::calls::hit("GSSimCourseWalk.set_course");
+        crate::calls::hit("GSSimDeathrunWalk.set_course");
         self.walkway = Walkway::new(
             points.as_slice().iter().map(|&p| v3(p)).collect(),
             buttons.as_slice().iter().map(|&p| v3(p)).collect(),
@@ -81,7 +81,7 @@ impl GSSimCourseWalk {
         mask: i64,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
     ) -> i64 {
-        crate::calls::hit("GSSimCourseWalk.shortcut");
+        crate::calls::hit("GSSimDeathrunWalk.shortcut");
         self.ray.set_collision_mask(mask as u32);
         let mut rays = Rays {
             space,
@@ -102,7 +102,7 @@ impl GSSimCourseWalk {
         mask: i64,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
     ) -> PackedFloat64Array {
-        crate::calls::hit("GSSimCourseWalk.arrivals");
+        crate::calls::hit("GSSimDeathrunWalk.arrivals");
         self.ray.set_collision_mask(mask as u32);
         let mut rays = Rays {
             space,
