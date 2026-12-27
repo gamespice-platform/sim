@@ -88,9 +88,9 @@ mod cell;
 mod clip_batch;
 #[cfg(feature = "clips")]
 mod clips;
+mod coast;
 #[cfg(feature = "coast")]
 mod concussion;
-mod coast;
 #[cfg(feature = "contacts")]
 mod contacts;
 #[cfg(feature = "decks")]

@@ -196,7 +196,10 @@ mod heard_tests {
     fn a_bounce_knocks_and_a_fall_does_not() {
         let mut h = Heard::default();
         h.step(Vec3::new(4.0, -5.0, 0.0), true, false, 0.016);
-        assert_eq!(h.step(Vec3::new(4.0, -5.3, 0.0), false, false, 0.016).0, 0.0);
+        assert_eq!(
+            h.step(Vec3::new(4.0, -5.3, 0.0), false, false, 0.016).0,
+            0.0
+        );
         let (speed, away) = h.step(Vec3::new(3.0, 2.0, 0.0), false, false, 0.016);
         assert!(speed > 7.0 && away.y > 0.9);
     }

@@ -82,7 +82,8 @@ impl Flight {
         };
         self.position = add(point, scale(normal, radius.max(0.02)));
         let closing = -f64::from(dot(self.velocity, normal));
-        if !sticks && f64::from(normal[1]) > FLOOR && closing >= 0.0 && closing < rules.roll_impact {
+        if !sticks && f64::from(normal[1]) > FLOOR && closing >= 0.0 && closing < rules.roll_impact
+        {
             self.position = add(point, scale(normal, ROLL_LIFT));
             let into = scale(normal, f64::from(dot(self.velocity, normal)));
             self.velocity = scale(sub(self.velocity, into), rules.roll_keep);
