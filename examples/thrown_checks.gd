@@ -24,6 +24,8 @@ static func run(check: Callable, host: Node) -> void:
 	camera.make_current()
 	_rounds(check, rng, world, camera)
 	_knives(check, rng, world)
+	if ClassDB.class_exists(&"GSSimRounds"):
+		_drawn_set(check, world, camera)
 	world.queue_free()
 
 
@@ -73,6 +75,45 @@ static func _rounds(check: Callable, rng: RandomNumberGenerator, world: Node3D, 
 			at += velocity * delta
 	check.call(bad == 0, "round: %d of %d frames differ from the script" % [bad, ROUNDS * FRAMES])
 	check.call(hidden > 0, "some rounds hide at the eye (%d frames)" % hidden)
+
+
+## GSSimRounds over GSSimFlights: a new row is asked for, placed as GSSimRoundView places it, and leaves only its smoke.
+static func _drawn_set(check: Callable, world: Node3D, camera: Camera3D) -> void:
+	const LINGER := 1.1
+	var flights: Object = ClassDB.instantiate(&"GSSimFlights")
+	var rounds: Object = ClassDB.instantiate(&"GSSimRounds")
+	rounds.call(&"setup", SPREAD, BACK, NEAR, LINGER)
+	var told: Array = []
+	rounds.connect(&"fresh", func(id: int) -> void: told.append(id))
+	rounds.connect(&"knocked", func(_at: Vector3, heard: float, _away: Vector3) -> void: told.append(heard))
+	rounds.connect(&"parked", func(node: Node3D) -> void: told.append(node))
+	camera.position = Vector3(0.0, 0.0, 0.5)
+	var at := Vector3(1.0, 2.0, 3.0)
+	var velocity := Vector3(0.0, 0.0, -20.0)
+	flights.call(&"add", 7, at, velocity, PackedInt64Array([0, 0, 1000]), 0.0, false)
+	rounds.call(&"step", flights, 0.01)
+	check.call(told == [7], "drawn set: a new row is asked for")
+	var a := _round_node(world)
+	var b := _round_node(world)
+	var view: Object = ClassDB.instantiate(&"GSSimRoundView")
+	view.call(&"bind", a[0], a[1], SPREAD, BACK)
+	view.call(&"ease", Vector3(0.2, 0.0, 0.0), EASE, null)
+	view.call(&"step", at, velocity, false, false, true, NEAR, 0.01)
+	rounds.call(&"add", flights, 7, b[0], b[1], Vector3(0.2, 0.0, 0.0), EASE, null, 0.01)
+	check.call(a[0].global_transform == b[0].global_transform and rounds.call(&"count") == 1, "drawn set: placed as one round is")
+	at += Vector3(0.0, 0.0, -1.0)
+	flights.call(&"set_position", 7, at)
+	view.call(&"step", at, velocity, false, false, false, NEAR, 0.05)
+	told.clear()
+	rounds.call(&"step", flights, 0.05)
+	check.call(told.is_empty(), "drawn set: a flying round says nothing")
+	check.call(a[0].global_transform == b[0].global_transform and a[1].position == b[1].position, "drawn set: and moves as one round does")
+	flights.call(&"remove", 7)
+	rounds.call(&"step", flights, 0.05)
+	check.call(told.is_empty() and b[1].visible and not b[2].visible and rounds.call(&"count") == 0,
+		"drawn set: a landed round keeps only its smoke")
+	rounds.call(&"step", null, LINGER)
+	check.call(told == [b[0]] and b[2].visible, "drawn set: and is given back whole")
 
 
 static func _step(r: Array[Node3D], held: Array, at: Vector3, velocity: Vector3, fused: bool, resting: bool, fresh: bool, delta: float, camera: Camera3D) -> void:
