@@ -197,6 +197,8 @@ mod fx_sweep;
 mod fx_weather;
 #[cfg(feature = "rank")]
 mod goals;
+#[cfg(feature = "net_history")]
+mod gs_core;
 #[cfg(feature = "grid2d")]
 mod grid2d;
 #[cfg(feature = "audio")]
