@@ -29,20 +29,22 @@ names! {
     // The net behaviour.
     player, last_move, last_fire, net_replaying, _newest_simulated, _weapon_rollback,
     // The player.
-    simulate_tick, tick_pre, body_delta, tick_post, _post_head, _idle_row, tick_idle_row, tick_weapons,
+    simulate_tick, tick_pre, body_delta, tick_post_head, _post_head, _idle_row, tick_idle_row, tick_weapons,
     health, alive, controller, chute, chute_worn, update, weapons, arsenal, ladder, now, wish, _posture_row,
     _tick_start, _yaw_before_tick, _position_two_back, _hull_tick, solid_hulls_fn, player_id,
     body_last_tick, body_d, body_every, body_skipped,
     _command, _view_owed, late_fire_aim, _late_behind_now, late_fire_behind, rust_turn, flag_one_hand, nade_latch,
     aiming, _flashlight_hands, state_row, owns_regen, regen_at, step_regen, _muzzle, muzzle_position, _combat,
-    set_authoritative_origin, _posture_tick, _take_lane, _idle_now, _cool_now, idle_row_lane,
-    fire_weapon, _settle_fired_weapon, _switch_seen_tick, _switch_seen_from,
+    set_authoritative_origin, _posture_tick, _idle_now, _cool_now, idle_row_lane,
+    fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
+    lane_for, weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
     // The controller, its state and its commands.
     state, motor, tunables, apply_command, current_command, previous_position, has_external_velocity,
     begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
-    stand_height, crouch_height, radius, buttons, slot, duplicate_command,
+    stand_height, crouch_height, radius, buttons, slot, duplicate_command, sprinting, sprint_can_shoot,
     // The arsenal.
-    is_switching, current_slot, current_def, has_slot, ticks_for, disabled, _charge_started, _slots, _current,
+    is_switching, is_reloading, slots, slot_at, def, id, deploy_ticks, holster_ticks, settle_in_hand,
+    current_slot, current_def, has_slot, ticks_for, disabled, _charge_started, _slots, _current,
     _next_use_tick, _use_index, _held_ticks, _burst_left, _buffer_until, behaviour,
     charge_ticks, fire_mode, params, fuse_ticks,
     // The scripts.
@@ -50,6 +52,9 @@ names! {
     p_pre, p_controller, pt_command, pt_health, pt_muzzle, pt_lanes, ph_tail,
 }
 
+/// `FcPlayerRow.LANE_IDLE` and `LANE_COOL`, also `lane_for`'s answers.
+const LANE_IDLE: i64 = 1;
+const LANE_COOL: i64 = 2;
 /// `GSWeaponDef.Fire.CHARGE`.
 const FIRE_CHARGE: i64 = 3;
 /// `GSFpsState.Mode.GROUND`, and the state columns [method GSSimOwnTick.body] reads (`GSFpsStateColumns`).
@@ -88,6 +93,9 @@ pub struct GSSimOwnTick {
     is_plain: Callable,
     #[init(val = Callable::invalid())]
     dead: Callable,
+    /// The weapon id of a wire index (`FcContent.weapon_at`), asked for a shot fired into a switch only.
+    #[init(val = Callable::invalid())]
+    weapon_at: Callable,
     probe: Option<Gd<Object>>,
     vitals: Option<Gd<Object>>,
     ids: Option<Gd<Object>>,
@@ -102,13 +110,16 @@ pub struct GSSimOwnTick {
 #[godot_api]
 impl GSSimOwnTick {
     /// [param is_plain] is asked once per script whether a player ticks as the stock one does (else its own functions
-    /// are called); [param dead] answers a dead player's tick; [param probe], [param vitals] and [param ids] are the
+    /// are called); [param dead] answers a dead player's tick; [param weapon_at] names a
+    /// weapon index; [param probe], [param vitals] and [param ids] are the
     /// game's frame probe, native vitals and weapon id scripts.
     #[func]
+    #[allow(clippy::too_many_arguments)]
     fn setup(
         &mut self,
         is_plain: Callable,
         dead: Callable,
+        weapon_at: Callable,
         probe: Gd<Object>,
         vitals: Gd<Object>,
         ids: Gd<Object>,
@@ -117,6 +128,7 @@ impl GSSimOwnTick {
         crate::calls::hit("GSSimOwnTick.setup");
         self.is_plain = is_plain;
         self.dead = dead;
+        self.weapon_at = weapon_at;
         self.probe = Some(probe);
         self.vitals = Some(vitals);
         self.ids = Some(ids);
@@ -225,11 +237,21 @@ impl GSSimOwnTick {
         self.settled(&mut player, tick);
     }
 
-    /// `FcPlayerSim._note_switch`: the tick a switch was first seen under way, and the slot then in hand.
+    /// The tick a switch was first seen under way, and the slot then in hand.
     #[func]
     fn note_switch(&self, mut player: Gd<Object>, tick: i64) {
         crate::calls::hit("GSSimOwnTick.note_switch");
         self.noted(&mut player, tick);
+    }
+
+    /// What a quiet turn does before its weapon: notes the switch under way and takes this tick's weapon lane.
+    #[func]
+    fn note_lane(&self, mut player: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimOwnTick.note_lane");
+        self.noted(&mut player, tick);
+        if let Some(command) = field::<Gd<Object>>(&player, &self.k._command) {
+            self.lane(&mut player, tick, &command);
+        }
     }
 
     /// `FcPlayerSim._post_tail`: the weapon command, health, muzzle and weapon lane. True for the idle row's lane.
@@ -317,12 +339,14 @@ impl GSSimOwnTick {
             controller.call(&k.simulate_tick, &[tick.to_variant(), d.to_variant()]);
         }
         self.charge(&k.p_controller, since);
-        if !stock {
+        let idle = if stock {
+            p.call(&k._post_head, &[tick.to_variant(), delta.to_variant()]);
+            self.after(&mut p, tick, delta, &fire)?
+        } else {
             let args = [tick.to_variant(), delta.to_variant(), fire.to_variant()];
-            return Some(p.call(&k.tick_post, &args));
-        }
-        p.call(&k._post_head, &[tick.to_variant(), delta.to_variant()]);
-        if self.after(&mut p, tick, delta, &fire)? {
+            p.call(&k.tick_post_head, &args).try_to().ok()?
+        };
+        if idle {
             let still = p.call(&k._idle_row, &[]);
             let row = p.get(&k._posture_row);
             return Some(p.call(&k.tick_idle_row, &[row, still]));
@@ -506,7 +530,7 @@ impl GSSimOwnTick {
 
         put(p, &k._posture_tick, tick);
         if !rust_turn {
-            p.call(&k._take_lane, &[tick.to_variant()]);
+            self.lane(p, tick, &command);
         }
         lap(&k.pt_lanes, part);
         lap(&k.ph_tail, start);
@@ -519,10 +543,141 @@ impl GSSimOwnTick {
         self.noted(p, tick);
         let fired: i64 = field(p, &k.fire_weapon).unwrap_or(0);
         if fired > 0 {
-            let args = [fired.to_variant(), tick.to_variant()];
-            p.call(&k._settle_fired_weapon, &args);
+            self.settle_fired(p, fired, tick);
             put(p, &k.fire_weapon, 0_i64);
         }
+    }
+
+    /// The client fired [param index] while this server still switches to it: the weapon goes in the hand now when the
+    /// switch, by when it was first seen, was all but done.
+    fn settle_fired(&self, p: &mut Gd<Object>, index: i64, tick: i64) -> Option<()> {
+        let k = &self.k;
+        let mut arsenal: Gd<Object> = field(p, &k.arsenal)?;
+        let command: Gd<Object> = field(p, &k._command)?;
+        let seen: i64 = field(p, &k._switch_seen_tick)?;
+        if field::<i64>(&command, &k.buttons)? & ATTACK == 0
+            || seen < 0
+            || !asks(&arsenal, &k.is_switching)
+        {
+            return None;
+        }
+        let id: StringName = self.weapon_at.call(&[index.to_variant()]).try_to().ok()?;
+        if id.is_empty() {
+            return None;
+        }
+        let now: i64 = arsenal.call(&k.current_slot, &[]).try_to().ok()?;
+        let slots = arsenal.call(&k.slots, &[]).try_to::<AnyArray>().ok()?;
+        for s in slots.iter_shared().filter_map(|s| s.try_to::<i64>().ok()) {
+            let Some(def) = self.def_in(&mut arsenal, s) else {
+                continue;
+            };
+            if field::<StringName>(&def, &k.id).as_ref() != Some(&id) {
+                continue;
+            }
+            if s != now && field::<i64>(&command, &k.slot)? != s {
+                return None;
+            }
+            let slack: i64 = field(p, &k.fire_settle_slack_ticks)?;
+            let left = if now == s {
+                field(p, &k._switch_seen_from)?
+            } else {
+                now
+            };
+            if tick - seen + slack >= self.switch_owed(&mut arsenal, s, &def, left)? {
+                arsenal.call(&k.settle_in_hand, &[s.to_variant()]);
+            }
+            return None;
+        }
+        None
+    }
+
+    fn def_in(&self, arsenal: &mut Gd<Object>, slot: i64) -> Option<Gd<Object>> {
+        let held = arsenal.call(&self.k.slot_at, &[slot.to_variant()]);
+        field(&held.try_to::<Gd<Object>>().ok()?, &self.k.def)
+    }
+
+    /// The ticks a switch to [param slot] takes: its deploy, and the holster of the weapon it left from.
+    fn switch_owed(
+        &self,
+        arsenal: &mut Gd<Object>,
+        slot: i64,
+        def: &Gd<Object>,
+        from: i64,
+    ) -> Option<i64> {
+        let k = &self.k;
+        let ticks = |arsenal: &mut Gd<Object>, def: &Gd<Object>, span: &StringName| {
+            let args = [def.to_variant(), def.get(span)];
+            arsenal.call(&k.ticks_for, &args).try_to::<i64>().ok()
+        };
+        let owed = ticks(arsenal, def, &k.deploy_ticks)?;
+        if from == slot || from < 0 {
+            return Some(owed);
+        }
+        match self.def_in(arsenal, from) {
+            Some(left) => Some(owed + ticks(arsenal, &left, &k.holster_ticks)?),
+            None => Some(owed),
+        }
+    }
+
+    /// This tick's weapon lane, into `_idle_now` and `_cool_now`: the row's answer while it holds, else the rig's.
+    fn lane(&self, p: &mut Gd<Object>, tick: i64, command: &Gd<Object>) -> Option<()> {
+        let k = &self.k;
+        let mut row: Gd<Object> = field(p, &k.state_row)?;
+        let mut weapons: Gd<Object> = field(p, &k.weapons)?;
+        let args = [tick.to_variant(), command.to_variant()];
+        let told: i64 = row.call(&k.lane_for, &args).try_to().ok()?;
+        // The row does not know the sprint: a carrier who sprints and may not shoot takes the full tick.
+        let (sprinting, no_shot) = match field::<Gd<Object>>(p, &k.controller) {
+            Some(c) => (
+                field::<Gd<Object>>(&c, &k.state).and_then(|s| field(&s, &k.sprinting))
+                    == Some(true),
+                field::<Gd<Object>>(&c, &k.tunables).and_then(|t| field(&t, &k.sprint_can_shoot))
+                    == Some(false),
+            ),
+            None => (true, true),
+        };
+        let on = |name: &StringName| field(p, name) == Some(true);
+        let cool_ok = on(&k.weapon_cooling_row)
+            && on(&k.cooling_lane)
+            && field::<Gd<Object>>(p, &k.controller).is_some();
+        let mut ask = || -> Option<(bool, bool)> {
+            let args = [
+                command.to_variant(),
+                tick.to_variant(),
+                (cool_ok && sprinting).to_variant(),
+                (cool_ok && no_shot).to_variant(),
+                cool_ok.to_variant(),
+            ];
+            let lane: i64 = weapons.call(&k.lane_for, &args).try_to().ok()?;
+            Some((lane == LANE_IDLE, lane == LANE_COOL))
+        };
+        let mut lane = if told < 0 {
+            ask()?
+        } else {
+            (
+                told == LANE_IDLE,
+                told == LANE_COOL && !(sprinting && no_shot),
+            )
+        };
+        if told >= 0 && on(&k.lane_verify) {
+            // A waiting reload or switch has a due tick only the row knows.
+            let arsenal: Gd<Object> = field(p, &k.arsenal)?;
+            if !asks(&arsenal, &k.is_reloading) && !asks(&arsenal, &k.is_switching) {
+                let script = ask()?;
+                let count = |p: &mut Gd<Object>, name: &StringName| {
+                    let n: i64 = field(p, name).unwrap_or(0);
+                    put(p, name, n + 1);
+                };
+                count(p, &k.lane_told);
+                if script != lane {
+                    count(p, &k.lane_misses);
+                }
+                lane = script;
+            }
+        }
+        put(p, &k._idle_now, lane.0);
+        put(p, &k._cool_now, lane.1);
+        Some(())
     }
 
     fn noted(&self, p: &mut Gd<Object>, tick: i64) {
