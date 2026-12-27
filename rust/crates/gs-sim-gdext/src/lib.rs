@@ -198,6 +198,7 @@ mod fx_sweep;
 mod fx_weather;
 #[cfg(feature = "rank")]
 mod goals;
+mod gs_combat;
 #[cfg(feature = "net_history")]
 mod gs_core;
 mod gs_fx;
