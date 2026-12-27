@@ -157,5 +157,6 @@ extends RefCounted
 # 138: GSSimWeather, GSSimSnowCover, GSSimWindSound, GSSimFxWeather (a weather's frame, its snow cover's build and its
 #      wind's playback, one call each). Additive.
 # 139: GSSimCourseTick.rest_hands (the resting weapons' whole tick, written back), in place of 134's `hands`, which no tag had.
-const LEVEL := 139
+# 140: GSSimStompPairs (who a fall can have landed on), GSSimBotWalk.hop_and_duck and GSSimSightRay.clear_count. Additive.
+const LEVEL := 140
 const OLDEST := 1
