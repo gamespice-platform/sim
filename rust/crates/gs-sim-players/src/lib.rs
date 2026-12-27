@@ -19,6 +19,7 @@ pub mod leave;
 pub mod living;
 pub mod post_head;
 pub mod pre;
+pub mod pulses;
 pub mod settled;
 pub mod spectate;
 pub mod state;

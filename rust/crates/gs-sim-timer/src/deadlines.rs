@@ -35,6 +35,13 @@ impl Deadlines {
     pub fn due(&self, tick: i64) -> impl Iterator<Item = i64> + '_ {
         self.rows.iter().filter(move |r| tick >= r.1).map(|r| r.0)
     }
+
+    /// [`Self::due`], with those keys held no longer.
+    pub fn take_due(&mut self, tick: i64) -> Vec<i64> {
+        let out: Vec<i64> = self.due(tick).collect();
+        self.rows.retain(|r| tick < r.1);
+        out
+    }
 }
 
 #[cfg(test)]
@@ -54,6 +61,8 @@ mod tests {
         assert_eq!(d.due(30).collect::<Vec<_>>(), [5, 2, 9]);
         d.clear(2);
         assert_eq!(d.len(), 2);
+        assert_eq!(d.take_due(20), [9]);
+        assert_eq!((d.take_due(20).len(), d.len()), (0, 1));
         d.reset();
         assert!(d.is_empty());
     }
