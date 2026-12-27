@@ -128,6 +128,9 @@ struct Frame {
     height: f64,
 }
 
+/// Asks a rule override: the callable, two flags and a distance in, the answer and a distance out.
+type Ask<'a> = dyn FnMut(&Callable, bool, bool, f64) -> (Answer, f64) + 'a;
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNameTags {
@@ -153,7 +156,7 @@ impl GSSimNameTags {
         names: &Names,
         body: &mut Body,
         frame: &Frame,
-        ask: &mut dyn FnMut(&Callable, bool, bool, f64) -> (Answer, f64),
+        ask: &mut Ask<'_>,
     ) -> Option<Draw> {
         let node: Gd<Node3D> = Gd::try_from_instance_id(body.id).ok()?;
         if !node.is_inside_tree() {
@@ -235,12 +238,21 @@ impl GSSimNameTags {
     /// whatever else the script writes on a tag. A change has every shown tag told again. False on a list of another
     /// length.
     #[func]
-    fn set_rules(&mut self, modes: PackedInt64Array, numbers: PackedFloat64Array, look: i64) -> bool {
+    fn set_rules(
+        &mut self,
+        modes: PackedInt64Array,
+        numbers: PackedFloat64Array,
+        look: i64,
+    ) -> bool {
         crate::calls::hit("GSSimNameTags.set_rules");
         if look == self.look && modes == self.modes && numbers == self.numbers {
             return true;
         }
-        if !self.view.borrow_mut().tell(modes.as_slice(), numbers.as_slice()) {
+        if !self
+            .view
+            .borrow_mut()
+            .tell(modes.as_slice(), numbers.as_slice())
+        {
             return false;
         }
         (self.look, self.modes, self.numbers) = (look, modes, numbers);
@@ -448,6 +460,12 @@ impl GSSimNameTags {
             return PackedFloat64Array::from([0.0; 5]);
         };
         let flag = |on: bool| f64::from(u8::from(on));
-        PackedFloat64Array::from([b.opacity, flag(t.bar), flag(t.named), flag(t.friend), t.fraction])
+        PackedFloat64Array::from([
+            b.opacity,
+            flag(t.bar),
+            flag(t.named),
+            flag(t.friend),
+            t.fraction,
+        ])
     }
 }

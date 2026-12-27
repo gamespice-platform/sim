@@ -436,6 +436,8 @@ mod map_places;
 mod map_pulses;
 #[cfg(feature = "movers")]
 mod movers;
+#[cfg(all(feature = "present", feature = "remote_render"))]
+mod name_tags;
 #[cfg(feature = "objective")]
 mod objective_live;
 #[cfg(feature = "zombie")]
@@ -549,8 +551,6 @@ mod random;
 mod rank;
 #[cfg(feature = "world_hold")]
 mod reload_seq;
-#[cfg(all(feature = "present", feature = "remote_render"))]
-mod name_tags;
 #[cfg(feature = "remote_render")]
 mod remote_render;
 #[cfg(feature = "remote_render")]
