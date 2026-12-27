@@ -363,6 +363,8 @@ mod weather;
 mod weather_live;
 #[cfg(feature = "weather")]
 mod weather_roof;
+#[cfg(all(feature = "course", feature = "hazards"))]
+mod wipeout_after;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;

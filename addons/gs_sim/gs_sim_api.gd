@@ -161,5 +161,6 @@ extends RefCounted
 # 141: GSSimBotThreat.pick (a bot's ranking and its sight rays in one call) and GSSimSpawnWatch.living (a spawner's
 #      living ids). Additive.
 # 142: GSSimSever (which part of a body a killing hit takes off, once a death). Additive.
-const LEVEL := 142
+# 143: GSSimWipeoutAfter (what a Wipeout course does to every player after their move, one call). Additive.
+const LEVEL := 143
 const OLDEST := 1

@@ -174,6 +174,7 @@ const MODULES := {
 	&"course_walk": &"GSSimCourseWalk",
 	&"course_zones": &"GSSimCourseZones",
 	&"course_tick": &"GSSimCourseTick",
+	&"wipeout_after": &"GSSimWipeoutAfter",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"hull_rider": &"GSSimHullRider",
 	&"ride_book": &"GSSimRideBook",

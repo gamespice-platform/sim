@@ -15,7 +15,7 @@ use gs_sim_math::{Vec3, Xform};
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
 pub struct GSSimHazards {
-    table: Hazards,
+    pub(crate) table: Hazards,
 }
 
 #[godot_api]

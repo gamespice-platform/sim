@@ -200,7 +200,7 @@ fn pace_of(speeds: &PackedFloat64Array) -> Option<Pace> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimCourseDeck {
-    deck: Deck,
+    pub(crate) deck: Deck,
     nodes: Nodes,
 }
 
