@@ -199,6 +199,7 @@ mod fx_weather;
 mod goals;
 #[cfg(feature = "net_history")]
 mod gs_core;
+mod gs_fx;
 #[cfg(feature = "grid2d")]
 mod grid2d;
 #[cfg(feature = "audio")]
