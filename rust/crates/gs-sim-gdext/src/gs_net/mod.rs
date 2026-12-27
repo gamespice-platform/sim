@@ -4,3 +4,5 @@
 pub(crate) mod buffer;
 #[cfg(feature = "interp")]
 mod buffer_calls;
+#[cfg(feature = "net_history")]
+mod history_roster;
