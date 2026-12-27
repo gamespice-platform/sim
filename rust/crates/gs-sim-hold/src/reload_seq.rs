@@ -495,6 +495,16 @@ impl Sequence {
     }
 }
 
+/// The share of its sequence a watched reload stands at `time` seconds in, of `period`: a one-round sequence
+/// repeats, a whole one holds just short of its end until the reload is over.
+pub fn watched_share(time: f64, period: f64, per_round: bool) -> f64 {
+    if period <= 0.0 {
+        return 0.0;
+    }
+    let f = maxf(time / period, 0.0);
+    if per_round { f.fract() } else { f.min(0.999) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -581,6 +591,14 @@ mod tests {
         assert_eq!(s.drum_angle(0.25), 30.0);
         assert_eq!(s.drum_angle(0.5), 60.0);
         assert_eq!(s.drum_angle(1.0), 0.0);
+    }
+
+    #[test]
+    fn a_watched_round_repeats_and_a_whole_reload_holds() {
+        assert_eq!(watched_share(0.75, 0.5, true), 0.5);
+        assert_eq!(watched_share(0.75, 0.5, false), 0.999);
+        assert_eq!(watched_share(0.25, 0.5, false), 0.5);
+        assert_eq!(watched_share(1.0, 0.0, true), 0.0);
     }
 
     #[test]

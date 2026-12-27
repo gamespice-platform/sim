@@ -795,6 +795,8 @@ mod weapon_show;
 mod witches;
 #[cfg(feature = "world")]
 mod world;
+#[cfg(feature = "world_hold")]
+mod world_reload;
 
 #[cfg(feature = "world")]
 mod world_access;

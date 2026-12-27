@@ -71,6 +71,7 @@ const MODULES := {
 	&"weapon_pose": &"GSSimWeaponPose",
 	&"pack_pose": &"GSSimPackPose",
 	&"reload_seq": &"GSSimReloadSequence",
+	&"world_reload": &"GSSimWorldReload",
 	&"view_hands": &"GSSimViewHands",
 	&"pose": &"GSSimPoseBlend",
 	&"clips": &"GSSimClipPlayer",

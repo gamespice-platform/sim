@@ -34,6 +34,8 @@ struct Slot {
     arm: Option<Arm>,
     support_local: V3,
     support_sent: bool,
+    /// A composed reload has the support hand ([method GSSimWorldAwake.set_reload_hand]).
+    taken: bool,
     gun: Awake,
     probe: Option<Probe>,
     /// The person's sprint blend is above zero, so it is read.
@@ -80,7 +82,8 @@ impl Slot {
         }
         let before = self.gun.reload;
         self.gun.begin(delta);
-        if self.two && self.shown {
+        if self.taken {
+        } else if self.two && self.shown {
             let held = xf(holder.get_global_transform());
             let mut at = support_point(&held, self.support_local, self.gun.reload, support_keys);
             if let Some(arm) = &self.arm {
@@ -217,6 +220,7 @@ impl GSSimWorldAwake {
             arm: None,
             support_local: v3(support_local),
             support_sent,
+            taken: false,
             gun: Awake::default(),
             probe: None,
             sprinting: false,
@@ -381,6 +385,15 @@ impl GSSimWorldAwake {
                 s.gun.reload.period = period;
             }
             s.gun.reloading = reloading;
+        }
+    }
+
+    /// While `taken`, a composed reload ([GSSimWorldReload]) places the support hand and this gun leaves it alone.
+    #[func]
+    fn set_reload_hand(&mut self, slot: i64, taken: bool) {
+        crate::calls::hit("GSSimWorldAwake.set_reload_hand");
+        if let Some(s) = self.slot(slot) {
+            s.taken = taken;
         }
     }
 

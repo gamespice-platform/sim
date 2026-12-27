@@ -31,7 +31,7 @@ names! {
     _wire_config, _wire, _wire_for, is_authoritative, owner_peer_id,
     // A player and what it holds.
     weapons, controller, state, state_row, health, _command, _view_owed, windup, blinded, challenge, challenge_value,
-    chute_worn, app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
+    chute_worn, aiming, net_aiming, app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
     // A weapon rig and its arsenal.
     arsenal, fire_seq, fire_kind, charge_shown, _revision_box, _current, _reloading, _switch_done_tick,
     current, current_def, ammo, count, attachments, fitting, fire_mode_index, magazine, def, ammo_type, id,
@@ -373,6 +373,7 @@ impl GSSimNetPullRoster {
                 return false;
             }
             put(net, &self.k.net_chute, p.rest.0[0] >> CHUTE_BIT & 1 != 0);
+            put(net, &self.k.net_aiming, p.rest.0[0] >> AIM_BIT & 1 != 0);
             (kept.rest, kept.owner) = (Some(p.rest), p.owner);
             kept.identity = p.identity.instance_id();
         }
@@ -496,6 +497,8 @@ fn rest_row(rest: &Rest, owned: bool) -> [f64; REST_STRIDE] {
 
 /// The parachute's bit in the vitals row's flags, past those `write_rest` reads.
 const CHUTE_BIT: u32 = 7;
+/// Aiming down sights: replicated so others see the gun shouldered.
+const AIM_BIT: u32 = 8;
 
 /// What `FcPlayerNet._pull_rest` writes, as it is compared.
 fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
@@ -514,6 +517,7 @@ fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
     }
     // A bit gs-sim's rest columns do not write (`pull` does); a game without parachutes has no such field.
     flags |= i64::from(field::<bool>(player, &k.chute_worn).unwrap_or(false)) << CHUTE_BIT;
+    flags |= i64::from(field::<bool>(player, &k.aiming).unwrap_or(false)) << AIM_BIT;
     Some((
         [
             flags,
