@@ -3,6 +3,8 @@
 //! Each answers exactly what the script's own test answers, so the script can act on the short list it gets back.
 //! [`drive`] and [`facing`] are the step a toy NPC takes, worked out as its script does.
 
+pub mod flight;
+
 use gs_sim_figure::quat_arc;
 use gs_sim_math::{Vec3, basis_from_quat, clampf, maxf};
 

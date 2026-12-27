@@ -1,5 +1,6 @@
 //! game-playlot's tick code ported on rust-all.
 
+mod flight;
 mod tick;
 
 use godot::builtin::AnyDictionary;
