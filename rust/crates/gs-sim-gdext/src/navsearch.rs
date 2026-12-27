@@ -63,6 +63,16 @@ impl GSSimNavSearch {
         self.graph.is_some()
     }
 
+    /// Each point's two-way piece, the least index of a piece naming it; -1 a disabled point. Empty with no graph.
+    #[func]
+    fn pieces(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavSearch.pieces");
+        self.graph
+            .as_ref()
+            .map(|g| PackedInt32Array::from(g.pieces().as_slice()))
+            .unwrap_or_default()
+    }
+
     /// Whether a graph is loaded.
     #[func]
     fn is_loaded(&self) -> bool {
