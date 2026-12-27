@@ -115,7 +115,8 @@ impl RouteMesh {
         loop {
             self.widen(at, end.at, scratch);
             seen += 1;
-            if seen == POLYGONS_MAX {
+            // A held mesh is searched to its end: "short" has to mean no way, not a search given up.
+            if seen == POLYGONS_MAX && !self.has_held() {
                 heap::clear(&mut scratch.heap, &mut scratch.nodes);
             }
             let Some(next) = heap::pop(&mut scratch.heap, &mut scratch.nodes) else {
@@ -125,7 +126,7 @@ impl RouteMesh {
                 reachable = false;
                 let mut nearest = (f32::MAX, end.at);
                 self.nearer(polygon, target, &mut nearest);
-                if self.nearer(begin.polygon, target, &mut nearest) {
+                if !self.held(begin.polygon) && self.nearer(begin.polygon, target, &mut nearest) {
                     return Found::Straight(nearest.1);
                 }
                 end = On {
@@ -137,7 +138,7 @@ impl RouteMesh {
                 continue;
             };
             at = next;
-            if reachable {
+            if reachable && !self.held(at) {
                 let d = distance_squared(scratch.nodes[at as usize].entry, target);
                 if d < reached.distance {
                     reached = Reached {
@@ -146,7 +147,7 @@ impl RouteMesh {
                     };
                 }
             }
-            if at == end.polygon {
+            if at == end.polygon && !self.held(at) {
                 return Found::Corridor(end);
             }
         }
@@ -159,12 +160,16 @@ impl RouteMesh {
     fn widen(&self, at: u32, end: Vec3, scratch: &mut Scratch) {
         let from = *scratch.node(at);
         let cost = self.cost(at);
+        let free = !self.held(at);
         for &Step {
             to,
             start,
             end: stop,
         } in self.steps(at)
         {
+            if free && self.held(to) {
+                continue;
+            }
             let entry = segment_closest(from.entry, start, stop);
             let traveled = from.entry.distance_to(entry) * cost + from.traveled;
             let node = scratch.node(to);

@@ -23,6 +23,8 @@ pub struct Road {
     /// Per corner the ride it starts, -1 for none; may be shorter than `corners`.
     rides: Vec<i32>,
     next: usize,
+    /// It ends as near the goal as this body may go.
+    short: bool,
 }
 
 impl Default for Road {
@@ -32,6 +34,7 @@ impl Default for Road {
             corners: Vec::new(),
             rides: Vec::new(),
             next: 0,
+            short: false,
         }
     }
 }
@@ -58,6 +61,10 @@ pub trait Guide {
     /// The corners from `from` to `to` and per corner the ride it starts (-1 none).
     /// `None` when the game has no time for it now: the walk goes on as it was and asks again.
     fn route(&mut self, from: Vec3, to: Vec3) -> Option<(Vec<Vec3>, Vec<i32>)>;
+    /// Whether the last route ends short of its goal, on ground this body must not leave for it.
+    fn short(&self) -> bool {
+        false
+    }
     /// The ladder behind a ride id; `None` when the game takes the ride itself.
     fn ladder(&mut self, ride: i32) -> Option<Ladder>;
 }
@@ -73,9 +80,16 @@ pub struct Walked {
     pub ride: i32,
     /// The ladder reached; the walk stopped passing corners there.
     pub ladder: Option<Ladder>,
+    /// This step came to the end of a road that is short of the goal.
+    pub ended: bool,
 }
 
 impl Road {
+    /// Whether the road to `goal` is walked out and stops short of it: nothing nearer may be reached.
+    pub fn ended(&self, goal: Vec3) -> bool {
+        self.short && goal == self.goal && self.next >= self.corners.len()
+    }
+
     /// Where it leads, the corners left and their rides (fewer when the route had fewer).
     pub fn left(&self) -> (Vec3, &[Vec3], &[i32]) {
         (
@@ -89,12 +103,14 @@ impl Road {
     /// corner a step at most.
     pub fn walk(&mut self, here: Vec3, goal: Vec3, riding: bool, guide: &mut impl Guide) -> Walked {
         let spent = self.next >= self.corners.len();
-        let lost = spent && goal != NOWHERE && level(here, goal) >= ARRIVED_HEIGHT;
+        let lost =
+            spent && !self.ended(goal) && goal != NOWHERE && level(here, goal) >= ARRIVED_HEIGHT;
         let asked = goal != self.goal || lost;
         let mut answered = false;
         if asked {
             if let Some((corners, rides)) = guide.route(here, goal) {
                 self.load(goal, corners.into_iter(), &rides);
+                self.short = guide.short();
                 answered = true;
             } else {
                 // still on the old corners; the goal is not theirs, so the next step asks again
@@ -127,11 +143,15 @@ impl Road {
             asked: answered,
             ride,
             ladder,
+            ended: (answered || self.next > from) && self.ended(goal),
         }
     }
 
-    /// The flat direction from `at` to the next corner, else to `goal`.
+    /// The flat direction from `at` to the next corner, else to `goal`; none at the end of a short road.
     fn heading(&self, at: Vec2, goal: Vec3) -> Vec2 {
+        if self.ended(goal) {
+            return Vec2::ZERO;
+        }
         let way = flat(self.corners.get(self.next).copied().unwrap_or(goal)) - at;
         if way.length() as f64 > 0.01 {
             way.normalized()
@@ -142,6 +162,8 @@ impl Road {
 
     /// Takes the script's route to `goal`, reusing the buffers.
     pub fn load(&mut self, goal: Vec3, corners: impl Iterator<Item = Vec3>, rides: &[i32]) {
+        // the script's copy of the same road, handed back
+        self.short &= goal == self.goal;
         self.goal = goal;
         self.next = 0;
         self.corners.clear();
@@ -156,7 +178,10 @@ impl Road {
         if goal != self.goal {
             return None;
         }
-        if self.next >= self.corners.len() && level(here, goal) >= ARRIVED_HEIGHT {
+        if !self.ended(goal)
+            && self.next >= self.corners.len()
+            && level(here, goal) >= ARRIVED_HEIGHT
+        {
             return None;
         }
         let at = flat(here);
@@ -172,13 +197,7 @@ impl Road {
         }
         let passed = next - self.next;
         self.next = next;
-        let way = flat(self.corners.get(next).copied().unwrap_or(goal)) - at;
-        let dir = if way.length() as f64 > 0.01 {
-            way.normalized()
-        } else {
-            Vec2::ZERO
-        };
-        Some((dir, passed))
+        Some((self.heading(at, goal), passed))
     }
 }
 
@@ -366,5 +385,43 @@ mod tests {
         assert_eq!(hunt((1, 1)), FAR);
         assert_eq!(hunt((1, 0)), near);
         assert_eq!(nearest_enemy((1, 1), HERE, std::iter::empty()), NOWHERE);
+    }
+
+    /// A map that will not lead to the goal.
+    struct Barred(usize);
+
+    impl Guide for Barred {
+        fn route(&mut self, from: Vec3, _to: Vec3) -> Option<(Vec<Vec3>, Vec<i32>)> {
+            self.0 += 1;
+            Some((vec![from, Vec3::new(5.0, 0.0, 0.0)], vec![-1, -1]))
+        }
+        fn short(&self) -> bool {
+            true
+        }
+        fn ladder(&mut self, _ride: i32) -> Option<Ladder> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_short_road_is_not_left_for_the_goal() {
+        let (mut road, mut map) = (Road::default(), Barred(0));
+        let goal = Vec3::new(9.0, 3.0, 0.0);
+        let w = road.walk(Vec3::new(0.0, 0.0, 0.0), goal, false, &mut map);
+        assert_eq!((w.dir, w.ended), (Vec2::new(1.0, 0.0), false));
+        let edge = Vec3::new(5.0, 0.0, 0.0);
+        let w = road.walk(edge, goal, false, &mut map);
+        assert_eq!((w.dir, w.ended), (Vec2::ZERO, true));
+        // it stands there, tells it once and asks no more
+        let w = road.walk(edge, goal, false, &mut map);
+        assert_eq!((w.dir, w.ended, map.0), (Vec2::ZERO, false, 1));
+        assert_eq!(road.toward(edge, goal), Some((Vec2::ZERO, 0)));
+        assert!(road.ended(goal) && !road.ended(edge));
+        // the script's copy handed back is the same road
+        road.load(goal, [edge].into_iter(), &[-1]);
+        road.toward(edge, goal);
+        assert!(road.ended(goal));
+        road.load(edge, [].into_iter(), &[]);
+        assert!(!road.ended(edge));
     }
 }

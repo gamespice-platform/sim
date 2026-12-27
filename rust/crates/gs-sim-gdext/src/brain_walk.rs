@@ -20,12 +20,16 @@ pub(crate) mod event {
     pub const RIDE: i64 = 128;
     /// A waypoint was picked: read `pick_told`.
     pub const PICK: i64 = 512;
+    /// The end of a road that stops short of its goal was reached: the goal is not to be had.
+    pub const ENDED: i64 = 1024;
 }
 
 /// The game's answers.
 struct World {
     route: Callable,
     ladder: Callable,
+    /// Whether the last route said `"short"`.
+    short: bool,
 }
 
 fn field<T: FromGodot>(d: &VarDictionary, key: &str) -> Option<T> {
@@ -39,10 +43,15 @@ impl Guide for World {
         if field(&answer, "later").unwrap_or(false) {
             return None;
         }
+        self.short = field(&answer, "short").unwrap_or(false);
         let points: PackedVector3Array = field(&answer, "points").unwrap_or_default();
         let rides: PackedInt32Array = field(&answer, "rides").unwrap_or_default();
         let points = points.as_slice().iter().map(|&p| v3(p)).collect();
         Some((points, rides.as_slice().to_vec()))
+    }
+
+    fn short(&self) -> bool {
+        self.short
     }
 
     fn ladder(&mut self, ride: i32) -> Option<Ladder> {
@@ -65,6 +74,7 @@ pub(crate) struct Ways {
     riding: bool,
     now: f64,
     asked: bool,
+    ended: bool,
     ride: i32,
     ladder: Option<Ladder>,
     /// The world's places to roam to and the profile's map_knowledge ([`GSSimBotMind::set_places`]).
@@ -80,11 +90,13 @@ impl Default for Ways {
             world: World {
                 route: Callable::invalid(),
                 ladder: Callable::invalid(),
+                short: false,
             },
             open: false,
             riding: false,
             now: 0.0,
             asked: false,
+            ended: false,
             ride: -1,
             ladder: None,
             places: Callable::invalid(),
@@ -102,6 +114,7 @@ impl GSSimBotMind {
         ways.riding = riding;
         ways.now = now;
         ways.asked = false;
+        ways.ended = false;
         ways.ride = -1;
         ways.ladder = None;
         ways.picked = None;
@@ -118,13 +131,16 @@ impl GSSimBotMind {
         if ways.ride >= 0 || ways.ladder.is_some() {
             told |= event::RIDE;
         }
+        if ways.ended {
+            told |= event::ENDED;
+        }
         if ways.picked.is_some() {
             told |= event::PICK;
         }
         told
     }
 
-    /// `_pick_waypoint` for a free bot that has none or reached it, and the brain's counter after.
+    /// `_pick_waypoint` for a free bot that has none, reached it or cannot, and the brain's counter after.
     /// `None`, nothing changed, when it need not or the script must pick.
     pub(crate) fn pick_place(
         &mut self,
@@ -133,7 +149,8 @@ impl GSSimBotMind {
         counter: i64,
     ) -> Option<(Vector3, i64)> {
         let ways = &self.ways;
-        if !ways.open || !ways.places.is_valid() || !arrived(v3(here), v3(to)) {
+        let done = arrived(v3(here), v3(to)) || self.road.ended(v3(to));
+        if !ways.open || !ways.places.is_valid() || !done {
             return None;
         }
         let prey = self.prey_in(self.held.as_ref()?, v3(here))?;
@@ -171,6 +188,7 @@ impl GSSimBotMind {
         }
         let w = self.road.walk(here, to, ways.riding, &mut ways.world);
         ways.asked |= w.asked;
+        ways.ended |= w.ended;
         if w.ride >= 0 {
             ways.ride = w.ride;
         }
@@ -206,7 +224,11 @@ impl GSSimBotMind {
     #[func]
     fn set_ways(&mut self, route: Callable, ladder: Callable) {
         crate::calls::hit("GSSimBotMind.set_ways");
-        self.ways.world = World { route, ladder };
+        self.ways.world = World {
+            route,
+            ladder,
+            short: false,
+        };
     }
 
     /// The world's `walkable_near(at) -> Vector3`, or an empty callable for a game with none: where
