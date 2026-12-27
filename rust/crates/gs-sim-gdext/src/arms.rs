@@ -9,8 +9,8 @@ use godot::builtin::{AnyDictionary, Variant};
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_arms::{
-    Aabb as Box3, ArmIn, LeanIn, Pose, PoseXform, StretchIn, Swap, Trunk, Vec3 as V3, Xform, lean,
-    reach_arm, scan, stretch, trunk_hold,
+    Aabb as Box3, ArmIn, LeanIn, Pose, PoseXform, StretchIn, Swap, SwapView, Trunk, Vec3 as V3,
+    Xform, lean, reach_arm, scan, stretch, trunk_hold,
 };
 
 #[inline]
@@ -297,7 +297,8 @@ impl GSSimViewArms {
     }
 
     /// `GSPlayerViewArms._swap_blend`'s ease from the pose [`Self::swap_keep`] kept, `t` of the way.
-    /// `starts` is each wrist's distance from the eye at the cut.
+    /// `starts` is each wrist's distance from the eye at the cut. A cut made with the arms under the
+    /// camera's view goes straight to the end.
     #[func]
     fn swap_ease(
         &mut self,
@@ -310,9 +311,18 @@ impl GSSimViewArms {
     ) {
         crate::calls::hit("GSSimViewArms.swap_ease");
         let starts = [starts.x as f64, starts.y as f64];
+        let node = skeleton.clone();
+        let view = || {
+            let camera = node.get_viewport()?.get_camera_3d()?;
+            Some(SwapView {
+                skel_to_eye: pxf(&(camera.get_global_transform().affine_inverse() * skel_xf)),
+                edge: (camera.get_fov() * 0.5).to_radians().tan(),
+            })
+        };
+        let xf = pxf(&skel_xf);
         let mut skel = self.rig.on(&mut skeleton);
         self.swap
-            .ease(&mut skel, &pxf(&skel_xf), v3(eye), t, starts, folded);
+            .ease(&mut skel, &xf, v3(eye), t, starts, folded, view);
     }
 
     /// Keeps this tick's arm pose for the next cut; the firing and support wrists' distance from the eye.
