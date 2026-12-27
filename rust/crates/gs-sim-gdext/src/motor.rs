@@ -549,6 +549,9 @@ pub(crate) const FULL_TUN_LEN: usize = 56;
 
 fn full_tun(p: &[f64]) -> FullTun {
     let mut r = Rd { p, i: TICK_TUN_LEN };
+    // Set by `wall_run_requires_forward`'s value, which carries both entry rules: bit 0 forward, bit 1 sprint. No
+    // column was added, so an addon and natives of different ages still agree on the layout.
+    let wall_run_sprint;
     FullTun {
         can_jump: r.b(),
         auto_hop: r.b(),
@@ -592,7 +595,12 @@ fn full_tun(p: &[f64]) -> FullTun {
         wall_reach: r.f(),
         wall_run_max_time: r.f(),
         wall_run_end_speed: r.f(),
-        wall_run_requires_forward: r.b(),
+        wall_run_requires_forward: {
+            let rules = r.n();
+            wall_run_sprint = rules & 2 != 0;
+            rules & 1 != 0
+        },
+        wall_run_requires_sprint: wall_run_sprint,
         wall_run_max_fall_speed: r.f(),
         wall_run_max_approach_angle: r.f(),
         wall_run_min_height: r.f(),

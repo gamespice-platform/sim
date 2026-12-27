@@ -192,8 +192,8 @@ impl GSSimBotTable {
         true
     }
 
-    /// The move button [method act] adds for a bot that moves with nothing else to do: not shooting, crouching, walking
-    /// or throwing, and with no person engaged (API 159). 0, the default, adds none; put it in the coast's move buttons
+    /// The move button [method act] adds for a bot that moves with nothing else to do: not shooting, walking or
+    /// throwing, and with no person engaged (API 159). 0, the default, adds none; put it in the coast's move buttons
     /// too.
     #[func]
     fn set_sprint(&mut self, button: i64) {

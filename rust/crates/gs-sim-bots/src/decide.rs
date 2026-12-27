@@ -128,11 +128,11 @@ pub fn presses(
     p
 }
 
-/// Whether `w` is a bot with nothing to do but get somewhere: its stick is over half way, it neither crouches, walks,
-/// shoots nor throws, and no person has its attention.
+/// Whether `w` is a bot with nothing to do but get somewhere: its stick is over half way, it neither walks, shoots
+/// nor throws, and no person has its attention. A crouch keeps the sprint held, which is what makes it a slide.
 fn runs(w: &Want, throw: &Throw) -> bool {
-    // The intent bits of fire, crouch and walk.
-    const HOLDS: i64 = 1 | 2 | 8 | WANTS_THROW;
+    // The intent bits of fire and walk (crouch is 2).
+    const HOLDS: i64 = 1 | 8 | WANTS_THROW;
     let (x, y) = w.stick;
     x * x + y * y > 0.25
         && w.bits & HOLDS == 0
@@ -279,7 +279,8 @@ mod tests {
         };
         assert_eq!(go(0, 0, (0.0, -1.0)), 4);
         assert_eq!(go(4, 0, (0.0, -1.0)), 4);
-        for bits in [1, 2, 8, WANTS_THROW] {
+        assert_eq!(go(2, 0, (0.0, -1.0)), 4, "a crouch on the run is a slide");
+        for bits in [1, 8, WANTS_THROW] {
             assert_eq!(go(bits, 0, (0.0, -1.0)), 0, "bits {bits}");
         }
         assert_eq!(go(0, ENGAGED, (0.0, -1.0)), 0);
