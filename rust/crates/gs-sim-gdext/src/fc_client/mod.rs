@@ -2,3 +2,12 @@
 //! members are reached by name, so nothing here needs the game's scripts to load.
 
 pub(crate) mod figure;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present"
+))]
+pub(crate) mod own_view;
