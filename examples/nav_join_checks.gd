@@ -1,8 +1,7 @@
 extends RefCounted
 
-## GSSimNavJoin.topology against gs-bot's script: islands as GSBotNavGeometry.islands groups them (root = lowest
-## polygon) and the sides on each corner's edge as the string-keyed count, on random meshes with welded and
-## near-welded corners (a centimetre key, rounded half away from zero).
+## GSSimNavJoin.topology on random meshes with welded and near-welded corners (a centimetre key, rounded half away
+## from zero): an island's root is its lowest polygon, and the sides on each corner's edge are a string-keyed count.
 
 
 static func run(check: Callable) -> void:
@@ -26,8 +25,8 @@ static func run(check: Callable) -> void:
 			polys.append_array(polygon)
 			offsets.append(polys.size())
 			for k in polygon.size():
-				var a := str(GSBotNavGeometry.vertex_key(vertices[polygon[k]]))
-				var b := str(GSBotNavGeometry.vertex_key(vertices[polygon[(k + 1) % polygon.size()]]))
+				var a := str(_key(vertices[polygon[k]]))
+				var b := str(_key(vertices[polygon[(k + 1) % polygon.size()]]))
 				var key := a + "|" + b if a < b else b + "|" + a
 				count[key] = int(count.get(key, 0)) + 1
 				keys.append(key)
@@ -36,20 +35,41 @@ static func run(check: Callable) -> void:
 		var answer: Dictionary = join.call(&"topology", vertices, polys, offsets)
 		var roots: PackedInt32Array = answer.get("roots", PackedInt32Array())
 		var ok: bool = answer.get("uses", PackedInt32Array()) == uses and roots.size() == mesh.get_polygon_count()
-		var islands := GSBotNavGeometry.islands(mesh)
-		var covered := 0
-		for island in islands:
-			var members: PackedInt32Array = island["polygons"]
-			covered += members.size()
-			for p in members:
-				ok = ok and roots.size() > p and roots[p] == members[0]
-		ok = ok and covered == roots.size()
+		ok = ok and roots == _roots(mesh)
 		if not ok:
 			bad += 1
-			detail = "case %d: %d polygons, %d islands" % [case, mesh.get_polygon_count(), islands.size()]
-	check.call(bad == 0, "navjoin: native edge sides and island roots are the script's on 40 random meshes", detail)
+			detail = "case %d: %d polygons" % [case, mesh.get_polygon_count()]
+	check.call(bad == 0, "navjoin: edge sides and island roots are the counted ones on 40 random meshes", detail)
 	var refused: Dictionary = join.call(&"topology", PackedVector3Array([Vector3.ZERO]), PackedInt32Array([0, 5, 0]), PackedInt32Array([0, 3]))
-	check.call(refused.is_empty(), "navjoin: a corner past the vertices is refused (empty), the caller keeps the script")
+	check.call(refused.is_empty(), "navjoin: a corner past the vertices is refused (empty)")
+
+
+static func _key(v: Vector3) -> Vector3i:
+	return Vector3i(roundi(v.x * 100.0), roundi(v.y * 100.0), roundi(v.z * 100.0))
+
+
+## Each polygon's island root: polygons that share an edge are one island, named by its lowest polygon.
+static func _roots(mesh: NavigationMesh) -> PackedInt32Array:
+	var vertices := mesh.get_vertices()
+	var on_edge := {}
+	for i in mesh.get_polygon_count():
+		var polygon := mesh.get_polygon(i)
+		for k in polygon.size():
+			var a := str(_key(vertices[polygon[k]]))
+			var b := str(_key(vertices[polygon[(k + 1) % polygon.size()]]))
+			(on_edge.get_or_add(a + "|" + b if a < b else b + "|" + a, []) as Array).append(i)
+	var roots := PackedInt32Array(range(mesh.get_polygon_count()))
+	var changed := true
+	while changed:
+		changed = false
+		for sharing: Array in on_edge.values():
+			var low := roots[sharing[0]]
+			for p: int in sharing:
+				low = mini(low, roots[p])
+			for p: int in sharing:
+				changed = changed or roots[p] != low
+				roots[p] = low
+	return roots
 
 
 ## Strips of quads on a grid, some corners copied (welded by index), some nudged under half a centimetre

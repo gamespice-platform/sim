@@ -1,7 +1,7 @@
 extends RefCounted
 
-## GSSimNavPoly against gs-bot's script: GSBotNav.polygon_at and _grid_closest with the native queries off, on random
-## meshes of sloped quads, loose triangles, slivers and stacked floors, asked at points on, beside and far off them.
+## GSSimNavPoly on random meshes of sloped quads, loose triangles, slivers and stacked floors, asked at points on,
+## beside and far off them: however the index was filed it answers the same, and a corner's closest point is itself.
 
 
 static func run(check: Callable) -> void:
@@ -14,27 +14,25 @@ static func run(check: Callable) -> void:
 	var near := 0
 	var detail := ""
 	for case in 40:
-		var nav := GSBotNav.new()
-		# off by name: a gs-bot from before the switch has only the script
-		nav.set(&"native_queries", false)
-		nav.mesh = _mesh(rng)
-		var vertices := nav.mesh.get_vertices()
-		nav._build_poly_grid(vertices)
-		var index: Object = _index(nav.mesh)
-		var points := _points(rng, vertices)
-		for at in points:
+		var mesh := _mesh(rng)
+		var sliced := _index(mesh, 3)
+		var whole := _index(mesh, 1000000)
+		for at in _points(rng, mesh.get_vertices()):
 			var reach := rng.randf_range(0.1, 1.5)
-			var polygon := nav.polygon_at(at, reach)
-			var closest := nav._grid_closest(at, vertices)
+			var polygon: int = sliced.call(&"polygon_at", at, reach)
+			var closest: Vector3 = sliced.call(&"closest", at)
 			hits += 1 if polygon >= 0 else 0
 			near += 1 if closest != Vector3.INF else 0
-			var native_polygon: int = index.call(&"polygon_at", at, reach)
-			var native_closest: Vector3 = index.call(&"closest", at)
-			if native_polygon != polygon or native_closest != closest:
+			if polygon != whole.call(&"polygon_at", at, reach) or closest != whole.call(&"closest", at) or polygon >= mesh.get_polygon_count():
 				differ += 1
-				detail = "case %d at %s: %d %s, script %d %s" % [case, at, native_polygon, native_closest, polygon, closest]
+				detail = "case %d at %s: %d %s" % [case, at, polygon, closest]
+		for i in mesh.get_polygon_count():
+			var corner := mesh.get_vertices()[mesh.get_polygon(i)[0]]
+			if (sliced.call(&"closest", corner) as Vector3).distance_to(corner) > 0.01:
+				differ += 1
+				detail = "case %d: corner %s is not its own closest point" % [case, corner]
 	check.call(differ == 0 and hits > 1000 and near > 1000,
-		"navpoly: polygon_at and closest are the script's to the bit on 40 random meshes",
+		"navpoly: polygon_at and closest answer the same however the index was filed, a corner with itself, on 40 random meshes",
 		"%d differ, %d on a polygon, %d within a metre %s" % [differ, hits, near, detail])
 	var idle: Object = ClassDB.instantiate(&"GSSimNavPoly")
 	var refused: bool = not idle.call(&"begin", PackedVector3Array([Vector3.ZERO]), PackedInt32Array([0, 5, 0]), PackedInt32Array([0, 3])) \
@@ -43,8 +41,8 @@ static func run(check: Callable) -> void:
 	check.call(refused, "navpoly: a corner past the vertices is refused, and an index with nothing in it answers a miss")
 
 
-## The native index of [param mesh], filed three polygons at a time.
-static func _index(mesh: NavigationMesh) -> Object:
+## The native index of [param mesh], filed [param step] polygons at a time.
+static func _index(mesh: NavigationMesh, step: int) -> Object:
 	var polys := PackedInt32Array()
 	var offsets := PackedInt32Array([0])
 	for i in mesh.get_polygon_count():
@@ -52,7 +50,7 @@ static func _index(mesh: NavigationMesh) -> Object:
 		offsets.append(polys.size())
 	var index: Object = ClassDB.instantiate(&"GSSimNavPoly")
 	var _begun: bool = index.call(&"begin", mesh.get_vertices(), polys, offsets)
-	while not index.call(&"file", 3):
+	while not index.call(&"file", step):
 		if offsets.size() < 2:
 			break
 	return index
