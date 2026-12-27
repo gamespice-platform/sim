@@ -45,7 +45,16 @@ impl World<'_> {
                 direction.to_variant(),
                 distance.to_variant(),
             ];
-            return if self.blocked.call(&args).booleanize() {
+            let got = self.blocked.call(&args);
+            // `[point, normal]` of the contact, or a plain bool from a game that does not say where.
+            if let Ok(contact) = got.try_to::<PackedVector3Array>() {
+                return match contact.as_slice() {
+                    [] => Met::Nothing,
+                    [point, normal] if *normal != Vector3::ZERO => Met::At(*point, *normal),
+                    _ => Met::Something,
+                };
+            }
+            return if got.booleanize() {
                 Met::Something
             } else {
                 Met::Nothing
@@ -286,7 +295,7 @@ impl GSSimFlights {
     /// Flies everything one tick. `[index, what]` pairs, last projectile first, for the ones the script must act on.
     ///
     /// [param damp] is what a fused one keeps of its speed. [param shots] has the hitbox sets posed for now; without it
-    /// every sweep is the script's. The world is [param blocked] (`func(from, direction, distance) -> bool`) when valid,
+    /// every sweep is the script's. The world is [param blocked] (`func(from, direction, distance)` returning the contact as `[point, normal]`, empty for none, or a bool) when valid,
     /// else [param space] by [param mask] and [param exclude], else empty. [param observer] is told every sweep made here.
     #[allow(clippy::too_many_arguments)]
     #[func(gd_self)]

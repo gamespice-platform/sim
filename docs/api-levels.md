@@ -156,7 +156,7 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 152 | GSSimMotorBatch.stand_hulls and the row bit 128: a crouched walker's stand-up test sees hulls resting on their own. Additive. |
 | 153 | GSSimMotorBatch.hull_above: the stand-up test against a list of hulls, for a tick run outside the batch. Additive. |
 | 154 | GSSimShotCrowd (every watched shooter's flash, streak, impact and mark: one call a shot, one a frame). Additive. |
-| 155 | `GSSimConcussion`; the round view reports knocks and rolling. Additive. |
+| 155 | `GSSimConcussion`; the round view reports knocks and rolling; the flight step's `blocked` callable may answer [point, normal] (a PackedVector3Array) as well as a bool. Additive. |
 | 156 | `GSSimRosterGuns.finish_guarded` and `note_guarded` (the idle weapon turns of spawn-protected players, and their protection record), `GSSimHullWorld.sides_from` (every slot's side from a scoreboard's records). Additive. |
 | 157 | `GSSimZzBallistics` writes and hears the flown bullets on the wire (and the weather and disaster parts, `serve_world`, `hear_world`) and does a shot's toys and marks itself (`shoot_toys`, `push_toy`, `crate_shoot`, `collect_marks`, `mark_shot`); it no longer calls the game's `_shoot_toys` or `_mark_shot`. Additive but for that, which only Zombie Zone relies on. |
 | 158 | GSSimRunBook (a tick of every player's timed run in one call), GSSimRunRows (a game's players read into its rows), GSSimRunFeed (one player's replay recorder) and GSSimRunTape (a replay's frames). Additive. |
