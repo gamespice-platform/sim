@@ -31,6 +31,7 @@ impl GSSimViewLights {
             tree.connect("node_added", &added);
         }
         // From: get_root is nullable in the desktop API and not in the web build's generated one.
+        #[allow(clippy::useless_conversion)]
         let Some(root) = Option::<Gd<Window>>::from(tree.get_root()) else {
             return;
         };

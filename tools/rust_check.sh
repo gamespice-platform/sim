@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # The Rust checks (fmt, clippy, tests), then a release library in build/ when they pass.
-#   tools/rust_check.sh [--fmt] [--no-test] [--lib] [crate...]
+#   tools/rust_check.sh [--fmt] [--no-test] [--lib] [--web-api] [crate...]
 # --fmt formats the sources first; --no-test compiles the tests but runs none; --lib builds the library; crates limit the tests (default: all).
 # On a build box: hv <worktree> local tools/rust_check.sh --lib. Then, here, with no build:
 #   CARGO_TARGET_DIR=$PWD/build ci/install.sh --no-build
+# --web-api also compiles the binding against the API the web build uses: the engine's own, dumped from $GODOT4_BIN (else
+# $GODOT, else godot on PATH). Some signatures differ from the prebuilt API (`SceneTree.get_root` is no Option there), and
+# only CI's web rows saw it. For this machine's target: no emscripten or nightly needed, and none of their errors shown.
 # The build cache stays outside the checkout, so a job brings back only the sources and build/.
 # One cache per worktree: cargo keys a workspace crate by its path inside the workspace, so two worktrees sharing a
 # cache take each other's crates for fresh.
@@ -32,12 +35,13 @@ if [ -z "${GS_SIM_TARGET:-}" ]; then
         [ $live = 1 ] || { echo "rust_check: pruning ${list%/*}"; rm -rf -- "${list%/*}"; }
     done
 fi
-fmt=0; lib=0; test=1; crates=()
+fmt=0; lib=0; test=1; web=0; crates=()
 for a in "$@"; do
     case $a in
         --fmt) fmt=1 ;;
         --lib) lib=1 ;;
         --no-test) test=0 ;;
+        --web-api) web=1 ;;
         -*) echo "rust_check: unknown option $a" >&2; exit 2 ;;
         *) crates+=(-p "$a") ;;
     esac
@@ -62,6 +66,14 @@ done < <(find . -path ./target -prune -o -type f -print0 | xargs -0 sha256sum) >
 mv "$seen.new" "$seen"
 cargo clippy --locked -- -D warnings
 if [ $test = 1 ]; then cargo test --locked "${crates[@]}"; else cargo check --locked --tests "${crates[@]}"; fi
+if [ $web = 1 ]; then
+    GODOT4_BIN="${GODOT4_BIN:-${GODOT:-$(command -v godot || true)}}"
+    [ -x "$GODOT4_BIN" ] || { echo "rust_check: --web-api needs a Godot binary in GODOT4_BIN" >&2; exit 2; }
+    export GODOT4_BIN
+    echo "rust_check: the web API"
+    # The threads form: the other one's lazy tables do not compile off wasm. Both read the same API.
+    CARGO_TARGET_DIR="$CARGO_TARGET_DIR/web-api" cargo check --locked -p gs-sim-gdext --features web-threads
+fi
 if [ $lib = 1 ]; then
     cargo build --locked --release
     out="../build/$(rustc -vV | sed -n 's/^host: //p')/release"
