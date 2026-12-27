@@ -57,7 +57,7 @@ fn turn(basis: Basis) -> Basis {
 }
 
 /// The view model `host`'s body draws its weapon with.
-fn model_of(host: &Gd<Object>) -> Option<Gd<Object>> {
+pub(crate) fn model_of(host: &Gd<Object>) -> Option<Gd<Object>> {
     let mut weapons = object(&object(host, "body")?, "weapons")?;
     weapons
         .call("view_model", &[])
@@ -66,7 +66,7 @@ fn model_of(host: &Gd<Object>) -> Option<Gd<Object>> {
         .flatten()
 }
 
-fn holding(host: &Gd<Object>, arms: &Gd<Object>) -> bool {
+pub(crate) fn holding(host: &Gd<Object>, arms: &Gd<Object>) -> bool {
     flag(arms, "shown") && object(host, "_grip").is_some_and(|mut g| yes(&mut g, "is_valid"))
 }
 
@@ -256,7 +256,7 @@ impl GSSimViewFollow {
         self.script.as_ref().map_or(0.0, |s| float(s, name))
     }
 
-    fn follow_frame(&self, mut host: Gd<Node3D>) -> Option<f64> {
+    pub(crate) fn follow_frame(&self, mut host: Gd<Node3D>) -> Option<f64> {
         let fields: Gd<Object> = host.clone().upcast();
         let mut body = object(&fields, "body")?;
         let camera = object(&body, "camera")?.try_cast::<Camera3D>().ok()?;
@@ -372,7 +372,7 @@ impl GSSimViewFollow {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn fit_rig(
+    pub(crate) fn fit_rig(
         &self,
         mut rig: Gd<Object>,
         model: Option<Gd<Object>>,
