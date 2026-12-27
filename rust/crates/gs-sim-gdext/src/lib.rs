@@ -319,6 +319,8 @@ mod match_air;
 mod match_state;
 #[cfg(feature = "weather")]
 mod match_weather;
+#[cfg(any(feature = "present", feature = "vehicle"))]
+mod mesh_bounds;
 #[cfg(feature = "present")]
 mod mesh_cut;
 #[cfg(feature = "motor")]
@@ -479,6 +481,8 @@ mod map_places;
 mod map_pulses;
 #[cfg(feature = "volumes")]
 mod map_volumes;
+#[cfg(feature = "present")]
+mod motor_fit;
 #[cfg(feature = "movers")]
 mod movers;
 mod moves;
