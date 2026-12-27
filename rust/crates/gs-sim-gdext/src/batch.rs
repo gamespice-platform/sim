@@ -518,6 +518,20 @@ impl GSSimMotorBatch {
         mstate::ROW_STAND_HULLS
     }
 
+    /// Whether one of `boxes` (the hulls a walker sees, `AABB`s) rests at or above `at` and meets
+    /// the box of `height` centred there: the hull half of a stand-up test run outside the batch
+    /// (a predicted or refilled tick, gs-player-controller 89).
+    #[func]
+    fn hull_above(&self, boxes: VarArray, at: Vector3, height: f64, radius: f64) -> bool {
+        crate::calls::hit("GSSimMotorBatch.hull_above");
+        let v = |p: Vector3| V3::new(p.x, p.y, p.z);
+        let boxes = boxes.iter_shared().map(|b| {
+            let b = b.try_to::<Aabb>().unwrap_or_default();
+            (v(b.position), v(b.size))
+        });
+        crouch::hull_above(boxes, v(at), height, radius)
+    }
+
     /// Rows ticked and `run` calls since the last reset.
     #[func]
     fn counters(&self) -> PackedInt64Array {
