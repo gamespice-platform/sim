@@ -171,3 +171,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 167 | GSSimTrailerRoll (a trailer's drag, brakes and grip, as its child) and GSSimBridgeDecks (a route's plank bridges: loads, sag, failure and what to send), for Dangerous Delivery. Additive. |
 | 168 | GSSimNpcTurns (the NPCs whose turn it is to look this tick), for gs-npc. Additive. |
 | 169 | `GSSimFigureSteps.frame_ease`: an armed figure easing out of a clip cut (`GSHumanoidBlend`) stays on the whole native step, `crowd` included. Additive. |
+| 170 | `GSSimFlights` mine and seeker rows (`add_spawn`, `mine_kind`, `seeker_kind`, `set_trip_state`, `hold`; armed mines trip in `tick`) and `flare` (an illumination round's falling light); `GSSimShotCrowd.petals` (muzzle flash petal placement). Additive. |
