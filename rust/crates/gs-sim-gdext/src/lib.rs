@@ -353,6 +353,8 @@ mod tag_declutter;
 mod tag_judge;
 #[cfg(feature = "weather")]
 mod weather;
+#[cfg(feature = "weather")]
+mod weather_roof;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;

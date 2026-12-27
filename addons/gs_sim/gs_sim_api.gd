@@ -153,5 +153,6 @@ extends RefCounted
 # 134: GSSimCourseTick (what a course does to its players after their move, their figures and resting weapons). Additive.
 # 135: GSSimRosterLanes (a game's whole player loop over GSSimRosterTick.walk_row). Additive.
 # 136: GSSimHordeBodies (Zombie Zone's whole body loop). Additive.
-const LEVEL := 136
+# 137: GSSimRoofMask (the roof height map that stops a weather's precipitation, baked natively). Additive.
+const LEVEL := 137
 const OLDEST := 1
