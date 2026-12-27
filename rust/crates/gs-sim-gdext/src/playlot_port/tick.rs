@@ -37,6 +37,8 @@ struct State {
     melting: HashMap<i64, f64>,
     /// Senses candidates, reused tick to tick.
     pool: Vec<Gd<Object>>,
+    /// The waves' own candidates: the spawner holds these, not the senses' rows.
+    wave_pool: Vec<Gd<Object>>,
 }
 
 #[derive(GodotClass)]
@@ -481,6 +483,42 @@ impl GSSimPlaylotTick {
             }
         }
         self.state.borrow_mut().pool = pool;
+    }
+
+    /// Every player with a body into `out` as a wave NPC candidate, its id behind `prefix`, loud by its speed
+    /// along the ground.
+    #[func]
+    fn wave_candidates(&self, out: Variant, players: AnyDictionary, mut candidate: Gd<Script>, prefix: GString) {
+        crate::calls::hit("GSSimPlaylotTick.wave_candidates");
+        let mut pool = std::mem::take(&mut self.state.borrow_mut().wave_pool);
+        let mut used = 0;
+        let mut out = out;
+        out.call("clear", &[]);
+        let faction = StringName::from("player").to_variant();
+        for (id, row) in players.iter_shared() {
+            let Some(player) = object(&row) else {
+                continue;
+            };
+            let Some(state) = state_of(&player) else {
+                continue;
+            };
+            if used >= pool.len() {
+                let Some(made) = object(&candidate.call("new", &[])) else {
+                    continue;
+                };
+                pool.push(made);
+            }
+            let made = &mut pool[used];
+            used += 1;
+            let velocity = vector(&state, "velocity");
+            let loudness = (f64::from(velocity.x.hypot(velocity.z)) / 12.0).clamp(0.0, 1.0);
+            made.set("id", &StringName::from(&format!("{prefix}{id}")).to_variant());
+            made.set("position", &vector(&state, "position").to_variant());
+            made.set("faction", &faction);
+            made.set("loudness", &loudness.to_variant());
+            out.call("append", &[made.to_variant()]);
+        }
+        self.state.borrow_mut().wave_pool = pool;
     }
 
     /// Floats the loose props, burns the players standing in lava (`game.hazard_hurt`, else back to the spawn) and
