@@ -162,5 +162,6 @@ extends RefCounted
 #      living ids). Additive.
 # 142: GSSimSever (which part of a body a killing hit takes off, once a death). Additive.
 # 143: GSSimWipeoutAfter (what a Wipeout course does to every player after their move, one call). Additive.
-const LEVEL := 143
+# 144: GSSimCourseWalk (a stand-in activator's arrival time at every trap's button, its sight and floor rays with them). Additive.
+const LEVEL := 144
 const OLDEST := 1
