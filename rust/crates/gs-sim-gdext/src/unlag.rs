@@ -10,6 +10,8 @@ use gs_sim_unlag::Rings;
 #[class(base = RefCounted)]
 pub struct GSSimUnlagRing {
     pub(crate) rings: Rings,
+    #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+    names: crate::script_player::ScriptPlayers,
 }
 
 #[godot_api]
@@ -17,6 +19,8 @@ impl IRefCounted for GSSimUnlagRing {
     fn init(_base: Base<RefCounted>) -> Self {
         GSSimUnlagRing {
             rings: Rings::new(1),
+            #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+            names: Default::default(),
         }
     }
 }
@@ -76,6 +80,41 @@ impl GSSimUnlagRing {
             }
         });
         owed
+    }
+
+    /// Records tick [param tick] for everybody: off [param state]'s resident rows, and off [param players] (the game's
+    /// {id: player}) for those out of date there, or for all of them while it is null (the roster is changing).
+    #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+    #[func]
+    fn record_all(
+        &mut self,
+        tick: i64,
+        state: Option<Gd<crate::player_state::GSSimPlayerState>>,
+        players: godot::builtin::AnyDictionary,
+        cut: f64,
+    ) {
+        crate::calls::hit("GSSimUnlagRing.record_all");
+        if tick < 0 {
+            return;
+        }
+        let mut owed = Vec::new();
+        match &state {
+            Some(state) => state.bind().each_current(|s, current| {
+                if current {
+                    let feet = s.position.map(|v| v as f32);
+                    self.rings.record(tick, s.id, feet, s.crouch as f32, cut);
+                } else {
+                    owed.push(s.id);
+                }
+            }),
+            None => owed.extend(crate::script_player::ids(&players)),
+        }
+        for id in owed {
+            if let Some((feet, crouch)) = self.names.stand(&players, id) {
+                self.rings
+                    .record(tick, id, feet.to_array(), crouch as f32, cut);
+            }
+        }
     }
 
     /// Where player [param id] was at fractional tick [param at]; null when not recorded.

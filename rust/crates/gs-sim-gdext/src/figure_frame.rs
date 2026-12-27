@@ -82,6 +82,8 @@ pub(crate) struct Frame {
     pub(crate) over: Option<(i64, f64, f64, f64)>,
     /// What `crowd` checks it against; none keeps it on the script.
     pub(crate) crowd: Option<crate::figure_crowd::Crowd>,
+    /// The figure's `GSHumanoidBlend`, stepped here once [method GSSimFigureSteps.frame_ease] gave it.
+    pub(crate) ease: Option<Gd<Object>>,
     up: [f64; 3],
     plan: i64,
 }
@@ -185,6 +187,7 @@ impl GSSimFigureSteps {
             overlay: overlay.map(|o| (o, source)),
             over: None,
             crowd: None,
+            ease: None,
             sway,
             sway_bones,
             state: n[0],
@@ -215,6 +218,18 @@ impl GSSimFigureSteps {
         if let Some(figure) = self.figure(slot) {
             figure.frame = None;
         }
+    }
+
+    /// Gives [param slot]'s armed frame the figure's stock `GSHumanoidBlend`, so a step also eases out of a clip cut.
+    /// False when the slot is not armed.
+    #[func]
+    fn frame_ease(&mut self, slot: i32, blend: Option<Gd<Object>>) -> bool {
+        crate::calls::hit("GSSimFigureSteps.frame_ease");
+        let Some(frame) = self.figure(slot).and_then(|f| f.frame.as_mut()) else {
+            return false;
+        };
+        frame.ease = blend;
+        frame.ease.is_some()
     }
 
     /// Plays [param source] at [param t] over the next step of the armed [param slot] instead of the idle hands: a
@@ -394,9 +409,18 @@ impl GSSimFigureSteps {
         arms[4..7].copy_from_slice(&frame.up);
         arms[8] = row[2];
         arms[9..15].copy_from_slice(&row[7..13]);
+        let ease = frame.ease.clone();
         let rig = self
             .figure(slot)
-            .and_then(|figure| held::draw(figure, &arms))
+            .and_then(|figure| {
+                if let (Some(blend), Some(held)) = (ease, figure.held.as_ref()) {
+                    let pose = held.rig.bind().pose.clone();
+                    if let Some(mut pose) = pose {
+                        pose.bind_mut().pending = crate::figure_ease::step(blend, row[1]);
+                    }
+                }
+                held::draw(figure, &arms)
+            })
             .unwrap_or(held::UNDRAWN);
         let mut at = 2 + MIND_ROW;
         out[at..at + TOLD].copy_from_slice(&rig);

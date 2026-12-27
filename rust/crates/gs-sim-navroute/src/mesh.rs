@@ -60,6 +60,8 @@ pub struct RouteMesh {
     outside: Vec<Vec<Step>>,
     links: Vec<Link>,
     grid: HashMap<(i32, i32), Vec<u32>>,
+    /// The polygons, then the links, no walk may enter; empty when there are none.
+    held: Vec<bool>,
 }
 
 type PointKey = (u32, u32, u32);
@@ -109,20 +111,48 @@ impl RouteMesh {
             let range = usize::try_from(pair[0]).map_err(|_| Bad::Offsets)?
                 ..usize::try_from(pair[1]).map_err(|_| Bad::Offsets)?;
             let slots = polys.get(range).ok_or(Bad::Offsets)?;
-            let mut lo = Vec3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
-            let mut hi = -lo;
+            let mut corners = Vec::with_capacity(slots.len());
             // the engine gives a polygon of fewer than three corners none at all
             for &slot in slots.iter().filter(|_| slots.len() > 2) {
                 let at = usize::try_from(slot).ok().and_then(|i| vertices.get(i));
                 let &at = at.ok_or(Bad::Corner)?;
-                self.corners.push(at);
-                lo = Vec3::new(lo.x.min(at.x), lo.y.min(at.y), lo.z.min(at.z));
-                hi = Vec3::new(hi.x.max(at.x), hi.y.max(at.y), hi.z.max(at.z));
+                corners.push(at);
             }
-            self.boxes.push((lo, hi));
-            self.offsets.push(self.corners.len() as u32);
+            self.add(corners.into_iter());
         }
         Ok(())
+    }
+
+    /// A mesh of these polygons (corners, held) and the steps between them.
+    pub(crate) fn from_parts<C: Iterator<Item = Vec3>>(
+        parts: impl Iterator<Item = (C, bool)>,
+        inside: Vec<Vec<Step>>,
+    ) -> Result<Self, Bad> {
+        let mut mesh = Self {
+            offsets: vec![0],
+            outside: vec![Vec::new(); inside.len()],
+            inside,
+            ..Self::default()
+        };
+        for (corners, held) in parts {
+            mesh.add(corners);
+            mesh.held.push(held);
+        }
+        mesh.file()?;
+        Ok(mesh)
+    }
+
+    /// Adds one polygon.
+    fn add(&mut self, corners: impl Iterator<Item = Vec3>) {
+        let mut lo = Vec3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        let mut hi = -lo;
+        for at in corners {
+            self.corners.push(at);
+            lo = Vec3::new(lo.x.min(at.x), lo.y.min(at.y), lo.z.min(at.z));
+            hi = Vec3::new(hi.x.max(at.x), hi.y.max(at.y), hi.z.max(at.z));
+        }
+        self.boxes.push((lo, hi));
+        self.offsets.push(self.corners.len() as u32);
     }
 
     /// Joins the polygons that share an edge, two to an edge, in the order the edges are first met.
@@ -190,6 +220,7 @@ impl RouteMesh {
             steps.clear();
         }
         self.outside.truncate(self.count());
+        self.held.truncate(self.count());
         if to.len() != from.len() || ids.len() != from.len() || costs.len() != from.len() {
             return false;
         }
@@ -206,6 +237,9 @@ impl RouteMesh {
                 ride: ids[i],
                 cost: costs[i],
             });
+            if !self.held.is_empty() {
+                self.held.push(self.held[last as usize]);
+            }
             self.outside[first as usize].push(Step {
                 to: id,
                 start,
@@ -272,6 +306,22 @@ impl RouteMesh {
         }
     }
 
+    /// Whether a walk must not enter this polygon.
+    pub(crate) fn held(&self, id: u32) -> bool {
+        self.held.get(id as usize).copied().unwrap_or(false)
+    }
+
+    /// Whether this is a side's own mesh, cut by [`Sides::avoid`](crate::Sides::avoid).
+    pub(crate) fn has_held(&self) -> bool {
+        !self.held.is_empty()
+    }
+
+    /// How many polygons are held, links aside.
+    pub(crate) fn held_count(&self) -> usize {
+        let own = self.held.iter().take(self.count());
+        own.filter(|&&held| held).count()
+    }
+
     /// The price of a metre across the polygon.
     pub(crate) fn cost(&self, id: u32) -> f32 {
         self.link(id).map_or(1.0, |link| link.cost)
@@ -280,6 +330,11 @@ impl RouteMesh {
     /// The ride a link polygon is, -1 for the mesh.
     pub(crate) fn ride(&self, id: u32) -> i32 {
         self.link(id).map_or(-1, |link| link.ride)
+    }
+
+    /// The steps to the polygons it touches.
+    pub(crate) fn own_steps(&self, id: u32) -> &[Step] {
+        &self.inside[id as usize]
     }
 
     /// The steps out of a polygon: its own edges first, then the links.

@@ -1,6 +1,7 @@
 //! `NavigationServer3D`'s path query (Godot 4.7.2: `nav_mesh_queries_3d.cpp`, corridor funnel) over the one region and
 //! the ride links a `GSBotNav` holds, in the engine's order and in its 32-bit floats, so both give the same corners.
 
+mod avoid;
 mod funnel;
 mod geometry;
 mod heap;
@@ -8,6 +9,7 @@ mod mesh;
 mod nearest;
 mod search;
 
+pub use avoid::{Hold, Sides};
 pub use mesh::{Bad, Cells, RouteMesh};
 pub use search::Scratch;
 
@@ -18,6 +20,8 @@ use gs_sim_math::Vec3;
 pub struct Way {
     pub points: Vec<Vec3>,
     pub rides: Vec<i32>,
+    /// It ends as near the goal as could be, not on it.
+    pub short: bool,
 }
 
 impl Way {
@@ -44,7 +48,7 @@ impl RouteMesh {
         let (Some(begin), Some(end)) = (self.nearest(from), self.nearest(to)) else {
             return Some(way);
         };
-        if begin.polygon == end.polygon {
+        if begin.polygon == end.polygon && !self.held(end.polygon) {
             way.push(begin.at, -1);
             way.push(end.at, -1);
             return Some(way);
@@ -53,9 +57,11 @@ impl RouteMesh {
             search::Found::Straight(at) => {
                 way.push(begin.at, -1);
                 way.push(at, -1);
+                way.short = true;
             }
-            search::Found::Corridor(end) => {
-                funnel::corners(self, scratch, begin, end, &mut way)?;
+            search::Found::Corridor(last) => {
+                way.short = last.polygon != end.polygon;
+                funnel::corners(self, scratch, begin, last, &mut way)?;
                 way.mark_starts();
             }
         }

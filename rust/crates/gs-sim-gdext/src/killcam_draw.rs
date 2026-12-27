@@ -1,7 +1,7 @@
 //! `GSSimKillcamPoses.draw`: every body of one replayed kill view frame placed and posed in one call: gs-replay's
 //! `GSKillcamHost.pose` loop with Fatal Contact's `place_body`, `apply_pose` and the still part of `replay_events`, and
 //! gs-player-char's `pose_apply`, which are the specification. A body that needs any script (another script, a hidden
-//! head, a hand off its gun, one the live game had hidden) is left untouched for them, as are the killer and the victim.
+//! head, one the live game had hidden) is left untouched for them, as are the killer and the victim.
 
 use godot::builtin::VarArray;
 use godot::classes::{Node3D, Script, Skeleton3D};
@@ -12,6 +12,7 @@ use crate::figure::{GSSimLegs, xf};
 use crate::figure_crowd::{Part, floor_under, num, on, part};
 use crate::figure_steps::GSSimFigureSteps;
 use crate::figure_ticks::GSSimFigureTicks;
+use crate::killcam_hold;
 use crate::killcam_poses::GSSimKillcamPoses;
 use crate::killview_roster::names;
 use crate::pose;
@@ -251,9 +252,14 @@ fn lerp_angle(from: f64, to: f64, weight: f64) -> f64 {
     from + ((2.0 * apart) % turn - apart) * weight
 }
 
-/// Whether row `row` is one the hands were on the gun for; an unheld one is solved again by the script.
-fn gripped(row: &PackedFloat32Array) -> bool {
-    row.as_slice().first().is_none_or(|&bones| bones >= 0.0)
+/// Marks row `row` held; whether it was recorded with a hand off the gun, its bone count negative.
+fn unmark(row: &mut PackedFloat32Array) -> bool {
+    let unheld = row.as_slice().first().is_some_and(|&bones| bones < 0.0);
+    if unheld {
+        let bones = &mut row.as_mut_slice()[0];
+        *bones = -*bones;
+    }
+    unheld
 }
 
 impl Body {
@@ -285,8 +291,13 @@ impl Body {
         } else {
             None
         };
+        let hold = if rows.as_ref().is_some_and(|rows| rows.3) {
+            killcam_hold::gather(&self.figure.clone().upcast(), &self.skeleton)?
+        } else {
+            None
+        };
         self.place(p, feet, yaw, alive, &frame.placed);
-        if let Some((a, b, alpha)) = rows
+        if let Some((a, b, alpha, _)) = rows
             && pose::blend(
                 &mut self.skeleton,
                 &mut self.model,
@@ -296,6 +307,9 @@ impl Body {
                 self.roots.as_slice(),
             )
         {
+            if let Some(hold) = hold {
+                hold.draw(&self.model, &self.skeleton);
+            }
             self.floor(n);
         }
         Some(unseen)
@@ -450,9 +464,12 @@ impl Frame {
         len2 >= NEAR2 && f64::from(forward.dot(d)) < half * len2.sqrt()
     }
 
-    /// The two poses to draw body `id` between: none inside when it has none, none at all when the script must.
+    /// The two poses to draw body `id` between, and whether either had a hand off the gun: none inside when it has none, none at all when the script must.
     #[allow(clippy::type_complexity)]
-    fn rows(&self, id: &Variant) -> Option<Option<(PackedFloat32Array, PackedFloat32Array, f64)>> {
+    fn rows(
+        &self,
+        id: &Variant,
+    ) -> Option<Option<(PackedFloat32Array, PackedFloat32Array, f64, bool)>> {
         let Some((a, b, alpha)) = &self.poses else {
             return Some(None);
         };
@@ -462,8 +479,10 @@ impl Frame {
         ) else {
             return Some(None);
         };
-        let (a, b): (PackedFloat32Array, PackedFloat32Array) = (a.try_to().ok()?, b.try_to().ok()?);
-        (gripped(&a) && gripped(&b)).then_some(Some((a, b, *alpha)))
+        let (mut a, mut b): (PackedFloat32Array, PackedFloat32Array) =
+            (a.try_to().ok()?, b.try_to().ok()?);
+        let unheld = unmark(&mut a) | unmark(&mut b);
+        Some(Some((a, b, *alpha, unheld)))
     }
 }
 

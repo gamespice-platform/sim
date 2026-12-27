@@ -1,14 +1,20 @@
 //! `GSSimFlights`: Fatal Contact's rockets and grenades in flight (`fc_projectiles.gd`). It holds where each is, flies
 //! the ones whose sweep meets nothing, and hands back only the ones the script must act on: a fuse or a life that ran
 //! out, a body's bounds on the line, a wall for one that goes off on contact. A grenade's bounce or stop on the world is
-//! made here (`set_touch`); bounces off bodies, detonations and what a sweep leaves out stay with the script.
+//! made here (`set_touch`); bounces off bodies, detonations and what a sweep leaves out stay with the script. A mine
+//! (`mine_kind`) goes off when a player walks into its cone, and a locked launcher's missile (`seeker_kind`, `hold`) is
+//! guided from the tick it is taken in (`add_spawn`).
+
+use std::time::Instant;
 
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_weapon::bullet::V3;
 use gs_sim_weapon::flights::{Bounce, Flight, Move};
-use gs_sim_weapon::homing::{Homing, steer};
+use gs_sim_weapon::homing::{Homing, cone_pick, steer};
 
+use crate::player_state::GSSimPlayerState;
+use crate::seeker::{Sensed, sensed};
 use crate::shots::GSSimShots;
 
 struct Row {
@@ -22,6 +28,65 @@ struct Row {
     touch: Option<(f64, bool)>,
     /// The mark it is guided at, where on it, and how its seeker flies.
     homing: Option<(Gd<Node3D>, Vector3, Homing)>,
+    mine: Option<Mine>,
+}
+
+/// What `mine_kind` says of a mine of that id.
+#[derive(Clone, Copy)]
+struct MineKind {
+    arm_seconds: f64,
+    cos_half: f64,
+    range: f64,
+    /// Feet to the middle of a body.
+    lift: f64,
+}
+
+/// A mine that was laid: the way it faces, and whose it is.
+#[derive(Clone, Copy)]
+struct Mine {
+    kind: MineKind,
+    facing: V3,
+    owner: i64,
+}
+
+/// What `seeker_kind` says of a guided launcher's missile.
+#[derive(Clone, Copy)]
+struct SeekerKind {
+    homing: Homing,
+    /// A lock is taken only for a shot fired this close to its mark, and this near it.
+    cos_launch: f64,
+    range: f64,
+    /// Seconds a held lock lasts.
+    hold_seconds: f64,
+}
+
+impl Mine {
+    /// Whether an armed one has a living player of another side in its cone.
+    fn tripped(&self, flight: &Flight, delta: f64, players: &[Sensed]) -> bool {
+        let kind = self.kind;
+        if flight.age as f64 * delta < kind.arm_seconds {
+            return false;
+        }
+        let side = players
+            .iter()
+            .find(|p| p.id == self.owner)
+            .map_or(0, |p| p.team);
+        players.iter().any(|p| {
+            if !p.alive || p.id == self.owner || (side > 0 && side == p.team) {
+                return false;
+            }
+            let at = p.position;
+            let point = [at[0] as f32, (at[1] + kind.lift) as f32, at[2] as f32];
+            cone_pick(
+                flight.position,
+                self.facing,
+                kind.cos_half,
+                kind.range,
+                &[point],
+            )
+            .is_some()
+        })
+    }
 }
 
 /// What a sweep met of the world.
@@ -95,6 +160,12 @@ pub struct GSSimFlights {
     rows: Vec<Row>,
     query: Option<Gd<PhysicsRayQueryParameters3D>>,
     bounce: Bounce,
+    mines: Vec<(StringName, MineKind)>,
+    seekers: Vec<(StringName, SeekerKind)>,
+    /// The players mines are tripped by; `None` leaves them lying.
+    players: Option<Gd<GSSimPlayerState>>,
+    /// `(owner, mark, since)`.
+    locks: Vec<(i64, Gd<Node3D>, Instant)>,
 }
 
 impl GSSimFlights {
@@ -104,6 +175,55 @@ impl GSSimFlights {
 
     fn row_mut(&mut self, id: i64) -> Option<&mut Row> {
         self.rows.iter_mut().find(|r| r.id == id)
+    }
+
+    fn push(&mut self, id: i64, flight: Flight, passes: bool) {
+        self.rows.push(Row {
+            id,
+            flight,
+            on: None,
+            passes,
+            touch: None,
+            homing: None,
+            mine: None,
+        });
+    }
+
+    /// The mark for a shot of `owner`'s leaving `from` along `velocity`, using up the lock held.
+    fn take_lock(
+        &mut self,
+        owner: i64,
+        kind: SeekerKind,
+        from: Vector3,
+        velocity: Vector3,
+    ) -> Option<Gd<Node3D>> {
+        let i = self.locks.iter().position(|l| l.0 == owner)?;
+        let (_, mark, since) = self.locks.swap_remove(i);
+        let live = since.elapsed().as_secs_f64() <= kind.hold_seconds
+            && mark.is_instance_valid()
+            && mark.is_inside_tree();
+        if !live {
+            return None;
+        }
+        let to = mark.get_global_position() - from;
+        let aimed = f64::from(to.length()) <= kind.range
+            && f64::from(to.normalized_or_zero().dot(velocity.normalized_or_zero()))
+                >= kind.cos_launch;
+        aimed.then_some(mark)
+    }
+}
+
+fn flight(position: Vector3, velocity: Vector3, times: &PackedInt64Array, gravity: f64) -> Flight {
+    let t = |i: usize| times.get(i).unwrap_or(0);
+    Flight {
+        position: v3(position),
+        velocity: v3(velocity),
+        age: t(0),
+        fuse: t(1),
+        life: t(2),
+        gravity_scale: gravity,
+        resting: false,
+        bounces: 0,
     }
 }
 
@@ -157,24 +277,117 @@ impl GSSimFlights {
         passes: bool,
     ) {
         crate::calls::hit("GSSimFlights.add");
-        let t = |i: usize| times.get(i).unwrap_or(0);
-        self.rows.push(Row {
+        self.push(
             id,
-            flight: Flight {
-                position: v3(position),
-                velocity: v3(velocity),
-                age: t(0),
-                fuse: t(1),
-                life: t(2),
-                gravity_scale,
-                resting: false,
-                bounces: 0,
-            },
-            on: None,
+            flight(position, velocity, &times, gravity_scale),
             passes,
-            touch: None,
-            homing: None,
-        });
+        );
+    }
+
+    /// [method add] for a projectile with its spawn: a mine is laid facing the way it was thrown, and a shooter's held
+    /// lock guides it. Reads `id`, `owner_entity`, `gravity_scale`, `velocity` and `origin` of [param spawn].
+    #[func]
+    fn add_spawn(
+        &mut self,
+        id: i64,
+        position: Vector3,
+        velocity: Vector3,
+        times: PackedInt64Array,
+        spawn: Gd<Object>,
+        passes: bool,
+    ) {
+        crate::calls::hit("GSSimFlights.add_spawn");
+        let gravity = spawn.get("gravity_scale").try_to().unwrap_or(1.0);
+        self.push(id, flight(position, velocity, &times, gravity), passes);
+        let Ok(kind) = spawn.get("id").try_to::<StringName>() else {
+            return;
+        };
+        let owner: i64 = spawn.get("owner_entity").try_to().unwrap_or(0);
+        let thrown: Vector3 = spawn.get("velocity").try_to().unwrap_or(velocity);
+        if let Some(&(_, mine)) = self.mines.iter().find(|m| m.0 == kind) {
+            let facing = v3(Vector3::new(thrown.x, 0.0, thrown.z).normalized_or_zero());
+            if let Some(row) = self.rows.last_mut() {
+                row.mine = Some(Mine {
+                    kind: mine,
+                    facing,
+                    owner,
+                });
+            }
+        }
+        if let Some(&(_, seeker)) = self.seekers.iter().find(|s| s.0 == kind) {
+            let from: Vector3 = spawn.get("origin").try_to().unwrap_or(position);
+            let mark = self.take_lock(owner, seeker, from, thrown);
+            if let (Some(mark), Some(row)) = (mark, self.rows.last_mut()) {
+                row.homing = Some((mark, Vector3::ZERO, seeker.homing));
+            }
+        }
+    }
+
+    /// Projectiles of [param kind] are mines: after [param arm_seconds], a living player of another side inside the
+    /// cone ([param cos_half] of half its arc, [param range] long, met at [param lift] above the feet) sets one off.
+    #[func]
+    fn mine_kind(
+        &mut self,
+        kind: StringName,
+        arm_seconds: f64,
+        cos_half: f64,
+        range: f64,
+        lift: f64,
+    ) {
+        crate::calls::hit("GSSimFlights.mine_kind");
+        self.mines.retain(|m| m.0 != kind);
+        self.mines.push((
+            kind,
+            MineKind {
+                arm_seconds,
+                cos_half,
+                range,
+                lift,
+            },
+        ));
+    }
+
+    /// Projectiles of [param kind] home on their shooter's lock: [param turn] radians a second, a top attack
+    /// [param loft] high (0 flies straight). The lock lasts [param hold_seconds] and is taken only for a shot within
+    /// [param range] of its mark and [param cos_launch] of the line to it.
+    #[func]
+    fn seeker_kind(
+        &mut self,
+        kind: StringName,
+        turn: f64,
+        loft: f64,
+        cos_launch: f64,
+        range: f64,
+        hold_seconds: f64,
+    ) {
+        crate::calls::hit("GSSimFlights.seeker_kind");
+        self.seekers.retain(|s| s.0 != kind);
+        self.seekers.push((
+            kind,
+            SeekerKind {
+                homing: Homing { turn, loft },
+                cos_launch,
+                range,
+                hold_seconds,
+            },
+        ));
+    }
+
+    /// The table of players that trip mines.
+    #[func]
+    fn set_trip_state(&mut self, players: Option<Gd<GSSimPlayerState>>) {
+        crate::calls::hit("GSSimFlights.set_trip_state");
+        self.players = players;
+    }
+
+    /// [param owner]'s launcher is locked on [param mark] from now; `null` lets it go.
+    #[func]
+    fn hold(&mut self, owner: i64, mark: Option<Gd<Node3D>>) {
+        crate::calls::hit("GSSimFlights.hold");
+        self.locks.retain(|l| l.0 != owner);
+        if let Some(mark) = mark {
+            self.locks.push((owner, mark, Instant::now()));
+        }
     }
 
     #[func]
@@ -187,6 +400,7 @@ impl GSSimFlights {
     fn clear(&mut self) {
         crate::calls::hit("GSSimFlights.clear");
         self.rows.clear();
+        self.locks.clear();
     }
 
     #[func]
@@ -337,6 +551,14 @@ impl GSSimFlights {
         observer: Callable,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimFlights.tick");
+        // The players are read only while a mine lies.
+        let players = {
+            let me = this.bind();
+            match &me.players {
+                Some(state) if me.rows.iter().any(|r| r.mine.is_some()) => sensed(state),
+                _ => Vec::new(),
+            }
+        };
         // Taken out, so a script world ray that reads a projectile meets no live borrow.
         let (mut rows, query, bounce) = {
             let mut me = this.bind_mut();
@@ -363,6 +585,13 @@ impl GSSimFlights {
         for (i, row) in rows.iter_mut().enumerate().rev() {
             let mut say = |what: i64| out.extend([i as i32, what as i32]);
             guide(row, delta);
+            if row
+                .mine
+                .is_some_and(|m| m.tripped(&row.flight, delta, &players))
+            {
+                say(Self::DUE);
+                continue;
+            }
             match row.flight.begin(delta, gravity, damp) {
                 Move::Due => {
                     say(Self::DUE);

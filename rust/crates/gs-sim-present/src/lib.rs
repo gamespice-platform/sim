@@ -29,6 +29,7 @@ pub mod shot;
 pub mod shoves;
 pub mod sight_mesh;
 pub mod stat_graph;
+pub mod sway;
 pub mod swings;
 pub mod tag_judge;
 pub mod tags;

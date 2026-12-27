@@ -12,6 +12,7 @@ use gs_sim_motor::state::{
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
+use crate::batch::GSSimMotorBatch;
 use crate::motor_state::GSSimMotorState;
 use crate::roster_tick_effects::{Definition, Rebuilt};
 
@@ -193,6 +194,8 @@ pub(crate) struct Start {
     body: Gd<Object>,
     f: PackedFloat64Array,
     pub(crate) slot: i64,
+    /// A script write changed the state since the resident row was last written ([`GSSimRosterTick::push_dirty`]).
+    dirty: bool,
     slot_body: InstanceId,
     pub(crate) position: Vector3,
     pub(crate) velocity: Vector3,
@@ -286,6 +289,10 @@ impl GSSimRosterTick {
     #[constant]
     const API: i64 = 2;
 
+    /// A state a script write changed since the last tick (`batch_dirty`) is written into its resident row and ticked, not refused.
+    #[constant]
+    const PUSHES_DIRTY: i64 = 1;
+
     /// What makes a player plain: [param is_plain] answers whether a controller's script is (asked once a script), its motor
     /// and state have exactly [param motor_script] and [param state_script]; [param ready] is the motor's BATCH_READY.
     #[func]
@@ -320,7 +327,7 @@ impl GSSimRosterTick {
         &mut self,
         mut roster: Gd<Object>,
         mut batch: Gd<Object>,
-        native: Gd<Object>,
+        native: Gd<GSSimMotorBatch>,
         from: i64,
         flags: i64,
     ) -> Vector2i {
@@ -330,7 +337,7 @@ impl GSSimRosterTick {
         self.surfaces.clear();
         self.definitions.borrow_mut().clear();
         let from = usize::try_from(from).unwrap_or(0);
-        self.begin(&mut roster, &mut batch, native.instance_id(), from, flags)
+        self.begin(&mut roster, &mut batch, &native, from, flags)
             .unwrap_or(Vector2i::new(from as i32, 0))
     }
 
@@ -373,7 +380,7 @@ impl GSSimRosterTick {
         &mut self,
         roster: &mut Gd<Object>,
         batch: &mut Gd<Object>,
-        native: InstanceId,
+        native: &Gd<GSSimMotorBatch>,
         from: usize,
         flags: i64,
     ) -> Option<Vector2i> {
@@ -441,7 +448,7 @@ impl GSSimRosterTick {
                 self.refuse();
                 break;
             }
-            let Some(mut s) = self.start(i, &c, native, flags, delta) else {
+            let Some(mut s) = self.start(i, &c, native.instance_id(), flags, delta) else {
                 self.refuse();
                 break;
             };
@@ -450,6 +457,11 @@ impl GSSimRosterTick {
                 self.refuse();
                 break;
             };
+            if !self.push_dirty(&mut s, native) {
+                self.asked.set(Why::Unsynced);
+                self.refuse();
+                break;
+            }
             self.write_start(&mut c, &mut s, flags, waits);
             clocks.push(s.clocks());
             opened += i64::from(waits);
@@ -648,7 +660,6 @@ impl GSSimRosterTick {
         let slot: i64 = field(m, &k.batch_slot)?;
         self.asked.set(Why::Unsynced);
         if slot < 0
-            || field::<bool>(s, &k.batch_dirty)?
             || !is(&m.get(&k.batch_slot_owner), native)
             || !is(&m.get(&k.batch_slot_state), s.instance_id())
             || !is(&m.get(&k.batch_slot_tun_for), t_id)
@@ -657,6 +668,7 @@ impl GSSimRosterTick {
         {
             return None;
         }
+        let dirty: bool = field(s, &k.batch_dirty)?;
         self.asked.set(Why::Extras);
         if field::<bool>(m, &k.batch_slot_tun_custom)?
             || !m.get(&k.surfaces).is_nil()
@@ -726,8 +738,9 @@ impl GSSimRosterTick {
         self.asked.set(Why::Moved);
         let position = vec3(cols, 0);
         let velocity = vec3(cols, 3);
-        if position != field::<Vector3>(m, &k.batch_slot_position)?
-            || velocity != field::<Vector3>(m, &k.batch_slot_velocity)?
+        if !dirty
+            && (position != field::<Vector3>(m, &k.batch_slot_position)?
+                || velocity != field::<Vector3>(m, &k.batch_slot_velocity)?)
         {
             return None;
         }
@@ -770,6 +783,7 @@ impl GSSimRosterTick {
             command,
             body,
             slot,
+            dirty,
             position,
             velocity,
             buttons,
@@ -883,6 +897,26 @@ impl GSSimRosterTick {
         s.body.call(&self.k.begin_tick, &[]);
         let got = s.body.call(&self.k.native_batch, &args);
         is(&got, s.slot_body).then_some(false)
+    }
+
+    /// Writes a changed state into its resident row as the tick starts (`GSFpsMotorBatch._push_before`): a player's own
+    /// client has rounded his state to the wire's floats after every tick. False, writing nothing, without the row.
+    pub(crate) fn push_dirty(&self, s: &mut Start, native: &Gd<GSSimMotorBatch>) -> bool {
+        if !s.dirty {
+            return true;
+        }
+        if !native
+            .clone()
+            .bind_mut()
+            .push_before(s.slot, s.f.as_slice())
+        {
+            return false;
+        }
+        put(&mut s.state, &self.k.batch_dirty, false);
+        put(&mut s.motor, &self.k.batch_slot_position, s.position);
+        put(&mut s.motor, &self.k.batch_slot_velocity, s.velocity);
+        s.dirty = false;
+        true
     }
 
     /// Everything a steady row's start leaves in the script's objects.

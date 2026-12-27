@@ -11,6 +11,8 @@ use gs_sim_math::{Vec3, clampf, lerp_f32, maxf, minf};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
+pub mod edit;
+pub mod graph;
 pub mod line;
 pub mod points;
 pub mod search;

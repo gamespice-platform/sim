@@ -238,7 +238,7 @@ impl GSSimAhead {
             since_ladder: 0,
             delta,
         };
-        let done = body.visit(&self.places, &mut s, visit, tun, &ask)?;
+        let done = body.visit(&self.places, &mut s, visit, tun, &ask, &VarArray::new())?;
         if done.changed {
             let (p, v) = (s.position, s.velocity);
             for (c, v) in c.iter_mut().zip([p.x, p.y, p.z, v.x, v.y, v.z]) {

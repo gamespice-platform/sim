@@ -125,6 +125,15 @@ fn distance(a: Vec3, b: Vec3) -> f32 {
 }
 
 impl SearchGraph {
+    /// Each enabled point's two-way piece ([`crate::graph::joined_pieces`] over the connections as loaded).
+    pub fn pieces(&self) -> Vec<i32> {
+        let edges = crate::graph::Adjacency {
+            starts: self.starts.clone(),
+            targets: self.links.clone(),
+        };
+        crate::graph::joined_pieces(&edges, &self.enabled)
+    }
+
     /// The graph, or `None` when the arrays do not fit together.
     pub fn new(
         points: Vec<Vec3>,

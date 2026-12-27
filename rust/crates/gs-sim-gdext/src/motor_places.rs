@@ -193,9 +193,9 @@ impl GSSimMotorBatch {
             delta: ask.delta,
         };
         let mut body = d.body.clone();
-        let out = body
-            .bind_mut()
-            .visit(places, &mut s, v, d.tun.as_slice(), ask)?;
+        let out =
+            body.bind_mut()
+                .visit(places, &mut s, v, d.tun.as_slice(), ask, &VarArray::new())?;
         Some((out, s))
     }
 
