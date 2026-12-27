@@ -167,5 +167,6 @@ extends RefCounted
 #      crouch height the mover's view had. Additive.
 # 146: GSSimPlaylot.pull_props (the server's prop pull) and set_liquids, splashes (a client's splash check). Additive.
 # 147: GSSimMatchWeather (a match's weather: roll, wire snapshot, wind on the bullets and the client's view). Additive.
-const LEVEL := 147
+# 148: GSSimHungerBot (every Hungario bot's command for a tick in one call). Additive.
+const LEVEL := 148
 const OLDEST := 1

@@ -6,7 +6,7 @@ use crate::{Bounds, V2};
 const MASK: i64 = i64::MAX;
 const VARIANT_SALT: i64 = 0x5EED;
 
-fn hash(a: i64, b: i64) -> i64 {
+pub(crate) fn hash(a: i64, b: i64) -> i64 {
     let mut x =
         (a.wrapping_add(0x1E37_79B9_7F4A_7C15) ^ b.wrapping_mul(0x3F58_476D_1CE4_E5B9)) & MASK;
     x = (x ^ (x >> 30)) & MASK;
@@ -16,7 +16,7 @@ fn hash(a: i64, b: i64) -> i64 {
     (x ^ (x >> 31)) & MASK
 }
 
-fn unit(hashed: i64) -> f64 {
+pub(crate) fn unit(hashed: i64) -> f64 {
     (hashed >> 39) as f64 / 16_777_216.0
 }
 

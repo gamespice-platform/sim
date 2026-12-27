@@ -13,7 +13,7 @@
 use godot::prelude::*;
 
 use crate::any_dict;
-use gs_sim_grid2d::{ForageRules, Grid, Rect, judge};
+use gs_sim_grid2d::{Forage, ForageRules, Grid, Judged, Rect, judge};
 
 /// A script grid's ids, cells and positions, with a worth per id, and the bot forage over them.
 #[derive(GodotClass)]
@@ -30,6 +30,53 @@ impl GSSimGrid2D {
     #[cfg(feature = "hunger")]
     pub(crate) fn kernel(&self) -> &Grid {
         &self.grid
+    }
+}
+
+impl GSSimGrid2D {
+    /// The forage, then `HungryBot._judge` over its pieces.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn judged(
+        &mut self,
+        origin: (f32, f32),
+        sight: f64,
+        exclude: i64,
+        pickups_ok: bool,
+        pieces: &VarDictionary,
+        owner: i64,
+        head_mass: f64,
+        fear_ratio: f64,
+        eat_ratio: f64,
+    ) -> (Forage, Judged) {
+        let f = self
+            .grid
+            .forage(&self.rules, origin, sight, exclude, pickups_ok);
+        let [owner_id, state, mass] = self.names.get_or_insert_with(|| {
+            [
+                StringName::from("owner_id"),
+                StringName::from("state"),
+                StringName::from("mass"),
+            ]
+        });
+        let number = |v: Variant| {
+            v.try_to::<f64>()
+                .ok()
+                .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
+        };
+        let j = judge(
+            &f.rivals,
+            |id| {
+                let piece = pieces.get(id)?.try_to::<Gd<Object>>().ok()?;
+                let their_owner = piece.get(&*owner_id).try_to::<i64>().ok()?;
+                let state = piece.get(&*state).try_to::<Gd<Object>>().ok()?;
+                Some((their_owner, number(state.get(&*mass))?))
+            },
+            owner,
+            head_mass,
+            fear_ratio,
+            eat_ratio,
+        );
+        (f, j)
     }
 }
 
@@ -316,33 +363,12 @@ impl GSSimGrid2D {
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimGrid2D.forage_judged");
         let pieces = any_dict::read(pieces);
-        let f = self.grid.forage(
-            &self.rules,
+        let (f, j) = self.judged(
             (origin.x, origin.y),
             sight,
             exclude,
             pickups_ok,
-        );
-        let [owner_id, state, mass] = self.names.get_or_insert_with(|| {
-            [
-                StringName::from("owner_id"),
-                StringName::from("state"),
-                StringName::from("mass"),
-            ]
-        });
-        let number = |v: Variant| {
-            v.try_to::<f64>()
-                .ok()
-                .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
-        };
-        let j = judge(
-            &f.rivals,
-            |id| {
-                let piece = pieces.get(id)?.try_to::<Gd<Object>>().ok()?;
-                let their_owner = piece.get(&*owner_id).try_to::<i64>().ok()?;
-                let state = piece.get(&*state).try_to::<Gd<Object>>().ok()?;
-                Some((their_owner, number(state.get(&*mass))?))
-            },
+            &pieces,
             owner,
             head_mass,
             fear_ratio,

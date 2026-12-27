@@ -189,6 +189,8 @@ mod hulls;
 #[cfg(feature = "hunger")]
 mod hunger;
 #[cfg(feature = "hunger")]
+mod hunger_bot;
+#[cfg(feature = "hunger")]
 mod hunger_level;
 #[cfg(feature = "net_bits")]
 mod input_batch;
