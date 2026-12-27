@@ -132,6 +132,7 @@ const MODULES := {
 	&"map_trail": &"GSSimMapTrail",
 	&"tracers": &"GSSimTracers",
 	&"knife_trail": &"GSSimKnifeTrail",
+	&"hurt_sway": &"GSSimHurtSway",
 	&"worn_trail": &"GSSimWornTrail",
 	&"mesh_cut": &"GSSimMeshCut",
 	&"sight_mesh": &"GSSimSightMesh",

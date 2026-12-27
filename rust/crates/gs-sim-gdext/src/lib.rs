@@ -204,6 +204,7 @@ mod hunger;
 mod hunger_bot;
 #[cfg(feature = "hunger")]
 mod hunger_level;
+mod hurt_sway;
 #[cfg(feature = "net_bits")]
 mod input_batch;
 #[cfg(feature = "net_bits")]
