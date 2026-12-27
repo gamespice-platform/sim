@@ -1113,6 +1113,42 @@ impl GSSimFigurePose {
         chain: PackedInt32Array,
     ) -> Vector3 {
         crate::calls::hit("GSSimFigurePose.upper");
+        self.upper_on(
+            skeleton,
+            legs,
+            to_figure,
+            plan,
+            values,
+            carry_bones,
+            keyed,
+            carry_frame,
+            support_bones,
+            chain,
+            None,
+        )
+    }
+}
+
+impl GSSimFigurePose {
+    /// [`Self::upper`] with the support target as a point on a bone (`on_bone`), read once the aim,
+    /// the legs and the carry have moved that bone. The target in `values` was read before them:
+    /// solved toward that, the arm rolled 48 degrees away from a solve toward the drawn gun, and
+    /// the hold after it kept the roll.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn upper_on(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        legs: Option<Gd<GSSimLegs>>,
+        to_figure: Transform3D,
+        plan: PackedFloat64Array,
+        values: PackedFloat64Array,
+        carry_bones: PackedInt32Array,
+        keyed: PackedByteArray,
+        carry_frame: PackedFloat64Array,
+        support_bones: PackedInt32Array,
+        chain: PackedInt32Array,
+        on_bone: Option<(i32, Vector3)>,
+    ) -> Vector3 {
         let none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         let Some(mut skeleton) = skeleton else {
             return none;
@@ -1189,6 +1225,13 @@ impl GSSimFigurePose {
         if let &[a, b, c] = support_bones.as_slice() {
             let target = if from_carry != 0.0 && carried {
                 grip
+            } else if let Some((bone, point)) = on_bone {
+                let point = Vec3 {
+                    x: point.x,
+                    y: point.y,
+                    z: point.z,
+                };
+                Some(gs_sim_figure::global_pose(&s, bone).xform(point))
             } else {
                 Some(Vec3 {
                     x: tx as f32,

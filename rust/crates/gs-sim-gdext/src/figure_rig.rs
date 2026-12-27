@@ -185,7 +185,7 @@ impl GSSimFigureRig {
             }
         };
         let clip = &self.clip;
-        let solved = pose.bind_mut().upper(
+        let solved = pose.bind_mut().upper_on(
             Some(skeleton.clone()),
             self.legs.clone().filter(|_| bits & TWIST != 0),
             to_figure,
@@ -208,6 +208,7 @@ impl GSSimFigureRig {
             },
             when(supported, &clip.support),
             when(supported, &clip.chain),
+            (game && bits & ON_BONE != 0).then(|| (row[20] as i32, at(row, 7))),
         );
 
         let mut grip = at(row, 10);
