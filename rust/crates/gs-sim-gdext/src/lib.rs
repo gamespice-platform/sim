@@ -857,6 +857,8 @@ mod zz_mirrors;
 mod zz_modifiers;
 #[cfg(feature = "survivors")]
 mod zz_motor_turns;
+#[cfg(all(feature = "survivors", feature = "present"))]
+mod zz_onlookers;
 #[cfg(feature = "zombie")]
 mod zz_shot_hits;
 #[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]

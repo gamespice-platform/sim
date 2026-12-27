@@ -70,3 +70,11 @@ pub fn stand(player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
     };
     Some((feet, feet + Vector3::new(0.0, up, 0.0)))
 }
+
+/// Where a survivor looks (`ZzPlayer.aim_direction`).
+pub fn aim(player: &Gd<Object>) -> Option<Vector3> {
+    let state = motor_state(&object(player.get("controller"))?)?;
+    let angle = |name| read::<f64>(&state, name).to_radians() as f32;
+    let turned = Vector3::new(angle("pitch"), angle("yaw"), 0.0);
+    Some(-Basis::from_euler(EulerOrder::YXZ, turned).col_c())
+}
