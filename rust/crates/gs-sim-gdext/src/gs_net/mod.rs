@@ -6,3 +6,5 @@ pub(crate) mod buffer;
 mod buffer_calls;
 #[cfg(feature = "net_history")]
 mod history_roster;
+#[cfg(feature = "predict")]
+mod predict_roster;

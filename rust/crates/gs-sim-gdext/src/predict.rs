@@ -18,7 +18,7 @@ use std::rc::Rc;
 const GAP: i64 = 1 << 32;
 const SNAPPED: i64 = 1 << 33;
 /// The entity is not bound as it is now: nothing was done.
-const UNBOUND: i64 = -1;
+pub(crate) const UNBOUND: i64 = -1;
 
 const NO_PREDICTION: &str = "(no prediction)";
 
@@ -430,7 +430,7 @@ impl GSSimPredictor {
     /// `GSNetConfig`'s prediction settings, as they are now; `keep` whether ticks are kept to skip a matching replay.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tune(
+    pub(crate) fn tune(
         &self,
         history: i64,
         keep: bool,
@@ -450,7 +450,7 @@ impl GSSimPredictor {
     /// One tick of one predicted entity: input, simulate, keep. False when it must be bound first (nothing was done).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn predict(
+    pub(crate) fn predict(
         &self,
         net_id: i64,
         identity: Gd<Object>,
@@ -481,7 +481,7 @@ impl GSSimPredictor {
 
     /// Keeps the entity's values as `tick` left them (a game that simulates a tick itself). False: bind it first.
     #[func]
-    fn remember(
+    pub(crate) fn remember(
         &self,
         net_id: i64,
         identity: Gd<Object>,
@@ -502,7 +502,7 @@ impl GSSimPredictor {
     /// ([`Self::last_error`]); -1 when the entity must be bound first (nothing was done).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn reconcile(
+    pub(crate) fn reconcile(
         &self,
         net_id: i64,
         identity: Gd<Object>,
