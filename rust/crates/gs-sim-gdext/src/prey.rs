@@ -3,7 +3,7 @@
 //! The native half of gs-npc's `GSNpcPrey`: a game's `{id, position, faction, loudness}` rows or a node
 //! group become the arrays `GSNpcSpawner.set_candidate_rows` takes, with no object per player.
 
-use godot::classes::{Node3D, SceneTree};
+use godot::classes::{Node, Node2D, Node3D, Script, SceneTree};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_senses::prey::{Hit, Reach, nearest_sq, within};
@@ -161,6 +161,41 @@ impl GSSimPrey {
         self.distances.clone()
     }
 
+    /// The first slot of [param ids], from [param start] on, whose NPC in [param npcs] the reclaim sweep takes:
+    /// alive, without a target, not engaged since [param engaged_by], and no place of [param near] within the root of
+    /// [param limit_sq]. [param near] is the candidates' positions, or their objects with a `position`. The size of
+    /// [param ids] when there is none. An NPC with a script other than [param base] is asked its own methods.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn first_far(
+        &self,
+        npcs: VarDictionary,
+        ids: VarArray,
+        start: i64,
+        base: Gd<Script>,
+        engaged_by: f64,
+        near: Variant,
+        limit_sq: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimPrey.first_far");
+        let places = places_of(&near);
+        let base = base.instance_id();
+        for slot in (start.max(0) as usize)..ids.len() {
+            let found = npcs.get(ids.at(slot));
+            let Some(npc) = found.and_then(|v| v.try_to::<Gd<Object>>().ok()) else {
+                continue;
+            };
+            let Some(at) = reclaimable(npc, base, engaged_by) else {
+                continue;
+            };
+            let list = places.iter().copied().map(v3);
+            if f64::from(nearest_sq(list, v3(at))) > limit_sq {
+                return slot as i64;
+            }
+        }
+        ids.len() as i64
+    }
+
     /// The squared distance from each of [param points] to the nearest of [param positions]; INF without any.
     #[func]
     fn nearest_sq(
@@ -186,6 +221,53 @@ impl GSSimPrey {
         }
         self.ids = self.rows.iter().map(|r| r.id.clone()).collect();
         self.names = self.ids.iter().map(|id| id.to_variant()).collect();
+    }
+}
+
+/// Where the candidates are: the array as it is, or each object's `position`.
+fn places_of(near: &Variant) -> Vec<Vector3> {
+    if let Ok(packed) = near.try_to::<PackedVector3Array>() {
+        return packed.as_slice().to_vec();
+    }
+    let Ok(list) = near.try_to::<VarArray>() else {
+        return Vec::new();
+    };
+    list.iter_shared()
+        .filter_map(|c| c.try_to::<Gd<Object>>().ok())
+        .filter_map(|c| c.get("position").try_to::<Vector3>().ok())
+        .collect()
+}
+
+/// Where `npc` stands, when it is alive, hunts nothing and was last engaged by `engaged_by`.
+fn reclaimable(mut npc: Gd<Object>, base: InstanceId, engaged_by: f64) -> Option<Vector3> {
+    let own = npc.get_script().map(|s| s.instance_id()) != Some(base);
+    let alive = if own {
+        npc.call("is_alive", &[]).booleanize()
+    } else {
+        npc.get("alive").booleanize()
+    };
+    let node = npc.get("node").try_to::<Gd<Node>>().ok();
+    if !alive || (!own && !node.as_ref().is_some_and(|n| n.is_instance_valid())) {
+        return None;
+    }
+    let targeted = if own {
+        npc.call("has_target", &[]).booleanize()
+    } else {
+        !npc.get("target_id").stringify().is_empty()
+    };
+    if targeted || npc.get("engaged_at").try_to::<f64>().unwrap_or(0.0) > engaged_by {
+        return None;
+    }
+    if own {
+        return npc.call("position", &[]).try_to::<Vector3>().ok();
+    }
+    let node = node?;
+    match node.clone().try_cast::<Node3D>() {
+        Ok(body) => Some(body.get_global_position()),
+        Err(other) => Some(other.try_cast::<Node2D>().map_or(Vector3::ZERO, |flat| {
+            let p = flat.get_global_position();
+            Vector3::new(p.x, 0.0, p.y)
+        })),
     }
 }
 
