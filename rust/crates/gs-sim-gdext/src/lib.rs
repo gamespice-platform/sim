@@ -688,6 +688,8 @@ mod stand_ins;
 mod stat_tally;
 #[cfg(feature = "snapshot_batch")]
 mod state_mirror;
+#[cfg(any(feature = "trace", feature = "prop_field"))]
+mod stir;
 #[cfg(feature = "figure")]
 mod support_hand;
 #[cfg(all(feature = "motor", feature = "surf_cache"))]

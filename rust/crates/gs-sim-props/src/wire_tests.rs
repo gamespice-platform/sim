@@ -112,9 +112,9 @@ fn rubbish_is_no_packet() {
     let (_, mut glide) = pair(1);
     let mut news = Vec::new();
     assert!(!glide.receive(&[1, 0, 0], &mut news));
-    assert!(!glide.receive(&[9, 0, 0, 0, 0, 0], &mut news));
+    assert!(!glide.receive(&[9, 0, 0, 1, 0, 0, 0, 0, 0], &mut news));
     assert!(glide.receive(
-        &[MOVES, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 1],
+        &[MOVES, 0, 0, 1, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 1],
         &mut news
     ));
 }
@@ -127,4 +127,44 @@ fn a_joiner_gets_only_what_moved() {
     assert!(out.len() < 26);
     glide.receive(&out, &mut Vec::new());
     assert_eq!(x_of(&mut glide, 0.0, 2), Some(50.0));
+}
+
+#[test]
+fn props_built_again_are_heard_and_the_old_ones_are_not() {
+    let (mut before, mut glide) = pair(2);
+    let (mut old, mut out, mut news) = (Vec::new(), Vec::new(), Vec::new());
+    before.reset();
+    before.moves(1000, &[state(1.0); 2], 0, &mut old);
+    // The server's new list of as many props, and a packet of the old one that comes first.
+    let (mut after, _) = pair(2);
+    assert!(glide.receive(&old, &mut news));
+    after.moves(1100, &[state(5.0); 2], 0, &mut out);
+    assert!(glide.receive(&out, &mut news));
+    assert!(!glide.receive(&old, &mut news));
+    // One prop more: its rows are not these rows.
+    let (more, _) = pair(3);
+    more.snapshot(1200, &[state(9.0); 3], &mut out);
+    assert!(!glide.receive(&out, &mut news));
+    x_of(&mut glide, 1.0, 0);
+}
+
+#[test]
+fn a_broken_event_does_not_take_the_next_one_with_it() {
+    let (sender, mut glide) = pair(2);
+    let (mut out, mut news) = (Vec::new(), Vec::new());
+    let bad = News {
+        what: What::Lost,
+        id: 0,
+        at: Vec3::new(f32::NAN, 0.0, 0.0),
+        along: Vec3::default(),
+        seed: 1,
+    };
+    let good = News {
+        id: 1,
+        at: Vec3::default(),
+        ..bad
+    };
+    sender.events(1000, &[bad, good], &mut out);
+    assert!(glide.receive(&out, &mut news));
+    assert_eq!((news.len(), news[0].id), (1, 1));
 }

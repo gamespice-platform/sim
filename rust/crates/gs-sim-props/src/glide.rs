@@ -70,7 +70,7 @@ pub struct Glide {
     /// Further than this (m) in one step it is put there, not moved there.
     pub jump: f64,
     tracks: Vec<Track>,
-    epoch: Option<u8>,
+    epoch: Option<u16>,
     local: f64,
     /// The server's clock less this one.
     offset: Option<f64>,
@@ -135,12 +135,15 @@ impl Glide {
         true
     }
 
-    /// True when the packet is of this round; a newer one starts it.
+    /// True when the packet is of this round and of these props; a newer round starts here.
     fn enter(&mut self, head: Head) -> bool {
+        if head.props != self.tracks.len() as u16 {
+            return false;
+        }
         let ahead = self.epoch.map(|e| head.epoch.wrapping_sub(e));
         match ahead {
             Some(0) => true,
-            Some(128..) => false,
+            Some(0x8000..) => false,
             Some(_) => {
                 self.reset();
                 self.epoch = Some(head.epoch);

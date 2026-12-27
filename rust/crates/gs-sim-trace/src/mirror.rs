@@ -191,7 +191,7 @@ impl Mirror {
         self.dynamic_shapes
             .write()
             .unwrap_or_else(|e| e.into_inner())
-            .edit(|all| *all = shapes);
+            .set(shapes);
     }
 
     /// How many static pieces.
@@ -213,7 +213,7 @@ impl Mirror {
         self.dynamic
             .write()
             .unwrap_or_else(|e| e.into_inner())
-            .edit(|all| *all = pieces);
+            .set(pieces);
     }
 
     /// Edits the dynamic pieces and shapes in place, as one step to every query: a few that moved

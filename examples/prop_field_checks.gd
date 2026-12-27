@@ -18,6 +18,7 @@ static func run(check: Callable, host: Node) -> void:
 	await _play(check, host, world)
 	if ClassDB.class_has_method(&"GSSimTraceMirror", &"add_mover"):
 		_movers(check, world)
+		await _rest(check, host, world)
 	if ClassDB.class_has_method(&"GSSimPropField", &"crowd") and ClassDB.class_exists(&"GSSimHordeBodies"):
 		_crowd(check, world)
 	world.queue_free()
@@ -127,6 +128,47 @@ static func _movers(check: Callable, world: Node3D) -> void:
 	var taken: bool = mirror.call(&"remove_mover", body)
 	mirror.call(&"sync_dynamic")
 	check.call(taken and mirror.call(&"clear", from + Vector3(3.0, 0.0, 0.0), to + Vector3(3.0, 0.0, 0.0), 1), "one that is taken out is gone from it", str(taken))
+
+
+## Props long at rest are not asked every tick, yet whatever stirs one shows at once.
+static func _rest(check: Callable, host: Node, world: Node3D) -> void:
+	var made := _field(world, false)
+	var field: Object = made[0]
+	var bodies: Array[RigidBody3D] = made[1]
+	var mirror: Object = ClassDB.instantiate(&"GSSimTraceMirror")
+	mirror.call(&"build")
+	for body in bodies:
+		mirror.call(&"add_mover", body)
+	var nobody := PackedVector3Array()
+	for i in 60:
+		await _ticks(host, field, 1, nobody, Vector3.ZERO)
+		mirror.call(&"sync_dynamic")
+	var barrel := bodies[1].position
+	var side := Vector3(0.0, 0.0, 3.0)
+	var met := not bool(mirror.call(&"clear", barrel + side, barrel - side, 1))
+	field.call(&"hurt", 1, 500.0, 9)
+	await _ticks(host, field, 1, nobody, Vector3.ZERO)
+	mirror.call(&"sync_dynamic")
+	check.call(met and mirror.call(&"clear", barrel + side, barrel - side, 1), "a rested barrel that blew up stops no ray from that tick on", str(met))
+	field.call(&"reset")
+	mirror.call(&"sync_dynamic")
+	check.call(not mirror.call(&"clear", barrel + side, barrel - side, 1), "and stops them again as the round starts", "")
+	for i in 60:
+		await _ticks(host, field, 1, nobody, Vector3.ZERO)
+		mirror.call(&"sync_dynamic")
+	var ball := _box(world, RigidBody3D.new(), bodies[3].position + Vector3(0.0, 0.1, 2.0), Vector3.ONE * 0.6) as RigidBody3D
+	ball.mass = 60.0
+	ball.linear_velocity = Vector3(0.0, 0.0, -10.0)
+	var woke := -1
+	var heard := -1
+	for i in 60:
+		await _ticks(host, field, 1, nobody, Vector3.ZERO)
+		if woke < 0 and not bodies[3].sleeping:
+			woke = i
+		if heard < 0 and int(field.call(&"awake")) > 0:
+			heard = i
+	check.call(woke >= 0 and heard >= 0 and heard - woke <= 1, "one that another body knocks awake is read at once", "woke %d, read %d" % [woke, heard])
+	ball.queue_free()
 
 
 ## A zombie walking at a prop that does not give, and one with nothing in its way.

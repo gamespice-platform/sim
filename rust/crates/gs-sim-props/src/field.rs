@@ -9,6 +9,10 @@ use gs_sim_math::Vec3;
 const BLAST_MASS: f64 = 40.0;
 /// How near somebody has to be to push, in metres.
 const CONTACT: f64 = 0.1;
+/// How much stronger than the wind it came to rest in a gust has to be to wake a prop.
+const GUST: f64 = 1.1;
+/// Seconds a prop is slow before the budget may put it to sleep, so none is stopped at the top of its flight.
+const SLOW_FOR: f64 = 0.3;
 
 /// Where a body is this tick.
 #[derive(Clone, Copy, Debug)]
@@ -38,6 +42,11 @@ impl Default for Motion {
 }
 
 impl Motion {
+    /// False once the engine lost it: a body with a NaN in it never comes back.
+    fn is_sound(&self) -> bool {
+        sound(self.at) && sound(self.velocity) && sound(self.spin)
+    }
+
     /// The nearest point to `to` of a box of `half` lying there.
     pub(crate) fn nearest(&self, half: Vec3, to: Vec3) -> Vec3 {
         let off = to - self.at;
@@ -117,6 +126,13 @@ struct Row {
     /// It was pushed since the last tick, so its change of speed is no impact.
     kicked: bool,
     still: f64,
+    /// Seconds it has been slow enough for the budget.
+    slow: f64,
+    /// It was put to sleep this tick.
+    dozed: bool,
+    /// The wind's push (m/s2) on it, and the strongest it lay still in: that one does not wake it.
+    felt: f64,
+    held: f64,
     /// It stands where the wind reaches, and seconds until the next look.
     open: bool,
     look_in: f64,
@@ -136,6 +152,10 @@ impl Row {
             now: Motion::default(),
             kicked: true,
             still: 0.0,
+            slow: 0.0,
+            dozed: false,
+            felt: 0.0,
+            held: 0.0,
             open: false,
             look_in: 0.0,
         }
@@ -227,7 +247,7 @@ impl Field {
 
     /// Where a prop is, for whoever acts on it between two ticks.
     pub fn seen(&mut self, id: usize, now: Motion) {
-        if let Some(row) = self.rows.get_mut(id) {
+        if let Some(row) = self.rows.get_mut(id).filter(|_| now.is_sound()) {
             row.now = now;
         }
     }
@@ -243,13 +263,20 @@ impl Field {
         mut open: impl FnMut(usize, Vec3) -> bool,
     ) {
         self.people.clear();
-        self.people.extend_from_slice(people);
+        let there = people.iter().filter(|p| sound(p.feet) && sound(p.velocity));
+        self.people.extend(there);
         self.people.sort_by(|a, b| a.feet.x.total_cmp(&b.feet.x));
         let reach = people.iter().fold(0.0, |far, p| p.radius.max(far));
         self.awake = 0;
         self.slow.clear();
         for (id, &now) in motions.iter().enumerate().take(self.rows.len()) {
             if self.rows[id].gone {
+                continue;
+            }
+            self.rows[id].dozed = false;
+            if !now.is_sound() {
+                // Told of where it last was.
+                self.remove(id, What::Lost);
                 continue;
             }
             self.collide(id, now);
@@ -294,9 +321,7 @@ impl Field {
     }
 
     fn lost(&mut self, id: usize) -> bool {
-        let at = self.rows[id].now.at;
-        let there = at.x.is_finite() && at.y.is_finite() && at.z.is_finite();
-        if there && f64::from(at.y) >= self.rules.kill_y {
+        if f64::from(self.rows[id].now.at.y) >= self.rules.kill_y {
             return false;
         }
         self.remove(id, What::Lost);
@@ -315,6 +340,8 @@ impl Field {
         let half = Vec3::new(def.half.x.abs(), def.half.y.abs(), def.half.z.abs());
         let far = half.length() + (reach + CONTACT) as f32;
         let rise = now.rise(half);
+        // Two who push the same way do not push twice as fast.
+        let mut going = now.velocity;
         let first = self.people.partition_point(|p| p.feet.x < now.at.x - far);
         let pace = rules.push_scale * (rules.push_mass / def.mass.max(0.1)).min(1.0);
         for person in &self.people[first..] {
@@ -345,10 +372,11 @@ impl Field {
             }
             let n = out.div_scalar(gap);
             let want = f64::from(person.velocity.dot(n)) * pace;
-            let short = want - f64::from(now.velocity.dot(n));
+            let short = want - f64::from(going.dot(n));
             if want < 0.1 || short < 0.05 {
                 continue;
             }
+            going = going + n.scale(short);
             row.kicked = true;
             row.still = 0.0;
             self.orders.push(Order::Push {
@@ -364,18 +392,31 @@ impl Field {
         let row = &mut self.rows[id];
         if row.now.asleep {
             row.still = 0.0;
+            row.slow = 0.0;
             return;
         }
         let speed = f64::from(row.now.velocity.length_squared());
         let calm = speed < 0.0025 && f64::from(row.now.spin.length_squared()) < 0.01;
-        row.still = if calm { row.still + delta } else { 0.0 };
+        if calm {
+            row.still += delta;
+            row.held = row.held.max(std::mem::take(&mut row.felt));
+        } else {
+            row.still = 0.0;
+            row.held = 0.0;
+        }
         if self.rules.sleep_after > 0.0 && row.still >= self.rules.sleep_after {
             row.still = 0.0;
+            row.dozed = true;
             self.orders.push(Order::Sleep(id));
             return;
         }
         self.awake += 1;
-        if speed < self.rules.budget_speed * self.rules.budget_speed {
+        if speed >= self.rules.budget_speed * self.rules.budget_speed {
+            row.slow = 0.0;
+            return;
+        }
+        row.slow += delta;
+        if row.slow >= SLOW_FOR {
             self.slow.push((speed, id));
         }
     }
@@ -383,7 +424,8 @@ impl Field {
     fn blow(&mut self, delta: f64, wind: Vec3, open: &mut impl FnMut(usize, Vec3) -> bool) {
         let rules = self.rules;
         let count = self.rows.len();
-        if count == 0 || rules.wind_scale <= 0.0 || wind.length_squared() < 1.0 {
+        let blows = sound(wind) && wind.length_squared() >= 1.0;
+        if count == 0 || rules.wind_scale <= 0.0 || !blows {
             return;
         }
         let mut looks = match rules.shelter_checks {
@@ -393,18 +435,24 @@ impl Field {
         let from = self.next_look % count;
         for id in (from..count).chain(0..from) {
             let row = &mut self.rows[id];
-            if row.gone || row.frozen {
+            if row.gone || row.frozen || row.dozed {
                 continue;
             }
             row.look_in -= delta;
-            let still = if row.now.asleep {
+            row.felt = 0.0;
+            let going = if row.now.asleep {
                 Vec3::default()
             } else {
                 row.now.velocity
             };
-            let push = wind::accel(&row.def, wind, still, rules.wind_scale);
+            let push = wind::accel(&row.def, wind, going, rules.wind_scale);
             let strength = f64::from(push.length());
-            if strength < if row.now.asleep { rules.wind_wake } else { 0.2 } {
+            let least = if row.now.asleep {
+                rules.wind_wake.max(row.held * GUST)
+            } else {
+                0.2
+            };
+            if strength < least {
                 continue;
             }
             if row.look_in <= 0.0 && looks > 0 {
@@ -416,10 +464,12 @@ impl Field {
             if !row.open {
                 continue;
             }
-            row.still = 0.0;
+            // It still counts as still: the wind alone keeps nothing awake that it cannot move.
+            row.felt = strength;
+            let speed = wind::gust(push, wind, going, delta);
             self.orders.push(Order::Push {
                 id,
-                impulse: push.scale(row.def.mass * delta),
+                impulse: speed.scale(row.def.mass),
                 // It catches the wind above its middle, so it tips and tumbles.
                 offset: Vec3::new(0.0, (row.def.half_height() * 0.3) as f32, 0.0),
             });
@@ -433,6 +483,8 @@ impl Field {
         }
         self.slow.sort_by(|a, b| a.0.total_cmp(&b.0));
         for &(_, id) in self.slow.iter().take(self.awake - max) {
+            let row = &mut self.rows[id];
+            row.held = row.held.max(row.felt);
             self.orders.push(Order::Sleep(id));
         }
         self.awake -= self.slow.len().min(self.awake - max);
@@ -440,9 +492,10 @@ impl Field {
 
     /// A shot at `point` going along `direction`. False for a prop that is not there any more.
     pub fn shot(&mut self, id: usize, point: Vec3, direction: Vec3, damage: f64, by: i64) -> bool {
-        if self.is_gone(id) {
+        if self.is_gone(id) || !(damage.is_finite() && sound(point) && sound(direction)) {
             return false;
         }
+        let damage = damage.max(0.0);
         let rules = self.rules;
         let along = direction.normalized();
         self.rows[id].along = along;
@@ -459,6 +512,9 @@ impl Field {
 
     /// An impulse (N s) at an offset from its middle.
     pub fn push(&mut self, id: usize, impulse: Vec3, offset: Vec3) {
+        if !(sound(impulse) && sound(offset)) {
+            return;
+        }
         let Some(row) = self.rows.get_mut(id).filter(|r| !r.gone && !r.frozen) else {
             return;
         };
@@ -534,7 +590,11 @@ impl Field {
 
     /// A blast's push and damage to one prop in its reach.
     pub fn blast(&mut self, id: usize, at: Vec3, blast: Explode, by: i64) {
-        if self.is_gone(id) || blast.radius <= 0.0 {
+        let real = sound(at)
+            && [blast.radius, blast.force, blast.damage]
+                .iter()
+                .all(|x| x.is_finite());
+        if self.is_gone(id) || !real || blast.radius <= 0.0 {
             return;
         }
         let rules = self.rules;
@@ -628,6 +688,10 @@ impl Field {
 fn gap(row: &Row, at: Vec3) -> f64 {
     let half = row.def.half_width().min(row.def.half_height());
     (f64::from((row.now.at - at).length()) - half).max(0.0)
+}
+
+fn sound(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
 fn capped(value: f64, most: f64) -> f64 {

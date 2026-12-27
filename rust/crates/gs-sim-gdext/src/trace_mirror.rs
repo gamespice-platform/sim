@@ -9,9 +9,10 @@
 //! Godot shape ([`GShape`]), so a box sweep is Godot's `cast_motion` to the bit; rays match
 //! Godot Physics within float noise. The game's parity suite checks both.
 
+use crate::stir::Stir;
 use godot::classes::{
     AnimatableBody3D, BoxShape3D, CollisionObject3D, ConcavePolygonShape3D, ConvexPolygonShape3D,
-    PhysicsServer3D, Shape3D, StaticBody3D,
+    PhysicsServer3D, RigidBody3D, Shape3D, StaticBody3D,
 };
 use godot::prelude::*;
 use gs_sim_motor::mirror_world::MirrorWorld;
@@ -67,7 +68,17 @@ struct Mover {
     held: (Transform3D, u32),
     /// Where its pieces and its shapes start in those lists.
     first: [usize; 2],
+    /// A physics prop, which can come to rest; a door or a platform is looked at every time.
+    rests: Option<(Gd<RigidBody3D>, Stir)>,
+    /// For how many syncs it has not moved.
+    still: u8,
 }
+
+/// A body asleep (or frozen) that has not moved for this many syncs is looked at when it stirs, and
+/// in one of [`IDLE_EVERY`] for whatever moves it without a word: hundreds of props at rest must not
+/// cost the tick a look at each.
+const STILL: u8 = 8;
+const IDLE_EVERY: usize = 16;
 
 impl Mover {
     /// Its pieces and shapes where `held` puts them. Layer 0 (a broken prop) meets no query.
@@ -171,6 +182,8 @@ pub struct GSSimTraceMirror {
     movers: Vec<Mover>,
     /// The mirror whose dynamic lists hold `movers` in order; anything else is laid out anew.
     laid: Option<Arc<Mirror>>,
+    /// Calls of `sync_dynamic`, to spread the looks at bodies at rest.
+    syncs: usize,
     /// Shapes the mirror does not carry (spheres, capsules, height maps), seen at load.
     skipped: i64,
     /// The id the next staged shape's pieces get.
@@ -278,6 +291,11 @@ impl GSSimTraceMirror {
                 shapes,
                 held: (global, layer),
                 first: [0; 2],
+                rests: body.clone().try_cast::<RigidBody3D>().ok().map(|b| {
+                    let stir = Stir::of(&b);
+                    (b, stir)
+                }),
+                still: 0,
             });
             self.laid = None;
         }
@@ -402,21 +420,39 @@ impl GSSimTraceMirror {
     }
 
     /// Re-poses the moving bodies that moved or changed layer since the last call; a freed body
-    /// drops out. Call it on the main thread once a tick, before the tick's queries.
+    /// drops out. A sleeping or frozen `RigidBody3D` is looked at when it emits
+    /// `sleeping_state_changed`; one that a script moves, hides or frees without that can show up to
+    /// 15 calls late. Call it on the main thread once a tick, before the tick's queries.
     #[func]
     fn sync_dynamic(&mut self) {
         crate::calls::hit("GSSimTraceMirror.sync_dynamic");
         let before = self.movers.len();
         let mut moved = Vec::new();
         let mut row = 0;
+        self.syncs = self.syncs.wrapping_add(1);
+        let syncs = self.syncs;
         self.movers.retain_mut(|m| {
+            if let Some((_, stir)) = &m.rests {
+                if stir.take() {
+                    m.still = 0;
+                } else if m.still >= STILL && !(row + syncs).is_multiple_of(IDLE_EVERY) {
+                    row += 1;
+                    return true;
+                }
+            }
             let Ok(body) = Gd::<CollisionObject3D>::try_from_instance_id(m.body) else {
                 return false;
             };
             let now = (body.get_global_transform(), body.get_collision_layer());
             if m.held != now {
                 m.held = now;
+                m.still = 0;
                 moved.push(row);
+            } else if let Some((body, _)) = &m.rests {
+                m.still = (m.still + 1).min(STILL);
+                if m.still == STILL && !body.is_sleeping() && !body.is_freeze_enabled() {
+                    m.still = 0;
+                }
             }
             row += 1;
             true

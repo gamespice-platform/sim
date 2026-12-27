@@ -1,10 +1,13 @@
 //! The wire: which props moved since they were last sent ([`Sender`]), a joiner's snapshot, and what happened.
 //!
-//! A packet is its kind, the round's epoch, the server's clock in milliseconds and its rows. A moved prop is 14 to 16
+//! A packet is its kind, the round's epoch, how many props the map has, the server's clock in milliseconds and its rows.
+//! The count keeps a packet of the map before a live edit away from the rows after it. A moved prop is 14 to 16
 //! bytes: a millimetre position in three 24 bit numbers and its turn in 32 bits. The moves may be lost, so a prop that
 //! came to rest is sent a few times more and every moved one comes round again.
 
 use crate::field::What;
+use std::sync::atomic::{AtomicU16, Ordering};
+
 use gs_sim_math::{Quat, Vec3, quat_normalized};
 
 pub const MOVES: u8 = 1;
@@ -15,7 +18,15 @@ const GONE: u8 = 1;
 const BURNING: u8 = 2;
 /// Bytes of the longest row, a five byte index included.
 const ROW: usize = 5 + 1 + 9 + 4;
-const HEAD: usize = 6;
+const HEAD: usize = 9;
+
+/// Every list of props and every round of one gets its own, and a later one is always ahead: a server that builds its
+/// props again would else count from the start, and its clients take it for a round long over.
+static EPOCHS: AtomicU16 = AtomicU16::new(0);
+
+fn next_epoch() -> u16 {
+    EPOCHS.fetch_add(1, Ordering::Relaxed)
+}
 
 /// A prop as the wire has it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,8 +46,13 @@ impl State {
         Self {
             at: [mm(at.x), mm(at.y), mm(at.z)],
             turn: squeeze(turn),
-            flags: if gone { GONE } else { 0 } | if burning { BURNING } else { 0 },
+            flags: flags(gone, burning),
         }
+    }
+
+    /// The same place, gone or burning or not.
+    pub fn flag(&mut self, gone: bool, burning: bool) {
+        self.flags = flags(gone, burning);
     }
 
     pub fn at(&self) -> Vec3 {
@@ -55,6 +71,10 @@ impl State {
     pub fn burning(&self) -> bool {
         self.flags & BURNING != 0
     }
+}
+
+fn flags(gone: bool, burning: bool) -> u8 {
+    (if gone { GONE } else { 0 }) | (if burning { BURNING } else { 0 })
 }
 
 /// The three smaller parts of a unit turn in ten bits each, and which one is missing.
@@ -108,13 +128,17 @@ pub struct News {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Head {
     pub kind: u8,
-    pub epoch: u8,
+    pub epoch: u16,
+    /// How many props the sender has.
+    pub props: u16,
     /// Milliseconds of the server's clock.
     pub time: u32,
 }
 
 fn head(out: &mut Vec<u8>, head: Head) {
-    out.extend_from_slice(&[head.kind, head.epoch]);
+    out.push(head.kind);
+    out.extend_from_slice(&head.epoch.to_le_bytes());
+    out.extend_from_slice(&head.props.to_le_bytes());
     out.extend_from_slice(&head.time.to_le_bytes());
 }
 
@@ -149,7 +173,7 @@ struct Line {
 /// What the clients were last told, a row a prop.
 #[derive(Clone, Debug)]
 pub struct Sender {
-    pub epoch: u8,
+    pub epoch: u16,
     /// Times a prop that came to rest is sent again.
     pub repeats: u8,
     /// Props that are not where the map has them, sent again in every packet, in turn.
@@ -162,7 +186,7 @@ pub struct Sender {
 impl Default for Sender {
     fn default() -> Self {
         Self {
-            epoch: 0,
+            epoch: next_epoch(),
             repeats: 3,
             refresh: 2,
             lines: Vec::new(),
@@ -184,7 +208,7 @@ impl Sender {
 
     /// A new round: everything is home, and the clients put it there when they see the epoch.
     pub fn reset(&mut self) {
-        self.epoch = self.epoch.wrapping_add(1);
+        self.epoch = next_epoch();
         for line in &mut self.lines {
             line.sent = line.home;
             line.again = 0;
@@ -208,6 +232,7 @@ impl Sender {
             Head {
                 kind: MOVES,
                 epoch: self.epoch,
+                props: self.lines.len() as u16,
                 time,
             },
         );
@@ -252,6 +277,7 @@ impl Sender {
             Head {
                 kind: SNAPSHOT,
                 epoch: self.epoch,
+                props: self.lines.len() as u16,
                 time,
             },
         );
@@ -273,6 +299,7 @@ impl Sender {
             Head {
                 kind: EVENTS,
                 epoch: self.epoch,
+                props: self.lines.len() as u16,
                 time,
             },
         );
@@ -303,9 +330,14 @@ pub struct Reader<'a> {
 impl<'a> Reader<'a> {
     pub fn new(bytes: &'a [u8]) -> Option<(Head, Self)> {
         let mut reader = Self { rest: bytes };
-        let [kind, epoch] = reader.take()?;
-        let time = u32::from_le_bytes(reader.take()?);
-        Some((Head { kind, epoch, time }, reader))
+        let [kind] = reader.take()?;
+        let head = Head {
+            kind,
+            epoch: u16::from_le_bytes(reader.take()?),
+            props: u16::from_le_bytes(reader.take()?),
+            time: u32::from_le_bytes(reader.take()?),
+        };
+        Some((head, reader))
     }
 
     fn take<const N: usize>(&mut self) -> Option<[u8; N]> {
@@ -346,6 +378,15 @@ impl<'a> Reader<'a> {
 
     /// The next of an [`EVENTS`] packet.
     pub fn news(&mut self) -> Option<News> {
+        loop {
+            let news = self.any_news()?;
+            if news.at.x.is_finite() && news.at.y.is_finite() && news.at.z.is_finite() {
+                return Some(news);
+            }
+        }
+    }
+
+    fn any_news(&mut self) -> Option<News> {
         let id = self.index()?;
         let [what] = self.take()?;
         let what = match what {
@@ -362,9 +403,6 @@ impl<'a> Reader<'a> {
         let along = along.map(|x| f32::from(x as i8) / 127.0);
         let seed = u32::from_le_bytes(self.take()?);
         let at = Vec3::new(at[0], at[1], at[2]);
-        if !(at.x.is_finite() && at.y.is_finite() && at.z.is_finite()) {
-            return None;
-        }
         Some(News {
             what,
             id,

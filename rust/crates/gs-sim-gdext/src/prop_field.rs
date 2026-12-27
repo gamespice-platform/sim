@@ -10,6 +10,7 @@ mod space;
 
 use self::space::Look;
 use crate::ribbons::v;
+use crate::stir::{Stir, tell};
 use godot::classes::RigidBody3D;
 use godot::classes::rigid_body_3d::FreezeMode;
 use godot::prelude::*;
@@ -48,7 +49,18 @@ struct Row {
     hidden: bool,
     /// A client drew it burning.
     burning: bool,
+    /// The field touched the body, so it may be awake: read it on the next tick.
+    nudged: bool,
+    /// Its motion is newer than its state for the wire.
+    fresh: bool,
+    /// The world woke it.
+    stir: Stir,
+    /// A client's copy: the last `play` that drew it, and whether it moved then.
+    drawn: (usize, bool),
 }
+
+/// A sleeping body is read when it stirs, and every this many ticks in case a script woke it.
+const ASLEEP_EVERY: usize = 16;
 
 /// What a script hears; `Out` is a fire that ended with nothing more to it (a client's new round).
 struct Told {
@@ -90,6 +102,7 @@ pub struct GSSimPropField {
     news: Vec<News>,
     told: Vec<Told>,
     clock: f64,
+    ticks: usize,
     client: bool,
     look: Look,
 }
@@ -180,6 +193,10 @@ impl GSSimPropField {
             turn,
             hidden: false,
             burning: false,
+            nudged: true,
+            fresh: true,
+            stir: Stir::of(&body),
+            drawn: (0, false),
             body,
         });
         let id = self.field.add(row);
@@ -331,6 +348,7 @@ impl GSSimPropField {
         self.sender.reset();
         for (id, row) in self.rows.iter_mut().enumerate() {
             row.turn = row.home.basis.get_quaternion();
+            (row.nudged, row.fresh) = (true, true);
             self.motions[id] = Motion {
                 at: v(row.home.origin),
                 axes: axes(row.home.basis),
@@ -347,6 +365,7 @@ impl GSSimPropField {
             row.body.set_global_transform(row.home);
             row.body.set_freeze_enabled(self.field.is_frozen(id));
             row.body.set_sleeping(true);
+            tell(&mut row.body);
         }
     }
 
@@ -419,6 +438,8 @@ impl GSSimPropField {
     #[func]
     fn play(&mut self, delta: f64) -> i64 {
         crate::calls::hit("GSSimPropField.play");
+        self.ticks = self.ticks.wrapping_add(1);
+        let ticks = self.ticks;
         let (rows, told) = (&mut self.rows, &mut self.told);
         self.glide.play(delta, |id, pose| {
             let Some(row) = rows.get_mut(id).filter(|r| r.body.is_instance_valid()) else {
@@ -440,10 +461,13 @@ impl GSSimPropField {
             if !pose.gone {
                 let [x, y, z, w] = pose.turn;
                 let turn = Quaternion::new(x as _, y as _, z as _, w as _);
-                row.body.set_global_transform(Transform3D::new(
-                    Basis::from_quaternion(turn),
-                    gv(pose.at),
-                ));
+                let at = Transform3D::new(Basis::from_quaternion(turn), gv(pose.at));
+                let moved = at != row.body.get_global_transform();
+                row.body.set_global_transform(at);
+                if moved && row.drawn != (ticks.wrapping_sub(1), true) {
+                    tell(&mut row.body);
+                }
+                row.drawn = (ticks, moved);
             }
         });
         self.told.len() as i64
@@ -499,19 +523,30 @@ impl GSSimPropField {
         (self.clock * 1000.0) as u64 as u32
     }
 
-    /// Where the bodies are; one that sleeps on is only asked whether it does.
+    /// Where the bodies are; one that sleeps on is only asked now and then whether it does.
     fn read_bodies(&mut self) {
+        self.ticks = self.ticks.wrapping_add(1);
         for (id, row) in self.rows.iter_mut().enumerate() {
-            if row.hidden || self.field.is_frozen(id) || !row.body.is_instance_valid() {
+            if row.hidden || self.field.is_frozen(id) {
                 continue;
             }
             let motion = &mut self.motions[id];
+            let due = (id + self.ticks).is_multiple_of(ASLEEP_EVERY);
+            let stirred = row.stir.take();
+            if motion.asleep && !due && !row.nudged && !stirred {
+                continue;
+            }
+            row.nudged = false;
+            if !row.body.is_instance_valid() {
+                continue;
+            }
             let asleep = row.body.is_sleeping();
             if asleep && motion.asleep {
                 continue;
             }
             let now = row.body.get_global_transform();
             row.turn = now.basis.get_quaternion();
+            row.fresh = true;
             *motion = Motion {
                 at: v(now.origin),
                 axes: axes(now.basis),
@@ -523,13 +558,14 @@ impl GSSimPropField {
     }
 
     fn read_states(&mut self) {
-        for (id, row) in self.rows.iter().enumerate() {
-            self.states[id] = state_of(
-                self.motions[id].at,
-                row.turn,
-                self.field.is_gone(id),
-                self.field.is_burning(id),
-            );
+        for (id, row) in self.rows.iter_mut().enumerate() {
+            let (gone, burning) = (self.field.is_gone(id), self.field.is_burning(id));
+            if row.fresh {
+                row.fresh = false;
+                self.states[id] = state_of(self.motions[id].at, row.turn, gone, burning);
+            } else {
+                self.states[id].flag(gone, burning);
+            }
         }
     }
 
@@ -570,11 +606,15 @@ impl GSSimPropField {
             if !row.body.is_instance_valid() {
                 continue;
             }
+            row.nudged = true;
             match order {
                 Order::Push {
                     impulse, offset, ..
                 } if !row.hidden => {
                     row.body.set_sleeping(false);
+                    if self.motions[id].asleep {
+                        tell(&mut row.body);
+                    }
                     row.body
                         .apply_impulse_ex(gv(impulse))
                         .position(gv(offset))
@@ -582,10 +622,14 @@ impl GSSimPropField {
                 }
                 Order::Push { .. } => {}
                 Order::Sleep(_) => row.body.set_sleeping(true),
-                Order::Wake(_) => row.body.set_sleeping(false),
+                Order::Wake(_) => {
+                    row.body.set_sleeping(false);
+                    tell(&mut row.body);
+                }
                 Order::Thaw(_) => {
                     row.body.set_freeze_enabled(false);
                     row.body.set_sleeping(false);
+                    tell(&mut row.body);
                 }
                 Order::Hide(_) => row.show(false),
             }
@@ -623,6 +667,7 @@ impl Row {
         if !on {
             self.body.set_freeze_enabled(true);
         }
+        tell(&mut self.body);
     }
 }
 

@@ -39,6 +39,8 @@ pub(super) struct Crowd {
     ways: Ways,
     /// The zombies held up now, and what each multiplies the damage by.
     sieges: HashMap<InstanceId, (Siege, f64)>,
+    /// Whether every zombie was told once that nothing bars it: props built again know nothing of who tore at the old ones.
+    told: bool,
 }
 
 #[godot_api(secondary)]
@@ -66,7 +68,16 @@ impl GSSimPropField {
     #[func]
     fn crowd(&mut self, mut horde: Gd<GSSimHordeBodies>, delta: f64, bash: f64, shove: f64) {
         crate::calls::hit("GSSimPropField.crowd");
-        if self.client || self.rows.is_empty() {
+        if self.client {
+            return;
+        }
+        if !std::mem::replace(&mut self.crowd.told, true) {
+            let k = &self.crowd.k;
+            horde
+                .bind_mut()
+                .each(|script, _, _, _| put(script, &k.prop_barred, Vector3::INF));
+        }
+        if self.rows.is_empty() {
             return;
         }
         let rules = self.field.rules;
@@ -76,6 +87,7 @@ impl GSSimPropField {
             people,
             ways,
             sieges,
+            ..
         } = &mut self.crowd;
         ways.read(props);
         let mut old = std::mem::take(sieges);
