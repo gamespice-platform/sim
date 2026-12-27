@@ -9,7 +9,7 @@ env:
 jobs:
     android:
         runs-on: ubuntu-22.04
-        timeout-minutes: 45
+        timeout-minutes: 60
         steps:
             - uses: actions/checkout@v4
             - uses: dtolnay/rust-toolchain@stable
@@ -42,6 +42,10 @@ jobs:
                   timeout 300 "$G" --headless --path "$RUNNER_TEMP/p" --import || true
                   timeout 600 "$G" --headless --path "$RUNNER_TEMP/p" --export-debug Android "$RUNNER_TEMP/check.apk"
                   unzip -l "$RUNNER_TEMP/check.apk" | grep '\.so'
+                  # Control: the same project without the library, to tell the library's faults from the emulator's.
+                  cp -R "$RUNNER_TEMP/p" "$RUNNER_TEMP/c" && rm -rf "$RUNNER_TEMP/c/addons" "$RUNNER_TEMP/c/.godot"
+                  timeout 300 "$G" --headless --path "$RUNNER_TEMP/c" --import || true
+                  timeout 600 "$G" --headless --path "$RUNNER_TEMP/c" --export-debug Android "$RUNNER_TEMP/control.apk"
             - name: KVM
               run: |
                   echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -53,15 +57,25 @@ jobs:
                   arch: x86_64
                   target: google_apis
                   emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
-                  script: bash .verify/android-run.sh "$RUNNER_TEMP/check.apk"
+                  script: bash .verify/android-run.sh "$RUNNER_TEMP/check.apk" "$RUNNER_TEMP/control.apk"
+            - uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                  name: android-logs
+                  path: ${{ runner.temp }}/*.logcat
+                  retention-days: 3
     ios:
         runs-on: macos-15-intel
-        timeout-minutes: 45
+        timeout-minutes: 100
         steps:
             - uses: actions/checkout@v4
             - uses: dtolnay/rust-toolchain@stable
               with:
                   targets: aarch64-apple-ios,x86_64-apple-ios
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: rust
+                  cache-on-failure: true
             - name: Device library (the shipped row) and a simulator slice (this check only)
               run: |
                   bash ci/install.sh --platform ios-arm64
@@ -96,5 +110,8 @@ jobs:
               if: always()
               with:
                   name: ios-shots
-                  path: ${{ runner.temp }}/*.png
+                  path: |
+                      ${{ runner.temp }}/*.png
+                      ${{ runner.temp }}/*.log
+                      ${{ runner.temp }}/*.run
                   retention-days: 3

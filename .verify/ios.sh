@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+exec > >(tee "$RUNNER_TEMP/step-$1.log") 2>&1
 MODE="$1"; P="$RUNNER_TEMP/ios-$MODE"; G="$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot"
 bash .verify/project.sh "$P"
 if [ "$MODE" = simulator ]; then
