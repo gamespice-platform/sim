@@ -50,6 +50,8 @@ names! {
     fire_mode_index, fire_seq, fire_kind, mirrored, mirror_slot, mirror_switching, mirror_fired, mirror_fire_kind,
     // A body.
     global_position, body, on, count,
+    // A machine, and a falling floor.
+    vehicle, pull, platforms, index, decks, lean, sink, net_lean_x, net_lean_y, net_sink, net_state,
 }
 
 /// One table set, made once per bridge. Nothing here is written after `setup`, so a hook that comes back in finds it
@@ -451,12 +453,45 @@ impl GSSimSeatWire {
     }
 
     /// A prop's or a toy's transform; a toy also says whether it is on and how often it was used.
+    /// A falling floor's lean, sink and state (`ScPlatformNet`): `platforms.decks[index]`, in the ranges the wire has.
+    fn say_deck(&self, net: &mut Obj) {
+        let n = &self.names;
+        let Some(platforms) = live(&net.get(&n.platforms)) else {
+            return;
+        };
+        let (Some(index), Some(decks)) = (
+            field::<i64>(net, &n.index),
+            field::<AnyArray>(&platforms, &n.decks),
+        ) else {
+            return;
+        };
+        let Some(deck) = usize::try_from(index)
+            .ok()
+            .and_then(|i| decks.get(i))
+            .and_then(|v| live(&v))
+        else {
+            return;
+        };
+        let lean = field::<Vector2>(&deck, &n.lean).unwrap_or(Vector2::ZERO);
+        let sink = field::<f64>(&deck, &n.sink).unwrap_or(0.0);
+        put(net, &n.net_lean_x, f64::from(lean.x).clamp(-0.5, 0.5));
+        put(net, &n.net_lean_y, f64::from(lean.y).clamp(-0.5, 0.5));
+        put(net, &n.net_sink, sink.clamp(-64.0, 4.0));
+        put(net, &n.net_state, deck.get(&n.state));
+    }
+
     fn say_body(&self, net: &mut Obj) {
         let n = &self.names;
         let toy = live(&net.get(&n.toy));
         let Some(holder) = toy.clone().or_else(|| live(&net.get(&n.prop))) else {
+            self.say_deck(net);
             return;
         };
+        // A machine says itself: its layout is the vehicle's, a handful of them a map.
+        if live(&net.get(&n.vehicle)).is_some() {
+            net.call(&n.pull, &[]);
+            return;
+        }
         let Ok(holder) = holder.try_cast::<Node3D>() else {
             return;
         };
