@@ -68,7 +68,7 @@ names! {
     explicit, fist, fist_to, floor_lift, floor_mask, floor_reach, height, hide_head, hold, kind, left, legs,
     limb_turn_rate, mode, move_pose, overlay, propped, ready, release_at, reload, run, run_flight_floor_m, run_phase,
     scripted, seated, secondary, side_yaw, state, stride_max_rate, stride_rate_span, style, support_grip, support_node,
-    support_node_offset, support_point, swap, travel, twist, two_handed, wall_run, wall_weight, weight, wind,
+    support_node_offset, support_point, swap, switching, travel, twist, two_handed, wall_run, wall_weight, weight, wind,
 }
 
 thread_local! {
@@ -350,7 +350,8 @@ impl GSSimFigureSteps {
             None => false,
         };
         if on(&carry, &n.scripted)?
-            || (explicit && two_handed && num(&carry, &n.swap)? >= FREE_FROM)
+            // A change under way may cross FREE_FROM inside the step (the script's `_arms_plain` asks the same).
+            || (explicit && two_handed && (on(&carry, &n.switching)? || num(&carry, &n.swap)? >= FREE_FROM))
             || num(&arms, &n.release_at)? < 1.0
             || num(&arms, &n.charge)? >= 0.0
             || num(&arms, &n._hold_left)? > 0.0
