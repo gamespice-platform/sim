@@ -7,4 +7,5 @@ mod machines;
 mod race;
 #[cfg(feature = "brain")]
 mod runners;
+mod view;
 mod watch;

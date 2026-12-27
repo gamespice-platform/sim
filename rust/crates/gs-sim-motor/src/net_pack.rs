@@ -137,6 +137,22 @@ pub fn pack_timers(cols: &[f64]) -> i64 {
         | timer_code(cols[WALL_RUN_COOLDOWN_LEFT]) << (3 * JUMP_TIMER_BITS)
 }
 
+/// `GSFpsNetSync.unpack_timers`.
+pub fn unpack_timers(cols: &mut [f64], code: i64) {
+    let at = |field: u32| match (code >> (field * JUMP_TIMER_BITS)) & T2_MAX {
+        0 => 1000.0,
+        c => (c - 1) as f64 / JUMP_TIMER_SCALE,
+    };
+    cols[TIME_SINCE_GROUNDED] = at(0);
+    cols[TIME_SINCE_JUMP] = at(1);
+    cols[TIME_SINCE_JUMP_PRESSED] = at(2);
+    cols[WALL_RUN_COOLDOWN_LEFT] = if code >> (3 * JUMP_TIMER_BITS) != 0 {
+        at(3).min(10.0)
+    } else {
+        0.0
+    };
+}
+
 /// `GSFpsNetSync.pack_timers2`.
 pub fn pack_timers2(cols: &[f64]) -> i64 {
     let slide_time = cols[SLIDE_TIME];

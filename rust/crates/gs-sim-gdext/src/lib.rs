@@ -650,6 +650,8 @@ mod roster_tick;
 mod roster_tick_effects;
 #[cfg(feature = "motor")]
 mod roster_tick_end;
+#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+mod seat;
 #[cfg(feature = "motor")]
 mod roster_turn;
 #[cfg(feature = "motor")]
