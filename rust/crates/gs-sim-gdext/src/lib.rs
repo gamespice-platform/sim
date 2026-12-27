@@ -367,6 +367,16 @@ mod npc_steer;
 mod npc_turns;
 #[cfg(feature = "objective")]
 mod objective;
+#[cfg(all(
+    feature = "net_pull_batch",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "net_pack",
+    feature = "net_core",
+    feature = "weapon_net"
+))]
+mod own_pull;
 #[cfg(feature = "motor")]
 mod parachute;
 #[cfg(feature = "playlot")]

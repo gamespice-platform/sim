@@ -63,7 +63,15 @@ impl GSSimFpsWeaponNet {
             charge_shown,
             windup,
         };
-        let [a, b, c, d, e, f, g] = pull(&w);
-        PackedInt64Array::from(&[a, b, c, d, e, f, g, self.weapon_code(weapon_id)][..])
+        PackedInt64Array::from(&self.codes(&w, &weapon_id)[..])
+    }
+}
+
+impl GSSimFpsWeaponNet {
+    /// The seven weapon integers and [param id]'s weapon code.
+    pub(crate) fn codes(&self, w: &WeaponIn, id: &StringName) -> [i64; 8] {
+        let [a, b, c, d, e, f, g] = pull(w);
+        let code = weapon_code(id.is_empty(), self.wire.get(id).copied());
+        [a, b, c, d, e, f, g, code]
     }
 }

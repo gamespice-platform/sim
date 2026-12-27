@@ -89,7 +89,7 @@ const SLOTS: usize = S_ALWAYS_RELEVANT + 1;
 type Written = [Option<Variant>; SLOTS];
 
 /// The rest of every player's net pull in one call.
-#[derive(GodotClass)]
+#[derive(Default, GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNetRest {
     /// [`NAMES`] as names, made on the first [method pull_rest_rows].
@@ -176,9 +176,7 @@ impl GSSimNetRest {
         extra: i64,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimNetRest.pull_rest_rows");
-        if self.k.is_empty() {
-            self.k = NAMES.iter().map(|n| StringName::from(*n)).collect();
-        }
+        self.name();
         self.calls += 1;
         let (columns, extra) = (columns.max(0) as usize, extra.max(0) as usize);
         let moves = moves.as_slice();
@@ -223,6 +221,25 @@ impl GSSimNetRest {
         } else {
             EXACT_FLOATS
         }
+    }
+
+    /// Makes the names on the first call.
+    fn name(&mut self) {
+        if self.k.is_empty() {
+            self.k = NAMES.iter().map(|n| StringName::from(*n)).collect();
+        }
+    }
+
+    /// [method pull_one] with nothing trusted from an earlier call: every field is written.
+    pub(crate) fn pull_fresh(
+        &mut self,
+        net: &mut Gd<Object>,
+        exact: [f32; EXACT_FLOATS_TIMED],
+        interest_aim: bool,
+    ) -> Option<bool> {
+        self.name();
+        let mut written: Written = std::array::from_fn(|_| None);
+        self.pull_one(net, Some(exact), &mut written, interest_aim)
     }
 
     /// One net's pull: Some(owned by a client), None (nothing written) when it cannot be read.

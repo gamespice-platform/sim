@@ -22,18 +22,20 @@ names! {
 
 /// Floats of the copy (`GSFpsNetSync.EXACT_FLOATS`), the only layout written here.
 pub(crate) const FLOATS: usize = 14;
+/// Stamina, exhausted and the delay left of a player at full stamina.
+const FULL_STAMINA: [f32; 3] = [1.0, 0.0, 0.0];
 /// The state column of each of the copy's first values; the last three are the stamina's.
 const COLUMNS: [usize; FLOATS - 3] = [0, 1, 2, 3, 4, 5, 30, 15, 14, 16, 21];
 
 /// The copy of a player at full stamina whose columns are `f`, and `f` as that copy leaves it.
-fn rounded(f: &[f64]) -> Option<([f32; FLOATS], Vec<f64>)> {
+pub(crate) fn rounded(f: &[f64], stamina: [f32; 3]) -> Option<([f32; FLOATS], Vec<f64>)> {
     let mut exact = [0.0; FLOATS];
     let mut after = f.to_vec();
     for (value, at) in exact.iter_mut().zip(COLUMNS) {
         *value = *f.get(at)? as f32;
         after[at] = f64::from(*value);
     }
-    exact[FLOATS - 3] = 1.0;
+    exact[FLOATS - 3..].copy_from_slice(&stamina);
     Some((exact, after))
 }
 
@@ -72,7 +74,7 @@ fn copy(
         return None;
     }
     let held: PackedFloat64Array = field(&state, &k._f)?;
-    let (exact, after) = rounded(held.as_slice())?;
+    let (exact, after) = rounded(held.as_slice(), FULL_STAMINA)?;
     let mask: i64 = carry
         .call(&k.mask, &[player.get(&k.arsenal)])
         .try_to()
@@ -97,7 +99,7 @@ mod tests {
     #[test]
     fn the_copy_is_the_scripts_order_and_leaves_its_float32s() {
         let f: Vec<f64> = (0..32).map(|i| f64::from(i) + 0.1).collect();
-        let (exact, after) = rounded(&f).unwrap();
+        let (exact, after) = rounded(&f, FULL_STAMINA).unwrap();
         let from = [0, 1, 2, 3, 4, 5, 30, 15, 14, 16, 21];
         for (i, at) in from.into_iter().enumerate() {
             assert_eq!(exact[i], f[at] as f32);
@@ -107,7 +109,7 @@ mod tests {
         for at in (0..32).filter(|at| !from.contains(at)) {
             assert_eq!(after[at], f[at]);
         }
-        assert_eq!(rounded(&after).unwrap().1, after);
-        assert!(rounded(&f[..30]).is_none());
+        assert_eq!(rounded(&after, FULL_STAMINA).unwrap().1, after);
+        assert!(rounded(&f[..30], FULL_STAMINA).is_none());
     }
 }

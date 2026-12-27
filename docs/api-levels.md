@@ -172,3 +172,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 168 | GSSimNpcTurns (the NPCs whose turn it is to look this tick), for gs-npc. Additive. |
 | 169 | `GSSimFigureSteps.frame_ease`: an armed figure easing out of a clip cut (`GSHumanoidBlend`) stays on the whole native step, `crowd` included. Additive. |
 | 170 | `GSSimFlights` mine and seeker rows (`add_spawn`, `mine_kind`, `seeker_kind`, `set_trip_state`, `hold`; armed mines trip in `tick`) and `flare` (an illumination round's falling light); `GSSimShotCrowd.petals` (muzzle flash petal placement). Additive. |
+| 171 | `GSSimOwnPull.pull`: a predicting client's own player pulled whole in one call (movement with its hold, weapon fields, exact copy, rest); 0 leaves it to the script, 2 leaves only `net_fitted`. Additive. |
