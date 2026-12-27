@@ -61,15 +61,25 @@ static func run(check: Callable, host: Node) -> void:
 	box.size = Vector3(8.0, 0.2, 8.0)
 	await host.get_tree().physics_frame
 	await host.get_tree().physics_frame
+	var look := func(anchor: Skeleton3D, which: int, view: Transform3D) -> Transform3D:
+		var offset := view if which >= 0 else Transform3D.IDENTITY
+		return eyes.call(&"eye", anchor, which, offset, view, view, 1.0, space, query)
+	_floor(check, look, skeleton, bone)
+	await _shelf(check, look, skeleton, world)
+	_trunk(check, look, skeleton, world, eyes)
+	world.queue_free()
+
+
+static func _floor(check: Callable, look: Callable, skeleton: Skeleton3D, bone: int) -> void:
 	skeleton.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.35, 0.0))
 	skeleton.set_bone_pose_rotation(bone, Quaternion.IDENTITY)
 	var face_down := Transform3D(Basis(Vector3.RIGHT, -PI * 0.45), Vector3.ZERO)
-	var lying: Transform3D = eyes.call(&"eye", skeleton, bone, face_down, face_down, face_down, 0.0, space, query)
+	var lying: Transform3D = look.call(skeleton, bone, face_down)
 	check.call(lying.origin.y > 0.19, "a head under the floor still looks from over it (%.2f m)" % lying.origin.y)
 	check.call(-lying.basis.z.y > -0.27 and lying.basis.is_conformal(),
 		"and looks along the floor, not into it (down %.2f)" % lying.basis.z.y)
 	skeleton.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 1.5, 0.0))
-	var falling: Transform3D = eyes.call(&"eye", skeleton, bone, face_down, face_down, face_down, 0.0, space, query)
+	var falling: Transform3D = look.call(skeleton, bone, face_down)
 	check.call(falling.basis.is_equal_approx(face_down.basis), "a head in the air keeps its view")
 	# A face planted on the floor turns through straight down and beyond.
 	skeleton.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, 0.0))
@@ -78,13 +88,16 @@ static func run(check: Callable, host: Node) -> void:
 	var was := Quaternion.IDENTITY
 	for degrees in range(0, 141, 2):
 		var turned := Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(float(degrees))), Vector3.ZERO)
-		var seen: Transform3D = eyes.call(&"eye", skeleton, bone, turned, turned, turned, 0.0, space, query)
+		var seen: Transform3D = look.call(skeleton, bone, turned)
 		var now := seen.basis.get_rotation_quaternion()
 		upright = upright and seen.basis.y.y > 0.0 and seen.basis.is_conformal()
 		if degrees > 0:
 			furthest = maxf(furthest, rad_to_deg(was.angle_to(now)))
 		was = now
 	check.call(upright and furthest < 5.0, "a face tipping past straight down keeps its view up and steady (%.1f deg)" % furthest)
+
+
+static func _shelf(check: Callable, look: Callable, skeleton: Skeleton3D, world: Node3D) -> void:
 	var shelf := StaticBody3D.new()
 	var plank := CollisionShape3D.new()
 	var slab := BoxShape3D.new()
@@ -93,12 +106,15 @@ static func run(check: Callable, host: Node) -> void:
 	shelf.add_child(plank)
 	shelf.position = Vector3(0.0, 0.45, 0.0)
 	world.add_child(shelf)
-	await host.get_tree().physics_frame
-	await host.get_tree().physics_frame
+	await world.get_tree().physics_frame
+	await world.get_tree().physics_frame
 	var under := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.2, 0.0))
-	var below: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, under, under, 1.0, space, query)
+	var below: Transform3D = look.call(skeleton, -1, under)
 	check.call(below.origin.y < 0.42, "an eye under a shelf stays under it (%.2f m)" % below.origin.y)
 	shelf.free()
+
+
+static func _trunk(check: Callable, look: Callable, skeleton: Skeleton3D, world: Node3D, eyes: RefCounted) -> void:
 	var trunk := Skeleton3D.new()
 	trunk.add_bone("Hips")
 	trunk.add_bone("Neck")
@@ -108,20 +124,19 @@ static func run(check: Callable, host: Node) -> void:
 	world.add_child(trunk)
 	eyes.call(&"keep_out", trunk)
 	var inside := Transform3D(Basis.IDENTITY, Vector3(0.1, 1.8, 0.0))
-	var pushed: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, inside, inside, 1.0, space, query)
+	var pushed: Transform3D = look.call(skeleton, -1, inside)
 	check.call(pushed.origin.is_equal_approx(Vector3(0.3, 1.8, 0.0)),
 		"an eye inside its own trunk is put beside it (%s)" % pushed.origin)
 	var collar := Transform3D(Basis.IDENTITY, Vector3(0.1, 2.25, 0.0))
-	var over: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, collar, collar, 1.0, space, query)
+	var over: Transform3D = look.call(skeleton, -1, collar)
 	check.call(over.origin.is_equal_approx(Vector3(0.3, 2.25, 0.0)),
 		"and one just over the open neck is put beside it (%s)" % over.origin)
 	var clear_of := Transform3D(Basis.IDENTITY, Vector3(0.5, 1.8, 0.0))
-	var left: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, clear_of, clear_of, 1.0, space, query)
+	var left: Transform3D = look.call(skeleton, -1, clear_of)
 	check.call(left.origin.is_equal_approx(clear_of.origin), "and one clear of it stays (%s)" % left.origin)
 	trunk.free()
-	var after: Transform3D = eyes.call(&"eye", skeleton, -1, Transform3D.IDENTITY, inside, inside, 1.0, space, query)
+	var after: Transform3D = look.call(skeleton, -1, inside)
 	check.call(after.origin.is_equal_approx(inside.origin), "a body that is gone holds nothing out")
-	world.queue_free()
 
 
 static func _random(rng: RandomNumberGenerator) -> Transform3D:
