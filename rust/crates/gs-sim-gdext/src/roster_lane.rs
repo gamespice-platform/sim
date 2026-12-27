@@ -90,6 +90,11 @@ impl GSSimRosterTick {
             self.refuse();
             return 0;
         };
+        if !self.push_dirty(&mut s, &native) {
+            self.asked.set(Why::Unsynced);
+            self.refuse();
+            return 0;
+        }
         self.write_start(&mut c, &mut s, flags, opened);
         let mut bits = TOOK | if opened { OPENED } else { 0 };
         let mut extra = [0.0; EXTRA];
