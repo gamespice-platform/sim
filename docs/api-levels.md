@@ -182,3 +182,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 178 | `GSSimNavBuild.adjacency` and `label`, `GSSimNavSearch.pieces`: a navigation graph's adjacency, strongly connected pieces with their reach table, and two-way pieces in one call each. Additive. |
 | 179 | `GSSimKnifeTrail.fly` (a thrown knife's whole frame: camera, ribbon, glint, model) and `GSSimHurtSway` (the held gun's sway after a hit). Additive. |
 | 180 | `GSSimNameTags` (`name_tags`): every remote body's name and health tag, read, judged, faded and placed in one call a frame. Additive. |
+| 181 | `GSSimRosterReads.map_bodies`: the map world's bodies with their sides, from the roster in one call a tick; it keeps each player's Dictionary. Additive. |
