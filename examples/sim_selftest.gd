@@ -1,7 +1,7 @@
 extends Node
 
-## gs-sim's suite (`godot --headless --path . res://examples/sim_selftest.tscn`): each native module against the script it replaces, same inputs, same answers.
-## With no library installed it checks that the script fallback runs and says the native half was skipped; CI's native-suites job installs it and sets , so a missing library fails.
+## gs-sim's suite (`godot --headless --path . res://examples/sim_selftest.tscn`): each native module on known inputs.
+## With no library installed the native half is skipped and says so; CI's native-suites job installs it, so a missing library fails.
 
 const CHANNEL := "gs.sim.selftest"
 
@@ -25,7 +25,6 @@ const PoseChecks := preload("res://examples/pose_checks.gd")
 
 ## GSSimTimer: how many times each length is slept. The lateness check reads the fastest wake.
 const TIMER_SAMPLES := 7
-
 
 
 var _passed := 0
