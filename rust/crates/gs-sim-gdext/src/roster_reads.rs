@@ -5,6 +5,8 @@
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
+
+use crate::hulls::GSSimHullWorld;
 use std::collections::HashMap;
 
 /// Values of a hull slot (`GSSimHullWorld.begin`) and its flags: there, alive, its body gathers from the world.
@@ -141,6 +143,10 @@ impl GSSimRosterReads {
         crate::calls::hit("GSSimRosterReads.hulls");
         let known = lags.is_valid();
         let mut out = vec![0.0; roster.len() * HULL];
+        let mut tall = world.try_to::<Gd<GSSimHullWorld>>().ok();
+        if let Some(tall) = &mut tall {
+            tall.bind_mut().untrack();
+        }
         let slots = out.as_chunks_mut::<HULL>().0;
         for (i, (player, slot)) in roster.iter_shared().zip(slots).enumerate() {
             let Some(mut player) = object(player) else {
@@ -168,6 +174,9 @@ impl GSSimRosterReads {
             }
             if file(k, &mut player, &world, i as i64, native, plain) && native {
                 flags |= NATIVE;
+            }
+            if let Some(tall) = &mut tall {
+                track(k, &player, &mut tall.bind_mut(), i);
             }
             let height = crouched(k, &player).unwrap_or(height);
             *slot = [
@@ -455,6 +464,25 @@ fn crouched(k: &Names, player: &Gd<Object>) -> Option<f64> {
     let stand: f64 = field(&tunables, &k.stand_height)?;
     let low: f64 = field(&tunables, &k.crouch_height)?;
     Some(stand + (low - stand) * part)
+}
+
+/// Hands `world` what it needs to resize slot `slot` as its player crouches and stands.
+fn track(k: &Names, player: &Gd<Object>, world: &mut GSSimHullWorld, slot: usize) {
+    let Some(controller) = child(player, &k.controller) else {
+        return;
+    };
+    let (Some(state), Some(tunables)) = (
+        child(&controller, &k.state),
+        child(&controller, &k.tunables),
+    ) else {
+        return;
+    };
+    if let (Some(stand), Some(low)) = (
+        field(&tunables, &k.stand_height),
+        field(&tunables, &k.crouch_height),
+    ) {
+        world.track(slot, state, k.crouch_fraction.clone(), stand, low);
+    }
 }
 
 fn place(k: &Names, player: &Gd<Object>) -> Option<Vector3> {

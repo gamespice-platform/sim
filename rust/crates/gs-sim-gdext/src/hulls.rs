@@ -25,6 +25,14 @@ const ALIVE: i64 = 2;
 /// The slot may gather natively (no lag compensation for this mover).
 const NATIVE: i64 = 4;
 
+/// A slot's controller state and its standing and crouched hull heights, so its own turn resizes it.
+struct Tracked {
+    state: Gd<Object>,
+    fraction: StringName,
+    stand: f64,
+    low: f64,
+}
+
 /// Where the players stand during one players' loop, and this loop's pair answers.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -51,9 +59,61 @@ pub struct GSSimHullWorld {
     /// Per slot the hull grid cell it is filed in ([`hull_grid::UNFILED`]: not present).
     filed: Vec<i64>,
     near_buf: Vec<i64>,
+    /// Per slot what [`Self::resize`] reads; an empty one keeps the height `begin` was given.
+    tracked: Vec<Option<Tracked>>,
 }
 
 impl GSSimHullWorld {
+    /// Drops what the last loop tracked.
+    pub(crate) fn untrack(&mut self) {
+        self.tracked.clear();
+    }
+
+    /// Slot `slot`'s hull follows `state.fraction` between `stand` and `low` from its turn on.
+    pub(crate) fn track(
+        &mut self,
+        slot: usize,
+        state: Gd<Object>,
+        fraction: StringName,
+        stand: f64,
+        low: f64,
+    ) {
+        if self.tracked.len() <= slot {
+            self.tracked.resize_with(slot + 1, || None);
+        }
+        self.tracked[slot] = Some(Tracked {
+            state,
+            fraction,
+            stand,
+            low,
+        });
+    }
+
+    /// Slot `slot`'s hull as tall as its player is crouched now, as the script gather reads it.
+    fn resize(&mut self, slot: i64) {
+        let Ok(s) = usize::try_from(slot) else {
+            return;
+        };
+        let (Some(Some(t)), Some(height)) = (self.tracked.get(s), self.height.get_mut(s)) else {
+            return;
+        };
+        let Ok(part) = t.state.get(&t.fraction).try_to::<f64>() else {
+            return;
+        };
+        *height = if part > 0.0 {
+            t.stand + (t.low - t.stand) * part
+        } else {
+            t.stand
+        };
+    }
+
+    fn place(&mut self, slot: i64, at: V3) {
+        if let Some(s) = usize::try_from(slot).ok().filter(|s| *s < self.feet.len()) {
+            self.feet[s] = at;
+            self.stood[s] = at;
+        }
+    }
+
     /// Where slot `slot` stands now (the begin feet, or its last [`Self::moved`]), widened from f32.
     pub(crate) fn feet_at(&self, slot: usize) -> Option<[f64; 3]> {
         self.feet
@@ -130,11 +190,8 @@ impl GSSimHullWorld {
     #[func]
     fn moved(&mut self, slot: i64, x: f64, y: f64, z: f64) {
         crate::calls::hit("GSSimHullWorld.moved");
-        let at = V3::new(x as f32, y as f32, z as f32);
-        if let Some(s) = usize::try_from(slot).ok().filter(|s| *s < self.feet.len()) {
-            self.feet[s] = at;
-            self.stood[s] = at;
-        }
+        self.place(slot, V3::new(x as f32, y as f32, z as f32));
+        self.resize(slot);
     }
 
     /// Slot `slot` died (or came back) during the loop.
@@ -168,8 +225,9 @@ impl GSSimHullWorld {
         crate::calls::hit("GSSimHullWorld.turn");
         self.refile(slot, x, z);
         if move_feet {
-            self.moved(slot, x, y, z);
+            self.place(slot, V3::new(x as f32, y as f32, z as f32));
         }
+        self.resize(slot);
         if dead {
             self.set_alive(slot, false);
         }
