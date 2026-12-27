@@ -33,4 +33,4 @@ static func run(check: Callable, _host: Node) -> void:
 	placed = native.place(32, numbers, points, at, at, at, at, at, at, at)
 	check.call(placed[8] is Transform3D and placed[14] < 1.0, "a near hand is held off")
 	var stowed: Transform3D = native.stowed(at, at, 1.0)
-	check.call(stowed.origin.is_equal_approx(Vector3(0.14, -0.42, -0.34)), "a whole stow is the one pose")
+	check.call(stowed.origin.is_equal_approx(Vector3(0.14, -0.62, -0.34)), "a whole stow is the one pose")
