@@ -287,7 +287,14 @@ impl GSSimWorldReload {
 
     /// A drum, cylinder or break-open barrels turning about the line along [param axis] (unit) through [param pivot].
     #[func]
-    fn set_drum(&mut self, slot: i64, drum: Gd<Node3D>, rest: Transform3D, pivot: Vector3, axis: Vector3) {
+    fn set_drum(
+        &mut self,
+        slot: i64,
+        drum: Gd<Node3D>,
+        rest: Transform3D,
+        pivot: Vector3,
+        axis: Vector3,
+    ) {
         crate::calls::hit("GSSimWorldReload.set_drum");
         if let Some(s) = self.slot(slot) {
             s.drum = Some(Drum {
