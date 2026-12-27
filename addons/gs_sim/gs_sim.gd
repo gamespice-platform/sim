@@ -25,6 +25,7 @@ const MODULES := {
 	&"radar": &"GSSimRadar",
 	&"weather": &"GSSimSnowBake",
 	&"mark_crowd": &"GSSimMarkCrowd",
+	&"shot_crowd": &"GSSimShotCrowd",
 	&"crowd": &"GSSimCrowdGrid",
 	&"crowd_step": &"GSSimCrowdStep",
 	&"stomp": &"GSSimStompPairs",

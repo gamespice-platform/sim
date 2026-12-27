@@ -356,6 +356,8 @@ mod prey;
 mod radar;
 #[cfg(feature = "audio")]
 mod room_rays;
+#[cfg(feature = "present")]
+mod shot_crowd;
 #[cfg(feature = "weather")]
 mod snow_live;
 #[cfg(feature = "present")]

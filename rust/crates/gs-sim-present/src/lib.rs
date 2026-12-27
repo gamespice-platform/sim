@@ -24,6 +24,7 @@ pub mod render;
 pub mod ribbon;
 pub mod rows;
 pub mod shells;
+pub mod shot;
 pub mod shoves;
 pub mod sight_mesh;
 pub mod stat_graph;

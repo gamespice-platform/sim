@@ -91,7 +91,7 @@ pub enum Draw {
 }
 
 /// The script's `_distance_scale`: 1 with no camera.
-fn distance_scale(eye: Option<Vec3>, at: Vec3) -> f64 {
+pub fn distance_scale(eye: Option<Vec3>, at: Vec3) -> f64 {
     eye.map_or(1.0, |e| {
         clampf(f64::from(e.distance_to(at)) / 6.0, 1.0, 4.0)
     })

@@ -155,3 +155,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 151 | GSSimBarrelSmoke (the heat of every gun barrel drawn and the smoke off them) and `GSSimCarryState.set_kick` (how the gun in hand kicks the figure). Additive. |
 | 152 | GSSimMotorBatch.stand_hulls and the row bit 128: a crouched walker's stand-up test sees hulls resting on their own. Additive. |
 | 153 | GSSimMotorBatch.hull_above: the stand-up test against a list of hulls, for a tick run outside the batch. Additive. |
+| 154 | GSSimShotCrowd (every watched shooter's flash, streak, impact and mark: one call a shot, one a frame). Additive. |
