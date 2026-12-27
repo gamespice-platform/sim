@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## GSSimFigureMind and GSSimFigureBatch.mind read a typed motion Dictionary (a game's
-## `Dictionary[String, Variant]`) as they read an untyped one: `step` used to abort the process on
-## it and the batch used to take it for an empty one.
+## `Dictionary[String, Variant]`) as they read an untyped one: `step` must not abort the process on
+## it and the batch must not take it for an empty one.
 
 ## `flags`' bit for a downed body, the only one whose clips are read.
 const DOWNED := 1

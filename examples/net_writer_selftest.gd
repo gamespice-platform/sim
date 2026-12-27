@@ -1,10 +1,8 @@
 extends Node
 
-## The net_bits module's suite: GameSpice Net's [GSNetWriter] with its native pack ([code]GSSimNetBits[/code]) and with
-## the script loop, over seeded mixes of every write (bits 1..64, varints, floats, angles, directions, quaternions, bytes,
-## aligned bytes, bit runs, shifted runs, align, reads mid-way), then a microbench of an input-batch-sized write.
-## Every byte and every length must be equal. With no library it checks the fallback and says the native half was skipped;
-## with [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) a missing library fails instead.
+## GameSpice Net's [GSNetWriter] with its native pack ([code]GSSimNetBits[/code]) and with the script loop: seeded mixes of
+## every write, then a microbench; every byte and length must be equal. With no library it checks the fallback and says
+## the native half was skipped; with [code]GS_SIM_REQUIRE_NATIVE=1[/code] (CI) a missing library fails instead.
 
 const SEEDS := 400
 const BENCH_ROUNDS := 4000

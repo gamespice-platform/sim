@@ -1,0 +1,152 @@
+# API levels
+
+What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The bumping rule is on GameSpice Core's `GSAddonApi`.
+
+| Level | Added |
+|---|---|
+| 1 | everything up to v0.2.53. |
+| 2 | the native modules added since v0.2.53, and a threaded web module (gs_sim.threads.wasm) that runs calls from worker threads. |
+| 3 | GSSimNetHistory. |
+| 4 | GSSimHullView. |
+| 5 | GSSimDemoTake. |
+| 6 | GSSimSpawnSpread. |
+| 7 | GSSimWorld.set_flat_walls and shots_until, GSSimRosterWalk, GSSimRosterGuns, GSSimRosterTurn. |
+| 8 | GSSimNetPullRoster, GSSimRosterBots. |
+| 9 | GSSimDoorState, GSSimCatching, GSSimBotWalk. |
+| 10 | GSSimCoursePose, GSSimCourseBots. |
+| 11 | GSSimCourseDeck, GSSimCourseWalk. |
+| 12 | GSSimRosterSetup, GSSimRosterReads. |
+| 13 | GSSimUnlagShown. |
+| 14 | GSSimStandInLegs, GSSimStandIns, GSSimPropBoxes. |
+| 15 | GSSimCrowdStep.knot, victim and around. |
+| 16 | GSSimBusRoads, GSSimBusStreets, GSSimBusLookout. |
+| 17 | GSSimCopter. |
+| 18 | GSSimHullVolumes.add_effect, GSSimHullRider, GSSimRideBook, GSSimGuideLine, GSSimZoneIndex. |
+| 19 | GSSimHungerLevel; GSSimHunger.mergers, wedged, touching and hunter_contacts. |
+| 20 | GSSimPlaylot.near_bodies, near_nodes, drive, look_at and hold_rope. |
+| 21 | GSSimBotRows; GSSimBotMind.row_load, row_settle, row_road and row_intent. |
+| 22 | GSSimWorld.step_roster_lamps. |
+| 23 | GSSimWornPose. |
+| 24 | GSSimNavRoute; GSSimBotMind reads "later" in a route answer. |
+| 25 | GSSimNetPullRoster.code_fittings. |
+| 26 | GSSimWorld.set_guest, remove_guest, pose_guests and stale_targets. |
+| 27 | GSSimSpawnSight; GSSimRosterReads.living. |
+| 28 | GSSimRosterReads.bodies. |
+| 29 | GSSimKillViewBatch.watch, settle, take and took. |
+| 30 | GSSimFigureSteps.bind_mind and minds. |
+| 31 | GSSimCourseDeck.drive and pose. |
+| 32 | GSSimHazards.hop and wait. |
+| 33 | GSSimRagdollPose.note_between, forget_between, pose_between and between_at. |
+| 34 | GSSimZombieBody. |
+| 35 | GSSimRemoteRender.crowd_arm, crowd_drop, crowd_tag, crowd_step, crowd_work and crowd_armed. |
+| 36 | GSSimWorldAwake.set_reload_dip. |
+| 37 | GSSimSpawnWatch. |
+| 38 | GSSimPosedBox.body_slide, pulled_cut, cut_depth. GSSimFigureSteps.limits_body, lower_told. |
+| 39 | GSSimRosterTurn.run. |
+| 40 | GSSimFrameTree, GSSimRoundView, GSSimKnifeView. |
+| 41 | GSSimRemoteRender.keep_tag; GSSimPresentLod.set_always_shown. |
+| 42 | GSSimBotSeats, GSSimBotSeat, GSSimBotMind.row_told. |
+| 43 | GSSimFigureSteps.hold_rig, GSSimFigureSteps.rigs. |
+| 44 | GSSimRemoteRender.crowd_clip_arm, crowd_clip_drop, crowd_clips. |
+| 45 | GSSimShotTrace. |
+| 46 | GSSimFlagView, GSSimTagJudge, GSSimKillLens. |
+| 47 | GSSimNetCore.submit_ledger, finish_ledger, export_ledger. |
+| 48 | GSSimNetPullRoster.own_copies. |
+| 49 | GSSimBotSeats.jobs_due, .row_jobs and GSSimBotMind.row_job. |
+| 50 | GSSimGunWall, GSSimRoomRays. |
+| 51 | GSSimDropClock.nearest, GSSimDropClock.count, GSSimDropRays.bounds. |
+| 52 | GSSimToySwings, GSSimToyPush.tend, rests, set_rests, rested_at. |
+| 53 | GSSimAirPose; GSSimFigureMind.API 2 (flags bits 17 and 18, the clips of a body off the floor). |
+| 54 | GSSimBotSeats.floor_due. |
+| 55 | GSSimWeaponPose. |
+| 56 | GSSimReloadSequence. |
+| 57 | GSSimViewHands. |
+| 58 | GSSimViewArms.reach_pass, reach_release. |
+| 59 | GSSimNpcAiRing. |
+| 60 | GSSimBotMind.row_marks, set_walkable. |
+| 61 | GSSimZombieLegs. |
+| 62 | GSSimCreaturePose, GSSimBugPose. |
+| 63 | GSSimZombieBody.walk. |
+| 64 | GSSimHungerLevel.draw_scatter. |
+| 65 | GSSimWorld.begin_objectives, GSSimObjectives.keys_at. |
+| 66 | GSSimViewArms.aim_hands, seat_hands, sway; GSSimGunSpring, GSSimWeaponCycle, GSSimViewReload. |
+| 67 | GSSimBodyTurns, GSSimFalls.under, GSSimRosterTick.refusals; GSSimWorld.set_wall_rules, set_wall_hands and a weapon row's wall_row. |
+| 68 | GSSimRosterBots.guns, .gather. |
+| 69 | GSSimAhead, GSSimSurfCache.set_moves. |
+| 70 | GSSimRosterBots.set_surf. |
+| 71 | GSSimRagdollPose.cones, brake_cones, reaches, hold_reach. |
+| 72 | GSSimPackPose. |
+| 73 | GSSimWorld.set_flags, step_flags; GSSimFlagFlight. |
+| 74 | GSSimKillcamRows; GSSimRosterTick starts held modifiers. |
+| 75 | GSSimBotSpacing. |
+| 76 | GSSimKillcamPoses. |
+| 77 | GSSimVolumes.add_masked and near_bits, GSSimCrowdGrid.fill_nodes. |
+| 78 | GSSimRagdollPose.links, keep_joined, drives, drive, cap_spins, tip_plank. |
+| 79 | GSSimRosterTurn.refusals, take_headed; GSSimMotorBatch.reused_rows. |
+| 80 | GSSimVehicleCraft (probe, water, tracked, bike, boat, jet, mounts). |
+| 81 | GSSimRosterBots.press. |
+| 82 | GSSimFpsBody.move_slide_world. |
+| 83 | GSSimRagdollPose.hold_reach_turn, plan_copies and copies_between. |
+| 84 | GSSimBotSpacing.drive_made. |
+| 85 | GSSimVehicleCraft.step; the craft kernels hold on slopes, a boat's input carries its last vertical speed. |
+| 86 | GSSimRosterTurn.places. |
+| 87 | GSSimVehicleCraft.tick and mounts_step. |
+| 88 | GSSimFigureMind.API 3 (the air state is held over the touch between two hops). |
+| 89 | GSSimBotMind.set_places, pick_told and row_waypoint. |
+| 91 | GSSimRagdollPose.seed_between (90 was never landed). |
+| 92 | GSSimVehicleAnim (vehicle model posing: setup, fire, step). |
+| 93 | GSSimRosterTurn.rests and take_rest. |
+| 94 | GSSimViewArms.sleeve_glove, sleeve_plane and hold_cuts. |
+| 95 | GSSimBotContacts.turns_rows; its setup_views writes a turned view into the table's floats. |
+| 96 | GSSimKillcamFires. |
+| 97 | GSSimMarkCrowd. |
+| 98 | GSSimRosterTick.walk_row. |
+| 99 | GSSimRosterTick runs sprint stamina. |
+| 100 | GSSimRosterTick runs a motor whose tunables are not its controller's. |
+| 101 | GSSimBotContacts.gather_stock and GSSimBotSpacing.stock_state (stock scripts read without a call). |
+| 102 | GSSimCell.set_checks_as_upstream and checks_as_upstream. |
+| 103 | GSSimVehicleRunOver.step and GSSimVehicleWalker (next, forget, clear). |
+| 104 | GSSimDeathEyes. |
+| 105 | GSSimRosterTurn.modes (climbing and swimming at the map's volumes). |
+| 106 | GSSimRosterGuns.throwers and throwers_of (who holds a throwable). |
+| 107 | GSSimSpawnPick.clear_of and nearest_to (spawn sites against friends and earlier picks). |
+| 108 | GSSimStatGraph (the bars of a connection overlay, one batch a graph). |
+| 109 | GSSimCrowdLook (who lost health since the last look, and the figures a camera may fade). |
+| 110 | GSSimFigureTicks.follow and due_between (a far figure that moved has no frame between its clip steps). |
+| 111 | GSSimWorldSettled and GSSimWorldAwake.set_wall_probe: a held gun's wall probe without the script. Additive. |
+| 112 | GSSimParachute (opening, the hand rule in the roster turns, the canopies). Additive. |
+| 113 | GSSimKillcamRows records bodies drawn by their controller's own clock, and refusals says why it leaves one; GSSimHullWorld.sides answers the pairs by side, with no pair callable. Additive. |
+| 115 | the helicopter: GSSimVehicleStepper kind 4 (heli) and GSSimVehicleAnim.has_rotor (the rotor source), GSSimVehicleShots.through (walls casts pass). Additive. |
+| 116 | vehicle mount rows to the wire, the still command, seat poses, the HUD numbers, GSSimVehicleSound and GSSimVehicleEye. Additive. |
+| 117 | GSSimVehiclePilot (begin, looks, found, fly): bot pilots that look where they fly; GSSimFigurePose.brace: both hands on a mounted gun. Additive. |
+| 118 | GSSimVehicleDriver.step (the bot ground driver) and GSSimVehicleCrew.look (crew aim and mount arcs). Additive. |
+| 119 | GSSimFigureSteps.frame_arm, frame_drop and frames (a settled figure's whole step in one call). Additive. |
+| 120 | GSSimRadar.frame and map_mesh (a HUD radar's dots and footprint mesh). Additive. |
+| 121 | GSSimAudioSteps marks a landing (tun[6] > 0 reports -2.0) and has steps_marks_landings. Additive. |
+| 122 | GSSimCarryState.wall (a gun drawn back from a wall) and GSSimFigureSteps.frame_over (a flinch over a whole step). Additive. |
+| 123 | GSSimRagdollPose.after_step (a falling body's passes after its step in one call) and GSSimRagdollFade (a ragdoll's or a broken body's fade). Additive. |
+| 124 | GSSimSpectate (which spectators a tick has work for), GSSimShotProof (whether the kept shot rows still name every hitbox set), GSSimHullRows (the hulls a lag-compensated mover stops at), GSSimNetUnsent (players the server stopped sending). Additive. |
+| 125 | GSSimWeaponShow.quiet and forget (whether a weapon rig has anything new to tell its models). Additive. |
+| 126 | GSSimViewLights.sweep (which of the world's lights a view model's layer takes, now and as they are added). Additive. |
+| 127 | GSSimTreeWatch (a script called for the nodes it asked for, not for every node a tree gains), GSSimTagDeclutter.sweep (a crowd's name tags kept off each other), GSSimVolumes.mark and mark_one (the players clear of every volume). Additive. |
+| 128 | GSSimFxSweep (the ages of a game's blood splatters and effects, and which weather volumes a viewer is near). Additive. |
+| 129 | GSSimInputWire (a command written, rounded through the wire and copied by its layout). Additive. |
+| 130 | GSSimNetClock (a client's net clock). Additive. |
+| 131 | GSSimBulletFlight API 2: `wind` (the air drag works against) and `rewound` (where lag compensation may put a body, so a bullet with lag flies here too); GSSimUnlagRing.swept fills it; GSSimTracers.add_sized (a bullet's own width and length). Additive: begin, aim, fly and add take what they took. |
+| 132 | GSSimSnowBake and GSSimWindLoop (GameSpice Weather's snow and wind bakes). Additive. |
+| 133 | GSSimSurfPilot (a surf bot's whole pilot tick: forecast, veto and what they simulate), GSSimSpawnSight.draw_clear (a whole scatter pick over the sight rays), GSSimRosterGuns.behind (whose motor row a shot cannot go by), GSSimWorld.write_back (what a turn moved, into the script arsenals), GSSimBodyTurns.hold and still (whether any target moved since it was looked at), GSSimRosterReads.bodies_sided (map bodies with their sides); GSSimRosterReads.hulls gives a crouched player's height. Additive. |
+| 134 | GSSimCourseTick (what a course does to its players after their move, their figures and resting weapons). Additive. |
+| 135 | GSSimRosterLanes (a game's whole player loop over GSSimRosterTick.walk_row). Additive. |
+| 136 | GSSimHordeBodies (Zombie Zone's whole body loop). Additive. |
+| 137 | GSSimRoofMask (the roof height map that stops a weather's precipitation, baked natively). Additive. |
+| 138 | GSSimWeather, GSSimSnowCover, GSSimWindSound, GSSimFxWeather (a weather's frame, its snow cover's build and its wind's playback, one call each). Additive. |
+| 139 | GSSimCourseTick.rest_hands (the resting weapons' whole tick, written back), in place of 134's `hands`, which no tag had. |
+| 140 | GSSimStompPairs (who a fall can have landed on), GSSimBotWalk.hop_and_duck and GSSimSightRay.clear_count. Additive. |
+| 141 | GSSimBotThreat.pick (a bot's ranking and its sight rays in one call) and GSSimSpawnWatch.living (a spawner's living ids). Additive. |
+| 142 | GSSimSever (which part of a body a killing hit takes off, once a death). Additive. |
+| 143 | GSSimWipeoutAfter (what a Wipeout course does to every player after their move, one call). Additive. |
+| 144 | GSSimDeathrunWalk (a stand-in activator's arrival time at every trap's button, its sight and floor rays with them). Additive. |
+| 145 | GSSimHullRows API 2: `lagged` (a server's lag-compensated hulls in one call) and `viewed` (a client's), both at the crouch height the mover's view had. Additive. |
+| 146 | GSSimPlaylot.pull_props (the server's prop pull) and set_liquids, splashes (a client's splash check). Additive. |
+| 147 | GSSimMatchWeather (a match's weather: roll, wire snapshot, wind on the bullets and the client's view). Additive. |
+| 148 | GSSimHungerBot (every Hungario bot's command for a tick in one call). Additive. |

@@ -44,7 +44,10 @@ static func _volley(heads: int, arms: int) -> Volley:
 
 static func run(check: Callable) -> void:
 	if not ClassDB.class_exists(&"GSSimSever"):
-		check.call(false, "the library has GSSimSever")
+		if OS.get_environment("GS_SIM_REQUIRE_NATIVE") == "1":
+			check.call(false, "the library has GSSimSever")
+		else:
+			print("  skip  no GSSimSever in this library")
 		return
 	var sever: Object = ClassDB.instantiate(&"GSSimSever")
 	var none := PackedFloat64Array()

@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Every other native method that takes a Dictionary reads a typed one (a game's `Dictionary[String, Variant]`) as it
-## reads an untyped one, and writes back into it: a typed one used to abort the process.
+## reads an untyped one, and writes back into it: a typed one must not abort the process.
 
 
 static func run(check: Callable) -> void:
