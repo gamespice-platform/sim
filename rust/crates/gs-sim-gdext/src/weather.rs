@@ -28,7 +28,7 @@ impl GSSimSnowBake {
     /// Starts a bake over nx by nz cells from a corner; see `GSSnowBake.begin`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         min_x: f64,
         min_z: f64,
@@ -54,7 +54,7 @@ impl GSSimSnowBake {
 
     /// Queues one surface's triangles, by index or in threes when there is none.
     #[func]
-    fn push(
+    pub(crate) fn push(
         &mut self,
         vertices: PackedVector3Array,
         indices: PackedInt32Array,
@@ -76,14 +76,14 @@ impl GSSimSnowBake {
 
     /// Nothing more will be pushed.
     #[func]
-    fn finish(&mut self) {
+    pub(crate) fn finish(&mut self) {
         crate::calls::hit("GSSimSnowBake.finish");
         self.finished = true;
     }
 
     /// Does about [param budget] cells of work; true when nothing is left to do.
     #[func]
-    fn step(&mut self, budget: i64) -> bool {
+    pub(crate) fn step(&mut self, budget: i64) -> bool {
         crate::calls::hit("GSSimSnowBake.step");
         let mut left = budget;
         while let Some(surface) = self.waiting.front() {
@@ -112,27 +112,27 @@ impl GSSimSnowBake {
 
     /// The highest solid thing of every cell, row by row along z.
     #[func]
-    fn heights(&self) -> PackedFloat32Array {
+    pub(crate) fn heights(&self) -> PackedFloat32Array {
         crate::calls::hit("GSSimSnowBake.heights");
         PackedFloat32Array::from(self.bake.heights())
     }
 
     #[func]
-    fn chunk_count(&self) -> i64 {
+    pub(crate) fn chunk_count(&self) -> i64 {
         crate::calls::hit("GSSimSnowBake.chunk_count");
         self.bake.chunks().len() as i64
     }
 
     /// A chunk's triangles, three corners each.
     #[func]
-    fn chunk_vertices(&self, index: i64) -> PackedVector3Array {
+    pub(crate) fn chunk_vertices(&self, index: i64) -> PackedVector3Array {
         crate::calls::hit("GSSimSnowBake.chunk_vertices");
         self.chunk(index)
             .map_or_else(PackedVector3Array::new, |c| points(&c.vertices))
     }
 
     #[func]
-    fn chunk_normals(&self, index: i64) -> PackedVector3Array {
+    pub(crate) fn chunk_normals(&self, index: i64) -> PackedVector3Array {
         crate::calls::hit("GSSimSnowBake.chunk_normals");
         self.chunk(index)
             .map_or_else(PackedVector3Array::new, |c| points(&c.normals))
@@ -165,7 +165,7 @@ impl GSSimWindLoop {
 
     /// Starts a loop of [param count] samples, the last [param fade] of its noise folded into the head.
     #[func]
-    fn begin(&mut self, rate: f64, count: i64, fade: i64, noise_seed: i64) {
+    pub(crate) fn begin(&mut self, rate: f64, count: i64, fade: i64, noise_seed: i64) {
         crate::calls::hit("GSSimWindLoop.begin");
         self.wind = WindLoop::new(
             rate,
@@ -177,13 +177,13 @@ impl GSSimWindLoop {
 
     /// Makes up to [param samples] more; true when the loop is done.
     #[func]
-    fn step(&mut self, samples: i64) -> bool {
+    pub(crate) fn step(&mut self, samples: i64) -> bool {
         crate::calls::hit("GSSimWindLoop.step");
         self.wind.step(samples.max(0) as usize)
     }
 
     #[func]
-    fn pcm(&self) -> PackedByteArray {
+    pub(crate) fn pcm(&self) -> PackedByteArray {
         crate::calls::hit("GSSimWindLoop.pcm");
         PackedByteArray::from(self.wind.pcm())
     }

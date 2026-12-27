@@ -154,5 +154,7 @@ extends RefCounted
 # 135: GSSimRosterLanes (a game's whole player loop over GSSimRosterTick.walk_row). Additive.
 # 136: GSSimHordeBodies (Zombie Zone's whole body loop). Additive.
 # 137: GSSimRoofMask (the roof height map that stops a weather's precipitation, baked natively). Additive.
-const LEVEL := 137
+# 138: GSSimWeather, GSSimSnowCover, GSSimWindSound, GSSimFxWeather (a weather's frame, its snow cover's build and its
+#      wind's playback, one call each). Additive.
+const LEVEL := 138
 const OLDEST := 1

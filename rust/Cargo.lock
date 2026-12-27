@@ -558,6 +558,9 @@ dependencies = [
 [[package]]
 name = "gs-sim-weather"
 version = "0.1.0"
+dependencies = [
+ "gs-sim-brain",
+]
 
 [[package]]
 name = "gs-sim-witches"

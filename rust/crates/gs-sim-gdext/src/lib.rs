@@ -165,6 +165,7 @@ mod flat_trace;
 #[cfg(feature = "weapon")]
 mod flights;
 mod fx_sweep;
+mod fx_weather;
 #[cfg(feature = "rank")]
 mod goals;
 #[cfg(feature = "grid2d")]
@@ -267,6 +268,7 @@ mod motor_places;
 mod motor_row_body;
 #[cfg(feature = "motor")]
 mod motor_state;
+mod names;
 #[cfg(feature = "navbuild")]
 mod navbuild;
 #[cfg(feature = "navjoin")]
@@ -346,6 +348,8 @@ mod prey;
 mod radar;
 #[cfg(feature = "audio")]
 mod room_rays;
+#[cfg(feature = "weather")]
+mod snow_live;
 #[cfg(feature = "present")]
 mod stat_graph;
 mod tag_declutter;
@@ -353,6 +357,8 @@ mod tag_declutter;
 mod tag_judge;
 #[cfg(feature = "weather")]
 mod weather;
+#[cfg(feature = "weather")]
+mod weather_live;
 #[cfg(feature = "weather")]
 mod weather_roof;
 // The same rules over the script's own objective objects.

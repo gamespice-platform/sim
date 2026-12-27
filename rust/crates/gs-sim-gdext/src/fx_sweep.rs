@@ -127,7 +127,7 @@ impl GSSimFxSweep {
 
     /// Whether `point` is inside any of `volumes`.
     #[func]
-    fn inside(&self, volumes: Array<Aabb>, point: Vector3) -> bool {
+    pub(crate) fn inside(&self, volumes: Array<Aabb>, point: Vector3) -> bool {
         crate::calls::hit("GSSimFxSweep.inside");
         volumes.iter_shared().any(|v| holds(v, point))
     }
@@ -135,7 +135,7 @@ impl GSSimFxSweep {
     /// Tells a weather's `material` the volumes that reach into `region`, the `cap` nearest to `viewer` when more do.
     /// Returns how many.
     #[func]
-    fn select(
+    pub(crate) fn select(
         &mut self,
         volumes: Array<Aabb>,
         region: Aabb,

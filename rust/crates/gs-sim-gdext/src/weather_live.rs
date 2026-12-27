@@ -1,0 +1,384 @@
+//! `GSSimWeather`: a frame of GameSpice Weather's `GSWeather.advance`: the clock and wind, the precipitation handover,
+//! the lightning and thunder of the frame and the flash. The state stays in the node's own variables; its script is the
+//! specification.
+
+use godot::builtin::VarDictionary;
+use godot::classes::{BaseMaterial3D, Environment, MeshInstance3D};
+use godot::prelude::*;
+use gs_sim_weather::{Storm, Strike, wind_at};
+
+use crate::names::{held, names, read, write};
+
+/// A time step larger than this skips events rather than replaying them (`GSWeather.MAX_STEP`).
+const MAX_STEP: f64 = 5.0;
+
+names!(Keys {
+    doc,
+    config,
+    fade_in,
+    _time,
+    _clock,
+    _wind,
+    _ramp,
+    _fog_dirty,
+    _apply_fog,
+    _fx,
+    _fx_has_gust,
+    _fx_quality,
+    _fx_density,
+    _env,
+    _find_env,
+    _flashing,
+    _flash_base_bg,
+    _flash_base_amb,
+    _flash_level,
+    _bolt,
+    _bolt_slot,
+    _draw_bolt,
+    _last_t,
+    _have_t,
+    _stream,
+    _key,
+    stream,
+    has_fog,
+    has_wind,
+    wind_vector,
+    gust_strength,
+    gust_period,
+    has_thunder,
+    thunder_interval,
+    thunder_chance,
+    thunder_centre,
+    thunder_min_distance,
+    thunder_max_distance,
+    thunder_height,
+    flash_sky,
+    flash_ambient,
+    flash_duration,
+    bolt,
+    speed_of_sound,
+    ambience_thunder,
+    quality,
+    density_scale,
+    allow_flashes,
+    flash_scale,
+    set_gust,
+    advance,
+    lightning,
+    thunder,
+});
+
+/// `is_equal_approx` of two script floats.
+fn close(a: f64, b: f64) -> bool {
+    a == b || (a - b).abs() < (0.00001 * a.abs()).max(0.00001)
+}
+
+fn point(v: Vector3) -> [f32; 3] {
+    [v.x, v.y, v.z]
+}
+
+fn vector(p: [f32; 3]) -> Vector3 {
+    Vector3::new(p[0], p[1], p[2])
+}
+
+/// One frame's view of the node.
+struct Frame {
+    node: Gd<Node3D>,
+    doc: Gd<Object>,
+    config: Option<Gd<Object>>,
+    time: f64,
+    camera: Vector3,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimWeather {
+    k: Keys,
+}
+
+#[godot_api]
+impl GSSimWeather {
+    #[constant]
+    const API: i64 = 1;
+
+    /// `GSWeather.advance` for `node`.
+    #[func]
+    fn advance(&self, node: Gd<Node3D>, delta: f64, camera: Vector3, match_time: f64) {
+        crate::calls::hit("GSSimWeather.advance");
+        let k = &self.k;
+        let mut node = node;
+        let Some(doc) = held::<Object>(&node, &k.doc) else {
+            return;
+        };
+        let time = if match_time >= 0.0 {
+            match_time
+        } else {
+            let clock = read::<f64>(&node, &k._clock) + delta;
+            write(&mut node, &k._clock, clock);
+            clock
+        };
+        write(&mut node, &k._time, time);
+        let wind = if read(&doc, &k.has_wind) {
+            vector(wind_at(
+                self.key(&doc),
+                point(read(&doc, &k.wind_vector)),
+                read(&doc, &k.gust_strength),
+                read(&doc, &k.gust_period),
+                time,
+            ))
+        } else {
+            Vector3::ZERO
+        };
+        write(&mut node, &k._wind, wind);
+        let mut ramp: f64 = read(&node, &k._ramp);
+        if ramp < 1.0 {
+            let fade: f64 = read(&node, &k.fade_in);
+            ramp = if fade > 0.0 {
+                (ramp + delta / fade).min(1.0)
+            } else {
+                1.0
+            };
+            write(&mut node, &k._ramp, ramp);
+            if read(&doc, &k.has_fog) {
+                write(&mut node, &k._fog_dirty, true);
+            }
+        }
+        let mut frame = Frame {
+            config: held(&node, &k.config),
+            node,
+            doc,
+            time,
+            camera,
+        };
+        self.precipitation(&mut frame, ramp, wind, delta);
+        // Writing fog is a one-off on a change, and stays in the script (it goes through GameSpice Lighting).
+        if read(&frame.node, &k._fog_dirty) {
+            frame.node.call(&k._apply_fog, &[]);
+        }
+        let storm = self.storm(&frame.doc);
+        self.events(&mut frame, &storm);
+        // A listener may have cleared the weather.
+        if held::<Object>(&frame.node, &k.doc).is_some_and(|now| now == frame.doc) {
+            self.flash(&mut frame, &storm);
+        }
+    }
+}
+
+impl GSSimWeather {
+    /// The key of the document's random stream, which the script makes on first use.
+    fn key(&self, doc: &Gd<Object>) -> i64 {
+        let stream = held::<Object>(doc, &self.k._stream).or_else(|| {
+            doc.clone()
+                .call(&self.k.stream, &[])
+                .try_to::<Gd<Object>>()
+                .ok()
+        });
+        stream.map_or(0, |s| read(&s, &self.k._key))
+    }
+
+    fn storm(&self, doc: &Gd<Object>) -> Storm {
+        let k = &self.k;
+        if !read::<bool>(doc, &k.has_thunder) {
+            return Storm::default();
+        }
+        Storm {
+            key: self.key(doc),
+            has_thunder: true,
+            interval: read(doc, &k.thunder_interval),
+            chance: read(doc, &k.thunder_chance),
+            centre: point(read(doc, &k.thunder_centre)),
+            min_distance: read(doc, &k.thunder_min_distance),
+            max_distance: read(doc, &k.thunder_max_distance),
+            height: read(doc, &k.thunder_height),
+            flash_duration: read(doc, &k.flash_duration),
+            speed_of_sound: read(doc, &k.speed_of_sound),
+            sounds: read::<Array<StringName>>(doc, &k.ambience_thunder).len() as i64,
+        }
+    }
+
+    /// `GSWeather._sync_fx`: GameSpice FX marks itself dirty on every set, so only changes are written.
+    fn precipitation(&self, frame: &mut Frame, ramp: f64, wind: Vector3, delta: f64) {
+        let k = &self.k;
+        let (Some(mut fx), Some(config)) = (held::<Object>(&frame.node, &k._fx), &frame.config)
+        else {
+            return;
+        };
+        let quality: i64 = read(config, &k.quality);
+        if quality != read::<i64>(&frame.node, &k._fx_quality) {
+            write(&mut frame.node, &k._fx_quality, quality);
+            write(&mut fx, &k.quality, quality);
+        }
+        let density = read::<f64>(config, &k.density_scale) * (ramp * 10.0).ceil() / 10.0;
+        if !close(density, read(&frame.node, &k._fx_density)) {
+            write(&mut frame.node, &k._fx_density, density);
+            write(&mut fx, &k.density_scale, density);
+        }
+        if read(&frame.node, &k._fx_has_gust) {
+            let steady: Vector3 = if read(&frame.doc, &k.has_wind) {
+                read(&frame.doc, &k.wind_vector)
+            } else {
+                Vector3::ZERO
+            };
+            let gust = wind - steady;
+            fx.call(
+                &k.set_gust,
+                &[Vector3::new(gust.x, 0.0, gust.z).to_variant()],
+            );
+        }
+        // The node's own entry point, so a subclass of it still runs; the stock one goes straight to native.
+        fx.call(&k.advance, &[delta.to_variant(), frame.camera.to_variant()]);
+    }
+
+    /// `GSWeather._events`: what struck, and what was heard, since the last frame.
+    fn events(&self, frame: &mut Frame, storm: &Storm) {
+        let k = &self.k;
+        let t = frame.time;
+        let last: f64 = read(&frame.node, &k._last_t);
+        if read(&frame.node, &k._have_t) && t > last && t - last <= MAX_STEP && storm.has_thunder {
+            self.emit(frame, storm, last);
+        }
+        write(&mut frame.node, &k._last_t, t);
+        write(&mut frame.node, &k._have_t, true);
+    }
+
+    fn emit(&self, frame: &mut Frame, storm: &Storm, from: f64) {
+        let k = &self.k;
+        let strikes: Vec<Strike> = storm.strikes_between(from, frame.time).collect();
+        let thunders: Vec<(Strike, f64, f64)> = storm
+            .thunders_between(point(frame.camera), from, frame.time)
+            .collect();
+        if strikes.is_empty() && thunders.is_empty() {
+            return;
+        }
+        let sounds: Array<StringName> = read(&frame.doc, &k.ambience_thunder);
+        for strike in strikes {
+            let level = storm.envelope(frame.time - strike.time, strike.power);
+            let entry = entry(&strike, &sounds);
+            frame
+                .node
+                .emit_signal(&k.lightning, &[entry.to_variant(), level.to_variant()]);
+        }
+        for (strike, delay, metres) in thunders {
+            let mut entry = entry(&strike, &sounds);
+            entry.set("delay", delay);
+            entry.set("listener_distance", metres);
+            let sound = sound_of(&strike, &sounds);
+            frame.node.emit_signal(
+                &k.thunder,
+                &[
+                    sound.to_variant(),
+                    entry.to_variant(),
+                    metres.to_variant(),
+                    storm.distance_dim(metres).to_variant(),
+                ],
+            );
+        }
+    }
+
+    /// `GSWeather._update_flash`.
+    fn flash(&self, frame: &mut Frame, storm: &Storm) {
+        let k = &self.k;
+        if !storm.has_thunder {
+            return self.end_flash(&mut frame.node);
+        }
+        let env = held::<Environment>(&frame.node, &k._env).or_else(|| {
+            frame
+                .node
+                .call(&k._find_env, &[])
+                .try_to::<Option<Gd<Environment>>>()
+                .ok()
+                .flatten()
+        });
+        let (Some(mut env), Some(config)) = (env, &frame.config) else {
+            return self.end_flash(&mut frame.node);
+        };
+        let quality: i64 = read(config, &k.quality);
+        let scale: f64 = read(config, &k.flash_scale);
+        if !(quality > 0 && read(config, &k.allow_flashes) && scale > 0.0) {
+            return self.end_flash(&mut frame.node);
+        }
+        write(&mut frame.node, &k._env, env.clone());
+        let best = storm.brightest(frame.time, point(frame.camera));
+        let level = best.map_or(0.0, |(_, level)| level * scale);
+        write(&mut frame.node, &k._flash_level, level);
+        let Some((slot, _)) = best.filter(|_| level > 0.0) else {
+            return self.end_flash(&mut frame.node);
+        };
+        if !read::<bool>(&frame.node, &k._flashing) {
+            write(&mut frame.node, &k._flashing, true);
+            let background = f64::from(env.get_bg_energy_multiplier());
+            write(&mut frame.node, &k._flash_base_bg, background);
+            let ambient = f64::from(env.get_ambient_light_energy());
+            write(&mut frame.node, &k._flash_base_amb, ambient);
+        }
+        let sky: f64 = read(&frame.doc, &k.flash_sky);
+        let ambient: f64 = read(&frame.doc, &k.flash_ambient);
+        let base: f64 = read(&frame.node, &k._flash_base_bg);
+        env.set_bg_energy_multiplier((base + level * sky) as f32);
+        let base: f64 = read(&frame.node, &k._flash_base_amb);
+        env.set_ambient_light_energy((base + level * ambient) as f32);
+        self.bolt(frame, slot, level);
+    }
+
+    /// The bolt of a standing strike only changes its alpha; the script builds a new strike's mesh.
+    fn bolt(&self, frame: &mut Frame, slot: i64, level: f64) {
+        let k = &self.k;
+        let quality: i64 = frame.config.as_ref().map_or(0, |c| read(c, &k.quality));
+        if !read::<bool>(&frame.doc, &k.bolt) || quality < 2 {
+            return;
+        }
+        let bolt = held::<MeshInstance3D>(&frame.node, &k._bolt)
+            .filter(|_| read::<i64>(&frame.node, &k._bolt_slot) == slot);
+        let Some(mut bolt) = bolt else {
+            frame.node.call(
+                &k._draw_bolt,
+                &[
+                    slot.to_variant(),
+                    frame.camera.to_variant(),
+                    level.to_variant(),
+                ],
+            );
+            return;
+        };
+        let material = bolt.get_material_override();
+        if let Some(mut m) = material.and_then(|m| m.try_cast::<BaseMaterial3D>().ok()) {
+            let mut colour = m.get_albedo();
+            colour.a = (level * 1.4).clamp(0.0, 1.0) as f32;
+            m.set_albedo(colour);
+        }
+        bolt.set_visible(true);
+    }
+
+    /// `GSWeather._end_flash`.
+    fn end_flash(&self, node: &mut Gd<Node3D>) {
+        let k = &self.k;
+        write(node, &k._flash_level, 0.0);
+        if read(node, &k._flashing)
+            && let Some(mut env) = held::<Environment>(node, &k._env)
+        {
+            env.set_bg_energy_multiplier(read::<f64>(node, &k._flash_base_bg) as f32);
+            env.set_ambient_light_energy(read::<f64>(node, &k._flash_base_amb) as f32);
+        }
+        write(node, &k._flashing, false);
+        if let Some(mut bolt) = held::<MeshInstance3D>(node, &k._bolt) {
+            bolt.set_visible(false);
+        }
+        write(node, &k._bolt_slot, -1_i64);
+    }
+}
+
+fn sound_of(strike: &Strike, sounds: &Array<StringName>) -> StringName {
+    strike.sound.and_then(|i| sounds.get(i)).unwrap_or_default()
+}
+
+/// A strike as `GSWeatherSchedule.strike` returns it.
+fn entry(strike: &Strike, sounds: &Array<StringName>) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("slot", strike.slot);
+    d.set("time", strike.time);
+    d.set("position", vector(strike.position));
+    d.set("distance", strike.distance);
+    d.set("power", strike.power);
+    d.set("sound", &sound_of(strike, sounds));
+    d
+}
