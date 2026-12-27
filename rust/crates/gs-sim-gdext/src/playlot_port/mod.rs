@@ -1,0 +1,46 @@
+//! game-playlot's tick code ported on rust-all.
+
+mod tick;
+
+use godot::builtin::AnyDictionary;
+use godot::prelude::*;
+
+/// The live object in `value`.
+fn object(value: &Variant) -> Option<Gd<Object>> {
+    value
+        .try_to::<Gd<Object>>()
+        .ok()
+        .filter(Gd::is_instance_valid)
+}
+
+/// A number held as a float or an int.
+#[allow(clippy::cast_precision_loss)] // what `float(int)` does
+fn number(value: &Variant) -> Option<f64> {
+    value
+        .try_to::<f64>()
+        .ok()
+        .or_else(|| value.try_to::<i64>().ok().map(|n| n as f64))
+}
+
+/// The object held in property `name` of `object`.
+fn child(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
+    object(&of.get(name))
+}
+
+/// A player's movement state, `controller.state`.
+fn state_of(player: &Gd<Object>) -> Option<Gd<Object>> {
+    child(&child(player, "controller")?, "state")
+}
+
+fn vector(of: &Gd<Object>, name: &str) -> Vector3 {
+    of.get(name).try_to::<Vector3>().unwrap_or(Vector3::ZERO)
+}
+
+fn flag(of: &Gd<Object>, name: &str) -> bool {
+    of.get(name).booleanize()
+}
+
+/// The rows of a table as they stand, so calls that change the table do not move under the walk.
+fn rows(table: &AnyDictionary) -> Vec<(Variant, Variant)> {
+    table.iter_shared().collect()
+}

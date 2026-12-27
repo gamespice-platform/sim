@@ -1,4 +1,4 @@
-//! `GSSimPlaylot`: which of Playlot's bodies, players, debris and doors have any work this tick, one call per stage.
+//! `GSSimPlaylot`: which of Playlot's bodies and players have any work this tick, one call per stage.
 //!
 //! It only narrows. The script repeats its own test on what comes back and does the work, and a row that does not
 //! read here is handed back too, so the script decides about it as it always did. Only three write, on the
@@ -11,7 +11,7 @@ use gs_sim_math::{Vec3, maxf};
 use std::collections::HashMap;
 
 use gs_sim_playlot::{
-    RopeEnd, drive, facing, in_box, in_reach, is_due, is_fast, is_near, is_swinging, rope_pull,
+    RopeEnd, drive, facing, in_box, in_reach, is_fast, is_near, rope_pull,
 };
 
 /// The names read, made once.
@@ -20,8 +20,6 @@ struct Names {
     controller: StringName,
     state: StringName,
     velocity: StringName,
-    open: Variant,
-    t: Variant,
 }
 
 impl Names {
@@ -31,8 +29,6 @@ impl Names {
             controller: "controller".into(),
             state: "state".into(),
             velocity: "velocity".into(),
-            open: "open".to_variant(),
-            t: "t".to_variant(),
         }
     }
 }
@@ -77,24 +73,8 @@ fn walker_velocity(names: &Names, player: &Variant) -> Option<Vector3> {
     state.get(&names.velocity).try_to::<Vector3>().ok()
 }
 
-fn swings(names: &Names, door: &Variant) -> Option<bool> {
-    let door = door.try_to::<AnyDictionary>().ok()?;
-    let open = door.get(&names.open)?.try_to::<bool>().ok()?;
-    Some(is_swinging(open, number(&door.get(&names.t)?)?))
-}
-
 fn fast(velocity: Vector3, limit_sq: f64) -> bool {
     is_fast([velocity.x, velocity.y, velocity.z], limit_sq)
-}
-
-/// The keys of `rows` whose value `wanted` picks, in order. Keys are instance ids; another kind is left out.
-fn picked(rows: &AnyDictionary, mut wanted: impl FnMut(&Variant) -> bool) -> PackedInt64Array {
-    let ids: Vec<i64> = rows
-        .iter_shared()
-        .filter(|(_, value)| wanted(value))
-        .filter_map(|(key, _)| key.try_to::<i64>().ok())
-        .collect();
-    PackedInt64Array::from(ids)
 }
 
 fn vec3(v: Vector3) -> Vec3 {
@@ -277,21 +257,6 @@ impl GSSimPlaylot {
         PackedInt32Array::from(found)
     }
 
-    /// The ids in `expiry` (id to time) whose time has come.
-    #[func]
-    fn due(&mut self, expiry: AnyDictionary, now: f64) -> PackedInt64Array {
-        crate::calls::hit("GSSimPlaylot.due");
-        picked(&expiry, |at| number(at).is_none_or(|at| is_due(at, now)))
-    }
-
-    /// The ids in `doors` (id to `{open, t}`) that have not arrived.
-    #[func]
-    fn swinging(&mut self, doors: AnyDictionary) -> PackedInt64Array {
-        crate::calls::hit("GSSimPlaylot.swinging");
-        let names = self.names.get_or_insert_with(Names::new);
-        picked(&doors, |door| swings(names, door).unwrap_or(true))
-    }
-
     /// Where in `props` (gs-props instances) the bodies within `reach` of `centre` along the ground are.
     #[func]
     fn near_bodies(&mut self, props: AnyArray, centre: Vector3, reach: f64) -> PackedInt32Array {
@@ -322,7 +287,8 @@ impl GSSimPlaylot {
         PackedVector3Array::from(found)
     }
 
-    /// Pulls `body` toward `speed` along `direction` on the ground axes and faces it there. False when it was left alone.
+    /// Pulls `body` toward `speed` along `direction` on the ground axes, and faces it there when `turn`: a script with
+    /// its own `look_at_direction` turns it itself. False when it was left alone.
     #[func]
     fn drive(
         &self,
@@ -331,6 +297,7 @@ impl GSSimPlaylot {
         speed: f64,
         delta: f64,
         grip: f64,
+        turn: bool,
     ) -> bool {
         crate::calls::hit("GSSimPlaylot.drive");
         let current = vec3(body.get_linear_velocity());
@@ -338,7 +305,7 @@ impl GSSimPlaylot {
             return false;
         };
         body.set_linear_velocity(Vector3::new(next.x, next.y, next.z));
-        face(&mut body, vec3(direction))
+        !turn || face(&mut body, vec3(direction))
     }
 
     /// Stops `body` turning and points it along `direction`, upright. False when it was left alone.

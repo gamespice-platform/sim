@@ -426,6 +426,8 @@ mod own_tick;
 mod parachute;
 #[cfg(feature = "playlot")]
 mod playlot;
+#[cfg(feature = "playlot")]
+mod playlot_port;
 #[cfg(feature = "prey")]
 mod prey;
 #[cfg(feature = "radar")]
