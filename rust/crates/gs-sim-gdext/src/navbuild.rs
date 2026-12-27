@@ -257,6 +257,23 @@ impl GSSimNavBuild {
         out
     }
 
+    /// One-way link [param tables] (dictionaries, point to the PackedInt32Array it links to) as the flat from/to
+    /// pairs [method label] takes.
+    #[func]
+    fn link_pairs(&self, tables: VarArray) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavBuild.link_pairs");
+        let mut out: Vec<i32> = Vec::new();
+        for table in tables.iter_shared() {
+            for (from, to) in table.to::<VarDictionary>().iter_shared() {
+                let from = from.to::<i64>() as i32;
+                for &to in to.to::<PackedInt32Array>().as_slice() {
+                    out.extend([from, to]);
+                }
+            }
+        }
+        PackedInt32Array::from(out.as_slice())
+    }
+
     /// Drops the build's state.
     #[func]
     fn clear(&mut self) {
