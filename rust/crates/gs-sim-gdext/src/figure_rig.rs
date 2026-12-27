@@ -325,6 +325,47 @@ impl GSSimFigureRig {
     }
 }
 
+/// What solves a replayed pose's support arm again when its hands were off the gun (`_solve_unheld`): the figure's
+/// native parts, its clip's support bones and chain, the row's bits and the carry's eases.
+pub(crate) struct Regrip {
+    pub pose: Gd<GSSimFigurePose>,
+    pub hand: Gd<GSSimSupportHand>,
+    pub support: PackedInt32Array,
+    pub chain: PackedInt32Array,
+    pub bits: i64,
+    pub eases: [f64; 4],
+}
+
+impl Regrip {
+    /// The arm solved to [param target] with the hand closed on [param grip], and the wrap's weight.
+    pub(crate) fn solve(
+        self,
+        skeleton: &Gd<Skeleton3D>,
+        space: Transform3D,
+        target: Vector3,
+        grip: Vector3,
+    ) -> Option<f64> {
+        let mut rig = GSSimFigureRig {
+            skeleton: None,
+            pose: Some(self.pose),
+            legs: None,
+            hand: Some(self.hand),
+            ease: None,
+            carry: None,
+            clip: Clip {
+                support: self.support,
+                chain: self.chain,
+                ..Clip::default()
+            },
+        };
+        let mut row = [0.0; ROW];
+        row[0] = self.bits as f64;
+        row[13] = 1.0;
+        let pole = space.basis.inverse() * SUPPORT_POLE;
+        rig.again(skeleton, &row, self.eases, target, pole, 1.0, grip)
+    }
+}
+
 #[godot_api]
 impl GSSimFigureRig {
     /// Doubles a figure's row holds, and doubles it answers with.

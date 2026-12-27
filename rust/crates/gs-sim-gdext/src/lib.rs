@@ -238,6 +238,17 @@ mod killcam_draw;
 ))]
 mod killcam_fires;
 #[cfg(all(
+    feature = "figure",
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "pose"
+))]
+mod killcam_hold;
+#[cfg(all(
     feature = "killview",
     feature = "world_hold",
     feature = "motor",
