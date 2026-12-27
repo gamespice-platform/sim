@@ -552,6 +552,8 @@ mod server_tick;
     feature = "weapon"
 ))]
 mod server_walk;
+#[cfg(feature = "world")]
+mod sever;
 #[cfg(feature = "present")]
 mod shells;
 #[cfg(all(feature = "motor", feature = "weapon"))]

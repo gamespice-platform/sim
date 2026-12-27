@@ -160,5 +160,6 @@ extends RefCounted
 # 140: GSSimStompPairs (who a fall can have landed on), GSSimBotWalk.hop_and_duck and GSSimSightRay.clear_count. Additive.
 # 141: GSSimBotThreat.pick (a bot's ranking and its sight rays in one call) and GSSimSpawnWatch.living (a spawner's
 #      living ids). Additive.
-const LEVEL := 141
+# 142: GSSimSever (which part of a body a killing hit takes off, once a death). Additive.
+const LEVEL := 142
 const OLDEST := 1

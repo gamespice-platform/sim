@@ -11,6 +11,7 @@
 mod damage;
 mod groups;
 mod resolve;
+pub mod sever;
 mod vitals;
 
 pub use damage::{Damage, Refused};

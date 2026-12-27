@@ -109,8 +109,7 @@ func _run() -> void:
 	preload("res://examples/thrown_checks.gd").run(_check, self)
 	await preload("res://examples/gun_wall_checks.gd").run(_check, self)
 	await preload("res://examples/death_eyes_checks.gd").run(_check, self)
-	preload("res://examples/stat_graph_checks.gd").run(_check)
-	preload("res://examples/crowd_look_checks.gd").run(_check)
+	_run_table_checks()
 	preload("res://examples/body_turns_checks.gd").run(_check, self)
 	await preload("res://examples/view_lights_checks.gd").run(self, _check)
 	preload("res://examples/tree_watch_checks.gd").run(self, _check)
@@ -133,6 +132,13 @@ func _run_npc_checks() -> void:
 	preload("res://examples/horde_bodies_checks.gd").run(_check, self)
 	preload("res://examples/prey_checks.gd").run(_check, self)
 	preload("res://examples/npc_ai_ring_checks.gd").run(_check)
+
+
+## The checks that need neither the tree nor a frame.
+func _run_table_checks() -> void:
+	preload("res://examples/stat_graph_checks.gd").run(_check)
+	preload("res://examples/crowd_look_checks.gd").run(_check)
+	preload("res://examples/sever_checks.gd").run(_check)
 
 
 ## GSSimRandom.mix4 against values of gs-core's GSRandomStream.mix4 script.

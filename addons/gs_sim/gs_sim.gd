@@ -163,6 +163,7 @@ const MODULES := {
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",
 	&"covering": &"GSSimCovering",
+	&"sever": &"GSSimSever",
 	&"surf_cache": &"GSSimSurfCache",
 	&"surf_ahead": &"GSSimAhead",
 	&"surf_pilot": &"GSSimSurfPilot",
