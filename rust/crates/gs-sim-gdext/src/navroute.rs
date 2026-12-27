@@ -48,6 +48,17 @@ impl GSSimNavRoute {
         }
         answer
     }
+
+    fn told(&self, side: i32, from: Vector3, to: Vector3) -> VarDictionary {
+        let kept = self.mesh.as_ref().is_some_and(|mesh| mesh.avoids(side));
+        let way = self.way(side, from, to);
+        let short = kept && way.as_ref().is_some_and(|way| way.short);
+        let mut answer = Self::answer(way);
+        if short {
+            answer.set("short", true);
+        }
+        answer
+    }
 }
 
 #[godot_api]
@@ -125,13 +136,27 @@ impl GSSimNavRoute {
     #[func]
     fn route_for(&self, from: Vector3, to: Vector3, side: i32) -> VarDictionary {
         crate::calls::hit("GSSimNavRoute.route_for");
-        let kept = self.mesh.as_ref().is_some_and(|mesh| mesh.avoids(side));
-        let way = self.way(side, from, to);
-        let short = kept && way.as_ref().is_some_and(|way| way.short);
-        let mut answer = Self::answer(way);
-        if short {
-            answer.set("short", true);
-        }
-        answer
+        self.told(side, from, to)
+    }
+
+    /// [method route_for] for a body anywhere: it begins at the point of the mesh nearest to [param from].
+    #[func]
+    fn way_from(&self, from: Vector3, to: Vector3, side: i32) -> VarDictionary {
+        crate::calls::hit("GSSimNavRoute.way_from");
+        let on = self
+            .mesh
+            .as_ref()
+            .map_or(v3(from), |mesh| mesh.closest(v3(from)));
+        self.told(side, Vector3::new(on.x, on.y, on.z), to)
+    }
+
+    /// Whether [param to] can be walked to from [param from], rides too, without a search; ground a side keeps off
+    /// counts as walked. False without a mesh.
+    #[func]
+    fn joined(&self, from: Vector3, to: Vector3) -> bool {
+        crate::calls::hit("GSSimNavRoute.joined");
+        self.mesh
+            .as_ref()
+            .is_some_and(|mesh| mesh.joined(v3(from), v3(to)))
     }
 }

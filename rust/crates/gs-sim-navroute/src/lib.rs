@@ -7,6 +7,7 @@ mod geometry;
 mod heap;
 mod mesh;
 mod nearest;
+mod reach;
 mod search;
 
 pub use avoid::{Hold, Sides};
@@ -44,6 +45,17 @@ impl RouteMesh {
     /// The way from `from` to `to`, both taken to the mesh; empty when there is none. `None` when the funnel ran past
     /// its bound (a broken mesh): ask the engine.
     pub fn way(&self, from: Vec3, to: Vec3, scratch: &mut Scratch) -> Option<Way> {
+        self.way_within(from, to, search::POLYGONS_MAX, scratch)
+    }
+
+    /// [`RouteMesh::way`], given up after `most` polygons.
+    pub(crate) fn way_within(
+        &self,
+        from: Vec3,
+        to: Vec3,
+        most: usize,
+        scratch: &mut Scratch,
+    ) -> Option<Way> {
         let mut way = Way::default();
         let (Some(begin), Some(end)) = (self.nearest(from), self.nearest(to)) else {
             return Some(way);
@@ -53,7 +65,7 @@ impl RouteMesh {
             way.push(end.at, -1);
             return Some(way);
         }
-        match self.search(begin, end, to, scratch) {
+        match self.search(begin, end, to, most, scratch) {
             search::Found::Straight(at) => {
                 way.push(begin.at, -1);
                 way.push(at, -1);
