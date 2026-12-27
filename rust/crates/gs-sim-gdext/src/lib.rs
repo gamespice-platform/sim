@@ -744,11 +744,17 @@ mod zones;
 #[cfg(feature = "zombie")]
 mod zz_ballistics;
 #[cfg(feature = "zombie")]
+mod zz_bullet_wire;
+#[cfg(feature = "zombie")]
 mod zz_disasters;
 #[cfg(feature = "survivors")]
 mod zz_gait;
 #[cfg(feature = "zombie")]
 mod zz_hands;
+#[cfg(feature = "zombie")]
+mod zz_shot_hits;
+#[cfg(feature = "zombie")]
+mod zz_world_wire;
 
 struct GSSimExtension;
 
