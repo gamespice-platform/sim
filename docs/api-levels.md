@@ -251,3 +251,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 247 | `GSSimSampler`: GameSpice Player Controller's first-person, touch and third-person device samplers. |
 | 248 | `GSSimSurfRide.steer`: a tick of gs-bot's surf ride (its end, the recorded row, the legs). |
 | 249 | `GSSimNetPlayerWork`: a character behaviour's net input and tick bodies in Rust, named to gs-net by `net_work` and taken up with `use_net_work`. Additive. |
+| 250 | `GSSimWorldReload` (`world_reload`): the third-person reload of each gun, played from the first-person reload sequence in one `step` a frame; `GSSimWorldAwake.set_reload_hand` leaves a slot's hand to it. `GSSimNetPullRoster` writes a net object's `net_aiming` from `player.aiming` where it declares one. Additive. |

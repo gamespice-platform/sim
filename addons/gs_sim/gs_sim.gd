@@ -122,6 +122,7 @@ const MODULES := {
 	&"modern_view": &"GSSimModernView",
 	&"modern_world": &"GSSimModernWorld",
 	&"reload_seq": &"GSSimReloadSequence",
+	&"world_reload": &"GSSimWorldReload",
 	&"view_hands": &"GSSimViewHands",
 	&"pose": &"GSSimPoseBlend",
 	&"clips": &"GSSimClipPlayer",
