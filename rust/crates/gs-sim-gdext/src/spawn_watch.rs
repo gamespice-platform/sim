@@ -67,6 +67,28 @@ impl GSSimSpawnWatch {
     /// Sets the rules [method open] and [method judge] go by: enabled, sample seconds, most per tick,
     /// kill height, stuck radius and seconds, probe seconds, off-nav, unreachable seconds, far
     /// distance and seconds. False when there are not that many.
+    /// The ids of a `GSNpcSpawner`'s living NPCs in its own order (what `all_npcs()` gathers), without
+    /// a script call per NPC; null when [param spawner] keeps no `_npcs` rows.
+    #[func]
+    fn living(&self, spawner: Gd<Object>) -> Variant {
+        crate::calls::hit("GSSimSpawnWatch.living");
+        let Ok(npcs) = spawner.get("_npcs").try_to::<VarDictionary>() else {
+            return Variant::nil();
+        };
+        let mut out = PackedInt64Array::new();
+        for (id, npc) in npcs.iter_shared() {
+            let (Ok(id), Ok(npc)) = (id.try_to::<i64>(), npc.try_to::<Gd<Object>>()) else {
+                continue;
+            };
+            // `GSNpcInstance.is_alive`: alive, with a node not yet freed.
+            let alive = npc.get("alive").booleanize();
+            if alive && npc.get("node").try_to::<Gd<Object>>().is_ok() {
+                out.push(id);
+            }
+        }
+        out.to_variant()
+    }
+
     #[func]
     fn set_rules(&mut self, rules: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimSpawnWatch.set_rules");

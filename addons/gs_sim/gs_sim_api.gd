@@ -158,5 +158,7 @@ extends RefCounted
 #      wind's playback, one call each). Additive.
 # 139: GSSimCourseTick.rest_hands (the resting weapons' whole tick, written back), in place of 134's `hands`, which no tag had.
 # 140: GSSimStompPairs (who a fall can have landed on), GSSimBotWalk.hop_and_duck and GSSimSightRay.clear_count. Additive.
-const LEVEL := 140
+# 141: GSSimBotThreat.pick (a bot's ranking and its sight rays in one call) and GSSimSpawnWatch.living (a spawner's
+#      living ids). Additive.
+const LEVEL := 141
 const OLDEST := 1
