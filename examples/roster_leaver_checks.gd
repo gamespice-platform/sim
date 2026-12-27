@@ -17,13 +17,70 @@ class Player extends Node:
 		add_child(weapons)
 
 
+class Alive extends Node:
+	var alive := true
+
+
+class Steered extends RefCounted:
+	var state := RefCounted.new()
+	var current_command := RefCounted.new()
+
+
+## A player whose keys were at rest last tick.
+class Rested extends Node:
+	var controller := Steered.new()
+	var health := Alive.new()
+	var ladder := RefCounted.new()
+	var input_idle := true
+	var input_held := 0
+
+	func _init() -> void:
+		add_child(health)
+
+	func pre_head(_tick: int, _command: Object, _out: PackedFloat64Array, _at: int) -> void:
+		pass
+
+
+class Fire extends RefCounted:
+	var buttons := 0
+
+
 static func run(check: Callable) -> void:
+	if ClassDB.class_exists(&"GSSimRosterFill"):
+		var asked := _asked()
+		check.call(asked == [0, 0, 1, 1], "an idle player's two- and four-part command rows skip the script input, a pressed key does not", str(asked))
 	for lane: StringName in [&"GSSimRosterFill", &"GSSimRosterLeave"]:
 		if not ClassDB.class_exists(lane):
 			continue
 		# A failed native call ends the pass before it answers.
 		var done: Variant = _fill() if lane == &"GSSimRosterFill" else _leave()
 		check.call(done == true, "%s takes the next player into a freed one's row" % lane, str(done))
+
+
+## How often the roster fill asked the script for an input: a bare pair, a netted row (its view lag and base after the
+## pair), that row with a key down, and with nobody known to be at rest.
+static func _asked() -> Array[int]:
+	var native: Object = ClassDB.instantiate(&"GSSimRosterFill")
+	native.call(&"setup", func(_p: Object) -> bool: return false, GDScript.new(), 0, 1)
+	var player := Rested.new()
+	native.call(&"roster", {1: player}, [1], [null])
+	var out: Array[int] = []
+	for row: Array in [[0, 2, true], [0, 4, true], [1, 4, true], [0, 4, false]]:
+		var fire := Fire.new()
+		fire.buttons = row[0]
+		var pair: Array = [RefCounted.new(), fire]
+		if row[1] == 4:
+			pair.append_array([0.5, 7])
+		var calls: Array[int] = [0]
+		var input := func(_i: int) -> int:
+			calls[0] += 1
+			return 0
+		native.call(&"roster", {1: player}, [1], [player.controller])
+		var _n: Variant = native.call(&"heads", [1], [pair], null, input, row[2], 1)
+		out.append(calls[0])
+	native.call(&"clear")
+	player.free()
+	return out
 
 
 static func _fill() -> Variant:

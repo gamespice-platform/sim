@@ -20,6 +20,9 @@ const LATCHED: i32 = 2;
 const WRITTEN: i32 = 1;
 const NO_ROW: i32 = 2;
 const DEAD: i32 = 4;
+/// The jump button of a player command (`GSFpsCommand.BUTTON_JUMP`), and the break rule's bit for moving or jumping.
+const JUMP: i64 = 1;
+const BREAK_MOVED: i64 = 2;
 /// Floats per row of `GSSimWorld.sights`.
 const SIGHT: usize = 4;
 
@@ -28,7 +31,9 @@ macro_rules! names {
         /// The script names read and written here, made once.
         struct Names { $($n: StringName),* }
         impl Names {
-            fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
+            fn new() -> Self {
+                Self { $($n: StringName::from(stringify!($n).trim_start_matches("r#"))),* }
+            }
         }
     };
 }
@@ -46,6 +51,8 @@ names! {
     _current, current_slot,
     // Its motor.
     motor, alive, batch_slot, batch_slot_state,
+    // What a protected player's turn is judged by and leaves.
+    r#move, global_position, protected_view, invulnerable_view,
 }
 
 /// A player's objects, kept while they stay the same.
@@ -55,6 +62,24 @@ struct Enrolled {
     health: Gd<Object>,
     command: Gd<Object>,
     plain: bool,
+}
+
+/// How [`GSSimRosterGuns::end`] left a turn.
+#[derive(PartialEq)]
+enum Ended {
+    /// Nothing written: a script has to.
+    No,
+    Yes,
+    /// Ended, and the player is spawn protected.
+    Protected,
+}
+
+/// A protected player whose unused turn ended here, until [method GSSimRosterGuns.note_guarded].
+struct Guarded {
+    id: i64,
+    player: Gd<Object>,
+    health: Gd<Object>,
+    command: Variant,
 }
 
 #[derive(GodotClass)]
@@ -68,6 +93,7 @@ pub struct GSSimRosterGuns {
     /// Whether an arsenal's script leaves `current_slot` as the stock one has it.
     stock: HashMap<InstanceId, bool>,
     players: HashMap<i64, Enrolled>,
+    guarded: Vec<Guarded>,
     rules: Vector3,
 }
 
@@ -80,6 +106,7 @@ impl GSSimRosterGuns {
         self.is_plain = is_plain;
         self.plain.clear();
         self.players.clear();
+        self.guarded.clear();
     }
 
     /// Lets go of every player's objects.
@@ -87,6 +114,7 @@ impl GSSimRosterGuns {
     fn clear(&mut self) {
         crate::calls::hit("GSSimRosterGuns.clear");
         self.players.clear();
+        self.guarded.clear();
     }
 
     /// Takes the weapon turns of [param roster] back to script; the rows whose arsenal is not the one [param tried] holds
@@ -289,13 +317,117 @@ impl GSSimRosterGuns {
             let key = id.to_variant();
             if by_script.contains_key(&key)
                 || outcomes.contains_key(&key)
-                || !self.end(id, &ordered.at(i), tick)
+                || self.end(id, &ordered.at(i), tick, false) != Ended::Yes
             {
                 out.push(i as i32);
             }
         }
         PackedInt32Array::from(&out[..])
     }
+
+    /// [method finish] that also ends the turns of the protected and holds those players, with their row of
+    /// [param moves], for [method note_guarded]. The indices returned are those in [param by_script] or
+    /// [param outcomes], a health with its own `is_protected`, and a rig's first turn.
+    #[func]
+    fn finish_guarded(
+        &mut self,
+        ids: PackedInt64Array,
+        ordered: AnyArray,
+        moves: AnyArray,
+        tick: i64,
+        by_script: AnyDictionary,
+        outcomes: AnyDictionary,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterGuns.finish_guarded");
+        self.guarded.clear();
+        let mut out = Vec::new();
+        let n = ordered.len().min(moves.len());
+        for (i, &id) in ids.as_slice().iter().enumerate().take(n) {
+            let key = id.to_variant();
+            if by_script.contains_key(&key) || outcomes.contains_key(&key) {
+                out.push(i as i32);
+                continue;
+            }
+            match self.end(id, &ordered.at(i), tick, true) {
+                Ended::No => out.push(i as i32),
+                Ended::Yes => {}
+                Ended::Protected => {
+                    if let Some(r) = self.players.get(&id) {
+                        self.guarded.push(Guarded {
+                            id,
+                            player: r.player.clone(),
+                            health: r.health.clone(),
+                            command: moves.at(i),
+                        });
+                    }
+                }
+            }
+        }
+        PackedInt32Array::from(&out[..])
+    }
+
+    /// `_note_protected_action` of the players [method finish_guarded] held, none of whom fired: their
+    /// [param anchors] (where the protection started, by id) and their two views. [param breaks] is
+    /// `spawn_protection_break`, [param reach] how far from the anchor they may go in metres (0: any), [param bubble]
+    /// whether a protected player is shown as one. Returns the ids whose protection the game has to end now.
+    #[func]
+    fn note_guarded(
+        &mut self,
+        mut anchors: Dictionary<i64, Vector3>,
+        tick: i64,
+        breaks: i64,
+        reach: f64,
+        bubble: bool,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRosterGuns.note_guarded");
+        let k = &self.k;
+        let mut over = Vec::new();
+        for mut row in self.guarded.drain(..) {
+            let held = field::<bool>(&row.health, &k.invulnerable).unwrap_or(false);
+            let until = field::<i64>(&row.health, &k.invulnerable_until_tick).unwrap_or(-1);
+            let spawned = tick <= until;
+            if !held && !spawned {
+                // An earlier player's turn ended it.
+                anchors.remove(row.id);
+                put(&mut row.player, &k.protected_view, false);
+                put(&mut row.player, &k.invulnerable_view, false);
+                continue;
+            }
+            let ends = if breaks & BREAK_MOVED != 0 && moved(k, &row.command) {
+                true
+            } else if reach > 0.0 {
+                let here: Vector3 = field(&row.player, &k.global_position).unwrap_or_default();
+                match anchors.get(row.id) {
+                    Some(from) => f64::from(from.distance_to(here)) > reach,
+                    None => {
+                        anchors.set(row.id, here);
+                        false
+                    }
+                }
+            } else {
+                false
+            };
+            if ends {
+                over.push(row.id);
+            }
+            put(
+                &mut row.player,
+                &k.protected_view,
+                bubble && spawned && !ends,
+            );
+            put(&mut row.player, &k.invulnerable_view, held || !ends);
+        }
+        PackedInt64Array::from(&over[..])
+    }
+}
+
+/// Whether a player command walks or jumps.
+fn moved(k: &Names, command: &Variant) -> bool {
+    let Ok(command) = command.try_to::<Gd<Object>>() else {
+        return false;
+    };
+    field::<Vector2>(&command, &k.r#move).is_some_and(|m| m != Vector2::ZERO)
+        || field::<i64>(&command, &k.buttons).is_some_and(|b| b & JUMP != 0)
 }
 
 impl GSSimRosterGuns {
@@ -363,12 +495,12 @@ impl GSSimRosterGuns {
         arsenal.call(&self.k.current_slot, &[]).try_to().ok()
     }
 
-    /// Ends one unused turn; false, with nothing written, when a script has to.
-    fn end(&mut self, id: i64, player: &Variant, tick: i64) -> bool {
+    /// Ends one unused turn. A protected player's is left to the script unless `guarded`.
+    fn end(&mut self, id: i64, player: &Variant, tick: i64, guarded: bool) -> Ended {
         self.enrol(id, player);
         let k = &self.k;
         let Some(r) = self.players.get_mut(&id) else {
-            return false;
+            return Ended::No;
         };
         let read = || {
             let safe = !field::<bool>(&r.health, &k.invulnerable)?
@@ -376,17 +508,17 @@ impl GSSimRosterGuns {
             let before: Gd<Object> = field(&r.rig, &k._previous_command)?;
             let buttons: i64 = field(&r.command, &k.buttons)?;
             let slot: i64 = field(&r.command, &k.slot)?;
-            (r.plain && safe).then_some((before, buttons, slot))
+            (r.plain && (safe || guarded)).then_some((before, buttons, slot, safe))
         };
-        let Some((mut before, buttons, slot)) = read() else {
-            return false;
+        let Some((mut before, buttons, slot, safe)) = read() else {
+            return Ended::No;
         };
         put(&mut r.player, &k.fire_weapon, 0_i64);
         put(&mut r.player, &k._late_behind_now, 0_i64);
         put(&mut r.rig, &k._last_tick, tick);
         put(&mut before, &k.buttons, buttons);
         put(&mut before, &k.slot, slot);
-        true
+        if safe { Ended::Yes } else { Ended::Protected }
     }
 
     /// Takes the objects of player `id`; it is dropped when it is no player.

@@ -1229,7 +1229,7 @@ fn fit(k: &Names, r: &Enrolled, pair: &AnyArray, tick: i64) -> Result<(), Why> {
     want(at(&k._quiet_tick)? != tick, Why::Quiet)?;
     want(!is(p, &k.flag_one_hand)?, Why::OneHand)?;
     want(is(&r.health, &k.alive)?, Why::Dead)?;
-    want(pair.len() == 2, Why::Pair)
+    want(pair.len() >= 2, Why::Pair)
 }
 
 /// What the turn of player `r`, who is [`due`] and [`clear`], reads; why not when the script has to take it.

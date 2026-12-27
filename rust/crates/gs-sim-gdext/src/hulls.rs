@@ -11,6 +11,7 @@
 //! of lag-compensated movers: filed where each stood at `begin`, re-filed where its own turn left it
 //! (`refile`, `turn`), never by a batch running a motor ahead; `near` is the grid's answer.
 
+use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 use gs_sim_motor::Vec3 as V3;
 use gs_sim_motor::slide::Aabb as SlideBox;
@@ -51,6 +52,8 @@ pub struct GSSimHullWorld {
     memo: Vec<u8>,
     /// Each slot's side when the game filed them ([`Self::sides`]; 0 none), else empty.
     side: Vec<i64>,
+    #[init(val = StringName::from("team"))]
+    team: StringName,
     /// The answers for a pair on one side and for any other pair, with `side` filed.
     same_blocks: bool,
     other_blocks: bool,
@@ -181,6 +184,26 @@ impl GSSimHullWorld {
             return false;
         }
         self.side.extend_from_slice(side.as_slice());
+        self.same_blocks = same;
+        self.other_blocks = other;
+        true
+    }
+
+    /// [method sides] from a scoreboard's `records` (by the id as text; none is no side), each side a record's `team`.
+    #[func]
+    fn sides_from(&mut self, records: AnyDictionary, same: bool, other: bool) -> bool {
+        crate::calls::hit("GSSimHullWorld.sides_from");
+        self.side.clear();
+        if !self.live {
+            return false;
+        }
+        for id in &self.ids {
+            let team = records
+                .get(&id.to_variant().stringify())
+                .and_then(|r| r.try_to::<Gd<Object>>().ok())
+                .and_then(|r| r.get(&self.team).try_to::<i64>().ok());
+            self.side.push(team.unwrap_or(0).max(0));
+        }
         self.same_blocks = same;
         self.other_blocks = other;
         true

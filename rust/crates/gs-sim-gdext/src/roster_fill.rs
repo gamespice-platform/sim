@@ -376,7 +376,8 @@ impl GSSimRosterFill {
     /// The movement command of a player whose keys are idle (`_keys_idle`); `None` when its input has to run.
     fn idle_command(&self, player: &Gd<Object>, pair: &Variant) -> Option<Gd<Object>> {
         let pair = pair.try_to::<AnyArray>().ok()?;
-        if pair.len() != 2 {
+        // A netted row carries its view lag and base after the two commands.
+        if pair.len() < 2 {
             return None;
         }
         let fire = object(&pair, 1)?;

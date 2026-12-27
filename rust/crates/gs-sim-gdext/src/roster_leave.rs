@@ -427,7 +427,7 @@ fn read(k: &Names, r: &Enrolled, pair: &Variant, word: i32, asks: &Asks) -> Opti
     }
     let told = word & COMMAND != 0 || turns;
     let pair = if told {
-        Some(pair.try_to::<AnyArray>().ok().filter(|a| a.len() == 2)?)
+        Some(pair.try_to::<AnyArray>().ok().filter(|a| a.len() >= 2)?)
     } else {
         None
     };
