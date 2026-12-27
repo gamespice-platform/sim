@@ -411,6 +411,8 @@ mod npc_ai_senses;
 mod npc_ai_tree;
 #[cfg(feature = "npc_director")]
 mod npc_director;
+#[cfg(feature = "npc_limbs")]
+mod npc_limbs;
 #[cfg(feature = "npc_steer")]
 mod npc_steer;
 #[cfg(feature = "npc_steer")]

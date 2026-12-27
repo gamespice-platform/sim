@@ -168,6 +168,7 @@ const MODULES := {
 	&"npc_steer": &"GSSimNpcSteer",
 	&"npc_turns": &"GSSimNpcTurns",
 	&"prey": &"GSSimPrey",
+	&"npc_limbs": &"GSSimNpcLimbs",
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",
 	&"covering": &"GSSimCovering",
