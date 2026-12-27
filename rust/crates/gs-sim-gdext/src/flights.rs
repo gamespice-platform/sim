@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
+use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D};
 use godot::prelude::*;
 use gs_sim_weapon::bullet::V3;
 use gs_sim_weapon::flights::{Bounce, Flight, Move};
@@ -145,6 +145,59 @@ impl World<'_> {
     }
 }
 
+/// The moving bodies of a physics space (vehicles, props, wrecks): an analytic script world holds none of them.
+struct Bodies {
+    space: Gd<PhysicsDirectSpaceState3D>,
+    query: Gd<PhysicsRayQueryParameters3D>,
+}
+
+impl Bodies {
+    /// The space of [param node]'s world.
+    fn of(node: InstanceId) -> Option<Self> {
+        let node = Gd::<Node>::try_from_instance_id(node).ok()?;
+        let space = node
+            .get_viewport()?
+            .find_world_3d()?
+            .get_direct_space_state()?;
+        let mut query = PhysicsRayQueryParameters3D::new_gd();
+        query.set_collision_mask(1);
+        query.set_collide_with_areas(false);
+        query.set_collide_with_bodies(true);
+        query.set_hit_from_inside(false);
+        Some(Self { space, query })
+    }
+
+    /// The first rigid body on the line, as contact and normal. Static colliders are the script world's to answer.
+    fn hit(
+        &mut self,
+        from: Vector3,
+        direction: Vector3,
+        distance: f64,
+    ) -> Option<(Vector3, Vector3)> {
+        self.query.set_from(from);
+        self.query.set_to(from + direction * distance as f32);
+        let mut passed: Array<Rid> = Array::new();
+        self.query.set_exclude(&passed);
+        for _ in 0..8 {
+            let hit = self.space.intersect_ray(&self.query);
+            if hit.is_empty() {
+                return None;
+            }
+            let rigid = hit
+                .get("collider")
+                .and_then(|v| v.try_to::<Gd<Object>>().ok())
+                .is_some_and(|o| o.try_cast::<RigidBody3D>().is_ok());
+            if rigid {
+                let of = |key: &str| hit.get(key).and_then(|v| v.try_to::<Vector3>().ok());
+                return of("position").zip(of("normal"));
+            }
+            passed.push(hit.get("rid")?.try_to::<Rid>().ok()?);
+            self.query.set_exclude(&passed);
+        }
+        None
+    }
+}
+
 fn v3(v: Vector3) -> V3 {
     [v.x, v.y, v.z]
 }
@@ -164,6 +217,8 @@ pub struct GSSimFlights {
     seekers: Vec<(StringName, SeekerKind)>,
     /// The players mines are tripped by; `None` leaves them lying.
     players: Option<Gd<GSSimPlayerState>>,
+    /// A node of the world whose moving bodies stop flights over a script world.
+    bodies: Option<InstanceId>,
     /// `(owner, mark, since)`.
     locks: Vec<(i64, Gd<Node3D>, Instant)>,
 }
@@ -380,6 +435,14 @@ impl GSSimFlights {
         self.players = players;
     }
 
+    /// Makes the rigid bodies of [param node]'s physics world stop flights whose world is a script ray (an analytic
+    /// map holds no vehicles). `null` turns it off.
+    #[func]
+    fn set_bodies(&mut self, node: Option<Gd<Node>>) {
+        crate::calls::hit("GSSimFlights.set_bodies");
+        self.bodies = node.map(|n| n.instance_id());
+    }
+
     /// [param owner]'s launcher is locked on [param mark] from now; `null` lets it go.
     #[func]
     fn hold(&mut self, owner: i64, mark: Option<Gd<Node3D>>) {
@@ -560,14 +623,17 @@ impl GSSimFlights {
             }
         };
         // Taken out, so a script world ray that reads a projectile meets no live borrow.
-        let (mut rows, query, bounce) = {
+        let (mut rows, query, bounce, bodies_of) = {
             let mut me = this.bind_mut();
             let query = me
                 .query
                 .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd)
                 .clone();
-            (std::mem::take(&mut me.rows), query, me.bounce)
+            (std::mem::take(&mut me.rows), query, me.bounce, me.bodies)
         };
+        let mut rigid = bodies_of
+            .filter(|_| blocked.is_valid() && !rows.is_empty())
+            .and_then(Bodies::of);
         let mut world = World {
             space,
             query,
@@ -610,6 +676,38 @@ impl GSSimFlights {
                             .as_ref()
                             .is_none_or(|s| s.bind().meets(from, direction, distance));
                     let (at, along) = (vector(from), vector(direction));
+                    // A hull the script world knows nothing of, with nothing nearer on the line.
+                    let hull = rigid
+                        .as_mut()
+                        .and_then(|r| r.hit(at, along, distance))
+                        .filter(|&(point, _)| {
+                            let near = f64::from(at.distance_to(point));
+                            shots
+                                .as_ref()
+                                .is_some_and(|s| !s.bind().meets(from, direction, near))
+                                && matches!(world.hit(at, along, near), Met::Nothing)
+                        });
+                    if let Some((point, normal)) = hull {
+                        match row.touch {
+                            Some((radius, sticks)) if row.flight.fuse > 0 => {
+                                row.flight
+                                    .touch(v3(point), v3(normal), radius, sticks, &bounce);
+                            }
+                            _ => {
+                                row.flight.position = v3(point + normal * 0.05);
+                                say(Self::DUE);
+                                continue;
+                            }
+                        }
+                        if watched {
+                            let swept = f64::from(at.distance_to(point));
+                            seen.push([at.to_variant(), along.to_variant(), swept.to_variant()]);
+                        }
+                        if row.flight.life_over() {
+                            say(Self::OVER);
+                        }
+                        continue;
+                    }
                     let met = if bodies {
                         Met::Something
                     } else {
