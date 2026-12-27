@@ -185,10 +185,20 @@ impl GSSimBotTable {
             fire_map: std::array::from_fn(|k| v[8 + k] as i32),
             attack: v[16],
             held: (v[17], v[18]),
+            sprint: self.rules.sprint,
             cook_sec,
             give_up_sec,
         };
         true
+    }
+
+    /// The move button [method act] adds for a bot that moves with nothing else to do: not shooting, crouching, walking
+    /// or throwing, and with no person engaged (API 159). 0, the default, adds none; put it in the coast's move buttons
+    /// too.
+    #[func]
+    fn set_sprint(&mut self, button: i64) {
+        crate::calls::hit("GSSimBotTable.set_sprint");
+        self.rules.sprint = button;
     }
 
     /// Turns what the brains want into commands and closes their thinks, under [method set_rules]. [param ints] holds

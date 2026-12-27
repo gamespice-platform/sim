@@ -6,6 +6,8 @@
 use gs_sim_brain::finish;
 use gs_sim_brain::num::{Vec2, wrapf};
 
+use crate::table::{ENGAGED, RECOILS};
+
 /// Intent bit of the throw (gs-bot's `GSBotIntentTable.THROW`).
 pub const WANTS_THROW: i64 = 32;
 
@@ -59,6 +61,8 @@ pub struct Rules {
     pub attack: i64,
     /// Buttons a tiered coast repeats (moves, fires).
     pub held: (i64, i64),
+    /// The move button a calm moving bot holds (a game whose plain run is slower than its sprint); 0 for none.
+    pub sprint: i64,
     pub cook_sec: f64,
     pub give_up_sec: f64,
 }
@@ -118,7 +122,22 @@ pub fn presses(
         p.slot = w.gun;
     }
     limit(&mut p);
+    if runs(w, throw) {
+        p.buttons |= rules.sprint & MOVE_BITS;
+    }
     p
+}
+
+/// Whether `w` is a bot with nothing to do but get somewhere: its stick is over half way, it neither crouches, walks,
+/// shoots nor throws, and no person has its attention.
+fn runs(w: &Want, throw: &Throw) -> bool {
+    // The intent bits of fire, crouch and walk.
+    const HOLDS: i64 = 1 | 2 | 8 | WANTS_THROW;
+    let (x, y) = w.stick;
+    x * x + y * y > 0.25
+        && w.bits & HOLDS == 0
+        && w.flags & (ENGAGED | RECOILS) == 0
+        && throw.stage == 0
 }
 
 /// One tick of a throw. While it is under way it owns the trigger, the slot and the view.
@@ -231,6 +250,7 @@ mod tests {
             fire_map: [1, 0, 0, 0, 0, 0, 8, 0],
             attack: 1,
             held: (14, 257),
+            sprint: 0,
             cook_sec: 0.3,
             give_up_sec: 2.5,
         }
@@ -246,6 +266,25 @@ mod tests {
             slot,
             gun: 0,
         }
+    }
+
+    #[test]
+    fn a_calm_moving_bot_sprints_and_a_busy_one_does_not() {
+        let mut r = rules();
+        r.sprint = 4;
+        let go = |bits: i64, flags: i64, stick| {
+            let mut w = want(bits, 1);
+            (w.flags, w.stick) = (w.flags | flags, stick);
+            presses(&w, &mut Throw::default(), &r, 5, 60.0, THROWN).buttons & 4
+        };
+        assert_eq!(go(0, 0, (0.0, -1.0)), 4);
+        assert_eq!(go(4, 0, (0.0, -1.0)), 4);
+        for bits in [1, 2, 8, WANTS_THROW] {
+            assert_eq!(go(bits, 0, (0.0, -1.0)), 0, "bits {bits}");
+        }
+        assert_eq!(go(0, ENGAGED, (0.0, -1.0)), 0);
+        assert_eq!(go(0, RECOILS, (0.0, -1.0)), 0);
+        assert_eq!(go(0, 0, (0.1, 0.0)), 0);
     }
 
     #[test]

@@ -720,6 +720,7 @@ mod tests {
             fire_map: [1, 0, 0, 0, 0, 0, 8, 0],
             attack: 1,
             held: (14, 1),
+            sprint: 0,
             cook_sec: 0.3,
             give_up_sec: 2.5,
         };
