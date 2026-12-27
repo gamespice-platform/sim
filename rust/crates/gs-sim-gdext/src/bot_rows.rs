@@ -16,6 +16,7 @@ use godot::prelude::*;
 use gs_sim_brain::fight::Standoff;
 use gs_sim_brain::memory::{Memory, event};
 use gs_sim_brain::recall::did;
+use gs_sim_brain::unstick;
 use gs_sim_math::Vec3 as V3;
 use std::sync::Arc;
 
@@ -93,6 +94,9 @@ mod tally {
     pub const LEN: usize = 12;
 }
 
+/// A route a plain think asked for: where it leads, its corners and their rides.
+pub(crate) type Road = (V3, Vec<V3>, Vec<i32>);
+
 /// What the plain thinks since the last settle did that the script mirrors.
 #[derive(Clone, Default)]
 struct Owed {
@@ -109,7 +113,8 @@ struct Owed {
     cancelled: bool,
     /// The corners passed since the last route (or settle), and that route.
     passed: f64,
-    road: Option<(V3, Vec<V3>, Vec<i32>)>,
+    road: Option<Road>,
+    freed: Freed,
 }
 
 /// A bot's row, kept between thinks.
@@ -143,6 +148,8 @@ pub(crate) struct Resident {
     /// Plain thinks the script was not told of yet (`GSSimBotMind::row_told`).
     untold: i64,
     owed: Owed,
+    /// The unstick's level after the last think (or when the row was written).
+    level: i64,
 }
 
 impl Default for Resident {
@@ -167,6 +174,7 @@ impl Default for Resident {
             plain: false,
             untold: 0,
             owed: Owed::default(),
+            level: 0,
         }
     }
 }
@@ -288,7 +296,7 @@ impl Resident {
             && sensed[1] as i64 & !i64::from(known) == 0
             && a[12] as i64 & !quiet == 0
             && a[5] as i64 & THROW == 0
-            && a[13] == 0.0
+            && (a[13] == 0.0 || freed_itself(a[13] as i64))
             && (marks || a[10] == 0.0)
     }
 
@@ -345,6 +353,23 @@ impl Resident {
             *n += (tricks >> (8 + 4 * i)) & 15;
         }
     }
+}
+
+/// Whether a stuck bot's think has all of it on the intent already. One given up on is told.
+fn freed_itself(stuck: i64) -> bool {
+    stuck & unstick::APPLIED != 0 && stuck & unstick::STRANDED == 0
+}
+
+/// What the plain thinks of a stuck bot did (`GSSimBotMind::freed`).
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Freed {
+    /// Windows that ended stuck.
+    pub(crate) windows: i64,
+    /// The waypoint and the route were given up, and nothing asked for since.
+    pub(crate) unrouted: bool,
+    /// It got away at some point.
+    pub(crate) calmed: bool,
+    any: bool,
 }
 
 pub(crate) fn put(r: &mut [f64], at: usize, v: Vector3) {
@@ -562,6 +587,7 @@ impl GSSimBotMind {
             let (goal, corners, rides) = self.road.left();
             kept.owed.road = Some((goal, corners.to_vec(), rides.to_vec()));
             kept.owed.passed = 0.0;
+            kept.owed.freed.unrouted = false;
         } else {
             kept.owed.passed += a[11];
         }
@@ -569,6 +595,16 @@ impl GSSimBotMind {
             && let Some(at) = picked
         {
             kept.row[25..28].copy_from_slice(&[at.x as f64, at.y as f64, at.z as f64]);
+        }
+        let stuck = a[13] as i64;
+        let (level, freed) = (self.unstick.level, &mut kept.owed.freed);
+        freed.any |= stuck != 0 || level != kept.level;
+        freed.windows += i64::from(stuck & unstick::STUCK != 0);
+        freed.calmed |= level == 0;
+        kept.level = level;
+        if stuck & unstick::REPLAN != 0 {
+            freed.unrouted = true;
+            kept.row[25..28].fill(f64::INFINITY);
         }
         let idle = events & (happened::LOOKED | happened::BUSY) == 0;
         let roamed = flags & flag::SEEN == 0 && a[15] as i64 == calm::ROAMED;
@@ -620,6 +656,7 @@ impl GSSimBotMind {
         kept.untold = 0;
         kept.standoff = Standoff::resumed(v3(spot), since, last);
         kept.owed = Owed::default();
+        kept.level = self.unstick.level;
         true
     }
 
@@ -635,63 +672,20 @@ impl GSSimBotMind {
     #[func]
     fn row_waypoint(&self) -> Vector3 {
         crate::calls::hit("GSSimBotMind.row_waypoint");
-        let r = &self.resident.row;
-        Vector3::new(r[25] as f32, r[26] as f32, r[27] as f32)
+        self.row_goes_to()
     }
 
     /// What the plain thinks since the last call (or `row_load`) did that the script's fields do
     /// not know, as they stood before the think now being taken when that one is not plain; and the
     /// row is let go. In order: the last plain think's clock, the thinks' step, the options of the
-    /// row, the scan turn, the yaw and pitch, the brain's stream counter, whether a style ran (1) and
-    /// whether `row_marks` has something (2), the style's counter and phase, the scene and how far up it is, the target's last seen velocity, the
-    /// stand-off's spot and clocks, whether the pick-up was called off, the corners passed, whether
+    /// row, the scan turn, the yaw and pitch, the brain's stream counter, whether a style ran (1),
+    /// whether `row_marks` has something (2) and whether the unstick did (4, for `row_settle_into`), the style's counter
+    /// and phase, the scene and how far up it is, the target's last seen velocity, the stand-off's spot and clocks, whether the pick-up was called off, the corners passed, whether
     /// a route was asked for (`row_road`); `tally`'s counts, the tricks', and `memory_state`'s row.
     #[func]
     fn row_settle(&mut self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.row_settle");
-        let kept = &mut self.resident;
-        let memory = if kept.plain { self.memory } else { kept.before };
-        kept.loaded = false;
-        let (r, owed) = (&kept.row, &kept.owed);
-        let style = owed.style.unwrap_or_default();
-        let marks = owed.marked || owed.begun != [0; PHASES];
-        let (spot, since, last) = kept.standoff.state();
-        let is = |on: bool| if on { 1.0 } else { 0.0 };
-        let mut out = vec![
-            kept.at,
-            r[14],
-            r[31],
-            kept.scan_turn as f64,
-            r[5],
-            r[6],
-            r[15],
-            is(owed.style.is_some()) + 2.0 * is(marks),
-            style.0,
-            style.1,
-            owed.scene,
-            owed.scene_up,
-            r[28],
-            r[29],
-            r[30],
-            f64::from(spot.x),
-            f64::from(spot.y),
-            f64::from(spot.z),
-            since,
-            last,
-            is(owed.cancelled),
-            owed.passed,
-            is(owed.road.is_some()),
-        ];
-        out.extend(owed.tally.iter().map(|&n| n as f64));
-        out.extend(owed.tricks.iter().map(|&n| n as f64));
-        out.extend(memory.to_row());
-        let road = kept.owed.road.take();
-        kept.owed = Owed {
-            road,
-            begun: kept.owed.begun,
-            ..Owed::default()
-        };
-        PackedFloat64Array::from(out)
+        PackedFloat64Array::from(self.settled())
     }
 
     /// The engagement as `row_settle`'s thinks left it, once that told of one: react_at, engaged_at,
@@ -700,26 +694,7 @@ impl GSSimBotMind {
     #[func]
     fn row_marks(&mut self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.row_marks");
-        let kept = &mut self.resident;
-        let b = if kept.plain {
-            self.body
-        } else {
-            kept.body_before
-        };
-        let is = |on: bool| if on { 1.0 } else { 0.0 };
-        let mut out = vec![
-            b.react_at,
-            b.engaged_at,
-            b.first.at,
-            b.first.error,
-            b.hesitate_until,
-            is(b.stop),
-            is(b.crouch),
-            is(b.cover),
-        ];
-        let begun = std::mem::take(&mut kept.owed.begun);
-        out.extend(begun.iter().map(|&n| n as f64));
-        PackedFloat64Array::from(out)
+        PackedFloat64Array::from(self.marks())
     }
 
     /// The road of the last route a plain think asked for, once `row_settle` told of one: where it
@@ -727,7 +702,7 @@ impl GSSimBotMind {
     #[func]
     fn row_road(&mut self) -> VarArray {
         crate::calls::hit("GSSimBotMind.row_road");
-        let Some((goal, corners, rides)) = self.resident.owed.road.take() else {
+        let Some((goal, corners, rides)) = self.road_taken() else {
             return VarArray::new();
         };
         let corners: PackedVector3Array = corners.into_iter().map(gv).collect();
@@ -757,6 +732,96 @@ impl GSSimBotMind {
     }
 }
 
+/// What the script's fields are behind by, for `row_settle` and `row_settle_into`.
+impl GSSimBotMind {
+    pub(crate) fn row_goes_to(&self) -> Vector3 {
+        let r = &self.resident.row;
+        Vector3::new(r[25] as f32, r[26] as f32, r[27] as f32)
+    }
+
+    /// `row_settle`'s row.
+    pub(crate) fn settled(&mut self) -> Vec<f64> {
+        let kept = &mut self.resident;
+        let memory = if kept.plain { self.memory } else { kept.before };
+        kept.loaded = false;
+        let (r, owed) = (&kept.row, &kept.owed);
+        let style = owed.style.unwrap_or_default();
+        let marks = owed.marked || owed.begun != [0; PHASES];
+        let (spot, since, last) = kept.standoff.state();
+        let is = |on: bool| if on { 1.0 } else { 0.0 };
+        let mut out = vec![
+            kept.at,
+            r[14],
+            r[31],
+            kept.scan_turn as f64,
+            r[5],
+            r[6],
+            r[15],
+            is(owed.style.is_some()) + 2.0 * is(marks) + 4.0 * is(owed.freed.any),
+            style.0,
+            style.1,
+            owed.scene,
+            owed.scene_up,
+            r[28],
+            r[29],
+            r[30],
+            f64::from(spot.x),
+            f64::from(spot.y),
+            f64::from(spot.z),
+            since,
+            last,
+            is(owed.cancelled),
+            owed.passed,
+            is(owed.road.is_some()),
+        ];
+        out.extend(owed.tally.iter().map(|&n| n as f64));
+        out.extend(owed.tricks.iter().map(|&n| n as f64));
+        out.extend(memory.to_row());
+        let road = kept.owed.road.take();
+        kept.owed = Owed {
+            road,
+            begun: kept.owed.begun,
+            freed: kept.owed.freed,
+            ..Owed::default()
+        };
+        out
+    }
+
+    /// `row_marks`' row.
+    pub(crate) fn marks(&mut self) -> Vec<f64> {
+        let kept = &mut self.resident;
+        let b = if kept.plain {
+            self.body
+        } else {
+            kept.body_before
+        };
+        let is = |on: bool| if on { 1.0 } else { 0.0 };
+        let mut out = vec![
+            b.react_at,
+            b.engaged_at,
+            b.first.at,
+            b.first.error,
+            b.hesitate_until,
+            is(b.stop),
+            is(b.crouch),
+            is(b.cover),
+        ];
+        let begun = std::mem::take(&mut kept.owed.begun);
+        out.extend(begun.iter().map(|&n| n as f64));
+        out
+    }
+
+    /// The unstick's level now, and what it did since the last call.
+    pub(crate) fn freed(&mut self) -> (i64, Freed) {
+        let freed = std::mem::take(&mut self.resident.owed.freed);
+        (self.unstick.level, freed)
+    }
+
+    pub(crate) fn road_taken(&mut self) -> Option<Road> {
+        self.resident.owed.road.take()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -766,6 +831,10 @@ mod tests {
     }
 
     fn answered_with(options: i64, sense: u32, act: i64) -> bool {
+        answered_stuck(options, sense, act, 0)
+    }
+
+    fn answered_stuck(options: i64, sense: u32, act: i64, stuck: i64) -> bool {
         let mut kept = Resident {
             keep: true,
             ..Resident::default()
@@ -775,7 +844,17 @@ mod tests {
         kept.answer[2] = f64::from(sense);
         kept.answer[1 + SENSED] = stage::DONE;
         kept.answer[1 + SENSED + 12] = act as f64;
+        kept.answer[1 + SENSED + 13] = stuck as f64;
         kept.is_plain()
+    }
+
+    #[test]
+    fn a_stuck_bot_that_frees_itself_is_plain_until_it_is_stranded() {
+        let stuck = (3 << unstick::LEVEL_SHIFT) | unstick::REPLAN | unstick::NUDGE;
+        assert!(!answered_stuck(0, 0, 0, stuck));
+        assert!(answered_stuck(0, 0, 0, stuck | unstick::APPLIED));
+        let stranded = stuck | unstick::APPLIED | unstick::STRANDED;
+        assert!(!answered_stuck(0, 0, 0, stranded));
     }
 
     #[test]

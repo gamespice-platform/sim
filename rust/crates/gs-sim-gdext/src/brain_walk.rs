@@ -11,6 +11,7 @@ use gs_sim_brain::memory::NOWHERE;
 use gs_sim_brain::num::{Stream, Vec2, Vec3};
 use gs_sim_brain::recall::{Pick, hunt, waypoint};
 use gs_sim_brain::roam::{Guide, Ladder, arrived};
+use gs_sim_brain::tricks::{Nearest, WALL_FROM, WALL_REACH, sides};
 
 /// What a walk did that the script mirrors.
 pub(crate) mod event {
@@ -237,6 +238,34 @@ impl GSSimBotMind {
     fn set_walkable(&mut self, walkable: Callable) {
         crate::calls::hit("GSSimBotMind.set_walkable");
         self.walkable = walkable;
+    }
+
+    /// The world's `wall_ahead(from, dir, reach) -> {normal, distance}` (empty: none), or an empty
+    /// callable for a game with none: where a think that frees itself (option 8192) looks for a wall
+    /// to run along.
+    #[func]
+    fn set_wall(&mut self, wall: Callable) {
+        crate::calls::hit("GSSimBotMind.set_wall");
+        self.wall = wall;
+    }
+
+    /// `GSBotTricks._find_wall`: the wall beside `here` worth running along, zero without one.
+    pub(crate) fn wall_beside(&self, here: Vec3, heading: Vec2) -> [f64; 3] {
+        let mut nearest = Nearest::new(heading);
+        if !self.wall.is_valid() {
+            return nearest.wall();
+        }
+        let from = gv(here + Vec3::new(0.0, WALL_FROM, 0.0)).to_variant();
+        for side in sides(heading) {
+            let dir = Vector3::new(side.x, 0.0, side.y).to_variant();
+            let args = [from.clone(), dir, WALL_REACH.to_variant()];
+            let hit = any_dict::element(&self.wall.call(&args));
+            let normal: Option<Vector3> = field(&hit, "normal");
+            if let (Some(normal), Some(distance)) = (normal, field::<f64>(&hit, "distance")) {
+                nearest.hit(v3(normal), distance);
+            }
+        }
+        nearest.wall()
     }
 
     /// `GSBotBrain._toward_route`, asking [`Self::set_ways`]' world. `riding`: a ladder ride is

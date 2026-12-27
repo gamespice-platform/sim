@@ -99,6 +99,11 @@ impl Road {
         )
     }
 
+    /// The next walk asks for a route again, whatever the goal; the corners stay until it answers.
+    pub fn forget(&mut self) {
+        self.goal = NOWHERE;
+    }
+
     /// The whole of `_toward_route`. `riding`: a ladder ride is under way, which passes one
     /// corner a step at most.
     pub fn walk(&mut self, here: Vec3, goal: Vec3, riding: bool, guide: &mut impl Guide) -> Walked {

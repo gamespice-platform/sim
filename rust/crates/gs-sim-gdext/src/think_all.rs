@@ -36,6 +36,8 @@ pub(crate) mod opt {
     pub const MARKS: i64 = 2048;
     /// The mind picks its next waypoint itself, among `set_places`' places.
     pub const PICKS: i64 = 4096;
+    /// The mind probes for walls and frees a stuck bot itself (`set_wall`, `set_walkable`).
+    pub const FREES: i64 = 8192;
 }
 
 /// `sense`'s flag for a think that keeps last think's scan.
@@ -218,7 +220,8 @@ fn asked(
             | set(opt::WALL_RUNNING, flag::WALL_RUNNING)
             | set(opt::AIR_JUMP, flag::AIR_JUMP_READY)
             | set(opt::RIDING, flag::RIDING)
-            | set(opt::WAYS, flag::WAYS),
+            | set(opt::WAYS, flag::WAYS)
+            | set(opt::FREES, flag::FREES),
         mode: -1,
         eye,
         here,

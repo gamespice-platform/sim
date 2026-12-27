@@ -43,14 +43,19 @@ impl Ground for World {
     }
 
     fn walkable(&mut self, at: Vec3) -> Vec3 {
-        if !self.walkable.is_valid() {
-            return NOWHERE;
-        }
-        self.walkable
-            .call(&[Vector3::new(at.x, at.y, at.z).to_variant()])
-            .try_to::<Vector3>()
-            .map_or(NOWHERE, v3)
+        walkable_near(&self.walkable, at)
     }
+}
+
+/// The walkable point nearest `at`, [`NOWHERE`] without one (or without a world to ask).
+pub(crate) fn walkable_near(world: &Callable, at: Vec3) -> Vec3 {
+    if !world.is_valid() {
+        return NOWHERE;
+    }
+    world
+        .call(&[Vector3::new(at.x, at.y, at.z).to_variant()])
+        .try_to::<Vector3>()
+        .map_or(NOWHERE, v3)
 }
 
 pub(crate) fn rows(a: &PackedVector3Array) -> Vec<Vec3> {
