@@ -77,6 +77,10 @@ fn roll_of(seed: u64, k: u64) -> f64 {
 const KICK: f64 = 1.0 / 0.441;
 const SUBSTEP: f64 = 1.0 / 120.0;
 const MAX_STEP: f64 = 0.1;
+/// Seconds the eyes take to follow a change in the head's pitch; a stride's nod is quicker and is taken out.
+const EYES_SECONDS: f64 = 0.3;
+/// The most the eyes hold the head off the clip, so a new pitch (a sprint, a crouch) is never far behind.
+const EYES_SLACK_DEG: f64 = 3.0;
 
 /// The script's tuned members, in the order it packs them.
 #[derive(Clone, Copy, Default)]
@@ -157,6 +161,8 @@ pub struct Secondary {
     nod: [f64; 2],
     chest_stride: [f64; 2],
     sway: [f64; 2],
+    /// The clock and the followed pitch of the head (degrees, forward) at the last draw.
+    eyes: Option<(f64, f64)>,
     last_stride: f64,
 }
 
@@ -416,7 +422,7 @@ impl Secondary {
             spring(&mut self.shrug, 0.0, 12.0, 0.75, h);
             if shape.overlap > 0.0 || shape.strafe_hip_deg != 0.0 || shape.hip_sway_m != 0.0 {
                 spring(&mut self.strafe, travel, 9.0 * quick, 0.8, h);
-                spring(&mut self.follow_lean, lean_to, 7.0 * quick, 0.45, h);
+                spring(&mut self.follow_lean, lean_to, 6.5 * quick, 1.0, h);
                 spring(&mut self.follow_side, side_to, 7.5 * quick, 0.45, h);
                 spring(&mut self.nod, self.follow_lean[0], 8.0 * quick, 0.5, h);
                 spring(&mut self.chest_stride, stride_to, 16.0 * quick, 0.7, h);
@@ -449,6 +455,7 @@ impl Secondary {
         self.nod = [0.0; 2];
         self.chest_stride = [0.0; 2];
         self.sway = [0.0; 2];
+        self.eyes = None;
         self.stride = 0.0;
         self.last_stride = 0.0;
     }
@@ -493,7 +500,7 @@ impl Secondary {
             self.fold[0],
             self.shrug[0],
         ];
-        // The chest and head go on past the pelvis's lean and come back to it.
+        // The chest and head come to the pelvis's lean after it has.
         let chest_lean = lerpf(lean, self.follow_lean[0], c.overlap);
         let chest_side = lerpf(side, self.follow_side[0], c.overlap);
         // Eyes held on the aim nod past a stop only a little.
@@ -585,6 +592,22 @@ impl Secondary {
                 }
             }
         }
+        // They hold their pitch through the stride's nod too, and come round to a new one.
+        if c.head_aim > 0.0 && bones[3] >= 0 {
+            // The aim's own pitch is left out, so the eyes do not trail the mouse.
+            let aim = self.pitch * t.head_aim_share * w * 180.0 / PI;
+            let seen = Self::lean_of(pose, bones[3], self.rig.head_rest, into) + aim;
+            let held = match self.eyes {
+                Some((at, mean)) if (0.0..0.5).contains(&(self.clock - at)) => {
+                    lerpf(mean, seen, 1.0 - (-(self.clock - at) / EYES_SECONDS).exp())
+                }
+                _ => seen,
+            };
+            self.eyes = Some((self.clock, held));
+            let back = clampf(held - seen, -EYES_SLACK_DEG, EYES_SLACK_DEG) * c.head_aim * w;
+            let e = turn(-back * PI / 180.0, 0.0, 0.0);
+            drew |= Self::turn_bone(pose, bones[3], e, into, out);
+        }
         drew
     }
 
@@ -611,6 +634,19 @@ impl Secondary {
         let yaw = f64::from(-f.x).atan2(f64::from(-f.z));
         if yaw.is_finite() {
             yaw * 180.0 / PI
+        } else {
+            0.0
+        }
+    }
+
+    /// Degrees `bone` has tipped forward from upright, from its turn since `rest`.
+    fn lean_of<P: Pose>(pose: &P, bone: i32, rest: Quat, into: Quat) -> f64 {
+        let since = quat_mul(chain_rotation(pose, bone), quat_inverse(rest));
+        let turned = quat_mul(quat_mul(into, since), quat_inverse(into));
+        let up = quat_xform(turned, Vec3::new(0.0, 1.0, 0.0));
+        let lean = f64::from(-up.z).atan2(f64::from(up.y));
+        if lean.is_finite() {
+            lean * 180.0 / PI
         } else {
             0.0
         }
@@ -872,6 +908,41 @@ mod shape_tests {
         s.tune(&[0.0; 21]);
         draw(&mut s, &mut pose, 5.0);
         assert!(yaw(&pose, HIPS).abs() < 0.01, "off puts the pelvis back");
+    }
+
+    #[test]
+    fn the_head_holds_its_pitch_through_a_nod_and_follows_a_new_one() {
+        let mut shape = [0.0; SHAPE_PARAMS];
+        shape[7] = 1.0;
+        let mut s = figure(shape, true);
+        let tipped = |deg: f64| {
+            let half = -deg * PI / 360.0;
+            [half.sin() as f32, 0.0, 0.0, half.cos() as f32]
+        };
+        let lean = |pose: &Rig8| {
+            let none = [0.0, 0.0, 0.0, 1.0];
+            Secondary::lean_of(pose, HEAD, none, none)
+        };
+        let mut frame = |s: &mut Secondary, deg: f64| {
+            s.step(1.0 / 60.0, &motion(Vec3::default(), true));
+            let mut pose = Rig8::new();
+            pose.rot[HEAD as usize] = tipped(deg);
+            draw(s, &mut pose, 0.0);
+            lean(&pose)
+        };
+        let (mut low, mut high) = (f64::MAX, f64::MIN);
+        for i in 0..180 {
+            let drawn = frame(&mut s, 3.0 * (TAU * 3.0 * f64::from(i) / 60.0).sin());
+            if i >= 120 {
+                (low, high) = (low.min(drawn), high.max(drawn));
+            }
+        }
+        assert!(high - low < 1.5, "6 degrees of nod drawn as {}", high - low);
+        let mut drawn = 0.0;
+        for _ in 0..180 {
+            drawn = frame(&mut s, 7.0);
+        }
+        assert!((drawn - 7.0).abs() < 0.1, "a held pitch is kept: {drawn}");
     }
 
     #[test]
