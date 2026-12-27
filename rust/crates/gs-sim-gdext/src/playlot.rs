@@ -222,6 +222,39 @@ pub struct GSSimPlaylot {
     wet_next: HashMap<i64, bool>,
 }
 
+/// One rope's pull. False while it is slack.
+fn pull_rope(
+    mut a: Gd<RigidBody3D>,
+    b: Option<Gd<RigidBody3D>>,
+    a_local: Vector3,
+    b_local: Vector3,
+    length: f64,
+    bias: f64,
+    delta: f64,
+) -> bool {
+    let near = rope_end(&a, a_local);
+    let far = b.as_ref().map_or_else(
+        || RopeEnd {
+            at: vec3(b_local),
+            centre: vec3(b_local),
+            linear: Vec3::new(0.0, 0.0, 0.0),
+            angular: Vec3::new(0.0, 0.0, 0.0),
+            inv_mass: 0.0,
+        },
+        |body| rope_end(body, b_local),
+    );
+    let Some((along, size)) = rope_pull(&near, &far, length, bias, delta) else {
+        return false;
+    };
+    if near.inv_mass > 0.0 {
+        tug(&mut a, &near, -along, size);
+    }
+    if let Some(mut b) = b.filter(|_| far.inv_mass > 0.0) {
+        tug(&mut b, &far, along, size);
+    }
+    true
+}
+
 #[godot_api]
 impl GSSimPlaylot {
     /// Where in `props` (gs-props instances) the rigid bodies faster than `limit_sq` are.
@@ -321,7 +354,7 @@ impl GSSimPlaylot {
     #[allow(clippy::too_many_arguments)] // the rope's own fields, one call a rope
     fn hold_rope(
         &self,
-        mut a: Gd<RigidBody3D>,
+        a: Gd<RigidBody3D>,
         b: Option<Gd<RigidBody3D>>,
         a_local: Vector3,
         b_local: Vector3,
@@ -330,27 +363,35 @@ impl GSSimPlaylot {
         delta: f64,
     ) -> bool {
         crate::calls::hit("GSSimPlaylot.hold_rope");
-        let near = rope_end(&a, a_local);
-        let far = b.as_ref().map_or_else(
-            || RopeEnd {
-                at: vec3(b_local),
-                centre: vec3(b_local),
-                linear: Vec3::new(0.0, 0.0, 0.0),
-                angular: Vec3::new(0.0, 0.0, 0.0),
-                inv_mass: 0.0,
-            },
-            |body| rope_end(body, b_local),
-        );
-        let Some((along, size)) = rope_pull(&near, &far, length, bias, delta) else {
-            return false;
-        };
-        if near.inv_mass > 0.0 {
-            tug(&mut a, &near, -along, size);
+        pull_rope(a, b, a_local, b_local, length, bias, delta)
+    }
+
+    /// [method hold_rope] for every rope of a tick, in order: rope `i` joins `a[i]` to `b[i]` (null for the world) at
+    /// `anchors[2i]` and `anchors[2i + 1]`. Nothing is pulled when the columns differ in length.
+    #[func]
+    fn hold_ropes(
+        &self,
+        a: VarArray,
+        b: VarArray,
+        anchors: PackedVector3Array,
+        lengths: PackedFloat64Array,
+        bias: f64,
+        delta: f64,
+    ) {
+        crate::calls::hit("GSSimPlaylot.hold_ropes");
+        let count = lengths.len();
+        if a.len() != count || b.len() != count || anchors.len() != count * 2 {
+            return;
         }
-        if let Some(mut b) = b.filter(|_| far.inv_mass > 0.0) {
-            tug(&mut b, &far, along, size);
+        let ends = anchors.as_slice().chunks_exact(2);
+        let bodies = a.iter_shared().zip(b.iter_shared());
+        for (((a, b), at), &length) in bodies.zip(ends).zip(lengths.as_slice()) {
+            let Ok(a) = a.try_to::<Gd<RigidBody3D>>() else {
+                continue;
+            };
+            let b = b.try_to::<Option<Gd<RigidBody3D>>>().ok().flatten();
+            pull_rope(a, b, at[0], at[1], length, bias, delta);
         }
-        true
     }
 
     /// Forgets who was wet and takes the liquids' splash boxes, with each one's surface height.
