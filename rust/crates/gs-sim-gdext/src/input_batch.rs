@@ -98,7 +98,7 @@ impl GSSimInputBatch {
     /// [method push] of a shooter's command, its body packed here as Fatal Contact's
     /// `FcNetCommand._write` does. [param row] is tick, delta, move x and y, yaw, pitch, move
     /// buttons, slot, fire buttons, weapon, view lag in quarter ticks, view back, view span and
-    /// whether the lag always goes; [param targets] seven whole numbers per view target: id, back,
+    /// whether the lag always goes, then, if given, the bits the weapon index takes; [param targets] seven whole numbers per view target: id, back,
     /// span, eased (0 or 1), x, y, z. False, recording nothing, for a row of another length.
     #[func]
     fn push_command(&self, row: PackedFloat64Array, targets: PackedInt64Array) -> bool {
