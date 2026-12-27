@@ -70,6 +70,41 @@ impl GSSimSurfCache {
         self.cache.len() as i64
     }
 
+    /// The entry to track from: the nearest of entries [param from] up to [param end], unless [param anywhere] is
+    /// nearer than that by [param ratio] (squared distances) and [param slack].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn follow(
+        &self,
+        from: i64,
+        end: i64,
+        anywhere: i64,
+        position: Vector3,
+        velocity: Vector3,
+        ratio: f64,
+        slack: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimSurfCache.follow");
+        let p = Vec3::new(position.x, position.y, position.z);
+        let v = Vec3::new(velocity.x, velocity.y, velocity.z);
+        let stretch = from.max(0) as usize..end.max(0) as usize;
+        let near = self.cache.nearest_in(stretch, p, v);
+        let elsewhere = usize::try_from(anywhere).map_or(f64::INFINITY, |i| self.cache.distance_squared(i, p, v));
+        match near {
+            Some((i, d)) if d <= ratio * elsewhere + slack => i as i64,
+            _ => anywhere,
+        }
+    }
+
+    /// The squared distance the lookup ranks entry [param index] by; infinite with no such entry.
+    #[func]
+    fn distance_squared(&self, index: i64, position: Vector3, velocity: Vector3) -> f64 {
+        crate::calls::hit("GSSimSurfCache.distance_squared");
+        let p = Vec3::new(position.x, position.y, position.z);
+        let v = Vec3::new(velocity.x, velocity.y, velocity.z);
+        usize::try_from(index).map_or(f64::INFINITY, |i| self.cache.distance_squared(i, p, v))
+    }
+
     /// The index of the entry nearest a state, or -1 with no entries.
     #[func]
     fn nearest(&self, position: Vector3, velocity: Vector3) -> i64 {

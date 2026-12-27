@@ -163,24 +163,54 @@ impl SurfCache {
     }
 
     fn scan(&self, bucket: &[u32], position: Vec3, velocity: Vec3, best: &mut Best) {
-        let p = [position.x, position.y, position.z].map(f64::from);
-        let v = [velocity.x, velocity.y, velocity.z].map(f64::from);
-        let weight = VELOCITY_SECONDS * VELOCITY_SECONDS;
         for &i in bucket {
-            let e = self.entries[i as usize].map(f64::from);
-            let (dx, dy, dz) = (e[0] - p[0], e[1] - p[1], e[2] - p[2]);
-            let mut d = dx * dx + dy * dy + dz * dz;
+            let e = &self.entries[i as usize];
+            let d = place_squared(e, position);
             if d >= best.d {
                 continue;
             }
-            let (dx, dy, dz) = (e[3] - v[0], e[4] - v[1], e[5] - v[2]);
-            d += (dx * dx + dy * dy + dz * dz) * weight;
+            let d = d + speed_squared(e, velocity);
             if d < best.d {
                 best.d = d;
                 best.index = i as i32;
             }
         }
     }
+
+    /// The squared distance entry `i` is ranked by; infinite with no such entry.
+    pub fn distance_squared(&self, i: usize, position: Vec3, velocity: Vec3) -> f64 {
+        let entry = self.entries.get(i);
+        entry.map_or(f64::INFINITY, |e| place_squared(e, position) + speed_squared(e, velocity))
+    }
+
+    /// The nearest of the entries in `stretch` and its squared distance, the first of equals.
+    pub fn nearest_in(&self, stretch: std::ops::Range<usize>, position: Vec3, velocity: Vec3) -> Option<(usize, f64)> {
+        let mut best = None;
+        let mut least = f64::INFINITY;
+        for i in stretch.start..stretch.end.min(self.entries.len()) {
+            let d = self.distance_squared(i, position, velocity);
+            if d < least {
+                least = d;
+                best = Some((i, d));
+            }
+        }
+        best
+    }
+}
+
+/// Metres squared between an entry's place and `p`.
+fn place_squared(e: &[f32; 6], p: Vec3) -> f64 {
+    let square = |a: f32, b: f32| {
+        let d = f64::from(a) - f64::from(b);
+        d * d
+    };
+    square(e[0], p.x) + square(e[1], p.y) + square(e[2], p.z)
+}
+
+/// What an entry's velocity adds: its squared difference from `v`, weighed as `VELOCITY_SECONDS` of travel.
+fn speed_squared(e: &[f32; 6], v: Vec3) -> f64 {
+    let weight = VELOCITY_SECONDS * VELOCITY_SECONDS;
+    place_squared(&[e[3], e[4], e[5], 0.0, 0.0, 0.0], v) * weight
 }
 
 #[cfg(test)]
