@@ -128,7 +128,12 @@ impl DrawnRow {
     /// From the state's number block and its pitch; `None` for a short block and for a body on a wall, whose lean the
     /// script advances.
     pub fn read(f: &[f64], pitch: f64) -> Option<Self> {
-        if f.len() < STATE_LEN || f[WALL_RUN_TIME] >= 0.0 {
+        Self::read_any(f, pitch).filter(|_| f[WALL_RUN_TIME] < 0.0)
+    }
+
+    /// [method DrawnRow::read] for a body on a wall too; `None` for a short block only.
+    pub fn read_any(f: &[f64], pitch: f64) -> Option<Self> {
+        if f.len() < STATE_LEN {
             return None;
         }
         Some(Self {
@@ -148,6 +153,26 @@ impl DrawnRow {
             dash: f[DASH_LEFT],
             walls: f[WALL_JUMPS] as i64,
         })
+    }
+
+    pub fn on_ground(&self) -> bool {
+        self.mode == GROUND
+    }
+}
+
+/// The move a body made since its cooldowns were [param dash] and [param launch] with [param walls] wall jumps taken: a
+/// rise in one is that move, 0 for none. A negative [param dash] is a body not seen before.
+pub fn move_made(dash: f64, launch: f64, walls: i64, drawn: &DrawnRow) -> i64 {
+    if dash < 0.0 {
+        0
+    } else if drawn.dash > dash + MOVE_ROSE {
+        MOVE_DASH
+    } else if drawn.launch > launch + MOVE_ROSE {
+        MOVE_LAUNCH
+    } else if drawn.walls > walls {
+        MOVE_WALL_JUMP
+    } else {
+        0
     }
 }
 
@@ -255,17 +280,7 @@ impl ClipRow {
 
     /// The move made since the last step, 0 for none.
     fn moved(&mut self, drawn: &DrawnRow) -> i64 {
-        let made = if self.dash < 0.0 {
-            0
-        } else if drawn.dash > self.dash + MOVE_ROSE {
-            MOVE_DASH
-        } else if drawn.launch > self.launch + MOVE_ROSE {
-            MOVE_LAUNCH
-        } else if drawn.walls > self.walls {
-            MOVE_WALL_JUMP
-        } else {
-            0
-        };
+        let made = move_made(self.dash, self.launch, self.walls, drawn);
         self.dash = drawn.dash;
         self.launch = drawn.launch;
         self.walls = drawn.walls;

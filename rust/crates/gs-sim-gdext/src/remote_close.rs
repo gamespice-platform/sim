@@ -3,14 +3,14 @@
 //! script is called only for a body that has something to do. Nothing is bound across a script call: a body handing
 //! itself back (`crowd_drop`) comes in through this same object.
 
+use crate::fc_client::figure::{self, GSSimFcFigures};
 use crate::remote_render::{GSSimRemoteRender, read_rules};
 use crate::remote_rows::{Row, Stepped};
 use godot::classes::Engine;
 use godot::prelude::*;
 use gs_sim_present::gate::{GateIn, REST_STEPS, REST_TAIL};
 use gs_sim_present::rows::{
-    EVENT_AIM, EVENT_SPRINT, EVENT_SPRINTING, EVENT_SWING, MOVE_DASH, MOVE_LAUNCH, MOVE_SHIFT,
-    MOVE_WALL_JUMP, ROW_NUMS, WORK_STEPS, WORK_TAIL, WORK_TELL,
+    EVENT_AIM, EVENT_SPRINT, EVENT_SPRINTING, EVENT_SWING, MOVE_SHIFT, ROW_NUMS, WORK_STEPS, WORK_TAIL, WORK_TELL,
 };
 
 /// The most a turned body may be off its own pose and still count as settled, in degrees (the script's
@@ -34,12 +34,12 @@ macro_rules! names {
     };
 }
 names! {
-    _anim_min_dt, _animate_figure, _clip_arm, _f, _figure_move, _fore_figure, _fore_node, _gate_native, _held_fitted,
-    _held_native, _held_sprite, _held_told_id, _near_hide_due, _present_tail, _row_armed, _row_drop, _step_figure,
-    _stride_frame, _strike_figure, _tail_told, _tail_wanted, _tell_held, aim, beyond_figure, body_mesh, body_motion,
-    body_roll, body_yaw, camera, controller, dash, equipped, figure, fire_seq, health, held, interpolate_body, is_alive,
-    launch, mesh, mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_switching, mirror_weapon,
-    mirrored, pitch, sprinting, state, visible, wall_jump, wall_normal, weapons, windup,
+    _anim_min_dt, _animate_figure, _clip_arm, _f, _fore_figure, _fore_node, _gate_native, _held_fitted,
+    _held_native, _held_sprite, _held_told_id, _near_hide_due, _present_tail, _row_armed, _row_drop,
+    _stride_frame, _tail_told, _tail_wanted, _tell_held, aim, beyond_figure, body_mesh, body_motion,
+    body_roll, body_yaw, camera, controller, equipped, figure, fire_seq, health, held, interpolate_body, is_alive,
+    mesh, mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_switching, mirror_weapon,
+    mirrored, pitch, sprinting, state, visible, wall_normal, weapons, windup,
 }
 
 /// What [method GSSimRemoteRender.crowd_play] leaves for [method GSSimRemoteRender.crowd_close].
@@ -178,14 +178,6 @@ fn settled(body: &mut Gd<Object>, dead: &StringName, k: &Names) -> Option<([i64;
     Some((refs, nums))
 }
 
-/// The figures a frame steps, for one call at its end.
-struct Batch {
-    open: bool,
-    figures: VarArray,
-    speeds: PackedFloat64Array,
-    deltas: PackedFloat64Array,
-}
-
 /// One clip step worked out here.
 struct ClipStep {
     speed: f64,
@@ -194,21 +186,20 @@ struct ClipStep {
 }
 
 /// Tells the figure what a clip step changed, then steps it.
-fn take_step(body: &mut Gd<Object>, figure: &mut Gd<Object>, c: &ClipStep, step: f64, out: &mut Batch, k: &Names) {
+fn take_step(
+    body: &mut Gd<Object>,
+    figure: &mut Gd<Object>,
+    c: &ClipStep,
+    step: f64,
+    figures: &mut Gd<GSSimFcFigures>,
+    k: &Names,
+) {
     body.set(
         &k._stride_frame,
         &(Engine::singleton().get_process_frames() as i64).to_variant(),
     );
     if c.events != 0 {
-        let made = match (c.events >> MOVE_SHIFT) & 3 {
-            MOVE_DASH => Some(&k.dash),
-            MOVE_LAUNCH => Some(&k.launch),
-            MOVE_WALL_JUMP => Some(&k.wall_jump),
-            _ => None,
-        };
-        if let Some(name) = made {
-            body.call(&k._figure_move, &[name.to_variant()]);
-        }
+        figure::play_move(figures, body, figure, (c.events >> MOVE_SHIFT) & 3);
         if c.events & EVENT_SPRINT != 0 {
             figure.set(
                 &k.sprinting,
@@ -219,15 +210,29 @@ fn take_step(body: &mut Gd<Object>, figure: &mut Gd<Object>, c: &ClipStep, step:
             figure.call(&k.aim, &[c.aim.to_variant()]);
         }
         if c.events & EVENT_SWING != 0 {
-            body.call(&k._strike_figure, &[]);
+            figure::strike(figures, body, figure);
         }
     }
-    if out.open {
-        out.figures.push(&figure.to_variant());
-        out.speeds.push(c.speed);
-        out.deltas.push(step);
+    figure::step(figures, body, figure, c.speed, step);
+}
+
+/// The clip step of a body the crowd rows do not step: gs-sim's, or its own in a script extending the player's.
+fn animate(
+    this: &mut Gd<GSSimRemoteRender>,
+    figures: &mut Gd<GSSimFcFigures>,
+    body: &mut Gd<Object>,
+    drawn: &Gd<Object>,
+    step: f64,
+    wrap: i64,
+    k: &Names,
+) {
+    if this.bind_mut().plain_body(body) {
+        figure::animate(figures, body, drawn, step, wrap);
     } else {
-        body.call(&k._step_figure, &[c.speed.to_variant(), step.to_variant()]);
+        body.call(
+            &k._animate_figure,
+            &[drawn.to_variant(), step.to_variant()],
+        );
     }
 }
 
@@ -271,9 +276,9 @@ impl GSSimRemoteRender {
 impl GSSimRemoteRender {
     /// Runs the anim gate of the first [param n] bodies of [param queue], presented by the script from [param drawn]
     /// after [param deltas], and then every step and gun retelling the last [method crowd_step] left for [param bodies].
-    /// Answers the figures to step, their ground speeds and the times they step by, for one call at the frame's end;
-    /// with [param batched] false they are stepped here and the answer is empty. [param rules] are [method rest]'s,
-    /// [param wrap] the fire sequence's and [param dead] a dead figure's state. [method crowd_close] ends it.
+    /// The figures are stepped through [param figures], which queues them while its batch is open. [param rules] are
+    /// [method rest]'s, [param wrap] the fire sequence's and [param dead] a dead figure's state. [method crowd_close]
+    /// ends it.
     #[allow(clippy::too_many_arguments)]
     #[func(gd_self)]
     fn crowd_play(
@@ -285,18 +290,12 @@ impl GSSimRemoteRender {
         n: i64,
         rules: PackedFloat64Array,
         wrap: i64,
-        batched: bool,
+        mut figures: Gd<GSSimFcFigures>,
         dead: StringName,
-    ) -> VarArray {
+    ) {
         crate::calls::hit("GSSimRemoteRender.crowd_play");
         let names = this.bind_mut().close_names();
         let k = &*names;
-        let mut out = Batch {
-            open: batched,
-            figures: VarArray::new(),
-            speeds: PackedFloat64Array::new(),
-            deltas: PackedFloat64Array::new(),
-        };
         let mut stepped = std::mem::take(&mut this.bind_mut().crowd.stepped);
         this.bind_mut().closing.tails.clear();
 
@@ -314,7 +313,7 @@ impl GSSimRemoteRender {
 
         let Some(rules) = read_rules(rules.as_slice()) else {
             godot_error!("GSSimRemoteRender.crowd_play: {} rules, not 5", rules.len());
-            return VarArray::new();
+            return;
         };
         let n = usize::try_from(n).unwrap_or(0).min(queue.len());
         let (mut at, mut ids, mut inputs) = (Vec::new(), Vec::new(), Vec::new());
@@ -359,8 +358,11 @@ impl GSSimRemoteRender {
                 continue;
             }
             let i = at[row];
-            if let Some(mut body) = queue.get(i).as_ref().and_then(live) {
-                body.call(&k._animate_figure, &[drawn.at(i), step.to_variant()]);
+            if let (Some(mut body), Some(state)) = (
+                queue.get(i).as_ref().and_then(live),
+                drawn.get(i).as_ref().and_then(live),
+            ) {
+                animate(&mut this, &mut figures, &mut body, &state, step, wrap, k);
             }
         }
 
@@ -386,18 +388,12 @@ impl GSSimRemoteRender {
                 Some(_) if !shown => {
                     // Hidden: the script freezes it.
                     body.call(&k._row_drop, &[]);
-                    body.call(
-                        &k._animate_figure,
-                        &[state.to_variant(), s.step.to_variant()],
-                    );
+                    animate(&mut this, &mut figures, &mut body, &state, s.step, wrap, k);
                     continue;
                 }
-                Some(c) => take_step(&mut body, &mut figure, &c, s.step, &mut out, k),
+                Some(c) => take_step(&mut body, &mut figure, &c, s.step, &mut figures, k),
                 None => {
-                    body.call(
-                        &k._animate_figure,
-                        &[state.to_variant(), s.step.to_variant()],
-                    );
+                    animate(&mut this, &mut figures, &mut body, &state, s.step, wrap, k);
                 }
             }
             if yes(&body, &k._row_armed)
@@ -407,7 +403,6 @@ impl GSSimRemoteRender {
             }
         }
         this.bind_mut().crowd.stepped = stepped;
-        varray![&out.figures, &out.speeds, &out.deltas]
     }
 
     /// Ends what [method crowd_play] began, with the same arguments, once the queued clips are written: the work after

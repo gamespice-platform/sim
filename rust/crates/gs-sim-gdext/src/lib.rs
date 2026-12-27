@@ -156,6 +156,7 @@ mod events;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod falls;
 #[cfg(feature = "figure")]
+mod fc_client;
 mod figure;
 #[cfg(feature = "figure")]
 mod figure_batch;

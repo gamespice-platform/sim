@@ -1,0 +1,4 @@
+//! Fatal Contact's client side: what a present, a camera or a view of that game runs per frame or per body. Script
+//! members are reached by name, so nothing here needs the game's scripts to load.
+
+pub(crate) mod figure;
