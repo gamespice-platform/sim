@@ -130,6 +130,7 @@ impl GSSimRosterLanes {
         cut: f64,
         reach: f64,
     ) {
+        crate::calls::hit("GSSimRosterLanes.set_view");
         self.view = Some(View {
             native,
             bodies,
@@ -142,6 +143,7 @@ impl GSSimRosterLanes {
     /// No hull is moved in the runs that follow.
     #[func]
     fn clear_view(&mut self) {
+        crate::calls::hit("GSSimRosterLanes.clear_view");
         self.view = None;
     }
 
