@@ -160,6 +160,7 @@ const MODULES := {
 	&"roster_setup": &"GSSimRosterSetup",
 	&"net_pull_roster": &"GSSimNetPullRoster",
 	&"npc_steer": &"GSSimNpcSteer",
+	&"npc_turns": &"GSSimNpcTurns",
 	&"prey": &"GSSimPrey",
 	&"contacts": &"GSSimBotContacts",
 	&"volumes": &"GSSimVolumes",

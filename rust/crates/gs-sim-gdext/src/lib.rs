@@ -359,6 +359,8 @@ mod npc_ai_tree;
 mod npc_director;
 #[cfg(feature = "npc_steer")]
 mod npc_steer;
+#[cfg(feature = "npc_steer")]
+mod npc_turns;
 #[cfg(feature = "objective")]
 mod objective;
 #[cfg(feature = "motor")]
