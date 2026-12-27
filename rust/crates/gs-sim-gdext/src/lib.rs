@@ -445,6 +445,8 @@ mod shot_impacts;
 #[cfg(feature = "audio")]
 mod shot_player;
 #[cfg(feature = "weather")]
+mod sky_light;
+#[cfg(feature = "weather")]
 mod snow_live;
 #[cfg(feature = "present")]
 mod stat_graph;
