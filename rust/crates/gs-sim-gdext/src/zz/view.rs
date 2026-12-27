@@ -484,6 +484,15 @@ impl GSSimZombieView {
         }
     }
 
+    /// A limb came off: a body that lost a leg crawls.
+    #[func]
+    fn limb_gone(&mut self, limb: StringName) {
+        crate::calls::hit("GSSimZombieView.limb_gone");
+        if limb.to_string().starts_with("leg") {
+            self.m.legs_gone += 1;
+        }
+    }
+
     #[func]
     fn set_legs_gone(&mut self, gone: i64) {
         crate::calls::hit("GSSimZombieView.set_legs_gone");

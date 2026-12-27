@@ -1,0 +1,525 @@
+//! `GSSimZombieHazards`: one tick of everything thrown and everything burning in Zombie Zone (`zz_hazards.gd`,
+//! `zz_grenades.gd`). The script keeps the entries and says what a thing does when it lands or goes off; the loops, the
+//! rays and the tests against the survivors are here.
+
+use godot::builtin::AnyArray;
+use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
+use godot::prelude::*;
+
+use crate::zz_survivor::{is_alive, object, read, stand};
+
+/// Half a survivor's height: what a thrown thing has to pass near.
+const MIDDLE: f32 = 0.9;
+/// How far above or below its floor an area still reaches a survivor.
+const AREA_REACH: f32 = 1.0;
+/// How long a thing without a fuse flies at most.
+const LONGEST_FLIGHT: f64 = 8.0;
+/// How long a survivor keeps burning out of the fire.
+const SURVIVOR_AFTERBURN: f64 = 0.6;
+/// `ZzZombieBody.FLAG_BURNING`.
+const FLAG_BURNING: i64 = 1;
+/// How far off a surface a bounced grenade is put.
+const OFF_WALL: f32 = 0.02;
+
+fn number(of: &Variant) -> Option<f64> {
+    of.try_to::<f64>()
+        .ok()
+        .or_else(|| of.try_to::<i64>().ok().map(|whole| whole as f64))
+}
+
+fn real(entry: &VarDictionary, name: &str, or: f64) -> f64 {
+    entry.get(name).and_then(|v| number(&v)).unwrap_or(or)
+}
+
+fn whole(entry: &VarDictionary, name: &str) -> i64 {
+    real(entry, name, 0.0) as i64
+}
+
+fn point(entry: &VarDictionary, name: &str) -> Vector3 {
+    entry
+        .get(name)
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_default()
+}
+
+fn put(entry: &mut VarDictionary, name: &str, value: Variant) {
+    entry.set(&name.to_variant(), &value);
+}
+
+fn field(of: &Gd<Object>, name: &str) -> f64 {
+    number(&of.get(name)).unwrap_or(0.0)
+}
+
+fn table(of: &Gd<Object>, name: &str) -> VarDictionary {
+    of.get(name).try_to().unwrap_or_default()
+}
+
+/// The entries' ids now: a callback may add or drop entries while the loop runs.
+fn ids(entries: &VarDictionary) -> Vec<Variant> {
+    entries.keys_array().iter_shared().collect()
+}
+
+/// A survivor who can be hurt, where it stood when the tick asked.
+struct Stood {
+    who: Gd<Object>,
+    feet: Vector3,
+}
+
+impl Stood {
+    /// Asked again on a match: an earlier hit of this tick may have killed it.
+    fn in_play(&self) -> bool {
+        self.who.is_instance_valid() && is_alive(&self.who) && !read::<bool>(&self.who, "watching")
+    }
+}
+
+/// The game for one tick, with the survivors and the ray gathered the first time something needs them.
+struct Field {
+    game: Gd<Object>,
+    survivors: Option<Vec<Stood>>,
+    ray: Option<Option<(Gd<PhysicsDirectSpaceState3D>, Gd<PhysicsRayQueryParameters3D>)>>,
+}
+
+impl Field {
+    fn new(game: Gd<Object>) -> Self {
+        Self {
+            game,
+            survivors: None,
+            ray: None,
+        }
+    }
+
+    fn survivors(&mut self) -> &[Stood] {
+        let game = &mut self.game;
+        self.survivors.get_or_insert_with(|| {
+            game.call("survivors", &[])
+                .try_to::<AnyArray>()
+                .map(|all| {
+                    all.iter_shared()
+                        .filter_map(object)
+                        .filter_map(|who| stand(&who).map(|(feet, _)| Stood { who, feet }))
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+    }
+
+    /// The first survivor whose middle is within `radius` of the segment.
+    fn struck(&mut self, from: Vector3, to: Vector3, radius: f64) -> Option<Variant> {
+        let along = to - from;
+        let length = along.length_squared();
+        self.survivors()
+            .iter()
+            .find(|s| {
+                let middle = s.feet + Vector3::new(0.0, MIDDLE, 0.0);
+                let t = if length > 0.0 {
+                    ((middle - from).dot(along) / length).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                f64::from((from + along * t).distance_to(middle)) <= radius && s.in_play()
+            })
+            .map(|s| s.who.get("player_id"))
+    }
+
+    fn within(&mut self, at: Vector3, radius: f64) -> Vec<Gd<Object>> {
+        self.survivors()
+            .iter()
+            .filter(|s| {
+                let off = s.feet - at;
+                off.y.abs() <= AREA_REACH
+                    && f64::from(Vector2::new(off.x, off.z).length()) <= radius
+                    && s.in_play()
+            })
+            .map(|s| s.who.clone())
+            .collect()
+    }
+
+    /// Where the segment first meets the world, and the surface's normal.
+    fn hit(&mut self, from: Vector3, to: Vector3) -> Option<(Vector3, Vector3)> {
+        let game = &mut self.game;
+        let (space, query) = self
+            .ray
+            .get_or_insert_with(|| {
+                let space = game
+                    .clone()
+                    .try_cast::<Node3D>()
+                    .ok()?
+                    .get_world_3d()?
+                    .get_direct_space_state()?;
+                let mut query = PhysicsRayQueryParameters3D::new_gd();
+                query.set_collision_mask(number(&game.call("world_mask", &[]))? as u32);
+                Some((space, query))
+            })
+            .as_mut()?;
+        query.set_from(from);
+        query.set_to(to);
+        let found = space.intersect_ray(&*query);
+        let at = found.get("position")?.try_to().ok()?;
+        Some((at, point(&found, "normal")))
+    }
+
+    fn zombies(&mut self, at: Vector3, radius: f64) -> Option<AnyArray> {
+        object(self.game.get("horde"))?
+            .call("zombies_near", &[at.to_variant(), radius.to_variant()])
+            .try_to()
+            .ok()
+    }
+
+    /// Standing in the fire: gathered here, and the game asked only when a whole point is owed.
+    fn hurt(&mut self, player: &Gd<Object>, amount: f64, owner: i64, kind: &Variant) {
+        let mut backlog = table(&self.game, "_hurt_backlog");
+        let key = player.get("player_id");
+        let owed = backlog.get(&key).and_then(|v| number(&v)).unwrap_or(0.0) + amount;
+        if owed < 1.0 {
+            backlog.set(&key, &owed.to_variant());
+            return;
+        }
+        self.game.call(
+            "hazard_damage",
+            &[
+                player.to_variant(),
+                amount.to_variant(),
+                owner.to_variant(),
+                kind.clone(),
+            ],
+        );
+    }
+}
+
+/// `GSGrenade.step` with the world's ray: true when it goes off.
+fn step(g: &mut Gd<Object>, world: &mut Field, dt: f64) -> bool {
+    let fuse = read::<i64>(g, "fuse");
+    let mut velocity: Vector3 = read(g, "velocity");
+    if fuse <= 0
+        && object(g.get("spawn"))
+            .is_some_and(|spawn| read::<Vector3>(&spawn, "velocity") == Vector3::ZERO)
+    {
+        return true;
+    }
+    g.set("fuse", &(fuse - 1).to_variant());
+    if read::<bool>(g, "stuck") {
+        return fuse <= 1;
+    }
+    let Some(rules) = object(g.get("rules")) else {
+        return fuse <= 1;
+    };
+    velocity.y -= (field(g, "gravity") * dt) as f32;
+    velocity *= (-field(&rules, "damping") * dt).exp() as f32;
+    let from: Vector3 = read(g, "position");
+    let to = from + velocity * dt as f32;
+    let Some((mut at, normal)) = world.hit(from, to) else {
+        g.set("velocity", &velocity.to_variant());
+        g.set("position", &to.to_variant());
+        return fuse <= 1;
+    };
+    let bounces = read::<i64>(g, "bounces") + 1;
+    g.set("bounces", &bounces.to_variant());
+    let impact = read::<bool>(g, "explode_on_impact");
+    if !impact && read::<bool>(g, "sticks") {
+        g.set("stuck", &true.to_variant());
+        velocity = Vector3::ZERO;
+    } else if !impact {
+        let into = normal * velocity.dot(normal);
+        velocity = (velocity - into) * field(&rules, "friction") as f32
+            - into * field(&rules, "bounce") as f32;
+        at += normal * OFF_WALL;
+        let most = field(&rules, "max_bounces");
+        if f64::from(velocity.length()) < field(&rules, "rest_speed")
+            || (most >= 1.0 && bounces >= most as i64)
+        {
+            velocity = Vector3::ZERO;
+        }
+    }
+    g.set("velocity", &velocity.to_variant());
+    g.set("position", &at.to_variant());
+    impact || fuse <= 1
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimZombieHazards {}
+
+#[godot_api]
+impl GSSimZombieHazards {
+    /// One tick of `zz_hazards.gd`: what flies, what lies on the ground, and who burns.
+    #[func]
+    fn advance(mut hazards: Gd<Object>, config: Gd<Object>, gravity: f64, delta: f64) {
+        crate::calls::hit("GSSimZombieHazards.advance");
+        let Some(mut game) = object(hazards.get("game")) else {
+            return;
+        };
+        let now = number(&game.call("now", &[])).unwrap_or(0.0);
+        let tuned = |name: &str| field(&config, name);
+        let mut world = Field::new(game);
+        fly(&mut hazards, &mut world, now, gravity, delta, &tuned);
+        spread(&mut hazards, &mut world, now, delta, &tuned);
+        burn(&hazards, &mut world.game, now, tuned("hazard_burn_dps") * delta);
+    }
+
+    /// One tick of the grenades in the air (`zz_grenades.gd`): `_go_off` for one that is done, `hazards.bounced` for one
+    /// that struck something.
+    #[func]
+    fn fly_grenades(mut grenades: Gd<Object>, tick_rate: i64) {
+        crate::calls::hit("GSSimZombieHazards.fly_grenades");
+        let mut flying = table(&grenades, "_flying");
+        if flying.is_empty() {
+            return;
+        }
+        let Some(game) = object(grenades.get("game")) else {
+            return;
+        };
+        let mut world = Field::new(game);
+        let dt = 1.0 / tick_rate.max(1) as f64;
+        for id in ids(&flying) {
+            let Some(entry) = flying
+                .get(&id)
+                .and_then(|e| e.try_to::<VarDictionary>().ok())
+            else {
+                continue;
+            };
+            let Some(mut g) = entry.get("g").and_then(object) else {
+                continue;
+            };
+            let bounces = read::<i64>(&g, "bounces");
+            if step(&mut g, &mut world, dt) {
+                flying.remove(&id);
+                let def = entry.get("def").unwrap_or_default();
+                grenades.call("_go_off", &[id, g.to_variant(), def]);
+            } else if read::<i64>(&g, "bounces") != bounces {
+                // The clients fly a plain arc; tell them where it struck and how it left.
+                if let Some(mut hazards) = object(world.game.get("hazards")) {
+                    hazards.emit_signal(
+                        "bounced",
+                        &[id, g.get("position"), g.get("velocity")],
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn fly(
+    hazards: &mut Gd<Object>,
+    world: &mut Field,
+    now: f64,
+    gravity: f64,
+    delta: f64,
+    tuned: &dyn Fn(&str) -> f64,
+) {
+    let mut flying = table(hazards, "flying");
+    for id in ids(&flying) {
+        let Some(mut p) = flying
+            .get(&id)
+            .and_then(|e| e.try_to::<VarDictionary>().ok())
+        else {
+            continue;
+        };
+        let kind = p.get("kind").unwrap_or_default();
+        let owner = whole(&p, "owner").to_variant();
+        let amount = real(&p, "amount", 0.0).to_variant();
+
+        // A fused grenade goes off on time, in the air or on the ground.
+        let due = real(&p, "detonate_at", -1.0);
+        if due >= 0.0 && now >= due {
+            flying.remove(&id);
+            world.game.call(
+                "explode",
+                &[
+                    point(&p, "at").to_variant(),
+                    real(&p, "radius", 0.0).to_variant(),
+                    amount,
+                    owner,
+                    kind,
+                    0.5.to_variant(),
+                ],
+            );
+            continue;
+        }
+        if p.get("rest").is_some_and(|rest| rest.booleanize()) {
+            continue;
+        }
+
+        // A pipe on the ground: beeping, then a bang.
+        let fuse = real(&p, "fuse", -1.0);
+        if fuse >= 0.0 {
+            put(&mut p, "fuse", (fuse - delta).to_variant());
+            if fuse - delta <= 0.0 {
+                flying.remove(&id);
+                world.game.call(
+                    "explode",
+                    &[
+                        point(&p, "at").to_variant(),
+                        6.0.to_variant(),
+                        amount,
+                        owner,
+                        StringName::from("pipe").to_variant(),
+                        0.0.to_variant(),
+                    ],
+                );
+            }
+            continue;
+        }
+
+        let from = point(&p, "at");
+        let mut velocity = point(&p, "velocity");
+        velocity.y -= (gravity * real(&p, "gravity", 1.0) * delta) as f32;
+        let to = from + velocity * delta as f32;
+        put(&mut p, "velocity", velocity.to_variant());
+
+        let name = kind.to_string();
+        let body = match name.as_str() {
+            "rock" => Some(tuned("hazard_rock_hit_radius")),
+            "goo_spit" => Some(tuned("hazard_goo_hit_radius")),
+            _ => None,
+        };
+        if let Some(victim) = body.and_then(|radius| world.struck(from, to, radius)) {
+            flying.remove(&id);
+            if name == "rock" {
+                world
+                    .game
+                    .call("rock_hit", &[victim, to.to_variant(), amount, owner]);
+            } else {
+                world
+                    .game
+                    .call("goo_hit", &[victim, amount, owner.clone()]);
+                let own = (-1.0).to_variant();
+                hazards.call(
+                    "add",
+                    &[
+                        StringName::from("goo").to_variant(),
+                        to.to_variant(),
+                        own.clone(),
+                        own.clone(),
+                        own,
+                        owner,
+                    ],
+                );
+            }
+            hazards.emit_signal("landed", &[id, kind, to.to_variant()]);
+            continue;
+        }
+
+        // A rocket goes off on the first zombie it meets, not on the wall behind the crowd: the world ray does not see
+        // zombies.
+        let met = name == "rocket"
+            && world
+                .zombies(to - Vector3::new(0.0, 1.0, 0.0), 1.1)
+                .is_some_and(|near| !near.is_empty());
+        let at = if met {
+            to
+        } else {
+            match world.hit(from, to) {
+                Some((at, _)) => at,
+                None if real(&p, "since", 0.0) + LONGEST_FLIGHT > now => {
+                    put(&mut p, "at", to.to_variant());
+                    continue;
+                }
+                None => to,
+            }
+        };
+        hazards.call("_land", &[id, p.to_variant(), at.to_variant()]);
+    }
+}
+
+fn spread(
+    hazards: &mut Gd<Object>,
+    world: &mut Field,
+    now: f64,
+    delta: f64,
+    tuned: &dyn Fn(&str) -> f64,
+) {
+    let mut areas = table(hazards, "areas");
+    if areas.is_empty() {
+        return;
+    }
+    let pooled = table(hazards, "profiles");
+    let mut burning = table(hazards, "_burning");
+    for id in ids(&areas) {
+        let Some(a) = areas
+            .get(&id)
+            .and_then(|e| e.try_to::<VarDictionary>().ok())
+        else {
+            continue;
+        };
+        let kind = a.get("kind").unwrap_or_default();
+        if pooled.contains_key(&kind) {
+            continue;
+        }
+        if real(&a, "until", 0.0) <= now {
+            areas.remove(&id);
+            hazards.emit_signal("area_ended", &[id]);
+            continue;
+        }
+        let at = point(&a, "at");
+        // A pool spreads over its first second rather than appearing whole.
+        let radius = real(&a, "radius", 0.0) * (now - real(&a, "since", 0.0)).clamp(0.2, 1.0);
+        let amount = real(&a, "amount", 0.0) * delta;
+        match kind.to_string().as_str() {
+            "fire" => {
+                let owner = whole(&a, "owner");
+                for mut player in world.within(at, radius) {
+                    world.hurt(&player, amount, owner, &kind);
+                    let until = field(&player, "burning_until").max(now + SURVIVOR_AFTERBURN);
+                    player.set("burning_until", &until.to_variant());
+                }
+                let until = (now + tuned("hazard_afterburn_seconds")).to_variant();
+                for npc in world.zombies(at, radius + 0.4).iter().flat_map(|near| {
+                    near.iter_shared().filter_map(object).collect::<Vec<_>>()
+                }) {
+                    burning.set(&npc.get("instance_id"), &until);
+                }
+            }
+            "heal" => {
+                for mut player in world.within(at, radius) {
+                    player.call("heal_real", &[amount.to_variant()]);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn burn(hazards: &Gd<Object>, game: &mut Gd<Object>, now: f64, amount: f64) {
+    let mut burning = table(hazards, "_burning");
+    if burning.is_empty() {
+        return;
+    }
+    let Some(npcs) = object(game.get("horde"))
+        .and_then(|horde| object(horde.get("spawner")))
+        .map(|spawner| table(&spawner, "_npcs"))
+    else {
+        return;
+    };
+    for id in ids(&burning) {
+        let lit = npcs
+            .get(&id)
+            .and_then(object)
+            .filter(|npc| read::<bool>(npc, "alive"))
+            .and_then(|npc| object(npc.get("node")).map(|body| (npc, body)));
+        let Some((npc, mut body)) = lit else {
+            burning.remove(&id);
+            continue;
+        };
+        let on = burning.get(&id).and_then(|v| number(&v)).unwrap_or(0.0) > now;
+        let flags = read::<i64>(&body, "flags");
+        let next = if on {
+            flags | FLAG_BURNING
+        } else {
+            flags & !FLAG_BURNING
+        };
+        if next != flags {
+            body.set("flags", &next.to_variant());
+        }
+        if !on {
+            burning.remove(&id);
+            continue;
+        }
+        // The brute burns slower: it is meant to be lit and then run from.
+        let brute = object(npc.get("def")).is_some_and(|def| def.get("id").to_string() == "brute");
+        let share = if brute { 0.5 } else { 1.0 };
+        game.call(
+            "burn_zombie",
+            &[npc.to_variant(), (amount * share).to_variant()],
+        );
+    }
+}
