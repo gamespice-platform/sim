@@ -4,11 +4,13 @@
 //! The scripts are the spec (Zombie Zone's `zz_game.gd`, `zz_bots*.gd`, `zz_player.gd`, GameSpice Combat's
 //! `GSSentry._pick`) and the answers are theirs to the bit: vectors are `f32` in the engine's order, script floats `f64`.
 
+mod gait;
 mod picks;
 #[cfg(test)]
 mod tests;
 mod water;
 
+pub use gait::{Gait, gait};
 pub use gs_sim_math::Vec3;
 pub use picks::{Areas, Ask, PERSONAL_SPACE, Picks, nearest_first};
 pub use water::{Level, WaterBoxes};
