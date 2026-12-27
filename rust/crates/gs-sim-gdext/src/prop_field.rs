@@ -4,6 +4,8 @@
 //! A server calls `step` a tick and sends what `pack` and `pack_events` give; a client says `follow` first, hands what
 //! arrives to `receive` and calls `play` a frame. Both read `events`.
 
+#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+mod crowd;
 mod space;
 
 use self::space::Look;
@@ -80,6 +82,9 @@ pub struct GSSimPropField {
     rows: Vec<Row>,
     motions: Vec<Motion>,
     people: Vec<Person>,
+    /// The players and zombies told between two steps.
+    #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+    crowd: crowd::Crowd,
     states: Vec<State>,
     /// For the clients, and for this machine's script.
     news: Vec<News>,
@@ -220,6 +225,8 @@ impl GSSimPropField {
                 height: one(&heights, i, 1.8),
             });
         }
+        #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+        self.people.append(&mut self.crowd.people);
         self.read_bodies();
         let (rows, look, walls) = (&self.rows, &mut self.look, self.walls);
         self.field

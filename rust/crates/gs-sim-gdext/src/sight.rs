@@ -11,7 +11,9 @@
 // the config is read-only once bound, and `bind` only runs on the main thread between ticks.
 #![allow(clippy::arc_with_non_send_sync)]
 
-use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
+use crate::roster_tick::field;
+use godot::builtin::AnyArray;
+use godot::classes::{Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -229,6 +231,41 @@ impl IRefCounted for GSSimSightRay {
     }
 }
 
+/// The members [`GSSimSightRay::reached`] reads.
+struct Standing {
+    controller: StringName,
+    state: StringName,
+    position: StringName,
+    alive: StringName,
+    node: StringName,
+}
+
+impl Default for Standing {
+    fn default() -> Self {
+        Self {
+            controller: "controller".into(),
+            state: "state".into(),
+            position: "position".into(),
+            alive: "alive".into(),
+            node: "node".into(),
+        }
+    }
+}
+
+impl Standing {
+    fn feet(&self, one: &Gd<Object>) -> Option<Vector3> {
+        if let Some(controller) = field::<Gd<Object>>(one, &self.controller) {
+            let state: Gd<Object> = field(&controller, &self.state)?;
+            return field(&state, &self.position);
+        }
+        if !field::<bool>(one, &self.alive)? {
+            return None;
+        }
+        let body: Gd<Node3D> = field(one, &self.node)?;
+        Some(body.get_global_position())
+    }
+}
+
 #[godot_api]
 impl GSSimSightRay {
     /// Binds the ray to `space` with collision `mask` and the RIDs to `exclude`; `lock` (a
@@ -340,6 +377,23 @@ impl GSSimSightRay {
             .filter(|&&eye| self.line(eye, to))
             .count();
         seen as i64
+    }
+
+    /// Those of `who` a blast at `from` reaches: nothing blocks the line, asked as `clear_to` asks it, to
+    /// a metre over their feet. Each is a GSNpcInstance or a player with a controller; one that is
+    /// neither, or is gone, is left out.
+    #[func]
+    fn reached(&self, from: Vector3, who: AnyArray) -> VarArray {
+        crate::calls::hit("GSSimSightRay.reached");
+        let k = Standing::default();
+        who.iter_shared()
+            .filter(|one| {
+                one.try_to::<Gd<Object>>()
+                    .ok()
+                    .and_then(|one| k.feet(&one))
+                    .is_some_and(|feet| self.line(from, feet + Vector3::UP))
+            })
+            .collect()
     }
 }
 

@@ -222,6 +222,21 @@ impl GSSimHordeBodies {
     }
 }
 
+impl GSSimHordeBodies {
+    /// Shows `f` every body still there: its script, the body, its radius and its height.
+    #[cfg(feature = "prop_field")]
+    pub(crate) fn each(
+        &mut self,
+        mut f: impl FnMut(&mut Gd<Object>, &Gd<CharacterBody3D>, f64, f64),
+    ) {
+        for row in self.rows.iter_mut().flatten() {
+            if row.held.body.is_instance_valid() {
+                f(&mut row.object, &row.held.body, row.radius, row.height);
+            }
+        }
+    }
+}
+
 fn pace(k: &Names, row: &mut Row, told: &Told) -> f64 {
     let boxed = told.boxes.map_or(1.0, |(sprint, mutant, share)| {
         if row.special {

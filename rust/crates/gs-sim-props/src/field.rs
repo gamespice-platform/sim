@@ -39,7 +39,7 @@ impl Default for Motion {
 
 impl Motion {
     /// The nearest point to `to` of a box of `half` lying there.
-    fn nearest(&self, half: Vec3, to: Vec3) -> Vec3 {
+    pub(crate) fn nearest(&self, half: Vec3, to: Vec3) -> Vec3 {
         let off = to - self.at;
         let [x, y, z] = self.axes;
         let on = |axis: Vec3, half: f32| axis.scale(f64::from(axis.dot(off).clamp(-half, half)));
@@ -47,7 +47,7 @@ impl Motion {
     }
 
     /// Half the height such a box takes up.
-    fn rise(&self, half: Vec3) -> f32 {
+    pub(crate) fn rise(&self, half: Vec3) -> f32 {
         let [x, y, z] = self.axes;
         (x.y * half.x).abs() + (y.y * half.y).abs() + (z.y * half.z).abs()
     }
@@ -174,6 +174,11 @@ impl Field {
 
     pub fn def(&self, id: usize) -> Option<&Def> {
         self.rows.get(id).map(|r| &r.def)
+    }
+
+    /// Where it was at the last [`Field::step`] or [`Field::seen`].
+    pub fn motion(&self, id: usize) -> Motion {
+        self.rows.get(id).map_or_else(Motion::default, |r| r.now)
     }
 
     pub fn is_gone(&self, id: usize) -> bool {

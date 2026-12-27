@@ -6,6 +6,7 @@ mod field;
 pub mod glide;
 pub mod net;
 mod rules;
+pub mod way;
 mod wind;
 
 pub use field::{Event, Field, Motion, Order, Person, What};

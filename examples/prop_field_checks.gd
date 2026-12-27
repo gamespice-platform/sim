@@ -18,6 +18,8 @@ static func run(check: Callable, host: Node) -> void:
 	await _play(check, host, world)
 	if ClassDB.class_has_method(&"GSSimTraceMirror", &"add_mover"):
 		_movers(check, world)
+	if ClassDB.class_has_method(&"GSSimPropField", &"crowd") and ClassDB.class_exists(&"GSSimHordeBodies"):
+		_crowd(check, world)
 	world.queue_free()
 
 
@@ -125,3 +127,30 @@ static func _movers(check: Callable, world: Node3D) -> void:
 	var taken: bool = mirror.call(&"remove_mover", body)
 	mirror.call(&"sync_dynamic")
 	check.call(taken and mirror.call(&"clear", from + Vector3(3.0, 0.0, 0.0), to + Vector3(3.0, 0.0, 0.0), 1), "one that is taken out is gone from it", str(taken))
+
+
+## A zombie walking at a prop that does not give, and one with nothing in its way.
+static func _crowd(check: Callable, world: Node3D) -> void:
+	var field: Object = _field(world, false)[0]
+	var npcs: Array[RefCounted] = [RefCounted.new(), RefCounted.new()]
+	var bodies: Array[CharacterBody3D] = []
+	for z: float in [0.75, 6.0]:
+		var body: CharacterBody3D = preload("res://examples/horde_bodies_checks.gd").Body.new()
+		world.add_child(body)
+		body.global_position = HIGH + Vector3(0.0, 0.0, z)
+		body.set(&"wish", Vector3(0.0, 0.0, -2.0))
+		bodies.append(body)
+	var horde: Object = ClassDB.instantiate(&"GSSimHordeBodies")
+	horde.call(&"enrol", npcs, bodies, PackedByteArray([1, 1]), PackedFloat64Array([0.1, 0.1]), 0.45)
+	field.call(&"crowd", horde, TICK, 30.0, 1.0)
+	check.call(not (bodies[0].get(&"prop_barred") as Vector3).is_finite(), "a zombie at a prop waits before it strikes", str(bodies[0].get(&"prop_barred")))
+	for i in 30:
+		field.call(&"crowd", horde, TICK, 30.0, 1.0)
+	var health: float = field.call(&"health_of", 0)
+	check.call((bodies[0].get(&"prop_barred") as Vector3).is_finite() and health < 29.0 and health > 0.0, "then tears at it", str(health))
+	check.call(not (bodies[1].get(&"prop_barred") as Vector3).is_finite(), "one with nothing in its way does not", "")
+	for i in 90:
+		field.call(&"crowd", horde, TICK, 30.0, 1.0)
+	check.call(field.call(&"is_gone", 0) and not (bodies[0].get(&"prop_barred") as Vector3).is_finite(), "until it breaks, and walks on", str(field.call(&"health_of", 0)))
+	for body in bodies:
+		body.free()
