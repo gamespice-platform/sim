@@ -25,7 +25,11 @@ udid="$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9
 xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl install "$udid" "$app"
 xcrun simctl launch --console-pty "$udid" net.gamespice.gssimcheck > "$P.run" 2>&1 &
-for _ in $(seq 60); do grep -q GSSIM_CHECK "$P.run" && break; sleep 3; done
+# Godot's print() on iOS does not reach the launch console, so the scene also writes the line to user://.
+data="$(xcrun simctl get_app_container "$udid" net.gamespice.gssimcheck data)"
+for _ in $(seq 60); do find "$data" -name gssim.txt | grep -q . && break; sleep 3; done
+sleep 3
+find "$data" -name gssim.txt -exec cat {} + >> "$P.run" || true
 xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/sim.png" || true
 grep -E 'GSSIM_CHECK|ERROR|gs_sim|Godot Engine' "$P.run" | head -30 || true
 grep -E 'GSSIM_CHECK classes=[1-9][0-9]* instantiated=true' "$P.run"

@@ -89,7 +89,10 @@ jobs:
                   curl -sSfLO $GODOT_REL/Godot_v4.7.2-stable_export_templates.tpz && unzip -q Godot_v4.7.2-stable_export_templates.tpz
                   d="$HOME/Library/Application Support/Godot/export_templates"; mkdir -p "$d" && mv templates "$d/4.7.2.stable"
             - name: Device export, linked by Xcode without signing
-              run: bash .verify/ios.sh device
+              # Godot 4.7.2's device template references iOS 26 SDK symbols; the image default is Xcode 16.4.
+              run: |
+                  x="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+                  DEVELOPER_DIR="$x/Contents/Developer" bash .verify/ios.sh device
             - name: Simulator
               if: always()
               run: bash .verify/ios.sh simulator

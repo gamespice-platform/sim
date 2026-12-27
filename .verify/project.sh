@@ -25,7 +25,9 @@ func _ready() -> void:
 		if c.begins_with("GSSim"):
 			found.append(c)
 	var made: Object = ClassDB.instantiate(&"GSSimThinkPacer") if ClassDB.class_exists(&"GSSimThinkPacer") else null
-	print("GSSIM_CHECK classes=%d instantiated=%s os=%s" % [found.size(), made != null, OS.get_name()])
+	var line := "GSSIM_CHECK classes=%d instantiated=%s os=%s" % [found.size(), made != null, OS.get_name()]
+	print(line)
+	FileAccess.open("user://gssim.txt", FileAccess.WRITE).store_string(line + "\n")
 EOF
 cat > "$P/export_presets.cfg" <<'EOF'
 [preset.0]
