@@ -64,13 +64,11 @@ pub fn bind_stretch(from: Vec3, by: Vec3) -> Option<Xform> {
     Some(out)
 }
 
-/// `_lean`'s ease: a lean that grows is taken at once, one that shrinks by `step` at most.
+/// `_lean`'s ease: a lean is taken as far as it grew, and by `step` at most past that. A lean that only turned
+/// is eased too, or the figure jumps to its new side the moment a shrinking lean stops shrinking.
 pub fn ease_lean(was: Vec3, lean: Vec3, step: f64) -> Vec3 {
-    if lean.length() >= was.length() {
-        lean
-    } else {
-        gs_sim_figure::move_toward(was, lean, step as f32)
-    }
+    let grown = (lean.length() - was.length()).max(0.0);
+    gs_sim_figure::move_toward(was, lean, step as f32 + grown)
 }
 
 #[cfg(test)]
@@ -134,5 +132,17 @@ mod tests {
         let (far, near) = (Vec3::new(0.2, 0.0, 0.0), Vec3::new(0.1, 0.0, 0.0));
         assert_eq!(ease_lean(near, far, 0.01), far);
         assert!(ease_lean(far, near, 0.01).is_equal_approx(Vec3::new(0.19, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn a_lean_that_turns_moves_by_the_step() {
+        let (was, to) = (Vec3::new(0.2, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.201));
+        let first = ease_lean(was, to, 0.01);
+        assert!((first - was).length() < 0.0111, "{first:?}");
+        let mut at = was;
+        for _ in 0..40 {
+            at = ease_lean(at, to, 0.01);
+        }
+        assert!(at.is_equal_approx(to), "{at:?}");
     }
 }
