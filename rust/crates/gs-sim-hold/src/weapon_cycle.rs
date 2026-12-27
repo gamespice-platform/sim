@@ -50,6 +50,20 @@ pub struct Stroke {
     pub at: f64,
 }
 
+/// Which of a cycle's two sounds is due: 0 as it starts, 1 as the part starts home. A slide has none.
+pub fn cue(style: Style, heard: i64, f: f64, at: f64) -> Option<i64> {
+    let home = match style {
+        Style::Slide => return None,
+        Style::Pump => PUMP[1],
+        Style::Bolt | Style::Lifted => BOLT[1],
+    };
+    match heard {
+        0 if f >= 0.0 => Some(0),
+        1 if at >= home => Some(1),
+        _ => None,
+    }
+}
+
 /// Drawn back by `split[0]`, held to `split[1]`, home by `split[2]`.
 fn held(f: f64, split: [f64; 3]) -> f64 {
     if f <= 0.0 || f >= 1.0 {
