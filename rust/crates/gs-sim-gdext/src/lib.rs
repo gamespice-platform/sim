@@ -408,6 +408,8 @@ mod objective;
     feature = "weapon_net"
 ))]
 mod own_pull;
+#[cfg(all(feature = "motor", feature = "players"))]
+mod own_tick;
 #[cfg(feature = "motor")]
 mod parachute;
 #[cfg(feature = "playlot")]

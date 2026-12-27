@@ -1,0 +1,719 @@
+//! `GSSimOwnTick`: Fatal Contact's own-player tick (`FcPlayerNet._predict` and `FcPlayerSim.simulate_tick`), new and
+//! replayed, as one call from gs-net's predictor: the weapon clocks a replay starts from, the tick's start and view, the
+//! body tier, the movement command, the controller, the map's volumes, and everything up to the weapon in hand. What a
+//! game may override (the volumes, the hands, the muzzle, the rig) is called by name, once a tick each. The server's
+//! batched loop uses its parts.
+
+use crate::parachute::Chute;
+use crate::roster_tick::{add, field, put};
+use godot::classes::Time;
+use godot::prelude::*;
+use gs_sim_players::own_tick::{
+    AIM, ATTACK, Body, CROUCH, LAMP, Ring, body, cook, hangs_in, head_room, restrict,
+};
+use gs_sim_players::pre::wish;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        /// The script names read and written here, made once.
+        struct Names { $($n: StringName),* }
+        impl Names {
+            fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
+        }
+    };
+}
+
+names! {
+    // The net behaviour.
+    player, last_move, last_fire, net_replaying, _newest_simulated, _weapon_rollback,
+    // The player.
+    simulate_tick, tick_pre, body_delta, tick_post, _post_head, _idle_row, tick_idle_row, tick_weapons,
+    health, alive, controller, chute, chute_worn, update, weapons, arsenal, ladder, now, wish, _posture_row,
+    _tick_start, _yaw_before_tick, _position_two_back, _hull_tick, solid_hulls_fn, player_id,
+    body_last_tick, body_d, body_every, body_skipped,
+    _command, _view_owed, late_fire_aim, _late_behind_now, late_fire_behind, rust_turn, flag_one_hand, nade_latch,
+    aiming, _flashlight_hands, state_row, owns_regen, regen_at, step_regen, _muzzle, muzzle_position, _combat,
+    set_authoritative_origin, _posture_tick, _take_lane, _idle_now, _cool_now, idle_row_lane,
+    fire_weapon, _settle_fired_weapon, _switch_seen_tick, _switch_seen_from,
+    // The controller, its state and its commands.
+    state, motor, tunables, apply_command, current_command, previous_position, has_external_velocity,
+    begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
+    stand_height, crouch_height, radius, buttons, slot, duplicate_command,
+    // The arsenal.
+    is_switching, current_slot, current_def, has_slot, ticks_for, disabled, _charge_started, _slots, _current,
+    _next_use_tick, _use_index, _held_ticks, _burst_left, _buffer_until, behaviour,
+    charge_ticks, fire_mode, params, fuse_ticks,
+    // The scripts.
+    fine, add_spent, enabled, thrown_slot,
+    p_pre, p_controller, pt_command, pt_health, pt_muzzle, pt_lanes, ph_tail,
+}
+
+/// `GSWeaponDef.Fire.CHARGE`.
+const FIRE_CHARGE: i64 = 3;
+/// `GSFpsState.Mode.GROUND`, and the state columns [method GSSimOwnTick.body] reads (`GSFpsStateColumns`).
+const GROUND: i64 = 0;
+const COL_MODE: usize = 9;
+const COL_BUTTONS: usize = 13;
+const COL_SLIDE: usize = 17;
+const COL_WALL_RUN: usize = 22;
+
+/// An arsenal's clocks (cadence, use count, held trigger, burst, buffered press, charge) and its behaviour's state.
+#[derive(Clone)]
+struct Clocks {
+    arsenal: InstanceId,
+    current: Variant,
+    clocks: [Variant; 6],
+    behaviour: Option<VarDictionary>,
+}
+
+/// The weapon clocks one predicting player keeps, a tick each, for its replays. [method GSSimOwnTick.predict] makes it.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimWeaponRollback {
+    ring: Ring<Clocks>,
+}
+
+/// One player's own tick.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimOwnTick {
+    #[init(val = Names::new())]
+    k: Names,
+    /// `move`, a keyword here.
+    #[init(val = StringName::from("move"))]
+    stick: StringName,
+    #[init(val = Callable::invalid())]
+    is_plain: Callable,
+    #[init(val = Callable::invalid())]
+    dead: Callable,
+    probe: Option<Gd<Object>>,
+    vitals: Option<Gd<Object>>,
+    ids: Option<Gd<Object>>,
+    /// The sidearm's and the melee slot, which a flag's one free hand may hold with the thrown one.
+    sidearm: i64,
+    melee: i64,
+    chute: Chute,
+    plain: RefCell<HashMap<InstanceId, bool>>,
+    rewound: Cell<i64>,
+}
+
+#[godot_api]
+impl GSSimOwnTick {
+    /// [param is_plain] is asked once per script whether a player ticks as the stock one does (else its own functions
+    /// are called); [param dead] answers a dead player's tick; [param probe], [param vitals] and [param ids] are the
+    /// game's frame probe, native vitals and weapon id scripts.
+    #[func]
+    fn setup(
+        &mut self,
+        is_plain: Callable,
+        dead: Callable,
+        probe: Gd<Object>,
+        vitals: Gd<Object>,
+        ids: Gd<Object>,
+        one_hand: Vector2i,
+    ) {
+        crate::calls::hit("GSSimOwnTick.setup");
+        self.is_plain = is_plain;
+        self.dead = dead;
+        self.probe = Some(probe);
+        self.vitals = Some(vitals);
+        self.ids = Some(ids);
+        (self.sidearm, self.melee) = (i64::from(one_hand.x), i64::from(one_hand.y));
+        self.plain.borrow_mut().clear();
+    }
+
+    /// `FcPlayerNet._predict`: one predicted tick of [param net]'s player, or one replayed. A replay's first tick puts
+    /// the weapon's clocks back as they were before that tick, and fires no presentation.
+    #[func]
+    fn predict(&self, mut net: Gd<Object>, tick: i64, delta: f64) {
+        crate::calls::hit("GSSimOwnTick.predict");
+        let k = &self.k;
+        let Some(player) = field::<Gd<Object>>(&net, &k.player) else {
+            return;
+        };
+        let newest = field(&net, &k._newest_simulated).unwrap_or(-1_i64);
+        let replaying = field(&net, &k.net_replaying).unwrap_or(tick <= newest);
+        self.rewind(&mut net, &player, tick, replaying);
+        let mut quiet: Vec<Gd<Object>> = Vec::new();
+        if replaying {
+            quiet.extend(field::<Gd<Object>>(&player, &k.weapons));
+            quiet.extend(field::<Gd<Object>>(&player, &k.controller));
+        }
+        for q in &mut quiet {
+            q.call(&k.begin_replay, &[]);
+        }
+        let (moves, fire) = (net.get(&k.last_move), net.get(&k.last_fire));
+        self.ticked(player, tick, delta, &moves, &fire);
+        for q in &mut quiet {
+            q.call(&k.end_replay, &[]);
+        }
+        put(&mut net, &k._newest_simulated, newest.max(tick));
+    }
+
+    /// How many replays started from kept weapon clocks.
+    #[func]
+    fn rewound(&self) -> i64 {
+        crate::calls::hit("GSSimOwnTick.rewound");
+        self.rewound.get()
+    }
+
+    /// `FcPlayerSim.simulate_tick`; returns the weapon's outcome.
+    #[func]
+    fn simulate(
+        &self,
+        player: Gd<Object>,
+        tick: i64,
+        delta: f64,
+        movement: Gd<Object>,
+        fire: Gd<Object>,
+    ) -> Variant {
+        crate::calls::hit("GSSimOwnTick.simulate");
+        self.whole(player, tick, delta, movement, fire)
+            .unwrap_or_default()
+    }
+
+    /// `FcPlayerSim.tick_pre`: where the tick starts, the ladder's wish and the movement command.
+    #[func]
+    fn pre(&self, mut player: Gd<Object>, tick: i64, movement: Gd<Object>) {
+        crate::calls::hit("GSSimOwnTick.pre");
+        self.before(&mut player, tick, &movement);
+    }
+
+    /// `FcPlayerSim.body_delta`: the motor's delta this tick, 0 when the body sits it out.
+    #[func]
+    fn body(&self, mut player: Gd<Object>, tick: i64, delta: f64, movement: Gd<Object>) -> f64 {
+        crate::calls::hit("GSSimOwnTick.body");
+        self.motor_delta(&mut player, tick, delta, &movement)
+            .unwrap_or(delta)
+    }
+
+    /// The controller's command for this tick; crouch stays held under another player's hull ([param hulls]).
+    #[func]
+    fn apply_movement(
+        &self,
+        mut controller: Gd<Object>,
+        movement: Gd<Object>,
+        hulls: Callable,
+        id: i64,
+        tick: i64,
+    ) {
+        crate::calls::hit("GSSimOwnTick.apply_movement");
+        self.command(&mut controller, &movement, &hulls, id, tick);
+    }
+
+    /// Whether one of [param hulls] hangs over a head at [param height] with its feet at [param feet], under
+    /// [param stand].
+    #[func]
+    fn covered(
+        &self,
+        hulls: AnyArray,
+        feet: Vector3,
+        height: f64,
+        stand: f64,
+        radius: f64,
+    ) -> bool {
+        crate::calls::hit("GSSimOwnTick.covered");
+        covered(&hulls, feet, height, stand, radius)
+    }
+
+    /// `FcPlayerSim._settle_turn`: the switch this turn may have seen, and the weapon the client fired.
+    #[func]
+    fn settle(&self, mut player: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimOwnTick.settle");
+        self.settled(&mut player, tick);
+    }
+
+    /// `FcPlayerSim._note_switch`: the tick a switch was first seen under way, and the slot then in hand.
+    #[func]
+    fn note_switch(&self, mut player: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimOwnTick.note_switch");
+        self.noted(&mut player, tick);
+    }
+
+    /// `FcPlayerSim._post_tail`: the weapon command, health, muzzle and weapon lane. True for the idle row's lane.
+    #[func]
+    fn tail(&self, mut player: Gd<Object>, tick: i64, delta: f64, fire: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimOwnTick.tail");
+        self.after(&mut player, tick, delta, &fire).unwrap_or(false)
+    }
+}
+
+impl GSSimOwnTick {
+    fn stock(&self, player: &Gd<Object>) -> bool {
+        let Some(id) = player.get_script().map(|s| s.instance_id()) else {
+            return false;
+        };
+        if let Some(known) = self.plain.borrow().get(&id) {
+            return *known;
+        }
+        // Asked with no borrow held: the answer is a script's.
+        let plain = self.is_plain.is_valid()
+            && self
+                .is_plain
+                .call(&[player.to_variant()])
+                .try_to()
+                .unwrap_or(false);
+        self.plain.borrow_mut().insert(id, plain);
+        plain
+    }
+
+    fn ticked(
+        &self,
+        mut player: Gd<Object>,
+        tick: i64,
+        delta: f64,
+        movement: &Variant,
+        fire: &Variant,
+    ) {
+        if !self.stock(&player) {
+            let args = [
+                tick.to_variant(),
+                delta.to_variant(),
+                movement.clone(),
+                fire.clone(),
+            ];
+            player.call(&self.k.simulate_tick, &args);
+            return;
+        }
+        if let (Ok(m), Ok(f)) = (movement.try_to(), fire.try_to()) {
+            self.whole(player, tick, delta, m, f);
+        }
+    }
+
+    fn whole(
+        &self,
+        mut p: Gd<Object>,
+        tick: i64,
+        delta: f64,
+        movement: Gd<Object>,
+        fire: Gd<Object>,
+    ) -> Option<Variant> {
+        let k = &self.k;
+        if !field::<bool>(&field::<Gd<Object>>(&p, &k.health)?, &k.alive)? {
+            return Some(self.dead.call(&[]));
+        }
+        let mut controller: Gd<Object> = field(&p, &k.controller)?;
+        if field(&p, &k.chute_worn) == Some(true) {
+            let mut chute: Gd<Object> = field(&p, &k.chute)?;
+            let (motor, state) = (controller.get(&k.motor), controller.get(&k.state));
+            chute.call(&k.update, &[motor, state, movement.to_variant()]);
+        }
+        let stock = self.stock(&p);
+        if stock {
+            self.before(&mut p, tick, &movement);
+        } else {
+            p.call(&k.tick_pre, &[tick.to_variant(), movement.to_variant()]);
+        }
+        let since = clock();
+        let d = if stock {
+            self.motor_delta(&mut p, tick, delta, &movement)?
+        } else {
+            let args = [tick.to_variant(), delta.to_variant(), movement.to_variant()];
+            p.call(&k.body_delta, &args).try_to().ok()?
+        };
+        if d > 0.0 {
+            controller.call(&k.simulate_tick, &[tick.to_variant(), d.to_variant()]);
+        }
+        self.charge(&k.p_controller, since);
+        if !stock {
+            let args = [tick.to_variant(), delta.to_variant(), fire.to_variant()];
+            return Some(p.call(&k.tick_post, &args));
+        }
+        p.call(&k._post_head, &[tick.to_variant(), delta.to_variant()]);
+        if self.after(&mut p, tick, delta, &fire)? {
+            let still = p.call(&k._idle_row, &[]);
+            let row = p.get(&k._posture_row);
+            return Some(p.call(&k.tick_idle_row, &[row, still]));
+        }
+        Some(p.call(&k.tick_weapons, &[tick.to_variant()]))
+    }
+
+    fn before(&self, p: &mut Gd<Object>, tick: i64, movement: &Gd<Object>) -> Option<()> {
+        let k = &self.k;
+        let since = self.fine().then(clock);
+        let mut controller: Gd<Object> = field(p, &k.controller)?;
+        let state: Gd<Object> = field(&controller, &k.state)?;
+        let yaw: f64 = field(&state, &k.yaw)?;
+        put(p, &k._tick_start, field::<Vector3>(&state, &k.position)?);
+        put(p, &k._yaw_before_tick, yaw);
+        let two_back = controller.call(&k.previous_position, &[]);
+        p.set(&k._position_two_back, &two_back);
+        let mut ladder: Gd<Object> = field(p, &k.ladder)?;
+        put(&mut ladder, &k.now, tick);
+        let stick: Vector2 = field(movement, &self.stick)?;
+        let (x, z) = wish(yaw, f64::from(stick.x), f64::from(stick.y));
+        put(&mut ladder, &k.wish, Vector3::new(x, 0.0, z));
+        put(p, &k._hull_tick, tick);
+        let hulls: Callable = field(p, &k.solid_hulls_fn)?;
+        let id = field(p, &k.player_id)?;
+        self.command(&mut controller, movement, &hulls, id, tick);
+        if let Some(since) = since {
+            self.charge(&k.p_pre, since);
+        }
+        Some(())
+    }
+
+    fn command(
+        &self,
+        controller: &mut Gd<Object>,
+        movement: &Gd<Object>,
+        hulls: &Callable,
+        id: i64,
+        tick: i64,
+    ) -> Option<()> {
+        let k = &self.k;
+        controller.call(&k.apply_command, &[movement.to_variant()]);
+        let state: Gd<Object> = field(controller, &k.state)?;
+        let crouch: f64 = field(&state, &k.crouch_fraction)?;
+        if crouch <= 0.0 || field::<i64>(&state, &k.mode)? != GROUND || !hulls.is_valid() {
+            return None;
+        }
+        let buttons: i64 = field(movement, &k.buttons)?;
+        if buttons & CROUCH != 0 {
+            return None;
+        }
+        let found: AnyArray = hulls
+            .call(&[id.to_variant(), tick.to_variant()])
+            .try_to()
+            .ok()?;
+        let t: Gd<Object> = field(controller, &k.tunables)?;
+        let stand: f64 = field(&t, &k.stand_height)?;
+        let low: f64 = field(&t, &k.crouch_height)?;
+        let height = stand + (low - stand) * crouch;
+        let feet = field(&state, &k.position)?;
+        if covered(&found, feet, height, stand, field(&t, &k.radius)?) {
+            // The caller's command is left as it was.
+            let mut held: Gd<Object> = movement
+                .clone()
+                .call(&k.duplicate_command, &[])
+                .try_to()
+                .ok()?;
+            put(&mut held, &k.buttons, buttons | CROUCH);
+            put(controller, &k.current_command, held);
+        }
+        Some(())
+    }
+
+    fn motor_delta(
+        &self,
+        p: &mut Gd<Object>,
+        tick: i64,
+        delta: f64,
+        movement: &Gd<Object>,
+    ) -> Option<f64> {
+        let k = &self.k;
+        let mut controller: Gd<Object> = field(p, &k.controller)?;
+        let mut state: Gd<Object> = field(&controller, &k.state)?;
+        let buttons: i64 = field(movement, &k.buttons)?;
+        let edge = || {
+            let Some(f) = field::<PackedFloat64Array>(&state, &k._f) else {
+                return true;
+            };
+            let f = f.as_slice();
+            f.len() <= COL_WALL_RUN
+                || buttons != f[COL_BUTTONS] as i64
+                || f[COL_MODE] as i64 != GROUND
+                || f[COL_SLIDE] >= 0.0
+                || f[COL_WALL_RUN] >= 0.0
+                || controller
+                    .call(&k.has_external_velocity, &[])
+                    .try_to()
+                    .unwrap_or(true)
+        };
+        let last = field(p, &k.body_last_tick)?;
+        match body(tick, last, field(p, &k.body_every)?, delta, edge) {
+            Body::Ticks(d) => {
+                put(p, &k.body_last_tick, tick);
+                put(p, &k.body_d, d);
+                Some(d)
+            }
+            Body::Rests => {
+                state.set(&k.yaw, &movement.get(&k.yaw));
+                state.set(&k.pitch, &movement.get(&k.pitch));
+                add(&mut state, &k.tick, 1);
+                add(p, &k.body_skipped, 1);
+                put(p, &k.body_d, 0.0_f64);
+                Some(0.0)
+            }
+        }
+    }
+
+    fn after(&self, p: &mut Gd<Object>, tick: i64, delta: f64, fire: &Gd<Object>) -> Option<bool> {
+        let k = &self.k;
+        let fine = self.fine();
+        let start = if fine { clock() } else { 0 };
+        let lap = |name: &StringName, since: i64| -> i64 {
+            if !fine {
+                return 0;
+            }
+            self.charge(name, since);
+            clock()
+        };
+        let controller: Gd<Object> = field(p, &k.controller)?;
+        let state: Gd<Object> = field(&controller, &k.state)?;
+        let mut command: Gd<Object> = field(p, &k._command)?;
+
+        // The aim is the movement command's, not a second sample: a shot would leave at another angle than the view's.
+        let late: Vector2 = field(p, &k.late_fire_aim)?;
+        if late.x.is_nan() {
+            command.set(&k.yaw, &state.get(&k.yaw));
+            command.set(&k.pitch, &state.get(&k.pitch));
+        } else {
+            put(&mut command, &k.yaw, f64::from(late.x));
+            put(&mut command, &k.pitch, f64::from(late.y));
+            put(p, &k.late_fire_aim, Vector2::new(f32::NAN, 0.0));
+        }
+        put(p, &k._view_owed, false);
+        let behind = p.get(&k.late_fire_behind);
+        p.set(&k._late_behind_now, &behind);
+        put(p, &k.late_fire_behind, 0_i64);
+        let rust_turn = field(p, &k.rust_turn) == Some(true);
+        if !rust_turn {
+            self.settled(p, tick);
+        }
+        let hand = (field(fire, &k.slot)?, field(fire, &k.buttons)?);
+        let hand = self.one_hand(p, hand);
+        let hand = self.chute.hands(p, &controller, hand.0, hand.1);
+        let (slot, buttons) = self.cooked(p, tick, hand);
+        put(&mut command, &k.slot, slot);
+        put(&mut command, &k.buttons, buttons);
+        put(p, &k.aiming, buttons & AIM != 0);
+        let lamp = (buttons & LAMP != 0).to_variant();
+        p.call(&k._flashlight_hands, &[lamp, delta.to_variant()]);
+        let part = lap(&k.pt_command, start);
+
+        let mut row: Gd<Object> = field(p, &k.state_row)?;
+        let native = |v: &Gd<Object>| field(v, &k.enabled) == Some(true);
+        let now = [tick.to_variant(), delta.to_variant()];
+        if self.vitals.as_ref().is_some_and(native) && field(&row, &k.owns_regen) == Some(true) {
+            if tick >= field::<i64>(&row, &k.regen_at)? {
+                row.call(&k.step_regen, &now);
+            }
+        } else {
+            field::<Gd<Object>>(p, &k.health)?.call(&k.tick, &now);
+        }
+        let part = lap(&k.pt_health, part);
+
+        let muzzle = p.call(&k.muzzle_position, &[]);
+        p.set(&k._muzzle, &muzzle);
+        if let Some(mut combat) = field::<Gd<Object>>(p, &k._combat) {
+            let id = p.get(&k.player_id);
+            combat.call(&k.set_authoritative_origin, &[id, muzzle]);
+        }
+        let part = lap(&k.pt_muzzle, part);
+
+        put(p, &k._posture_tick, tick);
+        if !rust_turn {
+            p.call(&k._take_lane, &[tick.to_variant()]);
+        }
+        lap(&k.pt_lanes, part);
+        lap(&k.ph_tail, start);
+        let on = |name: &StringName| field(p, name) == Some(true);
+        Some((on(&k._idle_now) || on(&k._cool_now)) && on(&k.idle_row_lane))
+    }
+
+    fn settled(&self, p: &mut Gd<Object>, tick: i64) {
+        let k = &self.k;
+        self.noted(p, tick);
+        let fired: i64 = field(p, &k.fire_weapon).unwrap_or(0);
+        if fired > 0 {
+            let args = [fired.to_variant(), tick.to_variant()];
+            p.call(&k._settle_fired_weapon, &args);
+            put(p, &k.fire_weapon, 0_i64);
+        }
+    }
+
+    fn noted(&self, p: &mut Gd<Object>, tick: i64) {
+        let k = &self.k;
+        let arsenal = field::<Gd<Object>>(p, &k.arsenal);
+        let seen = field(p, &k._switch_seen_tick).unwrap_or(-1_i64);
+        match arsenal {
+            Some(mut a) if asks(&a, &k.is_switching) => {
+                if seen < 0 {
+                    let from = a.call(&k.current_slot, &[]);
+                    put(p, &k._switch_seen_tick, tick);
+                    p.set(&k._switch_seen_from, &from);
+                }
+            }
+            _ => {
+                put(p, &k._switch_seen_tick, -1_i64);
+                put(p, &k._switch_seen_from, -1_i64);
+            }
+        }
+    }
+
+    /// `FcFlagCarry.filter_command`: one hand carries the flag, so only a sidearm, a melee or a thrown weapon is held.
+    fn one_hand(&self, p: &Gd<Object>, hand: (i64, i64)) -> (i64, i64) {
+        let k = &self.k;
+        if field(p, &k.flag_one_hand) != Some(true) {
+            return hand;
+        }
+        let Some(mut arsenal) = field::<Gd<Object>>(p, &k.arsenal) else {
+            return hand;
+        };
+        let mut owned = vec![self.sidearm, self.melee];
+        owned.extend(self.thrown());
+        owned.retain(|s| {
+            arsenal
+                .call(&k.has_slot, &[s.to_variant()])
+                .try_to()
+                .unwrap_or(false)
+        });
+        let current = arsenal.call(&k.current_slot, &[]).try_to().unwrap_or(-1);
+        restrict(hand.0, hand.1, current, &owned)
+    }
+
+    /// `FcGrenadeCook.filter_command`: a pinned grenade stays in the hand, and goes when its pin has been out long
+    /// enough; the trigger is then ignored until it is let go.
+    fn cooked(&self, p: &mut Gd<Object>, tick: i64, hand: (i64, i64)) -> (i64, i64) {
+        let k = &self.k;
+        let (slot, buttons) = hand;
+        let attack = buttons & ATTACK != 0;
+        if field(p, &k.nade_latch) == Some(true) {
+            if !attack {
+                put(p, &k.nade_latch, false);
+            }
+            return (slot, buttons & !ATTACK);
+        }
+        let Some(mut arsenal) = field::<Gd<Object>>(p, &k.arsenal) else {
+            return hand;
+        };
+        let since: i64 = field(&arsenal, &k._charge_started).unwrap_or(-1);
+        let early = || attack && Some(tick) < field(&arsenal, &k._next_use_tick);
+        if since < 0 && !early() {
+            return hand;
+        }
+        let Some(def) = self.pinned(&mut arsenal) else {
+            return hand;
+        };
+        if since < 0 {
+            return (slot, buttons & !ATTACK);
+        }
+        if field(&arsenal, &k.disabled) == Some(true) {
+            put(&mut arsenal, &k._charge_started, -1_i64);
+            return hand;
+        }
+        let args = [def.to_variant(), def.get(&k.charge_ticks)];
+        let charge = arsenal.call(&k.ticks_for, &args).try_to().unwrap_or(0);
+        let (slot, buttons, latch) = cook(buttons, tick - since, charge);
+        if let Some(latch) = latch {
+            put(p, &k.nade_latch, latch);
+        }
+        (slot, buttons)
+    }
+
+    /// The weapon in hand while it is a grenade with a pin (`FcGrenadeCook.is_pinned`).
+    fn pinned(&self, arsenal: &mut Gd<Object>) -> Option<Gd<Object>> {
+        let k = &self.k;
+        let def: Gd<Object> = arsenal.call(&k.current_def, &[]).try_to().ok()?;
+        let charged = field::<i64>(&def, &k.fire_mode)? == FIRE_CHARGE;
+        let fused = || {
+            field::<VarDictionary>(&def, &k.params).is_some_and(|d| d.contains_key(&k.fuse_ticks))
+        };
+        (charged && fused() && field(&def, &k.slot) == self.thrown()).then_some(def)
+    }
+
+    fn thrown(&self) -> Option<i64> {
+        let mut ids = self.ids.clone()?;
+        ids.call(&self.k.thrown_slot, &[]).try_to().ok()
+    }
+
+    fn rewind(&self, net: &mut Gd<Object>, player: &Gd<Object>, tick: i64, replaying: bool) {
+        let k = &self.k;
+        let mut kept =
+            field::<Gd<GSSimWeaponRollback>>(net, &k._weapon_rollback).unwrap_or_else(|| {
+                let made = GSSimWeaponRollback::new_gd();
+                put(net, &k._weapon_rollback, made.clone());
+                made
+            });
+        let arsenal = field::<Gd<Object>>(player, &k.arsenal);
+        let saved = kept.bind().ring.rewind(tick, replaying).cloned();
+        if let (Some(saved), Some(a)) = (saved, &arsenal)
+            && self.put_back(&mut a.clone(), &saved)
+        {
+            self.rewound.set(self.rewound.get() + 1);
+        }
+        let state = arsenal.as_ref().map(|a| self.clocks_of(a));
+        kept.bind_mut().ring.keep(tick, replaying, state);
+    }
+
+    fn clock_names(&self) -> [&StringName; 6] {
+        let k = &self.k;
+        [
+            &k._next_use_tick,
+            &k._use_index,
+            &k._held_ticks,
+            &k._burst_left,
+            &k._buffer_until,
+            &k._charge_started,
+        ]
+    }
+
+    /// The behaviour of the slot in hand, whose state is part of the clocks.
+    fn behaviour(&self, arsenal: &Gd<Object>) -> Option<Gd<Object>> {
+        let slots: VarDictionary = field(arsenal, &self.k._slots)?;
+        let slot: Gd<Object> = slots.get(&arsenal.get(&self.k._current))?.try_to().ok()?;
+        field(&slot, &self.k.behaviour)
+    }
+
+    fn clocks_of(&self, arsenal: &Gd<Object>) -> Clocks {
+        Clocks {
+            arsenal: arsenal.instance_id(),
+            current: arsenal.get(&self.k._current),
+            clocks: self.clock_names().map(|n| arsenal.get(n)),
+            behaviour: self
+                .behaviour(arsenal)
+                .and_then(|b| field::<VarDictionary>(&b, &self.k.state))
+                .map(|d| d.duplicate_deep()),
+        }
+    }
+
+    /// False, with nothing written, for another arsenal or another weapon in hand than the clocks were kept from.
+    fn put_back(&self, arsenal: &mut Gd<Object>, saved: &Clocks) -> bool {
+        if arsenal.instance_id() != saved.arsenal || arsenal.get(&self.k._current) != saved.current
+        {
+            return false;
+        }
+        for (name, value) in self.clock_names().into_iter().zip(&saved.clocks) {
+            arsenal.set(name, value);
+        }
+        if let (Some(mut b), Some(state)) = (self.behaviour(arsenal), &saved.behaviour) {
+            put(&mut b, &self.k.state, state.duplicate_deep());
+        }
+        true
+    }
+
+    fn fine(&self) -> bool {
+        let on = |p: &Gd<Object>| field(p, &self.k.fine) == Some(true);
+        self.probe.as_ref().is_some_and(on)
+    }
+
+    fn charge(&self, section: &StringName, since: i64) {
+        if let Some(mut probe) = self.probe.clone() {
+            let spent = clock() - since;
+            let args = [section.to_variant(), spent.to_variant()];
+            probe.call(&self.k.add_spent, &args);
+        }
+    }
+}
+
+fn clock() -> i64 {
+    Time::singleton().get_ticks_usec() as i64
+}
+
+fn asks(obj: &Gd<Object>, question: &StringName) -> bool {
+    obj.clone().call(question, &[]).try_to().unwrap_or(false)
+}
+
+fn covered(hulls: &AnyArray, feet: Vector3, height: f64, stand: f64, radius: f64) -> bool {
+    let room = head_room([feet.x, feet.y, feet.z], height, stand, radius);
+    hulls
+        .iter_shared()
+        .filter_map(|b| b.try_to::<Aabb>().ok())
+        .any(|b| {
+            let (at, size) = (b.position, b.size);
+            hangs_in(&room, [at.x, at.y, at.z], [size.x, size.y, size.z])
+        })
+}

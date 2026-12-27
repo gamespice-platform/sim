@@ -8,6 +8,7 @@
 use std::time::Duration;
 
 pub mod deadlines;
+pub mod pacer;
 pub mod qos;
 
 /// How [`Sleeper::sleep_usec`] waits.
