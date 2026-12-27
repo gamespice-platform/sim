@@ -415,3 +415,25 @@ fn a_repeated_sample_moves_the_cut_up() {
     interp.push(1, 16, pos(500.0));
     assert_eq!(ticks(&interp, 1), vec![10, 13, 15, 16]);
 }
+
+#[test]
+fn an_angle_turns_the_short_way() {
+    let yaw = |v: f64| vec![(YAW, Value::Float(v)), (AIM, Value::Float(v))];
+    let mut interp = I::default();
+    assert!(!interp.wants_angles(1));
+    interp.push(1, 10, yaw(350.0));
+    interp.push(1, 20, yaw(14.0));
+    assert!(interp.wants_angles(1));
+    interp.set_angles(1, vec![YAW]);
+    assert!(!interp.wants_angles(1));
+    let drawn = interp.sample(1, 15.0, &CFG);
+    assert_eq!(get(&drawn, YAW), Value::Float(2.0));
+    assert_eq!(get(&drawn, AIM), Value::Float(182.0));
+    assert_eq!(interp.value_at(1, YAW, 17.5, 0.0), Some(Value::Float(8.0)));
+    assert_eq!(
+        interp.value_between(1, YAW, 10, 20, 17.5, 0.0),
+        Some(Value::Float(8.0))
+    );
+    assert_eq!(lerp_degrees(4.0, 356.0, 0.5), 360.0);
+    assert_eq!(lerp_degrees(10.0, 50.0, 0.25), 20.0);
+}
