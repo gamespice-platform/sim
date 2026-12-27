@@ -7,6 +7,8 @@ mod bot;
 mod pose;
 #[cfg(test)]
 mod tests;
+mod walk;
 
 pub use bot::{Bots, Button, Point, Rules, Runner, Step, choose_button};
 pub use pose::{Posed, TrapPose};
+pub use walk::{Walkway, World};

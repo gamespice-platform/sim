@@ -107,6 +107,8 @@ mod deadlines;
 mod death_eyes;
 #[cfg(feature = "deathrun")]
 mod deathrun;
+#[cfg(feature = "deathrun")]
+mod deathrun_walk;
 #[cfg(feature = "decks")]
 mod decks;
 #[cfg(feature = "demo_take")]

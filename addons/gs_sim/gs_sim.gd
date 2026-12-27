@@ -182,6 +182,7 @@ const MODULES := {
 	&"zone_index": &"GSSimZoneIndex",
 	&"traps": &"GSSimTraps",
 	&"deathrun": &"GSSimCoursePose",
+	&"deathrun_walk": &"GSSimCourseWalk",
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",
 	&"survivors": &"GSSimSurvivors",
