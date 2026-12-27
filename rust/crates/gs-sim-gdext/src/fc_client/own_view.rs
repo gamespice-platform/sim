@@ -57,7 +57,7 @@ const WALL_RUN_TIME: usize = 22;
 const WALL_NORMAL: usize = 27;
 
 names! {
-    _base_fov, _f, _make_body_motion, _make_third_person_probe, _render_open, _scope_breath, _tp_probe, _view_fov_scale,
+    _base_fov, _f, _make_body_motion, _make_third_person_probe, _scope_breath, _tp_probe, _view_fov_scale,
     body_mesh, body_motion, camera, camera_motion, camera_offset, camera_roll, collision_mask, controller, eye_height,
     eye_position, figure, first_person_look_down_back, is_alive, look_down_back_override, motor, native, own_body_mode,
     pitch, pose_skip_enabled, position, recoil_view, reset, resolve, skeleton, step, third_person, third_person_mask,
@@ -287,7 +287,7 @@ pub(crate) fn pose_body(
             f64::from(eased.motion.body_roll),
         )
     };
-    if batched && yes(player, &k._render_open) {
+    if batched {
         this.bind_mut().queue.push(Turned { mesh, yaw: turn, roll });
         return;
     }
@@ -437,25 +437,8 @@ impl GSSimFcOwnView {
         camera.set_fov(fov as f32);
     }
 
-    /// Turns [param player]'s body to [param yaw] degrees, with the wall run's lean and turn. [param batched] queues it
-    /// for [method apply_queued] while the frame's batch is open.
-    #[func(gd_self)]
-    fn pose(
-        this: Gd<Self>,
-        player: Gd<Object>,
-        drawn: Gd<Object>,
-        yaw: f64,
-        delta: f64,
-        batched: bool,
-    ) {
-        crate::calls::hit("GSSimFcOwnView.pose");
-        pose_body(&mut { this }, &player, &drawn, yaw, delta, batched);
-    }
-
     /// Turns every queued body, before the frame's guns and tags are placed on them.
-    #[func]
     pub(crate) fn apply_queued(&mut self, skip: bool) {
-        crate::calls::hit("GSSimFcOwnView.apply_queued");
         for mut turned in self.queue.drain(..) {
             if turned.mesh.is_instance_valid() {
                 turn_mesh(&mut turned.mesh, turned.yaw, turned.roll, skip);

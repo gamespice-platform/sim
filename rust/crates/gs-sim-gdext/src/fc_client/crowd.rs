@@ -144,7 +144,8 @@ fn one(this: &Gd<GSSimFcCrowd>, sides: &Sides, player: &mut Script, delta: f64, 
             let from: f64 = field(player, &k._yaw_before_tick).unwrap_or(yaw);
             yaw = lerp_angle(from.to_radians(), yaw.to_radians(), alpha).to_degrees();
         }
-        own_view::pose_body(&mut sides.view.clone(), player, &drawn, yaw, delta, true);
+        let open = this.bind().open;
+        own_view::pose_body(&mut sides.view.clone(), player, &drawn, yaw, delta, open);
         held::present(&sides.held, player.clone(), true);
         let mut me = this.clone();
         let mut me = me.bind_mut();

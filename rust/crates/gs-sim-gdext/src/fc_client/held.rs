@@ -147,25 +147,11 @@ impl GSSimFcHeld {
         self.wrap = wrap;
     }
 
-    /// From here to [method apply_queued] the guns of remote bodies are told together.
-    #[func]
-    fn open_batch(&mut self) {
-        crate::calls::hit("GSSimFcHeld.open_batch");
-        self.begin();
-    }
-
     /// One body's held gun this frame. `remote`: a body this client only draws.
     #[func(gd_self)]
     fn present(this: Gd<Self>, player: Gd<Object>, remote: bool) {
         crate::calls::hit("GSSimFcHeld.present");
         present(&this, player, remote);
-    }
-
-    /// Tells the queued remote guns what changed and fires their new shots.
-    #[func(gd_self)]
-    fn apply_queued(this: Gd<Self>) {
-        crate::calls::hit("GSSimFcHeld.apply_queued");
-        apply_queued(&this);
     }
 
     /// The gate's memory of one body goes back to its script members.
