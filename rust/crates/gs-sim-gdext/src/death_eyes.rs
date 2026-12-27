@@ -102,14 +102,14 @@ impl GSSimDeathEyes {
         };
         let mut out = to_godot(&at.mul(&from_godot(&offset)));
         let from = to_godot(&at).origin;
-        if let Some((skeleton, hips, neck)) = &self.trunk {
-            if skeleton.is_instance_valid() {
-                let to_world = skeleton.get_global_transform();
-                let low = to_world * skeleton.get_bone_global_pose(*hips).origin;
-                let high = to_world * skeleton.get_bone_global_pose(*neck).origin;
-                let collar = (high - low).normalized_or_zero() * COLLAR;
-                out.origin = out_of(out.origin, low, high + collar);
-            }
+        if let Some((skeleton, hips, neck)) = &self.trunk
+            && skeleton.is_instance_valid()
+        {
+            let to_world = skeleton.get_global_transform();
+            let low = to_world * skeleton.get_bone_global_pose(*hips).origin;
+            let high = to_world * skeleton.get_bone_global_pose(*neck).origin;
+            let collar = (high - low).normalized_or_zero() * COLLAR;
+            out.origin = out_of(out.origin, low, high + collar);
         }
         query.set_from(from);
         query.set_to(out.origin);
