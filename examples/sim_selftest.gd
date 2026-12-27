@@ -141,6 +141,7 @@ func _run_table_checks() -> void:
 	preload("res://examples/stat_graph_checks.gd").run(_check)
 	preload("res://examples/crowd_look_checks.gd").run(_check)
 	preload("res://examples/sever_checks.gd").run(_check)
+	preload("res://examples/match_air_checks.gd").run(_check)
 
 
 ## GSSimRandom.mix4 against values of gs-core's GSRandomStream.mix4 script.
