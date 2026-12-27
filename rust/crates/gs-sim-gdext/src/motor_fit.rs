@@ -40,7 +40,7 @@ pub(crate) fn fit(node: &Gd<Node3D>, trail: Gd<Node3D>, least: f64) -> Option<f6
     let (flame, puff) = size_of(&part);
     for child in node.get_children().iter_shared() {
         match child.try_cast::<OmniLight3D>() {
-            Ok(mut light) => set_z(&mut light.clone().upcast::<Node3D>(), tail),
+            Ok(light) => set_z(&mut light.upcast::<Node3D>(), tail),
             Err(other) => {
                 if let Ok(mesh) = other.try_cast::<MeshInstance3D>() {
                     let mut mesh = mesh.upcast::<Node3D>();
