@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-runs"
+description = "Every player's timed run of a tick in one pass: zones, tick counts, pause and ground streaks, and the replay feed. Pure."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-zones = { path = "../gs-sim-zones" }
