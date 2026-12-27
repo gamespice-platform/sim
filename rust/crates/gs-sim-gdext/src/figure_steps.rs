@@ -586,7 +586,17 @@ impl GSSimFigureSteps {
         let mut model = Gd::<Node3D>::try_from_instance_id(bones.model).ok()?;
         let flags = row[20] as u32;
         let (lift, lift_before, drop) = (row[9], row[21], row[24]);
-        // The script's `_model_transform` for an upright body: the lift less the drop, rounded once, over the model.
+        // A body tilted (swimming, prone) or set back under its own camera is drawn off the model as built: its base is then
+        // the transform it is drawn with, less the lift in it.
+        let now = model.get_transform();
+        let base = if now.basis == base.basis && now.origin.z == base.origin.z {
+            base
+        } else {
+            let mut at = now;
+            at.origin.y -= (lift - drop) as f32;
+            at
+        };
+        // The lift less the drop, rounded once, over the model.
         let stood = |lift: f64, drop: f64| {
             let mut at = base;
             at.origin.y += (lift - drop) as f32;
