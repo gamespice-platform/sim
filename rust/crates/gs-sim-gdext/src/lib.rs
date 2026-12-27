@@ -203,6 +203,8 @@ mod gs_core;
 mod grid2d;
 #[cfg(feature = "audio")]
 mod ground_names;
+#[cfg(feature = "interp")]
+mod gs_net;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_spring;
 #[cfg(feature = "world_hold")]
