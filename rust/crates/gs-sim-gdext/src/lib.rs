@@ -662,6 +662,13 @@ mod weapon_net;
 mod weapon_pose;
 #[cfg(feature = "weapon")]
 mod weapon_reach;
+#[cfg(all(
+    feature = "zones",
+    feature = "weapon",
+    feature = "motor",
+    feature = "arms"
+))]
+mod weapon_rest;
 #[cfg(feature = "weapon")]
 mod weapon_show;
 #[cfg(feature = "witches")]

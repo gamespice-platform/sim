@@ -185,7 +185,7 @@ impl GSSimWeaponSpread {
     }
 
     /// [method idle]'s body on a posture row slice (its first 9 floats are read).
-    fn idle_on(&self, state: &mut VarDictionary, posture: &[f64], rest_ok: bool) -> f64 {
+    pub(crate) fn idle_on(&self, state: &mut VarDictionary, posture: &[f64], rest_ok: bool) -> f64 {
         let (Some(t), Some(p)) = (self.tuning.as_ref(), Posture::from_row(posture)) else {
             return -1.0;
         };

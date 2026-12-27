@@ -156,5 +156,6 @@ extends RefCounted
 # 137: GSSimRoofMask (the roof height map that stops a weather's precipitation, baked natively). Additive.
 # 138: GSSimWeather, GSSimSnowCover, GSSimWindSound, GSSimFxWeather (a weather's frame, its snow cover's build and its
 #      wind's playback, one call each). Additive.
-const LEVEL := 138
+# 139: GSSimCourseTick.rest_hands (the resting weapons' whole tick, written back), in place of 134's `hands`, which no tag had.
+const LEVEL := 139
 const OLDEST := 1

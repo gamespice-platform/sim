@@ -5,6 +5,7 @@
 //! a teleport still runs in script.
 
 use crate::roster_tick::{field, put};
+use crate::weapon_rest::Resting;
 use crate::zones::{GSSimHullRider, GSSimHullVolumes, hull_of, v3};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node3D;
@@ -31,9 +32,6 @@ const NOCLIP: i64 = 2;
 /// Above this a player counts as crouched (`GSFpsState.is_crouched`).
 const CROUCHED: f64 = 0.001;
 
-/// Values of a posture row, the still flag last (`GSSimWeaponIdleBatch.run`).
-const POSTURE: usize = 10;
-
 /// What [method GSSimCourseTick.sample] files, by number.
 const JUMPS: i64 = 0;
 const TOP: i64 = 3;
@@ -52,6 +50,8 @@ macro_rules! names {
         }
     };
 }
+
+pub(crate) use names;
 
 names! {
     // A player.
@@ -115,6 +115,8 @@ pub struct GSSimCourseTick {
     k: Names,
     course: Course,
     left: Vec<i32>,
+    #[init(val = Resting::new())]
+    resting: Resting,
 }
 
 impl GSSimCourseTick {
@@ -499,25 +501,23 @@ impl GSSimCourseTick {
         out
     }
 
-    /// The deathmatch's tick over [param kits]: the weapon in hand told to its player, the eye each shot is judged from put into
-    /// [param origins], and the command of each resting weapon taken. A resting weapon's posture goes into the rows of
-    /// the answer, ten values each, in the order answered. Answers the ids whose weapon rests as [code]idle[/code], and those
-    /// the script ticks whole as [code]rest[/code]; a dead player and one with no command need nothing more.
+    /// The armed players' tick (`airdrift_combat.gd` `tick`) over [param kits]: the weapon in hand and the eye of everyone
+    /// alive, told to the player and to [param origins], and the whole idle tick of each weapon nobody is using, its cone
+    /// and state written back. [param left] is refilled with the players the script ticks whole. Returns how many idle
+    /// weapons ticked here; one of another behaviour than the stock hitscan runs its own `idle_tick` from inside the call.
     #[func]
-    fn hands(
+    fn rest_hands(
         &mut self,
         kits: AnyDictionary,
         players: AnyDictionary,
         origins: Dictionary<i64, Vector3>,
         tick: i64,
-        idle: Array<StringName>,
-        rest: Array<StringName>,
-    ) -> PackedFloat64Array {
-        crate::calls::hit("GSSimCourseTick.hands");
-        let (mut origins, mut idle, mut rest) = (origins, idle, rest);
-        idle.clear();
-        rest.clear();
-        let mut postures: Vec<f64> = Vec::new();
+        left: Array<StringName>,
+    ) -> i64 {
+        crate::calls::hit("GSSimCourseTick.rest_hands");
+        let (mut origins, mut left) = (origins, left);
+        left.clear();
+        let mut ticked = 0;
         for (id, kit) in kits.iter_shared() {
             let player = players.get(&id).and_then(|p| p.try_to::<Gd<Object>>().ok());
             let (Some(mut player), Ok(name)) = (player, id.try_to::<StringName>()) else {
@@ -525,41 +525,34 @@ impl GSSimCourseTick {
             };
             let kit = crate::any_dict::element(&kit);
             match self.hand(&mut player, &kit, &mut origins, tick) {
-                Some(Hand::Rests(row)) => {
-                    postures.extend(row);
-                    idle.push(&name);
-                }
-                Some(Hand::Nothing) => {}
-                None => rest.push(&name),
+                Some(here) => ticked += i64::from(here),
+                None => left.push(&name),
             }
         }
-        PackedFloat64Array::from(postures)
+        ticked
     }
 }
 
-/// What a kit's tick came to.
-enum Hand {
-    Nothing,
-    Rests([f64; POSTURE]),
-}
-
 impl GSSimCourseTick {
-    /// One kit's tick, or None when the script does it whole (only the weapon in hand and the eye are told by then).
+    /// One kit's tick and whether its weapon idled here, or None when the script does it whole (only the weapon in hand
+    /// and the eye are told by then).
     fn hand(
         &self,
         player: &mut Obj,
         kit: &VarDictionary,
         origins: &mut Dictionary<i64, Vector3>,
         tick: i64,
-    ) -> Option<Hand> {
+    ) -> Option<bool> {
         let k = &self.k;
         let part = |name: &StringName| kit.get(name)?.try_to::<Obj>().ok();
-        let arsenal = part(&k.arsenal)?;
+        let mut arsenal = part(&k.arsenal)?;
         let current: i64 = field(&arsenal, &k._current)?;
-        let held = field::<AnyDictionary>(&arsenal, &k._slots)?
+        let in_hand = field::<AnyDictionary>(&arsenal, &k._slots)?
             .get(current)
-            .and_then(|s| s.try_to::<Obj>().ok())
-            .and_then(|s| field::<Obj>(&s, &k.def))
+            .and_then(|s| s.try_to::<Obj>().ok());
+        let held = in_hand
+            .as_ref()
+            .and_then(|s| field::<Obj>(s, &k.def))
             .and_then(|d| field::<StringName>(&d, &k.id))
             .unwrap_or_default();
         if field::<StringName>(player, &k.held_weapon).as_ref() != Some(&held) {
@@ -567,7 +560,7 @@ impl GSSimCourseTick {
         }
         let health = part(&k.health)?;
         if !field::<bool>(&health, &k.alive)? {
-            return Some(Hand::Nothing);
+            return Some(false);
         }
         if field::<f64>(&health, &k.regen_per_second)? != 0.0 {
             return None;
@@ -588,7 +581,7 @@ impl GSSimCourseTick {
         let eye = at(f, 0) + Vector3::UP * (height - radius * 0.5) as f32;
         origins.set(entity, eye);
         if !player.has_meta(&k.airdrift_fire) {
-            return Some(Hand::Nothing);
+            return Some(false);
         }
         let mut command = player.get_meta(&k.airdrift_fire).try_to::<Obj>().ok()?;
         // The first command of a player has no earlier one to copy into, so the script makes it.
@@ -620,14 +613,16 @@ impl GSSimCourseTick {
         if lanes::lane(&lanes::Rules::default(), row.as_slice(), &ask) != lanes::IDLE {
             return None;
         }
+        // Read before the command is taken: from there on the tick is this one's.
+        let slot = in_hand?;
+        let pitch: f64 = field(&state, &k.pitch)?;
         player.remove_meta(&k.airdrift_fire);
         put(&mut command, &k.yaw, f[YAW]);
-        let pitch: f64 = field(&state, &k.pitch)?;
         put(&mut command, &k.pitch, pitch);
         previous.call(&k.copy_from, &[command.to_variant()]);
         let v = at(f, 3);
         let flag = |on: bool| if on { 1.0 } else { 0.0 };
-        Some(Hand::Rests([
+        let posture = [
             f64::from(Vector2::new(v.x, v.z).length()),
             flag(f[MODE] as i64 != GROUND),
             flag(f[CROUCH] > CROUCHED),
@@ -637,7 +632,7 @@ impl GSSimCourseTick {
             0.0,
             tick as f64,
             -1.0,
-            0.0,
-        ]))
+        ];
+        Some(self.resting.tick(&mut arsenal, slot, &posture))
     }
 }
