@@ -181,6 +181,7 @@ impl GSSimMatchWeather {
     /// `GSWeatherDoc` scripts.
     #[func]
     fn configure(&mut self, game: Gd<Object>, random: Gd<Script>, docs: Gd<Script>) {
+        crate::calls::hit("GSSimMatchWeather.configure");
         self.game = Some(game);
         self.random = Some(random);
         self.docs = Some(docs);
@@ -189,6 +190,7 @@ impl GSSimMatchWeather {
     /// One setting the game has, with its default and what it is now.
     #[func]
     fn declare(&mut self, name: GString, fallback: GString, value: GString) {
+        crate::calls::hit("GSSimMatchWeather.declare");
         self.defaults.insert(name.to_string(), fallback.to_string());
         self.store(name, value);
     }
@@ -196,6 +198,7 @@ impl GSSimMatchWeather {
     /// The client's side: GameSpice Weather's `GSWeather`, `GSSnowCover` and `GSWindSound` scripts.
     #[func]
     fn add_view(&mut self, weather: Gd<Script>, snow: Gd<Script>, sound: Gd<Script>) {
+        crate::calls::hit("GSSimMatchWeather.add_view");
         let made = |script: &Gd<Script>, new: &StringName| script.clone().call(new, &[]);
         let (Ok(mut weather), Ok(sound)) = (
             made(&weather, &self.k.new).try_to::<Gd<Node3D>>(),
@@ -220,6 +223,7 @@ impl GSSimMatchWeather {
     /// What the player turned off, and how loud the wind is.
     #[func]
     fn look(&mut self, particles: bool, snow_cover: bool, volume: f64) {
+        crate::calls::hit("GSSimMatchWeather.look");
         self.particles = particles;
         self.snow_cover = snow_cover;
         self.volume = volume.max(0.0);
@@ -229,6 +233,7 @@ impl GSSimMatchWeather {
     /// The map was (re)built. `fog_scale` darkens the fog colour, for night maps.
     #[func]
     fn set_world(&mut self, map: Option<Gd<Node3D>>, fog_scale: f64) {
+        crate::calls::hit("GSSimMatchWeather.set_world");
         self.drop_snow();
         self.map = map;
         self.fog_scale = fog_scale as f32;
@@ -237,18 +242,21 @@ impl GSSimMatchWeather {
 
     #[func]
     fn setting(&self, name: GString) -> GString {
+        crate::calls::hit("GSSimMatchWeather.setting");
         self.text(&name.to_string()).into()
     }
 
     /// Sets one setting without rolling; `roll` applies it.
     #[func]
     fn store(&mut self, name: GString, value: GString) {
+        crate::calls::hit("GSSimMatchWeather.store");
         self.settings.insert(name.to_string(), value.to_string());
     }
 
     /// One setting changed: the same sky under it.
     #[func]
     fn put(&mut self, name: GString, value: GString) {
+        crate::calls::hit("GSSimMatchWeather.put");
         if name.to_string().starts_with("sv_wind") {
             self.held_wind = None;
         }
@@ -259,6 +267,7 @@ impl GSSimMatchWeather {
     /// Seconds of the current weather, the clock its gusts and thunder run on.
     #[func]
     fn time(&self) -> f64 {
+        crate::calls::hit("GSSimMatchWeather.time");
         if self.authoritative() {
             self.clock
         } else {
@@ -269,6 +278,7 @@ impl GSSimMatchWeather {
     /// The wind at `at` seconds of this weather, gusts included.
     #[func]
     fn wind_at(&self, at: f64) -> Vector3 {
+        crate::calls::hit("GSSimMatchWeather.wind_at");
         let k = &self.k;
         let Some(sky) = &self.sky else {
             return Vector3::ZERO;
@@ -294,6 +304,7 @@ impl GSSimMatchWeather {
     /// The authority's roll: a new seed (`fresh`) or the same sky under changed settings.
     #[func]
     fn roll(&mut self, fresh: bool) {
+        crate::calls::hit("GSSimMatchWeather.roll");
         if !self.authoritative() {
             return;
         }
@@ -348,6 +359,7 @@ impl GSSimMatchWeather {
     /// What a client needs to have the same sky; empty before the first roll.
     #[func]
     fn snapshot(&self) -> PackedByteArray {
+        crate::calls::hit("GSSimMatchWeather.snapshot");
         let Some(mut state) = self.state else {
             return PackedByteArray::new();
         };
@@ -358,6 +370,7 @@ impl GSSimMatchWeather {
     /// A client hears the authority's `snapshot`.
     #[func]
     fn hear(&mut self, raw: PackedByteArray) {
+        crate::calls::hit("GSSimMatchWeather.hear");
         if self.authoritative() || raw.len() != FIELDS * 8 {
             return;
         }
