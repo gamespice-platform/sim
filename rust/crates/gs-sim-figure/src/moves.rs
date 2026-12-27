@@ -179,12 +179,12 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
             // A low lunge: hips down, the whole body thrown the way it goes.
             body(p, &f, b, d, [20.0 * k, 14.0 * k, 24.0 * k], 0.2 * k);
             let lead = f.limb_toward(p, &b.legs, side);
-            for i in 0..2 {
+            for (i, l) in b.legs.iter().enumerate() {
                 // Skeleton units to figure metres.
                 let unit =
                     f.to_figure.xform(f.dir(v(0.0, 1.0, 0.0))) - f.to_figure.xform(Vec3::default());
-                let len = length(p, &b.legs[i], b.legs[i].end_local) * f64::from(unit.length());
-                let hip = f.to_figure.xform(global_pose(p, b.legs[i].upper).origin);
+                let len = length(p, l, l.end_local) * f64::from(unit.length());
+                let hip = f.to_figure.xform(global_pose(p, l.upper).origin);
                 let floor = f.to_figure.xform(b.ankle[i]).y;
                 let (along, lift) = if i == lead {
                     (0.62, 0.04)
@@ -198,13 +198,13 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
                     f64::from(hip.z + step.z),
                 );
                 let goal = f.into.xform(at);
-                leg(p, &f, &b.legs[i], goal, w);
+                leg(p, &f, l, goal, w);
             }
-            for i in 0..2 {
+            for (i, r) in b.arms.iter().enumerate() {
                 let o = out(p, i);
                 if free(o) {
                     let along = d.scale(-0.75) + v(o * 0.45, -0.55, 0.0);
-                    arm(p, &f, &b.arms[i], along, w);
+                    arm(p, &f, r, along, w);
                 }
             }
         }
@@ -220,7 +220,7 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
                 0.0,
             );
             let first = f.limb_toward(p, &b.legs, -1.0);
-            for i in 0..2 {
+            for (i, l) in b.legs.iter().enumerate() {
                 let o = if i == first { -1.0 } else { 1.0 };
                 let straight = v(o * 0.14, -0.94, 0.25);
                 let tucked = if i == first {
@@ -228,15 +228,15 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
                 } else {
                     v(o * 0.2, -0.3, 0.42)
                 };
-                let goal = from_hip(p, &f, &b.legs[i], mix(straight, tucked, tuck));
-                leg(p, &f, &b.legs[i], goal, w);
+                let goal = from_hip(p, &f, l, mix(straight, tucked, tuck));
+                leg(p, &f, l, goal, w);
             }
-            for i in 0..2 {
+            for (i, r) in b.arms.iter().enumerate() {
                 let o = out(p, i);
                 if free(o) {
                     let up = v(o * 0.45, 0.8, -0.25);
                     let wide = v(o * 0.9, 0.05, 0.15);
-                    arm(p, &f, &b.arms[i], mix(up, wide, tuck), w);
+                    arm(p, &f, r, mix(up, wide, tuck), w);
                 }
             }
         }
@@ -254,7 +254,7 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
                 0.0,
             );
             let lead = f.limb_toward(p, &b.legs, if d.x > 0.0 { 1.0 } else { -1.0 });
-            for i in 0..2 {
+            for (i, l) in b.legs.iter().enumerate() {
                 let reach = if i == lead {
                     mix(
                         d.scale(0.2) + v(0.0, -0.3, -0.45),
@@ -268,10 +268,10 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
                         gather,
                     )
                 };
-                let goal = from_hip(p, &f, &b.legs[i], reach);
-                leg(p, &f, &b.legs[i], goal, w);
+                let goal = from_hip(p, &f, l, reach);
+                leg(p, &f, l, goal, w);
             }
-            for i in 0..2 {
+            for (i, r) in b.arms.iter().enumerate() {
                 let o = out(p, i);
                 if free(o) {
                     let along = if o * f64::from(d.x) >= 0.0 {
@@ -279,7 +279,7 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
                     } else {
                         d.scale(-0.5) + v(o * 0.4, -0.2, 0.4)
                     };
-                    arm(p, &f, &b.arms[i], along, w);
+                    arm(p, &f, r, along, w);
                 }
             }
         }
