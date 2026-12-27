@@ -4,6 +4,7 @@
 //! itself back (`crowd_drop`) comes in through this same object.
 
 use crate::fc_client::figure::{self, GSSimFcFigures};
+use crate::fc_client::held;
 use crate::remote_render::{GSSimRemoteRender, read_rules};
 use crate::remote_rows::{Row, Stepped};
 use godot::classes::Engine;
@@ -35,8 +36,8 @@ macro_rules! names {
 }
 names! {
     _anim_min_dt, _animate_figure, _clip_arm, _f, _fore_figure, _fore_node, _gate_native, _held_fitted,
-    _held_native, _held_sprite, _held_told_id, _near_hide_due, _present_tail, _row_armed, _row_drop,
-    _stride_frame, _tail_told, _tail_wanted, _tell_held, aim, beyond_figure, body_mesh, body_motion,
+    _held_native, _held_sprite, _held_told_id, _near_hide_due, _row_armed, _row_drop,
+    _stride_frame, _tail_told, _tail_wanted, aim, beyond_figure, body_mesh, body_motion,
     body_roll, body_yaw, camera, controller, equipped, figure, fire_seq, health, held, interpolate_body, is_alive,
     mesh, mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_switching, mirror_weapon,
     mirrored, pitch, sprinting, state, visible, wall_normal, weapons, windup,
@@ -300,14 +301,13 @@ impl GSSimRemoteRender {
         this.bind_mut().closing.tails.clear();
 
         for s in stepped.iter().filter(|s| s.flags & WORK_TELL != 0) {
-            let Some(mut body) = bodies.get(s.at).as_ref().and_then(live) else {
+            let Some(body) = bodies.get(s.at).as_ref().and_then(live) else {
                 continue;
             };
             if child(&body, &k.held).is_some() {
-                let told = body.get(&k._held_told_id);
-                let bits = held_bits(&body, k).to_variant();
-                let charge = body.get(&k.mirror_charge);
-                body.call(&k._tell_held, &[told, bits, charge]);
+                let told = body.get(&k._held_told_id).try_to().unwrap_or_default();
+                let charge = body.get(&k.mirror_charge).try_to().unwrap_or(0.0);
+                held::tell(&body, &told, held_bits(&body, k), charge);
             }
         }
 
@@ -424,18 +424,19 @@ impl GSSimRemoteRender {
         let tails = std::mem::take(&mut this.bind_mut().closing.tails);
         let stepped = std::mem::take(&mut this.bind_mut().crowd.stepped);
         for i in tails {
-            if let Some(mut body) = queue.get(i).as_ref().and_then(live) {
-                let delta = deltas.get(i).unwrap_or(0.0).to_variant();
-                body.call(&k._present_tail, &[delta, drawn.at(i)]);
+            if let (Some(body), Some(state)) = (
+                queue.get(i).as_ref().and_then(live),
+                drawn.get(i).as_ref().and_then(live),
+            ) {
+                held::tail(&body, deltas.get(i).unwrap_or(0.0), &state);
             }
         }
         for s in stepped.iter().filter(|s| s.flags & WORK_TAIL != 0) {
-            let Some(mut body) = bodies.get(s.at).as_ref().and_then(live) else {
+            let Some(body) = bodies.get(s.at).as_ref().and_then(live) else {
                 continue;
             };
-            if let Some(controller) = child(&body, &k.controller) {
-                let state = controller.get(&k.state);
-                body.call(&k._present_tail, &[s.delta.to_variant(), state]);
+            if let Some(state) = child(&body, &k.controller).and_then(|c| child(&c, &k.state)) {
+                held::tail(&body, s.delta, &state);
             }
         }
         for i in 0..usize::try_from(n).unwrap_or(0).min(queue.len()) {

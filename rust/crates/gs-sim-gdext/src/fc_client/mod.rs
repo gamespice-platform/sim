@@ -2,6 +2,8 @@
 //! members are reached by name, so nothing here needs the game's scripts to load.
 
 pub(crate) mod figure;
+#[cfg(feature = "remote_render")]
+pub(crate) mod held;
 #[cfg(all(
     feature = "killview",
     feature = "motor",
