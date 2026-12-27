@@ -6,6 +6,7 @@
 //! `f64`, and a cell's polygons are tried in ascending order, so a tie goes to the same polygon.
 
 pub mod islands;
+pub mod stitch;
 
 use std::collections::HashMap;
 

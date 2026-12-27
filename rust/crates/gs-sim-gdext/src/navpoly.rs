@@ -23,6 +23,20 @@ impl GSSimNavPoly {
             island_of,
         })
     }
+
+    /// The island under `at`, within a metre up or down, or -1.
+    pub(crate) fn island_at(&self, at: Vec3) -> i32 {
+        self.index
+            .as_ref()
+            .and_then(|x| x.polygon_at(at, 1.0))
+            .and_then(|i| self.island_of.get(i).copied())
+            .unwrap_or(-1)
+    }
+
+    /// The nearest point of the mesh to `at` when closer than a metre.
+    pub(crate) fn near(&self, at: Vec3) -> Option<Vec3> {
+        self.index.as_ref().and_then(|x| x.closest(at))
+    }
 }
 
 #[inline]
