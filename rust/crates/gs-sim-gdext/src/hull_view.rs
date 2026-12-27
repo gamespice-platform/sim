@@ -158,7 +158,7 @@ impl GSSimHullView {
     /// Returns `[moved, answered, missed, teleported]`; empty when hulls are still rewound.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)] // one call per mover, a flat row of plain values
-    fn rewind(
+    pub(crate) fn rewind(
         mut this: Gd<Self>,
         mover: Variant,
         bodies: AnyDictionary,
@@ -212,7 +212,7 @@ impl GSSimHullView {
 
     /// How many players in [param bodies] other than [param mover] have a live hull.
     #[func]
-    fn others(&self, mover: Variant, bodies: AnyDictionary) -> i64 {
+    pub(crate) fn others(&self, mover: Variant, bodies: AnyDictionary) -> i64 {
         crate::calls::hit("GSSimHullView.others");
         let bodies = crate::any_dict::read(bodies);
         let live = |body: &Variant| body.try_to::<Gd<CollisionObject3D>>().is_ok();
@@ -224,7 +224,7 @@ impl GSSimHullView {
 
     /// Puts every rewound hull back; returns how many.
     #[func]
-    fn restore(&mut self) -> i64 {
+    pub(crate) fn restore(&mut self) -> i64 {
         crate::calls::hit("GSSimHullView.restore");
         let mut server = PhysicsServer3D::singleton();
         let held = std::mem::take(&mut self.held);

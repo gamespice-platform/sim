@@ -147,6 +147,7 @@ const MODULES := {
 	&"roster_leave": &"GSSimRosterLeave",
 	&"roster_guns": &"GSSimRosterGuns",
 	&"roster_walk": &"GSSimRosterWalk",
+	&"roster_lanes": &"GSSimRosterLanes",
 	&"roster_turn": &"GSSimRosterTurn",
 	&"roster_bots": &"GSSimRosterBots",
 	&"bot_spacing": &"GSSimBotSpacing",

@@ -160,7 +160,7 @@ impl GSSimMotorBatch {
 impl GSSimMotorBatch {
     /// Starts a players' loop: forgets the feet kept for [`Self::rollback`].
     #[func]
-    fn begin(&mut self) {
+    pub(crate) fn begin(&mut self) {
         crate::calls::hit("GSSimMotorBatch.begin");
         self.moved.clear();
         self.rests.clear();

@@ -11,13 +11,13 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 /// Bits of [`GSSimRosterTick::walk_row`]'s answer.
-const TOOK: i64 = 1;
-const RAN: i64 = 2;
-const ENDED: i64 = 4;
-const TOLD: i64 = 8;
-const OPENED: i64 = 16;
-const PLACED: i64 = 32;
-const MOVED: i64 = 64;
+pub(crate) const TOOK: i64 = 1;
+pub(crate) const RAN: i64 = 2;
+pub(crate) const ENDED: i64 = 4;
+pub(crate) const TOLD: i64 = 8;
+pub(crate) const OPENED: i64 = 16;
+pub(crate) const PLACED: i64 = 32;
+pub(crate) const MOVED: i64 = 64;
 
 /// The row a walk's lanes share: one player ticks at a time.
 #[derive(Clone)]
@@ -46,7 +46,7 @@ impl GSSimRosterTick {
     /// was written and the script ticks the player; 1 without 4: [param batch] holds the row and the script ends it.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn walk_row(
+    pub(crate) fn walk_row(
         &mut self,
         mut roster: Gd<Object>,
         mut batch: Gd<Object>,

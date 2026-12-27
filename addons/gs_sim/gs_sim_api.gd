@@ -151,5 +151,6 @@ extends RefCounted
 #      any target moved since it was looked at), GSSimRosterReads.bodies_sided (map bodies with their sides);
 #      GSSimRosterReads.hulls gives a crouched player's height. Additive.
 # 134: GSSimCourseTick (what a course does to its players after their move, their figures and resting weapons). Additive.
-const LEVEL := 134
+# 135: GSSimRosterLanes (a game's whole player loop over GSSimRosterTick.walk_row). Additive.
+const LEVEL := 135
 const OLDEST := 1

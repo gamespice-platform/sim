@@ -499,6 +499,13 @@ mod roster_fill;
 mod roster_guns;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod roster_lane;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "hull_view"
+))]
+mod roster_lanes;
 #[cfg(feature = "motor")]
 mod roster_leave;
 #[cfg(feature = "motor")]
