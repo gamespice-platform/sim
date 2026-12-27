@@ -23,7 +23,7 @@ pub mod wall_spring;
 pub use pass::{Cut, Eye, bind_stretch, ease_lean, extend_limit_to, finite};
 pub use posed_box::{merge, posed_box, xform_box};
 pub use reach::{ArmIn, ArmOut, CLEAR, EXTEND, HOLD_CLEAR_TURN, SLIDE, UNWIND, reach_arm};
-pub use swap::{LeanIn, StretchIn, Swap, Trunk, lean, stretch, trunk_hold};
+pub use swap::{LeanIn, StretchIn, Swap, SwapView, Trunk, lean, stretch, trunk_hold};
 
 /// Turns tried, degrees; ties go to the earlier (smaller) one (`GSViewArmsClear.ANGLES`).
 pub const ANGLES: [f64; 11] = [

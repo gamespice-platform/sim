@@ -81,6 +81,7 @@ mod calls;
 mod camera_crowd;
 #[cfg(feature = "figure")]
 mod carry_state;
+mod carry_words;
 #[cfg(feature = "seek")]
 mod catching;
 mod cell;
@@ -293,6 +294,8 @@ mod living;
 mod map_vis;
 #[cfg(feature = "present")]
 mod mark_crowd;
+#[cfg(feature = "weather")]
+mod match_air;
 #[cfg(feature = "match_state")]
 mod match_state;
 #[cfg(feature = "weather")]

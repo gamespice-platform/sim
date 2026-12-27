@@ -45,11 +45,12 @@ names! {
     shots, spawns, invulnerable, invulnerable_until_tick, protected_view, erase,
 }
 
-/// The team number a map's filters speak (Source's 2 red, 3 blue) for a side's spawn tag, 0 for any other.
-fn map_side(tag: &str) -> i64 {
-    match tag {
-        "red" => 2,
-        "blue" => 3,
+/// The team number a map's filters speak for a side's spawn tag, 0 for any other: Source's 2 red and 3 blue, or
+/// with `swapped` (a Day of Defeat map) the other way round.
+fn map_side(tag: &str, swapped: bool) -> i64 {
+    match (tag, swapped) {
+        ("red", false) | ("blue", true) => 2,
+        ("blue", false) | ("red", true) => 3,
         _ => 0,
     }
 }
@@ -392,7 +393,8 @@ impl GSSimRosterReads {
     /// The map world's list of bodies: the living of [param ids] with a body, in that order, each a Dictionary
     /// with "id", "body" (the id too), "position", "height", "radius" and "team": 2 or 3 when its side in
     /// [param teams] spawns on "red" or "blue", else no such key. Its side is [param records]' "team" (a
-    /// scoreboard's, by the id as text; none is side 0). A player's Dictionary is the same one every call.
+    /// scoreboard's, by the id as text; none is side 0). With [param swapped] red is 3 and blue 2, as a Day of
+    /// Defeat map counts them. A player's Dictionary is the same one every call.
     #[func]
     fn map_bodies(
         &mut self,
@@ -400,6 +402,7 @@ impl GSSimRosterReads {
         players: AnyDictionary,
         records: AnyDictionary,
         teams: AnyArray,
+        #[opt(default = false)] swapped: bool,
     ) -> VarArray {
         crate::calls::hit("GSSimRosterReads.map_bodies");
         let sides: Vec<(i64, i64)> = teams
@@ -407,7 +410,7 @@ impl GSSimRosterReads {
             .filter_map(object)
             .filter_map(|side| {
                 let tag = field::<StringName>(&side, &self.k.spawn_tag)?;
-                let source = map_side(&tag.to_string());
+                let source = map_side(&tag.to_string(), swapped);
                 Some((field::<i64>(&side, &self.k.id)?, source))
             })
             .filter(|&(id, source)| id != 0 && source != 0)
@@ -609,4 +612,16 @@ fn file(
         .call(&k.use_hull_world, &args)
         .try_to::<bool>()
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::map_side;
+
+    #[test]
+    fn a_day_of_defeat_map_swaps_the_two_numbers() {
+        assert_eq!((map_side("red", false), map_side("blue", false)), (2, 3));
+        assert_eq!((map_side("red", true), map_side("blue", true)), (3, 2));
+        assert_eq!((map_side("", false), map_side("", true)), (0, 0));
+    }
 }

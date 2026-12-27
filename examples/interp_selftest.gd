@@ -18,6 +18,7 @@ class Body extends GSNetBehaviour:
 	var alive: Variant = true
 	var mixed: Variant = 0.0
 	var health: Variant = 100
+	var turn: Variant = 0.0
 	var ticks: Array = []
 
 	func _register_net_vars() -> void:
@@ -30,13 +31,15 @@ class Body extends GSNetBehaviour:
 		replicate(&"alive", GSNetVar.Type.BOOL).interpolated()
 		replicate(&"mixed", GSNetVar.Type.FLOAT).interpolated()
 		replicate(&"health", GSNetVar.Type.UINT).bits(8)
+		# Crosses 0/360 often: both sides have to blend it the short way round.
+		replicate(&"turn", GSNetVar.Type.ANGLE).interpolated()
 
 	func _net_interpolated(tick: int) -> void:
 		ticks.append(tick)
 
 	## This frame's values and notifications; the notifications are then cleared.
 	func state() -> PackedByteArray:
-		var out := var_to_bytes([position, aim, yaw, rot, tint, stance, alive, mixed, health, ticks])
+		var out := var_to_bytes([position, aim, yaw, rot, tint, stance, alive, mixed, health, turn, ticks])
 		ticks.clear()
 		return out
 
@@ -242,6 +245,7 @@ func _values(rng: RandomNumberGenerator, tick: int, entity: int, partial: bool, 
 		# A float most of the time, an int now and then: a kind change between samples holds.
 		&"mixed": rng.randi_range(0, 9) if rng.randf() < 0.2 else rng.randf() * 10.0,
 		&"health": rng.randi_range(0, 100),
+		&"turn": fposmod(t * 7.0 + float(entity) * 90.0, 360.0),
 		&"spin": rng.randf_range(-3.0, 3.0),
 		&"velocity": Vector3(rng.randf() - 0.5, 0.0, rng.randf() - 0.5) * 9.0,
 		&"unknown": 7,

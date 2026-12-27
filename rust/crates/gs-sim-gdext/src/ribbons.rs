@@ -301,7 +301,8 @@ impl GSSimKnifeTrail {
         flight_scale: f64,
     ) -> f64 {
         crate::calls::hit("GSSimKnifeTrail.fly");
-        let Some(mut model) = trail.get_parent_node_3d() else {
+        // By the plain parent: the trail is `top_level`, which has no 3D parent to Godot.
+        let Some(mut model) = trail.get_parent().and_then(|p| p.try_cast::<Node3D>().ok()) else {
             return self.trail.flying();
         };
         // The holder, as the model spins about it: the model's own origin would draw a corkscrew.

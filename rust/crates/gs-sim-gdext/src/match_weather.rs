@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use godot::classes::{INode, Script, Time};
 use godot::global::randi_range;
 use godot::prelude::*;
-use gs_sim_weather::wind_at;
 
+use crate::match_air::{SkyKeys, SkyWind};
 use crate::names::{held, names, read, write};
 use crate::weather_live::GSSimWeather;
 
@@ -37,14 +37,9 @@ names!(Keys {
     bullets,
     mirrors,
     wind,
-    stream,
-    _stream,
-    _key,
     _wind,
-    has_wind,
     wind_vector,
     gust_strength,
-    gust_period,
     has_precipitation,
     fog_colour,
     fade_in,
@@ -79,6 +74,7 @@ struct View {
 #[class(base = Node)]
 pub struct GSSimMatchWeather {
     k: Keys,
+    sky_keys: SkyKeys,
     game: Option<Gd<Object>>,
     random: Option<Gd<Script>>,
     docs: Option<Gd<Script>>,
@@ -110,6 +106,7 @@ impl INode for GSSimMatchWeather {
     fn init(base: Base<Node>) -> Self {
         Self {
             k: Keys::default(),
+            sky_keys: SkyKeys::default(),
             game: None,
             random: None,
             docs: None,
@@ -279,26 +276,10 @@ impl GSSimMatchWeather {
     #[func]
     fn wind_at(&self, at: f64) -> Vector3 {
         crate::calls::hit("GSSimMatchWeather.wind_at");
-        let k = &self.k;
-        let Some(sky) = &self.sky else {
-            return Vector3::ZERO;
-        };
-        if !read::<bool>(sky, &k.has_wind) {
-            return Vector3::ZERO;
-        }
-        // The script makes the document's random stream on first use.
-        let stream = held::<Object>(sky, &k._stream)
-            .or_else(|| sky.clone().call(&k.stream, &[]).try_to().ok());
-        let key = stream.map_or(0, |s| read(&s, &k._key));
-        let wind: Vector3 = read(sky, &k.wind_vector);
-        let [x, y, z] = wind_at(
-            key,
-            [wind.x, wind.y, wind.z],
-            read(sky, &k.gust_strength),
-            read(sky, &k.gust_period),
-            at,
-        );
-        Vector3::new(x, y, z)
+        self.sky
+            .as_ref()
+            .and_then(|sky| SkyWind::read(sky, &self.sky_keys))
+            .map_or(Vector3::ZERO, |sky| sky.at(at))
     }
 
     /// The authority's roll: a new seed (`fresh`) or the same sky under changed settings.

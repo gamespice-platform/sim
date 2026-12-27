@@ -118,6 +118,9 @@ fn to_variant(v: &Value<Var>) -> Variant {
     }
 }
 
+/// `GSNetVar.Type.ANGLE`; interp_selftest streams one, so a reordered enum fails there.
+const TYPE_ANGLE: i64 = 11;
+
 fn net_vars(behaviour: &Gd<Object>) -> Option<AnyArray> {
     behaviour.get("net_vars").try_to::<AnyArray>().ok()
 }
@@ -155,6 +158,24 @@ impl GSSimInterpolator {
                 > 1;
         self.hooks.insert(id, hook);
         hook
+    }
+
+    /// The interpolated properties declared as angles, as `Track.build_plan` collects them.
+    fn angle_keys(&mut self, behaviours: &[Gd<Object>]) -> Vec<u32> {
+        let mut keys = Vec::new();
+        for declaration in behaviours.iter().filter_map(net_vars) {
+            for declaration in declaration.iter_shared() {
+                let Ok(declaration) = declaration.try_to::<Gd<Object>>() else {
+                    continue;
+                };
+                if declaration.get("interpolate").booleanize()
+                    && declaration.get("type").try_to::<i64>().ok() == Some(TYPE_ANGLE)
+                {
+                    keys.push(self.key(declaration.get("property").to::<StringName>()));
+                }
+            }
+        }
+        keys
     }
 
     fn build_plan(&mut self, behaviours: &[Gd<Object>]) -> Plan {
@@ -202,6 +223,17 @@ impl GSSimInterpolator {
         cfg: &Config,
         frame: Option<u64>,
     ) -> bool {
+        // Read before the first draw: the draw already has to know which floats turn.
+        if self.interp.wants_angles(net_id)
+            && let Some(behaviours) = behaviours()
+        {
+            let list: Vec<Gd<Object>> = behaviours
+                .iter_shared()
+                .filter_map(|b| b.try_to::<Gd<Object>>().ok())
+                .collect();
+            let angles = self.angle_keys(&list);
+            self.interp.set_angles(net_id, angles);
+        }
         let Some(values) = self.interp.draw(net_id, render, frame_elapsed, cfg) else {
             return false;
         };
@@ -235,6 +267,8 @@ impl GSSimInterpolator {
                     .collect();
                 if !plan_fits(&plan, &list) {
                     plan = self.build_plan(&list);
+                    let angles = self.angle_keys(&list);
+                    self.interp.set_angles(net_id, angles);
                 }
                 list
             }
