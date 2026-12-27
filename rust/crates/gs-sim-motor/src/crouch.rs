@@ -218,9 +218,59 @@ pub fn row(
     Some((cc, height))
 }
 
+/// Whether a box could be one [`hull_above`] takes once its owner has moved a tick: within
+/// 1.5 m aside, 0.5 m under the probe's centre and 3 m over its top. `false` is therefore a sure
+/// "nothing over this walker" while earlier rows of a run still wait to move.
+pub fn hull_near(
+    boxes: impl IntoIterator<Item = (Vec3, Vec3)>,
+    at: Vec3,
+    height: f64,
+    radius: f64,
+) -> bool {
+    const ASIDE: f32 = 1.5;
+    const RISE: f32 = 0.5;
+    const FALL: f32 = 3.0;
+    let reach = radius as f32 + ASIDE;
+    let top = at.y + (height * 0.5) as f32 + FALL;
+    boxes.into_iter().any(|(pos, size)| {
+        let far = pos + size;
+        pos.y >= at.y - RISE
+            && pos.y < top
+            && at.x - reach < far.x
+            && at.x + reach > pos.x
+            && at.z - reach < far.z
+            && at.z + reach > pos.z
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hull_near_takes_every_box_that_could_be_over_after_a_tick() {
+        let at = Vec3::new(0.0, 0.9, 0.0);
+        let size = Vec3::new(0.6, 1.0, 0.6);
+        assert!(hull_near([(Vec3::new(1.5, 1.2, -0.3), size)], at, 1.8, 0.3));
+        assert!(!hull_near(
+            [(Vec3::new(2.0, 1.2, -0.3), size)],
+            at,
+            1.8,
+            0.3
+        ));
+        assert!(!hull_near(
+            [(Vec3::new(0.7, 0.0, -0.3), size)],
+            at,
+            1.8,
+            0.3
+        ));
+        assert!(!hull_near(
+            [(Vec3::new(-0.3, 5.0, -0.3), size)],
+            at,
+            1.8,
+            0.3
+        ));
+    }
 
     #[test]
     fn hull_above_takes_only_a_box_resting_at_or_over_the_probe() {

@@ -948,7 +948,7 @@ fn resizes(m: &[i64], c: &[f64], crouched: &Crouched) -> bool {
 }
 
 /// A `ROW_CROUCH` row's crouch ([`crouch::row`]) through its own body: `None` when the row lacks
-/// the crouch columns or tun, or its stand-up test needs rows still ahead of the game (`ahead`).
+/// the crouch columns or tun, or its stand-up test needs rows still ahead of the game (`ahead`, with a hull near).
 fn crouch_row(
     body: &Gd<GSSimFpsBody>,
     tun: &PackedFloat64Array,
@@ -974,12 +974,17 @@ fn crouch_row(
         if !hulls {
             return false;
         }
-        // Earlier rows of this run have not moved in the hull world yet.
-        if ahead || b.gather(m[0], c).is_none() {
+        if b.gather(m[0], c).is_none() {
             unanswered = true;
             return true;
         }
         let boxes = b.gathered().iter().map(|s| (s.pos, s.size));
+        // Earlier rows of this run have not moved in the hull world yet: with a hull near enough
+        // to get there, the answer waits for them.
+        if ahead {
+            unanswered = crouch::hull_near(boxes, at, h, radius);
+            return unanswered;
+        }
         crouch::hull_above(boxes, at, h, radius)
     });
     (!unanswered).then_some(row)
