@@ -1,16 +1,18 @@
 //! `GSSimNpcAiSched`: the walk `GSNpcAiScheduler.advance` makes over every brain ([`gs_sim_npcai::sched`]).
 //!
-//! It holds nothing: the scheduler keeps its slots' columns as packed arrays, and script still
-//! retiers, grants and defers the few slots named here, so a game's hooks run where they did.
+//! The scheduler keeps its slots' columns as packed arrays. Script gathers the due brains' positions
+//! and hooks, [method retier] tiers them in one call, and script grants and defers them.
 
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_npcai::sched;
 
-/// The scheduler's walk and its nearest-player distance.
+/// The scheduler's walk and its level-of-detail tiers.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimNpcAiSched {}
+pub struct GSSimNpcAiSched {
+    bands: sched::Bands,
+}
 
 #[godot_api]
 impl GSSimNpcAiSched {
@@ -39,11 +41,59 @@ impl GSSimNpcAiSched {
         PackedInt32Array::from(out)
     }
 
-    /// The distance from [param at] to the nearest of [param players], INF with none.
+    /// The bands [method retier] tiers by, as `GSNpcAiSchedulerConfig` holds them.
     #[func]
-    fn nearest(&self, players: PackedVector3Array, at: Vector3) -> f64 {
-        crate::calls::hit("GSSimNpcAiSched.nearest");
-        let players = players.as_slice().iter().map(|p| Vec3::new(p.x, p.y, p.z));
-        sched::nearest(players, Vec3::new(at.x, at.y, at.z))
+    #[allow(clippy::too_many_arguments)]
+    fn set_bands(
+        &mut self,
+        full: f64,
+        mid: f64,
+        far: f64,
+        hysteresis: f64,
+        unseen_penalty: i32,
+        engaged_max: i32,
+        idle: i32,
+        interval1: i32,
+        interval2: i32,
+        interval3: i32,
+    ) {
+        crate::calls::hit("GSSimNpcAiSched.set_bands");
+        self.bands = sched::Bands {
+            full,
+            mid,
+            far,
+            hysteresis,
+            unseen_penalty,
+            engaged_max,
+            idle,
+            interval1,
+            interval2,
+            interval3,
+        };
+    }
+
+    /// Per due brain, its tier then its think interval. `at`, `current` and `flags` are parallel;
+    /// flags bit 0 is engaged (alerted or has a target), bit 1 is seen by no player.
+    #[func]
+    fn retier(
+        &self,
+        players: PackedVector3Array,
+        at: PackedVector3Array,
+        current: PackedInt32Array,
+        flags: PackedByteArray,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimNpcAiSched.retier");
+        let players = players.as_slice();
+        let brains = at.as_slice().iter().zip(current.as_slice()).zip(flags.as_slice());
+        let mut out = Vec::with_capacity(at.len() * 2);
+        for ((at, &current), &flags) in brains {
+            let at = Vec3::new(at.x, at.y, at.z);
+            let near = (!players.is_empty())
+                .then(|| sched::nearest(players.iter().map(|p| Vec3::new(p.x, p.y, p.z)), at));
+            let (tier, interval) = self.bands.retier(near, current, flags & 1 != 0, flags & 2 != 0);
+            out.push(tier);
+            out.push(interval);
+        }
+        PackedInt32Array::from(out)
     }
 }

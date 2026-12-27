@@ -42,6 +42,70 @@ pub fn nearest(players: impl IntoIterator<Item = Vec3>, at: Vec3) -> f64 {
     })
 }
 
+/// The scheduler's distance bands and intervals (`GSNpcAiSchedulerConfig`).
+#[derive(Clone, Copy, Default)]
+pub struct Bands {
+    pub full: f64,
+    pub mid: f64,
+    pub far: f64,
+    pub hysteresis: f64,
+    pub unseen_penalty: i32,
+    pub engaged_max: i32,
+    pub idle: i32,
+    pub interval1: i32,
+    pub interval2: i32,
+    pub interval3: i32,
+}
+
+/// The last tier: asleep.
+const LAST: i32 = 3;
+
+impl Bands {
+    /// The tier for `distance`, calmer than `current` only once clear of its edge by the margin.
+    pub fn tier_for(&self, distance: f64, current: i32) -> i32 {
+        let raw = if distance < self.full {
+            0
+        } else if distance < self.mid {
+            1
+        } else if distance < self.far {
+            2
+        } else {
+            LAST
+        };
+        let edge = match current {
+            0 => self.full,
+            1 => self.mid,
+            _ => self.far,
+        };
+        if current >= 0 && raw > current && current < LAST && distance < edge + self.hysteresis {
+            current
+        } else {
+            raw
+        }
+    }
+
+    /// The new tier and its think interval. `nearest` is None with no players; `unseen` counts only with them.
+    pub fn retier(&self, nearest: Option<f64>, current: i32, engaged: bool, unseen: bool) -> (i32, i32) {
+        let mut tier = self.idle;
+        if let Some(distance) = nearest {
+            tier = self.tier_for(distance, current);
+            if unseen && self.unseen_penalty > 0 {
+                tier = (tier + self.unseen_penalty).min(LAST);
+            }
+        }
+        if engaged {
+            tier = tier.min(self.engaged_max);
+        }
+        let interval = match tier {
+            0 => 1,
+            1 => self.interval1,
+            2 => self.interval2,
+            _ => self.interval3,
+        };
+        (tier, interval)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
