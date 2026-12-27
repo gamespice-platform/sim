@@ -185,3 +185,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 181 | `GSSimRosterReads.map_bodies`: the map world's bodies with their sides, from the roster in one call a tick; it keeps each player's Dictionary. Additive. |
 | 182 | `GSSimKillcamPoses.draw` puts the hands of a pose recorded with a hand off its gun back on it (`GSHumanoidFigure._solve_unheld`) instead of leaving the body to the script. Additive. |
 | 183 | `GSSimVehicleMatch` (setup, ride, crew, seat, shoot, water_surface, watch_sky, strays): a vehicle match's server tick in whole passes. `GSSimMapPlaces.ladder_touched`: whether a hull touches the ladder of a written tail. Additive. |
+| 184 | `GSSimViewFollow` (setup, frame, fit, size, depth, bounds, fingers, hands): a player's own arms on the drawn weapon, one call a frame, tuned by a script's static vars. `GSSimViewArmsGuard` (drawable, guard, set_plain, reset): whether they draw, and their plain material copies. Additive. |
