@@ -6,6 +6,7 @@
 
 use crate::parachute::Chute;
 use crate::roster_tick::{add, field, put};
+use crate::roster_walk;
 use godot::classes::Time;
 use godot::prelude::*;
 use gs_sim_players::own_tick::{
@@ -86,6 +87,8 @@ pub struct GSSimWeaponRollback {
 pub struct GSSimOwnTick {
     #[init(val = Names::new())]
     k: Names,
+    #[init(val = roster_walk::LaneNames::new())]
+    lane_k: roster_walk::LaneNames,
     /// `move`, a keyword here.
     #[init(val = StringName::from("move"))]
     stick: StringName,
@@ -624,8 +627,7 @@ impl GSSimOwnTick {
         let k = &self.k;
         let mut row: Gd<Object> = field(p, &k.state_row)?;
         let mut weapons: Gd<Object> = field(p, &k.weapons)?;
-        let args = [tick.to_variant(), command.to_variant()];
-        let told: i64 = row.call(&k.lane_for, &args).try_to().ok()?;
+        let told = roster_walk::lane_for(&self.lane_k, &mut row, tick, command)?;
         // The row does not know the sprint: a carrier who sprints and may not shoot takes the full tick.
         let (sprinting, no_shot) = match field::<Gd<Object>>(p, &k.controller) {
             Some(c) => (
