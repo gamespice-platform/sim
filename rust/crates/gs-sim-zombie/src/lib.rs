@@ -11,6 +11,7 @@ use gs_sim_math::{Vec3, minf};
 pub mod body;
 pub mod decide;
 pub mod ground;
+pub mod hands;
 pub mod kind;
 pub mod legs;
 pub mod open_move;

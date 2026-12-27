@@ -735,6 +735,12 @@ mod zombie_body;
 mod zombie_legs;
 #[cfg(feature = "zones")]
 mod zones;
+#[cfg(feature = "zombie")]
+mod zz_ballistics;
+#[cfg(feature = "zombie")]
+mod zz_disasters;
+#[cfg(feature = "zombie")]
+mod zz_hands;
 
 struct GSSimExtension;
 
