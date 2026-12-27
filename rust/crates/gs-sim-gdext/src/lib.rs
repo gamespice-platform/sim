@@ -298,6 +298,8 @@ mod killview_batch;
 mod killview_roster;
 #[cfg(all(feature = "weapon", feature = "present"))]
 mod knives;
+#[cfg(feature = "net_core")]
+mod layer_watch;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod living;
 #[cfg(feature = "pvs")]

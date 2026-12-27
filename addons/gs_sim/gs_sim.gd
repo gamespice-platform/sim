@@ -225,6 +225,7 @@ const MODULES := {
 	&"shot_proof": &"GSSimShotProof",
 	&"hull_rows": &"GSSimHullRows",
 	&"net_unsent": &"GSSimNetUnsent",
+	&"layer_watch": &"GSSimLayerWatch",
 	&"stat_tally": &"GSSimStatTally",
 	&"shot_tally": &"GSSimShotTally",
 	&"trace_mirror": &"GSSimTraceMirror",

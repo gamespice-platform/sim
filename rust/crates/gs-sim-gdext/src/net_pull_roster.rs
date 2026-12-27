@@ -24,11 +24,11 @@ macro_rules! names {
 
 names! {
     // A net object, its declared velocity and its per-player pull.
-    player, bridge, identity, _batched_tick, _pull_row, _velocity_var, _config, _native_pull, _wire_built,
+    player, bridge, identity, net_chute, _batched_tick, _pull_row, _velocity_var, _config, _native_pull, _wire_built,
     _wire_config, _wire, is_authoritative, owner_peer_id,
     // A player and what it holds.
     weapons, controller, state, state_row, health, _command, _view_owed, windup, blinded, challenge, challenge_value,
-    app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
+    chute_worn, app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
     // A weapon rig and its arsenal.
     arsenal, fire_seq, fire_kind, charge_shown, _revision_box, _current, _reloading, _switch_done_tick,
     current, ammo, count, attachments, fitting, fire_mode_index, magazine, def, ammo_type, id,
@@ -197,6 +197,13 @@ impl GSSimNetPullRoster {
                 continue;
             };
             put(&mut net, &self.k._batched_tick, tick);
+            if let Some((rest, _)) = &pull.rest {
+                put(
+                    &mut net,
+                    &self.k.net_chute,
+                    (rest.0[0] >> CHUTE_BIT) & 1 != 0,
+                );
+            }
             if let Some(kept) = self.kept.get_mut(&net.instance_id()) {
                 kept.pulled = tick;
                 note(&self.k, kept, &pull);
@@ -465,6 +472,9 @@ fn note(k: &Names, kept: &mut Kept, pull: &Pull) {
     }
 }
 
+/// The parachute's bit in the vitals row's flags, past those `write_rest` reads.
+const CHUTE_BIT: u32 = 7;
+
 /// The values `Row.sync_rest` compares.
 fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
     let body: Gd<Object> = field(player, &k.health)?;
@@ -480,6 +490,8 @@ fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
     for (bit, name) in bits.into_iter().enumerate() {
         flags |= i64::from(field::<bool>(player, name)?) << bit;
     }
+    // A bit gs-sim's rest columns do not write (`pull` does); a game without parachutes has no such field.
+    flags |= i64::from(field::<bool>(player, &k.chute_worn).unwrap_or(false)) << CHUTE_BIT;
     Some((
         [
             flags,
