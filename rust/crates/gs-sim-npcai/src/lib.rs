@@ -16,6 +16,8 @@
 //!
 //! [`turns`] is the spawner's stagger: which NPCs look this tick.
 //!
+//! [`world`] is `GSNpcAiSounds` and `GSNpcAiHeatmap`.
+//!
 //! [`director`] is `GSNpcDirector`'s spawn point ranking and distances along the level's route.
 
 pub mod avoid;
@@ -28,6 +30,7 @@ pub mod steer;
 pub mod stress;
 pub mod tree;
 pub mod turns;
+pub mod world;
 
 /// `GSNpcAiConditions.LIGHT_DAMAGE`: hurt since the last think.
 pub const LIGHT_DAMAGE: i64 = 1 << 4;

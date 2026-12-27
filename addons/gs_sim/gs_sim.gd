@@ -88,6 +88,7 @@ const MODULES := {
 	&"npc_ai_tree": &"GSSimNpcAiTree",
 	&"npc_ai_sched": &"GSSimNpcAiSched",
 	&"npc_ai_ring": &"GSSimNpcAiRing",
+	&"npc_ai_world": &"GSSimNpcSounds",
 	&"npc_director": &"GSSimNpcDirector",
 	&"figure": &"GSSimLegs",
 	&"figure_steps": &"GSSimFigureSteps",

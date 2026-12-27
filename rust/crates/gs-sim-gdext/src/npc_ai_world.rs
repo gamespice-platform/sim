@@ -1,0 +1,155 @@
+//! `GSSimNpcSounds` and `GSSimNpcHeat`: GameSpice NPC AI's sound board and heat map
+//! ([`gs_sim_npcai::world`]).
+
+use std::collections::HashMap;
+
+use godot::prelude::*;
+use gs_sim_npcai::world::{Board, Channel, Grid};
+
+fn point(v: Vector3) -> [f32; 3] {
+    [v.x, v.y, v.z]
+}
+
+fn vector(p: [f32; 3]) -> Vector3 {
+    Vector3::new(p[0], p[1], p[2])
+}
+
+/// The live sounds of one `GSNpcAiSounds`, each with its script object.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimNpcSounds {
+    board: Board<Variant>,
+}
+
+#[godot_api]
+impl GSSimNpcSounds {
+    /// Keeps [param sound]; expired ones go first, then the oldest over [param capacity].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn add(&mut self, sound: Variant, id: i64, now: f64, expires: f64, at: Vector3, radius: f64, capacity: i64) {
+        crate::calls::hit("GSSimNpcSounds.add");
+        let capacity = usize::try_from(capacity).unwrap_or(0);
+        self.board.add(sound, id, now, expires, point(at), radius, capacity);
+    }
+
+    /// The live sounds newer than [param after] that a listener at [param at] hears.
+    #[func]
+    fn audible(&self, at: Vector3, now: f64, hearing: f64, after: i64) -> VarArray {
+        crate::calls::hit("GSSimNpcSounds.audible");
+        self.board.audible(point(at), now, hearing, after).cloned().collect()
+    }
+
+    #[func]
+    fn all(&self) -> VarArray {
+        crate::calls::hit("GSSimNpcSounds.all");
+        self.board.all().cloned().collect()
+    }
+
+    #[func]
+    fn size(&self) -> i64 {
+        crate::calls::hit("GSSimNpcSounds.size");
+        self.board.len() as i64
+    }
+
+    #[func]
+    fn clear(&mut self) {
+        crate::calls::hit("GSSimNpcSounds.clear");
+        self.board.clear();
+    }
+}
+
+/// The channels of one `GSNpcAiHeatmap`.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimNpcHeat {
+    channels: HashMap<StringName, Channel>,
+    order: Vec<StringName>,
+}
+
+impl GSSimNpcHeat {
+    fn channel(&mut self, name: &StringName) -> &mut Channel {
+        if !self.channels.contains_key(name) {
+            self.order.push(name.clone());
+        }
+        self.channels.entry(name.clone()).or_default()
+    }
+}
+
+#[godot_api]
+impl GSSimNpcHeat {
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn record(&mut self, channel: StringName, at: Vector3, now: f64, weight: f64, cell: f64, half_life: f64, capacity: i64) {
+        crate::calls::hit("GSSimNpcHeat.record");
+        let capacity = usize::try_from(capacity).unwrap_or(0);
+        let grid = Grid { cell, half_life };
+        self.channel(&channel).record(grid, point(at), now, weight, capacity);
+    }
+
+    #[func]
+    fn value_at(&self, channel: StringName, at: Vector3, now: f64, cell: f64, half_life: f64) -> f64 {
+        crate::calls::hit("GSSimNpcHeat.value_at");
+        let grid = Grid { cell, half_life };
+        self.channels.get(&channel).map_or(0.0, |c| c.value_at(grid, point(at), now))
+    }
+
+    /// [param shape] is cell size, half life, radius and minimum.
+    #[func]
+    fn hottest(&self, channel: StringName, near: Vector3, now: f64, count: i64, shape: PackedFloat64Array) -> PackedVector3Array {
+        crate::calls::hit("GSSimNpcHeat.hottest");
+        let (&[cell, half_life, radius, minimum], Some(held)) = (shape.as_slice(), self.channels.get(&channel)) else {
+            return PackedVector3Array::new();
+        };
+        let grid = Grid { cell, half_life };
+        let count = usize::try_from(count).unwrap_or(0);
+        held.hottest(grid, point(near), radius, now, count, minimum)
+            .into_iter()
+            .map(vector)
+            .collect()
+    }
+
+    #[func]
+    fn flow_at(&self, channel: StringName, at: Vector3, now: f64, cell: f64, half_life: f64) -> Vector3 {
+        crate::calls::hit("GSSimNpcHeat.flow_at");
+        let grid = Grid { cell, half_life };
+        self.channels
+            .get(&channel)
+            .map_or(Vector3::ZERO, |c| vector(c.flow_at(grid, point(at), now)))
+    }
+
+    #[func]
+    fn cell_count(&self, channel: StringName) -> i64 {
+        crate::calls::hit("GSSimNpcHeat.cell_count");
+        self.channels.get(&channel).map_or(0, |c| c.len() as i64)
+    }
+
+    /// The channels in the order they were first written.
+    #[func]
+    fn channel_names(&self) -> Array<StringName> {
+        crate::calls::hit("GSSimNpcHeat.channel_names");
+        self.order.iter().cloned().collect()
+    }
+
+    /// `[x, z, weight]` per cell of [param channel], decayed to [param now].
+    #[func]
+    fn rows(&self, channel: StringName, now: f64, cell: f64, half_life: f64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimNpcHeat.rows");
+        let grid = Grid { cell, half_life };
+        self.channels
+            .get(&channel)
+            .map_or_else(PackedFloat64Array::new, |c| PackedFloat64Array::from(c.rows(grid, now).as_slice()))
+    }
+
+    #[func]
+    fn load(&mut self, channel: StringName, rows: PackedFloat64Array, now: f64) {
+        crate::calls::hit("GSSimNpcHeat.load");
+        self.channel(&channel).load(rows.as_slice(), now);
+    }
+
+    #[func]
+    fn clear(&mut self) {
+        crate::calls::hit("GSSimNpcHeat.clear");
+        self.channels.clear();
+        self.order.clear();
+    }
+}

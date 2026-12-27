@@ -409,6 +409,8 @@ mod npc_ai_sched;
 mod npc_ai_senses;
 #[cfg(feature = "npc_ai_tree")]
 mod npc_ai_tree;
+#[cfg(feature = "npc_ai_world")]
+mod npc_ai_world;
 #[cfg(feature = "npc_director")]
 mod npc_director;
 #[cfg(feature = "npc_limbs")]
