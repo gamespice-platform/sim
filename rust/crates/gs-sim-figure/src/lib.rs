@@ -40,6 +40,7 @@ pub mod skin;
 pub mod stand;
 pub mod steps;
 pub mod ticks;
+pub mod traverse;
 pub mod worn;
 pub mod wrap;
 pub use body::{
