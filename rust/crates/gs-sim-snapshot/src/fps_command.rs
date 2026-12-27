@@ -10,13 +10,13 @@ const ATTACK: i64 = 1;
 const FIRE_BITS: i64 = 13;
 /// `FcNetCommand.AIM_BITS`: yaw and pitch again on a firing command.
 const AIM_BITS: i64 = 16;
-/// `FcContent.WEAPON_INDEX_BITS`.
-const WEAPON_BITS: i64 = 6;
+/// Bits of the weapon index for a row that names none (`FcContent.WEAPON_INDEX_BITS`).
+const WEAPON_BITS: i64 = 8;
 const VIEW_LAG_BITS: i64 = 10;
 const VIEW_BACK_BITS: i64 = 7;
 const VIEW_SPAN_BITS: i64 = 5;
 
-/// Numbers [`FpsCommand::from_row`] reads.
+/// Numbers [`FpsCommand::from_row`] reads; one more, when given, is [`FpsCommand::weapon_bits`].
 pub const ROW: usize = 14;
 /// Whole numbers a view target takes in the flat list: id, back, span, eased, x, y, z.
 pub const TARGET: usize = 7;
@@ -41,11 +41,18 @@ pub struct FpsCommand {
     pub view_span: i64,
     /// Send the lag on a command with no button down too.
     pub lag_always: bool,
+    /// Bits the weapon index takes on the wire, the game's own width.
+    pub weapon_bits: i64,
 }
 
 impl FpsCommand {
-    /// The fields in declaration order; none for a row of another length.
+    /// The fields in declaration order, the last one optional; none for a row of another length.
     pub fn from_row(row: &[f64]) -> Option<Self> {
+        let (row, weapon_bits) = match row.split_at_checked(ROW)? {
+            (row, []) => (row, WEAPON_BITS),
+            (row, &[bits]) => (row, (bits as i64).clamp(1, 32)),
+            _ => return None,
+        };
         let &[
             tick,
             delta,
@@ -80,6 +87,7 @@ impl FpsCommand {
             view_back: view_back as i64,
             view_span: view_span as i64,
             lag_always: lag_always != 0.0,
+            weapon_bits,
         })
     }
 
@@ -100,7 +108,7 @@ impl FpsCommand {
         if self.attack() {
             w.write_angle(self.yaw, AIM_BITS);
             w.write_float_range(self.pitch, -90.0, 90.0, AIM_BITS);
-            write_clamped(w, self.weapon, WEAPON_BITS);
+            write_clamped(w, self.weapon, self.weapon_bits);
         }
         let lagged = (self.fire_buttons != 0 || self.lag_always) && self.view_lag_q >= 0;
         write_bool(w, lagged);
@@ -194,6 +202,8 @@ mod tests {
     fn a_firing_command_carries_aim_weapon_lag_and_targets() {
         let mut row = row();
         row[8] = 1.0;
+        // Past 64: the field is as wide as the game's own index.
+        row[9] = 200.0;
         let command = FpsCommand::from_row(&row).unwrap();
         let w = written(&command, &[7, 1, 2, 0, 0, 0, 0, 300, 9, 8, 1, -5, 6, 0]);
         let mut r = Reader::new(&w.bytes);
@@ -201,7 +211,7 @@ mod tests {
         assert_eq!(r.read_bits(13), 1);
         assert!((r.read_angle(16) - 90.0).abs() < 0.003);
         assert!((r.read_float_range(-90.0, 90.0, 16) + 45.0).abs() < 0.002);
-        assert_eq!(r.read_bits(6), 9);
+        assert_eq!(r.read_bits(8), 200);
         assert_eq!(r.read_bits(1), 1);
         assert_eq!(r.read_bits(10), 13);
         assert_eq!(r.read_bits(1), 1);
@@ -242,5 +252,22 @@ mod tests {
     #[test]
     fn a_row_of_another_length_is_refused() {
         assert_eq!(FpsCommand::from_row(&[0.0; ROW - 1]), None);
+        assert_eq!(FpsCommand::from_row(&[0.0; ROW + 2]), None);
+    }
+
+    #[test]
+    fn the_row_names_the_width_of_the_weapon_index() {
+        let mut row = row().to_vec();
+        row[8] = 1.0;
+        row[9] = 700.0;
+        let bits = |row: &[f64]| written(&FpsCommand::from_row(row).unwrap(), &[]).bit_length();
+        let plain = bits(&row);
+        row.push(10.0);
+        assert_eq!(bits(&row), plain + 2);
+        let w = written(&FpsCommand::from_row(&row).unwrap(), &[]);
+        let mut r = Reader::new(&w.bytes);
+        r.read_bits(49 + 4);
+        r.read_bits(13 + 32);
+        assert_eq!(r.read_bits(10), 700);
     }
 }
