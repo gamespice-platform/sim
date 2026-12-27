@@ -158,5 +158,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 154 | GSSimShotCrowd (every watched shooter's flash, streak, impact and mark: one call a shot, one a frame). Additive. |
 | 155 | `GSSimConcussion`; the round view reports knocks and rolling. Additive. |
 | 156 | `GSSimRosterGuns.finish_guarded` and `note_guarded` (the idle weapon turns of spawn-protected players, and their protection record), `GSSimHullWorld.sides_from` (every slot's side from a scoreboard's records). Additive. |
-| 155 | GSSimConcussion, and grenades roll (the round view reports knocks and rolling). Additive. |
 | 157 | `GSSimZzBallistics` writes and hears the flown bullets on the wire (and the weather and disaster parts, `serve_world`, `hear_world`) and does a shot's toys and marks itself (`shoot_toys`, `push_toy`, `crate_shoot`, `collect_marks`, `mark_shot`); it no longer calls the game's `_shoot_toys` or `_mark_shot`. Additive but for that, which only Zombie Zone relies on. |
