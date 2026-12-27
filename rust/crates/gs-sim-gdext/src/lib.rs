@@ -89,6 +89,9 @@ mod buses;
 mod calls;
 #[cfg(feature = "present")]
 mod camera_crowd;
+mod camera_fade;
+mod camera_probe;
+mod camera_sweep;
 #[cfg(feature = "figure")]
 mod carry_state;
 mod carry_words;

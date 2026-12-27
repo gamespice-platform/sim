@@ -1,13 +1,12 @@
 //! `GSSimKillLens`: a kill replay's lens held off the wall behind its eye, and the recoil of the shots it replays
 //! (Fatal Contact's `_clear_lens` and `_kick`). A lens that is inside a wall even so is the script's to step out.
 
-use godot::classes::{
-    Camera3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
-    PhysicsShapeQueryParameters3D, SphereShape3D,
-};
+use godot::classes::Camera3D;
 use godot::prelude::*;
-use gs_sim_math::{Vec3, clampf, maxf, minf};
+use gs_sim_math::Vec3;
 use gs_sim_present::lens::Push;
+
+use crate::camera_sweep::Sweep;
 
 /// Metres behind the eye the lens is swept from (`FcKillPov.CLEAR_BACK`), and its radius.
 const BACK: f64 = 0.6;
@@ -19,76 +18,10 @@ fn v(a: Vector3) -> Vec3 {
     Vec3::new(a.x, a.y, a.z)
 }
 
-struct Probe {
-    ball: Gd<PhysicsShapeQueryParameters3D>,
-    ray: Gd<PhysicsRayQueryParameters3D>,
-    position: Variant,
-}
-
-impl Probe {
-    fn new() -> Self {
-        let mut shape = SphereShape3D::new_gd();
-        shape.set_radius(RADIUS as f32);
-        let mut ball = PhysicsShapeQueryParameters3D::new_gd();
-        ball.set_shape(&shape);
-        ball.set_collide_with_areas(false);
-        let mut ray = PhysicsRayQueryParameters3D::new_gd();
-        ray.set_collide_with_areas(false);
-        Self {
-            ball,
-            ray,
-            position: "position".to_variant(),
-        }
-    }
-
-    /// `GSCameraProbe.clear_length`: how far the lens goes from `from` to `to` before it meets something.
-    fn clear_length(
-        &mut self,
-        space: &mut Gd<PhysicsDirectSpaceState3D>,
-        from: Vector3,
-        to: Vector3,
-    ) -> f64 {
-        let offset = to - from;
-        let length = f64::from(offset.length());
-        if length < 0.0001 {
-            return length;
-        }
-        self.ball
-            .set_transform(Transform3D::new(Basis::IDENTITY, from));
-        self.ball.set_motion(offset);
-        let mut safe = length;
-        if let Some(part) = space.cast_motion(&self.ball).get(0) {
-            safe = clampf(f64::from(part), 0.0, 1.0) * length;
-        }
-        self.ray.set_from(from);
-        self.ray.set_to(to);
-        if let Some(hit) = space.intersect_ray(&self.ray).get(&self.position) {
-            let at: Vector3 = hit.to();
-            safe = minf(
-                safe,
-                maxf(f64::from(v(from).distance_to(v(at))) - RADIUS, 0.0),
-            );
-        }
-        safe
-    }
-
-    /// `GSCameraProbe.is_inside`.
-    fn inside(&mut self, space: &mut Gd<PhysicsDirectSpaceState3D>, at: Vector3) -> bool {
-        self.ball
-            .set_transform(Transform3D::new(Basis::IDENTITY, at));
-        self.ball.set_motion(Vector3::ZERO);
-        !space
-            .intersect_shape_ex(&self.ball)
-            .max_results(1)
-            .done()
-            .is_empty()
-    }
-}
-
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimKillLens {
-    probe: Option<Probe>,
+    probe: Option<Sweep>,
     push: Push,
 }
 
@@ -105,9 +38,8 @@ impl GSSimKillLens {
         else {
             return true;
         };
-        let probe = self.probe.get_or_insert_with(Probe::new);
-        probe.ball.set_collision_mask(mask as u32);
-        probe.ray.set_collision_mask(mask as u32);
+        let probe = self.probe.get_or_insert_with(Sweep::new);
+        probe.aim(RADIUS, mask as u32);
         let view = camera.get_global_transform();
         let forward = (-view.basis.col_c()).normalized_or_zero();
         let back = view.origin - forward * BACK as f32;
