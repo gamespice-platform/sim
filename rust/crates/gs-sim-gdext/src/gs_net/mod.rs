@@ -4,6 +4,8 @@
 pub(crate) mod buffer;
 #[cfg(feature = "interp")]
 mod buffer_calls;
+#[cfg(feature = "snapshot")]
+pub(crate) mod codec_state;
 #[cfg(feature = "net_history")]
 mod history_roster;
 #[cfg(feature = "predict")]

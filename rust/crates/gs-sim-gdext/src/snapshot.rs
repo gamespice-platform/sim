@@ -13,11 +13,12 @@ pub struct GSSimSnapshotCodec {
     writer: Writer,
     entries: Vec<(usize, Value)>,
     decoded: Decoded,
+    pub(crate) layout: crate::gs_net::codec_state::Layout,
 }
 
 /// The value as `GSNetVar.write` converts it (what gs-net's C++ core accepts too), or `None`
 /// for one only the script converts.
-fn to_value(d: &Decl, v: &Variant) -> Option<Value> {
+pub(crate) fn to_value(d: &Decl, v: &Variant) -> Option<Value> {
     let t = v.get_type();
     let int_of = || match t {
         VariantType::INT => Some(v.to::<i64>()),
@@ -83,8 +84,7 @@ pub(crate) fn to_variant(v: &Value) -> Variant {
 }
 
 impl GSSimSnapshotCodec {
-    /// The declarations `set_spec` resolved, for `GSSimSnapshotBatch`.
-    #[cfg(feature = "snapshot_batch")]
+    /// The declarations `set_spec` resolved.
     pub(crate) fn decls(&self) -> &[Decl] {
         &self.decls
     }
