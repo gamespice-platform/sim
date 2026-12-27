@@ -258,6 +258,8 @@ mod map_vis;
 mod mark_crowd;
 #[cfg(feature = "match_state")]
 mod match_state;
+#[cfg(feature = "weather")]
+mod match_weather;
 #[cfg(feature = "present")]
 mod mesh_cut;
 #[cfg(feature = "motor")]

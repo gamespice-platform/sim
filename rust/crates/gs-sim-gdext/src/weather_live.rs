@@ -103,7 +103,7 @@ impl GSSimWeather {
 
     /// `GSWeather.advance` for `node`.
     #[func]
-    fn advance(&self, node: Gd<Node3D>, delta: f64, camera: Vector3, match_time: f64) {
+    pub(crate) fn advance(&self, node: Gd<Node3D>, delta: f64, camera: Vector3, match_time: f64) {
         crate::calls::hit("GSSimWeather.advance");
         let k = &self.k;
         let mut node = node;
