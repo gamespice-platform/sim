@@ -7,6 +7,19 @@ use godot::builtin::math::ApproxEq;
 use godot::classes::{CharacterBody2D, CharacterBody3D, Node2D, Node3D, RigidBody2D, RigidBody3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
+use gs_sim_npcai::steer;
+
+fn math(v: Vector3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+fn godot_vec(v: Vec3) -> Vector3 {
+    Vector3::new(v.x, v.y, v.z)
+}
+
+fn wandered(angle: f64, jitter: f64, seed: i64) -> f64 {
+    steer::wander(angle, jitter, seed.to_variant().hash_u32())
+}
 
 /// The horizontal way from `at` to `to`; `None` when they are as good as above one another.
 fn heading(at: Vector3, to: Vector3) -> Option<Vec3> {
@@ -123,6 +136,82 @@ pub struct GSSimNpcSteer {}
 
 #[godot_api]
 impl GSSimNpcSteer {
+    /// A steering brain's whole decision: the seek to [param goal] (a wander from [param angle] when it is
+    /// `Vector3.INF`) with 0.6 of [param apart], flat and unit. Answers `[x, z, angle]`.
+    #[func]
+    fn wish(
+        &self,
+        here: Vector3,
+        goal: Vector3,
+        apart: Vector3,
+        angle: f64,
+        jitter: f64,
+        seed: i64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimNpcSteer.wish");
+        let mut angle = angle;
+        let wanted = if goal.x.is_finite() {
+            steer::seek(math(here), math(goal))
+        } else {
+            angle = wandered(angle, jitter, seed);
+            steer::angle_to_direction(angle)
+        };
+        let dir = wanted + math(apart).scale(0.6);
+        let flat = Vec3::new(dir.x, 0.0, dir.z);
+        let dir = if f64::from(flat.length()) > 0.001 {
+            flat.normalized()
+        } else {
+            Vec3::default()
+        };
+        PackedFloat64Array::from([f64::from(dir.x), f64::from(dir.z), angle].as_slice())
+    }
+
+    /// The next wander from [param angle]: `[angle, x, z]` of the new heading.
+    #[func]
+    fn wander(&self, angle: f64, jitter: f64, seed: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimNpcSteer.wander");
+        let next = wandered(angle, jitter, seed);
+        let d = steer::angle_to_direction(next);
+        PackedFloat64Array::from([next, f64::from(d.x), f64::from(d.z)].as_slice())
+    }
+
+    /// The push away from [param others] within [param radius]; see `gs_sim_npcai::steer::separate`.
+    #[func]
+    fn separate(
+        &self,
+        here: Vector3,
+        others: PackedVector3Array,
+        radius: f64,
+        tie_break: Vector3,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimNpcSteer.separate");
+        let others = others.as_slice().iter().map(|&v| math(v));
+        godot_vec(steer::separate(math(here), others, radius, math(tie_break)))
+    }
+
+    /// The seek from [param here] to [param goal] with 0.6 of [param apart], flat and unit.
+    #[func]
+    fn spaced(&self, here: Vector3, goal: Vector3, apart: Vector3) -> Vector3 {
+        crate::calls::hit("GSSimNpcSteer.spaced");
+        godot_vec(steer::spaced(math(here), math(goal), math(apart)))
+    }
+
+    /// [method separate] off [param others] and [method spaced] toward [param goal], in one call.
+    #[func]
+    fn chase(
+        &self,
+        here: Vector3,
+        goal: Vector3,
+        others: PackedVector3Array,
+        radius: f64,
+        tie_break: Vector3,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimNpcSteer.chase");
+        let others = others.as_slice().iter().map(|&v| math(v));
+        let apart = steer::separate(math(here), others, radius, math(tie_break));
+        godot_vec(steer::spaced(math(here), math(goal), apart))
+    }
+
     /// Steers each of [param nodes] toward its entry in [param targets] at its speed (m/s) for its seconds in
     /// [param deltas], in order. A null, freed or non-3D node is passed over. Answers the bodies steered; -1,
     /// with nothing moved, when the lists differ in length.

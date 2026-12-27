@@ -152,6 +152,30 @@ impl GSSimNpcAiSenses {
         snapshot(self.mind.memory.get_entry(&id, now))
     }
 
+    /// The entry learned of last, as `[id, snapshot]`; empty with nothing remembered.
+    #[func]
+    fn freshest(&mut self, now: f64) -> VarArray {
+        crate::calls::hit("GSSimNpcAiSenses.freshest");
+        let mut out = VarArray::new();
+        if let Some(e) = self.mind.memory.freshest(now) {
+            out.push(&e.id.to_variant());
+            out.push(&snapshot(Some(e)).to_variant());
+        }
+        out
+    }
+
+    /// `GSNpcAiMemory.predicted`: the last known position led by the velocity; `Vector3.INF` once forgotten.
+    #[func]
+    fn predict(&mut self, id: StringName, now: f64, lead: f64) -> Vector3 {
+        crate::calls::hit("GSSimNpcAiSenses.predict");
+        let memory = &mut self.mind.memory;
+        let Some(e) = memory.get_entry(&id, now).cloned() else {
+            return Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        };
+        let p = memory.predict_entry(&e, now, lead);
+        Vector3::new(p.x, p.y, p.z)
+    }
+
     /// The ids of every entry still remembered, in order.
     #[func]
     fn ids(&mut self, now: f64) -> Array<StringName> {
