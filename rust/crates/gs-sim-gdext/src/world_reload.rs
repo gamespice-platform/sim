@@ -32,6 +32,8 @@ struct Drum {
     node: InstanceId,
     rest: Transform3D,
     pivot: Vector3,
+    /// The line it turns about: along the bore, or across the gun for barrels that break open.
+    axis: Vector3,
 }
 
 struct Slot {
@@ -130,7 +132,7 @@ impl Slot {
             && let Some(mut turned) = node::<Node3D>(drum.node)
         {
             let angle = (seq.drum_angle(f) as f32).to_radians();
-            let spin = Basis::from_axis_angle(Vector3::BACK, angle);
+            let spin = Basis::from_axis_angle(drum.axis, angle);
             let about = Transform3D::new(spin, drum.pivot - spin * drum.pivot);
             turned.set_transform(about * drum.rest);
         }
@@ -283,15 +285,16 @@ impl GSSimWorldReload {
         }
     }
 
-    /// A drum or cylinder turning about the barrel line through [param pivot] as rounds go in.
+    /// A drum, cylinder or break-open barrels turning about the line along [param axis] (unit) through [param pivot].
     #[func]
-    fn set_drum(&mut self, slot: i64, drum: Gd<Node3D>, rest: Transform3D, pivot: Vector3) {
+    fn set_drum(&mut self, slot: i64, drum: Gd<Node3D>, rest: Transform3D, pivot: Vector3, axis: Vector3) {
         crate::calls::hit("GSSimWorldReload.set_drum");
         if let Some(s) = self.slot(slot) {
             s.drum = Some(Drum {
                 node: drum.instance_id(),
                 rest,
                 pivot,
+                axis,
             });
         }
     }
