@@ -589,6 +589,8 @@ mod roster_walk;
 mod route;
 #[cfg(feature = "rank")]
 mod score_table;
+#[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+mod script_player;
 #[cfg(feature = "seek")]
 mod secondary;
 mod seek;
