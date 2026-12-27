@@ -69,6 +69,8 @@ pub(crate) struct Gun {
     pub(crate) tilt: f64,
     pub(crate) speed: f64,
     pub(crate) aim: f64,
+    /// Sideways speed for a gun whose turn also answers how it meets the wall, `None` for one that does not.
+    pub(crate) strafe: Option<f64>,
 }
 
 struct Found {
@@ -386,10 +388,19 @@ impl Tools {
             return None;
         }
         let dir = eye.basis_xform(gun.muzzle).div_scalar(dist);
-        let depth = self.depth(space, stops, eye, reach, dir, w).depth;
+        let Found { depth, normal } = self.depth(space, stops, eye, reach, dir, w);
         if depth <= 0.0 {
             return None;
         }
+        let (closing, lateral) = gun.strafe.map_or((0.0, 0.0), |strafe| {
+            let facing = if normal == Vec3::ZERO {
+                1.0
+            } else {
+                let n = eye.affine_inverse().basis_xform(normal);
+                f64::from(n.z).clamp(0.0, 1.0)
+            };
+            (gun.speed * facing, strafe)
+        });
         let spread = gun.spread / maxf(gun.scale, 0.1);
         let sides = if spread > 0.0 {
             self.sides(space, stops, eye, reach, dir, w, spread)
@@ -407,6 +418,8 @@ impl Tools {
             impulse: gun.impulse,
             cap: w.cap,
             lean: gun.lean,
+            closing,
+            lateral,
         }))
     }
 }
@@ -472,7 +485,8 @@ impl GSSimGunWall {
     }
 
     /// `AwWallSlam.barrel_turn` at the gun's own size: the view-space turn a wall holds the barrel at. [param pose] is
-    /// `[view scale, retract scale, tilt scale, speed, aim]`.
+    /// `[view scale, retract scale, tilt scale, speed, aim]`, and a sixth number, the sideways speed, for a gun whose
+    /// turn also answers how fast it meets the wall.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn barrel_turn(
@@ -488,7 +502,7 @@ impl GSSimGunWall {
         bound: bool,
     ) -> Basis {
         crate::calls::hit("GSSimGunWall.barrel_turn");
-        let &[scale, retract, tilt, speed, aim] = pose.as_slice() else {
+        let &[scale, retract, tilt, speed, aim, ref rest @ ..] = pose.as_slice() else {
             return Basis::IDENTITY;
         };
         let gun = Gun {
@@ -503,6 +517,7 @@ impl GSSimGunWall {
             tilt,
             speed,
             aim,
+            strafe: rest.first().copied(),
         };
         let stops = Stops {
             mask: mask as u32,

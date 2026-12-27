@@ -88,6 +88,7 @@ impl Measure {
             tilt: 1.0,
             speed: stance.speed,
             aim: stance.sights,
+            strafe: None,
         };
         let turn = self
             .tools

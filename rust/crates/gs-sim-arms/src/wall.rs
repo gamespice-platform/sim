@@ -46,6 +46,9 @@ pub fn side_offsets(eye: &Xform) -> [Vec3; 4] {
     [y, -y, -x, x]
 }
 
+/// The speed (m/s) at which a closing or sideways push has its whole effect.
+const FAST_SPEED: f64 = 5.0;
+
 /// What the probe found, and the numbers `AwWallSlam.barrel_turn` turns it with.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Turn {
@@ -60,10 +63,13 @@ pub struct Turn {
     pub impulse: f64,
     pub cap: f64,
     pub lean: f64,
+    /// Speed into the wall: a fast approach tips the barrel less. 0 for a gun that does not report it.
+    pub closing: f64,
+    /// Speed along the wall, right positive. 0 for a gun that does not report it.
+    pub lateral: f64,
 }
 
-/// The rotation the settled spring holds (`set_lean`, then `offset`, of a spring made this call: its closing
-/// and sideways speeds are still zero, as the script's are).
+/// The rotation the settled spring holds.
 pub fn barrel(t: &Turn) -> Xform {
     let amount = minf(
         t.depth + clampf(t.speed * 0.012, 0.0, 0.1) * t.impulse,
@@ -93,8 +99,18 @@ pub fn barrel(t: &Turn) -> Xform {
     let turn = lean_x * gain;
     let most = deg_to_rad(MAX_TILT_DEG);
     let tilt = depth * TILT_DEG_PER_M * maxf(t.tilt, 0.0);
-    let pitch = clampf(deg_to_rad(tilt * tip), -most, most);
-    let yaw = clampf(deg_to_rad(tilt * 0.5 * turn), -most, most);
+    let fast = clampf(t.closing / FAST_SPEED, 0.0, 1.0);
+    let shove = clampf(t.lateral / FAST_SPEED, -1.0, 1.0) * clampf(t.impulse, 0.0, 4.0);
+    let pitch = clampf(
+        deg_to_rad(tilt * (1.0 + (0.5 - 1.0) * fast) * tip),
+        -most,
+        most,
+    );
+    let yaw = clampf(
+        deg_to_rad(tilt * 0.5 * (turn + shove * 0.6)),
+        -most,
+        most,
+    );
     Xform::from_axis_angle(Vec3::new(0.0, 1.0, 0.0), yaw as f32).mul(&Xform::from_axis_angle(
         Vec3::new(1.0, 0.0, 0.0),
         pitch as f32,
