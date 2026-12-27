@@ -146,6 +146,8 @@ mod figure;
 #[cfg(feature = "figure")]
 mod figure_batch;
 #[cfg(feature = "figure")]
+mod figure_crowd;
+#[cfg(feature = "figure")]
 mod figure_frame;
 mod figure_held;
 #[cfg(feature = "figure")]

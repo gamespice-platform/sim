@@ -465,7 +465,7 @@ impl GSSimLegs {
 
     /// `GSHumanoidLegs.feet_on_legs`. A library with it also reads [method lower]'s [code]args[12][/code].
     #[func]
-    fn feet_on_legs(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
+    pub(crate) fn feet_on_legs(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
         crate::calls::hit("GSSimLegs.feet_on_legs");
         let Some(mut skeleton) = skeleton else { return };
         self.legs_for(&skeleton);

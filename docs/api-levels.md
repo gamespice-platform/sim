@@ -164,3 +164,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 160 | GSSimVehicleFleet (a spawner's tick: every stock vehicle's command and drive in one call), GSSimVehiclePads (the look at the spawn pads) and GSSimVehicleWreckClock (a crash's clock and smoke). Additive. |
 | 161 | `GSSimSeeker` (a launcher's lock-on, directional mine triggers) and `GSSimFlights.set_homing` (guided and top-attack projectiles). Additive. |
 | 162 | The motor's `wall_run_requires_sprint` (bit 1 of the `wall_run_requires_forward` tunable column; a run then starts only with sprint held in jumped air), and `GSSimBotTable` keeps a crouching runner's sprint held, so it slides. Behaviour, no new calls. |
+| 163 | `GSSimFigureSteps.frame_crowd` and `crowd`: every armed figure a batch owes a step is gathered, stepped and written back in one call; only the figures that need script are answered. Additive. |
