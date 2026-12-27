@@ -5,6 +5,8 @@
 //! Bit-identical to the script: vectors are `f32`, every scalar the script holds between two vector operations is an
 //! `f64`, and a cell's polygons are tried in ascending order, so a tie goes to the same polygon.
 
+pub mod islands;
+
 use std::collections::HashMap;
 
 use gs_sim_math::Vec3;
@@ -168,6 +170,19 @@ impl PolyIndex {
             }
         }
         best
+    }
+
+    /// Whether `at` is over a polygon `keep` lets through, seen from above and within `reach` up or down.
+    pub fn stands(&self, at: Vec3, reach: f64, keep: impl Fn(usize) -> bool) -> bool {
+        let y = f64::from(at.y);
+        self.bucket(at).iter().any(|&i| {
+            let polygon = self.polygon(i as usize);
+            keep(i as usize)
+                && (1..polygon.len().saturating_sub(1)).any(|k| {
+                    height_in(at, polygon[0], polygon[k], polygon[k + 1])
+                        .is_some_and(|height| (y - height).abs() <= reach)
+                })
+        })
     }
 
     /// The polygon under `at`: inside its outline seen from above and nearest in height, within `reach` up or down.
