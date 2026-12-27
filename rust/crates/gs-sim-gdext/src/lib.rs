@@ -450,6 +450,7 @@ mod stomp_pairs;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
+mod wall_run_pose;
 #[cfg(feature = "weather")]
 mod weather;
 #[cfg(feature = "weather")]
