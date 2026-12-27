@@ -21,15 +21,15 @@ use gs_sim_vehicle::{
 /// hover's ride height, lateral damping and ground mask.
 pub(crate) const STRIDE: usize = 8;
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn vector(v: Vec3) -> Vector3 {
+pub(crate) fn vector(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-fn xf(t: &Transform3D) -> Xform {
+pub(crate) fn xf(t: &Transform3D) -> Xform {
     Xform {
         rows: t.basis.rows.map(v3),
         origin: v3(t.origin),

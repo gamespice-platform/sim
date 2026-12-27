@@ -168,3 +168,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 164 | `GSSimKillcamPoses.draw`: a replayed kill view frame's bodies placed, posed and stood on the floor in one call; the bodies that need script are answered. Additive. |
 | 165 | `GSSimSeeker.trips_table`: directional mine triggers read off the resident player table, owner and own side left out. Additive. |
 | 166 | `GSSimRosterTick.PUSHES_DIRTY`: `begin_rows` and `walk_row` tick a player whose state a script write changed since his last tick (a client's own player, rounded to the wire's floats after every tick), instead of leaving him to the script. Additive. |
+| 167 | GSSimTrailerRoll (a trailer's drag, brakes and grip, as its child) and GSSimBridgeDecks (a route's plank bridges: loads, sag, failure and what to send), for Dangerous Delivery. Additive. |

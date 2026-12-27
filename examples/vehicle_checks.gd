@@ -77,3 +77,24 @@ static func run(check: Callable) -> void:
 		var strays := {5: {"away": 0.0, "limit": 1.0}}
 		var up: PackedInt64Array = pads.call(&"strays", strays, {}, 0.5)
 		check.call(up.is_empty() and strays.is_empty(), "and a stray that is gone is forgotten")
+
+	if GSSim.has(&"trailer_roll"):
+		var trailer := RigidBody3D.new()
+		var wheel := VehicleWheel3D.new()
+		var roll: Node = ClassDB.instantiate(&"GSSimTrailerRoll")
+		trailer.mass = 1000.0
+		roll.call(&"configure", [wheel], 0.01, 1.5, 5.0)
+		trailer.add_child(roll)
+		roll.call(&"set_braking", 0.5, 0.1)
+		roll.call(&"set_grip", 0.5)
+		check.call(is_equal_approx(wheel.brake, 250.0) and is_equal_approx(wheel.wheel_friction_slip, 1.5), "a trailer's wheels brake and grip as told")
+		wheel.free()
+		trailer.free()
+
+	if GSSim.has(&"bridge_decks"):
+		var decks: Node = ClassDB.instantiate(&"GSSimBridgeDecks")
+		decks.call(&"configure", null, [], PackedVector3Array(), 0.05)
+		decks.call(&"bridge_report", Vector3.ZERO, 1000.0, 5.0)
+		var moved: Array = decks.call(&"bridge_changes")
+		check.call(moved.is_empty(), "a route with no bridges has nothing to send")
+		decks.free()
