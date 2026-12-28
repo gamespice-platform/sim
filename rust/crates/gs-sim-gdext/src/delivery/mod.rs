@@ -2,5 +2,6 @@
 //! liquid in a tank.
 
 pub(crate) mod drive;
+pub(crate) mod hazards;
 pub(crate) mod slosh;
 pub(crate) mod tick;
