@@ -84,6 +84,20 @@ fn place(facts: &VarDictionary, name: &str) -> Vector3 {
         .unwrap_or(Vector3::INF)
 }
 
+/// [rows still to come, rows due at `now`], by the time `at` reads off a row.
+fn split(rows: &VarArray, now: f64, at: impl Fn(&Variant) -> Option<f64>) -> VarArray {
+    let mut kept = VarArray::new();
+    let mut due = VarArray::new();
+    for row in rows.iter_shared() {
+        if at(&row).is_some_and(|at| at > now) {
+            kept.push(&row);
+        } else {
+            due.push(&row);
+        }
+    }
+    varray![&kept.to_variant(), &due.to_variant()]
+}
+
 /// The survivors of `ZzHorde._survivors` with what is known of each.
 fn known(survivors: &VarDictionary) -> impl Iterator<Item = (Variant, VarDictionary)> + '_ {
     survivors
@@ -175,6 +189,54 @@ fn walks(horde: &mut Gd<Object>, zombie: &Gd<Object>, here: &[Vector3]) -> bool 
 
 #[godot_api]
 impl GSSimZzHorde {
+    /// The [param points] whose byte in [param flags] is 1.
+    #[func]
+    fn reached(&self, points: PackedVector3Array, flags: PackedByteArray) -> PackedVector3Array {
+        crate::calls::hit("GSSimZzHorde.reached");
+        points
+            .as_slice()
+            .iter()
+            .zip(flags.as_slice())
+            .filter_map(|(point, &flag)| (flag == 1).then_some(*point))
+            .collect()
+    }
+
+    /// `ZzHorde._alerts` (rows of [instance id, due at, ...]) as [those still to come, those due at [param now]].
+    #[func]
+    fn split_alerts(&self, alerts: VarArray, now: f64) -> VarArray {
+        crate::calls::hit("GSSimZzHorde.split_alerts");
+        split(&alerts, now, |row| {
+            row.try_to::<VarArray>().ok()?.get(1)?.try_to().ok()
+        })
+    }
+
+    /// `ZzHorde._lures` (each with an `until`) as [those still on, those over at [param now]].
+    #[func]
+    fn split_lures(&self, lures: VarArray, now: f64) -> VarArray {
+        crate::calls::hit("GSSimZzHorde.split_lures");
+        split(&lures, now, |lure| {
+            lure.try_to::<VarDictionary>()
+                .ok()?
+                .get("until")?
+                .try_to()
+                .ok()
+        })
+    }
+
+    /// Drops from `ZzHorde._bile` (id to the time it wears off) what has worn off at [param now].
+    #[func]
+    fn expire_bile(&self, mut bile: VarDictionary, now: f64) {
+        crate::calls::hit("GSSimZzHorde.expire_bile");
+        let over: Vec<Variant> = bile
+            .iter_shared()
+            .filter(|(_, until)| until.try_to::<f64>().is_ok_and(|until| until <= now))
+            .map(|(id, _)| id)
+            .collect();
+        for id in over {
+            bile.remove(&id);
+        }
+    }
+
     /// Refills [param horde]'s `_survivors` (id to facts) and `_candidates` (what the senses look for) from its game's
     /// roster; [param candidate] is the script class a new candidate is made of.
     #[func]
