@@ -213,6 +213,7 @@ const MODULES := {
 	&"fc_rewind": &"GSSimFcRewind",
 	&"fc_shots": &"GSSimFcShots",
 	&"fc_posts": &"GSSimFcPosts",
+	&"fc_gun_turns": &"GSSimFcGunTurns",
 	&"bot_spacing": &"GSSimBotSpacing",
 	&"roster_reads": &"GSSimRosterReads",
 	&"spectate": &"GSSimSpectate",
