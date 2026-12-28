@@ -217,6 +217,7 @@ const MODULES := {
 	&"shot_rows": &"GSSimShotRows",
 	&"fc_touch": &"GSSimFcTouch",
 	&"tps": &"GSSimTps",
+	&"sampler": &"GSSimSampler",
 	&"bot_spacing": &"GSSimBotSpacing",
 	&"roster_reads": &"GSSimRosterReads",
 	&"spectate": &"GSSimSpectate",

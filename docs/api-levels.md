@@ -230,3 +230,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 225 | `GSSimKillViewBatch.take` writes the rows it records from; `settle`, `write`, `record`, `record_told` and `due` are gone. |
 | 226 | `GSSimFcTouch.crosshair_kind` and `assist_targets`: what Fatal Contact's touch controls ask every frame. |
 | 227 | `GSSimTps`: GameSpice Player Controller's third-person tick, look and camera rig frame. |
+| 228 | `GSSimSampler`: GameSpice Player Controller's first-person, touch and third-person device samplers. |
