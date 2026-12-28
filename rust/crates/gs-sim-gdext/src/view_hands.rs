@@ -37,6 +37,8 @@ names!(HandNames {
     keep_eased = "_keep_eased",
     grip_at = "_grip_at",
     fore_at = "_fore_at",
+    hands_carry = "_hands_carry",
+    hands_anchor = "_hands_anchor",
     fore_aimed_at = "_fore_aimed_at",
     grip_axis = "_grip_axis",
     fore_axis = "_fore_axis",
@@ -357,6 +359,24 @@ impl GSSimViewHands {
     }
 
     /// How much of the common stow a gun `deploy` of the way up shows.
+    /// How recoil moved the hands of `view` this frame, world space (`AwViewModel.hands_kick`): the carry taken at its
+    /// hands anchor, identity without one.
+    #[func]
+    fn kick(&self, view: Gd<Node3D>) -> Transform3D {
+        crate::calls::hit("GSSimViewHands.kick");
+        NAMES.with(|k| {
+            let carry: Transform3D = read(&view, &k.hands_carry);
+            let Some(anchor) = alive::<Node3D>(&view, &k.hands_anchor) else {
+                return Transform3D::IDENTITY;
+            };
+            if carry.is_equal_approx(Transform3D::IDENTITY) {
+                return Transform3D::IDENTITY;
+            }
+            let at = anchor.get_global_transform();
+            at * carry * at.affine_inverse()
+        })
+    }
+
     #[func]
     fn stow_weight(&self, deploy: f64) -> f64 {
         crate::calls::hit("GSSimViewHands.stow_weight");
