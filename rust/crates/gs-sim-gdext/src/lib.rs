@@ -517,6 +517,7 @@ mod npc_ai_world;
 mod npc_director;
 #[cfg(feature = "npc_limbs")]
 mod npc_limbs;
+mod npc_lod_dials;
 #[cfg(feature = "npc_steer")]
 mod npc_steer;
 #[cfg(feature = "npc_steer")]

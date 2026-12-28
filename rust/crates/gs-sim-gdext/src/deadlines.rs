@@ -20,6 +20,87 @@ impl GSSimDeadlines {
         self.held.set(key, due);
     }
 
+    /// Files `loading[key]`'s due time: its `until`, or the sooner `grace_until` while it is not `covered`.
+    #[func]
+    fn file(&mut self, loading: VarDictionary, key: i64) {
+        crate::calls::hit("GSSimDeadlines.file");
+        let Some(entry) = loading
+            .get(key)
+            .and_then(|e| e.try_to::<VarDictionary>().ok())
+        else {
+            return;
+        };
+        let ms = |name: &str| {
+            entry
+                .get(name)
+                .and_then(|v| v.try_to::<i64>().ok())
+                .unwrap_or(0)
+        };
+        let mut at = ms("until");
+        if !entry.get("covered").is_some_and(|v| v.booleanize()) {
+            at = at.min(ms("grace_until"));
+        }
+        self.held.set(key, at);
+    }
+
+    /// A seat starts loading at [param now]: its row in [param loading], filed.
+    #[func]
+    fn start(
+        &mut self,
+        mut loading: VarDictionary,
+        key: i64,
+        covered: bool,
+        now: i64,
+        timeout_ms: i64,
+        grace_ms: i64,
+    ) {
+        crate::calls::hit("GSSimDeadlines.start");
+        let mut entry = VarDictionary::new();
+        entry.set("until", now + timeout_ms);
+        entry.set("covered", covered);
+        entry.set("grace_until", now + grace_ms);
+        loading.set(key, &entry);
+        self.file(loading, key);
+    }
+
+    /// Settles the loading seats that are due at [param now]: `owner._timed_out(key)` past `until`, else
+    /// `owner._finish_loading(key, why)` for one that never covered again.
+    #[func]
+    fn poll(this: Gd<Self>, mut owner: Gd<Object>, loading: VarDictionary, now: i64) {
+        crate::calls::hit("GSSimDeadlines.poll");
+        if loading.is_empty() {
+            return;
+        }
+        let due: Vec<i64> = this.bind().held.due(now).collect();
+        // No borrow is held across the owner's calls: they clear keys here.
+        let mut solver = this.clone();
+        for key in due {
+            let Some(entry) = loading
+                .get(key)
+                .and_then(|e| e.try_to::<VarDictionary>().ok())
+            else {
+                solver.bind_mut().held.clear(key);
+                continue;
+            };
+            let ms = |name: &str| {
+                entry
+                    .get(name)
+                    .and_then(|v| v.try_to::<i64>().ok())
+                    .unwrap_or(0)
+            };
+            if now >= ms("until") {
+                owner.call("_timed_out", &[key.to_variant()]);
+            } else if !entry.get("covered").is_some_and(|v| v.booleanize())
+                && now >= ms("grace_until")
+            {
+                owner.call(
+                    "_finish_loading",
+                    &[key.to_variant(), "did not re-cover".to_variant()],
+                );
+            }
+        }
+    }
+
     #[func]
     fn clear(&mut self, key: i64) {
         crate::calls::hit("GSSimDeadlines.clear");

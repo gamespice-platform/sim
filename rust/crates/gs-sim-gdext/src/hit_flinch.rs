@@ -85,6 +85,30 @@ impl GSSimHitFlinch {
         self.wobble_applied = Vector2::ZERO;
     }
 
+    /// [method drive], asking the game's sampler, camera and aim hooks first.
+    #[func]
+    fn drive_with(
+        &mut self,
+        aim_break: Gd<Object>,
+        sampler_fn: Callable,
+        camera_fn: Callable,
+        aim_fn: Callable,
+    ) {
+        crate::calls::hit("GSSimHitFlinch.drive_with");
+        let ask = |hook: &Callable| {
+            if hook.is_valid() {
+                hook.call(&[])
+            } else {
+                Variant::nil()
+            }
+        };
+        let now = godot::classes::Time::singleton().get_ticks_msec() as f64 * 0.001;
+        let sampler = ask(&sampler_fn);
+        let camera = ask(&camera_fn);
+        let aiming = ask(&aim_fn).booleanize();
+        self.drive(aim_break, now, sampler, camera, aiming);
+    }
+
     /// One frame: the wobble's step onto [param sampler]'s angles, then the shake onto [param camera].
     #[func]
     fn drive(
