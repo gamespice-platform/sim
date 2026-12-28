@@ -1,0 +1,126 @@
+//! `GSSimHitFlinch`: what a hit does to a first-person view each frame, the aim wobble and the camera shake of a `GSFpsAimBreak`,
+//! and the frame of `GSGameHitFlinch` that lays both on the sampler and the camera.
+
+use godot::builtin::math::ApproxEq;
+use godot::classes::Camera3D;
+use godot::prelude::*;
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimHitFlinch {
+    wobble_applied: Vector2,
+    last_base: Transform3D,
+    last_result: Transform3D,
+    have_result: bool,
+}
+
+fn read(o: &Gd<Object>, key: &str) -> f64 {
+    o.get(key).try_to::<f64>().unwrap_or(0.0)
+}
+
+/// Quadratic fall-off: a hard start that settles, then exactly 0 at the end of the time.
+fn envelope(b: &Gd<Object>, now: f64) -> f64 {
+    let (amp, time) = (read(b, "_amp"), read(b, "_time"));
+    if amp <= 0.0 || time <= 0.0 {
+        return 0.0;
+    }
+    let f = 1.0 - (now - read(b, "_start")) / time;
+    if f > 0.0 {
+        amp * f * f
+    } else {
+        0.0
+    }
+}
+
+fn wobble(b: &Gd<Object>, now: f64) -> Vector2 {
+    let k = envelope(b, now) * read(b, "_wobble_deg");
+    if k <= 0.0 {
+        return Vector2::ZERO;
+    }
+    let t = now - read(b, "_start");
+    let (hz, phase, tau) = (read(b, "_hz"), read(b, "_phase"), std::f64::consts::TAU);
+    Vector2::new((tau * hz * t + phase).sin() as f32, (tau * hz * 1.31 * t + phase).cos() as f32) * k as f32
+}
+
+fn shake(b: &Gd<Object>, now: f64) -> Vector3 {
+    let k = envelope(b, now) * read(b, "_shake_deg");
+    if k <= 0.0 {
+        return Vector3::ZERO;
+    }
+    let t = now - read(b, "_start");
+    let (hz, phase, tau) = (read(b, "_hz"), read(b, "_phase"), std::f64::consts::TAU);
+    let wave = (tau * hz * 1.7 * t + phase).sin();
+    Vector3::new((wave * k) as f32, ((tau * hz * 1.3 * t).cos() * k * 0.004) as f32, (wave * k * 0.004) as f32)
+}
+
+#[godot_api]
+impl GSSimHitFlinch {
+    #[func]
+    fn envelope(&self, aim_break: Gd<Object>, now: f64) -> f64 {
+        crate::calls::hit("GSSimHitFlinch.envelope");
+        envelope(&aim_break, now)
+    }
+
+    /// Degrees to add to (yaw, pitch) at [param now].
+    #[func]
+    fn wobble(&self, aim_break: Gd<Object>, now: f64) -> Vector2 {
+        crate::calls::hit("GSSimHitFlinch.wobble");
+        wobble(&aim_break, now)
+    }
+
+    /// x is roll in degrees, yz an offset in metres.
+    #[func]
+    fn shake(&self, aim_break: Gd<Object>, now: f64) -> Vector3 {
+        crate::calls::hit("GSSimHitFlinch.shake");
+        shake(&aim_break, now)
+    }
+
+    /// Forgets the wobble already laid on the sampler (respawn).
+    #[func]
+    fn forget(&mut self) {
+        crate::calls::hit("GSSimHitFlinch.forget");
+        self.wobble_applied = Vector2::ZERO;
+    }
+
+    /// One frame: the wobble's step onto [param sampler]'s angles, then the shake onto [param camera].
+    #[func]
+    fn drive(&mut self, aim_break: Gd<Object>, now: f64, sampler: Variant, camera: Variant, aiming: bool) {
+        crate::calls::hit("GSSimHitFlinch.drive");
+        match sampler.try_to::<Gd<Object>>() {
+            Ok(mut s) if s.is_instance_valid() && s.has_method("look_at_angles") => {
+                let target = if aiming { wobble(&aim_break, now) } else { Vector2::ZERO };
+                let step = target - self.wobble_applied;
+                self.wobble_applied = target;
+                if step != Vector2::ZERO {
+                    let yaw = read(&s, "yaw") + step.x as f64;
+                    let pitch = read(&s, "pitch") + step.y as f64;
+                    s.call("look_at_angles", &[yaw.to_variant(), pitch.to_variant()]);
+                }
+            }
+            _ => self.wobble_applied = Vector2::ZERO,
+        }
+        let Ok(mut cam) = camera.try_to::<Gd<Camera3D>>() else {
+            self.have_result = false;
+            return;
+        };
+        if !cam.is_instance_valid() || !cam.is_inside_tree() {
+            self.have_result = false;
+            return;
+        }
+        // Last frame's shake is undone when the camera still holds exactly what was written, so it never accumulates.
+        let mut base = cam.get_transform();
+        if self.have_result && base.approx_eq(&self.last_result) {
+            base = self.last_base;
+        }
+        let jolt = shake(&aim_break, now);
+        let mut result = base;
+        if jolt != Vector3::ZERO {
+            let roll = Basis::from_axis_angle(Vector3::BACK, jolt.x.to_radians());
+            result = Transform3D::new(base.basis * roll, base.origin + base.basis * Vector3::new(0.0, jolt.y, jolt.z));
+        }
+        cam.set_transform(result);
+        self.last_base = base;
+        self.last_result = result;
+        self.have_result = true;
+    }
+}

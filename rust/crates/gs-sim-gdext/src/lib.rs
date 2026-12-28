@@ -238,6 +238,7 @@ mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
 mod health_tag;
+mod hit_flinch;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod horde_bodies;
 #[cfg(feature = "motor")]
