@@ -25,7 +25,7 @@ names!(Keys {
     _replaying, _cooling_tick, _reload_done_tick, _reloading, _burst_left, _next_use_tick, _buffer_until,
     _lent, _lent_cooling, _lent_clock, _lent_epoch, _lent_revision, _revision_box, idle_recall, _clock_lendable,
     // a behaviour
-    state, rest_ready, rest_tick, rest_take, behaviour_tick = "tick", idle_row_framed, idle_native, lend,
+    rest_ready, rest_tick, rest_take, behaviour_tick = "tick", idle_row_framed, idle_native, lend,
     // the context
     replayed, ctx_authority = "authority", aiming,
 });
@@ -92,15 +92,6 @@ fn rests(a: &Gd<Object>, k: &Keys) -> bool {
 
 fn read_callable(a: &Gd<Object>, name: &StringName) -> Option<Callable> {
     a.get(name).try_to::<Callable>().ok().filter(Callable::is_valid)
-}
-
-/// One joined row: the native spread, its state, the behaviour, whose it is, and whether it may rest.
-fn join(entries: &mut VarArray, hand: &Hand, twin: &Gd<Object>, who: i64, rest: bool, k: &Keys) {
-    entries.push(&twin.to_variant());
-    entries.push(&hand.behaviour.get(&k.state));
-    entries.push(&hand.behaviour.to_variant());
-    entries.push(&who.to_variant());
-    entries.push(&rest.to_variant());
 }
 
 /// The behaviour's tick on a cooling weapon, with a posture asked of the carrier.
@@ -262,47 +253,6 @@ impl GSSimArsenalTurn {
         })
     }
 
-    /// Joins an idle weapon to a batch as carrier `who`; `None` when it needs a tick of its own.
-    #[func]
-    fn idle_batch_add(&self, arsenal: Gd<Object>, mut entries: VarArray, who: i64) -> Option<Gd<Object>> {
-        crate::calls::hit("GSSimArsenalTurn.idle_batch_add");
-        KEYS.with(|k| {
-            read_callable(&arsenal, &k.idle_posture)?;
-            turn::with(arsenal, |t| {
-                let mut hand = t.hand()?;
-                let twin = twin(&t.a, &mut hand, k)?;
-                join(&mut entries, &hand, &twin, who, rests(&t.a, k), k);
-                t.let_go();
-                t.idle()
-            })
-        })
-    }
-
-    /// Joins a cooling weapon to a batch; `None` on a tick its reload ends, or without a native spread.
-    #[func]
-    fn cooling_batch_add(
-        &self,
-        arsenal: Gd<Object>,
-        mut entries: VarArray,
-        who: i64,
-        tick: i64,
-    ) -> Option<Gd<Object>> {
-        crate::calls::hit("GSSimArsenalTurn.cooling_batch_add");
-        KEYS.with(|k| {
-            turn::with(arsenal, |t| {
-                if t.reload_due(tick) {
-                    return None;
-                }
-                let mut hand = t.hand()?;
-                let twin = twin(&t.a, &mut hand, k)?;
-                join(&mut entries, &hand, &twin, who, false, k);
-                write(&mut t.a, &k._cooling_tick, tick);
-                cooled(t, tick);
-                t.cooled_out(tick)
-            })
-        })
-    }
-
     /// A held attack inside the cadence, with the carrier's posture as a row.
     #[func]
     fn cooling_tick_row(
@@ -370,22 +320,18 @@ impl GSSimArsenalTurn {
         })
     }
 
-    /// A joined or lent tick the native spread turned down: the behaviour's own, counted once.
-    /// `tick` is -1 for a batch's, which counted it when it joined.
+    /// A lent tick the table's spread turned down: the behaviour's own, counted once.
     #[func]
     fn cooling_declined(&self, arsenal: Gd<Object>, tick: i64, gate: bool) {
         crate::calls::hit("GSSimArsenalTurn.cooling_declined");
         KEYS.with(|k| {
             let mut a = arsenal;
-            if tick >= 0 {
-                a.call(&k.idle_recall, &[]);
-            }
+            a.call(&k.idle_recall, &[]);
             turn::with(a, |t| {
-                let counted: i64 = read(&t.a, &k._cooling_tick);
-                if tick < 0 || counted == tick {
+                if read::<i64>(&t.a, &k._cooling_tick) == tick {
                     t.hold(-1);
                 }
-                posed(t, if tick < 0 { counted } else { tick }, gate, k);
+                posed(t, tick, gate, k);
                 t.hold(1);
             });
         });

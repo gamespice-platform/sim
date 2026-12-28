@@ -19,6 +19,18 @@ pub(crate) mod brains_move;
 mod brains_common;
 #[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
 mod brains_special;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod mutants;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod mutants_brute;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod mutants_fly;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod mutants_leap;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod mutants_sleeper;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod mutants_spit;
 mod corpse_floor;
 mod events;
 mod hazards;

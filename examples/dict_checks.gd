@@ -69,11 +69,6 @@ static func _weapon(typed: bool) -> Array:
 	out.append_array([twin.call(&"recoil", state, posture, recoil, Vector3.FORWARD), state.duplicate()])
 	var pellets: Array[Vector3] = []
 	out.append_array([twin.call(&"fire", state, posture, recoil, Vector3.FORWARD, 1, 0, 3, false, pellets), state.duplicate()])
-	var batch: Object = ClassDB.instantiate(&"GSSimWeaponIdleBatch")
-	var row := posture.duplicate()
-	row.append(0.0)
-	var taker := Taker.new()
-	out.append_array([batch.call(&"run", [twin, state, taker, 0, false], row, 10), taker.shown, state.duplicate()])
 	# A typed copy compares by content.
 	for i in out.size():
 		if out[i] is Dictionary:
@@ -320,14 +315,6 @@ class _Live:
 	var _leader := 0
 	var _rescued := 0
 	var _last_fraction := -1.0
-
-
-class Taker:
-	extends RefCounted
-	var shown := 0.0
-
-	func idle_native_took(value: float) -> void:
-		shown = value
 
 
 class Ident:

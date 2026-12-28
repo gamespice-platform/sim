@@ -3,6 +3,7 @@
 
 use godot::prelude::*;
 
+use super::mutants::{self, Act};
 use super::brains::{Z, anim, flat, flat_gap};
 use crate::gs_npc_ai::{motion, tactics};
 use crate::names::{held, read};
@@ -39,9 +40,10 @@ const PARK_RUSH: f64 = 25.0;
 const HIDE_SECONDS: f64 = 2.0;
 const HIDE_TRIES: i32 = 40;
 
-pub(super) fn decide(z: &Z, delta: f64) {
+/// `act` is the special a pack's brain names in `native_act`: its hooks are Rust, and its script is not asked.
+pub(super) fn decide(z: &Z, act: Option<Act>, delta: f64) {
     let k = z.k;
-    let own = SPECIAL.own(&z.b);
+    let own = if act.is_some() { 0 } else { SPECIAL.own(&z.b) };
     let now = z.now();
     let state = z.state();
     if state == "retreat" {
@@ -57,7 +59,9 @@ pub(super) fn decide(z: &Z, delta: f64) {
         .is_empty()
         && z.horde.is_some()
     {
-        if own & HOLDING != 0 {
+        if let Some(act) = act {
+            mutants::holding(z, act, delta);
+        } else if own & HOLDING != 0 {
             z.call("_holding", &[delta.to_variant()]);
         } else {
             z.halt();
@@ -74,6 +78,7 @@ pub(super) fn decide(z: &Z, delta: f64) {
     if health < RETREAT_HEALTH
         && health < z.get::<f64>(&k.retreated_at_health) - 0.05
         && z.state() != "claw"
+        && act.is_none_or(Act::may_retreat)
         && (own & MAY_RETREAT == 0 || z.call("_may_retreat", &[]).booleanize())
     {
         z.put(&k.retreated_at_health, health);
@@ -85,7 +90,9 @@ pub(super) fn decide(z: &Z, delta: f64) {
         z.melee_chase(z.move_speed());
         return;
     }
-    let victim = if own & CHOOSE != 0 {
+    let victim = if let Some(act) = act {
+        mutants::choose(z, act)
+    } else if own & CHOOSE != 0 {
         StringName::from(&z.call("choose_victim", &[]).stringify())
     } else {
         choose_victim(z)
@@ -98,7 +105,12 @@ pub(super) fn decide(z: &Z, delta: f64) {
         }
         return;
     }
-    z.call("_special", &[delta.to_variant()]);
+    match act {
+        Some(act) => mutants::special(z, act, &victim, delta),
+        None => {
+            z.call("_special", &[delta.to_variant()]);
+        }
+    }
 }
 
 /// The living survivors and where they stand, without the player who holds this zombie.
@@ -126,7 +138,7 @@ fn living(z: &Z) -> Vec<(StringName, Vector3)> {
 }
 
 /// How many survivors on their feet are within `radius` of `at`, without `but`.
-fn company(z: &Z, at: Vector3, radius: f64, but: &StringName) -> i64 {
+pub(super) fn company(z: &Z, at: Vector3, radius: f64, but: &StringName) -> i64 {
     z.tables()
         .map_or(0, |tables| tables.bind().up_near(z.survivors(), at, radius, but.clone()))
 }
@@ -144,26 +156,46 @@ fn seen_from_afar(z: &Z, at: Vector3) -> bool {
 /// The survivor worth going for: near, on their own, and what the special prefers.
 pub(super) fn choose_victim(z: &Z) -> StringName {
     let own = SPECIAL.own(&z.b);
+    choose_by(
+        z,
+        |id| {
+            if own & ALLOWED != 0 {
+                z.call("_victim_allowed", &[id.to_variant()]).booleanize()
+            } else {
+                stock_allowed(z, id)
+            }
+        },
+        |id, at| {
+            if own & BONUS == 0 {
+                return 0.0;
+            }
+            z.call("_victim_bonus", &[id.to_variant(), at.to_variant()])
+                .try_to_relaxed::<f64>()
+                .unwrap_or(0.0)
+        },
+    )
+}
+
+pub(super) fn stock_allowed(z: &Z, id: &StringName) -> bool {
+    z.survivor_is(id, "up") && !z.survivor_is(id, "pinned")
+}
+
+/// `choose_victim` with who may be chosen and what is added to a survivor's score.
+pub(super) fn choose_by(
+    z: &Z,
+    allowed: impl Fn(&StringName) -> bool,
+    bonus: impl Fn(&StringName, Vector3) -> f64,
+) -> StringName {
     let here = z.here();
     let last: StringName = z.get(&z.k.victim);
     let mut best = StringName::default();
     let mut lowest = f64::INFINITY;
     for (id, at) in living(z) {
-        let allowed = if own & ALLOWED != 0 {
-            z.call("_victim_allowed", &[id.to_variant()]).booleanize()
-        } else {
-            z.survivor_is(&id, "up") && !z.survivor_is(&id, "pinned")
-        };
-        if !allowed {
+        if !allowed(&id) {
             continue;
         }
         let mut score = f64::from(here.distance_to(at)) + 12.0 * company(z, at, 8.0, &id) as f64;
-        if own & BONUS != 0 {
-            score += z
-                .call("_victim_bonus", &[id.to_variant(), at.to_variant()])
-                .try_to_relaxed::<f64>()
-                .unwrap_or(0.0);
-        }
+        score += bonus(&id, at);
         if id == last {
             score -= 6.0;
         }

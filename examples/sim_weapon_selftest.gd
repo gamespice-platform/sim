@@ -1,6 +1,6 @@
 extends Node
 
-## gs-sim's weapon suite (`godot --headless --path . res://examples/sim_weapon_selftest.tscn`): GSSimWeaponIdleBatch against GSSimWeaponSpread.idle, same inputs, same answers.
+## gs-sim's weapon suite (`godot --headless --path . res://examples/sim_weapon_selftest.tscn`): GSSimWeaponSpread.idle on two states, same inputs, same answers.
 ## Needs GameSpice Weapon linked and the library installed; without either it says so and passes.
 
 var _passed := 0
@@ -50,15 +50,15 @@ class WeaponArsenal:
 	var tick_rate: Variant = 0
 
 
-## The random weapons, then `GSSimWeaponIdleBatch` beside `GSSimWeaponSpread.idle`: same state, same cone. GameSpice
+## The random weapons, `GSSimWeaponSpread.idle` on two copies of one state: same state, same cone. GameSpice
 ## Weapon has no script tick to compare with any more (its hitscan runs on this library).
 func _test_weapon_parity() -> void:
 	print("weapon")
 	if not ResourceLoader.exists(WEAPON_DIR + "behaviour/gs_weapon_hitscan.gd"):
 		print("  skip  %s not linked" % WEAPON_DIR)
 		return
-	if not GSSim.has(&"weapon_idle"):
-		_check(false, "GSSimWeaponIdleBatch is loaded")
+	if not GSSim.has(&"weapon"):
+		_check(false, "GSSimWeaponSpread is loaded")
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261116
@@ -66,24 +66,22 @@ func _test_weapon_parity() -> void:
 	for i: int in WEAPON_CASES:
 		_idle_case(rng, i, seen)
 	var ticks: int = seen[&"ticks"]
-	_check(seen[&"same"] == ticks, "%d batched idle ticks: GSSimWeaponIdleBatch leaves the state and tells the behaviour what idle() answers" % ticks, seen[&"first_miss"])
-	_check(seen[&"declines"] == ticks, "an untuned entry declines every tick and is left untouched (%d of %d)" % [seen[&"declines"], ticks])
+	_check(seen[&"same"] == ticks, "%d idle ticks: a second copy of the state is left the same and answered the same" % ticks, seen[&"first_miss"])
+	_check(seen[&"declines"] == ticks, "an untuned weapon declines every tick and is left untouched (%d of %d)" % [seen[&"declines"], ticks])
 	_check(seen[&"rested"] > ticks / 10 and seen[&"rested"] < ticks * 3 / 4, "the ticks both rest and compute (%d of %d rested)" % [seen[&"rested"], ticks])
 
 
-## One random weapon for WEAPON_TICKS idle ticks: the batch runs beside idle(), an untuned twin first (declined,
-## untouched), then the real one at row 1. Counts into [param seen].
+## One random weapon for WEAPON_TICKS idle ticks: idle() on two copies of the state, beside an untuned weapon that
+## declines and leaves its state alone. Counts into [param seen].
 func _idle_case(rng: RandomNumberGenerator, i: int, seen: Dictionary) -> void:
-	var batch: Object = ClassDB.instantiate(&"GSSimWeaponIdleBatch")
 	var untuned: Object = ClassDB.instantiate(&"GSSimWeaponSpread")
 	var untouched := {&"since_use": 3}
-	var took := _Took.new()
 	var w := _weapon_case(rng)
 	var native: Object = w[1]
 	var arsenal: Object = w[2]
 	var ctx: Object = load(WEAPON_DIR + "core/gs_weapon_context.gd").new()
 	var mirror := {}
-	var batched := {}
+	var second := {}
 	var hold := 0
 	var cone: bool = arsenal.spread_rules != null and arsenal.crosshair_cone
 	for t: int in WEAPON_TICKS:
@@ -93,20 +91,21 @@ func _idle_case(rng: RandomNumberGenerator, i: int, seen: Dictionary) -> void:
 		ctx.tick = t
 		if rng.randf() < 0.04:
 			var bloom := float(mirror.get(&"bloom", 0.0)) + rng.randf_range(0.0, 1.5)
-			for d: Dictionary in [mirror, batched]:
+			for d: Dictionary in [mirror, second]:
 				d[&"since_use"] = 0
 				d[&"bloom"] = bloom
-		var still := _weapon_still(ctx, arsenal)
-		var got: float = native.idle(mirror, _weapon_row(ctx), still and not cone)
-		var entries := [untuned, untouched, took, 0, true, native, batched, took, 1, not cone]
-		var flags := _idle_batch_step(batch, entries, ctx, still, got, mirror)
+		var rest: bool = _weapon_still(ctx, arsenal) and not cone
+		var row := _weapon_row(ctx)
+		var got: float = native.idle(mirror, row, rest)
+		var again: float = native.idle(second, row, rest)
+		var declined: float = untuned.idle(untouched, row, rest)
 		seen[&"ticks"] += 1
-		seen[&"declines"] += flags & 1
+		seen[&"declines"] += 1 if declined == -1.0 and untouched == {&"since_use": 3} else 0
 		seen[&"rested"] += 1 if got == -2.0 else 0
-		if flags & 2:
+		if got == again and _weapon_state_diff(mirror, second) == "":
 			seen[&"same"] += 1
 		elif seen[&"first_miss"] == "":
-			seen[&"first_miss"] = "case %d tick %d: batch shown %s, idle %s, state %s" % [i, t, took.shown, got, _weapon_state_diff(mirror, batched)]
+			seen[&"first_miss"] = "case %d tick %d: %s then %s, state %s" % [i, t, got, again, _weapon_state_diff(mirror, second)]
 
 
 ## A fresh idle posture for [method _idle_case]: half the time settled (standing still, maybe hurt),
@@ -124,31 +123,6 @@ func _idle_posture(rng: RandomNumberGenerator, ctx: Object, h: Object, t: int) -
 		_weapon_posture(rng, ctx, h)
 	ctx.aiming = false
 	return rng.randi_range(1, 30)
-
-
-## One GSSimWeaponIdleBatch run of [param entries] (an untuned twin at row 0, the real one at row 1) beside idle()'s
-## answer [param got] and state [param mirror]. Bit 1: the untuned entry declined untouched; bit 2: the real one
-## left the state idle() did and told its behaviour the same cone.
-func _idle_batch_step(batch: Object, entries: Array, ctx: Object, still: bool, got: float, mirror: Dictionary) -> int:
-	var rows := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
-	rows.append_array(_weapon_row(ctx))
-	rows.append(1.0 if still else 0.0)
-	var took: Object = entries[2]
-	took.shown = -9.0
-	var declined: PackedInt32Array = batch.run(entries, rows, 10)
-	var flags := 1 if declined == PackedInt32Array([0]) and entries[1] == {&"since_use": 3} else 0
-	var want := got if got != -1.0 else -9.0
-	if _weapon_state_diff(mirror, entries[6]) == "" and took.shown == want:
-		flags |= 2
-	return flags
-
-
-## Stands in for a behaviour told GSSimWeaponIdleBatch's answer.
-class _Took:
-	var shown := -9.0
-
-	func idle_native_took(v: float) -> void:
-		shown = v
 
 
 ## The game's `idle_still` for [param ctx]: settled (no speed, grounded, standing, no slide, sprint or wall run) and no
