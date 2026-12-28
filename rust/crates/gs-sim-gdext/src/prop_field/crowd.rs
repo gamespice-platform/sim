@@ -1,7 +1,7 @@
 //! Zombie Zone's people around its physics props, read straight off the players and [`GSSimHordeBodies`]: who pushes
 //! which way, and the zombies that tear at a prop in their way as they do at a barricade.
 
-use super::{GSSimPropField, gv};
+use super::GSSimPropField;
 use crate::horde_bodies::GSSimHordeBodies;
 use crate::ribbons::v;
 use crate::roster_tick::{field, put};
@@ -29,7 +29,7 @@ names! {
     life, watching, controller, state, tunables, current_command, position, velocity, yaw, crouch_fraction, max_speed, r#move,
     walk_speed_scale, radius, stand_height, crouch_height,
     // A zombie's body.
-    wish, speed_scale, bash_scale, prop_barred,
+    wish, speed_scale, bash_scale, at_prop,
 }
 
 #[derive(Default)]
@@ -64,7 +64,7 @@ impl GSSimPropField {
 
     /// Tells the next [method step] of the zombies near a prop, and lets those a prop holds up tear at it: `bash` damage a
     /// second times the body's `bash_scale`, and with each blow a shove that moves a prop of the push mass at `shove` m/s.
-    /// The body's `prop_barred` says where to face meanwhile (INF: nothing in the way).
+    /// The body's `at_prop` says that it does; [method GSSimHordeBodies.begin] then stands it there, swinging.
     #[func]
     fn crowd(&mut self, mut horde: Gd<GSSimHordeBodies>, delta: f64, bash: f64, shove: f64) {
         crate::calls::hit("GSSimPropField.crowd");
@@ -75,7 +75,7 @@ impl GSSimPropField {
             let k = &self.crowd.k;
             horde
                 .bind_mut()
-                .each(|script, _, _, _| put(script, &k.prop_barred, Vector3::INF));
+                .each(|script, _, _, _, _| put(script, &k.at_prop, false));
         }
         if self.rows.is_empty() {
             return;
@@ -91,55 +91,54 @@ impl GSSimPropField {
         } = &mut self.crowd;
         ways.read(props);
         let mut old = std::mem::take(sieges);
-        horde.bind_mut().each(|script, body, radius, height| {
-            let who = body.instance_id();
-            let had = old.remove(&who);
-            let feet = v(body.get_global_position());
-            let near = !ways.is_empty() && ways.touching(props, feet, radius, height).is_some();
-            if !near && had.is_none() {
-                return;
-            }
-            let (mut siege, mut scale) = had.unwrap_or_default();
-            let was = siege.on();
-            let mut barred = None;
-            if was.is_none() && near {
-                let wish: Vector3 = field(script, &k.wish).unwrap_or_default();
-                let pace: f64 = field(script, &k.speed_scale).unwrap_or(1.0);
-                let person = Person {
-                    feet,
-                    velocity: v(wish).scale(pace),
-                    radius,
-                    height,
-                };
-                barred = ways.barred(props, &person, v(body.get_velocity()));
-                people.push(person);
-            }
-            let there = near && was.is_none_or(|bar| !props.is_gone(bar.id));
-            let blow = siege.tick(delta, barred, there);
-            let now = siege.on();
-            if let Some(bar) = now {
-                if blow {
-                    scale = field(script, &k.bash_scale).unwrap_or(1.0);
-                    let mass = props.def(bar.id).map_or(0.0, |d| d.mass);
-                    props.let_go(bar.id);
-                    if rules.push_mass_max <= 0.0 || mass <= rules.push_mass_max {
-                        let impulse = shove * mass.min(rules.push_mass);
-                        props.push(bar.id, bar.toward.scale(impulse), Vec3::default());
-                    }
+        horde
+            .bind_mut()
+            .each(|script, body, radius, height, strike| {
+                let who = body.instance_id();
+                let had = old.remove(&who);
+                let feet = v(body.get_global_position());
+                let near = !ways.is_empty() && ways.touching(props, feet, radius, height).is_some();
+                if !near && had.is_none() {
+                    return;
                 }
-                props.hurt(bar.id, bash * scale * delta, 0);
-            }
-            if was.map(|b| b.at) != now.map(|b| b.at) {
-                put(
-                    script,
-                    &k.prop_barred,
-                    now.map_or(Vector3::INF, |b| gv(b.at)),
-                );
-            }
-            if near || now.is_some() {
-                sieges.insert(who, (siege, scale));
-            }
-        });
+                let (mut siege, mut scale) = had.unwrap_or_default();
+                let was = siege.on();
+                let mut barred = None;
+                if was.is_none() && near {
+                    let wish: Vector3 = field(script, &k.wish).unwrap_or_default();
+                    let pace: f64 = field(script, &k.speed_scale).unwrap_or(1.0);
+                    let person = Person {
+                        feet,
+                        velocity: v(wish).scale(pace),
+                        radius,
+                        height,
+                    };
+                    barred = ways.barred(props, &person, v(body.get_velocity()));
+                    people.push(person);
+                }
+                let there = near && was.is_none_or(|bar| !props.is_gone(bar.id));
+                let blow = siege.tick(delta, barred, there);
+                let now = siege.on();
+                if let Some(bar) = now {
+                    if blow {
+                        scale = field(script, &k.bash_scale).unwrap_or(1.0);
+                        let mass = props.def(bar.id).map_or(0.0, |d| d.mass);
+                        props.let_go(bar.id);
+                        if rules.push_mass_max <= 0.0 || mass <= rules.push_mass_max {
+                            let impulse = shove * mass.min(rules.push_mass);
+                            props.push(bar.id, bar.toward.scale(impulse), Vec3::default());
+                        }
+                    }
+                    props.hurt(bar.id, bash * scale * delta, 0);
+                }
+                *strike = now.map(|b| b.at);
+                if was.is_some() != now.is_some() {
+                    put(script, &k.at_prop, now.is_some());
+                }
+                if near || now.is_some() {
+                    sieges.insert(who, (siege, scale));
+                }
+            });
         self.carry_out();
     }
 }

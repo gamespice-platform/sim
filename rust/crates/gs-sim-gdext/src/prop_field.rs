@@ -55,6 +55,10 @@ struct Row {
     fresh: bool,
     /// The world woke it.
     stir: Stir,
+    /// The field's step ([`GSSimPropField::ticks`]) it was added after.
+    born: usize,
+    /// Pushes, impulse and offset, that wait for the engine's first step of the body.
+    held: Vec<(Vec3, Vec3)>,
     /// A client's copy: the last `play` that drew it, and whether it moved then.
     drawn: (usize, bool),
 }
@@ -196,6 +200,8 @@ impl GSSimPropField {
             nudged: true,
             fresh: true,
             stir: Stir::of(&body),
+            born: self.ticks,
+            held: Vec::new(),
             drawn: (0, false),
             body,
         });
@@ -245,6 +251,7 @@ impl GSSimPropField {
         #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
         self.people.append(&mut self.crowd.people);
         self.read_bodies();
+        self.let_go_held();
         let (rows, look, walls) = (&self.rows, &mut self.look, self.walls);
         self.field
             .step(delta, &self.motions, &self.people, v(wind), |id, at| {
@@ -349,6 +356,7 @@ impl GSSimPropField {
         for (id, row) in self.rows.iter_mut().enumerate() {
             row.turn = row.home.basis.get_quaternion();
             (row.nudged, row.fresh) = (true, true);
+            row.held.clear();
             self.motions[id] = Motion {
                 at: v(row.home.origin),
                 axes: axes(row.home.basis),
@@ -557,6 +565,20 @@ impl GSSimPropField {
         }
     }
 
+    /// Gives the bodies the engine has stepped since the pushes that waited for it.
+    fn let_go_held(&mut self) {
+        for row in &mut self.rows {
+            if row.held.is_empty() || row.is_new(self.ticks) || !row.body.is_instance_valid() {
+                continue;
+            }
+            row.nudged = true;
+            row.body.set_sleeping(false);
+            for (impulse, offset) in std::mem::take(&mut row.held) {
+                row.push(impulse, offset);
+            }
+        }
+    }
+
     fn read_states(&mut self) {
         for (id, row) in self.rows.iter_mut().enumerate() {
             let (gone, burning) = (self.field.is_gone(id), self.field.is_burning(id));
@@ -615,10 +637,11 @@ impl GSSimPropField {
                     if self.motions[id].asleep {
                         tell(&mut row.body);
                     }
-                    row.body
-                        .apply_impulse_ex(gv(impulse))
-                        .position(gv(offset))
-                        .done();
+                    if row.is_new(self.ticks) {
+                        row.held.push((impulse, offset));
+                    } else {
+                        row.push(impulse, offset);
+                    }
                 }
                 Order::Push { .. } => {}
                 Order::Sleep(_) => row.body.set_sleeping(true),
@@ -631,7 +654,10 @@ impl GSSimPropField {
                     row.body.set_sleeping(false);
                     tell(&mut row.body);
                 }
-                Order::Hide(_) => row.show(false),
+                Order::Hide(_) => {
+                    row.held.clear();
+                    row.show(false);
+                }
             }
         }
     }
@@ -654,6 +680,20 @@ impl GSSimPropField {
 }
 
 impl Row {
+    /// Whether the engine may not have stepped the body yet. It takes a body's mass and inertia up in a step, and until
+    /// then solves it as 1 kg: a push then throws a 400 kg prop off 400 times too fast. The field's step runs before
+    /// the engine's, so the second one after `add` is the first that is sure to follow one.
+    fn is_new(&self, ticks: usize) -> bool {
+        ticks.wrapping_sub(self.born) < 2
+    }
+
+    fn push(&mut self, impulse: Vec3, offset: Vec3) {
+        self.body
+            .apply_impulse_ex(gv(impulse))
+            .position(gv(offset))
+            .done();
+    }
+
     /// On or off: a hidden prop has no layer, so neither the engine nor the trace mirror finds it.
     fn show(&mut self, on: bool) {
         if self.hidden != on {

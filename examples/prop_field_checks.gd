@@ -8,6 +8,16 @@ const TICK := 1.0 / 60.0
 const EXPLODE := {"damage": 150.0, "radius": 6.0, "force": 12.0}
 
 
+class Brain:
+	extends RefCounted
+	var bashing := false
+
+
+class Npc:
+	extends RefCounted
+	var brain := Brain.new()
+
+
 static func run(check: Callable, host: Node) -> void:
 	if not ClassDB.class_exists(&"GSSimPropField"):
 		return
@@ -16,6 +26,7 @@ static func run(check: Callable, host: Node) -> void:
 	host.add_child(world)
 	_box(world, StaticBody3D.new(), HIGH + Vector3(0.0, -0.5, 0.0), Vector3(80.0, 1.0, 80.0))
 	await _play(check, host, world)
+	await _first_step(check, host, world)
 	if ClassDB.class_has_method(&"GSSimTraceMirror", &"add_mover"):
 		_movers(check, world)
 		await _rest(check, host, world)
@@ -105,6 +116,42 @@ static func _play(check: Callable, host: Node, world: Node3D) -> void:
 	check.call(bodies[1].visible and bodies[1].collision_layer != 0 and absf(bodies[0].position.x) < 0.05, "a new round has them all back", str(bodies[0].position))
 
 
+## A heavy prop pushed, blown at or shot in the tick it was added, before the engine has stepped it, goes off as fast as one
+## that has stood there: the engine solves a body it has not stepped as 1 kg.
+static func _first_step(check: Callable, host: Node, world: Node3D) -> void:
+	for how: String in ["push", "two pushes", "wind", "blast"]:
+		var fresh := await _launched(host, world, how, 0)
+		var stood := await _launched(host, world, how, 12)
+		check.call(stood > 0.05 and absf(fresh - stood) < stood * 0.02, "a new 400 kg prop takes its first %s as one that stood there" % how,
+			"%.3f against %.3f m/s" % [fresh, stood])
+
+
+## The fastest a 400 kg box goes in the ticks after [param how], done [param wait] ticks after it was added.
+## It floats: on the floor a box that is still settling loses more to friction.
+static func _launched(host: Node, world: Node3D, how: String, wait: int) -> float:
+	var field: Object = ClassDB.instantiate(&"GSSimPropField")
+	var body := _box(world, RigidBody3D.new(), HIGH + Vector3(-30.0, 4.0, 20.0), Vector3(1.0, 2.0, 1.0)) as RigidBody3D
+	body.gravity_scale = 0.0
+	field.call(&"add", body, {"mass": 400.0, "health": 1000.0, "half": Vector3(0.5, 1.0, 0.5)})
+	var _told := await _ticks(host, field, wait, PackedVector3Array(), Vector3.ZERO)
+	match how:
+		"push":
+			field.call(&"push", 0, Vector3(800.0, 0.0, 0.0), Vector3.ZERO)
+		"two pushes":
+			field.call(&"push", 0, Vector3(500.0, 0.0, 0.0), Vector3.ZERO)
+			field.call(&"push", 0, Vector3(500.0, 0.0, 0.0), Vector3.ZERO)
+		"blast":
+			field.call(&"blast", body.global_position + Vector3(-2.0, 0.0, 0.0), 6.0, 10.0, 12.0, 0)
+	var fastest := 0.0
+	var wind := Vector3(60.0, 0.0, 0.0) if how == "wind" else Vector3.ZERO
+	for i in 12:
+		field.call(&"step", TICK, PackedVector3Array(), PackedVector3Array(), PackedFloat64Array(), PackedFloat64Array(), wind)
+		await host.get_tree().physics_frame
+		fastest = maxf(fastest, body.linear_velocity.length())
+	body.free()
+	return fastest
+
+
 static func _movers(check: Callable, world: Node3D) -> void:
 	var mirror: Object = ClassDB.instantiate(&"GSSimTraceMirror")
 	mirror.call(&"build")
@@ -174,7 +221,7 @@ static func _rest(check: Callable, host: Node, world: Node3D) -> void:
 ## A zombie walking at a prop that does not give, and one with nothing in its way.
 static func _crowd(check: Callable, world: Node3D) -> void:
 	var field: Object = _field(world, false)[0]
-	var npcs: Array[RefCounted] = [RefCounted.new(), RefCounted.new()]
+	var npcs: Array[RefCounted] = [Npc.new(), Npc.new()]
 	var bodies: Array[CharacterBody3D] = []
 	for z: float in [0.75, 6.0]:
 		var body: CharacterBody3D = preload("res://examples/horde_bodies_checks.gd").Body.new()
@@ -185,14 +232,47 @@ static func _crowd(check: Callable, world: Node3D) -> void:
 	var horde: Object = ClassDB.instantiate(&"GSSimHordeBodies")
 	horde.call(&"enrol", npcs, bodies, PackedByteArray([1, 1]), PackedFloat64Array([0.1, 0.1]), 0.45)
 	field.call(&"crowd", horde, TICK, 30.0, 1.0)
-	check.call(not (bodies[0].get(&"prop_barred") as Vector3).is_finite(), "a zombie at a prop waits before it strikes", str(bodies[0].get(&"prop_barred")))
+	check.call(not bodies[0].get(&"at_prop"), "a zombie at a prop waits before it strikes", str(bodies[0].get(&"at_prop")))
 	for i in 30:
 		field.call(&"crowd", horde, TICK, 30.0, 1.0)
 	var health: float = field.call(&"health_of", 0)
-	check.call((bodies[0].get(&"prop_barred") as Vector3).is_finite() and health < 29.0 and health > 0.0, "then tears at it", str(health))
-	check.call(not (bodies[1].get(&"prop_barred") as Vector3).is_finite(), "one with nothing in its way does not", "")
+	check.call(bodies[0].get(&"at_prop") and health < 29.0 and health > 0.0, "then tears at it", str(health))
+	check.call(not bodies[1].get(&"at_prop"), "one with nothing in its way does not", "")
+	_pose(check, field, horde, npcs[0] as Npc, bodies)
 	for i in 90:
 		field.call(&"crowd", horde, TICK, 30.0, 1.0)
-	check.call(field.call(&"is_gone", 0) and not (bodies[0].get(&"prop_barred") as Vector3).is_finite(), "until it breaks, and walks on", str(field.call(&"health_of", 0)))
+	check.call(field.call(&"is_gone", 0) and not bodies[0].get(&"at_prop"), "until it breaks, and walks on", str(field.call(&"health_of", 0)))
+	bodies[0].set(&"wish", Vector3.LEFT)
+	horde.call(&"begin", TICK, 1, 1.0, 0.0, -1.0)
+	check.call(bodies[0].get(&"wish") == Vector3.LEFT, "with its wish its own again", str(bodies[0].get(&"wish")))
 	for body in bodies:
 		body.free()
+
+
+## The pose `begin` gives a zombie at a prop: only when its brain asks, and only the one at the prop.
+static func _pose(check: Callable, field: Object, horde: Object, npc: Npc, bodies: Array[CharacterBody3D]) -> void:
+	var body := bodies[0]
+	body.rotation.y = PI * 0.5
+	horde.call(&"begin", TICK, 1, 1.0, 0.0, -1.0)
+	check.call(body.get(&"wish") != Vector3.ZERO and body.get(&"anim") == 0, "a zombie whose brain does not bash is left alone", str(body.get(&"wish")))
+	npc.brain.bashing = true
+	var turned: Array[float] = []
+	for i in 40:
+		# As its brain does in between: walks on, and turns to its quarry.
+		body.set(&"wish", Vector3(0.0, 0.0, -2.0))
+		body.rotation.y = PI * 0.5
+		field.call(&"crowd", horde, TICK, 0.0, 1.0)
+		horde.call(&"begin", TICK, 1, 1.0, 0.0, -1.0)
+		turned.append(body.rotation.y)
+	check.call(body.get(&"wish") == Vector3.ZERO and body.get(&"anim") == 3, "one that does stands and swings", "%s %s" % [body.get(&"wish"), body.get(&"anim")])
+	check.call(turned[0] > 1.3 and turned[0] < 1.55 and turned[8] < turned[0] - 0.5 and absf(turned[39]) < 0.01, "and turns to the prop, not at once",
+		"%.2f %.2f %.2f" % [turned[0], turned[8], turned[39]])
+	check.call(bodies[1].get(&"wish") == Vector3(0.0, 0.0, -2.0) and bodies[1].get(&"anim") == 0, "the one at nothing walks on", str(bodies[1].get(&"wish")))
+	body.set(&"flying", true)
+	body.set(&"wish", Vector3.LEFT)
+	field.call(&"crowd", horde, TICK, 0.0, 1.0)
+	horde.call(&"begin", TICK, 1, 1.0, 0.0, -1.0)
+	check.call(body.get(&"wish") == Vector3.LEFT, "nor does it hold one in the air", str(body.get(&"wish")))
+	body.set(&"flying", false)
+	# What it wants is asked again after each blow.
+	body.set(&"wish", Vector3(0.0, 0.0, -2.0))

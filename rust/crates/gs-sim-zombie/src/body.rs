@@ -1,7 +1,8 @@
 //! One move of a zombie's body whatever it is doing: `zz_zombie_body.gd`'s `tick` and `advance` with the held, hovering,
 //! flying and climbing cases before the grounded one in [`crate::ground`].
 
-use gs_sim_math::{Vec3, maxf};
+use gs_sim_math::{Vec3, maxf, wrapf};
+use std::f64::consts::PI;
 
 use crate::ground::{Ask, FALL_FASTEST, GRAVITY, Ground, NoStep, advance, sweep};
 
@@ -44,6 +45,11 @@ pub struct Moved {
     pub landed: bool,
     /// It reached the top of its ladder.
     pub topped: bool,
+}
+
+/// The yaw a body at `from` has after it turned toward `to` the short way, by `most` radians at the most.
+pub fn turn_to(from: f64, to: f64, most: f64) -> f64 {
+    from + wrapf(to - from, -PI, PI).clamp(-most, most)
 }
 
 /// Whether a body that has `waited` ticks of its `stride` waits for the rest.
@@ -140,6 +146,14 @@ mod tests {
     use super::*;
 
     const TICK: f64 = 1.0 / 64.0;
+
+    #[test]
+    fn turns_the_short_way_and_no_further() {
+        assert_eq!(turn_to(0.0, 1.0, 0.25), 0.25);
+        assert_eq!(turn_to(0.0, 0.1, 0.25), 0.1);
+        let over = turn_to(3.0, -3.0, 0.1);
+        assert!((over - 3.1).abs() < 1e-9, "{over}");
+    }
 
     /// An empty world with a floor or none, where a slide moves by the engine's tick.
     #[derive(Default)]
