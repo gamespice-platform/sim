@@ -21,41 +21,41 @@ const FLAG_BURNING: i64 = 1;
 /// How far off a surface a bounced grenade is put.
 const OFF_WALL: f32 = 0.02;
 
-fn number(of: &Variant) -> Option<f64> {
+pub(super) fn number(of: &Variant) -> Option<f64> {
     of.try_to::<f64>()
         .ok()
         .or_else(|| of.try_to::<i64>().ok().map(|whole| whole as f64))
 }
 
-fn real(entry: &VarDictionary, name: &str, or: f64) -> f64 {
+pub(super) fn real(entry: &VarDictionary, name: &str, or: f64) -> f64 {
     entry.get(name).and_then(|v| number(&v)).unwrap_or(or)
 }
 
-fn whole(entry: &VarDictionary, name: &str) -> i64 {
+pub(super) fn whole(entry: &VarDictionary, name: &str) -> i64 {
     real(entry, name, 0.0) as i64
 }
 
-fn point(entry: &VarDictionary, name: &str) -> Vector3 {
+pub(super) fn point(entry: &VarDictionary, name: &str) -> Vector3 {
     entry
         .get(name)
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default()
 }
 
-fn put(entry: &mut VarDictionary, name: &str, value: Variant) {
+pub(super) fn put(entry: &mut VarDictionary, name: &str, value: Variant) {
     entry.set(&name.to_variant(), &value);
 }
 
-fn field(of: &Gd<Object>, name: &str) -> f64 {
+pub(super) fn field(of: &Gd<Object>, name: &str) -> f64 {
     number(&of.get(name)).unwrap_or(0.0)
 }
 
-fn table(of: &Gd<Object>, name: &str) -> VarDictionary {
+pub(super) fn table(of: &Gd<Object>, name: &str) -> VarDictionary {
     of.get(name).try_to().unwrap_or_default()
 }
 
 /// The entries' ids now: a callback may add or drop entries while the loop runs.
-fn ids(entries: &VarDictionary) -> Vec<Variant> {
+pub(super) fn ids(entries: &VarDictionary) -> Vec<Variant> {
     entries.keys_array().iter_shared().collect()
 }
 

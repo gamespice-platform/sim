@@ -1,5 +1,13 @@
-//! game-zombie-zone's drawing loops: one zombie's body, and the crowd that draws them all.
+//! game-zombie-zone's drawing loops: one zombie's body, the crowd that draws them all, and the stand-ins' tick.
 
+#[cfg(all(feature = "survivors", feature = "brain", feature = "threat", feature = "seek"))]
+mod bots;
+#[cfg(all(feature = "survivors", feature = "brain", feature = "threat", feature = "seek"))]
+mod bots_drive;
+#[cfg(all(feature = "survivors", feature = "brain", feature = "threat", feature = "seek"))]
+mod bots_loot;
+#[cfg(all(feature = "survivors", feature = "brain", feature = "threat", feature = "seek"))]
+mod bots_steer;
 mod hazards;
 mod scene;
 mod views;

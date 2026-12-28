@@ -1,0 +1,1076 @@
+//! game-zombie-zone's stand-ins: what each of them does this tick, and the entrances the scripts keep.
+//!
+//! One call runs the whole team: the roster is read once, every decision, walk and shot is worked out here,
+//! and each command is written back once. The scripts keep the memory, the personas and the override hooks.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::Script;
+use godot::prelude::*;
+
+use super::bots_drive::{
+    ACT_DEPLOY, ACT_HEAL, ACT_PILLS, ACT_USE, Bot, Cmd, Drive, FAR, FIRE, Kept, RELOAD, Row, flat, read_point,
+    tables, text, unit, v3,
+};
+use super::bots_loot::low_on_ammo;
+use super::bots_steer::around;
+use super::hazards::{field, number, real, table};
+use crate::sight::GSSimSightRay;
+use crate::zz_survivor::{is_alive, is_pinned, memory, object, read};
+
+/// `GSBotPersona.BEHAVIOURS`.
+const BEHAVIOURS: [&str; 5] = ["hunt", "loot", "hold", "support", "scout"];
+
+/// Radians between two stand-ins that share a post.
+const LAP: f64 = 2.39996;
+
+/// `GSNpcDirectorWaves.Stage.QUIET`.
+const QUIET: i64 = 1;
+
+/// Metres from its post at which a stand-in still mends a barricade.
+const MEND_REACH: f64 = 22.0;
+
+/// The share under which a barricade wants mending.
+const MEND_UNDER: f64 = 0.75;
+
+fn gap(a: Vector3, b: Vector3) -> f64 {
+    f64::from(a.distance_to(b))
+}
+
+/// The same over the ground.
+fn level(a: Vector3, b: Vector3) -> f64 {
+    f64::from(flat(a - b).length())
+}
+
+fn up(by: f32) -> Vector3 {
+    Vector3::new(0.0, by, 0.0)
+}
+
+fn nested(of: &VarDictionary, name: &str) -> VarDictionary {
+    of.get(name)
+        .and_then(|value| value.try_to().ok())
+        .unwrap_or_default()
+}
+
+fn list(of: &VarDictionary, name: &str) -> Vec<VarDictionary> {
+    tables(&of.get(name).unwrap_or_default())
+}
+
+fn points(of: &Variant) -> Vec<Vector3> {
+    of.try_to::<AnyArray>()
+        .map(|list| list.iter_shared().map(|at| v3(&at)).collect())
+        .unwrap_or_default()
+}
+
+fn spawns(doc: &VarDictionary) -> Vec<Vector3> {
+    list(&nested(doc, "spawns"), "survivors")
+        .iter()
+        .map(|spawn| v3(&spawn.get("at").unwrap_or_default()))
+        .collect()
+}
+
+fn alive(npc: &Gd<Object>) -> bool {
+    object(npc.get("node")).is_some() && npc.clone().call("is_alive", &[]).booleanize()
+}
+
+impl Drive {
+    fn decide(&mut self, bot: &mut Bot) {
+        let pinned = is_pinned(&bot.who);
+        if pinned {
+            let ankle = text(Some(bot.who.get("pin_kind"))) == "grab";
+            if self.hold_free(bot) || !ankle {
+                return;
+            }
+        }
+        if self.shock_still(bot) {
+            return;
+        }
+        // Grabbed by the ankle: shoot what holds you.
+        if pinned {
+            if let Some(holder) = self.threat(bot) {
+                self.aim_at(bot, &holder);
+            }
+            return;
+        }
+        // Down: shoot whatever is closest, which is all a downed survivor can do.
+        if read::<i64>(&bot.who, "life") == 1 {
+            if let Some(threat) = self.threat(bot) {
+                self.aim_at(bot, &threat);
+                let fire = self.fire_ok(bot, &threat);
+                bot.cmd.press(FIRE, fire);
+            }
+            return;
+        }
+
+        self.leave_hazards(bot);
+
+        // 1. A friend pinned: kill or shove what is on them.
+        if let Some(friend) = self.pinned_friend(bot)
+            && self.answers(bot, &friend)
+            && self.help_pinned(bot, &friend)
+        {
+            return;
+        }
+
+        // 2. A friend down, and nothing on top of us.
+        let downed = self.downed_friend(bot).filter(|friend| self.answers(bot, friend));
+        let danger = self.threat(bot);
+        let close = danger
+            .as_ref()
+            .is_some_and(|npc| gap(Self::place_of(npc), bot.feet) < 4.0);
+        if !close {
+            if let Some(friend) = downed {
+                if gap(friend.feet, bot.feet) <= self.conf("revive_range") {
+                    bot.aim(friend.feet + up(0.3));
+                    bot.act(ACT_USE, true);
+                } else {
+                    self.walk_to(bot, friend.feet);
+                }
+                return;
+            }
+            // 2b. A dead friend and a defibrillator in the hands: walk to the body and hold E.
+            if self.defib_body(bot) {
+                return;
+            }
+        }
+
+        // 3. Threats.
+        if let Some(danger) = danger {
+            self.fight(bot, &danger);
+            return;
+        }
+
+        // 4. Itself, then something useful lying near.
+        if self.tend_self(bot) || self.pick_up(bot, None) {
+            return;
+        }
+
+        // A survival map: mend, restock, hold.
+        if self.survival {
+            if !(self.mend(bot) || self.restock(bot) || self.objective(bot) || self.persona_act(bot)) {
+                self.hold_post(bot);
+            }
+            return;
+        }
+
+        // 5. The team, or the objective.
+        if !(self.objective(bot) || self.persona_act(bot)) {
+            self.follow(bot);
+        }
+    }
+
+    /// The hands' own hold minigame, which a stand-in plays through the game's rule.
+    fn hold_free(&mut self, bot: &Bot) -> bool {
+        let with = [self.game.to_variant(), bot.who.to_variant()];
+        object(self.game.get("hands")).is_some_and(|mut hands| hands.call("bot_hold", &with).booleanize())
+    }
+
+    /// Pills, a medkit where it is quiet, a reload when nothing is happening, a box opened where it is
+    /// quiet. True when it spent the tick on that.
+    fn tend_self(&mut self, bot: &mut Bot) -> bool {
+        if read::<i64>(&bot.who, "pills") > 0
+            && number(&bot.who.call("health_fraction", &[])).unwrap_or(1.0) < 0.5
+        {
+            bot.act(ACT_PILLS, true);
+        } else if read::<i64>(&bot.who, "medkits") > 0
+            && number(&bot.who.call("real_health", &[])).unwrap_or(100.0) < 40.0
+            && self.crowd(bot, 15.0) == 0
+        {
+            bot.act(ACT_HEAL, true);
+            return true;
+        }
+
+        if Self::half_empty(bot) {
+            bot.cmd.press(RELOAD, true);
+        }
+
+        // A box in the hands is opened where it is quiet: standing still for a few seconds is the cost.
+        if self.on("bot_open_boxes") && Self::carries(bot) && self.crowd(bot, 15.0) == 0 {
+            // Released for a tick now and then while nothing has begun: a begin needs a fresh press, and a
+            // key held since a refused first press never gives another.
+            if bot.using() == "deploy" || self.tick % 8 != 0 {
+                bot.act(ACT_DEPLOY, true);
+            }
+            return true;
+        }
+        false
+    }
+
+    fn carries(bot: &Bot) -> bool {
+        bot.who
+            .get("carried")
+            .try_to::<AnyArray>()
+            .is_ok_and(|carried| !carried.is_empty())
+    }
+
+    /// Kills or shoves what holds `friend`. True when it spent the tick on that.
+    fn help_pinned(&mut self, bot: &mut Bot, friend: &Row) -> bool {
+        let Some(holder) = object(self.game.get("pins"))
+            .and_then(|mut pins| object(pins.call("holder_of", &[friend.who.get("player_id")])))
+        else {
+            return false;
+        };
+        let at = Self::place_of(&holder);
+        if gap(at, bot.feet) <= 2.0 {
+            bot.aim(at + up(1.0));
+            bot.shove(self.tick % 8 < 2);
+            return true;
+        }
+        let point = self.aim_point(&holder);
+        if self.sees(bot, point) {
+            self.aim_at(bot, &holder);
+            let fire = self.fire_ok(bot, &holder);
+            bot.cmd.press(FIRE, fire);
+        }
+        self.walk_to(bot, at);
+        true
+    }
+
+    /// Fights `danger`: aims, picks a slot, shoves a crowd and backs off from what is in its face.
+    fn fight(&mut self, bot: &mut Bot, danger: &Gd<Object>) {
+        self.aim_at(bot, danger);
+        self.choose_slot(bot, danger);
+        let reach = self.conf("bot_shove_range");
+        let crowd = self.crowd(bot, reach);
+        let at = Self::place_of(danger);
+        let near = gap(at, bot.feet);
+        if crowd >= 2 || (near < 1.3 && Self::kind_of(danger) == "common") {
+            bot.shove(self.tick % 10 < 2);
+        }
+        let fire = self.fire_ok(bot, danger);
+        bot.cmd.press(FIRE, fire);
+        // Backpedal from anything in its face; otherwise keep with the team (or its post) while shooting.
+        if near < 2.5 {
+            bot.cmd.head(bot.feet - at);
+        } else if self.survival {
+            self.hold_post(bot);
+        } else {
+            self.follow(bot);
+        }
+    }
+
+    /// Shocks the nearest dead friend back when it holds a defibrillator and the body is still good: walks
+    /// up, looks at the body and holds E, as a human would. True when it spent the tick on that.
+    fn defib_body(&mut self, bot: &mut Bot) -> bool {
+        if !self.on("bot_defib")
+            || read::<i64>(&bot.who, "defibs") <= 0
+            || self.now < field(&bot.who, "defib_ready_at")
+        {
+            return false;
+        }
+        let mut best = self.conf("bot_defib_reach");
+        let mut body = None;
+        for row in &self.rows {
+            // Only the dead leave a body, and only those are worth asking the game's rule about.
+            if row.who == bot.who || row.up || is_alive(&row.who) {
+                continue;
+            }
+            let far = gap(row.feet, bot.feet);
+            if far < best && self.game.call("defib_body_ok", &[row.who.to_variant()]).booleanize() {
+                best = far;
+                body = Some(row.clone());
+            }
+        }
+        let Some(body) = body.filter(|body| self.answers(bot, body)) else {
+            return false;
+        };
+        if best <= self.conf("defib_range") * 0.7 {
+            bot.aim(body.feet + up(0.3));
+            bot.act(ACT_USE, true);
+        } else {
+            self.walk_to(bot, body.feet);
+        }
+        true
+    }
+
+    // Acting by persona
+
+    /// How many infected the wave has left, 0 without a horde.
+    fn infected_left(&self) -> i64 {
+        self.horde.clone().map_or(0, |mut horde| {
+            number(&horde.call("infected_left", &[])).unwrap_or(0.0) as i64
+        })
+    }
+
+    /// With infected left and nothing in sight, acts by the persona's mix: hunt the rest, loot, hold a
+    /// choke, support a teammate or scout. False when there is nothing to do.
+    fn persona_act(&mut self, bot: &mut Bot) -> bool {
+        let left = self.infected_left();
+        if left <= 0 {
+            return false;
+        }
+        let Some(mut persona) = bot.memory.get("persona").and_then(object) else {
+            return false;
+        };
+        let mut behave = text(bot.memory.get("behave"));
+        if behave.is_empty() || self.now >= bot.time("behave_until", 0.0) {
+            let Some(mut rng) = object(self.owner.get("_rng")) else {
+                return false;
+            };
+            let roll = rng.call("randf", &[]);
+            let last = StringName::from(behave.as_str());
+            let pick = persona.call("pick", &[roll, last.to_variant()]);
+            let span = [
+                self.conf("bot_behave_min").to_variant(),
+                self.conf("bot_behave_max").to_variant(),
+            ];
+            let lasts = number(&rng.call("randf_range", &span)).unwrap_or(0.0);
+            behave = pick.to_string();
+            bot.note("behave", pick.clone());
+            bot.note("behave_until", self.now + lasts);
+            bot.drop("scout_goal");
+            let with = [bot.who.to_variant(), persona.to_variant(), pick, left.to_variant()];
+            self.ask("_log_behaviour", &with);
+        }
+        if self.behave(&behave, bot) {
+            return true;
+        }
+
+        // Its pick has nothing to do now: the others in order of weight.
+        let mix = persona.get("mix");
+        let weight = |name: &str| {
+            let with = [StringName::from(name).to_variant(), 0.0.to_variant()];
+            number(&mix.call("get", &with)).unwrap_or(0.0)
+        };
+        let mut rest: Vec<(f64, &str)> = BEHAVIOURS
+            .into_iter()
+            .filter(|name| *name != behave)
+            .map(|name| (weight(name), name))
+            .collect();
+        rest.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for (_, name) in rest {
+            if self.behave(name, bot) {
+                bot.note("behave_shown", StringName::from(name));
+                return true;
+            }
+        }
+        false
+    }
+
+    fn behave(&mut self, name: &str, bot: &mut Bot) -> bool {
+        match name {
+            "hunt" => self.hunt(bot),
+            "loot" => self.loot(bot),
+            "hold" => self.hold_choke(bot),
+            "support" => self.support(bot),
+            _ => self.scout(bot),
+        }
+    }
+
+    /// Goes to the nearest infected, in sight or not, chosen again every second and a half.
+    fn hunt(&mut self, bot: &mut Bot) -> bool {
+        let mut npc = bot.memory.get("hunt_target").and_then(object).filter(alive);
+        if npc.is_none() || self.now >= bot.time("hunt_until", 0.0) {
+            let found = self.horde.clone().map_or(Variant::nil(), |mut horde| {
+                horde.call("nearest_zombie", &[bot.feet.to_variant()])
+            });
+            bot.note("hunt_target", found.clone());
+            bot.note("hunt_until", self.now + 1.5);
+            npc = object(found);
+        }
+        let Some(npc) = npc else {
+            return false;
+        };
+        self.walk_to(bot, Self::place_of(&npc));
+        true
+    }
+
+    /// Anything it wants within `zz_bot_loot_reach`, else a stocked cache it is not already standing at.
+    fn loot(&mut self, bot: &mut Bot) -> bool {
+        let reach = self.conf("bot_loot_reach");
+        self.pick_up(bot, Some(reach)) || self.to_cache(bot, 4.0, f64::INFINITY)
+    }
+
+    /// Walks to the nearest stocked cache more than `from` and less than `to` metres off.
+    fn to_cache(&mut self, bot: &mut Bot, from: f64, to: f64) -> bool {
+        let mut best = None;
+        let mut best_gap = to;
+        for at in self.stocked_caches() {
+            let far = gap(at, bot.feet);
+            if far > from && far < best_gap {
+                best = Some(at);
+                best_gap = far;
+            }
+        }
+        let Some(at) = best else {
+            return false;
+        };
+        self.walk_to(bot, at);
+        true
+    }
+
+    /// The caches with something on them, once a drive.
+    fn stocked_caches(&mut self) -> Vec<Vector3> {
+        if self.stocked.is_none() {
+            let items = self.items();
+            let caches = table(&self.game, "map_doc").get("caches").unwrap_or_default();
+            let found = points(&caches)
+                .into_iter()
+                .filter(|cache| items.iter().any(|item| gap(item.at, *cache) < 1.6))
+                .collect();
+            self.stocked = Some(found);
+        }
+        self.stocked.clone().unwrap_or_default()
+    }
+
+    /// Stands behind the choke on the horde's route, unless few infected are left: then nobody camps.
+    fn hold_choke(&mut self, bot: &mut Bot) -> bool {
+        if self.infected_left() as f64 <= self.conf("stuck_low_count") {
+            return false;
+        }
+        let hold = self.hold_of(bot);
+        let post = self.clear_of_people(bot, hold);
+        if level(post, bot.feet) > 2.0 {
+            self.walk_to(bot, post);
+        }
+        true
+    }
+
+    /// Goes to the weakest teammate it is not already beside.
+    fn support(&mut self, bot: &mut Bot) -> bool {
+        let mut best = None;
+        let mut weakest = f64::INFINITY;
+        for row in &self.rows {
+            if !row.standing || row.who == bot.who {
+                continue;
+            }
+            let health = number(&row.who.clone().call("health_fraction", &[])).unwrap_or(1.0)
+                + gap(row.feet, bot.feet) * 0.002;
+            if health < weakest {
+                best = Some(row.feet);
+                weakest = health;
+            }
+        }
+        let near = self.conf("bot_follow_near");
+        let Some(at) = best.filter(|at| gap(*at, bot.feet) > near) else {
+            return false;
+        };
+        self.walk_to(bot, at);
+        true
+    }
+
+    /// Walks the map, one far place after another.
+    fn scout(&mut self, bot: &mut Bot) -> bool {
+        let mut goal = bot.place("scout_goal");
+        if goal == FAR || level(goal, bot.feet) < 3.0 {
+            goal = self.scout_goal(bot.feet);
+            bot.note("scout_goal", goal);
+        }
+        if goal == FAR {
+            return false;
+        }
+        self.walk_to(bot, goal);
+        true
+    }
+
+    fn scout_goal(&mut self, here: Vector3) -> Vector3 {
+        let doc = table(&self.game, "map_doc");
+        let mut places = points(&self.posts());
+        places.extend(points(&doc.get("caches").unwrap_or_default()));
+        places.extend(spawns(&doc));
+        places.retain(|at| level(*at, here) > 12.0);
+        if places.is_empty() {
+            return FAR;
+        }
+        let last = (places.len() - 1) as i64;
+        let pick = object(self.owner.get("_rng"))
+            .and_then(|mut rng| number(&rng.call("randi_range", &[0i64.to_variant(), last.to_variant()])))
+            .unwrap_or(0.0);
+        places[(pick.max(0.0) as usize).min(places.len() - 1)]
+    }
+
+    // Holding a survival map
+
+    fn posts(&self) -> Variant {
+        match self.horde.clone() {
+            Some(mut horde) => horde.call("usable_posts", &[]),
+            None => table(&self.game, "map_doc").get("posts").unwrap_or_default(),
+        }
+    }
+
+    /// This stand-in's post: the map's posts shared out by seat, a ring round the post when there are more
+    /// stand-ins than posts. The spawns when the map has no posts.
+    fn post_of(&mut self, bot: &Bot) -> Vector3 {
+        let posts = self.posts().try_to::<AnyArray>().unwrap_or_default();
+        let seat = self.seat(bot);
+        if posts.is_empty() {
+            return read_point(self.ask("_spawn_post", &[(seat as i64).to_variant()]));
+        }
+        let at = v3(&posts.at(seat % posts.len()));
+        let lap = seat / posts.len();
+        if lap == 0 {
+            return at;
+        }
+        at + around(lap as f64 * LAP) * 1.4
+    }
+
+    /// Where this stand-in stands: behind a choke on the horde's route when the map has been annotated
+    /// (`zz_bot_hold_chokes`), falling back along the route when that choke is overrun, and its post when
+    /// not. The post still says which barricade it mends.
+    fn hold_of(&mut self, bot: &Bot) -> Vector3 {
+        if self.on("bot_hold_chokes")
+            && let Some(mut notes) = self.horde.as_ref().and_then(|horde| object(horde.get("notes")))
+            && notes.call("is_ready", &[]).booleanize()
+        {
+            let seat = self.seat(bot) as i64;
+            let at = read_point(notes.call("hold_for", &[seat.to_variant()]));
+            if at != FAR {
+                return at;
+            }
+        }
+        self.post_of(bot)
+    }
+
+    fn hold_post(&mut self, bot: &mut Bot) {
+        let hold = self.hold_of(bot);
+        let post = self.clear_of_people(bot, hold);
+        // Close enough to the post to stand still, unless that is a person's elbow: then on to the cleared spot.
+        let slack = if self.clear_of_people(bot, bot.feet) == bot.feet {
+            2.0
+        } else {
+            0.5
+        };
+        if level(post, bot.feet) > slack {
+            self.walk_to(bot, post);
+        }
+    }
+
+    /// Mends the weakest barricade near its post when nothing is in sight: walks to its inside face and
+    /// holds E.
+    fn mend(&mut self, bot: &mut Bot) -> bool {
+        let barricades = list(&table(&self.game, "map_doc"), "barricades");
+        if barricades.is_empty() {
+            return false;
+        }
+        let post = self.post_of(bot);
+        let mut best = bot.number("mend", -1);
+        // Which barricade is chosen twice a second, not every tick: the walk there is every tick.
+        if self.now >= bot.time("mend_until", -1.0) {
+            best = self.barricade_to_tend(&barricades, post);
+            bot.note("mend", best);
+            bot.note("mend_until", self.now + 0.5);
+        }
+        let Some(entry) = usize::try_from(best).ok().and_then(|index| barricades.get(index)) else {
+            return false;
+        };
+        let id = entry.get("id").unwrap_or_default().to_string();
+        if self.needs_mending(&id).is_none() {
+            return false;
+        }
+        let around = self.barricade_box(&id);
+        let mendable = self.game.call("barricade_to_mend", &[bot.who.to_variant()]);
+        if number(&mendable) == Some(best as f64) {
+            bot.aim(around.center());
+            // Held through a mend, let go for a tick between: a mend starts on the press, and a key held
+            // from the last one is no press.
+            if bot.using() == "repair" || self.tick % 4 != 0 {
+                bot.act(ACT_USE, true);
+            }
+            return true;
+        }
+
+        // Its inside face: the nearest point of the box to the post, a metre back toward the post.
+        let (low, high) = (around.position, around.end());
+        let face = Vector3::new(
+            post.x.max(low.x).min(high.x),
+            0.0,
+            post.z.max(low.z).min(high.z),
+        );
+        let back = flat(post - face);
+        let stand = if back.length() > 0.1 {
+            face + unit(back) * 1.1
+        } else {
+            face
+        };
+        self.walk_to(bot, stand);
+        true
+    }
+
+    /// The weakest barricade near `post` that wants mending, as its index; -1 for none.
+    fn barricade_to_tend(&mut self, barricades: &[VarDictionary], post: Vector3) -> i64 {
+        let mut best = -1;
+        let mut best_score = f64::INFINITY;
+        for (index, entry) in barricades.iter().enumerate() {
+            let id = entry.get("id").unwrap_or_default().to_string();
+            let Some(share) = self.needs_mending(&id) else {
+                continue;
+            };
+            let far = gap(self.barricade_box(&id).center(), post);
+            let score = far + share * 20.0;
+            if far <= MEND_REACH && score < best_score {
+                best = index as i64;
+                best_score = score;
+            }
+        }
+        best
+    }
+
+    fn barricade_box(&mut self, id: &str) -> Aabb {
+        if let Some(found) = self.kept.boxes.get(id) {
+            return *found;
+        }
+        let found = self
+            .ask("_barricade_box", &[id.to_variant()])
+            .try_to::<Aabb>()
+            .unwrap_or_default();
+        self.kept.boxes.insert(id.to_owned(), found);
+        found
+    }
+
+    /// How whole a barricade is (0 broken .. 0.75), or none when it does not want mending.
+    fn needs_mending(&mut self, id: &str) -> Option<f64> {
+        let held = self
+            .game
+            .get("barricades")
+            .call("get", &[id.to_variant(), VarDictionary::new().to_variant()])
+            .try_to::<VarDictionary>()
+            .ok()
+            .filter(|held| !held.is_empty())?;
+        let share = real(&held, "health", 0.0) / real(&held, "max", 1.0).max(1.0);
+        let intact = held.get("intact").is_some_and(|intact| intact.booleanize());
+        if intact && share > MEND_UNDER {
+            return None;
+        }
+        // Being torn at: a mend would be refused, and whoever stood there would be the one in reach.
+        if self.game.call("barricade_torn", &[id.to_variant()]).booleanize() {
+            return None;
+        }
+        Some(if intact { share } else { 0.0 })
+    }
+
+    /// In a breather, short of ammunition, a medkit or a primary: to the nearest cache that has something
+    /// on it.
+    fn restock(&mut self, bot: &mut Bot) -> bool {
+        let Some(waves) = object(self.game.get("survival")).and_then(|survival| object(survival.get("waves")))
+        else {
+            return false;
+        };
+        // The opening quiet is for taking the chokes: a stand-in walking off to the caches then left them
+        // empty when wave 1 came. They restock from the first breather on.
+        if read::<i64>(&waves, "stage") != QUIET || read::<i64>(&waves, "index") <= 1 {
+            return false;
+        }
+        let wants = low_on_ammo(bot)
+            || read::<i64>(&bot.who, "medkits") == 0
+            || (bot.arsenal().is_some() && !self.has_primary(bot));
+        wants && self.to_cache(bot, -1.0, 70.0)
+    }
+
+    // The team and the objective
+
+    fn follow(&mut self, bot: &mut Bot) {
+        let ahead = self
+            .leader(bot)
+            .map(|index| self.rows[index].clone())
+            .filter(|row| row.who != bot.who);
+        let Some(ahead) = ahead else {
+            let goal = self.route_goal();
+            if goal != FAR {
+                self.walk_to(bot, goal);
+            }
+            return;
+        };
+        let far = gap(ahead.feet, bot.feet);
+        if far > self.conf("bot_follow_far")
+            || (far > self.conf("bot_follow_near") && Self::strides(&ahead.who))
+        {
+            self.walk_to(bot, ahead.feet);
+        }
+    }
+
+    /// Whom to keep up with: the human furthest along, or, with no humans, the stand-in furthest along;
+    /// the nearest without a route. One answer for the whole team while there is a route.
+    fn leader(&mut self, bot: &Bot) -> Option<usize> {
+        if let Some(shared) = self.leader {
+            return shared;
+        }
+        let mut flow = self
+            .horde
+            .as_ref()
+            .and_then(|horde| object(horde.get("director")))
+            .and_then(|director| object(director.get("flow")))
+            .filter(|flow| flow.clone().call("has_route", &[]).booleanize());
+        let humans = self.rows.iter().any(|row| row.standing && !row.bot);
+        let mut best = None;
+        let mut furthest = f64::NEG_INFINITY;
+        for (index, row) in self.rows.iter().enumerate() {
+            if !row.standing || (humans && row.bot) {
+                continue;
+            }
+            let along = match &mut flow {
+                Some(flow) => number(&flow.call("flow_of", &[row.feet.to_variant()])).unwrap_or(0.0),
+                None => -gap(row.feet, bot.feet),
+            };
+            if best.is_none() || along > furthest {
+                best = Some(index);
+                furthest = along;
+            }
+        }
+        if flow.is_some() {
+            self.leader = Some(best);
+        }
+        best
+    }
+
+    fn current_objective(&mut self) -> Option<usize> {
+        let index = number(&self.game.call("current_objective", &[]))?;
+        (index >= 0.0).then_some(index as usize)
+    }
+
+    /// Where a leading stand-in walks: to the objective while there is one to do (and to stand by it while
+    /// it is held), then on into the end area.
+    fn route_goal(&mut self) -> Vector3 {
+        let doc = table(&self.game, "map_doc");
+        if let Some(index) = self.current_objective() {
+            return list(&doc, "objectives")
+                .get(index)
+                .map_or(FAR, |objective| v3(&objective.get("at").unwrap_or_default()));
+        }
+        if self.survival {
+            return spawns(&doc).first().copied().unwrap_or(FAR);
+        }
+        let areas = nested(&doc, "areas");
+        let Some(end) = list(&areas, "end").into_iter().next() else {
+            return FAR;
+        };
+        let low = v3(&end.get("min").unwrap_or_default());
+        let size = v3(&end.get("max").unwrap_or_default()) - low;
+        low + size * 0.5 - up(size.y * 0.5 - 0.2)
+    }
+
+    /// Works the current objective when the team is there: walks to it and holds E.
+    fn objective(&mut self, bot: &mut Bot) -> bool {
+        let Some(index) = self.current_objective() else {
+            return false;
+        };
+        let state = self
+            .game
+            .get("objective_states")
+            .try_to::<AnyArray>()
+            .ok()
+            .and_then(|states| states.get(index));
+        if text(state) != "waiting" {
+            return false;
+        }
+        let objectives = list(&table(&self.game, "map_doc"), "objectives");
+        let Some(objective) = objectives.get(index) else {
+            return false;
+        };
+        let at = v3(&objective.get("at").unwrap_or_default());
+
+        // Only once the leader is near it: a stand-in that ran ahead and started an alarm on its own is a
+        // stand-in that killed the team.
+        if let Some(leader) = self.leader(bot) {
+            let row = &self.rows[leader];
+            if row.who != bot.who && gap(row.feet, at) > 12.0 {
+                return false;
+            }
+        }
+        if gap(bot.eye, at) <= real(objective, "radius", 0.0) + 0.4 {
+            bot.aim(at);
+            if text(objective.get("kind")) == "use" {
+                bot.act(ACT_USE, true);
+            }
+            return true;
+        }
+        self.walk_to(bot, at);
+        true
+    }
+
+    /// Seconds a stand-in may want something (an item, a place) and not move or act before it is given
+    /// another goal (`zz_bot_idle_seconds`).
+    fn watch_idle(&mut self, bot: &mut Bot) {
+        let limit = self.conf("bot_idle_seconds");
+        let here = bot.feet;
+        let anchor = bot.place("idle_at");
+        let pick = bot.number("pick", -1);
+        let acting = bot.cmd.buttons & FIRE != 0
+            || !bot.using().is_empty()
+            || read::<bool>(&bot.who, "shove_held")
+            || read::<i64>(&bot.who, "life") != 0
+            || is_pinned(&bot.who)
+            || Self::carries(bot);
+        let wants = pick >= 0 || bot.cmd.walk.length() > 0.3;
+        if limit <= 0.0
+            || acting
+            || !wants
+            || anchor == FAR
+            || gap(here, anchor) > self.conf("bot_stuck_radius")
+        {
+            bot.note("idle_at", here);
+            bot.note("idle_since", self.now);
+            return;
+        }
+        if self.now - bot.time("idle_since", self.now) < limit {
+            return;
+        }
+        bot.note("idle_since", self.now);
+        bot.note("idle_fixes", bot.number("idle_fixes", 0) + 1);
+        bot.note("path", PackedVector3Array::new());
+        let mut how = "new goal";
+        if pick >= 0 && object(self.game.get("loot")).is_some() {
+            self.give_up_pick(bot, pick);
+        } else {
+            let hold = self.hold_of(bot);
+            if self.relocate(bot, hold) {
+                how = "relocated";
+            }
+        }
+        let with = [
+            bot.who.to_variant(),
+            here.to_variant(),
+            pick.to_variant(),
+            how.to_variant(),
+            limit.to_variant(),
+        ];
+        self.ask("_log_idle", &with);
+    }
+}
+
+/// The stand-ins of one match.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimZzBots {
+    kept: Kept,
+}
+
+impl GSSimZzBots {
+    /// Reads the team, runs `work` on it and keeps what outlives the call. Nothing is borrowed while `work`
+    /// runs, so a hook it calls may come back here.
+    fn run<T: Default>(
+        this: &mut Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        work: impl FnOnce(&mut Drive) -> T,
+    ) -> T {
+        let kept = std::mem::take(&mut this.bind_mut().kept);
+        let Some(mut drive) = Drive::gather(owner, ray, kept) else {
+            return T::default();
+        };
+        let out = work(&mut drive);
+        this.bind_mut().kept = drive.kept;
+        out
+    }
+
+    /// One stand-in outside the drive, for the suites and probes that ask about a single one.
+    fn one<T: Default>(
+        this: &mut Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        (who, command, memory): (Gd<Object>, Option<Gd<Object>>, VarDictionary),
+        work: impl FnOnce(&mut Drive, &mut Bot) -> T,
+    ) -> T {
+        Self::run(this, owner, ray, |drive| {
+            // Without a command only a question was asked, and nothing is written back.
+            let answers = command.is_none();
+            let on = command.unwrap_or_else(|| RefCounted::new_gd().upcast());
+            let mut bot = Bot::new(who, memory, Cmd::load(on));
+            let out = work(drive, &mut bot);
+            if !answers {
+                bot.cmd.store();
+            }
+            out
+        })
+    }
+}
+
+#[godot_api]
+impl GSSimZzBots {
+    /// One tick of every stand-in in `team`: decides, aims, walks, and hands each command to its controller.
+    /// `memories` is the owner's own table, player id to memory.
+    #[func(gd_self)]
+    fn drive(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        team: AnyArray,
+        ray: Option<Gd<GSSimSightRay>>,
+        mut commands: Gd<Script>,
+        memories: AnyDictionary,
+    ) {
+        crate::calls::hit("GSSimZzBots.drive");
+        Self::run(&mut this, owner, ray, |drive| {
+            drive.looked = !drive.idle;
+            for who in team.iter_shared().filter_map(object) {
+                let Some(cmd) = Drive::command(&who, &mut commands) else {
+                    continue;
+                };
+                let known = memory(&who, &memories)
+                    .or_else(|| drive.ask("_memory", &[who.to_variant()]).try_to().ok());
+                let Some(known) = known else {
+                    continue;
+                };
+                let mut bot = Bot::new(who, known, cmd);
+                bot.who.set("actions", &0i64.to_variant());
+                bot.shove(false);
+                let (yaw, pitch) = (bot.cmd.yaw, bot.cmd.pitch);
+                if let Some(aim) = &mut bot.aim {
+                    aim.view_from(yaw, pitch);
+                }
+                let since = drive.now - bot.time("now", f64::NAN);
+                bot.dt = if since.is_nan() { 0.0 } else { since.clamp(0.0, 0.25) };
+                bot.note("now", drive.now);
+                if !drive.idle {
+                    drive.decide(&mut bot);
+                    drive.pulse_trigger(&mut bot);
+                    drive.watch_idle(&mut bot);
+                }
+                bot.cmd.store();
+                bot.note("last_command", bot.cmd.on.clone());
+                bot.note("aiming", bot.aiming);
+                if let Some(mut controller) = object(bot.who.get("controller")) {
+                    controller.call("apply_command", &[bot.cmd.on.to_variant()]);
+                }
+            }
+        });
+    }
+
+    /// Whether `who` may fire at `npc` now.
+    #[func(gd_self)]
+    fn fire_ok(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        who: Gd<Object>,
+        memory: VarDictionary,
+        npc: Gd<Object>,
+    ) -> bool {
+        crate::calls::hit("GSSimZzBots.fire_ok");
+        Self::one(&mut this, owner, ray, (who, None, memory), |drive, bot| {
+            drive.fire_ok(bot, &npc)
+        })
+    }
+
+    /// The nearest zombie `who` would fight.
+    #[func(gd_self)]
+    fn threat(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        who: Gd<Object>,
+        memory: VarDictionary,
+    ) -> Option<Gd<Object>> {
+        crate::calls::hit("GSSimZzBots.threat");
+        Self::one(&mut this, owner, ray, (who, None, memory), |drive, bot| drive.threat(bot))
+    }
+
+    /// Whether `who` sees the point `at`.
+    #[func(gd_self)]
+    fn sees(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        who: Gd<Object>,
+        at: Vector3,
+    ) -> bool {
+        crate::calls::hit("GSSimZzBots.sees");
+        let none = VarDictionary::new();
+        Self::one(&mut this, owner, ray, (who, None, none), |drive, bot| drive.sees(bot, at))
+    }
+
+    /// Whether a teammate stands in the line of a shot at `at`.
+    #[func(gd_self)]
+    fn friend_in_way(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        who: Gd<Object>,
+        at: Vector3,
+    ) -> bool {
+        crate::calls::hit("GSSimZzBots.friend_in_way");
+        let none = VarDictionary::new();
+        Self::one(&mut this, owner, ray, (who, None, none), |drive, bot| {
+            drive.friend_in_way(bot, at)
+        })
+    }
+
+    /// Picks the weapon slot for `npc`, as the player's wanted slot.
+    #[func(gd_self)]
+    fn choose_slot(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        who: Gd<Object>,
+        memory: VarDictionary,
+        npc: Gd<Object>,
+    ) {
+        crate::calls::hit("GSSimZzBots.choose_slot");
+        Self::one(&mut this, owner, ray, (who, None, memory), |drive, bot| {
+            drive.choose_slot(bot, &npc);
+        });
+    }
+
+    /// Whether `who` would swap what it carries for the weapon `id`.
+    #[func(gd_self)]
+    fn wants_weapon(mut this: Gd<Self>, owner: Gd<Object>, who: Gd<Object>, id: Variant) -> bool {
+        crate::calls::hit("GSSimZzBots.wants_weapon");
+        let none = VarDictionary::new();
+        Self::one(&mut this, owner, None, (who, None, none), |drive, bot| {
+            drive.wants_weapon(bot, &id)
+        })
+    }
+
+    /// Where `who` stands on a survival map.
+    #[func(gd_self)]
+    fn hold_of(mut this: Gd<Self>, owner: Gd<Object>, who: Gd<Object>) -> Vector3 {
+        crate::calls::hit("GSSimZzBots.hold_of");
+        let none = VarDictionary::new();
+        Self::one(&mut this, owner, None, (who, None, none), |drive, bot| drive.hold_of(bot))
+    }
+
+    /// Goes for the nearest thing worth picking up, writing `command`. True when there is one.
+    #[func(gd_self)]
+    fn pick_up(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        who: Gd<Object>,
+        command: Gd<Object>,
+        memory: VarDictionary,
+    ) -> bool {
+        crate::calls::hit("GSSimZzBots.pick_up");
+        Self::one(&mut this, owner, ray, (who, Some(command), memory), |drive, bot| {
+            drive.pick_up(bot, None)
+        })
+    }
+
+    /// Whether there is a way on foot from `who` to `at`.
+    #[func(gd_self)]
+    fn can_walk_to(mut this: Gd<Self>, owner: Gd<Object>, who: Gd<Object>, at: Vector3) -> bool {
+        crate::calls::hit("GSSimZzBots.can_walk_to");
+        let none = VarDictionary::new();
+        Self::one(&mut this, owner, None, (who, None, none), |drive, bot| {
+            drive.can_walk_to(bot, at)
+        })
+    }
+
+    /// Steers `who` one tick toward `goal`, writing `command`.
+    #[func(gd_self)]
+    fn walk_to(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        who: Gd<Object>,
+        command: Gd<Object>,
+        goal: Vector3,
+        memory: VarDictionary,
+    ) {
+        crate::calls::hit("GSSimZzBots.walk_to");
+        Self::one(&mut this, owner, None, (who, Some(command), memory), |drive, bot| {
+            drive.walk_to(bot, goal);
+        });
+    }
+
+    /// One tick of acting by persona, writing `command`. False when there is nothing to do.
+    #[func(gd_self)]
+    fn persona_act(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        who: Gd<Object>,
+        command: Gd<Object>,
+        memory: VarDictionary,
+    ) -> bool {
+        crate::calls::hit("GSSimZzBots.persona_act");
+        Self::one(&mut this, owner, ray, (who, Some(command), memory), |drive, bot| {
+            drive.persona_act(bot)
+        })
+    }
+}
