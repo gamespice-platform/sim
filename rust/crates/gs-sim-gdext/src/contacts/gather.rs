@@ -2,7 +2,7 @@
 //! call. Each player's head and state columns are read off the objects and put together as the
 //! script's contact build does (`gs_sim_contacts::gather::Head`), then brought into the resident
 //! table as [method GSSimBotContacts.fill_resident_parts] would; with arms, the weapon rows whose
-//! contact, arsenal, revision or slot in hand moved are listed for the script to work out again.
+//! contact, arsenal, revision or slot in hand moved are listed for [method GSSimBotContacts.arm].
 
 use super::GSSimBotContacts;
 use godot::builtin::{AnyDictionary, VarArray};
@@ -12,7 +12,7 @@ use gs_sim_contacts::gather::{ArmKey, ArmKeys, Head};
 use gs_sim_contacts::{HEAD, STRIDE};
 
 /// The members and methods read, named once.
-struct Names {
+pub(super) struct Names {
     health: StringName,
     max_health: StringName,
     controller: StringName,
@@ -22,19 +22,19 @@ struct Names {
     is_alive: StringName,
     team: StringName,
     global_position: StringName,
-    arsenal: StringName,
+    pub(super) arsenal: StringName,
     revision: StringName,
-    current: StringName,
+    pub(super) current: StringName,
     /// The stock scripts' own members, behind the methods above.
     alive: StringName,
     columns_member: StringName,
     revision_box: StringName,
-    slots: StringName,
-    current_slot: StringName,
+    pub(super) slots: StringName,
+    pub(super) current_slot: StringName,
 }
 
 impl Names {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             health: "health".into(),
             max_health: "max_health".into(),
@@ -60,33 +60,33 @@ impl Names {
 /// What [method GSSimBotContacts.gather] keeps between calls.
 #[derive(Default)]
 pub(super) struct Gather {
-    names: Option<Names>,
+    pub(super) names: Option<Names>,
     head: Head,
-    arms: ArmKeys,
+    pub(super) arms: ArmKeys,
     /// Whether the arsenals have `revision()`, looked up on the first arsenal.
     by_revision: Option<bool>,
-    stock: Stock,
+    pub(super) stock: Stock,
     /// Per row, the objects read last and which of them are stock.
-    known: Vec<Known>,
+    pub(super) known: Vec<Known>,
 }
 
 /// The scripts whose small methods [method GSSimBotContacts.gather] may answer from their members.
 #[derive(Default)]
-struct Stock {
+pub(super) struct Stock {
     player: Option<InstanceId>,
     state: Option<InstanceId>,
-    arsenal: Option<InstanceId>,
+    pub(super) arsenal: Option<InstanceId>,
 }
 
 /// Whether an object has exactly the stock script, asked again only for another object.
 #[derive(Clone, Copy, Default)]
-struct Plain {
+pub(super) struct Plain {
     id: Option<InstanceId>,
     plain: bool,
 }
 
 impl Plain {
-    fn of(&mut self, o: &Gd<Object>, stock: Option<InstanceId>) -> bool {
+    pub(super) fn of(&mut self, o: &Gd<Object>, stock: Option<InstanceId>) -> bool {
         if stock.is_none() {
             return false;
         }
@@ -100,16 +100,16 @@ impl Plain {
 }
 
 #[derive(Default)]
-struct Known {
+pub(super) struct Known {
     player: Plain,
     state: Plain,
-    arsenal: Plain,
+    pub(super) arsenal: Plain,
     /// The stock arsenal's change counter: one array it keeps for life, shared by reference.
     revision: Option<(InstanceId, VarArray)>,
 }
 
 /// A number member as the script's `PackedFloat64Array` store takes it (int or float).
-fn num(v: &Variant) -> Option<f64> {
+pub(super) fn num(v: &Variant) -> Option<f64> {
     match v.get_type() {
         VariantType::FLOAT => v.try_to::<f64>().ok(),
         VariantType::INT => v.try_to::<i64>().ok().map(|i| i as f64),
@@ -118,7 +118,7 @@ fn num(v: &Variant) -> Option<f64> {
     }
 }
 
-fn object(v: &Variant) -> Option<Gd<Object>> {
+pub(super) fn object(v: &Variant) -> Option<Gd<Object>> {
     if v.is_nil() {
         return None;
     }
