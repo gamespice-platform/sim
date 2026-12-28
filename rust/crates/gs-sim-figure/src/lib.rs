@@ -33,6 +33,7 @@ pub mod carry_state;
 pub mod ease;
 pub mod floor_plan;
 pub mod foot_plant;
+pub mod melee;
 pub mod mind;
 pub mod moves;
 pub mod overlay;
