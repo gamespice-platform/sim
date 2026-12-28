@@ -1,9 +1,11 @@
 //! What Zombie Zone's client draws each frame beside the survivors themselves: the crate in your own hands, what clings
-//! to a burning, shocked or plagued survivor, what the sky sends, whose hands changed, and the size of a head.
+//! to a burning, shocked or plagued survivor, what the sky sends, whose hands changed, the size of a head and which
+//! lamps are lit.
 
 mod box_hands;
 mod hands_watch;
 mod head_scale;
+mod lamp_budget;
 mod sky_flight;
 mod worn;
 

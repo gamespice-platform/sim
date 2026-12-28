@@ -180,6 +180,8 @@ mod fc_client;
 #[cfg(feature = "motor")]
 mod fc_lamp;
 mod fc_near;
+#[cfg(feature = "net_pull_batch")]
+mod fc_prop_guns;
 #[cfg(feature = "npc_ai_world")]
 mod fc_rocket_noise;
 #[cfg(all(feature = "vehicle", feature = "figure"))]
@@ -1080,6 +1082,8 @@ mod zz_holds;
 mod zz_own;
 #[cfg(feature = "survivors")]
 mod zz_pins;
+#[cfg(feature = "survivors")]
+mod zz_prop_carry;
 mod zz_present;
 #[cfg(all(
     feature = "motor",
