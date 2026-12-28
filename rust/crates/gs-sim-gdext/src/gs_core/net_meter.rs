@@ -54,8 +54,9 @@ pub struct GSSimMeteredPeer {
     #[var]
     #[init(val = 10_000)]
     stall_recovery_ms: i64,
-    /// A server's meter: hold reliable messages for a client that has gone silent (see [`Hold`]).
+    /// Hold reliable messages for a peer that was streaming and has gone silent (see [`Hold`]).
     #[var]
+    #[init(val = true)]
     hold_silent: bool,
     flush_wanted: bool,
     stall: Stall,
