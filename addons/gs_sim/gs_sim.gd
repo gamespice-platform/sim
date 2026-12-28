@@ -266,6 +266,7 @@ const MODULES := {
 	&"buses_seats": &"GSSimBusesSeats",
 	&"buses_tick": &"GSSimBusesTick",
 	&"round_replay": &"GSSimRoundReplay",
+	&"witches_scares": &"GSSimWitchScares",
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",
 	&"hunger_bot": &"GSSimHungerBot",

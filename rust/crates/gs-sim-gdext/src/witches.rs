@@ -7,6 +7,7 @@
 //! (`gs_sim_witches`; the game's `headless_native_witches` and its `witch_verify` hold the two
 //! together). The script keeps the gaze, the meter and the signals.
 
+mod scares;
 mod watch_all;
 
 use std::collections::HashMap;
