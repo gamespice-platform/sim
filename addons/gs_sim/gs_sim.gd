@@ -184,6 +184,7 @@ const MODULES := {
 	&"bot_spacing": &"GSSimBotSpacing",
 	&"roster_reads": &"GSSimRosterReads",
 	&"spectate": &"GSSimSpectate",
+	&"spectate_history": &"GSSimSpectateHistory",
 	&"spawn_sight": &"GSSimSpawnSight",
 	&"flag_flight": &"GSSimFlagFlight",
 	&"roster_setup": &"GSSimRosterSetup",

@@ -737,6 +737,7 @@ mod spawn_sight;
 mod spawn_watch;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod spectate;
+mod spectate_history;
 #[cfg(feature = "seek")]
 mod stand_ins;
 #[cfg(feature = "rank")]

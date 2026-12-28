@@ -1,6 +1,6 @@
 //! `GSSimSpectate`: a tick's walk over the spectators, which names those the script has something to do for. GameSpice
-//! Spectate's `gs_spectator_manager.gd` `_sweep` and `_next_wake` and `gs_spectator_host.gd` `advance_client` are the
-//! specification and the fallback; the rules are `gs_sim_players::spectate`.
+//! Spectate's `gs_spectator_manager.gd` `_sweep` and `gs_spectator_host.gd` `advance_client` act on what it names and have
+//! no walk of their own; the rules are `gs_sim_players::spectate`.
 
 use crate::roster_tick::field;
 use godot::builtin::{AnyDictionary, VarDictionary};
