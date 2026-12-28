@@ -51,3 +51,17 @@ pub(crate) fn held<T: GodotClass + Inherits<Object>>(
 pub(crate) fn write(of: &mut Gd<impl Inherits<Object>>, name: &StringName, value: impl ToGodot) {
     of.upcast_mut().set(name, &value.to_variant());
 }
+
+/// A property that holds an object; `None` for null and for one that was freed.
+pub(crate) fn alive<T: GodotClass + Inherits<Object>>(
+    of: &Gd<impl Inherits<Object>>,
+    name: &StringName,
+) -> Option<Gd<T>> {
+    let object = of
+        .upcast_ref()
+        .get(name)
+        .try_to::<Option<Gd<Object>>>()
+        .ok()
+        .flatten()?;
+    object.try_cast::<T>().ok()
+}

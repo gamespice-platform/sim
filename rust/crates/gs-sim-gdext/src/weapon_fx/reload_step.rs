@@ -10,7 +10,7 @@ use gs_sim_math::clampf;
 
 use super::aim::{degrees, smoothstep};
 use crate::any_dict::{array, element};
-use crate::names::{names, read, write};
+use crate::names::{alive, names, read, write};
 
 names!(StepNames {
     art = "_art",
@@ -86,20 +86,6 @@ fn numbers<const N: usize>(v: Option<Variant>) -> [f64; N] {
         .map(array)
         .unwrap_or_default();
     std::array::from_fn(|i| list.get(i).map_or(0.0, |n| number(&n)))
-}
-
-/// An object the view holds; `None` for null and for one that was freed.
-fn alive<T: GodotClass + Inherits<Object>>(
-    of: &Gd<impl Inherits<Object>>,
-    name: &StringName,
-) -> Option<Gd<T>> {
-    let object = of
-        .upcast_ref()
-        .get(name)
-        .try_to::<Option<Gd<Object>>>()
-        .ok()
-        .flatten()?;
-    object.try_cast::<T>().ok()
 }
 
 /// A turn about a line through `pivot`.
