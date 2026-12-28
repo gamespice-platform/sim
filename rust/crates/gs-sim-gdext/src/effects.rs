@@ -8,7 +8,7 @@ use godot::prelude::*;
 use gs_sim_players::hazard::Profile;
 
 use crate::any_dict;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, read_dict, write};
 
 names!(Keys {
     // GSEffectState, GSEffectInstance, GSEffectDef
@@ -32,6 +32,21 @@ names!(Keys {
     downed_bleed_per_tick,
     temp_decay_per_tick,
     temp_grace_ticks,
+    downed_enabled,
+    downed_revive_health,
+    // GSEffectManager
+    rules,
+    position_fn,
+    _next_due,
+    _states,
+    _downed,
+    _temp,
+    _temp_at,
+    // Told to the manager
+    stacks,
+    source,
+    damage_type,
+    heal_overheals,
     // GSHazardProfile
     kind,
     dps_start,
@@ -45,6 +60,7 @@ names!(Keys {
 
 const NEVER: i64 = i64::MAX;
 
+const UP: i64 = 0;
 const DOWN: i64 = 1;
 const REVIVING: i64 = 2;
 
@@ -102,6 +118,16 @@ impl GSSimEffects {
     const REVIVED: i64 = REVIVED;
     #[constant]
     const DEAD: i64 = DEAD;
+
+    /// One tick of `manager` (a `GSEffectManager`): what is due expires or pulses, the downed bleed or get up and
+    /// temporary health decays. The manager's signals and rules are told from here, in that order.
+    #[func]
+    fn advance(&self, mut manager: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimEffects.advance");
+        self.advance_effects(&mut manager, tick);
+        self.advance_downed(&mut manager);
+        self.advance_temp(&mut manager, tick);
+    }
 
     /// Every effect with something to do on [param tick]: `[next due tick, entity, state, instance, expired, ...]`, in
     /// the order to apply it. A pulse's next tick is written here; the instance is left on its state either way.
@@ -290,6 +316,156 @@ impl GSSimEffects {
         });
         took
     }
+}
+
+impl GSSimEffects {
+    /// Which effects are due is [method due]'s answer; a handler may take others off while one is told.
+    fn advance_effects(&self, manager: &mut Gd<Object>, tick: i64) {
+        let k = &self.keys;
+        if tick < read::<i64>(manager, &k._next_due) {
+            return;
+        }
+        let states = read_dict(manager, &k._states);
+        let due = self.due(states.clone(), tick);
+        // Before the events: whatever a handler applies lowers it again.
+        let next: i64 = due.at(0).try_to().unwrap_or(NEVER);
+        write(manager, &k._next_due, next);
+        let mut dirty: Option<Variant> = None;
+        for i in (1..due.len()).step_by(4) {
+            let (entity, state, inst) = (due.at(i), due.at(i + 1), due.at(i + 2));
+            if let Some(last) = dirty.take_if(|last| *last != state) {
+                manager.call("_recompute", &[last]);
+            }
+            // A handler may have taken it off (on_death from a lethal pulse) or forgotten the entity.
+            let (Ok(of), Ok(inst_of)) = (state.try_to::<Gd<Object>>(), inst.try_to::<Gd<Object>>())
+            else {
+                continue;
+            };
+            let list = of.get(&k.instances);
+            let at: i64 = list
+                .call("find", std::slice::from_ref(&inst))
+                .try_to()
+                .unwrap_or(-1);
+            if at < 0 || states.get(&entity).as_ref() != Some(&state) {
+                continue;
+            }
+            if due.at(i + 3).booleanize() {
+                list.call("remove_at", &[at.to_variant()]);
+                dirty = Some(state);
+                let id = inst_of.clone().call("id", &[]);
+                manager.emit_signal("removed", &[entity, id, sname("expired")]);
+            } else {
+                self.pulse(manager, &entity, &inst_of);
+            }
+        }
+        if let Some(last) = dirty {
+            manager.call("_recompute", &[last]);
+        }
+    }
+
+    fn pulse(&self, manager: &mut Gd<Object>, entity: &Variant, inst: &Gd<Object>) {
+        let k = &self.keys;
+        let Some(def) = held::<Object>(inst, &k.def) else {
+            return;
+        };
+        let n = read::<i64>(inst, &k.stacks).max(1) as f64;
+        let source = inst.get(&k.source);
+        let damage: f64 = read(&def, &k.damage_per_tick);
+        if damage > 0.0 {
+            let row = [
+                entity.clone(),
+                (damage * n).to_variant(),
+                def.get(&k.damage_type),
+                source.clone(),
+            ];
+            manager.emit_signal("damaged", &row);
+        }
+        let heal: f64 = read(&def, &k.heal_per_tick);
+        if heal > 0.0 {
+            let row = [
+                entity.clone(),
+                (heal * n).to_variant(),
+                def.get(&k.heal_overheals),
+                source,
+            ];
+            manager.emit_signal("healed", &row);
+        }
+    }
+
+    /// A change of who is reviving, a finished revive and a death, told to the manager.
+    fn advance_downed(&self, manager: &mut Gd<Object>) {
+        let k = &self.keys;
+        let Some(rules) = held::<Object>(manager, &k.rules) else {
+            return;
+        };
+        let downed = read_dict(manager, &k._downed);
+        if !read::<bool>(&rules, &k.downed_enabled) || downed.is_empty() {
+            return;
+        }
+        let position_fn = manager
+            .get(&k.position_fn)
+            .try_to()
+            .unwrap_or_else(|_| Callable::invalid());
+        let said = self.downed(downed.clone(), rules.clone(), position_fn);
+        for row in said.as_slice().chunks_exact(3) {
+            let (entity, event, by) = (row[0], row[1], row[2]);
+            // A handler of an earlier event may have forgotten them or stood them up.
+            let Some(Ok(mut d)) = downed
+                .get(&entity.to_variant())
+                .map(|d| d.try_to::<Gd<Object>>())
+            else {
+                continue;
+            };
+            let state: i64 = read(&d, &k.state);
+            if state != DOWN && state != REVIVING {
+                continue;
+            }
+            let entity = entity.to_variant();
+            match event {
+                LEAVE => {
+                    manager.call("leave_revive", &[entity, by.to_variant()]);
+                }
+                MOVED => {
+                    manager.call("cancel_revive", &[entity, sname("moved")]);
+                }
+                INTERRUPTED => {
+                    manager.call("cancel_revive", &[entity, sname("interrupted")]);
+                }
+                REVIVED => {
+                    let reviver = d.get(&k.reviver);
+                    write(&mut d, &k.state, UP);
+                    write(&mut d, &k.progress, 0.0_f64);
+                    d.call("clear_revivers", &[]);
+                    write(&mut d, &k.health, 0.0_f64);
+                    let health = rules.get(&k.downed_revive_health);
+                    manager.emit_signal("revived", &[entity, reviver, health]);
+                }
+                DEAD if read::<f64>(&d, &k.health) <= 0.0 => {
+                    manager.call("_kill", &[d.to_variant(), sname("bled_out")]);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn advance_temp(&self, manager: &mut Gd<Object>, tick: i64) {
+        let k = &self.keys;
+        let Some(rules) = held::<Object>(manager, &k.rules) else {
+            return;
+        };
+        let temp = read_dict(manager, &k._temp);
+        if read::<f64>(&rules, &k.temp_decay_per_tick) <= 0.0 || temp.is_empty() {
+            return;
+        }
+        let at = read_dict(manager, &k._temp_at);
+        for (entity, took) in self.temp(temp, at, tick, rules).iter_shared() {
+            manager.emit_signal("temp_decayed", &[entity, took]);
+        }
+    }
+}
+
+fn sname(text: &str) -> Variant {
+    StringName::from(text).to_variant()
 }
 
 names!(AreaKeys {

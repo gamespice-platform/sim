@@ -267,3 +267,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 264 | `GSSimFigurePose.carry_raises_look`: `carry_style` reads a ninth value, `look_raise`, how much of the aim stance a look off level brings (0 = none, as before). `GSSimCarryState.set_shot_raise`: how much of it a shot not down the sights brings (1 = all, as before). |
 | 265 | `GSSimSuspicion.observe` answers a `Dictionary[String, Variant]`. |
 | 266 | `GSSimFlashlightWalk.add` connects the walk to the frame itself. |
+| 267 | `GSSimEffects.advance` runs a `GSEffectManager` tick and emits its signals itself. |
