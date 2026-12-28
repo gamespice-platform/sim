@@ -65,7 +65,7 @@ impl GSSimDeadlines {
 
     /// Settles the loading seats that are due at [param now]: `owner._timed_out(key)` past `until`, else
     /// `owner._finish_loading(key, why)` for one that never covered again.
-    #[func]
+    #[func(gd_self)]
     fn poll(this: Gd<Self>, mut owner: Gd<Object>, loading: VarDictionary, now: i64) {
         crate::calls::hit("GSSimDeadlines.poll");
         if loading.is_empty() {

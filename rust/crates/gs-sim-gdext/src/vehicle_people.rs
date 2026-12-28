@@ -254,7 +254,7 @@ impl GSSimVehicleRunOver {
 
     /// `GSVehicleRunOver.step` for `owner`: takes its numbers, runs [method step_all] (or, for a script with its own
     /// `_sweep`, asks that once a fast vehicle) and writes its hit lists. How many hits.
-    #[func]
+    #[func(gd_self)]
     fn step_for(
         this: Gd<Self>,
         mut owner: Gd<Object>,

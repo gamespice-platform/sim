@@ -102,7 +102,7 @@ impl GSSimFxGoo {
 
     /// One frame for `owner`, a `GSFxScreenGoo`: ages, sums and writes its overlay, emits its `active_changed`
     /// and stops its processing once nothing is left.
-    #[func]
+    #[func(gd_self)]
     fn advance(
         this: Gd<Self>,
         mut owner: Gd<Node>,

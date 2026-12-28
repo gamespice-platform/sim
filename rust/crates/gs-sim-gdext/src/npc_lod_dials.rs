@@ -19,7 +19,7 @@ fn object(v: Variant) -> Option<Gd<Object>> {
 impl GSSimNpcLodDials {
     /// Writes [param cvars]' values (typed by [param types]) onto the scheduler of [param lod], building it through
     /// `lod._build_scheduler()` the first time `npc_lod` is on; connects the cvars' `changed` once.
-    #[func]
+    #[func(gd_self)]
     fn apply(this: Gd<Self>, mut lod: Gd<Object>, cvars: VarDictionary, types: VarDictionary) {
         crate::calls::hit("GSSimNpcLodDials.apply");
         let Some(mut console) = object(lod.get("console")) else {
