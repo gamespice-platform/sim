@@ -114,7 +114,7 @@ impl VolumeSet {
             .filter(|&i| {
                 feet.iter()
                     .zip(heights)
-                    .any(|(at, h)| column_hits(&self.boxes[i], at, *h))
+                    .any(|(at, h)| column_hits(&self.boxes[i], at, *h, 0.0))
             })
             .map(|i| i as i32)
             .collect()
@@ -123,12 +123,17 @@ impl VolumeSet {
     /// [`Self::touched`] with the columns that touch each box: for every touched box its index, how many
     /// columns touch it, then their indices in order.
     pub fn touched_columns(&self, feet: &[[f32; 3]], heights: &[f32]) -> Vec<i32> {
+        self.touched_bodies(feet, heights, &[])
+    }
+
+    /// [`Self::touched_columns`] for bodies as wide as `radii` to each side; one without a radius is a line.
+    pub fn touched_bodies(&self, feet: &[[f32; 3]], heights: &[f32], radii: &[f32]) -> Vec<i32> {
         let mut out = Vec::new();
         for (i, b) in self.boxes.iter().enumerate() {
             let head = out.len();
             out.extend([i as i32, 0]);
             for (k, (at, h)) in feet.iter().zip(heights).enumerate() {
-                if column_hits(b, at, *h) {
+                if column_hits(b, at, *h, radii.get(k).copied().unwrap_or(0.0)) {
                     out.push(k as i32);
                 }
             }
@@ -141,14 +146,14 @@ impl VolumeSet {
     }
 }
 
-/// Whether the column from `at` up `h` metres reaches the box.
-fn column_hits(b: &Bounds, at: &[f32; 3], h: f32) -> bool {
+/// Whether the column from `at` up `h` metres, `r` to each side, reaches the box.
+fn column_hits(b: &Bounds, at: &[f32; 3], h: f32, r: f32) -> bool {
     let lo = b.position;
     let hi = [lo[0] + b.size[0], lo[1] + b.size[1], lo[2] + b.size[2]];
-    !(at[0] < lo[0]
-        || at[0] > hi[0]
-        || at[2] < lo[2]
-        || at[2] > hi[2]
+    !(at[0] + r < lo[0]
+        || at[0] - r > hi[0]
+        || at[2] + r < lo[2]
+        || at[2] - r > hi[2]
         || at[1] > hi[1]
         || f64::from(at[1]) + f64::from(h) < f64::from(lo[1]))
 }

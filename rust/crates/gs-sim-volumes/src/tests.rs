@@ -120,6 +120,11 @@ fn columns_touch_boxes_by_feet_and_head() {
         vec![0, 1, 0, 1, 1, 1]
     );
     assert_eq!(set.touched_columns(&feet, &[2.0, 1.5]), vec![0, 1, 0]);
+    // Beside the first box: only a wide body reaches it.
+    let beside = [[2.3, 0.0, 1.0]];
+    assert!(set.touched_columns(&beside, &[1.8]).is_empty());
+    assert_eq!(set.touched_bodies(&beside, &[1.8], &[0.4]), vec![0, 1, 0]);
+    assert!(set.touched_bodies(&beside, &[1.8], &[0.2]).is_empty());
     assert!(set.touched(&[], &[]).is_empty());
     assert_eq!(set.touched(&[[f32::NAN; 3]], &[1.0]), vec![0, 1, 2]);
 }

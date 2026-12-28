@@ -7,7 +7,9 @@ use std::collections::HashMap;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Script;
 use godot::prelude::*;
-use gs_sim_volumes::brushes::{COLUMN_SLACK, Plane as Side, touches_column, touches_segment};
+use gs_sim_volumes::brushes::{
+    COLUMN_SLACK, Plane as Side, boxed, side, touches_body, touches_swept,
+};
 use gs_sim_volumes::scapes::{Scape, nearest};
 use gs_sim_volumes::{Bounds, VolumeSet};
 
@@ -41,6 +43,14 @@ fn holds(o: &Gd<Object>, name: &str) -> bool {
 /// `GSMapEntity.state_rev`: it moves when an entity's parent, state or place may have changed.
 fn state_rev(entity: &Gd<Script>) -> i64 {
     entity.get("state_rev").try_to().unwrap_or(0)
+}
+
+/// Changes of any entity's parent; a gs-map without that count (API 71) counts them in `state_rev`.
+fn parents_rev(entity: &Gd<Script>) -> i64 {
+    entity
+        .get("parents_rev")
+        .try_to()
+        .unwrap_or_else(|_| state_rev(entity))
 }
 
 /// The keys of a body's record, made once.
@@ -93,6 +103,9 @@ fn records(bodies: &Variant) -> Vec<AnyDictionary> {
         .collect()
 }
 
+/// How far a body whose record has no radius reaches to each side.
+const RADIUS: f64 = 0.4;
+
 /// One volume node.
 struct Volume {
     node: Gd<Object>,
@@ -117,14 +130,12 @@ impl Volume {
         {
             for planes in list.iter_shared() {
                 let planes = planes.try_to::<AnyArray>().ok();
-                brushes.push(
-                    planes
-                        .iter()
-                        .flat_map(|p| p.iter_shared())
-                        .filter_map(|p| p.try_to::<Plane>().ok())
-                        .map(|p| [p.normal.x, p.normal.y, p.normal.z, p.d])
-                        .collect(),
-                );
+                let sides = planes
+                    .iter()
+                    .flat_map(|p| p.iter_shared())
+                    .filter_map(|p| p.try_to::<Plane>().ok())
+                    .map(|p| [p.normal.x, p.normal.y, p.normal.z, p.d]);
+                brushes.push(boxed(sides.collect()));
             }
         }
         Self {
@@ -153,13 +164,21 @@ impl Volume {
             .then(|| self.node.get("_inv").try_to().unwrap_or_default())
     }
 
-    fn touched(&self, feet: Vector3, height: f64, carried: Option<&Transform3D>) -> bool {
+    fn touched(
+        &self,
+        feet: Vector3,
+        height: f64,
+        radius: f64,
+        carried: Option<&Transform3D>,
+    ) -> bool {
         let Some(inv) = carried else {
-            return touches_column(&self.brushes, v3(feet), height);
+            return touches_body(&self.brushes, v3(feet), height, radius);
         };
         let from = *inv * (feet - Vector3::new(0.0, COLUMN_SLACK as f32, 0.0));
         let span = inv.basis * Vector3::new(0.0, (height + COLUMN_SLACK) as f32, 0.0);
-        touches_segment(&self.brushes, v3(from), v3(span))
+        let r = side(radius);
+        let sides = [Vector3::RIGHT, Vector3::BACK].map(|way| v3(inv.basis * way * r));
+        touches_swept(&self.brushes, v3(from), v3(span), &sides)
     }
 }
 
@@ -171,8 +190,10 @@ pub struct GSSimMapVolumes {
     volumes: Vec<Volume>,
     feet: PackedVector3Array,
     heights: PackedFloat32Array,
-    /// `GSMapEntity.state_rev` the volumes' parents and the soundscapes were read at.
+    radii: PackedFloat32Array,
+    /// `GSMapEntity.parents_rev` the volumes' parents were read at.
     volumes_rev: i64,
+    /// `GSMapEntity.state_rev` the soundscapes were read at.
     #[init(val = -1)]
     scapes_rev: i64,
     scapes: Vec<Gd<Object>>,
@@ -190,13 +211,13 @@ impl GSSimMapVolumes {
             .iter()
             .map(|i| Keys::number(i, &k.height, 1.8) as f32)
             .collect();
-        let radii: PackedFloat32Array = list
+        self.radii = list
             .iter()
-            .map(|i| Keys::number(i, &k.radius, 0.4) as f32)
+            .map(|i| Keys::number(i, &k.radius, RADIUS) as f32)
             .collect();
         owner.set("_feet", &self.feet.to_variant());
         owner.set("_heights", &self.heights.to_variant());
-        owner.set("_radii", &radii.to_variant());
+        owner.set("_radii", &self.radii.to_variant());
     }
 
     fn read_scapes(&mut self, io: &Variant) {
@@ -264,8 +285,9 @@ impl GSSimMapVolumes {
             .collect();
     }
 
-    /// One tick of every volume for [param bodies]: the owner's body columns are written, then each node that somebody
-    /// touches or is in runs [code]step[/code], in map order. [param entity] is the script [code]GSMapEntity[/code].
+    /// One tick of every volume for [param bodies], each as its box ([code]radius[/code], 0.4 m without one): the
+    /// owner's body columns are written, then each node that somebody touches or is in runs [code]step[/code], in map
+    /// order. [param entity] is the script [code]GSMapEntity[/code].
     #[func]
     fn touch(&mut self, owner: Gd<Object>, bodies: Variant, entity: Gd<Script>) {
         crate::calls::hit("GSSimMapVolumes.touch");
@@ -274,11 +296,13 @@ impl GSSimMapVolumes {
         self.gather(&mut owner, &list);
         let io = owner.get("io");
         let feet: Vec<[f32; 3]> = self.feet.as_slice().iter().map(|v| v3(*v)).collect();
-        let near = self.set.touched_columns(&feet, self.heights.as_slice());
+        let near = self
+            .set
+            .touched_bodies(&feet, self.heights.as_slice(), self.radii.as_slice());
         let everybody: Vec<i32> = (0..list.len() as i32).collect();
         let mut at = 0;
         for i in 0..self.volumes.len() {
-            let rev = state_rev(&entity);
+            let rev = parents_rev(&entity);
             if rev != self.volumes_rev {
                 self.volumes_rev = rev;
                 for v in &mut self.volumes {
@@ -314,7 +338,8 @@ impl GSSimMapVolumes {
                 .filter(|&k| {
                     let info = &list[k as usize];
                     let height = Keys::number(info, &self.keys.height, 1.8);
-                    v.touched(self.keys.feet(info), height, carried.as_ref())
+                    let radius = f64::from(self.radii.as_slice()[k as usize]);
+                    v.touched(self.keys.feet(info), height, radius, carried.as_ref())
                 })
                 .collect();
             if who.is_empty() && !v.holds {
@@ -324,6 +349,22 @@ impl GSSimMapVolumes {
             v.node.call("step", &args);
             v.holds = holds(&v.node, "inside");
         }
+    }
+
+    /// Whether body [param info] touches a brush of volume [param node] where the node was last carried: [method touch]'s
+    /// test for one body and one volume, for a check. A tick calls [method touch].
+    #[func]
+    fn touches(node: Gd<Object>, info: AnyDictionary) -> bool {
+        crate::calls::hit("GSSimMapVolumes.touches");
+        let keys = Keys::default();
+        let carried = node.get("_inv").try_to::<Transform3D>().ok();
+        let carried = carried.filter(|t| *t != Transform3D::IDENTITY);
+        Volume::read(node, &mut VolumeSet::default()).touched(
+            keys.feet(&info),
+            Keys::number(&info, &keys.height, 1.8),
+            Keys::number(&info, &keys.radius, RADIUS),
+            carried.as_ref(),
+        )
     }
 
     /// The soundscape each player of [param bodies] hears, where [method touch] found them; the owner's
