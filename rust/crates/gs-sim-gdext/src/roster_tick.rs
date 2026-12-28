@@ -46,7 +46,7 @@ macro_rules! names {
         #[allow(non_snake_case)]
         pub(crate) struct Names { $(pub(crate) $n: StringName),* }
         impl Names {
-            fn new() -> Self { Self { $($n: StringName::from(stringify!($n).trim_start_matches("r#"))),* } }
+            pub(crate) fn new() -> Self { Self { $($n: StringName::from(stringify!($n).trim_start_matches("r#"))),* } }
         }
     };
 }

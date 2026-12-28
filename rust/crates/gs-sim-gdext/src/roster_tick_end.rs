@@ -15,15 +15,15 @@ pub(crate) const OUT: usize = 45;
 pub(crate) const EVENT_IN: usize = 18;
 const SIDE_SIMULATED: i32 = 4;
 /// The counters of a row's answer, from its first value on (`_native_tick_flags`, `_native_full_counters`).
-const COUNTS_TICK: usize = 13;
-const COUNTS_FULL: usize = 40;
+pub(crate) const COUNTS_TICK: usize = 13;
+pub(crate) const COUNTS_FULL: usize = 40;
 /// Bits of a row's answer (`batch_apply_cols`).
-const OUT_REUSED: i64 = 2;
-const OUT_SURFACE: i64 = 4;
-const OUT_SETTLED: i64 = 8;
-const OUT_BAD: i64 = 16;
-const OUT_COUNTED: i64 = 32;
-const OUT_EVENTS: i64 = 64;
+pub(crate) const OUT_REUSED: i64 = 2;
+pub(crate) const OUT_SURFACE: i64 = 4;
+pub(crate) const OUT_SETTLED: i64 = 8;
+pub(crate) const OUT_BAD: i64 = 16;
+pub(crate) const OUT_COUNTED: i64 = 32;
+pub(crate) const OUT_EVENTS: i64 = 64;
 
 /// The columns the controller batch and its motor batch hold for a pass over answered rows.
 pub(crate) struct Ends {
@@ -50,7 +50,7 @@ pub(crate) fn marker(told: &[f64; 4], into: &mut [f64]) {
 }
 
 /// Adds each of `by` to the counter of the same place in `names`.
-fn count(m: &mut Gd<Object>, names: &[&StringName], by: &[f64]) {
+pub(crate) fn count(m: &mut Gd<Object>, names: &[&StringName], by: &[f64]) {
     for (name, by) in names.iter().zip(by) {
         if *by as i64 != 0 {
             add(m, name, *by as i64);
@@ -59,7 +59,7 @@ fn count(m: &mut Gd<Object>, names: &[&StringName], by: &[f64]) {
 }
 
 impl Names {
-    fn tick_counts(&self) -> [&StringName; 7] {
+    pub(crate) fn tick_counts(&self) -> [&StringName; 7] {
         [
             &self.depenetrated_ticks,
             &self.embedded_ticks,
@@ -71,7 +71,7 @@ impl Names {
         ]
     }
 
-    fn full_counts(&self) -> [&StringName; 5] {
+    pub(crate) fn full_counts(&self) -> [&StringName; 5] {
         [
             &self.slides,
             &self.launches,
