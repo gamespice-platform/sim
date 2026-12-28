@@ -255,6 +255,7 @@ const MODULES := {
 	&"surf_cache": &"GSSimSurfCache",
 	&"surf_ahead": &"GSSimAhead",
 	&"surf_pilot": &"GSSimSurfPilot",
+	&"surf_ride": &"GSSimSurfRide",
 	&"procgen": &"GSSimProcgen",
 	&"zones": &"GSSimZones",
 	&"course_legs": &"GSSimCourseLegs",

@@ -4,6 +4,7 @@
 
 use crate::navpoly::GSSimNavPoly;
 use crate::roster_tick::{field, put};
+use crate::surf_ride::RIDING;
 use gs_sim_math::Vec3;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Time;
@@ -17,7 +18,6 @@ const TELEPORT_BASE: i64 = 1000;
 const PAD_REACH: f32 = 3.0;
 /// `GSFpsState.Mode.GROUND`, and `GSBotSurfRide`'s statuses.
 const GROUND: i64 = 0;
-const RIDING: i64 = 0;
 const FELL: i64 = 2;
 const INF: Vector3 = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
 
@@ -34,7 +34,7 @@ macro_rules! names {
 
 names! {
     // The surf pilot, an edge and a ride.
-    teleports, edges, _pads, nav, _poly_index, steer_usec, steer_ticks, linked, from, recording, steer,
+    teleports, edges, _pads, nav, _poly_index, steer_usec, steer_ticks, linked, from, recording,
     begin_ride, take_over, end_ride,
     // The bot, its state and its mind.
     controller, state, health, alive, position, mode, ride, door, door_until, teleported, brain, roam_target, roam,
@@ -111,10 +111,7 @@ impl Legs {
         {
             let clock = Time::singleton();
             let began = clock.get_ticks_usec();
-            status = ride
-                .call(&k.steer, &[s.to_variant(), intent.to_variant(), tick.to_variant()])
-                .try_to()
-                .unwrap_or(FELL);
+            status = crate::surf_ride::steer(&mut ride, &s, intent, tick);
             let spent = (clock.get_ticks_usec() - began) as i64;
             crate::roster_tick::add(surf, &k.steer_usec, spent);
             crate::roster_tick::add(surf, &k.steer_ticks, 1);
