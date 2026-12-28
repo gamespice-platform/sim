@@ -3,7 +3,7 @@
 
 use godot::prelude::*;
 use gs_sim_hold::keys_from_rows;
-use gs_sim_hold::weapon_pose::{Motion, WeaponPose};
+use gs_sim_hold::weapon_pose::{Motion, WeaponPose, reticle_offset};
 use gs_sim_hold::weapon_pose_row::{Tunables, from_row};
 
 use crate::world_hold::gt;
@@ -52,6 +52,20 @@ impl GSSimWeaponPose {
     fn set_sight_eye(&mut self, z: f64) {
         crate::calls::hit("GSSimWeaponPose.set_sight_eye");
         self.pose.sight_eye = z;
+    }
+
+    /// How far off the command's aim a scoped or optic reticle points, (pitch, yaw) degrees: [param reticle] its
+    /// direction in camera space, [param extra] the camera-only (pitch, yaw) turn, [param camera_pitch] degrees.
+    /// `gs_sim_hold::weapon_pose::reticle_offset`.
+    #[func]
+    fn reticle_offset(&self, reticle: Vector3, extra: Vector2, camera_pitch: f64) -> Vector2 {
+        crate::calls::hit("GSSimWeaponPose.reticle_offset");
+        let [pitch, yaw] = reticle_offset(
+            [reticle.x, reticle.y, reticle.z].map(f64::from),
+            [extra.x, extra.y].map(f64::from),
+            camera_pitch,
+        );
+        Vector2::new(pitch as f32, yaw as f32)
     }
 
     /// `AwWeaponPose.advance`: the row's state (its first 30 floats) one frame on; empty when the row is another length.

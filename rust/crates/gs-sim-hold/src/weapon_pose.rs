@@ -756,3 +756,71 @@ mod tests {
         }
     }
 }
+
+/// The most a scoped or optic reticle may turn a shot off the command's aim, degrees per axis.
+pub const RETICLE_MAX: f64 = 3.0;
+
+/// How far off the command's aim the drawn reticle points, as (pitch, yaw) degrees to add to it: exact under the
+/// recoil the camera also takes, since both add to the same two angles. [`d`] is the reticle's direction in camera
+/// space, [`extra`] what the camera alone is turned by ((pitch, yaw): breath and landing nod) and [`camera_pitch`]
+/// the drawn camera's pitch, all degrees. Each axis is held within [`RETICLE_MAX`]; nothing for no direction.
+pub fn reticle_offset(d: [f64; 3], extra: [f64; 2], camera_pitch: f64) -> [f64; 2] {
+    let (sp, cp) = camera_pitch.to_radians().sin_cos();
+    let (sy, cy) = extra[1].to_radians().sin_cos();
+    let y = d[1] * cp - d[2] * sp;
+    let z = d[1] * sp + d[2] * cp;
+    let (x, z) = (d[0] * cy + z * sy, z * cy - d[0] * sy);
+    if x == 0.0 && y == 0.0 && z == 0.0 {
+        return [0.0, 0.0];
+    }
+    let pitch = y.atan2(x.hypot(z)).to_degrees() - (camera_pitch - extra[0]);
+    let yaw = (-x).atan2(-z).to_degrees();
+    [pitch, yaw].map(|a| {
+        if a.is_finite() {
+            a.clamp(-RETICLE_MAX, RETICLE_MAX)
+        } else {
+            0.0
+        }
+    })
+}
+
+#[cfg(test)]
+mod reticle_tests {
+    use super::reticle_offset;
+
+    fn ahead(pitch: f64, yaw: f64) -> [f64; 3] {
+        let (p, y) = (pitch.to_radians(), yaw.to_radians());
+        [-y.sin() * p.cos(), p.sin(), -y.cos() * p.cos()]
+    }
+
+    fn near(a: [f64; 2], b: [f64; 2]) {
+        assert!(
+            (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9,
+            "{a:?} != {b:?}"
+        );
+    }
+
+    #[test]
+    fn follows_the_reticle() {
+        near(
+            reticle_offset([0.0, 0.0, -1.0], [0.0, 0.0], 25.0),
+            [0.0, 0.0],
+        );
+        near(
+            reticle_offset(ahead(1.5, -2.0), [0.0, 0.0], 0.0),
+            [1.5, -2.0],
+        );
+        near(
+            reticle_offset([0.0, 0.0, -1.0], [0.4, -0.3], 0.0),
+            [0.4, -0.3],
+        );
+        near(
+            reticle_offset(ahead(9.0, -9.0), [0.0, 0.0], 0.0),
+            [3.0, -3.0],
+        );
+        near(reticle_offset([0.0; 3], [1.0, 1.0], 0.0), [0.0, 0.0]);
+        // Looking up, a sideways reticle is a wider turn of yaw.
+        let o = reticle_offset(ahead(0.0, 1.0), [0.0, 0.0], 60.0);
+        assert!(o[1] > 1.9 && o[1] < 2.1, "{o:?}");
+    }
+}

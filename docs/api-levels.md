@@ -221,3 +221,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 217 | `GSSimWeaponPose.set_sight_eye`: an aimed eyepiece close to the eye moves less with the walk. The view bob is counted on the footstep stride (a dip per footfall) in Rust; the pose tunables bob_per_metre and bob_max_rate are no longer read. Additive. |
 | 218 | `GSSimTraverse.sling` (the held item on the back with the body left to its clip, for an emote) and `GSSimFigureMind.flags` bit 19 (slung: the hands neither carry nor hold the gun). Additive. |
 | 219 | `GSSimCarryState.bashed(seconds)`: a gun bash on the carry (gun and both hands driven forward, chest leaning in). Additive. |
+| 220 | `GSSimWeaponPose.reticle_offset`: how far off the command's aim a scoped or optic reticle points, so the shot goes where the reticle is. Additive. |
