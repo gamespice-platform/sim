@@ -219,8 +219,7 @@ impl GSSimFcPlayerTick {
             return;
         }
         let mut bridge = held(&behaviour, "bridge");
-        let identity = held(&behaviour, "identity");
-        let authority = identity
+        let authority = held(&behaviour, "identity")
             .as_ref()
             .is_some_and(|identity| flag(identity, "is_authoritative"));
         if !authority {
@@ -239,14 +238,9 @@ impl GSSimFcPlayerTick {
         {
             return;
         }
-        let server_owned = authority
-            && identity.is_some_and(|i| i.get("owner_peer_id").try_to::<i64>() == Ok(0));
-        if server_owned && flag(&behaviour, "skip_idle_pull") {
-            if let Some(mut bridge) = bridge {
-                if !bridge.call("snapshot_due", &[]).booleanize() {
-                    return;
-                }
-            }
+        // A call, so a script below the stock one still decides.
+        if !behaviour.call("_pulls_now", &[]).booleanize() {
+            return;
         }
         let started = Time::singleton().get_ticks_usec() as i64;
         behaviour.call("pull", &[]);
