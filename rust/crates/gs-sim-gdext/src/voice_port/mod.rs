@@ -1,5 +1,5 @@
 //! GameSpice Voice's jitter buffer (`GSVoiceJitter`), playback pump (`GSVoiceManager._pump_playback`) and the
-//! router's per-listener loop (`GSVoiceRouter._listeners_for` / `_deliver`).
+//! router's relay (`GSVoiceRouter.relay`) and the capture pump (`GSVoiceManager._pump_capture`).
 
 use std::collections::HashMap;
 
@@ -15,12 +15,24 @@ enum Decoder {
     Custom(Gd<Object>),
 }
 
+const CHANNEL_ALL: i64 = 0;
 const CHANNEL_TEAM: i64 = 1;
 const CHANNEL_PROXIMITY: i64 = 2;
 const CHANNEL_CUSTOM: i64 = 3;
 
 /// `GSVoiceRouter`'s flags byte, and where the listener's gain sits in it.
 const OFFSET_FLAGS: usize = 1;
+const OFFSET_SPEAKER: usize = 2;
+const OFFSET_SEQUENCE: usize = 6;
+const OFFSET_SAMPLE_COUNT: usize = 8;
+const OFFSET_CHANNEL: usize = 10;
+const OFFSET_CODEC: usize = 11;
+const HEADER_BYTES: usize = 12;
+const VERSION: u8 = 2;
+/// `GSVoicePacket.CODEC_IDS`, their count, and the byte that says a name follows.
+const CODEC_IDS: [&str; 2] = ["pcm16", "adpcm"];
+const CODEC_COUNT: u8 = 2;
+const CODEC_EXTENDED: u8 = 255;
 const GAIN_SHIFT: u32 = 1;
 const GAIN_STEPS: f64 = 127.0;
 
@@ -355,11 +367,78 @@ impl GSSimVoiceRouter {
         }
     }
 
+    /// `GSVoiceRouter.relay` up to its counters and signals: parse, stamp, mute, rate, resequence, deliver.
+    /// Returns `[status, a, b]`: 0 relayed (listeners, payload bytes, channel), 1 malformed, 2 wrong frame
+    /// length (its sample count), 3 muted, 4 over rate.
+    #[func]
+    fn relay(
+        &self,
+        mut router: Gd<Object>,
+        from_peer: i64,
+        bytes: PackedByteArray,
+        max_samples: i64,
+        frame_samples: i64,
+    ) -> VarArray {
+        crate::calls::hit("GSSimVoiceRouter.relay");
+        let Some(head) = Header::read(bytes.as_slice(), max_samples) else {
+            return varray![1, 0, 0];
+        };
+        let channel = stamped_channel(&router, head.channel);
+        if let Ok(mut gains) = router.get("_gains").try_to::<VarDictionary>() {
+            gains.clear();
+        }
+        if frame_samples >= 0 && head.samples != frame_samples {
+            return varray![2, head.samples, 0];
+        }
+        if router.call("is_muted", &[from_peer.to_variant()]).booleanize() {
+            return varray![3, 0, 0];
+        }
+        if !within_rate(&router, from_peer, bytes.len() as i64) {
+            return varray![4, 0, 0];
+        }
+
+        // Re-sequenced so a listener sees contiguous numbering per speaker.
+        let mut sequences = router
+            .get("_sequences")
+            .try_to::<VarDictionary>()
+            .unwrap_or_default();
+        let sequence = sequences
+            .get(from_peer)
+            .and_then(|v| v.try_to::<i64>().ok())
+            .unwrap_or(0);
+        sequences.set(from_peer, (sequence + 1) & 0xFFFF);
+
+        // The speaker, gain and channel are the server's: whatever the client put there is replaced.
+        let mut out = bytes.clone();
+        {
+            let out = out.as_mut_slice();
+            out[OFFSET_FLAGS] &= 1;
+            out[OFFSET_SPEAKER..OFFSET_SPEAKER + 4].copy_from_slice(&(from_peer as u32).to_le_bytes());
+            out[OFFSET_SEQUENCE..OFFSET_SEQUENCE + 2].copy_from_slice(&(sequence as u16).to_le_bytes());
+            out[OFFSET_CHANNEL] = (channel & 0xFF) as u8;
+        }
+
+        let listeners = self.listeners(router.clone(), from_peer, channel);
+        let send_fn = router
+            .get("send_fn")
+            .try_to::<Callable>()
+            .ok()
+            .filter(|c| c.is_valid());
+        if let Some(send_fn) = send_fn {
+            let gains = router
+                .get("_gains")
+                .try_to::<VarDictionary>()
+                .unwrap_or_default();
+            send(&send_fn, &listeners, &gains, &out);
+        }
+        varray![0, listeners.len() as i64, out.len() as i64, channel]
+    }
+}
+
+impl GSSimVoiceRouter {
     /// Who hears `speaker` on `channel`, from the router's own properties and hooks. Quieter listeners are
     /// written into its `_gains`.
-    #[func]
     fn listeners(&self, router: Gd<Object>, speaker: i64, channel: i64) -> PackedInt64Array {
-        crate::calls::hit("GSSimVoiceRouter.listeners");
         let hook = |name: &str| {
             router
                 .get(name)
@@ -464,28 +543,278 @@ impl GSSimVoiceRouter {
         }
         out
     }
+}
 
-    /// Sends `payload` to each listener, quieter ones patched in a copy.
-    #[func]
-    fn send(
-        &self,
-        send_fn: Callable,
-        listeners: PackedInt64Array,
-        gains: VarDictionary,
-        payload: PackedByteArray,
-    ) {
-        crate::calls::hit("GSSimVoiceRouter.send");
-        for &listener in listeners.as_slice() {
-            let gain = gains
-                .get(listener)
-                .and_then(|g| g.try_to::<f64>().ok())
-                .unwrap_or(1.0);
-            let mut out = payload.clone();
-            if gain < 1.0 && out.len() > OFFSET_FLAGS {
-                let bits = ((gain * GAIN_STEPS).round() as i64).clamp(1, GAIN_STEPS as i64);
-                out[OFFSET_FLAGS] |= (bits << GAIN_SHIFT) as u8;
+/// Sends `payload` to each listener, quieter ones patched in a copy.
+fn send(
+    send_fn: &Callable,
+    listeners: &PackedInt64Array,
+    gains: &VarDictionary,
+    payload: &PackedByteArray,
+) {
+    for &listener in listeners.as_slice() {
+        let gain = gains
+            .get(listener)
+            .and_then(|g| g.try_to::<f64>().ok())
+            .unwrap_or(1.0);
+        let mut out = payload.clone();
+        if gain < 1.0 && out.len() > OFFSET_FLAGS {
+            out[OFFSET_FLAGS] |= gain_bits(gain);
+        }
+        send_fn.call(&[listener.to_variant(), out.to_variant()]);
+    }
+}
+
+/// `GSVoicePacket.gain_bits`.
+fn gain_bits(gain: f64) -> u8 {
+    if gain >= 1.0 {
+        return 0;
+    }
+    (((gain * GAIN_STEPS).round() as i64).clamp(1, GAIN_STEPS as i64) << GAIN_SHIFT) as u8
+}
+
+/// What the router reads of `GSVoicePacket`'s wire header.
+struct Header {
+    samples: i64,
+    channel: i64,
+}
+
+impl Header {
+    /// None for anything `GSVoicePacket.from_bytes` refuses.
+    fn read(bytes: &[u8], max_samples: i64) -> Option<Self> {
+        if bytes.len() < HEADER_BYTES || bytes[0] != VERSION {
+            return None;
+        }
+        let at = OFFSET_SAMPLE_COUNT;
+        let samples = i64::from(u16::from_le_bytes([bytes[at], bytes[at + 1]]));
+        if samples <= 0 || samples > max_samples {
+            return None;
+        }
+        let codec = bytes[OFFSET_CODEC];
+        if codec == CODEC_EXTENDED {
+            let length = usize::from(*bytes.get(HEADER_BYTES)?);
+            if bytes.len() < HEADER_BYTES + 1 + length {
+                return None;
             }
-            send_fn.call(&[listener.to_variant(), out.to_variant()]);
+        } else if codec >= CODEC_COUNT {
+            return None;
+        }
+        Some(Self {
+            samples,
+            channel: i64::from(bytes[OFFSET_CHANNEL]),
+        })
+    }
+}
+
+/// The server's channel policy over the one a packet asked for.
+fn stamped_channel(router: &Gd<Object>, asked: i64) -> i64 {
+    let number = |name: &str| router.get(name).try_to::<i64>().unwrap_or(0);
+    let flag = |name: &str| router.get(name).booleanize();
+    let forced = number("forced_channel");
+    if forced >= 0 {
+        return forced;
+    }
+    let default = number("default_channel");
+    if !flag("honour_packet_channel") {
+        return default;
+    }
+    // Proximity is the game's mode, and a team or global channel may opt out of it.
+    if default == CHANNEL_PROXIMITY
+        && ((asked == CHANNEL_TEAM && !flag("team_bypasses_proximity"))
+            || (asked == CHANNEL_ALL && !flag("global_bypasses_proximity")))
+    {
+        return CHANNEL_PROXIMITY;
+    }
+    asked
+}
+
+/// Whether `peer` is within its byte budget, counting this packet. The windows stay on the router.
+fn within_rate(router: &Gd<Object>, peer: i64, size: i64) -> bool {
+    let per_second = router
+        .get("max_bytes_per_second")
+        .try_to::<i64>()
+        .unwrap_or(0);
+    if per_second <= 0 {
+        return true;
+    }
+    let window_sec = router.get("rate_window_sec").try_to::<f64>().unwrap_or(0.0);
+    let now = godot::classes::Time::singleton().get_ticks_msec() as i64;
+    let mut rates = router
+        .get("_rates")
+        .try_to::<VarDictionary>()
+        .unwrap_or_default();
+    let window = rates
+        .get(peer)
+        .and_then(|w| w.try_to::<VarDictionary>().ok());
+    let (used, start) = match &window {
+        Some(w) => (
+            number(w, "bytes", 0.0) as i64,
+            number(w, "start", 0.0) as i64,
+        ),
+        None => (0, now),
+    };
+    let (used, start) = if now - start >= (window_sec * 1000.0) as i64 {
+        (size, now)
+    } else {
+        (used + size, start)
+    };
+    let window = vdict! { "bytes": used, "start": start };
+    rates.set(peer, &window.to_variant());
+    used <= (per_second as f64 * window_sec) as i64
+}
+
+/// `GSVoiceManager._pump_capture`: the microphone's frames through the gate and the encoder onto the wire.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimVoiceCapture {}
+
+#[godot_api]
+impl GSSimVoiceCapture {
+    #[func]
+    fn pump(&self, mut manager: Gd<Object>) {
+        crate::calls::hit("GSSimVoiceCapture.pump");
+        let object = |of: &Gd<Object>, name: &str| of.get(name).try_to::<Gd<Object>>().ok();
+        let (Some(mut source), Some(mut gate), Some(config)) = (
+            object(&manager, "source"),
+            object(&manager, "gate"),
+            object(&manager, "config"),
+        ) else {
+            return;
+        };
+        let mut encoder = object(&manager, "_encoder");
+        let frame_samples = config.clone().call("frame_samples", &[]).to::<i64>();
+        let frame_ms = config.get("frame_ms").try_to::<f64>().unwrap_or(0.0);
+        let codec_id = config.get("codec_id").to_string();
+
+        let mut guard = 0;
+        while guard < 16
+            && source
+                .call("has_frame", &[frame_samples.to_variant()])
+                .booleanize()
+        {
+            guard += 1;
+            let Ok(samples) = source
+                .call("read_frame", &[frame_samples.to_variant()])
+                .try_to::<PackedFloat32Array>()
+            else {
+                break;
+            };
+            if (samples.len() as i64) < frame_samples {
+                break;
+            }
+            bump(&mut manager, "frames_captured", 1);
+
+            let was_open = gate.get("_open").booleanize();
+            let open = evaluate(&mut gate, &samples, frame_ms);
+            if open != was_open {
+                manager.emit_signal("talking_changed", &[open.to_variant()]);
+            }
+            if !open {
+                // A stateful codec resumed mid-stream after a pause opens with a burst.
+                if was_open {
+                    if let Some(encoder) = encoder.as_mut() {
+                        encoder.call("reset", &[]);
+                    }
+                }
+                continue;
+            }
+            let Some(encoder) = encoder.as_mut() else {
+                continue;
+            };
+            let payload = encoder
+                .call("encode", &[samples.to_variant()])
+                .try_to::<PackedByteArray>()
+                .unwrap_or_default();
+
+            let sequence = manager.get("_sequence").try_to::<i64>().unwrap_or(0);
+            let channel = manager.get("channel").try_to::<i64>().unwrap_or(0);
+            let spurt = gate.get("_spurt_start").booleanize();
+            let bytes = packet(&codec_id, sequence, frame_samples, channel, spurt, &payload);
+            manager.set("_sequence", &((sequence + 1) & 0xFFFF).to_variant());
+
+            if let Ok(send_fn) = manager.get("send_fn").try_to::<Callable>() {
+                if send_fn.is_valid() {
+                    send_fn.call(&[bytes.to_variant()]);
+                }
+            }
+            bump(&mut manager, "frames_sent", 1);
+            bump(&mut manager, "bytes_sent", bytes.len() as i64);
+            manager.emit_signal("frame_sent", &[(bytes.len() as i64).to_variant()]);
         }
     }
+
+    /// `GSVoiceGate.evaluate`.
+    #[func]
+    fn gate(mut gate: Gd<Object>, samples: PackedFloat32Array, delta_ms: f64) -> bool {
+        crate::calls::hit("GSSimVoiceCapture.gate");
+        evaluate(&mut gate, &samples, delta_ms)
+    }
+}
+
+/// The push-to-talk or voice-activation state machine, on the gate's own fields.
+fn evaluate(gate: &mut Gd<Object>, samples: &PackedFloat32Array, delta_ms: f64) -> bool {
+    let level = voice::rms(samples.as_slice());
+    gate.set("last_rms", &level.to_variant());
+    let was_open = gate.get("_open").booleanize();
+    let value = |name: &str| gate.get(name).try_to::<f64>().unwrap_or(0.0);
+    let threshold = value("activation_rms");
+    let ratio = value("release_ratio");
+    let hangover = value("hangover_ms");
+    let mut left = value("_hangover_left_ms");
+    let open = if gate.get("push_to_talk").booleanize() {
+        gate.get("_pressed").booleanize()
+    } else if was_open {
+        // Hysteresis: a lower bar to stay open than to open.
+        if level >= threshold * ratio {
+            left = hangover;
+            true
+        } else {
+            left -= delta_ms;
+            left > 0.0
+        }
+    } else {
+        let open = level >= threshold;
+        if open {
+            left = hangover;
+        }
+        open
+    };
+    gate.set("_hangover_left_ms", &left.to_variant());
+    gate.set("_open", &open.to_variant());
+    let spurt = open && !was_open;
+    gate.set("_spurt_start", &spurt.to_variant());
+    if spurt {
+        bump(gate, "opened_count", 1);
+    }
+    open
+}
+
+fn bump(object: &mut Gd<Object>, name: &str, by: i64) {
+    let now = object.get(name).try_to::<i64>().unwrap_or(0);
+    object.set(name, &(now + by).to_variant());
+}
+
+/// `GSVoicePacket.to_bytes` for a frame this client captured.
+fn packet(
+    codec: &str,
+    sequence: i64,
+    samples: i64,
+    channel: i64,
+    starts: bool,
+    payload: &PackedByteArray,
+) -> PackedByteArray {
+    let index = CODEC_IDS.iter().position(|c| *c == codec);
+    let mut out = vec![0u8; HEADER_BYTES];
+    out[0] = VERSION;
+    out[OFFSET_FLAGS] = u8::from(starts);
+    out[OFFSET_SEQUENCE..OFFSET_SEQUENCE + 2].copy_from_slice(&(sequence as u16).to_le_bytes());
+    out[OFFSET_SAMPLE_COUNT..OFFSET_SAMPLE_COUNT + 2].copy_from_slice(&(samples as u16).to_le_bytes());
+    out[OFFSET_CHANNEL] = (channel & 0xFF) as u8;
+    out[OFFSET_CODEC] = index.map_or(CODEC_EXTENDED, |i| i as u8);
+    if index.is_none() {
+        out.push(codec.len() as u8);
+        out.extend_from_slice(codec.as_bytes());
+    }
+    out.extend_from_slice(payload.as_slice());
+    PackedByteArray::from(out)
 }
