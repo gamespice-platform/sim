@@ -3,6 +3,7 @@
 //! The script pushes each write (woken, rested, placed); bodies, signals and the landing sweeps stay with it.
 
 use crate::drop_ground::Tests;
+use godot::builtin::AnyDictionary;
 use godot::classes::{
     AnimatableBody3D, CharacterBody3D, CollisionObject3D, PhysicsDirectSpaceState3D,
     PhysicsRayQueryParameters3D, RigidBody3D,
@@ -16,6 +17,23 @@ use gs_sim_weapon::reach;
 const RESCUE_DEPTH: f64 = 40.0;
 /// Walls and moving bodies the floor ray passes before it gives up.
 const FLOOR_PASSES: usize = 6;
+
+crate::names::names!(Keys { columns = "_f", controller, position, state });
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+/// Where a player's `controller.state` stands: a [GSFpsState]'s own columns, or any other state's `position`.
+fn feet_of(k: &Keys, player: &Variant) -> Option<Vector3> {
+    let player = player.try_to::<Option<Gd<Object>>>().ok().flatten()?;
+    let controller = crate::names::held::<Object>(&player, &k.controller)?;
+    let state = crate::names::held::<Object>(&controller, &k.state)?;
+    match state.get(&k.columns).try_to::<PackedFloat64Array>() {
+        Ok(f) if f.len() >= 3 => Some(Vector3::new(f[0] as f32, f[1] as f32, f[2] as f32)),
+        _ => state.get(&k.position).try_to::<Vector3>().ok(),
+    }
+}
 
 struct Drop {
     id: i64,
@@ -492,6 +510,51 @@ impl GSSimDropClock {
     #[func]
     fn any_within(&mut self, at: Vector3, radius: f64, revision: i64) -> bool {
         crate::calls::hit("GSSimDropClock.any_within");
+        self.refresh_points(revision);
+        let at = Vec3 {
+            x: at.x,
+            y: at.y,
+            z: at.z,
+        };
+        reach::any_within(&self.points, at, radius)
+    }
+
+    /// The keys of [param players] (key to a player with a `controller.state.position`) that have a drop within
+    /// [param radius] of a point [param lift] over their feet. One call a tick for the whole table.
+    #[func]
+    fn players_within(
+        &mut self,
+        players: AnyDictionary,
+        lift: f64,
+        radius: f64,
+        revision: i64,
+    ) -> VarArray {
+        crate::calls::hit("GSSimDropClock.players_within");
+        self.refresh_points(revision);
+        let mut out = VarArray::new();
+        if self.points.is_empty() {
+            return out;
+        }
+        for (key, player) in players.iter_shared() {
+            let Some(p) = KEYS.with(|k| feet_of(k, &player)) else {
+                continue;
+            };
+            let at = Vec3 {
+                x: p.x,
+                y: p.y + lift as f32,
+                z: p.z,
+            };
+            if reach::any_within(&self.points, at, radius) {
+                out.push(&key);
+            }
+        }
+        out
+    }
+}
+
+impl GSSimDropClock {
+    /// Reads every drop's place again when [param revision] says something moved.
+    fn refresh_points(&mut self, revision: i64) {
         if revision != self.points_rev || self.points.len() != self.drops.len() {
             self.points_rev = revision;
             self.points.clear();
@@ -506,11 +569,5 @@ impl GSSimDropClock {
                 }
             }
         }
-        let at = Vec3 {
-            x: at.x,
-            y: at.y,
-            z: at.z,
-        };
-        reach::any_within(&self.points, at, radius)
     }
 }

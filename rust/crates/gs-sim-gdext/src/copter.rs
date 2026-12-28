@@ -35,9 +35,14 @@ names! {
     instance_id, def, mass,
     // A deck.
     centre, sink, previous_sink, lean, previous_normal,
+    // The platforms, and a player's own step after the move.
+    _by_body, decks, after_tick,
     // A body that carries whoever stands on it.
     sc_carrier,
 }
+
+static AFTER: crate::stock::Stock =
+    crate::stock::Stock::new("sc_player.gd", &["after_tick", "_on_simulated"]);
 
 fn vec3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -270,6 +275,47 @@ impl GSSimCopter {
         put(&mut state, &k.position, to);
         let metres = field::<f64>(&me, &k.carried_metres).unwrap_or(0.0);
         put(&mut me, &k.carried_metres, metres + lift.abs());
+    }
+
+    /// [method carry] for every row of [param due] in [param seated] that is still there, after the rows' walk. Without
+    /// platforms ([param platforms] null) a player is only put where it moved to. A class with an `after_tick` or
+    /// `_on_simulated` of its own is asked instead.
+    #[func]
+    fn carry_all(&self, seated: AnyArray, due: PackedInt64Array, platforms: Variant) {
+        crate::calls::hit("GSSimCopter.carry_all");
+        let k = &self.k;
+        let platforms = platforms.try_to::<Gd<Object>>().ok();
+        let maps = platforms.as_ref().and_then(|p| {
+            Some((
+                field::<AnyDictionary>(p, &k._by_body)?,
+                field::<AnyArray>(p, &k.decks)?,
+            ))
+        });
+        for row in due.as_slice() {
+            let Some(mut player) = usize::try_from(*row)
+                .ok()
+                .and_then(|at| seated.get(at))
+                .and_then(|p| p.try_to::<Gd<Node3D>>().ok())
+            else {
+                continue;
+            };
+            let mut me = player.clone().upcast::<Object>();
+            if AFTER.own(&me) != 0 {
+                me.call(&k.after_tick, &[]);
+                continue;
+            }
+            let Some(state) = field::<Gd<Object>>(&me, &k.controller)
+                .and_then(|c| field::<Gd<Object>>(&c, &k.state))
+            else {
+                continue;
+            };
+            if let Some((by_body, decks)) = &maps {
+                self.carry(player, state, by_body.clone(), decks.clone());
+            } else {
+                player.set_global_position(field(&state, &k.position).unwrap_or_default());
+                put(&mut me, &k.standing_on, -1_i64);
+            }
+        }
     }
 
     /// `_apply_wind`: a push on every loose prop, and on whoever is in the air.

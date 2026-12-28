@@ -11,6 +11,11 @@ use gs_sim_brain::num::lerpf;
 const RADIUS: f64 = 0.35;
 const HEIGHT: f64 = 1.8;
 
+/// `GSFpsCommand`'s user buttons, each with what it asks of a gun (`GSWeaponCommand`).
+const GUN_BUTTONS: [(i64, i64); 3] = [(1 << 5, 1 << 0), (1 << 6, 1 << 1), (1 << 7, 1 << 2)];
+/// `GSWeaponCommand.BUTTON_AIM`.
+const AIM: i64 = 1 << 8;
+
 type Obj = Gd<Object>;
 
 macro_rules! names {
@@ -25,9 +30,10 @@ macro_rules! names {
 }
 
 names!(
-    _state, alive, auto_after, auto_radius, controller, cooldown, crouch_fraction, crouch_height, disguise,
-    health, is_disguised, marked, points, position, push_all, radius, reveal_paid, reveal_ready_at, reveal_wait,
-    set_aside, stand_height, state, taunt_meter, tunables, velocity, watching,
+    _state, aiming, alive, auto_after, auto_radius, buttons, controller, cooldown, current_command, crouch_fraction, crouch_height, disguise,
+    health, is_disguised, marked, pitch, points, position, push_all, radius, reveal_paid, reveal_ready_at, reveal_wait,
+    set_aside, slot, stand_height, state, taunt_meter, tunables, velocity, wanted_slot, watching,
+    weapon_command, weapon_command_last, weapons, yaw,
 );
 
 impl Names {
@@ -231,6 +237,59 @@ impl GSSimPropTick {
                 put(&mut player, &self.n.marked, mark);
             }
         }
+    }
+
+    /// Writes the weapon command of every armed player in play and answers them, in the order of [param players].
+    #[func]
+    fn triggers(&self, players: AnyDictionary) -> VarArray {
+        crate::calls::hit("GSSimPropTick.triggers");
+        let mut out = VarArray::new();
+        for (_, player) in everyone(&players) {
+            if self.n.object(&player, &self.n.weapons).is_none() || !self.n.plays(&player) {
+                continue;
+            }
+            out.push(&player);
+            self.command(player);
+        }
+        out
+    }
+
+    /// Writes [param player]'s `weapon_command` from the buttons pending for them. The two command objects take turns:
+    /// a gun compares the one it is given with the one before.
+    #[func]
+    fn command(&self, mut player: Gd<Object>) {
+        crate::calls::hit("GSSimPropTick.command");
+        let n = &self.n;
+        let (Some(last), Some(mut command)) = (
+            n.object(&player, &n.weapon_command),
+            n.object(&player, &n.weapon_command_last),
+        ) else {
+            return;
+        };
+        put(&mut player, &n.weapon_command_last, last);
+        put(&mut player, &n.weapon_command, command.clone());
+        let (mut buttons, mut yaw, mut pitch, mut slot) = (0_i64, 0.0_f64, 0.0_f64, 0_i64);
+        let pending = n
+            .object(&player, &n.controller)
+            .and_then(|controller| n.object(&controller, &n.current_command));
+        if let Some(pending) = pending {
+            let pressed: i64 = field(&pending, &n.buttons).unwrap_or(0);
+            for (key, does) in GUN_BUTTONS {
+                if pressed & key != 0 {
+                    buttons |= does;
+                }
+            }
+            if field(&player, &n.aiming).unwrap_or(false) {
+                buttons |= AIM;
+            }
+            yaw = field(&pending, &n.yaw).unwrap_or(0.0);
+            pitch = field(&pending, &n.pitch).unwrap_or(0.0);
+            slot = field(&player, &n.wanted_slot).unwrap_or(0);
+        }
+        put(&mut command, &n.buttons, buttons);
+        put(&mut command, &n.yaw, yaw);
+        put(&mut command, &n.pitch, pitch);
+        put(&mut command, &n.slot, slot);
     }
 
     /// How many of [param side] still play.
