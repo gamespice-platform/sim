@@ -1112,6 +1112,8 @@ mod zz_survivor;
 mod zz_team;
 #[cfg(feature = "survivors")]
 mod round_module;
+#[cfg(feature = "survivors")]
+mod round_clock;
 mod zz_rules;
 mod zz_rules_box;
 mod zz_rules_horde;
