@@ -42,6 +42,8 @@ struct Slot {
     support_sent: bool,
     gun: Awake,
     probe: Option<Probe>,
+    /// How far from the camera the wall is felt (0 for anywhere), and whether it is off screen too.
+    view: Option<(f32, bool)>,
     /// The person's sprint blend is above zero, so it is read.
     sprinting: bool,
     /// The weapon is in the hand (a throw empties it).
@@ -75,6 +77,8 @@ enum Begin {
 struct Parts {
     bipod: Option<(InstanceId, Transform3D, Vector3)>,
     magazine: Option<(InstanceId, Transform3D)>,
+    /// A magazine of its own for the support hand, seen in the middle of a reload, and its scale.
+    spare: Option<(InstanceId, f32)>,
 }
 
 const FOLD: f64 = std::f64::consts::FRAC_PI_2;
@@ -89,7 +93,28 @@ fn ramp(from: f64, to: f64, at: f64) -> f64 {
     smoothstep01(((at - from) / (to - from)).clamp(0.0, 1.0))
 }
 
+/// The share of the reload in which the spare magazine is in the hand.
+const SPARE: std::ops::RangeInclusive<f64> = 0.26..=0.74;
+
 impl Parts {
+    /// The spare magazine in the support hand while the reload has it there, else hidden.
+    fn show_spare(&self, gun: &Awake, held: &Transform3D, support: V3, keys: &[Key]) {
+        let Some((id, scale)) = self.spare else { return };
+        let Some(mut mag) = node::<Node3D>(id) else { return };
+        let reload = gun.reload;
+        let at = (reload.time / reload.period.max(0.01)).rem_euclid(1.0);
+        let shown = reload.blend > 0.5 && SPARE.contains(&at);
+        if mag.is_visible() != shown {
+            mag.set_visible(shown);
+        }
+        if shown {
+            let hand = gv(support_point(&xf(*held), support, reload, keys));
+            let down = held.basis.col_b().normalized() * 0.03;
+            let basis = held.basis.orthonormalized().scaled(Vector3::splat(scale));
+            mag.set_global_transform(Transform3D::new(basis, hand - down));
+        }
+    }
+
     /// The bipod folds with a sprint, off a crouch, and while a carry holds the gun.
     fn fold(&self, person: &Gd<Object>, sprint: f64, names: &Names) {
         let Some((id, rest, hinge)) = self.bipod else {
@@ -214,7 +239,8 @@ impl Slot {
             self.hidden = Some(0.0);
         }
         self.step = delta;
-        let drawn = weapon.is_visible();
+        // Off a carry nobody else lets go for a hidden body, so its grip goes with the model.
+        let drawn = weapon.is_visible() && (self.gun.carried || model.is_visible());
         self.gun.begin(delta);
         if self.reload_hand {
             // The reload sequence owns the grip.
@@ -251,6 +277,20 @@ impl Slot {
         }
     }
 
+    /// Whether the wall is worth a ray from here: near enough to the camera and, unless asked, on screen.
+    fn in_view(&self) -> bool {
+        let Some((range, offscreen)) = self.view else { return true };
+        let Some(holder) = node::<Node3D>(self.holder) else { return false };
+        let Some(camera) = holder.get_viewport().and_then(|v| v.get_camera_3d()) else {
+            return true;
+        };
+        let at = holder.get_global_position();
+        if range > 0.0 && camera.get_global_position().distance_squared_to(at) > range * range {
+            return false;
+        }
+        offscreen || camera.is_position_in_frustum(at)
+    }
+
     /// From the wall's ease to the holder's transform; the bits for the script, 0 for none.
     fn finish(&mut self, support_keys: &[Key], inspect_keys: &[Key], names: &Names) -> i32 {
         if !std::mem::take(&mut self.live) {
@@ -282,6 +322,10 @@ impl Slot {
                 let held = xf(holder.get_global_transform());
                 let hand = support_point(&held, self.support_local, self.gun.reload, support_keys);
                 self.moving.carry(&self.gun, gv(hand), support_keys);
+            }
+            if self.moving.spare.is_some() {
+                let held = holder.get_global_transform();
+                self.moving.show_spare(&self.gun, &held, self.support_local, support_keys);
             }
         }
         if posed.shown != self.shown {
@@ -396,6 +440,7 @@ impl GSSimWorldAwake {
             support_sent,
             gun: Awake::default(),
             probe: None,
+            view: None,
             sprinting: false,
             shown: true,
             parts: false,
@@ -633,6 +678,15 @@ impl GSSimWorldAwake {
         }
     }
 
+    /// Feels the wall only within `range` metres of the camera (0 for anywhere) and, unless `offscreen`, in its view.
+    #[func]
+    fn set_wall_view(&mut self, slot: i64, range: f64, offscreen: bool) {
+        crate::calls::hit("GSSimWorldAwake.set_wall_view");
+        if let Some(s) = self.slot(slot) {
+            s.view = Some((range as f32, offscreen));
+        }
+    }
+
     /// Whether [method finish] names [param slot] after each pose, for its magazine or round to move.
     #[func]
     fn set_parts(&mut self, slot: i64, on: bool) {
@@ -679,6 +733,54 @@ impl GSSimWorldAwake {
         crate::calls::hit("GSSimWorldAwake.set_bipod");
         if let Some(s) = self.slot(slot) {
             s.moving.bipod = Some((bipod.instance_id(), rest, hinge));
+        }
+    }
+
+    /// A shot on [param slot]: its kick rises by [param by], to [param most] at the highest.
+    #[func]
+    fn kick(&mut self, slot: i64, by: f64, most: f64) {
+        crate::calls::hit("GSSimWorldAwake.kick");
+        if let Some(s) = self.slot(slot) {
+            s.gun.kick = (s.gun.kick + by).min(most);
+        }
+    }
+
+    /// Both halves of a frame at once. A gun that must wake calls `on_awake_lost()` on its model, one that is drawn
+    /// or hidden by its throw `on_awake_shown(shown)`; nothing else is told. For guns with their own wall probe.
+    #[func(gd_self)]
+    fn step(mut this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimWorldAwake.step");
+        if !delta.is_finite() || delta < 0.0 {
+            return;
+        }
+        let due = this.bind_mut().begin(delta);
+        for at in due.as_slice().chunks_exact(3) {
+            if at[1] >= 0.0 {
+                continue;
+            }
+            let model = this.bind_mut().slot(at[0] as i64).map(|s| s.model);
+            if let Some(mut model) = model.and_then(node::<Node>) {
+                model.call("on_awake_lost", &[]);
+            }
+        }
+        let done = this.bind_mut().finish(delta);
+        for pair in done.as_slice().chunks_exact(2) {
+            if pair[1] & (SHOW | HIDE) == 0 {
+                continue;
+            }
+            let model = this.bind_mut().slot(pair[0] as i64).map(|s| s.model);
+            if let Some(mut model) = model.and_then(node::<Node>) {
+                model.call("on_awake_shown", &[(pair[1] & SHOW != 0).to_variant()]);
+            }
+        }
+    }
+
+    /// A magazine of the script's own that the support hand carries in the middle of a reload, at `scale`.
+    #[func]
+    fn set_spare(&mut self, slot: i64, magazine: Gd<Node3D>, scale: f64) {
+        crate::calls::hit("GSSimWorldAwake.set_spare");
+        if let Some(s) = self.slot(slot) {
+            s.moving.spare = Some((magazine.instance_id(), scale as f32));
         }
     }
 
@@ -735,6 +837,7 @@ impl GSSimWorldAwake {
             match s.begin(delta, support_keys, names) {
                 Begin::Quiet => {}
                 Begin::Wake => out.extend([i as f64, WAKE, 0.0]),
+                Begin::Probe(_) if !s.in_view() => {}
                 Begin::Probe(since) => {
                     let (holder, weapon, pull) = (s.holder, s.weapon, s.gun.carry_wall);
                     let found = s

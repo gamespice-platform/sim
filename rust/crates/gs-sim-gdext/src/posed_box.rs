@@ -116,18 +116,27 @@ impl GSSimPosedBox {
         view: PackedVector2Array,
     ) -> f64 {
         crate::calls::hit("GSSimPosedBox.cut_depth");
-        let to_eye = xf(to_eye);
-        let mut worst = 0.0;
-        for mesh in meshes.iter_shared().filter(drawn) {
-            let corners = seen_corners(&to_eye, &mesh);
-            let cut = clear - near::nearest(&corners);
-            // A mesh no deeper than the worst cannot change the answer, so its section is never worked out.
-            if cut > worst && (view.is_empty() || section_meets(&corners, clear, &view)) {
-                worst = cut;
-            }
-        }
-        worst
+        deepest_cut(meshes.iter_shared(), &xf(to_eye), clear, &view)
     }
+}
+
+/// [`GSSimPosedBox::cut_depth`]'s sum over any run of meshes.
+pub(crate) fn deepest_cut(
+    meshes: impl Iterator<Item = Gd<MeshInstance3D>>,
+    to_eye: &gs_sim_math::Xform,
+    clear: f64,
+    view: &PackedVector2Array,
+) -> f64 {
+    let mut worst = 0.0;
+    for mesh in meshes.filter(drawn) {
+        let corners = seen_corners(to_eye, &mesh);
+        let cut = clear - near::nearest(&corners);
+        // A mesh no deeper than the worst cannot change the answer, so its section is never worked out.
+        if cut > worst && (view.is_empty() || section_meets(&corners, clear, view)) {
+            worst = cut;
+        }
+    }
+    worst
 }
 
 fn drawn(mesh: &Gd<MeshInstance3D>) -> bool {

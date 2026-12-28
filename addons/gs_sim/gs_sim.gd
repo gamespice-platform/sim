@@ -38,6 +38,7 @@ const MODULES := {
 	&"tag_declutter": &"GSSimTagDeclutter",
 	&"fx_blood": &"GSSimFxBloodPool",
 	&"zee_pose": &"GSSimZeePose",
+	&"zee_wall": &"GSSimZeeWallView",
 	&"fx_sweep": &"GSSimFxSweep",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
