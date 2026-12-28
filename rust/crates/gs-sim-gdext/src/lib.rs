@@ -1069,6 +1069,8 @@ mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
 #[cfg(feature = "survivors")]
+mod zz_ticks;
+#[cfg(feature = "survivors")]
 mod zz_turn;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod zz_stuck;
