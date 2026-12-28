@@ -822,6 +822,7 @@ mod view_reload;
 mod view_targets;
 #[cfg(feature = "audio")]
 mod voice;
+mod voice_port;
 #[cfg(feature = "volumes")]
 mod volumes;
 #[cfg(feature = "weapon")]
