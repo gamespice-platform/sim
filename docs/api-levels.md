@@ -224,3 +224,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 220 | `GSSimWeaponPose.reticle_offset`: how far off the command's aim a scoped or optic reticle points, so the shot goes where the reticle is. Additive. |
 | 221 | `GSSimInputBatch.takes_reticle`: `push_command` and `encode_command` take a row with a reticle offset, and a firing command carries it (a flag bit, then two -3 to 3 degree fields when not zero). The old row is written as before. Additive. |
 | 222 | `GSSimReticle`, a child of a scope overlay: each drawn frame it writes the view model's `reticle_ray` and turns the lens camera down it. Additive. |
+| 223 | Arsenal rule `reload_dry_magazine` (an empty one-shot or tube weapon reloads on a dry pull); `GSSimRosterBots` holds a charge weapon to full charge then lets go, and a bot keeps launchers off point blank. |

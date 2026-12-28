@@ -344,6 +344,7 @@ pub(crate) fn arsenal_rules(from: &VarDictionary) -> Option<ArsenalRules> {
         slot_capacity: r.int("slot_capacity").max(0) as usize,
         fire_buffer_seconds: r.num("fire_buffer_seconds"),
         auto_switch_on_empty: r.flag("auto_switch_on_empty"),
+        reload_dry_magazine: r.flag_or("reload_dry_magazine", false),
         carry: from
             .get("capacity")
             .is_some()

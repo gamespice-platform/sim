@@ -198,7 +198,7 @@ impl Arsenal {
             Mode::Charge => {
                 if down && !was_down {
                     if !self.can_pay(defs, number) {
-                        out.events.push(Event::DryUsed(self.current));
+                        self.dry(defs, def, ctx, out);
                         return;
                     }
                     self.charge_started = tick;
@@ -268,6 +268,25 @@ impl Arsenal {
         }
     }
 
+    /// A pull with nothing to spend: said, then a reload, or a switch off the empty weapon.
+    fn dry(&mut self, defs: &[Def], def: &Def, ctx: &Context, out: &mut Turn) {
+        let tick = ctx.posture.tick;
+        out.events.push(Event::DryUsed(self.current));
+        if (def.auto_reload || self.rules.reload_dry_magazine) && def.uses_magazine() {
+            if !(ctx.posture.sprinting && ctx.sprint_blocks_aim) {
+                self.begin_reload(defs, tick, &mut out.events);
+            }
+        } else if self.rules.auto_switch_on_empty {
+            let other = self
+                .order()
+                .into_iter()
+                .find(|n| *n != self.current && self.can_pay(defs, *n));
+            if let Some(other) = other {
+                self.select(defs, other, tick);
+            }
+        }
+    }
+
     fn arm_buffer(&mut self, def: &Def, tick: i64) -> bool {
         let seconds = if def.fire_buffer_seconds > -2.0 {
             def.fire_buffer_seconds
@@ -301,20 +320,7 @@ impl Arsenal {
             return Tried::Waiting;
         }
         if !self.can_pay(defs, number) {
-            out.events.push(Event::DryUsed(self.current));
-            if def.auto_reload && def.uses_magazine() {
-                if !(ctx.posture.sprinting && ctx.sprint_blocks_aim) {
-                    self.begin_reload(defs, tick, &mut out.events);
-                }
-            } else if self.rules.auto_switch_on_empty {
-                let other = self
-                    .order()
-                    .into_iter()
-                    .find(|n| *n != self.current && self.can_pay(defs, *n));
-                if let Some(other) = other {
-                    self.select(defs, other, tick);
-                }
-            }
+            self.dry(defs, def, ctx, out);
             return Tried::Refused;
         }
         if self.reloading {
