@@ -215,7 +215,7 @@ fn swing_cover(view: &mut Gd<Node3D>, row: &VarDictionary, share: f64, k: &StepN
 
 /// `node`, at rest `rest` in the gun, turned as the row says: about `axis` [x, y] along the bore, or for barrels that break
 /// open about `hinge` [y, z] across the gun, muzzle up.
-fn turn(node: &mut Gd<Node3D>, rest: Transform3D, row: &VarDictionary, by: f64) {
+pub(super) fn turn(node: &mut Gd<Node3D>, rest: Transform3D, row: &VarDictionary, by: f64) {
     let hinge = row.get("hinge");
     let at = if hinge.is_some() {
         let [y, z] = numbers::<2>(hinge);

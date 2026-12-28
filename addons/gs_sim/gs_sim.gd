@@ -60,6 +60,7 @@ const MODULES := {
 	&"view_push": &"GSSimViewPush",
 	&"view_magazine": &"GSSimViewMagazine",
 	&"view_reload_step": &"GSSimViewReloadStep",
+	&"world_round": &"GSSimWorldRound",
 	&"fx_sweep": &"GSSimFxSweep",
 	&"fx_shake": &"GSSimFxShake",
 	&"fx_light_budget": &"GSSimFxLightBudget",
