@@ -959,7 +959,7 @@ mod shape_tests {
             let none = [0.0, 0.0, 0.0, 1.0];
             Secondary::lean_of(pose, HEAD, none, none)
         };
-        let mut frame = |s: &mut Secondary, deg: f64| {
+        let frame = |s: &mut Secondary, deg: f64| {
             s.step(1.0 / 60.0, &motion(Vec3::default(), true));
             let mut pose = Rig8::new();
             pose.rot[HEAD as usize] = tipped(deg);
