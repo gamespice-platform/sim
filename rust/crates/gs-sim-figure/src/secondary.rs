@@ -583,9 +583,20 @@ impl Secondary {
         ];
         let scale = (w * PI / 180.0) as f32;
         let mut drew = false;
+        // What the spine takes back, so the pelvis sways under shoulders that stay where they were.
+        let mut upright = 0.0;
         if pelvis {
             let side = sway * c.hip_sway_m * w;
+            let waist = |pose: &P| match bones[0] {
+                b if b >= 0 => f64::from(Self::carried(pose, b, into).x),
+                _ => 0.0,
+            };
+            // Put back to the clip's own first, so the difference is this frame's sway and roll.
+            self.rest_pelvis(pose);
+            let before = waist(pose);
             self.turn_pelvis(pose, turn(0.0, hips_yaw, -hips_roll), scale, side, into);
+            let moved = waist(pose) - before;
+            upright = Self::roll_back(pose, bones[0], bones[1], moved, into);
             drew = true;
         } else {
             self.rest_pelvis(pose);
@@ -595,6 +606,11 @@ impl Secondary {
                 continue;
             }
             let mut e = scaled(by, scale);
+            match k {
+                0 => e.z += upright,
+                1 => e.z -= upright,
+                _ => {}
+            }
             if k == 3 {
                 e.x = (f64::from(e.x) + self.pitch * t.head_aim_share * w) as f32;
             }
@@ -630,6 +646,31 @@ impl Secondary {
             drew |= Self::turn_bone(pose, bones[3], e, into, out);
         }
         drew
+    }
+
+    /// The figure-space position of `bone`'s origin as the pose stands.
+    fn carried<P: Pose>(pose: &P, bone: i32, into: Quat) -> Vec3 {
+        let mut at = pose.pose(bone).origin;
+        let mut b = pose.parent(bone);
+        while b >= 0 {
+            at = pose.pose(b).origin + quat_xform(pose.rot(b), at);
+            b = pose.parent(b);
+        }
+        quat_xform(into, at)
+    }
+
+    /// The roll (radians) that, put on the waist and taken off again at the chest, moves everything above
+    /// the chest back by `shift` without tipping it: an S-bend of the spine.
+    fn roll_back<P: Pose>(pose: &P, waist: i32, chest: i32, shift: f64, into: Quat) -> f32 {
+        if waist < 0 || chest < 0 || shift == 0.0 {
+            return 0.0;
+        }
+        let lever =
+            f64::from(Self::carried(pose, chest, into).y - Self::carried(pose, waist, into).y);
+        if lever < 0.05 {
+            return 0.0;
+        }
+        clampf(shift / lever, -0.3, 0.3).asin() as f32
     }
 
     /// Turns `bone` by the figure-space euler `e` (radians); false when too small to draw.
@@ -979,6 +1020,36 @@ mod shape_tests {
             drawn = frame(&mut s, 7.0);
         }
         assert!((drawn - 7.0).abs() < 0.1, "a held pitch is kept: {drawn}");
+    }
+
+    #[test]
+    fn the_pelvis_sways_under_shoulders_that_stay_put() {
+        let mut shape = [0.0; SHAPE_PARAMS];
+        shape[3] = 0.05;
+        let mut s = figure(shape, true);
+        let mut pose = Rig8::new();
+        for b in [3, 4, 5] {
+            pose.pos[b] = Vec3::new(0.0, 0.25, 0.0);
+        }
+        for _ in 0..60 {
+            s.step(1.0 / 60.0, &motion(Vec3::new(1.0, 0.0, 0.0), true));
+        }
+        let mut before = pose.clone();
+        draw(&mut s, &mut pose, 1.0);
+        let neck = |p: &Rig8| {
+            let mut at = Vec3::default();
+            let mut b = 4;
+            while b >= 0 {
+                at = p.pose(b).origin + quat_xform(p.rot(b), at);
+                b = p.parent(b);
+            }
+            at
+        };
+        let moved = pose.pos[HIPS as usize].x.abs();
+        assert!(moved > 0.005, "no sway: {moved}");
+        before.pos[HIPS as usize].y = pose.pos[HIPS as usize].y;
+        let drift = (neck(&pose) - neck(&before)).x.abs();
+        assert!(drift < moved * 0.1, "neck drifted {drift} of {moved}");
     }
 
     #[test]
