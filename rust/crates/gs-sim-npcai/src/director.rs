@@ -75,18 +75,65 @@ impl<'a> Route<'a> {
     }
 }
 
-/// The score of every point the rules allow, best first and in list order among equals, so the first
-/// one out of sight is the point the script's scan would have kept.
+/// Score, in metres of preference, that one unit of a site's weight above 1 is worth.
+const SITE_WEIGHT_METRES: f64 = 10.0;
+
+/// Whether the players may see where an enemy appears.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sight {
+    #[default]
+    Any,
+    Hidden,
+    Visible,
+}
+
+/// What a level says about one spawn point.
+#[derive(Clone, Copy, Debug)]
+pub struct Site {
+    pub allowed: bool,
+    /// Above 0 these replace the band in [`Want`].
+    pub min_distance: f64,
+    pub max_distance: f64,
+    pub sight: Sight,
+    pub weight: f64,
+}
+
+impl Default for Site {
+    fn default() -> Self {
+        Self {
+            allowed: true,
+            min_distance: 0.0,
+            max_distance: 0.0,
+            sight: Sight::Any,
+            weight: 1.0,
+        }
+    }
+}
+
+/// The legal points, best first, the first among equals ahead. `sites` is parallel to `points`, or empty.
+/// Sight is not asked here: it costs rays, so the caller asks it down this list until one passes.
 #[must_use]
-pub fn rank(route: &Route, points: &[Vec3], players: &[Vec3], want: &Want) -> Vec<usize> {
-    let middle = (want.min_distance + want.max_distance) * 0.5;
+pub fn rank(
+    route: &Route,
+    points: &[Vec3],
+    players: &[Vec3],
+    want: &Want,
+    sites: &[Site],
+) -> Vec<usize> {
     let mut scored: Vec<(f64, usize)> = Vec::new();
     for (i, &point) in points.iter().enumerate() {
+        let site = sites.get(i).copied().unwrap_or_default();
+        if !site.allowed {
+            continue;
+        }
+        let band = |own: f64, rule: f64| if own > 0.0 { own } else { rule };
+        let least = band(site.min_distance, want.min_distance);
+        let most = band(site.max_distance, want.max_distance);
         let near = players.iter().fold(f64::INFINITY, |near, &p| {
             minf(near, distance_squared(point, p))
         });
         let near = near.sqrt();
-        if near < want.min_distance || near > want.max_distance {
+        if near < least || near > most {
             continue;
         }
         let score = if route.exists() {
@@ -96,8 +143,9 @@ pub fn rank(route: &Route, points: &[Vec3], players: &[Vec3], want: &Want) -> Ve
             }
             -(flow - want.ahead_of).abs()
         } else {
-            -(near - middle).abs()
+            -(near - (least + most) * 0.5).abs()
         };
+        let score = score + (site.weight - 1.0) * SITE_WEIGHT_METRES;
         if score > f64::NEG_INFINITY {
             scored.push((score, i));
         }
@@ -165,20 +213,20 @@ mod tests {
             at(180.0, 0.0),
         ];
         assert_eq!(
-            rank(&route, &points, &players, &want(50.0, false)),
+            rank(&route, &points, &players, &want(50.0, false), &[]),
             [3, 2, 4]
         );
         assert_eq!(
-            rank(&route, &points, &players, &want(50.0, true)),
+            rank(&route, &points, &players, &want(50.0, true), &[]),
             [3, 2, 4, 0]
         );
         // Without a route the middle of the band wins; without players nothing is near enough.
         let none = Route::new(&[]);
         assert_eq!(
-            rank(&none, &points, &players, &want(0.0, false)),
+            rank(&none, &points, &players, &want(0.0, false), &[]),
             [2, 3, 0, 4]
         );
-        assert!(rank(&none, &points, &[], &want(0.0, false)).is_empty());
+        assert!(rank(&none, &points, &[], &want(0.0, false), &[]).is_empty());
     }
 
     #[test]
@@ -186,5 +234,26 @@ mod tests {
         let points = [at(0.0, 0.0), at(6.0, 0.0), at(9.0, 0.0), at(17.0, 0.0)];
         let kept: Vec<f32> = thin(&points, 64.0).iter().map(|p| p.x).collect();
         assert_eq!(kept, [0.0, 9.0, 17.0]);
+    }
+
+    #[test]
+    fn a_site_can_forbid_and_outweigh() {
+        let none = Route::new(&[]);
+        let points = [Vec3::new(10.0, 0.0, 0.0), Vec3::new(11.0, 0.0, 0.0)];
+        let players = [Vec3::new(0.0, 0.0, 0.0)];
+        let plain = Site::default();
+        let heavy = Site {
+            weight: 3.0,
+            ..plain
+        };
+        let shut = Site {
+            allowed: false,
+            ..plain
+        };
+        let want = want(0.0, false);
+        let ranked = |sites: &[Site]| rank(&none, &points, &players, &want, sites);
+        assert_eq!(ranked(&[plain, heavy])[0], 1);
+        assert_eq!(ranked(&[heavy, plain])[0], 0);
+        assert_eq!(ranked(&[plain, shut]), vec![0]);
     }
 }

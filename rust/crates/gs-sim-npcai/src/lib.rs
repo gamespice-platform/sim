@@ -27,6 +27,7 @@ pub mod director;
 pub mod memory;
 pub mod ring;
 pub mod sched;
+pub mod skill;
 pub mod steer;
 pub mod stress;
 pub mod tree;

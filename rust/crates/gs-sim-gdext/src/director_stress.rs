@@ -3,6 +3,7 @@
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
+use gs_sim_npcai::skill::{Deed, Rules};
 use gs_sim_npcai::stress::{Rates, STRIDE as ROW, Table};
 
 #[derive(GodotClass)]
@@ -14,11 +15,69 @@ pub struct GSSimDirectorStress {
 #[godot_api]
 impl GSSimDirectorStress {
     #[constant]
-    const API: i64 = 2;
+    const API: i64 = 3;
     /// Numbers per player in [method take] and [method rows]: position (3), health, value, travelled, last loss,
     /// last health, last position (3), seeded.
     #[constant]
     const STRIDE: i64 = ROW as i64;
+
+    /// A row for a player just reported; returns its slot, always the last.
+    #[func]
+    fn join(&mut self) -> i64 {
+        crate::calls::hit("GSSimDirectorStress.join");
+        self.table.join() as i64
+    }
+
+    /// Forgets a player; every later slot moves down by one.
+    #[func]
+    fn leave(&mut self, slot: i64) -> bool {
+        crate::calls::hit("GSSimDirectorStress.leave");
+        self.table.leave(slot_of(slot))
+    }
+
+    /// `report` for one player.
+    #[func]
+    fn report_one(&mut self, slot: i64, at: Vector3, health: f64) -> bool {
+        crate::calls::hit("GSSimDirectorStress.report_one");
+        self.table.report(slot_of(slot), [at.x, at.y, at.z], health)
+    }
+
+    /// One tick of everybody's skill, after `advance`.
+    #[func]
+    fn advance_skill(&mut self, delta: f64, rules: PackedFloat64Array) {
+        crate::calls::hit("GSSimDirectorStress.advance_skill");
+        if let Some(rules) = rules_of(&rules) {
+            self.table.advance_skill(&rules, delta);
+        }
+    }
+
+    /// Counts a death (0), a revive (1) or a kill (2) to a player's skill.
+    #[func]
+    fn note(&mut self, slot: i64, deed: i64) -> bool {
+        crate::calls::hit("GSSimDirectorStress.note");
+        let deed = match deed {
+            0 => Deed::Death,
+            1 => Deed::Revive,
+            _ => Deed::Kill,
+        };
+        self.table.note(slot_of(slot), deed)
+    }
+
+    /// One player's skill multiplier; 1 for nobody.
+    #[func]
+    fn multiplier(&self, slot: i64, rules: PackedFloat64Array) -> f64 {
+        crate::calls::hit("GSSimDirectorStress.multiplier");
+        rules_of(&rules).map_or(1.0, |rules| self.table.multiplier(slot_of(slot), &rules))
+    }
+
+    /// The population the party is worth, `peak` a player by skill, `t` of the way to `relax`.
+    #[func]
+    fn skilled_total(&self, rules: PackedFloat64Array, peak: f64, relax: f64, t: f64) -> f64 {
+        crate::calls::hit("GSSimDirectorStress.skilled_total");
+        rules_of(&rules).map_or(0.0, |rules| {
+            self.table.skilled_total(&rules, peak, relax, t)
+        })
+    }
 
     /// One pass over the game's player table for a tick's report: `[names, positions, lost, ids]` for every player with
     /// a `controller.state`. A name is [param prefix] and the id; [param skip] is an id left out. `names` is
@@ -168,6 +227,43 @@ impl GSSimDirectorStress {
 }
 
 /// The object in `value`, unless it is null or freed.
+fn slot_of(slot: i64) -> usize {
+    usize::try_from(slot).unwrap_or(usize::MAX)
+}
+
+/// The director's `skill_*` rules in the script's order (`GSNpcDirectorRules.skill_column`).
+fn rules_of(column: &PackedFloat64Array) -> Option<Rules> {
+    let &[
+        sample_seconds,
+        death_weight,
+        revive_weight,
+        kill_weight,
+        reference_load,
+        min,
+        max,
+        smoothing,
+        warmup_seconds,
+    ] = column.as_slice()
+    else {
+        godot_error!(
+            "GSSimDirectorStress: the skill rules hold {} numbers, not 9",
+            column.len()
+        );
+        return None;
+    };
+    Some(Rules {
+        sample_seconds,
+        death_weight,
+        revive_weight,
+        kill_weight,
+        reference_load,
+        min,
+        max,
+        smoothing,
+        warmup_seconds,
+    })
+}
+
 fn object(value: &Variant) -> Option<Gd<Object>> {
     value.try_to::<Option<Gd<Object>>>().ok().flatten()
 }

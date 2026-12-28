@@ -1,5 +1,7 @@
 //! `GSNpcDirectorStress` (GameSpice NPC AI Director) for every player at once: how hard each is having it.
 
+use crate::skill::{Deed, Rules, Skill};
+
 /// Numbers per player in [`Table::rows`] and [`Table::take`]: position (3), health as reported, value, travelled,
 /// last loss, last health, last position (3), seeded.
 pub const STRIDE: usize = 12;
@@ -83,14 +85,63 @@ impl Row {
 #[derive(Debug, Default)]
 pub struct Table {
     players: Vec<Row>,
+    skills: Vec<Skill>,
 }
 
 impl Table {
+    /// A row for a player just reported, unhurt; its slot is the last one.
+    pub fn join(&mut self) -> usize {
+        self.players.push(Row {
+            health: 1.0,
+            last_health: 1.0,
+            ..Row::default()
+        });
+        self.skills.push(Skill::default());
+        self.players.len() - 1
+    }
+
+    /// Forgets a player; every later slot moves down by one.
+    pub fn leave(&mut self, slot: usize) -> bool {
+        let known = slot < self.players.len();
+        if known {
+            self.players.remove(slot);
+            self.skills.remove(slot);
+        }
+        known
+    }
+
+    /// One tick of every player's skill, from the health the last [`Table::advance`] saw them lose.
+    pub fn advance_skill(&mut self, rules: &Rules, delta: f64) {
+        for (skill, row) in self.skills.iter_mut().zip(&self.players) {
+            skill.advance(rules, row.last_loss, delta);
+        }
+    }
+
+    pub fn note(&mut self, slot: usize, deed: Deed) -> bool {
+        self.skills.get_mut(slot).map(|s| s.note(deed)).is_some()
+    }
+
+    /// One player's skill multiplier; 1 for nobody.
+    #[must_use]
+    pub fn multiplier(&self, slot: usize, rules: &Rules) -> f64 {
+        self.skills.get(slot).map_or(1.0, |s| s.multiplier(rules))
+    }
+
+    /// The population the party is worth: `peak` a player by skill, `t` of the way to `relax`.
+    #[must_use]
+    pub fn skilled_total(&self, rules: &Rules, peak: f64, relax: f64, t: f64) -> f64 {
+        self.skills.iter().fold(0.0, |total, s| {
+            let peak = peak * s.multiplier(rules);
+            total + peak + (relax - peak) * t
+        })
+    }
+
     /// Replaces every player; false (and no change) when `rows` is not whole rows.
     pub fn take(&mut self, rows: &[f64]) -> bool {
         let whole = rows.len().is_multiple_of(STRIDE);
         if whole {
             self.players = rows.as_chunks().0.iter().map(Row::read).collect();
+            self.skills.resize(self.players.len(), Skill::default());
         }
         whole
     }
