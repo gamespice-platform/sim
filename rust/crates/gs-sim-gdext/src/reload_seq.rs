@@ -43,6 +43,12 @@ pub struct GSSimReloadSequence {
     sequence: Sequence,
 }
 
+impl GSSimReloadSequence {
+    pub(crate) fn sequence(&self) -> &Sequence {
+        &self.sequence
+    }
+}
+
 #[godot_api]
 impl GSSimReloadSequence {
     /// The composed reload, in the row layouts of `gs_sim_hold::reload_seq::Rows`; false when a table is not whole.

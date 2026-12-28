@@ -39,7 +39,7 @@ names! {
     _held_native, _held_sprite, _held_told_id, _near_hide_due, _row_armed, _row_drop,
     _stride_frame, _tail_told, _tail_wanted, aim, beyond_figure, body_mesh, body_motion,
     body_roll, body_yaw, camera, controller, equipped, figure, fire_seq, health, held, interpolate_body, is_alive,
-    mesh, mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_switching, mirror_weapon,
+    mesh, mirror_charge, mirror_fire_seq, mirror_fitted, mirror_reloading, mirror_aiming, mirror_switching, mirror_weapon,
     mirrored, pitch, sprinting, state, visible, wall_normal, weapons, windup,
 }
 
@@ -91,7 +91,9 @@ fn block(state: &Gd<Object>, k: &Names) -> Option<PackedFloat64Array> {
 
 /// The bits the held gun is told for a remote body with it in hand.
 fn held_bits(body: &Gd<Object>, k: &Names) -> i64 {
-    (i64::from(yes(body, &k.mirror_reloading)) << 1) | 8
+    (i64::from(yes(body, &k.mirror_reloading)) << 1)
+        | (i64::from(yes(body, &k.mirror_aiming)) << 2)
+        | 8
 }
 
 /// The shot count the still test compares: the mirrored one, else the gun's.

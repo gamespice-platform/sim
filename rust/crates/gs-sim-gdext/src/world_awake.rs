@@ -56,7 +56,7 @@ struct Slot {
     told_rest: bool,
     /// The person has no `sprint_shown_changed`: read their sprint every frame.
     polled: bool,
-    /// The reload sequence places the support hand.
+    /// The reload sequence places the support hand ([method GSSimWorldAwake.set_reload_hand]).
     reload_hand: bool,
     /// Seconds a hidden gun has been owed since its first hidden frame.
     hidden: Option<f64>,
@@ -718,7 +718,7 @@ impl GSSimWorldAwake {
         }
     }
 
-    /// Whether a reload sequence places the support hand: this class then leaves the grip alone.
+    /// Whether a composed reload ([GSSimWorldReload]) places the support hand: this class then leaves the grip alone.
     #[func]
     fn set_reload_hand(&mut self, slot: i64, on: bool) {
         crate::calls::hit("GSSimWorldAwake.set_reload_hand");

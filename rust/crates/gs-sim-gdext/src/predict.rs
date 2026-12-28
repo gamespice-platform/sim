@@ -94,7 +94,7 @@ impl Bound {
 
     fn apply_input(&self, names: &Names, input: &Variant, tick: i64) {
         for part in self.live() {
-            if !Direct::default().apply_input(&part.object, input) {
+            if !Direct::default().apply_input(&part.object, input, tick) {
                 part.object
                     .clone()
                     .call(&names.apply_input, &[input.clone(), tick.to_variant()]);
@@ -471,7 +471,7 @@ impl GSSimPredictor {
         };
         for part in entity.live() {
             let mut object = part.object.clone();
-            if !input.is_nil() && !Direct::default().apply_input(&object, &input) {
+            if !input.is_nil() && !Direct::default().apply_input(&object, &input, tick) {
                 object.call(&self.names.apply_input, &[input.clone(), tick.to_variant()]);
             }
             if !Direct::default().simulate(&object, tick, delta) {
