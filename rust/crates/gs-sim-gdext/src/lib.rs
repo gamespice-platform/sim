@@ -6,6 +6,9 @@ use godot::prelude::*;
 mod air_pose;
 #[cfg(feature = "audio")]
 mod ambience;
+#[cfg(feature = "figure")]
+mod animation;
+mod anticheat;
 #[cfg_attr(not(feature = "arms"), allow(dead_code))]
 mod any_dict;
 #[cfg(feature = "arms")]
