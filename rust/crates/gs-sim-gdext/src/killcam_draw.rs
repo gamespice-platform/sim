@@ -37,7 +37,7 @@ names! {
     _nodes, always_posed, touched, _again,
     // The player.
     body_mesh, figure, held, replaying_gun, mirrored, mirror_weapon, mirror_fitted, _held_fitted, arsenal,
-    _fore_gun, _fore_found, _fore_own, _fore_node, _fore_figure, _id, killcam_seen_seq,
+    _fore_gun, _fore_found, _fore_own, _fore_node, _fore_figure, _id, killcam_seen_seq, killcam_seen_alive,
     // The figure.
     hide_head, _worn, _skeleton, _model, _skel_to_model, _floor_ankles, _motion, legs, _n, wall_run, move_pose, weight,
     state, seated, driving, downed, floor_lift,
@@ -440,6 +440,11 @@ fn quiet(n: &Names, p: &Gd<Object>, row: &VarArray, frame: &Frame) -> Option<()>
         let seen = p.has_meta(&n.killcam_seen_seq)
             && p.get_meta(&n.killcam_seen_seq).try_to::<i64>().ok() == Some(seq);
         seen.then_some(())?;
+    }
+    // A body that died or rose since the script last saw it: the death ragdoll is the script's.
+    if p.has_meta(&n.killcam_seen_alive) {
+        let was = p.get_meta(&n.killcam_seen_alive).try_to::<bool>().ok()?;
+        (was == row.get(ALIVE)?.booleanize()).then_some(())?;
     }
     Some(())
 }
