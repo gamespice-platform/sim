@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use godot::classes::{Node, Node3D, Time};
 use godot::prelude::*;
 
-/// `ZzPlayer.PRESENT_HOOKS`, one bit each.
+/// `ZzPlayer.SCRIPT_HOOKS`, one bit each.
 const OWN_BODY: i64 = 1;
 const OWN_TAG: i64 = 1 << 1;
 const OWN_HELD: i64 = 1 << 2;
@@ -196,7 +196,7 @@ impl GSSimZzPresent {
         if let Some(found) = self.hooks.borrow().get(&key) {
             return *found;
         }
-        let found = player.call("_present_hooks", &[]).try_to().unwrap_or(0);
+        let found = player.call("_script_hooks", &[]).try_to().unwrap_or(0);
         self.hooks.borrow_mut().insert(key, found);
         found
     }

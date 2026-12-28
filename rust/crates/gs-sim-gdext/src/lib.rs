@@ -1050,6 +1050,7 @@ mod zz_walkers;
 #[cfg(feature = "zombie")]
 mod zz_world_wire;
 mod zz_after;
+mod zz_holds;
 mod zz_present;
 
 struct GSSimExtension;
