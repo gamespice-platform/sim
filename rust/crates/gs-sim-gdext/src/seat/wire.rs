@@ -162,7 +162,7 @@ impl GSSimSeatWire {
 
     /// One player's state onto its behaviour: a client's prediction, or a seat that has only just been filled.
     #[func]
-    fn pull(&self, mut net: Obj, timer_scale: f64) {
+    pub(crate) fn pull(&self, mut net: Obj, timer_scale: f64) {
         crate::calls::hit("GSSimSeatWire.pull");
         self.say(&mut net, timer_scale);
     }
@@ -170,7 +170,7 @@ impl GSSimSeatWire {
     /// A snapshot landed on `net`. A predicted entity's node is not moved: the predictor reads it as what the
     /// client is showing. `carried` moves it all the same (a player riding something the snapshot places).
     #[func]
-    fn applied(&self, mut net: Obj, tick: i64, timer_scale: f64, carried: bool) {
+    pub(crate) fn applied(&self, mut net: Obj, tick: i64, timer_scale: f64, carried: bool) {
         crate::calls::hit("GSSimSeatWire.applied");
         let Some(mut player) = self.player_of(&net) else {
             return;
@@ -212,7 +212,7 @@ impl GSSimSeatWire {
 
     /// The interpolator wrote `net` between two snapshots.
     #[func]
-    fn interpolated(&self, net: Obj, timer_scale: f64) {
+    pub(crate) fn interpolated(&self, net: Obj, timer_scale: f64) {
         crate::calls::hit("GSSimSeatWire.interpolated");
         let Some(mut player) = self.player_of(&net) else {
             return;

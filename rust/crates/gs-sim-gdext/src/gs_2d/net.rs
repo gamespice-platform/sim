@@ -20,7 +20,7 @@ thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
-pub(super) fn pull(state: &Gd<Object>, mut target: Gd<Object>) {
+pub(crate) fn pull(state: &Gd<Object>, mut target: Gd<Object>) {
     KEYS.with(|keys| {
         let mass = read::<f64>(state, &keys.mass).round() as i64;
         target.set(&keys.net_position, &state.get(&keys.position));
@@ -31,7 +31,7 @@ pub(super) fn pull(state: &Gd<Object>, mut target: Gd<Object>) {
     });
 }
 
-pub(super) fn push(source: &Gd<Object>, mut state: Gd<Object>, rules: Option<&Gd<Object>>) {
+pub(crate) fn push(source: &Gd<Object>, mut state: Gd<Object>, rules: Option<&Gd<Object>>) {
     KEYS.with(|keys| {
         let number = |name| {
             source

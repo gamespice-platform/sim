@@ -4,6 +4,9 @@
 use godot::classes::Time;
 use godot::prelude::*;
 
+use super::seat_behaviour::Seats;
+use crate::stock::Stock;
+
 type Obj = Gd<Object>;
 
 fn held(owner: &Obj, name: &str) -> Option<Obj> {
@@ -34,25 +37,37 @@ fn ticked(behaviour: &Obj, method: &str, tick: i64) {
     }
 }
 
-fn pull(behaviour: &mut Obj) {
-    if behaviour.is_instance_valid() {
-        behaviour.call("pull", &[]);
-    }
-}
+static PLAYLOT: Stock = Stock::new("playlot_player_net.gd", &["pull"]);
+static AIRDRIFT: Stock = Stock::new("airdrift_player_net.gd", &["pull"]);
+static HUNGARIO: Stock = Stock::new("hungry_piece_net.gd", &["pull"]);
+/// The bridge and the combat layer hear an input through these; a class that overrides one is called.
+static AIRDRIFT_COMBAT: Stock = Stock::new("airdrift_combat.gd", &["set_fire_command"]);
+static HUNGARIO_BRIDGE: Stock = Stock::new("hungry_net_bridge.gd", &["note_command"]);
+
+/// `GSWeaponCommand.BUTTON_ATTACK`.
+const BUTTON_ATTACK: i64 = 1;
 
 /// `PlaylotPlayerNet`'s tick.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylotPlayerWork {
+    seats: Seats,
     base: Base<RefCounted>,
 }
 
 #[godot_api]
 impl GSSimPlaylotPlayerWork {
+    /// `wire` copies a ticked player onto its behaviour.
+    #[func]
+    fn seats(&mut self, wire: Obj) {
+        crate::calls::hit("GSSimPlaylotPlayerWork.seats");
+        self.seats.set(wire);
+    }
+
     /// On the authority the whole game's tick. A predicting client steps its one player, against the players as it
     /// sees them while the hull view is live; a rider takes the command and is not walked.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
+    fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
         crate::calls::hit("GSSimPlaylotPlayerWork.simulate");
         let Some(player) = held(&behaviour, "player") else {
             return;
@@ -81,7 +96,7 @@ impl GSSimPlaylotPlayerWork {
                 }
             }
         }
-        pull(&mut behaviour);
+        self.seats.pull(&PLAYLOT, behaviour, &timer_scale);
     }
 }
 
@@ -89,23 +104,53 @@ impl GSSimPlaylotPlayerWork {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimAirdriftPlayerWork {
+    seats: Seats,
+    /// `gs_weapon_command.gd`, for the trigger an input carries.
+    command: Option<Obj>,
     base: Base<RefCounted>,
 }
 
 #[godot_api]
 impl GSSimAirdriftPlayerWork {
+    /// `wire` copies a ticked player onto its behaviour; `command` is the script of a weapon command.
+    #[func]
+    fn seats(&mut self, wire: Obj, command: Obj) {
+        crate::calls::hit("GSSimAirdriftPlayerWork.seats");
+        self.seats.set(wire);
+        self.command = Some(command);
+    }
+
     /// The trigger reaches the combat layer with the input, which a replay runs as a fresh tick does.
     #[func]
     fn after_input(&self, behaviour: Obj, input: Obj) {
         crate::calls::hit("GSSimAirdriftPlayerWork.after_input");
-        if let Some(mut bridge) = held(&behaviour, "bridge") {
-            bridge.call("note_attack", &[behaviour.get("player"), input.get("attack")]);
+        let (Some(mut player), Some(script)) = (held(&behaviour, "player"), &self.command) else {
+            return;
+        };
+        let combat = held(&behaviour, "bridge")
+            .and_then(|bridge| held(&bridge, "game"))
+            .and_then(|game| held(&game, "combat"));
+        let Some(mut combat) = combat else {
+            return;
+        };
+        let Ok(mut command) = script.clone().call("new", &[]).try_to::<Obj>() else {
+            return;
+        };
+        if flag(&input, "attack") {
+            command.set("buttons", &BUTTON_ATTACK.to_variant());
+        }
+        if AIRDRIFT_COMBAT.own(&combat) == 0 {
+            // What `set_fire_command` does: the hands read it on the player's next tick.
+            player.set_meta("airdrift_fire", &command.to_variant());
+        } else {
+            let args = [player.get("player_id"), command.to_variant()];
+            combat.call("set_fire_command", &args);
         }
     }
 
     /// On the authority the whole game's tick. A predicting client steps its one player.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
+    fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
         crate::calls::hit("GSSimAirdriftPlayerWork.simulate");
         let Some(mut player) = held(&behaviour, "player") else {
             return;
@@ -137,7 +182,7 @@ impl GSSimAirdriftPlayerWork {
             player.call("replay_teleport", &[tick.to_variant()]);
             ticked(&behaviour, "timers_after_predicted_move", tick);
         }
-        pull(&mut behaviour);
+        self.seats.pull(&AIRDRIFT, behaviour, &timer_scale);
     }
 }
 
@@ -145,11 +190,19 @@ impl GSSimAirdriftPlayerWork {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimHungryPieceWork {
+    seats: Seats,
     base: Base<RefCounted>,
 }
 
 #[godot_api]
 impl GSSimHungryPieceWork {
+    /// `wire` copies a ticked player onto its behaviour.
+    #[func]
+    fn seats(&mut self, wire: Obj) {
+        crate::calls::hit("GSSimHungryPieceWork.seats");
+        self.seats.set(wire);
+    }
+
     /// A command for the piece's owner. A replay hands each tick its own recorded command; `predict_piece` reads the
     /// monster's last one.
     #[func]
@@ -163,7 +216,14 @@ impl GSSimHungryPieceWork {
             return;
         };
         let owner = piece.get("owner_id");
-        bridge.call("note_command", &[owner.clone(), command.to_variant()]);
+        match bridge.get("_commands").try_to::<VarDictionary>() {
+            Ok(mut commands) if HUNGARIO_BRIDGE.own(&bridge) == 0 => {
+                commands.set(&owner, &command.to_variant());
+            }
+            _ => {
+                bridge.call("note_command", &[owner.clone(), command.to_variant()]);
+            }
+        }
         if held(&behaviour, "identity").is_some_and(|i| !flag(&i, "is_authoritative")) {
             let monster = held(&bridge, "world")
                 .and_then(|mut world| world.call("monster_for", &[owner]).try_to::<Obj>().ok());
@@ -175,7 +235,7 @@ impl GSSimHungryPieceWork {
 
     /// On the authority the whole world's tick. A predicting client predicts its own piece.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
+    fn simulate(&self, behaviour: Obj, tick: i64, delta: f64, timer_scale: Variant) {
         crate::calls::hit("GSSimHungryPieceWork.simulate");
         let Some(piece) = held(&behaviour, "piece") else {
             return;
@@ -188,7 +248,7 @@ impl GSSimHungryPieceWork {
                 &[piece.to_variant(), tick.to_variant(), delta.to_variant()],
             );
         }
-        pull(&mut behaviour);
+        self.seats.pull(&HUNGARIO, behaviour, &timer_scale);
     }
 }
 

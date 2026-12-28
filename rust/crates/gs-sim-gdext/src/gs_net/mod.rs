@@ -12,6 +12,8 @@ mod history_roster;
 pub(crate) mod match_link;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 pub(crate) mod game_player_work;
+#[cfg(any(feature = "snapshot", feature = "predict"))]
+mod seat_behaviour;
 pub(crate) mod player_work;
 #[cfg(feature = "predict")]
 mod predict_roster;
