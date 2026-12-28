@@ -21,6 +21,13 @@ const ATTACKING: i64 = 2;
 /// Nothing for a body, vehicle or NPC that is gone: the behaviour keeps what it last said.
 pub(super) fn pull(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
     match shape {
+        Shape::Toy => super::toy::pull(behaviour),
+        Shape::Platform => super::platform::pull(behaviour),
+        Shape::PlaylotProp => super::playlot_prop::pull(behaviour),
+        Shape::PlaylotNpc => {
+            super::playlot_prop::pull(behaviour);
+            super::playlot_prop::pull_weapon(behaviour);
+        }
         Shape::Prop => {
             let Some(prop) = held::<Node3D>(behaviour, &k.prop).filter(|p| p.is_inside_tree()) else {
                 return;

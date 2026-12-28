@@ -5,7 +5,7 @@
 //! bodies they are given: `drive` and `look_at` are a toy NPC's step, `hold_rope` a rope's.
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{Node3D, RigidBody3D, Script};
+use godot::classes::{Node3D, RigidBody3D};
 use godot::prelude::*;
 use gs_sim_math::{Vec3, maxf};
 use std::collections::HashMap;
@@ -137,89 +137,27 @@ fn index(at: usize) -> i32 {
     i32::try_from(at).unwrap_or(i32::MAX)
 }
 
-/// The property names a prop pull reads and writes.
-struct PullNames {
-    prop: StringName,
-    ropes: StringName,
-    rope_peers: [StringName; 3],
-    size_scale: StringName,
-    tint: StringName,
-    position: StringName,
-    rotation: StringName,
-    frozen: StringName,
-    scale: StringName,
-    net_tint: StringName,
-}
-
-impl PullNames {
-    fn new() -> Self {
-        let name = |text: &str| StringName::from(text);
-        Self {
-            prop: name("prop"),
-            ropes: name("ropes"),
-            rope_peers: [
-                name("net_rope_peer"),
-                name("net_rope1_peer"),
-                name("net_rope2_peer"),
-            ],
-            size_scale: name("size_scale"),
-            tint: name("tint"),
-            position: name("net_position"),
-            rotation: name("net_rotation"),
-            frozen: name("net_frozen"),
-            scale: name("net_scale"),
-            net_tint: name("net_tint"),
-        }
-    }
-}
-
-/// One stock behaviour's pull. False, with nothing written, when its ropes are the script's to describe.
-fn pull_one(names: &PullNames, net: &mut Gd<Object>) -> bool {
-    let Ok(prop) = net.get(&names.prop).try_to::<Gd<Node3D>>() else {
-        return true;
-    };
-    let roped = prop
-        .get(&names.ropes)
-        .try_to::<AnyArray>()
-        .is_ok_and(|ropes| !ropes.is_empty())
-        || names
-            .rope_peers
-            .iter()
-            .any(|peer| net.get(peer).try_to::<i64>().ok() != Some(-1));
-    if roped {
-        return false;
-    }
-    let transform = prop.get_global_transform();
-    net.set(&names.position, &transform.origin.to_variant());
-    net.set(
-        &names.rotation,
-        &transform.basis.get_quaternion().to_variant(),
-    );
-    let scale = number(&prop.get(&names.size_scale)).unwrap_or(1.0);
-    net.set(&names.scale, &scale.to_variant());
-    let tint = prop.get(&names.tint);
-    let painted = tint.try_to::<Color>().is_ok_and(|color| color.a > 0.0);
-    let packed = if painted {
-        tint.call("to_rgba32", &[])
-    } else {
-        0_i64.to_variant()
-    };
-    net.set(&names.net_tint, &packed);
-    if let Ok(body) = prop.try_cast::<RigidBody3D>() {
-        net.set(&names.frozen, &body.is_freeze_enabled().to_variant());
-    }
-    true
-}
-
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylot {
     names: Option<Names>,
-    pull: Option<PullNames>,
     /// The liquids' splash boxes (low corner, high corner, surface), and who was wet last frame and this one.
     liquids: Vec<(Vector3, Vector3, f32)>,
     wet: HashMap<i64, bool>,
     wet_next: HashMap<i64, bool>,
+    /// The constraints, in the order they were made.
+    kept: Vec<Kept>,
+}
+
+/// One constraint between two bodies, or a body and a point of the world.
+struct Kept {
+    id: i64,
+    a: Gd<RigidBody3D>,
+    b: Option<Gd<RigidBody3D>>,
+    a_local: Vector3,
+    b_local: Vector3,
+    length: f64,
+    rope: bool,
 }
 
 /// One rope's pull. False while it is slack.
@@ -366,32 +304,59 @@ impl GSSimPlaylot {
         pull_rope(a, b, a_local, b_local, length, bias, delta)
     }
 
-    /// [method hold_rope] for every rope of a tick, in order: rope `i` joins `a[i]` to `b[i]` (null for the world) at
-    /// `anchors[2i]` and `anchors[2i + 1]`. Nothing is pulled when the columns differ in length.
+    /// Keeps the constraint `id` between `a` and `b` (null for the world); [method hold_ropes] watches both bodies and pulls
+    /// it each tick when it is a `rope`.
     #[func]
-    fn hold_ropes(
-        &self,
-        a: VarArray,
-        b: VarArray,
-        anchors: PackedVector3Array,
-        lengths: PackedFloat64Array,
-        bias: f64,
-        delta: f64,
+    #[allow(clippy::too_many_arguments)] // the constraint's own fields, once when it is made
+    fn keep_constraint(
+        &mut self,
+        id: i64,
+        a: Gd<RigidBody3D>,
+        b: Option<Gd<RigidBody3D>>,
+        a_local: Vector3,
+        b_local: Vector3,
+        length: f64,
+        rope: bool,
     ) {
+        crate::calls::hit("GSSimPlaylot.keep_constraint");
+        self.kept.push(Kept { id, a, b, a_local, b_local, length, rope });
+    }
+
+    /// Lets go of what [method keep_constraint] took.
+    #[func]
+    fn drop_constraint(&mut self, id: i64) {
+        crate::calls::hit("GSSimPlaylot.drop_constraint");
+        self.kept.retain(|row| row.id != id);
+    }
+
+    /// Pulls every kept rope, in the order they were made, unless `pull` is false. Returns the constraints a body of
+    /// which has gone; they are let go of here.
+    #[func]
+    fn hold_ropes(&mut self, bias: f64, delta: f64, pull: bool) -> PackedInt64Array {
         crate::calls::hit("GSSimPlaylot.hold_ropes");
-        let count = lengths.len();
-        if a.len() != count || b.len() != count || anchors.len() != count * 2 {
-            return;
+        let mut gone = Vec::new();
+        self.kept.retain(|row| {
+            let whole = row.a.is_instance_valid()
+                && row.b.as_ref().is_none_or(Gd::is_instance_valid);
+            if !whole {
+                gone.push(row.id);
+            }
+            whole
+        });
+        if pull {
+            for row in self.kept.iter().filter(|row| row.rope) {
+                pull_rope(
+                    row.a.clone(),
+                    row.b.clone(),
+                    row.a_local,
+                    row.b_local,
+                    row.length,
+                    bias,
+                    delta,
+                );
+            }
         }
-        let ends = anchors.as_slice().chunks_exact(2);
-        let bodies = a.iter_shared().zip(b.iter_shared());
-        for (((a, b), at), &length) in bodies.zip(ends).zip(lengths.as_slice()) {
-            let Ok(a) = a.try_to::<Gd<RigidBody3D>>() else {
-                continue;
-            };
-            let b = b.try_to::<Option<Gd<RigidBody3D>>>().ok().flatten();
-            pull_rope(a, b, at[0], at[1], length, bias, delta);
-        }
+        PackedInt64Array::from(gone)
     }
 
     /// Forgets who was wet and takes the liquids' splash boxes, with each one's surface height.
@@ -440,33 +405,6 @@ impl GSSimPlaylot {
         PackedVector3Array::from(found)
     }
 
-    /// Writes each stock behaviour's replicated fields from its prop, as `PlaylotPropNet.pull` does. Returns the ids
-    /// left to the script: another script (an NPC's, a vehicle's, a mod's) and a prop with ropes to tell or withdraw.
-    #[func]
-    fn pull_props(&mut self, nets: AnyDictionary, stock: Gd<Script>) -> PackedInt64Array {
-        crate::calls::hit("GSSimPlaylot.pull_props");
-        let names = self.pull.get_or_insert_with(PullNames::new);
-        let stock = stock.instance_id();
-        let mut left = Vec::new();
-        for (id, net) in nets.iter_shared() {
-            let Ok(id) = id.try_to::<i64>() else {
-                continue;
-            };
-            let Ok(Some(mut net)) = object(&net) else {
-                continue;
-            };
-            let script = net.get_script().map(|script| script.instance_id());
-            let pulled = if script == Some(stock) {
-                pull_one(names, &mut net)
-            } else {
-                crate::body_mirror::pull_one(&mut net)
-            };
-            if !pulled {
-                left.push(id);
-            }
-        }
-        PackedInt64Array::from(left)
-    }
 }
 
 impl GSSimPlaylot {

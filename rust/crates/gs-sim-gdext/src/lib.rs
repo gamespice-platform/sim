@@ -26,6 +26,7 @@ mod barrel_smoke;
 #[cfg(feature = "motor")]
 mod batch;
 mod body_mirror;
+mod rope_view;
 #[cfg(feature = "motor")]
 mod body_place;
 #[cfg(feature = "seek")]

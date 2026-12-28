@@ -14,6 +14,12 @@ pub(super) const YAW_STEPS: i64 = 1 << 9;
 
 /// Nothing for a body that is gone or out of the tree, nor on the machine that owns the state.
 pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
+    match shape {
+        Shape::Toy => return super::toy::draw(behaviour),
+        Shape::Platform => return super::platform::draw(behaviour),
+        Shape::PlaylotProp | Shape::PlaylotNpc => return super::playlot_prop::draw(behaviour),
+        _ => {}
+    }
     let on = if shape == Shape::Npc { &k.body } else { &k.prop };
     let Some(mut body) = held::<Node3D>(behaviour, on).filter(|b| b.is_inside_tree()) else {
         return;
@@ -24,6 +30,7 @@ pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
         return;
     }
     match shape {
+        Shape::Toy | Shape::Platform | Shape::PlaylotProp | Shape::PlaylotNpc => return,
         Shape::Npc => {
             body.set_global_position(position(k, behaviour));
             let mut rotation = body.get_rotation();
@@ -84,7 +91,7 @@ pub(crate) fn place_vehicle(k: &Keys, body: &mut Gd<Node3D>, from: &Gd<Object>) 
 }
 
 /// A quantised quaternion is not quite unit, and a basis of one that is not scales the body.
-fn turned(rotation: Quaternion) -> Basis {
+pub(super) fn turned(rotation: Quaternion) -> Basis {
     if rotation.length_squared() < 0.000_001 {
         Basis::IDENTITY
     } else {

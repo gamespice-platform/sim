@@ -7,7 +7,10 @@
 //! or `pull` still has that method called; it can call `draw(self)` or `pull(self)` for what the stock one does.
 
 mod draw;
+mod platform;
+mod playlot_prop;
 mod pull;
+mod toy;
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};
@@ -74,6 +77,14 @@ enum Shape {
     Bus,
     /// `GSNpcNetSync`'s fields of `npc`, drawn on `body`.
     Npc,
+    /// A map's toy: its moving part, `on` and `count`.
+    Toy,
+    /// A falling floor of `platforms.decks`.
+    Platform,
+    /// A Playlot body with its size, paint and ropes.
+    PlaylotProp,
+    /// The same with a weapon in its hands.
+    PlaylotNpc,
 }
 
 const APPLIED: u8 = 1;
@@ -132,7 +143,7 @@ pub(crate) fn listens(behaviour: &Gd<Object>) -> bool {
 /// `behaviour._net_state_applied(tick)`, done here for a bound one.
 pub(crate) fn applied(behaviour: &mut Gd<Object>, tick: &Variant) {
     match entry(behaviour) {
-        Some(e) if e.own & APPLIED == 0 => shown(e, behaviour),
+        Some(e) if e.own & APPLIED == 0 => arrived(e, behaviour, tick),
         _ => {
             behaviour.call("_net_state_applied", std::slice::from_ref(tick));
         }
@@ -146,6 +157,20 @@ pub(crate) fn interpolated(behaviour: &mut Gd<Object>, tick: &Variant) {
         _ => {
             behaviour.call("_net_interpolated", std::slice::from_ref(tick));
         }
+    }
+}
+
+/// Notes a new state, then draws it.
+fn arrived(e: Entry, behaviour: &mut Gd<Object>, tick: &Variant) {
+    let at = tick.try_to::<i64>().unwrap_or(-1);
+    match e.shape {
+        Shape::Toy => toy::arrived(behaviour),
+        Shape::PlaylotProp | Shape::PlaylotNpc => playlot_prop::arrived(behaviour, at),
+        _ => {}
+    }
+    shown(e, behaviour);
+    if e.shape == Shape::PlaylotNpc {
+        playlot_prop::weapon_arrived(behaviour);
     }
 }
 
@@ -178,7 +203,33 @@ pub struct GSSimBodyMirror {
 
 #[godot_api]
 impl GSSimBodyMirror {
-    /// Names the shape of `behaviour`'s script ("prop", "vehicle", "wheeled", "bus" or "npc"). `stock` is the file name of
+    /// What an override of `_net_state_applied` gets from `super`.
+    #[func]
+    fn applied(&self, behaviour: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimBodyMirror.applied");
+        if let Some(e) = entry(&behaviour) {
+            arrived(e, &mut behaviour.clone(), &tick.to_variant());
+        }
+    }
+
+    /// The mirror of net id `id` is built: every rope of `nets` (id -> behaviour) tied to it finds its end.
+    #[func]
+    fn peer_came(&self, nets: AnyDictionary, id: i64) {
+        crate::calls::hit("GSSimBodyMirror.peer_came");
+        for (_, net) in nets.iter_shared() {
+            let Ok(net) = net.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            if entry(&net)
+                .is_some_and(|e| matches!(e.shape, Shape::PlaylotProp | Shape::PlaylotNpc))
+            {
+                playlot_prop::peer_came(&net, id);
+            }
+        }
+    }
+
+    /// Names the shape of `behaviour`'s script ("prop", "vehicle", "wheeled", "bus", "npc", "toy", "platform",
+    /// "playlot_prop" or "playlot_npc"). `stock` is the file name of
     /// the script that declares it: what extends that one keeps its overrides. False for an unknown shape or a script
     /// that is not `stock` nor extends it.
     #[func]
@@ -190,6 +241,10 @@ impl GSSimBodyMirror {
             "wheeled" => Shape::Wheeled,
             "bus" => Shape::Bus,
             "npc" => Shape::Npc,
+            "toy" => Shape::Toy,
+            "platform" => Shape::Platform,
+            "playlot_prop" => Shape::PlaylotProp,
+            "playlot_npc" => Shape::PlaylotNpc,
             _ => {
                 godot_error!("GSSimBodyMirror: no shape called {shape}");
                 return false;

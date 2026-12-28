@@ -36,10 +36,10 @@ macro_rules! names {
 
 names! {
     // A behaviour.
-    player, bridge, identity, last_move, last_state_tick, weapon_used, net_position, net_velocity, net_rotation,
+    player, bridge, identity, last_move, last_state_tick, weapon_used, net_position, net_velocity,
     net_yaw, net_pitch, net_crouch, net_flags, net_modifiers, net_timers, net_warp, net_slot, net_magazine,
-    net_reserve, net_fire_seq, net_fire_kind, net_reloading, net_switching, net_on, net_count, _seen_warp,
-    _seen_fire_seq, prop, toy,
+    net_reserve, net_fire_seq, net_fire_kind, net_reloading, net_switching, _seen_warp,
+    _seen_fire_seq,
     // An identity and the net it is in.
     is_authoritative, owner_peer_id, is_predicted, net_id, net, interpolator, forget,
     // A controller, its state and a command.
@@ -49,9 +49,7 @@ names! {
     weapons, arsenal, _current, _slots, _switch_done_tick, _reloading, _ammo, _pools, def, ammo_type, magazine,
     fire_mode_index, fire_seq, fire_kind, mirrored, mirror_slot, mirror_switching, mirror_fired, mirror_fire_kind,
     // A body.
-    global_position, body, on, count,
-    // A machine, and a falling floor.
-    platforms, index, decks, lean, sink, net_lean_x, net_lean_y, net_sink, net_state,
+    global_position,
 }
 
 /// One table set, made once per bridge. Nothing here is written after `setup`, so a hook that comes back in finds it
@@ -195,7 +193,7 @@ impl GSSimSeatWire {
         let mut gone = Vec::new();
         for (key, v) in bodies.iter_shared() {
             match live(&v) {
-                Some(mut net) => self.say_body(&mut net),
+                Some(mut net) => Self::say_body(&mut net),
                 None => gone.push(key),
             }
         }
@@ -204,7 +202,7 @@ impl GSSimSeatWire {
         }
         for v in toys.iter_shared() {
             if let Some(mut net) = live(&v) {
-                self.say_body(&mut net);
+                Self::say_body(&mut net);
             }
         }
     }
@@ -452,63 +450,10 @@ impl GSSimSeatWire {
         }
     }
 
-    /// A prop's or a toy's transform; a toy also says whether it is on and how often it was used.
-    /// A falling floor's lean, sink and state (`ScPlatformNet`): `platforms.decks[index]`, in the ranges the wire has.
-    fn say_deck(&self, net: &mut Obj) {
-        let n = &self.names;
-        let Some(platforms) = live(&net.get(&n.platforms)) else {
-            return;
-        };
-        let (Some(index), Some(decks)) = (
-            field::<i64>(net, &n.index),
-            field::<AnyArray>(&platforms, &n.decks),
-        ) else {
-            return;
-        };
-        let Some(deck) = usize::try_from(index)
-            .ok()
-            .and_then(|i| decks.get(i))
-            .and_then(|v| live(&v))
-        else {
-            return;
-        };
-        let lean = field::<Vector2>(&deck, &n.lean).unwrap_or(Vector2::ZERO);
-        let sink = field::<f64>(&deck, &n.sink).unwrap_or(0.0);
-        put(net, &n.net_lean_x, f64::from(lean.x).clamp(-0.5, 0.5));
-        put(net, &n.net_lean_y, f64::from(lean.y).clamp(-0.5, 0.5));
-        put(net, &n.net_sink, sink.clamp(-64.0, 4.0));
-        put(net, &n.net_state, deck.get(&n.state));
-    }
-
-    fn say_body(&self, net: &mut Obj) {
-        if crate::body_mirror::pull_one(net) {
-            return;
-        }
-        let n = &self.names;
-        let toy = live(&net.get(&n.toy));
-        let Some(holder) = toy.clone().or_else(|| live(&net.get(&n.prop))) else {
-            self.say_deck(net);
-            return;
-        };
-        let Ok(holder) = holder.try_cast::<Node3D>() else {
-            return;
-        };
-        if !holder.is_inside_tree() {
-            return;
-        }
-        // `GSPropBody.state_transform`: the moving part of a piece that has one.
-        let at = toy
-            .as_ref()
-            .and_then(|t| live(&t.get(&n.body)))
-            .and_then(|b| b.try_cast::<Node3D>().ok())
-            .filter(|b| b.is_inside_tree())
-            .unwrap_or(holder)
-            .get_global_transform();
-        put(net, &n.net_position, at.origin);
-        put(net, &n.net_rotation, at.basis.orthonormalized().get_quaternion());
-        if let Some(toy) = toy {
-            put(net, &n.net_on, toy.get(&n.on));
-            put(net, &n.net_count, toy.get(&n.count));
+    /// A body into its behaviour. One nothing is bound for reads itself.
+    fn say_body(net: &mut Obj) {
+        if !crate::body_mirror::pull_one(net) {
+            net.call("pull", &[]);
         }
     }
 }
