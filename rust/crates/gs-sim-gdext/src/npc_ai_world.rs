@@ -86,6 +86,21 @@ impl GSSimNpcHeat {
         self.channel(&channel).record(grid, point(at), now, weight, capacity);
     }
 
+    /// [method record] for every point of [param at], in order.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn record_all(&mut self, channel: StringName, at: PackedVector3Array, now: f64, weight: f64, cell: f64, half_life: f64, capacity: i64) {
+        crate::calls::hit("GSSimNpcHeat.record_all");
+        if at.is_empty() {
+            return;
+        }
+        let capacity = usize::try_from(capacity).unwrap_or(0);
+        let held = self.channel(&channel);
+        for &spot in at.as_slice() {
+            held.record(Grid { cell, half_life }, point(spot), now, weight, capacity);
+        }
+    }
+
     #[func]
     fn value_at(&self, channel: StringName, at: Vector3, now: f64, cell: f64, half_life: f64) -> f64 {
         crate::calls::hit("GSSimNpcHeat.value_at");
