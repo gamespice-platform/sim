@@ -3,6 +3,7 @@
 //! gs-npc's `GSNpcBrain.steer_toward` and `face` for a list of bodies, one after another in the list's
 //! order, so a body meets the ones before it where they already moved to, as the script's do.
 
+use crate::names::{alive, names, read, write};
 use godot::builtin::math::ApproxEq;
 use godot::classes::{CharacterBody2D, CharacterBody3D, Node2D, Node3D, RigidBody2D, RigidBody3D};
 use godot::prelude::*;
@@ -219,6 +220,42 @@ fn steer_all(
     steered
 }
 
+names!(Queued { slot = "_steer_slot", npc, alive, node });
+
+/// `GSNpcSteering.flush`: takes out what was settled, asked again or died since, moves the rest in order and frees
+/// their slots. Answers the bodies moved, or -1 when the lists do not match.
+fn flush(
+    brains: &AnyArray,
+    nodes: &AnyArray,
+    targets: &[Vector3],
+    speeds: &[f64],
+    deltas: &[f64],
+) -> i64 {
+    let keys = Queued::default();
+    let mut waiting = Vec::with_capacity(brains.len());
+    let mut bodies = VarArray::new();
+    for (i, (brain, node)) in brains.iter_shared().zip(nodes.iter_shared()).enumerate() {
+        let brain = brain
+            .try_to::<Option<Gd<Object>>>()
+            .ok()
+            .flatten()
+            .filter(|brain| {
+                read::<i64>(brain, &keys.slot) == i as i64
+                    && alive::<Object>(brain, &keys.npc).is_some_and(|npc| {
+                        read::<bool>(&npc, &keys.alive)
+                            && alive::<Object>(&npc, &keys.node).is_some()
+                    })
+            });
+        bodies.push(&brain.as_ref().map_or_else(Variant::nil, |_| node));
+        waiting.extend(brain);
+    }
+    let steered = steer_all(Bodies::Any, &bodies, targets, speeds, deltas);
+    for mut brain in waiting {
+        write(&mut brain, &keys.slot, -1_i64);
+    }
+    steered
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcSteer {}
@@ -305,6 +342,26 @@ impl GSSimNpcSteer {
         crate::calls::hit("GSSimNpcSteer.steer_any");
         steer_all(
             Bodies::Any,
+            &nodes,
+            targets.as_slice(),
+            speeds.as_slice(),
+            deltas.as_slice(),
+        )
+    }
+
+    /// Every queued step of a tick; `brains[i]` asked for `nodes[i]`, and is null when it moved ahead of the queue.
+    #[func]
+    fn flush(
+        &self,
+        brains: AnyArray,
+        nodes: AnyArray,
+        targets: PackedVector3Array,
+        speeds: PackedFloat64Array,
+        deltas: PackedFloat64Array,
+    ) -> i64 {
+        crate::calls::hit("GSSimNpcSteer.flush");
+        flush(
+            &brains,
             &nodes,
             targets.as_slice(),
             speeds.as_slice(),
