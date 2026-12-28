@@ -83,7 +83,7 @@ impl GSSimRigIdle {
     /// posture its `controller.state` is in. A rig whose own script replaces part of the tick runs
     /// `simulate_idle_row` instead. Returns how many were stepped here.
     #[func]
-    fn run_players(&self, players: VarArray, commands: VarArray, tick: i64, gate: bool) -> i64 {
+    pub(crate) fn run_players(&self, players: VarArray, commands: VarArray, tick: i64, gate: bool) -> i64 {
         crate::calls::hit("GSSimRigIdle.run_players");
         let mut joined = 0;
         KEYS.with(|k| {

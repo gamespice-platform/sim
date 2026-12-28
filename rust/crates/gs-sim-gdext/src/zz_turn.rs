@@ -208,7 +208,7 @@ impl GSSimZzTurn {
     /// The tick's weapon turns as `[player, command, player, command, ..]`. Left out: the dead, watchers, those with
     /// no weapons, and a bot whose idle weapon is only ticked every `every` ticks and this is not its tick.
     #[func]
-    fn turns(
+    pub(crate) fn turns(
         &self,
         players: AnyDictionary,
         ui_held: VarArray,

@@ -1,0 +1,419 @@
+//! One server tick of the survivors' weapons in Zombie Zone, in one walk: whose turn it is, the knives, the idle ones
+//! set aside for one batch, and for the rest the hands, their shots and what they throw. The game's scripts are called
+//! for a throw, a knife key, and a function a mod declares again.
+
+mod idle;
+
+use std::time::Instant;
+
+use godot::builtin::{AnyArray, AnyDictionary, VarArray};
+use godot::prelude::*;
+
+use crate::gs_weapon::GSSimRigIdle;
+use crate::names::{alive, held, names, read, write};
+use crate::npc_ai_world::GSSimNpcSounds;
+use crate::weapon_lanes::GSSimWeaponLanes;
+use crate::zz_ballistics::GSSimZzBallistics;
+use crate::zz_hands::GSSimZzHands;
+use crate::zz_own::says_again;
+use crate::zz_survivor::is_alive;
+use crate::zz_turn::GSSimZzTurn;
+
+names!(Keys {
+    // The game.
+    authoritative,
+    ballistics,
+    bot_every = "bot_weapon_idle_every",
+    config,
+    gunfire_radius,
+    hands,
+    hazards,
+    horde,
+    native,
+    now,
+    players,
+    progress,
+    sounds,
+    throw = "_throw",
+    weapon_layer,
+    // The survivor.
+    entity_id,
+    is_bot,
+    player_id,
+    weapons,
+    // Their knives.
+    aim_sent = "_aim_sent",
+    knife_input,
+    knives,
+    // Their weapon.
+    arsenal,
+    behaviour,
+    buttons,
+    crosshair_cone,
+    current = "_current",
+    def,
+    enabled,
+    idle_posture,
+    is_idle_for,
+    lane_refresh,
+    lane_row,
+    needs_context = "_needs_context",
+    previous_command = "_previous_command",
+    ready_for_use = "_ready_for_use",
+    revision_box = "_revision_box",
+    slot,
+    slots = "_slots",
+    spread_rules,
+    state,
+    tags,
+    tick_needs_context,
+    would_idle,
+    // A shot.
+    attacker,
+    origin,
+    penetrations,
+    report_shot,
+    shots,
+    spawns,
+    tick,
+    // The stats and the noise.
+    board = "_board",
+    emit,
+    expires_at,
+    extent,
+    feed,
+    id,
+    kind,
+    made_at,
+    next_id = "_next_id",
+    owner,
+    position,
+    radius,
+    stats,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+/// `GSNpcAiSounds.Kind.COMBAT` and its `CAPACITY`, and how long a shot is heard.
+const COMBAT: i64 = 2;
+const CAPACITY: i64 = 128;
+const HEARD_FOR: f64 = 0.5;
+/// How much of a shot's reach a silencer leaves.
+const QUIET: f64 = 0.35;
+
+/// What the walk calls, given once.
+#[derive(Clone)]
+struct Parts {
+    turn: Gd<GSSimZzTurn>,
+    lanes: Gd<GSSimWeaponLanes>,
+    rigs: Gd<GSSimRigIdle>,
+    /// `GSWeaponPlayerBridge.posture_for`, bound to a bot the first time it is seen.
+    posture: Callable,
+    /// `GSNpcAiSounds.Sound`.
+    sound: Gd<Object>,
+    aim: i64,
+}
+
+/// The server's weapon walk (`ZzGame._advance_weapons`).
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimZzArms {
+    parts: Option<Parts>,
+    taken: i64,
+    joined: i64,
+}
+
+#[godot_api]
+impl GSSimZzArms {
+    /// `turn` is the game's `GSSimZzTurn`, `lanes` the arsenals' `GSSimWeaponLanes`, `posture` the bridge's
+    /// `posture_for`, `sound` the class of one noise and `aim` the weapon command's aim bit.
+    #[func]
+    fn configure(
+        &mut self,
+        turn: Gd<GSSimZzTurn>,
+        lanes: Gd<GSSimWeaponLanes>,
+        posture: Callable,
+        sound: Gd<Object>,
+        aim: i64,
+    ) {
+        crate::calls::hit("GSSimZzArms.configure");
+        let rigs = GSSimRigIdle::new_gd();
+        self.parts = Some(Parts { turn, lanes, rigs, posture, sound, aim });
+    }
+
+    /// Idle weapon ticks taken off the full tick so far.
+    #[func]
+    fn taken(&self) -> i64 {
+        crate::calls::hit("GSSimZzArms.taken");
+        self.taken
+    }
+
+    /// How many of [method taken] were stepped here, not by their rig's own script.
+    #[func]
+    fn joined(&self) -> i64 {
+        crate::calls::hit("GSSimZzArms.joined");
+        self.joined
+    }
+
+    /// One tick of every survivor's weapon in `game`. `ui_held` are the ids whose hands a map's panel has, `gate` is
+    /// `GSWeaponBehaviour.idle_gate` not being 0. Returns the microseconds the shots took to resolve.
+    #[func(gd_self)]
+    fn step(mut this: Gd<Self>, game: Gd<Node>, ui_held: VarArray, tick: i64, gate: bool) -> i64 {
+        crate::calls::hit("GSSimZzArms.step");
+        let Some(parts) = this.bind().parts.clone() else {
+            return 0;
+        };
+        let (mut idle_players, mut idle_commands) = (VarArray::new(), VarArray::new());
+        let spent = KEYS.with(|k| {
+            let mut walk = Walk::of(&game, tick, k);
+            let players: AnyDictionary = read(&game, &k.players);
+            let every = walk.config.as_ref().map_or(1, |c| read(c, &k.bot_every));
+            let turns = parts.turn.bind().turns(players, ui_held, tick, every);
+            let mut turns = turns.iter_shared();
+            while let (Some(player), Some(command)) = (turns.next(), turns.next()) {
+                let (Ok(player), Ok(command)) =
+                    (player.try_to::<Gd<Object>>(), command.try_to::<Gd<Object>>())
+                else {
+                    continue;
+                };
+                // A shot fired earlier in this walk may have killed them.
+                if !is_alive(&player) {
+                    continue;
+                }
+                let Some(mut rig) = alive::<Object>(&player, &k.weapons) else {
+                    continue;
+                };
+                stand_in(&player, &rig, &parts.posture, k);
+                walk.knife(&player, &command, parts.aim, k);
+                if idle::would_idle(&mut rig, &command, &parts.lanes, gate) {
+                    idle_players.push(&player.to_variant());
+                    idle_commands.push(&command.to_variant());
+                    continue;
+                }
+                walk.use_weapon(&player, &rig, command, &parts.sound, k);
+            }
+            walk.spent
+        });
+        Self::finish(&mut this, &parts, idle_players, idle_commands, tick, gate);
+        spent
+    }
+
+    /// Steps `player`'s weapon when `command` leaves it idle; whether it did.
+    #[func(gd_self)]
+    fn idle(mut this: Gd<Self>, player: Gd<Object>, command: Gd<Object>, tick: i64, gate: bool) -> bool {
+        crate::calls::hit("GSSimZzArms.idle");
+        let Some(parts) = this.bind().parts.clone() else {
+            return false;
+        };
+        let Some(mut rig) = KEYS.with(|k| alive::<Object>(&player, &k.weapons)) else {
+            return false;
+        };
+        if !idle::would_idle(&mut rig, &command, &parts.lanes, gate) {
+            return false;
+        }
+        let (players, commands) = (varray![&player], varray![&command]);
+        Self::finish(&mut this, &parts, players, commands, tick, gate);
+        true
+    }
+}
+
+impl GSSimZzArms {
+    /// Steps the weapons set aside, with nothing of this object held.
+    fn finish(this: &mut Gd<Self>, parts: &Parts, players: VarArray, commands: VarArray, tick: i64, gate: bool) {
+        if players.is_empty() {
+            return;
+        }
+        let taken = players.len() as i64;
+        let joined = parts.rigs.bind().run_players(players, commands, tick, gate);
+        let mut own = this.bind_mut();
+        own.taken += taken;
+        own.joined += joined;
+    }
+}
+
+/// Lets a bot's arsenal ask for its posture, so its idle ticks need no context.
+fn stand_in(player: &Gd<Object>, rig: &Gd<Object>, posture: &Callable, k: &Keys) {
+    if !read::<bool>(player, &k.is_bot) {
+        return;
+    }
+    if let Some(mut arsenal) = alive::<Object>(rig, &k.arsenal)
+        && !idle::read_posture(&arsenal, k).is_valid()
+    {
+        write(&mut arsenal, &k.idle_posture, posture.bind(&[player.to_variant()]));
+    }
+}
+
+/// The game's side of one walk, read once.
+struct Walk {
+    game: Gd<Node>,
+    tick: i64,
+    config: Option<Gd<Object>>,
+    hands: Option<Gd<GSSimZzHands>>,
+    bullets: Option<Gd<GSSimZzBallistics>>,
+    progress: Option<Gd<Object>>,
+    layer: Option<Gd<Object>>,
+    horde: Option<Gd<Object>>,
+    throws: bool,
+    /// The horde's clock, asked at the first shot.
+    now: Option<f64>,
+    spent: i64,
+}
+
+impl Walk {
+    fn of(game: &Gd<Node>, tick: i64, k: &Keys) -> Self {
+        Self {
+            tick,
+            config: held(game, &k.config),
+            hands: held(game, &k.hands),
+            bullets: alive::<Object>(game, &k.ballistics).and_then(|b| alive(&b, &k.native)),
+            progress: alive(game, &k.progress),
+            layer: alive(game, &k.weapon_layer),
+            horde: alive(game, &k.horde),
+            throws: read(game, &k.authoritative) && alive::<Object>(game, &k.hazards).is_some(),
+            now: None,
+            spent: 0,
+            game: game.clone(),
+        }
+    }
+
+    /// `ZzWeaponLayer.knife_input`, called for a pressed aim key and for the one letting it go.
+    fn knife(&mut self, player: &Gd<Object>, command: &Gd<Object>, aim: i64, k: &Keys) {
+        let Some(layer) = &mut self.layer else {
+            return;
+        };
+        let wanted = says_again(layer, &["knife_input"])
+            || (alive::<Object>(layer, &k.knives).is_some()
+                && (read::<i64>(command, &k.buttons) & aim != 0
+                    || layer
+                        .get(&k.aim_sent)
+                        .try_to::<AnyDictionary>()
+                        .is_ok_and(|sent| sent.contains_key(&player.get(&k.entity_id)))));
+        if wanted {
+            layer.call(&k.knife_input, &[player.to_variant(), command.to_variant()]);
+        }
+    }
+
+    /// The full tick of one weapon, its shots in order and then what it throws.
+    fn use_weapon(
+        &mut self,
+        player: &Gd<Object>,
+        rig: &Gd<Object>,
+        command: Gd<Object>,
+        sound: &Gd<Object>,
+        k: &Keys,
+    ) {
+        let Some(hands) = &self.hands else {
+            return;
+        };
+        let outcome = hands
+            .bind()
+            .simulate(self.game.clone().upcast(), player.clone(), command, self.tick);
+        let Ok(outcome) = outcome.try_to::<Gd<Object>>() else {
+            return;
+        };
+        if let Ok(shots) = outcome.get(&k.shots).try_to::<AnyArray>() {
+            for shot in shots.iter_shared() {
+                if let Ok(shot) = shot.try_to::<Gd<Object>>() {
+                    self.fire(player, rig, shot, sound, k);
+                }
+            }
+        }
+        if !self.throws {
+            return;
+        }
+        if let Ok(spawns) = outcome.get(&k.spawns).try_to::<AnyArray>() {
+            for spawn in spawns.iter_shared() {
+                self.game.call(&k.throw, &[player.to_variant(), spawn]);
+            }
+        }
+    }
+
+    fn fire(&mut self, player: &Gd<Object>, rig: &Gd<Object>, mut shot: Gd<Object>, sound: &Gd<Object>, k: &Keys) {
+        shot.set(&k.attacker, &player.get(&k.entity_id));
+        write(&mut shot, &k.tick, self.tick);
+        let def = alive::<Object>(rig, &k.arsenal)
+            .and_then(|arsenal| idle::slot_of(&arsenal, k))
+            .and_then(|slot| alive::<Object>(&slot, &k.def));
+        let started = Instant::now();
+        let resolved = match &self.bullets {
+            Some(bullets) => bullets
+                .bind()
+                .resolve_shot(self.game.clone(), shot.to_variant(), def.clone()),
+            None => Variant::nil(),
+        };
+        self.spent += started.elapsed().as_micros() as i64;
+        self.count(&resolved, k);
+        self.sound_off(player, &shot, def.as_ref(), sound, k);
+    }
+
+    /// `ZzProgress.report_shot`, which only files the walls a shot went through.
+    fn count(&mut self, shot: &Variant, k: &Keys) {
+        let Some(progress) = &mut self.progress else {
+            return;
+        };
+        let files = says_again(progress, &["report_shot"])
+            || (shot
+                .try_to::<Gd<Object>>()
+                .ok()
+                .and_then(|shot| shot.get(&k.penetrations).try_to::<AnyArray>().ok())
+                .is_some_and(|walls| !walls.is_empty())
+                && alive::<Object>(progress, &k.feed).is_some()
+                && alive::<Object>(progress, &k.stats).is_some());
+        if files {
+            progress.call(&k.report_shot, std::slice::from_ref(shot));
+        }
+    }
+
+    /// Lets the horde hear a shot (`GSNpcAiSounds.emit`).
+    fn sound_off(
+        &mut self,
+        player: &Gd<Object>,
+        shot: &Gd<Object>,
+        def: Option<&Gd<Object>>,
+        sound: &Gd<Object>,
+        k: &Keys,
+    ) {
+        let Some(horde) = &mut self.horde else {
+            return;
+        };
+        let Some(mut sounds) = alive::<Object>(horde, &k.sounds) else {
+            return;
+        };
+        let now = *self
+            .now
+            .get_or_insert_with(|| horde.call(&k.now, &[]).try_to().unwrap_or_default());
+        let quiet = def
+            .and_then(|def| def.get(&k.tags).try_to::<AnyArray>().ok())
+            .is_some_and(|tags| tags.contains(&StringName::from("silenced").to_variant()));
+        let reach: f64 = self.config.as_ref().map_or(0.0, |c| read(c, &k.gunfire_radius));
+        let radius = reach * if quiet { QUIET } else { 1.0 };
+        let (at, owner) = (shot.get(&k.origin), player.get(&k.player_id));
+        if says_again(&sounds, &["emit"]) {
+            let told = [COMBAT.to_variant(), at, radius.to_variant(), now.to_variant(), HEARD_FOR.to_variant(), owner];
+            sounds.call(&k.emit, &told);
+            return;
+        }
+        let id: i64 = read(&sounds, &k.next_id);
+        write(&mut sounds, &k.next_id, id + 1);
+        let Ok(mut noise) = sound.clone().call("new", &[]).try_to::<Gd<Object>>() else {
+            return;
+        };
+        let (radius, ends) = (radius.max(0.0), now + HEARD_FOR);
+        write(&mut noise, &k.id, id);
+        write(&mut noise, &k.kind, COMBAT);
+        noise.set(&k.position, &at);
+        write(&mut noise, &k.radius, radius);
+        write(&mut noise, &k.extent, radius);
+        noise.set(&k.owner, &owner);
+        write(&mut noise, &k.made_at, now);
+        write(&mut noise, &k.expires_at, ends);
+        if let Some(mut board) = held::<GSSimNpcSounds>(&sounds, &k.board) {
+            let at = at.try_to().unwrap_or_default();
+            board
+                .bind_mut()
+                .add(noise.to_variant(), id, now, ends, at, radius, CAPACITY);
+        }
+    }
+}

@@ -1060,6 +1060,13 @@ mod zz_world_wire;
 #[cfg(any(feature = "creature", feature = "survivors"))]
 mod pack_factor;
 mod zz_after;
+#[cfg(all(
+    feature = "npc_ai_world",
+    feature = "survivors",
+    feature = "weapon",
+    feature = "zombie"
+))]
+mod zz_arms;
 mod zz_client_fx;
 mod zz_holds;
 mod zz_own;
