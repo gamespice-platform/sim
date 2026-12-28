@@ -37,6 +37,11 @@ struct Round {
 impl Round {
     fn new(node: Gd<Node3D>, trail: Option<Gd<Node3D>>, least: f64, back: f64) -> Self {
         let extents = trail.as_ref().map(|t| t.get("emission_box_extents"));
+        // A launcher's own `Missile` under the node puts its motor at its own tail, sized to the round.
+        let back = trail
+            .as_ref()
+            .and_then(|t| crate::motor_fit::fit(&node, t.clone(), least))
+            .unwrap_or(back);
         Self {
             half: extents
                 .and_then(|e| e.try_to::<Vector3>().ok())

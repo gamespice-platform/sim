@@ -23,7 +23,7 @@ macro_rules! names {
 
 names! {
     script, _slots, _current, _switch_done_tick, _ammo, _pools, def, magazine, ammo_type, cost_per_use, infinite_reserve,
-    tags, params, max_range, contact, position, current_slot, is_switching, has_slot, slots, slot_at, ammo, has,
+    tags, params, max_range, bot_min_range, contact, position, current_slot, is_switching, has_slot, slots, slot_at, ammo, has,
     uses_ammo, uses_magazine, has_tag,
 }
 
@@ -44,6 +44,8 @@ pub(crate) struct GunRules {
 struct Gun {
     pays: bool,
     range: f64,
+    /// Inside this many metres the shot would catch the shooter (`params.bot_min_range`), 0 without one.
+    min: f64,
     scoped: bool,
 }
 
@@ -127,6 +129,14 @@ impl GunRules {
         let at: Vector3 = field(&seen.try_to().ok()?, &self.k.position)?;
         Some(f64::from(at.distance_to(me)))
     }
+}
+
+/// `GSWeaponDef.ticks_at`: a count written at `authored` ticks a second, at the `running` rate.
+pub(crate) fn ticks_at(ticks: i64, running: i64, authored: i64) -> i64 {
+    if ticks <= 0 || running <= 0 || authored <= 0 || running == authored {
+        return ticks;
+    }
+    ((ticks as f64 * running as f64 / authored as f64).round() as i64).max(1)
 }
 
 /// One arsenal. `slots` and `pools` are the stock objects' own tables; without them the object is asked.
@@ -269,6 +279,7 @@ impl Carried<'_> {
             return Some(Gun {
                 pays: false,
                 range: 0.0,
+                min: 0.0,
                 scoped: false,
             });
         };
@@ -277,16 +288,20 @@ impl Carried<'_> {
             || field::<bool>(&def, &k.infinite_reserve)?
             || (self.uses_magazine(&def)? && field::<i64>(&held, &k.magazine)? >= cost)
             || self.reserve_pays(&def, cost)?;
-        let range = match field::<AnyDictionary>(&def, &k.params)?.get(&k.max_range.to_variant()) {
-            None => f64::INFINITY,
+        let params = field::<AnyDictionary>(&def, &k.params)?;
+        let metres = |name: &StringName, without: f64| match params.get(&name.to_variant()) {
+            None => Some(without),
             Some(v) => v
                 .try_to::<f64>()
                 .or_else(|_| v.try_to::<i64>().map(|whole| whole as f64))
-                .ok()?,
+                .ok(),
         };
+        let range = metres(&k.max_range, f64::INFINITY)?;
+        let min = metres(&k.bot_min_range, 0.0)?;
         Some(Gun {
             pays,
             range,
+            min,
             scoped: self.is_scoped(&def)?,
         })
     }
@@ -294,7 +309,10 @@ impl Carried<'_> {
     fn suits(&self, kind: i32, gun: &Gun, dist: f64) -> bool {
         kind != 0
             && gun.pays
-            && (dist < 0.0 || (dist <= gun.range && (dist >= self.rules.close || !gun.scoped)))
+            && (dist < 0.0
+                || (dist <= gun.range
+                    && dist >= gun.min
+                    && (dist >= self.rules.close || !gun.scoped)))
     }
 
     /// The slot to draw against a target `dist` metres off (-1 for none), 0 for no change.
@@ -318,7 +336,8 @@ impl Carried<'_> {
             if self.suits(kind, &gun, dist) && best.is_none_or(|(_, of)| kind < of) {
                 best = Some((slot, kind));
             }
-            if longest.is_none_or(|(_, far)| gun.range > far) {
+            let safe = dist < 0.0 || dist >= gun.min;
+            if safe && longest.is_none_or(|(_, far)| gun.range > far) {
                 longest = Some((slot, gun.range));
             }
         }

@@ -91,8 +91,8 @@ func _run() -> void:
 	preload("res://examples/roster_guard_checks.gd").run(_check)
 	preload("res://examples/bot_trigger_checks.gd").run(_check)
 	preload("res://examples/thrown_checks.gd").run(_check, self)
-	await preload("res://examples/gun_wall_checks.gd").run(_check, self)
-	await preload("res://examples/death_eyes_checks.gd").run(_check, self)
+	for checks: GDScript in [preload("res://examples/prop_field_checks.gd"), preload("res://examples/gun_wall_checks.gd"), preload("res://examples/death_eyes_checks.gd")]:
+		await checks.call(&"run", _check, self)
 	_run_table_checks()
 	preload("res://examples/body_turns_checks.gd").run(_check, self)
 	await preload("res://examples/view_lights_checks.gd").run(self, _check)

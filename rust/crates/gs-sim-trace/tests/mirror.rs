@@ -139,6 +139,63 @@ fn dynamic_pieces_are_hit_and_reposed() {
     assert!(m.ray([0.0; 3], [4.0, 0.0, 0.0], 1).is_none());
 }
 
+/// Hundreds of loose props answer as the same boxes built static do, before and after a few of
+/// them are moved in place.
+#[test]
+fn many_dynamic_pieces_answer_as_static_ones() {
+    let mut seed = 7_u64;
+    let mut roll = |span: f64| {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((seed >> 40) as f64 / f64::from(1 << 24) - 0.5) * span
+    };
+    let mut boxes: Vec<Piece> = (0..200)
+        .map(|_| {
+            let half = [0.3 + roll(0.2), 0.5, 0.4];
+            unit_box([roll(40.0), roll(6.0), roll(40.0)], half)
+        })
+        .collect();
+    let moving = Mirror::new(vec![]);
+    moving.set_dynamic(boxes.clone());
+    for round in 0..2 {
+        let fixed = Mirror::new(boxes.clone());
+        let mut hits = 0;
+        for _ in 0..400 {
+            let from = [roll(50.0), roll(6.0), roll(50.0)];
+            let to = [roll(50.0), roll(6.0), roll(50.0)];
+            let (a, b) = (moving.ray(from, to, 1), fixed.ray(from, to, 1));
+            assert_eq!(
+                a.map(|h| h.fraction),
+                b.map(|h| h.fraction),
+                "round {round}"
+            );
+            hits += usize::from(a.is_some());
+            let sweep = |m: &Mirror| m.sweep(from, [0.0, -8.0, 0.0], [0.4; 3], 1);
+            assert_eq!(
+                sweep(&moving).map(|h| h.fraction),
+                sweep(&fixed).map(|h| h.fraction)
+            );
+            let inside = |m: &Mirror| m.point_contents(from, u32::MAX);
+            assert_eq!(inside(&moving), inside(&fixed));
+        }
+        assert!(hits > 50, "{hits}");
+        for k in [3, 77, 199] {
+            let up = Xform {
+                origin: [4.0, 1.0, -7.0],
+                ..Xform::IDENTITY
+            };
+            boxes[k] = boxes[k].transformed(&up);
+        }
+        boxes[5].layer = 0;
+        moving.edit_dynamic(|pieces, _| {
+            for k in [3, 5, 77, 199] {
+                pieces[k] = boxes[k].clone();
+            }
+        });
+    }
+}
+
 #[test]
 fn rotated_box_planes_follow() {
     let c = std::f64::consts::FRAC_1_SQRT_2;

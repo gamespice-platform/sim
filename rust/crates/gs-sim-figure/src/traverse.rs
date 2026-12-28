@@ -13,20 +13,25 @@ use std::f64::consts::TAU;
 pub const NONE: i32 = 0;
 pub const SWIM: i32 = 1;
 pub const CLIMB: i32 = 2;
+/// Only the held item on the back: the body is left to its clip (an emote with the hands free).
+pub const STOW: i32 = 3;
 /// Drops the pose at once: a death or a seat takes the body over.
 pub const DROP: i32 = -1;
 
 /// The pose a figure wants: [`DROP`] when something else holds the body (`off`), else the water or
-/// the ladder it is in.
-pub fn mode_of(off: bool, swim: bool, climb: bool) -> i32 {
-    match (off, swim, climb) {
+/// the ladder it is in, else [`STOW`] when only the item is wanted off the hands (`sling`).
+pub fn mode_of(off: bool, swim: bool, climb: bool, sling: bool) -> i32 {
+    match (off, swim, climb, sling) {
         (true, ..) => DROP,
-        (_, true, _) => SWIM,
-        (_, _, true) => CLIMB,
+        (_, true, ..) => SWIM,
+        (_, _, true, _) => CLIMB,
+        (.., true) => STOW,
         _ => NONE,
     }
 }
 
+/// A climbing hand's lowest grip, over its shoulder: the reach above it is the travel.
+const HAND_LOW: f64 = 0.02;
 const BLEND_SECONDS: f64 = 0.25;
 /// Speeds (m/s) between which treading turns into the stroke.
 const TREAD_SPEED: f64 = 0.2;
@@ -111,7 +116,7 @@ impl Traverse {
 
     /// Eases the pose in or out and advances its phases.
     pub fn advance(&mut self, m: &Motion) {
-        let on = m.mode == SWIM || (m.mode == CLIMB && m.rung > 0.0);
+        let on = m.mode == SWIM || m.mode == STOW || (m.mode == CLIMB && m.rung > 0.0);
         if m.mode == DROP {
             *self = Self::default();
             return;
@@ -148,7 +153,7 @@ impl Traverse {
     /// Lays the pose on the skeleton at its weight. `to_figure` is skeleton space to figure space.
     pub fn apply<P: Pose>(&self, p: &mut P, bones: &Bones, to_figure: &Xform, m: &Motion) {
         let w = self.weight;
-        if w <= 0.0 {
+        if w <= 0.0 || self.mode == STOW {
             return;
         }
         for &(bone, rest) in &bones.spine {
@@ -239,7 +244,7 @@ impl Traverse {
             let (up, off) = rung_cycle(u + i as f64 * 0.5);
             let goal = v(
                 side * 0.2,
-                f64::from(at.y) - 0.1 + up * travel,
+                f64::from(at.y) + HAND_LOW + up * travel,
                 -(m.reach - 0.06 * off),
             );
             let pole = into.xform(v(side, -0.6, 0.1)) - into.xform(Vec3::default());
@@ -365,6 +370,18 @@ mod tests {
         assert!(t.weight() < 1.0 && t.weight() > 0.0);
         t.advance(&motion(DROP, 0.0));
         assert_eq!(t.weight(), 0.0);
+    }
+
+    #[test]
+    fn a_sling_stows_without_posing() {
+        assert_eq!(mode_of(false, false, false, true), STOW);
+        assert_eq!(mode_of(false, false, true, true), CLIMB);
+        assert_eq!(mode_of(true, false, false, true), DROP);
+        let mut t = Traverse::default();
+        for _ in 0..4 {
+            t.advance(&motion(STOW, 0.0));
+        }
+        assert_eq!(t.weight(), 1.0);
     }
 
     #[test]

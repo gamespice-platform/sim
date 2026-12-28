@@ -288,6 +288,7 @@ dependencies = [
  "gs-sim-predict",
  "gs-sim-present",
  "gs-sim-procgen",
+ "gs-sim-props",
  "gs-sim-pvs",
  "gs-sim-radar",
  "gs-sim-rank",
@@ -338,6 +339,7 @@ dependencies = [
 name = "gs-sim-hold"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-audio",
  "gs-sim-math",
 ]
 
@@ -470,6 +472,13 @@ dependencies = [
 [[package]]
 name = "gs-sim-procgen"
 version = "0.1.0"
+
+[[package]]
+name = "gs-sim-props"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
 
 [[package]]
 name = "gs-sim-pvs"

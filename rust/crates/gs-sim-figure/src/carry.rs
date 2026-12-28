@@ -26,6 +26,7 @@ const BELT: Vec3 = Vec3::new(-0.12, -0.26, -0.06);
 const WELL: Vec3 = Vec3::new(0.0, -0.10, -0.08);
 const RIGHT: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 const BACK: Vec3 = Vec3::new(0.0, 0.0, 1.0);
+const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);
 
 /// What `GSHumanoidCarryPose._measure` finds once per body.
 #[derive(Clone, Debug, Default)]
@@ -63,10 +64,17 @@ pub struct CarryStyle {
     pub run_sway: Vec3,
     pub kick: f64,
     pub kick_climb: f64,
+    /// Degrees a shot rocks the chest back and turns the gun shoulder with it (0 = none).
+    pub body_kick: f64,
+    /// Degrees up the grip follows the look about the shoulder; the gun's own turn follows all of it
+    /// (0 = no cap: grip and turn alike).
+    pub grip_pitch_up: f64,
     pub bolt: f64,
     pub bolt_back: f64,
     pub bolt_roll: f64,
     pub support: Vec3,
+    /// The reload's choreography ([`crate::reload`]), 0 for the shared magazine path.
+    pub reload_kind: u8,
 }
 
 /// One frame's state and arguments: the script's fields and `apply`'s.
@@ -93,6 +101,8 @@ pub struct CarryFrame {
     pub wall: f64,
     /// Degrees the shot's kick rolls the gun now.
     pub kick_roll: f64,
+    /// How far through a gun bash, 0 to 1; 0 for none.
+    pub bash: f64,
 }
 
 /// How far a wall draws the gun back before it tilts up, the tilt a metre and the most of it.
@@ -125,6 +135,7 @@ impl CarryFrame {
             support: v[13] != 0.0,
             wall: 0.0,
             kick_roll: 0.0,
+            bash: 0.0,
         })
     }
 }
@@ -187,6 +198,12 @@ pub fn carry<P: Pose>(
     turn = quat_slerp(turn, s.turns[3], f.reload as f32);
     grip = vlerp(grip, s.grips[4], f.swap);
     turn = quat_slerp(turn, s.turns[4], f.swap as f32);
+    if f.reload > 0.0
+        && let Some((cant, knock)) = crate::reload::gun(s.reload_kind, f.reload_time, f.reload)
+    {
+        grip = grip + quat_xform(turn, knock);
+        turn = quat_mul(turn, cant);
+    }
     // Ride the chest as the clip moves it.
     let chest_global = chain_pose(p, &body.chest_chain);
     let shoulder_global = chest_global.mul(&p.pose(body.shoulder));
@@ -232,9 +249,14 @@ pub fn carry<P: Pose>(
     let shoulder = to_figure.xform(shoulder_global.mul(&p.pose(bones[0])).origin);
     let share = lerpf(0.5, 1.0, f.aim) * (1.0 - 0.7 * f.sprint * (1.0 - f.aim))
         - CHEST_PITCH * follow_share;
-    let tilt = quat_axis_angle(RIGHT, (f.pitch * share) as f32);
-    grip = shoulder + quat_xform(tilt, grip - shoulder);
-    turn = quat_mul(tilt, turn);
+    let held = if s.grip_pitch_up > 0.0 {
+        f.pitch.min(s.grip_pitch_up.to_radians())
+    } else {
+        f.pitch
+    };
+    let arc = quat_axis_angle(RIGHT, (held * share) as f32);
+    grip = shoulder + quat_xform(arc, grip - shoulder);
+    turn = quat_mul(quat_axis_angle(RIGHT, (f.pitch * share) as f32), turn);
     // Drawn back from a wall, then tilted up.
     if f.wall > 0.0 {
         let draw = f.wall.min(WALL_DRAW * size);
@@ -255,6 +277,10 @@ pub fn carry<P: Pose>(
         if f.kick_roll != 0.0 {
             turn = quat_mul(turn, quat_axis_angle(BACK, f.kick_roll.to_radians() as f32));
         }
+    }
+    if let Some((cant, drive)) = crate::strike::bash(f.bash) {
+        grip = grip + quat_xform(turn, drive.scale(size));
+        turn = quat_mul(turn, cant);
     }
     // The action worked after a shot.
     if f.bolt > 0.0 && s.bolt > 0.0 {
@@ -308,6 +334,59 @@ pub fn carry<P: Pose>(
     Some(support(body, s, f, &hand_global, &to_skel, chest.origin))
 }
 
+/// The chest a kick was put on: its bone, what was written and what the clip had there.
+pub type ChestKick = Option<(i32, Quat, Quat)>;
+
+impl CarryFrame {
+    /// The degrees [`body_kick`] rocks the chest this frame: the shot's kick back, a bash's lean in.
+    pub fn chest_degrees(&self, s: &CarryStyle) -> f64 {
+        s.body_kick * self.kick - crate::strike::bash_lean(self.bash)
+    }
+}
+
+/// Share of the chest's backward rock that turns the gun shoulder back with it.
+const KICK_TWIST: f64 = 0.6;
+
+/// Rocks the chest (the last of `chain`) back by `degrees` (negative: leans in) and turns the right shoulder with it, before
+/// [`carry`] solves the arm on it. `memory` keeps the clip's chest, so a chest no clip rewrites between
+/// frames does not wind up.
+pub fn body_kick<P: Pose>(
+    p: &mut P,
+    chain: &[i32],
+    to_figure: &Xform,
+    degrees: f64,
+    memory: &mut ChestKick,
+) {
+    let Some((&chest, above)) = chain.split_last() else {
+        return;
+    };
+    let now = p.rot(chest);
+    // What stands there is our own write: start again from the clip's.
+    let base = match memory.take() {
+        Some((bone, wrote, base)) if bone == chest && same_rot(wrote, now) => {
+            p.set_rot(chest, base);
+            base
+        }
+        _ => now,
+    };
+    if degrees == 0.0 {
+        return;
+    }
+    let into = quat_inverse(basis_rotation(&to_figure.mul(&chain_pose(p, above))));
+    let back = degrees.to_radians();
+    let turned = quat_mul(
+        quat_axis_angle(quat_xform(into, UP), (-back * KICK_TWIST) as f32),
+        quat_axis_angle(quat_xform(into, RIGHT), back as f32),
+    );
+    let wrote = quat_normalized(quat_mul(turned, base));
+    p.set_rot(chest, wrote);
+    *memory = Some((chest, p.rot(chest), base));
+}
+
+fn same_rot(a: Quat, b: Quat) -> bool {
+    a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum::<f32>() < 1e-5
+}
+
 /// `GSHumanoidCarryPose._turn_fingers`.
 fn turn_fingers<P: Pose>(p: &mut P, body: &CarryBody, keyed: &[u8], was: Quat, now: Quat) {
     if body.fingers.is_empty() {
@@ -338,6 +417,15 @@ fn support(
     let fore = gun.xform(s.support.scale(f.size));
     if f.reload <= 0.0 {
         return fore;
+    }
+    if let Some(hand) = crate::reload::hand(
+        s.reload_kind,
+        f.reload_time,
+        fore,
+        |point| gun.xform(point.scale(f.size)),
+        |point| to_skel.xform(chest + point.scale(f.size)),
+    ) {
+        return vlerp(fore, hand, f.reload);
     }
     let well = gun.xform(WELL.scale(f.size));
     let belt = to_skel.xform(chest + BELT.scale(f.size));
@@ -431,6 +519,7 @@ mod tests {
             turns: [IDENTITY_Q; 5],
             follow: 0.5,
             support: Vec3::new(0.0, 0.0, -0.3),
+            reload_kind: 0,
             ..Default::default()
         }
     }
@@ -523,5 +612,24 @@ mod tests {
         let f = CarryFrame::from_slice(&v).expect("frame");
         assert!(f.support);
         assert_eq!(f.size, 1.5);
+    }
+
+    #[test]
+    fn a_body_kick_rocks_the_chest_back_and_never_winds_up() {
+        let mut p = arm();
+        let mut memory = None;
+        let at = |p: &Arm| quat_xform(basis_rotation(&chain_pose(p, &[0, 1])), UP);
+        let rest = at(&p);
+        for _ in 0..5 {
+            body_kick(&mut p, &[0, 1], &Xform::IDENTITY, 10.0, &mut memory);
+        }
+        let back = at(&p);
+        assert!(back.z > rest.z + 0.15, "head goes back: {back:?}");
+        assert!(
+            back.z < rest.z + 0.2,
+            "one kick's worth, not five: {back:?}"
+        );
+        body_kick(&mut p, &[0, 1], &Xform::IDENTITY, 0.0, &mut memory);
+        assert!((at(&p) - rest).length() < 1e-4);
     }
 }

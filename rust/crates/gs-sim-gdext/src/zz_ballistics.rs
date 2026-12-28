@@ -157,11 +157,11 @@ impl GSSimZzBallistics {
         _owner: Variant,
         info: VarDictionary,
         _distance: Variant,
-        _mult: Variant,
+        mult: Variant,
         _tuning: Variant,
     ) {
         crate::calls::hit("GSSimZzBallistics.on_hit");
-        let Some((shot, _)) = self.flying.borrow_mut().remove(&id) else {
+        let Some((shot, along)) = self.flying.borrow_mut().remove(&id) else {
             return;
         };
         let Ok(shot) = shot.try_to::<Gd<Object>>() else {
@@ -171,12 +171,17 @@ impl GSSimZzBallistics {
             .get("position")
             .and_then(|p| p.try_to().ok())
             .unwrap_or_else(|| point(&shot, "origin"));
-        // Only a blocked hit (a wall) has a face to mark.
-        let normal = info
+        // Only a blocked hit (a wall) has a face to mark. A physics prop takes the bullet itself, and wears no mark: it
+        // moves on.
+        let wall = info
             .get("trace")
             .and_then(|t| t.try_to::<Gd<Object>>().ok())
-            .filter(|t| t.get("blocked").booleanize())
-            .map_or(Vector3::ZERO, |t| point(&t, "normal"));
+            .filter(|t| t.get("blocked").booleanize());
+        let normal = match wall {
+            Some(t) if self.shoot_prop(&t, &shot, end, along, &mult) => Vector3::ZERO,
+            Some(t) => point(&t, "normal"),
+            None => Vector3::ZERO,
+        };
         self.land(&shot, end, normal);
     }
 
@@ -445,6 +450,41 @@ impl GSSimZzBallistics {
 }
 
 impl GSSimZzBallistics {
+    /// Hands a flown bullet that `wall` stopped to the prop it hit, on the authority. False when that is not a prop.
+    fn shoot_prop(
+        &self,
+        wall: &Gd<Object>,
+        shot: &Gd<Object>,
+        end: Vector3,
+        along: Vector3,
+        mult: &Variant,
+    ) -> bool {
+        let Ok(mut prop) = wall.get("collider").try_to::<Gd<Object>>() else {
+            return false;
+        };
+        if !prop.has_meta(zz_shot_hits::PHYS_PROP) {
+            return false;
+        }
+        let Some(host) = self.host.as_ref().filter(|h| part(h, "bridge").is_some()) else {
+            return true;
+        };
+        let scale: f64 = part(host, "combat")
+            .and_then(|c| c.get("config").try_to::<Gd<Object>>().ok())
+            .and_then(|c| c.get("damage_scale").try_to().ok())
+            .unwrap_or(1.0);
+        let damage: f64 = shot.get("damage").try_to().unwrap_or_default();
+        let damage = damage * scale * mult.try_to_relaxed::<f64>().unwrap_or(1.0);
+        prop.call(
+            "shot",
+            &[
+                damage.to_variant(),
+                end.to_variant(),
+                along.to_variant(),
+                shot.get("attacker"),
+            ],
+        );
+        true
+    }
     /// A flown bullet's end: the toys along its straight path from the muzzle, and the mark on a face.
     fn land(&self, shot: &Gd<Object>, end: Vector3, normal: Vector3) {
         let Some(mut game) = self

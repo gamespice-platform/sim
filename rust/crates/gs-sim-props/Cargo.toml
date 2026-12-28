@@ -1,0 +1,10 @@
+[package]
+name = "gs-sim-props"
+description = "The physics props of a map: health, fuses, blasts, wind, sleep, and the copies clients draw."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }

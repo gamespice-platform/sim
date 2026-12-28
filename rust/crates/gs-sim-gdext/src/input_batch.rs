@@ -29,8 +29,10 @@ fn command(tick: i64, delta: f64, attack: bool, body: &PackedByteArray, bits: i6
 }
 
 /// A shooter's command, its body packed here.
-fn packed(row: &[f64], targets: &[i64]) -> Option<Command> {
-    let command = FpsCommand::from_row(row)?;
+/// `reticle` replaces the row's offset when given.
+fn packed(row: &[f64], targets: &[i64], reticle: Option<[f64; 2]>) -> Option<Command> {
+    let mut command = FpsCommand::from_row(row)?;
+    command.reticle = reticle.or(command.reticle);
     let mut w = Writer::new();
     command.write(&mut w, targets);
     let bits = w.bit_length();
@@ -46,7 +48,8 @@ fn packed(row: &[f64], targets: &[i64]) -> Option<Command> {
 /// Fatal Contact's command, read and packed.
 fn own(command: &Gd<Object>) -> Option<Command> {
     let (row, targets) = crate::fc_command::row(command)?;
-    packed(&row, &targets)
+    let reticle = Some(crate::shot_aim::reticle_of(&command.get("fire")));
+    packed(&row, &targets, reticle)
 }
 
 fn limits_of(limits: &PackedInt64Array) -> Option<Limits> {
@@ -101,15 +104,23 @@ impl GSSimInputBatch {
         )
     }
 
+    /// Whether [method push_command] takes a row with a reticle offset: two numbers after the weapon index bits,
+    /// (pitch, yaw) degrees; a firing command then carries a flag, and the two (-3 to 3, 10 bits) when not zero.
+    #[func]
+    fn takes_reticle(&self) -> bool {
+        crate::calls::hit("GSSimInputBatch.takes_reticle");
+        true
+    }
+
     /// [method push] of a shooter's command, its body packed here as Fatal Contact's
     /// `FcNetCommand._write` does. [param row] is tick, delta, move x and y, yaw, pitch, move
     /// buttons, slot, fire buttons, weapon, view lag in quarter ticks, view back, view span and
-    /// whether the lag always goes, then, if given, the bits the weapon index takes; [param targets] seven whole numbers per view target: id, back,
+    /// whether the lag always goes, then, if given, the bits the weapon index takes (and then [method takes_reticle]'s two); [param targets] seven whole numbers per view target: id, back,
     /// span, eased (0 or 1), x, y, z. False, recording nothing, for a row of another length.
     #[func]
     fn push_command(&self, row: PackedFloat64Array, targets: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimInputBatch.push_command");
-        let Some(own) = packed(row.as_slice(), targets.as_slice()) else {
+        let Some(own) = packed(row.as_slice(), targets.as_slice(), None) else {
             return false;
         };
         self.state.borrow_mut().push(own);
@@ -128,7 +139,7 @@ impl GSSimInputBatch {
         limits: PackedInt64Array,
     ) -> PackedByteArray {
         crate::calls::hit("GSSimInputBatch.encode_command");
-        let (Some(own), Some(limits)) = (packed(row.as_slice(), targets.as_slice()), limits_of(&limits)) else {
+        let (Some(own), Some(limits)) = (packed(row.as_slice(), targets.as_slice(), None), limits_of(&limits)) else {
             return PackedByteArray::new();
         };
         let mut out = head.to_vec();
@@ -147,6 +158,24 @@ impl GSSimInputBatch {
         true
     }
 
+    /// [method push_command], the reticle offset read off [param fire] (`fire.reticle`, `GSSimShotAim`), so the
+    /// command's row is the one without it.
+    #[func]
+    fn push_aimed(
+        &self,
+        row: PackedFloat64Array,
+        targets: PackedInt64Array,
+        fire: Variant,
+    ) -> bool {
+        crate::calls::hit("GSSimInputBatch.push_aimed");
+        let reticle = Some(crate::shot_aim::reticle_of(&fire));
+        let Some(own) = packed(row.as_slice(), targets.as_slice(), reticle) else {
+            return false;
+        };
+        self.state.borrow_mut().push(own);
+        true
+    }
+
     /// [method encode_command] of Fatal Contact's own command object.
     #[func]
     fn encode_own(
@@ -158,6 +187,28 @@ impl GSSimInputBatch {
     ) -> PackedByteArray {
         crate::calls::hit("GSSimInputBatch.encode_own");
         let (Some(own), Some(limits)) = (own(&command), limits_of(&limits)) else {
+            return PackedByteArray::new();
+        };
+        let mut out = head.to_vec();
+        out.extend(self.state.borrow_mut().encode(&own, oldest, limits));
+        PackedByteArray::from(out)
+    }
+
+    /// [method encode_command], the reticle offset read off [param fire] as [method push_aimed] reads it.
+    #[func]
+    fn encode_aimed(
+        &self,
+        head: PackedByteArray,
+        row: PackedFloat64Array,
+        targets: PackedInt64Array,
+        fire: Variant,
+        oldest: i64,
+        limits: PackedInt64Array,
+    ) -> PackedByteArray {
+        crate::calls::hit("GSSimInputBatch.encode_aimed");
+        let reticle = Some(crate::shot_aim::reticle_of(&fire));
+        let (Some(own), Some(limits)) = (packed(row.as_slice(), targets.as_slice(), reticle), limits_of(&limits))
+        else {
             return PackedByteArray::new();
         };
         let mut out = head.to_vec();

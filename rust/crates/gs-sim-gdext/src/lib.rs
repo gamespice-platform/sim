@@ -201,6 +201,8 @@ mod figure_rig;
 #[cfg(feature = "figure")]
 mod figure_steps;
 #[cfg(feature = "figure")]
+mod figure_strike;
+#[cfg(feature = "figure")]
 mod figure_tick;
 #[cfg(feature = "figure")]
 mod figure_ticks;
@@ -234,6 +236,7 @@ mod flat_trace;
 mod flights;
 mod fx_sweep;
 mod fx_weather;
+mod gait;
 #[cfg(feature = "rank")]
 mod goals;
 mod gs_combat;
@@ -394,6 +397,8 @@ mod match_air;
 mod match_state;
 #[cfg(feature = "weather")]
 mod match_weather;
+#[cfg(any(feature = "present", feature = "vehicle"))]
+mod mesh_bounds;
 #[cfg(feature = "present")]
 mod mesh_cut;
 #[cfg(feature = "motor")]
@@ -519,6 +524,8 @@ mod airdrift_port;
 mod player_controller;
 #[cfg(feature = "prey")]
 mod prey;
+#[cfg(feature = "prop_field")]
+mod prop_field;
 #[cfg(feature = "radar")]
 mod radar;
 #[cfg(feature = "audio")]
@@ -536,6 +543,8 @@ mod shot_impacts;
 #[cfg(feature = "audio")]
 mod shot_player;
 #[cfg(feature = "weather")]
+mod sky_light;
+#[cfg(feature = "weather")]
 mod snow_live;
 #[cfg(feature = "present")]
 mod stat_graph;
@@ -545,6 +554,7 @@ mod stomp_pairs;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
+mod wall_run_pose;
 #[cfg(feature = "weather")]
 mod weather;
 #[cfg(feature = "weather")]
@@ -597,6 +607,8 @@ mod map_places;
 mod map_pulses;
 #[cfg(feature = "volumes")]
 mod map_volumes;
+#[cfg(feature = "present")]
+mod motor_fit;
 #[cfg(feature = "movers")]
 mod movers;
 mod moves;
@@ -729,6 +741,8 @@ mod remote_render;
 #[cfg(feature = "remote_render")]
 mod remote_rows;
 mod replay;
+#[cfg(feature = "world_hold")]
+mod reticle_view;
 #[cfg(feature = "present")]
 mod ribbons;
 #[cfg(feature = "road")]
@@ -791,6 +805,8 @@ mod server_walk;
 mod sever;
 #[cfg(feature = "present")]
 mod shells;
+#[cfg(feature = "net_bits")]
+mod shot_aim;
 #[cfg(feature = "weapon")]
 mod shot_tally;
 #[cfg(feature = "weapon")]
@@ -826,6 +842,8 @@ mod stand_ins;
 mod stat_tally;
 #[cfg(feature = "snapshot_batch")]
 mod state_mirror;
+#[cfg(any(feature = "trace", feature = "prop_field"))]
+mod stir;
 #[cfg(feature = "figure")]
 mod support_hand;
 #[cfg(all(feature = "motor", feature = "surf_cache"))]

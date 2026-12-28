@@ -1,6 +1,7 @@
 //! `GSSimViewFollow`: a player's own arms on the drawn weapon, one call a frame. It reads the view model, the arms and
 //! the game's tuning statics by name and writes what the arms draw from. `GSSimViewArmsGuard` watches that they draw.
 
+use crate::mesh_bounds::measure;
 use crate::vehicle_game::{float, num, object};
 use crate::view_magazine::{self, MagazineHand};
 use godot::builtin::{AnyDictionary, EulerOrder};
@@ -72,27 +73,6 @@ pub(crate) fn holding(host: &Gd<Object>, arms: &Gd<Object>) -> bool {
 
 fn world(node: &Gd<Node3D>) -> Transform3D {
     node.get_global_transform()
-}
-
-/// Every drawn mesh under `node`, in the frame `to` gives it.
-fn measure(node: &Gd<Node>, to: Transform3D, mut found: Aabb) -> Aabb {
-    if let Ok(mesh) = node.clone().try_cast::<MeshInstance3D>() {
-        let own = mesh.get_aabb();
-        if mesh.is_visible() && own.has_volume() {
-            let own = to * own;
-            found = if found.has_volume() {
-                found.merge(own)
-            } else {
-                own
-            };
-        }
-    }
-    for child in node.get_children().iter_shared() {
-        if let Ok(child3) = child.clone().try_cast::<Node3D>() {
-            found = measure(&child, to * child3.get_transform(), found);
-        }
-    }
-    found
 }
 
 /// One frame of a player's own arms; [method setup] comes first.

@@ -104,6 +104,16 @@ fn mask_of(toys: &Gd<Object>, walls: i64) -> u32 {
     (walls | read::<i64>(toys, "loose_layer") | read::<i64>(toys, "solid_layer")) as u32
 }
 
+/// The meta a physics prop's body carries (gs-props' `GSPropPhysField`).
+pub const PHYS_PROP: &str = "phys_prop";
+
+fn on_prop(found: &VarDictionary) -> bool {
+    found
+        .get("collider")
+        .and_then(|c| c.try_to::<Gd<Object>>().ok())
+        .is_some_and(|c| c.has_meta(PHYS_PROP))
+}
+
 fn toy_of(found: &VarDictionary) -> Option<Gd<Object>> {
     let collider = found.get("collider")?.try_to::<Gd<Object>>().ok()?;
     if !collider.has_meta("gs_prop_toy") {
@@ -428,7 +438,7 @@ pub fn collect(
         }
         let step = along / length as f32 * 0.15;
         let found = cast(&mut space, end - step, end + step, mask, None);
-        if !found.is_empty() {
+        if !found.is_empty() && !on_prop(&found) {
             marks.push(&mark(
                 found_at(&found, "position"),
                 found_at(&found, "normal"),

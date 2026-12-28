@@ -3,13 +3,16 @@
 //! physics server. [method load_scene] walks the map's collision bodies once at map load; a baked
 //! blob ([method to_bytes], [method load_bytes]) is the hook for doing that at convert time.
 //! Moving bodies (`AnimatableBody3D`, or any body in the `trace_dynamic` group) are kept as
-//! body-space pieces and re-posed by [method sync_dynamic]. Each engine shape is also kept as a
+//! body-space pieces and re-posed by [method sync_dynamic] when they moved, so hundreds of resting
+//! props cost a pose read each. [method add_mover] and [method remove_mover] change the set after
+//! the load. Each engine shape is also kept as a
 //! Godot shape ([`GShape`]), so a box sweep is Godot's `cast_motion` to the bit; rays match
 //! Godot Physics within float noise. The game's parity suite checks both.
 
+use crate::stir::Stir;
 use godot::classes::{
     AnimatableBody3D, BoxShape3D, CollisionObject3D, ConcavePolygonShape3D, ConvexPolygonShape3D,
-    PhysicsServer3D, Shape3D, StaticBody3D,
+    PhysicsServer3D, RigidBody3D, Shape3D, StaticBody3D,
 };
 use godot::prelude::*;
 use gs_sim_motor::mirror_world::MirrorWorld;
@@ -61,6 +64,42 @@ struct Mover {
     body: InstanceId,
     pieces: Vec<Piece>,
     shapes: Vec<(GShape, Xf)>,
+    /// The pose and layer the mirror's dynamic lists hold it at.
+    held: (Transform3D, u32),
+    /// Where its pieces and its shapes start in those lists.
+    first: [usize; 2],
+    /// A physics prop, which can come to rest; a door or a platform is looked at every time.
+    rests: Option<(Gd<RigidBody3D>, Stir)>,
+    /// For how many syncs it has not moved.
+    still: u8,
+}
+
+/// A body asleep (or frozen) that has not moved for this many syncs is looked at when it stirs, and
+/// in one of [`IDLE_EVERY`] for whatever moves it without a word: hundreds of props at rest must not
+/// cost the tick a look at each.
+const STILL: u8 = 8;
+const IDLE_EVERY: usize = 16;
+
+impl Mover {
+    /// Its pieces and shapes where `held` puts them. Layer 0 (a broken prop) meets no query.
+    fn posed(&self) -> (Vec<Piece>, Vec<GShape>) {
+        let (global, layer) = self.held;
+        let x = xform(global);
+        let base = self.first[0] as u32;
+        let pieces = self.pieces.iter().map(|p| {
+            let mut p = p.transformed(&x);
+            p.layer = layer;
+            p
+        });
+        let shapes = self.shapes.iter().map(|(s, owner_xf)| {
+            let mut s = s.clone();
+            s.pieces = s.pieces.map(|k| base + k);
+            s.layer = layer;
+            s.pose(gxf(global).mul(owner_xf));
+            s
+        });
+        (pieces.collect(), shapes.collect())
+    }
 }
 
 /// The shape the physics server holds for `shape`, in shape space, as the server's GJK sees it:
@@ -141,6 +180,10 @@ pub struct GSSimTraceMirror {
     /// The Godot shapes of the staged pieces, for [`Mirror::with_shapes`].
     staged_shapes: Vec<GShape>,
     movers: Vec<Mover>,
+    /// The mirror whose dynamic lists hold `movers` in order; anything else is laid out anew.
+    laid: Option<Arc<Mirror>>,
+    /// Calls of `sync_dynamic`, to spread the looks at bodies at rest.
+    syncs: usize,
     /// Shapes the mirror does not carry (spheres, capsules, height maps), seen at load.
     skipped: i64,
     /// The id the next staged shape's pieces get.
@@ -191,6 +234,10 @@ impl GSSimTraceMirror {
     fn add_body(&mut self, body: Gd<CollisionObject3D>) {
         let moving =
             body.clone().try_cast::<AnimatableBody3D>().is_ok() || body.is_in_group(DYNAMIC_GROUP);
+        self.add_body_as(body, moving);
+    }
+
+    fn add_body_as(&mut self, body: Gd<CollisionObject3D>, moving: bool) {
         if !moving && body.clone().try_cast::<StaticBody3D>().is_err() {
             return;
         }
@@ -242,7 +289,15 @@ impl GSSimTraceMirror {
                 body: body.instance_id(),
                 pieces,
                 shapes,
+                held: (global, layer),
+                first: [0; 2],
+                rests: body.clone().try_cast::<RigidBody3D>().ok().map(|b| {
+                    let stir = Stir::of(&b);
+                    (b, stir)
+                }),
+                still: 0,
             });
+            self.laid = None;
         }
     }
 
@@ -270,6 +325,20 @@ impl GSSimTraceMirror {
             out.set("fraction", &h.fraction.to_variant());
         }
         out
+    }
+
+    /// Fills the mirror's dynamic lists from every mover, in order.
+    fn lay_out(&mut self) {
+        let (mut pieces, mut shapes) = (Vec::new(), Vec::new());
+        for m in &mut self.movers {
+            m.first = [pieces.len(), shapes.len()];
+            let (p, s) = m.posed();
+            pieces.extend(p);
+            shapes.extend(s);
+        }
+        self.mirror.set_dynamic(pieces);
+        self.mirror.set_dynamic_shapes(shapes);
+        self.laid = Some(self.mirror.clone());
     }
 }
 
@@ -350,31 +419,98 @@ impl GSSimTraceMirror {
         self.mirror = Arc::new(Mirror::with_shapes(pieces, shapes));
     }
 
-    /// Re-poses the moving bodies from their current transforms; a freed body drops out. Call it
-    /// on the main thread once a tick, before the tick's queries.
+    /// Re-poses the moving bodies that moved or changed layer since the last call; a freed body
+    /// drops out. A sleeping or frozen `RigidBody3D` is looked at when it emits
+    /// `sleeping_state_changed`; one that a script moves, hides or frees without that can show up to
+    /// 15 calls late. Call it on the main thread once a tick, before the tick's queries.
     #[func]
     fn sync_dynamic(&mut self) {
         crate::calls::hit("GSSimTraceMirror.sync_dynamic");
-        let mut posed = Vec::new();
-        let mut shapes = Vec::new();
-        self.movers.retain(|m| {
+        let before = self.movers.len();
+        let mut moved = Vec::new();
+        let mut row = 0;
+        self.syncs = self.syncs.wrapping_add(1);
+        let syncs = self.syncs;
+        self.movers.retain_mut(|m| {
+            if let Some((_, stir)) = &m.rests {
+                if stir.take() {
+                    m.still = 0;
+                } else if m.still >= STILL && !(row + syncs).is_multiple_of(IDLE_EVERY) {
+                    row += 1;
+                    return true;
+                }
+            }
             let Ok(body) = Gd::<CollisionObject3D>::try_from_instance_id(m.body) else {
                 return false;
             };
-            let global = body.get_global_transform();
-            let x = xform(global);
-            let base = posed.len() as u32;
-            posed.extend(m.pieces.iter().map(|p| p.transformed(&x)));
-            for (s, owner_xf) in &m.shapes {
-                let mut s = s.clone();
-                s.pieces = s.pieces.map(|k| base + k);
-                s.pose(gxf(global).mul(owner_xf));
-                shapes.push(s);
+            let now = (body.get_global_transform(), body.get_collision_layer());
+            if m.held != now {
+                m.held = now;
+                m.still = 0;
+                moved.push(row);
+            } else if let Some((body, _)) = &m.rests {
+                m.still = (m.still + 1).min(STILL);
+                if m.still == STILL && !body.is_sleeping() && !body.is_freeze_enabled() {
+                    m.still = 0;
+                }
             }
+            row += 1;
             true
         });
-        self.mirror.set_dynamic(posed);
-        self.mirror.set_dynamic_shapes(shapes);
+        let laid = self
+            .laid
+            .as_ref()
+            .is_some_and(|m| Arc::ptr_eq(m, &self.mirror));
+        if !laid || self.movers.len() != before {
+            self.lay_out();
+        } else if !moved.is_empty() {
+            let movers = &self.movers;
+            self.mirror.edit_dynamic(|pieces, shapes| {
+                for m in moved.iter().map(|&i| &movers[i]) {
+                    let (p, s) = m.posed();
+                    for (at, one) in pieces[m.first[0]..].iter_mut().zip(p) {
+                        *at = one;
+                    }
+                    for (at, one) in shapes[m.first[1]..].iter_mut().zip(s) {
+                        *at = one;
+                    }
+                }
+            });
+        }
+    }
+
+    /// Adds [param body] as a moving body after the load (a physics prop, a spawned platform),
+    /// whatever its class or groups; the next [method sync_dynamic] puts it in the mirror. Its
+    /// shapes are read now: boxes, convex hulls or trimeshes. False when it has none of them or is
+    /// already in.
+    #[func]
+    fn add_mover(&mut self, body: Gd<CollisionObject3D>) -> bool {
+        crate::calls::hit("GSSimTraceMirror.add_mover");
+        let id = body.instance_id();
+        if self.movers.iter().any(|m| m.body == id) {
+            return false;
+        }
+        self.add_body_as(body, true);
+        if self.movers.last().is_some_and(|m| m.pieces.is_empty()) {
+            self.movers.pop();
+            return false;
+        }
+        true
+    }
+
+    /// Takes [param body] out of the moving bodies from the next [method sync_dynamic] on. False
+    /// when it is not one of them.
+    #[func]
+    fn remove_mover(&mut self, body: Gd<CollisionObject3D>) -> bool {
+        crate::calls::hit("GSSimTraceMirror.remove_mover");
+        let before = self.movers.len();
+        let id = body.instance_id();
+        self.movers.retain(|m| m.body != id);
+        if self.movers.len() == before {
+            return false;
+        }
+        self.laid = None;
+        true
     }
 
     /// The static pieces and shapes as a bake blob (`GSCM` v3), for a map converter to store.

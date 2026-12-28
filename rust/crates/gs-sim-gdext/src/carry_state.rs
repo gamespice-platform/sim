@@ -59,6 +59,13 @@ impl GSSimCarryState {
         self.state.fired(bolt);
     }
 
+    /// A gun bash that takes [param seconds]; the gun and both hands go with it.
+    #[func]
+    fn bashed(&mut self, seconds: f64) {
+        crate::calls::hit("GSSimCarryState.bashed");
+        self.state.bashed(seconds);
+    }
+
     /// How the gun in hand kicks from now on: a multiplier on the style's kick and climb, degrees of roll at its top and
     /// the seconds it takes to go. Told when the gun changes; 1, 0 and 0.18 is the style's own kick.
     #[func]

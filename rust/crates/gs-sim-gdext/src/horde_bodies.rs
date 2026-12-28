@@ -7,7 +7,7 @@ use godot::builtin::VarDictionary;
 use godot::classes::CharacterBody3D;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
-use gs_sim_zombie::body::{Body, step, waits};
+use gs_sim_zombie::body::{Body, step, turn_to, waits};
 
 use crate::roster_tick::{field, is, put};
 use crate::survivors::GSSimWaterBoxes;
@@ -22,6 +22,10 @@ const SPECIAL: u8 = 2;
 const TICK: i64 = 1;
 /// `next`: the stuck watch wants something done about this row ([method GSSimHordeBodies.rescue_act]).
 const LOOK: i64 = 2;
+/// `ZzZombieBody.Anim.ATTACK`.
+const ATTACK: i64 = 3;
+/// How fast a body turns to the prop it tears at, radians a second.
+const STRIKE_TURN: f64 = std::f64::consts::TAU;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -37,6 +41,7 @@ macro_rules! names {
 names! {
     _waited, stride, flying, hovering, hover_velocity, push, anchored, climb_top, climb_speed, wish, cheap_step,
     ticks_since_leap, last_floor_at, landed_this_tick, speed_scale, limb_mask, limb_speed_scale, radius, height, mirror,
+    brain, bashing, anim,
 }
 
 struct Row {
@@ -57,6 +62,10 @@ struct Row {
     /// When the stuck watch was last shown this row.
     looked: Option<f64>,
     npc: Option<Gd<Object>>,
+    /// The prop it tears at, told each tick by `GSSimPropField.crowd` and taken by `begin`.
+    strike: Option<Vec3>,
+    /// The yaw it was last turned to at a prop: its brain turns it to its quarry in between.
+    yaw: Option<f64>,
 }
 
 /// What one tick is run with.
@@ -145,6 +154,8 @@ impl GSSimHordeBodies {
                 let object = body.clone().upcast::<Object>();
                 let had = old.remove(&body.instance_id());
                 let looked = had.as_ref().and_then(|r| r.looked);
+                let strike = had.as_ref().and_then(|r| r.strike);
+                let yaw = had.as_ref().and_then(|r| r.yaw);
                 let bits = flags.get(i).unwrap_or(0);
                 Some(Row {
                     plain: bits & PLAIN != 0,
@@ -158,6 +169,8 @@ impl GSSimHordeBodies {
                     landed: true,
                     looked,
                     npc: npcs.at(i).try_to().ok(),
+                    strike,
+                    yaw,
                     held: had.map_or_else(|| Held::new(body, step_up), |r| r.held),
                     object,
                 })
@@ -167,7 +180,8 @@ impl GSSimHordeBodies {
 
     /// Starts a tick of [param count] ticks of [param delta] seconds at [param speed] times each body's own pace, with
     /// the stuck watch shown a row every [param look_every] seconds of [param now] (never when negative). The rows are
-    /// then run by [method next].
+    /// then run by [method next]. A body that [method GSSimPropField.crowd] has at a prop, and whose brain is `bashing`,
+    /// is stood there first, turned to it and swinging.
     #[func]
     fn begin(&mut self, delta: f64, count: i64, speed: f64, now: f64, look_every: f64) {
         crate::calls::hit("GSSimHordeBodies.begin");
@@ -182,6 +196,7 @@ impl GSSimHordeBodies {
         self.at = 0;
         self.rescue = None;
         self.act = None;
+        self.strike(delta * count as f64);
     }
 
     /// This tick's stuck watch: [param survivors] is `ZzHorde._survivors`, [param live] how many infected are left and
@@ -270,6 +285,73 @@ impl GSSimHordeBodies {
         }
         -1
     }
+}
+
+impl GSSimHordeBodies {
+    /// Poses the bodies at a prop, after every brain has thought and before any body moves.
+    fn strike(&mut self, delta: f64) {
+        let k = &self.k;
+        for (id, row) in self.ids.iter().zip(&mut self.rows) {
+            let Some(row) = row else { continue };
+            let from = row.yaw.take();
+            let Some(at) = row.strike.take() else {
+                continue;
+            };
+            if !row.held.body.is_instance_valid()
+                || field(&row.object, &k.flying).unwrap_or(false)
+                || !id.is_some_and(|id| bashes(k, id))
+            {
+                continue;
+            }
+            put(&mut row.object, &k.wish, Vector3::ZERO);
+            put(&mut row.object, &k.anim, ATTACK);
+            let here = row.held.body.get_global_position();
+            let to = gv(at) - here;
+            if to.x.hypot(to.z) < 0.001 {
+                continue;
+            }
+            let from = from.unwrap_or_else(|| {
+                let back = row.held.body.get_global_basis().col_c();
+                f64::from(back.x).atan2(f64::from(back.z))
+            });
+            let yaw = turn_to(
+                from,
+                f64::from(-to.x).atan2(f64::from(-to.z)),
+                STRIKE_TURN * delta,
+            );
+            row.yaw = Some(yaw);
+            let ahead = Vector3::new(-yaw.sin() as f32, 0.0, -yaw.cos() as f32);
+            row.held.body.look_at(here + ahead);
+        }
+    }
+
+    /// Shows `f` every body still there: its script, the body, its radius, its height and the prop it is to tear at.
+    #[cfg(feature = "prop_field")]
+    pub(crate) fn each(
+        &mut self,
+        mut f: impl FnMut(&mut Gd<Object>, &Gd<CharacterBody3D>, f64, f64, &mut Option<Vec3>),
+    ) {
+        for row in self.rows.iter_mut().flatten() {
+            if row.held.body.is_instance_valid() {
+                f(
+                    &mut row.object,
+                    &row.held.body,
+                    row.radius,
+                    row.height,
+                    &mut row.strike,
+                );
+            }
+        }
+    }
+}
+
+/// Whether the brain of the npc `id` tears at what is in its way: not one staggered, frozen or driven by a player.
+fn bashes(k: &Names, id: InstanceId) -> bool {
+    Gd::<Object>::try_from_instance_id(id)
+        .ok()
+        .and_then(|npc| field::<Gd<Object>>(&npc, &k.brain))
+        .and_then(|brain| field(&brain, &k.bashing))
+        .unwrap_or(false)
 }
 
 fn pace(k: &Names, row: &mut Row, told: &Told) -> f64 {

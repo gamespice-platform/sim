@@ -28,6 +28,7 @@ const BITS: usize = 2;
 /// `GSWeaponDef.Fire`'s modes that fire on a fresh press only.
 const SEMI: i64 = 0;
 const BURST: i64 = 2;
+const CHARGE: i64 = 3;
 /// The row sizes of `act`'s input and answer, and of `coast`'s answer.
 const INTS: usize = 6;
 const FLOATS: usize = 7;
@@ -64,7 +65,8 @@ names! {
     player,
     last_move, last_fire, last_view_lag, last_view_back, last_view_tick, last_view_base, command_row,
     // Its trigger.
-    trigger_down, current, fire_mode,
+    trigger_down, def, charge_requires_min, charge_ticks, tick_rate, authored_tick_rate, _held_ticks,
+    current, fire_mode,
 }
 
 /// The state name of a dead bot's intent and the array method a typed array is written with.
@@ -334,11 +336,21 @@ impl GSSimRosterBots {
             };
             let want = row[BITS] & FIRE != 0;
             let was = field::<bool>(&mind, &self.k.trigger_down).unwrap_or(false);
-            let down = want && !(was && self.fresh_press_only(&bot));
+            // The weapon is only asked while the trigger is wanted or down.
+            let down = (want || was)
+                && match self.trigger(&bot) {
+                    Trigger::Held => want,
+                    Trigger::Fresh => want && !was,
+                    // Once drawing, hold to a full charge and then let go: the shot is the release.
+                    Trigger::Charge { full } if was => !full,
+                    Trigger::Charge { .. } => want,
+                };
             if down != was {
                 put(&mut mind, &self.k.trigger_down, down);
             }
-            if want && !down {
+            if down {
+                row[BITS] |= FIRE;
+            } else {
                 row[BITS] &= !FIRE;
             }
         }
@@ -767,6 +779,17 @@ impl GSSimRosterBots {
     }
 }
 
+/// How a weapon takes the trigger.
+enum Trigger {
+    Held,
+    /// A shot or a burst per press.
+    Fresh,
+    /// The shot goes when the trigger is let go; `full` once held for the whole charge.
+    Charge {
+        full: bool,
+    },
+}
+
 /// What a bot wants of its body this tick.
 struct Wish {
     /// Fire, crouch, jump, walk, air jump, throw, use and stranded from bit 0 on.
@@ -779,20 +802,34 @@ struct Wish {
 }
 
 impl GSSimRosterBots {
-    /// Whether the gun in the bot's hands fires once a press. No gun counts as automatic.
-    fn fresh_press_only(&self, bot: &Gd<Object>) -> bool {
+    /// How the gun in the bot's hands takes the trigger. No gun counts as automatic.
+    fn trigger(&self, bot: &Gd<Object>) -> Trigger {
+        self.trigger_of(bot).unwrap_or(Trigger::Held)
+    }
+
+    fn trigger_of(&self, bot: &Gd<Object>) -> Option<Trigger> {
         let k = &self.k;
-        let Some(mut arsenal) = field::<Option<Gd<Object>>>(bot, &k.arsenal).flatten() else {
-            return false;
-        };
-        let Ok(Some(mut slot)) = arsenal.call(&k.current, &[]).try_to::<Option<Gd<Object>>>()
-        else {
-            return false;
-        };
-        matches!(
-            slot.call(&k.fire_mode, &[]).try_to::<i64>(),
-            Ok(SEMI | BURST)
-        )
+        let mut arsenal = field::<Option<Gd<Object>>>(bot, &k.arsenal).flatten()?;
+        let mut slot: Gd<Object> = arsenal.call(&k.current, &[]).try_to::<Option<_>>().ok()??;
+        match slot.call(&k.fire_mode, &[]).try_to::<i64>().ok()? {
+            SEMI | BURST => Some(Trigger::Fresh),
+            CHARGE => {
+                let def: Gd<Object> = slot.get(&k.def).try_to().ok()?;
+                // A thrown weapon is charged too; the throw owns its own timing.
+                if !field::<bool>(&def, &k.charge_requires_min)? {
+                    return None;
+                }
+                let ticks = crate::bot_guns::ticks_at(
+                    field(&def, &k.charge_ticks)?,
+                    field(&arsenal, &k.tick_rate)?,
+                    field(&def, &k.authored_tick_rate)?,
+                );
+                Some(Trigger::Charge {
+                    full: field::<i64>(&arsenal, &k._held_ticks)? >= ticks,
+                })
+            }
+            _ => None,
+        }
     }
 
     /// Whether the map's surf pilot could change what a bot does this tick: it rides, its route reached a ride edge, a

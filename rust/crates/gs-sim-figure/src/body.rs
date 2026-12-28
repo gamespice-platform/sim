@@ -14,6 +14,9 @@ use gs_sim_math::{
 
 /// `GSHumanoidLegs.WALL_LIFT`: how far a raised foot stands off the wall per metre it is raised.
 pub const WALL_LIFT: f64 = 0.6;
+/// `GSHumanoidLegs.WALL_CONTACT`: a foot within this part of its leg's reach of its rest height
+/// is on the wall, not off it by a share of that.
+pub const WALL_CONTACT: f64 = 0.01;
 
 const RIGHT: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 
@@ -282,8 +285,13 @@ pub fn on_wall<P: Pose>(p: &mut P, legs: &[WallLeg; 2], wall: &Wall, up: Vec3, w
         let span = ((knee.origin - hip).length() as f64
             + knee.basis_xform(leg.end_local).length() as f64)
             * 0.98;
+        // Only a figure fully on the wall plants; easing on and off, the band would pop the knee.
+        let contact = span * WALL_CONTACT * weight.powi(8);
         let target = within(wall, hip, wall.project(ankles[k]), span)
-            + wall.normal.scale(heights[k].max(0.0)).scale(WALL_LIFT);
+            + wall
+                .normal
+                .scale((heights[k] - contact).max(0.0))
+                .scale(WALL_LIFT);
         let w = weight as f32;
         let a = ankles[k];
         let goal = Vec3::new(

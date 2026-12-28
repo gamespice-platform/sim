@@ -29,6 +29,9 @@ class Body:
 	var height := 1.75
 	var mirror := false
 	var asked := 0
+	var at_prop := false
+	var anim := 0
+	var bash_scale := 1.0
 
 	func limb_speed_scale() -> float:
 		asked += 1

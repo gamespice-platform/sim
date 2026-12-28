@@ -132,6 +132,8 @@ pub struct Flags {
     pub overlay_loop: bool,
     pub action: bool,
     pub action_full: bool,
+    /// The gun is on the back for an emote: the hands neither carry nor hold it.
+    pub slung: bool,
     /// The clip playing now is the sprint.
     pub on_sprint: bool,
     /// The figure has an animation player, and that has these clips.
@@ -319,7 +321,7 @@ impl Mind {
         self.ease_stance(m, delta);
         let stop = self.end_action();
         let f = self.flags;
-        let gun = f.hold == Hold::Gun;
+        let gun = f.hold == Hold::Gun && !(f.slung && f.action);
         let carry_sprint = if m.has_sprinting {
             f.sprinting
         } else {
@@ -347,7 +349,7 @@ impl Mind {
         }
         let pumping = ((carry_sprint && m.has_sprinting)
             || (f.hold == Hold::Melee && self.state == State::Run))
-            && !gun
+            && f.hold != Hold::Gun
             && standing
             && !f.overlay
             && (matches!(self.state, State::Run | State::Walk) || now.on_wall);
@@ -905,6 +907,19 @@ mod tests {
         let raised = mind.sprint;
         assert_eq!(probe(&mut mind, false), 5, "two ahead, two aside");
         assert!(mind.sprint < raised, "clear again, so it comes down");
+    }
+
+    #[test]
+    fn a_slung_gun_is_not_carried() {
+        let mut mind = drawn();
+        mind.flags.hold = Hold::Gun;
+        assert!(mind.step(&Motion::default(), &now(0.0), clear).carrying);
+        (mind.flags.slung, mind.flags.action) = (true, true);
+        assert!(!mind.step(&Motion::default(), &now(0.0), clear).carrying);
+        // The step that ends the emote carries again, though the figure's `slung` is not pushed yet.
+        mind.flags.overlay_loop = true;
+        assert!(mind.step(&Motion::default(), &now(6.0), clear).stop);
+        assert!(!mind.flags.action);
     }
 
     #[test]
