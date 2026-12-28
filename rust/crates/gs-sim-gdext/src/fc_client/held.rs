@@ -15,7 +15,7 @@ use std::rc::Rc;
 names! {
     // The body.
     held, replaying_gun, mirrored, mirror_weapon, mirror_fire_seq, mirror_fire_kind, mirror_switching, mirror_reloading,
-    mirror_charge, mirror_fitted, weapons, arsenal, health, alive, aim_held, figure, body_mesh, beyond_figure, _riding,
+    mirror_charge, mirror_aiming, mirror_fitted, weapons, arsenal, health, alive, aim_held, figure, body_mesh, beyond_figure, _riding,
     _fell, _held_sprite, _present_held_sprite, held_equip_allowed, _equip_held, _fit_held, _held_fitted, _tick_held,
     _held_thin, _held_native, _held_told, _held_told_state, _held_told_charge, _held_told_id, _seen_fire_seq, _held_hooks,
     _fore_gun, _fore_own, _fore_found, _fore_figure, _fore_node, _held_code_slot, _held_code_def, _held_code_cat,
@@ -408,7 +408,7 @@ pub(crate) fn present(this: &Gd<GSSimFcHeld>, mut player: Script, remote: bool) 
     let alive = alive(&player, &k);
     let state = i64::from(gun.switching)
         | i64::from(gun.reloading && alive) << 1
-        | i64::from(!mirrored && alive && yes(&player, &k.aim_held)) << 2
+        | i64::from(alive && yes(&player, if mirrored { &k.mirror_aiming } else { &k.aim_held })) << 2
         | i64::from(shown) << 3;
     let same = equipped == gun.id
         && field::<StringName>(&player, &k._held_told_id).is_some_and(|told| told == gun.id);
@@ -537,7 +537,6 @@ pub(crate) fn tell(player: &Script, id: &StringName, state: i64, charge: f64) {
     if hooks & RELOADING != 0 {
         held.call(&k.on_reloading, &[(state & 2 != 0).to_variant()]);
     }
-    // Aiming is not replicated: only a body this client drives shoulders its gun for it (a shot does for all).
     if hooks & AIMING != 0 {
         held.call(&k.on_aiming, &[(state & 4 != 0).to_variant()]);
     }

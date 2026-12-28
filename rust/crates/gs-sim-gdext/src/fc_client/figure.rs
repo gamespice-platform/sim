@@ -12,7 +12,11 @@ use std::rc::Rc;
 
 /// `GSHumanoidFigure.Hold`.
 const HOLD_NONE: i64 = 0;
+const HOLD_GUN: i64 = 1;
 const HOLD_MELEE: i64 = 2;
+/// `AwWeaponNet.KIND_SWING` and `KIND_THROW`.
+const KIND_SWING: i64 = 2;
+const KIND_THROW: i64 = 5;
 /// A gun with no model to draw is not waited for past this many steps.
 const HOLD_WAIT_STEPS: i64 = 90;
 /// The fewest figures stepped per call while a budget is set (the budget is looked at between calls).
@@ -28,8 +32,8 @@ names! {
     _f, _figure_fire_seq, _figure_fist, _figure_frozen, _figure_gun_drawn, _figure_hold_id, _figure_hold_kind,
     _figure_hold_wait, _figure_hold_waited, _figure_motion, _figure_take_up, _figure_throws, _move_dash, _move_launch,
     _move_walls, _riding, _stride_from, _stride_frame, _stride_scale, _stride_seeded, _stride_v, _windup_was, animate,
-    animate_all, arms, arsenal, body_mesh, carry, controller, current_def, dash, figure, fire_seq, fist, id, is_alive,
-    ladder, launch, mirror_fire_seq, mirror_weapon, mirrored, mode_id, move_poses_drawn, on_throw, on_windup, pitch,
+    animate_all, arms, arsenal, body_mesh, carry, controller, current_def, dash, figure, fire_seq, fire_kind, throws_blade, bash, fist, id, is_alive,
+    ladder, launch, mirror_fire_seq, mirror_fire_kind, mirror_weapon, mirrored, mode_id, move_poses_drawn, on_throw, on_windup, pitch,
     play_move, radius, resume, set_hold, set_motion, set_throw_charge, sprinting, swim, swing, throw_release, tunables,
     view_model, visible, wall_jump, wall_normal, weapons, weight, windup, FIST_SECONDS,
 }
@@ -136,16 +140,33 @@ pub(crate) fn play_move(
     }
 }
 
-/// A use of what the closed fist holds: a blade is swung, a grenade thrown overhand.
+/// What the body last did with its weapon (`AwWeaponNet.KIND_*`): the mirrored one, else the gun's.
+fn used_kind(body: &Gd<Object>, k: &Names) -> i64 {
+    if yes(body, &k.mirrored) {
+        return field(body, &k.mirror_fire_kind).unwrap_or(0);
+    }
+    child(body, &k.weapons).map_or(0, |w| field(&w, &k.fire_kind).unwrap_or(0))
+}
+
+/// The throw of the arm: a knife thrown by a stabbing hand looks unlike a grenade.
+fn throw(body: &Gd<Object>, figure: &mut Gd<Object>, k: &Names) {
+    figure.set(&k.throws_blade, &(!yes(body, &k._figure_throws)).to_variant());
+    figure.call(&k.throw_release, &[]);
+}
+
+/// A use of what the figure holds: a blade is swung, a grenade thrown overhand, a gun driven into them.
 pub(crate) fn strike(this: &mut Gd<GSSimFcFigures>, body: &Gd<Object>, figure: &mut Gd<Object>) {
     let names = names_of(this);
     let k = &*names;
-    let how = if yes(body, &k._figure_throws) {
-        &k.throw_release
+    if yes(body, &k._figure_throws) || used_kind(body, k) == KIND_THROW {
+        throw(body, figure, k);
+    } else if field::<i64>(body, &k._figure_hold_kind) == Some(HOLD_GUN) {
+        if figure.has_method(&k.bash) {
+            figure.call(&k.bash, &[]);
+        }
     } else {
-        &k.swing
-    };
-    figure.call(how, &[]);
+        figure.call(&k.swing, &[]);
+    }
 }
 
 /// The velocity [param body] strides and leans by: the drawn one, its ground part cut to the ground the drawn body
@@ -234,7 +255,7 @@ fn wind_up(
         hands.call(&k.on_windup, &[windup.to_variant()]);
     }
     if was >= 0.0 && windup < 0.0 && alive {
-        figure.call(&k.throw_release, &[]);
+        throw(body, figure, k);
         // The owner's knife leaves on the server, so no throw outcome reaches the hands: the release plays from here.
         if let Some(hands) = &mut hands
             && hands.has_method(&k.on_throw)
@@ -362,7 +383,8 @@ pub(crate) fn animate(
     };
     motion.set("sprinting", sprinting);
     let was: i64 = field(body, &k._figure_fire_seq).unwrap_or(seq);
-    if kind == HOLD_MELEE && uses_between(was, seq, wrap) > 0 {
+    let struck = kind == HOLD_MELEE || (kind == HOLD_GUN && used_kind(body, k) == KIND_SWING);
+    if struck && uses_between(was, seq, wrap) > 0 {
         strike(this, body, &mut figure);
     }
     if was != seq {
