@@ -49,7 +49,8 @@ fn flakes_for(rain: bool, density: f64, quality: i64) -> i64 {
     if quality == QUALITY_OFF || density <= 0.0 {
         return 0;
     }
-    let base = if rain { 3000.0 } else { 2500.0 };
+    // Snow flakes are small (gs-fx), so there are more of them.
+    let base = if rain { 3000.0 } else { 5000.0 };
     let tier = if quality == QUALITY_LOW { 0.3 } else { 1.0 };
     ((base * density * tier) as i64).min(MAX_FLAKES)
 }
