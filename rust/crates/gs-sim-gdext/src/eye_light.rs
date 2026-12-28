@@ -1,5 +1,5 @@
 //! `GSSimEyeLight`: this client's own flashlight and the housekeeping of everybody else's, once a frame. The beams
-//! themselves are placed by `GSSimPlayerBeams`, `GSSimRoundFrame` or the game's own pass.
+//! themselves are placed by `GSSimPlayerBeams`, `GSSimEyeBeams`, `GSSimRoundFrame` or the game's own pass.
 
 use crate::names::{held, names, read, write};
 use godot::builtin::{AnyDictionary, vdict};
@@ -14,6 +14,7 @@ names!(Keys {
     on,
     flashlight,
     watching,
+    downed,
     health,
     alive,
     apply_state,
@@ -48,6 +49,7 @@ impl GSSimEyeLight {
         let k = &self.k;
         read::<bool>(player, &k.flashlight)
             && !read::<bool>(player, &k.watching)
+            && !read::<bool>(player, &k.downed)
             && held::<Object>(player, &k.health)
                 .is_none_or(|health| read::<bool>(&health, &k.alive))
     }

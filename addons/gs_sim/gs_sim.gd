@@ -164,6 +164,8 @@ const MODULES := {
 	&"hurt_sway": &"GSSimHurtSway",
 	&"worn_trail": &"GSSimWornTrail",
 	&"eye_light": &"GSSimEyeLight",
+	&"eye_beams": &"GSSimEyeBeams",
+	&"held_light": &"GSSimHeldLight",
 	&"locomotion": &"GSSimLocomotion",
 	&"anim_graph": &"GSSimAnimGraph",
 	&"anim_machine": &"GSSimAnimMachine",

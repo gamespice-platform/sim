@@ -208,7 +208,11 @@ mod engine_notes;
 #[cfg(feature = "present")]
 mod player_beams;
 #[cfg(feature = "present")]
+mod eye_beams;
+#[cfg(feature = "present")]
 mod eye_light;
+#[cfg(feature = "present")]
+mod held_light;
 #[cfg(feature = "trace")]
 mod flat_trace;
 mod flights;
