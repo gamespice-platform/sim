@@ -215,6 +215,7 @@ const MODULES := {
 	&"fc_posts": &"GSSimFcPosts",
 	&"fc_gun_turns": &"GSSimFcGunTurns",
 	&"shot_rows": &"GSSimShotRows",
+	&"fc_touch": &"GSSimFcTouch",
 	&"bot_spacing": &"GSSimBotSpacing",
 	&"roster_reads": &"GSSimRosterReads",
 	&"spectate": &"GSSimSpectate",

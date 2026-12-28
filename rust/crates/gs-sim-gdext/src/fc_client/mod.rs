@@ -12,5 +12,7 @@ pub(crate) mod held;
 pub(crate) mod kill_screen;
 #[cfg(feature = "remote_render")]
 pub(crate) mod own_view;
+#[cfg(feature = "present")]
+pub(crate) mod touch;
 #[cfg(feature = "remote_render")]
 pub(crate) mod view;
