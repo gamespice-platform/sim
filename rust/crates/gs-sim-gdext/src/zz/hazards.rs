@@ -18,6 +18,8 @@ const LONGEST_FLIGHT: f64 = 8.0;
 const SURVIVOR_AFTERBURN: f64 = 0.6;
 /// `ZzZombieBody.FLAG_BURNING`.
 const FLAG_BURNING: i64 = 1;
+/// How high a zombie's eyes are.
+const ZOMBIE_EYE: f32 = 1.5;
 /// How far off a surface a bounced grenade is put.
 const OFF_WALL: f32 = 0.02;
 
@@ -52,6 +54,16 @@ pub(super) fn field(of: &Gd<Object>, name: &str) -> f64 {
 
 pub(super) fn table(of: &Gd<Object>, name: &str) -> VarDictionary {
     of.get(name).try_to().unwrap_or_default()
+}
+
+/// One row of `GSUtilityZones.victims`.
+fn victim(id: i64, feet: Variant, eye: Variant, forward: Variant) -> Variant {
+    let mut row = VarDictionary::new();
+    put(&mut row, "id", id.to_variant());
+    put(&mut row, "position", feet);
+    put(&mut row, "eye", eye);
+    put(&mut row, "forward", forward);
+    row.to_variant()
 }
 
 /// The entries' ids now: a callback may add or drop entries while the loop runs.
@@ -254,6 +266,58 @@ impl GSSimZombieHazards {
         fly(&mut hazards, &mut world, now, gravity, delta, &tuned);
         spread(&mut hazards, &mut world, now, delta, &tuned);
         burn(&hazards, &mut world.game, now, tuned("hazard_burn_dps") * delta);
+    }
+
+    /// Every survivor and zombie near a going-off grenade or a fire still burning (the entries of `_spots`), each once,
+    /// as `GSUtilityZones` wants them.
+    #[func]
+    fn victims(grenades: Gd<Object>) -> VarArray {
+        crate::calls::hit("GSSimZombieHazards.victims");
+        let mut out = VarArray::new();
+        let Some(mut game) = object(grenades.get("game")) else {
+            return out;
+        };
+        let Ok(spots) = grenades.get("_spots").try_to::<AnyArray>() else {
+            return out;
+        };
+        let mut horde = object(game.get("horde"));
+        let mut seen = std::collections::HashSet::new();
+        for spot in spots.iter_shared().filter_map(|s| s.try_to::<VarDictionary>().ok()) {
+            let (at, reach) = (point(&spot, "at"), real(&spot, "reach", 0.0));
+            let around = [at.to_variant(), reach.to_variant(), reach.to_variant()];
+            let near = game.call("survivors_within", &around).try_to::<AnyArray>();
+            for mut player in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
+                let id: i64 = read(&player, "entity_id");
+                if !seen.insert(id) {
+                    continue;
+                }
+                let feet = player.call("feet", &[]);
+                let eye = player.call("eye_position", &[]);
+                let forward = player.call("aim_direction", &[]);
+                out.push(&victim(id, feet, eye, forward));
+            }
+            let Some(horde) = horde.as_mut() else {
+                continue;
+            };
+            let near = horde.call("zombies_near", &around[..2]).try_to::<AnyArray>();
+            for mut npc in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
+                let id = horde
+                    .call("entity_id_for", &[npc.to_variant()])
+                    .try_to::<i64>()
+                    .unwrap_or(0);
+                if id == 0 || !seen.insert(id) {
+                    continue;
+                }
+                let forward = npc
+                    .get("node")
+                    .try_to::<Gd<Node3D>>()
+                    .map_or(Vector3::FORWARD, |node| -node.get_global_transform().basis.col_c());
+                let feet: Vector3 = npc.call("position", &[]).try_to().unwrap_or_default();
+                let eye = feet + Vector3::new(0.0, ZOMBIE_EYE, 0.0);
+                out.push(&victim(id, feet.to_variant(), eye.to_variant(), forward.to_variant()));
+            }
+        }
+        out
     }
 
     /// One tick of the grenades in the air (`zz_grenades.gd`): `_go_off` for one that is done, `hazards.bounced` for one
