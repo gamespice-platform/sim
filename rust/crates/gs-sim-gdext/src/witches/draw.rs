@@ -7,6 +7,7 @@
 
 use std::rc::Rc;
 
+use godot::builtin::AnyArray;
 use godot::classes::light_3d::Param;
 use godot::classes::{
     Engine, Environment, Light3D, Node3D, PhysicsDirectSpaceState3D, RandomNumberGenerator, VisualInstance3D,
@@ -294,7 +295,7 @@ impl Frame<'_> {
 
     /// Every door swung towards where it stands: open for a player who opened it, and as far as a witch in its doorway
     /// holds it.
-    fn doors(&mut self, house: &House, cfg: &Config, slots: &VarArray) {
+    fn doors(&mut self, house: &House, cfg: &Config, slots: &AnyArray) {
         let k = self.k;
         let mut held_open: Vec<(Variant, f64)> = Vec::new();
         for (i, l) in house.witches.iter().flat_map(|w| w.loops.iter().enumerate()) {
@@ -527,7 +528,7 @@ impl GSSimWitchDraw {
         witches: Option<Gd<GSSimWitches>>,
         config: PackedFloat64Array,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
-        slots: VarArray,
+        slots: AnyArray,
         flashes: bool,
         delta: f64,
     ) {
@@ -663,7 +664,7 @@ impl GSSimWitchDraw {
         config: PackedFloat64Array,
         player: Gd<Object>,
         level: Gd<Object>,
-        slots: VarArray,
+        slots: AnyArray,
         index: i64,
         seconds: f64,
     ) -> VarDictionary {
