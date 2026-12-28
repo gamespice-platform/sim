@@ -183,6 +183,7 @@ const MODULES := {
 	&"roster_turn": &"GSSimRosterTurn",
 	&"roster_bots": &"GSSimRosterBots",
 	&"surf_legs": &"GSSimSurfLegs",
+	&"fc_net_apply": &"GSSimFcNetApply",
 	&"bot_spacing": &"GSSimBotSpacing",
 	&"roster_reads": &"GSSimRosterReads",
 	&"spectate": &"GSSimSpectate",
