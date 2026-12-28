@@ -2,6 +2,7 @@
 
 mod arsenal;
 mod fired;
+mod grenade;
 pub(crate) use fired::load_round;
 mod outcome;
 mod picture;
