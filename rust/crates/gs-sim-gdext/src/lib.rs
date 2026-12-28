@@ -227,6 +227,7 @@ mod ground_names;
     feature = "predict",
     feature = "snapshot"
 ))]
+mod gs_client;
 mod gs_net;
 #[cfg(feature = "witches")]
 mod lm_port;

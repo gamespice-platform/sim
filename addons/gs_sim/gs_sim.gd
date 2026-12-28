@@ -280,6 +280,7 @@ const MODULES := {
 	&"buses_draw": &"GSSimBusesDraw",
 	&"buses_seats": &"GSSimBusesSeats",
 	&"buses_net": &"GSSimBusesNet",
+	&"client_frame": &"GSSimClientFrame",
 	&"hide_seek_net": &"GSSimHideSeekNet",
 	&"deathrun_net": &"GSSimDeathrunNet",
 	&"look_at_me_net": &"GSSimLookAtMeNet",
