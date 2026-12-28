@@ -772,6 +772,8 @@ mod roster_reads;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod roster_setup;
 #[cfg(feature = "motor")]
+mod roster_step;
+#[cfg(feature = "motor")]
 mod roster_tick;
 #[cfg(feature = "motor")]
 mod roster_tick_effects;
