@@ -47,6 +47,7 @@ const MODULES := {
 	&"charge_fx": &"GSSimChargeFx",
 	&"laser_sight": &"GSSimLaserSight",
 	&"view_overlay": &"GSSimViewOverlay",
+	&"view_aim": &"GSSimViewAim",
 	&"fx_sweep": &"GSSimFxSweep",
 	&"fx_shake": &"GSSimFxShake",
 	&"fx_light_budget": &"GSSimFxLightBudget",
