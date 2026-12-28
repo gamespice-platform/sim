@@ -46,9 +46,10 @@ const BEACON: u32 = 2;
 const ATLAS: u32 = 4;
 const ALIVE: u32 = 8;
 const HELD: u32 = 16;
+const HELD_ID: u32 = 32;
 static PLAYERS: Stock = Stock::new(
     "dr_player.gd",
-    &["present_body", "present_beacon", "_atlas", "is_alive", "_show_held"],
+    &["present_body", "present_beacon", "_atlas", "is_alive", "_show_held", "held_id"],
 );
 static GAMES: Stock = Stock::new("dr_game.gd", &["team_of", "side_colour"]);
 
@@ -182,32 +183,23 @@ fn body(
     shown
 }
 
-/// What the hand holds and whether it went off since the last frame: the script's `_show_held` when the weapon or its
-/// drawing changed, the figure's `fired` when there was a use.
-fn weapon(k: &Keys, player: &mut Gd<Object>, figure: &mut Gd<Node3D>) {
+/// The rig this process shoots them with, when there is one, and what the hand holds as something to compare: it
+/// changes when `DrPlayer.held_id` or the drawing does.
+fn hand(k: &Keys, player: &Gd<Object>) -> (Option<Gd<Object>>, Vector4i) {
     let rig = held::<Object>(player, &k.weapons).or_else(|| {
         let node = player.clone().try_cast::<Node>().ok()?;
         node.get_node_or_null("Weapons").map(Gd::upcast)
     });
-    let arsenal = rig.as_ref().and_then(|r| held::<Object>(r, &k.arsenal));
-    let mirrored = read::<i64>(player, &k.mirror_fired);
     #[allow(clippy::cast_possible_truncation)] // a slot, a round, and an id only ever compared
-    let (now, times, kind) = if let (Some(rig), Some(arsenal)) = (&rig, &arsenal) {
-        let slot: i64 = read(arsenal, &k.current);
+    if let Some(arsenal) = rig.as_ref().and_then(|r| held::<Object>(r, &k.arsenal)) {
+        let slot: i64 = read(&arsenal, &k.current);
         let id = crate::any_dict::element(&arsenal.get(&k.slots))
             .get(slot)
             .and_then(|s| s.try_to::<Option<Gd<Object>>>().ok().flatten())
             .and_then(|s| held::<Object>(&s, &k.def))
             .map_or(0, |d| d.instance_id().to_i64());
-        let switching = read::<i64>(arsenal, &k.switch_done) >= 0;
-        let seq = read::<i64>(rig, &k.fire_seq) % FIRE_SEQ_WRAP;
-        let seen: i64 = read(player, &k.seen_fire_seq);
-        let times = if seen >= 0 { (seq - seen).rem_euclid(FIRE_SEQ_WRAP) } else { 0 };
-        if seen != seq {
-            write(player, &k.seen_fire_seq, seq);
-        }
-        let now = Vector4i::new(slot as i32, i32::from(switching), -1, id as i32);
-        (now, times, read::<i64>(rig, &k.fire_kind))
+        let switching = read::<i64>(&arsenal, &k.switch_done) >= 0;
+        (rig, Vector4i::new(slot as i32, i32::from(switching), -1, id as i32))
     } else if read::<bool>(player, &k.mirrored) {
         let dealt = player
             .get(&k.dealt)
@@ -219,9 +211,42 @@ fn weapon(k: &Keys, player: &mut Gd<Object>, figure: &mut Gd<Node3D>) {
             dealt as i32,
             read::<i64>(player, &k.dealt_round) as i32,
         );
-        (now, mirrored, read::<i64>(player, &k.mirror_fire_kind))
+        (None, now)
     } else {
-        (Vector4i::ZERO, 0, 0)
+        (None, Vector4i::ZERO)
+    }
+}
+
+/// What the hand of `player` holds, to compare (`hand`), or `None` for a class with its own `held_id`.
+pub(crate) fn held_token(player: &Gd<Object>) -> Option<Vector4i> {
+    if PLAYERS.own(player) & HELD_ID != 0 {
+        return None;
+    }
+    KEYS.with(|k| Some(hand(k, player).1))
+}
+
+/// `DrPlayer.is_alive`.
+pub(crate) fn lives(player: &mut Gd<Object>) -> bool {
+    KEYS.with(|k| alive(k, player))
+}
+
+/// What the hand holds and whether it went off since the last frame: the script's `_show_held` when the weapon or its
+/// drawing changed, the figure's `fired` when there was a use.
+fn weapon(k: &Keys, player: &mut Gd<Object>, figure: &mut Gd<Node3D>) {
+    let mirrored = read::<i64>(player, &k.mirror_fired);
+    let (rig, now) = hand(k, player);
+    let (times, kind) = if let Some(rig) = &rig {
+        let seq = read::<i64>(rig, &k.fire_seq) % FIRE_SEQ_WRAP;
+        let seen: i64 = read(player, &k.seen_fire_seq);
+        let times = if seen >= 0 { (seq - seen).rem_euclid(FIRE_SEQ_WRAP) } else { 0 };
+        if seen != seq {
+            write(player, &k.seen_fire_seq, seq);
+        }
+        (times, read::<i64>(rig, &k.fire_kind))
+    } else if read::<bool>(player, &k.mirrored) {
+        (mirrored, read::<i64>(player, &k.mirror_fire_kind))
+    } else {
+        (0, 0)
     };
     if mirrored != 0 {
         write(player, &k.mirror_fired, 0_i64);

@@ -3,6 +3,8 @@
 
 pub(crate) mod beacon;
 pub(crate) mod crowd;
+#[cfg(any(feature = "deathrun", feature = "buses"))]
+pub(crate) mod replay;
 
 use godot::classes::{Engine, Node};
 use godot::prelude::*;
