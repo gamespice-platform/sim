@@ -84,7 +84,7 @@ impl GSSimZeeWarm {
         }
         warm.set(
             "_began_msec",
-            &Time::singleton().get_ticks_msec().to_variant(),
+            &(Time::singleton().get_ticks_msec() as i64).to_variant(),
         );
         if arts.is_empty() {
             warm.call("_to_play", &[]);

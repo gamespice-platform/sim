@@ -329,7 +329,7 @@ impl GSSimShotEffects {
         &mut self,
         delta: f64,
         life: f64,
-        mut marks: Variant,
+        marks: Variant,
         mut pool: Gd<Object>,
         pooled: Variant,
         max_idle: Variant,

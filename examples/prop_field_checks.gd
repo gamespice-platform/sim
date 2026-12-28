@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## GSSimPropField on real bodies: a push, a shot, a barrel that sets off the next, the packets, a client's copy and a new
-## round; and GSSimTraceMirror's moving bodies, which a moved prop must be found by. The rules are the crate's own tests.
+## round; and GSSimTraceMirror's moving bodies, where a ray has to hit a moved prop. The rules are the crate's own tests.
 
 const HIGH := Vector3(0.0, 400.0, 0.0)
 const TICK := 1.0 / 60.0
