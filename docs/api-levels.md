@@ -275,3 +275,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 272 | GSSimSurfHooks.open/turn, GSSimBotSeat.tell_last; bot hook asks in Rust |
 | 273 | GSSimCombatShots and the shot rows log `trace_shots` damages themselves, through the manager's `_log_damage` |
 | 274 | GSSimObjectives own_of, define, check_rules, offer_touch and run_alone: what a game overrides and one objective ticked alone, for gs-objective. |
+| 275 | GSSimSpawnWatch advance_watch, open_watch and judge_watch: the whole watch tick and its verdicts, for gs-spawn. |

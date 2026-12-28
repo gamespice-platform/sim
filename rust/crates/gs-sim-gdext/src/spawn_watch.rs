@@ -411,3 +411,173 @@ impl GSSimSpawnWatch {
         self.watch.spots().iter().map(|s| s.1).collect()
     }
 }
+
+/// Microseconds since the engine started.
+fn ticks() -> i64 {
+    godot::classes::Time::singleton().get_ticks_usec() as i64
+}
+
+fn read_int(of: &Gd<Object>, property: &str) -> i64 {
+    of.get(property).try_to::<i64>().unwrap_or(0)
+}
+
+/// Reads the `GSSpawnWatch`'s rules, moves its clock and returns when the call began.
+fn begin(watch: &mut Gd<Object>, delta: f64) -> (i64, Option<Rules>) {
+    let t0 = ticks();
+    let now = number_of(&watch.get("now")) + delta;
+    watch.set("now", &now.to_variant());
+    let rules = watch
+        .get("rules")
+        .try_to::<Gd<Object>>()
+        .ok()
+        .and_then(|r| {
+            let packed: PackedFloat64Array = [
+                "enabled",
+                "sample_sec",
+                "max_per_tick",
+                "kill_y",
+                "stuck_radius",
+                "stuck_sec",
+                "probe_sec",
+                "off_nav_sec",
+                "unreachable_sec",
+                "far_distance",
+                "far_sec",
+            ]
+            .iter()
+            .map(|name| {
+                let v = r.get(*name);
+                v.try_to::<bool>()
+                    .map_or_else(|_| number_of(&v), |b| f64::from(u8::from(b)))
+            })
+            .collect();
+            unpack(&packed)
+        });
+    (t0, rules)
+}
+
+/// The judged tick's own time and share, onto the watch.
+fn count(watch: &mut Gd<Object>, t0: i64, due: i64) {
+    let last = ticks() - t0;
+    let samples = read_int(watch, "samples") + due;
+    let visited = read_int(watch, "max_visited").max(due);
+    let longest = read_int(watch, "max_advance_usec").max(last);
+    watch.set("samples", &samples.to_variant());
+    watch.set("max_visited", &visited.to_variant());
+    watch.set("last_advance_usec", &last.to_variant());
+    watch.set("max_advance_usec", &longest.to_variant());
+}
+
+/// A fresh array of the watch's own verdict type, filled with a `GSSpawnVerdict` per `[id, kind, category, seconds,
+/// position]` row.
+fn verdicts(watch: &Gd<Object>, rows: impl Iterator<Item = [Variant; 5]>) -> Variant {
+    let out = watch.get("_none").call("duplicate", &[]);
+    let Ok(mut script) = watch.get("_verdict_script").try_to::<Gd<Object>>() else {
+        return out;
+    };
+    let now = watch.get("now");
+    let mut list = out.clone();
+    for row in rows {
+        let made = script.call("new", &[]);
+        let Ok(mut verdict) = made.try_to::<Gd<Object>>() else {
+            continue;
+        };
+        for (name, value) in ["id", "kind", "category", "seconds", "position"]
+            .iter()
+            .zip(&row)
+        {
+            verdict.set(*name, value);
+        }
+        verdict.set("time", &now);
+        list.call("append", &[made]);
+    }
+    out
+}
+
+fn five(row: &Variant) -> Option<[Variant; 5]> {
+    let row = row.try_to::<VarArray>().ok()?;
+    Some([
+        row.get(0)?,
+        row.get(1)?,
+        row.get(2)?,
+        row.get(3)?,
+        row.get(4)?,
+    ])
+}
+
+/// The players, callables and off-nav distance a `GSSpawnWatch` holds.
+fn held(watch: &Gd<Object>) -> (PackedVector3Array, Callable, f64, Callable) {
+    let players = watch.get("_players").try_to().unwrap_or_default();
+    let nav = watch
+        .get("nav_distance_fn")
+        .try_to::<Callable>()
+        .unwrap_or_else(|_| Callable::invalid());
+    let reachable = watch
+        .get("reachable_fn")
+        .try_to::<Callable>()
+        .unwrap_or_else(|_| Callable::invalid());
+    let off_nav = watch
+        .get("rules")
+        .try_to::<Gd<Object>>()
+        .map_or(0.0, |r| number_of(&r.get("off_nav_distance")));
+    (players, nav, off_nav, reachable)
+}
+
+#[godot_api(secondary)]
+impl GSSimSpawnWatch {
+    /// `GSSpawnWatch.advance`: a tick of the reported movers, as an `Array[GSSpawnVerdict]`.
+    #[func]
+    fn advance_watch(&mut self, mut watch: Gd<Object>, delta: f64) -> Variant {
+        crate::calls::hit("GSSimSpawnWatch.advance_watch");
+        let (t0, rules) = begin(&mut watch, delta);
+        self.rules = rules;
+        let (players, nav, off_nav, reachable) = held(&watch);
+        let found = self.advance(delta, players, nav, off_nav, reachable);
+        count(&mut watch, t0, self.watch.due() as i64);
+        verdicts(&watch, found.iter_shared().filter_map(|row| five(&row)))
+    }
+
+    /// `GSSpawnWatch.open`: the ids [method judge_watch] wants to hear about.
+    #[func]
+    fn open_watch(
+        &mut self,
+        mut watch: Gd<Object>,
+        ids: PackedInt64Array,
+        delta: f64,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimSpawnWatch.open_watch");
+        let (t0, rules) = begin(&mut watch, delta);
+        self.rules = rules;
+        let wanted = PackedInt64Array::from(self.open_rows(ids.as_slice(), delta).as_slice());
+        watch.set("_wanted", &wanted.to_variant());
+        watch.set("last_advance_usec", &(ticks() - t0).to_variant());
+        wanted
+    }
+
+    /// `GSSpawnWatch.judge`: an `Array[GSSpawnVerdict]` for the rows the last open wanted.
+    #[func]
+    fn judge_watch(
+        &mut self,
+        mut watch: Gd<Object>,
+        at: PackedVector3Array,
+        goals: PackedByteArray,
+        kinds: Array<StringName>,
+    ) -> Variant {
+        crate::calls::hit("GSSimSpawnWatch.judge_watch");
+        let wanted: PackedInt64Array = watch.get("_wanted").try_to().unwrap_or_default();
+        if wanted.is_empty() || at.len() != wanted.len() {
+            return watch.get("_none").call("duplicate", &[]);
+        }
+        let t0 = ticks() - read_int(&watch, "last_advance_usec");
+        let (players, nav, off_nav, reachable) = held(&watch);
+        let found = self.judge(at, goals, kinds, players, nav, off_nav, reachable);
+        count(&mut watch, t0, self.watch.due() as i64);
+        let rows = found.iter_shared().filter_map(|row| {
+            let mut row = five(&row)?;
+            let entry = usize::try_from(row[0].try_to::<i64>().ok()?).ok()?;
+            row[0] = wanted.get(entry)?.to_variant();
+            Some(row)
+        });
+        verdicts(&watch, rows)
+    }
+}
