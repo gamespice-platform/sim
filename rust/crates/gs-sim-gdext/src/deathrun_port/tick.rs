@@ -160,6 +160,16 @@ impl GSSimDeathrunTick {
         }
     }
 
+    /// `player` sent through a pad (`[position, heading, keep]`): what its `_go_through` does when a script asks it.
+    #[func]
+    fn through(&self, mut player: Gd<Object>, pad: AnyArray) {
+        crate::calls::hit("GSSimDeathrunTick.through");
+        let (Some(mut state), Some(f)) = (self.names.state(&player), self.names.values(&player)) else {
+            return;
+        };
+        self.go_through(&mut player, &mut state, &f, &pad);
+    }
+
     /// The body stood where its movement state is, with no course to answer.
     #[func]
     fn stand(&self, player: Gd<Object>) {
