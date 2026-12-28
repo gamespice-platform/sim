@@ -100,7 +100,8 @@ fn idling(z: &Z, mut c: i64) {
         if crate::gs_npc_ai::npc::has_target(&z.npc) && has_reacted(z, now) {
             c |= kind::C_REACTED;
         } else if held::<Object>(&z.b, &k.context)
-            .is_some_and(|context| read::<i64>(&context, &k.conditions) & STARTLES != 0)
+            .and_then(|context| held::<Object>(&context, &k.conditions))
+            .is_some_and(|heard| read::<i64>(&heard, &k.bits) & STARTLES != 0)
         {
             c |= kind::C_HEARD;
         }
@@ -122,7 +123,7 @@ fn idling(z: &Z, mut c: i64) {
     }
 }
 
-fn has_reacted(z: &Z, now: f64) -> bool {
+pub(super) fn has_reacted(z: &Z, now: f64) -> bool {
     held::<Object>(&z.b, &z.k.character)
         .is_none_or(|who| character::has_reacted(&who, read(&z.npc, &z.k.target_since), now))
 }

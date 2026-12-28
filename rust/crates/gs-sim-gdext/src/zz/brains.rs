@@ -7,7 +7,7 @@ use godot::prelude::*;
 use gs_sim_zombie::think as beat;
 
 use super::horde::GSSimZzHorde;
-use super::{brains_common, brains_special};
+use super::{brains_common, brains_special, mutants};
 use crate::gs_npc_ai::{motion, npc, steer_brain, think as ai};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
@@ -15,6 +15,7 @@ use crate::zombie::{GSSimZombieBrains, THINKING, v3};
 
 names!(Keys {
     bash,
+    bits,
     active,
     alert_for = "_alert_for",
     alert_noise = "_alert_noise",
@@ -170,15 +171,35 @@ static BODY: Stock = Stock::new("zz_zombie_body.gd", &[]);
 /// `ZzZombieBody`'s poses and flags.
 pub(super) mod anim {
     pub(crate) const IDLE: i64 = 0;
+    pub(crate) const WALK: i64 = 1;
     pub(crate) const RUN: i64 = 2;
     pub(crate) const ATTACK: i64 = 3;
+    pub(crate) const STAGGER: i64 = 4;
     pub(crate) const SIT: i64 = 5;
     pub(crate) const FEED: i64 = 6;
+    pub(crate) const CROUCH: i64 = 7;
     pub(crate) const LEAP: i64 = 8;
     pub(crate) const PIN: i64 = 9;
+    pub(crate) const VOMIT: i64 = 10;
+    pub(crate) const SPIT: i64 = 11;
+    pub(crate) const CHARGE: i64 = 12;
+    pub(crate) const CARRY: i64 = 13;
+    pub(crate) const THROW: i64 = 14;
+    pub(crate) const CRY: i64 = 15;
     pub(crate) const RAGE: i64 = 16;
+    pub(crate) const TONGUE: i64 = 17;
     pub(crate) const SHAMBLE: i64 = 19;
+    pub(crate) const CRAWL: i64 = 20;
+    pub(crate) const SCREAM: i64 = 21;
+    pub(crate) const GRAB: i64 = 22;
+    pub(crate) const BLOCK: i64 = 23;
     pub(crate) const STRIKE_DOWN: i64 = 24;
+    pub(crate) const FLY: i64 = 25;
+    pub(crate) const CHARGE_UP: i64 = 26;
+    pub(crate) const DIVE: i64 = 27;
+    pub(crate) const SLAM: i64 = 28;
+    pub(crate) const ZAP: i64 = 29;
+    pub(crate) const EAT: i64 = 30;
 }
 pub(super) const FLAG_BURNING: i64 = 1;
 
@@ -247,7 +268,10 @@ fn think_now(k: &Keys, b: &Gd<Object>, delta: f64) {
         z.put(&k.swing_at, f64::INFINITY);
         return;
     }
-    if ZOMBIE.own(b) & ADVANCE_SWING != 0 {
+    let act = mutants::Act::of(b);
+    if act == Some(mutants::Act::Brute) {
+        mutants::advance_swing(&z);
+    } else if ZOMBIE.own(b) & ADVANCE_SWING != 0 {
         b.clone().call("_advance_swing", &[]);
     } else {
         z.advance_swing();
@@ -263,10 +287,12 @@ fn think_now(k: &Keys, b: &Gd<Object>, delta: f64) {
         z.unstick_watch(delta);
         return;
     }
-    if COMMON.own(b) & 1 == 0 {
+    if let Some(act) = act {
+        mutants::decide(&z, act, delta);
+    } else if COMMON.own(b) & 1 == 0 {
         brains_common::decide(&z);
     } else if SPECIAL.own(b) & 1 == 0 {
-        brains_special::decide(&z, delta);
+        brains_special::decide(&z, None, delta);
     } else if ZOMBIE.own(b) & DECIDE != 0 {
         b.clone().call(&k.decide, &[delta.to_variant()]);
     }
@@ -935,7 +961,7 @@ impl IRefCounted for GSSimZzBrains {
     }
 }
 
-fn with<T>(brain: &Gd<Object>, otherwise: T, run: impl FnOnce(&Z) -> T) -> T {
+pub(super) fn with<T>(brain: &Gd<Object>, otherwise: T, run: impl FnOnce(&Z) -> T) -> T {
     KEYS.with(|k| match Z::of(k, brain) {
         Some(z) => run(&z),
         None => otherwise,
@@ -1019,7 +1045,7 @@ impl GSSimZzBrains {
     #[func]
     fn special_decide(&self, brain: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimZzBrains.special_decide");
-        with(&brain, (), |z| brains_special::decide(z, delta));
+        with(&brain, (), |z| brains_special::decide(z, None, delta));
     }
 
     #[func]
