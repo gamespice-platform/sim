@@ -8,7 +8,7 @@ use crate::player_controller::view_motion::GSSimFpsViewMotion;
 use crate::player_controller::wall_probe;
 use crate::remote_render::{basis_of, rows_of};
 use crate::roster_tick::{field, put, vec3};
-use godot::classes::{Camera3D, Skeleton3D};
+use godot::classes::Camera3D;
 use godot::prelude::*;
 use gs_sim_present::pose::{basis_equal_approx, deg_to_rad, pose_basis};
 use gs_sim_present::rows::DrawnRow;
@@ -32,22 +32,13 @@ const BACK_LEGS: f64 = 0.0;
 /// Extra metres your own body trails while you are in the air: the jump clip tucks the knee and shoe up to eye height,
 /// and they showed as a slab in front of the camera at the top of every jump.
 const AIRBORNE_BACK: f64 = 0.7;
-/// The view pitch (degrees down) your own body starts trailing back at, the one it is fully back by, the curve between
-/// and the share of the distance used: at the narrow view (vertical fov, setting 100) and at the wide one (setting 120).
-/// The disc closing the cut waist comes on screen from about 45 down, sooner in a wider view, and at 60 down the feet
-/// must stay in view.
+/// The view pitch (degrees down) your own body starts stepping back at and the one it is all the way back by, at the
+/// narrow view (vertical fov, setting 100) and the wide one (setting 120), blended between. The step is over before the
+/// feet come into view, so they stand in one place however far down you look.
 const LOOK_DOWN_VIEW: [f64; 2] = [84.0, 104.0];
-const LOOK_DOWN_FROM: [f64; 2] = [50.0, 38.0];
-const LOOK_DOWN_FULL: f64 = 88.0;
-const LOOK_DOWN_CURVE: [f64; 2] = [1.36, 1.2];
+const LOOK_DOWN_FROM: [f64; 2] = [24.0, 10.0];
+const LOOK_DOWN_FULL: [f64; 2] = [50.0, 40.0];
 const LOOK_DOWN_SHARE: [f64; 2] = [1.0, 1.55];
-/// Metres from the belly bone to the furthest hem or pouch in front of it.
-const WAIST_REACH: f32 = 0.2;
-/// Degrees the bottom edge of the view must point down before the waist can be in it at all.
-const WAIST_EDGE_FROM: f64 = 60.0;
-/// The most the body leans back over its feet, in degrees. A lean takes the waist out of view and leaves the feet in it;
-/// sliding the body back takes both.
-const WAIST_LEAN_MOST: f64 = 12.0;
 /// Degrees of wall-run lean or turn below which the lean counts as eased out.
 const POSE_SETTLED_DEG: f32 = 1e-3;
 /// How far to either side, and how high over the feet, a run's wall is looked for.
@@ -71,7 +62,7 @@ names! {
     eye_position, figure, first_person, first_person_look_down_back, held, held_side, id,
     is_alive, is_reloading, look_down_back_override, motor, native, own_body_mode,
     own_shadow_layers, pitch, pose_skip_enabled, position, recoil_view, reload_hides_body, reset, resolve,
-    restore, state, skeleton, step, third_person, third_person_mask,
+    restore, state, step, third_person, third_person_mask,
     tunables, view, wall_normal,
 }
 
@@ -87,8 +78,6 @@ pub struct GSSimFcOwnView {
     names: Option<Rc<Names>>,
     /// The turns of the frame's batched bodies.
     queue: Vec<Turned>,
-    /// The skeleton last asked for its belly bone, and the bone.
-    belly: (i64, i32),
 }
 
 fn names_of(this: &mut Gd<GSSimFcOwnView>) -> Rc<Names> {
@@ -144,9 +133,9 @@ fn back_of(player: &Gd<Object>, pitch: f64, k: &Names) -> f64 {
     let wide =
         ((fov - LOOK_DOWN_VIEW[0]) / (LOOK_DOWN_VIEW[1] - LOOK_DOWN_VIEW[0])).clamp(0.0, 1.0);
     let from = mix(LOOK_DOWN_FROM, wide);
-    let along = ((down - from) / (LOOK_DOWN_FULL - from)).clamp(0.0, 1.0);
+    let along = ((down - from) / (mix(LOOK_DOWN_FULL, wide) - from)).clamp(0.0, 1.0);
     let base = if whole { BACK } else { BACK_LEGS };
-    base + extra * mix(LOOK_DOWN_SHARE, wide) * along.powf(mix(LOOK_DOWN_CURVE, wide))
+    base + extra * mix(LOOK_DOWN_SHARE, wide) * along
 }
 
 /// How far the eye is drawn below the drawn eye (metres, 0 or less): the stair step still being eased out and the
@@ -167,72 +156,6 @@ fn sink_of(player: &Gd<Object>, drawn: &Gd<Object>, camera: &Gd<Camera3D>, k: &N
     eye.map_or(0.0, |eye| {
         (f64::from(camera.get_global_position().y) - f64::from(offset.y) - eye).min(0.0)
     })
-}
-
-/// The belly bone in the world, or None for a skeleton without one. The bone is looked up once per skeleton.
-fn belly_of(this: &mut Gd<GSSimFcOwnView>, skeleton: &Gd<Skeleton3D>) -> Option<Vector3> {
-    let id = skeleton.instance_id().to_i64();
-    let known = this.bind().belly;
-    let bone = if known.0 == id {
-        known.1
-    } else {
-        let found = skeleton.find_bone("Abdomen");
-        this.bind_mut().belly = (id, found);
-        found
-    };
-    if bone < 0 {
-        return None;
-    }
-    Some(skeleton.get_global_transform() * skeleton.get_bone_global_pose(bone).origin)
-}
-
-/// How far behind `feet` the body must stand for its waist to be under the view's bottom edge, 0 when it is anyway.
-fn waist_back(
-    this: &mut Gd<GSSimFcOwnView>,
-    camera: &Gd<Camera3D>,
-    skeleton: &Gd<Skeleton3D>,
-    body: &Gd<Node3D>,
-    feet: Vector3,
-    turn: &Basis,
-) -> f64 {
-    let edge =
-        -f64::from(camera.get_global_rotation().x).to_degrees() + f64::from(camera.get_fov()) * 0.5;
-    if edge < WAIST_EDGE_FROM {
-        return 0.0;
-    }
-    let Some(belly) = belly_of(this, skeleton) else {
-        return 0.0;
-    };
-    let from_eye = feet + belly - body.get_global_position() - camera.get_global_position();
-    let ahead = from_eye.dot(*turn * Vector3::FORWARD);
-    let drop = f64::from((-from_eye.y).max(0.0));
-    (f64::from(ahead + WAIST_REACH) - drop / deg_to_rad(edge.clamp(1.0, 179.0)).tan()).max(0.0)
-}
-
-/// Keeps the cut waist of a body drawn as legs only under the bottom edge of the view: there the body ends at the belly
-/// in a flat disc and a torn hem. Leans `body`, just posed upright, back over its feet as far as its waist needs and
-/// returns how far behind `feet` it must stand (`trail` or more) for what the lean could not cover.
-fn settle_waist(
-    this: &mut Gd<GSSimFcOwnView>,
-    camera: &Gd<Camera3D>,
-    skeleton: &Gd<Skeleton3D>,
-    body: &mut Gd<Node3D>,
-    feet: Vector3,
-    turn: &Basis,
-    trail: f64,
-) -> f64 {
-    let short = waist_back(this, camera, skeleton, body, feet, turn) - trail;
-    if short <= 0.0 {
-        return trail;
-    }
-    let Some(belly) = belly_of(this, skeleton) else {
-        return trail;
-    };
-    let tall = f64::from(belly.y - body.get_global_position().y).max(0.1);
-    let lean = short.atan2(tall).min(deg_to_rad(WAIST_LEAN_MOST));
-    let leant = body.get_global_basis() * Basis::from_axis_angle(Vector3::RIGHT, lean as f32);
-    body.set_global_basis(leant);
-    waist_back(this, camera, skeleton, body, feet, turn).max(trail)
 }
 
 /// Turns `player`'s body to `yaw` degrees plus the wall run's own turn and lean. `batched` queues the turn for
@@ -388,17 +311,7 @@ fn own_body(
         back += AIRBORNE_BACK;
     }
     let sink = sink_of(player, drawn, camera, k) as f32;
-    let feet = vec3(f, 0);
-    let turn = yawed(f[YAW]);
-    if mode == 1 {
-        let skeleton = field::<Gd<Object>>(player, &k.figure)
-            .and_then(|figure| ask::<Gd<Skeleton3D>>(&figure, &k.skeleton, &[]));
-        if let Some(skeleton) = skeleton {
-            let sunk = feet + Vector3::new(0.0, sink, 0.0);
-            back = settle_waist(this, camera, &skeleton, &mut body, sunk, &turn, back);
-        }
-    }
-    body.set_global_position(feet + turn * Vector3::new(0.0, sink, back as f32));
+    body.set_global_position(vec3(f, 0) + yawed(f[YAW]) * Vector3::new(0.0, sink, back as f32));
 }
 
 /// Whether the gun in hand is being reloaded and is one whose reload hides the body (`reload_hides_body`).

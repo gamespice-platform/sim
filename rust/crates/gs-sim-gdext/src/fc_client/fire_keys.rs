@@ -190,10 +190,16 @@ impl Quick {
             if def.is_some_and(|def| self.ticks < half_interval(k, &mut arsenal, &def)) {
                 return;
             }
-            if self.back > 0 && has_slot(k, &arsenal, self.back) {
+            // Asked every tick until it is in hand: one request the server never took left the throwable out.
+            if self.back <= 0
+                || !has_slot(k, &arsenal, self.back)
+                || read::<i64>(&arsenal, &k._current) == self.back
+                || self.ticks > PATIENCE_TICKS
+            {
+                self.end();
+            } else {
                 self.slot = self.back;
             }
-            self.end();
         } else if self.ticks > PATIENCE_TICKS && !self.pinned {
             // Never came up, or never pulled (a sprint that blocks fire): put the weapon from before back.
             self.slot = if self.back > 0 && has_slot(k, &arsenal, self.back) {
@@ -359,11 +365,12 @@ impl GSSimFcFireKeys {
 
         let mut quick = self.quick.get();
         if let (true, Some(player)) = (quick.step != Step::Idle, player.as_mut()) {
-            // A slot the player asks for themselves ends the quick throw, unless the pin is already out.
+            // A slot the player asks for themselves ends the quick throw, unless the pin is already out. Asking for
+            // the throwable is not a change of mind.
             let pinned = || {
                 held::<Object>(player, &k.arsenal).is_some_and(|a| pin_is_out(k, &a, rules.thrown))
             };
-            if editing || (slot > 0 && !pinned()) {
+            if editing || (slot > 0 && slot != rules.thrown && !pinned()) {
                 quick.cancel();
             } else {
                 quick.run(

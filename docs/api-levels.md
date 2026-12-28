@@ -309,3 +309,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 306 | Arsenal `holds_fire`: switching works while firing and reloading do not (GSSimWorld.set_holds_fire, the script-seated turn and the cooked grenade) |
 | 307 | Red-hot barrels: `GSSimBarrelSmoke.bind_glow(view, world)`, drawn by `frame` |
 | 308 | `GSSimMapBombs` (`add_target`, `goal`, `step`): bots plant and defuse at a Day of Defeat map's bomb targets, and which target wins a control point |
+| 309 | Fatal Contact rules from main: the quick throw asks for the old weapon until it is in hand, your own body's new look-down step (no waist lean, legs never follow the look) |
