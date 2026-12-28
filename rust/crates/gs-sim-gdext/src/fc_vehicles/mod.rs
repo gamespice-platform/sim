@@ -4,6 +4,7 @@
 
 mod dress;
 mod gunner;
+mod on_foot;
 mod riders;
 
 use std::collections::{HashMap, HashSet};
