@@ -535,7 +535,7 @@ impl GSSimLegs {
     /// The wall a body stands [param wall]'s legs on: as given, or pulled out to where the feet reach when the hips
     /// ride too far off it. The hips' distance and the legs' rest length decide, so the legs never stretch.
     #[func]
-    fn feet_wall(&self, skeleton: Option<Gd<Skeleton3D>>, wall: Plane) -> Plane {
+    pub(crate) fn feet_wall(&self, skeleton: Option<Gd<Skeleton3D>>, wall: Plane) -> Plane {
         crate::calls::hit("GSSimLegs.feet_wall");
         skeleton
             .and_then(|skeleton| wall_within_reach(&skeleton, wall))

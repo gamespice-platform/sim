@@ -8,6 +8,7 @@ use crate::figure_mind::GSSimFigureMind;
 use crate::carry_state::GSSimCarryState;
 
 mod clip;
+mod lower;
 
 type Script = Gd<Object>;
 
