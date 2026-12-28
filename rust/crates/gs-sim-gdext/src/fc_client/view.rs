@@ -527,6 +527,23 @@ impl GSSimFcView {
         client.call(&k._draw_past_the_sky, &[fx.to_variant()]);
     }
 
+    /// [method shot_body_trace] for the script's typed hook.
+    #[func]
+    fn shot_body_hit(
+        &self,
+        client: Gd<Object>,
+        eye: Vector3,
+        dir: Vector3,
+        reach: f64,
+    ) -> Dictionary<GString, Variant> {
+        crate::calls::hit("GSSimFcView.shot_body_hit");
+        let mut hit = Dictionary::<GString, Variant>::new();
+        for (key, value) in self.shot_body_trace(client, eye, dir, reach).iter_shared() {
+            hit.set(&key.stringify(), &value);
+        }
+        hit
+    }
+
     /// Where a drawn shot meets a player: the nearest other live player's hit zones, as {position, normal, collider},
     /// or empty. The level stops it by the server's own trace out to the weapon's range, not by the spark ray's reach:
     /// the two disagree at a box's edge. Only a body the shot passes near is asked for its zones.

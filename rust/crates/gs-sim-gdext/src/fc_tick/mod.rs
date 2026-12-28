@@ -16,6 +16,7 @@ mod game;
 mod glow;
 mod hulls;
 mod killview;
+mod late;
 mod net;
 mod rides;
 mod roles;
