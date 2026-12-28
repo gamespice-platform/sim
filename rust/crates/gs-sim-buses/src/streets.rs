@@ -1,6 +1,9 @@
 //! The street route's grid and lines: which cells a bus's centre may stand in, whether a straight line is clear, and a
 //! found path pulled straight. The path search itself is the engine's `AStarGrid2D`.
 
+use std::fmt::Debug;
+use std::rc::Rc;
+
 use crate::roads::{Disc, Flat, dot, length, less};
 
 /// How much nearer than the clearance a line may pass: a street's open centre line is one cell of rounding off.
@@ -11,6 +14,33 @@ const EPSILON: f32 = 0.00001;
 
 /// A cell, or none found.
 pub type Cell = [i32; 2];
+
+/// What a town's own script answers in the grid's place; a method it leaves says `None`.
+pub trait Asked: Debug {
+    fn clear(&self, _a: Flat, _b: Flat) -> Option<bool> {
+        None
+    }
+
+    fn farthest(&self, _a: Flat, _b: Flat) -> Option<f64> {
+        None
+    }
+
+    fn hits(&self, _a: Flat, _b: Flat, _rect: Rect) -> Option<bool> {
+        None
+    }
+
+    fn cell_of(&self, _at: Flat) -> Option<Cell> {
+        None
+    }
+
+    fn centre(&self, _cell: Cell) -> Option<Flat> {
+        None
+    }
+
+    fn open_near(&self, _cell: Cell) -> Option<Option<Cell>> {
+        None
+    }
+}
 
 /// The engine's `Rect2`.
 #[derive(Clone, Copy, Debug)]
@@ -99,12 +129,26 @@ pub struct Streets {
     size: i32,
     /// By x, then z.
     solid: Vec<bool>,
+    asked: Option<Rc<dyn Asked>>,
 }
 
 impl Streets {
     /// A grid of `cell` metres over a bowl of `radius`, for a bus kept `clearance` off the wall, `discs` and `slabs`.
     #[must_use]
     pub fn new(discs: Vec<Disc>, slabs: &[Rect], radius: f64, clearance: f64, cell: f64) -> Self {
+        Self::asking(discs, slabs, radius, clearance, cell, None)
+    }
+
+    /// The same, with the questions a script answers itself.
+    #[must_use]
+    pub fn asking(
+        discs: Vec<Disc>,
+        slabs: &[Rect],
+        radius: f64,
+        clearance: f64,
+        cell: f64,
+        asked: Option<Rc<dyn Asked>>,
+    ) -> Self {
         let size = ((radius * 2.0 / cell).ceil() as i32).saturating_add(1);
         let size = if cell > 0.0 { size.clamp(0, 8192) } else { 0 };
         let mut out = Self {
@@ -115,6 +159,7 @@ impl Streets {
             cell,
             size,
             solid: Vec::with_capacity((size * size) as usize),
+            asked,
         };
         for x in 0..size {
             for z in 0..size {
@@ -181,23 +226,41 @@ impl Streets {
 
     #[must_use]
     pub fn cell_of(&self, at: Flat) -> Cell {
+        if let Some(cell) = self.asked.as_ref().and_then(|asked| asked.cell_of(at)) {
+            return cell;
+        }
         let origin = f64::from(self.origin());
         at.map(|v| ((f64::from(v) - origin) / self.cell).floor() as i32)
     }
 
     #[must_use]
     pub fn centre(&self, cell: Cell) -> Flat {
+        if let Some(at) = self.asked.as_ref().and_then(|asked| asked.centre(cell)) {
+            return at;
+        }
         cell.map(|v| self.origin() + (v as f32 + 0.5) * self.cell as f32)
     }
 
     /// Whether a bus's centre can go straight from `a` to `b`.
     #[must_use]
     pub fn clear(&self, a: Flat, b: Flat) -> bool {
+        let asked = self.asked.as_deref();
+        if let Some(clear) = asked.and_then(|asked| asked.clear(a, b)) {
+            return clear;
+        }
         let slack = self.clearance - GIVE;
-        if self.slabs.iter().any(|slab| slab.grow(-GIVE).is_hit(a, b)) {
+        if self.slabs.iter().any(|slab| {
+            let slab = slab.grow(-GIVE);
+            asked
+                .and_then(|asked| asked.hits(a, b, slab))
+                .unwrap_or_else(|| slab.is_hit(a, b))
+        }) {
             return false;
         }
-        if f64::from(length(a).max(length(b))) > self.radius - slack {
+        let farthest = asked
+            .and_then(|asked| asked.farthest(a, b))
+            .unwrap_or_else(|| f64::from(length(a).max(length(b))));
+        if farthest > self.radius - slack {
             return false;
         }
         !self.discs.iter().any(|disc| {
@@ -209,6 +272,9 @@ impl Streets {
     /// The open cell nearest `cell`, looked for ring by ring out to `search`.
     #[must_use]
     pub fn open_near(&self, cell: Cell, search: i32) -> Option<Cell> {
+        if let Some(found) = self.asked.as_ref().and_then(|asked| asked.open_near(cell)) {
+            return found;
+        }
         if self.size == 0 {
             return None;
         }

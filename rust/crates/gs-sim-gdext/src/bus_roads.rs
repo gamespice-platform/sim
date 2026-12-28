@@ -3,12 +3,14 @@
 //!
 //! The game keeps the engine's path search.
 
+use std::rc::Rc;
+
 use godot::builtin::AnyArray;
 use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_buses::ramp::{Ramp, Slab};
 use gs_sim_buses::roads::{self, Disc, Flat, Roads};
-use gs_sim_buses::streets::{Rect, Streets};
+use gs_sim_buses::streets::{Asked, Cell, Rect, Streets};
 
 fn flat(v: Vector3) -> Flat {
     [v.x, v.z]
@@ -148,6 +150,7 @@ impl GSSimBusStreets {
         slabs: Array<Rect2>,
         clearance: f64,
         cell: f64,
+        asked: VarDictionary,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimBusStreets.lay");
         let slabs: Vec<Rect> = slabs
@@ -157,7 +160,16 @@ impl GSSimBusStreets {
                 size: [slab.size.x, slab.size.y],
             })
             .collect();
-        self.streets = Streets::new(discs(&centres, &radii), &slabs, radius, clearance, cell);
+        let asked = (!asked.is_empty())
+            .then(|| Rc::new(Script::new(&asked)) as Rc<dyn Asked>);
+        self.streets = Streets::asking(
+            discs(&centres, &radii),
+            &slabs,
+            radius,
+            clearance,
+            cell,
+            asked,
+        );
         let runs: Vec<i32> = self.streets.runs().into_iter().flatten().collect();
         PackedInt32Array::from(runs)
     }
@@ -184,6 +196,80 @@ impl GSSimBusStreets {
             .map(|[x, z]| Vector3::new(x, to.y, z))
             .collect();
         PackedVector3Array::from(stops)
+    }
+}
+
+/// The route script's own methods, only those it defines.
+#[derive(Debug)]
+struct Script {
+    clear: Option<Callable>,
+    farthest: Option<Callable>,
+    hits: Option<Callable>,
+    cell_of: Option<Callable>,
+    centre: Option<Callable>,
+    open_near: Option<Callable>,
+}
+
+impl Script {
+    fn new(asked: &VarDictionary) -> Self {
+        let own = |name: &str| asked.get(name).and_then(|v| v.try_to::<Callable>().ok());
+        Self {
+            clear: own("_clear"),
+            farthest: own("_farthest_from_origin"),
+            hits: own("_segment_hits_rect"),
+            cell_of: own("_cell_of"),
+            centre: own("_centre"),
+            open_near: own("_open_near"),
+        }
+    }
+}
+
+fn point([x, z]: [f32; 2]) -> Variant {
+    Vector2::new(x, z).to_variant()
+}
+
+fn square([x, z]: Cell) -> Variant {
+    Vector2i::new(x, z).to_variant()
+}
+
+impl Asked for Script {
+    fn clear(&self, a: [f32; 2], b: [f32; 2]) -> Option<bool> {
+        let own = self.clear.as_ref()?;
+        own.call(&[point(a), point(b)]).try_to().ok()
+    }
+
+    fn farthest(&self, a: [f32; 2], b: [f32; 2]) -> Option<f64> {
+        let own = self.farthest.as_ref()?;
+        own.call(&[point(a), point(b)]).try_to().ok()
+    }
+
+    fn hits(&self, a: [f32; 2], b: [f32; 2], rect: Rect) -> Option<bool> {
+        let own = self.hits.as_ref()?;
+        let rect = Rect2::new(
+            Vector2::new(rect.at[0], rect.at[1]),
+            Vector2::new(rect.size[0], rect.size[1]),
+        );
+        own.call(&[point(a), point(b), rect.to_variant()])
+            .try_to()
+            .ok()
+    }
+
+    fn cell_of(&self, at: [f32; 2]) -> Option<Cell> {
+        let own = self.cell_of.as_ref()?;
+        let cell: Vector2i = own.call(&[point(at)]).try_to().ok()?;
+        Some([cell.x, cell.y])
+    }
+
+    fn centre(&self, cell: Cell) -> Option<[f32; 2]> {
+        let own = self.centre.as_ref()?;
+        let at: Vector2 = own.call(&[square(cell)]).try_to().ok()?;
+        Some([at.x, at.y])
+    }
+
+    fn open_near(&self, cell: Cell) -> Option<Option<Cell>> {
+        let own = self.open_near.as_ref()?;
+        let found: Vector2i = own.call(&[square(cell)]).try_to().ok()?;
+        Some((found.x >= 0).then_some([found.x, found.y]))
     }
 }
 
