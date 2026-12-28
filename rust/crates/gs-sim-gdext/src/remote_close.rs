@@ -35,7 +35,10 @@ macro_rules! names {
     };
 }
 names! {
-    _anim_min_dt, _animate_figure, _clip_arm, _f, _fore_figure, _fore_node, _gate_native, _held_fitted,
+    _anim_min_dt, _animate_figure, _clip_armed, _clip_figure, _clip_figure_plain, _clip_plain, _figure_fire_seq,
+    _figure_frozen, _figure_hold_id, _figure_hold_kind, _figure_hold_wait, _figure_motion, _figure_throws, _motion,
+    _move_dash, _move_launch, _move_walls, _stride_from, _stride_scale, _stride_seeded, _windup_was, alive, ladder,
+    mirror_fire_kind, mode_id, swim, view_model, wall, wall_running, _f, _fore_figure, _fore_node, _gate_native, _held_fitted,
     _held_native, _held_sprite, _held_told_id, _near_hide_due, _row_armed, _row_drop,
     _stride_frame, _tail_told, _tail_wanted, aim, beyond_figure, body_mesh, body_motion,
     body_roll, body_yaw, camera, controller, equipped, figure, fire_seq, health, held, interpolate_body, is_alive,
@@ -459,14 +462,93 @@ pub(crate) fn crowd_close(
         };
         this.bind_mut().crowd.rows.insert(refs[0], row);
         body.set(&k._row_armed, &true.to_variant());
-        body.call(&k._clip_arm, &[]);
+        arm_clip(this, &mut body, k);
     }
     // Still armed, but the script stepped its clip: a gun not in the hand yet, a charge.
     for s in stepped.iter().filter(|s| s.flags & WORK_STEPS != 0) {
         if let Some(mut body) = bodies.get(s.at).as_ref().and_then(live)
             && yes(&body, &k._row_armed)
         {
-            body.call(&k._clip_arm, &[]);
+            arm_clip(this, &mut body, k);
         }
     }
+}
+
+/// `FcPlayer.HOLD_GUN` and `HOLD_MELEE`, and `AwWeaponNet.KIND_SWING`.
+const HOLD_GUN: i64 = 1;
+const HOLD_MELEE: i64 = 2;
+const KIND_SWING: i64 = 2;
+
+/// Hands a row-armed body's clip state to the rows, when its next steps need nothing of the script but the figure's
+/// own.
+fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) -> Option<()> {
+    if yes(body, &k._clip_armed) || yes(body, &k._figure_frozen) || yes(body, &k._figure_hold_wait) {
+        return None;
+    }
+    let figure = child(body, &k.figure)?;
+    if !yes(&child(body, &k.body_mesh)?, &k.visible) {
+        return None;
+    }
+    let kind: i64 = field(body, &k._figure_hold_kind)?;
+    let hold: StringName = field(body, &k._figure_hold_id)?;
+    if kind < 0 || hold != field(body, &k.mirror_weapon)? || yes(body, &k._figure_throws) {
+        return None;
+    }
+    if field::<f64>(body, &k.windup)? >= 0.0 || field::<f64>(body, &k._windup_was)? >= 0.0 {
+        return None;
+    }
+    if let Some(mut weapons) = child(body, &k.weapons)
+        && !weapons.call(&k.view_model, &[]).is_nil()
+    {
+        return None;
+    }
+    // The figure reads this dictionary itself from its first step on; the rows write the changed keys into it.
+    let shared = body.get(&k._figure_motion);
+    if !godot::global::is_same(&figure.get(&k._motion), &shared) {
+        return None;
+    }
+    // Which figure methods a script replaces is asked of the script, once per figure.
+    let plain = if field::<i64>(body, &k._clip_figure) == Some(figure.instance_id().to_i64()) {
+        yes(body, &k._clip_plain)
+    } else {
+        body.call(&k._clip_figure_plain, &[]).booleanize()
+    };
+    if !plain {
+        return None;
+    }
+    let mut motion: VarDictionary = shared.try_to().ok()?;
+    motion.set("alive", true);
+    motion.set("wall", Plane::default());
+    motion.set("wall_running", false);
+    let number = |name: &StringName| field::<f64>(body, name).unwrap_or_default();
+    let whole = |name: &StringName| field::<i64>(body, name).unwrap_or_default() as f64;
+    let mode = |name: &StringName| {
+        child(body, name)
+            .and_then(|m| field::<i64>(&m, &k.mode_id))
+            .map_or(-1.0, |id| id as f64)
+    };
+    let swings = kind == HOLD_MELEE
+        || (kind == HOLD_GUN && field::<i64>(body, &k.mirror_fire_kind) == Some(KIND_SWING));
+    let from: Vector3 = field(body, &k._stride_from)?;
+    let sprinting = motion.get("sprinting").is_some_and(|v| v.booleanize());
+    let nums = PackedFloat64Array::from([
+        whole(&k._figure_fire_seq),
+        whole(&k.mirror_fire_seq),
+        f64::from(swings),
+        f64::from(from.x),
+        f64::from(from.z),
+        f64::from(yes(body, &k._stride_seeded)),
+        number(&k._stride_scale),
+        number(&k._move_dash),
+        number(&k._move_launch),
+        whole(&k._move_walls),
+        mode(&k.swim),
+        mode(&k.ladder),
+        f64::from(sprinting),
+        f64::from(yes(&figure, &k.sprinting)),
+    ]);
+    let id = body.instance_id().to_i64();
+    let armed = this.bind_mut().crowd_clip_arm(id, motion, nums);
+    body.set(&k._clip_armed, &armed.to_variant());
+    Some(())
 }

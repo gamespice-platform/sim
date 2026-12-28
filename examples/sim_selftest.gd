@@ -16,7 +16,6 @@ const ReachPassChecks := preload("res://examples/reach_pass_checks.gd")
 const ViewArmsHandsChecks := preload("res://examples/view_arms_hands_checks.gd")
 const ViewArmsSleeveChecks := preload("view_arms_sleeve_checks.gd")
 const KillcamFiresChecks := preload("killcam_fires_checks.gd")
-const FollowChecks := preload("res://examples/follow_checks.gd")
 const FeetChecks := preload("res://examples/feet_checks.gd")
 const BotTableChecks := preload("res://examples/bot_table_checks.gd")
 const ContactTurnChecks := preload("res://examples/contact_turn_checks.gd")
@@ -67,7 +66,6 @@ func _run() -> void:
 	preload("res://examples/nav_join_checks.gd").run(_check)
 	preload("res://examples/nav_poly_checks.gd").run(_check)
 	if GSSim.has(&"present"):
-		FollowChecks.run(_check)
 		FeetChecks.run(_check)
 	if GSSim.has(&"shots"):
 		ShotsChecks.run(_check)

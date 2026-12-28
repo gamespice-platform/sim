@@ -577,6 +577,8 @@ mod weather_roof;
 mod fatal_contact;
 #[cfg(feature = "motor")]
 mod fc_server;
+#[cfg(feature = "motor")]
+mod fc_tick;
 #[cfg(any(
     feature = "net_bits",
     feature = "interp",

@@ -184,12 +184,12 @@ impl GSSimHullRows {
 }
 
 /// Who the hulls are for.
-struct Mover {
-    id: i64,
-    me: Vector3,
-    coarse_sq: f64,
-    reach_sq: f64,
-    pair: Callable,
+pub(crate) struct Mover {
+    pub(crate) id: i64,
+    pub(crate) me: Vector3,
+    pub(crate) coarse_sq: f64,
+    pub(crate) reach_sq: f64,
+    pub(crate) pair: Callable,
 }
 
 impl Mover {
@@ -282,8 +282,55 @@ impl GSSimHullRows {
         Some((other_id, other, body))
     }
 
+    /// The hulls among the roster indices `of`, each player where its state has it, or, with `feet_fn`
+    /// (`(other_id, id, tick) -> Vector3 or null`, the game's lag-compensation hook) and a tick, where the
+    /// mover saw them. `near` false: the mover has no position, so nobody is out of reach.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn walk(
+        &self,
+        out: &mut VarArray,
+        of: impl Iterator<Item = usize>,
+        ids: &PackedInt64Array,
+        roster: &AnyArray,
+        mover: &Mover,
+        near: bool,
+        feet_fn: Option<(&Callable, i64)>,
+    ) {
+        for i in of {
+            let Some((other_id, other, body)) = self.other(ids, roster, i, mover) else {
+                continue;
+            };
+            if near && f64::from(body.feet.distance_squared_to(mover.me)) > mover.coarse_sq {
+                continue;
+            }
+            if !mover.blocks(other_id) || !self.alive(&other) {
+                continue;
+            }
+            let height = body.height(None);
+            let Some((feet_fn, tick)) = feet_fn else {
+                let r = body.radius as f32;
+                let size = Vector3::new(
+                    (body.radius * 2.0) as f32,
+                    height as f32,
+                    (body.radius * 2.0) as f32,
+                );
+                out.push(&Aabb::new(body.feet - Vector3::new(r, 0.0, r), size).to_variant());
+                continue;
+            };
+            let feet = feet_fn
+                .call(&[other_id.to_variant(), mover.id.to_variant(), tick.to_variant()])
+                .try_to::<Vector3>()
+                .unwrap_or(body.feet);
+            if near && f64::from(feet.distance_squared_to(mover.me)) > mover.reach_sq {
+                continue;
+            }
+            let hull = hull_against(feet, height, body.radius, body.crouch, mover.me);
+            out.push(&hull.to_variant());
+        }
+    }
+
     /// [method against] with `crouch(index)` for a known row's crouch fraction, where one was seen.
-    fn gather_rows(
+    pub(crate) fn gather_rows(
         &self,
         rows: &[f64],
         ids: &PackedInt64Array,
