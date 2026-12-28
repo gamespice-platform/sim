@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 use godot::classes::{Animation, Skeleton3D};
 use godot::prelude::*;
-use gs_sim_figure::overlay::{Blend, Overlay};
+use gs_sim_figure::overlay::{Blend, Overlay, level_head};
 use gs_sim_math::{Quat, Xform};
 
 use crate::figure::{Skel, parents_of};
@@ -33,6 +33,8 @@ pub struct GSSimFigureOverlay {
     clips: HashMap<i64, Clip>,
     armed: i64,
     parents: Vec<i32>,
+    /// The bone a slide lays back, its rest rotation and the head.
+    spine: Option<(i32, Quat, i32)>,
     poses: Vec<Option<Xform>>,
     rots: Vec<Option<Quat>>,
 }
@@ -84,6 +86,11 @@ impl GSSimFigureOverlay {
         if id != self.armed || self.parents.len() != skeleton.get_bone_count() as usize {
             self.armed = id;
             self.parents = parents_of(&skeleton);
+            let (body, head) = (skeleton.find_bone("Body"), skeleton.find_bone("Head"));
+            self.spine = (body >= 0 && head >= 0).then(|| {
+                let q = skeleton.get_bone_rest(body).basis.get_quaternion();
+                (body, [q.x, q.y, q.z, q.w], head)
+            });
         }
         let blend = Blend {
             weight,
@@ -105,6 +112,25 @@ impl GSSimFigureOverlay {
             self.overlay.write(&mut pose, slot, bone, q, &blend);
         }
         true
+    }
+
+    /// The clip that holds a gun over the legs' clip: written whole at its first frame, then the head levelled over a body
+    /// laid back. No gain: a flinch's belongs to the flinch.
+    pub(crate) fn hold(&mut self, skeleton: Gd<Skeleton3D>, source: i64, most: f64) {
+        if !self.write(Some(skeleton.clone()), source, 0.0, 1.0, 1.0, most) {
+            return;
+        }
+        let Some((body, rest, head)) = self.spine else {
+            return;
+        };
+        let mut skeleton = skeleton;
+        let mut pose = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        level_head(&mut pose, body, rest, head);
     }
 
     /// Nothing plays: the next one-shot clip starts from the pose, not from the last one's.

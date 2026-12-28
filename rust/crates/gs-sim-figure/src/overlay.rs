@@ -87,6 +87,22 @@ impl Overlay {
     }
 }
 
+/// Turns `head` forward by as much as `body` is laid back past `rest`: the held gun's chest and head are written over the
+/// clip's, so a slide's own level head is lost. From the drawn pose, so it eases with the clips. The rig faces +Z.
+pub fn level_head<P: Pose>(p: &mut P, body: i32, rest: Quat, head: i32) {
+    let q = quat_mul(p.rot(body), quat_inverse(rest));
+    let mut turn = 2.0 * f64::from(q[0]).atan2(f64::from(q[3]));
+    if turn > std::f64::consts::PI {
+        turn -= std::f64::consts::TAU;
+    } else if turn < -std::f64::consts::PI {
+        turn += std::f64::consts::TAU;
+    }
+    if turn < 0.0 {
+        let up = quat_axis_angle(Vec3::new(1.0, 0.0, 0.0), -turn as f32);
+        p.set_rot(head, quat_normalized(quat_mul(up, p.rot(head))));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,6 +138,35 @@ mod tests {
         assert!(near(toward(from, to, 0.5, 1.0), quat_axis_angle(X, 0.2)));
         assert!(near(toward(from, to, 1.0, 2.0), quat_axis_angle(X, 0.5)));
         assert_eq!(toward(from, from, 1.0, 2.0), from);
+    }
+
+    struct Two([Quat; 2]);
+
+    impl Pose for Two {
+        fn parent(&self, bone: i32) -> i32 {
+            bone - 1
+        }
+        fn pose(&self, _bone: i32) -> Xform {
+            Xform::IDENTITY
+        }
+        fn rot(&self, bone: i32) -> Quat {
+            self.0[bone as usize]
+        }
+        fn set_rot(&mut self, bone: i32, q: Quat) {
+            self.0[bone as usize] = q;
+        }
+        fn set_pos(&mut self, _bone: i32, _v: Vec3) {}
+    }
+
+    #[test]
+    fn a_laid_back_body_keeps_its_head_level() {
+        let rest = quat_axis_angle(X, 0.1);
+        let mut p = Two([quat_axis_angle(X, -0.3), IDENTITY_Q]);
+        level_head(&mut p, 0, rest, 1);
+        assert!(near(p.0[1], quat_axis_angle(X, 0.4)));
+        let mut p = Two([quat_axis_angle(X, 0.5), IDENTITY_Q]);
+        level_head(&mut p, 0, rest, 1);
+        assert_eq!(p.0[1], IDENTITY_Q);
     }
 
     #[test]

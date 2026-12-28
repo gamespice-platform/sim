@@ -77,7 +77,6 @@ pub(crate) struct Frame {
     arm_turn: f64,
     pop: f64,
     pop_most: f64,
-    gain: f64,
     /// A one-shot over the next step in the idle hands' place: source, time, weight and gain.
     pub(crate) over: Option<(i64, f64, f64, f64)>,
     /// What `crowd` checks it against; none keeps it on the script.
@@ -146,7 +145,7 @@ impl GSSimFigureSteps {
     /// and its bones, and [param numbers]: the state and clip the mind must want, the hips' side and which sides have a
     /// clip (1 left, 2 right), the near, far and support distances, the stride's most rate and span, the limbs' turn, the
     /// clip's own turn a metre a second and the arms' turn (radians a second, 0 and -1 for none), the overlay's pop
-    /// (radians a second, below 0 for no limit), the most of one frame and its gain, the way up in the skeleton's space and
+    /// (radians a second, below 0 for no limit), the most of one frame and an unread number, the way up in the skeleton's space and
     /// the plan's bits that only the clip and the settings decide. False with no bound body, mind or hold.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -204,7 +203,6 @@ impl GSSimFigureSteps {
             arm_turn: n[11],
             pop: n[12],
             pop_most: n[13],
-            gain: n[14],
             up: [n[15], n[16], n[17]],
             plan: n[18] as i64,
         });
@@ -449,13 +447,13 @@ impl GSSimFigureSteps {
             } else {
                 (frame.pop * row[1].max(0.0)).min(frame.pop_most)
             };
-            let bones = Some(skeleton.clone());
-            let (source, t, weight, gain) =
-                frame.over.take().unwrap_or((*source, 0.0, 1.0, frame.gain));
-            if source != 0 {
+            let bones = skeleton.clone();
+            if let Some((source, t, weight, gain)) = frame.over.take() {
                 overlay
                     .bind_mut()
-                    .write(bones, source, t, weight, gain, most);
+                    .write(Some(bones), source, t, weight, gain, most);
+            } else if *source != 0 {
+                overlay.bind_mut().hold(bones, *source, most);
             }
         }
         let Some(sway) = frame.sway.as_mut() else {

@@ -120,7 +120,8 @@ fn overlays(
         shown = weight.clamp(0.0, 1.0);
     }
     set(f, &k.b._overlay_weight, shown);
-    if source.is_none() {
+    let held = source.is_none();
+    if held {
         source = gun_idle(k, n, f, player);
         (time, weight) = (0.0, 1.0);
     }
@@ -149,13 +150,14 @@ fn overlays(
         let pop = SWING_POP_DEG.to_radians();
         (pop * real(f, &k.b._st_delta).max(0.0) / SWING_POP_SPAN).min(pop / 4.0)
     };
-    let gain = real(f, &k.b._overlay_gain);
     let id = source.instance_id().to_i64();
-    let weight = if super::lower::covered(k, f) {
-        0.0
-    } else {
-        weight.clamp(0.0, 1.0)
-    };
+    let covered = super::lower::covered(k, f);
+    if held && !covered {
+        native.bind_mut().hold(skeleton.clone(), id, most);
+        return;
+    }
+    let gain = real(f, &k.b._overlay_gain);
+    let weight = if covered { 0.0 } else { weight.clamp(0.0, 1.0) };
     native
         .bind_mut()
         .write(Some(skeleton.clone()), id, time, weight, gain, most);
