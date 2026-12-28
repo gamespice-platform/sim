@@ -22,6 +22,7 @@ use crate::figure_crowd::Settling;
 use crate::figure_frame::Frame;
 use crate::figure_held::{Held, Mood};
 use crate::figure_mind::GSSimFigureMind;
+use crate::names::read;
 use crate::world_hold::gt;
 
 /// One figure: its node, its drawn mesh and its counters.
@@ -93,6 +94,21 @@ struct View {
     eye: Option<Eye>,
 }
 
+crate::names::names!(TuneKeys {
+    tuning_revision,
+    shadow_range,
+    draw_range,
+    lift_range,
+    anim_near_range,
+    anim_far_range,
+    offscreen_step,
+    unseen_step,
+    lazy_unseen,
+    lod_bias,
+});
+
+thread_local! { static TUNE_KEYS: TuneKeys = TuneKeys::default(); }
+
 /// Every batched figure, by the slot [method join] gave each.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -100,6 +116,8 @@ pub struct GSSimFigureSteps {
     pub(crate) figures: Vec<Figure>,
     slots: HashMap<InstanceId, usize>,
     tune: Tune,
+    /// The script's `tuning_revision` that [member tune] was read at.
+    tuned: Option<i64>,
     view: Option<View>,
     due: Vec<(usize, usize)>,
     lifts: Vec<(usize, usize)>,
@@ -402,6 +420,30 @@ impl GSSimFigureSteps {
             lazy_unseen,
             lod_bias,
         };
+    }
+
+    /// [method tune] from `GSHumanoidFigure`'s statics, read off the script when its `tuning_revision` moved.
+    #[func]
+    fn tune_from(&mut self, figure: Gd<Object>) {
+        crate::calls::hit("GSSimFigureSteps.tune_from");
+        TUNE_KEYS.with(|k| {
+            let revision = read::<i64>(&figure, &k.tuning_revision);
+            if self.tuned == Some(revision) {
+                return;
+            }
+            self.tuned = Some(revision);
+            self.tune = Tune {
+                shadow_range: read(&figure, &k.shadow_range),
+                draw_range: read(&figure, &k.draw_range),
+                lift_range: read(&figure, &k.lift_range),
+                near: read(&figure, &k.anim_near_range),
+                far: read(&figure, &k.anim_far_range),
+                offscreen_step: read::<i64>(&figure, &k.offscreen_step).max(1),
+                unseen_step: read::<i64>(&figure, &k.unseen_step).max(1),
+                lazy_unseen: read(&figure, &k.lazy_unseen),
+                lod_bias: read(&figure, &k.lod_bias),
+            };
+        });
     }
 
     /// Forgets the frame's camera: it moved after a figure was stepped.

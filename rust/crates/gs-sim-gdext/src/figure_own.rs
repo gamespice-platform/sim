@@ -3,15 +3,14 @@
 //! and the copy once.
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{MeshInstance3D, Skeleton3D};
+use godot::classes::{MeshInstance3D, Node, Skeleton3D};
 use godot::prelude::*;
 use std::rc::Rc;
 
 use crate::names::{held, names, read, write};
 
 names!(Keys {
-    mode, shown, hide_head, shadow_layers, _mesh_layers, _shrunk, _cap, _shadow, _make_cap, _drop_cap, _make_shadow,
-    _drop_shadow,
+    mode, shown, hide_head, shadow_layers, _mesh_layers, _shrunk, _cap, _shadow, _make_cap, _make_shadow,
     head = "Head",
     hips = "Hips",
     abdomen = "Abdomen",
@@ -43,6 +42,14 @@ fn bones(k: &Keys, skeleton: &Gd<Skeleton3D>, live: i64, headless: bool) -> Vec<
         .collect()
 }
 
+/// Takes `node` out of the tree and frees it.
+fn drop_node(mut node: Gd<Node>) {
+    if let Some(mut parent) = node.get_parent() {
+        parent.remove_child(&node);
+    }
+    node.queue_free();
+}
+
 fn cap(k: &Keys, own: &mut Gd<Object>, skeleton: &Gd<Skeleton3D>, live: i64) {
     let there = held::<MeshInstance3D>(own, &k._cap).is_some();
     if live == LEGS && there {
@@ -63,7 +70,11 @@ fn cap(k: &Keys, own: &mut Gd<Object>, skeleton: &Gd<Skeleton3D>, live: i64) {
             ],
         );
     } else if !own.get(&k._cap).is_nil() {
-        own.call(&k._drop_cap, &[]);
+        let attach = held::<MeshInstance3D>(own, &k._cap).and_then(|cap| cap.get_parent());
+        if let Some(attach) = attach {
+            drop_node(attach);
+        }
+        write(own, &k._cap, Variant::nil());
     }
 }
 
@@ -88,7 +99,10 @@ fn shadow(
     }
     let Some(mesh) = mesh.as_ref().filter(|_| wanted) else {
         if !own.get(&k._shadow).is_nil() {
-            own.call(&k._drop_shadow, &[]);
+            if let Some(copy) = held::<Skeleton3D>(own, &k._shadow) {
+                drop_node(copy.upcast());
+            }
+            write(own, &k._shadow, Variant::nil());
         }
         return;
     };
