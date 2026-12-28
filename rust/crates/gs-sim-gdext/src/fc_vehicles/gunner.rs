@@ -100,6 +100,24 @@ impl Gunner {
                     .to_radians();
             }
         }
+        // A handlebar is no gun: it turns nobody round, so there is no swivel.
+        let meta = dict(seat, "meta");
+        if made.pitch.is_none()
+            && let Some(bar) = meta
+                .get("grips")
+                .and_then(|g| g.try_to::<AnyDictionary>().ok())
+        {
+            let spot = bar.get("at").and_then(|a| a.try_to::<AnyArray>().ok());
+            let part = |i: usize| {
+                spot.as_ref()
+                    .and_then(|a| a.get(i))
+                    .and_then(|v| num(&v))
+                    .unwrap_or(0.0) as real
+            };
+            made.grip = Vector3::new(part(0), part(1), part(2));
+            let path = bar.get("path").map(|p| p.to_string()).unwrap_or_default();
+            made.pitch = at(&NodePath::from(&path));
+        }
         if made.pitch.is_none() {
             return made;
         }

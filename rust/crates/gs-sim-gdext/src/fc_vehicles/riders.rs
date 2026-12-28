@@ -36,19 +36,32 @@ pub(super) fn show(
     game: &Gd<Object>,
     me: Option<&Own>,
 ) {
+    // Every frame, so it cannot outlive the seat: a rider can leave before the body it asks for is built.
+    if let Some(me) = me {
+        me.player.clone().set("chase_view", &false.to_variant());
+    }
     if seats.is_empty() && kept.bodies.is_empty() {
         return;
     }
     let players = dict(game, "_players");
     for (id, vehicle, at) in seats {
-        let (Some(player), Some(vehicle)) = (player_of(&players, *id), fleet.get(vehicle)) else {
+        let (Some(mut player), Some(vehicle)) = (player_of(&players, *id), fleet.get(vehicle))
+        else {
             continue;
         };
-        let (Some(mut body), Some(def)) = (body_of(&player), object(vehicle, "def")) else {
+        let Some(def) = object(vehicle, "def") else {
             continue;
         };
         let mine = me.is_some_and(|me| me.player == player);
         let shown = !closed(&def) && (!mine || me.is_some_and(|me| me.third));
+        // Before the body is asked for: with the own body off, the player only builds one when this says it is seen.
+        if mine {
+            let seen = shown && alive(&player) && node_of(vehicle).is_some();
+            player.set("chase_view", &seen.to_variant());
+        }
+        let Some(mut body) = body_of(&player) else {
+            continue;
+        };
         // A dead rider's body is the ragdoll's to hide: showing it here leaves a corpse sitting in the seat.
         kept.bodies.insert(*id);
         if !alive(&player) {
@@ -141,7 +154,7 @@ pub(super) fn pose(
         .unwrap_or_else(|_| NodePath::from(&path.to_string()));
     let mut facing = meta.get("facing_deg").and_then(|v| num(&v)).unwrap_or(0.0);
     let gunner = match &mut figure {
-        Some(figure) if fires && !drives => {
+        Some(figure) if fires && !drives || meta.contains_key("grips") => {
             let of = whole(vehicle, "instance_id");
             let fits = kept
                 .gunners
@@ -153,7 +166,11 @@ pub(super) fn pose(
             }
             kept.gunners.get_mut(&id)
         }
-        _ => None,
+        // Moved from a gun to a seat without one: the old grip must not stay with them.
+        _ => {
+            kept.gunners.remove(&id);
+            None
+        }
     };
     if let Some(gunner) = &gunner {
         let ring = gunner.ring.as_ref().filter(|r| r.is_instance_valid());
