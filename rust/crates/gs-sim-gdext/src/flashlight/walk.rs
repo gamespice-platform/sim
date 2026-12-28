@@ -64,12 +64,22 @@ fn step_lamp(node: &Gd<Node>, time: f64, delta: f64) -> bool {
 
 #[godot_api]
 impl GSSimFlashlightWalk {
-    /// Steps `node` (a `GSFlashlight`) from now on, until it is freed.
+    /// Steps `node` (a `GSFlashlight`) from now on, until it is freed; in a tree, the frame runs [method step].
     #[func]
     fn add(&mut self, node: Gd<Node>) {
         let id = node.instance_id();
         if !self.lamps.iter().any(|l| l.id == id) {
             self.lamps.push(Lamp { id, time: 0.0 });
+        }
+        if !node.is_inside_tree() {
+            return;
+        }
+        let Some(mut tree) = node.get_tree_or_null() else {
+            return;
+        };
+        let step = self.to_gd().callable("step");
+        if !tree.is_connected("process_frame", &step) {
+            tree.connect("process_frame", &step);
         }
     }
 
