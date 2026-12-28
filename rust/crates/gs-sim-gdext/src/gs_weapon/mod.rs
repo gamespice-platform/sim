@@ -5,6 +5,7 @@ mod fired;
 mod grenade;
 mod keys;
 pub(crate) use fired::load_round;
+mod net_pull;
 mod outcome;
 mod picture;
 mod rig;

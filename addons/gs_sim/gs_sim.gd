@@ -39,6 +39,7 @@ const MODULES := {
 	&"weapon_fired": &"GSSimWeaponFired",
 	&"weapon_grenade": &"GSSimGrenade",
 	&"weapon_keys": &"GSSimWeaponKeys",
+	&"weapon_pull": &"GSSimWeaponPull",
 	&"weapon_use": &"GSSimWeaponUse",
 	&"rig_picture": &"GSSimRigPicture",
 	&"view_lights": &"GSSimViewLights",
