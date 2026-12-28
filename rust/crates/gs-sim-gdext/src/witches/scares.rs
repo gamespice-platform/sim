@@ -42,6 +42,12 @@ pub(super) fn lerp(from: f64, to: f64, t: f64) -> f64 {
     from + (to - from) * t
 }
 
+/// `move_toward`.
+pub(super) fn move_toward(from: f64, to: f64, step: f64) -> f64 {
+    let d = to - from;
+    if d.abs() <= step { to } else { from + d.signum() * step }
+}
+
 /// `Vector3 * float`.
 #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
 fn scaled(v: Vector3, by: f64) -> Vector3 {

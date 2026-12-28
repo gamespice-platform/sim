@@ -8,6 +8,8 @@
 //! together). The script keeps the gaze, the meter and the signals.
 
 mod audio;
+mod figure;
+mod scare_view;
 mod scares;
 mod watch_all;
 

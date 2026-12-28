@@ -268,6 +268,8 @@ const MODULES := {
 	&"round_replay": &"GSSimRoundReplay",
 	&"witches_scares": &"GSSimWitchScares",
 	&"witches_audio": &"GSSimWitchAudio",
+	&"witches_figure": &"GSSimWitchFigure",
+	&"witches_scare_view": &"GSSimWitchScareView",
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",
 	&"hunger_bot": &"GSSimHungerBot",
