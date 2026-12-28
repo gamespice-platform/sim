@@ -1058,6 +1058,7 @@ mod zz_world_wire;
 #[cfg(any(feature = "creature", feature = "survivors"))]
 mod pack_factor;
 mod zz_after;
+mod zz_client_fx;
 mod zz_holds;
 mod zz_own;
 mod zz_present;
