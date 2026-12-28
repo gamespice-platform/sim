@@ -12,6 +12,7 @@ pub(crate) use net_pull::GSSimWeaponPull;
 mod outcome;
 mod picture;
 mod rig;
+pub(crate) use rig::GSSimRigIdle;
 #[cfg(all(feature = "motor", feature = "players", feature = "present"))]
 pub(crate) use rig::idle_step;
 mod rig_turn;

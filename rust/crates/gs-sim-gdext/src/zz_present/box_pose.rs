@@ -7,12 +7,24 @@ use super::object;
 
 /// `ZzBoxCrate.OPEN_DEGREES`, `SET_DOWN_END` and `OPEN_START`.
 const OPEN_DEGREES: f64 = 112.0;
-const SET_DOWN_END: f64 = 0.4;
-const OPEN_START: f64 = 0.55;
+pub(crate) const SET_DOWN_END: f64 = 0.4;
+pub(crate) const OPEN_START: f64 = 0.55;
 
-fn smooth(from: f64, to: f64, at: f64) -> f64 {
+pub(crate) fn smooth(from: f64, to: f64, at: f64) -> f64 {
     let t = ((at - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// `ZzBoxCrate.set_open`: the lid's turn.
+pub(crate) fn turn_lid(lid: &mut Gd<Node3D>, open: f64) {
+    let mut rotation = lid.get_rotation();
+    rotation.x = (OPEN_DEGREES.to_radians() * open) as f32;
+    lid.set_rotation(rotation);
+}
+
+/// `ZzBoxCrate.set_open`: the inside lights once the lid is ajar.
+pub(crate) fn light_inside(glow: &mut Gd<Node3D>, open: f64) {
+    glow.set_visible(open > 0.05);
 }
 
 fn node(of: &Gd<Object>, property: &str) -> Option<Gd<Node3D>> {
@@ -39,12 +51,10 @@ pub(super) fn pose(figure: &mut Gd<Object>, carried: i64, deploying: f64, out: b
     if let Ok(crate_parts) = figure.get("_crate").try_to::<VarDictionary>() {
         let part = |key: &str| crate_parts.get(key).and_then(|v| v.try_to::<Gd<Node3D>>().ok());
         if let Some(mut lid) = part("lid") {
-            let mut rotation = lid.get_rotation();
-            rotation.x = (OPEN_DEGREES.to_radians() * open) as f32;
-            lid.set_rotation(rotation);
+            turn_lid(&mut lid, open);
         }
         if let Some(mut glow) = part("glow") {
-            glow.set_visible(open > 0.05);
+            light_inside(&mut glow, open);
         }
     }
 

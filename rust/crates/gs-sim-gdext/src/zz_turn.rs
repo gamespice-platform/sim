@@ -54,7 +54,7 @@ fn holstered(player: &mut Gd<Object>) -> bool {
 /// `ZzPlayer.is_held`: hands pinned, busy or full.
 fn hands_held(player: &mut Gd<Object>) -> bool {
     holstered(player)
-        || (read::<i64>(player, "pinned_by") != 0 && player.get("pin_kind").to_string() == "grab")
+        || (read::<i64>(player, "pinned_by") != 0 && player.get("pin_kind").to_string() != "grab")
         || !player.get("using").to_string().is_empty()
         || (read::<bool>(player, "box_out") && read::<i64>(player, "carried_count") > 0)
 }
@@ -208,7 +208,7 @@ impl GSSimZzTurn {
     /// The tick's weapon turns as `[player, command, player, command, ..]`. Left out: the dead, watchers, those with
     /// no weapons, and a bot whose idle weapon is only ticked every `every` ticks and this is not its tick.
     #[func]
-    fn turns(
+    pub(crate) fn turns(
         &self,
         players: AnyDictionary,
         ui_held: VarArray,

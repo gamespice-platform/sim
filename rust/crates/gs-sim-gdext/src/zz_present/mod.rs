@@ -9,7 +9,7 @@ use godot::prelude::*;
 
 use crate::fitting_code::FittingNames;
 
-mod box_pose;
+pub(crate) mod box_pose;
 mod figure;
 mod tags;
 use figure::{Crowd, Mirrored, Posed};

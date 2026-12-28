@@ -26,7 +26,7 @@ impl GSSimNpcSounds {
     /// Keeps [param sound]; expired ones go first, then the oldest over [param capacity].
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn add(&mut self, sound: Variant, id: i64, now: f64, expires: f64, at: Vector3, radius: f64, capacity: i64) {
+    pub(crate) fn add(&mut self, sound: Variant, id: i64, now: f64, expires: f64, at: Vector3, radius: f64, capacity: i64) {
         crate::calls::hit("GSSimNpcSounds.add");
         let capacity = usize::try_from(capacity).unwrap_or(0);
         self.board.add(sound, id, now, expires, point(at), radius, capacity);
