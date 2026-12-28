@@ -252,6 +252,107 @@ impl GSSimVehicleRunOver {
         self.hit_ids.len() as i64
     }
 
+    /// `GSVehicleRunOver.step` for `owner`: takes its numbers, runs [method step_all] (or, for a script with its own
+    /// `_sweep`, asks that once a fast vehicle) and writes its hit lists. How many hits.
+    #[func]
+    fn step_for(
+        this: Gd<Self>,
+        mut owner: Gd<Object>,
+        fast: AnyArray,
+        ids: PackedInt64Array,
+        feet: PackedVector3Array,
+        delta: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimVehicleRunOver.step_for");
+        let number = |name: &str| owner.get(name).try_to::<f64>().unwrap_or(0.0);
+        let min_speed = number("min_speed");
+        let per_speed = number("damage_per_speed");
+        let (light, heavy) = (number("min_mass_scale"), number("max_mass_scale"));
+        let now = number("_now");
+        let mut solver = this.clone();
+        {
+            let mut s = solver.bind_mut();
+            s.min_speed = min_speed;
+            s.radius = number("radius");
+            s.height = number("height");
+            s.roof = number("roof");
+            s.cooldown = number("cooldown");
+            s.damage_per_speed = per_speed;
+            s.min_mass_scale = light;
+            s.max_mass_scale = heavy;
+        }
+        if !owner.get("_own_sweep").booleanize() {
+            let safe = owner
+                .get("_safe")
+                .try_to::<VarDictionary>()
+                .unwrap_or_default();
+            let count = solver
+                .bind_mut()
+                .step_all(fast, ids, feet, safe, now, delta);
+            let s = solver.bind();
+            owner.set("hit_ids", &s.hit_ids.to_variant());
+            owner.set("hit_vehicles", &s.hit_vehicles.to_variant());
+            owner.set("hit_damage", &s.hit_damage.to_variant());
+            return count;
+        }
+        // No borrow is held from here: the script's sweep may ask its base, which is `sweep` below.
+        let mut people = Vec::new();
+        let mut vehicles = Vec::new();
+        let mut damages: Vec<f32> = Vec::new();
+        for row in fast.iter_shared() {
+            let Ok(Some(mut vehicle)) = row.try_to::<Option<Gd<Object>>>() else {
+                continue;
+            };
+            let Ok(Some(body)) = vehicle
+                .call("body", &[])
+                .try_to::<Option<Gd<RigidBody3D>>>()
+            else {
+                continue;
+            };
+            let velocity = body.get_linear_velocity();
+            let hit = owner.call(
+                "_sweep",
+                &[
+                    body.get_global_transform().affine_inverse().to_variant(),
+                    velocity.to_variant(),
+                    vehicle.call("hull", &[]),
+                    vehicle.call("hull_centre", &[]),
+                    ids.to_variant(),
+                    feet.to_variant(),
+                    delta.to_variant(),
+                ],
+            );
+            let weight = (f64::from(body.get_mass()) * 0.001).max(light).min(heavy);
+            let speed = f64::from(Vec3::new(velocity.x, 0.0, velocity.z).length());
+            let damage = (speed - min_speed * 0.5) * per_speed * weight;
+            let instance = vehicle.get("instance_id").try_to::<i64>().unwrap_or(0);
+            for &i in hit
+                .try_to::<PackedInt32Array>()
+                .unwrap_or_default()
+                .as_slice()
+            {
+                let Some(&id) = usize::try_from(i).ok().and_then(|i| ids.as_slice().get(i)) else {
+                    continue;
+                };
+                people.push(id);
+                vehicles.push(instance);
+                #[allow(clippy::cast_possible_truncation)] // a damage
+                damages.push(damage as f32);
+            }
+        }
+        let count = i64::try_from(people.len()).unwrap_or(0);
+        owner.set("hit_ids", &PackedInt64Array::from(people).to_variant());
+        owner.set(
+            "hit_vehicles",
+            &PackedInt64Array::from(vehicles).to_variant(),
+        );
+        owner.set(
+            "hit_damage",
+            &PackedFloat32Array::from(damages).to_variant(),
+        );
+        count
+    }
+
     /// The indices into [param feet] of the people one vehicle runs over now, for a script with its own `_sweep` that
     /// asks its base. [param inverse] is the body's inverted world transform, [param middle] the hull's middle.
     #[allow(clippy::too_many_arguments)]

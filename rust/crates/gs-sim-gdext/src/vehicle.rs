@@ -1251,3 +1251,35 @@ impl GSSimVehicleCraft {
         PackedFloat64Array::from(out)
     }
 }
+
+/// The rig a chassis with its own hooks writes through (`GSVehicleChassis._push_rig`), made again when the body or
+/// the tunables are swapped.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimVehiclePush {
+    tunables: Option<InstanceId>,
+    node: Option<InstanceId>,
+    made: Option<Gd<RefCounted>>,
+}
+
+#[godot_api]
+impl GSSimVehiclePush {
+    /// `chassis._make_rig()` for these tunables and this node, kept until either changes.
+    #[func]
+    fn rig(
+        &mut self,
+        mut chassis: Gd<Object>,
+        tunables: Option<Gd<Object>>,
+        node: Option<Gd<Object>>,
+    ) -> Option<Gd<RefCounted>> {
+        crate::calls::hit("GSSimVehiclePush.rig");
+        let tunables = tunables.map(|t| t.instance_id());
+        let node = node.map(|n| n.instance_id());
+        if (self.tunables, self.node) != (tunables, node) {
+            self.tunables = tunables;
+            self.node = node;
+            self.made = chassis.call("_make_rig", &[]).try_to().ok().flatten();
+        }
+        self.made.clone()
+    }
+}
