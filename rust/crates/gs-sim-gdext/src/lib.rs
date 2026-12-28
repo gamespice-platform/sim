@@ -589,6 +589,7 @@ mod sky_light;
 mod smash;
 #[cfg(feature = "weather")]
 mod snow_live;
+mod stall_watch;
 #[cfg(feature = "present")]
 mod stat_graph;
 mod stock;
