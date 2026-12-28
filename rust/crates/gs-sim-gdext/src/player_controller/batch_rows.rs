@@ -6,6 +6,7 @@
 
 use godot::builtin::AnyArray;
 use godot::classes::Node3D;
+use godot::classes::Script;
 use godot::prelude::*;
 
 use crate::batch::GSSimMotorBatch;

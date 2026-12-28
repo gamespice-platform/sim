@@ -239,7 +239,7 @@ impl Night<'_> {
             self.spent();
             let spike = self.spike(&k.demon_spike_min, &k.demon_spike_max);
             self.events.push(
-                &vdict! { "kind" => &StringName::from("demon_jumps"), "id" => id, "at" => at, "spike" => spike },
+                &vdict! { "kind" => &StringName::from("demon_jumps"), "id" => &id, "at" => at, "spike" => spike },
             );
             return false;
         }
@@ -257,7 +257,7 @@ impl Night<'_> {
             demon.set("whisper", left);
             return true;
         };
-        self.events.push(&vdict! { "kind" => &StringName::from("demon_gone"), "id" => id, "why" => why });
+        self.events.push(&vdict! { "kind" => &StringName::from("demon_gone"), "id" => &id, "why" => why });
         false
     }
 

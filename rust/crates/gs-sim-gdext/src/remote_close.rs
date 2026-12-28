@@ -491,7 +491,7 @@ fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) 
     }
     let kind: i64 = field(body, &k._figure_hold_kind)?;
     let hold: StringName = field(body, &k._figure_hold_id)?;
-    if kind < 0 || hold != field(body, &k.mirror_weapon)? || yes(body, &k._figure_throws) {
+    if kind < 0 || hold != field::<StringName>(body, &k.mirror_weapon)? || yes(body, &k._figure_throws) {
         return None;
     }
     if field::<f64>(body, &k.windup)? >= 0.0 || field::<f64>(body, &k._windup_was)? >= 0.0 {

@@ -10,6 +10,7 @@ use crate::roster_tick::GROUND;
 use crate::traps::v3;
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::classes::{Node, Node3D};
+use godot::classes::Script;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 

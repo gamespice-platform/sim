@@ -7,6 +7,7 @@
 use crate::names::{held, names, read};
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::classes::{Node3D, RigidBody3D};
+use godot::classes::Script;
 use godot::prelude::*;
 
 names!(Keys {

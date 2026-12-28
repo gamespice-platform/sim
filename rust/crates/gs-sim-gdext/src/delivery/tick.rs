@@ -424,7 +424,7 @@ impl GSSimDeliveryTick {
             PackedFloat64Array::from([WALKER_RADIUS]),
             PackedFloat64Array::from([WALKER_HEIGHT]),
         );
-        toys.call("push_all", vslice![&feet, &velocities, &radii, &heights])
+        toys.call("push_all", vslice![feet, velocities, radii, heights])
             .try_to::<i64>()
             .unwrap_or(0)
     }
