@@ -11,6 +11,7 @@
 
 use gs_sim_math::{Vec3, clampf};
 
+pub mod surface;
 #[cfg(test)]
 mod tests;
 

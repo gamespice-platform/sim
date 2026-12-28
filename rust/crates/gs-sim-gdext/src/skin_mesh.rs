@@ -102,6 +102,35 @@ impl GSSimSkinMesh {
         to_world: Transform3D,
     ) -> VarArray {
         crate::calls::hit("GSSimSkinMesh.bake");
+        self.taken(skeleton, skin, bind_bone, wanted, to_world, false)
+    }
+
+    /// [method bake], then one more entry `[-1, verts, normals, uvs, colours]` lidding where the
+    /// cut went through the mesh, when it did.
+    #[func]
+    fn bake_capped(
+        &self,
+        skeleton: Gd<Skeleton3D>,
+        skin: Gd<Skin>,
+        bind_bone: PackedInt32Array,
+        wanted: PackedByteArray,
+        to_world: Transform3D,
+    ) -> VarArray {
+        crate::calls::hit("GSSimSkinMesh.bake_capped");
+        self.taken(skeleton, skin, bind_bone, wanted, to_world, true)
+    }
+}
+
+impl GSSimSkinMesh {
+    fn taken(
+        &self,
+        skeleton: Gd<Skeleton3D>,
+        skin: Gd<Skin>,
+        bind_bone: PackedInt32Array,
+        wanted: PackedByteArray,
+        to_world: Transform3D,
+        capped: bool,
+    ) -> VarArray {
         let bones = bind_bone.as_slice();
         let found: Vec<bool> = bones.iter().map(|b| *b >= 0).collect();
         let wanted: Vec<bool> = wanted.as_slice().iter().map(|w| *w != 0).collect();
@@ -132,6 +161,13 @@ impl GSSimSkinMesh {
         for (surface, taken) in &baked {
             out.push(&part(surface, taken, middle).to_variant());
         }
+        if capped {
+            let bakes: Vec<_> = baked.iter().map(|(s, taken)| (&s.skin, taken)).collect();
+            let (at, facing) = gs_sim_figure::skin::caps(&bakes);
+            if !at.is_empty() {
+                out.push(&lid(&at, &facing, middle).to_variant());
+            }
+        }
         out
     }
 }
@@ -153,6 +189,19 @@ fn part(surface: &Surface, taken: &Baked, middle: Vec3) -> VarArray {
         &packed(taken.facing.iter()),
         &uvs,
         &colors
+    ]
+}
+
+fn lid(at: &[Vec3], facing: &[Vec3], middle: Vec3) -> VarArray {
+    let centred: Vec<Vec3> = at.iter().map(|at| *at - middle).collect();
+    let mut uvs = PackedVector2Array::new();
+    uvs.resize(at.len());
+    varray![
+        -1_i64,
+        &packed(centred.iter()),
+        &packed(facing.iter()),
+        &uvs,
+        &PackedColorArray::new()
     ]
 }
 

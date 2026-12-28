@@ -135,7 +135,7 @@ impl GSSimPropField {
                 if was.is_some() != now.is_some() {
                     put(script, &k.at_prop, now.is_some());
                 }
-                if near || now.is_some() {
+                if near || now.is_some() || siege.remembers() {
                     sieges.insert(who, (siege, scale));
                 }
             });

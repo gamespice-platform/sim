@@ -2,6 +2,8 @@
 //! triangles some of its bones move, skinned where they are posed (`GSPlayerBodyBreak.bake_bones`),
 //! in the script's order and precision: vectors in `f32`, the weights' total in `f64`.
 
+use std::collections::{HashMap, HashSet};
+
 use gs_sim_math::{Vec3, Xform};
 
 /// One surface's arrays, sorted by the bind that moves each vertex most.
@@ -179,6 +181,83 @@ impl SkinSurface {
     }
 }
 
+/// The lids over where a bake cut the mesh: triangle corners and their outward normals, in the
+/// bakes' own space. A cut edge is one a taken triangle shares with a triangle left behind, so a
+/// hole the mesh already had (a sleeve, a hem) stays open. Vertices at one place count as one, so a
+/// UV seam is no cut. Each cut is closed to the middle of its own edges.
+#[must_use]
+pub fn caps(bakes: &[(&SkinSurface, &Baked)]) -> (Vec<Vec3>, Vec<Vec3>) {
+    let mut ids: HashMap<[u32; 3], usize> = HashMap::new();
+    let mut id = |p: Vec3| {
+        let next = ids.len();
+        *ids.entry([p.x.to_bits(), p.y.to_bits(), p.z.to_bits()])
+            .or_insert(next)
+    };
+    let mut all = HashSet::new();
+    let mut taken = HashSet::new();
+    let mut edges = Vec::new();
+    for (surface, baked) in bakes {
+        let at_rest: Vec<usize> = surface.verts.iter().map(|p| id(*p)).collect();
+        for tri in surface.index.as_chunks::<3>().0 {
+            for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                all.insert((at_rest[tri[a] as usize], at_rest[tri[b] as usize]));
+            }
+        }
+        for (tri, at) in baked
+            .source
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(baked.at.as_chunks::<3>().0)
+        {
+            for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                let edge = (at_rest[tri[a]], at_rest[tri[b]]);
+                taken.insert(edge);
+                edges.push((edge, at[a], at[b]));
+            }
+        }
+    }
+    edges.retain(|((a, b), _, _)| !taken.contains(&(*b, *a)) && all.contains(&(*b, *a)));
+
+    // The cuts, apart: a neck and a wrist each close on their own middle.
+    let mut parent: HashMap<usize, usize> = HashMap::new();
+    fn root(parent: &mut HashMap<usize, usize>, mut i: usize) -> usize {
+        while let Some(&up) = parent.get(&i).filter(|&&up| up != i) {
+            let over = parent.get(&up).copied().unwrap_or(up);
+            parent.insert(i, over);
+            i = over;
+        }
+        i
+    }
+    for ((a, b), _, _) in &edges {
+        let (a, b) = (root(&mut parent, *a), root(&mut parent, *b));
+        parent.insert(a, b);
+        parent.entry(b).or_insert(b);
+    }
+    let mut middles: HashMap<usize, (Vec3, f64)> = HashMap::new();
+    for ((a, _), from, to) in &edges {
+        let middle = middles
+            .entry(root(&mut parent, *a))
+            .or_insert((Vec3::new(0.0, 0.0, 0.0), 0.0));
+        *middle = (middle.0 + (*from + *to).scale(0.5), middle.1 + 1.0);
+    }
+
+    let mut verts = Vec::with_capacity(edges.len() * 3);
+    let mut normals = Vec::with_capacity(edges.len() * 3);
+    for ((a, _), from, to) in &edges {
+        let (sum, count) = middles[&root(&mut parent, *a)];
+        let middle = sum.div_scalar(count);
+        // Against the taken triangle's edge, as the triangle left behind ran it; front is clockwise.
+        let normal = (middle - *to).cross(*from - *to);
+        if normal.length_squared() <= 0.0 {
+            continue;
+        }
+        verts.extend([*to, *from, middle]);
+        normals.extend([normal.normalized(); 3]);
+    }
+    (verts, normals)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,6 +280,41 @@ mod tests {
         assert_eq!(s.strongest, [0, 0, 0, 1, 1, 1]);
         assert_eq!(s.by_bind, [vec![0], vec![3]]);
         assert_eq!([s.samples[0].len(), s.samples[1].len()], [1, 1]);
+    }
+
+    #[test]
+    fn a_cut_is_lidded_and_a_hole_the_mesh_had_is_not() {
+        let (a, b, c, d) = (
+            v(0.0, 0.0, 0.0),
+            v(1.0, 0.0, 0.0),
+            v(0.0, 1.0, 0.0),
+            v(0.0, 0.0, 1.0),
+        );
+        // Three faces of a tetrahedron on bind 0; the fourth, when there is one, on bind 1.
+        let lids = |faces: &[[Vec3; 3]]| {
+            let verts: Vec<Vec3> = faces.concat();
+            let n = verts.len();
+            let bones = (0..n).map(|i| i32::from(i >= 9)).collect();
+            let index = (0..).take(n).collect();
+            let s = SkinSurface::new(verts, Vec::new(), bones, vec![1.0; n], index).unwrap();
+            let binds = Binds {
+                found: &[true, true],
+                wanted: &[true, false],
+                to_world: Xform::IDENTITY,
+            };
+            let mut middle = v(0.0, 0.0, 0.0);
+            let baked = s.bake(&binds, &mut middle, |_| Xform::IDENTITY);
+            caps(&[(&s, &baked)])
+        };
+        let open = [[a, b, c], [a, d, b], [a, c, d]];
+        assert!(lids(&open).0.is_empty(), "a hole the mesh had stays open");
+
+        let (at, normals) = lids(&[open[0], open[1], open[2], [b, d, c]]);
+        assert_eq!(at.len(), 9, "a fan over the three cut edges");
+        for normal in normals {
+            let out = normal.x + normal.y + normal.z;
+            assert!(out > 0.0, "the lid faces out of the piece: {out}");
+        }
     }
 
     #[test]

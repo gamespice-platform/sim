@@ -564,6 +564,7 @@ mod stat_graph;
 mod stock;
 #[cfg(feature = "crowd")]
 mod stomp_pairs;
+mod strike_bolts;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
@@ -599,6 +600,7 @@ mod smash;
 #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
 mod murder;
 mod rounds;
+mod zone_weather;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_guns;
@@ -766,6 +768,8 @@ mod reticle_view;
 mod ribbons;
 #[cfg(feature = "road")]
 mod road;
+#[cfg(all(feature = "road", feature = "vehicle"))]
+mod road_conditions;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod roster_bots;
 #[cfg(all(feature = "motor", feature = "volumes"))]
