@@ -3,6 +3,7 @@
 //!
 //! `E` is the extra state a game records beside the transform; it is carried, never read.
 
+pub mod hold;
 pub mod stall;
 
 use std::collections::{HashMap, VecDeque};

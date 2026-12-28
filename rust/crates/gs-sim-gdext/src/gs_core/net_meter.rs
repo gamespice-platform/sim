@@ -10,6 +10,7 @@ use godot::classes::multiplayer_peer::{ConnectionStatus, TransferMode};
 use godot::classes::{IMultiplayerPeerExtension, MultiplayerPeer, MultiplayerPeerExtension, Time};
 use godot::global::Error;
 use godot::prelude::*;
+use gs_sim_net_history::hold::{Hold, Verdict};
 use gs_sim_net_history::stall::Stall;
 
 use super::{Packet, link, max_packet};
@@ -53,8 +54,12 @@ pub struct GSSimMeteredPeer {
     #[var]
     #[init(val = 10_000)]
     stall_recovery_ms: i64,
+    /// A server's meter: hold reliable messages for a client that has gone silent (see [`Hold`]).
+    #[var]
+    hold_silent: bool,
     flush_wanted: bool,
     stall: Stall,
+    hold: Hold<Packet>,
     queue: VecDeque<Packet>,
     /// What the last packet handed out was, for a reader that asks after taking it.
     #[init(val = (0, 0, TransferMode::RELIABLE))]
@@ -65,6 +70,10 @@ pub struct GSSimMeteredPeer {
     mode: TransferMode,
     closed: bool,
     _base: Base<MultiplayerPeerExtension>,
+}
+
+fn ticks_msec() -> i64 {
+    Time::singleton().get_ticks_msec() as i64
 }
 
 /// `size` more on `channel`, the list grown to it.
@@ -103,6 +112,7 @@ impl GSSimMeteredPeer {
     #[func]
     fn on_inner_peer_disconnected(&mut self, id: i64) {
         crate::calls::hit("GSSimMeteredPeer.on_inner_peer_disconnected");
+        self.hold.forget(id as i32);
         self.base_mut()
             .emit_signal("peer_disconnected", &[id.to_variant()]);
     }
@@ -134,7 +144,7 @@ impl GSSimMeteredPeer {
 
     /// Lifts a client's timeouts for the poll after its own stall, and puts them back after the recovery.
     fn forgive_stall(&mut self, inner: &mut Gd<MultiplayerPeer>) {
-        let now = Time::singleton().get_ticks_msec() as i64;
+        let now = ticks_msec();
         let Some(extra) = self.stall.poll(now, self.stall_recovery_ms) else {
             return;
         };
@@ -161,7 +171,28 @@ impl GSSimMeteredPeer {
         }
     }
 
+    /// Puts `packet` on the inner peer and counts it.
+    fn send(&mut self, inner: &mut Gd<MultiplayerPeer>, packet: Packet) -> Error {
+        inner.set_transfer_channel(packet.channel);
+        inner.set_transfer_mode(packet.mode);
+        inner.set_target_peer(packet.peer);
+        let err = {
+            let _reentrant = self.base_mut();
+            inner.put_packet(&packet.data)
+        };
+        if err == Error::OK {
+            let size = packet.data.len() as i64;
+            self.bytes_out += size;
+            self.packets_out += 1;
+            count(&mut self.bytes_out_by_channel, packet.channel, size);
+        }
+        err
+    }
+
     fn arrived(&mut self, packet: Packet) {
+        if self.hold_silent {
+            self.hold.heard(packet.peer, ticks_msec());
+        }
         let size = packet.data.len() as i64;
         self.bytes_in += size;
         self.packets_in += 1;
@@ -196,6 +227,12 @@ impl IMultiplayerPeerExtension for GSSimMeteredPeer {
         while let Some(packet) = Packet::take(&mut inner) {
             self.arrived(packet);
         }
+        if self.hold_silent {
+            let now = ticks_msec();
+            for (_, held) in self.hold.release(now) {
+                self.send(&mut inner, held);
+            }
+        }
     }
 
     fn get_available_packet_count(&self) -> i32 {
@@ -226,21 +263,23 @@ impl IMultiplayerPeerExtension for GSSimMeteredPeer {
         let Some(mut inner) = self.open() else {
             return Error::ERR_UNCONFIGURED;
         };
-        let channel = self.channel;
-        inner.set_transfer_channel(channel);
-        inner.set_transfer_mode(self.mode);
-        inner.set_target_peer(self.target);
-        let err = {
-            let _reentrant = self.base_mut();
-            inner.put_packet(&buffer)
+        let packet = Packet {
+            data: buffer,
+            peer: self.target,
+            channel: self.channel,
+            mode: self.mode,
         };
-        if err == Error::OK {
-            let size = buffer.len() as i64;
-            self.bytes_out += size;
-            self.packets_out += 1;
-            count(&mut self.bytes_out_by_channel, channel, size);
+        if !self.hold_silent || packet.peer <= 0 || !self.hold.holds(packet.peer, ticks_msec()) {
+            return self.send(&mut inner, packet);
         }
-        err
+        let (peer, size) = (packet.peer, packet.data.len());
+        let reliable = packet.mode == TransferMode::RELIABLE;
+        if let Verdict::Send(all) = self.hold.offer(peer, packet, size, reliable) {
+            for held in all {
+                self.send(&mut inner, held);
+            }
+        }
+        Error::OK
     }
 
     fn get_max_packet_size(&self) -> i32 {
@@ -308,6 +347,7 @@ impl IMultiplayerPeerExtension for GSSimMeteredPeer {
     }
 
     fn close(&mut self) {
+        self.hold.clear();
         let Some(mut inner) = self.open() else {
             return;
         };
