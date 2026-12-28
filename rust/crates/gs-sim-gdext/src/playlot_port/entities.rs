@@ -3,10 +3,12 @@
 //!
 //! Every method takes `&self` and holds no borrow, so a hook may call back in.
 
+use std::cell::Cell;
+
 use godot::builtin::{AnyArray, VarArray};
 use godot::prelude::*;
 
-use super::object;
+use super::{object, soldier};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 
@@ -48,7 +50,7 @@ fn is_held(entity: &Gd<Object>, k: &Keys) -> bool {
 
 /// One entity's tick: a held one only ages. A held entity is furniture; one that kept walking would fight the physics
 /// gun's spring.
-fn tick_one(mut entity: Gd<Object>, delta: f64, own: u32, k: &Keys) {
+fn tick_one(mut entity: Gd<Object>, delta: f64, own: u32, at: &Cell<Option<i64>>, k: &Keys) {
     let age: f64 = read(&entity, &k.age);
     write(&mut entity, &k.age, age + delta);
     if own & TICK == 0 || is_held(&entity, k) {
@@ -56,7 +58,11 @@ fn tick_one(mut entity: Gd<Object>, delta: f64, own: u32, k: &Keys) {
     }
     write(&mut entity, &k.ticking, true);
     write(&mut entity, &k.targeted, false);
-    entity.call(&k.hook, &[delta.to_variant()]);
+    if soldier::stock_tick(&entity) {
+        soldier::tick(entity.clone(), delta, at);
+    } else {
+        entity.call(&k.hook, &[delta.to_variant()]);
+    }
     if entity.is_instance_valid() {
         write(&mut entity, &k.ticking, false);
     }
@@ -92,6 +98,8 @@ impl GSSimPlaylotEntities {
     fn tick(&self, entities: AnyArray, delta: f64) {
         crate::calls::hit("GSSimPlaylotEntities.tick");
         let list: VarArray = entities.iter_shared().collect();
+        // The game's tick is the same for every entity of the pass.
+        let at = Cell::new(None);
         KEYS.with(|k| {
             for row in list.iter_shared() {
                 // Read as its turn comes: an earlier entity may have freed it.
@@ -102,7 +110,7 @@ impl GSSimPlaylotEntities {
                 if own & WHOLE != 0 {
                     entity.call(&k.entity_tick, &[delta.to_variant()]);
                 } else {
-                    tick_one(entity, delta, own, k);
+                    tick_one(entity, delta, own, &at, k);
                 }
             }
         });
@@ -113,7 +121,36 @@ impl GSSimPlaylotEntities {
     fn tick_entity(&self, entity: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimPlaylotEntities.tick_entity");
         let own = ENTITY.own(&entity);
-        KEYS.with(|k| tick_one(entity, delta, own, k));
+        let at = Cell::new(None);
+        KEYS.with(|k| tick_one(entity, delta, own, &at, k));
+    }
+
+    /// The armed NPC's `_entity_tick`, for a script that calls it itself.
+    #[func]
+    fn soldier_tick(&self, entity: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimPlaylotEntities.soldier_tick");
+        soldier::tick(entity, delta, &Cell::new(None));
+    }
+
+    /// The armed NPC's `_drive_weapon`, for a script that calls it itself.
+    #[func]
+    fn drive_weapon(&self, entity: Gd<Object>) {
+        crate::calls::hit("GSSimPlaylotEntities.drive_weapon");
+        soldier::drive_weapon(entity, &Cell::new(None));
+    }
+
+    /// The armed NPC's `holds_melee`.
+    #[func]
+    fn soldier_holds_melee(&self, entity: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimPlaylotEntities.soldier_holds_melee");
+        soldier::holds_melee(entity)
+    }
+
+    /// Sets an armed NPC's weapon context back to a new one's values.
+    #[func]
+    fn soldier_context(&self, ctx: Gd<Object>) -> Gd<Object> {
+        crate::calls::hit("GSSimPlaylotEntities.soldier_context");
+        soldier::reset_context(ctx)
     }
 
     /// Fills `out` with the senses rows of the entities that may look at `now` together.
