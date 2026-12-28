@@ -1,6 +1,6 @@
 //! `GSSimRosterBots`: the loops around `GSSimBotTable.act` and `coast`, over the bots' own objects, and the command table a
-//! tick is played from. A stranded bot, one of another world and one on a map whose surf pilot is a game's own are steered by
-//! the script [method GSSimRosterBots.push] is given; an arsenal a game extends is asked through its methods.
+//! tick is played from. A surf pilot a game extends is asked through its `steer` hook, and an arsenal it extends through
+//! its methods.
 
 use crate::bot_guns::GunRules;
 use crate::bot_recoil::BotRecoil;
@@ -53,9 +53,9 @@ macro_rules! names {
 names! {
     // A bot's mind.
     t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, throw_view, throw_at, throw_cook_from, seed, out, every, coasting, teleported, door,
-    row_intent,
+    row_intent, controller, ride_ended,
     // Its world.
-    woken, brains,
+    woken, brains, surf_at, steer,
     // Its brain and intent.
     aim, _n, _mind, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
     target_id, state,
@@ -95,8 +95,6 @@ struct Pass {
     coasting: bool,
     recoil: bool,
     gun_beat: i64,
-    /// Steers one bot in script: `(player, mind, tick, tick_rate)`, its answer in the mind's intent.
-    steer: Callable,
 }
 
 /// The bots' world a mind thought in.
@@ -114,7 +112,7 @@ struct Surf {
     pilot: Gd<Object>,
     /// Whether it has teleports a roamer can walk into.
     doors: bool,
-    /// Whether it is a game's own, which steers in script.
+    /// Whether it is a game's own, steered through its `steer` hook.
     own: bool,
 }
 
@@ -145,6 +143,8 @@ pub struct GSSimRosterBots {
     /// The recoil rows of the last push, for the rows flagged [RECOILS].
     kicks: Vec<f64>,
     surf: Option<Surf>,
+    /// The last pilot asked about, and whether its `steer` is the stock one.
+    pub(crate) stock_of: Option<(InstanceId, bool)>,
     #[init(val = Legs::new())]
     legs: Legs,
 }
@@ -200,11 +200,8 @@ impl GSSimRosterBots {
 
     /// The map's surf pilot for the [method push]es after it, `fc_surf.gd`'s own (null: no surf map), and whether it has
     /// teleport [param doors]: it steers the bots that ride, start a ride or could walk into a door. A game's [param own]
-    /// pilot steers every bot in script.
-    #[func]
-    fn set_surf(&mut self, surf: Variant, doors: bool, own: bool) {
-        crate::calls::hit("GSSimRosterBots.set_surf");
-        let pilot = surf.try_to::<Gd<Object>>().ok();
+    /// pilot steers every bot through its hook.
+    pub(crate) fn set_surf(&mut self, pilot: Option<Gd<Object>>, doors: bool, own: bool) {
         self.surf = pilot.map(|pilot| Surf { pilot, doors, own });
     }
 
@@ -213,6 +210,14 @@ impl GSSimRosterBots {
     fn set_shares(&mut self, shares: AnyDictionary, preset: Variant) {
         crate::calls::hit("GSSimRosterBots.set_shares");
         self.weapons.set_shares(shares, preset);
+    }
+
+    /// gs-bot's `GSBotIntent.stranded`: a bot stuck with no way off goes back to a spawn, when a game listens to its
+    /// `stranded` signal. Whether it respawned.
+    #[func]
+    fn unstrand(&self, bot: Gd<Object>, mind: Gd<Object>, intent: Option<Gd<Object>>) -> bool {
+        crate::calls::hit("GSSimRosterBots.unstrand");
+        intent.is_some_and(|intent| self.respawn(&bot, &mind, &intent))
     }
 
     /// The slot [param arsenal]'s bot should draw against a target [param dist] metres off (-1 for none), 0 for no change.
@@ -228,10 +233,9 @@ impl GSSimRosterBots {
     /// The rows of the [param pending] bots' intents for `GSSimBotTable.act` ([method ints], [method floats], [method ats],
     /// [method recoil]), steered, with what each arsenal says of its throw and its gun. [param clock] is the tick and how
     /// often a bot with a kit asks for its gun. With [param recoil], [param control] is the share of it a bot counters,
-    /// below 0 its preset's. [param steer] is `(player, mind, tick, tick_rate)` for the bots only a script can steer.
-    #[func]
+    /// below 0 its preset's.
     #[allow(clippy::too_many_arguments)]
-    fn push(
+    pub(crate) fn push(
         &mut self,
         minds: AnyArray,
         players: AnyArray,
@@ -241,9 +245,7 @@ impl GSSimRosterBots {
         coasting: bool,
         recoil: bool,
         control: f64,
-        steer: Callable,
     ) {
-        crate::calls::hit("GSSimRosterBots.push");
         let n = pending.len();
         self.ints.clear();
         self.ints.resize(n * INTS, 0);
@@ -259,7 +261,6 @@ impl GSSimRosterBots {
             coasting,
             recoil,
             gun_beat: i64::from(clock.y).max(1),
-            steer,
         };
         let mut home = None;
         let mut world: Option<World> = None;
@@ -299,23 +300,19 @@ impl GSSimRosterBots {
     }
 
     /// The recoil rows of the last [method push], one for each row of [method ints] flagged for it, in their order.
-    #[func]
-    fn recoil(&self) -> PackedFloat64Array {
-        crate::calls::hit("GSSimRosterBots.recoil");
+    pub(crate) fn recoil(&self) -> PackedFloat64Array {
         PackedFloat64Array::from(&self.kicks[..])
     }
 
     /// The ints of the last [method push].
-    #[func]
-    fn ints(&self) -> PackedInt64Array {
-        crate::calls::hit("GSSimRosterBots.ints");
+    pub(crate) fn ints(&self) -> PackedInt64Array {
         PackedInt64Array::from(&self.ints[..])
     }
 
     /// The rows [param ints] of the [param pending] bots with their triggers let go between the shots of a semi-automatic or
     /// burst gun, which fires on a fresh press only. Each mind keeps its trigger (Fatal Contact's `fc_bot_trigger.gd`).
     #[func]
-    fn press(
+    pub(crate) fn press(
         &self,
         ints: PackedInt64Array,
         minds: AnyArray,
@@ -358,31 +355,24 @@ impl GSSimRosterBots {
     }
 
     /// The floats of the last [method push].
-    #[func]
-    fn floats(&self) -> PackedFloat64Array {
-        crate::calls::hit("GSSimRosterBots.floats");
+    pub(crate) fn floats(&self) -> PackedFloat64Array {
         PackedFloat64Array::from(&self.floats[..])
     }
 
     /// Where each bot of the last [method push] stands.
-    #[func]
-    fn ats(&self) -> PackedVector3Array {
-        crate::calls::hit("GSSimRosterBots.ats");
+    pub(crate) fn ats(&self) -> PackedVector3Array {
         PackedVector3Array::from(&self.ats[..])
     }
 
     /// How many bots of the last [method push] aim in gs-sim, and how many in script.
-    #[func]
-    fn tallies(&self) -> Vector2i {
-        crate::calls::hit("GSSimRosterBots.tallies");
+    pub(crate) fn tallies(&self) -> Vector2i {
         self.tallies
     }
 
     /// The answer of `act` or `act_flat` [param got] onto the [param pending] bots, throws too, their command pairs into
     /// [param out]. False, with nothing
     /// written, when a bot has no pair yet.
-    #[func]
-    fn take(
+    pub(crate) fn take(
         &self,
         got: PackedFloat64Array,
         minds: AnyArray,
@@ -390,7 +380,6 @@ impl GSSimRosterBots {
         pending: AnyArray,
         out: Variant,
     ) -> bool {
-        crate::calls::hit("GSSimRosterBots.take");
         let k = &self.k;
         let n = pending.len();
         let Some((made, thrown)) = got.as_slice().split_at_checked(n * MADE) else {
@@ -629,11 +618,11 @@ impl GSSimRosterBots {
         })
     }
 
-    /// The bot's intent, steered: by the map's pilot, or by the script for what only it can do.
+    /// The bot's intent, steered by the map's pilot; a stranded bot is respawned first.
     fn steered_wish(
         &self,
         pass: &Pass,
-        home: bool,
+        world: &World,
         mind: &Gd<Object>,
         brain: &Gd<Object>,
         bot: &Gd<Object>,
@@ -649,16 +638,11 @@ impl GSSimRosterBots {
             None => return None,
         };
         let own = self.surf.as_ref().is_some_and(|surf| surf.own);
-        if own || !home || first.bits & STRANDED != 0 {
+        if own || !world.home || first.bits & STRANDED != 0 {
             if mind.get(&k.t_intent).is_nil() {
                 self.fetch(&mut mind, brain);
             }
-            pass.steer.call(&[
-                bot.to_variant(),
-                mind.to_variant(),
-                pass.tick.to_variant(),
-                pass.tick_rate.to_variant(),
-            ]);
+            self.steer_apart(pass, world, &mut mind, brain, bot)?;
             return self.wish(&mind, brain);
         }
         let Some(surf) = &self.surf else {
@@ -672,6 +656,78 @@ impl GSSimRosterBots {
         }
         self.ride(&surf.pilot, &mind, brain, bot, pass)?;
         self.wish(&mind, brain)
+    }
+
+    /// A stranded bot, one of another world and one under a game's own pilot.
+    fn steer_apart(
+        &self,
+        pass: &Pass,
+        world: &World,
+        mind: &mut Gd<Object>,
+        brain: &Gd<Object>,
+        bot: &Gd<Object>,
+    ) -> Option<()> {
+        let k = &self.k;
+        let mut intent: Gd<Object> = field(mind, &k.t_intent)?;
+        if self.respawn(bot, mind, &intent)
+            && let Some(state) = field::<Gd<Object>>(bot, &k.controller)
+                .and_then(|controller| field::<Gd<Object>>(&controller, &k.state))
+        {
+            // The respawn turned the body to the spawn's view; the brain's aim was for the old place. Commanding that aim
+            // would snap the view the whole gap in one tick, so the tick holds the view the spawn gave.
+            intent.set(&k.yaw, &state.get(&k.yaw));
+            intent.set(&k.pitch, &state.get(&k.pitch));
+        }
+        let pilot = if world.home {
+            self.surf
+                .as_ref()
+                .map(|surf| (surf.pilot.clone(), surf.own))
+        } else {
+            // Another world's pilot is not the one `set_surf` was told of: ask its hook.
+            let mut held = world.held.clone();
+            held.call(&k.surf_at, &[pass.tick.to_variant()])
+                .try_to::<Gd<Object>>()
+                .ok()
+                .map(|pilot| (pilot, true))
+        };
+        match pilot {
+            Some((pilot, false)) => self.ride(&pilot, mind, brain, bot, pass)?,
+            Some((mut pilot, true)) => {
+                pilot.call(
+                    &k.steer,
+                    &[
+                        bot.to_variant(),
+                        mind.to_variant(),
+                        intent.to_variant(),
+                        pass.tick.to_variant(),
+                        pass.tick_rate.to_variant(),
+                    ],
+                );
+            }
+            None => {
+                if !mind.get(&k.ride).is_nil() {
+                    mind.set(&k.ride, &Variant::nil());
+                }
+            }
+        }
+        Some(())
+    }
+
+    fn respawn(&self, bot: &Gd<Object>, mind: &Gd<Object>, intent: &Gd<Object>) -> bool {
+        let k = &self.k;
+        if field::<bool>(intent, &k.stranded) != Some(true)
+            || bot.get_signal_connection_list(&k.stranded).is_empty()
+        {
+            return false;
+        }
+        mind.clone().set(&k.ride, &Variant::nil());
+        let mut bot = bot.clone();
+        let id = bot.get(&k.player_id);
+        bot.emit_signal(&k.stranded, &[id]);
+        if let Some(mut brain) = field::<Gd<Object>>(mind, &k.brain) {
+            brain.call(&k.ride_ended, &[true.to_variant()]);
+        }
+        true
     }
 
     /// Brings the intent `brain`'s native mind kept into the script's mind.
@@ -688,7 +744,7 @@ impl GSSimRosterBots {
         let seed: i64 = field(mind, &k.seed)?;
         let throwing = field::<i64>(mind, &k.throw_stage)? != 0;
         let beat = (pass.tick + seed) % pass.gun_beat == 0 && bot.has_meta(&k.bot_loadout);
-        let wish = self.steered_wish(pass, world.home, mind, &brain, bot)?;
+        let wish = self.steered_wish(pass, world, mind, &brain, bot)?;
         let (bits, target) = (wish.bits, wish.target);
         let me_at: Vector3 = field(&me, &k.position)?;
         let throws = throwing || bits & (1 << 5) != 0;

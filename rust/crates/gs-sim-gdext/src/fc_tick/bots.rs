@@ -33,7 +33,9 @@ fn ints(of: &Variant) -> PackedInt32Array {
 #[godot_api]
 impl GSSimFcBotTick {
     /// The scripts and constants the tick asks: `bots`, `mind`, `threads`, `coast`, `state`, `roster_setup`,
-    /// `think_all`, `think_lib`, `brain`, `probe`, `walk_told`, `log` (scripts), `attack` and `teleport_jump`.
+    /// `think_all`, `think_lib`, `brain`, `probe`, `walk_told`, `log`, `commands`, `weapon_ids`, `contacts`, `cost`,
+    /// `phases` (scripts), `attack`, `teleport_jump`, `sprint`, `gun_beat`, `cook_sec`, `give_up_sec`, `phase_bots` and
+    /// `us_think`.
     #[func]
     fn setup(&mut self, scripts: VarDictionary) {
         self.scripts = scripts;
@@ -77,14 +79,14 @@ impl GSSimFcBotTick {
 }
 
 impl GSSimFcBotTick {
-    fn script(&self, name: &str) -> Gd<Object> {
+    pub(super) fn script(&self, name: &str) -> Gd<Object> {
         self.scripts
             .get(name)
             .and_then(|v| as_object(&v))
             .expect("GSSimFcBotTick.setup")
     }
 
-    fn constant(&self, name: &str) -> Variant {
+    pub(super) fn constant(&self, name: &str) -> Variant {
         self.scripts.get(name).unwrap_or_default()
     }
 
@@ -558,21 +560,16 @@ impl GSSimFcBotTick {
         };
         let tiers = self.script("state").call("native_tiers", &[]);
         let minds = state.get("_minds");
-        let done = commands
-            .call(
-                "act",
-                &[
-                    state.get("_table"),
-                    tiers,
-                    state.get("_players"),
-                    minds.clone(),
-                    pending.clone(),
-                    tick.to_variant(),
-                    tick_rate.to_variant(),
-                    out.clone(),
-                ],
-            )
-            .booleanize();
+        let done = self.act(
+            &mut commands,
+            state.get("_table"),
+            &tiers,
+            &state.get("_players"),
+            &minds,
+            pending,
+            (tick, tick_rate),
+            out,
+        );
         if !done {
             self.error("FcBotState: gs-sim took no intent; the bots press nothing this tick");
             for n in 0..size(pending) {
