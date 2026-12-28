@@ -209,7 +209,7 @@ impl GSSimBotTable {
     /// The rows are [param ids] from now on: a bot already here keeps its state, one not listed is forgotten. -1 is a
     /// row with no bot.
     #[func]
-    fn roster(&mut self, ids: PackedInt32Array) {
+    pub(crate) fn roster(&mut self, ids: PackedInt32Array) {
         crate::calls::hit("GSSimBotTable.roster");
         self.table.roster(&wide(&ids));
     }
@@ -225,7 +225,7 @@ impl GSSimBotTable {
 
     /// Row [param row] from the values [method export_bot] gives; false when they do not fit.
     #[func]
-    fn import_row(&mut self, row: i64, state: PackedFloat64Array) -> bool {
+    pub(crate) fn import_row(&mut self, row: i64, state: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotTable.import_row");
         usize::try_from(row).is_ok_and(|r| self.table.import(r, state.as_slice()))
     }
@@ -358,7 +358,7 @@ impl GSSimBotTable {
     /// Bot [param id] as 17 values: every, last think tick, view from (2), view to (2), stick (2), yaw, pitch,
     /// buttons, slot, fire buttons, fire yaw, fire pitch, recoil yaw, recoil pitch; empty when it is not here.
     #[func]
-    fn export_bot(&self, id: i64) -> PackedFloat64Array {
+    pub(crate) fn export_bot(&self, id: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotTable.export_bot");
         self.table
             .export(id)

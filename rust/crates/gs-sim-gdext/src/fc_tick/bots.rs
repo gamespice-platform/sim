@@ -18,11 +18,11 @@ fn usec() -> i64 {
     Time::singleton().get_ticks_usec() as i64
 }
 
-fn size(of: &Variant) -> i64 {
+pub(super) fn size(of: &Variant) -> i64 {
     int(&of.call("size", &[]))
 }
 
-fn at(of: &Variant, i: i64) -> Variant {
+pub(super) fn at(of: &Variant, i: i64) -> Variant {
     of.call("get", &[i.to_variant()])
 }
 
@@ -34,8 +34,8 @@ fn ints(of: &Variant) -> PackedInt32Array {
 impl GSSimFcBotTick {
     /// The scripts and constants the tick asks: `bots`, `mind`, `threads`, `coast`, `state`, `roster_setup`,
     /// `think_all`, `think_lib`, `brain`, `probe`, `walk_told`, `log`, `commands`, `cost`,
-    /// `phases` (scripts), `attack`, `teleport_jump`, `sprint`, `gun_beat`, `cook_sec`, `give_up_sec`, `phase_bots` and
-    /// `us_think`.
+    /// `phases` (scripts), `attack`, `teleport_jump`, `sprint`, `gun_beat`, `cook_sec`, `give_up_sec`, `phase_bots`,
+    /// `us_think`, and `move_command` and `fire_command` (the command scripts).
     #[func]
     fn setup(&mut self, scripts: VarDictionary) {
         self.scripts = scripts;
@@ -45,7 +45,7 @@ impl GSSimFcBotTick {
     #[allow(clippy::too_many_arguments)]
     #[func]
     fn think_all(
-        &mut self,
+        &self,
         game: Gd<Object>,
         players: Variant,
         minds: Variant,
@@ -75,6 +75,13 @@ impl GSSimFcBotTick {
             }
         }
         self.phase(timers, "SB_FINISH", part);
+    }
+
+    /// FcBots.Mind.take_back: one bot's beat state back in its mind between ticks.
+    #[func]
+    fn take_back(&self, mut mind: Gd<Object>) {
+        crate::calls::hit("GSSimFcBotTick.take_back");
+        self.take_back_one(&mut mind);
     }
 }
 
@@ -282,7 +289,7 @@ impl GSSimFcBotTick {
             || *minds != state.get("_minds")
             || *players != state.get("_players")
         {
-            state.call("_hand_over", &[players.clone(), minds.clone()]);
+            self.hand_over(&mut state, players, minds);
         }
         state.set("_tick", &tick.to_variant());
         let woken_in = world.get("woken");
@@ -318,7 +325,7 @@ impl GSSimFcBotTick {
         };
         if head.len() as i64 != 2 + bodies + firing + (size(players) - bodies) * 3 {
             self.error("FcBotState: GSSimBotTable.begin gave the wrong number of values; the bots press nothing this tick");
-            state.call("let_go", &[]);
+            self.let_go(&mut state);
             return PackedFloat64Array::new();
         }
         let mut script = self.script("state");
@@ -535,7 +542,7 @@ impl GSSimFcBotTick {
                 "FcBotState: GSSimRosterBots.coast took no command; the bots press nothing this tick"
             });
             self.script("walk_told").set("to", &Variant::nil());
-            state.call("let_go", &[]);
+            self.let_go(&mut state);
         }
         taken
     }
@@ -553,7 +560,7 @@ impl GSSimFcBotTick {
         let Some(mut commands) = object(&state, "_commands") else {
             return;
         };
-        let tiers = self.script("state").call("native_tiers", &[]);
+        let tiers = self.native_tiers();
         let minds = state.get("_minds");
         let done = self.act(
             &mut commands,
@@ -570,7 +577,7 @@ impl GSSimFcBotTick {
             for n in 0..size(pending) {
                 self.stand(&minds, int(&at(pending, n)), out);
             }
-            state.call("let_go", &[]);
+            self.let_go(&mut state);
         }
     }
 
