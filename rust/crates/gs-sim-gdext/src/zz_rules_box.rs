@@ -1,0 +1,587 @@
+//! game-zombie-zone's box effects while they run: each effect's `on_tick`, the hook a developer overrides, forwards
+//! here. `boxes` is the box framework, `fx` the running effect; constants and enum values come from the script.
+
+use godot::builtin::{VarArray, VarDictionary};
+use godot::global::{hash, randf, randf_range};
+use godot::prelude::*;
+
+type Obj = Gd<Object>;
+
+fn obj(of: &Obj, name: &str) -> Option<Obj> {
+    as_obj(&of.get(name))
+}
+fn as_obj(v: &Variant) -> Option<Obj> {
+    v.try_to::<Option<Obj>>()
+        .ok()
+        .flatten()
+        .filter(|o| o.is_instance_valid())
+}
+fn real(v: &Variant) -> f64 {
+    v.try_to::<f64>()
+        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+}
+fn int(v: &Variant) -> i64 {
+    v.try_to::<i64>()
+        .unwrap_or_else(|_| v.try_to::<f64>().unwrap_or_default() as i64)
+}
+fn at(dict: &VarDictionary, key: &str) -> Variant {
+    dict.get(key).unwrap_or_default()
+}
+fn put(dict: &mut VarDictionary, key: &str, value: impl ToGodot) {
+    dict.set(key, &value.to_variant());
+}
+fn data_of(fx: &VarDictionary) -> VarDictionary {
+    at(fx, "data").try_to().unwrap_or_default()
+}
+fn name_of(v: &Variant) -> Variant {
+    StringName::from(v.to_string().as_str()).to_variant()
+}
+fn items(list: &Variant) -> Vec<Variant> {
+    let count = int(&list.call("size", &[]));
+    (0..count)
+        .map(|i| list.call("get", &[i.to_variant()]))
+        .collect()
+}
+fn now(game: &mut Obj) -> f64 {
+    real(&game.call("now", &[]))
+}
+fn player_of(game: &mut Obj, id: &Variant) -> Option<Obj> {
+    as_obj(&game.call("player_by_id", std::slice::from_ref(id)))
+}
+fn alive(player: &mut Obj) -> bool {
+    player.call("is_alive", &[]).booleanize()
+}
+fn number(boxes: &mut Obj, box_id: &Variant, key: &str, range: &[f64]) -> f64 {
+    let mut args = vec![box_id.clone(), GString::from(key).to_variant()];
+    args.extend(range.iter().map(|v| v.to_variant()));
+    real(&boxes.call("number", &args))
+}
+/// The survivors within a spot, asked of the native lane with a list gathered once.
+fn within(game: &Obj, survivors: &Variant, centre: Vector3, radius: f64, height: f64) -> Vec<Variant> {
+    let Some(mut lane) = obj(game, "survivors_lane") else {
+        return Vec::new();
+    };
+    items(&lane.call(
+        "within",
+        &[
+            survivors.clone(),
+            centre.to_variant(),
+            radius.to_variant(),
+            height.to_variant(),
+        ],
+    ))
+}
+fn spots(fx: &VarDictionary) -> Vec<Vector4> {
+    let list = data_of(fx).get("spots").unwrap_or_default();
+    if list.is_nil() {
+        return Vec::new();
+    }
+    items(&list)
+        .iter()
+        .filter_map(|v| v.try_to::<Vector4>().ok())
+        .collect()
+}
+fn slow_down(player: &Obj, fx: &VarDictionary) {
+    if let Some(mut controller) = obj(player, "controller") {
+        controller.call("goo_slow", &[at(&data_of(fx), "slow")]);
+    }
+}
+fn hurt(game: &mut Obj, player: &Obj, amount: f64, kind: &Variant) {
+    game.call(
+        "hazard_damage",
+        &[
+            player.to_variant(),
+            amount.to_variant(),
+            0.to_variant(),
+            kind.clone(),
+        ],
+    );
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimZzBoxRules {}
+
+#[godot_api]
+impl GSSimZzBoxRules {
+    #[func]
+    fn nine_lives(mut boxes: Obj, mut fx: VarDictionary, dead: i64) {
+        crate::calls::hit("GSSimZzBoxRules.nine_lives");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let player = player_of(&mut game, &name_of(&at(&fx, "who")));
+        let mut data = data_of(&fx);
+        let stacks = int(&at(&fx, "stacks"));
+        let player = match player {
+            Some(p) if int(&p.get("life")) == dead && stacks > 0 => p,
+            _ => {
+                let _ = data.remove("due");
+                return;
+            }
+        };
+        let time = now(&mut game);
+        let box_id = name_of(&at(&fx, "box"));
+        if !data.contains_key("due") {
+            let due = time + number(&mut boxes, &box_id, "delay", &[2.0]);
+            put(&mut data, "due", due);
+        }
+        if time < real(&at(&data, "due"))
+            || !game.call("rescue", &[player.to_variant()]).booleanize()
+        {
+            return;
+        }
+        let _ = data.remove("due");
+        boxes.call(
+            "emit_signal",
+            &[StringName::from("effects_changed").to_variant()],
+        );
+        if let Some(mut handler) = as_obj(&at(&fx, "handler")) {
+            handler.call(
+                "_scatter",
+                &[boxes.to_variant(), box_id, player.to_variant()],
+            );
+        }
+        put(&mut fx, "stacks", stacks - 1);
+        if stacks <= 1 {
+            put(&mut fx, "until", time);
+        }
+    }
+
+    /// Each survivor on any spot once, through the effect's `affect` hook.
+    #[func]
+    fn area(mut effect: Obj, boxes: Obj, fx: VarDictionary, delta: f64) {
+        crate::calls::hit("GSSimZzBoxRules.area");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let reach = real(&effect.call("height", &[boxes.to_variant(), fx.to_variant()]));
+        let only = at(&fx, "who").to_string();
+        let survivors = game.call("survivors", &[]);
+        let mut done: Vec<Variant> = Vec::new();
+        for spot in spots(&fx) {
+            let centre = Vector3::new(spot.x, spot.y, spot.z);
+            for player in within(&game, &survivors, centre, spot.w as f64, reach) {
+                let Some(body) = as_obj(&player) else {
+                    continue;
+                };
+                if (only.is_empty() || body.get("player_id").to_string() == only)
+                    && !done.contains(&player)
+                {
+                    done.push(player.clone());
+                    effect.call(
+                        "affect",
+                        &[
+                            boxes.to_variant(),
+                            fx.to_variant(),
+                            player,
+                            delta.to_variant(),
+                        ],
+                    );
+                }
+            }
+        }
+    }
+
+    /// Fire also lights the zombies on its spots.
+    #[func]
+    fn ignite(boxes: Obj, fx: VarDictionary) {
+        crate::calls::hit("GSSimZzBoxRules.ignite");
+        let Some(game) = obj(&boxes, "game") else {
+            return;
+        };
+        let (Some(mut horde), Some(mut hazards)) = (obj(&game, "horde"), obj(&game, "hazards"))
+        else {
+            return;
+        };
+        for spot in spots(&fx) {
+            let centre = Vector3::new(spot.x, spot.y, spot.z);
+            let near = horde.call("zombies_near", &[centre.to_variant(), spot.w.to_variant()]);
+            for npc in items(&near) {
+                hazards.call("ignite", &[npc]);
+            }
+        }
+    }
+
+    #[func]
+    fn bombs_below(mut boxes: Obj, fx: VarDictionary, muzzle: Vector3, lift: f64, min_slide: f64) {
+        crate::calls::hit("GSSimZzBoxRules.bombs_below");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let mut data = data_of(&fx);
+        let time = now(&mut game);
+        let left = int(&at(&data, "left"));
+        if left <= 0 || time < real(&at(&data, "next")) {
+            return;
+        }
+        let id = at(&fx, "box");
+        put(&mut data, "left", left - 1);
+        let next = time + real(&at(&data, "gap"));
+        put(&mut data, "next", next);
+        let slide = number(&mut boxes, &id, "blast_interval", &[0.6, 1.5]);
+        let boom = (real(&at(&data, "boom")) + slide).max(time + min_slide);
+        put(&mut data, "boom", boom);
+        let angle = real(&at(&data, "turn"))
+            + real(&at(&data, "step")) * ((left - 1) as f64 + randf_range(-0.3, 0.3));
+        let speed = number(&mut boxes, &id, "speed", &[4.0, 9.0]);
+        let velocity = Vector3::new(
+            (angle.sin() * speed) as f32,
+            lift as f32,
+            (angle.cos() * speed) as f32,
+        );
+        let from = at(&fx, "at").try_to::<Vector3>().unwrap_or_default() + muzzle;
+        let radius = number(&mut boxes, &id, "blast_radius", &[2.5, 4.0]);
+        let damage = number(&mut boxes, &id, "damage", &[40.0, 90.0]);
+        if let Some(mut crates) = obj(&game, "crates") {
+            crates.call(
+                "bomb",
+                &[
+                    from.to_variant(),
+                    velocity.to_variant(),
+                    (boom - time).to_variant(),
+                    radius.to_variant(),
+                    damage.to_variant(),
+                    int(&at(&data, "owner")).to_variant(),
+                ],
+            );
+        }
+    }
+
+    #[func]
+    fn burnt(boxes: Obj, mut fx: VarDictionary, delta: f64, linger: f64, dry: i64, kind: Variant) {
+        crate::calls::hit("GSSimZzBoxRules.burnt");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let player = player_of(&mut game, &name_of(&at(&fx, "who")));
+        let time = now(&mut game);
+        let mut player = match player {
+            Some(mut p) if alive(&mut p) => p,
+            _ => {
+                put(&mut fx, "until", time);
+                return;
+            }
+        };
+        if int(&player.get("water_level")) != dry {
+            put(&mut fx, "until", time);
+            player.set("burning_until", &(-1.0f64).to_variant());
+            return;
+        }
+        let until = real(&player.get("burning_until")).max(time + linger);
+        player.set("burning_until", &until.to_variant());
+        slow_down(&player, &fx);
+        let dps = real(&at(&data_of(&fx), "dps"));
+        hurt(&mut game, &player, dps * delta, &kind);
+    }
+
+    #[func]
+    fn flashbang(boxes: Obj, fx: VarDictionary) {
+        crate::calls::hit("GSSimZzBoxRules.flashbang");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let Some(stunned) = data_of(&fx).get("stunned") else {
+            return;
+        };
+        for id in items(&stunned) {
+            if let Some(player) = player_of(&mut game, &id) {
+                if now(&mut game) < real(&player.get("flash_until")) {
+                    slow_down(&player, &fx);
+                }
+            }
+        }
+    }
+
+    #[func]
+    fn heal(mut boxes: Obj, mut fx: VarDictionary) {
+        crate::calls::hit("GSSimZzBoxRules.heal");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let mut data = data_of(&fx);
+        let time = now(&mut game);
+        let left = int(&at(&data, "left"));
+        if left <= 0 || time < real(&at(&data, "next")) {
+            return;
+        }
+        if let Some(mut player) = player_of(&mut game, &name_of(&at(&fx, "who"))) {
+            if player.call("is_down", &[]).booleanize() {
+                game.call("stand_up", &[player.to_variant()]);
+            }
+            if player.call("is_up", &[]).booleanize() {
+                if let Some(health) = obj(&player, "health") {
+                    player.call("heal_real", &[health.get("max_health")]);
+                }
+            }
+        }
+        put(&mut data, "left", left - 1);
+        let box_id = name_of(&at(&fx, "box"));
+        let next = time + number(&mut boxes, &box_id, "pulse_delay", &[0.5, 1.5]);
+        put(&mut data, "next", next);
+        if left <= 1 {
+            put(&mut fx, "until", time);
+        }
+    }
+
+    #[func]
+    fn gym(boxes: Obj, fx: VarDictionary) {
+        crate::calls::hit("GSSimZzBoxRules.gym");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let Some(mut player) = player_of(&mut game, &name_of(&at(&fx, "who"))) else {
+            return;
+        };
+        let Some(mut arsenal) = obj(&player, "weapons").and_then(|w| obj(&w, "arsenal")) else {
+            return;
+        };
+        let mut data = data_of(&fx);
+        let (Some(shared), Some(mut own)) = (
+            obj(&game, "carry").and_then(|c| obj(&c, "carry")),
+            as_obj(&at(&data, "carry")),
+        ) else {
+            return;
+        };
+        const COPIED: [&str; 7] = [
+            "enabled",
+            "base_limit",
+            "multiplier",
+            "slot_capacity",
+            "over_limit",
+            "slow_floor",
+            "backpack_tiers",
+        ];
+        let mut seen = VarArray::new();
+        for name in COPIED {
+            seen.push(&shared.get(name));
+        }
+        let mods = shared.get("_mods");
+        seen.push(&mods);
+        let rules = hash(&seen.to_variant());
+        if rules != int(&at(&data, "rules")) {
+            put(&mut data, "rules", rules);
+            for name in COPIED {
+                own.set(name, &shared.get(name));
+            }
+            own.set("_mods", &mods.call("duplicate", &[]));
+            own.call(
+                "set_modifier",
+                &[
+                    StringName::from("gym").to_variant(),
+                    1.0.to_variant(),
+                    at(&data, "factor"),
+                    0.0.to_variant(),
+                ],
+            );
+            player.set("carry_dirty", &true.to_variant());
+        }
+        if as_obj(&arsenal.get("carry")).map(|c| c.instance_id()) != Some(own.instance_id()) {
+            arsenal.set("carry", &own.to_variant());
+            player.set("carry_dirty", &true.to_variant());
+        }
+    }
+
+    #[func]
+    fn upgrade(boxes: Obj, fx: VarDictionary) {
+        crate::calls::hit("GSSimZzBoxRules.upgrade");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let Some(mut player) = player_of(&mut game, &name_of(&at(&fx, "who"))) else {
+            return;
+        };
+        let Some(mut controller) = obj(&player, "controller") else {
+            return;
+        };
+        if !alive(&mut player) {
+            return;
+        }
+        let mut data = data_of(&fx);
+        let id = at(&data, "move");
+        if !id.to_string().is_empty()
+            && !controller
+                .call("has_modifier", std::slice::from_ref(&id))
+                .booleanize()
+        {
+            controller.call("add_modifier", &[id]);
+        }
+        let started = real(&player.get("use_started"));
+        if player.get("using").to_string() == "revive"
+            && data.get("sped").map_or(-1.0, |v| real(&v)) != started
+        {
+            put(&mut data, "sped", started);
+            let needs = real(&player.get("use_needs")) / real(&at(&data, "revive"));
+            player.set("use_needs", &needs.to_variant());
+        }
+    }
+
+    #[func]
+    fn plague(boxes: Obj, mut fx: VarDictionary, delta: f64, linger: f64, kind: Variant) {
+        crate::calls::hit("GSSimZzBoxRules.plague");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let data = data_of(&fx);
+        let mut carriers = at(&data, "carriers");
+        let radius = real(&at(&data, "radius"));
+        let contagion = real(&at(&data, "contagion")) * delta;
+        let survivors = game.call("survivors", &[]);
+        let mut sick: Vec<Variant> = Vec::new();
+        let mut i = int(&carriers.call("size", &[]));
+        while i > 0 {
+            i -= 1;
+            let id = carriers.call("get", &[i.to_variant()]);
+            let mut carrier = match player_of(&mut game, &id) {
+                Some(mut p) if alive(&mut p) => p,
+                _ => {
+                    carriers.call("remove_at", &[i.to_variant()]);
+                    continue;
+                }
+            };
+            let body = carrier.to_variant();
+            if !sick.contains(&body) {
+                sick.push(body);
+            }
+            let until = now(&mut game) + linger;
+            carrier.set("plague_until", &until.to_variant());
+            let feet = carrier
+                .call("feet", &[])
+                .try_to::<Vector3>()
+                .unwrap_or_default();
+            for near in within(&game, &survivors, feet, radius, 2.0) {
+                let Some(mut other) = as_obj(&near) else {
+                    continue;
+                };
+                if sick.contains(&near) || !alive(&mut other) {
+                    continue;
+                }
+                sick.push(near);
+                let other_id = other.get("player_id");
+                if !carriers
+                    .call("has", std::slice::from_ref(&other_id))
+                    .booleanize()
+                    && randf() < contagion
+                {
+                    carriers.call("append", &[other_id]);
+                }
+            }
+        }
+        let damage = real(&at(&data, "dps")) * delta;
+        for player in sick.iter().filter_map(as_obj) {
+            hurt(&mut game, &player, damage, &kind);
+        }
+        if carriers.call("is_empty", &[]).booleanize() {
+            let time = now(&mut game);
+            put(&mut fx, "until", time);
+        }
+    }
+
+    /// Whoever joined, was rescued or came back gets the movement modifier.
+    #[func]
+    fn give_modifier(boxes: Obj, id: Variant) {
+        crate::calls::hit("GSSimZzBoxRules.give_modifier");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let survivors = game.call("survivors", &[]);
+        for mut player in items(&survivors).iter().filter_map(as_obj) {
+            if let Some(mut controller) = obj(&player, "controller") {
+                if alive(&mut player)
+                    && !controller
+                        .call("has_modifier", std::slice::from_ref(&id))
+                        .booleanize()
+                {
+                    controller.call("add_modifier", std::slice::from_ref(&id));
+                }
+            }
+        }
+    }
+
+    #[func]
+    fn time_bomb(
+        boxes: Obj,
+        mut fx: VarDictionary,
+        ticking: Variant,
+        reach: f64,
+        air: i64,
+        off_ground: f64,
+        fire_gap: f64,
+        max_flight: f64,
+    ) {
+        crate::calls::hit("GSSimZzBoxRules.time_bomb");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let Some(mut handler) = as_obj(&at(&fx, "handler")) else {
+            return;
+        };
+        let mut data = data_of(&fx);
+        let time = now(&mut game);
+        let mut player = match player_of(&mut game, &at(&data, "player")) {
+            Some(mut p) if alive(&mut p) => p,
+            _ => {
+                put(&mut fx, "until", time);
+                return;
+            }
+        };
+        let feet = player
+            .call("feet", &[])
+            .try_to::<Vector3>()
+            .unwrap_or_default();
+        let flying = real(&at(&data, "flying"));
+        let args = |rest: &[Variant]| {
+            let mut all = vec![boxes.to_variant(), fx.to_variant()];
+            all.extend_from_slice(rest);
+            all
+        };
+        if flying >= 0.0 {
+            let airtime = time - flying;
+            let landed = airtime > off_ground
+                && obj(&player, "controller")
+                    .and_then(|c| obj(&c, "state"))
+                    .is_some_and(|s| int(&s.get("mode")) != air);
+            let last = at(&data, "last").try_to::<Vector3>().unwrap_or_default();
+            if feet.distance_squared_to(last) as f64 >= fire_gap * fire_gap {
+                handler.call(
+                    "_patch",
+                    &args(&[feet.to_variant(), player.get("entity_id")]),
+                );
+            }
+            if landed || airtime >= max_flight {
+                put(&mut data, "flying", -1.0);
+                handler.call("_rearm", &args(&[time.to_variant()]));
+            }
+            return;
+        }
+        if time >= real(&at(&data, "boom")) {
+            handler.call("_explode", &args(&[player.to_variant(), time.to_variant()]));
+            return;
+        }
+        let area = int(&at(&data, "area"));
+        let Some(mut hazards) = obj(&game, "hazards") else {
+            return;
+        };
+        if area == 0 {
+            let made = hazards.call(
+                "add",
+                &[
+                    ticking,
+                    feet.to_variant(),
+                    reach.to_variant(),
+                    (real(&at(&data, "boom")) - time).to_variant(),
+                    0.0.to_variant(),
+                    player.get("entity_id"),
+                ],
+            );
+            data.set("area", &made);
+        } else if let Ok(areas) = hazards.get("areas").try_to::<VarDictionary>() {
+            if let Some(mut live) = areas
+                .get(area)
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+            {
+                live.set("at", &feet.to_variant());
+            }
+        }
+    }
+}

@@ -1112,6 +1112,7 @@ mod zz_survivor;
 mod zz_team;
 #[cfg(feature = "survivors")]
 mod zz_rules;
+mod zz_rules_box;
 mod zz_rules_horde;
 mod zz_rules_waves;
 mod zz_ticks;
