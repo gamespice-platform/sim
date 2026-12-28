@@ -283,6 +283,7 @@ impl IRefCounted for GSSimAudioSteps {
             ground: GroundNames::new(),
             fixed: None,
             manager: None,
+            memory: Default::default(),
         }
     }
 }
