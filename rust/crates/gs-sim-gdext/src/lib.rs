@@ -611,6 +611,7 @@ mod map_volumes;
 mod motor_fit;
 #[cfg(feature = "movers")]
 mod movers;
+mod mode_switch;
 mod moves;
 #[cfg(all(feature = "present", feature = "remote_render"))]
 mod name_tags;
@@ -1048,6 +1049,7 @@ mod zz_stuck;
 mod zz_walkers;
 #[cfg(feature = "zombie")]
 mod zz_world_wire;
+mod zz_after;
 
 struct GSSimExtension;
 
