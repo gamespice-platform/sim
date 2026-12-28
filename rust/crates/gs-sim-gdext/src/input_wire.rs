@@ -60,13 +60,26 @@ fn field_value(field: &Field, value: &Variant) -> Option<FieldValue> {
     })
 }
 
+/// Whether [param command]'s layout has the reticle's row.
+fn command_reads_reticle(command: &Command) -> bool {
+    command
+        .names
+        .iter()
+        .any(|n| *n == GString::from("fire:reticle"))
+}
+
 impl Wire {
     /// The command's own fields. None for one this cannot write.
     fn fields(&self, w: &mut Writer, input: &mut Gd<Object>) -> Option<()> {
         if self.by_row {
             let row: PackedFloat64Array = input.call("native_row", &[]).try_to().ok()?;
             let targets: PackedInt64Array = input.call("native_targets", &[]).try_to().ok()?;
-            FpsCommand::from_row(row.as_slice())?.write(w, targets.as_slice());
+            let mut own = FpsCommand::from_row(row.as_slice())?;
+            // The layout reads an offset (`fire:reticle`): the row has none, the command's fire holds it.
+            if command_reads_reticle(&self.command) {
+                own.reticle = Some(crate::shot_aim::reticle_of(&input.get("fire")));
+            }
+            own.write(w, targets.as_slice());
             return (!w.overflowed).then_some(());
         }
         let command = &self.command;

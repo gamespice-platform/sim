@@ -671,6 +671,8 @@ mod server_walk;
 mod sever;
 #[cfg(feature = "present")]
 mod shells;
+#[cfg(feature = "net_bits")]
+mod shot_aim;
 #[cfg(all(feature = "motor", feature = "weapon"))]
 mod shot_proof;
 #[cfg(feature = "weapon")]

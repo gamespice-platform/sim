@@ -17,7 +17,7 @@ const VIEW_BACK_BITS: i64 = 7;
 const VIEW_SPAN_BITS: i64 = 5;
 
 /// The reticle offset's range, degrees either way, and its bits an axis (`FcNetCommand.RETICLE_MAX`, `RETICLE_BITS`).
-const RETICLE_MAX: f64 = 3.0;
+pub const RETICLE_MAX: f64 = 3.0;
 const RETICLE_BITS: i64 = 10;
 
 /// Numbers [`FpsCommand::from_row`] reads; one more, when given, is [`FpsCommand::weapon_bits`], and two after that

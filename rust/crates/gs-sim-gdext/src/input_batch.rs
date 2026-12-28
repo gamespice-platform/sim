@@ -29,8 +29,14 @@ fn command(tick: i64, delta: f64, attack: bool, body: &PackedByteArray, bits: i6
 }
 
 /// A shooter's command, its body packed here.
-fn packed(row: &PackedFloat64Array, targets: &PackedInt64Array) -> Option<Command> {
-    let command = FpsCommand::from_row(row.as_slice())?;
+/// `reticle` replaces the row's offset when given.
+fn packed(
+    row: &PackedFloat64Array,
+    targets: &PackedInt64Array,
+    reticle: Option<[f64; 2]>,
+) -> Option<Command> {
+    let mut command = FpsCommand::from_row(row.as_slice())?;
+    command.reticle = reticle.or(command.reticle);
     let mut w = Writer::new();
     command.write(&mut w, targets.as_slice());
     let bits = w.bit_length();
@@ -111,7 +117,7 @@ impl GSSimInputBatch {
     #[func]
     fn push_command(&self, row: PackedFloat64Array, targets: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimInputBatch.push_command");
-        let Some(own) = packed(&row, &targets) else {
+        let Some(own) = packed(&row, &targets, None) else {
             return false;
         };
         self.state.borrow_mut().push(own);
@@ -130,7 +136,47 @@ impl GSSimInputBatch {
         limits: PackedInt64Array,
     ) -> PackedByteArray {
         crate::calls::hit("GSSimInputBatch.encode_command");
-        let (Some(own), Some(limits)) = (packed(&row, &targets), limits_of(&limits)) else {
+        let (Some(own), Some(limits)) = (packed(&row, &targets, None), limits_of(&limits)) else {
+            return PackedByteArray::new();
+        };
+        let mut out = head.to_vec();
+        out.extend(self.state.borrow_mut().encode(&own, oldest, limits));
+        PackedByteArray::from(out)
+    }
+
+    /// [method push_command], the reticle offset read off [param fire] (`fire.reticle`, `GSSimShotAim`), so the
+    /// command's row is the one without it.
+    #[func]
+    fn push_aimed(
+        &self,
+        row: PackedFloat64Array,
+        targets: PackedInt64Array,
+        fire: Variant,
+    ) -> bool {
+        crate::calls::hit("GSSimInputBatch.push_aimed");
+        let reticle = Some(crate::shot_aim::reticle_of(&fire));
+        let Some(own) = packed(&row, &targets, reticle) else {
+            return false;
+        };
+        self.state.borrow_mut().push(own);
+        true
+    }
+
+    /// [method encode_command], the reticle offset read off [param fire] as [method push_aimed] reads it.
+    #[func]
+    fn encode_aimed(
+        &self,
+        head: PackedByteArray,
+        row: PackedFloat64Array,
+        targets: PackedInt64Array,
+        fire: Variant,
+        oldest: i64,
+        limits: PackedInt64Array,
+    ) -> PackedByteArray {
+        crate::calls::hit("GSSimInputBatch.encode_aimed");
+        let reticle = Some(crate::shot_aim::reticle_of(&fire));
+        let (Some(own), Some(limits)) = (packed(&row, &targets, reticle), limits_of(&limits))
+        else {
             return PackedByteArray::new();
         };
         let mut out = head.to_vec();
