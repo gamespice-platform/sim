@@ -760,7 +760,8 @@ impl GSSimOwnTick {
         if since < 0 {
             return (slot, buttons & !ATTACK);
         }
-        if field(&arsenal, &k.disabled) == Some(true) || field(&arsenal, &k.holds_fire) == Some(true)
+        if field(&arsenal, &k.disabled) == Some(true)
+            || field(&arsenal, &k.holds_fire) == Some(true)
         {
             put(&mut arsenal, &k._charge_started, -1_i64);
             return hand;
