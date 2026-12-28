@@ -12,6 +12,7 @@ mod outcome;
 mod picture;
 mod rig;
 mod rig_turn;
+mod scope_lens;
 mod seat;
 mod spread;
 mod tuned;
