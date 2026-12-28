@@ -28,7 +28,7 @@ const TOLD_AIR: i64 = 128;
 
 names! {
     _apply_crawl_feet, _apply_swim, _cap, _hand, _leg_turns, _lift_at, _mesh_layers, _model_transform, _raw, _shadow,
-    _step_move_pose, _step_own, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, apply,
+    _step_move_pose, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, apply,
     close_hands, ease_seconds, foot_hold_reach, foot_land_plant, foot_step_off, ladder_reach, ladder_rung, on_floor,
     posed, punch, slash, stab, strike_turn_rate, vertical,
 }
@@ -444,7 +444,7 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
         );
         set(f, &n._traverse_weight, weight);
     }
-    if let Some(own) = own {
+    if let Some(mut own) = own {
         let plain = mode == OWN_THIRD
             && !yes(&own, &k.b.hide_head)
             && part(&own, &n._cap).is_none()
@@ -457,8 +457,8 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
             {
                 mesh.set_cast_shadows_setting(ShadowCastingSetting::ON);
             }
-        } else {
-            call(f, &n._step_own, &[]);
+        } else if let Some(skeleton) = field::<Gd<Skeleton3D>>(f, &k.b._skeleton) {
+            crate::figure_own::apply(&mut own, skeleton, field(f, &k.n._mesh));
         }
     }
     if part(f, &k.b._worn).is_some() {

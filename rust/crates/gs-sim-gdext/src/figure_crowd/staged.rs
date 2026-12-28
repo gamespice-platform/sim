@@ -72,7 +72,7 @@ const CLIP_AIR_TUCK: usize = 21;
 names! {
     _apply_support, _details, _lift_body, _mesh, _mind_told, _overlay_stopping, _regrip, _shrunk, _skeleton_up,
     _step_join, _step_shut, _stop_time, _stride_for, _stride_fraction, _strides, _tell_sprint, _worn_step, crawl,
-    crouched, downed_clips, mesh, ready_pose, settle, side, step, stop_action, unshrink, wall, wall_running,
+    crouched, downed_clips, mesh, ready_pose, settle, side, step, stop_action, wall, wall_running,
 }
 
 /// The clip names, made once.
@@ -457,9 +457,9 @@ fn opened(
     }
     if let Some(own) = part(f, &k.b._own)
         && !empty(&own, &k.n._shrunk)
+        && let Some(mut skeleton) = field::<Gd<godot::classes::Skeleton3D>>(f, &k.b._skeleton)
     {
-        let skeleton = f.get(&k.b._skeleton);
-        call(&own, &k.n.unshrink, &[skeleton, true.to_variant()]);
+        crate::figure_own::scale_hidden(&own, &mut skeleton, false);
     }
     live.push(&f.to_variant());
 }
