@@ -7,6 +7,7 @@
 
 use crate::bot_seats::GSSimBotSeats;
 use crate::brain::GSSimBotMind;
+use crate::gs_bot::plain;
 use crate::names::{held, names, read, write};
 use crate::think_all::opt;
 use godot::builtin::AnyArray;
@@ -131,8 +132,6 @@ names!(Names {
     row_job = "_row_job",
     row_kept = "_row_kept",
     row_mind = "_row_mind",
-    row_out = "_row_out",
-    row_plain = "_row_plain",
     row_radius = "_row_radius",
     row_roles = "_row_roles",
     row_sight = "_row_sight",
@@ -163,9 +162,7 @@ names!(Names {
     new,
     role_of,
     row_sit,
-    row_sync = "_row_sync",
     set,
-    settle = "_settle",
     style_stamp,
     think,
 });
@@ -355,9 +352,7 @@ fn holds(k: &Names, brain: &mut Obj, me: &Obj, t: &Tick) -> Option<bool> {
 /// `row` is the tick's scratch, shared with a brain's own `batch_row`.
 fn ready(w: &Known, brain: &mut Obj, me: &Variant, t: &Tick, row: &Variant) -> bool {
     let k = &w.names;
-    brain.call(&k.row_sync, &[]);
-    write(brain, &k.row_plain, false);
-    brain.set(&k.row_out, &Variant::nil());
+    plain::begin(brain);
     let body = object(me);
     if let Some(body) = &body
         && read::<bool>(brain, &k.row_kept)
@@ -595,10 +590,8 @@ fn finish(k: &Names, brain: &mut Obj, think: &Think, r: &[f64]) -> Variant {
 /// Finishes a think the mind handed back to script: its intent, null for one that did not run. `r` is this
 /// bot's answer.
 fn take(k: &Names, brain: &mut Obj, think: &Think, r: &[f64]) -> Variant {
-    brain.call(&k.row_sync, &[]);
-    write(brain, &k.row_plain, false);
-    brain.set(&k.row_out, &Variant::nil());
-    brain.call(&k.settle, &[]);
+    plain::begin(brain);
+    plain::settle(brain);
     let marks = read::<i64>(brain, &k.row_does) & opt::MARKS != 0;
     if !marks || r[0] as i64 != 2 {
         return finish(k, brain, think, r);
@@ -756,6 +749,22 @@ impl GSSimBotSeats {
             }
         }
         words
+    }
+
+    /// The intent into `out` of every bot whose word says its think was the mind's alone (`GSBotThinkAll.run`).
+    #[func(gd_self)]
+    fn plain_intents(_this: Gd<Self>, brains: AnyArray, words: PackedByteArray, out: AnyArray) {
+        crate::calls::hit("GSSimBotSeats.plain_intents");
+        KNOWN.with(|w| {
+            let out = out.to_variant();
+            for (i, brain) in brains.iter_shared().enumerate() {
+                if words.get(i) == Some(crate::bot_seats::WORD_PLAIN)
+                    && let Some(mut brain) = object(&brain)
+                {
+                    put(&w.names, &out, i as i64, plain::intent(&mut brain));
+                }
+            }
+        });
     }
 
     /// The bots not at the places `due` that would have had to write a new row, though their seats

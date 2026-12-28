@@ -10,6 +10,8 @@ mod muster;
 mod spacing;
 // A think's row and answer: a brain's own methods it calls by name, so a game's own still run.
 #[cfg(feature = "brain")]
+pub(crate) mod plain;
+#[cfg(feature = "brain")]
 pub(crate) mod row;
 #[cfg(feature = "brain")]
 pub(crate) mod take;

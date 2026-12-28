@@ -10,6 +10,7 @@ use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::GSSimBotMind;
 use crate::brain_fetch::DropRows;
 use crate::brain_goal::{World, rows};
+use crate::gs_bot::plain;
 use crate::think_all::ANSWER;
 use godot::builtin::AnyArray;
 use godot::obj::InstanceId;
@@ -23,7 +24,7 @@ use std::collections::HashMap;
 /// The table's body flag for a living one.
 const ALIVE: i32 = 1;
 /// A bot's word when its think was plain (`GSBotThinkAll.PLAIN`).
-const WORD_PLAIN: u8 = 2;
+pub(crate) const WORD_PLAIN: u8 = 2;
 
 /// What every seat of a tick is held against.
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -55,13 +56,15 @@ pub struct GSSimBotSeat {
     looks: bool,
     /// The roles' stamp where the mind plans the job itself.
     job: Option<i64>,
+    /// `GSBotIntent`, for a plain think's intent.
+    pub(crate) intent: Option<Gd<Object>>,
 }
 
 #[godot_api]
 impl GSSimBotSeat {
     /// Something the row was written from changed: the script checks it before the next think.
     #[func]
-    fn row_touch(&self) {
+    pub(crate) fn row_touch(&self) {
         crate::calls::hit("GSSimBotSeat.row_touch");
         self.sure.set(false);
     }
@@ -71,6 +74,27 @@ impl GSSimBotSeat {
     fn row_sure(&self) -> bool {
         crate::calls::hit("GSSimBotSeat.row_sure");
         self.sure.get()
+    }
+
+    /// `GSBotBrain._row_sync`: learns of the plain thinks `brain` was not told of.
+    #[func(gd_self)]
+    fn sync_brain(_this: Gd<Self>, mut brain: Gd<Object>) {
+        crate::calls::hit("GSSimBotSeat.sync_brain");
+        plain::stock_sync(&mut brain);
+    }
+
+    /// `GSBotBrain.row_intent`: the `GSBotIntent` of its latest think when that was plain, else null.
+    #[func(gd_self)]
+    fn brain_intent(_this: Gd<Self>, mut brain: Gd<Object>) -> Variant {
+        crate::calls::hit("GSSimBotSeat.brain_intent");
+        plain::stock_intent(&mut brain)
+    }
+
+    /// `GSBotBrain._settle`: its fields as of the last plain think, and a new row for the next one.
+    #[func(gd_self)]
+    fn settle_brain(_this: Gd<Self>, mut brain: Gd<Object>) {
+        crate::calls::hit("GSSimBotSeat.settle_brain");
+        plain::stock_settle(&mut brain);
     }
 }
 
@@ -234,6 +258,7 @@ impl GSSimBotSeats {
         s.due = due;
         s.looks = looks;
         s.job = job;
+        s.intent = self.intent.clone();
         s.sure.set(sure);
     }
 

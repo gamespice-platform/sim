@@ -185,7 +185,7 @@ impl GSSimBotMind {
     /// GSBotBrain of this mind, and the parts it holds. The style's `told` and the pick-up's `cancel` are called, as a
     /// game may replace them; nothing here is borrowed meanwhile, so they may ask this mind.
     #[func(gd_self)]
-    fn row_settle_into(mut this: Gd<Self>, mut brain: Gd<Object>) {
+    pub(crate) fn row_settle_into(mut this: Gd<Self>, mut brain: Gd<Object>) {
         crate::calls::hit("GSSimBotMind.row_settle_into");
         thread_local! {
             static NAMES: Names = Names::new();

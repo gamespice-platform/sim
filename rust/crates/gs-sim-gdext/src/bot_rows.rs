@@ -665,7 +665,7 @@ impl GSSimBotMind {
     #[func]
     fn row_told(&mut self) -> i64 {
         crate::calls::hit("GSSimBotMind.row_told");
-        std::mem::take(&mut self.resident.untold)
+        self.plain_untold()
     }
 
     /// Where a roaming bot walks to as of its last plain think.
@@ -715,7 +715,7 @@ impl GSSimBotMind {
     #[func]
     fn row_intent(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.row_intent");
-        let Some(wish) = self.resident.intent(&self.memory) else {
+        let Some((wish, state)) = self.plain_wish() else {
             return PackedFloat64Array::new();
         };
         PackedFloat64Array::from(
@@ -725,7 +725,7 @@ impl GSSimBotMind {
                 f64::from(wish.stick.x),
                 f64::from(wish.stick.y),
                 wish.buttons as f64,
-                self.resident.answer[1 + SENSED + 6],
+                state as f64,
                 wish.target as f64,
             ][..],
         )
@@ -734,6 +734,17 @@ impl GSSimBotMind {
 
 /// What the script's fields are behind by, for `row_settle` and `row_settle_into`.
 impl GSSimBotMind {
+    /// The plain thinks since the last call.
+    pub(crate) fn plain_untold(&mut self) -> i64 {
+        std::mem::take(&mut self.resident.untold)
+    }
+
+    /// What the last think wants and its place in `GSBotBrain.B_STATES`, when it was plain.
+    pub(crate) fn plain_wish(&self) -> Option<(Wish, usize)> {
+        let wish = self.resident.intent(&self.memory)?;
+        Some((wish, self.resident.answer[1 + SENSED + 6] as usize))
+    }
+
     pub(crate) fn row_goes_to(&self) -> Vector3 {
         let r = &self.resident.row;
         Vector3::new(r[25] as f32, r[26] as f32, r[27] as f32)

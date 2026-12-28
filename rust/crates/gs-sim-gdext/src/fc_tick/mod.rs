@@ -2,6 +2,7 @@
 //! still asked, by their own method names.
 
 mod bot_commands;
+pub(crate) mod bot_world;
 mod bots;
 mod drops;
 mod follow;

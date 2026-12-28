@@ -5,7 +5,7 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::bots::GSSimFcBotTick;
-use super::{as_object, float, int, object};
+use super::{as_object, bot_world, float, int, object};
 use crate::roster_bots::GSSimRosterBots;
 
 fn usec() -> i64 {
@@ -78,25 +78,24 @@ impl GSSimFcBotTick {
         out: &Variant,
     ) -> bool {
         let bots = self.script("bots");
-        let mut bots_call = bots.clone();
-        let shared = PackedInt64Array::from(
-            &[
-                int(&bots.get("think_floor")),
-                int(&bots.get("think_floor_engaged")),
-                int(&self.script("weapon_ids").call("thrown_slot", &[])),
-            ][..],
-        );
         let after = usec();
         let Some(mut roster) = object(commands, "roster") else {
             return false;
         };
         // Makes the native loops on first use and tells them the guns.
-        let Some(native) = as_object(&roster.call("ready", &[])) else {
+        let Some(native) = bot_world::made(&mut roster) else {
             return false;
         };
         let Ok(mut native) = native.try_cast::<GSSimRosterBots>() else {
             return false;
         };
+        let shared = PackedInt64Array::from(
+            &[
+                int(&bots.get("think_floor")),
+                int(&bots.get("think_floor_engaged")),
+                native.bind().thrown_slot(),
+            ][..],
+        );
         let (Ok(players), Ok(minds), Ok(pending)) = (
             players.try_to::<AnyArray>(),
             minds.try_to::<AnyArray>(),
@@ -110,8 +109,8 @@ impl GSSimFcBotTick {
             .and_then(|mind| as_object(&mind))
             .and_then(|mind| object(&mind, "t_world"));
         let surf = world
-            .clone()
-            .and_then(|mut world| as_object(&world.call("surf_at", &[tick.to_variant()])));
+            .as_ref()
+            .and_then(|world| bot_world::surf_at(world, tick));
         match &surf {
             None => native.bind_mut().set_surf(None, false, false),
             Some(pilot) => {
@@ -142,7 +141,7 @@ impl GSSimFcBotTick {
             pending.clone(),
             Vector2i::new(tick as i32, int(&self.constant("gun_beat")) as i32),
             tick_rate,
-            bots_call.call("coasting_on", &[]).booleanize(),
+            bot_world::coasting_on(&bots),
             bots.get("recoil_compensation").booleanize(),
             float(&bots.get("recoil_control")),
         );
@@ -165,13 +164,7 @@ impl GSSimFcBotTick {
         count(&mut roster, "taken", aimed + scripted);
         count(&mut roster, "refused", pending.len() as i64 - aimed - scripted);
         let mut probe = self.script("probe");
-        probe.call(
-            "add",
-            &[
-                StringName::from("bot_after").to_variant(),
-                after.to_variant(),
-            ],
-        );
+        bot_world::probe_add(&probe, &cost, "bot_after", after);
         let tail = if probe.get("fine").booleanize() {
             usec()
         } else {
@@ -191,13 +184,16 @@ impl GSSimFcBotTick {
         let recoil = native.bind().recoil();
         let got = if tiers.is_nil() {
             // With the tiers off, who is near comes from the world's contact columns (none: every bot thinks every tick).
-            let near = world
-                .and_then(|mut world| as_object(&world.call("table", &[])))
-                .or_else(|| as_object(&self.script("contacts").call("new", &[])));
-            let Some(near) = near else {
-                return false;
+            let near = world.and_then(|world| bot_world::table(&world));
+            let [ids, positions, flags, teams] = match &near {
+                Some(near) => ["ids", "positions", "flags", "teams"].map(|column| near.get(column)),
+                None => [
+                    PackedInt64Array::new().to_variant(),
+                    PackedVector3Array::new().to_variant(),
+                    PackedInt32Array::new().to_variant(),
+                    PackedInt32Array::new().to_variant(),
+                ],
             };
-            let ids = near.get("ids");
             let every = if ids.call("is_empty", &[]).booleanize() {
                 1
             } else {
@@ -216,9 +212,9 @@ impl GSSimFcBotTick {
                     bots.get("think_near"),
                     shared.to_variant(),
                     ids,
-                    near.get("positions"),
-                    near.get("flags"),
-                    near.get("teams"),
+                    positions,
+                    flags,
+                    teams,
                 ],
             )
         } else {

@@ -45,7 +45,7 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 39 | GSSimRosterTurn.run. |
 | 40 | GSSimFrameTree, GSSimRoundView, GSSimKnifeView. |
 | 41 | GSSimRemoteRender.keep_tag; GSSimPresentLod.set_always_shown. |
-| 42 | GSSimBotSeats, GSSimBotSeat, GSSimBotMind.row_told. |
+| 42 | GSSimBotSeats (later also `plain_intents`), GSSimBotSeat (later also `sync_brain`, `brain_intent`, `settle_brain`), GSSimBotMind.row_told. |
 | 43 | GSSimFigureSteps.hold_rig, GSSimFigureSteps.rigs. |
 | 44 | GSSimRemoteRender.crowd_clip_arm, crowd_clip_drop, crowd_clips. |
 | 45 | GSSimShotTrace. |

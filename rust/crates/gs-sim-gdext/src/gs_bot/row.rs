@@ -107,7 +107,6 @@ names!(Names {
     rules_sync = "_rules_sync",
     scan_waits = "_scan_waits",
     sense_can = "_sense_can",
-    settle = "_settle",
     unstick = "_unstick",
     visible = "_visible",
     walk_ready = "_walk_ready",
@@ -154,7 +153,7 @@ fn write_with(
     now: f64,
     per_world: &Variant,
 ) -> Option<PackedFloat64Array> {
-    brain.call(&k.settle, &[]);
+    crate::gs_bot::plain::settle(brain);
     if !read::<bool>(me, &k.alive) || !read::<bool>(brain, &k.was_alive) {
         return None;
     }

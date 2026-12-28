@@ -4,7 +4,7 @@
 use godot::classes::Time;
 use godot::prelude::*;
 
-use super::{as_object, int, object};
+use super::{as_object, bot_world, int, object};
 
 const CHANNEL: &str = "fc.bots";
 
@@ -33,7 +33,7 @@ fn ints(of: &Variant) -> PackedInt32Array {
 #[godot_api]
 impl GSSimFcBotTick {
     /// The scripts and constants the tick asks: `bots`, `mind`, `threads`, `coast`, `state`, `roster_setup`,
-    /// `think_all`, `think_lib`, `brain`, `probe`, `walk_told`, `log`, `commands`, `weapon_ids`, `contacts`, `cost`,
+    /// `think_all`, `think_lib`, `brain`, `probe`, `walk_told`, `log`, `commands`, `cost`,
     /// `phases` (scripts), `attack`, `teleport_jump`, `sprint`, `gun_beat`, `cook_sec`, `give_up_sec`, `phase_bots` and
     /// `us_think`.
     #[func]
@@ -106,6 +106,10 @@ impl GSSimFcBotTick {
                 &[StringName::from(section).to_variant(), since.to_variant()],
             );
         }
+    }
+
+    fn probe(&self, section: &str, since: i64) {
+        bot_world::probe_add(&self.script("probe"), &self.script("cost"), section, since);
     }
 
     /// FcBotThreads.phase, `part` by the name of its enum value.
@@ -293,7 +297,7 @@ impl GSSimFcBotTick {
         let Some(mut table) = object(&state, "_table") else {
             return PackedFloat64Array::new();
         };
-        let coasting_on = self.script("bots").call("coasting_on", &[]);
+        let coasting_on = bot_world::coasting_on(&self.script("bots")).to_variant();
         let got = table
             .call(
                 "begin",
@@ -336,17 +340,14 @@ impl GSSimFcBotTick {
         tick_rate: f64,
     ) -> Option<Gd<Object>> {
         let mut setup = self.script("roster_setup");
-        let mut native = as_object(&setup.call("ready", &[]))?;
+        let mut native = bot_world::made(&mut setup)?;
         let head = got.as_slice();
         let mut world = world.clone();
         if head.len() >= 2 && head.len() as i64 > 2 + head[0] as i64 + head[1] as i64 {
             let since = if self.fine() { usec() } else { 0 };
             world.call("refresh", &[tick.to_variant(), tick_rate.to_variant()]);
             if since != 0 {
-                self.script("probe").call(
-                    "add",
-                    &[StringName::from("bot_refresh").to_variant(), since.to_variant()],
-                );
+                self.probe("bot_refresh", since);
             }
             world.call("personas_for", &[self.script("bots").get("personas_mode")]);
         }
@@ -390,13 +391,7 @@ impl GSSimFcBotTick {
         let Some(mut contacts) = object(world, "_native_contacts") else {
             return false;
         };
-        if !contacts
-            .call("setup_ready", &[world.to_variant()])
-            .booleanize()
-        {
-            return false;
-        }
-        let Some(table) = as_object(&world.call("table", &[])) else {
+        let Some(table) = bot_world::filled_table(&contacts, world) else {
             return false;
         };
         let base = self
@@ -524,7 +519,7 @@ impl GSSimFcBotTick {
         let taken = !wrong
             && object(&state, "_commands")
                 .and_then(|c| object(&c, "roster"))
-                .and_then(|mut r| as_object(&r.call("ready", &[])))
+                .and_then(|mut roster| bot_world::made(&mut roster))
                 .is_some_and(|mut native| {
                     native
                         .call(
@@ -595,10 +590,7 @@ impl GSSimFcBotTick {
             let intent = brain.call("think", &[mind.get("t_me"), world, now]);
             mind.set("t_intent", &intent);
         }
-        self.script("probe").call(
-            "add",
-            &[StringName::from("bot_brain").to_variant(), started.to_variant()],
-        );
+        self.probe("bot_brain", started);
         let part = if timers { usec() } else { 0 };
         let mut brain = self.script("brain");
         if brain.get("phase_timers").booleanize() {

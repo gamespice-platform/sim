@@ -68,6 +68,11 @@ impl GunRules {
         })
     }
 
+    /// The slot throws come from, -1 for none.
+    pub(crate) fn thrown(&self) -> i64 {
+        self.thrown
+    }
+
     fn is_stock(&self, obj: &Gd<Object>, which: usize) -> bool {
         obj.get(&self.k.script).object_id_unchecked() == Some(self.stock[which])
     }

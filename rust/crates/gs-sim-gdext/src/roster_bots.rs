@@ -53,9 +53,9 @@ macro_rules! names {
 names! {
     // A bot's mind.
     t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, throw_view, throw_at, throw_cook_from, seed, out, every, coasting, teleported, door,
-    row_intent, controller, ride_ended,
+    controller, ride_ended,
     // Its world.
-    woken, brains, surf_at, steer,
+    woken, brains, steer,
     // Its brain and intent.
     aim, _n, _mind, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
     target_id, state,
@@ -595,6 +595,11 @@ struct Pair {
 }
 
 impl GSSimRosterBots {
+    /// The throw slot of the gun rules, -1 before they are set.
+    pub(crate) fn thrown_slot(&self) -> i64 {
+        self.guns.as_ref().map_or(-1, GunRules::thrown)
+    }
+
     fn pair(&self, mind: &Gd<Object>) -> Option<Pair> {
         let array = mind.get(&self.k.out);
         let held = array.try_to::<AnyArray>().ok()?;
@@ -684,11 +689,7 @@ impl GSSimRosterBots {
                 .map(|surf| (surf.pilot.clone(), surf.own))
         } else {
             // Another world's pilot is not the one `set_surf` was told of: ask its hook.
-            let mut held = world.held.clone();
-            held.call(&k.surf_at, &[pass.tick.to_variant()])
-                .try_to::<Gd<Object>>()
-                .ok()
-                .map(|pilot| (pilot, true))
+            crate::fc_tick::bot_world::surf_at(&world.held, pass.tick).map(|pilot| (pilot, true))
         };
         match pilot {
             Some((pilot, false)) => self.ride(&pilot, mind, brain, bot, pass)?,
@@ -732,7 +733,13 @@ impl GSSimRosterBots {
 
     /// Brings the intent `brain`'s native mind kept into the script's mind.
     fn fetch(&self, mind: &mut Gd<Object>, brain: &Gd<Object>) {
-        let fetched = brain.clone().call(&self.k.row_intent, &[]);
+        #[cfg(feature = "brain")]
+        let fetched = crate::gs_bot::plain::intent(&mut brain.clone());
+        #[cfg(not(feature = "brain"))]
+        let fetched = {
+            let _ = brain;
+            Variant::nil()
+        };
         mind.set(&self.k.t_intent, &fetched);
     }
 
