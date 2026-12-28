@@ -39,7 +39,7 @@ const MOVE_OUT: f64 = 0.18;
 const MOVE_LANDS: f64 = 0.15;
 
 names! {
-    _apply_swim, _cap, _hand, _leg_turns, _mesh_layers, _raw, _shadow,
+    _apply_swim, _cap, _hand, _in_slide, _leg_turns, _mesh_layers, _raw, _shadow,
     _left, _struck_gun, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, ankle_deg, sling_back, dash,
     direction, ease_seconds, emote_stows_gun, hips, lean_deg, reach, rides_grip, side, sole_deg, struck, _strike_n, _struck, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
     launch, posed, punch, slash, stab, strength, strike, strike_turn_rate, velocity, vertical, wall_jump,
@@ -618,7 +618,12 @@ fn whole_row(k: &Kit, n: &Names, f: &Script, all: &Whole) -> [f64; PLAN_ROW] {
     row[26] = FOOT_HOLD_SETTLE;
     row[27] = FOOT_STEP_LIFT;
     row[28] = real(f, &n.foot_land_plant);
-    row[29] = real(f, &n.foot_step_off);
+    // A slide's legs go straight out from the stride: no foot is stepped off (`_step_rate` in the script).
+    row[29] = if yes(f, &n._in_slide) {
+        0.0
+    } else {
+        real(f, &n.foot_step_off)
+    };
     row
 }
 
