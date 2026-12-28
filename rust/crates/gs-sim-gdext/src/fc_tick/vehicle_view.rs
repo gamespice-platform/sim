@@ -158,12 +158,11 @@ impl GSSimFcVehicleView {
             .as_ref()
             .is_some_and(|sat| sat.get("drives").booleanize());
         let flying = input.call("flies", &[vehicle.to_variant()]).booleanize() && drives;
-        if let Some(sampler) = sampler.as_mut() {
-            if flying && float(&sampler.get("pitch")).abs() > 60.0 {
+        if let Some(sampler) = sampler.as_mut()
+            && flying && float(&sampler.get("pitch")).abs() > 60.0 {
                 let yaw = sampler.get("yaw");
                 sampler.call("look_at_angles", &[yaw, 0.0_f64.to_variant()]);
             }
-        }
         let angle = |name: &str| {
             sampler
                 .as_ref()
@@ -281,7 +280,7 @@ impl GSSimFcVehicleView {
                     .flatten()
             })
             .and_then(|camera| camera.get_world_3d())
-            .and_then(|mut world| world.get_direct_space_state());
+            .and_then(|world| world.get_direct_space_state());
         let (Some(mut space), Some(query)) = (space, PhysicsRayQueryParameters3D::create(from, to))
         else {
             return Variant::nil();
@@ -432,11 +431,10 @@ fn throttle(
         return (collective + 1.0) * 0.5;
     }
     let mut chassis = object(vehicle, "chassis");
-    if client.get("_offline").booleanize() {
-        if let Some(chassis) = chassis.as_mut().filter(|c| c.has_method("lever")) {
+    if client.get("_offline").booleanize()
+        && let Some(chassis) = chassis.as_mut().filter(|c| c.has_method("lever")) {
             return float(&chassis.call("lever", &[]));
         }
-    }
     let rate = chassis
         .map(|chassis| chassis.get("lever_rate"))
         .filter(|rate| !rate.is_nil())
@@ -494,8 +492,8 @@ fn update_hud(
         return;
     };
     let rounds = int(&mounts.call("ammo", std::slice::from_ref(&gun)));
-    if view.get("_kicks").booleanize() && rounds < int(&view.get("_rounds")) {
-        if let Some(mut rig) = object(view, "_camera") {
+    if view.get("_kicks").booleanize() && rounds < int(&view.get("_rounds"))
+        && let Some(mut rig) = object(view, "_camera") {
             let kick = if gun.to_string() == "cannon" {
                 CANNON_KICK
             } else {
@@ -503,7 +501,6 @@ fn update_hud(
             };
             rig.call("kick", &[kick.to_variant()]);
         }
-    }
     view.set("_rounds", &rounds.to_variant());
     let muzzle = mounts.call("muzzle_transform", std::slice::from_ref(&gun));
     let aim = mounts.call("aim", std::slice::from_ref(&gun));

@@ -1,6 +1,6 @@
 //! `GSSimMedievalFlight`: the drawn arrow or bolt in flight, one call a frame. The script's `_land` is its hit.
 
-use godot::classes::{Node3D, PhysicsRayQueryParameters3D, RefCounted};
+use godot::classes::{Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 
 use super::arms::facing;

@@ -162,7 +162,7 @@ impl GSSimFcTickGame {
             return;
         };
         let players = game.get("_players");
-        for pair in due.as_slice().chunks_exact(2) {
+        for pair in due.as_slice().as_chunks::<2>().0 {
             let (id, volume) = (pair[0], pair[1]);
             let Some(who) = player(&players, id) else {
                 continue;
@@ -210,7 +210,7 @@ impl GSSimFcTickGame {
             return;
         };
         let players = game.get("_players");
-        for pair in due.as_slice().chunks_exact(2) {
+        for pair in due.as_slice().as_chunks::<2>().0 {
             let (id, volume) = (pair[0], pair[1]);
             let Some(mut who) = player(&players, id) else {
                 continue;
@@ -270,7 +270,7 @@ impl GSSimFcTickGame {
         }
         let tick = game.get("_tick");
         let Ok(ready) = respawns
-            .call("take_ready", &[tick.clone()])
+            .call("take_ready", std::slice::from_ref(&tick))
             .try_to::<AnyArray>()
         else {
             return;
@@ -297,8 +297,8 @@ impl GSSimFcTickGame {
         if !game.get("_roster_dirty").booleanize() {
             return;
         }
-        let mut roster = game.get("_roster");
-        let mut at = game.get("_roster_at");
+        let roster = game.get("_roster");
+        let at = game.get("_roster_at");
         let players = game.get("_players");
         roster.call("clear", &[]);
         at.call("clear", &[]);

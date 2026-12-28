@@ -3,7 +3,7 @@
 //! view model (`ZeeViewModel`); the script says which rules and sight the gun has, which change on a switch.
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{Node3D, RefCounted};
+use godot::classes::Node3D;
 use godot::prelude::*;
 
 use crate::names::{held, names, read, write};

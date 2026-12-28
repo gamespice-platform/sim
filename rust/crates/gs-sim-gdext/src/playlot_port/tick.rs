@@ -45,7 +45,7 @@ struct State {
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylotTick {
     state: RefCell<State>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 /// `PlaylotProp.extent_of`.
@@ -163,7 +163,7 @@ impl GSSimPlaylotTick {
             let material = row.get("material").unwrap_or_default();
             let found = surfaces
                 .entry(material.stringify().to_string())
-                .or_insert_with(|| surface.call(&[material.clone()]));
+                .or_insert_with(|| surface.call(std::slice::from_ref(&material)));
             liquids.push(Liquid {
                 area,
                 surface: found.clone(),
@@ -306,7 +306,7 @@ impl GSSimPlaylotTick {
             if is_equal_approx(t, target) {
                 continue;
             }
-            let Some(prop) = object(&props.call("get_prop", &[id.clone()])) else {
+            let Some(prop) = object(&props.call("get_prop", std::slice::from_ref(&id))) else {
                 continue;
             };
             let mut prop = prop;
@@ -561,7 +561,7 @@ impl GSSimPlaylotTick {
         crate::calls::hit("GSSimPlaylotTick.wave_candidates");
         let mut pool = std::mem::take(&mut self.state.borrow_mut().wave_pool);
         let mut used = 0;
-        let mut out = out;
+        let out = out;
         out.call("clear", &[]);
         let faction = StringName::from("player").to_variant();
         for (id, row) in players.iter_shared() {

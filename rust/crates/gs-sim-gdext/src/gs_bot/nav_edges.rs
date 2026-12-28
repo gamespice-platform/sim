@@ -467,7 +467,7 @@ impl GSSimBotNavEdges {
                 }
             }
             i += 1;
-            if i % LOOK == 0 && past(until_usec) {
+            if i.is_multiple_of(LOOK) && past(until_usec) {
                 return Stage::Border(i, rims);
             }
         }
@@ -478,7 +478,7 @@ impl GSSimBotNavEdges {
         while i < rims.len() {
             rims.rank(i);
             i += 1;
-            if i % LOOK == 0 && past(until_usec) {
+            if i.is_multiple_of(LOOK) && past(until_usec) {
                 return Stage::Rank(i, rims);
             }
         }

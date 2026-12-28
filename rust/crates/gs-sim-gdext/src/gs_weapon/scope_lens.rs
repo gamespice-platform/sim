@@ -15,7 +15,7 @@ fn f(of: &Gd<Control>, name: &str) -> f64 {
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimScopeLens {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -46,7 +46,7 @@ fn sync(overlay: &mut Gd<Control>) {
     let active = f(overlay, "mode") as i64 == 1
         && f(overlay, "fraction") > 0.0
         && f(overlay, "clear") < 1.0
-        && DisplayServer::singleton().get_name() != GString::from("headless");
+        && DisplayServer::singleton().get_name() != "headless";
     let Some(source) = source.filter(|_| active) else {
         if let Some(mut port) = port
             && port.get_update_mode() != UpdateMode::DISABLED

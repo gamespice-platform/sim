@@ -5,7 +5,7 @@
 //! The wall push before it (`_advance_wall`) stays a hook of the view model.
 
 use godot::builtin::AnyDictionary;
-use godot::classes::{Camera3D, Engine, MeshInstance3D, Node, Node3D, RefCounted};
+use godot::classes::{Camera3D, Engine, MeshInstance3D, Node, Node3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 
@@ -423,7 +423,7 @@ impl GSSimViewPull {
         };
         let Some(mut space) = view
             .get_world_3d()
-            .and_then(|mut w| w.get_direct_space_state())
+            .and_then(|w| w.get_direct_space_state())
         else {
             return 1.0;
         };

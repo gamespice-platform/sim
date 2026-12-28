@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use godot::builtin::{Aabb, AnyArray, AnyDictionary};
 use godot::classes::{
     NavigationMesh, NavigationPathQueryParameters3D, NavigationPathQueryResult3D,
-    NavigationServer3D, PhysicsDirectSpaceState3D, RefCounted, Script,
+    NavigationServer3D, PhysicsDirectSpaceState3D, Script,
 };
 use godot::prelude::*;
 use gs_sim_brain::aim::{AimProfile, View, direction};
@@ -831,7 +831,7 @@ fn state_row(mind: &Mind) -> VarDictionary {
     row.set("corner", mind.corner as i64);
     row.set("path_at", mind.path_at);
     row.set("stuck_at", point(mind.stuck_at));
-    row.set("stuck_count", mind.stuck_count as i64);
+    row.set("stuck_count", mind.stuck_count);
     row.set("threat", point(mind.threat));
     row.set("threat_at", mind.threat_at);
     row.set("chasing", &mind.chasing.to_variant());
@@ -1056,7 +1056,7 @@ impl GSSimHideBrain {
             None => {
                 let keys = self
                     .stream_keys
-                    .call(&[id.clone()])
+                    .call(std::slice::from_ref(&id))
                     .try_to::<PackedInt64Array>()
                     .unwrap_or_default();
                 let key = |i: usize| keys.get(i).unwrap_or(0);

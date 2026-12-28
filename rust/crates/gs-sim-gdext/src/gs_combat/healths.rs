@@ -41,7 +41,7 @@ static TABLES: Stock = Stock::new("gs_entity_table.gd", &["id_for_key"]);
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimHealths {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

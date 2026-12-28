@@ -349,11 +349,11 @@ impl GSSimDeliveryTick {
             zone_of: zone_of.to_vec(),
             zones,
             ice: list("ice")
-                .chunks_exact(4)
+                .as_chunks::<4>().0.iter()
                 .map(|r| [r[0], r[1], r[2], r[3]])
                 .collect(),
             gravel: list("gravel")
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .map(|r| [r[0], r[1]])
                 .collect(),
             checkpoints: list("checkpoints"),

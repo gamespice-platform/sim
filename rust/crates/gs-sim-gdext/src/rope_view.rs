@@ -42,7 +42,7 @@ pub struct GSSimRopeView {
     lines: Option<Gd<ImmediateMesh>>,
     /// For the mirrors: what the rope was last made from.
     pub(crate) told: Option<Told>,
-    base: Base<MeshInstance3D>,
+    _base: Base<MeshInstance3D>,
 }
 
 #[godot_api]

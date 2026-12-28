@@ -1,7 +1,7 @@
 //! `GSSimLaserSight`: a laser sight's beam and dot, aimed and placed once per frame. The script makes the two meshes and
 //! holds the settings; `hit` and `hit_point` are written back to it.
 
-use godot::classes::{Camera3D, MeshInstance3D, Node3D, PhysicsRayQueryParameters3D, RefCounted};
+use godot::classes::{Camera3D, MeshInstance3D, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 
 use crate::names::{names, read, write};
@@ -73,7 +73,7 @@ impl GSSimLaserSight {
         let mut landed = false;
         let space = laser
             .get_world_3d()
-            .and_then(|mut world| world.get_direct_space_state());
+            .and_then(|world| world.get_direct_space_state());
         if let (Some(mut space), Some(ray)) = (space, self.ray.as_mut()) {
             ray.set_from(origin);
             ray.set_to(target);

@@ -711,7 +711,7 @@ impl GSSimHungerCanvas {
         crate::calls::hit("GSSimHungerCanvas.riders");
         let mut out: Vec<i64> = Vec::new();
         let now = Time::singleton().get_ticks_msec() as i64;
-        for (row, place) in places.as_slice().chunks_exact(4).enumerate() {
+        for (row, place) in places.as_slice().as_chunks::<4>().0.iter().enumerate() {
             let offset = row as i64 * 4;
             let Some(monster) = monsters
                 .get(place[0] as usize)

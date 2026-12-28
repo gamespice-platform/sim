@@ -173,7 +173,7 @@ fn house(audio: &mut Gd<Object>, manager: &mut Gd<Object>, delta: f64, k: &Keys)
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWitchAudio {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

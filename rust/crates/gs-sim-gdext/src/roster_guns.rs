@@ -244,7 +244,7 @@ impl GSSimRosterGuns {
             }
         }
         let mut out = readers.to_vec();
-        for pair in held.chunks_exact(2) {
+        for pair in held.as_chunks::<2>().0 {
             if !out.contains(&pair[0]) {
                 out.push(pair[0]);
             }

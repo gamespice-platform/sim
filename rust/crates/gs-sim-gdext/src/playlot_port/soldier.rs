@@ -269,11 +269,10 @@ pub(super) fn reset_context(mut ctx: Gd<Object>) -> Gd<Object> {
 
 /// This soldier's one weapon context, reset.
 fn context(entity: &mut Gd<Object>, own: u32, k: &Keys) -> Option<Gd<Object>> {
-    if own & FRESH_CONTEXT == 0 {
-        if let Some(ctx) = alive::<Object>(entity, &k.ctx) {
+    if own & FRESH_CONTEXT == 0
+        && let Some(ctx) = alive::<Object>(entity, &k.ctx) {
             return Some(reset_context(ctx));
         }
-    }
     object(&entity.call(&k.fresh_context, &[]))
 }
 
@@ -377,14 +376,13 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
         &k.simulate_tick,
         &[command.to_variant(), at.to_variant(), ctx.to_variant()],
     );
-    if let Some(outcome) = object(&outcome) {
-        if read::<bool>(&outcome, &k.used) {
+    if let Some(outcome) = object(&outcome)
+        && read::<bool>(&outcome, &k.used) {
             game.call(
                 &k.npc_shots_fired,
                 &[entity.to_variant(), outcome.to_variant()],
             );
         }
-    }
     if entity.is_instance_valid() {
         top_up(entity, own, def.as_ref(), k);
     }
@@ -416,15 +414,14 @@ pub(super) fn tick(mut entity: Gd<Object>, delta: f64, at: &Cell<Option<i64>>) {
             write(&mut entity, &k.sensed_at, -1_i64);
             sensed
         };
-        if !sensed {
-            if let Some(mut senses) = alive::<Object>(&game, &k.npc_senses) {
+        if !sensed
+            && let Some(mut senses) = alive::<Object>(&game, &k.npc_senses) {
                 let candidates = game.get(&k.npc_candidates_all);
                 let count = candidates.clone().call("size", &[]);
                 let npc = entity.get(&k.npc);
                 let now = entity.call(&k.senses_now, &[]);
                 senses.call(&k.update_target, &[npc, candidates, now, count]);
             }
-        }
 
         // What the brain asks of its body every think, handed over once.
         let armed = is_armed(&mut entity, own, k);

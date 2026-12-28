@@ -68,15 +68,13 @@ impl GSSimFcTickVehicles {
             for id in left.iter_shared() {
                 if let Some(vehicle) =
                     as_object(&owner.call("vehicle_of_player", std::slice::from_ref(&id)))
-                {
-                    if let Some(mut ride) = object(&spawner, "ride") {
+                    && let Some(mut ride) = object(&spawner, "ride") {
                         let name = StringName::from(int(&id).to_string().as_str());
                         ride.call(
                             "exit",
                             &[vehicle.to_variant(), name.to_variant(), true.to_variant()],
                         );
                     }
-                }
                 owner.call("_unseat", &[id]);
             }
         }
@@ -364,8 +362,8 @@ fn walk_bots(
                 ride.to_variant(),
             ],
         );
-        if let Ok(found) = found.try_to::<VarDictionary>() {
-            if let (Some(vehicle), Some(seat)) = (
+        if let Ok(found) = found.try_to::<VarDictionary>()
+            && let (Some(vehicle), Some(seat)) = (
                 found.get("vehicle").and_then(|v| as_object(&v)),
                 found.get("seat"),
             ) {
@@ -379,7 +377,6 @@ fn walk_bots(
                     ],
                 );
             }
-        }
     }
     foot.set(
         "rest_ticks",

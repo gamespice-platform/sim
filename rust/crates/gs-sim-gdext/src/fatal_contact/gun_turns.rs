@@ -112,7 +112,7 @@ impl GSSimFcGunTurns {
         crate::calls::hit("GSSimFcGunTurns.begin");
         self.struck.borrow_mut().clear();
         KEYS.with(|k| {
-            for pair in flags.as_slice().chunks_exact(2) {
+            for pair in flags.as_slice().as_chunks::<2>().0 {
                 if pair[1] & DIRTY != 0
                     && let Some(player) = object(&ordered, pair[0])
                 {
@@ -139,7 +139,7 @@ impl GSSimFcGunTurns {
         let marked = |pairs: &PackedInt32Array, bit: i32| -> Vec<i64> {
             pairs
                 .as_slice()
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .filter(|p| p[1] & bit != 0)
                 .filter_map(|p| ids.get(p[0] as usize).copied())
                 .collect()
@@ -167,7 +167,7 @@ impl GSSimFcGunTurns {
     ) {
         crate::calls::hit("GSSimFcGunTurns.settle");
         KEYS.with(|k| {
-            for pair in flags.as_slice().chunks_exact(2) {
+            for pair in flags.as_slice().as_chunks::<2>().0 {
                 if pair[1] & FIRED == 0 {
                     continue;
                 }
@@ -205,7 +205,7 @@ impl GSSimFcGunTurns {
     fn undo_regen(&self, healed: PackedFloat64Array, players: AnyDictionary) {
         crate::calls::hit("GSSimFcGunTurns.undo_regen");
         KEYS.with(|k| {
-            for pair in healed.as_slice().chunks_exact(2) {
+            for pair in healed.as_slice().as_chunks::<2>().0 {
                 let row = players
                     .get(&(pair[0] as i64).to_variant())
                     .and_then(|p| p.try_to::<Obj>().ok())
@@ -226,7 +226,7 @@ impl GSSimFcGunTurns {
             mark(
                 k,
                 &by_script,
-                scripted.as_slice().chunks_exact(2).map(|p| p[0]),
+                scripted.as_slice().as_chunks::<2>().0.iter().map(|p| p[0]),
             );
         });
     }

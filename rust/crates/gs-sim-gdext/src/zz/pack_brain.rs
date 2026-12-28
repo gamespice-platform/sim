@@ -239,7 +239,7 @@ fn bash_if_barred(k: &PackKeys, z: &Z, delta: f64) {
     }
     let hunting = held::<Object>(brain, &k.machine).is_some_and(|mut machine| {
         let state: StringName = machine.call(&k.current, &[]).try_to().unwrap_or_default();
-        state == StringName::from("hunt") || state == StringName::from("idle")
+        state == "hunt" || state == "idle"
     });
     if hunting {
         z.bash_if_barred(delta);
@@ -457,7 +457,7 @@ impl GSSimZzPackBrain {
             let state: StringName = held::<Object>(&brain, &k.machine)
                 .and_then(|mut machine| machine.call(&k.current, &[]).try_to().ok())
                 .unwrap_or_default();
-            if state == StringName::from("hunt") {
+            if state == "hunt" {
                 StringName::from("chase")
             } else {
                 state

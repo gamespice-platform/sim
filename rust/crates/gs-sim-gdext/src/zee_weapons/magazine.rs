@@ -4,7 +4,7 @@
 //!
 //! What the hand carries follows the one support hand (`super::hands`).
 
-use godot::classes::{Node3D, RefCounted};
+use godot::classes::Node3D;
 use godot::prelude::*;
 
 use super::hands::{fed_round, in_hand};

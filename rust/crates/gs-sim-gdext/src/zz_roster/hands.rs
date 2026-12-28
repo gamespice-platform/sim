@@ -306,12 +306,12 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
         scene.tell("_weapon_keys", &[me.clone(), pressed.to_variant()]);
     }
     if scene.theirs.carry {
-        scene.tell("_sync_carry", &[me.clone()]);
+        scene.tell("_sync_carry", std::slice::from_ref(&me));
     } else {
         sync_carry(scene, &mut player);
     }
     if fired {
-        scene.tell("_throw_prop", &[me.clone()]);
+        scene.tell("_throw_prop", std::slice::from_ref(&me));
     }
 
     let (id, entity, watching, layer) = KEYS.with(|k| {
@@ -349,12 +349,12 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
             .try_to()
             .unwrap_or(false)
         {
-            scene.tell("cancel_use", &[me.clone()]);
+            scene.tell("cancel_use", std::slice::from_ref(&me));
         }
     }
     if ground.in_reach(scene, &player) {
         scene.revision = None;
-        ground.layer.call("take", &[me.clone()]);
+        ground.layer.call("take", std::slice::from_ref(&me));
     }
     ground.hook_shots(scene);
     // A body that can be shocked beats the weapon it dropped lying under the same aim.
@@ -368,7 +368,7 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
         scene.tell("_flashlight_hands", &[me.clone(), pressed.to_variant()]);
     }
     if shove {
-        scene.tell("_shove", &[me.clone()]);
+        scene.tell("_shove", std::slice::from_ref(&me));
     }
     if pressed & (PILLS | GIVE_PILLS | GIVE_KIT) != 0 {
         scene.tell("_share_keys", &[me.clone(), pressed.to_variant()]);

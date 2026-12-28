@@ -48,7 +48,7 @@ pub struct GSSimNpcAiAvoid {
     skipped: i64,
     reused: i64,
     rvo_avoided: i64,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

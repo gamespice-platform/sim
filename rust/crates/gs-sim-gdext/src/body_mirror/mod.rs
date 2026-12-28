@@ -223,7 +223,7 @@ pub(crate) fn pull_one(behaviour: &mut Gd<Object>) -> bool {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimBodyMirror {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

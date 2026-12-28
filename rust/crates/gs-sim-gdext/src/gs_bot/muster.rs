@@ -136,7 +136,7 @@ impl GSSimBotMuster {
                         objective
                             .call("role_of", std::slice::from_ref(&id))
                             .stringify()
-                            == GString::from("attack")
+                            == "attack"
                             && objective
                                 .call("carrying", std::slice::from_ref(&id))
                                 .try_to::<i64>()

@@ -5,7 +5,7 @@ use std::f64::consts::{PI, TAU};
 
 use godot::classes::light_3d::Param;
 use godot::classes::{
-    AudioStreamPlayer3D, MeshInstance3D, Node3D, OmniLight3D, RefCounted, StandardMaterial3D,
+    AudioStreamPlayer3D, MeshInstance3D, Node3D, OmniLight3D, StandardMaterial3D,
 };
 use godot::prelude::*;
 

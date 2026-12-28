@@ -165,7 +165,7 @@ impl GSSimHideRound {
         crate::calls::hit("GSSimHideRound.catching");
         let k = &self.keys;
         let mut game = game;
-        let is_loading = |id: &Variant| loading.is_valid() && truth(&loading.call(&[id.clone()]));
+        let is_loading = |id: &Variant| loading.is_valid() && truth(&loading.call(std::slice::from_ref(id)));
 
         let mut hunting = VarArray::new();
         let mut hunters: Vec<Variant> = Vec::new();
@@ -424,8 +424,8 @@ impl GSSimHideRound {
                     if !self.sampled(player.clone(), delta) {
                         return false;
                     }
-                    if let Some(mut controller) = held::<Object>(&player, &self.names.controller) {
-                        if read::<i64>(&motor, &k.mode) == GROUND {
+                    if let Some(mut controller) = held::<Object>(&player, &self.names.controller)
+                        && read::<i64>(&motor, &k.mode) == GROUND {
                             let at: Vector3 = read(&motor, &k.position);
                             if own_launch
                                 || launchers
@@ -438,7 +438,6 @@ impl GSSimHideRound {
                                 write(&mut controller, &k._unthrown_tick, tick);
                             }
                         }
-                    }
                     true
                 });
             on.push(u8::from(moves));

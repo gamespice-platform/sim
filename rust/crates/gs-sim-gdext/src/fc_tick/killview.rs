@@ -83,7 +83,7 @@ impl GSSimFcKillviewRows {
             if kill_pov.get("_tick_read").booleanize() {
                 kill_pov.call("_tick_roll", &[]);
                 let key = p.instance_id().to_i64();
-                let mut kept = kill_pov.get("_tick_aux");
+                let kept = kill_pov.get("_tick_aux");
                 kept.call("set", &[key.to_variant(), aux.to_variant()]);
             }
             ring.call(

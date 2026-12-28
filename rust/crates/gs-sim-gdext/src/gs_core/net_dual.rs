@@ -85,7 +85,7 @@ pub struct GSSimDualPeer {
     flush_queued: bool,
     collisions: i64,
     departing: Departing,
-    base: Base<MultiplayerPeerExtension>,
+    _base: Base<MultiplayerPeerExtension>,
 }
 
 #[godot_api]

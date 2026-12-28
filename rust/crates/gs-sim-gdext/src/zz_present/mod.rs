@@ -339,7 +339,7 @@ impl GSSimZzPresent {
             return false;
         };
         self.crawling(player, hooks)
-            && ask(&mut rules, "holstered", &[self.bound.pose_crawl.clone()])
+            && ask(&mut rules, "holstered", std::slice::from_ref(&self.bound.pose_crawl))
     }
 
     /// The skin's atlas, asked of the script again only when what picks it changed.
@@ -350,11 +350,10 @@ impl GSSimZzPresent {
         let skin = name(player, "class_skin");
         let avatar = player.get("avatar");
         let id = name(player, "player_id");
-        if let Some(a) = self.atlases.borrow().get(&player.instance_id()) {
-            if a.skin == skin && a.avatar == avatar && a.id == id {
+        if let Some(a) = self.atlases.borrow().get(&player.instance_id())
+            && a.skin == skin && a.avatar == avatar && a.id == id {
                 return a.path.clone();
             }
-        }
         let path = player.call("_atlas", &[]);
         self.atlases.borrow_mut().insert(
             player.instance_id(),
@@ -429,11 +428,10 @@ impl GSSimZzPresent {
         } else {
             self.held(player, hooks, &mut figure, own_legs);
         }
-        if own_legs {
-            if let Some(mut held) = object(&figure, "held") {
+        if own_legs
+            && let Some(mut held) = object(&figure, "held") {
                 held.set("visible", &false.to_variant());
             }
-        }
 
         let Some(controller) = object(player, "controller") else {
             return true;
@@ -490,13 +488,13 @@ impl GSSimZzPresent {
         self.pose(&mut figure, at, yaw, speed, batch, crowd);
 
         let using = name(player, "using");
-        let defib = using == StringName::from("defib");
+        let defib = using == "defib";
         if defib || object(&figure, "_defib").is_some() {
             self.show_defib(&mut figure, defib);
         }
         let carried = int(player, "carried_count");
         if carried > 0 || object(&figure, "_pack").is_some() {
-            let fraction = if using == StringName::from("deploy") {
+            let fraction = if using == "deploy" {
                 number(player, "use_fraction")
             } else {
                 0.0

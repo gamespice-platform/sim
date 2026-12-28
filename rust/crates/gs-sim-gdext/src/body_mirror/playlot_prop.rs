@@ -1,7 +1,7 @@
 //! Playlot's bodies (`PlaylotPropNet`): the pose, whether it is frozen, its size and paint, and up to three ropes.
 //! An armed NPC (`PlaylotNpcNet`) says the weapon in its hands as well.
 
-use godot::builtin::{AnyArray, VarArray, VarDictionary};
+use godot::builtin::{VarArray, VarDictionary};
 use godot::classes::RigidBody3D;
 use godot::prelude::*;
 

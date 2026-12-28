@@ -148,7 +148,7 @@ pub struct GSSimFxDesk {
     idle: DecalIdle,
     index: HashMap<StringName, Gd<Resource>>,
     indexed: Option<(InstanceId, usize)>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 fn now() -> i64 {
@@ -193,11 +193,10 @@ fn rewind(node: &Gd<Node>) {
         if p.is_autoplay_enabled() {
             p.play();
         }
-    } else if let Ok(mut p) = n().try_cast::<AudioStreamPlayer2D>() {
-        if p.is_autoplay_enabled() {
+    } else if let Ok(mut p) = n().try_cast::<AudioStreamPlayer2D>()
+        && p.is_autoplay_enabled() {
             p.play();
         }
-    }
     for i in 0..node.get_child_count() {
         if let Some(child) = node.get_child(i) {
             rewind(&child);

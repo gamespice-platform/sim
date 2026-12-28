@@ -146,7 +146,7 @@ impl GSSimFcBotTick {
         let by_id = world.get("_by_id");
         of.set("_g_world", &world.instance_id().to_i64().to_variant());
         for list in ["_g_players", "_g_list"] {
-            of.get(list).call("assign", &[players.clone()]);
+            of.get(list).call("assign", std::slice::from_ref(players));
         }
         let (contacts, by_player) = (of.get("_g_contacts"), of.get("_g_by_player"));
         contacts.call("clear", &[]);
@@ -157,7 +157,7 @@ impl GSSimFcBotTick {
             let Some(id) = as_object(&player).map(|p| p.get("player_id")) else {
                 continue;
             };
-            let mut contact = by_id.call("get", &[id.clone()]);
+            let mut contact = by_id.call("get", std::slice::from_ref(&id));
             if contact.is_nil() {
                 contact = self.script("contact").call("new", &[]);
                 if let Some(mut made) = as_object(&contact) {

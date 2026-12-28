@@ -2,7 +2,6 @@
 //! pose from them. The script keeps the state and the events that start a movement.
 
 use godot::builtin::{VarDictionary, vdict};
-use godot::classes::RefCounted;
 use godot::prelude::*;
 use gs_sim_hold::pack_pose::{MedievalIn, smoothstep};
 use gs_sim_math::Vec3;

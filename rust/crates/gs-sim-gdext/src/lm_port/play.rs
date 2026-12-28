@@ -153,7 +153,7 @@ fn flat(x: f32, z: f32) -> f64 {
 
 fn lists(list: &AnyArray, what: &str) -> bool {
     list.iter_shared()
-        .any(|v| v.stringify().to_string() == what)
+        .any(|v| v.stringify() == what)
 }
 
 /// The room of [param level] that holds [param local]; empty in none.
@@ -334,7 +334,7 @@ pub struct GSSimLookAtMePlay {
     #[var]
     asked_at: PackedInt32Array,
     k: Keys,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

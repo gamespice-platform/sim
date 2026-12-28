@@ -36,7 +36,7 @@ const CHEST: f32 = 0.9;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimAirdriftCrew {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

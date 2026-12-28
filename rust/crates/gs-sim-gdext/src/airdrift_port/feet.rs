@@ -22,7 +22,7 @@ fn number(of: &Obj, name: &str) -> f64 {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimAirdriftFeet {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

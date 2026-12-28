@@ -14,7 +14,7 @@ pub struct GSSimZzHeadScale {
     #[var]
     #[init(val = 0.82)]
     factor: f64,
-    base: Base<SkeletonModifier3D>,
+    _base: Base<SkeletonModifier3D>,
 }
 
 #[godot_api]

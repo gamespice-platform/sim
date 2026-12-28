@@ -47,7 +47,7 @@ pub struct GSSimUdpDemux {
     relayed_out: i64,
     handled: i64,
     dropped: i64,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 fn now() -> u64 {

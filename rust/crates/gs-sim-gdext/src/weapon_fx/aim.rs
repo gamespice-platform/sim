@@ -7,7 +7,7 @@
 use godot::builtin::math::ApproxEq;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{
-    BaseMaterial3D, Camera3D, GeometryInstance3D, MeshInstance3D, Node, Node3D, RefCounted,
+    BaseMaterial3D, Camera3D, GeometryInstance3D, MeshInstance3D, Node, Node3D,
 };
 use godot::prelude::*;
 use gs_sim_hold::view_hands::{stow_weight, stowed};
@@ -489,7 +489,7 @@ impl GSSimViewAim {
             let cycling = scoped
                 && read::<f64>(&view, &k.cycle_t) >= 0.0
                 && art.as_ref().is_some_and(|a| {
-                    read::<StringName>(a, &k.cycle_style) == StringName::from("bolt")
+                    read::<StringName>(a, &k.cycle_style) == "bolt"
                 });
             let up = read::<bool>(&view, &k.aim_held) && can_aim && !reloading && !cycling;
             if !can_aim {

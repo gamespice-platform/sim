@@ -36,7 +36,7 @@ pub struct GSSimFxMuzzle {
     /// Shots skipped for distance.
     #[var(no_set)]
     culled: i64,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 /// Metres from the viewport camera; 0 when there is none, so nothing is culled.

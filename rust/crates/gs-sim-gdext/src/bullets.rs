@@ -252,7 +252,7 @@ impl GSSimBullets {
     /// they stand now, the shooter's own and disabled ones too, plus the spheres given.
     fn aim(
         &mut self,
-        world: Option<Gd<World3D>>,
+        _world: Option<Gd<World3D>>,
         mask: u32,
         exclude: Array<Rid>,
         combat: Gd<Object>,
@@ -315,11 +315,10 @@ impl GSSimBullets {
             .try_to::<Callable>()
             .is_ok_and(|c| c.is_valid());
         if observed {
-            if trace.has_method(&k.watched_bounds) {
-                if let Ok(found) = trace.call(&k.watched_bounds, &[]).try_to::<VarArray>() {
+            if trace.has_method(&k.watched_bounds)
+                && let Ok(found) = trace.call(&k.watched_bounds, &[]).try_to::<VarArray>() {
                     watched = found;
                 }
-            }
             if watched.len() != 2 {
                 return false;
             }

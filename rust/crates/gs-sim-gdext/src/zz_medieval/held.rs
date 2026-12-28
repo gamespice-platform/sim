@@ -2,7 +2,7 @@
 //! nocked missile and the arms.
 
 use godot::builtin::{AnyArray, EulerOrder, VarDictionary};
-use godot::classes::{Mesh, Node3D, RefCounted, Skeleton3D};
+use godot::classes::{Mesh, Node3D, Skeleton3D};
 use godot::prelude::*;
 
 use super::anim::{self, Pose};

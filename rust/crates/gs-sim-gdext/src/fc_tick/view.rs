@@ -122,7 +122,7 @@ impl GSSimFcClientFrame {
             faded.clear();
             return;
         }
-        let mut tree = client.get_tree();
+        let tree = client.get_tree();
         // Asked every frame of a replay; with no shell widget in the tree no group array is built.
         if !tree.has_group("gs_hud_cover") {
             return;

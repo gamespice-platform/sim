@@ -174,22 +174,20 @@ fn sync_weight(
             real(&with.call("cost_multiplier", &[area, flags]))
         }
     };
-    if let Some(mark) = at(bad, &i.to_variant()) {
-        if let Some(factor) = list(mark).get(1) {
+    if let Some(mark) = at(bad, &i.to_variant())
+        && let Some(factor) = list(mark).get(1) {
             now *= real(factor);
         }
-    }
     if godot::global::is_equal_approx(astar.get_point_weight_scale(i) as f64, now) {
         return;
     }
     astar.set_point_weight_scale(i, now as f32);
     // What `GSNpcNavNativeSearch` keeps on the graph: its gs-sim copy, or false.
-    if astar.has_meta("gs_search") {
-        if let Some(mut sim) = as_obj(astar.get_meta("gs_search")) {
+    if astar.has_meta("gs_search")
+        && let Some(mut sim) = as_obj(astar.get_meta("gs_search")) {
             let weight = astar.get_point_weight_scale(i);
             sim.call("set_weight", &[i.to_variant(), weight.to_variant()]);
         }
-    }
 }
 
 fn tell_one(
@@ -297,7 +295,7 @@ impl GSSimZzTicks {
             bridge.set("_in_server_tick", &true.to_variant());
             net.call("server_tick", &[tick.to_variant()]);
             bridge.set("_in_server_tick", &false.to_variant());
-            let mut gone = bridge.get("_unregistered_in_tick");
+            let gone = bridge.get("_unregistered_in_tick");
             let ids = list(gone.clone());
             if !ids.is_empty() {
                 if let (Some(mut registry), Some(mut history)) =
@@ -491,7 +489,7 @@ impl GSSimZzTicks {
     fn bridge_frame(mut bridge: Obj, delta: f64, ctx: AnyDictionary) {
         crate::calls::hit("GSSimZzTicks.bridge_frame");
         let v = |k: &str| ctx.get(k).unwrap_or_default();
-        let Some(mut net) = obj(&bridge, "net") else {
+        let Some(net) = obj(&bridge, "net") else {
             return;
         };
         if flag(&net, "is_server") {
@@ -633,12 +631,11 @@ impl GSSimZzTicks {
             "push_survivors",
             &[game.get("players"), body_box.to_variant()],
         );
-        if flag(&config, "crate_zombie_push") {
-            if let Some(mut spawner) = obj(&game, "horde").and_then(|h| obj(&h, "spawner")) {
+        if flag(&config, "crate_zombie_push")
+            && let Some(mut spawner) = obj(&game, "horde").and_then(|h| obj(&h, "spawner")) {
                 let npcs = spawner.call("all_npcs", &[]);
                 walkers.call("push_zombies", &[npcs, body_box.to_variant()]);
             }
-        }
         body_box.call("advance", &[delta.to_variant()]);
 
         let (entries, sent, pending) = (
@@ -738,7 +735,7 @@ impl GSSimZzTicks {
             }
         }
 
-        let mut restock = spawners.get("_restock");
+        let restock = spawners.get("_restock");
         let rows = list(restock.clone());
         if rows.is_empty() {
             return;
@@ -838,7 +835,7 @@ impl GSSimZzTicks {
     /// those on the way, until it is through; the goal when none. `ready` is `ZzNavNotes.State.READY`.
     #[func]
     fn choke_waypoint(
-        mut notes: Obj,
+        notes: Obj,
         id: Variant,
         from: Vector3,
         goal: Vector3,

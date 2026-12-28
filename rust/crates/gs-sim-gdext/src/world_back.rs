@@ -112,11 +112,10 @@ impl GSSimWorld {
                 };
                 told_box.set(1, false);
                 let mut pieces = pieces_of(n, &arsenal, &row.held, &defs);
-                if pieces.is_none() && rebuilds {
-                    if crate::gs_weapon::rebuild(&table, &row.held.concat(), &mut arsenal) {
+                if pieces.is_none() && rebuilds
+                    && crate::gs_weapon::rebuild(&table, &row.held.concat(), &mut arsenal) {
                         pieces = pieces_of(n, &arsenal, &row.held, &defs);
                     }
-                }
                 let Some(pieces) = pieces else {
                     left.push(id);
                     continue;

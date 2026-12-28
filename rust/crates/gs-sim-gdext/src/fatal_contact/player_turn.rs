@@ -303,13 +303,11 @@ impl GSSimOwnTick {
         let behind: i64 = field(p, &k._late_behind_now).unwrap_or(0);
         if behind > 0 {
             let used = out.try_to::<Obj>().ok().and_then(|o| field(&o, &k.used));
-            if used == Some(true) {
-                if let Some(mut arsenal) = field::<Obj>(p, &k.arsenal) {
-                    if arsenal.has_method(&k.rebase_next_use) {
+            if used == Some(true)
+                && let Some(mut arsenal) = field::<Obj>(p, &k.arsenal)
+                    && arsenal.has_method(&k.rebase_next_use) {
                         arsenal.call(&k.rebase_next_use, &[(-behind).to_variant()]);
                     }
-                }
-            }
             put(p, &k._late_behind_now, 0_i64);
         }
         self.weapon_time(&k.pwx_full, since, true);
@@ -327,11 +325,10 @@ impl GSSimOwnTick {
         {
             self.charge(split, since);
         }
-        if phases && self.fine() {
-            if let Some(mut probe) = self.probe.clone() {
+        if phases && self.fine()
+            && let Some(mut probe) = self.probe.clone() {
                 probe.call(&k.charge_weapon_phases, &[]);
             }
-        }
     }
 }
 

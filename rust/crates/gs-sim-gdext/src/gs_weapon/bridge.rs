@@ -110,11 +110,10 @@ fn write_posture(ctx: &mut Gd<Object>, m: &Motion, k: &Keys) {
 }
 
 fn body_transform(player: &mut Gd<Object>, k: &Keys) -> Transform3D {
-    if player.has_method(&k.body) {
-        if let Ok(body) = player.call(&k.body, &[]).try_to::<Gd<Node3D>>() {
+    if player.has_method(&k.body)
+        && let Ok(body) = player.call(&k.body, &[]).try_to::<Gd<Node3D>>() {
             return body.get_global_transform();
         }
-    }
     player
         .clone()
         .try_cast::<Node3D>()

@@ -95,7 +95,7 @@ fn soldier_row(mut entity: Gd<Object>, now: f64, tick: i64, k: &Keys) -> Option<
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylotEntities {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

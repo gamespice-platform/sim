@@ -593,7 +593,7 @@ fn colour(mood: &VarDictionary, key: &str, default: Color) -> Color {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWitchDraw {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

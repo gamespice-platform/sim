@@ -81,7 +81,7 @@ fn id_of(of: &Option<Gd<Object>>) -> Option<InstanceId> {
 }
 
 impl GSSimZzPresent {
-    fn script_is(&self, of: &Gd<Object>, file: &str) -> bool {
+    fn script_is(&self, of: &Gd<Object>, _file: &str) -> bool {
         let Some(script) = of.get_script() else {
             return false;
         };
@@ -375,11 +375,10 @@ impl GSSimZzPresent {
             return ask(player);
         }
         let key = player.instance_id();
-        if let Some(m) = self.mirrored.borrow().get(&key) {
-            if m.slot == slot && m.dealt == dealt {
+        if let Some(m) = self.mirrored.borrow().get(&key)
+            && m.slot == slot && m.dealt == dealt {
                 return m.id.clone();
             }
-        }
         let id = ask(player);
         let seen = Mirrored {
             dealt: dealt.duplicate_shallow(),

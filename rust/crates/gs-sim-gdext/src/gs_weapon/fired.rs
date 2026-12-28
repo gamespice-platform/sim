@@ -366,7 +366,7 @@ impl GSSimWeaponFired {
         // `AnyDictionary` has no `set`; the engine's own, on the Variant, writes to the same dictionary.
         let (into_at, rows_at) = (into.to_variant(), rows.to_variant());
         KEYS.with(|k| {
-            for (number, f) in fired.as_slice().chunks_exact(FIRED).enumerate() {
+            for (number, f) in fired.as_slice().as_chunks::<FIRED>().0.iter().enumerate() {
                 let (id, kind) = (f[0] as i64, f[1] as i64);
                 if !(SHOT..=THROW).contains(&kind) {
                     continue;

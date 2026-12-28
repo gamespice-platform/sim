@@ -64,7 +64,7 @@ impl GSSimHeldLight {
             [half(cone.y.min(cone.x)), reach.y, 0.0, 0.0],
         ];
         let mut bytes = [0u8; 64];
-        for (to, value) in bytes.chunks_exact_mut(4).zip(texels.as_flattened()) {
+        for (to, value) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(texels.as_flattened()) {
             to.copy_from_slice(&value.to_le_bytes());
         }
         image.set_data(

@@ -74,7 +74,7 @@ pub struct GSSimCoinGrab {
     coin_radius: Cell<f32>,
     /// The last tick the server ran the game for.
     last_tick: Cell<Option<i64>>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 impl GSSimCoinGrab {
@@ -126,7 +126,7 @@ impl GSSimCoinGrab {
         };
         // Asked only of a player touching a coin; a game's override and its gate both answer here.
         let id = who.get(&self.names.id);
-        if !game.call("can_be_harmed", &[id.clone()]).booleanize() {
+        if !game.call("can_be_harmed", std::slice::from_ref(&id)).booleanize() {
             return -1;
         }
         let value = game

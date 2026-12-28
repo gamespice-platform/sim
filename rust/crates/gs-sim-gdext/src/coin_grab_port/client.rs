@@ -88,7 +88,7 @@ fn centred(canvas: &mut Gd<CanvasItem>, font: &Gd<Font>, at: Vector2, text: &GSt
 #[class(base = RefCounted, init)]
 pub struct GSSimCoinClient {
     wire: RefCell<Option<Wire>>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -240,7 +240,7 @@ impl GSSimCoinClient {
             history.call("push", &[sent.to_variant()]);
 
             // `recent` returns a fresh typed array: this one goes last whatever the history did with it.
-            let mut copies = history.call(
+            let copies = history.call(
                 "recent",
                 &[(input_copies - 1).to_variant(), (tick - 1).to_variant()],
             );

@@ -189,7 +189,7 @@ impl GSSimPrey {
                 continue;
             };
             let list = places.iter().copied().map(v3);
-            if f64::from(nearest_sq(list, v3(at))) > limit_sq {
+            if nearest_sq(list, v3(at)) > limit_sq {
                 return slot as i64;
             }
         }

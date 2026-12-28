@@ -197,7 +197,7 @@ pub(crate) fn measure(
         return None;
     }
     let owner: StringName = field(npc, &"owner_id".into()).unwrap_or_default();
-    if anchored || owner == StringName::from("map") {
+    if anchored || owner == "map" {
         return None;
     }
     let brain: Option<Gd<Object>> = field(npc, &"brain".into());

@@ -49,7 +49,7 @@ const SLOWEST: f64 = 0.05;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylotPlayers {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

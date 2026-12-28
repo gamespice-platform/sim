@@ -486,7 +486,7 @@ impl GSSimFcView {
                 .ok()
                 .and_then(|c| c.get_viewport())
                 .and_then(|v| v.get_world_3d())
-                .and_then(|mut w| w.get_direct_space_state());
+                .and_then(|w| w.get_direct_space_state());
             let mask = client.get(&k._roof_mask);
             let args = [
                 delta.to_variant(),

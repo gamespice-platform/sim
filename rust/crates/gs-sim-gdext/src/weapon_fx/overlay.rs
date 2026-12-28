@@ -3,7 +3,7 @@
 
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::{
-    Camera3D, CanvasLayer, Engine, Environment, RefCounted, SubViewport, Time, Viewport,
+    Camera3D, CanvasLayer, Engine, Environment, SubViewport, Time, Viewport,
 };
 use godot::prelude::*;
 

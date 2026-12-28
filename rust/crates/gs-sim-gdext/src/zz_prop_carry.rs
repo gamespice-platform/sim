@@ -121,12 +121,12 @@ fn carrier(k: &Keys, game: &Gd<Object>, id: &Variant) -> Option<Gd<Object>> {
     if game.has_method(&k._carrier_of) {
         return game
             .clone()
-            .call(&k._carrier_of, &[id.clone()])
+            .call(&k._carrier_of, std::slice::from_ref(id))
             .try_to()
             .ok();
     }
     let found = if says_again(game, &["player_by_id"]) {
-        game.clone().call(&k.player_by_id, &[id.clone()])
+        game.clone().call(&k.player_by_id, std::slice::from_ref(id))
     } else {
         game.get(&k.players)
             .try_to::<AnyDictionary>()

@@ -134,7 +134,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     let rules = rules_of(arsenal, k).to_variant();
     let had = dictionary(host, &k.rules_map).and_then(|m| m.get(&vid));
     if had.as_ref() != Some(&rules) {
-        let mut map = host.get(&k.rules_map);
+        let map = host.get(&k.rules_map);
         if had.is_some() {
             world.call(&k.remove_player, std::slice::from_ref(&vid));
             map.call("erase", std::slice::from_ref(&vid));
@@ -216,7 +216,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     }
     world.call(&k.set_disabled, &[vid.clone(), arsenal.get(&k.disabled)]);
     // From here on one script write to the arsenal reports it stale.
-    let mut revision = arsenal.get(&k.revision_box);
+    let revision = arsenal.get(&k.revision_box);
     write(arsenal, &k.lane_dirty, false);
     arsenal.call(&k.table_is, &[host.to_variant(), vid]);
     revision.call("set", &[1.to_variant(), true.to_variant()]);
@@ -226,7 +226,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimWeaponSeat {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

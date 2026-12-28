@@ -38,7 +38,7 @@ pub struct GSSimReplayLog {
     record_bytes: i64,
     /// Sealed chunks not yet taken: `[first, last, count, flags, compression, raw_size, stored]`.
     sealed: Vec<VarArray>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -267,7 +267,7 @@ impl GSSimReplayLog {
     }
 
     fn take(&mut self, record: Record, limits: Vector3i, compression: i64) -> i64 {
-        if record.channel.is_empty() || record.channel == StringName::from(KEYFRAME_CHANNEL) {
+        if record.channel.is_empty() || record.channel == KEYFRAME_CHANNEL {
             return BAD_CHANNEL;
         }
         if record.tick < self.last_tick {

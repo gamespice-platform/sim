@@ -3,7 +3,7 @@
 //! `cord` is the art row's `string` entry; `pull` runs from 0 (rest or fired) to 1 (fully drawn or cocked).
 
 use godot::builtin::{AnyArray, AnyDictionary, VarDictionary};
-use godot::classes::{RefCounted, Skeleton3D};
+use godot::classes::Skeleton3D;
 use godot::prelude::*;
 
 use super::{number, vector};

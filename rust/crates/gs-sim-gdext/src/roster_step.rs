@@ -114,7 +114,7 @@ fn view_of(k: &Keys, behaviours: &AnyDictionary, id: &Variant) -> [i64; 4] {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimRosterStep {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

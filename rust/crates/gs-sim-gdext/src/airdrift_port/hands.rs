@@ -110,7 +110,7 @@ pub struct GSSimAirdriftHands {
     /// How many kits had their hands emptied since deathmatch went off, or -1 while it is on.
     #[init(val = Cell::new(-1))]
     emptied: Cell<i64>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 // Every method takes `&self`: an override called from `run` may call `one` or `note_held` on this same object.

@@ -9,7 +9,7 @@ use crate::body_mirror::{Keys, place_vehicle, steering_byte, vehicle_state};
 #[class(base = RefCounted, init)]
 pub struct GSSimVehicleNet {
     keys: Keys,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

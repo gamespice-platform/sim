@@ -233,9 +233,7 @@ pub(super) struct Press {
 
 impl Press {
     fn buttons(self) -> i64 {
-        i64::from(self.jump) * JUMP
-            | i64::from(self.crouch) * CROUCH
-            | i64::from(self.sprint) * SPRINT
+        (i64::from(self.jump) * JUMP) | (i64::from(self.crouch) * CROUCH) | (i64::from(self.sprint) * SPRINT)
     }
 }
 
@@ -591,7 +589,7 @@ impl GSSimMurderMinds {
                 .map(|who| Person {
                     at: who.at,
                     active: who.there(),
-                    flags: i32::from(who.murderer) * IS_MURDERER | i32::from(who.gun) * IS_GUN,
+                    flags: (i32::from(who.murderer) * IS_MURDERER) | (i32::from(who.gun) * IS_GUN),
                 })
                 .collect(),
             blind: people

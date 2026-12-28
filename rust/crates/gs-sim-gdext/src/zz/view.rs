@@ -245,17 +245,15 @@ impl GSSimZombieView {
         };
         let m = &mut self.m;
         m.choose(a, delta, &rig.clips, &rig.legs);
-        if m.drags && m.speed >= 0.25 {
-            if let Some(at) = m.last_at {
-                if self
+        if m.drags && m.speed >= 0.25
+            && let Some(at) = m.last_at
+                && self
                     .trail_from
                     .is_none_or(|from| from.distance_to(at) > TRAIL_STEP)
                 {
                     self.trail_from = Some(at);
                     asks.trail = Some(at);
                 }
-            }
-        }
         Self::play(m, rig, m.want);
 
         if code >= 0 {
@@ -403,7 +401,7 @@ impl GSSimZombieView {
         let mut swaps = Vec::new();
         for (from, to) in overrides.iter_shared() {
             let (from, to) = (name_of(&from), name_of(&to));
-            lunges |= from == StringName::from("attack") && to == StringName::from("crawl");
+            lunges |= from == "attack" && to == "crawl";
             swaps.push((rig.clips.add(&player, &from), rig.clips.add(&player, &to)));
         }
         let walks_crawling = swaps.contains(&(clips::WALK, clips::CRAWL));

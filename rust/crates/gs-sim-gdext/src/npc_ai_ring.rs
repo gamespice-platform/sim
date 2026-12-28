@@ -26,7 +26,7 @@ impl GSSimNpcAiRing {
         shape: PackedFloat64Array,
     ) -> Vector3 {
         crate::calls::hit("GSSimNpcAiRing.place");
-        let none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        let _none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         let &[tactics, radius, step, lead] = shape.as_slice() else {
             return Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         };

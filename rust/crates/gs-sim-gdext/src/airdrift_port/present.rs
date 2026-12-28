@@ -56,7 +56,7 @@ const HAT_DROP: f32 = 0.3;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimAirdriftPresent {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

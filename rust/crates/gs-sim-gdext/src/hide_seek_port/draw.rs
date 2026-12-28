@@ -36,7 +36,7 @@ static GAMES: Stock = Stock::new("hs_game.gd", &["team_of", "side_colour"]);
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimHideDraw {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

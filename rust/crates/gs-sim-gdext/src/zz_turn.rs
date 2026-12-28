@@ -46,7 +46,7 @@ fn holstered(player: &mut Gd<Object>) -> bool {
     let moving = read::<i64>(player, "_crawl_ticks") > 0
         || (Time::singleton().get_ticks_msec() as i64) < read::<i64>(player, "_seen_moving_until");
     // Whether this survivor's kind may crawl is the rules' own answer, asked only of a moving downed body.
-    moving && read::<bool>(&rules, "holster_crawl") && crate::zz_own::can_crawl_now(&player)
+    moving && read::<bool>(&rules, "holster_crawl") && crate::zz_own::can_crawl_now(player)
 }
 
 /// `ZzPlayer.is_held`: hands pinned, busy or full.

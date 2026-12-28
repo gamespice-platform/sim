@@ -333,7 +333,7 @@ impl Drive {
                                 .booleanize()
                         }))
             }
-            "weapon" | "throwable" => self.wants_weapon(&*bot, &item.what),
+            "weapon" | "throwable" => self.wants_weapon(bot, &item.what),
             _ => false,
         }
     }

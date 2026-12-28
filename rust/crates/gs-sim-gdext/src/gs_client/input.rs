@@ -213,11 +213,10 @@ pub(super) fn look_at_me(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: 
     let Some((mut net, mut bridge)) = connected(&host) else {
         return;
     };
-    if let Some(mut link) = held(&host, "link") {
-        if link.has_method("is_playing") && !link.call("is_playing", &[]).booleanize() {
+    if let Some(mut link) = held(&host, "link")
+        && link.has_method("is_playing") && !link.call("is_playing", &[]).booleanize() {
             return;
         }
-    }
     let typing = held(&host, "_command").is_some_and(|c| flag(&c, "visible"))
         || held(&host, "chat").is_some_and(|mut c| c.call("is_typing", &[]).booleanize());
     // Under the cover the keys are not read, so the server and the prediction see an idle body.

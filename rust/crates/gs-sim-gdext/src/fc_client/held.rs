@@ -511,7 +511,7 @@ pub(crate) fn apply_queued(this: &Gd<GSSimFcHeld>) {
         .held
         .step_due(&ids, &inputs, |i| rest[i].4, retell, wrap, &mut due);
     let k = NAMES.with(Rc::clone);
-    for pair in due.chunks_exact(2) {
+    for pair in due.as_chunks::<2>().0 {
         let at = pair[0] as usize;
         let (body, id, kind, alive, _) = &rest[at];
         // A hook of an earlier body may have freed this one.

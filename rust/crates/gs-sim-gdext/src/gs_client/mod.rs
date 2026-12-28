@@ -14,7 +14,7 @@ pub struct GSSimClientFrame {
     command: Option<Gd<Object>>,
     free_cam: Option<Gd<Object>>,
     probe: Option<Gd<Object>>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 fn new_of(script: &Option<Gd<Object>>, args: &[Variant]) -> Option<Gd<Object>> {

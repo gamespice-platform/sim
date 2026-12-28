@@ -214,7 +214,7 @@ fn gather(view: &Gd<Node3D>, art: &Gd<Object>, k: &HandNames) -> Frame {
     let weapon = alive::<Node3D>(view, &k.weapon);
     let animated = alive::<Node3D>(view, &k.animated);
     let works = bolt_lift != 0.0
-        && cycle_style == StringName::from("bolt")
+        && cycle_style == "bolt"
         && f64::from(cycle_at.length_squared()) > 0.000001;
     let mut flags = 0;
     let mut set = |on: bool, bit: i64| {
@@ -223,10 +223,10 @@ fn gather(view: &Gd<Node3D>, art: &Gd<Object>, k: &HandNames) -> Frame {
         }
     };
     set(works, flag::GRIP_WORKS_BOLT);
-    set(cycle_style == StringName::from("slide"), flag::SLIDE);
+    set(cycle_style == "slide", flag::SLIDE);
     set(weapon.is_some(), flag::WEAPON);
     set(
-        read::<StringName>(art, &k.art_pose) == StringName::from("pistol"),
+        read::<StringName>(art, &k.art_pose) == "pistol",
         flag::SIDEARM,
     );
     let under = alive::<Node3D>(view, &k.arms)
@@ -460,7 +460,7 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     let mut support = None;
     if let Some(seq) = sequence.as_mut() {
         frame.flags |= flag::IN_SEQUENCE;
-        if read::<StringName>(seq, &k.style) == StringName::from("bolt") {
+        if read::<StringName>(seq, &k.style) == "bolt" {
             frame.flags |= flag::BOLT_SEQUENCE;
         }
         let (left, right, reach) = sampled(seq, reload, k);

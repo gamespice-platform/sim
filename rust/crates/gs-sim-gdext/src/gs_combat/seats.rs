@@ -15,7 +15,7 @@ use godot::classes::{Node, Node3D};
 use godot::obj::InstanceId;
 use godot::prelude::*;
 
-use super::resolve::{Obj, callable, dictionary, entry, list, named};
+use super::resolve::{Obj, callable, dictionary, entry, named};
 use crate::body_turns::{GSSimBodyTurns, near};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;

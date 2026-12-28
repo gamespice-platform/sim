@@ -6,7 +6,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use godot::classes::{Node3D, RefCounted, Skeleton3D};
+use godot::classes::{Node3D, Skeleton3D};
 use godot::prelude::*;
 
 /// The palm's thickness past the grip's surface, how far it sits toward the wrist, and a finger's half thickness.

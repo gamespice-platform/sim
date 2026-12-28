@@ -66,7 +66,7 @@ static HAMMERS: Stock = Stock::new("bfh_hammer.gd", &["ready_to_swing", "swing"]
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimBusesSeats {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 /// The number of a `u12` player key; 0 for nobody.

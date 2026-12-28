@@ -819,7 +819,7 @@ impl Drive {
         if let Some(fact) = self.kept.facts.get(&name) {
             return fact.clone();
         }
-        let told = self.ask("_weapon_facts", &[id.clone()]);
+        let told = self.ask("_weapon_facts", std::slice::from_ref(id));
         let told: VarDictionary = told.try_to().unwrap_or_default();
         let fact = Fact {
             known: !told.is_empty(),

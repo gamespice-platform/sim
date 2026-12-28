@@ -418,7 +418,7 @@ pub(super) fn framed_tick(
     behaviour: &mut Obj,
     ctx: &Obj,
     rules: Option<Obj>,
-    crosshair: bool,
+    _crosshair: bool,
 ) -> bool {
     let k = cached();
     let plain = match behaviour.get(&k._plain).try_to::<i64>() {

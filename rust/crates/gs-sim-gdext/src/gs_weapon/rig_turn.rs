@@ -102,7 +102,7 @@ struct Ads {
 fn ads(rules: &Gd<Object>, id: &Variant, k: &Keys) -> Option<Ads> {
     let row = rules
         .clone()
-        .call(&k.aim_row_for, &[id.clone()])
+        .call(&k.aim_row_for, std::slice::from_ref(id))
         .try_to::<AnyArray>()
         .ok()?;
     let n = row.get(0)?.try_to::<PackedFloat64Array>().ok()?;

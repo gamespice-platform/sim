@@ -408,7 +408,7 @@ impl GSSimAirdriftNav {
             return out;
         };
 
-        let mut graph = graph;
+        let graph = graph;
         let ids = graph.get_id_path(from as i64, target as i64);
         let drop_kind = setting(&settings, "drop") as i64;
         let gap_kind = setting(&settings, "gap") as i64;

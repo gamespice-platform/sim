@@ -41,7 +41,7 @@ pub struct GSSimLookAtMeHoused {
     #[var]
     outside: VarArray,
     k: Keys,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -72,7 +72,7 @@ impl GSSimLookAtMeHoused {
             };
             let k = &self.k;
             let level = if own & HOUSES != 0 {
-                object(&game.call(&k.level_of, &[value.clone()]))
+                object(&game.call(&k.level_of, std::slice::from_ref(&value)))
             } else {
                 levels
                     .get(read::<i64>(&player, &k.level))

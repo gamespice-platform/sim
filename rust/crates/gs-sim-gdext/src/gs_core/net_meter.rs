@@ -64,7 +64,7 @@ pub struct GSSimMeteredPeer {
     #[init(val = TransferMode::RELIABLE)]
     mode: TransferMode,
     closed: bool,
-    base: Base<MultiplayerPeerExtension>,
+    _base: Base<MultiplayerPeerExtension>,
 }
 
 /// `size` more on `channel`, the list grown to it.

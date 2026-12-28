@@ -177,7 +177,7 @@ impl GSSimFcWorld {
         lost_speed: f64,
     ) {
         crate::calls::hit("GSSimFcWorld.flags");
-        let mut motion = objectives.get("flag_motion");
+        let motion = objectives.get("flag_motion");
         let Some(mut ctf) = object(&objectives, "ctf") else {
             return;
         };

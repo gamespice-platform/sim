@@ -229,7 +229,7 @@ fn played_out(view: &Gd<Node3D>) -> bool {
     view.get_children()
         .iter_shared()
         .filter_map(|child| child.try_cast::<AnimationPlayer>().ok())
-        .find(|player| player.get_assigned_animation().to_string() == "death")
+        .find(|player| player.get_assigned_animation() == "death")
         .is_some_and(|player| !player.is_playing())
 }
 
@@ -260,8 +260,8 @@ impl GSSimZombieViews {
             body,
             view,
             core,
-            common: kind == StringName::from("common"),
-            mutant: kind == StringName::from("mutant"),
+            common: kind == "common",
+            mutant: kind == "mutant",
             kind,
             voice,
             last: -1,

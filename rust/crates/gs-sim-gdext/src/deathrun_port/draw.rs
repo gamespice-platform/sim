@@ -66,7 +66,7 @@ const FIRE_SEQ_WRAP: i64 = 16;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimDeathrunDraw {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

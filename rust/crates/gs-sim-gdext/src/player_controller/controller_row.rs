@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::time::Instant;
 
 use godot::classes::{
-    CapsuleShape3D, CollisionObject3D, GDScript, IRefCounted, Node3D, RefCounted, ResourceLoader,
+    CapsuleShape3D, CollisionObject3D, GDScript, Node3D, RefCounted, ResourceLoader,
 };
 use godot::prelude::*;
 
@@ -637,7 +637,7 @@ impl Clock {
 pub struct GSSimFpsControllerTick {
     #[init(val = RefCell::new([0; PHASES]))]
     laps: RefCell<[i64; PHASES]>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

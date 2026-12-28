@@ -276,7 +276,7 @@ pub(crate) fn pose_body(
             .unwrap_or(1);
         let space = mesh
             .get_world_3d()
-            .and_then(|mut w| w.get_direct_space_state());
+            .and_then(|w| w.get_direct_space_state());
         let velocity = Vector3::new(row.velocity[0], row.velocity[1], row.velocity[2]);
         wall_probe::find(
             space,

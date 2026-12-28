@@ -691,11 +691,10 @@ impl GSSimFigureSteps {
             }
         }
         for entry in &told[lifts..details] {
-            if let Some(f) = at(*entry) {
-                if let Ok(mut node) = f.try_cast::<Node3D>() {
+            if let Some(f) = at(*entry)
+                && let Ok(mut node) = f.try_cast::<Node3D>() {
                     crate::figure_tick::stand(&mut node);
                 }
-            }
         }
 
         let due = &told[3..lifts];

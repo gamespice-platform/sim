@@ -63,9 +63,9 @@ impl GSSimFcOfflineBots {
                 if body.has_meta(&k.bot_scripted) && body.get_meta(&k.bot_scripted).booleanize() {
                     continue;
                 }
-                let mut mind = known.call(&k.get, &[id.clone()]);
+                let mut mind = known.call(&k.get, std::slice::from_ref(&id));
                 if mind.is_nil() {
-                    mind = make.call(&[id.clone()]);
+                    mind = make.call(std::slice::from_ref(&id));
                     known.call(&k.set, &[id, mind.clone()]);
                 }
                 driven.call(&k.append, &[bot]);

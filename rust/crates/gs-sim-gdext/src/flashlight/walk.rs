@@ -13,7 +13,7 @@ struct Lamp {
 #[class(init, base = RefCounted)]
 pub struct GSSimFlashlightWalk {
     lamps: Vec<Lamp>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 fn float(of: &Gd<Object>, name: &str) -> f64 {

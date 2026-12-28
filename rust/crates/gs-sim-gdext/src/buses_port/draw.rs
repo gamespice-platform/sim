@@ -44,7 +44,7 @@ static GAMES: Stock = Stock::new("bfh_game.gd", &["team_of"]);
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimBusesDraw {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

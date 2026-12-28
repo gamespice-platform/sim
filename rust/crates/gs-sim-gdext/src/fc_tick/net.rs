@@ -136,24 +136,22 @@ impl GSSimFcTickNet {
                 self.wire = ids.clone();
             }
             (left, taken) = self.pull_rows(&mut roster, &batch, &nets, tick, timer_scale, ids);
-            if timing {
-                if let Ok(mut spent) = phases.get("native_us").try_to::<PackedInt64Array>() {
+            if timing
+                && let Ok(mut spent) = phases.get("native_us").try_to::<PackedInt64Array>() {
                     let i = us_pull as usize;
                     if let Some(before) = spent.get(i) {
                         spent[i] = before + now_us() - start;
                         phases.set("native_us", &spent.to_variant());
                     }
                 }
-            }
         }
         roster.set("taken", &taken.to_variant());
-        if taken > 0 {
-            if let Some(script) = roster.get_script() {
+        if taken > 0
+            && let Some(script) = roster.get_script() {
                 let mut script = script.upcast::<Object>();
                 let pulls = int(&script.get("pulls"));
                 script.set("pulls", &(pulls + taken).to_variant());
             }
-        }
         let mut alone = 0;
         // One answer per bridge: every player on it asks about the same snapshot.
         let mut bridge = Variant::nil();
@@ -167,7 +165,7 @@ impl GSSimFcTickNet {
             let own = net.get("bridge");
             if own != bridge {
                 due =
-                    as_object(&own).map_or(true, |mut b| b.call("snapshot_due", &[]).booleanize());
+                    as_object(&own).is_none_or(|mut b| b.call("snapshot_due", &[]).booleanize());
                 bridge = own;
             }
             if net
@@ -219,7 +217,7 @@ impl GSSimFcTickNet {
             self.hold = hold;
         }
         let bridge = first.get("bridge");
-        let due = as_object(&bridge).map_or(true, |mut b| b.call("snapshot_due", &[]).booleanize());
+        let due = as_object(&bridge).is_none_or(|mut b| b.call("snapshot_due", &[]).booleanize());
         let gates = i64::from(hold) * HOLD
             + i64::from(first.get("skip_idle_pull").booleanize()) * SKIP_IDLE
             + DUE * i64::from(due);

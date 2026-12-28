@@ -7,7 +7,6 @@ use godot::prelude::*;
 
 use super::bot_build::Rows;
 use super::bot_commands::count;
-use super::bot_probe::usec;
 use super::bots::{GSSimFcBotTick, at, size};
 use super::{as_object, bot_world, float, int, path, vec3};
 use crate::names::{held, names, read, write};
@@ -438,7 +437,7 @@ impl GSSimFcBotTick {
 
     /// The control point at the front, or the hill of a hill mode.
     fn hill_of(&self, k: &Names, objectives: &Gd<Object>) -> Option<Gd<Object>> {
-        if objectives.get(&k.layout).stringify().to_string() == "cp" {
+        if objectives.get(&k.layout).stringify() == "cp" {
             return as_object(
                 &self
                     .script("points")

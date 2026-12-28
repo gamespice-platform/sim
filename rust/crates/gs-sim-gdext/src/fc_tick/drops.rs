@@ -16,7 +16,7 @@ const AMMO: i64 = 2;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFcDrops {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -232,7 +232,7 @@ fn take(drops: &mut Gd<Object>, entry: &AnyDictionary, id: i64, pickup: Gd<Objec
 
 fn forget(drops: &mut Gd<Object>, id: i64, taker: i64) {
     let key = id.to_variant();
-    let mut live = drops.get("_live");
+    let live = drops.get("_live");
     let entry = live.call("get", std::slice::from_ref(&key));
     let Ok(entry) = entry.try_to::<AnyDictionary>() else {
         return;

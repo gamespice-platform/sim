@@ -324,11 +324,10 @@ impl GSSimZzFrame {
 /// A scope drawn as a lens zooms in its own camera, so the main one stays at the hip's. Duck-typed: an older view
 /// model has neither `resolve_scope_mode` nor `view_fov_scale`.
 fn view_zoom_of(hands: &mut Obj, prefs: Option<Obj>) -> f64 {
-    if hands.has_method("resolve_scope_mode") {
-        if let Some(mut prefs) = prefs {
+    if hands.has_method("resolve_scope_mode")
+        && let Some(mut prefs) = prefs {
             prefs.call("apply", &[hands.to_variant()]);
         }
-    }
     if hands.has_method("view_fov_scale") {
         real(hands.call("view_fov_scale", &[]))
     } else {
@@ -372,7 +371,7 @@ impl GSSimZzFrame {
         let (Some(mut game), Some(mut native)) = (game, self.s.presenter.clone()) else {
             return;
         };
-        let colour = game.call("side_colour", &[self.s.survivors_side.clone()]);
+        let colour = game.call("side_colour", std::slice::from_ref(&self.s.survivors_side));
         let camera = player
             .as_ref()
             .and_then(|p| p.clone().try_cast::<Node>().ok())
@@ -419,7 +418,7 @@ impl GSSimZzFrame {
         };
         let id = player.get("player_id");
         let mode = spectate
-            .call("mode_of", &[id.clone()])
+            .call("mode_of", std::slice::from_ref(&id))
             .try_to::<i64>()
             .unwrap_or(-1);
         if mode != self.s.first_person_mode && mode != self.s.freeze_cam_mode {
@@ -511,8 +510,8 @@ impl GSSimZzFrame {
         }
         let level = int(player, "water_level");
         let swimming = level >= self.s.waist;
-        if swimming != (int(c, "_last_water_level") >= self.s.waist) {
-            if let (Some(mut audio), Ok(body)) =
+        if swimming != (int(c, "_last_water_level") >= self.s.waist)
+            && let (Some(mut audio), Ok(body)) =
                 (obj(c, "audio"), player.clone().try_cast::<Node3D>())
             {
                 audio.call(
@@ -524,7 +523,6 @@ impl GSSimZzFrame {
                     ],
                 );
             }
-        }
         c.set("_last_water_level", &level.to_variant());
     }
 
@@ -609,22 +607,21 @@ impl GSSimZzFrame {
         let Some(mut spectate) = obj(&game, "spectate") else {
             return true;
         };
-        if let Some(mut manager) = obj(&spectate, "manager") {
-            if manager.get("camera_world").is_nil() {
+        if let Some(mut manager) = obj(&spectate, "manager")
+            && manager.get("camera_world").is_nil() {
                 let world = camera.get_world_3d();
                 manager.set("camera_world", &world.to_variant());
                 let mask = game.call("world_mask", &[]);
                 manager.set("camera_mask", &mask);
             }
-        }
         let id = player.get("player_id");
         let at: Transform3D = spectate
-            .call("camera_for", &[id.clone()])
+            .call("camera_for", std::slice::from_ref(&id))
             .try_to()
             .unwrap_or_default();
         if at != Transform3D::IDENTITY {
             camera.set_global_transform(at);
-            let target = spectate.call("watching", &[id.clone()]).stringify();
+            let target = spectate.call("watching", std::slice::from_ref(&id)).stringify();
             let mut focus = at.origin - at.basis.col_c() * 3.0;
             if !target.is_empty() {
                 let who = game
@@ -850,7 +847,7 @@ impl GSSimZzFrame {
         let Some(mut hands) = node3d(c, "defib_hands") else {
             return;
         };
-        let out = player.get("using").stringify().to_string() == "defib"
+        let out = player.get("using").stringify() == "defib"
             && asks(&mut player.clone(), "is_alive")
             && !flag(c, "third_person")
             && !spectating;
@@ -864,7 +861,7 @@ impl GSSimZzFrame {
         );
         let mut audio = obj(c, "audio");
         if let Some(audio) = audio.as_mut().filter(|_| out && !flag(c, "_defib_sound")) {
-            audio.call("play", &[self.s.defib_charge.clone()]);
+            audio.call("play", std::slice::from_ref(&self.s.defib_charge));
         }
         c.set("_defib_sound", &out.to_variant());
         let (Some(mut onlookers), Some(game)) = (obj(c, "_onlookers"), obj(c, "game")) else {
@@ -913,7 +910,7 @@ impl GSSimZzFrame {
             && !flag(c, "third_person")
             && !asks(&mut p, "is_down")
             && !spectating;
-        let use_part = if out && player.get("using").stringify().to_string() == "deploy" {
+        let use_part = if out && player.get("using").stringify() == "deploy" {
             num(player, "use_fraction")
         } else {
             0.0
@@ -1049,7 +1046,7 @@ impl GSSimZzFrame {
                 let space = camera
                     .clone()
                     .get_world_3d()
-                    .and_then(|mut w| w.get_direct_space_state());
+                    .and_then(|w| w.get_direct_space_state());
                 let mask = physics.call("layer_mask", &[StringName::from("world").to_variant()]);
                 audio.call(
                     "follow_roof",

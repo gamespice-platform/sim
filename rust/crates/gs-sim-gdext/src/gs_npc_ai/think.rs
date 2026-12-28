@@ -443,7 +443,7 @@ fn sense_with(k: &Keys, b: &Gd<Object>) {
     if hurt > 0.0 {
         write(&mut me, &k.pending_damage, 0.0);
     }
-    raise(k, &mut c, hurt_bits as i64);
+    raise(k, &mut c, hurt_bits);
 
     let before: StringName = read(b, &k.last_target);
     if has_target {

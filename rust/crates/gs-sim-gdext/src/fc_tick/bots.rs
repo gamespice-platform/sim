@@ -603,7 +603,7 @@ impl GSSimFcBotTick {
         if brain.get("phase_timers").booleanize() {
             // The brain's own array type, filled only while the phase timers are on.
             let think = self.script("think_all");
-            let mut brains = think.get("_brains").call("duplicate", &[]);
+            let brains = think.get("_brains").call("duplicate", &[]);
             brains.call("clear", &[]);
             for n in 0..size(pending) {
                 if let Some(mind) = as_object(&at(minds, int(&at(pending, n)))) {

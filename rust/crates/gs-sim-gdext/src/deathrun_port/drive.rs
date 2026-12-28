@@ -246,7 +246,7 @@ impl GSSimDeathrunDrive {
         let route = route.as_ref().map(|r| r.bind());
         let traps = zones
             .as_slice()
-            .chunks_exact(2)
+            .as_chunks::<2>().0.iter()
             .zip(seconds.as_slice().chunks_exact(2))
             .zip(progress.as_slice().iter().zip(touches.as_slice()))
             .map(|((zone, seconds), (&progress, &touches))| {

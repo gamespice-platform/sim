@@ -273,7 +273,7 @@ impl GSSimSnapshotCodec {
         }
         varray![
             &PackedByteArray::from(out.bytes.as_slice()),
-            (out.bit_length() as i64),
+            out.bit_length() as i64,
             &recorded,
             &rated,
         ]

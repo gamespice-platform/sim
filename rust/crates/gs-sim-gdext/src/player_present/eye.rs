@@ -9,7 +9,7 @@ use super::crowd;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimEyeRig {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

@@ -143,7 +143,7 @@ impl Hands<'_> {
 
     fn player(&self, id: &Variant) -> Option<Gd<Object>> {
         let found = if says_again(self.game, &["player_for"]) {
-            self.game.clone().call(&self.k.player_for, &[id.clone()])
+            self.game.clone().call(&self.k.player_for, std::slice::from_ref(id))
         } else {
             self.game
                 .get(&self.k._players)

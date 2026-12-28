@@ -172,7 +172,7 @@ pub(super) fn send_defs(host: &mut Gd<Object>, arsenal: &Gd<Object>) -> bool {
     if !take_rows(host, &fresh) {
         return false;
     }
-    let mut kept = host.get("_sent");
+    let kept = host.get("_sent");
     let mut stamps = host
         .get("_stamps")
         .try_to::<PackedInt64Array>()
@@ -213,7 +213,7 @@ pub(super) fn resend_tuned(host: &mut Gd<Object>) {
         .get("_stamps")
         .try_to::<PackedInt64Array>()
         .unwrap_or_default();
-    let mut kept = host.get("_sent");
+    let kept = host.get("_sent");
     let sent = len(host, "_sent").min(stamps.len()).min(all.len());
     let mut moved = false;
     for i in 0..sent {
@@ -275,7 +275,7 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
     let mut slots = VarDictionary::new();
     let mut shelf = VarDictionary::new();
     let mut maker: Option<Gd<Object>> = None;
-    for row in held.chunks_exact(HELD) {
+    for row in held.as_chunks::<HELD>().0 {
         let index = row[2] as usize;
         if index >= all.len() {
             return false;

@@ -127,12 +127,12 @@ pub(super) fn close(apart: f32, second: i64) -> (f64, f64) {
 }
 
 /// The nearest of `finishers` on another side than `team`, the first of two as near.
-pub(super) fn nearest<'a>(
-    finishers: &'a [Finisher],
+pub(super) fn nearest(
+    finishers: &[Finisher],
     me: i64,
     team: i64,
     feet: Vec3,
-) -> Option<&'a Finisher> {
+) -> Option<&Finisher> {
     let mut best = None;
     let mut closest = f32::INFINITY;
     for other in finishers {

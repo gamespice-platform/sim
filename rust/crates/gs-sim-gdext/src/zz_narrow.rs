@@ -14,7 +14,7 @@ const BATCH: usize = 64;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimZzNarrow {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -89,7 +89,7 @@ impl GSSimZzNarrow {
                 count += i64::from(narrow);
                 at += 1;
 
-                if budget_usec > 0 && at % BATCH == 0 && clock.get_ticks_usec() as i64 >= until {
+                if budget_usec > 0 && at.is_multiple_of(BATCH) && clock.get_ticks_usec() as i64 >= until {
                     whole = false;
                     break;
                 }

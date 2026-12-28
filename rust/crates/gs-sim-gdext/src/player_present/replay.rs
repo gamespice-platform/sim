@@ -46,7 +46,7 @@ static RIDERS: Stock = Stock::new("bfh_player.gd", &["drawn_position"]);
 pub struct GSSimRoundReplay {
     /// Each hand by player: what it held last, and that as the number a frame carries.
     hands: HashMap<InstanceId, (Vector4i, f64)>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 fn lerp(from: f64, to: f64, way: f64) -> f64 {

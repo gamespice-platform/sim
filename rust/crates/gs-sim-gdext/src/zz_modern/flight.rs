@@ -1,7 +1,7 @@
 //! `GSSimModernFlight`: the short flights of zz-modern-weapons' effects (a spent case, a dropped magazine, a tracer).
 //! Each answer is a callable for a tween's `tween_method`, so a frame of a flight runs no script.
 
-use godot::classes::{Node3D, RefCounted};
+use godot::classes::Node3D;
 use godot::prelude::*;
 
 /// Where something let go at `from` is after `t` seconds: it stops moving sideways at `land` and never sinks below `floor`.

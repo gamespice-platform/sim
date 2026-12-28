@@ -3,7 +3,6 @@
 //! Standing, coming loose and gone are events and stay the field's `adopt`; the lean and sink between them, which
 //! move every frame, are written here.
 
-use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::number;

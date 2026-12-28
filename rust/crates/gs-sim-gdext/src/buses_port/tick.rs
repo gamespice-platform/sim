@@ -52,7 +52,7 @@ static HAMMERS: Stock = Stock::new("bfh_hammer.gd", &["advance"]);
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimBusesTick {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 /// Whether this body moves itself this tick.

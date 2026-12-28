@@ -401,18 +401,16 @@ impl<'a> Ctx<'a> {
             ];
             game.call(&k._note_protected_action, &args);
         }
-        if count > 0 || launched {
-            if let (Some(mut horde), Some(state)) =
+        if (count > 0 || launched)
+            && let (Some(mut horde), Some(state)) =
                 (held::<Object>(&game, &k.horde), state(player, k))
             {
                 horde.call(&k.note_fire, &[id.to_variant(), state.get(&k.position)]);
             }
-        }
-        if launched {
-            if let Some(mut projectiles) = held::<Object>(&game, &k.projectiles) {
+        if launched
+            && let Some(mut projectiles) = held::<Object>(&game, &k.projectiles) {
                 projectiles.call(&k.accept, &[out.to_variant()]);
             }
-        }
     }
 
     fn note(&self, id: i64, player: &Obj, motion: &Variant, fired: bool) {

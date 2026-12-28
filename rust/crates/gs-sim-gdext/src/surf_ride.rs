@@ -290,7 +290,7 @@ fn heading_of(v: Vector3, reference: f64) -> f64 {
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimSurfRide {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

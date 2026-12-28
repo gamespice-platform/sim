@@ -275,7 +275,7 @@ pub struct GSSimCreatureDriver {
     keys: Keys,
     view: Option<Gd<Node>>,
     drawn: Option<Drawn>,
-    base: Base<Node>,
+    _base: Base<Node>,
 }
 
 #[godot_api]
@@ -339,7 +339,7 @@ pub struct GSSimCreatureGait {
     with_variant: bool,
     speed: f64,
     last: Vector3,
-    base: Base<Node>,
+    _base: Base<Node>,
 }
 
 #[godot_api]

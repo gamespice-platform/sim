@@ -2,7 +2,7 @@
 //! steps the spring that holds the gun off it and moves the drawn gun by the answer. The spring's fields stay the
 //! script's (`AwWallSlam`): they go in and come back as one row.
 
-use godot::classes::{Node3D, RefCounted};
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_arms::wall_spring::{Give, Push, Spring};
 use gs_sim_math::maxf;

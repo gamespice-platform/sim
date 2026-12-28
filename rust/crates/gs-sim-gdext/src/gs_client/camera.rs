@@ -61,12 +61,11 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
         }
         host.clone().add_child(&camera);
         camera.set_current(true);
-        if let Some(arm) = held(&host_object, "_arm") {
-            if let Ok(mut arm) = arm.try_cast::<Node>() {
+        if let Some(arm) = held(&host_object, "_arm")
+            && let Ok(mut arm) = arm.try_cast::<Node>() {
                 arm.queue_free();
                 host_object.set("_arm", &Variant::nil());
             }
-        }
     }
     // A view model left on is somebody else's gun drawn in front of the camera.
     if let Some(model) = view_model.as_mut() {
@@ -78,8 +77,7 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
     // Chase and death cameras pulled out of the level by gs-spectate, given it.
     if let (Some(mut manager), Some(mut physics)) =
         (held(&spectate, "manager"), held(&game, "physics"))
-    {
-        if held(&manager, "camera_world").is_none() {
+        && held(&manager, "camera_world").is_none() {
             let world = camera
                 .get_world_3d()
                 .map_or(Variant::nil(), |w| w.to_variant());
@@ -97,7 +95,6 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
             };
             manager.set("camera_mask", &mask);
         }
-    }
     let mut pose = spectate
         .call("camera_for", std::slice::from_ref(&id))
         .try_to::<Transform3D>()
@@ -220,15 +217,14 @@ pub(super) fn buses_spectator(
         return false;
     }
     // The chase and death cameras pulled out of the bowl by gs-spectate, given the level.
-    if let Some(mut manager) = held(&spectate, "manager") {
-        if held(&manager, "camera_world").is_none() {
+    if let Some(mut manager) = held(&spectate, "manager")
+        && held(&manager, "camera_world").is_none() {
             let world = eye
                 .get_world_3d()
                 .map_or(Variant::nil(), |w| w.to_variant());
             manager.set("camera_world", &world);
             manager.set("camera_mask", &1i64.to_variant());
         }
-    }
     let pose = spectate
         .call("camera_for", &[id])
         .try_to::<Transform3D>()

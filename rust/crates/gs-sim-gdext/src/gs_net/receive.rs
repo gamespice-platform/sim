@@ -139,7 +139,7 @@ fn apply_one(
                     };
                     if flag(&declaration, "client_predicts") {
                         let property = declaration.get("property");
-                        let now = behaviour.call("_net_read_property", &[property.clone()]);
+                        let now = behaviour.call("_net_read_property", std::slice::from_ref(&property));
                         held.push((property, now));
                     }
                 }

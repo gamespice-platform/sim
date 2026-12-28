@@ -344,7 +344,7 @@ impl GSSimPackView {
             self.dead_t += delta;
             self.burn(rig, 0.0);
             if let Some(player) = rig.player.as_mut() {
-                if player.get_current_animation().to_string() != "death" {
+                if player.get_current_animation() != "death" {
                     player.set_speed_scale(1.0);
                     player.play_ex().name("death").custom_blend(0.1).done();
                 }

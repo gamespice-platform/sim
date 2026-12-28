@@ -11,7 +11,7 @@ pub struct GSSimLookAtMeNet {
     /// The one seat wire every behaviour shares.
     wire: Option<Gd<Object>>,
     link: Option<MatchLink>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

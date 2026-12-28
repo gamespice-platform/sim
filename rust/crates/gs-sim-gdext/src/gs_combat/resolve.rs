@@ -434,7 +434,7 @@ impl Space {
         let space = if own {
             None
         } else {
-            held::<World3D>(trace, &k.world).and_then(|mut w| w.get_direct_space_state())
+            held::<World3D>(trace, &k.world).and_then(|w| w.get_direct_space_state())
         };
         let direct = space.map(|space| {
             let mut query = PhysicsRayQueryParameters3D::new_gd();
@@ -2033,7 +2033,7 @@ fn blast(
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimCombatShots {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -2096,7 +2096,7 @@ impl GSSimCombatShots {
 
     /// `pass_through_sets`, appended to `out`.
     #[func]
-    fn pass_through_sets(&self, manager: Obj, shot: Obj, mut out: Variant) {
+    fn pass_through_sets(&self, manager: Obj, shot: Obj, out: Variant) {
         crate::calls::hit("GSSimCombatShots.pass_through_sets");
         KEYS.with(|k| {
             let Some(mut desk) = Desk::open(k, &manager) else {

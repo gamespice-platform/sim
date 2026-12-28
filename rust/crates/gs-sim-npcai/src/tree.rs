@@ -155,11 +155,10 @@ impl Tree {
             if !running && status != stop {
                 continue;
             }
-            if node.reactive && resume != i && (!running || node.kind == Kind::Selector) {
-                if let Some(&kid) = node.kids.get(resume) {
+            if node.reactive && resume != i && (!running || node.kind == Kind::Selector)
+                && let Some(&kid) = node.kids.get(resume) {
                     self.drop_running(host, kid);
                 }
-            }
             if running {
                 node.child.set(i as i64);
             }

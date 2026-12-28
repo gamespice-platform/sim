@@ -52,7 +52,7 @@ const BUTTON_ATTACK: i64 = 1;
 #[class(base = RefCounted, init)]
 pub struct GSSimPlaylotPlayerWork {
     seats: Seats,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -74,8 +74,8 @@ impl GSSimPlaylotPlayerWork {
         };
         if authority(&behaviour) {
             ticked(&behaviour, "ensure_game_ticked", tick);
-        } else if let Some(_controller) = commanded(&behaviour, &player) {
-            if !flag(&player, "riding") {
+        } else if let Some(_controller) = commanded(&behaviour, &player)
+            && !flag(&player, "riding") {
                 let step = Callable::from_object_method(&player, "step_controller")
                     .bind(&[tick.to_variant(), delta.to_variant()]);
                 let hulls = held(&behaviour, "bridge")
@@ -99,7 +99,6 @@ impl GSSimPlaylotPlayerWork {
                     }
                 }
             }
-        }
         self.seats.pull(&PLAYLOT, behaviour, &timer_scale);
     }
 }
@@ -111,7 +110,7 @@ pub struct GSSimAirdriftPlayerWork {
     seats: Seats,
     /// `gs_weapon_command.gd`, for the trigger an input carries.
     command: Option<Obj>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -195,7 +194,7 @@ impl GSSimAirdriftPlayerWork {
 #[class(base = RefCounted, init)]
 pub struct GSSimHungryPieceWork {
     seats: Seats,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -262,7 +261,7 @@ impl GSSimHungryPieceWork {
 pub struct GSSimFcPlayerTick {
     /// The game's frame probe, told what a pull outside the batch cost.
     probe: Option<Obj>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

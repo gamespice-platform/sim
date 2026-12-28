@@ -284,7 +284,7 @@ impl GSSimShotRows {
                 if !rows.is_empty() {
                     let scene = Scene::of(k, o, &native, &manager, &shot);
                     let damages = shot.get(&k.damages);
-                    for r in rows.chunks_exact(HURT) {
+                    for r in rows.as_chunks::<HURT>().0 {
                         let Some(damage) = self.damage(k, o, &scene, r) else {
                             return;
                         };
@@ -684,7 +684,7 @@ fn raise_marks(k: &Keys, o: &Own, native: &Obj, manager: &Obj, rows: &[f64], sho
         let add = |to: &StringName, what: Variant| {
             shot.get(to).call(&o.append, &[what]);
         };
-        for row in rows.chunks_exact(MARK) {
+        for row in rows.as_chunks::<MARK>().0 {
             let e = &row[1..];
             let pellet = e[1] as i64;
             match e[0] as i64 {

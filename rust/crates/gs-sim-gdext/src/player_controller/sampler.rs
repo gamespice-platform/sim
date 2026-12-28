@@ -282,7 +282,7 @@ fn stick(k: &Keys, sampler: &Obj) -> Vector2 {
 #[derive(GodotClass)]
 #[class(init, base=RefCounted)]
 pub struct GSSimSampler {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

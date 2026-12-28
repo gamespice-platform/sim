@@ -601,8 +601,8 @@ impl GSSimWipeoutAfter {
         for p in players.iter_shared() {
             let mut walks = false;
             let mut air = IN_TICK;
-            if let Ok(mut player) = p.try_to::<Obj>() {
-                if let Some(mut controller) = field::<Obj>(&player, &k.controller) {
+            if let Ok(mut player) = p.try_to::<Obj>()
+                && let Some(mut controller) = field::<Obj>(&player, &k.controller) {
                     let stock = field(&player, &k.after_stock).unwrap_or(false);
                     put(&mut controller, &k.after_batched, batched && stock);
                     air = field::<Obj>(&controller, &k.state)
@@ -619,7 +619,6 @@ impl GSSimWipeoutAfter {
                         player.call(&k.read_keys, &[delta.to_variant()]);
                     }
                 }
-            }
             on.push(u8::from(walks));
             airborne.push(air);
         }

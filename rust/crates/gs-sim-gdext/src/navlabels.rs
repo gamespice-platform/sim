@@ -15,7 +15,7 @@ impl GSSimNavLabels {
     /// Points 0 to [param count] - 1 of [param astar]: the least index of each one's piece, its connections read
     /// both ways; -1 a missing or disabled point.
     #[func]
-    fn of(&self, mut astar: Gd<AStar3D>, count: i64) -> PackedInt32Array {
+    fn of(&self, astar: Gd<AStar3D>, count: i64) -> PackedInt32Array {
         crate::calls::hit("GSSimNavLabels.of");
         let count = count.max(0);
         let enabled: Vec<bool> = (0..count)

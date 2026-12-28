@@ -76,7 +76,7 @@ fn hidden(
         .and_then(|b| b.try_to::<Gd<Node3D>>().ok())
         .filter(|b| b.is_inside_tree())
         .and_then(|b| b.get_world_3d())
-        .and_then(|mut w| w.get_direct_space_state());
+        .and_then(|w| w.get_direct_space_state());
     match space {
         Some(space) => lod
             .bind_mut()

@@ -82,8 +82,8 @@ impl GSSimZeeWallView {
         let speed: f64 = read(&view, &self.view.speed);
         let (mut hit, mut eye, mut to_muzzle) = ([0.0; 8], Xform::IDENTITY, Vec3::default());
         let mut seen = false;
-        if retract > 0.0 && view.is_inside_tree() {
-            if let Some(weapon) = held::<Node3D>(&view, &self.view.weapon) {
+        if retract > 0.0 && view.is_inside_tree()
+            && let Some(weapon) = held::<Node3D>(&view, &self.view.weapon) {
                 eye = eye_of(&view);
                 let muzzle: Vector3 = read(&view, &self.view.muzzle);
                 to_muzzle = xf(weapon.get_global_transform()).xform(v3(muzzle)) - eye.origin;
@@ -92,7 +92,6 @@ impl GSSimZeeWallView {
                     seen = true;
                 }
             }
-        }
         let push = Push {
             seen,
             speed,

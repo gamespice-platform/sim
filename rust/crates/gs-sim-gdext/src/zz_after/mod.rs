@@ -336,8 +336,8 @@ impl GSSimZzAfterMove {
                 mode_switch::enter_water(swim.clone(), motor.clone(), &state, NOCLIP);
             }
         }
-        if near & LADDERS != 0 {
-            if let Some(cmd) = object(&controller, "current_command") {
+        if near & LADDERS != 0
+            && let Some(cmd) = object(&controller, "current_command") {
                 let yaw = columns(&state).map_or(0.0, |c| c.yaw).to_radians() as f32;
                 let walk = cmd.get("move").try_to::<Vector2>().unwrap_or(Vector2::ZERO);
                 let forward = Vector3::new(-yaw.sin(), 0.0, -yaw.cos());
@@ -345,7 +345,6 @@ impl GSSimZzAfterMove {
                 let wish = (right * walk.x + forward * walk.y).normalized_or_zero();
                 ladder.set("wish", &wish.to_variant());
             }
-        }
         if b.ladder_subclass {
             // A subclass may override `update` itself; the base one comes back to the native switch.
             ladder.call("update", &[motor.to_variant(), state.to_variant()]);

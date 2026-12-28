@@ -68,7 +68,7 @@ fn push(k: &Keys, behaviour: &Obj, state: &Obj) {
 pub struct GSSimHungryPieceSeat {
     /// The flags that are a monster's effects and not the piece's.
     effects: i64,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -98,11 +98,10 @@ impl GSSimHungryPieceSeat {
                 let beacon = monster.get(&k.beacon);
                 behaviour.set(&k.net_blind, &monster.get(&k.blinded));
                 behaviour.set(&k.net_beacon, &beacon);
-                if let Some(identity) = identity.as_mut() {
-                    if read::<bool>(identity, &k.is_authoritative) {
+                if let Some(identity) = identity.as_mut()
+                    && read::<bool>(identity, &k.is_authoritative) {
                         identity.set(&k.always_relevant, &beacon);
                     }
-                }
             }
             place(k, identity.as_ref(), &state);
         });

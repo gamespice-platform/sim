@@ -282,8 +282,8 @@ impl<'a> Turn<'a> {
         if fine {
             self.own.bind().charge(&k.pl_sim, since);
         }
-        if read(&self.game, &k._surf_after) {
-            if let Some(mut rides) = held::<Object>(&self.game, &k.surf_rides) {
+        if read(&self.game, &k._surf_after)
+            && let Some(mut rides) = held::<Object>(&self.game, &k.surf_rides) {
                 if let Some(watch) = held::<GSSimFcRideWatch>(&rides, &k.watch) {
                     watch
                         .bind()
@@ -299,7 +299,6 @@ impl<'a> Turn<'a> {
                     rides.call(&k.after, &args);
                 }
             }
-        }
         let part = self.lap(fine, &k.po_surf, post_from);
         let moved = read::<Vector3>(&self.state, &k.position) != rested;
         self.file(!told || moved, moved)?;

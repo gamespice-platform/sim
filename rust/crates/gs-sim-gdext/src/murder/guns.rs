@@ -7,7 +7,7 @@ use godot::prelude::*;
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimMurderGuns {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]
@@ -17,13 +17,12 @@ impl GSSimMurderGuns {
     fn frame(&self, drops: AnyDictionary, mut nodes: VarDictionary) -> PackedInt64Array {
         crate::calls::hit("GSSimMurderGuns.frame");
         for id in nodes.keys_array().iter_shared() {
-            if !drops.contains_key(&id) {
-                if let Some(Ok(mut node)) =
+            if !drops.contains_key(&id)
+                && let Some(Ok(mut node)) =
                     nodes.remove(&id).map(|held| held.try_to::<Gd<Node3D>>())
                 {
                     node.queue_free();
                 }
-            }
         }
         let millis = Time::singleton().get_ticks_msec() as f64;
         let lift = Vector3::new(0.0, (0.25 + 0.05 * (millis / 300.0).sin()) as f32, 0.0);

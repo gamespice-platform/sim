@@ -180,7 +180,7 @@ fn animate(view: &mut Gd<Object>, delta: f64, eye: Vector3, forward: Vector3, k:
     let jump: VarDictionary = read(view, &k.jump);
     if jump
         .get("style")
-        .is_some_and(|v| v.stringify() == GString::from("behind"))
+        .is_some_and(|v| v.stringify() == "behind")
     {
         if let (Some(mut shown), Some(at)) = (shown, spot(&jump, "where")) {
             shown.set_global_position(at);
@@ -208,7 +208,7 @@ fn animate(view: &mut Gd<Object>, delta: f64, eye: Vector3, forward: Vector3, k:
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWitchScareView {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

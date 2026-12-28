@@ -464,7 +464,7 @@ impl Night<'_> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWitchScares {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

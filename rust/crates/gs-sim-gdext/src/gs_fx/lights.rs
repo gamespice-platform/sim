@@ -66,7 +66,7 @@ impl GSSimFxLightBudget {
 pub struct GSSimFxLightPool {
     free: Vec<Gd<OmniLight3D>>,
     built: i64,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 impl GSSimFxLightPool {

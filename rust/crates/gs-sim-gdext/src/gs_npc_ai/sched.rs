@@ -506,7 +506,7 @@ impl GSSimNpcAiSched {
             }
         } else if at.owner.is_inside_tree() {
             let group: StringName = read(&at.config, &k.player_group);
-            let mut tree = at.owner.get_tree();
+            let tree = at.owner.get_tree();
             for node in tree.get_nodes_in_group(&group).iter_shared() {
                 if let Ok(body) = node.try_cast::<Node3D>() {
                     out.push(v3(body.get_global_position()));

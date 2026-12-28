@@ -241,7 +241,7 @@ impl<'a> Ground<'a> {
         };
         let was = self.keys.state(state)?;
         let mut now = was;
-        let tunables = self.tunables.clone();
+        let tunables = self.tunables;
         let flat = self.flat.take();
         let mut hooks = Scripted {
             command_own: command.map_or(0, |c| COMMAND.own(c)),
@@ -640,7 +640,7 @@ impl GSSimMotor2D {
         KEYS.with(|keys| {
             let mut ground = Ground::new(keys, motor)?;
             let read = keys.command(&command)?;
-            let tunables = ground.tunables.clone();
+            let tunables = ground.tunables;
             let mut hooks = Scripted {
                 // Never read: nothing the wish asks takes a state.
                 state: command.clone(),

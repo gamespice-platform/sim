@@ -413,7 +413,7 @@ impl Mind {
             if self.edge >= EDGE {
                 self.edge = 0;
                 if let Some(course) = &mut self.course {
-                    let to = course.nav.call(&k.random_point, &[course.rng.clone()]);
+                    let to = course.nav.call(&k.random_point, std::slice::from_ref(&course.rng));
                     self.wander = to.try_to().unwrap_or(feet);
                 }
                 self.wander_until = tick + WANDER;
@@ -885,7 +885,7 @@ fn hurt_volumes(volumes: &Obj, k: &Keys) -> Vec<Hurt> {
         .filter_map(|node| {
             let node: Obj = node.try_to().ok()?;
             let mut volume = held::<Object>(&node, &k.volume)?;
-            if volume.get(&k.kind).stringify().to_string() != "hurt" {
+            if volume.get(&k.kind).stringify() != "hurt" {
                 return None;
             }
             let room = volume.call(&k.bounds, &[]).try_to().ok()?;

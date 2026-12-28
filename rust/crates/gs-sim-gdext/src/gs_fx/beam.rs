@@ -26,7 +26,7 @@ pub struct GSSimFxBeam {
     age: f64,
     seed: f64,
     paint: Option<Gd<StandardMaterial3D>>,
-    base: Base<MeshInstance3D>,
+    _base: Base<MeshInstance3D>,
 }
 
 impl GSSimFxBeam {

@@ -236,7 +236,7 @@ fn brushes(volume: &Gd<Object>) -> Vec<Vec<Plane>> {
 fn stock(volume: &Gd<Object>) -> bool {
     volume
         .get_script()
-        .is_some_and(|script: Gd<Script>| script.get_path() == GString::from(VOLUME_SCRIPT))
+        .is_some_and(|script: Gd<Script>| script.get_path() == VOLUME_SCRIPT)
 }
 
 fn inside(brushes: &[Vec<Plane>], at: Vector3) -> bool {
@@ -665,7 +665,7 @@ fn trip(owner: &mut Gd<Object>, trigger: &Trigger, tick: i64, rate: f64) {
     fire(owner, trigger.entity, "OnStartTouchAll", tick);
     let wait = number(&trigger.volume.get("wait")).unwrap_or(0.0);
     let mut live = trigger.live.clone();
-    if wait < 0.0 || trigger.volume.get("kind").stringify() == GString::from("once") {
+    if wait < 0.0 || trigger.volume.get("kind").stringify() == "once" {
         put(&mut live, "enabled", false.to_variant());
     } else if wait > 0.0 {
         put(

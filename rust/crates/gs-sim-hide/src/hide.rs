@@ -2,7 +2,7 @@
 
 use gs_sim_brain::num::deg_to_rad;
 use gs_sim_math::{Vec3, maxf};
-use gs_sim_seek::body::{Look, nearest_seen, sees};
+use gs_sim_seek::body::{Look, nearest_seen};
 use gs_sim_seek::places::{Flee, Spot, choose, flee_spot};
 
 use crate::{Held, Mode, Turn, dist, flat, len, turned};

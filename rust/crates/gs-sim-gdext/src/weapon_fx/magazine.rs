@@ -5,7 +5,7 @@
 
 use std::f64::consts::PI;
 
-use godot::classes::{Node3D, RefCounted};
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_math::clampf;
 

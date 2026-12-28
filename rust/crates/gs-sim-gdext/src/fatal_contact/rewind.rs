@@ -287,7 +287,7 @@ impl GSSimFcRewind {
             field(shot, &k.damages).unwrap_or_else(|| VarArray::new().upcast_any_array());
         for mut hit in damages.iter_shared().filter_map(|d| d.try_to::<Obj>().ok()) {
             // Refused for being dead and nothing else: friendly fire or spawn protection on the same body is not a hit.
-            if hit.get(&k.refusal).stringify() != GString::from(DEAD) {
+            if hit.get(&k.refusal).stringify() != DEAD {
                 continue;
             }
             let (by, victim): (i64, i64) = (read(&hit, &k.attacker), read(&hit, &k.victim));
@@ -362,11 +362,10 @@ impl GSSimFcRewind {
         noted: bool,
     ) -> Vec<Stood> {
         let says = self.says(game, shot);
-        if !matches!(says, Says::Hooks) && !noted {
-            if let Some(out) = self.told(game, ring, &says, shooter, view_tick, shot) {
+        if !matches!(says, Says::Hooks) && !noted
+            && let Some(out) = self.told(game, ring, &says, shooter, view_tick, shot) {
                 return out;
             }
-        }
         self.asked_of(game, shooter, view_tick, shot, noted)
     }
 
@@ -412,7 +411,7 @@ impl GSSimFcRewind {
                 shown.stood(&ring.bind(), [&players, &nets, &died], shooter, view_tick)?;
             counts = tally.counts;
             last = tally.last.map(|how| self.keys[how as usize].clone());
-            out.extend(rows.chunks_exact(5).map(|r| Stood {
+            out.extend(rows.as_chunks::<5>().0.iter().map(|r| Stood {
                 id: r[0] as i64,
                 feet: Vector3::new(r[1] as f32, r[2] as f32, r[3] as f32),
                 crouch: r[4],

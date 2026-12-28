@@ -125,7 +125,7 @@ fn next(state: &Gd<RefCounted>, ctx: &Gd<RefCounted>, elapsed: f64, k: &Keys) ->
         let passes = entry
             .get("test")
             .and_then(|test| test.try_to::<Callable>().ok())
-            .is_some_and(|test| test.is_valid() && test.call(&[ctx.clone()]).booleanize());
+            .is_some_and(|test| test.is_valid() && test.call(std::slice::from_ref(&ctx)).booleanize());
         if passes {
             return entry
                 .get("to")

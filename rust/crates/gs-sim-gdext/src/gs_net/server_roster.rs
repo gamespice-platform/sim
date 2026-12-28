@@ -117,14 +117,14 @@ fn offer_to(buffer: &mut Gd<Object>, input: &Gd<Object>, measure: bool) -> i64 {
 
 /// The live entities [param peer] owns, listed before any of them is handed anything: one the input registers waits.
 fn owned_by(registry: &mut Gd<Object>, peer: &Variant) -> Vec<Gd<Object>> {
-    let ids = registry.get("_by_owner").call("get", &[peer.clone()]);
+    let ids = registry.get("_by_owner").call("get", std::slice::from_ref(peer));
     let Ok(ids) = ids.try_to::<AnyArray>() else {
         return Vec::new();
     };
     // Copied: `get_identity` drops a freed entity from the table as it finds it.
     let ids: Vec<Variant> = ids.iter_shared().collect();
     ids.iter()
-        .filter_map(|id| object(&registry.call("get_identity", &[id.clone()])))
+        .filter_map(|id| object(&registry.call("get_identity", std::slice::from_ref(id))))
         .collect()
 }
 
@@ -145,11 +145,10 @@ fn call_each(
     // By index and length each time: a hook may add or remove a behaviour.
     let mut index = 0;
     while index < behaviours.len() {
-        if let Some(mut behaviour) = object(&behaviours.at(index)) {
-            if !direct(&behaviour) {
+        if let Some(mut behaviour) = object(&behaviours.at(index))
+            && !direct(&behaviour) {
                 behaviour.call(method, args);
             }
-        }
         index += 1;
     }
 }
@@ -205,7 +204,7 @@ impl GSSimNetServerTick {
         // Copied: a hook may drop a peer.
         let peers: Vec<Variant> = peers.iter_shared().collect();
         for peer in &peers {
-            let Some(mut buffer) = object(&buffers.call("get", &[peer.clone()])) else {
+            let Some(mut buffer) = object(&buffers.call("get", std::slice::from_ref(peer))) else {
                 continue;
             };
             if let Some(mut input) = take_from(&mut buffer, tick) {
@@ -224,7 +223,7 @@ impl GSSimNetServerTick {
             if starved <= hold {
                 continue;
             }
-            let Some(mut kept) = object(&last.call("get", &[peer.clone()])) else {
+            let Some(mut kept) = object(&last.call("get", std::slice::from_ref(peer))) else {
                 continue;
             };
             if let Some(mut input) = object(&kept.call("neutralised", &[tick.to_variant()])) {
@@ -296,7 +295,7 @@ impl GSSimNetServerTick {
         let out = whole.call("duplicate", &[]);
         out.call("clear", &[]);
         for identity in &kept {
-            out.call("append", &[identity.clone()]);
+            out.call("append", std::slice::from_ref(identity));
         }
         out
     }
@@ -378,7 +377,7 @@ pub(super) fn reconcile_one(
             step,
         ],
     );
-    inputs.call("acknowledge", &[tick.clone()]);
+    inputs.call("acknowledge", std::slice::from_ref(tick));
     let spent = i64::try_from(started.elapsed().as_micros()).unwrap_or(0);
     let usec = int(manager, "_perf_reconcile_usec") + spent;
     manager.set("_perf_reconcile_usec", &usec.to_variant());
@@ -397,15 +396,14 @@ pub(super) fn queue_one(
 ) {
     let waiting = manager.get("_pending_reconcile");
     let net_id = identity.get("net_id");
-    let row = waiting.call("get", &[net_id.clone()]);
-    if let Ok(held) = row.try_to::<AnyArray>() {
-        if held.len() > 1 {
+    let row = waiting.call("get", std::slice::from_ref(&net_id));
+    if let Ok(held) = row.try_to::<AnyArray>()
+        && held.len() > 1 {
             if held.at(1).try_to::<i64>().unwrap_or(0) > tick {
                 return;
             }
             add(manager, "_reconciles_coalesced");
         }
-    }
     let fresh = varray![identity, tick, values, false];
     waiting.call("set", &[net_id, fresh.to_variant()]);
 }

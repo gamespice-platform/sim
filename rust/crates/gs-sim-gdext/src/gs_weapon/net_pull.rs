@@ -134,7 +134,7 @@ fn fitted(
     if base.is_nil() {
         return None;
     }
-    let bits = attachments.call(&k.code_bits, &[base.clone()]);
+    let bits = attachments.call(&k.code_bits, std::slice::from_ref(&base));
     if bits.try_to::<i64>().unwrap_or(i64::MAX) > FITTED_BITS {
         return None;
     }

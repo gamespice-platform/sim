@@ -237,7 +237,7 @@ pub(super) fn mouth(clown: &mut Gd<Node3D>, open: f64) {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWitchFigure {
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

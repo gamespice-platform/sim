@@ -4,7 +4,7 @@
 //! The shoulders are below the bottom of the screen and in front of the near plane (a shoulder behind it is sliced, and
 //! the cut face draws as a pale slab), so an arm enters from the bottom edge and only its forearm is seen.
 
-use godot::classes::{MeshInstance3D, Node, Node3D, RefCounted};
+use godot::classes::{MeshInstance3D, Node, Node3D};
 use godot::prelude::*;
 
 use super::arm::{GSSimZeeArm, Hold};

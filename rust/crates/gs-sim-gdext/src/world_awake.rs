@@ -783,7 +783,7 @@ impl GSSimWorldAwake {
             return;
         }
         let due = this.bind_mut().begin(delta);
-        for at in due.as_slice().chunks_exact(3) {
+        for at in due.as_slice().as_chunks::<3>().0 {
             if at[1] >= 0.0 {
                 continue;
             }
@@ -793,7 +793,7 @@ impl GSSimWorldAwake {
             }
         }
         let done = this.bind_mut().finish(delta);
-        for pair in done.as_slice().chunks_exact(2) {
+        for pair in done.as_slice().as_chunks::<2>().0 {
             if pair[1] & (SHOW | HIDE) == 0 {
                 continue;
             }

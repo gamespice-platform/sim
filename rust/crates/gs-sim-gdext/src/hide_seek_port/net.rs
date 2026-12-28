@@ -12,7 +12,7 @@ pub struct GSSimHideSeekNet {
     wire: Option<Gd<Object>>,
     link: Option<MatchLink>,
     toy_net: Option<Gd<Object>>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

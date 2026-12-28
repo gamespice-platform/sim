@@ -4,7 +4,7 @@
 //! The model keeps the state and builds the parts: `_ensure_round` is asked when no round is built for the gun in hand, and
 //! `_set_seated` once, when a round has been pushed in.
 
-use godot::classes::{Node3D, Object, RefCounted, Skeleton3D};
+use godot::classes::{Node3D, Object, Skeleton3D};
 use godot::prelude::*;
 
 use super::aim::smoothstep;

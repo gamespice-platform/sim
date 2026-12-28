@@ -223,7 +223,7 @@ impl Channel {
     }
 
     pub fn load(&mut self, rows: &[f64], now: f64) {
-        for row in rows.chunks_exact(3) {
+        for row in rows.as_chunks::<3>().0 {
             self.cells
                 .insert((row[0] as i64, row[1] as i64), (row[2], now));
         }

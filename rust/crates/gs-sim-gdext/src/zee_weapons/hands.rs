@@ -4,7 +4,7 @@
 //! The support hand is one answer for the hands and for the magazine or round it carries (`super::magazine`): the two
 //! must not part.
 
-use godot::classes::{Node3D, RefCounted};
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_hold::magazine_hand::{Change, sample};
 use gs_sim_hold::{keys_from_rows, sample_field};

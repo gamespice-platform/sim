@@ -4,7 +4,7 @@
 //! The view model keeps the state. Its `_animate_magazine`, `_end_sequence`, `_lift_cover` and `_seat_cover` stay hooks: the
 //! first is asked once a step, the others only when a reload ends or the cover leaves or meets its seat.
 
-use godot::classes::{Engine, MeshInstance3D, Node3D, Object, RefCounted};
+use godot::classes::{Engine, MeshInstance3D, Node3D, Object};
 use godot::prelude::*;
 use gs_sim_math::clampf;
 
@@ -132,7 +132,7 @@ fn seated_at(seq: &Gd<Object>, k: &StepNames) -> f64 {
             .map(|p| element(&p))
             .find(|p| {
                 p.get("name")
-                    .is_some_and(|n| n.stringify() == GString::from(name))
+                    .is_some_and(|n| n.stringify() == name)
             })
             .map(|p| ["t0", "t1"].map(|end| p.get(end).map_or(0.0, |t| number(&t))))
             .unwrap_or([-1.0, -1.0])

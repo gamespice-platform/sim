@@ -15,7 +15,7 @@ pub struct GSSimBusesNet {
     toy_net: Option<Gd<Object>>,
     prop_net: Option<Gd<Object>>,
     swing_button: i64,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 #[godot_api]

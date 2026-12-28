@@ -324,7 +324,7 @@ impl GSSimFcNetApply {
             .unwrap_or_default();
         let raw = int(net, &k.net_charge);
         let charge = raw as f64 / self.charge_max;
-        let knife = raw > 0 && weapon == StringName::from("knife");
+        let knife = raw > 0 && weapon == "knife";
         put(player, &k.mirror_weapon, weapon);
         for (from, to) in [
             (&k.net_fire_seq, &k.mirror_fire_seq),
@@ -392,7 +392,7 @@ impl GSSimFcNetApply {
             if !kind.try_to::<StringName>().ok()?.is_empty() {
                 let mut pools: Obj = field(&arsenal, &k._ammo)?;
                 let reserve = net.get(&k.net_reserve);
-                if pools.call(&k.count, &[kind.clone()]) != reserve {
+                if pools.call(&k.count, std::slice::from_ref(&kind)) != reserve {
                     pools.call(&k.set_count, &[kind, reserve]);
                 }
             }

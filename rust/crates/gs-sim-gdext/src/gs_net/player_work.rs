@@ -97,7 +97,7 @@ pub struct GSSimNetPlayerWork {
     step_by: Option<(Gd<Object>, StringName, Gd<Object>)>,
     /// The native of the predicted player's `pull`, its method, and the script whose `timer_scale` goes with it.
     pull_by: Option<(Gd<Object>, StringName, Gd<Object>)>,
-    base: Base<RefCounted>,
+    _base: Base<RefCounted>,
 }
 
 impl GSSimNetPlayerWork {
