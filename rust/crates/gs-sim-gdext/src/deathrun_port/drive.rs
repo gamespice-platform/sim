@@ -1,6 +1,7 @@
 //! `GSSimDeathrunDrive`: what every stand-in presses in a tick. Runners follow the document's route, activators walk to
-//! the trap the others are about to reach and press it; whoever fights at the end is answered back to the script.
+//! the trap the others are about to reach and press it; whoever is at the end shoots another finisher ([`fight`]).
 
+use super::fight::{self, Finisher, Hand, Hands};
 use super::{side_of, vec_of, Names, Obj, ACTIVATORS, MODE, RUNNERS, VELOCITY};
 use crate::deathrun_walk::Rays;
 use crate::roster_tick::{field, put};
@@ -18,6 +19,7 @@ use std::collections::HashMap;
 const JUMP: i64 = 1;
 const CROUCH: i64 = 2;
 const WALK: i64 = 8;
+const FIRE: i64 = 32;
 
 /// `DrBotTable.When`.
 const STANDING: i64 = 0;
@@ -26,6 +28,7 @@ const COUNTDOWN: i64 = 1;
 /// `DrBotTable.Own`: who the world's script steers itself.
 const OWN_RUNNERS: i64 = 1;
 const OWN_ACTIVATORS: i64 = 2;
+const OWN_FIGHTS: i64 = 4;
 
 struct Extra {
     is_bot: StringName,
@@ -38,6 +41,7 @@ struct Extra {
     yaw: StringName,
     pitch: StringName,
     buttons: StringName,
+    team: StringName,
 }
 
 impl Extra {
@@ -54,6 +58,7 @@ impl Extra {
             yaw: n("yaw"),
             pitch: n("pitch"),
             buttons: n("buttons"),
+            team: n("team"),
         }
     }
 }
@@ -91,6 +96,7 @@ struct Press {
     yaw: f64,
     pitch: f64,
     forward: f64,
+    side: f64,
     buttons: i64,
 }
 
@@ -113,6 +119,9 @@ pub struct GSSimDeathrunDrive {
     goals: HashMap<i64, i64>,
     pairs: HashMap<i64, Pair>,
     shared: Shared,
+    hands: Hands,
+    #[init(val = Callable::invalid())]
+    keys: Callable,
     #[init(val = Callable::invalid())]
     factory: Callable,
     #[init(val = Callable::invalid())]
@@ -130,6 +139,67 @@ impl GSSimDeathrunDrive {
         crate::calls::hit("GSSimDeathrunDrive.made_by");
         self.factory = factory;
         self.fumbles = fumbles;
+    }
+
+    /// `keys(seed)` answers the key of a new aim's random stream. It may not call back into this object.
+    #[func]
+    fn aim_keys(&mut self, keys: Callable) {
+        crate::calls::hit("GSSimDeathrunDrive.aim_keys");
+        self.keys = keys;
+    }
+
+    /// The difficulty the stand-ins at the end aim on: GSBotAim's twelve aim fields, then memory, reaction,
+    /// react_jitter, notice, aim_error and the eye's height. `round` seeds the aims made from now on.
+    #[func]
+    fn set_fight(&mut self, profile: PackedFloat64Array, round: i64) {
+        crate::calls::hit("GSSimDeathrunDrive.set_fight");
+        self.hands.profile = profile.to_vec();
+        self.hands.round = round;
+    }
+
+    /// Writes `player`'s view and trigger on `enemy` at tick `tick` into `command`, for a world that runs
+    /// the fight itself.
+    #[func]
+    fn aim_one(&mut self, player: Obj, command: Obj, enemy: Obj, tick: i64, rate: i64) {
+        crate::calls::hit("GSSimDeathrunDrive.aim_one");
+        let (Some(values), Some(enemy)) = (self.k.values(&player), self.finisher(&enemy, 0)) else {
+            return;
+        };
+        let (Some(yaw), Some(pitch)) = (
+            field(&command, &self.x.yaw),
+            field(&command, &self.x.pitch),
+        ) else {
+            return;
+        };
+        let feet = vec_of(values.as_slice());
+        let entity = self.k.entity(&player);
+        let Some((yaw, pitch, fire)) = self.shoot(entity, (yaw, pitch), feet, &enemy, tick, rate)
+        else {
+            return;
+        };
+        let mut command = command;
+        let buttons: i64 = field(&command, &self.x.buttons).unwrap_or(0);
+        let buttons = if fire { buttons | FIRE } else { buttons & !FIRE };
+        put(&mut command, &self.x.yaw, yaw);
+        put(&mut command, &self.x.pitch, pitch);
+        put(&mut command, &self.x.buttons, buttons);
+    }
+
+    /// Writes into `command` how `player` closes with `enemy` on second `second` of the round.
+    #[func]
+    fn close_one(&mut self, player: Obj, command: Obj, enemy: Obj, second: i64) {
+        crate::calls::hit("GSSimDeathrunDrive.close_one");
+        let (Some(values), Some(other)) = (self.k.values(&player), self.k.values(&enemy)) else {
+            return;
+        };
+        let apart = vec_of(other.as_slice()).distance_to(vec_of(values.as_slice()));
+        let (forward, side) = fight::close(apart, second);
+        let mut command = command;
+        put(
+            &mut command,
+            &self.x.movement,
+            Vector2::new(side as f32, forward as f32),
+        );
     }
 
     /// Forgets the route.
@@ -266,8 +336,8 @@ impl GSSimDeathrunDrive {
     }
 
     /// Steers every stand-in of `players` on the tick [`Self::begin`] took and gives each its command. `when` is 0
-    /// while nobody moves, 1 in the countdown, 2 in the round; `own` whom the script steers itself (runners 1,
-    /// activators 2). Answers the seats (places in `players`) left to the script: those, and whoever is at the end.
+    /// while nobody moves, 1 in the countdown, 2 in the round; `own` what the script steers itself (runners 1,
+    /// activators 2, the fight at the end 4). Answers the seats (places in `players`) left to the script.
     #[func]
     fn drive(
         &mut self,
@@ -278,6 +348,8 @@ impl GSSimDeathrunDrive {
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimDeathrunDrive.drive");
         let mut left = PackedInt32Array::new();
+        // Asked for only once somebody is at the end.
+        let mut finishers: Option<Vec<Finisher>> = None;
         for (seat, (id, player)) in players.iter_shared().enumerate() {
             let Ok(mut player) = player.try_to::<Obj>() else {
                 continue;
@@ -292,11 +364,17 @@ impl GSSimDeathrunDrive {
             } else {
                 OWN_RUNNERS
             };
-            if !stands && ((when != COUNTDOWN && self.k.at_end(&player)) || own & mine != 0) {
+            let fights = !stands && when != COUNTDOWN && self.k.at_end(&player);
+            let scripted = if fights { OWN_FIGHTS } else { mine };
+            if !stands && own & scripted != 0 {
                 left.push(seat as i32);
                 continue;
             }
-            let press = if stands {
+            let press = if fights {
+                let finishers =
+                    finishers.get_or_insert_with(|| self.finishers(&players, &sides));
+                self.fight(&player, finishers)
+            } else if stands {
                 self.standing(&player)
             } else if activates {
                 self.activate(&mut player, when == COUNTDOWN)
@@ -432,6 +510,7 @@ impl GSSimDeathrunDrive {
         self.activators.forget(entity);
         self.goals.remove(&entity);
         self.pairs.remove(&entity);
+        self.hands.held.remove(&entity);
     }
 }
 
@@ -451,6 +530,80 @@ impl GSSimDeathrunDrive {
         })
     }
 
+    fn finisher(&self, player: &Obj, side: i64) -> Option<Finisher> {
+        let values = self.k.values(player)?;
+        let f = values.as_slice();
+        Some(Finisher {
+            entity: self.k.entity(player),
+            side,
+            feet: vec_of(f),
+            velocity: vec_of(&f[VELOCITY..]),
+        })
+    }
+
+    fn finishers(&self, players: &AnyDictionary, sides: &AnyDictionary) -> Vec<Finisher> {
+        players
+            .iter_shared()
+            .filter_map(|(id, player)| {
+                let player = player.try_to::<Obj>().ok()?;
+                if !self.k.plays(&player) || !self.k.at_end(&player) {
+                    return None;
+                }
+                self.finisher(&player, side_of(sides, &id))
+            })
+            .collect()
+    }
+
+    /// The view and trigger of `entity` on `enemy`, its aim made the first time.
+    fn shoot(
+        &mut self,
+        entity: i64,
+        looking: (f64, f64),
+        feet: Vec3,
+        enemy: &Finisher,
+        tick: i64,
+        rate: i64,
+    ) -> Option<(f64, f64, bool)> {
+        if !self.hands.held.contains_key(&entity) {
+            let seed = self.hands.seed(entity);
+            let key = self.keys.is_valid().then(|| self.keys.call(&[seed.to_variant()]))?;
+            let key = key.try_to::<i64>().ok()?;
+            self.hands
+                .held
+                .insert(entity, Hand::new(key, looking.0, looking.1));
+        }
+        let rate = rate.max(1) as f64;
+        let (view, fire) =
+            self.hands
+                .shoot(entity, feet, enemy, tick as f64 / rate, 1.0 / rate)?;
+        Some((view.yaw, clampf(view.pitch, -89.0, 89.0), fire))
+    }
+
+    /// One stand-in at the end: turned on the nearest other finisher, shooting, and closing or strafing.
+    fn fight(&mut self, player: &Obj, finishers: &[Finisher]) -> Option<Press> {
+        let mut press = self.standing(player)?;
+        let values = self.k.values(player)?;
+        let feet = vec_of(values.as_slice());
+        let entity = self.k.entity(player);
+        let team = field(player, &self.x.team).unwrap_or(0);
+        let Some(enemy) = fight::nearest(finishers, entity, team, feet).copied() else {
+            return Some(press);
+        };
+        let Some((tick, rate)) = self.shared.rules.as_ref().map(|r| (r.tick, r.tick_rate)) else {
+            return Some(press);
+        };
+        if let Some((yaw, pitch, fire)) =
+            self.shoot(entity, (press.yaw, press.pitch), feet, &enemy, tick, rate)
+        {
+            press.yaw = yaw;
+            press.pitch = pitch;
+            press.buttons = if fire { FIRE } else { 0 };
+        }
+        let second = tick / rate.max(1);
+        (press.forward, press.side) = fight::close(enemy.feet.distance_to(feet), second);
+        Some(press)
+    }
+
     /// The view it has, and nothing pressed.
     fn standing(&self, player: &Obj) -> Option<Press> {
         let state = self.k.state(player)?;
@@ -458,6 +611,7 @@ impl GSSimDeathrunDrive {
             yaw: field(&state, &self.x.yaw)?,
             pitch: field(&state, &self.x.pitch)?,
             forward: 0.0,
+            side: 0.0,
             buttons: 0,
         })
     }
@@ -548,7 +702,7 @@ impl GSSimDeathrunDrive {
         put(
             &mut command,
             &self.x.movement,
-            Vector2::new(0.0, press.forward as f32),
+            Vector2::new(press.side as f32, press.forward as f32),
         );
         put(&mut command, &self.x.yaw, press.yaw);
         put(&mut command, &self.x.pitch, press.pitch);
@@ -567,6 +721,7 @@ impl GSSimDeathrunDrive {
             yaw: wrapf(finite(press.yaw), -180.0, 180.0),
             pitch: clampf(finite(press.pitch), low, high),
             forward: finite(press.forward).clamp(-1.0, 1.0),
+            side: finite(press.side).clamp(-1.0, 1.0),
             buttons: press.buttons,
         };
         self.write(&command, kept);
