@@ -432,6 +432,44 @@ impl GSSimRosterBots {
         true
     }
 
+    /// The brain and the own contact of each of the [param pending] rows of [param minds], in order, onto the script's
+    /// typed arrays [param brains] and [param mes].
+    #[func]
+    fn thinkers(&self, pending: AnyArray, minds: AnyArray, brains: Variant, mes: Variant) {
+        crate::calls::hit("GSSimRosterBots.thinkers");
+        for row in pending.iter_shared() {
+            let mind = mind_at(&minds, &row);
+            let (brain, me) = match &mind {
+                Some(m) => (m.get(&self.k.brain), m.get(&self.k.t_me)),
+                None => (Variant::nil(), Variant::nil()),
+            };
+            brains.call(&self.w.append, &[brain]);
+            mes.call(&self.w.append, &[me]);
+        }
+    }
+
+    /// The [param intents] of the same rows onto their minds. Returns the rows whose word in [param words] is 0: gs-sim
+    /// left those brains out, and they think by themselves.
+    #[func]
+    fn thought(
+        &self,
+        pending: AnyArray,
+        minds: AnyArray,
+        words: PackedByteArray,
+        intents: AnyArray,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterBots.thought");
+        let mut left = Vec::new();
+        for (i, row) in pending.iter_shared().enumerate() {
+            if words.get(i).unwrap_or(0) == 0 {
+                left.push(row.try_to::<i64>().unwrap_or(0) as i32);
+            } else if let Some(mut mind) = mind_at(&minds, &row) {
+                mind.set(&self.k.t_intent, &intents.get(i).unwrap_or_default());
+            }
+        }
+        PackedInt32Array::from(left)
+    }
+
     /// `coast`'s answer [param got] onto the [param coasting] bots, their command pairs into [param out]. False, with
     /// nothing written, when a bot has no pair yet.
     #[func]
@@ -852,6 +890,12 @@ impl GSSimRosterBots {
     fn resident_wish(&self, _brain: &Gd<Object>) -> Option<Wish> {
         None
     }
+}
+
+/// The mind a row number names, or none.
+fn mind_at(minds: &AnyArray, row: &Variant) -> Option<Gd<Object>> {
+    let i = usize::try_from(row.try_to::<i64>().ok()?).ok()?;
+    minds.get(i)?.try_to::<Gd<Object>>().ok()
 }
 
 /// Row `k` of `pending`: the bot's index, its mind and its player.

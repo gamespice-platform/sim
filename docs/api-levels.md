@@ -225,3 +225,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 220 | `GSSimFcGunTurns`: Fatal Contact's own steps around `GSSimWorld.turns`: states a script wrote, turns left to script, the weapon a client fired, health healed twice, the rigs' clocks, and the end of every turn with a used weapon. |
 | 221 | `GSSimShotRows`: a tick's settled shots raised on GameSpice Combat's own shots, health and signals (`gs_combat_native_world.gd`): `send_rounds`, `run`, `run_span`, `raise`, `clear`, `reset`. |
 | 222 | `GSSimRosterBots`: `push` returns nothing and leaves no row to script: `set_surf` takes `own`, and `set_shares`, `gun_for`, `recoil` are new. `push`'s arguments changed, so a caller of the older form needs the older level. |
+| 223 | `GSSimRosterBots`: `thinkers` and `thought`, the loops either side of GameSpice Bot's `GSBotThinkAll.run_rows` (`fc_bot_think_all.gd`). |
