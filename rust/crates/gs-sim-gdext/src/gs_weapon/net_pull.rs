@@ -18,6 +18,8 @@ names!(Keys {
     net_slot, net_fitted, net_fire_mode, net_magazine, net_reserve, net_reloading, net_switching,
     net_fire_seq, net_fire_kind, net_charge, net_guard, net_draw, net_swing_style, net_pose,
     // a watcher's copy of somebody else's gun
+    net_use_seq, net_use_style, net_blocking, blocking, draw, reloading, set_blocking, set_draw, set_reloading,
+    loose, start_use,
     reload_heard, on_switching, on_reloading, on_charge, on_held, on_fitted, on_fired,
     // snapshots in a row that disagreed with the owner's own fire mode
     fm_mismatch,
@@ -261,6 +263,70 @@ impl GSSimWeaponPull {
         answer.set("fired", fired);
         answer.set("kind", kind);
         answer
+    }
+
+    /// gs-medieval's `ZzMedievalNet.Sender.pull`: the uses counted, their style and what `anim` holds up.
+    #[func]
+    fn medieval(
+        &self,
+        anim: Option<Gd<Object>>,
+        target: Option<Gd<Object>>,
+        seq: i64,
+        style: i64,
+        draw_max: f64,
+    ) {
+        crate::calls::hit("GSSimWeaponPull.medieval");
+        let (Some(anim), Some(mut target)) = (anim, target) else {
+            return;
+        };
+        KEYS.with(|k| {
+            write(&mut target, &k.net_use_seq, seq);
+            write(&mut target, &k.net_use_style, style);
+            write(&mut target, &k.net_blocking, read::<bool>(&anim, &k.blocking));
+            let draw = read::<f64>(&anim, &k.draw).clamp(0.0, 1.0) * draw_max;
+            write(&mut target, &k.net_draw, draw.round() as i64);
+            write(&mut target, &k.net_reloading, read::<bool>(&anim, &k.reloading));
+        });
+    }
+
+    /// gs-medieval's `ZzMedievalNet.apply`: plays what a snapshot says on a watcher's `anim` and answers the counter
+    /// seen. A burst of uses between snapshots plays once, with the last style; `loose` and `fire` are the styles that
+    /// loose a shot.
+    #[func]
+    fn medieval_watch(
+        &self,
+        source: Option<Gd<Object>>,
+        anim: Option<Gd<Object>>,
+        previous_seq: i64,
+        draw_max: f64,
+        loose: i64,
+        fire: i64,
+    ) -> i64 {
+        crate::calls::hit("GSSimWeaponPull.medieval_watch");
+        let (Some(source), Some(mut anim)) = (source, anim) else {
+            return previous_seq;
+        };
+        KEYS.with(|k| {
+            let seq = read::<i64>(&source, &k.net_use_seq);
+            let blocking = read::<bool>(&source, &k.net_blocking);
+            anim.call(&k.set_blocking, &[blocking.to_variant()]);
+            let draw = read::<i64>(&source, &k.net_draw) as f64;
+            let draw = draw.clamp(0.0, draw_max) / draw_max;
+            anim.call(&k.set_draw, &[draw.to_variant()]);
+            let reloading = read::<bool>(&source, &k.net_reloading);
+            if reloading != read::<bool>(&anim, &k.reloading) {
+                anim.call(&k.set_reloading, &[reloading.to_variant()]);
+            }
+            if uses(previous_seq, seq) > 0 {
+                let style = read::<i64>(&source, &k.net_use_style);
+                if style == loose || style == fire {
+                    anim.call(&k.loose, &[]);
+                } else {
+                    anim.call(&k.start_use, &[style.to_variant()]);
+                }
+            }
+            seq
+        })
     }
 
     /// `GSWeaponNetSync.pull`: the slot, the fitting, the fire mode and the counts.
