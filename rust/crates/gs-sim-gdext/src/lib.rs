@@ -746,6 +746,7 @@ mod spawn_watch;
 mod timer_port;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod spectate;
+mod spectate_camera;
 mod effects;
 mod spectate_history;
 #[cfg(feature = "seek")]

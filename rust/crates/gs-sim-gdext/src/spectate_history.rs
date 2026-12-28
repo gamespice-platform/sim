@@ -74,3 +74,10 @@ impl GSSimSpectateHistory {
             .map_or_else(Variant::nil, |at| at.to_variant())
     }
 }
+
+impl GSSimSpectateHistory {
+    /// [method sample] for another module.
+    pub(crate) fn at(&self, tick: i64, delay: i64, key: &GString) -> Option<Transform3D> {
+        self.ring.sample(tick - delay.max(0), key)
+    }
+}
