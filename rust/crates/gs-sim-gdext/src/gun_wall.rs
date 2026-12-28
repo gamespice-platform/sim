@@ -207,6 +207,39 @@ impl Tools {
             .done()
     }
 
+    /// The nearest thing `stops` stops at on the way from `eye` to each of `points`, as a share of that way; 1 for none.
+    pub(crate) fn world_share(
+        &mut self,
+        space: &mut Gd<PhysicsDirectSpaceState3D>,
+        stops: &Stops,
+        eye: Vec3,
+        points: &[Vec3],
+    ) -> f64 {
+        let reach = points
+            .iter()
+            .fold(0.0, |most, &p| maxf(most, f64::from(eye.distance_to(p))));
+        if self
+            .near(space, stops, eye, maxf(reach, 0.01), 1)
+            .is_empty()
+        {
+            return 1.0;
+        }
+        let mut share = 1.0;
+        self.aim(stops, eye);
+        for &point in points {
+            let gap = point - eye;
+            let length = f64::from(gap.length());
+            if length < 0.05 {
+                continue;
+            }
+            let to = point - gap.div_scalar(length).scale(0.02);
+            if let Some(hit) = self.cast(space, stops, to, 4) {
+                share = minf(share, f64::from(eye.distance_to(hit.at)) / length);
+            }
+        }
+        share
+    }
+
     /// `AwWallSlam._open_air`: nothing a probe could stop at is within `radius`.
     fn open_air(
         &mut self,
@@ -559,36 +592,14 @@ impl GSSimGunWall {
         exclude: Array<Rid>,
     ) -> f64 {
         crate::calls::hit("GSSimGunWall.world_share");
-        let tools = self.tools.get_or_insert_with(Tools::new);
         let stops = Stops {
             mask: mask as u32,
             ignore_characters,
             exclude,
         };
-        let eye = v3(eye);
-        let reach = points.as_slice().iter().fold(0.0, |most, &p| {
-            maxf(most, f64::from(eye.distance_to(v3(p))))
-        });
-        if tools
-            .near(&mut space, &stops, eye, maxf(reach, 0.01), 1)
-            .is_empty()
-        {
-            return 1.0;
-        }
-        let mut share = 1.0;
-        tools.aim(&stops, eye);
-        for &point in points.as_slice() {
-            let point = v3(point);
-            let gap = point - eye;
-            let length = f64::from(gap.length());
-            if length < 0.05 {
-                continue;
-            }
-            let to = point - gap.div_scalar(length).scale(0.02);
-            if let Some(hit) = tools.cast(&mut space, &stops, to, 4) {
-                share = minf(share, f64::from(eye.distance_to(hit.at)) / length);
-            }
-        }
-        share
+        let points: Vec<Vec3> = points.as_slice().iter().map(|&p| v3(p)).collect();
+        self.tools
+            .get_or_insert_with(Tools::new)
+            .world_share(&mut space, &stops, v3(eye), &points)
     }
 }
