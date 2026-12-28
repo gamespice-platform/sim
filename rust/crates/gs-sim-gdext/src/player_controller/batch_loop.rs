@@ -4,7 +4,7 @@
 //! The controllers a steady tick leaves alone go through `GSSimRosterTick` a run at a time; the rest are started and ended
 //! here (or by the controller's own `begin_tick`/`end_tick` when a game overrides a method these loops stand in for).
 
-use godot::builtin::AnyArray;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{CollisionObject3D, Script as EngineScript};
 use godot::prelude::*;
 
@@ -53,7 +53,7 @@ names!(Keys {
     // The event table.
     slots_ready, record_row = "_record_event_row", mark_side, native_table, derive, clear, ints, side, row_count, count,
     // The controller.
-    begin_tick, end_tick, dispatch_events, motor, state, current_command, tunables, body, stats, observe_stats, drive,
+    controller, begin_tick, end_tick, dispatch_events, motor, state, current_command, tunables, body, stats, observe_stats, drive,
     started = "_started", gate_abilities = "_gate_abilities", repeat_command = "_repeat_command",
     position_two_back = "_position_two_back", previous_state = "_previous_state", before_f = "_before_f",
     before_surface = "_before_surface", before_launches = "_before_launches", before_dashes = "_before_dashes",
@@ -724,6 +724,34 @@ fn read_call(of: &Object3, name: &StringName) -> Callable {
     of.get(name).try_to().unwrap_or_else(|_| Callable::invalid())
 }
 
+/// Each row of [param events] in order: its controller's motor events, then the signals its tick end held. A row whose
+/// entity [param find] has no controller for has its events passed over.
+fn emit_rows(k: &Keys, events: &mut Object3, find: impl Fn(i64) -> Option<Object3>) {
+    // A handler may run another tick on the table: walk what it held.
+    let rows: PackedFloat64Array = read(&*events, &k.rows);
+    let sides: PackedInt32Array = read(&*events, &k.side);
+    let ints: PackedInt32Array = read(&*events, &k.ints);
+    let count = read::<i64>(&*events, &k.count).max(0) as usize;
+    let row_count = read::<i64>(&*events, &k.row_count).max(0) as usize;
+    let entity_of =
+        |cursor: usize| (cursor < count).then(|| ints.get(cursor * EVENT_INTS)).flatten().map(i64::from);
+    let mut cursor = 0;
+    for r in 0..row_count {
+        let entity = rows.get(r * EVENT_IN).unwrap_or(-1.0) as i64;
+        let Some(mut c) = find(entity).filter(|c| c.is_instance_valid()) else {
+            while entity_of(cursor) == Some(entity) {
+                cursor += 1;
+            }
+            continue;
+        };
+        if entity_of(cursor) == Some(entity) {
+            let args = [events.to_variant(), (cursor as i64).to_variant()];
+            cursor = usize::try_from(whole(&mut c, &k.dispatch_events, &args)).unwrap_or(cursor);
+        }
+        emit_side(k, &mut c, sides.get(r).map_or(0, i64::from));
+    }
+}
+
 /// Emits what event row `side` holds for `c`: its surface change, the modifiers added and removed, and `simulated`.
 fn emit_side(k: &Keys, c: &mut Object3, side: i64) {
     if side & SIDE_SURFACE != 0 {
@@ -886,6 +914,23 @@ impl GSSimControllerBatch {
         ticked
     }
 
+    /// [method dispatch] for a table the caller derived and clears: a row's entity is an index into [param ids], and
+    /// [param players] has each id's player, whose `controller` is told.
+    #[func]
+    fn dispatch_players(&self, mut events: Gd<Object>, ids: AnyArray, players: AnyDictionary) {
+        crate::calls::hit("GSSimControllerBatch.dispatch_players");
+        let k = &self.k;
+        let players = crate::any_dict::read(players);
+        emit_rows(k, &mut events, |entity| {
+            let id = ids.get(usize::try_from(entity).ok()?)?;
+            let player = players.get(&id)?.try_to::<Option<Gd<Object>>>().ok()??;
+            if !player.is_instance_valid() {
+                return None;
+            }
+            held(&player, &k.controller)
+        });
+    }
+
     /// Emits every event row of [param events] in order: its controller's motor events, then the signals its tick end held.
     /// [param controllers] by entity; one gone since has its events passed over. Answers the events derived.
     #[func]
@@ -893,35 +938,10 @@ impl GSSimControllerBatch {
         crate::calls::hit("GSSimControllerBatch.dispatch");
         let k = &self.k;
         let derived = whole(&mut events, &k.derive, &[]);
-        // A handler may run another tick on the table: walk what it held.
-        let rows: PackedFloat64Array = read(&events, &k.rows);
-        let sides: PackedInt32Array = read(&events, &k.side);
-        let ints: PackedInt32Array = read(&events, &k.ints);
-        let count = read::<i64>(&events, &k.count).max(0) as usize;
-        let row_count = read::<i64>(&events, &k.row_count).max(0) as usize;
-        let entity_of = |cursor: usize| {
-            (cursor < count).then(|| ints.get(cursor * EVENT_INTS)).flatten().map(i64::from)
-        };
-        let mut cursor = 0;
-        for r in 0..row_count {
-            let entity = rows.get(r * EVENT_IN).unwrap_or(-1.0) as i64;
-            let c = usize::try_from(entity)
-                .ok()
-                .and_then(|e| controllers.get(e))
-                .and_then(|c| c.try_to::<Option<Gd<Object>>>().ok().flatten())
-                .filter(|c| c.is_instance_valid());
-            let Some(mut c) = c else {
-                while entity_of(cursor) == Some(entity) {
-                    cursor += 1;
-                }
-                continue;
-            };
-            if entity_of(cursor) == Some(entity) {
-                let args = [events.to_variant(), (cursor as i64).to_variant()];
-                cursor = usize::try_from(whole(&mut c, &k.dispatch_events, &args)).unwrap_or(cursor);
-            }
-            emit_side(k, &mut c, sides.get(r).map_or(0, i64::from));
-        }
+        emit_rows(k, &mut events, |entity| {
+            let c = controllers.get(usize::try_from(entity).ok()?)?;
+            c.try_to::<Option<Gd<Object>>>().ok().flatten()
+        });
         let _ = events.call(&k.clear, &[]);
         derived
     }
