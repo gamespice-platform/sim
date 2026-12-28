@@ -363,6 +363,8 @@ mod motor;
 mod motor2d;
 #[cfg(all(feature = "motor2d", feature = "grid2d"))]
 mod gs_2d;
+mod gs_mobile;
+mod gs_player;
 #[cfg(feature = "motor")]
 mod motor_places;
 #[cfg(feature = "motor")]
