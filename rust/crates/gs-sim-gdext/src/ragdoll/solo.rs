@@ -77,9 +77,18 @@ pub(super) fn advance(k: &Keys, body: &mut Gd<Node>, delta: f64) {
     }
 }
 
-/// The script's `_note_step`, asked only when it has something to do.
+/// Notes where the step left the parts. The script's `_note_step` is asked only for the first step of a set of parts
+/// and for a body come to rest.
 fn note(k: &Keys, body: &mut Gd<Node>) {
-    if !read::<bool>(body, &k.settled) || body.is_processing() {
+    let settled = read::<bool>(body, &k.settled);
+    if !settled
+        && body.is_processing()
+        && let Some(mut keeper) = held::<GSSimRagdollPose>(body, &k.keeper)
+    {
+        let noted = read::<i64>(body, &k.steps_noted) + 1;
+        write(body, &k.steps_noted, noted);
+        keeper.bind_mut().note_between();
+    } else if !settled || body.is_processing() {
         body.call(&k.note_step, &[]);
     }
 }
