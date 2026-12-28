@@ -84,6 +84,7 @@ names!(Keys {
     spaced_direction = "_spaced_direction",
     stamp = "_stamp",
     steer_body = "_steer_body",
+    steer_goal = "_steer_goal",
     steer_toward,
     steer_with_spacing,
     step_delta = "_step_delta",
@@ -95,6 +96,7 @@ names!(Keys {
     tick,
     timed = "_timed",
     walk = "_walk",
+    watch_progress = "_watch_progress",
     waypoint = "_waypoint",
     world_now = "_world_now",
 });
@@ -115,6 +117,8 @@ const PATH_GOAL: u32 = 1 << 9;
 const ASKED_GOAL: u32 = 1 << 10;
 const WORLD_NOW: u32 = 1 << 11;
 const STEER_BODY: u32 = 1 << 12;
+const WATCH_PROGRESS: u32 = 1 << 13;
+const STEER_GOAL: u32 = 1 << 14;
 
 static BRAIN: Stock = Stock::new(
     "gs_npc_ai_brain.gd",
@@ -132,6 +136,8 @@ static BRAIN: Stock = Stock::new(
         "_asked_goal",
         "_world_now",
         "_steer_body",
+        "_watch_progress",
+        "_steer_goal",
     ],
 );
 
@@ -490,6 +496,13 @@ fn clockwork(k: &Keys, b: &Gd<Object>) -> Option<Clockwork> {
 
 /// Where to walk now to end up at `to`: the path's next point, `to` itself with no path, nowhere while a path is owed.
 fn steer_goal(k: &Keys, b: &Gd<Object>, to: Vector3) -> Vector3 {
+    if BRAIN.own(b) & STEER_GOAL != 0 {
+        return vector(b.clone().call(&k.steer_goal, &[to.to_variant()]));
+    }
+    steer_goal_here(k, b, to)
+}
+
+fn steer_goal_here(k: &Keys, b: &Gd<Object>, to: Vector3) -> Vector3 {
     let goal = path_goal(k, b, to);
     if goal != NOWHERE {
         return goal;
@@ -604,6 +617,14 @@ fn asked_here(k: &Keys, b: &Gd<Object>, director: &Gd<Object>, to: Vector3) -> V
 
 /// A body that has not moved for `stuck_seconds` on its way walks straight at the goal for a while.
 fn watch_progress(k: &Keys, b: &Gd<Object>, here: Vector3, to: Vector3) {
+    if BRAIN.own(b) & WATCH_PROGRESS != 0 {
+        b.clone().call(&k.watch_progress, &[here.to_variant(), to.to_variant()]);
+    } else {
+        watch_progress_here(k, b, here, to);
+    }
+}
+
+fn watch_progress_here(k: &Keys, b: &Gd<Object>, here: Vector3, to: Vector3) {
     let mut me = b.clone();
     let now = world_now(b);
     let at: Vector3 = read(b, &k.progress_at);
@@ -751,6 +772,27 @@ impl GSSimNpcAiMotion {
     fn halt(&self, brain: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiMotion.halt");
         KEYS.with(|k| halt_here(k, &brain));
+    }
+
+    /// `_steer_goal`.
+    #[func]
+    fn steer_goal(&self, brain: Gd<Object>, to: Vector3) -> Vector3 {
+        crate::calls::hit("GSSimNpcAiMotion.steer_goal");
+        KEYS.with(|k| steer_goal_here(k, &brain, to))
+    }
+
+    /// `_watch_progress`.
+    #[func]
+    fn watch_progress(&self, brain: Gd<Object>, here: Vector3, to: Vector3) {
+        crate::calls::hit("GSSimNpcAiMotion.watch_progress");
+        KEYS.with(|k| watch_progress_here(k, &brain, here, to));
+    }
+
+    /// `_avoider`: the avoidance node while it is switched on.
+    #[func]
+    fn avoider(&self, brain: Gd<Object>) -> Option<Gd<Object>> {
+        crate::calls::hit("GSSimNpcAiMotion.avoider");
+        KEYS.with(|k| avoider(k, &brain))
     }
 
     #[func]

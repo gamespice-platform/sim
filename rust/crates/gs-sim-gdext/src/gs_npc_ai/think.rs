@@ -734,6 +734,20 @@ impl GSSimNpcAiThink {
         listen(&brain, &mut conditions);
     }
 
+    /// `_sched`: the live scheduler, looked for once a second while there is none.
+    #[func]
+    fn scheduler(&self, brain: Gd<Object>) -> Option<Gd<Object>> {
+        crate::calls::hit("GSSimNpcAiThink.scheduler");
+        KEYS.with(|k| scheduler(k, &brain))
+    }
+
+    /// `_is_enemy`.
+    #[func]
+    fn is_enemy(&self, brain: Gd<Object>, id: StringName) -> bool {
+        crate::calls::hit("GSSimNpcAiThink.is_enemy");
+        KEYS.with(|k| held::<Object>(&brain, &k.director).is_some_and(|d| director::candidate(&d, &id).is_some()))
+    }
+
     /// `_report`.
     #[func]
     fn report(&self, brain: Gd<Object>, id: StringName, at: Vector3, velocity: Vector3, now: f64) {
