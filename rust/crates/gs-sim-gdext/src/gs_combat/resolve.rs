@@ -1,33 +1,33 @@
-//! `GSCombatManager.resolve_shot` for a batch of shots: validated, traced against the world and the registered hitbox
-//! sets, resolved, applied to the victims' health and announced, without a script call per shot.
+//! `GSCombatManager.resolve_shot`: a shot validated, rewound, traced against the world and the registered hitbox sets,
+//! resolved, applied to the victims' health and announced, without a script call per pellet or per victim.
 //!
-//! What still reaches script: a class that overrides one of the hooks named in the [`Stock`] tables below (its whole
-//! shot goes to `resolve_shot`), a manager with `trace_shots` on (its log lines are the script's), the game's `adjust`,
-//! `team_of`, `pass_through_fn`, material and observer callables, a breakable pane, and the manager's own signals.
+//! What still reaches script: a class that overrides one of the hooks named in the [`Stock`] tables below, the game's
+//! `adjust`, `team_of`, `pass_through_fn`, material, rewind and observer callables, an immunity rule, a breakable
+//! pane, and the manager's own signals. Hitbox sets and boxes are read as data: a subclass with a ray of its own is
+//! not asked.
+
+use std::collections::HashMap;
 
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{
-    GDScript, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, Time, World3D,
+    CollisionObject3D, GDScript, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
+    Time, World3D,
 };
+use godot::obj::InstanceId;
 use godot::prelude::*;
 use gs_sim_damage::{
     Damage, DamageType, GroupScales, Refused, Resolver, Rules, Side, Sides, Vitals, coarse, side_of,
 };
 use gs_sim_math::Vec3;
 use gs_sim_weapon::bullet::{
-    Found, HitSet, Hitbox, Shape, V3, WorldHit, WorldTrace, Xform, bounce, hits_bounds, normalized,
-    trace_ray,
+    Found, HitSet, Hitbox, Pen, Shape, V3, WorldHit, WorldTrace, Xform, bounce, grazing_deg,
+    hits_bounds, normalized, trace_ray,
 };
 
 use crate::any_dict;
 use crate::names::{held, names, read, write};
 use crate::sever::group_of;
 use crate::stock::Stock;
-
-mod pierce;
-mod splash;
-
-use pierce::Pierce;
 
 type Obj = Gd<Object>;
 
@@ -36,6 +36,7 @@ names!(Keys {
     alive,
     allow,
     amount,
+    are_team_mates,
     armour,
     armour_absorbed,
     armour_changed,
@@ -43,13 +44,18 @@ names!(Keys {
     armour_wear,
     attacker,
     base_amount,
+    begin_shot,
+    body_cost,
+    body_zones,
     bounds_offset,
     bounds_radius,
     buckets = "_buckets",
     burst,
     cannot_die,
+    collider,
     collision_mask,
     config,
+    contains_point,
     context,
     critical,
     critical_chance,
@@ -64,13 +70,16 @@ names!(Keys {
     damaged,
     damages,
     default_damage_type,
+    default_resistance,
     deferred,
     died,
     direction,
     distance,
+    duplicate_scaled,
     emit_limb = "_emit_limb_hit",
     enabled,
     entity_killed,
+    exclude,
     exclude_rids,
     falloff,
     falloff_end,
@@ -98,6 +107,9 @@ names!(Keys {
     invulnerable_until_tick,
     is_authority,
     is_broken,
+    is_immune,
+    kind = "type",
+    lag_compensation,
     last_damage_tick,
     last_fatal,
     last_stand_health,
@@ -106,13 +118,25 @@ names!(Keys {
     lethal_is_final,
     limb,
     limiter = "_shot_limiter",
+    log_damages = "_log_damages",
+    make_limiter = "_make_limiter",
+    material,
+    material_fn,
+    material_shape_fn,
+    materials,
+    max_depth,
     max_health,
     max_origin_error,
+    max_passes,
     max_range,
+    max_rewind_sec,
+    max_ricochets,
     maximum,
+    min_damage,
     minimum,
     multipliers = "_multipliers",
     new,
+    normal,
     origin,
     origins = "_origins",
     owner = "_owner",
@@ -123,18 +147,31 @@ names!(Keys {
     pellets,
     penetration,
     penetration_enabled,
+    penetration_players,
+    penetration_scale,
     penetrations,
     point,
+    power,
     precedence,
     radius,
     rate,
     ray_observer,
+    reference_speed,
+    reflection,
     refusal,
     refused,
     reject_future_ticks,
+    resolve,
     resolve_owner,
     resolve_shot,
     resolver,
+    restore_fn,
+    rewind_fn,
+    rewinds = "_rewinds",
+    ricochet_angle,
+    ricochet_enabled,
+    ricochet_keep,
+    ricochet_materials,
     ricochets,
     rules,
     self_damage,
@@ -143,95 +180,42 @@ names!(Keys {
     sets = "_sets",
     sets_revision,
     shape,
+    sheet_thickness,
     shot,
     shot_refused,
     shot_resolved,
     shots_refused = "_shots_refused",
     shots_resolved = "_shots_resolved",
-    splash_radius,
-    sweep = "sweep_interval_ms",
-    team_of,
-    tick,
-    trace,
-    trace_shots,
-    tracer = "_tracer",
-    body_cost,
-    body_zones,
-    by_entity = "_by_entity",
-    default_resistance,
-    material_fn,
-    material_shape_fn,
-    materials,
-    max_depth,
-    max_passes,
-    max_ricochets,
-    min_damage,
-    penetration_players,
-    penetration_scale,
-    power,
-    reference_speed,
-    refresh,
-    ricochet_angle,
-    ricochet_enabled,
-    ricochet_keep,
-    ricochet_materials,
-    sheet_thickness,
     speed,
     sphere_observer,
     splash_damage,
     splash_hurts_owner,
+    splash_radius,
     splash_type,
-    kind = "type",
+    sweep = "sweep_interval_ms",
+    team_of,
+    tick,
+    tick_rate,
+    trace,
+    trace_pellet,
+    trace_shots,
+    tracer = "_tracer",
     uses_hit_groups,
     victim,
     weapon_id,
     world = "_world",
+    world_ray = "_world_ray",
 });
 
 thread_local! {
     static KEYS: Keys = Keys::default();
 }
 
-static MANAGERS: Stock = Stock::new(
-    "gs_combat_manager.gd",
-    &[
-        "resolve_shot",
-        "_validate_shot",
-        "_correct_origin",
-        "_begin_rewind",
-        "_end_rewind",
-        "_trace_shot",
-        "_trace_pellet",
-        "pass_through_sets",
-        "_append_pass_through",
-        "_apply_damages",
-        "_entity_id_of",
-        "health_of",
-        "hitboxes_of",
-        "damage_type",
-        "_apply_splash",
-        "_ricochets_off",
-        "_set_of",
-    ],
-);
-static TRACES: Stock = Stock::new(
-    "gs_trace_physics.gd",
-    &["ray", "_world_ray", "_is_excluded", "sphere_overlap", "line_of_sight"],
-);
+static MANAGERS: Stock = Stock::new("gs_combat_manager.gd", &["resolve_shot"]);
+static TRACES: Stock = Stock::new("gs_trace_physics.gd", &["_world_ray"]);
 static TRACERS: Stock = Stock::new(
     "gs_pellet_tracer.gd",
-    &[
-        "trace_pellet",
-        "begin_shot",
-        "sets_near",
-        "wall_exit",
-        "sheet_exit",
-        "_step_world",
-        "_step_body",
-        "_advance",
-        "_ricochet",
-        "_walk",
-    ],
+    &["trace_pellet", "begin_shot", "sets_near"],
 );
 static RESOLVERS: Stock = Stock::new(
     "gs_damage_resolver.gd",
@@ -239,44 +223,12 @@ static RESOLVERS: Stock = Stock::new(
 );
 static HEALTHS: Stock = Stock::new("gs_health.gd", &["apply"]);
 static LIMITERS: Stock = Stock::new("gs_rate_limiter.gd", &["allow"]);
-static SETS: Stock = Stock::new(
-    "gs_hitbox_set.gd",
-    &[
-        "intersect_ray",
-        "may_be_hit",
-        "bounds_centre",
-        "closest_point",
-        "overlaps_sphere",
-        "contains_point",
-        "entity_owner",
-    ],
-);
-static BOXES: Stock = Stock::new(
-    "gs_hitbox.gd",
-    &["intersect_ray", "effective_group", "closest_point", "overlaps_sphere"],
-);
-static PENS: Stock = Stock::new(
-    "gs_penetration.gd",
-    &[
-        "enabled",
-        "resistance_of",
-        "wall_cost",
-        "body_cost_of",
-        "speed_at",
-        "speed_factor",
-        "ricochets",
-        "strength",
-        "duplicate_scaled",
-    ],
-);
-static SHOTS: Stock = Stock::new("gs_shot.gd", &["splash_at"]);
-static IMMUNE: Stock = Stock::new("gs_damage_immunity.gd", &["is_immune"]);
 
 const DAMAGE: &str = "res://addons/gs_combat/core/gs_damage.gd";
-/// How far past what a round went through it starts again.
-const PAST: f32 = 0.01;
-/// How far off a face a ricochet starts.
-const OFF_FACE: f32 = 0.02;
+/// How far past a broken pane the round starts again.
+const PANE_STEP: f32 = 0.01;
+/// How far off the wall a ricochet starts.
+const BOUNCE_STEP: f32 = 0.02;
 
 fn v3(v: Vector3) -> V3 {
     [v.x, v.y, v.z]
@@ -338,10 +290,8 @@ struct Bodies {
     nodes: Vec<Gd<Node3D>>,
     sets: Vec<HitSet>,
     boxes: Vec<Vec<Gd<Node3D>>>,
-    /// A set of a class with hooks of its own.
-    own_sets: bool,
-    /// What [`Self::all_plain`] found.
-    plain: Option<bool>,
+    /// The entity each set is registered for; 0 when it is not.
+    ids: Vec<i64>,
 }
 
 impl Bodies {
@@ -350,11 +300,18 @@ impl Bodies {
             revision: read(manager, &k.sets_revision),
             ..Self::default()
         };
+        let ids: HashMap<InstanceId, i64> = dictionary(manager, &k.sets)
+            .iter_shared()
+            .filter_map(|(id, set)| {
+                let set = set.try_to::<Option<Obj>>().ok().flatten()?;
+                Some((set.instance_id(), id.try_to().ok()?))
+            })
+            .collect();
         for item in list(manager, &k.set_list).iter_shared() {
             let Some(node) = item.try_to::<Option<Gd<Node3D>>>().ok().flatten() else {
                 continue;
             };
-            out.own_sets |= SETS.own(&node) != 0;
+            out.ids.push(ids.get(&node.instance_id()).copied().unwrap_or(0));
             let offset: Vector3 = read(&node, &k.bounds_offset);
             out.sets.push(HitSet {
                 centre: v3(node.get_global_transform() * offset),
@@ -368,18 +325,18 @@ impl Bodies {
         out
     }
 
-    /// Reads the boxes of every set on a pellet's line; false when one of them has hooks of its own.
-    fn ready(&mut self, k: &Keys, from: V3, dir: V3, max: f64) -> bool {
-        // `hits_bounds` is geometry only; `enabled` is read with the boxes.
-        (0..self.sets.len()).all(|at| {
-            !self.sets[at].pending
-                || !hits_bounds(&self.sets[at], from, dir, max)
-                || self.fill(k, at)
-        })
+    /// Reads the boxes of every set on a pellet's line.
+    fn ready(&mut self, k: &Keys, from: V3, dir: V3, max: f64) {
+        for at in 0..self.sets.len() {
+            // `hits_bounds` is geometry only; `enabled` is read with the boxes.
+            if !self.sets[at].pending || !hits_bounds(&self.sets[at], from, dir, max) {
+                continue;
+            }
+            self.fill(k, at);
+        }
     }
 
-    /// Reads one set's boxes; false, and still pending, when a box's class has hooks of its own.
-    fn fill(&mut self, k: &Keys, at: usize) -> bool {
+    fn fill(&mut self, k: &Keys, at: usize) {
         let set = &mut self.sets[at];
         set.pending = false;
         set.enabled = read(&self.nodes[at], &k.enabled);
@@ -387,12 +344,6 @@ impl Bodies {
             let Some(node) = item.try_to::<Option<Gd<Node3D>>>().ok().flatten() else {
                 continue;
             };
-            if BOXES.own(&node) != 0 {
-                set.pending = true;
-                set.boxes.clear();
-                self.boxes[at].clear();
-                return false;
-            }
             let mut hitbox = Hitbox::new(
                 xform(node.get_global_transform()),
                 Shape::from_code(read(&node, &k.shape)),
@@ -406,111 +357,182 @@ impl Bodies {
             set.boxes.push(hitbox);
             self.boxes[at].push(node);
         }
-        true
     }
 
-    /// Whether no box of any set has hooks of its own, for a shot whose whole path is not known when it starts.
-    fn all_plain(&mut self, k: &Keys) -> bool {
-        if let Some(plain) = self.plain {
-            return plain;
-        }
-        let plain = self.nodes.iter().all(|node| {
-            list(node, &k.hitboxes).iter_shared().all(|item| {
-                item.try_to::<Option<Gd<Node3D>>>()
-                    .ok()
-                    .flatten()
-                    .is_none_or(|hitbox| BOXES.own(&hitbox) == 0)
-            })
-        });
-        self.plain = Some(plain);
-        plain
-    }
-
-    /// Whether a sphere touches a box of a set that is on. Call after [`Self::all_plain`].
-    fn touches(&mut self, k: &Keys, at: usize, centre: V3, r: f64) -> bool {
+    /// The point of a set's boxes nearest to `centre`; `None` when none of them is within `radius`.
+    fn nearest(&mut self, k: &Keys, at: usize, centre: Vector3, radius: f64) -> Option<Vector3> {
         if self.sets[at].pending {
             self.fill(k, at);
         }
         let set = &self.sets[at];
-        set.enabled && set.boxes.iter().any(|b| b.overlaps_sphere(centre, r))
+        let from = v3(centre);
+        if !set.enabled || !set.boxes.iter().any(|b| b.overlaps_sphere(from, radius)) {
+            return None;
+        }
+        let mut best = (f32::INFINITY, vector(set.centre));
+        for hitbox in set.boxes.iter().filter(|b| b.enabled) {
+            let point = vector(hitbox.closest_point(from));
+            let far = point.distance_squared_to(centre);
+            if far < best.0 {
+                best = (far, point);
+            }
+        }
+        Some(best.1)
     }
 }
 
-/// The body a world ray met.
+/// What a ray met, for the pane and the material questions.
 struct Met {
     collider: Variant,
-    rid: Rid,
+    rid: Option<Rid>,
     shape: i64,
+    material: Option<StringName>,
 }
 
-/// `GSTracePhysics._world_ray`, keeping what the last ray met.
+/// `GSTrace._world_ray`, keeping what the last ray met.
 struct Space {
-    space: Gd<PhysicsDirectSpaceState3D>,
-    query: Gd<PhysicsRayQueryParameters3D>,
-    /// What the trace excludes for everybody.
-    base: Array<Rid>,
+    /// `None` for a trace without a world (every ray misses) or with a `_world_ray` of its own.
+    direct: Option<(Gd<PhysicsDirectSpaceState3D>, Gd<PhysicsRayQueryParameters3D>)>,
+    own: bool,
+    trace: Obj,
+    first: Array<Rid>,
     skip: Array<Rid>,
-    material_fn: Option<Callable>,
-    material_shape_fn: Option<Callable>,
+    by_body: Option<Callable>,
+    by_shape: Option<Callable>,
     met: Option<Met>,
 }
 
 impl Space {
-    fn new(k: &Keys, trace: &Obj) -> Option<Self> {
-        let world = held::<World3D>(trace, &k.world)?;
-        let space = world.clone().get_direct_space_state()?;
-        let mut query = PhysicsRayQueryParameters3D::new_gd();
-        let base: Array<Rid> = read(trace, &k.exclude_rids);
-        let skip = base.duplicate_shallow();
-        query.set_collision_mask(read::<u32>(trace, &k.collision_mask));
-        query.set_collide_with_areas(false);
-        query.set_collide_with_bodies(true);
-        query.set_hit_from_inside(false);
-        query.set_exclude(&skip);
-        Some(Self {
-            space,
-            query,
-            base,
+    fn new(k: &Keys, trace: &Obj) -> Self {
+        let own = TRACES.own(trace) != 0;
+        let first: Array<Rid> = read(trace, &k.exclude_rids);
+        let skip = first.duplicate_shallow();
+        let space = if own {
+            None
+        } else {
+            held::<World3D>(trace, &k.world).and_then(|mut w| w.get_direct_space_state())
+        };
+        let direct = space.map(|space| {
+            let mut query = PhysicsRayQueryParameters3D::new_gd();
+            query.set_collision_mask(read::<u32>(trace, &k.collision_mask));
+            query.set_collide_with_areas(false);
+            query.set_collide_with_bodies(true);
+            query.set_hit_from_inside(false);
+            query.set_exclude(&skip);
+            (space, query)
+        });
+        Self {
+            direct,
+            own,
+            trace: trace.clone(),
+            first,
             skip,
-            material_fn: callable(trace, &k.material_fn),
-            material_shape_fn: callable(trace, &k.material_shape_fn),
+            by_body: callable(trace, &k.material_fn),
+            by_shape: callable(trace, &k.material_shape_fn),
             met: None,
-        })
+        }
     }
 
-    /// Forgets the panes the last pellet broke.
-    fn reset(&mut self) {
-        self.skip = self.base.duplicate_shallow();
-        self.query.set_exclude(&self.skip);
+    /// Lets the rays after this one through a body.
+    fn pass(&mut self, k: &Keys, rid: Rid) {
+        self.skip.push(rid);
+        if let Some((_, query)) = &mut self.direct {
+            query.set_exclude(&self.skip);
+        }
+        if self.own {
+            write(&mut self.trace, &k.exclude_rids, &self.skip);
+        }
     }
 
-    /// The game's name for the surface, empty without a lookup.
+    /// The next pellet meets again what this one went through.
+    fn close(&mut self, k: &Keys) {
+        if self.skip.len() == self.first.len() {
+            return;
+        }
+        self.skip = self.first.duplicate_shallow();
+        if let Some((_, query)) = &mut self.direct {
+            query.set_exclude(&self.skip);
+        }
+        if self.own {
+            write(&mut self.trace, &k.exclude_rids, &self.first);
+        }
+    }
+
     fn material(&self, met: &Met) -> StringName {
-        let told = if let Some(of_shape) = &self.material_shape_fn {
-            of_shape.call(&[met.collider.clone(), met.shape.to_variant()])
-        } else if let Some(of_body) = &self.material_fn {
-            of_body.call(&[met.collider.clone()])
+        if let Some(known) = &met.material {
+            return known.clone();
+        }
+        let told = if let Some(ask) = &self.by_shape {
+            ask.call(&[met.collider.clone(), met.shape.to_variant()])
+        } else if let Some(ask) = &self.by_body {
+            ask.call(std::slice::from_ref(&met.collider))
         } else {
             return StringName::default();
         };
-        told.try_to::<StringName>()
-            .or_else(|_| told.try_to::<GString>().map(|t| StringName::from(&t)))
-            .unwrap_or_default()
+        told.try_to_relaxed::<StringName>().unwrap_or_default()
     }
 
-    fn pass(&mut self, rid: Rid) {
-        self.skip.push(rid);
-        self.query.set_exclude(&self.skip);
+    fn own_ray(&mut self, k: &Keys, from: V3, dir: V3, max: f64) -> Option<WorldHit> {
+        let hit = self
+            .trace
+            .call(
+                &k.world_ray,
+                &[
+                    vector(from).to_variant(),
+                    vector(dir).to_variant(),
+                    max.to_variant(),
+                ],
+            )
+            .try_to::<Option<Obj>>()
+            .ok()
+            .flatten()?;
+        let distance: f64 = read(&hit, &k.distance);
+        if distance < 0.0 {
+            return None;
+        }
+        let collider = hit.get(&k.collider);
+        self.met = Some(Met {
+            rid: collider
+                .try_to::<Option<Gd<CollisionObject3D>>>()
+                .ok()
+                .flatten()
+                .map(|body| body.get_rid()),
+            collider,
+            shape: -1,
+            material: Some(read(&hit, &k.material)),
+        });
+        Some(struck(
+            distance,
+            read(&hit, &k.point),
+            read(&hit, &k.normal),
+        ))
+    }
+}
+
+fn struck(distance: f64, point: Vector3, normal: Vector3) -> WorldHit {
+    WorldHit {
+        distance,
+        point: v3(point),
+        normal: v3(normal),
+        material: 0,
+        resistance: 0.0,
+        ricochet: false,
+        sheet: 0.0,
+        pane: false,
     }
 }
 
 impl WorldTrace for Space {
     fn ray(&mut self, from: V3, dir: V3, max: f64) -> Option<WorldHit> {
-        let start = vector(from);
         self.met = None;
-        self.query.set_from(start);
-        self.query.set_to(start + vector(dir) * max as f32);
-        let hit = self.space.intersect_ray(&self.query);
+        if self.own {
+            return KEYS.with(|k| self.own_ray(k, from, dir, max));
+        }
+        let (space, query) = self.direct.as_mut()?;
+        let start = vector(from);
+        query.set_from(start);
+        query.set_to(start + vector(dir) * max as f32);
+        let hit = space.intersect_ray(&*query);
         if hit.is_empty() {
             return None;
         }
@@ -518,23 +540,89 @@ impl WorldTrace for Space {
         let normal: Vector3 = hit.get("normal")?.to();
         self.met = Some(Met {
             collider: hit.get("collider")?,
-            rid: hit.get("rid")?.to(),
+            rid: hit.get("rid").and_then(|rid| rid.try_to().ok()),
             shape: hit
                 .get("shape")
-                .and_then(|s| s.try_to().ok())
+                .and_then(|shape| shape.try_to().ok())
                 .unwrap_or(-1),
+            material: None,
         });
-        Some(WorldHit {
-            distance: f64::from(start.distance_to(point)),
-            point: v3(point),
-            normal: v3(normal),
-            material: 0,
-            resistance: 0.0,
-            ricochet: false,
-            sheet: 0.0,
-            pane: false,
+        Some(struck(
+            f64::from(start.distance_to(point)),
+            point,
+            normal,
+        ))
+    }
+}
+
+/// A number a dictionary holds under a name, as a StringName or a String.
+fn named(of: &VarDictionary, name: &StringName) -> Option<f64> {
+    of.get(name)
+        .or_else(|| of.get(&name.to_string()))?
+        .try_to_relaxed::<f64>()
+        .ok()
+}
+
+/// A shot's `GSPenetration`, scaled.
+struct Round {
+    pen: Pen,
+    listed: Variant,
+    materials: VarDictionary,
+    zones: VarDictionary,
+    sheets: VarDictionary,
+    resistance: f64,
+}
+
+impl Round {
+    /// `None` for a round that goes through nothing.
+    fn open(k: &Keys, manager: &Obj, of: &Obj, scale: f64) -> Option<Self> {
+        let power: f64 = read(of, &k.power);
+        let pen = Pen {
+            power: power * scale,
+            max_depth: read(of, &k.max_depth),
+            body_cost: read(of, &k.body_cost),
+            speed: read(of, &k.speed),
+            reference_speed: read(of, &k.reference_speed),
+            min_damage: read(of, &k.min_damage),
+            max_passes: read(of, &k.max_passes),
+            ricochet_angle: read(of, &k.ricochet_angle),
+            ricochet_keep: read(of, &k.ricochet_keep),
+            max_ricochets: read(of, &k.max_ricochets),
+            ricochet_enabled: read(manager, &k.ricochet_enabled),
+            players: read(manager, &k.penetration_players),
+            ..Pen::default()
+        };
+        (power > 0.0 && pen.power > 0.0 && pen.max_passes > 0).then(|| Self {
+            pen,
+            listed: of.get(&k.ricochet_materials),
+            materials: dictionary(of, &k.materials),
+            zones: dictionary(of, &k.body_zones),
+            sheets: dictionary(manager, &k.sheet_thickness),
+            resistance: read(of, &k.default_resistance),
         })
     }
+
+    fn bounces(&self, material: &StringName, dir: V3, normal: V3, bounces: i64) -> bool {
+        let square: f32 = normal.iter().map(|n| n * n).sum();
+        self.pen.ricochet_enabled
+            && bounces < self.pen.max_ricochets
+            && square >= 0.25
+            && self.pen.ricochet_angle > 0.0
+            && grazing_deg(dir, normal) <= self.pen.ricochet_angle
+            && self
+                .listed
+                .call("has", &[material.to_string().to_variant()])
+                .booleanize()
+    }
+}
+
+/// What a round has spent when it meets a body.
+#[derive(Clone, Copy)]
+struct Wear {
+    strength: f64,
+    passes: i64,
+    walls: i64,
+    bounces: i64,
 }
 
 fn type_of(k: &Keys, of: &Obj) -> DamageType {
@@ -659,9 +747,6 @@ struct Desk {
     resolver: Obj,
     adjust: Option<Callable>,
     observer: Option<Callable>,
-    sphere_observer: Option<Callable>,
-    pass_fn: Option<Callable>,
-    immunity: Option<Obj>,
     teams: Teams,
     pure: Resolver,
     own_groups: Vec<StringName>,
@@ -669,40 +754,26 @@ struct Desk {
     owners: VarDictionary,
     bodies: Bodies,
     script: Option<Gd<GDScript>>,
+    own_resolver: bool,
+    immunity: Option<Obj>,
+    /// Bodies may have moved, died or come back since they were read.
+    stale: bool,
 }
 
 impl Desk {
-    /// `None` when a class in the chain has a rule of its own, or the shots are to be logged.
+    /// `None` for a manager that is not set up.
     fn open(k: &Keys, manager: &Obj) -> Option<Self> {
         let config = held::<Object>(manager, &k.config)?;
         let trace = held::<Object>(manager, &k.trace)?;
         let resolver = held::<Object>(manager, &k.resolver)?;
         let rules = rules_of(k, &held::<Object>(&resolver, &k.rules)?);
-        let limiter = held::<Object>(manager, &k.limiter)?;
         let teams = callable(&resolver, &k.team_of);
-        let immunity = held::<Object>(&resolver, &k.immunity);
-        if MANAGERS.own(manager) != 0
-            || TRACES.own(&trace) != 0
-            || RESOLVERS.own(&resolver) != 0
-            || LIMITERS.own(&limiter) != 0
-            || held::<Object>(manager, &k.tracer).is_some_and(|t| TRACERS.own(&t) != 0)
-            || immunity.as_ref().is_some_and(|i| IMMUNE.own(i) != 0)
-            || read(&config, &k.trace_shots)
-        {
-            return None;
-        }
         let bodies = Bodies::gather(k, manager);
-        if bodies.own_sets {
-            return None;
-        }
         let (groups, own_groups) = groups_of(k, &resolver);
         Some(Self {
             manager: manager.clone(),
             adjust: callable(&resolver, &k.adjust),
             observer: callable(&trace, &k.ray_observer),
-            sphere_observer: callable(&trace, &k.sphere_observer),
-            pass_fn: callable(manager, &k.pass_through_fn),
-            immunity,
             teams: Teams(teams),
             pure: Resolver {
                 rules,
@@ -715,8 +786,11 @@ impl Desk {
             bodies,
             config,
             trace,
+            own_resolver: RESOLVERS.own(&resolver) != 0,
+            immunity: held::<Object>(&resolver, &k.immunity),
             resolver,
             script: None,
+            stale: false,
         })
     }
 
@@ -724,14 +798,33 @@ impl Desk {
         entry(&dictionary(&self.manager, &k.healths), id)
     }
 
+    fn mates(&self, k: &Keys, a: i64, b: i64) -> bool {
+        if self.own_resolver {
+            self.resolver
+                .clone()
+                .call(&k.are_team_mates, &[a.to_variant(), b.to_variant()])
+                .booleanize()
+        } else {
+            Resolver::are_team_mates(&self.teams, a, b)
+        }
+    }
+
     fn refusal(&self, k: &Keys, shot: &Obj, attacker: i64) -> Option<&'static str> {
         if read(&self.config, &k.reject_future_ticks) && read::<i64>(shot, &k.tick) < 0 {
             return Some("negative tick");
         }
-        if let Some(mut limiter) = held::<Object>(&self.manager, &k.limiter)
-            && !allow(k, &mut limiter, attacker)
-        {
-            return Some("shot rate exceeded");
+        if held::<Object>(&self.manager, &k.limiter).is_none() {
+            self.manager.clone().call(&k.make_limiter, &[]);
+        }
+        if let Some(mut limiter) = held::<Object>(&self.manager, &k.limiter) {
+            let allowed = if LIMITERS.own(&limiter) == 0 {
+                allow(k, &mut limiter, attacker)
+            } else {
+                limiter.call(&k.allow, &[attacker.to_variant()]).booleanize()
+            };
+            if !allowed {
+                return Some("shot rate exceeded");
+            }
         }
         self.healthy(k, attacker)
             .is_some_and(|h| !read::<bool>(&h, &k.alive))
@@ -766,106 +859,201 @@ impl Desk {
             .ok()
     }
 
-    /// `resolve_shot`; false when this shot is one for the script, before anything of it was done.
-    fn shot(&mut self, k: &Keys, shot: &mut Obj) -> bool {
-        let pellets: Array<Vector3> = read(shot, &k.pellets);
-        let deferred: bool = read(shot, &k.deferred);
-        let bursts = read::<f64>(shot, &k.splash_radius) > 0.0;
-        if Pierce::scripted(k, &self.manager, shot) || (bursts && SHOTS.own(shot) != 0) {
-            return false;
-        }
-        let pierce = Pierce::of(k, &self.manager, shot);
-        if self.bodies.revision != read::<i64>(&self.manager, &k.sets_revision) {
-            self.regather(k);
-        }
-        if self.bodies.own_sets {
-            return false;
-        }
-        let rules = &self.pure.rules;
-        let passes = self.pass_fn.is_some()
-            || rules.pass_through_team_mates
-            || rules.pass_through_team_mate_at_muzzle;
-        let turns = pierce.as_ref().is_some_and(Pierce::turns);
-        if (bursts || passes || turns) && !self.bodies.all_plain(k) {
-            return false;
-        }
+    /// `resolve_shot`.
+    fn shot(&mut self, k: &Keys, shot: &mut Obj, view_tick: f64) {
         let attacker: i64 = read(shot, &k.attacker);
-        let max: f64 = read(shot, &k.max_range);
-        let told: Vector3 = read(shot, &k.origin);
-        let most: f64 = read(&self.config, &k.max_origin_error);
-        let origin = self
-            .believed(k, attacker)
-            .filter(|b| f64::from(b.distance_to(told)) > most)
-            .unwrap_or(told);
-        let clear = deferred
-            || pellets
-                .iter_shared()
-                .all(|dir| self.bodies.ready(k, v3(origin), v3(dir), max));
-        if !clear {
-            return false;
-        }
-        let Some(mut space) = Space::new(k, &self.trace) else {
-            return false;
-        };
-
         if let Some(why) = self.refusal(k, shot, attacker) {
             let count: i64 = read(&self.manager, &k.shots_refused);
             write(&mut self.manager, &k.shots_refused, count + 1);
             self.manager
                 .emit_signal(&k.shot_refused, &[shot.to_variant(), why.to_variant()]);
-            return true;
+            return;
         }
-        if origin != told {
-            write(shot, &k.origin, origin);
+        let told: Vector3 = read(shot, &k.origin);
+        let most: f64 = read(&self.config, &k.max_origin_error);
+        if let Some(believed) = self.believed(k, attacker)
+            && f64::from(believed.distance_to(told)) > most
+        {
+            write(shot, &k.origin, believed);
         }
 
-        let kind = self.damage_type(k, shot);
-        self.pure.types = kind.iter().map(|t| type_of(k, t)).collect();
+        // Nothing between here and the restore may return early.
+        let restore = self.rewind(k, shot, view_tick);
+        if self.stale
+            || restore.is_some()
+            || self.bodies.revision != read::<i64>(&self.manager, &k.sets_revision)
+        {
+            self.regather(k);
+        }
+        self.trace_shot(k, shot);
+        if read::<f64>(shot, &k.splash_radius) > 0.0 {
+            self.splash(k, shot, attacker);
+        }
+        if let Some(restore) = &restore {
+            restore.call(&[]);
+        }
+
+        let died = read(&self.manager, &k.is_authority) && self.apply_all(k, shot);
+        self.stale = restore.is_some() || died;
+        let count: i64 = read(&self.manager, &k.shots_resolved);
+        write(&mut self.manager, &k.shots_resolved, count + 1);
+        if read(&self.config, &k.trace_shots) {
+            self.manager.call(&k.log_damages, &[shot.to_variant()]);
+        }
+        self.manager
+            .emit_signal(&k.shot_resolved, &[shot.to_variant()]);
+    }
+
+    /// Puts the world back to what the shooter saw; the callable that restores it.
+    fn rewind(&mut self, k: &Keys, shot: &Obj, view_tick: f64) -> Option<Callable> {
+        if view_tick < 0.0 || !read::<bool>(&self.config, &k.lag_compensation) {
+            return None;
+        }
+        let back = callable(&self.manager, &k.rewind_fn)?;
+        let restore = callable(&self.manager, &k.restore_fn)?;
+        let most: f64 = self
+            .config
+            .call(&k.max_rewind_sec, &[])
+            .try_to_relaxed()
+            .unwrap_or(0.0);
+        let rate: f64 = self
+            .manager
+            .get(&k.tick_rate)
+            .try_to_relaxed()
+            .unwrap_or(0.0);
+        let oldest = read::<i64>(shot, &k.tick) as f64 - most * rate;
+        back.call(&[view_tick.max(oldest).to_variant()]);
+        let count: i64 = read(&self.manager, &k.rewinds);
+        write(&mut self.manager, &k.rewinds, count + 1);
+        Some(restore)
+    }
+
+    /// The pellets of a shot.
+    fn trace_shot(&mut self, k: &Keys, shot: &mut Obj) {
         for name in [&k.impacts, &k.penetrations, &k.ricochets] {
             shot.get(name).call("clear", &[]);
         }
-        let mine = entry(&self.sets, attacker).map(|s| s.instance_id());
+        let pellets: Array<Vector3> = read(shot, &k.pellets);
+        let mut impacts: Array<Vector3> = read(shot, &k.impacts);
+        let mut flight = self.flight(k, shot);
+        if read(shot, &k.deferred) {
+            for dir in pellets.iter_shared() {
+                impacts.push(flight.origin + dir * flight.max as f32);
+            }
+            return;
+        }
+        let mine = entry(&self.sets, flight.attacker).map(|s| s.instance_id());
         let mut skip: Vec<bool> = self
             .bodies
             .nodes
             .iter()
             .map(|n| Some(n.instance_id()) == mine)
             .collect();
-        self.pass_mates(k, shot, attacker, origin, &mut skip);
-        let flight = Flight {
-            attacker,
-            max,
-            origin,
-            amount: read::<f64>(shot, &k.damage) * read::<f64>(&self.config, &k.damage_scale),
-            weapon: read(shot, &k.weapon_id),
-            tick: read(shot, &k.tick),
-            kind,
-        };
-        self.pure.weapons = vec![flight.weapon.to_string()];
-        let mut impacts: Array<Vector3> = read(shot, &k.impacts);
-        for (pellet, dir) in pellets.iter_shared().enumerate() {
-            // A deferred round has a flight of its own: only where it would end is told.
-            let end = if deferred {
-                origin + dir * max as f32
-            } else {
-                let from = (pellet as i64, dir);
-                self.walk(k, shot, &flight, from, pierce.as_ref(), &mut space, &skip)
-            };
-            impacts.push(end);
-        }
-        if bursts {
-            self.splash(k, shot, &flight, &mut space);
+        self.pass_through(k, shot, &flight, &mut skip);
+        let scale: f64 = read(&self.manager, &k.penetration_scale);
+        let pen = held::<Object>(shot, &k.penetration)
+            .filter(|_| read(&self.manager, &k.penetration_enabled));
+        flight.round = pen
+            .as_ref()
+            .and_then(|p| Round::open(k, &self.manager, p, scale));
+
+        if let Some(mut tracer) =
+            held::<Object>(&self.manager, &k.tracer).filter(|t| TRACERS.own(t) != 0)
+        {
+            let mut excluded = VarArray::new();
+            for (node, _) in self.bodies.nodes.iter().zip(&skip).filter(|(_, s)| **s) {
+                excluded.push(&node.to_variant());
+            }
+            write(&mut self.trace, &k.exclude, &excluded);
+            tracer.call(&k.begin_shot, &[shot.to_variant()]);
+            let scaled = pen
+                .filter(|_| flight.round.is_some())
+                .map_or(Variant::nil(), |mut p| {
+                    p.call(&k.duplicate_scaled, &[scale.to_variant()])
+                });
+            let kind = flight
+                .kind
+                .as_ref()
+                .map_or(Variant::nil(), ToGodot::to_variant);
+            for at in 0..pellets.len() {
+                tracer.call(
+                    &k.trace_pellet,
+                    &[
+                        shot.to_variant(),
+                        (at as i64).to_variant(),
+                        kind.clone(),
+                        scaled.clone(),
+                        excluded.to_variant(),
+                    ],
+                );
+            }
+            return;
         }
 
-        if read(&self.manager, &k.is_authority) && self.apply_all(k, shot) {
-            // A death may have put a set away; the next shot reads them again.
-            self.regather(k);
+        let mut space = Space::new(k, &self.trace);
+        for (at, dir) in pellets.iter_shared().enumerate() {
+            let end = self.walk(k, shot, &flight, at as i64, dir, &mut space, &skip);
+            impacts.push(end);
+            space.close(k);
         }
-        let count: i64 = read(&self.manager, &k.shots_resolved);
-        write(&mut self.manager, &k.shots_resolved, count + 1);
-        self.manager
-            .emit_signal(&k.shot_resolved, &[shot.to_variant()]);
-        true
+    }
+
+    /// What every pellet of a shot has in common, and the shot's type and weapon for the damage rules.
+    fn flight(&mut self, k: &Keys, shot: &Obj) -> Flight {
+        let kind = self.damage_type(k, shot);
+        let weapon: StringName = read(shot, &k.weapon_id);
+        self.pure.types = kind.iter().map(|t| type_of(k, t)).collect();
+        self.pure.weapons = vec![weapon.to_string()];
+        Flight {
+            attacker: read(shot, &k.attacker),
+            max: read(shot, &k.max_range),
+            origin: read(shot, &k.origin),
+            amount: read::<f64>(shot, &k.damage) * read::<f64>(&self.config, &k.damage_scale),
+            weapon,
+            tick: read(shot, &k.tick),
+            kind,
+            round: None,
+        }
+    }
+
+    /// `pass_through_sets`: the bodies a shot does not see, by the game's policy or the team rules.
+    fn pass_through(&self, k: &Keys, shot: &Obj, flight: &Flight, skip: &mut [bool]) {
+        let policy = callable(&self.manager, &k.pass_through_fn);
+        let at_muzzle = self.pure.rules.pass_through_team_mate_at_muzzle;
+        let everywhere = self.pure.rules.pass_through_team_mates;
+        if policy.is_none() && !everywhere && !at_muzzle {
+            return;
+        }
+        for (at, skip) in skip.iter_mut().enumerate() {
+            let bounds = &self.bodies.sets[at];
+            // The bounds first: nearly every body is far from the muzzle.
+            let near =
+                f64::from(vector(bounds.centre).distance_to(flight.origin)) <= bounds.radius;
+            let mut node = self.bodies.nodes[at].clone();
+            let holds = near
+                && node
+                    .call(&k.contains_point, &[flight.origin.to_variant()])
+                    .booleanize();
+            if !everywhere && !holds {
+                continue;
+            }
+            let entity = self.bodies.ids[at];
+            if entity == flight.attacker {
+                continue;
+            }
+            let passes = if everywhere && self.mates(k, flight.attacker, entity) {
+                true
+            } else if !holds {
+                false
+            } else if let Some(policy) = &policy {
+                policy
+                    .call(&[shot.to_variant(), node.to_variant(), entity.to_variant()])
+                    .booleanize()
+            } else {
+                at_muzzle && self.mates(k, flight.attacker, entity)
+            };
+            *skip |= passes;
+        }
     }
 
     fn regather(&mut self, k: &Keys) {
@@ -874,64 +1062,164 @@ impl Desk {
         self.owners = dictionary(&self.manager, &k.owner_ids);
     }
 
-    /// The entity id a set answers to, 0 for nobody's.
-    fn entity_of(&self, k: &Keys, set: usize) -> i64 {
-        let mut node = self.bodies.nodes[set].clone();
-        let owner = held::<Object>(&node, &k.owner).or_else(|| {
-            node.call(&k.refresh, &[]);
-            held::<Object>(&node, &k.owner)
-        });
-        owner
-            .and_then(|o| self.owners.get(o.instance_id().to_i64()))
-            .and_then(|v| v.try_to::<i64>().ok())
-            .unwrap_or(0)
-    }
-
-    fn mates(&self, a: i64, b: i64) -> bool {
-        self.teams.0.is_some() && Resolver::are_team_mates(&self.teams, a, b)
-    }
-
-    /// `_append_pass_through`: the bodies this shot does not see.
-    fn pass_mates(
+    /// One pellet from the muzzle to where it stops, through the panes it breaks and the walls and bodies it has the
+    /// power for.
+    #[allow(clippy::too_many_arguments)]
+    fn walk(
         &mut self,
         k: &Keys,
         shot: &Obj,
-        attacker: i64,
-        origin: Vector3,
-        skip: &mut [bool],
-    ) {
-        let everywhere = self.pure.rules.pass_through_team_mates;
-        let at_muzzle = self.pure.rules.pass_through_team_mate_at_muzzle;
-        if self.pass_fn.is_none() && !everywhere && !at_muzzle {
-            return;
-        }
-        let muzzle = v3(origin);
-        for at in 0..skip.len() {
-            if skip[at] {
-                continue;
+        flight: &Flight,
+        pellet: i64,
+        mut dir: Vector3,
+        space: &mut Space,
+        skip: &[bool],
+    ) -> Vector3 {
+        let mut skip = skip.to_vec();
+        let mut from = flight.origin;
+        let mut walked = 0.0;
+        let mut power = flight.round.as_ref().map_or(0.0, |r| r.pen.power);
+        let mut wear = Wear {
+            strength: 1.0,
+            passes: 0,
+            walls: 0,
+            bounces: 0,
+        };
+        loop {
+            let left = flight.max - walked;
+            if left <= 0.0 {
+                return from;
             }
-            let set = &self.bodies.sets[at];
-            let near = f64::from(vector(set.centre).distance_to(origin)) <= set.radius;
-            let holds = near && self.bodies.touches(k, at, muzzle, 0.0);
-            if !everywhere && !holds {
-                continue;
+            let passing = flight
+                .round
+                .as_ref()
+                .filter(|r| wear.passes < r.pen.max_passes && power > 0.0);
+            self.bodies.ready(k, v3(from), v3(dir), left);
+            let found = trace_ray(space, &mut self.bodies.sets, &skip, v3(from), v3(dir), left);
+            let reach = found.as_ref().map_or(left, Found::distance);
+            self.observe(from, dir, reach);
+            match found {
+                None => return from + dir * left as f32,
+                Some(Found::Body {
+                    set,
+                    index,
+                    distance,
+                    point,
+                    ..
+                }) => {
+                    let point = vector(point);
+                    if let Some(round) = &flight.round
+                        && (wear.passes > 0 || wear.bounces > 0)
+                    {
+                        wear.strength = round.pen.strength(power);
+                    }
+                    let at = (set, index);
+                    let hurt = self.strike(k, shot, flight, dir, at, point, distance + walked, wear);
+                    let Some(round) = passing.filter(|r| hurt && r.pen.players) else {
+                        return point;
+                    };
+                    power -= round.pen.body_cost
+                        * self.zone(k, round, at)
+                        * round.pen.speed_factor(power);
+                    if power <= 0.0 {
+                        return point;
+                    }
+                    skip[set] = true;
+                    wear.passes += 1;
+                    walked += distance;
+                    from = point + dir * PANE_STEP;
+                }
+                Some(Found::World { hit, inside_start }) => {
+                    let point = vector(hit.point);
+                    let normal = vector(hit.normal);
+                    let Some(met) = space.met.take() else {
+                        return point;
+                    };
+                    if broken(k, flight, dir, point, &met) {
+                        if let Some(rid) = met.rid {
+                            space.pass(k, rid);
+                        }
+                        walked += hit.distance;
+                        from = point + dir * PANE_STEP;
+                        continue;
+                    }
+                    let Some(round) = &flight.round else {
+                        return point;
+                    };
+                    let material = space.material(&met);
+                    if round.bounces(&material, v3(dir), hit.normal, wear.bounces) {
+                        let angle = grazing_deg(v3(dir), hit.normal);
+                        dir = vector(normalized(bounce(v3(dir), hit.normal)));
+                        power *= round.pen.ricochet_keep;
+                        wear.bounces += 1;
+                        let mut told = VarDictionary::new();
+                        told.set("pellet", pellet);
+                        told.set("material", &material);
+                        told.set("point", point);
+                        told.set("normal", normal);
+                        told.set("angle", angle);
+                        told.set("direction", dir);
+                        shot.get(&k.ricochets).call("append", &[told.to_variant()]);
+                        walked += hit.distance;
+                        from = point + normal * BOUNCE_STEP;
+                        if power <= 0.0 || walked >= flight.max {
+                            return point;
+                        }
+                        continue;
+                    }
+                    let Some(round) = passing else {
+                        return point;
+                    };
+                    let (exit, out, sheet) = if inside_start {
+                        (point, normal, false)
+                    } else {
+                        let depth = round.pen.max_depth;
+                        let back = -dir;
+                        let start = point + dir * depth as f32;
+                        let far = space.ray(v3(start), v3(back), depth);
+                        self.observe(start, back, far.as_ref().map_or(depth, |f| f.distance));
+                        if let Some(far) = far {
+                            (vector(far.point), vector(far.normal), false)
+                        } else if let Some(thick) =
+                            named(&round.sheets, &material).filter(|t| *t > 0.0)
+                        {
+                            (point + dir * thick as f32, -normal, true)
+                        } else {
+                            return point;
+                        }
+                    };
+                    let entry = if inside_start { from } else { point };
+                    let thickness = f64::from(if inside_start {
+                        point.distance_to(from)
+                    } else {
+                        point.distance_to(exit)
+                    });
+                    let resistance = named(&round.materials, &material)
+                        .unwrap_or(round.resistance)
+                        .max(0.0);
+                    let cost = thickness * resistance * round.pen.speed_factor(power);
+                    power -= cost;
+                    if power <= 0.0 {
+                        return point;
+                    }
+                    let mut told = VarDictionary::new();
+                    told.set("pellet", pellet);
+                    told.set("material", &material);
+                    told.set("thickness", thickness);
+                    told.set("cost", cost);
+                    told.set("entry", entry);
+                    told.set("exit", exit);
+                    told.set("entry_normal", normal);
+                    told.set("exit_normal", out);
+                    told.set("sheet", sheet);
+                    shot.get(&k.penetrations)
+                        .call("append", &[told.to_variant()]);
+                    wear.passes += 1;
+                    wear.walls += 1;
+                    walked += hit.distance + if inside_start { 0.0 } else { thickness };
+                    from = exit + dir * PANE_STEP;
+                }
             }
-            let entity = self.entity_of(k, at);
-            if entity == attacker {
-                continue;
-            }
-            skip[at] = if everywhere && self.mates(attacker, entity) {
-                true
-            } else if !holds {
-                false
-            } else if let Some(policy) = &self.pass_fn {
-                let set = self.bodies.nodes[at].to_variant();
-                policy
-                    .call(&[shot.to_variant(), set, entity.to_variant()])
-                    .booleanize()
-            } else {
-                at_muzzle && self.mates(attacker, entity)
-            };
         }
     }
 
@@ -941,157 +1229,22 @@ impl Desk {
         }
     }
 
-    /// One pellet from the muzzle to where it stops: through panes it breaks, walls and bodies it has the power for,
-    /// and off faces it grazes.
-    #[allow(clippy::too_many_arguments)]
-    fn walk(
-        &mut self,
-        k: &Keys,
-        shot: &Obj,
-        flight: &Flight,
-        (pellet, mut dir): (i64, Vector3),
-        pierce: Option<&Pierce>,
-        space: &mut Space,
-        base: &[bool],
-    ) -> Vector3 {
-        space.reset();
-        let mut skip = base.to_vec();
-        let mut from = flight.origin;
-        let mut walked = 0.0;
-        let mut power = pierce.map_or(0.0, |p| p.pen.power);
-        let (mut passes, mut walls, mut bounces) = (0_i64, 0_i64, 0_i64);
-        loop {
-            let left = flight.max - walked;
-            if left <= 0.0 {
-                return from;
-            }
-            let found = trace_ray(space, &mut self.bodies.sets, &skip, v3(from), v3(dir), left);
-            self.observe(from, dir, found.as_ref().map_or(left, Found::distance));
-            let through = pierce.filter(|p| passes < p.pen.max_passes && power > 0.0);
-            let (hit, inside) = match found {
-                None => return flight.origin + dir * flight.max as f32,
-                Some(Found::World { hit, inside_start }) => (hit, inside_start),
-                Some(Found::Body {
-                    set,
-                    index,
-                    distance,
-                    point,
-                    ..
-                }) => {
-                    let point = vector(point);
-                    let past = Past {
-                        strength: match pierce {
-                            Some(p) if passes > 0 || bounces > 0 => p.pen.strength(power),
-                            _ => 1.0,
-                        },
-                        passes,
-                        walls,
-                        bounces,
-                    };
-                    let far = distance + walked;
-                    let Some(group) =
-                        self.strike(k, shot, flight, dir, (set, index), point, far, &past)
-                    else {
-                        return point;
-                    };
-                    let Some(pierce) = through.filter(|p| p.pen.players) else {
-                        return point;
-                    };
-                    power -= pierce.body_cost(&group, self.pure.rules.hitzones, power);
-                    if power <= 0.0 {
-                        return point;
-                    }
-                    skip[set] = true;
-                    passes += 1;
-                    walked += distance;
-                    from = point + dir * PAST;
-                    continue;
-                }
-            };
-
-            let point = vector(hit.point);
-            let normal = vector(hit.normal);
-            let met = space.met.take();
-            if let Some(rid) = met.as_ref().and_then(|m| broken(k, flight, dir, point, m)) {
-                space.pass(rid);
-                walked += hit.distance;
-                from = point + dir * PAST;
-                continue;
-            }
-            let Some(pierce) = pierce else { return point };
-            let material = met.map_or_else(StringName::default, |m| space.material(&m));
-            if let Some(angle) = pierce.bounces_off(&material, hit.normal, v3(dir), bounces) {
-                dir = vector(normalized(bounce(v3(dir), hit.normal)));
-                power *= pierce.pen.ricochet_keep;
-                bounces += 1;
-                let mut line = VarDictionary::new();
-                line.set("pellet", pellet);
-                line.set("material", &material);
-                line.set("point", point);
-                line.set("normal", normal);
-                line.set("angle", angle);
-                line.set("direction", dir);
-                shot.get(&k.ricochets).call("append", &[line.to_variant()]);
-                walked += hit.distance;
-                from = point + normal * OFF_FACE;
-                let left = flight.max - walked;
-                if power <= 0.0 || left <= 0.0 {
-                    return point;
-                }
-                // Every box is plain here: `shot` asked before a round that can turn set out.
-                self.bodies.ready(k, v3(from), v3(dir), left);
-                continue;
-            }
-            if through.is_none() {
-                return point;
-            }
-
-            // The far face: where the ray started inside the wall, a ray back through it, or the sheet's thickness.
-            let depth = pierce.pen.max_depth;
-            let (exit, exit_normal, sheet) = if inside {
-                (point, normal, false)
-            } else {
-                let far = point + dir * depth as f32;
-                let back = space.ray(v3(far), v3(-dir), depth);
-                self.observe(far, -dir, back.as_ref().map_or(depth, |b| b.distance));
-                let sheet = pierce.sheet(&material);
-                match back {
-                    Some(back) => (vector(back.point), vector(back.normal), false),
-                    None if sheet > 0.0 => (point + dir * sheet as f32, -normal, true),
-                    None => return point,
-                }
-            };
-            let entry = if inside { from } else { point };
-            let thickness = f64::from(entry.distance_to(exit));
-            let cost = pierce.wall_cost(thickness, &material, power);
-            power -= cost;
-            if power <= 0.0 {
-                return point;
-            }
-            let mut line = VarDictionary::new();
-            line.set("pellet", pellet);
-            line.set("material", &material);
-            line.set("thickness", thickness);
-            line.set("cost", cost);
-            line.set("entry", entry);
-            line.set("exit", exit);
-            line.set("entry_normal", normal);
-            line.set("exit_normal", exit_normal);
-            line.set("sheet", sheet);
-            shot.get(&k.penetrations)
-                .call("append", &[line.to_variant()]);
-            passes += 1;
-            walls += 1;
-            walked += if inside {
-                hit.distance
-            } else {
-                hit.distance + thickness
-            };
-            from = exit + dir * PAST;
-        }
+    /// What a body part costs a round, as the rules name parts.
+    fn zone(&self, k: &Keys, round: &Round, (set, index): (usize, usize)) -> f64 {
+        let name: StringName = read(&self.bodies.boxes[set][index], &k.group);
+        let text = name.to_string();
+        let name = match text.as_str() {
+            "" => StringName::from("generic"),
+            _ if self.pure.rules.hitzones => name,
+            "neck" | "stomach" => StringName::from("chest"),
+            "hand" => StringName::from("arm"),
+            "foot" | "knee" => StringName::from("leg"),
+            _ => name,
+        };
+        named(&round.zones, &name).unwrap_or(1.0)
     }
 
-    /// A pellet's hit on a body, resolved into the shot's damages: the hit group, or `None` for nobody's body.
+    /// One body hit, resolved and added to the shot; false when nobody owns the body.
     #[allow(clippy::too_many_arguments)]
     fn strike(
         &mut self,
@@ -1102,8 +1255,8 @@ impl Desk {
         (set, index): (usize, usize),
         point: Vector3,
         distance: f64,
-        past: &Past,
-    ) -> Option<StringName> {
+        wear: Wear,
+    ) -> bool {
         let mut hitbox = self.bodies.boxes[set][index].clone();
         let entity = held::<Object>(&hitbox, &k.owner).or_else(|| {
             hitbox
@@ -1112,17 +1265,21 @@ impl Desk {
                 .ok()
                 .flatten()
         });
-        let entity = entity?;
+        let Some(entity) = entity else {
+            return false;
+        };
         let victim = self
             .owners
             .get(entity.instance_id().to_i64())
             .and_then(|v| v.try_to::<i64>().ok())
             .unwrap_or(0);
         if victim == 0 {
-            return None;
+            return false;
         }
-        let mut damage = self.new_damage(k)?;
-        let amount = flight.amount * past.strength;
+        let Some(mut damage) = self.new_damage(k) else {
+            return false;
+        };
+        let amount = flight.amount * wear.strength;
         let name: StringName = read(&hitbox, &k.group);
         let name = if name.is_empty() {
             StringName::from("generic")
@@ -1154,12 +1311,12 @@ impl Desk {
         let mut context: VarDictionary = read(&damage, &k.context);
         context.set(&StringName::from("hit_side"), &StringName::from(side));
         context.set("entity", &entity);
-        if past.passes > 0 {
-            context.set("penetrated", past.passes);
-            context.set("wallbang", past.walls > 0);
+        if wear.passes > 0 {
+            context.set("penetrated", wear.passes);
+            context.set("wallbang", wear.walls > 0);
         }
-        if past.bounces > 0 {
-            context.set("ricochet", past.bounces);
+        if wear.bounces > 0 {
+            context.set("ricochet", wear.bounces);
         }
 
         let mut row = Damage {
@@ -1178,59 +1335,147 @@ impl Desk {
         };
         let factor = self.bodies.sets[set].boxes[index].damage_scale;
         row.scale_by(factor);
-        self.finish(k, shot, damage, context, row, vec![("hitbox", factor)]);
-        Some(name)
+        self.settle(k, &mut damage, &mut context, row, vec![("hitbox", factor)]);
+        shot.get(&k.damages).call("append", &[damage.to_variant()]);
+        true
     }
 
-    /// `GSDamageResolver.resolve`, the result added to the shot's damages.
-    fn finish(
+    /// `GSDamageResolver.resolve`, after the factors in `lines`.
+    fn settle(
         &mut self,
         k: &Keys,
-        shot: &Obj,
-        mut damage: Obj,
-        mut context: VarDictionary,
+        damage: &mut Obj,
+        context: &mut VarDictionary,
         mut row: Damage,
         mut lines: Vec<(&'static str, f64)>,
     ) {
-        if row.kind.is_some() && self.immune(k, row.victim) {
-            row.refuse(Refused::Immune);
+        if self.own_resolver {
+            self.put(k, damage, context, &row, &lines);
+            self.resolver.call(&k.resolve, &[damage.to_variant()]);
+            return;
+        }
+        if let (Some(immunity), Some(kind)) = (&self.immunity, self.pure.types.first())
+            && immunity
+                .clone()
+                .call(
+                    &k.is_immune,
+                    &[
+                        row.victim.to_variant(),
+                        StringName::from(kind.name.as_str()).to_variant(),
+                    ],
+                )
+                .booleanize()
+        {
+            row.refused = Some(Refused::Immune);
         }
         self.pure.before_adjust(&self.teams, &mut row);
         self.reasons(&row, &mut lines);
-        self.put(k, &mut damage, &mut context, &row, &lines);
-        if row.refused.is_none() {
-            if let Some(adjust) = &self.adjust {
-                adjust.call(&[damage.to_variant()]);
-                row.amount = read(&damage, &k.amount);
-                row.critical = read(&damage, &k.critical);
-            }
-            if !read::<bool>(&damage, &k.refused) {
-                let before = row.amount;
-                self.pure.after_adjust(&mut row);
-                let most = self.pure.rules.maximum;
-                let clamp = if most > 0.0 && before > most {
-                    most / before
-                } else {
-                    1.0
-                };
-                self.put(k, &mut damage, &mut context, &row, &[("clamp", clamp)]);
-            }
+        self.put(k, damage, context, &row, &lines);
+        if row.refused.is_some() {
+            return;
         }
-        shot.get(&k.damages).call("append", &[damage.to_variant()]);
+        if let Some(adjust) = &self.adjust {
+            adjust.call(&[damage.to_variant()]);
+            row.amount = read(damage, &k.amount);
+            row.critical = read(damage, &k.critical);
+        }
+        if read::<bool>(damage, &k.refused) {
+            return;
+        }
+        let before = row.amount;
+        self.pure.after_adjust(&mut row);
+        let most = self.pure.rules.maximum;
+        let clamp = if most > 0.0 && before > most {
+            most / before
+        } else {
+            1.0
+        };
+        self.put(k, damage, context, &row, &[("clamp", clamp)]);
     }
 
-    /// `GSDamageImmunity.is_immune` for the shot's own type.
-    fn immune(&self, k: &Keys, victim: i64) -> bool {
-        let (Some(immunity), Some(kind)) = (&self.immunity, self.pure.types.first()) else {
-            return false;
+    /// `_apply_splash`: everybody near where the shot landed, nearest first, whom no wall covers.
+    fn splash(&mut self, k: &Keys, shot: &Obj, attacker: i64) {
+        // A projectile has not landed yet: nothing to splash.
+        let Some(centre) = read::<Array<Vector3>>(shot, &k.impacts).get(0) else {
+            return;
         };
-        let Some(kinds) = dictionary(immunity, &k.by_entity).get(victim) else {
-            return false;
-        };
-        let kinds = any_dict::element(&kinds);
-        [kind.name.as_str(), "all"]
-            .iter()
-            .any(|name| kinds.contains_key(&StringName::from(*name)))
+        let radius: f64 = read(shot, &k.splash_radius);
+        let full: f64 = read(shot, &k.splash_damage);
+        let scale: f64 = read(&self.config, &k.damage_scale);
+        let kind =
+            held::<Object>(shot, &k.splash_type).or_else(|| self.damage_type(k, shot));
+        self.pure.types = kind.iter().map(|t| type_of(k, t)).collect();
+        let weapon: StringName = read(shot, &k.weapon_id);
+        let tick: i64 = read(shot, &k.tick);
+        let mine = entry(&self.sets, attacker)
+            .filter(|_| !read::<bool>(shot, &k.splash_hurts_owner))
+            .map(|s| s.instance_id());
+        if let Some(observer) = callable(&self.trace, &k.sphere_observer) {
+            observer.call(&[centre.to_variant(), radius.to_variant()]);
+        }
+        let mut space = Space::new(k, &self.trace);
+        let mut caught = Vec::new();
+        for at in 0..self.bodies.nodes.len() {
+            let bounds = &self.bodies.sets[at];
+            let near = f64::from(vector(bounds.centre).distance_to(centre));
+            if Some(self.bodies.nodes[at].instance_id()) == mine || near > bounds.radius + radius {
+                continue;
+            }
+            let Some(closest) = self.bodies.nearest(k, at, centre, radius) else {
+                continue;
+            };
+            let distance = f64::from(centre.distance_to(closest));
+            let open = distance <= 0.0001
+                || space
+                    .ray(v3(centre), v3((closest - centre).normalized()), distance)
+                    .is_none();
+            if open {
+                caught.push((distance, self.bodies.ids[at], closest));
+            }
+        }
+        caught.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (distance, victim, closest) in caught {
+            let amount = if distance >= radius {
+                0.0
+            } else {
+                full * (1.0 - distance / radius) * scale
+            };
+            if victim == 0 || amount <= 0.0 {
+                continue;
+            }
+            let Some(mut damage) = self.new_damage(k) else {
+                return;
+            };
+            let dir = if closest == centre {
+                Vector3::ZERO
+            } else {
+                (closest - centre).normalized()
+            };
+            let group = StringName::from("generic");
+            write(&mut damage, &k.attacker, attacker);
+            write(&mut damage, &k.victim, victim);
+            write(&mut damage, &k.base_amount, amount);
+            write(&mut damage, &k.kind, kind.clone());
+            write(&mut damage, &k.hit_group, &group);
+            write(&mut damage, &k.point, closest);
+            write(&mut damage, &k.direction, dir);
+            // The falloff is spent on the splash curve: a distance here would apply it twice.
+            write(&mut damage, &k.distance, 0.0);
+            write(&mut damage, &k.weapon_id, &weapon);
+            write(&mut damage, &k.tick, tick);
+            let mut context: VarDictionary = read(&damage, &k.context);
+            let row = Damage {
+                group: numbered(&group, &mut self.own_groups),
+                point: vec(closest),
+                direction: vec(dir),
+                distance: 0.0,
+                tick,
+                weapon: Some(0),
+                ..Damage::new(attacker, victim, amount, kind.is_some().then_some(0))
+            };
+            self.settle(k, &mut damage, &mut context, row, Vec::new());
+            shot.get(&k.damages).call("append", &[damage.to_variant()]);
+        }
     }
 
     /// The factors `before_adjust` multiplied by, in its order, for the damage's `scales` lines.
@@ -1329,33 +1574,46 @@ impl Desk {
                     &[victim.to_variant(), damage.to_variant()],
                 );
             }
-            if let Some(back) = self.reflection(k, &damage, victim) {
+            if let Some(back) = self.reflected(k, &damage, victim) {
                 shot.get(&k.damages).call("append", &[back.to_variant()]);
             }
         }
         died
     }
 
-    /// What the attacker takes back for hurting a team mate. A reflected hit is not reflected again.
-    fn reflection(&mut self, k: &Keys, damage: &Obj, victim: i64) -> Option<Obj> {
+    /// The damage an attacker takes back for hitting a team mate, not resolved again.
+    fn reflected(&mut self, k: &Keys, damage: &Obj, victim: i64) -> Option<Obj> {
+        if self.own_resolver {
+            return self
+                .resolver
+                .call(&k.reflection, &[damage.to_variant()])
+                .try_to::<Option<Obj>>()
+                .ok()
+                .flatten();
+        }
         let share = self.pure.rules.friendly_reflect;
         let lost: f64 = read(damage, &k.health_lost);
         let attacker: i64 = read(damage, &k.attacker);
-        if share <= 0.0 || lost <= 0.0 || attacker == victim || !self.mates(attacker, victim) {
-            return None;
-        }
-        if read::<VarDictionary>(damage, &k.context).contains_key("reflected_from") {
+        if share <= 0.0
+            || lost <= 0.0
+            || attacker == victim
+            || dictionary(damage, &k.context).contains_key("reflected_from")
+            || !self.mates(k, attacker, victim)
+        {
             return None;
         }
         let mut back = self.new_damage(k)?;
         write(&mut back, &k.attacker, victim);
         write(&mut back, &k.victim, attacker);
-        write(&mut back, &k.base_amount, lost * share);
         write(&mut back, &k.amount, lost * share);
+        write(&mut back, &k.base_amount, lost * share);
         write(&mut back, &k.kind, held::<Object>(damage, &k.kind));
         write(&mut back, &k.tick, read::<i64>(damage, &k.tick));
-        write(&mut back, &k.weapon_id, &read::<StringName>(damage, &k.weapon_id));
-        write(&mut back, &k.hit_group, &StringName::from("generic"));
+        write(
+            &mut back,
+            &k.weapon_id,
+            &read::<StringName>(damage, &k.weapon_id),
+        );
         let mut context: VarDictionary = read(&back, &k.context);
         context.set("reflected_from", victim);
         Some(back)
@@ -1371,14 +1629,8 @@ struct Flight {
     weapon: StringName,
     tick: i64,
     kind: Option<Obj>,
-}
-
-/// What a round went through on its way to a body.
-struct Past {
-    strength: f64,
-    passes: i64,
-    walls: i64,
-    bounces: i64,
+    /// `None` for a round that stops at the first wall or body.
+    round: Option<Round>,
 }
 
 fn refuse(k: &Keys, damage: &mut Obj, why: Refused, kind: &str, victim: i64) {
@@ -1387,18 +1639,13 @@ fn refuse(k: &Keys, damage: &mut Obj, why: Refused, kind: &str, victim: i64) {
     write(damage, &k.amount, 0.0);
 }
 
-/// Hits a breakable pane: its body when the round goes on through it.
-fn broken(
-    k: &Keys,
-    flight: &Flight,
-    dir: Vector3,
-    point: Vector3,
-    met: &Met,
-) -> Option<Rid> {
-    let rid = met.rid;
-    let mut pane = met.collider.try_to::<Option<Gd<Node>>>().ok().flatten()?;
+/// Hits a breakable pane; whether the round goes on through it.
+fn broken(k: &Keys, flight: &Flight, dir: Vector3, point: Vector3, met: &Met) -> bool {
+    let Some(mut pane) = met.collider.try_to::<Option<Gd<Node>>>().ok().flatten() else {
+        return false;
+    };
     if !pane.has_method(&k.hurt) || !pane.has_method(&k.is_broken) {
-        return None;
+        return false;
     }
     let amount = flight.amount.to_variant();
     if pane.has_method(&k.shot) {
@@ -1415,10 +1662,7 @@ fn broken(
         let bullet = StringName::from("bullet").to_variant();
         pane.call(&k.hurt, &[amount, point.to_variant(), bullet]);
     }
-    if !pane.is_instance_valid() {
-        return Some(rid);
-    }
-    pane.call(&k.is_broken, &[]).booleanize().then_some(rid)
+    !pane.is_instance_valid() || pane.call(&k.is_broken, &[]).booleanize()
 }
 
 /// `GSHealth.apply`, with its signals.
@@ -1478,17 +1722,89 @@ pub(crate) fn resolve_all(manager: &Obj, shots: &VarArray) {
         return;
     }
     KEYS.with(|k| {
-        let mut desk = Desk::open(k, manager);
+        let own = MANAGERS.own(manager) != 0;
+        let mut desk = if own { None } else { Desk::open(k, manager) };
         for item in shots.iter_shared() {
             let Ok(mut shot) = item.try_to::<Obj>() else {
                 continue;
             };
-            if desk.as_mut().is_some_and(|d| d.shot(k, &mut shot)) {
-                continue;
+            if own {
+                manager.clone().call(&k.resolve_shot, &[item]);
+            } else if let Some(desk) = &mut desk {
+                desk.shot(k, &mut shot, -1.0);
             }
-            manager.clone().call(&k.resolve_shot, &[item]);
-            // The script may have killed, moved or registered somebody, and it makes the rate limiter.
-            desk = Desk::open(k, manager);
         }
     });
+}
+
+/// `GSCombatManager`'s shots, for its script to hand over.
+#[derive(GodotClass)]
+#[class(init, base = RefCounted)]
+pub struct GSSimCombatShots {
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl GSSimCombatShots {
+    /// `resolve_shot`: traces a shot, applies its damage and fills in the outcome.
+    /// A `view_tick` below 0 is the present.
+    #[func]
+    fn resolve(&self, manager: Obj, mut shot: Obj, view_tick: f64) {
+        crate::calls::hit("GSSimCombatShots.resolve");
+        KEYS.with(|k| {
+            if let Some(mut desk) = Desk::open(k, &manager) {
+                desk.shot(k, &mut shot, view_tick);
+            }
+        });
+    }
+
+    /// Every shot of a tick, in order, against the present.
+    #[func]
+    fn resolve_all(&self, manager: Obj, shots: AnyArray) {
+        crate::calls::hit("GSSimCombatShots.resolve_all");
+        resolve_all(&manager, &any_dict::array(shots));
+    }
+
+    /// One pellet, for a tracer of the game's own that leaves this one to the stock walk. `pen` is already scaled;
+    /// `excluded` holds the sets the pellet does not see.
+    #[func]
+    fn trace_pellet(
+        &self,
+        manager: Obj,
+        shot: Obj,
+        pellet: i64,
+        kind: Option<Obj>,
+        pen: Option<Obj>,
+        excluded: AnyArray,
+    ) {
+        crate::calls::hit("GSSimCombatShots.trace_pellet");
+        KEYS.with(|k| {
+            let Some(mut desk) = Desk::open(k, &manager) else {
+                return;
+            };
+            let Some(dir) = read::<Array<Vector3>>(&shot, &k.pellets).get(pellet as usize) else {
+                return;
+            };
+            let mut flight = desk.flight(k, &shot);
+            desk.pure.types = kind.iter().map(|t| type_of(k, t)).collect();
+            flight.kind = kind;
+            flight.round = pen
+                .as_ref()
+                .and_then(|p| Round::open(k, &manager, p, 1.0));
+            let hidden: Vec<InstanceId> = any_dict::array(excluded)
+                .iter_shared()
+                .filter_map(|v| Some(v.try_to::<Option<Obj>>().ok()??.instance_id()))
+                .collect();
+            let skip: Vec<bool> = desk
+                .bodies
+                .nodes
+                .iter()
+                .map(|n| hidden.contains(&n.instance_id()))
+                .collect();
+            let mut space = Space::new(k, &desk.trace);
+            let end = desk.walk(k, &shot, &flight, pellet, dir, &mut space, &skip);
+            read::<Array<Vector3>>(&shot, &k.impacts).push(end);
+            space.close(k);
+        });
+    }
 }
