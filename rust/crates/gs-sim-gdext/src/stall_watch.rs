@@ -21,7 +21,10 @@ fn counters() -> [i64; 5] {
     ];
     let monitor = |m: Monitor| perf.get_monitor(m) as i64;
     [
-        compiles.into_iter().map(|info| rs.get_rendering_info(info) as i64).sum(),
+        compiles
+            .into_iter()
+            .map(|info| rs.get_rendering_info(info) as i64)
+            .sum(),
         monitor(Monitor::OBJECT_RESOURCE_COUNT),
         monitor(Monitor::OBJECT_COUNT),
         monitor(Monitor::OBJECT_NODE_COUNT),
@@ -102,8 +105,16 @@ impl GSSimStallWatch {
         let physics = self.physics_at;
         let end = if physics != 0 { physics } else { now };
         let (scripts, draw, rest) = if self.draw_at != 0 {
-            let drawn = if self.drawn_at != 0 { self.drawn_at } else { end };
-            (ms(self.frame_at, self.draw_at), ms(self.draw_at, drawn), ms(drawn, end))
+            let drawn = if self.drawn_at != 0 {
+                self.drawn_at
+            } else {
+                end
+            };
+            (
+                ms(self.frame_at, self.draw_at),
+                ms(self.draw_at, drawn),
+                ms(drawn, end),
+            )
         } else {
             (ms(self.frame_at, end), 0, 0)
         };
