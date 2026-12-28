@@ -7,6 +7,7 @@
 //! or `pull` still has that method called; it can call `draw(self)` or `pull(self)` for what the stock one does.
 
 mod draw;
+mod plain;
 mod platform;
 mod playlot_prop;
 mod pull;
@@ -97,6 +98,12 @@ enum Shape {
     PlaylotProp,
     /// The same with a weapon in its hands.
     PlaylotNpc,
+    /// `net_position` and `net_rotation` of `body`.
+    Body,
+    /// `Body` for a `VehicleBody3D`, with its steering and signed speed (`dd_truck_net.gd`).
+    Truck,
+    /// Somebody on foot: `net_position` and `net_yaw` in degrees of `body`.
+    Walker,
 }
 
 const APPLIED: u8 = 1;
@@ -244,7 +251,7 @@ impl GSSimBodyMirror {
     }
 
     /// Names the shape of `behaviour`'s script ("prop", "vehicle", "wheeled", "bus", "npc", "toy", "platform",
-    /// "playlot_prop" or "playlot_npc"). `stock` is the file name of
+    /// "playlot_prop", "playlot_npc", "body", "truck" or "walker"). `stock` is the file name of
     /// the script that declares it: what extends that one keeps its overrides. False for an unknown shape or a script
     /// that is not `stock` nor extends it.
     #[func]
@@ -261,6 +268,9 @@ impl GSSimBodyMirror {
             "platform" => Shape::Platform,
             "playlot_prop" => Shape::PlaylotProp,
             "playlot_npc" => Shape::PlaylotNpc,
+            "body" => Shape::Body,
+            "truck" => Shape::Truck,
+            "walker" => Shape::Walker,
             _ => {
                 godot_error!("GSSimBodyMirror: no shape called {shape}");
                 return false;
