@@ -7,6 +7,11 @@ use std::collections::HashMap;
 use godot::classes::{Node, Node3D, Time};
 use godot::prelude::*;
 
+use crate::fitting_code::FittingNames;
+
+mod figure;
+use figure::{Crowd, Mirrored, Posed};
+
 /// `ZzPlayer.SCRIPT_HOOKS`, one bit each.
 const OWN_BODY: i64 = 1;
 const OWN_TAG: i64 = 1 << 1;
@@ -47,6 +52,12 @@ pub struct GSSimZzPresent {
     // Borrowed only between calls into script, so a method a game overrode may call back in.
     hooks: RefCell<HashMap<InstanceId, i64>>,
     atlases: RefCell<HashMap<InstanceId, Atlas>>,
+    /// Whether a figure's or a person's script is the one `figure` reads.
+    stock: RefCell<HashMap<InstanceId, bool>>,
+    figures: RefCell<HashMap<InstanceId, Posed>>,
+    mirrored: RefCell<HashMap<InstanceId, Mirrored>>,
+    #[init(val = FittingNames::new())]
+    fittings: FittingNames,
 }
 
 fn int(of: &Gd<Object>, name: &str) -> i64 {
@@ -105,7 +116,7 @@ impl GSSimZzPresent {
     ) -> bool {
         crate::calls::hit("GSSimZzPresent.body");
         let hooks = self.hooks(&mut player);
-        self.draw(&mut player, hooks, hidden, at, team_colour, own_legs, &batch)
+        self.draw(&mut player, hooks, hidden, at, team_colour, own_legs, &batch, None)
     }
 
     /// `ZzPlayer.present_tag` of one survivor.
@@ -134,6 +145,7 @@ impl GSSimZzPresent {
             .filter(|o| o.is_inside_tree())
             .map(|o| o.get_global_position());
         let mut shown = 0;
+        let mut crowd = Crowd::default();
         for value in players.values_array().iter_shared() {
             let Ok(node) = value.try_to::<Gd<Node3D>>() else { continue };
             if !node.is_instance_valid() || !node.is_inside_tree() {
@@ -168,7 +180,7 @@ impl GSSimZzPresent {
                 ];
                 ask(&mut player, "present_body", &with)
             } else {
-                self.draw(&mut player, hooks, hidden, at, team_colour, legs, &batch)
+                self.draw(&mut player, hooks, hidden, at, team_colour, legs, &batch, Some(&mut crowd))
             };
             shown += i64::from(drawn);
             // The others' names and health over their heads; your own, never.
@@ -185,6 +197,7 @@ impl GSSimZzPresent {
                 player.call("present_beacon", &with);
             }
         }
+        crowd.animate(&batch);
         shown
     }
 }
@@ -255,7 +268,7 @@ impl GSSimZzPresent {
     #[allow(clippy::too_many_arguments)]
     fn draw(
         &self, player: &mut Gd<Object>, hooks: i64, hidden: bool, at: Vector3, team_colour: Color, own_legs: bool,
-        batch: &Variant,
+        batch: &Variant, crowd: Option<&mut Crowd>,
     ) -> bool {
         let shown = !hidden && self.alive(player, hooks) && !flag(player, "watching");
         let mut figure = match object(player, "figure") {
@@ -291,7 +304,7 @@ impl GSSimZzPresent {
         if hooks & OWN_HELD != 0 {
             player.call("_present_held", &[]);
         } else {
-            self.held(player, hooks, &mut figure);
+            self.held(player, hooks, &mut figure, own_legs);
         }
         if own_legs {
             if let Some(mut held) = object(&figure, "held") {
@@ -328,25 +341,25 @@ impl GSSimZzPresent {
         // The view's pitch bends the figure's spine and gun arm.
         put("aim", number(&state, "pitch").to_radians().to_variant());
 
-        figure.call("set_motion", &[motion.to_variant()]);
+        self.set_motion(&mut figure, &motion);
         let yaw = number(&state, "yaw").to_radians();
-        figure.call("pose", &[at.to_variant(), yaw.to_variant(), speed.to_variant(), batch.clone()]);
+        self.pose(&mut figure, at, yaw, speed, batch, crowd);
 
         let using = name(player, "using");
         let defib = using == StringName::from("defib");
         if defib || object(&figure, "_defib").is_some() {
-            figure.call("show_defib", &[defib.to_variant()]);
+            self.show_defib(&mut figure, defib);
         }
         let carried = int(player, "carried_count");
         if carried > 0 || object(&figure, "_pack").is_some() {
             let fraction = if using == StringName::from("deploy") { number(player, "use_fraction") } else { 0.0 };
-            figure.call("show_box", &[carried.to_variant(), fraction.to_variant(), player.get("box_out")]);
+            self.show_box(&mut figure, carried, fraction, player.get("box_out"));
         }
         true
     }
 
     /// `ZzPlayer._present_held`: what is in the hands, from the rig this machine runs or the mirrored fields.
-    fn held(&self, player: &mut Gd<Object>, hooks: i64, figure: &mut Gd<Object>) {
+    fn held(&self, player: &mut Gd<Object>, hooks: i64, figure: &mut Gd<Object>, own_legs: bool) {
         let rig = object(player, "weapons").or_else(|| {
             let node = player.clone().try_cast::<Node>().ok()?;
             node.get_node_or_null("Weapons").map(|n| n.upcast::<Object>())
@@ -366,8 +379,7 @@ impl GSSimZzPresent {
             switching = ask(&mut arsenal, "is_switching", &[]);
             reloading = ask(&mut arsenal, "is_reloading", &[]);
             if id != StringName::default() && object(&arsenal, "attachments").is_some() {
-                let with = [arsenal.to_variant(), id.to_variant()];
-                fitted = player.call("_fitted_code", &with).try_to::<i64>().unwrap_or(0);
+                fitted = self.fitted_code(player, &arsenal, &id);
             }
             let wrap = self.bound.fire_wrap.max(1);
             let seq = int(rig, "fire_seq") % wrap;
@@ -379,8 +391,7 @@ impl GSSimZzPresent {
             kind = int(rig, "fire_kind");
         } else if flag(player, "mirrored") {
             let slot = int(player, "mirror_slot");
-            let with = [player.get("dealt"), slot.to_variant()];
-            id = player.call("held_by_slot", &with).try_to::<StringName>().unwrap_or_default();
+            id = self.held_by_slot(player, slot);
             switching = flag(player, "mirror_switching");
             reloading = flag(player, "mirror_reloading");
             fired = int(player, "mirror_fired");
@@ -392,8 +403,8 @@ impl GSSimZzPresent {
             player.set("mirror_fired", &0i64.to_variant());
         }
         let held = if self.holstered(player, hooks) { StringName::default() } else { id };
-        figure.call("hold", &[held.to_variant(), switching.to_variant(), reloading.to_variant()]);
-        figure.call("fitted", &[fitted.to_variant()]);
+        self.hold(figure, held, switching, reloading, own_legs);
+        self.fitted(figure, fitted);
         if fired > 0 {
             figure.call("fired", &[fired.to_variant(), kind.to_variant()]);
         }
