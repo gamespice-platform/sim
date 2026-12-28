@@ -225,6 +225,7 @@ const MODULES := {
 	&"fc_touch": &"GSSimFcTouch",
 	&"fps_controller_tick": &"GSSimFpsControllerTick",
 	&"hull_sweep": &"GSSimHullSweep",
+	&"body_seats": &"GSSimBodySeats",
 	&"motor_rows": &"GSSimMotorRows",
 	&"fps_draw": &"GSSimFpsDraw",
 	&"fps_volumes": &"GSSimFpsVolumes",

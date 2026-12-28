@@ -54,7 +54,7 @@ impl GSSimWorld {
 
     /// Guest [param id] is gone.
     #[func]
-    fn remove_guest(&mut self, id: i64) -> bool {
+    pub(crate) fn remove_guest(&mut self, id: i64) -> bool {
         crate::calls::hit("GSSimWorld.remove_guest");
         let gone = self.world.combat.remove_guest(id);
         if gone {
@@ -67,7 +67,7 @@ impl GSSimWorld {
     /// last_damage_tick, basis (its rows), origin]`, the transform being the hitbox set's in the world. Returns how
     /// many of them are guests; nothing is taken from rows that do not come out even.
     #[func]
-    fn pose_guests(&mut self, rows: PackedFloat64Array) -> i64 {
+    pub(crate) fn pose_guests(&mut self, rows: PackedFloat64Array) -> i64 {
         crate::calls::hit("GSSimWorld.pose_guests");
         let (rows, spare) = rows.as_slice().as_chunks::<GUEST>();
         if !spare.is_empty() {
@@ -94,7 +94,7 @@ impl GSSimWorld {
     /// Who needs [method set_vitals] before the next shot: a player of the roster who is no target yet or whose target
     /// was made again since, and a guest as much. Everybody else's row still holds, whatever was rebuilt around it.
     #[func]
-    fn stale_targets(&self) -> PackedInt64Array {
+    pub(crate) fn stale_targets(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimWorld.stale_targets");
         let Some(state) = self.state.as_ref() else {
             return PackedInt64Array::new();
