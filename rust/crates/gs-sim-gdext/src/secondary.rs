@@ -123,6 +123,13 @@ impl GSSimSecondary {
         self.state.hit(strength);
     }
 
+    /// Degrees each `hit` also snaps the head and neck back; 0 is off.
+    #[func]
+    fn head_snap(&mut self, deg: f64) {
+        crate::calls::hit("GSSimSecondary.head_snap");
+        self.state.head_snap(deg);
+    }
+
     #[func]
     fn forget(&mut self) {
         crate::calls::hit("GSSimSecondary.forget");

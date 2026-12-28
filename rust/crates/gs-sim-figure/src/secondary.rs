@@ -75,6 +75,9 @@ fn roll_of(seed: u64, k: u64) -> f64 {
 }
 
 const KICK: f64 = 1.0 / 0.441;
+/// The head snap's spring, and the start speed per degree and rad/s that reaches its peak (zeta 0.5).
+const SNAP_W: f64 = 9.0;
+const SNAP_KICK: f64 = 1.0 / 0.546;
 const SUBSTEP: f64 = 1.0 / 120.0;
 const MAX_STEP: f64 = 0.1;
 /// Seconds the eyes take to follow a change in the head's pitch; a stride's nod is quicker and is taken out.
@@ -136,6 +139,9 @@ pub struct Secondary {
     lag: [f64; 2],
     fold: [f64; 2],
     shrug: [f64; 2],
+    /// The head snapped back by a hit, degrees.
+    snap: [f64; 2],
+    snap_deg: f64,
     twist: f64,
     weight: f64,
     clock: f64,
@@ -420,6 +426,7 @@ impl Secondary {
             spring(&mut self.lag, lag_to, 10.0, 1.0, h);
             spring(&mut self.fold, fold_to, 14.0, 0.75, h);
             spring(&mut self.shrug, 0.0, 12.0, 0.75, h);
+            spring(&mut self.snap, 0.0, SNAP_W, 0.5, h);
             if shape.overlap > 0.0 || shape.strafe_hip_deg != 0.0 || shape.hip_sway_m != 0.0 {
                 spring(&mut self.strafe, travel, 9.0 * quick, 0.8, h);
                 spring(&mut self.follow_lean, lean_to, 6.5 * quick, 1.0, h);
@@ -434,7 +441,17 @@ impl Secondary {
     /// `GSHumanoidSecondary.hit`.
     pub fn hit(&mut self, strength: f64) {
         if strength.is_finite() {
-            self.shrug[1] += self.tune.hit_shrug_deg * clampf(strength, 0.0, 2.0) * 12.0 * KICK;
+            let s = clampf(strength, 0.0, 2.0);
+            self.shrug[1] += self.tune.hit_shrug_deg * s * 12.0 * KICK;
+            self.snap[1] += self.snap_deg * s * SNAP_W * SNAP_KICK;
+        }
+    }
+
+    /// Degrees a [`Self::hit`] also snaps the head and neck back; 0 (the start) is off.
+    /// Nothing below the neck moves, so a held gun stays where it is.
+    pub fn head_snap(&mut self, deg: f64) {
+        if deg.is_finite() {
+            self.snap_deg = clampf(deg, 0.0, 60.0);
         }
     }
 
@@ -446,6 +463,7 @@ impl Secondary {
         self.lag = [0.0; 2];
         self.fold = [0.0; 2];
         self.shrug = [0.0; 2];
+        self.snap = [0.0; 2];
         self.accel = Vec3::default();
         self.yaw_rate = 0.0;
         self.fall = 0.0;
@@ -500,6 +518,7 @@ impl Secondary {
             self.fold[0],
             self.shrug[0],
         ];
+        let snap = self.snap[0];
         // The chest and head come to the pelvis's lean after it has.
         let chest_lean = lerpf(lean, self.follow_lean[0], c.overlap);
         let chest_side = lerpf(side, self.follow_side[0], c.overlap);
@@ -548,14 +567,16 @@ impl Secondary {
             turn(-fwd_a, yaw_a, -roll_a + hips_roll),
             turn(-fwd_t, yaw_t, -roll_t),
             turn(
-                body_fwd * t.head_level * 0.55 - 0.6 * nod,
+                body_fwd * t.head_level * 0.55 - 0.6 * nod + 0.5 * snap,
                 gaze_yaw,
-                gaze_roll + 1.5 * self.own(6),
+                gaze_roll + 1.5 * self.own(6) + 0.15 * snap,
             ),
             turn(
-                body_fwd * t.head_level * 0.45 + 0.3 * shrug - 0.4 * nod + 1.5 * self.own(11),
+                body_fwd * t.head_level * 0.45 + 0.3 * shrug - 0.4 * nod
+                    + snap
+                    + 1.5 * self.own(11),
                 gaze_yaw,
-                gaze_roll + 1.5 * self.own(6),
+                gaze_roll + 1.5 * self.own(6) + 0.35 * snap,
             ),
             turn(0.0, 0.0, -shrug - 1.5 * self.own(12)),
             turn(0.0, 0.0, shrug + 1.5 * self.own(13)),
@@ -769,6 +790,21 @@ mod tests {
         }
         // Short of 7: the semi-implicit steps damp first, as the script's do.
         assert!((peak - 6.048).abs() < 0.01, "peak {peak}");
+    }
+
+    #[test]
+    fn a_head_hit_snaps_near_its_degrees_and_settles() {
+        let mut s = tuned();
+        s.step(1.0 / 60.0, &standing(Vec3::default()));
+        s.head_snap(20.0);
+        s.hit(1.0);
+        let mut peak = 0.0_f64;
+        for _ in 0..90 {
+            s.step(1.0 / 60.0, &standing(Vec3::default()));
+            peak = peak.max(s.snap[0]);
+        }
+        assert!(peak > 14.0 && peak < 22.0, "peak {peak}");
+        assert!(s.snap[0].abs() < 0.5, "left {}", s.snap[0]);
     }
 }
 
