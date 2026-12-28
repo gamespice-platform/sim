@@ -24,6 +24,8 @@ pub struct GSSimBarrelSmoke {
     seats: HashMap<i64, Transform3D>,
     view: Option<Gd<MultiMesh>>,
     world: Option<Gd<MultiMesh>>,
+    glow_view: Option<Gd<MultiMesh>>,
+    glow_world: Option<Gd<MultiMesh>>,
     #[init(val = Settings { amount: 1.0, limit: 0 })]
     set: Settings,
     #[init(val = Vec3::new(0.0, 0.0, 0.0))]
@@ -59,6 +61,14 @@ impl GSSimBarrelSmoke {
         crate::calls::hit("GSSimBarrelSmoke.bind");
         self.view = Some(view);
         self.world = Some(world);
+    }
+
+    /// The meshes the red-hot barrels of the view model and the world are written to: 3D, with colours, drawn added.
+    #[func]
+    fn bind_glow(&mut self, view: Gd<MultiMesh>, world: Gd<MultiMesh>) {
+        crate::calls::hit("GSSimBarrelSmoke.bind_glow");
+        self.glow_view = Some(view);
+        self.glow_world = Some(world);
     }
 
     /// A multiplier on all of it (0 draws none), the most puffs alive (0 for no limit) and the wind in m/s.
@@ -113,14 +123,9 @@ impl GSSimBarrelSmoke {
     fn frame(&mut self, delta: f64, camera: Option<Gd<Camera3D>>) -> i64 {
         crate::calls::hit("GSSimBarrelSmoke.frame");
         let seats = &self.seats;
-        let left = self.barrels.step(delta, self.wind, self.set, |key| {
-            let node = Gd::<Node3D>::try_from_instance_id(InstanceId::try_from_i64(key)?).ok()?;
-            if !node.is_inside_tree() || !node.is_visible_in_tree() {
-                return None;
-            }
-            let at = node.get_global_transform() * *seats.get(&key)?;
-            Some((v3(at.origin), v3(ahead(&at))))
-        });
+        let left = self
+            .barrels
+            .step(delta, self.wind, self.set, |key| pose(seats, key));
         let barrels = &self.barrels;
         self.seats.retain(|key, _| barrels.heat(*key).is_some());
         if let Some(camera) = camera {
@@ -134,6 +139,14 @@ impl GSSimBarrelSmoke {
             for (view, mesh) in [(true, &mut self.view), (false, &mut self.world)] {
                 if let Some(mesh) = mesh {
                     self.barrels.draw(view, &eye, &mut self.rows);
+                    write(mesh, &mut self.rows);
+                }
+            }
+            let seats = &self.seats;
+            for (view, mesh) in [(true, &mut self.glow_view), (false, &mut self.glow_world)] {
+                if let Some(mesh) = mesh {
+                    let at = |key| pose(seats, key);
+                    self.barrels.glow(view, &eye, at, &mut self.rows);
                     write(mesh, &mut self.rows);
                 }
             }
@@ -165,10 +178,26 @@ impl GSSimBarrelSmoke {
         crate::calls::hit("GSSimBarrelSmoke.clear");
         self.barrels.clear();
         self.seats.clear();
-        for mesh in [&mut self.view, &mut self.world].into_iter().flatten() {
+        let meshes = [
+            &mut self.view,
+            &mut self.world,
+            &mut self.glow_view,
+            &mut self.glow_world,
+        ];
+        for mesh in meshes.into_iter().flatten() {
             mesh.set_visible_instance_count(0);
         }
     }
+}
+
+/// Where the muzzle of the gun model `key` is and which way it looks, while it is drawn.
+fn pose(seats: &HashMap<i64, Transform3D>, key: i64) -> Option<(Vec3, Vec3)> {
+    let node = Gd::<Node3D>::try_from_instance_id(InstanceId::try_from_i64(key)?).ok()?;
+    if !node.is_inside_tree() || !node.is_visible_in_tree() {
+        return None;
+    }
+    let at = node.get_global_transform() * *seats.get(&key)?;
+    Some((v3(at.origin), v3(ahead(&at))))
 }
 
 fn ahead(at: &Transform3D) -> Vector3 {

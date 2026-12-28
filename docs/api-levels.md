@@ -307,3 +307,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 304 | `GSSimSecondary.arm_swing(deg, elbow)`: while a gun is held, a full stride swings the shoulders by `deg` and the elbows' pull fore and aft by `elbow` (1 = 45 degrees), on their own spring, so the arms run while the chest and the gun stay steady (0 and 0 = none, as before). `elbows_of(carry)` names the `GSSimCarryState` whose elbows swing; `GSSimSupportHand.elbows_of(carry)` the one whose swing `hold` adds to its pole. |
 | 305 | zee-gs-weapons ports: `GSSimZeeView.view_row_for`, `GSSimZeeWarm.wanted`/`begin`, `GSSimShotEffects.retire_marks`. |
 | 306 | Arsenal `holds_fire`: switching works while firing and reloading do not (GSSimWorld.set_holds_fire, the script-seated turn and the cooked grenade) |
+| 307 | Red-hot barrels: `GSSimBarrelSmoke.bind_glow(view, world)`, drawn by `frame` |

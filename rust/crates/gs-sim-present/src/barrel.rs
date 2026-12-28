@@ -38,6 +38,16 @@ const AIM_FAR: f32 = 0.1;
 /// Metres from the eye smoke thins between, so nobody walks through a sheet.
 const EYE_NEAR: f32 = 0.18;
 const EYE_FAR: f32 = 0.5;
+/// Heat a barrel starts glowing at.
+const GLOWS_AT: f64 = 0.6;
+/// The glow's strongest alpha (it is drawn added to the frame).
+const GLOW_ALPHA: f32 = 0.85;
+const GLOW_COLOUR: [f32; 3] = [1.0, 0.2, 0.03];
+/// Metres of barrel behind the muzzle that glow, how wide it is drawn, and how far it sits off the barrel's axis
+/// towards the eye so the barrel itself does not hide it.
+const GLOW_LONG: f32 = 0.2;
+const GLOW_WIDE: f32 = 0.05;
+const GLOW_PROUD: f32 = 0.022;
 
 /// One gun's figures. Heat runs from 0, cold, to 1.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -292,6 +302,65 @@ impl Barrels {
         }
     }
 
+    /// Fills `out` with the MultiMesh rows of the red-hot barrels on the view model's layer, or in the world: one quad
+    /// along each barrel behind its muzzle, turned to `eye`. `pose` as in [`Barrels::step`].
+    pub fn glow(
+        &self,
+        view: bool,
+        eye: &Eye,
+        mut pose: impl FnMut(i64) -> Option<(Vec3, Vec3)>,
+        out: &mut Vec<f32>,
+    ) {
+        out.clear();
+        for b in self.barrels.iter().filter(|b| b.view == view) {
+            let hot = ((b.heat - GLOWS_AT) / (1.0 - GLOWS_AT)).clamp(0.0, 1.0) as f32;
+            if hot <= 0.0 {
+                continue;
+            }
+            let Some((muzzle, forward)) = pose(b.key) else {
+                continue;
+            };
+            let size = b.size * if view { 1.0 } else { WORLD_SIZE };
+            let mid = muzzle - forward.times(GLOW_LONG * 0.5 * size);
+            let to = eye.pos - mid;
+            let far = to.length();
+            if far <= 0.0 {
+                continue;
+            }
+            let near = to.times(1.0 / far);
+            let side = forward.cross(near);
+            let across = side.length();
+            let side = if across > 1e-3 {
+                side.times(1.0 / across)
+            } else {
+                eye.up
+            };
+            let at = mid + near.times(GLOW_PROUD * size);
+            let x = forward.times(GLOW_LONG * size);
+            let y = side.times(GLOW_WIDE * size);
+            let z = near.times(size);
+            let [r, g, bl] = GLOW_COLOUR;
+            out.extend_from_slice(&[
+                x.x,
+                y.x,
+                z.x,
+                at.x,
+                x.y,
+                y.y,
+                z.y,
+                at.y,
+                x.z,
+                y.z,
+                z.z,
+                at.z,
+                r,
+                g,
+                bl,
+                GLOW_ALPHA * hot * hot.sqrt(),
+            ]);
+        }
+    }
+
     /// The heat of the barrel `key`, and whether it smokes. For a suite.
     pub fn heat(&self, key: i64) -> Option<(f64, bool)> {
         let b = self.barrels.iter().find(|b| b.key == key)?;
@@ -390,6 +459,24 @@ mod tests {
                 b.step(1.0 / 60.0, v(0.0, 0.0, 0.0), ALL, at_rest);
             }
         }
+    }
+
+    #[test]
+    fn only_a_very_hot_barrel_glows() {
+        let eye = Eye {
+            pos: v(0.0, 0.1, 0.5),
+            right: v(1.0, 0.0, 0.0),
+            up: v(0.0, 1.0, 0.0),
+            back: v(0.0, 0.0, 1.0),
+        };
+        let (mut b, mut out) = (Barrels::default(), Vec::new());
+        burst(&mut b, LMG, 10);
+        b.glow(true, &eye, at_rest, &mut out);
+        assert!(out.is_empty());
+        burst(&mut b, LMG, 60);
+        b.glow(true, &eye, at_rest, &mut out);
+        assert_eq!(out.len(), STRIDE);
+        assert!(out[15] > 0.0);
     }
 
     #[test]
