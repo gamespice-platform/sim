@@ -135,6 +135,13 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, r: &WallRun) {
         // Both arms ride the chest: the gun and the support hand on it stay one piece. The head
         // comes back toward level.
         turn(p, b.neck, toward, -(bend - roll * w).max(0.0) * HEAD_BACK);
+        if !r.free_right {
+            // A muzzle held across the body dips by the chest's roll: the gun hand takes it back.
+            let arm = &b.arms[1];
+            let wrist = p.parent(arm.end);
+            let hand = if wrist == arm.lower { arm.end } else { wrist };
+            turn(p, hand, toward, -(bend - roll * w));
+        }
     }
     if r.sole != 0.0 {
         for l in &b.legs {
@@ -371,13 +378,23 @@ mod tests {
     fn a_gun_and_its_support_hand_stay_one_piece() {
         let (mut p, b) = body();
         let between = |p: &Body| {
-            global_pose(p, b.arms[1].end)
-                .affine_inverse()
-                .xform(global_pose(p, b.arms[0].end).origin)
+            let end = |i: usize| global_pose(p, b.arms[i].end).origin;
+            end(0).distance_to(end(1))
         };
         let was = between(&p);
         apply(&mut p, &b, &id(), &run(1.0, 0.35, 25.0));
-        assert!(was.distance_to(between(&p)) < 1e-4);
+        assert!((was - between(&p)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_muzzle_held_across_the_body_does_not_dip_with_the_lean() {
+        for side in [-1.0, 1.0] {
+            let (mut p, b) = body();
+            apply(&mut p, &b, &id(), &run(side, 0.45, 0.0));
+            let across = Vec3::new(-0.7, 0.0, -0.7);
+            let held = global_pose(&p, b.arms[1].end).basis_xform(across);
+            assert!(held.distance_to(across) < 1e-4, "{side}: {held:?}");
+        }
     }
 
     #[test]

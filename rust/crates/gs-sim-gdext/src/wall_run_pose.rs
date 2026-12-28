@@ -38,7 +38,8 @@ impl GSSimWallRun {
     /// skeleton space to the figure's frame, `side` the last side returned. Returns the side: 1 with
     /// the wall on the right, -1 on the left. A weight of 0 only gives back. `grip` is where the
     /// support hand was solved to (skeleton space, not finite for nowhere) before this pose took the
-    /// gun along with the chest. Returns the grip as moved with it, then the side.
+    /// gun along with it. Returns the grip as moved with
+    /// the gun, then the side.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn apply(
@@ -57,12 +58,12 @@ impl GSSimWallRun {
             return answer(grip, side);
         };
         // The hand was solved on the pose as it stands, with the last call's carry still on it.
-        let solved_on = self.laid.chest(&skeleton);
+        let solved_on = self.laid.gun_hand(&skeleton);
         self.laid.give_back(&mut skeleton);
         if weight <= 0.0 || wall.normal == Vector3::ZERO {
             return answer(grip, side);
         }
-        let solved_on = solved_on.or_else(|| self.laid.chest(&skeleton));
+        let solved_on = solved_on.or_else(|| self.laid.gun_hand(&skeleton));
         let to_figure = xf(&to_figure);
         let world = Wall {
             normal: v3(wall.normal),
@@ -84,7 +85,7 @@ impl GSSimWallRun {
         self.laid.lay(&mut skeleton, |pose, bones| {
             apply(pose, bones, &to_figure, &run);
         });
-        let grip = match (solved_on, self.laid.chest(&skeleton)) {
+        let grip = match (solved_on, self.laid.gun_hand(&skeleton)) {
             (Some(was), Some(now)) if grip.is_finite() => {
                 let at = now.xform(was.affine_inverse().xform(v3(grip)));
                 Vector3::new(at.x, at.y, at.z)

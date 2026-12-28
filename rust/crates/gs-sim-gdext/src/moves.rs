@@ -55,6 +55,11 @@ impl Rig {
         for l in arms.iter().chain(&legs) {
             written.extend([l.upper, l.lower, l.end]);
         }
+        // The gun hand's wrist, where a rig has one between the forearm and the end.
+        let wrist = parent(arms[1].end);
+        if wrist != arms[1].lower {
+            written.push(wrist);
+        }
         Self {
             seen,
             parents,
@@ -114,11 +119,12 @@ impl Laid {
         }
     }
 
-    /// The chest as it stands (skeleton space); none on a rig not looked up yet, or without one.
-    pub(crate) fn chest(&self, skeleton: &Gd<Skeleton3D>) -> Option<gs_sim_math::Xform> {
+    /// The right hand's end, which a gun hangs from, as it stands (skeleton space); none on a rig not
+    /// looked up yet, or without one.
+    pub(crate) fn gun_hand(&self, skeleton: &Gd<Skeleton3D>) -> Option<gs_sim_math::Xform> {
         let seen = (skeleton.instance_id().to_i64(), skeleton.get_bone_count());
         let bones = self.rig.bones.as_ref().filter(|_| self.rig.seen == seen)?;
-        Some(xf(&skeleton.get_bone_global_pose(bones.torso)))
+        Some(xf(&skeleton.get_bone_global_pose(bones.arms[1].end)))
     }
 
     /// Writes `pose` over the bones; nothing on a skeleton without them.

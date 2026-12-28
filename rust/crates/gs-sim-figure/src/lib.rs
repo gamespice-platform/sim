@@ -47,8 +47,8 @@ pub mod wall_run;
 pub mod worn;
 pub mod wrap;
 pub use body::{
-    BRACE_SLACK, WALL_LIFT, Wall, WallLeg, aim, brace, held_turns, on_wall, two_bone_from,
-    two_bone_under,
+    BRACE_SLACK, WALL_CONTACT, WALL_LIFT, Wall, WallLeg, aim, brace, held_turns, on_wall,
+    two_bone_from, two_bone_under,
 };
 pub use carry::{CarryBody, CarryFrame, CarryStyle, ChestKick, body_kick, carry};
 
@@ -1485,5 +1485,25 @@ mod tests {
             assert!(wall.distance_to(foot).abs() < 1e-4, "{foot:?}");
             assert!((foot - hip).length() <= 0.882 + 1e-4, "{foot:?}");
         }
+    }
+
+    #[test]
+    fn on_wall_keeps_only_a_raised_foot_off_the_wall() {
+        let off = |rise: f32| {
+            let mut p = two_legs();
+            let foot = global_pose(&p, wall_leg(1, 0.1).foot).origin;
+            let legs = [wall_leg(1, 0.1), wall_leg(4, -0.1)].map(|mut leg| {
+                leg.foot_rest = Vec3::new(foot.x, foot.y - rise, foot.z);
+                leg
+            });
+            let wall = Wall {
+                normal: Vec3::new(0.0, 0.0, -1.0),
+                d: -0.2,
+            };
+            on_wall(&mut p, &legs, &wall, UP, 1.0);
+            wall.distance_to(global_pose(&p, legs[0].foot).origin)
+        };
+        assert!(off(0.005).abs() < 1e-4, "{}", off(0.005));
+        assert!(off(0.2) > 0.05 && off(0.2) < 0.12, "{}", off(0.2));
     }
 }
