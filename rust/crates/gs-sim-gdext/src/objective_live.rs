@@ -7,7 +7,7 @@ use godot::prelude::*;
 
 use crate::any_dict;
 use gs_sim_math::Vec3;
-use gs_sim_objective::{Field, Fields, Follower, FollowerState, People, Person, follower_state};
+use gs_sim_objective::{Field, Fields, Follower, FollowerState, People, Person, State, follower_state};
 
 /// Values per person in `set_rows`: team, value, may capture, may block.
 const ROW: usize = 4;
@@ -35,6 +35,8 @@ struct Row {
 
 #[derive(Default)]
 pub(crate) struct Live {
+    /// The tick looks for touches as well, so who stands at a flag is wanted too.
+    pub(crate) touching: bool,
     rows: Vec<Row>,
     /// The keys of the last tick's living with their numbers: the same people are mostly in the same places.
     seen: Vec<(GString, i64)>,
@@ -260,7 +262,7 @@ impl GSSimObjectives {
         self.set.objectives[i] = o;
     }
 
-    fn store(&mut self, i: usize) {
+    pub(crate) fn store(&mut self, i: usize) {
         let mut o = std::mem::take(&mut self.set.objectives[i]);
         let mut row = std::mem::take(&mut self.live.rows[i]);
         let follower_names = std::mem::take(&mut self.live.follower_names[i]);
@@ -319,13 +321,28 @@ impl GSSimObjectives {
             .filter_map(|o| o.counted_area(&rules))
             .collect();
         let mut followed = Vec::new();
+        let mut flags = Vec::new();
         for o in &self.set.objectives {
             o.followed(&mut followed);
+            if let State::Flag(f) = &o.state
+                && self.live.touching
+            {
+                flags.push((f.at, o.def.flag_touch_radius));
+            }
         }
+        let touches = |at: Vec3| {
+            flags
+                .iter()
+                .any(|&(flag, reach)| f64::from(at.distance_to(flag)) <= reach)
+        };
         self.people
             .iter()
             .enumerate()
-            .filter(|(_, p)| followed.contains(&p.key) || areas.iter().any(|a| a.contains(p.at)))
+            .filter(|(_, p)| {
+                followed.contains(&p.key)
+                    || areas.iter().any(|a| a.contains(p.at))
+                    || touches(p.at)
+            })
             .map(|(i, _)| i as i32)
             .collect()
     }
@@ -348,7 +365,7 @@ impl GSSimObjectives {
     /// positions, in participant order). Returns the places of the people whose teams and values the next tick needs,
     /// for [method set_rows]; the rest are in nobody's area. See [method ready].
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         objects: AnyArray,
         keys: PackedStringArray,
@@ -380,7 +397,7 @@ impl GSSimObjectives {
 
     /// The keys of the people at `places`, as [method begin] or `GSSimWorld.begin_objectives` returned them.
     #[func]
-    fn keys_at(&self, places: PackedInt32Array) -> PackedStringArray {
+    pub(crate) fn keys_at(&self, places: PackedInt32Array) -> PackedStringArray {
         crate::calls::hit("GSSimObjectives.keys_at");
         places
             .as_slice()
@@ -391,14 +408,14 @@ impl GSSimObjectives {
 
     /// Whether the last [method begin] could read everything. False: nothing was written; run the script.
     #[func]
-    fn ready(&self) -> bool {
+    pub(crate) fn ready(&self) -> bool {
         crate::calls::hit("GSSimObjectives.ready");
         self.live.ok
     }
 
     /// Four values (team, capture value, may capture, may block) for each place [method begin] returned.
     #[func]
-    fn set_rows(&mut self, places: PackedInt32Array, rows: PackedInt32Array) {
+    pub(crate) fn set_rows(&mut self, places: PackedInt32Array, rows: PackedInt32Array) {
         crate::calls::hit("GSSimObjectives.set_rows");
         let (rows, _) = rows.as_slice().as_chunks::<ROW>();
         for (&i, row) in places.as_slice().iter().zip(rows) {
@@ -414,7 +431,7 @@ impl GSSimObjectives {
     /// Who an objective follows (a flag's carrier, who plants or defuses, a follower's leader) that the living did
     /// not list; [method add_person] those who live after all.
     #[func]
-    fn absent(&self) -> PackedStringArray {
+    pub(crate) fn absent(&self) -> PackedStringArray {
         crate::calls::hit("GSSimObjectives.absent");
         let mut followed = Vec::new();
         for o in &self.set.objectives {
@@ -430,7 +447,7 @@ impl GSSimObjectives {
 
     /// Someone alive the living did not list. They are followed, never counted in an area.
     #[func]
-    fn add_person(&mut self, key: GString, at: Vector3, team: i64) {
+    pub(crate) fn add_person(&mut self, key: GString, at: Vector3, team: i64) {
         crate::calls::hit("GSSimObjectives.add_person");
         let key = self.number(&key.to_string());
         self.people.push(Person {

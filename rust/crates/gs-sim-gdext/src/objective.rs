@@ -248,7 +248,7 @@ impl GSSimObjectives {
     /// A `GSObjectiveRules`, or anything with its properties. `live` and `overtime` are read from it too, so send it
     /// again (or use [method set_live]) when they change.
     #[func]
-    fn set_rules(&mut self, rules: Gd<Object>) -> bool {
+    pub(crate) fn set_rules(&mut self, rules: Gd<Object>) -> bool {
         crate::calls::hit("GSSimObjectives.set_rules");
         let mut wrong = Vec::new();
         let mut r = Rules::default();

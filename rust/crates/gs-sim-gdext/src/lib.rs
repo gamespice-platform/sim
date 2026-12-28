@@ -434,6 +434,8 @@ mod npc_steer;
 #[cfg(feature = "npc_steer")]
 mod npc_turns;
 #[cfg(feature = "objective")]
+mod gs_objective;
+#[cfg(feature = "objective")]
 mod objective;
 #[cfg(all(
     feature = "net_pull_batch",

@@ -27,7 +27,7 @@ pub use holdout::Holdout;
 pub use live::{Field, Fields, follower_state};
 pub use payload::Payload;
 pub use rescue::{Follower, FollowerState, Rescue};
-pub use set::{Objective, Set, State};
+pub use set::{Objective, Set, State, TeamGate};
 
 use gs_sim_math::Vec3;
 
@@ -203,12 +203,16 @@ pub(crate) struct Ctx<'a> {
     pub rules: &'a Rules,
     /// Bit `t` set: team `t` holds what `requires_owned` asks of it.
     pub gate: u64,
+    /// `gate` is the whole answer (a game's own `team_allowed`), the def's teams included.
+    pub gate_only: bool,
     pub out: &'a mut Vec<Event>,
 }
 
 impl Ctx<'_> {
     pub fn team_allowed(&self, team: i64) -> bool {
-        team > 0 && self.def.may_be_taken_by(team) && (team >= 64 || self.gate & (1 << team) != 0)
+        team > 0
+            && (self.gate_only || self.def.may_be_taken_by(team))
+            && (team >= 64 || self.gate & (1 << team) != 0)
     }
 
     pub fn emit(&mut self, event: Event) {
