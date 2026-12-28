@@ -201,7 +201,7 @@ pub(super) fn tick(walk: &Walk<'_>, tree: &Tree, at: usize) -> Status {
         match rule {
             Rule::Cooldown if !resumed => {
                 let ready = if walk.slow {
-                    node.call(&k.is_ready, std::slice::from_ref(&walk.ctx))
+                    node.call(&k.is_ready, &[now(&walk.ctx, k).to_variant()])
                         .booleanize()
                 } else {
                     let since = now(&walk.ctx, k) - number(&node, &k.last_finished);

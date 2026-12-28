@@ -93,6 +93,8 @@ pub struct Watch {
     /// Rows asked for by the last [`Watch::open`]: `due` first, then the newcomers not due.
     wanted: Vec<usize>,
     due: usize,
+    /// `due` of the last open, still read after judge has cleared it.
+    visited: usize,
     kinds: Vec<KindStats>,
     spots: Vec<([f32; 3], i64)>,
     ever_stuck: HashSet<i64>,
@@ -114,7 +116,7 @@ impl Watch {
 
     /// How many of the wanted rows are due; the rest are newcomers that only need a place.
     pub fn due(&self) -> usize {
-        self.due
+        self.visited
     }
 
     pub fn kinds(&self) -> &[KindStats] {
@@ -175,6 +177,7 @@ impl Watch {
         }
 
         self.due = self.wanted.len();
+        self.visited = self.due;
         // Every newcomer is among the last rows pushed, but forgetting swaps rows about.
         for (row, track) in self.rows.iter().enumerate() {
             if track.fresh && !self.wanted[..self.due].contains(&row) {

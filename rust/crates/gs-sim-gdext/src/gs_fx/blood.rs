@@ -14,6 +14,7 @@ use godot::prelude::*;
 use crate::names::{names, read};
 
 names!(Keys {
+    gore,
     blood_size_min,
     blood_size_max,
     blood_hold,
@@ -338,6 +339,10 @@ impl GSSimFxBloodPool {
             return None;
         }
         let config = self.config.clone()?;
+        // Read on every mark: a game may flip `gore` on the config without applying it again.
+        if !read::<bool>(&config, &self.k.gore) {
+            return None;
+        }
         let mut rng = self.rng.clone()?;
         let pick = if frame >= 0 {
             frame as usize

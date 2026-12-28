@@ -257,6 +257,8 @@ impl GSSimRosterTick {
             || vec3(f.as_slice(), 3) != sent.1
             || !field::<bool>(m, &k.batch_before)?
             || !field::<bool>(m, &k.batch_states)?
+            // The game's surface resolver names the ground in the script's end.
+            || !m.get(&k.surfaces).is_nil()
         {
             return None;
         }

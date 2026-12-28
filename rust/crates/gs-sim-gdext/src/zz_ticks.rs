@@ -269,6 +269,17 @@ pub struct GSSimZzTicks {}
 
 #[godot_api]
 impl GSSimZzTicks {
+    /// `ZzNetBridge.ensure_game_ticked`: gs-net's player work asks for it behaviour by behaviour, the game runs once
+    /// a tick. `ctx` is `server_tick`'s.
+    #[func]
+    fn ensure_game_ticked(mut bridge: Obj, tick: i64, ctx: AnyDictionary) {
+        crate::calls::hit("GSSimZzTicks.ensure_game_ticked");
+        let v = |k: &str| ctx.get(k).unwrap_or_default();
+        if let (Some(mut seat_wire), Some(mut toy)) = (as_obj(v("seat_wire")), as_obj(v("toy"))) {
+            ticked(&mut bridge, tick, &mut seat_wire, &mut toy);
+        }
+    }
+
     /// `ZzNetBridge.server_tick`. `ctx` holds the script's preloads and constants.
     #[func]
     fn server_tick(mut bridge: Obj, tick: i64, ctx: AnyDictionary) {
