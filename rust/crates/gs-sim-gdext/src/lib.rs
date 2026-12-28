@@ -660,7 +660,8 @@ mod player_leave;
     feature = "airdrift",
     feature = "buses",
     feature = "deathrun",
-    feature = "witches"
+    feature = "witches",
+    feature = "survivors"
 ))]
 mod player_present;
 mod player_rows;
@@ -1051,6 +1052,8 @@ mod zz_modifiers;
 mod zz_motor_turns;
 #[cfg(all(feature = "survivors", feature = "present"))]
 mod zz_onlookers;
+#[cfg(feature = "survivors")]
+mod zz_prompt;
 #[cfg(feature = "zombie")]
 mod zz_shot_hits;
 #[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]
