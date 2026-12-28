@@ -113,6 +113,8 @@ mod concussion;
 mod contacts;
 #[cfg(feature = "decks")]
 mod copter;
+#[cfg(feature = "figure")]
+mod crawl;
 #[cfg(feature = "crc")]
 mod crc;
 #[cfg(feature = "creature")]
@@ -162,6 +164,7 @@ mod falls;
 mod fc_client;
 #[cfg(feature = "motor")]
 mod fc_lamp;
+#[cfg(feature = "figure")]
 mod figure;
 #[cfg(feature = "figure")]
 mod figure_batch;

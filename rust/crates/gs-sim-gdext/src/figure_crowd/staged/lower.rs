@@ -27,7 +27,7 @@ const TOLD_SEEN: i64 = 64;
 const TOLD_AIR: i64 = 128;
 
 names! {
-    _apply_crawl_feet, _apply_swim, _cap, _hand, _leg_turns, _lift_at, _mesh_layers, _model_transform, _raw, _shadow,
+    _apply_swim, _cap, _hand, _leg_turns, _lift_at, _mesh_layers, _model_transform, _raw, _shadow,
     _step_move_pose, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, apply,
     close_hands, ease_seconds, foot_hold_reach, foot_land_plant, foot_step_off, ladder_reach, ladder_rung, on_floor,
     posed, punch, slash, stab, strike_turn_rate, vertical,
@@ -58,6 +58,31 @@ pub(super) fn on(motion: &Option<AnyDictionary>, name: &StringName, or: bool) ->
 /// Seated, driving or down: a body whose legs belong to another pose.
 fn held_down(k: &Kit, f: &Script) -> bool {
     yes(f, &k.b.downed) || yes(f, &k.b.seated) || yes(f, &k.b.driving)
+}
+
+/// The planted feet of a crawl; `at` is empty and `weight` 0 on a body that is not down.
+fn crawl_feet(k: &Kit, f: &Script, delta: f64) -> Option<()> {
+    let mut crawl = part(f, &k.b._crawl)?;
+    let downed = yes(f, &k.b.downed);
+    if !downed && real(&crawl, &k.b.weight) == 0.0 && !crawl.get(&k.b.at).booleanize() {
+        return None;
+    }
+    let figure = f.clone().try_cast::<Node3D>().ok()?;
+    let mut skeleton = field::<Gd<Skeleton3D>>(f, &k.b._skeleton)?;
+    let active = downed && !yes(f, &k.b.propped) && {
+        let crawls: StringName = field::<AnyDictionary>(f, &k.n.downed_clips)?
+            .get(&k.n.crawl.to_variant())?
+            .try_to()
+            .ok()?;
+        let plays = match field::<Gd<GSSimClipPlayer>>(f, &k.b._clips) {
+            Some(player) => player.bind().current_animation(),
+            None => StringName::from(&field::<Gd<AnimationPlayer>>(f, &k.b._anim)?.get_current_animation()),
+        };
+        field::<StringName>(f, &k.b.clip)? == crawls && plays == crawls
+    };
+    let speed = real(f, &k.b._st_speed);
+    crate::crawl::step(&mut crawl, &figure, &mut skeleton, active, speed, delta);
+    Some(())
 }
 
 /// One frame of the wall run's weight. Answers how much of the pose is on.
@@ -227,12 +252,7 @@ fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, se
     if swims {
         call(f, &n._apply_swim, &[delta.to_variant()]);
     }
-    let crawls = yes(f, &k.b.downed)
-        || part(f, &k.b._crawl)
-            .is_some_and(|crawl| real(&crawl, &k.b.weight) != 0.0 || crawl.get(&k.b.at).booleanize());
-    if crawls {
-        call(f, &n._apply_crawl_feet, &[real(f, &k.b._st_speed).to_variant(), delta.to_variant()]);
-    }
+    crawl_feet(k, f, delta);
     let wall = on_wall(k, n, f, run, delta);
     if near && wall > 0.0 {
         let bare = (hold == 0).to_variant();
