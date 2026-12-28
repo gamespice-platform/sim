@@ -46,6 +46,7 @@ pub(super) fn pull(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
             }
         }
         Shape::ZzNpc => super::zz_npc::pull(k, behaviour),
+        Shape::Body | Shape::Truck | Shape::Walker => super::plain::pull(k, shape, behaviour),
         Shape::Npc => {
             if let Some(npc) = held::<Object>(behaviour, &k.npc) {
                 npc_state(k, &npc, behaviour);

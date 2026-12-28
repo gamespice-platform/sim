@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use godot::builtin::{AnyArray, AnyDictionary, VarArray};
+use godot::builtin::{vslice, AnyArray, AnyDictionary, VarArray};
 use godot::classes::{Node3D, RigidBody3D, VehicleWheel3D};
 use godot::prelude::*;
 use gs_sim_road::{forward_of, right_of};
@@ -214,6 +214,10 @@ impl Scene {
     }
 }
 
+/// Somebody on foot, as the toys feel them, metres.
+const WALKER_RADIUS: f64 = 0.35;
+const WALKER_HEIGHT: f64 = 1.8;
+
 /// The delivery game's tick for every driver at once.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -391,12 +395,13 @@ impl GSSimDeliveryTick {
         out
     }
 
-    /// The people on foot, for the toys they walk into: rows of feet and velocity. Somebody who has just stepped
-    /// down starts at rest.
+    /// The people on foot walk into `toys` (a `GSPropBodyBox`), all in one `push_all`. Somebody who has just stepped
+    /// down starts at rest. How many toys it moved.
     #[func]
-    fn walkers(&mut self, game: Obj, delta: f64) -> PackedVector3Array {
-        crate::calls::hit("GSSimDeliveryTick.walkers");
-        let mut out = PackedVector3Array::new();
+    fn push_walkers(&mut self, game: Obj, delta: f64, mut toys: Obj) -> i64 {
+        crate::calls::hit("GSSimDeliveryTick.push_walkers");
+        let mut feet = PackedVector3Array::new();
+        let mut velocities = PackedVector3Array::new();
         let mut now = HashMap::new();
         for (_, driver) in drivers_of(&game, &self.n) {
             if !read::<bool>(&driver, &self.n.on_foot)
@@ -408,11 +413,20 @@ impl GSSimDeliveryTick {
             let id = driver.instance_id();
             let was = self.feet.get(&id).copied().unwrap_or(at);
             now.insert(id, at);
-            out.push(at);
-            out.push((at - was) / delta.max(1e-4) as f32);
+            feet.push(at);
+            velocities.push((at - was) / delta.max(1e-4) as f32);
         }
         self.feet = now;
-        out
+        if feet.is_empty() {
+            return 0;
+        }
+        let (radii, heights) = (
+            PackedFloat64Array::from([WALKER_RADIUS]),
+            PackedFloat64Array::from([WALKER_HEIGHT]),
+        );
+        toys.call("push_all", vslice![&feet, &velocities, &radii, &heights])
+            .try_to::<i64>()
+            .unwrap_or(0)
     }
 
     /// What a trip meets for the first time in a stretch, paid in `chaos` (snow, rain, wind, storm, fog). True when

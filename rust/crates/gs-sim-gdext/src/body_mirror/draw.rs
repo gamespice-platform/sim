@@ -20,7 +20,10 @@ pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
         Shape::PlaylotProp | Shape::PlaylotNpc => return super::playlot_prop::draw(behaviour),
         _ => {}
     }
-    let on = if matches!(shape, Shape::Npc | Shape::ZzNpc) {
+    let on = if matches!(
+        shape,
+        Shape::Npc | Shape::ZzNpc | Shape::Body | Shape::Truck | Shape::Walker
+    ) {
         &k.body
     } else {
         &k.prop
@@ -45,6 +48,12 @@ pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
             }
             body.set_rotation(rotation);
             return;
+        }
+        Shape::Body | Shape::Truck | Shape::Walker => {
+            super::plain::draw(k, shape, &mut body, behaviour);
+            if shape == Shape::Walker {
+                return;
+            }
         }
         Shape::Prop => {
             let rotation = read::<Quaternion>(behaviour, &k.net_rotation);
