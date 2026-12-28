@@ -10,10 +10,12 @@ use gs_sim_witches::{self as witches, Config, Gaze, Level, Player, Watched};
 
 use super::{Caster, GSSimWitches, Witches, config_of, gv, v3};
 use crate::deathrun_port::{CROUCH, Names, Obj, VELOCITY, vec_of};
-use crate::names::{names, read, write};
+use crate::names::{held, names, read, write};
 
 /// Floats in `rules`.
 const RULES_F: usize = 7;
+/// How far a witch's door stands open before anybody walks through it.
+const OPEN_ENOUGH: f64 = 0.3;
 /// `LmPlayer.EYE_HEIGHT`, and how much of it is left crouched.
 const EYE_HEIGHT: f64 = 1.6;
 const EYE_CROUCHED: f64 = 0.6;
@@ -33,6 +35,11 @@ names!(Keys {
     seen_by,
     doors,
     position,
+    lifts,
+    lift_level,
+    controller,
+    body,
+    exclude,
 });
 
 /// The settings the meter and the noise use, in `LmGame._watch_rules`'s order.
@@ -229,12 +236,81 @@ fn caster<'a>(
     }
 }
 
+/// The bodies of the doors `level`'s witches hold open at `seconds`.
+fn witch_doors(cfg: &Config, level: &Witches, seconds: f64) -> Vec<Rid> {
+    level
+        .loops
+        .iter()
+        .enumerate()
+        .filter_map(|(i, l)| {
+            let pose = witches::witch_pose(
+                l,
+                i,
+                seconds,
+                cfg.speed_scale,
+                cfg.head_sweep,
+                cfg.door_seconds,
+            );
+            let slot = usize::try_from(pose.door).ok()?;
+            (pose.open > OPEN_ENOUGH)
+                .then(|| level.doors.get(slot).copied())
+                .flatten()
+        })
+        .filter(|rid| rid.is_valid())
+        .collect()
+}
+
 fn level_of<'a>(levels: &'a HashMap<i64, Witches>, node: &Obj) -> Option<&'a Witches> {
     levels.get(&node.instance_id().to_i64())
 }
 
 #[godot_api(secondary)]
 impl GSSimWitches {
+    /// The doors each of [param players] walks through on [param levels]`[i]`: his own opened ones and those a witch
+    /// holds open at [param seconds], the same clock on every machine. Written to his body's exclusions, with
+    /// `lift_level` the level when it has lifts. [param config] is `watch`'s.
+    #[func]
+    fn open_doors(
+        &self,
+        players: Array<Gd<Object>>,
+        levels: Array<Gd<Object>>,
+        config: PackedFloat64Array,
+        seconds: f64,
+    ) {
+        crate::calls::hit("GSSimWitches.open_doors");
+        let Some(cfg) = config_of(config.as_slice()) else {
+            godot_error!("GSSimWitches.open_doors: config of the wrong length");
+            return;
+        };
+        let keys = Keys::default();
+        // Everybody on a level has the same witch doors.
+        let mut held_open: HashMap<i64, Vec<Rid>> = HashMap::new();
+        for (mut player, node) in players.iter_shared().zip(levels.iter_shared()) {
+            let lifts: VarDictionary = read(&node, &keys.lifts);
+            let lift = (!lifts.is_empty()).then(|| node.clone());
+            player.set(&keys.lift_level, &lift.to_variant());
+            let Some(mut body) = held::<Object>(&player, &keys.controller)
+                .and_then(|controller| held::<Object>(&controller, &keys.body))
+            else {
+                continue;
+            };
+            let mut rids = passes(&keys, &player, &node);
+            let open = held_open
+                .entry(node.instance_id().to_i64())
+                .or_insert_with(|| {
+                    level_of(&self.levels, &node)
+                        .map(|level| witch_doors(&cfg, level, seconds))
+                        .unwrap_or_default()
+                });
+            for rid in open.iter() {
+                if !rids.contains(*rid) {
+                    rids.push(*rid);
+                }
+            }
+            body.set(&keys.exclude, &rids.to_variant());
+        }
+    }
+
     /// Every witch on [param levels]`[i]` (a registered level's node) looks for [param players]`[i]`, and his noise, gaze
     /// and meter move. [param config] is `watch`'s, [param rules] `LmGame._watch_rules`. Answers pairs, in the order
     /// they happened: a player's index with the witch who began to listen to him, or with -1 when he was caught.
