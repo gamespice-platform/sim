@@ -1,15 +1,17 @@
 //! One zombie on screen: what its moment asks for, the clip it plays and the pose laid over it.
 //!
-//! The script builds the model and answers the events (gibs, fire, the shield, the corpse on the floor); every frame is
+//! The script builds the model and answers the events (gibs, fire, the shield); every frame is
 //! here.
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{AnimationPlayer, MeshInstance3D, Skeleton3D};
+use godot::classes::{AnimationPlayer, BoneAttachment3D, MeshInstance3D, Skeleton3D};
 use godot::prelude::*;
 use gs_sim_present::{TIER_LOD_FAR, TIER_LOD_FARTHEST, TIER_MASK, TIER_OFF};
 use gs_sim_zombie::legs::Look;
 use gs_sim_zombie::shamble::Numbers;
 
+use super::corpse_floor::CorpseFloor;
+use super::shield::Shield;
 use super::view_clips::{self as clips, Clip};
 use super::view_motion::{Death, Motion, Reaction, Shape};
 use super::view_pose::{Built, Rig, fade_flinch};
@@ -22,6 +24,8 @@ const BLEND: f64 = 0.15;
 const GOLDEN: f64 = 0.618_034;
 /// How far a body drags itself between two pools.
 const TRAIL_STEP: f32 = 0.8;
+/// How long after dying a body has stopped moving, seconds: its place on the floor is kept from then on.
+const CORPSE_RESTS: f64 = 6.0;
 const UNKNOWN: i64 = -1;
 /// The bit of a code for a body too far off for a shadow.
 const NO_SHADOW: i64 = 8;
@@ -30,7 +34,6 @@ const NO_SHADOW: i64 = 8;
 #[derive(Default)]
 struct Asks {
     trail: Option<Vector3>,
-    settle: Option<bool>,
     flags: Option<i64>,
 }
 
@@ -44,8 +47,10 @@ pub struct GSSimZombieView {
     #[init(val = UNKNOWN)]
     flags: i64,
     trail_from: Option<Vector3>,
-    /// Whether the script keeps gear that follows the pose (a shield).
-    gear: bool,
+    /// The shield it carries, if any.
+    shield: Option<Shield>,
+    /// What keeps a dead body on the floor: measured on its first frame down.
+    floor: Option<CorpseFloor>,
 }
 
 fn number(d: &VarDictionary, key: &str, or: f64) -> f64 {
@@ -278,8 +283,19 @@ impl GSSimZombieView {
             Self::advance(m, rig);
             m.owed = 0.0;
             rig.pose(m, a);
-            if (self.gear && !dead) || (dead && m.death.is_some()) {
-                asks.settle = Some(dead);
+            if !dead && let Some(shield) = &mut self.shield {
+                shield.hold();
+            }
+            if dead && let Some(death) = &m.death {
+                if self.floor.is_none() {
+                    self.floor = CorpseFloor::new(&rig.owner, &rig.skeleton);
+                }
+                if let Some(floor) = &mut self.floor {
+                    floor.settle(
+                        death.from.origin.y - rig.owner.get_position().y,
+                        m.dead_for > CORPSE_RESTS,
+                    );
+                }
             }
         }
         let shown = flags & DRAWN_FLAGS;
@@ -329,9 +345,6 @@ pub(super) fn present_one(
         .step(delta, a, flags, code, off_every);
     if let Some(at) = asks.trail {
         owner.call("_trail", &[at.to_variant()]);
-    }
-    if let Some(dead) = asks.settle {
-        owner.call("_settle_gear", &[dead.to_variant()]);
     }
     if let Some(flags) = asks.flags {
         owner.call("_draw_flags", &[flags.to_variant()]);
@@ -420,6 +433,8 @@ impl GSSimZombieView {
         self.m.clip = None;
         self.flags = UNKNOWN;
         self.trail_from = None;
+        self.floor = None;
+        self.shield = None;
         Self::play(&mut self.m, &mut rig, clips::IDLE);
         self.rig = Some(rig);
     }
@@ -429,12 +444,21 @@ impl GSSimZombieView {
     fn unbind_model(&mut self) {
         crate::calls::hit("GSSimZombieView.unbind_model");
         self.rig = None;
+        self.floor = None;
+        self.shield = None;
     }
 
+    /// The body bound carries the shield hung on [param mount], its middle held at [param centre]. Call after
+    /// [method bind_model].
     #[func]
-    fn set_gear(&mut self, held: bool) {
-        crate::calls::hit("GSSimZombieView.set_gear");
-        self.gear = held;
+    fn set_shield(&mut self, mount: Gd<BoneAttachment3D>, centre: Vector3) {
+        crate::calls::hit("GSSimZombieView.set_shield");
+        let Some(rig) = &self.rig else { return };
+        let unit = self.m.shape.scale.max(0.01) as f32;
+        self.shield = Shield::new(rig.owner.clone(), rig.skeleton.clone(), mount, unit, centre);
+        if let Some(shield) = &mut self.shield {
+            shield.hold();
+        }
     }
 
     /// Which of the attacks this kind plays.

@@ -27,7 +27,7 @@ const HEADSHOT: i64 = 1;
 const ARM: i64 = 3;
 const LEG: i64 = 4;
 /// The skeleton's metadata of the bones a cut or a burst took (`GSNpcGibs.COLLAPSED`).
-const COLLAPSED: &str = "gs_npc_collapsed_bones";
+pub(super) const COLLAPSED: &str = "gs_npc_collapsed_bones";
 
 /// The bones a pose turns, -1 where the model has none. Pairs are left, right.
 #[derive(Clone, Copy)]
