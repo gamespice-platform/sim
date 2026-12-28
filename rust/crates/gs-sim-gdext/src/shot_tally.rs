@@ -1,8 +1,10 @@
 //! `GSSimShotTally`: the counters of Fatal Contact's `fc_shot_stats.gd` and the class of every miss. The script pushes
-//! one call per shot; the nearest player to a missed line comes from the `GSSimShots` that just traced it.
+//! one call per shot.
 
+use godot::builtin::AnyDictionary;
+use godot::classes::Node3D;
 use godot::prelude::*;
-use gs_sim_weapon::shot_tally::{Fate, Near, Row, Tally};
+use gs_sim_weapon::shot_tally::{Fate, Near, Row, Tally, judge};
 
 use crate::shots::GSSimShots;
 
@@ -101,6 +103,54 @@ impl GSSimShotTally {
     fn missed_near(&mut self, attacker: i64, tick: i64, impact: f64, near: PackedFloat64Array) {
         crate::calls::hit("GSSimShotTally.missed_near");
         self.tally.missed(attacker, tick, impact, near_of(&near));
+    }
+
+    /// Files a shot that touched nobody, judged by the living of [param people] (id to a node with `is_alive`) where
+    /// they stand now, a rewind included: the pellet that went within [param radius] of one's chest ([param chest] over
+    /// their feet) decides. No [param pellets] is one along [param direction].
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn miss(
+        &mut self,
+        attacker: i64,
+        tick: i64,
+        origin: Vector3,
+        direction: Vector3,
+        pellets: Array<Vector3>,
+        impacts: Array<Vector3>,
+        chest: Vector3,
+        radius: f64,
+        people: AnyDictionary,
+    ) {
+        crate::calls::hit("GSSimShotTally.miss");
+        let v3 = |v: Vector3| [v.x, v.y, v.z];
+        let mut nodes: Vec<(i64, Gd<Node3D>)> = people
+            .iter_shared()
+            .filter_map(|(id, node)| {
+                let id = id.try_to::<i64>().ok()?;
+                let node = node.try_to::<Gd<Node3D>>().ok()?;
+                (id != attacker && node.is_instance_valid()).then_some((id, node))
+            })
+            .collect();
+        nodes.sort_by_key(|n| n.0);
+        let chests: Vec<(i64, [f32; 3])> = nodes
+            .iter()
+            .map(|(id, node)| (*id, v3(node.get_global_position() + chest)))
+            .collect();
+        let mut lines: Vec<[f32; 3]> = pellets.iter_shared().map(v3).collect();
+        if lines.is_empty() {
+            lines.push(v3(direction));
+        }
+        let stops: Vec<[f32; 3]> = impacts.iter_shared().map(v3).collect();
+        let is_alive = StringName::from("is_alive");
+        let judged = judge(v3(origin), &lines, &stops, radius, &chests, |id| {
+            nodes
+                .iter_mut()
+                .find(|n| n.0 == id)
+                .is_some_and(|n| n.1.call(&is_alive, &[]).booleanize())
+        });
+        let (near, impact) = judged.map_or((None, f64::INFINITY), |(near, at)| (Some(near), at));
+        self.tally.missed(attacker, tick, impact, near);
     }
 
     /// One shooter's counts; a new shooter gets a row of zeros.
