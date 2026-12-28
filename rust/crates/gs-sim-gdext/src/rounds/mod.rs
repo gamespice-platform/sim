@@ -1,4 +1,4 @@
-//! What the round games (Prop Hunt, Murder Mystery, Smash Copter) draw of their players every frame: every body, its
+//! What the round games (Prop Hunt, Murder Mystery, Smash Copter, Wipeout) draw of their players every frame: every body, its
 //! held weapon, its beacon and its torch in one call, and the final killcam's recorded frames.
 
 mod bodies;
@@ -26,6 +26,17 @@ pub(crate) const RIGS: i64 = 8;
 pub(crate) const ARMED: i64 = 16;
 /// The own beacon is drawn as the own one in every view, and its script call takes no period.
 pub(crate) const OWN_BEACON: i64 = 32;
+/// A player may carry a prop in both hands: their figure's `carrying` follows it.
+pub(crate) const CARRIERS: i64 = 64;
+
+/// How sides that are no team are coloured: a hue by the side's number.
+pub(crate) struct Hues {
+    pub(crate) step: f64,
+    pub(crate) saturation: f64,
+    pub(crate) value: f64,
+    /// How many sides are teams and take the palette's colours.
+    pub(crate) teams: i64,
+}
 
 macro_rules! names {
     ($($name:ident),* $(,)?) => {
@@ -43,7 +54,7 @@ names! {
     player_id, display_name, controller, health, alive, watching, riding, avatar, shirt, figure, flashlight, beacon,
     marked, beacon_marker, build_figure, present_beacon, _present_prop, _motion, disguise, prop_model, _drawn_prop,
     weapons, mirrored, mirror_slot, mirror_switching, mirror_fired, mirror_fire_kind, dealt, _seen_fire_seq, has_gun,
-    weapon_drawn, weapon_id, blood, attacks, _attacks_drawn, held_id,
+    weapon_drawn, weapon_id, blood, attacks, _attacks_drawn, held_id, grab, carried, carrying,
     // Its controller and state.
     state, render_state, position, velocity, yaw, pitch, mode, crouch_fraction,
     // Its rig.
@@ -68,6 +79,7 @@ pub(crate) struct Mem {
     pub(crate) held: Option<(StringName, bool)>,
     pub(crate) armed: Option<(i64, StringName)>,
     pub(crate) blood: Option<i64>,
+    pub(crate) carrying: Option<bool>,
 }
 
 #[derive(GodotClass)]
@@ -81,6 +93,8 @@ pub struct GSSimRoundFrame {
     pub(crate) wrap: i64,
     pub(crate) palette: Vec<Color>,
     pub(crate) plain: Color,
+    pub(crate) hues: Option<Hues>,
+    pub(crate) painted: VarDictionary,
     pub(crate) slots: HashMap<StringName, i64>,
     pub(crate) seen: HashMap<InstanceId, Mem>,
     pub(crate) lit: HashMap<InstanceId, bool>,
@@ -130,6 +144,26 @@ impl GSSimRoundFrame {
                 ))
             })
             .collect();
+    }
+
+    /// Colours a side past the first [param teams] by a hue of its own number, [param step] of the wheel apart, instead
+    /// of by the palette.
+    #[func]
+    fn solo_hues(&mut self, step: f64, saturation: f64, value: f64, teams: i64) {
+        crate::calls::hit("GSSimRoundFrame.solo_hues");
+        self.hues = Some(Hues {
+            step,
+            saturation,
+            value,
+            teams,
+        });
+    }
+
+    /// The colours a developer's own rule gives, by player id: they go before the palette's. Empty for the stock rule.
+    #[func]
+    fn paint(&mut self, colours: VarDictionary) {
+        crate::calls::hit("GSSimRoundFrame.paint");
+        self.painted = colours;
     }
 
     /// Draws every player for a frame of [param delta] seconds and answers how many bodies are seen. [param sides] is

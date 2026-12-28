@@ -1,6 +1,6 @@
 //! One player's body in a frame: seen or not, a figure or a prop, what it holds, and its beacon.
 
-use super::{ARMED, GSSimRoundFrame, Mem, Moved, OWN_BEACON, Obj, PROPS, RIDERS, RIGS, WATCHERS};
+use super::{ARMED, CARRIERS, GSSimRoundFrame, Mem, Moved, OWN_BEACON, Obj, PROPS, RIDERS, RIGS, WATCHERS};
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary, Basis, EulerOrder};
 use godot::classes::{Engine, Node, Node3D};
@@ -37,7 +37,23 @@ pub(super) struct Stance {
 impl GSSimRoundFrame {
     /// A player's colour: their shirt's, or their side's.
     pub(super) fn colour(&self, body: &Obj, sides: &VarDictionary) -> Color {
+        if !self.painted.is_empty()
+            && let Some(own) = self
+                .painted
+                .get(&body.get(&self.n.player_id))
+                .and_then(|own| own.try_to::<Color>().ok())
+        {
+            return own;
+        }
         let count = self.palette.len() as i64;
+        if let Some(hues) = &self.hues {
+            let side = self.side_of(body, sides);
+            if side < 1 || side > hues.teams.min(count) {
+                let hue = (side as f64 * hues.step).rem_euclid(1.0);
+                return Color::from_hsv(hue, hues.saturation, hues.value);
+            }
+            return self.palette[(side - 1) as usize];
+        }
         if count == 0 {
             return self.plain;
         }
@@ -45,14 +61,18 @@ impl GSSimRoundFrame {
             let shirt: i64 = field(body, &self.n.shirt).unwrap_or(0);
             return self.palette[shirt.rem_euclid(count) as usize];
         }
-        let side = sides
-            .get(&body.get(&self.n.player_id))
-            .and_then(|side| side.try_to::<i64>().ok())
-            .unwrap_or(0);
+        let side = self.side_of(body, sides);
         if side < 1 {
             return self.plain;
         }
         self.palette[((side - 1) % count) as usize]
+    }
+
+    fn side_of(&self, body: &Obj, sides: &VarDictionary) -> i64 {
+        sides
+            .get(&body.get(&self.n.player_id))
+            .and_then(|side| side.try_to::<i64>().ok())
+            .unwrap_or(0)
     }
 
     /// Draws one player and their beacon, and answers whether the body is seen.
@@ -110,6 +130,9 @@ impl GSSimRoundFrame {
         }
         if self.has(RIGS) {
             self.hold(body, &mut figure);
+        }
+        if self.has(CARRIERS) {
+            self.carry(body, &mut figure);
         }
         if self.has(ARMED) {
             self.arm(body, &mut figure);
@@ -290,6 +313,19 @@ impl GSSimRoundFrame {
         }
         if fired > 0 {
             figure.call(&self.n.fired, &[fired.to_variant(), kind]);
+        }
+    }
+
+    /// Whether a prop is held out in front: the gravity gun's where this process runs it, the wire's bit elsewhere.
+    fn carry(&mut self, body: &Obj, figure: &mut Gd<Node3D>) {
+        let carrying = match field::<Obj>(body, &self.n.grab) {
+            Some(grab) => field::<Obj>(&grab, &self.n.carried).is_some(),
+            None => field(body, &self.n.carrying).unwrap_or(false),
+        };
+        let known = self.seen.entry(body.instance_id()).or_default();
+        if known.carrying != Some(carrying) {
+            known.carrying = Some(carrying);
+            figure.set(&self.n.carrying, &carrying.to_variant());
         }
     }
 
