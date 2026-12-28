@@ -3,6 +3,8 @@
 //! It gathers who rides what and who runs, steers the bots with `gs_sim_buses::pilot`, turns a person's movement keys
 //! into pedals, and writes each bus's command. The game keeps the horn, the hop, the restart and the street route.
 
+mod draw;
+
 use std::collections::HashMap;
 
 use godot::builtin::{AnyArray, AnyDictionary};

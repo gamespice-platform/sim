@@ -1,5 +1,6 @@
 //! Deathrun's server tick: what the course does to everybody ([`watch`]), and the stand-ins' driver ([`drive`]).
 
+mod draw;
 #[cfg(feature = "course")]
 mod drive;
 #[cfg(feature = "course")]
