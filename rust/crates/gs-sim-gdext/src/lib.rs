@@ -361,6 +361,8 @@ mod mesh_cut;
 mod motor;
 #[cfg(feature = "motor2d")]
 mod motor2d;
+#[cfg(all(feature = "motor2d", feature = "grid2d"))]
+mod gs_2d;
 #[cfg(feature = "motor")]
 mod motor_places;
 #[cfg(feature = "motor")]

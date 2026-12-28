@@ -1,6 +1,6 @@
 //! GameSpice 2D's motor as pure functions: `GS2DMotor.simulate` in its three modes, over a `GS2DBodyFlat` or nothing.
 //!
-//! The scripts are the spec and the answer is theirs to the bit, because a client replays its prediction with either.
+//! A client replays its prediction with it, so the same arguments answer the same bits on every machine.
 //! The vector, bounds and mass maths are `gs-sim-hunger`'s; that crate's own blob motor is its game's whole tick.
 
 #[cfg(test)]
@@ -76,7 +76,9 @@ pub struct Hit {
 }
 
 impl Flat {
-    fn hold(&self, at: V2, radius: f64) -> V2 {
+    /// Back inside the bounds.
+    #[must_use]
+    pub fn hold(&self, at: V2, radius: f64) -> V2 {
         self.bounds.map_or(at, |b| b.hold(at, radius))
     }
 
@@ -148,24 +150,84 @@ fn wrapped(value: f64) -> f64 {
     if near(result, PI) { -PI } else { result }
 }
 
+/// What a tick asks for by name. Every default is the stock answer; a caller whose game overrides one of the script's
+/// hooks answers that one itself.
+pub trait Hooks {
+    fn uses_aim(&mut self, with: &Tunables) -> bool {
+        with.uses_aim()
+    }
+    fn pressed(&mut self, command: &Command, button: i64) -> bool {
+        command.buttons & button != 0
+    }
+    fn decay(&mut self, rules: &Rules, mass: f64, delta: f64) -> f64 {
+        rules.decay(mass, delta)
+    }
+    fn radius_for(&mut self, rules: &Rules, mass: f64) -> f64 {
+        rules.radius_for(mass)
+    }
+    fn speed_scale(&mut self, rules: &Rules, mass: f64) -> f64 {
+        rules.speed_scale(mass)
+    }
+    fn apply_mass(&mut self, with: &Tunables, state: &mut State, delta: f64) {
+        with.apply_mass(self, state, delta);
+    }
+    fn speed_limit(&mut self, with: &Tunables, state: &mut State, command: &Command) -> f64 {
+        with.speed_limit(self, state, command)
+    }
+    fn wish(&mut self, with: &Tunables, command: &Command) -> V2 {
+        with.wish(self, command)
+    }
+    fn brake(&mut self, with: &Tunables, state: &mut State, delta: f64) {
+        with.brake(state, delta);
+    }
+    fn drive(&mut self, with: &Tunables, state: &mut State, command: &Command, delta: f64) {
+        with.drive(self, state, command, delta);
+    }
+    /// Whether the body was blocked.
+    fn integrate(&mut self, with: &Tunables, state: &mut State, flat: Option<&Flat>, delta: f64) -> bool {
+        with.integrate(state, flat, delta)
+    }
+    fn face(&mut self, with: &Tunables, state: &mut State, command: &Command, _delta: f64) {
+        with.face(self, state, command);
+    }
+}
+
+/// The stock motor: nothing overridden.
+pub struct Stock;
+
+impl Hooks for Stock {}
+
 impl Tunables {
-    fn uses_aim(&self) -> bool {
+    #[must_use]
+    pub fn uses_aim(&self) -> bool {
         self.follow_aim || self.mode == BLOB
     }
 
-    fn speed_limit(&self, state: &State, command: &Command) -> f64 {
+    pub fn apply_mass(&self, hooks: &mut (impl Hooks + ?Sized), state: &mut State, delta: f64) {
+        if let Some(rules) = &self.mass {
+            state.mass = hooks.decay(rules, state.mass, delta);
+            state.radius = hooks.radius_for(rules, state.mass);
+        }
+    }
+
+    pub fn speed_limit(
+        &self,
+        hooks: &mut (impl Hooks + ?Sized),
+        state: &State,
+        command: &Command,
+    ) -> f64 {
         let mut limit = self.max_speed;
         if let Some(rules) = &self.mass {
-            limit *= rules.speed_scale(state.mass);
+            limit *= hooks.speed_scale(rules, state.mass);
         }
-        if command.buttons & BOOST != 0 {
+        if hooks.pressed(command, BOOST) {
             limit *= self.boost_multiplier;
         }
         limit * admin_speed(state.admin)
     }
 
-    fn wish(&self, command: &Command) -> V2 {
-        if !self.uses_aim() {
+    pub fn wish(&self, hooks: &mut (impl Hooks + ?Sized), command: &Command) -> V2 {
+        if !hooks.uses_aim(self) {
             return limited(command.shove, 1.0);
         }
         if command.aim == V2::ZERO || command.reach <= self.dead_reach {
@@ -180,7 +242,7 @@ impl Tunables {
         command.aim.normalized().times(strength)
     }
 
-    fn brake(&self, state: &mut State, delta: f64) {
+    pub fn brake(&self, state: &mut State, delta: f64) {
         let speed = f64::from(state.velocity.length());
         let drop = self.friction * delta;
         state.velocity = if speed <= 0.0001 || drop >= speed {
@@ -190,11 +252,44 @@ impl Tunables {
         };
     }
 
-    fn topdown(&self, state: &mut State, command: &Command, delta: f64) {
-        let wish = self.wish(command);
-        let limit = self.speed_limit(state, command);
+    /// The mode's own acceleration.
+    pub fn drive(
+        &self,
+        hooks: &mut (impl Hooks + ?Sized),
+        state: &mut State,
+        command: &Command,
+        delta: f64,
+    ) {
+        self.drive_as(self.mode, hooks, state, command, delta);
+    }
+
+    /// One mode's acceleration under these tunables, whichever mode they are in.
+    pub fn drive_as(
+        &self,
+        mode: i64,
+        hooks: &mut (impl Hooks + ?Sized),
+        state: &mut State,
+        command: &Command,
+        delta: f64,
+    ) {
+        match mode {
+            THRUST => self.thrust(hooks, state, command, delta),
+            BLOB => self.blob(hooks, state, command, delta),
+            _ => self.topdown(hooks, state, command, delta),
+        }
+    }
+
+    fn topdown(
+        &self,
+        hooks: &mut (impl Hooks + ?Sized),
+        state: &mut State,
+        command: &Command,
+        delta: f64,
+    ) {
+        let wish = hooks.wish(self, command);
+        let limit = hooks.speed_limit(self, state, command);
         if wish == V2::ZERO {
-            self.brake(state, delta);
+            hooks.brake(self, state, delta);
             return;
         }
         let target = wish.times(limit);
@@ -213,8 +308,14 @@ impl Tunables {
         state.velocity = limited(velocity, limit);
     }
 
-    fn thrust(&self, state: &mut State, command: &Command, delta: f64) {
-        if self.uses_aim() && command.aim != V2::ZERO {
+    fn thrust(
+        &self,
+        hooks: &mut (impl Hooks + ?Sized),
+        state: &mut State,
+        command: &Command,
+        delta: f64,
+    ) {
+        if hooks.uses_aim(self) && command.aim != V2::ZERO {
             let difference = wrapped(f64::from(command.aim.angle()) - state.facing);
             let step = self.turn_rate * delta;
             state.facing += clampf(difference, -step, step);
@@ -222,7 +323,7 @@ impl Tunables {
             state.facing += f64::from(command.shove.x) * self.turn_rate * delta;
         }
         state.facing = wrapped(state.facing);
-        let throttle = if command.buttons & ACTION != 0 {
+        let throttle = if hooks.pressed(command, ACTION) {
             1.0
         } else {
             f64::from(command.shove.y).max(0.0)
@@ -235,29 +336,37 @@ impl Tunables {
                 .times(delta);
             state.velocity = state.velocity.plus(push);
         } else {
-            self.brake(state, delta);
+            hooks.brake(self, state, delta);
         }
-        state.velocity = limited(state.velocity, self.speed_limit(state, command));
+        let limit = hooks.speed_limit(self, state, command);
+        state.velocity = limited(state.velocity, limit);
     }
 
-    fn blob(&self, state: &mut State, command: &Command, delta: f64) {
-        let wish = self.wish(command);
+    fn blob(
+        &self,
+        hooks: &mut (impl Hooks + ?Sized),
+        state: &mut State,
+        command: &Command,
+        delta: f64,
+    ) {
+        let wish = hooks.wish(self, command);
         if wish == V2::ZERO {
-            self.brake(state, delta);
+            hooks.brake(self, state, delta);
             return;
         }
-        state.velocity = wish.times(self.speed_limit(state, command));
+        let limit = hooks.speed_limit(self, state, command);
+        state.velocity = wish.times(limit);
         if let Some(rules) = &self.mass
-            && command.buttons & BOOST != 0
             && self.boost_mass_cost > 0.0
+            && hooks.pressed(command, BOOST)
         {
             state.mass = (state.mass - self.boost_mass_cost * delta).max(1.0);
-            state.radius = rules.radius_for(state.mass);
+            state.radius = hooks.radius_for(rules, state.mass);
         }
     }
 
     /// Whether the body was blocked, for the script's `bounce` and `restitution` on it.
-    fn integrate(&self, state: &mut State, flat: Option<&Flat>, delta: f64) -> bool {
+    pub fn integrate(&self, state: &mut State, flat: Option<&Flat>, delta: f64) -> bool {
         let motion = state.velocity.times(delta);
         if motion == V2::ZERO {
             return false;
@@ -272,21 +381,29 @@ impl Tunables {
         }
         let hit = flat.travel(state.at, motion, state.radius);
         state.at = hit.at;
-        if hit.blocked && hit.normal != V2::ZERO {
-            state.velocity = if self.bounce_off_walls {
-                bounced(state.velocity, hit.normal).times(self.restitution)
-            } else {
-                state.velocity.slide(hit.normal)
-            };
+        if hit.blocked {
+            state.velocity = self.reflect(state.velocity, hit.normal);
         }
         hit.blocked
     }
 
-    fn face(&self, state: &mut State, command: &Command) {
+    /// What a wall does to a velocity.
+    #[must_use]
+    pub fn reflect(&self, velocity: V2, normal: V2) -> V2 {
+        if normal == V2::ZERO {
+            velocity
+        } else if self.bounce_off_walls {
+            bounced(velocity, normal).times(self.restitution)
+        } else {
+            velocity.slide(normal)
+        }
+    }
+
+    pub fn face(&self, hooks: &mut (impl Hooks + ?Sized), state: &mut State, command: &Command) {
         if self.mode == THRUST {
             return;
         }
-        if self.uses_aim() && command.aim != V2::ZERO {
+        if hooks.uses_aim(self) && command.aim != V2::ZERO {
             state.facing = f64::from(command.aim.angle());
         } else if self.face_velocity && f64::from(state.velocity.length()) >= self.face_min_speed {
             state.facing = f64::from(state.velocity.angle());
@@ -301,21 +418,27 @@ impl Tunables {
         flat: Option<&Flat>,
         delta: f64,
     ) -> bool {
-        if let Some(rules) = &self.mass {
-            state.mass = rules.decay(state.mass, delta);
-            state.radius = rules.radius_for(state.mass);
-        }
+        self.simulate_with(&mut Stock, state, command, flat, delta)
+    }
+
+    /// The same, with a game's own answers in place of the stock ones.
+    pub fn simulate_with(
+        &self,
+        hooks: &mut (impl Hooks + ?Sized),
+        state: &mut State,
+        command: &Command,
+        flat: Option<&Flat>,
+        delta: f64,
+    ) -> bool {
+        hooks.apply_mass(self, state, delta);
+        // An administrator's freeze: after the mass, because a frozen blob still shrinks.
         if state.admin & FREEZE != 0 {
             state.velocity = V2::ZERO;
             return false;
         }
-        match self.mode {
-            THRUST => self.thrust(state, command, delta),
-            BLOB => self.blob(state, command, delta),
-            _ => self.topdown(state, command, delta),
-        }
-        let blocked = self.integrate(state, flat, delta);
-        self.face(state, command);
+        hooks.drive(self, state, command, delta);
+        let blocked = hooks.integrate(self, state, flat, delta);
+        hooks.face(self, state, command, delta);
         blocked
     }
 }
