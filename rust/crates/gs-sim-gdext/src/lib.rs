@@ -545,6 +545,16 @@ mod weather_live;
 mod weather_roof;
 #[cfg(feature = "present")]
 mod fatal_contact;
+#[cfg(any(
+    feature = "net_bits",
+    feature = "interp",
+    feature = "net_history",
+    feature = "predict",
+    feature = "snapshot",
+    feature = "present"
+))]
+#[allow(dead_code)]
+mod fc_command;
 #[cfg(all(feature = "course", feature = "hazards"))]
 mod wipeout;
 #[cfg(all(feature = "seek", feature = "brain"))]

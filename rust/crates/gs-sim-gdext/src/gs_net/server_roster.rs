@@ -143,7 +143,9 @@ fn call_each(identity: &Gd<Object>, list: &str, method: &str, args: &[Variant]) 
 
 /// Sanitises [param input] (everything in it came from a client) and hands it to what [param peer] owns.
 fn apply(registry: &mut Gd<Object>, peer: &Variant, input: &mut Gd<Object>, tick: i64, rate: i64) {
-    input.call("sanitise", &[rate.to_variant()]);
+    if !crate::fc_command::sanitise(input, rate) {
+        input.call("sanitise", &[rate.to_variant()]);
+    }
     let args = [input.to_variant(), tick.to_variant()];
     for identity in owned_by(registry, peer) {
         call_each(&identity, "behaviours", "_net_apply_input", &args);

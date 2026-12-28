@@ -29,10 +29,10 @@ fn command(tick: i64, delta: f64, attack: bool, body: &PackedByteArray, bits: i6
 }
 
 /// A shooter's command, its body packed here.
-fn packed(row: &PackedFloat64Array, targets: &PackedInt64Array) -> Option<Command> {
-    let command = FpsCommand::from_row(row.as_slice())?;
+fn packed(row: &[f64], targets: &[i64]) -> Option<Command> {
+    let command = FpsCommand::from_row(row)?;
     let mut w = Writer::new();
-    command.write(&mut w, targets.as_slice());
+    command.write(&mut w, targets);
     let bits = w.bit_length();
     Some(Command {
         tick: command.tick,
@@ -41,6 +41,12 @@ fn packed(row: &PackedFloat64Array, targets: &PackedInt64Array) -> Option<Comman
         body: w.bytes,
         bits,
     })
+}
+
+/// Fatal Contact's command, read and packed.
+fn own(command: &Gd<Object>) -> Option<Command> {
+    let (row, targets) = crate::fc_command::row(command)?;
+    packed(&row, &targets)
 }
 
 fn limits_of(limits: &PackedInt64Array) -> Option<Limits> {
@@ -103,7 +109,7 @@ impl GSSimInputBatch {
     #[func]
     fn push_command(&self, row: PackedFloat64Array, targets: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimInputBatch.push_command");
-        let Some(own) = packed(&row, &targets) else {
+        let Some(own) = packed(row.as_slice(), targets.as_slice()) else {
             return false;
         };
         self.state.borrow_mut().push(own);
@@ -122,7 +128,36 @@ impl GSSimInputBatch {
         limits: PackedInt64Array,
     ) -> PackedByteArray {
         crate::calls::hit("GSSimInputBatch.encode_command");
-        let (Some(own), Some(limits)) = (packed(&row, &targets), limits_of(&limits)) else {
+        let (Some(own), Some(limits)) = (packed(row.as_slice(), targets.as_slice()), limits_of(&limits)) else {
+            return PackedByteArray::new();
+        };
+        let mut out = head.to_vec();
+        out.extend(self.state.borrow_mut().encode(&own, oldest, limits));
+        PackedByteArray::from(out)
+    }
+
+    /// [method push_command] of Fatal Contact's own command object, its fields read here.
+    #[func]
+    fn push_own(&self, command: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimInputBatch.push_own");
+        let Some(own) = own(&command) else {
+            return false;
+        };
+        self.state.borrow_mut().push(own);
+        true
+    }
+
+    /// [method encode_command] of Fatal Contact's own command object.
+    #[func]
+    fn encode_own(
+        &self,
+        head: PackedByteArray,
+        command: Gd<Object>,
+        oldest: i64,
+        limits: PackedInt64Array,
+    ) -> PackedByteArray {
+        crate::calls::hit("GSSimInputBatch.encode_own");
+        let (Some(own), Some(limits)) = (own(&command), limits_of(&limits)) else {
             return PackedByteArray::new();
         };
         let mut out = head.to_vec();

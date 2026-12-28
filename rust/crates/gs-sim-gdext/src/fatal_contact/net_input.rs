@@ -82,6 +82,13 @@ impl GSSimFcNetInput {
         pairs_of(&targets, tick)
     }
 
+    /// `FcNetCommand._sanitise`, for a caller that sanitises one command itself; gs-net's server tick does it here.
+    #[func]
+    fn sanitise(&self, mut command: Obj) {
+        crate::calls::hit("GSSimFcNetInput.sanitise");
+        crate::fc_command::sanitise_own(&mut command);
+    }
+
     /// Takes [param command] for [param tick] onto [param net].
     #[func]
     fn run(&self, mut net: Obj, command: Obj, tick: i64) {
