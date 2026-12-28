@@ -113,6 +113,46 @@ impl GSSimHungerBot {
         )
         .is_some()
     }
+
+    /// `fill` for every bot at once: `commands` is the caller's own id -> `GS2DCommand`, kept from tick to tick, each
+    /// emptied and then filled for the living monster of that id in `monsters` (id -> `HungryMonster`).
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn drive(
+        &mut self,
+        mut grid: Gd<GSSimGrid2D>,
+        monsters: AnyDictionary,
+        pieces: AnyDictionary,
+        commands: AnyDictionary,
+        bounds: Rect2,
+        tick: i64,
+        rules: PackedFloat64Array,
+    ) -> bool {
+        crate::calls::hit("GSSimHungerBot.drive");
+        let Ok(rules) = <[f64; 14]>::try_from(rules.as_slice()) else {
+            return false;
+        };
+        let names = self.names.get_or_insert_with(Names::new);
+        let pieces = any_dict::read(pieces);
+        let monsters = any_dict::read(monsters);
+        let mut asked = VarArray::new();
+        let mut out = VarArray::new();
+        for (id, command) in any_dict::read(commands).iter_shared() {
+            let Some(mut empty) = object(&command) else {
+                return false;
+            };
+            empty.set(&names.aim, &Vector2::ZERO.to_variant());
+            empty.set(&names.reach, &0.0f64.to_variant());
+            empty.set(&names.buttons, &0i64.to_variant());
+            asked.push(&monsters.get(&id).unwrap_or_default());
+            out.push(&command);
+        }
+        let mut grid = grid.bind_mut();
+        fill_all(
+            names, &mut grid, &asked, &pieces, &out, bounds, tick, rules,
+        )
+        .is_some()
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

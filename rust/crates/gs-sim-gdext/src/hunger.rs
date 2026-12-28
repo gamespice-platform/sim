@@ -1,6 +1,6 @@
 //! `GSSimHunger`: Hungario's world tick over its own monsters and pieces, one call per stage and tick.
 //!
-//! `hunger/orders.rs` reads the commands and moves everybody; `feeders` and `first_hunter` say which pieces the eating
+//! `hunger/orders.rs` reads the commands and moves everybody; `meals` and `prey_pairs` name what the eating
 //! rules have any work for (the script does the eating), and `sweep` writes the flags and gives each monster's mass.
 //! `mergers` and `wedged` say in the same way who merging and shedding have work for; `hunger/hunters.rs` and
 //! `hunger/strikes.rs` say who met a hunter, a thrown thing or a hazard. Everything is read before anything is written. There is no script twin; `gs_sim_hunger` is the maths.
@@ -370,19 +370,19 @@ impl GSSimHunger {
         true
     }
 
-    /// The ids of the pieces with anything edible (an id of `edible_from` or more) under them, in order; -2 alone when
-    /// something did not read.
+    /// Everything edible (an id of `edible_from` or more) under each piece, as pairs of the piece's id and the edible's,
+    /// the pieces in id order and each one's in the grid's. Empty when something did not read.
     #[func]
-    fn feeders(
+    fn meals(
         &mut self,
         grid: Gd<GSSimGrid2D>,
         monsters: AnyArray,
         overlap: f64,
         edible_from: i64,
     ) -> PackedInt64Array {
-        crate::calls::hit("GSSimHunger.feeders");
+        crate::calls::hit("GSSimHunger.meals");
         let Some(diners) = self.diners(&monsters, 0, 1.0, 1.0) else {
-            return PackedInt64Array::from(&[-2][..]);
+            return PackedInt64Array::new();
         };
         let grid = grid.bind();
         let mut out = Vec::new();
@@ -390,29 +390,50 @@ impl GSSimHunger {
             self.query.clear();
             grid.kernel()
                 .query_circle(d.at.x, d.at.y, d.radius * overlap, d.id, &mut self.query);
-            if self.query.iter().any(|&id| id >= edible_from) {
-                out.push(d.id);
+            for &id in self.query.iter().filter(|&&id| id >= edible_from) {
+                out.extend([d.id, id]);
             }
         }
         PackedInt64Array::from(&out[..])
     }
 
-    /// The lowest id of a piece that could eat another monster's where they stand, whoever may be harmed: no piece
-    /// before it eats. -1 for none, -2 when something did not read.
+    /// Every other monster's piece (an id below `piece_limit`) in reach of a piece, as pairs of eater and other, from the
+    /// first piece that could eat where they stand on, whoever may be harmed: no piece before it eats. In id order, each
+    /// eater's in the grid's. Who eats whom is the script's rule. Empty for no eater or when something did not read.
     #[func]
-    fn first_hunter(
+    #[allow(clippy::too_many_arguments)]
+    fn prey_pairs(
         &mut self,
+        grid: Gd<GSSimGrid2D>,
         monsters: AnyArray,
         tick: i64,
         overlap: f64,
         ratio: f64,
         maw: f64,
-    ) -> i64 {
-        crate::calls::hit("GSSimHunger.first_hunter");
+        piece_limit: i64,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimHunger.prey_pairs");
         let Some(diners) = self.diners(&monsters, tick, ratio, maw) else {
-            return -2;
+            return PackedInt64Array::new();
         };
-        first_hunter(&diners, overlap).map_or(-1, |i| diners[i].id)
+        let Some(first) = first_hunter(&diners, overlap) else {
+            return PackedInt64Array::new();
+        };
+        let grid = grid.bind();
+        let mut out = Vec::new();
+        for d in &diners[first..] {
+            self.query.clear();
+            grid.kernel()
+                .query_circle(d.at.x, d.at.y, d.radius * overlap, d.id, &mut self.query);
+            for &id in self.query.iter().filter(|&&id| id < piece_limit) {
+                // `diners` are sorted by id.
+                let found = diners.binary_search_by_key(&id, |other| other.id);
+                if found.is_ok_and(|i| diners[i].owner != d.owner) {
+                    out.extend([d.id, id]);
+                }
+            }
+        }
+        PackedInt64Array::from(&out[..])
     }
 
     /// `HungryWorld._sync_flags`, and each monster's mass in order. Empty when something did not read.
