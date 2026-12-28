@@ -42,6 +42,7 @@ pub struct GSSimStallWatch {
     draw_at: u64,
     drawn_at: u64,
     before: [i64; 5],
+    base: Base<RefCounted>,
 }
 
 #[godot_api]
