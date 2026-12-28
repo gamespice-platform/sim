@@ -1,6 +1,6 @@
 //! `GSSimRagdollYard`: every falling and lying ragdoll of one `GSPlayerRagdolls`, ticked and drawn in one loop.
 //!
-//! A body starts under its own script (`GSPlayerRagdoll.advance`), which plans its poser. Once everything that tick
+//! A body starts under its own step (`solo::advance`), which plans its poser. Once everything that tick
 //! does is native the yard takes it over: the body's own processing stops and the yard reads what the tick needs
 //! from the body's properties and writes back what it changed, so whatever else reads or writes the body (`expire`,
 //! `wake`, a shot) finds it as the script would leave it. A tick with an event (a landing, a stall, a rest) runs the
@@ -10,14 +10,16 @@
 use super::pass::{
     BRAKE, CAP, CONES, DRIVE, GSSimRagdollFade, JOIN, NOTE, REACH, WALLS, about_fade,
 };
-use super::{GSSimRagdollPose, LANDED, from_godot, to_godot};
+use super::solo;
+use super::{GSSimRagdollPose, from_godot, to_godot};
 use crate::names::{held, names, read, write};
 use godot::builtin::AnyArray;
-use godot::classes::{Engine, INode, Node, Node3D, Script, Skeleton3D, Time};
+use godot::classes::{Engine, INode, Node, Script, Skeleton3D, Time};
 use godot::prelude::*;
 use gs_sim_math::clampf;
 
-/// The script's `LIMB_SPIN_CEILING`, `LIMB_SPIN_START_CEILING` and `LIMB_SPIN_FREE_SECONDS`.
+/// The fastest a limb may spin, and in the free start before `SPIN_FREE_SECONDS` (the script's
+/// `LIMB_SPIN_FREE_SECONDS`), when a hard death still throws its limbs.
 const SPIN_CEILING: f64 = 10.0;
 const SPIN_START_CEILING: f64 = 18.0;
 const SPIN_FREE_SECONDS: f64 = 0.4;
@@ -44,28 +46,45 @@ names!(Keys {
     lifetime, fade, hold_walls, collision_mask, drive_time, drive_strength,
     reach, keep_joined, brake, cone_brake, smooth, seeded, yarded,
     enabled, add_usec, ragdoll,
-    can_yard, advance, expire, process = "_process", land = "_land", stall_or_settle = "_stall_or_settle",
-    pose_bones = "_pose_bones", after_step_native = "_after_step_native",
+    style, reaction, topple = "_topple", topple_pivot = "_topple_pivot", settled_now,
+    plank_pivot = "_plank_pivot", plank_time = "_plank_time", plank_let_go_up, size, local_centre,
+    settle_time, max_sim_time,
+    can_yard, expire, process = "_process", land = "_land", let_go = "_let_go", freeze_all,
+    plan_native = "_plan_native", arm_native = "_arm_native", offer_limbs = "_offer_limbs",
+    tie_native = "_tie_native", hand_bends = "_hand_bends", hand_driven = "_hand_driven",
     note_step = "_note_step", plan_fade = "_plan_fade",
 });
 
 /// `GSPlayerRagdoll`'s switches, read once a tick.
 #[derive(Clone, Copy, Default)]
-struct Switches {
+pub(super) struct Switches {
     on: bool,
-    reach: bool,
-    keep_joined: bool,
-    brake: bool,
-    cone_brake: bool,
+    pub(super) reach: bool,
+    pub(super) keep_joined: bool,
+    pub(super) brake: bool,
+    pub(super) cone_brake: bool,
+}
+
+impl Switches {
+    /// The switches of [param script], or of one of its bodies.
+    pub(super) fn of(k: &Keys, script: &Gd<impl Inherits<Object>>) -> Self {
+        Self {
+            on: read(script, &k.yarded),
+            reach: read(script, &k.reach),
+            keep_joined: read(script, &k.keep_joined),
+            brake: read(script, &k.brake),
+            cone_brake: read(script, &k.cone_brake),
+        }
+    }
 }
 
 /// What a tick reads of one `GSPlayerRagdollRules`.
-struct Limits {
+pub(super) struct Limits {
     of: InstanceId,
     lifetime: f64,
     fade: f64,
-    hold_walls: bool,
-    mask: u32,
+    pub(super) hold_walls: bool,
+    pub(super) mask: u32,
     drive_time: f64,
     drive_strength: f64,
 }
@@ -130,13 +149,7 @@ impl INode for GSSimRagdollYard {
             .as_ref()
             .filter(|c| read::<bool>(c, &k.enabled))
             .map(|_| Time::singleton().get_ticks_usec());
-        let switches = Switches {
-            on: read::<bool>(&script, &k.yarded),
-            reach: read(&script, &k.reach),
-            keep_joined: read(&script, &k.keep_joined),
-            brake: read(&script, &k.brake),
-            cone_brake: read(&script, &k.cone_brake),
-        };
+        let switches = Switches::of(k, &script);
         let mut limits: Option<Limits> = None;
         let mut waiting = Vec::new();
         let mut residents = Vec::with_capacity(self.residents.len() + self.waiting.len());
@@ -150,7 +163,7 @@ impl INode for GSSimRagdollYard {
                 After::Hand => {
                     // Its own processing resumes with the next step; this one is run for it.
                     let mut body = resident.body;
-                    body.call(&k.advance, &[delta.to_variant()]);
+                    solo::advance(k, &mut body, delta);
                     waiting.push(body);
                 }
             }
@@ -240,18 +253,18 @@ impl GSSimRagdollYard {
 }
 
 /// A property that holds an array, typed or not; empty when it does not. An array is shared, not copied.
-fn list(of: &Gd<Node>, name: &StringName) -> AnyArray {
+pub(super) fn list(of: &Gd<Node>, name: &StringName) -> AnyArray {
     of.get(name)
         .try_to()
         .unwrap_or_else(|_| VarArray::new().upcast_any_array())
 }
 
-fn gone(body: &Gd<Node>) -> bool {
+pub(super) fn gone(body: &Gd<Node>) -> bool {
     !body.is_instance_valid() || body.is_queued_for_deletion()
 }
 
 /// Whether [param name] holds [param poser].
-fn same(body: &Gd<Node>, name: &StringName, poser: &Gd<GSSimRagdollPose>) -> bool {
+pub(super) fn same(body: &Gd<Node>, name: &StringName, poser: &Gd<GSSimRagdollPose>) -> bool {
     held::<GSSimRagdollPose>(body, name).is_some_and(|p| p == *poser)
 }
 
@@ -271,7 +284,7 @@ fn smoothstep(from: f64, to: f64, x: f64) -> f64 {
 }
 
 /// The body's rules, read again only when the last body had others.
-fn limits_of<'a>(k: &Keys, body: &Gd<Node>, kept: &'a mut Option<Limits>) -> Option<&'a Limits> {
+pub(super) fn limits_of<'a>(k: &Keys, body: &Gd<Node>, kept: &'a mut Option<Limits>) -> Option<&'a Limits> {
     let rules = held::<Object>(body, &k.rules)?;
     let of = rules.instance_id();
     if kept.as_ref().is_none_or(|l| l.of != of) {
@@ -401,7 +414,7 @@ fn able(k: &Keys, body: &mut Gd<Node>) -> bool {
     body.call(&k.can_yard, &[]).try_to().unwrap_or(false)
 }
 
-/// One physics step of a resident: the script's `advance`.
+/// One physics step of a resident: `solo::advance` with what the yard keeps of it.
 fn tick(
     k: &Keys,
     resident: &mut Resident,
@@ -444,7 +457,10 @@ fn tick(
         } else {
             release(body, true);
             left = true;
-            answer(k, body, &fall.poser, asked, delta);
+            solo::answer(k, body, &fall.poser, asked, age);
+            if !solo::follow(k, body, delta, age) {
+                body.call(&k.note_step, &[]);
+            }
         }
     }
     if gone(body) {
@@ -457,7 +473,7 @@ fn tick(
         fade(k, body, age);
     }
     if left {
-        // `answer` noted the step unless the native passes did.
+        // The step is noted above.
         After::Leave
     } else {
         After::Stay
@@ -472,7 +488,16 @@ fn release(body: &mut Gd<Node>, falling: bool) {
     }
 }
 
-/// The script's `_after_step_native` for a tick without an event.
+/// How fast a limb may spin at [param age].
+pub(super) fn ceiling(age: f64) -> f64 {
+    if age >= SPIN_FREE_SECONDS {
+        SPIN_CEILING
+    } else {
+        SPIN_START_CEILING
+    }
+}
+
+/// The passes of a tick without an event.
 #[allow(clippy::too_many_arguments)]
 fn follow_step(
     k: &Keys,
@@ -497,11 +522,6 @@ fn follow_step(
         write(body, &k.reach_turn, turn);
     }
     flags |= CAP;
-    let ceiling = if age >= SPIN_FREE_SECONDS {
-        SPIN_CEILING
-    } else {
-        SPIN_START_CEILING
-    };
     fall.steps_noted = read::<i64>(body, &k.steps_noted) + 1;
     write(body, &k.steps_noted, fall.steps_noted);
     fall.poser.bind_mut().run_passes(
@@ -513,12 +533,13 @@ fn follow_step(
         delta,
         age,
         grip,
-        ceiling,
+        ceiling(age),
     );
 }
 
-/// The script's `_drive_grip`, for a body that still has driven joints.
-fn drive_grip(
+/// This tick's share of the way to the clip's pose, moving the drive's fade on, for a body that still has driven
+/// joints; below 0 when it no longer holds them.
+pub(super) fn drive_grip(
     k: &Keys,
     body: &mut Gd<Node>,
     limits: &Limits,
@@ -540,30 +561,8 @@ fn drive_grip(
     1.0 - (-delta * limits.drive_strength * hold / DRIVE_GRIP).exp()
 }
 
-/// A tick whose step answered: the script's `_step_native` from there on, its passes and its note.
-fn answer(k: &Keys, body: &mut Gd<Node>, poser: &Gd<GSSimRagdollPose>, asked: i32, delta: f64) {
-    if asked & LANDED != 0 {
-        let hard = clampf(poser.bind().landing_speed() / 4.0, 0.3, 1.0);
-        let at = list(body, &k.parts)
-            .front()
-            .and_then(|part| part.try_to::<Gd<Object>>().ok())
-            .and_then(|part| held::<Node3D>(&part, &k.body))
-            .map_or(Vector3::ZERO, |part| part.get_global_position());
-        body.call(&k.land, &[at.to_variant(), hard.to_variant()]);
-    }
-    let still_for = poser.bind().rested();
-    write(body, &k.still_for, still_for);
-    body.call(&k.stall_or_settle, &[]);
-    body.call(&k.pose_bones, &[]);
-    let step = [delta.to_variant()];
-    let ran: i64 = body.call(&k.after_step_native, &step).try_to().unwrap_or(1);
-    if ran != 2 {
-        body.call(&k.note_step, &[]);
-    }
-}
-
 /// The fade of a dying body, and its end.
-fn fade(k: &Keys, body: &mut Gd<Node>, age: f64) {
+pub(super) fn fade(k: &Keys, body: &mut Gd<Node>, age: f64) {
     let from = read::<f64>(body, &k.fade_from);
     let length = read::<f64>(body, &k.fade_len);
     let left = 1.0 - clampf((age - from) / length.max(0.01), 0.0, 1.0);

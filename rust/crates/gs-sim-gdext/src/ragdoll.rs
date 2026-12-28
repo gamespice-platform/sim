@@ -22,6 +22,7 @@
 //! [`yard`] ticks and draws a whole yard of bodies.
 
 mod pass;
+mod solo;
 mod tether;
 mod topple;
 mod yard;

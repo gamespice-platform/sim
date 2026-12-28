@@ -41,6 +41,13 @@ impl GSSimRagdollTopple {
     #[func]
     fn advance(&mut self, delta: f64) -> bool {
         crate::calls::hit("GSSimRagdollTopple.advance");
+        self.turn_on(delta)
+    }
+}
+
+impl GSSimRagdollTopple {
+    /// [method advance], for the native step.
+    pub(super) fn turn_on(&mut self, delta: f64) -> bool {
         let Some(body) = self.body.as_mut().filter(|body| body.is_instance_valid()) else {
             return false;
         };
