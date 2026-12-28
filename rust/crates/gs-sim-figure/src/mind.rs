@@ -116,6 +116,20 @@ impl Default for Tune {
     }
 }
 
+/// How a figure starts, stops and changes gait; all 0 (off) is the script's own rule, by speed alone.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Gait {
+    /// Leaving a stand with at least this acceleration (m/s2) goes straight into the run, or the sprint while the game
+    /// says so, not through a few frames of walk.
+    pub start_accel: f64,
+    /// While the body slows by more than this (m/s2) a sprint stays one until the run's exit speed, so a stop does not
+    /// flash the run between the sprint and the walk. The walk still takes the last steps: it always has a foot down,
+    /// and a run or sprint held to the stop freezes with both feet in the air.
+    pub brake: f64,
+    /// Below this speed (m/s) the game's `sprinting` alone is not drawn as a sprint.
+    pub sprint_min: f64,
+}
+
 /// The figure's own switches, which change when a game sets them.
 #[derive(Clone, Copy, Debug, Default)]
 #[allow(clippy::struct_excessive_bools)]
@@ -225,6 +239,11 @@ pub struct Out {
 /// How long feet on the floor may last and still be the touch between two hops, in seconds.
 const HOP_TOUCH: f64 = 0.05;
 const SPRINT_SECONDS: f64 = 0.2;
+/// Over how long the change of speed is evened out, and the longest a start may take to reach its gait, in seconds.
+const ACCEL_SECONDS: f64 = 0.05;
+const START_SECONDS: f64 = 0.3;
+/// How far below [`Gait::sprint_min`] a sprint is let go.
+const SPRINT_MIN_EXIT: f64 = 0.4;
 const CLIMB_SECONDS: f64 = 0.3;
 const SUPPORT_SECONDS: f64 = 0.15;
 const STANCE_SECONDS: f64 = 0.25;
@@ -250,6 +269,7 @@ fn one(on: bool) -> f64 {
 #[allow(clippy::struct_excessive_bools)]
 pub struct Mind {
     pub tune: Tune,
+    pub gait: Gait,
     pub flags: Flags,
     pub state: State,
     pub crouch_amount: f64,
@@ -271,6 +291,14 @@ pub struct Mind {
     was_on_floor: bool,
     land_left: f64,
     touch: f64,
+    /// The last step's speed, none after a `resume`, and how fast it changes (m/s2), evened out.
+    last_speed: Option<f64>,
+    accel: f64,
+    /// Seconds since the body last stood still, and what is left of the start it is in.
+    moving_for: f64,
+    start_left: f64,
+    /// The game's `sprinting` counts, at this speed.
+    sprinting: bool,
 }
 
 impl Mind {
@@ -286,6 +314,9 @@ impl Mind {
     pub fn resume(&mut self) {
         self.blends_seeded = false;
         self.support_seeded = false;
+        self.last_speed = None;
+        self.accel = 0.0;
+        self.start_left = 0.0;
     }
 
     /// Forgets the movement state (`GSAnimationLocomotion.forget_state`).
@@ -306,13 +337,22 @@ impl Mind {
         blocked: impl FnMut(Vec3, Vec3) -> Option<bool>,
     ) -> Out {
         let (delta, speed) = (now.delta, now.speed);
+        self.feel(delta, speed);
         self.advance(m, delta, speed);
+        if self.gait.sprint_min > 0.0
+            && matches!(
+                self.state,
+                State::Idle | State::Walk | State::CrouchIdle | State::CrouchWalk
+            )
+        {
+            self.sprint_clip = false;
+        }
         self.ease_stance(m, delta);
         let stop = self.end_action();
         let f = self.flags;
         let gun = f.hold == Hold::Gun && !(f.slung && f.action);
         let carry_sprint = if m.has_sprinting {
-            f.sprinting
+            self.sprinting
         } else {
             self.state == State::Run
         };
@@ -357,6 +397,43 @@ impl Mind {
             }
         }
         out
+    }
+
+    /// How the speed is changing, and whether the game's sprint is fast enough to be one ([`Gait`]).
+    fn feel(&mut self, delta: f64, speed: f64) {
+        let last = self.last_speed.unwrap_or(speed);
+        self.last_speed = Some(speed);
+        if delta > 0.0 {
+            let ease = 1.0 - (-delta / ACCEL_SECONDS).exp();
+            self.accel += ((speed - last) / delta - self.accel) * ease;
+        }
+        self.moving_for = if speed > self.tune.move_exit_speed {
+            self.moving_for + delta
+        } else {
+            0.0
+        };
+        self.start_left = if self.accel < 0.0 || speed >= self.tune.run_speed {
+            0.0
+        } else {
+            maxf(self.start_left - delta, 0.0)
+        };
+        let least = self.gait.sprint_min;
+        let from = least - if self.sprinting { SPRINT_MIN_EXIT } else { 0.0 };
+        self.sprinting =
+            self.flags.sprinting && (least <= 0.0 || speed >= from || self.start_left > 0.0);
+    }
+
+    /// The body slows hard enough to keep its sprint ([`Gait::brake`]).
+    fn braking(&self) -> bool {
+        self.gait.brake > 0.0 && self.accel < -self.gait.brake
+    }
+
+    /// Whether leaving a stand now is the start of a run ([`Gait::start_accel`]).
+    fn starts_running(&self, speed: f64) -> bool {
+        self.gait.start_accel > 0.0
+            && self.state == State::Idle
+            && self.moving_for > 0.0
+            && speed >= self.gait.start_accel * self.moving_for
     }
 
     /// Whether this is still the touch between two hops, in which the air state is held: the run
@@ -432,6 +509,11 @@ impl Mind {
             }
             return;
         }
+        if self.starts_running(speed) {
+            self.start_left = START_SECONDS;
+            self.sprinting = self.flags.sprinting;
+        }
+        let kept = self.start_left > 0.0;
         let gait = matches!(self.state, State::Walk | State::Run | State::CrouchWalk);
         let moving = speed
             > if gait {
@@ -447,12 +529,13 @@ impl Mind {
             }
         } else if !moving {
             State::Idle
-        } else if speed
-            > if self.state == State::Run {
-                t.run_exit_speed
-            } else {
-                t.run_speed
-            }
+        } else if kept
+            || speed
+                > if self.state == State::Run {
+                    t.run_exit_speed
+                } else {
+                    t.run_speed
+                }
         {
             State::Run
         } else {
@@ -706,9 +789,12 @@ impl Mind {
         if t.run_clip_max_speed > 0.0 {
             from = minf(from, t.run_clip_max_speed * body);
         }
+        if self.sprint_clip && self.state == State::Run && self.braking() {
+            return true;
+        }
         let fast = speed >= from - if self.sprint_clip { 0.8 * body } else { 0.0 };
         self.sprint_clip = if m.has_sprinting {
-            self.flags.sprinting || fast
+            self.sprinting || fast
         } else {
             fast
         };
@@ -762,6 +848,121 @@ mod tests {
             let out = mind.step(&m, &now(speed), clear);
             assert_eq!((mind.state, out.clip), (state, clip), "at {speed}");
         }
+    }
+
+    /// The clips a body plays over `speeds`, one a frame, each named once.
+    fn clips(mind: &mut Mind, m: &Motion, speeds: impl Iterator<Item = f64>) -> Vec<Clip> {
+        let mut seen = Vec::new();
+        for speed in speeds {
+            let clip = mind.step(m, &now(speed), clear).clip;
+            if seen.last() != Some(&clip) {
+                seen.push(clip);
+            }
+        }
+        seen
+    }
+
+    /// `from` to `to` by `accel`, then held there for half a second.
+    fn ramp(from: f64, to: f64, accel: f64) -> impl Iterator<Item = f64> {
+        (1..=60).map(move |i| {
+            let moved = accel * DT * f64::from(i);
+            if to > from {
+                (from + moved).min(to)
+            } else {
+                (from - moved).max(to)
+            }
+        })
+    }
+
+    fn natural() -> Mind {
+        let mut mind = drawn();
+        mind.tune.run_speed = 3.04;
+        mind.tune.run_exit_speed = 2.74;
+        mind.tune.sprint_speed = 4.8;
+        mind.gait = Gait {
+            start_accel: 20.0,
+            brake: 6.0,
+            sprint_min: 3.2,
+        };
+        mind
+    }
+
+    #[test]
+    fn a_hard_start_goes_straight_to_its_gait_and_a_soft_one_walks() {
+        let m = Motion {
+            has_sprinting: true,
+            ..Motion::default()
+        };
+        let mut run = natural();
+        run.step(&m, &now(0.0), clear);
+        assert_eq!(clips(&mut run, &m, ramp(0.0, 3.5, 25.0)), [Clip::Run]);
+        let mut walk = natural();
+        walk.step(&m, &now(0.0), clear);
+        assert_eq!(clips(&mut walk, &m, ramp(0.0, 2.6, 14.0)), [Clip::Walk]);
+        let mut sprint = natural();
+        sprint.flags.sprinting = true;
+        sprint.step(&m, &now(0.0), clear);
+        assert_eq!(clips(&mut sprint, &m, ramp(0.0, 5.7, 50.0)), [Clip::Sprint]);
+        // Off, every start walks first.
+        let mut plain = natural();
+        plain.gait = Gait::default();
+        plain.step(&m, &now(0.0), clear);
+        assert_eq!(
+            clips(&mut plain, &m, ramp(0.0, 3.5, 25.0)),
+            [Clip::Walk, Clip::Run]
+        );
+    }
+
+    #[test]
+    fn a_start_that_never_gets_there_walks() {
+        let m = Motion::default();
+        let mut mind = natural();
+        mind.step(&m, &now(0.0), clear);
+        // Pushed off hard and then held at a slow speed (a wall, a slope).
+        let got = clips(&mut mind, &m, ramp(0.0, 1.0, 25.0));
+        assert_eq!(got, [Clip::Run, Clip::Walk]);
+    }
+
+    #[test]
+    fn a_stop_from_a_sprint_skips_the_run_and_ends_in_a_walk() {
+        let m = Motion {
+            has_sprinting: true,
+            ..Motion::default()
+        };
+        for (from, clip) in [(3.5, Clip::Run), (5.7, Clip::Sprint)] {
+            let mut mind = natural();
+            assert_eq!(
+                clips(&mut mind, &m, std::iter::repeat_n(from, 30)).last(),
+                Some(&clip)
+            );
+            assert_eq!(
+                clips(&mut mind, &m, ramp(from, 0.0, 17.0)),
+                [clip, Clip::Walk, Clip::Idle]
+            );
+            let mut mind = natural();
+            clips(&mut mind, &m, std::iter::repeat_n(from, 30));
+            assert_eq!(
+                clips(&mut mind, &m, ramp(from, 2.5, 17.0)),
+                [clip, Clip::Walk]
+            );
+        }
+    }
+
+    #[test]
+    fn a_held_sprint_key_is_not_a_sprint_at_a_walk() {
+        let m = Motion {
+            has_sprinting: true,
+            ..Motion::default()
+        };
+        let mut mind = natural();
+        mind.flags.sprinting = true;
+        mind.flags.hold = Hold::Gun;
+        clips(&mut mind, &m, std::iter::repeat_n(5.7, 30));
+        assert!(mind.sprint_clip && mind.sprint > 0.99);
+        // Slowly enough that no gait is held for the braking.
+        clips(&mut mind, &m, ramp(5.7, 2.6, 4.0));
+        assert_eq!(mind.state, State::Walk);
+        assert!(!mind.sprint_clip && mind.sprint < 0.01);
     }
 
     #[test]

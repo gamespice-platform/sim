@@ -9,7 +9,7 @@
 
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
-use gs_sim_figure::mind::{Flags, Hold, Mind, Motion, Now, Out, Tune};
+use gs_sim_figure::mind::{Flags, Gait, Hold, Mind, Motion, Now, Out, Tune};
 use gs_sim_math::Vec3;
 
 use crate::figure::xf;
@@ -159,6 +159,19 @@ impl GSSimFigureMind {
         };
         self.query
             .set_collision_mask(self.mind.tune.floor_mask as u32);
+    }
+
+    /// How the figure starts, stops and changes gait, each 0 for off. Leaving a stand with at least [param start_accel]
+    /// (m/s2) goes straight into the run or the sprint; slowing by more than [param brake] (m/s2) keeps a sprint
+    /// until the run's exit speed, not flashing the run; below [param sprint_min] (m/s) the game's `sprinting` alone is not drawn as a sprint.
+    #[func]
+    fn gait(&mut self, start_accel: f64, brake: f64, sprint_min: f64) {
+        crate::calls::hit("GSSimFigureMind.gait");
+        self.mind.gait = Gait {
+            start_accel,
+            brake,
+            sprint_min,
+        };
     }
 
     /// The figure's switches: [param hold] as `GSHumanoidFigure.Hold`, [param bits] as
