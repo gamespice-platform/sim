@@ -2155,3 +2155,77 @@ impl GSSimCombatShots {
         });
     }
 }
+
+/// What a [`Caster`] ray met.
+pub(crate) struct Cast {
+    pub(crate) point: Vector3,
+    pub(crate) normal: Vector3,
+    /// The hitbox set, when it was a body and not the world.
+    pub(crate) body: Option<Gd<Node3D>>,
+}
+
+/// `GSTrace.ray` over a manager's own trace and sets, for something that flies rather than a shot. The sets are read
+/// once, so open one a tick.
+pub(crate) struct Caster {
+    space: Space,
+    bodies: Bodies,
+    observer: Option<Callable>,
+}
+
+impl Caster {
+    pub(crate) fn open(manager: &Obj) -> Option<Self> {
+        KEYS.with(|k| {
+            let trace = held::<Object>(manager, &k.trace)?;
+            Some(Self {
+                space: Space::new(k, &trace),
+                bodies: Bodies::gather(k, manager),
+                observer: callable(&trace, &k.ray_observer),
+            })
+        })
+    }
+
+    /// The set registered for `entity`.
+    pub(crate) fn body_of(&self, entity: i64) -> Option<InstanceId> {
+        let at = self.bodies.ids.iter().position(|&id| id == entity && id != 0)?;
+        Some(self.bodies.nodes[at].instance_id())
+    }
+
+    /// `GSHitboxSet.contains_point`.
+    pub(crate) fn contains(&mut self, body: InstanceId, point: Vector3) -> bool {
+        let Some(at) = self.bodies.nodes.iter().position(|n| n.instance_id() == body) else {
+            return false;
+        };
+        if f64::from(vector(self.bodies.sets[at].centre).distance_to(point)) > self.bodies.sets[at].radius {
+            return false;
+        }
+        KEYS.with(|k| self.bodies.nearest(k, at, point, 0.0)).is_some()
+    }
+
+    /// The nearest thing along unit `dir` within `max`, seeing none of `hidden`.
+    pub(crate) fn ray(&mut self, from: Vector3, dir: Vector3, max: f64, hidden: &[InstanceId]) -> Option<Cast> {
+        KEYS.with(|k| self.bodies.ready(k, v3(from), v3(dir), max));
+        let skip: Vec<bool> = self
+            .bodies
+            .nodes
+            .iter()
+            .map(|n| hidden.contains(&n.instance_id()))
+            .collect();
+        let found = trace_ray(&mut self.space, &mut self.bodies.sets, &skip, v3(from), v3(dir), max);
+        if let Some(observer) = &self.observer {
+            let reach = found.as_ref().map_or(max, Found::distance);
+            observer.call(&[from.to_variant(), dir.to_variant(), reach.to_variant()]);
+        }
+        Some(match found? {
+            Found::World { hit, .. } => Cast {
+                point: vector(hit.point),
+                normal: vector(hit.normal),
+                body: None,
+            },
+            Found::Body { set, point, normal, .. } => Cast {
+                point: vector(point),
+                normal: vector(normal),
+                body: Some(self.bodies.nodes[set].clone()),
+            },
+        })
+    }
+}
