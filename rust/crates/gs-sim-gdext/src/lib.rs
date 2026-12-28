@@ -382,6 +382,8 @@ mod net_core;
 mod net_history;
 #[cfg(feature = "net_pack")]
 mod net_pack;
+#[cfg(feature = "net_pack")]
+mod net_sync;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_batch;
 #[cfg(all(

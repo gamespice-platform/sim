@@ -314,6 +314,48 @@ pub fn unpack_exact(cols: &mut [f64], exact: &[f32]) -> bool {
     true
 }
 
+/// The two owner-only jump timers and the wall-run cooldown undone: [`pack_timers`] backwards. A zero code of
+/// a since-timer is "long ago" (1000 s), a zero cooldown code none left.
+pub fn unpack_timers(cols: &mut [f64], code: i64) {
+    let value = |code: i64| match code & T2_MAX {
+        0 => 1000.0,
+        c => (c - 1) as f64 / JUMP_TIMER_SCALE,
+    };
+    cols[TIME_SINCE_GROUNDED] = value(code);
+    cols[TIME_SINCE_JUMP] = value(code >> JUMP_TIMER_BITS);
+    cols[TIME_SINCE_JUMP_PRESSED] = value(code >> (2 * JUMP_TIMER_BITS));
+    let cooldown = code >> (3 * JUMP_TIMER_BITS);
+    cols[WALL_RUN_COOLDOWN_LEFT] = if cooldown == 0 {
+        0.0
+    } else {
+        value(cooldown).min(10.0)
+    };
+}
+
+/// An exact movement record of a state, [`EXACT_FLOATS_TIMED`] long: what [`unpack_exact`] writes back, with
+/// the crouch fraction and the stamina the caller keeps outside the columns.
+pub fn pack_exact(cols: &[f64], crouch: f64, stamina: Stamina) -> [f32; EXACT_FLOATS_TIMED] {
+    let c = |i: usize| cols[i] as f32;
+    [
+        c(POSITION),
+        c(POSITION + 1),
+        c(POSITION + 2),
+        c(VELOCITY),
+        c(VELOCITY + 1),
+        c(VELOCITY + 2),
+        crouch as f32,
+        c(TIME_SINCE_GROUNDED),
+        c(TIME_SINCE_JUMP),
+        c(TIME_SINCE_JUMP_PRESSED),
+        c(WALL_RUN_COOLDOWN_LEFT),
+        stamina.left as f32,
+        if stamina.exhausted { 1.0 } else { 0.0 },
+        stamina.delay_left as f32,
+        c(SLIDE_TIME),
+        c(WALL_RUN_TIME),
+    ]
+}
+
 /// [`hold_mask`] bit: keep the velocity from before the pull.
 pub const HOLD_VELOCITY: i64 = 1;
 /// [`hold_mask`] bit: keep the yaw from before the pull.
