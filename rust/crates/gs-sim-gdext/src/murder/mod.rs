@@ -3,6 +3,7 @@
 
 mod doors;
 mod gather;
+mod guns;
 mod minds;
 mod roles;
 mod tick;
