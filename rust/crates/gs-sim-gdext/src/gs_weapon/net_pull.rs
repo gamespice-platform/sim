@@ -192,7 +192,7 @@ impl GSSimWeaponPull {
     /// that sounds its reload; a pack without held poses passes a `draw_max` of 0.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn watch(
+    pub(crate) fn watch(
         &self,
         source: Option<Gd<Object>>,
         world_model: Option<Gd<Object>>,
@@ -342,7 +342,7 @@ impl GSSimWeaponPull {
     /// A weapon rig's `pull`: its arsenal's state, its uses, its charge and what it holds up. A rig without an arsenal
     /// still sends its uses.
     #[func]
-    fn rig(&self, rig: Option<Gd<Object>>, target: Option<Gd<Object>>) {
+    pub(crate) fn rig(&self, rig: Option<Gd<Object>>, target: Option<Gd<Object>>) {
         crate::calls::hit("GSSimWeaponPull.rig");
         let (Some(rig), Some(mut target)) = (rig, target) else {
             return;

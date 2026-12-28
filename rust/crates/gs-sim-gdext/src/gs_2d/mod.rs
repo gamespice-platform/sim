@@ -8,6 +8,7 @@ mod camera;
 mod controller;
 mod grid;
 mod net;
+mod piece;
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{Camera2D, Node2D};

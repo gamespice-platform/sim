@@ -1,5 +1,6 @@
 //! game-airdrift's tick code ported on rust-all.
 
+mod feet;
 mod hands;
 mod nav_graph;
 mod present;

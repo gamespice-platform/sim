@@ -8,6 +8,7 @@ mod keys;
 pub(crate) use fired::load_round;
 pub(crate) use tuned::rebuild;
 mod net_pull;
+pub(crate) use net_pull::GSSimWeaponPull;
 mod outcome;
 mod picture;
 mod rig;
