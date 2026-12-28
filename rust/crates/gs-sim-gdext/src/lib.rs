@@ -841,7 +841,7 @@ mod traverse;
 mod tree_watch;
 #[cfg(feature = "unlag")]
 mod unlag;
-#[cfg(all(feature = "unlag", feature = "motor"))]
+#[cfg(all(feature = "present", feature = "motor", feature = "players", feature = "unlag"))]
 mod unlag_shown;
 #[cfg(feature = "vehicle")]
 mod vehicle;
