@@ -1,8 +1,6 @@
-//! What GameSpice Bot's runtime asks for beyond the brain: one file per script of gs-bot it serves.
+//! `gs-bot`'s own steps round a think script has a part in: the row written anew, its seat taken and the answer
+//! written back. `GSBotBrain`'s methods the steps are made of stay the brain's, called by name, so a game's own
+//! still run.
 
-#[cfg(all(feature = "navjoin", feature = "navpoly"))]
-mod nav_edges;
-#[cfg(all(feature = "navjoin", feature = "navpoly"))]
-mod nav_prep;
-#[cfg(feature = "crowd")]
-mod spacing;
+pub(crate) mod row;
+pub(crate) mod take;

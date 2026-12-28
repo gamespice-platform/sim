@@ -352,7 +352,7 @@ fn holds(k: &Names, brain: &mut Obj, me: &Obj, t: &Tick) -> Option<bool> {
 }
 
 /// Readies the mind's row for a think, kept or new; false when `GSBotBrain.think` must think.
-/// `row` is the tick's scratch, shared with script's `batch_row`.
+/// `row` is the tick's scratch, shared with a brain's own `batch_row`.
 fn ready(w: &Known, brain: &mut Obj, me: &Variant, t: &Tick, row: &Variant) -> bool {
     let k = &w.names;
     brain.call(&k.row_sync, &[]);
@@ -365,16 +365,29 @@ fn ready(w: &Known, brain: &mut Obj, me: &Variant, t: &Tick, row: &Variant) -> b
     {
         return true;
     }
-    let args = [
-        me.clone(),
-        t.world.to_variant(),
-        t.now.to_variant(),
-        t.per_world.clone(),
-        row.clone(),
-    ];
-    if !yes(brain, &k.batch_row, &args) {
+    // A brain's own `batch_row` writes in the tick's scratch; else the row is written here.
+    let written = if brain.has_method(&k.batch_row) {
+        let args = [
+            me.clone(),
+            t.world.to_variant(),
+            t.now.to_variant(),
+            t.per_world.clone(),
+            row.clone(),
+        ];
+        if !yes(brain, &k.batch_row, &args) {
+            return false;
+        }
+        row.try_to::<PackedFloat64Array>().ok()
+    } else {
+        let Some(mut contact) = body.clone() else {
+            return false;
+        };
+        let mut world = t.world.clone();
+        crate::gs_bot::row::write_row(brain, &mut contact, &mut world, t.now, &t.per_world)
+    };
+    let Some(row) = written else {
         return false;
-    }
+    };
     let loaded = body.and_then(|body| load(w, brain, &body, t, row));
     if loaded != Some(true) {
         write(brain, &k.row_kept, false);
@@ -384,7 +397,7 @@ fn ready(w: &Known, brain: &mut Obj, me: &Variant, t: &Tick, row: &Variant) -> b
 }
 
 /// Notes what the row is written from and hands it to the mind.
-fn load(w: &Known, brain: &mut Obj, me: &Obj, t: &Tick, row: &Variant) -> Option<bool> {
+fn load(w: &Known, brain: &mut Obj, me: &Obj, t: &Tick, mut row: PackedFloat64Array) -> Option<bool> {
     let k = &w.names;
     let mut mind: Gd<GSSimBotMind> = held(brain, &k.mind)?;
     let goal: Obj = held(brain, &k.goal)?;
@@ -427,7 +440,6 @@ fn load(w: &Known, brain: &mut Obj, me: &Obj, t: &Tick, row: &Variant) -> Option
         num(brain, &k.fight_since),
         num(brain, &k.fight_last),
     ];
-    let mut row = row.try_to::<PackedFloat64Array>().ok()?;
     let options = row.as_mut_slice().get_mut(OPTIONS)?;
     *options = (*options as i64 | does) as f64;
     let took = mind.bind_mut().row_load(
@@ -546,16 +558,50 @@ fn jobbed(w: &Known, brain: &mut Obj, r: &[f64], objective: Option<&mut Obj>) {
     write(brain, &k.goals_native, native + 1);
 }
 
-/// Finishes a think the mind handed back to script: `batch_take`'s intent, null for one that did not
-/// run. `args` is what `batch_take` takes, `r` this bot's answer.
-fn take(k: &Names, brain: &mut Obj, args: &[Variant], r: &[f64]) -> Variant {
+/// One told think: what a brain's own `batch_take` is handed.
+struct Think<'a> {
+    me: Variant,
+    world: &'a Obj,
+    now: f64,
+    senses: &'a Variant,
+    answers: &'a Variant,
+    /// Where this bot's answer starts in `answers`.
+    at: i64,
+    /// `GSBotIntent`.
+    intent: Option<&'a Obj>,
+}
+
+/// The brain's own `batch_take` where it has one, else the same written here.
+fn finish(k: &Names, brain: &mut Obj, think: &Think, r: &[f64]) -> Variant {
+    let mut world = think.world.clone();
+    if brain.has_method(&k.batch_take) {
+        let args = [
+            think.me.clone(),
+            world.to_variant(),
+            think.now.to_variant(),
+            think.senses.clone(),
+            think.answers.clone(),
+            think.at.to_variant(),
+        ];
+        return brain.call(&k.batch_take, &args);
+    }
+    let Some(mut intent) = think.intent.cloned() else {
+        return Variant::nil();
+    };
+    let (me, now, senses) = (&think.me, think.now, think.senses);
+    crate::gs_bot::take::take(brain, me, &mut world, now, senses, r, &mut intent)
+}
+
+/// Finishes a think the mind handed back to script: its intent, null for one that did not run. `r` is this
+/// bot's answer.
+fn take(k: &Names, brain: &mut Obj, think: &Think, r: &[f64]) -> Variant {
     brain.call(&k.row_sync, &[]);
     write(brain, &k.row_plain, false);
     brain.set(&k.row_out, &Variant::nil());
     brain.call(&k.settle, &[]);
     let marks = read::<i64>(brain, &k.row_does) & opt::MARKS != 0;
     if !marks || r[0] as i64 != 2 {
-        return brain.call(&k.batch_take, args);
+        return finish(k, brain, think, r);
     }
     if r[2] as i64 & i64::from(event::ENGAGED) != 0
         && let Some(style) = held::<Object>(brain, &k.style)
@@ -566,7 +612,7 @@ fn take(k: &Names, brain: &mut Obj, args: &[Variant], r: &[f64]) -> Variant {
         write(&mut rng, &k.counter, r[ROLLS] as i64);
     }
     write(brain, &k.marks_told, true);
-    let out = brain.call(&k.batch_take, args);
+    let out = finish(k, brain, think, r);
     write(brain, &k.marks_told, false);
     out
 }
@@ -602,6 +648,7 @@ impl GSSimBotSeats {
         out: AnyArray,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimBotSeats.ready_due");
+        this.clone().bind_mut().intent = Some(intent_script.clone());
         KNOWN.with(|w| {
             let k = &w.names;
             let t = Tick::of(k, world, now, per_world, drops);
@@ -625,8 +672,15 @@ impl GSSimBotSeats {
                     gone.push(at);
                 } else if ready(w, &mut brain, &me, &t, &row) {
                     let sure = vouch.call(&[brain.to_variant()]);
-                    let args = [this.to_variant(), at.to_variant(), me, sure];
-                    brain.call(&k.row_sit, &args);
+                    if brain.has_method(&k.row_sit) {
+                        let args = [this.to_variant(), at.to_variant(), me, sure];
+                        brain.call(&k.row_sit, &args);
+                    } else if let Some(mut body) = object(&me) {
+                        let vouched = sure.try_to::<bool>().unwrap_or(false);
+                        let mut seats = this.clone();
+                        let at = i64::from(at);
+                        crate::gs_bot::row::sit(&mut seats, at, &mut brain, &mut body, vouched);
+                    }
                 }
             }
             gone
@@ -656,6 +710,7 @@ impl GSSimBotSeats {
         let told = part(1).try_to::<PackedInt32Array>().unwrap_or_default();
         let answers = part(2);
         let rows = answers.try_to::<PackedFloat64Array>().unwrap_or_default();
+        let script = this.bind().intent.clone();
         KNOWN.with(|w| {
             let k = &w.names;
             if jobs {
@@ -677,15 +732,16 @@ impl GSSimBotSeats {
                 let Some(mut brain) = object(&brain) else {
                     continue;
                 };
-                let args = [
+                let think = Think {
                     me,
-                    world.to_variant(),
-                    now.to_variant(),
-                    senses.clone(),
-                    answers.clone(),
-                    ((j * crate::think_all::ANSWER) as i64).to_variant(),
-                ];
-                let intent = take(k, &mut brain, &args, r);
+                    world: &world,
+                    now,
+                    senses: &senses,
+                    answers: &answers,
+                    at: (j * crate::think_all::ANSWER) as i64,
+                    intent: script.as_ref(),
+                };
+                let intent = take(k, &mut brain, &think, r);
                 if intent.object_id().is_some() {
                     put(k, &out, i64::from(at), intent);
                     if let Some(word) = words.as_mut_slice().get_mut(i) {

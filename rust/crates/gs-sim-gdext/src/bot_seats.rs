@@ -143,6 +143,8 @@ pub struct GSSimBotSeats {
     floor: DropRows,
     #[init(val = -1)]
     floor_stamp: i64,
+    /// `GSBotIntent`, for the thinks `take_told` writes back.
+    pub(crate) intent: Option<Gd<Object>>,
 }
 
 #[godot_api]
@@ -202,7 +204,7 @@ impl GSSimBotSeats {
     /// drops change where it `looks` at them.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn row_seat(
+    pub(crate) fn row_seat(
         &mut self,
         at: i64,
         seat: Gd<GSSimBotSeat>,
