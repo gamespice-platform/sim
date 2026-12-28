@@ -4,10 +4,9 @@
 
 use std::collections::HashMap;
 
+use godot::builtin::AnyDictionary;
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;
-
-use crate::any_dict::AnyDictionary;
 
 type Obj = Gd<Object>;
 

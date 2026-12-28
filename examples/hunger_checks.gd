@@ -47,6 +47,15 @@ class Beast:
 	var pieces: Array[Bit] = []
 
 
+## A [code]GS2DCommand[/code]'s fields.
+class Told:
+	extends RefCounted
+	var move := Vector2.ZERO
+	var aim := Vector2.ZERO
+	var reach := 0.0
+	var buttons := 0
+
+
 static func run(check: Callable) -> void:
 	if not GSSim.has(&"hunger"):
 		return
@@ -96,11 +105,12 @@ static func _roam(native: Object, check: Callable) -> void:
 	var bit := Bit.new()
 	bit.state.mass = 100.0
 	bit.drawn_from = Vector2(-3.0, 0.0)
-	# One piece, aim right at 300 away, 200 a second, half a second; admin bits that say nothing.
-	var row := PackedFloat64Array([1.0, 1.0, 0.0, 300.0, 0.0, 200.0, 0.0])
-	check.call(native.call(&"roam", [bit], row, 7, true) and bit.state.position == Vector2(100.0, 0.0) and bit.state.velocity == Vector2(200.0, 0.0) and bit.state.radius == 40.0 and bit.state.tick == 7, "a piece moves at its top speed")
-	check.call(bit.drawn_two_back == Vector2(-3.0, 0.0) and bit.drawn_from == Vector2.ZERO, "and remembers where it was drawn")
-	check.call(not native.call(&"roam", [bit, 4], PackedFloat64Array([2.0, 1.0, 0.0, 300.0, 0.0, 200.0, 0.0]), 8, true) and bit.state.position == Vector2(100.0, 0.0) and bit.state.tick == 7, "a piece that does not read moves nobody")
+	# Nobody's piece, told to go right at 300 away, 200 a second, half a second.
+	var told := Told.new()
+	told.aim = Vector2.RIGHT
+	told.reach = 300.0
+	check.call(native.call(&"roam_piece", bit, null, told, {}, 200.0, 7) and bit.state.position == Vector2(100.0, 0.0) and bit.state.velocity == Vector2(200.0, 0.0) and bit.state.radius == 40.0 and bit.state.tick == 7, "a piece moves at its top speed")
+	check.call(not native.call(&"roam_piece", RefCounted.new(), null, told, {}, 200.0, 8) and bit.state.position == Vector2(100.0, 0.0) and bit.state.tick == 7, "a piece that does not read moves nobody")
 
 
 static func _beasts(rng: RandomNumberGenerator) -> Array[Beast]:

@@ -137,7 +137,8 @@ pub fn pack_timers(cols: &[f64]) -> i64 {
         | timer_code(cols[WALL_RUN_COOLDOWN_LEFT]) << (3 * JUMP_TIMER_BITS)
 }
 
-/// `GSFpsNetSync.unpack_timers`.
+/// `GSFpsNetSync.unpack_timers`: [`pack_timers`] backwards. A zero code of a since-timer is "long ago" (1000 s), a
+/// zero cooldown code none left.
 pub fn unpack_timers(cols: &mut [f64], code: i64) {
     let at = |field: u32| match (code >> (field * JUMP_TIMER_BITS)) & T2_MAX {
         0 => 1000.0,
@@ -328,24 +329,6 @@ pub fn unpack_exact(cols: &mut [f64], exact: &[f32]) -> bool {
         cols[WALL_RUN_TIME] = f64::from(exact[15]);
     }
     true
-}
-
-/// The two owner-only jump timers and the wall-run cooldown undone: [`pack_timers`] backwards. A zero code of
-/// a since-timer is "long ago" (1000 s), a zero cooldown code none left.
-pub fn unpack_timers(cols: &mut [f64], code: i64) {
-    let value = |code: i64| match code & T2_MAX {
-        0 => 1000.0,
-        c => (c - 1) as f64 / JUMP_TIMER_SCALE,
-    };
-    cols[TIME_SINCE_GROUNDED] = value(code);
-    cols[TIME_SINCE_JUMP] = value(code >> JUMP_TIMER_BITS);
-    cols[TIME_SINCE_JUMP_PRESSED] = value(code >> (2 * JUMP_TIMER_BITS));
-    let cooldown = code >> (3 * JUMP_TIMER_BITS);
-    cols[WALL_RUN_COOLDOWN_LEFT] = if cooldown == 0 {
-        0.0
-    } else {
-        value(cooldown).min(10.0)
-    };
 }
 
 /// An exact movement record of a state, [`EXACT_FLOATS_TIMED`] long: what [`unpack_exact`] writes back, with
