@@ -38,6 +38,30 @@ impl GSSimDeadlines {
         self.held.len() as i64
     }
 
+    /// The places in [param rows] whose time under [param key] (plus [param plus], when named) has come at [param now].
+    #[func]
+    fn rows_due(&self, rows: VarArray, key: GString, plus: GString, now: f64) -> PackedInt32Array {
+        crate::calls::hit("GSSimDeadlines.rows_due");
+        rows.iter_shared()
+            .enumerate()
+            .filter(|(_, row)| over(row, &key, &plus, now))
+            .map(|(at, _)| at as i32)
+            .collect()
+    }
+
+    /// The keys of [param rows] whose value's time under [param key] has come at [param now].
+    #[func]
+    fn keys_due(&self, rows: VarDictionary, key: GString, now: f64) -> VarArray {
+        crate::calls::hit("GSSimDeadlines.keys_due");
+        let mut out = VarArray::new();
+        for (id, row) in rows.iter_shared() {
+            if over(&row, &key, &GString::new(), now) {
+                out.push(&id);
+            }
+        }
+        out
+    }
+
     /// The keys due at [param tick] or before, in first-set order. They stay held until cleared.
     #[func]
     fn due(&self, tick: i64) -> PackedInt64Array {
@@ -62,6 +86,26 @@ impl GSSimDeadlines {
         self.clock += nanos(delta);
         self.held.take_due(self.clock).into()
     }
+}
+
+/// What `row` (a Dictionary or an Object) holds under `key`, as a time.
+fn time(row: &Variant, key: &GString) -> Option<f64> {
+    if let Ok(row) = row.try_to::<VarDictionary>() {
+        return row.get(key)?.try_to().ok();
+    }
+    let row = row.try_to::<Gd<Object>>().ok()?;
+    row.get(&StringName::from(key)).try_to().ok()
+}
+
+/// Whether `row`'s time (under `key`, plus what it holds under `plus` unless that is empty) has come at `now`; a
+/// negative time never does.
+fn over(row: &Variant, key: &GString, plus: &GString, now: f64) -> bool {
+    let extra = if plus.is_empty() {
+        0.0
+    } else {
+        time(row, plus).unwrap_or(0.0)
+    };
+    time(row, key).is_some_and(|at| at >= 0.0 && at + extra <= now)
 }
 
 fn nanos(seconds: f64) -> i64 {
