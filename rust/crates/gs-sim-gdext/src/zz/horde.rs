@@ -384,6 +384,49 @@ impl GSSimZzHorde {
         }
     }
 
+    /// How many living zombies are within [param radius] of each choke's `at`, noting who came by: `passed` is choke
+    /// index -> the instance ids seen there, `visited` choke index -> how many of them.
+    #[func]
+    fn choke_counts(
+        &mut self,
+        grid: Gd<GSSimCrowdGrid>,
+        chokes: AnyArray,
+        radius: f64,
+        mut passed: VarDictionary,
+        mut visited: VarDictionary,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimZzHorde.choke_counts");
+        let mut counts = PackedInt32Array::new();
+        for (i, choke) in chokes.iter_shared().enumerate() {
+            let at = choke
+                .try_to::<VarDictionary>()
+                .ok()
+                .and_then(|choke| choke.get("at"))
+                .and_then(|at| at.try_to::<Vector3>().ok());
+            let Some(at) = at else {
+                counts.push(0);
+                continue;
+            };
+            self.look(&grid, at, radius);
+            let here = self.seen().count();
+            counts.push(here as i32);
+            if here == 0 {
+                continue;
+            }
+            let key = i as i64;
+            let mut who = passed
+                .get(key)
+                .and_then(|who| who.try_to::<VarDictionary>().ok())
+                .unwrap_or_default();
+            for zombie in self.seen() {
+                who.set(&zombie.get("instance_id"), true);
+            }
+            visited.set(key, who.len() as i64);
+            passed.set(key, &who);
+        }
+        counts
+    }
+
     /// The living zombies within [param radius] of [param point], from this tick's [param grid].
     #[func]
     fn zombies_near(
