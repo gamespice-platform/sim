@@ -41,6 +41,7 @@ mod bot_finish;
 mod bot_jobs;
 #[cfg(feature = "bots")]
 mod bot_mlp;
+mod bot_ready;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_recoil;
 mod bot_rows;

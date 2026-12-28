@@ -623,7 +623,7 @@ impl GSSimBotMind {
     /// the stand-off's two clocks; `anchor` and `spot` go with the last two. `keep`: the row may
     /// serve later thinks too; `false` has the script write one every think.
     #[func]
-    fn row_load(
+    pub(crate) fn row_load(
         &mut self,
         rows: PackedFloat64Array,
         at: i64,

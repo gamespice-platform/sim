@@ -202,7 +202,7 @@ impl GSSimBotMind {
     /// free_until, hold_until, when it is planned next, the first plan's offset, defend_radius,
     /// objective_focus. Call it after [`Self::row_load`], which ends it.
     #[func]
-    fn row_job(&mut self, role: i64, values: PackedFloat64Array) {
+    pub(crate) fn row_job(&mut self, role: i64, values: PackedFloat64Array) {
         crate::calls::hit("GSSimBotMind.row_job");
         let &[kind, free, hold, next, offset, radius, focus] = values.as_slice() else {
             godot_error!("GSSimBotMind.row_job: {} of 7", values.len());

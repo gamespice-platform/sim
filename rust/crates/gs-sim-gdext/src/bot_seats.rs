@@ -306,7 +306,7 @@ impl GSSimBotSeats {
     #[func]
     fn row_jobs(&mut self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotSeats.row_jobs");
-        PackedFloat64Array::from(std::mem::take(&mut self.planned))
+        PackedFloat64Array::from(self.take_planned())
     }
 
     /// One think of every bot of the tick that has its row ready, as `GSSimBotRows.think_rows`
@@ -396,6 +396,11 @@ impl GSSimBotSeats {
 }
 
 impl GSSimBotSeats {
+    /// [`Self::row_jobs`] for `take_told`.
+    pub(crate) fn take_planned(&mut self) -> Vec<f64> {
+        std::mem::take(&mut self.planned)
+    }
+
     /// Keeps the plans `minds` made this tick for [`Self::row_jobs`], and when each is due again.
     fn mark_planned(&mut self, minds: Vec<Option<Gd<GSSimBotMind>>>) {
         for (i, mind) in minds.into_iter().enumerate() {
