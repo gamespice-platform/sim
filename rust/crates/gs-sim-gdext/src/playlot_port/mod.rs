@@ -9,6 +9,7 @@ mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
 mod seat;
+mod soldier;
 mod tick;
 mod walk_anim;
 
