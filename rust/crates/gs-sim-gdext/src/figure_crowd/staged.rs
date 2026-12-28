@@ -563,7 +563,7 @@ impl GSSimFigureSteps {
     /// Starts the step of the first [param count] of [param figures]: counts their entries as `run` does, steps the
     /// settled ones whole, and runs the minds of the others that are due. Answers those, to be posed in stages.
     /// [param frame] is the script asked when a figure may have settled, [param states] the movement states' names in the
-    /// mind's order.
+    /// mind's order, [param watchers] the further cameras.
     #[allow(clippy::too_many_arguments)]
     #[func(gd_self)]
     fn open(
@@ -573,7 +573,7 @@ impl GSSimFigureSteps {
         deltas: PackedFloat64Array,
         count: i64,
         lods: PackedFloat32Array,
-        watchers: PackedInt64Array,
+        watchers: AnyArray,
         frame: Gd<Object>,
         hit: StringName,
         blend_out: f64,
@@ -593,6 +593,12 @@ impl GSSimFigureSteps {
         let b = &k.b;
         let mut live = VarArray::new();
         let at = |entry: f64| -> Option<Script> { figures.get(entry as usize)?.try_to().ok() };
+        // A camera freed since the script listed it answers no object, and is left out.
+        let watchers: PackedInt64Array = watchers
+            .iter_shared()
+            .filter_map(|camera| camera.try_to::<Gd<Object>>().ok())
+            .map(|camera| camera.instance_id().to_i64())
+            .collect();
         let count_all = || {
             this.clone().bind_mut().run(
                 figures.clone(),
