@@ -3,7 +3,7 @@
 
 use crate::player_state::GSSimPlayerState;
 use godot::prelude::*;
-use gs_sim_players::living::{Hearing, Living};
+use gs_sim_players::living::{Hearing, Living, Walker};
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -14,12 +14,15 @@ pub struct GSSimLivingPlayers {
     /// The ids `names` was built for.
     named: Vec<i64>,
     names: VarArray,
+    walkers: Vec<Walker>,
+}
+
+fn vector(p: [f32; 3]) -> Vector3 {
+    Vector3::new(p[0], p[1], p[2])
 }
 
 fn vectors(rows: &[[f32; 3]]) -> PackedVector3Array {
-    rows.iter()
-        .map(|p| Vector3::new(p[0], p[1], p[2]))
-        .collect()
+    rows.iter().map(|&p| vector(p)).collect()
 }
 
 #[godot_api]
@@ -113,5 +116,44 @@ impl GSSimLivingPlayers {
     fn health(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimLivingPlayers.health");
         PackedFloat64Array::from(self.living.health.as_slice())
+    }
+
+    /// Reads the living players of [param state]'s roster as people who walk into things, lowest id first, their
+    /// heights between [param stand] and [param duck]: `walker_feet`, `walker_velocities` and `walker_heights` answer.
+    /// False when one of them has no motor row that is up to date (the values are then the last ones written).
+    #[func]
+    fn note_walkers(&mut self, state: Gd<GSSimPlayerState>, stand: f64, duck: f64) -> bool {
+        crate::calls::hit("GSSimLivingPlayers.note_walkers");
+        self.walkers.clear();
+        let mut whole = true;
+        state.bind().each_current(|s, current| {
+            if s.alive {
+                whole &= current;
+                self.walkers.push(Walker::of(&s, stand, duck));
+            }
+        });
+        self.walkers.sort_unstable_by_key(|w| w.id);
+        whole
+    }
+
+    /// Where each of the last `note_walkers` stands.
+    #[func]
+    fn walker_feet(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimLivingPlayers.walker_feet");
+        self.walkers.iter().map(|w| vector(w.feet)).collect()
+    }
+
+    /// How fast each of the last `note_walkers` goes.
+    #[func]
+    fn walker_velocities(&self) -> PackedVector3Array {
+        crate::calls::hit("GSSimLivingPlayers.walker_velocities");
+        self.walkers.iter().map(|w| vector(w.velocity)).collect()
+    }
+
+    /// How tall each of the last `note_walkers` is now.
+    #[func]
+    fn walker_heights(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimLivingPlayers.walker_heights");
+        self.walkers.iter().map(|w| w.height).collect()
     }
 }

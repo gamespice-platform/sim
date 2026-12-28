@@ -65,6 +65,28 @@ impl Living {
     }
 }
 
+/// A living player as something that walks into loose things.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Walker {
+    pub id: i64,
+    /// Where they stand (the feet), rounded once as the script reads a Vector3.
+    pub feet: [f32; 3],
+    pub velocity: [f32; 3],
+    /// How tall they are now, between standing and ducked.
+    pub height: f64,
+}
+
+impl Walker {
+    pub fn of(s: &Sense, stand: f64, duck: f64) -> Self {
+        Self {
+            id: s.id,
+            feet: s.position.map(|v| v as f32),
+            velocity: s.velocity.map(|v| v as f32),
+            height: stand + (duck - stand) * s.crouch,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,6 +105,20 @@ mod tests {
         assert_eq!(HEARING.loudness(0.0, 4.5, false), 11.0);
         assert_eq!(HEARING.loudness(30.0, 0.0, false), 18.0);
         assert_eq!(HEARING.loudness(30.0, 0.0, true), 18.0 * 0.4);
+    }
+
+    #[test]
+    fn a_walker_is_as_tall_as_their_duck_leaves_them() {
+        let mut states = crate::state::States::default();
+        let slot = states.add(7);
+        let mut s = states.sense(slot, None).expect("the row exists");
+        s.position = [1.0, 2.0, 3.0];
+        s.velocity = [4.0, 0.0, -1.0];
+        s.crouch = 0.5;
+        let w = Walker::of(&s, 1.8, 1.2);
+        assert_eq!((w.id, w.feet), (7, [1.0, 2.0, 3.0]));
+        assert_eq!(w.velocity, [4.0, 0.0, -1.0]);
+        assert!((w.height - 1.5).abs() < 1e-12);
     }
 
     #[test]
