@@ -472,6 +472,8 @@ mod net_bits;
 mod net_clock;
 #[cfg(feature = "net_core")]
 mod net_core;
+#[cfg(feature = "net_core")]
+mod net_glue;
 #[cfg(feature = "net_history")]
 mod net_history;
 #[cfg(feature = "net_pack")]

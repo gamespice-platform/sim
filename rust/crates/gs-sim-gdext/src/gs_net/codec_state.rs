@@ -199,7 +199,8 @@ impl GSSimSnapshotCodec {
             }
             // The index is read; the value is the declaration's own codec's.
             let index = decoded.stopped_index;
-            let value = behaviour.call("_codec_read", &[index.to_variant(), reader.to_variant()]);
+            let value =
+                declaration(&behaviour, index as usize).call("read", &[reader.to_variant()]);
             if reader.get("exhausted").booleanize() {
                 return failed(Stop::TruncatedValue, index);
             }
@@ -264,7 +265,7 @@ impl GSSimSnapshotCodec {
             let d = &self.decls()[index];
             let native = d.native.then(|| to_value(d, &value)).flatten();
             if !native.is_some_and(|v| out.write_value(d, &v)) {
-                append_script(&mut behaviour, index, &value, &mut out);
+                append_script(&self.script_writer, &behaviour, index, &value, &mut out);
             }
             recorded.set(prop, &value);
             if l.rated[index] {
@@ -281,10 +282,27 @@ impl GSSimSnapshotCodec {
 }
 
 /// A value its `GSNetVar` writes: into a writer begun at the bit `out` has reached, then copied over from there.
-fn append_script(behaviour: &mut Gd<Object>, index: usize, value: &Variant, out: &mut Writer) {
+fn append_script(
+    script: &Option<Gd<Object>>,
+    behaviour: &Gd<Object>,
+    index: usize,
+    value: &Variant,
+    out: &mut Writer,
+) {
     let pad = (out.bit_length() % 8) as i64;
-    let args = [(index as i64).to_variant(), value.clone(), pad.to_variant()];
-    let written = behaviour.call("_codec_write", &args).to::<VarArray>();
+    let Some(mut script) = script.clone() else {
+        godot_error!("GSSimSnapshotCodec: set_writer was never called");
+        return;
+    };
+    let writer = script.call("new", &[64.to_variant()]);
+    if pad > 0 {
+        writer.call("write_bits", &[0.to_variant(), pad.to_variant()]);
+    }
+    declaration(behaviour, index).call("write", &[writer.clone(), value.clone()]);
+    let written = varray![
+        &writer.call("to_bytes", &[]),
+        &writer.call("bit_length", &[])
+    ];
     let bytes = written.at(0).to::<PackedByteArray>();
     let mut left = written.at(1).to::<i64>() - pad;
     let mut r = Reader::at(bytes.as_slice(), pad, -1);
@@ -294,4 +312,11 @@ fn append_script(behaviour: &mut Gd<Object>, index: usize, value: &Variant, out:
         out.write_bits(chunk, bits);
         left -= bits;
     }
+}
+
+/// Declaration `index` of `behaviour`.
+fn declaration(behaviour: &Gd<Object>, index: usize) -> Variant {
+    behaviour
+        .get("net_vars")
+        .call("get", &[(index as i64).to_variant()])
 }

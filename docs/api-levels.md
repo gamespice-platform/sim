@@ -287,3 +287,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 284 | GSSimCarryWords.step_pose, GSSimRagdollPose.plan_parts |
 | 285 | `GSSimHullView.rewind_view(owner, mover, bodies, tick, mover_feet)`, `count_miss(owner, missed)`, `ring_between(owner, key, older, newer, render)` |
 | 286 | `GSSimFpsSettle` (`settle_surface`, `categorise`, `write_clocks`, `fill_hit`, `add_laps`, `batch_flags`), `GSSimFpsBody.send_pending`, `send_flat_boxes` |
+| 287 | `GSSimNetGlue`, `GSSimNetHistory.sample`, `GSSimNetServerTick.offer_said`/`offer_batch_said`/`acknowledge`, `GSSimSnapshotCodec.set_writer`: the send, clock and input bookkeeping of gs-net. |

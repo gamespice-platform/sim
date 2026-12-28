@@ -412,6 +412,92 @@ pub(super) fn queue_one(
     waiting.call("set", &[net_id, fresh.to_variant()]);
 }
 
+/// `GSNetInput.Buffer.push`'s answer for [`offer_to`]'s `code` as a `GSResult`.
+fn said(
+    buffer: &Gd<Object>,
+    code: i64,
+    input: Option<Gd<Object>>,
+    result: &mut Gd<Object>,
+    code_state: i64,
+) -> Variant {
+    if code != LATE {
+        return result.call("success", &[(code == TAKEN).to_variant()]);
+    }
+    let detail = format!(
+        "tick {}, already at {}",
+        input.map_or(0, |input| int(&input, "tick")),
+        int(buffer, "_last_consumed_tick")
+    );
+    result.call(
+        "fail",
+        &[
+            code_state.to_variant(),
+            "Input arrived too late.".to_variant(),
+            detail.to_variant(),
+        ],
+    )
+}
+
+#[godot_api(secondary)]
+impl GSSimNetServerTick {
+    /// [method offer], answered as the buffer's `push` does.
+    #[func]
+    fn offer_said(
+        &self,
+        mut buffer: Gd<Object>,
+        input: Gd<Object>,
+        mut result: Gd<Object>,
+        code_state: i64,
+    ) -> Variant {
+        crate::calls::hit("GSSimNetServerTick.offer_said");
+        let code = offer_to(&mut buffer, &input, true);
+        said(&buffer, code, Some(input), &mut result, code_state)
+    }
+
+    /// [method offer_batch], answered as the buffer's `push_batch` does.
+    #[func]
+    fn offer_batch_said(
+        &self,
+        buffer: Gd<Object>,
+        inputs: AnyArray,
+        mut result: Gd<Object>,
+        code_state: i64,
+    ) -> Variant {
+        crate::calls::hit("GSSimNetServerTick.offer_batch_said");
+        let last = (!inputs.is_empty()).then(|| inputs.at(inputs.len() - 1));
+        let code = self.offer_batch(buffer.clone(), inputs);
+        said(
+            &buffer,
+            code,
+            last.and_then(|v| object(&v)),
+            &mut result,
+            code_state,
+        )
+    }
+
+    /// Drops [param buffer]'s inputs at or before [param tick], keeping the last as acknowledged.
+    #[func]
+    fn acknowledge(&self, mut buffer: Gd<Object>, tick: i64) -> i64 {
+        crate::calls::hit("GSSimNetServerTick.acknowledge");
+        let Some(inputs) = inputs_of(&buffer) else {
+            return 0;
+        };
+        let removed = lower_bound(&inputs, tick + 1);
+        if removed == 0 {
+            return 0;
+        }
+        buffer.set("_acknowledged", &inputs.at(removed - 1));
+        let held = buffer.get("_inputs");
+        let rest = held.call("slice", &[(removed as i64).to_variant()]);
+        held.call("assign", &[rest]);
+        let mirror = buffer.get("mirror");
+        if !mirror.is_nil() {
+            mirror.call("acknowledge_inputs", &[tick.to_variant()]);
+        }
+        removed as i64
+    }
+}
+
 #[godot_api(secondary)]
 impl GSSimNetServerTick {
     /// Reconciles one entity now: a client that does not wait for the frame's flush.

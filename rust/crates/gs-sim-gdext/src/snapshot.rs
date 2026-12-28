@@ -14,6 +14,8 @@ pub struct GSSimSnapshotCodec {
     entries: Vec<(usize, Value)>,
     decoded: Decoded,
     pub(crate) layout: crate::gs_net::codec_state::Layout,
+    /// `GSNetWriter`, for the values only a declaration writes (`set_writer`).
+    pub(crate) script_writer: Option<Gd<Object>>,
 }
 
 /// The value as `GSNetVar.write` converts it (what gs-net's C++ core accepts too), or `None`
@@ -105,6 +107,12 @@ impl GSSimSnapshotCodec {
             })
             .collect();
         self.decls.iter().filter(|d| d.native).count() as i64
+    }
+
+    /// The writer script the declarations the codec does not do are written with.
+    #[func]
+    fn set_writer(&mut self, script: Gd<Object>) {
+        self.script_writer = Some(script);
     }
 
     /// Whether declaration `index` is the codec's (false: the script's, or no such index).
