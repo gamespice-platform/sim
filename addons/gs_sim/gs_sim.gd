@@ -32,7 +32,6 @@ const MODULES := {
 	&"crowd_step": &"GSSimCrowdStep",
 	&"stomp": &"GSSimStompPairs",
 	&"weapon": &"GSSimWeaponSpread",
-	&"weapon_idle": &"GSSimWeaponIdleBatch",
 	&"weapon_lanes": &"GSSimWeaponLanes",
 	&"rig_idle": &"GSSimRigIdle",
 	&"arsenal_turn": &"GSSimArsenalTurn",
