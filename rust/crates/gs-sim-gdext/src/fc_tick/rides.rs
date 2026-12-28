@@ -9,7 +9,12 @@ use super::object;
 /// Fatal Contact's `fc_surf_rides.gd`, per tick and per frame.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimFcRides {}
+pub struct GSSimFcRides {
+    /// `FcBots.world_for`, set by the script's `setup`.
+    #[var]
+    #[init(val = Callable::invalid())]
+    world_for: Callable,
+}
 
 #[godot_api]
 impl GSSimFcRides {
@@ -21,7 +26,7 @@ impl GSSimFcRides {
         if object(&rides, "recorder").is_none() {
             return false;
         }
-        follow(&mut rides);
+        follow(&mut rides, &self.world_for);
         if !rides.call("is_on", &[]).booleanize() {
             return false;
         }
@@ -56,10 +61,164 @@ impl GSSimFcRides {
             rides.call("_start_job", &[]);
         }
     }
+
+    /// Before any of `ids` simulates a tick: where each stands.
+    #[func]
+    fn before_all(&self, rides: Gd<Object>, ids: Variant, players: Variant) {
+        crate::calls::hit("GSSimFcRides.before_all");
+        if let Some(mut watch) = object(&rides, "watch") {
+            watch.call("before", &[ids, players]);
+        }
+    }
+
+    /// Keys the recorder and the book to `map`, with its mesh.
+    #[func]
+    fn set_map(&self, mut rides: Gd<Object>, mut map: Gd<Object>, nav: Variant) {
+        crate::calls::hit("GSSimFcRides.set_map");
+        rides.set("map", &map.to_variant());
+        rides.set("nav", &nav);
+        if let Some(mut watch) = object(&rides, "watch") {
+            watch.call("clear", &[]);
+        }
+        for name in [
+            "_courses",
+            "_floors",
+            "_edge_keys",
+            "_edge_courses",
+            "_dirty",
+        ] {
+            rides.get(name).call("clear", &[]);
+        }
+        rides.set("_attached", &false.to_variant());
+        rides.set("_sim", &Variant::nil());
+        let id = map.get("id").stringify();
+        let version = if map.has_method("effective_content_version") {
+            map.call("effective_content_version", &[]).stringify()
+        } else {
+            GString::from("0")
+        };
+        for name in ["recorder", "book"] {
+            if let Some(mut keyed) = object(&rides, name) {
+                keyed.call("set_map", &[id.to_variant(), version.to_variant()]);
+            }
+        }
+    }
+
+    /// Lets go of everything that points back at the script, so it frees when the game does.
+    #[func]
+    fn release(&self, mut rides: Gd<Object>) {
+        crate::calls::hit("GSSimFcRides.release");
+        if let Some(mut recorder) = object(&rides, "recorder") {
+            recorder.set("include_fn", &Callable::invalid().to_variant());
+        }
+        if let Some(mut sim) = object(&rides, "_sim") {
+            sim.set("oracle", &Callable::invalid().to_variant());
+        }
+        if let Some(mut watch) = object(&rides, "watch") {
+            watch.call("clear", &[]);
+        }
+        rides.get("_courses").call("clear", &[]);
+        for name in [
+            "_job",
+            "harvest",
+            "_sim",
+            "_replay_course",
+            "book",
+            "recorder",
+            "store",
+            "game",
+            "nav",
+            "map",
+        ] {
+            rides.set(name, &Variant::nil());
+        }
+    }
+
+    /// Player `id` left an island from the state `from`: whether its ride is being recorded.
+    #[func]
+    fn ride_began(&self, mut rides: Gd<Object>, id: i64, from: Variant) -> bool {
+        crate::calls::hit("GSSimFcRides.ride_began");
+        let Some(mut recorder) = object(&rides, "recorder") else {
+            return false;
+        };
+        let start = rides.call("encode_state", &[from]);
+        let begun = recorder.call(
+            "begin",
+            &[id.to_variant(), "ride".to_variant(), "".to_variant(), start],
+        );
+        if !ok(&begun) {
+            return false;
+        }
+        count(&mut rides, "begun");
+        true
+    }
+
+    /// Player `id`'s ride came to nothing.
+    #[func]
+    fn ride_dropped(&self, mut rides: Gd<Object>, id: i64, reason: GString) {
+        crate::calls::hit("GSSimFcRides.ride_dropped");
+        cancel(&rides, id);
+        discard(&mut rides, reason);
+    }
+
+    /// Player `id` came to rest on floor `to` after a ride from floor `from`.
+    #[func]
+    fn ride_ended(&self, mut rides: Gd<Object>, id: i64, from: i64, to: i64, far: bool) {
+        crate::calls::hit("GSSimFcRides.ride_ended");
+        if to == from || !far {
+            cancel(&rides, id);
+            let reason = if to == from { "same floor" } else { "short" };
+            discard(&mut rides, GString::from(reason));
+            return;
+        }
+        let Some(mut recorder) = object(&rides, "recorder") else {
+            return;
+        };
+        let key = GString::from(&format!("{from}>{to}"));
+        let ended = recorder.call(
+            "end",
+            &[id.to_variant(), "landed".to_variant(), key.to_variant()],
+        );
+        if ok(&ended) {
+            count(&mut rides, "kept");
+            rides
+                .get("_dirty")
+                .call("set", &[key.to_variant(), true.to_variant()]);
+        } else {
+            discard(&mut rides, GString::from("not kept"));
+        }
+    }
+}
+
+/// Whether a `GSResult` succeeded.
+fn ok(result: &Variant) -> bool {
+    super::as_object(result).is_some_and(|result| result.get("ok").booleanize())
+}
+
+fn count(rides: &mut Gd<Object>, name: &str) {
+    let held = rides.get(name).try_to::<i64>().unwrap_or(0);
+    rides.set(name, &(held + 1).to_variant());
+}
+
+fn cancel(rides: &Gd<Object>, id: i64) {
+    if let Some(mut recorder) = object(rides, "recorder") {
+        recorder.call("cancel", &[id.to_variant()]);
+    }
+}
+
+fn discard(rides: &mut Gd<Object>, reason: GString) {
+    count(rides, "discarded");
+    let mut why = rides.get("why_not");
+    let key = reason.to_variant();
+    let held = why
+        .call("get", &[key.clone(), 0.to_variant()])
+        .try_to::<i64>()
+        .unwrap_or(0);
+    why.call("set", &[key, (held + 1).to_variant()]);
 }
 
 /// The game's map and the bots' mesh, and the recorded rides handed to the bots once the surf cache is linked.
-fn follow(rides: &mut Gd<Object>) {
+fn follow(rides: &mut Gd<Object>, world_for: &Callable) {
     let Some(game) = object(rides, "game") else {
         return;
     };
@@ -75,7 +234,7 @@ fn follow(rides: &mut Gd<Object>) {
     {
         return;
     }
-    let Some(mut world) = super::as_object(&rides.call("_world", &[])) else {
+    let Some(mut world) = super::as_object(&world_for.call(&[game.to_variant()])) else {
         return;
     };
     let Some(mut mesh) = super::as_object(&world.call("nav_for_rides", &[])) else {

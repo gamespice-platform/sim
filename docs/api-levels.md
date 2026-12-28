@@ -311,3 +311,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 308 | `GSSimMapBombs` (`add_target`, `goal`, `step`): bots plant and defuse at a Day of Defeat map's bomb targets, and which target wins a control point |
 | 309 | Fatal Contact rules from main: the quick throw asks for the old weapon until it is in hand, your own body's new look-down step (no waist lean, legs never follow the look) |
 | 310 | `GSSimAudioSteps`: snow underfoot (`GSAudioFootsteps.snow_depth`) sounds as `snow` and leaves pooled boot prints; gear rattles on landings and two running steps in five, never on a walk |
+| 311 | Fatal Contact's remaining tick and frame functions in Rust (surf ride recorder and others): the pre-push efficiency gate's list. |
