@@ -115,9 +115,19 @@ struct Pilot {
 }
 
 /// A runner a bot may chase.
+#[derive(Clone)]
 struct Quarry {
     at: Vector3,
     who: Gd<Node3D>,
+}
+
+impl Quarry {
+    fn new(who: Gd<Node3D>) -> Self {
+        Quarry {
+            at: who.get_global_position(),
+            who,
+        }
+    }
 }
 
 #[derive(GodotClass)]
@@ -131,6 +141,15 @@ pub struct GSSimBusPilot {
     roads: Option<Gd<GSSimBusRoads>>,
     lookout: Option<Gd<GSSimBusLookout>>,
     fresh: Option<Callable>,
+    /// The game drives its bots itself: `drive` leaves them alone.
+    own_bots: bool,
+}
+
+/// Whom the bots chase and the ground they drive on, gathered once a call.
+struct Ground {
+    quarries: Vec<Quarry>,
+    roads: Roads,
+    ramp: Ramp,
 }
 
 #[godot_api]
@@ -150,6 +169,13 @@ impl GSSimBusPilot {
         self.lookout = lookout;
         self.rules = Rules { crouch, runners };
         self.fresh = Some(fresh);
+    }
+
+    /// Whether the game overrides how a bot drives. It then asks [method autopilot] for each one it leaves to the library.
+    #[func]
+    fn set_own_bots(&mut self, own: bool) {
+        crate::calls::hit("GSSimBusPilot.set_own_bots");
+        self.own_bots = own;
     }
 
     /// The settings a bot drives by: top speed, aim past, horn range, steer clearance, ramp speed, ramp leg speed,
@@ -213,7 +239,8 @@ impl GSSimBusPilot {
     }
 
     /// Drives every ridden bus one tick. `riders` is a rider's id to its bus's, `buses` a bus's id to its instance,
-    /// `sides` a player's team. `chased` is the game's own list of runners, or null to gather them. Returns the keys in
+    /// `sides` a player's team. `chased` is the game's own list of runners, a dictionary of whom each
+    /// rider chases (a runner or null), or null to gather the runners. Returns the keys in
     /// `players` of the bots that sound the horn.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -230,7 +257,8 @@ impl GSSimBusPilot {
     ) -> VarArray {
         crate::calls::hit("GSSimBusPilot.drive");
         let mut horns = VarArray::new();
-        let mut ground: Option<(Vec<Quarry>, Roads, Ramp)> = None;
+        let picked = chased.try_to::<AnyDictionary>().ok();
+        let mut ground: Option<Ground> = None;
         for (id, player) in players.iter_shared() {
             let Ok(player) = player.try_to::<Gd<Node3D>>() else {
                 continue;
@@ -253,42 +281,67 @@ impl GSSimBusPilot {
             };
             let stands = bus_of(&body);
             let (pedals, handbrake, aim) = if read::<bool>(&player, &self.keys.is_bot) {
-                let (quarries, roads, ramp) = ground.get_or_insert_with(|| {
-                    let (roads, ramp) = self
-                        .roads
-                        .as_ref()
-                        .map(|held| held.bind().ground())
-                        .unwrap_or_default();
-                    (self.quarries(&players, &sides, &chased), roads, ramp)
-                });
-                let field = Field { roads, ramp, streets };
-                let mut game = Game {
-                    arena: arena.clone(),
-                    lookout: self.lookout.clone(),
-                    keys: &self.keys,
-                };
-                let pilot = self.pilots.entry(ridden.try_to().unwrap_or(0)).or_default();
-                match nearest(quarries, body.get_global_position()) {
-                    None => (Pedals::default(), false, None),
-                    Some(quarry) => {
-                        let run = run_of(&quarry.who, &self.keys);
-                        let (go, horn) =
-                            pilot
-                                .mind
-                                .steer(&stands, spot(quarry.at), run, &self.knobs, &field, &mut game, delta);
-                        if horn {
-                            horns.push(&id);
-                        }
-                        let (pedals, handbrake) = pilot.follow(go, &stands, delta);
-                        (pedals, handbrake, None)
-                    }
+                if self.own_bots {
+                    continue;
                 }
+                let ground = ground.get_or_insert_with(|| self.ground(&players, &sides, &chased));
+                let quarry = match &picked {
+                    Some(picked) => picked
+                        .get(&id)
+                        .and_then(|who| who.try_to::<Gd<Node3D>>().ok())
+                        .map(Quarry::new),
+                    None => nearest(&ground.quarries, body.get_global_position()).cloned(),
+                };
+                let bus_id = ridden.try_to().unwrap_or(0);
+                let (pedals, handbrake, horn) =
+                    self.steer(bus_id, &stands, quarry, ground, arena.clone(), streets, delta);
+                if horn {
+                    horns.push(&id);
+                }
+                (pedals, handbrake, None)
             } else {
                 self.by_hand(&player, &stands)
             };
             self.hand_over(&mut bus, pedals, handbrake, aim, delta);
         }
         horns
+    }
+
+    /// One bot's bus, for a game that overrides how its bots drive: writes the command of `bus` (id `ridden`) for chasing
+    /// `quarry`, without driving the chassis by it, and says whether the bot sounds the horn. Nobody to chase is an idle
+    /// command.
+    #[func]
+    fn autopilot(
+        &mut self,
+        arena: Option<Gd<Object>>,
+        ridden: i64,
+        mut bus: Gd<Object>,
+        quarry: Option<Gd<Node3D>>,
+        streets: bool,
+        delta: f64,
+    ) -> bool {
+        crate::calls::hit("GSSimBusPilot.autopilot");
+        let Some(body) = held::<RigidBody3D>(&bus, &self.keys.node) else {
+            return false;
+        };
+        let ground = self.bare_ground();
+        let quarry = quarry.map(Quarry::new);
+        let (pedals, handbrake, horn) = self.steer(ridden, &bus_of(&body), quarry, &ground, arena, streets, delta);
+        self.write_command(&mut bus, pedals, handbrake, None);
+        horn
+    }
+
+    /// The living runner nearest to `to`, or null. `chased` is the game's own list of runners, or null to gather them.
+    #[func]
+    fn nearest_runner(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        chased: Variant,
+        to: Vector3,
+    ) -> Option<Gd<Node3D>> {
+        crate::calls::hit("GSSimBusPilot.nearest_runner");
+        nearest(&self.quarries(&players, &sides, &chased), to).map(|quarry| quarry.who.clone())
     }
 
     /// One tick of every bus's stuck clock and roof clock. Pairs of a bus's id and what became of it: 1 its props are to
@@ -367,16 +420,66 @@ impl GSSimBusPilot {
 }
 
 impl GSSimBusPilot {
+    fn bare_ground(&self) -> Ground {
+        let (roads, ramp) = self
+            .roads
+            .as_ref()
+            .map(|held| held.bind().ground())
+            .unwrap_or_default();
+        Ground {
+            quarries: Vec::new(),
+            roads,
+            ramp,
+        }
+    }
+
+    fn ground(&self, players: &AnyDictionary, sides: &AnyDictionary, chased: &Variant) -> Ground {
+        Ground {
+            quarries: self.quarries(players, sides, chased),
+            ..self.bare_ground()
+        }
+    }
+
+    /// What the bot at the wheel of bus `id` does this tick: its pedals, the handbrake and the horn.
+    #[allow(clippy::too_many_arguments)]
+    fn steer(
+        &mut self,
+        id: i64,
+        stands: &Bus,
+        quarry: Option<Quarry>,
+        ground: &Ground,
+        arena: Option<Gd<Object>>,
+        streets: bool,
+        delta: f64,
+    ) -> (Pedals, bool, bool) {
+        let pilot = self.pilots.entry(id).or_default();
+        let Some(quarry) = quarry else {
+            return (Pedals::default(), false, false);
+        };
+        let field = Field {
+            roads: &ground.roads,
+            ramp: &ground.ramp,
+            streets,
+        };
+        let mut game = Game {
+            arena,
+            lookout: self.lookout.clone(),
+            keys: &self.keys,
+        };
+        let run = run_of(&quarry.who, &self.keys);
+        let (go, horn) = pilot
+            .mind
+            .steer(stands, spot(quarry.at), run, &self.knobs, &field, &mut game, delta);
+        let (pedals, handbrake) = pilot.follow(go, stands, delta);
+        (pedals, handbrake, horn)
+    }
+
     /// The living runners, in the order of `players`, or the game's own list.
     fn quarries(&self, players: &AnyDictionary, sides: &AnyDictionary, chased: &Variant) -> Vec<Quarry> {
-        let quarry = |who: Gd<Node3D>| Quarry {
-            at: who.get_global_position(),
-            who,
-        };
         if let Ok(given) = chased.try_to::<AnyArray>() {
             return given
                 .iter_shared()
-                .filter_map(|who| who.try_to().ok().map(quarry))
+                .filter_map(|who| who.try_to().ok().map(Quarry::new))
                 .collect();
         }
         players
@@ -390,7 +493,7 @@ impl GSSimBusPilot {
             .filter(|who| {
                 held::<Object>(who, &self.keys.health).is_some_and(|health| read::<bool>(&health, &self.keys.alive))
             })
-            .map(quarry)
+            .map(Quarry::new)
             .collect()
     }
 
@@ -426,15 +529,29 @@ impl GSSimBusPilot {
         aim: Option<(f64, f64)>,
         delta: f64,
     ) {
+        let Some(command) = self.write_command(bus, pedals, handbrake, aim) else {
+            return;
+        };
+        if let Some(mut chassis) = held::<Object>(bus, &self.keys.chassis) {
+            chassis.call(&self.keys.drive, &[command.to_variant(), delta.to_variant()]);
+        }
+    }
+
+    /// Writes a bus's command, made when it has none.
+    fn write_command(
+        &self,
+        bus: &mut Gd<Object>,
+        pedals: Pedals,
+        handbrake: bool,
+        aim: Option<(f64, f64)>,
+    ) -> Option<Gd<Object>> {
         let k = &self.keys;
         let command = held::<Object>(bus, &k.command).or_else(|| {
             let made: Gd<Object> = self.fresh.as_ref()?.call(&[]).try_to().ok()?;
             write(bus, &k.command, made.clone());
             Some(made)
         });
-        let Some(mut command) = command else {
-            return;
-        };
+        let mut command = command?;
         let (yaw, pitch) = aim.unwrap_or_default();
         write(&mut command, &k.throttle, pedals.throttle);
         write(&mut command, &k.steer, pedals.steer);
@@ -442,9 +559,7 @@ impl GSSimBusPilot {
         write(&mut command, &k.handbrake, handbrake);
         write(&mut command, &k.aim_yaw, yaw);
         write(&mut command, &k.aim_pitch, pitch);
-        if let Some(mut chassis) = held::<Object>(bus, &k.chassis) {
-            chassis.call(&k.drive, &[command.to_variant(), delta.to_variant()]);
-        }
+        Some(command)
     }
 }
 
