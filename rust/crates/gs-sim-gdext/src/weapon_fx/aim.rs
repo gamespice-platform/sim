@@ -5,6 +5,7 @@
 //! The script still says which sight line, scope and rules the gun has: those change on a switch, not on a frame.
 
 use godot::builtin::{AnyArray, AnyDictionary};
+use gs_sim_hold::view_hands::{stow_weight, stowed};
 use godot::classes::{
     BaseMaterial3D, Camera3D, GeometryInstance3D, MeshInstance3D, Node, Node3D, RefCounted,
 };
@@ -12,6 +13,7 @@ use godot::prelude::*;
 use gs_sim_math::wrapf;
 
 use crate::names::{held, names, read, write};
+use crate::world_hold::{gt, xf};
 
 names!(AimNames {
     // The view model.
@@ -38,6 +40,13 @@ names!(AimNames {
     look = "_look",
     look_seen = "_look_seen",
     strafe_given = "_strafe_given",
+    sprinting = "_sprinting",
+    sprint_pose,
+    sprint = "_sprint",
+    hands_fov,
+    depth_comp = "hands_depth_comp",
+    weapon = "_weapon",
+    stow_w = "_stow_w",
     // The art.
     view_offset,
     view_rotation,
@@ -53,6 +62,8 @@ names!(AimNames {
     pivot,
     aim_sway_scale,
     gun_strafe,
+    pose_sprint = "_sprint",
+    lens_share,
     // A fitted sight.
     window,
     shown,
@@ -81,6 +92,14 @@ const STOCK_GONE_AT: f64 = 0.5;
 /// Where a glowing dot starts to show, and a red dot's glass does.
 const DOT_FADE_FROM: f64 = 0.6;
 const RED_SHOW_FROM: f64 = 0.35;
+/// Seconds to blend the sprint carry in or out (smoothstepped): 0.2 hopped 0.2 m in three frames at 15 fps, and at 0.4
+/// the gun still popped on its way.
+const SPRINT_SECONDS: f64 = 0.6;
+/// The lens the poses were authored under (vertical degrees), the depth of the gun's middle there, and the most the hands
+/// are drawn closer (metres): gs-core's `GSViewLens`.
+const LENS_FOV: f64 = 90.0;
+const LENS_DEPTH: f64 = 0.55;
+const LENS_PULL_IN: f64 = 0.1;
 /// A sideways speed above this (m/s) is a teleport, not a strafe.
 const STRAFE_MOST: f64 = 30.0;
 
@@ -127,6 +146,31 @@ fn moved(fraction: f64, target: f64, delta: f64, time: f64, scoped: bool) -> f64
         time
     };
     toward(fraction, target, delta / time.max(0.01))
+}
+
+/// The share of a pose's sideways and upward move kept so it lands where it was authored: a narrow `hands` lens drawn
+/// near (`depth_comp` 0) magnifies the gun and each move with it. 1 with full depth compensation.
+fn move_share(hands: f64, depth_comp: f64) -> f64 {
+    if hands <= 1.0 || hands >= 179.0 {
+        return 1.0;
+    }
+    let size = (LENS_FOV.to_radians() * 0.5).tan() / (hands.to_radians() * 0.5).tan();
+    if size == 1.0 {
+        return 1.0;
+    }
+    let depth = LENS_DEPTH + ((size - 1.0) * LENS_DEPTH * depth_comp).max(-LENS_PULL_IN);
+    depth / (LENS_DEPTH * size)
+}
+
+fn lens_share(view: &Gd<Node3D>, k: &AimNames) -> f64 {
+    let under_camera = view
+        .get_parent()
+        .is_some_and(|parent| parent.try_cast::<Camera3D>().is_ok());
+    if under_camera {
+        move_share(read(view, &k.hands_fov), read(view, &k.depth_comp))
+    } else {
+        1.0
+    }
 }
 
 /// Turns `forward` to -Z.
@@ -348,6 +392,17 @@ impl GSSimViewAim {
             let mut time = art
                 .as_ref()
                 .map_or(BARE_AIM_TIME, |a| read(a, &k.aim_time));
+            let running = read::<bool>(&view, &k.sprinting) && read::<bool>(&view, &k.sprint_pose);
+            let sprint = toward(
+                read(&view, &k.sprint),
+                if running { 1.0 } else { 0.0 },
+                delta / SPRINT_SECONDS,
+            );
+            write(&mut view, &k.sprint, sprint);
+            if let Some(mut pose) = pose.clone() {
+                write(&mut pose, &k.pose_sprint, ease(sprint).clamp(0.0, 1.0));
+                write(&mut pose, &k.lens_share, lens_share(&view, k));
+            }
             let mut start = 0.6;
             if rules.len() >= 2
                 && let Ok(row) = rules.at(0).try_to::<PackedFloat64Array>()
@@ -420,6 +475,42 @@ impl GSSimViewAim {
             let strafe = self.strafe(&view, delta, k);
             Vector3::new(turned.x, turned.y, strafe as f32)
         })
+    }
+
+    /// The share of a pose's move the hands' lens keeps.
+    #[func]
+    fn lens_share(&self, view: Gd<Node3D>) -> f64 {
+        crate::calls::hit("GSSimViewAim.lens_share");
+        KEYS.with(|k| lens_share(&view, k))
+    }
+
+    /// Stands the Animated node at the pose's `offset`, on its way from the common stowed pose while the gun is `deploy`
+    /// of the way up.
+    #[func]
+    fn rest(&self, mut view: Gd<Node3D>, offset: Transform3D, deploy: f64) {
+        crate::calls::hit("GSSimViewAim.rest");
+        KEYS.with(|k| {
+            let w = if held::<Object>(&view, &k.art).is_some() {
+                stow_weight(deploy)
+            } else {
+                0.0
+            };
+            write(&mut view, &k.stow_w, w);
+            let Some(mut animated) = held::<Node3D>(&view, &k.animated) else {
+                return;
+            };
+            let mut at = offset;
+            if w > 0.0 {
+                let mut below = Transform3D::IDENTITY;
+                for name in [&k.aim_node, &k.holder, &k.weapon] {
+                    if let Some(part) = held::<Node3D>(&view, name) {
+                        below = below * part.get_transform();
+                    }
+                }
+                at = gt(stowed(&xf(offset), &xf(below), w));
+            }
+            animated.set_transform(at);
+        });
     }
 
     /// Keeps the fitted red dot on its axis as seen from the eye, once the gun is placed.
@@ -638,6 +729,13 @@ mod tests {
         assert!((moved(0.0, 1.0, 0.08, 0.16, true) - 0.5).abs() < 1e-9);
         assert!((moved(1.0, 0.0, 0.15, 0.16, true) - 0.5).abs() < 1e-9);
         assert_eq!(moved(1.0, 0.0, 0.16, 0.16, false), 0.0);
+    }
+
+    #[test]
+    fn a_near_narrow_lens_cuts_a_move_by_its_size() {
+        assert!((move_share(60.0, 1.0) - 1.0).abs() < 1e-9);
+        assert!((move_share(60.0, 0.0) - 30_f64.to_radians().tan()).abs() < 1e-9);
+        assert!((move_share(90.0, 0.0) - 1.0).abs() < 1e-9);
     }
 
     #[test]
