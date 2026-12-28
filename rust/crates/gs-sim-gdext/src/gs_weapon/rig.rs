@@ -34,6 +34,7 @@ names!(Keys {
     _charge_started, _trigger_down, _previous_command, ads_rules, _def_row_from, _def_src, set_def_row,
     _notice_holster, _notice_switch_end, _advance_charge, _update_presentation, _keep_previous, _show_sprint, _record_use, _replaying,
     _picture, _switch_done_tick, id, params, fire_mode, buttons, slot, yaw, pitch,
+    weapons, controller, state, _f, sprinting, simulate_idle_row,
 });
 
 thread_local! {
@@ -77,6 +78,85 @@ impl GSSimRigIdle {
         });
         outs
     }
+
+    /// Steps the idle weapon of every player of [param players] (their `weapons` rig) with its command, from the
+    /// posture its `controller.state` is in. A rig whose own script replaces part of the tick runs
+    /// `simulate_idle_row` instead. Returns how many were stepped here.
+    #[func]
+    fn run_players(&self, players: VarArray, commands: VarArray, tick: i64, gate: bool) -> i64 {
+        crate::calls::hit("GSSimRigIdle.run_players");
+        let mut joined = 0;
+        KEYS.with(|k| {
+            for (player, command) in players.iter_shared().zip(commands.iter_shared()) {
+                let (Ok(player), Ok(command)) = (player.try_to::<Gd<Object>>(), command.try_to::<Gd<Object>>()) else {
+                    continue;
+                };
+                let Some(mut rig) = object(&player, &k.weapons) else {
+                    continue;
+                };
+                let row = posture_row(&player, tick, k);
+                if step(rig.clone(), command.clone(), tick, false, &row, gate, k).is_some() {
+                    joined += 1;
+                    continue;
+                }
+                let posture = PackedFloat64Array::from(&row[..ROW - 1]);
+                rig.call(
+                    &k.simulate_idle_row,
+                    &[command.to_variant(), tick.to_variant(), posture.to_variant(), (row[ROW - 1] > 0.5).to_variant()],
+                );
+            }
+        });
+        joined
+    }
+
+    /// The posture row [method run_players] steps [param player]'s weapon from: nine floats and the still flag.
+    #[func]
+    fn posture(player: Gd<Object>, tick: i64) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRigIdle.posture");
+        KEYS.with(|k| PackedFloat64Array::from(&posture_row(&player, tick, k)[..]))
+    }
+}
+
+/// The live object held in [param name], if any.
+fn object(gd: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
+    gd.get(name).try_to::<Option<Gd<Object>>>().ok().flatten()
+}
+
+fn posture_row(player: &Gd<Object>, tick: i64, k: &Keys) -> [f64; ROW] {
+    let state = object(player, &k.controller).and_then(|c| object(&c, &k.state));
+    let Some(state) = state else {
+        return posture(None, false, tick);
+    };
+    let columns = state.get(&k._f).try_to::<PackedFloat64Array>().ok();
+    let sprinting = state.get(&k.sprinting).try_to::<bool>().unwrap_or(false);
+    posture(columns.as_ref().map(|c| c.as_slice()), sprinting, tick)
+}
+
+/// The posture row of a first person state's columns ([param f], `GSFpsStateColumns`' layout). Without them the player
+/// stands still in the row, but the still flag is off, so the tick is not skipped.
+fn posture(f: Option<&[f64]>, sprinting: bool, tick: i64) -> [f64; ROW] {
+    /// Where the columns hold the velocity's x and z, the mode (0 is on the ground), the slide's time and the crouch.
+    const VX: usize = 3;
+    const VZ: usize = 5;
+    const MODE: usize = 9;
+    const SLIDE: usize = 17;
+    const CROUCH: usize = 30;
+    let mut row = [0.0; ROW];
+    row[7] = tick as f64;
+    row[8] = -1.0;
+    let Some(f) = f.filter(|f| f.len() > CROUCH) else {
+        return row;
+    };
+    let flag = |on: bool| if on { 1.0 } else { 0.0 };
+    let (x, z) = (f[VX] as f32, f[VZ] as f32);
+    let (airborne, crouched, sliding) = (f[MODE] as i64 != 0, f[CROUCH] > 0.5, f[SLIDE] >= 0.0);
+    row[0] = f64::from((x * x + z * z).sqrt());
+    row[1] = flag(airborne);
+    row[2] = flag(crouched);
+    row[4] = flag(sliding);
+    row[5] = flag(sprinting);
+    row[9] = flag(x == 0.0 && z == 0.0 && !airborne && !crouched && !sprinting && !sliding);
+    row
 }
 
 /// One rig while its tick runs.
@@ -257,4 +337,22 @@ pub(super) fn aim_row(rig: &Gd<Object>, def: &Gd<Object>, aw: bool, k: &Keys) {
 /// The value of [param key] in the dictionary property [param name].
 pub(super) fn entry(of: &Gd<Object>, name: &StringName, key: &Variant) -> Option<Variant> {
     of.get(name).try_to::<AnyDictionary>().ok()?.get(key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::posture;
+
+    #[test]
+    fn a_posture_row_is_still_only_at_rest() {
+        let mut f = [0.0; 40];
+        f[17] = -1.0;
+        assert_eq!(posture(Some(&f), false, 7), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, -1.0, 1.0]);
+        assert_eq!(posture(Some(&f), true, 7)[9], 0.0);
+        f[3] = 3.0;
+        f[5] = 4.0;
+        f[9] = 1.0;
+        assert_eq!(posture(Some(&f), false, 7), [5.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, -1.0, 0.0]);
+        assert_eq!(posture(None, false, 7)[9], 0.0);
+    }
 }
