@@ -100,6 +100,13 @@ crate::names::names!(Keys {
     max_entities,
     tracks = "_tracks",
     newest = "_newest",
+    enabled,
+    eyes_fn,
+    now = "_now",
+    recording = "_recording",
+    ring,
+    default_fov,
+    history_seconds,
 });
 
 /// Every eye of a tick into its ring's track, in one call: gs-replay's `GSKillViewServer.record`.
@@ -111,12 +118,73 @@ pub struct GSSimKillViewEyes {
 
 #[godot_api]
 impl GSSimKillViewEyes {
+    /// One tick of [param server] (a `GSKillViewServer`): its `eyes_fn` asked for every eye at [param time], each
+    /// recorded into its ring. The number recorded.
+    #[func]
+    fn tick(&self, mut server: Gd<RefCounted>, time: f64) -> i32 {
+        crate::calls::hit("GSSimKillViewEyes.tick");
+        let k = &self.n;
+        let Some(rules) = crate::names::held::<Object>(&server, &k.rules) else {
+            return 0;
+        };
+        if !crate::names::read::<bool>(&rules, &k.enabled) {
+            return 0;
+        }
+        let Ok(eyes_fn) = server.get(&k.eyes_fn).try_to::<Callable>() else {
+            return 0;
+        };
+        if !eyes_fn.is_valid() {
+            return 0;
+        }
+        crate::names::write(&mut server, &k.now, time);
+        crate::names::write(&mut server, &k.recording, true);
+        let eyes = eyes_fn.call(&[]);
+        crate::names::write(&mut server, &k.recording, false);
+        let (Ok(eyes), Some(ring)) = (
+            eyes.try_to::<AnyArray>(),
+            crate::names::held::<RefCounted>(&server, &k.ring),
+        ) else {
+            return 0;
+        };
+        let default_fov: f64 = crate::names::read(&server, &k.default_fov);
+        // No cap: the rules say how long a new track is.
+        self.record(ring, time, eyes, default_fov, 0)
+    }
+
+    /// One sample of one entity into [param ring] (`GSKillViewRing.record`): false when off, too soon after the last
+    /// one, or the entity table is full.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn sample(
+        &self,
+        ring: Gd<RefCounted>,
+        id: Variant,
+        time: f64,
+        xform: Transform3D,
+        fov: f64,
+        cursor: Vector2,
+        aux: PackedFloat32Array,
+    ) -> bool {
+        crate::calls::hit("GSSimKillViewEyes.sample");
+        let Some(mut held) = self.open(ring) else {
+            return false;
+        };
+        if !held.enabled || !held.due(&id, time) {
+            return false;
+        }
+        let cursor = if held.with_cursor {
+            cursor
+        } else {
+            Vector2::ZERO
+        };
+        held.keep(&self.n, &id, time, xform, fov, cursor, aux)
+    }
+
     /// Records each of [param eyes] (`{id, transform, fov?, cursor?, aux?}`) whose turn it is at [param time] into
-    /// [param ring] (a `GSKillViewRing`). An entity's first sample makes its track, [param cap] samples long. The
-    /// number recorded.
+    /// [param ring] (a `GSKillViewRing`). The number recorded.
     #[func]
     fn record(
-        &mut self,
+        &self,
         ring: Gd<RefCounted>,
         time: f64,
         eyes: AnyArray,
@@ -124,23 +192,17 @@ impl GSSimKillViewEyes {
         cap: i32,
     ) -> i32 {
         crate::calls::hit("GSSimKillViewEyes.record");
-        let k = &self.n;
-        let Some(rules) = crate::names::held::<Object>(&ring, &k.rules) else {
+        let Some(mut held) = self.open(ring) else {
             return 0;
         };
-        let hz: f64 = crate::names::read(&rules, &k.record_hz);
-        let with_cursor: bool = crate::names::read(&rules, &k.include_cursor);
-        let most: i64 = crate::names::read(&ring, &k.max_entities);
-        let mut tracks: VarDictionary = crate::names::read(&ring, &k.tracks);
-        let mut newest: VarDictionary = crate::names::read(&ring, &k.newest);
+        held.cap = i64::from(cap);
         let mut taken = 0;
         for e in eyes.iter_shared() {
             let eye = crate::any_dict::element(&e);
             let Some(id) = eye.get("id") else {
                 continue;
             };
-            let last = newest.get(&id).and_then(|v| v.try_to::<f64>().ok());
-            if last.is_some_and(|t| time - t < 1.0 / hz - 0.0001) {
+            if !held.due(&id, time) {
                 continue;
             }
             let Some(xform) = eye
@@ -149,28 +211,13 @@ impl GSSimKillViewEyes {
             else {
                 continue;
             };
-            let held = tracks
-                .get(&id)
-                .and_then(|v| v.try_to::<Gd<GSSimKillViewTrack>>().ok());
-            let mut track = match held {
-                Some(track) => track,
-                None => {
-                    if tracks.len() as i64 >= most {
-                        continue;
-                    }
-                    let mut made = GSSimKillViewTrack::new_gd();
-                    made.bind_mut().setup(cap);
-                    tracks.set(&id, &made.to_variant());
-                    made
-                }
-            };
             // Whole numbers are allowed: a script's `"fov": 75`.
             let fov = eye.get("fov").map_or(default_fov, |v| {
                 v.try_to::<f64>()
                     .or_else(|_| v.try_to::<i64>().map(|n| n as f64))
                     .unwrap_or(default_fov)
             });
-            let cursor = if with_cursor {
+            let cursor = if held.with_cursor {
                 eye.get("cursor")
                     .and_then(|v| v.try_to::<Vector2>().ok())
                     .unwrap_or(Vector2::new(0.5, 0.5))
@@ -181,11 +228,93 @@ impl GSSimKillViewEyes {
                 .get("aux")
                 .and_then(|v| v.try_to::<PackedFloat32Array>().ok())
                 .unwrap_or_default();
-            track.bind_mut().record(time, xform, fov, cursor, aux);
-            newest.set(&id, &time.to_variant());
-            taken += 1;
+            if held.keep(&self.n, &id, time, xform, fov, cursor, aux) {
+                taken += 1;
+            }
         }
         taken
+    }
+}
+
+impl GSSimKillViewEyes {
+    fn open(&self, ring: Gd<RefCounted>) -> Option<Held> {
+        let k = &self.n;
+        let rules = crate::names::held::<Object>(&ring, &k.rules)?;
+        Some(Held {
+            enabled: crate::names::read(&rules, &k.enabled),
+            hz: crate::names::read(&rules, &k.record_hz),
+            with_cursor: crate::names::read(&rules, &k.include_cursor),
+            most: crate::names::read(&ring, &k.max_entities),
+            tracks: crate::names::read(&ring, &k.tracks),
+            newest: crate::names::read(&ring, &k.newest),
+            cap: 0,
+            rules,
+        })
+    }
+}
+
+/// A `GSKillViewRing` opened for one call; its dictionaries are shared with the script.
+struct Held {
+    rules: Gd<Object>,
+    enabled: bool,
+    hz: f64,
+    with_cursor: bool,
+    most: i64,
+    /// A new track's length; 0 asks the rules.
+    cap: i64,
+    tracks: VarDictionary,
+    newest: VarDictionary,
+}
+
+impl Held {
+    fn due(&self, id: &Variant, time: f64) -> bool {
+        let last = self.newest.get(id).and_then(|v| v.try_to::<f64>().ok());
+        !last.is_some_and(|t| time - t < 1.0 / self.hz - 0.0001)
+    }
+
+    /// Stores a sample; an entity's first makes its track, the rules' whole history long.
+    #[allow(clippy::too_many_arguments)]
+    fn keep(
+        &mut self,
+        k: &Keys,
+        id: &Variant,
+        time: f64,
+        xform: Transform3D,
+        fov: f64,
+        cursor: Vector2,
+        aux: PackedFloat32Array,
+    ) -> bool {
+        let held = self
+            .tracks
+            .get(id)
+            .and_then(|v| v.try_to::<Gd<GSSimKillViewTrack>>().ok());
+        let mut track = match held {
+            Some(track) => track,
+            None => {
+                if self.tracks.len() as i64 >= self.most {
+                    return false;
+                }
+                let cap = if self.cap > 0 {
+                    self.cap
+                } else {
+                    // The rules' whole history at their rate.
+                    let seconds: f64 = self
+                        .rules
+                        .call(&k.history_seconds, &[])
+                        .try_to()
+                        .unwrap_or_default();
+                    (seconds * self.hz).ceil() as i64 + 2
+                };
+                let mut made = GSSimKillViewTrack::new_gd();
+                made.bind_mut()
+                    .setup(i32::try_from(cap.max(4)).unwrap_or(i32::MAX));
+                self.tracks.set(id, &made.to_variant());
+                made
+            }
+        };
+        track.bind_mut().record(time, xform, fov, cursor, aux);
+        self.newest.set(id, &time.to_variant());
+        true
     }
 }
 

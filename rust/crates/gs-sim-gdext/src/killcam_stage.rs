@@ -30,6 +30,10 @@ names! {
         player_for_fn, no_id, _nodes, place_body_fn, apply_pose_fn, event_fn, touched, always_posed, poses_culled,
         // GSKillcamFraming.
         probe, aim_distance, back, side, lift, victim_share, min_fov, resolve,
+        // GSKillcamHost's recording.
+        players_fn, rows_fn, rows_for, state_fn, id_of_fn, id_of_default = "_id_of_default", buffer, now_fn, rules,
+        pose_hz, again = "_again", pose_fn, pose_unchanged_fn, poses_fn, poses_for, unchanged_for, poses, poses_kept,
+        poses_read, posed_at = "_posed_at", last_poses = "_last_poses", ring = "_ring", window_seconds, push_frame,
     }
 }
 
@@ -363,6 +367,139 @@ impl GSSimKillcamStage {
 
 #[godot_api]
 impl GSSimKillcamStage {
+    /// One drawn frame of [param host] (a `GSKillcamHost`): every body's row into its `buffer`, and at the pose rate
+    /// every body's pose into its `poses`. The host's hooks are called from here.
+    #[func]
+    fn record_frame(&self, mut host: Gd<Object>) {
+        crate::calls::hit("GSSimKillcamStage.record_frame");
+        let k = &self.k;
+        let callable = |name: &StringName| {
+            host.get(name)
+                .try_to::<Callable>()
+                .unwrap_or_else(|_| Callable::invalid())
+        };
+        let players_fn = callable(&k.players_fn);
+        if !players_fn.is_valid() {
+            return;
+        }
+        let rows_fn = callable(&k.rows_fn);
+        let state_fn = callable(&k.state_fn);
+        let id_of_fn = callable(&k.id_of_fn);
+        let rows_stand_in = rows_fn.is_valid()
+            && state_fn == callable(&k.rows_for)
+            && id_of_fn == callable(&k.id_of_default);
+        let pose_fn = callable(&k.pose_fn);
+        let unchanged_fn = callable(&k.pose_unchanged_fn);
+        let poses_fn = callable(&k.poses_fn);
+        let poses_stand_in = poses_fn.is_valid()
+            && pose_fn == callable(&k.poses_for)
+            && unchanged_fn == callable(&k.unchanged_for);
+        let now: f64 = callable(&k.now_fn).call(&[]).try_to().unwrap_or_default();
+        let shot = VarDictionary::new();
+        let players = players_fn.call(&[]);
+        let Ok(list) = players.try_to::<AnyArray>() else {
+            return;
+        };
+        let count = list.len();
+        let mut ids = VarArray::new();
+        ids.resize(count, Variant::nil());
+        let mut hooks = VarArray::new();
+        hooks.push(&id_of_fn.to_variant());
+        hooks.push(&state_fn.to_variant());
+        let places = if rows_stand_in {
+            rows_fn
+                .call(&[players.clone(), ids.to_variant(), shot.to_variant()])
+                .try_to::<PackedInt32Array>()
+                .unwrap_or_default()
+        } else {
+            PackedInt32Array::new()
+        };
+        if !rows_stand_in || !places.is_empty() {
+            self.record(
+                list,
+                hooks,
+                ids.clone(),
+                shot.clone(),
+                rows_stand_in,
+                places,
+            );
+        }
+        let Some(buffer) = held::<Object>(&host, &k.buffer) else {
+            return;
+        };
+        if let Some(mut ring) = held::<GSSimKillcamRing>(&buffer, &k.ring) {
+            ring.bind_mut().push(now, shot);
+        }
+        let hz: f64 = match held::<Object>(&host, &k.rules) {
+            Some(rules) => read(&rules, &k.pose_hz),
+            None => read(&host, &k.pose_hz),
+        };
+        let again: VarArray = read(&host, &k.again);
+        let posed_at: f64 = read(&host, &k.posed_at);
+        if !again.is_empty()
+            || !pose_fn.is_valid()
+            || hz <= 0.0
+            || now - posed_at < 1.0 / hz - 0.001
+        {
+            return;
+        }
+        let last: VarDictionary = read(&host, &k.last_poses);
+        let held_poses = VarDictionary::new();
+        let mut hooks = VarArray::new();
+        hooks.push(&pose_fn.to_variant());
+        hooks.push(&unchanged_fn.to_variant());
+        let mut maps = VarArray::new();
+        maps.push(&last.to_variant());
+        maps.push(&held_poses.to_variant());
+        let mut kept: i64 = read(&host, &k.poses_kept);
+        let mut fresh: i64 = read(&host, &k.poses_read);
+        let mut some = false;
+        let mut places = PackedInt32Array::new();
+        let mut all_done = false;
+        if poses_stand_in {
+            let left = poses_fn
+                .call(&[
+                    players.clone(),
+                    ids.to_variant(),
+                    last.to_variant(),
+                    held_poses.to_variant(),
+                ])
+                .try_to::<PackedInt32Array>()
+                .unwrap_or_default();
+            if let Some((&stayed, rest)) = left.as_slice().split_first() {
+                kept += i64::from(stayed);
+                fresh += count as i64 - i64::from(stayed) - rest.len() as i64;
+                some = true;
+                places = PackedInt32Array::from(rest);
+                all_done = places.is_empty();
+            }
+        }
+        if !all_done && let Ok(list) = players.try_to::<AnyArray>() {
+            let done = self.record_poses(list, ids, hooks, maps, some, places);
+            kept += i64::from(done.x);
+            fresh += i64::from(done.y);
+        }
+        write(&mut host, &k.poses_kept, kept);
+        write(&mut host, &k.poses_read, fresh);
+        if unchanged_fn.is_valid() {
+            write(&mut host, &k.last_poses, held_poses.clone());
+        }
+        let Some(mut poses) = held::<Object>(&host, &k.poses) else {
+            return;
+        };
+        write(
+            &mut poses,
+            &k.window_seconds,
+            read::<f64>(&buffer, &k.window_seconds),
+        );
+        if poses
+            .call(&k.push_frame, &[now.to_variant(), held_poses.to_variant()])
+            .booleanize()
+        {
+            write(&mut host, &k.posed_at, now);
+        }
+    }
+
     /// Writes the id of every player into [param ids] and his row, if he has one, into [param shot]. With [param some],
     /// only the players at [param places] (a game's own native recorder did the others).
     #[func]

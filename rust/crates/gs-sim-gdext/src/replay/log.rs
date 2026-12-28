@@ -54,7 +54,7 @@ impl GSSimReplayLog {
 
     /// One record of opaque bytes. `limits` is (chunk ticks, chunk bytes, largest record).
     #[func]
-    fn record(
+    pub(super) fn record(
         &mut self,
         tick: i64,
         channel: StringName,
@@ -91,7 +91,7 @@ impl GSSimReplayLog {
 
     /// The whole state at `tick`: seals what is pending and begins the next chunk with it.
     #[func]
-    fn keyframe(
+    pub(super) fn keyframe(
         &mut self,
         tick: i64,
         state: Variant,
@@ -124,7 +124,7 @@ impl GSSimReplayLog {
 
     /// The top of a server tick: seals a chunk that has run `chunk_ticks` long.
     #[func]
-    fn advance(&mut self, tick: i64, chunk_ticks: i64, compression: i64) -> i64 {
+    pub(super) fn advance(&mut self, tick: i64, chunk_ticks: i64, compression: i64) -> i64 {
         crate::calls::hit("GSSimReplayLog.advance");
         if tick < self.last_tick {
             return BACKWARDS;
@@ -142,7 +142,7 @@ impl GSSimReplayLog {
 
     /// Seals the pending records into a chunk; false when there are none.
     #[func]
-    fn seal(&mut self, compression: i64) -> bool {
+    pub(super) fn seal(&mut self, compression: i64) -> bool {
         if self.pending.is_empty() {
             return false;
         }
@@ -155,7 +155,7 @@ impl GSSimReplayLog {
 
     /// The oldest sealed chunk's parts, or an empty array.
     #[func]
-    fn take_chunk(&mut self) -> VarArray {
+    pub(super) fn take_chunk(&mut self) -> VarArray {
         if self.sealed.is_empty() {
             VarArray::new()
         } else {
@@ -169,7 +169,7 @@ impl GSSimReplayLog {
     }
 
     #[func]
-    fn last_tick(&self) -> i64 {
+    pub(super) fn last_tick(&self) -> i64 {
         self.last_tick
     }
 
@@ -197,7 +197,7 @@ impl GSSimReplayLog {
 
     /// Unpacks a chunk: an array of `record_script` objects, or a String saying what is wrong with it.
     #[func]
-    fn decode(
+    pub(super) fn decode(
         stored: PackedByteArray,
         compression: i64,
         raw_size: i64,

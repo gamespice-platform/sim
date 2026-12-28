@@ -16,7 +16,8 @@ names!(Keys {
     max_record_bytes,
     compression,
     taken = "_taken",
-    refused = "_refused",
+    failed = "_failed",
+    error,
     recorded = "_recorded",
     bytes = "_bytes",
     ok,
@@ -48,15 +49,14 @@ impl Keys {
         Some(whole(&ask.call(&[])))
     }
 
-    /// One record of plain data. False when it was refused, which the tap's `_refused(what, result)` has then heard.
+    /// One record of plain data. When it was refused, counts that on the tap and answers why.
     fn record(
         &self,
         tap: &mut Gd<Object>,
         mut to: Gd<Object>,
         tick: i64,
         value: &Variant,
-        what: &Variant,
-    ) -> bool {
+    ) -> Result<(), Option<GString>> {
         let channel: StringName = read(tap, &self.channel);
         let limits = Vector3i::new(
             read::<i64>(&to, &self.chunk_ticks) as i32,
@@ -65,31 +65,42 @@ impl Keys {
         );
         let compression = read(&to, &self.compression);
         let Some(mut log) = held::<GSSimReplayLog>(&to, &self.log) else {
-            return false;
+            return Err(None);
         };
         let status = log
             .bind_mut()
             .put_value(tick, channel.clone(), value, limits, compression);
         if status == 0 {
-            return true;
+            return Ok(());
         }
         let result = to.call(
             &self.taken,
             &[status.to_variant(), tick.to_variant(), channel.to_variant()],
         );
-        if result
-            .try_to::<Gd<Object>>()
-            .is_ok_and(|r| read(&r, &self.ok))
-        {
-            return true;
+        let Ok(result) = result.try_to::<Gd<Object>>() else {
+            return Err(None);
+        };
+        if read::<bool>(&result, &self.ok) {
+            return Ok(());
         }
-        tap.call(&self.refused, &[what.clone(), result]);
-        false
+        self.add(tap, &self.failed, 1);
+        Err(Some(GString::from(&result.get(&self.error).stringify())))
     }
 
     fn add(&self, tap: &mut Gd<Object>, name: &StringName, more: i64) {
         let now = read::<i64>(tap, name);
         write(tap, name, now + more);
+    }
+}
+
+/// `GSLog.debug`, about a record the recorder turned down.
+fn tell(log: &Option<Callable>, message: &str, fields: &VarDictionary) {
+    if let Some(log) = log {
+        log.call(&[
+            StringName::from("replay").to_variant(),
+            message.to_variant(),
+            fields.to_variant(),
+        ]);
     }
 }
 
@@ -157,6 +168,7 @@ fn plain(k: &Keys, value: &Variant, depth: u32) -> Variant {
 pub struct GSSimReplayEventTap {
     k: Keys,
     tap: i64,
+    log: Option<Callable>,
 }
 
 #[godot_api]
@@ -165,6 +177,12 @@ impl GSSimReplayEventTap {
     #[func]
     fn serve(&mut self, tap: Gd<Object>) {
         self.tap = tap.instance_id().to_i64();
+    }
+
+    /// Where a record the recorder turned down is told: `GSLog.debug`.
+    #[func]
+    fn tell_through(&mut self, log: Callable) {
+        self.log = Some(log);
     }
 
     /// The bus's `event_fired`. Nothing is borrowed for writing: a `describe` or a sealed chunk may fire another.
@@ -194,14 +212,14 @@ impl GSSimReplayEventTap {
             entry.set("cancel_reason", &event.get(&k.cancel_reason).stringify());
         }
         let tick = k.asked_tick(&tap).unwrap_or_default();
-        if k.record(
-            &mut tap,
-            recorder,
-            tick,
-            &entry.to_variant(),
-            &name.to_variant(),
-        ) {
-            k.add(&mut tap, &k.recorded, 1);
+        match k.record(&mut tap, recorder, tick, &entry.to_variant()) {
+            Ok(()) => k.add(&mut tap, &k.recorded, 1),
+            Err(Some(why)) => tell(
+                &me.log,
+                "event not recorded",
+                &vdict! { "event" => &name, "why" => &why },
+            ),
+            Err(None) => {}
         }
     }
 }
@@ -212,6 +230,7 @@ impl GSSimReplayEventTap {
 pub struct GSSimReplayNetTap {
     k: Keys,
     tap: i64,
+    log: Option<Callable>,
 }
 
 #[godot_api]
@@ -220,6 +239,12 @@ impl GSSimReplayNetTap {
     #[func]
     fn serve(&mut self, tap: Gd<Object>) {
         self.tap = tap.instance_id().to_i64();
+    }
+
+    /// Where a record the recorder turned down is told: `GSLog.debug`.
+    #[func]
+    fn tell_through(&mut self, log: Callable) {
+        self.log = Some(log);
     }
 
     /// The manager's `send_fn`: sends as before, then records what the tap's peer gets (0 reaches every peer).
@@ -252,15 +277,17 @@ impl GSSimReplayNetTap {
         });
         let size = payload.len() as i64;
         let entry = vdict! { "peer" => to_peer, "delivery" => delivery, "payload" => &payload };
-        if k.record(
-            &mut tap,
-            recorder,
-            tick,
-            &entry.to_variant(),
-            &to_peer.to_variant(),
-        ) {
-            k.add(&mut tap, &k.recorded, 1);
-            k.add(&mut tap, &k.bytes, size);
+        match k.record(&mut tap, recorder, tick, &entry.to_variant()) {
+            Ok(()) => {
+                k.add(&mut tap, &k.recorded, 1);
+                k.add(&mut tap, &k.bytes, size);
+            }
+            Err(Some(why)) => tell(
+                &me.log,
+                "net payload not recorded",
+                &vdict! { "why" => &why },
+            ),
+            Err(None) => {}
         }
     }
 }
