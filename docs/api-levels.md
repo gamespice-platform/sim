@@ -32,7 +32,7 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 26 | GSSimWorld.set_guest, remove_guest, pose_guests and stale_targets. |
 | 27 | GSSimSpawnSight; GSSimRosterReads.living. |
 | 28 | GSSimRosterReads.bodies. |
-| 29 | GSSimKillViewBatch.watch, settle, take and took. |
+| 29 | GSSimKillViewBatch.watch, take and took (settle, write, record, record_told and due went with 225: take writes the rows itself). |
 | 30 | GSSimFigureSteps.bind_mind and minds. |
 | 31 | GSSimCourseDeck.drive and pose. |
 | 32 | GSSimHazards.hop and wait. |
@@ -227,3 +227,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 222 | `GSSimRosterBots`: `push` returns nothing and leaves no row to script: `set_surf` takes `own`, and `set_shares`, `gun_for`, `recoil` are new. `push`'s arguments changed, so a caller of the older form needs the older level. |
 | 223 | `GSSimRosterBots`: `thinkers` and `thought`, the loops either side of GameSpice Bot's `GSBotThinkAll.run_rows` (`fc_bot_think_all.gd`). |
 | 224 | `GSSimInputBatch.push_own`, `encode_own` and `GSSimFcNetInput.sanitise`: Fatal Contact's command object read, packed and bounded without a script call; `GSSimInputWire` and gs-net's server tick use the same readers. |
+| 225 | `GSSimKillViewBatch.take` writes the rows it records from; `settle`, `write`, `record`, `record_told` and `due` are gone. |

@@ -275,7 +275,7 @@ impl GSSimKillcamRows {
         let velocity = vec3(cols, VELOCITY);
         aux[11] = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
         if !held.is_empty() {
-            aux[0] = *self.hashes.entry(held).or_insert_with_key(weapon_hash);
+            aux[0] = *self.hashes.entry(held).or_insert_with_key(crate::killview_roster::weapon_hash);
         }
         Some(aux)
     }
@@ -353,10 +353,4 @@ fn drawn_at(alpha: f64, two_back: Vector3, before: Vector3, now: Vector3) -> Vec
 /// `Vector3.lerp`, in the engine's order.
 pub(crate) fn lerp(a: Vector3, b: Vector3, weight: f64) -> Vector3 {
     a + (b - a) * weight as f32
-}
-
-/// `float(String(id).hash() & 0xFFFFFF)`, the engine's own hash.
-fn weapon_hash(id: &StringName) -> f32 {
-    let hash = id.to_string().to_variant().call("hash", &[]);
-    (hash.try_to::<i64>().unwrap_or(0) & 0xFF_FFFF) as f32
 }
