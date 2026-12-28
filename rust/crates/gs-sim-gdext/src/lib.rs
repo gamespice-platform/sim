@@ -575,6 +575,8 @@ mod weather_live;
 mod weather_roof;
 #[cfg(feature = "present")]
 mod fatal_contact;
+#[cfg(feature = "motor")]
+mod fc_server;
 #[cfg(any(
     feature = "net_bits",
     feature = "interp",
