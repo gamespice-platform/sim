@@ -78,6 +78,14 @@ impl GSSimCarryState {
         };
     }
 
+    /// How much of the aim stance a shot not down the sights brings: 1 all of it (as made), 0 stays at the ready. Told when
+    /// the style changes.
+    #[func]
+    fn set_shot_raise(&mut self, raise: f64) {
+        crate::calls::hit("GSSimCarryState.set_shot_raise");
+        self.state.shot_low = 1.0 - raise.clamp(0.0, 1.0);
+    }
+
     /// Drawn again after a gap. Leaves the finger ease to the script.
     #[func]
     fn resume(&mut self) {

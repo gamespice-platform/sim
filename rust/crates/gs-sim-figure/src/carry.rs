@@ -69,6 +69,9 @@ pub struct CarryStyle {
     /// Degrees up the grip follows the look about the shoulder; the gun's own turn follows all of it
     /// (0 = no cap: grip and turn alike).
     pub grip_pitch_up: f64,
+    /// How much of the aim stance a look away from level brings, 0 to 1: a gun held low cannot point
+    /// where the player looks (0 = the ready stance at every pitch).
+    pub look_raise: f64,
     pub bolt: f64,
     pub bolt_back: f64,
     pub bolt_roll: f64,
@@ -109,6 +112,11 @@ pub struct CarryFrame {
 const WALL_DRAW: f64 = 0.15;
 const WALL_TILT_PER_M: f64 = 150.0;
 const WALL_TILT_MAX: f64 = 60.0;
+
+/// Radians off level at which [`CarryStyle::look_raise`] is all there.
+const LOOK_RAISED: f64 = 35.0 * PI / 180.0;
+/// The same looking down, where a low ready already points: any sooner the muzzle came up as the look went down.
+const LOOK_LOWERED: f64 = 60.0 * PI / 180.0;
 
 impl CarryFrame {
     /// Number of floats in [`CarryFrame::from_slice`]'s layout.
@@ -186,6 +194,10 @@ pub fn carry<P: Pose>(
     to_figure: &Xform,
     f: &CarryFrame,
 ) -> Option<Vec3> {
+    let f = &CarryFrame {
+        aim: f.raised(s),
+        ..*f
+    };
     let w = f.w;
     let size = f.size;
     // The stance, blended: sprint over ready, the aim over both, reload and swap over all.
@@ -338,6 +350,17 @@ pub fn carry<P: Pose>(
 pub type ChestKick = Option<(i32, Quat, Quat)>;
 
 impl CarryFrame {
+    /// The aim with the style's [`CarryStyle::look_raise`]; a sprint keeps the gun down.
+    fn raised(&self, s: &CarryStyle) -> f64 {
+        let full = if self.pitch < 0.0 {
+            LOOK_LOWERED
+        } else {
+            LOOK_RAISED
+        };
+        let look = smoothstep(0.0, full, self.pitch.abs());
+        self.aim.max(s.look_raise * look * (1.0 - self.sprint))
+    }
+
     /// The degrees [`body_kick`] rocks the chest this frame: the shot's kick back, a bash's lean in.
     pub fn chest_degrees(&self, s: &CarryStyle) -> f64 {
         s.body_kick * self.kick - crate::strike::bash_lean(self.bash)
@@ -574,6 +597,40 @@ mod tests {
         assert!((fore - hand.xform(s.support)).length() < 1e-6);
         // The unkeyed finger root follows the hand from its rest.
         assert_eq!(p.rot[6], quat_normalized(p.rot[5]));
+    }
+
+    #[test]
+    fn a_look_off_level_brings_the_gun_up_to_point_there() {
+        let muzzle = |look_raise: f64, look: f64, sprint: f64| {
+            let mut s = style();
+            s.turns[0] = quat_axis_angle(RIGHT, -0.4);
+            s.look_raise = look_raise;
+            let mut p = arm();
+            let b = body(&p);
+            let f = CarryFrame {
+                w: 1.0,
+                size: 1.0,
+                phase: -1.0,
+                pitch: look.to_radians(),
+                sprint,
+                ..Default::default()
+            };
+            carry(&mut p, &b, &s, [3, 4, 5], &[0], &Xform::IDENTITY, &f);
+            let ahead = global_pose(&p, 5).basis_xform(Vec3::new(0.0, 0.0, -1.0));
+            (ahead.y as f64).clamp(-1.0, 1.0).asin().to_degrees()
+        };
+        assert!((muzzle(1.0, 0.0, 0.0) - muzzle(0.0, 0.0, 0.0)).abs() < 1e-3);
+        assert!(muzzle(0.0, 69.0, 0.0) < 25.0);
+        assert!(muzzle(1.0, 69.0, 0.0) > 55.0);
+        assert!(muzzle(1.0, -69.0, 0.0) < -55.0);
+        assert!((muzzle(1.0, 69.0, 1.0) - muzzle(0.0, 69.0, 1.0)).abs() < 1e-3);
+        // Never back down on the way up.
+        let mut last = muzzle(1.0, -69.0, 0.0);
+        for look in -68..=69 {
+            let now = muzzle(1.0, f64::from(look), 0.0);
+            assert!(now > last - 1e-3, "{look}: {now} after {last}");
+            last = now;
+        }
     }
 
     #[test]

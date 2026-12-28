@@ -122,6 +122,8 @@ pub struct CarryState {
     /// Metres a wall ahead takes from the gun's reach.
     pub wall: f64,
     pub kick_of: CarryKick,
+    /// The share of the aim stance a shot not down the sights leaves out (0 = none, 1 = it stays at the ready).
+    pub shot_low: f64,
     fire_hold: f64,
     was_raised: bool,
     stepped: bool,
@@ -159,7 +161,12 @@ impl CarryState {
         self.was_raised = self.flags.raised;
         self.fire_hold = (self.fire_hold - delta).max(0.0);
         let up = self.flags.raised || self.fire_hold > 0.0;
-        e.aim = move_toward(e.aim, on(up), delta / if up { AIM_IN } else { AIM_OUT });
+        let to = if self.flags.raised {
+            1.0
+        } else {
+            on(up) * (1.0 - self.shot_low)
+        };
+        e.aim = move_toward(e.aim, to, delta / if up { AIM_IN } else { AIM_OUT });
         e.reload = move_toward(e.reload, on(self.flags.reloading), delta / STANCE_EASE);
         // Down inside a holster (13 ticks at 66), so the gun in hand is changed at the bottom of the swap;
         // half way down, the new one popped into the raised hands.
@@ -298,6 +305,18 @@ mod tests {
         s.flags.raised = false;
         s.step(AIM_OUT, true);
         assert_eq!(s.eases.aim, 0.0, "letting go ends the hold");
+    }
+
+    #[test]
+    fn a_shot_from_the_hip_stops_short_of_the_aim_and_the_sights_do_not() {
+        let mut s = styled(0);
+        s.shot_low = 0.25;
+        s.fired(0.0);
+        s.step(AIM_IN, true);
+        assert_eq!(s.eases.aim, 0.75);
+        s.flags.raised = true;
+        s.step(AIM_IN, true);
+        assert_eq!(s.eases.aim, 1.0);
     }
 
     #[test]

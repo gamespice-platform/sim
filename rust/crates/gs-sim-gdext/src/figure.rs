@@ -1311,8 +1311,16 @@ impl GSSimFigurePose {
         true
     }
 
+    /// Whether [`GSSimFigurePose::carry_style`] reads a ninth value, how far a look off level raises the gun.
+    #[func]
+    fn carry_raises_look(&self) -> bool {
+        crate::calls::hit("GSSimFigurePose.carry_raises_look");
+        true
+    }
+
     /// A `GSHumanoidCarry` as the carry reads it: the five grips and baked turns (ready, sprint,
-    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll[, body_kick[, grip_pitch_up]].
+    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll[, body_kick
+    /// [, grip_pitch_up[, look_raise]]].
     #[func]
     fn carry_style(
         &mut self,
@@ -1356,6 +1364,7 @@ impl GSSimFigurePose {
             kick_climb,
             body_kick: more.first().copied().unwrap_or(0.0),
             grip_pitch_up: more.get(1).copied().unwrap_or(0.0),
+            look_raise: more.get(2).copied().unwrap_or(0.0),
             bolt,
             bolt_back,
             bolt_roll,
