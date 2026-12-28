@@ -213,9 +213,11 @@ impl Arsenal {
                         self.charge_announced = true;
                         out.events.push(Event::ChargeFull(self.current));
                     }
-                    return;
-                }
-                if !was_down || self.charge_started < 0 {
+                    let limit = def.max_hold(rate);
+                    if limit <= 0 || self.charge_started < 0 || tick - self.charge_started < limit {
+                        return;
+                    }
+                } else if !was_down || self.charge_started < 0 {
                     return;
                 }
                 let charge = def.charge_at(tick - self.charge_started, rate);

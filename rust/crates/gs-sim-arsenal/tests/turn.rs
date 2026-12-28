@@ -30,6 +30,7 @@ fn rifle(id: i32, slot: i64) -> Def {
         charge_ticks: 0,
         min_charge: 0.0,
         charge_requires_min: false,
+        charge_hold_seconds: 0.0,
         reload_ticks: 8,
         reload_start_ticks: 0,
         deploy_ticks: 2,
@@ -185,4 +186,20 @@ fn a_dropped_weapon_brings_its_rounds_back() {
     b.arsenal.apply_dropped(&b.defs, &out, &mut events);
     assert_eq!(b.arsenal.slot(1).unwrap().magazine, 4);
     assert_eq!(b.arsenal.pools.count(0), 10);
+}
+
+#[test]
+fn a_held_charge_lets_itself_go_once() {
+    let mut bow = rifle(0, 1);
+    bow.modes = vec![Mode::Charge];
+    bow.mode = Mode::Charge;
+    bow.charge_ticks = 8;
+    bow.charge_hold_seconds = 0.25;
+    assert_eq!(bow.max_hold(RATE), 16);
+    let mut b = Bench::new(vec![bow]);
+    let mut shots = 0;
+    for _ in 0..60 {
+        shots += i64::from(b.step(button::ATTACK));
+    }
+    assert_eq!(shots, 1);
 }

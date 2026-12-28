@@ -36,7 +36,6 @@ names!(Keys {
     holstering = "_holstering",
     idle_recall,
     lent = "_lent",
-    max_hold_ticks,
     max_slots,
     next_use_tick = "_next_use_tick",
     pools_of = "_pools",
@@ -75,6 +74,25 @@ names!(Keys {
     pools,
     row_of,
     types,
+    // What spreads the shots and what may be carried.
+    slot_capacity,
+    enabled,
+    scale,
+    mult_hip,
+    mult_aim,
+    mult_stand,
+    mult_walk,
+    mult_run,
+    mult_air,
+    mult_sprint,
+    mult_slide,
+    mult_crouch,
+    walk_speed,
+    run_speed,
+    recovery,
+    max_spread,
+    tuning,
+    muzzle_velocity,
     // A shot.
     damage,
     damage_type,
@@ -129,6 +147,11 @@ static ARSENAL: Stock = Stock::new(
         "_can_pay",
         "_spend",
     ],
+);
+
+static SPREAD: Stock = Stock::new(
+    "gs_weapon_spread_rules.gd",
+    &["target_factor", "recovery_per_tick", "apply"],
 );
 
 /// The weapon definitions met so far, by the number gs-weapon's own table gave them.
@@ -197,7 +220,7 @@ impl Turns {
             world_back::raise(arsenal, &events, &done.pools);
             let used = done.turn.used.filter(|u| u.kind != Kind::None);
             Some(used.map(|u| Fired {
-                shot: self.shot(k, &u, entity, &done),
+                shot: self.shot(k, arsenal, &u, entity, &done),
             }))
         })
     }
@@ -213,10 +236,10 @@ impl Turns {
         let mut native = Arsenal::new(Rules {
             rate,
             max_slots: read(arsenal, &k.max_slots),
-            // `slot_capacity()` with no carry rules.
-            slot_capacity: 1,
+            slot_capacity: held::<Object>(arsenal, &k.carry).map_or(1, |c| read(&c, &k.slot_capacity)),
             fire_buffer_seconds: read(arsenal, &k.fire_buffer_seconds),
             auto_switch_on_empty: read(arsenal, &k.auto_switch_on_empty),
+            // What a carrier may lift is asked when a weapon is given, never in a turn.
             carry: None,
         });
         native.disabled = read(arsenal, &k.disabled);
@@ -230,7 +253,7 @@ impl Turns {
             return None;
         }
         let frame = Frame {
-            rules: None,
+            rules: held::<Object>(arsenal, &k.spread_rules).and_then(|r| spread(k, &r, rate)),
             cone: read(arsenal, &k.crosshair_cone),
             rate,
         };
@@ -248,7 +271,7 @@ impl Turns {
     }
 
     /// The `GSShot` of a use; `None` for a use that fires none.
-    fn shot(&self, k: &Keys, u: &Use, entity: i64, done: &Done) -> Option<Obj> {
+    fn shot(&self, k: &Keys, arsenal: &Obj, u: &Use, entity: i64, done: &Done) -> Option<Obj> {
         if !matches!(u.kind, Kind::Shot | Kind::Swing | Kind::Beam) {
             return None;
         }
@@ -293,6 +316,15 @@ impl Turns {
         write(&mut shot, &k.pellet_count, pellets.len() as i64);
         write(&mut shot, &k.pellets, pellets);
         write(&mut shot, &k.fixed_pattern, u.kind == Kind::Swing || fixed);
+        // Only `GSWeaponBallistics` has a muzzle velocity; another tuning takes no round.
+        if u.kind == Kind::Shot
+            && (held::<Object>(arsenal, &k.ammo_types).is_some()
+                || held::<Object>(arsenal, &k.ballistics_rules).is_some())
+            && let Some(tuning) = held::<Object>(&def, &k.tuning)
+            && !tuning.get(&k.muzzle_velocity).is_nil()
+        {
+            crate::gs_weapon::load_round(&mut shot, arsenal, &read(&def, &k.id), &tuning);
+        }
         Some(shot)
     }
 }
@@ -317,9 +349,7 @@ impl Table {
         let row = self.script.call(&k.row_of, &args).try_to::<VarDictionary>().ok()?;
         let at = usize::try_from(number).ok()?;
         let parsed = world_read::weapon(&row, at).map(|(_, def, _)| def);
-        // A charge that is let go by itself after a while is the script's.
-        let holds = arsenal.clone().call(&k.max_hold_ticks, &[def.to_variant()]);
-        let native = parsed.is_some() && holds.try_to::<i64>().unwrap_or(1) == 0;
+        let native = parsed.is_some();
         if let Some(parsed) = parsed {
             // A number whose definition did not parse is never asked for, but has to keep its place.
             self.defs.resize(at, parsed.clone());
@@ -387,16 +417,36 @@ impl Table {
 
 /// Whether the kernel has every rule this arsenal plays by.
 fn eligible(k: &Keys, arsenal: &Obj) -> bool {
-    let has = |name: &StringName| held::<Object>(arsenal, name).is_some();
     ARSENAL.own(arsenal) == 0
         && read(arsenal, &k.ready_for_use)
         && !read::<bool>(arsenal, &k.replaying)
-        && !has(&k.carry)
-        && !has(&k.spread_rules)
-        && !has(&k.ballistics_rules)
-        && !has(&k.ammo_types)
+        && held::<Object>(arsenal, &k.spread_rules).is_none_or(|r| SPREAD.own(&r) == 0)
         // `used` carries the script's outcome object.
         && arsenal.get_signal_connection_list(&k.used).is_empty()
+}
+
+/// `GSWeaponSpreadRules` as the kernel takes it.
+fn spread(k: &Keys, rules: &Obj, rate: i64) -> Option<gs_sim_weapon::Rules> {
+    let num = |name: &StringName| read::<f64>(rules, name);
+    let recovery = num(&k.recovery);
+    let settle = if recovery > 0.0 { recovery / rate.max(1) as f64 } else { 1000.0 };
+    gs_sim_weapon::Rules::from_row(&[
+        f64::from(u8::from(read::<bool>(rules, &k.enabled))),
+        num(&k.scale),
+        num(&k.mult_hip),
+        num(&k.mult_aim),
+        num(&k.mult_stand),
+        num(&k.mult_walk),
+        num(&k.mult_run),
+        num(&k.mult_air),
+        num(&k.mult_sprint),
+        num(&k.mult_slide),
+        num(&k.mult_crouch),
+        num(&k.walk_speed),
+        num(&k.run_speed),
+        settle,
+        num(&k.max_spread),
+    ])
 }
 
 fn counts(k: &Keys, arsenal: &Obj, pools: &AnyArray) -> Option<Vec<(i64, i64)>> {

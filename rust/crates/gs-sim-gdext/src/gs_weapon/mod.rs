@@ -2,5 +2,6 @@
 
 mod arsenal;
 mod fired;
+pub(crate) use fired::load_round;
 mod outcome;
 mod turn;

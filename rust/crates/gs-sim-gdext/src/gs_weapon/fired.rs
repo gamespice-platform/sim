@@ -101,6 +101,11 @@ fn round_for(arsenal: &Gd<Object>, weapon: &StringName, loaded: &StringName, k: 
     object(&types.call(&k.type_for_weapon, &[weapon.to_variant()]))
 }
 
+/// [`stamp`] for a shot built elsewhere.
+pub(crate) fn load_round(shot: &mut Gd<Object>, arsenal: &Gd<Object>, weapon: &StringName, tuning: &Gd<Object>) {
+    KEYS.with(|k| stamp(shot, arsenal, weapon, tuning, k));
+}
+
 /// The loaded round on a shot: a simulated bullet flies it, or it says what the ray goes through.
 fn stamp(shot: &mut Gd<Object>, arsenal: &Gd<Object>, weapon: &StringName, tuning: &Gd<Object>, k: &Keys) {
     let loaded = entry(arsenal, &k.loaded_ammo, weapon)
