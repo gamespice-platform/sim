@@ -130,7 +130,7 @@ impl GSSimFcWorldBits {
             return Variant::nil();
         };
         let key = def.to_variant();
-        let shoots = match known.get(key.clone()) {
+        let shoots = match known.get(&key) {
             Some(v) => v.booleanize(),
             None => {
                 let path = def.get("behaviour_path").stringify().to_string();
@@ -195,7 +195,7 @@ impl GSSimFcWorldBits {
 
 /// Whether `of`'s script is `class` or extends it.
 fn is_script(of: &Gd<Object>, class: &str) -> bool {
-    let mut at = of.get_script().and_then(|s| s.try_to::<Gd<Script>>().ok());
+    let mut at = of.get_script();
     while let Some(script) = at {
         if script.get_global_name() == class {
             return true;

@@ -75,7 +75,7 @@ impl GSSimFcLate {
         {
             if row
                 .get("class")
-                .is_some_and(|c| c.stringify() == class_name.into())
+                .is_some_and(|c| c.stringify() == GString::from(class_name))
             {
                 let file = row.get("path")?.stringify();
                 let loaded = ResourceLoader::singleton().load(&file)?.upcast::<Object>();
@@ -434,7 +434,7 @@ impl GSSimFcLate {
         let art = call_static(&table, "table", &[])
             .try_to::<AnyDictionary>()
             .ok()
-            .and_then(|table| table.get(id))
+            .and_then(|table| table.get(&id))
             .unwrap_or_default();
         body.set("_held_fitted", &(-1i64).to_variant());
         let visual = self.class(&on, "AwWeaponVisual");
@@ -475,7 +475,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn held_code(&mut self, body: Gd<Object>) -> i64 {
+    fn held_code(&mut self, mut body: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimFcLate.held_code");
         let on = script_of(&body);
         let attach = self.class(&on, "FcAttach");

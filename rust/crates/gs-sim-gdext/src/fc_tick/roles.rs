@@ -82,7 +82,7 @@ impl GSSimFcRoles {
         }
         let mut places = VarDictionary::new();
         for (at, id) in ids.iter_shared().enumerate() {
-            places.set(id, at as i64);
+            places.set(&id, at as i64);
         }
         self.ids = ids;
         self.places = places;
@@ -92,7 +92,7 @@ impl GSSimFcRoles {
 
 fn replaced(hidden: &VarDictionary, id: StringName) -> StringName {
     hidden
-        .get(id.clone())
+        .get(&id)
         .and_then(|v| v.try_to::<StringName>().ok())
         .unwrap_or(id)
 }

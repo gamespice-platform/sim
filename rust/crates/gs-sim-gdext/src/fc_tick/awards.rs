@@ -61,7 +61,7 @@ impl GSSimFcMedals {
         let mut chain = VarArray::new();
         chain.push(&count.to_variant());
         chain.push(&tick.to_variant());
-        chains.set(killer, chain);
+        chains.set(killer, &chain);
         match count {
             2 => out.push(DOUBLE_KILL),
             3 => out.push(TRIPLE_KILL),
@@ -99,10 +99,10 @@ impl GSSimFcMedals {
             }
         }
         let mut runs = dict("runs");
-        runs.remove(GString::from(&format!("{victim}:{killer}")));
+        runs.remove(&GString::from(&format!("{victim}:{killer}")));
         let key = GString::from(&format!("{killer}:{victim}"));
-        let run = runs.get(key.clone()).map_or(0, |v| int(&v)) + 1;
-        runs.set(key, run);
+        let run = runs.get(&key).map_or(0, |v| int(&v)) + 1;
+        runs.set(&key, run);
         if run == int(&book.get("nemesis_at")) {
             out.push(NEMESIS);
         }

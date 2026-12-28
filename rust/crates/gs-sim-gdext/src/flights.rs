@@ -856,7 +856,7 @@ impl GSSimFlights {
                 mask = trace.get("collision_mask").try_to().unwrap_or(0);
                 for rid in trace
                     .get("exclude_rids")
-                    .try_to::<VariantArray>()
+                    .try_to::<VarArray>()
                     .unwrap_or_default()
                     .iter_shared()
                 {
