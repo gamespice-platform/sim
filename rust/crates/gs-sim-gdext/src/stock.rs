@@ -27,6 +27,11 @@ impl Stock {
         }
     }
 
+    /// The stock script's file name.
+    pub(crate) const fn file(&self) -> &'static str {
+        self.file
+    }
+
     /// Bit `i` for the `i`th hook when `of`'s class overrides it. A class that does not extend the stock script has a bit
     /// for every hook it declares.
     pub(crate) fn own(&self, of: &Gd<impl Inherits<Object>>) -> u32 {

@@ -2,6 +2,8 @@
 //! runs touches, objectives and captures, and writes back what changed. The script only repeats what was said as
 //! signals, and is called for nothing but the game's own callables and overrides, with nothing of this class bound.
 
+mod own;
+
 use crate::objective::{GSSimObjectives, place};
 use godot::prelude::*;
 use gs_sim_objective::{Kind, People, TeamGate};
@@ -277,6 +279,7 @@ impl GSSimObjectives {
             let mut me = this.bind_mut();
             me.events.clear();
             me.live.touching = first < n;
+            own::complain_rules(&rules);
             if !me.set_rules(rules) {
                 return FAILED;
             }

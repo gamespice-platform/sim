@@ -207,7 +207,7 @@ impl GSSimObjectives {
     /// The set's `GSObjectiveDef`s in order, already validated by the script. Everything starts over. False (and an
     /// empty set) when one could not be read.
     #[func]
-    fn set_defs(&mut self, defs: AnyArray) -> bool {
+    pub(crate) fn set_defs(&mut self, defs: AnyArray) -> bool {
         crate::calls::hit("GSSimObjectives.set_defs");
         let objects: Vec<Option<Gd<Object>>> = defs
             .iter_shared()
@@ -332,7 +332,7 @@ impl GSSimObjectives {
     /// What has been said since the last call, in the order the script's signals fire: `objective` (place), `what`,
     /// `reason`, `team`, `by` (key), `value`, `at`, `follower` (id).
     #[func]
-    fn take_events(&mut self) -> VarArray {
+    pub(crate) fn take_events(&mut self) -> VarArray {
         crate::calls::hit("GSSimObjectives.take_events");
         let mut out = VarArray::new();
         for e in std::mem::take(&mut self.events) {
