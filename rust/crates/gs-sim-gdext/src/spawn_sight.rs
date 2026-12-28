@@ -173,6 +173,51 @@ impl GSSimSpawnSight {
 
     /// The rays asked since the last call or [method begin], three vectors each: origin, direction, and (length, 0, 0) up to
     /// what it met. For the trace's `ray_observer`.
+    /// Tells `observer` the rays kept since [method begin] or the last call. When it is the dropped weapons' own
+    /// (`ours`), their rays are asked here and only a hit reaches `drops`; a game's own observer gets every ray.
+    #[func]
+    fn tell_sight_rays(&mut self, observer: Callable, ours: Callable, drops: Option<Gd<Object>>) {
+        crate::calls::hit("GSSimSpawnSight.tell_sight_rays");
+        let rays = std::mem::take(&mut self.rays);
+        let rays = rays.as_slice();
+        let drops = drops.filter(|d| d.is_instance_valid() && observer == ours);
+        let Some(mut drops) = drops else {
+            for r in rays.chunks_exact(3) {
+                observer.call(&[r[0].to_variant(), r[1].to_variant(), r[2].x.to_variant()]);
+            }
+            return;
+        };
+        let native = drops.get("_rays").try_to::<Gd<Object>>();
+        if rays.is_empty() || drops.call("count", &[]).to::<i64>() == 0 {
+            return;
+        }
+        let Ok(mut native) = native else { return };
+        for r in rays.chunks_exact(3) {
+            let (from, dir, far) = (r[0], r[1], r[2].x);
+            let seg = dir * far;
+            let length = seg.length();
+            if length < 0.0001 {
+                continue;
+            }
+            let row = native
+                .call("raycast", &[from.to_variant(), (from + seg).to_variant()])
+                .try_to::<PackedFloat64Array>()
+                .unwrap_or_default();
+            if let [id, along, ..] = *row.as_slice() {
+                let point = from + seg / length * along as real;
+                drops.call(
+                    "hit",
+                    &[
+                        (id as i64).to_variant(),
+                        point.to_variant(),
+                        dir.to_variant(),
+                        3.0f64.to_variant(),
+                    ],
+                );
+            }
+        }
+    }
+
     #[func]
     fn take_rays(&mut self) -> PackedVector3Array {
         crate::calls::hit("GSSimSpawnSight.take_rays");

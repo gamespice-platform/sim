@@ -74,6 +74,41 @@ impl GSSimFcOfflineBots {
         });
     }
 
+    /// [method gather], a bot without a mind given one of `mind_script` seeded with its id.
+    #[func]
+    fn gather_new(
+        &self,
+        bots: AnyDictionary,
+        known: AnyDictionary,
+        mut mind_script: Gd<Object>,
+        driven: AnyArray,
+        minds: AnyArray,
+    ) {
+        crate::calls::hit("GSSimFcOfflineBots.gather_new");
+        KEYS.with(|k| {
+            let (driven, minds, known) =
+                (driven.to_variant(), minds.to_variant(), known.to_variant());
+            for (id, bot) in bots.iter_shared() {
+                let Ok(body) = bot.try_to::<Obj>() else {
+                    continue;
+                };
+                if body.has_meta(&k.bot_scripted) && body.get_meta(&k.bot_scripted).booleanize() {
+                    continue;
+                }
+                let mut mind = known.call(&k.get, std::slice::from_ref(&id));
+                if mind.is_nil() {
+                    mind = mind_script.call("new", &[]);
+                    if let Ok(mut made) = mind.try_to::<Obj>() {
+                        made.set("seed", &id);
+                    }
+                    known.call(&k.set, &[id, mind.clone()]);
+                }
+                driven.call(&k.append, &[bot]);
+                minds.call(&k.append, &[mind]);
+            }
+        });
+    }
+
     /// Hands each of `driven` its `[move, fire]` of `made`, and appends the movement commands to `moves`.
     #[func]
     fn place(&self, driven: AnyArray, made: AnyArray, moves: AnyArray) {

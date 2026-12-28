@@ -66,6 +66,34 @@ impl GSSimDeathEyes {
         });
     }
 
+    /// [method eye] for `view` (fc_death_eyes.gd), a ragdoll's last two physics steps kept in it.
+    #[func]
+    fn pose(&self, mut view: Gd<Object>, mask: i64) -> Transform3D {
+        crate::calls::hit("GSSimDeathEyes.pose");
+        let get = |view: &Gd<Object>, name: &str| view.get(name);
+        let mut query = get(&view, "_query").to::<Gd<PhysicsRayQueryParameters3D>>();
+        query.set_collision_mask(mask as u32);
+        let space = get(&view, "_space").to::<Gd<PhysicsDirectSpaceState3D>>();
+        let anchor = get(&view, "_anchor").to::<Gd<Node3D>>();
+        let bone: i64 = get(&view, "_bone").to();
+        let mut fraction = 0.0;
+        if bone < 0 {
+            let engine = godot::classes::Engine::singleton();
+            let step = engine.get_physics_frames() as i64;
+            if step != get(&view, "_step").to::<i64>() {
+                view.set("_step", &step.to_variant());
+                let last = get(&view, "_last");
+                view.set("_before", &last);
+                view.set("_last", &anchor.get_global_transform().to_variant());
+            }
+            fraction = engine.get_physics_interpolation_fraction();
+        }
+        let offset = get(&view, "_offset").to();
+        let before = get(&view, "_before").to();
+        let last = get(&view, "_last").to();
+        self.eye(anchor, bone, offset, before, last, fraction, space, query)
+    }
+
     /// The eye: [param offset] from [param anchor]'s [param bone], or with [param bone] below 0 from
     /// [param fraction] of the way from [param before] to [param last] (a body's last two physics
     /// steps). Kept out of whatever [param query]'s ray finds between the head and the eye, off the

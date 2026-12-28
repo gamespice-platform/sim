@@ -8,7 +8,9 @@
 
 use std::time::Instant;
 
-use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D};
+use godot::classes::{
+    PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, RigidBody3D, World3D,
+};
 use godot::prelude::*;
 use gs_sim_weapon::bullet::{V3, WorldHit, WorldTrace};
 use gs_sim_weapon::flights::{Bounce, Flight, Move};
@@ -270,6 +272,52 @@ pub struct GSSimFlights {
     grace: Grace,
     cell: Option<Cell>,
     flat: Option<FlatWorld>,
+    /// The game's trace kinds `fly` tells apart (`trace_kinds`), and whether it last told a flat world or a cell.
+    kinds: Vec<InstanceId>,
+    on_flat: bool,
+    in_cell: bool,
+}
+
+impl GSSimFlights {
+    /// Whether a trace of this `kind` flies over its physics space, its jail cell told.
+    fn in_space(&mut self, trace: &Gd<Object>, kind: Option<InstanceId>) -> bool {
+        let Some(kind) = kind else {
+            return false;
+        };
+        let mut glass = None;
+        if self.kinds.get(2) == Some(&kind) {
+            glass = trace
+                .get("glass")
+                .try_to::<Option<Gd<Object>>>()
+                .ok()
+                .flatten();
+        } else if self.kinds.get(1) != Some(&kind) {
+            return false;
+        }
+        let pane_mask: u32 = glass
+            .as_ref()
+            .and_then(|g| g.get("glass_mask").try_to().ok())
+            .unwrap_or(0);
+        let Some(glass) = glass.filter(|_| pane_mask != 0) else {
+            if self.in_cell {
+                self.in_cell = false;
+                self.cell = None;
+            }
+            return true;
+        };
+        if glass.get_script().map(|s| s.instance_id()).as_ref() != self.kinds.get(3) {
+            return false;
+        }
+        self.in_cell = true;
+        self.cell = Some(Cell {
+            glass_mask: pane_mask,
+            world_mask: glass.get("world_mask").try_to().unwrap_or(0),
+            centre: glass.get("centre").try_to().unwrap_or_default(),
+            radius: glass.get("radius").try_to().unwrap_or(0.0),
+            blocks: glass.get("block_shots").booleanize(),
+        });
+        true
+    }
 }
 
 impl GSSimFlights {
@@ -740,6 +788,98 @@ impl GSSimFlights {
         if let Some(r) = self.row_mut(id) {
             r.homing = Some((mark, offset, Homing { turn, loft }));
         }
+    }
+
+    /// The scripts [method fly] tells traces apart by: the flat one, the physics one, the glass one and the glass sight.
+    #[func]
+    fn trace_kinds(
+        &mut self,
+        flat: Gd<Object>,
+        physics: Gd<Object>,
+        glass: Gd<Object>,
+        sight: Gd<Object>,
+    ) {
+        crate::calls::hit("GSSimFlights.trace_kinds");
+        self.kinds = [flat, physics, glass, sight]
+            .iter()
+            .map(|script| script.instance_id())
+            .collect();
+    }
+
+    /// [method tick] over the world [param trace] (a `GSTrace`, or null) sees: its flat map, its physics space, or else
+    /// [param blocked].
+    #[allow(clippy::too_many_arguments)]
+    #[func(gd_self)]
+    fn fly(
+        mut this: Gd<Self>,
+        delta: f64,
+        gravity: f64,
+        damp: f64,
+        shots: Option<Gd<GSSimShots>>,
+        trace: Option<Gd<Object>>,
+        blocked: Callable,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimFlights.fly");
+        let mut space = None;
+        let mut mask = 0;
+        let mut exclude = Array::<Rid>::new();
+        let mut by_script = Callable::invalid();
+        let mut observer = Callable::invalid();
+        if let Some(mut trace) = trace {
+            observer = trace
+                .get("ray_observer")
+                .try_to()
+                .unwrap_or_else(|_| Callable::invalid());
+            let kind = trace.get_script().map(|s| s.instance_id());
+            let flat = this.bind().kinds.first().copied() == kind && kind.is_some();
+            if flat && trace.call("is_native", &[]).booleanize() {
+                trace.call("prepare", &[]);
+                let boxes = trace
+                    .get("_bvh")
+                    .try_to::<Option<Gd<GSSimFlatBvh>>>()
+                    .ok()
+                    .flatten();
+                let corners = trace.get("_corners").try_to().unwrap_or_default();
+                let floor_y = trace.get("floor_y").try_to().unwrap_or(0.0);
+                let mut me = this.bind_mut();
+                me.flat_world(true, boxes, corners, floor_y);
+                me.on_flat = true;
+            } else if this.bind_mut().in_space(&trace, kind) {
+                if let Some(world) = trace
+                    .get("_world")
+                    .try_to::<Option<Gd<World3D>>>()
+                    .ok()
+                    .flatten()
+                {
+                    space = world.clone().get_direct_space_state();
+                }
+                mask = trace.get("collision_mask").try_to().unwrap_or(0);
+                for rid in trace
+                    .get("exclude_rids")
+                    .try_to::<VariantArray>()
+                    .unwrap_or_default()
+                    .iter_shared()
+                {
+                    if let Ok(rid) = rid.try_to::<Rid>() {
+                        exclude.push(rid);
+                    }
+                }
+            } else {
+                by_script = blocked;
+            }
+            let leaves = {
+                let me = this.bind();
+                me.on_flat && (by_script.is_valid() || !flat)
+            };
+            if leaves {
+                let mut me = this.bind_mut();
+                me.on_flat = false;
+                me.flat_world(false, None, PackedVector3Array::new(), 0.0);
+            }
+        }
+        Self::tick(
+            this, delta, gravity, damp, shots, space, mask, exclude, by_script, observer,
+        )
     }
 
     /// Flies everything one tick. `[index, what]` pairs, last projectile first, for the ones the script must act on.

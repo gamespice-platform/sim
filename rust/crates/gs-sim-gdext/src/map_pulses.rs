@@ -2,6 +2,7 @@
 //! The script hears only of a pulse that is due, and deals the damage or the supplies.
 
 use crate::player_state::GSSimPlayerState;
+use godot::global::is_same;
 use godot::prelude::*;
 use gs_sim_players::pulses::{Hull, Pulses, Stands};
 
@@ -13,6 +14,9 @@ const NOCLIP: i64 = 2;
 #[class(base = RefCounted, init)]
 pub struct GSSimMapPulses {
     held: Pulses,
+    /// The volume list and the hull and tick rate last handed over to `prepare`.
+    from: Option<Variant>,
+    hull: Option<(Vector3, i64)>,
 }
 
 #[godot_api]
@@ -23,6 +27,59 @@ impl GSSimMapPulses {
     fn set_volumes(&mut self, rows: PackedFloat32Array, shared: bool) {
         crate::calls::hit("GSSimMapPulses.set_volumes");
         self.held.set(rows.as_slice(), shared);
+    }
+
+    /// Takes the [param volumes] (`box`, `team`) and the hull (radius, standing, crouched) when either changed. A new
+    /// tick rate keeps the [param seconds] each player still waits.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn prepare(
+        &mut self,
+        volumes: Array<VarDictionary>,
+        tick: i64,
+        rate: i64,
+        hull: Vector3,
+        below: f64,
+        seconds: f64,
+        shared: bool,
+    ) {
+        crate::calls::hit("GSSimMapPulses.prepare");
+        let list = volumes.to_variant();
+        if !self.from.as_ref().is_some_and(|from| is_same(from, &list)) {
+            self.from = Some(list);
+            let mut rows = Vec::with_capacity(volumes.len() * 7);
+            for volume in volumes.iter_shared() {
+                let area: Aabb = volume
+                    .get("box")
+                    .and_then(|v| v.try_to().ok())
+                    .unwrap_or_default();
+                let team: f64 = volume
+                    .get("team")
+                    .and_then(|v| v.try_to::<i64>().ok())
+                    .unwrap_or(0) as f64;
+                rows.extend([area.position.x, area.position.y, area.position.z]);
+                rows.extend([area.size.x, area.size.y, area.size.z, team as f32]);
+            }
+            self.held.set(&rows, shared);
+        }
+        if self.hull != Some((hull, rate)) {
+            if let Some((_, was)) = self.hull {
+                if was > 0 && was != rate {
+                    self.held.rescale(tick, rate as f64 / was as f64);
+                }
+            }
+            self.hull = Some((hull, rate));
+            let interval = ((seconds * rate as f64).round() as i64).max(1);
+            self.held.set_rules(
+                Hull {
+                    radius: hull.x as f64,
+                    below,
+                    stand: hull.y as f64,
+                    crouch: hull.z as f64,
+                },
+                interval,
+            );
+        }
     }
 
     /// The players' hull in metres ([param below]: under the feet) and the ticks between two pulses.

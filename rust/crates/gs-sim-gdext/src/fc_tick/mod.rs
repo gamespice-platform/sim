@@ -1,6 +1,7 @@
 //! Fatal Contact's tick and frame code: each call walks what a script walked. A game's override hooks and rules are
 //! still asked, by their own method names.
 
+mod awards;
 mod bot_beat;
 mod bot_build;
 mod bot_commands;
@@ -16,6 +17,7 @@ mod hulls;
 mod killview;
 mod net;
 mod rides;
+mod roles;
 mod vehicle_view;
 mod vehicles;
 mod view;

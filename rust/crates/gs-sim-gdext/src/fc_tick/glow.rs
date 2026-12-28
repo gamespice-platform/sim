@@ -10,10 +10,44 @@ use super::{as_object, int};
 #[class(base = RefCounted, init)]
 pub struct GSSimFcGlow {
     judged: Option<Vector3i>,
+    /// fc_body_glow.gd, told by `hold`.
+    script: Option<Gd<Object>>,
 }
 
 #[godot_api]
 impl GSSimFcGlow {
+    /// The script whose `dress` the calls after this use.
+    #[func]
+    fn hold(&mut self, glow: Gd<Object>) {
+        crate::calls::hit("GSSimFcGlow.hold");
+        self.script = Some(glow);
+    }
+
+    /// [method sync] with the held script.
+    #[func]
+    fn sync_body(&self, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
+        crate::calls::hit("GSSimFcGlow.sync_body");
+        if let Some(glow) = &self.script {
+            judge(&mut glow.clone(), &rules, body, drawn);
+        }
+    }
+
+    /// [method sync_team] with the held script.
+    #[func]
+    fn sweep(
+        &mut self,
+        rules: Gd<Object>,
+        state: Gd<Object>,
+        bodies: Variant,
+        lod: Variant,
+        drawn: bool,
+    ) {
+        crate::calls::hit("GSSimFcGlow.sweep");
+        if let Some(glow) = self.script.clone() {
+            self.sync_team(glow, rules, state, bodies, lod, drawn);
+        }
+    }
+
     /// One body judged now: its see-through flag, and its overlay when `drawn`.
     #[func]
     fn sync(&self, mut glow: Gd<Object>, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
