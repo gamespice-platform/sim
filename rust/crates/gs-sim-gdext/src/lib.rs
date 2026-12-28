@@ -256,6 +256,8 @@ mod flashlight;
 mod flat_trace;
 mod flight_sweep;
 mod flights;
+#[cfg(feature = "motor")]
+mod fps_glue;
 mod fx_sweep;
 mod fx_weather;
 mod gait;

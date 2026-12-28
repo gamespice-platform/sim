@@ -8,6 +8,7 @@
 use crate::hulls::GSSimHullWorld;
 use crate::motor_places::Ask;
 use crate::trace_mirror::GSSimTraceMirror;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{
     CapsuleShape3D, Os, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
     PhysicsShapeQueryParameters3D,
@@ -797,6 +798,32 @@ impl GSSimFpsBody {
         self.set_trace_world(Some(Arc::new(world)));
     }
 
+    /// [`GSSimFpsBody::set_flat_world`] from the script body's own `boxes` (`AABB`) and `planes`
+    /// (`Plane`).
+    #[func]
+    fn send_flat_boxes(&mut self, floor_y: f64, boxes: AnyArray, planes: AnyArray) {
+        crate::calls::hit("GSSimFpsBody.send_flat_boxes");
+        let mut packed_boxes = Vec::with_capacity(boxes.len() * 6);
+        for b in crate::any_dict::array(boxes).iter_shared() {
+            if let Ok(b) = b.try_to::<Aabb>() {
+                let (p, s) = (b.position, b.size);
+                packed_boxes.extend([p.x, p.y, p.z, s.x, s.y, s.z].map(|v| v as f32));
+            }
+        }
+        let mut packed_planes = Vec::with_capacity(planes.len() * 4);
+        for p in crate::any_dict::array(planes).iter_shared() {
+            if let Ok(p) = p.try_to::<Plane>() {
+                let n = p.normal;
+                packed_planes.extend([n.x, n.y, n.z, p.d].map(|v| v as f32));
+            }
+        }
+        self.set_flat_world(
+            floor_y,
+            PackedFloat32Array::from(&packed_boxes[..]),
+            PackedFloat32Array::from(&packed_planes[..]),
+        );
+    }
+
     /// Back to the physics space after [`GSSimFpsBody::set_flat_world`].
     #[func]
     fn clear_flat_world(&mut self) {
@@ -873,6 +900,38 @@ impl GSSimFpsBody {
     fn set_static_world(&mut self, on: bool) {
         crate::calls::hit("GSSimFpsBody.set_static_world");
         self.body.set_static_world(on);
+    }
+
+    /// What `owner` (`GSFpsPhysicsBody`) has not yet sent this body: the static-world flag, the
+    /// refused ground colliders and the trace mirror (none: back to the physics space).
+    #[func]
+    fn send_pending(&mut self, mut owner: Gd<Object>) {
+        crate::calls::hit("GSSimFpsBody.send_pending");
+        if !owner.get("_static_world_sent").booleanize() {
+            owner.set("_static_world_sent", &true.to_variant());
+            self.body
+                .set_static_world(owner.get("_static_world").booleanize());
+        }
+        if !owner.get("_refused_sent").booleanize() {
+            owner.set("_refused_sent", &true.to_variant());
+            if let Ok(refused) = owner.get("_refused").try_to::<AnyDictionary>() {
+                for id in crate::any_dict::read(refused).keys_array().iter_shared() {
+                    if let Ok(id) = id.try_to::<i64>() {
+                        self.body.refuse(id, true);
+                    }
+                }
+            }
+        }
+        if !owner.get("_trace_world_sent").booleanize() {
+            owner.set("_trace_world_sent", &true.to_variant());
+            match owner.get("_trace_world").try_to::<Gd<GSSimTraceMirror>>() {
+                Ok(mut mirror) => {
+                    let world = mirror.bind_mut().motor_world();
+                    self.set_trace_world(Some(world));
+                }
+                Err(_) => self.set_trace_world(None),
+            }
+        }
     }
 
     /// Collider `id` cannot be stood on (`on`), however flat: its surface is not standable.
