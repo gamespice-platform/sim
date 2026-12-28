@@ -20,6 +20,7 @@ mod brains_common;
 #[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
 mod brains_special;
 mod corpse_floor;
+mod events;
 mod hazards;
 #[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
 mod horde;
