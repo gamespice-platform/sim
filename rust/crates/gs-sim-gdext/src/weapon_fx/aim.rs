@@ -97,6 +97,8 @@ const RED_SHOW_FROM: f64 = 0.35;
 /// Seconds to blend the sprint carry in or out (smoothstepped): 0.2 hopped 0.2 m in three frames at 15 fps, and at 0.4
 /// the gun still popped on its way.
 const SPRINT_SECONDS: f64 = 0.6;
+/// The look rate, degrees a second, one metre a second of walking ahead sways the gun by.
+const AHEAD_SWAY: f64 = 25.0;
 /// The lens the poses were authored under (vertical degrees), the depth of the gun's middle there, and the most the hands
 /// are drawn closer (metres): gs-core's `GSViewLens`.
 const LENS_FOV: f64 = 90.0;
@@ -385,7 +387,7 @@ pub(crate) struct Carry {
 }
 
 impl Carry {
-    /// The look's turn in x and y (degrees), and the sideways speed in z (m/s).
+    /// The look's turn in x and y (degrees; y carries the forward walk too), and the sideways speed in z (m/s).
     pub(crate) fn step(&mut self, view: &mut Gd<Node3D>, delta: f64) -> Vector3 {
         KEYS.with(|k| {
             let look: Vector2 = read(view, &k.look);
@@ -398,29 +400,36 @@ impl Carry {
                 Vector2::ZERO
             };
             self.last_look = look;
-            let strafe = self.strafe(view, delta, k);
-            Vector3::new(turned.x, turned.y, strafe as f32)
+            let (side, ahead) = self.moved(view, delta);
+            let given: f64 = read(view, &k.strafe_given);
+            let strafe = if given.is_nan() { side } else { given };
+            // Walking forward carries the gun down and backing off lifts it, the way a turn would.
+            let dip = (ahead * AHEAD_SWAY * delta) as f32;
+            Vector3::new(turned.x, turned.y + dip, strafe as f32)
         })
     }
 
-    /// Sideways speed to the right of the view: what the game said, or the camera's movement across its right axis.
-    fn strafe(&mut self, view: &Gd<Node3D>, delta: f64, k: &AimNames) -> f64 {
-        let given: f64 = read(view, &k.strafe_given);
-        if !given.is_nan() {
-            return given;
-        }
+    /// The camera's speed across its right axis and along its view, m/s; a jump of the camera counts as none.
+    fn moved(&mut self, view: &Gd<Node3D>, delta: f64) -> (f64, f64) {
         if !view.is_inside_tree() {
-            return 0.0;
+            return (0.0, 0.0);
         }
         let at = view.get_global_transform();
         let moved = at.origin - self.last_origin;
         let seen = std::mem::replace(&mut self.origin_seen, true);
         self.last_origin = at.origin;
         if !seen || delta <= 0.0 {
-            return 0.0;
+            return (0.0, 0.0);
         }
-        let side = f64::from(moved.dot(at.basis.col_a().normalized_or_zero())) / delta;
-        if side.abs() < STRAFE_MOST { side } else { 0.0 }
+        let along = |axis: Vector3| {
+            let speed = f64::from(moved.dot(axis.normalized_or_zero())) / delta;
+            if speed.abs() < STRAFE_MOST {
+                speed
+            } else {
+                0.0
+            }
+        };
+        (along(at.basis.col_a()), -along(at.basis.col_c()))
     }
 }
 
