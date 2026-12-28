@@ -1,10 +1,41 @@
 //! `GSSimReloadSequence`: one composed fc-weapons reload (`AwReloadSequence`). The script composes it and hands its
-//! tables over once; a frame then asks for the hands and the bolt (`frame`) and for the carried parts (`place`).
+//! tables over once; a frame then asks for the hands and the bolt (`frame`) and has a view model's magazine, carried parts and bolt stood where
+//! they are (`show`).
 
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_hold::reload_seq::{Rows, Sequence};
+use gs_sim_math::maxf;
 
+use crate::names::{held, names, read};
 use crate::world_hold::{gt, xf};
+
+names!(ShowNames {
+    art = "_art",
+    seq = "_seq",
+    weapon = "_weapon",
+    holder = "_holder",
+    magazine = "_magazine",
+    props = "_props",
+    own_magazine = "_own_magazine",
+    set_bolt = "_set_bolt",
+    magazine_transform,
+    magazine_loose,
+    hide_during_reload,
+    prop_scale,
+    own = "_own",
+    own_local = "_own_local",
+    own_seat = "_own_seat",
+    nodes = "_nodes",
+    build = "_build",
+});
+
+thread_local! {
+    static KEYS: ShowNames = ShowNames::default();
+}
+
+/// The least scale of a holder a part's size is divided by.
+const LEAST_SCALE: f64 = 0.0001;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -72,5 +103,102 @@ impl GSSimReloadSequence {
             .into_iter()
             .map(|part| part.map_or(Variant::nil(), |x| gt(x).to_variant()))
             .collect()
+    }
+
+    /// A first-person reload's frame at `f`: the magazine in the gun, the parts in hand (`_props`, aw_reload_props.gd)
+    /// and the bolt, through the view model's `_set_bolt`.
+    #[func]
+    fn show(&self, mut view: Gd<Node3D>, f: f64) {
+        crate::calls::hit("GSSimReloadSequence.show");
+        KEYS.with(|k| {
+            let (Some(mut art), Some(seq), Some(holder)) = (
+                held::<Object>(&view, &k.art),
+                held::<Object>(&view, &k.seq),
+                held::<Node3D>(&view, &k.holder),
+            ) else {
+                return;
+            };
+            let out = self.sequence.own_magazine_out(f);
+            if let Some(mut magazine) = held::<Node3D>(&view, &k.magazine) {
+                magazine.set_visible(!read::<bool>(&art, &k.magazine_loose) && !out);
+                if let Ok(rest) = art.call(&k.magazine_transform, &[]).try_to::<Transform3D>() {
+                    magazine.set_transform(rest);
+                }
+            }
+            let playing = f > 0.0 && f < 1.0;
+            if let Some(mut parts) = held::<Node3D>(&view, &k.props) {
+                let to_holder = holder.get_transform();
+                let scale = maxf(f64::from(to_holder.basis.get_scale().x), LEAST_SCALE);
+                self.stand(
+                    &mut parts,
+                    if playing { f } else { -1.0 },
+                    to_holder.affine_inverse(),
+                    read::<f64>(&seq, &k.prop_scale) / scale,
+                    k,
+                );
+            } else if !read::<StringName>(&art, &k.hide_during_reload).is_empty()
+                && held::<Node3D>(&view, &k.weapon).is_some()
+                && let Ok(Some(mut own)) = view
+                    .call(&k.own_magazine, &[])
+                    .try_to::<Option<Gd<Node3D>>>()
+            {
+                own.set_visible(!out);
+            }
+            let (lift, back) = if playing {
+                self.sequence.bolt_stroke(f)
+            } else {
+                (0.0, 0.0)
+            };
+            view.call(&k.set_bolt, &[back.to_variant(), lift.to_variant()]);
+        });
+    }
+}
+
+impl GSSimReloadSequence {
+    /// Stands every carried part at `f`. A part is built by the script's `_build` when it is first in sight; the gun's
+    /// own magazine is in its well until the hand pulls it and out of sight while the hand fetches the next.
+    fn stand(&self, parts: &mut Gd<Node3D>, f: f64, to_holder: Transform3D, size: f64, k: &ShowNames) {
+        let mut own = held::<Node3D>(parts, &k.own);
+        let seat = own.is_some().then(|| xf(read(parts, &k.own_seat)));
+        let nodes: VarDictionary = read(parts, &k.nodes);
+        let mut own_moving = false;
+        let placed = self
+            .sequence
+            .placed(f, &xf(to_holder), size, seat.as_ref());
+        for (i, at) in placed.into_iter().enumerate() {
+            let at = at.map(gt);
+            if let Some(own) = own.as_mut().filter(|_| self.sequence.is_own(i)) {
+                if let Some(at) = at.filter(|at| at.origin.is_finite()) {
+                    own.set_global_transform(parts.get_global_transform() * at);
+                    own.set_visible(true);
+                    own_moving = true;
+                }
+                continue;
+            }
+            let known = nodes
+                .get(i as i64)
+                .and_then(|node| node.try_to::<Gd<Node3D>>().ok());
+            let Some(at) = at else {
+                if let Some(mut gone) = known {
+                    gone.set_visible(false);
+                }
+                continue;
+            };
+            let node = known.or_else(|| {
+                parts
+                    .call(&k.build, &[(i as i64).to_variant()])
+                    .try_to::<Option<Gd<Node3D>>>()
+                    .ok()
+                    .flatten()
+            });
+            if let Some(mut node) = node {
+                node.set_transform(at);
+                node.set_visible(at.origin.is_finite());
+            }
+        }
+        if let Some(mut own) = own.filter(|_| !own_moving) {
+            own.set_transform(read(parts, &k.own_local));
+            own.set_visible(!self.sequence.own_magazine_out(f));
+        }
     }
 }

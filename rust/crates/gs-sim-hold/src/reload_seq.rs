@@ -432,6 +432,11 @@ impl Sequence {
         p
     }
 
+    /// Whether part `i` is the gun's own magazine.
+    pub fn is_own(&self, i: usize) -> bool {
+        self.props.get(i).is_some_and(|prop| prop.own)
+    }
+
     /// `props_at`: every part at `f`, `None` out of sight.
     pub fn props_at(&self, f: f64) -> Vec<Option<Placed>> {
         let mut out = vec![None; self.props.len()];
