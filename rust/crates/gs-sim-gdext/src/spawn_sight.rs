@@ -1,6 +1,7 @@
 //! `GSSimSpawnSight`: whether any enemy sees a spawn site, over a map whose shots ask the physics space.
 //! Fatal Contact's `fc_player_stack_calls.gd` `_traced_sight` (`GSTrace.ray` through `FcGlassTrace._world_ray`) is the
 //! specification: the same rays, the first enemy that sees ends the question, each pair is asked once a tick.
+//! A map of a floor and boxes (`GSTraceFlat`) is asked through its own box walk instead (`begin_flat`).
 
 use godot::builtin::AnyArray;
 use godot::classes::{
@@ -8,6 +9,8 @@ use godot::classes::{
 };
 use godot::prelude::*;
 use std::collections::HashMap;
+
+use crate::flat_trace::GSSimFlatBvh;
 
 /// How much of a ray's end is forgiven, in metres.
 const SLACK: f64 = 0.05;
@@ -36,6 +39,8 @@ impl Cell {
 #[class(base = RefCounted, init)]
 pub struct GSSimSpawnSight {
     space: Option<Gd<PhysicsDirectSpaceState3D>>,
+    /// The boxes and the floor's height, instead of a space.
+    flat: Option<(Gd<GSSimFlatBvh>, f64)>,
     query: Option<Gd<PhysicsRayQueryParameters3D>>,
     mask: u32,
     eye: Vector3,
@@ -62,10 +67,8 @@ impl GSSimSpawnSight {
         watched: bool,
     ) {
         crate::calls::hit("GSSimSpawnSight.begin");
-        if tick != self.tick || tick < 0 {
-            self.tick = tick;
-            self.known.clear();
-        }
+        self.at_tick(tick);
+        self.flat = None;
         let query = self.query.get_or_insert_with(|| {
             let mut q = PhysicsRayQueryParameters3D::new_gd();
             q.set_collide_with_areas(false);
@@ -79,6 +82,19 @@ impl GSSimSpawnSight {
         self.eye = Vector3::new(0.0, eye as f32, 0.0);
         self.cell = None;
         self.watched = watched;
+        self.rays.clear();
+    }
+
+    /// [method begin] over a flat trace: its box walk [param bvh] and the ground at [param floor_y] (`-INF` for none).
+    #[func]
+    fn begin_flat(&mut self, tick: i64, bvh: Gd<GSSimFlatBvh>, floor_y: f64, eye: f64) {
+        crate::calls::hit("GSSimSpawnSight.begin_flat");
+        self.at_tick(tick);
+        self.space = None;
+        self.flat = Some((bvh, floor_y));
+        self.eye = Vector3::new(0.0, eye as f32, 0.0);
+        self.cell = None;
+        self.watched = false;
         self.rays.clear();
     }
 
@@ -165,6 +181,13 @@ impl GSSimSpawnSight {
 }
 
 impl GSSimSpawnSight {
+    fn at_tick(&mut self, tick: i64) {
+        if tick != self.tick || tick < 0 {
+            self.tick = tick;
+            self.known.clear();
+        }
+    }
+
     fn pair(&mut self, from: Vector3, to: Vector3) -> bool {
         // `+ 0.0`: script's keys hold -0 and 0 for the same place.
         let key = [from.x, from.y, from.z, to.x, to.y, to.z].map(|v| (v + 0.0).to_bits());
@@ -182,6 +205,9 @@ impl GSSimSpawnSight {
         let length = span.length();
         if f64::from(length) <= SLACK {
             return true;
+        }
+        if let Some((bvh, floor_y)) = &self.flat {
+            return clear_of_boxes(&bvh.bind(), *floor_y, eye, span);
         }
         let (Some(space), Some(query)) = (&mut self.space, &mut self.query) else {
             return true;
@@ -207,4 +233,22 @@ impl GSSimSpawnSight {
         }
         met.is_none_or(|d| f64::from(d) >= f64::from(length) - SLACK)
     }
+}
+
+/// `GSTraceFlat.line_of_sight` to a point [`SLACK`] short of the span's end: the world ray meets nothing.
+fn clear_of_boxes(bvh: &GSSimFlatBvh, floor_y: f64, eye: Vector3, span: Vector3) -> bool {
+    let length = f64::from(span.length());
+    let offset = (eye + span * (((length - SLACK) / length) as f32)) - eye;
+    let distance = offset.length();
+    if f64::from(distance) <= 0.0001 {
+        return true;
+    }
+    let direction = offset / distance;
+    let found = bvh.world_ray(
+        floor_y,
+        [eye.x, eye.y, eye.z],
+        [direction.x, direction.y, direction.z],
+        f64::from(distance),
+    );
+    matches!(found, gs_sim_trace::Found::Miss)
 }
