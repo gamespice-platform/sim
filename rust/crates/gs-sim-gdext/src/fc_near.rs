@@ -4,7 +4,7 @@
 use godot::builtin::AnyDictionary;
 use godot::classes::{
     AnimatableBody3D, Node, Node3D, PhysicsDirectSpaceState3D, PhysicsShapeQueryParameters3D,
-    SphereShape3D, StaticBody3D,
+    RigidBody3D, SphereShape3D, StaticBody3D,
 };
 use godot::prelude::*;
 
@@ -35,6 +35,10 @@ pub struct GSSimTraceNear {
     #[var]
     #[init(val = 2.5)]
     radius: f64,
+    /// The mirror holds the map's physics props (bodies with the `phys_prop` meta) as movers, so one near is no
+    /// reason to ask the space.
+    #[var]
+    props_held: bool,
     ball: Option<Gd<SphereShape3D>>,
     ask: Option<Gd<PhysicsShapeQueryParameters3D>>,
 }
@@ -156,11 +160,18 @@ impl GSSimTraceNear {
                 return true;
             }
             let exclude: Array<Rid> = read(world, &k.exclude);
+            let props_held = self.props_held;
             hits.iter_shared().all(|hit| {
-                let Some(body) = hit
-                    .get("collider")
-                    .and_then(|c| c.try_to::<Gd<StaticBody3D>>().ok())
-                else {
+                let collider = hit.get("collider");
+                if props_held
+                    && collider
+                        .as_ref()
+                        .and_then(|c| c.try_to::<Gd<RigidBody3D>>().ok())
+                        .is_some_and(|b| b.has_meta("phys_prop"))
+                {
+                    return true;
+                }
+                let Some(body) = collider.and_then(|c| c.try_to::<Gd<StaticBody3D>>().ok()) else {
                     return false;
                 };
                 let rid = hit

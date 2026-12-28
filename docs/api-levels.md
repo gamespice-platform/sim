@@ -297,3 +297,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 294 | `GSSimFcFireKeys.read` measures the reticle offset (`GSSimShotAim`) as the script did |
 | 295 | Fatal Contact's native command sanitise and late shots aim along the reticle (`GSSimShotAim`) |
 | 296 | GSSimFcFigures: a shot, reload or switch ends an emote; a 0..360 replicated pitch is wrapped before it aims a figure |
+| 297 | GSSimTraceNear.props_held: a physics prop the mirror holds as a mover no longer sends a player back to the space |
