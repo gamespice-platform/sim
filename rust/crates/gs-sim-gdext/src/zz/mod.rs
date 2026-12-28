@@ -10,6 +10,7 @@ mod bots_loot;
 mod bots_steer;
 mod hazards;
 mod scene;
+mod turrets;
 mod views;
 mod view;
 mod view_clips;
