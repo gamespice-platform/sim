@@ -871,6 +871,8 @@ mod world_walls;
 mod worn_pose;
 #[cfg(feature = "present")]
 mod worn_trail;
+#[cfg(feature = "world_hold")]
+mod zee_weapons;
 #[cfg(feature = "zombie")]
 mod zombie;
 #[cfg(feature = "zombie")]

@@ -37,6 +37,7 @@ const MODULES := {
 	&"tree_watch": &"GSSimTreeWatch",
 	&"tag_declutter": &"GSSimTagDeclutter",
 	&"fx_blood": &"GSSimFxBloodPool",
+	&"zee_pose": &"GSSimZeePose",
 	&"fx_sweep": &"GSSimFxSweep",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",

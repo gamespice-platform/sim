@@ -16,6 +16,7 @@ pub mod view_hands;
 pub mod weapon_cycle;
 pub mod weapon_pose;
 pub mod weapon_pose_row;
+pub mod zee_pose;
 
 use gs_sim_math::{Vec3, Xform, clampf, lerp_f32, maxf};
 
