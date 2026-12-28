@@ -1,6 +1,5 @@
 //! `GSWeaponNativeWorld.refresh`: the arsenals a script wrote to since the last turn, laid out and sent to the
-//! `GSSimWorld` again. `idle_recall`, `capacity`, `slot_capacity`, the catalogue's `number` / `pool_of`, `_send_defs`
-//! (rows only for weapons not sent yet), `rig_out` and `seated` stay the scripts' own.
+//! `GSSimWorld` again. `idle_recall`, `capacity`, `slot_capacity`, the catalogue's `number` / `pool_of`, `rig_out` and `seated` stay the scripts' own.
 
 use crate::names::{names, write};
 use godot::builtin::{AnyArray, AnyDictionary, VariantType};
@@ -8,7 +7,7 @@ use godot::prelude::*;
 
 names!(Keys {
     stale = "_stale", arsenals = "_arsenals", rules_map = "_rules", sent = "_sent", unseat,
-    say_once = "_say_once", send_defs = "_send_defs", seated, rig_out, world, defs, pools, pool_of, number,
+    say_once = "_say_once", seated, rig_out, world, defs, pools, pool_of, number,
     idle_recall, tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty, capacity,
     remove_player, add_player, set_held, set_pools, set_clocks, set_disabled, disabled,
     slots = "_slots", shelf = "_shelf", ammo = "_ammo", count, cap, def, magazine, fire_mode_index, behaviour, state,
@@ -144,7 +143,7 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     }
     let sent = host.get(&k.sent).try_to::<AnyArray>().map_or(0, |a| a.len());
     let known = defs.get(&k.defs).try_to::<AnyArray>().map_or(0, |a| a.len());
-    if sent != known && !world_call(host, &k.send_defs, &[arsenal.to_variant()]) {
+    if sent != known && !super::tuned::send_defs(host, arsenal) {
         return false;
     }
     let held = PackedFloat64Array::from(&held[..]);
@@ -195,6 +194,25 @@ pub struct GSSimWeaponSeat {
 
 #[godot_api]
 impl GSSimWeaponSeat {
+    /// Whether `arsenal` shoots with the spread rules and tick rate the world was given.
+    #[func]
+    fn same_rules(&self, host: Gd<Object>, arsenal: Gd<Object>) -> bool {
+        super::tuned::same_rules(&host, &arsenal)
+    }
+
+    /// Gives the world the spread rules of `arsenal`.
+    #[func]
+    fn send_spread(&self, mut host: Gd<Object>, arsenal: Gd<Object>) {
+        super::tuned::send_spread(&mut host, &arsenal);
+    }
+
+    /// Sends the rows of the weapons a tuning edit changed.
+    #[func]
+    fn resend_tuned(&self, mut host: Gd<Object>) {
+        crate::calls::hit("GSSimWeaponSeat.resend_tuned");
+        super::tuned::resend_tuned(&mut host);
+    }
+
     /// Sends over every arsenal marked stale; one gs-sim refuses goes back to the script.
     #[func]
     fn refresh(&self, mut host: Gd<Object>) {
