@@ -8,6 +8,8 @@ use godot::classes::{Node, Node3D, Time};
 use godot::prelude::*;
 
 use crate::fitting_code::FittingNames;
+#[cfg(feature = "survivors")]
+use crate::player_present::crowd;
 
 pub(crate) mod box_pose;
 mod figure;
@@ -25,6 +27,8 @@ const OWN_DOWN: i64 = 1 << 5;
 const OWN_CRAWLING: i64 = 1 << 6;
 const OWN_HOLSTERED: i64 = 1 << 7;
 const OWN_HEALTH: i64 = 1 << 8;
+
+const BEACON_PERIOD: f64 = 2.0;
 
 /// The script's own numbers, from the bind.
 #[derive(Clone, Default)]
@@ -205,9 +209,7 @@ impl GSSimZzPresent {
             }
             // A beacon is an admin's rare flag: nothing to do without one, or a marker to take away.
             if flag(&player, "beacon") || object(&player, "beacon_marker").is_some() {
-                let local = mine && first_person;
-                let with = [delta.to_variant(), at.to_variant(), local.to_variant(), 2.0f64.to_variant()];
-                player.call("present_beacon", &with);
+                self.beacon(&mut player, hooks, delta, at, mine && first_person);
             }
         }
         crowd.animate(&batch);
@@ -226,6 +228,22 @@ impl GSSimZzPresent {
         let found = player.call("_script_hooks", &[]).try_to().unwrap_or(0);
         self.hooks.borrow_mut().insert(key, found);
         found
+    }
+
+    /// The ring and column of a marked survivor. A game's own `present_beacon` is called instead.
+    fn beacon(&self, player: &mut Gd<Object>, hooks: i64, delta: f64, at: Vector3, local_view: bool) {
+        if player.has_method("present_beacon") {
+            let with = [delta.to_variant(), at.to_variant(), local_view.to_variant(), BEACON_PERIOD.to_variant()];
+            player.call("present_beacon", &with);
+            return;
+        }
+        #[cfg(feature = "survivors")]
+        {
+            let on = flag(player, "beacon") && self.alive(player, hooks);
+            if let Some(mut marker) = crowd::marker(player, on, &[]) {
+                crowd::beacon(&mut marker, at, local_view, delta);
+            }
+        }
     }
 
     fn alive(&self, player: &mut Gd<Object>, hooks: i64) -> bool {

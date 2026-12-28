@@ -2,7 +2,7 @@
 //! bookkeeping around them.
 
 use super::rig::{self, ATTACK, Keys as RigKeys, Lane, Rig, aim_row, entry};
-use super::{arsenal, outcome, turn};
+use super::{arsenal, idle_for, outcome, turn};
 use crate::gun_wall::{Gun, Stops, Tools, number, numbers};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
@@ -515,7 +515,9 @@ impl GSSimRigTurn {
                 Some(ctx) => ctx,
                 None => {
                     let previous = rig.me.get(&k._previous_command);
-                    if rig.a.call(&k.is_idle_for, &[command.to_variant(), previous]).booleanize() {
+                    let idle_now = idle_for::answer(&rig.a, &command, &previous, gate)
+                        .unwrap_or_else(|| rig.a.call(&k.is_idle_for, &[command.to_variant(), previous]).booleanize());
+                    if idle_now {
                         return idle(rig, &command, tick, None, &mut clock, k);
                     }
                     rig.me.call(&k._context_for, &[tick.to_variant()]).try_to::<Gd<Object>>().ok()?

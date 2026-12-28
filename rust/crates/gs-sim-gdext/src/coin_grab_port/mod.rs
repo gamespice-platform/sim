@@ -9,6 +9,8 @@
 //!
 //! Every method takes `&self`: a signal handler may call back into the same object.
 
+mod client;
+
 use std::cell::Cell;
 
 use godot::prelude::*;
