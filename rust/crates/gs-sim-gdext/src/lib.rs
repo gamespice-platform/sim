@@ -560,6 +560,7 @@ mod player_hands;
 mod player_leave;
 #[cfg(any(feature = "playlot", feature = "airdrift"))]
 mod player_present;
+mod player_rows;
 #[cfg(all(
     feature = "motor",
     feature = "players",
