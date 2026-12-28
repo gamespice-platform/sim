@@ -1,4 +1,4 @@
-//! gs-props' driven toys (`GSPropBody._physics_process`): a swing, a punch bag, a see-saw, a wobbly platform and a
+//! gs-props' driven toys (`GSPropBodySwings`): a swing, a punch bag, a see-saw, a wobbly platform and a
 //! roundabout are an angle or two integrated a tick and a pose made from them.
 
 use gs_sim_math::{Vec3, Xform, clampf, fposmod, maxf};
@@ -35,7 +35,8 @@ impl Kind {
         matches!(self, Self::Swing | Self::Bag)
     }
 
-    /// The axes it turns about.
+    /// The axes it turns about, unless its script names others.
+    #[cfg(test)]
     fn axes(self) -> Vec3 {
         match self {
             Self::Swing => Vec3::new(1.0, 0.0, 0.0),
@@ -54,6 +55,8 @@ pub struct Swing {
     /// The pivot in the toy's frame, and the moving part from it at rest.
     pub pivot: Vec3,
     pub hang: Vec3,
+    /// 1 for each axis it turns about.
+    pub axes: Vec3,
     pub damp: f64,
     pub mass: f64,
     /// The most an angle goes; 0 is none.
@@ -98,7 +101,7 @@ impl Swing {
             self.damp
         };
         let spin = self.spin + (accel - self.spin.scale(damp)).scale(delta);
-        let axes = self.kind.axes();
+        let axes = self.axes;
         self.spin = Vec3::new(spin.x * axes.x, spin.y * axes.y, spin.z * axes.z);
         self.angle = self.angle + self.spin.scale(delta);
         if self.kind.pendulum() {
@@ -150,6 +153,7 @@ mod tests {
             size: Vec3::new(3.0, 0.2, 3.0),
             pivot: Vec3::new(0.0, 2.0, 0.0),
             hang: Vec3::new(0.0, -1.5, 0.0),
+            axes: kind.axes(),
             damp: 0.4,
             mass: 30.0,
             limit: 0.0,
