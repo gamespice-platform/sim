@@ -432,7 +432,7 @@ fn moved(k: &Names, command: &Variant) -> bool {
 
 impl GSSimRosterGuns {
     /// [method behind] of one player.
-    fn row_flags(&self, player: &Gd<Object>) -> Option<i32> {
+    pub(crate) fn row_flags(&self, player: &Gd<Object>) -> Option<i32> {
         let k = &self.k;
         let health: Gd<Object> = field(player, &k.health)?;
         if !field::<bool>(&health, &k.alive)? {

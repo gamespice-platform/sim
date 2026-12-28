@@ -6,6 +6,9 @@ mod net_input;
 pub(crate) mod player_turn;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod rewind;
+#[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod shot_turn;
+#[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
+mod shots;
 pub(crate) mod surf_legs;
 mod toy_shots;
