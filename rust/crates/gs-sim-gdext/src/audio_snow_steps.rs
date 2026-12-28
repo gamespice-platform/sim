@@ -99,6 +99,32 @@ impl SnowSteps {
         StringName::from("snow")
     }
 
+    /// Whether `body` at `at` treads in a rain puddle: one lies there and nothing is overhead.
+    pub(crate) fn puddle(&mut self, body: &Gd<Node3D>, at: Vector3, mask: u32) -> bool {
+        if !crate::puddle::over(at.x, at.z) {
+            return false;
+        }
+        let Some(mut space) = body
+            .get_world_3d()
+            .and_then(|mut w| w.get_direct_space_state())
+        else {
+            return false;
+        };
+        let rid = body
+            .clone()
+            .try_cast::<godot::classes::CollisionObject3D>()
+            .ok()
+            .map(|c| c.get_rid());
+        let ray = self
+            .ray
+            .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd);
+        ray.set_collision_mask(mask);
+        ray.set_exclude(&rid.into_iter().collect::<Array<Rid>>());
+        ray.set_from(at + Vector3::UP * 1.9);
+        ray.set_to(at + Vector3::UP * 9.0);
+        space.intersect_ray(&*ray).is_empty()
+    }
+
     fn print(&mut self, owner: &mut Gd<Node>, who: InstanceId, at: Vector3, normal: Vector3) {
         let (before, left) = self.last.get(&who).copied().unwrap_or((at, false));
         self.last.insert(who, (at, !left));

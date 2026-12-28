@@ -312,3 +312,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 309 | Fatal Contact rules from main: the quick throw asks for the old weapon until it is in hand, your own body's new look-down step (no waist lean, legs never follow the look) |
 | 310 | `GSSimAudioSteps`: snow underfoot (`GSAudioFootsteps.snow_depth`) sounds as `snow` and leaves pooled boot prints; gear rattles on landings and two running steps in five, never on a walk |
 | 311 | Fatal Contact's remaining tick and frame functions in Rust (surf ride recorder and others): the pre-push efficiency gate's list. |
+| 312 | `GSSimPuddles.set_level`: rain puddles in the open slow the motor to 0.9 and footsteps in them splash; same noise as gs-weather's puddle shader |

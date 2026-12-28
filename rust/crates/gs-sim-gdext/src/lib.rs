@@ -757,6 +757,7 @@ mod present;
 mod procgen;
 #[cfg(feature = "seek")]
 mod prop_boxes;
+mod puddle;
 #[cfg(feature = "pvs")]
 mod pvs;
 #[cfg(feature = "ragdoll")]

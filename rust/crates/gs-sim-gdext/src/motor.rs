@@ -621,6 +621,18 @@ fn full_tun(p: &[f64]) -> FullTun {
 /// The inputs after the state block in `motor_tick`.
 const FULL_IN_LEN: usize = 42;
 
+/// The surface speed scale at `at`: a puddle in the open slows a runner on the ground.
+fn wet_scale(space: &mut impl Space, at: V3, mask: i64) -> f64 {
+    if !crate::puddle::over(at.x, at.z) {
+        return 1.0;
+    }
+    let up = |d: f32| V3::new(at.x, at.y + d, at.z);
+    match space.ray(up(1.9), up(9.0), mask) {
+        Some(_) => 1.0,
+        None => 0.9,
+    }
+}
+
 fn full_in(p: &[f64]) -> (FullIn, Moves) {
     let mut r = Rd { p, i: STATE_LEN };
     let mut inp = FullIn {
@@ -1239,7 +1251,7 @@ impl GSSimFpsBody {
             yaw: q[4],
             speed_base: q[5],
             effect_max_speed: q[6],
-            surface_max_speed_scale: q[7],
+            surface_max_speed_scale: q[7] * wet_scale(&mut self.space, s.position, collision_mask),
             friction_base: q[8],
             surface_friction: q[9],
             effect_friction: q[10],
@@ -1479,6 +1491,7 @@ impl GSSimFpsBody {
         };
         let mut s = read_state(sp);
         let (mut inp, mut mv) = full_in(sp);
+        inp.surface_max_speed_scale *= wet_scale(&mut self.space, s.position, m.collision);
         if timers & 1 != 0 {
             full::advance_timers(&mut mv, &mut inp, &ft, timers & 2 != 0);
         }

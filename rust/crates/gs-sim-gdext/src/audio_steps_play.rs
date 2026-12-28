@@ -232,6 +232,19 @@ impl StepPlay {
             .memory
             .snow
             .surface(&mut self.owner, t.snow, body, at, surface);
+        if surface != "snow" && self.memory.snow.puddle(body, at, t.snow.mask) {
+            self.stepped(key, &StringName::from("water"), loudness);
+            if self.manager.is_some() {
+                let id = if fast || landing {
+                    "footstep_water_run"
+                } else {
+                    "footstep_water"
+                };
+                self.sound(&StringName::from(id), at, loudness);
+                self.gear(t, key, body, opts, (fast, landing, loudness));
+            }
+            return;
+        }
         self.stepped(key, &surface, loudness);
         if self.manager.is_none() {
             return;
