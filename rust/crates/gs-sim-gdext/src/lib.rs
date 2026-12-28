@@ -1056,6 +1056,8 @@ mod zz_modifiers;
 mod zz_motor_turns;
 #[cfg(all(feature = "survivors", feature = "present"))]
 mod zz_onlookers;
+#[cfg(all(feature = "survivors", feature = "present"))]
+mod zz_frame;
 #[cfg(feature = "survivors")]
 mod zz_narrow;
 #[cfg(feature = "survivors")]
@@ -1068,6 +1070,8 @@ mod zz_sight;
 mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
+#[cfg(feature = "survivors")]
+mod zz_ticks;
 #[cfg(feature = "survivors")]
 mod zz_turn;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
