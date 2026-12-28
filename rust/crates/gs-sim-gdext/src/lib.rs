@@ -423,6 +423,8 @@ mod navedit;
 #[cfg(feature = "navjoin")]
 mod navjoin;
 #[cfg(feature = "navbuild")]
+mod navlabels;
+#[cfg(feature = "navbuild")]
 mod navline;
 #[cfg(feature = "navbuild")]
 mod navpoints;
