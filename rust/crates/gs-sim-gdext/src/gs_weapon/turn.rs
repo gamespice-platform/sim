@@ -25,9 +25,10 @@ const FOREVER: i64 = 0x7fff_ffff;
 const DRY: &str = "Nothing to spend.";
 
 /// What an arsenal's own class may define anew; a call that would change nothing is skipped only when it does not.
-static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["select", "begin_reload"]);
+static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["select", "begin_reload", "simulate_tick"]);
 const OWN_SELECT: u32 = 1;
 const OWN_RELOAD: u32 = 2;
+const OWN_TICK: u32 = 4;
 /// A behaviour that never refuses is not asked.
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["can_use", "_can_use"]);
 
@@ -70,7 +71,7 @@ fn scaled(authored: i64, from: i64, rate: i64) -> i64 {
 
 /// The weapon in hand.
 pub(super) struct Hand {
-    slot: Gd<Object>,
+    pub(super) slot: Gd<Object>,
     pub(super) def: Gd<Object>,
     pub(super) behaviour: Gd<Object>,
 }
@@ -83,6 +84,11 @@ pub(super) struct Turn<'a> {
 }
 
 type Out = Option<Gd<Object>>;
+
+/// Whether the arsenal's class has a `simulate_tick` of its own.
+pub(super) fn ticks_itself(arsenal: &Gd<Object>) -> bool {
+    ARSENAL.own(arsenal) & OWN_TICK != 0
+}
 
 /// Runs `act` on the arsenal's turn.
 pub(super) fn with<R>(arsenal: Gd<Object>, act: impl FnOnce(&mut Turn) -> R) -> R {
@@ -125,7 +131,8 @@ impl Turn<'_> {
         self.int(|k| &k._current)
     }
 
-    fn ticks(&self, def: &Gd<Object>, authored: i64) -> i64 {
+    /// `authored` ticks of `def` at this arsenal's rate (`GSWeaponArsenal.ticks_for`).
+    pub(super) fn ticks(&self, def: &Gd<Object>, authored: i64) -> i64 {
         scaled(authored, read(def, &self.k.authored_tick_rate), self.rate)
     }
 
@@ -143,7 +150,7 @@ impl Turn<'_> {
         hand.def.clone().call(&self.k.fire_mode_at, &[index]).try_to().unwrap_or(0)
     }
 
-    fn reserve(&self, pool: &StringName) -> i64 {
+    pub(super) fn reserve(&self, pool: &StringName) -> i64 {
         held::<Object>(&self.a, &self.k._ammo)
             .map(|ammo| read::<VarDictionary>(&ammo, &self.k._pools))
             .and_then(|pools| pools.get(pool.clone()))
@@ -174,7 +181,7 @@ impl Turn<'_> {
         read(&hand.def, &self.k.infinite_reserve) || self.reserve(&pool) >= cost
     }
 
-    fn charge_at(&self, def: &Gd<Object>, ticks: i64) -> f64 {
+    pub(super) fn charge_at(&self, def: &Gd<Object>, ticks: i64) -> f64 {
         let full = self.ticks_of(def, |k| &k.charge_ticks);
         if full <= 0 {
             return 1.0;
@@ -186,7 +193,7 @@ impl Turn<'_> {
 
     /// Ticks after which a held charge fires itself; 0 for no limit.
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // tick counts
-    fn max_hold(&self, def: &Gd<Object>) -> i64 {
+    pub(super) fn max_hold(&self, def: &Gd<Object>) -> i64 {
         if read::<i64>(def, &self.k.fire_mode) != CHARGE {
             return 0;
         }

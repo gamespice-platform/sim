@@ -133,6 +133,20 @@ pub(crate) fn godot_at(v: gs_sim_math::Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
+/// `last_known_position()`: where the brain last knew its target, or [`NOWHERE`].
+pub(crate) fn last_known_position(b: &Gd<Object>) -> Vector3 {
+    KEYS.with(|k| {
+        if BRAIN.own(b) & LAST_KNOWN != 0 {
+            b.clone()
+                .call(&k.last_known_position, &[])
+                .try_to()
+                .unwrap_or(NOWHERE)
+        } else {
+            last_known(k, b)
+        }
+    })
+}
+
 fn last_known(k: &Keys, b: &Gd<Object>) -> Vector3 {
     if held::<Object>(b, &k.context).is_none() {
         return NOWHERE;

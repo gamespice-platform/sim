@@ -83,6 +83,7 @@ names!(Keys {
     separation,
     spaced_direction = "_spaced_direction",
     stamp = "_stamp",
+    steer_along_path,
     steer_body = "_steer_body",
     steer_goal = "_steer_goal",
     steer_toward,
@@ -107,6 +108,7 @@ thread_local! {
 
 const CRUISE: u32 = 1;
 const STEER_TOWARD: u32 = 1 << 1;
+const STEER_ALONG_PATH: u32 = 1 << 2;
 const STEER_WITH_SPACING: u32 = 1 << 3;
 const FACE: u32 = 1 << 4;
 const HALT: u32 = 1 << 5;
@@ -196,6 +198,20 @@ fn toward(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) {
     } else {
         toward_here(k, b, to, speed, delta);
     }
+}
+
+/// `steer_along_path(to, speed, delta)`.
+pub(crate) fn steer_along_path(b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) {
+    KEYS.with(|k| {
+        if BRAIN.own(b) & STEER_ALONG_PATH != 0 {
+            b.clone().call(
+                &k.steer_along_path,
+                &[to.to_variant(), speed.to_variant(), delta.to_variant()],
+            );
+        } else {
+            along_path_here(k, b, to, speed, delta);
+        }
+    });
 }
 
 /// `steer_with_spacing(to, speed, delta, spacing)`.

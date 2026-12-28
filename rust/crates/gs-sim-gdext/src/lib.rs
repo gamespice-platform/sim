@@ -361,6 +361,10 @@ mod mesh_cut;
 mod motor;
 #[cfg(feature = "motor2d")]
 mod motor2d;
+#[cfg(all(feature = "motor2d", feature = "grid2d"))]
+mod gs_2d;
+mod gs_mobile;
+mod gs_player;
 #[cfg(feature = "motor")]
 mod motor_places;
 #[cfg(feature = "motor")]
@@ -857,8 +861,6 @@ mod weapon_reach;
     feature = "arms"
 ))]
 mod weapon_rest;
-#[cfg(feature = "weapon")]
-mod weapon_show;
 #[cfg(feature = "witches")]
 mod witches;
 #[cfg(feature = "world")]
@@ -908,6 +910,8 @@ mod worn_pose;
 mod worn_trail;
 #[cfg(feature = "world_hold")]
 mod zee_weapons;
+#[cfg(all(feature = "npc_ai_think", feature = "creature"))]
+mod zhm;
 #[cfg(feature = "zombie")]
 mod zombie;
 #[cfg(feature = "zombie")]

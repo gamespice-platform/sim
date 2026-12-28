@@ -6,7 +6,7 @@ use crate::names::{held, names, read, write};
 use crate::weapon::GSSimWeaponSpread;
 use crate::weapon_rest::Resting;
 use godot::prelude::*;
-use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
 use std::time::Instant;
 
 /// `GSWeaponBehaviour.REST_*`.
@@ -35,33 +35,35 @@ thread_local! {
     static RESTING: Resting = Resting::new();
 }
 
-/// Time spent per part of a tick, summed while a profiler has it on.
-#[derive(Default)]
+/// Time spent per part of a tick, summed while a profiler has it on. One for the process: a server may tick on
+/// another thread than the one that reads it.
 pub(super) struct Phases {
-    on: Cell<bool>,
-    us: Cell<[i64; 5]>,
-    calls: Cell<[i64; 3]>,
+    on: AtomicBool,
+    us: [AtomicI64; 5],
+    calls: [AtomicI64; 3],
 }
+
+static PHASES: Phases = Phases {
+    on: AtomicBool::new(false),
+    us: [const { AtomicI64::new(0) }; 5],
+    calls: [const { AtomicI64::new(0) }; 3],
+};
 
 impl Phases {
     pub(super) fn start(&self) -> Option<Instant> {
-        self.on.get().then(Instant::now)
+        self.on.load(Relaxed).then(Instant::now)
     }
 
     /// Adds the time since `lap` to `phase` and starts the next one.
     pub(super) fn lap(&self, phase: usize, lap: &mut Option<Instant>) {
         let Some(since) = lap else { return };
-        let mut us = self.us.get();
-        us[phase] += i64::try_from(since.elapsed().as_micros()).unwrap_or(0);
-        self.us.set(us);
+        self.us[phase].fetch_add(i64::try_from(since.elapsed().as_micros()).unwrap_or(0), Relaxed);
         *since = Instant::now();
     }
 
     pub(super) fn count(&self, what: usize) {
-        if self.on.get() {
-            let mut calls = self.calls.get();
-            calls[what] += 1;
-            self.calls.set(calls);
+        if self.on.load(Relaxed) {
+            self.calls[what].fetch_add(1, Relaxed);
         }
     }
 }
@@ -69,9 +71,7 @@ impl Phases {
 /// Runs the ticks of `GSWeaponArsenal`s.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimArsenalTurn {
-    phases: Phases,
-}
+pub struct GSSimArsenalTurn {}
 
 /// The arguments every behaviour call with the arsenal's rules ends in.
 fn rules(a: &Gd<Object>, k: &Keys) -> [Variant; 3] {
@@ -112,53 +112,73 @@ fn cooled(t: &mut Turn, tick: i64) {
     t.expire_buffer(tick);
 }
 
-impl GSSimArsenalTurn {
-    /// An idle tick that asks the behaviour itself: resting when it may, else posed.
-    fn idle_asked(&self, t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
-        t.let_go();
-        self.phases.count(1);
-        let mut lap = self.phases.start();
-        let mut hand = t.hand()?;
-        let mut ctx: Option<Gd<Object>> = None;
-        if read::<bool>(&t.a, &k.idle_rest_skip)
-            && let Some(still) = read_callable(&t.a, &k.idle_still)
-        {
-            let split = read_callable(&t.a, &k._posture_unless_still);
-            let kind = if split.is_some() {
-                hand.behaviour.call(&k.rest_ready, &[]).try_to().unwrap_or(REST_UNSPLIT)
-            } else {
-                REST_UNSPLIT
-            };
-            let rested = match (kind, split) {
-                (REST_FREE, _) => true,
-                // One motion read answers both the stillness and the posture.
-                (REST_IF_STILL, Some(split)) => {
-                    ctx = split.call(&[]).try_to::<Option<Gd<Object>>>().ok().flatten();
-                    if ctx.is_none() {
-                        hand.behaviour.call(&k.rest_take, &[kind.to_variant()]);
-                    }
-                    ctx.is_none()
+/// An idle tick that asks the behaviour itself: resting when it may, else posed.
+fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
+    t.let_go();
+    PHASES.count(1);
+    let mut lap = PHASES.start();
+    let mut hand = t.hand()?;
+    let mut ctx: Option<Gd<Object>> = None;
+    if read::<bool>(&t.a, &k.idle_rest_skip)
+        && let Some(still) = read_callable(&t.a, &k.idle_still)
+    {
+        let split = read_callable(&t.a, &k._posture_unless_still);
+        let kind = if split.is_some() {
+            hand.behaviour.call(&k.rest_ready, &[]).try_to().unwrap_or(REST_UNSPLIT)
+        } else {
+            REST_UNSPLIT
+        };
+        let rested = match (kind, split) {
+            (REST_FREE, _) => true,
+            // One motion read answers both the stillness and the posture.
+            (REST_IF_STILL, Some(split)) => {
+                ctx = split.call(&[]).try_to::<Option<Gd<Object>>>().ok().flatten();
+                if ctx.is_none() {
+                    hand.behaviour.call(&k.rest_take, &[kind.to_variant()]);
                 }
-                (REST_UNSPLIT, _) => hand.behaviour.call(&k.rest_tick, &[still.to_variant()]).booleanize(),
-                _ => false,
-            };
-            if rested {
-                self.phases.lap(3, &mut lap);
-                self.phases.count(2);
-                return t.idle();
+                ctx.is_none()
             }
+            (REST_UNSPLIT, _) => hand.behaviour.call(&k.rest_tick, &[still.to_variant()]).booleanize(),
+            _ => false,
+        };
+        if rested {
+            PHASES.lap(3, &mut lap);
+            PHASES.count(2);
+            return t.idle();
         }
-        self.phases.lap(3, &mut lap);
-        if ctx.is_none()
-            && let Some(ask) = read_callable(&t.a, &k.idle_posture)
-        {
-            ctx = ask.call(&[]).try_to::<Option<Gd<Object>>>().ok().flatten();
-        }
-        hand.behaviour.call(&k.behaviour_tick, &[ctx.to_variant()]);
-        self.phases.lap(4, &mut lap);
-        t.idle()
     }
+    PHASES.lap(3, &mut lap);
+    if ctx.is_none()
+        && let Some(ask) = read_callable(&t.a, &k.idle_posture)
+    {
+        ctx = ask.call(&[]).try_to::<Option<Gd<Object>>>().ok().flatten();
+    }
+    hand.behaviour.call(&k.behaviour_tick, &[ctx.to_variant()]);
+    PHASES.lap(4, &mut lap);
+    t.idle()
+}
 
+/// [`GSSimArsenalTurn::idle_tick`] for native callers.
+pub(super) fn idle(arsenal: Gd<Object>) -> Option<Gd<Object>> {
+    KEYS.with(|k| turn::with(arsenal, |t| idle_asked(t, k)))
+}
+
+/// [`GSSimArsenalTurn::tick`] for native callers. An arsenal class with its own `simulate_tick` is asked instead.
+pub(super) fn full(
+    mut arsenal: Gd<Object>,
+    command: &Gd<Object>,
+    ctx: &mut Gd<Object>,
+    previous: Option<Gd<Object>>,
+    gate: bool,
+) -> Option<Gd<Object>> {
+    if turn::ticks_itself(&arsenal) {
+        let args = [command.to_variant(), ctx.to_variant(), previous.to_variant()];
+        return arsenal.call("simulate_tick", &args).try_to().ok();
+    }
+    turn::with(arsenal, |t| t.run(command, ctx, previous, Framed { gate, clock: &PHASES }))
+}
+
+impl GSSimArsenalTurn {
     /// Hands the behaviour one posture row; what it did with it.
     fn row(t: &Turn, hand: &mut Hand, row: &PackedFloat64Array, rest: bool, k: &Keys) -> i64 {
         let [rules, cone, rate] = rules(&t.a, k);
@@ -198,7 +218,7 @@ impl GSSimArsenalTurn {
     }
 }
 
-fn read_any(a: &Gd<Object>, name: &StringName) -> godot::builtin::AnyArray {
+pub(super) fn read_any(a: &Gd<Object>, name: &StringName) -> godot::builtin::AnyArray {
     a.get(name).to()
 }
 
@@ -215,14 +235,14 @@ impl GSSimArsenalTurn {
         gate: bool,
     ) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimArsenalTurn.tick");
-        turn::with(arsenal, |t| t.run(&command, &mut ctx, previous, Framed { gate, clock: &self.phases }))
+        turn::with(arsenal, |t| t.run(&command, &mut ctx, previous, Framed { gate, clock: &PHASES }))
     }
 
     /// A tick with nothing pressed and nothing due.
     #[func]
     fn idle_tick(&self, arsenal: Gd<Object>) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimArsenalTurn.idle_tick");
-        KEYS.with(|k| turn::with(arsenal, |t| self.idle_asked(t, k)))
+        idle(arsenal)
     }
 
     /// [`Self::idle_tick`] with the carrier's posture as a row.
@@ -232,22 +252,22 @@ impl GSSimArsenalTurn {
         KEYS.with(|k| {
             turn::with(arsenal, |t| {
                 if read_callable(&t.a, &k.idle_posture).is_none() {
-                    return self.idle_asked(t, k);
+                    return idle_asked(t, k);
                 }
-                let mut lap = self.phases.start();
+                let mut lap = PHASES.start();
                 let rest = still
                     && read::<bool>(&t.a, &k.idle_rest_skip)
                     && read_callable(&t.a, &k.idle_still).is_some();
                 let took = Self::row(t, &mut t.hand()?, &row, rest, k);
                 if took == ROW_DECLINED {
-                    return self.idle_asked(t, k);
+                    return idle_asked(t, k);
                 }
                 t.let_go();
-                self.phases.count(1);
+                PHASES.count(1);
                 if took == ROW_RESTED {
-                    self.phases.count(2);
+                    PHASES.count(2);
                 }
-                self.phases.lap(if took == ROW_RESTED { 3 } else { 4 }, &mut lap);
+                PHASES.lap(if took == ROW_RESTED { 3 } else { 4 }, &mut lap);
                 t.idle()
             })
         })
@@ -266,12 +286,12 @@ impl GSSimArsenalTurn {
         KEYS.with(|k| {
             turn::with(arsenal, |t| {
                 t.advance_reload(tick);
-                let mut lap = self.phases.start();
+                let mut lap = PHASES.start();
                 if Self::row(t, &mut t.hand()?, &row, false, k) == ROW_DECLINED {
                     posed(t, tick, gate, k);
                 }
-                self.phases.count(0);
-                self.phases.lap(1, &mut lap);
+                PHASES.count(0);
+                PHASES.lap(1, &mut lap);
                 cooled(t, tick);
                 t.cooled_out(tick)
             })
@@ -361,34 +381,35 @@ impl GSSimArsenalTurn {
     #[func]
     fn set_phase_timers(&self, on: bool) {
         crate::calls::hit("GSSimArsenalTurn.set_phase_timers");
-        self.phases.on.set(on);
+        PHASES.on.store(on, Relaxed);
     }
 
     #[func]
     fn phase_timers(&self) -> bool {
         crate::calls::hit("GSSimArsenalTurn.phase_timers");
-        self.phases.on.get()
+        PHASES.on.load(Relaxed)
     }
 
     /// Microseconds per part of a tick, in the order of `GSWeaponArsenal.PHASES`.
     #[func]
     fn phase_us(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimArsenalTurn.phase_us");
-        PackedInt64Array::from(self.phases.us.get())
+        PackedInt64Array::from(PHASES.us.each_ref().map(|us| us.load(Relaxed)))
     }
 
     /// Full ticks, idle ticks, and idle ticks that rested.
     #[func]
     fn phase_calls(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimArsenalTurn.phase_calls");
-        PackedInt64Array::from(self.phases.calls.get())
+        PackedInt64Array::from(PHASES.calls.each_ref().map(|calls| calls.load(Relaxed)))
     }
 
     #[func]
     fn clear_phases(&self) {
         crate::calls::hit("GSSimArsenalTurn.clear_phases");
-        self.phases.us.take();
-        self.phases.calls.take();
+        for sum in PHASES.us.iter().chain(&PHASES.calls) {
+            sum.store(0, Relaxed);
+        }
     }
 }
 

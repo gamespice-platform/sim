@@ -1,7 +1,15 @@
-//! `GSSimScoreRank`: gs-match's `GSScoreboard.ranked()` order natively. Stateless; the script sort stays the
-//! fallback and the specification.
+//! `GSSimScoreRank`: gs-match's `GSScoreboard.ranked()`. Stateless.
 
+use godot::builtin::AnyArray;
 use godot::prelude::*;
+
+use crate::names::{names, read};
+
+names!(Keys { score, kills, deaths, key });
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
 
 /// The display order of scoreboard records.
 #[derive(GodotClass)]
@@ -10,6 +18,38 @@ pub struct GSSimScoreRank {}
 
 #[godot_api]
 impl GSSimScoreRank {
+    /// The records best first: score, kills (high first), deaths (low first), key (code points).
+    #[func]
+    fn ranked(&self, records: AnyArray) -> Array<Gd<Object>> {
+        crate::calls::hit("GSSimScoreRank.ranked");
+        let records: Vec<Gd<Object>> = records
+            .iter_shared()
+            .filter_map(|record| record.try_to().ok())
+            .collect();
+        let keys: Vec<String> = KEYS.with(|names| {
+            records
+                .iter()
+                .map(|record| read::<GString>(record, &names.key).to_string())
+                .collect()
+        });
+        let rows: Vec<gs_sim_rank::Row> = KEYS.with(|names| {
+            records
+                .iter()
+                .zip(&keys)
+                .map(|(record, key)| gs_sim_rank::Row {
+                    score: read(record, &names.score),
+                    kills: read(record, &names.kills),
+                    deaths: read(record, &names.deaths),
+                    key,
+                })
+                .collect()
+        });
+        gs_sim_rank::order(&rows)
+            .iter()
+            .map(|&row| records[row as usize].clone())
+            .collect()
+    }
+
     /// Indices into the four parallel arrays, best first: score, kills (high first), deaths (low first), key (code points).
     #[func]
     fn order(

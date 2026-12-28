@@ -2,7 +2,7 @@
 //! nothing: the script sends its fields and stores the answer.
 
 use godot::prelude::*;
-use gs_sim_hold::view_hands::{Input, number, point, stowed};
+use gs_sim_hold::view_hands::{Input, number, point, stow_weight, stowed};
 
 use crate::world_hold::{gt, gv, v3, xf};
 
@@ -71,6 +71,13 @@ impl GSSimViewHands {
         ]
         .into_iter()
         .collect()
+    }
+
+    /// How much of the common stow a gun `deploy` of the way up shows.
+    #[func]
+    fn stow_weight(&self, deploy: f64) -> f64 {
+        crate::calls::hit("GSSimViewHands.stow_weight");
+        stow_weight(deploy)
     }
 
     /// The animated node's transform `w` of the way to the common stow, `below` being the aim, holder and model under it.
