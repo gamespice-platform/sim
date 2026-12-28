@@ -1,6 +1,6 @@
 //! `GSSimReloadSequence`: one composed fc-weapons reload (`AwReloadSequence`). The script composes it and hands its
 //! tables over once; a frame then asks for the hands and the bolt (`frame`) and has a view model's magazine, carried parts and bolt stood where
-//! they are (`show`).
+//! they are (`show`, `show_plain`).
 
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -8,7 +8,7 @@ use gs_sim_hold::reload_seq::{Rows, Sequence};
 use gs_sim_math::maxf;
 
 use crate::names::{held, names, read};
-use crate::world_hold::{gt, xf};
+use crate::world_hold::{gt, gv, xf};
 
 names!(ShowNames {
     art = "_art",
@@ -127,15 +127,7 @@ impl GSSimReloadSequence {
             }
             let playing = f > 0.0 && f < 1.0;
             if let Some(mut parts) = held::<Node3D>(&view, &k.props) {
-                let to_holder = holder.get_transform();
-                let scale = maxf(f64::from(to_holder.basis.get_scale().x), LEAST_SCALE);
-                self.stand(
-                    &mut parts,
-                    if playing { f } else { -1.0 },
-                    to_holder.affine_inverse(),
-                    read::<f64>(&seq, &k.prop_scale) / scale,
-                    k,
-                );
+                self.stand_in(&mut parts, f, &holder, &seq, k);
             } else if !read::<StringName>(&art, &k.hide_during_reload).is_empty()
                 && held::<Node3D>(&view, &k.weapon).is_some()
                 && let Ok(Some(mut own)) = view
@@ -152,9 +144,65 @@ impl GSSimReloadSequence {
             view.call(&k.set_bolt, &[back.to_variant(), lift.to_variant()]);
         });
     }
+
+    /// [`Self::show`] for a view model without a bolt to draw (`ZeeViewModel`), whose gun may have a magazine node of
+    /// its own (`_own_magazine`) beside the carried parts: that one, when there is one, is the seated magazine.
+    #[func]
+    fn show_plain(&self, mut view: Gd<Node3D>, f: f64) {
+        crate::calls::hit("GSSimReloadSequence.show_plain");
+        KEYS.with(|k| {
+            let (Some(mut art), Some(seq), Some(holder)) = (
+                held::<Object>(&view, &k.art),
+                held::<Object>(&view, &k.seq),
+                held::<Node3D>(&view, &k.holder),
+            ) else {
+                return;
+            };
+            let out = self.sequence.own_magazine_out(f);
+            let own = view
+                .call(&k.own_magazine, &[])
+                .try_to::<Option<Gd<Node3D>>>()
+                .ok()
+                .flatten();
+            if let Some(mut magazine) = held::<Node3D>(&view, &k.magazine) {
+                let loose: bool = read(&art, &k.magazine_loose);
+                magazine.set_visible(!loose && !out && own.is_none());
+                if let Ok(rest) = art.call(&k.magazine_transform, &[]).try_to::<Transform3D>() {
+                    magazine.set_transform(rest);
+                }
+            }
+            if let Some(mut own) = own {
+                own.set_visible(!out);
+            }
+            if let Some(mut parts) = held::<Node3D>(&view, &k.props) {
+                self.stand_in(&mut parts, f, &holder, &seq, k);
+            }
+        });
+    }
 }
 
 impl GSSimReloadSequence {
+    /// The support hand and the firing hand's offset from its grip at `f`, in the aim node's space.
+    pub(crate) fn hands(&self, f: f64) -> (Vector3, Vector3) {
+        (
+            gv(self.sequence.left_hand(f)),
+            gv(self.sequence.right_offset(f)),
+        )
+    }
+
+    /// Stands the carried parts of `seq` under a view model's `holder` at `f`, none outside the reload.
+    fn stand_in(&self, parts: &mut Gd<Node3D>, f: f64, holder: &Gd<Node3D>, seq: &Gd<Object>, k: &ShowNames) {
+        let to_holder = holder.get_transform();
+        let scale = maxf(f64::from(to_holder.basis.get_scale().x), LEAST_SCALE);
+        self.stand(
+            parts,
+            if f > 0.0 && f < 1.0 { f } else { -1.0 },
+            to_holder.affine_inverse(),
+            read::<f64>(seq, &k.prop_scale) / scale,
+            k,
+        );
+    }
+
     /// Stands every carried part at `f`. A part is built by the script's `_build` when it is first in sight; the gun's
     /// own magazine is in its well until the hand pulls it and out of sight while the hand fetches the next.
     fn stand(&self, parts: &mut Gd<Node3D>, f: f64, to_holder: Transform3D, size: f64, k: &ShowNames) {

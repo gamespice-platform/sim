@@ -46,6 +46,7 @@ const MODULES := {
 	&"zee_wall": &"GSSimZeeWallView",
 	&"zee_view": &"GSSimZeeView",
 	&"zee_magazine": &"GSSimZeeMagazine",
+	&"zee_hands": &"GSSimZeeHands",
 	&"charge_fx": &"GSSimChargeFx",
 	&"laser_sight": &"GSSimLaserSight",
 	&"view_overlay": &"GSSimViewOverlay",

@@ -2,21 +2,18 @@
 //! sequence, one call a frame, timed to the pose's reload keys: out while the gun rolls onto its side (0.10 to 0.28), in
 //! the hand from 0.36, seated with the jolt at 0.58.
 //!
-//! The support hand and the hand-fed round stay hooks of the view model, asked only in the frames that carry something.
+//! What the hand carries follows the one support hand (`super::hands`).
 
-use godot::builtin::AnyDictionary;
 use godot::classes::{Node3D, RefCounted};
 use godot::prelude::*;
 
+use super::hands::{fed_round, in_hand};
 use crate::names::{held, names, read};
 
 names!(MagazineNames {
     art = "_art",
-    holder = "_holder",
     magazine = "_magazine",
     feeds = "_feeds",
-    support_hand = "_support_hand",
-    fed_round = "_fed_round",
     magazine_loose,
     magazine_carry,
 });
@@ -47,14 +44,6 @@ fn tipped(rest: Basis, degrees: f64) -> Basis {
     rest * Basis::from_axis_angle(Vector3::RIGHT, degrees.to_radians() as f32)
 }
 
-/// Where the support hand holds something `carry` over it, in the holder's (model) space.
-fn in_hand(view: &mut Gd<Node3D>, carry: Vector3, k: &MagazineNames) -> Option<Vector3> {
-    let holder = held::<Node3D>(view, &k.holder)?;
-    let hand = view.call(&k.support_hand, &[]).try_to::<Vector3>().ok()?;
-    let at = holder.get_transform().affine_inverse() * (hand + carry);
-    at.is_finite().then_some(at)
-}
-
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimZeeMagazine {}
@@ -64,7 +53,7 @@ impl GSSimZeeMagazine {
     /// Places the view's separate magazine at `f` of the reload. `rest` is where it is seated, `own` the gun model's
     /// own magazine, which the separate one stands in for only while it is out of the gun.
     #[func]
-    fn place(mut view: Gd<Node3D>, f: f64, rest: Transform3D, own: Option<Gd<Node3D>>) {
+    fn place(view: Gd<Node3D>, f: f64, rest: Transform3D, own: Option<Gd<Node3D>>) {
         crate::calls::hit("GSSimZeeMagazine.place");
         KEYS.with(|k| {
             let (Some(art), Some(mut magazine)) = (
@@ -84,28 +73,23 @@ impl GSSimZeeMagazine {
             let mut at = rest;
             if read::<bool>(&view, &k.feeds) {
                 // Fetched, carried to where its push starts and pushed home.
-                let fed = view
-                    .call(&k.fed_round, &[f.to_variant()])
-                    .try_to::<AnyDictionary>()
-                    .ok()
-                    .and_then(|row| row.get("at"))
-                    .and_then(|at| at.try_to::<Vector3>().ok());
+                let fed = fed_round(&view, &art, f);
                 shown = fed.is_some();
                 at.origin = fed.unwrap_or(rest.origin);
             } else if read::<bool>(&art, &k.magazine_loose) {
                 shown = carried;
                 if shown {
-                    at.origin = in_hand(&mut view, FINGERTIPS, k).unwrap_or(rest.origin);
+                    at.origin = in_hand(&view, FINGERTIPS).unwrap_or(rest.origin);
                 }
             } else if let Some((down, tip)) = fall(f) {
                 at = Transform3D::new(tipped(rest.basis, tip), rest.origin + down);
             } else if (GONE..FETCHED).contains(&f) {
                 shown = false;
-            } else if carried && held::<Node3D>(&view, &k.holder).is_some() {
+            } else if carried {
                 let settle = (f - FETCHED) / (SEATED - FETCHED);
                 let carry: Vector3 = read(&art, &k.magazine_carry);
                 let carry = carry.lerp(PALM, settle.powi(3) as f32);
-                at.origin = in_hand(&mut view, carry, k).unwrap_or(rest.origin);
+                at.origin = in_hand(&view, carry).unwrap_or(rest.origin);
                 at.basis = tipped(rest.basis, -20.0 * (1.0 - settle));
             }
             magazine.set_visible(shown && (!has_own || own_out));
