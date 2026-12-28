@@ -580,4 +580,77 @@ impl GSSimZzBoxRules {
             }
         }
     }
+
+    #[func]
+    fn acid(boxes: Obj, fx: VarDictionary, player: Obj, delta: f64, kind: Variant) {
+        crate::calls::hit("GSSimZzBoxRules.acid");
+        if let Some(mut game) = obj(&boxes, "game") {
+            let dps = real(&at(&data_of(&fx), "dps"));
+            hurt(&mut game, &player, dps * delta, &kind);
+        }
+    }
+
+    #[func]
+    fn lava(boxes: Obj, fx: VarDictionary, player: Obj, delta: f64, kind: Variant) {
+        crate::calls::hit("GSSimZzBoxRules.lava");
+        if let Some(mut game) = obj(&boxes, "game") {
+            slow_down(&player, &fx);
+            let dps = real(&at(&data_of(&fx), "dps"));
+            hurt(&mut game, &player, dps * delta, &kind);
+        }
+    }
+
+    #[func]
+    fn fire(boxes: Obj, fx: VarDictionary, mut player: Obj, delta: f64, linger: f64, kind: Variant) {
+        crate::calls::hit("GSSimZzBoxRules.fire");
+        if let Some(mut game) = obj(&boxes, "game") {
+            let until = real(&player.get("burning_until")).max(now(&mut game) + linger);
+            player.set("burning_until", &until.to_variant());
+            let dps = real(&at(&data_of(&fx), "dps"));
+            hurt(&mut game, &player, dps * delta, &kind);
+        }
+    }
+
+    /// Zaps a survivor on a live floor who moves, fires or switches weapon.
+    #[func]
+    fn electric(mut boxes: Obj, fx: VarDictionary, mut player: Obj, linger: f64, kind: Variant) {
+        crate::calls::hit("GSSimZzBoxRules.electric");
+        let Some(mut game) = obj(&boxes, "game") else {
+            return;
+        };
+        let Some(controller) = obj(&player, "controller") else {
+            return;
+        };
+        if !alive(&mut player) {
+            return;
+        }
+        let data = data_of(&fx);
+        let held = player.call("held_id", &[]);
+        let id = player.get("player_id");
+        let Ok(mut seen) = at(&data, "held").try_to::<VarDictionary>() else {
+            return;
+        };
+        let switched = seen.get(&id).is_some_and(|before| before != held);
+        seen.set(&id, &held);
+        let moving = obj(&controller, "state").is_some_and(|state| {
+            let velocity = state.get("velocity").try_to::<Vector3>().unwrap_or_default();
+            velocity.length() as f64 > real(&at(&data, "still_speed"))
+        });
+        if !(switched || player.get("previous_fire").booleanize() || moving) {
+            return;
+        }
+        let time = now(&mut game);
+        player.set("zapped_until", &(time + linger).to_variant());
+        let Ok(mut next) = at(&data, "next").try_to::<VarDictionary>() else {
+            return;
+        };
+        if time < next.get(&id).map_or(0.0, |v| real(&v)) {
+            return;
+        }
+        let box_id = name_of(&at(&fx, "box"));
+        let wait = number(&mut boxes, &box_id, "interval", &[0.5]);
+        next.set(&id, &(time + wait).to_variant());
+        let damage = number(&mut boxes, &box_id, "damage", &[12.0]);
+        hurt(&mut game, &player, damage, &kind);
+    }
 }
