@@ -222,6 +222,7 @@ const MODULES := {
 	&"round_frame": &"GSSimRoundFrame",
 	&"murder_guns": &"GSSimMurderGuns",
 	&"replay_log": &"GSSimReplayLog",
+	&"flashlight_walk": &"GSSimFlashlightWalk",
 	&"murder_minds": &"GSSimMurderMinds",
 	&"murder_tick": &"GSSimMurderTick",
 	&"prop_tick": &"GSSimPropTick",

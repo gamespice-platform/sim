@@ -199,6 +199,7 @@ mod flare;
 #[cfg(feature = "present")]
 mod flash_crowd;
 mod flash_petals;
+mod flashlight;
 #[cfg(feature = "trace")]
 mod flat_trace;
 mod flights;
