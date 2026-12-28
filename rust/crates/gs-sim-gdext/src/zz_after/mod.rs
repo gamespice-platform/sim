@@ -7,6 +7,7 @@ use godot::builtin::Aabb;
 use godot::prelude::*;
 
 use crate::mode_switch::{self, columns, AIR, GROUND, NOCLIP};
+use crate::zz_own;
 
 /// `zz_after_move_lane.gd`.
 const FORCES: i64 = 1;
@@ -33,6 +34,37 @@ struct Bound {
     own_ride: bool,
     own_forces: bool,
     own_downed: bool,
+    own_before: bool,
+}
+
+/// The map's mechanics as the survivor reaches them: `native` is its own GameSpice Sim twin, asked straight while the
+/// script says none of the wrappers again.
+struct Mechanics {
+    script: Gd<Object>,
+    native: Option<Gd<Object>>,
+    /// Whether `ladder_boxes` is the stock one, which builds its list once.
+    stock_ladders: bool,
+}
+
+impl Mechanics {
+    fn new(script: Gd<Object>) -> Self {
+        let stock = !zz_own::says_again(&script, &["carry", "push_at", "gravity_at", "pose_at"]);
+        let native = stock.then(|| script.get("native").try_to::<Gd<Object>>().ok()).flatten();
+        let stock_ladders = !zz_own::says_again(&script, &["ladder_boxes"]);
+        Self { script, native, stock_ladders }
+    }
+
+    /// The method `named` of the script, or `method` of its twin with the script as the owner.
+    fn ask(&mut self, named: &str, method: &str, with: &[Variant]) -> Variant {
+        match self.native.as_mut() {
+            Some(native) => {
+                let mut all = vec![self.script.to_variant()];
+                all.extend_from_slice(with);
+                native.call(method, &all)
+            }
+            None => self.script.call(named, with),
+        }
+    }
 }
 
 #[derive(GodotClass)]
@@ -40,7 +72,11 @@ struct Bound {
 pub struct GSSimZzAfterMove {
     bound: Option<Bound>,
     /// The mechanics and motor last seen, and the modifier indices read from the motor.
-    mechanics: Option<InstanceId>,
+    mechanics: Option<Mechanics>,
+    /// The mechanics the ladder's boxes were read from.
+    laddered: Option<InstanceId>,
+    /// `mechanics_fn` as last seen, and the game it reads the map of when it is the stock `_mechanics_of_map`.
+    source: Option<(Callable, Option<Gd<Object>>)>,
     motor: Option<InstanceId>,
     wading: i64,
     busy: i64,
@@ -95,7 +131,7 @@ fn near(
 impl GSSimZzAfterMove {
     /// Binds [param player]. [param with]: life down, crawl speed, crawl hold ticks, water none, water eyes, the
     /// wading and busy modifiers, then whether swim and ladder are subclasses and whether the player overrides
-    /// `_ride`, `_volume_forces`, `_downed_tick`.
+    /// `_ride`, `_volume_forces`, `_downed_tick`, `_before_tick`.
     #[func]
     fn bind(&mut self, player: Gd<Object>, with: VarArray) {
         crate::calls::hit("GSSimZzAfterMove.bind");
@@ -115,9 +151,28 @@ impl GSSimZzAfterMove {
             own_ride: at(9).booleanize(),
             own_forces: at(10).booleanize(),
             own_downed: at(11).booleanize(),
+            own_before: at(12).booleanize(),
         });
         self.motor = None;
         self.mechanics = None;
+        self.laddered = None;
+        self.source = None;
+    }
+
+    /// The controller's `before_fn`: the movers posed for [param tick] before the move.
+    #[func]
+    fn before(&mut self, tick: i64) {
+        crate::calls::hit("GSSimZzAfterMove.before");
+        let Some(b) = self.bound.as_ref() else { return };
+        let mut player = b.player.clone();
+        if b.own_before {
+            player.call("_before_tick", &[tick.to_variant()]);
+            return;
+        }
+        self.read_mechanics(&player);
+        if let Some(mech) = self.mechanics.as_mut() {
+            mech.ask("pose_at", "pose", &[tick.to_variant()]);
+        }
     }
 
     /// `near` for a check: the kinds of volume near [param at].
@@ -149,23 +204,20 @@ impl GSSimZzAfterMove {
             self.wading = index(&b.wading);
             self.busy = index(&b.busy);
         }
-        let mut mechanics = player
-            .get("mechanics_fn")
-            .try_to::<Callable>()
-            .ok()
-            .filter(Callable::is_valid)
-            .and_then(|f| f.call(&[]).try_to::<Gd<Object>>().ok());
-        let mech_variant = mechanics.as_ref().map_or(Variant::nil(), |m| m.to_variant());
+        self.read_mechanics(&player);
+        let Some(b) = self.bound.as_ref() else { return };
+        let script = self.mechanics.as_ref().map(|m| m.script.clone());
+        let mech_variant = script.as_ref().map_or(Variant::nil(), |m| m.to_variant());
 
         // The ride: somebody standing on a mover goes where it goes.
         if b.own_ride {
             player.call("_ride", &[tick.to_variant(), state.to_variant(), mech_variant.clone()]);
-        } else if let Some(mech) = mechanics.as_mut() {
+        } else if let Some(mech) = self.mechanics.as_mut() {
             let ground = int(&state, "ground_id");
             if let Some(at) = columns(&state).filter(|c| c.mode == GROUND && ground != 0) {
                 let from = player.get("position").try_to::<Vector3>().unwrap_or(at.position);
                 let with = [ground.to_variant(), from.to_variant(), tick.to_variant()];
-                let moved = mech.call("carry", &with).try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+                let moved = mech.ask("carry", "carry", &with).try_to::<Vector3>().unwrap_or(Vector3::ZERO);
                 if moved != Vector3::ZERO {
                     let to = at.position + moved;
                     state.clone().set("position", &to.to_variant());
@@ -174,27 +226,28 @@ impl GSSimZzAfterMove {
             }
         }
 
-        // The ladder boxes are one list a map, refilled in place: read again for another map, or while empty.
-        let seen = mechanics.as_ref().map(|m| m.instance_id());
-        if let Some(mech) = mechanics.as_mut() {
-            let empty = ladder.get("volumes").try_to::<Array<Aabb>>().map_or(true, |v| v.is_empty());
-            if seen != self.mechanics || empty {
-                let boxes = mech.call("ladder_boxes", &[]);
+        // The ladder boxes are one list a map, refilled in place: read again for another map, or while unbuilt.
+        let seen = script.as_ref().map(|m| m.instance_id());
+        if let Some(mech) = self.mechanics.as_mut() {
+            let unread = ladder.get("volumes").try_to::<Array<Aabb>>().map_or(true, |v| v.is_empty())
+                && !(mech.stock_ladders && mech.script.get("_ladders_built").booleanize());
+            if seen != self.laddered || unread {
+                let boxes = mech.script.call("ladder_boxes", &[]);
                 ladder.set("volumes", &boxes);
             }
         }
-        self.mechanics = seen;
+        self.laddered = seen;
 
         let Some(at) = columns(&state) else { return };
         let near = match object(&player, "after_move") {
-            Some(mut lane) => near(&mut lane, mechanics.as_ref(), at.position, &tunables, &swim, &ladder),
+            Some(mut lane) => near(&mut lane, script.as_ref(), at.position, &tunables, &swim, &ladder),
             None => ALL,
         };
 
         if near & FORCES != 0 {
             if b.own_forces {
                 player.call("_volume_forces", &[state.to_variant(), mech_variant.clone()]);
-            } else if let Some(mech) = mechanics.as_mut() {
+            } else if let Some(mech) = self.mechanics.as_mut() {
                 volume_forces(&player, mech, &mut motor, &tunables, &state);
             }
         }
@@ -233,8 +286,8 @@ impl GSSimZzAfterMove {
 
         let Some(at) = columns(&state) else { return };
         let level = if near & WATER != 0 {
-            let eye = player.call("eye_position", &[]);
-            player.call("level_at", &[at.position.to_variant(), eye]).try_to::<i64>().unwrap_or(b.water_none)
+            let eye = zz_own::eye_position(&player, &state);
+            zz_own::level_at(&mut player, at.position, eye, &swim, b.water_none)
         } else {
             b.water_none
         };
@@ -257,6 +310,32 @@ impl GSSimZzAfterMove {
 }
 
 impl GSSimZzAfterMove {
+    /// What `mechanics_fn` gives now: the stock one (`ZzGame._mechanics_of_map`) is the map's, read without a call.
+    fn read_mechanics(&mut self, player: &Gd<Object>) {
+        let fn_now = player.get("mechanics_fn").try_to::<Callable>().ok().filter(Callable::is_valid);
+        let script = fn_now.and_then(|f| {
+            if self.source.as_ref().is_none_or(|(seen, _)| *seen != f) {
+                let game = f.object().filter(|game| {
+                    f.method_name().is_some_and(|n| n == "_mechanics_of_map")
+                        && !zz_own::says_again(game, &["_mechanics_of_map"])
+                });
+                self.source = Some((f.clone(), game));
+            }
+            match self.source.as_ref().and_then(|(_, game)| game.as_ref()) {
+                Some(game) => object(game, "map").and_then(|map| object(&map, "mechanics")),
+                None => f.call(&[]).try_to::<Gd<Object>>().ok(),
+            }
+        });
+        match script {
+            None => self.mechanics = None,
+            Some(script) => {
+                if self.mechanics.as_ref().is_none_or(|m| m.script.instance_id() != script.instance_id()) {
+                    self.mechanics = Some(Mechanics::new(script));
+                }
+            }
+        }
+    }
+
     /// A downed survivor who may not crawl with what they hold is rooted (BUSY), on every end that simulates them.
     fn downed(&self, player: &mut Gd<Object>, motor: &mut Gd<Object>, state: &Gd<Object>) {
         let Some(b) = self.bound.as_ref() else { return };
@@ -269,7 +348,7 @@ impl GSSimZzAfterMove {
             player.set("_crawl_ticks", &ticks.to_variant());
         }
         // `can_crawl_now` is the downed rules' answer, asked only of somebody down.
-        let root = down && !player.call("can_crawl_now", &[]).booleanize();
+        let root = down && !zz_own::can_crawl_now(player);
         if root && !modified(state, self.busy) {
             let added = motor.call("add_modifier", &[state.to_variant(), b.busy.to_variant()]).booleanize();
             player.set("_rooted", &added.to_variant());
@@ -282,7 +361,7 @@ impl GSSimZzAfterMove {
 
 /// `ZzPlayer._volume_forces`: the map's push and gravity volumes, on every end that simulates the survivor.
 fn volume_forces(
-    player: &Gd<Object>, mech: &mut Gd<Object>, motor: &mut Gd<Object>, tunables: &Gd<Object>, state: &Gd<Object>,
+    player: &Gd<Object>, mech: &mut Mechanics, motor: &mut Gd<Object>, tunables: &Gd<Object>, state: &Gd<Object>,
 ) {
     let Some(at) = columns(state) else { return };
     if at.mode == NOCLIP {
@@ -290,7 +369,7 @@ fn volume_forces(
     }
     let height = number(tunables, "stand_height");
     let with = [at.position.to_variant(), height.to_variant()];
-    let push = mech.call("push_at", &with).try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+    let push = mech.ask("push_at", "push_at", &with).try_to::<Vector3>().unwrap_or(Vector3::ZERO);
     let mut velocity = at.velocity;
     let mut mode = at.mode;
     let mut changed = false;
@@ -308,7 +387,7 @@ fn volume_forces(
             }
         }
     }
-    let scale = mech.call("gravity_at", &with).try_to::<f64>().unwrap_or(1.0);
+    let scale = mech.ask("gravity_at", "gravity_at", &with).try_to::<f64>().unwrap_or(1.0);
     if scale != 1.0 && mode == AIR {
         let rate = int(player, "tick_rate").max(1) as f64;
         velocity.y += (number(tunables, "gravity") * (1.0 - scale) / rate) as f32;
