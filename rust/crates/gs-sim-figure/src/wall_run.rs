@@ -9,11 +9,11 @@ use crate::{Pose, global_pose, two_bone_to};
 use gs_sim_math::{Vec3, Xform, clampf};
 
 /// The part of the bend the hips take; the chest takes the rest.
-const HIPS_SHARE: f64 = 0.4;
+const HIPS_SHARE: f64 = 0.3;
 /// The part of the chest's lean the head is held back from.
 const HEAD_BACK: f64 = 0.6;
-/// The furthest the hips are carried, in leg lengths.
-const CARRY_MOST: f64 = 0.5;
+/// The furthest the hips and legs are carried, in leg lengths.
+const CARRY_MOST: f64 = 1.0;
 /// How far the wall-side shoulder stays off the wall, in leg lengths.
 const SHOULDER_CLEAR: f64 = 0.2;
 /// The most the chest and hips bend together, in degrees: a body rolled further off stays off.
@@ -60,11 +60,33 @@ pub fn side_of(wall: &Wall, was: f64) -> f64 {
     }
 }
 
-/// The bend (degrees) that takes a shoulder `up` over and `out` toward the wall from its pivot to
-/// `room` off the pivot, toward the wall.
-fn bend_to(room: f64, up: f64, out: f64) -> f64 {
-    let arm = up.hypot(out).max(1e-6);
-    (clampf(room / arm, -1.0, 1.0).asin() - out.atan2(up)).to_degrees()
+/// `d` (figure frame) turned by `degrees` toward the wall on `side`, its top to the wall.
+fn tip(d: Vec3, side: f64, degrees: f64) -> Vec3 {
+    let (s, c) = degrees.to_radians().sin_cos();
+    let (x, y) = (f64::from(d.x), f64::from(d.y));
+    v(x * c + side * y * s, y * c - side * x * s, f64::from(d.z))
+}
+
+/// The most of `bend` degrees, shared between hips and chest, that leaves a shoulder `room` off the
+/// hips toward the wall; `trunk` goes from the hips to the chest and `out` from there to the shoulder.
+fn most_bend(r: &WallRun, room: f64, trunk: Vec3, out: Vec3, bend: f64) -> f64 {
+    let fits = |deg: f64| {
+        let at = tip(trunk, r.side, deg * HIPS_SHARE) + tip(out, r.side, deg);
+        -f64::from(at.dot(r.wall.normal)) <= room
+    };
+    if fits(bend) {
+        return bend;
+    }
+    let (mut low, mut high) = (0.0, bend);
+    for _ in 0..10 {
+        let mid = (low + high) * 0.5;
+        if fits(mid) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    low
 }
 
 /// Poses the figure `to_figure` (skeleton space to the figure's frame) running on the wall of `r`.
@@ -88,20 +110,26 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, r: &WallRun) {
     if r.hips > 0.0 {
         let middle = (off(at(p, b.legs[0].upper)) + off(at(p, b.legs[1].upper))) * 0.5;
         let carry = clampf(middle - r.hips * leg, -CARRY_MOST * leg, CARRY_MOST * leg) * w;
-        let to = f.into.xform(at(p, b.hips) - r.wall.normal.scale(carry));
-        let parent = global_pose(p, p.parent(b.hips));
-        p.set_pos(b.hips, parent.affine_inverse().xform(to));
+        // A body rolled about its feet has let its hips down: given back along the wall's upright, or
+        // the legs reach out at the wall more than they hang under the hips.
+        let tall =
+            (f64::from(at(p, b.legs[0].upper).y) + f64::from(at(p, b.legs[1].upper).y)) * 0.5;
+        let lift = tall.max(0.0) * (1.0 - roll.to_radians().cos()) * w;
+        let up = v(0.0, 1.0, 0.0) - r.wall.normal.scale(f64::from(r.wall.normal.y));
+        let to = at(p, b.body) - r.wall.normal.scale(carry) + up.normalized().scale(lift);
+        let to = f.into.xform(to);
+        let parent = global_pose(p, p.parent(b.body));
+        p.set_pos(b.body, parent.affine_inverse().xform(to));
     }
     let toward = f.dir(v(0.0, 0.0, -r.side));
     if r.lean != 0.0 {
         let near = f.limb_toward(p, &b.arms, r.side);
         let pivot = at(p, b.hips);
-        let arm = at(p, b.arms[near].upper) - pivot;
+        let chest = at(p, b.torso);
+        let shoulder = at(p, b.arms[near].upper);
         let room = off(pivot) - SHOULDER_CLEAR * leg;
-        let out = -f64::from(arm.dot(r.wall.normal));
-        let flat = arm + r.wall.normal.scale(out);
-        let most = bend_to(room, f64::from(flat.y), out).max(0.0);
-        let bend = (r.lean + roll).min(most).min(BEND_MOST) * w;
+        let bend = (r.lean + roll).clamp(0.0, BEND_MOST);
+        let bend = most_bend(r, room, chest - pivot, shoulder - chest, bend) * w;
         turn(p, b.hips, toward, bend * HIPS_SHARE);
         turn(p, b.torso, toward, bend * (1.0 - HIPS_SHARE));
         // Both arms ride the chest: the gun and the support hand on it stay one piece. The head
@@ -140,10 +168,11 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, r: &WallRun) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::moves::carrier;
     use crate::traverse::Limb;
     use gs_sim_math::Quat;
 
-    /// Hips, torso, neck, then per side (left first) an arm and a leg, its foot under the root.
+    /// As the shared rig hangs: hips and both thighs side by side under a body bone, feet under the root.
     struct Body {
         parent: Vec<i32>,
         rot: Vec<Quat>,
@@ -152,7 +181,11 @@ mod tests {
 
     impl Pose for Body {
         fn parent(&self, bone: i32) -> i32 {
-            if bone < 0 { -1 } else { self.parent[bone as usize] }
+            if bone < 0 {
+                -1
+            } else {
+                self.parent[bone as usize]
+            }
         }
         fn pose(&self, bone: i32) -> Xform {
             let q = self.rot[bone as usize];
@@ -182,7 +215,7 @@ mod tests {
         }
     }
 
-    /// 1.8 tall, facing -z with its feet on the origin.
+    /// 1.8 tall with the shared rig's proportions, facing -z with its feet on the origin.
     fn body() -> (Body, Bones) {
         let mut b = Body {
             parent: vec![],
@@ -196,12 +229,13 @@ mod tests {
             b.parent.len() as i32 - 1
         };
         let root = bone(-1, [0.0; 3]);
-        let hips = bone(root, [0.0, 0.95, 0.0]);
-        let torso = bone(hips, [0.0, 0.2, 0.0]);
-        let neck = bone(torso, [0.0, 0.35, 0.0]);
+        let trunk = bone(root, [0.0, 0.6, 0.0]);
+        let hips = bone(trunk, [0.0; 3]);
+        let torso = bone(hips, [0.0, 0.33, 0.0]);
+        let neck = bone(torso, [0.0, 0.18, 0.0]);
         let [mut arms, mut legs] = [[Limb::default(); 2]; 2];
         for (i, x) in [-1.0, 1.0].into_iter().enumerate() {
-            let upper = bone(torso, [x * 0.18, 0.28, 0.0]);
+            let upper = bone(torso, [x * 0.22, 0.11, 0.0]);
             let lower = bone(upper, [0.0, -0.28, 0.0]);
             let end = bone(lower, [0.0, 0.0, -0.3]);
             arms[i] = Limb {
@@ -210,18 +244,20 @@ mod tests {
                 end,
                 ..Limb::default()
             };
-            let upper = bone(hips, [x * 0.1, -0.03, 0.0]);
-            let lower = bone(upper, [0.0, -0.42, 0.0]);
-            let end = bone(root, [x * 0.1, 0.08, 0.0]);
+            let upper = bone(trunk, [x * 0.143, 0.01, 0.0]);
+            let lower = bone(upper, [0.0, -0.29, 0.0]);
+            let end = bone(root, [x * 0.143, 0.03, 0.0]);
             legs[i] = Limb {
                 upper,
                 lower,
                 end,
-                end_local: Vec3::new(0.0, -0.42, 0.0),
+                end_local: Vec3::new(0.0, -0.29, 0.0),
                 ..Limb::default()
             };
         }
+        let parent = |i: i32| b.parent.get(i as usize).copied().unwrap_or(-1);
         let bones = Bones {
+            body: carrier(parent, hips, [legs[0].upper, legs[1].upper]),
             hips,
             torso,
             neck,
@@ -243,8 +279,8 @@ mod tests {
             },
             side,
             weight: 1.0,
-            lean: 15.0,
-            hips: 0.52,
+            lean: 22.0,
+            hips: 0.66,
             sole: 50.0,
             reach: 0.9,
             free_right: false,
@@ -274,22 +310,61 @@ mod tests {
     }
 
     #[test]
-    fn hips_come_in_to_the_wall_and_the_chest_leans_on_it() {
+    fn hips_and_legs_come_in_to_the_wall_and_the_chest_leans_on_it() {
         for side in [-1.0, 1.0] {
-            for (off, roll) in [(0.35, 25.0), (0.45, 0.0)] {
+            for (off, roll) in [(0.35, 25.0), (0.4, 25.0), (0.45, 0.0)] {
                 let (mut p, b) = body();
                 let r = run(side, off, roll);
                 apply(&mut p, &b, &id(), &r);
+                let from = |bone: i32| r.wall.distance_to(global_pose(&p, bone).origin);
                 let stand = f64::from(r.wall.distance_to(middle(&p, &b)));
-                assert!((stand - 0.52 * 0.84).abs() < 0.03, "{side} {roll}: {stand}");
+                assert!((stand - 0.66 * 0.58).abs() < 0.03, "{side} {roll}: {stand}");
+                assert!(
+                    (from(b.hips) - stand as f32).abs() < 0.02,
+                    "the pelvis stays on its thighs"
+                );
+                for l in &b.legs {
+                    let thigh = from(l.upper);
+                    assert!(
+                        thigh < 0.58 * 0.95,
+                        "{side} {roll}: a leg reaches from {thigh}"
+                    );
+                }
                 let lean = lean(&p, &b, &r);
-                assert!(lean > 8.0 && lean < 15.1, "{side} {roll}: {lean}");
+                assert!(lean > 10.0 && lean < 22.1, "{side} {roll}: {lean}");
                 for a in &b.arms {
-                    let clear = r.wall.distance_to(global_pose(&p, a.upper).origin);
-                    assert!(clear > 0.12, "{side} {roll}: shoulder {clear}");
+                    let clear = from(a.upper);
+                    assert!(clear > 0.11, "{side} {roll}: shoulder {clear}");
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_height_a_roll_takes_from_the_hips_is_given_back() {
+        for (side, roll) in [(-1.0, 25.0), (1.0, 25.0), (1.0, 0.0)] {
+            let (mut p, b) = body();
+            let r = run(side, 0.4, roll);
+            let normal = r.wall.normal;
+            let up = (v(0.0, 1.0, 0.0) - normal.scale(f64::from(normal.y))).normalized();
+            let was = middle(&p, &b).dot(up);
+            apply(&mut p, &b, &id(), &r);
+            let rose = f64::from(middle(&p, &b).dot(up) - was);
+            let took = 0.61 * (1.0 - roll.to_radians().cos());
+            assert!(
+                (rose - took).abs() < 0.002,
+                "{side} {roll}: {rose} of {took}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_carrier_holds_the_hips_and_both_thighs() {
+        // Root, body, hips, then thighs under the body, and thighs under the hips.
+        let parents = [-1, 0, 1, 1, 1, 2, 2];
+        let parent = |i: i32| parents[i as usize];
+        assert_eq!(carrier(parent, 2, [3, 4]), 1);
+        assert_eq!(carrier(parent, 2, [5, 6]), 2);
     }
 
     #[test]

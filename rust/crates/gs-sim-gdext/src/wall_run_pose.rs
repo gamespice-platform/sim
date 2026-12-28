@@ -15,11 +15,11 @@ pub struct GSSimWallRun {
     laid: Laid,
     /// Degrees the chest leans to the wall off upright beside it, whatever the body's own roll.
     #[var]
-    #[init(val = 20.0)]
+    #[init(val = 22.0)]
     lean: f64,
-    /// How far off the wall the hips' middle is carried to, in leg lengths; 0 leaves it.
+    /// How far off the wall the hips and thighs are carried to, in leg lengths; 0 leaves it.
     #[var]
-    #[init(val = 0.52)]
+    #[init(val = 0.66)]
     hips: f64,
     /// Degrees each sole turns to the wall; 0 leaves the feet to the clip.
     #[var]
@@ -36,7 +36,9 @@ impl GSSimWallRun {
     /// Gives back what the last call wrote (where nothing has written over it since), then poses
     /// `skeleton` running on `wall` (a world plane facing the runner) at `weight`; `to_figure` is
     /// skeleton space to the figure's frame, `side` the last side returned. Returns the side: 1 with
-    /// the wall on the right, -1 on the left. A weight of 0 only gives back.
+    /// the wall on the right, -1 on the left. A weight of 0 only gives back. `grip` is where the
+    /// support hand was solved to (skeleton space, not finite for nowhere) before this pose took the
+    /// gun along with the chest. Returns the grip as moved with it, then the side.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn apply(
@@ -48,15 +50,19 @@ impl GSSimWallRun {
         side: f64,
         free_right: bool,
         free_left: bool,
-    ) -> f64 {
+        grip: Vector3,
+    ) -> Vector4 {
         crate::calls::hit("GSSimWallRun.apply");
         let Some(mut skeleton) = skeleton else {
-            return side;
+            return answer(grip, side);
         };
+        // The hand was solved on the pose as it stands, with the last call's carry still on it.
+        let solved_on = self.laid.chest(&skeleton);
         self.laid.give_back(&mut skeleton);
         if weight <= 0.0 || wall.normal == Vector3::ZERO {
-            return side;
+            return answer(grip, side);
         }
+        let solved_on = solved_on.or_else(|| self.laid.chest(&skeleton));
         let to_figure = xf(&to_figure);
         let world = Wall {
             normal: v3(wall.normal),
@@ -78,6 +84,17 @@ impl GSSimWallRun {
         self.laid.lay(&mut skeleton, |pose, bones| {
             apply(pose, bones, &to_figure, &run);
         });
-        run.side
+        let grip = match (solved_on, self.laid.chest(&skeleton)) {
+            (Some(was), Some(now)) if grip.is_finite() => {
+                let at = now.xform(was.affine_inverse().xform(v3(grip)));
+                Vector3::new(at.x, at.y, at.z)
+            }
+            _ => grip,
+        };
+        answer(grip, run.side)
     }
+}
+
+fn answer(grip: Vector3, side: f64) -> Vector4 {
+    Vector4::new(grip.x, grip.y, grip.z, side as f32)
 }

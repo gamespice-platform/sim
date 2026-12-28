@@ -3,7 +3,7 @@
 
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
-use gs_sim_figure::moves::{Bones, Move, apply};
+use gs_sim_figure::moves::{Bones, Move, apply, carrier};
 use gs_sim_figure::traverse::Limb;
 
 use crate::figure::{Skel, parents_of, xf};
@@ -45,15 +45,22 @@ impl Rig {
         for leg in &mut legs {
             leg.end_local = rest(leg.lower).affine_inverse().xform(rest(leg.end).origin);
         }
+        let parents = parents_of(skeleton);
+        let parent = |b: i32| parents.get(b as usize).copied().unwrap_or(-1);
+        let body = carrier(parent, hips, [legs[0].upper, legs[1].upper]);
         let mut written = vec![hips, torso, neck];
+        if body != hips {
+            written.push(body);
+        }
         for l in arms.iter().chain(&legs) {
             written.extend([l.upper, l.lower, l.end]);
         }
         Self {
             seen,
-            parents: parents_of(skeleton),
+            parents,
             written,
             bones: Some(Bones {
+                body,
                 hips,
                 torso,
                 neck,
@@ -107,6 +114,13 @@ impl Laid {
         }
     }
 
+    /// The chest as it stands (skeleton space); none on a rig not looked up yet, or without one.
+    pub(crate) fn chest(&self, skeleton: &Gd<Skeleton3D>) -> Option<gs_sim_math::Xform> {
+        let seen = (skeleton.instance_id().to_i64(), skeleton.get_bone_count());
+        let bones = self.rig.bones.as_ref().filter(|_| self.rig.seen == seen)?;
+        Some(xf(&skeleton.get_bone_global_pose(bones.torso)))
+    }
+
     /// Writes `pose` over the bones; nothing on a skeleton without them.
     pub(crate) fn lay(
         &mut self,
@@ -121,12 +135,7 @@ impl Laid {
             was: local(skeleton, bone),
             made: Default::default(),
         }));
-        let mut skel = Skel::new(
-            skeleton,
-            &self.rig.parents,
-            &mut self.poses,
-            &mut self.rots,
-        );
+        let mut skel = Skel::new(skeleton, &self.rig.parents, &mut self.poses, &mut self.rots);
         pose(&mut skel, bones);
         for k in &mut self.kept {
             k.made = local(skeleton, k.bone);

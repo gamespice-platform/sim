@@ -12,12 +12,33 @@ pub const WALL_JUMP: i32 = 2;
 /// The bones posed; `ankle` are the two feet at rest (skeleton space), the floor the legs reach for.
 #[derive(Clone, Debug, Default)]
 pub struct Bones {
+    /// The bone that carries the hips and both thighs ([`carrier`]).
+    pub body: i32,
     pub hips: i32,
     pub torso: i32,
     pub neck: i32,
     pub arms: [Limb; 2],
     pub legs: [Limb; 2],
     pub ankle: [Vec3; 2],
+}
+
+/// The nearest bone at or over `hips` that both thighs hang from: moving it moves the pelvis and the
+/// legs as one. On some rigs the thighs are the hips' siblings, and moving the hips leaves them behind.
+pub fn carrier(parent: impl Fn(i32) -> i32, hips: i32, thighs: [i32; 2]) -> i32 {
+    let under = |top: i32, mut bone: i32| {
+        while bone >= 0 && bone != top {
+            bone = parent(bone);
+        }
+        bone == top
+    };
+    let mut at = hips;
+    while at >= 0 {
+        if thighs.iter().all(|&t| under(at, t)) {
+            return at;
+        }
+        at = parent(at);
+    }
+    hips
 }
 
 #[derive(Clone, Copy, Debug)]
