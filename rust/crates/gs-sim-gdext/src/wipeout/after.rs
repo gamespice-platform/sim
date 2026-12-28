@@ -6,7 +6,7 @@ use crate::course::GSSimCourseDeck;
 use crate::hazards::GSSimHazards;
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::Node3D;
+use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use std::cell::RefCell;
@@ -57,6 +57,7 @@ macro_rules! names {
 names! {
     // A player and its controller.
     controller, after_due, state, motor, tunables, radius, stand_height, crouch_height, ladder, stage,
+    after_batched, after_stock, own_tick, sampler, read_keys, simulate,
     watching, tick_rate, knock_limits, knocks, _knocked_tick, last_knock_speed, last_knock_struck,
     last_knock_direction, current_command,
     // Its state.
@@ -579,25 +580,60 @@ fn strike(feet: Vector3, bolts: &[(Vector3, f64)]) -> Vector3 {
 
 #[godot_api]
 impl GSSimWipeoutAfter {
-    /// Each player's air time before the walk, for [method run] once every move is made: -1 for a row it cannot read.
+    /// Before the world's one walk, a row a player: `[on, airborne]`. `on` is 0 for a player the walk leaves out;
+    /// `airborne` is the air time before the walk, for [method run] once every move is made (-1 for a row it cannot
+    /// read). A player with a sampler has its keys read (`read_keys`); one whose `own_tick` says a script replaced
+    /// `simulate` is ticked through it here and left out of the walk. [param batched] leaves the stock after-moves due,
+    /// until [method release].
     #[func]
-    fn begin(&self, players: AnyArray) -> PackedFloat64Array {
-        crate::calls::hit("GSSimWipeoutAfter.begin");
+    fn gather(&self, players: AnyArray, batched: bool, tick: i64, delta: f64) -> VarArray {
+        crate::calls::hit("GSSimWipeoutAfter.gather");
         let k = &self.k;
-        players
-            .iter_shared()
-            .map(|p| {
-                p.try_to::<Obj>()
-                    .ok()
-                    .and_then(|p| field::<Obj>(&p, &k.controller))
-                    .and_then(|c| field::<Obj>(&c, &k.state))
-                    .and_then(|s| field::<f64>(&s, &k.airborne_time))
-                    .unwrap_or(IN_TICK)
-            })
-            .collect()
+        let (mut on, mut airborne) = (PackedByteArray::new(), PackedFloat64Array::new());
+        for p in players.iter_shared() {
+            let mut walks = false;
+            let mut air = IN_TICK;
+            if let Ok(mut player) = p.try_to::<Obj>() {
+                if let Some(mut controller) = field::<Obj>(&player, &k.controller) {
+                    let stock = field(&player, &k.after_stock).unwrap_or(false);
+                    put(&mut controller, &k.after_batched, batched && stock);
+                    air = field::<Obj>(&controller, &k.state)
+                        .and_then(|s| field::<f64>(&s, &k.airborne_time))
+                        .unwrap_or(IN_TICK);
+                    walks = player
+                        .clone()
+                        .try_cast::<Node>()
+                        .map_or(true, |n| !n.is_inside_tree() || n.can_process());
+                    if walks && field(&player, &k.own_tick).unwrap_or(false) {
+                        player.call(&k.simulate, &[tick.to_variant(), delta.to_variant()]);
+                        walks = false;
+                    } else if walks && field::<Obj>(&player, &k.sampler).is_some() {
+                        player.call(&k.read_keys, &[delta.to_variant()]);
+                    }
+                }
+            }
+            on.push(u8::from(walks));
+            airborne.push(air);
+        }
+        varray![on, airborne]
     }
 
-    /// The after-move of [param players] at [param tick] on [param stage]. [param airborne] is what [method begin]
+    /// After [method run]: a tick run outside the world's walk (a client's prediction) does its after-move at once.
+    #[func]
+    fn release(&self, players: AnyArray) {
+        crate::calls::hit("GSSimWipeoutAfter.release");
+        let k = &self.k;
+        for p in players.iter_shared() {
+            let Ok(player) = p.try_to::<Obj>() else {
+                continue;
+            };
+            if let Some(mut controller) = field::<Obj>(&player, &k.controller) {
+                put(&mut controller, &k.after_batched, false);
+            }
+        }
+    }
+
+    /// The after-move of [param players] at [param tick] on [param stage]. [param airborne] is what [method gather]
     /// answered before the walk, or empty when this runs inside the tick: with it, a row is done only if its
     /// controller's `after_due` is set, which this clears. [param overridden] has a bit for each rule the course's
     /// script replaces: 1 the pen, 2 carry, 4 bounce, 8 wind, 16 lightning, 32 knocks.
