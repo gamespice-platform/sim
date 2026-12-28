@@ -476,6 +476,8 @@ mod weather;
 mod weather_live;
 #[cfg(feature = "weather")]
 mod weather_roof;
+#[cfg(feature = "present")]
+mod fatal_contact;
 #[cfg(all(feature = "course", feature = "hazards"))]
 mod wipeout;
 #[cfg(all(feature = "seek", feature = "brain"))]
