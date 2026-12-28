@@ -62,7 +62,7 @@ const POSITION: u32 = 1;
 const FACING: u32 = 2;
 static NPCS: Stock = Stock::new("gs_npc_instance.gd", &["position", "facing"]);
 static DEFS: Stock = Stock::new("gs_npc_def.gd", &["sight_half_angle"]);
-static SENSES: Stock = Stock::new("gs_npc_senses.gd", &["perceives"]);
+static SENSES: Stock = Stock::new("gs_npc_senses.gd", &["perceives", "update_target"]);
 
 /// Floats per sight blocker: centre, radius, the second it ends.
 const BLOCKER_F: usize = 5;
@@ -151,7 +151,7 @@ impl GSSimNpcSenses {
         let mut emitter = emitter;
         KEYS.with(|k| {
             let tuning = self.settings(k, &of);
-            let own = SENSES.own(&of) != 0;
+            let own = SENSES.own(&of) & 1 != 0;
             let blockers = spheres(&blockers);
             let columns = Columns::read(k, &packed);
             let c = columns.cands();
@@ -276,6 +276,60 @@ impl GSSimNpcSenses {
     fn blocked(&self, blockers: PackedFloat64Array, now: f64, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimNpcSenses.blocked");
         senses::blocked(&spheres(&blockers), now, v3(from), v3(to))
+    }
+
+    /// `GSNpcSenses.update_target`: one look for one NPC; its target's id, or empty. `sense_quiet` is left as it was.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn update_target(
+        &self,
+        of: Gd<Object>,
+        packed: Gd<Object>,
+        mut npc: Gd<Object>,
+        candidates: AnyArray,
+        now: f64,
+        cap: i64,
+        blockers: PackedFloat64Array,
+    ) -> StringName {
+        crate::calls::hit("GSSimNpcSenses.update_target");
+        KEYS.with(|k| {
+            if !read::<bool>(&npc, &k.alive)
+                || held::<Object>(&npc, &k.node).is_none()
+                || held::<Object>(&npc, &k.def).is_none()
+            {
+                return StringName::default();
+            }
+            self.pack(packed.clone(), candidates.clone());
+            let quiet = npc.get(&k.sense_quiet);
+            let mut due = VarArray::new();
+            due.push(&npc.to_variant());
+            self.sense(
+                of,
+                due.upcast_any_array(),
+                packed,
+                candidates,
+                now,
+                cap,
+                blockers,
+                None,
+            );
+            npc.set(&k.sense_quiet, &quiet);
+            read(&npc, &k.target_id)
+        })
+    }
+
+    /// Whether `of`'s class decides one NPC at a time, by an `update_target` of its own.
+    #[func]
+    fn asks(&self, of: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimNpcSenses.asks");
+        SENSES.own(&of) & 2 != 0
+    }
+
+    /// Whether `of`'s class has a `perceives` of its own.
+    #[func]
+    fn sees(&self, of: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimNpcSenses.sees");
+        SENSES.own(&of) & 1 != 0
     }
 }
 

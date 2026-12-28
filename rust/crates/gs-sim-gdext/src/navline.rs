@@ -7,6 +7,16 @@ use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_navbuild::line::LineGraph;
 
+static GRAPH: crate::stock::Stock = crate::stock::Stock::new("gs_npc_nav_graph.gd", &["is_ready"]);
+
+/// `GSNpcNavGraph.is_ready`.
+fn graph_ready(g: &mut Gd<Object>) -> bool {
+    if GRAPH.own(g) != 0 {
+        return g.call("is_ready", &[]).booleanize();
+    }
+    !g.get("data").is_nil() && !g.get("_adjacency").call("is_empty", &[]).booleanize()
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNavLine {
@@ -91,5 +101,75 @@ impl GSSimNavLine {
         self.graph
             .as_ref()
             .is_some_and(|g| g.can_walk_flanked(v3(a), v3(b), corridor, ratio, flank, min_length))
+    }
+
+    /// `GSNpcNavLine._ready_for`: binds `line` to the walker of graph `g`'s filter when it holds none, another
+    /// filter's, or (with the leg memo off) last frame's. False when the graph is not ready or nothing bound.
+    #[func]
+    fn ready(line: Gd<Object>, mut g: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimNavLine.ready");
+        if !graph_ready(&mut g) {
+            return false;
+        }
+        let filter = g.get("filter");
+        let stale = line.get("_native_line").is_nil()
+            || line.get("_native_filter") != filter
+            || (!g.get("memo_legs").booleanize()
+                && line.get("_loaded_frame").try_to::<i64>().unwrap_or(-1)
+                    != godot::classes::Engine::singleton().get_process_frames() as i64);
+        if stale {
+            let astar = g.call("_native_for", &[filter]);
+            g.call("_bind_line", &[astar]);
+        }
+        !line.get("_native_line").is_nil()
+    }
+
+    /// `GSNpcNavSmooth.leg_memo`: the leg memo kept on the current filter's `AStar3D` for `corridor`, or nil when
+    /// graph `g` remembers none. A memo over `max` entries starts again.
+    #[func]
+    fn leg_memo(mut g: Gd<Object>, corridor: f64, max: i64) -> Variant {
+        crate::calls::hit("GSSimNavLine.leg_memo");
+        let ready = graph_ready(&mut g);
+        if !g.get("memo_legs").booleanize() || !ready {
+            if ready {
+                let filter = g.get("filter");
+                let astar = g.call("_native_for", &[filter]);
+                g.call("_bind_line", &[astar]);
+            } else {
+                g.call("_unbind_line", &[]);
+            }
+            return Variant::nil();
+        }
+        let filter = g.get("filter");
+        let astar = g.call("_native_for", &[filter]);
+        let Ok(Some(mut search)) = astar.try_to::<Option<Gd<Object>>>() else {
+            return Variant::nil();
+        };
+        g.get("_line").call("bind", &[g.to_variant(), astar]);
+        let key = if corridor < 0.0 {
+            StringName::from("gs_legs")
+        } else {
+            StringName::from(&format!("gs_legs_{corridor}"))
+        };
+        let kept = search
+            .has_meta(&key)
+            .then(|| search.get_meta(&key))
+            .filter(|memo| {
+                memo.try_to::<godot::builtin::VarDictionary>()
+                    .is_ok_and(|d| {
+                        !d.is_empty()
+                            && d.get(StringName::from("count"))
+                                .and_then(|n| n.try_to::<i64>().ok())
+                                .unwrap_or(0)
+                                <= max
+                    })
+            });
+        if let Some(memo) = kept {
+            return memo;
+        }
+        let mut memo = godot::builtin::VarDictionary::new();
+        memo.set(StringName::from("count"), 0i64);
+        search.set_meta(&key, &memo.to_variant());
+        memo.to_variant()
     }
 }

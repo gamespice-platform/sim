@@ -4,6 +4,7 @@
 //! order, so a body meets the ones before it where they already moved to, as the script's do.
 
 use crate::names::{alive, names, read, write};
+use godot::builtin::AnyArray;
 use godot::builtin::math::ApproxEq;
 use godot::classes::{CharacterBody2D, CharacterBody3D, Node2D, Node3D, RigidBody2D, RigidBody3D};
 use godot::prelude::*;
@@ -263,6 +264,23 @@ fn flush(
     steered
 }
 
+static FACE: crate::stock::Stock = crate::stock::Stock::new("gs_npc_brain.gd", &["face"]);
+
+crate::names::names!(Queue {
+    steer_slot = "_steer_slot",
+    steer_body = "_steer_body",
+    brains = "_brains",
+    nodes = "_nodes",
+    targets = "_targets",
+    speeds = "_speeds",
+    deltas = "_deltas",
+    settled,
+});
+
+thread_local! {
+    static QUEUE: Queue = Queue::default();
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcSteer {}
@@ -404,6 +422,62 @@ impl GSSimNpcSteer {
     fn halt_body(&self, node: Gd<Node>) {
         crate::calls::hit("GSSimNpcSteer.halt_body");
         halt_any(node);
+    }
+
+    /// `GSNpcBrain._steer_body`: the step, then the turn. A brain with its own `face` is asked for the turn.
+    #[func]
+    fn step_brain(
+        &self,
+        mut brain: Gd<Object>,
+        node: Gd<Node>,
+        to: Vector3,
+        speed: f64,
+        delta: f64,
+    ) {
+        crate::calls::hit("GSSimNpcSteer.step_brain");
+        let turn = FACE.own(&brain) == 0;
+        let way = step_any(node, to, speed, delta, turn);
+        if way != Vector3::ZERO {
+            brain.call("face", &[way.to_variant()]);
+        }
+    }
+
+    /// `GSNpcSteering.settle`: `brain`'s queued steer, taken out of `queue` and run now.
+    #[func]
+    fn settle(&self, mut queue: Gd<Object>, mut brain: Gd<Object>) {
+        crate::calls::hit("GSSimNpcSteer.settle");
+        QUEUE.with(|k| {
+            let slot: i64 = read(&brain, &k.steer_slot);
+            write(&mut brain, &k.steer_slot, -1i64);
+            let mut brains = queue.get(&k.brains);
+            let Ok(rows) = brains.try_to::<AnyArray>() else {
+                return;
+            };
+            let at = usize::try_from(slot).ok();
+            let Some(at) = at.filter(|&i| rows.get(i) == Some(brain.to_variant())) else {
+                return;
+            };
+            brains.call("set", &[slot.to_variant(), Variant::nil()]);
+            queue
+                .get(&k.nodes)
+                .call("set", &[slot.to_variant(), Variant::nil()]);
+            let settled: i64 = read(&queue, &k.settled);
+            write(&mut queue, &k.settled, settled + 1);
+            let targets: PackedVector3Array = read(&queue, &k.targets);
+            let speeds: PackedFloat64Array = read(&queue, &k.speeds);
+            let deltas: PackedFloat64Array = read(&queue, &k.deltas);
+            let (Some(to), Some(speed), Some(delta)) = (
+                targets.as_slice().get(at),
+                speeds.as_slice().get(at),
+                deltas.as_slice().get(at),
+            ) else {
+                return;
+            };
+            brain.call(
+                &k.steer_body,
+                &[to.to_variant(), speed.to_variant(), delta.to_variant()],
+            );
+        });
     }
 }
 

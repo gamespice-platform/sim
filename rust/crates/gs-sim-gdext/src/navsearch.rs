@@ -118,4 +118,30 @@ impl GSSimNavSearch {
         });
         answer
     }
+
+    /// `GSNpcNavNativeSearch.prepare`: loads `astar`'s native copy the first time, kept as its `gs_search` meta, and
+    /// lends it to each of `copies`.
+    #[func]
+    fn prepare(mut astar: Gd<godot::classes::AStar3D>, copies: godot::builtin::AnyArray) {
+        crate::calls::hit("GSSimNavSearch.prepare");
+        let meta = StringName::from("gs_search");
+        if !astar.has_meta(&meta) {
+            let mut sim = Self::new_gd();
+            let loaded = sim.call("load_astar", &[astar.to_variant()]).booleanize();
+            let value = if loaded {
+                sim.to_variant()
+            } else {
+                false.to_variant()
+            };
+            astar.set_meta(&meta, &value);
+        }
+        let held = astar.get_meta(&meta);
+        for other in copies.iter_shared() {
+            if let Ok(Some(mut other)) = other.try_to::<Option<Gd<godot::classes::AStar3D>>>()
+                && other != astar
+            {
+                other.set_meta(&meta, &held);
+            }
+        }
+    }
 }

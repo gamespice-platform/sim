@@ -25,6 +25,19 @@ fn gv(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
+static INSTANCE: crate::stock::Stock =
+    crate::stock::Stock::new("gs_npc_instance.gd", &["position"]);
+
+crate::names::names!(Near {
+    alive,
+    node,
+    position
+});
+
+thread_local! {
+    static NEAR: Near = Near::default();
+}
+
 /// One tick's crowd; [method setup] sets the cell side (2 m until then).
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -241,5 +254,44 @@ impl GSSimCrowdGrid {
         d.set("cells", self.grid.cells() as i64);
         d.set("cell", self.grid.cell());
         d
+    }
+
+    /// `GSNpcProximity.count_near_each`: per point, the living NPCs of `spawner` within `radius`.
+    #[func]
+    fn count_near(
+        &mut self,
+        spawner: Gd<Object>,
+        points: PackedVector3Array,
+        radius: f64,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimCrowdGrid.count_near");
+        let mut at = Vec::new();
+        let npcs = spawner
+            .get("_npcs")
+            .call("values", &[])
+            .try_to::<godot::builtin::VarArray>()
+            .unwrap_or_default();
+        NEAR.with(|k| {
+            for value in npcs.iter_shared() {
+                let Ok(Some(mut npc)) = value.try_to::<Option<Gd<Object>>>() else {
+                    continue;
+                };
+                if !read::<bool>(&npc, &k.alive) {
+                    continue;
+                }
+                let Some(node) = crate::names::held::<Object>(&npc, &k.node) else {
+                    continue;
+                };
+                let here = if INSTANCE.own(&npc) != 0 {
+                    npc.call(&k.position, &[]).try_to().unwrap_or_default()
+                } else {
+                    npc::stands(&node).0
+                };
+                at.push(v3(here));
+            }
+        });
+        let p: Vec<Vec3> = points.as_slice().iter().map(|q| v3(*q)).collect();
+        gs_sim_crowd::count_within(&p, &at, radius, &mut self.scratch);
+        PackedInt32Array::from(self.scratch.as_slice())
     }
 }

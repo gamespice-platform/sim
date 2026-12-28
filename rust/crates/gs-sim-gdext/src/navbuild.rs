@@ -7,6 +7,8 @@ use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_navbuild::{Builder, Params, graph};
 
+static DATA: crate::stock::Stock = crate::stock::Stock::new("gs_npc_nav_data.gd", &["add_cover"]);
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNavBuild {
@@ -279,5 +281,154 @@ impl GSSimNavBuild {
     fn clear(&mut self) {
         crate::calls::hit("GSSimNavBuild.clear");
         self.build = None;
+    }
+
+    /// `GSNpcNavBuilder._begin_native` with the library loaded: the builder's passes object (made from `passes`,
+    /// `GSNpcNavNativePasses`, the first time) takes its settings and boxes.
+    #[func]
+    fn begin_native(mut builder: Gd<Object>, mut passes: Gd<godot::classes::Script>) -> bool {
+        crate::calls::hit("GSSimNavBuild.begin_native");
+        let mut held = builder.get("_native");
+        if held.is_nil() {
+            held = passes.call("new", &[]);
+            builder.set("_native", &held);
+        }
+        held.call("begin", &[builder.to_variant()]);
+        true
+    }
+
+    /// `GSNpcNavBuilder._worker_count`: `resolved` workers, at least one.
+    #[func]
+    fn worker_count(resolved: i64) -> i64 {
+        crate::calls::hit("GSSimNavBuild.worker_count");
+        resolved.max(1)
+    }
+
+    /// `GSNpcNavBuilder._apply_cover`: a cover spot on the builder's data for each point the cover pass marked.
+    #[func]
+    fn apply_cover(builder: Gd<Object>) {
+        crate::calls::hit("GSSimNavBuild.apply_cover");
+        let has = builder
+            .get("_cover_has")
+            .try_to::<PackedByteArray>()
+            .unwrap_or_default();
+        let normals = builder
+            .get("_cover_normal")
+            .try_to::<PackedVector3Array>()
+            .unwrap_or_default();
+        let Ok(Some(mut nav)) = builder.get("_nav").try_to::<Option<Gd<Object>>>() else {
+            return;
+        };
+        let points = nav
+            .get("points")
+            .try_to::<PackedVector3Array>()
+            .unwrap_or_default();
+        let marked = has
+            .as_slice()
+            .iter()
+            .zip(points.as_slice().iter().zip(normals.as_slice()))
+            .filter(|(mark, _)| **mark != 0)
+            .map(|(_, pair)| pair);
+        const IN_COVER: i32 = 1;
+        if DATA.own(&nav) != 0 {
+            for (at, normal) in marked {
+                nav.call(
+                    "add_cover",
+                    &[at.to_variant(), normal.to_variant(), IN_COVER.to_variant()],
+                );
+            }
+            return;
+        }
+        let mut positions = nav
+            .get("cover_positions")
+            .try_to::<PackedVector3Array>()
+            .unwrap_or_default();
+        let mut facing = nav
+            .get("cover_normals")
+            .try_to::<PackedVector3Array>()
+            .unwrap_or_default();
+        let mut flags = nav
+            .get("cover_flags")
+            .try_to::<PackedInt32Array>()
+            .unwrap_or_default();
+        for (&at, &normal) in marked {
+            positions.push(at);
+            facing.push(if normal.length_squared() > 0.0 {
+                normal.normalized()
+            } else {
+                Vector3::FORWARD
+            });
+            flags.push(IN_COVER);
+        }
+        nav.set("cover_positions", &positions.to_variant());
+        nav.set("cover_normals", &facing.to_variant());
+        nav.set("cover_flags", &flags.to_variant());
+    }
+
+    /// The bridge candidates of `GSNpcNavLinks`: pairs of `points` within `gap` in different pieces (`parent`, a
+    /// union-find), no further apart in height than the floor or slope allows and with nothing between, as
+    /// `(distance, i, j)`, shortest first.
+    #[func]
+    fn bridge_pairs(
+        &self,
+        points: PackedVector3Array,
+        parent: PackedInt32Array,
+        slopes: PackedFloat32Array,
+        spacing: f64,
+        gap: f64,
+    ) -> PackedVector3Array {
+        crate::calls::hit("GSSimNavBuild.bridge_pairs");
+        let p = points.as_slice();
+        let parent = parent.as_slice();
+        let slopes = slopes.as_slice();
+        let Some(build) = self.build.as_ref() else {
+            return PackedVector3Array::new();
+        };
+        if parent.len() != p.len() || slopes.len() != p.len() || gap <= 0.0 {
+            return PackedVector3Array::new();
+        }
+        let piece = |mut i: usize| {
+            while parent[i] as usize != i {
+                i = parent[i] as usize;
+            }
+            i
+        };
+        let pieces: Vec<usize> = (0..p.len()).map(piece).collect();
+        let cell = |v: Vector3| {
+            let c = |x: f32| (f64::from(x) / gap).floor() as i64;
+            (c(v.x), c(v.y), c(v.z))
+        };
+        let mut grid: std::collections::HashMap<(i64, i64, i64), Vec<usize>> = Default::default();
+        for (i, &v) in p.iter().enumerate() {
+            grid.entry(cell(v)).or_default().push(i);
+        }
+        let mut found = Vec::new();
+        for (i, &a) in p.iter().enumerate() {
+            let (x, y, z) = cell(a);
+            for (dx, dy, dz) in (0..27).map(|n| (n / 9 - 1, n / 3 % 3 - 1, n % 3 - 1)) {
+                for &j in grid.get(&(x + dx, y + dy, z + dz)).into_iter().flatten() {
+                    let b = p[j];
+                    if j <= i || pieces[i] == pieces[j] || f64::from(a.distance_to(b)) > gap {
+                        continue;
+                    }
+                    let rise = if slopes[i] <= 0.0 || slopes[j] <= 0.0 {
+                        spacing * 0.5
+                    } else {
+                        let flat = Vector2::new(a.x - b.x, a.z - b.z).length();
+                        f64::from(slopes[i].min(slopes[j])) * f64::from(flat)
+                    };
+                    if f64::from((a.y - b.y).abs()) > rise || build.crosses(v3(a), v3(b)) {
+                        continue;
+                    }
+                    found.push(Vector3::new(a.distance_to(b), i as f32, j as f32));
+                }
+            }
+        }
+        found.sort_by(|a, b| {
+            a.x.total_cmp(&b.x)
+                .then(a.y.total_cmp(&b.y))
+                .then(a.z.total_cmp(&b.z))
+        });
+        PackedVector3Array::from(found.as_slice())
     }
 }

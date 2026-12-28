@@ -208,6 +208,37 @@ impl GSSimPrey {
         let nearest = |&p: &Vector3| nearest_sq(list.iter().copied().map(v3), v3(p));
         points.as_slice().iter().map(nearest).collect()
     }
+
+    /// `GSNpcPrey.as_objects`: one `script` (`GSNpcSenses.Candidate`) per row, `faction` and `loudness` where a row
+    /// names none.
+    #[func]
+    fn rows_as(
+        list: VarArray,
+        mut script: Gd<Script>,
+        faction: StringName,
+        loudness: f64,
+    ) -> VarArray {
+        crate::calls::hit("GSSimPrey.rows_as");
+        let mut out = VarArray::new();
+        for value in list.iter_shared() {
+            let Ok(row) = value.try_to::<godot::builtin::VarDictionary>() else {
+                continue;
+            };
+            let id = row.get("id").unwrap_or_default();
+            let at = row.get("position").unwrap_or_default();
+            let side = row.get("faction").unwrap_or_else(|| faction.to_variant());
+            let loud = row
+                .get("loudness")
+                .and_then(|v| {
+                    v.try_to::<f64>()
+                        .ok()
+                        .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
+                })
+                .unwrap_or(loudness);
+            out.push(&script.call("new", &[id, at, side, loud.to_variant()]));
+        }
+        out
+    }
 }
 
 impl GSSimPrey {
