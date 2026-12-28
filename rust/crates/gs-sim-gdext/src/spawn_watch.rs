@@ -476,7 +476,7 @@ fn verdicts(watch: &Gd<Object>, rows: impl Iterator<Item = [Variant; 5]>) -> Var
         return out;
     };
     let now = watch.get("now");
-    let mut list = out.clone();
+    let list = out.clone();
     for row in rows {
         let made = script.call("new", &[]);
         let Ok(mut verdict) = made.try_to::<Gd<Object>>() else {

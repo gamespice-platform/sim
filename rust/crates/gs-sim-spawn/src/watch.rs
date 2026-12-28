@@ -115,6 +115,7 @@ impl Watch {
     }
 
     /// How many of the wanted rows are due; the rest are newcomers that only need a place.
+    #[allow(clippy::misnamed_getters)]
     pub fn due(&self) -> usize {
         self.visited
     }

@@ -96,15 +96,15 @@ fn polyline(limbs: &Gd<Node>, d: &VarDictionary) -> Vec<Vector3> {
         for b in bones.iter_shared() {
             let name = b.stringify();
             let bone = StringName::from(&name);
-            let Some(Ok(at)) = rest.get(bone).map(|v| v.try_to::<Vector3>()) else {
+            let Some(Ok(at)) = rest.get(&bone.to_variant()).map(|v| v.try_to::<Vector3>()) else {
                 continue;
             };
             out.push(xf * at);
             if out.len() == 1 && one {
                 let key = GString::from(format!("@{name}").as_str());
                 let parent = rest
-                    .get(key)
-                    .and_then(|p| rest.get(p))
+                    .get(&key.to_variant())
+                    .and_then(|p| rest.get(&p))
                     .and_then(|v| v.try_to::<Vector3>().ok());
                 if let Some(parent) = parent {
                     out.insert(0, xf * parent);

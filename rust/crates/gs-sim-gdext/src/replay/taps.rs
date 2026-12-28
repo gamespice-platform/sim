@@ -84,7 +84,7 @@ impl Keys {
             return Ok(());
         }
         self.add(tap, &self.failed, 1);
-        Err(Some(GString::from(&result.get(&self.error).stringify())))
+        Err(Some(result.get(&self.error).stringify()))
     }
 
     fn add(&self, tap: &mut Gd<Object>, name: &StringName, more: i64) {

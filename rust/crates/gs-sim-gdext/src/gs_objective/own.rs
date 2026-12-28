@@ -195,7 +195,7 @@ impl GSSimObjectives {
         let carriers: Vec<GString> = flags
             .iter_shared()
             .filter_map(|f| f.try_to::<Gd<Object>>().ok())
-            .filter(|f| f.get("state").try_to::<i64>() == Ok(CARRIED))
+            .filter(|f| f.get("state").try_to::<i64>().ok() == Some(CARRIED))
             .map(|f| f.get("carrier").to::<GString>())
             .collect();
         let stands = flag.get("at").try_to::<Vector3>().unwrap_or(Vector3::ZERO);
@@ -282,7 +282,7 @@ impl GSSimObjectives {
             };
             captured = captured
                 || d.get("what")
-                    .is_some_and(|w| w.stringify() == "captured".into());
+                    .is_some_and(|w| w.stringify() == GString::from("captured"));
             let place = d.get("objective").and_then(|p| p.try_to::<i64>().ok());
             if let Some(obj) = place.and_then(|p| all.get(p as usize)) {
                 say.callv(&varray![

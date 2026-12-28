@@ -93,7 +93,7 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
         .get("wave_alive_share_by_map")
         .try_to::<VarDictionary>()
         .ok()
-        .and_then(|d| d.get(GString::from(id.as_str())));
+        .and_then(|d| d.get(&GString::from(id.as_str()).to_variant()));
     let base = by_map
         .map_or_else(|| num(&config, "wave_alive_share"), |v| real(&v))
         .clamp(0.1, 1.0);

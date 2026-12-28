@@ -213,7 +213,7 @@ impl GSSimReplayGlue {
                 if !read::<bool>(of, &k.oversize_warned) {
                     write(of, &k.oversize_warned, true);
                     if let Some(warn) = &self.warn {
-                        let fields = vdict! { "why" => &why };
+                        let fields = vdict! { "why" => &why.to_variant() };
                         warn.call(&[
                             StringName::from("replay").to_variant(),
                             "keyframe over the record limit; seeking replays from the one before"

@@ -70,7 +70,7 @@ impl GSSimAnimMachine {
 
         let live = |name: &StringName| self.triggers.iter().any(|(t, _)| t == name);
         let mut change = None;
-        if let Some(t) = graph.leaving(self.at, self.time, params, live) {
+        if let Some(t) = graph.first_leaving(self.at, self.time, params, live) {
             let used: Vec<StringName> = t.triggers().cloned().collect();
             self.triggers.retain(|(name, _)| !used.contains(name));
             change = Some((

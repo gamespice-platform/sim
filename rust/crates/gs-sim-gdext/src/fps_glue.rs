@@ -25,7 +25,7 @@ impl GSSimFpsSettle {
             return;
         }
         let none = StringName::default();
-        let grounded = state.get("mode").try_to::<i64>() == Ok(GROUND);
+        let grounded = state.get("mode").try_to::<i64>().ok() == Some(GROUND);
         let surface = if grounded {
             motor.call("_surface_id_for", &[state.get("ground_id")])
         } else {

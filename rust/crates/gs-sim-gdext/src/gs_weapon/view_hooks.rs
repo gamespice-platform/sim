@@ -26,7 +26,7 @@ impl GSSimWeaponViewHooks {
             return rules.call("_value_now", &args);
         }
         let revision = int(&rules, "revision");
-        let mut cache = rules.get("_cache");
+        let cache = rules.get("_cache");
         if int(&rules, "_cache_rev") != revision {
             cache.call("clear", &[]);
             for name in ["_wall_cache", "_aim_rows", "_view_rows"] {
@@ -34,7 +34,7 @@ impl GSSimWeaponViewHooks {
             }
             rules.set("_cache_rev", &revision.to_variant());
         }
-        let mut row = cache.call(
+        let row = cache.call(
             "get_or_add",
             &[args[0].clone(), VarDictionary::new().to_variant()],
         );
@@ -52,7 +52,7 @@ impl GSSimWeaponViewHooks {
         crate::calls::hit("GSSimWeaponViewHooks.view_row");
         let key = id.to_variant();
         let cached = rules.get("cache_values").booleanize();
-        let mut rows = rules.get("_view_rows");
+        let rows = rules.get("_view_rows");
         if cached
             && int(&rules, "_cache_rev") == int(&rules, "revision")
             && rows.call("has", std::slice::from_ref(&key)).booleanize()
@@ -134,7 +134,7 @@ impl GSSimWeaponViewHooks {
         let Ok(mut shells) = fx.get("_shells").try_to::<Array<VarDictionary>>() else {
             return false;
         };
-        let mut native = fx.get("_native_shells");
+        let native = fx.get("_native_shells");
         let mut launched = false;
         let mut write = 0;
         for read in 0..waiting.len() {

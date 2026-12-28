@@ -8,6 +8,8 @@
 use godot::builtin::AnyDictionary;
 use godot::classes::Object;
 use godot::prelude::*;
+
+use crate::carry_words::GSSimCarryWords;
 use gs_sim_figure::CarryFrame;
 use gs_sim_figure::carry_state::{CarryDraw, CarryFlags, CarryKick, CarryState};
 
@@ -165,7 +167,7 @@ impl GSSimCarryState {
 }
 
 #[godot_api(secondary)]
-impl crate::carry_words::GSSimCarryWords {
+impl GSSimCarryWords {
     /// `GSHumanoidCarryPose.step` for `pose`: an arm carrying with no style picked takes the rifle's (`carries` is
     /// `GSHumanoidCarry`), then its eases step and are written back.
     #[func]

@@ -308,7 +308,7 @@ impl GSSimZzRules {
             };
             let id = format!("u{}", int(&session.get("userid")));
             let who = players
-                .get(StringName::from(id.as_str()))
+                .get(&StringName::from(id.as_str()).to_variant())
                 .and_then(|v| v.try_to::<Option<Obj>>().ok().flatten());
             if let Some(mut who) = who {
                 who.set("ping_ms", &session.get("ping_ms"));

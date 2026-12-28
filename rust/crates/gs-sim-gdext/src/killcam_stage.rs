@@ -402,7 +402,7 @@ impl GSSimKillcamStage {
         };
         let count = list.len();
         let mut ids = VarArray::new();
-        ids.resize(count, Variant::nil());
+        ids.resize(count, &Variant::nil());
         let mut hooks = VarArray::new();
         hooks.push(&id_of_fn.to_variant());
         hooks.push(&state_fn.to_variant());

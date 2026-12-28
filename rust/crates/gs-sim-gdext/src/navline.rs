@@ -158,7 +158,7 @@ impl GSSimNavLine {
                 memo.try_to::<godot::builtin::VarDictionary>()
                     .is_ok_and(|d| {
                         !d.is_empty()
-                            && d.get(StringName::from("count"))
+                            && d.get(&StringName::from("count").to_variant())
                                 .and_then(|n| n.try_to::<i64>().ok())
                                 .unwrap_or(0)
                                 <= max
@@ -168,7 +168,7 @@ impl GSSimNavLine {
             return memo;
         }
         let mut memo = godot::builtin::VarDictionary::new();
-        memo.set(StringName::from("count"), 0i64);
+        memo.set(&StringName::from("count").to_variant(), &0i64.to_variant());
         search.set_meta(&key, &memo.to_variant());
         memo.to_variant()
     }

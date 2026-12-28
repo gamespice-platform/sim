@@ -449,7 +449,7 @@ impl GSSimNpcSteer {
         QUEUE.with(|k| {
             let slot: i64 = read(&brain, &k.steer_slot);
             write(&mut brain, &k.steer_slot, -1i64);
-            let mut brains = queue.get(&k.brains);
+            let brains = queue.get(&k.brains);
             let Ok(rows) = brains.try_to::<AnyArray>() else {
                 return;
             };

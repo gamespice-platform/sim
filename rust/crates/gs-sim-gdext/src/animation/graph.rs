@@ -134,7 +134,7 @@ impl GSSimAnimGraph {
     }
 
     /// The first transition out of state `at` that is allowed after `time` seconds in it and whose conditions hold.
-    pub(super) fn leaving(
+    pub(super) fn first_leaving(
         &self,
         at: usize,
         time: f64,

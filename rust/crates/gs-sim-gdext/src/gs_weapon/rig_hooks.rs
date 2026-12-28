@@ -135,7 +135,7 @@ impl GSSimRigHooks {
         KEYS.with(|k| {
             write(&mut rig, &k._shown, id.clone());
             let mut art = table
-                .get(id.clone())
+                .get(&id.to_variant())
                 .and_then(|v| v.try_to::<Gd<Object>>().ok());
             let params = def
                 .as_ref()
@@ -143,7 +143,7 @@ impl GSSimRigHooks {
             // A profile's `extra: art:` overrides the table's art, as a figure's held gun does.
             let own = params
                 .as_ref()
-                .and_then(|p| p.get(GString::from("art")))
+                .and_then(|p| p.get(&"art".to_variant()))
                 .filter(|v| v.get_type() == VariantType::DICTIONARY);
             if let (Some(found), Some(own)) = (art.as_mut(), own) {
                 art = found.call(&k.with_overrides, &[own]).try_to().ok();
@@ -157,7 +157,7 @@ impl GSSimRigHooks {
             {
                 let row = params
                     .as_ref()
-                    .and_then(|p| p.get(GString::from("ads")))
+                    .and_then(|p| p.get(&"ads".to_variant()))
                     .unwrap_or_default();
                 rules.call(&k.set_def_row, &[def.get(&k.id), row]);
             }
