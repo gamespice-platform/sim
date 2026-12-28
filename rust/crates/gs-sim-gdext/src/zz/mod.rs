@@ -11,6 +11,8 @@ mod bots_steer;
 mod bones;
 mod corpse_floor;
 mod hazards;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod horde;
 #[cfg(feature = "volumes")]
 mod mechanics;
 mod scene;

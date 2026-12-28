@@ -236,3 +236,10 @@ impl GSSimBotThreat {
         self.calm = threat::rank(&self.cands, v3(feet), v3(eye), calm_radius, &mut self.top);
     }
 }
+
+impl GSSimBotThreat {
+    /// Sets or clears the sitting flag of `id`; one not registered is left.
+    pub(crate) fn seat(&mut self, id: i64, on: bool) {
+        self.table.set_sitting(id, on);
+    }
+}
