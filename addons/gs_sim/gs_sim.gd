@@ -215,6 +215,7 @@ const MODULES := {
 	&"vehicle_pads": &"GSSimVehiclePads",
 	&"vehicle_wreck": &"GSSimVehicleWreckClock",
 	&"trailer_roll": &"GSSimTrailerRoll",
+	&"zone_weather": &"GSSimZoneWeather",
 	&"bridge_decks": &"GSSimBridgeDecks",
 	&"decks": &"GSSimDecks",
 	&"copter": &"GSSimCopter",
