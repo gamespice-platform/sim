@@ -40,7 +40,7 @@ const MOVE_LANDS: f64 = 0.15;
 
 names! {
     _apply_swim, _cap, _hand, _leg_turns, _mesh_layers, _raw, _shadow,
-    _left, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, dash,
+    _left, _struck_gun, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, ankle_deg, dash,
     direction, ease_seconds, emote_stows_gun, hips, lean_deg, reach, rides_grip, side, sole_deg, struck, _strike_n, _struck, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
     launch, posed, punch, slash, stab, strength, strike, strike_turn_rate, velocity, vertical, wall_jump,
 }
@@ -317,7 +317,9 @@ fn blow(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, near: bool, hold:
     let Some(mut native) = field::<Gd<GSSimFigureStrike>>(f, &n._strike_n) else {
         return;
     };
-    let off = hold == HOLD_GUN
+    // A gun bash is the one stroke thrown with the gun in hand; the arms keep the gun's own pose under it.
+    let gun = yes(f, &n._struck_gun);
+    let off = (hold == HOLD_GUN) != gun
         || yes(f, &k.b.downed)
         || field::<StringName>(f, &k.b._action_full).is_some_and(|action| !action.is_empty())
         || state_at(k, f) == Some(DEAD);
@@ -333,7 +335,7 @@ fn blow(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, near: bool, hold:
     };
     set(f, &n._struck, struck);
     if let Some(arms) = arms {
-        set(arms, &n.struck, struck);
+        set(arms, &n.struck, struck && !gun);
     }
 }
 
@@ -786,7 +788,10 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
         && mode == OWN_THIRD;
     if was > 0.0 || swim || climb || slung {
         let mut traverse = field::<Gd<GSSimTraverse>>(f, &n._traverse).unwrap_or_else(|| {
-            let made = GSSimTraverse::new_gd();
+            let mut made = GSSimTraverse::new_gd();
+            if let Some(deg) = field::<f64>(f, &n.ankle_deg) {
+                made.set("ankle_deg", &deg.to_variant());
+            }
             set(f, &n._traverse, made.clone());
             made
         });
