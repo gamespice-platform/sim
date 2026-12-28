@@ -247,6 +247,7 @@ mod fitting_code;
 mod flag_flight;
 #[cfg(feature = "remote_render")]
 mod flag_view;
+mod flag_view_parts;
 #[cfg(feature = "weapon")]
 mod flare;
 #[cfg(feature = "present")]

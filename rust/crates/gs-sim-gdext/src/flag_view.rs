@@ -1,14 +1,16 @@
 //! `GSSimFlagView`: Fatal Contact's flag markers (`game/fc_flag_view.gd`). One call a frame reads the mode's flags and
 //! places each team's marker: the flight ease, the floor under a resting flag, what shows, the metres on the label, the
-//! pose in the carrier's hand and that hand's grip, and what a flag was just seen doing. The script builds and frees the
-//! nodes, traces the floor when a flag moved, and words the label. Nothing is bound across a script call.
+//! pose in the carrier's hand and that hand's grip, and what a flag was just seen doing. It builds the nodes
+//! (`flag_view_parts`), traces the floor when a flag moved and words the label; a view with its own `_add_flag`,
+//! `_drop_flag`, `_grounded` or `_format_distance` is asked instead. Nothing is bound across a script call.
 
+use crate::flag_view_parts as parts;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::label_3d::DrawFlags as LabelFlag;
 use godot::classes::sprite_base_3d::DrawFlags as SpriteFlag;
-use godot::classes::{Label3D, Node3D, Sprite3D};
+use godot::classes::{Label3D, Node, Node3D, Sprite3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_present::flag::{Eye, carried, ease, tenth};
@@ -17,6 +19,8 @@ use std::rc::Rc;
 names! {
     // The view.
     game, ctf, _own_marks, _mark, _add_flag, _drop_flag, _grounded, _format_distance,
+    // The floor under a flag.
+    combat, trace, ray, ok, point,
     // The mode and its flags.
     manager, flags, def, initial_team, state, carrier, at,
     // The game.
@@ -212,6 +216,28 @@ impl Frame {
     }
 }
 
+/// The floor under [param at], by the game's shot trace; [param at] itself where there is none.
+fn floor_under(view: &Script, at: Vector3, k: &Names) -> Vector3 {
+    let trace = field::<Script>(view, &k.game)
+        .and_then(|g| field::<Script>(&g, &k.combat))
+        .and_then(|c| field::<Script>(&c, &k.trace));
+    let Some(mut trace) = trace else {
+        return at;
+    };
+    let args = [
+        (at + Vector3::UP * 0.6).to_variant(),
+        Vector3::DOWN.to_variant(),
+        4.0_f64.to_variant(),
+    ];
+    let Ok(Some(mut hit)) = trace.call(&k.ray, &args).try_to::<Option<Script>>() else {
+        return at;
+    };
+    if !hit.call(&k.ok, &[]).booleanize() {
+        return at;
+    }
+    field::<Vector3>(&hit, &k.point).map_or(at, |p| Vector3::new(at.x, p.y, at.z))
+}
+
 /// Lays the carrier's support hand on the pole at [param grip], or lets it go (`None`) where this view put it there.
 fn hold(carrier: &Gd<Node3D>, grip: Option<Vector3>, k: &Names) {
     let carrier = carrier.clone().upcast::<Object>();
@@ -248,18 +274,28 @@ fn player_id(carrier: &GString) -> i64 {
 }
 
 impl Marker {
-    /// Builds [param team]'s marker through the script's own hook.
+    /// Builds [param team]'s marker, or has the view's own `_add_flag` build it.
     fn build(view: &mut Script, team: i64, k: &Names) -> Option<Self> {
-        let parts = view
-            .call(&k._add_flag, &[team.to_variant()])
-            .try_to::<VarArray>()
-            .ok()?;
+        let (root, plate, icon, label) = if view.has_method(&k._add_flag) {
+            let built = view
+                .call(&k._add_flag, &[team.to_variant()])
+                .try_to::<VarArray>()
+                .ok()?;
+            (
+                built.get(0)?.try_to().ok()?,
+                built.get(1)?.try_to().ok()?,
+                built.get(2)?.try_to().ok()?,
+                built.get(3)?.try_to().ok()?,
+            )
+        } else {
+            parts::build(&mut view.clone().try_cast::<Node>().ok()?, team)
+        };
         Some(Self {
             team,
-            view: parts.get(0)?.try_to().ok()?,
-            plate: parts.get(1)?.try_to().ok()?,
-            icon: parts.get(2)?.try_to().ok()?,
-            label: parts.get(3)?.try_to().ok()?,
+            view: root,
+            plate,
+            icon,
+            label,
             tenth: NO_CAMERA,
             grip: Vector3::ZERO,
             first: false,
@@ -267,6 +303,15 @@ impl Marker {
             holder: None,
             ground: None,
         })
+    }
+
+    /// Frees the marker of a flag the mode no longer has.
+    fn free(&mut self, view: &mut Script, k: &Names) {
+        if view.has_method(&k._drop_flag) {
+            view.call(&k._drop_flag, &[self.team.to_variant()]);
+        } else if self.view.is_instance_valid() {
+            self.view.queue_free();
+        }
     }
 
     /// Where the pole stands: at its carrier (the hand's pose then places it), where it is in flight, or on the floor
@@ -290,10 +335,13 @@ impl Marker {
         {
             return floor;
         }
-        let floor = view
-            .call(&k._grounded, &[flag.at.to_variant()])
-            .try_to()
-            .unwrap_or(flag.at);
+        let floor = if view.has_method(&k._grounded) {
+            view.call(&k._grounded, &[flag.at.to_variant()])
+                .try_to()
+                .unwrap_or(flag.at)
+        } else {
+            floor_under(view, flag.at, k)
+        };
         self.ground = Some((flag.at, floor));
         floor
     }
@@ -409,10 +457,12 @@ impl Marker {
         } else {
             let told = self.mark(bits, frame.camera.map(|c| c.origin));
             if told != SAME {
-                let text = field::<Callable>(view, &k._format_distance)
-                    .filter(|_| told >= 0)
-                    .map(|f| f.call(&[(told as f64 * 0.1).to_variant()]).stringify())
-                    .unwrap_or_default();
+                let metres = told as f64 * 0.1;
+                let text = match field::<Callable>(view, &k._format_distance) {
+                    _ if told < 0 => GString::new(),
+                    Some(own) => own.call(&[metres.to_variant()]).stringify(),
+                    None => parts::distance_text(metres),
+                };
                 self.label.set_text(&text);
             }
         }
@@ -474,8 +524,41 @@ impl GSSimFlagView {
         }
         for mut gone in left {
             gone.hand(None, &k);
-            view.call(&k._drop_flag, &[gone.team.to_variant()]);
+            gone.free(&mut view, &k);
         }
         this.bind_mut().markers = kept;
+    }
+
+    /// How many flags are drawn right now.
+    #[func]
+    fn drawn_count(&self) -> i64 {
+        self.markers.len() as i64
+    }
+
+    /// Where [param team]'s flag is drawn; INF when it is not.
+    #[func]
+    fn view_position(&self, team: i64) -> Vector3 {
+        self.markers
+            .iter()
+            .find(|m| m.team == team && m.view.is_instance_valid())
+            .map_or(Vector3::INF, |m| m.view.get_position())
+    }
+
+    /// The name of a team's flag.
+    #[func]
+    fn name_of(team: i64) -> GString {
+        parts::name_of(team)
+    }
+
+    /// The colour of a team's flag.
+    #[func]
+    fn color_of(team: i64) -> Color {
+        parts::color_of(team)
+    }
+
+    /// "19.4m", as a marker words it.
+    #[func]
+    fn distance_text(metres: f64) -> GString {
+        parts::distance_text(metres)
     }
 }

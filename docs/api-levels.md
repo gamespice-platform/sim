@@ -301,3 +301,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 298 | GSSimFcNetInput.run aims the shot along the command's reticle, on the server and in prediction |
 | 299 | GSSimFcOwnView.show_body shows the whole body in a vehicle chase view |
 | 300 | GSSimFcVehicleDraw: own rider sets chase_view; seats with grips meta get hands; hands dropped on a seat without them |
+| 301 | CTF flag markers built natively: GSSimFlagView draws the pole, cloth, icon, label and light, traces the floor and words the distance; GSSimFlagWarm warms one a part a frame |
