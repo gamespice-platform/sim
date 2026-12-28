@@ -218,7 +218,7 @@ impl GSSimArsenalTurn {
     }
 }
 
-fn read_any(a: &Gd<Object>, name: &StringName) -> godot::builtin::AnyArray {
+pub(super) fn read_any(a: &Gd<Object>, name: &StringName) -> godot::builtin::AnyArray {
     a.get(name).to()
 }
 

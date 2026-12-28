@@ -1,6 +1,7 @@
 //! `GSSimRigIdle`: the idle and cooling tick of every weapon rig a server carries, one call for all of them.
 
 use super::arsenal;
+use super::picture::GSSimRigPicture;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
@@ -32,7 +33,7 @@ names!(Keys {
     arsenal, role, _view, _last_tick, _was_switching, _switch_started, _ads_move, _ads_progress, _aim_ticks,
     _charge_started, _trigger_down, _previous_command, ads_rules, _def_row_from, _def_src, set_def_row,
     _notice_holster, _notice_switch_end, _advance_charge, _update_presentation, _keep_previous, _show_sprint, _record_use, _replaying,
-    _switch_done_tick, id, params, fire_mode, buttons, slot, yaw, pitch,
+    _picture, _switch_done_tick, id, params, fire_mode, buttons, slot, yaw, pitch,
 });
 
 thread_local! {
@@ -130,8 +131,10 @@ impl<'a> Rig<'a> {
             write(&mut self.me, &self.k._trigger_down, lane == Lane::Cooling || down);
         }
         let drawn = read::<i64>(&self.me, &self.k.role) != SERVER && !read::<bool>(&self.me, &self.k._replaying);
-        if drawn || self.own & UPDATE_PRESENTATION != 0 {
+        if self.own & UPDATE_PRESENTATION != 0 {
             self.me.call(&self.k._update_presentation, &[tick.to_variant()]);
+        } else if drawn && let Some(picture) = held::<GSSimRigPicture>(&self.me, &self.k._picture) {
+            picture.bind().show(&self.me, &self.a, self.aw, tick);
         }
     }
 

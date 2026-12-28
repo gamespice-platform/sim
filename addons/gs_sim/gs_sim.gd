@@ -37,7 +37,7 @@ const MODULES := {
 	&"rig_turn": &"GSSimRigTurn",
 	&"arsenal_turn": &"GSSimArsenalTurn",
 	&"weapon_fired": &"GSSimWeaponFired",
-	&"weapon_show": &"GSSimWeaponShow",
+	&"rig_picture": &"GSSimRigPicture",
 	&"view_lights": &"GSSimViewLights",
 	&"tree_watch": &"GSSimTreeWatch",
 	&"tag_declutter": &"GSSimTagDeclutter",
