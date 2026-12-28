@@ -4,11 +4,12 @@
 use std::cell::RefCell;
 
 use godot::builtin::{AnyArray, AnyDictionary, VarDictionary};
-use godot::classes::{Node2D, Node3D};
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_senses::{self as senses, Blocker, Cands, Npc, Outcome, Target, Tuning};
 
+use crate::gs_npc_ai::npc::stands;
 use crate::names::{held, names, read, write};
 use crate::senses::{Caster, Eyes, v3};
 use crate::stock::Stock;
@@ -416,23 +417,6 @@ fn gather(k: &Keys, npc: &Gd<Object>, columns: &Columns) -> Option<(Npc, Gd<Obje
         require_los: read(&def, &k.require_line_of_sight),
     };
     Some((row, node))
-}
-
-/// `GSNpcInstance.position` and `facing` of a living NPC. A 2D game is measured in the XZ plane.
-fn stands(node: &Gd<Object>) -> (Vector3, Vector3) {
-    if let Ok(body) = node.clone().try_cast::<Node3D>() {
-        let t = body.get_global_transform();
-        return (t.origin, -t.basis.col_c().normalized_or_zero());
-    }
-    if let Ok(body) = node.clone().try_cast::<Node2D>() {
-        let p = body.get_global_position();
-        let angle = f64::from(body.get_global_rotation());
-        return (
-            Vector3::new(p.x, 0.0, p.y),
-            Vector3::new(angle.cos() as f32, 0.0, angle.sin() as f32),
-        );
-    }
-    (Vector3::ZERO, Vector3::FORWARD)
 }
 
 fn count(k: &Keys, of: &mut Gd<Object>, checks: i64, casts: i64) {

@@ -1,8 +1,8 @@
 //! `GSSimNpcAiAvoid`: `GSNpcAiAvoidance`'s agent table and both its backends, held natively.
 //!
-//! The avoidance node gathers each source's `position()` once a tick and hands the batch to
-//! [method advance]; velocities, forgetting, the grid, the calm-tier rules and the navigation
-//! server's RVO agents are all here. Each agent is named by the handle [method add] returned.
+//! [method advance] reads where every source stands once a tick; velocities, forgetting, the grid,
+//! the calm-tier rules and the navigation server's RVO agents are all here. An agent is named by the
+//! script's key and taken in by its first [method steer].
 //! The own pass is [`gs_sim_npcai::avoid::Avoid`].
 
 use std::collections::HashMap;
@@ -11,8 +11,13 @@ use godot::classes::NavigationServer3D;
 use godot::prelude::*;
 use gs_sim_npcai::avoid::{Avoid, Settings};
 
+use super::npc;
+
 struct Agent {
     id: i64,
+    /// The script's name for it, and the object that says where it stands.
+    key: Variant,
+    source: Variant,
     pos: Vector3,
     vel: Vector3,
     radius: f64,
@@ -31,6 +36,8 @@ pub struct GSSimNpcAiAvoid {
     avoid: Avoid,
     agents: Vec<Agent>,
     index: HashMap<i64, usize>,
+    /// Each agent's id by its key.
+    keys: VarDictionary,
     serial: i64,
     tick: i64,
     max_tier: i64,
@@ -81,15 +88,102 @@ impl GSSimNpcAiAvoid {
         self.map = Some(map);
     }
 
-    /// Takes in an agent standing at [param pos]; returns its handle.
+    /// How many agents are known.
     #[func]
-    fn add(&mut self, pos: Vector3, radius: f64) -> i64 {
-        crate::calls::hit("GSSimNpcAiAvoid.add");
+    fn agent_count(&self) -> i64 {
+        crate::calls::hit("GSSimNpcAiAvoid.agent_count");
+        self.agents.len() as i64
+    }
+
+    /// The tick's upkeep: every agent's velocity from where its source stands now. An agent whose source is gone, or
+    /// that was not steered for [param forget_ticks], is dropped.
+    #[func(gd_self)]
+    fn advance(mut this: Gd<Self>, tick: i64, delta: f64, forget_ticks: i64) {
+        crate::calls::hit("GSSimNpcAiAvoid.advance");
+        let sources: Vec<Variant> = this.bind().agents.iter().map(|a| a.source.clone()).collect();
+        // A source may be script: nothing is borrowed while it answers.
+        let now: Vec<Option<Vector3>> = sources
+            .iter()
+            .map(|s| s.try_to::<Gd<Object>>().ok().map(|s| npc::position(&s)))
+            .collect();
+        this.bind_mut().moved(tick, delta, forget_ticks, now);
+    }
+
+    /// The velocity [param key]'s agent in scheduler [param tier] should use instead of [param want]; a key not seen
+    /// yet is taken in, standing where [param source] is.
+    #[func(gd_self)]
+    fn steer(
+        mut this: Gd<Self>,
+        key: Variant,
+        source: Gd<Object>,
+        want: Vector3,
+        tier: i64,
+        radius: f64,
+        tick: i64,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimNpcAiAvoid.steer");
+        let known = this
+            .bind()
+            .keys
+            .get(&key)
+            .and_then(|id| id.try_to::<i64>().ok());
+        let id = known.unwrap_or_else(|| {
+            let at = npc::position(&source);
+            this.bind_mut().add(key, source.to_variant(), at, radius)
+        });
+        this.bind_mut().turned(id, want, tier, tick)
+    }
+
+    /// Steered, skipped, reused, scanned, avoided and pushed since the start.
+    #[func]
+    fn counts(&self) -> PackedInt64Array {
+        crate::calls::hit("GSSimNpcAiAvoid.counts");
+        let s = self.avoid.stats;
+        PackedInt64Array::from(vec![
+            self.steered,
+            self.skipped,
+            self.reused,
+            s.scanned,
+            s.avoided + self.rvo_avoided,
+            s.pushed,
+        ])
+    }
+
+    /// Forgets every agent, freeing its RVO agent, and goes back to the own pass.
+    #[func]
+    fn clear(&mut self) {
+        crate::calls::hit("GSSimNpcAiAvoid.clear");
+        let mut nav = NavigationServer3D::singleton();
+        for a in self.agents.drain(..) {
+            if let Some(rid) = a.rid {
+                nav.free_rid(rid);
+            }
+        }
+        self.index.clear();
+        self.keys = VarDictionary::new();
+        self.rvo = false;
+        self.map = None;
+    }
+
+    /// The navigation server's answer for agent [param id].
+    #[func]
+    fn on_safe(&mut self, velocity: Vector3, id: i64) {
+        if let Some(&i) = self.index.get(&id) {
+            self.agents[i].safe = Some(velocity);
+        }
+    }
+}
+
+impl GSSimNpcAiAvoid {
+    fn add(&mut self, key: Variant, source: Variant, pos: Vector3, radius: f64) -> i64 {
         self.serial += 1;
         let id = self.serial;
         self.index.insert(id, self.agents.len());
+        self.keys.set(&key, id);
         self.agents.push(Agent {
             id,
+            key,
+            source,
             pos,
             vel: Vector3::ZERO,
             radius,
@@ -107,28 +201,13 @@ impl GSSimNpcAiAvoid {
         id
     }
 
-    /// The tick's upkeep: [param positions] are where the agents named by [param ids] stand now. An
-    /// agent left out of [param ids] (its source is gone) or not steered for [param forget_ticks] is
-    /// dropped; returns the dropped handles.
-    #[func]
-    fn advance(
-        &mut self,
-        tick: i64,
-        delta: f64,
-        forget_ticks: i64,
-        ids: PackedInt64Array,
-        positions: PackedVector3Array,
-    ) -> PackedInt64Array {
-        crate::calls::hit("GSSimNpcAiAvoid.advance");
+    fn moved(&mut self, tick: i64, delta: f64, forget_ticks: i64, mut now: Vec<Option<Vector3>>) {
         self.tick = tick;
-        let mut now: Vec<Option<Vector3>> = vec![None; self.agents.len()];
-        for (id, pos) in ids.as_slice().iter().zip(positions.as_slice()) {
-            if let Some(&i) = self.index.get(id) {
-                now[i] = Some(*pos);
-            }
+        // One taken in while the sources answered is new this tick.
+        for a in self.agents.iter().skip(now.len()) {
+            now.push(Some(a.pos));
         }
         let inv = (1.0 / delta.max(0.0001)) as f32;
-        let mut dropped = Vec::new();
         let mut nav = NavigationServer3D::singleton();
         let mut i = 0;
         while i < self.agents.len() {
@@ -136,7 +215,7 @@ impl GSSimNpcAiAvoid {
             let p = match now[i] {
                 Some(p) if tick - a.seen <= forget_ticks => p,
                 _ => {
-                    dropped.push(a.id);
+                    self.keys.remove(&a.key);
                     now.swap_remove(i);
                     self.remove_at(i);
                     continue;
@@ -157,13 +236,9 @@ impl GSSimNpcAiAvoid {
             let rr: Vec<f32> = self.agents.iter().map(|a| a.radius as f32).collect();
             self.avoid.load(&px, &pz, &vx, &vz, &rr, self.agents.len());
         }
-        PackedInt64Array::from(dropped)
     }
 
-    /// The velocity agent [param id] in scheduler [param tier] should use instead of [param want].
-    #[func]
-    fn steer(&mut self, id: i64, want: Vector3, tier: i64, tick: i64) -> Vector3 {
-        crate::calls::hit("GSSimNpcAiAvoid.steer");
+    fn turned(&mut self, id: i64, want: Vector3, tier: i64, tick: i64) -> Vector3 {
         let Some(&i) = self.index.get(&id) else {
             return want;
         };
@@ -194,46 +269,6 @@ impl GSSimNpcAiAvoid {
         out
     }
 
-    /// Steered, skipped, reused, scanned, avoided and pushed since the start.
-    #[func]
-    fn counts(&self) -> PackedInt64Array {
-        crate::calls::hit("GSSimNpcAiAvoid.counts");
-        let s = self.avoid.stats;
-        PackedInt64Array::from(vec![
-            self.steered,
-            self.skipped,
-            self.reused,
-            s.scanned,
-            s.avoided + self.rvo_avoided,
-            s.pushed,
-        ])
-    }
-
-    /// Forgets every agent, freeing its RVO agent, and goes back to the own pass.
-    #[func]
-    fn clear(&mut self) {
-        crate::calls::hit("GSSimNpcAiAvoid.clear");
-        let mut nav = NavigationServer3D::singleton();
-        for a in self.agents.drain(..) {
-            if let Some(rid) = a.rid {
-                nav.free_rid(rid);
-            }
-        }
-        self.index.clear();
-        self.rvo = false;
-        self.map = None;
-    }
-
-    /// The navigation server's answer for agent [param id].
-    #[func]
-    fn on_safe(&mut self, velocity: Vector3, id: i64) {
-        if let Some(&i) = self.index.get(&id) {
-            self.agents[i].safe = Some(velocity);
-        }
-    }
-}
-
-impl GSSimNpcAiAvoid {
     fn remove_at(&mut self, i: usize) {
         let a = self.agents.swap_remove(i);
         self.index.remove(&a.id);

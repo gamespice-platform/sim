@@ -69,10 +69,11 @@ impl Gate {
         self.admitted = 0;
     }
 
-    /// Forgets every owed turn: the scheduler was turned off.
+    /// Forgets every grant and owed turn: the scheduler was turned off.
     pub fn forget_owed(&mut self) {
         for slot in &mut self.slots {
             slot.owed = false;
+            slot.go = false;
         }
         self.queue.clear();
     }

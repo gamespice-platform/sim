@@ -215,6 +215,7 @@ mod ground_names;
 mod gs_net;
 #[cfg(feature = "senses")]
 mod gs_npc;
+mod gs_npc_ai;
 mod gs_bot;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_spring;
@@ -403,12 +404,8 @@ mod net_pull_views;
 mod net_rest;
 #[cfg(all(feature = "motor", feature = "net_core"))]
 mod net_unsent;
-#[cfg(feature = "npc_ai_avoid")]
-mod npc_ai_avoid;
 #[cfg(feature = "npc_ai_sched")]
 mod npc_ai_ring;
-#[cfg(feature = "npc_ai_sched")]
-mod npc_ai_sched;
 #[cfg(feature = "npc_ai_senses")]
 mod npc_ai_senses;
 #[cfg(feature = "npc_ai_tree")]
