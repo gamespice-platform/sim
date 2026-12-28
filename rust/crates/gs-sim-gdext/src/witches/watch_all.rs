@@ -2,13 +2,14 @@
 //! written back here; the script only sends the signals for what [`GSSimWitches::watch_all`] answers.
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use godot::classes::{CollisionObject3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_witches::{self as witches, Config, Gaze, Level, Player, Watched};
 
-use super::{Caster, GSSimWitches, Witches, config_of, gv, v3};
+use super::{Caster, GSSimWitches, LAYER_WORLD, Witches, config_of, gv, v3};
 use crate::deathrun_port::{CROUCH, Names, Obj, VELOCITY, vec_of};
 use crate::names::{held, names, read, write};
 
@@ -41,6 +42,76 @@ names!(Keys {
     body,
     exclude,
 });
+
+/// What a game's own script answers instead of the native step; an invalid Callable where it changes nothing.
+#[derive(Clone)]
+pub(super) struct Hooks {
+    /// `noise_radius(player) -> float`.
+    noise: Callable,
+    /// `(from, to, player, door slot) -> bool`.
+    clear: Callable,
+    /// `exposure(player, level, index, seconds) -> float`.
+    rate: Callable,
+}
+
+impl Default for Hooks {
+    fn default() -> Self {
+        Self {
+            noise: Callable::invalid(),
+            clear: Callable::invalid(),
+            rate: Callable::invalid(),
+        }
+    }
+}
+
+impl Hooks {
+    fn any(&self) -> bool {
+        self.noise.is_valid() || self.clear.is_valid() || self.rate.is_valid()
+    }
+
+    fn clear_for<'a>(&'a self, player: &'a Obj) -> Option<(&'a Callable, &'a Obj)> {
+        self.clear.is_valid().then_some((&self.clear, player))
+    }
+
+    /// The game's own rate of each witch for `player` over the native ones.
+    fn rates(&self, player: &Obj, level: &Obj, seconds: f64, out: &mut [Watched]) {
+        if !self.rate.is_valid() {
+            return;
+        }
+        for (i, w) in out.iter_mut().enumerate() {
+            w.rate = self
+                .rate
+                .callv(&varray![player, level, i as i64, seconds])
+                .try_to_relaxed()
+                .unwrap_or(0.0);
+        }
+    }
+}
+
+/// What a pass works on while nothing of the object is borrowed: a hook may call back into it.
+struct Work {
+    levels: HashMap<i64, Rc<Witches>>,
+    hooks: Hooks,
+    ray: Gd<PhysicsRayQueryParameters3D>,
+}
+
+impl Work {
+    fn of(this: &Gd<GSSimWitches>) -> Self {
+        let own = this.bind();
+        let ray = if own.hooks.any() {
+            let mut ray = PhysicsRayQueryParameters3D::new_gd();
+            ray.set_collision_mask(LAYER_WORLD);
+            ray
+        } else {
+            own.ray.clone()
+        };
+        Self {
+            levels: own.levels.clone(),
+            hooks: own.hooks.clone(),
+            ray,
+        }
+    }
+}
 
 /// The settings the meter and the noise use, in `LmGame._watch_rules`'s order.
 struct Rules {
@@ -225,6 +296,7 @@ fn caster<'a>(
     ray: &'a mut Gd<PhysicsRayQueryParameters3D>,
     base: &'a Array<Rid>,
     level: &'a Witches,
+    asked: Option<(&'a Callable, &'a Obj)>,
 ) -> Caster<'a> {
     Caster {
         space: space.cloned(),
@@ -233,6 +305,7 @@ fn caster<'a>(
         doors: &level.doors,
         set_for: None,
         casts: 0,
+        asked,
     }
 }
 
@@ -260,12 +333,22 @@ fn witch_doors(cfg: &Config, level: &Witches, seconds: f64) -> Vec<Rid> {
         .collect()
 }
 
-fn level_of<'a>(levels: &'a HashMap<i64, Witches>, node: &Obj) -> Option<&'a Witches> {
-    levels.get(&node.instance_id().to_i64())
+fn level_of<'a>(levels: &'a HashMap<i64, Rc<Witches>>, node: &Obj) -> Option<&'a Witches> {
+    levels
+        .get(&node.instance_id().to_i64())
+        .map(Rc::as_ref)
 }
 
 #[godot_api(secondary)]
 impl GSSimWitches {
+    /// A game's own [param noise] (`noise_radius`), [param clear] (from, to, player, door slot) and [param rate]
+    /// (`exposure`), asked instead of the native step; an empty Callable keeps the native one.
+    #[func]
+    fn set_hooks(&mut self, noise: Callable, clear: Callable, rate: Callable) {
+        crate::calls::hit("GSSimWitches.set_hooks");
+        self.hooks = Hooks { noise, clear, rate };
+    }
+
     /// The doors each of [param players] walks through on [param levels]`[i]`: his own opened ones and those a witch
     /// holds open at [param seconds], the same clock on every machine. Written to his body's exclusions, with
     /// `lift_level` the level when it has lifts. [param config] is `watch`'s.
@@ -315,10 +398,10 @@ impl GSSimWitches {
     /// and meter move. [param config] is `watch`'s, [param rules] `LmGame._watch_rules`. Answers pairs, in the order
     /// they happened: a player's index with the witch who began to listen to him, or with -1 when he was caught.
     /// Without [param fills] they only listen and look: the meter stays.
-    #[func]
+    #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
     fn watch_all(
-        &mut self,
+        mut this: Gd<Self>,
         players: Array<Gd<Object>>,
         levels: Array<Gd<Object>>,
         config: PackedFloat64Array,
@@ -337,23 +420,35 @@ impl GSSimWitches {
         };
         let names = Names::new();
         let keys = Keys::default();
+        let mut work = Work::of(&this);
+        let (mut states, mut out) = {
+            let mut own = this.bind_mut();
+            (std::mem::take(&mut own.states), std::mem::take(&mut own.out))
+        };
         for (index, (mut player, node)) in
             players.iter_shared().zip(levels.iter_shared()).enumerate()
         {
-            let Some(level) = level_of(&self.levels, &node) else {
+            let Some(level) = level_of(&work.levels, &node) else {
                 continue;
             };
             let left = [&keys.noise_left, &keys.voice_left]
                 .map(|key| (read::<f64>(&player, key) - delta).max(0.0));
-            let Some(who) = seen_as(&names, &keys, &cfg, Some(&rules), &player, left) else {
+            let Some(mut who) = seen_as(&names, &keys, &cfg, Some(&rules), &player, left) else {
                 continue;
             };
             write(&mut player, &keys.noise_left, left[0]);
             write(&mut player, &keys.voice_left, left[1]);
+            if work.hooks.noise.is_valid() {
+                who.noise = work
+                    .hooks
+                    .noise
+                    .callv(&varray![&player])
+                    .try_to_relaxed()
+                    .unwrap_or(0.0);
+            }
             let mut gaze: VarDictionary = read(&player, &keys.gaze);
-            self.states.clear();
-            self.states
-                .extend((0..level.loops.len()).map(|i| gaze_at(&gaze, i)));
+            states.clear();
+            states.extend((0..level.loops.len()).map(|i| gaze_at(&gaze, i)));
             let base = passes(&keys, &player, &node);
             witches::watch(
                 &cfg,
@@ -362,32 +457,45 @@ impl GSSimWitches {
                     loops: &level.loops,
                 },
                 &who,
-                &self.states,
+                &states,
                 seconds,
                 delta,
-                &mut caster(space.as_ref(), &mut self.ray, &base, level),
-                &mut self.out,
+                &mut caster(
+                    space.as_ref(),
+                    &mut work.ray,
+                    &base,
+                    level,
+                    work.hooks.clear_for(&player),
+                ),
+                &mut out,
             );
-            for (i, w) in self.out.iter().enumerate() {
+            for (i, w) in out.iter().enumerate() {
                 keep_gaze(&mut gaze, i, &w.state);
                 if w.listened {
                     told.push(index as i32);
                     told.push(i as i32);
                 }
             }
-            if fills && fill(&keys, &rules, &mut player, &self.out, delta) {
-                told.push(index as i32);
-                told.push(-1);
+            if fills {
+                work.hooks.rates(&player, &node, seconds, &mut out);
+                if fill(&keys, &rules, &mut player, &out, delta) {
+                    told.push(index as i32);
+                    told.push(-1);
+                }
             }
         }
+        let mut own = this.bind_mut();
+        own.states = states;
+        own.out = out;
+        drop(own);
         told
     }
 
     /// How fast each witch of [param level] fills [param player]'s meter at [param seconds], per second; 0 for one who
     /// cannot see him. Changes nothing.
-    #[func]
+    #[func(gd_self)]
     fn rates_at(
-        &mut self,
+        this: Gd<Self>,
         player: Gd<Object>,
         level: Gd<Object>,
         config: PackedFloat64Array,
@@ -397,9 +505,10 @@ impl GSSimWitches {
         crate::calls::hit("GSSimWitches.rates_at");
         let names = Names::new();
         let keys = Keys::default();
+        let mut work = Work::of(&this);
         let (Some(cfg), Some(here)) = (
             config_of(config.as_slice()),
-            level_of(&self.levels, &level),
+            level_of(&work.levels, &level),
         ) else {
             return PackedFloat64Array::new();
         };
@@ -412,13 +521,68 @@ impl GSSimWitches {
             origin: v3(read(&level, &keys.position)),
             loops: &here.loops,
         };
-        let mut rays = caster(space.as_ref(), &mut self.ray, &base, here);
+        let mut rays = caster(
+            space.as_ref(),
+            &mut work.ray,
+            &base,
+            here,
+            work.hooks.clear_for(&player),
+        );
         (0..here.loops.len())
             .map(|i| {
                 let state = gaze_at(&gaze, i);
                 witches::exposure(&cfg, &view, i, &who, state.as_ref(), seconds, &mut rays)
             })
             .collect()
+    }
+
+    /// [method watch_all]'s meters alone, for a game that does the listening itself: each witch's rate
+    /// ([method rates_at], the game's own `exposure`) fills them. Answers the indices of those caught.
+    #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)]
+    fn fill_all(
+        this: Gd<Self>,
+        players: Array<Gd<Object>>,
+        levels: Array<Gd<Object>>,
+        config: PackedFloat64Array,
+        rules: PackedFloat64Array,
+        seconds: f64,
+        delta: f64,
+        space: Option<Gd<PhysicsDirectSpaceState3D>>,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimWitches.fill_all");
+        let mut caught = PackedInt32Array::new();
+        let Some(rules) = Rules::of(rules.as_slice()) else {
+            godot_error!("GSSimWitches.fill_all: rules of the wrong length");
+            return caught;
+        };
+        let keys = Keys::default();
+        let hooks = this.bind().hooks.clone();
+        for (index, (mut player, level)) in
+            players.iter_shared().zip(levels.iter_shared()).enumerate()
+        {
+            let rates = Self::rates_at(
+                this.clone(),
+                player.clone(),
+                level.clone(),
+                config.clone(),
+                seconds,
+                space.clone(),
+            );
+            let mut out: Vec<Watched> = rates
+                .as_slice()
+                .iter()
+                .map(|&rate| Watched {
+                    rate,
+                    ..Watched::default()
+                })
+                .collect();
+            hooks.rates(&player, &level, seconds, &mut out);
+            if fill(&keys, &rules, &mut player, &out, delta) {
+                caught.push(index as i32);
+            }
+        }
+        caught
     }
 
     /// How far off a witch hears [param player] right now, in metres.
