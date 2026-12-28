@@ -230,6 +230,21 @@ impl GSSimAnimGraph {
             .unwrap_or_default()
     }
 
+    /// [method leaving_rows] as the rows of [param transitions] themselves.
+    #[func]
+    fn leaving(&self, state: StringName, transitions: VarArray) -> VarArray {
+        crate::calls::hit("GSSimAnimGraph.leaving");
+        let mut out = VarArray::new();
+        if let Some(at) = self.find(&state) {
+            for &i in &self.states[at].leaves {
+                if let Some(row) = transitions.get(i) {
+                    out.push(&row);
+                }
+            }
+        }
+        out
+    }
+
     /// One condition, `{param, op, value}`, against the parameters; [param triggers] holds the live triggers' names.
     #[func]
     fn holds(cond: AnyDictionary, params: AnyDictionary, triggers: AnyDictionary) -> bool {

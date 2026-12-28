@@ -270,3 +270,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 267 | `GSSimEffects.advance` runs a `GSEffectManager` tick and emits its signals itself. |
 | 268 | | 268 | gs-fx: `GSSimFxLightPool.prewarm`/`GSSimFxMeshPool.prewarm` take the frames and settle themselves; `GSSimFxLightBudget.try_take` takes the log; `GSSimFxGoo.advance` takes its owner | |
 | 269 | GSSimVehicleRunOver.step_for, GSSimVehiclePush.rig |
+| 270 | GSSimAnimGraph.leaving |
