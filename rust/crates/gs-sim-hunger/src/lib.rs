@@ -342,6 +342,18 @@ pub fn centre(pieces: &[Piece]) -> V2 {
 /// One monster's tick: every piece steered at the same pointer, then its pieces pushed apart.
 pub fn roam(place: &Place, rules: &Rules, order: &Order, pieces: &mut [Piece]) {
     let pointer = centre(pieces).plus(order.aim.times(order.reach));
+    roam_towards(place, rules, order, pointer, pieces);
+    separate(place, pieces);
+}
+
+/// Every piece steered at `pointer` and out of the rocks, without pushing them apart.
+pub fn roam_towards(
+    place: &Place,
+    rules: &Rules,
+    order: &Order,
+    pointer: V2,
+    pieces: &mut [Piece],
+) {
     for piece in pieces.iter_mut() {
         let offset = pointer.minus(piece.at);
         let (aim, reach) = if f64::from(offset.dot(offset)) <= 0.000001 {
@@ -355,7 +367,6 @@ pub fn roam(place: &Place, rules: &Rules, order: &Order, pieces: &mut [Piece]) {
         drive(place, rules, order, aim, reach, piece);
         unblock(place, piece);
     }
-    separate(place, pieces);
 }
 
 /// `GS2DMotor.simulate` for a blob.
@@ -469,7 +480,7 @@ fn unblock(place: &Place, piece: &mut Piece) {
 }
 
 /// `HungryWorld._separate`: a monster's pieces off each other until they may merge.
-fn separate(place: &Place, pieces: &mut [Piece]) {
+pub fn separate(place: &Place, pieces: &mut [Piece]) {
     let give = (place.delta * 12.0).min(1.0);
     for a in 0..pieces.len() {
         for b in a + 1..pieces.len() {

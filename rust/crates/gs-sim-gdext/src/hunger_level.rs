@@ -4,13 +4,16 @@
 //! script's layout. Each answer is the script's own, to the bit; `gs_sim_hunger`'s `rocks` and `scatter` are the maths.
 
 use crate::hunger::{bounds, v2, vector};
-use godot::builtin::VarArray;
-use godot::classes::RenderingServer;
+use godot::builtin::{AnyArray, VarArray};
+use godot::classes::{Node2D, RenderingServer};
 use godot::prelude::*;
 use gs_sim_hunger::crumbs;
 use gs_sim_hunger::rocks::{self, Rock};
 use gs_sim_hunger::scatter::{Scatter, in_view, tier};
-use gs_sim_hunger::{Rules, V2, clampf};
+use gs_sim_hunger::{Rules, V2};
+
+/// `HungryField.FOOD_ID_BASE` up to `FRUIT_ID_BASE`: the grid ids that are crumbs.
+const FOOD_IDS: std::ops::Range<i64> = 1_000_000..2_000_000;
 
 /// The questions. Holds only a buffer.
 #[derive(GodotClass)]
@@ -122,6 +125,20 @@ impl GSSimHungerLevel {
         out
     }
 
+    /// How deep a circle at `at` stays in the rocks once they and the arena have pushed it.
+    #[func]
+    fn wedged_depth(
+        &mut self,
+        at: Vector2,
+        radius: f64,
+        arena: Rect2,
+        blocks: PackedVector3Array,
+    ) -> f64 {
+        crate::calls::hit("GSSimHungerLevel.wedged_depth");
+        fill(&mut self.rocks, &blocks);
+        gs_sim_hunger::rocks::wedged_depth(v2(at), radius, bounds(arena), &self.rocks)
+    }
+
     /// `HungryWorld._mass_that_fits` for a piece at `at`, by the mass rules' base radius and exponent.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -164,14 +181,14 @@ impl GSSimHungerLevel {
         PackedVector2Array::from(&out[..])
     }
 
-    /// Draws the food slots `indexes` on the canvas item `item` as one batch, by tier: `radii` and `colours`
+    /// Draws the food among the grid ids `ids` on the canvas item `item` as one batch, by tier: `radii` and `colours`
     /// hold one entry a step of `cutoffs`. For a `_draw`, in place of a `draw_circle` a crumb.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn draw_scatter(
         &self,
         item: Rid,
-        indexes: PackedInt64Array,
+        ids: PackedInt64Array,
         seed: i64,
         area: Rect2,
         margin: f64,
@@ -181,6 +198,12 @@ impl GSSimHungerLevel {
     ) {
         crate::calls::hit("GSSimHungerLevel.draw_scatter");
         let field = Scatter::new(seed, v2(area.position), v2(area.size), margin);
+        let slots: Vec<i64> = ids
+            .as_slice()
+            .iter()
+            .filter(|id| FOOD_IDS.contains(id))
+            .map(|id| id - FOOD_IDS.start)
+            .collect();
         let tints: Vec<[f32; 4]> = colours
             .as_slice()
             .iter()
@@ -188,7 +211,7 @@ impl GSSimHungerLevel {
             .collect();
         let discs = crumbs::discs(
             &field,
-            indexes.as_slice(),
+            &slots,
             cutoffs.as_slice(),
             radii.as_slice(),
             &tints,
@@ -248,36 +271,28 @@ impl GSSimHungerLevel {
         PackedInt32Array::from(&out[..])
     }
 
-    /// `HungryHunters._pressure_on` for every monster at once: 1 less the nearness of the nearest hunter heavy enough
-    /// to eat it, out of `reach`.
+    /// Pushes every body out of the rocks and back inside `arena`, `radii` in step with `bodies`. A body that is
+    /// clear already is not written.
     #[func]
-    fn pressures(
-        &self,
-        centres: PackedVector2Array,
-        masses: PackedFloat64Array,
-        hunters: PackedVector2Array,
-        weights: PackedFloat64Array,
-        ratio: f64,
-        reach: f64,
-    ) -> PackedFloat64Array {
-        crate::calls::hit("GSSimHungerLevel.pressures");
-        let out: Vec<f64> = centres
-            .as_slice()
-            .iter()
-            .zip(masses.as_slice())
-            .map(|(&here, &mass)| {
-                let here = v2(here);
-                let mut worst = 0.0_f64;
-                for (&at, &weight) in hunters.as_slice().iter().zip(weights.as_slice()) {
-                    if weight < mass * ratio {
-                        continue;
-                    }
-                    let distance = f64::from(here.minus(v2(at)).length());
-                    worst = worst.max(clampf(1.0 - distance / reach, 0.0, 1.0));
-                }
-                1.0 - worst
-            })
-            .collect();
-        PackedFloat64Array::from(&out[..])
+    fn keep_clear(
+        &mut self,
+        bodies: AnyArray,
+        radii: PackedFloat64Array,
+        arena: Rect2,
+        blocks: PackedVector3Array,
+    ) {
+        crate::calls::hit("GSSimHungerLevel.keep_clear");
+        fill(&mut self.rocks, &blocks);
+        let arena = bounds(arena);
+        for (body, &radius) in bodies.iter_shared().zip(radii.as_slice()) {
+            let Ok(mut body) = body.try_to::<Gd<Node2D>>() else {
+                continue;
+            };
+            let at = body.get_global_position();
+            let clear = vector(rocks::nearest_clear(v2(at), radius, arena, &self.rocks));
+            if !clear.is_equal_approx(at) {
+                body.set_global_position(clear);
+            }
+        }
     }
 }

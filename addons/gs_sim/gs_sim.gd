@@ -216,6 +216,7 @@ const MODULES := {
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",
 	&"hunger_bot": &"GSSimHungerBot",
+	&"hunger_canvas": &"GSSimHungerCanvas",
 	&"survivors": &"GSSimSurvivors",
 	&"water_boxes": &"GSSimWaterBoxes",
 	&"motor2d": &"GSSimMotor2D",

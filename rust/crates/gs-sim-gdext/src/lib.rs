@@ -240,6 +240,8 @@ mod hunger;
 #[cfg(feature = "hunger")]
 mod hunger_bot;
 #[cfg(feature = "hunger")]
+mod hunger_canvas;
+#[cfg(feature = "hunger")]
 mod hunger_level;
 mod hurt_sway;
 #[cfg(feature = "net_bits")]
