@@ -98,10 +98,10 @@ pub struct WeaponPose {
 
 /// The most the drawn kick moves a gun held at the sight, degrees and metres: the camera's recoil moves the aim, so the
 /// sight picture only nudges and never leaves the screen (a scope's eyepiece sits centimetres from the eye).
-const ADS_KICK_PITCH: f64 = 1.2;
-const ADS_KICK_YAW: f64 = 0.6;
-const ADS_KICK_ROLL: f64 = 1.5;
-const ADS_KICK_BACK: f64 = 0.008;
+const ADS_KICK_PITCH: f64 = 3.2;
+const ADS_KICK_YAW: f64 = 1.2;
+const ADS_KICK_ROLL: f64 = 2.5;
+const ADS_KICK_BACK: f64 = 0.03;
 /// How fast the bob is drawn onto the footsteps, per second.
 const FEET_PULL: f64 = 8.0;
 
@@ -545,7 +545,7 @@ impl WeaponPose {
             y += f64::from(b.y) * 0.05 * shake * maxf(0.0, p.bob);
         }
         let pitch = f64::from(s.kick_rot.x) + s.extra_pitch;
-        y -= clampf(pitch * 0.025, -0.3, 0.3) * shake * maxf(0.0, p.kick);
+        y -= clampf(pitch * 0.045, -0.3, 0.3) * shake * maxf(0.0, p.kick);
         if !x.is_finite() || !y.is_finite() {
             return (0.0, 0.0);
         }
@@ -661,7 +661,7 @@ mod tests {
         p.aim = 1.0;
         p.ads_kick = 0.8;
         let moved = pose.offset(&s, &p, true).origin - pose.offset(&s, &p, false).origin;
-        assert!(f64::from(moved.z) <= ADS_KICK_BACK && moved.length() < 0.02);
+        assert!(f64::from(moved.z) <= ADS_KICK_BACK && moved.length() < 0.06);
         assert!(hip > 0.3);
     }
 
