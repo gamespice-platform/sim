@@ -1,7 +1,7 @@
 //! `GSSimDirectorStress`: every player's stress for GameSpice NPC AI Director's `GSNpcDirector`, held here while the
 //! game reports its players as rows.
 
-use godot::builtin::AnyDictionary;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_npcai::skill::{Deed, Rules};
 use gs_sim_npcai::stress::{Rates, STRIDE as ROW, Table};
@@ -35,6 +35,55 @@ impl GSSimDirectorStress {
         self.table.leave(slot_of(slot))
     }
 
+    /// The slot of `id` in the director's `players`, joining a new one.
+    #[func]
+    fn join_id(&mut self, mut players: Dictionary<StringName, i64>, id: StringName) -> i64 {
+        crate::calls::hit("GSSimDirectorStress.join_id");
+        self.slot_for(&mut players, id)
+    }
+
+    /// [method join_id] for every name of a tick's rows.
+    #[func]
+    fn join_rows(
+        &mut self,
+        mut players: Dictionary<StringName, i64>,
+        names: AnyArray,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimDirectorStress.join_rows");
+        names
+            .iter_shared()
+            .map(|name| {
+                let id = name
+                    .try_to::<StringName>()
+                    .unwrap_or_else(|_| StringName::from(&name.stringify()));
+                i32::try_from(self.slot_for(&mut players, id)).unwrap_or(-1)
+            })
+            .collect()
+    }
+
+    /// Forgets `id`: its row, its entry in `players`, and one off every later slot there.
+    #[func]
+    fn forget(&mut self, mut players: Dictionary<StringName, i64>, id: StringName) -> bool {
+        crate::calls::hit("GSSimDirectorStress.forget");
+        let Some(slot) = players.remove(&id) else {
+            return false;
+        };
+        self.table.leave(slot_of(slot));
+        let later: Vec<(StringName, i64)> =
+            players.iter_shared().filter(|&(_, s)| s > slot).collect();
+        for (other, s) in later {
+            players.set(&other, s - 1);
+        }
+        true
+    }
+
+    /// [method note] for `id`, when it is one of `players`.
+    #[func]
+    fn note_id(&mut self, players: Dictionary<StringName, i64>, id: StringName, deed: i64) -> bool {
+        crate::calls::hit("GSSimDirectorStress.note_id");
+        players.get(&id).is_some_and(|slot| self.note(slot, deed))
+    }
+
     /// `report` for one player.
     #[func]
     fn report_one(&mut self, slot: i64, at: Vector3, health: f64) -> bool {
@@ -44,7 +93,7 @@ impl GSSimDirectorStress {
 
     /// One tick of everybody's skill, after `advance`.
     #[func]
-    fn advance_skill(&mut self, delta: f64, rules: PackedFloat64Array) {
+    fn advance_skill(&mut self, delta: f64, rules: Variant) {
         crate::calls::hit("GSSimDirectorStress.advance_skill");
         if let Some(rules) = rules_of(&rules) {
             self.table.advance_skill(&rules, delta);
@@ -65,14 +114,14 @@ impl GSSimDirectorStress {
 
     /// One player's skill multiplier; 1 for nobody.
     #[func]
-    fn multiplier(&self, slot: i64, rules: PackedFloat64Array) -> f64 {
+    fn multiplier(&self, slot: i64, rules: Variant) -> f64 {
         crate::calls::hit("GSSimDirectorStress.multiplier");
         rules_of(&rules).map_or(1.0, |rules| self.table.multiplier(slot_of(slot), &rules))
     }
 
     /// The population the party is worth, `peak` a player by skill, `t` of the way to `relax`.
     #[func]
-    fn skilled_total(&self, rules: PackedFloat64Array, peak: f64, relax: f64, t: f64) -> f64 {
+    fn skilled_total(&self, rules: Variant, peak: f64, relax: f64, t: f64) -> f64 {
         crate::calls::hit("GSSimDirectorStress.skilled_total");
         rules_of(&rules).map_or(0.0, |rules| {
             self.table.skilled_total(&rules, peak, relax, t)
@@ -221,13 +270,50 @@ impl GSSimDirectorStress {
     }
 }
 
-/// The object in `value`, unless it is null or freed.
+impl GSSimDirectorStress {
+    fn slot_for(&mut self, players: &mut Dictionary<StringName, i64>, id: StringName) -> i64 {
+        if let Some(slot) = players.get(&id) {
+            return slot;
+        }
+        let slot = self.table.join() as i64;
+        players.set(&id, slot);
+        slot
+    }
+}
+
 fn slot_of(slot: i64) -> usize {
     usize::try_from(slot).unwrap_or(usize::MAX)
 }
 
+const SKILL: [&str; 9] = [
+    "skill_sample_seconds",
+    "skill_death_weight",
+    "skill_revive_weight",
+    "skill_kill_weight",
+    "skill_reference_load",
+    "skill_min",
+    "skill_max",
+    "skill_smoothing",
+    "skill_warmup_seconds",
+];
+
+fn number(value: &Variant) -> f64 {
+    value
+        .try_to::<f64>()
+        .or_else(|_| value.try_to::<i64>().map(|n| n as f64))
+        .unwrap_or(0.0)
+}
+
 /// The director's `skill_*` rules in the script's order (`GSNpcDirectorRules.skill_column`).
-fn rules_of(column: &PackedFloat64Array) -> Option<Rules> {
+/// Either that column or the rules resource itself, read property by property.
+fn rules_of(rules: &Variant) -> Option<Rules> {
+    let column = match rules.try_to::<PackedFloat64Array>() {
+        Ok(column) => column,
+        Err(_) => {
+            let rules = object(rules)?;
+            SKILL.iter().map(|name| number(&rules.get(*name))).collect()
+        }
+    };
     let &[
         sample_seconds,
         death_weight,
@@ -259,6 +345,7 @@ fn rules_of(column: &PackedFloat64Array) -> Option<Rules> {
     })
 }
 
+/// The object in `value`, unless it is null or freed.
 fn object(value: &Variant) -> Option<Gd<Object>> {
     value.try_to::<Option<Gd<Object>>>().ok().flatten()
 }

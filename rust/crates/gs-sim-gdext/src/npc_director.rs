@@ -3,11 +3,12 @@
 //! It holds nothing. The route is passed as the points `GSNpcDirectorFlow` was given, and an authored
 //! site as a row of columns. It casts the sight rays itself; script keeps the rules and the spawning.
 
-use godot::builtin::VarArray;
+use godot::builtin::{AnyArray, AnyDictionary, Callable, VarArray};
 use godot::classes::{PhysicsRayQueryParameters3D, World3D};
 use godot::prelude::*;
 
 use crate::names::{held, names, read};
+use crate::stock::Stock;
 use gs_sim_math::Vec3;
 use gs_sim_npcai::director::{self, Route, Sight, Site, Want};
 
@@ -99,6 +100,159 @@ fn place_of(npc: &Gd<Object>, keys: &Keys) -> Vector3 {
     }
 }
 
+static SCORING: Stock = Stock::new(
+    "gs_npc_director.gd",
+    &[
+        "_spawn_score",
+        "_distance_to_nearest_player",
+        "_best_scored",
+        "_is_visible_to_any_player",
+    ],
+);
+
+static FLOW: Stock = Stock::new(
+    "gs_npc_director_flow.gd",
+    &["flow_of", "has_route", "set_route"],
+);
+
+/// The first of `rank`'s points whose sight rule passes, or -1.
+fn pick(
+    route: &PackedVector3Array,
+    points: &PackedVector3Array,
+    players: &PackedVector3Array,
+    want: &Want,
+    hidden: bool,
+    sites: &[Site],
+    world: Option<&Gd<World3D>>,
+) -> i64 {
+    let route = vecs(route);
+    let route = Route::new(&route);
+    let spots = points.as_slice();
+    let eyes = players.as_slice();
+    let passes = |&i: &usize| match sites.get(i).map_or(Sight::Any, |s| s.sight) {
+        Sight::Any => !hidden || !seen(world, eyes, spots[i]),
+        Sight::Hidden => !seen(world, eyes, spots[i]),
+        Sight::Visible => seen(world, eyes, spots[i]),
+    };
+    director::rank(&route, &vecs(points), &vecs(players), want, sites)
+        .into_iter()
+        .find(passes)
+        .map_or(-1, |i| i as i64)
+}
+
+fn object(value: &Variant) -> Option<Gd<Object>> {
+    value.try_to::<Option<Gd<Object>>>().ok().flatten()
+}
+
+fn points_of(value: &Variant) -> PackedVector3Array {
+    value.try_to().unwrap_or_default()
+}
+
+/// A GDScript int or float.
+fn number(value: &Variant, fallback: f64) -> f64 {
+    value
+        .try_to::<f64>()
+        .or_else(|_| value.try_to::<i64>().map(|n| n as f64))
+        .unwrap_or(fallback)
+}
+
+fn world_of(spawner: &Variant) -> Option<Gd<World3D>> {
+    let spawner = spawner.try_to::<Option<Gd<Node>>>().ok().flatten()?;
+    spawner.get_viewport()?.get_world_3d()
+}
+
+/// A site is a dictionary or any object with these properties.
+fn site_get(site: &Variant, key: &str, fallback: Variant) -> Variant {
+    if let Ok(site) = site.try_to::<AnyDictionary>() {
+        return crate::any_dict::read(site).get(key).unwrap_or(fallback);
+    }
+    match object(site) {
+        Some(site) => {
+            let value = site.get(key);
+            if value.is_nil() { fallback } else { value }
+        }
+        None => fallback,
+    }
+}
+
+/// What a site is judged against, read off the director once per choice.
+struct Gate {
+    phase: &'static str,
+    alive: Option<Callable>,
+    filter: Option<Callable>,
+}
+
+impl Gate {
+    fn of(director: &Gd<Object>) -> Self {
+        let callable = |name: &str| {
+            let value = director.get(name).try_to::<Callable>().ok();
+            value.filter(Callable::is_valid)
+        };
+        Self {
+            // `GSNpcDirector.Phase`, in its order.
+            phase: match director.get("_phase").try_to::<i64>().unwrap_or(0) {
+                0 => "build_up",
+                1 => "sustain",
+                2 => "fade",
+                _ => "relax",
+            },
+            alive: callable("site_alive_fn"),
+            filter: callable("site_filter"),
+        }
+    }
+}
+
+fn allowed(gate: &Gate, site: &Variant) -> bool {
+    if !site_get(site, "enabled", true.to_variant()).booleanize()
+        || number(&site_get(site, "weight", 1.0.to_variant()), 1.0) <= 0.0
+    {
+        return false;
+    }
+    if let Ok(phases) = site_get(site, "phases", Variant::nil()).try_to::<AnyArray>()
+        && !phases.is_empty()
+        && !phases
+            .iter_shared()
+            .any(|p| p.stringify().to_string().to_lowercase() == gate.phase)
+    {
+        return false;
+    }
+    let cap = number(&site_get(site, "max_alive", 0.to_variant()), 0.0) as i64;
+    if cap > 0
+        && let Some(alive) = &gate.alive
+        && number(&alive.call(std::slice::from_ref(site)), 0.0) as i64 >= cap
+    {
+        return false;
+    }
+    gate.filter.as_ref().is_none_or(|filter| {
+        let at = site_get(site, "position", Vector3::ZERO.to_variant());
+        filter.call(&[site.clone(), at]).booleanize()
+    })
+}
+
+/// The director's authored sites, as `rank` takes them.
+fn authored(director: &Gd<Object>) -> Vec<Site> {
+    let Ok(sites) = director.get("_sites").try_to::<AnyArray>() else {
+        return Vec::new();
+    };
+    let gate = Gate::of(director);
+    let row = |site: Variant| {
+        let metres = |key: &str| number(&site_get(&site, key, 0.0.to_variant()), 0.0);
+        let sight = site_get(&site, "sight", "any".to_variant());
+        Site {
+            allowed: allowed(&gate, &site),
+            min_distance: metres("min_player_distance"),
+            max_distance: metres("max_player_distance"),
+            sight: match sight.stringify().to_string().as_str() {
+                "any" => Sight::Any,
+                "visible_to_players" => Sight::Visible,
+                _ => Sight::Hidden,
+            },
+            weight: number(&site_get(&site, "weight", 1.0.to_variant()), 1.0),
+        }
+    };
+    sites.iter_shared().map(row).collect()
+}
+
 /// The director's geometry over whole lists of points.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -140,22 +294,101 @@ impl GSSimNpcDirector {
             allow_behind: behind > 0.0,
             ahead_of,
         };
-        let route = vecs(&route);
-        let route = Route::new(&route);
-        let spots = points.as_slice();
-        let eyes = players.as_slice();
-        let passes = |&i: &usize| {
-            let sight = sites.get(i).map_or(Sight::Any, |s| s.sight);
-            match sight {
-                Sight::Any => hidden <= 0.0 || !seen(world.as_ref(), eyes, spots[i]),
-                Sight::Hidden => !seen(world.as_ref(), eyes, spots[i]),
-                Sight::Visible => seen(world.as_ref(), eyes, spots[i]),
-            }
+        pick(
+            &route,
+            &points,
+            &players,
+            &want,
+            hidden > 0.0,
+            &sites,
+            world.as_ref(),
+        )
+    }
+
+    /// The point `director` (a `GSNpcDirector`) spawns at, or -1: [method choose] with the route, the rules, the
+    /// scan and the sites read off the director itself.
+    #[func]
+    fn choose_for(
+        &self,
+        director: Gd<Object>,
+        use_sites: bool,
+        allow_behind: bool,
+        ahead_of: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimNpcDirector.choose_for");
+        let Some(rules) = object(&director.get("rules")) else {
+            return -1;
         };
-        director::rank(&route, &vecs(&points), &vecs(&players), &want, &sites)
-            .into_iter()
-            .find(passes)
-            .map_or(-1, |i| i as i64)
+        let want = Want {
+            min_distance: number(&rules.get("spawn_min_distance"), 0.0),
+            max_distance: number(&rules.get("spawn_max_distance"), 0.0),
+            party: number(&director.get("_scan_party"), 0.0),
+            allow_behind,
+            ahead_of,
+        };
+        let hidden = rules.get("spawn_out_of_sight").booleanize();
+        let route = object(&director.get("flow")).map_or_else(PackedVector3Array::new, |flow| {
+            points_of(&flow.get("points"))
+        });
+        let sites = if use_sites {
+            authored(&director)
+        } else {
+            Vec::new()
+        };
+        pick(
+            &route,
+            &points_of(&director.get("spawn_points")),
+            &points_of(&director.get("_scan_positions")),
+            &want,
+            hidden,
+            &sites,
+            world_of(&director.get("spawner")).as_ref(),
+        )
+    }
+
+    /// Whether `site` is allowed in `director`'s current phase and by its cap and filter. Distance and sight are
+    /// the caller's, because sight costs a ray.
+    #[func]
+    fn allows(&self, director: Gd<Object>, site: Variant) -> bool {
+        crate::calls::hit("GSSimNpcDirector.allows");
+        allowed(&Gate::of(&director), &site)
+    }
+
+    /// Whether `flow`'s class overrides a hook of `GSNpcDirectorFlow`, so it must be asked in script.
+    #[func]
+    fn flow_overridden(&self, flow: Option<Gd<Object>>) -> bool {
+        crate::calls::hit("GSSimNpcDirector.flow_overridden");
+        flow.is_some_and(|flow| FLOW.own(&flow) != 0)
+    }
+
+    /// Whether the director or its flow overrides a scoring hook, so the spawn choice stays in script.
+    #[func]
+    fn scoring_overridden(&self, director: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimNpcDirector.scoring_overridden");
+        SCORING.own(&director) != 0
+            || object(&director.get("flow")).is_some_and(|flow| FLOW.own(&flow) != 0)
+    }
+
+    /// `sees` in the world `spawner` is in.
+    #[func]
+    fn sees_from(
+        &self,
+        spawner: Option<Gd<Node>>,
+        players: PackedVector3Array,
+        point: Vector3,
+    ) -> bool {
+        crate::calls::hit("GSSimNpcDirector.sees_from");
+        let world = spawner
+            .and_then(|s| s.get_viewport())
+            .and_then(|v| v.get_world_3d());
+        seen(world.as_ref(), players.as_slice(), point)
+    }
+
+    /// `flow_of` for one point.
+    #[func]
+    fn flow(&self, route: PackedVector3Array, point: Vector3) -> f64 {
+        crate::calls::hit("GSSimNpcDirector.flow");
+        Route::new(&vecs(&route)).flow_of(Vec3::new(point.x, point.y, point.z))
     }
 
     /// Whether any player has a clear line to `point`, eye to eye.
