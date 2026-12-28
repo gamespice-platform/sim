@@ -361,10 +361,7 @@ Native (Rust, GDExtension) twins of hot script code in the Gamespice family, one
 | `addons/gs_sim/gs_sim.gd` | `GSSim.has(module)`: which modules are loaded, safe with no library |
 | `ci/` | build matrix, installer and packaging ([native-ci.md](native-ci.md)); the installer writes the gitignored `addons/gs_sim/bin/<platform>/` and `.gdextension` |
 | `examples/sim_selftest.tscn` | the bots parity suite |
-| `examples/snapshot_selftest.tscn` | the snapshot parity suite (needs GameSpice Net linked at `addons/gs_net`) |
-| `examples/snapshot_batch_selftest.tscn` | the snapshot batch (`GSSimSnapshotBatch`) against the script's per-entity apply when an entity is registered again under its net id (needs GameSpice Net linked) |
 | `examples/interp_selftest.tscn` | the interpolator parity suite (needs GameSpice Net linked at `addons/gs_net`) |
-| `examples/net_writer_selftest.tscn` | `GSNetWriter`'s native pack (`GSSimNetBits`) against its script loop: 400 seeded mixes of every write, bytes, lengths, `overflowed` and reads (needs GameSpice Net API 32 linked at `addons/gs_net`) |
 
 Kernels live in pure crates so they test without an engine and a second binding (a standalone server, a tool) costs nothing.
 
@@ -411,7 +408,7 @@ The saving grows with the bot count because the scan is quadratic in bodies. At 
 - Off with `GSNetConfig.sim_codec` (`GS_NET_SIM_CODEC=0`, `--net-sim-codec=false`) or `GSNetSimCodec.enabled`; the web never loads it.
 - GameSpice Net's own C++ core (`GSNetConfig.native`) already encodes on the server, so the codec matters there only with that core off; on a client it is the decode.
 
-`examples/snapshot_selftest.tscn` holds it: 4000 random states encoded by both at every pad, every packet plus cut-short and noise packets decoded by both, and five scripted three-peer games (22 and 33 Hz, 10-20 % seeded loss, duplicates and jitter, interest rings, workers) whose payloads and received values must hash the same. The crate's `golden_player_state` test pins the bytes of one FC-like state, and `golden_packed_float32` those of a packed float array.
+The crate's `golden_player_state` test pins the bytes of one FC-like state, and `golden_packed_float32` those of a packed float array.
 
 ### From the packet to the interpolation buffers
 

@@ -1,5 +1,4 @@
-//! Golden bytes worked by hand from the script codec, and round trips. The engine-side parity
-//! suite (`examples/snapshot_selftest.tscn`) compares against `GSNetWriter` itself.
+//! Golden bytes worked by hand from the script codec, and round trips.
 
 use super::*;
 
@@ -197,7 +196,7 @@ fn wide_floats_are_the_scripts() {
     assert!(!spec(Kind::String, 0.0, 0.0, 0.0).native);
 }
 
-/// Golden bytes from the script codec itself (`examples/snapshot_selftest.gd`, `_golden`): a
+/// Golden bytes recorded from the script codec before it was removed: a
 /// player state as game-fatal-contact sends it, default config, pad 3. A change here is a wire change.
 #[test]
 fn golden_player_state() {
