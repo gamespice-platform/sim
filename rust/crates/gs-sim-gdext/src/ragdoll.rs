@@ -634,6 +634,39 @@ impl GSSimRagdollPose {
         self.writes.len() as i32
     }
 
+    /// [method plan] from the body's parts: fills `bodies` and `offsets`, the script's own lists, in place.
+    #[func]
+    fn plan_parts(
+        &mut self,
+        parts: godot::builtin::AnyArray,
+        mut bodies: Array<Gd<Node3D>>,
+        mut offsets: Array<Transform3D>,
+        order: PackedInt32Array,
+    ) -> i32 {
+        crate::calls::hit("GSSimRagdollPose.plan_parts");
+        bodies.clear();
+        offsets.clear();
+        let mut part_of = PackedInt32Array::new();
+        let mut bones = PackedInt32Array::new();
+        for (p, part) in parts.iter_shared().enumerate() {
+            let Ok(part) = part.try_to::<Gd<godot::classes::Object>>() else {
+                continue;
+            };
+            let Ok(body) = part.get("body").try_to::<Gd<Node3D>>() else {
+                continue;
+            };
+            bodies.push(&body);
+            let carried: PackedInt32Array = part.get("bones").try_to().unwrap_or_default();
+            let at: Array<Transform3D> = part.get("bone_offsets").try_to().unwrap_or_default();
+            for (i, &bone) in carried.as_slice().iter().enumerate() {
+                part_of.push(p as i32);
+                bones.push(bone);
+                offsets.push(at.get(i).unwrap_or_default());
+            }
+        }
+        self.plan(bodies, part_of, bones, offsets, order)
+    }
+
     /// Readies the planned parts for [method step]. [param skeleton] may be null (a body of rigid
     /// meshes); [param anchor] is where a part is taken to have been before its first step;
     /// [param hold_walls] and [param mask] are the wall check's. [param limits]: settle speed,

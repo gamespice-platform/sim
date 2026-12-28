@@ -5,6 +5,8 @@
 //! `GSSimFigurePose.carry_state` so a frame's draw carries only its own arguments.
 //! `GSSimFigureBatch.mind_carry` steps a whole crowd's in one call. Drawing only.
 
+use godot::builtin::AnyDictionary;
+use godot::classes::Object;
 use godot::prelude::*;
 use gs_sim_figure::CarryFrame;
 use gs_sim_figure::carry_state::{CarryDraw, CarryFlags, CarryKick, CarryState};
@@ -132,5 +134,41 @@ impl GSSimCarryState {
             Some(eases) => PackedFloat64Array::from(eases.to_vec()),
             None => PackedFloat64Array::new(),
         }
+    }
+}
+
+#[godot_api(secondary)]
+impl crate::carry_words::GSSimCarryWords {
+    /// `GSHumanoidCarryPose.step` for `pose`: an arm carrying with no style picked takes the rifle's (`carries` is
+    /// `GSHumanoidCarry`), then its eases step and are written back.
+    #[func]
+    fn step_pose(&self, mut pose: Gd<Object>, delta: f64, active: bool, mut carries: Gd<Object>) {
+        crate::calls::hit("GSSimCarryWords.step_pose");
+        if active && pose.get("style").is_nil() && !pose.get("explicit").booleanize() {
+            let rifle = StringName::from("rifle");
+            let mut style = pose
+                .get("class_styles")
+                .try_to::<AnyDictionary>()
+                .ok()
+                .and_then(|styles| styles.get(&rifle))
+                .unwrap_or_default();
+            if style.is_nil() {
+                style = carries.call("for_class", &[rifle.to_variant()]);
+            }
+            pose.call("_set_style", &[style]);
+        }
+        let kept = pose.get("_state");
+        let Ok(mut state) = kept.try_to::<Gd<GSSimCarryState>>() else {
+            return;
+        };
+        let Some(eases) = state.bind_mut().run(delta, active) else {
+            return;
+        };
+        // Not told back to the state they came from.
+        pose.set("_state", &Variant::nil());
+        for (name, ease) in ["weight", "aim", "reload", "swap"].into_iter().zip(eases) {
+            pose.set(name, &ease.to_variant());
+        }
+        pose.set("_state", &kept);
     }
 }
