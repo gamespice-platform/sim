@@ -71,7 +71,7 @@ fn scaled(authored: i64, from: i64, rate: i64) -> i64 {
 /// The weapon in hand.
 pub(super) struct Hand {
     slot: Gd<Object>,
-    def: Gd<Object>,
+    pub(super) def: Gd<Object>,
     pub(super) behaviour: Gd<Object>,
 }
 

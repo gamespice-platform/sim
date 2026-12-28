@@ -3,6 +3,8 @@
 use super::outcome;
 use super::turn::{self, AUTO, Framed, HOLD, Hand, Turn};
 use crate::names::{held, names, read, write};
+use crate::weapon::GSSimWeaponSpread;
+use crate::weapon_rest::Resting;
 use godot::prelude::*;
 use std::cell::Cell;
 use std::time::Instant;
@@ -30,6 +32,7 @@ names!(Keys {
 
 thread_local! {
     static KEYS: Keys = Keys::default();
+    static RESTING: Resting = Resting::new();
 }
 
 /// Time spent per part of a tick, summed while a profiler has it on.
@@ -441,4 +444,53 @@ impl GSSimArsenalTurn {
         self.phases.us.take();
         self.phases.calls.take();
     }
+}
+
+/// One idle or cooling weapon stepped from its posture row (nine floats and the still flag): its outcome and its
+/// definition. `None`, with nothing touched, when it has no native spread.
+pub(super) fn row_step(
+    arsenal: Gd<Object>,
+    cooling: bool,
+    tick: i64,
+    row: &[f64],
+    gate: bool,
+) -> Option<(Gd<Object>, Gd<Object>)> {
+    KEYS.with(|k| {
+        RESTING.with(|resting| {
+            if !cooling {
+                read_callable(&arsenal, &k.idle_posture)?;
+            }
+            let mut a = arsenal.clone();
+            let (out, def, took) = turn::with(arsenal, |t| {
+                if cooling && t.reload_due(tick) {
+                    return None;
+                }
+                let mut hand = t.hand()?;
+                let spread = match resting.twin(&t.a, &mut hand.behaviour) {
+                    Some(s) => s,
+                    None => twin(&t.a, &mut hand, k)?.try_cast::<GSSimWeaponSpread>().ok()?,
+                };
+                let rest = !cooling && row[9] != 0.0 && rests(&t.a, k);
+                let out = if cooling {
+                    write(&mut t.a, &k._cooling_tick, tick);
+                    cooled(t, tick);
+                    t.cooled_out(tick)
+                } else {
+                    t.let_go();
+                    t.idle()
+                };
+                let took = resting.step(&spread, &mut hand.behaviour, row, rest);
+                if !took && cooling {
+                    t.hold(-1);
+                    posed(t, tick, gate, k);
+                    t.hold(1);
+                }
+                Some((out?, hand.def.clone(), took))
+            })?;
+            if !took && !cooling {
+                a.call("idle_tick", &[]);
+            }
+            Some((out, def))
+        })
+    })
 }

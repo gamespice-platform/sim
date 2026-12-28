@@ -61,9 +61,32 @@ impl Resting {
         Some(())
     }
 
+    /// Runs [param twin] on [param b]'s state for a posture row and writes the behaviour back; false when it declined
+    /// (nothing changed).
+    pub(crate) fn step(&self, twin: &Gd<GSSimWeaponSpread>, b: &mut Obj, row: &[f64], rest: bool) -> bool {
+        let k = &self.k;
+        let Some(state) = field::<AnyDictionary>(b, &k.state) else {
+            return false;
+        };
+        let shown = crate::any_dict::edit(state, |s| twin.bind().idle_on(s, &row[..9], rest));
+        if shown == DECLINED {
+            return false;
+        }
+        if field::<i64>(b, &k._plain) == Some(1) {
+            put(b, &k._shown_stale, shown == RESTED);
+            if shown != RESTED {
+                put(b, &k._steady, false);
+                put(b, &k._shown, shown);
+            }
+        } else {
+            b.call(&k.idle_native_took, &[shown.to_variant()]);
+        }
+        true
+    }
+
     /// The twin of [param b] while it holds what the script would send it now. `_native_idle` is not asked: it only says
     /// whether the library has an idle tick, and stays unknown in a game that never calls `idle_row`.
-    fn twin(&self, arsenal: &Obj, b: &mut Obj) -> Option<Gd<GSSimWeaponSpread>> {
+    pub(crate) fn twin(&self, arsenal: &Obj, b: &mut Obj) -> Option<Gd<GSSimWeaponSpread>> {
         let k = &self.k;
         let int = |o: &Obj, name: &StringName| field::<i64>(o, name);
         let on = |o: &Obj, name: &StringName| field::<bool>(o, name);
