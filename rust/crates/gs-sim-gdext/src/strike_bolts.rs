@@ -83,11 +83,13 @@ impl GSSimStrikeBolts {
     /// Bolts on screen.
     #[func]
     fn count(&self) -> i64 {
+        crate::calls::hit("GSSimStrikeBolts.count");
         self.bolts.len() as i64
     }
 
     #[func]
     fn column(&self, index: i64) -> Option<Gd<MeshInstance3D>> {
+        crate::calls::hit("GSSimStrikeBolts.column");
         let bolt = self.bolts.get(usize::try_from(index).ok()?)?;
         Some(bolt.column.clone())
     }
