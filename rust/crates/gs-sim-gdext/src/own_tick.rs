@@ -474,7 +474,7 @@ impl GSSimOwnTick {
         }
     }
 
-    fn after(&self, p: &mut Gd<Object>, tick: i64, delta: f64, fire: &Gd<Object>) -> Option<bool> {
+    pub(crate) fn after(&self, p: &mut Gd<Object>, tick: i64, delta: f64, fire: &Gd<Object>) -> Option<bool> {
         let k = &self.k;
         let fine = self.fine();
         let start = if fine { clock() } else { 0 };

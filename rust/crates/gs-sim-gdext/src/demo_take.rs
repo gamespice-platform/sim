@@ -25,7 +25,7 @@ impl GSSimDemoTake {
     /// Offers one tick: 1 when a frame was kept, 0 when it was counted (or [param tick] was offered already), -1 when the
     /// sizes are wrong. A negative [param tick] is never a repeat.
     #[func]
-    fn offer(
+    pub(crate) fn offer(
         &mut self,
         observation: PackedFloat32Array,
         action: PackedFloat32Array,

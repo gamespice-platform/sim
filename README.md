@@ -33,7 +33,7 @@ Keep `addons/gs_sim/bin/` and `gs_sim.gdextension` out of plain-template web exp
 
 ## Testing
 
-Link the sibling addons (`addons/gs_core`, `addons/gs_bot`), install a library, then run `examples/sim_selftest.tscn` headless with Godot. Its arms section also needs gs-player-char's scan linked (`examples/linked/gs_view_arms_clear.gd`, skipped when absent), and its weapon suite (`examples/sim_weapon_selftest.tscn`) gs-weapon's addon (`addons/gs_weapon`, skipped when absent). Without a library the suite checks the fallback and says the native half was skipped. `cargo test` in `rust/` tests the kernels alone.
+Link the sibling addons (`addons/gs_core`, `addons/gs_bot`), install a library, then run `examples/sim_selftest.tscn` headless with Godot. Its weapon suite (`examples/sim_weapon_selftest.tscn`) needs gs-weapon's addon (`addons/gs_weapon`, skipped when absent). Without a library the suite checks the fallback and says the native half was skipped. `cargo test` in `rust/` tests the kernels alone.
 
 Design and numbers: [docs/design.md](docs/design.md). Writing a native twin and its parity suite for any addon: [GameSpice Core native-twins](../gs-core/docs/native-twins.md).
 

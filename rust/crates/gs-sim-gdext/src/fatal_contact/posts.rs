@@ -69,7 +69,7 @@ struct Posted {
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-struct GSSimFcPosts {
+pub(crate) struct GSSimFcPosts {
     /// Off declines every rig, which then ticks itself: the reference a suite plays against.
     #[var]
     #[init(val = true)]
@@ -90,7 +90,7 @@ impl GSSimFcPosts {
 
     /// Players waiting for [`Self::flush`].
     #[func]
-    fn waiting(&self) -> i64 {
+    pub(crate) fn waiting(&self) -> i64 {
         self.waiting.borrow().len() as i64
     }
 
@@ -102,7 +102,7 @@ impl GSSimFcPosts {
 
     /// Queues `player`'s idle weapon tick. `row` is its row of the motor `batch`, or -1 to read its state.
     #[func]
-    fn queue(&self, id: i64, player: Obj, motion: Variant, batch: Option<Obj>, row: i64) {
+    pub(crate) fn queue(&self, id: i64, player: Obj, motion: Variant, batch: Option<Obj>, row: i64) {
         crate::calls::hit("GSSimFcPosts.queue");
         KEYS.with(|k| {
             let at = input_row(&player, batch, row, k);
@@ -218,6 +218,38 @@ impl GSSimFcPosts {
 }
 
 impl GSSimFcPosts {
+    /// One outcome by the game's `_post_outcome` when its class has its own (which counts for itself), else by
+    /// [`Self::post`]'s body: fast posts, full posts and shots.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn routed(
+        &self,
+        game: &Obj,
+        id: i64,
+        player: &Obj,
+        motion: &Variant,
+        outcome: &Obj,
+        shots: &AnyArray,
+        fast: bool,
+    ) -> [i64; 3] {
+        KEYS.with(|k| {
+            let mut posted = Posted::default();
+            Ctx::new(game.clone(), fast, k).route(id, player, motion, outcome, shots, &mut posted);
+            [posted.fast, posted.full, posted.shots]
+        })
+    }
+
+    /// [`Self::unprotected`] for a player nothing protects at the game's tick; whether that was so.
+    pub(crate) fn let_go(&self, game: &Obj, id: i64, player: &Obj) -> bool {
+        KEYS.with(|k| {
+            let ctx = Ctx::new(game.clone(), false, k);
+            let free = !ctx.protected(player);
+            if free {
+                ctx.clear(id, player);
+            }
+            free
+        })
+    }
+
     /// Every rig's idle step, then the declined ones' own tick.
     fn step(&self, queue: &[Waiting], rows: &[f64], k: &Keys) -> Vec<Option<Obj>> {
         let mut outs: Vec<Option<Obj>> = queue

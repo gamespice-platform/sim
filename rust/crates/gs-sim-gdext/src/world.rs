@@ -388,7 +388,7 @@ impl GSSimWorld {
     /// The hitbox sets a player can wear, in `GSSimShots.set_boxes` rows (the box's group is the hit group's number),
     /// and per set its crouched height over the standing one.
     #[func]
-    fn set_rigs(
+    pub(crate) fn set_rigs(
         &mut self,
         sets: PackedFloat64Array,
         boxes: PackedFloat64Array,

@@ -169,7 +169,7 @@ static func _steps(check: Callable, native: Object, rng: RandomNumberGenerator) 
 			theirs.linear_velocity = Vector3(lerpf(now.x, goal.x, blend), now.y, lerpf(now.z, goal.z, blend))
 			theirs.angular_velocity = Vector3.ZERO
 			theirs.global_transform.basis = Basis(Quaternion(Vector3.FORWARD, flat.normalized()))
-		if native.drive(mine, direction, speed, 0.0078125, grip) != moves or native.look_at(mine, direction) != moves:
+		if native.drive(mine, direction, speed, 0.0078125, grip, false) != moves or native.look_at(mine, direction) != moves:
 			wrong += 1
 		elif mine.linear_velocity != theirs.linear_velocity or mine.angular_velocity != theirs.angular_velocity or mine.global_transform != theirs.global_transform:
 			wrong += 1

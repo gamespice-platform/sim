@@ -2,8 +2,19 @@
 //! (`gs_sim_spawn`). Stateless; the script keeps the rng, so the draw stays the script's stream.
 //! `GSSimSpawnSpread`: the walkable floor's farthest-point picks, one object per sampling.
 
+use std::collections::HashMap;
+
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_spawn::{Rest, Scatter, Spread};
+
+use crate::names::{held, names, read, write};
+
+names!(Keys { player_id, health, alive, controller, state, position, id, occupants });
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
 
 fn pts(a: &PackedVector3Array) -> Vec<[f32; 3]> {
     a.as_slice().iter().map(|v| [v.x, v.y, v.z]).collect()
@@ -144,6 +155,47 @@ impl GSSimSpawnPick {
         crate::calls::hit("GSSimSpawnPick.occupancy");
         let out = gs_sim_spawn::occupancy(&pts(&sites), &pts(&players), radius);
         PackedInt32Array::from(out.as_slice())
+    }
+
+    /// Writes on each of [param sites] (`GSSpawnSite.occupants`) how many living [param players] (Fatal Contact's, by id) but
+    /// [param except] stand within [param radius] of it. Sites of one id all get the last one's count.
+    #[func]
+    fn occupy(&self, sites: AnyArray, players: AnyDictionary, except: i64, radius: f64) {
+        crate::calls::hit("GSSimSpawnPick.occupy");
+        KEYS.with(|k| {
+            let standing: Vec<[f32; 3]> = players
+                .iter_shared()
+                .filter_map(|(_, p)| p.try_to::<Gd<Object>>().ok())
+                .filter(|p| read::<i64>(p, &k.player_id) != except)
+                .filter(|p| {
+                    held::<Object>(p, &k.health).is_some_and(|h| read::<bool>(&h, &k.alive))
+                })
+                .filter_map(|p| {
+                    let state = held::<Object>(&held::<Object>(&p, &k.controller)?, &k.state)?;
+                    let at: Vector3 = read(&state, &k.position);
+                    Some([at.x, at.y, at.z])
+                })
+                .collect();
+            let mut sites: Vec<Gd<Object>> = sites
+                .iter_shared()
+                .filter_map(|s| s.try_to().ok())
+                .collect();
+            let at: Vec<[f32; 3]> = sites
+                .iter()
+                .map(|s| read::<Vector3>(s, &k.position))
+                .map(|v| [v.x, v.y, v.z])
+                .collect();
+            let counts = gs_sim_spawn::occupancy(&at, &standing, radius);
+            let ids: Vec<String> = sites.iter().map(|s| s.get(&k.id).to_string()).collect();
+            let by_id: HashMap<&str, i32> = ids
+                .iter()
+                .map(String::as_str)
+                .zip(counts.iter().copied())
+                .collect();
+            for (site, id) in sites.iter_mut().zip(&ids) {
+                write(site, &k.occupants, by_id[id.as_str()].max(0));
+            }
+        });
     }
 }
 

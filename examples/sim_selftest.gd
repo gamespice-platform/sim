@@ -45,7 +45,7 @@ func _run() -> void:
 	if GSSim.has(&"threat"):
 		_test_threat()
 	if GSSim.has(&"arms"):
-		_test_arms_parity()
+		_test_arms_clearance()
 		if ClassDB.class_has_method(&"GSSimViewArms", &"reach_arm"):
 			print("reach_arm")
 			ReachChecks.run(_check, self)
@@ -354,47 +354,41 @@ func _test_threat() -> void:
 	_check(Array(top) == [1] and bool(t.call(&"calm")), "a forgotten zombie is not ranked, and nobody is within half a metre")
 
 
-## GameSpice Player Char's clearance scan, linked for the arms parity test (see README); absent, the test is skipped.
-const ARMS_SCRIPT := "res://examples/linked/gs_view_arms_clear.gd"
-
-## Random arm poses compared one by one.
+## Random arm poses checked one by one.
 const ARM_CASES := 4000
+## The turns the clearance scan tries, degrees, and the share of the way it eases each call (`gs-sim-arms`' `ANGLES`, `EASE`).
+const ARM_TURNS: Array[float] = [0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0, 80.0, -80.0]
+const ARM_EASE := 0.35
 
 
-func _test_arms_parity() -> void:
+## The elbow clearance scan, `GSSimViewArms.clear_pole`: it eases from the last turn toward one of its turns, the pole it
+## returns is the given one turned that far, and the depth it reports fits in the box.
+func _test_arms_clearance() -> void:
 	print("arms")
-	if not ResourceLoader.exists(ARMS_SCRIPT):
-		print("  skip  %s not linked" % ARMS_SCRIPT)
-		return
-	var clear: Script = load(ARMS_SCRIPT)
 	var native: Object = ClassDB.instantiate(&"GSSimViewArms")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261113
-	var same := 0
+	var right := 0
 	var buried := 0
 	var first_miss := ""
 	for i: int in ARM_CASES:
 		var c := _arm_case(rng)
-		var want: PackedFloat64Array = clear.scan(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
 		var got: PackedFloat64Array = native.clear_pole(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
-		if got == want:
-			same += 1
+		var best: float = c[8] + (got[3] - c[8]) / ARM_EASE
+		var turned: Vector3 = c[3].rotated(c[4], deg_to_rad(got[3]))
+		var size: Vector3 = c[6].size
+		var tried := ARM_TURNS.any(func(turn: float) -> bool: return absf(turn - best) < 0.001)
+		if (
+			tried and turned.distance_to(Vector3(got[0], got[1], got[2])) < 0.0001
+			and got[4] >= 0.0 and got[4] <= size[size.min_axis_index()] * 0.5 + 0.0001
+		):
+			right += 1
 		elif first_miss == "":
-			first_miss = "case %d: script %s native %s" % [i, want, got]
-		if want[4] > 0.0 or want[3] != c[8] + (0.0 - c[8]) * 0.35:
+			first_miss = "case %d: %s from turn %s" % [i, got, c[8]]
+		if got[4] > 0.0 or absf(best) > 0.001:
 			buried += 1
-	_check(same == ARM_CASES, "%d random arm poses: the native scan matches the script to the bit" % ARM_CASES, first_miss)
+	_check(right == ARM_CASES, "%d random arm poses: the scan eases to a turn it tries and turns the pole that far" % ARM_CASES, first_miss)
 	_check(buried > ARM_CASES / 4, "the poses reach the box (%d of %d turn or stay buried)" % [buried, ARM_CASES])
-	var t0 := Time.get_ticks_usec()
-	for i: int in 2000:
-		var c := _arm_case(rng)
-		clear.scan(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
-	var t1 := Time.get_ticks_usec()
-	for i: int in 2000:
-		var c := _arm_case(rng)
-		native.clear_pole(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
-	var t2 := Time.get_ticks_usec()
-	print("  bench 2000 scans (with case setup): script %d us, native %d us" % [t1 - t0, t2 - t1])
 
 
 ## One random arm: shoulder, hand target, bone lengths, pole, unit shoulder-to-hand axis, a rigid
