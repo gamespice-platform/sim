@@ -34,24 +34,24 @@ names! {
 }
 thread_local! { static LOWER: Rc<Names> = Rc::new(Names::new()); }
 
-fn set(of: &Script, name: &StringName, value: impl ToGodot) {
+pub(super) fn set(of: &Script, name: &StringName, value: impl ToGodot) {
     put(&mut of.clone(), name, value.to_variant());
 }
 
-fn vec(of: &Script, name: &StringName) -> Vector3 {
+pub(super) fn vec(of: &Script, name: &StringName) -> Vector3 {
     field::<Vector3>(of, name).unwrap_or(Vector3::ZERO)
 }
 
-fn state_at(k: &Kit, f: &Script) -> Option<usize> {
+pub(super) fn state_at(k: &Kit, f: &Script) -> Option<usize> {
     let state = field::<StringName>(f, &k.b.state)?;
     k.states.iter().position(|known| *known == state)
 }
 
-fn said(motion: &Option<AnyDictionary>, name: &StringName) -> Option<Variant> {
+pub(super) fn said(motion: &Option<AnyDictionary>, name: &StringName) -> Option<Variant> {
     motion.as_ref()?.get(&name.to_variant())
 }
 
-fn on(motion: &Option<AnyDictionary>, name: &StringName, or: bool) -> bool {
+pub(super) fn on(motion: &Option<AnyDictionary>, name: &StringName, or: bool) -> bool {
     said(motion, name).map_or(or, |v| v.booleanize())
 }
 

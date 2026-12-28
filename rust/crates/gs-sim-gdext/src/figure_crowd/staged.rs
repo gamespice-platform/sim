@@ -9,6 +9,7 @@ use crate::carry_state::GSSimCarryState;
 
 mod clip;
 mod lower;
+mod upper;
 
 type Script = Gd<Object>;
 

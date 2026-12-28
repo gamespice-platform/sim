@@ -665,7 +665,7 @@ mod route;
 mod score_table;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod script_player;
-#[cfg(feature = "seek")]
+#[cfg(feature = "figure")]
 mod secondary;
 mod seek;
 mod seeker;
