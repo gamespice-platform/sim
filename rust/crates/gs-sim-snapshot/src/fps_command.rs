@@ -16,7 +16,12 @@ const VIEW_LAG_BITS: i64 = 10;
 const VIEW_BACK_BITS: i64 = 7;
 const VIEW_SPAN_BITS: i64 = 5;
 
-/// Numbers [`FpsCommand::from_row`] reads; one more, when given, is [`FpsCommand::weapon_bits`].
+/// The reticle offset's range, degrees either way, and its bits an axis (`FcNetCommand.RETICLE_MAX`, `RETICLE_BITS`).
+const RETICLE_MAX: f64 = 3.0;
+const RETICLE_BITS: i64 = 10;
+
+/// Numbers [`FpsCommand::from_row`] reads; one more, when given, is [`FpsCommand::weapon_bits`], and two after that
+/// [`FpsCommand::reticle`].
 pub const ROW: usize = 14;
 /// Whole numbers a view target takes in the flat list: id, back, span, eased, x, y, z.
 pub const TARGET: usize = 7;
@@ -43,14 +48,19 @@ pub struct FpsCommand {
     pub lag_always: bool,
     /// Bits the weapon index takes on the wire, the game's own width.
     pub weapon_bits: i64,
+    /// Where the sights point off the view, (pitch, yaw) degrees. Some: a firing command carries a flag, and the two
+    /// when either is not zero.
+    pub reticle: Option<[f64; 2]>,
 }
 
 impl FpsCommand {
-    /// The fields in declaration order, the last one optional; none for a row of another length.
+    /// The fields in declaration order, the last two optional; none for a row of another length.
     pub fn from_row(row: &[f64]) -> Option<Self> {
-        let (row, weapon_bits) = match row.split_at_checked(ROW)? {
-            (row, []) => (row, WEAPON_BITS),
-            (row, &[bits]) => (row, (bits as i64).clamp(1, 32)),
+        let bits = |bits: f64| (bits as i64).clamp(1, 32);
+        let (row, weapon_bits, reticle) = match row.split_at_checked(ROW)? {
+            (row, []) => (row, WEAPON_BITS, None),
+            (row, &[b]) => (row, bits(b), None),
+            (row, &[b, pitch, yaw]) => (row, bits(b), Some([pitch, yaw])),
             _ => return None,
         };
         let &[
@@ -88,6 +98,7 @@ impl FpsCommand {
             view_span: view_span as i64,
             lag_always: lag_always != 0.0,
             weapon_bits,
+            reticle,
         })
     }
 
@@ -109,6 +120,15 @@ impl FpsCommand {
             w.write_angle(self.yaw, AIM_BITS);
             w.write_float_range(self.pitch, -90.0, 90.0, AIM_BITS);
             write_clamped(w, self.weapon, self.weapon_bits);
+            if let Some(reticle) = self.reticle {
+                let off = reticle != [0.0, 0.0];
+                write_bool(w, off);
+                if off {
+                    for axis in reticle {
+                        w.write_float_range(axis, -RETICLE_MAX, RETICLE_MAX, RETICLE_BITS);
+                    }
+                }
+            }
         }
         let lagged = (self.fire_buttons != 0 || self.lag_always) && self.view_lag_q >= 0;
         write_bool(w, lagged);
@@ -179,6 +199,36 @@ mod tests {
         let mut w = Writer::new();
         command.write(&mut w, targets);
         w
+    }
+
+    #[test]
+    fn a_firing_command_carries_the_reticle_after_the_weapon() {
+        let mut firing = row();
+        firing[8] = 1.0;
+        firing[10] = -1.0;
+        let plain = written(&FpsCommand::from_row(&firing).unwrap(), &[]).bit_length();
+        let with = |pitch: f64, yaw: f64| {
+            let mut long = firing.to_vec();
+            long.extend([8.0, pitch, yaw]);
+            written(&FpsCommand::from_row(&long).unwrap(), &[])
+        };
+        assert_eq!(with(0.0, 0.0).bit_length(), plain + 1);
+        let w = with(1.5, -2.0);
+        assert_eq!(w.bit_length(), plain + 21);
+        let mut r = Reader::new(&w.bytes);
+        r.read_bits(10);
+        r.read_bits(10);
+        r.read_angle(12);
+        r.read_float_range(-90.0, 90.0, 9);
+        r.read_bits(8);
+        r.read_bits(4);
+        r.read_bits(13);
+        r.read_angle(16);
+        r.read_float_range(-90.0, 90.0, 16);
+        r.read_bits(8);
+        assert_eq!(r.read_bits(1), 1);
+        assert!((r.read_float_range(-3.0, 3.0, 10) - 1.5).abs() < 0.01);
+        assert!((r.read_float_range(-3.0, 3.0, 10) + 2.0).abs() < 0.01);
     }
 
     #[test]
