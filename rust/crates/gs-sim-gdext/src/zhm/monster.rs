@@ -106,6 +106,18 @@ fn is_own(m: &Mind, hook: u32) -> bool {
 
 fn body(m: &Mind) -> Option<Gd<Node>> {
     if is_own(m, BODY) {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "crowd",
+            feature = "brain",
+            feature = "survivors",
+            feature = "threat"
+        ))]
+        if let Some(adapter) = crate::zz::pack_brain::body(&m.b) {
+            return Some(adapter);
+        }
         MONSTER
             .with(|k| m.b.clone().call(&k.body, &[]))
             .try_to::<Option<Gd<Node>>>()
@@ -701,6 +713,18 @@ impl GSSimMonsterBrain {
             return;
         };
         if is_own(&m, TICK_LEAP) {
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "crowd",
+                feature = "brain",
+                feature = "survivors",
+                feature = "threat"
+            ))]
+            if crate::zz::pack_brain::leap(&m.b, || self.bleed(&m)) {
+                return;
+            }
             MONSTER.with(|k| m.b.clone().call(&k.tick_leap, &[context]));
         } else {
             self.leap_here(&m);

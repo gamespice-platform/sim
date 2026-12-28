@@ -193,6 +193,18 @@ pub(crate) fn steer_toward(b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) 
 
 fn toward(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) {
     if BRAIN.own(b) & STEER_TOWARD != 0 {
+        #[cfg(all(
+            feature = "zombie",
+            feature = "figure",
+            feature = "present",
+            feature = "crowd",
+            feature = "brain",
+            feature = "survivors",
+            feature = "threat"
+        ))]
+        if crate::zz::pack_brain::steer_toward(b, to, speed) {
+            return;
+        }
         b.clone()
             .call(&k.steer_toward, &[to.to_variant(), speed.to_variant(), delta.to_variant()]);
     } else {
@@ -255,6 +267,18 @@ pub(crate) fn avoider_of(b: &Gd<Object>) -> Option<Gd<Object>> {
 pub(crate) fn halt(b: &Gd<Object>) {
     KEYS.with(|k| {
         if BRAIN.own(b) & HALT != 0 {
+            #[cfg(all(
+                feature = "zombie",
+                feature = "figure",
+                feature = "present",
+                feature = "crowd",
+                feature = "brain",
+                feature = "survivors",
+                feature = "threat"
+            ))]
+            if crate::zz::pack_brain::halt(b) {
+                return;
+            }
             b.clone().call(&k.halt, &[]);
         } else {
             halt_here(k, b);

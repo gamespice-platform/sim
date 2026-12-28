@@ -30,9 +30,11 @@ impl Stock {
     /// Bit `i` for the `i`th hook when `of`'s class overrides it. A class that does not extend the stock script has a bit
     /// for every hook it declares.
     pub(crate) fn own(&self, of: &Gd<impl Inherits<Object>>) -> u32 {
-        let Some(script) = of.upcast_ref().get_script() else {
-            return 0;
-        };
+        of.upcast_ref().get_script().map_or(0, |script| self.own_script(script))
+    }
+
+    /// [`Stock::own`], asked of a script.
+    pub(crate) fn own_script(&self, script: Gd<Script>) -> u32 {
         let id = script.instance_id().to_i64();
         if let Some(bits) = self.known.lock().unwrap_or_else(PoisonError::into_inner).get(&id) {
             return *bits;
