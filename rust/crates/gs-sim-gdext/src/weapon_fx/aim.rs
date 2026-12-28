@@ -103,18 +103,18 @@ const LENS_PULL_IN: f64 = 0.1;
 /// A sideways speed above this (m/s) is a teleport, not a strafe.
 const STRAFE_MOST: f64 = 30.0;
 
-fn ease(x: f64) -> f64 {
+pub(crate) fn ease(x: f64) -> f64 {
     x * x * (3.0 - 2.0 * x)
 }
 
-fn smoothstep(from: f64, to: f64, x: f64) -> f64 {
+pub(crate) fn smoothstep(from: f64, to: f64, x: f64) -> f64 {
     if (to - from).abs() < 1e-9 {
         return if x <= from { 0.0 } else { 1.0 };
     }
     ease(((x - from) / (to - from)).clamp(0.0, 1.0))
 }
 
-fn toward(from: f64, to: f64, step: f64) -> f64 {
+pub(crate) fn toward(from: f64, to: f64, step: f64) -> f64 {
     if (to - from).abs() <= step {
         to
     } else {
@@ -123,7 +123,7 @@ fn toward(from: f64, to: f64, step: f64) -> f64 {
 }
 
 /// How far up the scope's picture is at an aim of `fraction`.
-fn surround(scoped: bool, start: f64, fraction: f64) -> f64 {
+pub(crate) fn surround(scoped: bool, start: f64, fraction: f64) -> f64 {
     if scoped { smoothstep(start, 1.0, fraction) } else { 0.0 }
 }
 
@@ -174,7 +174,7 @@ fn lens_share(view: &Gd<Node3D>, k: &AimNames) -> f64 {
 }
 
 /// Turns `forward` to -Z.
-fn orientation(forward: Vector3) -> Basis {
+pub(crate) fn orientation(forward: Vector3) -> Basis {
     let forward = forward.normalized_or_zero();
     let ahead = Vector3::new(0.0, 0.0, -1.0);
     if forward.is_equal_approx(ahead) {
@@ -191,11 +191,11 @@ fn orientation(forward: Vector3) -> Basis {
     Basis::from_axis_angle(axis.normalized(), forward.angle_to(ahead))
 }
 
-fn scaled(basis: Basis, by: f64) -> Basis {
+pub(crate) fn scaled(basis: Basis, by: f64) -> Basis {
     basis.scaled(Vector3::splat(by as f32))
 }
 
-fn degrees(turn: Vector3) -> Basis {
+pub(crate) fn degrees(turn: Vector3) -> Basis {
     let turn = Vector3::new(turn.x.to_radians(), turn.y.to_radians(), turn.z.to_radians());
     Basis::from_euler(EulerOrder::YXZ, turn)
 }
@@ -263,7 +263,24 @@ fn red_root(sight: &Gd<Node3D>, k: &AimNames) -> Option<Gd<Node3D>> {
         .find(|c| c.has_meta(&k.window))
 }
 
-/// Shows the dot under `sight` by the aim: none at the hip, full at the eye.
+/// Shows a glowing dot under `sight` by the aim: none at the hip, full at the eye.
+pub(crate) fn fade_dot(sight: &Gd<Node3D>, f: f64) {
+    let Some(mut dot) = sight.try_get_node_as::<MeshInstance3D>("SightDot") else {
+        return;
+    };
+    let alpha = ((f - DOT_FADE_FROM) / (1.0 - DOT_FADE_FROM)).clamp(0.0, 1.0);
+    dot.set_visible(alpha > 0.0);
+    if let Some(mut material) = dot
+        .get_material_override()
+        .and_then(|m| m.try_cast::<BaseMaterial3D>().ok())
+    {
+        let mut color = material.get_albedo();
+        color.a = alpha as f32;
+        material.set_albedo(color);
+    }
+}
+
+/// Shows what is lit in `sight` by the aim: none at the hip, full at the eye.
 fn fade_sight(sight: &Gd<Node3D>, f: f64, k: &AimNames) {
     if let Some(mut red) = red_root(sight, k) {
         let shown = f >= RED_SHOW_FROM;
@@ -284,22 +301,14 @@ fn fade_sight(sight: &Gd<Node3D>, f: f64, k: &AimNames) {
             }
         }
     }
-    let Some(mut dot) = sight.try_get_node_as::<MeshInstance3D>("SightDot") else {
-        return;
-    };
-    let alpha = ((f - DOT_FADE_FROM) / (1.0 - DOT_FADE_FROM)).clamp(0.0, 1.0);
-    dot.set_visible(alpha > 0.0);
-    if let Some(mut material) = dot
-        .get_material_override()
-        .and_then(|m| m.try_cast::<BaseMaterial3D>().ok())
-    {
-        let mut color = material.get_albedo();
-        color.a = alpha as f32;
-        material.set_albedo(color);
-    }
+    fade_dot(sight, f);
 }
 
 /// Keeps a red dot on its axis as seen from `eye` (holder space), and hides it once that leaves the window.
+pub(crate) fn track(sight: &Gd<Node3D>, eye: Vector3) {
+    KEYS.with(|k| track_sight(sight, eye, k));
+}
+
 fn track_sight(sight: &Gd<Node3D>, eye: Vector3, k: &AimNames) {
     let Some(red) = red_root(sight, k) else {
         return;
@@ -357,6 +366,54 @@ impl Ocular {
     }
 }
 
+/// How a view was carried since its last frame.
+#[derive(Default)]
+pub(crate) struct Carry {
+    last_look: Vector2,
+    last_origin: Vector3,
+    origin_seen: bool,
+}
+
+impl Carry {
+    /// The look's turn in x and y (degrees), and the sideways speed in z (m/s).
+    pub(crate) fn step(&mut self, view: &mut Gd<Node3D>, delta: f64) -> Vector3 {
+        KEYS.with(|k| {
+            let look: Vector2 = read(view, &k.look);
+            let turned = if read::<bool>(view, &k.look_seen) {
+                // Yaw wraps: from 179 to -179 degrees is two degrees of movement.
+                let yaw = f64::from(look.x) - f64::from(self.last_look.x);
+                Vector2::new(wrapf(yaw, -180.0, 180.0) as f32, look.y - self.last_look.y)
+            } else {
+                write(view, &k.look_seen, true);
+                Vector2::ZERO
+            };
+            self.last_look = look;
+            let strafe = self.strafe(view, delta, k);
+            Vector3::new(turned.x, turned.y, strafe as f32)
+        })
+    }
+
+    /// Sideways speed to the right of the view: what the game said, or the camera's movement across its right axis.
+    fn strafe(&mut self, view: &Gd<Node3D>, delta: f64, k: &AimNames) -> f64 {
+        let given: f64 = read(view, &k.strafe_given);
+        if !given.is_nan() {
+            return given;
+        }
+        if !view.is_inside_tree() {
+            return 0.0;
+        }
+        let at = view.get_global_transform();
+        let moved = at.origin - self.last_origin;
+        let seen = std::mem::replace(&mut self.origin_seen, true);
+        self.last_origin = at.origin;
+        if !seen || delta <= 0.0 {
+            return 0.0;
+        }
+        let side = f64::from(moved.dot(at.basis.col_a().normalized_or_zero())) / delta;
+        if side.abs() < STRAFE_MOST { side } else { 0.0 }
+    }
+}
+
 /// One per view model.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -366,9 +423,7 @@ pub struct GSSimViewAim {
     /// The gun last taken out, and how many frames it has stood at the hip.
     hip_art: Option<InstanceId>,
     hip_frames: u8,
-    last_look: Vector2,
-    last_origin: Vector3,
-    origin_seen: bool,
+    carry: Carry,
 }
 
 #[godot_api]
@@ -461,20 +516,7 @@ impl GSSimViewAim {
     #[func]
     fn carried(&mut self, mut view: Gd<Node3D>, delta: f64) -> Vector3 {
         crate::calls::hit("GSSimViewAim.carried");
-        KEYS.with(|k| {
-            let look: Vector2 = read(&view, &k.look);
-            let turned = if read::<bool>(&view, &k.look_seen) {
-                // Yaw wraps: from 179 to -179 degrees is two degrees of movement.
-                let yaw = f64::from(look.x) - f64::from(self.last_look.x);
-                Vector2::new(wrapf(yaw, -180.0, 180.0) as f32, look.y - self.last_look.y)
-            } else {
-                write(&mut view, &k.look_seen, true);
-                Vector2::ZERO
-            };
-            self.last_look = look;
-            let strafe = self.strafe(&view, delta, k);
-            Vector3::new(turned.x, turned.y, strafe as f32)
-        })
+        self.carry.step(&mut view, delta)
     }
 
     /// The share of a pose's move the hands' lens keeps.
@@ -576,26 +618,6 @@ impl GSSimViewAim {
         }
         self.hip_frames += 1;
         true
-    }
-
-    /// Sideways speed to the right of the view: what the game said, or the camera's movement across its right axis.
-    fn strafe(&mut self, view: &Gd<Node3D>, delta: f64, k: &AimNames) -> f64 {
-        let given: f64 = read(view, &k.strafe_given);
-        if !given.is_nan() {
-            return given;
-        }
-        if !view.is_inside_tree() {
-            return 0.0;
-        }
-        let at = view.get_global_transform();
-        let moved = at.origin - self.last_origin;
-        let seen = std::mem::replace(&mut self.origin_seen, true);
-        self.last_origin = at.origin;
-        if !seen || delta <= 0.0 {
-            return 0.0;
-        }
-        let side = f64::from(moved.dot(at.basis.col_a().normalized_or_zero())) / delta;
-        if side.abs() < STRAFE_MOST { side } else { 0.0 }
     }
 
     fn place(&mut self, view: &mut Gd<Node3D>, f: f64, ocular: &AnyArray, k: &AimNames) {
