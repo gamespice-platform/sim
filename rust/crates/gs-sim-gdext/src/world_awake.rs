@@ -33,6 +33,8 @@ struct Slot {
     weapon: InstanceId,
     person: Option<InstanceId>,
     carry: Option<InstanceId>,
+    /// The person had no `carry` when the gun was opened: one they get since wakes the script.
+    bare: bool,
     /// Two hands: the person is told the support point every frame.
     two: bool,
     arm: Option<Arm>,
@@ -50,7 +52,7 @@ struct Slot {
     /// [method GSSimWorldAwake.begin] ran this frame.
     live: bool,
     told_rest: bool,
-    /// The person has no `sprint_shown_changed`: read their sprint every frame and never report a rest.
+    /// The person has no `sprint_shown_changed`: read their sprint every frame.
     polled: bool,
     /// The reload sequence places the support hand.
     reload_hand: bool,
@@ -198,6 +200,9 @@ impl Slot {
         if (self.person.is_some() && person.is_none()) || self.carry.is_some_and(gone) {
             return Begin::Wake;
         }
+        if self.bare && person.as_ref().is_some_and(|p| !p.get(&names.carry).is_nil()) {
+            return Begin::Wake;
+        }
         // A hidden gun runs one frame, then only counts: the time is given back on the frame it shows again.
         let mut delta = delta;
         if model.is_visible() {
@@ -265,7 +270,7 @@ impl Slot {
             carry.set(&names.wall_pull, &pull.to_variant());
         }
         let Some(at) = posed.holder else {
-            let resting = posed.at_rest && !self.polled && self.moving.magazine.is_none() && !self.parts;
+            let resting = posed.at_rest && self.moving.magazine.is_none() && !self.parts;
             let first = resting && !self.told_rest;
             self.told_rest = resting;
             return self.end_magazine(bits) | if first { REST } else { 0 };
@@ -273,7 +278,7 @@ impl Slot {
         self.told_rest = false;
         if let Some(mut holder) = node::<Node3D>(self.holder) {
             holder.set_transform(gt(at));
-            if self.moving.magazine.is_some() {
+            if self.moving.magazine.is_some() && !self.reload_hand {
                 let held = xf(holder.get_global_transform());
                 let hand = support_point(&held, self.support_local, self.gun.reload, support_keys);
                 self.moving.carry(&self.gun, gv(hand), support_keys);
@@ -377,12 +382,14 @@ impl GSSimWorldAwake {
         support_sent: bool,
     ) -> i64 {
         crate::calls::hit("GSSimWorldAwake.open");
+        let bare = person.as_ref().is_some_and(|p| p.get(&self.names.carry).is_nil());
         let slot = Slot {
             model: model.instance_id(),
             holder: holder.instance_id(),
             weapon: weapon.instance_id(),
             person: person.map(|p| p.instance_id()),
             carry: carry.map(|c| c.instance_id()),
+            bare,
             two,
             arm: None,
             support_local: v3(support_local),
