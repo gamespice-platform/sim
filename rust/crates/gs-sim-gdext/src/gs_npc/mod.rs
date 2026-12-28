@@ -4,6 +4,7 @@
 pub(crate) mod brains;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod director;
+mod reach;
 mod sense;
 #[cfg(feature = "npc_ai_think")]
 mod turns;
