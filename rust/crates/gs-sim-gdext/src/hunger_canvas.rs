@@ -3,10 +3,11 @@
 //! The script picks the colours and the order of the layers. Avatars stay its nodes: `monsters` answers where each
 //! rider sits.
 
-use crate::hunger::read;
+use crate::hunger::{read, v2, vector};
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{CanvasItem, Font};
+use godot::classes::{CanvasItem, Font, Node2D, Time};
 use godot::prelude::*;
+use gs_sim_hunger::scatter::Scatter;
 use std::f32::consts::TAU;
 
 /// The clouds: a cell's side, and how much of the camera's movement they do not follow.
@@ -97,6 +98,74 @@ fn cloud_hash(x: i64, y: i64) -> i64 {
 
 fn cloud_unit(h: i64, slot: i64) -> f32 {
     ((h >> (slot * 5)) & 1023) as f32 / 1023.0
+}
+
+/// `HungryField`'s grid id ranges.
+const FRUIT_IDS: i64 = 2_000_000;
+const ITEM_IDS: i64 = 3_000_000;
+const PLANTED_IDS: i64 = 4_000_000;
+const KIND_SPAN: i64 = 1_000_000;
+/// `HungryBeacon`: a ripple's period and reach, the ring's margin, and the edge pointer.
+const BEACON_PERIOD: f64 = 1.0;
+const RIPPLE_SCALE: f32 = 2.4;
+const BEACON_COLOUR: Color = Color::from_rgb(1.0, 0.28, 0.18);
+const BEACON_MARGIN: f32 = 14.0;
+const POINTER_INSET: f32 = 34.0;
+const POINTER_SIZE: f32 = 16.0;
+
+/// A `GS2DScatter` as the pure one, and `GSSimHunger`'s variant rule.
+fn scatter(field: &Obj, name: &str) -> Option<Scatter> {
+    let s = read::<Obj>(field, &name.into())?;
+    let bounds = read::<Rect2>(&s, &"bounds".into())?;
+    Some(Scatter::new(
+        read::<i64>(&s, &"seed_value".into())?,
+        v2(bounds.position),
+        v2(bounds.size),
+        read::<f64>(&s, &"margin".into())?,
+    ))
+}
+
+fn pick(colours: &[Color], variant: f64) -> Color {
+    colours[(variant * colours.len() as f64) as usize % colours.len()]
+}
+
+/// The mass-weighted middle of the pieces and how far the furthest reaches from it.
+fn spread(own: &[Drawn]) -> Option<(Vector2, f32)> {
+    let mass: f64 = own.iter().map(|p| p.mass).sum();
+    if own.is_empty() || mass <= 0.0 {
+        return None;
+    }
+    let mut centre = Vector2::ZERO;
+    for piece in own {
+        centre += piece.at * (piece.mass / mass) as f32;
+    }
+    let radius = own
+        .iter()
+        .fold(0.0_f32, |most, p| most.max(centre.distance_to(p.at) + p.radius as f32));
+    Some((centre, radius))
+}
+
+fn pointer(canvas: &mut Gd<CanvasItem>, view: Rect2, target: Vector2, px: f32, t: f32) {
+    if view.contains_point(target) || view.size.x <= 0.0 || view.size.y <= 0.0 {
+        return;
+    }
+    let inset = POINTER_INSET * px;
+    let half = view.size * 0.5 - Vector2::new(inset, inset);
+    let centre = view.position + view.size * 0.5;
+    let toward = target - centre;
+    let scale = (half.x / toward.x.abs().max(1e-4)).min(half.y / toward.y.abs().max(1e-4));
+    let at = centre + toward * scale.min(1.0);
+    let forward = toward.normalized();
+    let side = forward.orthogonal();
+    let size = POINTER_SIZE * px;
+    let colour = faded(BEACON_COLOUR, 1.0 - 0.4 * t);
+    let points = [
+        at + forward * size,
+        at - forward * size * 0.6 + side * size * 0.8,
+        at - forward * size * 0.6 - side * size * 0.8,
+    ];
+    canvas.draw_colored_polygon(&PackedVector2Array::from(&points[..]), colour);
+    canvas.draw_circle(at - forward * size * 1.4, size * 0.3, colour);
 }
 
 /// The drawn piece: where, how big, its mass and its flags.
@@ -325,33 +394,45 @@ impl GSSimHungerCanvas {
         }
     }
 
-    /// The placed hazards in view: x, y and radius each, with an effect (0 block, 1 burst, 2 lure) and a colour.
+    /// `HungryHazards.placements()` in view, each by its definition's effect, radius and colour.
     #[func]
-    fn hazards(
-        &self,
-        mut canvas: Gd<CanvasItem>,
-        view: Rect2,
-        places: PackedVector3Array,
-        effects: PackedInt64Array,
-        colours: PackedColorArray,
-    ) {
+    fn hazards(&self, mut canvas: Gd<CanvasItem>, view: Rect2, placements: AnyDictionary) {
         crate::calls::hit("GSSimHungerCanvas.hazards");
         let canvas = &mut canvas;
-        let rows = places.as_slice().iter().zip(effects.as_slice()).zip(colours.as_slice());
-        for ((place, &effect), &colour) in rows {
-            let (at, radius) = (Vector2::new(place.x, place.y), place.z);
+        for placement in placements.values_shared() {
+            let Ok(placement) = placement.try_to::<VarDictionary>() else {
+                continue;
+            };
+            let def = placement.get("def").and_then(|v| v.try_to::<Obj>().ok());
+            let at = placement.get("at").and_then(|v| v.try_to::<Vector2>().ok());
+            let (Some(def), Some(at)) = (def, at) else {
+                continue;
+            };
+            let Some(meta) = read::<VarDictionary>(&def, &"meta".into()) else {
+                continue;
+            };
+            let radius = meta
+                .get("radius")
+                .and_then(|v| v.try_to::<f64>().ok().or_else(|| v.try_to::<i64>().ok().map(|n| n as f64)))
+                .unwrap_or_default() as f32;
             if !seen(view, at, radius) {
                 continue;
             }
-            match effect {
-                1 => {
+            let effect = meta.get("effect").map(|v| v.stringify().to_string()).unwrap_or_default();
+            let colour = meta
+                .get("colour")
+                .map(|v| v.stringify())
+                .and_then(|text| Color::from_string(&text))
+                .unwrap_or(Color::from_rgb(0.5, 0.5, 0.55));
+            match effect.as_str() {
+                "burst" => {
                     canvas.draw_circle(at, radius * 0.55, faded(colour, 0.35));
                     for step in 0..8 {
                         let out = Vector2::from_angle(TAU * step as f32 / 8.0) * radius;
                         line(canvas, at + out * 0.45, at + out, colour, 3.0);
                     }
                 }
-                2 => {
+                "lure" => {
                     canvas.draw_circle(at, radius, faded(colour, 0.18));
                     ring(canvas, at, radius, 28, faded(colour, 0.6), 2.0);
                 }
@@ -361,6 +442,279 @@ impl GSSimHungerCanvas {
                 }
             }
         }
+    }
+
+    /// Everything in the field among the grid `ids` but its crumbs: planted food, fruit and item drops. `radii` is the
+    /// fruit's, the item's, then a planted piece's by tier; `colours` the planted one, the fruits, then the items.
+    #[func]
+    fn field_items(
+        &self,
+        mut canvas: Gd<CanvasItem>,
+        field: Obj,
+        ids: PackedInt64Array,
+        radii: PackedFloat64Array,
+        colours: PackedColorArray,
+    ) {
+        crate::calls::hit("GSSimHungerCanvas.field_items");
+        let (Some(fruit), Some(items)) = (scatter(&field, "fruit"), scatter(&field, "items")) else {
+            return;
+        };
+        let planted = read::<VarDictionary>(&field, &"_planted".into()).unwrap_or_default();
+        let colours = colours.as_slice();
+        let radii = radii.as_slice();
+        if colours.len() < 7 || radii.len() < 6 {
+            return;
+        }
+        let canvas = &mut canvas;
+        for &id in ids.as_slice() {
+            if id < FRUIT_IDS {
+                continue;
+            }
+            let index = id % KIND_SPAN;
+            if id < ITEM_IDS {
+                let at = vector(fruit.position(index));
+                let radius = radii[0] as f32;
+                let colour = pick(&colours[1..4], fruit.variant(index));
+                canvas.draw_circle(at, radius * 2.6, faded(colour, 0.16));
+                canvas.draw_circle(at, radius, colour);
+                ring(canvas, at, radius + 5.0, 24, colour, 2.0);
+            } else if id < PLANTED_IDS {
+                let at = vector(items.position(index));
+                let radius = radii[1] as f32;
+                let tint = pick(&colours[4..7], items.variant(index));
+                let half = Vector2::new(radius, radius) * 0.7;
+                canvas.draw_rect(Rect2::new(at - half, half * 2.0), tint);
+                ring(canvas, at, radius, 20, tint.lightened(0.3), 2.0);
+            } else {
+                let row = planted.get(index).and_then(|v| v.try_to::<VarDictionary>().ok());
+                let at = row
+                    .as_ref()
+                    .and_then(|r| r.get("position"))
+                    .and_then(|v| v.try_to::<Vector2>().ok())
+                    .unwrap_or_default();
+                let tier = row
+                    .as_ref()
+                    .and_then(|r| r.get("tier"))
+                    .and_then(|v| v.try_to::<i64>().ok())
+                    .unwrap_or(1);
+                let tier = (tier.max(0) as usize).min(radii.len() - 3);
+                canvas.draw_circle(at, radii[2 + tier] as f32, colours[0]);
+            }
+        }
+    }
+
+    /// `HungryWorld`'s shots in flight, oldest id first. `tints` is an item's colour by its id.
+    #[func]
+    fn projectiles(
+        &self,
+        mut canvas: Gd<CanvasItem>,
+        world: Obj,
+        tints: AnyDictionary,
+        speed: f64,
+        radius: f32,
+    ) {
+        crate::calls::hit("GSSimHungerCanvas.projectiles");
+        let shots = read::<VarDictionary>(&world, &"_shots".into()).unwrap_or_default();
+        let tick = read::<i64>(&world, &"_tick".into()).unwrap_or_default();
+        let rate = read::<i64>(&world, &"tick_rate".into()).unwrap_or(1).max(1);
+        let mut keys: Vec<i64> = shots.keys_shared().filter_map(|k| k.try_to().ok()).collect();
+        keys.sort_unstable();
+        let canvas = &mut canvas;
+        for key in keys {
+            let Some(shot) = shots.get(key).and_then(|v| v.try_to::<Obj>().ok()) else {
+                continue;
+            };
+            let origin = read::<Vector2>(&shot, &"origin".into()).unwrap_or_default();
+            let direction = read::<Vector2>(&shot, &"direction".into()).unwrap_or_default();
+            let spawned = read::<i64>(&shot, &"spawn_tick".into()).unwrap_or_default();
+            let tint = read::<StringName>(&shot, &"item".into())
+                .and_then(|item| tints.get(&item))
+                .and_then(|v| v.try_to::<Color>().ok())
+                .unwrap_or(Color::WHITE);
+            let gone = speed * (tick - spawned).max(0) as f64 / rate as f64;
+            let at = origin + direction * gone as f32;
+            line(canvas, at - direction * 26.0, at, faded(tint, 0.6), 4.0);
+            canvas.draw_circle(at, radius, tint);
+        }
+    }
+
+    /// Moves every beacon's ripple on in `beacons` (player id to seconds into it), starting one for a monster just
+    /// beaconed and dropping one whose monster is not, or is dead. Answers the ids that rippled.
+    #[func]
+    fn beacons_advance(&self, monsters: AnyArray, mut beacons: VarDictionary, delta: f64) -> PackedInt64Array {
+        crate::calls::hit("GSSimHungerCanvas.beacons_advance");
+        let names = &self.names;
+        let mut pinged = Vec::new();
+        let mut live = Vec::new();
+        for monster in monsters.iter_shared() {
+            let Ok(monster) = monster.try_to::<Obj>() else {
+                continue;
+            };
+            if read::<bool>(&monster, &"beacon".into()) != Some(true)
+                || read::<bool>(&monster, &names.alive) != Some(true)
+                || pieces(names, &monster, None).is_empty()
+            {
+                continue;
+            }
+            let Some(id) = read::<i64>(&monster, &names.id) else {
+                continue;
+            };
+            live.push(id);
+            let mut phase = beacons
+                .get(id)
+                .and_then(|v| v.try_to::<f64>().ok())
+                .unwrap_or(BEACON_PERIOD)
+                + delta;
+            if phase >= BEACON_PERIOD {
+                phase %= BEACON_PERIOD;
+                pinged.push(id);
+            }
+            beacons.set(id, phase);
+        }
+        let gone: Vec<i64> = beacons
+            .keys_shared()
+            .filter_map(|k| k.try_to().ok())
+            .filter(|id| !live.contains(id))
+            .collect();
+        for id in gone {
+            beacons.remove(id);
+        }
+        PackedInt64Array::from(&pinged[..])
+    }
+
+    /// Every beacon: a ring round its monster near the screen, and a pointer at the screen's edge (`visible`) when it
+    /// is not, except on `me`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn beacons(
+        &self,
+        mut canvas: Gd<CanvasItem>,
+        view: Rect2,
+        visible: Rect2,
+        beacons: AnyDictionary,
+        monsters: AnyArray,
+        me: i64,
+        px: f32,
+    ) {
+        crate::calls::hit("GSSimHungerCanvas.beacons");
+        let names = &self.names;
+        let canvas = &mut canvas;
+        for monster in monsters.iter_shared() {
+            let Ok(monster) = monster.try_to::<Obj>() else {
+                continue;
+            };
+            let Some(id) = read::<i64>(&monster, &names.id) else {
+                continue;
+            };
+            let Some(phase) = beacons.get(id).and_then(|v| v.try_to::<f64>().ok()) else {
+                continue;
+            };
+            if read::<bool>(&monster, &names.alive) != Some(true) {
+                continue;
+            }
+            let Some((centre, radius)) = spread(&pieces(names, &monster, None)) else {
+                continue;
+            };
+            let t = (phase / BEACON_PERIOD) as f32;
+            if view.grow(radius * RIPPLE_SCALE + BEACON_MARGIN * 3.0).contains_point(centre) {
+                let ring_radius = radius + BEACON_MARGIN;
+                canvas
+                    .draw_arc_ex(centre, ring_radius, 0.0, TAU, 64, faded(BEACON_COLOUR, 0.95 - 0.4 * t))
+                    .width(5.0)
+                    .antialiased(true)
+                    .done();
+                let alpha = 0.8 * (1.0 - t) * (1.0 - t);
+                if alpha > 0.01 {
+                    canvas
+                        .draw_arc_ex(
+                            centre,
+                            ring_radius * (1.0 + (RIPPLE_SCALE - 1.0) * t),
+                            0.0,
+                            TAU,
+                            64,
+                            faded(BEACON_COLOUR, alpha),
+                        )
+                        .width(3.0)
+                        .antialiased(true)
+                        .done();
+                }
+            }
+            if id != me {
+                pointer(canvas, visible, centre, px, t);
+            }
+        }
+    }
+
+    /// Puts every rider where `monsters` of the canvas said (`places`, four numbers each) and plays its action.
+    /// `riders` is the renderer's node per player. Answers the offsets into `places` of those the script has to
+    /// build, dress or resize.
+    #[func]
+    fn riders(&self, monsters: AnyArray, places: PackedFloat64Array, riders: VarDictionary) -> PackedInt64Array {
+        crate::calls::hit("GSSimHungerCanvas.riders");
+        let mut out: Vec<i64> = Vec::new();
+        let now = Time::singleton().get_ticks_msec() as i64;
+        for (row, place) in places.as_slice().chunks_exact(4).enumerate() {
+            let offset = row as i64 * 4;
+            let Some(monster) = monsters.get(place[0] as usize).and_then(|v| v.try_to::<Obj>().ok()) else {
+                continue;
+            };
+            let Some(id) = read::<i64>(&monster, &self.names.id) else {
+                continue;
+            };
+            let Some(mut rider) = riders.get(id).and_then(|v| v.try_to::<Gd<Node2D>>().ok()) else {
+                out.push(offset);
+                continue;
+            };
+            let worn = read::<Obj>(&monster, &"avatar".into()).map_or(0, |a| a.instance_id().to_i64());
+            let dressed = rider.has_meta("worn_from") && rider.get_meta("worn_from").try_to::<i64>() == Ok(worn);
+            let size = read::<f64>(&rider.clone().upcast(), &"scale_radius".into()).unwrap_or(18.0);
+            let wanted = (place[3] * 0.55).clamp(10.0, 90.0);
+            if !dressed || (wanted - size).abs() >= 0.5 {
+                rider.set_meta("worn_from", &worn.to_variant());
+                out.push(offset);
+            }
+            rider.set_visible(true);
+            let mut at = Vector2::new(place[1] as f32, place[2] as f32);
+            let mut turn = 0.0_f32;
+            let mut scale = Vector2::ONE;
+            rider.set_modulate(Color::WHITE);
+            let action = read::<StringName>(&rider.clone().upcast(), &"action".into()).unwrap_or_default();
+            let action = action.to_string();
+            if !action.is_empty() {
+                let object: Obj = rider.clone().upcast();
+                let started = read::<i64>(&object, &"_action_at_msec".into()).unwrap_or_default();
+                let lasts = read::<f64>(&object, &"_action_sec".into()).unwrap_or_default();
+                let t = (now - started) as f64 / 1000.0;
+                if t >= lasts {
+                    rider.set("action", &StringName::default().to_variant());
+                    rider.queue_redraw();
+                } else {
+                    let unit = size.max(4.0) as f32;
+                    let wave = (t as f32 * TAU * 2.0).sin();
+                    let lift = wave.abs();
+                    match action.as_str() {
+                        "cheer" => at.y -= lift * unit * 0.8,
+                        "dance" => {
+                            turn = wave * 0.5;
+                            at.x += (t as f32 * TAU).sin() * unit * 0.4;
+                        }
+                        "clap" => scale = Vector2::new(1.0 + 0.2 * lift, 1.0 - 0.1 * lift),
+                        "bow" | "nod" => {
+                            at.y += lift * unit * 0.25;
+                            scale.y = 1.0 - 0.3 * lift;
+                        }
+                        "sit" => scale = Vector2::new(1.15, 0.7),
+                        "salute" | "point" | "thumbs_up" => turn = 0.3,
+                        "arms_crossed" | "hands_on_hips" | "shrug" => scale = Vector2::new(1.25, 1.0),
+                        _ => turn = wave * 0.3,
+                    }
+                }
+            }
+            rider.set_position(at);
+            rider.set_rotation(turn);
+            rider.set_scale(scale);
+        }
+        PackedInt64Array::from(&out[..])
     }
 
     /// The hunters alive and in view, ringed in `colours` (prey, threat) by `my_mass`, 0 for no rings. `masses` is a
@@ -505,5 +859,18 @@ fn clouds(canvas: &mut Gd<CanvasItem>, view: Rect2, arena: Rect2, anchor: Vector
                 canvas.draw_circle(puff, radius, colour);
             }
         }
+    }
+
+    /// A step of every `HungryFall` in `falls`: see [`crate::hunger_fall::advance`].
+    #[func]
+    fn falls_advance(&self, falls: AnyArray, world: Variant, delta: f64) -> i64 {
+        crate::calls::hit("GSSimHungerCanvas.falls_advance");
+        crate::hunger_fall::advance(&falls, world.try_to::<Obj>().ok(), delta)
+    }
+
+    #[func]
+    fn falls_draw(&self, mut canvas: Gd<CanvasItem>, falls: AnyArray) {
+        crate::calls::hit("GSSimHungerCanvas.falls_draw");
+        crate::hunger_fall::draw(&mut canvas, &falls);
     }
 }

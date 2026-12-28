@@ -162,6 +162,50 @@ impl GSSimHungerLevel {
         rocks::mass_that_fits(v2(at), now, wanted, &rules, bounds(arena), &self.rocks)
     }
 
+    /// `HungryField.refill`: each of its three scatters places up to its budget, and the grid ids placed are noted as
+    /// added (or no longer removed). Answers those ids.
+    #[func]
+    fn refill(&self, field: Gd<Object>) -> PackedInt64Array {
+        crate::calls::hit("GSSimHungerLevel.refill");
+        let mut out: Vec<i64> = Vec::new();
+        for (name, base) in [("food", 1_000_000_i64), ("fruit", 2_000_000), ("items", 3_000_000)] {
+            let Ok(mut scatter) = field.get(name).try_to::<Gd<Object>>() else {
+                continue;
+            };
+            let int = |s: &Gd<Object>, n: &str| s.get(n).try_to::<i64>().unwrap_or_default();
+            let Ok(mut alive) = scatter.get("_alive").try_to::<VarDictionary>() else {
+                continue;
+            };
+            let missing = int(&scatter, "target_count") - alive.len() as i64;
+            if missing <= 0 {
+                continue;
+            }
+            let budget = int(&scatter, "refill_budget");
+            let count = if budget <= 0 { missing } else { missing.min(budget) };
+            let first = int(&scatter, "_next_index");
+            for index in first..first + count {
+                alive.set(index, true);
+                out.push(base + index);
+            }
+            let placed = int(&scatter, "_placed") + count;
+            scatter.set("_next_index", &(first + count).to_variant());
+            scatter.set("_placed", &placed.to_variant());
+            scatter.set("_sorted_dirty", &true.to_variant());
+        }
+        if !out.is_empty() {
+            let added = field.get("_added").try_to::<VarDictionary>();
+            let removed = field.get("_removed").try_to::<VarDictionary>();
+            if let (Ok(mut added), Ok(mut removed)) = (added, removed) {
+                for &id in &out {
+                    if removed.remove(id).is_none() {
+                        added.set(id, true);
+                    }
+                }
+            }
+        }
+        PackedInt64Array::from(&out[..])
+    }
+
     /// Where the slots `indexes` of a `GS2DScatter` lie.
     #[func]
     fn scatter_positions(
