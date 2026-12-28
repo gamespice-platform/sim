@@ -79,7 +79,7 @@ fn drawn(player: &Gd<Object>) -> Option<[f64; 2]> {
 }
 
 /// Aims this tick's shot of [param player] along [param fire]'s offset; the view, and so movement, is untouched.
-fn apply_to(player: &Variant, mv: &Gd<Object>, fire: &Variant) {
+pub(crate) fn apply_to(player: &Variant, mv: &Gd<Object>, fire: &Variant) {
     if reticle_of(fire) == [0.0, 0.0] {
         return;
     }

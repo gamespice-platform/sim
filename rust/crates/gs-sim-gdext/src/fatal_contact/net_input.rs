@@ -119,16 +119,21 @@ impl GSSimFcNetInput {
         }
         put(&mut net, &k.last_view_targets_tick, measured);
 
-        let Some(identity) = field::<Obj>(&net, &k.identity) else {
-            return;
-        };
-        if !field(&identity, &k.is_authoritative).unwrap_or(false) {
-            return;
-        }
+        let identity = field::<Obj>(&net, &k.identity);
+        let authoritative = identity
+            .as_ref()
+            .is_some_and(|i| field(i, &k.is_authoritative).unwrap_or(false));
         let mut player = field::<Obj>(&net, &k.player);
-        if let Some(p) = player.as_mut() {
+        if authoritative && let Some(p) = player.as_mut() {
             p.set(&k.fire_weapon, &command.get(&k.weapon));
         }
+        // Both sides aim the shot along the reticle.
+        if let (Some(p), Some(mv)) = (player.as_ref(), field::<Obj>(&command, &self.move_)) {
+            crate::shot_aim::apply_to(&p.to_variant(), &mv, &command.get(&k.fire));
+        }
+        let Some(identity) = identity.filter(|_| authoritative) else {
+            return;
+        };
         let peer = int(&identity, &k.owner_peer_id);
         let bridge = field::<Obj>(&net, &k.bridge);
         let (Some(mut bridge), Some(mut player)) = (bridge.filter(|_| peer != 0), player) else {
