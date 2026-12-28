@@ -5,6 +5,8 @@
 //! a hit or a landing breaks stays script: it is handed back.
 //! `GSSimVehicleCraft`: the tracked, bike, boat, jet and helicopter chassis' arithmetic and ray loops, and turret traverse.
 
+use std::cell::OnceCell;
+
 use godot::builtin::AnyArray;
 use godot::classes::{
     Node3D, PhysicsDirectBodyState3D, PhysicsRayQueryParameters3D, PhysicsServer3D, RigidBody3D,
@@ -85,6 +87,17 @@ impl Default for Names {
 }
 
 impl Names {
+    fn hovering(&self, tunables: &Gd<Object>, ride_height: f64, lateral_damping: f64) -> Hover {
+        let [stiffness, damping, mass] = std::array::from_fn(|i| number(tunables, &self.hover[i]));
+        Hover {
+            ride_height,
+            lateral_damping,
+            stiffness,
+            damping,
+            mass,
+        }
+    }
+
     fn handling(&self, tunables: &Gd<Object>) -> Handling {
         let [
             engine_force,
@@ -136,10 +149,55 @@ enum Kind {
 pub struct GSSimVehicleRig {
     tunables: Option<Gd<Object>>,
     kind: Option<Kind>,
+    /// Made by the first [method push]; a stock rig is driven with [GSSimVehicles]' names.
+    names: OnceCell<Names>,
 }
 
 #[godot_api]
 impl GSSimVehicleRig {
+    /// The `_drive` half of one tick for a chassis whose own script has answered the rest: `row` is its [`STRIDE`] numbers
+    /// with the steering already moved, `engine` its `engine_force_for`, `forward_speed` its vehicle's and `step` its
+    /// `step_seconds`.
+    #[func]
+    fn push(
+        &mut self,
+        row: PackedFloat64Array,
+        engine: f64,
+        forward_speed: f64,
+        step: f64,
+        delta: f64,
+    ) {
+        crate::calls::hit("GSSimVehicleRig.push");
+        let Some(&row) = row.as_slice().first_chunk::<STRIDE>() else {
+            return;
+        };
+        let (Some(tunables), Some(kind)) = (&self.tunables, &mut self.kind) else {
+            return;
+        };
+        if !tunables.is_instance_valid() {
+            return;
+        }
+        let names = self.names.get_or_init(Names::default);
+        let h = names.handling(tunables);
+        let [throttle, steer, brake, handbrake, steering, ride_height, lateral_damping, mask] = row;
+        let cmd = Command {
+            throttle,
+            steer,
+            brake,
+            handbrake: handbrake != 0.0,
+        };
+        match kind {
+            Kind::Wheeled(w) if w.body.is_instance_valid() => {
+                w.push(&h, &cmd, steering, engine, step);
+            }
+            Kind::Hover(f) if f.body.is_instance_valid() => {
+                let hover = names.hovering(tunables, ride_height, lateral_damping);
+                f.push(&h, &hover, &cmd, steering, [engine, forward_speed], mask as u32, delta);
+            }
+            _ => {}
+        }
+    }
+
     /// A `GSVehicleWheeled`: `handbrake` is 1 for each of `wheels` the handbrake acts on, `driven` how many have traction.
     #[func]
     fn set_wheeled(
@@ -230,15 +288,7 @@ impl GSSimVehicleRig {
         match kind {
             Kind::Wheeled(w) => w.drive(&h, &cmd, steering, fallback, delta),
             Kind::Hover(f) => {
-                let [stiffness, damping, mass] =
-                    std::array::from_fn(|i| number(tunables, &names.hover[i]));
-                let hover = Hover {
-                    ride_height,
-                    lateral_damping,
-                    stiffness,
-                    damping,
-                    mass,
-                };
+                let hover = names.hovering(tunables, ride_height, lateral_damping);
                 f.drive(&h, &hover, &cmd, steering, mask as u32, delta)
             }
         }
@@ -252,22 +302,26 @@ impl Wheeled {
         }
         let speed = motion(&self.body.clone().upcast()).forward_speed();
         let steering = h.steer(was, cmd.steer, speed, delta);
-        self.body.set_steering((-steering) as f32);
-        let force = h.engine(cmd.throttle, speed);
-        self.body
-            .set_engine_force((-force / self.driven.max(1) as f64) as f32);
         let step = Some(&self.body)
             .filter(|b| b.is_inside_tree())
             .map(|b| b.get_physics_process_delta_time())
             .filter(|s| *s > 0.0)
             .unwrap_or(fallback);
+        self.push(h, cmd, steering, h.engine(cmd.throttle, speed), step);
+        steering
+    }
+
+    /// `GSVehicleWheeled._drive`: the steering, the pull and the brakes, onto the body and its wheels.
+    fn push(&mut self, h: &Handling, cmd: &Command, steering: f64, force: f64, step: f64) {
+        self.body.set_steering((-steering) as f32);
+        self.body
+            .set_engine_force((-force / self.driven.max(1) as f64) as f32);
         let (foot, hand) = h.brakes(cmd, step, self.wheels.len(), self.held);
         for (wheel, held) in &mut self.wheels {
             if wheel.is_instance_valid() {
                 wheel.set_brake((foot + if *held { hand } else { 0.0 }) as f32);
             }
         }
-        steering
     }
 }
 
@@ -285,13 +339,33 @@ impl Floating {
             return was;
         }
         let now = motion(&self.body);
-        let steering = h.steer(was, cmd.steer, now.forward_speed(), delta);
+        let speed = now.forward_speed();
+        let steering = h.steer(was, cmd.steer, speed, delta);
+        let engine = h.engine(cmd.throttle, speed);
+        self.push(h, hover, cmd, steering, [engine, speed], mask, delta);
+        steering
+    }
+
+    /// `GSVehicleHover._drive`: the springs, then the thrust, the brakes, the turn and the lateral damper. `ask` is the
+    /// engine force and the forward speed.
+    #[allow(clippy::too_many_arguments)]
+    fn push(
+        &mut self,
+        h: &Handling,
+        hover: &Hover,
+        cmd: &Command,
+        steering: f64,
+        ask: [f64; 2],
+        mask: u32,
+        delta: f64,
+    ) {
+        let now = motion(&self.body);
         let Some(mut space) = self
             .body
             .get_world_3d()
             .and_then(|w| w.get_direct_space_state())
         else {
-            return steering;
+            return;
         };
         self.query.set_collision_mask(mask);
         let mut grounded = false;
@@ -308,16 +382,16 @@ impl Floating {
             push(&mut self.body, force, arm);
         }
         if !grounded {
-            return steering;
+            return;
         }
-        let thrust = hover.thrust(h, &now, cmd, steering, delta);
+        let [engine, speed] = ask;
+        let thrust = hover.thrust_by(h, &now, cmd, steering, engine, speed, delta);
         self.body.apply_central_force(vector(thrust.engine));
         if let Some(braking) = thrust.braking {
             self.body.apply_central_force(vector(braking));
         }
         self.body.apply_torque(vector(thrust.torque));
         self.body.apply_central_force(vector(thrust.lateral));
-        steering
     }
 }
 
@@ -627,6 +701,40 @@ fn surface(row: &mut [f64; craft::ROW], height: f64) {
     if !height.is_nan() {
         row[3] = 1.0;
         row[4] = height;
+    }
+}
+
+/// `GSVehicleMounts._pose`: each mount's nodes turned to its row; a node already there is not written.
+fn turn_mounts(
+    rows: &[f64],
+    rests: &PackedVector2Array,
+    yaw_nodes: &AnyArray,
+    pitch_nodes: &AnyArray,
+) {
+    let nodes = yaw_nodes.iter_shared().zip(pitch_nodes.iter_shared());
+    for ((row, rest), (yaw, pitch)) in rows
+        .as_chunks::<{ craft::MOUNT_ROW }>()
+        .0
+        .iter()
+        .zip(rests.as_slice())
+        .zip(nodes)
+    {
+        if let Ok(Some(mut node)) = yaw.try_to::<Option<Gd<Node3D>>>() {
+            let mut turn = node.get_rotation();
+            let wanted = rest.x + row[0] as f32;
+            if turn.y != wanted {
+                turn.y = wanted;
+                node.set_rotation(turn);
+            }
+        }
+        if let Ok(Some(mut node)) = pitch.try_to::<Option<Gd<Node3D>>>() {
+            let mut turn = node.get_rotation();
+            let wanted = rest.y + row[1] as f32;
+            if turn.x != wanted {
+                turn.x = wanted;
+                node.set_rotation(turn);
+            }
+        }
     }
 }
 
@@ -1100,32 +1208,21 @@ impl GSSimVehicleCraft {
         crate::calls::hit("GSSimVehicleCraft.mounts_step");
         let mut out = rows.to_vec();
         craft::mounts(&mut out, delta);
-        let nodes = yaw_nodes.iter_shared().zip(pitch_nodes.iter_shared());
-        for ((row, rest), (yaw, pitch)) in out
-            .as_chunks::<{ craft::MOUNT_ROW }>()
-            .0
-            .iter()
-            .zip(rests.as_slice())
-            .zip(nodes)
-        {
-            if let Ok(Some(mut node)) = yaw.try_to::<Option<Gd<Node3D>>>() {
-                let mut turn = node.get_rotation();
-                let wanted = rest.x + row[0] as f32;
-                if turn.y != wanted {
-                    turn.y = wanted;
-                    node.set_rotation(turn);
-                }
-            }
-            if let Ok(Some(mut node)) = pitch.try_to::<Option<Gd<Node3D>>>() {
-                let mut turn = node.get_rotation();
-                let wanted = rest.y + row[1] as f32;
-                if turn.x != wanted {
-                    turn.x = wanted;
-                    node.set_rotation(turn);
-                }
-            }
-        }
+        turn_mounts(&out, &rests, &yaw_nodes, &pitch_nodes);
         PackedFloat64Array::from(out)
+    }
+
+    /// `GSVehicleMounts._pose` alone, for rows that came over the wire.
+    #[func]
+    fn mounts_pose(
+        &mut self,
+        rows: PackedFloat64Array,
+        rests: PackedVector2Array,
+        yaw_nodes: AnyArray,
+        pitch_nodes: AnyArray,
+    ) {
+        crate::calls::hit("GSSimVehicleCraft.mounts_pose");
+        turn_mounts(rows.as_slice(), &rests, &yaw_nodes, &pitch_nodes);
     }
 
     /// Turret rows stepped by `delta`.
