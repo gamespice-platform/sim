@@ -7,6 +7,7 @@
 
 mod brain;
 mod draw;
+mod net;
 mod rounds;
 
 use crate::crowd_step::GSSimCrowdStep;

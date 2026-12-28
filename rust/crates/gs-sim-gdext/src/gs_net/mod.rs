@@ -8,6 +8,8 @@ mod buffer_calls;
 pub(crate) mod codec_state;
 #[cfg(feature = "net_history")]
 mod history_roster;
+#[cfg(any(feature = "buses", feature = "deathrun", feature = "witches"))]
+pub(crate) mod match_link;
 #[cfg(feature = "predict")]
 mod predict_roster;
 #[cfg(feature = "snapshot")]

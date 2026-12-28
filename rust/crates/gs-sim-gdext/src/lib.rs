@@ -228,6 +228,8 @@ mod ground_names;
     feature = "snapshot"
 ))]
 mod gs_net;
+#[cfg(feature = "witches")]
+mod lm_port;
 #[cfg(feature = "senses")]
 mod gs_npc;
 mod gs_npc_ai;

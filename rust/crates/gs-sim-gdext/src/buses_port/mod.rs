@@ -4,6 +4,7 @@
 //! into pedals, and writes each bus's command. The game keeps the horn, the hop, the restart and the street route.
 
 mod draw;
+mod net;
 mod seats;
 mod tick;
 
