@@ -262,6 +262,8 @@ const MODULES := {
 	&"deathrun_draw": &"GSSimDeathrunDraw",
 	&"deathrun_tick": &"GSSimDeathrunTick",
 	&"buses_draw": &"GSSimBusesDraw",
+	&"buses_seats": &"GSSimBusesSeats",
+	&"buses_tick": &"GSSimBusesTick",
 	&"round_replay": &"GSSimRoundReplay",
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",

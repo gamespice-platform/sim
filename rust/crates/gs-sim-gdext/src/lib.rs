@@ -88,7 +88,7 @@ mod bullets;
 mod bus_roads;
 #[cfg(feature = "buses")]
 mod buses;
-#[cfg(all(feature = "buses", feature = "vehicle"))]
+#[cfg(all(feature = "buses", feature = "vehicle", feature = "playlot"))]
 mod buses_port;
 mod calls;
 #[cfg(feature = "present")]

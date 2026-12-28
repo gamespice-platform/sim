@@ -24,7 +24,8 @@ const MASS_KG: f64 = 80.0;
 const NEAR_SQ: f32 = 9.0;
 
 static SWIM: Stock = Stock::new("gs_fps_swim_mode.gd", &["update", "is_in", "surface_at"]);
-static CARRY: Stock = Stock::new(
+/// What a class of `GSPropCarry` may override.
+pub(crate) static CARRY: Stock = Stock::new(
     "gs_prop_carry.gd",
     &["ride", "stand", "velocity_at", "prop_under"],
 );
@@ -37,16 +38,16 @@ const TOY_LAUNCH: u32 = 1;
 const TOY_CARRY: u32 = 2 | 4;
 
 /// What the after-move reads of a `GSFpsState`, off its packed columns.
-struct Feet {
-    at: Vector3,
+pub(crate) struct Feet {
+    pub(crate) at: Vector3,
     velocity: Vector3,
     mode: i64,
-    ground: i64,
+    pub(crate) ground: i64,
 }
 
 impl Feet {
     #[allow(clippy::cast_possible_truncation)] // the columns' own widths
-    fn of(state: &Gd<Object>) -> Option<Self> {
+    pub(crate) fn of(state: &Gd<Object>) -> Option<Self> {
         let columns = state.get("_f").try_to::<PackedFloat64Array>().ok()?;
         let f = columns.as_slice();
         if f.len() < 12 {
@@ -77,7 +78,7 @@ fn answered(value: &Variant, key: &str) -> Option<Vector3> {
 }
 
 /// The object `id` names, while it lives.
-fn instance(id: i64) -> Option<Gd<Object>> {
+pub(crate) fn instance(id: i64) -> Option<Gd<Object>> {
     Gd::try_from_instance_id(InstanceId::try_from_i64(id)?).ok()
 }
 
@@ -255,8 +256,8 @@ fn spun(toys: &Gd<Object>, feet: Vector3, delta: f64, ground: Option<&Gd<Object>
     })
 }
 
-/// `GSPropCarry.prop_under`: the loose body of the rideable prop the collider belongs to.
-fn ridden(spawner: &Gd<Object>, ground: &Gd<Object>) -> Option<Gd<RigidBody3D>> {
+/// `GSPropCarry.prop_under`: the rideable prop the collider belongs to.
+pub(crate) fn prop_under(spawner: &Gd<Object>, ground: &Gd<Object>) -> Option<Gd<Object>> {
     let node = ground.clone().try_cast::<Node>().ok()?;
     let prop = if SPAWNER.own(spawner) == 0 {
         let props = spawner.get("_props").try_to::<AnyDictionary>().ok()?;
@@ -271,16 +272,26 @@ fn ridden(spawner: &Gd<Object>, ground: &Gd<Object>) -> Option<Gd<RigidBody3D>> 
     } else {
         object(&spawner.clone().call("prop_for_node", &[node.to_variant()]))?
     };
-    if !flag(&prop, "alive") || !flag(&child(&prop, "def")?, "rideable") {
-        return None;
-    }
+    (flag(&prop, "alive") && flag(&child(&prop, "def")?, "rideable")).then_some(prop)
+}
+
+/// The loose body of the prop under somebody.
+fn ridden(spawner: &Gd<Object>, ground: &Gd<Object>) -> Option<Gd<RigidBody3D>> {
+    let prop = prop_under(spawner, ground)?;
     let body = child(&prop, "node")?.try_cast::<RigidBody3D>().ok()?;
     (!body.is_freeze_enabled()).then_some(body)
 }
 
 /// `GSPropCarry.ride`: the player's weight on the prop, and how far it carries them this tick.
 #[allow(clippy::cast_possible_truncation)] // a Vector3's width
-fn surf(carry: &Gd<Object>, feet: Vector3, delta: f64, ground: Option<&Gd<Object>>, id: i64) -> Vector3 {
+pub(crate) fn surf(
+    carry: &Gd<Object>,
+    feet: Vector3,
+    mass: f64,
+    delta: f64,
+    ground: Option<&Gd<Object>>,
+    id: i64,
+) -> Vector3 {
     if CARRY.own(carry) != 0 {
         return carry
             .clone()
@@ -289,7 +300,7 @@ fn surf(carry: &Gd<Object>, feet: Vector3, delta: f64, ground: Option<&Gd<Object
                 &[
                     id.to_variant(),
                     feet.to_variant(),
-                    MASS_KG.to_variant(),
+                    mass.to_variant(),
                     delta.to_variant(),
                 ],
             )
@@ -300,7 +311,7 @@ fn surf(carry: &Gd<Object>, feet: Vector3, delta: f64, ground: Option<&Gd<Object
         let lever = feet - body.get_global_position();
         let gravity = number(&ProjectSettings::singleton().get_setting("physics/3d/default_gravity"))
             .unwrap_or(9.8);
-        let weight = MASS_KG * gravity * number(&carry.get("weight_scale")).unwrap_or(0.6) * delta;
+        let weight = mass * gravity * number(&carry.get("weight_scale")).unwrap_or(0.6) * delta;
         body.apply_impulse_ex(Vector3::DOWN * weight as f32)
             .position(lever)
             .done();
@@ -350,7 +361,7 @@ fn ride(player: &mut Gd<Object>, state: &mut Gd<Object>, feet: &Feet) {
             .is_some();
     let surfing = candidate && enabled.is_none_or(|f| f.call(&[]).booleanize());
     let mut lift = if surfing {
-        surf(&carry, feet.at, step, ground.as_ref(), feet.ground)
+        surf(&carry, feet.at, MASS_KG, step, ground.as_ref(), feet.ground)
     } else {
         child(&carry, "toys")
             .and_then(|toys| spun(&toys, feet.at, step, ground.as_ref(), feet.ground))
@@ -369,7 +380,8 @@ fn ride(player: &mut Gd<Object>, state: &mut Gd<Object>, feet: &Feet) {
     player.set("carried_metres", &carried.to_variant());
 }
 
-fn place(player: &Gd<Object>, at: Vector3) {
+/// Puts the node on its feet; a node already there is not touched.
+pub(crate) fn place(player: &Gd<Object>, at: Vector3) {
     if let Ok(mut node) = player.clone().try_cast::<Node3D>()
         && node.get_global_position() != at
     {

@@ -4,6 +4,8 @@
 //! into pedals, and writes each bus's command. The game keeps the horn, the hop, the restart and the street route.
 
 mod draw;
+mod seats;
+mod tick;
 
 use std::collections::HashMap;
 
