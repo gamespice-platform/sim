@@ -25,7 +25,7 @@ names!(Keys {
     _replaying, _cooling_tick, _reload_done_tick, _reloading, _burst_left, _next_use_tick, _buffer_until,
     _lent, _lent_cooling, _lent_clock, _lent_epoch, _lent_revision, _revision_box, idle_recall, _clock_lendable,
     // a behaviour
-    state, rest_ready, rest_tick, rest_take, behaviour_tick = "tick", idle_row_framed, idle_native, lend,
+    rest_ready, rest_tick, rest_take, behaviour_tick = "tick", idle_row_framed, idle_native, lend,
     // the context
     replayed, ctx_authority = "authority", aiming,
 });
