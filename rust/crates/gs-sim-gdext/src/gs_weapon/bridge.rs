@@ -127,7 +127,7 @@ impl GSSimWeaponBridge {
         crate::calls::hit("GSSimWeaponBridge.aim_into");
         KEYS.with(|k| {
             let key = player.get(&k.player_key).stringify().to_variant();
-            ctx.set(&k.entity, &(i64::from(key.hash_u32() & 0x7FFF_FFFF).to_variant());
+            ctx.set(&k.entity, &i64::from(key.hash_u32() & 0x7FFF_FFFF).to_variant());
             let controllers = controllers(&mut player, k);
             let found = eye(&mut player, &controllers, k);
             let at = found.unwrap_or_else(|| body_transform(&mut player, k));

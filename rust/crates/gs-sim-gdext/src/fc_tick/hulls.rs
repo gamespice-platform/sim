@@ -144,11 +144,11 @@ impl GSSimFcHulls {
         let hull_near = object(&game, "hull_near").filter(|_| near && near_on);
         if let Some(mut hull_near) = hull_near {
             let roster_ids = game.get("_roster_ids");
-            let gen = game.get("_roster_gen");
+            let roster_gen = game.get("_roster_gen");
             if remote {
                 let args = [
                     roster_ids.clone(),
-                    gen.clone(),
+                    roster_gen.clone(),
                     id.to_variant(),
                     tick.to_variant(),
                     me_at.to_variant(),
@@ -197,7 +197,7 @@ impl GSSimFcHulls {
                     return self.rows.bind().gather_rows(read.as_slice(), &ids, &players, &mover, |_| None);
                 }
             }
-            let args = [roster_ids, gen, me_at.to_variant(), coarse.to_variant()];
+            let args = [roster_ids, roster_gen, me_at.to_variant(), coarse.to_variant()];
             if let Ok(named) = hull_near.call("near", &args).try_to::<PackedInt32Array>() {
                 if walks {
                     for &i in named.as_slice() {

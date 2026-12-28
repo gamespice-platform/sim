@@ -491,11 +491,11 @@ impl Drive {
     /// This stand-in's post: the map's posts shared out by seat, a ring round the post when there are more
     /// stand-ins than posts. The spawns when the map has no posts.
     fn post_of(&mut self, bot: &Bot) -> Vector3 {
-        let posts = self.posts().try_to::<AnyArray>().unwrap_or_default();
+        let posts = self.posts().try_to::<AnyArray>().ok();
         let seat = self.seat(bot);
-        if posts.is_empty() {
+        let Some(posts) = posts.filter(|posts| !posts.is_empty()) else {
             return read_point(self.ask("_spawn_post", &[(seat as i64).to_variant()]));
-        }
+        };
         let at = v3(&posts.at(seat % posts.len()));
         let lap = seat / posts.len();
         if lap == 0 {

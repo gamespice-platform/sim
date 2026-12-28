@@ -166,7 +166,7 @@ pub fn rank(
 }
 
 /// One NPC's decide, with the line of sight asked of `los(from, to)` (true: clear).
-struct Pass<'a, L: FnMut(Vec3, Vec3) -> bool> {
+struct Pass<'a, 's, L: FnMut(Vec3, Vec3) -> bool> {
     npc: &'a Npc,
     c: &'a Cands<'a>,
     blockers: &'a [Blocker],
@@ -175,10 +175,10 @@ struct Pass<'a, L: FnMut(Vec3, Vec3) -> bool> {
     checks: &'a mut i64,
     los: &'a mut L,
     /// Answers a candidate instead of the test here.
-    see: Option<&'a mut dyn FnMut(usize) -> bool>,
+    see: Option<&'s mut dyn FnMut(usize) -> bool>,
 }
 
-impl<L: FnMut(Vec3, Vec3) -> bool> Pass<'_, L> {
+impl<L: FnMut(Vec3, Vec3) -> bool> Pass<'_, '_, L> {
     #[inline]
     fn eye(&self) -> Vec3 {
         self.npc.here + Vec3::new(0.0, 1.0, 0.0).scale(self.npc.eye)

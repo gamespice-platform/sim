@@ -33,12 +33,12 @@ impl Turn<'_> {
 
     /// Where a panel's middle is, that far open.
     fn panel_at(&self, index: usize, open: f64) -> Vec3 {
-        self.doors[index].panel(open, self.flip(index)).origin
+        self.doors[index].spec.panel(open, self.flip(index)).origin
     }
 
     /// Whether a panel going from one opening to another passes through this bot stood at `feet`.
     pub(crate) fn sweeps(&self, index: usize, feet: Vec3, from: f64, to: f64, flip: bool) -> bool {
-        self.doors[index].sweeps(feet, self.scene.shape.radius, self.me.hull, from, to, flip)
+        self.doors[index].spec.sweeps(feet, self.scene.shape.radius, self.me.hull, from, to, flip)
     }
 
     /// The nearest open door's panel within reach of a place.
@@ -151,12 +151,12 @@ impl Turn<'_> {
             return false;
         }
         let at = self.me.at;
-        let flip = self.doors[index].flips_for(eye);
+        let flip = self.doors[index].spec.flips_for(eye);
         if !self.sweeps(index, at, 0.0, 1.0, flip) {
             return false;
         }
         self.mind.open_check = now + 1.0;
-        let frame = self.doors[index].panel(0.0, self.flip(index));
+        let frame = self.doors[index].spec.panel(0.0, self.flip(index));
         let z = frame.basis_xform(Vec3::new(0.0, 0.0, 1.0)).normalized();
         let mut normal = flat(z);
         if f64::from(normal.dot(at - frame.origin)) < 0.0 {
@@ -191,7 +191,7 @@ impl Turn<'_> {
         let at = self.me.at;
         let open = self.open_by(index);
         let flip = self.flip(index);
-        let hinge = self.doors[index].ends(open, flip)[0];
+        let hinge = self.doors[index].spec.ends(open, flip)[0];
         let out = flat(at - hinge);
         if len(out) < 0.05 {
             return false;
@@ -241,7 +241,7 @@ impl Turn<'_> {
         let open = self.open_by(index);
         self.look(self.panel_at(index, open));
         let in_swing = if job.open {
-            let flip = self.doors[index].flips_for(self.me.eye);
+            let flip = self.doors[index].spec.flips_for(self.me.eye);
             self.sweeps(index, at, 0.0, 1.0, flip)
         } else {
             self.sweeps(index, at, open, 0.0, self.flip(index))
@@ -373,7 +373,7 @@ impl Turn<'_> {
             if !on_level || self.open_by(index) < 0.9 {
                 continue;
             }
-            let frame = self.doors[index].panel(0.0, self.flip(index));
+            let frame = self.doors[index].spec.panel(0.0, self.flip(index));
             let middle = Vec3::new(frame.origin.x, at.y, frame.origin.z);
             if len(flat(middle - at)) > 1.2 {
                 continue;
