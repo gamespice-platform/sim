@@ -25,9 +25,10 @@ const FOREVER: i64 = 0x7fff_ffff;
 const DRY: &str = "Nothing to spend.";
 
 /// What an arsenal's own class may define anew; a call that would change nothing is skipped only when it does not.
-static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["select", "begin_reload"]);
+static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["select", "begin_reload", "simulate_tick"]);
 const OWN_SELECT: u32 = 1;
 const OWN_RELOAD: u32 = 2;
+const OWN_TICK: u32 = 4;
 /// A behaviour that never refuses is not asked.
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["can_use", "_can_use"]);
 
@@ -84,6 +85,11 @@ pub(super) struct Turn<'a> {
 
 type Out = Option<Gd<Object>>;
 
+/// Whether the arsenal's class has a `simulate_tick` of its own.
+pub(super) fn ticks_itself(arsenal: &Gd<Object>) -> bool {
+    ARSENAL.own(arsenal) & OWN_TICK != 0
+}
+
 /// Runs `act` on the arsenal's turn.
 pub(super) fn with<R>(arsenal: Gd<Object>, act: impl FnOnce(&mut Turn) -> R) -> R {
     KEYS.with(|k| {
@@ -125,7 +131,8 @@ impl Turn<'_> {
         self.int(|k| &k._current)
     }
 
-    fn ticks(&self, def: &Gd<Object>, authored: i64) -> i64 {
+    /// `authored` ticks of `def` at this arsenal's rate (`GSWeaponArsenal.ticks_for`).
+    pub(super) fn ticks(&self, def: &Gd<Object>, authored: i64) -> i64 {
         scaled(authored, read(def, &self.k.authored_tick_rate), self.rate)
     }
 

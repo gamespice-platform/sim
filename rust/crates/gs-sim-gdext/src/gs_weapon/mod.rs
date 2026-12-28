@@ -5,4 +5,5 @@ mod fired;
 pub(crate) use fired::load_round;
 mod outcome;
 mod rig;
+mod rig_turn;
 mod turn;
