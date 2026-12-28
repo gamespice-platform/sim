@@ -1,0 +1,163 @@
+//! `GSSimFpsDraw`: where `GSFpsController` is drawn between two ticks (`render_state`, `render_position`).
+//!
+//! The render clock belongs to gs-net or to the game, so its `render_alpha` stays one call by name.
+
+use godot::classes::Engine;
+use godot::prelude::*;
+
+use crate::names::{held, names, read, write};
+
+/// `GSFpsController.Drive.LOCAL` and `REMOTE`.
+const DRIVE_LOCAL: i64 = 0;
+const DRIVE_REMOTE: i64 = 2;
+
+names!(Keys {
+    drive, tick_rate, state, previous = "_previous_state", back = "_position_two_back", accumulator = "_accumulator",
+    clock = "render_clock", render_alpha, position, crouch_fraction, copy_from, duplicate_state,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+/// Where this frame sits: the fraction of the last tick, and how far outside it the clock says it is.
+struct At {
+    alpha: f64,
+    beyond: f64,
+}
+
+/// The engine's `Vector3.lerp`: single precision, `from + (to - from) * weight`.
+fn lerp(from: Vector3, to: Vector3, weight: f64) -> Vector3 {
+    from + (to - from) * weight as f32
+}
+
+/// The drawn position: before the previous tick, between the last two, or on along the last step.
+fn place(at: &At, back: Vector3, prev: Vector3, now: Vector3) -> Vector3 {
+    if at.beyond < 0.0 && back.is_finite() {
+        return lerp(back, prev, 1.0 + at.beyond);
+    }
+    let mut out = lerp(prev, now, at.alpha);
+    if at.beyond > 0.0 {
+        out += (now - prev) * at.beyond as f32;
+    }
+    out
+}
+
+#[derive(GodotClass)]
+#[class(init, base = RefCounted)]
+pub struct GSSimFpsDraw {
+    /// The clock last asked whether it has `render_alpha`, and its answer.
+    clock: std::cell::Cell<Option<(InstanceId, bool)>>,
+    /// The state `render_state` refills.
+    buffer: std::cell::RefCell<Option<Gd<Object>>>,
+}
+
+#[godot_api]
+impl GSSimFpsDraw {
+    /// `GSFpsController.render_state`; `reuse` refills one state per controller rather than copying a new one.
+    #[func]
+    fn state(&self, controller: Gd<Object>, alpha: f64, reuse: bool) -> Option<Gd<Object>> {
+        crate::calls::hit("GSSimFpsDraw.state");
+        KEYS.with(|k| {
+            let state: Gd<Object> = held(&controller, &k.state)?;
+            let Some(at) = self.at(&controller, alpha, k) else {
+                return Some(state);
+            };
+            let previous: Gd<Object> = held(&controller, &k.previous)?;
+            let kept = if reuse { self.buffer.borrow().clone() } else { None };
+            let mut out = match kept {
+                Some(mut b) => {
+                    b.call(&k.copy_from, &[state.to_variant()]);
+                    b
+                }
+                None => {
+                    let made = state.clone().call(&k.duplicate_state, &[]).try_to::<Gd<Object>>().ok()?;
+                    if reuse {
+                        *self.buffer.borrow_mut() = Some(made.clone());
+                    }
+                    made
+                }
+            };
+            let position = place(
+                &at,
+                read(&controller, &k.back),
+                read(&previous, &k.position),
+                read(&state, &k.position),
+            );
+            let from: f64 = read(&previous, &k.crouch_fraction);
+            let to: f64 = read(&state, &k.crouch_fraction);
+            write(&mut out, &k.position, position);
+            write(&mut out, &k.crouch_fraction, from + (to - from) * at.alpha);
+            Some(out)
+        })
+    }
+
+    /// `GSFpsController.render_position`: the same place without copying the state.
+    #[func]
+    fn position(&self, controller: Gd<Object>, alpha: f64) -> Vector3 {
+        crate::calls::hit("GSSimFpsDraw.position");
+        KEYS.with(|k| {
+            let Some(state) = held::<Object>(&controller, &k.state) else {
+                return Vector3::ZERO;
+            };
+            let now: Vector3 = read(&state, &k.position);
+            let Some(at) = self.at(&controller, alpha, k) else {
+                return now;
+            };
+            let Some(previous) = held::<Object>(&controller, &k.previous) else {
+                return now;
+            };
+            place(
+                &at,
+                read(&controller, &k.back),
+                read(&previous, &k.position),
+                now,
+            )
+        })
+    }
+}
+
+impl GSSimFpsDraw {
+    /// `None` for a controller that draws its state as it is: a remote one, or one with no tick rate.
+    fn at(&self, controller: &Gd<Object>, alpha: f64, k: &Keys) -> Option<At> {
+        let drive: i64 = read(controller, &k.drive);
+        let rate: i64 = read(controller, &k.tick_rate);
+        if drive == DRIVE_REMOTE || rate <= 0 {
+            return None;
+        }
+        let mut beyond = 0.0;
+        let mut alpha = alpha;
+        if alpha < 0.0 {
+            if drive == DRIVE_LOCAL {
+                alpha = read::<f64>(controller, &k.accumulator) / (1.0 / rate as f64);
+            } else if let Some(from) = self.clock_alpha(controller, k) {
+                alpha = from.clamp(0.0, 1.0);
+                beyond = from.clamp(-1.0, 2.0) - alpha;
+            } else {
+                alpha = Engine::singleton().get_physics_interpolation_fraction();
+            }
+        }
+        Some(At {
+            alpha: alpha.clamp(0.0, 1.0),
+            beyond,
+        })
+    }
+
+    /// The render clock's `render_alpha`, or `None` without a live clock that has one.
+    fn clock_alpha(&self, controller: &Gd<Object>, k: &Keys) -> Option<f64> {
+        let mut clock: Gd<Object> = held(controller, &k.clock)?;
+        let id = clock.instance_id();
+        let has = match self.clock.get() {
+            Some((known, has)) if known == id => has,
+            _ => {
+                let has = clock.has_method(&k.render_alpha);
+                self.clock.set(Some((id, has)));
+                has
+            }
+        };
+        if !has {
+            return None;
+        }
+        Some(clock.call(&k.render_alpha, &[]).try_to_relaxed::<f64>().unwrap_or(0.0))
+    }
+}

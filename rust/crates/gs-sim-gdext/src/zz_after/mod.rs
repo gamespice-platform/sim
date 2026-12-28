@@ -264,7 +264,7 @@ impl GSSimZzAfterMove {
                 // A subclass may override `update` itself; the base one comes back to the native switch.
                 swim.call("update", &[motor.to_variant(), state.to_variant()]);
             } else {
-                mode_switch::swim(&mut swim, &mut motor, &state, false);
+                mode_switch::enter_water(swim.clone(), motor.clone(), &state, NOCLIP);
             }
         }
         if near & LADDERS != 0 {
@@ -281,7 +281,7 @@ impl GSSimZzAfterMove {
             // A subclass may override `update` itself; the base one comes back to the native switch.
             ladder.call("update", &[motor.to_variant(), state.to_variant()]);
         } else {
-            mode_switch::ladder(&mut ladder, &mut motor, &state, false);
+            mode_switch::enter_ladder(ladder.clone(), motor.clone(), &state, NOCLIP);
         }
 
         let Some(at) = columns(&state) else { return };

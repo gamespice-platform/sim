@@ -5,6 +5,7 @@
 //! `mergers` and `wedged` say in the same way who merging and shedding have work for; `hunger/hunters.rs` and
 //! `hunger/strikes.rs` say who met a hunter, a thrown thing or a hazard. Everything is read before anything is written. There is no script twin; `gs_sim_hunger` is the maths.
 
+mod body;
 mod hunters;
 mod orders;
 mod strikes;

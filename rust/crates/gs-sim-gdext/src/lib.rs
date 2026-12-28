@@ -233,6 +233,7 @@ mod eye_light;
 mod held_light;
 #[cfg(feature = "trace")]
 mod flat_trace;
+mod flight_sweep;
 mod flights;
 mod fx_sweep;
 mod fx_weather;

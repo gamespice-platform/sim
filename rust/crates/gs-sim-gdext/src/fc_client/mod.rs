@@ -6,8 +6,11 @@ pub(crate) mod arms;
 #[cfg(feature = "remote_render")]
 pub(crate) mod crowd;
 pub(crate) mod figure;
+pub(crate) mod fire_keys;
 #[cfg(feature = "remote_render")]
 pub(crate) mod held;
+pub(crate) mod jail;
+pub(crate) mod offline_bots;
 #[cfg(all(feature = "remote_render", feature = "vehicle"))]
 pub(crate) mod kill_screen;
 #[cfg(feature = "remote_render")]
