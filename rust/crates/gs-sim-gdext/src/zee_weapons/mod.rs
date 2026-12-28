@@ -7,3 +7,4 @@ mod magazine;
 mod pose;
 mod view;
 mod wall;
+mod warm;

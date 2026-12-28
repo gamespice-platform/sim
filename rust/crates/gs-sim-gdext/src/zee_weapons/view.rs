@@ -88,6 +88,32 @@ pub struct GSSimZeeView {
 
 #[godot_api]
 impl GSSimZeeView {
+    /// `ZeeAdsRules.view_row_for`: `[[aim time (0 = the art's), sway, where the scope's picture starts], strafe row]` of
+    /// `id`, kept in the rules' own `_view_rows`, which the rules empty when a value changes.
+    #[func]
+    fn view_row_for(mut rules: Gd<Object>, mut kept: VarDictionary, id: StringName) -> VarArray {
+        crate::calls::hit("GSSimZeeView.view_row_for");
+        if let Some(hit) = kept.get(&id.to_variant()) {
+            if let Ok(row) = hit.try_to::<VarArray>() {
+                return row;
+            }
+        }
+        let key = id.to_variant();
+        let number = |value: Variant| value.try_to_relaxed::<f64>().unwrap_or_default();
+        let numbers = PackedFloat64Array::from(
+            &[
+                number(rules.call("aim_time_for", &[key.clone(), 0.0.to_variant()])),
+                number(rules.call("sway_for", std::slice::from_ref(&key))),
+                number(rules.call("scope_fade_start_for", std::slice::from_ref(&key))),
+            ][..],
+        );
+        let mut out = VarArray::new();
+        out.push(&numbers.to_variant());
+        out.push(&rules.call("strafe_for", std::slice::from_ref(&key)));
+        kept.set(&key, &out.to_variant());
+        out
+    }
+
     /// The start of a frame: takes a cut reload one step home, and answers how the view was carried, the look's turn in
     /// x and y (degrees) and the sideways speed in z (m/s).
     #[func]

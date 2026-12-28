@@ -305,3 +305,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 302 | GSSimStallWatch.start(tree, limit_ms): logs any frame past the limit with where the time went, no profiler |
 | 303 | GS2DMotor no longer has `_empty_command`: gs-sim builds the empty command (a motor that writes one is still asked) |
 | 304 | `GSSimSecondary.arm_swing(deg, elbow)`: while a gun is held, a full stride swings the shoulders by `deg` and the elbows' pull fore and aft by `elbow` (1 = 45 degrees), on their own spring, so the arms run while the chest and the gun stay steady (0 and 0 = none, as before). `elbows_of(carry)` names the `GSSimCarryState` whose elbows swing; `GSSimSupportHand.elbows_of(carry)` the one whose swing `hold` adds to its pole. |
+| 305 | zee-gs-weapons ports: `GSSimZeeView.view_row_for`, `GSSimZeeWarm.wanted`/`begin`, `GSSimShotEffects.retire_marks`. |

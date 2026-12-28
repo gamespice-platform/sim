@@ -321,6 +321,25 @@ impl GSSimShotEffects {
         crate::calls::hit("GSSimShotEffects.advance_marks");
         self.age_marks(delta, life) as i64
     }
+
+    /// [`Self::advance_marks`] that also retires the done ones: each leaves the front of the script's [param marks] and
+    /// goes to [param pool]'s `retire_fx`.
+    #[func]
+    fn retire_marks(
+        &mut self,
+        delta: f64,
+        life: f64,
+        mut marks: Variant,
+        mut pool: Gd<Object>,
+        pooled: Variant,
+        max_idle: Variant,
+    ) {
+        crate::calls::hit("GSSimShotEffects.retire_marks");
+        for _ in 0..self.age_marks(delta, life) {
+            let done = marks.call("pop_front", &[]);
+            pool.call("retire_fx", &[done, pooled.clone(), max_idle.clone()]);
+        }
+    }
 }
 
 impl GSSimShotEffects {
