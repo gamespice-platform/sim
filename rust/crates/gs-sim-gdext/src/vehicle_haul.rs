@@ -200,7 +200,7 @@ impl GSSimBridgeDecks {
     /// The fastest a load of `mass` may take the decks between here (`d` along the road) and `lookahead` further on;
     /// INF with none standing there.
     #[func]
-    fn safe_speed(&self, d: f64, mass: f64, lookahead: f64) -> f64 {
+    pub(crate) fn safe_speed(&self, d: f64, mass: f64, lookahead: f64) -> f64 {
         crate::calls::hit("GSSimBridgeDecks.safe_speed");
         self.decks
             .as_ref()
@@ -248,7 +248,7 @@ impl Decks {
         }
     }
 
-    fn safe_speed(&self, d: f64, mass: f64, lookahead: f64) -> f64 {
+    pub(crate) fn safe_speed(&self, d: f64, mass: f64, lookahead: f64) -> f64 {
         let mut best = f64::INFINITY;
         let share = maxf(mass / (mass + 8000.0), 0.01);
         for entry in self.bridges.iter_shared() {

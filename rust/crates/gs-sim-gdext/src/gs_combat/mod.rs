@@ -2,3 +2,4 @@
 
 mod healths;
 pub(crate) mod resolve;
+pub(crate) mod shot_rows;

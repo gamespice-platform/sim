@@ -156,7 +156,7 @@ impl GSSimPresentLod {
 
     /// One id per body of the last [method classify_nodes]: its instance id, 0 for the viewer's own.
     #[func]
-    fn gathered_ids(&self) -> PackedInt64Array {
+    pub(crate) fn gathered_ids(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimPresentLod.gathered_ids");
         PackedInt64Array::from(self.ids.as_slice())
     }
@@ -186,7 +186,7 @@ impl GSSimPresentLod {
     /// [param mask] from [param eye] and its answer kept here for [param recheck_msec] from [param now_msec]
     /// (`Time.get_ticks_msec()`). With a mask of 0 nothing is hidden.
     #[func]
-    fn hidden_behind(
+    pub(crate) fn hidden_behind(
         &mut self,
         space: Gd<PhysicsDirectSpaceState3D>,
         eye: Vector3,
@@ -272,7 +272,7 @@ impl GSSimPresentLod {
     /// anim_far_dt, anim_dt, anim_gate (0 or 1). Returns rows of (index, delta, anim gate or NaN) for the bodies
     /// to present; [method held_changes] and [method beyond_changes] then hold the bits that changed.
     #[func]
-    fn schedule(
+    pub(crate) fn schedule(
         &mut self,
         ids: PackedInt64Array,
         hidden: PackedInt32Array,
@@ -305,14 +305,14 @@ impl GSSimPresentLod {
 
     /// `index << 1 | thin` for each body whose held gun changed thinning in the last [method schedule].
     #[func]
-    fn held_changes(&self) -> PackedInt32Array {
+    pub(crate) fn held_changes(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimPresentLod.held_changes");
         PackedInt32Array::from(self.sched.held.as_slice())
     }
 
     /// `index << 1 | beyond` for each body whose figure-range bit changed in the last [method schedule].
     #[func]
-    fn beyond_changes(&self) -> PackedInt32Array {
+    pub(crate) fn beyond_changes(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimPresentLod.beyond_changes");
         PackedInt32Array::from(self.sched.beyond.as_slice())
     }

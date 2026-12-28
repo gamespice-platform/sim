@@ -1,6 +1,6 @@
 //! A tick's loops over a ragdoll as one call each: `after_step` is everything the script's `advance` does to a
-//! falling body after its step (`_hold_together`, `_drive_to_clip`, `_brake_bends`, `_brake_cones`,
-//! `_cap_limb_spin`, `_note_step`), and [`GSSimRagdollFade`] is the fade of a ragdoll or a broken body.
+//! falling body after its step (the wall and joint passes, the clip drive, the hinge brake, the cone brake,
+//! the spin cap, `_note_step`), and [`GSSimRagdollFade`] is the fade of a ragdoll or a broken body.
 
 use super::{GSSimRagdollPose, from_godot, to_godot};
 use godot::classes::{MeshInstance3D, Node3D, Skeleton3D};

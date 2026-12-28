@@ -4,5 +4,6 @@
 pub(crate) mod drive;
 pub(crate) mod hazards;
 pub(crate) mod slosh;
+pub(crate) mod stand_in;
 pub(crate) mod tick;
 pub(crate) mod view;

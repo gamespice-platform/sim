@@ -146,6 +146,9 @@ pub struct Body {
     pub rest_memo_hits: i64,
     /// The trace provider in place of the space ([`trace`]): every query is answered from it.
     world: Option<trace::SharedWorld>,
+    /// Colliders nobody stands on however flat they are (a surface that is not standable). Almost
+    /// always empty, and a handful at most.
+    refused: Vec<i64>,
 }
 
 impl Default for Body {
@@ -175,6 +178,7 @@ impl Default for Body {
             flipped_normals: 0,
             rest_memo_hits: 0,
             world: None,
+            refused: Vec::new(),
         }
     }
 }
@@ -195,6 +199,20 @@ impl Body {
     /// Whether a trace world answers in place of the space.
     pub fn has_world(&self) -> bool {
         self.world.is_some()
+    }
+
+    /// Whether collider `id` may be stood on (`on` refuses it) from the next ground check.
+    pub fn refuse(&mut self, id: i64, on: bool) {
+        self.refused.retain(|&known| known != id);
+        if on {
+            self.refused.push(id);
+        }
+    }
+
+    /// Whether collider `id` is refused as ground.
+    #[inline]
+    pub fn refuses(&self, id: i64) -> bool {
+        !self.refused.is_empty() && self.refused.contains(&id)
     }
 
     /// Opens a motor tick: the rest memo is live until [`Body::end_tick`].

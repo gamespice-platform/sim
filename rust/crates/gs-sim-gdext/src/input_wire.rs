@@ -24,7 +24,8 @@ struct Wire {
     named: Vec<bool>,
     /// The command's own properties the rows set, or set a member of, each once.
     heads: Vec<StringName>,
-    /// The command hands its fields over as a shooter's row (`native_row`, `native_targets`).
+    /// The command hands its fields over as a shooter's row (`native_row`, `native_targets`). Fatal Contact's own is read
+    /// here instead.
     by_row: bool,
     /// The script described; a batch holding another's command is refused.
     script: Variant,
@@ -63,6 +64,11 @@ fn field_value(field: &Field, value: &Variant) -> Option<FieldValue> {
 impl Wire {
     /// The command's own fields. None for one this cannot write.
     fn fields(&self, w: &mut Writer, input: &mut Gd<Object>) -> Option<()> {
+        if crate::fc_command::packs(input) {
+            let (row, targets) = crate::fc_command::row(input)?;
+            FpsCommand::from_row(&row)?.write(w, &targets);
+            return (!w.overflowed).then_some(());
+        }
         if self.by_row {
             let row: PackedFloat64Array = input.call("native_row", &[]).try_to().ok()?;
             let targets: PackedInt64Array = input.call("native_targets", &[]).try_to().ok()?;

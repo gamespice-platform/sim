@@ -40,7 +40,7 @@ impl GSSimViewArms {
     ///
     /// Returns `[right wrist, left wrist, right target, free left, rest]`, INF for what there is not.
     #[func]
-    fn aim_hands(
+    pub(crate) fn aim_hands(
         &self,
         view: Transform3D,
         points: PackedVector3Array,
@@ -98,7 +98,7 @@ impl GSSimViewArms {
     /// `hand_max_life`. Returns the largest life size a hand was shrunk from, 0 when none was.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn seat_hands(
+    pub(crate) fn seat_hands(
         &mut self,
         mut skeleton: Gd<Skeleton3D>,
         right: Option<Gd<Node3D>>,
@@ -141,7 +141,7 @@ impl GSSimViewArms {
 
     /// The walk sway's offset (`GSPlayerViewArms._advance_sway`) at `phase`, `run` 0 to 1.
     #[func]
-    fn sway(phase: f64, run: f64, breath: f64, bob: f64) -> Vector3 {
+    pub(crate) fn sway(phase: f64, run: f64, breath: f64, bob: f64) -> Vector3 {
         crate::calls::hit("GSSimViewArms.sway");
         engine_v(sway(phase, run, breath, bob))
     }

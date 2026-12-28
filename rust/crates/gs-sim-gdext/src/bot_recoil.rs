@@ -1,5 +1,4 @@
-//! The numbers a bot's next recoil is worked from, read off its weapon as Fatal Contact's `FcBots.recoil_row` reads them,
-//! in `gs_sim_bots`' `recoil_preview` row order.
+//! The numbers a bot's next recoil is worked from, read off its weapon, in `gs_sim_bots`' `recoil_preview` row order.
 
 use crate::roster_tick::field;
 use godot::builtin::{AnyDictionary, VarDictionary};

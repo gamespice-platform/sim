@@ -1,5 +1,5 @@
-//! `GSSimHullView`: the server half of gs-player-controller's `GSPlayerHullView` and the hull writes of its
-//! `GSPlayerHullRewind`, one call per mover. The answers are [`gs_sim_hull_view`]'s.
+//! `GSSimHullView`: gs-player-controller's lag-compensated hulls (`GSPlayerHullView`), one call per mover. The server
+//! answers from its own ring ([`gs_sim_hull_view`]), a client from the feet its interpolator drew.
 
 use godot::builtin::{AnyDictionary, VarDictionary};
 use godot::classes::physics_server_3d::BodyState;
@@ -99,6 +99,42 @@ fn stand(this: &mut Gd<GSSimHullView>, rid: Rid, feet: Vector3, ask: &Ask) {
     server.body_set_state(rid, BodyState::TRANSFORM, &moved.to_variant());
 }
 
+/// The mover's feet and its reach, when both were given.
+fn near(mover_feet: &Variant, reach: f64) -> Option<(Vector3, f64)> {
+    let feet = mover_feet.try_to::<Vector3>().ok()?;
+    (reach > 0.0).then_some((feet, reach))
+}
+
+/// Stands every hull but `mover`'s where `answer` says. `[0, answered, missed, teleported]`.
+fn stand_all(
+    this: &mut Gd<GSSimHullView>,
+    mover: &Variant,
+    bodies: AnyDictionary,
+    snap: &Callable,
+    ask: &Ask,
+    answer: impl Fn(&Gd<GSSimHullView>, &Variant) -> Answer,
+) -> [i64; 4] {
+    let mut counts = [0i64; 4];
+    for (key, body) in crate::any_dict::read(bodies).iter_shared() {
+        if key == *mover {
+            continue;
+        }
+        let Ok(body) = body.try_to::<Gd<CollisionObject3D>>() else {
+            continue;
+        };
+        match answer(this, &key) {
+            Answer::Miss => counts[2] += 1,
+            Answer::Teleport => counts[3] += 1,
+            Answer::Feet(v) => {
+                counts[1] += 1;
+                let feet = snapped(this, Vector3::new(v.x, v.y, v.z), snap);
+                stand(this, body.get_rid(), feet, ask);
+            }
+        }
+    }
+    counts
+}
+
 #[godot_api]
 impl GSSimHullView {
     /// Snaps to a range-quantised grid instead of asking the game: [param min]..[param max] per axis in [param bits] bits
@@ -174,7 +210,6 @@ impl GSSimHullView {
         if !this.bind().held.is_empty() {
             return PackedInt64Array::new();
         }
-        let near = mover_feet.try_to::<Vector3>().ok();
         let ask = Ask {
             view: View {
                 render,
@@ -182,30 +217,53 @@ impl GSSimHullView {
                 span,
             },
             teleport_cut,
-            near: near.filter(|_| reach > 0.0).map(|feet| (feet, reach)),
+            near: near(&mover_feet, reach),
         };
-        let mut counts = [0i64; 4];
-        for (key, body) in crate::any_dict::read(bodies).iter_shared() {
-            if key == mover {
-                continue;
-            }
-            let Ok(body) = body.try_to::<Gd<CollisionObject3D>>() else {
-                continue;
-            };
-            let answer = this
-                .bind()
-                .ring(&key)
-                .map_or(Answer::Miss, |r| r.drawn(&ask.view, ask.teleport_cut));
-            match answer {
-                Answer::Miss => counts[2] += 1,
-                Answer::Teleport => counts[3] += 1,
-                Answer::Feet(v) => {
-                    counts[1] += 1;
-                    let feet = snapped(&this, Vector3::new(v.x, v.y, v.z), &snap);
-                    stand(&mut this, body.get_rid(), feet, &ask);
-                }
-            }
+        let mut counts = stand_all(&mut this, &mover, bodies, &snap, &ask, |view, key| {
+            view.bind()
+                .ring(key)
+                .map_or(Answer::Miss, |r| r.drawn(&ask.view, ask.teleport_cut))
+        });
+        counts[0] = this.bind().held.len() as i64;
+        PackedInt64Array::from(counts)
+    }
+
+    /// [method rewind] on a client: each hull stands where [param drawn], `(other, older, span, render) -> Vector3 or
+    /// null`, says the game drew that player. No teleports are counted; the game's own answer already leaves them out.
+    #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)] // one call per mover, a flat row of plain values
+    fn rewind_drawn(
+        mut this: Gd<Self>,
+        mover: Variant,
+        bodies: AnyDictionary,
+        render: f64,
+        older: i64,
+        span: i64,
+        drawn: Callable,
+        snap: Callable,
+        reach: f64,
+        mover_feet: Variant,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimHullView.rewind_drawn");
+        if !drawn.is_valid() || !this.bind().held.is_empty() {
+            return PackedInt64Array::new();
         }
+        let ask = Ask {
+            view: View {
+                render,
+                older,
+                span,
+            },
+            teleport_cut: 0.0,
+            near: near(&mover_feet, reach),
+        };
+        let (older, span, render) = (older.to_variant(), span.to_variant(), render.to_variant());
+        let mut counts = stand_all(&mut this, &mover, bodies, &snap, &ask, |_, key| {
+            drawn
+                .call(&[key.clone(), older.clone(), span.clone(), render.clone()])
+                .try_to::<Vector3>()
+                .map_or(Answer::Miss, |feet| Answer::Feet(vec3(feet)))
+        });
         counts[0] = this.bind().held.len() as i64;
         PackedInt64Array::from(counts)
     }

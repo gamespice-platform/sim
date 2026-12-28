@@ -33,7 +33,7 @@ const HAS_ARM: i64 = 8;
 pub(crate) const SEEN: i64 = 1;
 pub(crate) const NEAR: i64 = 2;
 pub(crate) const IN_RANGE: i64 = 4;
-const DOWNED: i64 = 8;
+pub(crate) const DOWNED: i64 = 8;
 pub(crate) const AIMS: i64 = 16;
 pub(crate) const EXPLICIT: i64 = 32;
 pub(crate) const GIVEN: i64 = 64;
@@ -344,21 +344,5 @@ impl GSSimFigureSteps {
             offset,
         });
         true
-    }
-
-    /// Draws the arms of every figure in [param rows] (`FRAME` numbers each) from what its slot keeps,
-    /// and answers `TOLD` numbers each: the rig's own answer, then whether the carry was drawn.
-    #[func]
-    fn rigs(&mut self, rows: PackedFloat64Array) -> PackedFloat64Array {
-        crate::calls::hit("GSSimFigureSteps.rigs");
-        let frames = rows.as_slice().as_chunks::<FRAME>().0;
-        let mut out = Vec::with_capacity(frames.len() * TOLD);
-        for frame in frames {
-            let told = self
-                .figure(frame[0] as i32)
-                .and_then(|figure| draw(figure, frame));
-            out.extend_from_slice(&told.unwrap_or(UNDRAWN));
-        }
-        PackedFloat64Array::from(out)
     }
 }

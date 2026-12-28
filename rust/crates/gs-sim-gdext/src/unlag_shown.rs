@@ -1,12 +1,12 @@
-//! `GSSimUnlagShown`: where a hitscan shot's shooter was shown every other player, one call a shot. Fatal Contact's
-//! `fc_game_unlag.gd` `unlag_rows` over its net bridge's `shot_feet` and `shot_crouch`; the rules are in [`gs_sim_unlag`].
+//! Where a hitscan shot's shooter was shown every other player: Fatal Contact's net bridge's `shot_feet` and `shot_crouch`
+//! for every target at once. The rules are in [`gs_sim_unlag`], the caller is `fatal_contact/rewind.rs`.
 
 use crate::roster_tick::field;
 use crate::unlag::GSSimUnlagRing;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_motor::net_pack::snap_range;
-use gs_sim_unlag::{KEYS, Limits, Named, Tally, View};
+use gs_sim_unlag::{Limits, Named, Tally, View};
 use std::collections::HashMap;
 
 /// `GSNetVar`'s extent and bits for a position with no config.
@@ -53,38 +53,35 @@ struct Sent {
     spec: Option<Gd<Object>>,
 }
 
-#[derive(GodotClass)]
-#[class(base = RefCounted, init)]
-pub struct GSSimUnlagShown {
-    #[init(val = Names::new())]
+pub(crate) struct UnlagShown {
     k: Names,
-    #[init(val = Callable::invalid())]
     is_plain: Callable,
     position_type: i64,
     limits: Limits,
     config: Option<InstanceId>,
-    #[init(val = UNBOUND)]
     wire: Wire,
     sent: HashMap<i64, Sent>,
     tally: Tally,
 }
 
-#[godot_api]
-impl GSSimUnlagShown {
-    /// [param is_plain] `(net, spec) -> bool` answers whether a player's net and its position's `GSNetVar` (null: none) are the
-    /// stock ones, asked once per net; [param position_type] is `GSNetVar.Type.VECTOR3_POSITION`.
-    #[func]
-    fn setup(&mut self, is_plain: Callable, position_type: i64) {
-        crate::calls::hit("GSSimUnlagShown.setup");
-        self.is_plain = is_plain;
-        self.position_type = position_type;
-        self.sent.clear();
+impl UnlagShown {
+    /// `is_plain` `(net, spec) -> bool` answers whether a player's net and its position's `GSNetVar` (null: none) are the
+    /// stock ones, asked once per net; `position_type` is `GSNetVar.Type.VECTOR3_POSITION`.
+    pub(crate) fn new(is_plain: Callable, position_type: i64) -> Self {
+        Self {
+            k: Names::new(),
+            is_plain,
+            position_type,
+            limits: Limits::default(),
+            config: None,
+            wire: UNBOUND,
+            sent: HashMap::new(),
+            tally: Tally::default(),
+        }
     }
 
     /// The widest pair of ticks and the largest ease a command may name (0: any), and the ticks a target is run on past its newer sample.
-    #[func]
-    fn limits(&mut self, max_span: i64, ease_max: f64, max_ahead: f64) {
-        crate::calls::hit("GSSimUnlagShown.limits");
+    pub(crate) fn limits(&mut self, max_span: i64, ease_max: f64, max_ahead: f64) {
         self.limits = Limits {
             max_span,
             ease_max,
@@ -93,64 +90,30 @@ impl GSSimUnlagShown {
     }
 
     /// The net config positions are sent with, its world extent and its position bits.
-    #[func]
-    fn wire(&mut self, config: Option<Gd<Object>>, extent: f64, bits: i64) {
-        crate::calls::hit("GSSimUnlagShown.wire");
+    pub(crate) fn wire(&mut self, config: Option<Gd<Object>>, extent: f64, bits: i64) {
         self.config = config.map(|c| c.instance_id());
         self.wire = Wire { extent, bits };
     }
 
-    /// `[id, feet xyz, crouch or -1]` for every player of [param players] but [param shooter] who was alive at [param view_tick]
-    /// ([param died]: id to the tick of its death) and is recorded in [param ring]; [param nets] is id to `FcPlayerNet`.
-    /// Null, with nothing counted, when a target's position is sent some other way: the script stands them.
-    #[func]
-    fn rows(
+    /// `[id, feet xyz, crouch or -1]` for every player but `shooter` who was alive at `view_tick` (`died`: id to the tick of
+    /// its death) and is recorded in `ring`, and how they stood; `nets` is id to `FcPlayerNet`. None when a target's position
+    /// is sent some other way: the script stands them.
+    pub(crate) fn stood(
         &mut self,
-        ring: Gd<GSSimUnlagRing>,
-        players: AnyDictionary,
-        nets: AnyDictionary,
-        died: AnyDictionary,
+        ring: &GSSimUnlagRing,
+        [players, nets, died]: [&AnyDictionary; 3],
         shooter: i64,
         view_tick: f64,
-    ) -> Variant {
-        crate::calls::hit("GSSimUnlagShown.rows");
+    ) -> Option<(Vec<f64>, Tally)> {
         self.tally = Tally::default();
         if self.sent.len() > nets.len() {
             self.sent.clear();
         }
-        match self.stand(&ring.bind(), [&players, &nets, &died], shooter, view_tick) {
-            Some(out) => PackedFloat64Array::from(out).to_variant(),
-            None => {
-                self.tally = Tally::default();
-                Variant::nil()
-            }
-        }
+        let out = self.stand(ring, [players, nets, died], shooter, view_tick)?;
+        Some((out, self.tally))
     }
 
-    /// How the last [method rows] stood its targets: a count for each of [method keys].
-    #[func]
-    fn tallies(&self) -> PackedInt64Array {
-        crate::calls::hit("GSSimUnlagShown.tallies");
-        PackedInt64Array::from(self.tally.counts)
-    }
-
-    /// The index in [method keys] counted last by the last [method rows]; -1 when nothing was.
-    #[func]
-    fn last(&self) -> i64 {
-        crate::calls::hit("GSSimUnlagShown.last");
-        self.tally.last.map_or(-1, |how| how as i64)
-    }
-
-    /// The names `FcGame.shot_rewind_counts` counts under, in the order of [method tallies].
-    #[func]
-    fn keys(&self) -> Array<StringName> {
-        crate::calls::hit("GSSimUnlagShown.keys");
-        KEYS.iter().map(|key| StringName::from(*key)).collect()
-    }
-}
-
-impl GSSimUnlagShown {
-    /// The rows of [`GSSimUnlagShown::rows`] over players, nets and deaths; None: the script's.
+    /// The rows of [`UnlagShown::stood`]; None: the script's.
     fn stand(
         &mut self,
         ring: &GSSimUnlagRing,

@@ -1,6 +1,8 @@
 //! `GSSimFcShotTurn`: the tick's shots of Fatal Contact in order, each traced where its shooter saw the others: the command
 //! carries how far behind the client was drawing (-1 for a local player or bot: nothing is rewound).
 
+use super::shots::GSSimFcShots;
+use crate::names::held;
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary, VarDictionary};
 use godot::prelude::*;
@@ -18,8 +20,8 @@ macro_rules! names {
 
 names! {
     attacker, _tick, _fired_tick, _unlag_shooter, _unlag_shot, _unlag_ray, _unlag_nearest, _unlag_skipped,
-    _unlag_ahead, _resolving_shot, _unlag_fired_tick, _unlag_traded, shot_debug, _rust_tick, guns, shots,
-    take, _resolve_shot, _confirm_traded_hits, _log_shot_debug,
+    _unlag_ahead, _resolving_shot, _unlag_fired_tick, _unlag_traded, shot_debug, _rust_tick, guns, shots, rust,
+    _resolve_shot, _confirm_traded_hits, _log_shot_debug,
 }
 
 #[derive(GodotClass)]
@@ -38,8 +40,8 @@ fn number(row: &VarArray, at: usize) -> Option<f64> {
 
 #[godot_api]
 impl GSSimFcShotTurn {
-    /// [param commands] is `{player id: [move, fire, view lag, base tick, ...]}`. `take` hands a shot to the native
-    /// resolver's own span; the script resolves the ones it refuses.
+    /// [param commands] is `{player id: [move, fire, view lag, base tick, ...]}`. [`GSSimFcShots::take`] has the combat
+    /// world resolve a shot; the script resolves the ones it refuses.
     #[func]
     fn run(&self, mut game: Obj, shots: AnyArray, commands: AnyDictionary) {
         crate::calls::hit("GSSimFcShotTurn.run");
@@ -49,7 +51,8 @@ impl GSSimFcShotTurn {
         let k = &self.k;
         let native = field::<Obj>(&game, &k._rust_tick)
             .and_then(|r| field::<Obj>(&r, &k.guns))
-            .and_then(|g| field::<Obj>(&g, &k.shots));
+            .and_then(|g| field::<Obj>(&g, &k.shots))
+            .and_then(|s| held::<GSSimFcShots>(&s, &k.rust));
         let tick: i64 = field(&game, &k._tick).unwrap_or(0);
         let fired_ticks = game.get(&k._fired_tick);
         let commands = commands.to_variant();
@@ -80,9 +83,7 @@ impl GSSimFcShotTurn {
             game.set(&k._resolving_shot, &shot);
             put(&mut game, &k._unlag_fired_tick, from);
             let view = if lag >= 0.0 { from as f64 - lag } else { -1.0 };
-            let taken = native
-                .clone()
-                .is_some_and(|mut n| n.call(&k.take, std::slice::from_ref(&shot)).booleanize());
+            let taken = native.as_ref().is_some_and(|n| n.bind().take(&shot_obj));
             if !taken {
                 game.call(&k._resolve_shot, &[shot.clone(), view.to_variant()]);
             }

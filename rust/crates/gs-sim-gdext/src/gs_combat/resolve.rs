@@ -29,7 +29,7 @@ use crate::names::{held, names, read, write};
 use crate::sever::group_of;
 use crate::stock::Stock;
 
-type Obj = Gd<Object>;
+pub(super) type Obj = Gd<Object>;
 
 names!(Keys {
     adjust,
@@ -208,7 +208,7 @@ names!(Keys {
 });
 
 thread_local! {
-    static KEYS: Keys = Keys::default();
+    pub(super) static KEYS: Keys = Keys::default();
 }
 
 static MANAGERS: Stock = Stock::new("gs_combat_manager.gd", &["resolve_shot"]);
@@ -221,10 +221,10 @@ static RESOLVERS: Stock = Stock::new(
     "gs_damage_resolver.gd",
     &["resolve", "is_critical", "reflection", "are_team_mates", "_same_team"],
 );
-static HEALTHS: Stock = Stock::new("gs_health.gd", &["apply"]);
+pub(super) static HEALTHS: Stock = Stock::new("gs_health.gd", &["apply"]);
 static LIMITERS: Stock = Stock::new("gs_rate_limiter.gd", &["allow"]);
 
-const DAMAGE: &str = "res://addons/gs_combat/core/gs_damage.gd";
+pub(super) const DAMAGE: &str = "res://addons/gs_combat/core/gs_damage.gd";
 /// How far past a broken pane the round starts again.
 const PANE_STEP: f32 = 0.01;
 /// How far off the wall a ricochet starts.
@@ -238,7 +238,7 @@ fn vector(v: V3) -> Vector3 {
     Vector3::new(v[0], v[1], v[2])
 }
 
-fn vec(v: Vector3) -> Vec3 {
+pub(super) fn vec(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
@@ -250,7 +250,7 @@ fn xform(t: Transform3D) -> Xform {
     }
 }
 
-fn list(of: &Gd<impl Inherits<Object>>, name: &StringName) -> VarArray {
+pub(super) fn list(of: &Gd<impl Inherits<Object>>, name: &StringName) -> VarArray {
     of.upcast_ref()
         .get(name)
         .try_to::<AnyArray>()
@@ -258,16 +258,16 @@ fn list(of: &Gd<impl Inherits<Object>>, name: &StringName) -> VarArray {
         .unwrap_or_default()
 }
 
-fn dictionary(of: &Gd<impl Inherits<Object>>, name: &StringName) -> VarDictionary {
+pub(super) fn dictionary(of: &Gd<impl Inherits<Object>>, name: &StringName) -> VarDictionary {
     any_dict::element(&of.upcast_ref().get(name))
 }
 
-fn callable(of: &Obj, name: &StringName) -> Option<Callable> {
+pub(super) fn callable(of: &Obj, name: &StringName) -> Option<Callable> {
     of.get(name).try_to::<Callable>().ok().filter(Callable::is_valid)
 }
 
 /// The object a dictionary holds under an entity id, if it is still alive.
-fn entry(of: &VarDictionary, id: i64) -> Option<Obj> {
+pub(super) fn entry(of: &VarDictionary, id: i64) -> Option<Obj> {
     of.get(id)?.try_to::<Option<Obj>>().ok().flatten()
 }
 
@@ -556,7 +556,7 @@ impl WorldTrace for Space {
 }
 
 /// A number a dictionary holds under a name, as a StringName or a String.
-fn named(of: &VarDictionary, name: &StringName) -> Option<f64> {
+pub(super) fn named(of: &VarDictionary, name: &StringName) -> Option<f64> {
     of.get(name)
         .or_else(|| of.get(&name.to_string()))?
         .try_to_relaxed::<f64>()
@@ -1666,7 +1666,7 @@ fn broken(k: &Keys, flight: &Flight, dir: Vector3, point: Vector3, met: &Met) ->
 }
 
 /// `GSHealth.apply`, with its signals.
-fn hurt(k: &Keys, health: &mut Obj, damage: &mut Obj, victim: i64) {
+pub(super) fn hurt(k: &Keys, health: &mut Obj, damage: &mut Obj, victim: i64) {
     let kind = held::<Object>(damage, &k.kind).map(|t| type_of(k, &t));
     let mut vitals = Vitals {
         health: read(health, &k.health),

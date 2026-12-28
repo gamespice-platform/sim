@@ -2,6 +2,8 @@
 //! stepped by `frames_run` and written back, with no script per figure. A figure that needs any script (an event, a
 //! hook, a setting its slot was not told) is left untouched and named, and the script steps it. Drawing only.
 
+mod staged;
+
 use std::rc::Rc;
 
 use godot::builtin::math::ApproxEq;
@@ -17,6 +19,7 @@ use crate::figure_steps::GSSimFigureSteps;
 use crate::figure_ticks::GSSimFigureTicks;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, is, put};
+pub(crate) use staged::Settling;
 
 /// A due figure as `run` answers it: entry, owed seconds, speed, seen, distance.
 const DUE: usize = 5;

@@ -2,7 +2,7 @@
 //!
 //! Position, velocity, mode and crouch come from the player's resident motor row, a lent weapon's cone from its loan
 //! (both through `GSSimPlayerState`); the held weapon, ammo, shot, hit and recoil values and the body's sizes are
-//! written on change ([method write]). Each row goes into the player's own `GSSimKillViewTrack`, the bits
+//! read from his own objects when they change ([method take]). Each row goes into the player's own `GSSimKillViewTrack`, the bits
 //! `GSKillViewRing.record` stores from the script's eye and aux floats.
 
 use crate::killview::{AUX, GSSimKillViewTrack, row_head};
@@ -18,13 +18,6 @@ use gs_sim_players::table::{COL_CROUCH, COL_MODE, COL_POSITION, COL_VELOCITY};
 use gs_sim_weapon::{Posture, loans::Loan, spread_with};
 use std::f64::consts::PI;
 
-/// Floats of [method GSSimKillViewBatch.write]: aux 0..11 (spread, flags' ground and crouch bits and speed ignored),
-/// then fov, stand height, crouch height, radius.
-const HELD: usize = AUX + 4;
-/// Floats per row of [method GSSimKillViewBatch.record]: handle, yaw, pitch, spread.
-const ROW: usize = 4;
-/// Floats per row of [method GSSimKillViewBatch.record_told]: handle, spread.
-const ROW_TOLD: usize = 2;
 const SPREAD: usize = 6;
 const FLAGS: usize = 10;
 const SPEED: usize = 11;
@@ -34,9 +27,9 @@ const CROUCHED: f32 = 2.0;
 pub(crate) struct Eye {
     track: Gd<GSSimKillViewTrack>,
     slot: usize,
-    aux: [f32; AUX],
+    pub(crate) aux: [f32; AUX],
     /// fov, stand height, crouch height, radius; `None` until written.
-    body: Option<[f64; 4]>,
+    pub(crate) body: Option<[f64; 4]>,
     /// The objects [method GSSimKillViewBatch.take] reads him from.
     pub(crate) watched: Option<Watched>,
 }
@@ -54,7 +47,7 @@ pub struct GSSimKillViewBatch {
 
 #[godot_api]
 impl GSSimKillViewBatch {
-    /// The layout level: callers check it, as [method write]'s and [method record]'s rows are theirs to build.
+    /// The layout level: callers check it.
     #[constant]
     const API: i64 = 1;
 
@@ -94,13 +87,6 @@ impl GSSimKillViewBatch {
         at as i64
     }
 
-    /// The ids of the living players whose turn it is, in roster order: `id mod turns == turn`, everybody at 1 or less.
-    #[func]
-    fn due(&self, turns: i64, turn: i64) -> PackedInt64Array {
-        crate::calls::hit("GSSimKillViewBatch.due");
-        self.living(turns, turn).iter().map(|&(id, _)| id).collect()
-    }
-
     /// Forgets [param handle]; it may be handed out again.
     #[func]
     fn untrack(&mut self, handle: i64) {
@@ -108,56 +94,6 @@ impl GSSimKillViewBatch {
         if let Some(eye) = at_mut(&mut self.eyes, handle) {
             *eye = None;
         }
-    }
-
-    /// [param handle]'s values that changed: 12 aux floats, then fov, stand height, crouch height and radius. The aux
-    /// spread and speed are ignored and the flags hold the signed-recoil bit alone. False when it is not tracked.
-    #[func]
-    fn write(&mut self, handle: i64, row: PackedFloat64Array) -> bool {
-        crate::calls::hit("GSSimKillViewBatch.write");
-        let Some(Some(eye)) = at_mut(&mut self.eyes, handle) else {
-            return false;
-        };
-        let row = row.as_slice();
-        if row.len() != HELD {
-            return false;
-        }
-        for (out, v) in eye.aux.iter_mut().zip(row) {
-            *out = *v as f32;
-        }
-        eye.body = Some([row[AUX], row[AUX + 1], row[AUX + 2], row[AUX + 3]]);
-        true
-    }
-
-    /// Stores one sample at [param time] per row of [param rows] (handle, yaw, pitch and the cone, -1 where the
-    /// weapon's state is lent here). Returns the row numbers it left for the script: a player with no synced motor
-    /// row, or a cone only the script knows.
-    #[func]
-    fn record(&mut self, time: f64, cursor: Vector2, rows: PackedFloat64Array) -> PackedInt32Array {
-        crate::calls::hit("GSSimKillViewBatch.record");
-        let rows = rows.as_slice().as_chunks::<ROW>().0;
-        let told = rows.iter().map(|row| (row[0] as i64, row[3]));
-        self.store(time, cursor, told, |i, _, _, _| {
-            Some([rows[i][1], rows[i][2]])
-        })
-    }
-
-    /// [method record] for rows of handle and cone: the view is the motor row's yaw and the pitch told for [param tick]
-    /// (`GSSimPlayerState.tell_pitches`). A player told none is left too.
-    #[func]
-    fn record_told(
-        &mut self,
-        time: f64,
-        cursor: Vector2,
-        tick: i64,
-        rows: PackedFloat64Array,
-    ) -> PackedInt32Array {
-        crate::calls::hit("GSSimKillViewBatch.record_told");
-        let rows = rows.as_slice().as_chunks::<ROW_TOLD>().0;
-        let told = rows.iter().map(|row| (row[0] as i64, row[1]));
-        self.store(time, cursor, told, |_, state, slot, cols| {
-            told_view(state, slot, tick, cols)
-        })
     }
 }
 
@@ -179,7 +115,7 @@ impl GSSimKillViewBatch {
         })
     }
 
-    /// The id and row of the living players whose turn it is, in roster order ([method due]).
+    /// The id and row of the living players whose turn it is, in roster order: `id mod turns == turn`, everybody at 1 or less.
     pub(crate) fn living(&self, turns: i64, turn: i64) -> Vec<(i64, usize)> {
         let Some(state) = self.state.as_ref() else {
             return Vec::new();
