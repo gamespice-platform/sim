@@ -199,6 +199,8 @@ pub struct GSSimAudioSteps {
     fixed: Option<StringName>,
     /// The audio manager the bound voices came from.
     manager: Option<Gd<Object>>,
+    /// What the steps remember between ticks: footprints and each body's gear beat.
+    memory: crate::audio_steps_play::StepMemory,
 }
 
 /// A slide loop the script started, bound here: `slide_step` shapes and carries it while its surface holds.
@@ -446,7 +448,10 @@ impl GSSimAudioSteps {
         );
         this.bind().publish_feet(play.local(), tun.as_slice());
         let named = this.bind().ground.ready();
+        // Taken out while the sounds and the `stepped` signal run.
+        play.memory = std::mem::take(&mut this.bind_mut().memory);
         play.steps(&rows, named, tun.as_slice().get(4).copied().unwrap_or(1.0));
+        this.bind_mut().memory = std::mem::take(&mut play.memory);
     }
 
     /// Hands the view pose where the local body's stride is, when it is walking on the ground.

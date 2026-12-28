@@ -28,6 +28,7 @@ mod audio;
 #[cfg(feature = "audio")]
 mod audio_desk;
 #[cfg(feature = "audio")]
+mod audio_snow_steps;
 mod audio_steps_play;
 #[cfg(feature = "present")]
 mod barrel_smoke;

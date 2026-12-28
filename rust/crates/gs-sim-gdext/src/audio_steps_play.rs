@@ -2,12 +2,24 @@
 //! rows a tick is due. Read only when a row is due, so a quiet tick costs nothing here.
 
 use crate::audio_desk::GSSimAudioDesk;
+use crate::audio_snow_steps::{SnowNow, SnowSteps};
+use godot::obj::InstanceId;
 use godot::prelude::*;
+use std::collections::HashMap;
 
 /// `steps_tick`'s mark for a landing.
 const LANDING: f64 = -2.0;
 
+/// What the steps keep from tick to tick.
+#[derive(Default)]
+pub(crate) struct StepMemory {
+    snow: SnowSteps,
+    /// Running steps each body has taken: its gear rattles on two in five.
+    beat: HashMap<InstanceId, u32>,
+}
+
 pub(crate) struct StepPlay {
+    pub memory: StepMemory,
     owner: Gd<Node>,
     desk: Option<Gd<GSSimAudioDesk>>,
     manager: Option<Gd<Node>>,
@@ -23,6 +35,7 @@ struct Tick {
     local: Option<InstanceId>,
     boxes: Vec<(gs_sim_audio::Vec3, gs_sim_audio::Vec3)>,
     reach: f64,
+    snow: SnowNow,
 }
 
 fn v3(v: Vector3) -> gs_sim_audio::Vec3 {
@@ -48,6 +61,7 @@ impl StepPlay {
     pub fn new(owner: Gd<Node>, desk: Option<Gd<GSSimAudioDesk>>) -> Self {
         let manager = owner.get("manager").try_to::<Gd<Node>>().ok();
         Self {
+            memory: StepMemory::default(),
             owner,
             desk,
             manager: manager.filter(|m| m.is_instance_valid()),
@@ -142,7 +156,7 @@ impl StepPlay {
     }
 
     /// The footstep node's `local_body`.
-    pub(crate) fn local(&self) -> Option<godot::obj::InstanceId> {
+    pub(crate) fn local(&self) -> Option<InstanceId> {
         self.owner
             .get("local_body")
             .try_to::<Gd<Object>>()
@@ -173,6 +187,11 @@ impl StepPlay {
                 .map(|b| (v3(b.position), v3(b.position + b.size)))
                 .collect(),
             reach,
+            snow: SnowNow {
+                depth: float(Some(o.get("snow_depth")), 0.0),
+                footprints: o.get("footprints").try_to().unwrap_or(true),
+                mask: o.get("ground_mask").try_to().unwrap_or(0),
+            },
         }
     }
 
@@ -198,7 +217,7 @@ impl StepPlay {
                     "footstep_water"
                 };
                 self.sound(&StringName::from(id), at, loudness);
-                self.gear(t, key, body, opts, loudness);
+                self.gear(t, key, body, opts, (fast, landing, loudness));
             }
             return;
         }
@@ -209,6 +228,10 @@ impl StepPlay {
                 None => name(&self.owner.call("surface_under", std::slice::from_ref(key))),
             };
         }
+        let surface = self
+            .memory
+            .snow
+            .surface(&mut self.owner, t.snow, body, at, surface);
         self.stepped(key, &surface, loudness);
         if self.manager.is_none() {
             return;
@@ -217,7 +240,7 @@ impl StepPlay {
         if let Some(id) = self.id("_ids", "_load_ids", &surface, slot) {
             self.sound(&id, at, loudness);
         }
-        self.gear(t, key, body, opts, loudness);
+        self.gear(t, key, body, opts, (fast, landing, loudness));
     }
 
     fn stepped(&mut self, key: &Variant, surface: &StringName, loudness: f64) {
@@ -242,8 +265,19 @@ impl StepPlay {
         key: &Variant,
         body: &Gd<Node3D>,
         opts: &VarDictionary,
-        loudness: f64,
+        (fast, landing, loudness): (bool, bool, f64),
     ) {
+        // Kit settles on a walk; it rattles on a landing and on some running steps.
+        if !landing {
+            if !fast {
+                return;
+            }
+            let beat = self.memory.beat.entry(body.instance_id()).or_insert(0);
+            *beat = beat.wrapping_add(1);
+            if !matches!(*beat % 5, 0 | 2) {
+                return;
+            }
+        }
         let own = t.local == Some(body.instance_id());
         let at = body.get_global_position();
         if !own && t.gear_distance > 0.0 {
