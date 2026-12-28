@@ -311,6 +311,8 @@ mod killcam_poses;
 ))]
 mod killcam_rows;
 #[cfg(feature = "killview")]
+mod killcam_stage;
+#[cfg(feature = "killview")]
 mod killview;
 #[cfg(all(
     feature = "killview",
