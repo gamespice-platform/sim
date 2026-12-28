@@ -250,6 +250,46 @@ impl GSSimWeaponSeat {
         super::tuned::resend_tuned(&mut host);
     }
 
+    /// `GSWeaponNativeWorld.read_back`: the world writes what its turns changed into the arsenals; a player it could
+    /// not, and one whose weapon runs its own script, is marked stale.
+    #[func]
+    fn read_back(&self, mut host: Gd<Object>) {
+        crate::calls::hit("GSSimWeaponSeat.read_back");
+        KEYS.with(|k| {
+            let Some(mut world) = object(host.get(&k.world)) else {
+                return;
+            };
+            let Some(defs) = object(host.get(&k.defs)) else {
+                return;
+            };
+            let args = [
+                host.get(&k.arsenals),
+                defs.get(&k.defs),
+                defs.get(&k.pools),
+                host.to_variant(),
+                host.get("rig_in"),
+            ];
+            let left: PackedInt64Array = world
+                .call("write_back", &args)
+                .try_to()
+                .unwrap_or_default();
+            for &id in left.as_slice() {
+                let why = format!(
+                    "a native turn left player {id} with a weapon the catalogue cannot make: the script's weapons stand"
+                );
+                host.call(&k.say_once, &[GString::from(&why).to_variant()]);
+                host.call("lane_stale", &[id.to_variant()]);
+            }
+            let scripted: PackedInt64Array = world
+                .call("scripted", &[])
+                .try_to()
+                .unwrap_or_default();
+            for &id in scripted.as_slice().iter().step_by(2) {
+                host.call("lane_stale", &[id.to_variant()]);
+            }
+        });
+    }
+
     /// Sends over every arsenal marked stale; one gs-sim refuses goes back to the script.
     #[func]
     fn refresh(&self, mut host: Gd<Object>) {

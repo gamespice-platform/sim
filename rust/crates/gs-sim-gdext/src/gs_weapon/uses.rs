@@ -6,6 +6,8 @@ use crate::names::{names, read, write};
 use crate::weapon::{GSSimWeaponSpread, vec3};
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
+use gs_sim_weapon::bullet::length;
+use gs_sim_weapon::bullet_flight;
 use gs_sim_weapon::shot::{
     Recoil, RecoilState, Shot, offset_direction, recoil, scatter, seed_of_id,
 };
@@ -639,6 +641,84 @@ impl GSSimWeaponUse {
             note(&spawn, "cooked_ticks", cooked.to_variant(), k);
             push(&out, &k.spawns, &spawn.to_variant(), k);
         });
+    }
+
+    /// `GSWeaponHitscan._use` whole: the behaviour's twin brought up to date for [param b], then [method hitscan].
+    #[func]
+    fn hitscan_use(&self, behaviour: Obj, ctx: Obj, out: Obj, shot: Obj, b: Option<Obj>) {
+        crate::calls::hit("GSSimWeaponUse.hitscan_use");
+        let cones = b
+            .as_ref()
+            .and_then(|b| super::spread::cones_for(behaviour.clone(), b));
+        self.hitscan(behaviour, ctx, out, shot, b, cones);
+    }
+
+    /// `GSWeaponHitscan._tick`: rows up to date, one tick with the posture read from [param ctx] (null: none).
+    #[func]
+    fn advance_hitscan(&self, behaviour: Obj, ballistics: Obj, ctx: Option<Obj>) {
+        crate::calls::hit("GSSimWeaponUse.advance_hitscan");
+        super::spread::advance_hitscan(behaviour, ballistics, ctx);
+    }
+
+    /// Whether the behaviour's twin holds its rows for [param ballistics], bringing them up to date first.
+    #[func]
+    fn ready_hitscan(&self, behaviour: Obj, ballistics: Obj) -> bool {
+        crate::calls::hit("GSSimWeaponUse.ready_hitscan");
+        super::spread::cones_for(behaviour, &ballistics).is_some()
+    }
+
+    /// `GSWeaponHitscan._refresh_shown`: the cone for [param posture] over today's state, else [param shown].
+    #[func]
+    fn shown_hitscan(
+        &self,
+        behaviour: Obj,
+        ballistics: Obj,
+        posture: PackedFloat64Array,
+        shown: f64,
+    ) -> f64 {
+        crate::calls::hit("GSSimWeaponUse.shown_hitscan");
+        let Some(twin) = super::spread::cones_for(behaviour.clone(), &ballistics) else {
+            return shown;
+        };
+        match behaviour.get("state").try_to::<AnyDictionary>() {
+            Ok(state) => twin.bind().spread(state, posture),
+            Err(_) => shown,
+        }
+    }
+
+    /// `GSWeaponHitscan._class_of`.
+    #[func]
+    fn class_of(&self, behaviour: Obj, ballistics: Option<Obj>) -> GString {
+        crate::calls::hit("GSSimWeaponUse.class_of");
+        super::spread::class_of(behaviour, ballistics)
+    }
+
+    /// `GSWeaponTrajectory.drop_at`: vertical drop in metres, drift right, flight time and speed left at
+    /// [param range_m] for a bullet fired level through [param air].
+    #[func]
+    fn drop_at(&self, ballistics: Obj, range_m: f64, air: Vector3) -> VarDictionary {
+        crate::calls::hit("GSSimWeaponUse.drop_at");
+        let number = |name: &str| ballistics.get(name).try_to::<f64>().unwrap_or(0.0);
+        let tuning = bullet_flight::Tuning {
+            gravity: number("bullet_gravity"),
+            drag: number("drag"),
+            max_range: 0.0,
+        };
+        let dt = 1.0 / 120.0;
+        let air = [air.x, air.y, air.z];
+        let mut position = [0.0f32; 3];
+        let mut velocity = [0.0, 0.0, -number("muzzle_velocity") as f32];
+        let mut time = 0.0;
+        while f64::from(-position[2]) < range_m && time < 30.0 && length(velocity) > 1.0 {
+            (position, velocity) = bullet_flight::step(position, velocity, &tuning, air, dt);
+            time += dt;
+        }
+        let mut out = VarDictionary::new();
+        out.set("drop", -position[1]);
+        out.set("drift", position[0]);
+        out.set("time", time);
+        out.set("speed", length(velocity));
+        out
     }
 
     /// `GSWeaponHitscan._use`: the cone, the kick, the pellets and the loaded round. `cones` is the behaviour's

@@ -257,9 +257,16 @@ impl GSSimWeaponSpread {
 
     /// The 16 numbers [method ready] would send for [param hitscan] holding [param ballistics].
     #[func]
-    fn tuning_row(&self, hitscan: Gd<Object>, ballistics: Gd<Object>) -> PackedFloat64Array {
+    fn tuning_row(
+        &self,
+        hitscan: Gd<Object>,
+        ballistics: Option<Gd<Object>>,
+    ) -> PackedFloat64Array {
         crate::calls::hit("GSSimWeaponSpread.tuning_row");
-        self.row_for(hitscan, ballistics)
+        match ballistics {
+            Some(b) => self.row_for(hitscan, b),
+            None => PackedFloat64Array::from(&[0.0; 16][..]),
+        }
     }
 
     /// `_tick(ctx)` on [param state]: [param posture] is `[speed, airborne, crouched, aiming, sliding, sprinting,
@@ -293,7 +300,7 @@ impl GSSimWeaponSpread {
     /// `_spread_with(b, ctx, _rules())`: the cone for [param posture] over [param state], changing nothing; -1 with
     /// no tuning or a short posture row.
     #[func]
-    fn spread(&self, state: AnyDictionary, posture: PackedFloat64Array) -> f64 {
+    pub(crate) fn spread(&self, state: AnyDictionary, posture: PackedFloat64Array) -> f64 {
         crate::calls::hit("GSSimWeaponSpread.spread");
         let state = any_dict::read(state);
         match (self.tuning.as_ref(), Self::posture(&posture)) {

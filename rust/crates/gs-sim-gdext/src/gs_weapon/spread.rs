@@ -5,6 +5,8 @@
 use std::rc::Rc;
 
 use godot::builtin::AnyDictionary;
+use godot::classes::GDScript;
+use godot::obj::NewGd;
 use godot::prelude::*;
 use gs_sim_weapon::{Frame, Posture, Rules, Tuning};
 
@@ -67,7 +69,14 @@ names!(Names {
     wall_running,
     tick,
     hurt_tick,
-    _class_of,
+    spread_rules,
+    tags,
+    value,
+    resolve,
+    preset,
+    _pre_recoil_aim,
+    _pre_recoil_crouch,
+    _pre_recoil_move,
     _class,
     _class_key,
     _class_id,
@@ -147,15 +156,98 @@ fn ticks_at(ticks: i64, authored: i64, rate: i64) -> i64 {
     ((ticks as f64 * rate as f64 / authored as f64).round() as i64).max(1)
 }
 
-/// Brings the behaviour's class presets up to date; the script resolves the class only when its key moved.
-fn sync_class(k: &Names, h: &mut Obj, def: &Obj, b: &Obj) {
+const EPOCH: &str = "res://addons/gs_weapon/core/gs_weapon_tuning_epoch.gd";
+const ACCURACY: &str = "res://addons/gs_weapon/tuning/gs_weapon_accuracy_class.gd";
+
+/// Brings the behaviour's class presets up to date for [param def] and [param b] (either may be missing): the class is
+/// resolved, and every preset read, only when the ballistics' `accuracy_class` or the definition's id moved.
+fn sync_class(k: &Names, h: &mut Obj, def: Option<&Obj>, b: Option<&Obj>) {
+    let explicit = b.map_or_else(GString::new, |b| read::<GString>(b, &k.accuracy_class));
+    let id = def.map_or_else(StringName::default, |d| read::<StringName>(d, &k.id));
     if flag(h, &k._class_key_set)
-        && read::<GString>(b, &k.accuracy_class) == read::<GString>(h, &k._class_key)
-        && read::<StringName>(def, &k.id) == read::<StringName>(h, &k._class_id)
+        && explicit == read::<GString>(h, &k._class_key)
+        && id == read::<StringName>(h, &k._class_id)
     {
         return;
     }
-    h.call(&k._class_of, &[b.to_variant()]);
+    let generation = int(h, &k._class_gen) + 1;
+    write(h, &k._class_key_set, true);
+    write(h, &k._class_gen, generation);
+    if let Ok(mut epoch) = godot::tools::try_load::<GDScript>(EPOCH) {
+        let next = epoch.get(&k.value).try_to::<i64>().unwrap_or(0) + 1;
+        epoch.set(&k.value, &next.to_variant());
+    }
+    write(h, &k._class_key, explicit.clone());
+    write(h, &k._class_id, id.clone());
+    let Ok(mut accuracy) = godot::tools::try_load::<GDScript>(ACCURACY) else {
+        return;
+    };
+    let tags = def.map_or_else(|| VarArray::new().to_variant(), |d| d.get(&k.tags));
+    let class = accuracy.call(&k.resolve, &[explicit.to_variant(), tags, id.to_variant()]);
+    write(h, &k._class, class.clone());
+    for (member, key) in [
+        (&k._pre_hip, "spread_hip"),
+        (&k._pre_slide, "spread_slide"),
+        (&k._pre_sprint, "spread_sprint"),
+        (&k._pre_flinch, "spread_flinch"),
+        (&k._pre_crouch, "bloom_crouch"),
+        (&k._pre_aim, "spread_aim"),
+        (&k._pre_delay, "bloom_delay"),
+        (&k._pre_settle, "settle"),
+        (&k._pre_recoil_aim, "recoil_aim"),
+        (&k._pre_recoil_crouch, "recoil_crouch"),
+        (&k._pre_recoil_move, "recoil_move"),
+    ] {
+        let value = accuracy.call(&k.preset, &[class.clone(), GString::from(key).to_variant()]);
+        h.set(member, &value);
+    }
+}
+
+/// `GSWeaponHitscan._class_of`: the class of the behaviour [param h] firing [param b], its presets set with it.
+pub(super) fn class_of(mut h: Obj, b: Option<Obj>) -> GString {
+    let k = cached();
+    let def = held::<Object>(&h, &k.def);
+    sync_class(&k, &mut h, def.as_ref(), b.as_ref());
+    read(&h, &k._class)
+}
+
+/// The behaviour's twin, made on first use.
+fn twin_of(k: &Names, h: &mut Obj) -> Gd<GSSimWeaponSpread> {
+    if let Some(twin) = held::<GSSimWeaponSpread>(h, &k._native) {
+        return twin;
+    }
+    let twin = GSSimWeaponSpread::new_gd();
+    write(h, &k._native, twin.clone());
+    twin
+}
+
+/// The arsenal's `spread_rules` and whether it keeps a cone for a crosshair.
+fn rules_of(k: &Names, h: &Obj) -> (Option<Obj>, bool) {
+    let Some(arsenal) = held::<Object>(h, &k.arsenal) else {
+        return (None, false);
+    };
+    let rules = held::<Object>(&arsenal, &k.spread_rules);
+    let cone = rules.is_some() && flag(&arsenal, &k.crosshair_cone);
+    (rules, cone)
+}
+
+/// The behaviour's twin with its rows up to date for [param b]; `None` while a row is refused.
+pub(super) fn cones_for(mut h: Obj, b: &Obj) -> Option<Gd<GSSimWeaponSpread>> {
+    let k = cached();
+    let def = held::<Object>(&h, &k.def);
+    sync_class(&k, &mut h, def.as_ref(), Some(b));
+    let (rules, cone) = rules_of(&k, &h);
+    let mut twin = twin_of(&k, &mut h);
+    let ready = twin.bind_mut().ready_for(h, b.clone(), rules, cone);
+    ready.then_some(twin)
+}
+
+/// `GSWeaponHitscan._tick` under the arsenal's own rules.
+pub(super) fn advance_hitscan(mut h: Obj, b: Obj, ctx: Option<Obj>) {
+    let k = cached();
+    let (rules, _) = rules_of(&k, &h);
+    let mut twin = twin_of(&k, &mut h);
+    twin.bind_mut().advance_for(h, b, rules, ctx);
 }
 
 /// The 16 numbers of `GSSimWeaponSpread.set_tuning`, each accuracy term the field when 0 or more, else the class preset.
@@ -269,7 +361,7 @@ impl GSSimWeaponSpread {
         };
         write(h, &k._gate_ok, false);
         let rate = rate_of(k, h);
-        sync_class(k, h, &def, b);
+        sync_class(k, h, Some(&def), Some(b));
         let class: GString = read(h, &k._class);
         let interval = int(&def, &k.use_interval_ticks);
         let authored = int(&def, &k.authored_tick_rate);
@@ -405,7 +497,7 @@ impl GSSimWeaponSpread {
         let Some(def) = held::<Object>(&h, &k.def) else {
             return PackedFloat64Array::new();
         };
-        sync_class(&k, &mut h, &def, &b);
+        sync_class(&k, &mut h, Some(&def), Some(&b));
         let rate = rate_of(&k, &h);
         PackedFloat64Array::from(&tuning_row_of(&k, &h, &def, &b, rate)[..])
     }

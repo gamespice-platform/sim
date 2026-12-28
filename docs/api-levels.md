@@ -278,3 +278,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 275 | GSSimSpawnWatch advance_watch, open_watch and judge_watch: the whole watch tick and its verdicts, for gs-spawn. |
 | 276 | GSSimVoiceRouter.relay_packet, GSSimVoicePlayback.ensure_speaker and GSSimVoiceJitter.set_codec: the whole relay and speaker setup, for gs-voice. |
 | 277 | GSSimNpcDirector.choose_for/allows/flow_overridden/scoring_overridden/sees_from/flow; GSSimDirectorStress.join_id/join_rows/forget/note_id, skill rules as the resource |
+| 278 | GSSimWeaponUse.hitscan_use, advance_hitscan, ready_hitscan, shown_hitscan, class_of, drop_at; GSSimWeaponSeat.read_back; GSSimWeaponSpread.tuning_row takes no ballistics |
