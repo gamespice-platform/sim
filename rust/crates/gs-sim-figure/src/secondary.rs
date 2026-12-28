@@ -130,6 +130,32 @@ pub struct Motion {
     pub active: bool,
 }
 
+/// How long the breath's lift takes to come and go as a figure stops and starts.
+const STILL_SECONDS: f64 = 0.25;
+
+/// The shrug a hit has started: seconds until it rises, seconds it is still held, and its degrees.
+#[derive(Clone, Copy, Default)]
+struct Brace {
+    wait: f64,
+    left: f64,
+    deg: f64,
+}
+
+impl Brace {
+    /// Where the shoulders are pulled to over the next `h` seconds.
+    fn step(&mut self, h: f64) -> f64 {
+        if self.left <= 0.0 {
+            return 0.0;
+        }
+        if self.wait > 0.0 {
+            self.wait -= h;
+            return 0.0;
+        }
+        self.left -= h;
+        self.deg
+    }
+}
+
 /// One figure's springs, filters and clock.
 #[derive(Clone, Copy, Default)]
 pub struct Secondary {
@@ -142,6 +168,15 @@ pub struct Secondary {
     /// The head snapped back by a hit, degrees.
     snap: [f64; 2],
     snap_deg: f64,
+    /// Degrees a breath in lifts the shoulders.
+    lift_deg: f64,
+    /// How still the figure stands, 0 to 1, eased: a walk that starts lets the breath's lift down, not in one frame.
+    still: f64,
+    /// Degrees of a hit's brace, and seconds it waits and then holds; no degrees is the old single jolt.
+    brace_deg: f64,
+    brace_wait: f64,
+    brace_hold: f64,
+    brace: Brace,
     twist: f64,
     weight: f64,
     clock: f64,
@@ -203,6 +238,17 @@ pub(crate) fn wrap_pi(v: f64) -> f64 {
 fn spring(s: &mut [f64; 2], to: f64, w: f64, zeta: f64, h: f64) {
     let v = s[1] + (w * w * (to - s[0]) - 2.0 * zeta * w * s[1]) * h;
     *s = [f64::from((s[0] + v * h) as f32), f64::from(v as f32)];
+}
+
+/// How full the lungs are at `phase` breaths, 0 to 1: in over 40%, out over 45%, then a rest.
+fn lungs(phase: f64) -> f64 {
+    let at = phase.rem_euclid(1.0);
+    let part = if at < 0.4 {
+        at / 0.4
+    } else {
+        1.0 - ((at - 0.4) / 0.45).min(1.0)
+    };
+    0.5 - 0.5 * (PI * part).cos()
 }
 
 fn close_q(a: Quat, b: Quat) -> bool {
@@ -328,6 +374,7 @@ impl Secondary {
             self.crouch = m.crouch;
             self.on_floor = m.on_floor;
             self.weight = if m.active { 1.0 } else { 0.0 };
+            self.still = Self::rest_at(f64::from(velocity.x.hypot(velocity.z)));
         }
         // A varied figure's periods do not divide the script's wrap, so it wraps where no one looks.
         let wrap = if self.shape.variation > 0.0 {
@@ -356,6 +403,11 @@ impl Secondary {
             Vec3::default()
         };
         let flat_speed = f64::from((velocity.x * velocity.x + velocity.z * velocity.z).sqrt());
+        self.still = lerpf(
+            self.still,
+            Self::rest_at(flat_speed),
+            1.0 - (-dt / STILL_SECONDS).exp(),
+        );
         let lean_to = clampf(
             f64::from(-local.z) * t.lean_per_accel + flat_speed.min(8.0) * t.lean_per_speed,
             -t.lean_max_deg,
@@ -425,7 +477,8 @@ impl Secondary {
             spring(&mut self.side, side_to, 8.0, 1.0, h);
             spring(&mut self.lag, lag_to, 10.0, 1.0, h);
             spring(&mut self.fold, fold_to, 14.0, 0.75, h);
-            spring(&mut self.shrug, 0.0, 12.0, 0.75, h);
+            let shrug_to = self.brace.step(h);
+            spring(&mut self.shrug, shrug_to, 12.0, 0.75, h);
             spring(&mut self.snap, 0.0, SNAP_W, 0.5, h);
             if shape.overlap > 0.0 || shape.strafe_hip_deg != 0.0 || shape.hip_sway_m != 0.0 {
                 spring(&mut self.strafe, travel, 9.0 * quick, 0.8, h);
@@ -442,7 +495,22 @@ impl Secondary {
     pub fn hit(&mut self, strength: f64) {
         if strength.is_finite() {
             let s = clampf(strength, 0.0, 2.0);
-            self.shrug[1] += self.tune.hit_shrug_deg * s * 12.0 * KICK;
+            if self.brace_deg > 0.0 {
+                let deg = self.brace_deg * s;
+                // A second hit while braced keeps the shoulders up; it does not drop them to wait again.
+                let braced = self.brace.left > 0.0;
+                self.brace = Brace {
+                    wait: if braced {
+                        self.brace.wait
+                    } else {
+                        self.brace_wait
+                    },
+                    left: self.brace_hold,
+                    deg: if braced { deg.max(self.brace.deg) } else { deg },
+                };
+            } else {
+                self.shrug[1] += self.tune.hit_shrug_deg * s * 12.0 * KICK;
+            }
             self.snap[1] += self.snap_deg * s * SNAP_W * SNAP_KICK;
         }
     }
@@ -455,6 +523,29 @@ impl Secondary {
         }
     }
 
+    /// Degrees a breath in lifts both shoulders of a figure that stands still, none on the move; 0 (the
+    /// start) is off and keeps the plain sine breath. A gun carried on the chest does not follow the shoulders.
+    pub fn breath_lift(&mut self, deg: f64) {
+        if deg.is_finite() {
+            self.lift_deg = clampf(deg, 0.0, 30.0);
+        }
+    }
+
+    /// Makes a hit's shrug a brace of its own: the shoulders rise `deg` degrees `wait` seconds after the hit
+    /// and stay up for `hold`. No degrees (the start) is the single jolt at the moment of the hit.
+    pub fn shrug_brace(&mut self, deg: f64, wait: f64, hold: f64) {
+        if deg.is_finite() && wait.is_finite() && hold.is_finite() {
+            self.brace_deg = clampf(deg, 0.0, 40.0);
+            self.brace_wait = clampf(wait, 0.0, 1.0);
+            self.brace_hold = clampf(hold, 0.0, 3.0);
+        }
+    }
+
+    /// How much of the idle motion shows at `speed`: all of it standing, none from 1.5 m/s.
+    fn rest_at(speed: f64) -> f64 {
+        1.0 - clampf(speed / 1.5, 0.0, 1.0)
+    }
+
     /// `GSHumanoidSecondary.forget`: the next step starts at rest.
     pub fn forget(&mut self) {
         self.seeded = false;
@@ -464,6 +555,7 @@ impl Secondary {
         self.fold = [0.0; 2];
         self.shrug = [0.0; 2];
         self.snap = [0.0; 2];
+        self.brace = Brace::default();
         self.accel = Vec3::default();
         self.yaw_rate = 0.0;
         self.fall = 0.0;
@@ -499,16 +591,20 @@ impl Secondary {
         }
         let into = basis_rotation(to_figure);
         let out = quat_inverse(into);
-        let rest = 1.0 - clampf(speed / 1.5, 0.0, 1.0);
+        let rest = Self::rest_at(speed);
         let (breath_seconds, shift_seconds) = (
             t.breath_seconds * (1.0 + 0.2 * self.own(0)),
             t.shift_seconds * (1.0 + 0.25 * self.own(1)),
         );
         let size = 1.0 + 0.3 * self.own(3);
-        let b = (TAU * (self.clock / breath_seconds + 0.5 * self.own(2))).sin()
-            * t.breath_deg
-            * size
-            * lerpf(0.35, 1.0, rest);
+        let breaths = self.clock / breath_seconds + 0.5 * self.own(2);
+        let (wave, lift) = if self.lift_deg > 0.0 {
+            let full = lungs(breaths);
+            (2.0 * full - 1.0, full * self.lift_deg * size * self.still)
+        } else {
+            ((TAU * breaths).sin(), 0.0)
+        };
+        let b = wave * t.breath_deg * size * lerpf(0.35, 1.0, rest);
         let shift = (TAU * (self.clock / shift_seconds + 0.5 * self.own(7))).sin();
         let s = shift * t.shift_deg * size * rest;
         let [lean, side, lag, fold, shrug] = [
@@ -519,6 +615,12 @@ impl Secondary {
             self.shrug[0],
         ];
         let snap = self.snap[0];
+        // A jolt throws the chest and head back; a brace curls them in under the shoulders.
+        let (chest_shrug, head_shrug) = if self.brace_deg > 0.0 {
+            (0.3, -0.5)
+        } else {
+            (-0.5, 0.3)
+        };
         // The chest and head come to the pelvis's lean after it has.
         let chest_lean = lerpf(lean, self.follow_lean[0], c.overlap);
         let chest_side = lerpf(side, self.follow_side[0], c.overlap);
@@ -528,7 +630,7 @@ impl Secondary {
         let strafe = self.strafe[0];
         let into_strafe = strafe * c.strafe_lean_deg;
         let fwd_a = 0.45 * chest_lean + 0.5 * fold + 0.4 * b + 1.2 * self.own(8);
-        let fwd_t = 0.35 * chest_lean + 0.4 * fold - b - 0.5 * shrug;
+        let fwd_t = 0.35 * chest_lean + 0.4 * fold - b + chest_shrug * shrug;
         let roll_a = 0.5 * chest_side + s + 0.45 * into_strafe + 1.5 * self.own(9);
         let roll_t = 0.3 * chest_side - 1.4 * s + 0.55 * into_strafe - 1.5 * self.own(9);
         self.stride = Self::stride_of(pose, thighs, into);
@@ -572,14 +674,14 @@ impl Secondary {
                 gaze_roll + 1.5 * self.own(6) + 0.15 * snap,
             ),
             turn(
-                body_fwd * t.head_level * 0.45 + 0.3 * shrug - 0.4 * nod
+                body_fwd * t.head_level * 0.45 + head_shrug * shrug - 0.4 * nod
                     + snap
                     + 1.5 * self.own(11),
                 gaze_yaw,
                 gaze_roll + 1.5 * self.own(6) + 0.35 * snap,
             ),
-            turn(0.0, 0.0, -shrug - 1.5 * self.own(12)),
-            turn(0.0, 0.0, shrug + 1.5 * self.own(13)),
+            turn(0.0, 0.0, -shrug - lift - 1.5 * self.own(12)),
+            turn(0.0, 0.0, shrug + lift + 1.5 * self.own(13)),
         ];
         let scale = (w * PI / 180.0) as f32;
         let mut drew = false;
@@ -847,6 +949,47 @@ mod tests {
         assert!(peak > 14.0 && peak < 22.0, "peak {peak}");
         assert!(s.snap[0].abs() < 0.5, "left {}", s.snap[0]);
     }
+
+    /// The shrug, degrees, at every 60th of a second after hits at the frames in `hits`.
+    fn braced(hits: &[usize]) -> Vec<f64> {
+        let mut s = tuned();
+        s.shrug_brace(7.0, 0.15, 0.3);
+        s.step(1.0 / 60.0, &standing(Vec3::default()));
+        (0..120)
+            .map(|k| {
+                if hits.contains(&k) {
+                    s.hit(1.0);
+                }
+                s.step(1.0 / 60.0, &standing(Vec3::default()));
+                s.shrug[0]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_braced_shrug_comes_after_the_jolt_holds_and_settles() {
+        let up = braced(&[0]);
+        let peak = up.iter().copied().fold(0.0, f64::max);
+        assert!(up[7].abs() < 0.01, "early {}", up[7]);
+        assert!(peak > 0.85 * 7.0 && peak < 1.1 * 7.0, "peak {peak}");
+        let held = up.iter().filter(|&&d| d > 0.5 * peak).count();
+        assert!(held >= 15, "held {held} frames");
+        assert!(up[70].abs() < 0.5, "left {}", up[70]);
+    }
+
+    #[test]
+    fn hits_in_a_row_keep_the_shoulders_up() {
+        let up = braced(&[0, 12, 24, 36]);
+        let least = up[24..50].iter().copied().fold(f64::MAX, f64::min);
+        assert!(least > 0.6 * 7.0, "dropped to {least}");
+    }
+
+    #[test]
+    fn lungs_fill_faster_than_they_empty_and_rest() {
+        assert!(lungs(0.0) < 1e-9 && lungs(0.9) < 1e-9 && lungs(-0.05) < 1e-9);
+        assert!((lungs(0.4) - 1.0).abs() < 1e-9);
+        assert!(lungs(0.2) > 0.49 && lungs(0.7) < 0.35);
+    }
 }
 
 #[cfg(test)]
@@ -932,6 +1075,66 @@ mod shape_tests {
 
     fn draw(s: &mut Secondary, pose: &mut Rig8, speed: f64) -> bool {
         s.apply(pose, &BONES, THIGHS, &Xform::IDENTITY, speed, 1.0)
+    }
+
+    #[test]
+    fn a_breath_lifts_the_shoulder_only_when_asked() {
+        let travel = |deg: f64| {
+            let mut s = figure([0.0; SHAPE_PARAMS], true);
+            s.breath_lift(deg);
+            let (mut low, mut high) = (f64::MAX, f64::MIN);
+            for _ in 0..300 {
+                s.step(1.0 / 60.0, &motion(Vec3::default(), true));
+                let mut pose = Rig8::new();
+                s.apply(
+                    &mut pose,
+                    &[-1, -1, -1, -1, -1, HEAD],
+                    THIGHS,
+                    &Xform::IDENTITY,
+                    0.0,
+                    1.0,
+                );
+                let roll = 2.0 * f64::from(pose.rot[HEAD as usize][2]).asin() * 180.0 / PI;
+                low = low.min(roll);
+                high = high.max(roll);
+            }
+            high - low
+        };
+        assert!(travel(0.0) < 0.01, "{}", travel(0.0));
+        assert!((travel(8.0) - 8.0).abs() < 0.1, "{}", travel(8.0));
+    }
+
+    #[test]
+    fn a_walk_lets_the_breath_down_without_a_pop() {
+        let mut s = figure([0.0; SHAPE_PARAMS], true);
+        s.breath_lift(14.0);
+        let roll = |s: &mut Secondary, speed: f32| {
+            s.step(1.0 / 60.0, &motion(Vec3::new(0.0, 0.0, -speed), true));
+            let mut pose = Rig8::new();
+            s.apply(
+                &mut pose,
+                &[-1, -1, -1, -1, -1, HEAD],
+                THIGHS,
+                &Xform::IDENTITY,
+                f64::from(speed),
+                1.0,
+            );
+            2.0 * f64::from(pose.rot[HEAD as usize][2]).asin() * 180.0 / PI
+        };
+        let mut up = 0.0;
+        for _ in 0..600 {
+            up = roll(&mut s, 0.0);
+            if up > 13.5 {
+                break;
+            }
+        }
+        assert!(up > 13.5, "{up}");
+        for _ in 0..120 {
+            let now = roll(&mut s, 2.0);
+            assert!((now - up).abs() < 1.5, "{up} to {now} in a frame");
+            up = now;
+        }
+        assert!(up.abs() < 0.1, "still {up} on the move");
     }
 
     fn yaw(pose: &Rig8, bone: i32) -> f64 {

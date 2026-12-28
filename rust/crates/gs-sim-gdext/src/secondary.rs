@@ -130,6 +130,20 @@ impl GSSimSecondary {
         self.state.head_snap(deg);
     }
 
+    /// Degrees a breath in lifts the shoulders at rest; 0 (the start) is off.
+    #[func]
+    fn breath_lift(&mut self, deg: f64) {
+        crate::calls::hit("GSSimSecondary.breath_lift");
+        self.state.breath_lift(deg);
+    }
+
+    /// Degrees a hit raises the shoulders, seconds until they rise and seconds they stay up; 0 degrees (the start) is the single jolt.
+    #[func]
+    fn shrug_brace(&mut self, deg: f64, wait: f64, hold: f64) {
+        crate::calls::hit("GSSimSecondary.shrug_brace");
+        self.state.shrug_brace(deg, wait, hold);
+    }
+
     #[func]
     fn forget(&mut self) {
         crate::calls::hit("GSSimSecondary.forget");
