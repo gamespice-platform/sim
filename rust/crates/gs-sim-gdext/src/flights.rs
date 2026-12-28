@@ -533,7 +533,7 @@ impl GSSimFlights {
     }
 
     #[func]
-    fn position_of(&self, id: i64) -> Vector3 {
+    pub(crate) fn position_of(&self, id: i64) -> Vector3 {
         crate::calls::hit("GSSimFlights.position_of");
         self.row(id)
             .map_or(Vector3::ZERO, |r| vector(r.flight.position))

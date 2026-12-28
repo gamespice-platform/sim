@@ -180,6 +180,8 @@ mod fc_client;
 #[cfg(feature = "motor")]
 mod fc_lamp;
 mod fc_near;
+#[cfg(feature = "npc_ai_world")]
+mod fc_rocket_noise;
 #[cfg(all(feature = "vehicle", feature = "figure"))]
 mod fc_vehicles;
 #[cfg(feature = "figure")]
