@@ -14,3 +14,5 @@ pub(crate) mod match_link;
 mod predict_roster;
 #[cfg(feature = "snapshot")]
 mod server_roster;
+#[cfg(feature = "snapshot")]
+mod receive;

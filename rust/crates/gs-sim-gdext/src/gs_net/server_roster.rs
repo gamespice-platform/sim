@@ -311,7 +311,7 @@ impl GSSimNetServerTick {
 }
 
 /// Reconciles [param identity] of [param manager] against the server's [param values] at [param tick].
-fn reconcile_one(manager: &mut Gd<Object>, identity: &Variant, tick: &Variant, values: &Variant) {
+pub(super) fn reconcile_one(manager: &mut Gd<Object>, identity: &Variant, tick: &Variant, values: &Variant) {
     let (Some(mut predictor), Some(mut inputs), Some(mut clock)) = (
         object(&manager.get("predictor")),
         object(&manager.get("_local_inputs")),
@@ -344,7 +344,7 @@ fn reconcile_one(manager: &mut Gd<Object>, identity: &Variant, tick: &Variant, v
 
 /// Leaves a reconcile waiting in [param manager]'s `_pending_reconcile`, a row of (identity, tick, values, held). The
 /// newest tick wins: `values` is the server's whole state, so an older snapshot's has nothing the newer one lacks.
-fn queue_one(manager: &mut Gd<Object>, identity: &Gd<Object>, tick: i64, values: &Variant) {
+pub(super) fn queue_one(manager: &mut Gd<Object>, identity: &Gd<Object>, tick: i64, values: &Variant) {
     let waiting = manager.get("_pending_reconcile");
     let net_id = identity.get("net_id");
     let row = waiting.call("get", &[net_id.clone()]);

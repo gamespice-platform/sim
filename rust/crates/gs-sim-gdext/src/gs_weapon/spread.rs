@@ -1,0 +1,356 @@
+//! `GSWeaponHitscan`'s spread tick without the script: the twin's rows brought up to date from the behaviour's own
+//! members, and one tick with the posture read from the context. The members written here are the cache the idle gate
+//! and `weapon_rest` read.
+
+use std::rc::Rc;
+
+use godot::builtin::AnyDictionary;
+use godot::prelude::*;
+use gs_sim_weapon::{Frame, Posture, Rules, Tuning};
+
+use crate::any_dict;
+use crate::names::{held, names, read, write};
+use crate::weapon::GSSimWeaponSpread;
+
+type Obj = Gd<Object>;
+
+names!(Names {
+    arsenal, tick_rate, spread_rules, crosshair_cone, def, tuning, id, use_interval_ticks, authored_tick_rate, state,
+    revision, accuracy_revision, accuracy_class, spread, spread_moving, spread_speed_ref, spread_airborne,
+    spread_crouched, bloom, bloom_max, bloom_recovery, bloom_delay_ticks, settle_ticks, spread_hip, spread_slide,
+    spread_sprint, spread_flinch, bloom_crouch, spread_aim, enabled, scale, mult_hip, mult_aim, mult_stand, mult_walk,
+    mult_run, mult_air, mult_sprint, mult_slide, mult_crouch, walk_speed, run_speed, recovery, max_spread,
+    speed, airborne, crouched, aiming, sliding, sprinting, wall_running, tick, hurt_tick,
+    _class_of, _class, _class_key, _class_id, _class_key_set, _class_gen, _pre_hip, _pre_slide, _pre_sprint,
+    _pre_flinch, _pre_crouch, _pre_aim, _pre_settle, _pre_delay, _native, _native_b, _native_b_rev, _native_def,
+    _native_interval, _native_authored, _native_class, _native_rate, _native_framed, _native_rules, _native_rules_rev,
+    _native_cone, _native_frame_rate, _gate_ok, _gate_def_rev, _gate_class_gen, _gate_revision, _plain,
+    _plain_hitscan, _loan, _recall, _shown, _shown_stale,
+});
+
+thread_local! {
+    static NAMES: std::cell::OnceCell<Rc<Names>> = const { std::cell::OnceCell::new() };
+}
+
+fn cached() -> Rc<Names> {
+    NAMES.with(|n| n.get_or_init(|| Rc::new(Names::default())).clone())
+}
+
+fn int(o: &Obj, name: &StringName) -> i64 {
+    read(o, name)
+}
+
+fn float(o: &Obj, name: &StringName) -> f64 {
+    read(o, name)
+}
+
+fn flag(o: &Obj, name: &StringName) -> bool {
+    read(o, name)
+}
+
+fn first(o: &Obj, name: &StringName) -> i64 {
+    read::<PackedInt64Array>(o, name).get(0).unwrap_or(0)
+}
+
+/// `GSWeaponBehaviour.running_tick_rate()`.
+fn rate_of(k: &Names, h: &Obj) -> i64 {
+    held::<Object>(h, &k.arsenal).map_or(0, |a| int(&a, &k.tick_rate))
+}
+
+fn scales(authored: i64, rate: i64) -> bool {
+    authored > 0 && rate > 0 && rate != authored
+}
+
+/// `GSWeaponDef.ticks_at()`.
+fn ticks_at(ticks: i64, authored: i64, rate: i64) -> i64 {
+    if ticks <= 0 || !scales(authored, rate) {
+        return ticks;
+    }
+    ((ticks as f64 * rate as f64 / authored as f64).round() as i64).max(1)
+}
+
+/// Brings the behaviour's class presets up to date; the script resolves the class only when its key moved.
+fn sync_class(k: &Names, h: &mut Obj, def: &Obj, b: &Obj) {
+    if flag(h, &k._class_key_set)
+        && read::<GString>(b, &k.accuracy_class) == read::<GString>(h, &k._class_key)
+        && read::<StringName>(def, &k.id) == read::<StringName>(h, &k._class_id)
+    {
+        return;
+    }
+    h.call(&k._class_of, &[b.to_variant()]);
+}
+
+/// The 16 numbers of `GSSimWeaponSpread.set_tuning`, each accuracy term the field when 0 or more, else the class preset.
+fn tuning_row_of(k: &Names, h: &Obj, def: &Obj, b: &Obj, rate: i64) -> [f64; 16] {
+    let authored = int(def, &k.authored_tick_rate);
+    let preset_rate = if rate > 0 {
+        rate
+    } else if authored > 0 {
+        authored
+    } else {
+        64
+    };
+    // A tick count of the ballistics, else the class's seconds at the running rate.
+    let class_ticks = |own: i64, preset: &StringName| {
+        if own >= 0 {
+            ticks_at(own, authored, rate)
+        } else {
+            (float(h, preset) * preset_rate as f64).round() as i64
+        }
+    };
+    let delay = class_ticks(int(b, &k.bloom_delay_ticks), &k._pre_delay);
+    let interval = ticks_at(int(def, &k.use_interval_ticks), authored, rate);
+    let recovery = float(b, &k.bloom_recovery);
+    let per_tick = if scales(authored, rate) {
+        recovery * authored as f64 / rate as f64
+    } else {
+        recovery
+    };
+    let or_class = |field: &StringName, preset: &StringName| {
+        let own = float(b, field);
+        if own >= 0.0 { own } else { float(h, preset) }
+    };
+    [
+        float(b, &k.spread),
+        float(b, &k.spread_moving),
+        float(b, &k.spread_speed_ref),
+        float(b, &k.spread_airborne),
+        float(b, &k.spread_crouched),
+        float(b, &k.bloom),
+        float(b, &k.bloom_max),
+        per_tick,
+        delay.max(interval + 1) as f64,
+        class_ticks(int(b, &k.settle_ticks), &k._pre_settle) as f64,
+        or_class(&k.spread_hip, &k._pre_hip),
+        or_class(&k.spread_slide, &k._pre_slide),
+        or_class(&k.spread_sprint, &k._pre_sprint),
+        or_class(&k.spread_flinch, &k._pre_flinch),
+        or_class(&k.bloom_crouch, &k._pre_crouch),
+        or_class(&k.spread_aim, &k._pre_aim),
+    ]
+}
+
+/// The frame's rules row; empty for no rules object.
+fn rules_row(k: &Names, rules: Option<&Obj>, rate: i64) -> Vec<f64> {
+    let Some(r) = rules else {
+        return Vec::new();
+    };
+    let recovery = float(r, &k.recovery);
+    let per_tick = if recovery > 0.0 {
+        recovery / rate.max(1) as f64
+    } else {
+        1000.0
+    };
+    vec![
+        if flag(r, &k.enabled) { 1.0 } else { 0.0 },
+        float(r, &k.scale),
+        float(r, &k.mult_hip),
+        float(r, &k.mult_aim),
+        float(r, &k.mult_stand),
+        float(r, &k.mult_walk),
+        float(r, &k.mult_run),
+        float(r, &k.mult_air),
+        float(r, &k.mult_sprint),
+        float(r, &k.mult_slide),
+        float(r, &k.mult_crouch),
+        float(r, &k.walk_speed),
+        float(r, &k.run_speed),
+        per_tick,
+        float(r, &k.max_spread),
+    ]
+}
+
+fn posture_of(k: &Names, ctx: &Obj) -> Option<Posture> {
+    let on = |name: &StringName| if flag(ctx, name) { 1.0 } else { 0.0 };
+    Posture::from_row(&[
+        float(ctx, &k.speed),
+        on(&k.airborne),
+        on(&k.crouched),
+        on(&k.aiming),
+        on(&k.sliding),
+        on(&k.sprinting),
+        on(&k.wall_running),
+        int(ctx, &k.tick) as f64,
+        int(ctx, &k.hurt_tick) as f64,
+    ])
+}
+
+impl GSSimWeaponSpread {
+    /// The rows brought up to date for [param h] holding ballistics [param b]: false when the tuning or frame row is
+    /// refused.
+    fn bring_up(&mut self, k: &Names, h: &mut Obj, b: &Obj, rules: Option<&Obj>, cone: bool) -> bool {
+        let Some(def) = held::<Object>(h, &k.def) else {
+            return false;
+        };
+        write(h, &k._gate_ok, false);
+        let rate = rate_of(k, h);
+        sync_class(k, h, &def, b);
+        let class: GString = read(h, &k._class);
+        let interval = int(&def, &k.use_interval_ticks);
+        let authored = int(&def, &k.authored_tick_rate);
+        let b_rev = first(b, &k.accuracy_revision);
+        let same = self.tuning.is_some()
+            && held::<Object>(h, &k._native_b).as_ref() == Some(b)
+            && b_rev == int(h, &k._native_b_rev)
+            && held::<Object>(h, &k._native_def).as_ref() == Some(&def)
+            && rate == int(h, &k._native_rate)
+            && interval == int(h, &k._native_interval)
+            && authored == int(h, &k._native_authored)
+            && class == read::<GString>(h, &k._native_class);
+        if !same {
+            self.tuning = Tuning::from_row(&tuning_row_of(k, h, &def, b, rate));
+            if self.tuning.is_none() {
+                write(h, &k._native_b, Variant::nil());
+                return false;
+            }
+            write(h, &k._native_b, b.clone());
+            write(h, &k._native_b_rev, b_rev);
+            write(h, &k._native_def, def.clone());
+            write(h, &k._native_rate, rate);
+            write(h, &k._native_interval, interval);
+            write(h, &k._native_authored, authored);
+            write(h, &k._native_class, class.clone());
+        }
+        let rules_rev = rules.map_or(-1, |r| first(r, &k.revision));
+        if !flag(h, &k._native_framed)
+            || held::<Object>(h, &k._native_rules).as_ref() != rules
+            || cone != flag(h, &k._native_cone)
+            || rate != int(h, &k._native_frame_rate)
+            || (rules.is_some() && rules_rev != int(h, &k._native_rules_rev))
+        {
+            write(h, &k._native_framed, false);
+            let row = rules_row(k, rules, rate);
+            let parsed = Rules::from_row(&row);
+            self.frame = Frame {
+                rules: parsed,
+                cone,
+                rate,
+            };
+            if !row.is_empty() && parsed.is_none() {
+                return false;
+            }
+            write(h, &k._native_framed, true);
+            match rules {
+                Some(r) => write(h, &k._native_rules, r.clone()),
+                None => write(h, &k._native_rules, Variant::nil()),
+            }
+            write(h, &k._native_rules_rev, rules_rev);
+            write(h, &k._native_cone, cone);
+            write(h, &k._native_frame_rate, rate);
+        }
+        // The field agreements the idle gate relies on: a write to any of them moves one of the three revisions.
+        let sealed = held::<Object>(&def, &k.tuning).as_ref() == Some(b)
+            && rate == int(h, &k._native_frame_rate)
+            && flag(h, &k._class_key_set)
+            && read::<GString>(b, &k.accuracy_class) == read::<GString>(h, &k._class_key)
+            && read::<StringName>(&def, &k.id) == read::<StringName>(h, &k._class_id)
+            && class == read::<GString>(h, &k._native_class)
+            && interval == int(h, &k._native_interval)
+            && authored == int(h, &k._native_authored);
+        write(h, &k._gate_ok, sealed);
+        write(h, &k._gate_def_rev, int(&def, &k._gate_revision));
+        write(h, &k._gate_class_gen, int(h, &k._class_gen));
+        true
+    }
+
+    /// Whether the rows last sent still say what would be sent now.
+    fn holds(&self, k: &Names, h: &Obj, def: &Obj, b: &Obj, rules: Option<&Obj>, cone: bool) -> bool {
+        flag(h, &k._gate_ok)
+            && rate_of(k, h) == int(h, &k._native_rate)
+            && int(def, &k._gate_revision) == int(h, &k._gate_def_rev)
+            && first(b, &k.accuracy_revision) == int(h, &k._native_b_rev)
+            && int(h, &k._class_gen) == int(h, &k._gate_class_gen)
+            && held::<Object>(h, &k._native_rules).as_ref() == rules
+            && cone == flag(h, &k._native_cone)
+            && rules.is_none_or(|r| first(r, &k.revision) == int(h, &k._native_rules_rev))
+    }
+
+    /// One `_tick` of the behaviour on rows already up to date; the cone it computed is kept when there was a context.
+    fn step(&self, k: &Names, h: &mut Obj, ctx: Option<&Obj>) {
+        let Ok(state) = h.get(&k.state).try_to::<AnyDictionary>() else {
+            return;
+        };
+        let posture = ctx.and_then(|c| posture_of(k, c));
+        let shown = self.tuning.as_ref().map(|t| {
+            any_dict::edit(state, |state| {
+                let mut s = self.read(state);
+                self.run(t, posture.as_ref(), &mut s, state)
+            })
+        });
+        if let Some(shown) = shown
+            && ctx.is_some()
+        {
+            write(h, &k._shown, shown);
+        }
+    }
+
+    /// [method bring_up] for the script's `_native_ready`.
+    pub(crate) fn ready_for(&mut self, mut h: Obj, b: Obj, rules: Option<Obj>, cone: bool) -> bool {
+        self.bring_up(&cached(), &mut h, &b, rules.as_ref(), cone)
+    }
+
+    /// `GSWeaponHitscan._tick` past its two script-side steps (a lent state recalled, a stale cone refreshed).
+    pub(crate) fn advance_for(&mut self, mut h: Obj, b: Obj, rules: Option<Obj>, ctx: Option<Obj>) {
+        let k = cached();
+        let cone = rules.is_some()
+            && held::<Object>(&h, &k.arsenal).is_some_and(|a| flag(&a, &k.crosshair_cone));
+        if ctx.is_some() {
+            write(&mut h, &k._shown_stale, false);
+        }
+        let held_rows = held::<Object>(&h, &k.def).is_some_and(|def| {
+            held::<Object>(&h, &k._native_def).as_ref() == Some(&def)
+                && self.holds(&k, &h, &def, &b, rules.as_ref(), cone)
+        });
+        if held_rows || self.bring_up(&k, &mut h, &b, rules.as_ref(), cone) {
+            self.step(&k, &mut h, ctx.as_ref());
+        }
+    }
+
+    /// The tuning row the behaviour [param h] would send for [param b].
+    pub(crate) fn row_for(&self, mut h: Obj, b: Obj) -> PackedFloat64Array {
+        let k = cached();
+        let Some(def) = held::<Object>(&h, &k.def) else {
+            return PackedFloat64Array::new();
+        };
+        sync_class(&k, &mut h, &def, &b);
+        let rate = rate_of(&k, &h);
+        PackedFloat64Array::from(&tuning_row_of(&k, &h, &def, &b, rate)[..])
+    }
+}
+
+/// The arsenal turn's context tick of a stock hitscan, without entering the script. False for any other behaviour, and
+/// for one with no twin or a new definition: the script's `tick_framed` answers those.
+pub(super) fn framed_tick(behaviour: &mut Obj, ctx: &Obj, rules: Option<Obj>, crosshair: bool) -> bool {
+    let k = cached();
+    let plain = match behaviour.get(&k._plain).try_to::<i64>() {
+        Ok(n) if n < 0 => behaviour
+            .call(&k._plain_hitscan, &[])
+            .try_to::<bool>()
+            .unwrap_or(false),
+        Ok(n) => n == 1,
+        Err(_) => false,
+    };
+    if !plain {
+        return false;
+    }
+    let Some(mut twin) = held::<GSSimWeaponSpread>(behaviour, &k._native) else {
+        return false;
+    };
+    let Some(def) = held::<Object>(behaviour, &k.def) else {
+        return false;
+    };
+    let Some(b) = held::<Object>(behaviour, &k._native_b) else {
+        return false;
+    };
+    if held::<Object>(behaviour, &k._native_def).as_ref() != Some(&def)
+        || held::<Object>(&def, &k.tuning).as_ref() != Some(&b)
+    {
+        return false;
+    }
+    if held::<Object>(behaviour, &k._loan).is_some() {
+        behaviour.call(&k._recall, &[]);
+    }
+    twin.bind_mut()
+        .advance_for(behaviour.clone(), b, rules, Some(ctx.clone()));
+    true
+}

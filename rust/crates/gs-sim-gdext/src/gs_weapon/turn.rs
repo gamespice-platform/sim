@@ -395,13 +395,17 @@ impl Turn<'_> {
         write(ctx, &k.charge, charge);
         write(ctx, &k.held_ticks, self.int(|k| &k._held_ticks));
         if gate {
-            let args = [
-                ctx.to_variant(),
-                self.a.get(&k.spread_rules),
-                self.a.get(&k.crosshair_cone),
-                self.rate.to_variant(),
-            ];
-            hand.behaviour.call(&k.tick_framed, &args);
+            let rules = held::<Object>(&self.a, &k.spread_rules);
+            let cone: bool = read(&self.a, &k.crosshair_cone);
+            if !super::spread::framed_tick(&mut hand.behaviour, ctx, rules.clone(), cone) {
+                let args = [
+                    ctx.to_variant(),
+                    rules.to_variant(),
+                    cone.to_variant(),
+                    self.rate.to_variant(),
+                ];
+                hand.behaviour.call(&k.tick_framed, &args);
+            }
         } else {
             hand.behaviour.call(&k.tick, &[ctx.to_variant()]);
         }

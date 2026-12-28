@@ -5,6 +5,7 @@
 
 use crate::bullet_flight::{spheres, v3, vector};
 use crate::roster_tick::field;
+use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D, Script, World3D};
 use godot::prelude::*;
@@ -13,6 +14,10 @@ use gs_sim_weapon::bullet_flight::{Bounds, Bullet, SLOWEST, Tuning, falloff, fly
 use std::rc::Rc;
 
 type Obj = Gd<Object>;
+
+/// The methods of a `GSTracePhysics` that decide what a ray meets: a class that overrides one has every bullet cast by the
+/// game, except that `_world_ray` may differ when the class has `batch_mask() -> int`, every layer its world ray ever tests.
+static TRACE: Stock = Stock::new("gs_trace_physics.gd", &["ray", "_world_ray"]);
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -28,7 +33,9 @@ macro_rules! names {
 
 names! {
     // The node, its signals and what it hands out.
-    cast_fn, rewind_fn, restore_fn, rewound_bounds_fn, hit, expired, tracer, rewinding, _fly_tick, _remove, aim,
+    cast_fn, rewind_fn, restore_fn, rewound_bounds_fn, hit, expired, tracer, rewinding, _fly_tick, _remove,
+    // The `GSWeaponBulletWorld`, its combat manager's trace.
+    combat, trace, _world, collision_mask, exclude_rids, ray_observer, batch_mask, watched_bounds,
     // A tuning, a cast's answer, the hitbox sets.
     bullet_gravity, drag, max_range, falloff_start, falloff_min, position, hitbox_sets, bounds_offset, bounds_radius, bounds_centre, GSHitboxSet,
 }
@@ -241,10 +248,8 @@ impl GSSimBullets {
         self.clear
     }
 
-    /// The world to cast in, as gs-combat's `GSTracePhysics` does; the bodies are the hitbox sets of [param combat] as
-    /// they stand now, the shooter's own and disabled ones too, plus the spheres given. `GSWeaponBulletWorld.aim`
-    /// answers with this.
-    #[func]
+    /// The world to cast in, as gs-combat's `GSTracePhysics` does; the bodies are the hitbox sets of `combat` as
+    /// they stand now, the shooter's own and disabled ones too, plus the spheres given.
     fn aim(
         &mut self,
         world: Option<Gd<World3D>>,
@@ -254,8 +259,6 @@ impl GSSimBullets {
         centres: PackedVector3Array,
         radii: PackedFloat64Array,
     ) {
-        crate::calls::hit("GSSimBullets.aim");
-        self.world = world;
         let query = self
             .query
             .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd);
@@ -275,6 +278,67 @@ impl GSSimBullets {
             .extend(spheres(centres.as_slice(), radii.as_slice()));
         self.present = self.bodies.len();
         self.swept = false;
+    }
+
+    /// Aims at what a `GSWeaponBulletWorld`'s combat manager traces against, as it stands now. False when only the game's
+    /// cast can answer here. A trace with a `ray_observer` needs `watched_bounds() -> Array`: `[centres, radii]` of all that
+    /// observer acts on, or empty when the trace cannot say. A bullet near one is cast by the game, so only its rays
+    /// reach the observer.
+    fn aim_at(this: &mut Gd<Self>, from: &Obj, k: &Names) -> bool {
+        let Ok(combat) = from.get(&k.combat).try_to::<Obj>() else {
+            return false;
+        };
+        let Ok(mut trace) = combat.get(&k.trace).try_to::<Obj>() else {
+            return false;
+        };
+        if !TRACE.extends(&trace) {
+            return false;
+        }
+        let Ok(world) = trace.get(&k._world).try_to::<Gd<World3D>>() else {
+            return false;
+        };
+        let own = TRACE.own(&trace);
+        if own & 1 != 0 {
+            return false;
+        }
+        let mask = if trace.has_method(&k.batch_mask) {
+            trace.call(&k.batch_mask, &[])
+        } else if own & 2 != 0 {
+            return false;
+        } else {
+            trace.get(&k.collision_mask)
+        };
+        let mask = mask.try_to::<i64>().unwrap_or(0) as u32;
+        let mut watched = VarArray::new();
+        let observed = trace
+            .get(&k.ray_observer)
+            .try_to::<Callable>()
+            .is_ok_and(|c| c.is_valid());
+        if observed {
+            if trace.has_method(&k.watched_bounds) {
+                if let Ok(found) = trace.call(&k.watched_bounds, &[]).try_to::<VarArray>() {
+                    watched = found;
+                }
+            }
+            if watched.len() != 2 {
+                return false;
+            }
+        }
+        let centres = watched
+            .get(0)
+            .and_then(|v| v.try_to::<PackedVector3Array>().ok())
+            .unwrap_or_default();
+        let radii = watched
+            .get(1)
+            .and_then(|v| v.try_to::<PackedFloat64Array>().ok())
+            .unwrap_or_default();
+        let exclude = trace
+            .get(&k.exclude_rids)
+            .try_to::<Array<Rid>>()
+            .unwrap_or_default();
+        this.bind_mut()
+            .aim(Some(world), mask, exclude, combat, centres, radii);
+        true
     }
 
     /// One game tick at [param now] for every bullet of [param node], last first: [param subs] steps of [param dt]
@@ -337,8 +401,7 @@ impl GSSimBullets {
                 && (rewound.is_some() || !lagged)
             {
                 if !aimed {
-                    let answer = from.call(&k.aim, &[this.to_variant()]);
-                    aimed = answer.try_to().unwrap_or(false);
+                    aimed = Self::aim_at(&mut this, from, &k);
                     if aimed && let Some((centres, radii)) = &rewound {
                         let mut me = this.bind_mut();
                         me.bodies

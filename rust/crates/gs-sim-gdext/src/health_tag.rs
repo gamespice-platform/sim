@@ -363,6 +363,21 @@ impl GSSimHealthTag {
         draw(&mut tag, &look, &self.k);
     }
 
+    /// `GSHealthTag.fade` on `tag`: the bar's, the plate's and the name's opacity alone.
+    #[func]
+    fn fade(&self, tag: Gd<Node3D>, opacity: f64) {
+        crate::calls::hit("GSSimHealthTag.fade");
+        let k = &self.k;
+        for name in [&k.material, &k.plate_material] {
+            if let Some(mut material) = alive::<ShaderMaterial>(&tag, name) {
+                param(&mut material, &k.p_opacity, opacity);
+            }
+        }
+        if let Some(label) = alive::<MeshInstance3D>(&tag, &k.label) {
+            param_all(&mut pages(&label, k), &k.p_opacity, opacity);
+        }
+    }
+
     /// `GSHealthTag.face` on `tag`, which is in the tree.
     #[func]
     fn face(&self, mut tag: Gd<Node3D>, eye: Vector3) {

@@ -152,7 +152,7 @@ impl GSSimWeaponSpread {
     }
 
     /// [method tick]'s body: tick [param s] (read from [param state]) and write back the keys it changed.
-    fn run(
+    pub(crate) fn run(
         &self,
         t: &Tuning,
         p: Option<&Posture>,
@@ -227,6 +227,39 @@ impl GSSimWeaponSpread {
             rate,
         };
         r.is_empty() || parsed.is_some()
+    }
+
+    /// `GSWeaponHitscan._native_ready`: the twin's rows brought up to date from the behaviour [param hitscan].
+    #[func]
+    fn ready(
+        &mut self,
+        hitscan: Gd<Object>,
+        ballistics: Gd<Object>,
+        rules: Option<Gd<Object>>,
+        cone: bool,
+    ) -> bool {
+        crate::calls::hit("GSSimWeaponSpread.ready");
+        self.ready_for(hitscan, ballistics, rules, cone)
+    }
+
+    /// `GSWeaponHitscan._tick`: rows up to date, one tick with the posture read from [param ctx] (null: none).
+    #[func]
+    fn advance(
+        &mut self,
+        hitscan: Gd<Object>,
+        ballistics: Gd<Object>,
+        rules: Option<Gd<Object>>,
+        ctx: Option<Gd<Object>>,
+    ) {
+        crate::calls::hit("GSSimWeaponSpread.advance");
+        self.advance_for(hitscan, ballistics, rules, ctx);
+    }
+
+    /// The 16 numbers [method ready] would send for [param hitscan] holding [param ballistics].
+    #[func]
+    fn tuning_row(&self, hitscan: Gd<Object>, ballistics: Gd<Object>) -> PackedFloat64Array {
+        crate::calls::hit("GSSimWeaponSpread.tuning_row");
+        self.row_for(hitscan, ballistics)
     }
 
     /// `_tick(ctx)` on [param state]: [param posture] is `[speed, airborne, crouched, aiming, sliding, sprinting,

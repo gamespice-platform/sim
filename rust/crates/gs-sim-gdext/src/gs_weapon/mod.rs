@@ -1,10 +1,12 @@
 //! GameSpice Weapon's per-tick and per-shot code.
 
 mod arsenal;
+mod bridge;
 mod fired;
 mod grenade;
 mod keys;
 pub(crate) use fired::load_round;
+pub(crate) use tuned::rebuild;
 mod net_pull;
 mod outcome;
 mod picture;
@@ -12,5 +14,9 @@ mod rig;
 #[cfg(all(feature = "motor", feature = "players", feature = "present"))]
 pub(crate) use rig::idle_step;
 mod rig_turn;
+mod scope_lens;
+mod seat;
+mod spread;
+mod tuned;
 mod turn;
 mod uses;
