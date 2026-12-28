@@ -66,6 +66,7 @@ const WALL_NORMAL: usize = 27;
 names! {
     _base_fov, _f, _fell, _first_person, _held_side, _make_body_motion, _make_first_person, _make_third_person_probe,
     _own_shadow_figure, _scope_breath, _tp_probe, _view_fov_scale, apply, arsenal, attach_body_mesh, avatar,
+    chase_view,
     body_mesh, body_motion, camera, camera_motion, camera_offset, camera_roll, collision_mask, controller, current_def, eye_height,
     eye_position, figure, first_person, first_person_look_down_back, held, held_side, id,
     is_alive, is_reloading, look_down_back_override, motor, native, own_body_mode,
@@ -461,7 +462,7 @@ fn show_whole(player: &Gd<Object>, k: &Names) {
 #[godot_api]
 impl GSSimFcOwnView {
     /// Shows [param player]'s own body as [param mode] says (GSPlayerViewRules' off, legs or full), or hides it: in
-    /// third person whole with its gun; in first person never while dead, on a wall run (the legs against the wall fill
+    /// third person or a vehicle's chase view whole with its gun; in first person never while dead, on a wall run (the legs against the wall fill
     /// the view over the gun) or in a reload that brings the tube past the chest. Placed by [method aim].
     #[func(gd_self)]
     fn show_body(this: Gd<Self>, player: Gd<Object>, mode: i64) {
@@ -469,7 +470,10 @@ impl GSSimFcOwnView {
         let k = names_of(&mut { this });
         let camera = field::<Gd<Camera3D>>(&player, &k.camera).filter(|c| c.is_current());
         let alive = ask::<bool>(&player, &k.is_alive, &[]).unwrap_or(false);
-        if alive && camera.is_some() && yes(&player, &k.third_person) {
+        if alive
+            && camera.is_some()
+            && (yes(&player, &k.third_person) || yes(&player, &k.chase_view))
+        {
             show_whole(&player, &k);
             return;
         }
