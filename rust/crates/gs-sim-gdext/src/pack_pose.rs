@@ -1,11 +1,9 @@
 //! `GSSimPackPose`: the zz weapon packs' held-weapon steps. One instance is one pose, its key tables kept between frames.
 
 use godot::prelude::*;
-use gs_sim_hold::keys_from_rows;
-use gs_sim_hold::pack_pose::{
-    MedievalIn, MedievalPose, ModernIn, ModernPose, Strap, StrapIn, Swing,
-};
-use gs_sim_math::{Vec3, Xform};
+use gs_sim_hold::{Key, keys_from_rows};
+use gs_sim_hold::pack_pose::{MedievalIn, MedievalPose, ModernIn, ModernPose, Swing};
+use gs_sim_math::Vec3;
 
 use crate::world_hold::gt;
 
@@ -15,9 +13,10 @@ const STYLES: usize = 64;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPackPose {
-    modern: ModernPose,
+    pub(crate) modern: ModernPose,
+    /// The slide's ride back over a reload, loaded and empty.
+    pub(crate) slide: [Vec<Key>; 2],
     pub(crate) medieval: MedievalPose,
-    strap: Strap,
 }
 
 fn v(p: Vector3) -> Vec3 {
@@ -30,7 +29,7 @@ fn g(p: Vec3) -> Vector3 {
 
 #[godot_api]
 impl GSSimPackPose {
-    /// The modern pack's key table 0 draw, 1 reload, 2 action: rows of time, position, turn (degrees).
+    /// The modern pack's key table 0 draw, 1 reload, 2 action, 3 slide, 4 slide on empty: rows of time, position, turn (degrees).
     #[func]
     fn set_keys(&mut self, table: i64, rows: PackedFloat64Array) {
         crate::calls::hit("GSSimPackPose.set_keys");
@@ -39,6 +38,8 @@ impl GSSimPackPose {
             0 => self.modern.draw = keys,
             1 => self.modern.reload = keys,
             2 => self.modern.action = keys,
+            3 => self.slide[0] = keys,
+            4 => self.slide[1] = keys,
             _ => {
                 godot_error!("GSSimPackPose.set_keys: no key table {table}");
             }
@@ -143,58 +144,5 @@ impl GSSimPackPose {
             kick,
         });
         PackedVector3Array::from([g(pos), g(rot)])
-    }
-
-    /// The strap's path in the hands and on the back, the figure height it is drawn for, its width and thickness.
-    #[func]
-    fn set_strap(
-        &mut self,
-        held: PackedVector3Array,
-        back: PackedVector3Array,
-        path_height: f64,
-        width: f64,
-        thickness: f64,
-    ) {
-        crate::calls::hit("GSSimPackPose.set_strap");
-        self.strap = Strap {
-            held: held.as_slice().iter().map(|p| v(*p)).collect(),
-            back: back.as_slice().iter().map(|p| v(*p)).collect(),
-            path_height,
-            width,
-            thickness,
-        };
-    }
-
-    /// `ZzSlingStrap.place`: each link's world transform. A link too short to show has a basis of zeros.
-    #[func]
-    fn strap_links(
-        &self,
-        fig: Transform3D,
-        height: f64,
-        front: Vector3,
-        rear: Vector3,
-        amount: f64,
-        slung: f64,
-    ) -> Array<Transform3D> {
-        crate::calls::hit("GSSimPackPose.strap_links");
-        let hidden = Xform {
-            rows: [Vec3::default(); 3],
-            origin: Vec3::default(),
-        };
-        self.strap
-            .links(&StrapIn {
-                fig: Xform {
-                    rows: fig.basis.rows.map(v),
-                    origin: v(fig.origin),
-                },
-                height,
-                front: v(front),
-                rear: v(rear),
-                amount,
-                slung,
-            })
-            .into_iter()
-            .map(|link| gt(link.unwrap_or(hidden)))
-            .collect()
     }
 }
