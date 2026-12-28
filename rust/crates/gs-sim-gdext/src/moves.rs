@@ -5,6 +5,7 @@ use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_figure::moves::{Bones, Move, apply, carrier};
 use gs_sim_figure::traverse::Limb;
+use gs_sim_math::{quat_mul, rotation_quaternion};
 
 use crate::figure::{Skel, parents_of, xf};
 
@@ -44,6 +45,11 @@ impl Rig {
         let ankle = [0, 1].map(|i| rest(legs[i].end).origin);
         for leg in &mut legs {
             leg.end_local = rest(leg.lower).affine_inverse().xform(rest(leg.end).origin);
+            leg.end_rest = rotation_quaternion(&rest(leg.end).rows);
+            leg.end_turn = quat_mul(
+                gs_sim_figure::quat_inverse(rotation_quaternion(&rest(leg.lower).rows)),
+                leg.end_rest,
+            );
         }
         let parents = parents_of(skeleton);
         let parent = |b: i32| parents.get(b as usize).copied().unwrap_or(-1);

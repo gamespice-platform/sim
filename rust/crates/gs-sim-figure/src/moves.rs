@@ -2,8 +2,8 @@
 //! laid over the clip at the move's eased weight. Drawn only.
 
 use crate::traverse::Limb;
-use crate::{Pose, basis_rotation, global_pose, quat_inverse, two_bone_to};
-use gs_sim_math::{Quat, Vec3, Xform, clampf, quat_mul, quat_normalized};
+use crate::{Pose, ankle, basis_rotation, global_pose, quat_inverse, two_bone_to};
+use gs_sim_math::{Quat, Vec3, Xform, clampf, quat_mul, quat_normalized, quat_slerp};
 
 pub const DASH: i32 = 0;
 pub const LAUNCH: i32 = 1;
@@ -329,4 +329,24 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
         _ => {}
     }
     keep_feet(p, &b.legs, &feet);
+    // Off the ground a shin trails back and would point its toe at the floor: the ankle gives.
+    if m.kind != DASH {
+        for l in &b.legs {
+            level_foot(p, l, w);
+        }
+    }
+}
+
+/// Turns a shoe at share `w` toward the sole it has under an upright shin, as far as an ankle bends.
+fn level_foot<P: Pose>(p: &mut P, l: &Limb, w: f64) {
+    let shin = basis_rotation(&global_pose(p, l.lower));
+    let parent = basis_rotation(&global_pose(p, p.parent(l.end)));
+    let flat = quat_mul(l.end_rest, quat_inverse(l.end_turn));
+    let toes = ankle::held(
+        quat_mul(quat_inverse(shin), flat),
+        ankle::ANKLE_DEG.to_radians(),
+    );
+    let want = quat_mul(shin, quat_mul(toes, l.end_turn));
+    let q = quat_normalized(quat_mul(quat_inverse(parent), want));
+    p.set_rot(l.end, quat_slerp(p.rot(l.end), q, w as f32));
 }
