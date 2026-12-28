@@ -159,7 +159,7 @@ mod drop_ground;
 mod drop_rays;
 #[cfg(feature = "present")]
 mod drop_rows;
-#[cfg(feature = "present")]
+#[cfg(any(feature = "motor", feature = "players"))]
 mod effects;
 #[cfg(feature = "events")]
 mod events;
@@ -481,6 +481,8 @@ mod run_rows;
 mod runs;
 #[cfg(feature = "present")]
 mod shot_crowd;
+#[cfg(feature = "present")]
+mod shot_effects;
 #[cfg(feature = "audio")]
 mod shot_impacts;
 #[cfg(feature = "audio")]
@@ -758,7 +760,6 @@ mod spawn_watch;
 mod timer_port;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod spectate;
-mod effects;
 mod spectate_history;
 #[cfg(feature = "seek")]
 mod stand_ins;
