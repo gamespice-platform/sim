@@ -62,10 +62,7 @@ fn field_value(field: &Field, value: &Variant) -> Option<FieldValue> {
 
 /// Whether [param command]'s layout has the reticle's row.
 fn command_reads_reticle(command: &Command) -> bool {
-    command
-        .names
-        .iter()
-        .any(|n| *n == GString::from("fire:reticle"))
+    command.names.contains(&GString::from("fire:reticle"))
 }
 
 impl Wire {
