@@ -52,7 +52,7 @@ impl GSSimPlaylotPlayerWork {
     /// On the authority the whole game's tick. A predicting client steps its one player, against the players as it
     /// sees them while the hull view is live; a rider takes the command and is not walked.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: f64) {
+    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
         crate::calls::hit("GSSimPlaylotPlayerWork.simulate");
         let Some(player) = held(&behaviour, "player") else {
             return;
@@ -105,7 +105,7 @@ impl GSSimAirdriftPlayerWork {
 
     /// On the authority the whole game's tick. A predicting client steps its one player.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: f64) {
+    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
         crate::calls::hit("GSSimAirdriftPlayerWork.simulate");
         let Some(mut player) = held(&behaviour, "player") else {
             return;
@@ -175,7 +175,7 @@ impl GSSimHungryPieceWork {
 
     /// On the authority the whole world's tick. A predicting client predicts its own piece.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: f64) {
+    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
         crate::calls::hit("GSSimHungryPieceWork.simulate");
         let Some(piece) = held(&behaviour, "piece") else {
             return;
@@ -213,7 +213,7 @@ impl GSSimFcPlayerTick {
     /// done. A predicting client runs `_predict`. What is left is pulled when somebody will read it: a server-owned
     /// player's copy between snapshots is not.
     #[func]
-    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: f64) {
+    fn simulate(&self, mut behaviour: Obj, tick: i64, delta: f64, _timer_scale: Variant) {
         crate::calls::hit("GSSimFcPlayerTick.simulate");
         if held(&behaviour, "player").is_none() {
             return;
