@@ -9,6 +9,7 @@ mod bot_probe;
 mod bot_refresh;
 pub(crate) mod bot_world;
 mod bots;
+mod client_bits;
 mod drops;
 mod follow;
 mod game;
@@ -22,6 +23,7 @@ mod vehicle_view;
 mod vehicles;
 mod view;
 mod world;
+mod world_bits;
 
 use godot::prelude::*;
 

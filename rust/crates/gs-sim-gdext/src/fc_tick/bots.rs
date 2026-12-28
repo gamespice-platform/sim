@@ -59,6 +59,50 @@ impl GSSimFcBotTick {
         self.scripts = scripts;
     }
 
+    /// FcBots.stand: `mind`'s own command pair, zeroed.
+    #[func]
+    fn stand_one(&self, mind: Gd<Object>) -> Variant {
+        crate::calls::hit("GSSimFcBotTick.stand_one");
+        let minds = varray![&mind].to_variant();
+        let out = varray![&Variant::nil()].to_variant();
+        self.stand(&minds, 0, &out);
+        at(&out, 0)
+    }
+
+    /// FcBots.think: one bot's command pair; it stands when the game, the bot or the tick's world is missing.
+    #[func]
+    fn think_one(
+        &self,
+        game: Option<Gd<Object>>,
+        bot: Option<Gd<Object>>,
+        mind: Gd<Object>,
+        tick: i64,
+        tick_rate: f64,
+    ) -> Variant {
+        crate::calls::hit("GSSimFcBotTick.think_one");
+        let (Some(mut game), Some(bot)) = (game, bot) else {
+            return self.stand_one(mind);
+        };
+        // An empty slice keeps the game's array type.
+        let mut players = game
+            .call("players", &[])
+            .call("slice", &[0.to_variant(), 0.to_variant()]);
+        players.call("append", &[bot.to_variant()]);
+        let minds = varray![&mind].to_variant();
+        let out = varray![&Variant::nil()].to_variant();
+        self.open_probe();
+        if let Some(mut world) = self.tick_world(&game, tick) {
+            self.think_in(&game, &mut world, &players, &minds, (tick, tick_rate), &out);
+        }
+        self.close_probe();
+        let made = at(&out, 0);
+        if made.is_nil() {
+            self.stand_one(mind)
+        } else {
+            made
+        }
+    }
+
     /// FcBotThreads.think_all: a command pair into `out` for every bot of `players`.
     #[allow(clippy::too_many_arguments)]
     #[func]
