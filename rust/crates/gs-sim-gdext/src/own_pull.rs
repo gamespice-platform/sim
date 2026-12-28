@@ -101,8 +101,15 @@ impl GSSimOwnPull {
         interest_aim: bool,
     ) -> i64 {
         crate::calls::hit("GSSimOwnPull.pull");
-        self.whole(net, &weapons, wire.as_slice(), timer_scale, interest_aim, None)
-            .unwrap_or(LEFT)
+        self.whole(
+            net,
+            &weapons,
+            wire.as_slice(),
+            timer_scale,
+            interest_aim,
+            None,
+        )
+        .unwrap_or(LEFT)
     }
 
     /// What [method run] asks its game: [param is_plain], once per script, whether a net pulls as the stock one does (an invalid one: all do);
@@ -341,7 +348,13 @@ impl GSSimOwnPull {
             put(&mut state, &k.stamina_delay_left, f64::from(stamina[2]));
         }
         if !server_owned {
-            write_carry(&self.exact, &mut net, &player, ids.as_ref(), &mut self.carried)?;
+            write_carry(
+                &self.exact,
+                &mut net,
+                &player,
+                ids.as_ref(),
+                &mut self.carried,
+            )?;
         }
         net.set(&k.net_chute, &player.get(&k.chute_worn));
         net.set(&k.net_invulnerable, &player.get(&k.invulnerable_view));
@@ -366,7 +379,9 @@ impl GSSimOwnPull {
             reserve: 0,
             fire_seq: rig.as_ref().map_or(Some(0), |r| field(r, &k.fire_seq))?,
             fire_kind: rig.as_ref().map_or(Some(0), |r| field(r, &k.fire_kind))?,
-            charge_shown: rig.as_ref().map_or(Some(0.0), |r| field(r, &k.charge_shown))?,
+            charge_shown: rig
+                .as_ref()
+                .map_or(Some(0.0), |r| field(r, &k.charge_shown))?,
             windup: field(player, &k.windup)?,
         };
         let mut fitted = false;

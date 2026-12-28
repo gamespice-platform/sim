@@ -4,7 +4,7 @@ use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 use crate::names::{names, read};
-use crate::player_present::{self as present, crowd, Posed};
+use crate::player_present::{self as present, Posed, crowd};
 use crate::stock::Stock;
 
 names!(Keys {
@@ -27,7 +27,10 @@ const BODY: u32 = 1;
 const BEACON: u32 = 2;
 const ATLAS: u32 = 4;
 const ALIVE: u32 = 8;
-static PLAYERS: Stock = Stock::new("hs_player.gd", &["present_body", "present_beacon", "_atlas", "is_alive"]);
+static PLAYERS: Stock = Stock::new(
+    "hs_player.gd",
+    &["present_body", "present_beacon", "_atlas", "is_alive"],
+);
 static GAMES: Stock = Stock::new("hs_game.gd", &["team_of", "side_colour"]);
 
 #[derive(GodotClass)]
@@ -77,24 +80,46 @@ impl GSSimHideDraw {
                 );
                 let colour = if asked {
                     let side = game.call(&k.team_of, &[id]);
-                    game.call(&k.side_colour, &[side]).try_to().unwrap_or(Color::WHITE)
+                    game.call(&k.side_colour, &[side])
+                        .try_to()
+                        .unwrap_or(Color::WHITE)
                 } else {
-                    let side = sides.get(&id).map_or(0, |s| s.try_to_relaxed::<i64>().unwrap_or(0));
+                    let side = sides
+                        .get(&id)
+                        .map_or(0, |s| s.try_to_relaxed::<i64>().unwrap_or(0));
                     let of = usize::try_from(side).unwrap_or(0);
                     let nobody = colours.get(0).unwrap_or(Color::WHITE);
                     colours.get(of).unwrap_or(nobody)
                 };
                 let theirs = PLAYERS.own(&player);
                 let drawn = if theirs & BODY != 0 {
-                    let args = [hidden.to_variant(), at.to_variant(), colour.to_variant(), batch.clone()];
+                    let args = [
+                        hidden.to_variant(),
+                        at.to_variant(),
+                        colour.to_variant(),
+                        batch.clone(),
+                    ];
                     player.call(&k.present_body, &args).booleanize()
                 } else {
-                    body(k, &mut player, hidden, at, colour, theirs & ATLAS != 0, &mut posed)
+                    body(
+                        k,
+                        &mut player,
+                        hidden,
+                        at,
+                        colour,
+                        theirs & ATLAS != 0,
+                        &mut posed,
+                    )
                 };
                 shown += i64::from(drawn);
                 let local = mine && first_person;
                 if theirs & BEACON != 0 {
-                    let args = [delta.to_variant(), at.to_variant(), local.to_variant(), period.to_variant()];
+                    let args = [
+                        delta.to_variant(),
+                        at.to_variant(),
+                        local.to_variant(),
+                        period.to_variant(),
+                    ];
                     player.call(&k.present_beacon, &args);
                 } else {
                     marker(k, &mut player, delta, at, local, period);
@@ -106,7 +131,13 @@ impl GSSimHideDraw {
 
     /// One player's figure (`HsPlayer.present_body`), its dress always looked at. Returns the same list.
     #[func]
-    fn present_body(&self, mut player: Gd<Object>, hidden: bool, at: Vector3, colour: Color) -> VarArray {
+    fn present_body(
+        &self,
+        mut player: Gd<Object>,
+        hidden: bool,
+        at: Vector3,
+        colour: Color,
+    ) -> VarArray {
         crate::calls::hit("GSSimHideDraw.present_body");
         let mut posed = Posed::default();
         let shown = KEYS.with(|k| body(k, &mut player, hidden, at, colour, true, &mut posed));
@@ -162,7 +193,8 @@ fn marker(
     local_view: bool,
     period: f64,
 ) -> bool {
-    let on = (read::<bool>(player, &k.beacon) || read::<bool>(player, &k.marked)) && alive(k, player);
+    let on =
+        (read::<bool>(player, &k.beacon) || read::<bool>(player, &k.marked)) && alive(k, player);
     let Some(mut marker) = crowd::marker(player, on, &[period.to_variant()]) else {
         return false;
     };

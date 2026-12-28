@@ -186,7 +186,9 @@ pub(crate) fn run(b: &Gd<Object>, delta: f64) {
 }
 
 fn run_with(k: &Keys, b: &Gd<Object>, delta: f64) {
-    let Some(mut context) = held::<Object>(b, &k.context) else { return };
+    let Some(mut context) = held::<Object>(b, &k.context) else {
+        return;
+    };
     let mut me = b.clone();
     let mut delta = delta;
     write(&mut me, &k.thinking, false);
@@ -308,7 +310,9 @@ fn look_where_hurt(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, now: f64) {
 
 /// The aim's idea of how fast the target runs, which lags behind the truth.
 fn track(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, now: f64) {
-    let Some(who) = held::<Object>(b, &k.character) else { return };
+    let Some(who) = held::<Object>(b, &k.character) else {
+        return;
+    };
     if read::<f64>(&who, &k.track_lag) <= 0.0 || !npc::has_target(npc) {
         return;
     }
@@ -323,7 +327,9 @@ fn track(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, now: f64) {
 }
 
 fn walk(k: &Keys, b: &Gd<Object>, tree: &Gd<Object>, context: &Gd<Object>) -> i64 {
-    let Some(mut walker) = held::<Object>(b, &k.tree_walker) else { return 0 };
+    let Some(mut walker) = held::<Object>(b, &k.tree_walker) else {
+        return 0;
+    };
     if WALKER.own(&walker) == 0
         && held::<Object>(&walker, &k.walked_tree).as_ref() == Some(tree)
         && let Some(native) = held::<GSSimNpcAiTree>(&walker, &k.walk)
@@ -380,14 +386,24 @@ pub(crate) fn sense(b: &Gd<Object>) {
 }
 
 fn sense_with(k: &Keys, b: &Gd<Object>) {
-    let Some(context) = held::<Object>(b, &k.context) else { return };
-    let Some(mut c) = held::<Object>(&context, &k.conditions) else { return };
+    let Some(context) = held::<Object>(b, &k.context) else {
+        return;
+    };
+    let Some(mut c) = held::<Object>(&context, &k.conditions) else {
+        return;
+    };
     let last: i64 = read(&c, &k.bits);
     write(&mut c, &k.previous, last);
     write(&mut c, &k.bits, 0i64);
-    let Some(npc) = held::<Object>(b, &k.npc).filter(npc::is_alive) else { return };
-    let Some(mut memory) = held::<Object>(b, &k.memory) else { return };
-    let Some(mut mind) = held::<GSSimNpcAiSenses>(&memory, &k.mind) else { return };
+    let Some(npc) = held::<Object>(b, &k.npc).filter(npc::is_alive) else {
+        return;
+    };
+    let Some(mut memory) = held::<Object>(b, &k.memory) else {
+        return;
+    };
+    let Some(mut mind) = held::<GSSimNpcAiSenses>(&memory, &k.mind) else {
+        return;
+    };
     let own = BRAIN.own(b);
     let mut me = b.clone();
     let keep = memory_time(b);
@@ -396,8 +412,16 @@ fn sense_with(k: &Keys, b: &Gd<Object>) {
     }
     let now: f64 = read(&context, &k.now);
     let has_target = npc::has_target(&npc);
-    let target: StringName = if has_target { read(&npc, &k.target_id) } else { StringName::default() };
-    let at = if has_target { target_position(b, NOWHERE) } else { NOWHERE };
+    let target: StringName = if has_target {
+        read(&npc, &k.target_id)
+    } else {
+        StringName::default()
+    };
+    let at = if has_target {
+        target_position(b, NOWHERE)
+    } else {
+        NOWHERE
+    };
 
     let def = held::<Object>(&npc, &k.def);
     let hurt: f64 = read(b, &k.pending_damage);
@@ -458,7 +482,9 @@ fn sense_with(k: &Keys, b: &Gd<Object>) {
         listen(b, &mut c);
     }
     let squad = held::<Object>(b, &k.squad);
-    let radio = squad.as_ref().and_then(|s| held::<GSSimNpcAiSquad>(s, &k.native));
+    let radio = squad
+        .as_ref()
+        .and_then(|s| held::<GSSimNpcAiSquad>(s, &k.native));
     if let (Some(squad), Some(radio)) = (&squad, &radio)
         && read::<bool>(squad, &k.pull_reports)
     {
@@ -508,14 +534,22 @@ fn health_fraction(k: &Keys, npc: &Gd<Object>, def: &Gd<Object>) -> f64 {
             .unwrap_or(1.0);
     }
     let most: f64 = read(def, &k.max_health);
-    if most <= 0.0 { 0.0 } else { (read::<f64>(npc, &k.health) / most).clamp(0.0, 1.0) }
+    if most <= 0.0 {
+        0.0
+    } else {
+        (read::<f64>(npc, &k.health) / most).clamp(0.0, 1.0)
+    }
 }
 
 /// `memory_time()`.
 pub(crate) fn memory_time(b: &Gd<Object>) -> f64 {
     KEYS.with(|k| {
         if BRAIN.own(b) & MEMORY_TIME != 0 {
-            return b.clone().call(&k.memory_time, &[]).try_to_relaxed().unwrap_or(5.0);
+            return b
+                .clone()
+                .call(&k.memory_time, &[])
+                .try_to_relaxed()
+                .unwrap_or(5.0);
         }
         held::<Object>(b, &k.character).map_or(5.0, |c| read(&c, &k.memory_time))
     })
@@ -525,7 +559,11 @@ pub(crate) fn memory_time(b: &Gd<Object>) -> f64 {
 pub(crate) fn tactics(b: &Gd<Object>) -> f64 {
     KEYS.with(|k| {
         if BRAIN.own(b) & TACTICS != 0 {
-            return b.clone().call(&k.tactics, &[]).try_to_relaxed().unwrap_or(0.5);
+            return b
+                .clone()
+                .call(&k.tactics, &[])
+                .try_to_relaxed()
+                .unwrap_or(0.5);
         }
         held::<Object>(b, &k.character).map_or(0.5, |c| read(&c, &k.tactics))
     })
@@ -541,7 +579,9 @@ pub(crate) fn target_position(b: &Gd<Object>, fallback: Vector3) -> Vector3 {
                 .try_to()
                 .unwrap_or(fallback);
         }
-        let Some(npc) = held::<Object>(b, &k.npc).filter(npc::has_target) else { return fallback };
+        let Some(npc) = held::<Object>(b, &k.npc).filter(npc::has_target) else {
+            return fallback;
+        };
         held::<Object>(b, &k.director)
             .and_then(|d| director::candidate(&d, &read(&npc, &k.target_id)))
             .unwrap_or(fallback)
@@ -557,33 +597,54 @@ fn release_roles_on(k: &Keys, b: &Gd<Object>, own: u32, target: &StringName) {
 }
 
 /// `_report`: calls out a fresh sighting, at most once per `report_interval`.
-pub(crate) fn report_seen(b: &Gd<Object>, id: &StringName, at: Vector3, velocity: Vector3, now: f64) {
+pub(crate) fn report_seen(
+    b: &Gd<Object>,
+    id: &StringName,
+    at: Vector3,
+    velocity: Vector3,
+    now: f64,
+) {
     KEYS.with(|k| report(k, b, id, at, velocity, now));
 }
 
 fn report(k: &Keys, b: &Gd<Object>, id: &StringName, at: Vector3, velocity: Vector3, now: f64) {
-    let Some(squad) = held::<Object>(b, &k.squad) else { return };
+    let Some(squad) = held::<Object>(b, &k.squad) else {
+        return;
+    };
     if now - read::<f64>(b, &k.last_report) < read::<f64>(b, &k.report_interval)
         || tactics(b) < CALLOUT_TACTICS
     {
         return;
     }
     write(&mut b.clone(), &k.last_report, now);
-    let Some(radio) = held::<GSSimNpcAiSquad>(&squad, &k.native) else { return };
+    let Some(radio) = held::<GSSimNpcAiSquad>(&squad, &k.native) else {
+        return;
+    };
     let keep: bool = read(&squad, &k.pull_reports);
     GSSimNpcAiSquad::report(radio, keep, Some(b.clone()), id.clone(), at, velocity, now);
 }
 
 /// A squad report for `member`, when it hears it here; `None` when its own class overrides `_squad_report`.
 pub(crate) fn told(member: &Gd<Object>, r: &Report) -> Option<bool> {
-    (BRAIN.own(member) & (THINK | TOLD) == 0).then(|| informed(member, &r.enemy, r.position, r.velocity, r.at))
+    (BRAIN.own(member) & (THINK | TOLD) == 0)
+        .then(|| informed(member, &r.enemy, r.position, r.velocity, r.at))
 }
 
 /// `_squad_report`: whether the report was news.
-pub(crate) fn informed(b: &Gd<Object>, enemy: &StringName, at: Vector3, velocity: Vector3, seen_at: f64) -> bool {
+pub(crate) fn informed(
+    b: &Gd<Object>,
+    enemy: &StringName,
+    at: Vector3,
+    velocity: Vector3,
+    seen_at: f64,
+) -> bool {
     KEYS.with(|k| {
-        let Some(context) = held::<Object>(b, &k.context) else { return false };
-        let Some(mut mind) = mind(k, b) else { return false };
+        let Some(context) = held::<Object>(b, &k.context) else {
+            return false;
+        };
+        let Some(mut mind) = mind(k, b) else {
+            return false;
+        };
         let now: f64 = read(&context, &k.now);
         let news = mind
             .bind_mut()
@@ -638,7 +699,9 @@ fn listen_with(k: &Keys, b: &Gd<Object>, c: &mut Gd<Object>) {
         None => {
             let found = me.call(&k.find_sounds, &[]);
             me.set(&k.sounds, &found);
-            let Some(s) = held::<Object>(b, &k.sounds) else { return };
+            let Some(s) = held::<Object>(b, &k.sounds) else {
+                return;
+            };
             s
         }
     };
@@ -650,23 +713,26 @@ fn listen_with(k: &Keys, b: &Gd<Object>, c: &mut Gd<Object>) {
         }
         return;
     }
-    let Some(npc) = held::<Object>(b, &k.npc) else { return };
+    let Some(npc) = held::<Object>(b, &k.npc) else {
+        return;
+    };
     let here = npc::position(&npc);
     let world = motion::world_now(b);
     let hearing = held::<Object>(b, &k.character).map_or(1.0, |w| read(&w, &k.alertness));
-    let heard: Vec<Heard> = held::<GSSimNpcSounds>(&sounds, &k.board).map_or_else(Vec::new, |board| {
-        let near = board.bind().audible(here, world, hearing, after);
-        near.iter_shared()
-            .filter_map(|v| v.try_to::<Gd<Object>>().ok())
-            .map(|s| Heard {
-                kind: read(&s, &k.kind),
-                at: read(&s, &k.position),
-                extent: read(&s, &k.extent),
-                until: read(&s, &k.expires_at),
-                owner: read(&s, &k.owner),
-            })
-            .collect()
-    });
+    let heard: Vec<Heard> =
+        held::<GSSimNpcSounds>(&sounds, &k.board).map_or_else(Vec::new, |board| {
+            let near = board.bind().audible(here, world, hearing, after);
+            near.iter_shared()
+                .filter_map(|v| v.try_to::<Gd<Object>>().ok())
+                .map(|s| Heard {
+                    kind: read(&s, &k.kind),
+                    at: read(&s, &k.position),
+                    extent: read(&s, &k.extent),
+                    until: read(&s, &k.expires_at),
+                    owner: read(&s, &k.owner),
+                })
+                .collect()
+        });
     let now = clock(b);
     let mut turn_to = NOWHERE;
     for s in heard {
@@ -683,7 +749,11 @@ fn listen_with(k: &Keys, b: &Gd<Object>, c: &mut Gd<Object>) {
             }
             KIND_COMBAT => {
                 raise(k, c, HEAR_COMBAT);
-                let id = if is_enemy(b, &s.owner) { s.owner } else { StringName::from("#noise") };
+                let id = if is_enemy(b, &s.owner) {
+                    s.owner
+                } else {
+                    StringName::from("#noise")
+                };
                 remember_noise(k, b, &id, s.at, now);
                 turn_to = s.at;
             }
@@ -750,7 +820,10 @@ impl GSSimNpcAiThink {
     #[func]
     fn is_enemy(&self, brain: Gd<Object>, id: StringName) -> bool {
         crate::calls::hit("GSSimNpcAiThink.is_enemy");
-        KEYS.with(|k| held::<Object>(&brain, &k.director).is_some_and(|d| director::candidate(&d, &id).is_some()))
+        KEYS.with(|k| {
+            held::<Object>(&brain, &k.director)
+                .is_some_and(|d| director::candidate(&d, &id).is_some())
+        })
     }
 
     /// `_report`.

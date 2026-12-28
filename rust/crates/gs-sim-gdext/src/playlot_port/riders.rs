@@ -31,7 +31,8 @@ struct Rider {
 /// Everybody riding a vehicle that is there.
 fn riders(vehicles: &Gd<Object>, players: &AnyDictionary) -> Vec<Rider> {
     let table = |of: &Gd<Object>, name: &str| of.get(name).try_to::<AnyDictionary>().ok();
-    let Some(seated) = child(vehicles, "ride").and_then(|ride| table(&ride, "_rider_vehicle")) else {
+    let Some(seated) = child(vehicles, "ride").and_then(|ride| table(&ride, "_rider_vehicle"))
+    else {
         return Vec::new();
     };
     if seated.is_empty() {
@@ -49,7 +50,12 @@ fn riders(vehicles: &Gd<Object>, players: &AnyDictionary) -> Vec<Rider> {
             }
             let vehicle_id = seated.get(&id)?;
             let vehicle = object(&all.get(&vehicle_id)?)?;
-            Some(Rider { id, player, vehicle_id, vehicle })
+            Some(Rider {
+                id,
+                player,
+                vehicle_id,
+                vehicle,
+            })
         })
         .collect()
 }
@@ -68,7 +74,10 @@ fn velocity(vehicle: &Gd<Object>) -> Vector3 {
 
 /// `GSVehicleInstance.driver`: whoever is in the first taken seat that drives.
 fn driver(vehicle: &Gd<Object>) -> Option<Variant> {
-    let seats = child(vehicle, "def")?.get("seats").try_to::<AnyArray>().ok()?;
+    let seats = child(vehicle, "def")?
+        .get("seats")
+        .try_to::<AnyArray>()
+        .ok()?;
     let occupants = vehicle.get("occupants").try_to::<AnyDictionary>().ok()?;
     seats.iter_shared().find_map(|seat| {
         let seat = object(&seat)?;
@@ -87,7 +96,10 @@ fn finite(value: f64) -> f64 {
 /// Writes `asked` (a `GSFpsCommand`) into `drive` (a new `GSVehicleCommand`) for a vehicle rolling at `forward`. W and S are
 /// the throttle, A and D the wheel, crouch the brake and jump the handbrake; S brakes while the car still rolls forward.
 fn drive_with(drive: &mut Gd<Object>, asked: &Gd<Object>, forward: f64) {
-    let moved = asked.get("move").try_to::<Vector2>().unwrap_or(Vector2::ZERO);
+    let moved = asked
+        .get("move")
+        .try_to::<Vector2>()
+        .unwrap_or(Vector2::ZERO);
     let buttons = asked.get("buttons").try_to::<i64>().unwrap_or(0);
     let mut throttle = finite(f64::from(moved.y)).clamp(-1.0, 1.0);
     let mut brake = if buttons & CROUCH == 0 { 0.0 } else { 1.0 };
@@ -100,7 +112,10 @@ fn drive_with(drive: &mut Gd<Object>, asked: &Gd<Object>, forward: f64) {
     }
     let angle = |name: &str| finite(number(&asked.get(name)).unwrap_or(0.0).to_radians());
     drive.set("throttle", &throttle.to_variant());
-    drive.set("steer", &finite(f64::from(moved.x)).clamp(-1.0, 1.0).to_variant());
+    drive.set(
+        "steer",
+        &finite(f64::from(moved.x)).clamp(-1.0, 1.0).to_variant(),
+    );
     drive.set("brake", &brake.to_variant());
     drive.set("handbrake", &(buttons & JUMP != 0).to_variant());
     drive.set("aim_yaw", &angle("yaw").to_variant());
@@ -112,13 +127,23 @@ impl GSSimPlaylotTick {
     /// Turns each driver's movement keys into what their vehicle is asked for; a passenger's do nothing. `command` is
     /// `GSVehicleCommand`'s script. A spawner whose class has its own `set_command` is asked.
     #[func]
-    fn drive_vehicles(&self, vehicles: Option<Gd<Object>>, players: AnyDictionary, mut command: Gd<Object>) {
+    fn drive_vehicles(
+        &self,
+        vehicles: Option<Gd<Object>>,
+        players: AnyDictionary,
+        mut command: Gd<Object>,
+    ) {
         crate::calls::hit("GSSimPlaylotTick.drive_vehicles");
         let Some(mut vehicles) = vehicles else {
             return;
         };
         for rider in riders(&vehicles, &players) {
-            let Rider { id, mut player, vehicle_id, mut vehicle } = rider;
+            let Rider {
+                id,
+                mut player,
+                vehicle_id,
+                mut vehicle,
+            } = rider;
             let Some(node) = body(&vehicle) else {
                 continue;
             };
@@ -153,7 +178,12 @@ impl GSSimPlaylotTick {
         let Some(vehicles) = vehicles else {
             return;
         };
-        for Rider { mut player, vehicle, .. } in riders(&vehicles, &players) {
+        for Rider {
+            mut player,
+            vehicle,
+            ..
+        } in riders(&vehicles, &players)
+        {
             let at = vector(&player, "global_position").to_variant();
             let moving = velocity(&vehicle).to_variant();
             if PLAYER.own(&player) & ADOPT != 0 {

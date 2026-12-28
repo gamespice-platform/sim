@@ -224,8 +224,7 @@ fn hold(carrier: &Gd<Node3D>, grip: Option<Vector3>, k: &Names) {
     let mut local = Vector3::INF;
     if let Some(at) = grip {
         figure.set_meta(&k.flag_grip, &true.to_variant());
-        let skeleton =
-            field::<Gd<Node3D>>(&figure, &k._skeleton).filter(|s| s.is_inside_tree());
+        let skeleton = field::<Gd<Node3D>>(&figure, &k._skeleton).filter(|s| s.is_inside_tree());
         if let Some(skeleton) = skeleton.filter(|_| at.is_finite()) {
             local = skeleton.get_global_transform().affine_inverse() * at;
         }

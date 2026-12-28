@@ -142,8 +142,7 @@ impl Buffer {
     pub fn late(&mut self, tick: i64, received: i64) -> Option<Moved> {
         self.late_fed = true;
         let period = self.settings.ticks_per_snapshot;
-        let lost =
-            self.last_late_tick >= 0 && (tick - self.last_late_tick) as f64 > period * 1.5;
+        let lost = self.last_late_tick >= 0 && (tick - self.last_late_tick) as f64 > period * 1.5;
         self.last_late_tick = self.last_late_tick.max(tick);
         self.lateness.push(((received - tick).max(0) as f64, lost));
         if self.lateness.len() > LATENESS_WINDOW {

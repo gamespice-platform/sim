@@ -335,7 +335,14 @@ impl GSSimWorld {
     /// The game's say over player [param id]'s damage, when it changes: what it deals and takes is multiplied, [param
     /// safe] refuses all of it, and before tick [param guarded_until] only its own hurts it. Forgotten with the player.
     #[func]
-    pub(crate) fn set_standing(&mut self, id: i64, dealt: f64, taken: f64, safe: bool, guarded_until: i64) {
+    pub(crate) fn set_standing(
+        &mut self,
+        id: i64,
+        dealt: f64,
+        taken: f64,
+        safe: bool,
+        guarded_until: i64,
+    ) {
         crate::calls::hit("GSSimWorld.set_standing");
         let standing = Standing {
             dealt,

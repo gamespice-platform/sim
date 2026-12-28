@@ -92,7 +92,9 @@ impl GSSimZzTurrets {
             let pitch = turned(field(&sentry, "pitch"), want_pitch, step);
             sentry.set("yaw", &yaw.to_variant());
             sentry.set("pitch", &pitch.to_variant());
-            let off = apart(yaw, want_yaw).abs().max(apart(pitch, want_pitch).abs());
+            let off = apart(yaw, want_yaw)
+                .abs()
+                .max(apart(pitch, want_pitch).abs());
             if off.to_degrees() > field(&sentry, "tolerance") || now < field(&sentry, "_ready_at") {
                 continue;
             }

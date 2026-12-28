@@ -8,7 +8,7 @@ use godot::prelude::*;
 
 use super::draw::YAW_STEPS;
 use super::{Keys, Shape, number};
-use crate::names::{held, read, write, read_array};
+use crate::names::{held, read, read_array, write};
 
 /// `GSVehicleNetSync.SPEED_BITS`: km/h.
 const SPEED_MAX: i64 = (1 << 12) - 1;
@@ -29,7 +29,8 @@ pub(super) fn pull(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
             super::playlot_prop::pull_weapon(behaviour);
         }
         Shape::Prop => {
-            let Some(prop) = held::<Node3D>(behaviour, &k.prop).filter(|p| p.is_inside_tree()) else {
+            let Some(prop) = held::<Node3D>(behaviour, &k.prop).filter(|p| p.is_inside_tree())
+            else {
                 return;
             };
             let at = prop.get_global_transform();

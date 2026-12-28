@@ -97,7 +97,12 @@ impl GSSimCoinClient {
     #[func]
     fn wire(&self, command: Gd<Object>, writer: Gd<Object>, reader: Gd<Object>, input: Gd<Object>) {
         crate::calls::hit("GSSimCoinClient.wire");
-        *self.wire.borrow_mut() = Some(Wire { command, writer, reader, input });
+        *self.wire.borrow_mut() = Some(Wire {
+            command,
+            writer,
+            reader,
+            input,
+        });
     }
 
     /// Where the player wants to go, length 0..1: the `steer` hook, keys, or a finger (or a held mouse button).
@@ -125,9 +130,10 @@ impl GSSimCoinClient {
             if !client.get(&keys.touching).booleanize() {
                 return Vector2::ZERO;
             }
-            let (Some(mut game), Some(mut view)) =
-                (alive::<Object>(&client, &keys.game), alive::<Object>(&client, &keys.view))
-            else {
+            let (Some(mut game), Some(mut view)) = (
+                alive::<Object>(&client, &keys.game),
+                alive::<Object>(&client, &keys.view),
+            ) else {
                 return Vector2::ZERO;
             };
             let local = client.get(&keys.local_id);
@@ -135,7 +141,10 @@ impl GSSimCoinClient {
                 return Vector2::ZERO;
             };
             let touch = client.get(&keys.touch_at);
-            let target: Vector2 = view.call("to_arena", &[touch]).try_to().unwrap_or(Vector2::ZERO);
+            let target: Vector2 = view
+                .call("to_arena", &[touch])
+                .try_to()
+                .unwrap_or(Vector2::ZERO);
             // Read again: `to_arena` ran script.
             let toward = target - read::<Vector2>(&me, &keys.position);
             if toward.length() > player_radius as f32 * 0.5 {
@@ -168,7 +177,10 @@ impl GSSimCoinClient {
             };
             // The clock decides how many ticks this frame is worth and which tick an input is for, a little
             // ahead of the server; earlier passes count back from `input_tick`.
-            let ticks: i64 = clock.call("advance", &[delta.to_variant()]).try_to().unwrap_or(0);
+            let ticks: i64 = clock
+                .call("advance", &[delta.to_variant()])
+                .try_to()
+                .unwrap_or(0);
             let local_id: i64 = local.try_to().unwrap_or(0);
             for pass in 0..ticks {
                 if !clock.call("is_synced", &[]).booleanize() || local_id == 0 {
@@ -176,7 +188,10 @@ impl GSSimCoinClient {
                 }
                 let latest: i64 = clock.call("input_tick", &[]).try_to().unwrap_or(0);
                 if let Some(mut bridge) = alive::<Object>(&client, &keys.bridge) {
-                    bridge.call("client_tick", &[(latest - (ticks - 1 - pass)).to_variant(), intent.clone()]);
+                    bridge.call(
+                        "client_tick",
+                        &[(latest - (ticks - 1 - pass)).to_variant(), intent.clone()],
+                    );
                 }
             }
         });
@@ -191,9 +206,10 @@ impl GSSimCoinClient {
             return;
         };
         KEYS.with(|keys| {
-            let (Some(mut net), Some(mut game)) =
-                (alive::<Object>(&bridge, &keys.net), alive::<Object>(&bridge, &keys.game))
-            else {
+            let (Some(mut net), Some(mut game)) = (
+                alive::<Object>(&bridge, &keys.net),
+                alive::<Object>(&bridge, &keys.game),
+            ) else {
                 return;
             };
             let Some(mut clock) = alive::<Object>(&net, &keys.clock) else {
@@ -224,13 +240,18 @@ impl GSSimCoinClient {
             history.call("push", &[sent.to_variant()]);
 
             // `recent` returns a fresh typed array: this one goes last whatever the history did with it.
-            let mut copies = history.call("recent", &[(input_copies - 1).to_variant(), (tick - 1).to_variant()]);
+            let mut copies = history.call(
+                "recent",
+                &[(input_copies - 1).to_variant(), (tick - 1).to_variant()],
+            );
             copies.call("append", &[sent.to_variant()]);
             let Ok(mut batch) = wire.writer.call("new", &[]).try_to::<Gd<Object>>() else {
                 return;
             };
-            wire.input.call("write_batch", &[batch.to_variant(), copies]);
-            let mut payload: PackedByteArray = net.call("encode_ack", &[]).try_to().unwrap_or_default();
+            wire.input
+                .call("write_batch", &[batch.to_variant(), copies]);
+            let mut payload: PackedByteArray =
+                net.call("encode_ack", &[]).try_to().unwrap_or_default();
             let body: PackedByteArray = batch.call("to_bytes", &[]).try_to().unwrap_or_default();
             payload.extend_array(&body);
             if let Some(mut link) = alive::<Object>(&bridge, &keys.link) {
@@ -268,7 +289,9 @@ impl GSSimCoinClient {
         {
             return clock.call("render_alpha", &[]).try_to().unwrap_or(0.0);
         }
-        Engine::singleton().get_physics_interpolation_fraction().clamp(0.0, 1.0)
+        Engine::singleton()
+            .get_physics_interpolation_fraction()
+            .clamp(0.0, 1.0)
     }
 
     /// Once a frame: scales the largest arena to the window, letterboxed, centres the one being played in it,
@@ -279,7 +302,8 @@ impl GSSimCoinClient {
         KEYS.with(|keys| {
             let window = view.get_viewport_rect().size;
             let fit = (window.x / largest.x).min(window.y / largest.y);
-            let walls = alive::<Object>(&view, &keys.game).map_or(largest, |game| read(&game, &keys.size));
+            let walls =
+                alive::<Object>(&view, &keys.game).map_or(largest, |game| read(&game, &keys.size));
             view.set_scale(Vector2::new(fit, fit));
             view.set_position((window - walls * fit) * 0.5);
             view.queue_redraw();
@@ -293,7 +317,10 @@ impl GSSimCoinClient {
         KEYS.with(|keys| {
             let mut canvas = view.clone().upcast::<CanvasItem>();
             let zoom = view.get_scale().x;
-            let outside = Rect2::new(-view.get_position() / zoom, view.get_viewport_rect().size / zoom);
+            let outside = Rect2::new(
+                -view.get_position() / zoom,
+                view.get_viewport_rect().size / zoom,
+            );
             // Everything outside the walls, so a small arena sits in the dark rather than in grey.
             canvas.draw_rect(outside, Color::from_rgb(0.05, 0.06, 0.08));
             let Some(game) = alive::<Object>(&view, &keys.game) else {
@@ -301,7 +328,10 @@ impl GSSimCoinClient {
             };
             let walls = Rect2::new(Vector2::ZERO, read(&game, &keys.size));
             let arena: VarDictionary = read(&game, &keys.arena);
-            let floor: Color = arena.get("floor").and_then(|value| value.try_to().ok()).unwrap_or(Color::BLACK);
+            let floor: Color = arena
+                .get("floor")
+                .and_then(|value| value.try_to().ok())
+                .unwrap_or(Color::BLACK);
             canvas.draw_rect(walls, floor);
             canvas
                 .draw_rect_ex(walls, Color::from_rgb(0.35, 0.4, 0.5))
@@ -316,7 +346,12 @@ impl GSSimCoinClient {
             let Some(font) = ThemeDb::singleton().get_fallback_font() else {
                 return;
             };
-            let alpha: f64 = view.clone().upcast::<Object>().call("frame_alpha", &[]).try_to().unwrap_or(0.0);
+            let alpha: f64 = view
+                .clone()
+                .upcast::<Object>()
+                .call("frame_alpha", &[])
+                .try_to()
+                .unwrap_or(0.0);
             let players: VarDictionary = read(&game, &keys.players);
             let gestures: VarDictionary = read(&view, &keys.gestures);
             let local: i64 = read(&view, &keys.local_id);
@@ -336,13 +371,28 @@ impl GSSimCoinClient {
                         .done();
                 }
                 let name: GString = read(&who, &keys.name);
-                centred(&mut canvas, &font, at + Vector2::new(-60.0, -radius - 8.0), &name, 16);
-                let Some(shown) = gestures.get(&id).and_then(|value| value.try_to::<VarArray>().ok()) else {
+                centred(
+                    &mut canvas,
+                    &font,
+                    at + Vector2::new(-60.0, -radius - 8.0),
+                    &name,
+                    16,
+                );
+                let Some(shown) = gestures
+                    .get(&id)
+                    .and_then(|value| value.try_to::<VarArray>().ok())
+                else {
                     continue;
                 };
                 if shown.len() > 1 && now < shown.at(1).try_to::<i64>().unwrap_or(0) {
                     let text: GString = shown.at(0).try_to().unwrap_or_default();
-                    centred(&mut canvas, &font, at + Vector2::new(-60.0, radius + 18.0), &text, 14);
+                    centred(
+                        &mut canvas,
+                        &font,
+                        at + Vector2::new(-60.0, radius + 18.0),
+                        &text,
+                        14,
+                    );
                 }
             }
         });

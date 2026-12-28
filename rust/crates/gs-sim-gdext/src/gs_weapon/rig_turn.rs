@@ -100,9 +100,23 @@ struct Ads {
 }
 
 fn ads(rules: &Gd<Object>, id: &Variant, k: &Keys) -> Option<Ads> {
-    let row = rules.clone().call(&k.aim_row_for, &[id.clone()]).try_to::<AnyArray>().ok()?;
+    let row = rules
+        .clone()
+        .call(&k.aim_row_for, &[id.clone()])
+        .try_to::<AnyArray>()
+        .ok()?;
     let n = row.get(0)?.try_to::<PackedFloat64Array>().ok()?;
-    let &[enabled, aim_time, move_speed, spread, recoil, fire_min, view_scale, wall_shot] = n.as_slice() else {
+    let &[
+        enabled,
+        aim_time,
+        move_speed,
+        spread,
+        recoil,
+        fire_min,
+        view_scale,
+        wall_shot,
+    ] = n.as_slice()
+    else {
         return None;
     };
     Some(Ads {
@@ -124,7 +138,11 @@ fn look(direction: Vector3) -> Basis {
         return Basis::IDENTITY;
     }
     let dir = direction.normalized();
-    let up = if dir.dot(Vector3::UP).abs() < 0.999 { Vector3::UP } else { Vector3::FORWARD };
+    let up = if dir.dot(Vector3::UP).abs() < 0.999 {
+        Vector3::UP
+    } else {
+        Vector3::FORWARD
+    };
     let z = -dir;
     let x = up.cross(z).normalized();
     Basis::from_cols(x, z.cross(x), z)
@@ -150,7 +168,13 @@ impl<'a> Held<'a> {
         if let Some(def) = &def {
             aim_row(&rig.me, def, rig.aw, keys);
         }
-        Self { def, rules, ads: None, art: None, k }
+        Self {
+            def,
+            rules,
+            ads: None,
+            art: None,
+            k,
+        }
     }
 
     fn ads(&mut self) -> Option<&Ads> {
@@ -163,7 +187,13 @@ impl<'a> Held<'a> {
     fn art(&mut self, rig: &Rig) -> Option<Gd<Object>> {
         let k = self.k;
         self.art
-            .get_or_insert_with(|| rig.me.clone().call(&k.current_art, &[]).try_to::<Gd<Object>>().ok())
+            .get_or_insert_with(|| {
+                rig.me
+                    .clone()
+                    .call(&k.current_art, &[])
+                    .try_to::<Gd<Object>>()
+                    .ok()
+            })
             .clone()
     }
 }
@@ -189,9 +219,17 @@ fn sprint_barrel(rig: &mut Rig, ctx: &mut Gd<Object>, hand: &mut Held, k: &Keys)
     let Some(art) = hand.art(rig) else { return };
     let mut degrees = read::<Vector3>(&art, &k.sprint_rotation);
     if !degrees.is_finite() {
-        degrees = rig.me.call(&k._sprint_rotation, &[art.to_variant()]).try_to().unwrap_or_default();
+        degrees = rig
+            .me
+            .call(&k._sprint_rotation, &[art.to_variant()])
+            .try_to()
+            .unwrap_or_default();
     }
-    let radians = Vector3::new(degrees.x.to_radians(), degrees.y.to_radians(), degrees.z.to_radians());
+    let radians = Vector3::new(
+        degrees.x.to_radians(),
+        degrees.y.to_radians(),
+        degrees.z.to_radians(),
+    );
     let turned = Basis::from_euler(EulerOrder::YXZ, radians) * Vector3::FORWARD;
     write(ctx, &k.direction, (look(direction) * turned).normalized());
 }
@@ -203,7 +241,11 @@ fn unread(rig: &Rig, command: &Gd<Object>, ctx: &Gd<Object>, k: &Keys, keys: &Ri
         && buttons & ATTACK != 0
         && read::<i64>(ctx, &k.tick) < read::<i64>(&rig.a, &k._next_use_tick)
         && !switching(rig, keys)
-        && rig.a.clone().call(&k.is_cooling_for, &[command.to_variant(), ctx.to_variant()]).booleanize()
+        && rig
+            .a
+            .clone()
+            .call(&k.is_cooling_for, &[command.to_variant(), ctx.to_variant()])
+            .booleanize()
 }
 
 /// The held gun as a wall meets it.
@@ -222,9 +264,18 @@ fn wall_turn(rig: &Rig, eye: Transform3D, gun: &Barrel, k: &Keys) -> Option<Basi
     let node = held::<Node3D>(&rig.me, &k._player).filter(|n| n.is_inside_tree())?;
     let mut space = node.get_world_3d()?.get_direct_space_state()?;
     let slot = turn::with(rig.a.clone(), |t| t.current());
-    let fitting = if rig.aw { &k.fitting_at } else { &k.fitting_ref };
+    let fitting = if rig.aw {
+        &k.fitting_at
+    } else {
+        &k.fitting_ref
+    };
     let fitting = rig.a.clone().call(fitting, &[slot.to_variant()]);
-    let muzzle = gun.art.clone().call(&k.hip_muzzle, &[fitting]).try_to::<Vector3>().ok()?;
+    let muzzle = gun
+        .art
+        .clone()
+        .call(&k.hip_muzzle, &[fitting])
+        .try_to::<Vector3>()
+        .ok()?;
     let mask = held::<Object>(&rig.me, &k._fx).map_or_else(
         || read::<i64>(&rig.me, &k.wall_shot_mask),
         |fx| read::<i64>(&fx, &k.collision_mask),
@@ -233,7 +284,11 @@ fn wall_turn(rig: &Rig, eye: Transform3D, gun: &Barrel, k: &Keys) -> Option<Basi
     if let Ok(body) = node.try_cast::<CollisionObject3D>() {
         exclude.push(body.get_rid());
     }
-    let stops = Stops { mask: mask as u32, ignore_characters: true, exclude };
+    let stops = Stops {
+        mask: mask as u32,
+        ignore_characters: true,
+        exclude,
+    };
     let (row, bound) = (gun.wall, gun.bound);
     let gun = Gun {
         numbers: numbers(row),
@@ -258,14 +313,24 @@ fn wall_turn(rig: &Rig, eye: Transform3D, gun: &Barrel, k: &Keys) -> Option<Basi
 /// Turns the context's direction to where a wall has pushed the barrel, from the carrier's eye, aim and speed, so a
 /// server, a prediction and a replay agree. The origin stays the eye: a muzzle inside the wall would shoot through it.
 fn wall_barrel(rig: &mut Rig, ctx: &mut Gd<Object>, hand: &mut Held, bound: bool, k: &Keys) {
-    if held::<Node3D>(&rig.me, &k._player).is_none() || !hand.ads().is_some_and(|ads| ads.wall_shot) {
+    if held::<Node3D>(&rig.me, &k._player).is_none() || !hand.ads().is_some_and(|ads| ads.wall_shot)
+    {
         return;
     }
     let Some(art) = hand.art(rig) else { return };
-    let (Some(def), Some(rules)) = (&hand.def, &hand.rules) else { return };
+    let (Some(def), Some(rules)) = (&hand.def, &hand.rules) else {
+        return;
+    };
     let id = art.get(&k.id);
-    let other = if id == def.get(&k.id) { None } else { ads(rules, &id, k) };
-    let Some(row) = other.as_ref().or(hand.ads.as_ref().and_then(Option::as_ref)) else {
+    let other = if id == def.get(&k.id) {
+        None
+    } else {
+        ads(rules, &id, k)
+    };
+    let Some(row) = other
+        .as_ref()
+        .or(hand.ads.as_ref().and_then(Option::as_ref))
+    else {
         return;
     };
     let direction = read::<Vector3>(ctx, &k.direction);
@@ -289,12 +354,23 @@ fn wall_barrel(rig: &mut Rig, ctx: &mut Gd<Object>, hand: &mut Held, bound: bool
     };
     let eye = Transform3D::new(look(direction), read::<Vector3>(ctx, &k.origin));
     if let Some(turn) = wall_turn(rig, eye, &gun, k).filter(|turn| *turn != Basis::IDENTITY) {
-        write(ctx, &k.direction, (eye.basis * (turn * Vector3::FORWARD)).normalized());
+        write(
+            ctx,
+            &k.direction,
+            (eye.basis * (turn * Vector3::FORWARD)).normalized(),
+        );
     }
 }
 
 /// Whether the aim button counts: the server does not take it on trust.
-fn can_aim(rig: &Rig, command: &Gd<Object>, ctx: Option<&Gd<Object>>, hand: &mut Held, k: &Keys, keys: &RigKeys) -> bool {
+fn can_aim(
+    rig: &Rig,
+    command: &Gd<Object>,
+    ctx: Option<&Gd<Object>>,
+    hand: &mut Held,
+    k: &Keys,
+    keys: &RigKeys,
+) -> bool {
     if read::<i64>(command, &k.buttons) & read::<i64>(&rig.me, &k.ads_button) == 0 {
         return false;
     }
@@ -304,7 +380,9 @@ fn can_aim(rig: &Rig, command: &Gd<Object>, ctx: Option<&Gd<Object>>, hand: &mut
     hand.ads().is_some_and(|ads| ads.enabled)
         && !switching(rig, keys)
         && !read::<bool>(&rig.a, &k._reloading)
-        && hand.art(rig).is_none_or(|art| read::<bool>(&art, &k.aim_enabled))
+        && hand
+            .art(rig)
+            .is_none_or(|art| read::<bool>(&art, &k.aim_enabled))
 }
 
 /// The values the sights change on a tuning for one arsenal tick, in the order `aimed` writes them.
@@ -323,11 +401,18 @@ fn scaled(k: &Keys) -> [&StringName; 8] {
 
 /// The class's `spread_aim`, `spread_hip` and `recoil_aim` for a tuning that sets none of its own.
 fn preset(rig: &mut Rig, b: &Gd<Object>, def: &Gd<Object>, k: &Keys) -> Vector3 {
-    let key = (def.instance_id().to_i64(), b.get(&k.accuracy_class).stringify().to_string());
+    let key = (
+        def.instance_id().to_i64(),
+        b.get(&k.accuracy_class).stringify().to_string(),
+    );
     if let Some(known) = PRESET.with_borrow(|p| p.get(&key).copied()) {
         return known;
     }
-    let made = rig.me.call(&k._class_preset, &[b.to_variant(), def.to_variant()]).try_to().unwrap_or(Vector3::ONE);
+    let made = rig
+        .me
+        .call(&k._class_preset, &[b.to_variant(), def.to_variant()])
+        .try_to()
+        .unwrap_or(Vector3::ONE);
     PRESET.with_borrow_mut(|p| {
         if p.len() >= PRESETS {
             p.clear();
@@ -367,7 +452,8 @@ fn aimed(
     let seconds = if ads.aim_time > 0.0 {
         ads.aim_time
     } else {
-        art.as_ref().map_or(NO_ART_AIM_TIME, |art| read::<f64>(art, &k.aim_time))
+        art.as_ref()
+            .map_or(NO_ART_AIM_TIME, |art| read::<f64>(art, &k.aim_time))
     };
     let rate = read::<i64>(&rig.me, &k.tick_rate) as f64;
     let ramp = (ticks as f64 / (seconds * rate).max(1.0)).clamp(0.0, 1.0);
@@ -401,13 +487,25 @@ fn aimed(
     }
     let buttons = read::<i64>(command, &k.buttons);
     let held_back = (ramp < ads.fire_min && buttons & ATTACK != 0)
-        .then(|| command.clone().call(&k.duplicate_command, &[]).try_to::<Gd<Object>>().ok())
+        .then(|| {
+            command
+                .clone()
+                .call(&k.duplicate_command, &[])
+                .try_to::<Gd<Object>>()
+                .ok()
+        })
         .flatten()
         .map(|mut held| {
             write(&mut held, &k.buttons, buttons & !ATTACK);
             held
         });
-    let out = arsenal::full(rig.a.clone(), held_back.as_ref().unwrap_or(command), ctx, previous, gate);
+    let out = arsenal::full(
+        rig.a.clone(),
+        held_back.as_ref().unwrap_or(command),
+        ctx,
+        previous,
+        gate,
+    );
     for (name, value) in names.iter().zip(kept) {
         write(&mut b, name, value);
     }
@@ -415,7 +513,10 @@ fn aimed(
     if read::<bool>(&out, &k.used) && read::<StringName>(&out, &k.kind) == k.shot {
         let quick = ramp < 1.0 && art.is_some_and(|art| read::<bool>(&art, &k.aim_scoped));
         if let Ok(shots) = out.get(&k.shots).try_to::<AnyArray>() {
-            for mut shot in shots.iter_shared().filter_map(|s| s.try_to::<Gd<Object>>().ok()) {
+            for mut shot in shots
+                .iter_shared()
+                .filter_map(|s| s.try_to::<Gd<Object>>().ok())
+            {
                 shot.set_meta(&k.ads_progress, &ramp.to_variant());
                 shot.set_meta(&k.quickscope, &quick.to_variant());
             }
@@ -425,11 +526,19 @@ fn aimed(
 }
 
 /// The bash on this tick, `None` when none was asked for or it may not start.
-fn bash(rig: &mut Rig, command: &Gd<Object>, ctx: &Gd<Object>, tick: i64, k: &Keys, keys: &RigKeys) -> Option<Gd<Object>> {
+fn bash(
+    rig: &mut Rig,
+    command: &Gd<Object>,
+    ctx: &Gd<Object>,
+    tick: i64,
+    k: &Keys,
+    keys: &RigKeys,
+) -> Option<Gd<Object>> {
     if read::<i64>(command, &k.buttons) & ALT == 0 {
         return None;
     }
-    let before = held::<Object>(&rig.me, &k._previous_command).map_or(0, |p| read::<i64>(&p, &k.buttons));
+    let before =
+        held::<Object>(&rig.me, &k._previous_command).map_or(0, |p| read::<i64>(&p, &k.buttons));
     if before & ALT != 0
         || !read::<bool>(&rig.me, &k.allow_bash)
         || switching(rig, keys)
@@ -448,9 +557,14 @@ fn bash(rig: &mut Rig, command: &Gd<Object>, ctx: &Gd<Object>, tick: i64, k: &Ke
     bash.call(&k.for_def, &[def.to_variant()]);
     rig.a.call(&k.cancel_reload, &[]);
     write(&mut rig.me, &k._reload_started, -1_i64);
-    let out = bash.call(&k.use_it, &[ctx.to_variant()]).try_to::<Gd<Object>>().ok()?;
+    let out = bash
+        .call(&k.use_it, &[ctx.to_variant()])
+        .try_to::<Gd<Object>>()
+        .ok()?;
     if read::<bool>(&out, &k.used) {
-        let wait = turn::with(rig.a.clone(), |t| t.ticks(&def, read::<i64>(&out, &k.cooldown_ticks)));
+        let wait = turn::with(rig.a.clone(), |t| {
+            t.ticks(&def, read::<i64>(&out, &k.cooldown_ticks))
+        });
         write(&mut rig.me, &k._bash_ready_tick, tick + wait.max(1));
     }
     Some(out)
@@ -466,12 +580,23 @@ fn close(rig: &mut Rig, command: &Gd<Object>, tick: i64, lane: Lane, clock: &mut
 }
 
 /// A tick with no button down: no aim, bash or use, only what every tick does. A row is the arsenal's idle posture.
-fn idle(rig: &mut Rig, command: &Gd<Object>, tick: i64, row: Option<(PackedFloat64Array, bool)>, clock: &mut Clock, k: &Keys) -> Option<Gd<Object>> {
+fn idle(
+    rig: &mut Rig,
+    command: &Gd<Object>,
+    tick: i64,
+    row: Option<(PackedFloat64Array, bool)>,
+    clock: &mut Clock,
+    k: &Keys,
+) -> Option<Gd<Object>> {
     clock.count(false);
     rig.before(tick);
     clock.lap(Part::IdlePre);
     let out = match row {
-        Some((row, still)) => rig.a.call(&k.idle_tick_row, &[row.to_variant(), still.to_variant()]).try_to().ok(),
+        Some((row, still)) => rig
+            .a
+            .call(&k.idle_tick_row, &[row.to_variant(), still.to_variant()])
+            .try_to()
+            .ok(),
         None => arsenal::idle(rig.a.clone()),
     };
     clock.lap(Part::IdleArsenal);
@@ -516,11 +641,18 @@ impl GSSimRigTurn {
                 None => {
                     let previous = rig.me.get(&k._previous_command);
                     let idle_now = idle_for::answer(&rig.a, &command, &previous, gate)
-                        .unwrap_or_else(|| rig.a.call(&k.is_idle_for, &[command.to_variant(), previous]).booleanize());
+                        .unwrap_or_else(|| {
+                            rig.a
+                                .call(&k.is_idle_for, &[command.to_variant(), previous])
+                                .booleanize()
+                        });
                     if idle_now {
                         return idle(rig, &command, tick, None, &mut clock, k);
                     }
-                    rig.me.call(&k._context_for, &[tick.to_variant()]).try_to::<Gd<Object>>().ok()?
+                    rig.me
+                        .call(&k._context_for, &[tick.to_variant()])
+                        .try_to::<Gd<Object>>()
+                        .ok()?
                 }
             };
             write(&mut ctx, &k.tick, tick);
@@ -545,7 +677,9 @@ impl GSSimRigTurn {
                 rig.record(&out);
             }
             clock.lap(Part::Use);
-            if let Some(hit) = bash(rig, &command, &ctx, tick, k, keys).filter(|hit| read::<bool>(hit, &k.used)) {
+            if let Some(hit) =
+                bash(rig, &command, &ctx, tick, k, keys).filter(|hit| read::<bool>(hit, &k.used))
+            {
                 rig.record(&hit);
                 rig.me.emit_signal(&k.bashed, &[hit.to_variant()]);
                 out = hit;
@@ -578,7 +712,13 @@ impl GSSimRigTurn {
 
     /// The tick of a trigger held inside the weapon's cadence: no aim, no use and no bash.
     #[func]
-    fn cooling_tick(&self, rig: Gd<Object>, command: Gd<Object>, tick: i64, row: PackedFloat64Array) -> Option<Gd<Object>> {
+    fn cooling_tick(
+        &self,
+        rig: Gd<Object>,
+        command: Gd<Object>,
+        tick: i64,
+        row: PackedFloat64Array,
+    ) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimRigTurn.cooling_tick");
         on(rig, |rig, k, keys| {
             write(&mut rig.me, &keys._last_tick, tick);
@@ -586,7 +726,11 @@ impl GSSimRigTurn {
             if let Some(def) = in_hand(&rig.a) {
                 aim_row(&rig.me, &def, rig.aw, keys);
             }
-            let out = rig.a.call(&k.cooling_tick_row, &[tick.to_variant(), row.to_variant()]).try_to().ok();
+            let out = rig
+                .a
+                .call(&k.cooling_tick_row, &[tick.to_variant(), row.to_variant()])
+                .try_to()
+                .ok();
             rig.switch_over();
             close(rig, &command, tick, Lane::Cooling, &mut Clock::new(false));
             out
@@ -609,7 +753,10 @@ impl GSSimRigTurn {
             rig.before(tick);
             rig.switch_over();
             close(rig, &command, tick, Lane::Full, &mut Clock::new(false));
-            outcome::nothing(&held::<Object>(&rig.a, &k._outcome_class)?, "Nothing in hand.")
+            outcome::nothing(
+                &held::<Object>(&rig.a, &k._outcome_class)?,
+                "Nothing in hand.",
+            )
         })
     }
 
@@ -681,6 +828,9 @@ impl GSSimRigTurn {
     #[func]
     fn take_phases(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRigTurn.take_phases");
-        US.iter().chain(&CALLS).map(|n| n.swap(0, Relaxed)).collect()
+        US.iter()
+            .chain(&CALLS)
+            .map(|n| n.swap(0, Relaxed))
+            .collect()
     }
 }

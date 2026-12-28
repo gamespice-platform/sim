@@ -4,8 +4,11 @@
 //! its clip, its bones and its lights are made here. The draw loop and the scare view call the
 //! functions below directly; the methods are for a tool that poses one by hand.
 
-use godot::classes::{AnimationPlayer, MeshInstance3D, OmniLight3D, RandomNumberGenerator, Skeleton3D, StandardMaterial3D};
 use godot::classes::light_3d::Param;
+use godot::classes::{
+    AnimationPlayer, MeshInstance3D, OmniLight3D, RandomNumberGenerator, Skeleton3D,
+    StandardMaterial3D,
+};
 use godot::prelude::*;
 
 use super::scares::{lerp, move_toward};
@@ -36,7 +39,13 @@ const WALK_SPEED: f64 = 1.3;
 const JAW_WIDE: f64 = 35.0;
 
 /// Her clip and its rate; a change of clip blends, except the first.
-fn play(witch: &mut Gd<Node3D>, anim: &mut Gd<AnimationPlayer>, clip: &StringName, rate: f64, k: &Keys) {
+fn play(
+    witch: &mut Gd<Node3D>,
+    anim: &mut Gd<AnimationPlayer>,
+    clip: &StringName,
+    rate: f64,
+    k: &Keys,
+) {
     if !anim.has_animation(clip) {
         return;
     }
@@ -54,13 +63,18 @@ fn play(witch: &mut Gd<Node3D>, anim: &mut Gd<AnimationPlayer>, clip: &StringNam
 /// Her head turned `angle` radians over the pose the clip has just written, cocked as she listens.
 #[allow(clippy::cast_possible_truncation)] // the engine's own quaternions
 fn turn_head(witch: &Gd<Node3D>, angle: f64, k: &Keys) {
-    let Some(mut skeleton) = held::<Skeleton3D>(witch, &k.skeleton) else { return };
+    let Some(mut skeleton) = held::<Skeleton3D>(witch, &k.skeleton) else {
+        return;
+    };
     let bone: i64 = read(witch, &k.head_bone);
     if bone < 0 {
         return;
     }
     let bone = bone as i32;
-    let cock = Quaternion::from_axis_angle(Vector3::BACK, (read::<f64>(witch, &k.listening) * LISTEN_TILT) as f32);
+    let cock = Quaternion::from_axis_angle(
+        Vector3::BACK,
+        (read::<f64>(witch, &k.listening) * LISTEN_TILT) as f32,
+    );
     let turn = Quaternion::from_axis_angle(Vector3::UP, angle as f32);
     let pose = skeleton.get_bone_pose_rotation(bone);
     skeleton.set_bone_pose_rotation(bone, pose * turn * cock);
@@ -68,7 +82,14 @@ fn turn_head(witch: &Gd<Node3D>, angle: f64, k: &Keys) {
 
 /// Puts a witch where the clock has her, walking at `speed` (measured when negative). The metres she moved.
 #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
-pub(super) fn place(witch: &mut Gd<Node3D>, at: Vector3, facing: f64, head: f64, delta: f64, speed: f64) -> f64 {
+pub(super) fn place(
+    witch: &mut Gd<Node3D>,
+    at: Vector3,
+    facing: f64,
+    head: f64,
+    delta: f64,
+    speed: f64,
+) -> f64 {
     KEYS.with(|k| {
         let last: Vector3 = read(witch, &k.last_at);
         let moved = if last == Vector3::INF {
@@ -171,11 +192,17 @@ pub(super) fn watch(clown: &mut Gd<Node3D>, target: Vector3, delta: f64) {
         write(clown, &k.jitter_left, left);
 
         let rests: Array<Basis> = read(clown, &k.eye_rest);
-        for (i, mut eye) in read::<Array<Gd<Node3D>>>(clown, &k.eyes).iter_shared().enumerate() {
+        for (i, mut eye) in read::<Array<Gd<Node3D>>>(clown, &k.eyes)
+            .iter_shared()
+            .enumerate()
+        {
             let Some(rest) = rests.get(i) else { break };
-            let Some(parent) = eye.get_parent_node_3d() else { continue };
+            let Some(parent) = eye.get_parent_node_3d() else {
+                continue;
+            };
             let dir = (parent.to_local(target) - eye.get_position()).normalized();
-            let look = Basis::looking_at_ex(-dir).done()
+            let look = Basis::looking_at_ex(-dir)
+                .done()
                 .rotated(Vector3::RIGHT, jitter.y)
                 .rotated(Vector3::UP, jitter.x);
             eye.set_basis(look.orthonormalized() * Basis::from_scale(rest.get_scale()));
@@ -194,7 +221,10 @@ pub(super) fn watch(clown: &mut Gd<Node3D>, target: Vector3, delta: f64) {
             let angle = JAW_WIDE.to_radians() * wide + ajar * (1.0 - open);
             // The bone's rest is turned (it lies along the head's X); swing about the model's X on top of it.
             let rest = skeleton.get_bone_rest(jaw).basis.get_quaternion();
-            skeleton.set_bone_pose_rotation(jaw, Quaternion::from_axis_angle(Vector3::RIGHT, -angle as f32) * rest);
+            skeleton.set_bone_pose_rotation(
+                jaw,
+                Quaternion::from_axis_angle(Vector3::RIGHT, -angle as f32) * rest,
+            );
         }
     });
 }
@@ -213,7 +243,15 @@ pub struct GSSimWitchFigure {
 #[godot_api]
 impl GSSimWitchFigure {
     #[func]
-    fn place(&self, mut witch: Gd<Node3D>, at: Vector3, facing: f64, head: f64, delta: f64, speed: f64) -> f64 {
+    fn place(
+        &self,
+        mut witch: Gd<Node3D>,
+        at: Vector3,
+        facing: f64,
+        head: f64,
+        delta: f64,
+        speed: f64,
+    ) -> f64 {
         crate::calls::hit("GSSimWitchFigure.place");
         place(&mut witch, at, facing, head, delta, speed)
     }

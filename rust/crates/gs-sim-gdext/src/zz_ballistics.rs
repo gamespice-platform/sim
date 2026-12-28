@@ -103,7 +103,12 @@ impl GSSimZzBallistics {
     /// `GSCombatManager.resolve_shot` with the shot's bullets flown when `def` has flight data. A hitscan shot's toys
     /// are pushed and its marks told on `game` at once; a flown one's as its bullets land.
     #[func]
-    pub(crate) fn resolve_shot(&self, mut game: Gd<Node>, shot: Variant, def: Option<Gd<Object>>) -> Variant {
+    pub(crate) fn resolve_shot(
+        &self,
+        mut game: Gd<Node>,
+        shot: Variant,
+        def: Option<Gd<Object>>,
+    ) -> Variant {
         crate::calls::hit("GSSimZzBallistics.resolve_shot");
         let Some(host) = self.host.as_ref() else {
             return shot;

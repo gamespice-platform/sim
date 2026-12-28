@@ -45,7 +45,13 @@ impl GSSimPosedBox {
         skip_meta: StringName,
     ) -> f64 {
         crate::calls::hit("GSSimPosedBox.body_slide");
-        slide_off(meshes.iter_shared(), &xf(eye), keep, skip_under.as_ref(), &skip_meta)
+        slide_off(
+            meshes.iter_shared(),
+            &xf(eye),
+            keep,
+            skip_under.as_ref(),
+            &skip_meta,
+        )
     }
 
     /// How far a gun pulled to the share `pull` of its distance must slide away so the plane `clear` metres ahead of the eye
@@ -116,8 +122,7 @@ pub(crate) fn slide_off(
             continue;
         }
         let to_mesh = xf(mesh.get_global_transform());
-        let Some(one) = near::slide_off_eye(eye, &inverse, &to_mesh, &own_box(&mesh), keep)
-        else {
+        let Some(one) = near::slide_off_eye(eye, &inverse, &to_mesh, &own_box(&mesh), keep) else {
             continue;
         };
         // Asked only of a part that is too near: most never are.

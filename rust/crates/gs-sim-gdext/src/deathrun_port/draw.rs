@@ -5,7 +5,7 @@ use godot::prelude::*;
 
 use super::side_of;
 use crate::names::{held, names, read, write};
-use crate::player_present::{self as present, crowd, Posed};
+use crate::player_present::{self as present, Posed, crowd};
 use crate::stock::Stock;
 
 names!(Keys {
@@ -49,7 +49,14 @@ const HELD: u32 = 16;
 const HELD_ID: u32 = 32;
 static PLAYERS: Stock = Stock::new(
     "dr_player.gd",
-    &["present_body", "present_beacon", "_atlas", "is_alive", "_show_held", "held_id"],
+    &[
+        "present_body",
+        "present_beacon",
+        "_atlas",
+        "is_alive",
+        "_show_held",
+        "held_id",
+    ],
 );
 static GAMES: Stock = Stock::new("dr_game.gd", &["team_of", "side_colour"]);
 
@@ -97,7 +104,9 @@ impl GSSimDeathrunDraw {
                 }
                 let mine = own.as_ref() == Some(&player);
                 let side = if asked {
-                    game.call(&k.team_of, &[id]).try_to_relaxed::<i64>().unwrap_or(0)
+                    game.call(&k.team_of, &[id])
+                        .try_to_relaxed::<i64>()
+                        .unwrap_or(0)
                 } else {
                     side_of(&sides, &id)
                 };
@@ -107,7 +116,10 @@ impl GSSimDeathrunDraw {
                         .unwrap_or(Color::WHITE)
                 } else {
                     let nobody = colours.get(0).unwrap_or(Color::WHITE);
-                    usize::try_from(side).ok().and_then(|s| colours.get(s)).unwrap_or(nobody)
+                    usize::try_from(side)
+                        .ok()
+                        .and_then(|s| colours.get(s))
+                        .unwrap_or(nobody)
                 };
                 // Whoever a spectator looks out of is hidden too: a camera inside a head draws the inside of it.
                 let hidden = (mine && first_person)
@@ -120,10 +132,23 @@ impl GSSimDeathrunDraw {
                 );
                 let theirs = PLAYERS.own(&player);
                 let drawn = if theirs & BODY != 0 {
-                    let args = [hidden.to_variant(), at.to_variant(), colour.to_variant(), batch.clone()];
+                    let args = [
+                        hidden.to_variant(),
+                        at.to_variant(),
+                        colour.to_variant(),
+                        batch.clone(),
+                    ];
                     player.call(&k.present_body, &args).booleanize()
                 } else {
-                    body(k, &mut player, hidden, at, colour, theirs & ATLAS != 0, &mut posed)
+                    body(
+                        k,
+                        &mut player,
+                        hidden,
+                        at,
+                        colour,
+                        theirs & ATLAS != 0,
+                        &mut posed,
+                    )
                 };
                 shown += i64::from(drawn);
                 if theirs & BEACON != 0 {
@@ -139,7 +164,13 @@ impl GSSimDeathrunDraw {
 
     /// One player's figure (`DrPlayer.present_body`), its dress always looked at. Returns the same list.
     #[func]
-    fn present_body(&self, mut player: Gd<Object>, hidden: bool, at: Vector3, colour: Color) -> VarArray {
+    fn present_body(
+        &self,
+        mut player: Gd<Object>,
+        hidden: bool,
+        at: Vector3,
+        colour: Color,
+    ) -> VarArray {
         crate::calls::hit("GSSimDeathrunDraw.present_body");
         let mut posed = Posed::default();
         let shown = KEYS.with(|k| body(k, &mut player, hidden, at, colour, true, &mut posed));
@@ -148,7 +179,13 @@ impl GSSimDeathrunDraw {
 
     /// One player's beacon (`DrPlayer.present_beacon`). Returns whether it pinged.
     #[func]
-    fn present_beacon(&self, mut player: Gd<Object>, delta: f64, at: Vector3, local_view: bool) -> bool {
+    fn present_beacon(
+        &self,
+        mut player: Gd<Object>,
+        delta: f64,
+        at: Vector3,
+        local_view: bool,
+    ) -> bool {
         crate::calls::hit("GSSimDeathrunDraw.present_beacon");
         KEYS.with(|k| marker(k, &mut player, delta, at, local_view))
     }
@@ -199,7 +236,10 @@ fn hand(k: &Keys, player: &Gd<Object>) -> (Option<Gd<Object>>, Vector4i) {
             .and_then(|s| held::<Object>(&s, &k.def))
             .map_or(0, |d| d.instance_id().to_i64());
         let switching = read::<i64>(&arsenal, &k.switch_done) >= 0;
-        (rig, Vector4i::new(slot as i32, i32::from(switching), -1, id as i32))
+        (
+            rig,
+            Vector4i::new(slot as i32, i32::from(switching), -1, id as i32),
+        )
     } else if read::<bool>(player, &k.mirrored) {
         let dealt = player
             .get(&k.dealt)
@@ -238,7 +278,11 @@ fn weapon(k: &Keys, player: &mut Gd<Object>, figure: &mut Gd<Node3D>) {
     let (times, kind) = if let Some(rig) = &rig {
         let seq = read::<i64>(rig, &k.fire_seq) % FIRE_SEQ_WRAP;
         let seen: i64 = read(player, &k.seen_fire_seq);
-        let times = if seen >= 0 { (seq - seen).rem_euclid(FIRE_SEQ_WRAP) } else { 0 };
+        let times = if seen >= 0 {
+            (seq - seen).rem_euclid(FIRE_SEQ_WRAP)
+        } else {
+            0
+        };
         if seen != seq {
             write(player, &k.seen_fire_seq, seq);
         }

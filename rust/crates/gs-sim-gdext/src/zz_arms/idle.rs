@@ -14,8 +14,14 @@ const SLOT_REV: usize = 10;
 const IDLE: i64 = 1;
 
 static RIG: Stock = Stock::new("zee_weapon_rig.gd", &["would_idle"]);
-static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["is_idle_for", "lane_for", "current"]);
-static HITSCAN: Stock = Stock::new("gs_weapon_hitscan.gd", &["tick_needs_context", "_rules_object"]);
+static ARSENAL: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &["is_idle_for", "lane_for", "current"],
+);
+static HITSCAN: Stock = Stock::new(
+    "gs_weapon_hitscan.gd",
+    &["tick_needs_context", "_rules_object"],
+);
 static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["tick_needs_context"]);
 
 /// The weapon in hand of `arsenal`.
@@ -34,7 +40,9 @@ pub(super) fn would_idle(
 ) -> bool {
     KEYS.with(|k| {
         if !RIG.extends(rig) || RIG.own(rig) != 0 {
-            return rig.call(&k.would_idle, &[command.to_variant()]).booleanize();
+            return rig
+                .call(&k.would_idle, &[command.to_variant()])
+                .booleanize();
         }
         if !read::<bool>(rig, &k.ready_for_use) {
             return false;
@@ -45,7 +53,10 @@ pub(super) fn would_idle(
         let previous = alive::<Object>(rig, &k.previous_command);
         if ARSENAL.own(&arsenal) != 0 {
             return arsenal
-                .call(&k.is_idle_for, &[command.to_variant(), previous.to_variant()])
+                .call(
+                    &k.is_idle_for,
+                    &[command.to_variant(), previous.to_variant()],
+                )
                 .booleanize();
         }
         if !gate {
@@ -82,16 +93,25 @@ pub(super) fn would_idle(
 
 /// `arsenal.idle_posture`.
 pub(super) fn read_posture(arsenal: &Gd<Object>, k: &Keys) -> Callable {
-    arsenal.get(&k.idle_posture).try_to().unwrap_or_else(|_| Callable::invalid())
+    arsenal
+        .get(&k.idle_posture)
+        .try_to()
+        .unwrap_or_else(|_| Callable::invalid())
 }
 
 /// `tick_needs_context` of the weapon in hand, whose arsenal has nobody to answer its posture.
 fn needs_context(arsenal: &Gd<Object>, k: &Keys) -> bool {
-    let Some(mut behaviour) = slot_of(arsenal, k).and_then(|slot| alive::<Object>(&slot, &k.behaviour)) else {
+    let Some(mut behaviour) =
+        slot_of(arsenal, k).and_then(|slot| alive::<Object>(&slot, &k.behaviour))
+    else {
         return true;
     };
     let hitscan = HITSCAN.extends(&behaviour);
-    let own = if hitscan { HITSCAN.own(&behaviour) } else { BEHAVIOUR.own(&behaviour) };
+    let own = if hitscan {
+        HITSCAN.own(&behaviour)
+    } else {
+        BEHAVIOUR.own(&behaviour)
+    };
     // Not looked at yet: the script reads its own chain once and keeps the answer.
     let known: i64 = read(&behaviour, &k.needs_context);
     if own != 0 || known < 0 {

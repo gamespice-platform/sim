@@ -43,7 +43,10 @@ impl Spin {
             }
             _ => return None,
         };
-        *self = Self { state: next, t: 0.0 };
+        *self = Self {
+            state: next,
+            t: 0.0,
+        };
         Some(next)
     }
 
@@ -65,7 +68,9 @@ mod tests {
         let mut s = Spin::default();
         assert_eq!(s.step(false, dt), None);
         assert_eq!(s.step(true, dt), Some(State::Up));
-        let ticks = (1..200).find(|_| s.step(true, dt) == Some(State::Loop)).unwrap();
+        let ticks = (1..200)
+            .find(|_| s.step(true, dt) == Some(State::Loop))
+            .unwrap();
         assert!((f64::from(ticks) * dt - UP_SEC).abs() < 0.05);
         assert_eq!(s.step(true, dt), None);
         assert_eq!(s.step(false, dt), Some(State::Down));

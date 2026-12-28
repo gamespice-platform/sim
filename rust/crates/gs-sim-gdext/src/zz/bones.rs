@@ -82,10 +82,8 @@ impl Bones {
         let out = (la * la - along * along).max(0.0).sqrt();
         let knee = dir * along + side * out;
         let q1 = Quaternion::from_rotation_arc(a / la, knee.normalized());
-        let q2 = Quaternion::from_rotation_arc(
-            (q1 * b).normalized(),
-            (dir * reach - knee).normalized(),
-        );
+        let q2 =
+            Quaternion::from_rotation_arc((q1 * b).normalized(), (dir * reach - knee).normalized());
         let upper_turn = (q1 * turn_of(&top.basis)).normalized();
         let lower_turn = (q2 * q1 * turn_of(&mid.basis)).normalized();
         let above = turn_of(&self.global(self.get(upper).parent).basis);

@@ -7,7 +7,7 @@ use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node3D;
 use godot::prelude::*;
-use gs_sim_math::{clampf, maxf, Vec3};
+use gs_sim_math::{Vec3, clampf, maxf};
 
 const VELOCITY: usize = 3;
 const MODE: usize = 9;
@@ -132,7 +132,11 @@ impl GSSimWipeoutWatch {
                 .is_none_or(|h| field(&h, &self.k.alive).unwrap_or(true))
     }
 
-    fn seats(&self, players: &AnyArray, mut picks: impl FnMut(&mut Obj) -> bool) -> PackedInt32Array {
+    fn seats(
+        &self,
+        players: &AnyArray,
+        mut picks: impl FnMut(&mut Obj) -> bool,
+    ) -> PackedInt32Array {
         let found: Vec<i32> = players
             .iter_shared()
             .enumerate()
@@ -324,7 +328,13 @@ impl GSSimWipeoutWatch {
         crate::calls::hit("GSSimWipeoutWatch.reached");
         let spots: Vec<Option<Vector3>> = pickups
             .iter_shared()
-            .map(|p| p.try_to::<AnyDictionary>().ok()?.get(&self.k.at)?.try_to().ok())
+            .map(|p| {
+                p.try_to::<AnyDictionary>()
+                    .ok()?
+                    .get(&self.k.at)?
+                    .try_to()
+                    .ok()
+            })
             .collect();
         let mut out: Vec<i32> = Vec::new();
         for (seat, player) in players.iter_shared().enumerate() {
@@ -357,7 +367,8 @@ impl GSSimWipeoutWatch {
         let mut middles: Option<Vec<(i64, Vector3)>> = None;
         let (mut gone, mut hits) = (PackedInt64Array::new(), PackedInt64Array::new());
         for (id, record) in crate::any_dict::read(thrown).iter_shared() {
-            let (Ok(id), Ok(record)) = (id.try_to::<i64>(), record.try_to::<AnyDictionary>()) else {
+            let (Ok(id), Ok(record)) = (id.try_to::<i64>(), record.try_to::<AnyDictionary>())
+            else {
                 continue;
             };
             let prop = record.get(&k.prop).and_then(|v| v.try_to::<Obj>().ok());

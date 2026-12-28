@@ -120,7 +120,8 @@ fn ended(k: &Keys, ride: &mut Obj, state: &Obj, tick: i64) -> Option<i64> {
         return Some(FELL);
     }
     write(ride, &k.last, p);
-    let event = held::<Object>(ride, &k.course).map_or(EVENT_NONE, |mut c| event(k, &mut c, state, p));
+    let event =
+        held::<Object>(ride, &k.course).map_or(EVENT_NONE, |mut c| event(k, &mut c, state, p));
     match event {
         EVENT_GOAL => return Some(LANDED),
         EVENT_PIT | EVENT_BELOW => return Some(FELL),
@@ -170,10 +171,13 @@ fn boxes_event(k: &Keys, course: &Obj, state: &Obj, p: Vector3) -> i64 {
         }
     }
     let hit = |boxes: &StringName, asked: &StringName| {
-        read::<Array<Aabb>>(course, boxes).iter_shared().any(|b| holds(&b, p)) || {
-            let own = course.get(asked).try_to::<Callable>();
-            own.is_ok_and(|f| f.is_valid() && f.call(&[state.to_variant()]).booleanize())
-        }
+        read::<Array<Aabb>>(course, boxes)
+            .iter_shared()
+            .any(|b| holds(&b, p))
+            || {
+                let own = course.get(asked).try_to::<Callable>();
+                own.is_ok_and(|f| f.is_valid() && f.call(&[state.to_variant()]).booleanize())
+            }
     };
     if hit(&k.goals, &k.goal_fn) {
         EVENT_GOAL
@@ -211,7 +215,10 @@ fn holds(b: &Aabb, p: Vector3) -> bool {
 /// Whether the ridden state is on the ground: a stock state by its mode, another by its own answer when it has one.
 fn grounded(k: &Keys, state: &Obj) -> bool {
     if STATE.extends(state) && STATE.own(state) == 0 {
-        return state.get(&k.mode).try_to::<i64>().is_ok_and(|mode| mode == GROUND);
+        return state
+            .get(&k.mode)
+            .try_to::<i64>()
+            .is_ok_and(|mode| mode == GROUND);
     }
     state.has_method(&k.is_grounded) && state.clone().call(&k.is_grounded, &[]).booleanize()
 }
@@ -257,7 +264,11 @@ fn legs(k: &Keys, state: &Obj, intent: &mut Obj, action: usize, reference: f64) 
         write(intent, &k.yaw, heading);
     }
     let stick = angle.map_or(Vector2::ZERO, |angle| {
-        let from = if action >= ANCHORED_FROM { reference } else { heading };
+        let from = if action >= ANCHORED_FROM {
+            reference
+        } else {
+            heading
+        };
         let r = (from + angle - read::<f64>(intent, &k.yaw)).to_radians();
         Vector2::new(-r.sin() as f32, r.cos() as f32)
     });

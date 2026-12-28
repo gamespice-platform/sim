@@ -14,7 +14,13 @@ static GAME: Stock = Stock::new("lm_game.gd", &["level_of", "can_be_harmed"]);
 const HOUSES: u32 = 0b01;
 const HARMS: u32 = 0b10;
 
-names!(Keys { level, player_key, seen_by, level_of, can_be_harmed });
+names!(Keys {
+    level,
+    player_key,
+    seen_by,
+    level_of,
+    can_be_harmed
+});
 
 fn object(v: &Variant) -> Option<Obj> {
     v.try_to::<Option<Obj>>().ok().flatten()
@@ -43,7 +49,14 @@ impl GSSimLookAtMeHoused {
     /// Sorts `who` by `levels` (number to scene). With `harms`, a player `gate` says nothing can harm is left out and seen
     /// by nobody; an invalid `gate` lets everybody be harmed. `game`'s own `level_of` and `can_be_harmed` are asked instead.
     #[func]
-    fn gather(&mut self, game: Gd<Object>, who: AnyArray, levels: AnyDictionary, harms: bool, gate: Callable) {
+    fn gather(
+        &mut self,
+        game: Gd<Object>,
+        who: AnyArray,
+        levels: AnyDictionary,
+        harms: bool,
+        gate: Callable,
+    ) {
         crate::calls::hit("GSSimLookAtMeHoused.gather");
         let own = GAME.own(&game);
         let levels = plain(levels);
@@ -61,7 +74,9 @@ impl GSSimLookAtMeHoused {
             let level = if own & HOUSES != 0 {
                 object(&game.call(&k.level_of, &[value.clone()]))
             } else {
-                levels.get(read::<i64>(&player, &k.level)).and_then(|v| object(&v))
+                levels
+                    .get(read::<i64>(&player, &k.level))
+                    .and_then(|v| object(&v))
             };
             let Some(level) = level else {
                 outside.push(&value);
@@ -72,7 +87,8 @@ impl GSSimLookAtMeHoused {
                     let key = read::<Variant>(&player, &k.player_key);
                     game.call(&k.can_be_harmed, &[key]).booleanize()
                 } else if gate.is_valid() {
-                    gate.call(&[read::<Variant>(&player, &k.player_key)]).booleanize()
+                    gate.call(&[read::<Variant>(&player, &k.player_key)])
+                        .booleanize()
                 } else {
                     true
                 };

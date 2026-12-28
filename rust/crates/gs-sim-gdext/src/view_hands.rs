@@ -471,11 +471,7 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     let cycles = frame.numbers[number::CYCLE_T] >= 0.0
         && frame.flags & (flag::SLIDE | flag::GRIP_WORKS_BOLT) == 0;
     if own {
-        support = Some(
-            view.call(&k.support_hand, &[])
-                .try_to()
-                .unwrap_or_default(),
-        );
+        support = Some(view.call(&k.support_hand, &[]).try_to().unwrap_or_default());
     } else if !in_sequence && !cycles && has_well && reloading {
         let at = gv(frame.input().support().0);
         support = Some(magazine_hand(&view, k, at));
@@ -535,8 +531,8 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     if let Some(mut pose) = pose {
         let shown: f64 = read(&pose, &k.run_shown);
         let aim: f64 = read(&pose, &k.aim);
-        let per_metre = alive::<Object>(&pose, &k.tunables)
-            .map_or(0.0, |t| read::<f64>(&t, &k.bob_per_metre));
+        let per_metre =
+            alive::<Object>(&pose, &k.tunables).map_or(0.0, |t| read::<f64>(&t, &k.bob_per_metre));
         let distance: f64 = read(&pose, &k.bob_distance);
         write(&mut arms, &k.run, shown * (1.0 - aim));
         write(

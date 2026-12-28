@@ -44,7 +44,14 @@ mod hover {
 }
 
 /// `GSNpcHover.step`: burns or fills the pack, moves its state on and answers the velocity it flies at.
-fn step(pack: &mut Gd<Object>, delta: f64, here: Vector3, goal: Vector3, ground: f64, wants: bool) -> Vector3 {
+fn step(
+    pack: &mut Gd<Object>,
+    delta: f64,
+    here: Vector3,
+    goal: Vector3,
+    ground: f64,
+    wants: bool,
+) -> Vector3 {
     HOVER.with(|h| {
         let mut state: i64 = read(pack, &h.state);
         if state == hover::DISABLED {
@@ -67,7 +74,9 @@ fn step(pack: &mut Gd<Object>, delta: f64, here: Vector3, goal: Vector3, ground:
         let along = flat(goal - here);
         let far = f64::from(along.length());
         state = match state {
-            hover::GROUNDED if wants && fuel >= full * number(pack, &h.relight_share) => hover::LIFT,
+            hover::GROUNDED if wants && fuel >= full * number(pack, &h.relight_share) => {
+                hover::LIFT
+            }
             hover::LIFT | hover::CRUISE | hover::HOVER if gives_up => hover::LAND,
             hover::LIFT if height >= cruise - 0.5 => hover::CRUISE,
             hover::CRUISE | hover::HOVER if far < 1.5 => hover::HOVER,
@@ -107,7 +116,9 @@ pub(super) fn decide(s: &Special, delta: f64) {
     let z = s.z;
     let gone = watch_parts(s);
     let health: f64 = HOVER.with(|h| read(&z.npc, &h.health_fraction));
-    let angry = health < z.tune("angry_health", 0.4) || gone != 0 || z.now() < z.get::<f64>(&s.m.enraged_until);
+    let angry = health < z.tune("angry_health", 0.4)
+        || gone != 0
+        || z.now() < z.get::<f64>(&s.m.enraged_until);
     z.put(&s.m.angry, angry);
     let victim = choose(z, Act::Mutant);
     z.put(&s.m.victim, victim.clone());
@@ -146,7 +157,10 @@ pub(super) fn decide(s: &Special, delta: f64) {
 /// Which guns and whether the pack were shot off (bits); what just went stops working.
 fn watch_parts(s: &Special) -> i64 {
     let z = s.z;
-    let mut limbs = z.body.as_ref().and_then(|body| held::<Object>(body, &s.m.limbs));
+    let mut limbs = z
+        .body
+        .as_ref()
+        .and_then(|body| held::<Object>(body, &s.m.limbs));
     let mut severed = |part: &str| {
         limbs.as_mut().is_some_and(|limbs| {
             limbs
@@ -217,7 +231,11 @@ fn walk(s: &Special, victim: &StringName, at: Vector3, angry: bool) {
 /// The height of the ground under `at`.
 fn ground(s: &Special, at: Vector3) -> f64 {
     let hit = s.ray(at + up(0.5), at - up(60.0));
-    f64::from(if hit == Vector3::INF { at.y - 60.0 } else { hit.y })
+    f64::from(if hit == Vector3::INF {
+        at.y - 60.0
+    } else {
+        hit.y
+    })
 }
 
 /// How high to cruise so that it clears what stands between here and `goal`.
@@ -239,7 +257,11 @@ fn fly(s: &Special, at: Vector3, delta: f64, angry: bool) {
     let here = z.here();
     let now = z.now();
     let to = flat(at - here);
-    let standoff = if angry { 0.0 } else { z.tune("standoff", 11.0) as f32 };
+    let standoff = if angry {
+        0.0
+    } else {
+        z.tune("standoff", 11.0) as f32
+    };
     let goal = if to.length() <= standoff {
         at
     } else {
@@ -282,7 +304,10 @@ fn charge(s: &Special, at: Vector3, delta: f64) {
     z.anim(anim::CHARGE_UP);
     s.set_body(&s.m.wish, Vector3::ZERO);
     let velocity: Vector3 = s.body(&s.m.hover_velocity);
-    s.set_body(&s.m.hover_velocity, velocity.move_toward(up(1.5), (12.0 * delta) as f32));
+    s.set_body(
+        &s.m.hover_velocity,
+        velocity.move_toward(up(1.5), (12.0 * delta) as f32),
+    );
     z.face(at - z.here());
     z.put(&s.m.target_at, at);
     if z.in_state_for() >= z.tune("charge_time", 1.4) {
@@ -295,7 +320,10 @@ fn dive(s: &Special) {
     z.anim(anim::DIVE);
     let here = z.here();
     let to = z.get::<Vector3>(&s.m.target_at) - here;
-    s.set_body(&s.m.hover_velocity, norm(to) * z.tune("dive_speed", 26.0) as f32);
+    s.set_body(
+        &s.m.hover_velocity,
+        norm(to) * z.tune("dive_speed", 26.0) as f32,
+    );
     let since = z.in_state_for();
     let low = to.length() < 1.6 || f64::from(here.y) - ground(s, here) < 1.4;
     let stuck = since > 0.3 && s.body::<Vector3>(&s.m.velocity).length() < 2.0;
@@ -365,7 +393,11 @@ fn set_mode(gun: &mut VarDictionary, mode: &str) {
 fn beam(s: &Special, kind: &str, from: Vector3, to: Vector3) {
     s.z.ask(
         &s.m.beam,
-        &[StringName::from(kind).to_variant(), from.to_variant(), to.to_variant()],
+        &[
+            StringName::from(kind).to_variant(),
+            from.to_variant(),
+            to.to_variant(),
+        ],
     );
 }
 
@@ -437,7 +469,10 @@ fn choose_use(
     if gap <= z.tune("zap_range", 24.0) {
         beam(s, "beam_zap", from, chest);
         s.melee(victim, z.tune("zap_damage", 4.0));
-        gun.set("ready_at", now + z.tune("zap_interval", 2.5) * (0.8 + 0.4 * roll));
+        gun.set(
+            "ready_at",
+            now + z.tune("zap_interval", 2.5) * (0.8 + 0.4 * roll),
+        );
         z.anim(anim::ZAP);
     } else {
         gun.set("ready_at", now + 1.0);

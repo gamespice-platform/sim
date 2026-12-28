@@ -167,7 +167,13 @@ impl GSSimSides {
 
     /// The closest player to [param me] who plays, is on another side than its `team` and has [param also] set.
     #[func]
-    fn nearest(&self, players: AnyDictionary, sides: AnyDictionary, me: Obj, also: StringName) -> Option<Obj> {
+    fn nearest(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        me: Obj,
+        also: StringName,
+    ) -> Option<Obj> {
         crate::calls::hit("GSSimSides.nearest");
         let sides = crate::any_dict::read(sides);
         let from = self.feet(&me)?;
@@ -223,7 +229,12 @@ impl GSSimSides {
 
     /// The first player seated in vehicle [param instance_id]; [param seats] is `GSVehicleRide._rider_vehicle`.
     #[func]
-    fn rider_of(&self, players: AnyDictionary, seats: AnyDictionary, instance_id: i64) -> StringName {
+    fn rider_of(
+        &self,
+        players: AnyDictionary,
+        seats: AnyDictionary,
+        instance_id: i64,
+    ) -> StringName {
         crate::calls::hit("GSSimSides.rider_of");
         let seats = crate::any_dict::read(seats);
         crate::any_dict::read(players)

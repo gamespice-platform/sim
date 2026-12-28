@@ -35,6 +35,7 @@ impl GSSimVehicleNet {
     /// The steering angle as a signed byte over -90..90 degrees.
     #[func]
     fn quantise_steering(radians: f64) -> i64 {
+        crate::calls::hit("GSSimVehicleNet.quantise_steering");
         steering_byte(radians)
     }
 }

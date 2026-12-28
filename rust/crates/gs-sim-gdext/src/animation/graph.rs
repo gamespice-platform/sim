@@ -142,11 +142,15 @@ impl GSSimAnimGraph {
         live: impl Fn(&StringName) -> bool,
     ) -> Option<&Transition> {
         let state = &self.states[at];
-        state.leaves.iter().map(|&i| &self.transitions[i]).find(|t| {
-            (t.interrupt || time >= state.min_time.max(t.exit_time))
-                && t.to != at
-                && t.when.iter().all(|c| c.holds(params, &live))
-        })
+        state
+            .leaves
+            .iter()
+            .map(|&i| &self.transitions[i])
+            .find(|t| {
+                (t.interrupt || time >= state.min_time.max(t.exit_time))
+                    && t.to != at
+                    && t.when.iter().all(|c| c.holds(params, &live))
+            })
     }
 }
 

@@ -1,7 +1,7 @@
 //! The rest of `GSSimOwnTick`: a player's head (hit zones, the map's volumes skipped, the fall-out check) and its weapon
 //! turn (idle row, idle, empty hands or the full context). The rig and the map are called by name.
 
-use crate::own_tick::{asks, clock, GSSimOwnTick};
+use crate::own_tick::{GSSimOwnTick, asks, clock};
 use crate::roster_tick::{add, field, put};
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -143,7 +143,8 @@ impl GSSimOwnTick {
     #[func]
     fn idle_row(&self, mut player: Obj, row: Variant, still: Variant) -> Variant {
         crate::calls::hit("GSSimOwnTick.idle_row");
-        self.idle_turn(&mut player, &row, &still).unwrap_or_default()
+        self.idle_turn(&mut player, &row, &still)
+            .unwrap_or_default()
     }
 
     /// The weapon tick of a player the row lane does not take.
@@ -191,11 +192,21 @@ impl GSSimOwnTick {
             self.charge(&k.p_hitbox, since);
         }
         let since = clock();
-        p.call(&k._visit_map_volumes, &[tick.to_variant(), delta.to_variant()]);
+        p.call(
+            &k._visit_map_volumes,
+            &[tick.to_variant(), delta.to_variant()],
+        );
         self.charge(&k.p_mechanics, since);
     }
 
-    fn row_head(&self, p: &mut Obj, tick: i64, movement: &Obj, row: Variant, at: i64) -> Option<()> {
+    fn row_head(
+        &self,
+        p: &mut Obj,
+        tick: i64,
+        movement: &Obj,
+        row: Variant,
+        at: i64,
+    ) -> Option<()> {
         let k = &self.turn.k;
         let since = self.fine().then(clock);
         let mut controller: Obj = field(p, &k.controller)?;
@@ -209,7 +220,13 @@ impl GSSimOwnTick {
         let stick: Vector2 = field(movement, &self.stick)?;
         put(p, &k._hull_tick, tick);
         let hulls: Callable = field(p, &k.solid_hulls_fn)?;
-        self.command(&mut controller, movement, &hulls, field(p, &k.player_id)?, tick);
+        self.command(
+            &mut controller,
+            movement,
+            &hulls,
+            field(p, &k.player_id)?,
+            tick,
+        );
         let held: i64 = field(&field::<Obj>(&controller, &k.current_command)?, &k.buttons)?;
         let values = [
             field::<i64>(p, &k.body_last_tick)? as f64,
@@ -242,7 +259,11 @@ impl GSSimOwnTick {
             weapons.call(&k.simulate_idle_row, &args)
         };
         self.turn.hands(p, &mut weapons);
-        let split = if cools { &k.pwx_cool_row } else { &k.pwx_idle_row };
+        let split = if cools {
+            &k.pwx_cool_row
+        } else {
+            &k.pwx_idle_row
+        };
         self.weapon_time(split, since, true);
         Some(out)
     }
@@ -298,7 +319,12 @@ impl GSSimOwnTick {
     fn weapon_time(&self, split: &StringName, since: i64, phases: bool) {
         let k = &self.turn.k;
         self.charge(&k.p_weapons, since);
-        if self.turn.census.as_ref().is_some_and(|c| field(c, &k.on) == Some(true)) {
+        if self
+            .turn
+            .census
+            .as_ref()
+            .is_some_and(|c| field(c, &k.on) == Some(true))
+        {
             self.charge(split, since);
         }
         if phases && self.fine() {
@@ -331,8 +357,8 @@ impl Turn {
             put(p, &k._head_reach, reaches);
             put(p, &k._head_ratio, ratio);
         }
-        let clear = field::<bool>(p, &k._head_reach)?
-            && field::<i64>(p, &k._volumes_clear_tick)? == tick;
+        let clear =
+            field::<bool>(p, &k._head_reach)? && field::<i64>(p, &k._volumes_clear_tick)? == tick;
         Some(if clear { 1.0 } else { 0.0 })
     }
 
@@ -445,7 +471,10 @@ impl Turn {
         if f64::from(feet.y) < f64::from(bounds.position.y) - depth {
             let spawn: Transform3D = field::<AnyArray>(&map, &k.spawns)?.get(0)?.try_to().ok()?;
             let yaw = f64::from(spawn.basis.get_euler().y).to_degrees();
-            p.call(&k._volumes_send, &[spawn.origin.to_variant(), yaw.to_variant()]);
+            p.call(
+                &k._volumes_send,
+                &[spawn.origin.to_variant(), yaw.to_variant()],
+            );
         }
         Some(())
     }
@@ -559,9 +588,19 @@ impl Turn {
         ctx.set(&k.sprinting, &state.get(&k.sprinting));
         let hurt: i64 = field(&field::<Obj>(p, &k.health)?, &k.last_damage_tick)?;
         put(&mut ctx, &k.hurt_tick, hurt.max(-1));
-        put(&mut ctx, &k.sprint_blocks_fire, !field::<bool>(&own, &k.sprint_can_shoot)?);
-        ctx.set(&k.sprint_shot_follows_barrel, &own.get(&k.sprint_shot_follows_barrel));
-        ctx.set(&k.authority, &field::<Obj>(p, &k.arsenal)?.get(&k.authority));
+        put(
+            &mut ctx,
+            &k.sprint_blocks_fire,
+            !field::<bool>(&own, &k.sprint_can_shoot)?,
+        );
+        ctx.set(
+            &k.sprint_shot_follows_barrel,
+            &own.get(&k.sprint_shot_follows_barrel),
+        );
+        ctx.set(
+            &k.authority,
+            &field::<Obj>(p, &k.arsenal)?.get(&k.authority),
+        );
         Some(ctx)
     }
 }

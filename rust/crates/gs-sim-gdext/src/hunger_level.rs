@@ -169,7 +169,11 @@ impl GSSimHungerLevel {
     fn refill(&self, field: Gd<Object>) -> PackedInt64Array {
         crate::calls::hit("GSSimHungerLevel.refill");
         let mut out: Vec<i64> = Vec::new();
-        for (name, base) in [("food", 1_000_000_i64), ("fruit", 2_000_000), ("items", 3_000_000)] {
+        for (name, base) in [
+            ("food", 1_000_000_i64),
+            ("fruit", 2_000_000),
+            ("items", 3_000_000),
+        ] {
             let Ok(mut scatter) = field.get(name).try_to::<Gd<Object>>() else {
                 continue;
             };
@@ -182,7 +186,11 @@ impl GSSimHungerLevel {
                 continue;
             }
             let budget = int(&scatter, "refill_budget");
-            let count = if budget <= 0 { missing } else { missing.min(budget) };
+            let count = if budget <= 0 {
+                missing
+            } else {
+                missing.min(budget)
+            };
             let first = int(&scatter, "_next_index");
             for index in first..first + count {
                 alive.set(index, true);
@@ -254,13 +262,7 @@ impl GSSimHungerLevel {
             .iter()
             .map(|c| [c.r, c.g, c.b, c.a])
             .collect();
-        let discs = crumbs::discs(
-            &field,
-            &slots,
-            cutoffs.as_slice(),
-            radii.as_slice(),
-            &tints,
-        );
+        let discs = crumbs::discs(&field, &slots, cutoffs.as_slice(), radii.as_slice(), &tints);
         if discs.points.is_empty() {
             return;
         }

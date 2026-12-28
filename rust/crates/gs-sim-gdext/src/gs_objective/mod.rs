@@ -25,8 +25,7 @@ impl Asked {
         if self.own {
             return Some(self.presence.call(method, &[key]));
         }
-        self.callable(callable)
-            .map(|c| c.callv(&varray![&key]))
+        self.callable(callable).map(|c| c.callv(&varray![&key]))
     }
 
     fn callable(&self, name: &str) -> Option<Callable> {
@@ -81,7 +80,8 @@ impl Asked {
         let captures = team > 0 && yes(self.ask("may_capture", "may_capture_fn", key));
         let blocks = team > 0 && !captures && yes(self.ask("may_block", "may_block_fn", key));
         let value = if captures || blocks {
-            self.ask("value_of", "capture_value_fn", key).map_or(1, whole)
+            self.ask("value_of", "capture_value_fn", key)
+                .map_or(1, whole)
         } else {
             0
         };
@@ -266,10 +266,7 @@ impl GSSimObjectives {
         let own = own.as_slice();
         let first = place(step);
         let end = n * PHASES.len();
-        let yours = |s: usize| {
-            own.get(s % n)
-                .is_some_and(|o| o & PHASES[s / n] != 0)
-        };
+        let yours = |s: usize| own.get(s % n).is_some_and(|o| o & PHASES[s / n] != 0);
         if first >= end {
             return end as i64;
         }

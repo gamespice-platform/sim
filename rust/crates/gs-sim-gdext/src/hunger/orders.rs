@@ -334,9 +334,7 @@ impl GSSimHunger {
         crate::calls::hit("GSSimHunger.roam_piece");
         let names = self.names.get_or_insert_with(Names::new);
         let k = More::new();
-        let told = command
-            .and_then(|c| Told::read(&k, &c))
-            .unwrap_or_default();
+        let told = command.and_then(|c| Told::read(&k, &c)).unwrap_or_default();
         let (from, speed) = match &monster {
             Some(monster) => {
                 let Some(pieces) = read::<AnyArray>(monster, &names.pieces) else {
@@ -363,13 +361,7 @@ impl GSSimHunger {
         let pointer = from
             .unwrap_or(self.pieces[0].at)
             .plus(order.aim.times(order.reach));
-        roam_towards(
-            &self.place,
-            &self.rules,
-            &order,
-            pointer,
-            &mut self.pieces,
-        );
+        roam_towards(&self.place, &self.rules, &order, pointer, &mut self.pieces);
         self.give_back(tick, false);
         true
     }

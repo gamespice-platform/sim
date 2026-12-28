@@ -48,12 +48,19 @@ fn cap(k: &Keys, own: &mut Gd<Object>, skeleton: &Gd<Skeleton3D>, live: i64) {
     if live == LEGS && there {
         return;
     }
-    let at = [&k.hips, &k.abdomen, &k.left_leg, &k.right_leg].map(|name| skeleton.find_bone(&GString::from(name)));
+    let at = [&k.hips, &k.abdomen, &k.left_leg, &k.right_leg]
+        .map(|name| skeleton.find_bone(&GString::from(name)));
     if live == LEGS && at.iter().all(|bone| *bone >= 0) {
         let at = at.map(i64::from);
         own.call(
             &k._make_cap,
-            &[skeleton.to_variant(), at[0].to_variant(), at[1].to_variant(), at[2].to_variant(), at[3].to_variant()],
+            &[
+                skeleton.to_variant(),
+                at[0].to_variant(),
+                at[1].to_variant(),
+                at[2].to_variant(),
+                at[3].to_variant(),
+            ],
         );
     } else if !own.get(&k._cap).is_nil() {
         own.call(&k._drop_cap, &[]);
@@ -70,7 +77,11 @@ fn shadow(
 ) {
     let wanted = live != THIRD && mesh.is_some();
     if let Some(mesh) = mesh {
-        let cast = if wanted { ShadowCastingSetting::OFF } else { ShadowCastingSetting::ON };
+        let cast = if wanted {
+            ShadowCastingSetting::OFF
+        } else {
+            ShadowCastingSetting::ON
+        };
         if mesh.get_cast_shadows_setting() != cast {
             mesh.set_cast_shadows_setting(cast);
         }
@@ -87,11 +98,16 @@ fn shadow(
     let Some(mut copy) = held::<Skeleton3D>(own, &k._shadow) else {
         return;
     };
-    let layers = [read::<i64>(own, &k.shadow_layers), read::<i64>(own, &k._mesh_layers)]
-        .into_iter()
-        .find(|layers| *layers != 0)
-        .map_or_else(|| mesh.get_layer_mask(), |layers| layers as u32);
-    if let Some(mut body) = copy.get_child(0).and_then(|child| child.try_cast::<MeshInstance3D>().ok())
+    let layers = [
+        read::<i64>(own, &k.shadow_layers),
+        read::<i64>(own, &k._mesh_layers),
+    ]
+    .into_iter()
+    .find(|layers| *layers != 0)
+    .map_or_else(|| mesh.get_layer_mask(), |layers| layers as u32);
+    if let Some(mut body) = copy
+        .get_child(0)
+        .and_then(|child| child.try_cast::<MeshInstance3D>().ok())
         && body.get_layer_mask() != layers
     {
         body.set_layer_mask(layers);
@@ -99,7 +115,11 @@ fn shadow(
     for bone in 0..skeleton.get_bone_count() {
         copy.set_bone_pose_position(bone, skeleton.get_bone_pose_position(bone));
         copy.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone));
-        let scale = if shrunk.contains(&bone) { Vector3::ONE } else { skeleton.get_bone_pose_scale(bone) };
+        let scale = if shrunk.contains(&bone) {
+            Vector3::ONE
+        } else {
+            skeleton.get_bone_pose_scale(bone)
+        };
         copy.set_bone_pose_scale(bone, scale);
     }
 }
@@ -123,7 +143,11 @@ fn layers(k: &Keys, own: &mut Gd<Object>, mesh: &mut Gd<MeshInstance3D>) {
 }
 
 /// Collapses, caps and shadows [param skeleton] as `own` (a `GSHumanoidOwnView`) asks, after the clip has posed it.
-pub(crate) fn apply(own: &mut Gd<Object>, mut skeleton: Gd<Skeleton3D>, mut mesh: Option<Gd<MeshInstance3D>>) {
+pub(crate) fn apply(
+    own: &mut Gd<Object>,
+    mut skeleton: Gd<Skeleton3D>,
+    mut mesh: Option<Gd<MeshInstance3D>>,
+) {
     let k = KEYS.with(Rc::clone);
     let mode = read::<i64>(own, &k.mode);
     let shown = read::<bool>(own, &k.shown);
@@ -167,7 +191,12 @@ pub struct GSSimOwnView {}
 impl GSSimOwnView {
     /// Applies `own` (a `GSHumanoidOwnView`) to `skeleton` and the body's `mesh`, which may be null.
     #[func]
-    fn apply(&self, mut own: Gd<Object>, skeleton: Gd<Skeleton3D>, mesh: Option<Gd<MeshInstance3D>>) {
+    fn apply(
+        &self,
+        mut own: Gd<Object>,
+        skeleton: Gd<Skeleton3D>,
+        mesh: Option<Gd<MeshInstance3D>>,
+    ) {
         crate::calls::hit("GSSimOwnView.apply");
         apply(&mut own, skeleton, mesh);
     }
@@ -181,7 +210,12 @@ impl GSSimOwnView {
 
     /// Every bone at full size, then what `own` hides.
     #[func]
-    fn mend(&self, mut own: Gd<Object>, mut skeleton: Gd<Skeleton3D>, mesh: Option<Gd<MeshInstance3D>>) {
+    fn mend(
+        &self,
+        mut own: Gd<Object>,
+        mut skeleton: Gd<Skeleton3D>,
+        mesh: Option<Gd<MeshInstance3D>>,
+    ) {
         crate::calls::hit("GSSimOwnView.mend");
         for bone in 0..skeleton.get_bone_count() {
             skeleton.set_bone_pose_scale(bone, Vector3::ONE);

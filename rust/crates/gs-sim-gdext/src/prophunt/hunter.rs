@@ -32,11 +32,17 @@ pub(super) struct Shared<'a> {
 }
 
 pub(super) fn taunts(k: &Names, script: &Obj, since: f64) -> Vec<Heard> {
-    let Some(rows) = field::<AnyArray>(script, &k._taunts) else { return Vec::new() };
+    let Some(rows) = field::<AnyArray>(script, &k._taunts) else {
+        return Vec::new();
+    };
     rows.iter_shared()
         .filter_map(|row| {
             let row = row.try_to::<AnyDictionary>().ok()?;
-            Some(Heard { at: v3(val::<Vector3>(&row, "at")?), t: val(&row, "t")?, n: val(&row, "n")? })
+            Some(Heard {
+                at: v3(val::<Vector3>(&row, "at")?),
+                t: val(&row, "t")?,
+                n: val(&row, "n")?,
+            })
         })
         .filter(|h| h.t >= since)
         .collect()
@@ -52,7 +58,9 @@ fn remembering(mind: &Mind, now: f64, memory: f64) -> bool {
 }
 
 fn holding(mind: &Mind, careful: bool, now: f64) -> bool {
-    mind.test.as_ref().is_some_and(|t| now - t.since < TEST_SECONDS && !(careful && t.odd < SUSPECT_AT))
+    mind.test
+        .as_ref()
+        .is_some_and(|t| now - t.since < TEST_SECONDS && !(careful && t.odd < SUSPECT_AT))
 }
 
 fn up(by: f64) -> Vec3 {
@@ -96,23 +104,40 @@ pub(super) fn sense(
                 eye: who.eye,
                 forward: aim::direction(who.yaw, who.pitch),
                 careful,
-                found: props.iter().position(|p| p.id == mind.found).map_or(-1, |n| n as i32),
+                found: props
+                    .iter()
+                    .position(|p| p.id == mind.found)
+                    .map_or(-1, |n| n as i32),
                 found_at: mind.found_at,
                 sense: scene.tick % 4 == 0 && !after && !holds,
                 observe: !taunts.iter().any(|h| h.n > mind.heard),
-                clearing: mind.test.as_ref().filter(|_| !holds && !after).map(|t| t.key.clone()),
+                clearing: mind
+                    .test
+                    .as_ref()
+                    .filter(|_| !holds && !after)
+                    .map(|t| t.key.clone()),
             }
         })
         .collect();
     let mut out = Vec::with_capacity(hunters.len());
-    seek.sense(rules, &props, &shouts, &hunters, &mut |a, b| scene.sight.clear(a, b), &mut out);
+    seek.sense(
+        rules,
+        &props,
+        &shouts,
+        &hunters,
+        &mut |a, b| scene.sight.clear(a, b),
+        &mut out,
+    );
     out
 }
 
 impl<'a> Scene<'a> {
     /// The `n`th of those who hide, in the order `sense` was given them.
     fn prop(&self, n: i32) -> Option<&'a Who> {
-        self.people.iter().filter(|w| w.hides).nth(usize::try_from(n).ok()?)
+        self.people
+            .iter()
+            .filter(|w| w.hides)
+            .nth(usize::try_from(n).ok()?)
     }
 
     pub(super) fn seek(
@@ -188,7 +213,9 @@ impl<'a> Scene<'a> {
             mind.forget_target();
             return false;
         }
-        let Some(test) = mind.test.clone() else { return false };
+        let Some(test) = mind.test.clone() else {
+            return false;
+        };
         press.stand();
         let mut point = test.at;
         if let Some(target) = self.who(&test.player) {
@@ -240,8 +267,12 @@ impl<'a> Scene<'a> {
             let z = mind.stream.next_range_f(-1.0, 1.0) * blur;
             let vague = taunt.at + Vec3::new(x as f32, 0.0, z as f32);
             self.heard(me, known, vague, 6.0);
-            mind.goal =
-                Some(Goal { at: self.closest(vague), since: self.now, picked_at: self.now, index: -1 });
+            mind.goal = Some(Goal {
+                at: self.closest(vague),
+                since: self.now,
+                picked_at: self.now,
+                index: -1,
+            });
             mind.legs.drop_path();
         }
     }
@@ -256,7 +287,9 @@ impl<'a> Scene<'a> {
             let key = if add.key >= 0 {
                 format!("p{}", add.key)
             } else {
-                let Some(prop) = self.prop(-1 - add.key) else { continue };
+                let Some(prop) = self.prop(-1 - add.key) else {
+                    continue;
+                };
                 format!("u{}", prop.id)
             };
             let value = mind.doubt_of(&key) + add.delta;
@@ -353,7 +386,13 @@ impl<'a> Scene<'a> {
 
     /// `_goal_place(player, at, now, claimed, seen)` answers `[place, places, last seen, recheck,
     /// look reach]`.
-    fn next_goal(&mut self, me: &Who, mind: &mut Mind, known: &mut gs_sim_seek::Mind, claimed: &[Vec3]) {
+    fn next_goal(
+        &mut self,
+        me: &Who,
+        mind: &mut Mind,
+        known: &mut gs_sim_seek::Mind,
+        claimed: &[Vec3],
+    ) {
         let k = self.k;
         let claimed: PackedVector3Array = claimed.iter().map(|at| gv(*at)).collect();
         let seen = PackedFloat64Array::from(known.search.seen_at.as_slice());
@@ -367,11 +406,29 @@ impl<'a> Scene<'a> {
                 seen.to_variant(),
             ],
         );
-        let Ok(answer) = answer.try_to::<AnyArray>() else { return };
-        let Some(at) = answer.get(0).and_then(|v| v.try_to::<Vector3>().ok()).map(v3) else { return };
+        let Ok(answer) = answer.try_to::<AnyArray>() else {
+            return;
+        };
+        let Some(at) = answer
+            .get(0)
+            .and_then(|v| v.try_to::<Vector3>().ok())
+            .map(v3)
+        else {
+            return;
+        };
         take_search(&mut known.search, &answer, 1);
-        let index = known.search.at.iter().position(|p| *p == at).map_or(-1, |n| n as i32);
-        mind.goal = Some(Goal { at, since: self.now, picked_at: self.now, index });
+        let index = known
+            .search
+            .at
+            .iter()
+            .position(|p| *p == at)
+            .map_or(-1, |n| n as i32);
+        mind.goal = Some(Goal {
+            at,
+            since: self.now,
+            picked_at: self.now,
+            index,
+        });
         mind.legs.drop_path();
     }
 }

@@ -60,10 +60,7 @@ fn round_in_hand(f: f64, count: i64) -> bool {
 /// The support hand moved by `carry`, in the holder's (model) space; `None` when either is not finite.
 fn in_hand(view: &mut Gd<Node3D>, carry: Vector3, k: &MagazineNames) -> Option<Vector3> {
     let holder = held::<Node3D>(view, &k.holder)?;
-    let hand = view
-        .call(&k.support_hand, &[])
-        .try_to::<Vector3>()
-        .ok()?;
+    let hand = view.call(&k.support_hand, &[]).try_to::<Vector3>().ok()?;
     let at = holder.get_transform().affine_inverse() * (hand + carry);
     at.is_finite().then_some(at)
 }

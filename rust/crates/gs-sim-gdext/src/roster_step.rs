@@ -68,8 +68,11 @@ fn runs(player: &Obj) -> bool {
 
 /// `before_tick`: asked in script where a person's keys are read or a class has its own.
 fn goes(k: &Keys, player: &mut Obj, own: bool, delta: f64) -> Option<bool> {
-    (own || held::<Object>(player, &k.sampler).is_some())
-        .then(|| player.call(&k.before_tick, &[delta.to_variant()]).booleanize())
+    (own || held::<Object>(player, &k.sampler).is_some()).then(|| {
+        player
+            .call(&k.before_tick, &[delta.to_variant()])
+            .booleanize()
+    })
 }
 
 /// The share of its speed the gun it aims leaves a player.
@@ -99,7 +102,13 @@ fn view_of(k: &Keys, behaviours: &AnyDictionary, id: &Variant) -> [i64; 4] {
     let Some(from) = behaviours.get(&peer.to_variant()).and_then(|b| object(&b)) else {
         return NO_VIEW;
     };
-    [&k.last_view_q, &k.last_view_tick, &k.last_view_back, &k.last_view_span].map(|name| read(&from, name))
+    [
+        &k.last_view_q,
+        &k.last_view_tick,
+        &k.last_view_back,
+        &k.last_view_span,
+    ]
+    .map(|name| read(&from, name))
 }
 
 #[derive(GodotClass)]
@@ -126,11 +135,13 @@ impl GSSimRosterStep {
                     let up = if own & ALIVE != 0 {
                         player.call(&k.is_alive, &[]).booleanize()
                     } else {
-                        held::<Object>(&player, &k.health).is_none_or(|health| read(&health, &k.alive))
+                        held::<Object>(&player, &k.health)
+                            .is_none_or(|health| read(&health, &k.alive))
                     };
                     moves = up
                         && !read::<bool>(&player, &k.watching)
-                        && goes(k, &mut player, own & BEFORE != 0, delta).unwrap_or_else(|| runs(&player));
+                        && goes(k, &mut player, own & BEFORE != 0, delta)
+                            .unwrap_or_else(|| runs(&player));
                     if moves {
                         scale = if own & PACE != 0 {
                             number(&player.call(&k.aim_scale, &[]))

@@ -242,7 +242,14 @@ fn motion_of(kind: &str, n: &[f64]) -> Option<Motion> {
 
 impl Nodes {
     /// Where the tiles that began to shake between two times are, those within `earshot` metres of `ears`.
-    pub fn tiles_warned(&self, deck: &Deck, before: f64, now: f64, ears: Vec3, earshot: f64) -> Vec<Vec3> {
+    pub fn tiles_warned(
+        &self,
+        deck: &Deck,
+        before: f64,
+        now: f64,
+        ears: Vec3,
+        earshot: f64,
+    ) -> Vec<Vec3> {
         let mut out = Vec::new();
         for driven in &self.driven {
             let Drive::Grid(grid) = &driven.drive else {

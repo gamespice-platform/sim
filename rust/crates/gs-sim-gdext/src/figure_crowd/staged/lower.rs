@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::body_poses::{self, Posed};
-use crate::figure_strike::GSSimFigureStrike;
 use crate::figure_frame::toward;
+use crate::figure_strike::GSSimFigureStrike;
 use crate::moves::GSSimMove;
 use crate::traverse::GSSimTraverse;
 use crate::wall_run_pose::GSSimWallRun;
@@ -116,7 +116,11 @@ fn on_wall(k: &Kit, n: &Names, f: &Script, run: &Script, delta: f64) -> f64 {
     }
     let to = if runs { 1.0 } else { 0.0 };
     let ease = real(run, &n.ease_seconds);
-    let now = if ease <= 0.0 { to } else { toward(raw, to, delta.max(0.0) / ease) };
+    let now = if ease <= 0.0 {
+        to
+    } else {
+        toward(raw, to, delta.max(0.0) / ease)
+    };
     let weight = now * now * (3.0 - 2.0 * now);
     set(run, &n._raw, now);
     set(run, &k.b.weight, weight);
@@ -148,7 +152,15 @@ fn grounded(k: &Kit, n: &Names, f: &Script, state: Option<usize>, wall_run: f64)
         && part(f, &k.b.move_pose).is_none_or(|pose| real(&pose, &k.b.weight) <= 0.0)
 }
 
-fn plan_bits(k: &Kit, n: &Names, f: &Script, state: Option<usize>, wall_run: f64, seen: bool, delta: f64) -> i64 {
+fn plan_bits(
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    state: Option<usize>,
+    wall_run: f64,
+    seen: bool,
+    delta: f64,
+) -> i64 {
     let floor = grounded(k, n, f, state, wall_run);
     let clip = field::<StringName>(f, &k.b.clip).unwrap_or_default();
     let mut bits = i64::from(seen && floor);
@@ -170,7 +182,9 @@ fn leg_rate(k: &Kit, n: &Names, f: &Script, seen: bool, wall: f64, moving: f64) 
         return 0.0;
     }
     let clip = field::<StringName>(f, &k.b.clip).unwrap_or_default();
-    let flies = [CLIP_JUMP, CLIP_FALL, CLIP_LAND, CLIP_AIR_TUCK].iter().any(|at| k.clips.all[*at] == clip);
+    let flies = [CLIP_JUMP, CLIP_FALL, CLIP_LAND, CLIP_AIR_TUCK]
+        .iter()
+        .any(|at| k.clips.all[*at] == clip);
     if wall <= 0.0 && flies {
         return 0.0;
     }
@@ -183,27 +197,57 @@ fn leg_rate(k: &Kit, n: &Names, f: &Script, seen: bool, wall: f64, moving: f64) 
 
 /// How fast the arms may turn, radians a second. Under 0: no limit was asked.
 fn arm_rate(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, seen: bool) -> f64 {
-    if strikes(k, n, f) || arms.as_ref().is_some_and(|arms| real(arms, &k.b.release_at) < 1.0) {
+    if strikes(k, n, f)
+        || arms
+            .as_ref()
+            .is_some_and(|arms| real(arms, &k.b.release_at) < 1.0)
+    {
         return real(f, &n.strike_turn_rate).to_radians();
     }
     let rate = real(f, &k.b.arm_turn_rate);
-    if rate > 0.0 && seen { rate.to_radians() } else { -1.0 }
+    if rate > 0.0 && seen {
+        rate.to_radians()
+    } else {
+        -1.0
+    }
 }
 
 /// Legs that belong to the air or to a move, which no floor holds.
-fn airborne(k: &Kit, n: &Names, f: &Script, state: Option<usize>, seen: bool, wall: f64, moving: f64) -> bool {
+fn airborne(
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    state: Option<usize>,
+    seen: bool,
+    wall: f64,
+    moving: f64,
+) -> bool {
     if moving > 0.0 {
         return true;
     }
-    if !yes(f, &n.air_legs_free) || !seen || wall > 0.0 || held_down(k, f) || matches!(state, Some(SWIM | CLIMB)) {
+    if !yes(f, &n.air_legs_free)
+        || !seen
+        || wall > 0.0
+        || held_down(k, f)
+        || matches!(state, Some(SWIM | CLIMB))
+    {
         return false;
     }
     let motion = field::<AnyDictionary>(f, &k.b._motion);
-    said(&motion, &n.on_floor).is_some_and(|floor| !floor.booleanize()) && !on(&motion, &k.n.wall_running, false)
+    said(&motion, &n.on_floor).is_some_and(|floor| !floor.booleanize())
+        && !on(&motion, &k.n.wall_running, false)
 }
 
 /// The poses laid over the clip before the legs are planned. Answers the wall run's and the move pose's weights.
-fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, seen: bool, delta: f64) -> (f64, f64) {
+fn poses(
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    run: &Script,
+    arms: &Option<Script>,
+    seen: bool,
+    delta: f64,
+) -> (f64, f64) {
     let near = seen && real(f, &k.b._st_far) <= ANIM_FAR;
     let hold = field::<i64>(f, &k.b.hold).unwrap_or(0);
     let posed = || -> Option<Posed> {
@@ -217,8 +261,16 @@ fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, se
     };
     if let Some(arms) = arms.as_ref().filter(|_| near && hold != HOLD_GUN) {
         if yes(arms, &n.gives_way) && delta > 0.0 {
-            let (to, seconds) = if strikes(k, n, f) { (1.0, STRIKE_IN) } else { (0.0, STRIKE_OUT) };
-            set(arms, &n.strike, toward(real(arms, &n.strike), to, delta / seconds));
+            let (to, seconds) = if strikes(k, n, f) {
+                (1.0, STRIKE_IN)
+            } else {
+                (0.0, STRIKE_OUT)
+            };
+            set(
+                arms,
+                &n.strike,
+                toward(real(arms, &n.strike), to, delta / seconds),
+            );
         }
         let bent = real(arms, &k.b.wind) > 0.0
             || real(arms, &k.b.release_at) < 1.0
@@ -242,14 +294,17 @@ fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, se
         || real(f, &k.b._prop_pitch) != 0.0
         || real(f, &k.b._own_back) != 0.0
         || yes(f, &k.b.propped)
-        || part(f, &k.b._own).is_some_and(|own| field::<i64>(&own, &k.b.mode).unwrap_or(OWN_THIRD) != OWN_THIRD);
+        || part(f, &k.b._own)
+            .is_some_and(|own| field::<i64>(&own, &k.b.mode).unwrap_or(OWN_THIRD) != OWN_THIRD);
     if swims {
         call(f, &n._apply_swim, &[delta.to_variant()]);
     }
     crawl_feet(k, f, delta);
     let wall = on_wall(k, n, f, run, delta);
     wall_pose(k, n, f, run, near, wall, hold);
-    let moving = part(f, &k.b.move_pose).map_or(0.0, |mut pose| move_pose(k, n, f, &mut pose, near, delta, hold == 0));
+    let moving = part(f, &k.b.move_pose).map_or(0.0, |mut pose| {
+        move_pose(k, n, f, &mut pose, near, delta, hold == 0)
+    });
     (wall, moving)
 }
 
@@ -259,7 +314,9 @@ fn blow(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, near: bool, hold:
     if !yes(f, &n._struck) {
         return;
     }
-    let Some(mut native) = field::<Gd<GSSimFigureStrike>>(f, &n._strike_n) else { return };
+    let Some(mut native) = field::<Gd<GSSimFigureStrike>>(f, &n._strike_n) else {
+        return;
+    };
     let off = hold == HOLD_GUN
         || yes(f, &k.b.downed)
         || field::<StringName>(f, &k.b._action_full).is_some_and(|action| !action.is_empty())
@@ -269,7 +326,9 @@ fn blow(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, near: bool, hold:
         false
     } else {
         let skeleton = field::<Gd<Skeleton3D>>(f, &k.b._skeleton).filter(|_| near);
-        let to_figure = call(f, &n._to_figure, &[]).try_to().unwrap_or(Transform3D::IDENTITY);
+        let to_figure = call(f, &n._to_figure, &[])
+            .try_to()
+            .unwrap_or(Transform3D::IDENTITY);
         native.bind_mut().pose(skeleton, to_figure, delta)
     };
     set(f, &n._struck, struck);
@@ -285,23 +344,50 @@ fn wall_pose(k: &Kit, n: &Names, f: &Script, run: &Script, near: bool, weight: f
     if weight <= 0.0 && !shown {
         return;
     }
-    let Some(skeleton) = field::<Gd<Skeleton3D>>(f, &k.b._skeleton) else { return };
+    let Some(skeleton) = field::<Gd<Skeleton3D>>(f, &k.b._skeleton) else {
+        return;
+    };
     if let Some(pose) = part(f, &k.b.move_pose).filter(|pose| yes(pose, &n.posed))
         && let Some(mut native) = field::<Gd<GSSimMove>>(&pose, &k.b._native)
     {
         set(&pose, &n.posed, false);
         let none = Transform3D::IDENTITY;
-        native.bind_mut().apply(Some(skeleton.clone()), none, 0, 0.0, 0.0, Vector3::ZERO, 0.0, false, false);
+        native.bind_mut().apply(
+            Some(skeleton.clone()),
+            none,
+            0,
+            0.0,
+            0.0,
+            Vector3::ZERO,
+            0.0,
+            false,
+            false,
+        );
     }
-    let wall = field::<Plane>(run, &k.n.wall).unwrap_or(Plane { normal: Vector3::ZERO, d: 0.0 });
+    let wall = field::<Plane>(run, &k.n.wall).unwrap_or(Plane {
+        normal: Vector3::ZERO,
+        d: 0.0,
+    });
     let side = real(run, &n.side);
     let nowhere = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
     let native = field::<Gd<GSSimWallRun>>(run, &k.b._native);
     if !near || weight <= 0.0 || wall.normal == Vector3::ZERO {
         if let Some(mut native) = native.filter(|_| shown) {
             set(run, &n.posed, false);
-            let none = Plane { normal: Vector3::ZERO, d: 0.0 };
-            native.bind_mut().apply(Some(skeleton), Transform3D::IDENTITY, none, 0.0, side, false, false, nowhere);
+            let none = Plane {
+                normal: Vector3::ZERO,
+                d: 0.0,
+            };
+            native.bind_mut().apply(
+                Some(skeleton),
+                Transform3D::IDENTITY,
+                none,
+                0.0,
+                side,
+                false,
+                false,
+                nowhere,
+            );
         }
         return;
     }
@@ -313,15 +399,29 @@ fn wall_pose(k: &Kit, n: &Names, f: &Script, run: &Script, near: bool, weight: f
     set(run, &n.rides_grip, true);
     set(run, &n.posed, true);
     let carry = part(f, &k.b.carry);
-    let grip = carry.as_ref().and_then(|carry| field::<Vector3>(carry, &k.b.support_grip)).unwrap_or(nowhere);
-    let to_figure = call(f, &n._to_figure, &[]).try_to().unwrap_or(Transform3D::IDENTITY);
+    let grip = carry
+        .as_ref()
+        .and_then(|carry| field::<Vector3>(carry, &k.b.support_grip))
+        .unwrap_or(nowhere);
+    let to_figure = call(f, &n._to_figure, &[])
+        .try_to()
+        .unwrap_or(Transform3D::IDENTITY);
     let out = {
         let mut pose = native.bind_mut();
         pose.lean = real(run, &n.lean_deg);
         pose.hips = real(run, &n.hips);
         pose.sole = real(run, &n.sole_deg);
         pose.reach = real(run, &n.reach);
-        pose.apply(Some(skeleton), to_figure, wall, weight, side, hold == 0, hold != HOLD_GUN, grip)
+        pose.apply(
+            Some(skeleton),
+            to_figure,
+            wall,
+            weight,
+            side,
+            hold == 0,
+            hold != HOLD_GUN,
+            grip,
+        )
     };
     set(run, &n.side, f64::from(out.w));
     if let Some(carry) = carry {
@@ -347,25 +447,49 @@ fn swings(k: &Kit, n: &Names, f: &Script) -> bool {
 
 /// Advances a dash, launch or wall jump and draws it when `near`. Answers its weight. It belongs to a body on its own
 /// feet: not downed, seated, driving, swimming or climbing.
-fn move_pose(k: &Kit, n: &Names, f: &Script, pose: &mut Script, near: bool, delta: f64, bare: bool) -> f64 {
+fn move_pose(
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    pose: &mut Script,
+    near: bool,
+    delta: f64,
+    bare: bool,
+) -> f64 {
     let kind = field::<StringName>(pose, &k.b.kind).unwrap_or_default();
     let shown = yes(pose, &n.posed);
     if kind.is_empty() && !shown {
         return 0.0;
     }
     let skeleton = field::<Gd<Skeleton3D>>(f, &k.b._skeleton);
-    let weight = if kind.is_empty() { 0.0 } else { move_step(k, n, f, pose, &kind, skeleton.is_some(), delta) };
+    let weight = if kind.is_empty() {
+        0.0
+    } else {
+        move_step(k, n, f, pose, &kind, skeleton.is_some(), delta)
+    };
     let Some(skeleton) = skeleton.filter(|_| near && (weight > 0.0 || shown)) else {
         return weight;
     };
     let strength = real(pose, &n.strength);
-    let index = [&n.dash, &n.launch, &n.wall_jump].iter().position(|known| **known == kind);
+    let index = [&n.dash, &n.launch, &n.wall_jump]
+        .iter()
+        .position(|known| **known == kind);
     let native = field::<Gd<GSSimMove>>(pose, &k.b._native);
     let Some(index) = index.filter(|_| weight > 0.0 && strength > 0.0) else {
         if let Some(mut native) = native.filter(|_| shown) {
             set(pose, &n.posed, false);
             let none = Transform3D::IDENTITY;
-            native.bind_mut().apply(Some(skeleton), none, 0, 0.0, 0.0, Vector3::ZERO, 0.0, false, false);
+            native.bind_mut().apply(
+                Some(skeleton),
+                none,
+                0,
+                0.0,
+                0.0,
+                Vector3::ZERO,
+                0.0,
+                false,
+                false,
+            );
         }
         return weight;
     };
@@ -375,17 +499,38 @@ fn move_pose(k: &Kit, n: &Names, f: &Script, pose: &mut Script, near: bool, delt
         made
     });
     set(pose, &n.posed, true);
-    let to_figure = call(f, &n._to_figure, &[]).try_to().unwrap_or(Transform3D::IDENTITY);
+    let to_figure = call(f, &n._to_figure, &[])
+        .try_to()
+        .unwrap_or(Transform3D::IDENTITY);
     let (time, way) = (real(pose, &n._time), vec(pose, &n.direction));
-    native.bind_mut().apply(Some(skeleton), to_figure, index as i64, time, weight, way, strength, bare, bare);
+    native.bind_mut().apply(
+        Some(skeleton),
+        to_figure,
+        index as i64,
+        time,
+        weight,
+        way,
+        strength,
+        bare,
+        bare,
+    );
     weight
 }
 
 /// One step of the move `kind`: its travel taken on the first one, its time run on, and its eased weight.
-fn move_step(k: &Kit, n: &Names, f: &Script, pose: &Script, kind: &StringName, posable: bool, delta: f64) -> f64 {
+fn move_step(
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    pose: &Script,
+    kind: &StringName,
+    posable: bool,
+    delta: f64,
+) -> f64 {
     let motion = field::<AnyDictionary>(f, &k.b._motion);
     let state = state_at(k, f);
-    let live = posable && !held_down(k, f) && state != Some(SWIM) && state != Some(CLIMB) && in_tree(f);
+    let live =
+        posable && !held_down(k, f) && state != Some(SWIM) && state != Some(CLIMB) && in_tree(f);
     let clear = || {
         set(pose, &k.b.kind, StringName::default());
         set(pose, &k.b.weight, 0.0);
@@ -395,11 +540,20 @@ fn move_step(k: &Kit, n: &Names, f: &Script, pose: &Script, kind: &StringName, p
         return clear();
     }
     if vec(pose, &n.direction) == Vector3::ZERO {
-        let velocity = said(&motion, &n.velocity).and_then(|v| v.try_to::<Vector3>().ok()).unwrap_or(Vector3::ZERO);
-        let facing = f.clone().try_cast::<Node3D>().map_or(Basis::IDENTITY, |node| node.get_global_transform().basis);
+        let velocity = said(&motion, &n.velocity)
+            .and_then(|v| v.try_to::<Vector3>().ok())
+            .unwrap_or(Vector3::ZERO);
+        let facing = f
+            .clone()
+            .try_cast::<Node3D>()
+            .map_or(Basis::IDENTITY, |node| node.get_global_transform().basis);
         let mut local = facing.orthonormalized().inverse() * velocity;
         local.y = 0.0;
-        let way = if local.length() > 0.5 { local.normalized() } else { Vector3::FORWARD };
+        let way = if local.length() > 0.5 {
+            local.normalized()
+        } else {
+            Vector3::FORWARD
+        };
         set(pose, &n.direction, way);
     }
     let dt = delta.max(0.0);
@@ -471,7 +625,9 @@ fn legs_of(this: &mut Gd<GSSimFigureSteps>, slot: i32) -> Option<Gd<crate::figur
 }
 
 fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
-    let (Some(run), Some(legs)) = (part(f, &k.b.wall_run), part(f, &k.b.legs)) else { return };
+    let (Some(run), Some(legs)) = (part(f, &k.b.wall_run), part(f, &k.b.legs)) else {
+        return;
+    };
     let arms = part(f, &k.b.arms);
     let seen = yes(f, &k.b._st_seen);
     let delta = real(f, &k.b._st_delta);
@@ -491,7 +647,8 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
 
     if weight <= 0.0 && run_weight <= 0.0 {
         lift(k, f, state, native);
-        let told = !f.get(&k.b._lower_tune).booleanize() || call(f, &n._tell_limits, &[]).booleanize();
+        let told =
+            !f.get(&k.b._lower_tune).booleanize() || call(f, &n._tell_limits, &[]).booleanize();
         if told {
             let shoes = seen
                 && field::<PackedFloat64Array>(f, &k.b._limit_args)
@@ -500,11 +657,20 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
             let mut bits = plan_bits(k, n, f, state, run_weight, seen, delta);
             bits |= if seen { TOLD_SEEN } else { 0 } | if air { TOLD_AIR } else { 0 };
             let drop = real(f, &k.b._flight_drop);
-            let row: [f64; TOLD_ROW] =
-                [bits as f64, delta, real(f, &k.b.floor_lift), lift_before, drop, rate, arm_rate];
+            let row: [f64; TOLD_ROW] = [
+                bits as f64,
+                delta,
+                real(f, &k.b.floor_lift),
+                lift_before,
+                drop,
+                rate,
+                arm_rate,
+            ];
             let mut steps = this.bind_mut();
             let limits = steps.bones(slot).and_then(|bones| bones.limits);
-            let out = limits.and_then(|limits| steps.plan_one(slot, &limits.row(&row))).unwrap_or([-1.0, drop]);
+            let out = limits
+                .and_then(|limits| steps.plan_one(slot, &limits.row(&row)))
+                .unwrap_or([-1.0, drop]);
             std::mem::drop(steps);
             planned(this, k, f, slot, out, seen, run_weight, shoes);
             return;
@@ -512,13 +678,19 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
     }
 
     let skeleton = field::<Gd<Skeleton3D>>(f, &k.b._skeleton);
-    let mut wall = field::<Plane>(&run, &k.n.wall).unwrap_or(Plane { normal: Vector3::ZERO, d: 0.0 });
+    let mut wall = field::<Plane>(&run, &k.n.wall).unwrap_or(Plane {
+        normal: Vector3::ZERO,
+        d: 0.0,
+    });
     if weight > 0.0
         && let Some(own) = field::<Gd<crate::figure::GSSimLegs>>(&legs, &k.b._n)
     {
         wall = own.bind().feet_wall(skeleton.clone(), wall);
     }
-    let up = field::<Basis>(f, &k.b._st_facing).unwrap_or_default().col_b().normalized_or_zero();
+    let up = field::<Basis>(f, &k.b._st_facing)
+        .unwrap_or_default()
+        .col_b()
+        .normalized_or_zero();
     let against = weight > 0.0 && wall.normal != Vector3::ZERO;
     let to_skeleton = match &skeleton {
         Some(skeleton) if against => skeleton.get_global_transform().affine_inverse(),
@@ -539,20 +711,33 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
         lift_before,
     };
     let row = whole_row(k, n, f, &all);
-    let out = this.bind_mut().plan_one(slot, &row).unwrap_or([-1.0, row[24]]);
+    let out = this
+        .bind_mut()
+        .plan_one(slot, &row)
+        .unwrap_or([-1.0, row[24]]);
     planned(this, k, f, slot, out, seen, run_weight, shoes);
 }
 
 /// Writes back what the plan said, and re-seats the hands and shoes that the turn limit moved.
 #[allow(clippy::too_many_arguments)]
 fn planned(
-    this: &mut Gd<GSSimFigureSteps>, k: &Kit, f: &Script, slot: i32, out: [f64; 2], seen: bool, run_weight: f64,
+    this: &mut Gd<GSSimFigureSteps>,
+    k: &Kit,
+    f: &Script,
+    slot: i32,
+    out: [f64; 2],
+    seen: bool,
+    run_weight: f64,
     shoes: bool,
 ) {
     let answer = out[0] as i64;
     let plan = answer.max(0) & 7;
     set(f, &k.b._st_plan, plan);
-    let mut landing = if answer >= 0 { answer & LANDS != 0 } else { yes(f, &k.b._landing) };
+    let mut landing = if answer >= 0 {
+        answer & LANDS != 0
+    } else {
+        yes(f, &k.b._landing)
+    };
     if out[1] != real(f, &k.b._flight_drop) {
         set(f, &k.b._flight_drop, out[1]);
         set(f, &k.b._frame_tf_ok, false);
@@ -564,7 +749,8 @@ fn planned(
     if seen && real(f, &k.b._st_far) <= SUPPORT_RANGE {
         let turned = this.bind_mut().bones(slot).map(|bones| bones.turn.clone());
         let rides = LOWER.with(|n| {
-            part(f, &k.b.wall_run).is_some_and(|run| yes(&run, &n.rides_grip) && real(&run, &k.b.weight) > 0.0)
+            part(f, &k.b.wall_run)
+                .is_some_and(|run| yes(&run, &n.rides_grip) && real(&run, &k.b.weight) > 0.0)
         });
         if rides || turned.is_some_and(|turn| turn.bind().turned()) {
             call(f, &k.n._regrip, &[]);
@@ -575,7 +761,8 @@ fn planned(
         && run_weight <= 0.0
         && let Some(mut legs) = legs_of(this, slot)
     {
-        legs.bind_mut().feet_on_legs(field::<Gd<Skeleton3D>>(f, &k.b._skeleton));
+        legs.bind_mut()
+            .feet_on_legs(field::<Gd<Skeleton3D>>(f, &k.b._skeleton));
     }
 }
 
@@ -583,7 +770,10 @@ fn planned(
 fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
     let state = state_at(k, f);
     let own = part(f, &k.b._own);
-    let mode = own.as_ref().and_then(|own| field::<i64>(own, &k.b.mode)).unwrap_or(OWN_THIRD);
+    let mode = own
+        .as_ref()
+        .and_then(|own| field::<i64>(own, &k.b.mode))
+        .unwrap_or(OWN_THIRD);
     let rung = real(f, &n.ladder_rung);
     let swim = state == Some(SWIM);
     let climb = state == Some(CLIMB) && rung > 0.0;
@@ -602,9 +792,16 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
         });
         let off = held_down(k, f) || state == Some(DEAD) || mode != OWN_THIRD;
         let motion = field::<AnyDictionary>(f, &k.b._motion);
-        let vertical = said(&motion, &n.vertical).and_then(|v| v.try_to_relaxed::<f64>().ok()).unwrap_or(0.0);
-        let height = f.clone().try_cast::<Node3D>().map_or(0.0, |node| f64::from(node.get_global_position().y));
-        let to_figure = call(f, &n._to_figure, &[]).try_to::<Transform3D>().unwrap_or(Transform3D::IDENTITY);
+        let vertical = said(&motion, &n.vertical)
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
+            .unwrap_or(0.0);
+        let height = f
+            .clone()
+            .try_cast::<Node3D>()
+            .map_or(0.0, |node| f64::from(node.get_global_position().y));
+        let to_figure = call(f, &n._to_figure, &[])
+            .try_to::<Transform3D>()
+            .unwrap_or(Transform3D::IDENTITY);
         traverse.bind_mut().sling(slung);
         let weight = traverse.bind_mut().step(
             field::<Gd<Skeleton3D>>(f, &k.b._skeleton),
@@ -658,11 +855,16 @@ impl GSSimFigureSteps {
             b: BASE.with(Rc::clone),
             n: OWN.with(Rc::clone),
             clips: CLIP_NAMES.with(Rc::clone),
-            states: states.iter_shared().map(|name| name.try_to().unwrap_or_default()).collect(),
+            states: states
+                .iter_shared()
+                .map(|name| name.try_to().unwrap_or_default())
+                .collect(),
         };
         let n = LOWER.with(Rc::clone);
         for figure in figures.iter_shared() {
-            let Ok(f) = figure.try_to::<Script>() else { continue };
+            let Ok(f) = figure.try_to::<Script>() else {
+                continue;
+            };
             lower_figure(&mut this, &k, &n, &f);
             close(&mut this, &k, &n, &f);
         }

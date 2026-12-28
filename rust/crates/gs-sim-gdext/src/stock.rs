@@ -30,13 +30,20 @@ impl Stock {
     /// Bit `i` for the `i`th hook when `of`'s class overrides it. A class that does not extend the stock script has a bit
     /// for every hook it declares.
     pub(crate) fn own(&self, of: &Gd<impl Inherits<Object>>) -> u32 {
-        of.upcast_ref().get_script().map_or(0, |script| self.own_script(script))
+        of.upcast_ref()
+            .get_script()
+            .map_or(0, |script| self.own_script(script))
     }
 
     /// [`Stock::own`], asked of a script.
     pub(crate) fn own_script(&self, script: Gd<Script>) -> u32 {
         let id = script.instance_id().to_i64();
-        if let Some(bits) = self.known.lock().unwrap_or_else(PoisonError::into_inner).get(&id) {
+        if let Some(bits) = self
+            .known
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&id)
+        {
             return *bits;
         }
         let mut at = Some(script.clone());
@@ -64,7 +71,12 @@ impl Stock {
             return false;
         };
         let id = script.instance_id().to_i64();
-        if let Some(known) = self.chain.lock().unwrap_or_else(PoisonError::into_inner).get(&id) {
+        if let Some(known) = self
+            .chain
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&id)
+        {
             return *known;
         }
         let mut at = Some(script);
@@ -87,7 +99,11 @@ impl Stock {
         let mut counts = vec![0; self.hooks.len()];
         for method in script.clone().get_script_method_list().iter_shared() {
             let name = method.get("name").map(|n| n.stringify().to_string());
-            if let Some(i) = self.hooks.iter().position(|hook| name.as_deref() == Some(*hook)) {
+            if let Some(i) = self
+                .hooks
+                .iter()
+                .position(|hook| name.as_deref() == Some(*hook))
+            {
                 counts[i] += 1;
             }
         }

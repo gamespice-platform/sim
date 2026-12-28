@@ -38,7 +38,9 @@ impl Turn<'_> {
 
     /// Whether a panel going from one opening to another passes through this bot stood at `feet`.
     pub(crate) fn sweeps(&self, index: usize, feet: Vec3, from: f64, to: f64, flip: bool) -> bool {
-        self.doors[index].spec.sweeps(feet, self.scene.shape.radius, self.me.hull, from, to, flip)
+        self.doors[index]
+            .spec
+            .sweeps(feet, self.scene.shape.radius, self.me.hull, from, to, flip)
     }
 
     /// The nearest open door's panel within reach of a place.
@@ -163,8 +165,7 @@ impl Turn<'_> {
             normal = -normal;
         }
         let clear = self.doors[index].spec.size[0] + self.scene.shape.radius + 0.2;
-        let mut point =
-            Vec3::new(frame.origin.x, at.y, frame.origin.z) + normal.scale(clear);
+        let mut point = Vec3::new(frame.origin.x, at.y, frame.origin.z) + normal.scale(clear);
         if self.world.nav_ready() {
             let Some(floor) = self.floor_at(point, 0.5) else {
                 self.give_up_goal();
@@ -255,7 +256,9 @@ impl Turn<'_> {
             match opening.pressing {
                 None => opening.pressing = Some(now),
                 // The game has refused it for a second: somebody else is in the way.
-                Some(since) if now - since > 1.0 && !self.doors[index].swing.moving(self.scene.tick) => {
+                Some(since)
+                    if now - since > 1.0 && !self.doors[index].swing.moving(self.scene.tick) =>
+                {
                     opening.until = now;
                 }
                 Some(_) => {}

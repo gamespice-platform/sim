@@ -201,7 +201,11 @@ const PASS_EYE: i64 = 32;
 const PASS_LEFT: i64 = 64;
 
 fn move_toward(from: f64, to: f64, by: f64) -> f64 {
-    if (to - from).abs() <= by { to } else { from + (to - from).signum() * by }
+    if (to - from).abs() <= by {
+        to
+    } else {
+        from + (to - from).signum() * by
+    }
 }
 
 fn smooth(x: f64) -> f64 {
@@ -238,12 +242,20 @@ impl Row {
         let at = |name: &StringName| dict.get(name).and_then(|v| v.try_to::<Vector3>().ok());
         let number = |name: &StringName| {
             let v = dict.get(name)?;
-            v.try_to::<f64>().ok().or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
+            v.try_to::<f64>()
+                .ok()
+                .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
         };
         Self {
             any: !dict.is_empty(),
             seat: [at(&k.palm), at(&k.pose_fingers), at(&k.centre)],
-            digits: [at(&k.thumb), at(&k.index), at(&k.middle), at(&k.ring), at(&k.pinky)],
+            digits: [
+                at(&k.thumb),
+                at(&k.index),
+                at(&k.middle),
+                at(&k.ring),
+                at(&k.pinky),
+            ],
             spread: number(&k.spread),
             size: number(&k.size),
         }
@@ -321,10 +333,21 @@ impl Grip {
     fn read(of: Gd<Object>, k: &Keys) -> Self {
         let grip: Vector3 = read(&of, &k.grip_at);
         let support: Vector3 = read(&of, &k.support);
-        let anchor = held::<Node3D>(&of, &k.anchor).filter(|a| a.is_inside_tree() && grip.is_finite());
-        let xf = anchor.as_ref().map_or(Transform3D::IDENTITY, |a| a.get_global_transform());
+        let anchor =
+            held::<Node3D>(&of, &k.anchor).filter(|a| a.is_inside_tree() && grip.is_finite());
+        let xf = anchor
+            .as_ref()
+            .map_or(Transform3D::IDENTITY, |a| a.get_global_transform());
         let kind = read(&of, &k.kind);
-        Self { two: support.is_finite(), of, anchor, xf, grip, support, kind }
+        Self {
+            two: support.is_finite(),
+            of,
+            anchor,
+            xf,
+            grip,
+            support,
+            kind,
+        }
     }
 
     fn grip_world(&self) -> Vector3 {
@@ -338,16 +361,26 @@ impl Grip {
     /// The axis a hand is laid along, world: its own when set, else the weapon's.
     fn axis(&self, own: &StringName, weapon: &StringName) -> Vector3 {
         let own: Vector3 = read(&self.of, own);
-        let axis = if own.is_finite() { own } else { read(&self.of, weapon) };
+        let axis = if own.is_finite() {
+            own
+        } else {
+            read(&self.of, weapon)
+        };
         (self.xf.basis * axis).normalized_or_zero()
     }
 
     /// Forward and up of the firing (0) or the support hand (1).
     fn axes(&self, hand: usize, k: &Keys) -> [Vector3; 2] {
         if hand == 0 {
-            [self.axis(&k.grip_forward, &k.forward), self.axis(&k.grip_up, &k.up)]
+            [
+                self.axis(&k.grip_forward, &k.forward),
+                self.axis(&k.grip_up, &k.up),
+            ]
         } else {
-            [self.axis(&k.support_forward, &k.forward), self.axis(&k.support_up, &k.up)]
+            [
+                self.axis(&k.support_forward, &k.forward),
+                self.axis(&k.support_up, &k.up),
+            ]
         }
     }
 
@@ -357,7 +390,11 @@ impl Grip {
         if bounds.has_volume() || read(&self.of, &k.measured) {
             return bounds;
         }
-        self.of.clone().call(&k.bounds_local, &[]).try_to().unwrap_or(bounds)
+        self.of
+            .clone()
+            .call(&k.bounds_local, &[])
+            .try_to()
+            .unwrap_or(bounds)
     }
 }
 
@@ -399,8 +436,22 @@ impl Tick {
         } else {
             None
         };
-        let hold = Hold { holding, two, unarmed, runs_left, left_hidden };
-        let mut tick = Self { node, k, grip, hold, camera, lens: 1.0, rows: None };
+        let hold = Hold {
+            holding,
+            two,
+            unarmed,
+            runs_left,
+            left_hidden,
+        };
+        let mut tick = Self {
+            node,
+            k,
+            grip,
+            hold,
+            camera,
+            lens: 1.0,
+            rows: None,
+        };
         tick.lens = tick.find_lens();
         if tick.holds_grip() && tick.on(&tick.k.real_hands) && tick.hands().len() == 2 {
             tick.rows = tick.grip.as_ref().map(|g| tick.hand_rows(g));
@@ -428,7 +479,11 @@ impl Tick {
         self.node
             .get(&self.k.hands)
             .try_to::<AnyArray>()
-            .map(|list| list.iter_shared().filter_map(|h| h.try_to::<Gd<Node3D>>().ok()).collect())
+            .map(|list| {
+                list.iter_shared()
+                    .filter_map(|h| h.try_to::<Gd<Node3D>>().ok())
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -445,7 +500,11 @@ impl Tick {
 
     fn find_lens(&self) -> f64 {
         let hands = self.real(&self.k.hands_fov);
-        let Some(camera) = self.camera.as_ref().filter(|_| hands > 0.0 && self.on(&self.k.detail_on)) else {
+        let Some(camera) = self
+            .camera
+            .as_ref()
+            .filter(|_| hands > 0.0 && self.on(&self.k.detail_on))
+        else {
             return 1.0;
         };
         let fov = f64::from(camera.get_fov());
@@ -461,14 +520,20 @@ impl Tick {
     fn hand_rows(&self, grip: &Grip) -> [Row; 2] {
         let k = &self.k;
         let poses: VarDictionary = read(&self.node, &k.hand_poses);
-        let entry = |kind: &StringName| poses.get(kind).and_then(|v| v.try_to::<VarDictionary>().ok());
+        let entry = |kind: &StringName| {
+            poses
+                .get(kind)
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+        };
         let part = |of: &Option<VarDictionary>, name: &StringName| {
             let row = of.as_ref()?.get(name)?.try_to::<VarDictionary>().ok()?;
             Some(Row::read(&row, k))
         };
         let rifle = entry(&k.rifle);
         let own = entry(&grip.kind).or_else(|| rifle.clone());
-        let mut firing = part(&own, &k.firing).or_else(|| part(&rifle, &k.firing)).unwrap_or_default();
+        let mut firing = part(&own, &k.firing)
+            .or_else(|| part(&rifle, &k.firing))
+            .unwrap_or_default();
         let throw = self.real(&k.throw_grip);
         if grip.kind == k.knife && throw > 0.0 {
             let pinch = part(&entry(&k.knife_throw), &k.firing).unwrap_or_default();
@@ -505,7 +570,8 @@ impl Tick {
     fn swap_begin(&mut self) {
         let k = self.k.clone();
         let (hid, holds) = (self.hold.left_hidden, self.hold.holding);
-        let cut = self.on(&k.swap_cut) || hid != self.on(&k.swap_hid) || holds != self.on(&k.swap_held);
+        let cut =
+            self.on(&k.swap_cut) || hid != self.on(&k.swap_hid) || holds != self.on(&k.swap_held);
         self.set(&k.swap_cut, false);
         self.set(&k.swap_hid, hid);
         self.set(&k.swap_held, holds);
@@ -529,7 +595,12 @@ impl Tick {
         let phase = self.real(&k.phase) + delta * (tau * 0.25 + run * tau * 2.0);
         self.set(&k.phase, phase);
         let sway = if self.hold.holding {
-            GSSimViewArms::sway(phase, run, self.real(&k.breath_amplitude), self.real(&k.bob_amplitude))
+            GSSimViewArms::sway(
+                phase,
+                run,
+                self.real(&k.breath_amplitude),
+                self.real(&k.bob_amplitude),
+            )
         } else {
             Vector3::ZERO
         };
@@ -540,7 +611,12 @@ impl Tick {
     }
 
     /// The drawn bones' scales: the forearm's girth, the mitts' fingers, and the figure bones that stay hidden.
-    fn scale_bones(&mut self, skeleton: &mut Gd<Skeleton3D>, mesh: Option<&Gd<MeshInstance3D>>, delta: f64) {
+    fn scale_bones(
+        &mut self,
+        skeleton: &mut Gd<Skeleton3D>,
+        mesh: Option<&Gd<MeshInstance3D>>,
+        delta: f64,
+    ) {
         let k = self.k.clone();
         if held::<Skeleton3D>(&self.node, &k.scaled_skeleton).as_ref() != Some(skeleton) {
             self.set(&k.scaled_skeleton, skeleton.clone());
@@ -555,14 +631,22 @@ impl Tick {
             }
         }
         let holding = self.hold.holding;
-        let to = if holding { self.real(&k.forearm_scale).clamp(0.2, 1.5) } else { 1.0 };
+        let to = if holding {
+            self.real(&k.forearm_scale).clamp(0.2, 1.5)
+        } else {
+            1.0
+        };
         let fore = move_toward(self.real(&k.fore), to, FORE_RATE * delta);
         self.set(&k.fore, fore);
         let real = self.rows.is_some();
         let mitt = if real {
             f64::from(HIDDEN)
         } else {
-            (if holding { self.real(&k.hand_scale) } else { 1.0 }) / fore
+            (if holding {
+                self.real(&k.hand_scale)
+            } else {
+                1.0
+            }) / fore
         };
         if mitt != self.real(&k.mitt_sent) {
             self.set(&k.mitt_sent, mitt);
@@ -571,7 +655,8 @@ impl Tick {
             }
             if let Some(mesh) = mesh.filter(|_| self.on(&k.detail_on)) {
                 let from = if real { self.real(&k.palm_x) } else { 0.0 };
-                mesh.clone().set_instance_shader_parameter(&k.palm_from, &from.to_variant());
+                mesh.clone()
+                    .set_instance_shader_parameter(&k.palm_from, &from.to_variant());
             }
         }
         let hide = if self.hold.left_hidden { 1.0 } else { 0.0 };
@@ -581,12 +666,22 @@ impl Tick {
     }
 
     /// The left arm folded away or drawn, with its forearm's girth on a two-handed hold.
-    fn scale_left(&mut self, skeleton: &mut Gd<Skeleton3D>, mesh: Option<&Gd<MeshInstance3D>>, fore: f64, fold: f64) {
+    fn scale_left(
+        &mut self,
+        skeleton: &mut Gd<Skeleton3D>,
+        mesh: Option<&Gd<MeshInstance3D>>,
+        fore: f64,
+        fold: f64,
+    ) {
         let k = self.k.clone();
         let hide = self.hold.left_hidden;
         let both = self.hold.holding && self.hold.two;
         let girth = self.real(&k.support_forearm_girth);
-        let girth = if both && girth.is_finite() { girth.clamp(0.2, 1.0) } else { 1.0 };
+        let girth = if both && girth.is_finite() {
+            girth.clamp(0.2, 1.0)
+        } else {
+            1.0
+        };
         let one = held::<godot::classes::Mesh>(&self.node, &k.one_arm_mesh);
         let swap = one.is_some() && mesh.is_some();
         if let (Some(one), Some(mesh)) = (one, mesh) {
@@ -642,7 +737,13 @@ impl Tick {
     }
 
     /// Eases the trunk to its clip's mean pose while a weapon is held.
-    fn trunk(&mut self, rig: &Gd<GSSimViewArms>, figure: &Gd<Node3D>, skeleton: &Gd<Skeleton3D>, delta: f64) {
+    fn trunk(
+        &mut self,
+        rig: &Gd<GSSimViewArms>,
+        figure: &Gd<Node3D>,
+        skeleton: &Gd<Skeleton3D>,
+        delta: f64,
+    ) {
         let k = self.k.clone();
         let to = if self.hold.holding { 1.0 } else { 0.0 };
         let hold = move_toward(self.real(&k.trunk_hold), to, self.ease_step(delta));
@@ -654,7 +755,8 @@ impl Tick {
             || self.node.get(&k.trunk_clip) != figure.get(&k.clip)
         {
             // Once per clip: the script measures the clip's trunk and hands it to this class.
-            self.node.call(&k.trunk_bind, &[skeleton.to_variant(), figure.to_variant()]);
+            self.node
+                .call(&k.trunk_bind, &[skeleton.to_variant(), figure.to_variant()]);
         }
         rig.clone().bind_mut().trunk_hold(skeleton.clone(), hold);
     }
@@ -687,7 +789,8 @@ impl Tick {
             return;
         }
         if ints(&self.node, &k.right).is_empty() {
-            self.node.call(&k.bind_reach, &[skeleton.to_variant(), figure.to_variant()]);
+            self.node
+                .call(&k.bind_reach, &[skeleton.to_variant(), figure.to_variant()]);
         }
         let bones: PackedInt32Array = read(&self.node, &k.pass_bones);
         if bones.len() != 6 {
@@ -703,7 +806,12 @@ impl Tick {
     /// The right wrist's target and the support wrist's; the free left's is kept for the pass.
     fn aim(&mut self, rig: &Gd<GSSimViewArms>, delta: f64) -> Option<[Vector3; 2]> {
         let k = self.k.clone();
-        let Hold { two, unarmed, runs_left, .. } = self.hold;
+        let Hold {
+            two,
+            unarmed,
+            runs_left,
+            ..
+        } = self.hold;
         self.set(&k.free_left, Vector3::splat(f32::INFINITY));
         let grip = self.grip.as_ref()?;
         let mut flags = if two { AIM_TWO } else { 0 };
@@ -711,7 +819,11 @@ impl Tick {
         flags |= if runs_left { AIM_FREE } else { 0 };
         let mut points = [Vector3::ZERO; 17];
         points[0] = grip.grip_world();
-        points[1] = if two { grip.support_world() } else { Vector3::ZERO };
+        points[1] = if two {
+            grip.support_world()
+        } else {
+            Vector3::ZERO
+        };
         let mut sizes = [1.0; 2];
         if let Some(rows) = &self.rows {
             flags |= AIM_REAL;
@@ -719,7 +831,13 @@ impl Tick {
                 let at = 2 + 5 * hand;
                 let row = &rows[hand];
                 let [forward, up] = grip.axes(hand, &k);
-                points[at..at + 5].copy_from_slice(&[forward, up, row.palm(), row.fingers(), row.centre()]);
+                points[at..at + 5].copy_from_slice(&[
+                    forward,
+                    up,
+                    row.palm(),
+                    row.fingers(),
+                    row.centre(),
+                ]);
                 sizes[hand] = row.size();
             }
         } else {
@@ -727,7 +845,11 @@ impl Tick {
         }
         points[12] = self.vec(&k.sway);
         let guarded = held::<Object>(&self.node, &k.unarmed_grip).is_some_and(|g| g == grip.of);
-        points[13] = if guarded { self.vec(&k.unarmed_rest) } else { Vector3::splat(f32::INFINITY) };
+        points[13] = if guarded {
+            self.vec(&k.unarmed_rest)
+        } else {
+            Vector3::splat(f32::INFINITY)
+        };
         points[14] = self.vec(&k.unarmed_pump);
         points[15] = self.vec(&k.run_left);
         points[16] = self.vec(&k.run_left_pump);
@@ -799,13 +921,25 @@ impl Tick {
         ] {
             flags |= if on { flag } else { 0 };
         }
-        let mut bounds = if self.on(&k.keep_arms_clear) { grip.bounds(&k) } else { Aabb::default() };
+        let mut bounds = if self.on(&k.keep_arms_clear) {
+            grip.bounds(&k)
+        } else {
+            Aabb::default()
+        };
         let boxed = bounds.has_volume();
-        bounds = if boxed { bounds.grow(self.real(&k.arm_radius) as f32) } else { Aabb::default() };
+        bounds = if boxed {
+            bounds.grow(self.real(&k.arm_radius) as f32)
+        } else {
+            Aabb::default()
+        };
         let points = [
             right,
             support,
-            if two { right + (support - grip.support_world()) } else { right },
+            if two {
+                right + (support - grip.support_world())
+            } else {
+                right
+            },
             match (left_on && free, self.hold.unarmed) {
                 (true, true) => self.vec(&k.unarmed_left),
                 (true, false) => self.vec(&k.free_left),
@@ -821,7 +955,10 @@ impl Tick {
         ];
         let scale = self.real(&k.extend_scale);
         let extend = self.real(&k.reach_extend_max);
-        let edge = self.camera.as_ref().map_or(0.0, |c| (f64::from(c.get_fov()).to_radians() * 0.5).tan());
+        let edge = self
+            .camera
+            .as_ref()
+            .map_or(0.0, |c| (f64::from(c.get_fov()).to_radians() * 0.5).tan());
         let numbers = [
             max_lean,
             self.real(&k.lean_shoulder_ahead),
@@ -838,11 +975,14 @@ impl Tick {
             self.real(&k.turn_left),
             self.real(&k.pole_speed_left),
         ];
-        let eye = self
-            .camera
-            .as_ref()
-            .map_or(Transform3D::IDENTITY, |c| c.get_global_transform().affine_inverse());
-        let anchor = if boxed { grip.xf } else { Transform3D::IDENTITY };
+        let eye = self.camera.as_ref().map_or(Transform3D::IDENTITY, |c| {
+            c.get_global_transform().affine_inverse()
+        });
+        let anchor = if boxed {
+            grip.xf
+        } else {
+            Transform3D::IDENTITY
+        };
         let view = self.node.get_global_transform();
         let out = rig.clone().bind_mut().reach_pass(
             skeleton.clone(),
@@ -942,17 +1082,41 @@ impl Tick {
             let start: PackedFloat32Array = read(&self.node, &k.swap_start);
             let start = start.as_slice();
             let far = f32::INFINITY;
-            let starts = Vector2::new(*start.first().unwrap_or(&far), *start.get(1).unwrap_or(&far));
+            let starts = Vector2::new(
+                *start.first().unwrap_or(&far),
+                *start.get(1).unwrap_or(&far),
+            );
             let folded = self.real(&k.fold) > 0.0;
-            rig.clone().bind_mut().swap_ease(skeleton.clone(), place, eye, smooth(1.0 - left / ease), starts, folded);
+            rig.clone().bind_mut().swap_ease(
+                skeleton.clone(),
+                place,
+                eye,
+                smooth(1.0 - left / ease),
+                starts,
+                folded,
+            );
         }
-        let near = rig.clone().bind_mut().swap_keep(skeleton.clone(), place, eye);
-        self.set(&k.swap_near, PackedFloat32Array::from(&[near.x, near.y][..]));
-        self.set(&k.swap_frame, Engine::singleton().get_process_frames() as i64);
+        let near = rig
+            .clone()
+            .bind_mut()
+            .swap_keep(skeleton.clone(), place, eye);
+        self.set(
+            &k.swap_near,
+            PackedFloat32Array::from(&[near.x, near.y][..]),
+        );
+        self.set(
+            &k.swap_frame,
+            Engine::singleton().get_process_frames() as i64,
+        );
     }
 
     /// Seats the real hands on the solved wrists and bends their fingers; hides them when they are not on the grip.
-    fn place_hands(&mut self, rig: &Gd<GSSimViewArms>, skeleton: Option<&Gd<Skeleton3D>>, delta: f64) {
+    fn place_hands(
+        &mut self,
+        rig: &Gd<GSSimViewArms>,
+        skeleton: Option<&Gd<Skeleton3D>>,
+        delta: f64,
+    ) {
         let k = self.k.clone();
         let mut hands = self.hands();
         if hands.len() != 2 {
@@ -965,7 +1129,8 @@ impl Tick {
         let left_on = seated.is_some() && left.len() >= 3 && (!self.hold.left_hidden || fold < 1.0);
         hands[0].set_visible(seated.is_some());
         hands[1].set_visible(left_on);
-        let (Some(skeleton), Some(mut rows), Some(grip)) = (seated, self.rows, self.grip.as_ref()) else {
+        let (Some(skeleton), Some(mut rows), Some(grip)) = (seated, self.rows, self.grip.as_ref())
+        else {
             return;
         };
         let view = self.node.get_global_transform();
@@ -973,8 +1138,12 @@ impl Tick {
         if left_on && !rows[1].any {
             // A free left is the fists' right hand, mirrored.
             let poses: VarDictionary = read(&self.node, &k.hand_poses);
-            let fists = poses.get(&k.fists).and_then(|v| v.try_to::<VarDictionary>().ok());
-            let firing = fists.and_then(|f| f.get(&k.firing)).and_then(|v| v.try_to::<VarDictionary>().ok());
+            let fists = poses
+                .get(&k.fists)
+                .and_then(|v| v.try_to::<VarDictionary>().ok());
+            let firing = fists
+                .and_then(|f| f.get(&k.firing))
+                .and_then(|v| v.try_to::<VarDictionary>().ok());
             let mut row = firing.map(|f| Row::read(&f, &k)).unwrap_or_default();
             for part in row.seat[..2].iter_mut().flatten() {
                 part.x = -part.x;
@@ -987,7 +1156,12 @@ impl Tick {
         let mut points = [Vector3::ZERO; 8];
         for hand in 0..if left_on { 2 } else { 1 } {
             let [forward, up] = axes[hand];
-            points[4 * hand..4 * hand + 4].copy_from_slice(&[forward, up, rows[hand].palm(), rows[hand].fingers()]);
+            points[4 * hand..4 * hand + 4].copy_from_slice(&[
+                forward,
+                up,
+                rows[hand].palm(),
+                rows[hand].fingers(),
+            ]);
         }
         let numbers = [
             self.life_size(),
@@ -1007,8 +1181,16 @@ impl Tick {
             PackedFloat64Array::from(&numbers[..]),
         );
         let rate = self.real(&k.finger_rate);
-        let rate = if rate <= 0.0 { 1.0 } else { 1.0 - (-rate * delta).exp() };
-        for (hand, row) in hands.iter_mut().zip(&rows).take(if left_on { 2 } else { 1 }) {
+        let rate = if rate <= 0.0 {
+            1.0
+        } else {
+            1.0 - (-rate * delta).exp()
+        };
+        for (hand, row) in hands
+            .iter_mut()
+            .zip(&rows)
+            .take(if left_on { 2 } else { 1 })
+        {
             bend(hand, row, rate, &k);
         }
         self.report_size(over);
@@ -1032,16 +1214,27 @@ impl Tick {
         if !self.on(&k.detail_on) || !self.node.is_inside_tree() {
             return;
         }
-        let depth = if self.camera.is_some() && self.hold.holding { self.real(&k.draw_depth) } else { 1.0 };
-        let eye = self.camera.as_ref().map_or(Vector3::ZERO, |c| c.get_global_position());
+        let depth = if self.camera.is_some() && self.hold.holding {
+            self.real(&k.draw_depth)
+        } else {
+            1.0
+        };
+        let eye = self
+            .camera
+            .as_ref()
+            .map_or(Vector3::ZERO, |c| c.get_global_position());
         let sent = Vector4::new(depth as f32, eye.x, eye.y, eye.z);
-        if sent == read::<Vector4>(&self.node, &k.depth_sent) && self.lens == self.real(&k.lens_sent) {
+        if sent == read::<Vector4>(&self.node, &k.depth_sent)
+            && self.lens == self.real(&k.lens_sent)
+        {
             return;
         }
         self.set(&k.depth_sent, sent);
         self.set(&k.lens_sent, self.lens);
         let hands = self.hands();
-        let drawn = hands.iter().filter_map(|hand| held::<MeshInstance3D>(hand, &k.hand_mesh));
+        let drawn = hands
+            .iter()
+            .filter_map(|hand| held::<MeshInstance3D>(hand, &k.hand_mesh));
         for mut mesh in mesh.cloned().into_iter().chain(drawn) {
             mesh.set_instance_shader_parameter(&k.depth_param, &depth.to_variant());
             mesh.set_instance_shader_parameter(&k.eye_param, &eye.to_variant());
@@ -1055,15 +1248,18 @@ fn bend(hand: &mut Gd<Node3D>, row: &Row, rate: f64, k: &Keys) {
     if held::<Skeleton3D>(hand, &k.hand_skeleton).is_none() {
         hand.call(&k.hand_build, &[]);
     }
-    let (Some(skeleton), Some(mut native)) =
-        (held::<Skeleton3D>(hand, &k.hand_skeleton), held::<GSSimViewHand>(hand, &k.hand_native))
-    else {
+    let (Some(skeleton), Some(mut native)) = (
+        held::<Skeleton3D>(hand, &k.hand_skeleton),
+        held::<GSSimViewHand>(hand, &k.hand_native),
+    ) else {
         return;
     };
     let [thumb, index, middle, ring, pinky] = row.digits.map(Option::unwrap_or_default);
     let right: bool = read(hand, &k.hand_right);
     let spread = row.spread.unwrap_or(0.0);
-    native.bind_mut().pose(skeleton, thumb, index, middle, ring, pinky, spread, rate, right);
+    native.bind_mut().pose(
+        skeleton, thumb, index, middle, ring, pinky, spread, rate, right,
+    );
 }
 
 #[godot_api(secondary)]
@@ -1082,7 +1278,8 @@ impl GSSimViewArms {
         }
         let animated = figure.has_method(&k.animate);
         if animated {
-            let holding = held::<Object>(&node, &k.grip).is_some() && !read::<bool>(&node, &k.downed);
+            let holding =
+                held::<Object>(&node, &k.grip).is_some() && !read::<bool>(&node, &k.downed);
             let pace = if holding { 0.0 } else { speed };
             figure.call(&k.animate, &[pace.to_variant(), delta.to_variant()]);
         }
@@ -1096,12 +1293,18 @@ impl GSSimViewArms {
         }
         // An arms node made by the host's own factory has no figure's skeleton to pose.
         let skeleton = if figure.has_method(&k.skeleton) {
-            figure.call(&k.skeleton, &[]).try_to::<Gd<Skeleton3D>>().ok()
+            figure
+                .call(&k.skeleton, &[])
+                .try_to::<Gd<Skeleton3D>>()
+                .ok()
         } else {
             None
         };
         let mesh = if figure.has_method(&k.mesh) {
-            figure.call(&k.mesh, &[]).try_to::<Gd<MeshInstance3D>>().ok()
+            figure
+                .call(&k.mesh, &[])
+                .try_to::<Gd<MeshInstance3D>>()
+                .ok()
         } else {
             None
         };

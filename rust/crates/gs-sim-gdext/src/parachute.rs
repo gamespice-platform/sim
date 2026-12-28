@@ -292,6 +292,7 @@ impl GSSimParachute {
     /// to be taken back out. Hands `armed` back.
     #[func]
     fn keep_hands(&self, wearers: AnyDictionary, armed: bool, mut guns: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimParachute.keep_hands");
         let k = &self.k;
         for id in self.scripted(wearers.clone()).as_slice() {
             let mut one = || {
@@ -332,7 +333,9 @@ impl GSSimParachute {
             motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
             return;
         }
-        let yaw = field::<f64>(&state, &v.yaw).unwrap_or_default().to_radians();
+        let yaw = field::<f64>(&state, &v.yaw)
+            .unwrap_or_default()
+            .to_radians();
         let keys: Vector2 = command.get("move").try_to().unwrap_or_default();
         let right = Vector3::new(yaw.cos() as f32, 0.0, -yaw.sin() as f32);
         let forward = Vector3::new(-yaw.sin() as f32, 0.0, -yaw.cos() as f32);
@@ -346,7 +349,10 @@ impl GSSimParachute {
             -number("descent_speed"),
             number("brake") * delta,
         );
-        state.set(&v.velocity, &Vector3::new(flat.x, sink as f32, flat.z).to_variant());
+        state.set(
+            &v.velocity,
+            &Vector3::new(flat.x, sink as f32, flat.z).to_variant(),
+        );
         motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
         if field::<Vector3>(&state, &v.velocity).is_some_and(|moved| moved.y <= 0.0) {
             motor.call("categorise_ground", &[state.to_variant()]);

@@ -61,11 +61,7 @@ fn down(action: &StringName) -> bool {
 }
 
 fn bit(buttons: i64, bit: i64, on: bool) -> i64 {
-    if on {
-        buttons | bit
-    } else {
-        buttons & !bit
-    }
+    if on { buttons | bit } else { buttons & !bit }
 }
 
 /// The weapon in slot `at` of an arsenal, or `None` when the slot is empty.
@@ -86,7 +82,8 @@ fn uses_ammo(k: &Keys, def: &Obj) -> bool {
 
 /// The arsenal has less in the weapon's pool than one use costs.
 fn is_short(k: &Keys, arsenal: &Obj, def: &Obj) -> bool {
-    let pools: VarDictionary = held::<Object>(arsenal, &k._ammo).map_or_else(VarDictionary::new, |a| read(&a, &k._pools));
+    let pools: VarDictionary =
+        held::<Object>(arsenal, &k._ammo).map_or_else(VarDictionary::new, |a| read(&a, &k._pools));
     let left = pools
         .get(&read::<StringName>(def, &k.ammo_type))
         .and_then(|n| n.try_to_relaxed::<i64>().ok())
@@ -97,7 +94,12 @@ fn is_short(k: &Keys, arsenal: &Obj, def: &Obj) -> bool {
 /// Half the weapon's use interval at the arsenal's tick rate, at least a tick.
 fn half_interval(k: &Keys, arsenal: &mut Obj, def: &Obj) -> i64 {
     let interval: i64 = read(def, &k.use_interval_ticks);
-    (ask::<i64>(arsenal, &k.ticks_for, &[def.to_variant(), interval.to_variant()]) >> 1).max(1)
+    (ask::<i64>(
+        arsenal,
+        &k.ticks_for,
+        &[def.to_variant(), interval.to_variant()],
+    ) >> 1)
+        .max(1)
 }
 
 /// The pin of the throwable in hand is out (`fc_grenade_cook.gd`).
@@ -162,7 +164,9 @@ impl Quick {
         };
         self.ticks += 1;
         if self.step == Step::Select {
-            if read::<i64>(&arsenal, &k._current) == thrown && read::<i64>(&arsenal, &k._switch_done_tick) < 0 {
+            if read::<i64>(&arsenal, &k._current) == thrown
+                && read::<i64>(&arsenal, &k._switch_done_tick) < 0
+            {
                 self.step = Step::Throw;
                 self.ticks = 0;
             } else {
@@ -192,7 +196,11 @@ impl Quick {
             self.end();
         } else if self.ticks > PATIENCE_TICKS && !self.pinned {
             // Never came up, or never pulled (a sprint that blocks fire): put the weapon from before back.
-            self.slot = if self.back > 0 && has_slot(k, &arsenal, self.back) { self.back } else { 0 };
+            self.slot = if self.back > 0 && has_slot(k, &arsenal, self.back) {
+                self.back
+            } else {
+                0
+            };
             self.end();
         }
     }
@@ -214,12 +222,15 @@ impl GSSimFcFireKeys {
     /// more grenade that was not there. A request, like a key press, asked again each wait while it is not answered.
     fn put_away(&self, k: &Keys, arsenal: &mut Obj, last: i64, thrown: i64) -> i64 {
         let now: i64 = read(arsenal, &k._current);
-        let spent = (now == thrown).then(|| weapon_at(k, arsenal, now)).flatten().filter(|def| {
-            uses_ammo(k, def)
-                && read::<i64>(def, &k.magazine) <= 0
-                && !read::<bool>(def, &k.infinite_reserve)
-                && is_short(k, arsenal, def)
-        });
+        let spent = (now == thrown)
+            .then(|| weapon_at(k, arsenal, now))
+            .flatten()
+            .filter(|def| {
+                uses_ammo(k, def)
+                    && read::<i64>(def, &k.magazine) <= 0
+                    && !read::<bool>(def, &k.infinite_reserve)
+                    && is_short(k, arsenal, def)
+            });
         let Some(def) = spent else {
             self.spent.set(0);
             return 0;
@@ -233,7 +244,13 @@ impl GSSimFcFireKeys {
             return last;
         }
         let slots: VarDictionary = read(arsenal, &k._slots);
-        slots.keys_array().iter_shared().filter_map(|s| s.try_to::<i64>().ok()).filter(|s| *s != now).min().unwrap_or(0)
+        slots
+            .keys_array()
+            .iter_shared()
+            .filter_map(|s| s.try_to::<i64>().ok())
+            .filter(|s| *s != now)
+            .min()
+            .unwrap_or(0)
     }
 
     /// Remembers the slot before the one in hand, for the last-weapon key, and answers the slot to ask for.
@@ -274,17 +291,24 @@ impl GSSimFcFireKeys {
         };
         let mut player = held::<Object>(client, &k.player);
         let mut touch = held::<Object>(client, &k._touch);
-        let editing = held::<Object>(client, &k._map_edit).is_some_and(|mut e| ask::<bool>(&mut e, &k.is_active, &[]));
+        let editing = held::<Object>(client, &k._map_edit)
+            .is_some_and(|mut e| ask::<bool>(&mut e, &k.is_active, &[]));
         let driven = rules.driven;
         // With the touch overlay up Godot turns every touch into a left click too, which must not read as the Fire key.
         let firing = !editing
             && driven
-            && ((down(&k.arena_fire) && !touch.as_mut().is_some_and(|t| ask::<bool>(t, &k.active, &[])))
-                || touch.as_mut().is_some_and(|t| ask::<bool>(t, &k.is_held, &[k.fire.to_variant()])));
+            && ((down(&k.arena_fire)
+                && !touch
+                    .as_mut()
+                    .is_some_and(|t| ask::<bool>(t, &k.active, &[])))
+                || touch
+                    .as_mut()
+                    .is_some_and(|t| ask::<bool>(t, &k.is_held, &[k.fire.to_variant()])));
         let now = Time::singleton().get_ticks_msec() as f64 * 0.001;
         let right = driven
             && down(&k.arena_aim)
-            && !held::<Object>(client, &k._aim_break).is_some_and(|b| now < read::<f64>(&b, &k._until));
+            && !held::<Object>(client, &k._aim_break)
+                .is_some_and(|b| now < read::<f64>(&b, &k._until));
         let aims = rules.mouse_aims && !rules.props;
         let bash = (right && !aims) || (!rules.props && driven && down(&k.arena_bash));
         let flash: i64 = read(client, &k._flash_ticks);
@@ -294,7 +318,9 @@ impl GSSimFcFireKeys {
             write(player, &k.aim_held, right && aims);
         }
         if let Some(mut sampler) = held::<Object>(client, &k._sampler) {
-            let zoom = player.as_ref().map_or(1.0, |p| read::<f64>(p, &k._aim_fov_scale));
+            let zoom = player
+                .as_ref()
+                .map_or(1.0, |p| read::<f64>(p, &k._aim_fov_scale));
             let stun = held::<Object>(client, &k._hurt_sway)
                 .and_then(|sway| held::<Object>(&sway, &k.stun))
                 .map_or(1.0, |stun| read::<f64>(&stun, &k.look));
@@ -302,7 +328,11 @@ impl GSSimFcFireKeys {
         }
         // On the move command the motor slows an aimed player, the same in prediction and on the server.
         let moves: i64 = read(command, &k.buttons);
-        write(command, &k.buttons, bit(moves, MOVE_AIM, right && aims && !rules.roaming));
+        write(
+            command,
+            &k.buttons,
+            bit(moves, MOVE_AIM, right && aims && !rules.roaming),
+        );
 
         let mut buttons: i64 = read(&fire, &k.buttons);
         buttons = bit(buttons, ATTACK, firing);
@@ -311,7 +341,9 @@ impl GSSimFcFireKeys {
         // For the server's No Scope medal; nothing simulated reads it.
         buttons = bit(buttons, AIM, right && aims);
         let reload = down(&k.arena_reload)
-            || touch.as_mut().is_some_and(|t| ask::<bool>(t, &k.is_held, &[k.reload.to_variant()]));
+            || touch
+                .as_mut()
+                .is_some_and(|t| ask::<bool>(t, &k.is_held, &[k.reload.to_variant()]));
         buttons = bit(buttons, RELOAD, driven && reload);
         buttons = bit(buttons, FIRE_MODE, driven && down(&k.arena_fire_mode));
         buttons = bit(buttons, DROP, driven && down(&k.arena_weapon_drop));
@@ -328,11 +360,18 @@ impl GSSimFcFireKeys {
         let mut quick = self.quick.get();
         if let (true, Some(player)) = (quick.step != Step::Idle, player.as_mut()) {
             // A slot the player asks for themselves ends the quick throw, unless the pin is already out.
-            let pinned = || held::<Object>(player, &k.arsenal).is_some_and(|a| pin_is_out(k, &a, rules.thrown));
+            let pinned = || {
+                held::<Object>(player, &k.arsenal).is_some_and(|a| pin_is_out(k, &a, rules.thrown))
+            };
             if editing || (slot > 0 && !pinned()) {
                 quick.cancel();
             } else {
-                quick.run(k, player, rules.thrown, driven && down(&k.arena_quick_grenade));
+                quick.run(
+                    k,
+                    player,
+                    rules.thrown,
+                    driven && down(&k.arena_quick_grenade),
+                );
                 buttons = bit(buttons, ATTACK, quick.attack);
                 slot = quick.slot;
             }
@@ -396,7 +435,11 @@ impl GSSimFcFireKeys {
                 return;
             }
             let buttons: i64 = read(&command, &k.buttons);
-            write(&mut command, &k.buttons, bit(buttons, MOVE_LAUNCH, driven && down(&action)));
+            write(
+                &mut command,
+                &k.buttons,
+                bit(buttons, MOVE_LAUNCH, driven && down(&action)),
+            );
         });
     }
 
@@ -416,7 +459,13 @@ impl GSSimFcFireKeys {
         thrown: i64,
     ) {
         crate::calls::hit("GSSimFcFireKeys.read");
-        let rules = Rules { driven, mouse_aims, props, roaming, thrown };
+        let rules = Rules {
+            driven,
+            mouse_aims,
+            props,
+            roaming,
+            thrown,
+        };
         KEYS.with(|k| self.fill(k, &mut client, &mut command, &rules));
     }
 
@@ -432,7 +481,10 @@ impl GSSimFcFireKeys {
             let Some(def) = weapon_at(k, &arsenal, thrown) else {
                 return;
             };
-            if uses_ammo(k, &def) && !read::<bool>(&def, &k.infinite_reserve) && is_short(k, &arsenal, &def) {
+            if uses_ammo(k, &def)
+                && !read::<bool>(&def, &k.infinite_reserve)
+                && is_short(k, &arsenal, &def)
+            {
                 return;
             }
             let now: i64 = read(&arsenal, &k._current);

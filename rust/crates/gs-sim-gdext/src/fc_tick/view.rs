@@ -77,7 +77,10 @@ impl GSSimFcClientFrame {
         let (Some(map), Some(state)) = (object(&game, "map"), object(&controller, "state")) else {
             return;
         };
-        let at = state.get("position").try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+        let at = state
+            .get("position")
+            .try_to::<Vector3>()
+            .unwrap_or(Vector3::ZERO);
         let Ok(spawns) = map.get("spawns").try_to::<AnyArray>() else {
             return;
         };
@@ -107,10 +110,9 @@ impl GSSimFcClientFrame {
                 return;
             }
             for (id, alpha) in faded.iter_shared() {
-                let was = id
-                    .try_to::<i64>()
-                    .ok()
-                    .and_then(|id| Gd::<CanvasItem>::try_from_instance_id(InstanceId::from_i64(id)).ok());
+                let was = id.try_to::<i64>().ok().and_then(|id| {
+                    Gd::<CanvasItem>::try_from_instance_id(InstanceId::from_i64(id)).ok()
+                });
                 if let Some(mut was) = was {
                     let mut tint = was.get_modulate();
                     tint.a = float(&alpha) as f32;

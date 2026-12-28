@@ -64,14 +64,22 @@ impl GSSimFpsDraw {
                 return Some(state);
             };
             let previous: Gd<Object> = held(&controller, &k.previous)?;
-            let kept = if reuse { self.buffer.borrow().clone() } else { None };
+            let kept = if reuse {
+                self.buffer.borrow().clone()
+            } else {
+                None
+            };
             let mut out = match kept {
                 Some(mut b) => {
                     b.call(&k.copy_from, &[state.to_variant()]);
                     b
                 }
                 None => {
-                    let made = state.clone().call(&k.duplicate_state, &[]).try_to::<Gd<Object>>().ok()?;
+                    let made = state
+                        .clone()
+                        .call(&k.duplicate_state, &[])
+                        .try_to::<Gd<Object>>()
+                        .ok()?;
                     if reuse {
                         *self.buffer.borrow_mut() = Some(made.clone());
                     }
@@ -158,6 +166,11 @@ impl GSSimFpsDraw {
         if !has {
             return None;
         }
-        Some(clock.call(&k.render_alpha, &[]).try_to_relaxed::<f64>().unwrap_or(0.0))
+        Some(
+            clock
+                .call(&k.render_alpha, &[])
+                .try_to_relaxed::<f64>()
+                .unwrap_or(0.0),
+        )
     }
 }

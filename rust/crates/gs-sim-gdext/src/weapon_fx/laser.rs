@@ -47,7 +47,10 @@ impl GSSimLaserSight {
     fn step(&mut self, laser: Gd<Node3D>, camera: Option<Gd<Camera3D>>, first_person: bool) {
         crate::calls::hit("GSSimLaserSight.step");
         if !laser.is_visible_in_tree() {
-            for mesh in [self.beam.as_mut(), self.dot.as_mut()].into_iter().flatten() {
+            for mesh in [self.beam.as_mut(), self.dot.as_mut()]
+                .into_iter()
+                .flatten()
+            {
                 mesh.set_visible(false);
             }
             return;
@@ -91,7 +94,15 @@ impl GSSimLaserSight {
         } else {
             Vector3::ZERO
         };
-        self.place(laser, first_person, from, toward, f64::from(distance), normal, landed);
+        self.place(
+            laser,
+            first_person,
+            from,
+            toward,
+            f64::from(distance),
+            normal,
+            landed,
+        );
         if way.dot(aim) <= 0.0
             && let Some(beam) = self.beam.as_mut()
         {

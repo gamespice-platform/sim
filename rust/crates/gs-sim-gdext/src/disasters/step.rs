@@ -269,11 +269,7 @@ impl<'a> Tick<'a> {
         let players = self.manager.call(&self.k.players, &[]);
         players
             .try_to::<AnyArray>()
-            .map(|list| {
-                list.iter_shared()
-                    .filter_map(|p| p.try_to().ok())
-                    .collect()
-            })
+            .map(|list| list.iter_shared().filter_map(|p| p.try_to().ok()).collect())
             .unwrap_or_default()
     }
 
@@ -417,10 +413,8 @@ impl<'a> Tick<'a> {
         if !hurts {
             return;
         }
-        let amount = self.value("tornado_damage", 12.0)
-            * ev.intensity
-            * HURT_INTERVAL
-            * funnel.envelope;
+        let amount =
+            self.value("tornado_damage", 12.0) * ev.intensity * HURT_INTERVAL * funnel.envelope;
         let (centre, core) = (out(funnel.centre), ev.core());
         let players = self.take_players();
         for player in &players {
@@ -478,13 +472,7 @@ impl<'a> Tick<'a> {
     }
 
     /// Charges the storm; each strike that falls due is the kind's own.
-    fn storm(
-        &mut self,
-        kind: &mut Gd<Object>,
-        ev: &Event,
-        mut state: VarDictionary,
-        delta: f64,
-    ) {
+    fn storm(&mut self, kind: &mut Gd<Object>, ev: &Event, mut state: VarDictionary, delta: f64) {
         let mut charge =
             number(&state, "charge") + STRIKE_RATE * ev.intensity * ev.envelope() * delta;
         state.set("charge", charge);
@@ -499,11 +487,7 @@ impl<'a> Tick<'a> {
 
 fn rigid(list: &Variant) -> Vec<Gd<RigidBody3D>> {
     list.try_to::<AnyArray>()
-        .map(|list| {
-            list.iter_shared()
-                .filter_map(|b| b.try_to().ok())
-                .collect()
-        })
+        .map(|list| list.iter_shared().filter_map(|b| b.try_to().ok()).collect())
         .unwrap_or_default()
 }
 
@@ -589,7 +573,13 @@ impl GSSimDisasters {
 
     /// `GSDisasterManager.push_player`.
     #[func(gd_self)]
-    fn push_player(_this: Gd<Self>, manager: Gd<Object>, player: Gd<Node3D>, dv: Vector3, ev: Variant) {
+    fn push_player(
+        _this: Gd<Self>,
+        manager: Gd<Object>,
+        player: Gd<Node3D>,
+        dv: Vector3,
+        ev: Variant,
+    ) {
         crate::calls::hit("GSSimDisasters.push_player");
         KEYS.with(|k| push(&manager, &player, dv, &ev, k));
     }

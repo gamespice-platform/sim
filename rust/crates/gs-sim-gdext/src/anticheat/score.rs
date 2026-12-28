@@ -50,7 +50,10 @@ struct Player {
 
 impl Player {
     fn recent(&self) -> VarArray {
-        self.recent.iter().map(|e| e.to_dict().to_variant()).collect()
+        self.recent
+            .iter()
+            .map(|e| e.to_dict().to_variant())
+            .collect()
     }
 }
 
@@ -91,15 +94,21 @@ impl Rules {
 }
 
 fn clock(now: f64) -> f64 {
-    if now >= 0.0 { now } else { Time::singleton().get_ticks_msec() as f64 / 1000.0 }
+    if now >= 0.0 {
+        now
+    } else {
+        Time::singleton().get_ticks_msec() as f64 / 1000.0
+    }
 }
 
 fn number(v: Option<Variant>) -> f64 {
-    v.and_then(|v| v.try_to_relaxed::<f64>().ok()).unwrap_or_default()
+    v.and_then(|v| v.try_to_relaxed::<f64>().ok())
+        .unwrap_or_default()
 }
 
 fn whole(v: Option<Variant>) -> i64 {
-    v.and_then(|v| v.try_to_relaxed::<i64>().ok()).unwrap_or_default()
+    v.and_then(|v| v.try_to_relaxed::<i64>().ok())
+        .unwrap_or_default()
 }
 
 /// A stored player, or `None` when a field is missing.
@@ -109,7 +118,10 @@ fn stored(v: &Variant, order: u64) -> Option<Player> {
     let recent = recent.iter_shared().map(|e| {
         let e = crate::any_dict::element(&e);
         Event {
-            kind: e.get("kind").map(|kind| kind.stringify()).unwrap_or_default(),
+            kind: e
+                .get("kind")
+                .map(|kind| kind.stringify())
+                .unwrap_or_default(),
             impossible: e.get("impossible").is_some_and(|v| v.booleanize()),
             at: number(e.get("at")),
         }
@@ -179,7 +191,10 @@ impl GSSimSuspicion {
     #[func]
     fn set_weights(&mut self, table: AnyDictionary) {
         crate::calls::hit("GSSimSuspicion.set_weights");
-        self.weights = table.iter_shared().map(|(kind, points)| (kind.stringify(), number(Some(points)))).collect();
+        self.weights = table
+            .iter_shared()
+            .map(|(kind, points)| (kind.stringify(), number(Some(points))))
+            .collect();
     }
 
     /// Adds one detection: `{score, level, changed}`, or nothing for an empty id.
@@ -204,7 +219,14 @@ impl GSSimSuspicion {
         let rules = self.rules(&config);
         let kind = GString::from(&kind);
         let points = self.weights.get(&kind).copied().unwrap_or_else(|| {
-            read(&config, if impossible { &self.k.impossible_weight } else { &self.k.default_weight })
+            read(
+                &config,
+                if impossible {
+                    &self.k.impossible_weight
+                } else {
+                    &self.k.default_weight
+                },
+            )
         });
         let keep: i64 = read(&config, &self.k.history_per_player);
         if !self.players.contains_key(&id) {
@@ -227,7 +249,11 @@ impl GSSimSuspicion {
         p.score += points;
         p.level = rules.level(p.score);
         p.events += 1;
-        p.recent.push_back(Event { kind, impossible, at: now });
+        p.recent.push_back(Event {
+            kind,
+            impossible,
+            at: now,
+        });
         if keep > 0 && p.recent.len() as i64 > keep {
             p.recent.pop_front();
         }
@@ -259,14 +285,19 @@ impl GSSimSuspicion {
     #[func]
     fn events(&self, player: Variant) -> i64 {
         crate::calls::hit("GSSimSuspicion.events");
-        self.players.get(&player.stringify()).map_or(0, |p| p.events)
+        self.players
+            .get(&player.stringify())
+            .map_or(0, |p| p.events)
     }
 
     /// The newest detections, oldest first: `[{kind, impossible, at}]`.
     #[func]
     fn history(&self, player: Variant) -> VarArray {
         crate::calls::hit("GSSimSuspicion.history");
-        self.players.get(&player.stringify()).map(Player::recent).unwrap_or_default()
+        self.players
+            .get(&player.stringify())
+            .map(Player::recent)
+            .unwrap_or_default()
     }
 
     /// Clears the score and the detections, not their count.
@@ -349,7 +380,9 @@ impl GSSimSuspicion {
             rows.truncate(n as usize);
         }
         rows.iter()
-            .map(|(id, p)| vdict! { "id" => *id, "score" => p.score, "level" => p.level }.to_variant())
+            .map(|(id, p)| {
+                vdict! { "id" => *id, "score" => p.score, "level" => p.level }.to_variant()
+            })
             .collect()
     }
 }

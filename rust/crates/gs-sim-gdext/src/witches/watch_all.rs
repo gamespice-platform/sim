@@ -171,9 +171,7 @@ fn seen_as(
     let hspeed = f64::from(Vector2::new(f[VELOCITY] as f32, f[VELOCITY + 2] as f32).length());
     let eye = EYE_HEIGHT * if crouching { EYE_CROUCHED } else { 1.0 };
     Some(Player {
-        noise: rules.map_or(0.0, |r| {
-            noise(cfg, r, hspeed, crouching, left[0], left[1])
-        }),
+        noise: rules.map_or(0.0, |r| noise(cfg, r, hspeed, crouching, left[0], left[1])),
         hspeed,
         caught_left: read(player, &keys.caught_left),
         flashlight: read(player, &keys.flashlight),
@@ -334,9 +332,7 @@ fn witch_doors(cfg: &Config, level: &Witches, seconds: f64) -> Vec<Rid> {
 }
 
 fn level_of<'a>(levels: &'a HashMap<i64, Rc<Witches>>, node: &Obj) -> Option<&'a Witches> {
-    levels
-        .get(&node.instance_id().to_i64())
-        .map(Rc::as_ref)
+    levels.get(&node.instance_id().to_i64()).map(Rc::as_ref)
 }
 
 #[godot_api(secondary)]
@@ -427,7 +423,10 @@ impl GSSimWitches {
         let mut work = Work::of(&this);
         let (mut states, mut out) = {
             let mut own = this.bind_mut();
-            (std::mem::take(&mut own.states), std::mem::take(&mut own.out))
+            (
+                std::mem::take(&mut own.states),
+                std::mem::take(&mut own.out),
+            )
         };
         for (index, (mut player, node)) in
             players.iter_shared().zip(levels.iter_shared()).enumerate()
@@ -510,10 +509,9 @@ impl GSSimWitches {
         let names = Names::new();
         let keys = Keys::default();
         let mut work = Work::of(&this);
-        let (Some(cfg), Some(here)) = (
-            config_of(config.as_slice()),
-            level_of(&work.levels, &level),
-        ) else {
+        let (Some(cfg), Some(here)) =
+            (config_of(config.as_slice()), level_of(&work.levels, &level))
+        else {
             return PackedFloat64Array::new();
         };
         let Some(who) = seen_as(&names, &keys, &cfg, None, &player, [0.0; 2]) else {

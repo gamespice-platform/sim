@@ -376,7 +376,10 @@ impl GSSimTcpScreen {
         let mut fields = from(&entry.outer);
         fields.set("first_byte", i64::from(first));
         fields.set("tls", tls);
-        self.note("closed a connection that is not a WebSocket handshake", &fields);
+        self.note(
+            "closed a connection that is not a WebSocket handshake",
+            &fields,
+        );
         entry.outer.disconnect_from_host();
     }
 

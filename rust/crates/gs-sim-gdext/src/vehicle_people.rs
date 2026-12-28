@@ -75,7 +75,10 @@ impl RunOverKeys {
                 return kept;
             }
         }
-        of.clone().call(&self.hull, &[]).try_to().unwrap_or_default()
+        of.clone()
+            .call(&self.hull, &[])
+            .try_to()
+            .unwrap_or_default()
     }
 }
 

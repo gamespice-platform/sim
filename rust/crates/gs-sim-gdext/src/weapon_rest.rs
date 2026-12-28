@@ -63,7 +63,13 @@ impl Resting {
 
     /// Runs [param twin] on [param b]'s state for a posture row and writes the behaviour back; false when it declined
     /// (nothing changed).
-    pub(crate) fn step(&self, twin: &Gd<GSSimWeaponSpread>, b: &mut Obj, row: &[f64], rest: bool) -> bool {
+    pub(crate) fn step(
+        &self,
+        twin: &Gd<GSSimWeaponSpread>,
+        b: &mut Obj,
+        row: &[f64],
+        rest: bool,
+    ) -> bool {
         let k = &self.k;
         let Some(state) = field::<AnyDictionary>(b, &k.state) else {
             return false;

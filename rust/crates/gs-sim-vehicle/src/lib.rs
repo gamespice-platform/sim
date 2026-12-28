@@ -190,7 +190,15 @@ impl Hover {
         delta: f64,
     ) -> Thrust {
         let speed = body.forward_speed();
-        self.thrust_by(h, body, cmd, steering, h.engine(cmd.throttle, speed), speed, delta)
+        self.thrust_by(
+            h,
+            body,
+            cmd,
+            steering,
+            h.engine(cmd.throttle, speed),
+            speed,
+            delta,
+        )
     }
 
     /// [`Hover::thrust`] with the `engine` force and the forward `speed` the chassis' own script answered.

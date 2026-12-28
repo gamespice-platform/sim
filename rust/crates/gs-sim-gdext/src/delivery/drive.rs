@@ -123,7 +123,11 @@ impl GSSimDeliveryDrive {
             if self.gear <= 0 {
                 return 0.0;
             }
-            let dip = if self.shifting > 0.0 { self.shift_force } else { 1.0 };
+            let dip = if self.shifting > 0.0 {
+                self.shift_force
+            } else {
+                1.0
+            };
             // The last 2 m/s below the governor fade out, so the needle settles.
             let fade = ((self.governor - forward) / 2.0).clamp(0.0, 1.0);
             return self.force_at(forward, self.gear).min(cap) * throttle * dip * fade;
@@ -209,13 +213,18 @@ impl GSSimDeliveryDrive {
     }
 
     fn force_at(&self, speed: f64, gear: i64) -> f64 {
-        self.torque_at(self.rpm_at(speed, gear)) * self.ratio(gear) * self.final_drive / self.wheel_radius
+        self.torque_at(self.rpm_at(speed, gear)) * self.ratio(gear) * self.final_drive
+            / self.wheel_radius
             * self.efficiency
     }
 
     fn shift(&mut self, to: i64) {
         // In and out of reverse at a standstill is a lever: nothing to wait for.
-        self.shifting = if to > 0 && self.gear > 0 { self.shift_seconds } else { 0.0 };
+        self.shifting = if to > 0 && self.gear > 0 {
+            self.shift_seconds
+        } else {
+            0.0
+        };
         self.gear = to;
         self.since_shift = 0.0;
     }

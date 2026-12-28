@@ -9,8 +9,8 @@ use godot::obj::Singleton;
 use godot::prelude::*;
 
 use super::bots_drive::{
-    ACT_DEPLOY, ACT_HEAL, ACT_PILLS, ACT_USE, Bot, Cmd, Drive, FAR, FIRE, Kept, RELOAD, Row, flat, read_point,
-    tables, text, unit, v3,
+    ACT_DEPLOY, ACT_HEAL, ACT_PILLS, ACT_USE, Bot, Cmd, Drive, FAR, FIRE, Kept, RELOAD, Row, flat,
+    read_point, tables, text, unit, v3,
 };
 use super::bots_loot::low_on_ammo;
 use super::bots_steer::around;
@@ -113,7 +113,9 @@ impl Drive {
         }
 
         // 2. A friend down, and nothing on top of us.
-        let downed = self.downed_friend(bot).filter(|friend| self.answers(bot, friend));
+        let downed = self
+            .downed_friend(bot)
+            .filter(|friend| self.answers(bot, friend));
         let danger = self.threat(bot);
         let close = danger
             .as_ref()
@@ -147,7 +149,11 @@ impl Drive {
 
         // A survival map: mend, restock, hold.
         if self.survival {
-            if !(self.mend(bot) || self.restock(bot) || self.objective(bot) || self.persona_act(bot)) {
+            if !(self.mend(bot)
+                || self.restock(bot)
+                || self.objective(bot)
+                || self.persona_act(bot))
+            {
                 self.hold_post(bot);
             }
             return;
@@ -162,7 +168,8 @@ impl Drive {
     /// The hands' own hold minigame, which a stand-in plays through the game's rule.
     fn hold_free(&mut self, bot: &Bot) -> bool {
         let with = [self.game.to_variant(), bot.who.to_variant()];
-        object(self.game.get("hands")).is_some_and(|mut hands| hands.call("bot_hold", &with).booleanize())
+        object(self.game.get("hands"))
+            .is_some_and(|mut hands| hands.call("bot_hold", &with).booleanize())
     }
 
     /// Pills, a medkit where it is quiet, a reload when nothing is happening, a box opened where it is
@@ -266,7 +273,12 @@ impl Drive {
                 continue;
             }
             let far = gap(row.feet, bot.feet);
-            if far < best && self.game.call("defib_body_ok", &[row.who.to_variant()]).booleanize() {
+            if far < best
+                && self
+                    .game
+                    .call("defib_body_ok", &[row.who.to_variant()])
+                    .booleanize()
+            {
                 best = far;
                 body = Some(row.clone());
             }
@@ -319,7 +331,12 @@ impl Drive {
             bot.note("behave", pick.clone());
             bot.note("behave_until", self.now + lasts);
             bot.drop("scout_goal");
-            let with = [bot.who.to_variant(), persona.to_variant(), pick, left.to_variant()];
+            let with = [
+                bot.who.to_variant(),
+                persona.to_variant(),
+                pick,
+                left.to_variant(),
+            ];
             self.ask("_log_behaviour", &with);
         }
         if self.behave(&behave, bot) {
@@ -403,7 +420,9 @@ impl Drive {
     fn stocked_caches(&mut self) -> Vec<Vector3> {
         if self.stocked.is_none() {
             let items = self.items();
-            let caches = table(&self.game, "map_doc").get("caches").unwrap_or_default();
+            let caches = table(&self.game, "map_doc")
+                .get("caches")
+                .unwrap_or_default();
             let found = points(&caches)
                 .into_iter()
                 .filter(|cache| items.iter().any(|item| gap(item.at, *cache) < 1.6))
@@ -474,7 +493,9 @@ impl Drive {
         }
         let last = (places.len() - 1) as i64;
         let pick = object(self.owner.get("_rng"))
-            .and_then(|mut rng| number(&rng.call("randi_range", &[0i64.to_variant(), last.to_variant()])))
+            .and_then(|mut rng| {
+                number(&rng.call("randi_range", &[0i64.to_variant(), last.to_variant()]))
+            })
             .unwrap_or(0.0);
         places[(pick.max(0.0) as usize).min(places.len() - 1)]
     }
@@ -484,7 +505,9 @@ impl Drive {
     fn posts(&self) -> Variant {
         match self.horde.clone() {
             Some(mut horde) => horde.call("usable_posts", &[]),
-            None => table(&self.game, "map_doc").get("posts").unwrap_or_default(),
+            None => table(&self.game, "map_doc")
+                .get("posts")
+                .unwrap_or_default(),
         }
     }
 
@@ -509,7 +532,10 @@ impl Drive {
     /// not. The post still says which barricade it mends.
     fn hold_of(&mut self, bot: &Bot) -> Vector3 {
         if self.on("bot_hold_chokes")
-            && let Some(mut notes) = self.horde.as_ref().and_then(|horde| object(horde.get("notes")))
+            && let Some(mut notes) = self
+                .horde
+                .as_ref()
+                .and_then(|horde| object(horde.get("notes")))
             && notes.call("is_ready", &[]).booleanize()
         {
             let seat = self.seat(bot) as i64;
@@ -550,7 +576,10 @@ impl Drive {
             bot.note("mend", best);
             bot.note("mend_until", self.now + 0.5);
         }
-        let Some(entry) = usize::try_from(best).ok().and_then(|index| barricades.get(index)) else {
+        let Some(entry) = usize::try_from(best)
+            .ok()
+            .and_then(|index| barricades.get(index))
+        else {
             return false;
         };
         let id = entry.get("id").unwrap_or_default().to_string();
@@ -632,7 +661,11 @@ impl Drive {
             return None;
         }
         // Being torn at: a mend would be refused, and whoever stood there would be the one in reach.
-        if self.game.call("barricade_torn", &[id.to_variant()]).booleanize() {
+        if self
+            .game
+            .call("barricade_torn", &[id.to_variant()])
+            .booleanize()
+        {
             return None;
         }
         Some(if intact { share } else { 0.0 })
@@ -641,7 +674,8 @@ impl Drive {
     /// In a breather, short of ammunition, a medkit or a primary: to the nearest cache that has something
     /// on it.
     fn restock(&mut self, bot: &mut Bot) -> bool {
-        let Some(waves) = object(self.game.get("survival")).and_then(|survival| object(survival.get("waves")))
+        let Some(waves) =
+            object(self.game.get("survival")).and_then(|survival| object(survival.get("waves")))
         else {
             return false;
         };
@@ -698,7 +732,9 @@ impl Drive {
                 continue;
             }
             let along = match &mut flow {
-                Some(flow) => number(&flow.call("flow_of", &[row.feet.to_variant()])).unwrap_or(0.0),
+                Some(flow) => {
+                    number(&flow.call("flow_of", &[row.feet.to_variant()])).unwrap_or(0.0)
+                }
                 None => -gap(row.feet, bot.feet),
             };
             if best.is_none() || along > furthest {
@@ -724,7 +760,9 @@ impl Drive {
         if let Some(index) = self.current_objective() {
             return list(&doc, "objectives")
                 .get(index)
-                .map_or(FAR, |objective| v3(&objective.get("at").unwrap_or_default()));
+                .map_or(FAR, |objective| {
+                    v3(&objective.get("at").unwrap_or_default())
+                });
         }
         if self.survival {
             return spawns(&doc).first().copied().unwrap_or(FAR);
@@ -868,7 +906,8 @@ impl GSSimZzBots {
             if !answers {
                 // Steered by hand: the view turns by the time since it was last steered, one tick at least.
                 let since = drive.now - bot.time("now", f64::NAN);
-                let tick = 1.0 / f64::from(Engine::singleton().get_physics_ticks_per_second().max(1));
+                let tick =
+                    1.0 / f64::from(Engine::singleton().get_physics_ticks_per_second().max(1));
                 bot.dt = if since > 0.0 { since.min(0.25) } else { tick };
                 bot.note("now", drive.now);
             }
@@ -914,7 +953,11 @@ impl GSSimZzBots {
                     aim.view_from(yaw, pitch);
                 }
                 let since = drive.now - bot.time("now", f64::NAN);
-                bot.dt = if since.is_nan() { 0.0 } else { since.clamp(0.0, 0.25) };
+                bot.dt = if since.is_nan() {
+                    0.0
+                } else {
+                    since.clamp(0.0, 0.25)
+                };
                 bot.note("now", drive.now);
                 if !drive.idle {
                     drive.decide(&mut bot);
@@ -957,7 +1000,9 @@ impl GSSimZzBots {
         memory: VarDictionary,
     ) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimZzBots.threat");
-        Self::one(&mut this, owner, ray, (who, None, memory), |drive, bot| drive.threat(bot))
+        Self::one(&mut this, owner, ray, (who, None, memory), |drive, bot| {
+            drive.threat(bot)
+        })
     }
 
     /// Whether `who` sees the point `at`.
@@ -971,7 +1016,9 @@ impl GSSimZzBots {
     ) -> bool {
         crate::calls::hit("GSSimZzBots.sees");
         let none = VarDictionary::new();
-        Self::one(&mut this, owner, ray, (who, None, none), |drive, bot| drive.sees(bot, at))
+        Self::one(&mut this, owner, ray, (who, None, none), |drive, bot| {
+            drive.sees(bot, at)
+        })
     }
 
     /// Whether a teammate stands in the line of a shot at `at`.
@@ -1021,7 +1068,9 @@ impl GSSimZzBots {
     fn hold_of(mut this: Gd<Self>, owner: Gd<Object>, who: Gd<Object>) -> Vector3 {
         crate::calls::hit("GSSimZzBots.hold_of");
         let none = VarDictionary::new();
-        Self::one(&mut this, owner, None, (who, None, none), |drive, bot| drive.hold_of(bot))
+        Self::one(&mut this, owner, None, (who, None, none), |drive, bot| {
+            drive.hold_of(bot)
+        })
     }
 
     /// Goes for the nearest thing worth picking up, writing `command`. True when there is one.
@@ -1035,9 +1084,13 @@ impl GSSimZzBots {
         memory: VarDictionary,
     ) -> bool {
         crate::calls::hit("GSSimZzBots.pick_up");
-        Self::one(&mut this, owner, ray, (who, Some(command), memory), |drive, bot| {
-            drive.pick_up(bot, None)
-        })
+        Self::one(
+            &mut this,
+            owner,
+            ray,
+            (who, Some(command), memory),
+            |drive, bot| drive.pick_up(bot, None),
+        )
     }
 
     /// Whether there is a way on foot from `who` to `at`.
@@ -1061,9 +1114,15 @@ impl GSSimZzBots {
         memory: VarDictionary,
     ) {
         crate::calls::hit("GSSimZzBots.walk_to");
-        Self::one(&mut this, owner, None, (who, Some(command), memory), |drive, bot| {
-            drive.walk_to(bot, goal);
-        });
+        Self::one(
+            &mut this,
+            owner,
+            None,
+            (who, Some(command), memory),
+            |drive, bot| {
+                drive.walk_to(bot, goal);
+            },
+        );
     }
 
     /// One tick of acting by persona, writing `command`. False when there is nothing to do.
@@ -1077,8 +1136,12 @@ impl GSSimZzBots {
         memory: VarDictionary,
     ) -> bool {
         crate::calls::hit("GSSimZzBots.persona_act");
-        Self::one(&mut this, owner, ray, (who, Some(command), memory), |drive, bot| {
-            drive.persona_act(bot)
-        })
+        Self::one(
+            &mut this,
+            owner,
+            ray,
+            (who, Some(command), memory),
+            |drive, bot| drive.persona_act(bot),
+        )
     }
 }

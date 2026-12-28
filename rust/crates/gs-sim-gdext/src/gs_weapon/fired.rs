@@ -17,14 +17,59 @@ const THROW: i64 = 5;
 names!(Keys {
     new,
     // an outcome
-    kind, used, recoil, recoil_recovery, recoil_signed, shots, spawns, events, append,
+    kind,
+    used,
+    recoil,
+    recoil_recovery,
+    recoil_signed,
+    shots,
+    spawns,
+    events,
+    append,
     // a shot and a spawn
-    weapon_id, attacker, tick, index, origin, direction, damage, damage_type, max_range, spread, splash_radius,
-    splash_damage, splash_type, splash_hurts_owner, pellet_count, pellets, fixed_pattern, deferred, penetration,
-    ammo, id, velocity, owner_entity, gravity_scale, radius, life_ticks, fuse_ticks, meta, set,
+    weapon_id,
+    attacker,
+    tick,
+    index,
+    origin,
+    direction,
+    damage,
+    damage_type,
+    max_range,
+    spread,
+    splash_radius,
+    splash_damage,
+    splash_type,
+    splash_hurts_owner,
+    pellet_count,
+    pellets,
+    fixed_pattern,
+    deferred,
+    penetration,
+    ammo,
+    id,
+    velocity,
+    owner_entity,
+    gravity_scale,
+    radius,
+    life_ticks,
+    fuse_ticks,
+    meta,
+    set,
     // a definition and an arsenal
-    tuning, muzzle_velocity, enabled, ballistics_rules, loaded_ammo, ammo_types, _types, type_for_weapon,
-    _shared_pen, shared_penetration, _slots, _current, def,
+    tuning,
+    muzzle_velocity,
+    enabled,
+    ballistics_rules,
+    loaded_ammo,
+    ammo_types,
+    _types,
+    type_for_weapon,
+    _shared_pen,
+    shared_penetration,
+    _slots,
+    _current,
+    def,
 });
 
 thread_local! {
@@ -87,11 +132,18 @@ fn name_of(of: &Gd<Object>, k: &Keys) -> StringName {
 /// The value of a dictionary property at a name.
 fn entry(of: &Gd<Object>, dict: &StringName, key: &StringName) -> Variant {
     let held = of.get(dict).try_to::<AnyDictionary>();
-    held.ok().and_then(|d| d.get(&key.to_variant())).unwrap_or_default()
+    held.ok()
+        .and_then(|d| d.get(&key.to_variant()))
+        .unwrap_or_default()
 }
 
 /// The round a weapon fires: the one loaded, else the catalogue's answer, which it keeps per weapon.
-fn round_for(arsenal: &Gd<Object>, weapon: &StringName, loaded: &StringName, k: &Keys) -> Option<Gd<Object>> {
+fn round_for(
+    arsenal: &Gd<Object>,
+    weapon: &StringName,
+    loaded: &StringName,
+    k: &Keys,
+) -> Option<Gd<Object>> {
     let mut types = held::<Object>(arsenal, &k.ammo_types)?;
     if !loaded.is_empty()
         && let Some(round) = object(&entry(&types, &k._types, loaded))
@@ -112,11 +164,18 @@ pub(crate) fn load_round(
 }
 
 /// The loaded round on a shot: a simulated bullet flies it, or it says what the ray goes through.
-fn stamp(shot: &mut Gd<Object>, arsenal: &Gd<Object>, weapon: &StringName, tuning: Option<&Gd<Object>>, k: &Keys) {
+fn stamp(
+    shot: &mut Gd<Object>,
+    arsenal: &Gd<Object>,
+    weapon: &StringName,
+    tuning: Option<&Gd<Object>>,
+    k: &Keys,
+) {
     let loaded = entry(arsenal, &k.loaded_ammo, weapon)
         .try_to::<StringName>()
         .unwrap_or_default();
-    let simulated = held::<Object>(arsenal, &k.ballistics_rules).is_some_and(|r| read::<bool>(&r, &k.enabled))
+    let simulated = held::<Object>(arsenal, &k.ballistics_rules)
+        .is_some_and(|r| read::<bool>(&r, &k.enabled))
         && tuning.is_some_and(|b| read::<f64>(b, &k.muzzle_velocity) > 0.0);
     if simulated {
         write(shot, &k.deferred, true);
@@ -146,12 +205,23 @@ impl GSSimWeaponFired {
         Some(out)
     }
 
-    fn row(&self, f: &[f64], rays: &[Vector3], arsenal: &Gd<Object>, lists: &Lists, k: &Keys) -> Option<Gd<Object>> {
+    fn row(
+        &self,
+        f: &[f64],
+        rays: &[Vector3],
+        arsenal: &Gd<Object>,
+        lists: &Lists,
+        k: &Keys,
+    ) -> Option<Gd<Object>> {
         let kind = f[1] as i64;
         let def = object(&at(&lists.defs, f[2]))?;
         let mut out = self.start(kind, k)?;
         write(&mut out, &k.used, true);
-        write(&mut out, &k.recoil, Vector2::new(f[21] as f32, f[22] as f32));
+        write(
+            &mut out,
+            &k.recoil,
+            Vector2::new(f[21] as f32, f[22] as f32),
+        );
         write(&mut out, &k.recoil_recovery, f[23]);
         write(&mut out, &k.recoil_signed, f[24] != 0.0);
         let weapon = name_of(&def, k);
@@ -168,7 +238,10 @@ impl GSSimWeaponFired {
         Some(out)
     }
 
-    #[expect(clippy::too_many_arguments, reason = "one row and what its numbers point into")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one row and what its numbers point into"
+    )]
     fn ray(
         &self,
         f: &[f64],
@@ -264,7 +337,10 @@ impl GSSimWeaponFired {
     /// Fills `into[id]` with what each arsenal fired and `rows[id]` with the row of `fired` it came from. `rays` are
     /// the world's pellets, `stopped` whose beam ended.
     #[func]
-    #[expect(clippy::too_many_arguments, reason = "the world's lists and the catalogue's, handed over once a tick")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the world's lists and the catalogue's, handed over once a tick"
+    )]
     fn outcomes(
         &self,
         fired: PackedFloat64Array,
@@ -281,7 +357,11 @@ impl GSSimWeaponFired {
         if fired.is_empty() && stopped.is_empty() {
             return;
         }
-        let lists = Lists { defs, types, projectiles };
+        let lists = Lists {
+            defs,
+            types,
+            projectiles,
+        };
         let seated = |id: i64| arsenals.get(&id.to_variant()).and_then(|v| object(&v));
         // `AnyDictionary` has no `set`; the engine's own, on the Variant, writes to the same dictionary.
         let (into_at, rows_at) = (into.to_variant(), rows.to_variant());
@@ -294,7 +374,10 @@ impl GSSimWeaponFired {
                 let Some(arsenal) = seated(id) else { continue };
                 if let Some(out) = self.row(f, rays.as_slice(), &arsenal, &lists, k) {
                     into_at.call(&k.set, &[id.to_variant(), out.to_variant()]);
-                    rows_at.call(&k.set, &[id.to_variant(), ((number * FIRED) as i64).to_variant()]);
+                    rows_at.call(
+                        &k.set,
+                        &[id.to_variant(), ((number * FIRED) as i64).to_variant()],
+                    );
                 }
             }
             for &id in stopped.as_slice() {

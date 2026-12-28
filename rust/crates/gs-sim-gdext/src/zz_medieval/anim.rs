@@ -146,27 +146,36 @@ pub(super) fn pose_of(anim: &Gd<Object>) -> Pose {
         let draw = number(&k.draw);
         let block = number(&k.block);
         let holstered = number(&k.holstered);
-        let (pos, rot) = held::<GSSimPackPose>(anim, &k.kernel).map_or_else(Default::default, |kernel| {
-            let (pos, rot) = kernel.bind().medieval.pose(&MedievalIn {
-                style: usize::try_from(style).unwrap_or(0),
-                swing: number(&k.style_t) / number(&k.style_dur).max(0.001),
-                heft: number(&k.heft),
-                aim: if pull == Pull::Bow { number(&k.aim) } else { 0.0 },
-                load,
-                block,
-                inspect: if inspecting { inspect } else { -1.0 },
-                holstered,
-                busy: style != 0 || inspecting || draw > 0.05,
-                breath: number(&k.breath_t),
-                kick: number(&k.kick),
+        let (pos, rot) =
+            held::<GSSimPackPose>(anim, &k.kernel).map_or_else(Default::default, |kernel| {
+                let (pos, rot) = kernel.bind().medieval.pose(&MedievalIn {
+                    style: usize::try_from(style).unwrap_or(0),
+                    swing: number(&k.style_t) / number(&k.style_dur).max(0.001),
+                    heft: number(&k.heft),
+                    aim: if pull == Pull::Bow {
+                        number(&k.aim)
+                    } else {
+                        0.0
+                    },
+                    load,
+                    block,
+                    inspect: if inspecting { inspect } else { -1.0 },
+                    holstered,
+                    busy: style != 0 || inspecting || draw > 0.05,
+                    breath: number(&k.breath_t),
+                    kick: number(&k.kick),
+                });
+                (gd(pos), gd(rot))
             });
-            (gd(pos), gd(rot))
-        });
         Pose {
             pos,
             rot,
             string_pull: draw,
-            nock: yes(if pull == Pull::Bow { &k.nocked } else { &k.loaded }),
+            nock: yes(if pull == Pull::Bow {
+                &k.nocked
+            } else {
+                &k.loaded
+            }),
             off_string,
             block,
             inspect,
@@ -184,7 +193,11 @@ pub(super) fn step(anim: &mut Gd<Object>, dt: f64) {
 
         let breath = number(anim, &k.breath_t) + dt;
         write(anim, &k.breath_t, breath);
-        let guard = if read::<bool>(anim, &k.blocking) { 1.0 } else { 0.0 };
+        let guard = if read::<bool>(anim, &k.blocking) {
+            1.0
+        } else {
+            0.0
+        };
         let block = toward(number(anim, &k.block), guard, dt * 7.0);
         write(anim, &k.block, block);
 
@@ -267,9 +280,17 @@ fn step_bow(anim: &mut Gd<Object>, k: &AnimNames, dt: f64, cues: &mut Vec<&'stat
     }
 
     let nocked = read::<bool>(anim, &k.nocked);
-    let fingers = if nocked { smoothstep(0.0, 0.12, draw) } else { 0.0 };
+    let fingers = if nocked {
+        smoothstep(0.0, 0.12, draw)
+    } else {
+        0.0
+    };
     let off = number(anim, &k.off);
-    let off = if fingers >= off { fingers } else { toward(off, fingers, dt * 3.0) };
+    let off = if fingers >= off {
+        fingers
+    } else {
+        toward(off, fingers, dt * 3.0)
+    };
     write(anim, &k.off, off);
     if !nocked {
         let wait = number(anim, &k.nock_wait) - dt;
@@ -297,7 +318,11 @@ fn step_crossbow(anim: &mut Gd<Object>, k: &AnimNames, dt: f64, cues: &mut Vec<&
             write(anim, &k.draw, 1.0);
             cues.push("reload_done");
         } else {
-            write(anim, &k.draw, (at / (whole * 0.8).max(0.01)).clamp(0.0, 1.0));
+            write(
+                anim,
+                &k.draw,
+                (at / (whole * 0.8).max(0.01)).clamp(0.0, 1.0),
+            );
         }
     } else if read::<bool>(anim, &k.loaded) {
         let draw = toward(number(anim, &k.draw), 1.0, dt * 3.0);

@@ -8,13 +8,35 @@ use godot::prelude::*;
 
 names!(Keys {
     // a grenade
-    position, velocity, fuse, spawn, stuck, gravity, explode_on_impact, sticks, bounces, rules,
+    position,
+    velocity,
+    fuse,
+    spawn,
+    stuck,
+    gravity,
+    explode_on_impact,
+    sticks,
+    bounces,
+    rules,
     // its rules
-    bounce, friction, rest_speed, max_bounces, damping,
+    bounce,
+    friction,
+    rest_speed,
+    max_bounces,
+    damping,
     // a hit
     normal,
     // the zones and a victim
-    victims, damage, _fires, _smokes, left, pulse, radius, dps, owner, id,
+    victims,
+    damage,
+    _fires,
+    _smokes,
+    left,
+    pulse,
+    radius,
+    dps,
+    owner,
+    id,
 });
 
 thread_local! {
@@ -59,7 +81,11 @@ impl GSSimGrenade {
             let g = &mut grenade;
             let mut fuse: i64 = read(g, &k.fuse);
             if fuse <= 0 {
-                let spawn = g.get(&k.spawn).try_to::<Option<Gd<Object>>>().ok().flatten();
+                let spawn = g
+                    .get(&k.spawn)
+                    .try_to::<Option<Gd<Object>>>()
+                    .ok()
+                    .flatten();
                 if spawn.is_some_and(|s| read::<Vector3>(&s, &k.velocity) == Vector3::ZERO) {
                     return true;
                 }
@@ -69,7 +95,12 @@ impl GSSimGrenade {
             if read(g, &k.stuck) {
                 return fuse <= 0;
             }
-            let Some(rules) = g.get(&k.rules).try_to::<Option<Gd<Object>>>().ok().flatten() else {
+            let Some(rules) = g
+                .get(&k.rules)
+                .try_to::<Option<Gd<Object>>>()
+                .ok()
+                .flatten()
+            else {
                 return fuse <= 0;
             };
             let rule = |key: &StringName| read::<f64>(&rules, key);
@@ -99,7 +130,9 @@ impl GSSimGrenade {
                     v = (v - into) * rule(&k.friction) as f32 - into * rule(&k.bounce) as f32;
                     at += normal * 0.02;
                     let most = rule(&k.max_bounces);
-                    if (v.length() as f64) < rule(&k.rest_speed) || (most >= 1.0 && bounces >= most as i64) {
+                    if (v.length() as f64) < rule(&k.rest_speed)
+                        || (most >= 1.0 && bounces >= most as i64)
+                    {
                         v = Vector3::ZERO;
                     }
                 }
@@ -143,7 +176,13 @@ impl GSSimGrenade {
             if burning.is_empty() {
                 return;
             }
-            let call = |key: &StringName| zones.get(key).try_to::<Callable>().ok().filter(Callable::is_valid);
+            let call = |key: &StringName| {
+                zones
+                    .get(key)
+                    .try_to::<Callable>()
+                    .ok()
+                    .filter(Callable::is_valid)
+            };
             let (Some(victims), Some(damage)) = (call(&k.victims), call(&k.damage)) else {
                 return;
             };

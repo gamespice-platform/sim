@@ -36,7 +36,10 @@ fn fall(f: f64) -> Option<(Vector3, f64)> {
     (OUT..GONE).contains(&f).then(|| {
         let drop = (f - OUT) / (GONE - OUT);
         let down = -0.40 * drop * drop - 0.04 * drop;
-        (Vector3::new(0.0, down as f32, (0.02 * drop) as f32), -35.0 * drop)
+        (
+            Vector3::new(0.0, down as f32, (0.02 * drop) as f32),
+            -35.0 * drop,
+        )
     })
 }
 

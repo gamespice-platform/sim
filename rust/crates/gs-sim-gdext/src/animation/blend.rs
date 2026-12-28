@@ -10,7 +10,10 @@ fn number(v: &Variant) -> f64 {
 /// The `[x, clip]` at [param i].
 fn point(points: &AnyArray, i: usize) -> Option<(f64, StringName)> {
     let row = points.get(i)?.try_to::<AnyArray>().ok()?;
-    Some((number(&row.get(0)?), StringName::from(&row.get(1)?.stringify())))
+    Some((
+        number(&row.get(0)?),
+        StringName::from(&row.get(1)?.stringify()),
+    ))
 }
 
 #[derive(GodotClass)]
@@ -75,6 +78,10 @@ impl GSSimAnimBlend {
         crate::calls::hit("GSSimAnimBlend.approach");
         let step = speed * delta;
         let gap = target - current;
-        if gap.abs() <= step { target } else { current + gap.signum() * step }
+        if gap.abs() <= step {
+            target
+        } else {
+            current + gap.signum() * step
+        }
     }
 }

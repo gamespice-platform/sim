@@ -111,9 +111,10 @@ pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
         return false;
     }
     KEYS.with(|k| {
-        let (Some(mut steps), Some(mut fire)) =
-            (held::<Object>(input, &k.move_), held::<Object>(input, &k.fire))
-        else {
+        let (Some(mut steps), Some(mut fire)) = (
+            held::<Object>(input, &k.move_),
+            held::<Object>(input, &k.fire),
+        ) else {
             return false;
         };
         let delta: f64 = read(input, &k.delta);
@@ -126,9 +127,10 @@ pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
 /// `FcNetCommand._sanitise`: the game's own half.
 pub(crate) fn sanitise_own(input: &mut Obj) {
     KEYS.with(|k| {
-        if let (Some(mut steps), Some(mut fire)) =
-            (held::<Object>(input, &k.move_), held::<Object>(input, &k.fire))
-        {
+        if let (Some(mut steps), Some(mut fire)) = (
+            held::<Object>(input, &k.move_),
+            held::<Object>(input, &k.fire),
+        ) {
             own(k, input, &mut steps, &mut fire);
         }
     });
@@ -143,9 +145,17 @@ fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
         Vector2::ZERO
     };
     let yaw: f64 = read(steps, &k.yaw);
-    let yaw = if yaw.is_finite() { wrapf(yaw, -180.0, 180.0) } else { 0.0 };
+    let yaw = if yaw.is_finite() {
+        wrapf(yaw, -180.0, 180.0)
+    } else {
+        0.0
+    };
     let pitch: f64 = read(steps, &k.pitch);
-    let pitch = if pitch.is_finite() { pitch.clamp(-89.0, 89.0) } else { 0.0 };
+    let pitch = if pitch.is_finite() {
+        pitch.clamp(-89.0, 89.0)
+    } else {
+        0.0
+    };
     write(steps, &k.move_, along);
     write(steps, &k.yaw, yaw);
     write(steps, &k.pitch, pitch);
@@ -160,7 +170,8 @@ fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
     write(fire, &k.yaw, yaw);
     write(fire, &k.pitch, pitch);
 
-    let bounded = |name: &StringName, least: i64, most: i64| read::<i64>(input, name).clamp(least, most);
+    let bounded =
+        |name: &StringName, least: i64, most: i64| read::<i64>(input, name).clamp(least, most);
     let lag = bounded(&k.view_lag_q, -1, 1023);
     let back = bounded(&k.view_back, -1, 127);
     let span = bounded(&k.view_span, 0, 31);

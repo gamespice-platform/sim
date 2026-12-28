@@ -6,7 +6,7 @@ use godot::global::Key;
 use godot::prelude::*;
 
 use super::input::{pressed, truth};
-use super::{new_of, GSSimClientFrame};
+use super::{GSSimClientFrame, new_of};
 use crate::gs_net::match_link::{held, object};
 
 fn flag(of: &Gd<Object>, name: &str) -> bool {
@@ -76,9 +76,13 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
         return true;
     };
     // Chase and death cameras pulled out of the level by gs-spectate, given it.
-    if let (Some(mut manager), Some(mut physics)) = (held(&spectate, "manager"), held(&game, "physics")) {
+    if let (Some(mut manager), Some(mut physics)) =
+        (held(&spectate, "manager"), held(&game, "physics"))
+    {
         if held(&manager, "camera_world").is_none() {
-            let world = camera.get_world_3d().map_or(Variant::nil(), |w| w.to_variant());
+            let world = camera
+                .get_world_3d()
+                .map_or(Variant::nil(), |w| w.to_variant());
             manager.set("camera_world", &world);
             let mask = if host_object.has_method("_level_mask") {
                 host_object.call("_level_mask", &[])
@@ -98,7 +102,10 @@ pub(super) fn spectator(frame: &GSSimClientFrame, host: Gd<Node>, roam_action: S
         .call("camera_for", std::slice::from_ref(&id))
         .try_to::<Transform3D>()
         .unwrap_or(Transform3D::IDENTITY);
-    if spectate.call("is_roaming", std::slice::from_ref(&id)).booleanize() {
+    if spectate
+        .call("is_roaming", std::slice::from_ref(&id))
+        .booleanize()
+    {
         pose = fly(frame, host_object.clone());
     } else {
         host_object.set("_free_cam", &Variant::nil());
@@ -181,7 +188,11 @@ pub(super) fn fly(frame: &GSSimClientFrame, mut host: Gd<Object>) -> Transform3D
     if let Some(mut manager) = held(&spectate, "manager") {
         manager.call(
             "move_free",
-            &[id.to_string().to_variant(), pose.origin.to_variant(), pose.basis.to_variant()],
+            &[
+                id.to_string().to_variant(),
+                pose.origin.to_variant(),
+                pose.basis.to_variant(),
+            ],
         );
     }
     pose
@@ -202,13 +213,18 @@ pub(super) fn buses_spectator(
         return false;
     };
     let id = own.get("player_id");
-    if !spectate.call("is_spectating", std::slice::from_ref(&id)).booleanize() {
+    if !spectate
+        .call("is_spectating", std::slice::from_ref(&id))
+        .booleanize()
+    {
         return false;
     }
     // The chase and death cameras pulled out of the bowl by gs-spectate, given the level.
     if let Some(mut manager) = held(&spectate, "manager") {
         if held(&manager, "camera_world").is_none() {
-            let world = eye.get_world_3d().map_or(Variant::nil(), |w| w.to_variant());
+            let world = eye
+                .get_world_3d()
+                .map_or(Variant::nil(), |w| w.to_variant());
             manager.set("camera_world", &world);
             manager.set("camera_mask", &1i64.to_variant());
         }
@@ -246,7 +262,9 @@ pub(super) fn buses_free(frame: &GSSimClientFrame, mut host: Gd<Object>) {
     host.set("_roam_look", &Vector2::ZERO.to_variant());
 
     let mut wish = Vector3::ZERO;
-    if !truth(&mut host, "_covered") && (held(&host, "settings").is_none() || truth(&mut host, "_pointer_ours")) {
+    if !truth(&mut host, "_covered")
+        && (held(&host, "settings").is_none() || truth(&mut host, "_pointer_ours"))
+    {
         let input = Input::singleton();
         let axis = |from: &str, to: &str| input.get_axis(from, to) as real;
         wish = Vector3::new(
@@ -261,7 +279,12 @@ pub(super) fn buses_free(frame: &GSSimClientFrame, mut host: Gd<Object>) {
     let delta = delta_of(&mut host);
     let pose = cam.call(
         "step",
-        &[wish.to_variant(), shift.to_variant(), (alt && !shift).to_variant(), delta],
+        &[
+            wish.to_variant(),
+            shift.to_variant(),
+            (alt && !shift).to_variant(),
+            delta,
+        ],
     );
     if let Ok(pose) = pose.try_to::<Transform3D>() {
         camera.set_global_transform(pose);
@@ -301,9 +324,17 @@ pub(super) fn buses_third(
     };
     let riding = flag(&player, "riding");
     let transform = camera.get_global_transform();
-    let pivot = transform.origin + if riding { Vector3::UP * bus_rise } else { Vector3::ZERO };
+    let pivot = transform.origin
+        + if riding {
+            Vector3::UP * bus_rise
+        } else {
+            Vector3::ZERO
+        };
     let wanted = pivot + transform.basis * if riding { bus_offset } else { offset };
-    let at = probe.call("resolve", &[pivot.to_variant(), wanted.to_variant(), delta.to_variant()]);
+    let at = probe.call(
+        "resolve",
+        &[pivot.to_variant(), wanted.to_variant(), delta.to_variant()],
+    );
     if let Ok(at) = at.try_to::<Vector3>() {
         camera.set_global_position(at);
     }
@@ -331,7 +362,10 @@ pub(super) fn look_at_me(frame: &GSSimClientFrame, host: Gd<Node>, world_mask: i
         return;
     };
     let angle = |name: &str| state.get(name).try_to::<f64>().unwrap_or(0.0).to_radians() as real;
-    let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(angle("pitch"), angle("yaw"), 0.0));
+    let basis = Basis::from_euler(
+        EulerOrder::YXZ,
+        Vector3::new(angle("pitch"), angle("yaw"), 0.0),
+    );
 
     let fade = held(&host, "_fade").or_else(|| {
         // The host's script builds it: its class and the bodies it fades are the script's.

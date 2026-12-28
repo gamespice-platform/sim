@@ -378,7 +378,9 @@ impl Motion {
             self.stride = if real {
                 1.0
             } else {
-                (self.speed / (natural * cap)).max(self.shape.swing).min(1.0)
+                (self.speed / (natural * cap))
+                    .max(self.shape.swing)
+                    .min(1.0)
             };
             self.want_rate = (self.speed / (natural * self.stride)).max(0.35).min(cap);
         } else {
@@ -511,7 +513,11 @@ impl Motion {
         } else {
             0.0
         };
-        let lean = if self.running { self.shape.run_lean } else { 0.0 };
+        let lean = if self.running {
+            self.shape.run_lean
+        } else {
+            0.0
+        };
         self.lean = toward(self.lean, lean, delta * 3.0);
     }
 

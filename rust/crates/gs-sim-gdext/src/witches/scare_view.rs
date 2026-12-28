@@ -52,14 +52,23 @@ fn turn(node: &mut Gd<Node3D>, y: f64, z: Option<f64>) {
 fn demons(view: &mut Gd<Object>, director: &Gd<Object>, k: &Keys) {
     let mut figures: VarDictionary = read(view, &k.figures);
     let mut live: Vec<i64> = Vec::new();
-    let standing = director.get(&k.demons).try_to::<AnyArray>().map(crate::any_dict::array).unwrap_or_default();
+    let standing = director
+        .get(&k.demons)
+        .try_to::<AnyArray>()
+        .map(crate::any_dict::array)
+        .unwrap_or_default();
     for demon in standing.iter_shared() {
         let demon = crate::any_dict::element(&demon);
-        let id = demon.get("id").map_or(0, |v| v.try_to_relaxed::<i64>().unwrap_or(0));
+        let id = demon
+            .get("id")
+            .map_or(0, |v| v.try_to_relaxed::<i64>().unwrap_or(0));
         live.push(id);
         let known = figures.get(id).and_then(|v| v.try_to::<Gd<Node3D>>().ok());
         let figure = known.or_else(|| {
-            let made = view.call(&k.new_demon, &[id.to_variant()]).try_to::<Gd<Node3D>>().ok()?;
+            let made = view
+                .call(&k.new_demon, &[id.to_variant()])
+                .try_to::<Gd<Node3D>>()
+                .ok()?;
             figures.set(id, &made);
             Some(made)
         });
@@ -91,7 +100,8 @@ fn clown(view: &mut Gd<Object>, director: &Gd<Object>, delta: f64, eye: Vector3,
         return;
     }
     // No model to show: nothing floats and no lunge runs.
-    let Some(mut node) = node.or_else(|| view.call(&k.new_clown, &[]).try_to::<Gd<Node3D>>().ok()) else {
+    let Some(mut node) = node.or_else(|| view.call(&k.new_clown, &[]).try_to::<Gd<Node3D>>().ok())
+    else {
         write(view, &k.lunge, VarDictionary::new());
         return;
     };
@@ -99,7 +109,9 @@ fn clown(view: &mut Gd<Object>, director: &Gd<Object>, delta: f64, eye: Vector3,
     if lunge.is_empty() {
         let Some(at) = spot(&there, "at") else { return };
         let sway: f64 = read(view, &k.sway);
-        node.set_global_position(at + Vector3::new(0.0, (FLOAT + (sway * 0.9).sin() * BOB) as f32, 0.0));
+        node.set_global_position(
+            at + Vector3::new(0.0, (FLOAT + (sway * 0.9).sin() * BOB) as f32, 0.0),
+        );
         figure::mouth(&mut node, 0.0);
         figure::watch(&mut node, eye, delta);
         return;
@@ -124,10 +136,16 @@ fn animate(view: &mut Gd<Object>, delta: f64, eye: Vector3, forward: Vector3, k:
     let sway = read::<f64>(view, &k.sway) + delta;
     write(view, &k.sway, sway);
     for (id, node) in read::<VarDictionary>(view, &k.figures).iter_shared() {
-        let Ok(mut node) = node.try_to::<Gd<Node3D>>() else { continue };
+        let Ok(mut node) = node.try_to::<Gd<Node3D>>() else {
+            continue;
+        };
         // Always facing you, with a slow lean: it does not walk, it is simply nearer when you look back.
         let to = eye - node.get_global_position();
-        turn(&mut node, toward(to), Some((sway * 1.3 + id.try_to_relaxed::<i64>().unwrap_or(0) as f64).sin() * 0.06));
+        turn(
+            &mut node,
+            toward(to),
+            Some((sway * 1.3 + id.try_to_relaxed::<i64>().unwrap_or(0) as f64).sin() * 0.06),
+        );
     }
 
     let mut alpha: f64 = read(view, &k.flash_alpha);
@@ -160,7 +178,10 @@ fn animate(view: &mut Gd<Object>, delta: f64, eye: Vector3, forward: Vector3, k:
     left -= delta;
     write(view, &k.scare_left, left);
     let jump: VarDictionary = read(view, &k.jump);
-    if jump.get("style").is_some_and(|v| v.stringify() == GString::from("behind")) {
+    if jump
+        .get("style")
+        .is_some_and(|v| v.stringify() == GString::from("behind"))
+    {
         if let (Some(mut shown), Some(at)) = (shown, spot(&jump, "where")) {
             shown.set_global_position(at);
             turn(&mut shown, toward(eye - at), None);
@@ -197,7 +218,9 @@ impl GSSimWitchScareView {
     fn present(&self, mut view: Gd<Object>, delta: f64, eye: Vector3, forward: Vector3) {
         crate::calls::hit("GSSimWitchScareView.present");
         KEYS.with(|k| {
-            let Some(director) = held::<Object>(&view, &k.director) else { return };
+            let Some(director) = held::<Object>(&view, &k.director) else {
+                return;
+            };
             demons(&mut view, &director, k);
             clown(&mut view, &director, delta, eye, k);
             animate(&mut view, delta, eye, forward, k);

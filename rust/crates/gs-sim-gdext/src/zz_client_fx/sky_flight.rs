@@ -62,7 +62,18 @@ impl GSSimZzSkyFlight {
             free(&mut self.live.remove(0).node);
         }
         let seconds = seconds.max(0.01);
-        self.live.push(Flight { node, kind, from, to, age: 0.0, seconds, size, engine, spin, heard: false });
+        self.live.push(Flight {
+            node,
+            kind,
+            from,
+            to,
+            age: 0.0,
+            seconds,
+            size,
+            engine,
+            spin,
+            heard: false,
+        });
     }
 
     /// One frame. Calls `_meteor_roar(to, size, skip)` and `_arrived(kind, to, size)` on `view` as they come due.
@@ -84,13 +95,23 @@ impl GSSimZzSkyFlight {
             } else if it.kind == METEOR && !it.heard && left <= METEOR_LEAD {
                 it.heard = true;
                 let skip = METEOR_LEAD - left;
-                view.call("_meteor_roar", &[it.to.to_variant(), it.size.to_variant(), skip.to_variant()]);
+                view.call(
+                    "_meteor_roar",
+                    &[it.to.to_variant(), it.size.to_variant(), skip.to_variant()],
+                );
             }
 
             let t = it.age / it.seconds;
             if t >= 1.0 {
                 if it.kind != PLANE {
-                    view.call("_arrived", &[it.kind.to_variant(), it.to.to_variant(), it.size.to_variant()]);
+                    view.call(
+                        "_arrived",
+                        &[
+                            it.kind.to_variant(),
+                            it.to.to_variant(),
+                            it.size.to_variant(),
+                        ],
+                    );
                 }
                 free(&mut it.node);
                 self.live.remove(i);

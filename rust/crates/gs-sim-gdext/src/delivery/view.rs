@@ -52,7 +52,10 @@ impl Sight {
 
     fn sees(&mut self, other: &Obj) -> bool {
         if self.scripted {
-            let me = self.me.as_ref().map_or(Variant::nil(), |me| me.to_variant());
+            let me = self
+                .me
+                .as_ref()
+                .map_or(Variant::nil(), |me| me.to_variant());
             return self
                 .game
                 .call("sees", &[me, other.to_variant()])

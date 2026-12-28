@@ -85,7 +85,11 @@ impl GSSimPlaylotPlayerWork {
                     Some(mut hulls) => {
                         hulls.call(
                             "around",
-                            &[player.get("player_id"), tick.to_variant(), step.to_variant()],
+                            &[
+                                player.get("player_id"),
+                                tick.to_variant(),
+                                step.to_variant(),
+                            ],
                         );
                     }
                     _ => {
@@ -285,7 +289,8 @@ impl GSSimFcPlayerTick {
         if !authority {
             behaviour.call("_predict", &[tick.to_variant(), delta.to_variant()]);
         } else if let Some(bridge) = bridge.as_mut() {
-            let settled = |bridge: &Obj| bridge.get("settled_tick").try_to::<i64>().ok() == Some(tick);
+            let settled =
+                |bridge: &Obj| bridge.get("settled_tick").try_to::<i64>().ok() == Some(tick);
             if !settled(bridge) {
                 bridge.call("ensure_game_ticked", &[tick.to_variant()]);
             }

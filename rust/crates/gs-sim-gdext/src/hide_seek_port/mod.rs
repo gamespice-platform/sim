@@ -11,14 +11,14 @@ mod net;
 mod rounds;
 
 use crate::crowd_step::GSSimCrowdStep;
-use crate::deathrun_port::{side_of, vec_of, Names, Obj, CROUCH, VELOCITY};
+use crate::deathrun_port::{CROUCH, Names, Obj, VELOCITY, side_of, vec_of};
 use crate::door_state::GSSimDoorState;
 use crate::doors::GSSimDoorReach;
 use crate::roster_tick::{field, put};
 use crate::traps::{out, v3};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
-use gs_sim_math::{minf, Vec3};
+use gs_sim_math::{Vec3, minf};
 
 /// `HsGame`'s side of the people who hide, and of those who seek.
 const HIDERS: i64 = 1;

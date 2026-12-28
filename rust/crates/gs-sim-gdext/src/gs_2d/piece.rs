@@ -147,7 +147,8 @@ impl GSSimHungryPieceSeat {
     fn interpolated(&self, behaviour: Obj) {
         crate::calls::hit("GSSimHungryPieceSeat.interpolated");
         KEYS.with(|k| {
-            let Some(state) = child(&behaviour, &k.piece).and_then(|piece| child(&piece, &k.state)) else {
+            let Some(state) = child(&behaviour, &k.piece).and_then(|piece| child(&piece, &k.state))
+            else {
                 return;
             };
             push(k, &behaviour, &state);

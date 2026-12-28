@@ -408,7 +408,17 @@ pub(crate) fn present(this: &Gd<GSSimFcHeld>, mut player: Script, remote: bool) 
     let alive = alive(&player, &k);
     let state = i64::from(gun.switching)
         | i64::from(gun.reloading && alive) << 1
-        | i64::from(alive && yes(&player, if mirrored { &k.mirror_aiming } else { &k.aim_held })) << 2
+        | i64::from(
+            alive
+                && yes(
+                    &player,
+                    if mirrored {
+                        &k.mirror_aiming
+                    } else {
+                        &k.aim_held
+                    },
+                ),
+        ) << 2
         | i64::from(shown) << 3;
     let same = equipped == gun.id
         && field::<StringName>(&player, &k._held_told_id).is_some_and(|told| told == gun.id);
@@ -496,14 +506,10 @@ pub(crate) fn apply_queued(this: &Gd<GSSimFcHeld>) {
         .map(|q| (q.input, (q.body, q.id, q.kind, q.alive, q.watched)))
         .unzip();
     let mut due = Vec::new();
-    render.bind_mut().held.step_due(
-        &ids,
-        &inputs,
-        |i| rest[i].4,
-        retell,
-        wrap,
-        &mut due,
-    );
+    render
+        .bind_mut()
+        .held
+        .step_due(&ids, &inputs, |i| rest[i].4, retell, wrap, &mut due);
     let k = NAMES.with(Rc::clone);
     for pair in due.chunks_exact(2) {
         let at = pair[0] as usize;
@@ -562,8 +568,8 @@ fn inspect(player: &Script, alive: bool) {
     if !alive || yes(player, &k.mirrored) {
         return;
     }
-    let hands = field::<Script>(player, &k.weapons)
-        .and_then(|w| ask::<Script>(&w, &k.view_model, &[]));
+    let hands =
+        field::<Script>(player, &k.weapons).and_then(|w| ask::<Script>(&w, &k.view_model, &[]));
     if let Some(mut hands) = hands
         && let Some(mut held) = field::<Script>(player, &k.held)
     {
@@ -716,9 +722,7 @@ pub(crate) fn tail(player: &Script, delta: f64, drawn: &Script) {
     if hidden != yes(&player, &k._respawn_hidden) {
         put(&mut player, &k._respawn_hidden, hidden);
     }
-    if hidden
-        && field::<Gd<Node3D>>(&player, &k.body_mesh).is_some_and(|m| m.is_visible())
-    {
+    if hidden && field::<Gd<Node3D>>(&player, &k.body_mesh).is_some_and(|m| m.is_visible()) {
         player.call(&k._hold_for_respawn, &[]);
     }
     if holds(&player, &k.beacon) || holds(&player, &k.beacon_marker) {

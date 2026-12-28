@@ -3,14 +3,14 @@
 //! fall, a taunt) is the game's own event, made in script on the tick it happens.
 
 use crate::catching::GSSimCatching;
-use crate::deathrun_port::{side_of, Names, Obj};
+use crate::deathrun_port::{Names, Obj, side_of};
 use crate::names::{held, names, read, write};
 use crate::player_rows::GSSimPlayerRows;
 use crate::roster_tick::GROUND;
 use crate::traps::v3;
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
-use godot::classes::{Node, Node3D};
 use godot::classes::Script;
+use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 
@@ -30,16 +30,55 @@ const LAUNCH_NEAR_SQ: f32 = 9.0;
 const NO_VIEW: [i64; 4] = [-1, 0, 0, 0];
 
 names!(Keys {
-    held_until, use_was_held, watching, caught, watched_by, sight_meter, taunt_meter, marked,
-    flashlight_ready, player_id, sampler, script, phase, _decided, get_script,
+    held_until,
+    use_was_held,
+    watching,
+    caught,
+    watched_by,
+    sight_meter,
+    taunt_meter,
+    marked,
+    flashlight_ready,
+    player_id,
+    sampler,
+    script,
+    phase,
+    _decided,
+    get_script,
     // Methods of the game, the controller, the taunts and the toys.
-    remove_modifier, has_modifier, _catch_seen, _keep_judged, _ask_own, before_tick, is_thrown,
-    observe, meter, due, launch_for, hull_height,
+    remove_modifier,
+    has_modifier,
+    _catch_seen,
+    _keep_judged,
+    _ask_own,
+    before_tick,
+    is_thrown,
+    observe,
+    meter,
+    due,
+    launch_for,
+    hull_height,
     // GSPropTaunts, its state and the toy box.
-    _state, auto_after, auto_radius, cooldown, rules, enabled, toys, _launchers, _launchers_of,
-    _unthrown_tick, mode, position, velocity, radius, stand_height,
+    _state,
+    auto_after,
+    auto_radius,
+    cooldown,
+    rules,
+    enabled,
+    toys,
+    _launchers,
+    _launchers_of,
+    _unthrown_tick,
+    mode,
+    position,
+    velocity,
+    radius,
+    stand_height,
     // A player behaviour's last named view.
-    last_view_q, last_view_tick, last_view_back, last_view_span,
+    last_view_q,
+    last_view_tick,
+    last_view_back,
+    last_view_span,
 });
 
 /// The loops of a round's tick; holds no state of its own.
@@ -56,7 +95,14 @@ impl GSSimHideRound {
     /// Lets go of everybody whose hold has run out at `now`; a seeker still `counting` keeps the
     /// `hold` modifier.
     #[func]
-    fn holds(&self, players: AnyDictionary, sides: AnyDictionary, now: f64, counting: bool, hold: StringName) {
+    fn holds(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        now: f64,
+        counting: bool,
+        hold: StringName,
+    ) {
         crate::calls::hit("GSSimHideRound.holds");
         for (id, mut player) in people(&players) {
             let until: f64 = read(&player, &self.keys.held_until);
@@ -87,8 +133,9 @@ impl GSSimHideRound {
             if !wants || was || !self.names.plays(&player) {
                 continue;
             }
-            let free = held::<Object>(&player, &self.names.controller)
-                .is_some_and(|mut c| !truth(&c.call(&self.keys.has_modifier, &[hold.to_variant()])));
+            let free = held::<Object>(&player, &self.names.controller).is_some_and(|mut c| {
+                !truth(&c.call(&self.keys.has_modifier, &[hold.to_variant()]))
+            });
             if free {
                 pressed.push(&id);
             }
@@ -127,7 +174,10 @@ impl GSSimHideRound {
         for (id, player) in people(&players) {
             match side_of(&sides, &id) {
                 SEEKERS => {
-                    if self.names.plays(&player) && read::<f64>(&player, &k.held_until) < 0.0 && !is_loading(&id) {
+                    if self.names.plays(&player)
+                        && read::<f64>(&player, &k.held_until) < 0.0
+                        && !is_loading(&id)
+                    {
                         hunting.push(&player);
                         hunters.push(id);
                     }
@@ -148,7 +198,14 @@ impl GSSimHideRound {
         };
         if flags & (OWN_TOUCHER | OWN_WATCHER) != 0 {
             let answers: PackedInt32Array = judged.iter().copied().collect();
-            game.call(&k._keep_judged, &[hiding.to_variant(), hunting.to_variant(), answers.to_variant()]);
+            game.call(
+                &k._keep_judged,
+                &[
+                    hiding.to_variant(),
+                    hunting.to_variant(),
+                    answers.to_variant(),
+                ],
+            );
         }
 
         let phase: i64 = read(&game, &k.phase);
@@ -166,15 +223,22 @@ impl GSSimHideRound {
             }
             let mut asked = |own: i64, sight: usize| -> Option<Variant> {
                 let place = if flags & own != 0 {
-                    game.call(&k._ask_own, &[(slot as i64).to_variant(), (sight == 1).to_variant()])
-                        .try_to::<i64>()
-                        .unwrap_or(-1)
+                    game.call(
+                        &k._ask_own,
+                        &[(slot as i64).to_variant(), (sight == 1).to_variant()],
+                    )
+                    .try_to::<i64>()
+                    .unwrap_or(-1)
                 } else {
                     i64::from(judged.get(slot * 2 + sight).copied().unwrap_or(NOT_JUDGED))
                 };
                 hunters.get(usize::try_from(place).ok()?).cloned()
             };
-            let toucher = if flags & TOUCH != 0 { asked(OWN_TOUCHER, 0) } else { None };
+            let toucher = if flags & TOUCH != 0 {
+                asked(OWN_TOUCHER, 0)
+            } else {
+                None
+            };
             if let Some(by) = toucher {
                 game.call(&k._catch_seen, &[id.clone(), by, false.to_variant()]);
                 continue;
@@ -281,10 +345,9 @@ impl GSSimHideRound {
         crate::calls::hit("GSSimHideRound.fallen");
         let mut down = VarArray::new();
         for (id, player) in people(&players) {
-            let below = self
-                .names
-                .state(&player)
-                .is_some_and(|motor| f64::from(read::<Vector3>(&motor, &self.keys.position).y) < floor);
+            let below = self.names.state(&player).is_some_and(|motor| {
+                f64::from(read::<Vector3>(&motor, &self.keys.position).y) < floor
+            });
             if below && self.names.plays(&player) {
                 down.push(&id);
             }
@@ -348,29 +411,36 @@ impl GSSimHideRound {
 
         for id in ids.iter_shared() {
             let player: Option<Obj> = players.get(&id).and_then(|v| v.try_to().ok());
-            let moves = player.filter(|player| self.names.plays(player)).is_some_and(|player| {
-                let Some(motor) = self.names.state(&player) else {
-                    return false;
-                };
-                let velocity: Vector3 = read(&motor, &k.velocity);
-                if -f64::from(velocity.y) >= fast {
-                    falls.set(&id, f64::from(velocity.y));
-                }
-                if !self.sampled(player.clone(), delta) {
-                    return false;
-                }
-                if let Some(mut controller) = held::<Object>(&player, &self.names.controller) {
-                    if read::<i64>(&motor, &k.mode) == GROUND {
-                        let at: Vector3 = read(&motor, &k.position);
-                        if own_launch || launchers.iter().any(|l| l.distance_squared_to(at) <= LAUNCH_NEAR_SQ) {
-                            thrown |= truth(&controller.call(&k.is_thrown, &[tick.to_variant()]));
-                        } else {
-                            write(&mut controller, &k._unthrown_tick, tick);
+            let moves = player
+                .filter(|player| self.names.plays(player))
+                .is_some_and(|player| {
+                    let Some(motor) = self.names.state(&player) else {
+                        return false;
+                    };
+                    let velocity: Vector3 = read(&motor, &k.velocity);
+                    if -f64::from(velocity.y) >= fast {
+                        falls.set(&id, f64::from(velocity.y));
+                    }
+                    if !self.sampled(player.clone(), delta) {
+                        return false;
+                    }
+                    if let Some(mut controller) = held::<Object>(&player, &self.names.controller) {
+                        if read::<i64>(&motor, &k.mode) == GROUND {
+                            let at: Vector3 = read(&motor, &k.position);
+                            if own_launch
+                                || launchers
+                                    .iter()
+                                    .any(|l| l.distance_squared_to(at) <= LAUNCH_NEAR_SQ)
+                            {
+                                thrown |=
+                                    truth(&controller.call(&k.is_thrown, &[tick.to_variant()]));
+                            } else {
+                                write(&mut controller, &k._unthrown_tick, tick);
+                            }
                         }
                     }
-                }
-                true
-            });
+                    true
+                });
             on.push(u8::from(moves));
             if let Some(behaviours) = &behaviours {
                 for n in self.view_of(behaviours, &id) {
@@ -417,10 +487,14 @@ impl GSSimHideRound {
             let at: Vector3 = read(&motor, &k.position);
             let radius: f64 = read(&tunables, &k.radius);
             let own = stock.as_ref().is_some_and(|stock| {
-                held::<Script>(&player, &k.script).is_none_or(|s| s.instance_id() != stock.instance_id())
+                held::<Script>(&player, &k.script)
+                    .is_none_or(|s| s.instance_id() != stock.instance_id())
             });
             let height = if own {
-                player.call(&k.hull_height, &[]).try_to::<f64>().unwrap_or(0.0)
+                player
+                    .call(&k.hull_height, &[])
+                    .try_to::<f64>()
+                    .unwrap_or(0.0)
             } else {
                 read(&tunables, &k.stand_height)
             };
@@ -442,7 +516,8 @@ impl GSSimHideRound {
 
         let mut near = VarDictionary::new();
         if paired {
-            let pairs = gs_sim_crowd::stomp::under(&feet, &heights, &fallers, 2.0 * widest, tolerance);
+            let pairs =
+                gs_sim_crowd::stomp::under(&feet, &heights, &fallers, 2.0 * widest, tolerance);
             let mut at = 0;
             for id in &who {
                 let Some(&count) = pairs.get(at) else {
@@ -482,11 +557,17 @@ impl GSSimHideRound {
         if !held::<Object>(&toys, &k.rules).is_some_and(|rules| read(&rules, &k.enabled)) {
             return Vec::new();
         }
-        let count = toys.get(&k.toys).try_to::<AnyArray>().map_or(0, |all| all.len() as i64);
+        let count = toys
+            .get(&k.toys)
+            .try_to::<AnyArray>()
+            .map_or(0, |all| all.len() as i64);
         if read::<i64>(&toys, &k._launchers_of) != count {
             // Its own look makes the list again; nobody stands down there.
             let nowhere = Vector3::new(0.0, -1.0e9, 0.0);
-            toys.call(&k.launch_for, &[nowhere.to_variant(), Vector3::ZERO.to_variant()]);
+            toys.call(
+                &k.launch_for,
+                &[nowhere.to_variant(), Vector3::ZERO.to_variant()],
+            );
         }
         let Ok(list) = toys.get(&k._launchers).try_to::<AnyArray>() else {
             return Vec::new();
@@ -505,7 +586,13 @@ impl GSSimHideRound {
         let Some(from) = behaviours.get(peer).and_then(|b| b.try_to::<Obj>().ok()) else {
             return NO_VIEW;
         };
-        [&k.last_view_q, &k.last_view_tick, &k.last_view_back, &k.last_view_span].map(|name| read(&from, name))
+        [
+            &k.last_view_q,
+            &k.last_view_tick,
+            &k.last_view_back,
+            &k.last_view_span,
+        ]
+        .map(|name| read(&from, name))
     }
 }
 
@@ -530,7 +617,11 @@ fn judge(
     hiding: &VarArray,
     stock: Option<Gd<Script>>,
 ) -> Vec<i32> {
-    let gathered = rows.seek(hunting.clone().upcast_any_array(), hiding.clone().upcast_any_array(), stock);
+    let gathered = rows.seek(
+        hunting.clone().upcast_any_array(),
+        hiding.clone().upcast_any_array(),
+        stock,
+    );
     let column = |i: usize| -> PackedVector3Array { gathered.at(i).try_to().unwrap_or_default() };
     let slots: PackedInt32Array = gathered.at(3).try_to().unwrap_or_default();
     let mut table = table.bind_mut();
@@ -542,7 +633,11 @@ fn judge(
         return Vec::new();
     }
     let mut judged = vec![NOT_JUDGED; hiding.len() * 2];
-    for (slot, pair) in slots.as_slice().iter().zip(found.as_slice().chunks_exact(2)) {
+    for (slot, pair) in slots
+        .as_slice()
+        .iter()
+        .zip(found.as_slice().chunks_exact(2))
+    {
         judged[*slot as usize * 2] = pair[0];
         judged[*slot as usize * 2 + 1] = pair[1];
     }
@@ -560,18 +655,28 @@ fn watch(
     radius: f64,
     cooldown: f64,
 ) -> (f64, bool) {
-    let mut mine: VarDictionary = state.get(id).and_then(|v| v.try_to().ok()).unwrap_or_default();
+    let mut mine: VarDictionary = state
+        .get(id)
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_default();
     if mine.is_empty() {
         mine = vdict! { "anchor": at, "since": now, "last": f64::NEG_INFINITY, "length": 0.0_f64 };
         state.set(id, &mine);
     } else {
-        let anchor: Vector3 = mine.get("anchor").and_then(|v| v.try_to().ok()).unwrap_or(at);
+        let anchor: Vector3 = mine
+            .get("anchor")
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or(at);
         if f64::from(anchor.distance_to(at)) > radius {
             mine.set("anchor", at);
             mine.set("since", now);
         }
     }
-    let number = |key: &str| mine.get(key).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+    let number = |key: &str| {
+        mine.get(key)
+            .and_then(|v| v.try_to::<f64>().ok())
+            .unwrap_or(0.0)
+    };
     if after <= 0.0 {
         return (0.0, false);
     }

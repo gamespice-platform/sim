@@ -79,7 +79,9 @@ impl GSSimCrowdGrid {
         self.grid.clear();
         NPC.with(|k| {
             for npc in npcs.iter_shared() {
-                let Ok(npc) = npc.try_to::<Gd<Object>>() else { continue };
+                let Ok(npc) = npc.try_to::<Gd<Object>>() else {
+                    continue;
+                };
                 if npc::is_alive(&npc) {
                     let id = read::<i64>(&npc, &k.instance_id);
                     self.grid.add(id, v3(npc::position(&npc)));

@@ -344,7 +344,8 @@ impl BotTable {
         let mut out = Vec::with_capacity(rows.len());
         for ((i, &far), &seed) in rows.iter_mut().zip(far).zip(seeds) {
             let e = if far { every.max(1) } else { 1 };
-            let free = i[1] & IDLE != 0 && i[1] & (ROOTED | RELEASED) == 0 && i[3] == 0 && i[5] == 0;
+            let free =
+                i[1] & IDLE != 0 && i[1] & (ROOTED | RELEASED) == 0 && i[3] == 0 && i[5] == 0;
             let coasts = e > 1 && free && (tick + seed) % e == 0;
             i[1] &= !(COASTS | MASKED | RELEASED);
             if coasts {
@@ -814,12 +815,16 @@ mod tests {
         };
         let mut t = table(1);
         let mut tier = Tier::default();
-        let d = t.decide(&tick(0), Beats::Tiers(&mut tier), &[one(1 | 2)]).unwrap()[0];
+        let d = t
+            .decide(&tick(0), Beats::Tiers(&mut tier), &[one(1 | 2)])
+            .unwrap()[0];
         assert_eq!((d.presses.buttons, d.presses.fire_buttons), (2, 1));
         assert_eq!((d.presses.yaw, d.presses.fire_yaw), (9.5, 10.0));
         assert_eq!(d.throw, None);
         // A throw after a gap: no recoil without the trigger, and it keeps the held-back view.
-        let d = t.decide(&tick(3), Beats::Tiers(&mut tier), &[one(32)]).unwrap()[0];
+        let d = t
+            .decide(&tick(3), Beats::Tiers(&mut tier), &[one(32)])
+            .unwrap()[0];
         assert_eq!((d.presses.slot, d.presses.fire_buttons), (4, 0));
         assert_eq!(
             (d.presses.yaw, d.presses.fire_yaw, d.coasts),
@@ -830,8 +835,11 @@ mod tests {
         let mut fine = one(32);
         fine.rate = 2.1;
         let mut t = table(1);
-        t.decide(&tick(0), Beats::Tiers(&mut tier), &[one(0)]).unwrap();
-        let d = t.decide(&tick(3), Beats::Tiers(&mut tier), &[fine]).unwrap()[0];
+        t.decide(&tick(0), Beats::Tiers(&mut tier), &[one(0)])
+            .unwrap();
+        let d = t
+            .decide(&tick(3), Beats::Tiers(&mut tier), &[fine])
+            .unwrap()[0];
         assert_eq!((d.presses.yaw, d.presses.fire_yaw), (2.1, 2.1));
         assert_eq!(d.throw.map(|t| t.view), Some((2.1, 0.0)));
         let mut stray = one(0);

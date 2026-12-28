@@ -163,9 +163,7 @@ fn write_with(
     let w = world.to_variant();
     let body = me.to_variant();
     let at_now = now.to_variant();
-    if read::<i64>(brain, &k.hooked) == 1
-        || !yes(brain, &k.sense_can, std::slice::from_ref(&w))
-    {
+    if read::<i64>(brain, &k.hooked) == 1 || !yes(brain, &k.sense_can, std::slice::from_ref(&w)) {
         return None;
     }
     let mut goal: Obj = held(brain, &k.goal)?;
@@ -212,7 +210,11 @@ fn write_with(
     write(brain, &k.batch_dt, dt);
     let blind = now < num(brain, &k.blind_until);
     write(brain, &k.batch_blind, blind);
-    let looks = yes(brain, &k.fetch_ready, &[body.clone(), w.clone(), profile.clone()]);
+    let looks = yes(
+        brain,
+        &k.fetch_ready,
+        &[body.clone(), w.clone(), profile.clone()],
+    );
     write(brain, &k.batch_looks, looks);
     if objective && !looks && yes(&mut goal, &k.due, std::slice::from_ref(&at_now)) {
         return None;
@@ -220,9 +222,8 @@ fn write_with(
     let team = me.get(&k.team);
     let ways = yes(brain, &k.walk_ready, &[w.clone(), team]);
     write(brain, &k.batch_ways, ways);
-    let picks = ways
-        && read::<Vector3>(&goal, &k.dest) == Vector3::INF
-        && picks_ready(k, brain, world, &p);
+    let picks =
+        ways && read::<Vector3>(&goal, &k.dest) == Vector3::INF && picks_ready(k, brain, world, &p);
     write(brain, &k.batch_picks, picks);
     let skip = !blind && yes(brain, &k.scan_waits, std::slice::from_ref(&w));
     if !blind && !skip {
@@ -329,7 +330,10 @@ fn picks_ready(k: &Names, brain: &mut Obj, world: &Obj, p: &Obj) -> bool {
             return false;
         };
         let places = Callable::from_object_method(world, &k.waypoints);
-        own.call(&k.set_places, &[places.to_variant(), knowledge.to_variant()]);
+        own.call(
+            &k.set_places,
+            &[places.to_variant(), knowledge.to_variant()],
+        );
         brain.set(&k.picks_mind, &mind);
         write(brain, &k.picks_world, at);
         write(brain, &k.picks_knowledge, knowledge);
@@ -339,7 +343,13 @@ fn picks_ready(k: &Names, brain: &mut Obj, world: &Obj, p: &Obj) -> bool {
 
 /// Seats `brain` at `at` in `seats` after its row was readied: while nothing the row was made from is written
 /// again, its next thinks do not ask script. `vouched` false asks every time.
-pub(crate) fn sit(seats: &mut Gd<GSSimBotSeats>, at: i64, brain: &mut Obj, me: &mut Obj, vouched: bool) {
+pub(crate) fn sit(
+    seats: &mut Gd<GSSimBotSeats>,
+    at: i64,
+    brain: &mut Obj,
+    me: &mut Obj,
+    vouched: bool,
+) {
     NAMES.with(|k| {
         let mut own = brain.get(&k.row_seat_own);
         let seat = match own.try_to::<Gd<GSSimBotSeat>>() {

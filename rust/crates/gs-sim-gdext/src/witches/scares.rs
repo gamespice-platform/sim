@@ -45,7 +45,11 @@ pub(super) fn lerp(from: f64, to: f64, t: f64) -> f64 {
 /// `move_toward`.
 pub(super) fn move_toward(from: f64, to: f64, step: f64) -> f64 {
     let d = to - from;
-    if d.abs() <= step { to } else { from + d.signum() * step }
+    if d.abs() <= step {
+        to
+    } else {
+        from + d.signum() * step
+    }
 }
 
 /// `Vector3 * float`.
@@ -57,7 +61,11 @@ fn scaled(v: Vector3, by: f64) -> Vector3 {
 /// The way `v` points along the ground.
 pub(super) fn flat(v: Vector3, least: f32) -> Vector3 {
     let along = Vector3::new(v.x, 0.0, v.z);
-    if along.length_squared() > least { along.normalized() } else { Vector3::FORWARD }
+    if along.length_squared() > least {
+        along.normalized()
+    } else {
+        Vector3::FORWARD
+    }
 }
 
 pub(super) fn number(of: &VarDictionary, key: &str) -> f64 {
@@ -118,22 +126,37 @@ impl Night<'_> {
     }
 
     fn spike(&self, least: &StringName, most: &StringName) -> f64 {
-        lerp(self.f(least), self.f(most), self.unit().powf(self.f(&self.k.spike_curve)))
+        lerp(
+            self.f(least),
+            self.f(most),
+            self.unit().powf(self.f(&self.k.spike_curve)),
+        )
     }
 
     fn roll_clown(&mut self) -> f64 {
         let k = self.k;
-        let wait = lerp(self.f(&k.clown_wait_max), self.f(&k.clown_wait_min), self.curve()).max(1.0);
+        let wait = lerp(
+            self.f(&k.clown_wait_max),
+            self.f(&k.clown_wait_min),
+            self.curve(),
+        )
+        .max(1.0);
         wait * self.range(0.7, 1.3)
     }
 
     fn roll_demon(&mut self) -> f64 {
-        let (least, most) = (self.f(&self.k.demon_spawn_min), self.f(&self.k.demon_spawn_max));
+        let (least, most) = (
+            self.f(&self.k.demon_spawn_min),
+            self.f(&self.k.demon_spawn_max),
+        );
         self.range(least, most) * (1.0 - 0.5 * self.unit())
     }
 
     fn roll_behind(&mut self) -> f64 {
-        let (least, most) = (self.f(&self.k.look_behind_min), self.f(&self.k.look_behind_max));
+        let (least, most) = (
+            self.f(&self.k.look_behind_min),
+            self.f(&self.k.look_behind_max),
+        );
         self.range(least, most)
     }
 
@@ -146,18 +169,27 @@ impl Night<'_> {
     /// How far it is open from the eye that way, when the view can say.
     fn open(&self, way: Vector3, reach: f64) -> Option<f64> {
         let clear = self.clear.as_ref()?;
-        Some(float(&clear.call(&[self.eye.to_variant(), way.to_variant(), reach.to_variant()])))
+        Some(float(&clear.call(&[
+            self.eye.to_variant(),
+            way.to_variant(),
+            reach.to_variant(),
+        ])))
     }
 
     fn looking(&self, to: Vector3) -> bool {
         to.length() > 0.01
-            && f64::from(self.forward.angle_to(to.normalized())).to_degrees() <= self.f(&self.k.demon_look_degrees)
+            && f64::from(self.forward.angle_to(to.normalized())).to_degrees()
+                <= self.f(&self.k.demon_look_degrees)
     }
 
     /// Ages something standing about, and says how long it has been looked at and lived.
     fn watched(&self, what: &mut VarDictionary, to: Vector3) -> (f64, f64) {
         let looked = number(what, "looked");
-        let looked = if self.looking(to) { looked + self.delta } else { (looked - self.delta).max(0.0) };
+        let looked = if self.looking(to) {
+            looked + self.delta
+        } else {
+            (looked - self.delta).max(0.0)
+        };
         what.set("looked", looked);
         (looked, number(what, "age"))
     }
@@ -167,9 +199,16 @@ impl Night<'_> {
         if !self.on(&k.scares_enabled) {
             return;
         }
-        let wait = lerp(self.f(&k.scare_interval_max), self.f(&k.scare_interval_min), self.unit()).max(0.5);
+        let wait = lerp(
+            self.f(&k.scare_interval_max),
+            self.f(&k.scare_interval_min),
+            self.unit(),
+        )
+        .max(0.5);
         self.charge += self.delta / wait;
-        if self.charge < read::<f64>(&self.director, &k.need) || self.since_event < self.f(&k.scare_cooldown) {
+        if self.charge < read::<f64>(&self.director, &k.need)
+            || self.since_event < self.f(&k.scare_cooldown)
+        {
             return;
         }
         let need = self.range(0.7, 1.3);
@@ -223,8 +262,11 @@ impl Night<'_> {
         let id: i64 = read(&self.director, &k.next_id);
         let whisper = self.f(&k.demon_whisper_gap) * self.range(0.6, 1.4);
         write(&mut self.director, &k.next_id, id + 1);
-        demons.push(&vdict! { "id" => id, "at" => at, "age" => 0.0, "looked" => 0.0, "whisper" => whisper });
-        self.events.push(&vdict! { "kind" => &StringName::from("demon_shows"), "id" => id, "at" => at });
+        demons.push(
+            &vdict! { "id" => id, "at" => at, "age" => 0.0, "looked" => 0.0, "whisper" => whisper },
+        );
+        self.events
+            .push(&vdict! { "kind" => &StringName::from("demon_shows"), "id" => id, "at" => at });
         self.whisper(&id.to_variant(), at);
     }
 
@@ -257,7 +299,8 @@ impl Night<'_> {
             demon.set("whisper", left);
             return true;
         };
-        self.events.push(&vdict! { "kind" => &StringName::from("demon_gone"), "id" => &id, "why" => why });
+        self.events
+            .push(&vdict! { "kind" => &StringName::from("demon_gone"), "id" => &id, "why" => why });
         false
     }
 
@@ -272,7 +315,9 @@ impl Night<'_> {
         let distance = self.range(least, most);
         for _ in 0..2 {
             let way = self.forward.rotated(Vector3::UP, (side * angle) as f32);
-            let room = self.open(way, distance + 0.5).map_or(distance, |open| distance.min(open - 0.5));
+            let room = self
+                .open(way, distance + 0.5)
+                .map_or(distance, |open| distance.min(open - 0.5));
             if room >= (self.f(&k.demon_trigger_distance) + 1.0).max(3.0) {
                 return Some(self.ahead(way, room));
             }
@@ -309,7 +354,11 @@ impl Night<'_> {
         let to = Vector3::new(at.x - self.eye.x, 0.0, at.z - self.eye.z);
         if f64::from(to.length()) <= self.f(&k.clown_trigger_distance) {
             self.spent();
-            let spike = lerp(self.f(&k.clown_damage_min), self.f(&k.clown_damage_max), self.curve());
+            let spike = lerp(
+                self.f(&k.clown_damage_min),
+                self.f(&k.clown_damage_max),
+                self.curve(),
+            );
             let seconds = self.f(&k.clown_lunge_seconds);
             self.events.push(&vdict! {
                 "kind" => &StringName::from("clown_lunges"), "at" => at, "spike" => spike, "seconds" => seconds,
@@ -321,7 +370,8 @@ impl Night<'_> {
                 return;
             }
             let why = if seen { "seen" } else { "faded" };
-            self.events.push(&vdict! { "kind" => &StringName::from("clown_gone"), "why" => why });
+            self.events
+                .push(&vdict! { "kind" => &StringName::from("clown_gone"), "why" => why });
         }
         write(&mut self.director, &k.clown, VarDictionary::new());
         let again = self.roll_clown();
@@ -337,7 +387,11 @@ impl Night<'_> {
         }
         let again = self.roll_clown();
         write(&mut self.director, &k.until_clown, again);
-        let chance = lerp(self.f(&k.clown_chance_min), self.f(&k.clown_chance_max), self.curve());
+        let chance = lerp(
+            self.f(&k.clown_chance_min),
+            self.f(&k.clown_chance_max),
+            self.curve(),
+        );
         if f64::from(self.rng.randf()) >= chance {
             return;
         }
@@ -345,8 +399,13 @@ impl Night<'_> {
             write(&mut self.director, &k.until_clown, 1.5);
             return;
         };
-        write(&mut self.director, &k.clown, vdict! { "at" => at, "age" => 0.0, "looked" => 0.0 });
-        self.events.push(&vdict! { "kind" => &StringName::from("clown_shows"), "at" => at });
+        write(
+            &mut self.director,
+            &k.clown,
+            vdict! { "at" => at, "age" => 0.0, "looked" => 0.0 },
+        );
+        self.events
+            .push(&vdict! { "kind" => &StringName::from("clown_shows"), "at" => at });
     }
 
     fn look_behind(&mut self) {
@@ -359,8 +418,8 @@ impl Night<'_> {
             return;
         }
         if behind.is_empty() {
-            let until =
-                read::<f64>(&self.director, &k.until_behind) - self.delta * (1.0 + 2.0 * self.unit());
+            let until = read::<f64>(&self.director, &k.until_behind)
+                - self.delta * (1.0 + 2.0 * self.unit());
             write(&mut self.director, &k.until_behind, until);
             if until > 0.0 || self.since_event < self.f(&k.scare_cooldown) {
                 return;
@@ -382,7 +441,9 @@ impl Night<'_> {
         behind.set("left", left);
         let back = place(&behind, "back").unwrap_or(Vector3::BACK);
         if f64::from(self.forward.angle_to(back)).to_degrees() <= self.f(&k.look_behind_degrees) {
-            let far = self.open(back, 2.9).map_or(2.4, |open| (open - 0.5).clamp(1.0, 2.4));
+            let far = self
+                .open(back, 2.9)
+                .map_or(2.4, |open| (open - 0.5).clamp(1.0, 2.4));
             let at = self.ahead(back, far);
             let spike = self.spike(&k.look_behind_spike_min, &k.look_behind_spike_max);
             let seconds = self.f(&k.scare_seconds);
@@ -414,12 +475,23 @@ impl GSSimWitchScares {
         crate::calls::hit("GSSimWitchScares.tick");
         KEYS.with(|k| {
             let view = crate::any_dict::read(view);
-            let Some(cfg) = held::<Object>(&director, &k.config) else { return varray![] };
+            let Some(cfg) = held::<Object>(&director, &k.config) else {
+                return varray![];
+            };
             let level: i64 = read(&director, &k.level);
-            let asked = view.get("level").and_then(|v| v.try_to::<i64>().ok()).unwrap_or(level);
+            let asked = view
+                .get("level")
+                .and_then(|v| v.try_to::<i64>().ok())
+                .unwrap_or(level);
             if asked != level {
-                let who = view.get("who").and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0);
-                director.call(&k.reseed, &[cfg.get(&k.seed_value), asked.to_variant(), who.to_variant()]);
+                let who = view
+                    .get("who")
+                    .and_then(|v| v.try_to::<i64>().ok())
+                    .unwrap_or(0);
+                director.call(
+                    &k.reseed,
+                    &[cfg.get(&k.seed_value), asked.to_variant(), who.to_variant()],
+                );
             }
             if view.get("caught").is_some_and(|v| v.booleanize()) {
                 read::<Array<VarDictionary>>(&director, &k.demons).clear();
@@ -428,7 +500,9 @@ impl GSSimWitchScares {
                 write(&mut director, &k.charge, 0.0);
                 return varray![];
             }
-            let Some(rng) = held::<RandomNumberGenerator>(&director, &k.rng) else { return varray![] };
+            let Some(rng) = held::<RandomNumberGenerator>(&director, &k.rng) else {
+                return varray![];
+            };
             let eye = place(&view, "eye").unwrap_or_default();
             let mut night = Night {
                 k,
@@ -439,7 +513,10 @@ impl GSSimWitchScares {
                 eye,
                 feet: place(&view, "feet").unwrap_or(eye),
                 forward: flat(place(&view, "forward").unwrap_or(Vector3::FORWARD), 0.0001),
-                clear: view.get("clear").and_then(|v| v.try_to::<Callable>().ok()).filter(Callable::is_valid),
+                clear: view
+                    .get("clear")
+                    .and_then(|v| v.try_to::<Callable>().ok())
+                    .filter(Callable::is_valid),
                 since_event: read::<f64>(&director, &k.since_event) + delta,
                 charge: read(&director, &k.charge),
                 events: Array::new(),

@@ -65,7 +65,12 @@ pub(crate) fn track_velocity(who: &Gd<Object>, velocity: Vector3, now: f64) {
 }
 
 /// `turn_view(current, wanted, delta)`: fast at first, slower as it arrives, a little past a large turn and back.
-pub(crate) fn turn_view(who: &Gd<Object>, current: Vector3, wanted: Vector3, delta: f64) -> Vector3 {
+pub(crate) fn turn_view(
+    who: &Gd<Object>,
+    current: Vector3,
+    wanted: Vector3,
+    delta: f64,
+) -> Vector3 {
     if current.length_squared() <= 1e-4 {
         return wanted;
     }
@@ -91,7 +96,8 @@ pub(crate) fn turn_view(who: &Gd<Object>, current: Vector3, wanted: Vector3, del
             if overshoot > 0.0 && over <= 0.001 && axis.length_squared() > 1e-6 {
                 let axis = axis.normalized();
                 let turns = read::<i64>(who, &k.turns) + 1;
-                let amt = peak.min(1.57) * overshoot * (0.15 + 0.25 * roll(k, who, turns * 13 + 0x71));
+                let amt =
+                    peak.min(1.57) * overshoot * (0.15 + 0.25 * roll(k, who, turns * 13 + 0x71));
                 write(&mut me, &k.turns, turns);
                 write(&mut me, &k.over_axis, axis);
                 write(&mut me, &k.over_amt, amt);
@@ -142,7 +148,11 @@ pub(crate) fn glance_offset(who: &Gd<Object>, now: f64) -> f64 {
         if now < from || now > from + hold {
             return 0.0;
         }
-        let side = if roll(k, who, salt + 0x64) < 0.5 { 1.0 } else { -1.0 };
+        let side = if roll(k, who, salt + 0x64) < 0.5 {
+            1.0
+        } else {
+            -1.0
+        };
         side * (35.0 + 55.0 * roll(k, who, salt + 0x65)).to_radians()
     })
 }
@@ -161,7 +171,8 @@ pub(crate) fn effective_reaction(who: &Gd<Object>, seen: f64) -> f64 {
 }
 
 pub(crate) fn has_reacted(who: &Gd<Object>, seen: f64, now: f64) -> bool {
-    KEYS.with(|k| read::<f64>(who, &k.reaction_time)) <= 0.0 || now - seen >= effective_reaction(who, seen)
+    KEYS.with(|k| read::<f64>(who, &k.reaction_time)) <= 0.0
+        || now - seen >= effective_reaction(who, seen)
 }
 
 /// `hesitation(seen)`: how long it stands still first.
@@ -186,15 +197,24 @@ pub(crate) fn hurt_turn_delay(who: &Gd<Object>, salt: i64) -> f64 {
 /// `strafe_drift(now, period)`: -1..1, the side it strafes to; irregular with `strafe_jitter`.
 pub(crate) fn strafe_drift(who: &Gd<Object>, now: f64, period: f64) -> f64 {
     KEYS.with(|k| {
-        let base = if (now / period) % 2.0 < 1.0 { 1.0 } else { -1.0 };
+        let base = if (now / period) % 2.0 < 1.0 {
+            1.0
+        } else {
+            -1.0
+        };
         let jitter: f64 = read(who, &k.strafe_jitter);
         if jitter <= 0.0 {
             return base;
         }
         let first = roll(k, who, 0x2a) * TAU;
         let second = roll(k, who, 0x2b) * TAU;
-        let v = (TAU * now / (2.0 * period) + first).sin() + 0.7 * (TAU * now / (3.4 * period) + second).sin();
-        let eased = if v == 0.0 { 0.0 } else { v.signum() * ((v.abs() - 0.25) * 2.0).clamp(0.0, 1.0) };
+        let v = (TAU * now / (2.0 * period) + first).sin()
+            + 0.7 * (TAU * now / (3.4 * period) + second).sin();
+        let eased = if v == 0.0 {
+            0.0
+        } else {
+            v.signum() * ((v.abs() - 0.25) * 2.0).clamp(0.0, 1.0)
+        };
         base + (eased - base) * jitter
     })
 }
@@ -216,8 +236,13 @@ pub(crate) fn aim_point(
         let mut aim = target;
         if travel_speed > 0.0 && skill > 0.0 {
             let flight = f64::from(from.distance_to(target)) / travel_speed;
-            let tracked = read::<f64>(who, &k.track_lag) > 0.0 && read::<f64>(who, &k.vel_at) >= 0.0;
-            let lead: Vector3 = if tracked { read(who, &k.vel_est) } else { velocity };
+            let tracked =
+                read::<f64>(who, &k.track_lag) > 0.0 && read::<f64>(who, &k.vel_at) >= 0.0;
+            let lead: Vector3 = if tracked {
+                read(who, &k.vel_est)
+            } else {
+                velocity
+            };
             aim += lead * (flight * skill) as f32;
         }
         let spread = (MAX_AIM_ERROR_DEG * (1.0 - read::<f64>(who, &k.aim_accuracy))).to_radians();
@@ -227,7 +252,11 @@ pub(crate) fn aim_point(
             return aim;
         }
         let direction = direction / distance as f32;
-        let up = if direction.dot(Vector3::UP).abs() > 0.99 { Vector3::RIGHT } else { Vector3::UP };
+        let up = if direction.dot(Vector3::UP).abs() > 0.99 {
+            Vector3::RIGHT
+        } else {
+            Vector3::UP
+        };
         let right = direction.cross(up).normalized();
         let up = right.cross(direction).normalized();
         let angle = roll(k, who, shot_seed) * TAU;

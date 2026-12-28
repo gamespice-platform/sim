@@ -223,7 +223,9 @@ fn top_up(entity: &mut Gd<Object>, own: u32, def: Option<&Gd<Object>>, k: &Keys)
         return;
     };
     let count: i64 = if AMMO.own(&ammo) != 0 {
-        ammo.call(&k.count, &[pool.to_variant()]).try_to().unwrap_or(0)
+        ammo.call(&k.count, &[pool.to_variant()])
+            .try_to()
+            .unwrap_or(0)
     } else {
         ammo.get(&k.pools)
             .try_to::<AnyDictionary>()
@@ -329,7 +331,9 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
     // rays is worked out for a tick no shot can leave.
     if idle_path
         && entity.get(&k.idle_rig_ticks).booleanize()
-        && rig.call(&k.would_idle, &[command.to_variant()]).booleanize()
+        && rig
+            .call(&k.would_idle, &[command.to_variant()])
+            .booleanize()
     {
         let at = now_tick(&mut game, tick, k);
         rig.call(&k.simulate_tick, &[command.to_variant(), at.to_variant()]);
@@ -344,7 +348,10 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
     };
     let aim: Vector3 = read(&brain, &k.aim_at);
     let origin = if own & MUZZLE != 0 {
-        entity.call(&k.muzzle, &[]).try_to().unwrap_or(Vector3::ZERO)
+        entity
+            .call(&k.muzzle, &[])
+            .try_to()
+            .unwrap_or(Vector3::ZERO)
     } else if let Some(hands) = alive::<Node3D>(entity, &k.hands) {
         hands.get_global_position()
     } else {

@@ -103,8 +103,10 @@ impl GSSimHunger {
             let age = (i64::from(clock.x) - born).max(0) as f64;
             let gone = f64::from(flight.x) * age / f64::from(clock.y.max(1));
             let at = origin + direction * gone as f32;
-            let inside =
-                at.x >= arena.position.x && at.y >= arena.position.y && at.x < end.x && at.y < end.y;
+            let inside = at.x >= arena.position.x
+                && at.y >= arena.position.y
+                && at.x < end.x
+                && at.y < end.y;
             if !inside || gone >= f64::from(flight.y) {
                 out.extend([i as i64, 0, 0]);
                 continue;
@@ -119,9 +121,7 @@ impl GSSimHunger {
                 continue;
             }
             let thrower = read::<i64>(&shot, &own.thrower).unwrap_or_default();
-            let whose = whose.get_or_insert_with(|| {
-                owners(names, &monsters, i64::from(clock.x))
-            });
+            let whose = whose.get_or_insert_with(|| owners(names, &monsters, i64::from(clock.x)));
             let met = self
                 .query
                 .iter()

@@ -42,19 +42,61 @@ const RUN_SPAN: u32 = 2;
 
 names!(Names {
     // The game.
-    _players, _died_tick, _unlag_traded, _rewind, _unlag_native, unlag_rows, shot_debug, vehicles, sky_open, match_node,
-    state, effects, manager, player_stack, spawns, protection, can_be_harmed,
+    _players,
+    _died_tick,
+    _unlag_traded,
+    _rewind,
+    _unlag_native,
+    unlag_rows,
+    shot_debug,
+    vehicles,
+    sky_open,
+    match_node,
+    state,
+    effects,
+    manager,
+    player_stack,
+    spawns,
+    protection,
+    can_be_harmed,
     // GameSpice Combat's half.
-    calm, world_passes_guard, ready, raise, resend_vitals, run_span, spans, _rows,
+    calm,
+    world_passes_guard,
+    ready,
+    raise,
+    resend_vitals,
+    run_span,
+    spans,
+    _rows,
     // The world's.
-    fired, clear_field,
+    fired,
+    clear_field,
     // A shot and its damage.
-    shots, attacker, damages, context, victim,
+    shots,
+    attacker,
+    damages,
+    context,
+    victim,
     // Whose damage passes.
-    rules, world_damage_ignores_protection, damage_dealt_scale, damage_taken_scale, is_invulnerable, remaining,
+    rules,
+    world_damage_ignores_protection,
+    damage_dealt_scale,
+    damage_taken_scale,
+    is_invulnerable,
+    remaining,
     // A player's motor row.
-    controller, motor, batch_dirty, batch_slot, batch_slot_state, batch_slot_owner, slot_push, _f, position, velocity,
-    batch_slot_position, batch_slot_velocity,
+    controller,
+    motor,
+    batch_dirty,
+    batch_slot,
+    batch_slot_state,
+    batch_slot_owner,
+    slot_push,
+    _f,
+    position,
+    velocity,
+    batch_slot_position,
+    batch_slot_velocity,
 });
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -176,7 +218,13 @@ impl GSSimFcShots {
     /// Each order's claim: the tick its client measured from, and how far behind it drew the others. Returns [param rows]
     /// with both written.
     #[func]
-    fn claims(&self, mut rows: PackedFloat64Array, stride: i64, commands: AnyDictionary, tick: i64) -> PackedFloat64Array {
+    fn claims(
+        &self,
+        mut rows: PackedFloat64Array,
+        stride: i64,
+        commands: AnyDictionary,
+        tick: i64,
+    ) -> PackedFloat64Array {
         crate::calls::hit("GSSimFcShots.claims");
         let mut bases = self.bases.borrow_mut();
         bases.clear();
@@ -192,7 +240,10 @@ impl GSSimFcShots {
                 world.call(&self.k.clear_field, &[]);
             }
         }
-        for row in rows.as_mut_slice().chunks_exact_mut(stride.max(ORDER_LAG as i64 + 1) as usize) {
+        for row in rows
+            .as_mut_slice()
+            .chunks_exact_mut(stride.max(ORDER_LAG as i64 + 1) as usize)
+        {
             let id = row[0] as i64;
             let pair = commands.get(id).and_then(|p| p.try_to::<VarArray>().ok());
             let Some(pair) = pair else { continue };
@@ -206,7 +257,8 @@ impl GSSimFcShots {
             row[ORDER_BASE] = base as f64;
             row[ORDER_LAG] = lag;
             bases.insert(id, base);
-            self.oldest_view.set(self.oldest_view.get().min(base as f64 - lag));
+            self.oldest_view
+                .set(self.oldest_view.get().min(base as f64 - lag));
         }
         rows
     }
@@ -230,7 +282,9 @@ impl GSSimFcShots {
             let (Some(first), Ok(start)) = (first, start.try_to::<i64>()) else {
                 continue;
             };
-            let Ok(shot) = first.try_to::<Obj>() else { continue };
+            let Ok(shot) = first.try_to::<Obj>() else {
+                continue;
+            };
             let row = start / FIRED;
             by_row.call("set", &[row.to_variant(), first]);
             self.rows.borrow_mut().insert(shot.instance_id(), row);
@@ -254,7 +308,11 @@ impl GSSimFcShots {
             .filter_map(|s| s.try_to::<Obj>().ok())
             .map(|s| s.instance_id())
             .collect();
-        self.mode.set(if ids.is_empty() { Mode::Script } else { Mode::Waiting });
+        self.mode.set(if ids.is_empty() {
+            Mode::Script
+        } else {
+            Mode::Waiting
+        });
         self.offered.replace(ids);
     }
 
@@ -265,7 +323,12 @@ impl GSSimFcShots {
         let Some(mut game) = self.game.borrow().clone() else {
             return PackedFloat64Array::new();
         };
-        let base = self.bases.borrow().get(&shooter).copied().unwrap_or(self.tick.get());
+        let base = self
+            .bases
+            .borrow()
+            .get(&shooter)
+            .copied()
+            .unwrap_or(self.tick.get());
         let k = &self.k;
         let rewind = held::<GSSimFcRewind>(&game, &k._rewind);
         let ring = held::<GSSimUnlagRing>(&game, &k._unlag_native);
@@ -276,7 +339,14 @@ impl GSSimFcShots {
                 .into(),
             // The first shot of a game: it makes both.
             _ => game
-                .call(&k.unlag_rows, &[shooter.to_variant(), view_tick.to_variant(), base.to_variant()])
+                .call(
+                    &k.unlag_rows,
+                    &[
+                        shooter.to_variant(),
+                        view_tick.to_variant(),
+                        base.to_variant(),
+                    ],
+                )
                 .try_to()
                 .unwrap_or_default(),
         };
@@ -288,7 +358,11 @@ impl GSSimFcShots {
     #[func]
     fn shown_to(&self, shooter: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimFcShots.shown_to");
-        self.shown_to.borrow().get(&shooter).cloned().unwrap_or_default()
+        self.shown_to
+            .borrow()
+            .get(&shooter)
+            .cloned()
+            .unwrap_or_default()
     }
 
     /// Everybody's standing is asked for again; [param keeps] is whether what they are made of says when it moves.
@@ -328,7 +402,9 @@ impl GSSimFcShots {
             return PackedFloat64Array::from(&[1.0, 1.0, 0.0, 0.0][..]);
         };
         let tick = self.tick.get() as f64;
-        let harmable = game.call(&self.k.can_be_harmed, &[id.to_variant()]).booleanize();
+        let harmable = game
+            .call(&self.k.can_be_harmed, &[id.to_variant()])
+            .booleanize();
         if !harmable {
             self.open.borrow_mut().insert(id);
         }
@@ -338,7 +414,9 @@ impl GSSimFcShots {
         let known = self.stands.borrow().get(&id).copied();
         match known {
             Some(row) if row[3] <= tick => return PackedFloat64Array::from(&row[..]),
-            None if self.stands.borrow().len() >= STANDINGS_KEPT => self.stands.borrow_mut().clear(),
+            None if self.stands.borrow().len() >= STANDINGS_KEPT => {
+                self.stands.borrow_mut().clear()
+            }
             _ => {}
         }
         let row = self.stand(&game, id, true);
@@ -396,7 +474,8 @@ impl GSSimFcShots {
             self.keep("the world handed a shot back");
             return self.hand_over();
         }
-        match held::<GSSimShotRows>(&native, &k._rows).filter(|_| NATIVES.own(&native) & RAISE == 0) {
+        match held::<GSSimShotRows>(&native, &k._rows).filter(|_| NATIVES.own(&native) & RAISE == 0)
+        {
             Some(rows) => rows.bind().raise(native.clone(), row, shot.clone()),
             None => {
                 native.call(&k.raise, &[row.to_variant(), shot.to_variant()]);
@@ -405,7 +484,10 @@ impl GSSimFcShots {
         if self.bases.borrow().contains_key(&read(shot, &k.attacker)) {
             self.rewound.set(self.rewound.get() + 1);
         }
-        if let (Ok(damages), Some(game)) = (shot.get(&k.damages).try_to::<AnyArray>(), &*self.game.borrow()) {
+        if let (Ok(damages), Some(game)) = (
+            shot.get(&k.damages).try_to::<AnyArray>(),
+            &*self.game.borrow(),
+        ) {
             for damage in damages.iter_shared().filter_map(|d| d.try_to::<Obj>().ok()) {
                 let context = damage.get(&k.context).try_to::<AnyDictionary>();
                 if context.is_ok_and(|c| c.contains_key("traded")) {
@@ -470,7 +552,10 @@ impl GSSimFcShots {
             write(&mut native, &k.world_passes_guard, passes);
             let fired = world.call(&k.fired, &[]);
             let by_row = self.by_row.borrow().clone();
-            let refused = native.call(&k.ready, &[fired, by_row]).stringify().to_string();
+            let refused = native
+                .call(&k.ready, &[fired, by_row])
+                .stringify()
+                .to_string();
             if refused.is_empty() {
                 self.plan(&native)
             } else {
@@ -534,12 +619,15 @@ impl GSSimFcShots {
             self.rows_current(&game);
         }
         let hitscan: HashSet<i64> = self.rows.borrow().values().copied().collect();
-        let rows = held::<GSSimShotRows>(native, &self.k._rows).filter(|_| NATIVES.own(native) & RUN_SPAN == 0);
+        let rows = held::<GSSimShotRows>(native, &self.k._rows)
+            .filter(|_| NATIVES.own(native) & RUN_SPAN == 0);
         let world = self.world.borrow().clone();
         let spans: bool = read(native, &self.k.spans);
         let mut span = |from: i64| -> i64 {
             if let (Some(rows), Some(world)) = (&rows, &world) {
-                return rows.bind().run_span(native.clone(), world.clone(), from, end, spans);
+                return rows
+                    .bind()
+                    .run_span(native.clone(), world.clone(), from, end, spans);
             }
             native
                 .call(&self.k.run_span, &[from.to_variant(), end.to_variant()])
@@ -608,8 +696,14 @@ impl GSSimFcShots {
         let manager = held::<Object>(game, &k.effects).and_then(|e| held::<Object>(&e, &k.manager));
         if let Some(mut effects) = manager {
             let id = [id.to_variant()];
-            out[0] = effects.call(&k.damage_dealt_scale, &id).try_to().unwrap_or(1.0);
-            out[1] = effects.call(&k.damage_taken_scale, &id).try_to().unwrap_or(1.0);
+            out[0] = effects
+                .call(&k.damage_dealt_scale, &id)
+                .try_to()
+                .unwrap_or(1.0);
+            out[1] = effects
+                .call(&k.damage_taken_scale, &id)
+                .try_to()
+                .unwrap_or(1.0);
             if effects.call(&k.is_invulnerable, &id).booleanize() {
                 out[2] = 1.0;
             }

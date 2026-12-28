@@ -133,7 +133,10 @@ impl Scene {
         };
         KEYS.with(|k| Self {
             config: alive(&game, &k.config),
-            players: game.get(&k.players).try_to().unwrap_or_else(|_| crate::any_dict::no_dict()),
+            players: game
+                .get(&k.players)
+                .try_to()
+                .unwrap_or_else(|_| crate::any_dict::no_dict()),
             authoritative: read(&game, &k.authoritative),
             tick,
             fire,
@@ -195,9 +198,9 @@ fn pace(row: &Row) -> f64 {
         let scale = if says_again(&rig, &["ads_move_scale"]) {
             rig.call("ads_move_scale", &[]).try_to().unwrap_or(1.0)
         } else {
-            rig.get(&k.ads_move).try_to::<f64>().unwrap_or_else(|_| {
-                rig.call("ads_move_scale", &[]).try_to().unwrap_or(1.0)
-            })
+            rig.get(&k.ads_move)
+                .try_to::<f64>()
+                .unwrap_or_else(|_| rig.call("ads_move_scale", &[]).try_to().unwrap_or(1.0))
         };
         if scale >= 1.0 || alive::<Object>(&row.controller, &k.tunables).is_none() {
             1.0
@@ -227,14 +230,21 @@ impl Between for Work<'_> {
         if !self.acting {
             return None;
         }
-        let owed = if self.bodies_only { 0.0 } else { self.turns.get(i).unwrap_or(0.0) };
+        let owed = if self.bodies_only {
+            0.0
+        } else {
+            self.turns.get(i).unwrap_or(0.0)
+        };
         if owed < 0.0 {
             return None;
         }
         let seconds = self.delta + owed;
         let mut player = row.player.clone();
         if row.moves {
-            player.call("simulate", &[self.scene.tick.to_variant(), seconds.to_variant()]);
+            player.call(
+                "simulate",
+                &[self.scene.tick.to_variant(), seconds.to_variant()],
+            );
             return None;
         }
         // A body the load gate froze does not tick.
@@ -244,7 +254,10 @@ impl Between for Work<'_> {
         {
             return None;
         }
-        if KEYS.with(|k| alive::<Object>(&player, &k.sampler)).is_some() {
+        if KEYS
+            .with(|k| alive::<Object>(&player, &k.sampler))
+            .is_some()
+        {
             player.call("sample_input", &[seconds.to_variant()]);
         }
         Some((pace(row), seconds))
@@ -259,15 +272,19 @@ impl Between for Work<'_> {
         };
         if self.acting {
             if self.scene.theirs.water {
-                self.scene
-                    .tell("_advance_water", &[row.player.to_variant(), self.delta.to_variant()]);
+                self.scene.tell(
+                    "_advance_water",
+                    &[row.player.to_variant(), self.delta.to_variant()],
+                );
             } else {
                 upkeep::water(&mut self.scene, &row.player, row.breathes, self.delta);
             }
             if self.scene.authoritative {
                 if self.scene.theirs.hands {
-                    self.scene
-                        .tell("_advance_hands", &[row.player.to_variant(), self.delta.to_variant()]);
+                    self.scene.tell(
+                        "_advance_hands",
+                        &[row.player.to_variant(), self.delta.to_variant()],
+                    );
                 } else {
                     hands::advance(&mut self.scene, &row.player, self.delta);
                 }
@@ -317,15 +334,18 @@ impl GSSimZzRoster {
             return true;
         }
         KEYS.with(|k| {
-            players.iter_shared().zip(self.rows.iter()).any(|((_, player), row)| {
-                let Ok(player) = player.try_to::<Gd<Object>>() else {
-                    return true;
-                };
-                player.instance_id_unchecked() != row.player.instance_id_unchecked()
-                    || alive::<Object>(&player, &k.controller).is_none_or(|c| {
-                        c.instance_id_unchecked() != row.controller.instance_id_unchecked()
-                    })
-            })
+            players
+                .iter_shared()
+                .zip(self.rows.iter())
+                .any(|((_, player), row)| {
+                    let Ok(player) = player.try_to::<Gd<Object>>() else {
+                        return true;
+                    };
+                    player.instance_id_unchecked() != row.player.instance_id_unchecked()
+                        || alive::<Object>(&player, &k.controller).is_none_or(|c| {
+                            c.instance_id_unchecked() != row.controller.instance_id_unchecked()
+                        })
+                })
         })
     }
 
@@ -359,9 +379,15 @@ impl GSSimZzRoster {
             .collect();
         self.rows = Rc::new(rows);
         *self.memory.borrow_mut() = Memory::default();
-        self.lanes
-            .bind_mut()
-            .set_rows(motor_script, controllers, lanes, ticks, hooked, nodes, movers);
+        self.lanes.bind_mut().set_rows(
+            motor_script,
+            controllers,
+            lanes,
+            ticks,
+            hooked,
+            nodes,
+            movers,
+        );
     }
 
     /// The tick the next `run` or `plain` is: `turns` are the seconds each motor owes (-1 leaves it alone), and
@@ -376,7 +402,13 @@ impl GSSimZzRoster {
         bodies_only: bool,
     ) {
         crate::calls::hit("GSSimZzRoster.open");
-        self.turn = Some(Turn { game, turns, delta, tick, bodies_only });
+        self.turn = Some(Turn {
+            game,
+            turns,
+            delta,
+            tick,
+            bodies_only,
+        });
     }
 
     /// Survivors have no rewound hull to follow.
@@ -409,7 +441,18 @@ impl GSSimZzRoster {
         let mut told = [0i64; 12];
         let lanes = this.bind().lanes.clone();
         Self::with_work(this, |work| {
-            told[11] = run_between(lanes, Walk { walk, batch, events, server, tick, flags }, work);
+            told[11] = run_between(
+                lanes,
+                Walk {
+                    walk,
+                    batch,
+                    events,
+                    server,
+                    tick,
+                    flags,
+                },
+                work,
+            );
         });
         PackedInt64Array::from(told)
     }
@@ -493,7 +536,11 @@ impl GSSimZzRoster {
 fn step(row: &Row, tick: i64, delta: f64, scale: f64) {
     KEYS.with(|k| {
         let mut controller = row.controller.clone();
-        let mut motor = if scale < 1.0 { alive::<Object>(&controller, &k.motor) } else { None };
+        let mut motor = if scale < 1.0 {
+            alive::<Object>(&controller, &k.motor)
+        } else {
+            None
+        };
         if let Some(motor) = &mut motor {
             write(motor, &k.max_speed_scale, scale);
         }

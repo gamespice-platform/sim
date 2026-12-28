@@ -182,11 +182,9 @@ impl WorldTrace for World<'_> {
         match self.hit(start, vector(dir), max) {
             Met::Nothing => None,
             Met::Something => Some(struck(0.0, start, Vector3::ZERO)),
-            Met::At(point, normal) => Some(struck(
-                f64::from(start.distance_to(point)),
-                point,
-                normal,
-            )),
+            Met::At(point, normal) => {
+                Some(struck(f64::from(start.distance_to(point)), point, normal))
+            }
         }
     }
 }
@@ -914,8 +912,13 @@ impl GSSimFlights {
                         match (contact, row.touch) {
                             (None, _) => row.flight.advance(step),
                             (Some(c), Some((radius, sticks))) if row.flight.fuse > 0 => {
-                                row.flight
-                                    .touch(v3(c.point), v3(c.normal), radius, sticks, &bounce);
+                                row.flight.touch(
+                                    v3(c.point),
+                                    v3(c.normal),
+                                    radius,
+                                    sticks,
+                                    &bounce,
+                                );
                                 // A body that moves takes it with them.
                                 row.on = c.body.filter(|_| sticks).map(|body| {
                                     let offset =

@@ -129,7 +129,9 @@ impl Mind {
     fn forward(&self) -> Vector3 {
         self.node()
             .and_then(|n| n.try_cast::<Node3D>().ok())
-            .map_or(Vector3::FORWARD, |n| -n.get_global_transform().basis.col_c())
+            .map_or(Vector3::FORWARD, |n| {
+                -n.get_global_transform().basis.col_c()
+            })
     }
 
     /// The flat way to its target, or the way it looks when it stands on it.

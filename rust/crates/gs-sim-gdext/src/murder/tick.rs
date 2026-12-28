@@ -317,7 +317,13 @@ impl GSSimMurderTick {
     /// Takes everybody's holster and attack keys and how long until their weapon is ready at [param now]. Answers
     /// `[id, marks, ...]` for whoever pressed one this tick while [param live]: 1 a murderer's holster, 2 an attack.
     #[func]
-    fn weapons(&self, players: AnyDictionary, sides: AnyDictionary, now: f64, live: bool) -> VarArray {
+    fn weapons(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        now: f64,
+        live: bool,
+    ) -> VarArray {
         crate::calls::hit("GSSimMurderTick.weapons");
         let mut out = VarArray::new();
         for (id, mut player) in everyone(&players) {
@@ -356,7 +362,13 @@ impl GSSimMurderTick {
     /// Whom each dropped gun goes to, `[drop, id, ...]`: the first who may take one within [param range] of it. Nobody
     /// takes two.
     #[func]
-    fn pickups(&self, players: AnyDictionary, sides: AnyDictionary, drops: AnyDictionary, range: f64) -> VarArray {
+    fn pickups(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        drops: AnyDictionary,
+        range: f64,
+    ) -> VarArray {
         crate::calls::hit("GSSimMurderTick.pickups");
         let mut out = VarArray::new();
         let mut takers: Vec<(Variant, Vector3)> = everyone(&players)
@@ -405,7 +417,10 @@ impl GSSimMurderTick {
             row.set("id", field::<i64>(&player, &self.n.entity_id).unwrap_or(0));
             row.set("feet", feet);
             row.set("height", self.n.height(&player));
-            row.set("radius", self.n.tunable(&player, &self.n.radius).unwrap_or(RADIUS));
+            row.set(
+                "radius",
+                self.n.tunable(&player, &self.n.radius).unwrap_or(RADIUS),
+            );
             row.set("team", -1i64);
             out.push(&row.to_variant());
         }
@@ -416,7 +431,14 @@ impl GSSimMurderTick {
     /// and the cosine of the cone; [param at] the tick to judge people at (below 0 where they stand); [param harmed] and
     /// [param clear] are the game's own answers, asked only of somebody the blade would reach.
     #[func]
-    fn stabbed(&self, people: VarArray, by: Gd<Object>, eye: Vector3, aim: Vector3, cut: Vector2) -> Variant {
+    fn stabbed(
+        &self,
+        people: VarArray,
+        by: Gd<Object>,
+        eye: Vector3,
+        aim: Vector3,
+        cut: Vector2,
+    ) -> Variant {
         crate::calls::hit("GSSimMurderTick.stabbed");
         let Some(round) = Round::read(&people) else {
             return Variant::nil();
@@ -452,7 +474,15 @@ impl GSSimMurderTick {
     /// The first person a shot from [param eye] along [param aim] meets within [param limit], null for nobody.
     /// [param size] is how tall a standing person is to a shot, and how wide.
     #[func]
-    fn shot(&self, people: VarArray, by: Gd<Object>, eye: Vector3, aim: Vector3, limit: f64, size: Vector2) -> Variant {
+    fn shot(
+        &self,
+        people: VarArray,
+        by: Gd<Object>,
+        eye: Vector3,
+        aim: Vector3,
+        limit: f64,
+        size: Vector2,
+    ) -> Variant {
         crate::calls::hit("GSSimMurderTick.shot");
         let Some(round) = Round::read(&people) else {
             return Variant::nil();
@@ -543,7 +573,13 @@ fn flat(v: Vector3) -> Vector3 {
 }
 
 /// How far along `dir` a ray meets somebody standing at `feet`; `None` for a miss.
-fn ray_capsule(from: Vector3, dir: Vector3, feet: Vector3, height: f32, radius: f32) -> Option<f64> {
+fn ray_capsule(
+    from: Vector3,
+    dir: Vector3,
+    feet: Vector3,
+    height: f32,
+    radius: f32,
+) -> Option<f64> {
     let top = feet + Vector3::new(0.0, height, 0.0);
     let closest = Geometry3D::singleton().get_closest_points_between_segments(
         from,

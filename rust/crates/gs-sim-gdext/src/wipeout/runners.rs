@@ -1,9 +1,7 @@
 //! Wipeout's stand-ins, all of them in one call a tick: gathers everybody, races or fights each
 //! living stand-in and writes its command. The racing itself is `race.rs`, in plain values.
 
-use super::race::{
-    Body, Draws, Field, Ground, Press, Rules, Runner, Skill, flat, yaw_of,
-};
+use super::race::{Body, Draws, Field, Ground, Press, Rules, Runner, Skill, flat, yaw_of};
 use crate::course::GSSimCourseDeck;
 use crate::hazards::GSSimHazards;
 use crate::roster_tick::{field, put};
@@ -252,7 +250,15 @@ impl GSSimWipeoutRunners {
                     ground: Ground::default(),
                 };
                 let team = field(&player, &k.team)?;
-                Some((Person { id, player, controller, team }, body))
+                Some((
+                    Person {
+                        id,
+                        player,
+                        controller,
+                        team,
+                    },
+                    body,
+                ))
             })();
             if let Some((person, body)) = row {
                 people.push(person);
@@ -469,10 +475,9 @@ impl GSSimWipeoutRunners {
             let facing = aim::direction(runner.view.yaw, runner.view.pitch);
             let off = rad_to_deg(f64::from(facing.angle_to(point - eye)));
             runner.target = target.entity;
-            runner.react_at =
-                runner
-                    .aim
-                    .engage(resumed, now, off, s.reaction, s.jitter, s.notice, s.error);
+            runner.react_at = runner
+                .aim
+                .engage(resumed, now, off, s.reaction, s.jitter, s.notice, s.error);
             if !resumed {
                 runner.engaged_at = now;
             }
@@ -640,7 +645,14 @@ impl GSSimWipeoutRunners {
     fn drawn_from(&mut self, keys: PackedInt64Array) {
         crate::calls::hit("GSSimWipeoutRunners.drawn_from");
         if let [skill, fumble, rash, timing, hop, risk] = *keys.as_slice() {
-            self.draws = Draws { skill, fumble, rash, timing, hop, risk };
+            self.draws = Draws {
+                skill,
+                fumble,
+                rash,
+                timing,
+                hop,
+                risk,
+            };
         }
     }
 
@@ -649,10 +661,23 @@ impl GSSimWipeoutRunners {
     /// hop miss, risk, variety, recover and reaction; `aim` gs-bot's `GSBotProfile` as
     /// [struct@AimProfile] orders it, then reaction, jitter, notice, aim error and memory.
     #[func]
-    fn tune(&mut self, rules: PackedFloat64Array, skill: PackedFloat64Array, aim: PackedFloat64Array) {
+    fn tune(
+        &mut self,
+        rules: PackedFloat64Array,
+        skill: PackedFloat64Array,
+        aim: PackedFloat64Array,
+    ) {
         crate::calls::hit("GSSimWipeoutRunners.tune");
-        if let [run_speed, walk_scale, gravity, jump_height, hop_speed, ground_brake, tile_start, tile_margin] =
-            *rules.as_slice()
+        if let [
+            run_speed,
+            walk_scale,
+            gravity,
+            jump_height,
+            hop_speed,
+            ground_brake,
+            tile_start,
+            tile_margin,
+        ] = *rules.as_slice()
         {
             self.rules = Rules {
                 run_speed,
@@ -665,8 +690,17 @@ impl GSSimWipeoutRunners {
                 tile_margin,
             };
         }
-        if let [fumble, rash, timing, landing, hop_miss, risk, variety, recover, reaction] =
-            *skill.as_slice()
+        if let [
+            fumble,
+            rash,
+            timing,
+            landing,
+            hop_miss,
+            risk,
+            variety,
+            recover,
+            reaction,
+        ] = *skill.as_slice()
         {
             self.skill = Skill {
                 fumble,
@@ -714,7 +748,13 @@ impl GSSimWipeoutRunners {
                 burst,
                 burst_pause,
             };
-            self.sight = Sight { reaction, jitter, notice, error, memory };
+            self.sight = Sight {
+                reaction,
+                jitter,
+                notice,
+                error,
+                memory,
+            };
         }
     }
 
@@ -782,7 +822,13 @@ impl GSSimWipeoutRunners {
             .as_ref()
             .is_some_and(|stage| field(stage, &self.k._course).unwrap_or(false));
         if on_course && !self.route.is_empty() {
-            let _ = self.footing(stage.as_ref().unwrap(), deck.as_ref(), &people, &mut bodies, tick);
+            let _ = self.footing(
+                stage.as_ref().unwrap(),
+                deck.as_ref(),
+                &people,
+                &mut bodies,
+                tick,
+            );
         }
         let arena = (mode == FINALE).then(|| self.arena(&people, &sides, &pickups, props));
         let mut runners = std::mem::take(&mut self.runners);
@@ -876,10 +922,22 @@ impl GSSimWipeoutRunners {
         ) else {
             return false;
         };
-        let mut press = Press { yaw, pitch, buttons, ..Press::default() };
+        let mut press = Press {
+            yaw,
+            pitch,
+            buttons,
+            ..Press::default()
+        };
         let mut runner = self.runners[me].clone();
         (runner.view.yaw, runner.view.pitch) = (yaw, pitch);
-        self.aim_at(&mut runner, &bodies[me], &bodies[other], &mut press, tick, rate);
+        self.aim_at(
+            &mut runner,
+            &bodies[me],
+            &bodies[other],
+            &mut press,
+            tick,
+            rate,
+        );
         put(&mut command, &k.yaw, press.yaw);
         put(&mut command, &k.pitch, press.pitch);
         put(&mut command, &k.buttons, press.buttons);
@@ -946,7 +1004,8 @@ impl GSSimWipeoutRunners {
                     let f: PackedFloat64Array = field(&state, &k._f)?;
                     let f = f.as_slice();
                     let at = Vec3::new(*f.first()? as f32, *f.get(1)? as f32, *f.get(2)? as f32);
-                    (field::<i64>(&player, &k.checkpoint)? + 1) as f64 * 1.0e5 + self.route.along(at)
+                    (field::<i64>(&player, &k.checkpoint)? + 1) as f64 * 1.0e5
+                        + self.route.along(at)
                 };
                 Some((key, id.to_string(), id))
             })
@@ -970,6 +1029,7 @@ impl GSSimWipeoutRunners {
     /// The share of the preset's mistakes the stand-in `id` makes this round.
     #[func]
     fn factor_of(&self, id: StringName) -> f64 {
-        self.seat(&id).map_or(1.0, |index| self.runners[index].factor)
+        self.seat(&id)
+            .map_or(1.0, |index| self.runners[index].factor)
     }
 }

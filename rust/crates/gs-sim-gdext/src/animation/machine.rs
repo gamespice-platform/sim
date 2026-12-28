@@ -56,7 +56,11 @@ impl GSSimAnimMachine {
             return None;
         }
         let max_step: f64 = read(config, &k.max_step);
-        let dt = if max_step <= 0.0 { delta } else { delta.min(max_step) };
+        let dt = if max_step <= 0.0 {
+            delta
+        } else {
+            delta.min(max_step)
+        };
         self.time += dt;
         self.blend = if self.blend_len <= 0.0 {
             1.0
@@ -69,11 +73,18 @@ impl GSSimAnimMachine {
         if let Some(t) = graph.leaving(self.at, self.time, params, live) {
             let used: Vec<StringName> = t.triggers().cloned().collect();
             self.triggers.retain(|(name, _)| !used.contains(name));
-            change = Some((graph.states[self.at].name.clone(), graph.states[t.to].name.clone()));
+            change = Some((
+                graph.states[self.at].name.clone(),
+                graph.states[t.to].name.clone(),
+            ));
             self.from = Some(self.at);
             self.at = t.to;
             self.time = 0.0;
-            self.blend_len = if t.blend >= 0.0 { t.blend } else { read(config, &k.blend_time) };
+            self.blend_len = if t.blend >= 0.0 {
+                t.blend
+            } else {
+                read(config, &k.blend_time)
+            };
             self.blend = if self.blend_len > 0.0 { 0.0 } else { 1.0 };
         }
         let keep: f64 = read(config, &k.trigger_seconds);
@@ -164,7 +175,12 @@ impl GSSimAnimMachine {
                 godot_error!("GSAnimationPlayerView: AnimationPlayer has no clip '{clip}'");
                 return StringName::default();
             }
-            player.play_ex().name(&clip).custom_blend(blend).custom_speed(speed).done();
+            player
+                .play_ex()
+                .name(&clip)
+                .custom_blend(blend)
+                .custom_speed(speed)
+                .done();
         }
         player.set_speed_scale(speed);
         clip

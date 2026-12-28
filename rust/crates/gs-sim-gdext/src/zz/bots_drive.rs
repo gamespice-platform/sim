@@ -273,7 +273,14 @@ impl Aim {
         (yaw, pitch)
     }
 
-    fn track(&mut self, eye: Vector3, at: Vector3, velocity: Vector3, now: f64, dt: f64) -> (f64, f64) {
+    fn track(
+        &mut self,
+        eye: Vector3,
+        at: Vector3,
+        velocity: Vector3,
+        now: f64,
+        dt: f64,
+    ) -> (f64, f64) {
         if self.script.get("aim_solver") != self.script.get("_solver_had") {
             self.script.call("_solver_ready", &[]);
         }
@@ -474,7 +481,11 @@ pub(super) struct Area {
 
 impl Drive {
     /// `ray` is the world's walls, or null where a mod answers what a stand-in sees.
-    pub fn gather(owner: Gd<Object>, ray: Option<Gd<GSSimSightRay>>, mut kept: Kept) -> Option<Self> {
+    pub fn gather(
+        owner: Gd<Object>,
+        ray: Option<Gd<GSSimSightRay>>,
+        mut kept: Kept,
+    ) -> Option<Self> {
         let mut game = object(owner.get("game"))?;
         let hooked = owner.get("_team_hooked").booleanize();
         let horde = object(game.get("horde"));
@@ -528,7 +539,11 @@ impl Drive {
             survival: game.call("is_survival", &[]).booleanize(),
             // `Phase.IDLE` is the first of them.
             idle: read::<i64>(&game, "phase") == 0,
-            clouds: if ray.is_some() { smoke(senses) } else { Vec::new() },
+            clouds: if ray.is_some() {
+                smoke(senses)
+            } else {
+                Vec::new()
+            },
             ray,
             query: SightQuery::default(),
             line: owner.get("_line").try_to().ok()?,
@@ -768,7 +783,8 @@ impl Drive {
 
     pub fn fire_ok(&mut self, bot: &mut Bot, npc: &Gd<Object>) -> bool {
         let id: i64 = read(npc, "instance_id");
-        if read::<bool>(&bot.who, "flashed") || bot.aim.as_ref().is_none_or(|aim| aim.target != id) {
+        if read::<bool>(&bot.who, "flashed") || bot.aim.as_ref().is_none_or(|aim| aim.target != id)
+        {
             return false;
         }
         if let Some(held) = bot.held()

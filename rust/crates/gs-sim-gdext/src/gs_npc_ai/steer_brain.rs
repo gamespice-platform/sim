@@ -25,7 +25,13 @@ const OWN_THINK: u32 = 0b1111;
 
 static STOCK: Stock = Stock::new(
     "gs_npc_ai_steer_brain.gd",
-    &["_npc_think", "_npc_gather", "_npc_decide", "_npc_apply", "tune"],
+    &[
+        "_npc_think",
+        "_npc_gather",
+        "_npc_decide",
+        "_npc_apply",
+        "tune",
+    ],
 );
 const TUNE: u32 = 1 << 4;
 
@@ -39,7 +45,10 @@ fn tune(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, key: &str, fallback: f64) ->
     if STOCK.own(b) & TUNE != 0 {
         return b
             .clone()
-            .call("tune", &[StringName::from(key).to_variant(), fallback.to_variant()])
+            .call(
+                "tune",
+                &[StringName::from(key).to_variant(), fallback.to_variant()],
+            )
             .try_to_relaxed()
             .unwrap_or(fallback);
     }
@@ -55,7 +64,9 @@ pub(crate) fn run(b: &Gd<Object>, delta: f64) {
     KEYS.with(|k| {
         let ticks: i64 = read(b, &k.ticks);
         write(&mut b.clone(), &k.ticks, ticks + 1);
-        let Some(npc) = tactics::living(b) else { return };
+        let Some(npc) = tactics::living(b) else {
+            return;
+        };
 
         let here = npc::position(&npc);
         let goal = if npc::has_target(&npc) {
@@ -70,7 +81,8 @@ pub(crate) fn run(b: &Gd<Object>, delta: f64) {
         mixed.push(&ticks.to_variant());
         let seed = i64::from(mixed.to_variant().hash_u32());
         let jitter = tune(k, b, &npc, "wander_jitter", 0.3);
-        let (dir, angle) = npc_steer::wish(here, goal, apart, read(b, &k.wander_angle), jitter, seed);
+        let (dir, angle) =
+            npc_steer::wish(here, goal, apart, read(b, &k.wander_angle), jitter, seed);
         write(&mut b.clone(), &k.wander_angle, angle);
         if dir == Vector3::ZERO {
             return;

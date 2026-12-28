@@ -406,10 +406,7 @@ impl Scene<'_> {
         let rig = field::<Obj>(player, &k.weapons)?;
         let arsenal = field::<Obj>(&rig, &k.arsenal)?;
         let slots = field::<AnyDictionary>(&arsenal, &k._slots)?;
-        let slot = slots
-            .get(&arsenal.get(&k._current))?
-            .try_to::<Obj>()
-            .ok()?;
+        let slot = slots.get(&arsenal.get(&k._current))?.try_to::<Obj>().ok()?;
         let def = field::<Obj>(&slot, &k.def)?;
         let tuning = field::<Obj>(&def, &k.tuning);
         let reach = |moving: bool| {
@@ -458,7 +455,12 @@ impl GSSimCopterMinds {
     fn skill(&mut self, player: &Obj, shared: &Obj) -> Option<Skill> {
         let own = player
             .has_meta(&self.k.gs_bot_settings)
-            .then(|| player.get_meta(&self.k.gs_bot_settings).try_to::<Obj>().ok())
+            .then(|| {
+                player
+                    .get_meta(&self.k.gs_bot_settings)
+                    .try_to::<Obj>()
+                    .ok()
+            })
             .flatten();
         let settings = own.as_ref().unwrap_or(shared);
         // The profile first: reading it is what brings a derived one up to date.
@@ -712,8 +714,8 @@ impl Scene<'_> {
             buttons |= JUMP;
         }
         let mut walk = turn.walk;
-        let armed = self.clock.showdown
-            && field::<Option<Obj>>(player, &k.weapons).flatten().is_some();
+        let armed =
+            self.clock.showdown && field::<Option<Obj>>(player, &k.weapons).flatten().is_some();
         let fight = if armed {
             let gun = self.gun(player);
             self.fight(m, s, gun.as_ref(), pair, turn)
@@ -740,7 +742,11 @@ impl Scene<'_> {
         let way = stick(yaw, walk);
         m.odd = !m.odd;
         let mut command = m.commands[usize::from(m.odd)].clone();
-        put(&mut command, &StringName::from("move"), Vector2::new(way.x, way.y));
+        put(
+            &mut command,
+            &StringName::from("move"),
+            Vector2::new(way.x, way.y),
+        );
         put(&mut command, &k.yaw, yaw);
         put(&mut command, &k.pitch, m.view.pitch);
         put(&mut command, &k.buttons, buttons);

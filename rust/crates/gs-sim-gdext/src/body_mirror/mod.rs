@@ -147,7 +147,10 @@ fn declared(script: &Gd<Script>) -> [usize; 4] {
     let mut counts = [0; 4];
     for method in script.clone().get_script_method_list().iter_shared() {
         let name = method.get("name").map(|n| n.stringify().to_string());
-        if let Some(i) = HOOKS.iter().position(|(hook, _)| name.as_deref() == Some(*hook)) {
+        if let Some(i) = HOOKS
+            .iter()
+            .position(|(hook, _)| name.as_deref() == Some(*hook))
+        {
             counts[i] += 1;
         }
     }
@@ -296,7 +299,10 @@ impl GSSimBodyMirror {
             at = s.get_base_script();
         }
         let Some(at) = at else {
-            godot_error!("GSSimBodyMirror: {} does not extend {stock}", script.get_path());
+            godot_error!(
+                "GSSimBodyMirror: {} does not extend {stock}",
+                script.get_path()
+            );
             return false;
         };
         let (mine, theirs) = (declared(&script), declared(&at));

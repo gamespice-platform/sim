@@ -92,11 +92,7 @@ fn int(of: &Obj, name: &StringName) -> i64 {
 }
 
 fn lag_ticks(q: i64) -> f64 {
-    if q >= 0 {
-        q as f64 * 0.25
-    } else {
-        -1.0
-    }
+    if q >= 0 { q as f64 * 0.25 } else { -1.0 }
 }
 
 impl GSSimFcLateFires {
@@ -108,11 +104,20 @@ impl GSSimFcLateFires {
         let k = &self.k;
         let q = int(command, &k.view_lag_q);
         let drawn = field::<Obj>(command, &self.move_);
-        let angle = |name: &StringName| drawn.as_ref().and_then(|m| field::<f64>(m, name)).unwrap_or(0.0);
+        let angle = |name: &StringName| {
+            drawn
+                .as_ref()
+                .and_then(|m| field::<f64>(m, name))
+                .unwrap_or(0.0)
+        };
         let targets: VarArray = field(command, &k.view_targets).unwrap_or_default();
         Shot {
             tick,
-            view: if q >= 0 { tick as f64 - lag_ticks(q) } else { -1.0 },
+            view: if q >= 0 {
+                tick as f64 - lag_ticks(q)
+            } else {
+                -1.0
+            },
             back: int(command, &k.view_back),
             span: int(command, &k.view_span),
             yaw: angle(&k.yaw),
@@ -160,8 +165,16 @@ impl GSSimFcLateFires {
             } else {
                 lag_ticks(int(command, &k.view_lag_q))
             },
-            back: if whole { shot.back + tick - shot.tick } else { int(command, &k.view_back) },
-            span: if whole { shot.span } else { int(command, &k.view_span) },
+            back: if whole {
+                shot.back + tick - shot.tick
+            } else {
+                int(command, &k.view_back)
+            },
+            span: if whole {
+                shot.span
+            } else {
+                int(command, &k.view_span)
+            },
             yaw: shot.yaw,
             pitch: shot.pitch,
             targets: shot.targets,
@@ -196,7 +209,11 @@ impl GSSimFcLateFires {
                 .ok()?;
             // Down the sights as the tap was, not as the command it rides on: a scoped shot otherwise took the hip cone here.
             let buttons = (int(&fire, &self.k.buttons) | ATTACK) & !AIM;
-            put(&mut fire, &self.k.buttons, buttons | if shot.aim { AIM } else { 0 });
+            put(
+                &mut fire,
+                &self.k.buttons,
+                buttons | if shot.aim { AIM } else { 0 },
+            );
             return Some(self.taken(shot, fire, tick, command));
         }
         if !release || pressed {
@@ -276,7 +293,9 @@ impl GSSimFcLateFires {
             .collect();
         let mut waiting = self.peers.remove(&peer).unwrap_or_default();
         for (i, row) in rows.iter().enumerate() {
-            let Some((command, tick, buttons)) = row else { continue };
+            let Some((command, tick, buttons)) = row else {
+                continue;
+            };
             let (tick, held) = (*tick, buttons & ATTACK != 0);
             if waiting.seen.contains_key(&tick) {
                 continue;
@@ -290,7 +309,9 @@ impl GSSimFcLateFires {
             let held_before = here.map_or_else(|| waiting.held(tick - 1), |r| r.2 & ATTACK != 0);
             if !held {
                 if held_before {
-                    waiting.releases.push_back(self.shot(command, tick, *buttons));
+                    waiting
+                        .releases
+                        .push_back(self.shot(command, tick, *buttons));
                     if waiting.releases.len() > RELEASES {
                         waiting.releases.pop_front();
                     }
@@ -321,14 +342,26 @@ impl GSSimFcLateFires {
     /// Queues the taps among the commands the buffer just dropped unconsumed past its capacity (those older than its oldest
     /// now, of [param before] the push and [param batch]) for their own tick, which the server reaches on a starved command.
     #[func]
-    fn overflow(&mut self, mut bridge: Obj, peer: i64, mut buffer: Obj, before: AnyArray, batch: AnyArray) {
+    fn overflow(
+        &mut self,
+        mut bridge: Obj,
+        peer: i64,
+        mut buffer: Obj,
+        before: AnyArray,
+        batch: AnyArray,
+    ) {
         crate::calls::hit("GSSimFcLateFires.overflow");
         let consumed = int_of(&buffer.call(&self.k.last_consumed_tick, &[]), -1);
         let oldest = buffer.call(&self.k.oldest, &[]).try_to::<Obj>();
         let kept_from = oldest.map_or(i64::from(i32::MAX), |o| int(&o, &self.k.tick));
         let mut dropped: BTreeMap<i64, Obj> = BTreeMap::new();
-        for item in array(before).iter_shared().chain(array(batch).iter_shared()) {
-            let Ok(command) = item.try_to::<Obj>() else { continue };
+        for item in array(before)
+            .iter_shared()
+            .chain(array(batch).iter_shared())
+        {
+            let Ok(command) = item.try_to::<Obj>() else {
+                continue;
+            };
             let tick = int(&command, &self.k.tick);
             if tick > consumed && tick < kept_from {
                 dropped.insert(tick, command);

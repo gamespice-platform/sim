@@ -89,7 +89,10 @@ struct Pad {
 
 impl Pad {
     fn new() -> Self {
-        Self { input: Input::singleton(), map: InputMap::singleton() }
+        Self {
+            input: Input::singleton(),
+            map: InputMap::singleton(),
+        }
     }
 
     /// The action bound to a role, or `None` where the role is unbound or the project lacks the action.
@@ -103,7 +106,8 @@ impl Pad {
     }
 
     fn strength(&self, actions: &AnyDictionary, role: &str) -> f64 {
-        self.bound(actions, role).map_or(0.0, |a| f64::from(self.input.get_action_strength(&a)))
+        self.bound(actions, role)
+            .map_or(0.0, |a| f64::from(self.input.get_action_strength(&a)))
     }
 
     /// `positive` minus `negative`.
@@ -145,7 +149,11 @@ impl View {
             return false;
         }
         let scale: f64 = read(sampler, &k.look_scale);
-        let scale = if scale.is_finite() { scale.clamp(0.01, 1.0) } else { 1.0 };
+        let scale = if scale.is_finite() {
+            scale.clamp(0.01, 1.0)
+        } else {
+            1.0
+        };
         let sensitivity = read::<f64>(tunables, &k.mouse_sensitivity) * scale;
         self.turn(
             f64::from(moved.x) * sensitivity * read::<f64>(tunables, &k.mouse_sensitivity_x),
@@ -178,7 +186,11 @@ fn toggled(k: &Keys, sampler: &mut Obj, tunables: &Obj, buttons: i64, still: boo
     }
     write(sampler, &k.sprint_raw, raw);
     write(sampler, &k.sprint_on, on);
-    if on { buttons | SPRINT } else { buttons & !SPRINT }
+    if on {
+        buttons | SPRINT
+    } else {
+        buttons & !SPRINT
+    }
 }
 
 fn first_person(k: &Keys, sampler: &mut Obj, command: &mut Obj, delta: f64) {
@@ -191,8 +203,12 @@ fn first_person(k: &Keys, sampler: &mut Obj, command: &mut Obj, delta: f64) {
         write(sampler, &k.latched, 0_i64);
         return;
     }
-    let Some(tunables) = held::<Object>(sampler, &k.tunables) else { return };
-    let Ok(actions) = sampler.get(&k.actions).try_to::<AnyDictionary>() else { return };
+    let Some(tunables) = held::<Object>(sampler, &k.tunables) else {
+        return;
+    };
+    let Ok(actions) = sampler.get(&k.actions).try_to::<AnyDictionary>() else {
+        return;
+    };
     let pad = Pad::new();
 
     let mut view = View::of(k, sampler, &tunables);
@@ -230,8 +246,12 @@ fn first_person(k: &Keys, sampler: &mut Obj, command: &mut Obj, delta: f64) {
         if buttons & bit != 0 {
             continue;
         }
-        let Some(action) = pad.bound(&actions, role) else { continue };
-        if pad.input.is_action_pressed(&action) || (poll && pad.input.is_action_just_pressed(&action)) {
+        let Some(action) = pad.bound(&actions, role) else {
+            continue;
+        };
+        if pad.input.is_action_pressed(&action)
+            || (poll && pad.input.is_action_just_pressed(&action))
+        {
             buttons |= bit;
         }
     }
@@ -246,7 +266,8 @@ fn stick(k: &Keys, sampler: &Obj) -> Vector2 {
     if read::<i64>(sampler, &k.move_finger) == -1 {
         return Vector2::ZERO;
     }
-    let offset = read::<Vector2>(sampler, &k.move_current) - read::<Vector2>(sampler, &k.move_origin);
+    let offset =
+        read::<Vector2>(sampler, &k.move_current) - read::<Vector2>(sampler, &k.move_origin);
     let deflection = f64::from(offset.length()) / read::<f64>(sampler, &k.stick_radius);
     let dead: f64 = read(sampler, &k.dead_zone);
     if deflection <= dead {
@@ -317,7 +338,10 @@ impl GSSimSampler {
                     view.store(k, &mut sampler);
                 }
             }
-            Vector2::new(read::<f64>(&sampler, &k.yaw) as f32, read::<f64>(&sampler, &k.pitch) as f32)
+            Vector2::new(
+                read::<f64>(&sampler, &k.yaw) as f32,
+                read::<f64>(&sampler, &k.pitch) as f32,
+            )
         })
     }
 
@@ -326,7 +350,9 @@ impl GSSimSampler {
     fn toggle_sprint(&self, mut sampler: Obj, mut command: Obj, moved: Vector2) {
         crate::calls::hit("GSSimSampler.toggle_sprint");
         KEYS.with(|k| {
-            let Some(tunables) = held::<Object>(&sampler, &k.tunables) else { return };
+            let Some(tunables) = held::<Object>(&sampler, &k.tunables) else {
+                return;
+            };
             let buttons: i64 = read(&command, &k.buttons);
             let buttons = toggled(k, &mut sampler, &tunables, buttons, moved == Vector2::ZERO);
             write(&mut command, &k.buttons, buttons);
@@ -396,7 +422,9 @@ impl GSSimSampler {
             if missing.is_empty() {
                 return;
             }
-            let Ok(noted) = sampler.get(&k.missing).try_to::<AnyDictionary>() else { return };
+            let Ok(noted) = sampler.get(&k.missing).try_to::<AnyDictionary>() else {
+                return;
+            };
             missing.retain(|name| !noted.contains_key(name));
             for name in missing {
                 sampler.call(&k.note_missing, &[name.to_variant()]);

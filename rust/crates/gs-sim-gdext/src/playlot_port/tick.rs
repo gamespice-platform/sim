@@ -75,7 +75,8 @@ fn volume(prop: &Gd<Object>) -> f64 {
         return 1.0;
     };
     let extent = extent_of(&def);
-    let boxed = f64::from(extent.x) * f64::from(extent.y) * f64::from(extent.z) * size_scale(prop).powi(3);
+    let boxed =
+        f64::from(extent.x) * f64::from(extent.y) * f64::from(extent.z) * size_scale(prop).powi(3);
     let shape = def
         .get("meta")
         .try_to::<AnyDictionary>()
@@ -90,7 +91,9 @@ fn volume(prop: &Gd<Object>) -> f64 {
 }
 
 fn half_height(prop: &Gd<Object>) -> f64 {
-    child(prop, "def").map_or(0.5, |def| f64::from(extent_of(&def).y) * 0.5 * size_scale(prop))
+    child(prop, "def").map_or(0.5, |def| {
+        f64::from(extent_of(&def).y) * 0.5 * size_scale(prop)
+    })
 }
 
 /// One liquid's push on `body` at `at`; false, with nothing done, when the body is not under its surface.
@@ -110,7 +113,8 @@ fn float_in(
     if at.x < area.position.x || at.x > end.x || at.z < area.position.z || at.z > end.z {
         return false;
     }
-    let submerged = ((f64::from(end.y) - (f64::from(at.y) - half)) / (half * 2.0).max(0.01)).clamp(0.0, 1.0);
+    let submerged =
+        ((f64::from(end.y) - (f64::from(at.y) - half)) / (half * 2.0).max(0.01)).clamp(0.0, 1.0);
     if submerged <= 0.0 {
         return false;
     }
@@ -160,7 +164,10 @@ impl GSSimPlaylotTick {
             let found = surfaces
                 .entry(material.stringify().to_string())
                 .or_insert_with(|| surface.call(&[material.clone()]));
-            liquids.push(Liquid { area, surface: found.clone() });
+            liquids.push(Liquid {
+                area,
+                surface: found.clone(),
+            });
         }
         let mut state = self.state.borrow_mut();
         state.source_len = list.len();
@@ -180,7 +187,8 @@ impl GSSimPlaylotTick {
             let Some(prop) = object(&row) else {
                 continue;
             };
-            let Some(Ok(mut body)) = child(&prop, "node").map(|n| n.try_cast::<RigidBody3D>()) else {
+            let Some(Ok(mut body)) = child(&prop, "node").map(|n| n.try_cast::<RigidBody3D>())
+            else {
                 continue;
             };
             if body.is_freeze_enabled()
@@ -216,7 +224,17 @@ impl GSSimPlaylotTick {
                 let Some(surface) = object(&liquid.surface) else {
                     continue;
                 };
-                if float_in(&mut body, at, liquid.area, &surface, size, half, density, step, gravity) {
+                if float_in(
+                    &mut body,
+                    at,
+                    liquid.area,
+                    &surface,
+                    size,
+                    half,
+                    density,
+                    step,
+                    gravity,
+                ) {
                     break;
                 }
             }
@@ -239,7 +257,13 @@ impl GSSimPlaylotTick {
 impl GSSimPlaylotTick {
     /// Removes the debris in `expiry` (instance id to time) that is due at `now`.
     #[func]
-    fn expire_debris(&self, mut expiry: AnyDictionary, mut props: Gd<Object>, now: f64, reason: Variant) {
+    fn expire_debris(
+        &self,
+        mut expiry: AnyDictionary,
+        mut props: Gd<Object>,
+        now: f64,
+        reason: Variant,
+    ) {
         crate::calls::hit("GSSimPlaylotTick.expire_debris");
         let due: Vec<Variant> = expiry
             .iter_shared()
@@ -256,7 +280,13 @@ impl GSSimPlaylotTick {
     /// Moves every door toward where it was told, about the hinge on its left edge. `travel` is how much of a whole
     /// swing this tick covers. Calls `io.fire(id, "opened" or "closed")` on arriving.
     #[func]
-    fn swing_doors(&self, doors: AnyDictionary, mut props: Gd<Object>, mut io: Gd<Object>, travel: f64) {
+    fn swing_doors(
+        &self,
+        doors: AnyDictionary,
+        mut props: Gd<Object>,
+        mut io: Gd<Object>,
+        travel: f64,
+    ) {
         crate::calls::hit("GSSimPlaylotTick.swing_doors");
         let mut ids: Vec<Variant> = doors.iter_shared().map(|(id, _)| id).collect();
         let mut at = 0;
@@ -264,7 +294,10 @@ impl GSSimPlaylotTick {
         while at < ids.len() {
             let id = ids[at].clone();
             at += 1;
-            let Some(mut door) = doors.get(&id).and_then(|v| v.try_to::<VarDictionary>().ok()) else {
+            let Some(mut door) = doors
+                .get(&id)
+                .and_then(|v| v.try_to::<VarDictionary>().ok())
+            else {
                 continue;
             };
             let open = door.get("open").is_some_and(|v| v.booleanize());
@@ -291,7 +324,10 @@ impl GSSimPlaylotTick {
             let local = Transform3D::new(Basis::IDENTITY, pivot)
                 * Transform3D::new(turn, Vector3::ZERO)
                 * Transform3D::new(Basis::IDENTITY, -pivot);
-            if let Some(base) = door.get("base").and_then(|v| v.try_to::<Transform3D>().ok()) {
+            if let Some(base) = door
+                .get("base")
+                .and_then(|v| v.try_to::<Transform3D>().ok())
+            {
                 node.set_global_transform(base * local);
             }
             if is_equal_approx(t, target) {
@@ -299,7 +335,10 @@ impl GSSimPlaylotTick {
                     // What this sets off may start a door further down the table, which still swings this tick.
                     fired = true;
                     ids = doors.iter_shared().map(|(id, _)| id).collect();
-                    at = ids.iter().position(|other| *other == id).map_or(ids.len(), |i| i + 1);
+                    at = ids
+                        .iter()
+                        .position(|other| *other == id)
+                        .map_or(ids.len(), |i| i + 1);
                 }
                 let said = StringName::from(if target > 0.5 { "opened" } else { "closed" });
                 io.call("fire", &[id, said.to_variant()]);
@@ -355,7 +394,12 @@ impl GSSimPlaylotTick {
         if toys.has_method("push_all") {
             toys.call(
                 "push_all",
-                &[feet.to_variant(), velocities.to_variant(), radii.to_variant(), heights.to_variant()],
+                &[
+                    feet.to_variant(),
+                    velocities.to_variant(),
+                    radii.to_variant(),
+                    heights.to_variant(),
+                ],
             );
         } else {
             for at in 0..feet.len() {
@@ -380,19 +424,33 @@ impl GSSimPlaylotTick {
     #[func]
     fn place_walkers(&self, mut hits: Gd<Object>, players: AnyDictionary, all: bool) {
         crate::calls::hit("GSSimPlaylotTick.place_walkers");
-        let listed = if all { None } else { hits.get("_walker_ids").try_to::<AnyArray>().ok() };
+        let listed = if all {
+            None
+        } else {
+            hits.get("_walker_ids").try_to::<AnyArray>().ok()
+        };
         let Some(noted) = listed else {
             // Not a list to read: place everybody and let it pick.
             for (id, row) in rows(&players) {
                 if let Some(state) = object(&row).and_then(|p| state_of(&p)) {
-                    hits.call("place_walker", &[id, vector(&state, "position").to_variant()]);
+                    hits.call(
+                        "place_walker",
+                        &[id, vector(&state, "position").to_variant()],
+                    );
                 }
             }
             return;
         };
         for id in noted.iter_shared() {
-            if let Some(state) = players.get(&id).and_then(|v| object(&v)).and_then(|p| state_of(&p)) {
-                hits.call("place_walker", &[id, vector(&state, "position").to_variant()]);
+            if let Some(state) = players
+                .get(&id)
+                .and_then(|v| object(&v))
+                .and_then(|p| state_of(&p))
+            {
+                hits.call(
+                    "place_walker",
+                    &[id, vector(&state, "position").to_variant()],
+                );
             }
         }
     }
@@ -429,7 +487,11 @@ impl GSSimPlaylotTick {
         crate::calls::hit("GSSimPlaylotTick.rebuild_candidates");
         let mut pool = std::mem::take(&mut self.state.borrow_mut().pool);
         let mut used = 0;
-        let mut next = |pool: &mut Vec<Gd<Object>>, id: Variant, at: Vector3, faction: Variant, loudness: f64| {
+        let mut next = |pool: &mut Vec<Gd<Object>>,
+                        id: Variant,
+                        at: Vector3,
+                        faction: Variant,
+                        loudness: f64| {
             if used >= pool.len() {
                 let Some(made) = object(&candidate.call("new", &[])) else {
                     return None;
@@ -471,7 +533,8 @@ impl GSSimPlaylotTick {
             let id = if entity.has_meta("pg_npc_id") {
                 entity.get_meta("pg_npc_id")
             } else {
-                let id = StringName::from(&format!("n{}", entity.instance_id().to_i64())).to_variant();
+                let id =
+                    StringName::from(&format!("n{}", entity.instance_id().to_i64())).to_variant();
                 entity.set_meta("pg_npc_id", &id);
                 id
             };
@@ -488,7 +551,13 @@ impl GSSimPlaylotTick {
     /// Every player with a body into `out` as a wave NPC candidate, its id behind `prefix`, loud by its speed
     /// along the ground.
     #[func]
-    fn wave_candidates(&self, out: Variant, players: AnyDictionary, mut candidate: Gd<Script>, prefix: GString) {
+    fn wave_candidates(
+        &self,
+        out: Variant,
+        players: AnyDictionary,
+        mut candidate: Gd<Script>,
+        prefix: GString,
+    ) {
         crate::calls::hit("GSSimPlaylotTick.wave_candidates");
         let mut pool = std::mem::take(&mut self.state.borrow_mut().wave_pool);
         let mut used = 0;
@@ -512,7 +581,10 @@ impl GSSimPlaylotTick {
             used += 1;
             let velocity = vector(&state, "velocity");
             let loudness = (f64::from(velocity.x.hypot(velocity.z)) / 12.0).clamp(0.0, 1.0);
-            made.set("id", &StringName::from(&format!("{prefix}{id}")).to_variant());
+            made.set(
+                "id",
+                &StringName::from(&format!("{prefix}{id}")).to_variant(),
+            );
             made.set("position", &vector(&state, "position").to_variant());
             made.set("faction", &faction);
             made.set("loudness", &loudness.to_variant());
@@ -545,12 +617,11 @@ impl GSSimPlaylotTick {
             return;
         };
         self.float_props(&live, step, gravity);
-        let burns = self
-            .state
-            .borrow()
-            .liquids
-            .iter()
-            .any(|l| object(&l.surface).and_then(|s| number(&s.get("hazard_damage"))).is_some_and(|d| d > 0.0));
+        let burns = self.state.borrow().liquids.iter().any(|l| {
+            object(&l.surface)
+                .and_then(|s| number(&s.get("hazard_damage")))
+                .is_some_and(|d| d > 0.0)
+        });
         if !burns {
             return;
         }
@@ -578,9 +649,9 @@ impl GSSimPlaylotTick {
         }
         let hurt = game.get("hazard_hurt").try_to::<Callable>().ok();
         for (id, damage) in burnt {
-            let taken = hurt
-                .as_ref()
-                .is_some_and(|c| c.is_valid() && c.call(&[id.clone(), damage.to_variant()]).booleanize());
+            let taken = hurt.as_ref().is_some_and(|c| {
+                c.is_valid() && c.call(&[id.clone(), damage.to_variant()]).booleanize()
+            });
             if !taken {
                 game.call("spawn_player", &[id]);
             }
@@ -589,7 +660,9 @@ impl GSSimPlaylotTick {
         let mut gone = Vec::new();
         {
             let mut state = self.state.borrow_mut();
-            let State { liquids, melting, .. } = &mut *state;
+            let State {
+                liquids, melting, ..
+            } = &mut *state;
             let mut still = HashMap::new();
             for row in live.iter_shared() {
                 let Some(mut prop) = object(&row) else {

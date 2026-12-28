@@ -260,7 +260,12 @@ mod tests {
     fn forked() -> Route {
         let mut wide = at(10.0, 5.0, 2);
         wide.risky = true;
-        Route::new(vec![at(0.0, 0.0, 0), at(5.0, 0.0, 1), wide, at(10.0, 0.0, 0)])
+        Route::new(vec![
+            at(0.0, 0.0, 0),
+            at(5.0, 0.0, 1),
+            wide,
+            at(10.0, 0.0, 0),
+        ])
     }
 
     #[test]

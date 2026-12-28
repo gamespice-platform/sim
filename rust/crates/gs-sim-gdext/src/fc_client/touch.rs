@@ -7,7 +7,13 @@ use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_present::tag_judge::Rules;
 
-names!(Keys { body_mesh, stand_height, is_alive, player_id, team });
+names!(Keys {
+    body_mesh,
+    stand_height,
+    is_alive,
+    player_id,
+    team
+});
 
 thread_local! {
     static KEYS: Keys = Keys::default();

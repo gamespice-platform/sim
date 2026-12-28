@@ -6,11 +6,11 @@
 
 use godot::builtin::math::ApproxEq;
 use godot::builtin::{AnyArray, AnyDictionary};
-use gs_sim_hold::view_hands::{stow_weight, stowed};
 use godot::classes::{
     BaseMaterial3D, Camera3D, GeometryInstance3D, MeshInstance3D, Node, Node3D, RefCounted,
 };
 use godot::prelude::*;
+use gs_sim_hold::view_hands::{stow_weight, stowed};
 use gs_sim_math::wrapf;
 
 use crate::names::{held, names, read, write};
@@ -128,7 +128,11 @@ pub(crate) fn toward(from: f64, to: f64, step: f64) -> f64 {
 
 /// How far up the scope's picture is at an aim of `fraction`.
 pub(crate) fn surround(scoped: bool, start: f64, fraction: f64) -> f64 {
-    if scoped { smoothstep(start, 1.0, fraction) } else { 0.0 }
+    if scoped {
+        smoothstep(start, 1.0, fraction)
+    } else {
+        0.0
+    }
 }
 
 /// Whether the gun is covered by the scope's picture, kept between the two limits.
@@ -200,7 +204,11 @@ pub(crate) fn scaled(basis: Basis, by: f64) -> Basis {
 }
 
 pub(crate) fn degrees(turn: Vector3) -> Basis {
-    let turn = Vector3::new(turn.x.to_radians(), turn.y.to_radians(), turn.z.to_radians());
+    let turn = Vector3::new(
+        turn.x.to_radians(),
+        turn.y.to_radians(),
+        turn.z.to_radians(),
+    );
     Basis::from_euler(EulerOrder::YXZ, turn)
 }
 
@@ -448,9 +456,7 @@ impl GSSimViewAim {
         KEYS.with(|k| {
             let art = held::<Object>(&view, &k.art);
             let pose = held::<Object>(&view, &k.pose);
-            let mut time = art
-                .as_ref()
-                .map_or(BARE_AIM_TIME, |a| read(a, &k.aim_time));
+            let mut time = art.as_ref().map_or(BARE_AIM_TIME, |a| read(a, &k.aim_time));
             let running = read::<bool>(&view, &k.sprinting) && read::<bool>(&view, &k.sprint_pose);
             let sprint = toward(
                 read(&view, &k.sprint),
@@ -669,8 +675,8 @@ impl GSSimViewAim {
         // The eye is where the camera is, in the view's space (a view lens pulls the view along z).
         let eye = Vector3::new(0.0, 0.0, -view.get_position().z);
         // The pose shrinks aimed motion by how close the eye is.
-        if let Some(twin) = held::<Object>(view, &k.pose)
-            .and_then(|pose| held::<Object>(&pose, &k.pose_twin))
+        if let Some(twin) =
+            held::<Object>(view, &k.pose).and_then(|pose| held::<Object>(&pose, &k.pose_twin))
             && let Ok(mut twin) = twin.try_cast::<GSSimWeaponPose>()
         {
             twin.bind_mut().set_sight_eye(f64::from(eye.z));
@@ -702,10 +708,7 @@ impl GSSimViewAim {
         if let Some(o) = &ocular {
             now.origin = body_origin(&now, &hip, &sight, o.centre, eye, f);
             // Grown about the eye the gun looks the same, only nearer: the ocular ends past the near plane.
-            let about = Transform3D::new(
-                scaled(Basis::IDENTITY, grown),
-                eye - eye * grown as f32,
-            );
+            let about = Transform3D::new(scaled(Basis::IDENTITY, grown), eye - eye * grown as f32);
             now = about * now;
         } else {
             let arc: f64 = read(&art, &k.aim_arc);
@@ -717,9 +720,7 @@ impl GSSimViewAim {
         // Aimed, the kick turns about the rear sight, not the grip, or the sight picture jumps up the screen.
         let rear = match (&ocular, line) {
             (Some(o), _) => Some(o.centre),
-            (None, Some(line)) => line
-                .get("rear")
-                .and_then(|v| v.try_to::<Vector3>().ok()),
+            (None, Some(line)) => line.get("rear").and_then(|v| v.try_to::<Vector3>().ok()),
             _ => None,
         };
         pivot(rear.map_or(now.origin, |r| now.origin.lerp(now * r, weight)));
@@ -728,7 +729,11 @@ impl GSSimViewAim {
     /// The rear rings: hidden at the hip, see-through as the gun rises, solid at the sights.
     fn fade_rings(&mut self, view: &mut Gd<Node3D>, f: f64, k: &AimNames) {
         let raising = f > std::mem::replace(&mut self.ring_aim, f);
-        let solid_at = if raising { RING_RAISE_SOLID_AT } else { RING_SOLID_AT };
+        let solid_at = if raising {
+            RING_RAISE_SOLID_AT
+        } else {
+            RING_SOLID_AT
+        };
         let clear = 1.0 - smoothstep(RING_FADE_FROM, solid_at, f);
         let last: f64 = read(view, &k.ring_fade);
         if (clear - last).abs() < 0.000_01 {

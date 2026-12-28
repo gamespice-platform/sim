@@ -160,7 +160,12 @@ impl GSSimNpcDirector {
 
     /// Whether any player has a clear line to `point`, eye to eye.
     #[func]
-    fn sees(&self, world: Option<Gd<World3D>>, players: PackedVector3Array, point: Vector3) -> bool {
+    fn sees(
+        &self,
+        world: Option<Gd<World3D>>,
+        players: PackedVector3Array,
+        point: Vector3,
+    ) -> bool {
         crate::calls::hit("GSSimNpcDirector.sees");
         seen(world.as_ref(), players.as_slice(), point)
     }
@@ -238,10 +243,16 @@ impl GSSimNpcDirector {
             ahead_of,
         };
         let route = vecs(&route);
-        director::rank(&Route::new(&route), &vecs(&points), &vecs(&players), &want, &[])
-            .into_iter()
-            .map(|i| i as i32)
-            .collect()
+        director::rank(
+            &Route::new(&route),
+            &vecs(&points),
+            &vecs(&players),
+            &want,
+            &[],
+        )
+        .into_iter()
+        .map(|i| i as i32)
+        .collect()
     }
 
     /// [param points] without those nearer than [param spacing] to one already kept.

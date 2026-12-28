@@ -172,7 +172,14 @@ impl Activators {
         let order = if round.countdown {
             let mut order = Order::default();
             if self.first >= 0 {
-                self.walk(world, round, body, &mut mind, self.first as usize, &mut order);
+                self.walk(
+                    world,
+                    round,
+                    body,
+                    &mut mind,
+                    self.first as usize,
+                    &mut order,
+                );
             }
             order
         } else {
@@ -293,14 +300,7 @@ impl Activators {
     }
 
     /// At a trap's button: looks at it, and presses it once somebody has been in the trap for the delay.
-    fn press(
-        &self,
-        round: &Round,
-        body: &Body,
-        mind: &mut Mind,
-        target: usize,
-        order: &mut Order,
-    ) {
+    fn press(&self, round: &Round, body: &Body, mind: &mut Mind, target: usize, order: &mut Order) {
         order.press = Some(false);
         let Some(&button) = self.walkway.buttons.get(target) else {
             return;

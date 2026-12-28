@@ -198,7 +198,14 @@ impl Mover {
 }
 
 /// The new velocity; the state is written.
-fn step(state: &mut Obj, intent: Option<&Obj>, of: &Obj, delta: f64, on_floor: bool, k: &Keys) -> Vector3 {
+fn step(
+    state: &mut Obj,
+    intent: Option<&Obj>,
+    of: &Obj,
+    delta: f64,
+    on_floor: bool,
+    k: &Keys,
+) -> Vector3 {
     let num = |name: &StringName| read::<f64>(of, name);
     let (along, buttons, pressed) = intent.map_or((Vector2::ZERO, 0, 0), |i| {
         (
@@ -225,7 +232,11 @@ fn step(state: &mut Obj, intent: Option<&Obj>, of: &Obj, delta: f64, on_floor: b
         &k.walk_speed
     };
     let speed = num(pace) * f64::from(wish.length());
-    let mut rate = num(if speed > 0.0 { &k.acceleration } else { &k.deceleration });
+    let mut rate = num(if speed > 0.0 {
+        &k.acceleration
+    } else {
+        &k.deceleration
+    });
     if !m.on_floor {
         rate *= num(&k.air_control);
     }
@@ -263,7 +274,11 @@ fn look(state: &mut Obj, by: Vector2, of: &Obj, sensitivity: f64, k: &Keys) {
 
 /// How far to ease this frame at `rate` a second; a rate of 0 or less arrives at once.
 fn smoothing(rate: f64, delta: f64) -> f64 {
-    if rate <= 0.0 { 1.0 } else { 1.0 - (-rate * delta).exp() }
+    if rate <= 0.0 {
+        1.0
+    } else {
+        1.0 - (-rate * delta).exp()
+    }
 }
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
@@ -295,7 +310,13 @@ impl GSSimTps {
 
     /// `GSTpsMotor.look`.
     #[func]
-    fn look(&self, state: Option<Gd<Object>>, by: Vector2, tunables: Option<Gd<Object>>, sensitivity: f64) {
+    fn look(
+        &self,
+        state: Option<Gd<Object>>,
+        by: Vector2,
+        tunables: Option<Gd<Object>>,
+        sensitivity: f64,
+    ) {
         crate::calls::hit("GSSimTps.look");
         if let (Some(mut state), Some(tunables)) = (state, tunables) {
             KEYS.with(|k| look(&mut state, by, &tunables, sensitivity, k));
@@ -352,7 +373,8 @@ impl GSSimTps {
             let wanted = feet + Vector3::UP * num(&k.camera_height) as f32;
             let lag = num(&k.camera_lag);
             let at = if lag > 0.0 {
-                rig.get_global_position().lerp(wanted, smoothing(lag, delta) as f32)
+                rig.get_global_position()
+                    .lerp(wanted, smoothing(lag, delta) as f32)
             } else {
                 wanted
             };
@@ -365,12 +387,24 @@ impl GSSimTps {
             tipped.x = read::<f64>(&state, &k.pitch) as f32;
             arm.set_rotation(tipped);
 
-            let target = if read::<bool>(&state, &k.aiming) { 1.0 } else { 0.0 };
-            let aim = lerp(read(&rig, &k.aim), target, smoothing(num(&k.aim_blend), delta));
+            let target = if read::<bool>(&state, &k.aiming) {
+                1.0
+            } else {
+                0.0
+            };
+            let aim = lerp(
+                read(&rig, &k.aim),
+                target,
+                smoothing(num(&k.aim_blend), delta),
+            );
             write(&mut rig, &k.aim, aim);
             let length = lerp(num(&k.camera_distance), num(&k.aim_distance), aim);
             write(&mut arm, &k.spring_length, length);
-            let side = if read::<i64>(&state, &k.shoulder) < 0 { -1.0 } else { 1.0 };
+            let side = if read::<i64>(&state, &k.shoulder) < 0 {
+                -1.0
+            } else {
+                1.0
+            };
             let offset = lerp(num(&k.shoulder_offset), num(&k.aim_shoulder_offset), aim) * side;
             write(&mut arm, &k.side_offset, offset);
             // gs-camera's boom, whose sweep and easing are already gs-sim's.

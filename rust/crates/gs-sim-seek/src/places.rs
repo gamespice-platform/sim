@@ -193,7 +193,8 @@ pub fn choose(
         .collect();
     let mut order: Vec<usize> = (0..spots.len()).collect();
     sort_as_engine(&mut order, &mut |a, b| scores[a] > scores[b]);
-    let depth = (lerpf(order.len() as f64 / 3.0, 2.0, clampf(skill, 0.0, 1.0)).round() as i64).max(1);
+    let depth =
+        (lerpf(order.len() as f64 / 3.0, 2.0, clampf(skill, 0.0, 1.0)).round() as i64).max(1);
     let mut tries = 0;
     while tries < 24 && !order.is_empty() {
         tries += 1;
@@ -273,9 +274,15 @@ mod tests {
     fn a_place_out_of_reach_is_never_picked_again() {
         let mut s = Search::new([spot(2.0, 0.0), spot(40.0, 0.0)].into_iter(), 1.0);
         let mut stream = Stream::new(7, 0);
-        let got = s.next(Vec3::new(0.0, 0.0, 0.0), 0.0, &[], &mut stream, &mut |_, to| {
-            if to.x < 10.0 { f64::INFINITY } else { 1.0 }
-        });
+        let got = s.next(
+            Vec3::new(0.0, 0.0, 0.0),
+            0.0,
+            &[],
+            &mut stream,
+            &mut |_, to| {
+                if to.x < 10.0 { f64::INFINITY } else { 1.0 }
+            },
+        );
         assert_eq!(got, Some(1));
         assert_eq!(s.places[0].seen_at, f64::INFINITY);
     }

@@ -8,7 +8,9 @@
 use std::cell::RefCell;
 use std::time::Instant;
 
-use godot::classes::{CapsuleShape3D, CollisionObject3D, GDScript, IRefCounted, Node3D, RefCounted, ResourceLoader};
+use godot::classes::{
+    CapsuleShape3D, CollisionObject3D, GDScript, IRefCounted, Node3D, RefCounted, ResourceLoader,
+};
 use godot::prelude::*;
 
 use crate::names::{held, names, read, write};
@@ -80,7 +82,10 @@ const EARLY: u32 = 1 << 9;
 const LATE: u32 = 1 << 10;
 const POST: u32 = 1 << 11;
 
-static MOTOR: Stock = Stock::new("gs_fps_motor.gd", &["batch_events_begin", "batch_events_take", "modifier_at"]);
+static MOTOR: Stock = Stock::new(
+    "gs_fps_motor.gd",
+    &["batch_events_begin", "batch_events_take", "modifier_at"],
+);
 const EVENTS_BEGIN: u32 = 1;
 const EVENTS_TAKE: u32 = 1 << 1;
 const MODIFIER_AT: u32 = 1 << 2;
@@ -177,7 +182,9 @@ fn command(state: &Object3, repeats: bool) -> Variant {
 /// `GSFpsController._repeat_command`: movement is dropped but buttons are kept, so a held crouch stays held through a
 /// dropped packet and nobody walks off a ledge on a direction they may have released.
 pub(crate) fn repeated(c: &Object3) -> Variant {
-    KEYS.with(|k| held::<Object>(c, &k.state).map_or_else(Variant::nil, |state| command(&state, true)))
+    KEYS.with(|k| {
+        held::<Object>(c, &k.state).map_or_else(Variant::nil, |state| command(&state, true))
+    })
 }
 
 /// `GSFpsController._consume_external_velocity`.
@@ -202,7 +209,10 @@ pub(crate) fn events_begin(c: &Object3, motor: &mut Object3, hooked: bool) {
     KEYS.with(|k| {
         let external = c.get(&k.external_velocity);
         if MOTOR.own(motor) & EVENTS_BEGIN != 0 {
-            let _ = motor.call(&k.batch_events_begin, &[c.get_script().to_variant(), external]);
+            let _ = motor.call(
+                &k.batch_events_begin,
+                &[c.get_script().to_variant(), external],
+            );
             return;
         }
         write(motor, &k.batch_events, 0i64);
@@ -252,12 +262,24 @@ pub(crate) fn collider(c: &mut Object3, state: &Object3) {
         let due = |c: &Object3, now: f64, to: f64, sent: &StringName, kept: &StringName| {
             now != to && !(to == read::<f64>(c, sent) && now == read::<f64>(c, kept))
         };
-        if due(c, f64::from(capsule.get_height()), tall, &k.sent_height, &k.held_height) {
+        if due(
+            c,
+            f64::from(capsule.get_height()),
+            tall,
+            &k.sent_height,
+            &k.held_height,
+        ) {
             capsule.set_height(tall as f32);
             write(c, &k.sent_height, tall);
             write(c, &k.held_height, f64::from(capsule.get_height()));
         }
-        if due(c, f64::from(capsule.get_radius()), radius, &k.sent_radius, &k.held_radius) {
+        if due(
+            c,
+            f64::from(capsule.get_radius()),
+            radius,
+            &k.sent_radius,
+            &k.held_radius,
+        ) {
             capsule.set_radius(radius as f32);
             write(c, &k.sent_radius, radius);
             write(c, &k.held_radius, f64::from(capsule.get_radius()));
@@ -295,7 +317,9 @@ fn modifier_id(motor: &mut Object3, index: i32, k: &Keys) -> Option<StringName> 
 /// already there when the next starts.
 pub(crate) fn report(c: &mut Object3, before_crouched: bool, before_surface: &StringName) {
     KEYS.with(|k| {
-        let (Some(state), Some(mut motor)) = (held::<Object>(c, &k.state), held::<Object>(c, &k.motor)) else {
+        let (Some(state), Some(mut motor)) =
+            (held::<Object>(c, &k.state), held::<Object>(c, &k.motor))
+        else {
             return;
         };
         let crouched = columns(&state, k).is_some_and(|f| f[CROUCH] > 0.001);
@@ -311,7 +335,10 @@ pub(crate) fn report(c: &mut Object3, before_crouched: bool, before_surface: &St
                 let side: i64 = read(c, &k.ev_side);
                 write(c, &k.ev_side, side | SIDE_SURFACE);
             } else {
-                c.emit_signal(&k.surface_changed, &[before_surface.to_variant(), surface.to_variant()]);
+                c.emit_signal(
+                    &k.surface_changed,
+                    &[before_surface.to_variant(), surface.to_variant()],
+                );
             }
         }
         let now: Array<Vector2i> = read(&state, &k.modifiers);
@@ -323,7 +350,9 @@ pub(crate) fn report(c: &mut Object3, before_crouched: bool, before_surface: &St
         write(c, &k.last_modifiers, now.clone());
         let new_in = |of: &Array<Vector2i>, than: &Array<Vector2i>| -> Vec<i32> {
             let indices = of.iter_shared().map(|e| e.x);
-            indices.filter(|&x| !than.iter_shared().any(|e| e.x == x)).collect()
+            indices
+                .filter(|&x| !than.iter_shared().any(|e| e.x == x))
+                .collect()
         };
         let mut any = false;
         for (indices, list, signal) in [
@@ -362,7 +391,8 @@ fn single(v: f64) -> f64 {
 /// `GSFpsController._record_event_row`: this tick's before and after as a row of the event table.
 pub(crate) fn record(c: &Object3, events: &mut Object3) {
     KEYS.with(|k| {
-        let (Some(state), Some(motor)) = (held::<Object>(c, &k.state), held::<Object>(c, &k.motor)) else {
+        let (Some(state), Some(motor)) = (held::<Object>(c, &k.state), held::<Object>(c, &k.motor))
+        else {
             return;
         };
         let was: PackedFloat64Array = read(c, &k.before_f);
@@ -491,9 +521,20 @@ pub(crate) fn watch(c: &mut Object3, state: &Object3, motor: &Object3, delta: f6
 }
 
 /// `stats.observe`, by the game's own class when it has one.
-pub(crate) fn tell_stats(stats: &mut Object3, state: &Object3, command: &Object3, previous: &Variant, delta: f64) {
+pub(crate) fn tell_stats(
+    stats: &mut Object3,
+    state: &Object3,
+    command: &Object3,
+    previous: &Variant,
+    delta: f64,
+) {
     if STATS.own(stats) != 0 {
-        let args = [state.to_variant(), command.to_variant(), previous.clone(), delta.to_variant()];
+        let args = [
+            state.to_variant(),
+            command.to_variant(),
+            previous.clone(),
+            delta.to_variant(),
+        ];
         KEYS.with(|k| {
             let _ = stats.call(&k.observe, &args);
         });
@@ -510,7 +551,8 @@ fn may(motor: &Object3, bit: i64, k: &Keys) -> bool {
 
 /// `GSFpsController._emit_early_edges`: mode, landing, jump and step.
 fn early(c: &mut Object3, k: &Keys) {
-    let (Some(state), Some(motor)) = (held::<Object>(c, &k.state), held::<Object>(c, &k.motor)) else {
+    let (Some(state), Some(motor)) = (held::<Object>(c, &k.state), held::<Object>(c, &k.motor))
+    else {
         return;
     };
     let was: PackedFloat64Array = read(c, &k.before_f);
@@ -521,7 +563,10 @@ fn early(c: &mut Object3, k: &Keys) {
     let mode = |state: &Object3| read::<i64>(state, &k.mode);
     // A handler may write the state, so it is read again after each signal.
     if may(&motor, EVENT_MODE, k) && before != mode(&state) {
-        c.emit_signal(&k.mode_changed, &[before.to_variant(), mode(&state).to_variant()]);
+        c.emit_signal(
+            &k.mode_changed,
+            &[before.to_variant(), mode(&state).to_variant()],
+        );
         let now = mode(&state);
         if now == GROUND && before == AIR {
             c.emit_signal(&k.landed, &[single(was[VY]).abs().to_variant()]);
@@ -541,7 +586,8 @@ fn early(c: &mut Object3, k: &Keys) {
 
 /// `GSFpsController._emit_late_edges`: slide, launch, dash, wall jump, wall run and view turn.
 fn late(c: &mut Object3, k: &Keys) {
-    let (Some(state), Some(motor)) = (held::<Object>(c, &k.state), held::<Object>(c, &k.motor)) else {
+    let (Some(state), Some(motor)) = (held::<Object>(c, &k.state), held::<Object>(c, &k.motor))
+    else {
         return;
     };
     let was: PackedFloat64Array = read(c, &k.before_f);
@@ -600,7 +646,8 @@ impl GSSimFpsControllerTick {
     #[func]
     fn begin(&self, mut controller: Gd<Object>, tick: i64, delta: f64, timed: bool) -> bool {
         crate::calls::hit("GSSimFpsControllerTick.begin");
-        KEYS.with(|k| self.begin_with(k, &mut controller, tick, delta, timed)).is_some()
+        KEYS.with(|k| self.begin_with(k, &mut controller, tick, delta, timed))
+            .is_some()
     }
 
     /// `GSFpsController.end_tick` of `controller`.
@@ -656,7 +703,12 @@ impl GSSimFpsControllerTick {
 
     /// The stock `_report_changes`.
     #[func]
-    fn report(&self, mut controller: Gd<Object>, before_crouched: bool, before_surface: StringName) {
+    fn report(
+        &self,
+        mut controller: Gd<Object>,
+        before_crouched: bool,
+        before_surface: StringName,
+    ) {
         crate::calls::hit("GSSimFpsControllerTick.report");
         report(&mut controller, before_crouched, &before_surface);
     }
@@ -691,7 +743,14 @@ impl GSSimFpsControllerTick {
 }
 
 impl GSSimFpsControllerTick {
-    fn begin_with(&self, k: &Keys, c: &mut Object3, tick: i64, delta: f64, timed: bool) -> Option<()> {
+    fn begin_with(
+        &self,
+        k: &Keys,
+        c: &mut Object3,
+        tick: i64,
+        delta: f64,
+        timed: bool,
+    ) -> Option<()> {
         if !read::<bool>(c, &k.started) || read::<i64>(c, &k.drive) == DRIVE_REMOTE {
             return None;
         }
@@ -760,7 +819,14 @@ impl GSSimFpsControllerTick {
         }
     }
 
-    fn end_with(&self, k: &Keys, c: &mut Object3, tick: i64, delta: f64, timed: bool) -> Option<()> {
+    fn end_with(
+        &self,
+        k: &Keys,
+        c: &mut Object3,
+        tick: i64,
+        delta: f64,
+        timed: bool,
+    ) -> Option<()> {
         let mut clock = Clock::new(timed);
         let own = OWN.own(c);
         let mut state: Object3 = held(c, &k.state)?;
@@ -797,7 +863,10 @@ impl GSSimFpsControllerTick {
         let crouched = crouched.is_some_and(|c| c > 0.001);
         let surface: StringName = read(c, &k.before_surface);
         if own & REPORT != 0 {
-            let _ = c.call(&k.report_changes, &[crouched.to_variant(), surface.to_variant()]);
+            let _ = c.call(
+                &k.report_changes,
+                &[crouched.to_variant(), surface.to_variant()],
+            );
         } else {
             report(c, crouched, &surface);
         }
@@ -836,16 +905,30 @@ impl GSSimFpsControllerTick {
     }
 
     /// The tick's row of the event table: a marker when the motor batch's own row holds before and after.
-    fn fill_row(&self, k: &Keys, c: &mut Object3, state: &Object3, motor: &Object3, rows: &mut Object3, own: bool) {
+    fn fill_row(
+        &self,
+        k: &Keys,
+        c: &mut Object3,
+        state: &Object3,
+        motor: &Object3,
+        rows: &mut Object3,
+        own: bool,
+    ) {
         let resident = read::<bool>(motor, &k.batch_before)
             && read::<i64>(motor, &k.tick_events) & EVENTS_KNOWN != 0
             && !read::<bool>(state, &k.batch_dirty)
             && rows.call(&k.slots_ready, &[]).booleanize();
         if resident {
-            let step = held::<Object>(c, &k.tunables).map_or(0.0, |t| read::<f64>(&t, &k.step_height));
+            let step =
+                held::<Object>(c, &k.tunables).map_or(0.0, |t| read::<f64>(&t, &k.step_height));
             let replaying = i64::from(read::<bool>(c, &k.replaying));
             let entity = c.get(&k.event_entity);
-            let args = [entity, replaying.to_variant(), step.to_variant(), motor.get(&k.batch_slot)];
+            let args = [
+                entity,
+                replaying.to_variant(),
+                step.to_variant(),
+                motor.get(&k.batch_slot),
+            ];
             let _ = rows.call(&k.record_slot, &args);
         } else if own {
             let _ = c.call(&k.record_row, &[rows.to_variant()]);

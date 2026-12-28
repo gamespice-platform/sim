@@ -256,10 +256,7 @@ impl Turn<'_> {
         let ready = self.world.nav_ready();
         let mut next = self.tour_next(&claimed).map(|at| (at, None));
         if next.is_none() {
-            let shun = self
-                .mind
-                .shunned
-                .filter(|_| now < self.mind.shunned_until);
+            let shun = self.mind.shunned.filter(|_| now < self.mind.shunned_until);
             let world = &mut *self.world;
             let mut distance = |a: Vec3, b: Vec3| {
                 if !ready {

@@ -349,7 +349,13 @@ impl GSSimRosterTick {
         }
         if observes && let Some(mut stats) = field::<Gd<Object>>(c, &k.stats) {
             if let Some(command) = field::<Gd<Object>>(c, &k.current_command) {
-                controller_row::tell_stats(&mut stats, s, &command, &c.get(&k._stats_previous), delta);
+                controller_row::tell_stats(
+                    &mut stats,
+                    s,
+                    &command,
+                    &c.get(&k._stats_previous),
+                    delta,
+                );
             }
         }
         Some([

@@ -102,7 +102,10 @@ fn choose(mut of: Gd<RefCounted>, now: f64, inputs: Callable, k: &Keys) -> Strin
     let reader = if inputs.is_valid() {
         Some(inputs)
     } else {
-        of.get(&k.inputs).try_to::<Callable>().ok().filter(Callable::is_valid)
+        of.get(&k.inputs)
+            .try_to::<Callable>()
+            .ok()
+            .filter(Callable::is_valid)
     };
     let mut scores = read::<VarDictionary>(&of, &k.last_scores);
     scores.clear();
@@ -255,7 +258,10 @@ impl Scorer<'_> {
             product.add(value, read(&one, &k.weight));
         }
         let seed = self.seed;
-        let bend = self.person.as_mut().map_or(1.0, |p| p.multiplier(seed, id, k));
+        let bend = self
+            .person
+            .as_mut()
+            .map_or(1.0, |p| p.multiplier(seed, id, k));
         product.total() * read::<f64>(action, &k.weight) * bend
     }
 

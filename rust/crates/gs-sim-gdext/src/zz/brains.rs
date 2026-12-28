@@ -336,7 +336,8 @@ fn every(k: &Keys, b: &Gd<Object>) -> i64 {
     if now - z.get::<f64>(&k.nearest_at) >= NEAREST_SECONDS {
         z.put(&k.nearest_at, now);
         if let Some(brains) = z.brains() {
-            nearest = brains.bind().nearest(z.here()) / read::<f64>(&config, &k.think_range).max(0.001);
+            nearest =
+                brains.bind().nearest(z.here()) / read::<f64>(&config, &k.think_range).max(0.001);
         }
         z.put(&k.nearest, nearest);
         if let Some(mut body) = z.body.clone() {
@@ -384,7 +385,10 @@ impl<'a> Z<'a> {
             if !director.has_meta(&k.horde_meta) {
                 return None;
             }
-            let horde = director.get_meta(&k.horde_meta).try_to::<Gd<Object>>().ok()?;
+            let horde = director
+                .get_meta(&k.horde_meta)
+                .try_to::<Gd<Object>>()
+                .ok()?;
             write(&mut b.clone(), &k.horde, horde.clone());
             Some(horde)
         });
@@ -432,7 +436,8 @@ impl<'a> Z<'a> {
     /// The simulated time, or the clock of whoever holds this zombie when that is ahead.
     pub(super) fn now(&self) -> f64 {
         let k = self.k;
-        let world = held::<Object>(&self.b, &k.context).map_or(0.0, |context| read::<f64>(&context, &k.now));
+        let world = held::<Object>(&self.b, &k.context)
+            .map_or(0.0, |context| read::<f64>(&context, &k.now));
         world.max(self.get(&k.driven_clock))
     }
 
@@ -591,16 +596,26 @@ impl<'a> Z<'a> {
         }
         let here = self.here();
         let id = read::<i64>(&self.npc, &k.instance_id);
-        self.kept_waypoint(&notes, id, here, goal).unwrap_or_else(|| {
-            self.ask(&k.waypoint_for, &[id.to_variant(), here.to_variant(), goal.to_variant()])
+        self.kept_waypoint(&notes, id, here, goal)
+            .unwrap_or_else(|| {
+                self.ask(
+                    &k.waypoint_for,
+                    &[id.to_variant(), here.to_variant(), goal.to_variant()],
+                )
                 .try_to()
                 .unwrap_or(goal)
-        })
+            })
     }
 
     /// The choke point it already has. `None` when it has none yet, or is done with it: the notes' own script counts
     /// who heads where.
-    fn kept_waypoint(&self, notes: &Gd<Object>, id: i64, here: Vector3, goal: Vector3) -> Option<Vector3> {
+    fn kept_waypoint(
+        &self,
+        notes: &Gd<Object>,
+        id: i64,
+        here: Vector3,
+        goal: Vector3,
+    ) -> Option<Vector3> {
         let k = self.k;
         let mut entry = notes
             .get(&k.assigned)
@@ -617,7 +632,8 @@ impl<'a> Z<'a> {
             .call("get", &["at".to_variant()])
             .try_to::<Vector3>()
             .ok()?;
-        let kept = flat(at - here).length() >= CHOKE_REACHED && flat(here - goal).length() >= flat(at - goal).length();
+        let kept = flat(at - here).length() >= CHOKE_REACHED
+            && flat(here - goal).length() >= flat(at - goal).length();
         kept.then_some(at)
     }
 
@@ -633,7 +649,10 @@ impl<'a> Z<'a> {
         let goal: Vector3 = self.get(&k.cruise_to);
         let (ladder, speed) = {
             let brains = brains.bind();
-            (ladder_to(brains.ladders(), brains.ladder_speed(), here, goal), brains.ladder_speed())
+            (
+                ladder_to(brains.ladders(), brains.ladder_speed(), here, goal),
+                brains.ladder_speed(),
+            )
         };
         let toward = |body: &mut Gd<Node3D>, ladder: &Aabb| {
             let into = flat(ladder.center() - here);
@@ -658,8 +677,9 @@ impl<'a> Z<'a> {
             top = f64::NEG_INFINITY;
             write(&mut body, &k.climb_top, top);
         }
-        let climbing =
-            top > f64::from(here.y) && read::<f64>(&body, &k.climb_speed) > 0.0 && !read::<bool>(&body, &k.hovering);
+        let climbing = top > f64::from(here.y)
+            && read::<f64>(&body, &k.climb_speed) > 0.0
+            && !read::<bool>(&body, &k.hovering);
         if let Some(ladder) = &ladder
             && !climbing
         {
@@ -690,7 +710,11 @@ impl<'a> Z<'a> {
         self.put(&k.swing_victim, victim.clone());
         self.put(&k.swing_landed, false);
         self.put(&k.swing_down, down);
-        self.anim(if down { anim::STRIKE_DOWN } else { anim::ATTACK });
+        self.anim(if down {
+            anim::STRIKE_DOWN
+        } else {
+            anim::ATTACK
+        });
         true
     }
 
@@ -734,7 +758,14 @@ impl<'a> Z<'a> {
                 .config()
                 .map_or(1.0, |config| read::<f64>(&config, &k.down_attack_damage));
         }
-        self.ask(&k.melee, &[self.npc.to_variant(), victim.to_variant(), damage.to_variant()]);
+        self.ask(
+            &k.melee,
+            &[
+                self.npc.to_variant(),
+                victim.to_variant(),
+                damage.to_variant(),
+            ],
+        );
     }
 
     /// How long a swing takes against the stock one.
@@ -762,9 +793,9 @@ impl<'a> Z<'a> {
         if rate == 1.0 || rate <= 0.0 || !COMMON.extends(&self.b) {
             return scale;
         }
-        let runner = self
-            .brains()
-            .is_some_and(|brains| self.get::<f64>(&k.runner_roll) < brains.bind().rules().runner_fraction);
+        let runner = self.brains().is_some_and(|brains| {
+            self.get::<f64>(&k.runner_roll) < brains.bind().rules().runner_fraction
+        });
         if runner { scale / rate } else { scale }
     }
 
@@ -827,7 +858,10 @@ impl<'a> Z<'a> {
             self.face(centre - here);
         }
         self.anim(anim::ATTACK);
-        self.ask(&k.bash, &[barred, self.npc.to_variant(), delta.to_variant()]);
+        self.ask(
+            &k.bash,
+            &[barred, self.npc.to_variant(), delta.to_variant()],
+        );
     }
 
     pub(super) fn note_unstick(&self, what: &str) {
@@ -895,7 +929,11 @@ impl<'a> Z<'a> {
         } else {
             self.survivor_at(&quarry)
         };
-        let forward = if goal == Vector3::INF { wish } else { goal - here };
+        let forward = if goal == Vector3::INF {
+            wish
+        } else {
+            goal - here
+        };
         if step == beat::WATCH_NUDGE && self.nudge(forward) {
             self.note_unstick("watch nudge");
             self.put(&k.watch_stage, 1i64);
@@ -1031,7 +1069,9 @@ impl GSSimZzBrains {
     #[func]
     fn begin_alert(&self, brain: Gd<Object>, who: StringName, noise: Vector3, extra: f64) {
         crate::calls::hit("GSSimZzBrains.begin_alert");
-        with(&brain, (), |z| brains_common::begin_alert(z, &who, noise, extra));
+        with(&brain, (), |z| {
+            brains_common::begin_alert(z, &who, noise, extra)
+        });
     }
 
     /// The unstick watchdog alone, for a suite that shows it a body mid-hop.
@@ -1069,11 +1109,20 @@ impl GSSimZzBrains {
     #[func]
     fn ready_to_strike(&self, brain: Gd<Object>, target: StringName) -> bool {
         crate::calls::hit("GSSimZzBrains.ready_to_strike");
-        with(&brain, false, |z| brains_special::ready_to_strike(z, &target))
+        with(&brain, false, |z| {
+            brains_special::ready_to_strike(z, &target)
+        })
     }
 
     #[func]
-    fn hidden_spot_near(&self, brain: Gd<Object>, id: StringName, near: f64, far: f64, need_line: bool) -> Vector3 {
+    fn hidden_spot_near(
+        &self,
+        brain: Gd<Object>,
+        id: StringName,
+        near: f64,
+        far: f64,
+        need_line: bool,
+    ) -> Vector3 {
         crate::calls::hit("GSSimZzBrains.hidden_spot_near");
         with(&brain, Vector3::INF, |z| {
             brains_special::hidden_spot_near(z, &id, near, far, need_line)
@@ -1083,13 +1132,17 @@ impl GSSimZzBrains {
     #[func]
     fn claw_if_close(&self, brain: Gd<Object>, speed: f64, within: f64) -> bool {
         crate::calls::hit("GSSimZzBrains.claw_if_close");
-        with(&brain, false, |z| brains_special::claw_if_close(z, speed, within))
+        with(&brain, false, |z| {
+            brains_special::claw_if_close(z, speed, within)
+        })
     }
 
     /// Where a survivor will be in [param seconds], from the speed this zombie remembers.
     #[func]
     fn lead(&self, brain: Gd<Object>, id: StringName, seconds: f64) -> Vector3 {
         crate::calls::hit("GSSimZzBrains.lead");
-        with(&brain, Vector3::INF, |z| brains_special::lead(z, &id, seconds))
+        with(&brain, Vector3::INF, |z| {
+            brains_special::lead(z, &id, seconds)
+        })
     }
 }

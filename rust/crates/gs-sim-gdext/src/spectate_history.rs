@@ -16,22 +16,26 @@ pub struct GSSimSpectateHistory {
 impl GSSimSpectateHistory {
     #[func]
     fn set_capacity(&mut self, frames: i64) {
+        crate::calls::hit("GSSimSpectateHistory.set_capacity");
         self.ring
             .set_capacity(usize::try_from(frames).unwrap_or_default());
     }
 
     #[func]
     fn capacity(&self) -> i64 {
+        crate::calls::hit("GSSimSpectateHistory.capacity");
         self.ring.capacity() as i64
     }
 
     #[func]
     fn size(&self) -> i64 {
+        crate::calls::hit("GSSimSpectateHistory.size");
         self.ring.len() as i64
     }
 
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimSpectateHistory.clear");
         self.ring.clear();
     }
 

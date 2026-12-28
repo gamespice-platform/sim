@@ -36,13 +36,19 @@ impl Hold {
         let pinned: VarDictionary = pins.get("pins").try_to().ok()?;
         let held: VarDictionary = pinned.get(victim)?.try_to().ok()?;
         let player = if says_again(game, &["player_by_id"]) {
-            object(game.clone().call("player_by_id", std::slice::from_ref(victim)))
+            object(
+                game.clone()
+                    .call("player_by_id", std::slice::from_ref(victim)),
+            )
         } else {
             let players: VarDictionary = game.get("players").try_to().unwrap_or_default();
             players.get(victim).and_then(object)
         };
         Some(Self {
-            kind: held.get("kind").map(|kind| kind.to_string()).unwrap_or_default(),
+            kind: held
+                .get("kind")
+                .map(|kind| kind.to_string())
+                .unwrap_or_default(),
             npc: held.get("npc").and_then(object).filter(npc::is_alive),
             player,
             held,
@@ -50,21 +56,30 @@ impl Hold {
     }
 
     fn number(&self, name: &str) -> f64 {
-        self.held.get(name).map_or(0.0, |value| float(&value).unwrap_or(0.0))
+        self.held
+            .get(name)
+            .map_or(0.0, |value| float(&value).unwrap_or(0.0))
     }
 }
 
 fn float(value: &Variant) -> Option<f64> {
-    value.try_to::<f64>().ok().or_else(|| value.try_to::<i64>().ok().map(|whole| whole as f64))
+    value
+        .try_to::<f64>()
+        .ok()
+        .or_else(|| value.try_to::<i64>().ok().map(|whole| whole as f64))
 }
 
 /// The monster's own numbers (`npc.def.meta`).
 fn meta(npc: &Gd<Object>) -> VarDictionary {
-    object(npc.get("def")).map(|def| read(&def, "meta")).unwrap_or_default()
+    object(npc.get("def"))
+        .map(|def| read(&def, "meta"))
+        .unwrap_or_default()
 }
 
 fn tuned(meta: &VarDictionary, name: &str, otherwise: f64) -> f64 {
-    meta.get(name).and_then(|value| float(&value)).unwrap_or(otherwise)
+    meta.get(name)
+        .and_then(|value| float(&value))
+        .unwrap_or(otherwise)
 }
 
 fn flat(v: Vector3) -> Vector3 {
@@ -77,7 +92,10 @@ fn ids(pins: &Gd<Object>) -> Vec<Variant> {
 }
 
 fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
-    pins.call("release", &[victim.clone(), StringName::from(why).to_variant()]);
+    pins.call(
+        "release",
+        &[victim.clone(), StringName::from(why).to_variant()],
+    );
 }
 
 /// How far above the monster's feet its victim is held: rises through the lift, stays up after.
@@ -119,7 +137,11 @@ fn down(player: &Gd<Object>) -> bool {
 fn pull(hold: &Hold, npc: &Gd<Object>, from: Vector3, fall: f32, now: f64) -> Vector3 {
     let special = npc::position(npc);
     let falling = |v: Vector3| Vector3::new(v.x, fall.min(0.0), v.z);
-    let body = |name: &str| object(npc.get("node")).map(|node| read::<Vector3>(&node, name)).unwrap_or_default();
+    let body = |name: &str| {
+        object(npc.get("node"))
+            .map(|node| read::<Vector3>(&node, name))
+            .unwrap_or_default()
+    };
     match hold.kind.as_str() {
         "choke" => {
             let to = flat(special - from);
@@ -145,10 +167,13 @@ fn pull(hold: &Hold, npc: &Gd<Object>, from: Vector3, fall: f32, now: f64) -> Ve
 
 /// Puts the special on, or at the feet of, the survivor at `at`.
 fn sit(kind: &str, npc: &Gd<Object>, at: Vector3) {
-    let Some(mut node) = object(npc.get("node")) else { return };
+    let Some(mut node) = object(npc.get("node")) else {
+        return;
+    };
     if let Ok(mut body) = node.clone().try_cast::<Node3D>() {
         match kind {
-            "pounce" => body.set_global_position(at + Vector3::new(0.0, 0.25, 0.0) - npc::facing(npc) * 0.35),
+            "pounce" => body
+                .set_global_position(at + Vector3::new(0.0, 0.25, 0.0) - npc::facing(npc) * 0.35),
             "ride" => body.set_global_position(at + Vector3::new(0.0, 1.05, 0.0)),
             "grab" | "hold" => {
                 let toward = flat(at - body.get_global_position());
@@ -175,15 +200,22 @@ impl GSSimZzPins {
         if victims.is_empty() {
             return;
         }
-        let Some(mut game) = object(pins.get("game")) else { return };
+        let Some(mut game) = object(pins.get("game")) else {
+            return;
+        };
         let now = game.call("now", &[]).try_to().unwrap_or(0.0);
         for victim in &victims {
-            let Some(hold) = Hold::of(&pins, &game, victim) else { continue };
+            let Some(hold) = Hold::of(&pins, &game, victim) else {
+                continue;
+            };
             let (Some(player), Some(npc)) = (&hold.player, &hold.npc) else {
                 release(&mut pins, victim, "killed");
                 continue;
             };
-            let Some(mut state) = object(player.get("controller")).and_then(|c| motor_state(&c)) else { continue };
+            let Some(mut state) = object(player.get("controller")).and_then(|c| motor_state(&c))
+            else {
+                continue;
+            };
             let fall = read::<Vector3>(&state, "velocity").y;
             let velocity = pull(&hold, npc, read(&state, "position"), fall, now);
             state.set("velocity", &velocity.to_variant());
@@ -198,11 +230,19 @@ impl GSSimZzPins {
         if victims.is_empty() {
             return;
         }
-        let Some(mut game) = object(pins.get("game")) else { return };
+        let Some(mut game) = object(pins.get("game")) else {
+            return;
+        };
         for victim in &victims {
-            let Some(mut hold) = Hold::of(&pins, &game, victim) else { continue };
+            let Some(mut hold) = Hold::of(&pins, &game, victim) else {
+                continue;
+            };
             // Down, they have no hands to shove a hold off with: it lets go.
-            let Some(player) = hold.player.clone().filter(|p| alive(p) && !(hold.kind == "hold" && down(p))) else {
+            let Some(player) = hold
+                .player
+                .clone()
+                .filter(|p| alive(p) && !(hold.kind == "hold" && down(p)))
+            else {
                 release(&mut pins, victim, "died");
                 continue;
             };
@@ -210,7 +250,9 @@ impl GSSimZzPins {
                 release(&mut pins, victim, "killed");
                 continue;
             };
-            let Some(state) = object(player.get("controller")).and_then(|c| motor_state(&c)) else { continue };
+            let Some(state) = object(player.get("controller")).and_then(|c| motor_state(&c)) else {
+                continue;
+            };
             sit(&hold.kind, &npc, read(&state, "position"));
 
             let meta = meta(&npc);
@@ -226,7 +268,16 @@ impl GSSimZzPins {
             if amount > 0.0 {
                 let kind = hold.held.get("kind").unwrap_or_default();
                 let entity = hold.held.get("entity").unwrap_or_default();
-                game.call("pin_damage", &[npc.to_variant(), entity, victim.clone(), amount.to_variant(), kind]);
+                game.call(
+                    "pin_damage",
+                    &[
+                        npc.to_variant(),
+                        entity,
+                        victim.clone(),
+                        amount.to_variant(),
+                        kind,
+                    ],
+                );
             }
         }
     }

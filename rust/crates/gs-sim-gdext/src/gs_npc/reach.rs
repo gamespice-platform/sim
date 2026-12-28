@@ -49,7 +49,10 @@ fn packed(object: &Gd<Object>, name: &str) -> PackedInt32Array {
     object.get(name).try_to().unwrap_or_default()
 }
 
-fn component_groups(graph: &mut Gd<Object>, labels: &PackedInt32Array) -> (PackedInt32Array, PackedInt32Array) {
+fn component_groups(
+    graph: &mut Gd<Object>,
+    labels: &PackedInt32Array,
+) -> (PackedInt32Array, PackedInt32Array) {
     let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if graph.has_meta(META)
         && let Ok(kept) = graph.get_meta(META).try_to::<Gd<GSSimNavGroups>>()
@@ -119,7 +122,11 @@ impl Passes {
     fn passes(&mut self, area: i32, flags: i32) -> bool {
         match self {
             Self::All => true,
-            Self::Base { include, exclude, costs } => {
+            Self::Base {
+                include,
+                exclude,
+                costs,
+            } => {
                 let flags = i64::from(flags);
                 if *exclude != 0 && (flags & *exclude) != 0 {
                     return false;
@@ -133,7 +140,10 @@ impl Passes {
                     .is_none_or(|&cost| cost > 0.0)
             }
             Self::Own(filter) => filter
-                .call("passes", &[i64::from(area).to_variant(), i64::from(flags).to_variant()])
+                .call(
+                    "passes",
+                    &[i64::from(area).to_variant(), i64::from(flags).to_variant()],
+                )
                 .try_to()
                 .unwrap_or(false),
         }
@@ -184,7 +194,12 @@ impl GSSimNavReach {
 
     /// For each of [param froms], 1 when it reaches any of [param tos], else 0.
     #[func]
-    fn reaching(&self, mut graph: Gd<Object>, froms: PackedInt32Array, tos: PackedInt32Array) -> PackedByteArray {
+    fn reaching(
+        &self,
+        mut graph: Gd<Object>,
+        froms: PackedInt32Array,
+        tos: PackedInt32Array,
+    ) -> PackedByteArray {
         crate::calls::hit("GSSimNavReach.reaching");
         let mut out = vec![0u8; froms.len()];
         if froms.is_empty() || tos.is_empty() {
@@ -202,10 +217,15 @@ impl GSSimNavReach {
         let by_piece = component
             .first()
             .is_some_and(|&c| !pieces_reached(&mut graph, c.max(0)).is_empty());
-        let to_pieces: std::collections::HashSet<i32> = tos.as_slice().iter().filter_map(|&b| piece_of(b)).collect();
+        let to_pieces: std::collections::HashSet<i32> =
+            tos.as_slice().iter().filter_map(|&b| piece_of(b)).collect();
         let mut memo: HashMap<i32, u8> = HashMap::new();
         let any = |graph: &mut Gd<Object>, a: i32| {
-            u8::from(tos.as_slice().iter().any(|&b| connected(graph, i64::from(a), i64::from(b))))
+            u8::from(
+                tos.as_slice()
+                    .iter()
+                    .any(|&b| connected(graph, i64::from(a), i64::from(b))),
+            )
         };
         for (i, &a) in froms.as_slice().iter().enumerate() {
             if !by_piece {
@@ -236,7 +256,13 @@ impl GSSimNavReach {
     /// `GSNpcNavPieces`) stands in for the graph's `connected` when given. Rings out from the goal, or reads the reached
     /// pieces' points once that is fewer.
     #[func]
-    fn nearest(&self, mut graph: Gd<Object>, start: i64, to: Vector3, groups: Option<Gd<Object>>) -> i64 {
+    fn nearest(
+        &self,
+        mut graph: Gd<Object>,
+        start: i64,
+        to: Vector3,
+        groups: Option<Gd<Object>>,
+    ) -> i64 {
         crate::calls::hit("GSSimNavReach.nearest");
         let Ok(mut data) = graph.get("data").try_to::<Gd<Object>>() else {
             return start;
@@ -250,7 +276,13 @@ impl GSSimNavReach {
         let mut first = PackedInt32Array::new();
         let mut order = PackedInt32Array::new();
         let mut by_piece = false;
-        let given = groups.map(|g| (packed(&g, "labels"), packed(&g, "first"), packed(&g, "order")));
+        let given = groups.map(|g| {
+            (
+                packed(&g, "labels"),
+                packed(&g, "first"),
+                packed(&g, "order"),
+            )
+        });
         let given_label = given
             .as_ref()
             .and_then(|g| at.and_then(|i| g.0.as_slice().get(i)))
@@ -301,7 +333,12 @@ impl GSSimNavReach {
         let points: PackedVector3Array = data.get("points").try_to().unwrap_or_default();
         let areas = packed(&data, "areas");
         let flags = packed(&data, "flags");
-        let mut filter = Passes::of(graph.get("filter").try_to::<Option<Gd<Object>>>().unwrap_or(None));
+        let mut filter = Passes::of(
+            graph
+                .get("filter")
+                .try_to::<Option<Gd<Object>>>()
+                .unwrap_or(None),
+        );
         let mut passes = |i: usize| {
             filter.passes(
                 areas.as_slice().get(i).copied().unwrap_or(0),
@@ -350,7 +387,8 @@ impl GSSimNavReach {
                             continue;
                         };
                         let d = f64::from(p.distance_squared_to(to));
-                        let better = best.is_none_or(|(b, j)| d < b || (d == b && i64::from(point) < j));
+                        let better =
+                            best.is_none_or(|(b, j)| d < b || (d == b && i64::from(point) < j));
                         if d <= limit_sq && better {
                             best = Some((d, i64::from(point)));
                         }

@@ -140,7 +140,8 @@ fn back_of(player: &Gd<Object>, pitch: f64, k: &Names) -> f64 {
     };
     let fov = field::<Gd<Camera3D>>(player, &k.camera)
         .map_or(LOOK_DOWN_VIEW[0], |c| f64::from(c.get_fov()));
-    let wide = ((fov - LOOK_DOWN_VIEW[0]) / (LOOK_DOWN_VIEW[1] - LOOK_DOWN_VIEW[0])).clamp(0.0, 1.0);
+    let wide =
+        ((fov - LOOK_DOWN_VIEW[0]) / (LOOK_DOWN_VIEW[1] - LOOK_DOWN_VIEW[0])).clamp(0.0, 1.0);
     let from = mix(LOOK_DOWN_FROM, wide);
     let along = ((down - from) / (LOOK_DOWN_FULL - from)).clamp(0.0, 1.0);
     let base = if whole { BACK } else { BACK_LEGS };
@@ -151,11 +152,12 @@ fn back_of(player: &Gd<Object>, pitch: f64, k: &Names) -> f64 {
 /// landing dip. The body sinks by the same: after a landing on a tread the eye sits that far under where the feet put it,
 /// and the knee and shoe would come up in front of it.
 fn sink_of(player: &Gd<Object>, drawn: &Gd<Object>, camera: &Gd<Camera3D>, k: &Names) -> f64 {
-    let motor = field::<Gd<Object>>(player, &k.controller)
-        .and_then(|c| field::<Gd<Object>>(&c, &k.motor));
+    let motor =
+        field::<Gd<Object>>(player, &k.controller).and_then(|c| field::<Gd<Object>>(&c, &k.motor));
     let eye = match motor {
-        Some(motor) => ask::<Vector3>(&motor, &k.eye_position, &[drawn.to_variant()])
-            .map(|at| f64::from(at.y)),
+        Some(motor) => {
+            ask::<Vector3>(&motor, &k.eye_position, &[drawn.to_variant()]).map(|at| f64::from(at.y))
+        }
         None => ask::<f64>(player, &k.eye_height, &[])
             .zip(field::<Vector3>(drawn, &k.position))
             .map(|(height, at)| f64::from(at.y) + height),
@@ -192,7 +194,8 @@ fn waist_back(
     feet: Vector3,
     turn: &Basis,
 ) -> f64 {
-    let edge = -f64::from(camera.get_global_rotation().x).to_degrees() + f64::from(camera.get_fov()) * 0.5;
+    let edge =
+        -f64::from(camera.get_global_rotation().x).to_degrees() + f64::from(camera.get_fov()) * 0.5;
     if edge < WAIST_EDGE_FROM {
         return 0.0;
     }
@@ -271,9 +274,18 @@ pub(crate) fn pose_body(
             .and_then(|c| field::<Gd<Object>>(&c, &k.tunables))
             .and_then(|t| field::<i64>(&t, &k.collision_mask))
             .unwrap_or(1);
-        let space = mesh.get_world_3d().and_then(|mut w| w.get_direct_space_state());
+        let space = mesh
+            .get_world_3d()
+            .and_then(|mut w| w.get_direct_space_state());
         let velocity = Vector3::new(row.velocity[0], row.velocity[1], row.velocity[2]);
-        wall_probe::find(space, vec3(&f, 0), velocity, mask as u32, WALL_REACH, WALL_CHEST)
+        wall_probe::find(
+            space,
+            vec3(&f, 0),
+            velocity,
+            mask as u32,
+            WALL_REACH,
+            WALL_CHEST,
+        )
     } else {
         was
     };
@@ -298,7 +310,11 @@ pub(crate) fn pose_body(
         )
     };
     if batched {
-        this.bind_mut().queue.push(Turned { mesh, yaw: turn, roll });
+        this.bind_mut().queue.push(Turned {
+            mesh,
+            yaw: turn,
+            roll,
+        });
         return;
     }
     turn_mesh(&mut mesh, turn, roll, yes(player, &k.pose_skip_enabled));
@@ -362,7 +378,8 @@ fn own_body(
     if mode <= 0 {
         return;
     }
-    let Some(mut body) = field::<Gd<Node3D>>(player, &k.body_mesh).filter(|b| b.is_visible()) else {
+    let Some(mut body) = field::<Gd<Node3D>>(player, &k.body_mesh).filter(|b| b.is_visible())
+    else {
         return;
     };
     pose_body(this, player, drawn, f[YAW], delta, false);
@@ -436,8 +453,8 @@ fn show_whole(player: &Gd<Object>, k: &Names) {
         put(&mut figure, &k.position, Vector3::ZERO);
     }
     body.set_visible(true);
-    let side = field::<Gd<GSSimFcHeld>>(player, &k._held_side)
-        .or_else(|| ask(player, &k.held_side, &[]));
+    let side =
+        field::<Gd<GSSimFcHeld>>(player, &k._held_side).or_else(|| ask(player, &k.held_side, &[]));
     if let Some(side) = side {
         held::present(&side, player.clone(), false);
     }
@@ -466,11 +483,7 @@ impl GSSimFcOwnView {
                 .is_some_and(|time| time >= 0.0)
         };
         let drawn = camera.filter(|_| {
-            mode > 0
-                && alive
-                && !yes(&player, &k._fell)
-                && !on_wall()
-                && !reload_hides(&player, &k)
+            mode > 0 && alive && !yes(&player, &k._fell) && !on_wall() && !reload_hides(&player, &k)
         });
         let Some(mut camera) = drawn else {
             restore(&player, &k);
@@ -522,7 +535,8 @@ impl GSSimFcOwnView {
         ) else {
             return;
         };
-        let Some(block) = field::<PackedFloat64Array>(&drawn, &k._f).filter(|b| b.len() > YAW) else {
+        let Some(block) = field::<PackedFloat64Array>(&drawn, &k._f).filter(|b| b.len() > YAW)
+        else {
             return;
         };
         let f = block.as_slice();

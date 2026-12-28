@@ -101,7 +101,11 @@ impl GSSimFcNetInput {
         let measured = int(&command, &k.tick);
         net.set(&k.last_move, &command.get(&self.move_));
         net.set(&k.last_fire, &command.get(&k.fire));
-        put(&mut net, &k.last_view_lag, if lag >= 0 { lag as f64 * 0.25 } else { -1.0 });
+        put(
+            &mut net,
+            &k.last_view_lag,
+            if lag >= 0 { lag as f64 * 0.25 } else { -1.0 },
+        );
         net.set(&k.last_view_back, &command.get(&k.view_back));
         net.set(&k.last_view_span, &command.get(&k.view_span));
         put(&mut net, &k.last_view_tick, tick);
@@ -109,7 +113,8 @@ impl GSSimFcNetInput {
         let targets: VarArray = field(&command, &k.view_targets).unwrap_or_default();
         if !targets.is_empty() {
             put(&mut net, &k.last_view_targets, pairs_of(&targets, measured));
-        } else if field::<VarDictionary>(&net, &k.last_view_targets).is_some_and(|d| !d.is_empty()) {
+        } else if field::<VarDictionary>(&net, &k.last_view_targets).is_some_and(|d| !d.is_empty())
+        {
             put(&mut net, &k.last_view_targets, VarDictionary::new());
         }
         put(&mut net, &k.last_view_targets_tick, measured);
@@ -134,14 +139,21 @@ impl GSSimFcNetInput {
         let Some(mut late) = field::<Gd<GSSimFcLateFires>>(&bridge, &k.late_shots) else {
             return;
         };
-        let Some(shot) = late.bind_mut().take(&mut bridge, peer, tick, &command, was_held) else {
+        let Some(shot) = late
+            .bind_mut()
+            .take(&mut bridge, peer, tick, &command, was_held)
+        else {
             return;
         };
         put(&mut net, &k.last_fire, shot.fire);
         put(&mut net, &k.last_view_lag, shot.lag);
         put(&mut net, &k.last_view_back, shot.back);
         put(&mut net, &k.last_view_span, shot.span);
-        put(&mut player, &k.late_fire_aim, Vector2::new(shot.yaw as f32, shot.pitch as f32));
+        put(
+            &mut player,
+            &k.late_fire_aim,
+            Vector2::new(shot.yaw as f32, shot.pitch as f32),
+        );
         put(&mut player, &k.late_fire_behind, (tick - shot.tick).max(0));
         put(&mut player, &k.fire_weapon, shot.weapon);
         put(&mut net, &k.last_view_targets, shot.targets);

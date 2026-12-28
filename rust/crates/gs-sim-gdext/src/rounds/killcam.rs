@@ -84,12 +84,7 @@ impl GSSimRoundFrame {
     ) -> VarArray {
         let bodies: HashMap<String, Obj> = live(&scene.players)
             .into_iter()
-            .map(|body| {
-                (
-                    body.get(&self.n.player_id).stringify().to_string(),
-                    body,
-                )
-            })
+            .map(|body| (body.get(&self.n.player_id).stringify().to_string(), body))
             .collect();
         let subject = scene.subject.to_string();
         let mut seen = false;
@@ -196,7 +191,14 @@ impl GSSimRoundFrame {
                 .call(&[body.to_variant()])
                 .try_to::<Color>()
                 .unwrap_or(self.plain);
-            self.body(body, colour, false, row.feet, scene.delta, &mut Moved::default());
+            self.body(
+                body,
+                colour,
+                false,
+                row.feet,
+                scene.delta,
+                &mut Moved::default(),
+            );
             figure = self.figure_of(body);
         }
         let Some(mut figure) = figure else {

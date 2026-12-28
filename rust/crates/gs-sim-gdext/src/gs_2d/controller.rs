@@ -78,7 +78,11 @@ pub(super) fn step(controller: &Gd<Node2D>, delta: f64) {
                 return;
             }
         }
-        write(&mut at, &keys.accumulator, if budget == 0 { 0.0 } else { left });
+        write(
+            &mut at,
+            &keys.accumulator,
+            if budget == 0 { 0.0 } else { left },
+        );
     });
 }
 

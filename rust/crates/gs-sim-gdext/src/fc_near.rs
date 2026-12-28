@@ -3,8 +3,8 @@
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{
-    AnimatableBody3D, Node, Node3D, PhysicsDirectSpaceState3D, PhysicsShapeQueryParameters3D, SphereShape3D,
-    StaticBody3D,
+    AnimatableBody3D, Node, Node3D, PhysicsDirectSpaceState3D, PhysicsShapeQueryParameters3D,
+    SphereShape3D, StaticBody3D,
 };
 use godot::prelude::*;
 
@@ -115,7 +115,11 @@ impl GSSimTraceNear {
             };
             let feet = Vector3::new(x as f32, y as f32, z as f32);
             let speed = Vector3::new(vx as f32, vy as f32, vz as f32).length();
-            Some((feet, f64::from(speed), read::<f64>(&tunables, &k.stand_height)))
+            Some((
+                feet,
+                f64::from(speed),
+                read::<f64>(&tunables, &k.stand_height),
+            ))
         });
         read.is_some_and(|(feet, speed, height)| {
             self.is_clear(world, feet, height, speed * delta, space, root)

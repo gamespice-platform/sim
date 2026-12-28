@@ -153,7 +153,10 @@ impl Measured {
                 ),
             };
             bones.push(Rest {
-                global: skeleton.get_bone_global_rest(i as i32).basis.orthonormalized(),
+                global: skeleton
+                    .get_bone_global_rest(i as i32)
+                    .basis
+                    .orthonormalized(),
                 origin: origins[i],
                 local: turn_of(skeleton.get_bone_rest(i as i32).basis),
                 along,
@@ -188,7 +191,11 @@ impl Measured {
             .max(hold.hand.distance_to(hold.shoulder) / (MAX_STRETCH * reach * 0.94))
             .max(0.05);
         let placed = Transform3D::new(
-            Basis::from_cols(hold.frame.col_a() * s, hold.frame.col_b() * s, hold.frame.col_c() * s),
+            Basis::from_cols(
+                hold.frame.col_a() * s,
+                hold.frame.col_b() * s,
+                hold.frame.col_c() * s,
+            ),
             hold.hand,
         );
         arm.set_transform(placed);
@@ -217,12 +224,18 @@ impl Measured {
         } else {
             toward.cross(Vector3::RIGHT).normalized_or_zero()
         };
-        let elbow = shoulder + elbow_offset(self.upper_length, self.fore_length, span, toward, pole);
+        let elbow =
+            shoulder + elbow_offset(self.upper_length, self.fore_length, span, toward, pole);
         let along = (shoulder + toward * span - elbow).normalized_or_zero();
 
-        let (upper, fore, hand) = (self.bones[self.upper], self.bones[self.fore], self.bones[self.hand]);
+        let (upper, fore, hand) = (
+            self.bones[self.upper],
+            self.bones[self.fore],
+            self.bones[self.hand],
+        );
         let upper_turn =
-            Basis::from_quaternion(swing(upper.along, (elbow - shoulder).normalized_or_zero())) * upper.global;
+            Basis::from_quaternion(swing(upper.along, (elbow - shoulder).normalized_or_zero()))
+                * upper.global;
         let mut fore_turn = Basis::from_quaternion(swing(fore.along, along)) * fore.global;
         let hand_turn = turn * hand.global;
 
@@ -251,7 +264,10 @@ impl Measured {
         skeleton.set_bone_pose_rotation(hand, turn_of(fore_turn.inverse() * hand_turn));
         skeleton.set_bone_pose_scale(fore, Vector3::splat(FOREARM_SCALE));
         skeleton.set_bone_pose_scale(hand, Vector3::splat(1.0 / FOREARM_SCALE));
-        self.curl(((hold.radius + FINGER_THICKNESS) / s).clamp(0.004, 0.2), hold.open);
+        self.curl(
+            ((hold.radius + FINGER_THICKNESS) / s).clamp(0.004, 0.2),
+            hold.open,
+        );
     }
 
     /// The fingers' and the thumb's joints for a wrap radius, in the file's units. A segment bends by its own length over
@@ -315,7 +331,11 @@ impl GSSimZeeArm {
 
 impl GSSimZeeArm {
     pub(super) fn pose(&mut self, arm: &mut Gd<Node3D>, hold: &Hold) {
-        if let Some(measured) = self.measured.as_mut().filter(|m| m.skeleton.is_instance_valid()) {
+        if let Some(measured) = self
+            .measured
+            .as_mut()
+            .filter(|m| m.skeleton.is_instance_valid())
+        {
             measured.pose(arm, hold);
         }
     }

@@ -802,7 +802,13 @@ impl GSSimKnives {
     /// with the rule `charge` winds up and the release throws; the button is cleared on `fire` while it is the knife's.
     /// Answers the power (0 to 1) of a throw to make now, or -1.
     #[func(gd_self)]
-    fn input(this: Gd<Self>, layer: Gd<Object>, id: i64, player: Gd<Object>, fire: Gd<Object>) -> f64 {
+    fn input(
+        this: Gd<Self>,
+        layer: Gd<Object>,
+        id: i64,
+        player: Gd<Object>,
+        fire: Gd<Object>,
+    ) -> f64 {
         crate::calls::hit("GSSimKnives.input");
         let names = this.bind().k.clone();
         throw_key(&layer, id, player, fire, &names).unwrap_or(-1.0)

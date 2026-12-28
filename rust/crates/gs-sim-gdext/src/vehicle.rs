@@ -179,7 +179,16 @@ impl GSSimVehicleRig {
         }
         let names = self.names.get_or_init(Names::default);
         let h = names.handling(tunables);
-        let [throttle, steer, brake, handbrake, steering, ride_height, lateral_damping, mask] = row;
+        let [
+            throttle,
+            steer,
+            brake,
+            handbrake,
+            steering,
+            ride_height,
+            lateral_damping,
+            mask,
+        ] = row;
         let cmd = Command {
             throttle,
             steer,
@@ -192,7 +201,15 @@ impl GSSimVehicleRig {
             }
             Kind::Hover(f) if f.body.is_instance_valid() => {
                 let hover = names.hovering(tunables, ride_height, lateral_damping);
-                f.push(&h, &hover, &cmd, steering, [engine, forward_speed], mask as u32, delta);
+                f.push(
+                    &h,
+                    &hover,
+                    &cmd,
+                    steering,
+                    [engine, forward_speed],
+                    mask as u32,
+                    delta,
+                );
             }
             _ => {}
         }

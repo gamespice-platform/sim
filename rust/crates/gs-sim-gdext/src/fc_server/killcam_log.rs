@@ -60,8 +60,14 @@ fn muzzle(player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
     if !held.is_inside_tree() || !body.is_visible() || !held.has_method("muzzle_transform") {
         return None;
     }
-    let at = held.call("muzzle_transform", &[]).try_to::<Transform3D>().ok()?;
-    let dir = held.call("muzzle_direction", &[]).try_to::<Vector3>().ok()?;
+    let at = held
+        .call("muzzle_transform", &[])
+        .try_to::<Transform3D>()
+        .ok()?;
+    let dir = held
+        .call("muzzle_direction", &[])
+        .try_to::<Vector3>()
+        .ok()?;
     Some((at.origin, dir))
 }
 
@@ -71,7 +77,11 @@ impl GSSimFcKillcamLog {
         if !self.state_fn.is_valid() {
             return None;
         }
-        let row = self.state_fn.call(&[player.to_variant()]).try_to::<VarArray>().ok()?;
+        let row = self
+            .state_fn
+            .call(&[player.to_variant()])
+            .try_to::<VarArray>()
+            .ok()?;
         if row.len() < 5 {
             return None;
         }
@@ -130,7 +140,10 @@ impl GSSimFcKillcamLog {
             }
         }
         while self.shots.len() > MAX
-            || self.shots.front().is_some_and(|s| now - s.t > self.keep_seconds)
+            || self
+                .shots
+                .front()
+                .is_some_and(|s| now - s.t > self.keep_seconds)
         {
             self.shots.pop_front();
         }

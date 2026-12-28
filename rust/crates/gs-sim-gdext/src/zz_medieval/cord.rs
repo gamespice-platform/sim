@@ -172,9 +172,7 @@ impl GSSimMedievalCord {
     #[func]
     fn bend(skeleton: Option<Gd<Skeleton3D>>, cord: AnyDictionary, pull: f64) {
         crate::calls::hit("GSSimMedievalCord.bend");
-        if let (Some(mut skeleton), Some(c)) =
-            (skeleton, Cord::from_row(&any_dict::read(cord)))
-        {
+        if let (Some(mut skeleton), Some(c)) = (skeleton, Cord::from_row(&any_dict::read(cord))) {
             c.bend(&mut skeleton, pull);
         }
     }

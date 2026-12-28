@@ -5,7 +5,12 @@ use godot::prelude::*;
 
 use crate::names::{names, read};
 
-names!(Keys { score, kills, deaths, key });
+names!(Keys {
+    score,
+    kills,
+    deaths,
+    key
+});
 
 thread_local! {
     static KEYS: Keys = Keys::default();

@@ -12,8 +12,17 @@ const FLAGS: i64 = (1 << 16) - 1;
 const ADMIN: i64 = (1 << 8) - 1;
 
 names!(Keys {
-    position, velocity, mass, flags, admin, radius,
-    net_position, net_velocity, net_mass, net_flags, net_admin,
+    position,
+    velocity,
+    mass,
+    flags,
+    admin,
+    radius,
+    net_position,
+    net_velocity,
+    net_mass,
+    net_flags,
+    net_admin,
 });
 
 thread_local! {
@@ -26,19 +35,22 @@ pub(crate) fn pull(state: &Gd<Object>, mut target: Gd<Object>) {
         target.set(&keys.net_position, &state.get(&keys.position));
         target.set(&keys.net_velocity, &state.get(&keys.velocity));
         write(&mut target, &keys.net_mass, mass.clamp(0, MASS_MAX));
-        write(&mut target, &keys.net_flags, read::<i64>(state, &keys.flags) & FLAGS);
-        write(&mut target, &keys.net_admin, read::<i64>(state, &keys.admin) & ADMIN);
+        write(
+            &mut target,
+            &keys.net_flags,
+            read::<i64>(state, &keys.flags) & FLAGS,
+        );
+        write(
+            &mut target,
+            &keys.net_admin,
+            read::<i64>(state, &keys.admin) & ADMIN,
+        );
     });
 }
 
 pub(crate) fn push(source: &Gd<Object>, mut state: Gd<Object>, rules: Option<&Gd<Object>>) {
     KEYS.with(|keys| {
-        let number = |name| {
-            source
-                .get(name)
-                .try_to_relaxed::<f64>()
-                .unwrap_or_default()
-        };
+        let number = |name| source.get(name).try_to_relaxed::<f64>().unwrap_or_default();
         let mass = number(&keys.net_mass);
         state.set(&keys.position, &source.get(&keys.net_position));
         state.set(&keys.velocity, &source.get(&keys.net_velocity));

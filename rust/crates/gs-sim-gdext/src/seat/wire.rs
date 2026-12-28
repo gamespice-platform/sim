@@ -87,9 +87,10 @@ fn live(v: &Variant) -> Option<Obj> {
 }
 
 fn has(obj: &Obj, name: &StringName) -> bool {
-    obj.get_property_list()
-        .iter_shared()
-        .any(|row| row.get("name").is_some_and(|n| n.stringify() == GString::from(name)))
+    obj.get_property_list().iter_shared().any(|row| {
+        row.get("name")
+            .is_some_and(|n| n.stringify() == GString::from(name))
+    })
 }
 
 #[godot_api]
@@ -181,11 +182,9 @@ impl GSSimSeatWire {
             .as_ref()
             .and_then(|i| field::<bool>(i, &self.names.is_authoritative))
             .unwrap_or(true);
-        let predicted = identity.as_ref().is_some_and(|i| {
-            i.clone()
-                .call(&self.names.is_predicted, &[])
-                .booleanize()
-        });
+        let predicted = identity
+            .as_ref()
+            .is_some_and(|i| i.clone().call(&self.names.is_predicted, &[]).booleanize());
         self.forget_the_path(&mut net, identity.as_ref(), ours || predicted);
         let Some(at) = self.push(&net, &player, timer_scale) else {
             return;
@@ -269,8 +268,7 @@ impl GSSimSeatWire {
             return;
         }
         let n = &self.names;
-        let busy =
-            net.get(&n.net_reloading).booleanize() || net.get(&n.net_switching).booleanize();
+        let busy = net.get(&n.net_reloading).booleanize() || net.get(&n.net_switching).booleanize();
         player.call(
             method,
             &[
@@ -296,9 +294,11 @@ impl GSSimSeatWire {
         ) else {
             return;
         };
-        let Some(mut command) = live(&sent.get_script().map_or(Variant::nil(), |s| {
-            s.upcast::<Object>().call(&n.new, &[])
-        })) else {
+        let Some(mut command) = live(
+            &sent
+                .get_script()
+                .map_or(Variant::nil(), |s| s.upcast::<Object>().call(&n.new, &[])),
+        ) else {
             return;
         };
         let (low, high) = field::<Obj>(&controller, &n.tunables).map_or((-89.0, 89.0), |t| {
@@ -332,7 +332,11 @@ impl GSSimSeatWire {
                 0.0
             },
         );
-        put(&mut command, &n.buttons, whole(&sent.get(&n.buttons)) & BUTTONS);
+        put(
+            &mut command,
+            &n.buttons,
+            whole(&sent.get(&n.buttons)) & BUTTONS,
+        );
         // A game's own movement style may take buttons away; it is a script hook and only asked where there is one.
         if let Some(mut style) = field::<Obj>(&controller, &n.style) {
             style.call(&n.filter_command, &[command.to_variant()]);

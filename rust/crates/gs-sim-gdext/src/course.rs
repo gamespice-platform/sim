@@ -205,7 +205,13 @@ pub struct GSSimCourseDeck {
 }
 
 impl GSSimCourseDeck {
-    pub(crate) fn tiles_warned(&self, before: f64, now: f64, ears: Vec3, earshot: f64) -> Vec<Vec3> {
+    pub(crate) fn tiles_warned(
+        &self,
+        before: f64,
+        now: f64,
+        ears: Vec3,
+        earshot: f64,
+    ) -> Vec<Vec3> {
         self.nodes
             .tiles_warned(&self.deck, before, now, ears, earshot)
     }

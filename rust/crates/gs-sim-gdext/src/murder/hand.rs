@@ -55,7 +55,14 @@ impl GSSimMurderHand {
     }
 
     /// The pivot follows the eye by yaw only: under the pitch the arms would swing with the look.
-    fn turn(&self, holder: &mut Gd<Node3D>, eye: Vector3, yaw: f32, speed: f64, delta: f64) -> Vector3 {
+    fn turn(
+        &self,
+        holder: &mut Gd<Node3D>,
+        eye: Vector3,
+        yaw: f32,
+        speed: f64,
+        delta: f64,
+    ) -> Vector3 {
         let Some(mut arms) = held::<Object>(holder, &self.k.arms) else {
             return Vector3::ZERO;
         };
@@ -84,7 +91,11 @@ impl GSSimMurderHand {
         delta: f64,
     ) -> GString {
         crate::calls::hit("GSSimMurderHand.frame");
-        let what = if own_eye { self.holding(&player) } else { GString::new() };
+        let what = if own_eye {
+            self.holding(&player)
+        } else {
+            GString::new()
+        };
         if what != shown {
             return what;
         }
@@ -112,7 +123,14 @@ impl GSSimMurderHand {
 
     /// Only the arms, for a lab without a player: puts [param holder] under [param eye] and returns their sway.
     #[func]
-    fn follow(&self, mut holder: Gd<Node3D>, eye: Vector3, yaw: f64, speed: f64, delta: f64) -> Vector3 {
+    fn follow(
+        &self,
+        mut holder: Gd<Node3D>,
+        eye: Vector3,
+        yaw: f64,
+        speed: f64,
+        delta: f64,
+    ) -> Vector3 {
         crate::calls::hit("GSSimMurderHand.follow");
         self.turn(&mut holder, eye, yaw as f32, speed, delta)
     }

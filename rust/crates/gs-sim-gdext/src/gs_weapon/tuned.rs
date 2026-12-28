@@ -34,12 +34,26 @@ fn spread_row(arsenal: &Gd<Object>) -> PackedFloat64Array {
     let Some(mut r) = object(arsenal.get("spread_rules")) else {
         return PackedFloat64Array::new();
     };
-    let enabled = if r.get("enabled").booleanize() { 1.0 } else { 0.0 };
+    let enabled = if r.get("enabled").booleanize() {
+        1.0
+    } else {
+        0.0
+    };
     let f = |r: &Gd<Object>, n: &str| r.get(n).try_to::<f64>().unwrap_or(int(&r.get(n)) as f64);
     let mut row = vec![enabled];
     for n in [
-        "scale", "mult_hip", "mult_aim", "mult_stand", "mult_walk", "mult_run", "mult_air", "mult_sprint",
-        "mult_slide", "mult_crouch", "walk_speed", "run_speed",
+        "scale",
+        "mult_hip",
+        "mult_aim",
+        "mult_stand",
+        "mult_walk",
+        "mult_run",
+        "mult_air",
+        "mult_sprint",
+        "mult_slide",
+        "mult_crouch",
+        "walk_speed",
+        "run_speed",
     ] {
         row.push(f(&r, n));
     }
@@ -52,7 +66,10 @@ fn spread_row(arsenal: &Gd<Object>) -> PackedFloat64Array {
 pub(super) fn same_rules(host: &Gd<Object>, arsenal: &Gd<Object>) -> bool {
     int(&arsenal.get("tick_rate")) == int(&host.get("_rate"))
         && arsenal.get("crosshair_cone").booleanize() == host.get("_cone").booleanize()
-        && host.get("_spread").try_to::<PackedFloat64Array>().is_ok_and(|s| s == spread_row(arsenal))
+        && host
+            .get("_spread")
+            .try_to::<PackedFloat64Array>()
+            .is_ok_and(|s| s == spread_row(arsenal))
 }
 
 pub(super) fn send_spread(host: &mut Gd<Object>, arsenal: &Gd<Object>) {
@@ -80,7 +97,10 @@ fn send_types(host: &mut Gd<Object>, defs: &mut Gd<Object>) {
         return;
     };
     let rows = defs.call("type_rows", &[]);
-    if !world.call("set_damage_types", &[rows, host.get("hit_groups")]).booleanize() {
+    if !world
+        .call("set_damage_types", &[rows, host.get("hit_groups")])
+        .booleanize()
+    {
         say(host, "gs-sim did not take the damage types");
     }
 }
@@ -103,10 +123,16 @@ fn take_rows(host: &mut Gd<Object>, fresh: &Array<VarDictionary>) -> bool {
     };
     let sent = len(host, "_sent") as i64;
     if sent == 0 {
-        if world.call("set_weapons", &[fresh.to_variant()]).booleanize() {
+        if world
+            .call("set_weapons", &[fresh.to_variant()])
+            .booleanize()
+        {
             return true;
         }
-        say(host, &format!("gs-sim did not take the first {} weapon rows", fresh.len()));
+        say(
+            host,
+            &format!("gs-sim did not take the first {} weapon rows", fresh.len()),
+        );
         return false;
     }
     // No rows adds nothing and answers the next number.
@@ -115,7 +141,13 @@ fn take_rows(host: &mut Gd<Object>, fresh: &Array<VarDictionary>) -> bool {
     if next == sent && int(&world.call("append_weapons", &[fresh.to_variant()])) == next {
         return true;
     }
-    say(host, &format!("gs-sim did not take {} weapon rows (next number {next}, {sent} expected)", fresh.len()));
+    say(
+        host,
+        &format!(
+            "gs-sim did not take {} weapon rows (next number {next}, {sent} expected)",
+            fresh.len()
+        ),
+    );
     false
 }
 
@@ -141,7 +173,10 @@ pub(super) fn send_defs(host: &mut Gd<Object>, arsenal: &Gd<Object>) -> bool {
         return false;
     }
     let mut kept = host.get("_sent");
-    let mut stamps = host.get("_stamps").try_to::<PackedInt64Array>().unwrap_or_default();
+    let mut stamps = host
+        .get("_stamps")
+        .try_to::<PackedInt64Array>()
+        .unwrap_or_default();
     for (k, row) in fresh.iter_shared().enumerate() {
         stamps.push(stamp(&all.at(sent + k)));
         kept.call("append", &[row.to_variant()]);
@@ -157,20 +192,27 @@ pub(super) fn resend_tuned(host: &mut Gd<Object>) {
         .get("_arsenals")
         .try_to::<AnyDictionary>()
         .ok()
-        .and_then(|a| a.iter_shared().find_map(|(_, v)| object(v).filter(|o| o.is_instance_valid())))
+        .and_then(|a| {
+            a.iter_shared()
+                .find_map(|(_, v)| object(v).filter(|o| o.is_instance_valid()))
+        })
     else {
         return;
     };
     if !same_rules(host, &arsenal) {
         send_spread(host, &arsenal);
     }
-    let (Some(mut defs), Some(mut world)) = (object(host.get("defs")), object(host.get("world"))) else {
+    let (Some(mut defs), Some(mut world)) = (object(host.get("defs")), object(host.get("world")))
+    else {
         return;
     };
     let Ok(all) = defs.get("defs").try_to::<AnyArray>() else {
         return;
     };
-    let mut stamps = host.get("_stamps").try_to::<PackedInt64Array>().unwrap_or_default();
+    let mut stamps = host
+        .get("_stamps")
+        .try_to::<PackedInt64Array>()
+        .unwrap_or_default();
     let mut kept = host.get("_sent");
     let sent = len(host, "_sent").min(stamps.len()).min(all.len());
     let mut moved = false;
@@ -188,11 +230,17 @@ pub(super) fn resend_tuned(host: &mut Gd<Object>) {
             continue;
         }
         send_types(host, &mut defs);
-        if world.call("replace_weapon", &[index.clone(), row.clone()]).booleanize() {
+        if world
+            .call("replace_weapon", &[index.clone(), row.clone()])
+            .booleanize()
+        {
             kept.call("set", &[index, row]);
         } else {
             let id = object(def).map_or_else(String::new, |d| d.get("id").to_string());
-            say(host, &format!("gs-sim did not take the new numbers of {id}"));
+            say(
+                host,
+                &format!("gs-sim did not take the new numbers of {id}"),
+            );
         }
     }
     if moved {
@@ -210,7 +258,10 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
         return false;
     };
     let pieces = |v: Variant| -> Vec<Gd<Object>> {
-        v.try_to::<AnyArray>().map_or_else(|_| Vec::new(), |a| a.iter_shared().filter_map(object).collect())
+        v.try_to::<AnyArray>().map_or_else(
+            |_| Vec::new(),
+            |a| a.iter_shared().filter_map(object).collect(),
+        )
     };
     let mut spare: Vec<Gd<Object>> = Vec::new();
     if let Ok(slots) = arsenal.get("_slots").try_to::<AnyDictionary>() {
@@ -233,11 +284,15 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
         let piece = match spare.iter().position(|s| s.get("def") == def) {
             Some(at) => spare.remove(at),
             None => {
-                let (Some(mut catalogue), Some(def_object)) = (object(arsenal.get("catalogue")), object(def.clone()))
+                let (Some(mut catalogue), Some(def_object)) =
+                    (object(arsenal.get("catalogue")), object(def.clone()))
                 else {
                     return false;
                 };
-                let made = catalogue.call("instantiate", &[def_object.get("id"), arsenal.to_variant(), def.clone()]);
+                let made = catalogue.call(
+                    "instantiate",
+                    &[def_object.get("id"), arsenal.to_variant(), def.clone()],
+                );
                 let Some(made) = object(made).filter(|m| m.get("ok").booleanize()) else {
                     return false;
                 };
@@ -246,7 +301,10 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
                         .load("res://addons/gs_weapon/core/gs_weapon_slot.gd")
                         .map(|s| s.upcast::<Object>());
                 }
-                let Some(piece) = maker.as_mut().and_then(|m| object(m.call("make", &[def, made.get("value")]))) else {
+                let Some(piece) = maker
+                    .as_mut()
+                    .and_then(|m| object(m.call("make", &[def, made.get("value")])))
+                else {
                     return false;
                 };
                 let mut piece = piece;
@@ -258,7 +316,10 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
         if row[1] == 0.0 {
             slots.set(&number, &piece);
         } else {
-            let mut list = shelf.get(&number).and_then(|v| v.try_to::<VarArray>().ok()).unwrap_or_default();
+            let mut list = shelf
+                .get(&number)
+                .and_then(|v| v.try_to::<VarArray>().ok())
+                .unwrap_or_default();
             list.push(&piece.to_variant());
             shelf.set(&number, &list);
         }

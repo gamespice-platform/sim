@@ -61,7 +61,14 @@ const LOOK_ROUND: u32 = 1 << 5;
 
 static BRAIN: Stock = Stock::new(
     "gs_npc_ai_brain.gd",
-    &["claim_role", "holds_role", "release_role", "find_cover", "last_known_position", "look_round_time"],
+    &[
+        "claim_role",
+        "holds_role",
+        "release_role",
+        "find_cover",
+        "last_known_position",
+        "look_round_time",
+    ],
 );
 
 /// A blackboard entry that still counts, in `board` or in the ones above it.
@@ -70,7 +77,10 @@ pub(crate) fn board_get(board: &Gd<Object>, key: &StringName, now: f64) -> Optio
         let mut at = Some(board.clone());
         while let Some(board) = at {
             let mut entries: VarDictionary = read(&board, &k.entries);
-            if let Some(entry) = entries.get(key).and_then(|e| e.try_to::<VarDictionary>().ok()) {
+            if let Some(entry) = entries
+                .get(key)
+                .and_then(|e| e.try_to::<VarDictionary>().ok())
+            {
                 let expires = entry
                     .get("expires_at")
                     .and_then(|v| v.try_to_relaxed::<f64>().ok())
@@ -127,7 +137,9 @@ fn search_entry(k: &Keys, b: &Gd<Object>, now: f64) -> Option<(StringName, Vecto
     {
         return Some((e.id.clone(), godot_at(e.position)));
     }
-    memory.freshest(now).map(|e| (e.id.clone(), godot_at(e.position)))
+    memory
+        .freshest(now)
+        .map(|e| (e.id.clone(), godot_at(e.position)))
 }
 
 pub(crate) fn godot_at(v: gs_sim_math::Vec3) -> Vector3 {
@@ -158,7 +170,13 @@ fn last_known(k: &Keys, b: &Gd<Object>) -> Vector3 {
 /// The velocity the brain remembers of `id`.
 pub(crate) fn remembered_velocity(b: &Gd<Object>, id: &StringName, now: f64) -> Vector3 {
     think::mind_of(b)
-        .and_then(|mut m| m.bind_mut().mind.memory.get_entry(id, now).map(|e| godot_at(e.velocity)))
+        .and_then(|mut m| {
+            m.bind_mut()
+                .mind
+                .memory
+                .get_entry(id, now)
+                .map(|e| godot_at(e.velocity))
+        })
         .unwrap_or(Vector3::ZERO)
 }
 
@@ -174,7 +192,11 @@ pub(crate) fn end_search(b: &Gd<Object>) {
 
 fn look_round(k: &Keys, b: &Gd<Object>) -> f64 {
     if BRAIN.own(b) & LOOK_ROUND != 0 {
-        return b.clone().call(&k.look_round_time, &[]).try_to_relaxed().unwrap_or(1.0);
+        return b
+            .clone()
+            .call(&k.look_round_time, &[])
+            .try_to_relaxed()
+            .unwrap_or(1.0);
     }
     (think::memory_time(b) * 0.4).clamp(1.0, 6.0)
 }
@@ -224,8 +246,11 @@ pub(crate) fn cover(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
 
 /// Walks to where the target should be by now, looks round there, then lets it go.
 fn search(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, spacing: f64) -> i64 {
-    let (Some(npc), Some(board), Some(mut mind)) = (living(b), held::<Object>(b, &k.blackboard), think::mind_of(b))
-    else {
+    let (Some(npc), Some(board), Some(mut mind)) = (
+        living(b),
+        held::<Object>(b, &k.blackboard),
+        think::mind_of(b),
+    ) else {
         return FAILURE;
     };
     let now: f64 = read(ctx, &k.now);
@@ -233,13 +258,15 @@ fn search(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, spacing: f64) 
         end_search(b);
         return FAILURE;
     };
-    let was = board_get(&board, &k.search_id, now).and_then(|v| v.try_to_relaxed::<StringName>().ok());
+    let was =
+        board_get(&board, &k.search_id, now).and_then(|v| v.try_to_relaxed::<StringName>().ok());
     if was.as_ref() != Some(&id) {
         end_search(b);
         board_put(&board, &k.search_id, id.to_variant(), now);
     }
     let here = npc::position(&npc);
-    let arrived = board_get(&board, &k.search_arrived, now).and_then(|v| v.try_to_relaxed::<f64>().ok());
+    let arrived =
+        board_get(&board, &k.search_arrived, now).and_then(|v| v.try_to_relaxed::<f64>().ok());
     let Some(arrived) = arrived else {
         let lead = think::tactics(b);
         let goal = {
@@ -254,7 +281,12 @@ fn search(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, spacing: f64) 
         }
         let facing = npc::facing(&npc);
         board_put(&board, &k.search_arrived, now.to_variant(), now);
-        board_put(&board, &k.search_heading, f64::from(facing.z.atan2(facing.x)).to_variant(), now);
+        board_put(
+            &board,
+            &k.search_heading,
+            f64::from(facing.z.atan2(facing.x)).to_variant(),
+            now,
+        );
         look_about(k, b, &board, now, 0.0);
         return RUNNING;
     };
@@ -301,11 +333,19 @@ fn native_squad(b: &Gd<Object>) -> Option<(Gd<Object>, Gd<GSSimNpcAiSquad>)> {
 }
 
 fn claim_role(k: &Keys, b: &Gd<Object>, role: &str, capacity: i64) -> bool {
-    let Some(target) = target_of(k, b) else { return false };
-    let Some((squad, mut native)) = native_squad(b) else { return true };
+    let Some(target) = target_of(k, b) else {
+        return false;
+    };
+    let Some((squad, mut native)) = native_squad(b) else {
+        return true;
+    };
     let slot = role_slot(k, b, role, &target);
     let me = Some(b.clone());
-    let config = if role == "attack" { think::tokens(&squad) } else { None };
+    let config = if role == "attack" {
+        think::tokens(&squad)
+    } else {
+        None
+    };
     let Some(config) = config else {
         return native.bind_mut().claim(slot, me, capacity);
     };
@@ -329,8 +369,12 @@ fn claim_role(k: &Keys, b: &Gd<Object>, role: &str, capacity: i64) -> bool {
 }
 
 fn holds_role(k: &Keys, b: &Gd<Object>, role: &str) -> bool {
-    let Some(target) = target_of(k, b) else { return false };
-    let Some((_, mut native)) = native_squad(b) else { return true };
+    let Some(target) = target_of(k, b) else {
+        return false;
+    };
+    let Some((_, mut native)) = native_squad(b) else {
+        return true;
+    };
     let slot = role_slot(k, b, role, &target);
     native.bind_mut().holds(slot, Some(b.clone()))
 }
@@ -343,13 +387,17 @@ pub(crate) fn attackers(b: &Gd<Object>) -> Vec<i64> {
         };
         let slot = role_slot(k, b, "attack", &target);
         let ids = native.bind_mut().holder_ids(slot);
-        ids.iter_shared().filter_map(|v| v.try_to_relaxed().ok()).collect()
+        ids.iter_shared()
+            .filter_map(|v| v.try_to_relaxed().ok())
+            .collect()
     })
 }
 
 /// The living members of the brain's squad.
 pub(crate) fn members(b: &Gd<Object>) -> Vec<Gd<Object>> {
-    let Some((_, mut native)) = native_squad(b) else { return Vec::new() };
+    let Some((_, mut native)) = native_squad(b) else {
+        return Vec::new();
+    };
     let all = native.bind_mut().members();
     all.iter_shared().filter(|m| living(m).is_some()).collect()
 }
@@ -357,7 +405,10 @@ pub(crate) fn members(b: &Gd<Object>) -> Vec<Gd<Object>> {
 pub(crate) fn holds_attack_slot(b: &Gd<Object>) -> bool {
     KEYS.with(|k| {
         if BRAIN.own(b) & HOLDS_ROLE != 0 {
-            return b.clone().call(&k.holds_role, &["attack".to_variant()]).booleanize();
+            return b
+                .clone()
+                .call(&k.holds_role, &["attack".to_variant()])
+                .booleanize();
         }
         holds_role(k, b, "attack")
     })
@@ -368,17 +419,25 @@ pub(crate) fn release_roles_on(b: &Gd<Object>, target: &StringName) {
     if target.is_empty() {
         return;
     }
-    let Some((squad, mut native)) = native_squad(b) else { return };
+    let Some((squad, mut native)) = native_squad(b) else {
+        return;
+    };
     let me = Some(b.clone());
     let now = motion::world_now(b);
     if let Some(config) = think::tokens(&squad) {
-        native.bind_mut().release_token(config, me.clone(), StringName::from("kill"), now);
+        native
+            .bind_mut()
+            .release_token(config, me.clone(), StringName::from("kill"), now);
     }
-    native.bind_mut().release_suffixed(GString::from(&format!(":{target}")), me);
+    native
+        .bind_mut()
+        .release_suffixed(GString::from(&format!(":{target}")), me);
 }
 
 fn find_cover(k: &Keys, b: &Gd<Object>, threat: Vector3, max_distance: f64) -> Vector3 {
-    let Some(npc) = held::<Object>(b, &k.npc) else { return NOWHERE };
+    let Some(npc) = held::<Object>(b, &k.npc) else {
+        return NOWHERE;
+    };
     let data = held::<Object>(b, &k.director)
         .and_then(|d| held::<Object>(&d, &k.nav))
         .and_then(|n| held::<Object>(&n, &k.data));
@@ -401,10 +460,21 @@ fn find_cover(k: &Keys, b: &Gd<Object>, threat: Vector3, max_distance: f64) -> V
             Some(b.clone()),
         ),
         None => ALONE.with(|a| {
-            a.clone().bind_mut().find_cover(spots.clone(), normals, flags, here, threat, max_distance, None)
+            a.clone().bind_mut().find_cover(
+                spots.clone(),
+                normals,
+                flags,
+                here,
+                threat,
+                max_distance,
+                None,
+            )
         }),
     };
-    usize::try_from(found).ok().and_then(|i| spots.get(i)).unwrap_or(NOWHERE)
+    usize::try_from(found)
+        .ok()
+        .and_then(|i| spots.get(i))
+        .unwrap_or(NOWHERE)
 }
 
 fn take_cover(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, threat: Vector3) -> i64 {
@@ -413,7 +483,10 @@ fn take_cover(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, threat: Ve
     let from = if threat.x.is_finite() {
         threat
     } else if own & LAST_KNOWN != 0 {
-        b.clone().call(&k.last_known_position, &[]).try_to().unwrap_or(NOWHERE)
+        b.clone()
+            .call(&k.last_known_position, &[])
+            .try_to()
+            .unwrap_or(NOWHERE)
     } else {
         last_known(k, b)
     };
@@ -421,7 +494,10 @@ fn take_cover(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, threat: Ve
         return FAILURE;
     }
     let spot = if own & FIND_COVER != 0 {
-        b.clone().call(&k.find_cover, &[from.to_variant()]).try_to().unwrap_or(NOWHERE)
+        b.clone()
+            .call(&k.find_cover, &[from.to_variant()])
+            .try_to()
+            .unwrap_or(NOWHERE)
     } else {
         find_cover(k, b, from, 15.0)
     };
@@ -486,7 +562,10 @@ impl GSSimNpcAiTactics {
             if BRAIN.own(&brain) & CLAIM_ROLE != 0 {
                 return brain
                     .clone()
-                    .call(&k.claim_role, &["attack".to_variant(), capacity.to_variant()])
+                    .call(
+                        &k.claim_role,
+                        &["attack".to_variant(), capacity.to_variant()],
+                    )
                     .booleanize();
             }
             claim_role(k, &brain, "attack", capacity)
@@ -516,7 +595,9 @@ impl GSSimNpcAiTactics {
         crate::calls::hit("GSSimNpcAiTactics.release_attack");
         KEYS.with(|k| {
             if BRAIN.own(&brain) & RELEASE_ROLE != 0 {
-                brain.clone().call(&k.release_role, &["attack".to_variant()]);
+                brain
+                    .clone()
+                    .call(&k.release_role, &["attack".to_variant()]);
             } else {
                 release_role(&brain, "attack");
             }
@@ -550,13 +631,23 @@ impl GSSimNpcAiTactics {
 
 fn release_role(b: &Gd<Object>, role: &str) {
     if let Some((_, mut native)) = native_squad(b) {
-        native.bind_mut().release_prefixed(GString::from(&format!("{role}:")), Some(b.clone()));
+        native
+            .bind_mut()
+            .release_prefixed(GString::from(&format!("{role}:")), Some(b.clone()));
     }
 }
 
 /// The memory hears who hurt the brain, and from where.
-pub(crate) fn remember_hurt(b: &Gd<Object>, by: &StringName, at: Vector3, amount: f64, now: f64) -> bool {
-    let Some(mut mind) = think::mind_of(b) else { return false };
+pub(crate) fn remember_hurt(
+    b: &Gd<Object>,
+    by: &StringName,
+    at: Vector3,
+    amount: f64,
+    now: f64,
+) -> bool {
+    let Some(mut mind) = think::mind_of(b) else {
+        return false;
+    };
     mind.bind_mut().mind.memory.hurt_by(by, v3(at), amount, now);
     true
 }

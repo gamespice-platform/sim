@@ -51,7 +51,10 @@ impl GSSimTankSlosh {
         let pull =
             |i: usize| (self.at[i] * w * w + self.speed[i] * 2.0 * DAMPING * w + a[i]) * self.mass;
         let force = right * pull(0) as f32 + forward * pull(1) as f32;
-        truck.apply_force_ex(force).position(Vector3::UP * 1.2).done();
+        truck
+            .apply_force_ex(force)
+            .position(Vector3::UP * 1.2)
+            .done();
     }
 
     /// Where the liquid leans: right and forward, in metres.

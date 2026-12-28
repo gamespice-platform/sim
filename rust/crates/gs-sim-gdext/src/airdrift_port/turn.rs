@@ -252,7 +252,8 @@ impl Turns {
         let mut native = Arsenal::new(Rules {
             rate,
             max_slots: read(arsenal, &k.max_slots),
-            slot_capacity: held::<Object>(arsenal, &k.carry).map_or(1, |c| read::<i64>(&c, &k.slot_capacity).max(0) as usize),
+            slot_capacity: held::<Object>(arsenal, &k.carry)
+                .map_or(1, |c| read::<i64>(&c, &k.slot_capacity).max(0) as usize),
             fire_buffer_seconds: read(arsenal, &k.fire_buffer_seconds),
             auto_switch_on_empty: read(arsenal, &k.auto_switch_on_empty),
             reload_dry_magazine: read(arsenal, &k.reload_dry_magazine),
@@ -303,7 +304,11 @@ impl Turns {
                 drop(item);
                 // The list and this.
                 let kept = shot.get_reference_count() != 2;
-                if kept || shot.get_script().is_none_or(|s| s.instance_id() != class.instance_id()) {
+                if kept
+                    || shot
+                        .get_script()
+                        .is_none_or(|s| s.instance_id() != class.instance_id())
+                {
                     continue;
                 }
                 let mut shot: Obj = shot.upcast();
@@ -353,7 +358,10 @@ impl Turns {
         write(&mut shot, &k.splash_radius, u.splash_radius);
         write(&mut shot, &k.splash_damage, u.splash_damage);
         write(&mut shot, &k.splash_hurts_owner, u.splash_hurts_owner);
-        for (key, number) in [(&k.damage_type, u.damage_type), (&k.splash_type, u.splash_type)] {
+        for (key, number) in [
+            (&k.damage_type, u.damage_type),
+            (&k.splash_type, u.splash_type),
+        ] {
             if let Some(kind) = kind_of(number) {
                 write(&mut shot, key, kind);
             }
@@ -409,9 +417,17 @@ impl Table {
         if let Some(&known) = self.known.get(&def.instance_id()) {
             return known;
         }
-        let number = self.script.call(&k.number, &[def.to_variant()]).try_to::<i64>().ok()?;
+        let number = self
+            .script
+            .call(&k.number, &[def.to_variant()])
+            .try_to::<i64>()
+            .ok()?;
         let args = [def.to_variant(), arsenal.to_variant()];
-        let row = self.script.call(&k.row_of, &args).try_to::<VarDictionary>().ok()?;
+        let row = self
+            .script
+            .call(&k.row_of, &args)
+            .try_to::<VarDictionary>()
+            .ok()?;
         let at = usize::try_from(number).ok()?;
         let parsed = world_read::weapon(&row, at).map(|(_, def, _)| def);
         let native = parsed.is_some();
@@ -494,7 +510,11 @@ fn eligible(k: &Keys, arsenal: &Obj) -> bool {
 fn spread(k: &Keys, rules: &Obj, rate: i64) -> Option<gs_sim_weapon::Rules> {
     let num = |name: &StringName| read::<f64>(rules, name);
     let recovery = num(&k.recovery);
-    let settle = if recovery > 0.0 { recovery / rate.max(1) as f64 } else { 1000.0 };
+    let settle = if recovery > 0.0 {
+        recovery / rate.max(1) as f64
+    } else {
+        1000.0
+    };
     gs_sim_weapon::Rules::from_row(&[
         f64::from(u8::from(read::<bool>(rules, &k.enabled))),
         num(&k.scale),
@@ -522,7 +542,11 @@ fn counts(k: &Keys, arsenal: &Obj, pools: &AnyArray) -> Option<Vec<(i64, i64)>> 
         from.get(pool).and_then(|v| v.try_to().ok()).unwrap_or(0)
     };
     let pools = pools.iter_shared();
-    Some(pools.map(|pool| (of(&have, &pool), of(&caps, &pool))).collect())
+    Some(
+        pools
+            .map(|pool| (of(&have, &pool), of(&caps, &pool)))
+            .collect(),
+    )
 }
 
 fn clocks(k: &Keys, arsenal: &Obj) -> [f64; CLOCKS] {
@@ -550,7 +574,10 @@ fn amount(value: &Variant) -> f64 {
     let whole = || value.try_to::<i64>().map(|v| v as f64);
     let flag = || value.try_to::<bool>().map(|v| f64::from(u8::from(v)));
     let float = value.try_to::<f64>();
-    float.or_else(|_| whole()).or_else(|_| flag()).unwrap_or(0.0)
+    float
+        .or_else(|_| whole())
+        .or_else(|_| flag())
+        .unwrap_or(0.0)
 }
 
 fn vec(v: Vector3) -> Vec3 {

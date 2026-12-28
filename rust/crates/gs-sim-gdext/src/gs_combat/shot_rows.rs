@@ -9,7 +9,9 @@ use godot::classes::{GDScript, Node, Node3D};
 use godot::prelude::*;
 use gs_sim_damage::{Side, side_of};
 
-use super::resolve::{DAMAGE, HEALTHS, KEYS, Keys, Obj, callable, dictionary, entry, hurt, list, named, vec};
+use super::resolve::{
+    DAMAGE, HEALTHS, KEYS, Keys, Obj, callable, dictionary, entry, hurt, list, named, vec,
+};
 use super::seats::GSSimBodySeats;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
@@ -211,7 +213,8 @@ impl GSSimShotRows {
                         return "a shot without a row".into();
                     };
                     let pen = desk.pen_of(k, shot);
-                    if let Some(why) = self.unfit(k, o, &mut native, &desk, row, shot, pen.as_ref()) {
+                    if let Some(why) = self.unfit(k, o, &mut native, &desk, row, shot, pen.as_ref())
+                    {
                         if per_shot {
                             self.dropped.borrow_mut().insert(*index, why.into());
                             continue;
@@ -268,7 +271,14 @@ impl GSSimShotRows {
                     manager.emit_signal(&k.shot_refused, &[shot.to_variant(), why]);
                     return;
                 }
-                raise_marks(k, o, &native, &manager, of(marks.as_slice(), mark_at, index, MARK), &mut shot);
+                raise_marks(
+                    k,
+                    o,
+                    &native,
+                    &manager,
+                    of(marks.as_slice(), mark_at, index, MARK),
+                    &mut shot,
+                );
                 let mut lost: Vec<f64> = Vec::new();
                 let rows = of(hurts.as_slice(), hurt_at, index, HURT);
                 if !rows.is_empty() {
@@ -284,7 +294,9 @@ impl GSSimShotRows {
                 }
                 // By index over what the world settled: a reflection is a row of its own there.
                 for (i, native_lost) in lost.iter().enumerate() {
-                    let damage = list(&shot, &k.damages).get(i).and_then(|d| d.try_to::<Obj>().ok());
+                    let damage = list(&shot, &k.damages)
+                        .get(i)
+                        .and_then(|d| d.try_to::<Obj>().ok());
                     if let Some(damage) = damage {
                         apply(k, o, &mut native, &mut manager, damage, *native_lost);
                     }
@@ -314,7 +326,10 @@ impl GSSimShotRows {
     fn ran(&self, o: &Own, native: &mut Obj, world: &mut Obj, stop: &Variant) -> i64 {
         let hurts: Row = world.call(&o.hurts, &[]).try_to().unwrap_or_default();
         let marks: Row = world.call(&o.marks, &[]).try_to().unwrap_or_default();
-        let gone: PackedInt64Array = world.call(&o.refused_rows, &[]).try_to().unwrap_or_default();
+        let gone: PackedInt64Array = world
+            .call(&o.refused_rows, &[])
+            .try_to()
+            .unwrap_or_default();
         {
             let mut told = self.told.borrow_mut();
             told.hurt_at = firsts(hurts.as_slice(), HURT);
@@ -336,7 +351,12 @@ impl GSSimShotRows {
         }
         let taken = world.call(
             &o.set_rounds,
-            &[kind.weapon.to_variant(), kind.pen.to_variant(), kind.zones.to_variant(), false.to_variant()],
+            &[
+                kind.weapon.to_variant(),
+                kind.pen.to_variant(),
+                kind.zones.to_variant(),
+                false.to_variant(),
+            ],
         );
         if !taken.try_to::<bool>().unwrap_or(false) {
             return false;
@@ -383,18 +403,30 @@ impl GSSimShotRows {
         let ricochets: PackedStringArray = read(pen, &k.ricochet_materials);
         let resistance: f64 = read(pen, &k.default_resistance);
         if let Some(walls) = self.walls.borrow().as_ref() {
-            return resistance == walls.resistance && materials == walls.materials && ricochets == walls.ricochets;
+            return resistance == walls.resistance
+                && materials == walls.materials
+                && ricochets == walls.ricochets;
         }
         let materials = materials.duplicate_shallow();
-        let names: VarArray = ricochets.as_slice().iter().map(ToGodot::to_variant).collect();
+        let names: VarArray = ricochets
+            .as_slice()
+            .iter()
+            .map(ToGodot::to_variant)
+            .collect();
         // The script's `_surface` reads these.
-        let scaled = pen.clone().call(&k.duplicate_scaled, &[desk.scale.to_variant()]);
+        let scaled = pen
+            .clone()
+            .call(&k.duplicate_scaled, &[desk.scale.to_variant()]);
         native.set(&o.walls, &scaled);
         write(native, &o.wall_materials, materials.clone());
         write(native, &o.wall_ricochets, names.clone());
         write(native, &o.wall_default, resistance);
         native.get(&o.space_key).call(&o.clear, &[]);
-        *self.walls.borrow_mut() = Some(Walls { materials, ricochets, resistance });
+        *self.walls.borrow_mut() = Some(Walls {
+            materials,
+            ricochets,
+            resistance,
+        });
         true
     }
 
@@ -413,11 +445,7 @@ impl GSSimShotRows {
             .ok()
             .and_then(|n| scene.types.get(n))
             .and_then(|t| t.try_to::<Obj>().ok());
-        let group: StringName = scene
-            .groups
-            .get(r[5] as usize)
-            .cloned()
-            .unwrap_or_default();
+        let group: StringName = scene.groups.get(r[5] as usize).cloned().unwrap_or_default();
         let point = v(r, 6);
         let direction = v(r, 9);
         write(&mut damage, &k.attacker, r[1] as i64);
@@ -448,7 +476,9 @@ impl GSSimShotRows {
         if r[25] != 0.0 {
             context.set("traded", true);
         }
-        let met = usize::try_from(r[24] as i64).ok().and_then(|n| scene.met(victim, n));
+        let met = usize::try_from(r[24] as i64)
+            .ok()
+            .and_then(|n| scene.met(victim, n));
         if let Some(mut met) = met {
             let limb = met.get(&k.limb);
             damage.set(&k.limb, &limb);
@@ -461,7 +491,11 @@ impl GSSimShotRows {
         let code = r[20] as i64;
         if code > 0 {
             write(&mut damage, &k.refused, true);
-            write(&mut damage, &k.refusal, refusal(k, scene, code, kind.as_ref()).as_str());
+            write(
+                &mut damage,
+                &k.refusal,
+                refusal(k, scene, code, kind.as_ref()).as_str(),
+            );
             write(&mut damage, &k.amount, 0.0_f64);
         }
         Some(damage)
@@ -511,7 +545,11 @@ impl Desk {
 
     fn kind(&self, k: &Keys, weapon: i64, pen: Option<&Obj>) -> Kind {
         let Some(pen) = pen else {
-            return Kind { weapon, pen: Row::new(), zones: Row::new() };
+            return Kind {
+                weapon,
+                pen: Row::new(),
+                zones: Row::new(),
+            };
         };
         let float = |name: &StringName| read::<f64>(pen, name);
         let count = |name: &StringName| read::<i64>(pen, name) as f64;
@@ -532,7 +570,11 @@ impl Desk {
                 f64::from(u8::from(self.ricochets)),
                 f64::from(u8::from(self.players)),
             ]),
-            zones: self.zones.iter().map(|zone| named(&costs, zone).unwrap_or(1.0)).collect(),
+            zones: self
+                .zones
+                .iter()
+                .map(|zone| named(&costs, zone).unwrap_or(1.0))
+                .collect(),
         }
     }
 }
@@ -550,10 +592,16 @@ impl Scene {
     fn of(k: &Keys, o: &Own, native: &Obj, manager: &Obj, shot: &Obj) -> Self {
         let bodies = held::<GSSimBodySeats>(native, &o.bodies);
         Self {
-            types: held::<Object>(native, &o.defs).map(|defs| list(&defs, &o.types)).unwrap_or_default(),
-            groups: bodies.as_ref().map(|b| b.bind().groups()).unwrap_or_default(),
+            types: held::<Object>(native, &o.defs)
+                .map(|defs| list(&defs, &o.types))
+                .unwrap_or_default(),
+            groups: bodies
+                .as_ref()
+                .map(|b| b.bind().groups())
+                .unwrap_or_default(),
             bodies,
-            minimum: held::<Object>(manager, &k.rules).map_or(0.0, |rules| read(&rules, &k.minimum)),
+            minimum: held::<Object>(manager, &k.rules)
+                .map_or(0.0, |rules| read(&rules, &k.minimum)),
             weapon_id: shot.get(&k.weapon_id),
         }
     }
@@ -606,7 +654,11 @@ impl Flight {
 
     fn say(&self) {
         if let Some(tell) = &self.tell {
-            tell.call(&[self.from.to_variant(), self.along.to_variant(), self.far.to_variant()]);
+            tell.call(&[
+                self.from.to_variant(),
+                self.along.to_variant(),
+                self.far.to_variant(),
+            ]);
         }
     }
 }
@@ -679,7 +731,14 @@ fn raise_marks(k: &Keys, o: &Own, native: &Obj, manager: &Obj, rows: &[f64], sho
 }
 
 /// One hit the world settled, on the script's own health.
-fn apply(k: &Keys, o: &Own, native: &mut Obj, manager: &mut Obj, mut damage: Obj, native_lost: f64) {
+fn apply(
+    k: &Keys,
+    o: &Own,
+    native: &mut Obj,
+    manager: &mut Obj,
+    mut damage: Obj,
+    native_lost: f64,
+) {
     if read(&damage, &k.refused) {
         return;
     }
@@ -698,7 +757,8 @@ fn apply(k: &Keys, o: &Own, native: &mut Obj, manager: &mut Obj, mut damage: Obj
         add(native, &o.mismatches, 1);
         let attacker: i64 = read(&damage, &k.attacker);
         let why: GString = read(&damage, &k.refusal);
-        let said = format!("{attacker} on {victim}: world {native_lost:.3}, script {lost:.3} {why}");
+        let said =
+            format!("{attacker} on {victim}: world {native_lost:.3}, script {lost:.3} {why}");
         write(native, &o.mismatch, said.as_str());
     }
     if refused {
@@ -711,13 +771,17 @@ fn apply(k: &Keys, o: &Own, native: &mut Obj, manager: &mut Obj, mut damage: Obj
     }
     if read(&damage, &k.lethal) {
         add(native, &o.kills, 1);
-        manager.emit_signal(&k.entity_killed, &[victim.to_variant(), damage.to_variant()]);
+        manager.emit_signal(
+            &k.entity_killed,
+            &[victim.to_variant(), damage.to_variant()],
+        );
     }
 }
 
 /// Whether the shot is still the one the world fired, as `Vector3.is_equal_approx` and `is_equal_approx` say.
 fn as_fired(k: &Keys, row: &[f64], shot: &Obj, origin: Vector3) -> bool {
-    let near = |name: &StringName, at: usize| gs_sim_damage::is_equal_approx(read(shot, name), row[at]);
+    let near =
+        |name: &StringName, at: usize| gs_sim_damage::is_equal_approx(read(shot, name), row[at]);
     let fired = v(row, 6);
     let close = |a: f32, b: f32| a == b || (a - b).abs() < (1e-5 * a.abs()).max(1e-5);
     read::<i64>(shot, &k.attacker) == row[0] as i64
@@ -732,18 +796,26 @@ fn as_fired(k: &Keys, row: &[f64], shot: &Obj, origin: Vector3) -> bool {
 }
 
 /// Which side of the body the round met, as the shooter sees it; `None` for a box outside a set.
-fn side<'a>(k: &Keys, o: &'a Own, met: &Obj, point: Vector3, direction: Vector3) -> Option<&'a StringName> {
+fn side<'a>(
+    k: &Keys,
+    o: &'a Own,
+    met: &Obj,
+    point: Vector3,
+    direction: Vector3,
+) -> Option<&'a StringName> {
     let mut parent = met.clone().try_cast::<Node>().ok()?.get_parent();
     while let Some(node) = parent {
         if SETS.extends(&node) {
             let set = node.try_cast::<Node3D>().ok()?;
             let centre = set.get_global_transform() * read::<Vector3>(&set, &k.bounds_offset);
             let quarter = read::<f64>(&set, &k.bounds_radius) * 0.25;
-            return Some(match side_of(vec(point), vec(centre), vec(direction), quarter) {
-                Side::Left => &o.left,
-                Side::Middle => &o.middle,
-                Side::Right => &o.right,
-            });
+            return Some(
+                match side_of(vec(point), vec(centre), vec(direction), quarter) {
+                    Side::Left => &o.left,
+                    Side::Middle => &o.middle,
+                    Side::Right => &o.right,
+                },
+            );
         }
         parent = node.get_parent();
     }
@@ -784,7 +856,10 @@ fn firsts(rows: &[f64], stride: usize) -> HashMap<i64, usize> {
 /// Shot `index`'s rows, from `first` while they are its own.
 fn of(rows: &[f64], first: Option<usize>, index: i64, stride: usize) -> &[f64] {
     let own = first.and_then(|at| rows.get(at..)).unwrap_or_default();
-    let count = own.chunks_exact(stride).take_while(|row| row[0] as i64 == index).count();
+    let count = own
+        .chunks_exact(stride)
+        .take_while(|row| row[0] as i64 == index)
+        .count();
     &own[..count * stride]
 }
 

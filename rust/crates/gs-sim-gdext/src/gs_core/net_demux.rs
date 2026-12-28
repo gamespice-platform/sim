@@ -257,7 +257,12 @@ impl GSSimUdpDemux {
         }
         let mut socket = PacketPeerUdp::new_gd();
         if socket.bind_ex(0).bind_address(LOOPBACK).done() != Error::OK {
-            tell(&self.warn, CHANNEL, "could not open a udp relay socket", &fields);
+            tell(
+                &self.warn,
+                CHANNEL,
+                "could not open a udp relay socket",
+                &fields,
+            );
             return None;
         }
         socket.set_dest_address(LOOPBACK, self.enet_port);

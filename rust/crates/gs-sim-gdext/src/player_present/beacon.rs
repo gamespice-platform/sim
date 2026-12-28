@@ -76,7 +76,10 @@ fn step(k: &Keys, marker: &mut Gd<Node3D>, delta: f64) -> bool {
         #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
         ripple.set_scale(Vector3::new(spread as f32, 0.25, spread as f32));
     }
-    fade(held(marker, &k.ripple_material), 0.8 * (1.0 - t) * (1.0 - t));
+    fade(
+        held(marker, &k.ripple_material),
+        0.8 * (1.0 - t) * (1.0 - t),
+    );
     fade(held(marker, &k.ring_material), 0.95 + (0.55 - 0.95) * t);
     pinged
 }

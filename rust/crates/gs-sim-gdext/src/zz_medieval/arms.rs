@@ -19,7 +19,11 @@ pub(super) fn facing(dir: Vector3, up: Vector3) -> Basis {
 /// Lays a unit-length box line (its axis Z) between two points.
 pub(super) fn line(a: Vector3, b: Vector3) -> Transform3D {
     let (dir, length) = along(a, b);
-    let up = if dir.y.abs() < 0.99 { Vector3::UP } else { Vector3::RIGHT };
+    let up = if dir.y.abs() < 0.99 {
+        Vector3::UP
+    } else {
+        Vector3::RIGHT
+    };
     let turned = facing(dir, up);
     Transform3D::new(
         Basis::from_cols(turned.col_a(), turned.col_b(), turned.col_c() * length),
@@ -30,9 +34,16 @@ pub(super) fn line(a: Vector3, b: Vector3) -> Transform3D {
 /// Lays a unit-length limb (its axis Y) between two points.
 fn limb(a: Vector3, b: Vector3) -> Transform3D {
     let (dir, length) = along(a, b);
-    let aside = if dir.x.abs() < 0.9 { Vector3::RIGHT } else { Vector3::FORWARD };
+    let aside = if dir.x.abs() < 0.9 {
+        Vector3::RIGHT
+    } else {
+        Vector3::FORWARD
+    };
     let x = aside.cross(dir).normalized_or_zero();
-    Transform3D::new(Basis::from_cols(x, dir * length, x.cross(dir)), (a + b) * 0.5)
+    Transform3D::new(
+        Basis::from_cols(x, dir * length, x.cross(dir)),
+        (a + b) * 0.5,
+    )
 }
 
 fn along(a: Vector3, b: Vector3) -> (Vector3, f32) {
@@ -110,7 +121,10 @@ pub(super) fn place(
     let laid = [
         ("upper", limb(to.shoulder, at.elbow)),
         ("fore", limb(at.elbow, wrist)),
-        ("cuff", limb(wrist + at.back * 0.07, wrist - at.back * 0.005)),
+        (
+            "cuff",
+            limb(wrist + at.back * 0.07, wrist - at.back * 0.005),
+        ),
         ("hand", at.hand),
     ];
     for (name, xf) in laid {

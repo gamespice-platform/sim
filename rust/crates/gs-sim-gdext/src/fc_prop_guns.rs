@@ -37,12 +37,25 @@ impl GSSimFcPropGuns {
     /// or dead lets go; one with a `hold` or `carry` of its own is asked. [param eye_height] is
     /// `FcPlayer.eye_height()`.
     #[func]
-    fn carry(&self, phys: AnyDictionary, grav: AnyDictionary, game: Gd<Object>, eye_height: f64, delta: f64) {
+    fn carry(
+        &self,
+        phys: AnyDictionary,
+        grav: AnyDictionary,
+        game: Gd<Object>,
+        eye_height: f64,
+        delta: f64,
+    ) {
         crate::calls::hit("GSSimFcPropGuns.carry");
         KEYS.with(|k| {
-            let hands = Hands { k, game: &game, eye_height: eye_height as f32 };
+            let hands = Hands {
+                k,
+                game: &game,
+                eye_height: eye_height as f32,
+            };
             for (id, mut gun) in guns(&phys) {
-                let Some(prop) = held::<Object>(&gun, &k.held) else { continue };
+                let Some(prop) = held::<Object>(&gun, &k.held) else {
+                    continue;
+                };
                 if !is_there(k, &prop) {
                     continue;
                 }
@@ -52,7 +65,12 @@ impl GSSimFcPropGuns {
                 };
                 let view = look_basis(aim);
                 if PHYS.own(&gun) != 0 {
-                    let told = [from.to_variant(), aim.to_variant(), view.to_variant(), delta.to_variant()];
+                    let told = [
+                        from.to_variant(),
+                        aim.to_variant(),
+                        view.to_variant(),
+                        delta.to_variant(),
+                    ];
                     gun.call(&k.hold, &told);
                     continue;
                 }
@@ -64,13 +82,18 @@ impl GSSimFcPropGuns {
                 }
             }
             for (id, mut gun) in guns(&grav) {
-                let Some(prop) = held::<Object>(&gun, &k.carried) else { continue };
+                let Some(prop) = held::<Object>(&gun, &k.carried) else {
+                    continue;
+                };
                 let Some((from, aim)) = hands.of(&id) else {
                     gun.call(&k.drop, &[]);
                     continue;
                 };
                 if GRAV.own(&gun) != 0 {
-                    gun.call(&k.carry, &[from.to_variant(), aim.to_variant(), delta.to_variant()]);
+                    gun.call(
+                        &k.carry,
+                        &[from.to_variant(), aim.to_variant(), delta.to_variant()],
+                    );
                     continue;
                 }
                 match body_of(k, &prop).filter(|_| is_there(k, &prop)) {
@@ -105,7 +128,11 @@ impl Hands<'_> {
             return None;
         }
         let aim = if says_again(&player, &["aim_direction"]) {
-            player.clone().call(&k.turned, &[]).try_to().unwrap_or_default()
+            player
+                .clone()
+                .call(&k.turned, &[])
+                .try_to()
+                .unwrap_or_default()
         } else {
             let command = held::<Object>(&player, &k._command)?;
             let [x, y, z] = aim_direction(read(&command, &k.yaw), read(&command, &k.pitch));
@@ -118,9 +145,16 @@ impl Hands<'_> {
         let found = if says_again(self.game, &["player_for"]) {
             self.game.clone().call(&self.k.player_for, &[id.clone()])
         } else {
-            self.game.get(&self.k._players).try_to::<AnyDictionary>().ok()?.get(id)?
+            self.game
+                .get(&self.k._players)
+                .try_to::<AnyDictionary>()
+                .ok()?
+                .get(id)?
         };
-        found.try_to::<Gd<Object>>().ok().filter(|p| p.is_instance_valid())
+        found
+            .try_to::<Gd<Object>>()
+            .ok()
+            .filter(|p| p.is_instance_valid())
     }
 
     /// `FcPlayer.muzzle_position`.
@@ -160,7 +194,15 @@ fn body_of(k: &Keys, prop: &Gd<Object>) -> Option<Gd<RigidBody3D>> {
 }
 
 /// `GSPhysGun.hold`: the prop sprung to the point it is held at, turned with the view.
-fn hold(k: &Keys, gun: &Gd<Object>, mut body: Gd<RigidBody3D>, from: Vector3, aim: Vector3, view: Basis, delta: f64) {
+fn hold(
+    k: &Keys,
+    gun: &Gd<Object>,
+    mut body: Gd<RigidBody3D>,
+    from: Vector3,
+    aim: Vector3,
+    view: Basis,
+    delta: f64,
+) {
     let goal = from + aim.normalized_or_zero() * read::<f32>(gun, &k.hold_distance);
     let wanted = (goal - body.get_global_position()) * read::<f32>(gun, &k.stiffness);
     let share = (read::<f64>(gun, &k.damping) * delta).clamp(0.0, 1.0) as f32;
@@ -173,7 +215,14 @@ fn hold(k: &Keys, gun: &Gd<Object>, mut body: Gd<RigidBody3D>, from: Vector3, ai
 }
 
 /// `GSGravGun.carry`: the prop pulled to the carry point, its spin dying down.
-fn carry(k: &Keys, gun: &Gd<Object>, mut body: Gd<RigidBody3D>, from: Vector3, aim: Vector3, delta: f64) {
+fn carry(
+    k: &Keys,
+    gun: &Gd<Object>,
+    mut body: Gd<RigidBody3D>,
+    from: Vector3,
+    aim: Vector3,
+    delta: f64,
+) {
     let goal = from + aim.normalized_or_zero() * read::<f32>(gun, &k.carry_distance);
     let wanted = (goal - body.get_global_position()) * read::<f32>(gun, &k.stiffness);
     body.set_linear_velocity(capped(wanted, read(gun, &k.max_speed)));
@@ -185,7 +234,11 @@ fn carry(k: &Keys, gun: &Gd<Object>, mut body: Gd<RigidBody3D>, from: Vector3, a
 /// `Vector3.limit_length`.
 fn capped(v: Vector3, most: f32) -> Vector3 {
     let length = v.length();
-    if length > 0.0 && most < length { v / length * most } else { v }
+    if length > 0.0 && most < length {
+        v / length * most
+    } else {
+        v
+    }
 }
 
 /// `FcProps._look_basis`.
@@ -193,6 +246,10 @@ fn look_basis(aim: Vector3) -> Basis {
     if !aim.is_finite() || aim.is_zero_approx() {
         return Basis::IDENTITY;
     }
-    let up = if aim.dot(Vector3::UP).abs() < 0.999 { Vector3::UP } else { Vector3::FORWARD };
+    let up = if aim.dot(Vector3::UP).abs() < 0.999 {
+        Vector3::UP
+    } else {
+        Vector3::FORWARD
+    };
     Basis::looking_at_ex(aim).up(up).done()
 }

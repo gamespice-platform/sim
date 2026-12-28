@@ -24,7 +24,10 @@ const CROUCHED: f64 = 0.6;
 const PRESENT_BODY: u32 = 1;
 const EYE_POSITION: u32 = 2;
 const LOOK_DIRECTION: u32 = 4;
-static PLAYERS: Stock = Stock::new("lm_player.gd", &["present_body", "eye_position", "look_direction"]);
+static PLAYERS: Stock = Stock::new(
+    "lm_player.gd",
+    &["present_body", "eye_position", "look_direction"],
+);
 
 thread_local! {
     static KEYS: Keys = Keys::default();
@@ -182,7 +185,13 @@ impl GSSimWitchPeople {
 }
 
 /// The figure and the crown of `player`: the script makes each once, the rest is done here.
-fn present_one(player: &Gd<Object>, own_view: bool, simulated_here: bool, posed: &mut present::Posed, k: &Keys) {
+fn present_one(
+    player: &Gd<Object>,
+    own_view: bool,
+    simulated_here: bool,
+    posed: &mut present::Posed,
+    k: &Keys,
+) {
     let mut player = player.clone();
     let controller = present::controller(&player);
     let Some(now) = controller
@@ -219,13 +228,21 @@ fn present_one(player: &Gd<Object>, own_view: bool, simulated_here: bool, posed:
 }
 
 /// Everybody else's beam, from their eye along their look. The crowd hears of a change only; the lit ones move together.
-fn beams(everybody: &[(Variant, Gd<Object>)], player: &Gd<Object>, level: i64, crowd: &mut Gd<Object>, k: &Keys) {
+fn beams(
+    everybody: &[(Variant, Gd<Object>)],
+    player: &Gd<Object>,
+    level: i64,
+    crowd: &mut Gd<Object>,
+    k: &Keys,
+) {
     let known = element(&crowd.get(&k.lit));
     let mut keys = VarArray::new();
     let mut origins = PackedVector3Array::new();
     let mut aims = PackedVector3Array::new();
     for (key, other) in everybody {
-        let lit = other != player && read::<bool>(other, &k.flashlight) && read::<i64>(other, &k.level) == level;
+        let lit = other != player
+            && read::<bool>(other, &k.flashlight)
+            && read::<i64>(other, &k.level) == level;
         let was = known.get(key).and_then(|v| v.try_to::<bool>().ok());
         if !lit && was == Some(false) {
             continue;
@@ -233,7 +250,10 @@ fn beams(everybody: &[(Variant, Gd<Object>)], player: &Gd<Object>, level: i64, c
         let (eye, look) = sight(other, k);
         if was != Some(lit) {
             // Placed first: the click and a new beam both ask where the player stands.
-            crowd.call(&k.place, &[key.clone(), eye.to_variant(), look.to_variant()]);
+            crowd.call(
+                &k.place,
+                &[key.clone(), eye.to_variant(), look.to_variant()],
+            );
             crowd.call(&k.set_lit, &[key.clone(), lit.to_variant()]);
         }
         if lit {
@@ -248,11 +268,17 @@ fn beams(everybody: &[(Variant, Gd<Object>)], player: &Gd<Object>, level: i64, c
             .try_to()
             .unwrap_or_default();
         if ids.len() == keys.len() {
-            crowd.call(&k.place_beams, &[ids.to_variant(), origins.to_variant(), aims.to_variant()]);
+            crowd.call(
+                &k.place_beams,
+                &[ids.to_variant(), origins.to_variant(), aims.to_variant()],
+            );
         } else {
             // A crowd that places its own beams.
             for (i, key) in keys.iter_shared().enumerate() {
-                crowd.call(&k.place, &[key, origins[i].to_variant(), aims[i].to_variant()]);
+                crowd.call(
+                    &k.place,
+                    &[key, origins[i].to_variant(), aims[i].to_variant()],
+                );
             }
         }
     }
@@ -273,7 +299,13 @@ fn sight(player: &Gd<Object>, k: &Keys) -> (Vector3, Vector3) {
     let now = present::controller(player)
         .and_then(|c| present::state(&c))
         .map(|s| present::moving(&s));
-    let asked = |name: &StringName| player.clone().call(name, &[]).try_to::<Vector3>().unwrap_or_default();
+    let asked = |name: &StringName| {
+        player
+            .clone()
+            .call(name, &[])
+            .try_to::<Vector3>()
+            .unwrap_or_default()
+    };
     let Some(now) = now else {
         return (Vector3::ZERO, Vector3::FORWARD);
     };
@@ -286,7 +318,11 @@ fn sight(player: &Gd<Object>, k: &Keys) -> (Vector3, Vector3) {
         asked(&k.look_direction)
     } else {
         #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
-        let turn = Vector3::new(now.pitch.to_radians() as f32, now.yaw.to_radians() as f32, 0.0);
+        let turn = Vector3::new(
+            now.pitch.to_radians() as f32,
+            now.yaw.to_radians() as f32,
+            0.0,
+        );
         -Basis::from_euler(EulerOrder::YXZ, turn).col_c()
     };
     (eye, look)

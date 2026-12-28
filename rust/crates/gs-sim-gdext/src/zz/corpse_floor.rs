@@ -330,7 +330,10 @@ impl CorpseFloor {
             };
             let tall = mesh.get_aabb().size.y
                 * shape.get_scale().y
-                * relative(&mount.clone().upcast(), &self.view).basis.get_scale().y;
+                * relative(&mount.clone().upcast(), &self.view)
+                    .basis
+                    .get_scale()
+                    .y;
             let bone = self.skeleton.find_bone(&mount.get_bone_name().to_string());
             if tall > ITEM_HEIGHT || bone < 0 {
                 continue;
@@ -360,7 +363,9 @@ impl CorpseFloor {
             .map(|bind| {
                 let mut bone = skin.get_bind_bone(bind);
                 if bone < 0 {
-                    bone = self.skeleton.find_bone(&skin.get_bind_name(bind).to_string());
+                    bone = self
+                        .skeleton
+                        .find_bone(&skin.get_bind_name(bind).to_string());
                 }
                 (bone, skin.get_bind_pose(bind))
             })

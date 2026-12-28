@@ -100,7 +100,12 @@ impl GSSimFcBotTick {
     /// Charges the time since `since` to part `part` of FcBotThreads.phase_us.
     pub(super) fn phase(&self, part: i64, since: i64) {
         if self.clocks.timers.get() {
-            count_at(&mut self.script("threads"), "phase_us", part, usec() - since);
+            count_at(
+                &mut self.script("threads"),
+                "phase_us",
+                part,
+                usec() - since,
+            );
         }
     }
 
@@ -110,8 +115,10 @@ impl GSSimFcBotTick {
         if spent.is_empty() {
             return;
         }
-        let sections: Array<StringName> =
-            spent.iter().map(|&(name, _)| StringName::from(name)).collect();
+        let sections: Array<StringName> = spent
+            .iter()
+            .map(|&(name, _)| StringName::from(name))
+            .collect();
         let times: PackedInt64Array = spent.iter().map(|&(_, time)| time).collect();
         NAMES.with(|k| {
             self.script("probe")

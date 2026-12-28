@@ -1,7 +1,9 @@
 //! `GSSimPlaylotFlight`: every projectile Playlot has in the air, one tick (`playlot_projectiles.gd`). Detonating,
 //! announcing the danger and freeing a view stay with the script, which is told which rows need it.
 
-use godot::classes::{Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, StaticBody3D};
+use godot::classes::{
+    Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, StaticBody3D,
+};
 use godot::prelude::*;
 use gs_sim_playlot::flight::{Grenade, Rules, fall, step};
 
@@ -40,7 +42,13 @@ struct Tick {
 
 impl Tick {
     /// The ray from `from` to `to`, past the thrower while `row` is younger than `grace`.
-    fn cast(&mut self, row: &Gd<Object>, from: Vector3, to: Vector3, grace: i64) -> Option<VarDictionary> {
+    fn cast(
+        &mut self,
+        row: &Gd<Object>,
+        from: Vector3,
+        to: Vector3,
+        grace: i64,
+    ) -> Option<VarDictionary> {
         if from == to {
             return None;
         }
@@ -67,8 +75,8 @@ impl Tick {
             bounces: int(g, "bounces"),
         };
         let was_stuck = state.stuck;
-        let thrown_still = child(g, "spawn")
-            .is_some_and(|spawn| vector(&spawn, "velocity") == Vector3::ZERO);
+        let thrown_still =
+            child(g, "spawn").is_some_and(|spawn| vector(&spawn, "velocity") == Vector3::ZERO);
         let mut done = state.fuse <= 0 && thrown_still;
         let mut met: Option<Variant> = None;
         if !done {
@@ -198,7 +206,14 @@ impl GSSimPlaylotFlight {
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimPlaylotFlight.fly");
         let mut events = PackedInt32Array::new();
-        let &[gravity, delta, rate, thrower_grace, danger_every, lost_after] = rules.as_slice()
+        let &[
+            gravity,
+            delta,
+            rate,
+            thrower_grace,
+            danger_every,
+            lost_after,
+        ] = rules.as_slice()
         else {
             return events;
         };

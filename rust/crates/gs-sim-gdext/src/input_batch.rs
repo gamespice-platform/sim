@@ -139,7 +139,10 @@ impl GSSimInputBatch {
         limits: PackedInt64Array,
     ) -> PackedByteArray {
         crate::calls::hit("GSSimInputBatch.encode_command");
-        let (Some(own), Some(limits)) = (packed(row.as_slice(), targets.as_slice(), None), limits_of(&limits)) else {
+        let (Some(own), Some(limits)) = (
+            packed(row.as_slice(), targets.as_slice(), None),
+            limits_of(&limits),
+        ) else {
             return PackedByteArray::new();
         };
         let mut out = head.to_vec();
@@ -207,8 +210,10 @@ impl GSSimInputBatch {
     ) -> PackedByteArray {
         crate::calls::hit("GSSimInputBatch.encode_aimed");
         let reticle = Some(crate::shot_aim::reticle_of(&fire));
-        let (Some(own), Some(limits)) = (packed(row.as_slice(), targets.as_slice(), reticle), limits_of(&limits))
-        else {
+        let (Some(own), Some(limits)) = (
+            packed(row.as_slice(), targets.as_slice(), reticle),
+            limits_of(&limits),
+        ) else {
             return PackedByteArray::new();
         };
         let mut out = head.to_vec();

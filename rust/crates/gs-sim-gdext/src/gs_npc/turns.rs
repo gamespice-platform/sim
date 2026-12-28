@@ -36,7 +36,8 @@ struct Rows {
 
 impl Rows {
     fn commit(&mut self, id: i64, through: bool) {
-        self.pacer.commit_to(id, through, &self.thought, &self.everies);
+        self.pacer
+            .commit_to(id, through, &self.thought, &self.everies);
         self.thought.clear();
         self.everies.clear();
     }
@@ -84,7 +85,9 @@ impl GSSimNpcPacing {
         if !on {
             let rows = std::mem::take(&mut this.bind_mut().rows);
             for (id, npc) in live(&npcs) {
-                if let (Some(r), Some(brain)) = (rows.pacer.row(id).filter(|r| r.paced), brains::of(&npc)) {
+                if let (Some(r), Some(brain)) =
+                    (rows.pacer.row(id).filter(|r| r.paced), brains::of(&npc))
+                {
                     brains::pace_give(&brain, r.since, r.owed, r.every);
                 }
             }
@@ -176,7 +179,13 @@ impl GSSimNpcPacing {
     /// One tick's thinking for every NPC in `npcs`. A brain that splits its think is appended to `split`, and what it
     /// gathered to `gathered`.
     #[func(gd_self)]
-    fn think(mut this: Gd<Self>, npcs: VarDictionary, delta: f64, mut split: VarArray, mut gathered: VarArray) {
+    fn think(
+        mut this: Gd<Self>,
+        npcs: VarDictionary,
+        delta: f64,
+        mut split: VarArray,
+        mut gathered: VarArray,
+    ) {
         crate::calls::hit("GSSimNpcPacing.think");
         if !this.bind().rows.on {
             // Keys first: a brain may kill its own NPC, or another.
@@ -238,14 +247,19 @@ impl GSSimNpcPacing {
     #[func]
     fn row(&self, id: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimNpcPacing.row");
-        self.rows.pacer.row(id).map_or_else(PackedFloat64Array::new, |r| {
-            PackedFloat64Array::from(&[
-                r.since as f64,
-                r.owed,
-                r.every as f64,
-                f64::from(u8::from(r.paced)),
-            ][..])
-        })
+        self.rows
+            .pacer
+            .row(id)
+            .map_or_else(PackedFloat64Array::new, |r| {
+                PackedFloat64Array::from(
+                    &[
+                        r.since as f64,
+                        r.owed,
+                        r.every as f64,
+                        f64::from(u8::from(r.paced)),
+                    ][..],
+                )
+            })
     }
 }
 

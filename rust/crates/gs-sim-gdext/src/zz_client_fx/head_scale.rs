@@ -20,7 +20,9 @@ pub struct GSSimZzHeadScale {
 #[godot_api]
 impl ISkeletonModifier3D for GSSimZzHeadScale {
     fn process_modification(&mut self) {
-        let Some(mut skeleton) = self.base().get_skeleton() else { return };
+        let Some(mut skeleton) = self.base().get_skeleton() else {
+            return;
+        };
         let bone = skeleton.find_bone(HEAD_BONE);
         if bone < 0 {
             return;

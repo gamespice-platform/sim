@@ -8,7 +8,7 @@ use godot::prelude::*;
 
 use super::gunner::Gunner;
 use super::{Kept, Own};
-use crate::vehicle_game::{num, object, GSSimVehicleRider};
+use crate::vehicle_game::{GSSimVehicleRider, num, object};
 use crate::vehicle_match::{alive, closed, dict, node_of, seat_of, text, vector, whole};
 
 fn body_of(player: &Gd<Object>) -> Option<Gd<Node3D>> {

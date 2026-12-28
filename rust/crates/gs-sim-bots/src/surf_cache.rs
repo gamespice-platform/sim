@@ -180,11 +180,18 @@ impl SurfCache {
     /// The squared distance entry `i` is ranked by; infinite with no such entry.
     pub fn distance_squared(&self, i: usize, position: Vec3, velocity: Vec3) -> f64 {
         let entry = self.entries.get(i);
-        entry.map_or(f64::INFINITY, |e| place_squared(e, position) + speed_squared(e, velocity))
+        entry.map_or(f64::INFINITY, |e| {
+            place_squared(e, position) + speed_squared(e, velocity)
+        })
     }
 
     /// The nearest of the entries in `stretch` and its squared distance, the first of equals.
-    pub fn nearest_in(&self, stretch: std::ops::Range<usize>, position: Vec3, velocity: Vec3) -> Option<(usize, f64)> {
+    pub fn nearest_in(
+        &self,
+        stretch: std::ops::Range<usize>,
+        position: Vec3,
+        velocity: Vec3,
+    ) -> Option<(usize, f64)> {
         let mut best = None;
         let mut least = f64::INFINITY;
         for i in stretch.start..stretch.end.min(self.entries.len()) {

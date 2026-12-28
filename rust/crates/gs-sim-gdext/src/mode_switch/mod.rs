@@ -39,7 +39,10 @@ pub(crate) fn columns(state: &Gd<Object>) -> Option<Columns> {
     })
 }
 
-static SWIM: Stock = Stock::new("gs_fps_swim_mode.gd", &["is_in", "surface_at", "has_room_to_float"]);
+static SWIM: Stock = Stock::new(
+    "gs_fps_swim_mode.gd",
+    &["is_in", "surface_at", "has_room_to_float"],
+);
 const SWIM_IN: u32 = 1;
 const SWIM_SURFACE: u32 = 1 << 1;
 const SWIM_ROOM: u32 = 1 << 2;
@@ -77,7 +80,9 @@ fn intersects(a: &Aabb, b: &Aabb) -> bool {
 }
 
 fn boxes(mode: &Gd<Object>, k: &Keys) -> AnyArray {
-    mode.get(&k.volumes).try_to().unwrap_or_else(|_| crate::any_dict::no_array())
+    mode.get(&k.volumes)
+        .try_to()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
 }
 
 fn surface(volumes: &AnyArray, at: Vector3) -> f64 {
@@ -139,14 +144,24 @@ impl GSSimFpsVolumes {
     #[func]
     fn touching(&self, mode: Gd<Object>, feet: Vector3, radius: f64, height: f64) -> Aabb {
         crate::calls::hit("GSSimFpsVolumes.touching");
-        KEYS.with(|k| touched(&boxes(&mode, k), read(&mode, &k.reach), feet, radius, height))
+        KEYS.with(|k| {
+            touched(
+                &boxes(&mode, k),
+                read(&mode, &k.reach),
+                feet,
+                radius,
+                height,
+            )
+        })
     }
 
     /// `GSFpsSwimMode.has_room_to_float`.
     #[func]
     fn room(&self, mode: Gd<Object>, motor: Gd<Object>, state: Gd<Object>) -> bool {
         crate::calls::hit("GSSimFpsVolumes.room");
-        let Some(at) = columns(&state) else { return false };
+        let Some(at) = columns(&state) else {
+            return false;
+        };
         KEYS.with(|k| has_room(&mode, &motor, &state, at.position, SWIM.own(&mode), k))
     }
 
@@ -176,7 +191,8 @@ pub(crate) fn enter_water(mode: Gd<Object>, motor: Gd<Object>, state: &Gd<Object
         let own = SWIM.own(&mode);
         let mut mode = mode;
         let wet = if own & SWIM_IN != 0 {
-            mode.call(&k.is_in, &[at.position.to_variant()]).booleanize()
+            mode.call(&k.is_in, &[at.position.to_variant()])
+                .booleanize()
         } else {
             !surface_over(&mode, at.position, own, k).is_nan()
         };
@@ -184,8 +200,11 @@ pub(crate) fn enter_water(mode: Gd<Object>, motor: Gd<Object>, state: &Gd<Object
             return;
         }
         let room = if own & SWIM_ROOM != 0 {
-            mode.call(&k.has_room_to_float, &[motor.to_variant(), state.to_variant()])
-                .booleanize()
+            mode.call(
+                &k.has_room_to_float,
+                &[motor.to_variant(), state.to_variant()],
+            )
+            .booleanize()
         } else {
             has_room(&mode, &motor, state, at.position, own, k)
         };
@@ -215,7 +234,14 @@ fn surface_over(mode: &Gd<Object>, feet: Vector3, own: u32, k: &Keys) -> f64 {
     surface(&boxes(mode, k), at)
 }
 
-fn has_room(mode: &Gd<Object>, motor: &Gd<Object>, state: &Gd<Object>, feet: Vector3, own: u32, k: &Keys) -> bool {
+fn has_room(
+    mode: &Gd<Object>,
+    motor: &Gd<Object>,
+    state: &Gd<Object>,
+    feet: Vector3,
+    own: u32,
+    k: &Keys,
+) -> bool {
     let surface = surface_over(mode, feet, own, k);
     if surface.is_nan() {
         return false;
@@ -225,9 +251,10 @@ fn has_room(mode: &Gd<Object>, motor: &Gd<Object>, state: &Gd<Object>, feet: Vec
         return true;
     }
     let down = Vector3::DOWN * drop as f32;
-    let hit = motor
-        .clone()
-        .call(&k.probe, &[state.to_variant(), feet.to_variant(), down.to_variant()]);
+    let hit = motor.clone().call(
+        &k.probe,
+        &[state.to_variant(), feet.to_variant(), down.to_variant()],
+    );
     match hit.try_to::<Gd<Object>>() {
         Ok(hit) => !read::<bool>(&hit, &k.hit),
         Err(_) => true,
@@ -253,9 +280,12 @@ fn climb_on(mode: Gd<Object>, motor: Gd<Object>, state: &Gd<Object>, noclip: i64
     let radius: f64 = read(&tunables, &k.radius);
     let height = height_at(&tunables, at.crouch, k);
     let rail = if LADDER.own(&mode) != 0 {
-        mode.call(&k.touching, &[feet.to_variant(), radius.to_variant(), height.to_variant()])
-            .try_to::<Aabb>()
-            .unwrap_or_default()
+        mode.call(
+            &k.touching,
+            &[feet.to_variant(), radius.to_variant(), height.to_variant()],
+        )
+        .try_to::<Aabb>()
+        .unwrap_or_default()
     } else {
         touched(&volumes, read(&mode, &k.reach), feet, radius, height)
     };
@@ -263,8 +293,7 @@ fn climb_on(mode: Gd<Object>, motor: Gd<Object>, state: &Gd<Object>, noclip: i64
         return;
     }
     // A jump at the foot of a ladder, or off it, is a jump.
-    if at.since_jump < 0.15
-        || read::<i64>(state, &k.tick) - read::<i64>(&mode, &k.jumped_off) < 32
+    if at.since_jump < 0.15 || read::<i64>(state, &k.tick) - read::<i64>(&mode, &k.jumped_off) < 32
     {
         return;
     }

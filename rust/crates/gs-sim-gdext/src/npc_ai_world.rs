@@ -26,17 +26,30 @@ impl GSSimNpcSounds {
     /// Keeps [param sound]; expired ones go first, then the oldest over [param capacity].
     #[func]
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn add(&mut self, sound: Variant, id: i64, now: f64, expires: f64, at: Vector3, radius: f64, capacity: i64) {
+    pub(crate) fn add(
+        &mut self,
+        sound: Variant,
+        id: i64,
+        now: f64,
+        expires: f64,
+        at: Vector3,
+        radius: f64,
+        capacity: i64,
+    ) {
         crate::calls::hit("GSSimNpcSounds.add");
         let capacity = usize::try_from(capacity).unwrap_or(0);
-        self.board.add(sound, id, now, expires, point(at), radius, capacity);
+        self.board
+            .add(sound, id, now, expires, point(at), radius, capacity);
     }
 
     /// The live sounds newer than [param after] that a listener at [param at] hears.
     #[func]
     pub(crate) fn audible(&self, at: Vector3, now: f64, hearing: f64, after: i64) -> VarArray {
         crate::calls::hit("GSSimNpcSounds.audible");
-        self.board.audible(point(at), now, hearing, after).cloned().collect()
+        self.board
+            .audible(point(at), now, hearing, after)
+            .cloned()
+            .collect()
     }
 
     #[func]
@@ -79,17 +92,36 @@ impl GSSimNpcHeat {
 impl GSSimNpcHeat {
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn record(&mut self, channel: StringName, at: Vector3, now: f64, weight: f64, cell: f64, half_life: f64, capacity: i64) {
+    fn record(
+        &mut self,
+        channel: StringName,
+        at: Vector3,
+        now: f64,
+        weight: f64,
+        cell: f64,
+        half_life: f64,
+        capacity: i64,
+    ) {
         crate::calls::hit("GSSimNpcHeat.record");
         let capacity = usize::try_from(capacity).unwrap_or(0);
         let grid = Grid { cell, half_life };
-        self.channel(&channel).record(grid, point(at), now, weight, capacity);
+        self.channel(&channel)
+            .record(grid, point(at), now, weight, capacity);
     }
 
     /// [method record] for every point of [param at], in order.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn record_all(&mut self, channel: StringName, at: PackedVector3Array, now: f64, weight: f64, cell: f64, half_life: f64, capacity: i64) {
+    fn record_all(
+        &mut self,
+        channel: StringName,
+        at: PackedVector3Array,
+        now: f64,
+        weight: f64,
+        cell: f64,
+        half_life: f64,
+        capacity: i64,
+    ) {
         crate::calls::hit("GSSimNpcHeat.record_all");
         if at.is_empty() {
             return;
@@ -102,17 +134,35 @@ impl GSSimNpcHeat {
     }
 
     #[func]
-    fn value_at(&self, channel: StringName, at: Vector3, now: f64, cell: f64, half_life: f64) -> f64 {
+    fn value_at(
+        &self,
+        channel: StringName,
+        at: Vector3,
+        now: f64,
+        cell: f64,
+        half_life: f64,
+    ) -> f64 {
         crate::calls::hit("GSSimNpcHeat.value_at");
         let grid = Grid { cell, half_life };
-        self.channels.get(&channel).map_or(0.0, |c| c.value_at(grid, point(at), now))
+        self.channels
+            .get(&channel)
+            .map_or(0.0, |c| c.value_at(grid, point(at), now))
     }
 
     /// [param shape] is cell size, half life, radius and minimum.
     #[func]
-    pub(crate) fn hottest(&self, channel: StringName, near: Vector3, now: f64, count: i64, shape: PackedFloat64Array) -> PackedVector3Array {
+    pub(crate) fn hottest(
+        &self,
+        channel: StringName,
+        near: Vector3,
+        now: f64,
+        count: i64,
+        shape: PackedFloat64Array,
+    ) -> PackedVector3Array {
         crate::calls::hit("GSSimNpcHeat.hottest");
-        let (&[cell, half_life, radius, minimum], Some(held)) = (shape.as_slice(), self.channels.get(&channel)) else {
+        let (&[cell, half_life, radius, minimum], Some(held)) =
+            (shape.as_slice(), self.channels.get(&channel))
+        else {
             return PackedVector3Array::new();
         };
         let grid = Grid { cell, half_life };
@@ -124,7 +174,14 @@ impl GSSimNpcHeat {
     }
 
     #[func]
-    pub(crate) fn flow_at(&self, channel: StringName, at: Vector3, now: f64, cell: f64, half_life: f64) -> Vector3 {
+    pub(crate) fn flow_at(
+        &self,
+        channel: StringName,
+        at: Vector3,
+        now: f64,
+        cell: f64,
+        half_life: f64,
+    ) -> Vector3 {
         crate::calls::hit("GSSimNpcHeat.flow_at");
         let grid = Grid { cell, half_life };
         self.channels
@@ -152,7 +209,9 @@ impl GSSimNpcHeat {
         let grid = Grid { cell, half_life };
         self.channels
             .get(&channel)
-            .map_or_else(PackedFloat64Array::new, |c| PackedFloat64Array::from(c.rows(grid, now).as_slice()))
+            .map_or_else(PackedFloat64Array::new, |c| {
+                PackedFloat64Array::from(c.rows(grid, now).as_slice())
+            })
     }
 
     #[func]

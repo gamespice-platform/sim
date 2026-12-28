@@ -8,7 +8,8 @@ use godot::prelude::*;
 
 fn f(of: &Gd<Control>, name: &str) -> f64 {
     let v = of.get(name);
-    v.try_to::<f64>().unwrap_or_else(|_| v.try_to::<i64>().unwrap_or(0) as f64)
+    v.try_to::<f64>()
+        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or(0) as f64)
 }
 
 #[derive(GodotClass)]
@@ -74,7 +75,11 @@ fn sync(overlay: &mut Gd<Control>) {
     };
     let size = overlay.get_size();
     // A full-size lens has the full aim's picture from the first frame instead of a new target as the scope rises.
-    let raised = if overlay.get("lens_full_size").booleanize() { 1.0 } else { f(overlay, "fraction") };
+    let raised = if overlay.get("lens_full_size").booleanize() {
+        1.0
+    } else {
+        f(overlay, "fraction")
+    };
     let side = (f64::from(size.x.min(size.y)) * f(overlay, "lens_circle") * raised) as i64;
     let side = side.clamp(64, (f(overlay, "lens_pixels") as i64).max(64)) as i32;
     let want = Vector2i::new(side, side);

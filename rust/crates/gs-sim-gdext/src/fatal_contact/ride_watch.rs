@@ -205,7 +205,14 @@ impl GSSimFcRideWatch {
 impl GSSimFcRideWatch {
     /// After `player` simulated `command` on `tick`: begins, samples, ends or drops its ride. `rides` is
     /// `fc_surf_rides.gd`, on a tick its `begin_tick` answered true.
-    pub(crate) fn turn(&self, rides: &mut Obj, id: i64, player: &Obj, command: &Variant, tick: i64) {
+    pub(crate) fn turn(
+        &self,
+        rides: &mut Obj,
+        id: i64,
+        player: &Obj,
+        command: &Variant,
+        tick: i64,
+    ) {
         KEYS.with(|k| {
             // Out of the map while the script is asked, so a call that clears the watch finds nothing borrowed.
             let track = self.tracks.borrow_mut().remove(&id);
@@ -237,7 +244,11 @@ impl GSSimFcRideWatch {
             grounded: c[MODE] as i64 == GROUND,
         };
         let alive = held::<Object>(player, &k.health).is_some_and(|h| read(&h, &k.alive));
-        if !alive || track.last.is_some_and(|last| f64::from(now.at.distance_to(last)) > JUMPED) {
+        if !alive
+            || track
+                .last
+                .is_some_and(|last| f64::from(now.at.distance_to(last)) > JUMPED)
+        {
             drop_ride(rides, id, track, "moved or died", k);
             track.island = -1;
         }
@@ -252,8 +263,15 @@ impl GSSimFcRideWatch {
         } else if !now.grounded && track.island >= 0 && here < 0 {
             // From the standing state before this tick, so the run-off is in the recording and a bot replaying it starts
             // on the ground too.
-            let from = track.kept.take().and_then(|kept| kept.state(&state, k)).unwrap_or(state);
-            if !rides.call(&k.ride_began, &[id.to_variant(), from.to_variant()]).booleanize() {
+            let from = track
+                .kept
+                .take()
+                .and_then(|kept| kept.state(&state, k))
+                .unwrap_or(state);
+            if !rides
+                .call(&k.ride_began, &[id.to_variant(), from.to_variant()])
+                .booleanize()
+            {
                 return Some(());
             }
             track.riding = true;
@@ -301,8 +319,16 @@ impl GSSimFcRideWatch {
         let near = now.grounded || (rise > -LANDED_FALL && rise < AIRBORNE_RISE);
         let down = {
             let index = index.bind();
-            let down = if near { index.island_within(v3(now.at), DOWN) } else { -1 };
-            if down >= 0 && index.on_island(down, now.at, DOWN) { i64::from(down) } else { -1 }
+            let down = if near {
+                index.island_within(v3(now.at), DOWN)
+            } else {
+                -1
+            };
+            if down >= 0 && index.on_island(down, now.at, DOWN) {
+                i64::from(down)
+            } else {
+                -1
+            }
         };
         if down < 0 {
             track.settled = 0;
@@ -321,7 +347,12 @@ impl GSSimFcRideWatch {
         track.settled = 0;
         close(track);
         let far = f64::from(track.from.distance_to(now.at)) >= MIN_RIDE_METRES;
-        let args = [id.to_variant(), track.from_island.to_variant(), to.to_variant(), far.to_variant()];
+        let args = [
+            id.to_variant(),
+            track.from_island.to_variant(),
+            to.to_variant(),
+            far.to_variant(),
+        ];
         rides.call(&k.ride_ended, &args);
         track.island = to;
         Some(())
@@ -332,7 +363,10 @@ impl GSSimFcRideWatch {
         if let Some(&known) = self.floors.borrow().get(&island) {
             return known;
         }
-        let named = rides.call(&k.canonical, &[island.to_variant()]).try_to().unwrap_or(island);
+        let named = rides
+            .call(&k.canonical, &[island.to_variant()])
+            .try_to()
+            .unwrap_or(island);
         self.floors.borrow_mut().insert(island, named);
         named
     }
@@ -372,11 +406,21 @@ fn take_of(rides: &Obj, id: i64, k: &Keys) -> Option<Gd<GSSimDemoTake>> {
         return None;
     }
     let active = recorder.get(&k._active).try_to::<AnyDictionary>().ok()?;
-    held(&active.get(&id.to_variant())?.try_to::<Obj>().ok()?, &k.take)
+    held(
+        &active.get(&id.to_variant())?.try_to::<Obj>().ok()?,
+        &k.take,
+    )
 }
 
 /// One tick of the ride: where the player was and how fast, and the command the server applied.
-fn sample(rides: &Obj, id: i64, command: &Variant, tick: i64, track: &mut Track, k: &Keys) -> Option<()> {
+fn sample(
+    rides: &Obj,
+    id: i64,
+    command: &Variant,
+    tick: i64,
+    track: &mut Track,
+    k: &Keys,
+) -> Option<()> {
     let command: Obj = command.try_to().ok()?;
     let stick: Vector2 = read(&command, &k.stick);
     let jump = read::<i64>(&command, &k.buttons) & JUMP != 0;
@@ -393,7 +437,12 @@ fn sample(rides: &Obj, id: i64, command: &Variant, tick: i64, track: &mut Track,
         return Some(());
     }
     let mut recorder = held::<Object>(rides, &k.recorder)?;
-    let args = [id.to_variant(), observation.to_variant(), action.to_variant(), tick.to_variant()];
+    let args = [
+        id.to_variant(),
+        observation.to_variant(),
+        action.to_variant(),
+        tick.to_variant(),
+    ];
     recorder.call(&k.sample, &args);
     Some(())
 }
@@ -405,9 +454,16 @@ fn in_pit(map: &Obj, at: Vector3, k: &Keys) -> bool {
     };
     pits.iter_shared().any(|pit| {
         let pit = crate::any_dict::element(&pit);
-        pit.get(&k.pit_box).and_then(|b| b.try_to::<Aabb>().ok()).is_some_and(|b| {
-            let (lo, hi) = (b.position, b.position + b.size);
-            at.x >= lo.x && at.y >= lo.y && at.z >= lo.z && at.x <= hi.x && at.y <= hi.y && at.z <= hi.z
-        })
+        pit.get(&k.pit_box)
+            .and_then(|b| b.try_to::<Aabb>().ok())
+            .is_some_and(|b| {
+                let (lo, hi) = (b.position, b.position + b.size);
+                at.x >= lo.x
+                    && at.y >= lo.y
+                    && at.z >= lo.z
+                    && at.x <= hi.x
+                    && at.y <= hi.y
+                    && at.z <= hi.z
+            })
     })
 }

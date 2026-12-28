@@ -97,14 +97,26 @@ impl GSSimFcKillScreen {
 
     /// Draws one frame of `screen` on `cam` from the recorded `aux`; `behind` hides the screen and keeps it stepped.
     #[func(gd_self)]
-    fn frame(this: Gd<Self>, screen: Script, cam: Gd<Camera3D>, aux: PackedFloat32Array, behind: bool, delta: f64) {
+    fn frame(
+        this: Gd<Self>,
+        screen: Script,
+        cam: Gd<Camera3D>,
+        aux: PackedFloat32Array,
+        behind: bool,
+        delta: f64,
+    ) {
         crate::calls::hit("GSSimFcKillScreen.frame");
         if aux.len() < AUX {
             return;
         }
         let n = NAMES.with(Rc::clone);
         let mask = field(&screen, &n.world_mask).unwrap_or(0);
-        let mut lens = this.clone().bind_mut().lens.get_or_insert_with(GSSimKillLens::new_gd).clone();
+        let mut lens = this
+            .clone()
+            .bind_mut()
+            .lens
+            .get_or_insert_with(GSSimKillLens::new_gd)
+            .clone();
         lens.bind_mut().clear(cam.clone(), mask, delta);
         let shown = !behind;
         put(&mut screen.clone(), &n.visible, shown);
@@ -123,7 +135,11 @@ impl GSSimFcKillScreen {
             }
             if shown {
                 let punch = settle(&n, &screen, delta);
-                kick(cam.clone(), punch, ask(&hands, &n.aim_fov_scale, &[]).unwrap_or(1.0));
+                kick(
+                    cam.clone(),
+                    punch,
+                    ask(&hands, &n.aim_fov_scale, &[]).unwrap_or(1.0),
+                );
             }
         }
         hud(&this, &n, &screen, a, f64::from(cam.get_fov()), other);
@@ -133,7 +149,10 @@ impl GSSimFcKillScreen {
 /// Has the script choose, swap or equip the gun when the kill's weapon changed, the view model holds another, or it is
 /// time to look at the art table again.
 fn hold_gun(this: &Gd<GSSimFcKillScreen>, n: &Names, screen: &Script, a: &[f32], delta: f64) {
-    let key = (field::<StringName>(screen, &n.kill_weapon).unwrap_or_default(), a[WEAPON]);
+    let key = (
+        field::<StringName>(screen, &n.kill_weapon).unwrap_or_default(),
+        a[WEAPON],
+    );
     let mut this = this.clone();
     let due = {
         let mut me = this.bind_mut();
@@ -184,7 +203,11 @@ fn move_hands(
             let clock = field::<f64>(&recoil, &n._clock).unwrap_or(0.0);
             put(&mut recoil, &n._clock, clock + delta.max(0.0));
         } else {
-            tell(screen, &n._fire, &[aux.to_variant(), cam.to_variant(), delta.to_variant()]);
+            tell(
+                screen,
+                &n._fire,
+                &[aux.to_variant(), cam.to_variant(), delta.to_variant()],
+            );
         }
     }
     // Its whole frame, late art and smoothing included: its own processing is off, or the pose would step twice.
@@ -250,8 +273,15 @@ fn settle(n: &Names, screen: &Script, delta: f64) -> Vector2 {
         }
         put(&mut state, &n._offset, offset);
     }
-    let shown = offset * field::<f64>(&recoil, &n.scale).unwrap_or(1.0).clamp(0.0, 5.0) as f32;
-    if shown.is_finite() { shown } else { Vector2::ZERO }
+    let shown = offset
+        * field::<f64>(&recoil, &n.scale)
+            .unwrap_or(1.0)
+            .clamp(0.0, 5.0) as f32;
+    if shown.is_finite() {
+        shown
+    } else {
+        Vector2::ZERO
+    }
 }
 
 fn hud(this: &Gd<GSSimFcKillScreen>, n: &Names, screen: &Script, a: &[f32], fov: f64, other: bool) {
@@ -271,5 +301,9 @@ fn hud(this: &Gd<GSSimFcKillScreen>, n: &Names, screen: &Script, a: &[f32], fov:
         return;
     }
     this.bind_mut().said = Some(now);
-    tell(screen, &n._say_ammo, &[now.0.to_variant(), now.1.to_variant(), any.to_variant()]);
+    tell(
+        screen,
+        &n._say_ammo,
+        &[now.0.to_variant(), now.1.to_variant(), any.to_variant()],
+    );
 }

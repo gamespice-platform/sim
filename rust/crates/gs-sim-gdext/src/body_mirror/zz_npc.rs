@@ -22,10 +22,22 @@ pub(super) fn pull(k: &Keys, behaviour: &mut Gd<Object>) {
         return;
     };
     npc_state(k, &npc, behaviour);
-    write(behaviour, &k.net_anim, read::<i64>(&body, &k.anim).clamp(0, FIVE));
+    write(
+        behaviour,
+        &k.net_anim,
+        read::<i64>(&body, &k.anim).clamp(0, FIVE),
+    );
     write(behaviour, &k.net_flags, read::<i64>(&body, &k.flags) & FIVE);
-    write(behaviour, &k.net_hit, read::<i64>(&body, &k.hit_code) & FIVE);
-    write(behaviour, &k.net_limbs, read::<i64>(&body, &k.limb_mask) & LIMBS);
+    write(
+        behaviour,
+        &k.net_hit,
+        read::<i64>(&body, &k.hit_code) & FIVE,
+    );
+    write(
+        behaviour,
+        &k.net_limbs,
+        read::<i64>(&body, &k.limb_mask) & LIMBS,
+    );
 }
 
 /// A snapshot told of it, though no value need have changed.
@@ -46,6 +58,14 @@ pub(super) fn arrived(k: &Keys, behaviour: &Gd<Object>) {
     write(&mut body, &k.anim, read::<i64>(behaviour, &k.net_anim));
     write(&mut body, &k.flags, read::<i64>(behaviour, &k.net_flags));
     write(&mut body, &k.hit_code, read::<i64>(behaviour, &k.net_hit));
-    write(&mut body, &k.limb_mask, read::<i64>(behaviour, &k.net_limbs));
-    write(&mut body, &k.health, read::<i64>(behaviour, &k.net_health) as f64);
+    write(
+        &mut body,
+        &k.limb_mask,
+        read::<i64>(behaviour, &k.net_limbs),
+    );
+    write(
+        &mut body,
+        &k.health,
+        read::<i64>(behaviour, &k.net_health) as f64,
+    );
 }

@@ -55,7 +55,10 @@ fn walk(z: &Z, to: Vector3, speed: f64, spacing: f64) -> Option<()> {
     if !npc::is_alive(&z.npc) || motion::avoider_of(&z.b).is_some() {
         return None;
     }
-    let own = grid.bind().grid.index_of(read::<i64>(&z.npc, &k.instance_id));
+    let own = grid
+        .bind()
+        .grid
+        .index_of(read::<i64>(&z.npc, &k.instance_id));
     if own < 0 {
         return None;
     }

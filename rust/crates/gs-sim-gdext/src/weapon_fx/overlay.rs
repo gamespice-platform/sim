@@ -152,8 +152,7 @@ impl GSSimViewOverlay {
         else {
             return OFF;
         };
-        if !canvas.is_instance_valid() || !port.is_instance_valid() || !camera.is_instance_valid()
-        {
+        if !canvas.is_instance_valid() || !port.is_instance_valid() || !camera.is_instance_valid() {
             return OFF;
         }
         let shown = source.filter(|s| active && s.is_inside_tree() && s.is_current());

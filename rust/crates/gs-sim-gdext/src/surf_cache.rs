@@ -37,7 +37,13 @@ impl GSSimSurfCache {
     #[cfg(feature = "motor")]
     /// `GSBotSurfPilot._follow` and the entry `ahead` ticks on: the followed entry's action and that
     /// one. Sticky: the ride followed is kept unless another is much nearer.
-    pub(crate) fn aim(&self, following: &mut i64, ahead: i64, p: Vec3, v: Vec3) -> Option<(i64, i64)> {
+    pub(crate) fn aim(
+        &self,
+        following: &mut i64,
+        ahead: i64,
+        p: Vec3,
+        v: Vec3,
+    ) -> Option<(i64, i64)> {
         let anywhere = i64::from(self.cache.nearest(p, v));
         let held = usize::try_from(*following).ok();
         let end = held.and_then(|i| self.ride_ends.get(i).copied());
@@ -130,7 +136,8 @@ impl GSSimSurfCache {
         let v = Vec3::new(velocity.x, velocity.y, velocity.z);
         let stretch = from.max(0) as usize..end.max(0) as usize;
         let near = self.cache.nearest_in(stretch, p, v);
-        let elsewhere = usize::try_from(anywhere).map_or(f64::INFINITY, |i| self.cache.distance_squared(i, p, v));
+        let elsewhere = usize::try_from(anywhere)
+            .map_or(f64::INFINITY, |i| self.cache.distance_squared(i, p, v));
         match near {
             Some((i, d)) if d <= ratio * elsewhere + slack => i as i64,
             _ => anywhere,

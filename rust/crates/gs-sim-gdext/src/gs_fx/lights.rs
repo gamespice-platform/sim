@@ -134,8 +134,11 @@ impl GSSimFxLightPool {
         light.set_param(Param::RANGE, range as f32);
         light.set_visible(true);
         if root.is_inside_tree() {
-            let back = Callable::from_object_method(&self.to_gd(), "release").bind(&[light.to_variant()]);
-            root.get_tree().create_timer(seconds).connect("timeout", &back);
+            let back =
+                Callable::from_object_method(&self.to_gd(), "release").bind(&[light.to_variant()]);
+            root.get_tree()
+                .create_timer(seconds)
+                .connect("timeout", &back);
         }
         Some(light)
     }
@@ -206,7 +209,13 @@ impl GSSimFxMeshPool {
 impl GSSimFxMeshPool {
     /// Builds `count` instances of `mesh` under `root`, drawn so the shader compiles, until `settle`.
     #[func]
-    fn prewarm(&mut self, mut root: Gd<Node>, mesh: Option<Gd<Mesh>>, material: Option<Gd<Material>>, count: i64) {
+    fn prewarm(
+        &mut self,
+        mut root: Gd<Node>,
+        mesh: Option<Gd<Mesh>>,
+        material: Option<Gd<Material>>,
+        count: i64,
+    ) {
         crate::calls::hit("GSSimFxMeshPool.prewarm");
         for _ in 0..count.max(0) {
             let mut quad = self.make(&mut root);
@@ -276,7 +285,9 @@ impl GSSimFxMeshPool {
         let keep = self.peak.max(self.floor_count);
         let mut freed = 0;
         while self.built > keep {
-            let Some(mut quad) = self.free.pop() else { break };
+            let Some(mut quad) = self.free.pop() else {
+                break;
+            };
             quad.queue_free();
             self.built -= 1;
             freed += 1;

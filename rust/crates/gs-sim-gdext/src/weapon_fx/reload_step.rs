@@ -130,7 +130,10 @@ fn seated_at(seq: &Gd<Object>, k: &StepNames) -> f64 {
         phases
             .iter_shared()
             .map(|p| element(&p))
-            .find(|p| p.get("name").is_some_and(|n| n.stringify() == GString::from(name)))
+            .find(|p| {
+                p.get("name")
+                    .is_some_and(|n| n.stringify() == GString::from(name))
+            })
             .map(|p| ["t0", "t1"].map(|end| p.get(end).map_or(0.0, |t| number(&t))))
             .unwrap_or([-1.0, -1.0])
     };
@@ -235,10 +238,8 @@ pub(super) fn turn(node: &mut Gd<Node3D>, rest: Transform3D, row: &VarDictionary
 
 /// The cover and the drum as the composed reload has them at `f`.
 fn move_parts(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
-    let (Some(mut seq), Some(art)) = (
-        alive::<Object>(view, &k.seq),
-        alive::<Object>(view, &k.art),
-    ) else {
+    let (Some(mut seq), Some(art)) = (alive::<Object>(view, &k.seq), alive::<Object>(view, &k.art))
+    else {
         return;
     };
     let row = element(&art.get(&k.reload));
@@ -258,7 +259,12 @@ fn move_parts(view: &mut Gd<Node3D>, f: f64, k: &StepNames) {
         swing_cover(view, &element(&cover), at(COVER), k);
     }
     if let (Some(mut drum), Some(spec)) = (drum, row.get("drum")) {
-        turn(&mut drum, read(view, &k.drum_rest), &element(&spec), at(DRUM));
+        turn(
+            &mut drum,
+            read(view, &k.drum_rest),
+            &element(&spec),
+            at(DRUM),
+        );
     }
 }
 

@@ -137,7 +137,10 @@ fn roll(walk: &Walk<'_>, at: usize, count: usize, excluded: &[i64], k: &Keys) ->
         })
         .collect();
     let salt = read::<i64>(&node, &k.salt);
-    let unit = chance::unit(tick_index(&walk.ctx, k).wrapping_add(salt), salt ^ 0x1b87_3593);
+    let unit = chance::unit(
+        tick_index(&walk.ctx, k).wrapping_add(salt),
+        salt ^ 0x1b87_3593,
+    );
     chance::pick(&weights, excluded, unit).map_or(-1, |i| i as i64)
 }
 

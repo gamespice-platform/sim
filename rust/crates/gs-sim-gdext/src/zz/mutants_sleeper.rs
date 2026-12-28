@@ -66,7 +66,11 @@ fn flee(s: &Special) {
     z.put(&z.k.forced, StringName::default());
     let here = z.here();
     let at = z.survivor_at(&z.get(&s.m.quarry));
-    let away = if at == Vector3::INF { s.facing() } else { flat(here - at) };
+    let away = if at == Vector3::INF {
+        s.facing()
+    } else {
+        flat(here - at)
+    };
     let to = z.snap_to_nav(here + super::mutants::norm(away) * 10.0);
     s.walk(to, z.move_speed(), 1.0, anim::RUN);
     if z.in_state_for() > z.tune("flee_seconds", 10.0)
@@ -123,7 +127,12 @@ fn runs(s: &Special, id: &StringName) -> bool {
     s.player(id)
         .and_then(|player| held::<Object>(&player, &s.m.controller))
         .and_then(|controller| held::<Object>(&controller, &s.m.state))
-        .and_then(|mut state| state.call("horizontal_speed", &[]).try_to_relaxed::<f64>().ok())
+        .and_then(|mut state| {
+            state
+                .call("horizontal_speed", &[])
+                .try_to_relaxed::<f64>()
+                .ok()
+        })
         .is_some_and(|speed| speed > 3.5)
 }
 

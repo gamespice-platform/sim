@@ -120,9 +120,10 @@ impl GSSimFcOwnCommand {
     ) {
         crate::calls::hit("GSSimFcOwnCommand.fill");
         KEYS.with(|k| {
-            let (Some(mut clock), Some(config)) =
-                (held::<Object>(&net, &k.clock), held::<Object>(&net, &k.config))
-            else {
+            let (Some(mut clock), Some(config)) = (
+                held::<Object>(&net, &k.clock),
+                held::<Object>(&net, &k.config),
+            ) else {
                 return;
             };
             let tick: i64 = read(&command, &k.tick);
@@ -143,7 +144,15 @@ impl GSSimFcOwnCommand {
             // the server kept one lag and the replay used the other, and bumps diverged.
             if tick != self.tick {
                 self.tick = tick;
-                self.measure(k, tick, received, &drawn, &mut clock, interpolator.clone(), game.as_ref());
+                self.measure(
+                    k,
+                    tick,
+                    received,
+                    &drawn,
+                    &mut clock,
+                    interpolator.clone(),
+                    game.as_ref(),
+                );
                 write(&mut bridge, &k.lag_for_q, self.lag_q);
                 write(&mut bridge, &k.back_for, self.back);
                 write(&mut bridge, &k.span_for, self.span);
@@ -160,9 +169,18 @@ impl GSSimFcOwnCommand {
                     self.targets_tick = tick;
                     let cap = read::<f64>(&config, &k.max_extrapolation_sec) * config_rate;
                     self.targets = match (interpolator, game.as_ref(), roster) {
-                        (Some(i), Some(g), Some(r)) => {
-                            self.named(k, tick, &command, &drawn, i, g, player.as_ref(), r, eye, cap)
-                        }
+                        (Some(i), Some(g), Some(r)) => self.named(
+                            k,
+                            tick,
+                            &command,
+                            &drawn,
+                            i,
+                            g,
+                            player.as_ref(),
+                            r,
+                            eye,
+                            cap,
+                        ),
                         _ => VarArray::new(),
                     };
                     write(&mut bridge, &k.targets_for, self.targets.clone());
@@ -170,7 +188,11 @@ impl GSSimFcOwnCommand {
                 write(&mut command, &k.view_targets, self.targets.clone());
             }
             if attack {
-                write(&mut command, &k.weapon, in_hand(k, player.as_ref(), tick, &weapons));
+                write(
+                    &mut command,
+                    &k.weapon,
+                    in_hand(k, player.as_ref(), tick, &weapons),
+                );
             }
             let solid = game
                 .as_ref()
@@ -224,7 +246,11 @@ impl GSSimFcOwnCommand {
         let game_rate = read::<i64>(game, &k.tick_rate) as f64;
         let lag = view.min((unlag * 0.001).min(LAG_MAX_SEC) * game_rate);
         self.render = tick as f64 - view;
-        let pair: Vector2i = ask(&mut interpolator, &k.bracket_at, &[(tick as f64 - lag).to_variant()]);
+        let pair: Vector2i = ask(
+            &mut interpolator,
+            &k.bracket_at,
+            &[(tick as f64 - lag).to_variant()],
+        );
         let (older, newer) = (i64::from(pair.x), i64::from(pair.y));
         if older >= 0 && tick - older < 1 << BACK_BITS && newer - older < 1 << SPAN_BITS {
             self.back = tick - older;
@@ -269,7 +295,9 @@ impl GSSimFcOwnCommand {
         } else {
             -2.0
         };
-        let from = feet.map_or(Vector3::splat(f32::INFINITY), |f| f + Vector3::new(0.0, eye as f32, 0.0));
+        let from = feet.map_or(Vector3::splat(f32::INFINITY), |f| {
+            f + Vector3::new(0.0, eye as f32, 0.0)
+        });
         let room = if self.back >= 0 {
             (tick - self.back, tick - self.back + self.span)
         } else {
@@ -315,7 +343,11 @@ fn in_hand(k: &Keys, player: Option<&Obj>, tick: i64, weapons: &VarDictionary) -
     {
         return 0;
     }
-    let def = arsenal.call(&k.current_def, &[]).try_to::<Option<Obj>>().ok().flatten();
+    let def = arsenal
+        .call(&k.current_def, &[])
+        .try_to::<Option<Obj>>()
+        .ok()
+        .flatten();
     let Some(def) = def else {
         return 0;
     };
@@ -323,7 +355,10 @@ fn in_hand(k: &Keys, player: Option<&Obj>, tick: i64, weapons: &VarDictionary) -
     if id.is_empty() {
         return 0;
     }
-    weapons.get(&id).and_then(|at| at.try_to::<i64>().ok()).map_or(0, |at| at + 1)
+    weapons
+        .get(&id)
+        .and_then(|at| at.try_to::<i64>().ok())
+        .map_or(0, |at| at + 1)
 }
 
 fn ask<T: FromGodot + Default>(of: &mut Obj, method: &StringName, args: &[Variant]) -> T {

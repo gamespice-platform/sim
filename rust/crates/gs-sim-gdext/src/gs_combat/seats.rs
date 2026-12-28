@@ -136,13 +136,16 @@ impl Seat {
     /// On a quiet tick, whether [`Turn::rig_stands`] would hold.
     fn rig_unmoved(&self, o: &Own) -> bool {
         self.stock
-            && self.set_node().is_some_and(|s| read::<i64>(s, &o.revision) == self.rig_seen)
+            && self
+                .set_node()
+                .is_some_and(|s| read::<i64>(s, &o.revision) == self.rig_seen)
             && InstanceId::try_from_i64(self.owner).is_some_and(InstanceId::lookup_validity)
     }
 
     /// On a quiet tick, whether [`Turn::look`] would find nothing new.
     fn settled(&self, o: &Own) -> bool {
-        self.health().is_some_and(|h| read::<bool>(h, &o.alive) == self.was_alive)
+        self.health()
+            .is_some_and(|h| read::<bool>(h, &o.alive) == self.was_alive)
             && self.immune.is_empty()
             && self.rig_unmoved(o)
     }
@@ -217,7 +220,11 @@ fn owner_of(o: &Own, set_node: &Gd<Node3D>) -> i64 {
         .flatten();
     let owner = kept.or_else(|| {
         let mut set_node = set_node.clone();
-        set_node.call(&o.entity_owner, &[]).try_to::<Option<Gd<Node>>>().ok().flatten()
+        set_node
+            .call(&o.entity_owner, &[])
+            .try_to::<Option<Gd<Node>>>()
+            .ok()
+            .flatten()
     });
     owner.map_or(0, |n| n.instance_id().to_i64())
 }
@@ -268,7 +275,12 @@ impl Seats {
             s.owed = true;
             self.players.push(s);
         }
-        self.player_at = self.players.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
+        self.player_at = self
+            .players
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.id, i))
+            .collect();
         self.order = ids.clone();
         self.sets_seen = -1;
         self.rigs_owed = true;
@@ -303,7 +315,12 @@ impl Seats {
         s.boxes = set_node
             .call(&o.hitboxes, &[])
             .try_to::<AnyArray>()
-            .map(|boxes| boxes.iter_shared().filter_map(|b| b.try_to::<Obj>().ok()).collect())
+            .map(|boxes| {
+                boxes
+                    .iter_shared()
+                    .filter_map(|b| b.try_to::<Obj>().ok())
+                    .collect()
+            })
             .unwrap_or_default();
         s.rig_seen = read(&set_node, &o.revision);
         s.stock = plain(&set_node, "gs_hitbox_set.gd");
@@ -331,9 +348,16 @@ impl Seats {
             s.misfit = s.misfit || !read::<bool>(&hitbox, &o.enabled) || !hangs;
             let group: StringName = if BOXES.own(&hitbox) == 0 {
                 let own: StringName = read(&hitbox, &o.group);
-                if own.is_empty() { o.generic.clone() } else { own }
+                if own.is_empty() {
+                    o.generic.clone()
+                } else {
+                    own
+                }
             } else {
-                hitbox.call(&o.effective_group, &[]).try_to().unwrap_or_default()
+                hitbox
+                    .call(&o.effective_group, &[])
+                    .try_to()
+                    .unwrap_or_default()
             };
             let half: Vector3 = read(&hitbox, &o.half_extents);
             let height: f64 = read(&hitbox, &o.height);
@@ -357,7 +381,10 @@ impl Seats {
                     hitbox.set_meta(&o.stand_h, &height.to_variant());
                 }
                 let noted = |name: &StringName| {
-                    hitbox.get_meta(name).try_to_relaxed::<f64>().unwrap_or_default()
+                    hitbox
+                        .get_meta(name)
+                        .try_to_relaxed::<f64>()
+                        .unwrap_or_default()
                 };
                 row[9] = noted(&o.stand_y);
                 row[10] = noted(&o.stand_h);
@@ -408,18 +435,32 @@ impl<'a> Turn<'a> {
 
     fn health_of(&self, id: i64) -> Option<Obj> {
         if BASES.own(&self.manager) & HEALTH_OF != 0 {
-            let said = self.manager.clone().call(&self.o.health_of, &[id.to_variant()]);
+            let said = self
+                .manager
+                .clone()
+                .call(&self.o.health_of, &[id.to_variant()]);
             return said.try_to::<Option<Obj>>().ok().flatten();
         }
-        entry(self.healths.get_or_init(|| dictionary(&self.manager, &self.o.healths)), id)
+        entry(
+            self.healths
+                .get_or_init(|| dictionary(&self.manager, &self.o.healths)),
+            id,
+        )
     }
 
     fn hitboxes_of(&self, id: i64) -> Option<Gd<Node3D>> {
         let set_node = if BASES.own(&self.manager) & HITBOXES_OF != 0 {
-            let said = self.manager.clone().call(&self.o.hitboxes_of, &[id.to_variant()]);
+            let said = self
+                .manager
+                .clone()
+                .call(&self.o.hitboxes_of, &[id.to_variant()]);
             said.try_to::<Option<Obj>>().ok().flatten()
         } else {
-            entry(self.sets.get_or_init(|| dictionary(&self.manager, &self.o.sets)), id)
+            entry(
+                self.sets
+                    .get_or_init(|| dictionary(&self.manager, &self.o.sets)),
+                id,
+            )
         };
         set_node?.try_cast().ok()
     }
@@ -462,7 +503,10 @@ impl<'a> Turn<'a> {
                 if *kind == o.all {
                     return -1;
                 }
-                let kind = self.manager.clone().call(&o.damage_type, &[kind.to_variant()]);
+                let kind = self
+                    .manager
+                    .clone()
+                    .call(&o.damage_type, &[kind.to_variant()]);
                 defs.call(&o.type_of, &[kind]).try_to().unwrap_or(-1)
             })
             .collect()
@@ -474,7 +518,10 @@ impl<'a> Turn<'a> {
             sets: read(&self.manager, &self.o.sets_revision),
             healths: read(&self.manager, &self.o.healths_revision),
             immunity: self.immunity.as_ref().map(Gd::instance_id),
-            immunity_revision: self.immunity.as_ref().map_or(-1, |i| read(i, &self.o.revision)),
+            immunity_revision: self
+                .immunity
+                .as_ref()
+                .map_or(-1, |i| read(i, &self.o.revision)),
         }
     }
 
@@ -482,7 +529,10 @@ impl<'a> Turn<'a> {
     fn note_stamps(&self, st: &mut Seats) {
         st.stamps = self.stamps();
         st.stamps.tell = plain(&self.manager, "gs_combat_manager.gd")
-            && self.immunity.as_ref().is_none_or(|i| plain(i, "gs_damage_immunity.gd"));
+            && self
+                .immunity
+                .as_ref()
+                .is_none_or(|i| plain(i, "gs_damage_immunity.gd"));
     }
 
     fn rig_stands(&self, s: &Seat) -> bool {
@@ -492,7 +542,9 @@ impl<'a> Turn<'a> {
         match set_node {
             _ if !same => false,
             None => true,
-            Some(n) => read::<i64>(&n, &self.o.revision) == s.rig_seen && owner_of(self.o, &n) == s.owner,
+            Some(n) => {
+                read::<i64>(&n, &self.o.revision) == s.rig_seen && owner_of(self.o, &n) == s.owner
+            }
         }
     }
 
@@ -500,7 +552,8 @@ impl<'a> Turn<'a> {
     fn look(&self, s: &mut Seat) -> bool {
         let mut rigs = false;
         let health = self.health_of(s.id);
-        if health.as_ref().map(Gd::instance_id) != s.health.as_ref().map(Gd::instance_id_unchecked) {
+        if health.as_ref().map(Gd::instance_id) != s.health.as_ref().map(Gd::instance_id_unchecked)
+        {
             s.owed = true;
             // Who is asked how it stands goes over with the rigs.
             rigs = true;
@@ -564,7 +617,12 @@ impl<'a> Turn<'a> {
                 continue;
             }
             s.told = false;
-            let args = [s.id.to_variant(), (rig as i64).to_variant(), self.guard(s), immune_row(s)];
+            let args = [
+                s.id.to_variant(),
+                (rig as i64).to_variant(),
+                self.guard(s),
+                immune_row(s),
+            ];
             s.owed = !self.world_says(&o.set_target, &args);
         }
         self.send_guests(st);
@@ -598,7 +656,11 @@ impl<'a> Turn<'a> {
         let mut healths = VarArray::new();
         let mut numbers: Vec<i64> = Vec::new();
         st.held_targets = 0;
-        let rows = st.players.iter().map(|s| (s, false)).chain(st.guests.iter().map(|s| (s, true)));
+        let rows = st
+            .players
+            .iter()
+            .map(|s| (s, false))
+            .chain(st.guests.iter().map(|s| (s, true)));
         for (s, guest) in rows {
             let (Some(health), Some(_)) = (s.health(), s.set_node()) else {
                 if guest {
@@ -639,12 +701,18 @@ impl<'a> Turn<'a> {
         }
         let mut old: HashMap<i64, Seat> = st.guests.drain(..).map(|s| (s.id, s)).collect();
         for id in ids {
-            st.guests.push(old.remove(&id).unwrap_or_else(|| Seat::new(id)));
+            st.guests
+                .push(old.remove(&id).unwrap_or_else(|| Seat::new(id)));
         }
         for id in old.into_keys() {
             self.world.bind_mut().remove_guest(id);
         }
-        st.guest_at = st.guests.iter().enumerate().map(|(i, s)| (s.id, i)).collect();
+        st.guest_at = st
+            .guests
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.id, i))
+            .collect();
         st.rigs_owed = true;
     }
 
@@ -658,8 +726,13 @@ impl<'a> Turn<'a> {
             }
             s.told = false;
             let team = self.team_of(s.id);
-            let args =
-                [s.id.to_variant(), s.rig_at.to_variant(), team.to_variant(), self.guard(s), immune_row(s)];
+            let args = [
+                s.id.to_variant(),
+                s.rig_at.to_variant(),
+                team.to_variant(),
+                self.guard(s),
+                immune_row(s),
+            ];
             s.owed = !self.world_says(&self.o.set_guest, &args);
         }
     }
@@ -743,7 +816,10 @@ impl<'a> Turn<'a> {
     /// The damage types and the hit groups' scales. The exporter sends them too, so it is told the scales.
     fn send_types(&mut self, st: &mut Seats) {
         let o = self.o;
-        let table = self.resolver.as_ref().and_then(|r| held::<Object>(r, &o.hit_groups));
+        let table = self
+            .resolver
+            .as_ref()
+            .and_then(|r| held::<Object>(r, &o.hit_groups));
         let mut scales = Vec::new();
         if let Some(mut table) = table {
             if TABLES.own(&table) == 0 {
@@ -759,7 +835,8 @@ impl<'a> Turn<'a> {
                 }
                 scales.extend(st.groups.iter().map(|g| named(&costs, g).unwrap_or(1.0)));
             } else {
-                let known: PackedStringArray = table.call(&o.names, &[]).try_to().unwrap_or_default();
+                let known: PackedStringArray =
+                    table.call(&o.names, &[]).try_to().unwrap_or_default();
                 for group in known.as_slice() {
                     st.group_number(&StringName::from(group));
                 }
@@ -772,7 +849,10 @@ impl<'a> Turn<'a> {
         let Some(mut defs) = held::<Object>(&self.native, &o.defs) else {
             return;
         };
-        let known = defs.get(&o.types).try_to::<AnyArray>().map_or(0, |t| t.len() as i64);
+        let known = defs
+            .get(&o.types)
+            .try_to::<AnyArray>()
+            .map_or(0, |t| t.len() as i64);
         if known == st.types_sent && scales == st.scales {
             return;
         }
@@ -857,9 +937,19 @@ impl<'a> Turn<'a> {
         ""
     }
 
-    fn send_body(&mut self, s: &mut Seat, guest: bool, quiet: bool, is_held: &mut bool) -> &'static str {
+    fn send_body(
+        &mut self,
+        s: &mut Seat,
+        guest: bool,
+        quiet: bool,
+        is_held: &mut bool,
+    ) -> &'static str {
         let o = self.o;
-        let stands = if quiet { s.rig_unmoved(o) } else { self.rig_stands(s) };
+        let stands = if quiet {
+            s.rig_unmoved(o)
+        } else {
+            self.rig_stands(s)
+        };
         if s.owed || !stands {
             return "a target changed within the tick";
         }
@@ -874,7 +964,11 @@ impl<'a> Turn<'a> {
         if s.misfit {
             return "a hit box is off or hangs elsewhere";
         }
-        if self.tell(s, is_held) { "" } else { "a target was refused" }
+        if self.tell(s, is_held) {
+            ""
+        } else {
+            "a target was refused"
+        }
     }
 
     /// Whose vitals the world lost or never had: a target made again there, whoever did it.
@@ -916,7 +1010,10 @@ impl<'a> Turn<'a> {
         let Some(standing) = &self.standing else {
             return;
         };
-        let row: Row = standing.call(&[s.id.to_variant()]).try_to().unwrap_or_default();
+        let row: Row = standing
+            .call(&[s.id.to_variant()])
+            .try_to()
+            .unwrap_or_default();
         if row == s.stood {
             return;
         }
@@ -1122,9 +1219,11 @@ impl GSSimBodySeats {
     #[func]
     fn send_bodies(&self, native: Gd<Object>) -> GString {
         crate::calls::hit("GSSimBodySeats.send_bodies");
-        self.with(native, |turn, seats| turn.send_bodies(seats, &self.asks_all))
-            .unwrap_or("there is no world or no manager")
-            .into()
+        self.with(native, |turn, seats| {
+            turn.send_bodies(seats, &self.asks_all)
+        })
+        .unwrap_or("there is no world or no manager")
+        .into()
     }
 
     /// [param id]'s health as the script has it, sent again after the script resolved a shot in between.

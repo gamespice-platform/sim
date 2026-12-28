@@ -131,7 +131,12 @@ impl GSSimFiredQueue {
 
 impl GSSimFiredQueue {
     /// One body's shot. No borrow of the queue is held over a call into script: a gun's hook may fire another.
-    pub(crate) fn draw(this: &Gd<Self>, mut body: Gd<Object>, kind: i64, rounds: i64) -> Option<()> {
+    pub(crate) fn draw(
+        this: &Gd<Self>,
+        mut body: Gd<Object>,
+        kind: i64,
+        rounds: i64,
+    ) -> Option<()> {
         let mut held: Gd<Node3D> = field(&body, &StringName::from("held"))?;
         let health: Gd<Object> = field(&body, &StringName::from("health"))?;
         if !field::<bool>(&health, &StringName::from("alive"))? {

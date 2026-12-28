@@ -8,7 +8,12 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 
 names!(Keys {
-    bot_move, bot_fire, bot_scripted, append, get, set,
+    bot_move,
+    bot_fire,
+    bot_scripted,
+    append,
+    get,
+    set,
 });
 
 thread_local! {
@@ -39,10 +44,18 @@ impl GSSimFcOfflineBots {
     /// by a tool (`bot_scripted`) writes its own commands and is left out. `known` holds the minds by id; one it does
     /// not have is made with `make(id)`, once a bot.
     #[func]
-    fn gather(&self, bots: AnyDictionary, known: AnyDictionary, make: Callable, driven: AnyArray, minds: AnyArray) {
+    fn gather(
+        &self,
+        bots: AnyDictionary,
+        known: AnyDictionary,
+        make: Callable,
+        driven: AnyArray,
+        minds: AnyArray,
+    ) {
         crate::calls::hit("GSSimFcOfflineBots.gather");
         KEYS.with(|k| {
-            let (driven, minds, known) = (driven.to_variant(), minds.to_variant(), known.to_variant());
+            let (driven, minds, known) =
+                (driven.to_variant(), minds.to_variant(), known.to_variant());
             for (id, bot) in bots.iter_shared() {
                 let Ok(body) = bot.try_to::<Obj>() else {
                     continue;
@@ -74,7 +87,10 @@ impl GSSimFcOfflineBots {
                 let Some(pair) = made.get(at).and_then(|m| m.try_to::<AnyArray>().ok()) else {
                     continue;
                 };
-                let (step, fire) = (pair.get(0).unwrap_or_default(), pair.get(1).unwrap_or_default());
+                let (step, fire) = (
+                    pair.get(0).unwrap_or_default(),
+                    pair.get(1).unwrap_or_default(),
+                );
                 bot.set_meta(&k.bot_move, &step);
                 bot.set_meta(&k.bot_fire, &fire);
                 moves.call(&k.append, &[step]);

@@ -206,7 +206,9 @@ impl Rig {
             .collect();
         // One leg is no pair to walk on.
         let rows = if rows.len() == 2 { rows } else { Vec::new() };
-        let above = rows.first().map_or(-1, |l| skeleton.get_bone_parent(l.upper));
+        let above = rows
+            .first()
+            .map_or(-1, |l| skeleton.get_bone_parent(l.upper));
         let (pelvis_name, pelvis_rest) = if above >= 0 {
             (
                 skeleton.get_bone_name(above).to_string(),
@@ -528,7 +530,11 @@ fn flinch<P: Pose>(p: &mut P, n: &Names, m: &Motion) {
     let snap = (m.flinch * std::f64::consts::PI).sin() * 0.45;
     let axis = Vec3::new(-1.0, 0.0, (m.flinch_side * 0.4) as f32).normalized();
     turn(p, n.torso, axis, snap);
-    let head = if m.flinch_region == HEADSHOT { 1.7 } else { -0.5 };
+    let head = if m.flinch_region == HEADSHOT {
+        1.7
+    } else {
+        -0.5
+    };
     turn(p, n.head, RIGHT, -snap * head);
     let i = usize::from(m.flinch_side <= 0.0);
     match m.flinch_region {

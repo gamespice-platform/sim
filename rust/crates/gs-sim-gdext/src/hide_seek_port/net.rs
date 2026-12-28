@@ -125,7 +125,10 @@ impl GSSimHideSeekNet {
                 packet.set("delta", &dt.to_variant());
                 packet.set("move", &command.to_variant());
                 if let Some(mut hulls) = m::held(&game, "hull_view") {
-                    hulls.call("fill", &[packet.to_variant(), tick.to_variant(), Variant::nil()]);
+                    hulls.call(
+                        "fill",
+                        &[packet.to_variant(), tick.to_variant(), Variant::nil()],
+                    );
                 }
                 inputs.call("push", &[packet.to_variant()]);
                 packet
@@ -173,13 +176,7 @@ impl GSSimHideSeekNet {
     /// One player's tick. On the authority the whole game ticks as one; a predicting client simulates its one player
     /// with the hold modifier the server applies, which travels in the movement state.
     #[func]
-    fn simulate(
-        &self,
-        behaviour: Gd<Object>,
-        tick: i64,
-        delta: f64,
-        timer_scale: f64,
-    ) {
+    fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
         crate::calls::hit("GSSimHideSeekNet.simulate");
         let Some(player) = m::held(&behaviour, "player") else {
             return;
@@ -195,12 +192,17 @@ impl GSSimHideSeekNet {
             if let Some(mut last) = m::held(&behaviour, "last_move") {
                 controller.call("apply_command", &[last.call("duplicate_command", &[])]);
             }
-            if let Some(mut game) = m::held(&behaviour, "bridge").and_then(|b| m::held(&b, "game")) {
+            if let Some(mut game) = m::held(&behaviour, "bridge").and_then(|b| m::held(&b, "game"))
+            {
                 let step = Callable::from_object_method(&controller, "simulate_tick")
                     .bind(&[tick.to_variant(), delta.to_variant()]);
                 game.call(
                     "step_against_view",
-                    &[player.get("player_id"), tick.to_variant(), step.to_variant()],
+                    &[
+                        player.get("player_id"),
+                        tick.to_variant(),
+                        step.to_variant(),
+                    ],
                 );
             }
         }

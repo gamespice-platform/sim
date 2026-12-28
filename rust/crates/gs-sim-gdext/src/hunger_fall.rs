@@ -137,8 +137,13 @@ impl Fall {
             LAUNCH => {
                 let air = self.air_time();
                 let u = (self.age / air).clamp(0.0, 1.0) as f32;
-                let distance = self.radius * self.force * (r.launch_along * 0.32 + r.hit_push * 0.08 + 0.4);
-                let after = if self.age > air { self.slide() * 0.4 * self.ease(air + 0.4) } else { 0.0 };
+                let distance =
+                    self.radius * self.force * (r.launch_along * 0.32 + r.hit_push * 0.08 + 0.4);
+                let after = if self.age > air {
+                    self.slide() * 0.4 * self.ease(air + 0.4)
+                } else {
+                    0.0
+                };
                 at + dir * (distance * u + after)
             }
             _ => at,
@@ -162,20 +167,30 @@ impl Fall {
         if self.style == TOPPLE {
             return (0.0, one * lerp(1.0, 0.6, self.ease(0.3)));
         }
-        let stiff = (lie * 0.6 * self.ease(0.5), one * lerp(1.0, 0.85, self.ease(0.5)));
+        let stiff = (
+            lie * 0.6 * self.ease(0.5),
+            one * lerp(1.0, 0.85, self.ease(0.5)),
+        );
         let Some(r) = self.reaction.as_ref().filter(|_| self.style != STIFF) else {
             return stiff;
         };
         match r.pose {
             LIMP => (lie * self.ease(0.5), one * lerp(1.0, 0.85, self.ease(0.5))),
-            CRUMPLE => (lie * 0.3 * self.ease(0.7), one * lerp(1.0, 0.62, self.ease(0.7))),
+            CRUMPLE => (
+                lie * 0.3 * self.ease(0.7),
+                one * lerp(1.0, 0.62, self.ease(0.7)),
+            ),
             FACE_PLANT => (
                 (self.dir.y.atan2(self.dir.x) + PI * 0.5) * self.ease(0.22),
-                Vector2::new(lerp(1.0, 1.2, self.ease(0.22)), lerp(1.0, 0.4, self.ease(0.22))),
+                Vector2::new(
+                    lerp(1.0, 1.2, self.ease(0.22)),
+                    lerp(1.0, 0.4, self.ease(0.22)),
+                ),
             ),
             LAUNCH => {
                 let u = (self.age / self.air_time()).clamp(0.0, 1.0) as f32;
-                let turn = self.spin * TAU * (0.6 + r.launch_up * 0.1) * (1.0 - (1.0 - u).powf(1.6));
+                let turn =
+                    self.spin * TAU * (0.6 + r.launch_up * 0.1) * (1.0 - (1.0 - u).powf(1.6));
                 (turn, one * (1.0 + self.height() * 0.8) * lerp(1.0, 0.85, u))
             }
             _ => (0.0, one),
@@ -189,7 +204,10 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 
 /// Whether the player is back in `world`'s arena, with a piece to stand on.
 fn back(world: &Option<Obj>, id: i64) -> bool {
-    let Some(monsters) = world.as_ref().and_then(|w| read::<VarDictionary>(w, &"_monsters".into())) else {
+    let Some(monsters) = world
+        .as_ref()
+        .and_then(|w| read::<VarDictionary>(w, &"_monsters".into()))
+    else {
         return false;
     };
     let Some(monster) = monsters.get(id).and_then(|v| v.try_to::<Obj>().ok()) else {
@@ -205,7 +223,8 @@ fn release(o: &mut Obj, hide: bool) {
         return;
     }
     o.set("_released", &true.to_variant());
-    let Some(mut rider) = read::<Gd<Node2D>>(o, &"rider".into()).filter(|r| r.is_instance_valid()) else {
+    let Some(mut rider) = read::<Gd<Node2D>>(o, &"rider".into()).filter(|r| r.is_instance_valid())
+    else {
         return;
     };
     rider.set_rotation(0.0);
@@ -245,7 +264,11 @@ pub fn advance(falls: &AnyArray, world: Option<Obj>, delta: f64) -> i64 {
                 let Ok(mut bit) = bit.try_to::<VarDictionary>() else {
                     continue;
                 };
-                let of = |key: &str| bit.get(key).and_then(|v| v.try_to::<Vector2>().ok()).unwrap_or_default();
+                let of = |key: &str| {
+                    bit.get(key)
+                        .and_then(|v| v.try_to::<Vector2>().ok())
+                        .unwrap_or_default()
+                };
                 let vel = of("vel") * damp;
                 let pos = of("pos") + vel * delta as f32;
                 bit.set("vel", vel);
@@ -259,7 +282,11 @@ pub fn advance(falls: &AnyArray, world: Option<Obj>, delta: f64) -> i64 {
                 let volume = (0.5 + fall.damage as f64 / 200.0).clamp(0.5, 1.0);
                 node.emit_signal(
                     "sound",
-                    &[r.land_sound.to_variant(), fall.rider_point().to_variant(), volume.to_variant()],
+                    &[
+                        r.land_sound.to_variant(),
+                        fall.rider_point().to_variant(),
+                        volume.to_variant(),
+                    ],
                 );
             }
         }
@@ -303,13 +330,19 @@ fn disc(canvas: &mut Gd<CanvasItem>, centre: Vector2, r: f32, body: Color, rim: 
     }
     canvas.draw_circle(centre, r * 1.15, faded(body, 0.13 * a));
     canvas.draw_circle(centre, r, body);
-    canvas.draw_arc_ex(centre, r, 0.0, TAU, 40, rim).width(2.0).done();
+    canvas
+        .draw_arc_ex(centre, r, 0.0, TAU, 40, rim)
+        .width(2.0)
+        .done();
 }
 
 fn outlined(canvas: &mut Gd<CanvasItem>, mut points: Vec<Vector2>, body: Color, rim: Color) {
     canvas.draw_colored_polygon(&PackedVector2Array::from(&points[..]), body);
     points.push(points[0]);
-    canvas.draw_polyline_ex(&PackedVector2Array::from(&points[..]), rim).width(2.0).done();
+    canvas
+        .draw_polyline_ex(&PackedVector2Array::from(&points[..]), rim)
+        .width(2.0)
+        .done();
 }
 
 /// Every fall in `falls`, oldest first, onto `canvas`.
@@ -330,24 +363,54 @@ pub fn draw(canvas: &mut Gd<CanvasItem>, falls: &AnyArray) {
         let colour: Color = read(&o, &"colour".into()).unwrap_or(Color::WHITE);
         let body = faded(colour, colour.a * a);
         let darker = 1.0 - 0.45;
-        let rim = Color::from_rgba(colour.r * darker, colour.g * darker, colour.b * darker, colour.a * a);
+        let rim = Color::from_rgba(
+            colour.r * darker,
+            colour.g * darker,
+            colour.b * darker,
+            colour.a * a,
+        );
         // The fade closes in on one point: the parts together.
-        let closing = if fall.expiring { lerp(1.0, 0.35, 1.0 - a) } else { 1.0 };
+        let closing = if fall.expiring {
+            lerp(1.0, 0.35, 1.0 - a)
+        } else {
+            1.0
+        };
         let (at, dir, radius) = (fall.at, fall.dir, fall.radius);
 
         if fall.style == TOPPLE {
-            disc(canvas, at, radius * lerp(1.0, 0.55, fall.ease(0.3)) * closing, body, rim, a);
+            disc(
+                canvas,
+                at,
+                radius * lerp(1.0, 0.55, fall.ease(0.3)) * closing,
+                body,
+                rim,
+                a,
+            );
             continue;
         }
         let pose = fall.pose().filter(|_| fall.style != STIFF);
         match pose {
             None => {
                 let centre = at + dir * fall.slide() * fall.ease(0.5);
-                disc(canvas, centre, radius * lerp(1.0, 0.8, fall.ease(0.5)) * closing, body, rim, a);
+                disc(
+                    canvas,
+                    centre,
+                    radius * lerp(1.0, 0.8, fall.ease(0.5)) * closing,
+                    body,
+                    rim,
+                    a,
+                );
             }
             Some(LIMP) => {
                 let r = radius * lerp(1.0, 0.62, fall.ease(0.45)) * closing;
-                disc(canvas, at + dir * fall.slide() * fall.ease(0.5), r, body, rim, a);
+                disc(
+                    canvas,
+                    at + dir * fall.slide() * fall.ease(0.5),
+                    r,
+                    body,
+                    rim,
+                    a,
+                );
             }
             Some(CRUMPLE) => {
                 let centre = at + dir * radius * 0.1 * fall.ease(0.6);
@@ -361,7 +424,8 @@ pub fn draw(canvas: &mut Gd<CanvasItem>, falls: &AnyArray) {
                     .enumerate()
                     .map(|(i, &f)| {
                         let angle = TAU * i as f32 / count + fold * 0.4;
-                        centre + Vector2::new(angle.cos(), angle.sin()) * r * (1.0 - f * 0.38 * fold)
+                        centre
+                            + Vector2::new(angle.cos(), angle.sin()) * r * (1.0 - f * 0.38 * fold)
                     })
                     .collect();
                 if points.len() > 2 {
@@ -388,7 +452,14 @@ pub fn draw(canvas: &mut Gd<CanvasItem>, falls: &AnyArray) {
                 let pop = (fall.age / 0.3).clamp(0.0, 1.0) as f32;
                 if pop < 1.0 {
                     canvas
-                        .draw_arc_ex(at, radius * (1.0 + pop * 0.8), 0.0, TAU, 48, faded(body, (1.0 - pop) * 0.7 * a))
+                        .draw_arc_ex(
+                            at,
+                            radius * (1.0 + pop * 0.8),
+                            0.0,
+                            TAU,
+                            48,
+                            faded(body, (1.0 - pop) * 0.7 * a),
+                        )
                         .width(4.0)
                         .done();
                     disc(canvas, at, radius * (1.0 - pop) * 0.9, body, rim, a);
@@ -399,8 +470,14 @@ pub fn draw(canvas: &mut Gd<CanvasItem>, falls: &AnyArray) {
                         let Ok(bit) = bit.try_to::<VarDictionary>() else {
                             continue;
                         };
-                        let pos = bit.get("pos").and_then(|v| v.try_to::<Vector2>().ok()).unwrap_or_default();
-                        let r = bit.get("r").and_then(|v| v.try_to::<f64>().ok()).unwrap_or_default() as f32;
+                        let pos = bit
+                            .get("pos")
+                            .and_then(|v| v.try_to::<Vector2>().ok())
+                            .unwrap_or_default();
+                        let r = bit
+                            .get("r")
+                            .and_then(|v| v.try_to::<f64>().ok())
+                            .unwrap_or_default() as f32;
                         disc(canvas, pos, r * shrink, body, rim, a);
                     }
                 }

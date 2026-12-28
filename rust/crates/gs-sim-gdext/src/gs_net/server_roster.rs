@@ -60,7 +60,9 @@ fn take_from(buffer: &mut Gd<Object>, tick: i64) -> Option<Gd<Object>> {
         .flatten()
         .filter(|input| int(input, "tick") == tick);
     if found.is_some() {
-        inputs.to_variant().call("remove_at", &[(index as i64).to_variant()]);
+        inputs
+            .to_variant()
+            .call("remove_at", &[(index as i64).to_variant()]);
         if let Some(mut mirror) = mirror_of(buffer) {
             mirror.call("take_input", &[tick.to_variant()]);
         }
@@ -160,9 +162,13 @@ fn apply(registry: &mut Gd<Object>, peer: &Variant, input: &mut Gd<Object>, tick
     let args = [input.to_variant(), tick.to_variant()];
     let direct = Direct::default();
     for identity in owned_by(registry, peer) {
-        call_each(&identity, "behaviours", "_net_apply_input", &args, |behaviour| {
-            direct.apply_input(behaviour, &args[0], tick)
-        });
+        call_each(
+            &identity,
+            "behaviours",
+            "_net_apply_input",
+            &args,
+            |behaviour| direct.apply_input(behaviour, &args[0], tick),
+        );
     }
 }
 
@@ -183,9 +189,10 @@ impl GSSimNetServerTick {
     #[func]
     fn take_inputs(&self, manager: Gd<Object>, tick: i64, hold: i64) {
         crate::calls::hit("GSSimNetServerTick.take_inputs");
-        let (Some(mut registry), Some(config)) =
-            (object(&manager.get("registry")), object(&manager.get("config")))
-        else {
+        let (Some(mut registry), Some(config)) = (
+            object(&manager.get("registry")),
+            object(&manager.get("config")),
+        ) else {
             return;
         };
         let rate = int(&config, "tick_rate");
@@ -229,7 +236,14 @@ impl GSSimNetServerTick {
     /// Simulates [param tick] for every one of [param identities] that may. The list was taken when the registry's
     /// `_changes` read [param table]: an entity another behaviour unregistered since is skipped (gs-net history.md 30).
     #[func]
-    fn simulate(&self, mut registry: Gd<Object>, identities: AnyArray, table: i64, tick: i64, step: f64) {
+    fn simulate(
+        &self,
+        mut registry: Gd<Object>,
+        identities: AnyArray,
+        table: i64,
+        tick: i64,
+        step: f64,
+    ) {
         crate::calls::hit("GSSimNetServerTick.simulate");
         let args = [tick.to_variant(), step.to_variant()];
         let mut direct = Direct::default();
@@ -246,9 +260,13 @@ impl GSSimNetServerTick {
                 identity.get("simulates").booleanize()
             };
             if may {
-                call_each(&identity, "simulate_behaviours", "_net_simulate", &args, |behaviour| {
-                    direct.simulate(behaviour, tick, step)
-                });
+                call_each(
+                    &identity,
+                    "simulate_behaviours",
+                    "_net_simulate",
+                    &args,
+                    |behaviour| direct.simulate(behaviour, tick, step),
+                );
             }
         }
     }
@@ -256,7 +274,12 @@ impl GSSimNetServerTick {
     /// Those of [param identities] still registered as themselves: the same array while nothing left. One registered
     /// during the tick is in the next tick's list.
     #[func]
-    fn still_registered(&self, mut registry: Gd<Object>, identities: AnyArray, table: i64) -> Variant {
+    fn still_registered(
+        &self,
+        mut registry: Gd<Object>,
+        identities: AnyArray,
+        table: i64,
+    ) -> Variant {
         crate::calls::hit("GSSimNetServerTick.still_registered");
         let whole = identities.to_variant();
         if int(&registry, "_changes") == table {
@@ -328,7 +351,12 @@ impl GSSimNetServerTick {
 }
 
 /// Reconciles [param identity] of [param manager] against the server's [param values] at [param tick].
-pub(super) fn reconcile_one(manager: &mut Gd<Object>, identity: &Variant, tick: &Variant, values: &Variant) {
+pub(super) fn reconcile_one(
+    manager: &mut Gd<Object>,
+    identity: &Variant,
+    tick: &Variant,
+    values: &Variant,
+) {
     let (Some(mut predictor), Some(mut inputs), Some(mut clock)) = (
         object(&manager.get("predictor")),
         object(&manager.get("_local_inputs")),
@@ -361,7 +389,12 @@ pub(super) fn reconcile_one(manager: &mut Gd<Object>, identity: &Variant, tick: 
 
 /// Leaves a reconcile waiting in [param manager]'s `_pending_reconcile`, a row of (identity, tick, values, held). The
 /// newest tick wins: `values` is the server's whole state, so an older snapshot's has nothing the newer one lacks.
-pub(super) fn queue_one(manager: &mut Gd<Object>, identity: &Gd<Object>, tick: i64, values: &Variant) {
+pub(super) fn queue_one(
+    manager: &mut Gd<Object>,
+    identity: &Gd<Object>,
+    tick: i64,
+    values: &Variant,
+) {
     let waiting = manager.get("_pending_reconcile");
     let net_id = identity.get("net_id");
     let row = waiting.call("get", &[net_id.clone()]);
@@ -388,7 +421,13 @@ impl GSSimNetServerTick {
 
     /// Leaves one entity's reconcile for the next flush.
     #[func]
-    fn queue_reconcile(&self, mut manager: Gd<Object>, identity: Gd<Object>, tick: i64, values: Variant) {
+    fn queue_reconcile(
+        &self,
+        mut manager: Gd<Object>,
+        identity: Gd<Object>,
+        tick: i64,
+        values: Variant,
+    ) {
         crate::calls::hit("GSSimNetServerTick.queue_reconcile");
         queue_one(&mut manager, &identity, tick, &values);
     }
@@ -453,7 +492,13 @@ impl GSSimNetServerTick {
                 continue;
             };
             if registered(&mut registry, &identity) {
-                call_each(&identity, "behaviours", "_net_state_applied", &[held.at(1)], |_| false);
+                call_each(
+                    &identity,
+                    "behaviours",
+                    "_net_state_applied",
+                    &[held.at(1)],
+                    |_| false,
+                );
             }
         }
     }

@@ -15,17 +15,96 @@ use crate::weapon::GSSimWeaponSpread;
 type Obj = Gd<Object>;
 
 names!(Names {
-    arsenal, tick_rate, spread_rules, crosshair_cone, def, tuning, id, use_interval_ticks, authored_tick_rate, state,
-    revision, accuracy_revision, accuracy_class, spread, spread_moving, spread_speed_ref, spread_airborne,
-    spread_crouched, bloom, bloom_max, bloom_recovery, bloom_delay_ticks, settle_ticks, spread_hip, spread_slide,
-    spread_sprint, spread_flinch, bloom_crouch, spread_aim, enabled, scale, mult_hip, mult_aim, mult_stand, mult_walk,
-    mult_run, mult_air, mult_sprint, mult_slide, mult_crouch, walk_speed, run_speed, recovery, max_spread,
-    speed, airborne, crouched, aiming, sliding, sprinting, wall_running, tick, hurt_tick,
-    _class_of, _class, _class_key, _class_id, _class_key_set, _class_gen, _pre_hip, _pre_slide, _pre_sprint,
-    _pre_flinch, _pre_crouch, _pre_aim, _pre_settle, _pre_delay, _native, _native_b, _native_b_rev, _native_def,
-    _native_interval, _native_authored, _native_class, _native_rate, _native_framed, _native_rules, _native_rules_rev,
-    _native_cone, _native_frame_rate, _gate_ok, _gate_def_rev, _gate_class_gen, _gate_revision, _plain,
-    _plain_hitscan, _loan, _recall, _shown, _shown_stale,
+    arsenal,
+    tick_rate,
+    spread_rules,
+    crosshair_cone,
+    def,
+    tuning,
+    id,
+    use_interval_ticks,
+    authored_tick_rate,
+    state,
+    revision,
+    accuracy_revision,
+    accuracy_class,
+    spread,
+    spread_moving,
+    spread_speed_ref,
+    spread_airborne,
+    spread_crouched,
+    bloom,
+    bloom_max,
+    bloom_recovery,
+    bloom_delay_ticks,
+    settle_ticks,
+    spread_hip,
+    spread_slide,
+    spread_sprint,
+    spread_flinch,
+    bloom_crouch,
+    spread_aim,
+    enabled,
+    scale,
+    mult_hip,
+    mult_aim,
+    mult_stand,
+    mult_walk,
+    mult_run,
+    mult_air,
+    mult_sprint,
+    mult_slide,
+    mult_crouch,
+    walk_speed,
+    run_speed,
+    recovery,
+    max_spread,
+    speed,
+    airborne,
+    crouched,
+    aiming,
+    sliding,
+    sprinting,
+    wall_running,
+    tick,
+    hurt_tick,
+    _class_of,
+    _class,
+    _class_key,
+    _class_id,
+    _class_key_set,
+    _class_gen,
+    _pre_hip,
+    _pre_slide,
+    _pre_sprint,
+    _pre_flinch,
+    _pre_crouch,
+    _pre_aim,
+    _pre_settle,
+    _pre_delay,
+    _native,
+    _native_b,
+    _native_b_rev,
+    _native_def,
+    _native_interval,
+    _native_authored,
+    _native_class,
+    _native_rate,
+    _native_framed,
+    _native_rules,
+    _native_rules_rev,
+    _native_cone,
+    _native_frame_rate,
+    _gate_ok,
+    _gate_def_rev,
+    _gate_class_gen,
+    _gate_revision,
+    _plain,
+    _plain_hitscan,
+    _loan,
+    _recall,
+    _shown,
+    _shown_stale,
 });
 
 thread_local! {
@@ -178,7 +257,14 @@ fn posture_of(k: &Names, ctx: &Obj) -> Option<Posture> {
 impl GSSimWeaponSpread {
     /// The rows brought up to date for [param h] holding ballistics [param b]: false when the tuning or frame row is
     /// refused.
-    fn bring_up(&mut self, k: &Names, h: &mut Obj, b: &Obj, rules: Option<&Obj>, cone: bool) -> bool {
+    fn bring_up(
+        &mut self,
+        k: &Names,
+        h: &mut Obj,
+        b: &Obj,
+        rules: Option<&Obj>,
+        cone: bool,
+    ) -> bool {
         let Some(def) = held::<Object>(h, &k.def) else {
             return false;
         };
@@ -254,7 +340,15 @@ impl GSSimWeaponSpread {
     }
 
     /// Whether the rows last sent still say what would be sent now.
-    fn holds(&self, k: &Names, h: &Obj, def: &Obj, b: &Obj, rules: Option<&Obj>, cone: bool) -> bool {
+    fn holds(
+        &self,
+        k: &Names,
+        h: &Obj,
+        def: &Obj,
+        b: &Obj,
+        rules: Option<&Obj>,
+        cone: bool,
+    ) -> bool {
         flag(h, &k._gate_ok)
             && rate_of(k, h) == int(h, &k._native_rate)
             && int(def, &k._gate_revision) == int(h, &k._gate_def_rev)
@@ -320,7 +414,12 @@ impl GSSimWeaponSpread {
 
 /// The arsenal turn's context tick of a stock hitscan, without entering the script. False for any other behaviour, and
 /// for one with no twin or a new definition: the script's `tick_framed` answers those.
-pub(super) fn framed_tick(behaviour: &mut Obj, ctx: &Obj, rules: Option<Obj>, crosshair: bool) -> bool {
+pub(super) fn framed_tick(
+    behaviour: &mut Obj,
+    ctx: &Obj,
+    rules: Option<Obj>,
+    crosshair: bool,
+) -> bool {
     let k = cached();
     let plain = match behaviour.get(&k._plain).try_to::<i64>() {
         Ok(n) if n < 0 => behaviour

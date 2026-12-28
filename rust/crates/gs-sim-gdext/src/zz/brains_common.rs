@@ -116,7 +116,11 @@ fn idling(z: &Z, mut c: i64) {
         kind::A_BEGIN_TARGET => begin_alert(z, &z.target(), Vector3::INF, 0.0),
         kind::A_BEGIN_HEARD => {
             let heard = tactics::last_seen(&z.b);
-            let at = if heard == tactics::NOWHERE { z.here() } else { heard };
+            let at = if heard == tactics::NOWHERE {
+                z.here()
+            } else {
+                heard
+            };
             begin_alert(z, &nobody, at, 0.0);
         }
         _ => {}
@@ -170,14 +174,19 @@ fn investigating(z: &Z, mut c: i64) {
         return;
     }
     let speed = z.tune("walk_speed", 1.1) * 3.5 * z.get::<f64>(&k.pace);
-    let running = held::<Object>(&z.b, &k.context)
-        .is_some_and(|context| tactics::search_for(&z.b, &context, speed, SPACING) == tactics::RUNNING);
+    let running = held::<Object>(&z.b, &k.context).is_some_and(|context| {
+        tactics::search_for(&z.b, &context, speed, SPACING) == tactics::RUNNING
+    });
     if kind::after_search(running) & 255 == kind::IDLE {
         settle(z, MILL);
         set_sight(z, IDLE_SIGHT[STAND as usize]);
         return;
     }
-    z.anim(if z.wish().length() > 2.0 { anim::RUN } else { anim::IDLE });
+    z.anim(if z.wish().length() > 2.0 {
+        anim::RUN
+    } else {
+        anim::IDLE
+    });
     unstick(z, z.here());
 }
 
@@ -223,8 +232,15 @@ pub(super) fn begin_alert(z: &Z, who: &StringName, noise: Vector3, extra: f64) {
     z.put(&k.alert_for, z.get::<f64>(&k.alert_for) + extra);
     z.go("alert");
     set_sight(z, ALERT_SIGHT);
-    let at = if noise == Vector3::INF { z.here() } else { noise };
-    z.ask(&k.spread_alert, &[z.npc.to_variant(), who.to_variant(), at.to_variant()]);
+    let at = if noise == Vector3::INF {
+        z.here()
+    } else {
+        noise
+    };
+    z.ask(
+        &k.spread_alert,
+        &[z.npc.to_variant(), who.to_variant(), at.to_variant()],
+    );
 }
 
 fn chase_speed(z: &Z) -> f64 {
@@ -294,7 +310,11 @@ fn chase(z: &Z) -> bool {
         if let Some(context) = held::<Object>(&z.b, &k.context) {
             leaves::ring_round(&z.b, &context, plan.speed, ring, SPACING);
         }
-        z.anim(if z.wish().length() > 1.5 { anim::RUN } else { anim::IDLE });
+        z.anim(if z.wish().length() > 1.5 {
+            anim::RUN
+        } else {
+            anim::IDLE
+        });
     }
     unstick(z, at);
     true
@@ -326,7 +346,11 @@ fn unstick(z: &Z, toward: Vector3) {
     if now - z.get::<f64>(&k.stuck_since) < STUCK_SECONDS {
         return;
     }
-    let forward = flat(if wish.length() > 0.1 { wish } else { toward - here });
+    let forward = flat(if wish.length() > 0.1 {
+        wish
+    } else {
+        toward - here
+    });
     let hops = z.get::<i64>(&k.hops) + 1;
     z.put(&k.hops, hops);
     z.put(&k.last_hop_at, here);
@@ -337,7 +361,8 @@ fn unstick(z: &Z, toward: Vector3) {
         return;
     }
     z.note_unstick(&format!("hop {hops}"));
-    let leap = forward.try_normalized().unwrap_or(Vector3::ZERO) * 3.0 + Vector3::new(0.0, 7.0, 0.0);
+    let leap =
+        forward.try_normalized().unwrap_or(Vector3::ZERO) * 3.0 + Vector3::new(0.0, 7.0, 0.0);
     body.call(&k.leap, &[leap.to_variant()]);
     z.anim(anim::LEAP);
 }

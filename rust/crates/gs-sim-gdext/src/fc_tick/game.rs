@@ -15,7 +15,14 @@ pub struct GSSimFcTickGame {}
 impl GSSimFcTickGame {
     /// The id that pressed the jail's button this tick, `-1` when nobody did.
     #[func]
-    fn sweep_jail(&self, game: Gd<Object>, mut zone: Gd<Object>, mut jail: Gd<Object>, table: Variant, tick: i64) -> i64 {
+    fn sweep_jail(
+        &self,
+        game: Gd<Object>,
+        mut zone: Gd<Object>,
+        mut jail: Gd<Object>,
+        table: Variant,
+        tick: i64,
+    ) -> i64 {
         crate::calls::hit("GSSimFcTickGame.sweep_jail");
         let area = jail.call("button_box", &[]);
         let Ok(area) = area.try_to::<Aabb>() else {
@@ -91,7 +98,10 @@ impl GSSimFcTickGame {
         if census.get("on").booleanize() {
             probe.call("count", &[key("wc_flush")]);
             probe.call("add_spent", &[key("pwx_batch_run"), posted[6].to_variant()]);
-            probe.call("count", &[key("wc_joined"), (posted[3] - posted[4]).to_variant()]);
+            probe.call(
+                "count",
+                &[key("wc_joined"), (posted[3] - posted[4]).to_variant()],
+            );
             probe.call("count", &[key("wc_declined"), posted[4].to_variant()]);
             if let Ok(declined) = posts.call("turned_down", &[]).try_to::<AnyArray>() {
                 for who in declined.iter_shared() {
@@ -144,7 +154,10 @@ impl GSSimFcTickGame {
         crate::calls::hit("GSSimFcTickGame.hurt");
         let tick = game.get("_tick");
         let table = game.call("state_table", &[]);
-        let due = pulses.call("due", &[volumes, table, tick.clone(), game.get("tick_rate")]);
+        let due = pulses.call(
+            "due",
+            &[volumes, table, tick.clone(), game.get("tick_rate")],
+        );
         let Ok(due) = due.try_to::<PackedInt64Array>() else {
             return;
         };
@@ -189,7 +202,10 @@ impl GSSimFcTickGame {
         crate::calls::hit("GSSimFcTickGame.regen");
         let tick = game.get("_tick");
         let table = game.call("state_table", &[]);
-        let due = pulses.call("due", &[volumes, table, tick.clone(), game.get("tick_rate")]);
+        let due = pulses.call(
+            "due",
+            &[volumes, table, tick.clone(), game.get("tick_rate")],
+        );
         let Ok(due) = due.try_to::<PackedInt64Array>() else {
             return;
         };
@@ -223,7 +239,10 @@ impl GSSimFcTickGame {
                         tick.clone(),
                     ],
                 );
-                if at.try_to::<PackedInt64Array>().map_or(true, |at| at.is_empty()) {
+                if at
+                    .try_to::<PackedInt64Array>()
+                    .map_or(true, |at| at.is_empty())
+                {
                     continue;
                 }
             }
@@ -250,14 +269,18 @@ impl GSSimFcTickGame {
             return;
         }
         let tick = game.get("_tick");
-        let Ok(ready) = respawns.call("take_ready", &[tick.clone()]).try_to::<AnyArray>() else {
+        let Ok(ready) = respawns
+            .call("take_ready", &[tick.clone()])
+            .try_to::<AnyArray>()
+        else {
             return;
         };
         let Some(mut scoreboard) = object(&match_node, "scoreboard") else {
             return;
         };
         for key in ready.iter_shared() {
-            let Some(record) = as_object(&scoreboard.call("find", std::slice::from_ref(&key))) else {
+            let Some(record) = as_object(&scoreboard.call("find", std::slice::from_ref(&key)))
+            else {
                 continue;
             };
             if record.get("present").booleanize() && !record.get("spectating").booleanize() {

@@ -10,9 +10,7 @@ use godot::prelude::*;
 use gs_sim_math::{Vec3, maxf};
 use std::collections::HashMap;
 
-use gs_sim_playlot::{
-    RopeEnd, drive, facing, in_box, in_reach, is_fast, is_near, rope_pull,
-};
+use gs_sim_playlot::{RopeEnd, drive, facing, in_box, in_reach, is_fast, is_near, rope_pull};
 
 /// The names read, made once.
 struct Names {
@@ -319,7 +317,15 @@ impl GSSimPlaylot {
         rope: bool,
     ) {
         crate::calls::hit("GSSimPlaylot.keep_constraint");
-        self.kept.push(Kept { id, a, b, a_local, b_local, length, rope });
+        self.kept.push(Kept {
+            id,
+            a,
+            b,
+            a_local,
+            b_local,
+            length,
+            rope,
+        });
     }
 
     /// Lets go of what [method keep_constraint] took.
@@ -336,8 +342,8 @@ impl GSSimPlaylot {
         crate::calls::hit("GSSimPlaylot.hold_ropes");
         let mut gone = Vec::new();
         self.kept.retain(|row| {
-            let whole = row.a.is_instance_valid()
-                && row.b.as_ref().is_none_or(Gd::is_instance_valid);
+            let whole =
+                row.a.is_instance_valid() && row.b.as_ref().is_none_or(Gd::is_instance_valid);
             if !whole {
                 gone.push(row.id);
             }
@@ -404,7 +410,6 @@ impl GSSimPlaylot {
         std::mem::swap(&mut self.wet, &mut self.wet_next);
         PackedVector3Array::from(found)
     }
-
 }
 
 impl GSSimPlaylot {

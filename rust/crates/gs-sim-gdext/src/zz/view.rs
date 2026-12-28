@@ -136,9 +136,8 @@ impl GSSimZombieView {
         };
         let loops = clips::loops(want);
         let hit_ends = loops
-            && m.clip.is_some_and(|old| {
-                rig.clips.rows[old].name.to_string().starts_with("ual_hit")
-            });
+            && m.clip
+                .is_some_and(|old| rig.clips.rows[old].name.to_string().starts_with("ual_hit"));
         // A flinch is played over a stride: the stride goes on from where it was.
         let leaving = if named_hit && m.clip.is_some() {
             rig.anim.get_current_animation_position()
@@ -220,14 +219,15 @@ impl GSSimZombieView {
                 let f = unit(d.t / air);
                 let along = reach * strength.max(0.6) * (1.0 - (1.0 - f) * (1.0 - f));
                 let up = 4.0 * rise * f * (1.0 - f);
-                (
-                    origin + away * along as f32 + Vector3::UP * up as f32,
-                    None,
-                )
+                (origin + away * along as f32 + Vector3::UP * up as f32, None)
             }
             Reaction::Crumple => (
                 origin + away * (0.15 * unit(d.t / 0.4)) as f32,
-                Some(if clip == Some(clips::DEATH) { 0.75 } else { 1.0 }),
+                Some(if clip == Some(clips::DEATH) {
+                    0.75
+                } else {
+                    1.0
+                }),
             ),
             Reaction::FacePlant => (origin + away * (0.5 * unit(d.t / 0.35)) as f32, Some(1.5)),
             Reaction::Limp => (origin + away * (0.35 * unit(d.t / 0.3)) as f32, None),
@@ -404,10 +404,7 @@ impl GSSimZombieView {
         for (from, to) in overrides.iter_shared() {
             let (from, to) = (name_of(&from), name_of(&to));
             lunges |= from == StringName::from("attack") && to == StringName::from("crawl");
-            swaps.push((
-                rig.clips.add(&player, &from),
-                rig.clips.add(&player, &to),
-            ));
+            swaps.push((rig.clips.add(&player, &from), rig.clips.add(&player, &to)));
         }
         let walks_crawling = swaps.contains(&(clips::WALK, clips::CRAWL));
         let long_arms = number(&within(&look, "bones"), "UpperArm.L*", 1.0) >= 1.2;

@@ -95,7 +95,10 @@ impl GSSimFcShotTurn {
             game.set(&k._resolving_shot, &Variant::nil());
             put(&mut game, &k._unlag_shot, false);
             if game.get(&k._unlag_ray).booleanize() {
-                game.call(&k._log_shot_debug, &[shot.clone(), lag.to_variant(), view.to_variant()]);
+                game.call(
+                    &k._log_shot_debug,
+                    &[shot.clone(), lag.to_variant(), view.to_variant()],
+                );
             }
         }
     }

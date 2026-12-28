@@ -145,8 +145,7 @@ fn due(k: &Keys, director: &Gd<Object>, path: &Gd<Object>, here: Vector3, goal: 
         .max(read::<f64>(director, &k.repath_interval_per_m).max(0.0) * gap);
     let now = now(director).unwrap_or(0.0);
     (interval > 0.0 && now - read::<f64>(path, &k.computed_at) >= interval)
-        || (drift > 0.0
-            && f64::from(goal.distance_to(read(path, &k.goal_at_compute))) > drift)
+        || (drift > 0.0 && f64::from(goal.distance_to(read(path, &k.goal_at_compute))) > drift)
 }
 
 /// `GSNpcPath.advance`.

@@ -320,14 +320,7 @@ impl GSSimCopter {
 
     /// `_apply_wind`: a push on every loose prop, and on whoever is in the air.
     #[func]
-    fn blow(
-        &self,
-        props: AnyArray,
-        players: AnyDictionary,
-        push: Vector3,
-        delta: f64,
-        air: i64,
-    ) {
+    fn blow(&self, props: AnyArray, players: AnyDictionary, push: Vector3, delta: f64, air: i64) {
         crate::calls::hit("GSSimCopter.blow");
         let all = self.everybody(&players);
         let force = vec3(push);
@@ -443,7 +436,7 @@ impl GSSimCopter {
         VarArray::new()
     }
 
-    /// Whom `_watch_falls` has to look at: the ids of the living that ride, or are at or under [param floor]. 
+    /// Whom `_watch_falls` has to look at: the ids of the living that ride, or are at or under [param floor].
     #[func]
     fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
         crate::calls::hit("GSSimCopter.fallen");
@@ -461,7 +454,7 @@ impl GSSimCopter {
         varray![&ids]
     }
 
-    /// `_advance_toys`' rows: the living's feet, velocities, radii and heights. 
+    /// `_advance_toys`' rows: the living's feet, velocities, radii and heights.
     #[func]
     fn walkers(&self, players: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimCopter.walkers");

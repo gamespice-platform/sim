@@ -3,8 +3,8 @@
 
 use godot::prelude::*;
 
-use super::mutants::{self, Act};
 use super::brains::{Z, anim, flat, flat_gap};
+use super::mutants::{self, Act};
 use crate::gs_npc_ai::{motion, tactics};
 use crate::names::{held, read};
 use crate::stock::Stock;
@@ -132,15 +132,21 @@ fn living(z: &Z) -> Vec<(StringName, Vector3)> {
             if !facts.get("alive")?.booleanize() {
                 return None;
             }
-            Some((StringName::from(&id.stringify()), facts.get("position")?.try_to().ok()?))
+            Some((
+                StringName::from(&id.stringify()),
+                facts.get("position")?.try_to().ok()?,
+            ))
         })
         .collect()
 }
 
 /// How many survivors on their feet are within `radius` of `at`, without `but`.
 pub(super) fn company(z: &Z, at: Vector3, radius: f64, but: &StringName) -> i64 {
-    z.tables()
-        .map_or(0, |tables| tables.bind().up_near(z.survivors(), at, radius, but.clone()))
+    z.tables().map_or(0, |tables| {
+        tables
+            .bind()
+            .up_near(z.survivors(), at, radius, but.clone())
+    })
 }
 
 fn seen_from_afar(z: &Z, at: Vector3) -> bool {
@@ -209,10 +215,10 @@ pub(super) fn choose_by(
 
 fn retreat_step(z: &Z, speed: f64) {
     let here = z.here();
-    let nearest = hunted(z)
-        .into_iter()
-        .map(|(_, at)| at)
-        .min_by(|a, b| here.distance_squared_to(*a).total_cmp(&here.distance_squared_to(*b)));
+    let nearest = hunted(z).into_iter().map(|(_, at)| at).min_by(|a, b| {
+        here.distance_squared_to(*a)
+            .total_cmp(&here.distance_squared_to(*b))
+    });
     let Some(nearest) = nearest else {
         z.go("approach");
         return;
@@ -222,7 +228,9 @@ fn retreat_step(z: &Z, speed: f64) {
         .unwrap_or(Vector3::ZERO);
     z.go_to(z.snap_to_nav(here + away * 8.0), speed, 1.0);
     z.anim(anim::RUN);
-    if z.now() >= z.get::<f64>(&z.k.retreat_until) || (z.in_state_for() > 1.5 && !seen_from_afar(z, here)) {
+    if z.now() >= z.get::<f64>(&z.k.retreat_until)
+        || (z.in_state_for() > 1.5 && !seen_from_afar(z, here))
+    {
         z.go("approach");
     }
 }
@@ -288,7 +296,13 @@ pub(super) fn ready_to_strike(z: &Z, target: &StringName) -> bool {
 }
 
 /// A place between `near` and `far` metres from a survivor that nobody sees, or, with `need_line`, that sees them.
-pub(super) fn hidden_spot_near(z: &Z, id: &StringName, near: f64, far: f64, need_line: bool) -> Vector3 {
+pub(super) fn hidden_spot_near(
+    z: &Z,
+    id: &StringName,
+    near: f64,
+    far: f64,
+    need_line: bool,
+) -> Vector3 {
     let k = z.k;
     let now = z.now();
     let kept: Vector3 = z.get(&k.hide_spot);
@@ -309,17 +323,22 @@ fn find_spot(z: &Z, at: Vector3, near: f64, far: f64, need_line: bool) -> Option
     if at == Vector3::INF || z.horde.is_none() {
         return None;
     }
-    let mut data = z
-        .b
-        .clone()
-        .call(&z.k.nav_data, &[])
-        .try_to::<Gd<Object>>()
-        .ok()?;
+    let mut data =
+        z.b.clone()
+            .call(&z.k.nav_data, &[])
+            .try_to::<Gd<Object>>()
+            .ok()?;
     let points = data.get("points").try_to::<PackedVector3Array>().ok()?;
     let within = data.call("points_within", &[at.to_variant(), far.to_variant()]);
     let within: Vec<i64> = within
         .try_to::<PackedInt32Array>()
-        .map(|found| found.as_slice().iter().map(|index| i64::from(*index)).collect())
+        .map(|found| {
+            found
+                .as_slice()
+                .iter()
+                .map(|index| i64::from(*index))
+                .collect()
+        })
         .or_else(|_| {
             within
                 .try_to::<Array<i64>>()
@@ -386,5 +405,9 @@ pub(super) fn lead(z: &Z, id: &StringName, seconds: f64) -> Vector3 {
     if at == Vector3::INF {
         return at;
     }
-    at + flat(tactics::remembered_velocity(&z.b, id, motion::world_now(&z.b))) * seconds as f32
+    at + flat(tactics::remembered_velocity(
+        &z.b,
+        id,
+        motion::world_now(&z.b),
+    )) * seconds as f32
 }

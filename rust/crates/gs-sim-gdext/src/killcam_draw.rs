@@ -363,7 +363,12 @@ impl Body {
                 .walls
                 .iter()
                 .all(|part| num(part, &n.weight).unwrap_or(0.0) <= 0.0);
-        lift(&mut self.figure.clone(), Some(self.model.clone()), !carried && !unlifted, true);
+        lift(
+            &mut self.figure.clone(),
+            Some(self.model.clone()),
+            !carried && !unlifted,
+            true,
+        );
         put(&mut f, &StringName::from("_floor_did"), 0_i64);
         if !grounded {
             return;

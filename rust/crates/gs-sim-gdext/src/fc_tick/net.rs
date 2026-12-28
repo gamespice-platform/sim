@@ -22,7 +22,13 @@ pub struct GSSimFcTickNet {
 impl GSSimFcTickNet {
     /// Sends every held hit to its attacker's peer and empties `pending`. `events` is the FcEvents script.
     #[func]
-    fn flush_hits(&self, mut bridge: Gd<Object>, mut pending: VarDictionary, mut events: Gd<Object>, kind: i64) {
+    fn flush_hits(
+        &self,
+        mut bridge: Gd<Object>,
+        mut pending: VarDictionary,
+        mut events: Gd<Object>,
+        kind: i64,
+    ) {
         crate::calls::hit("GSSimFcTickNet.flush_hits");
         if pending.is_empty() {
             return;
@@ -90,7 +96,9 @@ impl GSSimFcTickNet {
             if kind == ready {
                 bridge.call("mark_ready", &[peer.to_variant()]);
             } else if kind == respawn {
-                let (Some(mut killview), Some(mut game)) = (object(&bridge, "killview"), object(&bridge, "game")) else {
+                let (Some(mut killview), Some(mut game)) =
+                    (object(&bridge, "killview"), object(&bridge, "game"))
+                else {
                     continue;
                 };
                 let session = bridge.call("session_for_peer", &[peer.to_variant()]);
@@ -158,10 +166,14 @@ impl GSSimFcTickNet {
             };
             let own = net.get("bridge");
             if own != bridge {
-                due = as_object(&own).map_or(true, |mut b| b.call("snapshot_due", &[]).booleanize());
+                due =
+                    as_object(&own).map_or(true, |mut b| b.call("snapshot_due", &[]).booleanize());
                 bridge = own;
             }
-            if net.call("batch_wants", &[tick.to_variant(), due.to_variant()]).booleanize() {
+            if net
+                .call("batch_wants", &[tick.to_variant(), due.to_variant()])
+                .booleanize()
+            {
                 net.call("pull", &[]);
                 net.set("_batched_tick", &tick.to_variant());
                 alone += 1;

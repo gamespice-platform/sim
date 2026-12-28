@@ -58,7 +58,11 @@ fn read<const N: usize>(reader: &mut Gd<Object>, widths: [i64; N]) -> Option<[i6
         return None;
     }
     let bytes = reader.get("_bytes").try_to::<PackedByteArray>().ok()?;
-    let mut cursor = Reader::at(bytes.as_slice(), int(reader, "_bit_pos"), int(reader, "_end_bits"));
+    let mut cursor = Reader::at(
+        bytes.as_slice(),
+        int(reader, "_bit_pos"),
+        int(reader, "_end_bits"),
+    );
     let mut out = [0; N];
     for (slot, bits) in out.iter_mut().zip(widths) {
         *slot = cursor.read_bits(bits);
@@ -207,7 +211,11 @@ fn apply_one(
     {
         interpolator.call(
             "push",
-            &[identity.get("net_id"), tick.to_variant(), values.to_variant()],
+            &[
+                identity.get("net_id"),
+                tick.to_variant(),
+                values.to_variant(),
+            ],
         );
     }
     Variant::nil()
@@ -350,20 +358,16 @@ impl GSSimNetReceive {
                 return applied;
             }
             interpolator = member(&manager, "interpolator").unwrap_or(interpolator);
-            batch.call(
-                "hold",
-                &[interpolator.to_variant(), identity.to_variant()],
-            );
+            batch.call("hold", &[interpolator.to_variant(), identity.to_variant()]);
         }
         Variant::nil()
     }
 
     /// The unchanged list in a part's tail: every id in it applied as an entity with an empty body.
     fn tail(manager: &mut Gd<Object>, reader: &mut Gd<Object>, tick: i64) -> Result<(), Variant> {
-        let (Some(interpolator), Some(mut registry)) = (
-            member(manager, "interpolator"),
-            member(manager, "registry"),
-        ) else {
+        let (Some(interpolator), Some(mut registry)) =
+            (member(manager, "interpolator"), member(manager, "registry"))
+        else {
             return Ok(());
         };
         let Some(mut batch) = member(&interpolator, "snapshot_batch") else {
@@ -473,7 +477,13 @@ impl GSSimNetReceive {
 
     /// Sets when the next flush may run from what this one cost.
     #[func]
-    fn note_flush_cost(&self, mut manager: Gd<Object>, spent_usec: i64, free_usec: i64, most_usec: i64) {
+    fn note_flush_cost(
+        &self,
+        mut manager: Gd<Object>,
+        spent_usec: i64,
+        free_usec: i64,
+        most_usec: i64,
+    ) {
         crate::calls::hit("GSSimNetReceive.note_flush_cost");
         let share = member(&manager, "config")
             .and_then(|c| c.get("replay_time_share").try_to::<f64>().ok())
@@ -499,7 +509,11 @@ impl GSSimNetReceive {
             out.to_variant()
         };
         if !flag(&manager, "is_server") {
-            return refuse("forbidden", "Only a server receives acknowledgements.", String::new());
+            return refuse(
+                "forbidden",
+                "Only a server receives acknowledgements.",
+                String::new(),
+            );
         }
         let Ok(mut acks) = manager.get("_acks").try_to::<VarDictionary>() else {
             return Variant::nil();
@@ -521,7 +535,10 @@ impl GSSimNetReceive {
             && !wired.contains_key(peer_id)
         {
             wired.set(peer_id, true);
-            manager.call("_first_ack", &[peer_id.to_variant(), (ring / 2).to_variant()]);
+            manager.call(
+                "_first_ack",
+                &[peer_id.to_variant(), (ring / 2).to_variant()],
+            );
         }
         let newest = newest.max(tick);
         acks.set(peer_id, newest);

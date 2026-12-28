@@ -44,7 +44,10 @@ impl GSSimReplayPlay {
         let k = &me.k;
         let mut count = 0;
         loop {
-            let records: AnyArray = player.get(&k.records).try_to().unwrap_or_else(|_| crate::any_dict::no_array());
+            let records: AnyArray = player
+                .get(&k.records)
+                .try_to()
+                .unwrap_or_else(|_| crate::any_dict::no_array());
             let mut at = read::<i64>(&player, &k.at);
             if at >= records.len() as i64 {
                 if !Self::next_chunk(k, &mut player) {
@@ -52,12 +55,20 @@ impl GSSimReplayPlay {
                 }
                 continue;
             }
-            let channels: AnyDictionary = player.get(&k.channels).try_to().unwrap_or_else(|_| crate::any_dict::no_dict());
+            let channels: AnyDictionary = player
+                .get(&k.channels)
+                .try_to()
+                .unwrap_or_else(|_| crate::any_dict::no_dict());
             // To the end of the chunk, or to the first record a listener hears.
             let mut heard = None;
             while heard.is_none() && at < records.len() as i64 {
-                let record = records.get(at as usize).and_then(|r| r.try_to::<Gd<Object>>().ok());
-                if record.as_ref().is_some_and(|r| read::<i64>(r, &k.tick) > target) {
+                let record = records
+                    .get(at as usize)
+                    .and_then(|r| r.try_to::<Gd<Object>>().ok());
+                if record
+                    .as_ref()
+                    .is_some_and(|r| read::<i64>(r, &k.tick) > target)
+                {
                     write(&mut player, &k.at, at);
                     return count;
                 }
@@ -86,8 +97,11 @@ impl GSSimReplayPlay {
     /// Loads the chunk after this one. False at the end of the file, which a playback says once, or when it fails.
     fn next_chunk(k: &Keys, player: &mut Gd<Object>) -> bool {
         let next = read::<i64>(player, &k.chunk) + 1;
-        let chunks = held::<Object>(player, &k.file)
-            .map_or(0, |mut file| file.call(&k.chunk_count, &[]).try_to::<i64>().unwrap_or_default());
+        let chunks = held::<Object>(player, &k.file).map_or(0, |mut file| {
+            file.call(&k.chunk_count, &[])
+                .try_to::<i64>()
+                .unwrap_or_default()
+        });
         if next >= chunks {
             if !read::<bool>(player, &k.seeking) && !read::<bool>(player, &k.done) {
                 write(player, &k.done, true);

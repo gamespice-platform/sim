@@ -11,7 +11,8 @@ use godot::classes::Engine;
 use godot::prelude::*;
 use gs_sim_present::gate::{GateIn, REST_STEPS, REST_TAIL};
 use gs_sim_present::rows::{
-    EVENT_AIM, EVENT_SPRINT, EVENT_SPRINTING, EVENT_SWING, MOVE_SHIFT, ROW_NUMS, WORK_STEPS, WORK_TAIL, WORK_TELL,
+    EVENT_AIM, EVENT_SPRINT, EVENT_SPRINTING, EVENT_SWING, MOVE_SHIFT, ROW_NUMS, WORK_STEPS,
+    WORK_TAIL, WORK_TELL,
 };
 
 /// The most a turned body may be off its own pose and still count as settled, in degrees (the script's
@@ -133,7 +134,11 @@ fn gate_in(body: &mut Gd<Object>, state: &Gd<Object>, delta: f64, k: &Names) -> 
 
 /// The refs and numbers a settled remote body is armed with, `None` while anything about it needs the script: it is
 /// mirrored, alive, holding the gun it was last told of, and on no wall.
-fn settled(body: &mut Gd<Object>, dead: &StringName, k: &Names) -> Option<([i64; 7], [f64; ROW_NUMS])> {
+fn settled(
+    body: &mut Gd<Object>,
+    dead: &StringName,
+    k: &Names,
+) -> Option<([i64; 7], [f64; ROW_NUMS])> {
     if !yes(body, &k.mirrored)
         || !yes(body, &k._held_native)
         || !yes(body, &k._gate_native)
@@ -250,10 +255,7 @@ fn animate(
     if this.bind_mut().plain_body(body) {
         figure::animate(figures, body, drawn, step, wrap);
     } else {
-        body.call(
-            &k._animate_figure,
-            &[drawn.to_variant(), step.to_variant()],
-        );
+        body.call(&k._animate_figure, &[drawn.to_variant(), step.to_variant()]);
     }
 }
 
@@ -284,9 +286,7 @@ impl GSSimRemoteRender {
             return false;
         };
         let id = own.instance_id();
-        if self.closing.plain.is_none()
-            && own.get_path().to_string().ends_with("/fc_player.gd")
-        {
+        if self.closing.plain.is_none() && own.get_path().to_string().ends_with("/fc_player.gd") {
             self.closing.plain = Some(id);
         }
         self.closing.plain == Some(id)
@@ -482,7 +482,8 @@ const KIND_SWING: i64 = 2;
 /// Hands a row-armed body's clip state to the rows, when its next steps need nothing of the script but the figure's
 /// own.
 fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) -> Option<()> {
-    if yes(body, &k._clip_armed) || yes(body, &k._figure_frozen) || yes(body, &k._figure_hold_wait) {
+    if yes(body, &k._clip_armed) || yes(body, &k._figure_frozen) || yes(body, &k._figure_hold_wait)
+    {
         return None;
     }
     let figure = child(body, &k.figure)?;
@@ -491,7 +492,10 @@ fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) 
     }
     let kind: i64 = field(body, &k._figure_hold_kind)?;
     let hold: StringName = field(body, &k._figure_hold_id)?;
-    if kind < 0 || hold != field::<StringName>(body, &k.mirror_weapon)? || yes(body, &k._figure_throws) {
+    if kind < 0
+        || hold != field::<StringName>(body, &k.mirror_weapon)?
+        || yes(body, &k._figure_throws)
+    {
         return None;
     }
     if field::<f64>(body, &k.windup)? >= 0.0 || field::<f64>(body, &k._windup_was)? >= 0.0 {
@@ -518,7 +522,13 @@ fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) 
     }
     let mut motion: VarDictionary = shared.try_to().ok()?;
     motion.set("alive", true);
-    motion.set("wall", Plane { normal: Vector3::ZERO, d: 0.0 });
+    motion.set(
+        "wall",
+        Plane {
+            normal: Vector3::ZERO,
+            d: 0.0,
+        },
+    );
     motion.set("wall_running", false);
     let number = |name: &StringName| field::<f64>(body, name).unwrap_or_default();
     let whole = |name: &StringName| field::<i64>(body, name).unwrap_or_default() as f64;

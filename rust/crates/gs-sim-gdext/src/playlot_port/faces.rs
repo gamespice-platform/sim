@@ -53,7 +53,13 @@ const SET_HOLD: u32 = 8;
 const IS_VISIBLE: u32 = 16;
 static CHARACTERS: Stock = Stock::new(
     "playlot_character.gd",
-    &["face", "face_basis", "move_person", "set_hold", "is_body_visible"],
+    &[
+        "face",
+        "face_basis",
+        "move_person",
+        "set_hold",
+        "is_body_visible",
+    ],
 );
 static MODELS: Stock = Stock::new("zee_world_model.gd", &["equipped"]);
 
@@ -141,7 +147,9 @@ fn in_tree(value: &Variant) -> Option<Gd<Node>> {
 
 fn movement(player: &Gd<Node>) -> Option<Moving> {
     let player = player.clone().upcast::<Object>();
-    Some(present::moving(&present::state(&present::controller(&player)?)?))
+    Some(present::moving(&present::state(&present::controller(
+        &player,
+    )?)?))
 }
 
 /// Where the simulation has `player`, or its node when it has no controller.

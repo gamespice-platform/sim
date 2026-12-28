@@ -18,7 +18,9 @@ impl GSSimMurderGuns {
         crate::calls::hit("GSSimMurderGuns.frame");
         for id in nodes.keys_array().iter_shared() {
             if !drops.contains_key(&id) {
-                if let Some(Ok(mut node)) = nodes.remove(&id).map(|held| held.try_to::<Gd<Node3D>>()) {
+                if let Some(Ok(mut node)) =
+                    nodes.remove(&id).map(|held| held.try_to::<Gd<Node3D>>())
+                {
                     node.queue_free();
                 }
             }

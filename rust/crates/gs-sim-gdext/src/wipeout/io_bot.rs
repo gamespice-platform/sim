@@ -3,7 +3,7 @@
 //! steps and the volumes that hurt are here, and its objects are asked only when the plan is made again.
 
 use crate::brain::v3 as brain_v3;
-use crate::names::{held, names, read, write, read_array};
+use crate::names::{held, names, read, read_array, write};
 use crate::vehicle::v3;
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, varray, vdict};
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D};
@@ -173,9 +173,7 @@ fn rows(of: &Obj, name: &StringName) -> Vec<AnyDictionary> {
 
 /// A script array of points.
 fn points(list: &AnyArray) -> Vec<Vector3> {
-    list.iter_shared()
-        .filter_map(|v| v.try_to().ok())
-        .collect()
+    list.iter_shared().filter_map(|v| v.try_to().ok()).collect()
 }
 
 fn alive(of: Option<Obj>) -> Option<Obj> {
@@ -475,10 +473,7 @@ impl Mind {
             self.errand = None;
         }
         let ask = [nav, feet.to_variant(), self.done.to_variant()];
-        if self
-            .errand
-            .is_none_or(|e| self.done.contains_key(e.index))
-        {
+        if self.errand.is_none_or(|e| self.done.contains_key(e.index)) {
             self.errand = errand_of(k, &course.links.call(&k.next_gadget, &ask));
         }
         let stalled = self
@@ -670,9 +665,8 @@ impl Mind {
         let Some(course) = self.course.as_ref().filter(|c| c.io.is_some()) else {
             return false;
         };
-        let near = |leg: &&Leg| {
-            flat(leg.from, feet).length() < DOCK && (leg.from.y - feet.y).abs() < 1.0
-        };
+        let near =
+            |leg: &&Leg| flat(leg.from, feet).length() < DOCK && (leg.from.y - feet.y).abs() < 1.0;
         let leg = match self.ride {
             Some(leg) => leg,
             None => {
@@ -685,8 +679,7 @@ impl Mind {
             }
         };
         let platform = self.platforms.get(leg.platform);
-        let Some((platform, centre)) =
-            platform.and_then(|p| Some((p, course.centre(k, p)?)))
+        let Some((platform, centre)) = platform.and_then(|p| Some((p, course.centre(k, p)?)))
         else {
             self.ride = None;
             self.ride_ticks = 0;
@@ -913,7 +906,11 @@ fn is_active(node: &Obj, k: &Keys) -> bool {
 }
 
 /// The height of the floor under `probe`, or minus infinity with none within six metres.
-fn ground_under(root: &Gd<Node3D>, ray: &mut Gd<PhysicsRayQueryParameters3D>, probe: Vector3) -> f32 {
+fn ground_under(
+    root: &Gd<Node3D>,
+    ray: &mut Gd<PhysicsRayQueryParameters3D>,
+    probe: Vector3,
+) -> f32 {
     ray.set_from(probe + Vector3::new(0.0, 0.4, 0.0));
     ray.set_to(probe - Vector3::new(0.0, 6.0, 0.0));
     ray.set_collision_mask(1);

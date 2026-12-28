@@ -73,6 +73,7 @@ impl GSSimStuckRescue {
     /// Whether `id` is worth measuring at `now`.
     #[func]
     pub(crate) fn due(&self, id: i64, now: f64) -> bool {
+        crate::calls::hit("GSSimStuckRescue.due");
         self.seen
             .get(&id)
             .is_none_or(|e| now - e.checked >= self.interval)
@@ -88,10 +89,9 @@ impl GSSimStuckRescue {
             checked: now,
             repathed: false,
         };
-        let progressed = self
-            .seen
-            .get(&id)
-            .is_none_or(|e| distance < e.best - self.min_progress || distance <= self.engaged_range);
+        let progressed = self.seen.get(&id).is_none_or(|e| {
+            distance < e.best - self.min_progress || distance <= self.engaged_range
+        });
         if progressed {
             self.seen.insert(id, fresh);
             self.moved.remove(&id);
@@ -126,18 +126,21 @@ impl GSSimStuckRescue {
 
     #[func]
     pub(crate) fn forget(&mut self, id: i64) {
+        crate::calls::hit("GSSimStuckRescue.forget");
         self.seen.remove(&id);
         self.moved.remove(&id);
     }
 
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimStuckRescue.clear");
         self.seen.clear();
         self.moved.clear();
     }
 
     #[func]
     fn describe(&self) -> VarDictionary {
+        crate::calls::hit("GSSimStuckRescue.describe");
         let mut out = VarDictionary::new();
         out.set("tracked", self.seen.len() as i64);
         out.set("repaths", self.repaths);

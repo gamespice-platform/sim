@@ -13,10 +13,10 @@ mod own_command;
 pub(crate) mod player_turn;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod posts;
-#[cfg(all(feature = "motor", feature = "players"))]
-mod ride_watch;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod rewind;
+#[cfg(all(feature = "motor", feature = "players"))]
+mod ride_watch;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod shot_turn;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]

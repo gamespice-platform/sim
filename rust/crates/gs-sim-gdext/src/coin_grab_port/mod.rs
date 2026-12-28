@@ -54,7 +54,10 @@ impl Default for Names {
 }
 
 fn vector(object: &Gd<Object>, name: &StringName) -> Vector2 {
-    object.get(name).try_to::<Vector2>().unwrap_or(Vector2::ZERO)
+    object
+        .get(name)
+        .try_to::<Vector2>()
+        .unwrap_or(Vector2::ZERO)
 }
 
 fn object(of: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
@@ -77,7 +80,11 @@ pub struct GSSimCoinGrab {
 impl GSSimCoinGrab {
     fn stepped(&self, from: Vector2, intent: Vector2, delta: f64, walls: Vector2) -> Vector2 {
         let length = intent.length();
-        let stick = if length > 1.0 { intent / length } else { intent };
+        let stick = if length > 1.0 {
+            intent / length
+        } else {
+            intent
+        };
         let moved = from + stick * self.speed.get() * delta as f32;
         let edge = self.player_radius.get();
         // Not `clamp`: it panics on walls narrower than a body.
@@ -88,7 +95,13 @@ impl GSSimCoinGrab {
     }
 
     /// One tick of `who` from `from`, remembering where it began for `drawn_position`.
-    fn move_from(&self, who: &mut Gd<Object>, from: Vector2, delta: f64, walls: Vector2) -> Vector2 {
+    fn move_from(
+        &self,
+        who: &mut Gd<Object>,
+        from: Vector2,
+        delta: f64,
+        walls: Vector2,
+    ) -> Vector2 {
         let names = &self.names;
         let before = who.get(&names.drawn_from);
         who.set(&names.drawn_two_back, &before);
@@ -119,7 +132,9 @@ impl GSSimCoinGrab {
         let value = game
             .get("config")
             .try_to::<Gd<Object>>()
-            .map_or(0, |config| config.get("coin_value").try_to::<i64>().unwrap_or(0));
+            .map_or(0, |config| {
+                config.get("coin_value").try_to::<i64>().unwrap_or(0)
+            });
         let score = who.get(&self.names.score).try_to::<i64>().unwrap_or(0) + value;
         who.set(&self.names.score, &score.to_variant());
         let collected = game.get("collected").try_to::<i64>().unwrap_or(0);
@@ -128,7 +143,10 @@ impl GSSimCoinGrab {
             return -1;
         };
         coins.set(index, spot);
-        game.emit_signal("coin_moved", &[(index as i64).to_variant(), spot.to_variant()]);
+        game.emit_signal(
+            "coin_moved",
+            &[(index as i64).to_variant(), spot.to_variant()],
+        );
         game.emit_signal("scored", &[id, score.to_variant()]);
         index as i64
     }

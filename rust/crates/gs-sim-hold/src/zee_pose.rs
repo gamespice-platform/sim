@@ -156,7 +156,11 @@ impl Default for ZeePose {
 
 fn omega(t: &Tuning, p: &Posture) -> f64 {
     let rate = if p.fire_interval > 0.0 {
-        clampf(t.kick_rate_ref / p.fire_interval, 1.0, maxf(1.0, t.kick_rate_max))
+        clampf(
+            t.kick_rate_ref / p.fire_interval,
+            1.0,
+            maxf(1.0, t.kick_rate_max),
+        )
     } else {
         1.0
     };
@@ -288,10 +292,10 @@ impl ZeePose {
         let omega = omega(t, p);
         let quick = omega * E;
         let back = omega * 1.3 * E;
-        for (speed, by) in
-            self.turned_velocity
-                .iter_mut()
-                .zip([climb, turn, turn * t.kick_roll])
+        for (speed, by) in self
+            .turned_velocity
+            .iter_mut()
+            .zip([climb, turn, turn * t.kick_roll])
         {
             *speed += by * quick;
         }
@@ -323,11 +327,7 @@ impl ZeePose {
     }
 
     fn at_rest(&self, p: &Posture) -> bool {
-        p.deploy >= 1.0
-            && p.reload <= 0.0
-            && p.aim <= 0.0
-            && p.sprint <= 0.05
-            && self.action >= 1.0
+        p.deploy >= 1.0 && p.reload <= 0.0 && p.aim <= 0.0 && p.sprint <= 0.05 && self.action >= 1.0
     }
 
     /// Starts the look at the gun; false when it is busy or already being looked at.
@@ -378,8 +378,7 @@ impl ZeePose {
             return Vec3::default();
         }
         let phase = self.bob_distance * t.bob_per_metre * TAU;
-        let scale =
-            t.bob_amount * self.bob * p.carried() * lerpf(1.0, t.sprint_bob, p.sprint);
+        let scale = t.bob_amount * self.bob * p.carried() * lerpf(1.0, t.sprint_bob, p.sprint);
         let s = phase.sin();
         vec(
             (phase * 0.5).sin() * scale * t.bob_lateral,
@@ -443,16 +442,10 @@ impl ZeePose {
                     * p.sprint
                     * self.bob,
             );
-        let held =
-            (1.0 - p.aim * clampf(p.aim_kick_steadiness, 0.0, 1.0)) * maxf(0.0, p.kick);
-        let euler = |x: f64, y: f64, z: f64| {
-            euler_yxz(vec(deg_to_rad(x), deg_to_rad(y), deg_to_rad(z)))
-        };
-        let hand = euler(
-            f64::from(acted.x),
-            f64::from(acted.y),
-            f64::from(acted.z),
-        );
+        let held = (1.0 - p.aim * clampf(p.aim_kick_steadiness, 0.0, 1.0)) * maxf(0.0, p.kick);
+        let euler =
+            |x: f64, y: f64, z: f64| euler_yxz(vec(deg_to_rad(x), deg_to_rad(y), deg_to_rad(z)));
+        let hand = euler(f64::from(acted.x), f64::from(acted.y), f64::from(acted.z));
         let kick = euler(
             (self.turned[0] + self.extra_pitch) * held,
             self.turned[1] * held,

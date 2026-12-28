@@ -22,15 +22,56 @@ const THROWN: &str = "thrown";
 
 names!(Keys {
     // the rig
-    arsenal, role, _replaying, _view, _world, _fx, _shown, _trigger_down, _fx_origin_known, charge_shown,
-    _switch_started, _switch_ticks, _switch_deploying, _reload_started, _reload_ticks, _charge_started,
-    _weapon_shown, _show_fitting, _listen_at, _stop_spin,
+    arsenal,
+    role,
+    _replaying,
+    _view,
+    _world,
+    _fx,
+    _shown,
+    _trigger_down,
+    _fx_origin_known,
+    charge_shown,
+    _switch_started,
+    _switch_ticks,
+    _switch_deploying,
+    _reload_started,
+    _reload_ticks,
+    _charge_started,
+    _weapon_shown,
+    _show_fitting,
+    _listen_at,
+    _stop_spin,
     // the models
-    rig_told, _seq_ran, set_spent, on_deploy, on_reload, on_charge, on_switching, on_reloading,
-    play_reload_shell, play_spin, spin_up, spin_loop, spin_down,
+    rig_told,
+    _seq_ran,
+    set_spent,
+    on_deploy,
+    on_reload,
+    on_charge,
+    on_switching,
+    on_reloading,
+    play_reload_shell,
+    play_spin,
+    spin_up,
+    spin_loop,
+    spin_down,
     // the arsenal
-    lane_row, _revision_box, _switch_done_tick, _reloading, attachments, loaded_ammo,
-    fitting, magazine, id, tags, fire_mode, reload_per_round, ammo_type, cost_per_use, infinite_reserve,
+    lane_row,
+    _revision_box,
+    _switch_done_tick,
+    _reloading,
+    attachments,
+    loaded_ammo,
+    fitting,
+    magazine,
+    id,
+    tags,
+    fire_mode,
+    reload_per_round,
+    ammo_type,
+    cost_per_use,
+    infinite_reserve,
 });
 
 thread_local! {
@@ -84,7 +125,11 @@ impl GSSimRigPicture {
         crate::calls::hit("GSSimRigPicture.tell");
         let arsenal = KEYS.with(|k| {
             let drawn = read::<i64>(&rig, &k.role) != SERVER && !read::<bool>(&rig, &k._replaying);
-            if drawn { held::<Object>(&rig, &k.arsenal) } else { None }
+            if drawn {
+                held::<Object>(&rig, &k.arsenal)
+            } else {
+                None
+            }
         });
         if let Some(arsenal) = arsenal {
             self.show(&rig, &arsenal, AW.extends(&rig), tick);
@@ -141,34 +186,68 @@ impl GSSimRigPicture {
 
 impl GSSimRigPicture {
     pub(super) fn show(&self, rig: &Gd<Object>, arsenal: &Gd<Object>, aw: bool, tick: i64) {
-        KEYS.with(|k| turn::with(arsenal.clone(), |t| self.present(rig.clone(), arsenal, t, aw, tick, k)));
+        KEYS.with(|k| {
+            turn::with(arsenal.clone(), |t| {
+                self.present(rig.clone(), arsenal, t, aw, tick, k)
+            })
+        });
     }
 
-    fn present(&self, mut rig: Gd<Object>, arsenal: &Gd<Object>, t: &Turn, aw: bool, tick: i64, k: &Keys) {
+    fn present(
+        &self,
+        mut rig: Gd<Object>,
+        arsenal: &Gd<Object>,
+        t: &Turn,
+        aw: bool,
+        tick: i64,
+        k: &Keys,
+    ) {
         let mut view = held::<Object>(&rig, &k._view);
         if self.rests(&rig, arsenal, view.as_ref(), aw, k) {
             return;
         }
         let hand = t.hand();
         let def = hand.as_ref().map(|h| &h.def);
-        let id = def.map(|d| read::<StringName>(d, &k.id)).unwrap_or_default();
+        let id = def
+            .map(|d| read::<StringName>(d, &k.id))
+            .unwrap_or_default();
         if id != read::<StringName>(&rig, &k._shown) {
             self.told.set(Told::default());
-            rig.call(&k._weapon_shown, &[id.to_variant(), def.cloned().to_variant()]);
+            rig.call(
+                &k._weapon_shown,
+                &[id.to_variant(), def.cloned().to_variant()],
+            );
             view = held::<Object>(&rig, &k._view);
         }
         let mut world = held::<Object>(&rig, &k._world);
 
-        let models = [view.as_ref().map(Gd::instance_id), world.as_ref().map(Gd::instance_id)];
-        let known = view.as_ref().is_none_or(|v| !aw || read::<bool>(v, &k.rig_told));
+        let models = [
+            view.as_ref().map(Gd::instance_id),
+            world.as_ref().map(Gd::instance_id),
+        ];
+        let known = view
+            .as_ref()
+            .is_none_or(|v| !aw || read::<bool>(v, &k.rig_told));
         let mut told = self.told.get();
         if models != told.models || !known || self.show.get().resting() {
-            told = Told { models, ..Told::default() };
+            told = Told {
+                models,
+                ..Told::default()
+            };
         }
 
-        let fitting = hand.as_ref().and_then(|h| held::<Object>(&h.slot, &k.fitting));
+        let fitting = hand
+            .as_ref()
+            .and_then(|h| held::<Object>(&h.slot, &k.fitting));
         let rules = held::<Object>(arsenal, &k.attachments);
-        let fitted = Some((t.current(), revision(arsenal, k), [fitting.map(|f| f.instance_id()), rules.map(|r| r.instance_id())]));
+        let fitted = Some((
+            t.current(),
+            revision(arsenal, k),
+            [
+                fitting.map(|f| f.instance_id()),
+                rules.map(|r| r.instance_id()),
+            ],
+        ));
         if fitted != told.fitted {
             rig.call(&k._show_fitting, &[]);
         }
@@ -192,7 +271,11 @@ impl GSSimRigPicture {
         }
 
         let spent = aw && read::<i64>(&rig, &k.role) == 0 && def.is_some_and(|d| spent(d, t, k));
-        let now = World { spent, switching, reloading };
+        let now = World {
+            spent,
+            switching,
+            reloading,
+        };
         let mut shown = None;
         if let Some(view) = view.as_mut() {
             let [charge, strain] = def.map_or([0.0; 2], |d| charge(&rig, d, t, tick, k));
@@ -214,16 +297,35 @@ impl GSSimRigPicture {
         if let Some(world) = world.as_mut() {
             tell_world(world, now, told.world, aw, k);
         }
-        if aw && !known && let Some(view) = view.as_mut() {
+        if aw
+            && !known
+            && let Some(view) = view.as_mut()
+        {
             write(view, &k.rig_told, true);
         }
-        self.told.set(Told { models, fitted, view: shown, world: Some(now) });
+        self.told.set(Told {
+            models,
+            fitted,
+            view: shown,
+            world: Some(now),
+        });
     }
 
     /// Whether the models hold all there is to tell.
-    fn rests(&self, rig: &Gd<Object>, arsenal: &Gd<Object>, view: Option<&Gd<Object>>, aw: bool, k: &Keys) -> bool {
+    fn rests(
+        &self,
+        rig: &Gd<Object>,
+        arsenal: &Gd<Object>,
+        view: Option<&Gd<Object>>,
+        aw: bool,
+        k: &Keys,
+    ) -> bool {
         let unsettled = view.is_some_and(|v| {
-            if aw { !read::<bool>(v, &k.rig_told) } else { read::<bool>(v, &k._seq_ran) }
+            if aw {
+                !read::<bool>(v, &k.rig_told)
+            } else {
+                read::<bool>(v, &k._seq_ran)
+            }
         });
         let busy = unsettled
             || self.spin.get().active()
@@ -231,13 +333,26 @@ impl GSSimRigPicture {
             || read::<i64>(rig, &k._charge_started) >= 0;
         let row = read::<PackedInt64Array>(arsenal, &k.lane_row);
         let mut show = self.show.get();
-        let quiet = show.quiet(row.as_slice(), revision(arsenal, k), read(rig, &k._trigger_down), busy);
+        let quiet = show.quiet(
+            row.as_slice(),
+            revision(arsenal, k),
+            read(rig, &k._trigger_down),
+            busy,
+        );
         self.show.set(show);
         quiet
     }
 
     /// One shell sound for every tick a round-by-round reload added a round.
-    fn shell(&self, rig: &mut Gd<Object>, fx: Option<&mut Gd<Object>>, hand: Option<&Hand>, reloading: bool, aw: bool, k: &Keys) {
+    fn shell(
+        &self,
+        rig: &mut Gd<Object>,
+        fx: Option<&mut Gd<Object>>,
+        hand: Option<&Hand>,
+        reloading: bool,
+        aw: bool,
+        k: &Keys,
+    ) {
         let Some(hand) = hand.filter(|h| read::<bool>(&h.def, &k.reload_per_round)) else {
             self.rounds.set(None);
             return;
@@ -258,7 +373,14 @@ impl GSSimRigPicture {
     }
 
     /// The minigun's barrels: silence the moment it is not `ready` in hand, a wind-down only after a release.
-    fn barrels(&self, rig: &mut Gd<Object>, fx: &mut Gd<Object>, ready: bool, want: bool, k: &Keys) {
+    fn barrels(
+        &self,
+        rig: &mut Gd<Object>,
+        fx: &mut Gd<Object>,
+        ready: bool,
+        want: bool,
+        k: &Keys,
+    ) {
         if !ready && self.spin.get().active() {
             rig.call(&k._stop_spin, &[]);
             return;
@@ -283,10 +405,20 @@ impl GSSimRigPicture {
 }
 
 fn revision(arsenal: &Gd<Object>, k: &Keys) -> i64 {
-    array(read_any(arsenal, &k._revision_box)).at(0).try_to().unwrap_or(0)
+    array(read_any(arsenal, &k._revision_box))
+        .at(0)
+        .try_to()
+        .unwrap_or(0)
 }
 
-fn tell_view(view: &mut Gd<Object>, now: &View, was: Option<&View>, running: bool, aw: bool, k: &Keys) {
+fn tell_view(
+    view: &mut Gd<Object>,
+    now: &View,
+    was: Option<&View>,
+    running: bool,
+    aw: bool,
+    k: &Keys,
+) {
     if aw && was.is_none_or(|w| w.spent != now.spent) {
         view.call(&k.set_spent, &[now.spent.to_variant()]);
     }
@@ -331,21 +463,31 @@ fn tell_world(world: &mut Gd<Object>, now: World, was: Option<World>, aw: bool, 
 /// How far the gun is up, and how much that moves in a tick.
 #[allow(clippy::cast_precision_loss)] // tick counts
 fn deploy(rig: &Gd<Object>, tick: i64, k: &Keys) -> [f64; 2] {
-    let (started, ticks) = (read::<i64>(rig, &k._switch_started), read::<i64>(rig, &k._switch_ticks));
+    let (started, ticks) = (
+        read::<i64>(rig, &k._switch_started),
+        read::<i64>(rig, &k._switch_ticks),
+    );
     if started < 0 || ticks <= 0 {
         return [1.0, 0.0];
     }
     let through = ((tick - started) as f64 / ticks as f64).clamp(0.0, 1.0);
     let per_tick = 1.0 / ticks as f64;
     // A holster runs the animation down and a deploy runs it back up.
-    if read(rig, &k._switch_deploying) { [through, per_tick] } else { [1.0 - through, -per_tick] }
+    if read(rig, &k._switch_deploying) {
+        [through, per_tick]
+    } else {
+        [1.0 - through, -per_tick]
+    }
 }
 
 /// The rig times the reload; the arsenal decides whether one runs. A shot, a switch, a drop and a rollback end it
 /// without a word, so a start kept past its end must not play the pose for ever.
 #[allow(clippy::cast_precision_loss)] // tick counts
 fn reload(rig: &Gd<Object>, arsenal: &Gd<Object>, tick: i64, k: &Keys) -> f64 {
-    let (started, ticks) = (read::<i64>(rig, &k._reload_started), read::<i64>(rig, &k._reload_ticks));
+    let (started, ticks) = (
+        read::<i64>(rig, &k._reload_started),
+        read::<i64>(rig, &k._reload_ticks),
+    );
     if started < 0 || ticks <= 0 || !read::<bool>(arsenal, &k._reloading) {
         return 0.0;
     }
@@ -361,12 +503,21 @@ fn charge(rig: &Gd<Object>, def: &Gd<Object>, t: &Turn, tick: i64, k: &Keys) -> 
     }
     let drawn = t.charge_at(def, tick - started);
     let hold = t.max_hold(def);
-    [drawn, if hold <= 0 { drawn } else { ((tick - started) as f64 / hold as f64).clamp(0.0, 1.0) }]
+    [
+        drawn,
+        if hold <= 0 {
+            drawn
+        } else {
+            ((tick - started) as f64 / hold as f64).clamp(0.0, 1.0)
+        },
+    ]
 }
 
 /// A thrown weapon with none left: its slot stays in hand until something else is picked, so it is not drawn.
 fn spent(def: &Gd<Object>, t: &Turn, k: &Keys) -> bool {
-    let thrown = array(read_any(def, &k.tags)).iter_shared().any(|tag| tag.to_string() == THROWN);
+    let thrown = array(read_any(def, &k.tags))
+        .iter_shared()
+        .any(|tag| tag.to_string() == THROWN);
     let pool = read::<StringName>(def, &k.ammo_type);
     let cost = read::<i64>(def, &k.cost_per_use);
     thrown

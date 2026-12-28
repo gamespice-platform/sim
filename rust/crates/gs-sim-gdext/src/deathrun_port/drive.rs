@@ -2,17 +2,17 @@
 //! the trap the others are about to reach and press it; whoever is at the end shoots another finisher ([`fight`]).
 
 use super::fight::{self, Finisher, Hand, Hands};
-use super::{side_of, vec_of, Names, Obj, ACTIVATORS, MODE, RUNNERS, VELOCITY};
+use super::{ACTIVATORS, MODE, Names, Obj, RUNNERS, VELOCITY, side_of, vec_of};
 use crate::deathrun_walk::Rays;
 use crate::roster_tick::{field, put};
-use crate::traps::{v3, GSSimTraps};
+use crate::traps::{GSSimTraps, v3};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_deathrun::{
     Activators, Body, Bots, Order, Point, Round, Rules, Runner, Step, Trap, Walkway, World,
 };
-use gs_sim_math::{clampf, wrapf, Vec3};
+use gs_sim_math::{Vec3, clampf, wrapf};
 use std::collections::HashMap;
 
 /// `GSFpsCommand.BUTTON_*`.
@@ -165,10 +165,9 @@ impl GSSimDeathrunDrive {
         let (Some(values), Some(enemy)) = (self.k.values(&player), self.finisher(&enemy, 0)) else {
             return;
         };
-        let (Some(yaw), Some(pitch)) = (
-            field(&command, &self.x.yaw),
-            field(&command, &self.x.pitch),
-        ) else {
+        let (Some(yaw), Some(pitch)) =
+            (field(&command, &self.x.yaw), field(&command, &self.x.pitch))
+        else {
             return;
         };
         let feet = vec_of(values.as_slice());
@@ -179,7 +178,11 @@ impl GSSimDeathrunDrive {
         };
         let mut command = command;
         let buttons: i64 = field(&command, &self.x.buttons).unwrap_or(0);
-        let buttons = if fire { buttons | FIRE } else { buttons & !FIRE };
+        let buttons = if fire {
+            buttons | FIRE
+        } else {
+            buttons & !FIRE
+        };
         put(&mut command, &self.x.yaw, yaw);
         put(&mut command, &self.x.pitch, pitch);
         put(&mut command, &self.x.buttons, buttons);
@@ -287,7 +290,13 @@ impl GSSimDeathrunDrive {
     ) {
         crate::calls::hit("GSSimDeathrunDrive.begin");
         self.shared.rules = None;
-        let &[run_speed, gravity, jump_height, air_accelerate, button_reach] = rules.as_slice()
+        let &[
+            run_speed,
+            gravity,
+            jump_height,
+            air_accelerate,
+            button_reach,
+        ] = rules.as_slice()
         else {
             return;
         };
@@ -371,8 +380,7 @@ impl GSSimDeathrunDrive {
                 continue;
             }
             let press = if fights {
-                let finishers =
-                    finishers.get_or_insert_with(|| self.finishers(&players, &sides));
+                let finishers = finishers.get_or_insert_with(|| self.finishers(&players, &sides));
                 self.fight(&player, finishers)
             } else if stands {
                 self.standing(&player)
@@ -421,9 +429,7 @@ impl GSSimDeathrunDrive {
             space: self.shared.space.clone(),
             ray: &mut self.ray,
         };
-        let (order, there) = self
-            .activators
-            .walk_toward(&mut rays, &round, &body, trap);
+        let (order, there) = self.activators.walk_toward(&mut rays, &round, &body, trap);
         if let Some(press) = self.pressed(&player, &order) {
             self.write(&command, press);
         }
@@ -566,16 +572,19 @@ impl GSSimDeathrunDrive {
     ) -> Option<(f64, f64, bool)> {
         if !self.hands.held.contains_key(&entity) {
             let seed = self.hands.seed(entity);
-            let key = self.keys.is_valid().then(|| self.keys.call(&[seed.to_variant()]))?;
+            let key = self
+                .keys
+                .is_valid()
+                .then(|| self.keys.call(&[seed.to_variant()]))?;
             let key = key.try_to::<i64>().ok()?;
             self.hands
                 .held
                 .insert(entity, Hand::new(key, looking.0, looking.1));
         }
         let rate = rate.max(1) as f64;
-        let (view, fire) =
-            self.hands
-                .shoot(entity, feet, enemy, tick as f64 / rate, 1.0 / rate)?;
+        let (view, fire) = self
+            .hands
+            .shoot(entity, feet, enemy, tick as f64 / rate, 1.0 / rate)?;
         Some((view.yaw, clampf(view.pitch, -89.0, 89.0), fire))
     }
 

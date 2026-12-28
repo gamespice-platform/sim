@@ -254,7 +254,12 @@ impl GSSimRemoteRender {
     /// ladders (-1 for none), and the motion's and the figure's own sprint. False for a body not armed; a wrong length is
     /// an error too.
     #[func]
-    pub(crate) fn crowd_clip_arm(&mut self, id: i64, motion: VarDictionary, nums: PackedFloat64Array) -> bool {
+    pub(crate) fn crowd_clip_arm(
+        &mut self,
+        id: i64,
+        motion: VarDictionary,
+        nums: PackedFloat64Array,
+    ) -> bool {
         crate::calls::hit("GSSimRemoteRender.crowd_clip_arm");
         let Ok(nums) = <&[f64; CLIP_NUMS]>::try_from(nums.as_slice()) else {
             godot_error!(

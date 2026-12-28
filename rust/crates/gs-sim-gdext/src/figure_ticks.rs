@@ -27,7 +27,14 @@ impl GSSimFigureTicks {
     /// due. Drops the freed ones and those back on their own `_process`. [param ask_all] runs every figure, due or not.
     /// [param lift_range]: past it from the camera a figure is not stood on its floor between steps (0: always).
     #[func(gd_self)]
-    fn run(this: Gd<Self>, frame: i64, delta: f64, lift_range: f64, ask_all: bool, batch: Gd<Object>) {
+    fn run(
+        this: Gd<Self>,
+        frame: i64,
+        delta: f64,
+        lift_range: f64,
+        ask_all: bool,
+        batch: Gd<Object>,
+    ) {
         crate::calls::hit("GSSimFigureTicks.run");
         // Copied out: a step settles, follows, joins and frees figures, so nothing stays bound across one.
         let due: Vec<(i32, Option<InstanceId>)> = {
@@ -35,10 +42,15 @@ impl GSSimFigureTicks {
             let mut own = own.bind_mut();
             if ask_all {
                 let all = own.nodes.iter().enumerate();
-                all.filter(|(_, id)| id.is_some()).map(|(slot, id)| (slot as i32, *id)).collect()
+                all.filter(|(_, id)| id.is_some())
+                    .map(|(slot, id)| (slot as i32, *id))
+                    .collect()
             } else {
                 own.gather(lift_range);
-                own.out.iter().map(|&slot| (slot, own.nodes[slot as usize])).collect()
+                own.out
+                    .iter()
+                    .map(|&slot| (slot, own.nodes[slot as usize]))
+                    .collect()
             }
         };
         let mut poses = Poses::default();

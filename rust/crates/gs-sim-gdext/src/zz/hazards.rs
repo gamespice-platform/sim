@@ -88,7 +88,12 @@ impl Stood {
 struct Field {
     game: Gd<Object>,
     survivors: Option<Vec<Stood>>,
-    ray: Option<Option<(Gd<PhysicsDirectSpaceState3D>, Gd<PhysicsRayQueryParameters3D>)>>,
+    ray: Option<
+        Option<(
+            Gd<PhysicsDirectSpaceState3D>,
+            Gd<PhysicsRayQueryParameters3D>,
+        )>,
+    >,
 }
 
 impl Field {
@@ -265,7 +270,12 @@ impl GSSimZombieHazards {
         let mut world = Field::new(game);
         fly(&mut hazards, &mut world, now, gravity, delta, &tuned);
         spread(&mut hazards, &mut world, now, delta, &tuned);
-        burn(&hazards, &mut world.game, now, tuned("hazard_burn_dps") * delta);
+        burn(
+            &hazards,
+            &mut world.game,
+            now,
+            tuned("hazard_burn_dps") * delta,
+        );
     }
 
     /// Every survivor and zombie near a going-off grenade or a fire still burning (the entries of `_spots`), each once,
@@ -282,7 +292,10 @@ impl GSSimZombieHazards {
         };
         let mut horde = object(game.get("horde"));
         let mut seen = std::collections::HashSet::new();
-        for spot in spots.iter_shared().filter_map(|s| s.try_to::<VarDictionary>().ok()) {
+        for spot in spots
+            .iter_shared()
+            .filter_map(|s| s.try_to::<VarDictionary>().ok())
+        {
             let (at, reach) = (point(&spot, "at"), real(&spot, "reach", 0.0));
             let around = [at.to_variant(), reach.to_variant(), reach.to_variant()];
             let near = game.call("survivors_within", &around).try_to::<AnyArray>();
@@ -299,7 +312,9 @@ impl GSSimZombieHazards {
             let Some(horde) = horde.as_mut() else {
                 continue;
             };
-            let near = horde.call("zombies_near", &around[..2]).try_to::<AnyArray>();
+            let near = horde
+                .call("zombies_near", &around[..2])
+                .try_to::<AnyArray>();
             for mut npc in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
                 let id = horde
                     .call("entity_id_for", &[npc.to_variant()])
@@ -311,10 +326,17 @@ impl GSSimZombieHazards {
                 let forward = npc
                     .get("node")
                     .try_to::<Gd<Node3D>>()
-                    .map_or(Vector3::FORWARD, |node| -node.get_global_transform().basis.col_c());
+                    .map_or(Vector3::FORWARD, |node| {
+                        -node.get_global_transform().basis.col_c()
+                    });
                 let feet: Vector3 = npc.call("position", &[]).try_to().unwrap_or_default();
                 let eye = feet + Vector3::new(0.0, ZOMBIE_EYE, 0.0);
-                out.push(&victim(id, feet.to_variant(), eye.to_variant(), forward.to_variant()));
+                out.push(&victim(
+                    id,
+                    feet.to_variant(),
+                    eye.to_variant(),
+                    forward.to_variant(),
+                ));
             }
         }
         out
@@ -352,10 +374,7 @@ impl GSSimZombieHazards {
             } else if read::<i64>(&g, "bounces") != bounces {
                 // The clients fly a plain arc; tell them where it struck and how it left.
                 if let Some(mut hazards) = object(world.game.get("hazards")) {
-                    hazards.emit_signal(
-                        "bounced",
-                        &[id, g.get("position"), g.get("velocity")],
-                    );
+                    hazards.emit_signal("bounced", &[id, g.get("position"), g.get("velocity")]);
                 }
             }
         }
@@ -443,9 +462,7 @@ fn fly(
                     .game
                     .call("rock_hit", &[victim, to.to_variant(), amount, owner]);
             } else {
-                world
-                    .game
-                    .call("goo_hit", &[victim, amount, owner.clone()]);
+                world.game.call("goo_hit", &[victim, amount, owner.clone()]);
                 let own = (-1.0).to_variant();
                 hazards.call(
                     "add",
@@ -527,9 +544,11 @@ fn spread(
                     player.set("burning_until", &until.to_variant());
                 }
                 let until = (now + tuned("hazard_afterburn_seconds")).to_variant();
-                for npc in world.zombies(at, radius + 0.4).iter().flat_map(|near| {
-                    near.iter_shared().filter_map(object).collect::<Vec<_>>()
-                }) {
+                for npc in world
+                    .zombies(at, radius + 0.4)
+                    .iter()
+                    .flat_map(|near| near.iter_shared().filter_map(object).collect::<Vec<_>>())
+                {
                     burning.set(&npc.get("instance_id"), &until);
                 }
             }

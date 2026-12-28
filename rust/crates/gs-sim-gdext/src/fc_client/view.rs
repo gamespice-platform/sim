@@ -203,7 +203,11 @@ struct Lit {
 /// Places one beam by the crowd's own method, which remembers where.
 fn place_by_key(crowd: &Script, key: i64, player: &Script, k: &Names) {
     if let Some(from) = muzzle(player, k) {
-        let args = [key.to_variant(), from.to_variant(), aim(player, k).to_variant()];
+        let args = [
+            key.to_variant(),
+            from.to_variant(),
+            aim(player, k).to_variant(),
+        ];
         crowd.clone().call(&k.place, &args);
     }
 }
@@ -239,7 +243,14 @@ impl GSSimFcView {
     }
 
     /// Looks at every player: who is lit, who switched since, and who has left.
-    fn look_at_all(&mut self, client: &Script, game: &Script, player: &Script, crowd: &Script, k: &Names) {
+    fn look_at_all(
+        &mut self,
+        client: &Script,
+        game: &Script,
+        player: &Script,
+        crowd: &Script,
+        k: &Names,
+    ) {
         self.lit.clear();
         let Some(mut was) = field::<VarDictionary>(client, &k._flash_lit_was) else {
             return;
@@ -265,7 +276,9 @@ impl GSSimFcView {
                 place_by_key(crowd, key, &other, k);
             }
             if before != Some(lit) {
-                crowd.clone().call(&k.set_lit, &[key.to_variant(), lit.to_variant()]);
+                crowd
+                    .clone()
+                    .call(&k.set_lit, &[key.to_variant(), lit.to_variant()]);
                 was.set(key, lit);
                 if lit {
                     place_by_key(crowd, key, &other, k);
@@ -281,13 +294,18 @@ impl GSSimFcView {
         }
         if was.len() > keys.len() {
             crowd.clone().call(&k.retain, &[keys.to_variant()]);
-            let gone: Vec<Variant> = was.keys_array().iter_shared().filter(|key| !keys.contains(key)).collect();
+            let gone: Vec<Variant> = was
+                .keys_array()
+                .iter_shared()
+                .filter(|key| !keys.contains(key))
+                .collect();
             for key in gone {
                 was.remove(&key);
             }
         }
         let lit: VarArray = self.lit.iter().map(|l| l.key.to_variant()).collect();
-        let lights = ask::<PackedInt64Array>(crowd, &k.beam_ids, &[lit.to_variant()]).unwrap_or_default();
+        let lights =
+            ask::<PackedInt64Array>(crowd, &k.beam_ids, &[lit.to_variant()]).unwrap_or_default();
         if lights.len() == self.lit.len() {
             for (lit, light) in self.lit.iter_mut().zip(lights.as_slice()) {
                 lit.light = Some(*light);
@@ -308,15 +326,22 @@ impl GSSimFcView {
         let Some(mut player) = field::<Script>(&client, &k.player) else {
             return;
         };
-        let view = field::<Script>(&client, &k._sampler).map_or(Variant::nil(), |mut s| s.call(&k.look_now, &[]));
+        let view = field::<Script>(&client, &k._sampler)
+            .map_or(Variant::nil(), |mut s| s.call(&k.look_now, &[]));
         player.set(&k.view_now, &view);
         let net = if yes(&client, &k._offline) {
             None
         } else {
             field::<Script>(&client, &k.net)
         };
-        let offset = net.as_ref().and_then(|net| correction(&client, &player, net, &k));
-        put(&mut player, &k.drawn_offset, offset.unwrap_or(Vector3::ZERO));
+        let offset = net
+            .as_ref()
+            .and_then(|net| correction(&client, &player, net, &k));
+        put(
+            &mut player,
+            &k.drawn_offset,
+            offset.unwrap_or(Vector3::ZERO),
+        );
         let alpha = net
             .and_then(|net| field::<Script>(&net, &k.clock))
             .and_then(|clock| ask::<f64>(&clock, &k.render_alpha, &[]));
@@ -389,7 +414,10 @@ impl GSSimFcView {
             return;
         };
         if flash.get_parent().as_ref() != Some(&camera) {
-            flash.reparent_ex(&camera).keep_global_transform(false).done();
+            flash
+                .reparent_ex(&camera)
+                .keep_global_transform(false)
+                .done();
         }
         let told = if ask(&client, &k._watching_other, &[]).unwrap_or(false) {
             put(&mut client, &k._flash_ticks, 0_i64);
@@ -415,7 +443,8 @@ impl GSSimFcView {
         if let Ok(eye) = camera.try_cast::<Node3D>() {
             crowd.call(&k.set_viewer, &[eye.get_global_position().to_variant()]);
         }
-        let count = field::<godot::builtin::AnyDictionary>(&game, &k._players).map_or(0, |p| p.len() as i64);
+        let count = field::<godot::builtin::AnyDictionary>(&game, &k._players)
+            .map_or(0, |p| p.len() as i64);
         let look = Some((
             whole(&player, &k.flash_revision),
             count,
@@ -459,10 +488,17 @@ impl GSSimFcView {
                 .and_then(|v| v.get_world_3d())
                 .and_then(|mut w| w.get_direct_space_state());
             let mask = client.get(&k._roof_mask);
-            let args = [delta.to_variant(), eye.to_variant(), space.to_variant(), mask];
+            let args = [
+                delta.to_variant(),
+                eye.to_variant(),
+                space.to_variant(),
+                mask,
+            ];
             presentation.call(&k.follow_roof, &args);
         }
-        let Some(mut rig) = field::<Script>(&client, &k.player).and_then(|p| field::<Script>(&p, &k.weapons)) else {
+        let Some(mut rig) =
+            field::<Script>(&client, &k.player).and_then(|p| field::<Script>(&p, &k.weapons))
+        else {
             return;
         };
         if !rig.has_method(&k.shot_fx) {
@@ -495,7 +531,13 @@ impl GSSimFcView {
     /// or empty. The level stops it by the server's own trace out to the weapon's range, not by the spark ray's reach:
     /// the two disagree at a box's edge. Only a body the shot passes near is asked for its zones.
     #[func]
-    fn shot_body_trace(&self, client: Gd<Object>, eye: Vector3, dir: Vector3, reach: f64) -> VarDictionary {
+    fn shot_body_trace(
+        &self,
+        client: Gd<Object>,
+        eye: Vector3,
+        dir: Vector3,
+        reach: f64,
+    ) -> VarDictionary {
         crate::calls::hit("GSSimFcView.shot_body_trace");
         let k = NAMES.with(Rc::clone);
         let mut best = VarDictionary::new();
@@ -522,7 +564,8 @@ impl GSSimFcView {
             }
             if let Ok(node) = body.clone().try_cast::<Node3D>()
                 && node.is_inside_tree()
-                && gap_squared(eye, along, best_d as f32, node.get_global_position()) > BODY_REACH * BODY_REACH
+                && gap_squared(eye, along, best_d as f32, node.get_global_position())
+                    > BODY_REACH * BODY_REACH
             {
                 continue;
             }
@@ -545,7 +588,14 @@ impl GSSimFcView {
 }
 
 /// How far a drawn shot travels before the level stops it, by the server's own trace out to the weapon's range.
-fn world_reach(game: &Script, own: Option<&Script>, eye: Vector3, dir: Vector3, reach: f64, k: &Names) -> f64 {
+fn world_reach(
+    game: &Script,
+    own: Option<&Script>,
+    eye: Vector3,
+    dir: Vector3,
+    reach: f64,
+    k: &Names,
+) -> f64 {
     let trace = field::<Script>(game, &k.combat).and_then(|c| field::<Script>(&c, &k.trace));
     let Some(trace) = trace.filter(|t| t.has_method(&k._world_ray)) else {
         return reach;

@@ -305,12 +305,7 @@ impl GSSimFcNetApply {
 
     /// The owner's arsenal is made to carry what the server says and its counts corrected before the predictor replays on
     /// top; anybody else's is drawn from the mirror fields, not simulated.
-    fn weapon_group(
-        &mut self,
-        net: &Obj,
-        player: &mut Obj,
-        ids: &Array<StringName>,
-    ) -> Option<()> {
+    fn weapon_group(&mut self, net: &Obj, player: &mut Obj, ids: &Array<StringName>) -> Option<()> {
         let identity: Option<Obj> = field(net, &self.k.identity);
         let owned = identity.is_some_and(|i| truth(&i, &self.k.predicted));
         let arsenal: Obj = field(player, &self.k.arsenal)?;
@@ -420,7 +415,12 @@ impl GSSimFcNetApply {
         let (mask, high) = (net.get(&k.net_carry), net.get(&k.net_carry_hi));
         let revision = field::<VarArray>(arsenal, &k._revision_box).and_then(|r| r.get(0));
         if let Some(revision) = revision {
-            let now = [arsenal.instance_id().to_i64().to_variant(), revision, mask.clone(), high.clone()];
+            let now = [
+                arsenal.instance_id().to_i64().to_variant(),
+                revision,
+                mask.clone(),
+                high.clone(),
+            ];
             if self.memo.len() == now.len() && self.memo.iter_shared().eq(now) {
                 return false;
             }

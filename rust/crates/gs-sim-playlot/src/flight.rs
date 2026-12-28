@@ -67,8 +67,8 @@ impl Grenade {
         let into = dot(self.velocity, normal);
         let along = normal.map(|n| n * into);
         let (friction, bounce) = (rules.friction as f32, rules.bounce as f32);
-        self.velocity = [0, 1, 2]
-            .map(|i| (self.velocity[i] - along[i]) * friction - along[i] * bounce);
+        self.velocity =
+            [0, 1, 2].map(|i| (self.velocity[i] - along[i]) * friction - along[i] * bounce);
         self.position = [0, 1, 2].map(|i| self.position[i] + normal[i] * LIFT);
         let slow = f64::from(dot(self.velocity, self.velocity).sqrt()) < rules.rest_speed;
         if slow || (rules.max_bounces >= 1.0 && self.bounces >= rules.max_bounces as i64) {

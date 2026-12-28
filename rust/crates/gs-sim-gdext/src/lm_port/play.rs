@@ -22,7 +22,15 @@ const GATE_SUNK: f64 = 50.0;
 static LEVEL: Stock = Stock::new(
     "lm_level.gd",
     &[
-        "lift_pose", "lift_top", "lift_gate_open", "lift_carry", "room_at", "is_out", "warp_at", "storey", "in_world",
+        "lift_pose",
+        "lift_top",
+        "lift_gate_open",
+        "lift_carry",
+        "room_at",
+        "is_out",
+        "warp_at",
+        "storey",
+        "in_world",
     ],
 );
 /// [`LEVEL`]'s hooks that pose a car, that carry a rider, and that say where somebody is.
@@ -34,7 +42,14 @@ static PLAYER: Stock = Stock::new("lm_player.gd", &["before_tick", "carry_lift"]
 
 static GAME: Stock = Stock::new(
     "lm_game.gd",
-    &["fire_events", "_done", "_given", "_check_warps", "_check_exit", "level_of"],
+    &[
+        "fire_events",
+        "_done",
+        "_given",
+        "_check_warps",
+        "_check_exit",
+        "level_of",
+    ],
 );
 
 names!(Keys {
@@ -107,13 +122,17 @@ fn object(v: &Variant) -> Option<Obj> {
 }
 
 fn list(of: &Obj, name: &StringName) -> AnyArray {
-    read::<Variant>(of, name).try_to().unwrap_or_else(|_| VarArray::new().upcast_any_array())
+    read::<Variant>(of, name)
+        .try_to()
+        .unwrap_or_else(|_| VarArray::new().upcast_any_array())
 }
 
 /// A number of a document, which JSON may have read as either kind.
 fn number(d: &VarDictionary, key: &str) -> Option<f64> {
     let v = d.get(key)?;
-    v.try_to::<f64>().ok().or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
+    v.try_to::<f64>()
+        .ok()
+        .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
 }
 
 fn vector(d: &VarDictionary, key: &str) -> Vector3 {
@@ -133,22 +152,26 @@ fn flat(x: f32, z: f32) -> f64 {
 }
 
 fn lists(list: &AnyArray, what: &str) -> bool {
-    list.iter_shared().any(|v| v.stringify().to_string() == what)
+    list.iter_shared()
+        .any(|v| v.stringify().to_string() == what)
 }
 
 /// The room of [param level] that holds [param local]; empty in none.
 fn room_at(level: &Obj, local: Vector3, k: &Keys) -> String {
     let doc = table(level, &k.doc);
     let world = doc.contains_key("world");
-    let high = number(&doc, "storey")
-        .unwrap_or_else(|| number(&doc, "height").unwrap_or(3.2) + SLABS);
+    let high =
+        number(&doc, "storey").unwrap_or_else(|| number(&doc, "height").unwrap_or(3.2) + SLABS);
     let y = f64::from(local.y);
     for (id, room) in table(level, &k.rooms).iter_shared() {
         let room = element(&room);
         let Some(rect) = room.get("rect").and_then(|v| v.try_to::<Rect2>().ok()) else {
             continue;
         };
-        if !rect.grow(0.05).contains_point(Vector2::new(local.x, local.z)) {
+        if !rect
+            .grow(0.05)
+            .contains_point(Vector2::new(local.x, local.z))
+        {
             continue;
         }
         let inside = if world {
@@ -198,7 +221,9 @@ impl Here<'_> {
         if text(when, "opened").is_some_and(|id| !self.opened.contains_key(id.as_str())) {
             return false;
         }
-        if text(when, "used").is_some_and(|id| !table(self.player, &self.k.used).contains_key(id.as_str())) {
+        if text(when, "used")
+            .is_some_and(|id| !table(self.player, &self.k.used).contains_key(id.as_str()))
+        {
             return false;
         }
         text(when, "entered").is_none_or(|id| id == room)
@@ -227,7 +252,10 @@ impl Here<'_> {
             if fired.contains_key(&id) || lists(&waiting, &id.stringify().to_string()) {
                 continue;
             }
-            let when = element(&event).get("when").map(|v| element(&v)).unwrap_or_default();
+            let when = element(&event)
+                .get("when")
+                .map(|v| element(&v))
+                .unwrap_or_default();
             let room = room.get_or_insert_with(|| room_at(self.level, self.local, self.k));
             if self.done(&when, room) {
                 return true;
@@ -251,16 +279,18 @@ impl Here<'_> {
                 return false;
             };
             door.contains_key("far")
-                && [("centre", "normal"), ("far", "far_normal")].iter().any(|(centre, normal)| {
-                    let normal = vector(&door, normal);
-                    let off = self.local - vector(&door, centre);
-                    let into = off.dot(normal);
-                    let across = off - normal * into;
-                    f64::from(into) > -WARP_REACH
-                        && f64::from(into) < 0.5
-                        && flat(across.x, across.z) < 0.6
-                        && f64::from(off.y).abs() < 1.5
-                })
+                && [("centre", "normal"), ("far", "far_normal")]
+                    .iter()
+                    .any(|(centre, normal)| {
+                        let normal = vector(&door, normal);
+                        let off = self.local - vector(&door, centre);
+                        let into = off.dot(normal);
+                        let across = off - normal * into;
+                        f64::from(into) > -WARP_REACH
+                            && f64::from(into) < 0.5
+                            && flat(across.x, across.z) < 0.6
+                            && f64::from(off.y).abs() < 1.5
+                    })
         })
     }
 
@@ -313,7 +343,15 @@ impl GSSimLookAtMePlay {
     /// player who moves is put into `on` and carried by the lift under them. A player with this machine's own keys, or
     /// whose script overrides the step before the walk, goes into `asked` instead.
     #[func]
-    fn begin(&mut self, players: AnyDictionary, held_still: bool, walk: bool, delta: f64, tick: i64, tick_rate: i64) {
+    fn begin(
+        &mut self,
+        players: AnyDictionary,
+        held_still: bool,
+        walk: bool,
+        delta: f64,
+        tick: i64,
+        tick_rate: i64,
+    ) {
         crate::calls::hit("GSSimLookAtMePlay.begin");
         let k = &self.k;
         let rate = tick_rate.max(1) as f64;
@@ -344,7 +382,8 @@ impl GSSimLookAtMePlay {
             }
             let lift: Option<Gd<Node3D>> = held(&player, &k.lift_level);
             let own_car = lift.as_ref().is_some_and(|l| LEVEL.own(l) & CARRIES != 0);
-            if own_car || PLAYER.own(&player) != 0 || held::<Object>(&player, &k.sampler).is_some() {
+            if own_car || PLAYER.own(&player) != 0 || held::<Object>(&player, &k.sampler).is_some()
+            {
                 asked_at.push(on.len() as i32);
                 asked.push(&value);
                 on.push(0);
@@ -394,9 +433,17 @@ impl GSSimLookAtMePlay {
                 };
                 let at = cycle.fraction(seconds);
                 let get = |key: &str| number(&lift, key).unwrap_or(0.0);
-                stand(&lift, "body", get("bottom") + at * get("rise") - get("size_y") * 0.5);
+                stand(
+                    &lift,
+                    "body",
+                    get("bottom") + at * get("rise") - get("size_y") * 0.5,
+                );
                 // Shut unless the car is at the head.
-                stand(&lift, "gate", get("gate_y") - if at >= 1.0 { GATE_SUNK } else { 0.0 });
+                stand(
+                    &lift,
+                    "gate",
+                    get("gate_y") - if at >= 1.0 { GATE_SUNK } else { 0.0 },
+                );
             }
         }
     }
@@ -404,7 +451,13 @@ impl GSSimLookAtMePlay {
     /// Who of `playing` has an event, a warp or the way out coming to them now. `game`: whose overrides of those steps
     /// make everybody due, as does a level script's own say about where somebody is.
     #[func]
-    fn due(&self, game: Option<Obj>, playing: AnyArray, levels: AnyDictionary, slam_clear: f64) -> VarArray {
+    fn due(
+        &self,
+        game: Option<Obj>,
+        playing: AnyArray,
+        levels: AnyDictionary,
+        slam_clear: f64,
+    ) -> VarArray {
         crate::calls::hit("GSSimLookAtMePlay.due");
         let k = &self.k;
         let all = game.is_some_and(|game| GAME.own(&game) != 0);
@@ -418,7 +471,10 @@ impl GSSimLookAtMePlay {
                 out.push(&value);
                 continue;
             }
-            let Some(level) = levels.get(read::<i64>(&player, &k.level)).and_then(|v| object(&v)) else {
+            let Some(level) = levels
+                .get(read::<i64>(&player, &k.level))
+                .and_then(|v| object(&v))
+            else {
                 continue;
             };
             let (Ok(body), Ok(house)) = (
@@ -435,7 +491,11 @@ impl GSSimLookAtMePlay {
                 doors: table(&level, &k.doors),
                 k,
             };
-            if LEVEL.own(&level) & PLACES != 0 || here.event(slam_clear) || here.warps() || here.out() {
+            if LEVEL.own(&level) & PLACES != 0
+                || here.event(slam_clear)
+                || here.warps()
+                || here.out()
+            {
                 out.push(&value);
             }
         }
@@ -445,7 +505,9 @@ impl GSSimLookAtMePlay {
 
 /// Moves [param player] with the car of [param level] they stand on.
 fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Keys) {
-    let Some(mut state) = alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state)) else {
+    let Some(mut state) =
+        alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state))
+    else {
         return;
     };
     let mut at: Vector3 = read(&state, &k.position);
@@ -476,7 +538,10 @@ fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Keys) {
 }
 
 fn stand(lift: &VarDictionary, key: &str, y: f64) {
-    if let Some(mut node) = lift.get(key).and_then(|v| v.try_to::<Option<Gd<Node3D>>>().ok().flatten()) {
+    if let Some(mut node) = lift
+        .get(key)
+        .and_then(|v| v.try_to::<Option<Gd<Node3D>>>().ok().flatten())
+    {
         let mut at = node.get_position();
         at.y = y as f32;
         node.set_position(at);

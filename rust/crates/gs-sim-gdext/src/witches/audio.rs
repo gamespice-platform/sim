@@ -37,7 +37,9 @@ const CREAK_AWAY: (f32, f32) = (5.0, 13.0);
 
 /// Whether the manager still plays that handle.
 fn playing(manager: &mut Gd<Object>, handle: i64, k: &Keys) -> bool {
-    manager.call(&k.is_playing, &[handle.to_variant()]).booleanize()
+    manager
+        .call(&k.is_playing, &[handle.to_variant()])
+        .booleanize()
 }
 
 fn sound(manager: &mut Gd<Object>, method: &StringName, args: &[Variant]) -> i64 {
@@ -47,20 +49,36 @@ fn sound(manager: &mut Gd<Object>, method: &StringName, args: &[Variant]) -> i64
 /// A place round `at`: that far along that heading, that much higher.
 #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
 fn round(at: Vector3, way: f64, away: f64, up: f64) -> Vector3 {
-    at + Vector3::new((way.sin() * away) as f32, up as f32, (way.cos() * away) as f32)
+    at + Vector3::new(
+        (way.sin() * away) as f32,
+        up as f32,
+        (way.cos() * away) as f32,
+    )
 }
 
 /// Keeps witch `key`'s drone where she is, starting it when she comes within earshot.
 pub(super) fn drone(audio: &Gd<Object>, key: &Variant, at: Vector3) {
     KEYS.with(|k| {
-        let Some(mut manager) = held::<Object>(audio, &k.manager) else { return };
+        let Some(mut manager) = held::<Object>(audio, &k.manager) else {
+            return;
+        };
         let mut drones: VarDictionary = read(audio, &k.drones);
-        let handle = drones.get(key).and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0);
+        let handle = drones
+            .get(key)
+            .and_then(|v| v.try_to::<i64>().ok())
+            .unwrap_or(0);
         if handle != 0 && playing(&mut manager, handle, k) {
             manager.call(&k.shift, &[handle.to_variant(), at.to_variant()]);
             return;
         }
-        match sound(&mut manager, &k.play_at, &[StringName::from("witch_drone").to_variant(), at.to_variant()]) {
+        match sound(
+            &mut manager,
+            &k.play_at,
+            &[
+                StringName::from("witch_drone").to_variant(),
+                at.to_variant(),
+            ],
+        ) {
             0 => {
                 drones.remove(key);
             }
@@ -72,7 +90,9 @@ pub(super) fn drone(audio: &Gd<Object>, key: &Variant, at: Vector3) {
 /// Silences every drone whose witch is not in `heard`.
 pub(super) fn keep(audio: &Gd<Object>, heard: &VarDictionary) {
     KEYS.with(|k| {
-        let Some(mut manager) = held::<Object>(audio, &k.manager) else { return };
+        let Some(mut manager) = held::<Object>(audio, &k.manager) else {
+            return;
+        };
         let mut drones: VarDictionary = read(audio, &k.drones);
         for key in drones.keys_array().iter_shared() {
             if heard.contains_key(&key) {
@@ -89,21 +109,28 @@ pub(super) fn keep(audio: &Gd<Object>, heard: &VarDictionary) {
 fn house(audio: &mut Gd<Object>, manager: &mut Gd<Object>, delta: f64, k: &Keys) {
     let bed: i64 = read(audio, &k.ambience);
     let wanted = read::<bool>(audio, &k.house_sounds);
-    let moods =
-        wanted && held::<Object>(audio, &k.ambient).is_some_and(|mut a| a.call(&k.has_moods, &[]).booleanize());
+    let moods = wanted
+        && held::<Object>(audio, &k.ambient)
+            .is_some_and(|mut a| a.call(&k.has_moods, &[]).booleanize());
     if !wanted || moods {
         if bed != 0 {
             manager.call(&k.stop, &[bed.to_variant()]);
             write(audio, &k.ambience, 0_i64);
         }
     } else if bed == 0 || !playing(manager, bed, k) {
-        let started = sound(manager, &k.play, &[StringName::from("ambience").to_variant()]);
+        let started = sound(
+            manager,
+            &k.play,
+            &[StringName::from("ambience").to_variant()],
+        );
         write(audio, &k.ambience, started);
     }
     if !wanted {
         return;
     }
-    let Some(mut rng) = held::<RandomNumberGenerator>(audio, &k.rng) else { return };
+    let Some(mut rng) = held::<RandomNumberGenerator>(audio, &k.rng) else {
+        return;
+    };
     let ears: Vector3 = read(manager, &k.listener_position);
 
     let mut far = read::<f64>(audio, &k.until_far) - delta;
@@ -116,7 +143,12 @@ fn house(audio: &mut Gd<Object>, manager: &mut Gd<Object>, delta: f64, k: &Keys)
         sound(
             manager,
             &k.play_at,
-            &[StringName::from("slam").to_variant(), at.to_variant(), 0.45.to_variant(), 0.8.to_variant()],
+            &[
+                StringName::from("slam").to_variant(),
+                at.to_variant(),
+                0.45.to_variant(),
+                0.8.to_variant(),
+            ],
         );
     }
     write(audio, &k.until_far, far);
@@ -128,7 +160,11 @@ fn house(audio: &mut Gd<Object>, manager: &mut Gd<Object>, delta: f64, k: &Keys)
         let away = f64::from(rng.randf_range(CREAK_AWAY.0, CREAK_AWAY.1));
         let up = f64::from(rng.randf_range(-0.5, 1.5));
         let at = round(ears, angle, away, up);
-        sound(manager, &k.play_at, &[StringName::from("creak").to_variant(), at.to_variant()]);
+        sound(
+            manager,
+            &k.play_at,
+            &[StringName::from("creak").to_variant(), at.to_variant()],
+        );
     }
     write(audio, &k.until_creak, creak);
 }
@@ -153,7 +189,9 @@ impl GSSimWitchAudio {
     fn tick(&self, mut audio: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimWitchAudio.tick");
         KEYS.with(|k| {
-            let Some(mut manager) = held::<Object>(&audio, &k.manager) else { return };
+            let Some(mut manager) = held::<Object>(&audio, &k.manager) else {
+                return;
+            };
             house(&mut audio, &mut manager, delta, k);
             let meter: f64 = read(&audio, &k.meter);
             if meter < HEART_FROM {
@@ -166,16 +204,28 @@ impl GSSimWitchAudio {
                 return;
             }
             // A real heart's lub-dub: two beats close together, then the gap, which shortens with fear.
-            let gap = lerp(HEART_GAP.0, HEART_GAP.1, ((meter - HEART_FROM) / (1.0 - HEART_FROM)).clamp(0.0, 1.0));
+            let gap = lerp(
+                HEART_GAP.0,
+                HEART_GAP.1,
+                ((meter - HEART_FROM) / (1.0 - HEART_FROM)).clamp(0.0, 1.0),
+            );
             let second: bool = read(&audio, &k.beat_second);
-            write(&mut audio, &k.until_beat, if second { gap - HEART_DUB } else { HEART_DUB });
+            write(
+                &mut audio,
+                &k.until_beat,
+                if second { gap - HEART_DUB } else { HEART_DUB },
+            );
             write(&mut audio, &k.beat_second, !second);
             let volume = db_to_linear(lerp(HEART_DB.0, HEART_DB.1, meter));
             let pitch = if second { 0.85 } else { 1.0 };
             sound(
                 &mut manager,
                 &k.play,
-                &[StringName::from("heartbeat").to_variant(), volume.to_variant(), pitch.to_variant()],
+                &[
+                    StringName::from("heartbeat").to_variant(),
+                    volume.to_variant(),
+                    pitch.to_variant(),
+                ],
             );
         });
     }

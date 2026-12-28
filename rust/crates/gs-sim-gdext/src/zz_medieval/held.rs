@@ -126,7 +126,11 @@ fn missile_at(row: &VarDictionary, nock: Vector3) -> Transform3D {
             vector(row, "nock_lift").unwrap_or_default(),
         ),
     };
-    let up = if axis.y.abs() > 0.9 { Vector3::BACK } else { Vector3::UP };
+    let up = if axis.y.abs() > 0.9 {
+        Vector3::BACK
+    } else {
+        Vector3::UP
+    };
     Transform3D::new(facing(axis, up), nock + axis * half + lift)
 }
 
@@ -179,13 +183,21 @@ fn place_limbs(
     let up = grip.basis.col_b().normalized_or_zero();
     let second = vector(row, "offhand");
     let mut off = second.map_or(Vector3::new(-0.30 * side, -0.46, -0.34), |at| grip * at);
-    let mut off_up = if second.is_some() { up } else { Vector3::FORWARD };
+    let mut off_up = if second.is_some() {
+        up
+    } else {
+        Vector3::FORWARD
+    };
     let mut draw = 0.0;
     if let Some(at) = string {
         let on = pose.off_string as f32;
         if on > 0.0 {
             off = off.lerp(grip * at, on);
-            off_up = if off_up.dot(up) > -0.99 { off_up.slerp(up, on) } else { up };
+            off_up = if off_up.dot(up) > -0.99 {
+                off_up.slerp(up, on)
+            } else {
+                up
+            };
         }
         if second.is_none() {
             draw = on * gs_sim_hold::pack_pose::smoothstep(0.25, 0.85, pose.string_pull) as f32;
@@ -227,7 +239,9 @@ fn apply(view: &mut Gd<Node3D>, k: &HeldNames) {
     let row = row_of(view, k);
     let pose = pose_of(view, k);
     let at = if HELD.own(view) != 0 {
-        view.call(&k.grip_transform, &[]).try_to().unwrap_or_default()
+        view.call(&k.grip_transform, &[])
+            .try_to()
+            .unwrap_or_default()
     } else {
         grip_of(view, k, &row, &pose)
     };

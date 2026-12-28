@@ -17,15 +17,58 @@ type Obj = Gd<Object>;
 
 names!(Keys {
     // The game's.
-    _tick, _players, _pc_ids, _head_ids, _batch_pairs, _pc_delta, _pc_fine, _pc_hull_world, _pc_shots, _pc_post_from,
-    _motor_batch, _surf_after, surf_rides, watch, _walk_rows, demo_stats, _demo_gated, _posts, _rust_tick, guns, orders,
+    _tick,
+    _players,
+    _pc_ids,
+    _head_ids,
+    _batch_pairs,
+    _pc_delta,
+    _pc_fine,
+    _pc_hull_world,
+    _pc_shots,
+    _pc_post_from,
+    _motor_batch,
+    _surf_after,
+    surf_rides,
+    watch,
+    _walk_rows,
+    demo_stats,
+    _demo_gated,
+    _posts,
+    _rust_tick,
+    guns,
+    orders,
     _flush_posts,
     // A player's.
-    controller, state, position, health, alive, hull_slot, ctl_usec, rust_turn, _quiet_tick,
-    tick_post_head, _post_tail, tick_weapons,
+    controller,
+    state,
+    position,
+    health,
+    alive,
+    hull_slot,
+    ctl_usec,
+    rust_turn,
+    _quiet_tick,
+    tick_post_head,
+    _post_tail,
+    tick_weapons,
     // Theirs.
-    unleft, moved_after, after, after_reads, active, lap, count,
-    p_controller, pb_head, pb_postin, pl_sim, po_surf, po_hullw, po_out, pl_post, wc_posted,
+    unleft,
+    moved_after,
+    after,
+    after_reads,
+    active,
+    lap,
+    count,
+    p_controller,
+    pb_head,
+    pb_postin,
+    pl_sim,
+    po_surf,
+    po_hullw,
+    po_out,
+    pl_post,
+    wc_posted,
 });
 
 thread_local! {
@@ -74,7 +117,8 @@ impl GSSimFcWholeTurn {
     ) -> PackedInt64Array {
         crate::calls::hit("GSSimFcWholeTurn.finish");
         KEYS.with(|k| {
-            let done = Turn::new(k, game, own, at, row).and_then(|mut t| t.finish(told, since, census, fast));
+            let done = Turn::new(k, game, own, at, row)
+                .and_then(|mut t| t.finish(told, since, census, fast));
             answer(done)
         })
     }
@@ -93,7 +137,8 @@ impl GSSimFcWholeTurn {
     ) -> PackedInt64Array {
         crate::calls::hit("GSSimFcWholeTurn.finish_headed");
         KEYS.with(|k| {
-            let done = Turn::new(k, game, own, at, row).and_then(|mut t| t.finish_headed(told, carried));
+            let done =
+                Turn::new(k, game, own, at, row).and_then(|mut t| t.finish_headed(told, carried));
             answer(done)
         })
     }
@@ -107,9 +152,10 @@ impl GSSimFcWholeTurn {
                 return PackedInt32Array::new();
             };
             let players = roster(&game, &k._pc_ids, k);
-            let reads = players.iter().enumerate().filter(|(_, p)| {
-                p.as_ref().is_some_and(|p| reads(&mut stats, p, k))
-            });
+            let reads = players
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.as_ref().is_some_and(|p| reads(&mut stats, p, k)));
             reads.map(|(i, _)| i as i32).collect()
         })
     }
@@ -131,7 +177,9 @@ impl GSSimFcWholeTurn {
 
 fn answer(done: Option<Counts>) -> PackedInt64Array {
     let Some(counts) = done else {
-        godot_error!("GSSimFcWholeTurn: a player's tick lacks its commands, its state or its health");
+        godot_error!(
+            "GSSimFcWholeTurn: a player's tick lacks its commands, its state or its health"
+        );
         return PackedInt64Array::from(&[0; 3]);
     };
     PackedInt64Array::from(&counts)
@@ -139,17 +187,23 @@ fn answer(done: Option<Counts>) -> PackedInt64Array {
 
 /// The players of the game's id list [param ids], in its order.
 fn roster(game: &Obj, ids: &StringName, k: &Keys) -> Vec<Option<Obj>> {
-    let (Ok(ids), Ok(players)) =
-        (game.get(ids).try_to::<AnyArray>(), game.get(&k._players).try_to::<AnyDictionary>())
-    else {
+    let (Ok(ids), Ok(players)) = (
+        game.get(ids).try_to::<AnyArray>(),
+        game.get(&k._players).try_to::<AnyDictionary>(),
+    ) else {
         return Vec::new();
     };
-    ids.iter_shared().map(|id| players.get(&id).and_then(|p| p.try_to().ok())).collect()
+    ids.iter_shared()
+        .map(|id| players.get(&id).and_then(|p| p.try_to().ok()))
+        .collect()
 }
 
 /// The statistics' own answer: a class derived from theirs may read bots too.
 fn reads(stats: &mut Obj, player: &Obj, k: &Keys) -> bool {
-    stats.call(&k.after_reads, &[player.to_variant()]).try_to().unwrap_or(true)
+    stats
+        .call(&k.after_reads, &[player.to_variant()])
+        .try_to()
+        .unwrap_or(true)
 }
 
 impl<'a> Turn<'a> {
@@ -175,11 +229,20 @@ impl<'a> Turn<'a> {
         })
     }
 
-    fn finish(&mut self, told: bool, since: i64, census: Option<Obj>, fast: bool) -> Option<Counts> {
+    fn finish(
+        &mut self,
+        told: bool,
+        since: i64,
+        census: Option<Obj>,
+        fast: bool,
+    ) -> Option<Counts> {
         let k = self.k;
         let fine = read::<bool>(&self.game, &k._pc_fine);
         let rested: Vector3 = read(&self.state, &k.position);
-        self.own.bind().charge(&k.p_controller, since - read::<i64>(&self.player, &k.ctl_usec));
+        self.own.bind().charge(
+            &k.p_controller,
+            since - read::<i64>(&self.player, &k.ctl_usec),
+        );
         let head_from = clock();
         if read::<i64>(&self.player, &k._quiet_tick) == self.tick {
             // Answered as a quiet turn and walked whole after all.
@@ -203,7 +266,13 @@ impl<'a> Turn<'a> {
             outcome = self.weapon().try_to::<Obj>().ok();
         } else {
             let batch = held::<Object>(&self.game, &k._pc_post_from);
-            self.posts()?.bind().queue(self.id, self.player.clone(), self.motion.clone(), batch, self.row);
+            self.posts()?.bind().queue(
+                self.id,
+                self.player.clone(),
+                self.motion.clone(),
+                batch,
+                self.row,
+            );
             self.lap(fine, &k.pb_postin, head_to);
             if census.is_some() {
                 self.probe(&k.count, &[k.wc_posted.to_variant()]);
@@ -216,10 +285,17 @@ impl<'a> Turn<'a> {
         if read(&self.game, &k._surf_after) {
             if let Some(mut rides) = held::<Object>(&self.game, &k.surf_rides) {
                 if let Some(watch) = held::<GSSimFcRideWatch>(&rides, &k.watch) {
-                    watch.bind().turn(&mut rides, self.id, &self.player, &self.motion, self.tick);
+                    watch
+                        .bind()
+                        .turn(&mut rides, self.id, &self.player, &self.motion, self.tick);
                 } else {
                     // A ride source of its own, with nothing native to watch for it.
-                    let args = [self.id.to_variant(), self.player.to_variant(), self.motion.clone(), self.tick.to_variant()];
+                    let args = [
+                        self.id.to_variant(),
+                        self.player.to_variant(),
+                        self.motion.clone(),
+                        self.tick.to_variant(),
+                    ];
                     rides.call(&k.after, &args);
                 }
             }
@@ -245,7 +321,11 @@ impl<'a> Turn<'a> {
     fn finish_headed(&mut self, told: bool, carried: bool) -> Option<Counts> {
         let k = self.k;
         self.tail();
-        let fast = if read(&self.player, &k.rust_turn) { self.order()? } else { 0 };
+        let fast = if read(&self.player, &k.rust_turn) {
+            self.order()?
+        } else {
+            0
+        };
         self.file(!told || carried, carried)?;
         self.demo();
         Some([fast, 0, 0])
@@ -255,27 +335,50 @@ impl<'a> Turn<'a> {
     /// whose script overrides a part of its tick has its own called.
     fn head(&mut self) -> bool {
         if !self.own.bind().stock(&self.player) {
-            let args = [self.tick.to_variant(), self.delta.to_variant(), self.fire.to_variant()];
-            return self.player.call(&self.k.tick_post_head, &args).try_to().unwrap_or(false);
+            let args = [
+                self.tick.to_variant(),
+                self.delta.to_variant(),
+                self.fire.to_variant(),
+            ];
+            return self
+                .player
+                .call(&self.k.tick_post_head, &args)
+                .try_to()
+                .unwrap_or(false);
         }
-        self.own.bind().headed(&mut self.player, self.tick, self.delta);
-        self.own.bind().after(&mut self.player, self.tick, self.delta, &self.fire).unwrap_or(false)
+        self.own
+            .bind()
+            .headed(&mut self.player, self.tick, self.delta);
+        self.own
+            .bind()
+            .after(&mut self.player, self.tick, self.delta, &self.fire)
+            .unwrap_or(false)
     }
 
     fn tail(&mut self) {
         if self.own.bind().stock(&self.player) {
-            self.own.bind().after(&mut self.player, self.tick, self.delta, &self.fire);
+            self.own
+                .bind()
+                .after(&mut self.player, self.tick, self.delta, &self.fire);
         } else {
-            let args = [self.tick.to_variant(), self.delta.to_variant(), self.fire.to_variant()];
+            let args = [
+                self.tick.to_variant(),
+                self.delta.to_variant(),
+                self.fire.to_variant(),
+            ];
             self.player.call(&self.k._post_tail, &args);
         }
     }
 
     fn weapon(&mut self) -> Variant {
         if self.own.bind().stock(&self.player) {
-            self.own.bind().weapon_turn(&mut self.player, self.tick).unwrap_or_default()
+            self.own
+                .bind()
+                .weapon_turn(&mut self.player, self.tick)
+                .unwrap_or_default()
         } else {
-            self.player.call(&self.k.tick_weapons, &[self.tick.to_variant()])
+            self.player
+                .call(&self.k.tick_weapons, &[self.tick.to_variant()])
         }
     }
 
@@ -283,8 +386,15 @@ impl<'a> Turn<'a> {
     fn order(&self) -> Option<i64> {
         let k = self.k;
         let guns = held::<Object>(&held::<Object>(&self.game, &k._rust_tick)?, &k.guns)?;
-        held::<GSSimFcGunOrders>(&guns, &k.orders)?.bind().ordered(self.id, &self.player, &self.motion);
-        let free = self.posts()?.bind().let_go(&self.game, self.id, &self.player);
+        held::<GSSimFcGunOrders>(&guns, &k.orders)?.bind().ordered(
+            self.id,
+            &self.player,
+            &self.motion,
+        );
+        let free = self
+            .posts()?
+            .bind()
+            .let_go(&self.game, self.id, &self.player);
         Some(i64::from(free))
     }
 
@@ -299,7 +409,8 @@ impl<'a> Turn<'a> {
             .bind_mut()
             .turn(slot, x, y, z, place, !alive);
         if self.row >= 0 && (moved || !alive) {
-            held::<Object>(&self.game, &k._motor_batch)?.call(&k.moved_after, &[self.row.to_variant()]);
+            held::<Object>(&self.game, &k._motor_batch)?
+                .call(&k.moved_after, &[self.row.to_variant()]);
         }
         Some(())
     }
@@ -326,7 +437,15 @@ impl<'a> Turn<'a> {
     fn post(&self, outcome: &Obj, fast: bool) -> Option<Counts> {
         let shots = self.game.get(&self.k._pc_shots).try_to::<AnyArray>().ok()?;
         let posts = self.posts()?;
-        let posted = posts.bind().routed(&self.game, self.id, &self.player, &self.motion, outcome, &shots, fast);
+        let posted = posts.bind().routed(
+            &self.game,
+            self.id,
+            &self.player,
+            &self.motion,
+            outcome,
+            &shots,
+            fast,
+        );
         Some(posted)
     }
 
@@ -348,7 +467,9 @@ impl<'a> Turn<'a> {
         if !fine {
             return 0;
         }
-        self.probe(&self.k.lap, &[section.to_variant(), since.to_variant()]).try_to().unwrap_or(0)
+        self.probe(&self.k.lap, &[section.to_variant(), since.to_variant()])
+            .try_to()
+            .unwrap_or(0)
     }
 
     fn probe(&self, method: &StringName, args: &[Variant]) -> Variant {

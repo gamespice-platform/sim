@@ -67,7 +67,9 @@ pub(super) fn ram(s: &Special, victim: &StringName, delta: f64) {
 
 /// Nothing to fall down or climb between two places.
 fn walkable(s: &Special, a: Vector3, b: Vector3) -> bool {
-    let nav = s.spawner().and_then(|spawner| held::<Object>(&spawner, &s.z.k.nav));
+    let nav = s
+        .spawner()
+        .and_then(|spawner| held::<Object>(&spawner, &s.z.k.nav));
     nav.is_none_or(|mut nav| {
         nav.call("can_walk_straight", &[a.to_variant(), b.to_variant()])
             .booleanize()
@@ -156,7 +158,8 @@ pub(super) fn riot(s: &Special, victim: &StringName) {
 /// The survivor who hurt it most lately, else the nearest.
 pub(super) fn choose(s: &Special) -> StringName {
     let z = s.z;
-    let delta: f64 = held::<Object>(&z.b, &z.k.context).map_or(0.0, |context| read(&context, &z.k.delta));
+    let delta: f64 =
+        held::<Object>(&z.b, &z.k.context).map_or(0.0, |context| read(&context, &z.k.delta));
     let fades = (-delta / 4.0).exp();
     let mut grudge: VarDictionary = z.get(&s.m.grudge);
     let mut best = StringName::default();
@@ -200,7 +203,8 @@ pub(super) fn brute(s: &Special, victim: &StringName) {
     let at = z.survivor_at(victim);
     let gap = s.gap(victim);
     let level = (at.y - here.y).abs();
-    let frustrated = now - z.get::<f64>(&s.m.last_hit_survivor) > z.tune("frustration_seconds", 25.0);
+    let frustrated =
+        now - z.get::<f64>(&s.m.last_hit_survivor) > z.tune("frustration_seconds", 25.0);
     s.flag(FLAG_ENRAGED, frustrated);
     if z.state() == "throw" {
         s.pose(anim::THROW);

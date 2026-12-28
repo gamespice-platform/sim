@@ -24,7 +24,18 @@ mod press {
 
 /// `GSBotBrain.B_STATES`.
 const STATES: [&str; 12] = [
-    "roam", "fight", "retreat", "cover", "peek", "sneak", "reposition", "vantage", "rush", "search", "listen", "pickup",
+    "roam",
+    "fight",
+    "retreat",
+    "cover",
+    "peek",
+    "sneak",
+    "reposition",
+    "vantage",
+    "rush",
+    "search",
+    "listen",
+    "pickup",
 ];
 
 names!(Names {

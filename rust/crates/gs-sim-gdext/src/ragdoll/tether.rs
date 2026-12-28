@@ -292,7 +292,13 @@ impl GSSimRagdollPose {
 
 impl GSSimRagdollPose {
     /// [method tip_plank], for the native step.
-    pub(super) fn tip(&mut self, size: Vector3, middle: Vector3, axis: Vector3, pivot: Vector3) -> bool {
+    pub(super) fn tip(
+        &mut self,
+        size: Vector3,
+        middle: Vector3,
+        axis: Vector3,
+        pivot: Vector3,
+    ) -> bool {
         let Some(first) = self.bodies.first().filter(|b| b.is_instance_valid()) else {
             return false;
         };

@@ -39,7 +39,13 @@ fn arsenal(rig: &Gd<Object>) -> Option<Gd<Object>> {
 
 /// `ZzPlayer.held_id`: the weapon in the hands of a player whose rig this machine has.
 fn held_id(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> StringName {
-    let ask = || player.clone().call("held_id", &[]).try_to::<StringName>().unwrap_or_default();
+    let ask = || {
+        player
+            .clone()
+            .call("held_id", &[])
+            .try_to::<StringName>()
+            .unwrap_or_default()
+    };
     if says_again(player, &["held_id", "_rig"]) {
         return ask();
     }
@@ -47,7 +53,9 @@ fn held_id(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> StringName {
         let node = player.clone().try_cast::<Node>().ok()?;
         node.get_node_or_null("Weapons").map(Gd::upcast)
     });
-    let Some(arsenal) = rig.as_ref().and_then(arsenal) else { return StringName::default() };
+    let Some(arsenal) = rig.as_ref().and_then(arsenal) else {
+        return StringName::default();
+    };
     if says_again(&arsenal, &["current", "current_def"]) {
         return ask();
     }
@@ -64,7 +72,9 @@ fn held_id(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> StringName {
 
 fn is_reloading(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> bool {
     match weapons.and_then(arsenal) {
-        Some(mut arsenal) if says_again(&arsenal, &["is_reloading"]) => arsenal.call("is_reloading", &[]).booleanize(),
+        Some(mut arsenal) if says_again(&arsenal, &["is_reloading"]) => {
+            arsenal.call("is_reloading", &[]).booleanize()
+        }
         Some(arsenal) => flag(&arsenal, "_reloading"),
         None => flag(player, "mirrored") && flag(player, "mirror_reloading"),
     }
@@ -82,7 +92,11 @@ impl Seen {
         let asked = Some((slot.try_to::<i64>().unwrap_or(0), dealt.hash_u32()));
         if self.asked != asked {
             self.asked = asked;
-            self.by_slot = player.clone().call("held_by_slot", &[dealt, slot]).try_to().unwrap_or_default();
+            self.by_slot = player
+                .clone()
+                .call("held_by_slot", &[dealt, slot])
+                .try_to()
+                .unwrap_or_default();
         }
         self.by_slot.clone()
     }
@@ -98,7 +112,9 @@ impl GSSimZzHandsWatch {
         let mut out = VarArray::new();
         let mut present = 0;
         for (id, player) in players.iter_shared() {
-            let (Ok(key), Some(player)) = (id.try_to::<StringName>(), object(player)) else { continue };
+            let (Ok(key), Some(player)) = (id.try_to::<StringName>(), object(player)) else {
+                continue;
+            };
             present += 1;
             let known = self.seen.contains_key(&key);
             let seen = self.seen.entry(key).or_default();
@@ -110,7 +126,11 @@ impl GSSimZzHandsWatch {
             } else if held != seen.held {
                 Some(DREW)
             } else if reloading != seen.reloading {
-                Some(if reloading { RELOAD_BEGAN } else { RELOAD_ENDED })
+                Some(if reloading {
+                    RELOAD_BEGAN
+                } else {
+                    RELOAD_ENDED
+                })
             } else {
                 None
             };
@@ -123,7 +143,8 @@ impl GSSimZzHandsWatch {
             seen.reloading = reloading;
         }
         if self.seen.len() > present {
-            self.seen.retain(|id, _| players.contains_key(&id.to_variant()));
+            self.seen
+                .retain(|id, _| players.contains_key(&id.to_variant()));
         }
         out
     }

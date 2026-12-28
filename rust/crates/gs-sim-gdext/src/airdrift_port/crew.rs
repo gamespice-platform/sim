@@ -65,8 +65,8 @@ impl GSSimAirdriftCrew {
                 loudness.push((units / 250.0).clamp(0.0, 6.0) * 12.0);
             }
         });
-        let same = names.len() == last.len()
-            && names.iter().zip(last.iter_shared()).all(|(a, b)| *a == b);
+        let same =
+            names.len() == last.len() && names.iter().zip(last.iter_shared()).all(|(a, b)| *a == b);
         let names = if same {
             last
         } else {
@@ -106,8 +106,7 @@ impl GSSimAirdriftCrew {
         crate::calls::hit("GSSimAirdriftCrew.scaled_speeds");
         KEYS.with(|k| {
             let states: Option<AnyDictionary> = field(&manager, &k.states);
-            let by_key: Option<AnyDictionary> =
-                entities.and_then(|table| field(&table, &k.by_key));
+            let by_key: Option<AnyDictionary> = entities.and_then(|table| field(&table, &k.by_key));
             for (id, player) in players.iter_shared() {
                 let Some(player) = object(&player) else {
                     continue;

@@ -184,7 +184,13 @@ pub trait Hooks {
         with.drive(self, state, command, delta);
     }
     /// Whether the body was blocked.
-    fn integrate(&mut self, with: &Tunables, state: &mut State, flat: Option<&Flat>, delta: f64) -> bool {
+    fn integrate(
+        &mut self,
+        with: &Tunables,
+        state: &mut State,
+        flat: Option<&Flat>,
+        delta: f64,
+    ) -> bool {
         with.integrate(state, flat, delta)
     }
     fn face(&mut self, with: &Tunables, state: &mut State, command: &Command, _delta: f64) {

@@ -8,18 +8,27 @@ use crate::net_history::{Body, GSSimNetHistory, rewind_rows, vec3};
 /// The live entity of [param identity] when it stands in the scene tree.
 fn body_of(identity: &Gd<Object>) -> Option<Body> {
     let entity = identity.get("entity").try_to::<Gd<Object>>().ok()?;
-    entity.is_instance_valid().then(|| Body::of(entity)).flatten()
+    entity
+        .is_instance_valid()
+        .then(|| Body::of(entity))
+        .flatten()
 }
 
 /// The behaviours of [param identity] that add state, listed again by [param owner] when their number changed.
 fn extra_behaviours(owner: &mut Gd<Object>, identity: &Gd<Object>) -> VarArray {
-    let count = identity.get("behaviours").call("size", &[]).try_to::<i64>().unwrap_or(0);
+    let count = identity
+        .get("behaviours")
+        .call("size", &[])
+        .try_to::<i64>()
+        .unwrap_or(0);
     if identity.get("history_seen").try_to::<i64>().unwrap_or(-1) != count {
         owner.call("_extra_behaviours", &[identity.to_variant()]);
     }
     let listed = identity.get("history_behaviours");
     let size = listed.call("size", &[]).try_to::<i64>().unwrap_or(0);
-    (0..size).map(|i| listed.call("get", &[i.to_variant()])).collect()
+    (0..size)
+        .map(|i| listed.call("get", &[i.to_variant()]))
+        .collect()
 }
 
 /// What those behaviours say, merged; a later one wins.
@@ -66,15 +75,25 @@ impl GSSimNetHistory {
             };
             let frozen = identity.get("_position_frozen").booleanize();
             let position = if frozen {
-                identity.get("_frozen_position").try_to::<Vector3>().unwrap_or(Vector3::ZERO)
+                identity
+                    .get("_frozen_position")
+                    .try_to::<Vector3>()
+                    .unwrap_or(Vector3::ZERO)
             } else {
                 body.position()
             };
             // Not bound here: a behaviour's hook may ask this history.
             let extra = extra_of(&extra_behaviours(&mut owner, &identity));
             let id = identity.get("net_id").try_to::<i64>().unwrap_or(0);
-            let sample = Sample { tick, position: vec3(position), rotation: body.rotation(), extra };
-            this.bind_mut().history.record(id, sample, capacity.max(0) as usize);
+            let sample = Sample {
+                tick,
+                position: vec3(position),
+                rotation: body.rotation(),
+                extra,
+            };
+            this.bind_mut()
+                .history
+                .record(id, sample, capacity.max(0) as usize);
         }
     }
 
@@ -91,7 +110,10 @@ impl GSSimNetHistory {
             .filter_map(|identity| {
                 let identity = identity.try_to::<Gd<Object>>().ok()?;
                 let id = identity.get("net_id").try_to::<i64>().ok()?;
-                (id != exclude).then(|| body_of(&identity)).flatten().map(|body| (id, body))
+                (id != exclude)
+                    .then(|| body_of(&identity))
+                    .flatten()
+                    .map(|body| (id, body))
             })
             .collect();
         rewind_rows(this, rows.into_iter(), tick)

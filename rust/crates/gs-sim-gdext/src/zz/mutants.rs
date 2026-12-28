@@ -5,7 +5,8 @@ use godot::prelude::*;
 
 use super::brains::{GSSimZzBrains, Z, anim, flat, flat_gap, with};
 use super::{
-    brains_common, brains_special, mutants_brute, mutants_fly, mutants_leap, mutants_sleeper, mutants_spit,
+    brains_common, brains_special, mutants_brute, mutants_fly, mutants_leap, mutants_sleeper,
+    mutants_spit,
 };
 use crate::gs_npc_ai::npc;
 use crate::names::{held, names, read, write};
@@ -378,7 +379,11 @@ impl Special<'_> {
     pub(super) fn melee(&self, victim: &StringName, amount: f64) {
         self.z.ask(
             &self.m.melee,
-            &[self.z.npc.to_variant(), victim.to_variant(), amount.to_variant()],
+            &[
+                self.z.npc.to_variant(),
+                victim.to_variant(),
+                amount.to_variant(),
+            ],
         );
     }
 
@@ -413,7 +418,11 @@ impl Special<'_> {
     }
 
     pub(super) fn body<T: FromGodot + Default>(&self, name: &StringName) -> T {
-        self.z.body.as_ref().map(|body| read(body, name)).unwrap_or_default()
+        self.z
+            .body
+            .as_ref()
+            .map(|body| read(body, name))
+            .unwrap_or_default()
     }
 
     pub(super) fn set_body(&self, name: &StringName, value: impl ToGodot) {
@@ -436,7 +445,8 @@ impl Special<'_> {
     }
 
     fn yaw(&self) -> f32 {
-        held::<Object>(&self.z.b, &self.m.drive).map_or(0.0, |drive| read::<f64>(&drive, &self.m.yaw) as f32)
+        held::<Object>(&self.z.b, &self.m.drive)
+            .map_or(0.0, |drive| read::<f64>(&drive, &self.m.yaw) as f32)
     }
 
     /// Turns the body to where its player looks.
@@ -454,7 +464,8 @@ impl Special<'_> {
     /// What the player aims at within `reach`.
     pub(super) fn driven_target(&self, from: Vector3, reach: f64) -> Vector3 {
         let pitch = self.z.get::<f64>(&self.m.drive_pitch) as f32;
-        let aim = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, self.yaw(), 0.0)) * Vector3::FORWARD;
+        let aim = Basis::from_euler(EulerOrder::YXZ, Vector3::new(pitch, self.yaw(), 0.0))
+            * Vector3::FORWARD;
         let to = from + aim * reach as f32;
         let hit = self.ray(from, to);
         if hit == Vector3::INF { to } else { hit }
@@ -473,7 +484,8 @@ impl Special<'_> {
             Act::Spitter | Act::Screamer | Act::Mutant => self.z.survivor_is(id, "alive"),
             Act::OilMonster => {
                 self.z.survivor_is(id, "alive")
-                    && (!self.z.survivor_is(id, "pinned") || *id == self.z.get::<StringName>(&self.m.eat_victim))
+                    && (!self.z.survivor_is(id, "pinned")
+                        || *id == self.z.get::<StringName>(&self.m.eat_victim))
             }
             _ => brains_special::stock_allowed(self.z, id),
         }
@@ -484,18 +496,29 @@ impl Special<'_> {
         let when = |on: bool, value: f64| if on { value } else { 0.0 };
         match act {
             Act::Spitter => {
-                when(z.survivor_is(id, "pinned") || z.survivor_is(id, "down"), -40.0)
-                    - 16.0 * brains_special::company(z, at, 4.0, id) as f64
+                when(
+                    z.survivor_is(id, "pinned") || z.survivor_is(id, "down"),
+                    -40.0,
+                ) - 16.0 * brains_special::company(z, at, 4.0, id) as f64
             }
-            Act::Bloater => -14.0 * brains_special::company(z, at, 5.0, &StringName::default()) as f64,
+            Act::Bloater => {
+                -14.0 * brains_special::company(z, at, 5.0, &StringName::default()) as f64
+            }
             Act::Screamer => when(z.line_clear(z.here() + up(1.8), at + up(1.4)), -15.0),
             Act::Strangler => mutants_spit::ahead_on_the_way(self, at),
             Act::OilMonster => when(mutants_spit::edible(self, id), -60.0),
-            Act::Leaper => when(self.looked_at_by(id, at).is_some_and(|look| look < 0.2), -10.0),
-            Act::Crawler => when(self.looked_at_by(id, at).is_some_and(|look| look < 0.3), -8.0),
+            Act::Leaper => when(
+                self.looked_at_by(id, at).is_some_and(|look| look < 0.2),
+                -10.0,
+            ),
+            Act::Crawler => when(
+                self.looked_at_by(id, at).is_some_and(|look| look < 0.3),
+                -8.0,
+            ),
             Act::Ram => when(!z.line_clear(z.here() + up(1.0), at + up(1.0)), 25.0),
             Act::Riot => when(
-                *id == z.get::<StringName>(&self.m.shooter) && z.now() - z.get::<f64>(&self.m.shot_at) < 4.0,
+                *id == z.get::<StringName>(&self.m.shooter)
+                    && z.now() - z.get::<f64>(&self.m.shot_at) < 4.0,
                 -12.0,
             ),
             _ => 0.0,

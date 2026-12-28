@@ -56,11 +56,19 @@ pub(super) fn sync_carry(scene: &Scene, player: &mut Gd<Object>) {
         let mut index = 0i64;
         if now > 0
             && let Some(boxes) = alive::<Object>(&scene.game, &k.boxes)
-            && scene.config.as_ref().is_some_and(|config| say::<bool>(config, "box_labels"))
-            && let (Some(top), Ok(order)) =
-                (list.and_then(|list| list.back()), boxes.get("order").try_to::<AnyArray>())
+            && scene
+                .config
+                .as_ref()
+                .is_some_and(|config| say::<bool>(config, "box_labels"))
+            && let (Some(top), Ok(order)) = (
+                list.and_then(|list| list.back()),
+                boxes.get("order").try_to::<AnyArray>(),
+            )
         {
-            index = order.iter_shared().position(|id| id == top).map_or(0, |at| at as i64 + 1);
+            index = order
+                .iter_shared()
+                .position(|id| id == top)
+                .map_or(0, |at| at as i64 + 1);
         }
         if read::<i64>(player, &k.carried_index) != index {
             write(player, &k.carried_index, index);
@@ -78,13 +86,16 @@ struct Ground {
 impl Ground {
     /// `ZzWeaponLayer._free`, for a survivor who is up and not pinned.
     fn free(&self, player: &Gd<Object>) -> bool {
-        self.drops.as_ref().is_some_and(|drops| say::<bool>(drops, "is_authority"))
+        self.drops
+            .as_ref()
+            .is_some_and(|drops| say::<bool>(drops, "is_authority"))
             && is_alive(player)
             && say::<i64>(player, "life") != DOWN
             && KEYS.with(|k| {
                 object(player.get(&k.weapons)).is_some_and(|w| object(w.get("arsenal")).is_some())
                     && !busy(player)
-                    && !(read::<bool>(player, &k.box_out) && read::<i64>(player, &k.carried_count) > 0)
+                    && !(read::<bool>(player, &k.box_out)
+                        && read::<i64>(player, &k.carried_count) > 0)
             })
     }
 
@@ -114,7 +125,11 @@ impl Ground {
 
     /// Whether a drop lies where the survivor would take it by walking over it.
     fn in_reach(&self, scene: &mut Scene, player: &Gd<Object>) -> bool {
-        let Some(mut drops) = self.drops.clone().filter(|_| self.lying() > 0 && self.free(player)) else {
+        let Some(mut drops) = self
+            .drops
+            .clone()
+            .filter(|_| self.lying() > 0 && self.free(player))
+        else {
             return false;
         };
         let Some(rules) = object(drops.get("rules")) else {
@@ -130,9 +145,10 @@ impl Ground {
             .and_then(|v| v.try_to_relaxed::<f64>().ok())
             .filter(|radius| *radius >= 0.0);
         let radius = own.unwrap_or_else(|| say(&rules, "pickup_radius"));
-        let (Some((feet, _)), Ok(mut clock)) =
-            (stand(player), drops.get("_rows").try_to::<Gd<GSSimDropClock>>())
-        else {
+        let (Some((feet, _)), Ok(mut clock)) = (
+            stand(player),
+            drops.get("_rows").try_to::<Gd<GSSimDropClock>>(),
+        ) else {
             return true;
         };
         let revision = *scene
@@ -152,7 +168,10 @@ impl Ground {
             .with(|k| alive::<Object>(&scene.game, &k.combat))
             .and_then(|combat| object(combat.get("trace")));
         if trace.is_some_and(|trace| {
-            trace.get("ray_observer").try_to::<Callable>().is_ok_and(|seen| !seen.is_valid())
+            trace
+                .get("ray_observer")
+                .try_to::<Callable>()
+                .is_ok_and(|seen| !seen.is_valid())
         }) {
             self.layer.clone().call("hook_shots", &[]);
         }
@@ -160,12 +179,19 @@ impl Ground {
 
     /// Whether Use belongs to a weapon on the ground: asked while it is down, and once more when it is let go.
     fn use_key(&self, scene: &mut Scene, player: &Gd<Object>, held: bool, delta: f64) -> bool {
-        if KEYS.with(|k| read::<bool>(player, &k.cooking)) || self.lying() == 0 || !self.free(player) {
+        if KEYS.with(|k| read::<bool>(player, &k.cooking))
+            || self.lying() == 0
+            || !self.free(player)
+        {
             return false;
         }
         let was = {
             let mut memory = scene.memory.borrow_mut();
-            if held { !memory.using.insert(self.entity) } else { memory.using.remove(&self.entity) }
+            if held {
+                !memory.using.insert(self.entity)
+            } else {
+                memory.using.remove(&self.entity)
+            }
         };
         if !held && !was {
             return false;
@@ -198,10 +224,10 @@ impl Ground {
                     delta.to_variant(),
                 ],
             ),
-            _ => self
-                .layer
-                .clone()
-                .call("use_key", &[player.to_variant(), held.to_variant(), delta.to_variant()]),
+            _ => self.layer.clone().call(
+                "use_key",
+                &[player.to_variant(), held.to_variant(), delta.to_variant()],
+            ),
         };
         took.try_to().unwrap_or(false) && !busy(player)
     }
@@ -222,7 +248,10 @@ fn box_in_hands(scene: &mut Scene, player: &mut Gd<Object>, pressed: i64) {
                 || (out && player.get(&k.wanted_slot) != player.get(&k.box_slot))
         });
     if ask {
-        scene.tell("_box_in_hands", &[player.to_variant(), pressed.to_variant()]);
+        scene.tell(
+            "_box_in_hands",
+            &[player.to_variant(), pressed.to_variant()],
+        );
     }
 }
 
@@ -305,12 +334,21 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
     }
 
     let drops = KEYS.with(|k| alive::<Object>(&layer, &k.drops));
-    let mut ground = Ground { layer, drops, entity };
+    let mut ground = Ground {
+        layer,
+        drops,
+        entity,
+    };
     let dropping = held & DROP != 0 && !KEYS.with(|k| read::<bool>(&player, &k.cooking));
     if ground.drop_key(scene, &player, dropping) {
         scene.revision = None;
         let args = [me.clone(), dropping.to_variant(), delta.to_variant()];
-        if ground.layer.call("drop_key", &args).try_to().unwrap_or(false) {
+        if ground
+            .layer
+            .call("drop_key", &args)
+            .try_to()
+            .unwrap_or(false)
+        {
             scene.tell("cancel_use", &[me.clone()]);
         }
     }
@@ -341,11 +379,16 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, delta: f64) {
         return;
     }
     let (boxes, out) = KEYS.with(|k| {
-        (alive::<Object>(&scene.game, &k.boxes).is_some(), read::<bool>(&player, &k.box_out))
+        (
+            alive::<Object>(&scene.game, &k.boxes).is_some(),
+            read::<bool>(&player, &k.box_out),
+        )
     });
     if boxes && (pressed & DEPLOY != 0 || (fired && out && carries(&player))) {
         scene.tell("_begin_deploy", &[me]);
-    } else if may_heal(scene, &id, held & HEAL != 0) && KEYS.with(|k| read::<i64>(&player, &k.medkits)) > 0 {
+    } else if may_heal(scene, &id, held & HEAL != 0)
+        && KEYS.with(|k| read::<i64>(&player, &k.medkits)) > 0
+    {
         scene.tell("_begin_heal", &[me]);
     } else if !weapon_aimed && pressed & USE != 0 {
         scene.tell("_begin_use", &[me]);

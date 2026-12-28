@@ -60,7 +60,9 @@ impl IMeshInstance3D for GSSimFxBeam {
 
     fn process(&mut self, delta: f64) {
         self.age += delta;
-        let Some(mut holder) = self.holder() else { return };
+        let Some(mut holder) = self.holder() else {
+            return;
+        };
         if self.held {
             if self.age > HOLD_GRACE {
                 holder.set_visible(false);
@@ -74,7 +76,10 @@ impl IMeshInstance3D for GSSimFxBeam {
         }
         let flicker = 0.75 + 0.25 * ((self.age + self.seed) * 90.0).sin();
         #[allow(clippy::cast_possible_truncation)] // a colour
-        let shown = Color { a: (left * flicker) as f32, ..self.colour };
+        let shown = Color {
+            a: (left * flicker) as f32,
+            ..self.colour
+        };
         if let Some(paint) = &mut self.paint {
             paint.set_albedo(shown);
         }
@@ -87,7 +92,9 @@ impl GSSimFxBeam {
     #[func]
     fn set_ends(&mut self, from: Vector3, to: Vector3) {
         crate::calls::hit("GSSimFxBeam.set_ends");
-        let Some(mut holder) = self.holder() else { return };
+        let Some(mut holder) = self.holder() else {
+            return;
+        };
         let d = to - from;
         let length = d.length();
         if f64::from(length) < 0.01 {
@@ -99,7 +106,11 @@ impl GSSimFxBeam {
             self.age = 0.0;
         }
         let up = d / length;
-        let other = if up.y.abs() < 0.95 { Vector3::UP } else { Vector3::RIGHT };
+        let other = if up.y.abs() < 0.95 {
+            Vector3::UP
+        } else {
+            Vector3::RIGHT
+        };
         let side = up.cross(other).normalized();
         holder.set_global_transform(Transform3D::new(
             Basis::from_cols(side, up, side.cross(up)),
@@ -107,6 +118,7 @@ impl GSSimFxBeam {
         ));
         #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
         let width = self.width as f32;
-        self.base_mut().set_scale(Vector3::new(width, length, width));
+        self.base_mut()
+            .set_scale(Vector3::new(width, length, width));
     }
 }

@@ -16,13 +16,25 @@ fn envelope(peak: f64, seconds: f64, fade_in: f64, fade_out: f64, t: f64) -> f64
     if t < 0.0 || t >= seconds {
         return 0.0;
     }
-    let up = if fade_in > 0.0 { (t / fade_in).clamp(0.0, 1.0) } else { 1.0 };
-    let down = if fade_out > 0.0 { ((seconds - t) / fade_out).clamp(0.0, 1.0) } else { 1.0 };
+    let up = if fade_in > 0.0 {
+        (t / fade_in).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let down = if fade_out > 0.0 {
+        ((seconds - t) / fade_out).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
     peak * up.min(down)
 }
 
 fn move_toward(from: f64, to: f64, step: f64) -> f64 {
-    if (to - from).abs() <= step { to } else { from + (to - from).signum() * step }
+    if (to - from).abs() <= step {
+        to
+    } else {
+        from + (to - from).signum() * step
+    }
 }
 
 #[derive(GodotClass)]
@@ -55,11 +67,22 @@ impl GSSimFxGoo {
 
     /// The amount a status holds: `stacks` of `per_stack` up to `most`, leaving over its last `fade_out` seconds.
     #[func]
-    fn set_status(&mut self, stacks: i64, seconds_left: f64, per_stack: f64, most: f64, fade_out: f64) {
+    fn set_status(
+        &mut self,
+        stacks: i64,
+        seconds_left: f64,
+        per_stack: f64,
+        most: f64,
+        fade_out: f64,
+    ) {
         crate::calls::hit("GSSimFxGoo.set_status");
         #[allow(clippy::cast_precision_loss)] // a handful of stacks
         let held = (stacks.max(0) as f64 * per_stack).min(most);
-        let leaving = if stacks > 0 { (seconds_left / fade_out.max(0.001)).clamp(0.0, 1.0) } else { 0.0 };
+        let leaving = if stacks > 0 {
+            (seconds_left / fade_out.max(0.001)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         self.target = held * leaving;
     }
 

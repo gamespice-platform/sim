@@ -278,11 +278,12 @@ impl Look<'_> {
             flakes.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, (speed * 2.6) as f32);
             flakes.set_emitting(here > 0.02);
         }
-        let white = if read(&self.view, &k.snow) { 0.45 } else { 0.18 };
-        self.fade(
-            &k._veil,
-            white * here * gust * ev.intensity.clamp(0.3, 1.5),
-        );
+        let white = if read(&self.view, &k.snow) {
+            0.45
+        } else {
+            0.18
+        };
+        self.fade(&k._veil, white * here * gust * ev.intensity.clamp(0.3, 1.5));
         self.volume(&k._bed, here * gust * ev.intensity.clamp(0.3, 1.3), -5.0);
     }
 }

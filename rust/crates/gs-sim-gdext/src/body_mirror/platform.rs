@@ -7,7 +7,7 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::number;
-use crate::names::{held, names, read, write, read_array};
+use crate::names::{held, names, read, read_array, write};
 use crate::stock::Stock;
 
 names!(Keys {

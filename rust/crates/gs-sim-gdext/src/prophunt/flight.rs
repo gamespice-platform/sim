@@ -57,7 +57,14 @@ fn object(value: &Variant) -> Option<Obj> {
 }
 
 /// The sets `row` does not see this tick. A set it was launched inside is dropped for good once it is out of it.
-fn hidden(k: &Keys, caster: &mut Caster, row: &Obj, spawn: &Obj, age: i64, at: Vector3) -> Vec<InstanceId> {
+fn hidden(
+    k: &Keys,
+    caster: &mut Caster,
+    row: &Obj,
+    spawn: &Obj,
+    age: i64,
+    at: Vector3,
+) -> Vec<InstanceId> {
     let fused = read::<i64>(spawn, &k.fuse_ticks) > 0;
     let grace = if fused { THROWER_GRACE_TICKS } else { 1 };
     let mut out = Vec::new();
@@ -125,7 +132,14 @@ fn follow(k: &Keys, row: &mut Obj) {
 }
 
 /// One row, one tick. True when it goes off, at its `position`.
-fn step(k: &Keys, caster: &mut Option<Caster>, row: &mut Obj, spawn: &Obj, gravity: f64, delta: f64) -> bool {
+fn step(
+    k: &Keys,
+    caster: &mut Option<Caster>,
+    row: &mut Obj,
+    spawn: &Obj,
+    gravity: f64,
+    delta: f64,
+) -> bool {
     let age = read::<i64>(row, &k.age_ticks) + 1;
     write(row, &k.age_ticks, age);
     let fuse: i64 = read(spawn, &k.fuse_ticks);
@@ -177,7 +191,13 @@ pub struct GSSimPropFlight {}
 impl GSSimPropFlight {
     /// Flies every row of `live` one tick and answers the ones that go off where they now are, newest first.
     #[func]
-    fn fly(&self, live: AnyArray, combat: Option<Obj>, gravity: f64, delta: f64) -> PackedInt32Array {
+    fn fly(
+        &self,
+        live: AnyArray,
+        combat: Option<Obj>,
+        gravity: f64,
+        delta: f64,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimPropFlight.fly");
         let mut off = PackedInt32Array::new();
         if live.is_empty() {

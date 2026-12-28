@@ -121,7 +121,9 @@ fn put_normal(w: &mut Writer, normal: Vector3) {
         (x, z) = ((1.0 - z.abs()) * sign(x), (1.0 - x.abs()) * sign(z));
     }
     for v in [x, z] {
-        let level = ((v * 0.5 + 0.5) * NORMAL_TOP).round().clamp(0.0, NORMAL_TOP);
+        let level = ((v * 0.5 + 0.5) * NORMAL_TOP)
+            .round()
+            .clamp(0.0, NORMAL_TOP);
         w.write_bits(level as i64, NORMAL_BITS);
     }
 }

@@ -22,7 +22,15 @@ pub struct GSSimBusesNet {
 impl GSSimBusesNet {
     /// Once: the seat wire, [`MatchLink`]'s `kit`, the seats, the toy and prop mirrors and the swing bit.
     #[func]
-    fn setup(&mut self, wire: Option<Gd<Object>>, kit: VarArray, seats: Option<Gd<Object>>, toy_net: Option<Gd<Object>>, prop_net: Option<Gd<Object>>, swing_button: i64) {
+    fn setup(
+        &mut self,
+        wire: Option<Gd<Object>>,
+        kit: VarArray,
+        seats: Option<Gd<Object>>,
+        toy_net: Option<Gd<Object>>,
+        prop_net: Option<Gd<Object>>,
+        swing_button: i64,
+    ) {
         self.wire = wire;
         self.link = MatchLink::new(&kit);
         self.seats = seats;
@@ -87,7 +95,11 @@ impl GSSimBusesNet {
         if let Some(mut seats) = self.seats.clone() {
             seats.call(
                 "swings",
-                &[bridge.get("_behaviours"), game.to_variant(), self.swing_button.to_variant()],
+                &[
+                    bridge.get("_behaviours"),
+                    game.to_variant(),
+                    self.swing_button.to_variant(),
+                ],
             );
         }
         // After the world moved them, before the snapshot is built.
@@ -97,7 +109,11 @@ impl GSSimBusesNet {
         if let Some(mut seats) = self.seats.clone() {
             seats.call(
                 "pull",
-                &[bridge.get("_behaviours"), bridge.get("_bodies"), game.get("spectate")],
+                &[
+                    bridge.get("_behaviours"),
+                    bridge.get("_bodies"),
+                    game.get("spectate"),
+                ],
             );
         }
     }
@@ -161,13 +177,7 @@ impl GSSimBusesNet {
     /// One player's tick. On the authority the whole game ticks as one; a predicting client simulates its one player.
     /// A rider takes the command but is not walked: the bus's position comes from the server.
     #[func]
-    fn simulate(
-        &self,
-        behaviour: Gd<Object>,
-        tick: i64,
-        delta: f64,
-        timer_scale: f64,
-    ) {
+    fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
         crate::calls::hit("GSSimBusesNet.simulate");
         let Some(player) = m::held(&behaviour, "player") else {
             return;

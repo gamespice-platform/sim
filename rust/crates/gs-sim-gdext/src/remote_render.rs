@@ -18,8 +18,7 @@ use gs_sim_present::gate::{AnimGate, GateIn, GateRules, GateSlot, RestGate};
 use gs_sim_present::nametag::{TagLook, Verdict, distance, judge};
 use gs_sim_present::pose::{basis_equal_approx, pose_basis};
 use gs_sim_present::render::{
-    AnimIn, HeldGate, HeldIn, HeldSlot, Rows, anim_one, tag_basis,
-    zero_approx,
+    AnimIn, HeldGate, HeldIn, HeldSlot, Rows, anim_one, tag_basis, zero_approx,
 };
 
 /// Values per row of [method GSSimRemoteRender.anim]'s input and output.

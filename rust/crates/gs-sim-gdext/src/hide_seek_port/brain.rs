@@ -9,22 +9,22 @@ use std::collections::HashMap;
 
 use godot::builtin::{Aabb, AnyArray, AnyDictionary};
 use godot::classes::{
-    NavigationMesh, NavigationPathQueryParameters3D, NavigationPathQueryResult3D, NavigationServer3D,
-    PhysicsDirectSpaceState3D, RefCounted, Script,
+    NavigationMesh, NavigationPathQueryParameters3D, NavigationPathQueryResult3D,
+    NavigationServer3D, PhysicsDirectSpaceState3D, RefCounted, Script,
 };
 use godot::prelude::*;
-use gs_sim_brain::aim::{direction, AimProfile, View};
+use gs_sim_brain::aim::{AimProfile, View, direction};
 use gs_sim_brain::num::Stream;
 use gs_sim_doors::state::Body as DoorBody;
 use gs_sim_hide::{Goal, Me, Mind, Order, Profile, Scene, Shape, Tally, Turn, World};
-use gs_sim_math::{clampf, maxf, wrapf, Vec3};
+use gs_sim_math::{Vec3, clampf, maxf, wrapf};
 use gs_sim_seek::body::Body as Person;
 use gs_sim_seek::godot_string_hash;
 use gs_sim_seek::places::Spot;
 
 use super::GSSimHideTick;
 use crate::crowd_step::GSSimCrowdStep;
-use crate::deathrun_port::{vec_of, Names, Obj, VELOCITY};
+use crate::deathrun_port::{Names, Obj, VELOCITY, vec_of};
 use crate::door_state::GSSimDoorState;
 use crate::doors::GSSimDoorReach;
 use crate::names::{held, names, read};
@@ -237,13 +237,17 @@ impl World for Asked<'_> {
         }
         // No search for this mesh (a map with links of its own): the navigation's islands.
         self.paths.nav.clone().is_none_or(|mut nav| {
-            nav.call(&self.keys.joined, &[out(a).to_variant(), out(b).to_variant()])
-                .booleanize()
+            nav.call(
+                &self.keys.joined,
+                &[out(a).to_variant(), out(b).to_variant()],
+            )
+            .booleanize()
         })
     }
 
     fn random_point(&mut self, stream: &mut Stream) -> Vec3 {
-        let (Some(nav), Some(mesh), true) = (&self.paths.nav, &self.paths.mesh, self.paths.baked) else {
+        let (Some(nav), Some(mesh), true) = (&self.paths.nav, &self.paths.mesh, self.paths.baked)
+        else {
             return Vec3::ZERO;
         };
         let areas: PackedFloat32Array = read(nav, &self.keys.areas);
@@ -253,7 +257,9 @@ impl World for Asked<'_> {
             return Vec3::ZERO;
         }
         let pick = stream.next_range_f(0.0, total);
-        let polygon = areas.partition_point(|&area| f64::from(area) < pick).min(areas.len() - 1);
+        let polygon = areas
+            .partition_point(|&area| f64::from(area) < pick)
+            .min(areas.len() - 1);
         let polygon = mesh.get_polygon(polygon as i32);
         let corners = polygon.as_slice();
         let vertices = mesh.get_vertices();
@@ -444,7 +450,10 @@ fn number(of: &Obj, name: &StringName) -> f64 {
 
 /// Rows of `{"at", "exposure"}`.
 fn spots_of(places: &VarDictionary, key: &str) -> Vec<Spot> {
-    let Some(rows) = places.get(key).and_then(|rows| rows.try_to::<AnyArray>().ok()) else {
+    let Some(rows) = places
+        .get(key)
+        .and_then(|rows| rows.try_to::<AnyArray>().ok())
+    else {
         return Vec::new();
     };
     rows.iter_shared()
@@ -618,11 +627,10 @@ impl GSSimHideBrain {
         self.door_state = door_state;
         self.reach = reach;
 
-        if !players
-            .values_array()
-            .iter_shared()
-            .any(|who| who.try_to::<Obj>().is_ok_and(|who| read(&who, &self.keys.is_bot)))
-        {
+        if !players.values_array().iter_shared().any(|who| {
+            who.try_to::<Obj>()
+                .is_ok_and(|who| read(&who, &self.keys.is_bot))
+        }) {
             return false;
         }
         if !self.gather(&players, &sides) {
@@ -634,7 +642,9 @@ impl GSSimHideBrain {
         let hearing = number(&profile, &self.keys.hearing);
         let steps = tick % (rate / 4).max(1) == 0;
         let heard = match &mut self.ears {
-            Some(ears) => ears.bind_mut().listen(players, sides, steps, hearing, self.scene.now),
+            Some(ears) => ears
+                .bind_mut()
+                .listen(players, sides, steps, hearing, self.scene.now),
             None => VarDictionary::new(),
         };
         for body in 0..self.people.len() {
@@ -679,7 +689,8 @@ impl GSSimHideBrain {
         let Some(turn) = self.turn_of(&player) else {
             return;
         };
-        let prey = asked.then(|| prey.and_then(|prey| self.people.iter().position(|who| *who == prey)));
+        let prey =
+            asked.then(|| prey.and_then(|prey| self.people.iter().position(|who| *who == prey)));
         let place = goal_of(&place, self.scene.now);
         self.think(turn, Ask::Seek(prey, place));
     }
@@ -809,7 +820,14 @@ fn state_row(mind: &Mind) -> VarDictionary {
     row.set("why", mind.why.as_str());
     row.set("moved_at", mind.moved_at);
     row.set("goal", point(mind.goal));
-    row.set("path", &mind.path.iter().map(|at| out(*at)).collect::<PackedVector3Array>());
+    row.set(
+        "path",
+        &mind
+            .path
+            .iter()
+            .map(|at| out(*at))
+            .collect::<PackedVector3Array>(),
+    );
     row.set("corner", mind.corner as i64);
     row.set("path_at", mind.path_at);
     row.set("stuck_at", point(mind.stuck_at));
@@ -863,10 +881,10 @@ impl GSSimHideBrain {
 
     /// The people, in the players' order, and the crowd the commands step round.
     fn gather(&mut self, players: &AnyDictionary, sides: &AnyDictionary) -> bool {
-        let rows = self
-            .rows
-            .bind()
-            .bodies(players.clone(), sides.clone(), self.player_script.clone());
+        let rows =
+            self.rows
+                .bind()
+                .bodies(players.clone(), sides.clone(), self.player_script.clone());
         self.bodies.clear();
         self.ids.clear();
         self.people.clear();
@@ -881,7 +899,9 @@ impl GSSimHideBrain {
         let crouches: PackedFloat64Array = rows.at(4).to();
         let flags: PackedInt32Array = rows.at(5).to();
         let teams: PackedInt32Array = rows.at(6).to();
-        self.crowd.bind_mut().load(feet.clone(), flags.clone(), 3, 1);
+        self.crowd
+            .bind_mut()
+            .load(feet.clone(), flags.clone(), 3, 1);
         let (feet, eyes, looks) = (feet.as_slice(), eyes.as_slice(), looks.as_slice());
         let (velocities, crouches) = (velocities.as_slice(), crouches.as_slice());
         let (flags, teams) = (flags.as_slice(), teams.as_slice());
@@ -920,18 +940,26 @@ impl GSSimHideBrain {
             .try_to::<Option<Gd<GSSimNavRoute>>>()
             .ok()
             .flatten();
-        let polygons = mesh.as_ref().map_or(0, |mesh| i64::from(mesh.get_polygon_count()));
+        let polygons = mesh
+            .as_ref()
+            .map_or(0, |mesh| i64::from(mesh.get_polygon_count()));
         // The index is of the mesh it was made for, and answers only where points snap to the grid.
         let poly = mesh.as_ref().and_then(|mesh| {
             let size = Vector2i::new(mesh.get_vertices().len() as i32, polygons as i32);
-            let fits = read::<bool>(&nav, &k.grid_snap) && read::<Vector2i>(&nav, &k.poly_grid_for) == size;
-            fits.then(|| held::<GSSimNavPoly>(&nav, &k.poly_index)).flatten()
+            let fits = read::<bool>(&nav, &k.grid_snap)
+                && read::<Vector2i>(&nav, &k.poly_grid_for) == size;
+            fits.then(|| held::<GSSimNavPoly>(&nav, &k.poly_index))
+                .flatten()
         });
         self.paths = Paths {
             ready: nav.call(&k.is_ready, &[]).booleanize(),
             baked: nav.call(&k.is_baked, &[]).booleanize(),
             preparing: nav.call(&k.preparing, &[]).booleanize(),
-            map: nav.get(&k.map).try_to::<Rid>().ok().filter(|map| map.is_valid()),
+            map: nav
+                .get(&k.map)
+                .try_to::<Rid>()
+                .ok()
+                .filter(|map| map.is_valid()),
             routes,
             poly,
             mesh,
@@ -945,7 +973,9 @@ impl GSSimHideBrain {
             .game
             .as_ref()
             .and_then(|game| held::<Object>(game, &self.keys.taunts));
-        self.auto_after = taunts.as_ref().map_or(0.0, |taunts| number(taunts, &self.keys.auto_after));
+        self.auto_after = taunts
+            .as_ref()
+            .map_or(0.0, |taunts| number(taunts, &self.keys.auto_after));
         self.taunt_rows = taunts.and_then(|taunts| field(&taunts, &self.keys.taunt_rows));
     }
 
@@ -973,7 +1003,9 @@ impl GSSimHideBrain {
         let id = self.who[body].clone();
         let name = id.to_string();
 
-        let row = heard.get(&id).and_then(|row| row.try_to::<VarDictionary>().ok());
+        let row = heard
+            .get(&id)
+            .and_then(|row| row.try_to::<VarDictionary>().ok());
         let part = |key: &str| row.as_ref().and_then(|row| row.get(key));
         let sound = part("heard")
             .and_then(|sound| sound.try_to::<VarDictionary>().ok())
@@ -995,7 +1027,9 @@ impl GSSimHideBrain {
             at: feet,
             eye,
             aim: direction(yaw, pitch),
-            velocity: values.get(VELOCITY..VELOCITY + 3).map_or(Vec3::ZERO, vec_of),
+            velocity: values
+                .get(VELOCITY..VELOCITY + 3)
+                .map_or(Vec3::ZERO, vec_of),
             grounded: mode == ON_GROUND,
             airborne: mode == IN_AIR,
             held: held_still,
@@ -1154,10 +1188,15 @@ impl GSSimHideBrain {
         let one = &mut self.turns[turn];
         let order = &one.order;
         let button = |on: bool, bit: i64| if on { bit } else { 0 };
-        let buttons = button(order.jump, JUMP) | button(order.crouch, CROUCH) | button(order.sprint, SPRINT);
+        let buttons =
+            button(order.jump, JUMP) | button(order.crouch, CROUCH) | button(order.sprint, SPRINT);
         put(&mut one.command, &k.yaw, order.yaw);
         put(&mut one.command, &k.pitch, order.pitch);
-        put(&mut one.command, &k.walk, Vector2::new(order.walk.0, order.walk.1));
+        put(
+            &mut one.command,
+            &k.walk,
+            Vector2::new(order.walk.0, order.walk.1),
+        );
         put(&mut one.command, &k.buttons, buttons);
     }
 
@@ -1207,18 +1246,28 @@ impl GSSimHideBrain {
     /// `GSFpsController.apply_command`. A movement style, or a hook that wrote the command, goes through the script.
     fn give(&self, turn: &mut One) {
         let k = &self.keys;
-        let styled = field::<Option<Obj>>(&turn.controller, &k.style).flatten().is_some();
+        let styled = field::<Option<Obj>>(&turn.controller, &k.style)
+            .flatten()
+            .is_some();
         let tunables = held::<Object>(&turn.controller, &k.tunables);
         let (Some(tunables), false) = (tunables, styled || self.hooked) else {
-            turn.controller.call(&k.apply_command, &[turn.command.to_variant()]);
+            turn.controller
+                .call(&k.apply_command, &[turn.command.to_variant()]);
             return;
         };
         let finite = |v: f64| if v.is_finite() { v } else { 0.0 };
-        let (low, high) = (number(&tunables, &k.pitch_min), number(&tunables, &k.pitch_max));
+        let (low, high) = (
+            number(&tunables, &k.pitch_min),
+            number(&tunables, &k.pitch_max),
+        );
         let yaw = wrapf(finite(number(&turn.command, &k.yaw)), -180.0, 180.0);
         let pitch = clampf(finite(number(&turn.command, &k.pitch)), low, high);
         put(&mut turn.command, &k.yaw, yaw);
         put(&mut turn.command, &k.pitch, pitch);
-        put(&mut turn.controller, &k.current_command, turn.command.clone());
+        put(
+            &mut turn.controller,
+            &k.current_command,
+            turn.command.clone(),
+        );
     }
 }

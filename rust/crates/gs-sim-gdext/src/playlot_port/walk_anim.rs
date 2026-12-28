@@ -94,7 +94,8 @@ const HOP_TOUCH: f64 = 0.05;
 pub(super) fn drive(driver: &mut Gd<Node>, m: &Moving, delta: f64) {
     KEYS.with(|k| {
         let states = held::<Object>(driver, &k.states);
-        let native = DRIVERS.own(driver) == 0 && states.as_ref().is_some_and(|s| STATES.own(s) == 0);
+        let native =
+            DRIVERS.own(driver) == 0 && states.as_ref().is_some_and(|s| STATES.own(s) == 0);
         match states {
             Some(mut states) if native => step(k, driver, &mut states, m, delta),
             _ => {
@@ -242,7 +243,10 @@ fn advance(k: &Keys, s: &mut Gd<Object>, now: &StringName, m: &Moving, delta: f6
 /// The set's clip for `state`. The script builds its table, and answers for a set of a class with its own rule.
 fn wanted_clip(k: &Keys, set: &mut Gd<Object>, state: &StringName) -> Option<Gd<Object>> {
     let table = set.get(&k.by_id).try_to::<AnyDictionary>().ok();
-    let clips = set.get(&k.clips).try_to::<AnyArray>().map_or(0, |c| c.len());
+    let clips = set
+        .get(&k.clips)
+        .try_to::<AnyArray>()
+        .map_or(0, |c| c.len());
     let built = read::<bool>(set, &k.built);
     if let Some(table) = table.filter(|t| built && t.len() == clips && SETS.own(set) == 0) {
         let table = crate::any_dict::read(table);

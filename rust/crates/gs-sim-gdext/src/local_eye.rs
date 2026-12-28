@@ -140,8 +140,11 @@ impl GSSimLocalEye {
         if alpha.is_nan() {
             return ask(controller, &k.render_state, &[]);
         }
-        let mut drawn: Gd<Object> =
-            ask(controller, &k.render_state, &[alpha.clamp(0.0, 1.0).to_variant()])?;
+        let mut drawn: Gd<Object> = ask(
+            controller,
+            &k.render_state,
+            &[alpha.clamp(0.0, 1.0).to_variant()],
+        )?;
         // A controller that does not blend hands back its state itself; never move that.
         if (0.0..=1.0).contains(&alpha) || drawn == *state {
             return Some(drawn);
@@ -170,7 +173,8 @@ impl GSSimLocalEye {
     ) -> Option<f64> {
         let k = &self.k;
         let smooth: f64 = field(player, &k.step_smooth_time)?;
-        let Some(tunables) = field::<Gd<Object>>(controller, &k.tunables).filter(|_| smooth > 0.0) else {
+        let Some(tunables) = field::<Gd<Object>>(controller, &k.tunables).filter(|_| smooth > 0.0)
+        else {
             return Some(0.0);
         };
         let stair = Stair {

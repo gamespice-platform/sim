@@ -32,14 +32,18 @@ fn node(of: &Gd<Object>, property: &str) -> Option<Gd<Node3D>> {
 }
 
 pub(super) fn pose(figure: &mut Gd<Object>, carried: i64, deploying: f64, out: bool) {
-    let Some(mut pack) = node(figure, "_pack") else { return };
+    let Some(mut pack) = node(figure, "_pack") else {
+        return;
+    };
     pack.set_visible(carried > 0);
     let in_hands = out && carried > 0;
     figure.set("box_in_hands", &in_hands.to_variant());
 
     let open = if in_hands {
         let lower = smooth(0.0, SET_DOWN_END, deploying) as f32;
-        pack.set_position(Vector3::new(0.0, 1.05, -0.42).lerp(Vector3::new(0.0, 0.14, -0.7), lower));
+        pack.set_position(
+            Vector3::new(0.0, 1.05, -0.42).lerp(Vector3::new(0.0, 0.14, -0.7), lower),
+        );
         pack.set_rotation_degrees(Vector3::new(-10.0, 0.0, 0.0).lerp(Vector3::ZERO, lower));
         smooth(OPEN_START, 1.0, deploying)
     } else {
@@ -49,7 +53,11 @@ pub(super) fn pose(figure: &mut Gd<Object>, carried: i64, deploying: f64, out: b
     };
 
     if let Ok(crate_parts) = figure.get("_crate").try_to::<VarDictionary>() {
-        let part = |key: &str| crate_parts.get(key).and_then(|v| v.try_to::<Gd<Node3D>>().ok());
+        let part = |key: &str| {
+            crate_parts
+                .get(key)
+                .and_then(|v| v.try_to::<Gd<Node3D>>().ok())
+        };
         if let Some(mut lid) = part("lid") {
             turn_lid(&mut lid, open);
         }

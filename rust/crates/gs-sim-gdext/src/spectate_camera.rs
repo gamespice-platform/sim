@@ -132,12 +132,7 @@ struct Viewer {
 
 impl Viewer {
     /// `wanted` pulled toward `pivot` until it is clear of the level.
-    fn clear_of(
-        &mut self,
-        level: &mut Option<Level>,
-        pivot: Vector3,
-        wanted: Vector3,
-    ) -> Vector3 {
+    fn clear_of(&mut self, level: &mut Option<Level>, pivot: Vector3, wanted: Vector3) -> Vector3 {
         let Some(level) = level else {
             return wanted;
         };
@@ -225,14 +220,12 @@ impl Death {
         if let Some(level) = level {
             // The eye is pulled toward the pivot, so the pivot itself has to be on the body's side of a ceiling.
             pivot = body + up * level.clear(v(body), v(pivot)) as f32;
-            offset = g(viewer.stand.offset(
-                v(self.at),
-                v(body),
-                v(pivot),
-                away,
-                REACH,
-                &mut |a, b| level.clear(a, b),
-            ));
+            offset =
+                g(viewer
+                    .stand
+                    .offset(v(self.at), v(body), v(pivot), away, REACH, &mut |a, b| {
+                        level.clear(a, b)
+                    }));
         }
         let eye = viewer.clear_of(level, pivot, body + offset);
         looking_from(eye, body)
@@ -279,6 +272,7 @@ impl GSSimSpectateCamera {
     /// How many viewers have a camera of their own here.
     #[func]
     fn viewers(&self) -> i64 {
+        crate::calls::hit("GSSimSpectateCamera.viewers");
         self.viewers.len() as i64
     }
 }
@@ -366,11 +360,9 @@ impl GSSimSpectateCamera {
             };
             let wanted =
                 pose.origin + pose.basis.col_c().normalized_or_zero() * back + Vector3::UP * high;
-            let eye = this
-                .bind_mut()
-                .with(key, space, mask, |viewer, level| {
-                    viewer.clear_of(level, pose.origin, wanted)
-                });
+            let eye = this.bind_mut().with(key, space, mask, |viewer, level| {
+                viewer.clear_of(level, pose.origin, wanted)
+            });
             return Some(Transform3D::new(pose.basis, eye));
         }
 

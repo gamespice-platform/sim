@@ -1,8 +1,8 @@
 //! What a client draws that is not a zombie, once a frame: crates easing to where the server has them, pools growing,
 //! sentries turning, things in the air, flashes fading, tongues, and the special at the lens.
 
-use godot::classes::{Camera3D, MeshInstance3D, Node3D, OmniLight3D};
 use godot::classes::light_3d::Param;
+use godot::classes::{Camera3D, MeshInstance3D, Node3D, OmniLight3D};
 use godot::prelude::*;
 use std::f64::consts::TAU;
 
@@ -284,9 +284,8 @@ impl GSSimZombieScene {
             return;
         }
         let eye = camera.get_global_position();
-        let at = eye
-            + ahead.normalized() * LENS_AHEAD
-            + Vector3::DOWN * (lens.tall * LENS_DROP) as f32;
+        let at =
+            eye + ahead.normalized() * LENS_AHEAD + Vector3::DOWN * (lens.tall * LENS_DROP) as f32;
         lens.view.set_global_position(at);
         lens.view.look_at(Vector3::new(eye.x, at.y, eye.z));
     }
@@ -408,16 +407,16 @@ impl GSSimZombieScene {
             return Variant::nil();
         };
         let from = t.muzzle.as_ref().unwrap_or(&t.node).get_global_position();
-        let pivot = t.head.as_ref().map_or(from, |head| head.get_global_position());
+        let pivot = t
+            .head
+            .as_ref()
+            .map_or(from, |head| head.get_global_position());
         let to = target - pivot;
         t.want_yaw = f64::from(-to.x).atan2(f64::from(-to.z));
         t.want_pitch = (f64::from(to.y) - 0.3).atan2(f64::from(to.x.hypot(to.z)));
         t.idle = 0.0;
         t.flash_left = TURRET_FLASH;
-        t.flash.set_param(
-            Param::ENERGY,
-            TURRET_FLASH_ENERGY,
-        );
+        t.flash.set_param(Param::ENERGY, TURRET_FLASH_ENERGY);
         from.to_variant()
     }
 

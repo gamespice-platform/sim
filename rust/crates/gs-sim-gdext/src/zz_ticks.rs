@@ -9,7 +9,10 @@ use godot::prelude::*;
 type Obj = Gd<Object>;
 
 fn as_obj(v: Variant) -> Option<Obj> {
-    v.try_to::<Option<Obj>>().ok().flatten().filter(|o| o.is_instance_valid())
+    v.try_to::<Option<Obj>>()
+        .ok()
+        .flatten()
+        .filter(|o| o.is_instance_valid())
 }
 fn obj(of: &Obj, name: &str) -> Option<Obj> {
     as_obj(of.get(name))
@@ -18,17 +21,21 @@ fn flag(of: &Obj, name: &str) -> bool {
     of.get(name).booleanize()
 }
 fn real(v: &Variant) -> f64 {
-    v.try_to::<f64>().unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+    v.try_to::<f64>()
+        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
 }
 fn num(of: &Obj, name: &str) -> f64 {
     real(&of.get(name))
 }
 fn int(of: &Obj, name: &str) -> i64 {
     let v = of.get(name);
-    v.try_to::<i64>().unwrap_or_else(|_| v.try_to::<f64>().unwrap_or_default() as i64)
+    v.try_to::<i64>()
+        .unwrap_or_else(|_| v.try_to::<f64>().unwrap_or_default() as i64)
 }
 fn list(v: Variant) -> Vec<Variant> {
-    v.try_to::<AnyArray>().map(|a| a.iter_shared().collect()).unwrap_or_default()
+    v.try_to::<AnyArray>()
+        .map(|a| a.iter_shared().collect())
+        .unwrap_or_default()
 }
 fn keys(v: &Variant) -> Vec<Variant> {
     v.try_to::<AnyDictionary>()
@@ -39,7 +46,9 @@ fn at(dict: &Variant, key: &Variant) -> Option<Variant> {
     dict.try_to::<AnyDictionary>().ok().and_then(|d| d.get(key))
 }
 fn empty(v: &Variant) -> bool {
-    v.try_to::<AnyDictionary>().map(|d| d.is_empty()).unwrap_or(true)
+    v.try_to::<AnyDictionary>()
+        .map(|d| d.is_empty())
+        .unwrap_or(true)
 }
 fn key(name: &str) -> Variant {
     StringName::from(name).to_variant()
@@ -79,8 +88,13 @@ fn drive(job: &mut Obj, heights: VarArray, deadline: i64) -> bool {
             job.set("_builder", &made.to_variant());
             if int(job, "_builds_done") == 0 {
                 // Links were dropped, so the later passes may build again: the bar is shared out up front.
-                let rejected = at(&info, &text("rejected")).map(|v| real(&v)).unwrap_or(0.0);
-                job.set("_builds_expected", &(if rejected == 0.0 { 1i64 } else { 3 }).to_variant());
+                let rejected = at(&info, &text("rejected"))
+                    .map(|v| real(&v))
+                    .unwrap_or(0.0);
+                job.set(
+                    "_builds_expected",
+                    &(if rejected == 0.0 { 1i64 } else { 3 }).to_variant(),
+                );
             }
             if let Some(lock) = lock.as_mut() {
                 lock.call("unlock", &[]);
@@ -97,7 +111,9 @@ fn drive(job: &mut Obj, heights: VarArray, deadline: i64) -> bool {
 }
 
 fn built(job: &mut Obj) -> Variant {
-    let result = obj(job, "_builder").map(|mut b| b.call("result", &[])).unwrap_or_default();
+    let result = obj(job, "_builder")
+        .map(|mut b| b.call("result", &[]))
+        .unwrap_or_default();
     job.call("_after_build", &[]);
     result
 }
@@ -110,7 +126,11 @@ fn set_step(job: &mut Obj, step: i64) {
 fn do_try(job: &mut Obj, deadline: i64) {
     let mut tried = job.get("_strict");
     if int(job, "_try") == 1 {
-        let strictest: VarArray = list(job.get("strict_heights")).last().into_iter().cloned().collect();
+        let strictest: VarArray = list(job.get("strict_heights"))
+            .last()
+            .into_iter()
+            .cloned()
+            .collect();
         if !drive(job, strictest, deadline) {
             return;
         }
@@ -136,7 +156,13 @@ fn do_try(job: &mut Obj, deadline: i64) {
 }
 
 /// Sets point `i`'s weight on `astar` (`with`'s search) to what `on`'s bad points say now.
-fn sync_weight(data: &mut Obj, bad: &Variant, with: &mut Option<Obj>, astar: &mut Gd<AStar3D>, i: i64) {
+fn sync_weight(
+    data: &mut Obj,
+    bad: &Variant,
+    with: &mut Option<Obj>,
+    astar: &mut Gd<AStar3D>,
+    i: i64,
+) {
     if !astar.has_point(i) {
         return;
     }
@@ -166,7 +192,14 @@ fn sync_weight(data: &mut Obj, bad: &Variant, with: &mut Option<Obj>, astar: &mu
     }
 }
 
-fn tell_one(bridge: &mut Obj, net: &mut Obj, event: &mut Obj, peer: i64, kind: i64, body: &PackedByteArray) {
+fn tell_one(
+    bridge: &mut Obj,
+    net: &mut Obj,
+    event: &mut Obj,
+    peer: i64,
+    kind: i64,
+    body: &PackedByteArray,
+) {
     // Not before READY: a client builds `Server/ZombieZone` after signon.
     let ready = at(&bridge.get("_ready_peers"), &peer.to_variant()).is_some();
     if flag(net, "is_server") && !ready {
@@ -225,7 +258,9 @@ fn flat(a: Vector3, b: Vector3) -> f64 {
 }
 
 fn choke_at(choke: &Variant) -> Vector3 {
-    at(choke, &text("at")).and_then(|v| v.try_to().ok()).unwrap_or_default()
+    at(choke, &text("at"))
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_default()
 }
 
 #[derive(GodotClass)]
@@ -237,6 +272,7 @@ impl GSSimZzTicks {
     /// `ZzNetBridge.server_tick`. `ctx` holds the script's preloads and constants.
     #[func]
     fn server_tick(mut bridge: Obj, tick: i64, ctx: AnyDictionary) {
+        crate::calls::hit("GSSimZzTicks.server_tick");
         let v = |k: &str| ctx.get(k).unwrap_or_default();
         let (Some(mut event), Some(mut seat_wire), Some(mut toy), Some(mut events)) = (
             as_obj(v("event")),
@@ -264,7 +300,9 @@ impl GSSimZzTicks {
             let mut gone = bridge.get("_unregistered_in_tick");
             let ids = list(gone.clone());
             if !ids.is_empty() {
-                if let (Some(mut registry), Some(mut history)) = (obj(&net, "registry"), obj(&net, "history")) {
+                if let (Some(mut registry), Some(mut history)) =
+                    (obj(&net, "registry"), obj(&net, "history"))
+                {
                     for id in ids {
                         if !registry.call("has", std::slice::from_ref(&id)).booleanize() {
                             history.call("forget", &[id]);
@@ -280,13 +318,29 @@ impl GSSimZzTicks {
         ticked(&mut bridge, tick, &mut seat_wire, &mut toy);
 
         if tick % real(&v("clock_every")).max(1.0) as i64 == 0 {
-            let clock: PackedByteArray = bridge.call("_clock_body", &[]).try_to().unwrap_or_default();
-            broadcast_body(&mut bridge, &mut event, real(&v("clock_kind")) as i64, &clock);
+            let clock: PackedByteArray =
+                bridge.call("_clock_body", &[]).try_to().unwrap_or_default();
+            broadcast_body(
+                &mut bridge,
+                &mut event,
+                real(&v("clock_kind")) as i64,
+                &clock,
+            );
             bridge.call("_broadcast_nav", &[]);
-            let held = obj(&bridge, "game").map(|mut g| g.call("survival_state", &[])).unwrap_or_default();
+            let held = obj(&bridge, "game")
+                .map(|mut g| g.call("survival_state", &[]))
+                .unwrap_or_default();
             if !empty(&held) {
-                let body: PackedByteArray = events.call("write_survival", &[held]).try_to().unwrap_or_default();
-                broadcast_body(&mut bridge, &mut event, real(&v("survival_kind")) as i64, &body);
+                let body: PackedByteArray = events
+                    .call("write_survival", &[held])
+                    .try_to()
+                    .unwrap_or_default();
+                broadcast_body(
+                    &mut bridge,
+                    &mut event,
+                    real(&v("survival_kind")) as i64,
+                    &body,
+                );
             }
         }
     }
@@ -294,12 +348,14 @@ impl GSSimZzTicks {
     /// `body` to every ready peer.
     #[func]
     fn broadcast(mut bridge: Obj, mut event: Obj, kind: i64, body: PackedByteArray) {
+        crate::calls::hit("GSSimZzTicks.broadcast");
         broadcast_body(&mut bridge, &mut event, kind, &body);
     }
 
     /// `body` to one peer, counted and dropped before it is ready.
     #[func]
     fn tell(mut bridge: Obj, mut event: Obj, peer: i64, kind: i64, body: PackedByteArray) {
+        crate::calls::hit("GSSimZzTicks.tell");
         if peer <= 0 || body.is_empty() {
             return;
         }
@@ -310,7 +366,15 @@ impl GSSimZzTicks {
 
     /// `ZzNetBridge.client_tick`: the command into the history, sent, and predicted once.
     #[func]
-    fn client_tick(mut bridge: Obj, tick: i64, command: Variant, slot: i64, actions: i64, ctx: AnyDictionary) {
+    fn client_tick(
+        mut bridge: Obj,
+        tick: i64,
+        command: Variant,
+        slot: i64,
+        actions: i64,
+        ctx: AnyDictionary,
+    ) {
+        crate::calls::hit("GSSimZzTicks.client_tick");
         let v = |k: &str| ctx.get(k).unwrap_or_default();
         let Some(mut net) = obj(&bridge, "net") else {
             return;
@@ -321,12 +385,18 @@ impl GSSimZzTicks {
         if flag(&net, "is_server") {
             return;
         }
-        let (Some(mut packet_script), Some(mut command_script), Some(mut writer_script), Some(mut input_script)) = (
+        let (
+            Some(mut packet_script),
+            Some(mut command_script),
+            Some(mut writer_script),
+            Some(mut input_script),
+        ) = (
             as_obj(v("packet")),
             as_obj(v("command")),
             as_obj(v("writer")),
             as_obj(v("input")),
-        ) else {
+        )
+        else {
             return;
         };
         bridge.set("_tick", &tick.to_variant());
@@ -337,7 +407,11 @@ impl GSSimZzTicks {
             let mut clock = clock;
             real(&clock.call("tick_duration", &[]))
         };
-        let wanted = if command.is_nil() { command_script.call("new", &[]) } else { command };
+        let wanted = if command.is_nil() {
+            command_script.call("new", &[])
+        } else {
+            command
+        };
         let Some(mut packet) = as_obj(packet_script.call("new", &[])) else {
             return;
         };
@@ -363,7 +437,8 @@ impl GSSimZzTicks {
         }
 
         if let Some(mut link) = obj(&bridge, "link") {
-            let mut payload: PackedByteArray = net.call("encode_ack", &[]).try_to().unwrap_or_default();
+            let mut payload: PackedByteArray =
+                net.call("encode_ack", &[]).try_to().unwrap_or_default();
             if let Some(mut writer) = as_obj(writer_script.call("new", &[])) {
                 let copies = real(&v("copies")) as i64;
                 let kept = inputs.call("recent", &[copies.to_variant(), (tick - 1).to_variant()]);
@@ -372,7 +447,8 @@ impl GSSimZzTicks {
                 let mut batch: VarArray = kept.into_iter().skip(skip).collect();
                 batch.push(&packet.to_variant());
                 input_script.call("write_batch", &[writer.to_variant(), batch.to_variant()]);
-                let bytes: PackedByteArray = writer.call("to_bytes", &[]).try_to().unwrap_or_default();
+                let bytes: PackedByteArray =
+                    writer.call("to_bytes", &[]).try_to().unwrap_or_default();
                 payload.extend_array(&bytes);
             }
             link.call("send_input", &[payload.to_variant()]);
@@ -388,7 +464,9 @@ impl GSSimZzTicks {
         // The clocks a client shows, advanced between the messages that correct them.
         let elapsed = num(&game, "phase_elapsed") + duration;
         game.set("phase_elapsed", &elapsed.to_variant());
-        if int(&game, "phase") == real(&v("play_phase")) as i64 && game.call("is_survival", &[]).booleanize() {
+        if int(&game, "phase") == real(&v("play_phase")) as i64
+            && game.call("is_survival", &[]).booleanize()
+        {
             let elapsed = num(&game, "survival_elapsed") + duration;
             game.set("survival_elapsed", &elapsed.to_variant());
         }
@@ -411,6 +489,7 @@ impl GSSimZzTicks {
     /// zombies the server stopped sending.
     #[func]
     fn bridge_frame(mut bridge: Obj, delta: f64, ctx: AnyDictionary) {
+        crate::calls::hit("GSSimZzTicks.bridge_frame");
         let v = |k: &str| ctx.get(k).unwrap_or_default();
         let Some(mut net) = obj(&bridge, "net") else {
             return;
@@ -425,7 +504,10 @@ impl GSSimZzTicks {
             let now = script.call("interest_key", &[config.to_variant()]);
             if now != bridge.get("_interest_applied") {
                 bridge.set("_interest_applied", &now);
-                script.call("apply_interest_config", &[interest.to_variant(), config.to_variant()]);
+                script.call(
+                    "apply_interest_config",
+                    &[interest.to_variant(), config.to_variant()],
+                );
             }
             return;
         }
@@ -461,27 +543,41 @@ impl GSSimZzTicks {
     /// The box rules as the config has them now; `lost` is `GSPropBodyBox.LostMode`'s (REMOVE, LAST_REST).
     #[func]
     fn box_rules(mut body_box: Obj, config: Obj, lost: Vector2i) {
+        crate::calls::hit("GSSimZzTicks.box_rules");
         if let Some(mut rules) = obj(&body_box, "rules") {
             rules.set("enabled", &flag(&config, "physics_crates").to_variant());
-            rules.set("max_awake", &int(&config, "crate_max_active").max(1).to_variant());
+            rules.set(
+                "max_awake",
+                &int(&config, "crate_max_active").max(1).to_variant(),
+            );
             rules.set("push_scale", &config.get("crate_push"));
         }
         body_box.set("sleep_after", &config.get("crate_sleep_seconds"));
         body_box.set("fall_limit", &config.get("crate_fall_limit"));
-        let mode = if int(&config, "crate_lost") == 1 { lost.x } else { lost.y };
+        let mode = if int(&config, "crate_lost") == 1 {
+            lost.x
+        } else {
+            lost.y
+        };
         body_box.set("lost_mode", &mode.to_variant());
     }
 
     /// `ZzCrates.tick`: due bombs, the pushes on the crates, and the moved ones out at the sync rate.
     #[func]
     fn crates_tick(mut crates: Obj, delta: f64, move_epsilon: f64, lost: Vector2i) {
+        crate::calls::hit("GSSimZzTicks.crates_tick");
         let Some(mut game) = obj(&crates, "game") else {
             return;
         };
         if !empty(&crates.get("_bombs")) {
             let now = real(&game.call("now", &[]));
             let due = obj(&crates, "_timers")
-                .map(|mut t| t.call("keys_due", &[crates.get("_bombs"), text("at_time"), now.to_variant()]))
+                .map(|mut t| {
+                    t.call(
+                        "keys_due",
+                        &[crates.get("_bombs"), text("at_time"), now.to_variant()],
+                    )
+                })
                 .unwrap_or_default();
             for id in list(due) {
                 // An earlier one's blast may have ended the round and cleared this one.
@@ -495,7 +591,14 @@ impl GSSimZzTicks {
                 loot.call("remove", &[id]);
                 game.call(
                     "explode",
-                    &[spot, live.get("radius"), live.get("damage"), live.get("owner"), key("box"), 1.0f64.to_variant()],
+                    &[
+                        spot,
+                        live.get("radius"),
+                        live.get("damage"),
+                        live.get("owner"),
+                        key("box"),
+                        1.0f64.to_variant(),
+                    ],
                 );
             }
         }
@@ -507,12 +610,18 @@ impl GSSimZzTicks {
         let Some(body_box) = obj(&crates, "_box") else {
             return;
         };
-        if !body_box.clone().try_cast::<Node>().is_ok_and(|n| n.is_inside_tree()) {
+        if !body_box
+            .clone()
+            .try_cast::<Node>()
+            .is_ok_and(|n| n.is_inside_tree())
+        {
             return;
         }
-        let (Some(config), Some(loot), Some(mut walkers)) =
-            (obj(&game, "config"), obj(&game, "loot"), obj(&crates, "_walkers"))
-        else {
+        let (Some(config), Some(loot), Some(mut walkers)) = (
+            obj(&game, "config"),
+            obj(&game, "loot"),
+            obj(&crates, "_walkers"),
+        ) else {
             return;
         };
         let mut body_box = body_box;
@@ -520,7 +629,10 @@ impl GSSimZzTicks {
         if !obj(&body_box, "rules").is_some_and(|r| flag(&r, "enabled")) {
             return;
         }
-        walkers.call("push_survivors", &[game.get("players"), body_box.to_variant()]);
+        walkers.call(
+            "push_survivors",
+            &[game.get("players"), body_box.to_variant()],
+        );
         if flag(&config, "crate_zombie_push") {
             if let Some(mut spawner) = obj(&game, "horde").and_then(|h| obj(&h, "spawner")) {
                 let npcs = spawner.call("all_npcs", &[]);
@@ -529,10 +641,20 @@ impl GSSimZzTicks {
         }
         body_box.call("advance", &[delta.to_variant()]);
 
-        let (entries, sent, pending) = (loot.get("entries"), crates.get("_sent"), crates.get("_pending"));
+        let (entries, sent, pending) = (
+            loot.get("entries"),
+            crates.get("_sent"),
+            crates.get("_pending"),
+        );
         walkers.call(
             "note_moved",
-            &[toys.clone(), entries.clone(), sent.clone(), pending.clone(), move_epsilon.to_variant()],
+            &[
+                toys.clone(),
+                entries.clone(),
+                sent.clone(),
+                pending.clone(),
+                move_epsilon.to_variant(),
+            ],
         );
         let since = num(&crates, "_since_sync") + delta;
         crates.set("_since_sync", &since.to_variant());
@@ -549,6 +671,7 @@ impl GSSimZzTicks {
     /// `ZzLoot.tick`: what has lain past its end goes.
     #[func]
     fn loot_tick(mut loot: Obj) {
+        crate::calls::hit("GSSimZzTicks.loot_tick");
         let Some(mut game) = obj(&loot, "game") else {
             return;
         };
@@ -574,6 +697,7 @@ impl GSSimZzTicks {
     /// `ZzSpawners.tick`: the weapon spawner, the trader's window, and the shelves due a restock.
     #[func]
     fn spawners_tick(mut spawners: Obj, mut log: Obj) {
+        crate::calls::hit("GSSimZzTicks.spawners_tick");
         let Some(mut game) = obj(&spawners, "game") else {
             return;
         };
@@ -582,15 +706,24 @@ impl GSSimZzTicks {
             spawner.call("tick", std::slice::from_ref(&now));
         }
 
-        let open = spawners.call("_window_open", &[]).booleanize() && spawners.call("trader_enabled", &[]).booleanize();
+        let open = spawners.call("_window_open", &[]).booleanize()
+            && spawners.call("trader_enabled", &[]).booleanize();
         if open != flag(&spawners, "_open") {
             spawners.set("_open", &open.to_variant());
             let mut said = VarDictionary::new();
             said.set("open", open);
-            log.call("debug", &[text("zz.spawners"), text("the trader changed"), said.to_variant()]);
+            log.call(
+                "debug",
+                &[
+                    text("zz.spawners"),
+                    text("the trader changed"),
+                    said.to_variant(),
+                ],
+            );
             game.emit_signal("shop_changed", &[]);
         }
-        let present = flag(&spawners, "_open") || !spawners.call("trader_despawns", &[]).booleanize();
+        let present =
+            flag(&spawners, "_open") || !spawners.call("trader_despawns", &[]).booleanize();
         if present != flag(&spawners, "_present") {
             spawners.set("_present", &present.to_variant());
             if present {
@@ -621,13 +754,19 @@ impl GSSimZzTicks {
         if due.is_empty() {
             return;
         }
-        let stocked: Vec<Variant> = due.as_slice().iter().filter_map(|i| rows.get(*i as usize).cloned()).collect();
+        let stocked: Vec<Variant> = due
+            .as_slice()
+            .iter()
+            .filter_map(|i| rows.get(*i as usize).cloned())
+            .collect();
         for i in due.as_slice().iter().rev() {
             restock.call("remove_at", &[i.to_variant()]);
         }
         for row in stocked {
             let site = at(&row, &text("site")).unwrap_or_default();
-            let slot = at(&row, &text("slot")).map(|v| real(&v) as i64).unwrap_or(0);
+            let slot = at(&row, &text("slot"))
+                .map(|v| real(&v) as i64)
+                .unwrap_or(0);
             spawners.call("_stock", &[site, slot.to_variant()]);
         }
     }
@@ -635,6 +774,7 @@ impl GSSimZzTicks {
     /// What each held map UI's player is pressing, to the map's logic. `bits` is (fire, aim, use, jump).
     #[func]
     fn feed_uis(mut logic: Obj, mut game: Obj, bits: PackedInt32Array) {
+        crate::calls::hit("GSSimZzTicks.feed_uis");
         let [fire, aim, using, jump] = [0, 1, 2, 3].map(|i| bits.get(i).unwrap_or_default() as i64);
         for entity in list(logic.call("active_uis", &[])) {
             let Some(entity) = as_obj(entity) else {
@@ -651,16 +791,28 @@ impl GSSimZzTicks {
             if let (Some(player), Some(mut command)) = (player.as_ref(), command) {
                 let stick: Vector2 = command.get("move").try_to().unwrap_or_default();
                 let actions = int(player, "actions");
-                let carrying = obj(&game, "prop_carry")
-                    .is_some_and(|mut c| c.call("carrying", &[player.get("player_id")]).booleanize());
+                let carrying = obj(&game, "prop_carry").is_some_and(|mut c| {
+                    c.call("carrying", &[player.get("player_id")]).booleanize()
+                });
                 held.set("forward", stick.y > 0.3);
                 held.set("back", stick.y < -0.3);
                 held.set("right", stick.x > 0.3);
                 held.set("left", stick.x < -0.3);
                 // The attack key throws a held prop, it does not fire the gun.
-                held.set("attack", command.call("is_pressed", &[fire.to_variant()]).booleanize() && !carrying);
+                held.set(
+                    "attack",
+                    command
+                        .call("is_pressed", &[fire.to_variant()])
+                        .booleanize()
+                        && !carrying,
+                );
                 held.set("attack2", actions & aim != 0);
-                held.set("jump", command.call("is_pressed", &[jump.to_variant()]).booleanize());
+                held.set(
+                    "jump",
+                    command
+                        .call("is_pressed", &[jump.to_variant()])
+                        .booleanize(),
+                );
                 held.set("use", actions & using != 0);
             }
             logic.call("feed_ui", &[index, held.to_variant()]);
@@ -670,6 +822,7 @@ impl GSSimZzTicks {
     /// The held map UIs of `game`'s map, when there are any.
     #[func]
     fn feed_map_uis(game: Obj, bits: PackedInt32Array) {
+        crate::calls::hit("GSSimZzTicks.feed_map_uis");
         if empty(&game.get("ui_holders")) {
             return;
         }
@@ -684,7 +837,14 @@ impl GSSimZzTicks {
     /// Where the zombie keyed `id` at `from` should go on its way to `goal`: a choke it was given, the least used of
     /// those on the way, until it is through; the goal when none. `ready` is `ZzNavNotes.State.READY`.
     #[func]
-    fn choke_waypoint(mut notes: Obj, id: Variant, from: Vector3, goal: Vector3, ready: i64) -> Vector3 {
+    fn choke_waypoint(
+        mut notes: Obj,
+        id: Variant,
+        from: Vector3,
+        goal: Vector3,
+        ready: i64,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimZzTicks.choke_waypoint");
         if int(&notes, "state") != ready {
             return goal;
         }
@@ -699,7 +859,10 @@ impl GSSimZzTicks {
             return goal;
         };
         let time = num(&notes, "_time");
-        let mut entry = match assigned.get(&id).and_then(|e| e.try_to::<VarDictionary>().ok()) {
+        let mut entry = match assigned
+            .get(&id)
+            .and_then(|e| e.try_to::<VarDictionary>().ok())
+        {
             Some(entry) => entry,
             None => {
                 // The least loaded choke ahead: a detour of a third and eight metres at most. Near its quarry, none.
@@ -754,6 +917,7 @@ impl GSSimZzTicks {
     /// `ZzNavNotes.update`: forgets zombies not asked about for a while, and reads which chokes are overrun.
     #[func]
     fn nav_notes_update(mut notes: Obj, delta: f64, mut horde: Obj, ready: i64) {
+        crate::calls::hit("GSSimZzTicks.nav_notes_update");
         let time = num(&notes, "_time") + delta;
         notes.set("_time", &time.to_variant());
         if int(&notes, "state") != ready || time < num(&notes, "_next_scan") {
@@ -765,7 +929,9 @@ impl GSSimZzTicks {
             return;
         }
         notes.set("_next_scan", &(time + 0.5).to_variant());
-        let limit = obj(&notes, "_config").map(|c| int(&c, "bot_hold_overrun")).unwrap_or(0);
+        let limit = obj(&notes, "_config")
+            .map(|c| int(&c, "bot_hold_overrun"))
+            .unwrap_or(0);
 
         if let (Ok(mut assigned), Ok(mut load)) = (
             notes.get("_assigned").try_to::<VarDictionary>(),
@@ -775,7 +941,9 @@ impl GSSimZzTicks {
                 .iter_shared()
                 .filter_map(|(id, entry)| {
                     let seen = at(&entry, &text("seen")).map(|v| real(&v)).unwrap_or(0.0);
-                    let i = at(&entry, &text("at")).map(|v| real(&v) as i64).unwrap_or(-1);
+                    let i = at(&entry, &text("at"))
+                        .map(|v| real(&v) as i64)
+                        .unwrap_or(-1);
                     (time - seen > 2.0).then_some((id, i))
                 })
                 .collect();
@@ -786,7 +954,10 @@ impl GSSimZzTicks {
         }
 
         let near: PackedInt32Array = horde
-            .call("choke_counts", &[chokes_value, notes.get("_passed"), notes.get("visited")])
+            .call(
+                "choke_counts",
+                &[chokes_value, notes.get("_passed"), notes.get("visited")],
+            )
             .try_to()
             .unwrap_or_default();
         for (i, choke) in chokes.iter().enumerate() {
@@ -803,6 +974,7 @@ impl GSSimZzTicks {
     /// copy built none or `on` has its own already.
     #[func]
     fn take_search(mut on: Obj, copy: Obj, with: Variant) {
+        crate::calls::hit("GSSimZzTicks.take_search");
         let search_key = on.call("_native_key", std::slice::from_ref(&with));
         let Some(mut astar) = at(&copy.get("_native"), &search_key)
             .and_then(as_obj)
@@ -837,6 +1009,7 @@ impl GSSimZzTicks {
     /// `ZzNavJob.step`: works for about `budget_ms` (0 = to the end); true when finished.
     #[func]
     fn nav_step(mut job: Obj, budget_ms: f64) -> bool {
+        crate::calls::hit("GSSimZzTicks.nav_step");
         let deadline = if budget_ms > 0.0 {
             Time::singleton().get_ticks_usec() as i64 + (budget_ms * 1000.0) as i64
         } else {
@@ -859,7 +1032,9 @@ impl GSSimZzTicks {
                     if drive(&mut job, heights, deadline) {
                         let strict = built(&mut job);
                         job.set("_strict", &strict);
-                        let rejected = at(&job.get("_info"), &text("rejected")).map(|v| real(&v)).unwrap_or(0.0);
+                        let rejected = at(&job.get("_info"), &text("rejected"))
+                            .map(|v| real(&v))
+                            .unwrap_or(0.0);
                         if rejected == 0.0 {
                             job.set("nav", &strict);
                             set_step(&mut job, SAVE);
@@ -890,7 +1065,10 @@ impl GSSimZzTicks {
                 }
                 _ => return false,
             }
-            if deadline >= 0 && Time::singleton().get_ticks_usec() as i64 >= deadline && int(&job, "_step") != DONE {
+            if deadline >= 0
+                && Time::singleton().get_ticks_usec() as i64 >= deadline
+                && int(&job, "_step") != DONE
+            {
                 return false;
             }
         }

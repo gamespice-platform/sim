@@ -15,7 +15,9 @@ use godot::prelude::*;
 use crate::zz_own::says_again;
 
 fn object(of: Variant) -> Option<Gd<Object>> {
-    of.try_to::<Gd<Object>>().ok().filter(|o| o.is_instance_valid())
+    of.try_to::<Gd<Object>>()
+        .ok()
+        .filter(|o| o.is_instance_valid())
 }
 
 /// `ZzPlayer.controller.state`.
@@ -26,7 +28,11 @@ fn state(player: &Gd<Object>) -> Option<Gd<Object>> {
 /// `ZzPlayer.feet`.
 fn feet(player: &Gd<Object>) -> Vector3 {
     if says_again(player, &["feet"]) {
-        return player.clone().call("feet", &[]).try_to().unwrap_or_default();
+        return player
+            .clone()
+            .call("feet", &[])
+            .try_to()
+            .unwrap_or_default();
     }
     let at = match state(player) {
         Some(state) => state.get("position"),
@@ -39,14 +45,26 @@ fn feet(player: &Gd<Object>) -> Vector3 {
 fn on_side(game: &Gd<Object>, side: i64) -> Vec<Gd<Object>> {
     if says_again(game, &["survivors", "players_on"]) {
         let said = game.clone().call("survivors", &[]);
-        let Ok(said) = said.try_to::<godot::builtin::AnyArray>() else { return Vec::new() };
+        let Ok(said) = said.try_to::<godot::builtin::AnyArray>() else {
+            return Vec::new();
+        };
         return said.iter_shared().filter_map(object).collect();
     }
-    let Ok(players) = game.get("players").try_to::<AnyDictionary>() else { return Vec::new() };
-    let Ok(sides) = game.get("sides").try_to::<AnyDictionary>() else { return Vec::new() };
+    let Ok(players) = game.get("players").try_to::<AnyDictionary>() else {
+        return Vec::new();
+    };
+    let Ok(sides) = game.get("sides").try_to::<AnyDictionary>() else {
+        return Vec::new();
+    };
     players
         .iter_shared()
-        .filter(|(id, _)| sides.get(id).and_then(|of| of.try_to::<i64>().ok()).unwrap_or(0) == side)
+        .filter(|(id, _)| {
+            sides
+                .get(id)
+                .and_then(|of| of.try_to::<i64>().ok())
+                .unwrap_or(0)
+                == side
+        })
         .filter_map(|(_, player)| object(player))
         .collect()
 }

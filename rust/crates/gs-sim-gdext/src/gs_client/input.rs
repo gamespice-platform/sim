@@ -3,7 +3,7 @@
 use godot::classes::{Input, InputMap};
 use godot::prelude::*;
 
-use super::{new_of, GSSimClientFrame};
+use super::{GSSimClientFrame, new_of};
 use crate::gs_net::match_link::{self as m, held, object};
 
 pub(super) fn truth(host: &mut Gd<Object>, method: &str) -> bool {
@@ -22,7 +22,9 @@ pub(super) fn pressed(action: &StringName) -> bool {
 fn connected(host: &Gd<Object>) -> Option<(Gd<Object>, Gd<Object>)> {
     let mut net = held(host, "net")?;
     let bridge = held(host, "bridge")?;
-    net.call("is_running", &[]).booleanize().then_some((net, bridge))
+    net.call("is_running", &[])
+        .booleanize()
+        .then_some((net, bridge))
 }
 
 /// The host's sampled command, or an empty one.
@@ -42,7 +44,13 @@ fn advance(net: &Gd<Object>, delta: f64) -> i64 {
 
 /// One `bridge.client_tick(tick, move, ..extra)` a tick. Each pass is its own tick: the clock has already moved by all
 /// of them, so `input_tick()` is the last one on every pass.
-fn send(net: &Gd<Object>, bridge: &mut Gd<Object>, ticks: i64, command: &Gd<Object>, extra: &[Variant]) {
+fn send(
+    net: &Gd<Object>,
+    bridge: &mut Gd<Object>,
+    ticks: i64,
+    command: &Gd<Object>,
+    extra: &[Variant],
+) {
     let Some(mut clock) = held(net, "clock") else {
         return;
     };
@@ -103,7 +111,10 @@ pub(super) fn stamp(mut host: Gd<Object>, command: Option<Gd<Object>>, buttons: 
     };
     for (i, name) in ["_firing", "_alt", "_reloading"].into_iter().enumerate() {
         if let Some(button) = buttons.get(i) {
-            command.call("set_button", &[button.to_variant(), flag(&host, name).to_variant()]);
+            command.call(
+                "set_button",
+                &[button.to_variant(), flag(&host, name).to_variant()],
+            );
         }
     }
     if truth(&mut host, "is_roaming") {
@@ -129,7 +140,10 @@ pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f6
         player.set("aiming", &host.call("_aim_sent", &[]));
         let using = flag(&host, "_use") && !truth(&mut host, "_covered");
         player.set("wants_use", &using.to_variant());
-        host.call("_drive_view_model", &[pending.map_or(Variant::nil(), |c| c.to_variant())]);
+        host.call(
+            "_drive_view_model",
+            &[pending.map_or(Variant::nil(), |c| c.to_variant())],
+        );
         return;
     }
     let Some((mut net, mut bridge)) = connected(&host) else {
@@ -144,7 +158,11 @@ pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f6
         return;
     };
     host.call("_stamp", &[command.to_variant()]);
-    let extra = [host.get("_slot"), host.get("_use"), host.call("_aim_sent", &[])];
+    let extra = [
+        host.get("_slot"),
+        host.get("_use"),
+        host.call("_aim_sent", &[]),
+    ];
     send(&net, &mut bridge, ticks, &command, &extra);
     // A teleport turns the predicted body in the tick; the next command would turn it back. Read after the tick, so a
     // replay that crossed the same teleport re-aims to where the body is looking by then.

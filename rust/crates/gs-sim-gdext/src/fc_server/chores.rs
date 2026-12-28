@@ -51,9 +51,7 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
     else {
         return;
     };
-    let row = |look: Variant, fire: bool| {
-        varray![id, &held, &vehicle, &look, fire].to_variant()
-    };
+    let row = |look: Variant, fire: bool| varray![id, &held, &vehicle, &look, fire].to_variant();
     let Some(mut crew) = object(owner, "crew") else {
         rows.push(&row(Variant::nil(), false));
         return;
@@ -70,7 +68,11 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
     let Some(mut game) = object(owner, "game") else {
         return;
     };
-    let cvar = if drives { "bot_vehicle_drive" } else { "bot_vehicle_ride" };
+    let cvar = if drives {
+        "bot_vehicle_drive"
+    } else {
+        "bot_vehicle_ride"
+    };
     let instance = vehicle.get("instance_id");
     let drive = |owner: &Gd<Object>, what: &Variant| {
         if let Some(mut spawner) = object(owner, "spawner") {
@@ -133,10 +135,9 @@ impl GSSimFcChores {
     fn rest_held(&self, players: AnyArray, minds: AnyArray) {
         crate::calls::hit("GSSimFcChores.rest_held");
         for (player, mind) in players.iter_shared().zip(minds.iter_shared()) {
-            let (Ok(player), Ok(mind)) = (
-                player.try_to::<Gd<Object>>(),
-                mind.try_to::<Gd<Object>>(),
-            ) else {
+            let (Ok(player), Ok(mind)) =
+                (player.try_to::<Gd<Object>>(), mind.try_to::<Gd<Object>>())
+            else {
                 continue;
             };
             let Some(mut brain) = object(&mind, "brain") else {
@@ -155,12 +156,7 @@ impl GSSimFcChores {
     /// look, fire]`, with no look for a gun left alone. A bot that got out has none, or only a body to still. `owner`
     /// is the game's vehicle node, `command` the vehicle command's script.
     #[func]
-    fn crew(
-        &self,
-        mut owner: Gd<Object>,
-        ids: PackedInt64Array,
-        command: Gd<Object>,
-    ) -> VarArray {
+    fn crew(&self, mut owner: Gd<Object>, ids: PackedInt64Array, command: Gd<Object>) -> VarArray {
         crate::calls::hit("GSSimFcChores.crew");
         let mut rows = VarArray::new();
         for &id in ids.as_slice() {

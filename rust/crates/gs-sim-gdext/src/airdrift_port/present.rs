@@ -69,7 +69,11 @@ impl GSSimAirdriftPresent {
         crate::calls::hit("GSSimAirdriftPresent.present");
         let mut posed = Posed::default();
         KEYS.with(|k| {
-            for value in players.iter_shared().map(|(_, player)| player).collect::<Vec<_>>() {
+            for value in players
+                .iter_shared()
+                .map(|(_, player)| player)
+                .collect::<Vec<_>>()
+            {
                 let Some(mut player) = node(&value) else {
                     continue;
                 };
@@ -88,7 +92,11 @@ impl GSSimAirdriftPresent {
     fn hats(&self, players: AnyDictionary) {
         crate::calls::hit("GSSimAirdriftPresent.hats");
         KEYS.with(|k| {
-            for value in players.iter_shared().map(|(_, player)| player).collect::<Vec<_>>() {
+            for value in players
+                .iter_shared()
+                .map(|(_, player)| player)
+                .collect::<Vec<_>>()
+            {
                 if let Some(rig) = node(&value).and_then(|p| held::<Node3D>(&p, &k.rig)) {
                     hat(k, &rig);
                 }
@@ -204,7 +212,11 @@ fn look(k: &Keys, camera: &Gd<Node3D>, pitch: f64, delta: f64) {
         let length: f64 = read(&arm, &k.spring_length);
         let wanted: f64 = read(camera, &k.third_person_distance);
         let blend = 1.0 - 0.5_f64.powf(delta.max(0.0) / ARM_RETURN_HALF_LIFE);
-        write(&mut arm, &k.spring_length, length + (wanted - length) * blend);
+        write(
+            &mut arm,
+            &k.spring_length,
+            length + (wanted - length) * blend,
+        );
     }
 }
 

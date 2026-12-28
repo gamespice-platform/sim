@@ -30,11 +30,45 @@ pub(super) static AW: Stock = Stock::new("aw_weapon_rig.gd", HOOKS);
 pub(super) static ZEE: Stock = Stock::new("zee_weapon_rig.gd", HOOKS);
 
 names!(Keys {
-    arsenal, role, _view, _last_tick, _was_switching, _switch_started, _ads_move, _ads_progress, _aim_ticks,
-    _charge_started, _trigger_down, _previous_command, ads_rules, _def_row_from, _def_src, set_def_row,
-    _notice_holster, _notice_switch_end, _advance_charge, _update_presentation, _keep_previous, _show_sprint, _record_use, _replaying,
-    _picture, _switch_done_tick, id, params, fire_mode, buttons, slot, yaw, pitch,
-    weapons, controller, state, _f, sprinting, simulate_idle_row,
+    arsenal,
+    role,
+    _view,
+    _last_tick,
+    _was_switching,
+    _switch_started,
+    _ads_move,
+    _ads_progress,
+    _aim_ticks,
+    _charge_started,
+    _trigger_down,
+    _previous_command,
+    ads_rules,
+    _def_row_from,
+    _def_src,
+    set_def_row,
+    _notice_holster,
+    _notice_switch_end,
+    _advance_charge,
+    _update_presentation,
+    _keep_previous,
+    _show_sprint,
+    _record_use,
+    _replaying,
+    _picture,
+    _switch_done_tick,
+    id,
+    params,
+    fire_mode,
+    buttons,
+    slot,
+    yaw,
+    pitch,
+    weapons,
+    controller,
+    state,
+    _f,
+    sprinting,
+    simulate_idle_row,
 });
 
 thread_local! {
@@ -71,7 +105,15 @@ impl GSSimRigIdle {
                     let rig = rig.try_to::<Gd<Object>>().ok()?;
                     let command = command.try_to::<Gd<Object>>().ok()?;
                     let row = rows.get(i * stride..i * stride + ROW)?;
-                    step(rig, command, *ticks.get(i)?, *cooling.get(i)? != 0, row, gate, k)
+                    step(
+                        rig,
+                        command,
+                        *ticks.get(i)?,
+                        *cooling.get(i)? != 0,
+                        row,
+                        gate,
+                        k,
+                    )
                 })();
                 outs.push(&out.map_or(Variant::nil(), |o| o.to_variant()));
             }
@@ -83,12 +125,21 @@ impl GSSimRigIdle {
     /// posture its `controller.state` is in. A rig whose own script replaces part of the tick runs
     /// `simulate_idle_row` instead. Returns how many were stepped here.
     #[func]
-    pub(crate) fn run_players(&self, players: VarArray, commands: VarArray, tick: i64, gate: bool) -> i64 {
+    pub(crate) fn run_players(
+        &self,
+        players: VarArray,
+        commands: VarArray,
+        tick: i64,
+        gate: bool,
+    ) -> i64 {
         crate::calls::hit("GSSimRigIdle.run_players");
         let mut joined = 0;
         KEYS.with(|k| {
             for (player, command) in players.iter_shared().zip(commands.iter_shared()) {
-                let (Ok(player), Ok(command)) = (player.try_to::<Gd<Object>>(), command.try_to::<Gd<Object>>()) else {
+                let (Ok(player), Ok(command)) = (
+                    player.try_to::<Gd<Object>>(),
+                    command.try_to::<Gd<Object>>(),
+                ) else {
                     continue;
                 };
                 let Some(mut rig) = object(&player, &k.weapons) else {
@@ -102,7 +153,12 @@ impl GSSimRigIdle {
                 let posture = PackedFloat64Array::from(&row[..ROW - 1]);
                 rig.call(
                     &k.simulate_idle_row,
-                    &[command.to_variant(), tick.to_variant(), posture.to_variant(), (row[ROW - 1] > 0.5).to_variant()],
+                    &[
+                        command.to_variant(),
+                        tick.to_variant(),
+                        posture.to_variant(),
+                        (row[ROW - 1] > 0.5).to_variant(),
+                    ],
                 );
             }
         });
@@ -204,15 +260,27 @@ impl<'a> Rig<'a> {
     }
 
     /// The charge, the trigger and the picture after the arsenal's step.
-    pub(super) fn settle(&mut self, command: &Gd<Object>, def: Option<&Gd<Object>>, tick: i64, lane: Lane) {
+    pub(super) fn settle(
+        &mut self,
+        command: &Gd<Object>,
+        def: Option<&Gd<Object>>,
+        tick: i64,
+        lane: Lane,
+    ) {
         let down = read::<i64>(command, &self.k.buttons) & ATTACK != 0;
         self.charge(command, def, down, tick);
         if self.aw {
-            write(&mut self.me, &self.k._trigger_down, lane == Lane::Cooling || down);
+            write(
+                &mut self.me,
+                &self.k._trigger_down,
+                lane == Lane::Cooling || down,
+            );
         }
-        let drawn = read::<i64>(&self.me, &self.k.role) != SERVER && !read::<bool>(&self.me, &self.k._replaying);
+        let drawn = read::<i64>(&self.me, &self.k.role) != SERVER
+            && !read::<bool>(&self.me, &self.k._replaying);
         if self.own & UPDATE_PRESENTATION != 0 {
-            self.me.call(&self.k._update_presentation, &[tick.to_variant()]);
+            self.me
+                .call(&self.k._update_presentation, &[tick.to_variant()]);
         } else if drawn && let Some(picture) = held::<GSSimRigPicture>(&self.me, &self.k._picture) {
             picture.bind().show(&self.me, &self.a, self.aw, tick);
         }
@@ -250,7 +318,10 @@ impl<'a> Rig<'a> {
     fn charge(&mut self, command: &Gd<Object>, def: Option<&Gd<Object>>, down: bool, tick: i64) {
         let k = self.k;
         if self.own & ADVANCE_CHARGE != 0 {
-            self.me.call(&k._advance_charge, &[command.to_variant(), tick.to_variant()]);
+            self.me.call(
+                &k._advance_charge,
+                &[command.to_variant(), tick.to_variant()],
+            );
             return;
         }
         let charged = def.is_some_and(|def| read::<i64>(def, &k.fire_mode) == CHARGE);
@@ -272,7 +343,10 @@ impl<'a> Rig<'a> {
     pub(super) fn keep(&mut self, command: &Gd<Object>, lane: Lane) {
         let k = self.k;
         let previous = held::<Object>(&self.me, &k._previous_command).filter(|p| p != command);
-        let (buttons, slot) = (read::<i64>(command, &k.buttons), read::<i64>(command, &k.slot));
+        let (buttons, slot) = (
+            read::<i64>(command, &k.buttons),
+            read::<i64>(command, &k.slot),
+        );
         let mut previous = match previous {
             Some(p)
                 if lane == Lane::Idle
@@ -360,12 +434,18 @@ mod tests {
     fn a_posture_row_is_still_only_at_rest() {
         let mut f = [0.0; 40];
         f[17] = -1.0;
-        assert_eq!(posture(Some(&f), false, 7), [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, -1.0, 1.0]);
+        assert_eq!(
+            posture(Some(&f), false, 7),
+            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, -1.0, 1.0]
+        );
         assert_eq!(posture(Some(&f), true, 7)[9], 0.0);
         f[3] = 3.0;
         f[5] = 4.0;
         f[9] = 1.0;
-        assert_eq!(posture(Some(&f), false, 7), [5.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, -1.0, 0.0]);
+        assert_eq!(
+            posture(Some(&f), false, 7),
+            [5.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, -1.0, 0.0]
+        );
         assert_eq!(posture(None, false, 7)[9], 0.0);
     }
 }

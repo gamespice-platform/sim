@@ -148,10 +148,7 @@ impl GSSimHungerBot {
             out.push(&command);
         }
         let mut grid = grid.bind_mut();
-        fill_all(
-            names, &mut grid, &asked, &pieces, &out, bounds, tick, rules,
-        )
-        .is_some()
+        fill_all(names, &mut grid, &asked, &pieces, &out, bounds, tick, rules).is_some()
     }
 }
 

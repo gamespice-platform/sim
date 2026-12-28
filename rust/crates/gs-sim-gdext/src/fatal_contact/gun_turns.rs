@@ -30,14 +30,64 @@ const ADS: usize = 27;
 const QUICK: usize = 28;
 
 names!(Keys {
-    controller, state, motor, batch_dirty, batch_slot, batch_slot_state, batch_slot_owner, batch_slot_position,
-    batch_slot_velocity, slot_push, _f, position, velocity,
-    _command, buttons, slot, arsenal, weapons, health, settle_in_hand, set_fired_with, fire_weapon,
-    state_row, _table, _health, owns_regen, regen_at, write_vitals, alive, max_health, armour, last_damage_tick,
-    _bash_ready_tick, fire_seq, fire_kind, _switch_seen_tick, _switch_seen_from,
-    owed_turn, lane_stale, _late_behind_now, _last_tick, _previous_command, _keep_previous, is_protected,
-    used, current_def, id, add_event, kind, shot, shots, ads_progress, quickscope, _record_use, bashed,
-    set, append, new,
+    controller,
+    state,
+    motor,
+    batch_dirty,
+    batch_slot,
+    batch_slot_state,
+    batch_slot_owner,
+    batch_slot_position,
+    batch_slot_velocity,
+    slot_push,
+    _f,
+    position,
+    velocity,
+    _command,
+    buttons,
+    slot,
+    arsenal,
+    weapons,
+    health,
+    settle_in_hand,
+    set_fired_with,
+    fire_weapon,
+    state_row,
+    _table,
+    _health,
+    owns_regen,
+    regen_at,
+    write_vitals,
+    alive,
+    max_health,
+    armour,
+    last_damage_tick,
+    _bash_ready_tick,
+    fire_seq,
+    fire_kind,
+    _switch_seen_tick,
+    _switch_seen_from,
+    owed_turn,
+    lane_stale,
+    _late_behind_now,
+    _last_tick,
+    _previous_command,
+    _keep_previous,
+    is_protected,
+    used,
+    current_def,
+    id,
+    add_event,
+    kind,
+    shot,
+    shots,
+    ads_progress,
+    quickscope,
+    _record_use,
+    bashed,
+    set,
+    append,
+    new,
 });
 
 thread_local! {
@@ -207,8 +257,16 @@ impl GSSimFcGunTurns {
             }
             write(&mut rig, &k.fire_seq, clocks[FIRE_SEQ] as i64);
             write(&mut rig, &k.fire_kind, clocks[FIRE_KIND] as i64);
-            write(&mut player, &k._switch_seen_tick, clocks[SWITCH_TICK] as i64);
-            write(&mut player, &k._switch_seen_from, clocks[SWITCH_FROM] as i64);
+            write(
+                &mut player,
+                &k._switch_seen_tick,
+                clocks[SWITCH_TICK] as i64,
+            );
+            write(
+                &mut player,
+                &k._switch_seen_from,
+                clocks[SWITCH_FROM] as i64,
+            );
         });
     }
 

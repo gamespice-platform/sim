@@ -101,7 +101,8 @@ pub(crate) fn step(
         let knee = global_pose(pose, leg[1]);
         let hip = g(world.xform(top));
         let ankle = g(world.xform(knee.xform(end_local)));
-        let length = (f64::from(top.distance_to(knee.origin)) + f64::from(end_local.length())) * sized;
+        let length =
+            (f64::from(top.distance_to(knee.origin)) + f64::from(end_local.length())) * sized;
         // On the floor at the standing ankle's height, beside the hip as the clip has it, bent to NEAR.
         let floor_y = f64::from(stands.origin.y) + f64::from(foot_rest.y) * sized;
         let aside = (ankle - hip).dot(right);

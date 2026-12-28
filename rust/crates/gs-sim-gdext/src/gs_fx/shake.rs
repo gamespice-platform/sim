@@ -124,7 +124,11 @@ impl GSSimFxShake {
         }
         let s = self.trauma.powf(self.exponent) * self.max_offset * self.scale;
         #[allow(clippy::cast_possible_truncation)] // the engine's own vectors
-        Vector3::new((self.at(0.0) * s) as f32, (self.at(137.0) * s) as f32, (self.at(911.0) * s) as f32)
+        Vector3::new(
+            (self.at(0.0) * s) as f32,
+            (self.at(137.0) * s) as f32,
+            (self.at(911.0) * s) as f32,
+        )
     }
 
     /// The roll to add, in radians.

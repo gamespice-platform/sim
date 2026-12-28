@@ -4,7 +4,17 @@ use crate::names::{names, read, write};
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
-names!(Keys { used, refusal, written, shots, spawns, events, new, _idle_out, _outcome_class });
+names!(Keys {
+    used,
+    refusal,
+    written,
+    shots,
+    spawns,
+    events,
+    new,
+    _idle_out,
+    _outcome_class
+});
 
 thread_local! {
     static KEYS: Keys = Keys::default();
@@ -30,7 +40,11 @@ pub(crate) fn nothing(class: &Gd<Object>, reason: &str) -> Option<Gd<Object>> {
 
 /// Whether nobody has written to the empty outcome an arsenal hands out again.
 fn untouched(out: &Gd<Object>, k: &Keys) -> bool {
-    let empty = |name: &StringName| out.get(name).try_to::<AnyArray>().is_ok_and(|a| a.is_empty());
+    let empty = |name: &StringName| {
+        out.get(name)
+            .try_to::<AnyArray>()
+            .is_ok_and(|a| a.is_empty())
+    };
     !read::<bool>(out, &k.written) && empty(&k.shots) && empty(&k.spawns) && empty(&k.events)
 }
 
@@ -61,5 +75,10 @@ fn class_of(arsenal: &Gd<Object>) -> Option<Gd<Object>> {
 
 /// Whether an outcome was a use, and why not.
 pub(crate) fn verdict(out: &Gd<Object>) -> (bool, bool) {
-    KEYS.with(|k| (read::<bool>(out, &k.used), !read::<GString>(out, &k.refusal).is_empty()))
+    KEYS.with(|k| {
+        (
+            read::<bool>(out, &k.used),
+            !read::<GString>(out, &k.refusal).is_empty(),
+        )
+    })
 }

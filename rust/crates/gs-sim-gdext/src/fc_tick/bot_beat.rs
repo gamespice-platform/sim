@@ -83,7 +83,12 @@ fn beat_state(k: &Names, mind: &Gd<Object>, may_coast: bool) -> PackedFloat64Arr
 
 impl GSSimFcBotTick {
     /// The command in `mind`'s `field`, made of `script` when it has none.
-    fn command(&self, mind: &mut Gd<Object>, field: &StringName, script: &str) -> Option<Gd<Object>> {
+    fn command(
+        &self,
+        mind: &mut Gd<Object>,
+        field: &StringName,
+        script: &str,
+    ) -> Option<Gd<Object>> {
         held::<Object>(mind, field).or_else(|| {
             let made = self.script(script).call("new", &[]);
             mind.set(field, &made);
@@ -163,10 +168,13 @@ impl GSSimFcBotTick {
             };
             let ids: Vec<i32> = (0..size(players))
                 .map(|i| {
-                    as_object(&at(players, i)).map_or(-1, |bot| read::<i64>(&bot, &k.player_id) as i32)
+                    as_object(&at(players, i))
+                        .map_or(-1, |bot| read::<i64>(&bot, &k.player_id) as i32)
                 })
                 .collect();
-            table.bind_mut().roster(PackedInt32Array::from(ids.as_slice()));
+            table
+                .bind_mut()
+                .roster(PackedInt32Array::from(ids.as_slice()));
             for i in 0..size(minds) {
                 if as_object(&at(players, i)).is_none() {
                     continue;

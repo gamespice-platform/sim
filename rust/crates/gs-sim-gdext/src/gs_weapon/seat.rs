@@ -49,7 +49,14 @@ fn world_call(world: &mut Gd<Object>, method: &StringName, args: &[Variant]) -> 
     world.call(method, args).booleanize()
 }
 
-fn held_into(rows: &mut Vec<f64>, defs: &mut Gd<Object>, number: f64, stowed: bool, slot: &Gd<Object>, k: &Keys) {
+fn held_into(
+    rows: &mut Vec<f64>,
+    defs: &mut Gd<Object>,
+    number: f64,
+    stowed: bool,
+    slot: &Gd<Object>,
+    k: &Keys,
+) {
     let def = slot.get(&k.def);
     rows.push(number);
     rows.push(if stowed { 1.0 } else { 0.0 });
@@ -58,8 +65,15 @@ fn held_into(rows: &mut Vec<f64>, defs: &mut Gd<Object>, number: f64, stowed: bo
     rows.push(num(&slot.get(&k.fire_mode_index)));
     let state = object(slot.get(&k.behaviour)).and_then(|b| dictionary(&b, &k.state));
     let keys = [
-        &k.since_use, &k.bloom, &k.motion, &k.spread_factor, &k.spread_now, &k.recoil_n, &k.recoil_tick,
-        &k.recoil_ax, &k.recoil_ay,
+        &k.since_use,
+        &k.bloom,
+        &k.motion,
+        &k.spread_factor,
+        &k.spread_now,
+        &k.recoil_n,
+        &k.recoil_tick,
+        &k.recoil_ax,
+        &k.recoil_ay,
     ];
     for key in keys {
         let value = state.as_ref().and_then(|s| s.get(&key.to_variant()));
@@ -69,8 +83,19 @@ fn held_into(rows: &mut Vec<f64>, defs: &mut Gd<Object>, number: f64, stowed: bo
 
 fn clocks(arsenal: &Gd<Object>, k: &Keys) -> PackedFloat64Array {
     let names = [
-        &k.current, &k.previous, &k.next_use_tick, &k.use_index, &k.switch_to, &k.switch_done_tick, &k.holstering,
-        &k.reloading, &k.reload_done_tick, &k.burst_left, &k.charge_started, &k.charge_announced, &k.held_ticks,
+        &k.current,
+        &k.previous,
+        &k.next_use_tick,
+        &k.use_index,
+        &k.switch_to,
+        &k.switch_done_tick,
+        &k.holstering,
+        &k.reloading,
+        &k.reload_done_tick,
+        &k.burst_left,
+        &k.charge_started,
+        &k.charge_announced,
+        &k.held_ticks,
         &k.buffer_until,
     ];
     let mut row = [0.0; CLOCKS];
@@ -86,7 +111,10 @@ fn rules_of(arsenal: &mut Gd<Object>, k: &Keys) -> VarDictionary {
     rules.set("max_slots", &arsenal.get(&k.max_slots));
     rules.set("slot_capacity", &arsenal.call(&k.slot_capacity, &[]));
     rules.set("fire_buffer_seconds", &arsenal.get(&k.fire_buffer_seconds));
-    rules.set("auto_switch_on_empty", &arsenal.get(&k.auto_switch_on_empty));
+    rules.set(
+        "auto_switch_on_empty",
+        &arsenal.get(&k.auto_switch_on_empty),
+    );
     let limit = arsenal.call(&k.capacity, &[]);
     if num(&limit).is_finite() {
         rules.set("capacity", &limit);
@@ -141,8 +169,14 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
             }
         }
     }
-    let sent = host.get(&k.sent).try_to::<AnyArray>().map_or(0, |a| a.len());
-    let known = defs.get(&k.defs).try_to::<AnyArray>().map_or(0, |a| a.len());
+    let sent = host
+        .get(&k.sent)
+        .try_to::<AnyArray>()
+        .map_or(0, |a| a.len());
+    let known = defs
+        .get(&k.defs)
+        .try_to::<AnyArray>()
+        .map_or(0, |a| a.len());
     if sent != known && !super::tuned::send_defs(host, arsenal) {
         return false;
     }
@@ -170,7 +204,10 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
     if let Ok(rig_out) = host.get(&k.rig_out).try_to::<Callable>()
         && rig_out.is_valid()
     {
-        row = rig_out.call(&[vid.clone(), row.to_variant()]).try_to().unwrap_or(row);
+        row = rig_out
+            .call(&[vid.clone(), row.to_variant()])
+            .try_to()
+            .unwrap_or(row);
     }
     if !world_call(&mut world, &k.set_pools, &[vid.clone(), pools.to_variant()])
         || !world_call(&mut world, &k.set_clocks, &[vid.clone(), row.to_variant()])
@@ -219,19 +256,26 @@ impl GSSimWeaponSeat {
         crate::calls::hit("GSSimWeaponSeat.refresh");
         KEYS.with(|k| {
             let ids: Vec<i64> = match dictionary(&host, &k.stale) {
-                Some(stale) => stale.iter_shared().filter_map(|(id, _)| id.try_to().ok()).collect(),
+                Some(stale) => stale
+                    .iter_shared()
+                    .filter_map(|(id, _)| id.try_to().ok())
+                    .collect(),
                 None => return,
             };
             host.get(&k.stale).call("clear", &[]);
             for id in ids {
                 let vid = id.to_variant();
-                let arsenal = dictionary(&host, &k.arsenals).and_then(|a| a.get(&vid)).and_then(object);
+                let arsenal = dictionary(&host, &k.arsenals)
+                    .and_then(|a| a.get(&vid))
+                    .and_then(object);
                 let Some(mut arsenal) = arsenal else {
                     host.call(&k.unseat, &[vid]);
                     continue;
                 };
                 if !send(&mut host, id, &mut arsenal, k) {
-                    let why = format!("gs-sim refused an arsenal (player {id}): the script takes its turns");
+                    let why = format!(
+                        "gs-sim refused an arsenal (player {id}): the script takes its turns"
+                    );
                     host.call(&k.say_once, &[GString::from(&why).to_variant()]);
                     host.call(&k.unseat, &[vid]);
                 }

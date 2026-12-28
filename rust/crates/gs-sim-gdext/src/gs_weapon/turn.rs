@@ -25,7 +25,10 @@ const FOREVER: i64 = 0x7fff_ffff;
 const DRY: &str = "Nothing to spend.";
 
 /// What an arsenal's own class may define anew; a call that would change nothing is skipped only when it does not.
-static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["select", "begin_reload", "simulate_tick"]);
+static ARSENAL: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &["select", "begin_reload", "simulate_tick"],
+);
 const OWN_SELECT: u32 = 1;
 const OWN_RELOAD: u32 = 2;
 const OWN_TICK: u32 = 4;
@@ -94,7 +97,11 @@ pub(super) fn ticks_itself(arsenal: &Gd<Object>) -> bool {
 pub(super) fn with<R>(arsenal: Gd<Object>, act: impl FnOnce(&mut Turn) -> R) -> R {
     KEYS.with(|k| {
         let rate = read(&arsenal, &k.tick_rate);
-        act(&mut Turn { a: arsenal, k, rate })
+        act(&mut Turn {
+            a: arsenal,
+            k,
+            rate,
+        })
     })
 }
 
@@ -120,7 +127,11 @@ impl Turn<'_> {
         let slot = slots.get(number)?.try_to::<Gd<Object>>().ok()?;
         let def = held::<Object>(&slot, &self.k.def)?;
         let behaviour = held::<Object>(&slot, &self.k.behaviour)?;
-        Some(Hand { slot, def, behaviour })
+        Some(Hand {
+            slot,
+            def,
+            behaviour,
+        })
     }
 
     pub(super) fn hand(&self) -> Option<Hand> {
@@ -147,7 +158,11 @@ impl Turn<'_> {
             return read(&hand.def, &self.k.fire_mode);
         }
         let index = hand.slot.get(&self.k.fire_mode_index);
-        hand.def.clone().call(&self.k.fire_mode_at, &[index]).try_to().unwrap_or(0)
+        hand.def
+            .clone()
+            .call(&self.k.fire_mode_at, &[index])
+            .try_to()
+            .unwrap_or(0)
     }
 
     pub(super) fn reserve(&self, pool: &StringName) -> i64 {
@@ -197,7 +212,9 @@ impl Turn<'_> {
         if read::<i64>(def, &self.k.fire_mode) != CHARGE {
             return 0;
         }
-        let Some(limit) = read::<VarDictionary>(def, &self.k.params).get(&self.k.charge_max_hold_sec.clone()) else {
+        let Some(limit) =
+            read::<VarDictionary>(def, &self.k.params).get(&self.k.charge_max_hold_sec.clone())
+        else {
             return 0;
         };
         let seconds = limit.try_to_relaxed::<f64>().unwrap_or(0.0);
@@ -242,7 +259,9 @@ impl Turn<'_> {
             self.put(|k| &k._previous, from);
             self.put(|k| &k._current, to);
             self.put(|k| &k._holstering, false);
-            let up = self.hand().map_or(0, |h| self.ticks_of(&h.def, |k| &k.deploy_ticks).max(0));
+            let up = self
+                .hand()
+                .map_or(0, |h| self.ticks_of(&h.def, |k| &k.deploy_ticks).max(0));
             self.put(|k| &k._switch_done_tick, tick + up);
             let now = self.current();
             self.emit(|k| &k.switched, &[from.to_variant(), now.to_variant()]);
@@ -283,8 +302,16 @@ impl Turn<'_> {
         let endless = pool.is_empty() || read::<bool>(&hand.def, &k.infinite_reserve);
         let single: bool = read(&hand.def, &k.reload_per_round);
         let had: i64 = read(&hand.slot, &k.magazine);
-        let want = if single { 1 } else { read::<i64>(&hand.def, &k.magazine) - had };
-        let took = if endless { want } else { want.min(self.reserve(&pool)) };
+        let want = if single {
+            1
+        } else {
+            read::<i64>(&hand.def, &k.magazine) - had
+        };
+        let took = if endless {
+            want
+        } else {
+            want.min(self.reserve(&pool))
+        };
         if took <= 0 {
             self.stop_reload();
             return;
@@ -299,19 +326,31 @@ impl Turn<'_> {
         }
         // Read again: a listener may have written to the weapon or its ammunition.
         let now: i64 = read(&hand.slot, &k.magazine);
-        if single && now < read::<i64>(&hand.def, &k.magazine) && (endless || self.reserve(&pool) >= 1) {
+        if single
+            && now < read::<i64>(&hand.def, &k.magazine)
+            && (endless || self.reserve(&pool) >= 1)
+        {
             let next = tick + self.ticks_of(&hand.def, |k| &k.reload_ticks);
             self.put(|k| &k._reload_done_tick, next);
             return;
         }
         self.stop_reload();
         let current = self.current();
-        self.emit(|k| &k.reload_finished, &[current.to_variant(), now.to_variant()]);
+        self.emit(
+            |k| &k.reload_finished,
+            &[current.to_variant(), now.to_variant()],
+        );
     }
 
     // --- the turn ---
 
-    pub(super) fn run(&mut self, command: &Gd<Object>, ctx: &mut Gd<Object>, previous: Out, framed: Framed) -> Out {
+    pub(super) fn run(
+        &mut self,
+        command: &Gd<Object>,
+        ctx: &mut Gd<Object>,
+        previous: Out,
+        framed: Framed,
+    ) -> Out {
         if !self.flag(|k| &k._ready_for_use) {
             return self.refuse("setup() has not been called.");
         }
@@ -349,8 +388,18 @@ impl Turn<'_> {
         if buttons & RELOAD != 0 && !no_aim {
             self.ask_reload(&hand, tick);
         }
-        let down = buttons & ATTACK != 0 && !(sprinting && read::<bool>(ctx, &k.sprint_blocks_fire));
-        let out = self.advance_use(&mut hand, ctx, tick, Trigger { down, was: before & ATTACK != 0, no_aim });
+        let down =
+            buttons & ATTACK != 0 && !(sprinting && read::<bool>(ctx, &k.sprint_blocks_fire));
+        let out = self.advance_use(
+            &mut hand,
+            ctx,
+            tick,
+            Trigger {
+                down,
+                was: before & ATTACK != 0,
+                no_aim,
+            },
+        );
         framed.clock.lap(2, &mut lap);
         out
     }
@@ -376,8 +425,9 @@ impl Turn<'_> {
     fn ask_reload(&mut self, hand: &Hand, tick: i64) {
         let k = self.k;
         let size: i64 = read(&hand.def, &k.magazine);
-        let pointless =
-            self.flag(|k| &k._reloading) || size <= 0 || read::<i64>(&hand.slot, &k.magazine) >= size;
+        let pointless = self.flag(|k| &k._reloading)
+            || size <= 0
+            || read::<i64>(&hand.slot, &k.magazine) >= size;
         if !pointless || ARSENAL.own(&self.a) & OWN_RELOAD != 0 {
             self.a.call(&k.begin_reload, &[tick.to_variant()]);
         }
@@ -427,7 +477,13 @@ impl Turn<'_> {
         self.put(|k| &k._held_ticks, 0_i64);
     }
 
-    fn advance_use(&mut self, hand: &mut Hand, ctx: &mut Gd<Object>, tick: i64, trigger: Trigger) -> Out {
+    fn advance_use(
+        &mut self,
+        hand: &mut Hand,
+        ctx: &mut Gd<Object>,
+        tick: i64,
+        trigger: Trigger,
+    ) -> Out {
         if trigger.down {
             self.hold(1);
         } else {
@@ -451,10 +507,19 @@ impl Turn<'_> {
     }
 
     fn release(&mut self, hand: &mut Hand, ctx: &Gd<Object>) -> Out {
-        hand.behaviour.call(&self.k.release, &[ctx.to_variant()]).try_to().ok()
+        hand.behaviour
+            .call(&self.k.release, &[ctx.to_variant()])
+            .try_to()
+            .ok()
     }
 
-    fn advance_semi(&mut self, hand: &mut Hand, ctx: &mut Gd<Object>, tick: i64, trigger: Trigger) -> Out {
+    fn advance_semi(
+        &mut self,
+        hand: &mut Hand,
+        ctx: &mut Gd<Object>,
+        tick: i64,
+        trigger: Trigger,
+    ) -> Out {
         let cooled = tick >= self.int(|k| &k._next_use_tick);
         if trigger.down && !trigger.was {
             if !cooled && self.arm_buffer(&hand.def, tick) {
@@ -467,23 +532,44 @@ impl Turn<'_> {
             self.put(|k| &k._buffer_until, -1_i64);
             return self.try_use(hand, ctx, tick, trigger);
         }
-        if trigger.was && !trigger.down { self.release(hand, ctx) } else { self.idle() }
+        if trigger.was && !trigger.down {
+            self.release(hand, ctx)
+        } else {
+            self.idle()
+        }
     }
 
     /// Remembers a press made inside the cooldown, so it fires when that ends; false when the weapon keeps none.
     fn arm_buffer(&mut self, def: &Gd<Object>, tick: i64) -> bool {
         let own: f64 = read(def, &self.k.fire_buffer_seconds);
-        let seconds = if own > -2.0 { own } else { read(&self.a, &self.k.fire_buffer_seconds) };
+        let seconds = if own > -2.0 {
+            own
+        } else {
+            read(&self.a, &self.k.fire_buffer_seconds)
+        };
         if seconds == 0.0 {
             return false;
         }
         #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // a tick count
         let window = (seconds * self.rate as f64).ceil() as i64;
-        self.put(|k| &k._buffer_until, if seconds < 0.0 { FOREVER } else { tick + window });
+        self.put(
+            |k| &k._buffer_until,
+            if seconds < 0.0 {
+                FOREVER
+            } else {
+                tick + window
+            },
+        );
         true
     }
 
-    fn advance_charge(&mut self, hand: &mut Hand, ctx: &mut Gd<Object>, tick: i64, trigger: Trigger) -> Out {
+    fn advance_charge(
+        &mut self,
+        hand: &mut Hand,
+        ctx: &mut Gd<Object>,
+        tick: i64,
+        trigger: Trigger,
+    ) -> Out {
         if trigger.down && !trigger.was {
             // Refused here, not at the release: a draw that then does nothing reads as a broken bow.
             if !self.can_pay(hand) {
@@ -521,14 +607,22 @@ impl Turn<'_> {
         self.put(|k| &k._charge_started, -1_i64);
         self.put(|k| &k._charge_announced, false);
         let k = self.k;
-        if read::<bool>(&hand.def, &k.charge_requires_min) && charge < read::<f64>(&hand.def, &k.min_charge) {
+        if read::<bool>(&hand.def, &k.charge_requires_min)
+            && charge < read::<f64>(&hand.def, &k.min_charge)
+        {
             return self.refuse("Not drawn far enough.");
         }
         write(ctx, &k.charge, charge);
         self.try_use(hand, ctx, tick, trigger)
     }
 
-    fn advance_burst(&mut self, hand: &mut Hand, ctx: &mut Gd<Object>, tick: i64, trigger: Trigger) -> Out {
+    fn advance_burst(
+        &mut self,
+        hand: &mut Hand,
+        ctx: &mut Gd<Object>,
+        tick: i64,
+        trigger: Trigger,
+    ) -> Out {
         let mut left = self.int(|k| &k._burst_left);
         if trigger.down && !trigger.was && left <= 0 {
             left = read(&hand.def, &self.k.burst_count);
@@ -553,7 +647,13 @@ impl Turn<'_> {
         Some(out)
     }
 
-    fn try_use(&mut self, hand: &mut Hand, ctx: &mut Gd<Object>, tick: i64, trigger: Trigger) -> Out {
+    fn try_use(
+        &mut self,
+        hand: &mut Hand,
+        ctx: &mut Gd<Object>,
+        tick: i64,
+        trigger: Trigger,
+    ) -> Out {
         let k = self.k;
         if tick < self.int(|k| &k._next_use_tick) {
             return self.idle();
@@ -575,7 +675,10 @@ impl Turn<'_> {
         }
         let args = [ctx.to_variant()];
         if BEHAVIOUR.own(&hand.behaviour) != 0
-            && let Ok(allowed) = hand.behaviour.call(&k.can_use, &args).try_to::<Gd<Object>>()
+            && let Ok(allowed) = hand
+                .behaviour
+                .call(&k.can_use, &args)
+                .try_to::<Gd<Object>>()
             && !read::<bool>(&allowed, &k.ok)
         {
             let why = held::<Object>(&allowed, &k.error).map(|e| read::<GString>(&e, &k.message));
@@ -584,7 +687,11 @@ impl Turn<'_> {
         let index = self.int(|k| &k._use_index);
         write(ctx, &k.index, index);
         self.put(|k| &k._use_index, index + 1);
-        let out = hand.behaviour.call(&k.use_, &args).try_to::<Gd<Object>>().ok()?;
+        let out = hand
+            .behaviour
+            .call(&k.use_, &args)
+            .try_to::<Gd<Object>>()
+            .ok()?;
         if outcome::verdict(&out).0 {
             self.spend(hand, &out, tick);
             self.emit(|k| &k.used, &[out.to_variant()]);
@@ -607,7 +714,11 @@ impl Turn<'_> {
         };
         // An outcome's own cooldown counts in the definition's ticks, like the interval it stands in for.
         let own: i64 = read(out, &k.cooldown_ticks);
-        let cadence = if own >= 0 { self.ticks(&hand.def, own) } else { self.ticks_of(&hand.def, |k| &k.use_interval_ticks) };
+        let cadence = if own >= 0 {
+            self.ticks(&hand.def, own)
+        } else {
+            self.ticks_of(&hand.def, |k| &k.use_interval_ticks)
+        };
         if cost > 0 {
             if read::<i64>(&hand.def, &k.magazine) > 0 {
                 let left = (read::<i64>(&hand.slot, &k.magazine) - cost).max(0);
@@ -622,10 +733,19 @@ impl Turn<'_> {
 
     fn switch_off_empty(&mut self, tick: i64) {
         let current = self.current();
-        let numbers = self.a.call(&self.k.slots, &[]).try_to::<Array<i64>>().unwrap_or_default();
+        let numbers = self
+            .a
+            .call(&self.k.slots, &[])
+            .try_to::<Array<i64>>()
+            .unwrap_or_default();
         for number in numbers.iter_shared() {
-            if number != current && self.slot_at(number).is_some_and(|other| self.can_pay(&other)) {
-                self.a.call(&self.k.select, &[number.to_variant(), tick.to_variant()]);
+            if number != current
+                && self
+                    .slot_at(number)
+                    .is_some_and(|other| self.can_pay(&other))
+            {
+                self.a
+                    .call(&self.k.select, &[number.to_variant(), tick.to_variant()]);
                 return;
             }
         }

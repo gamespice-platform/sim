@@ -106,11 +106,7 @@ pub fn barrel(t: &Turn) -> Xform {
         -most,
         most,
     );
-    let yaw = clampf(
-        deg_to_rad(tilt * 0.5 * (turn + shove * 0.6)),
-        -most,
-        most,
-    );
+    let yaw = clampf(deg_to_rad(tilt * 0.5 * (turn + shove * 0.6)), -most, most);
     Xform::from_axis_angle(Vec3::new(0.0, 1.0, 0.0), yaw as f32).mul(&Xform::from_axis_angle(
         Vec3::new(1.0, 0.0, 0.0),
         pitch as f32,

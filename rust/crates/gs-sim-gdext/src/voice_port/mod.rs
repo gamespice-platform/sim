@@ -39,11 +39,7 @@ const GAIN_STEPS: f64 = 127.0;
 /// `GSVoicePacket.sequence_delta`: the signed 16-bit distance.
 fn sequence_delta(later: i64, earlier: i64) -> i64 {
     let d = (later - earlier) & 0xFFFF;
-    if d > 32767 {
-        d - 65536
-    } else {
-        d
-    }
+    if d > 32767 { d - 65536 } else { d }
 }
 
 #[derive(GodotClass)]
@@ -185,7 +181,10 @@ impl GSSimVoiceJitter {
             Decoder::Adpcm(adpcm) => adpcm.decode(payload.as_slice(), count),
             Decoder::Pcm16 => voice::pcm_decode(payload.as_slice(), count),
             Decoder::Custom(codec) => codec
-                .call("decode", &[payload.to_variant(), self.frame_samples.to_variant()])
+                .call(
+                    "decode",
+                    &[payload.to_variant(), self.frame_samples.to_variant()],
+                )
                 .try_to::<PackedFloat32Array>()
                 .map(|s| s.as_slice().to_vec())
                 .unwrap_or_default(),
@@ -225,10 +224,13 @@ impl GSSimVoiceJitter {
 
 impl GSSimVoiceJitter {
     fn oldest(&self) -> Option<i64> {
-        self.frames.keys().copied().fold(None, |best, seq| match best {
-            Some(b) if sequence_delta(seq, b) >= 0 => Some(b),
-            _ => Some(seq),
-        })
+        self.frames
+            .keys()
+            .copied()
+            .fold(None, |best, seq| match best {
+                Some(b) if sequence_delta(seq, b) >= 0 => Some(b),
+                _ => Some(seq),
+            })
     }
 }
 
@@ -268,7 +270,8 @@ impl GSSimVoicePlayback {
                 }
                 let at = position_fn.call(&[speaker.to_variant()]);
                 if at.get_type() == VariantType::VECTOR3 {
-                    if let Some(Ok(mut sink)) = entry.get("sink").map(|s| s.try_to::<Gd<Object>>()) {
+                    if let Some(Ok(mut sink)) = entry.get("sink").map(|s| s.try_to::<Gd<Object>>())
+                    {
                         sink.call("set_position", &[at]);
                     }
                 }
@@ -390,7 +393,10 @@ impl GSSimVoiceRouter {
         if frame_samples >= 0 && head.samples != frame_samples {
             return varray![2, head.samples, 0];
         }
-        if router.call("is_muted", &[from_peer.to_variant()]).booleanize() {
+        if router
+            .call("is_muted", &[from_peer.to_variant()])
+            .booleanize()
+        {
             return varray![3, 0, 0];
         }
         if !within_rate(&router, from_peer, bytes.len() as i64) {
@@ -413,8 +419,10 @@ impl GSSimVoiceRouter {
         {
             let out = out.as_mut_slice();
             out[OFFSET_FLAGS] &= 1;
-            out[OFFSET_SPEAKER..OFFSET_SPEAKER + 4].copy_from_slice(&(from_peer as u32).to_le_bytes());
-            out[OFFSET_SEQUENCE..OFFSET_SEQUENCE + 2].copy_from_slice(&(sequence as u16).to_le_bytes());
+            out[OFFSET_SPEAKER..OFFSET_SPEAKER + 4]
+                .copy_from_slice(&(from_peer as u32).to_le_bytes());
+            out[OFFSET_SEQUENCE..OFFSET_SEQUENCE + 2]
+                .copy_from_slice(&(sequence as u16).to_le_bytes());
             out[OFFSET_CHANNEL] = (channel & 0xFF) as u8;
         }
 
@@ -492,8 +500,8 @@ impl GSSimVoiceRouter {
                 let falloff = router.get("proximity_falloff").try_to::<i64>().unwrap_or(0);
                 let occlusion_gain = value("occlusion_gain");
                 let can_hear = hook("can_hear_fn");
-                let occlusion = hook("occlusion_fn")
-                    .filter(|_| router.get("proximity_occlusion").booleanize());
+                let occlusion =
+                    hook("occlusion_fn").filter(|_| router.get("proximity_occlusion").booleanize());
                 let mut gains = router
                     .get("_gains")
                     .try_to::<VarDictionary>()
@@ -511,8 +519,12 @@ impl GSSimVoiceRouter {
                         continue;
                     }
                     if let Some(hears) = &can_hear {
-                        let asked =
-                            [peer.to_variant(), speaker.to_variant(), at.clone(), origin.clone()];
+                        let asked = [
+                            peer.to_variant(),
+                            speaker.to_variant(),
+                            at.clone(),
+                            origin.clone(),
+                        ];
                         if !hears.call(&asked).booleanize() {
                             continue;
                         }
@@ -808,7 +820,8 @@ fn packet(
     out[0] = VERSION;
     out[OFFSET_FLAGS] = u8::from(starts);
     out[OFFSET_SEQUENCE..OFFSET_SEQUENCE + 2].copy_from_slice(&(sequence as u16).to_le_bytes());
-    out[OFFSET_SAMPLE_COUNT..OFFSET_SAMPLE_COUNT + 2].copy_from_slice(&(samples as u16).to_le_bytes());
+    out[OFFSET_SAMPLE_COUNT..OFFSET_SAMPLE_COUNT + 2]
+        .copy_from_slice(&(samples as u16).to_le_bytes());
     out[OFFSET_CHANNEL] = (channel & 0xFF) as u8;
     out[OFFSET_CODEC] = index.map_or(CODEC_EXTENDED, |i| i as u8);
     if index.is_none() {

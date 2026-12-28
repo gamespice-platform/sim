@@ -68,7 +68,8 @@ impl GSSimPlaylotCrowd {
     fn first_within(&self, players: AnyDictionary, at: Vector3, reach: f64) -> Variant {
         crate::calls::hit("GSSimPlaylotCrowd.first_within");
         for (id, player) in players.iter_shared() {
-            let Some(body) = super::object(&player).and_then(|p| p.try_cast::<Node3D>().ok()) else {
+            let Some(body) = super::object(&player).and_then(|p| p.try_cast::<Node3D>().ok())
+            else {
                 continue;
             };
             if f64::from(body.get_global_position().distance_to(at)) <= reach {
@@ -104,7 +105,8 @@ fn down_ids(k: &Keys, effects: &Gd<Object>, mut table: Gd<Object>) -> Vec<String
     crate::any_dict::element(&read::<Variant>(effects, &k.downed_rows))
         .iter_shared()
         .filter(|(_, row)| {
-            super::object(row).is_some_and(|row| ON_THE_GROUND.contains(&read::<i64>(&row, &k.state)))
+            super::object(row)
+                .is_some_and(|row| ON_THE_GROUND.contains(&read::<i64>(&row, &k.state)))
         })
         .filter_map(|(entity, _)| {
             table

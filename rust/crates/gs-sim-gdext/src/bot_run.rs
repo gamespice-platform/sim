@@ -321,10 +321,9 @@ impl GSSimBotSeats {
                 }
                 return words;
             }
-            let plain = thought
-                .at(0)
-                .try_to::<PackedByteArray>()
-                .map_or(0, |w| w.as_slice().iter().filter(|&&w| w == WORD_PLAIN).count());
+            let plain = thought.at(0).try_to::<PackedByteArray>().map_or(0, |w| {
+                w.as_slice().iter().filter(|&&w| w == WORD_PLAIN).count()
+            });
             count(&mut brain, &k.batched, plain as i64);
             count(&mut brain, &k.rows_plain, plain as i64);
             // A brain's own `batch_row` may have taken the jobs back.
@@ -371,9 +370,12 @@ impl GSSimBotSeats {
         let Some(muster) = held::<Object>(o, &k.muster) else {
             return -1;
         };
-        let stock = this.bind().run.scripts.as_ref().is_some_and(|s| {
-            is_class(o, s.objective) && is_class(&muster, s.muster)
-        });
+        let stock = this
+            .bind()
+            .run
+            .scripts
+            .as_ref()
+            .is_some_and(|s| is_class(o, s.objective) && is_class(&muster, s.muster));
         if !stock {
             return -1;
         }

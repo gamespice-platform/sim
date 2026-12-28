@@ -222,7 +222,11 @@ fn motion_of(driver: &mut Script, k: &Keys) -> VarDictionary {
     if !yes(driver, &k.is_bound) {
         return motion;
     }
-    let Some(mut player) = driver.call(&k.player, &[]).try_to::<Option<Script>>().ok().flatten()
+    let Some(mut player) = driver
+        .call(&k.player, &[])
+        .try_to::<Option<Script>>()
+        .ok()
+        .flatten()
     else {
         return motion;
     };
@@ -246,7 +250,10 @@ fn motion_of(driver: &mut Script, k: &Keys) -> VarDictionary {
     {
         motion.set("crouched", yes(&mut character, &k.is_crouched));
     }
-    motion.set("alive", !yes(&mut player, &k.is_bound) || yes(&mut player, &k.is_alive));
+    motion.set(
+        "alive",
+        !yes(&mut player, &k.is_bound) || yes(&mut player, &k.is_alive),
+    );
     motion
 }
 

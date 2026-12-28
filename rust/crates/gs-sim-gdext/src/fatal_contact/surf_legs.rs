@@ -6,10 +6,10 @@ use crate::fatal_contact::surf_turns;
 use crate::navpoly::GSSimNavPoly;
 use crate::roster_tick::{field, put};
 use crate::surf_ride::RIDING;
-use gs_sim_math::Vec3;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Time;
 use godot::prelude::*;
+use gs_sim_math::Vec3;
 
 type Obj = Gd<Object>;
 
@@ -204,10 +204,7 @@ impl Legs {
         let (sin, cos) = field::<f64>(intent, &k.yaw)?.to_radians().sin_cos();
         let (sin, cos) = (sin as f32, cos as f32);
         let dir = way / length;
-        let mut stick = Vector2::new(
-            dir.x * cos + dir.y * -sin,
-            dir.x * -sin + dir.y * -cos,
-        );
+        let mut stick = Vector2::new(dir.x * cos + dir.y * -sin, dir.x * -sin + dir.y * -cos);
         let reach = stick.length();
         if reach > 1.0 {
             stick /= reach;

@@ -425,7 +425,11 @@ impl GSSimRosterBots {
                 continue;
             };
             put(&mut mind, &k.throw_stage, t[1] as i64);
-            put(&mut mind, &k.throw_view, Vector2::new(t[2] as f32, t[3] as f32));
+            put(
+                &mut mind,
+                &k.throw_view,
+                Vector2::new(t[2] as f32, t[3] as f32),
+            );
             put(&mut mind, &k.throw_back, t[4] as i64);
             put(&mut mind, &k.throw_at, t[5] as i64);
             put(&mut mind, &k.throw_cook_from, t[6] as i64);
@@ -933,8 +937,14 @@ impl GSSimRosterBots {
             self.fetch(&mut mind, brain);
         }
         let mut intent: Gd<Object> = field(&mind, &k.t_intent)?;
-        self.legs
-            .steer(&mut surf, bot, &mut mind, &mut intent, pass.tick, pass.tick_rate)
+        self.legs.steer(
+            &mut surf,
+            bot,
+            &mut mind,
+            &mut intent,
+            pass.tick,
+            pass.tick_rate,
+        )
     }
 
     /// The bot's intent; without one, what its brain's native mind decided (`GSSimBotRows`).

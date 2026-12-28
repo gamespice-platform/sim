@@ -453,7 +453,11 @@ impl GSSimWipeoutAfter {
             // `end_tick` has already counted the air time of a tick it saw end on the ground.
             if airborne != IN_TICK {
                 let delta: f64 = 1.0 / field::<i64>(&controller, &k.tick_rate)?.max(1) as f64;
-                let time = if row.mode == AIR { airborne + delta } else { 0.0 };
+                let time = if row.mode == AIR {
+                    airborne + delta
+                } else {
+                    0.0
+                };
                 put(&mut state, &k.airborne_time, time);
             }
         }
@@ -487,7 +491,10 @@ impl GSSimWipeoutAfter {
                 }
                 let p = row.position;
                 // Borrowed only here: a script's rule may ask the deck and the hazards itself.
-                let moved = deck.bind().deck.carry(*index, Vec3::new(p.x, p.y, p.z), tick);
+                let moved = deck
+                    .bind()
+                    .deck
+                    .carry(*index, Vec3::new(p.x, p.y, p.z), tick);
                 Some(Vector3::new(moved.x, moved.y, moved.z))
             })
         };

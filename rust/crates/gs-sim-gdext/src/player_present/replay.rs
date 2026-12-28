@@ -60,7 +60,9 @@ fn turn(from: f64, to: f64, way: f64) -> f64 {
 }
 
 fn num(row: &VarArray, at: usize) -> f64 {
-    row.get(at).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0)
+    row.get(at)
+        .and_then(|v| v.try_to::<f64>().ok())
+        .unwrap_or(0.0)
 }
 
 /// `GSKillPov.hash_of`.
@@ -69,13 +71,22 @@ fn hash_of(id: &str) -> f64 {
         return 0.0;
     }
     #[allow(clippy::cast_precision_loss)] // 24 bits
-    let hash = (GString::from(id).to_variant().call("hash", &[]).try_to::<i64>().unwrap_or(0) & 0xFF_FFFF) as f64;
+    let hash = (GString::from(id)
+        .to_variant()
+        .call("hash", &[])
+        .try_to::<i64>()
+        .unwrap_or(0)
+        & 0xFF_FFFF) as f64;
     hash
 }
 
 /// The bus `player` is in, when it is in one.
 fn ridden(k: &Keys, player: &Gd<Object>) -> Option<Gd<Node3D>> {
-    if read::<bool>(player, &k.riding) { held::<Node3D>(player, &k.ridden) } else { None }
+    if read::<bool>(player, &k.riding) {
+        held::<Node3D>(player, &k.ridden)
+    } else {
+        None
+    }
 }
 
 #[godot_api]
@@ -84,13 +95,23 @@ impl GSSimRoundReplay {
     /// `[feet, yaw, pitch, alive, ground speed, weapon]`, 1 Buses From Hell's `[at, yaw, pitch, alive, ground speed, bus
     /// transform or null]`. `own` is the player this client predicts, null when nobody is drawn from the network.
     #[func]
-    fn record(&mut self, players: AnyDictionary, own: Option<Gd<Object>>, networked: bool, kind: i64) -> VarDictionary {
+    fn record(
+        &mut self,
+        players: AnyDictionary,
+        own: Option<Gd<Object>>,
+        networked: bool,
+        kind: i64,
+    ) -> VarDictionary {
         crate::calls::hit("GSSimRoundReplay.record");
         let mut shot = VarDictionary::new();
         KEYS.with(|k| {
             for (_, mut player) in crowd::everybody(&players) {
-                let Some(controller) = controller(&player) else { continue };
-                let Some(st) = state(&controller) else { continue };
+                let Some(controller) = controller(&player) else {
+                    continue;
+                };
+                let Some(st) = state(&controller) else {
+                    continue;
+                };
                 let now = moving(&st);
                 let row = if kind == DEATHRUN {
                     let remote = networked && own.as_ref() != Some(&player);
@@ -100,14 +121,27 @@ impl GSSimRoundReplay {
                 } else {
                     let bus = ridden(k, &player);
                     let at = if RIDERS.own(&player) & PLACE != 0 {
-                        player.call(&k.drawn_position, &[]).try_to().unwrap_or_default()
+                        player
+                            .call(&k.drawn_position, &[])
+                            .try_to()
+                            .unwrap_or_default()
                     } else if let Some(bus) = &bus {
                         bus.get_global_position()
                     } else {
-                        player.clone().try_cast::<Node3D>().map_or(Vector3::ZERO, |n| n.get_global_position())
+                        player
+                            .clone()
+                            .try_cast::<Node3D>()
+                            .map_or(Vector3::ZERO, |n| n.get_global_position())
                     };
                     let bus = bus.map_or(Variant::nil(), |b| b.get_global_transform().to_variant());
-                    varray![at, now.yaw, now.pitch, crowd::alive(&player), now.speed(), &bus]
+                    varray![
+                        at,
+                        now.yaw,
+                        now.pitch,
+                        crowd::alive(&player),
+                        now.speed(),
+                        &bus
+                    ]
                 };
                 shot.set(player.get(&k.player_id).to_string(), &row);
             }
@@ -135,7 +169,10 @@ impl GSSimRoundReplay {
         crate::calls::hit("GSSimRoundReplay.pose");
         let a = crate::any_dict::element(&frame.get("a").unwrap_or_default());
         let b = crate::any_dict::element(&frame.get("b").unwrap_or_default());
-        let alpha = frame.get("alpha").and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+        let alpha = frame
+            .get("alpha")
+            .and_then(|v| v.try_to::<f64>().ok())
+            .unwrap_or(0.0);
         #[allow(clippy::cast_possible_truncation)] // engine vectors are f32
         let way = alpha as f32;
         let near_b = alpha >= 0.5;
@@ -146,9 +183,18 @@ impl GSSimRoundReplay {
         KEYS.with(|k| {
             for (_, player) in crowd::everybody(&players) {
                 let id = GString::from(&player.get(&k.player_id).to_string());
-                let Some(to) = b.get(&id).and_then(|v| v.try_to::<VarArray>().ok()) else { continue };
-                let from = a.get(&id).and_then(|v| v.try_to::<VarArray>().ok()).unwrap_or_else(|| to.clone());
-                let spot = |row: &VarArray| row.get(0).and_then(|v| v.try_to::<Vector3>().ok()).unwrap_or_default();
+                let Some(to) = b.get(&id).and_then(|v| v.try_to::<VarArray>().ok()) else {
+                    continue;
+                };
+                let from = a
+                    .get(&id)
+                    .and_then(|v| v.try_to::<VarArray>().ok())
+                    .unwrap_or_else(|| to.clone());
+                let spot = |row: &VarArray| {
+                    row.get(0)
+                        .and_then(|v| v.try_to::<Vector3>().ok())
+                        .unwrap_or_default()
+                };
                 let at = spot(&from).lerp(spot(&to), way);
                 let yaw = turn(num(&from, 1).to_radians(), num(&to, 1).to_radians(), alpha);
                 let pitch = lerp(num(&from, 2), num(&to, 2), alpha);
@@ -170,7 +216,9 @@ impl GSSimRoundReplay {
                         #[allow(clippy::cast_possible_truncation)] // a 24 bit number
                         aux.extend((5..to.len()).map(|i| num(&to, i) as f32));
                     }
-                } else if !victim.is_empty() && player.get(&k.display_name).to_string() == victim.to_string() {
+                } else if !victim.is_empty()
+                    && player.get(&k.display_name).to_string() == victim.to_string()
+                {
                     target = (at + Vector3::new(0.0, CHEST, 0.0)).to_variant();
                 }
                 // Behind the killer its own body is in shot, so it is drawn. Deathrun's is, dead or not.
@@ -179,7 +227,9 @@ impl GSSimRoundReplay {
                     (true, _) => behind && alive && !riding,
                     (false, _) => alive && !riding,
                 };
-                let Some(mut figure) = figure(k, &player, at, shown, &build, &mut touched) else { continue };
+                let Some(mut figure) = figure(k, &player, at, shown, &build, &mut touched) else {
+                    continue;
+                };
                 if kind == DEATHRUN {
                     #[allow(clippy::cast_possible_truncation)] // engine vectors are f32
                     let body = Moving {
@@ -236,10 +286,22 @@ impl GSSimRoundReplay {
 }
 
 /// `player`'s bus between two frames; a frame it was not in one takes the other's.
-fn ride(k: &Keys, player: &Gd<Object>, from: &VarArray, to: &VarArray, way: f32, buses: &mut VarDictionary) {
-    let Some(mut bus) = held::<Node3D>(player, &k.ridden) else { return };
+fn ride(
+    k: &Keys,
+    player: &Gd<Object>,
+    from: &VarArray,
+    to: &VarArray,
+    way: f32,
+    buses: &mut VarDictionary,
+) {
+    let Some(mut bus) = held::<Node3D>(player, &k.ridden) else {
+        return;
+    };
     let was = |row: &VarArray| row.get(5).and_then(|v| v.try_to::<Transform3D>().ok());
-    let (Some(from), Some(to)) = (was(from).or_else(|| was(to)), was(to).or_else(|| was(from))) else { return };
+    let (Some(from), Some(to)) = (was(from).or_else(|| was(to)), was(to).or_else(|| was(from)))
+    else {
+        return;
+    };
     if !buses.contains_key(&bus) {
         let stood = bus.get_global_transform();
         buses.set(&bus, stood);

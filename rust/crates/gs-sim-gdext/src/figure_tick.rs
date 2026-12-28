@@ -30,12 +30,49 @@ const FLOOR_SPEED: f32 = 1.5;
 const UNLIFTED: [&str; 3] = ["swim", "climb", "dead"];
 
 names!(Keys {
-    auto_animate, auto_smooth_time, _auto_last, _auto_since, _auto_seen, _auto_still, _auto_pending, _auto_velocity,
-    _auto_motion, _motion, _speed, _central, _tick_wanted, _ticked_frame, central_tick,
-    _step_seen, _step_distance,
-    _model, _skeleton, legs, _n, state, seated, driving, _lift_was, _lift_allowed, _lift_mask, _lift_reach,
-    floor_mask, floor_reach, floor_lift, height, _swim_pitch, _prop_pitch, _own_back, _flight_drop, _model_basis,
-    _model_origin, _frame_tf_ok, _tick_slot, _tick_native, _step_slot, _step_native,
+    auto_animate,
+    auto_smooth_time,
+    _auto_last,
+    _auto_since,
+    _auto_seen,
+    _auto_still,
+    _auto_pending,
+    _auto_velocity,
+    _auto_motion,
+    _motion,
+    _speed,
+    _central,
+    _tick_wanted,
+    _ticked_frame,
+    central_tick,
+    _step_seen,
+    _step_distance,
+    _model,
+    _skeleton,
+    legs,
+    _n,
+    state,
+    seated,
+    driving,
+    _lift_was,
+    _lift_allowed,
+    _lift_mask,
+    _lift_reach,
+    floor_mask,
+    floor_reach,
+    floor_lift,
+    height,
+    _swim_pitch,
+    _prop_pitch,
+    _own_back,
+    _flight_drop,
+    _model_basis,
+    _model_origin,
+    _frame_tf_ok,
+    _tick_slot,
+    _tick_native,
+    _step_slot,
+    _step_native,
 });
 thread_local! { static KEYS: Rc<Keys> = Rc::new(Keys::default()); }
 
@@ -152,8 +189,8 @@ pub(crate) fn stand(figure: &mut Gd<Node3D>) {
         && !read::<bool>(figure, &k.seated)
         && !read::<bool>(figure, &k.driving)
         && !UNLIFTED.iter().any(|&name| state == name);
-    let cast = held::<Object>(figure, &k.legs)
-        .is_some_and(|legs| held::<Object>(&legs, &k._n).is_some());
+    let cast =
+        held::<Object>(figure, &k.legs).is_some_and(|legs| held::<Object>(&legs, &k._n).is_some());
     let model = held::<Node3D>(figure, &k._model);
     lift(figure, model, allowed, cast);
 }

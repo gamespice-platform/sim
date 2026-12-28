@@ -222,10 +222,14 @@ impl GSSimEffects {
                     gone = false;
                 }
                 if gone {
-                    say(entity, if reviver_down { INTERRUPTED } else { MOVED }, reviver);
+                    say(
+                        entity,
+                        if reviver_down { INTERRUPTED } else { MOVED },
+                        reviver,
+                    );
                 } else {
-                    let progress = read::<f64>(&d, &k.progress)
-                        + if scales { (1 + left) as f64 } else { 1.0 };
+                    let progress =
+                        read::<f64>(&d, &k.progress) + if scales { (1 + left) as f64 } else { 1.0 };
                     write(&mut d, &k.progress, progress);
                     if progress >= needed as f64 {
                         say(entity, REVIVED, 0);
@@ -250,7 +254,13 @@ impl GSSimEffects {
 
     /// One tick of temporary health: [param temp] is written here; the answer is who lost how much, entity to amount.
     #[func]
-    fn temp(&self, temp: AnyDictionary, at: AnyDictionary, tick: i64, rules: Gd<Object>) -> VarDictionary {
+    fn temp(
+        &self,
+        temp: AnyDictionary,
+        at: AnyDictionary,
+        tick: i64,
+        rules: Gd<Object>,
+    ) -> VarDictionary {
         crate::calls::hit("GSSimEffects.temp");
         let decay: f64 = read(&rules, &self.keys.temp_decay_per_tick);
         let grace: i64 = read(&rules, &self.keys.temp_grace_ticks);
@@ -323,7 +333,10 @@ impl GSSimHazardPool {
     ) -> VarArray {
         crate::calls::hit("GSSimHazardPool.tick");
         let (mut areas, mut out) = (areas, VarArray::new());
-        let (mut stood, mut slow) = (any_dict::element(&held.at(0)), any_dict::element(&held.at(1)));
+        let (mut stood, mut slow) = (
+            any_dict::element(&held.at(0)),
+            any_dict::element(&held.at(1)),
+        );
         let mut live: Vec<Area> = Vec::new();
         let mut ended: Vec<Variant> = Vec::new();
         for (id, row) in areas.iter_shared() {
@@ -336,7 +349,16 @@ impl GSSimHazardPool {
         }
         for id in ended {
             areas.remove(&id);
-            push(&mut out, [id, Variant::nil(), (-1.0_f64).to_variant(), 0_i64.to_variant(), StringName::default().to_variant()]);
+            push(
+                &mut out,
+                [
+                    id,
+                    Variant::nil(),
+                    (-1.0_f64).to_variant(),
+                    0_i64.to_variant(),
+                    StringName::default().to_variant(),
+                ],
+            );
         }
         let before = stood.duplicate_shallow();
         stood.clear();
@@ -345,7 +367,14 @@ impl GSSimHazardPool {
             return out;
         }
         for mut area in live {
-            self.soak(&mut area, [now, delta], [&occupants, &victim_key], &before, [&mut stood, &mut slow], &mut out);
+            self.soak(
+                &mut area,
+                [now, delta],
+                [&occupants, &victim_key],
+                &before,
+                [&mut stood, &mut slow],
+                &mut out,
+            );
         }
         out
     }
@@ -371,7 +400,10 @@ impl GSSimHazardPool {
             grow_seconds: read(&area.profile, &k.grow_seconds),
             start_fraction: read(&area.profile, &k.start_fraction),
         };
-        let radius = p.radius(number(&area.row, &a.radius), now - number(&area.row, &a.since));
+        let radius = p.radius(
+            number(&area.row, &a.radius),
+            now - number(&area.row, &a.since),
+        );
         let at = area.row.get(&a.at).unwrap_or_default();
         let reach: f64 = read(&area.profile, &k.reach);
         let Ok(inside) = occupants
@@ -395,7 +427,10 @@ impl GSSimHazardPool {
             };
             let time = keyed(before, &key, 0.0) + delta;
             stood.set(&key, &time.to_variant());
-            slow.set(&key, &keyed(slow, &key, 1.0).min(p.slow_factor).to_variant());
+            slow.set(
+                &key,
+                &keyed(slow, &key, 1.0).min(p.slow_factor).to_variant(),
+            );
             let owed = paid.as_ref().map_or(0.0, |d| keyed(d, &key, 0.0));
             let (due, owed) = p.pay(p.rate(full, time), owed, delta);
             if p.tick_interval > 0.0 {
@@ -408,7 +443,16 @@ impl GSSimHazardPool {
                 book.set(&key, &owed.to_variant());
             }
             if let Some(due) = due {
-                push(out, [area.id.clone(), victim, due.to_variant(), owner.clone(), kind.clone()]);
+                push(
+                    out,
+                    [
+                        area.id.clone(),
+                        victim,
+                        due.to_variant(),
+                        owner.clone(),
+                        kind.clone(),
+                    ],
+                );
             }
         }
     }

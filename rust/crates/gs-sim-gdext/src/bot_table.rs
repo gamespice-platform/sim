@@ -309,7 +309,15 @@ impl GSSimBotTable {
         crate::calls::hit("GSSimBotTable.act");
         let mut tier = tier.bind_mut();
         let beats = Beats::Tiers(tier.tier_mut());
-        self.pressed((tick, tick_rate), &ints, &floats, &at, &recoil, beats, &shared)
+        self.pressed(
+            (tick, tick_rate),
+            &ints,
+            &floats,
+            &at,
+            &recoil,
+            beats,
+            &shared,
+        )
     }
 
     /// [method act] with no tiers: a bot thinks every [param every] ticks while no live enemy is within [param reach]
@@ -352,7 +360,15 @@ impl GSSimBotTable {
             })
             .collect();
         let beats = Beats::Flat { every, far: &far };
-        self.pressed((tick, tick_rate), &ints, &floats, &at, &recoil, beats, &shared)
+        self.pressed(
+            (tick, tick_rate),
+            &ints,
+            &floats,
+            &at,
+            &recoil,
+            beats,
+            &shared,
+        )
     }
 
     /// Bot [param id] as 17 values: every, last think tick, view from (2), view to (2), stick (2), yaw, pitch,

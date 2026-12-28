@@ -318,7 +318,11 @@ impl GSSimNpcAiTree {
         crate::calls::hit("GSSimNpcAiTree.step");
         let plan = alone(node, kind);
         plan.pull();
-        let walk = Walk { plan: &plan, ctx, slow: true };
+        let walk = Walk {
+            plan: &plan,
+            ctx,
+            slow: true,
+        };
         let status = plan.tree.step(&walk, 0);
         plan.push();
         status as i64
@@ -329,7 +333,11 @@ impl GSSimNpcAiTree {
     fn enter(&self, node: Gd<RefCounted>, kind: i32, ctx: Variant) {
         crate::calls::hit("GSSimNpcAiTree.enter");
         let plan = alone(node, kind);
-        let walk = Walk { plan: &plan, ctx, slow: true };
+        let walk = Walk {
+            plan: &plan,
+            ctx,
+            slow: true,
+        };
         rules::enter(&walk, &plan.tree, 0);
     }
 
@@ -385,7 +393,14 @@ impl GSSimNpcAiTree {
         if plan.dirty.get() {
             plan.pull();
         }
-        let status = plan.tree.tick(&Walk { plan: &plan, ctx, slow: false }, 0);
+        let status = plan.tree.tick(
+            &Walk {
+                plan: &plan,
+                ctx,
+                slow: false,
+            },
+            0,
+        );
         self.ticks.set(self.ticks.get() + 1);
         self.calls.set(self.calls.get() + plan.calls.take());
         // A callable let go of the tree during the walk: script needs where it ended.

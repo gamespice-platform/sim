@@ -207,12 +207,17 @@ impl Mind {
     pub(super) fn suspect(&mut self, id: &str, amount: f64) {
         match self.suspects.iter_mut().find(|(who, _)| who == id) {
             Some((_, score)) => *score = clampf(score.max(amount), 0.0, 100.0),
-            None => self.suspects.push((id.to_owned(), clampf(amount, 0.0, 100.0))),
+            None => self
+                .suspects
+                .push((id.to_owned(), clampf(amount, 0.0, 100.0))),
         }
     }
 
     pub(super) fn suspicion(&self, id: &str) -> f64 {
-        self.suspects.iter().find(|(who, _)| who == id).map_or(0.0, |(_, score)| *score)
+        self.suspects
+            .iter()
+            .find(|(who, _)| who == id)
+            .map_or(0.0, |(_, score)| *score)
     }
 }
 
@@ -267,7 +272,9 @@ struct Sight {
 impl Sight {
     fn clear(&mut self, from: Vec3, to: Vec3) -> bool {
         if let Some(script) = &mut self.script {
-            return script.call(&self.name, &[gv(from).to_variant(), gv(to).to_variant()]).booleanize();
+            return script
+                .call(&self.name, &[gv(from).to_variant(), gv(to).to_variant()])
+                .booleanize();
         }
         let Some(ray) = &self.ray else { return true };
         let conf = ray.bind().conf();
@@ -338,7 +345,13 @@ impl Scene<'_> {
         self.counts[what as usize] += 1;
     }
 
-    pub(super) fn say(&mut self, me: usize, moment: &'static str, about: Option<usize>, always: bool) {
+    pub(super) fn say(
+        &mut self,
+        me: usize,
+        moment: &'static str,
+        about: Option<usize>,
+        always: bool,
+    ) {
         self.lines.push(Line {
             who: self.people[me].name.clone(),
             moment,
@@ -348,7 +361,11 @@ impl Scene<'_> {
     }
 
     pub(super) fn find(&self, id: &str) -> Option<usize> {
-        if id.is_empty() { None } else { self.people.iter().position(|who| who.id == id) }
+        if id.is_empty() {
+            None
+        } else {
+            self.people.iter().position(|who| who.id == id)
+        }
     }
 
     /// Whether nothing solid is between two points.
@@ -384,7 +401,15 @@ impl Scene<'_> {
     pub(super) fn look(&self, m: &mut Mind, me: usize, point: Vec3) {
         let p = &self.s.aim;
         let eye = self.people[me].eye;
-        m.aim.look(&mut m.view, eye, point, self.dt, p.prediction, p.turn_smooth, p.turn_rate);
+        m.aim.look(
+            &mut m.view,
+            eye,
+            point,
+            self.dt,
+            p.prediction,
+            p.turn_smooth,
+            p.turn_rate,
+        );
     }
 
     /// One stand-in's tick.
@@ -407,14 +432,21 @@ impl Scene<'_> {
 
     fn give(&mut self, m: &mut Mind, me: usize, press: Press) {
         let k = self.k;
-        let way = gs_sim_brain::Vec2 { x: press.way[0], y: press.way[1] };
+        let way = gs_sim_brain::Vec2 {
+            x: press.way[0],
+            y: press.way[1],
+        };
         let mut step = [0.0f32; 2];
         if way.x * way.x + way.y * way.y > 0.0001 {
             let turned = gs_sim_brain::fight::set_move(m.view.yaw, way);
             step = [turned.x, turned.y];
         }
         if step[0].hypot(step[1]) >= 0.1 {
-            let room = Room { radius: 1.1, height: 1.5, weight: 2.0 };
+            let room = Room {
+                radius: 1.1,
+                height: 1.5,
+                weight: 2.0,
+            };
             step = step_round(&self.crowd, &room, me, step, m.view.yaw);
         }
         let length = step[0].hypot(step[1]);
@@ -424,17 +456,26 @@ impl Scene<'_> {
         let wants_door = length >= 0.1 && self.wants_door(m, me, step);
         m.odd = !m.odd;
         let mut command = m.commands[usize::from(m.odd)].clone();
-        put(&mut command, &StringName::from("move"), Vector2::new(step[0], step[1]));
+        put(
+            &mut command,
+            &StringName::from("move"),
+            Vector2::new(step[0], step[1]),
+        );
         put(&mut command, &k.yaw, wrapf(m.view.yaw, -180.0, 180.0));
         put(&mut command, &k.pitch, clampf(m.view.pitch, -89.0, 89.0));
         put(&mut command, &k.buttons, press.buttons());
         let who = &mut self.people[me];
-        who.controller.call(&k.apply_command, &[command.to_variant()]);
+        who.controller
+            .call(&k.apply_command, &[command.to_variant()]);
         let held = field::<bool>(&who.object, &k.wants_holster).unwrap_or(false);
         let using = field::<bool>(&who.object, &k.wants_use).unwrap_or(false);
         put(&mut who.object, &k.wants_attack, m.attack);
         put(&mut who.object, &k.wants_holster, m.holster && !held);
-        let using = if std::mem::take(&mut m.use_now) { !using } else { !using && wants_door };
+        let using = if std::mem::take(&mut m.use_now) {
+            !using
+        } else {
+            !using && wants_door
+        };
         put(&mut who.object, &k.wants_use, using);
     }
 
@@ -514,15 +555,23 @@ impl GSSimMurderMinds {
     fn tick(
         &mut self,
         script: &Obj,
-        eyes: (Option<Gd<GSSimSightRay>>, Option<Gd<GSSimDoorState>>, Option<Gd<GSSimDoorReach>>),
+        eyes: (
+            Option<Gd<GSSimSightRay>>,
+            Option<Gd<GSSimDoorState>>,
+            Option<Gd<GSSimDoorReach>>,
+        ),
         clock: &PackedFloat64Array,
         mut work: impl FnMut(&mut Scene, &mut Mind, usize),
     ) -> VarArray {
         let mut said = VarArray::new();
-        let &[tick, dt, phase, left] = clock.as_slice() else { return said };
+        let &[tick, dt, phase, left] = clock.as_slice() else {
+            return said;
+        };
         let shared = self.k.clone();
         let names: &Names = &shared;
-        let Some(game) = field::<Obj>(script, &names.game) else { return said };
+        let Some(game) = field::<Obj>(script, &names.game) else {
+            return said;
+        };
         let people = everybody(names, &game);
         if !people.iter().any(|who| who.bot) {
             return said;
@@ -552,7 +601,12 @@ impl GSSimMurderMinds {
             people,
             // Without the body they are measured against, doors are walls.
             doors: if body.is_some() { doors } else { Vec::new() },
-            body: body.unwrap_or(Body { radius: 0.35, below: 0.45, above: 0.95, look: 1.6 }),
+            body: body.unwrap_or(Body {
+                radius: 0.35,
+                below: 0.45,
+                above: 0.95,
+                look: 1.6,
+            }),
             panels: reach.map_or_else(Vec::new, |reach| reach.bind().panels().to_vec()),
             nav: field::<Obj>(script, &names.nav)
                 .filter(|nav| nav.clone().call(&names.is_ready, &[]).booleanize()),
@@ -580,7 +634,11 @@ impl GSSimMurderMinds {
                 query: std::mem::take(&mut self.query),
                 script: self.own_los.then(|| script.clone()),
                 name: names._los.clone(),
-                smoke: self.smoke.iter().map(|&(_, at, radius, _)| (at, radius)).collect(),
+                smoke: self
+                    .smoke
+                    .iter()
+                    .map(|&(_, at, radius, _)| (at, radius))
+                    .collect(),
             },
             lines: Vec::new(),
         };
@@ -606,10 +664,20 @@ impl GSSimMurderMinds {
         }
         for line in &scene.lines {
             let about = line.about.clone().unwrap_or_default();
-            let row = varray![&line.who.clone(), &StringName::from(line.moment), &about, line.always];
+            let row = varray![
+                &line.who.clone(),
+                &StringName::from(line.moment),
+                &about,
+                line.always
+            ];
             said.push(&row.to_variant());
         }
-        let Scene { sight, counts, stuck, .. } = scene;
+        let Scene {
+            sight,
+            counts,
+            stuck,
+            ..
+        } = scene;
         self.query = sight.query;
         self.counts = counts;
         self.stuck = stuck;
@@ -703,7 +771,9 @@ impl GSSimMurderMinds {
         clock: PackedFloat64Array,
     ) -> VarArray {
         crate::calls::hit("GSSimMurderMinds.drive");
-        self.tick(&script, (ray, doors, reach), &clock, |scene, mind, me| scene.step(mind, me))
+        self.tick(&script, (ray, doors, reach), &clock, |scene, mind, me| {
+            scene.step(mind, me)
+        })
     }
 
     /// Somebody died: every stand-in that saw or heard it makes up its mind. Returns lines as
@@ -720,7 +790,9 @@ impl GSSimMurderMinds {
         crate::calls::hit("GSSimMurderMinds.died");
         let (victim, by) = (victim.to_string(), by.to_string());
         let said = self.tick(&script, (ray, None, None), &clock, |scene, mind, me| {
-            let Some(dead) = scene.find(&victim) else { return };
+            let Some(dead) = scene.find(&victim) else {
+                return;
+            };
             let killer = scene.find(&by);
             if me != dead && Some(me) != killer {
                 scene.witness(mind, me, dead, killer);
@@ -766,14 +838,19 @@ impl GSSimMurderMinds {
     #[func]
     fn blind_until(&mut self, id: GString, until: f64) {
         crate::calls::hit("GSSimMurderMinds.blind_until");
-        let end = self.blind.entry(id.to_string()).or_insert(f64::NEG_INFINITY);
+        let end = self
+            .blind
+            .entry(id.to_string())
+            .or_insert(f64::NEG_INFINITY);
         *end = end.max(until);
     }
 
     #[func]
     fn is_blind(&self, id: GString, now: f64) -> bool {
         crate::calls::hit("GSSimMurderMinds.is_blind");
-        self.blind.get(&id.to_string()).is_some_and(|&until| now < until)
+        self.blind
+            .get(&id.to_string())
+            .is_some_and(|&until| now < until)
     }
 
     /// Shots, stabs, draws, guns fetched and doors shut since the last reset.
@@ -787,7 +864,11 @@ impl GSSimMurderMinds {
     #[func]
     fn longest_stuck(&self) -> VarArray {
         crate::calls::hit("GSSimMurderMinds.longest_stuck");
-        varray![self.stuck.seconds, gv(self.stuck.at), &self.stuck.who.clone()]
+        varray![
+            self.stuck.seconds,
+            gv(self.stuck.at),
+            &self.stuck.who.clone()
+        ]
     }
 
     /// What one stand-in is about, for a status line: `mode`, `goal`, `target`, `suspects`, `stuck`,
@@ -796,17 +877,31 @@ impl GSSimMurderMinds {
     fn mind(&self, id: GString) -> VarDictionary {
         crate::calls::hit("GSSimMurderMinds.mind");
         let mut out = VarDictionary::new();
-        let Some(m) = self.minds.get(&id.to_string()) else { return out };
+        let Some(m) = self.minds.get(&id.to_string()) else {
+            return out;
+        };
         let mut suspects = VarDictionary::new();
         for (who, score) in &m.suspects {
             suspects.set(&StringName::from(who.as_str()), *score);
         }
         out.set("mode", &StringName::from(m.mode.name()));
-        out.set("goal", m.goal.map_or(Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY), gv));
+        out.set(
+            "goal",
+            m.goal.map_or(
+                Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY),
+                gv,
+            ),
+        );
         out.set("target", &StringName::from(m.target.as_str()));
         out.set("suspects", &suspects);
         out.set("stuck", m.stuck_count);
-        out.set("path", &m.path.iter().map(|&p| gv(p)).collect::<PackedVector3Array>());
+        out.set(
+            "path",
+            &m.path
+                .iter()
+                .map(|&p| gv(p))
+                .collect::<PackedVector3Array>(),
+        );
         out.set("corner", m.corner as i64);
         out
     }

@@ -128,8 +128,16 @@ struct Pass<'a> {
 impl Pass<'_> {
     /// Hands the script the rows as they stand: `GSSimRosterTick` and the game's hooks read them there.
     fn show(&mut self) {
-        write(&mut self.roster, &self.k.rows, PackedInt32Array::from(&self.rows[..]));
-        write(&mut self.roster, &self.k.plain, PackedByteArray::from(&self.plain[..]));
+        write(
+            &mut self.roster,
+            &self.k.rows,
+            PackedInt32Array::from(&self.rows[..]),
+        );
+        write(
+            &mut self.roster,
+            &self.k.plain,
+            PackedByteArray::from(&self.plain[..]),
+        );
     }
 
     fn take_back(&mut self) {
@@ -150,14 +158,22 @@ impl Pass<'_> {
         let row = whole(
             &mut self.batch,
             &k.add,
-            &[c.get(&k.motor), c.get(&k.state), c.get(&k.current_command), d.to_variant()],
+            &[
+                c.get(&k.motor),
+                c.get(&k.state),
+                c.get(&k.current_command),
+                d.to_variant(),
+            ],
         );
         row as i32
     }
 
     /// Whether GameSpice Sim may start and end this batch's rows itself.
     fn roster_flags(&mut self) -> i64 {
-        self.batch.call(&self.k.roster_flags, &[]).try_to().unwrap_or(-1)
+        self.batch
+            .call(&self.k.roster_flags, &[])
+            .try_to()
+            .unwrap_or(-1)
     }
 
     /// Every row's tick start, its delta asked of the game row by row.
@@ -175,10 +191,19 @@ impl Pass<'_> {
             }
             self.deltas[i] = d;
             self.plain[i] = u8::from(self.is_plain(&c));
-            let ran = d > 0.0 && yes(&mut c, &k.begin_tick, &[self.tick.to_variant(), d.to_variant()]);
+            let ran = d > 0.0
+                && yes(
+                    &mut c,
+                    &k.begin_tick,
+                    &[self.tick.to_variant(), d.to_variant()],
+                );
             self.rows[i] = if ran { self.add_row(&c, d) } else { NO_MOTOR };
         }
-        write(&mut self.roster, &k.deltas, PackedFloat64Array::from(&self.deltas[..]));
+        write(
+            &mut self.roster,
+            &k.deltas,
+            PackedFloat64Array::from(&self.deltas[..]),
+        );
         self.show();
     }
 
@@ -186,7 +211,11 @@ impl Pass<'_> {
     fn begin_filled(&mut self, offer: bool) {
         let k = self.k;
         let n = self.controllers.len();
-        let flags = if offer && self.flat { self.roster_flags() } else { -1 };
+        let flags = if offer && self.flat {
+            self.roster_flags()
+        } else {
+            -1
+        };
         let native = if flags >= 0 {
             let _ = self.batch.call(&k.reserve, &[(n as i64).to_variant()]);
             self.native.clone()
@@ -239,7 +268,11 @@ impl Pass<'_> {
         let ran = if plain {
             self.begin_plain(&mut c).is_some()
         } else {
-            yes(&mut c, &k.begin_tick, &[self.tick.to_variant(), d.to_variant()])
+            yes(
+                &mut c,
+                &k.begin_tick,
+                &[self.tick.to_variant(), d.to_variant()],
+            )
         };
         if ran {
             self.rows[i] = self.add_row(&c, d);
@@ -314,12 +347,19 @@ impl Pass<'_> {
         let step = held::<Object>(c, &k.tunables).map(|t| read::<f64>(&t, &k.step_height));
         if let (true, Some(step)) = (resident && self.slots, step) {
             let entity: i64 = read(c, &k.event_entity);
-            let told = [entity as f64, f64::from(u8::from(replaying)), step, slot as f64];
+            let told = [
+                entity as f64,
+                f64::from(u8::from(replaying)),
+                step,
+                slot as f64,
+            ];
             self.ticks.bind().record(&mut self.events, &[told]);
         } else {
             controller_row::record(c, &mut self.events);
         }
-        let _ = self.events.call(&k.mark_side, &[(side | SIDE_SIMULATED).to_variant()]);
+        let _ = self
+            .events
+            .call(&k.mark_side, &[(side | SIDE_SIMULATED).to_variant()]);
         if replaying {
             return Some(());
         }
@@ -410,7 +450,10 @@ impl Pass<'_> {
             let _ = self.end_plain(i, c, together);
         } else {
             self.place_waiting();
-            let _ = c.call(&self.k.end_tick, &[self.tick.to_variant(), self.deltas[i].to_variant()]);
+            let _ = c.call(
+                &self.k.end_tick,
+                &[self.tick.to_variant(), self.deltas[i].to_variant()],
+            );
         }
     }
 
@@ -487,7 +530,11 @@ impl Pass<'_> {
                 }
                 continue;
             }
-            if !live.call(&[(i as i64).to_variant()]).try_to().unwrap_or(false) {
+            if !live
+                .call(&[(i as i64).to_variant()])
+                .try_to()
+                .unwrap_or(false)
+            {
                 faults += 1;
                 if row >= 0 {
                     let _ = self.batch.call(&k.skip, &[row.to_variant()]);
@@ -511,7 +558,11 @@ impl Pass<'_> {
     }
 
     fn tell(&self, post: &Callable, i: usize, told: bool) {
-        let _ = post.call(&[(i as i64).to_variant(), self.rows[i].to_variant(), told.to_variant()]);
+        let _ = post.call(&[
+            (i as i64).to_variant(),
+            self.rows[i].to_variant(),
+            told.to_variant(),
+        ]);
     }
 
     /// The neighbouring marked rows from `from` on whose answers are ready: the game's part before, the tick ends, the
@@ -525,7 +576,11 @@ impl Pass<'_> {
         span_post: &Callable,
     ) -> usize {
         let k = self.k;
-        let most = self.controllers.len().min(from + SPAN_ROWS).min(marked.len());
+        let most = self
+            .controllers
+            .len()
+            .min(from + SPAN_ROWS)
+            .min(marked.len());
         let mut limit = from;
         let mut first = -1;
         let mut next = -1;
@@ -551,7 +606,11 @@ impl Pass<'_> {
             limit += 1;
         }
         if first >= 0 {
-            let ready = whole(&mut self.batch, &k.ready_to, &[first.to_variant(), next.to_variant()]);
+            let ready = whole(
+                &mut self.batch,
+                &k.ready_to,
+                &[first.to_variant(), next.to_variant()],
+            );
             if ready < i64::from(next) {
                 limit = from;
                 while i64::from(self.rows[limit]) < ready {
@@ -563,7 +622,9 @@ impl Pass<'_> {
             return from;
         }
         let to = span.call(&[(from as i64).to_variant(), (limit as i64).to_variant()]);
-        let to = usize::try_from(to.try_to::<i64>().unwrap_or(0)).unwrap_or(0).min(limit);
+        let to = usize::try_from(to.try_to::<i64>().unwrap_or(0))
+            .unwrap_or(0)
+            .min(limit);
         let mut i = from;
         while i < to {
             if self.rows[i] >= 0 {
@@ -623,7 +684,9 @@ impl Pass<'_> {
         self.n.native_begins += 1;
         let opened = took & LANE_OPENED != 0;
         let ran = took & LANE_RAN != 0;
-        let _ = self.batch.call(&k.count_lane, &[opened.to_variant(), ran.to_variant()]);
+        let _ = self
+            .batch
+            .call(&k.count_lane, &[opened.to_variant(), ran.to_variant()]);
         if took & LANE_ENDED != 0 {
             let placed = i64::from(took & LANE_PLACED != 0);
             self.n.ends += 1;
@@ -678,7 +741,9 @@ impl Pass<'_> {
 }
 
 fn read_call(of: &Object3, name: &StringName) -> Callable {
-    of.get(name).try_to().unwrap_or_else(|_| Callable::invalid())
+    of.get(name)
+        .try_to()
+        .unwrap_or_else(|_| Callable::invalid())
 }
 
 /// Each row of [param events] in order: its controller's motor events, then the signals its tick end held. A row whose
@@ -690,8 +755,12 @@ fn emit_rows(k: &Keys, events: &mut Object3, find: impl Fn(i64) -> Option<Object
     let ints: PackedInt32Array = read(&*events, &k.ints);
     let count = read::<i64>(&*events, &k.count).max(0) as usize;
     let row_count = read::<i64>(&*events, &k.row_count).max(0) as usize;
-    let entity_of =
-        |cursor: usize| (cursor < count).then(|| ints.get(cursor * EVENT_INTS)).flatten().map(i64::from);
+    let entity_of = |cursor: usize| {
+        (cursor < count)
+            .then(|| ints.get(cursor * EVENT_INTS))
+            .flatten()
+            .map(i64::from)
+    };
     let mut cursor = 0;
     for r in 0..row_count {
         let entity = rows.get(r * EVENT_IN).unwrap_or(-1.0) as i64;
@@ -716,7 +785,10 @@ fn emit_side(k: &Keys, c: &mut Object3, side: i64) {
         let _ = c.emit_signal(&k.surface_changed, &args);
     }
     if side & SIDE_MODIFIERS != 0 {
-        for (ids, signal) in [(&k.ev_added, &k.modifier_added), (&k.ev_removed, &k.modifier_removed)] {
+        for (ids, signal) in [
+            (&k.ev_added, &k.modifier_added),
+            (&k.ev_removed, &k.modifier_removed),
+        ] {
             let ids = list(c, ids);
             for id in ids.iter().flat_map(|ids| ids.iter_shared()) {
                 let _ = c.emit_signal(signal, &[id]);
@@ -739,7 +811,13 @@ pub struct GSSimControllerBatch {
 }
 
 impl GSSimControllerBatch {
-    fn pass(&self, roster: Object3, mut batch: Object3, mut events: Object3, tick: i64) -> Option<Pass<'_>> {
+    fn pass(
+        &self,
+        roster: Object3,
+        mut batch: Object3,
+        mut events: Object3,
+        tick: i64,
+    ) -> Option<Pass<'_>> {
         let k = &self.k;
         let controllers: Vec<Option<Object3>> = list(&roster, &k.controllers)?
             .iter_shared()
@@ -754,7 +832,10 @@ impl GSSimControllerBatch {
         plain.resize(n, 0);
         let slots = yes(&mut events, &k.slots_ready, &[]);
         let ends = slots && batch.call(&k.roster_flags, &[]).try_to().unwrap_or(-1i64) >= 0;
-        let profile = self.motor.as_ref().is_some_and(|m| read::<bool>(m, &k.profile));
+        let profile = self
+            .motor
+            .as_ref()
+            .is_some_and(|m| read::<bool>(m, &k.profile));
         Some(Pass {
             ticks: held(&roster, &k.ticks)?,
             native: batch.call(&k.native, &[]).try_to().ok(),
@@ -836,7 +917,14 @@ impl GSSimControllerBatch {
 
     /// `GSFpsControllerBatch.tick_one`: a lane's one controller, start to end. False when it does not tick.
     #[func]
-    fn one(&self, roster: Gd<Object>, batch: Gd<Object>, tick: i64, events: Gd<Object>, delta: f64) -> bool {
+    fn one(
+        &self,
+        roster: Gd<Object>,
+        batch: Gd<Object>,
+        tick: i64,
+        events: Gd<Object>,
+        delta: f64,
+    ) -> bool {
         crate::calls::hit("GSSimControllerBatch.one");
         let Some(mut pass) = self.pass(roster, batch, events, tick) else {
             return false;

@@ -387,7 +387,9 @@ impl GSSimWipeoutHands {
                 continue;
             }
             at.set(&id, &feet.to_variant());
-            let Some(mut held) = grace.get(&id).and_then(|h| h.try_to::<VarDictionary>().ok())
+            let Some(mut held) = grace
+                .get(&id)
+                .and_then(|h| h.try_to::<VarDictionary>().ok())
             else {
                 continue;
             };
@@ -399,8 +401,11 @@ impl GSSimWipeoutHands {
                     .and_then(|n| n.try_to::<Obj>().ok())
                     .and_then(|n| field::<Obj>(&n, &self.n.volume))
                     .is_some_and(|mut v| {
-                        v.call(&self.n.touches_column, &[feet.to_variant(), tall.to_variant()])
-                            .booleanize()
+                        v.call(
+                            &self.n.touches_column,
+                            &[feet.to_variant(), tall.to_variant()],
+                        )
+                        .booleanize()
                     });
                 if !touches {
                     held.remove(&entity);

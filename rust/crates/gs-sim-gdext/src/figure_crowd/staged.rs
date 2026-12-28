@@ -3,9 +3,9 @@
 
 use super::*;
 use super::{NAMES as BASE, Names as Base};
+use crate::carry_state::GSSimCarryState;
 use crate::clips::GSSimClipPlayer;
 use crate::figure_mind::GSSimFigureMind;
-use crate::carry_state::GSSimCarryState;
 
 mod clip;
 mod lower;
@@ -50,8 +50,27 @@ const ASK_EVERY: u32 = 10;
 
 /// The clips by the mind's numbers, as `GSHumanoidNativeMind.CLIPS`.
 const CLIPS: [&str; 22] = [
-    "idle", "idle_gun", "walk", "walk_gun", "run", "run_gun", "crouch", "crouch_walk", "jump", "fall", "land", "death",
-    "crawl", "sit", "drive", "climb", "swim", "ual_sprint", "ual_slide", "ual_zombie_idle", "ual_zombie_walk",
+    "idle",
+    "idle_gun",
+    "walk",
+    "walk_gun",
+    "run",
+    "run_gun",
+    "crouch",
+    "crouch_walk",
+    "jump",
+    "fall",
+    "land",
+    "death",
+    "crawl",
+    "sit",
+    "drive",
+    "climb",
+    "swim",
+    "ual_sprint",
+    "ual_slide",
+    "ual_zombie_idle",
+    "ual_zombie_walk",
     "air_tuck",
 ];
 /// The clips with a left and a right one: their number in [`CLIPS`] and the name after `left_` and `right_`.
@@ -170,7 +189,11 @@ fn owed(k: &Kit, f: &Script, notes: i64, bits: i64) {
         && let Some(carry) = part(f, &k.b.carry)
     {
         let delta = f.get(&k.b._st_delta);
-        call(&carry, &k.n.step, &[delta, (bits & CARRYING != 0).to_variant()]);
+        call(
+            &carry,
+            &k.n.step,
+            &[delta, (bits & CARRYING != 0).to_variant()],
+        );
     }
     if notes & (NOTE_SPRINT | NOTE_CARRY) != 0 {
         call(f, &k.n._tell_sprint, &[]);
@@ -205,7 +228,9 @@ fn told_bits(k: &Kit, f: &Script) -> i64 {
         return call(f, &k.n._mind_told, &[]).try_to().unwrap_or(0);
     }
     let mut bits = if in_tree(f) { IN_TREE } else { 0 };
-    let finite = |of: &Script, name: &StringName| field::<Vector3>(of, name).is_some_and(|at| at.is_finite());
+    let finite = |of: &Script, name: &StringName| {
+        field::<Vector3>(of, name).is_some_and(|at| at.is_finite())
+    };
     if let Some(carry) = part(f, &b.carry) {
         if finite(f, &b.support_point) || finite(&carry, &b.support_grip) {
             bits |= GRIP;
@@ -230,14 +255,22 @@ fn arms_step(k: &Kit, arms: &mut Script, delta: f64, running: bool, speed: f64, 
     }
     let fist = real(arms, &b.fist_to).clamp(0.0, 1.0);
     ease(arms, &b.fist, fist, delta / FIST_SECONDS);
-    let ready = if yes(arms, &k.n.ready_pose) { fist } else { 0.0 };
+    let ready = if yes(arms, &k.n.ready_pose) {
+        fist
+    } else {
+        0.0
+    };
     ease(arms, &b.ready, ready, delta / RUN_SECONDS);
     let charge = real(arms, &b.charge);
     if charge.is_finite() && charge >= 0.0 {
         ease(arms, &b.wind, 1.0, delta / WIND_IN);
         let cocked = real(arms, &b.cocked);
         let by = 1.0 - (COCK_RATE * delta).exp();
-        put(arms, &b.cocked, cocked + (charge.clamp(0.0, 1.0) - cocked) * by);
+        put(
+            arms,
+            &b.cocked,
+            cocked + (charge.clamp(0.0, 1.0) - cocked) * by,
+        );
         put(arms, &b._hold_left, WIND_HOLD);
     } else {
         let held = real(arms, &b._hold_left);
@@ -249,9 +282,18 @@ fn arms_step(k: &Kit, arms: &mut Script, delta: f64, running: bool, speed: f64, 
     }
     let release = real(arms, &b.release_at);
     if release < 1.0 {
-        put(arms, &b.release_at, (release + delta / RELEASE_SECONDS).min(1.0));
+        put(
+            arms,
+            &b.release_at,
+            (release + delta / RELEASE_SECONDS).min(1.0),
+        );
     }
-    ease(arms, &b.run, if running { 1.0 } else { 0.0 }, delta / RUN_SECONDS);
+    ease(
+        arms,
+        &b.run,
+        if running { 1.0 } else { 0.0 },
+        delta / RUN_SECONDS,
+    );
     let phase = if stride >= 0.0 {
         stride
     } else {
@@ -269,7 +311,8 @@ fn stride_fraction(k: &Kit, f: &Script) -> f64 {
     let Some(player) = field::<Gd<GSSimClipPlayer>>(f, &k.b._clips) else {
         return call(f, &k.n._stride_fraction, &[]).try_to().unwrap_or(-1.0);
     };
-    let known = field::<AnyDictionary>(f, &k.n._strides).and_then(|all| all.get(&clip.to_variant()));
+    let known =
+        field::<AnyDictionary>(f, &k.n._strides).and_then(|all| all.get(&clip.to_variant()));
     let table = known.unwrap_or_else(|| call(f, &k.n._stride_for, &[clip.to_variant()]));
     let table: PackedFloat32Array = table.try_to().unwrap_or_default();
     player.bind().stride_fraction(clip, table)
@@ -301,7 +344,8 @@ fn tuck_in_air(k: &Kit, f: &Script, state: usize, wanted: &mut (StringName, f64)
         .any(|at| clips[*at] == wanted.0);
     if in_air && flag(&k.n.crouched) {
         let tuck = &clips[CLIP_AIR_TUCK];
-        let has = field::<Gd<AnimationPlayer>>(f, &k.b._anim).is_some_and(|a| a.has_animation(tuck));
+        let has =
+            field::<Gd<AnimationPlayer>>(f, &k.b._anim).is_some_and(|a| a.has_animation(tuck));
         let at = if has { CLIP_AIR_TUCK } else { CLIP_CROUCH };
         *wanted = (clips[at].clone(), 1.0);
     }
@@ -387,12 +431,20 @@ fn mind_done(
     let mut arms = part(f, &b.arms)?;
     let standing = bits & STANDING != 0;
     let melee = field::<i64>(f, &b.hold) == Some(HOLD_MELEE);
-    put(&mut arms, &b.fist_to, if melee && standing { 1.0 } else { 0.0 });
+    put(
+        &mut arms,
+        &b.fist_to,
+        if melee && standing { 1.0 } else { 0.0 },
+    );
     if !standing {
         put(&mut arms, &b.charge, -1.0);
     }
     let animated = !empty(f, &b._anim);
-    let stride = if animated { stride_fraction(k, f) } else { -1.0 };
+    let stride = if animated {
+        stride_fraction(k, f)
+    } else {
+        -1.0
+    };
     let speed = real(f, &b._speed);
     arms_step(k, &mut arms, delta, bits & PUMPING != 0, speed, stride);
     if !animated {
@@ -410,7 +462,11 @@ fn mind_done(
     } else if which == CLIP_ACTION {
         field(f, &b._action_full)?
     } else {
-        let key = if which == CLIP_PROPPED { &b.propped } else { &n.crawl };
+        let key = if which == CLIP_PROPPED {
+            &b.propped
+        } else {
+            &n.crawl
+        };
         field::<AnyDictionary>(f, &n.downed_clips)?
             .get(&key.to_variant())?
             .try_to()
@@ -434,7 +490,8 @@ fn mind_done(
             put(f, &n._stop_time, stop);
         }
     }
-    let up = field::<i64>(f, &b._step_slot).and_then(|slot| this.clone().bind_mut().up(slot as i32));
+    let up =
+        field::<i64>(f, &b._step_slot).and_then(|slot| this.clone().bind_mut().up(slot as i32));
     let up = up
         .or_else(|| call(f, &n._skeleton_up, &[]).try_to().ok())
         .unwrap_or(Vector3::UP);
@@ -443,13 +500,7 @@ fn mind_done(
 }
 
 /// Ends the open of a figure whose mind was stepped: into `live` to be posed, or shut.
-fn opened(
-    this: &Gd<GSSimFigureSteps>,
-    k: &Kit,
-    f: &mut Script,
-    out: &[f64],
-    live: &mut VarArray,
-) {
+fn opened(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &mut Script, out: &[f64], live: &mut VarArray) {
     let facing = local(f).map_or(Basis::IDENTITY, |at| at.basis);
     if mind_done(this, k, f, out, facing) != Some(true) {
         call(f, &k.n._step_shut, &[]);
@@ -633,7 +684,8 @@ impl GSSimFigureSteps {
             let Some(f) = at(pair[0]) else {
                 continue;
             };
-            let level = field::<AnyArray>(&f, &k.n._details).and_then(|all| all.get(pair[1] as usize));
+            let level =
+                field::<AnyArray>(&f, &k.n._details).and_then(|all| all.get(pair[1] as usize));
             if let (Some(mut mesh), Some(level)) = (part(&f, &k.n._mesh), level) {
                 put(&mut mesh, &k.n.mesh, level);
             }
@@ -697,10 +749,7 @@ impl GSSimFigureSteps {
             think(&this, &k, &mut f, &mut live);
         }
 
-        let mut posed: Vec<Script> = live
-            .iter_shared()
-            .filter_map(|f| f.try_to().ok())
-            .collect();
+        let mut posed: Vec<Script> = live.iter_shared().filter_map(|f| f.try_to().ok()).collect();
         if !posed.is_empty() {
             clip::step(&this, &k, &mut posed, threads);
         }

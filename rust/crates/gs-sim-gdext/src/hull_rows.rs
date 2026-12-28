@@ -318,7 +318,11 @@ impl GSSimHullRows {
                 continue;
             };
             let feet = feet_fn
-                .call(&[other_id.to_variant(), mover.id.to_variant(), tick.to_variant()])
+                .call(&[
+                    other_id.to_variant(),
+                    mover.id.to_variant(),
+                    tick.to_variant(),
+                ])
                 .try_to::<Vector3>()
                 .unwrap_or(body.feet);
             if near && f64::from(feet.distance_squared_to(mover.me)) > mover.reach_sq {

@@ -8,7 +8,10 @@ use crate::stock::Stock;
 
 static BRAIN: Stock = Stock::new("zhm_brain.gd", &["_scale"]);
 static ADAPTER: Stock = Stock::new("zz_pack_body.gd", &["speed_scale", "attack_scale"]);
-static BODY: Stock = Stock::new("zz_zombie_body.gd", &["limb_speed_scale", "limb_attack_scale"]);
+static BODY: Stock = Stock::new(
+    "zz_zombie_body.gd",
+    &["limb_speed_scale", "limb_attack_scale"],
+);
 static LIMBS: Stock = Stock::new("gs_npc_limbs.gd", &["speed_scale", "attack_scale"]);
 
 /// The slowest `GSNpcLimbs.speed_scale` leaves a body.
@@ -29,11 +32,15 @@ pub(crate) fn of_adapter(adapter: &Gd<impl Inherits<Object>>, method: &StringNam
     if !ADAPTER.extends(adapter) || ADAPTER.own(adapter) & bit != 0 {
         return None;
     }
-    let Some(body) = held::<Object>(adapter, &StringName::from("body")) else { return Some(1.0) };
+    let Some(body) = held::<Object>(adapter, &StringName::from("body")) else {
+        return Some(1.0);
+    };
     if BODY.own(&body) & bit != 0 {
         return None;
     }
-    let Some(limbs) = held::<Object>(&body, &StringName::from("limbs")) else { return Some(1.0) };
+    let Some(limbs) = held::<Object>(&body, &StringName::from("limbs")) else {
+        return Some(1.0);
+    };
     if LIMBS.own(&limbs) & bit != 0 {
         return None;
     }
@@ -44,8 +51,14 @@ pub(crate) fn of_adapter(adapter: &Gd<impl Inherits<Object>>, method: &StringNam
     let defs = limbs.get("defs").try_to::<VarDictionary>().ok()?;
     let key = if speed { "slow" } else { "attack" };
     let factor = gone.keys_array().iter_shared().fold(1.0, |factor, limb| {
-        let def = defs.get(&limb).and_then(|d| d.try_to::<VarDictionary>().ok());
-        factor * def.and_then(|d| d.get(key)).and_then(|v| v.try_to_relaxed::<f64>().ok()).unwrap_or(1.0)
+        let def = defs
+            .get(&limb)
+            .and_then(|d| d.try_to::<VarDictionary>().ok());
+        factor
+            * def
+                .and_then(|d| d.get(key))
+                .and_then(|v| v.try_to_relaxed::<f64>().ok())
+                .unwrap_or(1.0)
     });
     Some(if speed { factor.max(SLOWEST) } else { factor })
 }

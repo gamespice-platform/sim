@@ -204,7 +204,11 @@ impl GSSimFcVehicleFoot {
                 Next::Stop => {}
                 Next::GiveUp => tired.push(one.bot),
                 Next::Board => {
-                    let args = [player.to_variant(), car.cloned().to_variant(), one.seat.to_variant()];
+                    let args = [
+                        player.to_variant(),
+                        car.cloned().to_variant(),
+                        one.seat.to_variant(),
+                    ];
                     if !vehicles.call("board", &args).booleanize() {
                         tired.push(one.bot);
                     }
@@ -249,7 +253,10 @@ impl GSSimFcVehicleFoot {
                 continue;
             }
             craft::mounts(&mut rows, delta);
-            held.set("_rows", &PackedFloat64Array::from(rows.as_slice()).to_variant());
+            held.set(
+                "_rows",
+                &PackedFloat64Array::from(rows.as_slice()).to_variant(),
+            );
             if held.get("_reloading").booleanize() {
                 held.call("_refill", &[]);
             }
@@ -293,7 +300,8 @@ impl GSSimFcVehicleFoot {
             let Some(node) = crate::vehicle_match::node_of(&vehicle) else {
                 continue;
             };
-            let flies = || object(&vehicle, "def").is_some_and(|d| crate::vehicle_match::has_wings(&d));
+            let flies =
+                || object(&vehicle, "def").is_some_and(|d| crate::vehicle_match::has_wings(&d));
             if flying && !flies() {
                 continue;
             }

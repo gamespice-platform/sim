@@ -49,7 +49,14 @@ impl Keys {
     }
 
     /// One record of plain data. False when it was refused, which the tap's `_refused(what, result)` has then heard.
-    fn record(&self, tap: &mut Gd<Object>, mut to: Gd<Object>, tick: i64, value: &Variant, what: &Variant) -> bool {
+    fn record(
+        &self,
+        tap: &mut Gd<Object>,
+        mut to: Gd<Object>,
+        tick: i64,
+        value: &Variant,
+        what: &Variant,
+    ) -> bool {
         let channel: StringName = read(tap, &self.channel);
         let limits = Vector3i::new(
             read::<i64>(&to, &self.chunk_ticks) as i32,
@@ -60,12 +67,20 @@ impl Keys {
         let Some(mut log) = held::<GSSimReplayLog>(&to, &self.log) else {
             return false;
         };
-        let status = log.bind_mut().put_value(tick, channel.clone(), value, limits, compression);
+        let status = log
+            .bind_mut()
+            .put_value(tick, channel.clone(), value, limits, compression);
         if status == 0 {
             return true;
         }
-        let result = to.call(&self.taken, &[status.to_variant(), tick.to_variant(), channel.to_variant()]);
-        if result.try_to::<Gd<Object>>().is_ok_and(|r| read(&r, &self.ok)) {
+        let result = to.call(
+            &self.taken,
+            &[status.to_variant(), tick.to_variant(), channel.to_variant()],
+        );
+        if result
+            .try_to::<Gd<Object>>()
+            .is_ok_and(|r| read(&r, &self.ok))
+        {
             return true;
         }
         tap.call(&self.refused, &[what.clone(), result]);
@@ -79,12 +94,18 @@ impl Keys {
 }
 
 fn read_callable(of: &Gd<Object>, name: &StringName) -> Option<Callable> {
-    of.get(name).try_to::<Callable>().ok().filter(Callable::is_valid)
+    of.get(name)
+        .try_to::<Callable>()
+        .ok()
+        .filter(Callable::is_valid)
 }
 
 /// What the script's `int()` makes of a tick.
 fn whole(value: &Variant) -> i64 {
-    value.try_to::<i64>().or_else(|_| value.try_to::<f64>().map(|v| v as i64)).unwrap_or_default()
+    value
+        .try_to::<i64>()
+        .or_else(|_| value.try_to::<f64>().map(|v| v as i64))
+        .unwrap_or_default()
 }
 
 fn tap_of(id: i64) -> Option<Gd<Object>> {
@@ -173,7 +194,13 @@ impl GSSimReplayEventTap {
             entry.set("cancel_reason", &event.get(&k.cancel_reason).stringify());
         }
         let tick = k.asked_tick(&tap).unwrap_or_default();
-        if k.record(&mut tap, recorder, tick, &entry.to_variant(), &name.to_variant()) {
+        if k.record(
+            &mut tap,
+            recorder,
+            tick,
+            &entry.to_variant(),
+            &name.to_variant(),
+        ) {
             k.add(&mut tap, &k.recorded, 1);
         }
     }
@@ -205,7 +232,11 @@ impl GSSimReplayNetTap {
             return;
         };
         if let Some(original) = read_callable(&tap, &k.original) {
-            original.call(&[to_peer.to_variant(), payload.to_variant(), delivery.to_variant()]);
+            original.call(&[
+                to_peer.to_variant(),
+                payload.to_variant(),
+                delivery.to_variant(),
+            ]);
         }
         let Some(recorder) = k.recorder(&tap) else {
             return;
@@ -221,7 +252,13 @@ impl GSSimReplayNetTap {
         });
         let size = payload.len() as i64;
         let entry = vdict! { "peer" => to_peer, "delivery" => delivery, "payload" => &payload };
-        if k.record(&mut tap, recorder, tick, &entry.to_variant(), &to_peer.to_variant()) {
+        if k.record(
+            &mut tap,
+            recorder,
+            tick,
+            &entry.to_variant(),
+            &to_peer.to_variant(),
+        ) {
             k.add(&mut tap, &k.recorded, 1);
             k.add(&mut tap, &k.bytes, size);
         }

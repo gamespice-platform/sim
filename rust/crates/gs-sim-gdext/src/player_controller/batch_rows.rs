@@ -12,7 +12,8 @@ use godot::prelude::*;
 use crate::batch::GSSimMotorBatch;
 use crate::roster_tick::{GROUND, MODE, Names, YAW, add, field, is, packed, put, vec3};
 use crate::roster_tick_end::{
-    COUNTS_FULL, COUNTS_TICK, OUT, OUT_BAD, OUT_COUNTED, OUT_EVENTS, OUT_REUSED, OUT_SETTLED, OUT_SURFACE, count,
+    COUNTS_FULL, COUNTS_TICK, OUT, OUT_BAD, OUT_COUNTED, OUT_EVENTS, OUT_REUSED, OUT_SETTLED,
+    OUT_SURFACE, count,
 };
 
 type Obj = Gd<Object>;
@@ -86,7 +87,11 @@ pub struct GSSimMotorRows {
 }
 
 /// Whether `f`'s feet and speed are still the ones row `r` was started with.
-fn unmoved(f: &PackedFloat64Array, sent: &(PackedVector3Array, PackedVector3Array), r: usize) -> bool {
+fn unmoved(
+    f: &PackedFloat64Array,
+    sent: &(PackedVector3Array, PackedVector3Array),
+    r: usize,
+) -> bool {
     f.len() >= 6
         && sent.0.get(r) == Some(vec3(f.as_slice(), 0))
         && sent.1.get(r) == Some(vec3(f.as_slice(), 3))
@@ -165,7 +170,11 @@ impl GSSimMotorRows {
             if i64::from(stage.as_slice()[i]) != self.ready || meta.as_slice()[i * wide] != TOLD {
                 break;
             }
-            let f = states.at(i).try_to::<Obj>().ok().and_then(|s| field(&s, &self.n._f));
+            let f = states
+                .at(i)
+                .try_to::<Obj>()
+                .ok()
+                .and_then(|s| field(&s, &self.n._f));
             if !f.is_some_and(|f| unmoved(&f, &sent, i)) {
                 break;
             }
@@ -185,7 +194,9 @@ impl GSSimMotorRows {
         if stage == self.done {
             return false;
         }
-        let (Some(mut motor), Some(mut state)) = (at(&batch.get(&n._motors), r), at(&batch.get(&n._states), r)) else {
+        let (Some(mut motor), Some(mut state)) =
+            (at(&batch.get(&n._motors), r), at(&batch.get(&n._states), r))
+        else {
             return false;
         };
         let command = field::<AnyArray>(&batch, &n._commands)
@@ -211,7 +222,10 @@ impl GSSimMotorRows {
                 return self.apply_row(&mut batch, row, &mut motor, &mut state, &command);
             }
         }
-        motor.call(&k.batch_resume, &[state.to_variant(), command, delta.to_variant()]);
+        motor.call(
+            &k.batch_resume,
+            &[state.to_variant(), command, delta.to_variant()],
+        );
         false
     }
 
@@ -252,7 +266,9 @@ impl GSSimMotorRows {
     fn slot_for(&self, mut batch: Obj, mut motor: Obj, mut state: Obj) -> i64 {
         crate::calls::hit("GSSimMotorRows.slot_for");
         let (k, n) = (&self.k, &self.n);
-        let (Some(mut native), Some(tun)) = (self.native(&batch), field::<Obj>(&motor, &n.tunables)) else {
+        let (Some(mut native), Some(tun)) =
+            (self.native(&batch), field::<Obj>(&motor, &n.tunables))
+        else {
             return -1;
         };
         let owner = native.instance_id();
@@ -298,7 +314,9 @@ impl GSSimMotorRows {
                     || field(&motor, &n.batch_slot_velocity) != Some(vec3(f.as_slice(), 3)))
             {
                 add(&mut batch, &k.unmarked, 1);
-                godot_error!("GSFpsMotorBatch: a state's columns changed without GSFpsState.batch_dirty; sent again");
+                godot_error!(
+                    "GSFpsMotorBatch: a state's columns changed without GSFpsState.batch_dirty; sent again"
+                );
                 self.mark(&mut state);
             }
         }
@@ -331,7 +349,10 @@ impl GSSimMotorRows {
     }
 
     fn sent(&self, batch: &Obj) -> Option<(PackedVector3Array, PackedVector3Array)> {
-        Some((field(batch, &self.n._sent_position)?, field(batch, &self.n._sent_velocity)?))
+        Some((
+            field(batch, &self.n._sent_position)?,
+            field(batch, &self.n._sent_velocity)?,
+        ))
     }
 
     fn columns(&self, batch: &Obj, r: usize) -> Option<PackedFloat64Array> {
@@ -431,8 +452,15 @@ impl GSSimMotorRows {
             let meta = meta.to_variant();
             let said = if self.flag(batch, &k._use_cols) {
                 add(batch, &k.cols_runs, 1);
-                let (cols, extra, new) = (batch.get(&k._cols), batch.get(&n._extra), batch.get(&n._cols_new));
-                native.call(&k.run_cols, &[bodies, tuns, meta, cols, extra, new, from, end])
+                let (cols, extra, new) = (
+                    batch.get(&k._cols),
+                    batch.get(&n._extra),
+                    batch.get(&n._cols_new),
+                );
+                native.call(
+                    &k.run_cols,
+                    &[bodies, tuns, meta, cols, extra, new, from, end],
+                )
             } else {
                 let name = if wide > 3 { &k.run_rows } else { &k.run };
                 native.call(name, &[bodies, tuns, meta, batch.get(&k._in), from, end])
@@ -480,7 +508,15 @@ impl GSSimMotorRows {
     }
 
     /// `_refill_cols` and the clocks: a row whose player was moved since its start, filled from the state again.
-    fn send_again(&self, batch: &mut Obj, r: usize, motor: &mut Obj, state: &mut Obj, command: &Variant, delta: f64) {
+    fn send_again(
+        &self,
+        batch: &mut Obj,
+        r: usize,
+        motor: &mut Obj,
+        state: &mut Obj,
+        command: &Variant,
+        delta: f64,
+    ) {
         let (k, n) = (&self.k, &self.n);
         let said = [state.to_variant(), command.clone(), delta.to_variant()];
         if self.flag(batch, &k._use_cols) {
@@ -504,7 +540,16 @@ impl GSSimMotorRows {
             // The motor writes into the array this variant holds.
             let filled = packed(&whole).to_variant();
             let [state_v, command_v, delta_v] = said;
-            motor.call(&k.batch_refill, &[state_v.clone(), command_v, delta_v, filled.clone(), 0i64.to_variant()]);
+            motor.call(
+                &k.batch_refill,
+                &[
+                    state_v.clone(),
+                    command_v,
+                    delta_v,
+                    filled.clone(),
+                    0i64.to_variant(),
+                ],
+            );
             let filled: PackedFloat64Array = filled.try_to().unwrap_or_default();
             let into = &mut extra.as_mut_slice()[e..e + EXTRA];
             into.copy_from_slice(&filled.as_slice()[ROW_COLS..ROW_CLOCKS]);
@@ -521,18 +566,36 @@ impl GSSimMotorRows {
         } else {
             let [state_v, command_v, delta_v] = said;
             let input = batch.get(&k._in);
-            motor.call(&k.batch_refill, &[state_v, command_v, delta_v, input.clone(), (r as i64).to_variant()]);
+            motor.call(
+                &k.batch_refill,
+                &[
+                    state_v,
+                    command_v,
+                    delta_v,
+                    input.clone(),
+                    (r as i64).to_variant(),
+                ],
+            );
             batch.set(&k._in, &input);
         }
         let wide = self.whole(batch, &k._meta_len) as usize;
-        if wide > 3 && let Some(mut meta) = field::<PackedInt64Array>(batch, &n._meta) {
+        if wide > 3
+            && let Some(mut meta) = field::<PackedInt64Array>(batch, &n._meta)
+        {
             meta.as_mut_slice()[r * wide + 3] = self.whole(motor, &n.batch_clocks);
             put(batch, &n._meta, meta);
         }
     }
 
     /// Writes `row`'s answer into its state and motor; whether the hull world was told of it.
-    fn apply_row(&self, batch: &mut Obj, row: i64, motor: &mut Obj, state: &mut Obj, command: &Variant) -> bool {
+    fn apply_row(
+        &self,
+        batch: &mut Obj,
+        row: i64,
+        motor: &mut Obj,
+        state: &mut Obj,
+        command: &Variant,
+    ) -> bool {
         let (k, n) = (&self.k, &self.n);
         let r = row as usize;
         let stride = self.whole(batch, &k._stride);
@@ -556,7 +619,12 @@ impl GSSimMotorRows {
             };
             self.apply(motor, state, &cols, &out.as_slice()[at..at + OUT]);
         } else {
-            let args = [state.to_variant(), command.clone(), out.to_variant(), o.to_variant()];
+            let args = [
+                state.to_variant(),
+                command.clone(),
+                out.to_variant(),
+                o.to_variant(),
+            ];
             motor.call(&k.batch_apply, &args);
         }
         if states {
@@ -579,7 +647,10 @@ impl GSSimMotorRows {
         };
         put(m, &n.batch_clocks, 0i64);
         put(m, &n._crouch_pending, false);
-        body.call(&n.native_batch_done, &[20, 21, 22].map(|i: usize| (out[i] as i64).to_variant()));
+        body.call(
+            &n.native_batch_done,
+            &[20, 21, 22].map(|i: usize| (out[i] as i64).to_variant()),
+        );
         // The batch took the columns at add; the yaw is the one column the answer does not write, so the state's stays.
         let own: PackedFloat64Array = field(s, &n._f).unwrap_or_default();
         let yaw = own.get(YAW).unwrap_or(0.0);
@@ -614,7 +685,10 @@ impl GSSimMotorRows {
             }
         } else {
             self.counters(m, out);
-            m.call(&k._native_full_settle, &[s.to_variant(), flags.to_variant()]);
+            m.call(
+                &k._native_full_settle,
+                &[s.to_variant(), flags.to_variant()],
+            );
         }
         if !m.get(&n.surfaces).is_nil() {
             // The game's resolver names the ground.

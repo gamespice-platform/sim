@@ -33,8 +33,17 @@ impl GSSimAnimNotifies {
     #[func]
     fn fire(&self, clip: StringName, prev: f64, now: f64, wrapped: bool) -> Array<StringName> {
         crate::calls::hit("GSSimAnimNotifies.fire");
-        let passed = |t: f64| if wrapped { t > prev || t <= now } else { t > prev && t <= now };
+        let passed = |t: f64| {
+            if wrapped {
+                t > prev || t <= now
+            } else {
+                t > prev && t <= now
+            }
+        };
         let list = self.events.get(&clip).map_or(&[][..], Vec::as_slice);
-        list.iter().filter(|(t, _)| passed(*t)).map(|(_, name)| name.clone()).collect()
+        list.iter()
+            .filter(|(t, _)| passed(*t))
+            .map(|(_, name)| name.clone())
+            .collect()
     }
 }

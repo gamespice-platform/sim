@@ -59,7 +59,16 @@ mod tests {
 
     fn at(shape: Shape, radius: f64, height: f64, half: V3) -> Hitbox {
         let b = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-        Hitbox::new(Xform { b, o: [10.0, 0.0, 0.0] }, shape, radius, height, half)
+        Hitbox::new(
+            Xform {
+                b,
+                o: [10.0, 0.0, 0.0],
+            },
+            shape,
+            radius,
+            height,
+            half,
+        )
     }
 
     #[test]

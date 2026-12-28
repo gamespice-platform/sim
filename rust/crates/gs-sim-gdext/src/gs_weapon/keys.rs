@@ -62,7 +62,8 @@ fn wait_for(rules: &Gd<Object>, source: Option<&Gd<Object>>, k: &Keys) -> f64 {
             .ok()
             .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
     });
-    own.filter(|own| *own >= 0.0).unwrap_or_else(|| read(rules, &k.key_hold))
+    own.filter(|own| *own >= 0.0)
+        .unwrap_or_else(|| read(rules, &k.key_hold))
 }
 
 fn current_id(arsenal: &mut Gd<Object>, k: &Keys) -> StringName {
@@ -130,7 +131,9 @@ impl GSSimWeaponKeys {
             } else {
                 VarDictionary::new()
             };
-            let flag = |name: &StringName, or: bool| info.get(name).and_then(|v| v.try_to().ok()).unwrap_or(or);
+            let flag = |name: &StringName, or: bool| {
+                info.get(name).and_then(|v| v.try_to().ok()).unwrap_or(or)
+            };
             if info.is_empty() || !flag(&k.can_take, true) {
                 cancel(&mut hold, k);
                 return false;
@@ -152,7 +155,9 @@ impl GSSimWeaponKeys {
                     ],
                 );
             };
-            let ammo = info.get(&k.mode).is_some_and(|mode| mode.to_string() == "ammo");
+            let ammo = info
+                .get(&k.mode)
+                .is_some_and(|mode| mode.to_string() == "ammo");
             if !ammo && !flag(&k.hold, false) {
                 cancel(&mut hold, k);
                 if pressed && !was_down {
@@ -203,7 +208,10 @@ impl GSSimWeaponKeys {
                 cancel(&mut hold, k);
                 pressed && !was_down
             } else {
-                let now = arsenal.clone().map(|mut a| current_id(&mut a, k)).unwrap_or_default();
+                let now = arsenal
+                    .clone()
+                    .map(|mut a| current_id(&mut a, k))
+                    .unwrap_or_default();
                 if pressed && !holding {
                     write(&mut key, &k._holding, true);
                     write(&mut key, &k._held_id, now);

@@ -22,7 +22,10 @@ impl Lamp {
     fn show(&mut self) {
         if self.node.is_instance_valid() {
             self.node.set_visible(self.level > 0.0);
-            self.node.set_param(godot::classes::light_3d::Param::ENERGY, self.energy * self.level);
+            self.node.set_param(
+                godot::classes::light_3d::Param::ENERGY,
+                self.energy * self.level,
+            );
         }
     }
 }
@@ -67,7 +70,14 @@ impl GSSimZzLampBudget {
             let energy = node.get_param(godot::classes::light_3d::Param::ENERGY);
             node.set_meta(META, &energy.to_variant());
             let (at, range) = (node.get_position(), range(&node));
-            self.lamps.push(Lamp { node, at, range, energy, level: 0.0, lit: false });
+            self.lamps.push(Lamp {
+                node,
+                at,
+                range,
+                energy,
+                level: 0.0,
+                lit: false,
+            });
         }
         let mut order: Vec<usize> = (0..self.lamps.len()).collect();
         let strength = |i: usize| self.lamps[i].energy * self.lamps[i].range;
@@ -96,12 +106,20 @@ impl GSSimZzLampBudget {
             self.clock = INTERVAL;
             self.choose(focus);
         }
-        let step = if self.snap { 1.0 } else { self.fade * delta as f32 };
+        let step = if self.snap {
+            1.0
+        } else {
+            self.fade * delta as f32
+        };
         self.snap = false;
         for lamp in &mut self.lamps {
             let want: f32 = if lamp.lit { 1.0 } else { 0.0 };
             if lamp.level != want {
-                lamp.level = if lamp.lit { (lamp.level + step).min(want) } else { (lamp.level - step).max(want) };
+                lamp.level = if lamp.lit {
+                    (lamp.level + step).min(want)
+                } else {
+                    (lamp.level - step).max(want)
+                };
                 lamp.show();
             }
         }
@@ -122,12 +140,14 @@ impl GSSimZzLampBudget {
         }
         let (keep, snap) = (self.keep, self.snap);
         self.scored.clear();
-        self.scored.extend(self.lamps.iter_mut().enumerate().map(|(i, lamp)| {
-            let bonus = if lamp.lit && !snap { keep } else { 0.0 };
-            lamp.lit = false;
-            (focus.distance_to(lamp.at) - lamp.range * 0.5 - bonus, i)
-        }));
-        self.scored.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        self.scored
+            .extend(self.lamps.iter_mut().enumerate().map(|(i, lamp)| {
+                let bonus = if lamp.lit && !snap { keep } else { 0.0 };
+                lamp.lit = false;
+                (focus.distance_to(lamp.at) - lamp.range * 0.5 - bonus, i)
+            }));
+        self.scored
+            .sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         for &(_, i) in self.scored.iter().take(self.limit) {
             self.lamps[i].lit = true;
         }

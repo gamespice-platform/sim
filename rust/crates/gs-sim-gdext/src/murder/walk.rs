@@ -6,7 +6,12 @@ use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_seek::walk;
 
-const RULES: walk::Rules = walk::Rules { radius: 0.35, step: STEP, corner_close: 0.15, level: 0.9 };
+const RULES: walk::Rules = walk::Rules {
+    radius: 0.35,
+    step: STEP,
+    corner_close: 0.15,
+    level: 0.9,
+};
 /// A mark is looked at again after this long.
 const STUCK_SECONDS: f64 = 0.6;
 /// Getting this far from where they stuck is getting loose.
@@ -26,14 +31,22 @@ pub(super) struct Gait {
 
 impl Gait {
     pub(super) fn to(sprint: bool) -> Self {
-        Self { sprint, look: true, chaser: false }
+        Self {
+            sprint,
+            look: true,
+            chaser: false,
+        }
     }
 }
 
 /// A floor direction of length one, or none.
 pub(super) fn unit(way: Vec3) -> Vec3 {
     let way = flat(way);
-    if way.length() > 0.0 { way.normalized() } else { Vec3::default() }
+    if way.length() > 0.0 {
+        way.normalized()
+    } else {
+        Vec3::default()
+    }
 }
 
 impl Scene<'_> {
@@ -127,7 +140,11 @@ impl Scene<'_> {
     /// Points the feet along a floor direction.
     pub(super) fn head(&self, press: &mut Press, dir: Vec3) {
         let way = unit(dir);
-        press.way = if flat(dir).length() < 0.01 { [0.0; 2] } else { [way.x, way.z] };
+        press.way = if flat(dir).length() < 0.01 {
+            [0.0; 2]
+        } else {
+            [way.x, way.z]
+        };
     }
 
     pub(super) fn next_corner(&mut self, m: &mut Mind, me: usize) -> Vec3 {
@@ -168,7 +185,9 @@ impl Scene<'_> {
     }
 
     fn refresh_path(&mut self, m: &mut Mind, me: usize, goal: Vec3) {
-        let same = m.path_goal.is_some_and(|end| f64::from(end.distance_to(goal)) <= 1.0);
+        let same = m
+            .path_goal
+            .is_some_and(|end| f64::from(end.distance_to(goal)) <= 1.0);
         if !m.path.is_empty() && same && self.now - m.path_at <= PATH_SECONDS {
             return;
         }
@@ -210,7 +229,10 @@ impl Scene<'_> {
             return;
         }
         let stuck = apart(at, m.mark.0) < 0.3;
-        if !stuck && m.stuck_at.is_some_and(|first| apart(at, first) < STUCK_LEFT) {
+        if !stuck
+            && m.stuck_at
+                .is_some_and(|first| apart(at, first) < STUCK_LEFT)
+        {
             m.mark = (at, now);
             return;
         }
@@ -236,7 +258,11 @@ impl Scene<'_> {
                 press.jump = true;
             } else {
                 m.sidestep_until = now + 0.7;
-                m.sidestep_side = if m.stream.next_unit() < 0.5 { 1.0 } else { -1.0 };
+                m.sidestep_side = if m.stream.next_unit() < 0.5 {
+                    1.0
+                } else {
+                    -1.0
+                };
             }
             m.path.clear();
             m.stuck_count += 1;

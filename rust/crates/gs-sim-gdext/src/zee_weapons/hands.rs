@@ -192,7 +192,10 @@ impl GSSimZeeHands {
                 return;
             };
             let mut aim = aim_node.get_transform();
-            let modelled = art.call(&k.has_model, &[]).try_to::<bool>().unwrap_or(false);
+            let modelled = art
+                .call(&k.has_model, &[])
+                .try_to::<bool>()
+                .unwrap_or(false);
             let pose = if modelled {
                 read::<StringName>(&art, &k.pose)
             } else {
@@ -247,11 +250,15 @@ impl GSSimZeeHands {
                 ],
             );
 
-            let Some(mut arms) = held::<Node3D>(&view, &k.arms).filter(|arms| arms.has_method(&k.reach))
+            let Some(mut arms) =
+                held::<Node3D>(&view, &k.arms).filter(|arms| arms.has_method(&k.reach))
             else {
                 return;
             };
-            if arms.get_parent().is_some_and(|parent| parent.instance_id() == animated.instance_id()) {
+            if arms
+                .get_parent()
+                .is_some_and(|parent| parent.instance_id() == animated.instance_id())
+            {
                 let into = animated.get_transform();
                 arms.set_transform(into.affine_inverse());
                 aim = into * aim;
@@ -260,8 +267,13 @@ impl GSSimZeeHands {
             }
             // A game's own arms may have neither property.
             if !arms.get(&k.support_free).is_nil() {
-                let changing = read::<bool>(&view, &k.has_well) && !read::<bool>(&view, &k.feeds) && playing(f);
-                arms.set(&k.support_free, &(in_seq || left > 0.0 || changing).to_variant());
+                let changing = read::<bool>(&view, &k.has_well)
+                    && !read::<bool>(&view, &k.feeds)
+                    && playing(f);
+                arms.set(
+                    &k.support_free,
+                    &(in_seq || left > 0.0 || changing).to_variant(),
+                );
             }
             if !arms.get(&k.support_blend).is_nil() {
                 let (at, share) = if left > 0.0 { (cut_at, left) } else { (f, 1.0) };

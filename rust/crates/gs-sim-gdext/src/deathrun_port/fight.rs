@@ -3,7 +3,7 @@
 use crate::brain::aim_profile;
 use gs_sim_brain::aim::direction;
 use gs_sim_brain::{Aim, View};
-use gs_sim_math::{rad_to_deg, Vec3};
+use gs_sim_math::{Vec3, rad_to_deg};
 use std::collections::HashMap;
 
 /// `GSBotAim.CONTINUE_WINDOW` and `RESUME_WINDOW`.

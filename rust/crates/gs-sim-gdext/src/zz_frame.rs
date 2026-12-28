@@ -3,14 +3,17 @@
 //! (`_present_prompt`), as do the builders of the nodes (`_make_*`), each called only when its node is missing.
 
 use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};
-use godot::classes::{input::MouseMode, Camera3D, Engine, Input, Node, Node3D, Time};
+use godot::classes::{Camera3D, Engine, Input, Node, Node3D, Time, input::MouseMode};
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
 
 fn obj(of: &Obj, name: &str) -> Option<Obj> {
     let v = of.get(name);
-    v.try_to::<Option<Obj>>().ok().flatten().filter(|o| o.is_instance_valid())
+    v.try_to::<Option<Obj>>()
+        .ok()
+        .flatten()
+        .filter(|o| o.is_instance_valid())
 }
 fn node3d(of: &Obj, name: &str) -> Option<Gd<Node3D>> {
     obj(of, name).and_then(|o| o.try_cast::<Node3D>().ok())
@@ -20,7 +23,8 @@ fn flag(of: &Obj, name: &str) -> bool {
 }
 fn num(of: &Obj, name: &str) -> f64 {
     let v = of.get(name);
-    v.try_to::<f64>().unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+    v.try_to::<f64>()
+        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
 }
 fn int(of: &Obj, name: &str) -> i64 {
     of.get(name).try_to().unwrap_or_default()
@@ -32,10 +36,15 @@ fn asks(of: &mut Obj, method: &str) -> bool {
     of.call(method, &[]).booleanize()
 }
 fn real(v: Variant) -> f64 {
-    v.try_to::<f64>().unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
+    v.try_to::<f64>()
+        .unwrap_or_else(|_| v.try_to::<i64>().unwrap_or_default() as f64)
 }
 fn move_toward(from: f64, to: f64, by: f64) -> f64 {
-    if (to - from).abs() <= by { to } else { from + by.copysign(to - from) }
+    if (to - from).abs() <= by {
+        to
+    } else {
+        from + by.copysign(to - from)
+    }
 }
 fn smooth01(x: f64) -> f64 {
     let t = x.clamp(0.0, 1.0);
@@ -78,6 +87,7 @@ pub struct GSSimZzFrame {
 impl GSSimZzFrame {
     #[func]
     fn setup(&mut self, d: AnyDictionary) {
+        crate::calls::hit("GSSimZzFrame.setup");
         let v = |k: &str| d.get(k).unwrap_or_default();
         let o = |k: &str| v(k).try_to::<Option<Obj>>().ok().flatten();
         let i = |k: &str| v(k).try_to::<i64>().unwrap_or_default();
@@ -116,7 +126,8 @@ impl GSSimZzFrame {
         let spectating = c.call("is_spectating", &[]).booleanize();
 
         if let Some(mut touch) = obj(&c, "_touch") {
-            let busy = spectating || asks(&mut c, "is_shop_open")
+            let busy = spectating
+                || asks(&mut c, "is_shop_open")
                 || obj(&c, "platform").is_some_and(|mut p| asks(&mut p, "is_input_blocked"));
             let gun = obj(&c, "weapons")
                 .and_then(|w| obj(&w, "arsenal"))
@@ -133,14 +144,22 @@ impl GSSimZzFrame {
             killcam.call("frame", &[]);
         }
 
-        let (Some(camera), Some(player)) = (node3d(&c, "camera").and_then(|n| n.try_cast::<Camera3D>().ok()), player)
-        else {
+        let (Some(camera), Some(player)) = (
+            node3d(&c, "camera").and_then(|n| n.try_cast::<Camera3D>().ok()),
+            player,
+        ) else {
             return;
         };
         self.flashlights(&mut c, &camera, &player);
         let started = self.cost_start();
         if let Some(mut world) = obj(&c, "world_view") {
-            world.call("present", &[delta.to_variant(), camera.get_global_position().to_variant()]);
+            world.call(
+                "present",
+                &[
+                    delta.to_variant(),
+                    camera.get_global_position().to_variant(),
+                ],
+            );
         }
         self.cost_end("zz.client.world", started);
         self.daylight(&c, delta);
@@ -153,11 +172,18 @@ impl GSSimZzFrame {
         self.own_view(&mut c, camera.clone(), player.clone(), delta);
         self.defib_hands(&mut c, &camera, &player, delta, spectating);
         self.box_hands(&mut c, &camera, &player, delta, spectating);
-        let yaw = obj(&player, "controller").and_then(|p| obj(&p, "state")).map_or(0.0, |s| num(&s, "yaw"));
+        let yaw = obj(&player, "controller")
+            .and_then(|p| obj(&p, "state"))
+            .map_or(0.0, |s| num(&s, "yaw"));
         let punch: Vector2 = obj(&c, "weapons")
             .map(|mut w| w.call("view_punch", &[]).try_to().unwrap_or_default())
             .unwrap_or_default();
-        self.view_arms(&mut c, &camera, delta, (yaw.to_radians() + f64::from(punch.y).to_radians()) as f32);
+        self.view_arms(
+            &mut c,
+            &camera,
+            delta,
+            (yaw.to_radians() + f64::from(punch.y).to_radians()) as f32,
+        );
         if obj(&c, "hud").is_some() {
             c.call("_present_prompt", &[]);
         }
@@ -167,6 +193,7 @@ impl GSSimZzFrame {
     /// Whether the Aim key counts.
     #[func]
     fn aim_allowed(&self, client: Gd<Node>) -> bool {
+        crate::calls::hit("GSSimZzFrame.aim_allowed");
         let mut c: Obj = client.upcast();
         let ours = flag(&c, "pointer_forced")
             || !c.get("_touch").is_nil()
@@ -177,8 +204,13 @@ impl GSSimZzFrame {
         if obj(&c, "_hit_flinch").is_some_and(|mut f| asks(&mut f, "blocked")) {
             return false;
         }
-        let Some(mut player) = obj(&c, "player") else { return false };
-        if !asks(&mut player, "is_alive") || asks(&mut player, "is_down") || asks(&mut player, "is_held") {
+        let Some(mut player) = obj(&c, "player") else {
+            return false;
+        };
+        if !asks(&mut player, "is_alive")
+            || asks(&mut player, "is_down")
+            || asks(&mut player, "is_held")
+        {
             return false;
         }
         !obj(&player, "controller").is_some_and(|k| {
@@ -190,12 +222,17 @@ impl GSSimZzFrame {
     /// Whether the own survivor stands inside the built map.
     #[func]
     fn is_placed(&self, client: Gd<Node>) -> bool {
+        crate::calls::hit("GSSimZzFrame.is_placed");
         let c: Obj = client.upcast();
         if flag(&c, "_offline") {
             return true;
         }
-        let (Some(player), Some(game)) = (node3d(&c, "player"), obj(&c, "game")) else { return false };
-        let Some(mut map) = obj(&game, "map") else { return false };
+        let (Some(player), Some(game)) = (node3d(&c, "player"), obj(&c, "game")) else {
+            return false;
+        };
+        let Some(mut map) = obj(&game, "map") else {
+            return false;
+        };
         let at = player.get_global_position();
         if f64::from(at.y) <= real(map.call("kill_height", &[])) {
             return false;
@@ -207,8 +244,11 @@ impl GSSimZzFrame {
     /// Whether the local survivor stands within reach of a trader, an open one with `only_open`.
     #[func]
     fn near_trader(&self, client: Gd<Node>, only_open: bool) -> bool {
+        crate::calls::hit("GSSimZzFrame.near_trader");
         let c: Obj = client.upcast();
-        let Some(mut player) = obj(&c, "player") else { return false };
+        let Some(mut player) = obj(&c, "player") else {
+            return false;
+        };
         let shop: VarDictionary = c.get("shop_state").try_to().unwrap_or_default();
         let is = |k: &str| shop.get(k).is_some_and(|v| v.booleanize());
         if !asks(&mut player, "can_act") || !is("menu") || (only_open && !is("open")) {
@@ -216,7 +256,10 @@ impl GSSimZzFrame {
         }
         let feet: Vector3 = player.call("feet", &[]).try_to().unwrap_or_default();
         let radius = shop.get("radius").map_or(3.5, real);
-        let spots: VarArray = shop.get("at").and_then(|v| v.try_to().ok()).unwrap_or_default();
+        let spots: VarArray = shop
+            .get("at")
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or_default();
         spots.iter_shared().any(|spot| {
             spot.try_to::<VarArray>().is_ok_and(|a| {
                 a.len() == 3 && {
@@ -230,12 +273,14 @@ impl GSSimZzFrame {
     /// The main camera's field-of-view multiplier for `hands`, this machine's scope prefs given to them first.
     #[func]
     fn view_zoom(hands: Gd<Object>, prefs: Option<Gd<Object>>) -> f64 {
+        crate::calls::hit("GSSimZzFrame.view_zoom");
         view_zoom_of(&mut hands.clone(), prefs)
     }
 
     /// Where the ending camera stands and looks: `point` seen from `focus`, circling it `orbit_deg` degrees.
     #[func]
     fn end_camera_pose(point: Vector3, focus: Vector3, orbit_deg: f64) -> Transform3D {
+        crate::calls::hit("GSSimZzFrame.end_camera_pose");
         let mut offset = point - focus;
         if offset.length() < 1.5 {
             offset = Vector3::new(0.0, 1.0, 3.0);
@@ -247,6 +292,7 @@ impl GSSimZzFrame {
     /// Covers the view again when the server has the survivor outside the map this end has built.
     #[func]
     fn guard_placed(&self, client: Gd<Node>) {
+        crate::calls::hit("GSSimZzFrame.guard_placed");
         let mut c: Obj = client.clone().upcast();
         if !client.is_inside_tree() || flag(&c, "_offline") {
             return;
@@ -254,7 +300,9 @@ impl GSSimZzFrame {
         if !obj(&c, "gate").is_some_and(|mut g| asks(&mut g, "is_open")) {
             return;
         }
-        let Some(mut player) = obj(&c, "player") else { return };
+        let Some(mut player) = obj(&c, "player") else {
+            return;
+        };
         if !obj(&c, "game").is_some_and(|g| obj(&g, "map").is_some()) {
             return;
         }
@@ -266,6 +314,7 @@ impl GSSimZzFrame {
     /// The held arms' grip, size and whether the view model draws its own hands.
     #[func]
     fn held_hands(&self, client: Gd<Node>) {
+        crate::calls::hit("GSSimZzFrame.held_hands");
         let mut c: Obj = client.upcast();
         let spectating = c.call("is_spectating", &[]).booleanize();
         self.hands(&mut c, spectating);
@@ -289,7 +338,11 @@ fn view_zoom_of(hands: &mut Obj, prefs: Option<Obj>) -> f64 {
 
 impl GSSimZzFrame {
     fn cost_start(&self) -> Variant {
-        self.s.cost_now.as_ref().filter(|f| f.is_valid()).map_or_else(Variant::nil, |f| f.call(&[]))
+        self.s
+            .cost_now
+            .as_ref()
+            .filter(|f| f.is_valid())
+            .map_or_else(Variant::nil, |f| f.call(&[]))
     }
 
     fn cost_end(&self, name: &str, started: Variant) {
@@ -316,7 +369,9 @@ impl GSSimZzFrame {
             };
             controller.set("render_clock", &clock);
         }
-        let (Some(mut game), Some(mut native)) = (game, self.s.presenter.clone()) else { return };
+        let (Some(mut game), Some(mut native)) = (game, self.s.presenter.clone()) else {
+            return;
+        };
         let colour = game.call("side_colour", &[self.s.survivors_side.clone()]);
         let camera = player
             .as_ref()
@@ -356,10 +411,17 @@ impl GSSimZzFrame {
         if !spectating {
             return Variant::nil();
         }
-        let (Some(game), Some(player)) = (obj(c, "game"), obj(c, "player")) else { return Variant::nil() };
-        let Some(mut spectate) = obj(&game, "spectate") else { return Variant::nil() };
+        let (Some(game), Some(player)) = (obj(c, "game"), obj(c, "player")) else {
+            return Variant::nil();
+        };
+        let Some(mut spectate) = obj(&game, "spectate") else {
+            return Variant::nil();
+        };
         let id = player.get("player_id");
-        let mode = spectate.call("mode_of", &[id.clone()]).try_to::<i64>().unwrap_or(-1);
+        let mode = spectate
+            .call("mode_of", &[id.clone()])
+            .try_to::<i64>()
+            .unwrap_or(-1);
         if mode != self.s.first_person_mode && mode != self.s.freeze_cam_mode {
             return Variant::nil();
         }
@@ -375,7 +437,9 @@ impl GSSimZzFrame {
         if node3d(c, "flash").is_none() {
             c.call("_make_flash", &[]);
         }
-        let Some(mut flash) = node3d(c, "flash") else { return };
+        let Some(mut flash) = node3d(c, "flash") else {
+            return;
+        };
         let under: Gd<Node> = camera.clone().upcast();
         if flash.get_parent().as_ref() != Some(&under) {
             flash.call("reparent", &[under.to_variant(), false.to_variant()]);
@@ -389,16 +453,25 @@ impl GSSimZzFrame {
         if obj(c, "flash_crowd").is_none() {
             c.call("_make_flash_crowd", &[]);
         }
-        let Some(mut crowd) = obj(c, "flash_crowd") else { return };
+        let Some(mut crowd) = obj(c, "flash_crowd") else {
+            return;
+        };
         crowd.call("set_viewer", &[camera.get_global_position().to_variant()]);
         if let (Some(mut onlookers), Some(game)) = (obj(c, "_onlookers"), obj(c, "game")) {
-            onlookers.call("beams", &[game.get("players"), player.to_variant(), crowd.to_variant()]);
+            onlookers.call(
+                "beams",
+                &[game.get("players"), player.to_variant(), crowd.to_variant()],
+            );
         }
     }
 
     fn daylight(&self, c: &Obj, delta: f64) {
-        let Some(mut game) = obj(c, "game") else { return };
-        let Some(mut map) = obj(&game, "map") else { return };
+        let Some(mut game) = obj(c, "game") else {
+            return;
+        };
+        let Some(mut map) = obj(&game, "map") else {
+            return;
+        };
         let wanted = game
             .call("survival_state", &[])
             .try_to::<AnyDictionary>()
@@ -409,15 +482,27 @@ impl GSSimZzFrame {
         if (now - wanted).abs() < 1e-5 * now.abs().max(1.0) {
             return;
         }
-        map.call("set_daylight", &[move_toward(now, wanted, delta * 0.35).to_variant()]);
+        map.call(
+            "set_daylight",
+            &[move_toward(now, wanted, delta * 0.35).to_variant()],
+        );
     }
 
     fn water(&self, c: &mut Obj, camera: &Gd<Camera3D>, player: &Obj) {
         let Some(game) = obj(c, "game") else { return };
-        let Some(mut map) = obj(&game, "map") else { return };
+        let Some(mut map) = obj(&game, "map") else {
+            return;
+        };
         let under = obj(&game, "water_rules").is_some_and(|mut w| asks(&mut w, "is_on"))
             && obj(c, "_onlookers").is_some_and(|mut o| {
-                o.call("in_a_box", &[map.get("water_boxes"), camera.get_global_position().to_variant()]).booleanize()
+                o.call(
+                    "in_a_box",
+                    &[
+                        map.get("water_boxes"),
+                        camera.get_global_position().to_variant(),
+                    ],
+                )
+                .booleanize()
             });
         map.call("set_underwater", &[under.to_variant()]);
         // The filter is added or taken off only as this changes.
@@ -427,10 +512,16 @@ impl GSSimZzFrame {
         let level = int(player, "water_level");
         let swimming = level >= self.s.waist;
         if swimming != (int(c, "_last_water_level") >= self.s.waist) {
-            if let (Some(mut audio), Ok(body)) = (obj(c, "audio"), player.clone().try_cast::<Node3D>()) {
+            if let (Some(mut audio), Ok(body)) =
+                (obj(c, "audio"), player.clone().try_cast::<Node3D>())
+            {
                 audio.call(
                     "at",
-                    &[self.s.splat.clone(), body.get_global_position().to_variant(), 0.7_f64.to_variant()],
+                    &[
+                        self.s.splat.clone(),
+                        body.get_global_position().to_variant(),
+                        0.7_f64.to_variant(),
+                    ],
                 );
             }
         }
@@ -461,7 +552,10 @@ impl GSSimZzFrame {
             if let Some(mut arsenal) = obj(c, "weapons").and_then(|w| obj(&w, "arsenal")) {
                 let spread = arsenal.call("spread_now", &[]);
                 let scale = arsenal.call("crosshair_scale", &[]);
-                hud.call("set_spread", &[spread, f64::from(camera.get_fov()).to_variant(), scale]);
+                hud.call(
+                    "set_spread",
+                    &[spread, f64::from(camera.get_fov()).to_variant(), scale],
+                );
             }
         }
     }
@@ -485,7 +579,12 @@ impl GSSimZzFrame {
     }
 
     fn spectator_camera(
-        &self, c: &mut Obj, mut camera: Gd<Camera3D>, player: &Obj, delta: f64, spectating: bool,
+        &self,
+        c: &mut Obj,
+        mut camera: Gd<Camera3D>,
+        player: &Obj,
+        delta: f64,
+        spectating: bool,
     ) -> bool {
         if self.possessed_camera(c, camera.clone(), player) {
             return true;
@@ -504,8 +603,12 @@ impl GSSimZzFrame {
         if let Some(mut model) = obj(c, "view_model") {
             model.set("visible", &false.to_variant());
         }
-        let Some(mut game) = obj(c, "game") else { return true };
-        let Some(mut spectate) = obj(&game, "spectate") else { return true };
+        let Some(mut game) = obj(c, "game") else {
+            return true;
+        };
+        let Some(mut spectate) = obj(&game, "spectate") else {
+            return true;
+        };
         if let Some(mut manager) = obj(&spectate, "manager") {
             if manager.get("camera_world").is_nil() {
                 let world = camera.get_world_3d();
@@ -515,7 +618,10 @@ impl GSSimZzFrame {
             }
         }
         let id = player.get("player_id");
-        let at: Transform3D = spectate.call("camera_for", &[id.clone()]).try_to().unwrap_or_default();
+        let at: Transform3D = spectate
+            .call("camera_for", &[id.clone()])
+            .try_to()
+            .unwrap_or_default();
         if at != Transform3D::IDENTITY {
             camera.set_global_transform(at);
             let target = spectate.call("watching", &[id.clone()]).stringify();
@@ -546,7 +652,9 @@ impl GSSimZzFrame {
         if net_id == 0 {
             return false;
         }
-        let Some(mut bridge) = obj(c, "bridge") else { return false };
+        let Some(mut bridge) = obj(c, "bridge") else {
+            return false;
+        };
         let body = bridge
             .call("zombie_mirror", &[net_id.to_variant()])
             .try_to::<Option<Gd<Node3D>>>()
@@ -558,17 +666,29 @@ impl GSSimZzFrame {
         if let Some(mut model) = obj(c, "view_model") {
             model.set("visible", &false.to_variant());
         }
-        let (Some(state), Some(mut game)) = (obj(player, "controller").and_then(|p| obj(&p, "state")), obj(c, "game"))
-        else {
+        let (Some(state), Some(mut game)) = (
+            obj(player, "controller").and_then(|p| obj(&p, "state")),
+            obj(c, "game"),
+        ) else {
             return true;
         };
         let look = Basis::from_euler(
             EulerOrder::YXZ,
-            Vector3::new(num(&state, "pitch").to_radians() as f32, num(&state, "yaw").to_radians() as f32, 0.0),
+            Vector3::new(
+                num(&state, "pitch").to_radians() as f32,
+                num(&state, "yaw").to_radians() as f32,
+                0.0,
+            ),
         );
         let focus = body.get_global_position() + Vector3::new(0.0, self.s.possess_up as f32, 0.0);
         let mut exclude = Array::<Rid>::new();
-        exclude.push(player.clone().call("get_rid", &[]).try_to().unwrap_or(Rid::Invalid));
+        exclude.push(
+            player
+                .clone()
+                .call("get_rid", &[])
+                .try_to()
+                .unwrap_or(Rid::Invalid),
+        );
         let mask = game.call("world_mask", &[]);
         if let Some(mut possession) = self.s.possession.clone() {
             let at = possession.call(
@@ -594,8 +714,12 @@ impl GSSimZzFrame {
 
     /// The survivor's own eyes: punch, the drop to the floor, the motion cues and the ending camera.
     fn own_view(&self, c: &mut Obj, camera: Gd<Camera3D>, mut player: Obj, delta: f64) {
-        let Some(mut controller) = obj(&player, "controller") else { return };
-        let Some(state) = obj(&controller, "state") else { return };
+        let Some(mut controller) = obj(&player, "controller") else {
+            return;
+        };
+        let Some(state) = obj(&controller, "state") else {
+            return;
+        };
         let mut pitch = num(&state, "pitch").to_radians();
         let mut yaw = num(&state, "yaw").to_radians();
         let mut rig = node3d(c, "_arm").unwrap_or_else(|| camera.clone().upcast());
@@ -606,9 +730,16 @@ impl GSSimZzFrame {
             yaw += f64::from(punch.y).to_radians();
         }
         // Down, the view tips over a little and drops to the floor; standing, the motion cues roll, tip and dip it.
-        let drawn = controller.call("render_state", &[]).try_to::<Obj>().unwrap_or_else(|_| state.clone());
+        let drawn = controller
+            .call("render_state", &[])
+            .try_to::<Obj>()
+            .unwrap_or_else(|_| state.clone());
         let is_down = asks(&mut player, "is_down");
-        let eased = move_toward(num(c, "_down_eased"), f64::from(u8::from(is_down)), delta / self.s.down_ease);
+        let eased = move_toward(
+            num(c, "_down_eased"),
+            f64::from(u8::from(is_down)),
+            delta / self.s.down_ease,
+        );
         c.set("_down_eased", &eased.to_variant());
         let down = smooth01(eased);
 
@@ -635,14 +766,22 @@ impl GSSimZzFrame {
             (12.0_f64.to_radians() * down + f64::from(cue.x)) as f32,
         ));
         // Follows the crouch: the height taken when the camera was placed is the standing one.
-        let eye: Vector3 = player.call("eye_position", &[]).try_to().unwrap_or_default();
+        let eye: Vector3 = player
+            .call("eye_position", &[])
+            .try_to()
+            .unwrap_or_default();
         let at = vec3(&state, "position");
         let height = f64::from(eye.y - at.y);
         c.set("_rig_height", &height.to_variant());
         let drawn_at = vec3(&drawn, "position");
         let lift = height + (self.s.eye_down - height) * down + f64::from(cue.z);
         rig.set_global_position(drawn_at + Vector3::new(0.0, lift as f32, 0.0));
-        self.end_camera(c, camera, delta, drawn_at + Vector3::new(0.0, height as f32, 0.0));
+        self.end_camera(
+            c,
+            camera,
+            delta,
+            drawn_at + Vector3::new(0.0, height as f32, 0.0),
+        );
 
         if let Some(mut w) = weapons {
             let v = vec3(&state, "velocity");
@@ -650,7 +789,8 @@ impl GSSimZzFrame {
             w.call(
                 "drive_view",
                 &[
-                    Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32).to_variant(),
+                    Vector2::new(num(&state, "yaw") as f32, num(&state, "pitch") as f32)
+                        .to_variant(),
                     speed.to_variant(),
                     (int(&state, "mode") != self.s.air_mode).to_variant(),
                     (num(&state, "crouch_fraction") > 0.5).to_variant(),
@@ -671,7 +811,9 @@ impl GSSimZzFrame {
             return;
         }
         let Some(game) = obj(c, "game") else { return };
-        let Some(mut rules) = obj(&game, "end_camera_rules") else { return };
+        let Some(mut rules) = obj(&game, "end_camera_rules") else {
+            return;
+        };
         let real_delta = delta / Engine::singleton().get_time_scale().max(0.01);
         let glide = num(&rules, "blend").max(0.05);
         let elapsed = num(c, "_end_elapsed") + real_delta;
@@ -694,38 +836,76 @@ impl GSSimZzFrame {
     }
 
     fn defib_hands(
-        &self, c: &mut Obj, camera: &Gd<Camera3D>, player: &Obj, delta: f64, spectating: bool,
+        &self,
+        c: &mut Obj,
+        camera: &Gd<Camera3D>,
+        player: &Obj,
+        delta: f64,
+        spectating: bool,
     ) {
         let under: Gd<Node> = camera.clone().upcast();
         if !node3d(c, "defib_hands").is_some_and(|h| h.get_parent().as_ref() == Some(&under)) {
             c.call("_make_defib_hands", &[]);
         }
-        let Some(mut hands) = node3d(c, "defib_hands") else { return };
+        let Some(mut hands) = node3d(c, "defib_hands") else {
+            return;
+        };
         let out = player.get("using").stringify().to_string() == "defib"
             && asks(&mut player.clone(), "is_alive")
             && !flag(c, "third_person")
             && !spectating;
-        hands.call("present", &[out.to_variant(), player.get("use_fraction"), delta.to_variant()]);
+        hands.call(
+            "present",
+            &[
+                out.to_variant(),
+                player.get("use_fraction"),
+                delta.to_variant(),
+            ],
+        );
         let mut audio = obj(c, "audio");
         if let Some(audio) = audio.as_mut().filter(|_| out && !flag(c, "_defib_sound")) {
             audio.call("play", &[self.s.defib_charge.clone()]);
         }
         c.set("_defib_sound", &out.to_variant());
-        let (Some(mut onlookers), Some(game)) = (obj(c, "_onlookers"), obj(c, "game")) else { return };
+        let (Some(mut onlookers), Some(game)) = (obj(c, "_onlookers"), obj(c, "game")) else {
+            return;
+        };
         let range = obj(&game, "config").map_or_else(Variant::nil, |k| k.get("defib_hear_range"));
-        let feet = onlookers.call("charges", &[game.get("players"), player.to_variant(), range]);
+        let feet = onlookers.call(
+            "charges",
+            &[game.get("players"), player.to_variant(), range],
+        );
         let Some(mut audio) = audio else { return };
-        for at in feet.try_to::<PackedVector3Array>().unwrap_or_default().as_slice() {
-            audio.call("defib", &[self.s.defib_charge.clone(), (*at + Vector3::UP).to_variant()]);
+        for at in feet
+            .try_to::<PackedVector3Array>()
+            .unwrap_or_default()
+            .as_slice()
+        {
+            audio.call(
+                "defib",
+                &[
+                    self.s.defib_charge.clone(),
+                    (*at + Vector3::UP).to_variant(),
+                ],
+            );
         }
     }
 
-    fn box_hands(&self, c: &mut Obj, camera: &Gd<Camera3D>, player: &Obj, delta: f64, spectating: bool) {
+    fn box_hands(
+        &self,
+        c: &mut Obj,
+        camera: &Gd<Camera3D>,
+        player: &Obj,
+        delta: f64,
+        spectating: bool,
+    ) {
         let under: Gd<Node> = camera.clone().upcast();
         if !node3d(c, "box_hands").is_some_and(|h| h.get_parent().as_ref() == Some(&under)) {
             c.call("_make_box_hands", &[]);
         }
-        let Some(mut hands) = node3d(c, "box_hands") else { return };
+        let Some(mut hands) = node3d(c, "box_hands") else {
+            return;
+        };
         let mut p = player.clone();
         let out = flag(player, "box_out")
             && int(player, "carried_count") > 0
@@ -745,22 +925,41 @@ impl GSSimZzFrame {
             .ok()
             .filter(|order| index > 0 && index as usize <= order.len())
             .and_then(|order| order.get(index as usize - 1))
-            .and_then(|id| c.get("_box_colours").try_to::<AnyDictionary>().ok().and_then(|d| d.get(&id)))
+            .and_then(|id| {
+                c.get("_box_colours")
+                    .try_to::<AnyDictionary>()
+                    .ok()
+                    .and_then(|d| d.get(&id))
+            })
             .unwrap_or_else(|| self.s.box_colour.clone());
-        hands.call("present", &[out.to_variant(), use_part.to_variant(), colour, delta.to_variant()]);
+        hands.call(
+            "present",
+            &[
+                out.to_variant(),
+                use_part.to_variant(),
+                colour,
+                delta.to_variant(),
+            ],
+        );
     }
 
     fn view_arms(&self, c: &mut Obj, camera: &Gd<Camera3D>, delta: f64, yaw: f32) {
         if node3d(c, "view_arms").is_none() {
             c.call("_make_view_arms", &[]);
         }
-        let (Some(mut arms), Some(mut pivot), Some(mut player)) =
-            (node3d(c, "view_arms"), node3d(c, "_arms_yaw"), obj(c, "player"))
-        else {
+        let (Some(mut arms), Some(mut pivot), Some(mut player)) = (
+            node3d(c, "view_arms"),
+            node3d(c, "_arms_yaw"),
+            obj(c, "player"),
+        ) else {
             return;
         };
         // Holding a weapon the arms follow the look's pitch too: the gun they grip is under the camera.
-        let pitch = if flag(c, "_held_on") { camera.get_global_rotation().x } else { 0.0 };
+        let pitch = if flag(c, "_held_on") {
+            camera.get_global_rotation().x
+        } else {
+            0.0
+        };
         pivot.set_global_rotation(Vector3::new(pitch, yaw, 0.0));
         let spectating = c.call("is_spectating", &[]).booleanize();
         // The empty crawling hands only while crawling with the gun put away.
@@ -799,7 +998,9 @@ impl GSSimZzFrame {
             && model.as_mut().is_none_or(|m| {
                 // A scope puts the view model's gun and hands away; the held arms go with them.
                 flag(m, "visible")
-                    && !(asks(m, "is_scoped") || asks(m, "scope_picture_up") || asks(m, "arms_hidden_by_scope"))
+                    && !(asks(m, "is_scoped")
+                        || asks(m, "scope_picture_up")
+                        || asks(m, "arms_hidden_by_scope"))
             });
         if want != flag(c, "_held_on") {
             c.set("_held_on", &want.to_variant());
@@ -807,13 +1008,26 @@ impl GSSimZzFrame {
                 c.set("_held_grip", &Variant::nil());
             }
         }
-        let Some(mut arms) = obj(c, "view_arms") else { return };
+        let Some(mut arms) = obj(c, "view_arms") else {
+            return;
+        };
         arms.call("set_held", &[if want { grip } else { Variant::nil() }]);
         // The gun sits and shrinks to the arms as Fatal Contact's does.
         if want && self.s.shared_fit {
-            let (Some(mut script), Some(model)) = (obj(c, "_held_arms_script"), model.as_mut()) else { return };
+            let (Some(mut script), Some(model)) = (obj(c, "_held_arms_script"), model.as_mut())
+            else {
+                return;
+            };
             let aim = model.call("aim_fraction", &[]);
-            script.call("size_model", &[arms.to_variant(), model.to_variant(), aim, c.get("_held_pose")]);
+            script.call(
+                "size_model",
+                &[
+                    arms.to_variant(),
+                    model.to_variant(),
+                    aim,
+                    c.get("_held_pose"),
+                ],
+            );
         }
     }
 
@@ -823,14 +1037,29 @@ impl GSSimZzFrame {
         if let (Some(mut audio), Some(game)) = (obj(c, "audio"), game.as_ref()) {
             audio.call("listen_from", &[at.to_variant()]);
             audio.call("advance_music", &[delta.to_variant()]);
-            let everyone = game.get("players").try_to::<AnyDictionary>().ok().map(|d| d.values_array());
+            let everyone = game
+                .get("players")
+                .try_to::<AnyDictionary>()
+                .ok()
+                .map(|d| d.values_array());
             if let Some(everyone) = everyone {
                 audio.call("keep_walkers", &[everyone.to_variant()]);
             }
             if let Some(mut physics) = obj(game, "physics") {
-                let space = camera.clone().get_world_3d().and_then(|mut w| w.get_direct_space_state());
+                let space = camera
+                    .clone()
+                    .get_world_3d()
+                    .and_then(|mut w| w.get_direct_space_state());
                 let mask = physics.call("layer_mask", &[StringName::from("world").to_variant()]);
-                audio.call("follow_roof", &[delta.to_variant(), at.to_variant(), space.to_variant(), mask]);
+                audio.call(
+                    "follow_roof",
+                    &[
+                        delta.to_variant(),
+                        at.to_variant(),
+                        space.to_variant(),
+                        mask,
+                    ],
+                );
             }
         }
         if let Some(mut effects) = game.as_ref().and_then(|g| obj(g, "effects")) {

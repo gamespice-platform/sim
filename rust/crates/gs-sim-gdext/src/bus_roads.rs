@@ -100,7 +100,10 @@ impl GSSimBusRoads {
     #[func]
     fn steer_around(&self, from: Vector3, target: Vector3, clearance: f64) -> Vector3 {
         crate::calls::hit("GSSimBusRoads.steer_around");
-        vector(self.ramp.steer_around(&self.roads, spot(from), spot(target), clearance))
+        vector(
+            self.ramp
+                .steer_around(&self.roads, spot(from), spot(target), clearance),
+        )
     }
 
     /// Whether a bus at `from` has to go up the ramp to get at `target`.
@@ -160,8 +163,7 @@ impl GSSimBusStreets {
                 size: [slab.size.x, slab.size.y],
             })
             .collect();
-        let asked = (!asked.is_empty())
-            .then(|| Rc::new(Script::new(&asked)) as Rc<dyn Asked>);
+        let asked = (!asked.is_empty()).then(|| Rc::new(Script::new(&asked)) as Rc<dyn Asked>);
         self.streets = Streets::asking(
             discs(&centres, &radii),
             &slabs,

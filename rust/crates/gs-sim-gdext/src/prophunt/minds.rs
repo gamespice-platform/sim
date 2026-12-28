@@ -168,7 +168,10 @@ impl Mind {
     }
 
     pub(super) fn doubt_of(&self, key: &str) -> f64 {
-        self.doubt.iter().find(|(k, _)| k == key).map_or(0.0, |(_, v)| *v)
+        self.doubt
+            .iter()
+            .find(|(k, _)| k == key)
+            .map_or(0.0, |(_, v)| *v)
     }
 
     pub(super) fn clear_doubt(&mut self, key: &str) {
@@ -224,7 +227,9 @@ pub(super) struct Sight {
 impl Sight {
     pub(super) fn clear(&mut self, from: Vec3, to: Vec3) -> bool {
         if let Some(script) = &mut self.script {
-            return script.call(&self.name, &[gv(from).to_variant(), gv(to).to_variant()]).booleanize();
+            return script
+                .call(&self.name, &[gv(from).to_variant(), gv(to).to_variant()])
+                .booleanize();
         }
         let Some(ray) = &self.ray else { return true };
         let conf = ray.bind().conf();
@@ -262,7 +267,9 @@ impl<'a> Scene<'a> {
     }
 
     fn path(&mut self, from: Vec3, to: Vec3) -> Vec<Vec3> {
-        let Some(nav) = &mut self.nav else { return Vec::new() };
+        let Some(nav) = &mut self.nav else {
+            return Vec::new();
+        };
         nav.call(&self.k.path, &[gv(from).to_variant(), gv(to).to_variant()])
             .try_to::<PackedVector3Array>()
             .map(|p| p.as_slice().iter().map(|v| v3(*v)).collect())
@@ -272,13 +279,23 @@ impl<'a> Scene<'a> {
     /// The nearest walkable place to `at`; `at` itself without a mesh.
     pub(super) fn closest(&mut self, at: Vec3) -> Vec3 {
         let Some(nav) = &mut self.nav else { return at };
-        nav.call(&self.k.closest, &[gv(at).to_variant()]).try_to::<Vector3>().map_or(at, v3)
+        nav.call(&self.k.closest, &[gv(at).to_variant()])
+            .try_to::<Vector3>()
+            .map_or(at, v3)
     }
 
     /// Turns to look at a point, no faster than the profile turns.
     pub(super) fn look(&self, me: &Who, mind: &mut Mind, press: &mut Press, point: Vec3) {
         let p = &self.skill.aim;
-        mind.aim.look(&mut mind.view, me.eye, point, self.dt, p.prediction, p.turn_smooth, p.turn_rate);
+        mind.aim.look(
+            &mut mind.view,
+            me.eye,
+            point,
+            self.dt,
+            p.prediction,
+            p.turn_smooth,
+            p.turn_rate,
+        );
         press.yaw = mind.view.yaw;
         press.pitch = clampf(mind.view.pitch, -60.0, 60.0);
     }
@@ -304,7 +321,12 @@ impl<'a> Scene<'a> {
         }
         let corner = mind.legs.next_corner(me.at);
         if look {
-            self.look(me, mind, press, Legs::look_point(me.at, corner, f64::from(me.eye.y)));
+            self.look(
+                me,
+                mind,
+                press,
+                Legs::look_point(me.at, corner, f64::from(me.eye.y)),
+            );
         }
         (press.x, press.y) = mind.legs.stride(me.at, corner, press.yaw, self.now);
         if sprint {
@@ -319,7 +341,11 @@ impl<'a> Scene<'a> {
         } else if before % 2 == 0 && !me.disguised {
             press.buttons |= JUMP;
         } else {
-            let side = if mind.stream.next_unit() < 0.5 { -1.0 } else { 1.0 };
+            let side = if mind.stream.next_unit() < 0.5 {
+                -1.0
+            } else {
+                1.0
+            };
             mind.legs.sidestep(self.now + 0.7, side);
         }
         false
@@ -366,17 +392,31 @@ impl<'a> Scene<'a> {
                 rad_to_deg(f64::from(facing.angle_to(at - me.eye)))
             };
             mind.target = id;
-            mind.react_at = mind.aim.engage(resumed, now, off, s.reaction, s.jitter, s.notice, s.error);
+            mind.react_at = mind
+                .aim
+                .engage(resumed, now, off, s.reaction, s.jitter, s.notice, s.error);
             if !resumed {
                 mind.engaged_at = now;
             }
         }
         let engaged = mind.engaged_at;
-        mind.aim.track(&mut mind.view, me.eye, at, velocity, now, self.dt, 0.0, engaged, None, &s.aim);
+        mind.aim.track(
+            &mut mind.view,
+            me.eye,
+            at,
+            velocity,
+            now,
+            self.dt,
+            0.0,
+            engaged,
+            None,
+            &s.aim,
+        );
         press.yaw = mind.view.yaw;
         press.pitch = clampf(mind.view.pitch, -89.0, 89.0);
         let far = f64::from(me.eye.distance_to(at));
-        mind.aim.trigger(&mind.view, now, far, mind.react_at, &s.aim)
+        mind.aim
+            .trigger(&mind.view, now, far, mind.react_at, &s.aim)
     }
 }
 
@@ -406,7 +446,11 @@ impl GSSimPropMinds {
         if let Some(mind) = self.minds.remove(&who.id) {
             return Some(mind);
         }
-        let made: AnyArray = self.factory.call(&[who.object.to_variant()]).try_to().ok()?;
+        let made: AnyArray = self
+            .factory
+            .call(&[who.object.to_variant()])
+            .try_to()
+            .ok()?;
         let key = |at: usize| made.get(at)?.try_to::<i64>().ok();
         Some(Mind::new(
             made.get(0)?.try_to::<Obj>().ok()?,
@@ -431,8 +475,16 @@ impl GSSimPropMinds {
         if way.length_squared() > 1.0 {
             way /= way.length();
         }
-        let yaw = if press.yaw.is_finite() { wrapf(press.yaw, -180.0, 180.0) } else { 0.0 };
-        let pitch = if press.pitch.is_finite() { clampf(press.pitch, low, high) } else { 0.0 };
+        let yaw = if press.yaw.is_finite() {
+            wrapf(press.yaw, -180.0, 180.0)
+        } else {
+            0.0
+        };
+        let pitch = if press.pitch.is_finite() {
+            clampf(press.pitch, low, high)
+        } else {
+            0.0
+        };
         put(&mut command, &self.move_name, way);
         put(&mut command, &k.yaw, yaw);
         put(&mut command, &k.pitch, pitch);
@@ -446,7 +498,14 @@ impl GSSimPropMinds {
     }
 
     /// A subclass's own turn: it fills the command it is given and that is what is pressed.
-    fn script_turn(&self, k: &Names, script: &mut Obj, hook: &StringName, who: &Who, mind: &mut Mind) -> Press {
+    fn script_turn(
+        &self,
+        k: &Names,
+        script: &mut Obj,
+        hook: &StringName,
+        who: &Who,
+        mind: &mut Mind,
+    ) -> Press {
         let mut command = mind.commands[usize::from(!mind.odd)].clone();
         put(&mut command, &self.move_name, Vector2::ZERO);
         put(&mut command, &k.yaw, who.yaw);
@@ -464,7 +523,9 @@ impl GSSimPropMinds {
     }
 
     fn furnish(&mut self, script: &Obj, game: &Obj) {
-        let Some(map) = field::<Obj>(game, &self.k.map) else { return };
+        let Some(map) = field::<Obj>(game, &self.k.map) else {
+            return;
+        };
         let kin: PackedInt32Array = field(script, &self.k._kin_near).unwrap_or_default();
         let near = kin.as_slice().to_vec();
         if let Some(pieces) = self.furniture.read(&self.k, &map, kin) {
@@ -553,8 +614,12 @@ impl GSSimPropMinds {
     #[func]
     fn drive(&mut self, script: Obj, ray: Option<Gd<GSSimSightRay>>, clock: PackedFloat64Array) {
         crate::calls::hit("GSSimPropMinds.drive");
-        let &[tick, dt, phase, elapsed, round] = clock.as_slice() else { return };
-        let Some(game) = field::<Obj>(&script, &self.k.game) else { return };
+        let &[tick, dt, phase, elapsed, round] = clock.as_slice() else {
+            return;
+        };
+        let Some(game) = field::<Obj>(&script, &self.k.game) else {
+            return;
+        };
         let people = everybody(&self.k, &game, &mut self.eyes);
         if !people.iter().any(|w| w.bot) {
             return;
@@ -587,20 +652,31 @@ impl GSSimPropMinds {
             tick,
             phase,
             elapsed,
-            taken: self.minds.iter().filter_map(|(id, m)| Some((id.clone(), m.spot.as_ref()?.at))).collect(),
+            taken: self
+                .minds
+                .iter()
+                .filter_map(|(id, m)| Some((id.clone(), m.spot.as_ref()?.at)))
+                .collect(),
         };
         let bots = |hunting: bool| {
-            people
-                .iter()
-                .filter(move |w| w.bot && w.alive && !w.watching && (phase == SEEKING && !w.hides) == hunting)
+            people.iter().filter(move |w| {
+                w.bot && w.alive && !w.watching && (phase == SEEKING && !w.hides) == hunting
+            })
         };
         for who in bots(false) {
-            let Some(mut mind) = self.mind_of(who) else { continue };
+            let Some(mut mind) = self.mind_of(who) else {
+                continue;
+            };
             (mind.view.yaw, mind.view.pitch) = (who.yaw, who.pitch);
-            let mut press = Press { yaw: who.yaw, pitch: who.pitch, ..Press::default() };
+            let mut press = Press {
+                yaw: who.yaw,
+                pitch: who.pitch,
+                ..Press::default()
+            };
             if phase != WAITING && who.hides {
                 if self.own[0] {
-                    press = self.script_turn(names, &mut scene.script, &names._hide, who, &mut mind);
+                    press =
+                        self.script_turn(names, &mut scene.script, &names._hide, who, &mut mind);
                 } else {
                     scene.hide(who, &mut mind, &mut press);
                 }
@@ -650,9 +726,13 @@ impl GSSimPropMinds {
     #[func]
     fn mind(&self, id: GString) -> VarArray {
         crate::calls::hit("GSSimPropMinds.mind");
-        let Some(m) = self.minds.get(&id.to_string()) else { return VarArray::new() };
-        let (kind, at) =
-            m.spot.as_ref().map_or_else(|| (String::new(), Vec3::default()), |s| (s.kind.clone(), s.at));
+        let Some(m) = self.minds.get(&id.to_string()) else {
+            return VarArray::new();
+        };
+        let (kind, at) = m.spot.as_ref().map_or_else(
+            || (String::new(), Vec3::default()),
+            |s| (s.kind.clone(), s.at),
+        );
         varray![
             m.mode.name(),
             &GString::from(&kind),
@@ -684,18 +764,38 @@ impl GSSimPropMinds {
         }
         let sensed = super::hunter::sense(scene, rules, &mut self.seek, &minds, &taunts);
         // Where each one is going, for the others to go elsewhere.
-        let mut goals: Vec<Option<Vec3>> = minds.iter().map(|(_, m)| m.goal.map(|g| g.at)).collect();
+        let mut goals: Vec<Option<Vec3>> =
+            minds.iter().map(|(_, m)| m.goal.map(|g| g.at)).collect();
         for at in 0..minds.len() {
             let (who, mind) = &mut minds[at];
-            let mut press = Press { yaw: who.yaw, pitch: who.pitch, ..Press::default() };
+            let mut press = Press {
+                yaw: who.yaw,
+                pitch: who.pitch,
+                ..Press::default()
+            };
             if self.own[1] {
                 press = self.script_turn(names, &mut scene.script, &names._seek, who, mind);
             } else if let Some(sensed) = sensed.get(at) {
-                let claimed: Vec<Vec3> =
-                    goals.iter().enumerate().filter(|(n, _)| *n != at).filter_map(|(_, g)| *g).collect();
+                let claimed: Vec<Vec3> = goals
+                    .iter()
+                    .enumerate()
+                    .filter(|(n, _)| *n != at)
+                    .filter_map(|(_, g)| *g)
+                    .collect();
                 let mind_of_seek = self.seek.mind(&who.id);
-                let shared = super::hunter::Shared { claimed: &claimed, taunts: &taunts, sensed };
-                scene.seek(who, mind, &mut press, mind_of_seek, &shared, &mut self.tests);
+                let shared = super::hunter::Shared {
+                    claimed: &claimed,
+                    taunts: &taunts,
+                    sensed,
+                };
+                scene.seek(
+                    who,
+                    mind,
+                    &mut press,
+                    mind_of_seek,
+                    &shared,
+                    &mut self.tests,
+                );
             }
             goals[at] = mind.goal.map(|g| g.at);
             self.give(names, who, mind, &press);
@@ -709,12 +809,21 @@ impl GSSimPropMinds {
 /// Puts a script answer of the search (`places, last seen, recheck, look reach`) into the mirror.
 pub(super) fn take_search(search: &mut Search, answer: &AnyArray, at: usize) {
     let (Some(places), Some(seen)) = (
-        answer.get(at).and_then(|v| v.try_to::<PackedVector3Array>().ok()),
-        answer.get(at + 1).and_then(|v| v.try_to::<PackedFloat64Array>().ok()),
+        answer
+            .get(at)
+            .and_then(|v| v.try_to::<PackedVector3Array>().ok()),
+        answer
+            .get(at + 1)
+            .and_then(|v| v.try_to::<PackedFloat64Array>().ok()),
     ) else {
         return;
     };
-    let number = |n: usize| answer.get(n).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+    let number = |n: usize| {
+        answer
+            .get(n)
+            .and_then(|v| v.try_to::<f64>().ok())
+            .unwrap_or(0.0)
+    };
     search.at = places.as_slice().iter().map(|v| v3(*v)).collect();
     search.seen_at = seen.to_vec();
     search.recheck = number(at + 2);

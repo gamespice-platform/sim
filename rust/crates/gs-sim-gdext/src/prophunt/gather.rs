@@ -17,7 +17,11 @@ pub(super) const EYE: f32 = 1.6;
 const GROUND: i64 = 0;
 
 pub(super) fn v3(v: Vector3) -> Vec3 {
-    Vec3 { x: v.x, y: v.y, z: v.z }
+    Vec3 {
+        x: v.x,
+        y: v.y,
+        z: v.z,
+    }
 }
 
 pub(super) fn gv(v: Vec3) -> Vector3 {
@@ -128,16 +132,28 @@ pub(super) struct Who {
 pub(super) struct Eyes(HashMap<String, (String, f64, f64, f32)>);
 
 impl Eyes {
-    fn height(&mut self, k: &Names, id: &str, kind: &str, lean: (f64, f64), who: &mut Obj, at: Vec3) -> f32 {
+    fn height(
+        &mut self,
+        k: &Names,
+        id: &str,
+        kind: &str,
+        lean: (f64, f64),
+        who: &mut Obj,
+        at: Vec3,
+    ) -> f32 {
         if let Some((known, pitch, roll, height)) = self.0.get(id)
             && known == kind
             && (*pitch, *roll) == lean
         {
             return *height;
         }
-        let eye = who.call(&k.eye_position, &[]).try_to::<Vector3>().unwrap_or(gv(at) + Vector3::UP);
+        let eye = who
+            .call(&k.eye_position, &[])
+            .try_to::<Vector3>()
+            .unwrap_or(gv(at) + Vector3::UP);
         let height = eye.y - at.y;
-        self.0.insert(id.to_owned(), (kind.to_owned(), lean.0, lean.1, height));
+        self.0
+            .insert(id.to_owned(), (kind.to_owned(), lean.0, lean.1, height));
         height
     }
 
@@ -148,9 +164,10 @@ impl Eyes {
 
 /// Everybody in `game.players`, in its order.
 pub(super) fn everybody(k: &Names, game: &Obj, eyes: &mut Eyes) -> Vec<Who> {
-    let (Some(players), Some(sides)) =
-        (field::<AnyDictionary>(game, &k.players), field::<AnyDictionary>(game, &k.sides))
-    else {
+    let (Some(players), Some(sides)) = (
+        field::<AnyDictionary>(game, &k.players),
+        field::<AnyDictionary>(game, &k.sides),
+    ) else {
         return Vec::new();
     };
     let mut out = Vec::with_capacity(players.len());
@@ -173,35 +190,65 @@ fn one(k: &Names, mut object: Obj, sides: &AnyDictionary, eyes: &mut Eyes) -> Op
     if f.len() < 13 {
         return None;
     }
-    let at = Vec3 { x: f[0] as f32, y: f[1] as f32, z: f[2] as f32 };
+    let at = Vec3 {
+        x: f[0] as f32,
+        y: f[1] as f32,
+        z: f[2] as f32,
+    };
     let id = name.to_string();
     let mut kind = String::new();
     let (mut pitch, mut roll, mut locked) = (0.0, 0.0, false);
     if let Some(disguise) = field::<Obj>(&object, &k.disguise) {
-        kind = field::<StringName>(&disguise, &k.prop_id).map_or_else(String::new, |n| n.to_string());
+        kind =
+            field::<StringName>(&disguise, &k.prop_id).map_or_else(String::new, |n| n.to_string());
         pitch = field(&disguise, &k.pitch).unwrap_or(0.0);
         roll = field(&disguise, &k.roll).unwrap_or(0.0);
         locked = field(&disguise, &k.locked).unwrap_or(false);
     }
     let disguised = !kind.is_empty();
-    let height = if disguised { eyes.height(k, &id, &kind, (pitch, roll), &mut object, at) } else { EYE };
+    let height = if disguised {
+        eyes.height(k, &id, &kind, (pitch, roll), &mut object, at)
+    } else {
+        EYE
+    };
     let health: Option<Obj> = field(&object, &k.health);
     let tunables: Option<Obj> = field(&controller, &k.tunables);
     Some(Who {
         entity: field(&object, &k.entity_id).unwrap_or(0),
-        velocity: Vec3 { x: f[3] as f32, y: f[4] as f32, z: f[5] as f32 },
-        eye: Vec3 { x: at.x, y: at.y + height, z: at.z },
+        velocity: Vec3 {
+            x: f[3] as f32,
+            y: f[4] as f32,
+            z: f[5] as f32,
+        },
+        eye: Vec3 {
+            x: at.x,
+            y: at.y + height,
+            z: at.z,
+        },
         yaw: f[12],
         pitch: field(&state, &k.pitch).unwrap_or(0.0),
-        hull: tunables.and_then(|t| field(&t, &k.stand_height)).unwrap_or(1.8),
-        health: health.as_ref().and_then(|h| field(h, &k.health)).unwrap_or(0.0),
-        max_health: health.as_ref().and_then(|h| field(h, &k.max_health)).unwrap_or(0.0),
-        alive: health.as_ref().is_none_or(|h| field(h, &k.alive).unwrap_or(true)),
+        hull: tunables
+            .and_then(|t| field(&t, &k.stand_height))
+            .unwrap_or(1.8),
+        health: health
+            .as_ref()
+            .and_then(|h| field(h, &k.health))
+            .unwrap_or(0.0),
+        max_health: health
+            .as_ref()
+            .and_then(|h| field(h, &k.max_health))
+            .unwrap_or(0.0),
+        alive: health
+            .as_ref()
+            .is_none_or(|h| field(h, &k.alive).unwrap_or(true)),
         grounded: f[9] as i64 == GROUND,
         watching: field(&object, &k.watching).unwrap_or(false),
         marked: field(&object, &k.marked).unwrap_or(false),
         bot: field(&object, &k.is_bot).unwrap_or(false),
-        hides: sides.get(&name.to_variant()).and_then(|s| s.try_to::<i64>().ok()) == Some(PROPS),
+        hides: sides
+            .get(&name.to_variant())
+            .and_then(|s| s.try_to::<i64>().ok())
+            == Some(PROPS),
         tilted: disguised && (pitch.abs() > 1.0 || roll.abs() > 1.0),
         name,
         id,
@@ -228,8 +275,16 @@ pub(super) struct Furniture {
 
 impl Furniture {
     /// Reads the furniture again if the map changed; the new pieces, or `None` when nothing did.
-    pub(super) fn read(&mut self, k: &Names, map: &Obj, kin: PackedInt32Array) -> Option<Vec<Piece>> {
-        let (id, version) = (map.instance_id().to_i64(), field(map, &k.props_version).unwrap_or(0));
+    pub(super) fn read(
+        &mut self,
+        k: &Names,
+        map: &Obj,
+        kin: PackedInt32Array,
+    ) -> Option<Vec<Piece>> {
+        let (id, version) = (
+            map.instance_id().to_i64(),
+            field(map, &k.props_version).unwrap_or(0),
+        );
         if self.props.is_some() && id == self.map && version == self.version && kin == self.kin {
             return None;
         }
@@ -240,8 +295,12 @@ impl Furniture {
         for value in props.iter_shared() {
             let row = value.try_to::<AnyDictionary>().ok();
             let read = row.as_ref();
-            let frame = read.and_then(|r| val::<Transform3D>(r, "transform")).unwrap_or_default();
-            let size = read.and_then(|r| val::<Vector3>(r, "size")).unwrap_or_default();
+            let frame = read
+                .and_then(|r| val::<Transform3D>(r, "transform"))
+                .unwrap_or_default();
+            let size = read
+                .and_then(|r| val::<Vector3>(r, "size"))
+                .unwrap_or_default();
             let name = read
                 .and_then(|r| r.get(&"id".to_variant()))
                 .map_or_else(String::new, |n| n.stringify().to_string());
@@ -262,10 +321,17 @@ impl Furniture {
 
     /// Which pieces are broken now.
     pub(super) fn broken(&self) -> Vec<bool> {
-        let Some(props) = &self.props else { return Vec::new() };
+        let Some(props) = &self.props else {
+            return Vec::new();
+        };
         props
             .iter_shared()
-            .map(|v| v.try_to::<AnyDictionary>().ok().and_then(|r| val(&r, "broken")).unwrap_or(false))
+            .map(|v| {
+                v.try_to::<AnyDictionary>()
+                    .ok()
+                    .and_then(|r| val(&r, "broken"))
+                    .unwrap_or(false)
+            })
             .collect()
     }
 

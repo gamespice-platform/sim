@@ -415,7 +415,10 @@ impl GSSimHealthTag {
             }
             tag.set_global_position(*place);
             // An extended tag draws through its script, which may override either step.
-            if tag.get_script().is_some_and(|s| s.get_base_script().is_some()) {
+            if tag
+                .get_script()
+                .is_some_and(|s| s.get_base_script().is_some())
+            {
                 tag.call(&self.k.face, &[camera.to_variant()]);
                 let look = [
                     fraction.to_variant(),
@@ -476,6 +479,9 @@ mod tests {
     #[test]
     fn a_bright_plate_takes_dark_ink() {
         assert_eq!(ink_on(Color::from_rgb(1.0, 0.55, 0.1), false), DARK_INK);
-        assert_eq!(ink_on(Color::from_rgb(0.92, 0.02, 0.02), false), Color::WHITE);
+        assert_eq!(
+            ink_on(Color::from_rgb(0.92, 0.02, 0.02), false),
+            Color::WHITE
+        );
     }
 }

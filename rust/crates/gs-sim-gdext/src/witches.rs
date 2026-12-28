@@ -195,15 +195,17 @@ impl GSSimWitches {
         cone: f64,
     ) {
         crate::calls::hit("GSSimWitches.add_witch");
-        Rc::make_mut(self.levels.entry(key).or_default()).loops.push(Loop {
-            points: points.as_slice().iter().map(|p| v3(*p)).collect(),
-            lengths: lengths.as_slice().to_vec(),
-            doors: doors.as_slice().to_vec(),
-            total,
-            speed,
-            sight,
-            cone,
-        });
+        Rc::make_mut(self.levels.entry(key).or_default())
+            .loops
+            .push(Loop {
+                points: points.as_slice().iter().map(|p| v3(*p)).collect(),
+                lengths: lengths.as_slice().to_vec(),
+                doors: doors.as_slice().to_vec(),
+                total,
+                speed,
+                sight,
+                cone,
+            });
     }
 
     /// Level [param key]'s door bodies by slot (`LmLevel.door_rid`; an invalid RID excludes nothing).

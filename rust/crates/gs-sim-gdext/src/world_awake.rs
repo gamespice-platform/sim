@@ -99,8 +99,12 @@ const SPARE: std::ops::RangeInclusive<f64> = 0.26..=0.74;
 impl Parts {
     /// The spare magazine in the support hand while the reload has it there, else hidden.
     fn show_spare(&self, gun: &Awake, held: &Transform3D, support: V3, keys: &[Key]) {
-        let Some((id, scale)) = self.spare else { return };
-        let Some(mut mag) = node::<Node3D>(id) else { return };
+        let Some((id, scale)) = self.spare else {
+            return;
+        };
+        let Some(mut mag) = node::<Node3D>(id) else {
+            return;
+        };
         let reload = gun.reload;
         let at = (reload.time / reload.period.max(0.01)).rem_euclid(1.0);
         let shown = reload.blend > 0.5 && SPARE.contains(&at);
@@ -124,12 +128,20 @@ impl Parts {
             return;
         };
         if !hinge.is_finite() {
-            bipod.set_scale(if sprint >= 0.5 { Vector3::ZERO } else { Vector3::ONE });
+            bipod.set_scale(if sprint >= 0.5 {
+                Vector3::ZERO
+            } else {
+                Vector3::ONE
+            });
             return;
         }
         let run = number(person, &names.sprint_raw).map_or(sprint, |raw| raw.clamp(0.0, 1.0));
         let stowed = number(person, &names.crouch).map_or(0.0, |c| 1.0 - ramp(0.4, 0.8, c));
-        let carried = if person.get(&names.carry).is_nil() { 0.0 } else { 1.0 };
+        let carried = if person.get(&names.carry).is_nil() {
+            0.0
+        } else {
+            1.0
+        };
         let fold = ramp(0.25, 0.75, run).max(stowed).max(carried);
         let swing = Basis::from_axis_angle(Vector3::RIGHT, (FOLD * fold) as f32);
         let turn = Transform3D::new(swing, hinge - swing * hinge);
@@ -155,7 +167,11 @@ impl Parts {
         }
         let out = sample_field(keys, at, false).y;
         let w = ramp(0.0, 0.3, f64::from(out.clamp(0.0, 1.0))) as f32;
-        let shape = mag.clone().try_cast::<MeshInstance3D>().ok().and_then(|m| m.get_mesh());
+        let shape = mag
+            .clone()
+            .try_cast::<MeshInstance3D>()
+            .ok()
+            .and_then(|m| m.get_mesh());
         let bounds = shape.map(|mesh| mesh.get_aabb());
         let centre = bounds.map_or(Vector3::ZERO, |b| b.position + b.size * 0.5);
         let mut to = mag.get_global_transform();
@@ -225,7 +241,11 @@ impl Slot {
         if (self.person.is_some() && person.is_none()) || self.carry.is_some_and(gone) {
             return Begin::Wake;
         }
-        if self.bare && person.as_ref().is_some_and(|p| !p.get(&names.carry).is_nil()) {
+        if self.bare
+            && person
+                .as_ref()
+                .is_some_and(|p| !p.get(&names.carry).is_nil())
+        {
             return Begin::Wake;
         }
         // A hidden gun runs one frame, then only counts: the time is given back on the frame it shows again.
@@ -279,8 +299,12 @@ impl Slot {
 
     /// Whether the wall is worth a ray from here: near enough to the camera and, unless asked, on screen.
     fn in_view(&self) -> bool {
-        let Some((range, offscreen)) = self.view else { return true };
-        let Some(holder) = node::<Node3D>(self.holder) else { return false };
+        let Some((range, offscreen)) = self.view else {
+            return true;
+        };
+        let Some(holder) = node::<Node3D>(self.holder) else {
+            return false;
+        };
         let Some(camera) = holder.get_viewport().and_then(|v| v.get_camera_3d()) else {
             return true;
         };
@@ -306,7 +330,9 @@ impl Slot {
                 bits |= ARM;
             }
         }
-        if let (Some(pull), Some(mut carry)) = (posed.wall_pull, self.carry.and_then(node::<Object>)) {
+        if let (Some(pull), Some(mut carry)) =
+            (posed.wall_pull, self.carry.and_then(node::<Object>))
+        {
             carry.set(&names.wall_pull, &pull.to_variant());
         }
         let Some(at) = posed.holder else {
@@ -325,7 +351,8 @@ impl Slot {
             }
             if self.moving.spare.is_some() {
                 let held = holder.get_global_transform();
-                self.moving.show_spare(&self.gun, &held, self.support_local, support_keys);
+                self.moving
+                    .show_spare(&self.gun, &held, self.support_local, support_keys);
             }
         }
         if posed.shown != self.shown {
@@ -426,7 +453,9 @@ impl GSSimWorldAwake {
         support_sent: bool,
     ) -> i64 {
         crate::calls::hit("GSSimWorldAwake.open");
-        let bare = person.as_ref().is_some_and(|p| p.get(&self.names.carry).is_nil());
+        let bare = person
+            .as_ref()
+            .is_some_and(|p| p.get(&self.names.carry).is_nil());
         let slot = Slot {
             model: model.instance_id(),
             holder: holder.instance_id(),

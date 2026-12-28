@@ -25,11 +25,7 @@ fn envelope(b: &Gd<Object>, now: f64) -> f64 {
         return 0.0;
     }
     let f = 1.0 - (now - read(b, "_start")) / time;
-    if f > 0.0 {
-        amp * f * f
-    } else {
-        0.0
-    }
+    if f > 0.0 { amp * f * f } else { 0.0 }
 }
 
 fn wobble(b: &Gd<Object>, now: f64) -> Vector2 {
@@ -39,7 +35,10 @@ fn wobble(b: &Gd<Object>, now: f64) -> Vector2 {
     }
     let t = now - read(b, "_start");
     let (hz, phase, tau) = (read(b, "_hz"), read(b, "_phase"), std::f64::consts::TAU);
-    Vector2::new((tau * hz * t + phase).sin() as f32, (tau * hz * 1.31 * t + phase).cos() as f32) * k as f32
+    Vector2::new(
+        (tau * hz * t + phase).sin() as f32,
+        (tau * hz * 1.31 * t + phase).cos() as f32,
+    ) * k as f32
 }
 
 fn shake(b: &Gd<Object>, now: f64) -> Vector3 {
@@ -50,7 +49,11 @@ fn shake(b: &Gd<Object>, now: f64) -> Vector3 {
     let t = now - read(b, "_start");
     let (hz, phase, tau) = (read(b, "_hz"), read(b, "_phase"), std::f64::consts::TAU);
     let wave = (tau * hz * 1.7 * t + phase).sin();
-    Vector3::new((wave * k) as f32, ((tau * hz * 1.3 * t).cos() * k * 0.004) as f32, (wave * k * 0.004) as f32)
+    Vector3::new(
+        (wave * k) as f32,
+        ((tau * hz * 1.3 * t).cos() * k * 0.004) as f32,
+        (wave * k * 0.004) as f32,
+    )
 }
 
 #[godot_api]
@@ -84,11 +87,22 @@ impl GSSimHitFlinch {
 
     /// One frame: the wobble's step onto [param sampler]'s angles, then the shake onto [param camera].
     #[func]
-    fn drive(&mut self, aim_break: Gd<Object>, now: f64, sampler: Variant, camera: Variant, aiming: bool) {
+    fn drive(
+        &mut self,
+        aim_break: Gd<Object>,
+        now: f64,
+        sampler: Variant,
+        camera: Variant,
+        aiming: bool,
+    ) {
         crate::calls::hit("GSSimHitFlinch.drive");
         match sampler.try_to::<Gd<Object>>() {
             Ok(mut s) if s.is_instance_valid() && s.has_method("look_at_angles") => {
-                let target = if aiming { wobble(&aim_break, now) } else { Vector2::ZERO };
+                let target = if aiming {
+                    wobble(&aim_break, now)
+                } else {
+                    Vector2::ZERO
+                };
                 let step = target - self.wobble_applied;
                 self.wobble_applied = target;
                 if step != Vector2::ZERO {
@@ -116,7 +130,10 @@ impl GSSimHitFlinch {
         let mut result = base;
         if jolt != Vector3::ZERO {
             let roll = Basis::from_axis_angle(Vector3::BACK, jolt.x.to_radians());
-            result = Transform3D::new(base.basis * roll, base.origin + base.basis * Vector3::new(0.0, jolt.y, jolt.z));
+            result = Transform3D::new(
+                base.basis * roll,
+                base.origin + base.basis * Vector3::new(0.0, jolt.y, jolt.z),
+            );
         }
         cam.set_transform(result);
         self.last_base = base;

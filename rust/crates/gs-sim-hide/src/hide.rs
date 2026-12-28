@@ -38,7 +38,10 @@ impl Turn<'_> {
         if self.scene.phase == 2 {
             self.watch_for_seekers();
             let meter = self.world.meter(self.me.body);
-            let clear = self.mind.threat.is_none_or(|threat| dist(threat, at) > 15.0);
+            let clear = self
+                .mind
+                .threat
+                .is_none_or(|threat| dist(threat, at) > 15.0);
             if meter > 0.85 && self.mind.mode == Mode::Hidden && clear {
                 self.pick_spot(&[at], 14.0);
             }
@@ -62,10 +65,7 @@ impl Turn<'_> {
             self.mind.sprint = false;
             self.order.walk = (0.0, 0.0);
             self.order.crouch = true;
-            let from = self
-                .mind
-                .came_from
-                .unwrap_or(at + Vec3::new(0.0, 0.0, 1.0));
+            let from = self.mind.came_from.unwrap_or(at + Vec3::new(0.0, 0.0, 1.0));
             self.look(Vec3::new(from.x, self.me.eye.y, from.z));
         } else if self.mind.crouch {
             self.order.crouch = true;
@@ -360,7 +360,13 @@ impl Turn<'_> {
         self.mind.why = format!("{why} {:.1}", dist(at, threat));
     }
 
-    fn flee_spot_for(&mut self, threat: Vec3, threat_eye: Vec3, running: bool, chase: bool) -> Held {
+    fn flee_spot_for(
+        &mut self,
+        threat: Vec3,
+        threat_eye: Vec3,
+        running: bool,
+        chase: bool,
+    ) -> Held {
         let scene = self.scene;
         let at = self.me.at;
         let taken = self.taken();

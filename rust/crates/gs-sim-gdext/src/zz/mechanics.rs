@@ -35,12 +35,23 @@ const VOLUME_SCRIPT: &str = "res://addons/gs_map/bsp/gs_map_volume.gd";
 /// How a mover goes from closed to open.
 enum Way {
     /// Along the points of a track, from the first one.
-    Path { points: Vec<Vector3>, length: f64 },
+    Path {
+        points: Vec<Vector3>,
+        length: f64,
+    },
     /// Round and round for ever.
-    Spin { axis: Vector3, rate: f64 },
+    Spin {
+        axis: Vector3,
+        rate: f64,
+    },
     /// By an angle about its axis.
-    Turn { axis: Vector3, angle: f64 },
-    Slide { by: Vector3 },
+    Turn {
+        axis: Vector3,
+        angle: f64,
+    },
+    Slide {
+        by: Vector3,
+    },
 }
 
 /// One mover: its dictionary, and what the build fixed.
@@ -98,7 +109,11 @@ struct Body {
 
 impl Body {
     fn height(&self) -> f64 {
-        if self.player { PLAYER_HEIGHT } else { NPC_HEIGHT }
+        if self.player {
+            PLAYER_HEIGHT
+        } else {
+            NPC_HEIGHT
+        }
     }
 
     /// The row gs-map's volumes read. A zombie counts as a client of the source game (it was one), so a volume made
@@ -110,7 +125,12 @@ impl Body {
             let name = id.stringify();
             (id, name, "player", TEAM_SURVIVORS)
         } else {
-            (self.who.get("instance_id"), GString::new(), "npc", TEAM_ZOMBIES)
+            (
+                self.who.get("instance_id"),
+                GString::new(),
+                "npc",
+                TEAM_ZOMBIES,
+            )
         };
         put(&mut row, "id", id);
         put(&mut row, "body", self.who.to_variant());
@@ -134,7 +154,12 @@ fn grown(of: Aabb, by: f32) -> Aabb {
 
 fn holds(within: &Aabb, at: Vector3) -> bool {
     let (low, high) = (within.position, within.position + within.size);
-    at.x >= low.x && at.y >= low.y && at.z >= low.z && at.x <= high.x && at.y <= high.y && at.z <= high.z
+    at.x >= low.x
+        && at.y >= low.y
+        && at.z >= low.z
+        && at.x <= high.x
+        && at.y <= high.y
+        && at.z <= high.z
 }
 
 /// Whether two boxes share room; touching faces do not.
@@ -161,7 +186,10 @@ fn flag(entry: &VarDictionary, name: &str) -> bool {
 }
 
 fn boxed(entry: &VarDictionary, name: &str) -> Aabb {
-    entry.get(name).and_then(|v| v.try_to().ok()).unwrap_or_default()
+    entry
+        .get(name)
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_default()
 }
 
 fn node(entry: &VarDictionary, name: &str) -> Option<Gd<Node3D>> {
@@ -169,7 +197,10 @@ fn node(entry: &VarDictionary, name: &str) -> Option<Gd<Node3D>> {
 }
 
 fn callable(of: &Gd<Object>, name: &str) -> Option<Callable> {
-    of.get(name).try_to::<Callable>().ok().filter(Callable::is_valid)
+    of.get(name)
+        .try_to::<Callable>()
+        .ok()
+        .filter(Callable::is_valid)
 }
 
 /// The dictionaries of a script list, sharing their storage.
@@ -177,7 +208,11 @@ fn entries(owner: &Gd<Object>, name: &str) -> Vec<VarDictionary> {
     owner
         .get(name)
         .try_to::<AnyArray>()
-        .map(|all| all.iter_shared().filter_map(|one| one.try_to().ok()).collect())
+        .map(|all| {
+            all.iter_shared()
+                .filter_map(|one| one.try_to().ok())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -222,7 +257,10 @@ fn turned(axis: Vector3, angle: f64) -> Basis {
 impl Mover {
     fn read(live: VarDictionary, index: i64) -> Option<Self> {
         let source = object(live.get("mv")?)?;
-        let kind = live.get("kind").map(|k| k.stringify().to_string()).unwrap_or_default();
+        let kind = live
+            .get("kind")
+            .map(|k| k.stringify().to_string())
+            .unwrap_or_default();
         let degrees = |name: &str| number(&source.get(name)).unwrap_or(0.0).to_radians();
         let axis = read::<Vector3>(&source, "axis");
         let way = match kind.as_str() {
@@ -284,13 +322,19 @@ impl Mover {
             Way::Path { points, length } => (Basis::IDENTITY, along(points, open * length)),
             Way::Spin { .. } => (Basis::IDENTITY, Vector3::ZERO),
             Way::Turn { axis, angle } => {
-                let side = if self.base.is_some() { real(&self.live, "side", 1.0) } else { 1.0 };
+                let side = if self.base.is_some() {
+                    real(&self.live, "side", 1.0)
+                } else {
+                    1.0
+                };
                 (turned(*axis, angle * open * side), Vector3::ZERO)
             }
             Way::Slide { by } => (Basis::IDENTITY, *by * open as f32),
         };
         match (&self.way, self.base) {
-            (Way::Turn { .. } | Way::Slide { .. }, Some(base)) => Transform3D::new(basis * base.basis, base.origin),
+            (Way::Turn { .. } | Way::Slide { .. }, Some(base)) => {
+                Transform3D::new(basis * base.basis, base.origin)
+            }
             _ => Transform3D::new(basis, self.origin + moved),
         }
     }
@@ -303,7 +347,10 @@ impl Mover {
         }
         if let Way::Spin { axis, rate: turn } = self.way {
             if let Some(mut drawn) = drawn {
-                drawn.set_transform(Transform3D::new(turned(axis, turn * tick as f64 / rate), self.origin));
+                drawn.set_transform(Transform3D::new(
+                    turned(axis, turn * tick as f64 / rate),
+                    self.origin,
+                ));
             }
             return;
         }
@@ -336,7 +383,11 @@ fn tell_server(body: Gd<Node3D>) {
     }
     let at = body.get_global_transform();
     if let Ok(body) = body.try_cast::<CollisionObject3D>() {
-        PhysicsServer3D::singleton().body_set_state(body.get_rid(), BodyState::TRANSFORM, &at.to_variant());
+        PhysicsServer3D::singleton().body_set_state(
+            body.get_rid(),
+            BodyState::TRANSFORM,
+            &at.to_variant(),
+        );
     }
 }
 
@@ -371,7 +422,8 @@ impl Trigger {
     }
 
     fn maybe(&self, points: &[Vector3]) -> bool {
-        self.column.is_none_or(|round| points.iter().any(|at| holds(&round, *at)))
+        self.column
+            .is_none_or(|round| points.iter().any(|at| holds(&round, *at)))
     }
 
     fn any(&self, points: &[Vector3]) -> bool {
@@ -388,7 +440,10 @@ impl Trigger {
 impl Force {
     fn read(live: VarDictionary) -> Option<Self> {
         let volume = object(live.get("vol")?)?;
-        let kind = live.get("kind").map(|k| k.stringify().to_string()).unwrap_or_default();
+        let kind = live
+            .get("kind")
+            .map(|k| k.stringify().to_string())
+            .unwrap_or_default();
         if kind != "push" && kind != "gravity" {
             return None;
         }
@@ -422,7 +477,13 @@ impl Force {
 
     fn push(&self) -> Vector3 {
         let set = self.live.get("push").and_then(|p| p.try_to().ok());
-        set.unwrap_or_else(|| self.volume.clone().call("push_velocity", &[]).try_to().unwrap_or_default())
+        set.unwrap_or_else(|| {
+            self.volume
+                .clone()
+                .call("push_velocity", &[])
+                .try_to()
+                .unwrap_or_default()
+        })
     }
 }
 
@@ -438,12 +499,20 @@ impl Built {
             copies: copies
                 .map(|all| {
                     all.iter_shared()
-                        .filter_map(|(index, live)| Mover::read(live.try_to().ok()?, number(&index)? as i64))
+                        .filter_map(|(index, live)| {
+                            Mover::read(live.try_to().ok()?, number(&index)? as i64)
+                        })
                         .collect()
                 })
                 .unwrap_or_default(),
-            triggers: entries(owner, "_volumes").into_iter().filter_map(Trigger::read).collect(),
-            forces: entries(owner, "_predicted").into_iter().filter_map(Force::read).collect(),
+            triggers: entries(owner, "_volumes")
+                .into_iter()
+                .filter_map(Trigger::read)
+                .collect(),
+            forces: entries(owner, "_predicted")
+                .into_iter()
+                .filter_map(Force::read)
+                .collect(),
             toggles: entries(owner, "_toggles")
                 .into_iter()
                 .map(|live| {
@@ -456,8 +525,12 @@ impl Built {
 
     fn mover(&self, index: i64) -> Option<&Mover> {
         let own = usize::try_from(index).ok().and_then(|i| self.movers.get(i));
-        own.filter(|m| m.index == index)
-            .or_else(|| self.movers.iter().chain(&self.copies).find(|m| m.index == index))
+        own.filter(|m| m.index == index).or_else(|| {
+            self.movers
+                .iter()
+                .chain(&self.copies)
+                .find(|m| m.index == index)
+        })
     }
 
     fn all(&self) -> impl Iterator<Item = &Mover> {
@@ -474,7 +547,11 @@ fn bodies_of(game: &Gd<Object>) -> Vec<Body> {
                 && !who.get("watching").booleanize()
                 && let Some((feet, _)) = stand(&who)
             {
-                out.push(Body { who, feet, player: true });
+                out.push(Body {
+                    who,
+                    feet,
+                    player: true,
+                });
             }
         }
     }
@@ -499,7 +576,11 @@ fn zombies_of(game: &Gd<Object>) -> Vec<(Gd<Object>, Vector3)> {
         .filter_map(object)
         .filter(|npc| npc.get("alive").booleanize())
         .filter_map(|npc| {
-            let at = npc.get("node").try_to::<Gd<Node3D>>().ok()?.get_global_position();
+            let at = npc
+                .get("node")
+                .try_to::<Gd<Node3D>>()
+                .ok()?
+                .get_global_position();
             Some((npc, at))
         })
         .collect()
@@ -522,11 +603,17 @@ fn rate_of(owner: &Gd<Object>) -> f64 {
 }
 
 fn fire(owner: &mut Gd<Object>, entity: i64, output: &str, tick: i64) {
-    owner.call("_fire", &[entity.to_variant(), output.to_variant(), tick.to_variant()]);
+    owner.call(
+        "_fire",
+        &[entity.to_variant(), output.to_variant(), tick.to_variant()],
+    );
 }
 
 fn turn(owner: &mut Gd<Object>, mover: &Mover, dir: i64, tick: i64) {
-    owner.call("_set_dir", &[mover.live.to_variant(), dir.to_variant(), tick.to_variant()]);
+    owner.call(
+        "_set_dir",
+        &[mover.live.to_variant(), dir.to_variant(), tick.to_variant()],
+    );
 }
 
 fn occupied(owner: &mut Gd<Object>, zone: Aabb) -> bool {
@@ -554,7 +641,11 @@ fn advance(owner: &mut Gd<Object>, mover: &Mover, tick: i64, rate: f64) {
     if (dir > 0 && open < 1.0) || (dir < 0 && open > 0.0) {
         return;
     }
-    put(&mut live, "from", (if dir > 0 { 1.0f64 } else { 0.0 }).to_variant());
+    put(
+        &mut live,
+        "from",
+        (if dir > 0 { 1.0f64 } else { 0.0 }).to_variant(),
+    );
     put(&mut live, "dir", 0i64.to_variant());
     put(&mut live, "start", tick.to_variant());
     if dir < 0 {
@@ -577,7 +668,11 @@ fn trip(owner: &mut Gd<Object>, trigger: &Trigger, tick: i64, rate: f64) {
     if wait < 0.0 || trigger.volume.get("kind").stringify() == GString::from("once") {
         put(&mut live, "enabled", false.to_variant());
     } else if wait > 0.0 {
-        put(&mut live, "ready", (tick + (wait * rate).round() as i64).to_variant());
+        put(
+            &mut live,
+            "ready",
+            (tick + (wait * rate).round() as i64).to_variant(),
+        );
     }
 }
 
@@ -624,10 +719,19 @@ impl GSSimZzMechanics {
 
     /// Opens the automatic doors somebody is near and closes the ones left alone.
     fn doors(this: &Gd<Self>, owner: &mut Gd<Object>, built: &Built, tick: i64, rate: f64) {
-        let script_doors = object(owner.get("lane")).is_none_or(|lane| lane.get("script_doors").booleanize());
+        let script_doors =
+            object(owner.get("lane")).is_none_or(|lane| lane.get("script_doors").booleanize());
         // The game behind the doors' own test, until a door moves: its outputs may have moved somebody.
         let mut game = (!script_doors)
-            .then(|| behind(owner, &[("occupants_fn", "occupants_for"), ("points_fn", "points_for")]))
+            .then(|| {
+                behind(
+                    owner,
+                    &[
+                        ("occupants_fn", "occupants_for"),
+                        ("points_fn", "points_for"),
+                    ],
+                )
+            })
             .flatten();
         let mut stood: Option<(PackedVector3Array, Vec<(Gd<Object>, Vector3)>)> = None;
         for (i, mover) in built.all().enumerate() {
@@ -664,7 +768,11 @@ impl GSSimZzMechanics {
                     to = 1;
                 }
             } else if opened && dir >= 0 {
-                let stay = if mover.wait > 0.0 { mover.wait } else { STAY_OPEN_SECONDS };
+                let stay = if mover.wait > 0.0 {
+                    mover.wait
+                } else {
+                    STAY_OPEN_SECONDS
+                };
                 if (tick - whole(&live, "last_near")) as f64 / rate >= stay {
                     to = -1;
                 }
@@ -750,7 +858,10 @@ impl GSSimZzMechanics {
                 let Ok(entry) = row.try_to::<VarDictionary>() else {
                     continue;
                 };
-                if reached(point(&entry, "position"), real(&entry, "height", PLAYER_HEIGHT)) {
+                if reached(
+                    point(&entry, "position"),
+                    real(&entry, "height", PLAYER_HEIGHT),
+                ) {
                     near.push(&row);
                 }
             }
@@ -839,7 +950,9 @@ impl GSSimZzMechanics {
     fn fraction(mut this: Gd<Self>, owner: Gd<Object>, index: i64, tick: i64) -> f64 {
         crate::calls::hit("GSSimZzMechanics.fraction");
         let built = Self::built(&mut this, &owner);
-        built.mover(index).map_or(0.0, |m| m.fraction(tick, rate_of(&owner)))
+        built
+            .mover(index)
+            .map_or(0.0, |m| m.fraction(tick, rate_of(&owner)))
     }
 
     /// Where the mover at [param index] is, [param fraction] open.
@@ -847,13 +960,21 @@ impl GSSimZzMechanics {
     fn transform(mut this: Gd<Self>, owner: Gd<Object>, index: i64, fraction: f64) -> Transform3D {
         crate::calls::hit("GSSimZzMechanics.transform");
         let built = Self::built(&mut this, &owner);
-        built.mover(index).map_or(Transform3D::IDENTITY, |m| m.at(fraction))
+        built
+            .mover(index)
+            .map_or(Transform3D::IDENTITY, |m| m.at(fraction))
     }
 
     /// How far the mover with the body [param ground] takes somebody standing at [param at] in the tick after
     /// [param tick].
     #[func(gd_self)]
-    fn carry(mut this: Gd<Self>, owner: Gd<Object>, ground: i64, at: Vector3, tick: i64) -> Vector3 {
+    fn carry(
+        mut this: Gd<Self>,
+        owner: Gd<Object>,
+        ground: i64,
+        at: Vector3,
+        tick: i64,
+    ) -> Vector3 {
         crate::calls::hit("GSSimZzMechanics.carry");
         let index = owner
             .get("_by_body")
@@ -865,7 +986,10 @@ impl GSSimZzMechanics {
             return Vector3::ZERO;
         };
         let built = Self::built(&mut this, &owner);
-        let Some(mover) = built.mover(index as i64).filter(|m| whole(&m.live, "dir") != 0) else {
+        let Some(mover) = built
+            .mover(index as i64)
+            .filter(|m| whole(&m.live, "dir") != 0)
+        else {
             return Vector3::ZERO;
         };
         let rate = rate_of(&owner);
@@ -880,7 +1004,11 @@ impl GSSimZzMechanics {
         crate::calls::hit("GSSimZzMechanics.push_at");
         let built = Self::built(&mut this, &owner);
         let mut sum = Vector3::ZERO;
-        for force in built.forces.iter().filter(|f| f.push && f.touches(feet, height)) {
+        for force in built
+            .forces
+            .iter()
+            .filter(|f| f.push && f.touches(feet, height))
+        {
             sum += force.push();
         }
         sum
@@ -891,12 +1019,18 @@ impl GSSimZzMechanics {
     fn gravity_at(mut this: Gd<Self>, owner: Gd<Object>, feet: Vector3, height: f64) -> f64 {
         crate::calls::hit("GSSimZzMechanics.gravity_at");
         let built = Self::built(&mut this, &owner);
-        let touched = built.forces.iter().find(|f| !f.push && f.touches(feet, height));
+        let touched = built
+            .forces
+            .iter()
+            .find(|f| !f.push && f.touches(feet, height));
         touched.map_or(1.0, |force| {
             let record = force.volume.get("record").try_to::<AnyDictionary>().ok();
             let share = record.and_then(|r| r.get(&"gravity".to_variant()));
             // A map's record holds its numbers as text.
-            share.map_or(1.0, |v| number(&v).unwrap_or_else(|| v.stringify().to_string().trim().parse().unwrap_or(0.0)))
+            share.map_or(1.0, |v| {
+                number(&v)
+                    .unwrap_or_else(|| v.stringify().to_string().trim().parse().unwrap_or(0.0))
+            })
         })
     }
 
@@ -904,7 +1038,10 @@ impl GSSimZzMechanics {
     #[func]
     fn bodies(game: Gd<Object>) -> VarArray {
         crate::calls::hit("GSSimZzMechanics.bodies");
-        bodies_of(&game).iter().map(|body| body.row().to_variant()).collect()
+        bodies_of(&game)
+            .iter()
+            .map(|body| body.row().to_variant())
+            .collect()
     }
 
     /// The counters: calls, volumes, doors and bodies skipped.

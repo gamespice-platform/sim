@@ -7,7 +7,7 @@ use godot::classes::{RigidBody3D, VehicleWheel3D};
 use godot::prelude::*;
 
 use super::{Keys, Shape, number};
-use crate::names::{held, read, write, read_array};
+use crate::names::{held, read, read_array, write};
 
 /// `GSNpcNetSync.YAW_BITS`.
 pub(super) const YAW_STEPS: i64 = 1 << 9;
@@ -71,7 +71,11 @@ pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
             } else if shape == Shape::Bus {
                 write(&mut body, &k.mirror_steering, steering);
                 // `net_speed` is km/h; the body rolls its wheels in m/s.
-                write(&mut body, &k.mirror_speed, number(behaviour, &k.net_speed) / 3.6);
+                write(
+                    &mut body,
+                    &k.mirror_speed,
+                    number(behaviour, &k.net_speed) / 3.6,
+                );
                 write(&mut body, &k.mirrored, true);
             }
         }

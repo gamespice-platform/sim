@@ -93,7 +93,11 @@ impl GSSimCatching {
     /// watching them, by index into `set_hunters`, or -1. A touched hider is not looked for. Empty
     /// when the arrays do not agree.
     #[func]
-    pub(crate) fn judge(&mut self, hiders: PackedVector3Array, crouched: PackedByteArray) -> PackedInt32Array {
+    pub(crate) fn judge(
+        &mut self,
+        hiders: PackedVector3Array,
+        crouched: PackedByteArray,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimCatching.judge");
         if hiders.len() != crouched.len() {
             godot_error!(

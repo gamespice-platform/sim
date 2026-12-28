@@ -38,10 +38,9 @@ impl GSSimFcWorld {
             let fuse = int(&spawn.get("fuse_ticks"));
             let def = object(&flying, "def");
             let rules = object(&layer, "rocket_rules");
-            let Some(mut shot) = as_object(&shots.call(
-                "make",
-                &[id, owner.clone(), tick.clone(), 0.to_variant()],
-            )) else {
+            let Some(mut shot) =
+                as_object(&shots.call("make", &[id, owner.clone(), tick.clone(), 0.to_variant()]))
+            else {
                 return;
             };
             let velocity = vec3(&flying.get("velocity"));
@@ -68,10 +67,8 @@ impl GSSimFcWorld {
                 if base.is_nil() {
                     base = combat.call("damage_type", &[StringName::default().to_variant()]);
                 }
-                let scale = rockets.call(
-                    "self_damage_scale",
-                    &[def.to_variant(), rules.to_variant()],
-                );
+                let scale =
+                    rockets.call("self_damage_scale", &[def.to_variant(), rules.to_variant()]);
                 let scaled = rockets.call("self_scaled_type", &[base, scale]);
                 shot.set("splash_type", &scaled);
             }
@@ -83,7 +80,8 @@ impl GSSimFcWorld {
             // The impact is where it landed: set by hand, the trace already happened. Both lists are typed, so the
             // shot's own are filled.
             shot.get("impacts").call("append", &[at.to_variant()]);
-            shot.get("pellets").call("append", &[direction.to_variant()]);
+            shot.get("pellets")
+                .call("append", &[direction.to_variant()]);
             // resolve_shot moves a far origin back to the attacker and traces again, which put every blast in the
             // owner's face: the believed origin is the blast for this one resolution.
             let origin_of = layer.get("origin_of").try_to::<Callable>();
@@ -93,7 +91,10 @@ impl GSSimFcWorld {
                 .map(|f| f.call(std::slice::from_ref(&owner)))
                 .filter(|eye| eye.get_type() == VariantType::VECTOR3);
             if eye.is_some() {
-                combat.call("set_authoritative_origin", &[owner.clone(), at.to_variant()]);
+                combat.call(
+                    "set_authoritative_origin",
+                    &[owner.clone(), at.to_variant()],
+                );
             }
             combat.call("resolve_shot", &[shot.to_variant()]);
             if let Some(eye) = eye {
@@ -222,9 +223,8 @@ impl GSSimFcWorld {
             if velocity == Vector3::INF {
                 continue;
             }
-            let flight = flight.get_or_insert_with(|| {
-                as_object(&trace.call("flag_flight", &[ball.to_variant()]))
-            });
+            let flight = flight
+                .get_or_insert_with(|| as_object(&trace.call("flag_flight", &[ball.to_variant()])));
             let Some(flight) = flight.as_mut() else {
                 // Without a flight (a game's own glass rule), the flag lies where it was let go.
                 motion.call("set", &[team, Vector3::INF.to_variant()]);
@@ -242,7 +242,11 @@ impl GSSimFcWorld {
             };
             flag.set("at", &at.to_variant());
             flown += 1;
-            let kept = if rest.x != 0.0 { Vector3::INF } else { velocity };
+            let kept = if rest.x != 0.0 {
+                Vector3::INF
+            } else {
+                velocity
+            };
             motion.call("set", &[team.clone(), kept.to_variant()]);
             if velocity.y < -(lost_speed as f32) {
                 flag.call("send_home", &["".to_variant()]);

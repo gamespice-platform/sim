@@ -87,7 +87,8 @@ impl GSSimFpsViewMotion {
     #[func]
     pub(crate) fn advance(&mut self, tuned: Gd<Object>, state: Option<Gd<Object>>, delta: f64) {
         crate::calls::hit("GSSimFpsViewMotion.advance");
-        let Some(block) = state.and_then(|s| field::<PackedFloat64Array>(&s, &self.names._f)) else {
+        let Some(block) = state.and_then(|s| field::<PackedFloat64Array>(&s, &self.names._f))
+        else {
             return;
         };
         self.ease(&tuned, block.as_slice(), delta);

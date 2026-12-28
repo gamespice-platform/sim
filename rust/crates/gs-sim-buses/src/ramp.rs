@@ -100,7 +100,11 @@ impl Ramp {
 
     /// The corner beside the foot, on `side`.
     fn corner(&self, side: f64, y: f32) -> Spot {
-        [near(side * (HALF + PILLAR_CLEARANCE)), y, near(self.foot_z() + PILLAR_CLEARANCE)]
+        [
+            near(side * (HALF + PILLAR_CLEARANCE)),
+            y,
+            near(self.foot_z() + PILLAR_CLEARANCE),
+        ]
     }
 
     fn up_it(&self, from: Spot, target: Spot) -> Spot {
@@ -113,7 +117,11 @@ impl Ramp {
         }
         let approach = [0.0, target[1], near(self.foot_z() + LINE_UP)];
         if self.crossed(from, approach) {
-            let side = if wide(from[0]).abs() > 0.01 { sign(from[0]) } else { 1.0 };
+            let side = if wide(from[0]).abs() > 0.01 {
+                sign(from[0])
+            } else {
+                1.0
+            };
             return self.corner(side, target[1]);
         }
         approach
@@ -133,7 +141,11 @@ impl Ramp {
         if in_lane || !self.crossed(from, target) {
             return target;
         }
-        let side = if wide(from[0]).abs() > 0.01 { sign(from[0]) } else { sign(target[0]) };
+        let side = if wide(from[0]).abs() > 0.01 {
+            sign(from[0])
+        } else {
+            sign(target[0])
+        };
         self.corner(if side == 0.0 { 1.0 } else { side }, target[1])
     }
 
@@ -193,7 +205,11 @@ impl Ramp {
                 .round([from[0], from[2]], [aim[0], aim[2]], clearance)
                 .map_or(aim, |at| [at[0], aim[1], at[1]])
         };
-        let d = [nudged[0] - target[0], nudged[1] - target[1], nudged[2] - target[2]];
+        let d = [
+            nudged[0] - target[0],
+            nudged[1] - target[1],
+            nudged[2] - target[2],
+        ];
         if wide(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) > 0.01 {
             return self.round(from, nudged);
         }
@@ -218,7 +234,10 @@ mod tests {
 
     fn ramp() -> Ramp {
         Ramp {
-            slab: Some(Slab { up: [0.0, 1.0, 0.0], on: [0.0, 0.0, -40.0] }),
+            slab: Some(Slab {
+                up: [0.0, 1.0, 0.0],
+                on: [0.0, 0.0, -40.0],
+            }),
             foot: [0.0, 0.5, -20.0],
             radius: 60.0,
         }
@@ -226,7 +245,10 @@ mod tests {
 
     #[test]
     fn a_bowl_without_a_ramp_bends_nothing() {
-        let flat = Ramp { slab: None, ..ramp() };
+        let flat = Ramp {
+            slab: None,
+            ..ramp()
+        };
         let (from, to) = ([10.0, 0.5, 0.0], [0.0, 0.5, -30.0]);
         assert_eq!(flat.round(from, to), to);
         assert!(!flat.bound(from, to));
@@ -235,7 +257,10 @@ mod tests {
     #[test]
     fn the_way_up_starts_in_front_of_the_foot() {
         assert!(ramp().bound([20.0, 0.5, 20.0], [0.0, 7.0, -50.0]));
-        assert_eq!(ramp().round([20.0, 0.5, 20.0], [0.0, 7.0, -50.0]), [0.0, 7.0, -9.0]);
+        assert_eq!(
+            ramp().round([20.0, 0.5, 20.0], [0.0, 7.0, -50.0]),
+            [0.0, 7.0, -9.0]
+        );
     }
 
     #[test]

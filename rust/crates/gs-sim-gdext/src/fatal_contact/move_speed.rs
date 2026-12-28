@@ -21,9 +21,21 @@ const CARRIED: i64 = 1;
 static MANAGER: Stock = Stock::new("gs_effect_manager.gd", &["move_speed_scale"]);
 
 names!(Keys {
-    _players, objectives, ctf, rules, carrier_speed, flags, state, carrier,
-    controller, tunables, max_speed, fc_base_speed,
-    move_speed_scale, _states, _move_speed,
+    _players,
+    objectives,
+    ctf,
+    rules,
+    carrier_speed,
+    flags,
+    state,
+    carrier,
+    controller,
+    tunables,
+    max_speed,
+    fc_base_speed,
+    move_speed_scale,
+    _states,
+    _move_speed,
 });
 
 thread_local! {
@@ -72,7 +84,10 @@ impl GSSimFcMoveSpeed {
         KEYS.with(|k| {
             let (carriers, carry) = carried(k, &game);
             let now = Seen {
-                ids: ids.iter_shared().filter_map(|id| id.try_to().ok()).collect(),
+                ids: ids
+                    .iter_shared()
+                    .filter_map(|id| id.try_to().ok())
+                    .collect(),
                 carriers,
                 carry,
                 writes,
@@ -88,7 +103,11 @@ impl GSSimFcMoveSpeed {
             };
             let scales = Scales::of(k, manager);
             let one = |id: i64| {
-                let carry = if now.carriers.contains(&id) { now.carry } else { 1.0 };
+                let carry = if now.carriers.contains(&id) {
+                    now.carry
+                } else {
+                    1.0
+                };
                 let player = players
                     .get(&id.to_variant())
                     .and_then(|p| p.try_to::<Obj>().ok());

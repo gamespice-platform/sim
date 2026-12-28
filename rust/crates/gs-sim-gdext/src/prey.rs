@@ -3,7 +3,7 @@
 //! The native half of gs-npc's `GSNpcPrey`: a game's `{id, position, faction, loudness}` rows or a node
 //! group become the arrays `GSNpcSpawner.set_candidate_rows` takes, with no object per player.
 
-use godot::classes::{Node, Node2D, Node3D, Script, SceneTree};
+use godot::classes::{Node, Node2D, Node3D, SceneTree, Script};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_senses::prey::{Hit, Reach, nearest_sq, within};

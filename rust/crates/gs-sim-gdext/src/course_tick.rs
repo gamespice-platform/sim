@@ -215,10 +215,7 @@ impl GSSimCourseTick {
         let k = &self.k;
         let own: Vector3 = field(state, &k.velocity).unwrap_or_default();
         put(state, &k.velocity, velocity);
-        motor.call(
-            &k.move_and_slide,
-            &[state.to_variant(), delta.to_variant()],
-        );
+        motor.call(&k.move_and_slide, &[state.to_variant(), delta.to_variant()]);
         put(state, &k.velocity, own);
     }
 
@@ -303,7 +300,11 @@ impl GSSimCourseTick {
         if did & PUSHED != 0 {
             let (impulses, base, carry) = {
                 let n = native.bind();
-                (n.rider.impulses.clone(), gd(n.rider.base), gd(n.rider.carry))
+                (
+                    n.rider.impulses.clone(),
+                    gd(n.rider.base),
+                    gd(n.rider.carry),
+                )
             };
             for push in impulses.into_iter().map(gd) {
                 let v: Vector3 = field(state, &k.velocity)?;
@@ -347,7 +348,11 @@ impl GSSimCourseTick {
         }
         let last = native.bind().rider.last;
         put(rider, &k.last_index, last);
-        Some(if did & HURTS != 0 { EVENT_HURT } else { EVENT_SANK })
+        Some(if did & HURTS != 0 {
+            EVENT_HURT
+        } else {
+            EVENT_SANK
+        })
     }
 
     /// The swim and the ladder mode, asked for a player standing in one of their volumes. A ladder wins over water, as in

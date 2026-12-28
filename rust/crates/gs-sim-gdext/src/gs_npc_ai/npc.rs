@@ -34,7 +34,11 @@ static NPCS: Stock = Stock::new(
 pub(crate) fn position(npc: &Gd<Object>) -> Vector3 {
     KEYS.with(|k| {
         if NPCS.own(npc) & POSITION != 0 {
-            return npc.clone().call(&k.position, &[]).try_to().unwrap_or_default();
+            return npc
+                .clone()
+                .call(&k.position, &[])
+                .try_to()
+                .unwrap_or_default();
         }
         body(k, npc).map_or(Vector3::ZERO, |node| stands(&node).0)
     })
@@ -44,7 +48,11 @@ pub(crate) fn position(npc: &Gd<Object>) -> Vector3 {
 pub(crate) fn facing(npc: &Gd<Object>) -> Vector3 {
     KEYS.with(|k| {
         if NPCS.own(npc) & FACING != 0 {
-            return npc.clone().call(&k.facing, &[]).try_to().unwrap_or(Vector3::FORWARD);
+            return npc
+                .clone()
+                .call(&k.facing, &[])
+                .try_to()
+                .unwrap_or(Vector3::FORWARD);
         }
         body(k, npc).map_or(Vector3::FORWARD, |node| stands(&node).1)
     })

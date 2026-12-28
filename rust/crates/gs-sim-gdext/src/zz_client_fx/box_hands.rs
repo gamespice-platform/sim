@@ -3,7 +3,7 @@
 use godot::classes::Node3D;
 use godot::prelude::*;
 
-use crate::zz_present::box_pose::{light_inside, smooth, turn_lid, OPEN_START, SET_DOWN_END};
+use crate::zz_present::box_pose::{OPEN_START, SET_DOWN_END, light_inside, smooth, turn_lid};
 
 /// Seconds the crate takes to come up when taken out.
 const RAISE_SECONDS: f64 = 0.3;
@@ -46,8 +46,17 @@ impl GSSimZzBoxHands {
         half: f64,
     ) {
         crate::calls::hit("GSSimZzBoxHands.hold");
-        let reach = arms.as_ref().and_then(|arms| super::object(arms.get("_x_arms")));
-        self.held = Some(Held { root, lid, glow, arms, reach, half });
+        let reach = arms
+            .as_ref()
+            .and_then(|arms| super::object(arms.get("_x_arms")));
+        self.held = Some(Held {
+            root,
+            lid,
+            glow,
+            arms,
+            reach,
+            half,
+        });
     }
 
     /// One frame: `hands` shown while `out`, the crate posed for `deploying` (0..1, 0 when not deploying).
@@ -59,7 +68,9 @@ impl GSSimZzBoxHands {
             self.raise = 0.0;
             return;
         }
-        let Some(held) = self.held.as_mut() else { return };
+        let Some(held) = self.held.as_mut() else {
+            return;
+        };
         if !held.root.is_instance_valid() {
             self.held = None;
             return;
@@ -70,7 +81,8 @@ impl GSSimZzBoxHands {
         let left = 1.0 - smooth(0.0, 1.0, self.raise);
         let rise = Vector3::new(0.0, (-0.45 * left) as f32, (0.1 * left) as f32);
         held.root.set_position(HOLD.lerp(DOWN, lower) + rise);
-        held.root.set_rotation_degrees(HOLD_TILT.lerp(DOWN_TILT, lower));
+        held.root
+            .set_rotation_degrees(HOLD_TILT.lerp(DOWN_TILT, lower));
 
         let open = smooth(OPEN_START, 1.0, deploying);
         turn_lid(&mut held.lid, open);
@@ -83,16 +95,30 @@ impl GSSimZzBoxHands {
 impl Held {
     /// A hand on each side of the crate, the forearm up it: the same axis for both.
     fn grip(&mut self) {
-        let (Some(arms), Some(reach)) = (self.arms.as_ref(), self.reach.as_mut()) else { return };
+        let (Some(arms), Some(reach)) = (self.arms.as_ref(), self.reach.as_mut()) else {
+            return;
+        };
         if !arms.is_instance_valid() {
             return;
         }
         let at = self.root.get_transform();
-        let side = |x: f64| (at.origin + at.basis * Vector3::new(x as f32, 0.0, TOWARDS)).to_variant();
+        let side =
+            |x: f64| (at.origin + at.basis * Vector3::new(x as f32, 0.0, TOWARDS)).to_variant();
         let up = Vector3::UP.to_variant();
         let right = side(self.half + OUT);
         let left = side(-self.half - OUT);
         let pose = StringName::from("rifle").to_variant();
-        reach.call("reach", &[arms.to_variant(), right, left, pose, up.clone(), up, GRIP_RADIUS.to_variant()]);
+        reach.call(
+            "reach",
+            &[
+                arms.to_variant(),
+                right,
+                left,
+                pose,
+                up.clone(),
+                up,
+                GRIP_RADIUS.to_variant(),
+            ],
+        );
     }
 }

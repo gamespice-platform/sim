@@ -102,10 +102,7 @@ impl GSSimDualPeer {
         crate::calls::hit("GSSimDualPeer.setup");
         // A method's Callable holds no reference to this peer, so the two do not keep each other alive.
         let this = self.to_gd();
-        for (inner, backend) in [
-            (&websocket, Backend::WebSocket),
-            (&enet, Backend::Enet),
-        ] {
+        for (inner, backend) in [(&websocket, Backend::WebSocket), (&enet, Backend::Enet)] {
             let Some(inner) = inner else {
                 continue;
             };

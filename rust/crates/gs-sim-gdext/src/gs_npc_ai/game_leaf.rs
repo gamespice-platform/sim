@@ -39,7 +39,13 @@ const PATROL_OWN: u32 = 1 << 4;
 
 static BRAIN: Stock = Stock::new(
     "gs_npc_ai_brain.gd",
-    &["claim_attack_slot", "remembers_target", "surround", "search", "patrol_hot"],
+    &[
+        "claim_attack_slot",
+        "remembers_target",
+        "surround",
+        "search",
+        "patrol_hot",
+    ],
 );
 
 // `GSNpcAiNativeLeaf.Op`, in its order.
@@ -72,7 +78,9 @@ pub(crate) enum Said {
 }
 
 pub(crate) fn run(leaf: &Leaf, ctx: &Variant) -> Said {
-    let Ok(ctx) = ctx.try_to::<Gd<Object>>() else { return Said::Status(FAILURE) };
+    let Ok(ctx) = ctx.try_to::<Gd<Object>>() else {
+        return Said::Status(FAILURE);
+    };
     KEYS.with(|k| match held::<Object>(&ctx, &k.brain) {
         Some(brain) => act(k, leaf, &brain, &ctx),
         None => Said::Status(FAILURE),
@@ -86,9 +94,12 @@ fn act(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>) -> Said {
     let result = |said: Variant| Said::Status(said.try_to_relaxed().unwrap_or(FAILURE));
     match leaf.op {
         SEES => Said::Yes(
-            held::<Object>(b, &k.npc).is_some_and(|n| npc::has_target(&n) && leaves::reacted(b, &n)),
+            held::<Object>(b, &k.npc)
+                .is_some_and(|n| npc::has_target(&n) && leaves::reacted(b, &n)),
         ),
-        ATTACK_SLOT if own & CLAIM != 0 => Said::Yes(script(&k.claim_attack_slot, &[]).booleanize()),
+        ATTACK_SLOT if own & CLAIM != 0 => {
+            Said::Yes(script(&k.claim_attack_slot, &[]).booleanize())
+        }
         ATTACK_SLOT => Said::Yes(tactics::claim_attack_slot(b)),
         REMEMBERS if own & REMEMBERS_TARGET != 0 => {
             Said::Yes(script(&k.remembers_target, &[]).booleanize())
@@ -97,17 +108,30 @@ fn act(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>) -> Said {
         ADVANCE => Said::Status(advance(k, leaf, b, ctx, speed)),
         SURROUND if own & SURROUND_OWN != 0 => result(script(
             &k.surround,
-            &[ctx.to_variant(), speed.to_variant(), leaf.radius.to_variant(), leaf.spacing.to_variant()],
+            &[
+                ctx.to_variant(),
+                speed.to_variant(),
+                leaf.radius.to_variant(),
+                leaf.spacing.to_variant(),
+            ],
         )),
         SURROUND => Said::Status(leaves::ring_round(b, ctx, speed, leaf.radius, leaf.spacing)),
         SEARCH if own & SEARCH_OWN != 0 => result(script(
             &k.search,
-            &[ctx.to_variant(), speed.to_variant(), leaf.spacing.to_variant()],
+            &[
+                ctx.to_variant(),
+                speed.to_variant(),
+                leaf.spacing.to_variant(),
+            ],
         )),
         SEARCH => Said::Status(tactics::search_for(b, ctx, speed, leaf.spacing)),
         PATROL if own & PATROL_OWN != 0 => result(script(
             &k.patrol_hot,
-            &[ctx.to_variant(), speed.to_variant(), leaf.radius.to_variant()],
+            &[
+                ctx.to_variant(),
+                speed.to_variant(),
+                leaf.radius.to_variant(),
+            ],
         )),
         PATROL => Said::Status(leaves::hot_round(b, ctx, speed, leaf.radius)),
         WANDER => Said::Status(wander(k, leaf, b, ctx, speed)),
@@ -118,7 +142,11 @@ fn act(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>) -> Said {
 
 /// Straight at the target, keeping `spacing` from the others.
 fn advance(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
-    let goal = if b.clone().call(&k.has_method, &[k.target_position_of.to_variant()]).booleanize() {
+    let goal = if b
+        .clone()
+        .call(&k.has_method, &[k.target_position_of.to_variant()])
+        .booleanize()
+    {
         let said = b.clone().call(&k.target_position_of, &[]);
         said.try_to::<Vector3>().unwrap_or(NOWHERE)
     } else {
@@ -133,14 +161,19 @@ fn advance(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) 
 
 /// A drifting walk; the heading is kept on the blackboard as `angle`.
 fn wander(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
-    let (Some(npc), Some(board)) = (held::<Object>(b, &k.npc), held::<Object>(b, &k.blackboard)) else {
+    let (Some(npc), Some(board)) = (held::<Object>(b, &k.npc), held::<Object>(b, &k.blackboard))
+    else {
         return FAILURE;
     };
     let now: f64 = read(ctx, &k.now);
     let angle = tactics::board_get(&board, &k.angle, now)
         .and_then(|v| v.try_to_relaxed::<f64>().ok())
         .unwrap_or(0.0);
-    let next = wandered(angle, WANDER_JITTER, read::<i64>(&npc, &k.seed) + (now * 2.0) as i64);
+    let next = wandered(
+        angle,
+        WANDER_JITTER,
+        read::<i64>(&npc, &k.seed) + (now * 2.0) as i64,
+    );
     tactics::board_put(&board, &k.angle, next.to_variant(), now);
     let d = steer::angle_to_direction(next);
     let ahead = Vector3::new(d.x, 0.0, d.z) * leaf.radius as f32;

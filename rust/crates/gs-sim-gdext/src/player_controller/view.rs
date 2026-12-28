@@ -126,8 +126,7 @@ impl GSSimFpsView {
         let offset: Vector3 = field(&view, &k.external_offset).unwrap_or_default();
         let angles: Vector3 = field(&view, &k.external_angles).unwrap_or_default();
         let moved = self.motion.bind();
-        let height =
-            self.eye_height - self.step_offset + moved.motion.dip + self.bob.y + offset.y;
+        let height = self.eye_height - self.step_offset + moved.motion.dip + self.bob.y + offset.y;
         if let Some(head) = &mut self.head {
             head.set_position(Vector3::new(offset.x + self.bob.x, height, offset.z));
         } else {

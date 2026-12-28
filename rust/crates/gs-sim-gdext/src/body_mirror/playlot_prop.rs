@@ -6,7 +6,7 @@ use godot::classes::RigidBody3D;
 use godot::prelude::*;
 
 use super::draw::turned;
-use crate::names::{held, names, read, write, read_array};
+use crate::names::{held, names, read, read_array, write};
 use crate::rope_view::GSSimRopeView;
 
 names!(Keys {
@@ -353,7 +353,11 @@ pub(super) fn pull_weapon(net: &mut Gd<Object>) {
             read::<i64>(&rig, &k.fire_seq).rem_euclid(FIRE_SEQ_WRAP),
         );
         write(net, &k.net_fire_kind, read::<i64>(&rig, &k.fire_kind));
-        write(net, &k.net_reloading, arsenal.get(&k.reloading).booleanize());
+        write(
+            net,
+            &k.net_reloading,
+            arsenal.get(&k.reloading).booleanize(),
+        );
         write(
             net,
             &k.net_switching,

@@ -242,7 +242,9 @@ impl Clips {
             name: name.clone(),
             path,
             has: animation.is_some(),
-            length: animation.as_ref().map_or(0.0, |a| f64::from(a.get_length())),
+            length: animation
+                .as_ref()
+                .map_or(0.0, |a| f64::from(a.get_length())),
             animation,
             pelvis: None,
         });

@@ -101,7 +101,13 @@ fn move_slide(view: &View, held_pose: &pose::Pose, k: &ViewNames) {
 }
 
 /// Whether the arms' grip is still the one for this weapon on this node; a script call makes a new one.
-fn same_grip(grip: &Gd<Object>, view: &View, animated: &Gd<Node3D>, one: bool, k: &ViewNames) -> bool {
+fn same_grip(
+    grip: &Gd<Object>,
+    view: &View,
+    animated: &Gd<Node3D>,
+    one: bool,
+    k: &ViewNames,
+) -> bool {
     live::<Node3D>(grip, &k.anchor).is_some_and(|a| a == *animated)
         && read::<StringName>(grip, &k.kind) == read::<StringName>(view, &k.hand_kind)
         && read::<Vector3>(grip, &k.support).is_finite() != one
@@ -146,10 +152,7 @@ fn hands(view: &View, arms: &mut Gd<Node3D>, animated: &Gd<Node3D>, progress: f6
     let Some(mut reload) = held::<Object>(arms, &k.reload_now) else {
         return;
     };
-    reload.call(
-        &k.apply,
-        &[arms.get(&k.held_grip), progress.to_variant()],
-    );
+    reload.call(&k.apply, &[arms.get(&k.held_grip), progress.to_variant()]);
     if !read::<bool>(arms, &k.real_mag)
         && let Some(mut prop) = live::<Node3D>(&reload, &k.prop)
     {

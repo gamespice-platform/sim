@@ -348,9 +348,10 @@ impl Field<'_> {
     fn span_clear(&self, from: Vec3, index: i64, span: i64) -> bool {
         let count = self.route.len() as i64;
         if span <= 1 {
-            return self.route.point(index + 1).is_none_or(|p| {
-                self.path_clear(from, p.at, self.tick, self.rules.run_speed, 0.5)
-            });
+            return self
+                .route
+                .point(index + 1)
+                .is_none_or(|p| self.path_clear(from, p.at, self.tick, self.rules.run_speed, 0.5));
         }
         [-SPAN_SLACK, 0.0, SPAN_SLACK].into_iter().all(|slack| {
             let mut offset: f64 = slack;
@@ -751,12 +752,16 @@ impl Turn<'_> {
         if may || waited >= limit {
             return Some(there);
         }
-        if let Some((deck, cell)) = from_deck.filter(|_| waited >= (TILE_PATIENCE * f.rate()) as i64)
+        if let Some((deck, cell)) =
+            from_deck.filter(|_| waited >= (TILE_PATIENCE * f.rate()) as i64)
         {
             let walk = f.rules.run_speed * f.rules.walk_scale;
             let claims = self.tile_claims(cell.piece, point.at);
             let own = self.r.tile_col;
-            let owned = usize::try_from(own).ok().and_then(|c| claims.get(c)).copied();
+            let owned = usize::try_from(own)
+                .ok()
+                .and_then(|c| claims.get(c))
+                .copied();
             let crowded = waited >= (2.0 * TILE_PATIENCE * f.rate()) as i64;
             for (col, claimed) in (0i64..).zip(&claims) {
                 if col == own || (!crowded && owned.is_some_and(|o| *claimed > o)) {
@@ -1045,7 +1050,11 @@ impl Turn<'_> {
         let f = self.f;
         let heading = self.press.heading();
         let is_tile = |p: Vec3| f.deck.is_some_and(|d| d.tile_cell(p).is_some());
-        let lead = if !on_tile && is_tile(point) { 0.35 } else { 0.7 };
+        let lead = if !on_tile && is_tile(point) {
+            0.35
+        } else {
+            0.7
+        };
         let ahead = lifted(self.b.at + heading.scale(lead), 0.1);
         if on_tile && is_tile(ahead) {
             if !f.supported(ahead, f.tick) && !self.ground_dropping() {
@@ -1084,13 +1093,7 @@ impl Turn<'_> {
     }
 
     /// At the edge of a jump. True once the runner has left, or fumbled it.
-    fn takeoff(
-        &mut self,
-        index: i64,
-        point: &Point,
-        next: Option<&Point>,
-        toward: Vec3,
-    ) -> bool {
+    fn takeoff(&mut self, index: i64, point: &Point, next: Option<&Point>, toward: Vec3) -> bool {
         let f = self.f;
         if !self.b.grounded {
             self.r.grounded_for = 0;

@@ -171,7 +171,11 @@ impl GSSimNpcAiSched {
     #[func]
     fn unregister(&self, brain: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiSched.unregister");
-        let Some(i) = self.by_brain.borrow_mut().remove(&brain.instance_id().to_i64()) else {
+        let Some(i) = self
+            .by_brain
+            .borrow_mut()
+            .remove(&brain.instance_id().to_i64())
+        else {
             return;
         };
         self.gate.borrow_mut().remove(i);
@@ -324,7 +328,11 @@ impl GSSimNpcAiSched {
     #[func]
     fn wake_npc(&self, npc: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiSched.wake_npc");
-        let i = self.by_npc.borrow().get(&npc.instance_id().to_i64()).copied();
+        let i = self
+            .by_npc
+            .borrow()
+            .get(&npc.instance_id().to_i64())
+            .copied();
         if let Some(i) = i {
             self.woken(i);
         }
@@ -422,7 +430,11 @@ struct At {
 
 impl GSSimNpcAiSched {
     fn at(&self, k: &Keys) -> Option<At> {
-        let owner = self.owner.borrow().clone().filter(|o| o.is_instance_valid())?;
+        let owner = self
+            .owner
+            .borrow()
+            .clone()
+            .filter(|o| o.is_instance_valid())?;
         Some(At {
             config: held(&owner, &k.config)?,
             tick: read(&owner, &k.tick),
@@ -525,12 +537,15 @@ impl GSSimNpcAiSched {
             let pos = npc.as_ref().map_or(Vector3::ZERO, npc::position);
             let engaged = at.tick < slot.alert_until || npc.as_ref().is_some_and(npc::has_target);
             let unseen = looks && !source.call(&[pos.to_variant()]).booleanize();
-            let near = (!players.is_empty())
-                .then(|| sched::nearest(players.iter().copied(), v3(pos)));
+            let near =
+                (!players.is_empty()).then(|| sched::nearest(players.iter().copied(), v3(pos)));
             // Script may have unregistered it, moving another here.
             let mut slots = self.slots.borrow_mut();
             if let Some(kept) = slots.get_mut(i).filter(|s| s.brain_id == slot.brain_id) {
-                kept.tier = self.gate.borrow_mut().retier(i, &bands, near, engaged, unseen);
+                kept.tier = self
+                    .gate
+                    .borrow_mut()
+                    .retier(i, &bands, near, engaged, unseen);
             }
         }
     }

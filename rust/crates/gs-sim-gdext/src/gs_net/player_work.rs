@@ -101,17 +101,30 @@ pub struct GSSimNetPlayerWork {
 }
 
 impl GSSimNetPlayerWork {
-    fn copy(&self, rows: &[Row], input: &Gd<Object>, movement: &Gd<Object>, target: &mut Gd<Object>) {
+    fn copy(
+        &self,
+        rows: &[Row],
+        input: &Gd<Object>,
+        movement: &Gd<Object>,
+        target: &mut Gd<Object>,
+    ) {
         for row in rows {
             let value = match row.op {
                 Op::Copy => input.get(&row.source),
                 Op::Quarter => {
                     let quarters = input.get(&row.source).try_to::<i64>().unwrap_or(-1);
-                    let ticks = if quarters >= 0 { quarters as f64 * 0.25 } else { -1.0 };
+                    let ticks = if quarters >= 0 {
+                        quarters as f64 * 0.25
+                    } else {
+                        -1.0
+                    };
                     ticks.to_variant()
                 }
                 Op::Pressed(bits) => {
-                    let buttons = movement.get(&self.names.buttons).try_to::<i64>().unwrap_or(0);
+                    let buttons = movement
+                        .get(&self.names.buttons)
+                        .try_to::<i64>()
+                        .unwrap_or(0);
                     (buttons & bits != 0).to_variant()
                 }
             };
@@ -129,7 +142,11 @@ impl GSSimNetPlayerWork {
         }
         if !(self.rider_waits && player.get("riding").booleanize()) {
             let args = [tick.to_variant(), delta.to_variant()];
-            let mut stepped = if self.on_player { player.clone() } else { controller };
+            let mut stepped = if self.on_player {
+                player.clone()
+            } else {
+                controller
+            };
             let game = held(behaviour, &self.names.bridge)
                 .filter(|_| self.against_view)
                 .and_then(|bridge| bridge.get("game").try_to::<Gd<Object>>().ok());
@@ -137,7 +154,11 @@ impl GSSimNetPlayerWork {
                 let work = Callable::from_object_method(&stepped, &self.step).bind(&args);
                 game.call(
                     "step_against_view",
-                    &[player.get("player_id"), tick.to_variant(), work.to_variant()],
+                    &[
+                        player.get("player_id"),
+                        tick.to_variant(),
+                        work.to_variant(),
+                    ],
                 );
             } else {
                 stepped.call(&self.step, &args);
@@ -152,9 +173,13 @@ impl GSSimNetPlayerWork {
     /// is the game's own (`pull_native`), else its `pull`, so an override still runs.
     fn pull(&self, behaviour: &Gd<Object>) {
         match self.pull_by.as_ref() {
-            Some((native, method, scale)) if behaviour.get(&self.names.pull_native).booleanize() => {
+            Some((native, method, scale))
+                if behaviour.get(&self.names.pull_native).booleanize() =>
+            {
                 let scale = scale.get("timer_scale");
-                native.clone().call(method, &[behaviour.to_variant(), scale]);
+                native
+                    .clone()
+                    .call(method, &[behaviour.to_variant(), scale]);
             }
             _ => {
                 behaviour.clone().call("pull", &[]);
@@ -168,7 +193,12 @@ impl GSSimNetPlayerWork {
             let scale = scale.get("timer_scale");
             native.clone().call(
                 method,
-                &[behaviour.to_variant(), tick.to_variant(), delta.to_variant(), scale],
+                &[
+                    behaviour.to_variant(),
+                    tick.to_variant(),
+                    delta.to_variant(),
+                    scale,
+                ],
             );
             return;
         }
@@ -176,7 +206,10 @@ impl GSSimNetPlayerWork {
             return;
         };
         let bridge = held(behaviour, &self.names.bridge);
-        if bridge.as_ref().is_some_and(|b| driven.contains(&b.instance_id())) {
+        if bridge
+            .as_ref()
+            .is_some_and(|b| driven.contains(&b.instance_id()))
+        {
             return;
         }
         let authority = behaviour
@@ -199,8 +232,8 @@ impl GSSimNetPlayerWork {
                 return;
             };
             self.copy(&self.behaviour_rows, &input, &movement, &mut behaviour);
-            if let Some(mut player) = held(&behaviour, &self.names.player)
-                .filter(|_| !self.player_rows.is_empty())
+            if let Some(mut player) =
+                held(&behaviour, &self.names.player).filter(|_| !self.player_rows.is_empty())
             {
                 self.copy(&self.player_rows, &input, &movement, &mut player);
             }
@@ -232,7 +265,9 @@ impl GSSimNetPlayerWork {
     ) -> bool {
         crate::calls::hit("GSSimNetPlayerWork.setup");
         let (Some(own), Some(seat)) = (rows_of(&behaviour_rows), rows_of(&player_rows)) else {
-            godot_error!("GSSimNetPlayerWork.setup: a row is not [target, copy|quarter|pressed, source, bits]");
+            godot_error!(
+                "GSSimNetPlayerWork.setup: a row is not [target, copy|quarter|pressed, source, bits]"
+            );
             return false;
         };
         self.behaviour_rows = own;
@@ -299,7 +334,10 @@ pub(crate) struct Direct {
 
 impl Direct {
     fn work(&self, behaviour: &Gd<Object>) -> Option<Gd<GSSimNetPlayerWork>> {
-        behaviour.get(&self.names.work).try_to::<Gd<GSSimNetPlayerWork>>().ok()
+        behaviour
+            .get(&self.names.work)
+            .try_to::<Gd<GSSimNetPlayerWork>>()
+            .ok()
     }
 
     /// Whether `behaviour` names its work, which then took `input`.

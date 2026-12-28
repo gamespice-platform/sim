@@ -12,7 +12,10 @@ const METER_EVERY: i64 = 8;
 const WATCHED: f64 = 3.0;
 
 fn place(answer: &Variant) -> Option<Place> {
-    let row = answer.try_to::<AnyDictionary>().ok().filter(|r| !r.is_empty())?;
+    let row = answer
+        .try_to::<AnyDictionary>()
+        .ok()
+        .filter(|r| !r.is_empty())?;
     Some(Place {
         at: v3(val::<Vector3>(&row, "at")?),
         yaw: val(&row, "yaw").unwrap_or(0.0),
@@ -24,16 +27,24 @@ fn place(answer: &Variant) -> Option<Place> {
 
 impl Scene<'_> {
     pub(super) fn hide(&mut self, me: &Who, mind: &mut Mind, press: &mut Press) {
-        if mind.spot.is_none() && (self.now < mind.retry_at || !self.pick_spot(me, mind, f64::INFINITY, "")) {
+        if mind.spot.is_none()
+            && (self.now < mind.retry_at || !self.pick_spot(me, mind, f64::INFINITY, ""))
+        {
             return;
         }
         if self.phase == SEEKING {
             self.watch_for_hunters(me, mind);
         }
-        let Some(spot) = mind.spot.clone() else { return };
+        let Some(spot) = mind.spot.clone() else {
+            return;
+        };
         let mut worn = me.disguised.then(|| me.kind.clone());
         // Early, once: walk the rest of the way as the piece.
-        if self.phase == HIDING && worn.is_none() && !mind.early && self.elapsed >= self.skill.disguise_delay {
+        if self.phase == HIDING
+            && worn.is_none()
+            && !mind.early
+            && self.elapsed >= self.skill.disguise_delay
+        {
             mind.early = true;
             if self.wear(me, &spot) {
                 worn = Some(spot.kind.clone());
@@ -69,15 +80,20 @@ impl Scene<'_> {
 
     fn wear(&mut self, me: &Who, spot: &Place) -> bool {
         let k = self.k;
-        self.ask(&k._become, &[me.object.to_variant(), spot.row.to_variant()]).booleanize()
+        self.ask(&k._become, &[me.object.to_variant(), spot.row.to_variant()])
+            .booleanize()
     }
 
     /// The script picks the place: `_pick_spot(player, near, kind, taken, bad, retries)` answers
     /// `[place or {}, retries, how long to wait]`.
     pub(super) fn pick_spot(&mut self, me: &Who, mind: &mut Mind, near: f64, kind: &str) -> bool {
         let k = self.k;
-        let taken: PackedVector3Array =
-            self.taken.iter().filter(|(id, _)| *id != me.id).map(|(_, at)| gv(*at)).collect();
+        let taken: PackedVector3Array = self
+            .taken
+            .iter()
+            .filter(|(id, _)| *id != me.id)
+            .map(|(_, at)| gv(*at))
+            .collect();
         let bad = PackedInt32Array::from(mind.bad.as_slice());
         let answer = self.ask(
             &k._pick_spot,
@@ -90,12 +106,18 @@ impl Scene<'_> {
                 mind.retries.to_variant(),
             ],
         );
-        let Ok(answer) = answer.try_to::<AnyArray>() else { return false };
+        let Ok(answer) = answer.try_to::<AnyArray>() else {
+            return false;
+        };
         if let Some(retries) = answer.get(1).and_then(|v| v.try_to::<i64>().ok()) {
             mind.retries = retries;
         }
         let Some(spot) = answer.get(0).as_ref().and_then(place) else {
-            mind.retry_at = self.now + answer.get(2).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(1.0);
+            mind.retry_at = self.now
+                + answer
+                    .get(2)
+                    .and_then(|v| v.try_to::<f64>().ok())
+                    .unwrap_or(1.0);
             return false;
         };
         self.taken.retain(|(id, _)| *id != me.id);
@@ -112,7 +134,9 @@ impl Scene<'_> {
         }
         let people = self.people;
         for w in people.iter().filter(|w| !w.hides && w.alive && !w.watching) {
-            if f64::from(me.eye.distance_to(w.eye)) <= self.skill.sight && self.sight.clear(me.eye, w.eye) {
+            if f64::from(me.eye.distance_to(w.eye)) <= self.skill.sight
+                && self.sight.clear(me.eye, w.eye)
+            {
                 mind.hunter_seen_at = self.now;
                 mind.hunter_at = Some(w.at);
                 return;
@@ -136,8 +160,14 @@ impl Scene<'_> {
         {
             let threat = mind.hunter_at.unwrap_or(me.at + Vec3::new(0.0, 0.0, 1.0));
             let eye = threat + Vec3::new(0.0, EYE, 0.0);
-            let answer =
-                self.ask(&k._flee_spot, &[me.object.to_variant(), gv(threat).to_variant(), gv(eye).to_variant()]);
+            let answer = self.ask(
+                &k._flee_spot,
+                &[
+                    me.object.to_variant(),
+                    gv(threat).to_variant(),
+                    gv(eye).to_variant(),
+                ],
+            );
             if let Some(spot) = place(&answer) {
                 self.taken.retain(|(id, _)| *id != me.id);
                 self.taken.push((me.id.clone(), spot.at));
@@ -154,7 +184,11 @@ impl Scene<'_> {
         let hot = due
             && (restless
                 || ((self.tick + me.entity) % METER_EVERY == 0
-                    && self.ask(&k._meter, &[me.object.to_variant()]).try_to::<f64>().unwrap_or(0.0) > 0.8));
+                    && self
+                        .ask(&k._meter, &[me.object.to_variant()])
+                        .try_to::<f64>()
+                        .unwrap_or(0.0)
+                        > 0.8));
         if hot {
             mind.shuffled_at = self.now;
             let keep = mind.spot.take();

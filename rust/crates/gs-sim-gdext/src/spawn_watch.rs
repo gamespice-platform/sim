@@ -126,7 +126,12 @@ impl GSSimSpawnWatch {
                 if probing && pos.is_finite() && f64::from(pos.y) >= rules.kill_y {
                     if nav {
                         let far = number_of(&probes.nav.call(&[pos.to_variant()]));
-                        *f |= NAV_ASKED | if far > probes.off_nav_distance { OFF_NAV } else { 0 };
+                        *f |= NAV_ASKED
+                            | if far > probes.off_nav_distance {
+                                OFF_NAV
+                            } else {
+                                0
+                            };
                     }
                     if path {
                         let reached = probes.reachable.call(&[pos.to_variant()]).booleanize();
@@ -265,7 +270,10 @@ impl GSSimSpawnWatch {
             .enumerate()
             .map(|(slot, &number)| (number, slot))
             .collect();
-        let slots: Vec<usize> = wanted.iter().filter_map(|n| slot_of.get(n).copied()).collect();
+        let slots: Vec<usize> = wanted
+            .iter()
+            .filter_map(|n| slot_of.get(n).copied())
+            .collect();
         let at: Vec<Vector3> = slots.iter().map(|&s| self.told.at[s]).collect();
         let goals: Vec<bool> = slots.iter().map(|&s| self.told.goals[s]).collect();
         let kinds: Vec<StringName> = slots.iter().map(|&s| self.told.kinds[s].clone()).collect();

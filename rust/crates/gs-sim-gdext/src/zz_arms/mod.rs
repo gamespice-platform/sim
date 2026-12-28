@@ -10,7 +10,7 @@ use godot::builtin::{AnyArray, AnyDictionary, VarArray};
 use godot::prelude::*;
 
 use crate::gs_weapon::GSSimRigIdle;
-use crate::names::{alive, held, names, read, write, read_dict};
+use crate::names::{alive, held, names, read, read_dict, write};
 use crate::npc_ai_world::GSSimNpcSounds;
 use crate::weapon_lanes::GSSimWeaponLanes;
 use crate::zz_ballistics::GSSimZzBallistics;
@@ -140,7 +140,14 @@ impl GSSimZzArms {
     ) {
         crate::calls::hit("GSSimZzArms.configure");
         let rigs = GSSimRigIdle::new_gd();
-        self.parts = Some(Parts { turn, lanes, rigs, posture, sound, aim });
+        self.parts = Some(Parts {
+            turn,
+            lanes,
+            rigs,
+            posture,
+            sound,
+            aim,
+        });
     }
 
     /// Idle weapon ticks taken off the full tick so far.
@@ -173,9 +180,10 @@ impl GSSimZzArms {
             let turns = parts.turn.bind().turns(players, ui_held, tick, every);
             let mut turns = turns.iter_shared();
             while let (Some(player), Some(command)) = (turns.next(), turns.next()) {
-                let (Ok(player), Ok(command)) =
-                    (player.try_to::<Gd<Object>>(), command.try_to::<Gd<Object>>())
-                else {
+                let (Ok(player), Ok(command)) = (
+                    player.try_to::<Gd<Object>>(),
+                    command.try_to::<Gd<Object>>(),
+                ) else {
                     continue;
                 };
                 // A shot fired earlier in this walk may have killed them.
@@ -202,7 +210,13 @@ impl GSSimZzArms {
 
     /// Steps `player`'s weapon when `command` leaves it idle; whether it did.
     #[func(gd_self)]
-    fn idle(mut this: Gd<Self>, player: Gd<Object>, command: Gd<Object>, tick: i64, gate: bool) -> bool {
+    fn idle(
+        mut this: Gd<Self>,
+        player: Gd<Object>,
+        command: Gd<Object>,
+        tick: i64,
+        gate: bool,
+    ) -> bool {
         crate::calls::hit("GSSimZzArms.idle");
         let Some(parts) = this.bind().parts.clone() else {
             return false;
@@ -221,7 +235,14 @@ impl GSSimZzArms {
 
 impl GSSimZzArms {
     /// Steps the weapons set aside, with nothing of this object held.
-    fn finish(this: &mut Gd<Self>, parts: &Parts, players: VarArray, commands: VarArray, tick: i64, gate: bool) {
+    fn finish(
+        this: &mut Gd<Self>,
+        parts: &Parts,
+        players: VarArray,
+        commands: VarArray,
+        tick: i64,
+        gate: bool,
+    ) {
         if players.is_empty() {
             return;
         }
@@ -241,7 +262,11 @@ fn stand_in(player: &Gd<Object>, rig: &Gd<Object>, posture: &Callable, k: &Keys)
     if let Some(mut arsenal) = alive::<Object>(rig, &k.arsenal)
         && !idle::read_posture(&arsenal, k).is_valid()
     {
-        write(&mut arsenal, &k.idle_posture, posture.bind(&[player.to_variant()]));
+        write(
+            &mut arsenal,
+            &k.idle_posture,
+            posture.bind(&[player.to_variant()]),
+        );
     }
 }
 
@@ -307,9 +332,12 @@ impl Walk {
         let Some(hands) = &self.hands else {
             return;
         };
-        let outcome = hands
-            .bind()
-            .simulate(self.game.clone().upcast(), player.clone(), command, self.tick);
+        let outcome = hands.bind().simulate(
+            self.game.clone().upcast(),
+            player.clone(),
+            command,
+            self.tick,
+        );
         let Ok(outcome) = outcome.try_to::<Gd<Object>>() else {
             return;
         };
@@ -330,7 +358,14 @@ impl Walk {
         }
     }
 
-    fn fire(&mut self, player: &Gd<Object>, rig: &Gd<Object>, mut shot: Gd<Object>, sound: &Gd<Object>, k: &Keys) {
+    fn fire(
+        &mut self,
+        player: &Gd<Object>,
+        rig: &Gd<Object>,
+        mut shot: Gd<Object>,
+        sound: &Gd<Object>,
+        k: &Keys,
+    ) {
         shot.set(&k.attacker, &player.get(&k.entity_id));
         write(&mut shot, &k.tick, self.tick);
         let def = alive::<Object>(rig, &k.arsenal)
@@ -338,9 +373,11 @@ impl Walk {
             .and_then(|slot| alive::<Object>(&slot, &k.def));
         let started = Instant::now();
         let resolved = match &self.bullets {
-            Some(bullets) => bullets
-                .bind()
-                .resolve_shot(self.game.clone(), shot.to_variant(), def.clone()),
+            Some(bullets) => {
+                bullets
+                    .bind()
+                    .resolve_shot(self.game.clone(), shot.to_variant(), def.clone())
+            }
             None => Variant::nil(),
         };
         self.spent += started.elapsed().as_micros() as i64;
@@ -387,11 +424,21 @@ impl Walk {
         let quiet = def
             .and_then(|def| def.get(&k.tags).try_to::<AnyArray>().ok())
             .is_some_and(|tags| tags.contains(&StringName::from("silenced").to_variant()));
-        let reach: f64 = self.config.as_ref().map_or(0.0, |c| read(c, &k.gunfire_radius));
+        let reach: f64 = self
+            .config
+            .as_ref()
+            .map_or(0.0, |c| read(c, &k.gunfire_radius));
         let radius = reach * if quiet { QUIET } else { 1.0 };
         let (at, owner) = (shot.get(&k.origin), player.get(&k.player_id));
         if says_again(&sounds, &["emit"]) {
-            let told = [COMBAT.to_variant(), at, radius.to_variant(), now.to_variant(), HEARD_FOR.to_variant(), owner];
+            let told = [
+                COMBAT.to_variant(),
+                at,
+                radius.to_variant(),
+                now.to_variant(),
+                HEARD_FOR.to_variant(),
+                owner,
+            ];
             sounds.call(&k.emit, &told);
             return;
         }

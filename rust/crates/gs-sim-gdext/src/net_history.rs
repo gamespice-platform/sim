@@ -265,9 +265,17 @@ pub(crate) fn rewind_rows(
         let Some(s) = this.bind().history.sample_at(id, tick) else {
             continue;
         };
-        let held = Held { id, position: body.position(), rotation: body.rotation(), body: body.clone() };
+        let held = Held {
+            id,
+            position: body.position(),
+            rotation: body.rotation(),
+            body: body.clone(),
+        };
         this.bind_mut().held.push(held);
-        body.place(Vector3::new(s.position.x, s.position.y, s.position.z), s.rotation);
+        body.place(
+            Vector3::new(s.position.x, s.position.y, s.position.z),
+            s.rotation,
+        );
         moved += 1;
     }
     moved

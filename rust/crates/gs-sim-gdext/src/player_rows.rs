@@ -6,15 +6,36 @@
 
 use crate::names::{held, names, read};
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
-use godot::classes::{Node3D, RigidBody3D};
 use godot::classes::Script;
+use godot::classes::{Node3D, RigidBody3D};
 use godot::prelude::*;
 
 names!(Keys {
-    script, controller, state, tunables, health, alive, riding, watching, caught, player_id, position, velocity, mode,
-    crouch_fraction, pitch, yaw, radius, stand_height, crouch_height, node,
+    script,
+    controller,
+    state,
+    tunables,
+    health,
+    alive,
+    riding,
+    watching,
+    caught,
+    player_id,
+    position,
+    velocity,
+    mode,
+    crouch_fraction,
+    pitch,
+    yaw,
+    radius,
+    stand_height,
+    crouch_height,
+    node,
     marked,
-    is_alive, eye_position, aim_direction, hull_height,
+    is_alive,
+    eye_position,
+    aim_direction,
+    hull_height,
 });
 
 /// A body with no tunables of its own.
@@ -37,7 +58,13 @@ impl GSSimPlayerRows {
     /// Who walks into the toys: feet, velocities, radii and heights, and the feet of those whose motor mode is
     /// [param ground] (-1: nobody's). [param ducks]: a crouch lowers the hull. The dead, the riding and the watching are left out.
     #[func]
-    fn walkers(&self, players: AnyDictionary, stock: Option<Gd<Script>>, ground: i64, ducks: bool) -> VarArray {
+    fn walkers(
+        &self,
+        players: AnyDictionary,
+        stock: Option<Gd<Script>>,
+        ground: i64,
+        ducks: bool,
+    ) -> VarArray {
         crate::calls::hit("GSSimPlayerRows.walkers");
         let k = &self.keys;
         let mut feet = PackedVector3Array::new();
@@ -50,7 +77,10 @@ impl GSSimPlayerRows {
                 continue;
             };
             let own = self.own(&who, &stock);
-            if read::<bool>(&who, &k.riding) || read::<bool>(&who, &k.watching) || !self.lives(&who, own) {
+            if read::<bool>(&who, &k.riding)
+                || read::<bool>(&who, &k.watching)
+                || !self.lives(&who, own)
+            {
                 continue;
             }
             let Some(controller) = held::<Object>(&who, &k.controller) else {
@@ -60,12 +90,17 @@ impl GSSimPlayerRows {
                 continue;
             };
             let at = read::<Vector3>(&state, &k.position);
-            let (radius, height) = held::<Object>(&controller, &k.tunables).map_or((RADIUS, HEIGHT), |tunables| {
-                let stand = read::<f64>(&tunables, &k.stand_height);
-                let low = read::<f64>(&tunables, &k.crouch_height);
-                let crouch = if ducks { read::<f64>(&state, &k.crouch_fraction) } else { 0.0 };
-                (read(&tunables, &k.radius), stand + (low - stand) * crouch)
-            });
+            let (radius, height) =
+                held::<Object>(&controller, &k.tunables).map_or((RADIUS, HEIGHT), |tunables| {
+                    let stand = read::<f64>(&tunables, &k.stand_height);
+                    let low = read::<f64>(&tunables, &k.crouch_height);
+                    let crouch = if ducks {
+                        read::<f64>(&state, &k.crouch_fraction)
+                    } else {
+                        0.0
+                    };
+                    (read(&tunables, &k.radius), stand + (low - stand) * crouch)
+                });
             feet.push(at);
             velocities.push(read::<Vector3>(&state, &k.velocity));
             radii.push(radius);
@@ -86,7 +121,10 @@ impl GSSimPlayerRows {
         let mut bodies = VarArray::new();
         let mut speeds = PackedFloat64Array::new();
         for id in ids.iter_shared() {
-            let Some(bus) = buses.get(&id).and_then(|bus| bus.try_to::<Gd<Object>>().ok()) else {
+            let Some(bus) = buses
+                .get(&id)
+                .and_then(|bus| bus.try_to::<Gd<Object>>().ok())
+            else {
                 continue;
             };
             if !read::<bool>(&bus, &k.alive) {
@@ -105,7 +143,13 @@ impl GSSimPlayerRows {
     /// Whom a bus can hit: the ids and places of the living on foot who are not on [param drivers]' side, and the first
     /// player aboard each vehicle of [param seated] (player to vehicle).
     #[func]
-    fn runners(&self, players: AnyDictionary, sides: AnyDictionary, seated: AnyDictionary, drivers: i64) -> VarArray {
+    fn runners(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        seated: AnyDictionary,
+        drivers: i64,
+    ) -> VarArray {
         crate::calls::hit("GSSimPlayerRows.runners");
         let k = &self.keys;
         let mut ids = VarArray::new();
@@ -133,7 +177,12 @@ impl GSSimPlayerRows {
     /// velocities, crouches, flags (1 alive, 2 watching, 4 caught, 8 marked), sides, the players, and each one's slot.
     /// Empty when somebody has no motor yet: the slots are the players' order, so nobody can be left out.
     #[func]
-    pub(crate) fn bodies(&self, players: AnyDictionary, sides: AnyDictionary, stock: Option<Gd<Script>>) -> VarArray {
+    pub(crate) fn bodies(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        stock: Option<Gd<Script>>,
+    ) -> VarArray {
         crate::calls::hit("GSSimPlayerRows.bodies");
         let k = &self.keys;
         let mut feet = PackedVector3Array::new();
@@ -169,13 +218,28 @@ impl GSSimPlayerRows {
             people.push(&who);
             slots.set(&who, slot as i64);
         }
-        varray![&feet, &eyes, &looks, &velocities, &crouches, &flags, &teams, &people, &slots]
+        varray![
+            &feet,
+            &eyes,
+            &looks,
+            &velocities,
+            &crouches,
+            &flags,
+            &teams,
+            &people,
+            &slots
+        ]
     }
 
     /// The seek's two sides. Of [param hunting]: feet, eyes and aims. Of [param hiding]: the slots that can be caught
     /// (up, not watching, not caught), their feet, and whether each crouches.
     #[func]
-    pub(crate) fn seek(&self, hunting: AnyArray, hiding: AnyArray, stock: Option<Gd<Script>>) -> VarArray {
+    pub(crate) fn seek(
+        &self,
+        hunting: AnyArray,
+        hiding: AnyArray,
+        stock: Option<Gd<Script>>,
+    ) -> VarArray {
         crate::calls::hit("GSSimPlayerRows.seek");
         let k = &self.keys;
         let mut feet = PackedVector3Array::new();
@@ -206,7 +270,10 @@ impl GSSimPlayerRows {
                 continue;
             };
             let own = self.own(&who, &stock);
-            if read::<bool>(&who, &k.watching) || read::<bool>(&who, &k.caught) || !self.lives(&who, own) {
+            if read::<bool>(&who, &k.watching)
+                || read::<bool>(&who, &k.caught)
+                || !self.lives(&who, own)
+            {
                 continue;
             }
             slots.push(slot as i32);
@@ -221,7 +288,8 @@ impl GSSimPlayerRows {
     /// Whether a player runs a script of its own rather than [param stock]; without a stock script nobody does.
     fn own(&self, who: &Gd<Object>, stock: &Option<Gd<Script>>) -> bool {
         stock.as_ref().is_some_and(|stock| {
-            held::<Script>(who, &self.keys.script).is_none_or(|script| script.instance_id() != stock.instance_id())
+            held::<Script>(who, &self.keys.script)
+                .is_none_or(|script| script.instance_id() != stock.instance_id())
         })
     }
 
@@ -235,28 +303,41 @@ impl GSSimPlayerRows {
 
     /// `is_alive()`: a player without health lives.
     fn lives(&self, who: &Gd<Object>, own: bool) -> bool {
-        self.asked(who, own, &self.keys.is_alive).unwrap_or_else(|| {
-            held::<Object>(who, &self.keys.health).is_none_or(|health| read(&health, &self.keys.alive))
-        })
+        self.asked(who, own, &self.keys.is_alive)
+            .unwrap_or_else(|| {
+                held::<Object>(who, &self.keys.health)
+                    .is_none_or(|health| read(&health, &self.keys.alive))
+            })
     }
 
     /// `eye_position()` of a player whose feet are at [param at].
     fn eyes(&self, who: &Gd<Object>, own: bool, at: Vector3, crouch: f64) -> Vector3 {
         self.asked(who, own, &self.keys.eye_position)
-            .unwrap_or_else(|| at + Vector3::new(0.0, (EYES + (EYES_LOW - EYES) * crouch.max(0.0)) as f32, 0.0))
+            .unwrap_or_else(|| {
+                at + Vector3::new(
+                    0.0,
+                    (EYES + (EYES_LOW - EYES) * crouch.max(0.0)) as f32,
+                    0.0,
+                )
+            })
     }
 
     /// A player and its motor's state.
     fn moved(&self, who: &Variant) -> Option<(Gd<Object>, Gd<Object>)> {
         let who = who.try_to::<Gd<Object>>().ok()?;
-        let state = held::<Object>(&held::<Object>(&who, &self.keys.controller)?, &self.keys.state)?;
+        let state = held::<Object>(
+            &held::<Object>(&who, &self.keys.controller)?,
+            &self.keys.state,
+        )?;
         Some((who, state))
     }
 }
 
 /// A dictionary's whole number for [param key]; 0 when it has none.
 fn whole(of: &AnyDictionary, key: &Variant) -> i64 {
-    of.get(key).and_then(|n| n.try_to::<i64>().ok()).unwrap_or(0)
+    of.get(key)
+        .and_then(|n| n.try_to::<i64>().ok())
+        .unwrap_or(0)
 }
 
 /// Where somebody looks, from the motor's pitch and yaw in degrees.

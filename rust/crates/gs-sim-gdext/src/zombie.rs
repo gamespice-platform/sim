@@ -300,7 +300,6 @@ impl GSSimZombieBrains {
         crate::calls::hit("GSSimZombieBrains.survivors");
         self.survivors.len() as i32
     }
-
 }
 
 /// What a decision knows about one zombie.
@@ -379,8 +378,9 @@ impl GSSimZombieBrains {
         }
         let (turn, profile) = turn_of(self.names.get_or_insert_with(Names::new), character)?;
         if self.store.len() >= self.sweep_at.max(SWEEP_FIRST) {
-            self.store
-                .retain(|&id, _| Gd::<Object>::try_from_instance_id(InstanceId::from_i64(id)).is_ok());
+            self.store.retain(|&id, _| {
+                Gd::<Object>::try_from_instance_id(InstanceId::from_i64(id)).is_ok()
+            });
             self.sweep_at = self.store.len() * 2;
         }
         let e = Stored {
@@ -396,7 +396,14 @@ impl GSSimZombieBrains {
     }
 
     /// Turns and walks the brain `key` one step; `rough` when its path can be left for a straight walk once it is stuck.
-    pub(crate) fn walk(&mut self, key: i64, character: &Gd<Object>, stuck_seconds: f64, w: &Walk, rough: bool) -> Option<SteerOut> {
+    pub(crate) fn walk(
+        &mut self,
+        key: i64,
+        character: &Gd<Object>,
+        stuck_seconds: f64,
+        w: &Walk,
+        rough: bool,
+    ) -> Option<SteerOut> {
         let e = self.entry(key, character, stuck_seconds)?;
         let mut turn = e.turn;
         let out = steer::steer(
@@ -441,7 +448,15 @@ impl GSSimZombieBrains {
         delta: f64,
     ) -> Option<Option<Vec3>> {
         let mut e = self.entry(key, character, stuck_seconds)?;
-        let look = steer::face(&mut e.turn, &e.profile, here, facing, v3(facing_at_tick), v3(direction), delta);
+        let look = steer::face(
+            &mut e.turn,
+            &e.profile,
+            here,
+            facing,
+            v3(facing_at_tick),
+            v3(direction),
+            delta,
+        );
         self.store.insert(key, e);
         Some(look)
     }
@@ -451,7 +466,10 @@ impl GSSimZombieBrains {
 pub(crate) fn pose(body: &Gd<Node3D>) -> (Vec3, Vec3) {
     let xf = body.get_global_transform();
     let r = &xf.basis.rows;
-    (v3(xf.origin), -Vec3::new(r[0].z, r[1].z, r[2].z).normalized())
+    (
+        v3(xf.origin),
+        -Vec3::new(r[0].z, r[1].z, r[2].z).normalized(),
+    )
 }
 
 /// A character's turn state and tuning, as `GSNpcAiCharacter` keeps them; `None` when one is missing.

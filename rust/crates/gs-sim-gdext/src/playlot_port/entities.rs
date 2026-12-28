@@ -12,7 +12,10 @@ use super::{object, soldier};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 
-static ENTITY: Stock = Stock::new("playlot_entity.gd", &["entity_tick", "_entity_tick", "row_to_sense"]);
+static ENTITY: Stock = Stock::new(
+    "playlot_entity.gd",
+    &["entity_tick", "_entity_tick", "row_to_sense"],
+);
 const WHOLE: u32 = 1;
 const TICK: u32 = 2;
 const ROW: u32 = 4;
@@ -45,7 +48,8 @@ thread_local! {
 
 /// `GSPropInstance.is_held` of the entity's prop.
 fn is_held(entity: &Gd<Object>, k: &Keys) -> bool {
-    held::<Object>(entity, &k.instance).is_some_and(|prop| !read::<StringName>(&prop, &k.held_by).is_empty())
+    held::<Object>(entity, &k.instance)
+        .is_some_and(|prop| !read::<StringName>(&prop, &k.held_by).is_empty())
 }
 
 /// One entity's tick: a held one only ages. A held entity is furniture; one that kept walking would fight the physics
@@ -70,7 +74,10 @@ fn tick_one(mut entity: Gd<Object>, delta: f64, own: u32, at: &Cell<Option<i64>>
 
 /// An armed NPC's senses row when it may look at `now` with everybody else, marked as looked for at `tick`.
 fn soldier_row(mut entity: Gd<Object>, now: f64, tick: i64, k: &Keys) -> Option<Gd<Object>> {
-    if read::<bool>(&entity, &k.dead) || held::<Object>(&entity, &k.brain).is_none() || is_held(&entity, k) {
+    if read::<bool>(&entity, &k.dead)
+        || held::<Object>(&entity, &k.brain).is_none()
+        || is_held(&entity, k)
+    {
         return None;
     }
     let row = held::<Object>(&entity, &k.npc)?;

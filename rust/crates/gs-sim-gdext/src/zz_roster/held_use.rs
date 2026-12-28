@@ -17,7 +17,9 @@ fn by_entity(scene: &Scene, entity: i64) -> Option<Gd<Object>> {
             .players
             .iter_shared()
             .filter_map(|(_, player)| player.try_to::<Gd<Object>>().ok())
-            .find(|player| player.is_instance_valid() && read::<i64>(player, &k.entity_id) == entity)
+            .find(|player| {
+                player.is_instance_valid() && read::<i64>(player, &k.entity_id) == entity
+            })
     })
 }
 
@@ -33,14 +35,25 @@ fn hold_ok(player: &Gd<Object>, consumables: &Gd<Object>) -> bool {
     let health = crate::zz_survivor::object(player.get("health"))
         .map_or(0.0, |health| say::<f64>(&health, "health"));
     let real = (health - say::<f64>(player, "temp_health")).max(0.0);
-    let at: AnyDictionary = consumables.get("_health_at").try_to().unwrap_or_else(|_| crate::any_dict::no_dict());
+    let at: AnyDictionary = consumables
+        .get("_health_at")
+        .try_to()
+        .unwrap_or_else(|_| crate::any_dict::no_dict());
     let id = KEYS.with(|k| player.get(&k.player_id));
-    let began = at.get(&id).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+    let began = at
+        .get(&id)
+        .and_then(|v| v.try_to::<f64>().ok())
+        .unwrap_or(0.0);
     real >= began - 0.01
 }
 
 /// `ZzConsumables.heal_ok`: unhurt, and for somebody else near them with the aim on them and nothing between.
-fn heal_ok(scene: &mut Scene, player: &Gd<Object>, who: &Gd<Object>, consumables: &Gd<Object>) -> bool {
+fn heal_ok(
+    scene: &mut Scene,
+    player: &Gd<Object>,
+    who: &Gd<Object>,
+    consumables: &Gd<Object>,
+) -> bool {
     if !hold_ok(player, consumables) {
         return false;
     }
@@ -50,7 +63,8 @@ fn heal_ok(scene: &mut Scene, player: &Gd<Object>, who: &Gd<Object>, consumables
     if !say::<bool>(consumables, "heal_others") {
         return false;
     }
-    let (Some((_, eye)), Some((feet, _)), Some(aim)) = (stand(player), stand(who), aim(player)) else {
+    let (Some((_, eye)), Some((feet, _)), Some(aim)) = (stand(player), stand(who), aim(player))
+    else {
         return false;
     };
     let middle = feet + Vector3::UP;
@@ -58,7 +72,11 @@ fn heal_ok(scene: &mut Scene, player: &Gd<Object>, who: &Gd<Object>, consumables
         return false;
     }
     let to = middle - eye;
-    let to = if to.length_squared() > 0.0 { to.normalized() } else { Vector3::ZERO };
+    let to = if to.length_squared() > 0.0 {
+        to.normalized()
+    } else {
+        Vector3::ZERO
+    };
     f64::from(to.dot(aim)) >= scene.setting("heal_hold_dot")
         && scene
             .game
@@ -90,9 +108,12 @@ pub(super) fn valid_here(scene: &mut Scene, player: &Gd<Object>) -> Option<bool>
                 && is_up(&who)
                 && heal_ok(scene, player, &who, &consumables?)
         }
-        "pills" => KEYS.with(|k| read::<i64>(player, &k.pills)) > 0 && hold_ok(player, &consumables?),
+        "pills" => {
+            KEYS.with(|k| read::<i64>(player, &k.pills)) > 0 && hold_ok(player, &consumables?)
+        }
         "deploy" => {
-            hands::carries(player) && f64::from(drift(player)?) <= scene.setting("box_deploy_radius")
+            hands::carries(player)
+                && f64::from(drift(player)?) <= scene.setting("box_deploy_radius")
         }
         _ => return None,
     })
@@ -123,7 +144,8 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
     if !keyed || !still_valid(scene, &player, &what) {
         if keyed
             && what == "heal"
-            && let Some(mut consumables) = KEYS.with(|k| alive::<Object>(&scene.game, &k.consumables))
+            && let Some(mut consumables) =
+                KEYS.with(|k| alive::<Object>(&scene.game, &k.consumables))
         {
             consumables.call("lock", &[player.to_variant()]);
         }
@@ -147,6 +169,10 @@ pub(super) fn advance(scene: &mut Scene, player: &Gd<Object>, held: i64, fire_no
         return;
     }
     scene.tell("cancel_use", &[player.to_variant()]);
-    let args = [player.to_variant(), StringName::from(what.as_str()).to_variant(), target.to_variant()];
+    let args = [
+        player.to_variant(),
+        StringName::from(what.as_str()).to_variant(),
+        target.to_variant(),
+    ];
     scene.tell("_finish_use", &args);
 }

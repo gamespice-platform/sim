@@ -184,7 +184,10 @@ fn step(
     let args = [tick.to_variant(), delta.to_variant()];
     if let Some(hulls) = hulls {
         let work = Callable::from_object_method(&*player, &k.simulate).bind(&args);
-        hulls.call(&k.around, &[id.clone(), tick.to_variant(), work.to_variant()]);
+        hulls.call(
+            &k.around,
+            &[id.clone(), tick.to_variant(), work.to_variant()],
+        );
     } else {
         player.call(&k.simulate, &args);
     }

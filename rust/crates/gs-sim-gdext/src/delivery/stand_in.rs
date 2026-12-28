@@ -52,16 +52,81 @@ const WALK_FLOOR: f32 = -12.0;
 const WALK_STEP_MAX: f32 = 4.0;
 
 names!(Keys {
-    drivers, config, bank, trucks, routes, route_order, gates, land, lot, tick, accounts, account, starter,
-    is_unlocked, stand_in_skill, quick_start, stand_in_speed, stand_in_road_seconds,
-    is_bot, assisted, idle, on_foot, walk_at, walk_yaw, walker, truck, trailer, trip, command, autopilot,
-    bot_route, bot_planned, bot_clock,
-    state, route_id, distance, decks, half_length, _wheels, instance, alive, node,
-    sellers, roads, heights, nx, nz, cell, origin,
-    waypoint_radius, arrive_radius, look_ahead, target_speed, corner_slowdown, brake_gain, arrive_slowdown,
-    steering_response_deg, handbrake_angle_deg, handbrake_min_speed, stuck_speed, stuck_time, reverse_time,
-    counter_steer_reversing, route, index, _stuck_for, _reversing_for, _last_command, cruise,
-    throttle, steer, brake, handbrake, aggression, reaction,
+    drivers,
+    config,
+    bank,
+    trucks,
+    routes,
+    route_order,
+    gates,
+    land,
+    lot,
+    tick,
+    accounts,
+    account,
+    starter,
+    is_unlocked,
+    stand_in_skill,
+    quick_start,
+    stand_in_speed,
+    stand_in_road_seconds,
+    is_bot,
+    assisted,
+    idle,
+    on_foot,
+    walk_at,
+    walk_yaw,
+    walker,
+    truck,
+    trailer,
+    trip,
+    command,
+    autopilot,
+    bot_route,
+    bot_planned,
+    bot_clock,
+    state,
+    route_id,
+    distance,
+    decks,
+    half_length,
+    _wheels,
+    instance,
+    alive,
+    node,
+    sellers,
+    roads,
+    heights,
+    nx,
+    nz,
+    cell,
+    origin,
+    waypoint_radius,
+    arrive_radius,
+    look_ahead,
+    target_speed,
+    corner_slowdown,
+    brake_gain,
+    arrive_slowdown,
+    steering_response_deg,
+    handbrake_angle_deg,
+    handbrake_min_speed,
+    stuck_speed,
+    stuck_time,
+    reverse_time,
+    counter_steer_reversing,
+    route,
+    index,
+    _stuck_for,
+    _reversing_for,
+    _last_command,
+    cruise,
+    throttle,
+    steer,
+    brake,
+    handbrake,
+    aggression,
+    reaction,
 });
 
 /// The lot and the land round it, taken once a tick.
@@ -98,7 +163,10 @@ impl World {
 
     /// `DdLand.height_at`: the two triangles a cell is drawn and collides as.
     fn height(&self, k: &Keys, x: f32, z: f32) -> f32 {
-        let (nx, nz) = (read::<i64>(&self.land, &k.nx), read::<i64>(&self.land, &k.nz));
+        let (nx, nz) = (
+            read::<i64>(&self.land, &k.nx),
+            read::<i64>(&self.land, &k.nz),
+        );
         let cell = read::<f64>(&self.land, &k.cell);
         if nx < 2 || nz < 2 || cell <= 0.0 {
             return SEA_FLOOR;
@@ -116,7 +184,12 @@ impl World {
         let heights: PackedFloat32Array = read(&self.land, &k.heights);
         let row = nx as usize;
         let at = |x: usize, z: usize| heights.get(z * row + x).unwrap_or(SEA_FLOOR);
-        let (a, b, c, d) = (at(gx, gz), at(gx + 1, gz), at(gx + 1, gz + 1), at(gx, gz + 1));
+        let (a, b, c, d) = (
+            at(gx, gz),
+            at(gx + 1, gz),
+            at(gx + 1, gz + 1),
+            at(gx, gz + 1),
+        );
         if tx >= tz {
             a + (b - a) * tx + (c - b) * tz
         } else {
@@ -162,7 +235,10 @@ impl World {
             if here.z > LANE_Z {
                 out.push(self.lot.to_global(Vector3::new(here.x, 0.0, LANE_Z)));
             }
-            out.push(self.lot.to_global(Vector3::new(exit.x, 0.0, (LANE_Z + exit.z) * 0.5)));
+            out.push(
+                self.lot
+                    .to_global(Vector3::new(exit.x, 0.0, (LANE_Z + exit.z) * 0.5)),
+            );
         } else {
             let mut best = f32::INFINITY;
             for (i, p) in line.iter().enumerate() {
@@ -239,7 +315,8 @@ impl GSSimDeliveryStandIns {
             .iter_shared()
             .filter_map(|(key, driver)| Some((key, driver.try_to::<Obj>().ok()?)))
             .collect();
-        let steered = |d: &Obj| read::<bool>(d, &self.k.is_bot) || read::<bool>(d, &self.k.assisted);
+        let steered =
+            |d: &Obj| read::<bool>(d, &self.k.is_bot) || read::<bool>(d, &self.k.assisted);
         if !drivers.iter().any(|(_, d)| steered(d)) {
             self.commands.clear();
             self.ways.clear();
@@ -287,9 +364,28 @@ impl GSSimDeliveryStandIns {
                 continue;
             };
             if on_foot {
-                self.on_foot(&game, world, key, &mut driver, roaming.as_ref(), delta, &mut out);
+                self.on_foot(
+                    &game,
+                    world,
+                    key,
+                    &mut driver,
+                    roaming.as_ref(),
+                    delta,
+                    &mut out,
+                );
             } else if let Some(truck) = roaming {
-                self.to_gate(&game, &config, world, key, &mut driver, &truck, &drivers, &given, delta, &mut out);
+                self.to_gate(
+                    &game,
+                    &config,
+                    world,
+                    key,
+                    &mut driver,
+                    &truck,
+                    &drivers,
+                    &given,
+                    delta,
+                    &mut out,
+                );
             }
         }
         let here: Vec<InstanceId> = drivers.iter().map(|(_, d)| d.instance_id()).collect();
@@ -303,7 +399,9 @@ impl GSSimDeliveryStandIns {
     fn tune_by(&self, mut game: Obj, mut autopilot: Obj) {
         let k = &self.k;
         let skill = game.call(&k.stand_in_skill, &[]).try_to::<Obj>();
-        let (Ok(skill), Some(medium), Some(config)) = (skill, &self.medium, held::<Object>(&game, &k.config)) else {
+        let (Ok(skill), Some(medium), Some(config)) =
+            (skill, &self.medium, held::<Object>(&game, &k.config))
+        else {
             return;
         };
         let bold = read::<f64>(&skill, &k.aggression) - read::<f64>(medium, &k.aggression);
@@ -311,7 +409,11 @@ impl GSSimDeliveryStandIns {
         let slow = read::<f64>(medium, &k.reaction) / read::<f64>(&skill, &k.reaction).max(0.05);
         write(&mut autopilot, &k.target_speed, cruise);
         autopilot.set_meta(&k.cruise, &cruise.to_variant());
-        write(&mut autopilot, &k.brake_gain, (BRAKE * slow).clamp(0.5, 4.0));
+        write(
+            &mut autopilot,
+            &k.brake_gain,
+            (BRAKE * slow).clamp(0.5, 4.0),
+        );
     }
 
     fn brake(&self, driver: &mut Obj) {
@@ -342,7 +444,8 @@ impl GSSimDeliveryStandIns {
             }
             return;
         }
-        let Some(mut autopilot) = held::<Object>(driver, &k.autopilot).filter(|_| state == DRIVING) else {
+        let Some(mut autopilot) = held::<Object>(driver, &k.autopilot).filter(|_| state == DRIVING)
+        else {
             return;
         };
         let cruise = autopilot
@@ -360,7 +463,9 @@ impl GSSimDeliveryStandIns {
             .and_then(|route| route.try_to::<Obj>().ok())
             .and_then(|route| held::<GSSimBridgeDecks>(&route, &k.decks))
             .map_or(f64::INFINITY, |decks| {
-                decks.bind().safe_speed(read(trip, &k.distance), load, BRIDGE_LOOKAHEAD)
+                decks
+                    .bind()
+                    .safe_speed(read(trip, &k.distance), load, BRIDGE_LOOKAHEAD)
             });
         write(&mut autopilot, &k.target_speed, cruise.min(safe.max(2.0)));
         self.steer(driver, autopilot, truck, delta);
@@ -382,10 +487,9 @@ impl GSSimDeliveryStandIns {
             .and_then(|i| held::<Node3D>(&i, &k.node));
         let stick = if let Some(body) = body {
             let route: PackedVector3Array = read(&autopilot, &k.route);
-            let known = self
-                .ways
-                .get(&id)
-                .is_some_and(|w| w.of.len() == route.len() && w.of.as_slice().as_ptr() == route.as_slice().as_ptr());
+            let known = self.ways.get(&id).is_some_and(|w| {
+                w.of.len() == route.len() && w.of.as_slice().as_ptr() == route.as_slice().as_ptr()
+            });
             if !known {
                 let points = route.as_slice().iter().map(|&p| v3(p)).collect();
                 self.ways.insert(id, Way { of: route, points });
@@ -413,7 +517,8 @@ impl GSSimDeliveryStandIns {
                 stuck_for: n(&k._stuck_for),
                 reversing_for: n(&k._reversing_for),
             };
-            let asked = held::<Object>(&autopilot, &k._last_command).map_or(0.0, |c| read(&c, &k.throttle));
+            let asked =
+                held::<Object>(&autopilot, &k._last_command).map_or(0.0, |c| read(&c, &k.throttle));
             let at = body.get_global_transform();
             let velocity = body
                 .try_cast::<RigidBody3D>()
@@ -435,7 +540,13 @@ impl GSSimDeliveryStandIns {
             write(&mut autopilot, &k.state, IDLE);
             Stick::default()
         };
-        let sane = |v: f64, low: f64| if v.is_finite() { v.clamp(low, 1.0) } else { 0.0 };
+        let sane = |v: f64, low: f64| {
+            if v.is_finite() {
+                v.clamp(low, 1.0)
+            } else {
+                0.0
+            }
+        };
         write(&mut command, &k.throttle, sane(stick.throttle, -1.0));
         write(&mut command, &k.steer, sane(stick.steer, -1.0));
         write(&mut command, &k.brake, sane(stick.brake, 0.0));
@@ -503,7 +614,13 @@ impl GSSimDeliveryStandIns {
     }
 
     /// Where one on foot goes: its parked truck's door, or the salesperson of the truck it drives.
-    fn errand(&self, game: &Obj, world: &World, key: &Variant, parked: Option<&Gd<RigidBody3D>>) -> Option<Vector3> {
+    fn errand(
+        &self,
+        game: &Obj,
+        world: &World,
+        key: &Variant,
+        parked: Option<&Gd<RigidBody3D>>,
+    ) -> Option<Vector3> {
         let k = &self.k;
         if let Some(truck) = parked {
             return Some(self.door(world, truck));
@@ -537,7 +654,8 @@ impl GSSimDeliveryStandIns {
             .try_normalized()
             .unwrap_or(Vector3::FORWARD);
         let left = Vector3::new(flat.z, 0.0, -flat.x);
-        let mut spot = at.origin + left * 2.6 + flat * (read::<f64>(truck, &k.half_length) as f32) * 0.3;
+        let mut spot =
+            at.origin + left * 2.6 + flat * (read::<f64>(truck, &k.half_length) as f32) * 0.3;
         spot.y = if world.on_lot(spot, 2.0) {
             world.lot.get_global_position().y
         } else {
@@ -566,7 +684,10 @@ impl GSSimDeliveryStandIns {
         out: &mut VarArray,
     ) {
         let k = &self.k;
-        let Some(target) = self.errand(game, world, key, parked).filter(|t| t.is_finite()) else {
+        let Some(target) = self
+            .errand(game, world, key, parked)
+            .filter(|t| t.is_finite())
+        else {
             write(driver, &k.idle, 5.0);
             return;
         };
@@ -583,7 +704,8 @@ impl GSSimDeliveryStandIns {
         at.y = was.y + (target.y - was.y) * share;
         let yaw = (-flat.x).atan2(-flat.z);
         let step = at - was;
-        let fair = Vector2::new(step.x, step.z).length() <= WALK_STEP_MAX && step.y.abs() <= WALK_STEP_MAX * 2.0;
+        let fair = Vector2::new(step.x, step.z).length() <= WALK_STEP_MAX
+            && step.y.abs() <= WALK_STEP_MAX * 2.0;
         if !fair || !world.walkable(k, at) {
             // The rules say where it is put instead.
             out.push(&varray!["walk", key, at, yaw].to_variant());

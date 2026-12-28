@@ -158,7 +158,11 @@ impl GSSimFcBotTick {
         count_at(&mut phases, "native_calls", at, aimed);
         count_at(&mut phases, "script_calls", at, scripted);
         count(&mut roster, "taken", aimed + scripted);
-        count(&mut roster, "refused", pending.len() as i64 - aimed - scripted);
+        count(
+            &mut roster,
+            "refused",
+            pending.len() as i64 - aimed - scripted,
+        );
         self.probe("bot_after", after);
         let tail = self.lap_start();
         let acted = if phases.get("timing").booleanize() {
@@ -232,7 +236,10 @@ impl GSSimFcBotTick {
             );
         }
         let got = got.try_to::<PackedFloat64Array>().unwrap_or_default();
-        if !native.bind().take(got, minds, players, pending, out.clone()) {
+        if !native
+            .bind()
+            .take(got, minds, players, pending, out.clone())
+        {
             return false;
         }
         self.lap("ba_tail", tail);

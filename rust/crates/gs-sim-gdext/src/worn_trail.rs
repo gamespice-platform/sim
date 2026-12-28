@@ -208,7 +208,11 @@ impl GSSimWornTrail {
             lift: if flat { 0.0 } else { read(emitter, &k.lift) },
             color: rgba(read(&def, &k.color)),
         };
-        self.cull = if flat { 0.0 } else { read(&config, &k.cull_distance) };
+        self.cull = if flat {
+            0.0
+        } else {
+            read(&config, &k.cull_distance)
+        };
         read(&config, &k.enabled)
     }
 

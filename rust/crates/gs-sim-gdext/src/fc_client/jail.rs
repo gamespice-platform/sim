@@ -6,7 +6,11 @@ use godot::classes::StandardMaterial3D;
 use godot::prelude::*;
 
 names!(Keys {
-    enabled, opened_at, open_ticks, cooldown_ticks, visible,
+    enabled,
+    opened_at,
+    open_ticks,
+    cooldown_ticks,
+    visible,
 });
 
 thread_local! {

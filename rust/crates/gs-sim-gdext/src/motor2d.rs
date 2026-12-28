@@ -48,7 +48,10 @@ const INTEGRATE: u32 = 1 << 7;
 const FACING: u32 = 1 << 8;
 const SIMULATE: u32 = 1 << 9;
 static BODY: Stock = Stock::new("gs_2d_body_flat.gd", &["move", "move_through", "reflect"]);
-static RULES: Stock = Stock::new("gs_2d_mass_rules.gd", &["radius_for", "speed_scale", "decay"]);
+static RULES: Stock = Stock::new(
+    "gs_2d_mass_rules.gd",
+    &["radius_for", "speed_scale", "decay"],
+);
 const RADIUS_FOR: u32 = 1;
 const SPEED_SCALE: u32 = 1 << 1;
 const DECAY: u32 = 1 << 2;
@@ -57,7 +60,12 @@ static COMMAND: Stock = Stock::new("gs_2d_command.gd", &["is_pressed"]);
 
 impl Keys {
     /// Only what the mode uses is asked for, unless a game's own hook may ask for more; the rest stays 0.
-    fn tunables(&self, from: &Gd<Object>, rules: Option<&Gd<Object>>, all: bool) -> Option<Tunables> {
+    fn tunables(
+        &self,
+        from: &Gd<Object>,
+        rules: Option<&Gd<Object>>,
+        all: bool,
+    ) -> Option<Tunables> {
         let when = |used: bool, name: &StringName| {
             if used || all {
                 number(from, name)
@@ -312,11 +320,7 @@ impl Scripted<'_, '_, '_> {
     fn held(&self) -> Variant {
         match self.command {
             Some(command) => command.to_variant(),
-            None => self
-                .ground
-                .motor
-                .clone()
-                .call("_empty_command", &[]),
+            None => self.ground.motor.clone().call("_empty_command", &[]),
         }
     }
 
@@ -366,7 +370,13 @@ impl Scripted<'_, '_, '_> {
     }
 
     /// The stock integrate, over whichever body the motor has.
-    fn carry(&mut self, with: &Tunables, state: &mut State, flat: Option<&Flat>, delta: f64) -> bool {
+    fn carry(
+        &mut self,
+        with: &Tunables,
+        state: &mut State,
+        flat: Option<&Flat>,
+        delta: f64,
+    ) -> bool {
         if flat.is_none()
             && let Some(mut body) = self.ground.body.clone()
         {
@@ -469,7 +479,13 @@ impl Hooks for Scripted<'_, '_, '_> {
         }
     }
 
-    fn integrate(&mut self, with: &Tunables, state: &mut State, flat: Option<&Flat>, delta: f64) -> bool {
+    fn integrate(
+        &mut self,
+        with: &Tunables,
+        state: &mut State,
+        flat: Option<&Flat>,
+        delta: f64,
+    ) -> bool {
         if self.owns(INTEGRATE) {
             self.ask("_integrate", state, &[delta.to_variant()]);
             return false;
@@ -584,7 +600,12 @@ impl GSSimMotor2D {
             };
             for (state, command) in pairs {
                 if let Ok(state) = state.try_to::<Gd<Object>>() {
-                    ground.step(&state, command.try_to::<Gd<Object>>().ok().as_ref(), delta, tick);
+                    ground.step(
+                        &state,
+                        command.try_to::<Gd<Object>>().ok().as_ref(),
+                        delta,
+                        tick,
+                    );
                 }
             }
             ground.leave();
@@ -603,9 +624,12 @@ impl GSSimMotor2D {
     #[func]
     fn speed_limit(&self, motor: Gd<Object>, state: Gd<Object>, command: Gd<Object>) -> f64 {
         crate::calls::hit("GSSimMotor2D.speed_limit");
-        stage(motor, &state, Some(&command), |t, hooks, state, command, _| {
-            t.speed_limit(hooks, state, command)
-        })
+        stage(
+            motor,
+            &state,
+            Some(&command),
+            |t, hooks, state, command, _| t.speed_limit(hooks, state, command),
+        )
         .unwrap_or(0.0)
     }
 
@@ -632,17 +656,31 @@ impl GSSimMotor2D {
 
     /// `mode`'s own acceleration, whichever mode the tunables are in.
     #[func]
-    fn drive(&self, motor: Gd<Object>, mode: i64, state: Gd<Object>, command: Gd<Object>, delta: f64) {
+    fn drive(
+        &self,
+        motor: Gd<Object>,
+        mode: i64,
+        state: Gd<Object>,
+        command: Gd<Object>,
+        delta: f64,
+    ) {
         crate::calls::hit("GSSimMotor2D.drive");
-        stage(motor, &state, Some(&command), |t, hooks, state, command, _| {
-            t.drive_as(mode, hooks, state, command, delta);
-        });
+        stage(
+            motor,
+            &state,
+            Some(&command),
+            |t, hooks, state, command, _| {
+                t.drive_as(mode, hooks, state, command, delta);
+            },
+        );
     }
 
     #[func]
     fn brake(&self, motor: Gd<Object>, state: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimMotor2D.brake");
-        stage(motor, &state, None, |t, _, state, _, _| t.brake(state, delta));
+        stage(motor, &state, None, |t, _, state, _, _| {
+            t.brake(state, delta)
+        });
     }
 
     #[func]
@@ -663,14 +701,26 @@ impl GSSimMotor2D {
     #[func]
     fn face(&self, motor: Gd<Object>, state: Gd<Object>, command: Gd<Object>) {
         crate::calls::hit("GSSimMotor2D.face");
-        stage(motor, &state, Some(&command), |t, hooks, state, command, _| {
-            t.face(hooks, state, command);
-        });
+        stage(
+            motor,
+            &state,
+            Some(&command),
+            |t, hooks, state, command, _| {
+                t.face(hooks, state, command);
+            },
+        );
     }
 
     /// `GS2DBodyFlat.move`, written into the script's own `hit`.
     #[func]
-    fn flat_move(&self, body: Gd<Object>, hit: Gd<Object>, from: Vector2, motion: Vector2, radius: f64) {
+    fn flat_move(
+        &self,
+        body: Gd<Object>,
+        hit: Gd<Object>,
+        from: Vector2,
+        motion: Vector2,
+        radius: f64,
+    ) {
         crate::calls::hit("GSSimMotor2D.flat_move");
         KEYS.with(|keys| {
             let Some(flat) = keys.flat(&body) else {
@@ -686,7 +736,13 @@ impl GSSimMotor2D {
 
     /// `GS2DBodyFlat.move_through`: past every obstacle, and still inside the bounds.
     #[func]
-    fn flat_through(&self, body: Gd<Object>, from: Vector2, motion: Vector2, radius: f64) -> Vector2 {
+    fn flat_through(
+        &self,
+        body: Gd<Object>,
+        from: Vector2,
+        motion: Vector2,
+        radius: f64,
+    ) -> Vector2 {
         crate::calls::hit("GSSimMotor2D.flat_through");
         let to = from + motion;
         KEYS.with(|keys| {

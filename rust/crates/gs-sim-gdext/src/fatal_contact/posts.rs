@@ -25,7 +25,10 @@ const BREAK_MOVE: i64 = 2;
 const FEET_TO_METRES: f64 = 0.3048;
 
 /// What a class derived from the game's own script may still replace; the bits of `Ctx::own`.
-static GAME: Stock = Stock::new("fc_game_idle.gd", &["_note_protected_action", "_post_outcome"]);
+static GAME: Stock = Stock::new(
+    "fc_game_idle.gd",
+    &["_note_protected_action", "_post_outcome"],
+);
 const NOTE: u32 = 1;
 const POST: u32 = 2;
 
@@ -97,17 +100,30 @@ impl GSSimFcPosts {
     /// The players whose rigs the last flush could not step natively (the census names why).
     #[func]
     fn turned_down(&self) -> VarArray {
-        self.declined.borrow().iter().map(|p| p.to_variant()).collect()
+        self.declined
+            .borrow()
+            .iter()
+            .map(|p| p.to_variant())
+            .collect()
     }
 
     /// Queues `player`'s idle weapon tick. `row` is its row of the motor `batch`, or -1 to read its state.
     #[func]
-    pub(crate) fn queue(&self, id: i64, player: Obj, motion: Variant, batch: Option<Obj>, row: i64) {
+    pub(crate) fn queue(
+        &self,
+        id: i64,
+        player: Obj,
+        motion: Variant,
+        batch: Option<Obj>,
+        row: i64,
+    ) {
         crate::calls::hit("GSSimFcPosts.queue");
         KEYS.with(|k| {
             let at = input_row(&player, batch, row, k);
             self.input.borrow_mut().extend_from_slice(&at);
-            self.waiting.borrow_mut().push(Waiting { id, player, motion });
+            self.waiting
+                .borrow_mut()
+                .push(Waiting { id, player, motion });
         });
     }
 
@@ -121,12 +137,19 @@ impl GSSimFcPosts {
             let input = self.input.take();
             let began = clock();
             let rows: PackedFloat64Array = native
-                .call(&k.run_rows, &[PackedFloat64Array::from(input.as_slice()).to_variant()])
+                .call(
+                    &k.run_rows,
+                    &[PackedFloat64Array::from(input.as_slice()).to_variant()],
+                )
                 .try_to()
                 .unwrap_or_default();
             let rows = rows.as_slice();
             if rows.len() < queue.len() * ROW {
-                godot_error!("GSSimFcPosts: {} posture floats for {} players", rows.len(), queue.len());
+                godot_error!(
+                    "GSSimFcPosts: {} posture floats for {} players",
+                    rows.len(),
+                    queue.len()
+                );
                 return PackedInt64Array::from(&[0; 8]);
             }
             let stepping = clock();
@@ -170,7 +193,9 @@ impl GSSimFcPosts {
             let ctx = Ctx::new(game, fast, k);
             let mut posted = Posted::default();
             for (i, &id) in ids.as_slice().iter().enumerate() {
-                let player = players.get(&id.to_variant()).and_then(|p| p.try_to::<Obj>().ok());
+                let player = players
+                    .get(&id.to_variant())
+                    .and_then(|p| p.try_to::<Obj>().ok());
                 let out = outcomes.get(i).and_then(|o| o.try_to::<Obj>().ok());
                 if let (Some(player), Some(out)) = (player, out) {
                     let motion = moves.get(i).unwrap_or_default();
@@ -262,7 +287,14 @@ impl GSSimFcPosts {
                 let rig = held::<Object>(&w.player, &k.weapons)?;
                 let command = held::<Object>(&w.player, &k._command)?;
                 let tick = read::<i64>(&w.player, &k._posture_tick);
-                idle_step(rig, command, tick, read::<bool>(&w.player, &k._cool_now), row, true)
+                idle_step(
+                    rig,
+                    command,
+                    tick,
+                    read::<bool>(&w.player, &k._cool_now),
+                    row,
+                    true,
+                )
             })
             .collect();
         let mut declined = Vec::new();
@@ -270,11 +302,15 @@ impl GSSimFcPosts {
             if out.is_some() {
                 continue;
             }
-            let args = [PackedFloat64Array::from(row).to_variant(), (row[ROW - 1] != 0.0).to_variant()];
+            let args = [
+                PackedFloat64Array::from(row).to_variant(),
+                (row[ROW - 1] != 0.0).to_variant(),
+            ];
             *out = w.player.clone().call(&k.tick_idle_row, &args).try_to().ok();
             declined.push(w.player.clone());
         }
-        self.stepped.set(self.stepped.get() + (queue.len() - declined.len()) as i64);
+        self.stepped
+            .set(self.stepped.get() + (queue.len() - declined.len()) as i64);
         *self.declined.borrow_mut() = declined;
         outs
     }
@@ -300,15 +336,37 @@ impl<'a> Ctx<'a> {
     }
 
     /// The game's `_post_outcome` when its class has one of its own, else [`Self::post`].
-    fn route(&self, id: i64, player: &Obj, motion: &Variant, out: &Obj, shots: &AnyArray, posted: &mut Posted) {
+    fn route(
+        &self,
+        id: i64,
+        player: &Obj,
+        motion: &Variant,
+        out: &Obj,
+        shots: &AnyArray,
+        posted: &mut Posted,
+    ) {
         if self.own & POST == 0 {
             return self.post(id, player, motion, out, shots, posted);
         }
-        let args = [id.to_variant(), player.to_variant(), motion.clone(), out.to_variant(), shots.to_variant()];
+        let args = [
+            id.to_variant(),
+            player.to_variant(),
+            motion.clone(),
+            out.to_variant(),
+            shots.to_variant(),
+        ];
         self.game.clone().call(&self.k._post_outcome, &args);
     }
 
-    fn post(&self, id: i64, player: &Obj, motion: &Variant, out: &Obj, shots: &AnyArray, posted: &mut Posted) {
+    fn post(
+        &self,
+        id: i64,
+        player: &Obj,
+        motion: &Variant,
+        out: &Obj,
+        shots: &AnyArray,
+        posted: &mut Posted,
+    ) {
         let k = self.k;
         let fired = list(out, &k.shots);
         let count = fired.as_ref().map_or(0, |f| f.len());
@@ -322,19 +380,31 @@ impl<'a> Ctx<'a> {
         posted.shots += count as i64;
         let mut game = self.game.clone();
         if let Some(fired) = fired.filter(|f| !f.is_empty()) {
-            shots.to_variant().call(&k.append_array, &[fired.to_variant()]);
+            shots
+                .to_variant()
+                .call(&k.append_array, &[fired.to_variant()]);
         }
         if self.debug {
-            game.call(&k._debug_fire, &[id.to_variant(), player.to_variant(), out.to_variant()]);
+            game.call(
+                &k._debug_fire,
+                &[id.to_variant(), player.to_variant(), out.to_variant()],
+            );
         }
         if self.own & NOTE == 0 {
             self.note(id, player, motion, count > 0);
         } else {
-            let args = [id.to_variant(), player.to_variant(), motion.clone(), (count > 0).to_variant()];
+            let args = [
+                id.to_variant(),
+                player.to_variant(),
+                motion.clone(),
+                (count > 0).to_variant(),
+            ];
             game.call(&k._note_protected_action, &args);
         }
         if count > 0 || launched {
-            if let (Some(mut horde), Some(state)) = (held::<Object>(&game, &k.horde), state(player, k)) {
+            if let (Some(mut horde), Some(state)) =
+                (held::<Object>(&game, &k.horde), state(player, k))
+            {
                 horde.call(&k.note_fire, &[id.to_variant(), state.get(&k.position)]);
             }
         }
@@ -359,33 +429,45 @@ impl<'a> Ctx<'a> {
         let breaks = read::<i64>(&config, &k.spawn_protection_break);
         let feet = read::<f64>(&config, &k.spawn_protection_move_feet);
         let moved = motion.try_to::<Obj>().is_ok_and(|m| {
-            read::<Vector2>(&m, &k.motion) != Vector2::ZERO || read::<i64>(&m, &k.buttons) & JUMP != 0
+            read::<Vector2>(&m, &k.motion) != Vector2::ZERO
+                || read::<i64>(&m, &k.buttons) & JUMP != 0
         });
         if (fired && breaks & BREAK_FIRE != 0) || (moved && breaks & BREAK_MOVE != 0) {
             self.end(id);
         } else if feet > 0.0 {
             // From where the protection started (the first protected tick), any direction.
             let here = read::<Vector3>(player, &k.global_position);
-            let from = self.anchors.as_ref().and_then(|a| a.get(&id.to_variant())).and_then(|a| a.try_to::<Vector3>().ok());
+            let from = self
+                .anchors
+                .as_ref()
+                .and_then(|a| a.get(&id.to_variant()))
+                .and_then(|a| a.try_to::<Vector3>().ok());
             match from {
                 None => {
                     if let Some(anchors) = &self.anchors {
-                        anchors.to_variant().call(&k.set, &[id.to_variant(), here.to_variant()]);
+                        anchors
+                            .to_variant()
+                            .call(&k.set, &[id.to_variant(), here.to_variant()]);
                     }
                 }
-                Some(from) if f64::from(from.distance_to(here)) > feet * FEET_TO_METRES => self.end(id),
+                Some(from) if f64::from(from.distance_to(here)) > feet * FEET_TO_METRES => {
+                    self.end(id)
+                }
                 Some(_) => {}
             }
         }
         // The spawn window only: `invulnerable` (the match-end hold, god mode) is no spawn.
-        let until = held::<Object>(player, &k.health).map_or(-1, |h| read::<i64>(&h, &k.invulnerable_until_tick));
+        let until = held::<Object>(player, &k.health)
+            .map_or(-1, |h| read::<i64>(&h, &k.invulnerable_until_tick));
         let bubble = read::<bool>(&config, &k.spawn_protection_bubble);
         write(&mut p, &k.protected_view, bubble && self.tick <= until);
         write(&mut p, &k.invulnerable_view, self.protected(player));
     }
 
     fn end(&self, id: i64) {
-        self.game.clone().call(&self.k.end_spawn_protection, &[id.to_variant()]);
+        self.game
+            .clone()
+            .call(&self.k.end_spawn_protection, &[id.to_variant()]);
     }
 
     fn clear(&self, id: i64, player: &Obj) {
@@ -419,7 +501,9 @@ fn input_row(player: &Obj, batch: Option<Obj>, row: i64, k: &Keys) -> [f64; ROW]
         at[3] = read(&state, &k.crouch_fraction);
         at[6] = f64::from(read::<bool>(&state, &k.sprinting));
         let batch = batch.filter(|b| {
-            row >= 0 && read::<i64>(b, &k._applied_row) == row && !read::<bool>(player, &k._post_moved)
+            row >= 0
+                && read::<i64>(b, &k._applied_row) == row
+                && !read::<bool>(player, &k._post_moved)
         });
         let answer = batch.and_then(|b| {
             let out = read::<PackedFloat64Array>(&b, &k._out);
@@ -445,7 +529,9 @@ fn input_row(player: &Obj, batch: Option<Obj>, row: i64, k: &Keys) -> [f64; ROW]
         }
     }
     at[7] = read::<i64>(player, &k._posture_tick) as f64;
-    at[8] = held::<Object>(player, &k.health).map_or(-1.0, |h| read::<i64>(&h, &k.last_damage_tick) as f64);
-    at[9] = held::<Object>(player, &k.arsenal).map_or(0.0, |a| read::<i64>(&a, &k.tick_rate) as f64);
+    at[8] = held::<Object>(player, &k.health)
+        .map_or(-1.0, |h| read::<i64>(&h, &k.last_damage_tick) as f64);
+    at[9] =
+        held::<Object>(player, &k.arsenal).map_or(0.0, |a| read::<i64>(&a, &k.tick_rate) as f64);
     at
 }

@@ -284,7 +284,11 @@ fn smoothstep(from: f64, to: f64, x: f64) -> f64 {
 }
 
 /// The body's rules, read again only when the last body had others.
-pub(super) fn limits_of<'a>(k: &Keys, body: &Gd<Node>, kept: &'a mut Option<Limits>) -> Option<&'a Limits> {
+pub(super) fn limits_of<'a>(
+    k: &Keys,
+    body: &Gd<Node>,
+    kept: &'a mut Option<Limits>,
+) -> Option<&'a Limits> {
     let rules = held::<Object>(body, &k.rules)?;
     let of = rules.instance_id();
     if kept.as_ref().is_none_or(|l| l.of != of) {

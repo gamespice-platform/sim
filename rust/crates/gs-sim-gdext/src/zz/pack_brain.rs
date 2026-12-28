@@ -73,12 +73,22 @@ static SCRIPTS: LazyLock<Mutex<HashMap<i64, Option<bool>>>> = LazyLock::new(Mute
 fn wrapper(brain: &Gd<Object>) -> Option<bool> {
     let script = brain.get_script()?;
     let id = script.instance_id().to_i64();
-    if let Some(known) = SCRIPTS.lock().unwrap_or_else(PoisonError::into_inner).get(&id) {
+    if let Some(known) = SCRIPTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&id)
+    {
         return *known;
     }
-    let found = script.get_path().to_string().starts_with(WRAPPERS).then(|| {
-        script.get_base_script().is_some_and(think::script_thinks_itself)
-    });
+    let found = script
+        .get_path()
+        .to_string()
+        .starts_with(WRAPPERS)
+        .then(|| {
+            script
+                .get_base_script()
+                .is_some_and(think::script_thinks_itself)
+        });
     SCRIPTS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -97,7 +107,9 @@ const FINISH: i64 = 1;
 const THINK: i64 = 2;
 
 fn number(d: &VarDictionary, key: &str, fallback: f64) -> f64 {
-    d.get(key).and_then(|v| v.try_to_relaxed().ok()).unwrap_or(fallback)
+    d.get(key)
+        .and_then(|v| v.try_to_relaxed().ok())
+        .unwrap_or(fallback)
 }
 
 fn now(k: &PackKeys, brain: &Gd<Object>) -> Option<f64> {
@@ -119,7 +131,10 @@ fn keep_forced(k: &PackKeys, z: &Z) {
     if forced.is_empty() {
         return;
     }
-    if !z.ask(&k.survivor_alive, &[forced.to_variant()]).booleanize() {
+    if !z
+        .ask(&k.survivor_alive, &[forced.to_variant()])
+        .booleanize()
+    {
         write(&mut z.b.clone(), &k.forced, StringName::default());
         return;
     }
@@ -144,7 +159,12 @@ fn follow_lure(k: &PackKeys, z: &Z, delta: f64) {
         return;
     }
     let cfg: VarDictionary = read(brain, &k.cfg);
-    motion::steer_along_path(brain, lure, number(&cfg, "walk_speed", 3.0) * lured_scale(k, brain), delta);
+    motion::steer_along_path(
+        brain,
+        lure,
+        number(&cfg, "walk_speed", 3.0) * lured_scale(k, brain),
+        delta,
+    );
 }
 
 /// The brain's `_scale(&"speed_scale")`, 1 for a brain without one.
@@ -154,25 +174,46 @@ fn lured_scale(k: &PackKeys, brain: &Gd<Object>) -> f64 {
     }
     if !crate::pack_factor::stock_brain(brain) {
         let with = [k.speed_scale.to_variant()];
-        return brain.clone().call(&k.scale, &with).try_to_relaxed().unwrap_or(1.0);
+        return brain
+            .clone()
+            .call(&k.scale, &with)
+            .try_to_relaxed()
+            .unwrap_or(1.0);
     }
-    let adapter = held::<Object>(brain, &k.pack_body)
-        .or_else(|| brain.clone().call(&k.body, &[]).try_to::<Option<Gd<Object>>>().ok().flatten());
-    let Some(mut adapter) = adapter else { return 1.0 };
+    let adapter = held::<Object>(brain, &k.pack_body).or_else(|| {
+        brain
+            .clone()
+            .call(&k.body, &[])
+            .try_to::<Option<Gd<Object>>>()
+            .ok()
+            .flatten()
+    });
+    let Some(mut adapter) = adapter else {
+        return 1.0;
+    };
     if let Some(factor) = crate::pack_factor::of_adapter(&adapter, &k.speed_scale) {
         return factor;
     }
     if !adapter.has_method(&k.speed_scale) {
         return 1.0;
     }
-    adapter.call(&k.speed_scale, &[]).try_to_relaxed().unwrap_or(1.0)
+    adapter
+        .call(&k.speed_scale, &[])
+        .try_to_relaxed()
+        .unwrap_or(1.0)
 }
 
 /// With no pose asked for, the gait the body is moving at.
 fn apply_gait(k: &PackKeys, z: &Z) {
     let brain = &z.b;
-    let adapter = held::<Object>(brain, &k.pack_body)
-        .or_else(|| brain.clone().call(&k.body, &[]).try_to::<Option<Gd<Object>>>().ok().flatten());
+    let adapter = held::<Object>(brain, &k.pack_body).or_else(|| {
+        brain
+            .clone()
+            .call(&k.body, &[])
+            .try_to::<Option<Gd<Object>>>()
+            .ok()
+            .flatten()
+    });
     let Some(adapter) = adapter else {
         return;
     };
@@ -197,10 +238,7 @@ fn bash_if_barred(k: &PackKeys, z: &Z, delta: f64) {
         return;
     }
     let hunting = held::<Object>(brain, &k.machine).is_some_and(|mut machine| {
-        let state: StringName = machine
-            .call(&k.current, &[])
-            .try_to()
-            .unwrap_or_default();
+        let state: StringName = machine.call(&k.current, &[]).try_to().unwrap_or_default();
         state == StringName::from("hunt") || state == StringName::from("idle")
     });
     if hunting {
@@ -253,14 +291,19 @@ fn finish_here(brain: &Gd<Object>, delta: f64) {
 
 fn halt_here(k: &PackKeys, brain: &Gd<Object>) {
     write(&mut brain.clone(), &k.cruise_on, false);
-    let body = KEYS.with(|zk| held::<Object>(brain, &zk.npc)).and_then(|npc| held::<Object>(&npc, &k.node));
+    let body = KEYS
+        .with(|zk| held::<Object>(brain, &zk.npc))
+        .and_then(|npc| held::<Object>(&npc, &k.node));
     if let Some(mut body) = body {
         write(&mut body, &k.wish, Vector3::ZERO);
     }
 }
 
 fn steer_here(k: &PackKeys, brain: &Gd<Object>, to: Vector3, speed: f64) {
-    let Some(npc) = KEYS.with(|zk| held::<Object>(brain, &zk.npc)).filter(npc::is_alive) else {
+    let Some(npc) = KEYS
+        .with(|zk| held::<Object>(brain, &zk.npc))
+        .filter(npc::is_alive)
+    else {
         return;
     };
     let mut direction = to - npc::position(&npc);
@@ -323,12 +366,7 @@ fn leap_here(brain: &Gd<Object>, bleed: impl FnOnce()) {
                 let push = b.call(&k.impulse_to, &[position, 3.0.to_variant()]);
                 b.call(
                     &k.hit,
-                    &[
-                        id.clone(),
-                        damage.to_variant(),
-                        k.pounce.to_variant(),
-                        push,
-                    ],
+                    &[id.clone(), damage.to_variant(), k.pounce.to_variant(), push],
                 );
                 b.call(&k.add_bleed, &[id]);
             }

@@ -220,7 +220,12 @@ impl Car {
     }
 
     /// What the vehicle stands on: water, soft or hard ground, nothing in the air.
-    fn ground(&mut self, node: &Gd<Node3D>, hooks: &mut Hooks, water: Option<&AnyArray>) -> StringName {
+    fn ground(
+        &mut self,
+        node: &Gd<Node3D>,
+        hooks: &mut Hooks,
+        water: Option<&AnyArray>,
+    ) -> StringName {
         let at = node.get_global_position();
         if let Some(boxes) = water {
             let (x, z) = (f64::from(at.x), f64::from(at.z));
@@ -314,7 +319,9 @@ pub(super) fn dress(
         let (Some(node), Some(def)) = (node_of(vehicle), object(vehicle, "def")) else {
             continue;
         };
-        let fresh = cars.get(&id).is_none_or(|car| !car.audio.is_instance_valid());
+        let fresh = cars
+            .get(&id)
+            .is_none_or(|car| !car.audio.is_instance_valid());
         if fresh {
             let record = hooks.adopt.call(&[vehicle.to_variant()]);
             let made = record

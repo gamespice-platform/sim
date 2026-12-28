@@ -75,9 +75,17 @@ fn session_of(key: &str) -> i64 {
 }
 
 /// Whom somebody out of the round is watching: the mode and the session. Zeroes when they are playing.
-fn watched(k: &Keys, spectate: &mut Gd<Object>, views: Option<&AnyDictionary>, id: &Variant) -> (i64, i64) {
+fn watched(
+    k: &Keys,
+    spectate: &mut Gd<Object>,
+    views: Option<&AnyDictionary>,
+    id: &Variant,
+) -> (i64, i64) {
     if SPECTATE.own(spectate) != 0 {
-        let mode = spectate.call(&k.mode_of, std::slice::from_ref(id)).try_to().unwrap_or(0);
+        let mode = spectate
+            .call(&k.mode_of, std::slice::from_ref(id))
+            .try_to()
+            .unwrap_or(0);
         if mode == 0 {
             return (0, 0);
         }
@@ -94,7 +102,11 @@ fn watched(k: &Keys, spectate: &mut Gd<Object>, views: Option<&AnyDictionary>, i
     if mode == 0 {
         return (0, 0);
     }
-    let whom = if mode == DEATH_CAM { &k.killer } else { &k.target };
+    let whom = if mode == DEATH_CAM {
+        &k.killer
+    } else {
+        &k.target
+    };
     (mode, session_of(&view.get(whom).stringify().to_string()))
 }
 
@@ -112,7 +124,9 @@ impl GSSimBusesSeats {
                 .and_then(|m| m.get(&k.views).try_to::<AnyDictionary>().ok());
             let mut buses: Option<HashMap<InstanceId, i64>> = None;
             for value in behaviours.values_array().iter_shared() {
-                let Some(mut wire) = object(&value) else { continue };
+                let Some(mut wire) = object(&value) else {
+                    continue;
+                };
                 let Some(player) = held::<Object>(&wire, &k.player) else {
                     continue;
                 };
@@ -133,9 +147,9 @@ impl GSSimBusesSeats {
                     });
                     known.get(&prop.instance_id()).copied().unwrap_or(0)
                 });
-                let (mode, target) = spectate
-                    .as_mut()
-                    .map_or((0, 0), |s| watched(k, s, views.as_ref(), &player.get(&k.player_id)));
+                let (mode, target) = spectate.as_mut().map_or((0, 0), |s| {
+                    watched(k, s, views.as_ref(), &player.get(&k.player_id))
+                });
                 write(&mut wire, &k.net_bus, bus);
                 write(&mut wire, &k.net_watch, mode);
                 write(&mut wire, &k.net_watch_target, target);
@@ -149,7 +163,8 @@ impl GSSimBusesSeats {
     fn adopt(&self, wire: Gd<Object>, bridge: Option<Gd<Object>>) {
         crate::calls::hit("GSSimBusesSeats.adopt");
         KEYS.with(|k| {
-            let (Some(mut player), Some(mut bridge)) = (held::<Object>(&wire, &k.player), bridge) else {
+            let (Some(mut player), Some(mut bridge)) = (held::<Object>(&wire, &k.player), bridge)
+            else {
                 return;
             };
             let bus: i64 = read(&wire, &k.net_bus);
@@ -168,7 +183,10 @@ impl GSSimBusesSeats {
             let id = player.get(&k.player_id);
             let own: i64 = read(&bridge, &k.local_player_id);
             if own != 0 && session_of(&id.stringify().to_string()) == own {
-                bridge.call(&k.adopt_watch, &[id, wire.get(&k.net_watch), wire.get(&k.net_watch_target)]);
+                bridge.call(
+                    &k.adopt_watch,
+                    &[id, wire.get(&k.net_watch), wire.get(&k.net_watch_target)],
+                );
             }
         });
     }
@@ -184,7 +202,8 @@ impl GSSimBusesSeats {
                 let pressed = held::<Object>(&wire, &k.last_move)
                     .is_some_and(|command| read::<i64>(&command, &k.buttons) & button != 0);
                 if !pressed
-                    || held::<Object>(&wire, &k.identity).is_none_or(|i| read::<i64>(&i, &k.owner_peer_id) <= 0)
+                    || held::<Object>(&wire, &k.identity)
+                        .is_none_or(|i| read::<i64>(&i, &k.owner_peer_id) <= 0)
                 {
                     continue;
                 }

@@ -346,7 +346,13 @@ pub struct GSSimCreatureGait {
 impl GSSimCreatureGait {
     /// [param view] may be null (nothing drawn). Faster than [param run_speed] runs.
     #[func]
-    fn bind(&mut self, body: Option<Gd<Node3D>>, view: Option<Gd<Node>>, run_speed: f64, with_variant: bool) {
+    fn bind(
+        &mut self,
+        body: Option<Gd<Node3D>>,
+        view: Option<Gd<Node>>,
+        run_speed: f64,
+        with_variant: bool,
+    ) {
         crate::calls::hit("GSSimCreatureGait.bind");
         self.body = body;
         self.view = view;

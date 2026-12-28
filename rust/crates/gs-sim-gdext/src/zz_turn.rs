@@ -46,9 +46,7 @@ fn holstered(player: &mut Gd<Object>) -> bool {
     let moving = read::<i64>(player, "_crawl_ticks") > 0
         || (Time::singleton().get_ticks_msec() as i64) < read::<i64>(player, "_seen_moving_until");
     // Whether this survivor's kind may crawl is the rules' own answer, asked only of a moving downed body.
-    moving
-        && read::<bool>(&rules, "holster_crawl")
-        && crate::zz_own::can_crawl_now(&player)
+    moving && read::<bool>(&rules, "holster_crawl") && crate::zz_own::can_crawl_now(&player)
 }
 
 /// `ZzPlayer.is_held`: hands pinned, busy or full.
@@ -169,6 +167,7 @@ impl GSSimZzTurn {
     /// net command's aim action.
     #[func]
     fn configure(&mut self, command_script: Gd<Object>, fire: i64, reload: i64, act_aim: i64) {
+        crate::calls::hit("GSSimZzTurn.configure");
         self.command_script = Some(command_script);
         self.fire = fire;
         self.reload = reload;
@@ -230,8 +229,7 @@ impl GSSimZzTurn {
             let Some(mut arsenal) = object(weapons.get("arsenal")) else {
                 continue;
             };
-            let (bits, _, _, slot) =
-                self.survivor_command(&mut player, &ui_held, Some(&arsenal));
+            let (bits, _, _, slot) = self.survivor_command(&mut player, &ui_held, Some(&arsenal));
             let bot = read::<bool>(&player, "is_bot");
             if bot {
                 arsenal.set("crosshair_cone", &false.to_variant());

@@ -22,7 +22,12 @@ pub(super) fn spitter(s: &Special, victim: &StringName) {
         if s.due(&s.m.spit_at) {
             let speed = z.tune("spit_speed", 15.0);
             let aim = lead(z, victim, gap / speed);
-            s.projectile("spit", from, launch_to(from, aim, speed, FALL), z.tune("acid_damage", 6.0));
+            s.projectile(
+                "spit",
+                from,
+                launch_to(from, aim, speed, FALL),
+                z.tune("acid_damage", 6.0),
+            );
             s.cool_down(z.tune("spit_cooldown", 18.0));
         }
         if z.in_state_for() > 0.9 {
@@ -47,7 +52,12 @@ pub(super) fn spitter(s: &Special, victim: &StringName) {
         }
         return;
     }
-    s.walk(spot_or(s, victim, 10.0, reach - 4.0, false, at), speed, 1.0, anim::RUN);
+    s.walk(
+        spot_or(s, victim, 10.0, reach - 4.0, false, at),
+        speed,
+        1.0,
+        anim::RUN,
+    );
 }
 
 /// Goes out of sight, or stands where it is without a hiding place.
@@ -60,9 +70,20 @@ fn hide_or_wait(s: &Special, victim: &StringName, near: f64, far: f64, pose: i64
     }
 }
 
-fn spot_or(s: &Special, victim: &StringName, near: f64, far: f64, line: bool, otherwise: Vector3) -> Vector3 {
+fn spot_or(
+    s: &Special,
+    victim: &StringName,
+    near: f64,
+    far: f64,
+    line: bool,
+    otherwise: Vector3,
+) -> Vector3 {
     let spot = hidden_spot_near(s.z, victim, near, far, line);
-    if spot == Vector3::INF { otherwise } else { spot }
+    if spot == Vector3::INF {
+        otherwise
+    } else {
+        spot
+    }
 }
 
 pub(super) fn spitter_driven(s: &Special, pressed: i64) -> bool {
@@ -206,12 +227,11 @@ pub(super) fn screamer(s: &Special, victim: &StringName) {
 
 /// How far along the way out a survivor is, which the strangler counts against them.
 pub(super) fn ahead_on_the_way(s: &Special, at: Vector3) -> f64 {
-    let flow = s
-        .z
-        .horde
-        .as_ref()
-        .and_then(|horde| held::<Object>(horde, &s.m.director))
-        .and_then(|director| held::<Object>(&director, &s.m.flow));
+    let flow =
+        s.z.horde
+            .as_ref()
+            .and_then(|horde| held::<Object>(horde, &s.m.director))
+            .and_then(|director| held::<Object>(&director, &s.m.flow));
     let Some(mut flow) = flow else {
         return 0.0;
     };
@@ -251,7 +271,10 @@ pub(super) fn strangler(s: &Special, victim: &StringName) {
         if gap > reach || !z.line_clear(from, to) {
             z.go("approach");
         } else if z.in_state_for() > 0.45 && s.reacted() && ready_to_strike(z, victim) {
-            z.put(&s.m.tongue_hits_at, z.now() + gap / z.tune("tongue_speed", 30.0));
+            z.put(
+                &s.m.tongue_hits_at,
+                z.now() + gap / z.tune("tongue_speed", 30.0),
+            );
             z.go("tongue");
         }
         return;
@@ -275,7 +298,12 @@ pub(super) fn strangler(s: &Special, victim: &StringName) {
         z.go("aim");
         return;
     }
-    s.walk(spot_or(s, victim, 10.0, reach - 2.0, true, at), speed, 1.0, anim::RUN);
+    s.walk(
+        spot_or(s, victim, 10.0, reach - 2.0, true, at),
+        speed,
+        1.0,
+        anim::RUN,
+    );
 }
 
 /// Pulls, and lets go when something has stood in the way for a while.
@@ -344,7 +372,12 @@ pub(super) fn oil_monster(s: &Special, victim: &StringName) {
         if s.due(&s.m.spit_at) {
             let speed = z.tune("spit_speed", 16.0);
             let aim = lead(z, victim, gap / speed) + up(0.8);
-            s.projectile("goo_spit", from, launch_to(from, aim, speed, FALL), z.tune("spit_damage", 8.0));
+            s.projectile(
+                "goo_spit",
+                from,
+                launch_to(from, aim, speed, FALL),
+                z.tune("spit_damage", 8.0),
+            );
             s.cool_down(z.tune("spit_cooldown", 7.0));
         }
         if z.in_state_for() > 1.0 {
@@ -394,7 +427,10 @@ pub(super) fn oil_monster_holding(s: &Special) {
     if z.now() - z.get::<f64>(&s.m.eat_at) < meal_seconds(s) {
         return;
     }
-    z.ask(&s.m.eat_finished, &[z.npc.to_variant(), victim.to_variant()]);
+    z.ask(
+        &s.m.eat_finished,
+        &[z.npc.to_variant(), victim.to_variant()],
+    );
     z.put(&s.m.eat_victim, StringName::default());
     z.put(&s.m.eat_taken, 0.0);
     s.cool_down(z.tune("eat_cooldown", 4.0));
@@ -403,8 +439,8 @@ pub(super) fn oil_monster_holding(s: &Special) {
 
 /// How long the four parts of a meal take.
 fn meal_seconds(s: &Special) -> f64 {
-    let meta: VarDictionary =
-        held::<Object>(&s.z.npc, &s.z.k.def).map_or_else(VarDictionary::new, |def| read(&def, &s.m.meta));
+    let meta: VarDictionary = held::<Object>(&s.z.npc, &s.z.k.def)
+        .map_or_else(VarDictionary::new, |def| read(&def, &s.m.meta));
     [
         ("eat_grab_seconds", 0.6),
         ("eat_lift_seconds", 0.8),

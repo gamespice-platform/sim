@@ -95,13 +95,23 @@ impl Asks for Game<'_> {
             return Vec::new();
         };
         arena
-            .call(&self.keys.street_route, &[vector(from).to_variant(), vector(to).to_variant()])
+            .call(
+                &self.keys.street_route,
+                &[vector(from).to_variant(), vector(to).to_variant()],
+            )
             .try_to::<PackedVector3Array>()
             .map(|path| path.as_slice().iter().copied().map(spot).collect())
             .unwrap_or_default()
     }
 
-    fn block(&mut self, at: Spot, forward: Spot, reach: f64, to_goal: f64, half: f64) -> Option<Spot> {
+    fn block(
+        &mut self,
+        at: Spot,
+        forward: Spot,
+        reach: f64,
+        to_goal: f64,
+        half: f64,
+    ) -> Option<Spot> {
         let lookout = self.lookout.as_ref()?;
         let found = lookout
             .bind()
@@ -202,7 +212,10 @@ impl GSSimBusPilot {
             prediction,
         ] = row.as_slice()
         else {
-            godot_error!("GSSimBusPilot.set_knobs wants 11 numbers, got {}", row.len());
+            godot_error!(
+                "GSSimBusPilot.set_knobs wants 11 numbers, got {}",
+                row.len()
+            );
             return;
         };
         self.knobs = Knobs {
@@ -272,10 +285,16 @@ impl GSSimBusPilot {
                 continue;
             }
             let rider = player.get(&self.keys.player_id);
-            let Some(ridden) = riders.get(&rider).filter(|ridden| ridden.try_to::<i64>().ok() != Some(0)) else {
+            let Some(ridden) = riders
+                .get(&rider)
+                .filter(|ridden| ridden.try_to::<i64>().ok() != Some(0))
+            else {
                 continue;
             };
-            let Some(mut bus) = buses.get(&ridden).and_then(|bus| bus.try_to::<Gd<Object>>().ok()) else {
+            let Some(mut bus) = buses
+                .get(&ridden)
+                .and_then(|bus| bus.try_to::<Gd<Object>>().ok())
+            else {
                 continue;
             };
             if !read::<bool>(&bus, &self.keys.alive) {
@@ -298,8 +317,15 @@ impl GSSimBusPilot {
                     None => nearest(&ground.quarries, body.get_global_position()).cloned(),
                 };
                 let bus_id = ridden.try_to().unwrap_or(0);
-                let (pedals, handbrake, horn) =
-                    self.steer(bus_id, &stands, quarry, ground, arena.clone(), streets, delta);
+                let (pedals, handbrake, horn) = self.steer(
+                    bus_id,
+                    &stands,
+                    quarry,
+                    ground,
+                    arena.clone(),
+                    streets,
+                    delta,
+                );
                 if horn {
                     horns.push(&id);
                 }
@@ -331,7 +357,15 @@ impl GSSimBusPilot {
         };
         let ground = self.bare_ground();
         let quarry = quarry.map(Quarry::new);
-        let (pedals, handbrake, horn) = self.steer(ridden, &bus_of(&body), quarry, &ground, arena, streets, delta);
+        let (pedals, handbrake, horn) = self.steer(
+            ridden,
+            &bus_of(&body),
+            quarry,
+            &ground,
+            arena,
+            streets,
+            delta,
+        );
         self.write_command(&mut bus, pedals, handbrake, None);
         horn
     }
@@ -356,7 +390,10 @@ impl GSSimBusPilot {
         crate::calls::hit("GSSimBusPilot.clocks");
         let mut events = PackedInt64Array::new();
         for id in ids.iter_shared() {
-            let Some(bus) = buses.get(&id).and_then(|bus| bus.try_to::<Gd<Object>>().ok()) else {
+            let Some(bus) = buses
+                .get(&id)
+                .and_then(|bus| bus.try_to::<Gd<Object>>().ok())
+            else {
                 continue;
             };
             if !read::<bool>(&bus, &self.keys.alive) {
@@ -370,7 +407,8 @@ impl GSSimBusPilot {
                 .map_or(0.0, |command| read::<f64>(&command, &self.keys.throttle));
             let stands = body.get_global_transform();
             let (up, behind) = (stands.basis.col_b(), stands.basis.col_c());
-            let can_hop = f64::from(Vector3::new(behind.x, 0.0, behind.z).length()) > 0.01 && up.y > 0.5;
+            let can_hop =
+                f64::from(Vector3::new(behind.x, 0.0, behind.z).length()) > 0.01 && up.y > 0.5;
             let pilot = self.pilots.entry(id).or_default();
             let freed = pilot.clock.unstick(
                 &mut pilot.mind.stuck,
@@ -403,7 +441,12 @@ impl GSSimBusPilot {
     #[func]
     fn lead(&self, body: Gd<RigidBody3D>, quarry: Vector3, run: Vector3) -> Vector3 {
         crate::calls::hit("GSSimBusPilot.lead");
-        vector(pilot::lead(&bus_of(&body), spot(quarry), spot(run), &self.knobs))
+        vector(pilot::lead(
+            &bus_of(&body),
+            spot(quarry),
+            spot(run),
+            &self.knobs,
+        ))
     }
 
     /// What a bus is up to, for a soak's log: how long stuck, whether it turns for the ramp, how long it still backs
@@ -472,15 +515,26 @@ impl GSSimBusPilot {
             keys: &self.keys,
         };
         let run = run_of(&quarry.who, &self.keys);
-        let (go, horn) = pilot
-            .mind
-            .steer(stands, spot(quarry.at), run, &self.knobs, &field, &mut game, delta);
+        let (go, horn) = pilot.mind.steer(
+            stands,
+            spot(quarry.at),
+            run,
+            &self.knobs,
+            &field,
+            &mut game,
+            delta,
+        );
         let (pedals, handbrake) = pilot.follow(go, stands, delta);
         (pedals, handbrake, horn)
     }
 
     /// The living runners, in the order of `players`, or the game's own list.
-    fn quarries(&self, players: &AnyDictionary, sides: &AnyDictionary, chased: &Variant) -> Vec<Quarry> {
+    fn quarries(
+        &self,
+        players: &AnyDictionary,
+        sides: &AnyDictionary,
+        chased: &Variant,
+    ) -> Vec<Quarry> {
         if let Ok(given) = chased.try_to::<AnyArray>() {
             return given
                 .iter_shared()
@@ -496,7 +550,8 @@ impl GSSimBusPilot {
             })
             .filter_map(|(_, who)| who.try_to::<Gd<Node3D>>().ok())
             .filter(|who| {
-                held::<Object>(who, &self.keys.health).is_some_and(|health| read::<bool>(&health, &self.keys.alive))
+                held::<Object>(who, &self.keys.health)
+                    .is_some_and(|health| read::<bool>(&health, &self.keys.alive))
             })
             .map(Quarry::new)
             .collect()
@@ -505,7 +560,8 @@ impl GSSimBusPilot {
     /// A person's movement keys as pedals: the wheel is the strafe axis negated, for steering right is a negative yaw.
     fn by_hand(&self, player: &Gd<Node3D>, stands: &Bus) -> (Pedals, bool, Option<(f64, f64)>) {
         let k = &self.keys;
-        let pending = held::<Object>(player, &k.controller).and_then(|by| held::<Object>(&by, &k.current_command));
+        let pending = held::<Object>(player, &k.controller)
+            .and_then(|by| held::<Object>(&by, &k.current_command));
         let Some(mut pending) = pending else {
             return (Pedals::default(), false, None);
         };
@@ -538,7 +594,10 @@ impl GSSimBusPilot {
             return;
         };
         if let Some(mut chassis) = held::<Object>(bus, &self.keys.chassis) {
-            chassis.call(&self.keys.drive, &[command.to_variant(), delta.to_variant()]);
+            chassis.call(
+                &self.keys.drive,
+                &[command.to_variant(), delta.to_variant()],
+            );
         }
     }
 
@@ -600,7 +659,13 @@ impl Pilot {
         };
         // A route is set anew every tick, so the driver starts it anew.
         let stick = setup.drive(&mut Drive::default(), &route, &at, self.asked, delta);
-        let axis = |value: f64| if value.is_finite() { value.clamp(-1.0, 1.0) } else { 0.0 };
+        let axis = |value: f64| {
+            if value.is_finite() {
+                value.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            }
+        };
         let pedals = Pedals {
             throttle: axis(stick.throttle),
             steer: axis(stick.steer),

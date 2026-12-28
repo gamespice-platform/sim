@@ -114,7 +114,11 @@ impl Gate {
             if slot.owed || slot.go {
                 continue;
             }
-            if tick.wrapping_add(slot.mix).checked_rem(i64::from(slot.interval)) == Some(0) {
+            if tick
+                .wrapping_add(slot.mix)
+                .checked_rem(i64::from(slot.interval))
+                == Some(0)
+            {
                 out.push(i);
             } else {
                 skipped += 1;
@@ -277,7 +281,13 @@ impl Bands {
     }
 
     /// The new tier and its think interval. `nearest` is None with no players; `unseen` counts only with them.
-    pub fn retier(&self, nearest: Option<f64>, current: i32, engaged: bool, unseen: bool) -> (i32, i32) {
+    pub fn retier(
+        &self,
+        nearest: Option<f64>,
+        current: i32,
+        engaged: bool,
+        unseen: bool,
+    ) -> (i32, i32) {
         let mut tier = self.idle;
         if let Some(distance) = nearest {
             tier = self.tier_for(distance, current);
@@ -304,7 +314,10 @@ mod tests {
 
     #[test]
     fn owed_turns_go_first() {
-        let mut gate = Gate { est_cost_us: 100.0, ..Gate::default() };
+        let mut gate = Gate {
+            est_cost_us: 100.0,
+            ..Gate::default()
+        };
         for _ in 0..3 {
             gate.add(0, 0.0);
         }
@@ -322,7 +335,10 @@ mod tests {
 
     #[test]
     fn removal_keeps_the_queue() {
-        let mut gate = Gate { est_cost_us: 100.0, ..Gate::default() };
+        let mut gate = Gate {
+            est_cost_us: 100.0,
+            ..Gate::default()
+        };
         for _ in 0..3 {
             gate.add(0, 0.0);
         }

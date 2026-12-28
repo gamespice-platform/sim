@@ -6,14 +6,20 @@ use std::collections::VecDeque;
 use godot::classes::base_material_3d::TextureParam;
 use godot::classes::decal::DecalTexture;
 use godot::classes::{
-    BaseMaterial3D, Decal, MeshInstance3D, PhysicsRayQueryParameters3D, QuadMesh, RandomNumberGenerator, Texture2D,
-    World3D,
+    BaseMaterial3D, Decal, MeshInstance3D, PhysicsRayQueryParameters3D, QuadMesh,
+    RandomNumberGenerator, Texture2D, World3D,
 };
 use godot::prelude::*;
 
 use crate::names::{names, read};
 
-names!(Keys { blood_size_min, blood_size_max, blood_hold, blood_fade, depth });
+names!(Keys {
+    blood_size_min,
+    blood_size_max,
+    blood_hold,
+    blood_fade,
+    depth
+});
 
 /// How far a quad stands off its surface, so it does not fight it for depth.
 const LIFT: f32 = 0.012;
@@ -81,7 +87,14 @@ fn fade(node: &Gd<Node3D>, alpha: f32) {
 }
 
 /// Puts a mark of `width` metres at `pose`.
-fn lay(node: &mut Gd<Node3D>, art: &Gd<Texture2D>, pose: &Pose, width: f32, depth: f32, tint: Color) {
+fn lay(
+    node: &mut Gd<Node3D>,
+    art: &Gd<Texture2D>,
+    pose: &Pose,
+    width: f32,
+    depth: f32,
+    tint: Color,
+) {
     if let Ok(mut decal) = node.clone().try_cast::<Decal>() {
         // A Decal projects along its -Y, so Y is the surface normal; the texture's top is -Z.
         decal.set_basis(Basis::from_cols(pose.right, pose.normal, -pose.up));
@@ -135,7 +148,13 @@ pub struct GSSimFxBloodPool {
 impl GSSimFxBloodPool {
     /// `make` returns a new mark, not yet in the tree; it goes under `root`; `art` returns the pictures.
     #[func]
-    fn setup(&mut self, root: Gd<Node3D>, rng: Gd<RandomNumberGenerator>, make: Callable, art: Callable) {
+    fn setup(
+        &mut self,
+        root: Gd<Node3D>,
+        rng: Gd<RandomNumberGenerator>,
+        make: Callable,
+        art: Callable,
+    ) {
         crate::calls::hit("GSSimFxBloodPool.setup");
         self.root = Some(root);
         self.rng = Some(rng);
@@ -156,7 +175,13 @@ impl GSSimFxBloodPool {
 
     /// One mark, the oldest one moved when the cap is reached. `frame` below 0 is a random picture.
     #[func]
-    fn splatter(&mut self, at: Vector3, normal: Vector3, scale: f64, frame: i64) -> Option<Gd<Node3D>> {
+    fn splatter(
+        &mut self,
+        at: Vector3,
+        normal: Vector3,
+        scale: f64,
+        frame: i64,
+    ) -> Option<Gd<Node3D>> {
         crate::calls::hit("GSSimFxBloodPool.splatter");
         self.mark(at, normal, scale, frame)
     }
@@ -326,7 +351,14 @@ impl GSSimFxBloodPool {
         let width = (f64::from(rng.randf_range(low, high)) * scale) as f32;
         let roll = f64::from(rng.randf()) * 360.0;
         let depth: f32 = read(&config, &self.k.depth);
-        lay(&mut node, &art, &pose(at, normal, roll), width, depth, self.tint);
+        lay(
+            &mut node,
+            &art,
+            &pose(at, normal, roll),
+            width,
+            depth,
+            self.tint,
+        );
         self.live.push_back(Splat {
             node: node.clone(),
             age: 0.0,
@@ -365,7 +397,9 @@ impl GSSimFxBloodPool {
             return None;
         }
         let mut space = world.clone().get_direct_space_state()?;
-        let ray = self.ray.get_or_insert_with(PhysicsRayQueryParameters3D::new_gd);
+        let ray = self
+            .ray
+            .get_or_insert_with(PhysicsRayQueryParameters3D::new_gd);
         ray.set_from(origin);
         ray.set_to(origin + direction.normalized() * reach as f32);
         ray.set_collision_mask(mask);

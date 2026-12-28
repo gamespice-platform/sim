@@ -26,7 +26,9 @@ pub(super) struct Item {
 }
 
 fn tagged(def: &Gd<Object>, tag: &str) -> bool {
-    def.get("tags").call("has", &[tag.to_variant()]).booleanize()
+    def.get("tags")
+        .call("has", &[tag.to_variant()])
+        .booleanize()
 }
 
 /// The fire modes a weapon allows, named, each once (`GSWeaponDef.allowed_fire_modes`).
@@ -45,7 +47,9 @@ fn mode_for(rule: Option<Callable>, distance: f64, names: &[String]) -> Option<S
     }
     if let Some(rule) = rule.filter(Callable::is_valid) {
         let list: PackedStringArray = names.iter().map(GString::from).collect();
-        let told = rule.call(&[distance.to_variant(), list.to_variant()]).to_string();
+        let told = rule
+            .call(&[distance.to_variant(), list.to_variant()])
+            .to_string();
         if names.contains(&told) {
             return Some(told);
         }
@@ -119,7 +123,8 @@ pub(super) fn low_on_ammo(bot: &Bot) -> bool {
 impl Drive {
     pub fn has_primary(&mut self, bot: &Bot) -> bool {
         if self.kept.primary.is_none() {
-            let told: PackedInt64Array = self.ask("_primary_slots", &[]).try_to().unwrap_or_default();
+            let told: PackedInt64Array =
+                self.ask("_primary_slots", &[]).try_to().unwrap_or_default();
             self.kept.primary = Some(told.to_vec());
         }
         let Some(arsenal) = bot.arsenal() else {
@@ -147,7 +152,8 @@ impl Drive {
         {
             let names = allowed(&mut def);
             let gap = bot.feet.distance_to(Self::place_of(&npc));
-            let rule = object(self.owner.get("_fire_modes")).and_then(|of| of.get("rule").try_to().ok());
+            let rule =
+                object(self.owner.get("_fire_modes")).and_then(|of| of.get("rule").try_to().ok());
             let want = mode_for(rule, f64::from(gap), &names);
             if let Some(mode) = want.and_then(|want| MODES.iter().position(|name| *name == want)) {
                 arsenal.call("set_fire_mode", &[(mode as i64).to_variant()]);
@@ -184,7 +190,11 @@ impl Drive {
     }
 
     pub fn give_up_pick(&mut self, bot: &mut Bot, id: i64) {
-        let at = self.items().iter().find(|item| item.id == id).map(|item| item.at);
+        let at = self
+            .items()
+            .iter()
+            .find(|item| item.id == id)
+            .map(|item| item.at);
         bot.note("pick", -1);
         bot.drop("pick_blocked");
         bot.note("pick_ignore", if at.is_some() { id } else { -1 });
@@ -220,7 +230,10 @@ impl Drive {
             bot.note("pick", best.id);
             bot.drop("pick_blocked");
             let more = (reach - usual).max(0.0) / 3.0;
-            bot.note("pick_until", self.now + self.conf("bot_pick_up_give_up") + more);
+            bot.note(
+                "pick_until",
+                self.now + self.conf("bot_pick_up_give_up") + more,
+            );
             if !self.can_walk_to(bot, at) {
                 self.give_up_pick(bot, best.id);
                 return false;
@@ -258,7 +271,8 @@ impl Drive {
         bot.aim(at + Vector3::UP * 0.25);
         // A press is an edge: held forever it takes one thing and no more. A box being opened is held.
         let opening = best.kind == "box" && bot.using() == "loot";
-        let lets_go = !opening && self.tick % 6 >= 3 && (self.on("bot_repress_use") || best.kind != "box");
+        let lets_go =
+            !opening && self.tick % 6 >= 3 && (self.on("bot_repress_use") || best.kind != "box");
         bot.act(ACT_USE, !lets_go);
         true
     }
@@ -279,7 +293,11 @@ impl Drive {
             .map(|item| (f64::from(bot.feet.distance_to(item.at)), item))
             .filter(|(gap, item)| *gap <= reach || item.id == kept)
             .collect();
-        near.sort_by(|a, b| (a.1.id != kept).cmp(&(b.1.id != kept)).then(a.0.total_cmp(&b.0)));
+        near.sort_by(|a, b| {
+            (a.1.id != kept)
+                .cmp(&(b.1.id != kept))
+                .then(a.0.total_cmp(&b.0))
+        });
         let points: i64 = read(&bot.who, "points");
         let low = low_on_ammo(bot);
         near.into_iter()
@@ -309,8 +327,11 @@ impl Drive {
             "box" => {
                 self.on("bot_open_boxes")
                     && (self.conf("box_carry") <= 0.0
-                        || object(self.game.get("boxes"))
-                            .is_some_and(|mut boxes| boxes.call("can_carry", &[bot.who.to_variant()]).booleanize()))
+                        || object(self.game.get("boxes")).is_some_and(|mut boxes| {
+                            boxes
+                                .call("can_carry", &[bot.who.to_variant()])
+                                .booleanize()
+                        }))
             }
             "weapon" | "throwable" => self.wants_weapon(&*bot, &item.what),
             _ => false,
@@ -332,7 +353,10 @@ impl Drive {
             .filter(|(gap, ..)| *gap <= reach)
             .collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let Some((_, _, at)) = near.into_iter().find(|(_, id, _)| self.wants_weapon(&*bot, id)) else {
+        let Some((_, _, at)) = near
+            .into_iter()
+            .find(|(_, id, _)| self.wants_weapon(&*bot, id))
+        else {
             return false;
         };
         if !self.can_walk_to(bot, at) {
@@ -344,7 +368,8 @@ impl Drive {
 
     /// The weapons people dropped: which, and where.
     fn dropped(&self) -> Vec<(Variant, Vector3)> {
-        let drops = object(self.game.get("weapon_layer")).and_then(|layer| object(layer.get("drops")));
+        let drops =
+            object(self.game.get("weapon_layer")).and_then(|layer| object(layer.get("drops")));
         let Some(mut drops) = drops else {
             return Vec::new();
         };
@@ -372,7 +397,8 @@ impl Drive {
         let Some(old) = slot_def(&arsenal, new.slot) else {
             return true;
         };
-        !new.explosive && new.rating > self.fact(&old.get("id")).rating * self.conf("bot_upgrade_ratio")
+        !new.explosive
+            && new.rating > self.fact(&old.get("id")).rating * self.conf("bot_upgrade_ratio")
     }
 
     /// Asks for the best loaded weapon for this zombie at this distance.
@@ -419,7 +445,11 @@ impl Drive {
         let Some(arsenal) = bot.arsenal() else {
             return false;
         };
-        let slot = object(arsenal.get("_slots").call("get", &[arsenal.get("_current")]));
+        let slot = object(
+            arsenal
+                .get("_slots")
+                .call("get", &[arsenal.get("_current")]),
+        );
         let Some(slot) = slot else {
             return false;
         };

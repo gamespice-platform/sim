@@ -102,8 +102,14 @@ impl GSSimPlaylotSeatWire {
             .applied(behaviour.clone(), tick, timer_scale, riding);
         let multi = whole(&behaviour, "net_multi");
         player.set("multi_raised", &(multi & 1 != 0).to_variant());
-        player.set("multi_mode", &((multi >> MODE_SHIFT & MODE_MASK) - 1).to_variant());
-        player.set("multi_fire", &(multi >> FIRE_SHIFT & FIRE_MASK).to_variant());
+        player.set(
+            "multi_mode",
+            &((multi >> MODE_SHIFT & MODE_MASK) - 1).to_variant(),
+        );
+        player.set(
+            "multi_fire",
+            &(multi >> FIRE_SHIFT & FIRE_MASK).to_variant(),
+        );
         self.held(behaviour.clone());
         correct_drawn(&behaviour, &player);
     }
@@ -182,7 +188,12 @@ fn correct_drawn(behaviour: &Obj, player: &Obj) {
         return;
     }
     let reserve = whole(behaviour, "net_reserve");
-    if ammo.call("count", std::slice::from_ref(&pool)).try_to::<i64>().unwrap_or(-1) != reserve {
+    if ammo
+        .call("count", std::slice::from_ref(&pool))
+        .try_to::<i64>()
+        .unwrap_or(-1)
+        != reserve
+    {
         ammo.call("set_count", &[pool, reserve.max(0).to_variant()]);
     }
 }

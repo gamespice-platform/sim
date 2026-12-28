@@ -187,9 +187,7 @@ pub struct GSSimMapVolumes {
 
 /// Whether `o`'s script is `script` or extends it.
 fn extends(o: &Gd<Object>, script: &Gd<Script>) -> bool {
-    let mut at: Option<Gd<Script>> = o
-        .get_script()
-        .and_then(|s| s.try_cast::<Script>().ok());
+    let mut at: Option<Gd<Script>> = o.get_script().and_then(|s| s.try_cast::<Script>().ok());
     while let Some(s) = at {
         if s == *script {
             return true;

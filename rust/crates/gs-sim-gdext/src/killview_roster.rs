@@ -258,7 +258,9 @@ impl Watched {
             if !kind.is_empty() {
                 let pools: AnyDictionary =
                     field(&field::<Gd<Object>>(&self.arsenal, &k._ammo)?, &k._pools)?;
-                let rounds = pools.get(&kind.to_variant()).and_then(|n| n.try_to::<i64>().ok());
+                let rounds = pools
+                    .get(&kind.to_variant())
+                    .and_then(|n| n.try_to::<i64>().ok());
                 aux[RESERVE] = rounds.unwrap_or(0) as f32;
             }
         }

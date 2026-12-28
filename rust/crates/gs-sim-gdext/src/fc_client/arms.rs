@@ -6,8 +6,8 @@
 use crate::killview_roster::names;
 use crate::roster_tick::field;
 use crate::view_follow::{GSSimViewFollow, holding, model_of};
-use godot::builtin::math::ApproxEq;
 use godot::builtin::AnyArray;
+use godot::builtin::math::ApproxEq;
 use godot::classes::{MeshInstance3D, Node, Node3D, Skeleton3D, VisualInstance3D};
 use godot::prelude::*;
 use std::rc::Rc;
@@ -156,7 +156,12 @@ impl GSSimFcArms {
 
     /// One frame of `host`'s arms. False when its plain fallback gave up on them, so the host stops asking.
     #[func(gd_self)]
-    fn frame(mut this: Gd<Self>, host: Gd<Node3D>, follow: Gd<GSSimViewFollow>, delta: f64) -> bool {
+    fn frame(
+        mut this: Gd<Self>,
+        host: Gd<Node3D>,
+        follow: Gd<GSSimViewFollow>,
+        delta: f64,
+    ) -> bool {
         crate::calls::hit("GSSimFcArms.frame");
         let Some(speed) = follow.bind().follow_frame(host.clone()) else {
             return true;
@@ -171,11 +176,20 @@ impl GSSimFcArms {
             this.bind_mut().dress.follow_layer(&arms, model);
         }
         let deep = field(&host, &n.draw_at_gun_depth).unwrap_or(false) && holding(&host, &arms);
-        let depth: f64 = if deep { field(&host, &n._depth).unwrap_or(1.0) } else { 1.0 };
-        let camera = field::<Script>(&host, &n.body)
-            .and_then(|body| field::<Script>(&body, &n.camera));
+        let depth: f64 = if deep {
+            field(&host, &n._depth).unwrap_or(1.0)
+        } else {
+            1.0
+        };
+        let camera =
+            field::<Script>(&host, &n.body).and_then(|body| field::<Script>(&body, &n.camera));
         if let Some(mut fallback) = field::<Script>(&host, &n.fallback) {
-            let args = [arms.to_variant(), model.to_variant(), camera.to_variant(), depth.to_variant()];
+            let args = [
+                arms.to_variant(),
+                model.to_variant(),
+                camera.to_variant(),
+                depth.to_variant(),
+            ];
             if !fallback.call(&n.tick, &args).try_to().unwrap_or(false) {
                 return false;
             }

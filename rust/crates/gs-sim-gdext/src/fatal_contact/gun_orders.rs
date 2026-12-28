@@ -15,10 +15,27 @@ const RIG_FROM: usize = 14;
 const RIG_TO: usize = 23;
 
 names!(Keys {
-    orders, append_array, controller, state, sprinting, weapons,
-    _command, buttons, slot, yaw, pitch, _late_behind_now,
-    _previous_command, _aim_ticks, _bash_ready_tick, fire_seq, fire_kind, _ads_progress, _ads_move,
-    _switch_seen_tick, _switch_seen_from,
+    orders,
+    append_array,
+    controller,
+    state,
+    sprinting,
+    weapons,
+    _command,
+    buttons,
+    slot,
+    yaw,
+    pitch,
+    _late_behind_now,
+    _previous_command,
+    _aim_ticks,
+    _bash_ready_tick,
+    fire_seq,
+    fire_kind,
+    _ads_progress,
+    _ads_move,
+    _switch_seen_tick,
+    _switch_seen_from,
 });
 
 thread_local! {
@@ -149,8 +166,14 @@ impl GSSimFcGunOrders {
         }
         let rows: PackedFloat64Array = orders.at(0).try_to().unwrap_or_default();
         let ids: PackedInt64Array = orders.at(1).try_to().unwrap_or_default();
-        let players: AnyArray = orders.at(2).try_to().unwrap_or_else(|_| crate::any_dict::no_array());
-        let moves: AnyArray = orders.at(3).try_to().unwrap_or_else(|_| crate::any_dict::no_array());
+        let players: AnyArray = orders
+            .at(2)
+            .try_to()
+            .unwrap_or_else(|_| crate::any_dict::no_array());
+        let moves: AnyArray = orders
+            .at(3)
+            .try_to()
+            .unwrap_or_else(|_| crate::any_dict::no_array());
         let mut queue = self.queue.borrow_mut();
         queue.rows.extend_from_slice(rows.as_slice());
         queue.ids.extend_from_slice(ids.as_slice());

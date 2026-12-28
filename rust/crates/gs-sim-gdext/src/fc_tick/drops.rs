@@ -53,7 +53,8 @@ impl GSSimFcDrops {
         let near = near.try_to::<PackedInt32Array>().unwrap_or_default();
         for &i in near.as_slice() {
             let i = i as usize;
-            let (Some(&id), Some(&stand)) = (ids.as_slice().get(i), stands.as_slice().get(i)) else {
+            let (Some(&id), Some(&stand)) = (ids.as_slice().get(i), stands.as_slice().get(i))
+            else {
                 continue;
             };
             let id = i64::from(id);
@@ -62,11 +63,12 @@ impl GSSimFcDrops {
             if entry.get_type() != VariantType::DICTIONARY {
                 let wrapped = vdict! { "position": stand, "player": &entry };
                 entry = wrapped.to_variant();
-                players
-                    .clone()
-                    .call("set", &[key.clone(), entry.clone()]);
+                players.clone().call("set", &[key.clone(), entry.clone()]);
             }
-            let swept = field.call("sweep", &[key.clone(), stand.to_variant(), tick.to_variant()]);
+            let swept = field.call(
+                "sweep",
+                &[key.clone(), stand.to_variant(), tick.to_variant()],
+            );
             let Ok(swept) = swept.try_to::<AnyArray>() else {
                 continue;
             };
@@ -125,11 +127,7 @@ impl GSSimFcDrops {
                 .as_ref()
                 .filter(|of| of.is_valid())
                 .map_or(Variant::nil(), |of| of.call(&[taker.to_variant()]));
-            if !target.is_nil()
-                && rows
-                    .call("fly", &[id.to_variant(), target])
-                    .booleanize()
-            {
+            if !target.is_nil() && rows.call("fly", &[id.to_variant(), target]).booleanize() {
                 continue;
             }
             let key = id.to_variant();
@@ -176,8 +174,7 @@ fn lacks(player: &Variant, health: bool) -> bool {
     if !health {
         return player.call("needs_ammo", &[]).booleanize();
     }
-    object(&player, "health")
-        .is_some_and(|h| float(&h.get("health")) < float(&h.get("max_health")))
+    object(&player, "health").is_some_and(|h| float(&h.get("health")) < float(&h.get("max_health")))
 }
 
 /// Gives by the sweeper's own Callable under `key`, else to its player.

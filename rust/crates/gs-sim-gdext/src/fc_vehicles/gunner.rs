@@ -63,7 +63,9 @@ impl Gunner {
         let mut made = Self {
             figure: figure.instance_id(),
             vehicle: id,
-            ring: (!attach.to_string().is_empty()).then(|| at(attach)).flatten(),
+            ring: (!attach.to_string().is_empty())
+                .then(|| at(attach))
+                .flatten(),
             swivel: None,
             centre: 0.0,
             pitch: None,
@@ -90,9 +92,7 @@ impl Gunner {
             made.grip = Vector3::new(part(0), part(1), part(2));
             made.pitch = at(&NodePath::from(&word("pitch_path")));
             if let Some(pitch) = &made.pitch {
-                made.swivel = pitch
-                    .get_parent()
-                    .and_then(|p| p.try_cast::<Node3D>().ok());
+                made.swivel = pitch.get_parent().and_then(|p| p.try_cast::<Node3D>().ok());
                 made.centre = mount
                     .get("yaw_center_deg")
                     .and_then(|v| num(&v))
@@ -146,7 +146,10 @@ impl Gunner {
             return;
         }
         let into = skeleton.get_global_transform().affine_inverse() * pitch.get_global_transform();
-        let targets = mirrored(self.grip).iter().map(|&grip| into * grip).collect();
+        let targets = mirrored(self.grip)
+            .iter()
+            .map(|&grip| into * grip)
+            .collect();
         let poles = mirrored(POLE)
             .iter()
             .map(|&pole| into.basis * pole)

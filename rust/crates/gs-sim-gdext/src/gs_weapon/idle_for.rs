@@ -36,16 +36,27 @@ const SLOT_REV: usize = 10;
 const HAS_SLOT: usize = 11;
 const NEEDS_POSED: usize = 13;
 
-static ARSENAL: Stock = Stock::new("gs_weapon_arsenal.gd", &["is_idle_for", "_idle_rest", "current"]);
+static ARSENAL: Stock = Stock::new(
+    "gs_weapon_arsenal.gd",
+    &["is_idle_for", "_idle_rest", "current"],
+);
 
 /// Whether `arsenal` would only tick the weapon in hand. `None`: its class answers for itself, so ask it.
 /// `gate` is `GSWeaponBehaviour.idle_gate` not being 0.
-pub(super) fn answer(arsenal: &Gd<Object>, command: &Gd<Object>, previous: &Variant, gate: bool) -> Option<bool> {
+pub(super) fn answer(
+    arsenal: &Gd<Object>,
+    command: &Gd<Object>,
+    previous: &Variant,
+    gate: bool,
+) -> Option<bool> {
     if ARSENAL.own(arsenal) != 0 {
         return None;
     }
     KEYS.with(|k| {
-        if !read::<bool>(arsenal, &k.ready) || read::<bool>(arsenal, &k.disabled) || read::<i64>(command, &k.buttons) != 0 {
+        if !read::<bool>(arsenal, &k.ready)
+            || read::<bool>(arsenal, &k.disabled)
+            || read::<i64>(command, &k.buttons) != 0
+        {
             return Some(false);
         }
         let current: i64 = read(arsenal, &k.current);
@@ -66,11 +77,18 @@ pub(super) fn answer(arsenal: &Gd<Object>, command: &Gd<Object>, previous: &Vari
             return Some(false);
         }
         let slots: AnyDictionary = arsenal.get(&k.slots).try_to().ok()?;
-        let Some(slot) = slots.get(&current.to_variant()).and_then(|s| s.try_to::<Gd<Object>>().ok()) else {
+        let Some(slot) = slots
+            .get(&current.to_variant())
+            .and_then(|s| s.try_to::<Gd<Object>>().ok())
+        else {
             return Some(false);
         };
         let mut behaviour = alive::<Object>(&slot, &k.behaviour)?;
-        let posture = gate && arsenal.get(&k.idle_posture).try_to::<Callable>().is_ok_and(|c| c.is_valid());
+        let posture = gate
+            && arsenal
+                .get(&k.idle_posture)
+                .try_to::<Callable>()
+                .is_ok_and(|c| c.is_valid());
         if !posture {
             return Some(!behaviour.call(&k.needs_context, &[]).booleanize());
         }

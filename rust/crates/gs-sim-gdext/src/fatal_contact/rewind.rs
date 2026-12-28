@@ -21,13 +21,54 @@ const DEAD: &str = "victim is already dead";
 const TORSO: f64 = 0.98;
 
 names!(Names {
-    _players, _died_tick, _unlag_shooter, _unlag_shot, _unlag_ray, _unlag_moved, _unlag_refit, _unlag_traded,
-    _unlag_skipped, _unlag_nearest, _unlag_fired_tick, _last_rewind_key, shot_rewind_counts, shot_debug, shot_feet_fn,
-    shot_crouch_fn, shot_bracket_max_span, shot_ease_max, shot_ring_why, ring_feet, unlag_crouch_at, body_scale,
-    health, alive, hitboxes, enabled, controller, state, crouch_fraction, _fit_k,
-    fit_hitboxes_to_crouch, fit_hitboxes_to_stance,
-    net, config, _behaviours, max_extrapolation_sec, tick_rate, world_extent, position_bits,
-    damages, refusal, attacker, victim, point, is_headshot, hit_confirmed, origin, direction,
+    _players,
+    _died_tick,
+    _unlag_shooter,
+    _unlag_shot,
+    _unlag_ray,
+    _unlag_moved,
+    _unlag_refit,
+    _unlag_traded,
+    _unlag_skipped,
+    _unlag_nearest,
+    _unlag_fired_tick,
+    _last_rewind_key,
+    shot_rewind_counts,
+    shot_debug,
+    shot_feet_fn,
+    shot_crouch_fn,
+    shot_bracket_max_span,
+    shot_ease_max,
+    shot_ring_why,
+    ring_feet,
+    unlag_crouch_at,
+    body_scale,
+    health,
+    alive,
+    hitboxes,
+    enabled,
+    controller,
+    state,
+    crouch_fraction,
+    _fit_k,
+    fit_hitboxes_to_crouch,
+    fit_hitboxes_to_stance,
+    net,
+    config,
+    _behaviours,
+    max_extrapolation_sec,
+    tick_rate,
+    world_extent,
+    position_bits,
+    damages,
+    refusal,
+    attacker,
+    victim,
+    point,
+    is_headshot,
+    hit_confirmed,
+    origin,
+    direction,
 });
 
 /// One target of a shot: where the shooter was shown it.
@@ -74,7 +115,14 @@ impl GSSimFcRewind {
     /// says whether no script changed what is read here, asked once a bridge; [param is_plain] `(net, spec) -> bool` says it of a
     /// player's net and its position's `GSNetVar` (null: not sent); [param position_type] is `GSNetVar.Type.VECTOR3_POSITION`.
     #[func]
-    fn setup(&mut self, own: Gd<GSSimOwnTick>, sizes: Obj, is_stock: Callable, is_plain: Callable, position_type: i64) {
+    fn setup(
+        &mut self,
+        own: Gd<GSSimOwnTick>,
+        sizes: Obj,
+        is_stock: Callable,
+        is_plain: Callable,
+        position_type: i64,
+    ) {
         crate::calls::hit("GSSimFcRewind.setup");
         self.own = Some(own);
         self.sizes = Some(sizes);
@@ -90,8 +138,16 @@ impl GSSimFcRewind {
         crate::calls::hit("GSSimFcRewind.rewind");
         let shooter: i64 = read(&game, &self.k._unlag_shooter);
         let shot: bool = read(&game, &self.k._unlag_shot);
-        let ray = held::<Object>(&game, &self.k._unlag_ray).filter(|_| read(&game, &self.k.shot_debug));
-        let stood = self.stood(&mut game, ring.as_ref(), shooter, view_tick, shot, ray.is_some());
+        let ray =
+            held::<Object>(&game, &self.k._unlag_ray).filter(|_| read(&game, &self.k.shot_debug));
+        let stood = self.stood(
+            &mut game,
+            ring.as_ref(),
+            shooter,
+            view_tick,
+            shot,
+            ray.is_some(),
+        );
         let k = &self.k;
         let players = dict(&game, &k._players);
         let mut moved: Dictionary<i64, Vector3> = read(&game, &k._unlag_moved);
@@ -159,7 +215,11 @@ impl GSSimFcRewind {
         }
         refit.clear();
         let traded: VarDictionary = read(&game, &k._unlag_traded);
-        for id in traded.keys_array().iter_shared().filter_map(|id| id.try_to::<i64>().ok()) {
+        for id in traded
+            .keys_array()
+            .iter_shared()
+            .filter_map(|id| id.try_to::<i64>().ok())
+        {
             let Some(player) = player(&players, id) else {
                 continue;
             };
@@ -223,7 +283,8 @@ impl GSSimFcRewind {
         if traded.is_empty() {
             return;
         }
-        let damages: AnyArray = field(shot, &k.damages).unwrap_or_else(|| VarArray::new().upcast_any_array());
+        let damages: AnyArray =
+            field(shot, &k.damages).unwrap_or_else(|| VarArray::new().upcast_any_array());
         for mut hit in damages.iter_shared().filter_map(|d| d.try_to::<Obj>().ok()) {
             // Refused for being dead and nothing else: friendly fire or spawn protection on the same body is not a hit.
             if hit.get(&k.refusal).stringify() != GString::from(DEAD) {
@@ -235,7 +296,14 @@ impl GSSimFcRewind {
             }
             let head = hit.call(&k.is_headshot, &[]);
             let at = hit.get(&k.point);
-            let args = [by.to_variant(), victim.to_variant(), 0.0_f64.to_variant(), at, head, false.to_variant()];
+            let args = [
+                by.to_variant(),
+                victim.to_variant(),
+                0.0_f64.to_variant(),
+                at,
+                head,
+                false.to_variant(),
+            ];
             game.emit_signal(&k.hit_confirmed, &args);
         }
         traded.clear();
@@ -260,7 +328,10 @@ impl GSSimFcRewind {
     /// Whose rule a shot's targets stand by. A bullet's rewind is not the click's, so only the ring is asked for one.
     fn says(&mut self, game: &Obj, shot: bool) -> Says {
         let k = &self.k;
-        let feet: Callable = game.get(&k.shot_feet_fn).try_to().unwrap_or(Callable::invalid());
+        let feet: Callable = game
+            .get(&k.shot_feet_fn)
+            .try_to()
+            .unwrap_or(Callable::invalid());
         let bridge = feet.object().filter(|_| feet.is_valid());
         let asked = (game.instance_id(), bridge.as_ref().map(|b| b.instance_id()));
         if self.asked != Some(asked) {
@@ -337,7 +408,8 @@ impl GSSimFcRewind {
                 }
                 _ => VarDictionary::new().upcast_any_dictionary(),
             };
-            let (rows, tally) = shown.stood(&ring.bind(), [&players, &nets, &died], shooter, view_tick)?;
+            let (rows, tally) =
+                shown.stood(&ring.bind(), [&players, &nets, &died], shooter, view_tick)?;
             counts = tally.counts;
             last = tally.last.map(|how| self.keys[how as usize].clone());
             out.extend(rows.chunks_exact(5).map(|r| Stood {
@@ -372,7 +444,11 @@ impl GSSimFcRewind {
             }
         }
         let mut told: Dictionary<StringName, i64> = read(game, &k.shot_rewind_counts);
-        let named = self.keys.iter().zip(counts).chain([(&self.bullet, bullets)]);
+        let named = self
+            .keys
+            .iter()
+            .zip(counts)
+            .chain([(&self.bullet, bullets)]);
         for (key, n) in named.filter(|(_, n)| *n > 0) {
             let was = told.get(key).unwrap_or(0);
             told.set(key, was + n);
@@ -384,7 +460,14 @@ impl GSSimFcRewind {
     }
 
     /// The same walk asking the game's and the bridge's hooks for each target.
-    fn asked_of(&self, game: &mut Obj, shooter: i64, view_tick: f64, shot: bool, noted: bool) -> Vec<Stood> {
+    fn asked_of(
+        &self,
+        game: &mut Obj,
+        shooter: i64,
+        view_tick: f64,
+        shot: bool,
+        noted: bool,
+    ) -> Vec<Stood> {
         let k = &self.k;
         let players = dict(game, &k._players);
         let died = dict(game, &k._died_tick);
@@ -412,7 +495,11 @@ impl GSSimFcRewind {
                     continue;
                 }
             }
-            let args = [id.to_variant(), shooter.to_variant(), view_tick.to_variant()];
+            let args = [
+                id.to_variant(),
+                shooter.to_variant(),
+                view_tick.to_variant(),
+            ];
             let mut then = feet_fn.as_ref().map_or(Variant::nil(), |f| f.call(&args));
             let mut crouch = -1.0;
             let mut why = GString::new();
@@ -434,7 +521,12 @@ impl GSSimFcRewind {
                 let asked = game.call(&k.unlag_crouch_at, &[args[0].clone(), args[2].clone()]);
                 crouch = asked.try_to().unwrap_or(-1.0);
             }
-            out.push(Stood { id, feet, crouch, why });
+            out.push(Stood {
+                id,
+                feet,
+                crouch,
+                why,
+            });
         }
         out
     }
@@ -447,7 +539,8 @@ impl GSSimFcRewind {
             .clone()
             .and_then(|mut s| s.call(&k.body_scale, &[]).try_to().ok())
             .unwrap_or(1.0);
-        let (origin, direction): (Vector3, Vector3) = (read(ray, &k.origin), read(ray, &k.direction));
+        let (origin, direction): (Vector3, Vector3) =
+            (read(ray, &k.origin), read(ray, &k.direction));
         let torso = at.feet + Vector3::new(0.0, (TORSO * scale) as f32, 0.0);
         let along = (torso - origin).dot(direction);
         if along <= 0.0 {
@@ -455,7 +548,11 @@ impl GSSimFcRewind {
         }
         let gap = f64::from((origin + direction * along).distance_to(torso));
         let kept: VarDictionary = read(game, &k._unlag_nearest);
-        if kept.get("gap").and_then(|g| g.try_to::<f64>().ok()).is_some_and(|g| g <= gap) {
+        if kept
+            .get("gap")
+            .and_then(|g| g.try_to::<f64>().ok())
+            .is_some_and(|g| g <= gap)
+        {
             return;
         }
         let step = Vector3::splat(0.001);

@@ -96,7 +96,9 @@ impl Layout {
             }
         }
         object.set("_read_tick", &tick.to_variant());
-        if (self.listens || crate::body_mirror::listens(object)) && (rewind || at.changed || hears_all(object)) {
+        if (self.listens || crate::body_mirror::listens(object))
+            && (rewind || at.changed || hears_all(object))
+        {
             crate::body_mirror::applied(object, &tick.to_variant());
         }
     }
@@ -232,7 +234,12 @@ impl GSSimSnapshotCodec {
     /// `GSNetBehaviour._encode`: `[bytes, end bit, {property: value}, rate-limited properties]` of `declarations`,
     /// begun `pad` zero bits into the first byte. All its scratch is its own, so any thread may call it.
     #[func]
-    fn encode_state(&self, mut behaviour: Gd<Object>, declarations: AnyArray, pad: i64) -> VarArray {
+    fn encode_state(
+        &self,
+        mut behaviour: Gd<Object>,
+        declarations: AnyArray,
+        pad: i64,
+    ) -> VarArray {
         crate::calls::hit("GSSimSnapshotCodec.encode_state");
         let l = &self.layout;
         let mut recorded = VarDictionary::new();

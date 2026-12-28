@@ -24,7 +24,12 @@ const MALFORMED: &str = "cheat.malformed";
 
 /// [param kind] when [param amount] in [param dt] seconds is faster than [param most]; 0 is no limit.
 fn too_fast(amount: f64, dt: f64, most: f64, kind: &'static str) -> &'static str {
-    let over = most > 0.0 && if dt <= 0.0 { amount > 0.0 } else { amount / dt > most };
+    let over = most > 0.0
+        && if dt <= 0.0 {
+            amount > 0.0
+        } else {
+            amount / dt > most
+        };
     if over { kind } else { FINE }
 }
 
@@ -38,7 +43,11 @@ fn outside(at: Vector3, extent: f64) -> &'static str {
         return MALFORMED;
     }
     let far = f64::from(at.x.abs().max(at.y.abs()).max(at.z.abs()));
-    if extent > 0.0 && far > extent { RANGE } else { FINE }
+    if extent > 0.0 && far > extent {
+        RANGE
+    } else {
+        FINE
+    }
 }
 
 #[derive(GodotClass)]
@@ -64,7 +73,13 @@ impl GSSimCommandSanity {
         if found != FINE {
             return found.into();
         }
-        too_fast(f64::from(from.distance_to(to)), dt, read(&config, &self.k.max_speed), SPEED).into()
+        too_fast(
+            f64::from(from.distance_to(to)),
+            dt,
+            read(&config, &self.k.max_speed),
+            SPEED,
+        )
+        .into()
     }
 
     /// Asked even while the config is off, as a position is refused for its own sake.
@@ -101,7 +116,11 @@ impl GSSimCommandSanity {
         let stamps = self.stamps.entry(player.stringify()).or_default();
         stamps.retain(|at| now - at < 1.0);
         stamps.push_back(now);
-        if stamps.len() as f64 > most { RATE.into() } else { GString::new() }
+        if stamps.len() as f64 > most {
+            RATE.into()
+        } else {
+            GString::new()
+        }
     }
 
     #[func]

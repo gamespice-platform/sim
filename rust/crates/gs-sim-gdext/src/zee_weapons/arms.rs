@@ -89,7 +89,11 @@ struct Hands {
 }
 
 fn left_shoulder(left: Vector3) -> Vector3 {
-    Vector3::new((left.x - 0.05).min(-0.05), -0.46, (left.z + 0.26).min(NEAREST))
+    Vector3::new(
+        (left.x - 0.05).min(-0.05),
+        -0.46,
+        (left.z + 0.26).min(NEAREST),
+    )
 }
 
 /// Where each hand and its shoulder go for a weapon held at `grip`. Two-handed poses put the left hand on the fore-end,
@@ -111,7 +115,13 @@ fn hands_for(pose: Pose, grip: Vector3, fore: Vector3, fetching: f32) -> Hands {
 }
 
 /// The grip frame of a hand, Y along what it holds and Z the way the forearm leaves, and where its shoulder is.
-fn grip_frame(hand: Vector3, shoulder: Vector3, axis: Vector3, left: bool, square: bool) -> (Basis, Vector3) {
+fn grip_frame(
+    hand: Vector3,
+    shoulder: Vector3,
+    axis: Vector3,
+    left: bool,
+    square: bool,
+) -> (Basis, Vector3) {
     let y = if axis.length() > 0.001 {
         axis.normalized()
     } else {
@@ -193,7 +203,11 @@ fn grow_bounds(arm: &Gd<Node3D>, node: Gd<Node>, bounds: &mut Option<(Vector3, V
         let pick = |bit: i32, size: f32| if i & bit == 0 { 0.0 } else { size };
         let corner = to_arm
             * (local.position
-                + Vector3::new(pick(1, local.size.x), pick(2, local.size.y), pick(4, local.size.z)));
+                + Vector3::new(
+                    pick(1, local.size.x),
+                    pick(2, local.size.y),
+                    pick(4, local.size.z),
+                ));
         let (low, high) = bounds.unwrap_or((corner, corner));
         *bounds = Some((low.coord_min(corner), high.coord_max(corner)));
     }
@@ -201,7 +215,13 @@ fn grow_bounds(arm: &Gd<Node3D>, node: Gd<Node>, bounds: &mut Option<(Vector3, V
 
 /// What stretches an arm model from its shoulder to its hand, measured from its own mesh: its top end is the shoulder,
 /// its bottom end the hand. `None` when the two meet.
-fn stretched(low: Vector3, high: Vector3, shoulder: Vector3, hand: Vector3, width: f32) -> Option<Transform3D> {
+fn stretched(
+    low: Vector3,
+    high: Vector3,
+    shoulder: Vector3,
+    hand: Vector3,
+    width: f32,
+) -> Option<Transform3D> {
     let down = shoulder - hand;
     if down.length() < 0.001 {
         return None;
@@ -241,8 +261,13 @@ impl Reach {
         let Some(mut native) = held::<GSSimZeeArm>(arm, &k.native) else {
             return;
         };
-        let (frame, shoulder) =
-            grip_frame(self.hand, self.shoulder, self.axis, self.left, grip.pose.square());
+        let (frame, shoulder) = grip_frame(
+            self.hand,
+            self.shoulder,
+            self.axis,
+            self.left,
+            grip.pose.square(),
+        );
         native.bind_mut().pose(
             arm,
             &Hold {
@@ -255,7 +280,11 @@ impl Reach {
                     FIST_RADIUS
                 },
                 size: RIGGED_SCALE * grip.size,
-                open: if grip.pose == Pose::Thrown { BALL_OPEN } else { 0.0 },
+                open: if grip.pose == Pose::Thrown {
+                    BALL_OPEN
+                } else {
+                    0.0
+                },
                 outward: if self.left { -1.0 } else { 1.0 },
             },
         );
@@ -264,10 +293,19 @@ impl Reach {
     /// The gloved hand closed round what it holds, never stretched, and the sleeve from its wrist to the shoulder. The
     /// wrist leaves the heel of the palm toward the shoulder itself, so the bend is at the wrist, under the cuff.
     fn gloved(&self, arm: &mut Gd<Node3D>, grip: &Grip) {
-        let (frame, shoulder) =
-            grip_frame(self.hand, self.shoulder, self.axis, self.left, grip.pose.square());
+        let (frame, shoulder) = grip_frame(
+            self.hand,
+            self.shoulder,
+            self.axis,
+            self.left,
+            grip.pose.square(),
+        );
         let size = grip.size;
-        let frame = Basis::from_cols(frame.col_a() * size, frame.col_b() * size, frame.col_c() * size);
+        let frame = Basis::from_cols(
+            frame.col_a() * size,
+            frame.col_b() * size,
+            frame.col_c() * size,
+        );
         let hand = self.hand + grip.offset;
         let shoulder = shoulder + grip.offset;
         arm.set_transform(Transform3D::IDENTITY);
@@ -280,7 +318,11 @@ impl Reach {
         put_tube(
             arm,
             "Cuff",
-            tube_between(heel - out * 0.012 * size, cuff_end, grip.width * 0.85 * size),
+            tube_between(
+                heel - out * 0.012 * size,
+                cuff_end,
+                grip.width * 0.85 * size,
+            ),
         );
         put_tube(
             arm,
@@ -292,7 +334,8 @@ impl Reach {
     fn model(&self, arm: &mut Gd<Node3D>, grip: &Grip) {
         let mut bounds = None;
         grow_bounds(arm, arm.clone().upcast(), &mut bounds);
-        let (low, high) = bounds.unwrap_or((Vector3::new(-0.2, -1.0, -0.2), Vector3::new(0.2, 0.0, 0.2)));
+        let (low, high) =
+            bounds.unwrap_or((Vector3::new(-0.2, -1.0, -0.2), Vector3::new(0.2, 0.0, 0.2)));
         if let Some(mut at) = stretched(low, high, self.shoulder, self.hand, grip.width) {
             at.origin += grip.offset;
             arm.set_transform(at);
@@ -357,7 +400,11 @@ impl GSSimZeeArms {
                 shoulder: hands.left_shoulder,
                 hand: hands.left,
                 // The left hand on a pistol cups the right one, holding what it holds.
-                axis: if pose == Pose::Pistol { grip_axis } else { fore_axis },
+                axis: if pose == Pose::Pistol {
+                    grip_axis
+                } else {
+                    fore_axis
+                },
                 left: true,
             };
             for (reach, name) in [(right, &k.right), (left, &k.left)] {
@@ -405,7 +452,13 @@ mod tests {
             let hands = hands_for(pose, near, near, 0.0);
             assert!(hands.right_shoulder.z <= NEAREST && hands.left_shoulder.z <= NEAREST);
         }
-        let (_, from) = grip_frame(near, Vector3::new(0.1, -0.44, 0.9), Vector3::UP, false, true);
+        let (_, from) = grip_frame(
+            near,
+            Vector3::new(0.1, -0.44, 0.9),
+            Vector3::UP,
+            false,
+            true,
+        );
         assert!(from.z <= NEAREST);
     }
 

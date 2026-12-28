@@ -50,7 +50,8 @@ pub(crate) fn wants_pace(npc: &Gd<Object>) -> bool {
     let Some(brain) = of(npc) else { return false };
     BASE.own(&brain) & PACES != 0
         && KEYS.with(|k| {
-            brain.clone().call(&k.paces, &[]).booleanize() && held::<Object>(&brain, &k.drive).is_none()
+            brain.clone().call(&k.paces, &[]).booleanize()
+                && held::<Object>(&brain, &k.drive).is_none()
         })
 }
 
@@ -71,9 +72,10 @@ pub(crate) fn pace_take(brain: &Gd<Object>) -> (i64, f64, i64) {
 /// The counters handed back, so the brain counts on from them.
 pub(crate) fn pace_give(brain: &Gd<Object>, since: i64, owed: f64, every: i64) {
     KEYS.with(|k| {
-        brain
-            .clone()
-            .call(&k.pace_give, &[since.to_variant(), owed.to_variant(), every.to_variant()])
+        brain.clone().call(
+            &k.pace_give,
+            &[since.to_variant(), owed.to_variant(), every.to_variant()],
+        )
     });
 }
 

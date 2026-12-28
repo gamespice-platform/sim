@@ -197,7 +197,14 @@ impl GSSimReloadSequence {
     }
 
     /// Stands the carried parts of `seq` under a view model's `holder` at `f`, none outside the reload.
-    fn stand_in(&self, parts: &mut Gd<Node3D>, f: f64, holder: &Gd<Node3D>, seq: &Gd<Object>, k: &ShowNames) {
+    fn stand_in(
+        &self,
+        parts: &mut Gd<Node3D>,
+        f: f64,
+        holder: &Gd<Node3D>,
+        seq: &Gd<Object>,
+        k: &ShowNames,
+    ) {
         let to_holder = holder.get_transform();
         let scale = maxf(f64::from(to_holder.basis.get_scale().x), LEAST_SCALE);
         self.stand(
@@ -211,14 +218,19 @@ impl GSSimReloadSequence {
 
     /// Stands every carried part at `f`. A part is built by the script's `_build` when it is first in sight; the gun's
     /// own magazine is in its well until the hand pulls it and out of sight while the hand fetches the next.
-    fn stand(&self, parts: &mut Gd<Node3D>, f: f64, to_holder: Transform3D, size: f64, k: &ShowNames) {
+    fn stand(
+        &self,
+        parts: &mut Gd<Node3D>,
+        f: f64,
+        to_holder: Transform3D,
+        size: f64,
+        k: &ShowNames,
+    ) {
         let mut own = held::<Node3D>(parts, &k.own);
         let seat = own.is_some().then(|| xf(read(parts, &k.own_seat)));
         let nodes: VarDictionary = read(parts, &k.nodes);
         let mut own_moving = false;
-        let placed = self
-            .sequence
-            .placed(f, &xf(to_holder), size, seat.as_ref());
+        let placed = self.sequence.placed(f, &xf(to_holder), size, seat.as_ref());
         for (i, at) in placed.into_iter().enumerate() {
             let at = at.map(gt);
             if let Some(own) = own.as_mut().filter(|_| self.sequence.is_own(i)) {

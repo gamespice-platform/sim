@@ -56,8 +56,14 @@ impl GSSimFcHulls {
             .and_then(|ctl| object(&ctl, "state"))
             .map(|state| vec3(&state.get("position")));
         game.call("_ensure_roster", &[]);
-        let feet_fn: Callable = game.get("remote_feet_fn").try_to().unwrap_or_else(|_| Callable::invalid());
-        let lags_fn: Callable = game.get("remote_lags_fn").try_to().unwrap_or_else(|_| Callable::invalid());
+        let feet_fn: Callable = game
+            .get("remote_feet_fn")
+            .try_to()
+            .unwrap_or_else(|_| Callable::invalid());
+        let lags_fn: Callable = game
+            .get("remote_lags_fn")
+            .try_to()
+            .unwrap_or_else(|_| Callable::invalid());
         let remote = feet_fn.is_valid()
             && tick >= 0
             && (!lags_fn.is_valid() || lags_fn.call(&[id.to_variant()]).booleanize());
@@ -73,7 +79,12 @@ impl GSSimFcHulls {
             let Some(mut world) = object(&game, "_hull_world") else {
                 return out;
             };
-            let args = [row, me_at.x.to_variant(), me_at.y.to_variant(), me_at.z.to_variant()];
+            let args = [
+                row,
+                me_at.x.to_variant(),
+                me_at.y.to_variant(),
+                me_at.z.to_variant(),
+            ];
             return world.call("gather", &args).try_to().unwrap_or_default();
         }
         let Some(mut hull_rows) = object(&game, "hull_rows") else {
@@ -136,7 +147,9 @@ impl GSSimFcHulls {
                         return out;
                     };
                     let of = cand.iter_shared().map(|i| int(&i) as usize);
-                    self.rows.bind().walk(&mut out, of, &ids, &players, &mover, near, to_feet);
+                    self.rows
+                        .bind()
+                        .walk(&mut out, of, &ids, &players, &mover, near, to_feet);
                 }
             }
             return out;
@@ -184,7 +197,8 @@ impl GSSimFcHulls {
                                     me_at.to_variant(),
                                     coarse.to_variant(),
                                     (row[1] > 0.0).to_variant(),
-                                    Vector3::new(row[2] as f32, row[3] as f32, row[4] as f32).to_variant(),
+                                    Vector3::new(row[2] as f32, row[3] as f32, row[4] as f32)
+                                        .to_variant(),
                                 ],
                             );
                         }
@@ -194,10 +208,21 @@ impl GSSimFcHulls {
                     let Some((ids, players)) = roster(&game) else {
                         return out;
                     };
-                    return self.rows.bind().gather_rows(read.as_slice(), &ids, &players, &mover, |_| None);
+                    return self.rows.bind().gather_rows(
+                        read.as_slice(),
+                        &ids,
+                        &players,
+                        &mover,
+                        |_| None,
+                    );
                 }
             }
-            let args = [roster_ids, roster_gen, me_at.to_variant(), coarse.to_variant()];
+            let args = [
+                roster_ids,
+                roster_gen,
+                me_at.to_variant(),
+                coarse.to_variant(),
+            ];
             if let Ok(named) = hull_near.call("near", &args).try_to::<PackedInt32Array>() {
                 if walks {
                     for &i in named.as_slice() {
@@ -209,7 +234,9 @@ impl GSSimFcHulls {
                         return out;
                     };
                     let of = named.as_slice().iter().map(|&i| i as usize);
-                    self.rows.bind().walk(&mut out, of, &ids, &players, &mover, true, to_feet);
+                    self.rows
+                        .bind()
+                        .walk(&mut out, of, &ids, &players, &mover, true, to_feet);
                 }
                 return out;
             }
@@ -223,7 +250,15 @@ impl GSSimFcHulls {
             }
         } else {
             let mover = mover(pair(&mut hull_rows));
-            self.rows.bind().walk(&mut out, 0..players.len(), &ids, &players, &mover, near, to_feet);
+            self.rows.bind().walk(
+                &mut out,
+                0..players.len(),
+                &ids,
+                &players,
+                &mover,
+                near,
+                to_feet,
+            );
         }
         out
     }
@@ -248,7 +283,10 @@ impl GSSimFcHulls {
         let Some((ids, players)) = roster(&game) else {
             return;
         };
-        let feet_fn: Callable = game.get("remote_feet_fn").try_to().unwrap_or_else(|_| Callable::invalid());
+        let feet_fn: Callable = game
+            .get("remote_feet_fn")
+            .try_to()
+            .unwrap_or_else(|_| Callable::invalid());
         let mover = Mover {
             id,
             me: me_at,
@@ -259,7 +297,9 @@ impl GSSimFcHulls {
         let mut out = out;
         let of = std::iter::once(i as usize);
         let to_feet = remote.then_some((&feet_fn, tick));
-        self.rows.bind().walk(&mut out, of, &ids, &players, &mover, near, to_feet);
+        self.rows
+            .bind()
+            .walk(&mut out, of, &ids, &players, &mover, near, to_feet);
     }
 
     /// The stock `_add_hull_at`, for an override that calls it: `row` is `[index, known, x, y, z]`.
@@ -291,7 +331,8 @@ impl GSSimFcHulls {
 }
 
 fn stock_pair(game: &Gd<Object>) -> Callable {
-    let (Some(mut hull_rows), Some(rules)) = (object(game, "hull_rows"), object(game, "body_rules"))
+    let (Some(mut hull_rows), Some(rules)) =
+        (object(game, "hull_rows"), object(game, "body_rules"))
     else {
         return Callable::invalid();
     };

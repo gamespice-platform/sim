@@ -174,7 +174,12 @@ impl GSSimFcBotTick {
     }
 
     /// The live people's eyes and views and the live bots' ids and positions, from the table filled at `tick`.
-    pub(super) fn tier_rows(&self, of: &Gd<Object>, brains: &Variant, tick: i64) -> Option<[Variant; 4]> {
+    pub(super) fn tier_rows(
+        &self,
+        of: &Gd<Object>,
+        brains: &Variant,
+        tick: i64,
+    ) -> Option<[Variant; 4]> {
         let mut sim = object(of, "_sim")?;
         if tick != int(&of.get("_tabled_tick")) {
             return None;

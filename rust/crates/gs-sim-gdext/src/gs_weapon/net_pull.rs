@@ -8,19 +8,74 @@ use godot::prelude::*;
 
 names!(Keys {
     // an arsenal and what it holds
-    _slots, _current, _ammo, _pools, _reloading, _switch_done_tick, attachments, catalogue,
-    get_def, code_bits, encode, decode, select, fit, set_fire_mode, set_count,
+    _slots,
+    _current,
+    _ammo,
+    _pools,
+    _reloading,
+    _switch_done_tick,
+    attachments,
+    catalogue,
+    get_def,
+    code_bits,
+    encode,
+    decode,
+    select,
+    fit,
+    set_fire_mode,
+    set_count,
     // a slot and its weapon
-    def, id, allowed_fire_modes, ammo_type, magazine, fire_mode_index, fitting,
+    def,
+    id,
+    allowed_fire_modes,
+    ammo_type,
+    magazine,
+    fire_mode_index,
+    fitting,
     // a rig or a fire tracker
-    arsenal, fire_seq, fire_kind, charge_shown, guarding, draw_shown, swing_style, seq, kind,
+    arsenal,
+    fire_seq,
+    fire_kind,
+    charge_shown,
+    guarding,
+    draw_shown,
+    swing_style,
+    seq,
+    kind,
     // the replicated object
-    net_slot, net_fitted, net_fire_mode, net_magazine, net_reserve, net_reloading, net_switching,
-    net_fire_seq, net_fire_kind, net_charge, net_guard, net_draw, net_swing_style, net_pose,
+    net_slot,
+    net_fitted,
+    net_fire_mode,
+    net_magazine,
+    net_reserve,
+    net_reloading,
+    net_switching,
+    net_fire_seq,
+    net_fire_kind,
+    net_charge,
+    net_guard,
+    net_draw,
+    net_swing_style,
+    net_pose,
     // a watcher's copy of somebody else's gun
-    net_use_seq, net_use_style, net_blocking, blocking, draw, reloading, set_blocking, set_draw, set_reloading,
-    loose, start_use,
-    reload_heard, on_switching, on_reloading, on_charge, on_held, on_fitted, on_fired,
+    net_use_seq,
+    net_use_style,
+    net_blocking,
+    blocking,
+    draw,
+    reloading,
+    set_blocking,
+    set_draw,
+    set_reloading,
+    loose,
+    start_use,
+    reload_heard,
+    on_switching,
+    on_reloading,
+    on_charge,
+    on_held,
+    on_fitted,
+    on_fired,
     // snapshots in a row that disagreed with the owner's own fire mode
     fm_mismatch,
 });
@@ -54,7 +109,10 @@ fn level(rig: &Gd<Object>, name: &StringName) -> i64 {
 }
 
 fn object_at(of: &VarDictionary, key: i64) -> Option<Gd<Object>> {
-    of.get(&key.to_variant())?.try_to::<Option<Gd<Object>>>().ok().flatten()
+    of.get(&key.to_variant())?
+        .try_to::<Option<Gd<Object>>>()
+        .ok()
+        .flatten()
 }
 
 fn held_slot(arsenal: &Gd<Object>, k: &Keys) -> Option<Gd<Object>> {
@@ -143,7 +201,11 @@ fn pull_arsenal(arsenal: &Gd<Object>, target: &mut Gd<Object>, k: &Keys) {
         let mode = count(&k.fire_mode_index).clamp(0, FIRE_MODE_MAX);
         write(target, &k.net_fire_mode, mode);
     }
-    write(target, &k.net_magazine, count(&k.magazine).clamp(0, MAGAZINE_MAX));
+    write(
+        target,
+        &k.net_magazine,
+        count(&k.magazine).clamp(0, MAGAZINE_MAX),
+    );
 
     let reserve = def
         .zip(alive::<Object>(arsenal, &k._ammo))
@@ -154,7 +216,11 @@ fn pull_arsenal(arsenal: &Gd<Object>, target: &mut Gd<Object>, k: &Keys) {
 }
 
 fn pull_timers(arsenal: &Gd<Object>, target: &mut Gd<Object>, k: &Keys) {
-    write(target, &k.net_reloading, read::<bool>(arsenal, &k._reloading));
+    write(
+        target,
+        &k.net_reloading,
+        read::<bool>(arsenal, &k._reloading),
+    );
     let switching = read::<i64>(arsenal, &k._switch_done_tick) >= 0;
     write(target, &k.net_switching, switching);
 }
@@ -282,10 +348,18 @@ impl GSSimWeaponPull {
         KEYS.with(|k| {
             write(&mut target, &k.net_use_seq, seq);
             write(&mut target, &k.net_use_style, style);
-            write(&mut target, &k.net_blocking, read::<bool>(&anim, &k.blocking));
+            write(
+                &mut target,
+                &k.net_blocking,
+                read::<bool>(&anim, &k.blocking),
+            );
             let draw = read::<f64>(&anim, &k.draw).clamp(0.0, 1.0) * draw_max;
             write(&mut target, &k.net_draw, draw.round() as i64);
-            write(&mut target, &k.net_reloading, read::<bool>(&anim, &k.reloading));
+            write(
+                &mut target,
+                &k.net_reloading,
+                read::<bool>(&anim, &k.reloading),
+            );
         });
     }
 
@@ -399,12 +473,7 @@ impl GSSimWeaponPull {
 
     /// `GSWeaponNetSync.push`: a watcher's copy takes the slot, the fire mode and the fitting a snapshot names.
     #[func]
-    fn push(
-        &self,
-        source: Option<Gd<Object>>,
-        arsenal: Option<Gd<Object>>,
-        with_fire_mode: bool,
-    ) {
+    fn push(&self, source: Option<Gd<Object>>, arsenal: Option<Gd<Object>>, with_fire_mode: bool) {
         crate::calls::hit("GSSimWeaponPull.push");
         let (Some(source), Some(mut arsenal)) = (source, arsenal) else {
             return;
@@ -501,11 +570,17 @@ impl GSSimWeaponPull {
             let Some(mut slot) = held_slot(&arsenal, k) else {
                 return;
             };
-            write(&mut slot, &k.magazine, read::<i64>(&source, &k.net_magazine));
+            write(
+                &mut slot,
+                &k.magazine,
+                read::<i64>(&source, &k.net_magazine),
+            );
             let pool: StringName = alive::<Object>(&slot, &k.def)
                 .map(|def| read(&def, &k.ammo_type))
                 .unwrap_or_default();
-            if !pool.is_empty() && let Some(mut ammo) = alive::<Object>(&arsenal, &k._ammo) {
+            if !pool.is_empty()
+                && let Some(mut ammo) = alive::<Object>(&arsenal, &k._ammo)
+            {
                 let count: i64 = read(&source, &k.net_reserve);
                 ammo.call(&k.set_count, &[pool.to_variant(), count.to_variant()]);
             }

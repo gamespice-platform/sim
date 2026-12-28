@@ -32,7 +32,12 @@ const ATLAS: u32 = 4;
 const PLACE: u32 = 8;
 static PLAYERS: Stock = Stock::new(
     "bfh_player.gd",
-    &["present_body", "present_beacon", "_runner_atlas", "drawn_position"],
+    &[
+        "present_body",
+        "present_beacon",
+        "_runner_atlas",
+        "drawn_position",
+    ],
 );
 static GAMES: Stock = Stock::new("bfh_game.gd", &["team_of"]);
 
@@ -64,9 +69,13 @@ impl GSSimBusesDraw {
                 let mine = own.as_ref() == Some(&player);
                 let hidden = mine && !own_seen;
                 let side = if asked {
-                    game.call(&k.team_of, &[id]).try_to_relaxed::<i64>().unwrap_or(0)
+                    game.call(&k.team_of, &[id])
+                        .try_to_relaxed::<i64>()
+                        .unwrap_or(0)
                 } else {
-                    sides.get(&id).map_or(0, |s| s.try_to_relaxed::<i64>().unwrap_or(0))
+                    sides
+                        .get(&id)
+                        .map_or(0, |s| s.try_to_relaxed::<i64>().unwrap_or(0))
                 };
                 let theirs = PLAYERS.own(&player);
                 let drawn = if theirs & BODY != 0 {
@@ -101,7 +110,13 @@ impl GSSimBusesDraw {
     }
 }
 
-fn body(k: &Keys, player: &mut Gd<Object>, own_view: bool, driver_side: bool, redress: bool) -> bool {
+fn body(
+    k: &Keys,
+    player: &mut Gd<Object>,
+    own_view: bool,
+    driver_side: bool,
+    redress: bool,
+) -> bool {
     let shown = !own_view && !read::<bool>(player, &k.riding) && crowd::alive(player);
     let Some(mut figure) = crowd::figure(player, shown, &driver_side.to_variant(), redress) else {
         return false;
@@ -141,10 +156,14 @@ fn marker(k: &Keys, player: &mut Gd<Object>, delta: f64, own_view: bool) {
         player.call(&k.show_on_bus, &[on_bus.to_variant()]);
     }
     let at = if PLAYERS.own(player) & PLACE != 0 {
-        player.call(&k.drawn_position, &[]).try_to().unwrap_or_default()
+        player
+            .call(&k.drawn_position, &[])
+            .try_to()
+            .unwrap_or_default()
     } else {
         let own = player.clone().try_cast::<Node3D>().ok();
-        bus.or(own).map_or(Vector3::ZERO, |n| n.get_global_position())
+        bus.or(own)
+            .map_or(Vector3::ZERO, |n| n.get_global_position())
     };
     if crowd::beacon(&mut marker, at, own_view, delta) {
         player.emit_signal(&k.beacon_pulsed, &[at.to_variant()]);

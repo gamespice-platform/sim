@@ -248,8 +248,14 @@ impl GSSimBotNavEdges {
             min_drop,
             max_drop,
         };
-        self.land(&mut Rays::new(space, &exclude), &reach, v3(rim), v3(out), None)
-            .map_or(Vector3::INF, gd)
+        self.land(
+            &mut Rays::new(space, &exclude),
+            &reach,
+            v3(rim),
+            v3(out),
+            None,
+        )
+        .map_or(Vector3::INF, gd)
     }
 
     /// Whether [param feet] is inside a solid body.

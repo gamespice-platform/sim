@@ -13,7 +13,13 @@ const DRIVING: i64 = 1;
 /// How long the stretch is on which a site sees a truck coming, in metres.
 const WINDOW: f64 = 30.0;
 
-names!(Keys { truck, trip, route_id, state, distance });
+names!(Keys {
+    truck,
+    trip,
+    route_id,
+    state,
+    distance
+});
 
 struct Site {
     kind: StringName,

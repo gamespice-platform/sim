@@ -64,24 +64,21 @@ impl GSSimSpectate {
             let (Ok(key), Ok(view)) = (key.try_to::<GString>(), view.try_to::<Gd<Object>>()) else {
                 continue;
             };
-            let what = match spectate::look(
-                self.int(&view, MODE),
-                self.int(&view, UNTIL),
-                tick,
-                rules,
-            ) {
-                Look::Rest => continue,
-                Look::TimedOut => 1,
-                Look::RoamingOff => 2,
-                Look::Target => {
-                    let target: GString = field(&view, &self.k[TARGET]).unwrap_or_default();
-                    if target.is_empty() || self.may_watch(&key, &target, &present, rules, &filter)
-                    {
-                        continue;
+            let what =
+                match spectate::look(self.int(&view, MODE), self.int(&view, UNTIL), tick, rules) {
+                    Look::Rest => continue,
+                    Look::TimedOut => 1,
+                    Look::RoamingOff => 2,
+                    Look::Target => {
+                        let target: GString = field(&view, &self.k[TARGET]).unwrap_or_default();
+                        if target.is_empty()
+                            || self.may_watch(&key, &target, &present, rules, &filter)
+                        {
+                            continue;
+                        }
+                        3
                     }
-                    3
-                }
-            };
+                };
             out.set(&key, what);
         }
         out

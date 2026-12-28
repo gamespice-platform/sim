@@ -26,7 +26,11 @@ const COCK_START: f64 = 0.25;
 const TWIST_DEG: f64 = 22.0;
 const FOLLOW_TWIST_DEG: f64 = -18.0;
 /// The throw itself: when, the hand, the elbow's side.
-const THROWN: (f64, Vec3, Vec3) = (0.28, Vec3::new(0.02, 0.12, -0.92), Vec3::new(1.0, -0.6, 0.2));
+const THROWN: (f64, Vec3, Vec3) = (
+    0.28,
+    Vec3::new(0.02, 0.12, -0.92),
+    Vec3::new(1.0, -0.6, 0.2),
+);
 const FOLLOWED: (f64, Vec3, Vec3) = (0.6, Vec3::new(-0.32, -0.5, -0.6), Vec3::new(1.0, -0.3, 0.4));
 const RUN_SWING_DEG: f64 = 38.0;
 const RUN_ELBOW_DEG: f64 = 92.0;
@@ -157,7 +161,12 @@ impl<'a, 'b> Limbs<'a, 'b> {
     fn new(p: &'b mut Skel<'a>, to_figure: &Transform3D) -> Self {
         let to = xf(to_figure);
         let q = to_figure.basis.orthonormalized().get_quaternion();
-        Limbs { p, to, inv: to.affine_inverse(), spin: [q.x, q.y, q.z, q.w] }
+        Limbs {
+            p,
+            to,
+            inv: to.affine_inverse(),
+            spin: [q.x, q.y, q.z, q.w],
+        }
     }
 
     /// Turns a bone about an axis of the figure, whatever its parents' pose is.
@@ -170,8 +179,13 @@ impl<'a, 'b> Limbs<'a, 'b> {
     }
 
     fn measure(&self, bones: [i32; 3]) -> Measured {
-        let [shoulder, elbow, hand] = bones.map(|bone| self.to.xform(global_pose(&*self.p, bone).origin));
-        Measured { shoulder, upper: shoulder.distance_to(elbow), fore: elbow.distance_to(hand) }
+        let [shoulder, elbow, hand] =
+            bones.map(|bone| self.to.xform(global_pose(&*self.p, bone).origin));
+        Measured {
+            shoulder,
+            upper: shoulder.distance_to(elbow),
+            fore: elbow.distance_to(hand),
+        }
     }
 
     fn hand_to(&mut self, bones: [i32; 3], target: Vec3, pole: Vec3, weight: f64) {
@@ -208,11 +222,21 @@ fn thrown(wind: f64, cocked: f64, release_at: f64, from: f64) -> (Vec3, Vec3, f6
         let (second, hand1, pole1) = FOLLOWED;
         if release_at < first {
             let u = smooth(release_at / first);
-            return (mix(COCKED, hand0, u), mix(COCKED_POLE, pole0, u), mixf(TWIST_DEG * from, 0.0, u), from.max(u));
+            return (
+                mix(COCKED, hand0, u),
+                mix(COCKED_POLE, pole0, u),
+                mixf(TWIST_DEG * from, 0.0, u),
+                from.max(u),
+            );
         }
         if release_at < second {
             let u = smooth((release_at - first) / (second - first));
-            return (mix(hand0, hand1, u), mix(pole0, pole1, u), FOLLOW_TWIST_DEG * u, 1.0);
+            return (
+                mix(hand0, hand1, u),
+                mix(pole0, pole1, u),
+                FOLLOW_TWIST_DEG * u,
+                1.0,
+            );
         }
         let u = smooth((release_at - second) / (1.0 - second));
         return (hand1, pole1, FOLLOW_TWIST_DEG * (1.0 - u), 1.0 - u);
@@ -233,7 +257,11 @@ pub(crate) fn arms(arms: &Gd<Object>, on: &mut Posed) {
     let (hand, pole, twist, w) = thrown(
         if struck { 0.0 } else { read(arms, &k.wind) },
         read(arms, &k.cocked),
-        if struck { 1.0 } else { read(arms, &k.release_at) },
+        if struck {
+            1.0
+        } else {
+            read(arms, &k.release_at)
+        },
         read(arms, &k.release_from),
     );
     let twist = twist * (1.0 - run * 0.5);
@@ -249,7 +277,12 @@ pub(crate) fn arms(arms: &Gd<Object>, on: &mut Posed) {
     let swing = (std::f64::consts::TAU * phase).sin() * RUN_SWING_DEG.to_radians();
     if let Some(right) = right {
         if ready > 0.0 {
-            limbs.reach(right, READY_RIGHT, Vec3::new(1.0, -0.5, 0.3), ready * (1.0 - run) * (1.0 - w));
+            limbs.reach(
+                right,
+                READY_RIGHT,
+                Vec3::new(1.0, -0.5, 0.3),
+                ready * (1.0 - run) * (1.0 - w),
+            );
         }
         if run > 0.0 {
             limbs.run_arm(right, swing, 1.0, run * (1.0 - w));
@@ -260,7 +293,12 @@ pub(crate) fn arms(arms: &Gd<Object>, on: &mut Posed) {
     }
     if let Some(left) = left {
         if ready > 0.0 {
-            limbs.reach(left, READY_LEFT, Vec3::new(-1.0, -0.5, 0.3), ready * (1.0 - run));
+            limbs.reach(
+                left,
+                READY_LEFT,
+                Vec3::new(-1.0, -0.5, 0.3),
+                ready * (1.0 - run),
+            );
         }
         if run > 0.0 {
             limbs.run_arm(left, -swing, -1.0, run);
@@ -286,11 +324,18 @@ pub(crate) fn close_hands(
     let id = skeleton.instance_id().to_i64();
     if read::<i64>(arms, &k.fist_skeleton) != id {
         write(arms, &k.fist_skeleton, id);
-        arms.call(&k.measure_fist, &[skeleton.to_variant(), model.to_variant(), anim.to_variant()]);
+        arms.call(
+            &k.measure_fist,
+            &[skeleton.to_variant(), model.to_variant(), anim.to_variant()],
+        );
     }
     let bones: PackedInt32Array = read(arms, &k.fist_bones);
     let closed: Array<Quaternion> = read(arms, &k.fist_pose);
-    let further = if free > fist { (free - fist) / (1.0 - fist) } else { 0.0 };
+    let further = if free > fist {
+        (free - fist) / (1.0 - fist)
+    } else {
+        0.0
+    };
     for (bone, closed) in bones.as_slice().iter().zip(closed.iter_shared()) {
         let to: Quat = [closed.x, closed.y, closed.z, closed.w];
         let q = skeleton.get_bone_pose_rotation(*bone);

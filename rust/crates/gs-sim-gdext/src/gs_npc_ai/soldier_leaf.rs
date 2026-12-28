@@ -131,7 +131,10 @@ fn tune(k: &Keys, b: &Gd<Object>, key: &str, fallback: f64) -> f64 {
     if TUNED.own(b) != 0 {
         return b
             .clone()
-            .call(&k.tune, &[StringName::from(key).to_variant(), fallback.to_variant()])
+            .call(
+                &k.tune,
+                &[StringName::from(key).to_variant(), fallback.to_variant()],
+            )
             .try_to_relaxed()
             .unwrap_or(fallback);
     }
@@ -148,7 +151,11 @@ fn tune(k: &Keys, b: &Gd<Object>, key: &str, fallback: f64) -> f64 {
 pub(crate) fn base_speed(b: &Gd<Object>) -> f64 {
     KEYS.with(|k| {
         if BRAIN.own(b) & SPEED_OWN != 0 {
-            return b.clone().call(&k.speed_of, &[]).try_to_relaxed().unwrap_or(DEFAULT_SPEED);
+            return b
+                .clone()
+                .call(&k.speed_of, &[])
+                .try_to_relaxed()
+                .unwrap_or(DEFAULT_SPEED);
         }
         b.get(&k.speed)
             .try_to_relaxed()
@@ -173,7 +180,9 @@ pub(crate) fn run(leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> 
             BADLY_HURT => Said::Yes(badly_hurt(k, b, ctx)),
             TO_COVER => status(to_cover(k, b, ctx, speed)),
             FLANK_ROLE => Said::Yes(
-                !is_melee(k, b) && think::tactics(b) >= FLANK_TACTICS && tactics::claim_role_of(b, "flank", 1),
+                !is_melee(k, b)
+                    && think::tactics(b) >= FLANK_TACTICS
+                    && tactics::claim_role_of(b, "flank", 1),
             ),
             FLANK => status(flank(k, b, ctx, speed)),
             SUPPRESS => status(suppress(k, b, ctx, speed)),
@@ -197,10 +206,18 @@ fn is_melee(k: &Keys, b: &Gd<Object>) -> bool {
 
 fn muzzle(k: &Keys, b: &Gd<Object>, body: &Gd<Node3D>) -> Vector3 {
     if BRAIN.own(b) & MUZZLE_OWN != 0 {
-        return b.clone().call(&k.muzzle_of, &[]).try_to().unwrap_or_default();
+        return b
+            .clone()
+            .call(&k.muzzle_of, &[])
+            .try_to()
+            .unwrap_or_default();
     }
     if BODY.own(body) != 0 {
-        return body.clone().call(&k.muzzle, &[]).try_to().unwrap_or_default();
+        return body
+            .clone()
+            .call(&k.muzzle, &[])
+            .try_to()
+            .unwrap_or_default();
     }
     match held::<Node3D>(body, &k.hands) {
         Some(hands) => hands.get_global_position(),
@@ -215,11 +232,16 @@ fn consider_firing(k: &Keys, b: &Gd<Object>) {
         b.clone().call(&k.consider_firing, &[]);
         return;
     }
-    let Some(body) = held::<Node3D>(b, &k.body).filter(|_| read::<bool>(b, &k.armed)) else { return };
+    let Some(body) = held::<Node3D>(b, &k.body).filter(|_| read::<bool>(b, &k.armed)) else {
+        return;
+    };
     let from = muzzle(k, b, &body);
     let ready = if own & READY_OWN != 0 {
         b.clone()
-            .call(&k.ready_to_fire, &[from.to_variant(), TRIGGER_DEG.to_variant()])
+            .call(
+                &k.ready_to_fire,
+                &[from.to_variant(), TRIGGER_DEG.to_variant()],
+            )
             .booleanize()
     } else {
         leaves::trigger(b, from, TRIGGER_DEG)
@@ -242,7 +264,9 @@ fn consider_firing(k: &Keys, b: &Gd<Object>) {
 
 fn close_in(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     let at = think::target_position(b, NOWHERE);
-    let Some(npc) = held::<Object>(b, &k.npc).filter(|_| at != NOWHERE) else { return FAILURE };
+    let Some(npc) = held::<Object>(b, &k.npc).filter(|_| at != NOWHERE) else {
+        return FAILURE;
+    };
     let here = npc::position(&npc);
     let distance = f64::from(flat(at - here).length());
     let reach = tune(k, b, "reach", 1.6);
@@ -260,14 +284,18 @@ fn close_in(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
 
 /// A careful NPC breaks off for a while after a heavy hit.
 fn badly_hurt(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>) -> bool {
-    let careful = held::<Object>(b, &k.character).map_or(0.5, |c| read::<f64>(&c, &k.self_preservation));
+    let careful =
+        held::<Object>(b, &k.character).map_or(0.5, |c| read::<f64>(&c, &k.self_preservation));
     let heavy = held::<Object>(ctx, &k.conditions)
         .is_some_and(|c| read::<i64>(&c, &k.bits) & HEAVY_DAMAGE != 0);
     let now: f64 = read(ctx, &k.now);
     if heavy && careful >= 0.3 {
         write(&mut b.clone(), &k.cover_until, now + COVER_HELD);
     }
-    now < b.get(&k.cover_until).try_to_relaxed().unwrap_or(f64::NEG_INFINITY)
+    now < b
+        .get(&k.cover_until)
+        .try_to_relaxed()
+        .unwrap_or(f64::NEG_INFINITY)
 }
 
 fn to_cover(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
@@ -286,7 +314,9 @@ fn to_cover(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
 /// Round the ring toward the side the target is not looking at.
 fn flank(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     let center = think::target_position(b, NOWHERE);
-    let Some(npc) = held::<Object>(b, &k.npc).filter(|_| center != NOWHERE) else { return FAILURE };
+    let Some(npc) = held::<Object>(b, &k.npc).filter(|_| center != NOWHERE) else {
+        return FAILURE;
+    };
     let here = npc::position(&npc);
     let radius = (tune(k, b, "near", 8.0) + tune(k, b, "far", 16.0)) * 0.5;
     let facing = leaves::facing_of(b, center);
@@ -302,10 +332,20 @@ fn flank(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
 }
 
 /// `GSNpcAiTactics.ring_point`.
-fn ring_point(center: Vector3, from: Vector3, radius: f64, enemy_facing: Vector3, lead: f64) -> Vector3 {
+fn ring_point(
+    center: Vector3,
+    from: Vector3,
+    radius: f64,
+    enemy_facing: Vector3,
+    lead: f64,
+) -> Vector3 {
     let mut offset = flat(from - center);
     if offset.length_squared() < 0.0001 {
-        offset = if enemy_facing.length_squared() > 0.0001 { -enemy_facing } else { Vector3::FORWARD };
+        offset = if enemy_facing.length_squared() > 0.0001 {
+            -enemy_facing
+        } else {
+            Vector3::FORWARD
+        };
     }
     let mut bearing = f64::from(offset.z).atan2(f64::from(offset.x));
     let facing = flat(enemy_facing);
@@ -328,7 +368,10 @@ fn suppress(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
             far.to_variant(),
             SPACING.to_variant(),
         ];
-        b.clone().call(&k.hold_range, &with).try_to_relaxed().unwrap_or(FAILURE)
+        b.clone()
+            .call(&k.hold_range, &with)
+            .try_to_relaxed()
+            .unwrap_or(FAILURE)
     } else {
         leaves::hold(b, ctx, speed, near, far, SPACING)
     };
@@ -352,7 +395,9 @@ fn position_of(k: &Keys, b: &Gd<Object>, id: &StringName) -> Vector3 {
 
 /// A friendly NPC keeps near the player who spawned it.
 fn follow(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
-    let Some(npc) = held::<Object>(b, &k.npc) else { return FAILURE };
+    let Some(npc) = held::<Object>(b, &k.npc) else {
+        return FAILURE;
+    };
     let owner: StringName = read(&npc, &k.owner_id);
     if tune(k, b, "follow", 0.0) <= 0.0 || owner.is_empty() {
         return FAILURE;
@@ -372,9 +417,18 @@ fn follow(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
 }
 
 /// The owner's waypoint nearest to `here`, within reach (`nearest_waypoint`).
-fn nearest_waypoint(k: &Keys, game: &Gd<Object>, owner: &StringName, here: Vector3) -> Option<Gd<Node3D>> {
+fn nearest_waypoint(
+    k: &Keys,
+    game: &Gd<Object>,
+    owner: &StringName,
+    here: Vector3,
+) -> Option<Gd<Node3D>> {
     if GAME.own(game) != 0 {
-        let with = [owner.to_variant(), here.to_variant(), WAYPOINT_SEARCH.to_variant()];
+        let with = [
+            owner.to_variant(),
+            here.to_variant(),
+            WAYPOINT_SEARCH.to_variant(),
+        ];
         return game
             .clone()
             .call(&k.nearest_waypoint, &with)
@@ -386,8 +440,12 @@ fn nearest_waypoint(k: &Keys, game: &Gd<Object>, owner: &StringName, here: Vecto
     let mut best = None;
     let mut best_distance = WAYPOINT_SEARCH as f32;
     for point in points.iter_shared() {
-        let Ok(node) = point.try_to::<Gd<Node3D>>() else { continue };
-        if held::<Object>(&node, &k.instance).is_none_or(|i| read::<StringName>(&i, &k.owner_id) != *owner) {
+        let Ok(node) = point.try_to::<Gd<Node3D>>() else {
+            continue;
+        };
+        if held::<Object>(&node, &k.instance)
+            .is_none_or(|i| read::<StringName>(&i, &k.owner_id) != *owner)
+        {
             continue;
         }
         let distance = node.get_global_position().distance_to(here);
@@ -413,7 +471,10 @@ fn next_waypoint(k: &Keys, b: &Gd<Object>, from: &Gd<Node3D>, seed: i64) -> Opti
     let previous = held::<Node3D>(b, &k.wp_prev);
     let own = WAYPOINT.own(from) != 0;
     let links: VarArray = if own {
-        from.clone().call(&k.neighbours, &[]).try_to().unwrap_or_default()
+        from.clone()
+            .call(&k.neighbours, &[])
+            .try_to()
+            .unwrap_or_default()
     } else {
         read(from, &k.links)
     };
@@ -437,10 +498,12 @@ fn next_waypoint(k: &Keys, b: &Gd<Object>, from: &Gd<Node3D>, seed: i64) -> Opti
 
 /// Walks the waypoints the owner laid: to the nearest, then on along its links.
 fn route(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
-    let Some(game) = held::<Object>(b, &k.body).and_then(|body| held::<Object>(&body, &k.game)) else {
+    let Some(game) = held::<Object>(b, &k.body).and_then(|body| held::<Object>(&body, &k.game))
+    else {
         return FAILURE;
     };
-    let Some(npc) = held::<Object>(b, &k.npc).filter(|_| game.has_method(&k.nearest_waypoint)) else {
+    let Some(npc) = held::<Object>(b, &k.npc).filter(|_| game.has_method(&k.nearest_waypoint))
+    else {
         return FAILURE;
     };
     let here = npc::position(&npc);
@@ -461,6 +524,12 @@ fn route(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
         let Some(next) = next else { return FAILURE };
         point = next;
     }
-    motion::steer_with_spacing(b, point.get_global_position(), speed * 0.6, read(ctx, &k.delta), SPACING);
+    motion::steer_with_spacing(
+        b,
+        point.get_global_position(),
+        speed * 0.6,
+        read(ctx, &k.delta),
+        SPACING,
+    );
     RUNNING
 }

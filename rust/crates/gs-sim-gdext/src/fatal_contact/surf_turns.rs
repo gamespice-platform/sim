@@ -125,7 +125,11 @@ pub(crate) fn take_over(surf: &mut Obj, ride: &mut Obj) {
             write(ride, &k.recorded, data);
         }
         if let Some(rides) = held::<Object>(surf, &k.rides) {
-            write(ride, &k.decode, Callable::from_object_method(&rides, &k.decode));
+            write(
+                ride,
+                &k.decode,
+                Callable::from_object_method(&rides, &k.decode),
+            );
         }
         write(ride, &k.ticks, 1_i64);
     });
@@ -167,7 +171,10 @@ fn tally(k: &Keys, surf: &Obj, ride: &Obj) {
     let pilot = held::<Object>(ride, &k.pilot);
     crate::any_dict::edit(totals, |totals| {
         let mut add = |key: &str, by: i64| {
-            let was = totals.get(key).and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0);
+            let was = totals
+                .get(key)
+                .and_then(|v| v.try_to::<i64>().ok())
+                .unwrap_or(0);
             totals.set(key, was + by);
         };
         if recorded {

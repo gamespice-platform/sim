@@ -174,7 +174,8 @@ impl MatchLink {
         let Some(batch) = batch.try_to::<AnyArray>().ok().filter(|b| !b.is_empty()) else {
             return self.fail("parse", "Input packet carries no command.");
         };
-        let Some(mut buffer) = object(&net.call("input_buffer_for", &[peer_id.to_variant()])) else {
+        let Some(mut buffer) = object(&net.call("input_buffer_for", &[peer_id.to_variant()]))
+        else {
             return self.fail("parse", "No input buffer for that peer.");
         };
         let newest = batch.len() - 1;

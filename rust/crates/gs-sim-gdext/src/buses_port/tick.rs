@@ -117,7 +117,8 @@ impl GSSimBusesTick {
     fn tick(&self, mut rows: Gd<Object>, seated: AnyArray, number: i64, delta: f64) {
         crate::calls::hit("GSSimBusesTick.tick");
         KEYS.with(|k| {
-            let mut everybody: Vec<Option<Gd<Object>>> = seated.iter_shared().map(|v| object(&v)).collect();
+            let mut everybody: Vec<Option<Gd<Object>>> =
+                seated.iter_shared().map(|v| object(&v)).collect();
             let mut on = vec![0_u8; everybody.len()];
             let mut after = vec![AFTER_NEVER; everybody.len()];
             let mut owns = vec![0_u32; everybody.len()];
@@ -128,7 +129,9 @@ impl GSSimBusesTick {
                 // The person at this machine is asked in script, where their keys are read.
                 let asked = own & BEFORE != 0 || held::<Object>(player, &k.sampler).is_some();
                 let goes = if asked {
-                    player.call(&k.before_tick, &[delta.to_variant()]).booleanize()
+                    player
+                        .call(&k.before_tick, &[delta.to_variant()])
+                        .booleanize()
                 } else {
                     moves(k, player)
                 };
@@ -141,7 +144,11 @@ impl GSSimBusesTick {
                 };
             }
             write(&mut rows, &k.on, PackedByteArray::from(on.as_slice()));
-            write(&mut rows, &k.after_rows, PackedByteArray::from(after.as_slice()));
+            write(
+                &mut rows,
+                &k.after_rows,
+                PackedByteArray::from(after.as_slice()),
+            );
             let due = rows
                 .call(&k.tick, &[number.to_variant(), delta.to_variant()])
                 .try_to::<PackedInt64Array>()
@@ -149,12 +156,16 @@ impl GSSimBusesTick {
 
             if !due.is_empty() {
                 let mut grounds = read::<PackedInt64Array>(&rows, &k.grounds);
-                for row in due.as_slice().iter().filter_map(|row| usize::try_from(*row).ok()) {
+                for row in due
+                    .as_slice()
+                    .iter()
+                    .filter_map(|row| usize::try_from(*row).ok())
+                {
                     let Some(player) = everybody.get_mut(row).and_then(Option::as_mut) else {
                         continue;
                     };
-                    let Some(mut state) =
-                        held::<Object>(player, &k.controller).and_then(|c| held::<Object>(&c, &k.state))
+                    let Some(mut state) = held::<Object>(player, &k.controller)
+                        .and_then(|c| held::<Object>(&c, &k.state))
                     else {
                         continue;
                     };
@@ -172,7 +183,8 @@ impl GSSimBusesTick {
 
             for (row, player) in everybody.iter().enumerate() {
                 if on[row] != 0
-                    && let Some(mut hammer) = player.as_ref().and_then(|p| held::<Object>(p, &k.hammer))
+                    && let Some(mut hammer) =
+                        player.as_ref().and_then(|p| held::<Object>(p, &k.hammer))
                 {
                     cool(k, &mut hammer, delta);
                 }

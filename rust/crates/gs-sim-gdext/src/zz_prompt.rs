@@ -31,7 +31,10 @@ fn feet(of: &mut Gd<Object>) -> Vector3 {
         .and_then(|c| c.get("state").try_to::<Option<Gd<Object>>>().ok().flatten());
     match state {
         Some(state) => state.get("position").try_to().unwrap_or_default(),
-        None => of.clone().try_cast::<Node3D>().map_or(Vector3::ZERO, |n| n.get_global_position()),
+        None => of
+            .clone()
+            .try_cast::<Node3D>()
+            .map_or(Vector3::ZERO, |n| n.get_global_position()),
     }
 }
 
@@ -42,7 +45,12 @@ impl GSSimZzPrompt {
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn hand(
-        &self, survivors: AnyArray, player: Gd<Object>, revive_range: f64, defib_range: f64, life_down: i64,
+        &self,
+        survivors: AnyArray,
+        player: Gd<Object>,
+        revive_range: f64,
+        defib_range: f64,
+        life_down: i64,
         life_dead: i64,
     ) -> VarArray {
         crate::calls::hit("GSSimZzPrompt.hand");
@@ -58,7 +66,10 @@ impl GSSimZzPrompt {
             let down = if PLAYERS.own(&other) & OWN_DOWN != 0 {
                 other.call("is_down", &[]).booleanize()
             } else {
-                other.get("life").try_to::<i64>().is_ok_and(|l| l == life_down)
+                other
+                    .get("life")
+                    .try_to::<i64>()
+                    .is_ok_and(|l| l == life_down)
             };
             if down && near(&mut other, revive_range) {
                 return varray![1_i64, &other];
@@ -66,7 +77,12 @@ impl GSSimZzPrompt {
         }
         if defib_range >= 0.0 {
             for mut other in others() {
-                if other.get("life").try_to::<i64>().is_ok_and(|l| l == life_dead) && near(&mut other, defib_range) {
+                if other
+                    .get("life")
+                    .try_to::<i64>()
+                    .is_ok_and(|l| l == life_dead)
+                    && near(&mut other, defib_range)
+                {
                     return varray![2_i64, &other];
                 }
             }
@@ -81,7 +97,9 @@ impl GSSimZzPrompt {
         let mut best = Variant::nil();
         let mut best_off = OFF_AIM;
         for (id, value) in loot.iter_shared() {
-            let Ok(node) = value.try_to::<Gd<Node3D>>() else { continue };
+            let Ok(node) = value.try_to::<Gd<Node3D>>() else {
+                continue;
+            };
             if !node.is_instance_valid() {
                 continue;
             }

@@ -283,9 +283,8 @@ pub(super) fn follow(k: &Keys, body: &mut Gd<Node>, delta: f64, age: f64) -> boo
         turn = 1 - turn;
         write(body, &k.reach_turn, turn);
     }
-    let noted = !read::<bool>(body, &k.settled)
-        && same(body, &k.keeper, &poser)
-        && body.is_processing();
+    let noted =
+        !read::<bool>(body, &k.settled) && same(body, &k.keeper, &poser) && body.is_processing();
     if noted {
         flags |= NOTE;
         let steps = read::<i64>(body, &k.steps_noted) + 1;

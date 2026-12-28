@@ -31,7 +31,12 @@ impl GSSimNpcLimbs {
     /// Limb `i` is the next `counts[i]` points with radius `radii[i]`. The index of the limb holding
     /// `point` most deeply, or -1; a later limb has to be 5 cm deeper, so listed order breaks a tie.
     #[func]
-    fn pick(points: PackedVector3Array, counts: PackedInt32Array, radii: PackedFloat64Array, point: Vector3) -> i64 {
+    fn pick(
+        points: PackedVector3Array,
+        counts: PackedInt32Array,
+        radii: PackedFloat64Array,
+        point: Vector3,
+    ) -> i64 {
         crate::calls::hit("GSSimNpcLimbs.pick");
         let points = points.as_slice();
         let p = v3(point);

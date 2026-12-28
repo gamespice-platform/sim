@@ -304,8 +304,14 @@ impl GSSimSurfPilot {
         self.pilot = Pilot::default();
         self.rules = None;
         self.host = None;
-        let &[horizon, check_every, forecast_budget, veto_budget, rolling, track_every] =
-            rules.as_slice()
+        let &[
+            horizon,
+            check_every,
+            forecast_budget,
+            veto_budget,
+            rolling,
+            track_every,
+        ] = rules.as_slice()
         else {
             godot_error!("GSSimSurfPilot: the rules are {RULES} values");
             return false;

@@ -154,10 +154,7 @@ impl Turn<'_> {
                 .world
                 .los(at + rise(0.5), at + rise(self.scene.shape.height + 0.05));
             let low_only = headroom
-                && (far < 0.01
-                    || self
-                        .world
-                        .los(waist, waist + ahead.normalized().scale(0.8)));
+                && (far < 0.01 || self.world.los(waist, waist + ahead.normalized().scale(0.8)));
             let up = f64::from(corner.y) - f64::from(at.y);
             let hop_up = up > 0.3 && up < 0.8 && far < 0.8 && headroom;
             if (self.mind.stuck_count % 2 == 0 && low_only) || hop_up {
@@ -320,8 +317,7 @@ impl Turn<'_> {
         };
         self.scene.now < self.mind.shunned_until
             && path.iter().any(|&p| {
-                len(flat(p - shunned)) < 0.8
-                    && (f64::from(p.y) - f64::from(shunned.y)).abs() < 2.0
+                len(flat(p - shunned)) < 0.8 && (f64::from(p.y) - f64::from(shunned.y)).abs() < 2.0
             })
     }
 

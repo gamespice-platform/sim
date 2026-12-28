@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use godot::builtin::{vslice, AnyArray, AnyDictionary, VarArray};
+use godot::builtin::{AnyArray, AnyDictionary, VarArray, vslice};
 use godot::classes::{Node3D, RigidBody3D, VehicleWheel3D};
 use godot::prelude::*;
 use gs_sim_road::{forward_of, right_of};
@@ -41,12 +41,58 @@ const SITE_WINDOW: f64 = 12.0;
 const FLIPPED: f32 = 0.34;
 
 names!(Keys {
-    drivers, config, boulders, disasters, weather, forced_weather, harm_gate, tick, tick_rate, _now,
-    truck, trailer, trip, command, on_foot, upset, ghost_until, walker, walk_at,
-    route_id, state, wait, seconds, hint, distance, furthest, stage, cargo, fragile, flipped_for, hung_for,
-    wreck_for, washboard, met, chaos_units, last_velocity, accel,
-    chassis, wreck, phase, slosh, grip, wind_scale, half_length, roll, brake, _wheels, drive, set_grip,
-    manager, active, wind_at,
+    drivers,
+    config,
+    boulders,
+    disasters,
+    weather,
+    forced_weather,
+    harm_gate,
+    tick,
+    tick_rate,
+    _now,
+    truck,
+    trailer,
+    trip,
+    command,
+    on_foot,
+    upset,
+    ghost_until,
+    walker,
+    walk_at,
+    route_id,
+    state,
+    wait,
+    seconds,
+    hint,
+    distance,
+    furthest,
+    stage,
+    cargo,
+    fragile,
+    flipped_for,
+    hung_for,
+    wreck_for,
+    washboard,
+    met,
+    chaos_units,
+    last_velocity,
+    accel,
+    chassis,
+    wreck,
+    phase,
+    slosh,
+    grip,
+    wind_scale,
+    half_length,
+    roll,
+    brake,
+    _wheels,
+    drive,
+    set_grip,
+    manager,
+    active,
+    wind_at,
 });
 
 /// The rules the tick reads, taken from the config once a tick.
@@ -283,7 +329,11 @@ impl GSSimDeliveryTick {
             .map(|(i, name)| Zone {
                 name: name.to_string(),
                 key: GString::from(format!("{id}|{name}").as_str()).to_variant(),
-                side: if gusts.get(i * 2).copied().unwrap_or(0.0) < 0.5 { 1.0 } else { -1.0 },
+                side: if gusts.get(i * 2).copied().unwrap_or(0.0) < 0.5 {
+                    1.0
+                } else {
+                    -1.0
+                },
                 phase: gusts.get(i * 2 + 1).copied().unwrap_or(0.0),
                 sky: Sky::default(),
             })
@@ -302,11 +352,18 @@ impl GSSimDeliveryTick {
                 .chunks_exact(4)
                 .map(|r| [r[0], r[1], r[2], r[3]])
                 .collect(),
-            gravel: list("gravel").chunks_exact(2).map(|r| [r[0], r[1]]).collect(),
+            gravel: list("gravel")
+                .chunks_exact(2)
+                .map(|r| [r[0], r[1]])
+                .collect(),
             checkpoints: list("checkpoints"),
             sites: list("sites")
                 .into_iter()
-                .map(|d| Site { d, falls: 0, cooling: 0.0 })
+                .map(|d| Site {
+                    d,
+                    falls: 0,
+                    cooling: 0.0,
+                })
                 .collect(),
         };
         self.routes.insert(id, route);
@@ -432,7 +489,13 @@ impl GSSimDeliveryTick {
     /// What a trip meets for the first time in a stretch, paid in `chaos` (snow, rain, wind, storm, fog). True when
     /// any of it is new.
     #[func]
-    fn meet(&self, trip: Obj, zone: GString, weather: AnyDictionary, chaos: PackedFloat64Array) -> bool {
+    fn meet(
+        &self,
+        trip: Obj,
+        zone: GString,
+        weather: AnyDictionary,
+        chaos: PackedFloat64Array,
+    ) -> bool {
         let mut pay = [0.0; 5];
         for (to, from) in pay.iter_mut().zip(chaos.as_slice()) {
             *to = *from;
@@ -571,7 +634,11 @@ impl GSSimDeliveryTick {
         let seconds: f64 = read(&trip, &k.seconds);
         write(&mut trip, &k.seconds, seconds + delta);
         let command = driver.get(&k.command);
-        let given = if seat.wrecked { self.empty.to_variant() } else { command.clone() };
+        let given = if seat.wrecked {
+            self.empty.to_variant()
+        } else {
+            command.clone()
+        };
         self.drive(&seat.truck, &given, delta);
         let roll = seat
             .trailer
@@ -600,8 +667,7 @@ impl GSSimDeliveryTick {
             let yaw = f64::from(*yaw);
             let off = p - *point;
             let length = road.length();
-            let distance =
-                (f64::from(*d) + f64::from(forward_of(yaw).dot(off))).clamp(0.0, length);
+            let distance = (f64::from(*d) + f64::from(forward_of(yaw).dot(off))).clamp(0.0, length);
             Place {
                 hint,
                 distance,
@@ -619,7 +685,11 @@ impl GSSimDeliveryTick {
         self.road_conditions(scene, route, &seat, &on, local, roll, delta);
         self.cargo_knock(scene, &seat, delta);
 
-        let reached = route.checkpoints.iter().filter(|c| on.distance >= **c).count() as i64;
+        let reached = route
+            .checkpoints
+            .iter()
+            .filter(|c| on.distance >= **c)
+            .count() as i64;
         if reached > read::<i64>(&trip, &k.stage) && on.distance <= furthest + 1.0 {
             write(&mut trip, &k.stage, reached);
             out.push(&varray!["stage", key, reached].to_variant());
@@ -716,7 +786,8 @@ impl GSSimDeliveryTick {
         } else {
             Vector3::new(dv.x, 0.0, dv.z) / delta.max(1e-4) as f32
         };
-        let accel = read::<Vector3>(&trip, &k.accel).lerp(pull, (1.0 - (-4.0 * delta).exp()) as f32);
+        let accel =
+            read::<Vector3>(&trip, &k.accel).lerp(pull, (1.0 - (-4.0 * delta).exp()) as f32);
         write(&mut trip, &k.accel, accel);
         let shift = (f64::from(accel.length()) - rules.shift_threshold / fragile.max(0.1)).max(0.0);
         let mut lost = shift * rules.shift_loss * fragile * delta;
@@ -748,7 +819,12 @@ impl GSSimDeliveryTick {
         let zone = route.zone(on.zone);
         let sky = zone.map(|z| z.sky).unwrap_or_default();
         let mass = f64::from(truck.get_mass());
-        let speed = f64::from(-truck.get_global_basis().col_c().dot(truck.get_linear_velocity()));
+        let speed = f64::from(
+            -truck
+                .get_global_basis()
+                .col_c()
+                .dot(truck.get_linear_velocity()),
+        );
 
         let mut grip = match sky.kind {
             SNOW => rules.snow_grip,
@@ -809,7 +885,10 @@ impl GSSimDeliveryTick {
         }
         if let Some(mut disasters) = scene.disasters.clone() {
             let at = truck.get_global_position().to_variant();
-            let blown: Vector3 = disasters.call(&k.wind_at, &[at]).try_to().unwrap_or_default();
+            let blown: Vector3 = disasters
+                .call(&k.wind_at, &[at])
+                .try_to()
+                .unwrap_or_default();
             if blown != Vector3::ZERO {
                 truck.apply_central_force(blown * mass as f32);
             }
@@ -852,11 +931,17 @@ impl GSSimDeliveryTick {
             let distance: f64 = read(&trip, &k.distance);
             for (i, site) in route.sites.iter_mut().enumerate() {
                 let ahead = site.d - distance;
-                if site.cooling > 0.0 || ahead > rules.trigger || ahead < rules.trigger - SITE_WINDOW {
+                if site.cooling > 0.0
+                    || ahead > rules.trigger
+                    || ahead < rules.trigger - SITE_WINDOW
+                {
                     continue;
                 }
                 site.cooling = rules.cooldown;
-                let speed = -truck.get_global_basis().col_c().dot(truck.get_linear_velocity());
+                let speed = -truck
+                    .get_global_basis()
+                    .col_c()
+                    .dot(truck.get_linear_velocity());
                 let lead = ahead / f64::from(speed).max(4.0);
                 out.push(&varray!["boulder", &id, i as i64, site.falls, lead].to_variant());
                 site.falls += 1;
@@ -877,7 +962,11 @@ impl GSSimDeliveryTick {
                 .get(&key)
                 .and_then(|v| v.try_to::<VarDictionary>().ok())
                 .unwrap_or_default();
-            let n = |name: &str| row.get(name).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+            let n = |name: &str| {
+                row.get(name)
+                    .and_then(|v| v.try_to::<f64>().ok())
+                    .unwrap_or(0.0)
+            };
             if scene.now - n("born") > BOULDER_LIFE
                 || f64::from(body.get_global_position().y) < n("floor")
             {

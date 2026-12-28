@@ -169,13 +169,7 @@ impl GSSimRosterSetup {
     /// [method flags], [method turns], [method last]) and marks their brains planned for [param gen]. [param index] is the
     /// contact table's row by player id; a bot that is not in it moves from [method thinking] to [method standing].
     #[func]
-    fn gather(
-        &mut self,
-        minds: AnyArray,
-        players: AnyArray,
-        index: AnyDictionary,
-        plan: i64,
-    ) {
+    fn gather(&mut self, minds: AnyArray, players: AnyArray, index: AnyDictionary, plan: i64) {
         crate::calls::hit("GSSimRosterSetup.gather");
         self.ids.clear();
         self.rows.clear();
@@ -306,13 +300,7 @@ impl GSSimRosterSetup {
     /// Ends the setup of the bots of the last [method gather]: [param hops] says who teleported, [param views] are the
     /// contact table's.
     #[func]
-    fn done(
-        &self,
-        minds: AnyArray,
-        hops: PackedByteArray,
-        views: AnyArray,
-        world: Gd<Object>,
-    ) {
+    fn done(&self, minds: AnyArray, hops: PackedByteArray, views: AnyArray, world: Gd<Object>) {
         crate::calls::hit("GSSimRosterSetup.done");
         let k = &self.k;
         let world = world.to_variant();

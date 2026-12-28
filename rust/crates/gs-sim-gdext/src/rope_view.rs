@@ -111,9 +111,7 @@ impl GSSimRopeView {
     }
 
     fn lines(&mut self) -> Gd<ImmediateMesh> {
-        self.lines
-            .get_or_insert_with(ImmediateMesh::new_gd)
-            .clone()
+        self.lines.get_or_insert_with(ImmediateMesh::new_gd).clone()
     }
 
     /// Both ends in the world; `None` while either has gone.

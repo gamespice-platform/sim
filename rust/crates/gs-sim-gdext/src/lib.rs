@@ -4,6 +4,8 @@ use godot::prelude::*;
 
 #[cfg(feature = "figure")]
 mod air_pose;
+#[cfg(feature = "airdrift")]
+mod airdrift_port;
 #[cfg(feature = "audio")]
 mod ambience;
 mod anim_driver;
@@ -18,9 +20,9 @@ mod arms;
 mod arms_hands;
 #[cfg(feature = "arms")]
 mod arms_pass;
+mod arms_sleeve;
 #[cfg(feature = "arms")]
 mod arms_tick;
-mod arms_sleeve;
 #[cfg(feature = "audio")]
 mod audio;
 #[cfg(feature = "audio")]
@@ -32,9 +34,10 @@ mod barrel_smoke;
 #[cfg(feature = "motor")]
 mod batch;
 mod body_mirror;
-mod rope_view;
 #[cfg(feature = "motor")]
 mod body_place;
+#[cfg(feature = "figure")]
+mod body_poses;
 #[cfg(feature = "seek")]
 mod body_sight;
 #[cfg(feature = "killview")]
@@ -116,14 +119,14 @@ mod clip_batch;
 mod clips;
 #[cfg(feature = "coast")]
 mod coast;
+#[cfg(feature = "coin_grab")]
+mod coin_grab_port;
 #[cfg(feature = "present")]
 mod concussion;
 #[cfg(feature = "contacts")]
 mod contacts;
 #[cfg(feature = "decks")]
 mod copter;
-#[cfg(feature = "figure")]
-mod body_poses;
 #[cfg(feature = "figure")]
 mod crawl;
 #[cfg(feature = "crc")]
@@ -142,11 +145,9 @@ mod death_eyes;
 #[cfg(feature = "deathrun")]
 mod deathrun;
 #[cfg(feature = "deathrun")]
-mod deathrun_walk;
-#[cfg(feature = "deathrun")]
 mod deathrun_port;
-#[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
-mod hide_seek_port;
+#[cfg(feature = "deathrun")]
+mod deathrun_walk;
 #[cfg(feature = "decks")]
 mod decks;
 mod delivery;
@@ -172,12 +173,30 @@ mod drop_rays;
 mod drop_rows;
 #[cfg(any(feature = "motor", feature = "players"))]
 mod effects;
+#[cfg(feature = "present")]
+mod engine_notes;
 #[cfg(feature = "events")]
 mod events;
+#[cfg(feature = "present")]
+mod eye_beams;
+#[cfg(feature = "present")]
+mod eye_light;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod falls;
+#[cfg(feature = "present")]
+mod fatal_contact;
 #[cfg(feature = "figure")]
 mod fc_client;
+#[cfg(any(
+    feature = "net_bits",
+    feature = "interp",
+    feature = "net_history",
+    feature = "predict",
+    feature = "snapshot",
+    feature = "present"
+))]
+#[allow(dead_code)]
+mod fc_command;
 #[cfg(feature = "motor")]
 mod fc_lamp;
 mod fc_near;
@@ -185,6 +204,10 @@ mod fc_near;
 mod fc_prop_guns;
 #[cfg(feature = "npc_ai_world")]
 mod fc_rocket_noise;
+#[cfg(feature = "motor")]
+mod fc_server;
+#[cfg(feature = "motor")]
+mod fc_tick;
 #[cfg(all(feature = "vehicle", feature = "figure"))]
 mod fc_vehicles;
 #[cfg(feature = "figure")]
@@ -229,16 +252,6 @@ mod flare;
 mod flash_crowd;
 mod flash_petals;
 mod flashlight;
-#[cfg(feature = "present")]
-mod engine_notes;
-#[cfg(feature = "present")]
-mod player_beams;
-#[cfg(feature = "present")]
-mod eye_beams;
-#[cfg(feature = "present")]
-mod eye_light;
-#[cfg(feature = "present")]
-mod held_light;
 #[cfg(feature = "trace")]
 mod flat_trace;
 mod flight_sweep;
@@ -248,15 +261,13 @@ mod fx_weather;
 mod gait;
 #[cfg(feature = "rank")]
 mod goals;
-mod gs_combat;
-#[cfg(feature = "net_history")]
-mod gs_core;
-mod gs_fx;
-mod gs_weapon;
 #[cfg(feature = "grid2d")]
 mod grid2d;
 #[cfg(feature = "audio")]
 mod ground_names;
+#[cfg(all(feature = "motor2d", feature = "grid2d"))]
+mod gs_2d;
+mod gs_bot;
 #[cfg(any(
     feature = "interp",
     feature = "net_history",
@@ -264,13 +275,19 @@ mod ground_names;
     feature = "snapshot"
 ))]
 mod gs_client;
+mod gs_combat;
+#[cfg(feature = "net_history")]
+mod gs_core;
+mod gs_fx;
+mod gs_mobile;
 mod gs_net;
-#[cfg(feature = "witches")]
-mod lm_port;
 #[cfg(feature = "senses")]
 mod gs_npc;
 mod gs_npc_ai;
-mod gs_bot;
+#[cfg(feature = "objective")]
+mod gs_objective;
+mod gs_player;
+mod gs_weapon;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_spring;
 #[cfg(feature = "world_hold")]
@@ -278,6 +295,10 @@ mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
 mod health_tag;
+#[cfg(feature = "present")]
+mod held_light;
+#[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+mod hide_seek_port;
 mod hit_flinch;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod horde_bodies;
@@ -387,8 +408,8 @@ mod knives;
 mod layer_watch;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod living;
-#[cfg(feature = "pvs")]
-mod map_vis;
+#[cfg(feature = "witches")]
+mod lm_port;
 #[cfg(all(
     feature = "killview",
     feature = "world_hold",
@@ -398,6 +419,8 @@ mod map_vis;
     feature = "weapon"
 ))]
 mod local_eye;
+#[cfg(feature = "pvs")]
+mod map_vis;
 #[cfg(feature = "present")]
 mod mark_crowd;
 #[cfg(feature = "weather")]
@@ -414,16 +437,14 @@ mod mesh_cut;
 mod motor;
 #[cfg(feature = "motor2d")]
 mod motor2d;
-#[cfg(all(feature = "motor2d", feature = "grid2d"))]
-mod gs_2d;
-mod gs_mobile;
-mod gs_player;
 #[cfg(feature = "motor")]
 mod motor_places;
 #[cfg(feature = "motor")]
 mod motor_row_body;
 #[cfg(feature = "motor")]
 mod motor_state;
+#[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
+mod murder;
 mod names;
 #[cfg(feature = "navbuild")]
 mod navbuild;
@@ -453,8 +474,6 @@ mod net_core;
 mod net_history;
 #[cfg(feature = "net_pack")]
 mod net_pack;
-#[cfg(feature = "net_pack")]
-mod net_sync;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_batch;
 #[cfg(all(
@@ -482,6 +501,8 @@ mod net_pull_states;
 mod net_pull_views;
 #[cfg(feature = "net_core")]
 mod net_rest;
+#[cfg(feature = "net_pack")]
+mod net_sync;
 #[cfg(all(feature = "motor", feature = "net_core"))]
 mod net_unsent;
 #[cfg(feature = "npc_ai_sched")]
@@ -501,8 +522,6 @@ mod npc_steer;
 #[cfg(feature = "npc_steer")]
 mod npc_turns;
 #[cfg(feature = "objective")]
-mod gs_objective;
-#[cfg(feature = "objective")]
 mod objective;
 #[cfg(all(
     feature = "net_pull_batch",
@@ -518,14 +537,8 @@ mod own_pull;
 mod own_tick;
 #[cfg(feature = "motor")]
 mod parachute;
-#[cfg(feature = "playlot")]
-mod playlot;
-#[cfg(feature = "playlot")]
-mod playlot_port;
-#[cfg(feature = "airdrift")]
-mod airdrift_port;
-#[cfg(feature = "coin_grab")]
-mod coin_grab_port;
+#[cfg(feature = "present")]
+mod player_beams;
 #[cfg(all(
     feature = "killview",
     feature = "motor",
@@ -535,14 +548,22 @@ mod coin_grab_port;
     feature = "present"
 ))]
 mod player_controller;
+#[cfg(feature = "playlot")]
+mod playlot;
+#[cfg(feature = "playlot")]
+mod playlot_port;
 #[cfg(feature = "prey")]
 mod prey;
 #[cfg(feature = "prop_field")]
 mod prop_field;
+#[cfg(all(feature = "seek", feature = "brain"))]
+mod prophunt;
 #[cfg(feature = "radar")]
 mod radar;
 #[cfg(feature = "audio")]
 mod room_rays;
+mod rope_view;
+mod rounds;
 #[cfg(feature = "runs")]
 mod run_rows;
 #[cfg(feature = "runs")]
@@ -557,6 +578,8 @@ mod shot_impacts;
 mod shot_player;
 #[cfg(feature = "weather")]
 mod sky_light;
+#[cfg(all(feature = "brain", feature = "decks"))]
+mod smash;
 #[cfg(feature = "weather")]
 mod snow_live;
 #[cfg(feature = "present")]
@@ -575,31 +598,8 @@ mod weather;
 mod weather_live;
 #[cfg(feature = "weather")]
 mod weather_roof;
-#[cfg(feature = "present")]
-mod fatal_contact;
-#[cfg(feature = "motor")]
-mod fc_server;
-#[cfg(feature = "motor")]
-mod fc_tick;
-#[cfg(any(
-    feature = "net_bits",
-    feature = "interp",
-    feature = "net_history",
-    feature = "predict",
-    feature = "snapshot",
-    feature = "present"
-))]
-#[allow(dead_code)]
-mod fc_command;
 #[cfg(all(feature = "course", feature = "hazards"))]
 mod wipeout;
-#[cfg(all(feature = "seek", feature = "brain"))]
-mod prophunt;
-#[cfg(all(feature = "brain", feature = "decks"))]
-mod smash;
-#[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
-mod murder;
-mod rounds;
 mod zone_weather;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]
@@ -626,11 +626,11 @@ mod map_places;
 mod map_pulses;
 #[cfg(feature = "volumes")]
 mod map_volumes;
+mod mode_switch;
 #[cfg(feature = "present")]
 mod motor_fit;
 #[cfg(feature = "movers")]
 mod movers;
-mod mode_switch;
 mod moves;
 #[cfg(all(feature = "present", feature = "remote_render"))]
 mod name_tags;
@@ -792,8 +792,6 @@ mod roster_reads;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod roster_setup;
 #[cfg(feature = "motor")]
-mod sides;
-#[cfg(feature = "motor")]
 mod roster_step;
 #[cfg(feature = "motor")]
 mod roster_tick;
@@ -801,8 +799,6 @@ mod roster_tick;
 mod roster_tick_effects;
 #[cfg(feature = "motor")]
 mod roster_tick_end;
-#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
-mod seat;
 #[cfg(feature = "motor")]
 mod roster_turn;
 #[cfg(feature = "motor")]
@@ -813,6 +809,8 @@ mod route;
 mod score_table;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod script_player;
+#[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
+mod seat;
 #[cfg(feature = "figure")]
 mod secondary;
 mod seek;
@@ -840,6 +838,8 @@ mod shot_tally;
 mod shot_trace;
 #[cfg(feature = "weapon")]
 mod shots;
+#[cfg(feature = "motor")]
+mod sides;
 #[cfg(feature = "brain")]
 mod sight;
 #[cfg(feature = "present")]
@@ -858,7 +858,6 @@ mod spawn;
 mod spawn_sight;
 #[cfg(feature = "spawn")]
 mod spawn_watch;
-mod timer_port;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod spectate;
 mod spectate_camera;
@@ -897,6 +896,7 @@ mod thrown;
 mod tier;
 #[cfg(feature = "timer")]
 mod timer;
+mod timer_port;
 #[cfg(feature = "present")]
 mod toy_knocks;
 #[cfg(all(feature = "grid2d", feature = "present"))]
@@ -910,7 +910,12 @@ mod traverse;
 mod tree_watch;
 #[cfg(feature = "unlag")]
 mod unlag;
-#[cfg(all(feature = "present", feature = "motor", feature = "players", feature = "unlag"))]
+#[cfg(all(
+    feature = "present",
+    feature = "motor",
+    feature = "players",
+    feature = "unlag"
+))]
 mod unlag_shown;
 #[cfg(feature = "vehicle")]
 mod vehicle;
@@ -977,6 +982,10 @@ mod world;
 #[cfg(feature = "world_hold")]
 mod world_reload;
 
+#[cfg(any(feature = "creature", feature = "survivors"))]
+mod pack_factor;
+#[cfg(feature = "world_hold")]
+mod weapon_fx;
 #[cfg(feature = "world")]
 mod world_access;
 #[cfg(feature = "world_hold")]
@@ -1013,18 +1022,12 @@ mod world_systems;
 mod world_wall_probe;
 #[cfg(feature = "world")]
 mod world_walls;
-#[cfg(feature = "world_hold")]
-mod weapon_fx;
 #[cfg(feature = "figure")]
 mod worn_pose;
 #[cfg(feature = "present")]
 mod worn_trail;
 #[cfg(feature = "world_hold")]
 mod zee_weapons;
-#[cfg(feature = "world_hold")]
-mod zz_medieval;
-#[cfg(feature = "world_hold")]
-mod zz_modern;
 #[cfg(all(feature = "npc_ai_think", feature = "creature"))]
 mod zhm;
 #[cfg(feature = "zombie")]
@@ -1037,56 +1040,6 @@ mod zombie_legs;
 mod zones;
 #[cfg(all(feature = "zombie", feature = "figure", feature = "present"))]
 mod zz;
-#[cfg(feature = "zombie")]
-mod zz_ballistics;
-#[cfg(feature = "survivors")]
-mod zz_bodies;
-#[cfg(feature = "zombie")]
-mod zz_bullet_wire;
-#[cfg(feature = "survivors")]
-mod zz_carry_watch;
-#[cfg(feature = "zombie")]
-mod zz_disasters;
-#[cfg(feature = "survivors")]
-mod zz_gait;
-#[cfg(feature = "zombie")]
-mod zz_hands;
-#[cfg(all(feature = "survivors", feature = "brain"))]
-mod zz_line;
-#[cfg(all(feature = "survivors", feature = "interp"))]
-mod zz_mirrors;
-#[cfg(feature = "survivors")]
-mod zz_modifiers;
-#[cfg(feature = "survivors")]
-mod zz_motor_turns;
-#[cfg(all(feature = "survivors", feature = "present"))]
-mod zz_onlookers;
-#[cfg(all(feature = "survivors", feature = "present"))]
-mod zz_frame;
-#[cfg(feature = "survivors")]
-mod zz_narrow;
-#[cfg(feature = "survivors")]
-mod zz_prompt;
-#[cfg(feature = "zombie")]
-mod zz_shot_hits;
-#[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]
-mod zz_sight;
-#[cfg(feature = "survivors")]
-mod zz_survivor;
-#[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
-mod zz_team;
-#[cfg(feature = "survivors")]
-mod zz_ticks;
-#[cfg(feature = "survivors")]
-mod zz_turn;
-#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
-mod zz_stuck;
-#[cfg(feature = "survivors")]
-mod zz_walkers;
-#[cfg(feature = "zombie")]
-mod zz_world_wire;
-#[cfg(any(feature = "creature", feature = "survivors"))]
-mod pack_factor;
 mod zz_after;
 #[cfg(all(
     feature = "npc_ai_world",
@@ -1095,14 +1048,48 @@ mod zz_after;
     feature = "zombie"
 ))]
 mod zz_arms;
+#[cfg(feature = "zombie")]
+mod zz_ballistics;
+#[cfg(feature = "survivors")]
+mod zz_bodies;
+#[cfg(feature = "zombie")]
+mod zz_bullet_wire;
+#[cfg(feature = "survivors")]
+mod zz_carry_watch;
 mod zz_client_fx;
+#[cfg(feature = "zombie")]
+mod zz_disasters;
+#[cfg(all(feature = "survivors", feature = "present"))]
+mod zz_frame;
+#[cfg(feature = "survivors")]
+mod zz_gait;
+#[cfg(feature = "zombie")]
+mod zz_hands;
 mod zz_holds;
+#[cfg(all(feature = "survivors", feature = "brain"))]
+mod zz_line;
+#[cfg(feature = "world_hold")]
+mod zz_medieval;
+#[cfg(all(feature = "survivors", feature = "interp"))]
+mod zz_mirrors;
+#[cfg(feature = "world_hold")]
+mod zz_modern;
+#[cfg(feature = "survivors")]
+mod zz_modifiers;
+#[cfg(feature = "survivors")]
+mod zz_motor_turns;
+#[cfg(feature = "survivors")]
+mod zz_narrow;
+#[cfg(all(feature = "survivors", feature = "present"))]
+mod zz_onlookers;
 mod zz_own;
 #[cfg(feature = "survivors")]
 mod zz_pins;
+mod zz_present;
+#[cfg(feature = "survivors")]
+mod zz_prompt;
 #[cfg(feature = "survivors")]
 mod zz_prop_carry;
-mod zz_present;
 #[cfg(all(
     feature = "motor",
     feature = "players",
@@ -1113,6 +1100,24 @@ mod zz_present;
     feature = "weapon"
 ))]
 mod zz_roster;
+#[cfg(feature = "zombie")]
+mod zz_shot_hits;
+#[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]
+mod zz_sight;
+#[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
+mod zz_stuck;
+#[cfg(feature = "survivors")]
+mod zz_survivor;
+#[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
+mod zz_team;
+#[cfg(feature = "survivors")]
+mod zz_ticks;
+#[cfg(feature = "survivors")]
+mod zz_turn;
+#[cfg(feature = "survivors")]
+mod zz_walkers;
+#[cfg(feature = "zombie")]
+mod zz_world_wire;
 
 struct GSSimExtension;
 

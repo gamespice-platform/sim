@@ -10,7 +10,16 @@ use gs_sim_spawn::{Rest, Scatter, Spread};
 
 use crate::names::{held, names, read, write};
 
-names!(Keys { player_id, health, alive, controller, state, position, id, occupants });
+names!(Keys {
+    player_id,
+    health,
+    alive,
+    controller,
+    state,
+    position,
+    id,
+    occupants
+});
 
 thread_local! {
     static KEYS: Keys = Keys::default();

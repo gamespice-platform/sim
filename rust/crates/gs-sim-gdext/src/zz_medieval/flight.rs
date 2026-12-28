@@ -78,7 +78,11 @@ impl GSSimMedievalFlight {
             at.origin = to;
             if velocity.length_squared() > 0.01 {
                 let dir = velocity.normalized();
-                let up = if dir.y.abs() < 0.99 { Vector3::UP } else { Vector3::RIGHT };
+                let up = if dir.y.abs() < 0.99 {
+                    Vector3::UP
+                } else {
+                    Vector3::RIGHT
+                };
                 at.basis = facing(dir, up).scaled(at.basis.get_scale());
             }
             flight.set_global_transform(at);

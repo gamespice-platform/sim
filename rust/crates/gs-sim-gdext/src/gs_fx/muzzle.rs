@@ -45,7 +45,12 @@ fn camera_distance(flash: &Gd<Node3D>) -> f64 {
         return 0.0;
     }
     let camera = flash.get_viewport().and_then(|v| v.get_camera_3d());
-    camera.map_or(0.0, |c| f64::from(c.get_global_position().distance_to(flash.get_global_position())))
+    camera.map_or(0.0, |c| {
+        f64::from(
+            c.get_global_position()
+                .distance_to(flash.get_global_position()),
+        )
+    })
 }
 
 impl GSSimFxMuzzle {
@@ -111,15 +116,23 @@ impl GSSimFxMuzzle {
             self.next += 1;
             let reach: f64 = read(&config, &k.light_distance);
             let near = first_person || reach <= 0.0 || far <= reach;
-            let wants = lit && near && read::<i64>(&config, &k.quality) >= 2 && read::<f64>(&config, &k.light_scale) > 0.0;
+            let wants = lit
+                && near
+                && read::<i64>(&config, &k.quality) >= 2
+                && read::<f64>(&config, &k.light_scale) > 0.0;
             // Over the shared light cap the flash still draws, unlit.
             let light = wants && budget.is_some_and(|mut b| b.bind_mut().take(seconds, cap));
             node.set(&k.light_enable, &light.to_variant());
             node.set_visible(true);
             node.call(&k.play, &[]);
             if flash.is_inside_tree() {
-                let out = Callable::from_object_method(&self.to_gd(), "expire").bind(&[self.serial.to_variant()]);
-                let timer = flash.get_tree().create_timer_ex(seconds.max(0.001)).ignore_time_scale(true).done();
+                let out = Callable::from_object_method(&self.to_gd(), "expire")
+                    .bind(&[self.serial.to_variant()]);
+                let timer = flash
+                    .get_tree()
+                    .create_timer_ex(seconds.max(0.001))
+                    .ignore_time_scale(true)
+                    .done();
                 timer.clone().connect("timeout", &out);
             }
             true
@@ -145,7 +158,9 @@ impl GSSimFxMuzzle {
     #[func]
     fn showing(&self) -> bool {
         crate::calls::hit("GSSimFxMuzzle.showing");
-        self.pool.iter().any(|n| n.is_instance_valid() && n.is_visible())
+        self.pool
+            .iter()
+            .any(|n| n.is_instance_valid() && n.is_visible())
     }
 
     /// The opacity of every instance, on an aim change.

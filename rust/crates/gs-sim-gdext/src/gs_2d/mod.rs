@@ -59,7 +59,12 @@ impl GSSim2D {
 
     /// `GS2DNetSync.push`: received fields onto a state, with the radius `rules` give the mass.
     #[func]
-    fn net_push(&self, source: Option<Gd<Object>>, state: Option<Gd<Object>>, rules: Option<Gd<Object>>) {
+    fn net_push(
+        &self,
+        source: Option<Gd<Object>>,
+        state: Option<Gd<Object>>,
+        rules: Option<Gd<Object>>,
+    ) {
         crate::calls::hit("GSSim2D.net_push");
         if let (Some(source), Some(state)) = (source, state) {
             net::push(&source, state, rules.as_ref());

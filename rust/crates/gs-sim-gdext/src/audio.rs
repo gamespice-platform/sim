@@ -974,7 +974,16 @@ impl SlideVoice {
             return false;
         }
         let pos = Vec3::new(row[5] as f32, row[6] as f32, row[7] as f32);
-        if !same_surface(&self.surface, &self.opts, node, rid, pos, fixed, ray, ground) {
+        if !same_surface(
+            &self.surface,
+            &self.opts,
+            node,
+            rid,
+            pos,
+            fixed,
+            ray,
+            ground,
+        ) {
             return false;
         }
         let loudness = loudness_of(&self.opts);

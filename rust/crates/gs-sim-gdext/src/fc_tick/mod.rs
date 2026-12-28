@@ -16,10 +16,10 @@ mod hulls;
 mod killview;
 mod net;
 mod rides;
-mod view;
-mod world;
 mod vehicle_view;
 mod vehicles;
+mod view;
+mod world;
 
 use godot::prelude::*;
 
@@ -47,9 +47,7 @@ pub(super) fn int(value: &Variant) -> i64 {
 }
 
 pub(super) fn float(value: &Variant) -> f64 {
-    value
-        .try_to::<f64>()
-        .unwrap_or_else(|_| int(value) as f64)
+    value.try_to::<f64>().unwrap_or_else(|_| int(value) as f64)
 }
 
 pub(super) fn vec3(value: &Variant) -> Vector3 {

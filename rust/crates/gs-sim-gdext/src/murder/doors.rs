@@ -34,7 +34,8 @@ fn sign(x: f64) -> f64 {
 impl Scene<'_> {
     fn frame(&self, index: usize) -> Xform {
         let door = &self.doors[index];
-        door.spec.panel(door.swing.fraction(self.tick), door.swing.flip)
+        door.spec
+            .panel(door.swing.fraction(self.tick), door.swing.flip)
     }
 
     fn shut_frame(&self, index: usize) -> Xform {
@@ -97,14 +98,21 @@ impl Scene<'_> {
                     && threat.distance_to(panel) < threat.distance_to(at) + 1.0
             });
         if chased {
-            m.shut = Some(Shut { index, until: self.now + 1.2, count: true });
+            m.shut = Some(Shut {
+                index,
+                until: self.now + 1.2,
+                count: true,
+            });
         }
     }
 
     /// Turns and shuts the door they mean to; true while it takes the tick.
     pub(super) fn shut_door(&mut self, m: &mut Mind, me: usize, press: &mut Press) -> bool {
         let Some(shut) = m.shut else { return false };
-        let open = self.doors.get(shut.index).is_some_and(|door| door.swing.open);
+        let open = self
+            .doors
+            .get(shut.index)
+            .is_some_and(|door| door.swing.open);
         if self.now > shut.until || !open {
             if open {
                 m.shut_failed = Some(shut.index);
@@ -129,7 +137,9 @@ impl Scene<'_> {
         }
         let who = &self.people[me];
         let (at, eye, hull) = (who.at, who.eye, who.hull);
-        let Some(index) = self.door_ahead(eye, unit(dir), 1.6) else { return false };
+        let Some(index) = self.door_ahead(eye, unit(dir), 1.6) else {
+            return false;
+        };
         let door = &self.doors[index];
         if door.swing.open || door.swing.moving(self.tick) || door.spec.motion != Motion::Swing {
             return false;
@@ -144,8 +154,8 @@ impl Scene<'_> {
         if normal.dot(at - shut.origin) < 0.0 {
             normal = -normal;
         }
-        let mut point = Vec3::new(shut.origin.x, at.y, shut.origin.z)
-            + normal.scale(size + RADIUS + 0.2);
+        let mut point =
+            Vec3::new(shut.origin.x, at.y, shut.origin.z) + normal.scale(size + RADIUS + 0.2);
         if self.nav.is_some() {
             let Some(floor) = self.snapped(point, 0.5, STEP + 0.1) else {
                 self.give_up_goal(m, me);
@@ -158,7 +168,13 @@ impl Scene<'_> {
             return true;
         }
         let until = self.now + 3.0;
-        m.opening = Some(Opening { index, at: point, until, open: true, pressing: None });
+        m.opening = Some(Opening {
+            index,
+            at: point,
+            until,
+            open: true,
+            pressing: None,
+        });
         true
     }
 
@@ -166,27 +182,42 @@ impl Scene<'_> {
     fn plan_shut_from_clear(&self, m: &mut Mind, me: usize, index: usize) -> bool {
         let (at, hull) = (self.people[me].at, self.people[me].hull);
         let door = &self.doors[index];
-        let hinge = door.spec.ends(door.swing.fraction(self.tick), door.swing.flip)[0];
+        let hinge = door
+            .spec
+            .ends(door.swing.fraction(self.tick), door.swing.flip)[0];
         let out = flat(at - hinge);
         if out.length() < 0.05 {
             return false;
         }
         let point = Vec3::new(hinge.x, at.y, hinge.z)
             + out.normalized().scale(door.spec.size[0] + RADIUS + 0.25);
-        let Some(point) = self.snapped(point, 0.5, STEP + 0.1) else { return false };
+        let Some(point) = self.snapped(point, 0.5, STEP + 0.1) else {
+            return false;
+        };
         if self.shuts_over(index, point, hull) {
             return false;
         }
         let until = self.now + 3.0;
-        m.opening = Some(Opening { index, at: point, until, open: false, pressing: None });
+        m.opening = Some(Opening {
+            index,
+            at: point,
+            until,
+            open: false,
+            pressing: None,
+        });
         true
     }
 
     /// Goes to that spot and works the door; true while it takes the tick.
     pub(super) fn open_from_clear(&mut self, m: &mut Mind, me: usize, press: &mut Press) -> bool {
-        let Some(mut plan) = m.opening else { return false };
+        let Some(mut plan) = m.opening else {
+            return false;
+        };
         let index = plan.index;
-        let done = self.doors.get(index).is_none_or(|door| door.swing.open == plan.open);
+        let done = self
+            .doors
+            .get(index)
+            .is_none_or(|door| door.swing.open == plan.open);
         if done || self.now > plan.until {
             m.opening = None;
             m.path.clear();
@@ -241,7 +272,9 @@ impl Scene<'_> {
     pub(super) fn note_lingering(&mut self, m: &mut Mind, me: usize) {
         let (at, now) = (self.people[me].at, self.now);
         let gap = now - std::mem::replace(&mut m.linger_last, now);
-        let anchor = m.linger_at.filter(|&anchor| gap <= 1.0 && apart(at, anchor) <= 1.5);
+        let anchor = m
+            .linger_at
+            .filter(|&anchor| gap <= 1.0 && apart(at, anchor) <= 1.5);
         let Some(anchor) = anchor else {
             m.linger_at = Some(at);
             m.linger_since = now;
@@ -252,13 +285,19 @@ impl Scene<'_> {
         if held > self.stuck.seconds
             && open_near(&self.doors, anchor, BY_DOOR, self.tick, &self.body).is_some()
         {
-            self.stuck = Stuck { seconds: held, at: anchor, who: self.people[me].name.clone() };
+            self.stuck = Stuck {
+                seconds: held,
+                at: anchor,
+                who: self.people[me].name.clone(),
+            };
         }
     }
 
     /// Stood by an open door too long: shut it, or go away.
     pub(super) fn linger_by_door(&self, m: &mut Mind, me: usize) -> bool {
-        let Some(anchor) = m.linger_at else { return false };
+        let Some(anchor) = m.linger_at else {
+            return false;
+        };
         let held = self.now - m.linger_since;
         if held < 5.0 {
             return false;
@@ -277,7 +316,11 @@ impl Scene<'_> {
         m.linger_acted = m.linger_since;
         let who = &self.people[me];
         if !self.shuts_over(index, who.at, who.hull) {
-            m.shut = Some(Shut { index, until: self.now + 1.5, count: false });
+            m.shut = Some(Shut {
+                index,
+                until: self.now + 1.5,
+                count: false,
+            });
             m.path.clear();
             m.detour.clear();
             return true;
@@ -305,12 +348,16 @@ impl Scene<'_> {
             return false;
         };
         let index = round.index;
-        let open = self.clear(round.edge, round.reach)
-            && (!chaser || self.clear(round.edge, round.pinch));
+        let open =
+            self.clear(round.edge, round.reach) && (!chaser || self.clear(round.edge, round.pinch));
         let points = if !open {
             None
         } else if self.nav.is_some() {
-            round.points.iter().map(|&p| self.snapped(p, 0.45, STEP + 0.1)).collect()
+            round
+                .points
+                .iter()
+                .map(|&p| self.snapped(p, 0.45, STEP + 0.1))
+                .collect()
         } else {
             Some(round.points.to_vec())
         };
@@ -330,7 +377,11 @@ impl Scene<'_> {
         }
         let tried = self.could_not_shut(m, index);
         if !tried && !self.shuts_over(index, at, hull) {
-            m.shut = Some(Shut { index, until: self.now + 1.5, count: false });
+            m.shut = Some(Shut {
+                index,
+                until: self.now + 1.5,
+                count: false,
+            });
             m.detour_check = self.now + 0.7;
             return false;
         }
@@ -346,9 +397,10 @@ impl Scene<'_> {
         if m.detour.is_empty() {
             return;
         }
-        let moved = m.detour_door.and_then(|i| self.doors.get(i)).is_some_and(|door| {
-            (door.swing.fraction(self.tick) - m.detour_pose).abs() > 0.05
-        });
+        let moved = m
+            .detour_door
+            .and_then(|i| self.doors.get(i))
+            .is_some_and(|door| (door.swing.fraction(self.tick) - m.detour_pose).abs() > 0.05);
         if moved {
             m.detour.clear();
             m.detour_check = f64::NEG_INFINITY;

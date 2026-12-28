@@ -54,21 +54,50 @@ impl GSSimReplayLog {
 
     /// One record of opaque bytes. `limits` is (chunk ticks, chunk bytes, largest record).
     #[func]
-    fn record(&mut self, tick: i64, channel: StringName, data: PackedByteArray, limits: Vector3i, compression: i64) -> i64 {
+    fn record(
+        &mut self,
+        tick: i64,
+        channel: StringName,
+        data: PackedByteArray,
+        limits: Vector3i,
+        compression: i64,
+    ) -> i64 {
         crate::calls::hit("GSSimReplayLog.record");
-        self.take(Record { tick, channel, data, flags: 0 }, limits, compression)
+        self.take(
+            Record {
+                tick,
+                channel,
+                data,
+                flags: 0,
+            },
+            limits,
+            compression,
+        )
     }
 
     /// One record of a plain-data Variant.
     #[func]
-    fn record_value(&mut self, tick: i64, channel: StringName, value: Variant, limits: Vector3i, compression: i64) -> i64 {
+    fn record_value(
+        &mut self,
+        tick: i64,
+        channel: StringName,
+        value: Variant,
+        limits: Vector3i,
+        compression: i64,
+    ) -> i64 {
         crate::calls::hit("GSSimReplayLog.record_value");
         self.put_value(tick, channel, &value, limits, compression)
     }
 
     /// The whole state at `tick`: seals what is pending and begins the next chunk with it.
     #[func]
-    fn keyframe(&mut self, tick: i64, state: Variant, max_record_bytes: i64, compression: i64) -> i64 {
+    fn keyframe(
+        &mut self,
+        tick: i64,
+        state: Variant,
+        max_record_bytes: i64,
+        compression: i64,
+    ) -> i64 {
         crate::calls::hit("GSSimReplayLog.keyframe");
         if tick < self.last_tick {
             return BACKWARDS;
@@ -83,7 +112,12 @@ impl GSSimReplayLog {
         let sealed = self.seal(compression);
         self.pending_bytes += data.len() as i64;
         let channel = StringName::from(KEYFRAME_CHANNEL);
-        self.pending.push(Record { tick, channel, data, flags: FLAG_VARIANT | FLAG_KEYFRAME });
+        self.pending.push(Record {
+            tick,
+            channel,
+            data,
+            flags: FLAG_VARIANT | FLAG_KEYFRAME,
+        });
         self.last_tick = tick;
         if sealed { SEALED } else { TAKEN }
     }
@@ -95,7 +129,12 @@ impl GSSimReplayLog {
         if tick < self.last_tick {
             return BACKWARDS;
         }
-        if self.pending.first().is_some_and(|first| tick - first.tick >= chunk_ticks) && self.seal(compression) {
+        if self
+            .pending
+            .first()
+            .is_some_and(|first| tick - first.tick >= chunk_ticks)
+            && self.seal(compression)
+        {
             return SEALED;
         }
         TAKEN
@@ -117,7 +156,11 @@ impl GSSimReplayLog {
     /// The oldest sealed chunk's parts, or an empty array.
     #[func]
     fn take_chunk(&mut self) -> VarArray {
-        if self.sealed.is_empty() { VarArray::new() } else { self.sealed.remove(0) }
+        if self.sealed.is_empty() {
+            VarArray::new()
+        } else {
+            self.sealed.remove(0)
+        }
     }
 
     #[func]
@@ -168,7 +211,10 @@ impl GSSimReplayLog {
         } else {
             stored
                 .to_variant()
-                .call("decompress", &[raw_size.to_variant(), compression.to_variant()])
+                .call(
+                    "decompress",
+                    &[raw_size.to_variant(), compression.to_variant()],
+                )
                 .try_to::<PackedByteArray>()
                 .unwrap_or_default()
         };
@@ -196,12 +242,28 @@ impl GSSimReplayLog {
 
 impl GSSimReplayLog {
     /// `record_value` for the taps.
-    pub(super) fn put_value(&mut self, tick: i64, channel: StringName, value: &Variant, limits: Vector3i, compression: i64) -> i64 {
+    pub(super) fn put_value(
+        &mut self,
+        tick: i64,
+        channel: StringName,
+        value: &Variant,
+        limits: Vector3i,
+        compression: i64,
+    ) -> i64 {
         if holds_object(value, 0) {
             return HOLDS_OBJECT;
         }
         let data = var_to_bytes(value);
-        self.take(Record { tick, channel, data, flags: FLAG_VARIANT }, limits, compression)
+        self.take(
+            Record {
+                tick,
+                channel,
+                data,
+                flags: FLAG_VARIANT,
+            },
+            limits,
+            compression,
+        )
     }
 
     fn take(&mut self, record: Record, limits: Vector3i, compression: i64) -> i64 {
@@ -216,7 +278,8 @@ impl GSSimReplayLog {
             return TOO_BIG;
         }
         let full = self.pending.first().is_some_and(|first| {
-            record.tick - first.tick >= limits.x as i64 || self.pending_bytes + size > limits.y as i64
+            record.tick - first.tick >= limits.x as i64
+                || self.pending_bytes + size > limits.y as i64
         });
         let sealed = full && self.seal(compression);
         self.last_tick = record.tick;
@@ -234,12 +297,15 @@ pub(super) fn holds_object(value: &Variant, depth: u32) -> bool {
         return true;
     }
     match value.get_type() {
-        VariantType::OBJECT | VariantType::CALLABLE | VariantType::SIGNAL | VariantType::RID => true,
+        VariantType::OBJECT | VariantType::CALLABLE | VariantType::SIGNAL | VariantType::RID => {
+            true
+        }
         VariantType::ARRAY => value
             .try_to::<AnyArray>()
             .is_ok_and(|a| a.iter_shared().any(|v| holds_object(&v, depth + 1))),
         VariantType::DICTIONARY => value.try_to::<AnyDictionary>().is_ok_and(|d| {
-            d.iter_shared().any(|(k, v)| holds_object(&k, depth + 1) || holds_object(&v, depth + 1))
+            d.iter_shared()
+                .any(|(k, v)| holds_object(&k, depth + 1) || holds_object(&v, depth + 1))
         }),
         _ => false,
     }
@@ -257,10 +323,13 @@ fn encode_records(records: &[Record], compression: i64) -> VarArray {
     let mut names: Vec<&StringName> = Vec::new();
     let mut indices: Vec<u16> = Vec::with_capacity(records.len());
     for r in records {
-        let at = names.iter().position(|n| **n == r.channel).unwrap_or_else(|| {
-            names.push(&r.channel);
-            names.len() - 1
-        });
+        let at = names
+            .iter()
+            .position(|n| **n == r.channel)
+            .unwrap_or_else(|| {
+                names.push(&r.channel);
+                names.len() - 1
+            });
         indices.push(at as u16);
     }
     let mut raw: Vec<u8> = Vec::new();
@@ -293,7 +362,14 @@ fn encode_records(records: &[Record], compression: i64) -> VarArray {
         }
     }
     let mut out = VarArray::new();
-    for part in [first_tick, last_tick, records.len() as i64, flags, used, raw_size] {
+    for part in [
+        first_tick,
+        last_tick,
+        records.len() as i64,
+        flags,
+        used,
+        raw_size,
+    ] {
         out.push(&part.to_variant());
     }
     out.push(&stored.to_variant());
@@ -307,7 +383,12 @@ fn read<'a>(bytes: &'a [u8], at: &mut usize, n: usize) -> Option<&'a [u8]> {
 }
 
 fn number(bytes: &[u8], at: &mut usize, n: usize) -> Option<u64> {
-    Some(read(bytes, at, n)?.iter().rev().fold(0, |value, b| (value << 8) | u64::from(*b)))
+    Some(
+        read(bytes, at, n)?
+            .iter()
+            .rev()
+            .fold(0, |value, b| (value << 8) | u64::from(*b)),
+    )
 }
 
 fn parse(raw: &[u8], count: i64, first_tick: i64) -> Result<Vec<Record>, String> {
@@ -326,9 +407,17 @@ fn parse(raw: &[u8], count: i64, first_tick: i64) -> Result<Vec<Record>, String>
         let index = number(raw, at, 2).ok_or_else(cut)? as usize;
         let flags = number(raw, at, 1).ok_or_else(cut)? as i64;
         let size = number(raw, at, 4).ok_or_else(cut)? as usize;
-        let channel = names.get(index).ok_or_else(|| format!("record {i} names channel {index} of {}", names.len()))?;
-        let data = read(raw, at, size).ok_or_else(|| format!("record {i} is longer than the chunk"))?;
-        out.push(Record { tick: first_tick + delta, channel: channel.clone(), data: PackedByteArray::from(data), flags });
+        let channel = names
+            .get(index)
+            .ok_or_else(|| format!("record {i} names channel {index} of {}", names.len()))?;
+        let data =
+            read(raw, at, size).ok_or_else(|| format!("record {i} is longer than the chunk"))?;
+        out.push(Record {
+            tick: first_tick + delta,
+            channel: channel.clone(),
+            data: PackedByteArray::from(data),
+            flags,
+        });
     }
     Ok(out)
 }

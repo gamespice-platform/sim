@@ -1,8 +1,8 @@
 //! `GSSimPackPose`: the zz weapon packs' held-weapon steps. One instance is one pose, its key tables kept between frames.
 
 use godot::prelude::*;
-use gs_sim_hold::{Key, keys_from_rows};
 use gs_sim_hold::pack_pose::{MedievalIn, MedievalPose, ModernIn, ModernPose, Swing};
+use gs_sim_hold::{Key, keys_from_rows};
 use gs_sim_math::Vec3;
 
 use crate::world_hold::gt;

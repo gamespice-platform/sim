@@ -173,7 +173,14 @@ pub trait Asks {
     /// The way through the streets.
     fn street(&mut self, from: Spot, to: Spot) -> Vec<Spot>;
     /// The nearest block in the lane ahead: where from, which way, how far, how far the goal is, half the lane.
-    fn block(&mut self, at: Spot, forward: Spot, reach: f64, to_goal: f64, half: f64) -> Option<Spot>;
+    fn block(
+        &mut self,
+        at: Spot,
+        forward: Spot,
+        reach: f64,
+        to_goal: f64,
+        half: f64,
+    ) -> Option<Spot>;
 }
 
 /// What the pedals and the wheel get.
@@ -350,7 +357,10 @@ impl Mind {
         let mut aim = field
             .ramp
             .steer_around(field.roads, bus.at, beyond, knobs.steer_clearance);
-        if length(flat(less(aim, bus.at))) < PARKED_ON_WAYPOINT && bus.speed() < 1.0 && length(line) > 0.5 {
+        if length(flat(less(aim, bus.at))) < PARKED_ON_WAYPOINT
+            && bus.speed() < 1.0
+            && length(line) > 0.5
+        {
             aim = add(bus.at, times(unit(line), knobs.steer_clearance));
             aim[1] = beyond[1];
         }
@@ -422,7 +432,14 @@ impl Mind {
     }
 
     /// `aim`, or the point beside the block in the lane, on the side it chose first. Slows `pace` before one.
-    fn round_blocks(&mut self, bus: &Bus, aim: Spot, goal: Spot, pace: &mut f64, asks: &mut impl Asks) -> Spot {
+    fn round_blocks(
+        &mut self,
+        bus: &Bus,
+        aim: Spot,
+        goal: Spot,
+        pace: &mut f64,
+        asks: &mut impl Asks,
+    ) -> Spot {
         let forward = flat(bus.forward);
         if length(forward) < 0.01 {
             return aim;
@@ -511,7 +528,13 @@ impl Mind {
             Some(going) => going,
         };
         held += delta;
-        if held > (if reverse { RAMP_BACK_LONGEST } else { RAMP_FORWARD_LONGEST }) {
+        if held
+            > (if reverse {
+                RAMP_BACK_LONGEST
+            } else {
+                RAMP_FORWARD_LONGEST
+            })
+        {
             reverse = !reverse;
             held = 0.0;
         }
@@ -531,7 +554,11 @@ impl Mind {
             return None;
         };
         let across = wide(bus.at[0]);
-        let toward_line = if across.abs() > 0.01 { -sign(across) } else { 0.0 };
+        let toward_line = if across.abs() > 0.01 {
+            -sign(across)
+        } else {
+            0.0
+        };
         let slant = (wide(forward[0]) * toward_line).atan2(-wide(forward[2]));
         let settles = across.abs() - sign(slant) * RAMP_LINE_RADIUS * (1.0 - slant.cos());
         let off = degrees(dot(forward, UP_THE_RAMP));
@@ -563,9 +590,12 @@ impl Mind {
             let to_centre = flat(less(plan.centre, bus.at));
             if !arrived(bus, &stand, &plan, to_centre, field.roads) {
                 self.turning = Some(plan);
-                let stop = field
-                    .ramp
-                    .steer_around(field.roads, bus.at, plan.centre, knobs.steer_clearance);
+                let stop = field.ramp.steer_around(
+                    field.roads,
+                    bus.at,
+                    plan.centre,
+                    knobs.steer_clearance,
+                );
                 return Some(Go::Route {
                     stops: vec![stop],
                     speed: knobs.top_speed.min(RAMP_TURN_APPROACH),
@@ -620,7 +650,13 @@ fn arrived(bus: &Bus, stand: &Stand, plan: &Plan, to_centre: Spot, roads: &Roads
 }
 
 /// Whether the end the bus goes toward would meet something, or leave the turning circle round `centre`.
-fn end_blocked(bus: &Bus, stand: &Stand, reverse: bool, centre: Option<Spot>, roads: &Roads) -> bool {
+fn end_blocked(
+    bus: &Bus,
+    stand: &Stand,
+    reverse: bool,
+    centre: Option<Spot>,
+    roads: &Roads,
+) -> bool {
     let lead = times(stand.forward, 3.2 * side(!reverse));
     let velocity = flat(bus.velocity);
     for across in [-BUS_HALF_ACROSS, 0.0, BUS_HALF_ACROSS] {
@@ -739,7 +775,11 @@ impl Plan {
             }
         }
         let mut pedals = Pedals {
-            steer: if self.reverse { -self.sense } else { self.sense },
+            steer: if self.reverse {
+                -self.sense
+            } else {
+                self.sense
+            },
             ..Pedals::default()
         };
         if self.settling {
@@ -750,7 +790,11 @@ impl Plan {
                 self.leg_from = Some(bus.at);
             }
         } else if stand.speed.abs() < knobs.ramp_leg_speed {
-            pedals.throttle = if self.reverse { -1.0 } else { RAMP_TURN_THROTTLE };
+            pedals.throttle = if self.reverse {
+                -1.0
+            } else {
+                RAMP_TURN_THROTTLE
+            };
         }
         pedals
     }
@@ -769,7 +813,11 @@ fn up_the_line(at: Spot, stand: &Stand, knobs: &Knobs) -> Pedals {
     );
     let turn = degrees(dot(wanted, stand.forward));
     let toward = side(dot(wanted, stand.right) >= 0.0);
-    let fast = if stand.lined { knobs.ramp_speed } else { RAMP_LINE_SLOW };
+    let fast = if stand.lined {
+        knobs.ramp_speed
+    } else {
+        RAMP_LINE_SLOW
+    };
     let mut pedals = Pedals {
         steer: toward * (turn / RAMP_LINE_STEER).clamp(0.0, 1.0),
         ..Pedals::default()
@@ -847,7 +895,9 @@ impl Clock {
         delta: f64,
     ) -> Free {
         let pinned = match self.pinned {
-            Some((from, held)) if asking && length(less(at, from)) <= by.pinned_radius => (from, held + delta),
+            Some((from, held)) if asking && length(less(at, from)) <= by.pinned_radius => {
+                (from, held + delta)
+            }
             _ => (at, 0.0),
         };
         self.pinned = Some(pinned);
@@ -947,7 +997,15 @@ mod tests {
             ..Bus::default()
         };
         let mut mind = Mind::default();
-        let (go, horn) = mind.steer(&bus, [0.0, 0.0, -20.0], [0.0; 3], &knobs(), &field, &mut Open, 0.02);
+        let (go, horn) = mind.steer(
+            &bus,
+            [0.0, 0.0, -20.0],
+            [0.0; 3],
+            &knobs(),
+            &field,
+            &mut Open,
+            0.02,
+        );
         assert!(horn);
         assert_eq!(
             go,
@@ -957,7 +1015,15 @@ mod tests {
             }
         );
         mind.stuck = 2.0;
-        let (go, _) = mind.steer(&bus, [0.0, 0.0, -20.0], [0.0; 3], &knobs(), &field, &mut Open, 0.02);
+        let (go, _) = mind.steer(
+            &bus,
+            [0.0, 0.0, -20.0],
+            [0.0; 3],
+            &knobs(),
+            &field,
+            &mut Open,
+            0.02,
+        );
         assert_eq!(
             go,
             Go::Hold(Pedals {
@@ -984,7 +1050,14 @@ mod tests {
             .collect();
         assert_eq!(
             seen,
-            [Free::Clear, Free::Hop, Free::Clear, Free::Clear, Free::Clear, Free::Restart]
+            [
+                Free::Clear,
+                Free::Hop,
+                Free::Clear,
+                Free::Clear,
+                Free::Clear,
+                Free::Restart
+            ]
         );
     }
 }

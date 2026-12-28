@@ -285,7 +285,12 @@ impl GSSimNpcAiSquad {
 
     /// Takes one of `capacity` places in `slot`, or keeps the one already held.
     #[func]
-    pub(crate) fn claim(&mut self, slot: StringName, member: Option<Gd<Object>>, capacity: i64) -> bool {
+    pub(crate) fn claim(
+        &mut self,
+        slot: StringName,
+        member: Option<Gd<Object>>,
+        capacity: i64,
+    ) -> bool {
         crate::calls::hit("GSSimNpcAiSquad.claim");
         match id_of(&member) {
             Some(id) if capacity > 0 => self.take_slot(slot, id, capacity),
@@ -706,7 +711,11 @@ impl GSSimNpcAiSquad {
             if held.target == target {
                 return true;
             }
-            self.drop_token(id, "manual", now + read::<f64>(config, &k.retake_cooldown_s));
+            self.drop_token(
+                id,
+                "manual",
+                now + read::<f64>(config, &k.retake_cooldown_s),
+            );
         }
         if self.cooling(id, now) {
             return false;

@@ -14,7 +14,19 @@ const CAPACITY: i64 = 128;
 static SOUNDS: Stock = Stock::new("gs_npc_ai_sounds.gd", &["emit"]);
 
 names!(Keys {
-    spawn, splash_radius, rows, row_id, position, emit, _board, _next_id, id, kind, radius, extent, made_at,
+    spawn,
+    splash_radius,
+    rows,
+    row_id,
+    position,
+    emit,
+    _board,
+    _next_id,
+    id,
+    kind,
+    radius,
+    extent,
+    made_at,
     expires_at,
 });
 

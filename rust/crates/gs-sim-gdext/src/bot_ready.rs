@@ -193,7 +193,14 @@ type Obj = Gd<Object>;
 /// What a brain and its goal must leave alone for a seat to stand in for script.
 static SEATED: Stock = Stock::new(
     "gs_bot_brain.gd",
-    &["row_plain", "row_intent", "row_sit", "_row_sync", "_settle", "_floor_sync"],
+    &[
+        "row_plain",
+        "row_intent",
+        "row_sit",
+        "_row_sync",
+        "_settle",
+        "_floor_sync",
+    ],
 );
 static CLOCKED: Stock = Stock::new("gs_bot_goal.gd", &["due"]);
 
@@ -211,9 +218,7 @@ struct Tick {
 
 impl Tick {
     fn of(k: &Names, world: Obj, now: f64, per_world: Variant, drops: Variant) -> Self {
-        let told = per_world
-            .try_to::<PackedInt64Array>()
-            .unwrap_or_default();
+        let told = per_world.try_to::<PackedInt64Array>().unwrap_or_default();
         Self {
             objective: held(&world, &k.objective),
             world,
@@ -398,7 +403,13 @@ fn ready(w: &Known, brain: &mut Obj, me: &Variant, t: &Tick, row: &Variant) -> b
 }
 
 /// Notes what the row is written from and hands it to the mind.
-fn load(w: &Known, brain: &mut Obj, me: &Obj, t: &Tick, mut row: PackedFloat64Array) -> Option<bool> {
+fn load(
+    w: &Known,
+    brain: &mut Obj,
+    me: &Obj,
+    t: &Tick,
+    mut row: PackedFloat64Array,
+) -> Option<bool> {
     let k = &w.names;
     let mut mind: Gd<GSSimBotMind> = held(brain, &k.mind)?;
     let goal: Obj = held(brain, &k.goal)?;
@@ -418,7 +429,10 @@ fn load(w: &Known, brain: &mut Obj, me: &Obj, t: &Tick, mut row: PackedFloat64Ar
         brain.call(&k.ask_goal, &[]);
     }
     let does = brain
-        .call(&k.marks_ok, &[t.world.to_variant(), t.world_id.to_variant()])
+        .call(
+            &k.marks_ok,
+            &[t.world.to_variant(), t.world_id.to_variant()],
+        )
         .try_to::<i64>()
         .unwrap_or(0);
     write(brain, &k.row_does, does);
@@ -470,9 +484,10 @@ fn begin_job(
     mind: &mut Gd<GSSimBotMind>,
 ) {
     let k = &w.names;
-    let objective = t.objective.clone().filter(|_| {
-        looks && yes(brain, &k.job_rides, std::slice::from_ref(&t.per_world))
-    });
+    let objective = t
+        .objective
+        .clone()
+        .filter(|_| looks && yes(brain, &k.job_rides, std::slice::from_ref(&t.per_world)));
     write(brain, &k.row_job, objective.is_some());
     let Some(mut objective) = objective else {
         return;
@@ -493,8 +508,10 @@ fn begin_job(
         .call(&k.role_of, &[me.get(&k.id)])
         .try_to::<StringName>()
         .unwrap_or_default();
-    mind.bind_mut()
-        .row_job(place(&w.roles, &role).max(0), PackedFloat64Array::from(told));
+    mind.bind_mut().row_job(
+        place(&w.roles, &role).max(0),
+        PackedFloat64Array::from(told),
+    );
 }
 
 /// The intent of a bot a whole think already found dead: the last view held. Nothing while it needs
@@ -671,7 +688,8 @@ impl GSSimBotSeats {
                     gone.push(at);
                 } else if ready(w, &mut brain, &me, &t, &row) {
                     let stock = SEATED.own(&brain) == 0
-                        && held::<Object>(&brain, &k.goal).is_some_and(|goal| CLOCKED.own(&goal) == 0);
+                        && held::<Object>(&brain, &k.goal)
+                            .is_some_and(|goal| CLOCKED.own(&goal) == 0);
                     let sure = stock || vouch.call(&[brain.to_variant()]).booleanize();
                     if brain.has_method(&k.row_sit) {
                         let args = [this.to_variant(), at.to_variant(), me, sure.to_variant()];
@@ -723,7 +741,10 @@ impl GSSimBotSeats {
                 }
             }
             let out = out.to_variant();
-            let answers_each = rows.as_slice().as_chunks::<{ crate::think_all::ANSWER }>().0;
+            let answers_each = rows
+                .as_slice()
+                .as_chunks::<{ crate::think_all::ANSWER }>()
+                .0;
             for (j, (&at, r)) in told.as_slice().iter().zip(answers_each).enumerate() {
                 let i = at as usize;
                 let (Some(brain), Some(me)) = (brains.get(i), mes.get(i)) else {
@@ -795,7 +816,8 @@ impl GSSimBotSeats {
             let mut stale = PackedInt32Array::new();
             for (i, brain) in brains.iter_shared().enumerate() {
                 let at = i as i32;
-                let Some(mut brain) = object(&brain).filter(|_| !due.as_slice().contains(&at)) else {
+                let Some(mut brain) = object(&brain).filter(|_| !due.as_slice().contains(&at))
+                else {
                     continue;
                 };
                 let Some(me) = mes.get(i).and_then(|me| object(&me)) else {

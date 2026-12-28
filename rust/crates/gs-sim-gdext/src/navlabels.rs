@@ -4,7 +4,7 @@
 use godot::classes::AStar3D;
 use godot::prelude::*;
 
-use gs_sim_navbuild::graph::{joined_pieces, Adjacency};
+use gs_sim_navbuild::graph::{Adjacency, joined_pieces};
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]

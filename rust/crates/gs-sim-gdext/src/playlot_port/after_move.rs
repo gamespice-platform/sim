@@ -130,7 +130,11 @@ fn toy_launch(toy: &Gd<Object>, feet: Vector3, velocity: Vector3) -> Option<Vect
     if kind != "bouncer" && kind != "pad" {
         return None;
     }
-    let frame = toy.clone().try_cast::<Node3D>().ok()?.get_global_transform();
+    let frame = toy
+        .clone()
+        .try_cast::<Node3D>()
+        .ok()?
+        .get_global_transform();
     let local = frame.affine_inverse() * feet;
     let size = super::vector(toy, "_size");
     if (local.y - size.y).abs() > 0.15 {
@@ -227,7 +231,13 @@ fn toy_of(collider: &Gd<Object>) -> Option<Gd<Object>> {
 }
 
 /// `GSPropBodyBox.carry_for`: the roundabout underfoot, or near when the feet are on nothing known.
-fn spun(toys: &Gd<Object>, feet: Vector3, delta: f64, ground: Option<&Gd<Object>>, id: i64) -> Option<Vector3> {
+fn spun(
+    toys: &Gd<Object>,
+    feet: Vector3,
+    delta: f64,
+    ground: Option<&Gd<Object>>,
+    id: i64,
+) -> Option<Vector3> {
     if BOX.own(toys) & BOX_CARRY != 0 {
         let out = toys.clone().call(
             "carry_for",
@@ -237,7 +247,9 @@ fn spun(toys: &Gd<Object>, feet: Vector3, delta: f64, ground: Option<&Gd<Object>
     }
     if id != 0 {
         let toy = toy_of(ground?)?;
-        if !child(toys, "rules").is_some_and(|rules| flag(&rules, "enabled")) || kind_of(&toy) != "spinner" {
+        if !child(toys, "rules").is_some_and(|rules| flag(&rules, "enabled"))
+            || kind_of(&toy) != "spinner"
+        {
             return None;
         }
         return toy_carry(&toy, feet, delta);
@@ -264,7 +276,10 @@ pub(crate) fn prop_under(spawner: &Gd<Object>, ground: &Gd<Object>) -> Option<Gd
         let mut walk = Some(node);
         loop {
             let at = walk?;
-            if let Some(found) = props.get(at.instance_id().to_i64()).and_then(|v| object(&v)) {
+            if let Some(found) = props
+                .get(at.instance_id().to_i64())
+                .and_then(|v| object(&v))
+            {
                 break found;
             }
             walk = at.get_parent();
@@ -309,8 +324,9 @@ pub(crate) fn surf(
     }
     if let Some(mut body) = ground.and_then(|g| ridden(&child(carry, "_spawner")?, g)) {
         let lever = feet - body.get_global_position();
-        let gravity = number(&ProjectSettings::singleton().get_setting("physics/3d/default_gravity"))
-            .unwrap_or(9.8);
+        let gravity =
+            number(&ProjectSettings::singleton().get_setting("physics/3d/default_gravity"))
+                .unwrap_or(9.8);
         let weight = mass * gravity * number(&carry.get("weight_scale")).unwrap_or(0.6) * delta;
         body.apply_impulse_ex(Vector3::DOWN * weight as f32)
             .position(lever)
@@ -367,7 +383,10 @@ fn ride(player: &mut Gd<Object>, state: &mut Gd<Object>, feet: &Feet) {
             .and_then(|toys| spun(&toys, feet.at, step, ground.as_ref(), feet.ground))
             .unwrap_or(Vector3::ZERO)
     };
-    if surfing && lift == Vector3::ZERO && let Some(velocity) = mirrored {
+    if surfing
+        && lift == Vector3::ZERO
+        && let Some(velocity) = mirrored
+    {
         lift = velocity * step as f32;
     }
     if lift == Vector3::ZERO {

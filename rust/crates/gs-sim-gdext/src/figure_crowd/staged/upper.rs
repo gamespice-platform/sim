@@ -48,7 +48,9 @@ fn playing(k: &Kit, f: &Script, player: &Gd<AnimationPlayer>) -> (Option<Gd<Anim
     let source = player.get_animation(&overlay);
     let looped = yes(f, &k.b._overlay_loop);
     let time = real(f, &k.b._overlay_time);
-    let length = source.as_ref().map_or(0.0, |clip| f64::from(clip.get_length()));
+    let length = source
+        .as_ref()
+        .map_or(0.0, |clip| f64::from(clip.get_length()));
     if source.is_none() || (!looped && time >= length) {
         set(f, &k.b.overlay, StringName::default());
         set(f, &k.b.action, StringName::default());
@@ -59,7 +61,11 @@ fn playing(k: &Kit, f: &Script, player: &Gd<AnimationPlayer>) -> (Option<Gd<Anim
     if !looped {
         return (source, time, rise * ((length - time) / BLEND_OUT).min(1.0));
     }
-    let at = if length > 0.0 { time.rem_euclid(length) } else { 0.0 };
+    let at = if length > 0.0 {
+        time.rem_euclid(length)
+    } else {
+        0.0
+    };
     if !yes(f, &k.n._overlay_stopping) {
         return (source, at, rise);
     }
@@ -71,16 +77,26 @@ fn playing(k: &Kit, f: &Script, player: &Gd<AnimationPlayer>) -> (Option<Gd<Anim
         set(f, &k.n._stop_time, 0.0);
         return (None, 0.0, 0.0);
     }
-    (source, at, rise * (1.0 - (stop / ACTION_BLEND_OUT).min(1.0)))
+    (
+        source,
+        at,
+        rise * (1.0 - (stop / ACTION_BLEND_OUT).min(1.0)),
+    )
 }
 
 /// The clip that holds a gun where the legs' clip holds none.
 fn gun_idle(k: &Kit, n: &Names, f: &Script, player: &Gd<AnimationPlayer>) -> Option<Gd<Animation>> {
-    if whole(f, &k.b.hold) != HOLD_GUN || yes(f, &k.b.downed) || !text(f, &k.b._action_full).is_empty() {
+    if whole(f, &k.b.hold) != HOLD_GUN
+        || yes(f, &k.b.downed)
+        || !text(f, &k.b._action_full).is_empty()
+    {
         return None;
     }
     let clip = text(f, &k.b.clip);
-    if clip == k.clips.all[CLIP_DEATH] || clip == k.clips.all[CLIP_SWIM] || clip.to_string().ends_with("_gun") {
+    if clip == k.clips.all[CLIP_DEATH]
+        || clip == k.clips.all[CLIP_SWIM]
+        || clip.to_string().ends_with("_gun")
+    {
         return None;
     }
     if let Some(kept) = field::<Gd<Animation>>(f, &n._idle_gun) {
@@ -91,7 +107,13 @@ fn gun_idle(k: &Kit, n: &Names, f: &Script, player: &Gd<AnimationPlayer>) -> Opt
     Some(found)
 }
 
-fn overlays(k: &Kit, n: &Names, f: &Script, skeleton: &Gd<Skeleton3D>, player: &Gd<AnimationPlayer>) {
+fn overlays(
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    skeleton: &Gd<Skeleton3D>,
+    player: &Gd<AnimationPlayer>,
+) {
     let (mut source, mut time, mut weight) = playing(k, f, player);
     let mut shown = 0.0;
     if source.is_some() && !(text(f, &k.b.overlay) == n.hit && whole(f, &k.b.hold) == HOLD_GUN) {
@@ -102,7 +124,9 @@ fn overlays(k: &Kit, n: &Names, f: &Script, skeleton: &Gd<Skeleton3D>, player: &
         source = gun_idle(k, n, f, player);
         (time, weight) = (0.0, 1.0);
     }
-    let Some(mut native) = field::<Gd<GSSimFigureOverlay>>(f, &k.b._overlay_n) else { return };
+    let Some(mut native) = field::<Gd<GSSimFigureOverlay>>(f, &k.b._overlay_n) else {
+        return;
+    };
     let Some(source) = source.filter(|_| weight > 0.0) else {
         if yes(f, &k.b._overlay_wrote) {
             set(f, &k.b._overlay_wrote, false);
@@ -114,7 +138,9 @@ fn overlays(k: &Kit, n: &Names, f: &Script, skeleton: &Gd<Skeleton3D>, player: &
         .is_some_and(|tracks| tracks.contains_key(&source.to_variant()));
     if !known {
         let pairs = call(f, &n._overlay_pairs, &[source.to_variant()]);
-        native.bind_mut().tracks(Some(source.clone()), pairs.try_to().unwrap_or_default());
+        native
+            .bind_mut()
+            .tracks(Some(source.clone()), pairs.try_to().unwrap_or_default());
     }
     set(f, &k.b._overlay_wrote, true);
     let most = if yes(f, &k.b._overlay_loop) {
@@ -125,14 +151,30 @@ fn overlays(k: &Kit, n: &Names, f: &Script, skeleton: &Gd<Skeleton3D>, player: &
     };
     let gain = real(f, &k.b._overlay_gain);
     let id = source.instance_id().to_i64();
-    let weight = if super::lower::covered(k, f) { 0.0 } else { weight.clamp(0.0, 1.0) };
-    native.bind_mut().write(Some(skeleton.clone()), id, time, weight, gain, most);
+    let weight = if super::lower::covered(k, f) {
+        0.0
+    } else {
+        weight.clamp(0.0, 1.0)
+    };
+    native
+        .bind_mut()
+        .write(Some(skeleton.clone()), id, time, weight, gain, most);
 }
 
 /// The springs of the chest and head: stepped always, drawn near and seen.
-fn springs(k: &Kit, n: &Names, f: &Script, state: Option<usize>, body: Option<(&Gd<Skeleton3D>, &Gd<AnimationPlayer>)>) {
-    let Some(own) = part(f, &k.b.secondary) else { return };
-    let Some(mut native) = field::<Gd<GSSimSecondary>>(&own, &k.b._native) else { return };
+fn springs(
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    state: Option<usize>,
+    body: Option<(&Gd<Skeleton3D>, &Gd<AnimationPlayer>)>,
+) {
+    let Some(own) = part(f, &k.b.secondary) else {
+        return;
+    };
+    let Some(mut native) = field::<Gd<GSSimSecondary>>(&own, &k.b._native) else {
+        return;
+    };
     if !yes(&own, &k.b._tuned) {
         call(&own, &n._tune, &[]);
     }
@@ -145,7 +187,9 @@ fn springs(k: &Kit, n: &Names, f: &Script, state: Option<usize>, body: Option<(&
     if let Some(up) = said(&motion, &n.vertical) {
         velocity.y = up.try_to_relaxed::<f64>().unwrap_or(0.0) as f32;
     }
-    let held_still = [&k.b.downed, &k.b.seated, &k.b.driving].into_iter().any(|name| yes(f, name))
+    let held_still = [&k.b.downed, &k.b.seated, &k.b.driving]
+        .into_iter()
+        .any(|name| yes(f, name))
         || on(&motion, &k.n.wall_running, false)
         || !text(f, &k.b._action_full).is_empty()
         || state.is_some_and(|at| at == DEAD || at == SWIM || at == CLIMB);
@@ -164,10 +208,17 @@ fn springs(k: &Kit, n: &Names, f: &Script, state: Option<usize>, body: Option<(&
     if !yes(f, &k.b._st_seen) || far > ANIM_FAR {
         return;
     }
-    let (Some((skeleton, player)), Some(model)) = (body, field::<Gd<Node3D>>(f, &k.b._model)) else { return };
-    let Some(clip) = player.get_animation(&text(f, &k.b.clip)) else { return };
+    let (Some((skeleton, player)), Some(model)) = (body, field::<Gd<Node3D>>(f, &k.b._model))
+    else {
+        return;
+    };
+    let Some(clip) = player.get_animation(&text(f, &k.b.clip)) else {
+        return;
+    };
     let along = ((far - ANIM_NEAR) / (ANIM_FAR - ANIM_NEAR)).clamp(0.0, 1.0);
-    let wall = part(f, &k.b.wall_run).map_or(0.0, |run| real(&run, &k.b.weight)).clamp(0.0, 1.0);
+    let wall = part(f, &k.b.wall_run)
+        .map_or(0.0, |run| real(&run, &k.b.weight))
+        .clamp(0.0, 1.0);
     let fade = (1.0 - along * along * (3.0 - 2.0 * along)) * (1.0 - wall);
     let base = Transform3D::new(
         field::<Basis>(f, &k.b._model_basis).unwrap_or(Basis::IDENTITY),
@@ -178,10 +229,19 @@ fn springs(k: &Kit, n: &Names, f: &Script, state: Option<usize>, body: Option<(&
         .and_then(|keyed| keyed.get(&clip.to_variant()))
         .and_then(|bones| bones.try_to::<PackedInt32Array>().ok());
     if let Some(bones) = bones {
-        native.bind_mut().apply(Some(skeleton.clone()), bones, space, speed, fade);
+        native
+            .bind_mut()
+            .apply(Some(skeleton.clone()), bones, space, speed, fade);
     } else {
         // Once per clip: the script looks the clip's bones up and keeps them.
-        let told = [skeleton.to_variant(), model.to_variant(), clip.to_variant(), space.to_variant(), speed.to_variant(), fade.to_variant()];
+        let told = [
+            skeleton.to_variant(),
+            model.to_variant(),
+            clip.to_variant(),
+            space.to_variant(),
+            speed.to_variant(),
+            fade.to_variant(),
+        ];
         call(&own, &n.apply, &told);
     }
 }
@@ -190,11 +250,16 @@ fn springs(k: &Kit, n: &Names, f: &Script, state: Option<usize>, body: Option<(&
 fn is_told(k: &Kit, n: &Names, f: &Script, carry: &Script, near: bool) -> bool {
     let b = &k.b;
     let slot = field::<i64>(f, &b._step_slot).unwrap_or(-1);
-    let explicit_two = yes(carry, &b.explicit) && part(carry, &b.style).is_some_and(|style| yes(&style, &b.two_handed));
+    let explicit_two = yes(carry, &b.explicit)
+        && part(carry, &b.style).is_some_and(|style| yes(&style, &b.two_handed));
     if part(f, &b._ease).is_some_and(|cut| real(&cut, &b.left) > 0.0)
         || (explicit_two && (yes(carry, &n.switching) || real(carry, &b.swap) >= FREE_FROM))
-        || [&b._rig, &n._hold_n].into_iter().any(|name| part(f, name).is_none())
-        || [&b._ease, &b._state].into_iter().any(|name| part(carry, name).is_none())
+        || [&b._rig, &n._hold_n]
+            .into_iter()
+            .any(|name| part(f, name).is_none())
+        || [&b._ease, &b._state]
+            .into_iter()
+            .any(|name| part(carry, name).is_none())
         || field::<i64>(f, &b._mood_frame) != Some(Engine::singleton().get_process_frames() as i64)
     {
         return false;
@@ -210,7 +275,11 @@ fn is_told(k: &Kit, n: &Names, f: &Script, carry: &Script, near: bool) -> bool {
     {
         return false;
     }
-    let unbound = || !yes(f, &b._told_arm) || yes(carry, &b._native_stale) || !same(carry, &b._native, f, &b._carry_n);
+    let unbound = || {
+        !yes(f, &b._told_arm)
+            || yes(carry, &b._native_stale)
+            || !same(carry, &b._native, f, &b._carry_n)
+    };
     if near && real(carry, &b.weight) > 0.001 && unbound() {
         return false;
     }
@@ -225,7 +294,14 @@ fn is_told(k: &Kit, n: &Names, f: &Script, carry: &Script, near: bool) -> bool {
 }
 
 /// The arms from the slot's hold and this frame's numbers, and what the rig answers written back.
-fn arms(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script, carry: &mut Script, state: Option<usize>) {
+fn arms(
+    this: &mut Gd<GSSimFigureSteps>,
+    k: &Kit,
+    n: &Names,
+    f: &Script,
+    carry: &mut Script,
+    state: Option<usize>,
+) {
     let b = &k.b;
     let (seen, far) = (yes(f, &b._st_seen), real(f, &b._st_far));
     let near = far <= ANIM_FAR;
@@ -268,7 +344,11 @@ fn arms(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script, carry: 
     let carried = drawn[held::TOLD - 1] != 0.0;
     let (eased, supported) = (bits & rig::EASED != 0, bits & rig::SUPPORTED != 0);
     set(f, &n._st_held, carried);
-    put(carry, &b.support_grip, Vector3::new(drawn[0] as f32, drawn[1] as f32, drawn[2] as f32));
+    put(
+        carry,
+        &b.support_grip,
+        Vector3::new(drawn[0] as f32, drawn[1] as f32, drawn[2] as f32),
+    );
     put(carry, &b.eased, eased);
     set(f, &b._wrap_w, drawn[4]);
     set(f, &n._st_supported, supported);
@@ -288,12 +368,17 @@ impl GSSimFigureSteps {
             b: BASE.with(Rc::clone),
             n: OWN.with(Rc::clone),
             clips: CLIP_NAMES.with(Rc::clone),
-            states: states.iter_shared().map(|name| name.try_to().unwrap_or_default()).collect(),
+            states: states
+                .iter_shared()
+                .map(|name| name.try_to().unwrap_or_default())
+                .collect(),
         };
         let n = UPPER.with(Rc::clone);
         let mut plain = false;
         for figure in figures.iter_shared() {
-            let Ok(f) = figure.try_to::<Script>() else { continue };
+            let Ok(f) = figure.try_to::<Script>() else {
+                continue;
+            };
             let state = state_at(&k, &f);
             let skeleton = field::<Gd<Skeleton3D>>(&f, &k.b._skeleton);
             let player = field::<Gd<AnimationPlayer>>(&f, &k.b._anim);
@@ -304,7 +389,9 @@ impl GSSimFigureSteps {
             springs(&k, &n, &f, state, body);
             let near = yes(&f, &k.b._st_seen) && real(&f, &k.b._st_far) <= ANIM_FAR;
             match part(&f, &k.b.carry) {
-                Some(mut carry) if is_told(&k, &n, &f, &carry, near) => arms(&mut this, &k, &n, &f, &mut carry, state),
+                Some(mut carry) if is_told(&k, &n, &f, &carry, near) => {
+                    arms(&mut this, &k, &n, &f, &mut carry, state)
+                }
                 _ => {
                     call(&f, &n._upper_plain, &[]);
                     plain = true;

@@ -158,7 +158,8 @@ impl GSSimChargeFx {
                         out |= BECAME_READY;
                     }
                     self.was_ready = ready;
-                    let lit = with_light && !(dark_when.is_valid() && dark_when.call(&[]).booleanize());
+                    let lit =
+                        with_light && !(dark_when.is_valid() && dark_when.call(&[]).booleanize());
                     self.draw(level, punch, ready, lit);
                 }
                 None => {

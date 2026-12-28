@@ -1,6 +1,8 @@
 //! One player's body in a frame: seen or not, a figure or a prop, what it holds, and its beacon.
 
-use super::{ARMED, CARRIERS, GSSimRoundFrame, Mem, Moved, OWN_BEACON, Obj, PROPS, RIDERS, RIGS, WATCHERS};
+use super::{
+    ARMED, CARRIERS, GSSimRoundFrame, Mem, Moved, OWN_BEACON, Obj, PROPS, RIDERS, RIGS, WATCHERS,
+};
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary, Basis, EulerOrder};
 use godot::classes::{Engine, Node, Node3D};

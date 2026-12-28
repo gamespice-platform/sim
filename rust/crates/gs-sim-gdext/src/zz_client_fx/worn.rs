@@ -59,7 +59,8 @@ impl GSSimZzWorn {
             }
         }
         if let Some(id) = nearest.filter(|id| !id.is_empty()) {
-            self.riders.retain(|(rider, _)| *rider != node.instance_id());
+            self.riders
+                .retain(|(rider, _)| *rider != node.instance_id());
             self.riders.push((node.instance_id(), id));
         }
     }
@@ -70,7 +71,10 @@ impl GSSimZzWorn {
         crate::calls::hit("GSSimZzWorn.frame");
         self.frame += 1;
         let survivors = on_side(&game, side);
-        let lens = view.get_viewport().and_then(|v| v.get_camera_3d()).map(|c| c.get_global_position());
+        let lens = view
+            .get_viewport()
+            .and_then(|v| v.get_camera_3d())
+            .map(|c| c.get_global_position());
 
         for player in &survivors {
             for (status, flag) in STATUSES.iter().enumerate() {
@@ -85,18 +89,30 @@ impl GSSimZzWorn {
 }
 
 impl GSSimZzWorn {
-    fn wear(&mut self, view: &mut Gd<Node3D>, player: &Gd<Object>, status: usize, lens: Option<Vector3>) {
+    fn wear(
+        &mut self,
+        view: &mut Gd<Node3D>,
+        player: &Gd<Object>,
+        status: usize,
+        lens: Option<Vector3>,
+    ) {
         let id = id_of(player);
         let worn = &mut self.worn[status];
         if !worn.get(&id).is_some_and(|w| w.node.is_instance_valid()) {
             let made = object(view.call("_dress", &[(status as i64).to_variant()]));
-            let Some(node) = made.and_then(|made| made.try_cast::<Node3D>().ok()) else { return };
+            let Some(node) = made.and_then(|made| made.try_cast::<Node3D>().ok()) else {
+                return;
+            };
             view.add_child(&node);
             worn.insert(id.clone(), Worn { node, frame: 0 });
         }
         let Some(it) = worn.get_mut(&id) else { return };
         it.frame = self.frame;
-        let up = if status == PLAGUED { Vector3::UP } else { Vector3::ZERO };
+        let up = if status == PLAGUED {
+            Vector3::UP
+        } else {
+            Vector3::ZERO
+        };
         it.node.set_global_position(feet(player) + up);
         it.node.set_visible(!is_own(player, lens));
     }
@@ -123,7 +139,9 @@ impl GSSimZzWorn {
 
     fn carry(&mut self, survivors: &[Gd<Object>]) {
         self.riders.retain(|(rider, id)| {
-            let Ok(mut node) = Gd::<Node3D>::try_from_instance_id(*rider) else { return false };
+            let Ok(mut node) = Gd::<Node3D>::try_from_instance_id(*rider) else {
+                return false;
+            };
             if let Some(player) = survivors.iter().find(|player| id_of(player) == *id) {
                 node.set_global_position(feet(player));
             }

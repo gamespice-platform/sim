@@ -24,7 +24,14 @@ pub(crate) fn wandered(angle: f64, jitter: f64, seed: i64) -> f64 {
 
 /// A steering brain's whole decision: the seek to `goal`, a wander from `angle` when it is `Vector3::INF`, with 0.6 of
 /// `apart`. Answers the flat unit direction, or zero, and the wander angle.
-pub(crate) fn wish(here: Vector3, goal: Vector3, apart: Vector3, angle: f64, jitter: f64, seed: i64) -> (Vector3, f64) {
+pub(crate) fn wish(
+    here: Vector3,
+    goal: Vector3,
+    apart: Vector3,
+    angle: f64,
+    jitter: f64,
+    seed: i64,
+) -> (Vector3, f64) {
     let (wanted, angle) = if goal.x.is_finite() {
         (steer::seek(math(here), math(goal)), angle)
     } else {
@@ -373,7 +380,14 @@ impl GSSimNpcSteer {
     /// without it, answers the unit way it went, for a brain with a `face` of its own (`Vector3.ZERO`: it was
     /// there already, or is a 2D body, which turns as it moves).
     #[func]
-    fn steer_body(&self, node: Gd<Node>, to: Vector3, speed: f64, delta: f64, turn: bool) -> Vector3 {
+    fn steer_body(
+        &self,
+        node: Gd<Node>,
+        to: Vector3,
+        speed: f64,
+        delta: f64,
+        turn: bool,
+    ) -> Vector3 {
         crate::calls::hit("GSSimNpcSteer.steer_body");
         step_any(node, to, speed, delta, turn)
     }

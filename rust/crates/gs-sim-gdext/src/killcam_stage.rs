@@ -116,8 +116,7 @@ impl GSSimKillcamRing {
             .iter()
             .rev()
             .find(|e| {
-                e.1 == kind
-                    && (field.is_empty() || e.2.get(&named).unwrap_or_default() == value)
+                e.1 == kind && (field.is_empty() || e.2.get(&named).unwrap_or_default() == value)
             })
             .map(Self::event)
             .unwrap_or_default()
@@ -179,26 +178,31 @@ impl GSSimKillcamRing {
 
     #[func]
     fn oldest(&self) -> f64 {
+        crate::calls::hit("GSSimKillcamRing.oldest");
         self.frames.front().map_or(0.0, |f| f.0)
     }
 
     #[func]
     fn newest(&self) -> f64 {
+        crate::calls::hit("GSSimKillcamRing.newest");
         self.frames.back().map_or(0.0, |f| f.0)
     }
 
     #[func]
     fn frame_count(&self) -> i64 {
+        crate::calls::hit("GSSimKillcamRing.frame_count");
         self.frames.len() as i64
     }
 
     #[func]
     fn event_count(&self) -> i64 {
+        crate::calls::hit("GSSimKillcamRing.event_count");
         self.events.len() as i64
     }
 
     #[func]
     fn clear(&mut self) {
+        crate::calls::hit("GSSimKillcamRing.clear");
         self.frames.clear();
         self.events.clear();
     }
@@ -329,7 +333,12 @@ impl GSSimKillcamStage {
     }
 
     /// Calls the pose hook with the poses held before and after; one missing is the other.
-    fn apply(hook: Option<&Callable>, body: &Gd<Node>, id: &Variant, drawn: &(VarDictionary, VarDictionary, f64)) {
+    fn apply(
+        hook: Option<&Callable>,
+        body: &Gd<Node>,
+        id: &Variant,
+        drawn: &(VarDictionary, VarDictionary, f64),
+    ) {
         let Some(hook) = hook else {
             return;
         };
@@ -493,7 +502,10 @@ impl GSSimKillcamStage {
         let mut out = VarDictionary::new();
         let (a, b) = (dict(&s, "a"), dict(&s, "b"));
         let way = s.get("alpha").map_or(0.0, |v| number(&v));
-        let (killer, victim) = (who.get(0).unwrap_or_default(), who.get(1).unwrap_or_default());
+        let (killer, victim) = (
+            who.get(0).unwrap_or_default(),
+            who.get(1).unwrap_or_default(),
+        );
         let flag = |i: usize| who.get(i).is_some_and(|v| v.booleanize());
         let behind = flag(2);
         let left = flag(4)
@@ -516,7 +528,9 @@ impl GSSimKillcamStage {
         let always: VarDictionary = read(&host, &k.always_posed);
         let view = View::read(&cull);
         let mut culled = 0;
-        let ids = left.as_ref().map_or_else(|| b.keys_array(), VarDictionary::keys_array);
+        let ids = left
+            .as_ref()
+            .map_or_else(|| b.keys_array(), VarDictionary::keys_array);
         for id in ids.iter_shared() {
             let Some(body) = self.body(&id, &mut nodes, find.as_ref(), &no_id) else {
                 continue;
@@ -555,7 +569,10 @@ impl GSSimKillcamStage {
                     .map(|i| after.get(i).map_or(0.0, |v| number(&v)) as f32)
                     .collect();
                 out.set("aux", &aux);
-                out.set("eye", Self::eye(&d, after.get(4).map_or(0.0, |v| number(&v))));
+                out.set(
+                    "eye",
+                    Self::eye(&d, after.get(4).map_or(0.0, |v| number(&v))),
+                );
             } else if is_victim {
                 out.set("target", d.feet + Vector3::new(0.0, CHEST, 0.0));
             }
@@ -611,7 +628,9 @@ impl GSSimKillcamStage {
         if let Some(chest) = target {
             reach = f64::from(eye.origin.distance_to(chest)).max(1.0);
             // A victim off the aim (behind the killer) would turn the camera round onto the killer's face.
-            let to = (chest - eye.origin).try_normalized().unwrap_or(Vector3::ZERO);
+            let to = (chest - eye.origin)
+                .try_normalized()
+                .unwrap_or(Vector3::ZERO);
             toward = smoothstep(0.3, 0.8, f64::from(forward.dot(to)));
         }
         let back = knob(&k.back);
@@ -641,7 +660,11 @@ impl GSSimKillcamStage {
                 probe
                     .call(
                         &k.resolve,
-                        &[eye.origin.to_variant(), wanted.to_variant(), delta.to_variant()],
+                        &[
+                            eye.origin.to_variant(),
+                            wanted.to_variant(),
+                            delta.to_variant(),
+                        ],
                     )
                     .try_to::<Vector3>()
                     .ok()

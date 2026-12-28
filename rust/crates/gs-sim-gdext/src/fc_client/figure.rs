@@ -150,7 +150,10 @@ fn used_kind(body: &Gd<Object>, k: &Names) -> i64 {
 
 /// The throw of the arm: a knife thrown by a stabbing hand looks unlike a grenade.
 fn throw(body: &Gd<Object>, figure: &mut Gd<Object>, k: &Names) {
-    figure.set(&k.throws_blade, &(!yes(body, &k._figure_throws)).to_variant());
+    figure.set(
+        &k.throws_blade,
+        &(!yes(body, &k._figure_throws)).to_variant(),
+    );
     figure.call(&k.throw_release, &[]);
 }
 
@@ -473,7 +476,11 @@ impl GSSimFcFigures {
     fn queued(&self, figure: Variant) -> bool {
         crate::calls::hit("GSSimFcFigures.queued");
         let id = figure.object_id_unchecked();
-        id.is_some() && self.queue.iter().any(|q| Some(q.figure.instance_id_unchecked()) == id)
+        id.is_some()
+            && self
+                .queue
+                .iter()
+                .any(|q| Some(q.figure.instance_id_unchecked()) == id)
     }
 
     /// Tells the figure of [param body] how it moves, from [param drawn], the state it is drawn from, and steps its clip
@@ -506,7 +513,13 @@ impl GSSimFcFigures {
             return Vector3::ZERO;
         };
         let velocity = Vector3::new(now.velocity[0], now.velocity[1], now.velocity[2]);
-        stride(&mut body, velocity, vec3(block.as_slice(), POSITION), delta, &k)
+        stride(
+            &mut body,
+            velocity,
+            vec3(block.as_slice(), POSITION),
+            delta,
+            &k,
+        )
     }
 
     /// The hold of [param body] for the weapon in its hand (`GSHumanoidFigure.Hold`).

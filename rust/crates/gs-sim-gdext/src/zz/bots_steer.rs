@@ -121,7 +121,13 @@ impl Drive {
     }
 
     /// A way over the graph, and whether it ends short of where it was asked to go.
-    fn route(&mut self, from: Vector3, to: Vector3, partial: bool, horizon: i64) -> (PackedVector3Array, bool) {
+    fn route(
+        &mut self,
+        from: Vector3,
+        to: Vector3,
+        partial: bool,
+        horizon: i64,
+    ) -> (PackedVector3Array, bool) {
         let with = [
             from.to_variant(),
             to.to_variant(),
@@ -216,7 +222,10 @@ impl Drive {
             };
             bot.note("climb", climb);
         }
-        let climb = bot.memory.get("climb").and_then(|climb| climb.try_to().ok());
+        let climb = bot
+            .memory
+            .get("climb")
+            .and_then(|climb| climb.try_to().ok());
         if climb.is_some_and(|mut climb| self.climb(bot, &mut climb)) {
             return true;
         }
@@ -315,8 +324,7 @@ impl Drive {
     /// Standing in acid or fire: a step out of it, whatever else.
     pub fn leave_hazards(&self, bot: &mut Bot) {
         let burning = self.areas.iter().find(|area| {
-            area.kind != "heal"
-                && f64::from(flat(bot.feet - area.at).length()) < area.radius + 0.5
+            area.kind != "heal" && f64::from(flat(bot.feet - area.at).length()) < area.radius + 0.5
         });
         if let Some(area) = burning {
             let away = flat(bot.feet - area.at);
@@ -333,9 +341,7 @@ impl Drive {
     fn unstick(&mut self, bot: &mut Bot) {
         let (here, now) = (bot.feet, self.now);
         let mark = bot.place("stuck_at");
-        if !mark.is_finite()
-            || f64::from(here.distance_to(mark)) > self.conf("bot_stuck_radius")
-        {
+        if !mark.is_finite() || f64::from(here.distance_to(mark)) > self.conf("bot_stuck_radius") {
             bot.note("stuck_at", here);
             bot.note("stuck_time", now);
             bot.note("hops", 0i64);
@@ -357,8 +363,7 @@ impl Drive {
         let hops = bot.number("hops", 0) + 1;
         bot.note("hops", hops);
         if hops as f64 > self.conf("bot_hops_before_nudge") {
-            let heading =
-                bot.cmd.right() * bot.cmd.walk.x + bot.cmd.forward() * bot.cmd.walk.y;
+            let heading = bot.cmd.right() * bot.cmd.walk.x + bot.cmd.forward() * bot.cmd.walk.y;
             let with = [
                 bot.who.to_variant(),
                 heading.to_variant(),

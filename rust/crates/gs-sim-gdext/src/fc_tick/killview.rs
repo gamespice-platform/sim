@@ -63,10 +63,18 @@ impl GSSimFcKillviewRows {
             if turns > 1 && id.rem_euclid(turns) != turn {
                 continue;
             }
-            if !alive(&p) || object(&p, "controller").and_then(|c| object(&c, "state")).is_none() {
+            if !alive(&p)
+                || object(&p, "controller")
+                    .and_then(|c| object(&c, "state"))
+                    .is_none()
+            {
                 continue;
             }
-            if due_only && !ring.call("is_due", &[id.to_variant(), time.to_variant()]).booleanize() {
+            if due_only
+                && !ring
+                    .call("is_due", &[id.to_variant(), time.to_variant()])
+                    .booleanize()
+            {
                 continue;
             }
             let eye = server.call("eye_transform", &[p.to_variant()]);
@@ -152,7 +160,11 @@ fn aux_of(kill_pov: &mut Gd<Object>, p: Option<Gd<Object>>) -> PackedFloat32Arra
     if !id.is_empty() {
         aux[WEAPON] = (GString::from(id.as_str()).hash_u32() & 0x00FF_FFFF) as f32;
     }
-    aux[ADS] = if p.get("aim_held").booleanize() { 1.0 } else { 0.0 };
+    aux[ADS] = if p.get("aim_held").booleanize() {
+        1.0
+    } else {
+        0.0
+    };
     let weapons = object(&p, "weapons");
     if mirrored {
         aux[FIRE_SEQ] = (int(&p.get("mirror_fire_seq")) % 4096) as f32;

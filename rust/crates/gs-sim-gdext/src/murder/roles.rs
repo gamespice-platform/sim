@@ -99,7 +99,9 @@ impl Scene<'_> {
             return false;
         };
         let at = self.people[me].at;
-        let there = m.goal.is_none_or(|goal| f64::from(goal.distance_to(at)) < 1.5);
+        let there = m
+            .goal
+            .is_none_or(|goal| f64::from(goal.distance_to(at)) < 1.5);
         if m.mode != Mode::Fleeing || there {
             m.mode = Mode::Fleeing;
             m.goal = Some(self.place_away_from(m, threat, at));
@@ -123,9 +125,7 @@ impl Scene<'_> {
         for i in 0..self.guns.len() {
             let (gun, since) = self.guns[i];
             let away = f64::from(gun.distance_to(at));
-            if away < nearest
-                && (self.now - since < HEARD || self.clear(eye, over(gun, 0.2)))
-            {
+            if away < nearest && (self.now - since < HEARD || self.clear(eye, over(gun, 0.2))) {
                 nearest = away;
                 best = Some(gun);
             }
@@ -137,7 +137,17 @@ impl Scene<'_> {
         }
         m.goal = Some(gun);
         self.look(m, me, gun);
-        self.go(m, me, press, gun, Gait { sprint: true, look: false, chaser: false });
+        self.go(
+            m,
+            me,
+            press,
+            gun,
+            Gait {
+                sprint: true,
+                look: false,
+                chaser: false,
+            },
+        );
         true
     }
 
@@ -199,12 +209,17 @@ impl Scene<'_> {
             self.aim_at(m, me, target, chest);
             m.view.pitch = clampf(m.view.pitch, -60.0, 60.0);
             if far > minf(self.s.gun_range * 0.6, 22.0) {
-                let gait = Gait { sprint: false, look: false, chaser: true };
+                let gait = Gait {
+                    sprint: false,
+                    look: false,
+                    chaser: true,
+                };
                 self.walk_to(m, me, press, theirs, gait);
             }
             if ready_at <= self.now
                 && far <= self.s.gun_range
-                && m.aim.trigger(&m.view, self.now, far, m.react_at, &self.s.aim)
+                && m.aim
+                    .trigger(&m.view, self.now, far, m.react_at, &self.s.aim)
             {
                 m.attack = true;
                 self.did(Did::Shot);
@@ -218,7 +233,17 @@ impl Scene<'_> {
             self.say(me, "suspect", Some(target), false);
         }
         let away = f64::from(theirs.distance_to(at));
-        self.go(m, me, press, theirs, Gait { sprint: away > 10.0, look: true, chaser: true });
+        self.go(
+            m,
+            me,
+            press,
+            theirs,
+            Gait {
+                sprint: away > 10.0,
+                look: true,
+                chaser: true,
+            },
+        );
         if away < 3.0 {
             self.look(m, me, self.people[target].eye);
         }
@@ -242,13 +267,26 @@ impl Scene<'_> {
                 rad_to_deg(f64::from(forward.angle_to(chest - eye)))
             };
             m.shooting_at = who.entity;
-            m.react_at = m.aim.engage(resumed, now, off, s.reaction, s.jitter, s.notice, s.error);
+            m.react_at = m
+                .aim
+                .engage(resumed, now, off, s.reaction, s.jitter, s.notice, s.error);
             if !resumed {
                 m.engaged_at = now;
             }
         }
         let since = m.engaged_at;
-        m.aim.track(&mut m.view, eye, chest, who.velocity, now, self.dt, 0.0, since, None, &s.aim);
+        m.aim.track(
+            &mut m.view,
+            eye,
+            chest,
+            who.velocity,
+            now,
+            self.dt,
+            0.0,
+            since,
+            None,
+            &s.aim,
+        );
     }
 
     /// Puts the knife away.
@@ -273,7 +311,14 @@ impl Scene<'_> {
             .filter(|&i| self.people[i].there() && self.now - m.target_at <= 20.0);
         let target = kept.or_else(|| {
             m.target_at = self.now;
-            victim(&self.crowd, &Costs::default(), me, IS_MURDERER, IS_GUN, desperate)
+            victim(
+                &self.crowd,
+                &Costs::default(),
+                me,
+                IS_MURDERER,
+                IS_GUN,
+                desperate,
+            )
         });
         let Some(target) = target else {
             m.target.clear();
@@ -296,7 +341,11 @@ impl Scene<'_> {
                 self.did(Did::Draw);
             }
             self.look(m, me, over(theirs, CHEST));
-            let gait = Gait { sprint: true, look: false, chaser: true };
+            let gait = Gait {
+                sprint: true,
+                look: false,
+                chaser: true,
+            };
             self.walk_to(m, me, press, theirs, gait);
             if far < self.s.melee * 0.85 && drawn && ready_at <= self.now {
                 m.attack = true;
@@ -310,7 +359,17 @@ impl Scene<'_> {
         }
         m.mode = Mode::Stalking;
         if far > 5.0 {
-            self.go(m, me, press, theirs, Gait { sprint: far > 18.0, look: true, chaser: true });
+            self.go(
+                m,
+                me,
+                press,
+                theirs,
+                Gait {
+                    sprint: far > 18.0,
+                    look: true,
+                    chaser: true,
+                },
+            );
         } else {
             self.look(m, me, self.people[target].eye);
         }
@@ -345,7 +404,8 @@ impl Scene<'_> {
 
     fn any_of(m: &mut Mind, near: &[Vec3]) -> Option<Vec3> {
         let last = near.len().checked_sub(1)?;
-        near.get(m.stream.next_range_i(0, last as i64) as usize).copied()
+        near.get(m.stream.next_range_i(0, last as i64) as usize)
+            .copied()
     }
 
     /// Somewhere to go within `within` metres, or where they are.
@@ -364,9 +424,7 @@ impl Scene<'_> {
             .places
             .iter()
             .copied()
-            .filter(|p| {
-                f64::from(p.distance_to(centre)) < spread && (p.y - centre.y).abs() < 2.0
-            })
+            .filter(|p| f64::from(p.distance_to(centre)) < spread && (p.y - centre.y).abs() < 2.0)
             .collect();
         Self::any_of(m, &near).unwrap_or(centre)
     }

@@ -57,7 +57,13 @@ impl GSSimZzAround {
 
     /// The first survivor of [param players] in play whose middle is within [param radius] of the segment, or empty.
     #[func]
-    fn near_segment(&self, players: AnyArray, from: Vector3, to: Vector3, radius: f64) -> StringName {
+    fn near_segment(
+        &self,
+        players: AnyArray,
+        from: Vector3,
+        to: Vector3,
+        radius: f64,
+    ) -> StringName {
         crate::calls::hit("GSSimZzAround.near_segment");
         players
             .iter_shared()

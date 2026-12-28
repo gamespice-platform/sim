@@ -139,7 +139,9 @@ impl GSSimAirdriftHands {
             let mut rested = 0;
             for id in t.kits.keys_array().iter_shared() {
                 if own & TICK_KIT != 0 {
-                    t.combat.clone().call(&k.tick_kit, &[id, delta.to_variant(), shots.clone()]);
+                    t.combat
+                        .clone()
+                        .call(&k.tick_kit, &[id, delta.to_variant(), shots.clone()]);
                 } else {
                     rested += i64::from(self.kit(k, &t, &id, &shots) == Some(true));
                 }
@@ -217,9 +219,13 @@ fn weapon(k: &Keys, slot: Option<&Obj>) -> StringName {
 fn aim(yaw: f64, pitch: f64) -> Vector3 {
     let (yaw, pitch) = (yaw.to_radians(), pitch.to_radians());
     let flat = pitch.cos();
-    Vector3::new((-yaw.sin() * flat) as f32, pitch.sin() as f32, (-yaw.cos() * flat) as f32)
-        .try_normalized()
-        .unwrap_or(Vector3::ZERO)
+    Vector3::new(
+        (-yaw.sin() * flat) as f32,
+        pitch.sin() as f32,
+        (-yaw.cos() * flat) as f32,
+    )
+    .try_normalized()
+    .unwrap_or(Vector3::ZERO)
 }
 
 /// The eye of a player who moves as `m` (`AirdriftPlayer.eye_position`).
@@ -244,7 +250,8 @@ impl GSSimAirdriftHands {
             return;
         }
         self.emptied.set(if on { -1 } else { armed });
-        let players = held::<Object>(combat, &k.game).and_then(|g| g.get(&k.players).try_to::<AnyDictionary>().ok());
+        let players = held::<Object>(combat, &k.game)
+            .and_then(|g| g.get(&k.players).try_to::<AnyDictionary>().ok());
         let Some(players) = players else {
             return;
         };
@@ -281,7 +288,11 @@ impl GSSimAirdriftHands {
         let m = present::moving(&present::state(&controller)?);
         let eye = eye(k, &controller, &m)?;
         let entity: i64 = kit.get(&k.entity)?.try_to().ok()?;
-        if let Ok(mut origins) = t.manager.get(&k.origins).try_to::<Dictionary<i64, Vector3>>() {
+        if let Ok(mut origins) = t
+            .manager
+            .get(&k.origins)
+            .try_to::<Dictionary<i64, Vector3>>()
+        {
             origins.set(entity, eye);
         }
         if !player.has_meta(&k.fire) {
@@ -305,14 +316,25 @@ impl GSSimAirdriftHands {
             before.call(&k.copy_from, &[command.to_variant()]);
             return Some(self.resting.tick(&mut arsenal, slot, &posture(&m, t.now)));
         }
-        self.used(k, t, id, &mut arsenal, &command, previous.as_ref(), (&m, eye, entity), shots);
+        self.used(
+            k,
+            t,
+            id,
+            &mut arsenal,
+            &command,
+            previous.as_ref(),
+            (&m, eye, entity),
+            shots,
+        );
         if let Some(mut before) = previous {
             before.call(&k.copy_from, &[command.to_variant()]);
         } else {
             player.set_meta(&k.previous, &command.call(&k.duplicate_command, &[]));
         }
         // A weapon changed since rests only once its row is up to date.
-        if row(k, &arsenal).is_some_and(|(row, revision)| row.get(lanes::SLOT_REV) != Some(revision)) {
+        if row(k, &arsenal)
+            .is_some_and(|(row, revision)| row.get(lanes::SLOT_REV) != Some(revision))
+        {
             arsenal.call(&k.lane_refresh, &[]);
         }
         Some(false)
@@ -344,7 +366,10 @@ impl GSSimAirdriftHands {
             tick: t.now,
             ..Posture::SETTLED
         };
-        let (used, any) = match self.turns.run(arsenal, asked, (entity, eye, facing), stance) {
+        let (used, any) = match self
+            .turns
+            .run(arsenal, asked, (entity, eye, facing), stance)
+        {
             Some(fired) => {
                 let shot = fired.as_ref().and_then(|f| f.shot.as_ref());
                 if let Some(shot) = shot {
@@ -386,7 +411,11 @@ fn own_turn(
     write(&mut ctx, &k.speed, m.speed());
     write(&mut ctx, &k.airborne, !m.grounded);
     write(&mut ctx, &k.crouched, m.crouch > CROUCHED);
-    write(&mut ctx, &k.authority, read::<bool>(&t.game, &k.authoritative));
+    write(
+        &mut ctx,
+        &k.authority,
+        read::<bool>(&t.game, &k.authoritative),
+    );
     let before = previous.map_or_else(Variant::nil, ToGodot::to_variant);
     let args = [command.to_variant(), ctx.to_variant(), before];
     let outcome = object(Some(arsenal.call(&k.simulate_tick, &args)))?;
@@ -402,7 +431,10 @@ fn own_turn(
 /// An arsenal's lane row and the revision its slots are at.
 fn row(k: &Keys, arsenal: &Obj) -> Option<(PackedInt64Array, i64)> {
     let row = arsenal.get(&k.lane_row).try_to().ok()?;
-    let revision = listed(&arsenal.get(&k.revision_box)).get(0)?.try_to().ok()?;
+    let revision = listed(&arsenal.get(&k.revision_box))
+        .get(0)?
+        .try_to()
+        .ok()?;
     Some((row, revision))
 }
 
@@ -429,5 +461,15 @@ fn idles(k: &Keys, arsenal: &Obj, command: &Obj, previous: &Obj, tick: i64) -> O
 fn posture(m: &Moving, tick: i64) -> [f64; 9] {
     let flag = |on: bool| if on { 1.0 } else { 0.0 };
     let crouched = flag(m.crouch > CROUCHED);
-    [m.speed(), flag(!m.grounded), crouched, 0.0, 0.0, 0.0, 0.0, tick as f64, -1.0]
+    [
+        m.speed(),
+        flag(!m.grounded),
+        crouched,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        tick as f64,
+        -1.0,
+    ]
 }

@@ -151,8 +151,8 @@ fn loadout_of(
         let mut left = 1.0;
         if !def.get(&w.infinite_reserve).booleanize() {
             let reserve = held.reserve(&def.get(&w.ammo_type), w);
-            let stock = def_script.is_some()
-                && def.get_script().map(|s| s.instance_id()) == def_script;
+            let stock =
+                def_script.is_some() && def.get_script().map(|s| s.instance_id()) == def_script;
             let cap = if stock {
                 match int(&def.get(&w.reserve_max)) {
                     max if max > 0 => max,

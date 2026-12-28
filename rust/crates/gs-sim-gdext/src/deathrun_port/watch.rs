@@ -2,14 +2,14 @@
 //! pit, the finish, a press of the use key), their lights and the toys they walk into. One call for the whole roster
 //! answers only what happened; the game's rules for it stay in its script.
 
-use super::{side_of, vec_of, Names, Obj, ACTIVATORS, CROUCH, CROUCHED, RUNNERS, VELOCITY};
+use super::{ACTIVATORS, CROUCH, CROUCHED, Names, Obj, RUNNERS, VELOCITY, side_of, vec_of};
 use crate::course::GSSimZones;
 use crate::roster_tick::{field, put};
-use crate::traps::{out, GSSimTraps};
+use crate::traps::{GSSimTraps, out};
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
-use gs_sim_traps::{Body, Presses, KILLED_BY_COURSE};
+use gs_sim_traps::{Body, KILLED_BY_COURSE, Presses};
 use std::collections::{HashMap, HashSet};
 
 /// `DrGame.Seen`: what a row of [`GSSimDeathrunWatch::look`] says happened.
@@ -124,7 +124,9 @@ impl GSSimDeathrunWatch {
             });
         }
         if !own {
-            self.judge(&mut rows, &asked, &bodies, traps, zones, &fired, clock, tick);
+            self.judge(
+                &mut rows, &asked, &bodies, traps, zones, &fired, clock, tick,
+            );
             rows.retain(|row| row[1] != ASK);
         }
         rows.iter().flatten().copied().collect()

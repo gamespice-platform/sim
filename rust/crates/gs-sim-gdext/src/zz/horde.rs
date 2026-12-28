@@ -173,7 +173,10 @@ fn walks(horde: &mut Gd<Object>, zombie: &Gd<Object>, here: &[Vector3]) -> bool 
     if !on_its_way {
         return false;
     }
-    if brain.get("bashing").booleanize() || says(&mut brain, "staggered") || says(&mut brain, "swinging") {
+    if brain.get("bashing").booleanize()
+        || says(&mut brain, "staggered")
+        || says(&mut brain, "swinging")
+    {
         return false;
     }
     // At the boards, even between two blows or in the hop the body takes there.
@@ -340,13 +343,27 @@ impl GSSimZzHorde {
                 continue;
             }
             names.push(id);
-            places.push(facts.get("position").and_then(|at| at.try_to::<Vector3>().ok()).unwrap_or_default());
-            health.push(facts.get("health").and_then(|share| share.try_to::<f64>().ok()).unwrap_or(0.0));
+            places.push(
+                facts
+                    .get("position")
+                    .and_then(|at| at.try_to::<Vector3>().ok())
+                    .unwrap_or_default(),
+            );
+            health.push(
+                facts
+                    .get("health")
+                    .and_then(|share| share.try_to::<f64>().ok())
+                    .unwrap_or(0.0),
+            );
         }
         if !self.told.iter_shared().eq(names.iter().cloned()) {
             self.told = names.into_iter().collect();
         }
-        let rows = [self.told.to_variant(), places.to_variant(), health.to_variant()];
+        let rows = [
+            self.told.to_variant(),
+            places.to_variant(),
+            health.to_variant(),
+        ];
         director.call("report_rows", &rows);
     }
 
@@ -432,12 +449,7 @@ impl GSSimZzHorde {
 
     /// The living zombies within [param radius] of [param point], from this tick's [param grid].
     #[func]
-    fn zombies_near(
-        &mut self,
-        grid: Gd<GSSimCrowdGrid>,
-        point: Vector3,
-        radius: f64,
-    ) -> VarArray {
+    fn zombies_near(&mut self, grid: Gd<GSSimCrowdGrid>, point: Vector3, radius: f64) -> VarArray {
         crate::calls::hit("GSSimZzHorde.zombies_near");
         self.look(&grid, point, radius);
         let mut out = VarArray::new();
@@ -534,7 +546,12 @@ impl GSSimZzHorde {
     /// What the mover watch asks of the zombies [param ids]: `[places, whether each walks (1 or 0), kinds]`, one entry
     /// an id. [param here] is where the living survivors stand.
     #[func]
-    fn watched(&self, mut horde: Gd<Object>, ids: PackedInt64Array, here: PackedVector3Array) -> VarArray {
+    fn watched(
+        &self,
+        mut horde: Gd<Object>,
+        ids: PackedInt64Array,
+        here: PackedVector3Array,
+    ) -> VarArray {
         crate::calls::hit("GSSimZzHorde.watched");
         let spawner = object(horde.get("spawner"));
         let mut places = PackedVector3Array::new();
@@ -624,10 +641,18 @@ impl GSSimZzHorde {
     /// Whether a living survivor sees [param point]: [param horde]'s `line_clear` rule, on the game's wall ray where it
     /// has one.
     #[func]
-    pub(crate) fn seen_by(&mut self, mut horde: Gd<Object>, survivors: VarDictionary, point: Vector3) -> bool {
+    pub(crate) fn seen_by(
+        &mut self,
+        mut horde: Gd<Object>,
+        survivors: VarDictionary,
+        point: Vector3,
+    ) -> bool {
         crate::calls::hit("GSSimZzHorde.seen_by");
-        let ray = object(horde.get("game"))
-            .and_then(|mut game| game.call("wall_ray", &[]).try_to::<Gd<GSSimSightRay>>().ok());
+        let ray = object(horde.get("game")).and_then(|mut game| {
+            game.call("wall_ray", &[])
+                .try_to::<Gd<GSSimSightRay>>()
+                .ok()
+        });
         let conf = ray.map(|ray| ray.bind().conf());
         standing(&survivors).any(|(_, facts)| {
             let eye = place(&facts, "eye");

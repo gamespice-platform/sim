@@ -363,9 +363,7 @@ fn carry(model: &mut Gd<Node3D>, k: &RoundNames) {
         {
             let bones: PackedInt32Array = read(model, &k.arm_bones);
             let shoulder = arm.get_global_transform()
-                * arm
-                    .get_bone_global_pose(bones.get(0).unwrap_or(-1))
-                    .origin;
+                * arm.get_bone_global_pose(bones.get(0).unwrap_or(-1)).origin;
             hand = within(hand, gun.holder.origin, shoulder, reach as f32);
         }
         if read::<bool>(model, &k.person_grips)

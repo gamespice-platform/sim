@@ -205,8 +205,10 @@ fn toward(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) {
         if crate::zz::pack_brain::steer_toward(b, to, speed) {
             return;
         }
-        b.clone()
-            .call(&k.steer_toward, &[to.to_variant(), speed.to_variant(), delta.to_variant()]);
+        b.clone().call(
+            &k.steer_toward,
+            &[to.to_variant(), speed.to_variant(), delta.to_variant()],
+        );
     } else {
         toward_here(k, b, to, speed, delta);
     }
@@ -227,12 +229,23 @@ pub(crate) fn steer_along_path(b: &Gd<Object>, to: Vector3, speed: f64, delta: f
 }
 
 /// `steer_with_spacing(to, speed, delta, spacing)`.
-pub(crate) fn steer_with_spacing(b: &Gd<Object>, to: Vector3, speed: f64, delta: f64, spacing: f64) {
+pub(crate) fn steer_with_spacing(
+    b: &Gd<Object>,
+    to: Vector3,
+    speed: f64,
+    delta: f64,
+    spacing: f64,
+) {
     KEYS.with(|k| {
         if BRAIN.own(b) & STEER_WITH_SPACING != 0 {
             b.clone().call(
                 &k.steer_with_spacing,
-                &[to.to_variant(), speed.to_variant(), delta.to_variant(), spacing.to_variant()],
+                &[
+                    to.to_variant(),
+                    speed.to_variant(),
+                    delta.to_variant(),
+                    spacing.to_variant(),
+                ],
             );
         } else {
             spacing_here(k, b, to, speed, delta, spacing);
@@ -294,7 +307,11 @@ pub(crate) fn separation(b: &Gd<Object>, here: Vector3, spacing: f64, right: Vec
 fn apart(k: &Keys, b: &Gd<Object>, here: Vector3, spacing: f64, right: Vector3) -> Vector3 {
     if BRAIN.own(b) & SEPARATION != 0 {
         let args = [here.to_variant(), spacing.to_variant(), right.to_variant()];
-        return b.clone().call(&k.separation, &args).try_to().unwrap_or_default();
+        return b
+            .clone()
+            .call(&k.separation, &args)
+            .try_to()
+            .unwrap_or_default();
     }
     separation_here(k, b, here, spacing, right)
 }
@@ -303,7 +320,11 @@ fn apart(k: &Keys, b: &Gd<Object>, here: Vector3, spacing: f64, right: Vector3) 
 pub(crate) fn world_now(b: &Gd<Object>) -> f64 {
     KEYS.with(|k| {
         if BRAIN.own(b) & WORLD_NOW != 0 {
-            return b.clone().call(&k.world_now, &[]).try_to_relaxed().unwrap_or(0.0);
+            return b
+                .clone()
+                .call(&k.world_now, &[])
+                .try_to_relaxed()
+                .unwrap_or(0.0);
         }
         world_now_here(k, b)
     })
@@ -360,7 +381,11 @@ fn toward_here(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) {
         return;
     }
     let mut me = b.clone();
-    let delta = if read::<bool>(b, &k.thinking) { read(b, &k.step_delta) } else { delta };
+    let delta = if read::<bool>(b, &k.thinking) {
+        read(b, &k.step_delta)
+    } else {
+        delta
+    };
     if !read::<bool>(b, &k.cruising) {
         write(&mut me, &k.cruise_on, true);
         write(&mut me, &k.cruise_to, to);
@@ -371,7 +396,10 @@ fn toward_here(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) {
         return;
     };
     if BRAIN.own(b) & STEER_BODY != 0 {
-        me.call(&k.steer_body, &[to.to_variant(), speed.to_variant(), delta.to_variant()]);
+        me.call(
+            &k.steer_body,
+            &[to.to_variant(), speed.to_variant(), delta.to_variant()],
+        );
         return;
     }
     let Some(body) = held::<Node>(&npc, &k.node) else {
@@ -436,23 +464,41 @@ fn spacing_here(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64, s
     watch_progress(k, b, here, to);
 }
 
-fn spaced_direction(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, here: Vector3, goal: Vector3, spacing: f64) -> Vector3 {
+fn spaced_direction(
+    k: &Keys,
+    b: &Gd<Object>,
+    npc: &Gd<Object>,
+    here: Vector3,
+    goal: Vector3,
+    spacing: f64,
+) -> Vector3 {
     if BRAIN.own(b) & SPACED_DIRECTION != 0 {
         let args = [here.to_variant(), goal.to_variant(), spacing.to_variant()];
-        return b.clone().call(&k.spaced_direction, &args).try_to().unwrap_or_default();
+        return b
+            .clone()
+            .call(&k.spaced_direction, &args)
+            .try_to()
+            .unwrap_or_default();
     }
     spaced_here(k, b, npc, here, goal, spacing)
 }
 
-fn spaced_here(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, here: Vector3, goal: Vector3, spacing: f64) -> Vector3 {
+fn spaced_here(
+    k: &Keys,
+    b: &Gd<Object>,
+    npc: &Gd<Object>,
+    here: Vector3,
+    goal: Vector3,
+    spacing: f64,
+) -> Vector3 {
     let forward = npc::facing(npc);
     // A brain with a `separation` or `neighbours` of its own is spaced by that.
     if BRAIN.own(b) & (SEPARATION | NEIGHBOURS) == 0
         && let Some(grid) = crowd(k, b)
     {
-        let found = grid
-            .bind()
-            .spaced_direction(read(npc, &k.instance_id), here, goal, spacing, forward);
+        let found =
+            grid.bind()
+                .spaced_direction(read(npc, &k.instance_id), here, goal, spacing, forward);
         if found != NOWHERE {
             return found;
         }
@@ -461,13 +507,21 @@ fn spaced_here(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, here: Vector3, goal: 
     godot_vec(steer::spaced(math(here), math(goal), math(push)))
 }
 
-fn separation_here(k: &Keys, b: &Gd<Object>, here: Vector3, spacing: f64, right: Vector3) -> Vector3 {
+fn separation_here(
+    k: &Keys,
+    b: &Gd<Object>,
+    here: Vector3,
+    spacing: f64,
+    right: Vector3,
+) -> Vector3 {
     if BRAIN.own(b) & NEIGHBOURS == 0
         && let Some(npc) = living(k, b)
         && let Some(grid) = crowd(k, b)
     {
         let id = read(&npc, &k.instance_id);
-        return grid.bind().separation_of(id, here, spacing, spacing * 2.0, right);
+        return grid
+            .bind()
+            .separation_of(id, here, spacing, spacing * 2.0, right);
     }
     let others = neighbours(k, b, spacing);
     let others = others.iter().map(|&v| math(v));
@@ -480,7 +534,10 @@ fn neighbours(k: &Keys, b: &Gd<Object>, radius: f64) -> Vec<Vector3> {
         let found = found
             .try_to_relaxed::<AnyArray>()
             .unwrap_or_else(|_| crate::any_dict::no_array());
-        return found.iter_shared().filter_map(|v| v.try_to().ok()).collect();
+        return found
+            .iter_shared()
+            .filter_map(|v| v.try_to().ok())
+            .collect();
     }
     neighbours_here(k, b, radius)
 }
@@ -492,8 +549,14 @@ fn neighbours_here(k: &Keys, b: &Gd<Object>, radius: f64) -> Vec<Vector3> {
     if !director.has_method(&k.npcs_near) {
         return Vec::new();
     }
-    let args = [npc::position(&npc).to_variant(), (radius * 2.0).to_variant()];
-    let Ok(found) = director.call(&k.npcs_near, &args).try_to_relaxed::<AnyArray>() else {
+    let args = [
+        npc::position(&npc).to_variant(),
+        (radius * 2.0).to_variant(),
+    ];
+    let Ok(found) = director
+        .call(&k.npcs_near, &args)
+        .try_to_relaxed::<AnyArray>()
+    else {
         return Vec::new();
     };
     let me: i64 = read(&npc, &k.instance_id);
@@ -539,7 +602,8 @@ fn crowd(k: &Keys, b: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
 
 /// The avoidance node, looked for now and then while there is none.
 fn avoider(k: &Keys, b: &Gd<Object>) -> Option<Gd<Object>> {
-    let on = |node: &Gd<Object>| held::<Object>(node, &k.config).is_some_and(|c| read(&c, &k.enabled));
+    let on =
+        |node: &Gd<Object>| held::<Object>(node, &k.config).is_some_and(|c| read(&c, &k.enabled));
     if let Some(node) = held::<Object>(b, &k.avoid_node) {
         return Some(node).filter(on);
     }
@@ -555,8 +619,16 @@ fn avoider(k: &Keys, b: &Gd<Object>) -> Option<Gd<Object>> {
     held::<Object>(b, &k.avoid_node).filter(on)
 }
 
-fn avoid(k: &Keys, b: &Gd<Object>, avoider: &Gd<Object>, npc: &Gd<Object>, want: Vector3) -> Vector3 {
-    let tier = clockwork(k, b).map_or(0, |(_, _, gate)| gate.map_or(0, |g| g.bind().tier_of(b.clone())));
+fn avoid(
+    k: &Keys,
+    b: &Gd<Object>,
+    avoider: &Gd<Object>,
+    npc: &Gd<Object>,
+    want: Vector3,
+) -> Vector3 {
+    let tier = clockwork(k, b).map_or(0, |(_, _, gate)| {
+        gate.map_or(0, |g| g.bind().tier_of(b.clone()))
+    });
     let key = npc.get(&k.instance_id);
     if AVOIDER.own(avoider) == 0
         && let Some(native) = held::<GSSimNpcAiAvoid>(avoider, &k.native)
@@ -566,7 +638,11 @@ fn avoid(k: &Keys, b: &Gd<Object>, avoider: &Gd<Object>, npc: &Gd<Object>, want:
         return GSSimNpcAiAvoid::steer(native, key, npc.clone(), want, tier, radius, tick);
     }
     let args = [key, npc.to_variant(), want.to_variant(), tier.to_variant()];
-    avoider.clone().call(&k.avoid_steer, &args).try_to().unwrap_or(want)
+    avoider
+        .clone()
+        .call(&k.avoid_steer, &args)
+        .try_to()
+        .unwrap_or(want)
 }
 
 type Clockwork = (Gd<Object>, Gd<Object>, Option<Gd<GSSimNpcAiSched>>);
@@ -595,7 +671,11 @@ fn steer_goal_here(k: &Keys, b: &Gd<Object>, to: Vector3) -> Vector3 {
     if goal != NOWHERE {
         return goal;
     }
-    if read::<bool>(b, &k.path_denied) { read(b, &k.waypoint) } else { to }
+    if read::<bool>(b, &k.path_denied) {
+        read(b, &k.waypoint)
+    } else {
+        to
+    }
 }
 
 fn path_goal(k: &Keys, b: &Gd<Object>, to: Vector3) -> Vector3 {
@@ -636,7 +716,11 @@ fn path_goal_here(k: &Keys, b: &Gd<Object>, to: Vector3) -> Vector3 {
     if tier > 0 {
         write(&mut me, &k.pg_to, to);
         write(&mut me, &k.pg_goal, goal);
-        write(&mut me, &k.pg_until, tick + read::<i64>(&config, &k.path_cache_ticks));
+        write(
+            &mut me,
+            &k.pg_until,
+            tick + read::<i64>(&config, &k.path_cache_ticks),
+        );
     }
     goal
 }
@@ -706,7 +790,8 @@ fn asked_here(k: &Keys, b: &Gd<Object>, director: &Gd<Object>, to: Vector3) -> V
 /// A body that has not moved for `stuck_seconds` on its way walks straight at the goal for a while.
 fn watch_progress(k: &Keys, b: &Gd<Object>, here: Vector3, to: Vector3) {
     if BRAIN.own(b) & WATCH_PROGRESS != 0 {
-        b.clone().call(&k.watch_progress, &[here.to_variant(), to.to_variant()]);
+        b.clone()
+            .call(&k.watch_progress, &[here.to_variant(), to.to_variant()]);
     } else {
         watch_progress_here(k, b, here, to);
     }
@@ -777,8 +862,15 @@ fn face_here(k: &Keys, b: &Gd<Object>, direction: Vector3) {
         return;
     }
     let from: Vector3 = read(b, &k.facing_at_tick);
-    let from = if from.length_squared() > 1e-4 { from } else { npc::facing(&npc) };
-    face_any(body, character::turn_view(&who, from, wanted.normalized(), delta));
+    let from = if from.length_squared() > 1e-4 {
+        from
+    } else {
+        npc::facing(&npc)
+    };
+    face_any(
+        body,
+        character::turn_view(&who, from, wanted.normalized(), delta),
+    );
 }
 
 /// `strafe_period()`: seconds one side of its strafe lasts, its own for each npc.
@@ -823,22 +915,42 @@ impl GSSimNpcAiMotion {
     }
 
     #[func]
-    fn steer_with_spacing(&self, brain: Gd<Object>, to: Vector3, speed: f64, delta: f64, spacing: f64) {
+    fn steer_with_spacing(
+        &self,
+        brain: Gd<Object>,
+        to: Vector3,
+        speed: f64,
+        delta: f64,
+        spacing: f64,
+    ) {
         crate::calls::hit("GSSimNpcAiMotion.steer_with_spacing");
         KEYS.with(|k| spacing_here(k, &brain, to, speed, delta, spacing));
     }
 
     #[func]
-    fn spaced_direction(&self, brain: Gd<Object>, here: Vector3, goal: Vector3, spacing: f64) -> Vector3 {
+    fn spaced_direction(
+        &self,
+        brain: Gd<Object>,
+        here: Vector3,
+        goal: Vector3,
+        spacing: f64,
+    ) -> Vector3 {
         crate::calls::hit("GSSimNpcAiMotion.spaced_direction");
         KEYS.with(|k| {
-            held::<Object>(&brain, &k.npc)
-                .map_or(Vector3::ZERO, |npc| spaced_here(k, &brain, &npc, here, goal, spacing))
+            held::<Object>(&brain, &k.npc).map_or(Vector3::ZERO, |npc| {
+                spaced_here(k, &brain, &npc, here, goal, spacing)
+            })
         })
     }
 
     #[func]
-    fn separation(&self, brain: Gd<Object>, here: Vector3, spacing: f64, right: Vector3) -> Vector3 {
+    fn separation(
+        &self,
+        brain: Gd<Object>,
+        here: Vector3,
+        spacing: f64,
+        right: Vector3,
+    ) -> Vector3 {
         crate::calls::hit("GSSimNpcAiMotion.separation");
         KEYS.with(|k| separation_here(k, &brain, here, spacing, right))
     }
@@ -936,7 +1048,11 @@ impl GSSimNpcAiMotion {
             let mut me = brain.clone();
             write(&mut me, &k.los_val, clear);
             write(&mut me, &k.los_to, to);
-            write(&mut me, &k.los_until, tick + read::<i64>(&config, &k.los_cache_ticks));
+            write(
+                &mut me,
+                &k.los_until,
+                tick + read::<i64>(&config, &k.los_cache_ticks),
+            );
             sched::count(&sched, "los_hits", 1);
             clear
         })

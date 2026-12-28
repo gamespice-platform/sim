@@ -7,8 +7,8 @@ use crate::roster_tick::{field, put};
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_decks::{
-    Bot, Deck, Event, Living, LoadRules, Ring, Slab, StepRules, Turn, Vec2, add_load, add_prop, drive,
-    normal, pose, step,
+    Bot, Deck, Event, Living, LoadRules, Ring, Slab, StepRules, Turn, Vec2, add_load, add_prop,
+    drive, normal, pose, step,
 };
 use gs_sim_math::Vec3;
 
@@ -229,7 +229,15 @@ impl GSSimDecks {
             return;
         };
         let rules = load_rules(&rules);
-        add_load(&self.slabs, &mut rows, &rules, deck, vec3(at), kilos, motion);
+        add_load(
+            &self.slabs,
+            &mut rows,
+            &rules,
+            deck,
+            vec3(at),
+            kilos,
+            motion,
+        );
         self.write_loads(&mut objects, &rows);
     }
 
@@ -253,14 +261,19 @@ impl GSSimDecks {
         let prop_at: PackedVector3Array = part(&rows, 3);
         let prop_kilos: PackedFloat64Array = part(&rows, 4);
         let pairs = weights.as_slice().as_chunks::<2>().0;
-        for ((deck, at), [kilos, speed]) in riders
-            .as_slice()
-            .iter()
-            .zip(rider_at.as_slice())
-            .zip(pairs)
+        for ((deck, at), [kilos, speed]) in
+            riders.as_slice().iter().zip(rider_at.as_slice()).zip(pairs)
         {
             if let Some(deck) = index(*deck) {
-                add_load(&self.slabs, &mut held, &rules, deck, vec3(*at), *kilos, *speed);
+                add_load(
+                    &self.slabs,
+                    &mut held,
+                    &rules,
+                    deck,
+                    vec3(*at),
+                    *kilos,
+                    *speed,
+                );
             }
         }
         for (at, kilos) in prop_at.as_slice().iter().zip(prop_kilos.as_slice()) {

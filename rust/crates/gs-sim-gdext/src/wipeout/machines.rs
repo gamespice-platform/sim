@@ -5,7 +5,7 @@
 use crate::course::GSSimCourseDeck;
 use crate::hazards::GSSimHazards;
 use godot::prelude::*;
-use gs_sim_hazards::{fall_on, pusher_extension, Hazard, Kind};
+use gs_sim_hazards::{Hazard, Kind, fall_on, pusher_extension};
 use gs_sim_math::{Vec3, Xform};
 use std::f64::consts::TAU;
 
@@ -100,10 +100,11 @@ fn heard(h: &Hazard, before: f64, now: f64, ears: Vec3, push: &mut impl FnMut(Ve
             }
             let count = (*arms).max(1);
             let pointing = |t: f64, arm: i64| {
-                let angle = (*phase + *speed * t).to_radians()
-                    + TAU * arm as f64 / count as f64;
+                let angle = (*phase + *speed * t).to_radians() + TAU * arm as f64 / count as f64;
                 let turn = Xform::from_axis_angle(UP, angle as f32);
-                let mut d = h.frame.basis_xform(turn.basis_xform(Vec3::new(1.0, 0.0, 0.0)));
+                let mut d = h
+                    .frame
+                    .basis_xform(turn.basis_xform(Vec3::new(1.0, 0.0, 0.0)));
                 d.y = 0.0;
                 d.normalized()
             };
@@ -123,8 +124,7 @@ fn heard(h: &Hazard, before: f64, now: f64, ears: Vec3, push: &mut impl FnMut(Ve
             ..
         } => {
             let bottom = h.frame.xform(Vec3::new(0.0, -(*length as f32), 0.0));
-            let side =
-                |t: f64| *swing * (TAU * (t / *period + *phase)).sin() >= 0.0;
+            let side = |t: f64| *swing * (TAU * (t / *period + *phase)).sin() >= 0.0;
             if near(bottom, ears) && side(before) != side(now) {
                 push(bottom, WHOOSH);
             }

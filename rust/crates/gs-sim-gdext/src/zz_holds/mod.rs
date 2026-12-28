@@ -13,7 +13,10 @@ const OWN_UP: i64 = 1 << 9;
 pub struct GSSimZzHolds;
 
 fn object(of: &Gd<Object>, property: &str) -> Option<Gd<Object>> {
-    of.get(property).try_to::<Gd<Object>>().ok().filter(|o| o.is_instance_valid())
+    of.get(property)
+        .try_to::<Gd<Object>>()
+        .ok()
+        .filter(|o| o.is_instance_valid())
 }
 
 fn whole(of: &Gd<Object>, property: &str) -> i64 {
@@ -21,7 +24,10 @@ fn whole(of: &Gd<Object>, property: &str) -> i64 {
 }
 
 fn found(of: &VarDictionary, key: &Variant) -> Option<Gd<Object>> {
-    of.get(key)?.try_to::<Gd<Object>>().ok().filter(|o| o.is_instance_valid())
+    of.get(key)?
+        .try_to::<Gd<Object>>()
+        .ok()
+        .filter(|o| o.is_instance_valid())
 }
 
 #[godot_api]
@@ -31,16 +37,28 @@ impl GSSimZzHolds {
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn slowed(
-        &self, mut slowed: VarDictionary, players: VarDictionary, game: Option<Gd<Object>>, now: f64, dead: i64, up: i64,
+        &self,
+        mut slowed: VarDictionary,
+        players: VarDictionary,
+        game: Option<Gd<Object>>,
+        now: f64,
+        dead: i64,
+        up: i64,
         tagged: Variant,
     ) {
         crate::calls::hit("GSSimZzHolds.slowed");
         let ids: Vec<Variant> = slowed.keys_array().iter_shared().collect();
         let mut masks: Vec<(InstanceId, i64)> = Vec::new();
         for id in ids {
-            let until = slowed.get(&id).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+            let until = slowed
+                .get(&id)
+                .and_then(|v| v.try_to::<f64>().ok())
+                .unwrap_or(0.0);
             let player = match game.clone() {
-                Some(mut game) => game.call("player_by_id", std::slice::from_ref(&id)).try_to::<Gd<Object>>().ok(),
+                Some(mut game) => game
+                    .call("player_by_id", std::slice::from_ref(&id))
+                    .try_to::<Gd<Object>>()
+                    .ok(),
                 None => found(&players, &id),
             };
             let Some(mut player) = player.filter(|p| now < until && p.is_instance_valid()) else {
@@ -84,14 +102,22 @@ impl GSSimZzHolds {
     /// script's rules to release.
     #[func]
     fn possessed(
-        &self, holds: VarDictionary, players: VarDictionary, npcs: VarDictionary, fire: i64, shove: i64,
+        &self,
+        holds: VarDictionary,
+        players: VarDictionary,
+        npcs: VarDictionary,
+        fire: i64,
+        shove: i64,
     ) -> VarArray {
         crate::calls::hit("GSSimZzHolds.possessed");
         let mut lost = VarArray::new();
         for (id, held) in holds.iter_shared() {
             let npc = found(&npcs, &held);
             let player = found(&players, &id);
-            let body = npc.as_ref().filter(|n| n.get("alive").booleanize()).and_then(|n| object(n, "node"));
+            let body = npc
+                .as_ref()
+                .filter(|n| n.get("alive").booleanize())
+                .and_then(|n| object(n, "node"));
             let brain = npc.as_ref().and_then(|n| object(n, "brain"));
             let (Some(body), Some(mut player), Some(mut brain)) = (body, player, brain) else {
                 lost.push(&id);
@@ -114,8 +140,12 @@ impl GSSimZzHolds {
                 player.set("global_position", &at.to_variant());
             }
 
-            let Some(command) = object(&player, "input_move") else { continue };
-            let Some(mut drive) = object(&brain, "drive") else { continue };
+            let Some(command) = object(&player, "input_move") else {
+                continue;
+            };
+            let Some(mut drive) = object(&brain, "drive") else {
+                continue;
+            };
             let held_buttons = whole(&command, "buttons");
             let mut buttons = 0;
             if held_buttons & fire != 0 {
@@ -126,17 +156,28 @@ impl GSSimZzHolds {
                 buttons |= 2;
             }
             // `GSNpcDrive.feed`.
-            let stick = command.get("move").try_to::<Vector2>().unwrap_or(Vector2::ZERO);
+            let stick = command
+                .get("move")
+                .try_to::<Vector2>()
+                .unwrap_or(Vector2::ZERO);
             let length = stick.length();
             let stick = if length > 1.0 { stick / length } else { stick };
             let pressed = whole(&drive, "_pressed") | (buttons & !whole(&drive, "buttons"));
-            let turn = command.get("yaw").try_to::<f64>().unwrap_or(0.0).to_radians();
+            let turn = command
+                .get("yaw")
+                .try_to::<f64>()
+                .unwrap_or(0.0)
+                .to_radians();
             drive.set("move", &stick.to_variant());
             drive.set("yaw", &turn.to_variant());
             drive.set("_pressed", &pressed.to_variant());
             drive.set("buttons", &buttons.to_variant());
             // Up and down is the game's own (GSNpcDrive is flat): a spit or a rock goes where they look.
-            let pitch = command.get("pitch").try_to::<f64>().unwrap_or(0.0).to_radians();
+            let pitch = command
+                .get("pitch")
+                .try_to::<f64>()
+                .unwrap_or(0.0)
+                .to_radians();
             brain.set("drive_pitch", &pitch.to_variant());
         }
         lost

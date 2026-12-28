@@ -69,7 +69,10 @@ fn follow(rides: &mut Gd<Object>) {
     let records = object(rides, "recorder")
         .and_then(|recorder| object(&recorder, "config"))
         .is_some_and(|config| config.get("record").booleanize());
-    if !map.has_method("is_imported") || !map.clone().call("is_imported", &[]).booleanize() || !records {
+    if !map.has_method("is_imported")
+        || !map.clone().call("is_imported", &[]).booleanize()
+        || !records
+    {
         return;
     }
     let Some(mut world) = super::as_object(&rides.call("_world", &[])) else {

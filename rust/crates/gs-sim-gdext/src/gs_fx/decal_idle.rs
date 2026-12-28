@@ -32,10 +32,18 @@ impl DecalIdle {
         true
     }
 
-    pub(crate) fn fill(&mut self, scene: &GString, packed: &Gd<PackedScene>, count: i64, most: i64) -> i64 {
+    pub(crate) fn fill(
+        &mut self,
+        scene: &GString,
+        packed: &Gd<PackedScene>,
+        count: i64,
+        most: i64,
+    ) -> i64 {
         let mut added = 0;
         for _ in 0..count {
-            let Some(node) = packed.instantiate() else { break };
+            let Some(node) = packed.instantiate() else {
+                break;
+            };
             if !self.keep(&node, scene, most) {
                 node.free();
                 break;
@@ -47,11 +55,16 @@ impl DecalIdle {
 
     pub(crate) fn reset(&mut self, node: &mut Gd<Node>, scene: &GString, packed: &Gd<PackedScene>) {
         if self.looks.get(scene).is_none_or(|p| !p.is_instance_valid()) {
-            let Some(look) = packed.instantiate() else { return };
+            let Some(look) = packed.instantiate() else {
+                return;
+            };
             self.looks.insert(scene.clone(), look);
         }
         let look = self.looks[scene].clone();
-        if let (Ok(mut to), Ok(from)) = (node.clone().try_cast::<Node3D>(), look.clone().try_cast::<Node3D>()) {
+        if let (Ok(mut to), Ok(from)) = (
+            node.clone().try_cast::<Node3D>(),
+            look.clone().try_cast::<Node3D>(),
+        ) {
             to.set_visible(from.is_visible());
         }
         reset_children(node, &look);
@@ -77,7 +90,10 @@ fn reset_children(node: &Gd<Node>, look: &Gd<Node>) {
         let (Some(child), Some(model)) = (node.get_child(i), look.get_child(i)) else {
             continue;
         };
-        if let (Ok(mut d), Ok(m)) = (child.clone().try_cast::<Decal>(), model.clone().try_cast::<Decal>()) {
+        if let (Ok(mut d), Ok(m)) = (
+            child.clone().try_cast::<Decal>(),
+            model.clone().try_cast::<Decal>(),
+        ) {
             d.set_size(m.get_size());
             d.set_modulate(m.get_modulate());
             d.set_albedo_mix(m.get_albedo_mix());
@@ -85,7 +101,10 @@ fn reset_children(node: &Gd<Node>, look: &Gd<Node>) {
             d.set_upper_fade(m.get_upper_fade());
             d.set_lower_fade(m.get_lower_fade());
         }
-        if let (Ok(mut to), Ok(from)) = (child.clone().try_cast::<Node3D>(), model.clone().try_cast::<Node3D>()) {
+        if let (Ok(mut to), Ok(from)) = (
+            child.clone().try_cast::<Node3D>(),
+            model.clone().try_cast::<Node3D>(),
+        ) {
             to.set_transform(from.get_transform());
             to.set_visible(from.is_visible());
         }

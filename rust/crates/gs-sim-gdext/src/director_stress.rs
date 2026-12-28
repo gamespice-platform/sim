@@ -126,12 +126,7 @@ impl GSSimDirectorStress {
         } else {
             names.iter().map(godot::meta::ToGodot::to_variant).collect()
         };
-        varray![
-            &names,
-            &PackedVector3Array::from(positions),
-            &lost,
-            &ids
-        ]
+        varray![&names, &PackedVector3Array::from(positions), &lost, &ids]
     }
 
     /// Replaces every player with [param rows], in the director's order. False when they are not whole rows.

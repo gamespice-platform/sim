@@ -196,9 +196,7 @@ impl GSSimDoorState {
         for &index in &self.due {
             let index = index as usize;
             let door = &self.doors[index];
-            let frame = door
-                .spec
-                .panel(door.swing.fraction(tick), door.swing.flip);
+            let frame = door.spec.panel(door.swing.fraction(tick), door.swing.flip);
             if let Some(reach) = &mut reach {
                 let size = door.spec.size;
                 reach.bind_mut().set_panel(

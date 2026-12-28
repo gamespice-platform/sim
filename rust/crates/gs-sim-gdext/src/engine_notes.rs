@@ -88,7 +88,9 @@ impl GSSimEngineNotes {
     #[func]
     fn speed(&self, vehicle: i64) -> f64 {
         crate::calls::hit("GSSimEngineNotes.speed");
-        self.engines.get(&vehicle).map_or(0.0, |engine| engine.speed)
+        self.engines
+            .get(&vehicle)
+            .map_or(0.0, |engine| engine.speed)
     }
 
     #[func]

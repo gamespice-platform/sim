@@ -57,7 +57,10 @@ impl Phases {
     /// Adds the time since `lap` to `phase` and starts the next one.
     pub(super) fn lap(&self, phase: usize, lap: &mut Option<Instant>) {
         let Some(since) = lap else { return };
-        self.us[phase].fetch_add(i64::try_from(since.elapsed().as_micros()).unwrap_or(0), Relaxed);
+        self.us[phase].fetch_add(
+            i64::try_from(since.elapsed().as_micros()).unwrap_or(0),
+            Relaxed,
+        );
         *since = Instant::now();
     }
 
@@ -75,7 +78,11 @@ pub struct GSSimArsenalTurn {}
 
 /// The arguments every behaviour call with the arsenal's rules ends in.
 fn rules(a: &Gd<Object>, k: &Keys) -> [Variant; 3] {
-    [a.get(&k.spread_rules), a.get(&k.crosshair_cone), a.get(&k.tick_rate)]
+    [
+        a.get(&k.spread_rules),
+        a.get(&k.crosshair_cone),
+        a.get(&k.tick_rate),
+    ]
 }
 
 /// The behaviour's native spread, when it has one that may be ticked for it.
@@ -91,13 +98,20 @@ fn rests(a: &Gd<Object>, k: &Keys) -> bool {
 }
 
 fn read_callable(a: &Gd<Object>, name: &StringName) -> Option<Callable> {
-    a.get(name).try_to::<Callable>().ok().filter(Callable::is_valid)
+    a.get(name)
+        .try_to::<Callable>()
+        .ok()
+        .filter(Callable::is_valid)
 }
 
 /// The behaviour's tick on a cooling weapon, with a posture asked of the carrier.
 fn posed(t: &mut Turn, tick: i64, gate: bool, k: &Keys) {
-    let Some(ask) = read_callable(&t.a, &k.idle_posture) else { return };
-    let Ok(mut ctx) = ask.call(&[]).try_to::<Gd<Object>>() else { return };
+    let Some(ask) = read_callable(&t.a, &k.idle_posture) else {
+        return;
+    };
+    let Ok(mut ctx) = ask.call(&[]).try_to::<Gd<Object>>() else {
+        return;
+    };
     write(&mut ctx, &k.behaviour_tick, tick);
     write(&mut ctx, &k.replayed, read::<bool>(&t.a, &k._replaying));
     write(&mut ctx, &k.ctx_authority, read::<bool>(&t.a, &k.authority));
@@ -124,7 +138,10 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
     {
         let split = read_callable(&t.a, &k._posture_unless_still);
         let kind = if split.is_some() {
-            hand.behaviour.call(&k.rest_ready, &[]).try_to().unwrap_or(REST_UNSPLIT)
+            hand.behaviour
+                .call(&k.rest_ready, &[])
+                .try_to()
+                .unwrap_or(REST_UNSPLIT)
         } else {
             REST_UNSPLIT
         };
@@ -132,13 +149,20 @@ fn idle_asked(t: &mut Turn, k: &Keys) -> Option<Gd<Object>> {
             (REST_FREE, _) => true,
             // One motion read answers both the stillness and the posture.
             (REST_IF_STILL, Some(split)) => {
-                ctx = split.call(&[]).try_to::<Option<Gd<Object>>>().ok().flatten();
+                ctx = split
+                    .call(&[])
+                    .try_to::<Option<Gd<Object>>>()
+                    .ok()
+                    .flatten();
                 if ctx.is_none() {
                     hand.behaviour.call(&k.rest_take, &[kind.to_variant()]);
                 }
                 ctx.is_none()
             }
-            (REST_UNSPLIT, _) => hand.behaviour.call(&k.rest_tick, &[still.to_variant()]).booleanize(),
+            (REST_UNSPLIT, _) => hand
+                .behaviour
+                .call(&k.rest_tick, &[still.to_variant()])
+                .booleanize(),
             _ => false,
         };
         if rested {
@@ -172,10 +196,24 @@ pub(super) fn full(
     gate: bool,
 ) -> Option<Gd<Object>> {
     if turn::ticks_itself(&arsenal) {
-        let args = [command.to_variant(), ctx.to_variant(), previous.to_variant()];
+        let args = [
+            command.to_variant(),
+            ctx.to_variant(),
+            previous.to_variant(),
+        ];
         return arsenal.call("simulate_tick", &args).try_to().ok();
     }
-    turn::with(arsenal, |t| t.run(command, ctx, previous, Framed { gate, clock: &PHASES }))
+    turn::with(arsenal, |t| {
+        t.run(
+            command,
+            ctx,
+            previous,
+            Framed {
+                gate,
+                clock: &PHASES,
+            },
+        )
+    })
 }
 
 impl GSSimArsenalTurn {
@@ -183,7 +221,10 @@ impl GSSimArsenalTurn {
     fn row(t: &Turn, hand: &mut Hand, row: &PackedFloat64Array, rest: bool, k: &Keys) -> i64 {
         let [rules, cone, rate] = rules(&t.a, k);
         let args = [row.to_variant(), rest.to_variant(), rules, cone, rate];
-        hand.behaviour.call(&k.idle_row_framed, &args).try_to().unwrap_or(ROW_DECLINED)
+        hand.behaviour
+            .call(&k.idle_row_framed, &args)
+            .try_to()
+            .unwrap_or(ROW_DECLINED)
     }
 
     fn lend(arsenal: Gd<Object>, table: &Variant, row: i64, cooling: bool, epoch: i64) -> bool {
@@ -194,11 +235,20 @@ impl GSSimArsenalTurn {
                 return false;
             }
             turn::with(a, |t| {
-                let Some(mut hand) = t.hand() else { return false };
-                let Some(twin) = twin(&t.a, &mut hand, k) else { return false };
+                let Some(mut hand) = t.hand() else {
+                    return false;
+                };
+                let Some(twin) = twin(&t.a, &mut hand, k) else {
+                    return false;
+                };
                 let rest = !cooling && rests(&t.a, k);
-                let args =
-                    [table.clone(), row.to_variant(), twin.to_variant(), rest.to_variant(), t.a.get(&k.tick_rate)];
+                let args = [
+                    table.clone(),
+                    row.to_variant(),
+                    twin.to_variant(),
+                    rest.to_variant(),
+                    t.a.get(&k.tick_rate),
+                ];
                 if !hand.behaviour.call(&k.lend, &args).booleanize() {
                     return false;
                 }
@@ -235,7 +285,17 @@ impl GSSimArsenalTurn {
         gate: bool,
     ) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimArsenalTurn.tick");
-        turn::with(arsenal, |t| t.run(&command, &mut ctx, previous, Framed { gate, clock: &PHASES }))
+        turn::with(arsenal, |t| {
+            t.run(
+                &command,
+                &mut ctx,
+                previous,
+                Framed {
+                    gate,
+                    clock: &PHASES,
+                },
+            )
+        })
     }
 
     /// A tick with nothing pressed and nothing due.
@@ -247,7 +307,12 @@ impl GSSimArsenalTurn {
 
     /// [`Self::idle_tick`] with the carrier's posture as a row.
     #[func]
-    fn idle_tick_row(&self, arsenal: Gd<Object>, row: PackedFloat64Array, still: bool) -> Option<Gd<Object>> {
+    fn idle_tick_row(
+        &self,
+        arsenal: Gd<Object>,
+        row: PackedFloat64Array,
+        still: bool,
+    ) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimArsenalTurn.idle_tick_row");
         KEYS.with(|k| {
             turn::with(arsenal, |t| {
@@ -329,7 +394,11 @@ impl GSSimArsenalTurn {
                 }
                 let fires = t.hand().is_some_and(|h| matches!(t.mode(&h), AUTO | HOLD))
                     || read::<i64>(&t.a, &k._burst_left) > 0;
-                let mut due = if fires { read(&t.a, &k._next_use_tick) } else { NEVER };
+                let mut due = if fires {
+                    read(&t.a, &k._next_use_tick)
+                } else {
+                    NEVER
+                };
                 let loaded: i64 = read(&t.a, &k._reload_done_tick);
                 if read::<bool>(&t.a, &k._reloading) && loaded >= 0 {
                     due = due.min(loaded);
@@ -359,7 +428,14 @@ impl GSSimArsenalTurn {
 
     /// Lends the weapon's spread to a table's row.
     #[func]
-    fn lend_spread(&self, arsenal: Gd<Object>, table: Variant, row: i64, cooling: bool, epoch: i64) -> bool {
+    fn lend_spread(
+        &self,
+        arsenal: Gd<Object>,
+        table: Variant,
+        row: i64,
+        cooling: bool,
+        epoch: i64,
+    ) -> bool {
         crate::calls::hit("GSSimArsenalTurn.lend_spread");
         Self::lend(arsenal, &table, row, cooling, epoch)
     }
@@ -435,7 +511,9 @@ pub(super) fn row_step(
                 let mut hand = t.hand()?;
                 let spread = match resting.twin(&t.a, &mut hand.behaviour) {
                     Some(s) => s,
-                    None => twin(&t.a, &mut hand, k)?.try_cast::<GSSimWeaponSpread>().ok()?,
+                    None => twin(&t.a, &mut hand, k)?
+                        .try_cast::<GSSimWeaponSpread>()
+                        .ok()?,
                 };
                 let rest = !cooling && row[9] != 0.0 && rests(&t.a, k);
                 let out = if cooling {

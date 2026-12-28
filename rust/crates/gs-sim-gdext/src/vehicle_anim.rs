@@ -271,13 +271,7 @@ impl GSSimVehicleAnim {
             wide(body.basis.col_b()),
             wide(body.basis.col_c()),
         ];
-        let flags = anim.step(
-            delta,
-            wide(body.origin),
-            basis,
-            inputs,
-            &mut self.sources,
-        );
+        let flags = anim.step(delta, wide(body.origin), basis, inputs, &mut self.sources);
         let rows = self.ops.len() / ROW;
         let mut first = 0;
         while first < rows {

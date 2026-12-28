@@ -2,11 +2,11 @@
 //! them; after it, what the course does to where they came to rest (the floor and the wind that carry them, the pads
 //! that send them on). Also a connected client's own replayed step, one player at a time.
 
-use super::{Names, Obj, CROUCH, CROUCHED, MODE, RUNNERS, VELOCITY};
+use super::{CROUCH, CROUCHED, MODE, Names, Obj, RUNNERS, VELOCITY};
 use crate::course::GSSimZones;
 use crate::deathrun::GSSimCoursePose;
 use crate::names::{held, names, read, write};
-use crate::roster_tick::{add, field, put, GROUND};
+use crate::roster_tick::{GROUND, add, field, put};
 use crate::stock::Stock;
 use crate::traps::v3;
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
@@ -62,7 +62,11 @@ impl Course {
         fired: PackedInt32Array,
         clock: Vector2i,
     ) -> Self {
-        let pads = |side: usize| sent.get(side).and_then(|v| v.try_to::<AnyArray>().ok()).filter(|p| !p.is_empty());
+        let pads = |side: usize| {
+            sent.get(side)
+                .and_then(|v| v.try_to::<AnyArray>().ok())
+                .filter(|p| !p.is_empty())
+        };
         Self {
             poses,
             zones,
@@ -96,7 +100,13 @@ impl GSSimDeathrunTick {
     /// Who of `ids` moves this tick (its input taken), what share of its speed its aim leaves it, and the view each
     /// bumps others in when `behaviours` (a peer to its net behaviour) is set: `[on, scales, views]`, a row an id.
     #[func]
-    fn gather(&self, players: AnyDictionary, ids: AnyArray, behaviours: Variant, delta: f64) -> VarArray {
+    fn gather(
+        &self,
+        players: AnyDictionary,
+        ids: AnyArray,
+        behaviours: Variant,
+        delta: f64,
+    ) -> VarArray {
         crate::calls::hit("GSSimDeathrunTick.gather");
         let behaviours = behaviours.try_to::<AnyDictionary>().ok();
         let mut on = PackedByteArray::new();
@@ -111,7 +121,11 @@ impl GSSimDeathrunTick {
             on.push(u8::from(moves));
             scales.push(player.filter(|_| moves).map_or(1.0, |p| self.scale(&p)));
             if let Some(behaviours) = &behaviours {
-                for v in if moves { self.view_of(behaviours, &id) } else { NO_VIEW } {
+                for v in if moves {
+                    self.view_of(behaviours, &id)
+                } else {
+                    NO_VIEW
+                } {
                     views.push(v);
                 }
             }
@@ -131,7 +145,10 @@ impl GSSimDeathrunTick {
         clock: Vector2i,
     ) {
         crate::calls::hit("GSSimDeathrunTick.after");
-        self.settle(player, Some(&Course::new(poses, zones, &sent, fired, clock)));
+        self.settle(
+            player,
+            Some(&Course::new(poses, zones, &sent, fired, clock)),
+        );
     }
 
     /// [`Self::after`] for every row of `on`, in the order of `ids`.
@@ -164,7 +181,8 @@ impl GSSimDeathrunTick {
     #[func]
     fn through(&self, mut player: Gd<Object>, pad: AnyArray) {
         crate::calls::hit("GSSimDeathrunTick.through");
-        let (Some(mut state), Some(f)) = (self.names.state(&player), self.names.values(&player)) else {
+        let (Some(mut state), Some(f)) = (self.names.state(&player), self.names.values(&player))
+        else {
             return;
         };
         self.go_through(&mut player, &mut state, &f, &pad);
@@ -183,7 +201,11 @@ impl GSSimDeathrunTick {
         crate::calls::hit("GSSimDeathrunTick.feet");
         let mut feet = VarDictionary::new();
         for (id, player) in players.iter_shared() {
-            let Some(f) = player.try_to::<Obj>().ok().and_then(|p| self.names.values(&p)) else {
+            let Some(f) = player
+                .try_to::<Obj>()
+                .ok()
+                .and_then(|p| self.names.values(&p))
+            else {
                 continue;
             };
             feet.set(&id, place(&f));
@@ -220,7 +242,11 @@ impl GSSimDeathrunTick {
         let scale = field::<f64>(&rig, &k._ads_move)
             .or_else(|| rig.call(&k.ads_move_scale, &[]).try_to().ok())
             .unwrap_or(1.0);
-        if scale >= 1.0 { 1.0 } else { scale.max(SLOWEST) }
+        if scale >= 1.0 {
+            1.0
+        } else {
+            scale.max(SLOWEST)
+        }
     }
 
     fn view_of(&self, behaviours: &AnyDictionary, id: &Variant) -> [i64; 4] {
@@ -230,7 +256,13 @@ impl GSSimDeathrunTick {
         let Some(from) = behaviours.get(peer).and_then(|b| b.try_to::<Obj>().ok()) else {
             return NO_VIEW;
         };
-        [&k.last_view_q, &k.last_view_tick, &k.last_view_back, &k.last_view_span].map(|name| read(&from, name))
+        [
+            &k.last_view_q,
+            &k.last_view_tick,
+            &k.last_view_back,
+            &k.last_view_span,
+        ]
+        .map(|name| read(&from, name))
     }
 
     fn settle(&self, mut player: Obj, course: Option<&Course>) {
@@ -246,7 +278,11 @@ impl GSSimDeathrunTick {
             && !field::<bool>(&player, &self.names.watching).unwrap_or(false);
         let mut at = was;
         if let Some(course) = course.filter(|_| stands) {
-            let ground = if f[MODE] as i64 == GROUND { read(&state, &k.ground_id) } else { 0 };
+            let ground = if f[MODE] as i64 == GROUND {
+                read(&state, &k.ground_id)
+            } else {
+                0
+            };
             if let Some(poses) = &course.poses {
                 at = poses.bind().moved(
                     ground,
@@ -278,7 +314,13 @@ impl GSSimDeathrunTick {
     }
 
     /// The pad's far end: placed, faced its heading, and still moving only where the pad keeps the speed.
-    fn go_through(&self, player: &mut Obj, state: &mut Obj, before: &PackedFloat64Array, pad: &AnyArray) {
+    fn go_through(
+        &self,
+        player: &mut Obj,
+        state: &mut Obj,
+        before: &PackedFloat64Array,
+        pad: &AnyArray,
+    ) {
         let k = &self.keys;
         let Some(mut controller) = held::<Object>(player, &self.names.controller) else {
             return;
@@ -299,7 +341,11 @@ impl GSSimDeathrunTick {
         if replaying {
             put(&mut controller, &k.sampler, look);
         }
-        let velocity = if get(2).booleanize() { carried } else { Vector3::ZERO };
+        let velocity = if get(2).booleanize() {
+            carried
+        } else {
+            Vector3::ZERO
+        };
         write(state, &k.velocity, velocity);
         write(state, &k.ground_id, 0_i64);
         add(player, &k.warps, 1);

@@ -71,7 +71,13 @@ const SURROUND: u32 = 1 << 4;
 
 static BRAIN: Stock = Stock::new(
     "gs_npc_ai_brain.gd",
-    &["fire_lane_clear", "_waiting_with", "_enemy_facing", "has_reacted", "surround"],
+    &[
+        "fire_lane_clear",
+        "_waiting_with",
+        "_enemy_facing",
+        "has_reacted",
+        "surround",
+    ],
 );
 
 const SEE_ENEMY: i64 = 1;
@@ -102,12 +108,20 @@ fn patrol_hot(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f6
         return FAILURE;
     };
     let map = held::<Object>(b, &k.heatmap).or_else(|| {
-        let found = b.clone().call(&k.find_heatmap, &[]).try_to::<Option<Gd<Object>>>().ok()??;
+        let found = b
+            .clone()
+            .call(&k.find_heatmap, &[])
+            .try_to::<Option<Gd<Object>>>()
+            .ok()??;
         write(&mut b.clone(), &k.heatmap, found.clone());
         Some(found)
     });
-    let Some(map) = map.filter(|_| think::tactics(b) >= 0.3) else { return FAILURE };
-    let Some(heat) = held::<GSSimNpcHeat>(&map, &k.heat) else { return FAILURE };
+    let Some(map) = map.filter(|_| think::tactics(b) >= 0.3) else {
+        return FAILURE;
+    };
+    let Some(heat) = held::<GSSimNpcHeat>(&map, &k.heat) else {
+        return FAILURE;
+    };
 
     let cell: f64 = read(&map, &k.cell_size);
     let half_life: f64 = read(&map, &k.half_life);
@@ -120,12 +134,15 @@ fn patrol_hot(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f6
             .unwrap_or(0)
     };
 
-    let kept = tactics::board_get(&board, &k.patrol_goal, clock).and_then(|v| v.try_to::<Vector3>().ok());
+    let kept =
+        tactics::board_get(&board, &k.patrol_goal, clock).and_then(|v| v.try_to::<Vector3>().ok());
     let goal = if let Some(goal) = kept {
         goal
     } else {
         let shape = PackedFloat64Array::from([cell, half_life, radius, 0.5].as_slice());
-        let hot = heat.bind().hottest(k.traffic.clone(), here, world, 4, shape);
+        let hot = heat
+            .bind()
+            .hottest(k.traffic.clone(), here, world, 4, shape);
         if hot.is_empty() {
             return FAILURE;
         }
@@ -137,7 +154,8 @@ fn patrol_hot(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f6
         goal
     };
 
-    let arrived = tactics::board_get(&board, &k.patrol_arrived, clock).and_then(|v| v.try_to_relaxed::<f64>().ok());
+    let arrived = tactics::board_get(&board, &k.patrol_arrived, clock)
+        .and_then(|v| v.try_to_relaxed::<f64>().ok());
     if arrived.is_none() && motion::flat_length(goal - here) > cell * 0.5 {
         motion::steer_with_spacing(b, goal, speed, step(k, ctx), 1.6);
         return RUNNING;
@@ -150,9 +168,13 @@ fn patrol_hot(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f6
 
     motion::halt(b);
     let who = character(k, b);
-    let flow = heat.bind().flow_at(k.traffic.clone(), here, world, cell, half_life);
+    let flow = heat
+        .bind()
+        .flow_at(k.traffic.clone(), here, world, cell, half_life);
     if flow.length_squared() > 0.0001 {
-        let glance = who.as_ref().map_or(0.0, |c| character::glance_offset(c, now));
+        let glance = who
+            .as_ref()
+            .map_or(0.0, |c| character::glance_offset(c, now));
         motion::face(b, flow.rotated(Vector3::UP, glance as f32));
     }
 
@@ -166,7 +188,9 @@ fn patrol_hot(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f6
 }
 
 fn flee_danger(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
-    let Some(npc) = tactics::living(b).filter(|_| think::in_danger(b)) else { return FAILURE };
+    let Some(npc) = tactics::living(b).filter(|_| think::in_danger(b)) else {
+        return FAILURE;
+    };
     let here = npc::position(&npc);
     let mut away = flat(here - read::<Vector3>(b, &k.danger_at));
     if f64::from(away.length()) > read::<f64>(b, &k.danger_extent) + 1.5 {
@@ -176,14 +200,22 @@ fn flee_danger(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
     if away.length_squared() < 0.0001 {
         away = -npc::facing(&npc);
     }
-    motion::steer_with_spacing(b, here + away.normalized_or_zero() * 6.0, speed, step(k, ctx), 1.6);
+    motion::steer_with_spacing(
+        b,
+        here + away.normalized_or_zero() * 6.0,
+        speed,
+        step(k, ctx),
+        1.6,
+    );
     RUNNING
 }
 
 fn aim_solution(k: &Keys, b: &Gd<Object>, muzzle: Vector3, travel_speed: f64) -> Vector3 {
     let at = think::target_position(b, NOWHERE);
     let npc = held::<Object>(b, &k.npc).filter(npc::has_target);
-    let (Some(npc), Some(who)) = (npc, character(k, b)) else { return at };
+    let (Some(npc), Some(who)) = (npc, character(k, b)) else {
+        return at;
+    };
     if at == NOWHERE {
         return at;
     }
@@ -209,7 +241,14 @@ pub(crate) fn trigger(b: &Gd<Object>, muzzle: Vector3, tolerance_deg: f64) -> bo
     KEYS.with(|k| ready_to_fire(k, b, muzzle, tolerance_deg))
 }
 
-pub(crate) fn hold(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, near: f64, far: f64, spacing: f64) -> i64 {
+pub(crate) fn hold(
+    b: &Gd<Object>,
+    ctx: &Gd<Object>,
+    speed: f64,
+    near: f64,
+    far: f64,
+    spacing: f64,
+) -> i64 {
     KEYS.with(|k| hold_range(k, b, ctx, speed, near, far, spacing))
 }
 
@@ -227,11 +266,14 @@ fn has_reacted(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>) -> bool {
     if BRAIN.own(b) & REACTED != 0 {
         return b.clone().call(&k.has_reacted, &[]).booleanize();
     }
-    character(k, b).is_none_or(|c| character::has_reacted(&c, read(npc, &k.target_since), think::clock(b)))
+    character(k, b)
+        .is_none_or(|c| character::has_reacted(&c, read(npc, &k.target_since), think::clock(b)))
 }
 
 fn ready_to_fire(k: &Keys, b: &Gd<Object>, muzzle: Vector3, tolerance_deg: f64) -> bool {
-    let (Some(npc), Some(context)) = (hunting(b), held::<Object>(b, &k.context)) else { return false };
+    let (Some(npc), Some(context)) = (hunting(b), held::<Object>(b, &k.context)) else {
+        return false;
+    };
     let sees = held::<Object>(&context, &k.conditions)
         .is_some_and(|c| read::<i64>(&c, &k.bits) & SEE_ENEMY != 0);
     if !sees || !has_reacted(k, b, &npc) {
@@ -249,11 +291,14 @@ fn ready_to_fire(k: &Keys, b: &Gd<Object>, muzzle: Vector3, tolerance_deg: f64) 
         return false;
     }
     let clear = if BRAIN.own(b) & LANE != 0 {
-        b.clone().call(&k.fire_lane_clear, &[muzzle.to_variant(), at.to_variant()]).booleanize()
+        b.clone()
+            .call(&k.fire_lane_clear, &[muzzle.to_variant(), at.to_variant()])
+            .booleanize()
     } else {
         fire_lane_clear(b, muzzle, at, 0.8)
     };
-    clear && character(k, b).is_none_or(|c| character::should_fire(&c, read(&context, &k.tick_index)))
+    clear
+        && character(k, b).is_none_or(|c| character::should_fire(&c, read(&context, &k.tick_index)))
 }
 
 fn fire_lane_clear(b: &Gd<Object>, from: Vector3, to: Vector3, clearance: f64) -> bool {
@@ -282,8 +327,18 @@ fn others(b: &Gd<Object>) -> Vec<(Gd<Object>, Gd<Object>)> {
         .collect()
 }
 
-fn hold_range(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, near: f64, far: f64, spacing: f64) -> i64 {
-    let Some(npc) = hunting(b) else { return FAILURE };
+fn hold_range(
+    k: &Keys,
+    b: &Gd<Object>,
+    ctx: &Gd<Object>,
+    speed: f64,
+    near: f64,
+    far: f64,
+    spacing: f64,
+) -> i64 {
+    let Some(npc) = hunting(b) else {
+        return FAILURE;
+    };
     let at = think::target_position(b, NOWHERE);
     if at == NOWHERE {
         return FAILURE;
@@ -313,25 +368,41 @@ fn hold_range(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, near: f64,
     } else if distance < near {
         wanted -= toward;
     }
-    motion::steer_with_spacing(b, here + wanted.normalized_or_zero() * 4.0, speed, step(k, ctx), spacing);
+    motion::steer_with_spacing(
+        b,
+        here + wanted.normalized_or_zero() * 4.0,
+        speed,
+        step(k, ctx),
+        spacing,
+    );
     motion::face(b, to);
     RUNNING
 }
 
 fn hurt_by(k: &Keys, b: &Gd<Object>, by: &StringName, amount: f64) {
     let mut brain = b.clone();
-    write(&mut brain, &k.pending_damage, read::<f64>(b, &k.pending_damage) + amount.max(0.0));
+    write(
+        &mut brain,
+        &k.pending_damage,
+        read::<f64>(b, &k.pending_damage) + amount.max(0.0),
+    );
     if by.is_empty() {
         return;
     }
-    let (Some(mut npc), Some(context), Some(director)) =
-        (tactics::living(b), held::<Object>(b, &k.context), held::<Object>(b, &k.director))
-    else {
+    let (Some(mut npc), Some(context), Some(director)) = (
+        tactics::living(b),
+        held::<Object>(b, &k.context),
+        held::<Object>(b, &k.director),
+    ) else {
         return;
     };
-    let Some(at) = director::candidate(&director, by) else { return };
+    let Some(at) = director::candidate(&director, by) else {
+        return;
+    };
     let now: f64 = read(&context, &k.now);
-    if !tactics::remember_hurt(b, by, at, amount, now) || read::<StringName>(&npc, &k.target_id) == *by {
+    if !tactics::remember_hurt(b, by, at, amount, now)
+        || read::<StringName>(&npc, &k.target_id) == *by
+    {
         return;
     }
 
@@ -362,20 +433,28 @@ fn hurt_by(k: &Keys, b: &Gd<Object>, by: &StringName, amount: f64) {
 /// The brains waiting for the same target that hold no attack slot on it, `b` among them.
 fn waiting_with(k: &Keys, b: &Gd<Object>) -> Vec<Gd<Object>> {
     if BRAIN.own(b) & WAITING != 0 {
-        let said: VarArray = b.clone().call(&k.waiting_with, &[]).try_to().unwrap_or_default();
+        let said: VarArray = b
+            .clone()
+            .call(&k.waiting_with, &[])
+            .try_to()
+            .unwrap_or_default();
         return said.iter_shared().filter_map(|v| v.try_to().ok()).collect();
     }
     waiting_here(k, b)
 }
 
 fn waiting_here(k: &Keys, b: &Gd<Object>) -> Vec<Gd<Object>> {
-    let Some(npc) = held::<Object>(b, &k.npc).filter(npc::has_target) else { return vec![b.clone()] };
+    let Some(npc) = held::<Object>(b, &k.npc).filter(npc::has_target) else {
+        return vec![b.clone()];
+    };
     let target: StringName = read(&npc, &k.target_id);
     let holding = tactics::attackers(b);
     let mut out: Vec<Gd<Object>> = tactics::members(b)
         .into_iter()
         .filter(|m| !holding.contains(&m.instance_id().to_i64()))
-        .filter(|m| tactics::living(m).is_some_and(|n| read::<StringName>(&n, &k.target_id) == target))
+        .filter(|m| {
+            tactics::living(m).is_some_and(|n| read::<StringName>(&n, &k.target_id) == target)
+        })
         .collect();
     if !out.contains(b) {
         out.push(b.clone());
@@ -386,13 +465,19 @@ fn waiting_here(k: &Keys, b: &Gd<Object>) -> Vec<Gd<Object>> {
 /// The way the target looks: to the nearest of the squad that attack it, else the way it walks. Zero for unknown.
 fn enemy_facing(k: &Keys, b: &Gd<Object>, center: Vector3) -> Vector3 {
     if BRAIN.own(b) & FACING != 0 {
-        return b.clone().call(&k.enemy_facing, &[center.to_variant()]).try_to().unwrap_or_default();
+        return b
+            .clone()
+            .call(&k.enemy_facing, &[center.to_variant()])
+            .try_to()
+            .unwrap_or_default();
     }
     facing_here(k, b, center)
 }
 
 fn facing_here(k: &Keys, b: &Gd<Object>, center: Vector3) -> Vector3 {
-    let Some(npc) = held::<Object>(b, &k.npc).filter(npc::has_target) else { return Vector3::ZERO };
+    let Some(npc) = held::<Object>(b, &k.npc).filter(npc::has_target) else {
+        return Vector3::ZERO;
+    };
     let holding = tactics::attackers(b);
     if !holding.is_empty() {
         let look = others(b)
@@ -405,13 +490,30 @@ fn facing_here(k: &Keys, b: &Gd<Object>, center: Vector3) -> Vector3 {
             return look.normalized();
         }
     }
-    let moving = flat(tactics::remembered_velocity(b, &read(&npc, &k.target_id), think::clock(b)));
-    if moving.length() > 0.5 { moving.normalized() } else { Vector3::ZERO }
+    let moving = flat(tactics::remembered_velocity(
+        b,
+        &read(&npc, &k.target_id),
+        think::clock(b),
+    ));
+    if moving.length() > 0.5 {
+        moving.normalized()
+    } else {
+        Vector3::ZERO
+    }
 }
 
 /// Stands on `point` round `center`, or walks there.
 #[allow(clippy::too_many_arguments)]
-fn settle(b: &Gd<Object>, npc: &Gd<Object>, here: Vector3, point: Vector3, center: Vector3, speed: f64, delta: f64, spacing: f64) -> i64 {
+fn settle(
+    b: &Gd<Object>,
+    npc: &Gd<Object>,
+    here: Vector3,
+    point: Vector3,
+    center: Vector3,
+    speed: f64,
+    delta: f64,
+    spacing: f64,
+) -> i64 {
     if motion::flat_length(point - here) >= ON_PLACE {
         motion::steer_with_spacing(b, point, speed, delta, spacing);
         return RUNNING;
@@ -436,24 +538,44 @@ struct Group {
 fn group(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, center: Vector3) -> Group {
     let mut native = think::squad(b).and_then(|s| think::squad_native(&s));
     let now = motion::world_now(b);
-    let key = StringName::from(&format!("surround:{}", read::<StringName>(npc, &k.target_id))).to_variant();
+    let key = StringName::from(&format!(
+        "surround:{}",
+        read::<StringName>(npc, &k.target_id)
+    ))
+    .to_variant();
     let id = b.instance_id().to_i64();
     if let Some(native) = &mut native
-        && let Ok(kept) = native.bind_mut().memo(key.clone(), now).try_to::<VarArray>()
-        && let Some(ids) = kept.get(0).and_then(|v| v.try_to::<PackedInt64Array>().ok())
+        && let Ok(kept) = native
+            .bind_mut()
+            .memo(key.clone(), now)
+            .try_to::<VarArray>()
+        && let Some(ids) = kept
+            .get(0)
+            .and_then(|v| v.try_to::<PackedInt64Array>().ok())
         && let Some(mine) = ids.as_slice().iter().position(|i| *i == id)
     {
-        let positions: PackedVector3Array = kept.get(1).and_then(|v| v.try_to().ok()).unwrap_or_default();
+        let positions: PackedVector3Array = kept
+            .get(1)
+            .and_then(|v| v.try_to().ok())
+            .unwrap_or_default();
         return Group {
             positions: positions.to_vec(),
             mine: Some(mine),
-            facing: kept.get(2).and_then(|v| v.try_to().ok()).unwrap_or_default(),
+            facing: kept
+                .get(2)
+                .and_then(|v| v.try_to().ok())
+                .unwrap_or_default(),
         };
     }
 
     let (ids, positions): (Vec<i64>, Vec<Vector3>) = waiting_with(k, b)
         .iter()
-        .filter_map(|m| Some((m.instance_id().to_i64(), npc::position(&held::<Object>(m, &k.npc)?))))
+        .filter_map(|m| {
+            Some((
+                m.instance_id().to_i64(),
+                npc::position(&held::<Object>(m, &k.npc)?),
+            ))
+        })
         .unzip();
     let facing = enemy_facing(k, b, center);
     if let Some(native) = &mut native {
@@ -463,7 +585,11 @@ fn group(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, center: Vector3) -> Group {
         kept.push(&facing.to_variant());
         native.bind_mut().remember(key, now, kept.to_variant());
     }
-    Group { mine: ids.iter().position(|i| *i == id), positions, facing }
+    Group {
+        mine: ids.iter().position(|i| *i == id),
+        positions,
+        facing,
+    }
 }
 
 /// `patrol_hot`, a behaviour result.
@@ -472,12 +598,27 @@ pub(crate) fn hot_round(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f6
 }
 
 /// `surround`, a behaviour result.
-pub(crate) fn ring_round(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f64, spacing: f64) -> i64 {
+pub(crate) fn ring_round(
+    b: &Gd<Object>,
+    ctx: &Gd<Object>,
+    speed: f64,
+    radius: f64,
+    spacing: f64,
+) -> i64 {
     KEYS.with(|k| surround(k, b, ctx, speed, radius, spacing))
 }
 
-fn surround(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f64, spacing: f64) -> i64 {
-    let Some(npc) = hunting(b) else { return FAILURE };
+fn surround(
+    k: &Keys,
+    b: &Gd<Object>,
+    ctx: &Gd<Object>,
+    speed: f64,
+    radius: f64,
+    spacing: f64,
+) -> i64 {
+    let Some(npc) = hunting(b) else {
+        return FAILURE;
+    };
     let center = think::target_position(b, NOWHERE);
     if center == NOWHERE {
         return FAILURE;
@@ -502,21 +643,35 @@ fn surround(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f64,
     settle(b, &npc, here, point, center, speed, step(k, ctx), spacing)
 }
 
-fn hold_off(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f64, spacing: f64) -> i64 {
+fn hold_off(
+    k: &Keys,
+    b: &Gd<Object>,
+    ctx: &Gd<Object>,
+    speed: f64,
+    radius: f64,
+    spacing: f64,
+) -> i64 {
     let Some(cfg) = think::squad(b).and_then(|s| think::tokens(&s)) else {
         if BRAIN.own(b) & SURROUND != 0 {
             return b
                 .clone()
                 .call(
                     &k.surround,
-                    &[ctx.to_variant(), speed.to_variant(), radius.to_variant(), spacing.to_variant()],
+                    &[
+                        ctx.to_variant(),
+                        speed.to_variant(),
+                        radius.to_variant(),
+                        spacing.to_variant(),
+                    ],
                 )
                 .try_to_relaxed()
                 .unwrap_or(FAILURE);
         }
         return surround(k, b, ctx, speed, radius, spacing);
     };
-    let Some(npc) = hunting(b) else { return FAILURE };
+    let Some(npc) = hunting(b) else {
+        return FAILURE;
+    };
     let center = think::target_position(b, NOWHERE);
     if center == NOWHERE {
         return FAILURE;
@@ -532,7 +687,15 @@ fn hold_off(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f64,
         .filter_map(|m| held::<Object>(m, &k.npc))
         .map(|n| npc::position(&n))
         .collect();
-    let point = best_flank(k, center, enemy_facing(k, b, center), here, radius, &allies, &cfg);
+    let point = best_flank(
+        k,
+        center,
+        enemy_facing(k, b, center),
+        here,
+        radius,
+        &allies,
+        &cfg,
+    );
     settle(b, &npc, here, point, center, speed, step(k, ctx), spacing)
 }
 
@@ -565,8 +728,12 @@ fn best_flank(
     let mut best = (f64::NEG_INFINITY, NOWHERE);
     for i in 0..count {
         let bearing = TAU * i as f64 / count as f64;
-        let at = center + Vector3::new(bearing.cos() as f32, 0.0, bearing.sin() as f32) * radius as f32;
-        let crowded = allies.iter().filter(|a| f64::from(a.distance_to(at)) < near).count();
+        let at =
+            center + Vector3::new(bearing.cos() as f32, 0.0, bearing.sin() as f32) * radius as f32;
+        let crowded = allies
+            .iter()
+            .filter(|a| f64::from(a.distance_to(at)) < near)
+            .count();
         let score = by_angle * (1.0 - angle_from_behind(center, facing, at) / PI)
             - by_spread * crowded as f64
             - by_travel * f64::from(from.distance_to(at)) / half_ring;
@@ -609,14 +776,28 @@ impl GSSimNpcAiLeaves {
     }
 
     #[func]
-    fn fire_lane_clear(&self, brain: Gd<Object>, from: Vector3, to: Vector3, clearance: f64) -> bool {
+    fn fire_lane_clear(
+        &self,
+        brain: Gd<Object>,
+        from: Vector3,
+        to: Vector3,
+        clearance: f64,
+    ) -> bool {
         crate::calls::hit("GSSimNpcAiLeaves.fire_lane_clear");
         fire_lane_clear(&brain, from, to, clearance)
     }
 
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn hold_range(&self, brain: Gd<Object>, ctx: Gd<Object>, speed: f64, near: f64, far: f64, spacing: f64) -> i64 {
+    fn hold_range(
+        &self,
+        brain: Gd<Object>,
+        ctx: Gd<Object>,
+        speed: f64,
+        near: f64,
+        far: f64,
+        spacing: f64,
+    ) -> i64 {
         crate::calls::hit("GSSimNpcAiLeaves.hold_range");
         KEYS.with(|k| hold_range(k, &brain, &ctx, speed, near, far, spacing))
     }
@@ -628,13 +809,27 @@ impl GSSimNpcAiLeaves {
     }
 
     #[func]
-    fn surround(&self, brain: Gd<Object>, ctx: Gd<Object>, speed: f64, radius: f64, spacing: f64) -> i64 {
+    fn surround(
+        &self,
+        brain: Gd<Object>,
+        ctx: Gd<Object>,
+        speed: f64,
+        radius: f64,
+        spacing: f64,
+    ) -> i64 {
         crate::calls::hit("GSSimNpcAiLeaves.surround");
         KEYS.with(|k| surround(k, &brain, &ctx, speed, radius, spacing))
     }
 
     #[func]
-    fn hold_off(&self, brain: Gd<Object>, ctx: Gd<Object>, speed: f64, radius: f64, spacing: f64) -> i64 {
+    fn hold_off(
+        &self,
+        brain: Gd<Object>,
+        ctx: Gd<Object>,
+        speed: f64,
+        radius: f64,
+        spacing: f64,
+    ) -> i64 {
         crate::calls::hit("GSSimNpcAiLeaves.hold_off");
         KEYS.with(|k| hold_off(k, &brain, &ctx, speed, radius, spacing))
     }
@@ -642,7 +837,10 @@ impl GSSimNpcAiLeaves {
     #[func]
     fn waiting_with(&self, brain: Gd<Object>) -> VarArray {
         crate::calls::hit("GSSimNpcAiLeaves.waiting_with");
-        KEYS.with(|k| waiting_here(k, &brain)).iter().map(|b| b.to_variant()).collect()
+        KEYS.with(|k| waiting_here(k, &brain))
+            .iter()
+            .map(|b| b.to_variant())
+            .collect()
     }
 
     #[func]

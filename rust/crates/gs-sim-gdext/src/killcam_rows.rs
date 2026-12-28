@@ -275,7 +275,10 @@ impl GSSimKillcamRows {
         let velocity = vec3(cols, VELOCITY);
         aux[11] = (velocity.x * velocity.x + velocity.z * velocity.z).sqrt();
         if !held.is_empty() {
-            aux[0] = *self.hashes.entry(held).or_insert_with_key(crate::killview_roster::weapon_hash);
+            aux[0] = *self
+                .hashes
+                .entry(held)
+                .or_insert_with_key(crate::killview_roster::weapon_hash);
         }
         Some(aux)
     }
@@ -283,7 +286,12 @@ impl GSSimKillcamRows {
 
 /// Where a body is drawn between its last two ticks, at its own `drawn_alpha`. A NaN alpha (every body but the local player's) is the controller's own
 /// `render_position()`, for a script this module knows; one with a [member render_clock] is asked.
-pub(crate) fn drawn(k: &Names, p: &Gd<Object>, controller: &Gd<Object>, now: Vector3) -> Option<Vector3> {
+pub(crate) fn drawn(
+    k: &Names,
+    p: &Gd<Object>,
+    controller: &Gd<Object>,
+    now: Vector3,
+) -> Option<Vector3> {
     let mut alpha = field::<f64>(p, &k.drawn_alpha)?;
     let drive = field::<i64>(controller, &k.drive)?;
     let tick_rate = field::<i64>(controller, &k.tick_rate)?;

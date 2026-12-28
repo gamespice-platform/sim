@@ -1,6 +1,6 @@
 //! `GSSimFlashlightWalk`: every `GSFlashlight`'s battery, flicker and beam energy, stepped once a frame.
 
-use godot::classes::{light_3d, Node, SpotLight3D};
+use godot::classes::{Node, SpotLight3D, light_3d};
 use godot::prelude::*;
 
 struct Lamp {

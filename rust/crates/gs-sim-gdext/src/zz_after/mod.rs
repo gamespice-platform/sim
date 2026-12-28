@@ -6,7 +6,7 @@
 use godot::builtin::Aabb;
 use godot::prelude::*;
 
-use crate::mode_switch::{self, columns, AIR, GROUND, NOCLIP};
+use crate::mode_switch::{self, AIR, GROUND, NOCLIP, columns};
 use crate::zz_own;
 
 /// `zz_after_move_lane.gd`.
@@ -49,9 +49,15 @@ struct Mechanics {
 impl Mechanics {
     fn new(script: Gd<Object>) -> Self {
         let stock = !zz_own::says_again(&script, &["carry", "push_at", "gravity_at", "pose_at"]);
-        let native = stock.then(|| script.get("native").try_to::<Gd<Object>>().ok()).flatten();
+        let native = stock
+            .then(|| script.get("native").try_to::<Gd<Object>>().ok())
+            .flatten();
         let stock_ladders = !zz_own::says_again(&script, &["ladder_boxes"]);
-        Self { script, native, stock_ladders }
+        Self {
+            script,
+            native,
+            stock_ladders,
+        }
     }
 
     /// The method `named` of the script, or `method` of its twin with the script as the owner.
@@ -104,12 +110,22 @@ fn modified(state: &Gd<Object>, index: i64) -> bool {
 /// `AfterMove.near`: which kinds of volume are near a body at [param at]. The lane reads its boxes in script once a
 /// map; the question itself is one call of the native set.
 fn near(
-    lane: &mut Gd<Object>, mechanics: Option<&Gd<Object>>, at: Vector3, tunables: &Gd<Object>, swim: &Gd<Object>,
+    lane: &mut Gd<Object>,
+    mechanics: Option<&Gd<Object>>,
+    at: Vector3,
+    tunables: &Gd<Object>,
+    swim: &Gd<Object>,
     ladder: &Gd<Object>,
 ) -> i64 {
     let id = mechanics.map_or(0, |m| m.instance_id().to_i64());
-    let ladders = ladder.get("volumes").try_to::<Array<Aabb>>().unwrap_or_default();
-    let toggles = lane.get("_toggles").try_to::<VarArray>().unwrap_or_default();
+    let ladders = ladder
+        .get("volumes")
+        .try_to::<Array<Aabb>>()
+        .unwrap_or_default();
+    let toggles = lane
+        .get("_toggles")
+        .try_to::<VarArray>()
+        .unwrap_or_default();
     if id != int(lane, "_mechanics_id")
         || ladders.len() as i64 != int(lane, "_ladder_count")
         || toggles.len() as i64 != int(lane, "_toggle_count")
@@ -120,11 +136,24 @@ fn near(
     if lane.get("_scripted").booleanize() {
         return ALL;
     }
-    let Some(mut set) = object(lane, "_set") else { return ALL };
+    let Some(mut set) = object(lane, "_set") else {
+        return ALL;
+    };
     let side = (number(tunables, "radius") + number(ladder, "reach") + PAD) as f32;
-    let up = (number(tunables, "stand_height").max(number(swim, "waist")).max(MIN_HEIGHT) + PAD) as f32;
-    let (high, low) = (Vector3::new(side, up, side), Vector3::new(side, PAD as f32, side));
-    set.call("near_bits", &[at.to_variant(), high.to_variant(), low.to_variant()]).try_to().unwrap_or(ALL)
+    let up = (number(tunables, "stand_height")
+        .max(number(swim, "waist"))
+        .max(MIN_HEIGHT)
+        + PAD) as f32;
+    let (high, low) = (
+        Vector3::new(side, up, side),
+        Vector3::new(side, PAD as f32, side),
+    );
+    set.call(
+        "near_bits",
+        &[at.to_variant(), high.to_variant(), low.to_variant()],
+    )
+    .try_to()
+    .unwrap_or(ALL)
 }
 
 #[godot_api]
@@ -178,7 +207,12 @@ impl GSSimZzAfterMove {
     /// `near` for a check: the kinds of volume near [param at].
     #[func]
     fn near(
-        &self, mut lane: Gd<Object>, mechanics: Variant, at: Vector3, tunables: Gd<Object>, swim: Gd<Object>,
+        &self,
+        mut lane: Gd<Object>,
+        mechanics: Variant,
+        at: Vector3,
+        tunables: Gd<Object>,
+        swim: Gd<Object>,
         ladder: Gd<Object>,
     ) -> i64 {
         crate::calls::hit("GSSimZzAfterMove.near");
@@ -192,14 +226,27 @@ impl GSSimZzAfterMove {
         crate::calls::hit("GSSimZzAfterMove.step");
         let Some(b) = self.bound.as_ref() else { return };
         let mut player = b.player.clone();
-        let Some(controller) = object(&player, "controller") else { return };
-        let Some(mut motor) = object(&controller, "motor") else { return };
-        let Some(tunables) = object(&controller, "tunables") else { return };
-        let (Some(mut swim), Some(mut ladder)) = (object(&player, "swim"), object(&player, "ladder")) else { return };
+        let Some(controller) = object(&player, "controller") else {
+            return;
+        };
+        let Some(mut motor) = object(&controller, "motor") else {
+            return;
+        };
+        let Some(tunables) = object(&controller, "tunables") else {
+            return;
+        };
+        let (Some(mut swim), Some(mut ladder)) =
+            (object(&player, "swim"), object(&player, "ladder"))
+        else {
+            return;
+        };
         if self.motor != Some(motor.instance_id()) {
             self.motor = Some(motor.instance_id());
             let mut index = |id: &StringName| {
-                motor.call("modifier_index", &[id.to_variant()]).try_to::<i64>().unwrap_or(-1)
+                motor
+                    .call("modifier_index", &[id.to_variant()])
+                    .try_to::<i64>()
+                    .unwrap_or(-1)
             };
             self.wading = index(&b.wading);
             self.busy = index(&b.busy);
@@ -211,13 +258,22 @@ impl GSSimZzAfterMove {
 
         // The ride: somebody standing on a mover goes where it goes.
         if b.own_ride {
-            player.call("_ride", &[tick.to_variant(), state.to_variant(), mech_variant.clone()]);
+            player.call(
+                "_ride",
+                &[tick.to_variant(), state.to_variant(), mech_variant.clone()],
+            );
         } else if let Some(mech) = self.mechanics.as_mut() {
             let ground = int(&state, "ground_id");
             if let Some(at) = columns(&state).filter(|c| c.mode == GROUND && ground != 0) {
-                let from = player.get("position").try_to::<Vector3>().unwrap_or(at.position);
+                let from = player
+                    .get("position")
+                    .try_to::<Vector3>()
+                    .unwrap_or(at.position);
                 let with = [ground.to_variant(), from.to_variant(), tick.to_variant()];
-                let moved = mech.ask("carry", "carry", &with).try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+                let moved = mech
+                    .ask("carry", "carry", &with)
+                    .try_to::<Vector3>()
+                    .unwrap_or(Vector3::ZERO);
                 if moved != Vector3::ZERO {
                     let to = at.position + moved;
                     state.clone().set("position", &to.to_variant());
@@ -229,7 +285,10 @@ impl GSSimZzAfterMove {
         // The ladder boxes are one list a map, refilled in place: read again for another map, or while unbuilt.
         let seen = script.as_ref().map(|m| m.instance_id());
         if let Some(mech) = self.mechanics.as_mut() {
-            let unread = ladder.get("volumes").try_to::<Array<Aabb>>().map_or(true, |v| v.is_empty())
+            let unread = ladder
+                .get("volumes")
+                .try_to::<Array<Aabb>>()
+                .map_or(true, |v| v.is_empty())
                 && !(mech.stock_ladders && mech.script.get("_ladders_built").booleanize());
             if seen != self.laddered || unread {
                 let boxes = mech.script.call("ladder_boxes", &[]);
@@ -240,13 +299,23 @@ impl GSSimZzAfterMove {
 
         let Some(at) = columns(&state) else { return };
         let near = match object(&player, "after_move") {
-            Some(mut lane) => near(&mut lane, script.as_ref(), at.position, &tunables, &swim, &ladder),
+            Some(mut lane) => near(
+                &mut lane,
+                script.as_ref(),
+                at.position,
+                &tunables,
+                &swim,
+                &ladder,
+            ),
             None => ALL,
         };
 
         if near & FORCES != 0 {
             if b.own_forces {
-                player.call("_volume_forces", &[state.to_variant(), mech_variant.clone()]);
+                player.call(
+                    "_volume_forces",
+                    &[state.to_variant(), mech_variant.clone()],
+                );
             } else if let Some(mech) = self.mechanics.as_mut() {
                 volume_forces(&player, mech, &mut motor, &tunables, &state);
             }
@@ -304,7 +373,10 @@ impl GSSimZzAfterMove {
         if wading && !has {
             motor.call("add_modifier", &[state.to_variant(), b.wading.to_variant()]);
         } else if !wading && has {
-            motor.call("remove_modifier", &[state.to_variant(), b.wading.to_variant()]);
+            motor.call(
+                "remove_modifier",
+                &[state.to_variant(), b.wading.to_variant()],
+            );
         }
     }
 }
@@ -312,7 +384,11 @@ impl GSSimZzAfterMove {
 impl GSSimZzAfterMove {
     /// What `mechanics_fn` gives now: the stock one (`ZzGame._mechanics_of_map`) is the map's, read without a call.
     fn read_mechanics(&mut self, player: &Gd<Object>) {
-        let fn_now = player.get("mechanics_fn").try_to::<Callable>().ok().filter(Callable::is_valid);
+        let fn_now = player
+            .get("mechanics_fn")
+            .try_to::<Callable>()
+            .ok()
+            .filter(Callable::is_valid);
         let script = fn_now.and_then(|f| {
             if self.source.as_ref().is_none_or(|(seen, _)| *seen != f) {
                 let game = f.object().filter(|game| {
@@ -329,7 +405,11 @@ impl GSSimZzAfterMove {
         match script {
             None => self.mechanics = None,
             Some(script) => {
-                if self.mechanics.as_ref().is_none_or(|m| m.script.instance_id() != script.instance_id()) {
+                if self
+                    .mechanics
+                    .as_ref()
+                    .is_none_or(|m| m.script.instance_id() != script.instance_id())
+                {
                     self.mechanics = Some(Mechanics::new(script));
                 }
             }
@@ -343,25 +423,38 @@ impl GSSimZzAfterMove {
         let down = int(player, "life") == b.life_down;
         let speed = f64::from(Vector2::new(at.velocity.x, at.velocity.z).length());
         let was = int(player, "_crawl_ticks");
-        let ticks = if down && speed > b.crawl_speed_min { b.crawl_hold } else { (was - 1).max(0) };
+        let ticks = if down && speed > b.crawl_speed_min {
+            b.crawl_hold
+        } else {
+            (was - 1).max(0)
+        };
         if ticks != was {
             player.set("_crawl_ticks", &ticks.to_variant());
         }
         // `can_crawl_now` is the downed rules' answer, asked only of somebody down.
         let root = down && !zz_own::can_crawl_now(player);
         if root && !modified(state, self.busy) {
-            let added = motor.call("add_modifier", &[state.to_variant(), b.busy.to_variant()]).booleanize();
+            let added = motor
+                .call("add_modifier", &[state.to_variant(), b.busy.to_variant()])
+                .booleanize();
             player.set("_rooted", &added.to_variant());
         } else if !root && player.get("_rooted").booleanize() {
             player.set("_rooted", &false.to_variant());
-            motor.call("remove_modifier", &[state.to_variant(), b.busy.to_variant()]);
+            motor.call(
+                "remove_modifier",
+                &[state.to_variant(), b.busy.to_variant()],
+            );
         }
     }
 }
 
 /// `ZzPlayer._volume_forces`: the map's push and gravity volumes, on every end that simulates the survivor.
 fn volume_forces(
-    player: &Gd<Object>, mech: &mut Mechanics, motor: &mut Gd<Object>, tunables: &Gd<Object>, state: &Gd<Object>,
+    player: &Gd<Object>,
+    mech: &mut Mechanics,
+    motor: &mut Gd<Object>,
+    tunables: &Gd<Object>,
+    state: &Gd<Object>,
 ) {
     let Some(at) = columns(state) else { return };
     if at.mode == NOCLIP {
@@ -369,7 +462,10 @@ fn volume_forces(
     }
     let height = number(tunables, "stand_height");
     let with = [at.position.to_variant(), height.to_variant()];
-    let push = mech.ask("push_at", "push_at", &with).try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+    let push = mech
+        .ask("push_at", "push_at", &with)
+        .try_to::<Vector3>()
+        .unwrap_or(Vector3::ZERO);
     let mut velocity = at.velocity;
     let mut mode = at.mode;
     let mut changed = false;
@@ -387,7 +483,10 @@ fn volume_forces(
             }
         }
     }
-    let scale = mech.ask("gravity_at", "gravity_at", &with).try_to::<f64>().unwrap_or(1.0);
+    let scale = mech
+        .ask("gravity_at", "gravity_at", &with)
+        .try_to::<f64>()
+        .unwrap_or(1.0);
     if scale != 1.0 && mode == AIR {
         let rate = int(player, "tick_rate").max(1) as f64;
         velocity.y += (number(tunables, "gravity") * (1.0 - scale) / rate) as f32;

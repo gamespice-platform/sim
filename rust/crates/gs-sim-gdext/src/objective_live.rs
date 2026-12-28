@@ -7,7 +7,9 @@ use godot::prelude::*;
 
 use crate::any_dict;
 use gs_sim_math::Vec3;
-use gs_sim_objective::{Field, Fields, Follower, FollowerState, People, Person, State, follower_state};
+use gs_sim_objective::{
+    Field, Fields, Follower, FollowerState, People, Person, State, follower_state,
+};
 
 /// Values per person in `set_rows`: team, value, may capture, may block.
 const ROW: usize = 4;
@@ -339,9 +341,7 @@ impl GSSimObjectives {
             .iter()
             .enumerate()
             .filter(|(_, p)| {
-                followed.contains(&p.key)
-                    || areas.iter().any(|a| a.contains(p.at))
-                    || touches(p.at)
+                followed.contains(&p.key) || areas.iter().any(|a| a.contains(p.at)) || touches(p.at)
             })
             .map(|(i, _)| i as i32)
             .collect()

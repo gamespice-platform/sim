@@ -198,7 +198,12 @@ fn within(m: &Mind, radius: f64, cone: f64) -> Vec<Victim> {
             m.b.clone()
                 .call(&k.targets_within, &[radius.to_variant(), cone.to_variant()])
         });
-        return victims(&rows.try_to::<AnyArray>().map(any_dict::array).unwrap_or_default());
+        return victims(
+            &rows
+                .try_to::<AnyArray>()
+                .map(any_dict::array)
+                .unwrap_or_default(),
+        );
     }
     victims(&rows_within(m, radius, cone))
 }
@@ -242,7 +247,8 @@ fn rows_within(m: &Mind, radius: f64, cone: f64) -> VarArray {
                 let faced = cone <= -1.5
                     || far <= 0.5
                     || f64::from(forward.dot(flat(way).normalized_or_zero())) >= cone;
-                (far <= radius && f64::from(way.y.abs()) <= REACH_HEIGHT && faced).then_some((far, v))
+                (far <= radius && f64::from(way.y.abs()) <= REACH_HEIGHT && faced)
+                    .then_some((far, v))
             })
             .collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -304,7 +310,11 @@ fn afflict(m: &Mind, victim: &StringName, status: &str, seconds: f64) {
         MONSTER.with(|k| {
             m.b.clone().call(
                 &k.status,
-                &[victim.to_variant(), status.to_variant(), seconds.to_variant()],
+                &[
+                    victim.to_variant(),
+                    status.to_variant(),
+                    seconds.to_variant(),
+                ],
             )
         });
     } else {
@@ -314,7 +324,10 @@ fn afflict(m: &Mind, victim: &StringName, status: &str, seconds: f64) {
 
 fn afflict_here(m: &Mind, victim: &StringName, status: &StringName, seconds: f64) {
     MONSTER.with(|k| {
-        let Some(mut host) = m.host(is_own(m, HOST)).filter(|h| h.has_method(&k.zhm_status)) else {
+        let Some(mut host) = m
+            .host(is_own(m, HOST))
+            .filter(|h| h.has_method(&k.zhm_status))
+        else {
             return;
         };
         let info = vdict! { "source": m.at };
@@ -345,10 +358,13 @@ impl GSSimMonsterBrain {
         let now = m.now();
         MONSTER.with(|k| {
             let mut all = shared(m, &k.bleeds);
-            let mut entry = all.get(victim).map(|e| any_dict::element(&e)).unwrap_or_else(|| {
-                let next = now + number(&bleed, "tick", 1.0);
-                vdict! { "stacks": 0_i64, "until": 0.0_f64, "next": next }
-            });
+            let mut entry = all
+                .get(victim)
+                .map(|e| any_dict::element(&e))
+                .unwrap_or_else(|| {
+                    let next = now + number(&bleed, "tick", 1.0);
+                    vdict! { "stacks": 0_i64, "until": 0.0_f64, "next": next }
+                });
             let most = number(&bleed, "max_stacks", 3.0) as i64;
             let stacks = number(&entry, "stacks", 0.0) as i64;
             entry.set("stacks", (stacks + 1).min(most));
@@ -408,7 +424,13 @@ impl GSSimMonsterBrain {
                 let a = self.link.group("bite");
                 rest(m, "melee", number(&a, "interval", 1.5));
                 for v in within(m, number(&a, "reach", 2.0) + 0.5, CONE) {
-                    hit(m, &v.id, number(&a, "damage", 10.0), "bite", impulse(m, v.at, 3.0));
+                    hit(
+                        m,
+                        &v.id,
+                        number(&a, "damage", 10.0),
+                        "bite",
+                        impulse(m, v.at, 3.0),
+                    );
                 }
             }
             CLAW => self.claw(m),
@@ -418,7 +440,13 @@ impl GSSimMonsterBrain {
                 rest(m, "sweep", number(&a, "cooldown", 7.0));
                 let push = number(&a, "knockback", 9.0);
                 for v in within(m, number(&a, "radius", 6.0), AROUND) {
-                    hit(m, &v.id, number(&a, "damage", 30.0), "tail", impulse(m, v.at, push));
+                    hit(
+                        m,
+                        &v.id,
+                        number(&a, "damage", 30.0),
+                        "tail",
+                        impulse(m, v.at, push),
+                    );
                 }
             }
             ROAR => {
@@ -456,7 +484,13 @@ impl GSSimMonsterBrain {
             claws
         });
         for v in within(m, number(&a, "reach", 2.0) + 0.5, CONE) {
-            hit(m, &v.id, number(&a, "damage", 14.0), "claw", impulse(m, v.at, 2.0));
+            hit(
+                m,
+                &v.id,
+                number(&a, "damage", 14.0),
+                "claw",
+                impulse(m, v.at, 2.0),
+            );
             // Every third claw opens a wound: the bleed is a threat of its own, not only a pounce rider.
             if claws % 3 == 0 {
                 self.wound(m, &v.id);
@@ -478,7 +512,13 @@ impl GSSimMonsterBrain {
                 MONSTER.with(|k| write(&mut body, &k.variant, swing % 2));
             }
             for v in within(m, number(&a, "reach", 2.6) + 0.5, CONE) {
-                hit(m, &v.id, number(&a, "damage", 13.0), "maul", impulse(m, v.at, 2.5));
+                hit(
+                    m,
+                    &v.id,
+                    number(&a, "damage", 13.0),
+                    "maul",
+                    impulse(m, v.at, 2.5),
+                );
             }
         }
     }
@@ -514,12 +554,22 @@ impl GSSimMonsterBrain {
         };
         if land_once(&m) {
             for v in within(&m, number(&pounce, "hit_radius", 1.8), AROUND) {
-                hit(&m, &v.id, number(&pounce, "damage", 24.0), "pounce", impulse(&m, v.at, 3.0));
+                hit(
+                    &m,
+                    &v.id,
+                    number(&pounce, "damage", 24.0),
+                    "pounce",
+                    impulse(&m, v.at, 3.0),
+                );
                 self.wound(&m, &v.id);
             }
         }
-        let (machine, context) =
-            KEYS.with(|k| (held::<Object>(&m.b, &k.machine), held::<Object>(&m.b, &k.context)));
+        let (machine, context) = KEYS.with(|k| {
+            (
+                held::<Object>(&m.b, &k.machine),
+                held::<Object>(&m.b, &k.context),
+            )
+        });
         if let Some(mut machine) = machine {
             MONSTER.with(|k| machine.call(&k.go_to, &[context.to_variant(), k.land.to_variant()]));
         }
@@ -693,7 +743,12 @@ impl GSSimMonsterBrain {
         };
         let a = self.link.group("charge");
         let dir = MONSTER.with(|k| read::<Vector3>(&m.b, &k.locked_dir));
-        motion::steer_toward(&m.b, m.at + dir * 10.0, number(&a, "speed", 13.0), m.delta());
+        motion::steer_toward(
+            &m.b,
+            m.at + dir * 10.0,
+            number(&a, "speed", 13.0),
+            m.delta(),
+        );
         self.bleed(&m);
         let Some(m) = self.link.mind() else {
             return;

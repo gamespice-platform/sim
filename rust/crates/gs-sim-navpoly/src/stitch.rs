@@ -62,7 +62,10 @@ impl Rims {
         );
         for p in [a, half] {
             let cell = self.cell(p);
-            self.grid.entry(cell).or_default().push(self.at.len() as u32);
+            self.grid
+                .entry(cell)
+                .or_default()
+                .push(self.at.len() as u32);
             self.at.push(p);
             self.of.push(island);
         }

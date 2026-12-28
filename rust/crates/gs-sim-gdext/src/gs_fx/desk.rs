@@ -8,9 +8,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use godot::classes::{
-    AnimatableBody3D, AnimationPlayer, AudioStreamPlayer2D, AudioStreamPlayer3D, CharacterBody3D, CpuParticles2D,
-    CpuParticles3D, GpuParticles2D, GpuParticles3D, Node2D, Node3D, PackedScene, PhysicalBone3D,
-    PhysicsRayQueryParameters3D, ResourceLoader, RigidBody3D, Time,
+    AnimatableBody3D, AnimationPlayer, AudioStreamPlayer2D, AudioStreamPlayer3D, CharacterBody3D,
+    CpuParticles2D, CpuParticles3D, GpuParticles2D, GpuParticles3D, Node2D, Node3D, PackedScene,
+    PhysicalBone3D, PhysicsRayQueryParameters3D, ResourceLoader, RigidBody3D, Time,
 };
 use godot::prelude::*;
 
@@ -205,17 +205,26 @@ fn rewind(node: &Gd<Node>) {
     }
 }
 
-fn setting<T: FromGodot + Default>(config: &Gd<Resource>, key: impl FnOnce(&Keys) -> &StringName) -> T {
+fn setting<T: FromGodot + Default>(
+    config: &Gd<Resource>,
+    key: impl FnOnce(&Keys) -> &StringName,
+) -> T {
     KEYS.with(|k| read(config, key(k)))
 }
 
 impl GSSimFxDesk {
     fn holder(&self) -> Option<Gd<Node>> {
-        self.owner.as_ref().filter(|o| o.is_instance_valid()).cloned()
+        self.owner
+            .as_ref()
+            .filter(|o| o.is_instance_valid())
+            .cloned()
     }
 
     fn ground(&self) -> Option<Gd<Node>> {
-        self.world.as_ref().filter(|w| w.is_instance_valid()).cloned()
+        self.world
+            .as_ref()
+            .filter(|w| w.is_instance_valid())
+            .cloned()
     }
 
     fn config(&self) -> Option<Gd<Resource>> {
@@ -261,9 +270,13 @@ impl GSSimFxDesk {
         if entry.decal {
             return setting(config, |k| &k.decal_pool)
                 && self.can_pool(scene, node)
-                && self.idle.keep(node, scene, setting(config, |k| &k.decal_pool_max_idle));
+                && self
+                    .idle
+                    .keep(node, scene, setting(config, |k| &k.decal_pool_max_idle));
         }
-        if !self.can_pool(scene, node) || self.pool.iter().filter(|(s, _)| s == scene).count() as i64 >= cap {
+        if !self.can_pool(scene, node)
+            || self.pool.iter().filter(|(s, _)| s == scene).count() as i64 >= cap
+        {
             return false;
         }
         self.pool.push((scene.clone(), node.clone()));
@@ -352,7 +365,13 @@ impl GSSimFxDesk {
             let found = KEYS.with(|k| book.call(&k.find, &[id.to_variant()]));
             return found.try_to::<Option<Gd<Resource>>>().ok().flatten();
         }
-        let defs: VarArray = KEYS.with(|k| array(book.get(&k.defs).try_to::<AnyArray>().unwrap_or_else(|_| crate::any_dict::no_array())));
+        let defs: VarArray = KEYS.with(|k| {
+            array(
+                book.get(&k.defs)
+                    .try_to::<AnyArray>()
+                    .unwrap_or_else(|_| crate::any_dict::no_array()),
+            )
+        });
         let stamp = (book.instance_id(), defs.len());
         let mut desk = this.bind_mut();
         if desk.indexed != Some(stamp) {
@@ -369,27 +388,41 @@ impl GSSimFxDesk {
     }
 
     fn tell(this: &Gd<Self>, id: &StringName, node: Option<&Gd<Node>>, why: &str) {
-        let Some(mut owner) = this.bind().holder() else { return };
+        let Some(mut owner) = this.bind().holder() else {
+            return;
+        };
         let node = node.map_or(Variant::nil(), ToGodot::to_variant);
         let args = [id.to_variant(), node, StringName::from(why).to_variant()];
         let signal = KEYS.with(|k| k.spawned.clone());
         owner.emit_signal(&signal, &args);
     }
 
-    fn may_spawn(this: &mut Gd<Self>, def: &Def, config: &Gd<Resource>, at: Vector3) -> Result<(), &'static str> {
+    fn may_spawn(
+        this: &mut Gd<Self>,
+        def: &Def,
+        config: &Gd<Resource>,
+        at: Vector3,
+    ) -> Result<(), &'static str> {
         if setting::<i64>(config, |k| &k.quality) < def.min_quality {
             return Err("quality");
         }
         if def.max_distance > 0.0 {
             let owner = this.bind().holder().ok_or("missing")?;
-            let (eye, forward): (Vector3, Vector3) =
-                KEYS.with(|k| (read(&owner, &k.viewer_position), read(&owner, &k.viewer_forward)));
+            let (eye, forward): (Vector3, Vector3) = KEYS.with(|k| {
+                (
+                    read(&owner, &k.viewer_position),
+                    read(&owner, &k.viewer_forward),
+                )
+            });
             let to = at - eye;
             let far = f64::from(to.length());
             if far > def.max_distance * setting::<f64>(config, |k| &k.distance_scale) {
                 return Err("distance");
             }
-            if setting(config, |k| &k.cull_behind) && far > 1.0 && forward.dot(to.normalized_or_zero()) < -0.2 {
+            if setting(config, |k| &k.cull_behind)
+                && far > 1.0
+                && forward.dot(to.normalized_or_zero()) < -0.2
+            {
                 return Err("behind");
             }
         }
@@ -424,7 +457,10 @@ impl GSSimFxDesk {
                 _ => at,
             });
         } else if let Ok(mut node) = node.clone().try_cast::<Node2D>() {
-            let flat = Transform2D::from_angle_origin(at.basis.get_euler().y, Vector2::new(at.origin.x, at.origin.z));
+            let flat = Transform2D::from_angle_origin(
+                at.basis.get_euler().y,
+                Vector2::new(at.origin.x, at.origin.z),
+            );
             let parent = self.ground().and_then(|w| w.try_cast::<Node2D>().ok());
             node.set_transform(match parent {
                 Some(p) if p.is_inside_tree() => p.get_global_transform().affine_inverse() * flat,
@@ -485,7 +521,12 @@ impl GSSimFxDesk {
         None
     }
 
-    fn instance(this: &mut Gd<Self>, def: &Def, config: &Gd<Resource>, at: Transform3D) -> Option<Gd<Node>> {
+    fn instance(
+        this: &mut Gd<Self>,
+        def: &Def,
+        config: &Gd<Resource>,
+        at: Transform3D,
+    ) -> Option<Gd<Node>> {
         let packed = Self::packed(this, &def.scene)?;
         let mut world = this.bind().ground()?;
         let mut again = false;
@@ -511,7 +552,11 @@ impl GSSimFxDesk {
             }
         } else {
             let pooled = def.pooled && def.kind != DECAL;
-            let kept = if pooled { this.bind_mut().take_pooled(&def.scene) } else { None };
+            let kept = if pooled {
+                this.bind_mut().take_pooled(&def.scene)
+            } else {
+                None
+            };
             again = kept.is_some();
             match kept {
                 Some(node) => node,
@@ -526,7 +571,12 @@ impl GSSimFxDesk {
         Some(node)
     }
 
-    fn put(this: &mut Gd<Self>, id: &StringName, at: Transform3D, scale_hint: f64) -> Option<Gd<Node>> {
+    fn put(
+        this: &mut Gd<Self>,
+        id: &StringName,
+        at: Transform3D,
+        scale_hint: f64,
+    ) -> Option<Gd<Node>> {
         let Some(found) = Self::def(this, id) else {
             Self::tell(this, id, None, "unknown");
             return None;
@@ -564,14 +614,22 @@ impl GSSimFxDesk {
             *desk.concurrent.entry(id.clone()).or_insert(0) += 1;
             desk.serial += 1;
             let serial = desk.serial;
-            desk.this_frame.push(Spent { serial, cost: def.cost, priority: def.priority });
+            desk.this_frame.push(Spent {
+                serial,
+                cost: def.cost,
+                priority: def.priority,
+            });
             desk.live.push(Live {
                 serial,
                 id: id.clone(),
                 node: node.clone(),
                 expires: now() + def.lifetime_ms,
                 decal,
-                scene: if def.pooled { def.scene } else { GString::new() },
+                scene: if def.pooled {
+                    def.scene
+                } else {
+                    GString::new()
+                },
             });
             if decal {
                 desk.decals.push_back(serial);
@@ -590,21 +648,31 @@ impl GSSimFxDesk {
         if !at.origin.is_finite() {
             return None;
         }
-        let (mask, reach): (i64, f64) =
-            KEYS.with(|k| (read(&owner, &k.decal_surface_mask), read(&owner, &k.decal_reach)));
+        let (mask, reach): (i64, f64) = KEYS.with(|k| {
+            (
+                read(&owner, &k.decal_surface_mask),
+                read(&owner, &k.decal_reach),
+            )
+        });
         let step = -at.basis.col_c().normalized_or_zero() * reach as f32;
         let mut ray = PhysicsRayQueryParameters3D::create(at.origin - step, at.origin + step)?;
         ray.set_collision_mask(mask as u32);
         ray.set_collide_with_areas(false);
         let found = world.get_direct_space_state()?.intersect_ray(&ray);
         let body: Gd<Object> = found.get("collider")?.try_to().ok()?;
-        let person = body.clone().try_cast::<CharacterBody3D>().is_ok() || body.try_cast::<PhysicalBone3D>().is_ok();
+        let person = body.clone().try_cast::<CharacterBody3D>().is_ok()
+            || body.try_cast::<PhysicalBone3D>().is_ok();
         (!person).then_some(found)
     }
 
     /// An effect on the surface under `at`; `fit` turns and moves it onto the surface. A mark on a thing that moves goes
     /// with it.
-    fn put_on(this: &mut Gd<Self>, id: &StringName, at: Transform3D, fit: bool) -> Option<Gd<Node>> {
+    fn put_on(
+        this: &mut Gd<Self>,
+        id: &StringName,
+        at: Transform3D,
+        fit: bool,
+    ) -> Option<Gd<Node>> {
         let owner = this.bind().holder()?;
         if KEYS.with(|k| read::<i64>(&owner, &k.decal_surface_mask)) == 0 {
             return Self::put(this, id, at, 1.0);
@@ -614,10 +682,20 @@ impl GSSimFxDesk {
             Self::tell(this, id, None, "no_surface");
             return None;
         };
-        let part = |key: &str| hit.get(key).and_then(|v| v.try_to::<Vector3>().ok()).unwrap_or_default();
-        let at = if fit { facing(part("normal"), part("position")) } else { at };
+        let part = |key: &str| {
+            hit.get(key)
+                .and_then(|v| v.try_to::<Vector3>().ok())
+                .unwrap_or_default()
+        };
+        let at = if fit {
+            facing(part("normal"), part("position"))
+        } else {
+            at
+        };
         let mut node = Self::put(this, id, at, 1.0)?;
-        let body = hit.get("collider").and_then(|v| v.try_to::<Gd<Node3D>>().ok());
+        let body = hit
+            .get("collider")
+            .and_then(|v| v.try_to::<Gd<Node3D>>().ok());
         if let Some(body) = body {
             let moves = body.clone().try_cast::<RigidBody3D>().is_ok()
                 || body.clone().try_cast::<AnimatableBody3D>().is_ok();
@@ -630,7 +708,10 @@ impl GSSimFxDesk {
 
     /// Marks at every row's points; each pair is a point's key and its normal's.
     fn marks(this: &mut Gd<Self>, rows: &VarArray, id: &StringName, sides: &[(&str, &str)]) -> i64 {
-        let wanted = this.bind().config().is_some_and(|c| setting(&c, |k| &k.penetration_decals));
+        let wanted = this
+            .bind()
+            .config()
+            .is_some_and(|c| setting(&c, |k| &k.penetration_decals));
         if !wanted {
             return 0;
         }
@@ -638,7 +719,10 @@ impl GSSimFxDesk {
         for row in rows.iter_shared() {
             let row = element(&row);
             for (point, normal) in sides {
-                let normal = row.get(*normal).and_then(|v| v.try_to::<Vector3>().ok()).unwrap_or_default();
+                let normal = row
+                    .get(*normal)
+                    .and_then(|v| v.try_to::<Vector3>().ok())
+                    .unwrap_or_default();
                 let Some(point) = row.get(*point).and_then(|v| v.try_to::<Vector3>().ok()) else {
                     continue;
                 };
@@ -655,9 +739,16 @@ impl GSSimFxDesk {
     }
 
     fn light_up(this: &mut Gd<Self>, id: &StringName, def: &Gd<Resource>) -> bool {
-        let (peak, colour, decay): (f64, Color, i64) = KEYS
-            .with(|k| (read(def, &k.flash_peak), read(def, &k.flash_colour), read(def, &k.flash_decay_ms)));
-        let Some(config) = this.bind().config() else { return false };
+        let (peak, colour, decay): (f64, Color, i64) = KEYS.with(|k| {
+            (
+                read(def, &k.flash_peak),
+                read(def, &k.flash_colour),
+                read(def, &k.flash_decay_ms),
+            )
+        });
+        let Some(config) = this.bind().config() else {
+            return false;
+        };
         // No more than so many flashes in any one second; the published photosensitivity guidance is three.
         let now = now();
         let allowed = setting(&config, |k| &k.allow_flashes) && {
@@ -666,16 +757,33 @@ impl GSSimFxDesk {
             let most: i64 = setting(&config, |k| &k.flashes_per_second);
             most <= 0 || (desk.flash_times.len() as i64) < most
         };
-        let peak = if allowed { peak.min(setting(&config, |k| &k.flash_cap)) } else { 0.0 };
+        let peak = if allowed {
+            peak.min(setting(&config, |k| &k.flash_cap))
+        } else {
+            0.0
+        };
         if allowed {
             let mut desk = this.bind_mut();
             desk.flash_times.push(now);
-            desk.flash_colour = Color { a: peak as f32, ..colour };
+            desk.flash_colour = Color {
+                a: peak as f32,
+                ..colour
+            };
             desk.flash_decay_ms = decay;
         }
-        let Some(mut owner) = this.bind().holder() else { return allowed };
+        let Some(mut owner) = this.bind().holder() else {
+            return allowed;
+        };
         let signal = KEYS.with(|k| k.flashed.clone());
-        owner.emit_signal(&signal, &[id.to_variant(), colour.to_variant(), peak.to_variant(), allowed.to_variant()]);
+        owner.emit_signal(
+            &signal,
+            &[
+                id.to_variant(),
+                colour.to_variant(),
+                peak.to_variant(),
+                allowed.to_variant(),
+            ],
+        );
         allowed
     }
 
@@ -705,14 +813,18 @@ impl GSSimFxDesk {
         crate::calls::hit("GSSimFxDesk.setup");
         self.owner = Some(owner);
         self.world = Some(world);
-        self.budget_left = self.config().map_or(0, |c| setting(&c, |k| &k.frame_budget));
+        self.budget_left = self
+            .config()
+            .map_or(0, |c| setting(&c, |k| &k.frame_budget));
     }
 
     /// One frame: shake and flash fade, effects whose time is up leave, the decal ring is trimmed, the budget renews.
     #[func(gd_self)]
     fn advance(mut this: Gd<Self>, delta: f64) {
         crate::calls::hit("GSSimFxDesk.advance");
-        let Some(config) = this.bind().config() else { return };
+        let Some(config) = this.bind().config() else {
+            return;
+        };
         let shake = this.bind().shake.clone();
         if let Some(mut shake) = shake {
             let mut shake = shake.bind_mut();
@@ -747,13 +859,23 @@ impl GSSimFxDesk {
     }
 
     #[func(gd_self)]
-    fn spawn(mut this: Gd<Self>, id: StringName, at: Transform3D, scale_hint: f64) -> Option<Gd<Node>> {
+    fn spawn(
+        mut this: Gd<Self>,
+        id: StringName,
+        at: Transform3D,
+        scale_hint: f64,
+    ) -> Option<Gd<Node>> {
         crate::calls::hit("GSSimFxDesk.spawn");
         Self::put(&mut this, &id, at, scale_hint)
     }
 
     #[func(gd_self)]
-    fn spawn_on(mut this: Gd<Self>, id: StringName, at: Transform3D, fit: bool) -> Option<Gd<Node>> {
+    fn spawn_on(
+        mut this: Gd<Self>,
+        id: StringName,
+        at: Transform3D,
+        fit: bool,
+    ) -> Option<Gd<Node>> {
         crate::calls::hit("GSSimFxDesk.spawn_on");
         Self::put_on(&mut this, &id, at, fit)
     }
@@ -768,7 +890,12 @@ impl GSSimFxDesk {
     #[func(gd_self)]
     fn penetrations(mut this: Gd<Self>, rows: AnyArray, id: StringName) -> i64 {
         crate::calls::hit("GSSimFxDesk.penetrations");
-        Self::marks(&mut this, &array(rows), &id, &[("entry", "entry_normal"), ("exit", "exit_normal")])
+        Self::marks(
+            &mut this,
+            &array(rows),
+            &id,
+            &[("entry", "entry_normal"), ("exit", "exit_normal")],
+        )
     }
 
     #[func(gd_self)]
@@ -780,13 +907,19 @@ impl GSSimFxDesk {
     #[func(gd_self)]
     fn shake_at(mut this: Gd<Self>, id: StringName, position: Vector3, falloff: f64) {
         crate::calls::hit("GSSimFxDesk.shake_at");
-        let Some(def) = Self::def(&mut this, &id) else { return };
+        let Some(def) = Self::def(&mut this, &id) else {
+            return;
+        };
         let trauma: f64 = KEYS.with(|k| read(&def, &k.shake_trauma));
         let (owner, shake) = (this.bind().holder(), this.bind().shake.clone());
-        let (Some(owner), Some(mut shake)) = (owner, shake) else { return };
+        let (Some(owner), Some(mut shake)) = (owner, shake) else {
+            return;
+        };
         if trauma > 0.0 {
             let eye: Vector3 = KEYS.with(|k| read(&owner, &k.viewer_position));
-            shake.bind_mut().hit_at(trauma, f64::from(eye.distance_to(position)), falloff);
+            shake
+                .bind_mut()
+                .hit_at(trauma, f64::from(eye.distance_to(position)), falloff);
         }
     }
 
@@ -803,15 +936,23 @@ impl GSSimFxDesk {
     #[func(gd_self)]
     fn prefill(mut this: Gd<Self>, id: StringName, count: i64) -> i64 {
         crate::calls::hit("GSSimFxDesk.prefill");
-        let Some(def) = Self::def(&mut this, &id).map(|d| Def::of(&d)) else { return 0 };
-        let Some(config) = this.bind().config() else { return 0 };
+        let Some(def) = Self::def(&mut this, &id).map(|d| Def::of(&d)) else {
+            return 0;
+        };
+        let Some(config) = this.bind().config() else {
+            return 0;
+        };
         if !Self::pools_decals(&def, &config) {
             return 0;
         }
-        let Some(packed) = Self::packed(&mut this, &def.scene) else { return 0 };
+        let Some(packed) = Self::packed(&mut this, &def.scene) else {
+            return 0;
+        };
         let known = this.bind().poolable.get(&def.scene).copied();
         let plain = known.unwrap_or_else(|| {
-            let Some(probe) = packed.instantiate() else { return false };
+            let Some(probe) = packed.instantiate() else {
+                return false;
+            };
             let plain = this.bind_mut().can_pool(&def.scene, &probe);
             probe.free();
             plain
@@ -819,10 +960,19 @@ impl GSSimFxDesk {
         if !plain {
             return 0;
         }
-        let want = if count < 0 { setting(&config, |k| &k.decal_prefill) } else { count };
+        let want = if count < 0 {
+            setting(&config, |k| &k.decal_prefill)
+        } else {
+            count
+        };
         let mut desk = this.bind_mut();
         let want = want.min(setting(&config, |k| &k.max_decals)) - desk.idle.count(&def.scene);
-        desk.idle.fill(&def.scene, &packed, want, setting(&config, |k| &k.decal_pool_max_idle))
+        desk.idle.fill(
+            &def.scene,
+            &packed,
+            want,
+            setting(&config, |k| &k.decal_pool_max_idle),
+        )
     }
 
     #[func(gd_self)]

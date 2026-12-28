@@ -18,13 +18,21 @@ pub(super) fn water(scene: &mut Scene, player: &Gd<Object>, own: bool, delta: f6
     };
     let owed = if own {
         let args = [delta.to_variant(), rules.to_variant()];
-        player.clone().call("breathe", &args).try_to().unwrap_or(0.0)
+        player
+            .clone()
+            .call("breathe", &args)
+            .try_to()
+            .unwrap_or(0.0)
     } else {
         breathe(player, &rules, delta)
     };
     if owed > 0.0 && scene.authoritative && is_up(player) {
-        let args =
-            [player.to_variant(), owed.to_variant(), 0i64.to_variant(), StringName::from(DROWN).to_variant()];
+        let args = [
+            player.to_variant(),
+            owed.to_variant(),
+            0i64.to_variant(),
+            StringName::from(DROWN).to_variant(),
+        ];
         scene.tell("hazard_damage", &args);
     }
 }
@@ -38,13 +46,21 @@ fn breathe(player: &Gd<Object>, rules: &Gd<Object>, delta: f64) -> f64 {
         if !read::<bool>(&player, &k.submerged) || breath <= 0.0 {
             let full = breath.max(0.001);
             if air != full {
-                write(&mut player, &k.air, full.min(air + delta * say::<f64>(rules, "air_refill")));
+                write(
+                    &mut player,
+                    &k.air,
+                    full.min(air + delta * say::<f64>(rules, "air_refill")),
+                );
             }
             return 0.0;
         }
         let left = (air - delta).max(0.0);
         write(&mut player, &k.air, left);
-        if left <= 0.0 { say::<f64>(rules, "drown_damage") * delta } else { 0.0 }
+        if left <= 0.0 {
+            say::<f64>(rules, "drown_damage") * delta
+        } else {
+            0.0
+        }
     })
 }
 
@@ -79,7 +95,11 @@ pub(super) fn play(played: Option<&mut Played>, row: &Row, delta: f64) {
         let Some(played) = played else {
             return;
         };
-        let held = played.pending.get(&row.id).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+        let held = played
+            .pending
+            .get(&row.id)
+            .and_then(|v| v.try_to::<f64>().ok())
+            .unwrap_or(0.0);
         let pending = held + delta;
         played.pending.set(&row.id, pending);
         if pending >= FLUSH {

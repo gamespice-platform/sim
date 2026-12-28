@@ -90,7 +90,11 @@ pub fn plan_from(
         at,
         speed: if burning { speed * 1.2 } else { speed },
         gap: flat_distance(here, at),
-        reach: if strikes_down { minf(reach, 1.1) } else { reach },
+        reach: if strikes_down {
+            minf(reach, 1.1)
+        } else {
+            reach
+        },
     }
 }
 

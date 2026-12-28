@@ -30,15 +30,36 @@ impl<T> Default for Board<T> {
 }
 
 impl<T: Clone> Board<T> {
-    pub fn add(&mut self, item: T, id: i64, now: f64, expires: f64, at: Point, radius: f64, capacity: usize) {
+    pub fn add(
+        &mut self,
+        item: T,
+        id: i64,
+        now: f64,
+        expires: f64,
+        at: Point,
+        radius: f64,
+        capacity: usize,
+    ) {
         self.list.retain(|s| s.expires >= now);
-        self.list.push(Sound { id, expires, at, radius, item });
+        self.list.push(Sound {
+            id,
+            expires,
+            at,
+            radius,
+            item,
+        });
         if self.list.len() > capacity {
             self.list.remove(0);
         }
     }
 
-    pub fn audible(&self, at: Point, now: f64, hearing: f64, after: i64) -> impl Iterator<Item = &T> {
+    pub fn audible(
+        &self,
+        at: Point,
+        now: f64,
+        hearing: f64,
+        after: i64,
+    ) -> impl Iterator<Item = &T> {
         let from = self.list.partition_point(|s| s.id <= after);
         self.list[from..]
             .iter()
@@ -127,7 +148,15 @@ impl Channel {
             .map_or(0.0, |&c| grid.decayed(c, now))
     }
 
-    pub fn hottest(&self, grid: Grid, near: Point, radius: f64, now: f64, count: usize, minimum: f64) -> Vec<Point> {
+    pub fn hottest(
+        &self,
+        grid: Grid,
+        near: Point,
+        radius: f64,
+        now: f64,
+        count: usize,
+        minimum: f64,
+    ) -> Vec<Point> {
         let radius_sq = radius * radius;
         let mut scored: Vec<(f64, Point)> = self
             .cells
@@ -156,7 +185,8 @@ impl Channel {
                 }
                 let step = grid.cell as f32;
                 let offset = [dx as f32 * step, 0.0, dz as f32 * step];
-                let gain = self.value_at(grid, [at[0] + offset[0], at[1], at[2] + offset[2]], now) - here;
+                let gain =
+                    self.value_at(grid, [at[0] + offset[0], at[1], at[2] + offset[2]], now) - here;
                 let length = offset[0].hypot(offset[2]);
                 if gain > 0.0 && length > 0.0 {
                     sum[0] += offset[0] / length * gain as f32;
@@ -194,7 +224,8 @@ impl Channel {
 
     pub fn load(&mut self, rows: &[f64], now: f64) {
         for row in rows.chunks_exact(3) {
-            self.cells.insert((row[0] as i64, row[1] as i64), (row[2], now));
+            self.cells
+                .insert((row[0] as i64, row[1] as i64), (row[2], now));
         }
     }
 }

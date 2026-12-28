@@ -99,8 +99,7 @@ impl Shield {
                 .set_bone_name(if carried { LOWER } else { TORSO });
         }
         self.bones.read(&self.skeleton);
-        let to_skeleton =
-            relative(&self.skeleton.clone().upcast(), &self.view).affine_inverse();
+        let to_skeleton = relative(&self.skeleton.clone().upcast(), &self.view).affine_inverse();
         let size = 1.0 / self.unit;
         let origin = to_skeleton * self.centre - self.middle * size;
         if carried {

@@ -90,7 +90,10 @@ impl GSSimPickupReach {
         self.radius.clear();
         self.height.clear();
         for held in pickups.iter_shared() {
-            let node = held.try_to::<Gd<Node3D>>().ok().filter(|n| n.is_inside_tree());
+            let node = held
+                .try_to::<Gd<Node3D>>()
+                .ok()
+                .filter(|n| n.is_inside_tree());
             let (at, radius, height) = match node {
                 Some(n) => (
                     n.get_global_position(),

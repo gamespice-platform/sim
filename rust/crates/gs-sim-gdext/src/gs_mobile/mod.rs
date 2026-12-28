@@ -6,7 +6,12 @@ use godot::prelude::*;
 
 use crate::names::{names, read, write};
 
-names!(Keys { cone_deg, rate_deg_s, max_range, last_target });
+names!(Keys {
+    cone_deg,
+    rate_deg_s,
+    max_range,
+    last_target
+});
 
 thread_local! {
     static KEYS: Keys = Keys::default();

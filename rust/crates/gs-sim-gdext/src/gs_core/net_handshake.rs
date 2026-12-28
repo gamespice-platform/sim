@@ -139,7 +139,10 @@ mod tests {
     fn a_proxy_is_believed_once_and_only_from_this_machine() {
         let head = "GET / HTTP/1.1\r\nX-Real-IP: 203.0.113.7";
         assert_eq!(client_address("127.0.0.1", head, true), "203.0.113.7");
-        assert_eq!(client_address("::ffff:127.0.0.1", head, true), "203.0.113.7");
+        assert_eq!(
+            client_address("::ffff:127.0.0.1", head, true),
+            "203.0.113.7"
+        );
         assert_eq!(client_address("127.0.0.1", head, false), "127.0.0.1");
         assert_eq!(client_address("198.51.100.2", head, true), "198.51.100.2");
         let twice = format!("{head}\r\nX-Real-IP: 203.0.113.8");

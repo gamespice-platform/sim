@@ -421,8 +421,8 @@ impl ZombieLegs {
             let share = if crawling { CRAWL_STEP } else { 1.0 };
             return 2.0 * step_length(speed, self.look.height) * share;
         }
-        let reach = clampf(remap(self.pace(speed), 1.0, 6.0, 0.6, 1.05), 0.5, 1.1)
-            * self.look.run_stride;
+        let reach =
+            clampf(remap(self.pace(speed), 1.0, 6.0, 0.6, 1.05), 0.5, 1.1) * self.look.run_stride;
         self.legs[0].length * scale * reach / self.run_duty(speed)
     }
 

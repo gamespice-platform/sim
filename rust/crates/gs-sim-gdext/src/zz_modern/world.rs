@@ -269,9 +269,8 @@ fn stow(
     let s = carry.map_or(0.0, |_| read::<f64>(world, &k.sling));
     let Some(figure) = figure.filter(|_| s > 0.0) else {
         model.set_transform(rest);
-        let away = carry.is_some_and(|c| {
-            read::<bool>(c, &k.switching) && read::<f64>(c, &k.swap) >= STOWED_AT
-        });
+        let away = carry
+            .is_some_and(|c| read::<bool>(c, &k.switching) && read::<f64>(c, &k.swap) >= STOWED_AT);
         model.set_visible(!away);
         match figure {
             Some(figure) if !away => place_strap(world, model, rest, figure, 0.0, k),

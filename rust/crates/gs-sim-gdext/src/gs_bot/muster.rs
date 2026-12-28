@@ -47,9 +47,8 @@ impl Jobs {
             self.state.as_slice(),
             self.carrier.as_slice(),
         );
-        !(0..known.len()).any(|t| {
-            known[t] == 1 && state.get(t) == Some(&CARRIED) && carrier.get(t) == Some(&id)
-        })
+        !(0..known.len())
+            .any(|t| known[t] == 1 && state.get(t) == Some(&CARRIED) && carrier.get(t) == Some(&id))
     }
 }
 
@@ -103,9 +102,8 @@ impl GSSimBotMuster {
             else {
                 continue;
             };
-            let home_of = |o: &mut Gd<Object>, t: &Variant| {
-                o.call("home_of", std::slice::from_ref(t))
-            };
+            let home_of =
+                |o: &mut Gd<Object>, t: &Variant| o.call("home_of", std::slice::from_ref(t));
             let own = home_of(&mut objective, &key);
             let enemy = objective.call("enemy_of", &[key.clone(), own]);
             let away = objective
@@ -126,7 +124,8 @@ impl GSSimBotMuster {
                 let Ok(c) = contact.try_to::<Gd<Object>>() else {
                     continue;
                 };
-                if !c.get("alive").booleanize() || c.get("team").try_to::<i64>().ok() != Some(team as i64)
+                if !c.get("alive").booleanize()
+                    || c.get("team").try_to::<i64>().ok() != Some(team as i64)
                 {
                     continue;
                 }

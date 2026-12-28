@@ -35,7 +35,13 @@ impl GSSimClientFrame {
 
     /// Hide and Seek's physics frame.
     #[func]
-    fn input_hide_seek(&self, host: Gd<Object>, delta: f64, use_action: StringName, use_button: i64) {
+    fn input_hide_seek(
+        &self,
+        host: Gd<Object>,
+        delta: f64,
+        use_action: StringName,
+        use_button: i64,
+    ) {
         crate::calls::hit("GSSimClientFrame.input_hide_seek");
         input::hide_seek(self, host, delta, use_action, use_button);
     }
@@ -49,7 +55,12 @@ impl GSSimClientFrame {
 
     /// Deathrun's `[fire, alt, reload]` onto a command; the offline world's own sample takes it too.
     #[func]
-    fn stamp_deathrun(&self, host: Gd<Object>, command: Option<Gd<Object>>, buttons: PackedInt64Array) {
+    fn stamp_deathrun(
+        &self,
+        host: Gd<Object>,
+        command: Option<Gd<Object>>,
+        buttons: PackedInt64Array,
+    ) {
         crate::calls::hit("GSSimClientFrame.stamp_deathrun");
         input::stamp(host, command, &buttons);
     }

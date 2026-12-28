@@ -112,8 +112,9 @@ fn empty(of: &Gd<Object>, name: &StringName, k: &Names) {
 
 /// Whether the game's mode has sides.
 fn team_mode(game: &Gd<Object>, k: &Names) -> bool {
-    held::<Object>(game, &k.mode)
-        .is_some_and(|mut mode| mode.has_method(&k.is_team_mode) && mode.call(&k.is_team_mode, &[]).booleanize())
+    held::<Object>(game, &k.mode).is_some_and(|mut mode| {
+        mode.has_method(&k.is_team_mode) && mode.call(&k.is_team_mode, &[]).booleanize()
+    })
 }
 
 #[godot_api(secondary)]
@@ -185,8 +186,9 @@ impl GSSimFcBotTick {
             };
             write(&mut bots, &k.every, every);
             let tiers = bots.get(&k.tiers);
-            let on = as_object(&tiers)
-                .is_some_and(|mut tiers| tiers.call(&k.applies, &[players.to_variant()]).booleanize());
+            let on = as_object(&tiers).is_some_and(|mut tiers| {
+                tiers.call(&k.applies, &[players.to_variant()]).booleanize()
+            });
             write(&mut bots, &k.tier_on, on);
             let budget = read::<i64>(&bots, &k.scan_budget);
             let scan = if budget <= 0 || players <= budget {
@@ -195,7 +197,12 @@ impl GSSimFcBotTick {
                 (players as f64 / budget as f64).ceil() as i64
             };
             write(&mut world, &k.scan_every, scan);
-            for knob in [&k.sight_far, &k.sight_far_reuse, &k.pair_sight, &k.sight_grid] {
+            for knob in [
+                &k.sight_far,
+                &k.sight_far_reuse,
+                &k.pair_sight,
+                &k.sight_grid,
+            ] {
                 world.set(knob, &bots.get(knob));
             }
             world.set(&k.tiers, &tiers);
@@ -233,7 +240,8 @@ impl GSSimFcBotTick {
             let mode = self.script("bots").get(&k.personas_mode);
             if self.stock_world(world)
                 && mode == world.get(&k.personas_text)
-                && (held::<Object>(world, &k.personas).is_some() || mode == self.constant("personas_off"))
+                && (held::<Object>(world, &k.personas).is_some()
+                    || mode == self.constant("personas_off"))
             {
                 return;
             }
@@ -281,9 +289,9 @@ impl GSSimFcBotTick {
         let aim = float(&self.constant("chest")) * float(&player.call(&k.stand_height, &[])) / 1.8;
         let players = game.call(&k.players, &[]);
         let contacts = held::<Object>(world, &k.native_contacts);
-        let rows = contacts
-            .clone()
-            .and_then(|contacts| self.build_contacts(world, contacts, &players, tick, (eye, aim), teams));
+        let rows = contacts.clone().and_then(|contacts| {
+            self.build_contacts(world, contacts, &players, tick, (eye, aim), teams)
+        });
         self.keep_seen(k, world);
         let hand = self.lap_start();
         let rows = rows.unwrap_or_else(no_rows);
@@ -318,8 +326,19 @@ impl GSSimFcBotTick {
 
     /// The flags as the HUD shows them, or the hill, into GSBotWorld.objective, for the bots' team jobs. Outside those
     /// modes it is empty and every bot roams as in a free-for-all.
-    fn refresh_objective(&self, k: &Names, world: &mut Gd<Object>, game: &Gd<Object>, teams: bool, tick: i64) {
-        let objectives = if teams { held::<Object>(game, &k.objectives) } else { None };
+    fn refresh_objective(
+        &self,
+        k: &Names,
+        world: &mut Gd<Object>,
+        game: &Gd<Object>,
+        teams: bool,
+        tick: i64,
+    ) {
+        let objectives = if teams {
+            held::<Object>(game, &k.objectives)
+        } else {
+            None
+        };
         let ctf = objectives
             .as_ref()
             .and_then(|o| held::<Object>(o, &k.ctf))
@@ -331,7 +350,11 @@ impl GSSimFcBotTick {
                 if let Some(mut objective) = self.objective_of(k, world) {
                     objective.call(
                         &k.set_point,
-                        &[area.get(&k.centre), area.get(&k.radius), hill.get(&k.owner_team)],
+                        &[
+                            area.get(&k.centre),
+                            area.get(&k.radius),
+                            hill.get(&k.owner_team),
+                        ],
                     );
                 }
             } else if let Some(mut objective) = held::<Object>(world, &k.objective) {
@@ -358,7 +381,11 @@ impl GSSimFcBotTick {
                 .iter()
                 .find(|(other, side)| other != flag && side != team)
                 .and_then(|(other, _)| {
-                    as_object(&other.clone().call(&k.capture_area_for, &[team.to_variant(), flags.clone()]))
+                    as_object(
+                        &other
+                            .clone()
+                            .call(&k.capture_area_for, &[team.to_variant(), flags.clone()]),
+                    )
                 })
                 .map_or(Vector3::INF, |area| vec3(&area.get(&k.centre)));
             let state = int(&flag.get(&k.state));
@@ -384,8 +411,16 @@ impl GSSimFcBotTick {
         if read::<bool>(world, &k.musters)
             && let Some(mut muster) = held::<Object>(&objective, &k.muster)
         {
-            let now = tick as f64 / float(&world.get(&k.tick_rate)) + float(&world.get(&k.clock_shift));
-            muster.call(&k.update, &[objective.to_variant(), world.get(&k.contacts), now.to_variant()]);
+            let now =
+                tick as f64 / float(&world.get(&k.tick_rate)) + float(&world.get(&k.clock_shift));
+            muster.call(
+                &k.update,
+                &[
+                    objective.to_variant(),
+                    world.get(&k.contacts),
+                    now.to_variant(),
+                ],
+            );
         }
     }
 
@@ -404,9 +439,14 @@ impl GSSimFcBotTick {
     /// The control point at the front, or the hill of a hill mode.
     fn hill_of(&self, k: &Names, objectives: &Gd<Object>) -> Option<Gd<Object>> {
         if objectives.get(&k.layout).stringify().to_string() == "cp" {
-            return as_object(&self.script("points").call(&k.front_of, &[objectives.to_variant()]));
+            return as_object(
+                &self
+                    .script("points")
+                    .call(&k.front_of, &[objectives.to_variant()]),
+            );
         }
-        let mut manager = held::<Object>(objectives, &k.manager).filter(|manager| MANAGER.extends(manager))?;
+        let mut manager =
+            held::<Object>(objectives, &k.manager).filter(|manager| MANAGER.extends(manager))?;
         as_object(&manager.call(&k.objective, &[k.hill.to_variant()]))
     }
 
@@ -426,7 +466,8 @@ impl GSSimFcBotTick {
             tiers.call(&k.applies, &[rows]).booleanize()
         });
         let got = if applies {
-            contacts.and_then(|of| self.tier_rows(&of, &world.get(&k.brains).call(&k.keys, &[]), tick))
+            contacts
+                .and_then(|of| self.tier_rows(&of, &world.get(&k.brains).call(&k.keys, &[]), tick))
         } else {
             None
         };
@@ -441,7 +482,10 @@ impl GSSimFcBotTick {
                 PackedVector3Array::new().to_variant(),
             ]
         });
-        for (name, rows) in [&k.tier_eyes, &k.tier_looks, &k.tier_ids, &k.tier_at].into_iter().zip(&got) {
+        for (name, rows) in [&k.tier_eyes, &k.tier_looks, &k.tier_ids, &k.tier_at]
+            .into_iter()
+            .zip(&got)
+        {
             script.set(name, rows);
         }
         let mut handed = vec![size(&world.get(&k.contacts)).to_variant()];

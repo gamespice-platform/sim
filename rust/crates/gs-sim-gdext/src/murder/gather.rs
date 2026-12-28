@@ -21,7 +21,11 @@ pub(super) const AIR: i64 = 1;
 pub(super) const MURDERER: i64 = 2;
 
 pub(super) fn v3(v: Vector3) -> Vec3 {
-    Vec3 { x: v.x, y: v.y, z: v.z }
+    Vec3 {
+        x: v.x,
+        y: v.y,
+        z: v.z,
+    }
 }
 
 pub(super) fn gv(v: Vec3) -> Vector3 {
@@ -30,7 +34,10 @@ pub(super) fn gv(v: Vec3) -> Vector3 {
 
 /// `v` raised by `up` metres.
 pub(super) fn over(v: Vec3, up: f64) -> Vec3 {
-    Vec3 { y: v.y + up as f32, ..v }
+    Vec3 {
+        y: v.y + up as f32,
+        ..v
+    }
 }
 
 /// The vector on the floor.
@@ -130,7 +137,9 @@ impl Who {
 
 /// Everybody in the game, in the order they joined.
 pub(super) fn everybody(k: &Names, game: &Obj) -> Vec<Who> {
-    let Some(players) = field::<AnyDictionary>(game, &k.players) else { return Vec::new() };
+    let Some(players) = field::<AnyDictionary>(game, &k.players) else {
+        return Vec::new();
+    };
     let sides = field::<AnyDictionary>(game, &k.sides).unwrap_or_else(crate::any_dict::no_dict);
     players
         .values_array()
@@ -148,14 +157,25 @@ fn one(k: &Names, sides: &AnyDictionary, object: Obj) -> Option<Who> {
     if f.len() < 32 {
         return None;
     }
-    let p = |i: usize| Vec3 { x: f[i] as f32, y: f[i + 1] as f32, z: f[i + 2] as f32 };
+    let p = |i: usize| Vec3 {
+        x: f[i] as f32,
+        y: f[i + 1] as f32,
+        z: f[i + 2] as f32,
+    };
     let at = p(0);
     let crouch = f[30];
-    let height = if crouch > 0.0 { lerpf(EYE, CROUCHED - 0.15, crouch) } else { EYE };
+    let height = if crouch > 0.0 {
+        lerpf(EYE, CROUCHED - 0.15, crouch)
+    } else {
+        EYE
+    };
     let hull = field::<Obj>(&controller, &k.tunables)
         .and_then(|t| field::<f64>(&t, &k.stand_height))
         .unwrap_or(HEIGHT);
-    let side = sides.get(&name.to_variant()).and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0);
+    let side = sides
+        .get(&name.to_variant())
+        .and_then(|v| v.try_to::<i64>().ok())
+        .unwrap_or(0);
     Some(Who {
         id: name.to_string(),
         entity: field(&object, &k.entity_id).unwrap_or(0),

@@ -6,35 +6,119 @@ use crate::names::{names, read, write};
 use crate::weapon::{GSSimWeaponSpread, vec3};
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
-use gs_sim_weapon::shot::{Recoil, RecoilState, Shot, offset_direction, recoil, scatter, seed_of_id};
+use gs_sim_weapon::shot::{
+    Recoil, RecoilState, Shot, offset_direction, recoil, scatter, seed_of_id,
+};
 use gs_sim_weapon::{Posture, Tuning, lerpf};
 
 names!(Keys {
-    append, set,
+    append,
+    set,
     // a behaviour
-    def, state, arsenal, _shown, _pre_recoil_aim, _pre_recoil_crouch, _pre_recoil_move,
+    def,
+    state,
+    arsenal,
+    _shown,
+    _pre_recoil_aim,
+    _pre_recoil_crouch,
+    _pre_recoil_move,
     // an arsenal and its recoil rules
-    tick_rate, recoil_rules, enabled, reset, recovery, build, vertical, horizontal, punch, follow, scale, mult_aim,
-    mult_crouch, mult_air, mult_move,
+    tick_rate,
+    recoil_rules,
+    enabled,
+    reset,
+    recovery,
+    build,
+    vertical,
+    horizontal,
+    punch,
+    follow,
+    scale,
+    mult_aim,
+    mult_crouch,
+    mult_air,
+    mult_move,
     // a definition
-    id, tuning, params, authored_tick_rate, charge_ticks,
+    id,
+    tuning,
+    params,
+    authored_tick_rate,
+    charge_ticks,
     // its ballistics
-    spread_moving, spread_speed_ref, spread_airborne, spread_crouched, min_charge_damage, speed, min_speed,
-    recoil_pitch, recoil_yaw, recoil_recovery, recoil_build, recoil_build_max, recoil_camera, recoil_seed, recoil_aim,
-    recoil_crouch, recoil_braced, recoil_move,
+    spread_moving,
+    spread_speed_ref,
+    spread_airborne,
+    spread_crouched,
+    min_charge_damage,
+    speed,
+    min_speed,
+    recoil_pitch,
+    recoil_yaw,
+    recoil_recovery,
+    recoil_build,
+    recoil_build_max,
+    recoil_camera,
+    recoil_seed,
+    recoil_aim,
+    recoil_crouch,
+    recoil_braced,
+    recoil_move,
     // its loose parameters
-    ramp_ticks, ramp_from, reach, arc_degrees, rays, projectile_id, speed_scales_with_cook,
+    ramp_ticks,
+    ramp_from,
+    reach,
+    arc_degrees,
+    rays,
+    projectile_id,
+    speed_scales_with_cook,
     // a context
-    entity, tick, index, origin, direction, charge, held_ticks, airborne, crouched, sliding, sprinting, wall_running,
-    hurt_tick, aiming, replayed,
+    entity,
+    tick,
+    index,
+    origin,
+    direction,
+    charge,
+    held_ticks,
+    airborne,
+    crouched,
+    sliding,
+    sprinting,
+    wall_running,
+    hurt_tick,
+    aiming,
+    replayed,
     // a shot and a spawn
-    weapon_id, attacker, damage, damage_type, max_range, spread, pellets, pellet_count, fixed_pattern, splash_radius,
-    splash_damage, splash_type, splash_hurts_owner, velocity, owner_entity, gravity_scale, radius, life_ticks,
-    fuse_ticks, meta,
+    weapon_id,
+    attacker,
+    damage,
+    damage_type,
+    max_range,
+    spread,
+    pellets,
+    pellet_count,
+    fixed_pattern,
+    splash_radius,
+    splash_damage,
+    splash_type,
+    splash_hurts_owner,
+    velocity,
+    owner_entity,
+    gravity_scale,
+    radius,
+    life_ticks,
+    fuse_ticks,
+    meta,
     // an outcome
-    shots, spawns, events, recoil, recoil_signed,
+    shots,
+    spawns,
+    events,
+    recoil,
+    recoil_signed,
     // the burst a weapon keeps in its state
-    recoil_n, recoil_tick, recoil_ax, recoil_ay,
+    recoil_n,
+    recoil_tick,
+    recoil_ax,
+    recoil_ay,
 });
 
 thread_local! {
@@ -94,7 +178,11 @@ impl<'a> Weapon<'a> {
                 return Some(v);
             }
         }
-        let params = self.def.get(&self.k.params).try_to::<AnyDictionary>().ok()?;
+        let params = self
+            .def
+            .get(&self.k.params)
+            .try_to::<AnyDictionary>()
+            .ok()?;
         params.get(&key.to_variant())
     }
 
@@ -103,7 +191,10 @@ impl<'a> Weapon<'a> {
     }
 
     fn tune_int(&self, key: &StringName, fallback: i64) -> i64 {
-        self.tune(key).as_ref().and_then(number).map_or(fallback, |n| n as i64)
+        self.tune(key)
+            .as_ref()
+            .and_then(number)
+            .map_or(fallback, |n| n as i64)
     }
 
     /// A number of the ballistics, else the loose parameter of the same name.
@@ -115,7 +206,9 @@ impl<'a> Weapon<'a> {
     }
 
     fn rate(&self) -> i64 {
-        self.arsenal.as_ref().map_or(0, |a| read(a, &self.k.tick_rate))
+        self.arsenal
+            .as_ref()
+            .map_or(0, |a| read(a, &self.k.tick_rate))
     }
 
     fn scaled_ticks(&self, ticks: i64) -> i64 {
@@ -130,7 +223,9 @@ impl<'a> Weapon<'a> {
     fn damage_at(&self, charge: f64, fallback: f64) -> f64 {
         let k = self.k;
         match &self.b {
-            Some(b) => num(b, &k.damage) * lerpf(num(b, &k.min_charge_damage), 1.0, charge.clamp(0.0, 1.0)),
+            Some(b) => {
+                num(b, &k.damage) * lerpf(num(b, &k.min_charge_damage), 1.0, charge.clamp(0.0, 1.0))
+            }
             None => self.tune_float(&k.damage, fallback),
         }
     }
@@ -138,7 +233,11 @@ impl<'a> Weapon<'a> {
     fn speed_at(&self, charge: f64, fallback: f64) -> f64 {
         let k = self.k;
         match &self.b {
-            Some(b) => lerpf(num(b, &k.min_speed), num(b, &k.speed), charge.clamp(0.0, 1.0)),
+            Some(b) => lerpf(
+                num(b, &k.min_speed),
+                num(b, &k.speed),
+                charge.clamp(0.0, 1.0),
+            ),
             None => self.tune_float(&k.speed, fallback),
         }
     }
@@ -163,7 +262,8 @@ impl<'a> Weapon<'a> {
         let (h, k) = (&self.behaviour, self.k);
         [
             or_else(num(b, &k.recoil_aim), num(h, &k._pre_recoil_aim)),
-            or_else(num(b, &k.recoil_crouch), num(h, &k._pre_recoil_crouch)) * num(b, &k.recoil_braced),
+            or_else(num(b, &k.recoil_crouch), num(h, &k._pre_recoil_crouch))
+                * num(b, &k.recoil_braced),
             or_else(num(b, &k.recoil_move), num(h, &k._pre_recoil_move)),
         ]
     }
@@ -258,7 +358,16 @@ impl Use {
     }
 
     /// The fields every ray has.
-    fn aim(&self, shot: &mut Obj, w: &Weapon, damage: f64, reach: f64, pellets: i64, spread: f64, fixed: bool) {
+    fn aim(
+        &self,
+        shot: &mut Obj,
+        w: &Weapon,
+        damage: f64,
+        reach: f64,
+        pellets: i64,
+        spread: f64,
+        fixed: bool,
+    ) {
         let k = w.k;
         write(shot, &k.weapon_id, w.id.clone());
         write(shot, &k.attacker, self.entity);
@@ -311,7 +420,12 @@ impl Use {
         write(spawn, &k.tick, self.posture.tick);
         write(spawn, &k.damage, damage);
         if let Some(b) = &w.b {
-            for key in [&k.damage_type, &k.radius, &k.splash_radius, &k.splash_damage] {
+            for key in [
+                &k.damage_type,
+                &k.radius,
+                &k.splash_radius,
+                &k.splash_damage,
+            ] {
                 spawn.set(key, &b.get(key));
             }
         }
@@ -338,8 +452,16 @@ fn kicked(w: &Weapon, u: &Use, out: &mut Obj, b: &Obj, rules: &Obj) -> Vector3 {
     };
     let kick = crate::any_dict::edit(state, |state| {
         let mut s = RecoilState {
-            n: state.get(&k.recoil_n).as_ref().and_then(number).map(|n| n as i64),
-            tick: state.get(&k.recoil_tick).as_ref().and_then(number).map(|n| n as i64),
+            n: state
+                .get(&k.recoil_n)
+                .as_ref()
+                .and_then(number)
+                .map(|n| n as i64),
+            tick: state
+                .get(&k.recoil_tick)
+                .as_ref()
+                .and_then(number)
+                .map(|n| n as i64),
             ax: state.get(&k.recoil_ax).as_ref().and_then(number),
             ay: state.get(&k.recoil_ay).as_ref().and_then(number),
         };
@@ -369,7 +491,9 @@ impl GSSimWeaponUse {
     fn beam(&self, behaviour: Obj, ctx: Obj, out: Obj, mut shot: Obj, b: Option<Obj>) {
         crate::calls::hit("GSSimWeaponUse.beam");
         KEYS.with(|k| {
-            let Some(w) = Weapon::new(behaviour, b, k) else { return };
+            let Some(w) = Weapon::new(behaviour, b, k) else {
+                return;
+            };
             let u = Use::new(&ctx, k);
             let mut damage = w.own(&k.damage, 8.0);
             let ramp = w.scaled_ticks(w.tune_int(&k.ramp_ticks, 0));
@@ -386,9 +510,21 @@ impl GSSimWeaponUse {
                     spread_crouched: num(b, &k.spread_crouched),
                     ..Tuning::default()
                 }
-                .spread_for(u.posture.speed, u.posture.airborne, u.posture.crouched)
+                .spread_for(
+                    u.posture.speed,
+                    u.posture.airborne,
+                    u.posture.crouched,
+                )
             });
-            u.aim(&mut shot, &w, damage, w.own(&k.max_range, 20.0), 1, spread, false);
+            u.aim(
+                &mut shot,
+                &w,
+                damage,
+                w.own(&k.max_range, 20.0),
+                1,
+                spread,
+                false,
+            );
             u.scatter(&shot, 1, spread, false, k);
             push(&out, &k.shots, &shot.to_variant(), k);
         });
@@ -399,7 +535,9 @@ impl GSSimWeaponUse {
     fn melee(&self, behaviour: Obj, ctx: Obj, out: Obj, mut shot: Obj, b: Option<Obj>) {
         crate::calls::hit("GSSimWeaponUse.melee");
         KEYS.with(|k| {
-            let Some(w) = Weapon::new(behaviour, b, k) else { return };
+            let Some(w) = Weapon::new(behaviour, b, k) else {
+                return;
+            };
             let u = Use::new(&ctx, k);
             let reach = match &w.b {
                 Some(b) => num(b, &k.max_range),
@@ -407,7 +545,15 @@ impl GSSimWeaponUse {
             };
             let rays = w.tune_int(&k.rays, 3).max(1);
             let spread = w.tune_float(&k.arc_degrees, 30.0) * 0.5;
-            u.aim(&mut shot, &w, w.damage_at(u.charge, 50.0), reach, rays, spread, true);
+            u.aim(
+                &mut shot,
+                &w,
+                w.damage_at(u.charge, 50.0),
+                reach,
+                rays,
+                spread,
+                true,
+            );
             u.scatter(&shot, rays, spread, true, k);
             push(&out, &k.shots, &shot.to_variant(), k);
         });
@@ -418,7 +564,9 @@ impl GSSimWeaponUse {
     fn projectile(&self, behaviour: Obj, ctx: Obj, mut out: Obj, mut spawn: Obj, b: Option<Obj>) {
         crate::calls::hit("GSSimWeaponUse.projectile");
         KEYS.with(|k| {
-            let Some(w) = Weapon::new(behaviour, b, k) else { return };
+            let Some(w) = Weapon::new(behaviour, b, k) else {
+                return;
+            };
             let u = Use::new(&ctx, k);
             let mut direction = u.direction;
             if let Some(b) = &w.b {
@@ -427,7 +575,11 @@ impl GSSimWeaponUse {
                     None => write(&mut out, &k.recoil, w.flat_recoil(b, 1.0)),
                 }
                 write(&mut spawn, &k.gravity_scale, num(b, &k.gravity_scale));
-                write(&mut spawn, &k.life_ticks, w.scaled_ticks(read(b, &k.life_ticks)));
+                write(
+                    &mut spawn,
+                    &k.life_ticks,
+                    w.scaled_ticks(read(b, &k.life_ticks)),
+                );
             }
             let velocity = direction * w.speed_at(u.charge, 60.0) as f32;
             u.launch(&mut spawn, &w, velocity, w.damage_at(u.charge, 50.0));
@@ -442,7 +594,9 @@ impl GSSimWeaponUse {
     fn thrown(&self, behaviour: Obj, ctx: Obj, out: Obj, mut spawn: Obj, b: Option<Obj>) {
         crate::calls::hit("GSSimWeaponUse.thrown");
         KEYS.with(|k| {
-            let Some(w) = Weapon::new(behaviour, b, k) else { return };
+            let Some(w) = Weapon::new(behaviour, b, k) else {
+                return;
+            };
             let u = Use::new(&ctx, k);
             let fuse = w.scaled_ticks(w.tune_int(&k.fuse_ticks, 256));
             let cook = w.scaled_ticks(read(&w.def, &k.charge_ticks));
@@ -464,8 +618,16 @@ impl GSSimWeaponUse {
             u.launch(&mut spawn, &w, velocity, w.own(&k.damage, 0.0));
             write(&mut spawn, &k.fuse_ticks, left);
             if let Some(b) = &w.b {
-                write(&mut spawn, &k.gravity_scale, num(b, &k.gravity_scale).max(1.0));
-                write(&mut spawn, &k.life_ticks, w.scaled_ticks(read(b, &k.life_ticks)).max(left + 1));
+                write(
+                    &mut spawn,
+                    &k.gravity_scale,
+                    num(b, &k.gravity_scale).max(1.0),
+                );
+                write(
+                    &mut spawn,
+                    &k.life_ticks,
+                    w.scaled_ticks(read(b, &k.life_ticks)).max(left + 1),
+                );
             }
             if left <= 0 {
                 let mut e = VarDictionary::new();
@@ -493,7 +655,9 @@ impl GSSimWeaponUse {
     ) {
         crate::calls::hit("GSSimWeaponUse.hitscan");
         KEYS.with(|k| {
-            let Some(mut w) = Weapon::new(behaviour, b, k) else { return };
+            let Some(mut w) = Weapon::new(behaviour, b, k) else {
+                return;
+            };
             let u = Use::new(&ctx, k);
             let spread = w.own(&k.spread, 0.0);
             let (pellets, fixed) = match &w.b {
@@ -501,21 +665,47 @@ impl GSSimWeaponUse {
                 None => (w.tune_int(&k.pellets, 1), false),
             };
             let damage = w.damage_at(u.charge, 20.0);
-            u.aim(&mut shot, &w, damage, w.own(&k.max_range, 200.0), pellets, spread, fixed);
+            u.aim(
+                &mut shot,
+                &w,
+                damage,
+                w.own(&k.max_range, 200.0),
+                pellets,
+                spread,
+                fixed,
+            );
             let rules = w.rules();
             let mut fired = false;
             if let Some(b) = w.b.clone() {
-                for key in [&k.splash_radius, &k.splash_damage, &k.splash_type, &k.splash_hurts_owner] {
+                for key in [
+                    &k.splash_radius,
+                    &k.splash_damage,
+                    &k.splash_type,
+                    &k.splash_hurts_owner,
+                ] {
                     shot.set(key, &b.get(key));
                 }
                 let own = w.own_posture(&b);
                 if let Some(cones) = cones {
-                    fired = whole(&mut w, &u, &mut out, &mut shot, &b, rules.as_ref(), own, cones, (pellets, fixed));
+                    fired = whole(
+                        &mut w,
+                        &u,
+                        &mut out,
+                        &mut shot,
+                        &b,
+                        rules.as_ref(),
+                        own,
+                        cones,
+                        (pellets, fixed),
+                    );
                 }
                 if rules.is_none() {
                     let p = &u.posture;
                     let mut scale = w.any_rules().map_or(1.0, |r| num(&r, &k.scale));
-                    for (on, factor) in [p.aiming, p.crouched, p.airborne || p.speed >= 0.5].into_iter().zip(own) {
+                    for (on, factor) in [p.aiming, p.crouched, p.airborne || p.speed >= 0.5]
+                        .into_iter()
+                        .zip(own)
+                    {
                         if on {
                             scale *= factor;
                         }
@@ -575,7 +765,11 @@ fn whole(
         write(out, &k.recoil, Vector2::new(pitch as f32, yaw as f32));
         write(out, &k.recoil_recovery, row[2]);
         write(out, &k.recoil_signed, true);
-        write(shot, &k.direction, Vector3::new(x as f32, y as f32, z as f32));
+        write(
+            shot,
+            &k.direction,
+            Vector3::new(x as f32, y as f32, z as f32),
+        );
     }
     true
 }

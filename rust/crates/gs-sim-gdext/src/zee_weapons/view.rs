@@ -126,8 +126,8 @@ impl GSSimZeeView {
                 );
             }
 
-            let mut time = held::<Object>(&view, &k.art)
-                .map_or(BARE_AIM_TIME, |art| read(&art, &k.aim_time));
+            let mut time =
+                held::<Object>(&view, &k.art).map_or(BARE_AIM_TIME, |art| read(&art, &k.aim_time));
             if let Some([own, sway, _]) = ruled(&rules) {
                 if own > 0.0 {
                     time = own;
@@ -208,7 +208,10 @@ fn release(view: &mut Gd<Node3D>, delta: f64, k: &ViewNames) {
     write(view, &k.release, left);
     if let Some(mut pose) = held::<Object>(view, &k.pose) {
         let at: f64 = read(view, &k.release_at);
-        pose.call(&k.set_reload_release, &[at.to_variant(), ease(left).to_variant()]);
+        pose.call(
+            &k.set_reload_release,
+            &[at.to_variant(), ease(left).to_variant()],
+        );
     }
     if left <= 0.0
         && read::<f64>(view, &k.reload_fraction) <= 0.0

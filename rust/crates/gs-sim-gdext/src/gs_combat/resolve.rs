@@ -226,7 +226,13 @@ static TRACERS: Stock = Stock::new(
 );
 static RESOLVERS: Stock = Stock::new(
     "gs_damage_resolver.gd",
-    &["resolve", "is_critical", "reflection", "are_team_mates", "_same_team"],
+    &[
+        "resolve",
+        "is_critical",
+        "reflection",
+        "are_team_mates",
+        "_same_team",
+    ],
 );
 pub(super) static HEALTHS: Stock = Stock::new("gs_health.gd", &["apply"]);
 static LIMITERS: Stock = Stock::new("gs_rate_limiter.gd", &["allow"]);
@@ -270,7 +276,10 @@ pub(super) fn dictionary(of: &Gd<impl Inherits<Object>>, name: &StringName) -> V
 }
 
 pub(super) fn callable(of: &Obj, name: &StringName) -> Option<Callable> {
-    of.get(name).try_to::<Callable>().ok().filter(Callable::is_valid)
+    of.get(name)
+        .try_to::<Callable>()
+        .ok()
+        .filter(Callable::is_valid)
 }
 
 /// The object a dictionary holds under an entity id, if it is still alive.
@@ -322,7 +331,8 @@ impl Bodies {
             let Some(node) = item.try_to::<Option<Gd<Node3D>>>().ok().flatten() else {
                 continue;
             };
-            out.ids.push(ids.get(&node.instance_id()).copied().unwrap_or(0));
+            out.ids
+                .push(ids.get(&node.instance_id()).copied().unwrap_or(0));
             let offset: Vector3 = read(&node, &k.bounds_offset);
             out.sets.push(HitSet {
                 centre: v3(node.get_global_transform() * offset),
@@ -403,7 +413,10 @@ struct Met {
 /// `GSTrace._world_ray`, keeping what the last ray met.
 struct Space {
     /// `None` for a trace without a world (every ray misses) or with a `_world_ray` of its own.
-    direct: Option<(Gd<PhysicsDirectSpaceState3D>, Gd<PhysicsRayQueryParameters3D>)>,
+    direct: Option<(
+        Gd<PhysicsDirectSpaceState3D>,
+        Gd<PhysicsRayQueryParameters3D>,
+    )>,
     own: bool,
     trace: Obj,
     first: Array<Rid>,
@@ -558,11 +571,7 @@ impl WorldTrace for Space {
                 .unwrap_or(-1),
             material: None,
         });
-        Some(struck(
-            f64::from(start.distance_to(point)),
-            point,
-            normal,
-        ))
+        Some(struck(f64::from(start.distance_to(point)), point, normal))
     }
 }
 
@@ -831,7 +840,9 @@ impl Desk {
             let allowed = if LIMITERS.own(&limiter) == 0 {
                 allow(k, &mut limiter, attacker)
             } else {
-                limiter.call(&k.allow, &[attacker.to_variant()]).booleanize()
+                limiter
+                    .call(&k.allow, &[attacker.to_variant()])
+                    .booleanize()
             };
             if !allowed {
                 return Some("shot rate exceeded");
@@ -863,11 +874,7 @@ impl Desk {
         if self.script.is_none() {
             self.script = godot::tools::try_load::<GDScript>(DAMAGE).ok();
         }
-        self.script
-            .as_mut()?
-            .call(&k.new, &[])
-            .try_to::<Obj>()
-            .ok()
+        self.script.as_mut()?.call(&k.new, &[]).try_to::<Obj>().ok()
     }
 
     /// `resolve_shot`.
@@ -1038,8 +1045,7 @@ impl Desk {
         for (at, skip) in skip.iter_mut().enumerate() {
             let bounds = &self.bodies.sets[at];
             // The bounds first: nearly every body is far from the muzzle.
-            let near =
-                f64::from(vector(bounds.centre).distance_to(flight.origin)) <= bounds.radius;
+            let near = f64::from(vector(bounds.centre).distance_to(flight.origin)) <= bounds.radius;
             let mut node = self.bodies.nodes[at].clone();
             let holds = near
                 && node
@@ -1125,7 +1131,8 @@ impl Desk {
                         wear.strength = round.pen.strength(power);
                     }
                     let at = (set, index);
-                    let hurt = self.strike(k, shot, flight, dir, at, point, distance + walked, wear);
+                    let hurt =
+                        self.strike(k, shot, flight, dir, at, point, distance + walked, wear);
                     let Some(round) = passing.filter(|r| hurt && r.pen.players) else {
                         return point;
                     };
@@ -1413,8 +1420,7 @@ impl Desk {
         let radius: f64 = read(shot, &k.splash_radius);
         let full: f64 = read(shot, &k.splash_damage);
         let scale: f64 = read(&self.config, &k.damage_scale);
-        let kind =
-            held::<Object>(shot, &k.splash_type).or_else(|| self.damage_type(k, shot));
+        let kind = held::<Object>(shot, &k.splash_type).or_else(|| self.damage_type(k, shot));
         self.pure.types = kind.iter().map(|t| type_of(k, t)).collect();
         let weapon: StringName = read(shot, &k.weapon_id);
         let tick: i64 = read(shot, &k.tick);
@@ -1497,8 +1503,7 @@ impl Desk {
         let rules = &self.pure.rules;
         if row.is_self_inflicted() {
             out.push(("self", kind.self_scale));
-        } else if Resolver::are_team_mates(&self.teams, row.attacker, row.victim)
-        {
+        } else if Resolver::are_team_mates(&self.teams, row.attacker, row.victim) {
             out.push(("friendly", rules.friendly_scale * kind.friendly_scale));
         }
         if rules.falloff && row.distance > 0.0 {
@@ -1816,9 +1821,7 @@ fn judge(k: &Keys, resolver: &Obj, damage: &mut Obj) {
         distance: read(damage, &k.distance),
         tick: read(damage, &k.tick),
         weapon: Some(0),
-        ignores_teams: context
-            .get("ignores_teams")
-            .is_some_and(|v| v.booleanize()),
+        ignores_teams: context.get("ignores_teams").is_some_and(|v| v.booleanize()),
         ..Damage::new(attacker, victim, read(damage, &k.amount), Some(0))
     };
     desk.settle(k, damage, &mut context, row, Vec::new());
@@ -1904,9 +1907,13 @@ fn deal(k: &Keys, manager: &mut Obj, damage: &mut Obj) {
         let fallback = held::<Object>(manager, &k.config)
             .map(|c| read::<StringName>(&c, &k.default_damage_type))
             .unwrap_or_default();
-        let kind = [StringName::default(), fallback]
-            .iter()
-            .find_map(|n| types.get(&n.clone())?.try_to::<Option<Obj>>().ok().flatten());
+        let kind = [StringName::default(), fallback].iter().find_map(|n| {
+            types
+                .get(&n.clone())?
+                .try_to::<Option<Obj>>()
+                .ok()
+                .flatten()
+        });
         write(damage, &k.kind, kind);
     }
     if RESOLVERS.own(&resolver) != 0 {
@@ -1961,9 +1968,13 @@ fn blast(
     let kind = kind.or_else(|| {
         let types = dictionary(manager, &k.damage_types);
         let fallback: StringName = read(&desk.config, &k.default_damage_type);
-        [StringName::default(), fallback]
-            .iter()
-            .find_map(|n| types.get(&n.clone())?.try_to::<Option<Obj>>().ok().flatten())
+        [StringName::default(), fallback].iter().find_map(|n| {
+            types
+                .get(&n.clone())?
+                .try_to::<Option<Obj>>()
+                .ok()
+                .flatten()
+        })
     });
     let scale: f64 = read(&desk.config, &k.damage_scale);
     write(&mut desk.trace, &k.exclude, VarArray::new());
@@ -2136,9 +2147,7 @@ impl GSSimCombatShots {
             let mut flight = desk.flight(k, &shot);
             desk.pure.types = kind.iter().map(|t| type_of(k, t)).collect();
             flight.kind = kind;
-            flight.round = pen
-                .as_ref()
-                .and_then(|p| Round::open(k, &manager, p, 1.0));
+            flight.round = pen.as_ref().and_then(|p| Round::open(k, &manager, p, 1.0));
             let hidden: Vec<InstanceId> = any_dict::array(excluded)
                 .iter_shared()
                 .filter_map(|v| Some(v.try_to::<Option<Obj>>().ok()??.instance_id()))
@@ -2187,23 +2196,41 @@ impl Caster {
 
     /// The set registered for `entity`.
     pub(crate) fn body_of(&self, entity: i64) -> Option<InstanceId> {
-        let at = self.bodies.ids.iter().position(|&id| id == entity && id != 0)?;
+        let at = self
+            .bodies
+            .ids
+            .iter()
+            .position(|&id| id == entity && id != 0)?;
         Some(self.bodies.nodes[at].instance_id())
     }
 
     /// `GSHitboxSet.contains_point`.
     pub(crate) fn contains(&mut self, body: InstanceId, point: Vector3) -> bool {
-        let Some(at) = self.bodies.nodes.iter().position(|n| n.instance_id() == body) else {
+        let Some(at) = self
+            .bodies
+            .nodes
+            .iter()
+            .position(|n| n.instance_id() == body)
+        else {
             return false;
         };
-        if f64::from(vector(self.bodies.sets[at].centre).distance_to(point)) > self.bodies.sets[at].radius {
+        if f64::from(vector(self.bodies.sets[at].centre).distance_to(point))
+            > self.bodies.sets[at].radius
+        {
             return false;
         }
-        KEYS.with(|k| self.bodies.nearest(k, at, point, 0.0)).is_some()
+        KEYS.with(|k| self.bodies.nearest(k, at, point, 0.0))
+            .is_some()
     }
 
     /// The nearest thing along unit `dir` within `max`, seeing none of `hidden`.
-    pub(crate) fn ray(&mut self, from: Vector3, dir: Vector3, max: f64, hidden: &[InstanceId]) -> Option<Cast> {
+    pub(crate) fn ray(
+        &mut self,
+        from: Vector3,
+        dir: Vector3,
+        max: f64,
+        hidden: &[InstanceId],
+    ) -> Option<Cast> {
         KEYS.with(|k| self.bodies.ready(k, v3(from), v3(dir), max));
         let skip: Vec<bool> = self
             .bodies
@@ -2211,7 +2238,14 @@ impl Caster {
             .iter()
             .map(|n| hidden.contains(&n.instance_id()))
             .collect();
-        let found = trace_ray(&mut self.space, &mut self.bodies.sets, &skip, v3(from), v3(dir), max);
+        let found = trace_ray(
+            &mut self.space,
+            &mut self.bodies.sets,
+            &skip,
+            v3(from),
+            v3(dir),
+            max,
+        );
         if let Some(observer) = &self.observer {
             let reach = found.as_ref().map_or(max, Found::distance);
             observer.call(&[from.to_variant(), dir.to_variant(), reach.to_variant()]);
@@ -2222,7 +2256,9 @@ impl Caster {
                 normal: vector(hit.normal),
                 body: None,
             },
-            Found::Body { set, point, normal, .. } => Cast {
+            Found::Body {
+                set, point, normal, ..
+            } => Cast {
                 point: vector(point),
                 normal: vector(normal),
                 body: Some(self.bodies.nodes[set].clone()),

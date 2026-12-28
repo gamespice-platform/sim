@@ -102,11 +102,15 @@ impl GSSimNavPoly {
     fn island_triangles(&self, islands: PackedInt32Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimNavPoly.island_triangles");
         let wanted = islands.as_slice();
-        self.index.as_ref().map_or_else(PackedFloat64Array::new, |x| {
-            PackedFloat64Array::from(x.triangle_rows(|i| {
-                self.island_of.get(i).is_some_and(|own| wanted.contains(own))
-            }))
-        })
+        self.index
+            .as_ref()
+            .map_or_else(PackedFloat64Array::new, |x| {
+                PackedFloat64Array::from(x.triangle_rows(|i| {
+                    self.island_of
+                        .get(i)
+                        .is_some_and(|own| wanted.contains(own))
+                }))
+            })
     }
 
     /// Whether [param at] is over island [param island], within [param reach] metres up or down. False when this was
@@ -114,8 +118,8 @@ impl GSSimNavPoly {
     #[func]
     pub(crate) fn on_island(&self, island: i32, at: Vector3, reach: f64) -> bool {
         crate::calls::hit("GSSimNavPoly.on_island");
-        self.index.as_ref().is_some_and(|x| {
-            x.stands(v3(at), reach, |i| self.island_of.get(i) == Some(&island))
-        })
+        self.index
+            .as_ref()
+            .is_some_and(|x| x.stands(v3(at), reach, |i| self.island_of.get(i) == Some(&island)))
     }
 }

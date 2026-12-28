@@ -100,7 +100,12 @@ impl GSSimNpcAiAvoid {
     #[func(gd_self)]
     fn advance(mut this: Gd<Self>, tick: i64, delta: f64, forget_ticks: i64) {
         crate::calls::hit("GSSimNpcAiAvoid.advance");
-        let sources: Vec<Variant> = this.bind().agents.iter().map(|a| a.source.clone()).collect();
+        let sources: Vec<Variant> = this
+            .bind()
+            .agents
+            .iter()
+            .map(|a| a.source.clone())
+            .collect();
         // A source may be script: nothing is borrowed while it answers.
         let now: Vec<Option<Vector3>> = sources
             .iter()

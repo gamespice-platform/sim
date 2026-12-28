@@ -315,9 +315,15 @@ impl Mind {
         };
         self.aim_target = id;
         self.aim_seen_at = now;
-        self.react_at =
-            self.aim
-                .engage(resumed, now, off, p.reaction, p.react_jitter, p.notice, p.aim_error);
+        self.react_at = self.aim.engage(
+            resumed,
+            now,
+            off,
+            p.reaction,
+            p.react_jitter,
+            p.notice,
+            p.aim_error,
+        );
         if !resumed {
             self.engaged_at = now;
         }

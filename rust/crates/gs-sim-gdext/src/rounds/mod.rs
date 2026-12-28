@@ -138,10 +138,7 @@ impl GSSimRoundFrame {
         self.slots = slots
             .iter_shared()
             .filter_map(|(id, slot)| {
-                Some((
-                    id.try_to::<StringName>().ok()?,
-                    slot.try_to::<i64>().ok()?,
-                ))
+                Some((id.try_to::<StringName>().ok()?, slot.try_to::<i64>().ok()?))
             })
             .collect();
     }
@@ -256,7 +253,13 @@ impl GSSimRoundFrame {
         crowd: Obj,
     ) {
         crate::calls::hit("GSSimRoundFrame.lights");
-        self.shine(&players, own.map(|own| own.instance_id()), own_eye, allowed, crowd);
+        self.shine(
+            &players,
+            own.map(|own| own.instance_id()),
+            own_eye,
+            allowed,
+            crowd,
+        );
     }
 
     /// One recorded frame of the killcam: a row for each player by its id as text.

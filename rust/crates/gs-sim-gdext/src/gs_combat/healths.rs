@@ -81,9 +81,15 @@ impl GSSimHealths {
         crate::calls::hit("GSSimHealths.tick_players");
         let (mut combat, mut table) = (combat, table);
         KEYS.with(|k| {
-            let ids = (TABLES.own(&table) == 0).then(|| crate::any_dict::element(&table.get(&k.by_key)));
+            let ids =
+                (TABLES.own(&table) == 0).then(|| crate::any_dict::element(&table.get(&k.by_key)));
             let mut origins = (COMBATS.own(&combat) == 0)
-                .then(|| combat.get(&k.origins).try_to::<Dictionary<i64, Vector3>>().ok())
+                .then(|| {
+                    combat
+                        .get(&k.origins)
+                        .try_to::<Dictionary<i64, Vector3>>()
+                        .ok()
+                })
                 .flatten();
             for (key, mut health) in living(&healths) {
                 step(k, &mut health, tick, delta, false);
@@ -148,10 +154,7 @@ fn step(k: &Keys, health: &mut Gd<Object>, tick: i64, delta: f64, stock: bool) {
             .try_to::<i64>()
             .unwrap_or(0)
     } else {
-        delay_ticks(
-            read(health, &k.regen_delay_sec),
-            read(health, &k.tick_rate),
-        )
+        delay_ticks(read(health, &k.regen_delay_sec), read(health, &k.tick_rate))
     };
     if tick - read::<i64>(health, &k.last_damage_tick) < delay {
         return;
@@ -169,7 +172,10 @@ fn step(k: &Keys, health: &mut Gd<Object>, tick: i64, delta: f64, stock: bool) {
     write(health, &k.health, ceiling.min(before + per_second * delta));
     let now: f64 = read(health, &k.health);
     if now > before {
-        health.emit_signal(&k.healed, &[(now - before).to_variant(), 0_i64.to_variant()]);
+        health.emit_signal(
+            &k.healed,
+            &[(now - before).to_variant(), 0_i64.to_variant()],
+        );
     }
 }
 

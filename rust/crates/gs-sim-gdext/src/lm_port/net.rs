@@ -125,13 +125,7 @@ impl GSSimLookAtMeNet {
     /// One player's tick. On the authority the whole game ticks as one; a predicting client simulates its one player:
     /// the same controller, the same command, the same doors excluded.
     #[func]
-    fn simulate(
-        &self,
-        behaviour: Gd<Object>,
-        tick: i64,
-        delta: f64,
-        timer_scale: f64,
-    ) {
+    fn simulate(&self, behaviour: Gd<Object>, tick: i64, delta: f64, timer_scale: f64) {
         crate::calls::hit("GSSimLookAtMeNet.simulate");
         let Some(mut player) = m::held(&behaviour, "player") else {
             return;

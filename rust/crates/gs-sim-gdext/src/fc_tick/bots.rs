@@ -99,7 +99,16 @@ impl GSSimFcBotTick {
     ) {
         let mut pending = VarArray::new().to_variant();
         let part = self.phase_start();
-        self.begin_all(game, world, players, minds, tick, tick_rate, out, &mut pending);
+        self.begin_all(
+            game,
+            world,
+            players,
+            minds,
+            tick,
+            tick_rate,
+            out,
+            &mut pending,
+        );
         self.phase(BEGIN, part);
         if size(&pending) == 0 {
             return;
@@ -239,13 +248,16 @@ impl GSSimFcBotTick {
         if !thinking.is_empty() {
             let setup = self.lap_start();
             if self.set_up(&mut native, game, world, players, minds) {
-                pending.call("append_array", &[Array::<i64>::from_iter(
-                    ints(&native.call("thinking", &[]))
-                        .as_slice()
-                        .iter()
-                        .map(|&i| i as i64),
-                )
-                .to_variant()]);
+                pending.call(
+                    "append_array",
+                    &[Array::<i64>::from_iter(
+                        ints(&native.call("thinking", &[]))
+                            .as_slice()
+                            .iter()
+                            .map(|&i| i as i64),
+                    )
+                    .to_variant()],
+                );
             } else {
                 let rows = ints(&native.call("thinking", &[]));
                 self.stand_rows(&rows, minds, &state, out);
@@ -290,7 +302,11 @@ impl GSSimFcBotTick {
         } else {
             woken_in
         };
-        let woken: PackedInt32Array = longs(&list).as_slice().iter().map(|&id| id as i32).collect();
+        let woken: PackedInt32Array = longs(&list)
+            .as_slice()
+            .iter()
+            .map(|&id| id as i32)
+            .collect();
         let Some(mut table) = object(&state, "_table") else {
             return PackedFloat64Array::new();
         };
@@ -639,15 +655,7 @@ impl GSSimFcBotTick {
             &[pending.clone(), minds.clone(), brains.clone(), mes.clone()],
         );
         let threads = int(&self.script("threads").get("threads")).max(1);
-        let words = GSSimBotSeats::run_rows(
-            seats,
-            all,
-            bodies,
-            Some(world),
-            now,
-            threads,
-            out,
-        );
+        let words = GSSimBotSeats::run_rows(seats, all, bodies, Some(world), now, threads, out);
         let left = ints(&native.call(
             "thought",
             &[

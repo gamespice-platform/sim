@@ -69,7 +69,14 @@ fn faded(colour: Color, alpha: f32) -> Color {
     Color::from_rgba(colour.r, colour.g, colour.b, alpha)
 }
 
-fn ring(canvas: &mut Gd<CanvasItem>, at: Vector2, radius: f32, points: i32, colour: Color, width: f32) {
+fn ring(
+    canvas: &mut Gd<CanvasItem>,
+    at: Vector2,
+    radius: f32,
+    points: i32,
+    colour: Color,
+    width: f32,
+) {
     canvas
         .draw_arc_ex(at, radius, 0.0, TAU, points, colour)
         .width(width)
@@ -139,9 +146,9 @@ fn spread(own: &[Drawn]) -> Option<(Vector2, f32)> {
     for piece in own {
         centre += piece.at * (piece.mass / mass) as f32;
     }
-    let radius = own
-        .iter()
-        .fold(0.0_f32, |most, p| most.max(centre.distance_to(p.at) + p.radius as f32));
+    let radius = own.iter().fold(0.0_f32, |most, p| {
+        most.max(centre.distance_to(p.at) + p.radius as f32)
+    });
     Some((centre, radius))
 }
 
@@ -341,7 +348,13 @@ impl GSSimHungerCanvas {
         let canvas = &mut canvas;
         canvas.draw_rect(view, void);
         canvas.draw_rect(arena, floor);
-        clouds(canvas, view, arena, anchor, floor.lerp(Color::WHITE, CLOUD_WHITEN));
+        clouds(
+            canvas,
+            view,
+            arena,
+            anchor,
+            floor.lerp(Color::WHITE, CLOUD_WHITEN),
+        );
 
         let (end, far) = (view.position + view.size, arena.position + arena.size);
         let near = Vector2::new(
@@ -352,14 +365,26 @@ impl GSSimHungerCanvas {
         let mut x = (view.position.x / GRID_STEP).floor() * GRID_STEP;
         while x <= end.x {
             if x >= arena.position.x && x <= far.x {
-                line(canvas, Vector2::new(x, near.y), Vector2::new(x, last.y), grid, 1.0);
+                line(
+                    canvas,
+                    Vector2::new(x, near.y),
+                    Vector2::new(x, last.y),
+                    grid,
+                    1.0,
+                );
             }
             x += GRID_STEP;
         }
         let mut y = (view.position.y / GRID_STEP).floor() * GRID_STEP;
         while y <= end.y {
             if y >= arena.position.y && y <= far.y {
-                line(canvas, Vector2::new(near.x, y), Vector2::new(last.x, y), grid, 1.0);
+                line(
+                    canvas,
+                    Vector2::new(near.x, y),
+                    Vector2::new(last.x, y),
+                    grid,
+                    1.0,
+                );
             }
             y += GRID_STEP;
         }
@@ -413,12 +438,19 @@ impl GSSimHungerCanvas {
             };
             let radius = meta
                 .get("radius")
-                .and_then(|v| v.try_to::<f64>().ok().or_else(|| v.try_to::<i64>().ok().map(|n| n as f64)))
+                .and_then(|v| {
+                    v.try_to::<f64>()
+                        .ok()
+                        .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
+                })
                 .unwrap_or_default() as f32;
             if !seen(view, at, radius) {
                 continue;
             }
-            let effect = meta.get("effect").map(|v| v.stringify().to_string()).unwrap_or_default();
+            let effect = meta
+                .get("effect")
+                .map(|v| v.stringify().to_string())
+                .unwrap_or_default();
             let colour = meta
                 .get("colour")
                 .map(|v| v.stringify())
@@ -456,7 +488,8 @@ impl GSSimHungerCanvas {
         colours: PackedColorArray,
     ) {
         crate::calls::hit("GSSimHungerCanvas.field_items");
-        let (Some(fruit), Some(items)) = (scatter(&field, "fruit"), scatter(&field, "items")) else {
+        let (Some(fruit), Some(items)) = (scatter(&field, "fruit"), scatter(&field, "items"))
+        else {
             return;
         };
         let planted = read::<VarDictionary>(&field, &"_planted".into()).unwrap_or_default();
@@ -486,7 +519,9 @@ impl GSSimHungerCanvas {
                 canvas.draw_rect(Rect2::new(at - half, half * 2.0), tint);
                 ring(canvas, at, radius, 20, tint.lightened(0.3), 2.0);
             } else {
-                let row = planted.get(index).and_then(|v| v.try_to::<VarDictionary>().ok());
+                let row = planted
+                    .get(index)
+                    .and_then(|v| v.try_to::<VarDictionary>().ok());
                 let at = row
                     .as_ref()
                     .and_then(|r| r.get("position"))
@@ -517,7 +552,10 @@ impl GSSimHungerCanvas {
         let shots = read::<VarDictionary>(&world, &"_shots".into()).unwrap_or_default();
         let tick = read::<i64>(&world, &"_tick".into()).unwrap_or_default();
         let rate = read::<i64>(&world, &"tick_rate".into()).unwrap_or(1).max(1);
-        let mut keys: Vec<i64> = shots.keys_shared().filter_map(|k| k.try_to().ok()).collect();
+        let mut keys: Vec<i64> = shots
+            .keys_shared()
+            .filter_map(|k| k.try_to().ok())
+            .collect();
         keys.sort_unstable();
         let canvas = &mut canvas;
         for key in keys {
@@ -541,7 +579,12 @@ impl GSSimHungerCanvas {
     /// Moves every beacon's ripple on in `beacons` (player id to seconds into it), starting one for a monster just
     /// beaconed and dropping one whose monster is not, or is dead. Answers the ids that rippled.
     #[func]
-    fn beacons_advance(&self, monsters: AnyArray, mut beacons: VarDictionary, delta: f64) -> PackedInt64Array {
+    fn beacons_advance(
+        &self,
+        monsters: AnyArray,
+        mut beacons: VarDictionary,
+        delta: f64,
+    ) -> PackedInt64Array {
         crate::calls::hit("GSSimHungerCanvas.beacons_advance");
         let names = &self.names;
         let mut pinged = Vec::new();
@@ -616,10 +659,20 @@ impl GSSimHungerCanvas {
                 continue;
             };
             let t = (phase / BEACON_PERIOD) as f32;
-            if view.grow(radius * RIPPLE_SCALE + BEACON_MARGIN * 3.0).contains_point(centre) {
+            if view
+                .grow(radius * RIPPLE_SCALE + BEACON_MARGIN * 3.0)
+                .contains_point(centre)
+            {
                 let ring_radius = radius + BEACON_MARGIN;
                 canvas
-                    .draw_arc_ex(centre, ring_radius, 0.0, TAU, 64, faded(BEACON_COLOUR, 0.95 - 0.4 * t))
+                    .draw_arc_ex(
+                        centre,
+                        ring_radius,
+                        0.0,
+                        TAU,
+                        64,
+                        faded(BEACON_COLOUR, 0.95 - 0.4 * t),
+                    )
                     .width(5.0)
                     .antialiased(true)
                     .done();
@@ -649,13 +702,21 @@ impl GSSimHungerCanvas {
     /// `riders` is the renderer's node per player. Answers the offsets into `places` of those the script has to
     /// build, dress or resize.
     #[func]
-    fn riders(&self, monsters: AnyArray, places: PackedFloat64Array, riders: VarDictionary) -> PackedInt64Array {
+    fn riders(
+        &self,
+        monsters: AnyArray,
+        places: PackedFloat64Array,
+        riders: VarDictionary,
+    ) -> PackedInt64Array {
         crate::calls::hit("GSSimHungerCanvas.riders");
         let mut out: Vec<i64> = Vec::new();
         let now = Time::singleton().get_ticks_msec() as i64;
         for (row, place) in places.as_slice().chunks_exact(4).enumerate() {
             let offset = row as i64 * 4;
-            let Some(monster) = monsters.get(place[0] as usize).and_then(|v| v.try_to::<Obj>().ok()) else {
+            let Some(monster) = monsters
+                .get(place[0] as usize)
+                .and_then(|v| v.try_to::<Obj>().ok())
+            else {
                 continue;
             };
             let Some(id) = read::<i64>(&monster, &self.names.id) else {
@@ -665,8 +726,10 @@ impl GSSimHungerCanvas {
                 out.push(offset);
                 continue;
             };
-            let worn = read::<Obj>(&monster, &"avatar".into()).map_or(0, |a| a.instance_id().to_i64());
-            let dressed = rider.has_meta("worn_from") && rider.get_meta("worn_from").try_to::<i64>().ok() == Some(worn);
+            let worn =
+                read::<Obj>(&monster, &"avatar".into()).map_or(0, |a| a.instance_id().to_i64());
+            let dressed = rider.has_meta("worn_from")
+                && rider.get_meta("worn_from").try_to::<i64>().ok() == Some(worn);
             let size = read::<f64>(&rider.clone().upcast(), &"scale_radius".into()).unwrap_or(18.0);
             let wanted = (place[3] * 0.55).clamp(10.0, 90.0);
             if !dressed || (wanted - size).abs() >= 0.5 {
@@ -678,7 +741,8 @@ impl GSSimHungerCanvas {
             let mut turn = 0.0_f32;
             let mut scale = Vector2::ONE;
             rider.set_modulate(Color::WHITE);
-            let action = read::<StringName>(&rider.clone().upcast(), &"action".into()).unwrap_or_default();
+            let action =
+                read::<StringName>(&rider.clone().upcast(), &"action".into()).unwrap_or_default();
             let action = action.to_string();
             if !action.is_empty() {
                 let object: Obj = rider.clone().upcast();
@@ -705,7 +769,9 @@ impl GSSimHungerCanvas {
                         }
                         "sit" => scale = Vector2::new(1.15, 0.7),
                         "salute" | "point" | "thumbs_up" => turn = 0.3,
-                        "arms_crossed" | "hands_on_hips" | "shrug" => scale = Vector2::new(1.25, 1.0),
+                        "arms_crossed" | "hands_on_hips" | "shrug" => {
+                            scale = Vector2::new(1.25, 1.0)
+                        }
                         _ => turn = wave * 0.3,
                     }
                 }
@@ -748,10 +814,23 @@ impl GSSimHungerCanvas {
                 continue;
             }
             canvas.draw_circle(at, radius, Color::from_rgba(0.28, 0.22, 0.32, 0.92));
-            ring(canvas, at, radius, 40, Color::from_rgb(0.55, 0.42, 0.62), 2.0);
+            ring(
+                canvas,
+                at,
+                radius,
+                40,
+                Color::from_rgb(0.55, 0.42, 0.62),
+                2.0,
+            );
             for step in 0..6 {
                 let out = Vector2::from_angle(TAU * step as f32 / 6.0 + at.x * 0.01) * radius;
-                line(canvas, at + out * 0.8, at + out * 1.25, Color::from_rgb(0.62, 0.48, 0.70), 2.0);
+                line(
+                    canvas,
+                    at + out * 0.8,
+                    at + out * 1.25,
+                    Color::from_rgb(0.62, 0.48, 0.70),
+                    2.0,
+                );
             }
             if my_mass <= 0.0 {
                 continue;
@@ -823,7 +902,12 @@ impl GSSimHungerCanvas {
             let Some(piece) = ridden.map(|n| &own[n]) else {
                 continue;
             };
-            out.extend([i as f64, f64::from(piece.at.x), f64::from(piece.at.y), piece.radius]);
+            out.extend([
+                i as f64,
+                f64::from(piece.at.x),
+                f64::from(piece.at.y),
+                piece.radius,
+            ]);
             if let Some(font) = &font {
                 let text: GString = read(&monster, &names.display_name).unwrap_or_default();
                 title(canvas, font, &text, piece, mine);
@@ -867,11 +951,11 @@ fn clouds(canvas: &mut Gd<CanvasItem>, view: Rect2, arena: Rect2, anchor: Vector
             }
             for i in 0..4 {
                 let along = i as f32 - 1.5;
-                let puff = at + Vector2::new(along * size * 0.7, (along.abs() - 0.75) * size * 0.25);
+                let puff =
+                    at + Vector2::new(along * size * 0.7, (along.abs() - 0.75) * size * 0.25);
                 let radius = if i == 0 || i == 3 { size * 0.75 } else { size };
                 canvas.draw_circle(puff, radius, colour);
             }
         }
     }
-
 }

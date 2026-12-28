@@ -30,10 +30,42 @@ macro_rules! names {
 }
 
 names!(
-    _state, aiming, alive, auto_after, auto_radius, buttons, controller, cooldown, current_command, crouch_fraction, crouch_height, disguise,
-    health, is_disguised, marked, pitch, points, position, push_all, radius, reveal_paid, reveal_ready_at, reveal_wait,
-    set_aside, slot, stand_height, state, taunt_meter, tunables, velocity, wanted_slot, watching,
-    weapon_command, weapon_command_last, weapons, yaw,
+    _state,
+    aiming,
+    alive,
+    auto_after,
+    auto_radius,
+    buttons,
+    controller,
+    cooldown,
+    current_command,
+    crouch_fraction,
+    crouch_height,
+    disguise,
+    health,
+    is_disguised,
+    marked,
+    pitch,
+    points,
+    position,
+    push_all,
+    radius,
+    reveal_paid,
+    reveal_ready_at,
+    reveal_wait,
+    set_aside,
+    slot,
+    stand_height,
+    state,
+    taunt_meter,
+    tunables,
+    velocity,
+    wanted_slot,
+    watching,
+    weapon_command,
+    weapon_command_last,
+    weapons,
+    yaw,
 );
 
 impl Names {
@@ -70,7 +102,11 @@ impl Names {
         };
         let read = |name, or| field::<f64>(&tunables, name).unwrap_or(or);
         let crouch = field(state, &self.crouch_fraction).unwrap_or(0.0);
-        let height = lerpf(read(&self.stand_height, HEIGHT), read(&self.crouch_height, HEIGHT), crouch);
+        let height = lerpf(
+            read(&self.stand_height, HEIGHT),
+            read(&self.crouch_height, HEIGHT),
+            crouch,
+        );
         (read(&self.radius, RADIUS), height)
     }
 }
@@ -84,12 +120,20 @@ fn everyone(players: &AnyDictionary) -> impl Iterator<Item = (Variant, Obj)> + '
 /// The players of `side`.
 fn of_side(players: &AnyDictionary, sides: &AnyDictionary, side: i64) -> Vec<(Variant, Obj)> {
     everyone(players)
-        .filter(|(id, _)| sides.get(id).and_then(|s| s.try_to::<i64>().ok()).unwrap_or(0) == side)
+        .filter(|(id, _)| {
+            sides
+                .get(id)
+                .and_then(|s| s.try_to::<i64>().ok())
+                .unwrap_or(0)
+                == side
+        })
         .collect()
 }
 
 fn number(row: &VarDictionary, key: &str) -> f64 {
-    row.get(key).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0)
+    row.get(key)
+        .and_then(|v| v.try_to::<f64>().ok())
+        .unwrap_or(0.0)
 }
 
 /// The round's questions about everybody in it.
@@ -163,7 +207,9 @@ impl GSSimPropTick {
                 .state(&player)
                 .and_then(|state| field(&state, &self.n.position))
                 .unwrap_or_default();
-            let clock = clocks.get(&id).and_then(|row| row.try_to::<VarDictionary>().ok());
+            let clock = clocks
+                .get(&id)
+                .and_then(|row| row.try_to::<VarDictionary>().ok());
             let mut clock = match clock {
                 Some(row) if !row.is_empty() => row,
                 _ => {
@@ -176,14 +222,25 @@ impl GSSimPropTick {
                     row
                 }
             };
-            let anchor: Vector3 = clock.get("anchor").and_then(|v| v.try_to().ok()).unwrap_or(at);
+            let anchor: Vector3 = clock
+                .get("anchor")
+                .and_then(|v| v.try_to().ok())
+                .unwrap_or(at);
             if f64::from(anchor.distance_to(at)) > reach {
                 clock.set("anchor", at);
                 clock.set("since", now);
             }
             let still = (now - number(&clock, "since")).max(0.0);
-            let meter = if after > 0.0 { (still / after).clamp(0.0, 1.0) } else { 0.0 };
-            put(&mut player, &self.n.taunt_meter, if shown { meter } else { 0.0 });
+            let meter = if after > 0.0 {
+                (still / after).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            put(
+                &mut player,
+                &self.n.taunt_meter,
+                if shown { meter } else { 0.0 },
+            );
             let quiet = number(&clock, "last") + number(&clock, "length") + cooldown <= now;
             if after > 0.0 && meter >= 1.0 && quiet {
                 out.push(&id);
@@ -195,13 +252,25 @@ impl GSSimPropTick {
     /// How long everybody of [param side] waits to show themselves, and the points of whoever stays shown: [param rate]
     /// a whole second for at most [param cap] seconds (0 for no end).
     #[func]
-    fn reveals(&self, players: AnyDictionary, sides: AnyDictionary, side: i64, now: f64, delta: f64, pay: Vector2) {
+    fn reveals(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        side: i64,
+        now: f64,
+        delta: f64,
+        pay: Vector2,
+    ) {
         crate::calls::hit("GSSimPropTick.reveals");
         let (cap, rate) = (f64::from(pay.x), f64::from(pay.y));
         for (_, mut player) in of_side(&players, &sides, side) {
             let disguised = self.n.disguised(&player);
             let ready: f64 = field(&player, &self.n.reveal_ready_at).unwrap_or(0.0);
-            let wait = if disguised { (ready - now).max(0.0) } else { 0.0 };
+            let wait = if disguised {
+                (ready - now).max(0.0)
+            } else {
+                0.0
+            };
             if field(&player, &self.n.reveal_wait) != Some(wait) {
                 put(&mut player, &self.n.reveal_wait, wait);
             }
@@ -225,10 +294,21 @@ impl GSSimPropTick {
     /// Marks everybody of [param side] still in it, while [param always], or while at most [param few] of them are left.
     /// [param live] is whether marks are given at all.
     #[func]
-    fn beacons(&self, players: AnyDictionary, sides: AnyDictionary, side: i64, live: bool, always: bool, few: i64) {
+    fn beacons(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        side: i64,
+        live: bool,
+        always: bool,
+        few: i64,
+    ) {
         crate::calls::hit("GSSimPropTick.beacons");
         let of_it = of_side(&players, &sides, side);
-        let plays: Vec<bool> = of_it.iter().map(|(_, player)| self.n.plays(player)).collect();
+        let plays: Vec<bool> = of_it
+            .iter()
+            .map(|(_, player)| self.n.plays(player))
+            .collect();
         let left = plays.iter().filter(|&&p| p).count() as i64;
         let on = live && left > 0 && (always || left <= few);
         for ((_, mut player), plays) in of_it.into_iter().zip(plays) {
@@ -297,7 +377,10 @@ impl GSSimPropTick {
     fn left(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
         crate::calls::hit("GSSimPropTick.left");
         let of_it = of_side(&players, &sides, side);
-        of_it.iter().filter(|(_, player)| self.n.plays(player)).count() as i64
+        of_it
+            .iter()
+            .filter(|(_, player)| self.n.plays(player))
+            .count() as i64
     }
 
     /// Who stands below [param floor].

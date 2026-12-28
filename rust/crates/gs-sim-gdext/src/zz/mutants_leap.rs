@@ -37,7 +37,12 @@ fn pounce_catch(s: &Special) -> bool {
 
 fn pounce_to(s: &Special, target: Vector3) {
     let z = s.z;
-    s.leap(launch_to(z.here(), target, z.tune("pounce_speed", 16.0), GRAVITY));
+    s.leap(launch_to(
+        z.here(),
+        target,
+        z.tune("pounce_speed", 16.0),
+        GRAVITY,
+    ));
     z.anim(anim::LEAP);
     z.put(&s.m.launched_at, z.now());
     s.cool_down(1.5);
@@ -74,7 +79,12 @@ pub(super) fn leaper(s: &Special, victim: &StringName) {
         z.face(at - here);
         if gap < near * 0.6 || gap > far * 1.15 {
             z.go("approach");
-        } else if z.in_state_for() > 0.6 && s.cooled() && s.reacted() && ready_to_strike(z, victim) && clear() {
+        } else if z.in_state_for() > 0.6
+            && s.cooled()
+            && s.reacted()
+            && ready_to_strike(z, victim)
+            && clear()
+        {
             let seconds = f64::from(here.distance_to(at)) / z.tune("pounce_speed", 16.0);
             pounce_to(s, lead(z, victim, seconds) + up(0.6));
         }
@@ -159,7 +169,11 @@ pub(super) fn rider(s: &Special, victim: &StringName) {
         return;
     }
     let spot = hidden_spot_near(z, victim, 3.0, 9.0, false);
-    let to = if spot != Vector3::INF && gap > reach { spot } else { at };
+    let to = if spot != Vector3::INF && gap > reach {
+        spot
+    } else {
+        at
+    };
     let pose = if gap < 14.0 { anim::CROUCH } else { anim::RUN };
     s.walk(to, z.move_speed(), 0.9, pose);
 }
@@ -240,7 +254,11 @@ pub(super) fn rider_holding(s: &Special) {
     }
     let steer = norm(pull);
     let ahead = flat(z.snap_to_nav(at + steer * 2.0) - at);
-    let way = if ahead.length() > 0.2 { norm(ahead) } else { steer };
+    let way = if ahead.length() > 0.2 {
+        norm(ahead)
+    } else {
+        steer
+    };
     s.set_body(&s.m.wish, way * speed as f32);
     z.face(way);
 }

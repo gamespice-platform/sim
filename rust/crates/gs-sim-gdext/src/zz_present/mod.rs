@@ -85,7 +85,10 @@ fn name(of: &Gd<Object>, property: &str) -> StringName {
 }
 
 fn object(of: &Gd<Object>, property: &str) -> Option<Gd<Object>> {
-    of.get(property).try_to::<Gd<Object>>().ok().filter(|o| o.is_instance_valid())
+    of.get(property)
+        .try_to::<Gd<Object>>()
+        .ok()
+        .filter(|o| o.is_instance_valid())
 }
 
 fn ask(of: &mut Gd<Object>, method: &str, with: &[Variant]) -> bool {
@@ -119,12 +122,26 @@ impl GSSimZzPresent {
     /// `ZzPlayer.present_body` of one survivor.
     #[func]
     fn body(
-        &self, mut player: Gd<Object>, hidden: bool, at: Vector3, team_colour: Color, own_legs: bool,
+        &self,
+        mut player: Gd<Object>,
+        hidden: bool,
+        at: Vector3,
+        team_colour: Color,
+        own_legs: bool,
         batch: Variant,
     ) -> bool {
         crate::calls::hit("GSSimZzPresent.body");
         let hooks = self.hooks(&mut player);
-        self.draw(&mut player, hooks, hidden, at, team_colour, own_legs, &batch, None)
+        self.draw(
+            &mut player,
+            hooks,
+            hidden,
+            at,
+            team_colour,
+            own_legs,
+            &batch,
+            None,
+        )
     }
 
     /// `ZzPlayer.present_tag` of one survivor.
@@ -148,9 +165,18 @@ impl GSSimZzPresent {
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn frame(
-        &self, players: VarDictionary, own: Option<Gd<Object>>, first_person: bool, delta: f64,
-        watched: Option<Gd<Object>>, own_legs: bool, networked: bool, team_colour: Color, camera: bool,
-        batch: Variant, tag_batch: Variant,
+        &self,
+        players: VarDictionary,
+        own: Option<Gd<Object>>,
+        first_person: bool,
+        delta: f64,
+        watched: Option<Gd<Object>>,
+        own_legs: bool,
+        networked: bool,
+        team_colour: Color,
+        camera: bool,
+        batch: Variant,
+        tag_batch: Variant,
     ) -> i64 {
         crate::calls::hit("GSSimZzPresent.frame");
         let own_id = own.as_ref().map(|o| o.instance_id());
@@ -165,7 +191,9 @@ impl GSSimZzPresent {
         let mut crowd = Crowd::default();
         let mut tags = TagRows::default();
         for value in players.values_array().iter_shared() {
-            let Ok(node) = value.try_to::<Gd<Node3D>>() else { continue };
+            let Ok(node) = value.try_to::<Gd<Node3D>>() else {
+                continue;
+            };
             if !node.is_instance_valid() || !node.is_inside_tree() {
                 continue;
             }
@@ -183,7 +211,8 @@ impl GSSimZzPresent {
                     .unwrap_or_else(|_| node.get_global_position()),
                 None => node.get_global_position(),
             };
-            let legs = mine && first_person && own_legs && !followed && self.alive(&mut player, hooks);
+            let legs =
+                mine && first_person && own_legs && !followed && self.alive(&mut player, hooks);
             let mut hidden = (mine && first_person && !legs) || followed;
             // A body standing in your head is not drawn: from the eye it is a wall of skin and hair.
             if let Some(eye) = eye.filter(|_| !mine) {
@@ -194,17 +223,33 @@ impl GSSimZzPresent {
             }
             let drawn = if hooks & OWN_BODY != 0 {
                 let with = [
-                    hidden.to_variant(), at.to_variant(), team_colour.to_variant(), legs.to_variant(), batch.clone(),
+                    hidden.to_variant(),
+                    at.to_variant(),
+                    team_colour.to_variant(),
+                    legs.to_variant(),
+                    batch.clone(),
                 ];
                 ask(&mut player, "present_body", &with)
             } else {
-                self.draw(&mut player, hooks, hidden, at, team_colour, legs, &batch, Some(&mut crowd))
+                self.draw(
+                    &mut player,
+                    hooks,
+                    hidden,
+                    at,
+                    team_colour,
+                    legs,
+                    &batch,
+                    Some(&mut crowd),
+                )
             };
             shown += i64::from(drawn);
             // The others' names and health over their heads; your own, never.
             let named = drawn && !mine && !followed && camera;
             if hooks & OWN_TAG != 0 {
-                player.call("present_tag", &[named.to_variant(), at.to_variant(), tag_batch.clone()]);
+                player.call(
+                    "present_tag",
+                    &[named.to_variant(), at.to_variant(), tag_batch.clone()],
+                );
             } else {
                 self.label(&mut player, hooks, named, at, &mut tags);
             }
@@ -221,7 +266,9 @@ impl GSSimZzPresent {
 
 impl GSSimZzPresent {
     fn hooks(&self, player: &mut Gd<Object>) -> i64 {
-        let Some(script) = player.get_script() else { return 0 };
+        let Some(script) = player.get_script() else {
+            return 0;
+        };
         let key = script.instance_id();
         if let Some(found) = self.hooks.borrow().get(&key) {
             return *found;
@@ -232,9 +279,21 @@ impl GSSimZzPresent {
     }
 
     /// The ring and column of a marked survivor. A game's own `present_beacon` is called instead.
-    fn beacon(&self, player: &mut Gd<Object>, hooks: i64, delta: f64, at: Vector3, local_view: bool) {
+    fn beacon(
+        &self,
+        player: &mut Gd<Object>,
+        hooks: i64,
+        delta: f64,
+        at: Vector3,
+        local_view: bool,
+    ) {
         if player.has_method("present_beacon") {
-            let with = [delta.to_variant(), at.to_variant(), local_view.to_variant(), BEACON_PERIOD.to_variant()];
+            let with = [
+                delta.to_variant(),
+                at.to_variant(),
+                local_view.to_variant(),
+                BEACON_PERIOD.to_variant(),
+            ];
             player.call("present_beacon", &with);
             return;
         }
@@ -276,8 +335,11 @@ impl GSSimZzPresent {
         if hooks & OWN_HOLSTERED != 0 {
             return ask(player, "is_holstered", &[]);
         }
-        let Some(mut rules) = object(player, "downed_rules") else { return false };
-        self.crawling(player, hooks) && ask(&mut rules, "holstered", &[self.bound.pose_crawl.clone()])
+        let Some(mut rules) = object(player, "downed_rules") else {
+            return false;
+        };
+        self.crawling(player, hooks)
+            && ask(&mut rules, "holstered", &[self.bound.pose_crawl.clone()])
     }
 
     /// The skin's atlas, asked of the script again only when what picks it changed.
@@ -294,14 +356,29 @@ impl GSSimZzPresent {
             }
         }
         let path = player.call("_atlas", &[]);
-        self.atlases.borrow_mut().insert(player.instance_id(), Atlas { skin, avatar, id, path: path.clone() });
+        self.atlases.borrow_mut().insert(
+            player.instance_id(),
+            Atlas {
+                skin,
+                avatar,
+                id,
+                path: path.clone(),
+            },
+        );
         path
     }
 
     #[allow(clippy::too_many_arguments)]
     fn draw(
-        &self, player: &mut Gd<Object>, hooks: i64, hidden: bool, at: Vector3, team_colour: Color, own_legs: bool,
-        batch: &Variant, crowd: Option<&mut Crowd>,
+        &self,
+        player: &mut Gd<Object>,
+        hooks: i64,
+        hidden: bool,
+        at: Vector3,
+        team_colour: Color,
+        own_legs: bool,
+        batch: &Variant,
+        crowd: Option<&mut Crowd>,
     ) -> bool {
         let shown = !hidden && self.alive(player, hooks) && !flag(player, "watching");
         let mut figure = match object(player, "figure") {
@@ -310,17 +387,26 @@ impl GSSimZzPresent {
                 if !shown {
                     return false;
                 }
-                let Ok(figure) = player.call("_make_figure", &[]).try_to::<Gd<Object>>() else { return false };
+                let Ok(figure) = player.call("_make_figure", &[]).try_to::<Gd<Object>>() else {
+                    return false;
+                };
                 figure
             }
         };
 
         let atlas = self.atlas(player, hooks);
-        let colour = figure.get("team_colour").try_to::<Color>().unwrap_or_default();
+        let colour = figure
+            .get("team_colour")
+            .try_to::<Color>()
+            .unwrap_or_default();
         if figure.get("atlas") != atlas || !colour.approx_eq(&team_colour) {
             let seed = godot::global::hash(&player.get("player_id"));
             figure.set("look_seed", &seed.to_variant());
-            let with = [self.bound.body_height.to_variant(), atlas, team_colour.to_variant()];
+            let with = [
+                self.bound.body_height.to_variant(),
+                atlas,
+                team_colour.to_variant(),
+            ];
             figure.call("build", &with);
         }
 
@@ -331,7 +417,11 @@ impl GSSimZzPresent {
 
         // Your own legs in first person (cl_legs): the figure shrinks head and torso away.
         if let Some(mut person) = object(&figure, "person") {
-            let view = if own_legs { self.bound.view_legs } else { self.bound.view_third };
+            let view = if own_legs {
+                self.bound.view_legs
+            } else {
+                self.bound.view_third
+            };
             person.set("first_person", &view.to_variant());
         }
         if hooks & OWN_HELD != 0 {
@@ -345,9 +435,16 @@ impl GSSimZzPresent {
             }
         }
 
-        let Some(controller) = object(player, "controller") else { return true };
-        let Some(state) = object(&controller, "state") else { return true };
-        let velocity = state.get("velocity").try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+        let Some(controller) = object(player, "controller") else {
+            return true;
+        };
+        let Some(state) = object(&controller, "state") else {
+            return true;
+        };
+        let velocity = state
+            .get("velocity")
+            .try_to::<Vector3>()
+            .unwrap_or(Vector3::ZERO);
         let speed = f64::from(Vector2::new(velocity.x, velocity.z).length());
         let down = self.down(player, hooks);
 
@@ -357,20 +454,34 @@ impl GSSimZzPresent {
             player.set("_seen_moving_until", &until.to_variant());
         }
 
-        let Ok(mut motion) = player.get("_motion").try_to::<Dictionary<GString, Variant>>() else { return true };
+        let Ok(mut motion) = player
+            .get("_motion")
+            .try_to::<Dictionary<GString, Variant>>()
+        else {
+            return true;
+        };
         let mut state_call = state.clone();
         let sliding = !down && ask(&mut state_call, "is_sliding", &[]);
         let crawling = down && self.crawling(player, hooks);
         let mut put = |key: &str, value: Variant| {
             motion.set(&GString::from(key), &value);
         };
-        put("on_floor", (int(&state, "mode") == self.bound.mode_ground).to_variant());
+        put(
+            "on_floor",
+            (int(&state, "mode") == self.bound.mode_ground).to_variant(),
+        );
         put("vertical", f64::from(velocity.y).to_variant());
-        put("crouched", (number(&state, "crouch_fraction") > 0.5).to_variant());
+        put(
+            "crouched",
+            (number(&state, "crouch_fraction") > 0.5).to_variant(),
+        );
         put("sliding", sliding.to_variant());
         put("downed", down.to_variant());
         put("propped", (down && !crawling).to_variant());
-        put("sprinting", (!down && flag(&state, "sprinting")).to_variant());
+        put(
+            "sprinting",
+            (!down && flag(&state, "sprinting")).to_variant(),
+        );
         // The view's pitch bends the figure's spine and gun arm.
         put("aim", number(&state, "pitch").to_radians().to_variant());
 
@@ -385,7 +496,11 @@ impl GSSimZzPresent {
         }
         let carried = int(player, "carried_count");
         if carried > 0 || object(&figure, "_pack").is_some() {
-            let fraction = if using == StringName::from("deploy") { number(player, "use_fraction") } else { 0.0 };
+            let fraction = if using == StringName::from("deploy") {
+                number(player, "use_fraction")
+            } else {
+                0.0
+            };
             self.show_box(&mut figure, carried, fraction, player.get("box_out"));
         }
         true
@@ -395,7 +510,8 @@ impl GSSimZzPresent {
     fn held(&self, player: &mut Gd<Object>, hooks: i64, figure: &mut Gd<Object>, own_legs: bool) {
         let rig = object(player, "weapons").or_else(|| {
             let node = player.clone().try_cast::<Node>().ok()?;
-            node.get_node_or_null("Weapons").map(|n| n.upcast::<Object>())
+            node.get_node_or_null("Weapons")
+                .map(|n| n.upcast::<Object>())
         });
         let arsenal = rig.as_ref().and_then(|r| object(r, "arsenal"));
 
@@ -417,7 +533,11 @@ impl GSSimZzPresent {
             let wrap = self.bound.fire_wrap.max(1);
             let seq = int(rig, "fire_seq") % wrap;
             let seen = int(player, "_seen_fire_seq");
-            fired = if seen >= 0 { (seq - seen).rem_euclid(wrap) } else { 0 };
+            fired = if seen >= 0 {
+                (seq - seen).rem_euclid(wrap)
+            } else {
+                0
+            };
             if seq != seen {
                 player.set("_seen_fire_seq", &seq.to_variant());
             }
@@ -435,7 +555,11 @@ impl GSSimZzPresent {
         if int(player, "mirror_fired") != 0 {
             player.set("mirror_fired", &0i64.to_variant());
         }
-        let held = if self.holstered(player, hooks) { StringName::default() } else { id };
+        let held = if self.holstered(player, hooks) {
+            StringName::default()
+        } else {
+            id
+        };
         self.hold(figure, held, switching, reloading, own_legs);
         self.fitted(figure, fitted);
         if fired > 0 {
@@ -444,7 +568,14 @@ impl GSSimZzPresent {
     }
 
     /// `ZzPlayer.present_tag`: the name and health pill over a drawn body.
-    fn label(&self, player: &mut Gd<Object>, hooks: i64, shown: bool, at: Vector3, tags: &mut TagRows) {
+    fn label(
+        &self,
+        player: &mut Gd<Object>,
+        hooks: i64,
+        shown: bool,
+        at: Vector3,
+        tags: &mut TagRows,
+    ) {
         let tag = object(player, "_tag");
         if !shown {
             if let Some(mut tag) = tag {
@@ -455,18 +586,29 @@ impl GSSimZzPresent {
         let tag = match tag {
             Some(tag) => tag,
             None => {
-                let Ok(tag) = player.call("_make_tag", &[]).try_to::<Gd<Object>>() else { return };
+                let Ok(tag) = player.call("_make_tag", &[]).try_to::<Gd<Object>>() else {
+                    return;
+                };
                 tag
             }
         };
         let health = object(player, "health");
         let real = if hooks & OWN_HEALTH != 0 {
-            player.call("real_health", &[]).try_to::<f64>().unwrap_or(0.0)
+            player
+                .call("real_health", &[])
+                .try_to::<f64>()
+                .unwrap_or(0.0)
         } else {
-            (health.as_ref().map_or(0.0, |h| number(h, "health")) - number(player, "temp_health")).max(0.0)
+            (health.as_ref().map_or(0.0, |h| number(h, "health")) - number(player, "temp_health"))
+                .max(0.0)
         };
         let fraction = real / health.map_or(1.0, |h| number(&h, "max_health")).max(1.0);
         let above = at + Vector3::new(0.0, self.bound.body_height as f32 + 0.35, 0.0);
-        tags.push(tag.to_variant(), above, fraction, player.get("display_name"));
+        tags.push(
+            tag.to_variant(),
+            above,
+            fraction,
+            player.get("display_name"),
+        );
     }
 }
