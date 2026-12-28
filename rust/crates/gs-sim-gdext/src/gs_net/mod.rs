@@ -12,3 +12,5 @@ mod history_roster;
 mod predict_roster;
 #[cfg(feature = "snapshot")]
 mod server_roster;
+#[cfg(feature = "snapshot")]
+mod receive;
