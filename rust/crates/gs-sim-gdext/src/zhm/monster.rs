@@ -138,10 +138,14 @@ fn scale(m: &Mind, method: &StringName) -> f64 {
             .try_to_relaxed()
             .unwrap_or(1.0);
     }
-    body(m)
-        .filter(|b| b.has_method(method))
-        .and_then(|mut b| b.call(method, &[]).try_to_relaxed().ok())
-        .unwrap_or(1.0)
+    let Some(mut body) = body(m) else { return 1.0 };
+    if let Some(factor) = crate::pack_factor::of_adapter(&body, method) {
+        return factor;
+    }
+    if !body.has_method(method) {
+        return 1.0;
+    }
+    body.call(method, &[]).try_to_relaxed().unwrap_or(1.0)
 }
 
 fn act(m: &Mind, action: i64) {
