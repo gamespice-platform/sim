@@ -4,6 +4,24 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::{as_object, float, int, object, vec3};
+use crate::flag_flight::GSSimFlagFlight;
+use crate::flat_trace::GSSimFlatBvh;
+use crate::flight_sweep::FlatWorld;
+
+/// The flags' flight for this tick: the trace's own (`fc_glass_trace.gd`), else one over a `GSTraceFlat`.
+fn flight_of(trace: &mut Gd<Object>, ball: &PackedFloat64Array) -> Option<Gd<Object>> {
+    if trace.has_method("flag_flight") {
+        return as_object(&trace.call("flag_flight", &[ball.to_variant()]));
+    }
+    let corners = trace.get("_corners").try_to::<PackedVector3Array>().ok()?;
+    trace.call("prepare", &[]);
+    let world = FlatWorld {
+        bvh: trace.get("_bvh").try_to::<Gd<GSSimFlatBvh>>().ok(),
+        corners,
+        floor_y: float(&trace.get("floor_y")),
+    };
+    GSSimFlagFlight::flat(ball.as_slice(), world).map(Gd::upcast)
+}
 
 /// Fatal Contact's world tick.
 #[derive(GodotClass)]
@@ -224,7 +242,7 @@ impl GSSimFcWorld {
                 continue;
             }
             let flight = flight
-                .get_or_insert_with(|| as_object(&trace.call("flag_flight", &[ball.to_variant()])));
+                .get_or_insert_with(|| flight_of(&mut trace, &ball));
             let Some(flight) = flight.as_mut() else {
                 // Without a flight (a game's own glass rule), the flag lies where it was let go.
                 motion.call("set", &[team, Vector3::INF.to_variant()]);

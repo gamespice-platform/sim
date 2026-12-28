@@ -494,7 +494,7 @@ impl Turn {
     }
 
     /// The zones at height scale [param scale]: heights scale, widths do not, and the feet stay on the ground.
-    fn fit(&self, p: &mut Obj, scale: f64) -> Option<()> {
+    pub(crate) fn fit(&self, p: &mut Obj, scale: f64) -> Option<()> {
         let k = &self.k;
         let mut zones: Obj = field(p, &k.hitboxes)?;
         if field::<f64>(p, &k._fit_k) == Some(scale) {

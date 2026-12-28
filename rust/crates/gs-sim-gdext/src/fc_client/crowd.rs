@@ -13,6 +13,7 @@ use crate::remote_close::{self, Waiting};
 use crate::remote_render::GSSimRemoteRender;
 use crate::roster_tick::{field, put};
 use godot::classes::Engine;
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 use std::f64::consts::TAU;
 use std::rc::Rc;
@@ -228,7 +229,7 @@ impl GSSimFcCrowd {
 
     /// Every body of [param bodies] in full; with [param own_only] only those a camera looks out of.
     #[func(gd_self)]
-    fn present_all(this: Gd<Self>, bodies: VarArray, delta: f64, own_only: bool) {
+    fn present_all(this: Gd<Self>, bodies: AnyArray, delta: f64, own_only: bool) {
         crate::calls::hit("GSSimFcCrowd.present_all");
         let k = NAMES.with(Rc::clone);
         let Some(sides) = this.bind().sides.clone() else {
@@ -253,7 +254,7 @@ impl GSSimFcCrowd {
     fn present(
         this: Gd<Self>,
         lod: Gd<GSSimPresentLod>,
-        bodies: VarArray,
+        bodies: AnyArray,
         delta: f64,
         eye: Vector3,
         mask: u32,
@@ -265,6 +266,8 @@ impl GSSimFcCrowd {
         step: PackedFloat64Array,
     ) {
         crate::calls::hit("GSSimFcCrowd.present");
+        // The game's list is typed; the rows below keep a plain one.
+        let bodies: VarArray = bodies.iter_shared().collect();
         let k = NAMES.with(Rc::clone);
         let (sides, open) = {
             let me = this.bind();
