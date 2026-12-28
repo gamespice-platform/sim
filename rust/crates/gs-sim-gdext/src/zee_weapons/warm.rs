@@ -6,7 +6,7 @@ use godot::prelude::*;
 
 const VIEW_MODEL: &str = "res://addons/zee_weapons/view/zee_view_model.gd";
 /// What the spare copies from the live view model.
-const LOOK: [&str; 16] = [
+const LOOK: [&str; 14] = [
     "feel_rules",
     "ads_rules",
     "feel",
@@ -21,12 +21,10 @@ const LOOK: [&str; 16] = [
     "finish_grain_scale",
     "finish_detail",
     "finish_detail_scale",
-    "name",
-    "visible",
 ];
 
 #[derive(GodotClass)]
-#[class(base = RefCounted, no_init)]
+#[class(base = RefCounted, init)]
 pub struct GSSimZeeWarm {}
 
 #[godot_api]
@@ -71,8 +69,7 @@ impl GSSimZeeWarm {
         let Ok(mut spare) = script.call("new", &[]).try_to::<Gd<Node3D>>() else {
             return false;
         };
-        // The last two rows of LOOK are the spare's own, not copied.
-        for field in &LOOK[..LOOK.len() - 2] {
+        for field in &LOOK {
             let value = live.get(*field);
             spare.set(*field, &value);
         }
