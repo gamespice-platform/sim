@@ -1,6 +1,6 @@
 //! game-playlot's tick code ported on rust-all.
 
-mod after_move;
+pub(crate) mod after_move;
 mod entities;
 mod faces;
 mod flight;
@@ -13,7 +13,7 @@ use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 /// The live object in `value`.
-fn object(value: &Variant) -> Option<Gd<Object>> {
+pub(crate) fn object(value: &Variant) -> Option<Gd<Object>> {
     value
         .try_to::<Gd<Object>>()
         .ok()

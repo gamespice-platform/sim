@@ -233,7 +233,7 @@ impl GSSimDoorState {
     #[func]
     fn detour(&mut self, at: Vector3, corner: Vector3, tick: i64) -> i64 {
         crate::calls::hit("GSSimDoorState.detour");
-        let Some(body) = self.body("detour") else {
+        let Some(body) = self.checked_body("detour") else {
             return -1;
         };
         let Some(found) = detour(&self.doors, v3(at), v3(corner), tick, &body) else {
@@ -259,7 +259,7 @@ impl GSSimDoorState {
     #[func]
     fn open_near(&self, at: Vector3, reach: f64, tick: i64) -> i64 {
         crate::calls::hit("GSSimDoorState.open_near");
-        self.body("open_near")
+        self.checked_body("open_near")
             .and_then(|body| open_near(&self.doors, v3(at), reach, tick, &body))
             .map_or(-1, |i| i as i64)
     }
@@ -277,7 +277,7 @@ impl GSSimDoorState {
         door
     }
 
-    fn body(&self, method: &str) -> Option<Body> {
+    fn checked_body(&self, method: &str) -> Option<Body> {
         if self.body.is_none() {
             godot_error!("GSSimDoorState.{method}: asked before set_body");
         }

@@ -12,12 +12,33 @@ pub const WALL_JUMP: i32 = 2;
 /// The bones posed; `ankle` are the two feet at rest (skeleton space), the floor the legs reach for.
 #[derive(Clone, Debug, Default)]
 pub struct Bones {
+    /// The bone that carries the hips and both thighs ([`carrier`]).
+    pub body: i32,
     pub hips: i32,
     pub torso: i32,
     pub neck: i32,
     pub arms: [Limb; 2],
     pub legs: [Limb; 2],
     pub ankle: [Vec3; 2],
+}
+
+/// The nearest bone at or over `hips` that both thighs hang from: moving it moves the pelvis and the
+/// legs as one. On some rigs the thighs are the hips' siblings, and moving the hips leaves them behind.
+pub fn carrier(parent: impl Fn(i32) -> i32, hips: i32, thighs: [i32; 2]) -> i32 {
+    let under = |top: i32, mut bone: i32| {
+        while bone >= 0 && bone != top {
+            bone = parent(bone);
+        }
+        bone == top
+    };
+    let mut at = hips;
+    while at >= 0 {
+        if thighs.iter().all(|&t| under(at, t)) {
+            return at;
+        }
+        at = parent(at);
+    }
+    hips
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -34,7 +55,7 @@ pub struct Move {
     pub free_left: bool,
 }
 
-fn v(x: f64, y: f64, z: f64) -> Vec3 {
+pub(crate) fn v(x: f64, y: f64, z: f64) -> Vec3 {
     Vec3::new(x as f32, y as f32, z as f32)
 }
 
@@ -48,7 +69,7 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
 }
 
 /// Turns `bone` by `degrees` about `axis` (skeleton space, of length 1).
-fn turn<P: Pose>(p: &mut P, bone: i32, axis: Vec3, degrees: f64) {
+pub(crate) fn turn<P: Pose>(p: &mut P, bone: i32, axis: Vec3, degrees: f64) {
     let half = degrees.to_radians() as f32 * 0.5;
     let s = half.sin();
     let by: Quat = [axis.x * s, axis.y * s, axis.z * s, half.cos()];
@@ -60,20 +81,20 @@ fn turn<P: Pose>(p: &mut P, bone: i32, axis: Vec3, degrees: f64) {
     p.set_rot(bone, quat_normalized(q));
 }
 
-struct Frame {
-    to_figure: Xform,
-    into: Xform,
+pub(crate) struct Frame {
+    pub(crate) to_figure: Xform,
+    pub(crate) into: Xform,
 }
 
 impl Frame {
     /// A figure-frame direction in skeleton space, of length 1.
-    fn dir(&self, d: Vec3) -> Vec3 {
+    pub(crate) fn dir(&self, d: Vec3) -> Vec3 {
         (self.into.xform(d) - self.into.xform(Vec3::default())).normalized()
     }
 
     /// 0 for the bone list's first limb, 1 for its second: whichever stands further toward
     /// figure x `side`.
-    fn limb_toward<P: Pose>(&self, p: &P, limbs: &[Limb; 2], side: f64) -> usize {
+    pub(crate) fn limb_toward<P: Pose>(&self, p: &P, limbs: &[Limb; 2], side: f64) -> usize {
         let x = |i: usize| {
             f64::from(
                 self.to_figure
@@ -85,7 +106,7 @@ impl Frame {
     }
 }
 
-fn length<P: Pose>(p: &P, limb: &Limb, end: Vec3) -> f64 {
+pub(crate) fn length<P: Pose>(p: &P, limb: &Limb, end: Vec3) -> f64 {
     let upper = global_pose(p, limb.upper);
     let lower = global_pose(p, limb.lower);
     f64::from((lower.origin - upper.origin).length())
@@ -100,6 +121,27 @@ fn leg<P: Pose>(p: &mut P, f: &Frame, limb: &Limb, goal: Vec3, w: f64) {
     let local = parent.affine_inverse().xform(reached);
     let now = p.pose(limb.end).origin;
     p.set_pos(limb.end, mix(now, local, w));
+}
+
+/// Each foot as it sits on its shin now. The foot controls hang off the root, so a pose that moves a
+/// shin or the hips without them leaves the shoe stretched between the two.
+pub(crate) fn feet_on_shins<P: Pose>(p: &P, legs: &[Limb; 2]) -> [Xform; 2] {
+    legs.each_ref().map(|l| {
+        global_pose(p, l.lower)
+            .affine_inverse()
+            .mul(&global_pose(p, l.end))
+    })
+}
+
+/// Puts both feet back on their shins as [`feet_on_shins`] found them, place and turn.
+pub(crate) fn keep_feet<P: Pose>(p: &mut P, legs: &[Limb; 2], held: &[Xform; 2]) {
+    for (l, hold) in legs.iter().zip(held) {
+        let want = global_pose(p, l.lower).mul(hold);
+        let parent = global_pose(p, p.parent(l.end));
+        let local = parent.affine_inverse().mul(&want);
+        p.set_pos(l.end, local.origin);
+        p.set_rot(l.end, quat_normalized(basis_rotation(&local)));
+    }
 }
 
 /// Where an ankle goes, `reach` leg lengths from its hip (figure frame).
@@ -174,6 +216,7 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
             -1.0
         }
     };
+    let feet = feet_on_shins(p, &b.legs);
     match m.kind {
         DASH => {
             // A low lunge: hips down, the whole body thrown the way it goes.
@@ -285,4 +328,5 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, m: &Move) {
         }
         _ => {}
     }
+    keep_feet(p, &b.legs, &feet);
 }

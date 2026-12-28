@@ -2,6 +2,8 @@
 
 mod after;
 mod hands;
+#[cfg(feature = "brain")]
+mod io_bot;
 mod machines;
 #[cfg(feature = "brain")]
 mod race;

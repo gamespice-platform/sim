@@ -1,9 +1,9 @@
 //! `GSSimRosterBots`: the loops around `GSSimBotTable.act` and `coast`, over the bots' own objects, and the command table a
-//! tick is played from. Fatal Contact's `fc_bot_commands.gd` (`_push`, `_take`), `fc_bot_state.gd` (`coast`) and
-//! `fc_net_bridge_players.gd` (`_commands`) are the specification; a bot that is stranded or carries an arsenal a game
-//! extends is handed back untouched, and one that throws or may change guns until [method GSSimRosterBots.guns] is told how.
+//! tick is played from. A stranded bot, one of another world and one on a map whose surf pilot is a game's own are steered by
+//! the script [method GSSimRosterBots.push] is given; an arsenal a game extends is asked through its methods.
 
 use crate::bot_guns::GunRules;
+use crate::bot_recoil::BotRecoil;
 use crate::fatal_contact::surf_legs::Legs;
 use crate::roster_tick::{field, put};
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
@@ -13,15 +13,22 @@ use godot::prelude::*;
 const LIMITS: i64 = 2;
 const MASKED: i64 = 8;
 const RELEASED: i64 = 16;
+/// The row has recoil numbers in [method GSSimRosterBots.recoil].
+const RECOILS: i64 = 32;
 const TIERED: i64 = 64;
 const ENGAGED: i64 = 128;
 const IDLE: i64 = 256;
+/// The bot rides: its legs are the pilot's, not to be masked.
+const ROOTED: i64 = 512;
 /// The bit of an intent that wants to shoot, and where a row of ints has its intent.
 const FIRE: i64 = 1;
+/// The bit of an intent whose bot is stranded.
+const STRANDED: i64 = 1 << 7;
 const BITS: usize = 2;
 /// `GSWeaponDef.Fire`'s modes that fire on a fresh press only.
 const SEMI: i64 = 0;
 const BURST: i64 = 2;
+const CHARGE: i64 = 3;
 /// The row sizes of `act`'s input and answer, and of `coast`'s answer.
 const INTS: usize = 6;
 const FLOATS: usize = 7;
@@ -30,9 +37,6 @@ const MADE: usize = 12;
 const THROW: usize = 7;
 const COAST: usize = 4;
 const FRESH: usize = 6;
-/// What a script still has to do for a row of [method GSSimRosterBots.push]: all of it, or its recoil numbers.
-const WHOLE: i32 = 0;
-const RECOIL: i32 = 1;
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -49,7 +53,9 @@ macro_rules! names {
 names! {
     // A bot's mind.
     t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, throw_view, throw_at, throw_cook_from, seed, out, every, coasting, teleported, door,
-    legs_at, row_intent,
+    row_intent,
+    // Its world.
+    woken, brains,
     // Its brain and intent.
     aim, _n, _mind, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
     target_id, state,
@@ -59,7 +65,8 @@ names! {
     player,
     last_move, last_fire, last_view_lag, last_view_back, last_view_tick, last_view_base, command_row,
     // Its trigger.
-    trigger_down, current, fire_mode,
+    trigger_down, def, charge_requires_min, charge_ticks, tick_rate, authored_tick_rate, _held_ticks,
+    current, fire_mode,
 }
 
 /// The state name of a dead bot's intent and the array method a typed array is written with.
@@ -82,14 +89,33 @@ impl Words {
 }
 
 /// What one [method GSSimRosterBots.push] asks for every bot.
-struct Pass<'a> {
-    world: Gd<Object>,
-    brains: &'a AnyDictionary,
+struct Pass {
     tick: i64,
     tick_rate: f64,
     coasting: bool,
     recoil: bool,
     gun_beat: i64,
+    /// Steers one bot in script: `(player, mind, tick, tick_rate)`, its answer in the mind's intent.
+    steer: Callable,
+}
+
+/// The bots' world a mind thought in.
+struct World {
+    id: InstanceId,
+    held: Gd<Object>,
+    brains: AnyDictionary,
+    woken: AnyDictionary,
+    /// Whether it is the first bot's, the one [method GSSimRosterBots.set_surf] was told of.
+    home: bool,
+}
+
+/// A map's surf pilot.
+struct Surf {
+    pilot: Gd<Object>,
+    /// Whether it has teleports a roamer can walk into.
+    doors: bool,
+    /// Whether it is a game's own, which steers in script.
+    own: bool,
 }
 
 /// One bot's row, as `act` takes it.
@@ -114,8 +140,11 @@ pub struct GSSimRosterBots {
     ats: Vec<Vector3>,
     tallies: Vector2i,
     guns: Option<GunRules>,
-    /// The map's surf pilot, and whether it has teleports a roamer can walk into.
-    surf: Option<(Gd<Object>, bool)>,
+    #[init(val = BotRecoil::new())]
+    weapons: BotRecoil,
+    /// The recoil rows of the last push, for the rows flagged [RECOILS].
+    kicks: Vec<f64>,
+    surf: Option<Surf>,
     #[init(val = Legs::new())]
     legs: Legs,
 }
@@ -123,7 +152,7 @@ pub struct GSSimRosterBots {
 #[godot_api]
 impl GSSimRosterBots {
     /// How a bot chooses the gun it holds, so [method push] answers for throws and gun changes too. [param stock] is the
-    /// scripts of a stock arsenal, weapon slot, ammo store and weapon definition: anything else stays in script.
+    /// scripts of a stock arsenal, weapon slot, ammo store and weapon definition: anything else is asked by its methods.
     /// [param kinds] says per slot whether it holds a primary (1), a sidearm (2) or no gun (0), [param thrown] is the
     /// grenades' slot, and a weapon tagged [param scoped] does not suit inside [param close] metres.
     #[func]
@@ -170,16 +199,36 @@ impl GSSimRosterBots {
     }
 
     /// The map's surf pilot for the [method push]es after it, `fc_surf.gd`'s own (null: no surf map), and whether it has
-    /// teleport [param doors]: it steers the bots that ride, start a ride or could walk into a door.
+    /// teleport [param doors]: it steers the bots that ride, start a ride or could walk into a door. A game's [param own]
+    /// pilot steers every bot in script.
     #[func]
-    fn set_surf(&mut self, surf: Variant, doors: bool) {
+    fn set_surf(&mut self, surf: Variant, doors: bool, own: bool) {
         crate::calls::hit("GSSimRosterBots.set_surf");
-        self.surf = surf.try_to::<Gd<Object>>().ok().map(|s| (s, doors));
+        let pilot = surf.try_to::<Gd<Object>>().ok();
+        self.surf = pilot.map(|pilot| Surf { pilot, doors, own });
     }
 
-    /// The rows of the [param pending] bots' intents for `GSSimBotTable.act` ([method ints], [method floats], [method ats]).
-    /// Returns, in order, pairs of a row and what a script has to do for it: 0 all of it (nothing was written), 1 its recoil
-    /// numbers. [param clock] is the tick and how often a bot with a kit asks for its gun.
+    /// The share of the recoil a bot keeps by preset name, and the preset of a bot without one.
+    #[func]
+    fn set_shares(&mut self, shares: AnyDictionary, preset: Variant) {
+        crate::calls::hit("GSSimRosterBots.set_shares");
+        self.weapons.set_shares(shares, preset);
+    }
+
+    /// The slot [param arsenal]'s bot should draw against a target [param dist] metres off (-1 for none), 0 for no change.
+    #[func]
+    fn gun_for(&self, arsenal: Gd<Object>, dist: f64) -> i64 {
+        crate::calls::hit("GSSimRosterBots.gun_for");
+        self.guns
+            .as_ref()
+            .and_then(|rules| rules.open(&arsenal.to_variant())?.wanted(dist))
+            .unwrap_or(0)
+    }
+
+    /// The rows of the [param pending] bots' intents for `GSSimBotTable.act` ([method ints], [method floats], [method ats],
+    /// [method recoil]), steered, with what each arsenal says of its throw and its gun. [param clock] is the tick and how
+    /// often a bot with a kit asks for its gun. With [param recoil], [param control] is the share of it a bot counters,
+    /// below 0 its preset's. [param steer] is `(player, mind, tick, tick_rate)` for the bots only a script can steer.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn push(
@@ -187,14 +236,13 @@ impl GSSimRosterBots {
         minds: AnyArray,
         players: AnyArray,
         pending: AnyArray,
-        world: Gd<Object>,
-        mut woken: AnyDictionary,
-        brains: AnyDictionary,
         clock: Vector2i,
         tick_rate: f64,
         coasting: bool,
         recoil: bool,
-    ) -> PackedInt32Array {
+        control: f64,
+        steer: Callable,
+    ) {
         crate::calls::hit("GSSimRosterBots.push");
         let n = pending.len();
         self.ints.clear();
@@ -203,41 +251,58 @@ impl GSSimRosterBots {
         self.floats.resize(n * FLOATS, 0.0);
         self.ats.clear();
         self.ats.resize(n, Vector3::ZERO);
+        self.kicks.clear();
         self.tallies = Vector2i::ZERO;
         let pass = Pass {
-            world: world.clone(),
-            brains: &brains,
             tick: i64::from(clock.x),
             tick_rate,
             coasting,
             recoil,
             gun_beat: i64::from(clock.y).max(1),
+            steer,
         };
-        let mut left = Vec::new();
+        let mut home = None;
+        let mut world: Option<World> = None;
         for k in 0..n {
-            let Some((i, mut mind, bot)) = entry(&minds, &players, &pending, k) else {
-                left.extend([k as i32, WHOLE]);
+            let Some((i, mind, bot)) = entry(&minds, &players, &pending, k) else {
                 continue;
             };
-            let Some(mut row) = self.read(&pass, &mind, &bot) else {
-                left.extend([k as i32, WHOLE]);
+            self.ints[k * INTS] = i as i64;
+            let id = mind.get(&self.k.t_world).object_id_unchecked();
+            if world.as_ref().map(|w| w.id) != id {
+                world = self.world(&mind, home);
+                home = home.or(id);
+            }
+            let Some(at) = world.as_mut() else {
+                continue;
+            };
+            let Some(mut row) = self.read(&pass, at, &mind, &bot) else {
                 continue;
             };
             row.ints[0] = i as i64;
-            woken.erase(&row.player.to_variant());
+            at.woken.erase(&row.player.to_variant());
             if row.native {
                 self.tallies.x += 1;
             } else {
                 self.tallies.y += 1;
             }
+            if row.recoil
+                && let Some(kick) = self.weapons.row(&bot, &mind, control)
+            {
+                self.kicks.extend(kick);
+                row.ints[1] |= RECOILS;
+            }
             self.ints[k * INTS..(k + 1) * INTS].copy_from_slice(&row.ints);
             self.floats[k * FLOATS..(k + 1) * FLOATS].copy_from_slice(&row.floats);
             self.ats[k] = row.at;
-            if row.recoil {
-                left.extend([k as i32, RECOIL]);
-            }
         }
-        PackedInt32Array::from(&left[..])
+    }
+
+    /// The recoil rows of the last [method push], one for each row of [method ints] flagged for it, in their order.
+    #[func]
+    fn recoil(&self) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRosterBots.recoil");
+        PackedFloat64Array::from(&self.kicks[..])
     }
 
     /// The ints of the last [method push].
@@ -271,11 +336,21 @@ impl GSSimRosterBots {
             };
             let want = row[BITS] & FIRE != 0;
             let was = field::<bool>(&mind, &self.k.trigger_down).unwrap_or(false);
-            let down = want && !(was && self.fresh_press_only(&bot));
+            // The weapon is only asked while the trigger is wanted or down.
+            let down = (want || was)
+                && match self.trigger(&bot) {
+                    Trigger::Held => want,
+                    Trigger::Fresh => want && !was,
+                    // Once drawing, hold to a full charge and then let go: the shot is the release.
+                    Trigger::Charge { full } if was => !full,
+                    Trigger::Charge { .. } => want,
+                };
             if down != was {
                 put(&mut mind, &self.k.trigger_down, down);
             }
-            if want && !down {
+            if down {
+                row[BITS] |= FIRE;
+            } else {
                 row[BITS] &= !FIRE;
             }
         }
@@ -367,6 +442,44 @@ impl GSSimRosterBots {
             put(&mut mind, &k.throw_cook_from, t[6] as i64);
         }
         true
+    }
+
+    /// The brain and the own contact of each of the [param pending] rows of [param minds], in order, onto the script's
+    /// typed arrays [param brains] and [param mes].
+    #[func]
+    fn thinkers(&self, pending: AnyArray, minds: AnyArray, brains: Variant, mes: Variant) {
+        crate::calls::hit("GSSimRosterBots.thinkers");
+        for row in pending.iter_shared() {
+            let mind = mind_at(&minds, &row);
+            let (brain, me) = match &mind {
+                Some(m) => (m.get(&self.k.brain), m.get(&self.k.t_me)),
+                None => (Variant::nil(), Variant::nil()),
+            };
+            brains.call(&self.w.append, &[brain]);
+            mes.call(&self.w.append, &[me]);
+        }
+    }
+
+    /// The [param intents] of the same rows onto their minds. Returns the rows whose word in [param words] is 0: gs-sim
+    /// left those brains out, and they think by themselves.
+    #[func]
+    fn thought(
+        &self,
+        pending: AnyArray,
+        minds: AnyArray,
+        words: PackedByteArray,
+        intents: AnyArray,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterBots.thought");
+        let mut left = Vec::new();
+        for (i, row) in pending.iter_shared().enumerate() {
+            if words.get(i).unwrap_or(0) == 0 {
+                left.push(row.try_to::<i64>().unwrap_or(0) as i32);
+            } else if let Some(mut mind) = mind_at(&minds, &row) {
+                mind.set(&self.k.t_intent, &intents.get(i).unwrap_or_default());
+            }
+        }
+        PackedInt32Array::from(left)
     }
 
     /// `coast`'s answer [param got] onto the [param coasting] bots, their command pairs into [param out]. False, with
@@ -503,36 +616,86 @@ impl GSSimRosterBots {
         })
     }
 
-    /// One bot's row, or `None` when the script has to press for it.
-    fn read(&self, pass: &Pass, mind: &Gd<Object>, bot: &Gd<Object>) -> Option<Row> {
+    /// The world `mind` thought in; `home` is the first bot's.
+    fn world(&self, mind: &Gd<Object>, home: Option<InstanceId>) -> Option<World> {
+        let held: Gd<Object> = field(mind, &self.k.t_world)?;
+        let id = held.instance_id_unchecked();
+        Some(World {
+            id,
+            brains: field(&held, &self.k.brains)?,
+            woken: field(&held, &self.k.woken)?,
+            home: home.is_none_or(|first| first == id),
+            held,
+        })
+    }
+
+    /// The bot's intent, steered: by the map's pilot, or by the script for what only it can do.
+    fn steered_wish(
+        &self,
+        pass: &Pass,
+        home: bool,
+        mind: &Gd<Object>,
+        brain: &Gd<Object>,
+        bot: &Gd<Object>,
+    ) -> Option<Wish> {
+        let k = &self.k;
+        let mut mind = mind.clone();
+        let first = match self.wish(&mind, brain) {
+            Some(wish) => wish,
+            None if mind.get(&k.t_intent).is_nil() => {
+                self.fetch(&mut mind, brain);
+                self.wish(&mind, brain)?
+            }
+            None => return None,
+        };
+        let own = self.surf.as_ref().is_some_and(|surf| surf.own);
+        if own || !home || first.bits & STRANDED != 0 {
+            if mind.get(&k.t_intent).is_nil() {
+                self.fetch(&mut mind, brain);
+            }
+            pass.steer.call(&[
+                bot.to_variant(),
+                mind.to_variant(),
+                pass.tick.to_variant(),
+                pass.tick_rate.to_variant(),
+            ]);
+            return self.wish(&mind, brain);
+        }
+        let Some(surf) = &self.surf else {
+            if !mind.get(&k.ride).is_nil() {
+                mind.set(&k.ride, &Variant::nil());
+            }
+            return Some(first);
+        };
+        if !self.steered(&mind, surf.doors)? {
+            return Some(first);
+        }
+        self.ride(&surf.pilot, &mind, brain, bot, pass)?;
+        self.wish(&mind, brain)
+    }
+
+    /// Brings the intent `brain`'s native mind kept into the script's mind.
+    fn fetch(&self, mind: &mut Gd<Object>, brain: &Gd<Object>) {
+        let fetched = brain.clone().call(&self.k.row_intent, &[]);
+        mind.set(&self.k.t_intent, &fetched);
+    }
+
+    /// One bot's row, or `None` when it has no mind or body to read.
+    fn read(&self, pass: &Pass, world: &World, mind: &Gd<Object>, bot: &Gd<Object>) -> Option<Row> {
         let k = &self.k;
         let me: Gd<Object> = field(mind, &k.t_me)?;
         let brain: Gd<Object> = field(mind, &k.brain)?;
         let seed: i64 = field(mind, &k.seed)?;
-        if mind.get(&k.t_world).object_id_unchecked() != Some(pass.world.instance_id_unchecked())
-            || (self.surf.is_none() && !mind.get(&k.ride).is_nil())
-        {
-            return None;
-        }
-        if let Some((surf, doors)) = &self.surf
-            && self.steered(mind, *doors)?
-        {
-            self.ride(surf, mind, &brain, bot, pass)?;
-        }
         let throwing = field::<i64>(mind, &k.throw_stage)? != 0;
         let beat = (pass.tick + seed) % pass.gun_beat == 0 && bot.has_meta(&k.bot_loadout);
-        let wish = self.wish(mind, &brain)?;
+        let wish = self.steered_wish(pass, world.home, mind, &brain, bot)?;
         let (bits, target) = (wish.bits, wish.target);
-        // A stranded bot respawns.
-        if bits & (1 << 7) != 0 {
-            return None;
-        }
         let me_at: Vector3 = field(&me, &k.position)?;
         let throws = throwing || bits & (1 << 5) != 0;
         let gun = if throws || beat {
             let back = throwing.then(|| field::<i64>(mind, &k.throw_back));
             self.gun(
-                pass,
+                world,
                 bot,
                 (throws, back.flatten()),
                 beat.then_some((target, me_at)),
@@ -544,9 +707,12 @@ impl GSSimRosterBots {
         if wish.dead {
             flags |= RELEASED;
         }
+        if !mind.get(&k.ride).is_nil() {
+            flags |= ROOTED;
+        }
         if target < 0 {
             flags |= IDLE;
-        } else if !pass.brains.contains_key(&target.to_variant()) {
+        } else if !world.brains.contains_key(&target.to_variant()) {
             flags |= ENGAGED;
         }
         let mut rate = 0.0;
@@ -578,16 +744,18 @@ impl GSSimRosterBots {
 
 impl GSSimRosterBots {
     /// What the arsenal of a bot that throws, or whose gun is due against `duel`, adds to its row: flags, the slot in hand
-    /// and the slot it wants. `None` for the script.
+    /// and the slot it wants.
     fn gun(
         &self,
-        pass: &Pass,
+        world: &World,
         bot: &Gd<Object>,
         (throws, back): (bool, Option<i64>),
         duel: Option<(i64, Vector3)>,
     ) -> Option<[i64; 3]> {
         let k = &self.k;
-        let rules = self.guns.as_ref()?;
+        let Some(rules) = &self.guns else {
+            return Some([0; 3]);
+        };
         let arsenal = bot.get(&k.arsenal);
         if arsenal.is_nil() {
             return Some([0; 3]);
@@ -605,10 +773,21 @@ impl GSSimRosterBots {
         if let Some((target, at)) = duel
             && !carried.switching
         {
-            out[2] = carried.wanted(rules.dist(&mut pass.world.clone(), target, at)?)?;
+            out[2] = carried.wanted(rules.dist(&mut world.held.clone(), target, at)?)?;
         }
         Some(out)
     }
+}
+
+/// How a weapon takes the trigger.
+enum Trigger {
+    Held,
+    /// A shot or a burst per press.
+    Fresh,
+    /// The shot goes when the trigger is let go; `full` once held for the whole charge.
+    Charge {
+        full: bool,
+    },
 }
 
 /// What a bot wants of its body this tick.
@@ -623,20 +802,34 @@ struct Wish {
 }
 
 impl GSSimRosterBots {
-    /// Whether the gun in the bot's hands fires once a press. No gun counts as automatic.
-    fn fresh_press_only(&self, bot: &Gd<Object>) -> bool {
+    /// How the gun in the bot's hands takes the trigger. No gun counts as automatic.
+    fn trigger(&self, bot: &Gd<Object>) -> Trigger {
+        self.trigger_of(bot).unwrap_or(Trigger::Held)
+    }
+
+    fn trigger_of(&self, bot: &Gd<Object>) -> Option<Trigger> {
         let k = &self.k;
-        let Some(mut arsenal) = field::<Option<Gd<Object>>>(bot, &k.arsenal).flatten() else {
-            return false;
-        };
-        let Ok(Some(mut slot)) = arsenal.call(&k.current, &[]).try_to::<Option<Gd<Object>>>()
-        else {
-            return false;
-        };
-        matches!(
-            slot.call(&k.fire_mode, &[]).try_to::<i64>(),
-            Ok(SEMI | BURST)
-        )
+        let mut arsenal = field::<Option<Gd<Object>>>(bot, &k.arsenal).flatten()?;
+        let mut slot: Gd<Object> = arsenal.call(&k.current, &[]).try_to::<Option<_>>().ok()??;
+        match slot.call(&k.fire_mode, &[]).try_to::<i64>().ok()? {
+            SEMI | BURST => Some(Trigger::Fresh),
+            CHARGE => {
+                let def: Gd<Object> = slot.get(&k.def).try_to().ok()?;
+                // A thrown weapon is charged too; the throw owns its own timing.
+                if !field::<bool>(&def, &k.charge_requires_min)? {
+                    return None;
+                }
+                let ticks = crate::bot_guns::ticks_at(
+                    field(&def, &k.charge_ticks)?,
+                    field(&arsenal, &k.tick_rate)?,
+                    field(&def, &k.authored_tick_rate)?,
+                );
+                Some(Trigger::Charge {
+                    full: field::<i64>(&arsenal, &k._held_ticks)? >= ticks,
+                })
+            }
+            _ => None,
+        }
     }
 
     /// Whether the map's surf pilot could change what a bot does this tick: it rides, its route reached a ride edge, a
@@ -662,8 +855,7 @@ impl GSSimRosterBots {
         )
     }
 
-    /// The pilot's legs in the bot's intent, which is fetched from gs-sim first when its think left it there. `None` for a
-    /// stranded bot, not steered yet. `legs_at` tells a script handed the row later that it was steered.
+    /// The pilot's legs in the bot's intent, which is fetched from gs-sim first when its think left it there.
     fn ride(
         &self,
         surf: &Gd<Object>,
@@ -675,14 +867,9 @@ impl GSSimRosterBots {
         let k = &self.k;
         let (mut surf, mut mind) = (surf.clone(), mind.clone());
         if mind.get(&k.t_intent).is_nil() {
-            let fetched = brain.clone().call(&k.row_intent, &[]);
-            mind.set(&k.t_intent, &fetched);
+            self.fetch(&mut mind, brain);
         }
         let mut intent: Gd<Object> = field(&mind, &k.t_intent)?;
-        if field::<bool>(&intent, &k.stranded)? {
-            return None;
-        }
-        put(&mut mind, &k.legs_at, pass.tick);
         self.legs
             .steer(&mut surf, bot, &mut mind, &mut intent, pass.tick, pass.tick_rate)
     }
@@ -740,6 +927,12 @@ impl GSSimRosterBots {
     fn resident_wish(&self, _brain: &Gd<Object>) -> Option<Wish> {
         None
     }
+}
+
+/// The mind a row number names, or none.
+fn mind_at(minds: &AnyArray, row: &Variant) -> Option<Gd<Object>> {
+    let i = usize::try_from(row.try_to::<i64>().ok()?).ok()?;
+    minds.get(i)?.try_to::<Gd<Object>>().ok()
 }
 
 /// Row `k` of `pending`: the bot's index, its mind and its player.

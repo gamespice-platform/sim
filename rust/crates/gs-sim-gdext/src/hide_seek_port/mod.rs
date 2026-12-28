@@ -3,7 +3,12 @@
 //! `listen` runs once before the bots decide: who made footsteps, what each bot heard, the shout
 //! of a catch near a hider, and the doorway a bot stands in. `finish` runs once after: every
 //! command steps round the people beside it, and the use button is worked out. The decisions in
-//! between stay the game's script.
+//! between are [`brain`].
+
+mod brain;
+mod draw;
+mod net;
+mod rounds;
 
 use crate::crowd_step::GSSimCrowdStep;
 use crate::deathrun_port::{side_of, vec_of, Names, Obj, CROUCH, VELOCITY};

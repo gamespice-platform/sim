@@ -1,0 +1,497 @@
+//! `GSSimFcFigures`: the clip step of Fatal Contact's drawn people (`game/fc_player_figure.gd`), from the state a body is
+//! drawn from to its figure, and the frame's queue of figure steps. A body calls it once per present; the crowd's close
+//! (`remote_close`) calls the same functions directly. Nothing is bound across a script call.
+
+use crate::killview_roster::names;
+use crate::roster_tick::{field, put, vec3};
+use godot::classes::{Engine, Time};
+use godot::prelude::*;
+use gs_sim_present::render::{Stride, stride_velocity, uses_between};
+use gs_sim_present::rows::{DrawnRow, MOVE_DASH, MOVE_LAUNCH, MOVE_WALL_JUMP, move_made};
+use std::rc::Rc;
+
+/// `GSHumanoidFigure.Hold`.
+const HOLD_NONE: i64 = 0;
+const HOLD_MELEE: i64 = 2;
+/// A gun with no model to draw is not waited for past this many steps.
+const HOLD_WAIT_STEPS: i64 = 90;
+/// The fewest figures stepped per call while a budget is set (the budget is looked at between calls).
+const CHUNK: usize = 8;
+/// How much of the cost of one figure's step each call's own measure replaces.
+const COST_EASE: f64 = 0.25;
+/// The controller's radius when a body has none.
+const RADIUS: f64 = 0.35;
+const POSITION: usize = 0;
+const WALL_RUN_TIME: usize = 22;
+
+names! {
+    _f, _figure_fire_seq, _figure_fist, _figure_frozen, _figure_gun_drawn, _figure_hold_id, _figure_hold_kind,
+    _figure_hold_wait, _figure_hold_waited, _figure_motion, _figure_take_up, _figure_throws, _move_dash, _move_launch,
+    _move_walls, _riding, _stride_from, _stride_frame, _stride_scale, _stride_seeded, _stride_v, _windup_was, animate,
+    animate_all, arms, arsenal, body_mesh, carry, controller, current_def, dash, figure, fire_seq, fist, id, is_alive,
+    ladder, launch, mirror_fire_seq, mirror_weapon, mirrored, mode_id, move_poses_drawn, on_throw, on_windup, pitch,
+    play_move, radius, resume, set_hold, set_motion, set_throw_charge, sprinting, swim, swing, throw_release, tunables,
+    view_model, visible, wall_jump, wall_normal, weapons, weight, windup, FIST_SECONDS,
+}
+
+fn child(obj: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
+    field::<Gd<Object>>(obj, name)
+}
+
+fn yes(obj: &Gd<Object>, name: &StringName) -> bool {
+    field(obj, name).unwrap_or(false)
+}
+
+struct Queued {
+    figure: Gd<Object>,
+    speed: f64,
+    delta: f64,
+}
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+pub struct GSSimFcFigures {
+    queue: Vec<Queued>,
+    /// `GSHumanoidFigureBatch` while a frame's steps are queued for it.
+    batch: Option<Gd<Object>>,
+    /// Microseconds one figure's step has cost lately.
+    #[init(val = 60.0)]
+    usec: f64,
+    /// Frames in a row that left figures in the queue.
+    carried: i64,
+    names: Option<Rc<Names>>,
+}
+
+fn names_of(this: &mut Gd<GSSimFcFigures>) -> Rc<Names> {
+    this.bind_mut()
+        .names
+        .get_or_insert_with(|| Rc::new(Names::new()))
+        .clone()
+}
+
+/// Steps the figure of [param body] by [param delta] seconds at [param speed], now or with the frame's batch.
+pub(crate) fn step(
+    this: &mut Gd<GSSimFcFigures>,
+    body: &Gd<Object>,
+    figure: &mut Gd<Object>,
+    speed: f64,
+    delta: f64,
+) {
+    let names = names_of(this);
+    let k = &*names;
+    if yes(body, &k._figure_throws)
+        && field::<i64>(body, &k._figure_hold_kind) == Some(HOLD_MELEE)
+        && let Some(mut arms) = child(figure, &k.arms)
+    {
+        // A grenade's hand closes to its own size as the fist would.
+        let seconds: f64 = field(&arms, &k.FIST_SECONDS).unwrap_or(1.0);
+        let own: f64 = field(body, &k._figure_fist).unwrap_or(1.0);
+        let fist: f64 = field(&arms, &k.fist).unwrap_or(0.0);
+        put(&mut arms, &k.fist, fist.min(own - delta / seconds));
+    }
+    {
+        let mut me = this.bind_mut();
+        if me.batch.is_some() {
+            me.queue.push(Queued {
+                figure: figure.clone(),
+                speed,
+                delta,
+            });
+            return;
+        }
+    }
+    figure.call(&k.animate, &[speed.to_variant(), delta.to_variant()]);
+}
+
+/// A move the body made: its pose, counted in `move_poses_drawn` when the figure drew it. [param made] is a
+/// `gs_sim_present::rows` move, 0 for none.
+pub(crate) fn play_move(
+    this: &mut Gd<GSSimFcFigures>,
+    body: &Gd<Object>,
+    figure: &mut Gd<Object>,
+    made: i64,
+) {
+    let names = names_of(this);
+    let k = &*names;
+    let named = match made {
+        MOVE_DASH => &k.dash,
+        MOVE_LAUNCH => &k.launch,
+        MOVE_WALL_JUMP => &k.wall_jump,
+        _ => return,
+    };
+    if !figure.has_method(&k.play_move)
+        || !figure
+            .call(&k.play_move, &[named.to_variant()])
+            .try_to()
+            .unwrap_or(false)
+    {
+        return;
+    }
+    if let Some(mut drawn) = field::<VarDictionary>(body, &k.move_poses_drawn) {
+        let count = drawn
+            .get(named.to_variant())
+            .and_then(|v| v.try_to::<i64>().ok())
+            .unwrap_or(0);
+        drawn.set(named.to_variant(), count + 1);
+    }
+}
+
+/// A use of what the closed fist holds: a blade is swung, a grenade thrown overhand.
+pub(crate) fn strike(this: &mut Gd<GSSimFcFigures>, body: &Gd<Object>, figure: &mut Gd<Object>) {
+    let names = names_of(this);
+    let k = &*names;
+    let how = if yes(body, &k._figure_throws) {
+        &k.throw_release
+    } else {
+        &k.swing
+    };
+    figure.call(how, &[]);
+}
+
+/// The velocity [param body] strides and leans by: the drawn one, its ground part cut to the ground the drawn body
+/// covered since its clip last stepped. Stepped once a frame, whoever asks.
+fn stride(body: &mut Gd<Object>, velocity: Vector3, at: Vector3, delta: f64, k: &Names) -> Vector3 {
+    let frame = Engine::singleton().get_process_frames() as i64;
+    if field::<i64>(body, &k._stride_frame) == Some(frame) {
+        return field(body, &k._stride_v).unwrap_or(velocity);
+    }
+    let from: Vector3 = field(body, &k._stride_from).unwrap_or(at);
+    let mut stride = Stride {
+        from: yes(body, &k._stride_seeded).then_some([from.x, from.z]),
+        scale: field(body, &k._stride_scale).unwrap_or(1.0),
+    };
+    let v = stride_velocity(
+        &mut stride,
+        [velocity.x, velocity.y, velocity.z],
+        [at.x, at.z],
+        delta,
+    );
+    let v = Vector3::new(v[0], v[1], v[2]);
+    put(body, &k._stride_frame, frame);
+    put(body, &k._stride_from, at);
+    put(body, &k._stride_seeded, true);
+    put(body, &k._stride_scale, stride.scale);
+    put(body, &k._stride_v, v);
+    v
+}
+
+/// The figure's hold for the weapon in hand: `_figure_take_up` looks it up when the weapon changes. A gun not drawn yet
+/// is not held.
+fn hold(body: &mut Gd<Object>, k: &Names) -> i64 {
+    let id: StringName = if yes(body, &k.mirrored) {
+        field(body, &k.mirror_weapon).unwrap_or_default()
+    } else {
+        child(body, &k.arsenal)
+            .and_then(|mut a| a.call(&k.current_def, &[]).try_to::<Gd<Object>>().ok())
+            .and_then(|def| field(&def, &k.id))
+            .unwrap_or_default()
+    };
+    if yes(body, &k._figure_hold_wait) {
+        let waited = field::<i64>(body, &k._figure_hold_waited).unwrap_or(0) + 1;
+        put(body, &k._figure_hold_waited, waited);
+        let drawn = || {
+            body.clone()
+                .call(&k._figure_gun_drawn, &[])
+                .try_to()
+                .unwrap_or(true)
+        };
+        if waited > HOLD_WAIT_STEPS || drawn() {
+            put(body, &k._figure_hold_wait, false);
+            // First seen now: eased up from hanging arms, the gun pointed back over the shoulder for two frames.
+            if let Some(mut carry) = child(body, &k.figure).and_then(|f| child(&f, &k.carry)) {
+                put(&mut carry, &k.weight, 1.0f64);
+            }
+        }
+    }
+    let kind = |body: &Gd<Object>| field::<i64>(body, &k._figure_hold_kind).unwrap_or(HOLD_NONE);
+    if kind(body) < 0 || field::<StringName>(body, &k._figure_hold_id).is_none_or(|was| was != id) {
+        body.call(&k._figure_take_up, &[id.to_variant()]);
+    }
+    if yes(body, &k._figure_hold_wait) {
+        HOLD_NONE
+    } else {
+        kind(body)
+    }
+}
+
+/// The wind-up of a throw on the figure and the view model, and the release when it ends with the knife away from the
+/// hand, not on a cancel.
+fn wind_up(
+    body: &mut Gd<Object>,
+    figure: &mut Gd<Object>,
+    weapons: Option<&mut Gd<Object>>,
+    alive: bool,
+    k: &Names,
+) {
+    let windup: f64 = field(body, &k.windup).unwrap_or(-1.0);
+    let was: f64 = field(body, &k._windup_was).unwrap_or(-1.0);
+    if windup >= 0.0 || was >= 0.0 {
+        figure.call(&k.set_throw_charge, &[windup.to_variant()]);
+    }
+    // The hands are told each time: a gun put away mid-throw keeps its last one.
+    let mut hands = weapons.and_then(|w| w.call(&k.view_model, &[]).try_to::<Gd<Object>>().ok());
+    if let Some(hands) = &mut hands {
+        hands.call(&k.on_windup, &[windup.to_variant()]);
+    }
+    if was >= 0.0 && windup < 0.0 && alive {
+        figure.call(&k.throw_release, &[]);
+        // The owner's knife leaves on the server, so no throw outcome reaches the hands: the release plays from here.
+        if let Some(hands) = &mut hands
+            && hands.has_method(&k.on_throw)
+        {
+            hands.call(&k.on_throw, &[]);
+        }
+    }
+    if was != windup {
+        put(body, &k._windup_was, windup);
+    }
+}
+
+/// Tells the figure of [param body] how it moves, from the state it is drawn from, and steps its clip by [param delta].
+pub(crate) fn animate(
+    this: &mut Gd<GSSimFcFigures>,
+    body: &mut Gd<Object>,
+    drawn: &Gd<Object>,
+    delta: f64,
+    wrap: i64,
+) {
+    let names = names_of(this);
+    let k = &*names;
+    let figure = child(body, &k.figure);
+    let shown = child(body, &k.body_mesh).is_some_and(|m| yes(&m, &k.visible));
+    let Some(mut figure) = figure.clone().filter(|_| shown) else {
+        put(body, &k._figure_frozen, figure.is_some());
+        put(body, &k._move_dash, -1.0f64);
+        return;
+    };
+    if yes(body, &k._figure_frozen) {
+        // Not stepped while hidden: seeded like a first frame, or it eases out of the pose it was hidden in.
+        put(body, &k._figure_frozen, false);
+        if figure.has_method(&k.resume) {
+            figure.call(&k.resume, &[]);
+        }
+    }
+    let Some(block) = field::<PackedFloat64Array>(drawn, &k._f) else {
+        return;
+    };
+    let f = block.as_slice();
+    let Some(now) = DrawnRow::read_any(f, field(drawn, &k.pitch).unwrap_or(0.0)) else {
+        return;
+    };
+    let foot = field::<StringName>(body, &k._riding).is_none_or(|r| r.is_empty());
+    let at = vec3(f, POSITION);
+    let velocity = Vector3::new(now.velocity[0], now.velocity[1], now.velocity[2]);
+    let mut v = stride(body, velocity, at, delta, k);
+    if !foot {
+        v = Vector3::ZERO;
+    }
+    let alive: bool = body.call(&k.is_alive, &[]).try_to().unwrap_or(false);
+    let controller = child(body, &k.controller);
+    let mode_id = |name: &StringName| {
+        child(body, name)
+            .and_then(|m| field::<i64>(&m, &k.mode_id))
+            .unwrap_or(-1)
+    };
+    let (swim, ladder) = (mode_id(&k.swim), mode_id(&k.ladder));
+
+    let Some(mut motion) = field::<VarDictionary>(body, &k._figure_motion) else {
+        return;
+    };
+    motion.set("on_floor", now.on_ground() || !foot);
+    motion.set("vertical", f64::from(v.y));
+    motion.set("crouched", now.crouch > 0.5 && foot);
+    motion.set("crouch", if foot { now.crouch } else { 0.0 });
+    motion.set("sliding", foot && now.sliding);
+    motion.set("swimming", now.mode == swim && foot);
+    motion.set("climbing", now.mode == ladder && foot);
+    motion.set("alive", alive);
+    motion.set("wall_running", f[WALL_RUN_TIME] >= 0.0 && foot);
+    motion.set("velocity", v);
+
+    let made = move_made(
+        field(body, &k._move_dash).unwrap_or(-1.0),
+        field(body, &k._move_launch).unwrap_or(-1.0),
+        field(body, &k._move_walls).unwrap_or(0),
+        &now,
+    );
+    play_move(this, body, &mut figure, made);
+    put(body, &k._move_dash, now.dash);
+    put(body, &k._move_launch, now.launch);
+    put(body, &k._move_walls, now.walls);
+
+    let mirrored = yes(body, &k.mirrored);
+    let mut weapons = child(body, &k.weapons);
+    let seq = if mirrored {
+        field(body, &k.mirror_fire_seq).unwrap_or(0)
+    } else {
+        weapons
+            .as_ref()
+            .and_then(|w| field::<i64>(w, &k.fire_seq))
+            .map_or(0, |s| s % wrap.max(1))
+    };
+    let normal: Vector3 = field(drawn, &k.wall_normal).unwrap_or(Vector3::ZERO);
+    let wall = if normal == Vector3::ZERO {
+        Plane {
+            normal: Vector3::ZERO,
+            d: 0.0,
+        }
+    } else {
+        let radius = controller
+            .and_then(|c| child(&c, &k.tunables))
+            .and_then(|t| field::<f64>(&t, &k.radius))
+            .unwrap_or(RADIUS);
+        let touch = at - normal * radius as f32;
+        Plane {
+            normal,
+            d: normal.dot(touch),
+        }
+    };
+    motion.set("wall", wall);
+    // The upper body, the arms and the gun follow the view's pitch, so anybody watching reads the aim.
+    motion.set("aim", now.pitch.to_radians());
+    figure.call(&k.set_motion, &[motion.to_variant()]);
+
+    // No gun is drawn on a rider, so its arms hold none.
+    let kind = if foot { hold(body, k) } else { HOLD_NONE };
+    figure.call(&k.set_hold, &[kind.to_variant()]);
+    // Another player's sprint is not on the wire: it is read from the buttons that are.
+    let sprinting = if mirrored {
+        now.sprints()
+    } else {
+        yes(drawn, &k.sprinting)
+    };
+    motion.set("sprinting", sprinting);
+    let was: i64 = field(body, &k._figure_fire_seq).unwrap_or(seq);
+    if kind == HOLD_MELEE && uses_between(was, seq, wrap) > 0 {
+        strike(this, body, &mut figure);
+    }
+    if was != seq {
+        put(body, &k._figure_fire_seq, seq);
+    }
+    wind_up(body, &mut figure, weapons.as_mut(), alive, k);
+    step(
+        this,
+        body,
+        &mut figure,
+        f64::from((v.x * v.x + v.z * v.z).sqrt()),
+        delta,
+    );
+}
+
+#[godot_api]
+impl GSSimFcFigures {
+    /// Starts a frame's queue: figure steps wait for [method close], which hands them to [param batch]
+    /// (`GSHumanoidFigureBatch`). With null each is stepped as its body asks.
+    #[func]
+    fn open(&mut self, batch: Variant) {
+        crate::calls::hit("GSSimFcFigures.open");
+        self.batch = batch.try_to::<Gd<Object>>().ok();
+    }
+
+    /// Steps the queued figures, in calls of a few until [param budget_usec] is spent; the rest carry to the next frame
+    /// with their own times. A budget of 0, or a carry that has lasted [param max_wait] frames (0 for no limit), steps
+    /// them all in one call.
+    #[func(gd_self)]
+    fn close(mut this: Gd<Self>, budget_usec: i64, max_wait: i64) {
+        crate::calls::hit("GSSimFcFigures.close");
+        let k = names_of(&mut this);
+        let (mut batch, mut queue, carried, mut usec) = {
+            let mut me = this.bind_mut();
+            let Some(batch) = me.batch.take() else {
+                return;
+            };
+            (batch, std::mem::take(&mut me.queue), me.carried, me.usec)
+        };
+        // A body rebuilt after its present queued the figure it had then.
+        queue.retain(|q| q.figure.is_instance_valid());
+        let all = budget_usec <= 0 || (max_wait > 0 && carried >= max_wait);
+        // As many first as the budget holds at the last cost: one call for a crowd is cheaper than one per few.
+        let mut take = if all {
+            queue.len()
+        } else {
+            CHUNK.max((budget_usec as f64 / usec.max(1.0)) as usize)
+        };
+        let clock = Time::singleton();
+        let started = clock.get_ticks_usec();
+        let mut done = 0;
+        while done < queue.len() {
+            let stop = (done + take).min(queue.len());
+            let before = clock.get_ticks_usec();
+            let part = &queue[done..stop];
+            let figures: VarArray = part.iter().map(|q| q.figure.to_variant()).collect();
+            let speeds: PackedFloat64Array = part.iter().map(|q| q.speed).collect();
+            let deltas: PackedFloat64Array = part.iter().map(|q| q.delta).collect();
+            batch.call(
+                &k.animate_all,
+                &[
+                    figures.to_variant(),
+                    speeds.to_variant(),
+                    deltas.to_variant(),
+                ],
+            );
+            let now = clock.get_ticks_usec();
+            usec += ((now - before) as f64 / (stop - done) as f64 - usec) * COST_EASE;
+            done = stop;
+            take = CHUNK;
+            if !all && now - started >= budget_usec as u64 {
+                break;
+            }
+        }
+        queue.drain(..done);
+        let mut me = this.bind_mut();
+        me.usec = usec;
+        me.carried = if queue.is_empty() { 0 } else { carried + 1 };
+        // A step asked for while the batch ran comes after the ones that waited.
+        queue.append(&mut me.queue);
+        me.queue = queue;
+    }
+
+    /// Whether a step of [param figure] waits for [method close].
+    #[func]
+    fn queued(&self, figure: Variant) -> bool {
+        crate::calls::hit("GSSimFcFigures.queued");
+        let id = figure.object_id_unchecked();
+        id.is_some() && self.queue.iter().any(|q| Some(q.figure.instance_id_unchecked()) == id)
+    }
+
+    /// Tells the figure of [param body] how it moves, from [param drawn], the state it is drawn from, and steps its clip
+    /// by [param delta]. [param wrap] is the fire sequence's.
+    #[func(gd_self)]
+    fn animate(mut this: Gd<Self>, mut body: Gd<Object>, drawn: Gd<Object>, delta: f64, wrap: i64) {
+        crate::calls::hit("GSSimFcFigures.animate");
+        animate(&mut this, &mut body, &drawn, delta, wrap);
+    }
+
+    /// Steps the figure of [param body] alone, by [param delta] at [param speed].
+    #[func(gd_self)]
+    fn step(mut this: Gd<Self>, body: Gd<Object>, speed: f64, delta: f64) {
+        crate::calls::hit("GSSimFcFigures.step");
+        let k = names_of(&mut this);
+        if let Some(mut figure) = child(&body, &k.figure) {
+            step(&mut this, &body, &mut figure, speed, delta);
+        }
+    }
+
+    /// The stride of [param body] drawn from [param drawn], [param delta] seconds after its last.
+    #[func(gd_self)]
+    fn stride(mut this: Gd<Self>, mut body: Gd<Object>, drawn: Gd<Object>, delta: f64) -> Vector3 {
+        crate::calls::hit("GSSimFcFigures.stride");
+        let k = names_of(&mut this);
+        let Some(block) = field::<PackedFloat64Array>(&drawn, &k._f) else {
+            return Vector3::ZERO;
+        };
+        let Some(now) = DrawnRow::read_any(block.as_slice(), 0.0) else {
+            return Vector3::ZERO;
+        };
+        let velocity = Vector3::new(now.velocity[0], now.velocity[1], now.velocity[2]);
+        stride(&mut body, velocity, vec3(block.as_slice(), POSITION), delta, &k)
+    }
+
+    /// The hold of [param body] for the weapon in its hand (`GSHumanoidFigure.Hold`).
+    #[func(gd_self)]
+    fn hold(mut this: Gd<Self>, mut body: Gd<Object>) -> i64 {
+        crate::calls::hit("GSSimFcFigures.hold");
+        let k = names_of(&mut this);
+        hold(&mut body, &k)
+    }
+}

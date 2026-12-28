@@ -875,6 +875,13 @@ impl GSSimFpsBody {
         self.body.set_static_world(on);
     }
 
+    /// Collider `id` cannot be stood on (`on`), however flat: its surface is not standable.
+    #[func]
+    fn refuse_ground(&mut self, id: i64, on: bool) {
+        crate::calls::hit("GSSimFpsBody.refuse_ground");
+        self.body.refuse(id, on);
+    }
+
     #[func]
     fn begin_tick(&mut self) {
         crate::calls::hit("GSSimFpsBody.begin_tick");

@@ -86,15 +86,25 @@ pub struct GSSimTraverse {
     rots: Vec<Option<Quat>>,
     /// The stowed mount and its own transform, to give back.
     mount: Option<(InstanceId, Transform3D)>,
+    /// The item is wanted on the back though the figure neither swims nor climbs.
+    slung: bool,
 }
 
 #[godot_api]
 impl GSSimTraverse {
+    /// Wants the held item on the back (`on`) from the next step, the body left to its clip; kept
+    /// until told again. Since API 218.
+    #[func]
+    pub(crate) fn sling(&mut self, on: bool) {
+        crate::calls::hit("GSSimTraverse.sling");
+        self.slung = on;
+    }
+
     /// Poses `skeleton` swimming or climbing, or drops the pose at once (`off`), and moves `mount`
     /// (the hand's, under a `BoneAttachment3D`, or null) to the back. Returns the pose's weight.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         mount: Option<Gd<Node3D>>,
@@ -121,7 +131,7 @@ impl GSSimTraverse {
             return 0.0;
         };
         let motion = Motion {
-            mode: mode_of(off, swim, climb),
+            mode: mode_of(off, swim, climb, self.slung),
             delta,
             speed,
             vertical,

@@ -10,6 +10,7 @@ pub mod bake;
 pub mod gjk;
 pub mod hull;
 pub mod mirror;
+mod moving;
 pub mod piece;
 pub mod sat;
 

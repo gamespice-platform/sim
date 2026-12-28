@@ -9,9 +9,8 @@ use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform, lerp_f32};
 
 use crate::figure::{GSSimLegs, xf};
-use crate::figure_crowd::{Part, floor_under, num, on, part};
-use crate::figure_steps::GSSimFigureSteps;
-use crate::figure_ticks::GSSimFigureTicks;
+use crate::figure_crowd::{Part, num, on, part};
+use crate::figure_tick::lift;
 use crate::killcam_hold;
 use crate::killcam_poses::GSSimKillcamPoses;
 use crate::killview_roster::names;
@@ -41,9 +40,7 @@ names! {
     _fore_gun, _fore_found, _fore_own, _fore_node, _fore_figure, _id, killcam_seen_seq,
     // The figure.
     hide_head, _worn, _skeleton, _model, _skel_to_model, _floor_ankles, _motion, legs, _n, wall_run, move_pose, weight,
-    state, seated, driving, downed, _lift_was, _lift_allowed, _lift_mask, _lift_reach, floor_mask, floor_reach,
-    floor_lift, height, _swim_pitch, _prop_pitch, _own_back, _flight_drop, _model_basis, _model_origin, _frame_tf_ok,
-    _tick_slot, _tick_native, _step_slot, _step_native,
+    state, seated, driving, downed, floor_lift,
     // `GSHumanoidPoseRecord._root_bones`' metas on the skeleton.
     pose_roots, pose_roots_n,
 }
@@ -366,7 +363,7 @@ impl Body {
                 .walls
                 .iter()
                 .all(|part| num(part, &n.weight).unwrap_or(0.0) <= 0.0);
-        self.lift(n, &mut f, !carried && !unlifted);
+        lift(&mut self.figure.clone(), Some(self.model.clone()), !carried && !unlifted, true);
         put(&mut f, &StringName::from("_floor_did"), 0_i64);
         if !grounded {
             return;
@@ -379,75 +376,6 @@ impl Body {
             .bind_mut()
             .on_floor(Some(self.skeleton.clone()), to_figure, ankles, raised);
     }
-
-    /// `_lift_body`.
-    fn lift(&self, n: &Names, f: &mut Gd<Object>, allowed: bool) {
-        let at = self.figure.get_global_position();
-        let mask: i64 = field(f, &n.floor_mask).unwrap_or(0);
-        let reach = num(f, &n.floor_reach).unwrap_or(0.0);
-        if field::<Vector3>(f, &n._lift_was) == Some(at)
-            && at.is_finite()
-            && on(f, &n._lift_allowed) == Some(allowed)
-            && field::<i64>(f, &n._lift_mask) == Some(mask)
-            && num(f, &n._lift_reach) == Some(reach)
-        {
-            return;
-        }
-        // The lists' own copies of where the floor was last looked for, as `_lift_at`'s setter tells them.
-        put(f, &n._lift_was, at);
-        let slot = |name: &StringName| field::<i32>(f, name).filter(|&slot| slot >= 0);
-        let ticks = field::<Gd<GSSimFigureTicks>>(f, &n._tick_native).zip(slot(&n._tick_slot));
-        let steps = field::<Gd<GSSimFigureSteps>>(f, &n._step_native).zip(slot(&n._step_slot));
-        if let Some((mut list, slot)) = ticks {
-            list.bind_mut().settle(slot, at);
-        }
-        if let Some((mut list, slot)) = steps {
-            list.bind_mut().settle(slot, at);
-        }
-        put(f, &n._lift_allowed, allowed);
-        put(f, &n._lift_mask, mask);
-        put(f, &n._lift_reach, reach);
-        let lift = if allowed {
-            floor_under(&self.figure, at, mask, reach)
-        } else {
-            0.0
-        };
-        if num(f, &n.floor_lift) == Some(lift) {
-            return;
-        }
-        put(f, &n.floor_lift, lift);
-        self.model
-            .clone()
-            .set_transform(model_transform(n, f, lift));
-        put(f, &n._frame_tf_ok, false);
-    }
-}
-
-/// `_model_transform`.
-fn model_transform(n: &Names, f: &Gd<Object>, lift: f64) -> Transform3D {
-    let read = |name: &StringName| num(f, name).unwrap_or(0.0);
-    let moved = |origin: Vec3| Xform {
-        origin,
-        ..Xform::IDENTITY
-    };
-    let hips = (read(&n.height) * 0.55) as f32;
-    let tilt = Xform::from_axis_angle(
-        Vec3::new(1.0, 0.0, 0.0),
-        -(read(&n._swim_pitch) + read(&n._prop_pitch)) as f32,
-    );
-    let about = moved(Vec3::new(0.0, hips, 0.0))
-        .mul(&tilt)
-        .mul(&moved(Vec3::new(-0.0, -hips, -0.0)));
-    let raised = Vec3::new(
-        0.0,
-        (lift - read(&n._flight_drop)) as f32,
-        read(&n._own_back) as f32,
-    );
-    let own = Transform3D::new(
-        field(f, &n._model_basis).unwrap_or_default(),
-        field(f, &n._model_origin).unwrap_or_default(),
-    );
-    gt(moved(raised).mul(&about).mul(&xf(&own)))
 }
 
 impl Frame {

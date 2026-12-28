@@ -2,6 +2,10 @@
 //! `GSHumanoidFigure` told how its player moves, and a `GSFxBeacon`'s step.
 
 pub(crate) mod beacon;
+pub(crate) mod crowd;
+pub(crate) mod eye;
+#[cfg(any(feature = "deathrun", feature = "buses"))]
+pub(crate) mod replay;
 
 use godot::classes::{Engine, Node};
 use godot::prelude::*;
@@ -145,6 +149,28 @@ pub(crate) fn set_motion(figure: &mut Gd<Node>, m: &Motion) {
             }
         }
         let aim = if m.aim.is_finite() { m.aim } else { 0.0 };
+        write(figure, &k.aim_pitch, aim.clamp(-AIM_LIMIT, AIM_LIMIT));
+        write(figure, &k.view_pitch, aim);
+    });
+}
+
+/// `GSHumanoidFigure.set_motion` with nothing but an aim, for a figure that measures its own movement (`auto_animate`).
+#[cfg(all(feature = "buses", feature = "vehicle"))]
+pub(crate) fn set_aim(figure: &mut Gd<Node>, aim: f64) {
+    FIGURE.with(|k| {
+        let mut motion = VarDictionary::new();
+        motion.set(&k.aim, aim);
+        if FIGURES.own(figure) & SET_MOTION != 0 {
+            figure.call(&k.set_motion, &[motion.to_variant()]);
+            return;
+        }
+        write(figure, &k.motion, motion);
+        for name in [&k.sprinting, &k.downed, &k.propped, &k.seated, &k.driving] {
+            if read::<bool>(figure, name) {
+                write(figure, name, false);
+            }
+        }
+        let aim = if aim.is_finite() { aim } else { 0.0 };
         write(figure, &k.aim_pitch, aim.clamp(-AIM_LIMIT, AIM_LIMIT));
         write(figure, &k.view_pitch, aim);
     });

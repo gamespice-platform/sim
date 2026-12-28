@@ -12,6 +12,8 @@ const AIM_OUT: f64 = 0.3;
 const AIM_HOLD: f64 = 1.2;
 /// Seconds a reload or a weapon change eases in and out.
 const STANCE_EASE: f64 = 0.35;
+/// Seconds the gun takes down at a weapon change; [`STANCE_EASE`] brings it back up.
+const SWAP_DOWN: f64 = 0.19;
 const KICK_RISE: f64 = 0.05;
 const KICK_SECONDS: f64 = 0.18;
 /// The clock wraps here (seconds).
@@ -128,6 +130,9 @@ pub struct CarryState {
     bolt: f64,
     clock: f64,
     reload_time: f64,
+    /// Seconds of the gun bash playing still to go, and its length.
+    bash_left: f64,
+    bash_seconds: f64,
 }
 
 impl CarryState {
@@ -156,7 +161,14 @@ impl CarryState {
         let up = self.flags.raised || self.fire_hold > 0.0;
         e.aim = move_toward(e.aim, on(up), delta / if up { AIM_IN } else { AIM_OUT });
         e.reload = move_toward(e.reload, on(self.flags.reloading), delta / STANCE_EASE);
-        e.swap = move_toward(e.swap, on(self.flags.switching), delta / STANCE_EASE);
+        // Down inside a holster (13 ticks at 66), so the gun in hand is changed at the bottom of the swap;
+        // half way down, the new one popped into the raised hands.
+        let swap_ease = if self.flags.switching {
+            SWAP_DOWN
+        } else {
+            STANCE_EASE
+        };
+        e.swap = move_toward(e.swap, on(self.flags.switching), delta / swap_ease);
         self.reload_time = if self.flags.reloading {
             self.reload_time + delta
         } else {
@@ -169,6 +181,7 @@ impl CarryState {
             self.kick = move_toward(self.kick, 0.0, delta / self.kick_of.seconds.max(0.01));
         }
         self.bolt = (self.bolt - delta).max(0.0);
+        self.bash_left = (self.bash_left - delta).max(0.0);
         self.clock = (self.clock + delta) % CLOCK_WRAP;
     }
 
@@ -179,9 +192,24 @@ impl CarryState {
         self.bolt = bolt;
     }
 
+    /// A gun bash that takes `seconds`, 0 or less for none; one during another starts over.
+    pub fn bashed(&mut self, seconds: f64) {
+        self.bash_seconds = seconds.max(0.0);
+        self.bash_left = self.bash_seconds;
+    }
+
+    fn bash_at(&self) -> f64 {
+        if self.bash_left > 0.0 {
+            1.0 - self.bash_left / self.bash_seconds
+        } else {
+            0.0
+        }
+    }
+
     /// Drawn again after a gap: the eases stand where they are going.
     pub fn resume(&mut self) {
         self.stepped = false;
+        self.bash_left = 0.0;
         self.eases.aim = on(self.flags.raised);
         self.eases.reload = on(self.flags.reloading);
         self.eases.swap = on(self.flags.switching);
@@ -220,6 +248,7 @@ impl CarryState {
             reload_time: self.reload_time,
             support: d.support,
             wall: self.wall,
+            bash: self.bash_at(),
         }
     }
 }
@@ -322,5 +351,21 @@ mod tests {
         assert!(CarryDraw::from_slice(&[0.0; CarryFrame::LEN]).is_none());
         let f = styled(0).frame(draw());
         assert_eq!((f.w, f.phase, f.speed, f.support), (0.5, -1.0, 3.0, true));
+    }
+
+    #[test]
+    fn the_gun_is_down_when_a_holster_ends() {
+        let mut s = CarryState::default();
+        s.flags.styled = true;
+        s.flags.switching = true;
+        for _ in 0..12 {
+            s.step(1.0 / 60.0, true);
+        }
+        assert_eq!(s.eases.swap, 1.0);
+        s.flags.switching = false;
+        for _ in 0..12 {
+            s.step(1.0 / 60.0, true);
+        }
+        assert!(s.eases.swap > 0.3, "it comes up over the longer ease");
     }
 }

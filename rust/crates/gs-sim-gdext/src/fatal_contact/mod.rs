@@ -1,9 +1,18 @@
 //! Fatal Contact's own tick work, over the game's script objects.
 
+#[cfg(all(feature = "motor", feature = "players"))]
+mod gun_turns;
 mod late_fires;
 mod net_apply;
 mod net_input;
 pub(crate) mod player_turn;
+#[cfg(all(feature = "motor", feature = "players"))]
+mod posts;
+#[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
+mod rewind;
+#[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod shot_turn;
+#[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
+mod shots;
 pub(crate) mod surf_legs;
 mod toy_shots;

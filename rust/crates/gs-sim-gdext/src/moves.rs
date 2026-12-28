@@ -3,7 +3,7 @@
 
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
-use gs_sim_figure::moves::{Bones, Move, apply};
+use gs_sim_figure::moves::{Bones, Move, apply, carrier};
 use gs_sim_figure::traverse::Limb;
 
 use crate::figure::{Skel, parents_of, xf};
@@ -45,15 +45,27 @@ impl Rig {
         for leg in &mut legs {
             leg.end_local = rest(leg.lower).affine_inverse().xform(rest(leg.end).origin);
         }
+        let parents = parents_of(skeleton);
+        let parent = |b: i32| parents.get(b as usize).copied().unwrap_or(-1);
+        let body = carrier(parent, hips, [legs[0].upper, legs[1].upper]);
         let mut written = vec![hips, torso, neck];
+        if body != hips {
+            written.push(body);
+        }
         for l in arms.iter().chain(&legs) {
             written.extend([l.upper, l.lower, l.end]);
         }
+        // The gun hand's wrist, where a rig has one between the forearm and the end.
+        let wrist = parent(arms[1].end);
+        if wrist != arms[1].lower {
+            written.push(wrist);
+        }
         Self {
             seen,
-            parents: parents_of(skeleton),
+            parents,
             written,
             bones: Some(Bones {
+                body,
                 hips,
                 torso,
                 neck,
@@ -72,20 +84,75 @@ struct Kept {
     made: (Quaternion, Vector3),
 }
 
-#[derive(GodotClass)]
-#[class(init, base=RefCounted)]
-pub struct GSSimMove {
+fn local(skeleton: &Gd<Skeleton3D>, bone: i32) -> (Quaternion, Vector3) {
+    (
+        skeleton.get_bone_pose_rotation(bone),
+        skeleton.get_bone_pose_position(bone),
+    )
+}
+
+/// A pose laid over the clip: the rig found by bone names, and what was written, to give back.
+#[derive(Default)]
+pub(crate) struct Laid {
     rig: Rig,
     poses: Vec<Option<gs_sim_math::Xform>>,
     rots: Vec<Option<gs_sim_math::Quat>>,
     kept: Vec<Kept>,
 }
 
-fn local(skeleton: &Gd<Skeleton3D>, bone: i32) -> (Quaternion, Vector3) {
-    (
-        skeleton.get_bone_pose_rotation(bone),
-        skeleton.get_bone_pose_position(bone),
-    )
+impl Laid {
+    /// Gives back what the last [`Laid::lay`] wrote, where nothing has written over it since.
+    pub(crate) fn give_back(&mut self, skeleton: &mut Gd<Skeleton3D>) {
+        let seen = (skeleton.instance_id().to_i64(), skeleton.get_bone_count());
+        if self.rig.seen != seen {
+            self.rig = Rig::of(skeleton, seen);
+            self.kept.clear();
+        }
+        for k in self.kept.drain(..) {
+            let now = local(skeleton, k.bone);
+            if now.0 == k.made.0 {
+                skeleton.set_bone_pose_rotation(k.bone, k.was.0);
+            }
+            if now.1 == k.made.1 {
+                skeleton.set_bone_pose_position(k.bone, k.was.1);
+            }
+        }
+    }
+
+    /// The right hand's end, which a gun hangs from, as it stands (skeleton space); none on a rig not
+    /// looked up yet, or without one.
+    pub(crate) fn gun_hand(&self, skeleton: &Gd<Skeleton3D>) -> Option<gs_sim_math::Xform> {
+        let seen = (skeleton.instance_id().to_i64(), skeleton.get_bone_count());
+        let bones = self.rig.bones.as_ref().filter(|_| self.rig.seen == seen)?;
+        Some(xf(&skeleton.get_bone_global_pose(bones.arms[1].end)))
+    }
+
+    /// Writes `pose` over the bones; nothing on a skeleton without them.
+    pub(crate) fn lay(
+        &mut self,
+        skeleton: &mut Gd<Skeleton3D>,
+        pose: impl FnOnce(&mut Skel, &Bones),
+    ) {
+        let Some(bones) = &self.rig.bones else {
+            return;
+        };
+        self.kept.extend(self.rig.written.iter().map(|&bone| Kept {
+            bone,
+            was: local(skeleton, bone),
+            made: Default::default(),
+        }));
+        let mut skel = Skel::new(skeleton, &self.rig.parents, &mut self.poses, &mut self.rots);
+        pose(&mut skel, bones);
+        for k in &mut self.kept {
+            k.made = local(skeleton, k.bone);
+        }
+    }
+}
+
+#[derive(GodotClass)]
+#[class(init, base=RefCounted)]
+pub struct GSSimMove {
+    laid: Laid,
 }
 
 #[godot_api]
@@ -95,7 +162,7 @@ impl GSSimMove {
     /// gives back.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn apply(
+    pub(crate) fn apply(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         to_figure: Transform3D,
@@ -111,31 +178,10 @@ impl GSSimMove {
         let Some(mut skeleton) = skeleton else {
             return;
         };
-        let seen = (skeleton.instance_id().to_i64(), skeleton.get_bone_count());
-        if self.rig.seen != seen {
-            self.rig = Rig::of(&skeleton, seen);
-            self.kept.clear();
-        }
-        for k in self.kept.drain(..) {
-            let now = local(&skeleton, k.bone);
-            if now.0 == k.made.0 {
-                skeleton.set_bone_pose_rotation(k.bone, k.was.0);
-            }
-            if now.1 == k.made.1 {
-                skeleton.set_bone_pose_position(k.bone, k.was.1);
-            }
-        }
-        let Some(bones) = &self.rig.bones else {
-            return;
-        };
+        self.laid.give_back(&mut skeleton);
         if weight <= 0.0 || strength <= 0.0 {
             return;
         }
-        self.kept.extend(self.rig.written.iter().map(|&bone| Kept {
-            bone,
-            was: local(&skeleton, bone),
-            made: Default::default(),
-        }));
         let m = Move {
             kind: kind as i32,
             time,
@@ -145,15 +191,8 @@ impl GSSimMove {
             free_right,
             free_left,
         };
-        let mut pose = Skel::new(
-            &mut skeleton,
-            &self.rig.parents,
-            &mut self.poses,
-            &mut self.rots,
-        );
-        apply(&mut pose, bones, &xf(&to_figure), &m);
-        for k in &mut self.kept {
-            k.made = local(&skeleton, k.bone);
-        }
+        self.laid.lay(&mut skeleton, |pose, bones| {
+            apply(pose, bones, &xf(&to_figure), &m);
+        });
     }
 }

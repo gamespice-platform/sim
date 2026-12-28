@@ -74,7 +74,7 @@ impl GSSimNavPoly {
 
     /// The nearest point of the mesh to [param at] when closer than a metre, else `Vector3.INF`.
     #[func]
-    fn closest(&self, at: Vector3) -> Vector3 {
+    pub(crate) fn closest(&self, at: Vector3) -> Vector3 {
         crate::calls::hit("GSSimNavPoly.closest");
         self.index
             .as_ref()

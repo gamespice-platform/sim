@@ -22,6 +22,8 @@ names!(Keys {
     _ramp,
     _fog_dirty,
     _apply_fog,
+    _fog_from,
+    _fog_full,
     _fx,
     _fx_has_gust,
     _fx_quality,
@@ -140,7 +142,7 @@ impl GSSimWeather {
             };
             write(&mut node, &k._ramp, ramp);
             if read(&doc, &k.has_fog) {
-                write(&mut node, &k._fog_dirty, true);
+                Self::fade_fog(k, &mut node, ramp);
             }
         }
         let mut frame = Frame {
@@ -165,6 +167,20 @@ impl GSSimWeather {
 }
 
 impl GSSimWeather {
+    /// The fog of a fading document, once the script has written it. A script from before `_fog_full` writes it anew.
+    fn fade_fog(k: &Keys, node: &mut Gd<Node3D>, ramp: f64) {
+        let Ok(full) = node.get(&k._fog_full).try_to::<f64>() else {
+            return write(node, &k._fog_dirty, true);
+        };
+        if read::<bool>(node, &k._fog_dirty) {
+            return;
+        }
+        if let Some(mut env) = held::<Environment>(node, &k._env) {
+            let from: f64 = read(node, &k._fog_from);
+            env.set_fog_density((from + (full - from) * ramp) as f32);
+        }
+    }
+
     /// The key of the document's random stream, which the script makes on first use.
     fn key(&self, doc: &Gd<Object>) -> i64 {
         let stream = held::<Object>(doc, &self.k._stream).or_else(|| {

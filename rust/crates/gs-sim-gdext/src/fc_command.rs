@@ -1,0 +1,182 @@
+//! Fatal Contact's own command (`fc_net_command.gd`: one movement and one weapon command side by side), read and
+//! sanitised here for each one a peer sends, so no command costs a script call. A class that overrides `_write` or
+//! `_sanitise` keeps its own.
+
+use godot::global::wrapf;
+use godot::prelude::*;
+
+use crate::names::{held, names, read, write};
+use crate::stock::Stock;
+
+type Obj = Gd<Object>;
+
+/// `FcNetCommand` for its packing, and for its bounds.
+static PACKED: Stock = Stock::new("fc_net_command.gd", &["_write"]);
+static BOUNDED: Stock = Stock::new("fc_net_command.gd", &["_sanitise"]);
+
+/// `FcContent.WEAPON_INDEX_BITS`.
+const WEAPON_BITS: i64 = 8;
+/// `FcPlayer.MAX_SLOTS`.
+const MAX_SLOTS: i64 = 5;
+/// `GSWeaponCommand.BUTTON_ATTACK`.
+const ATTACK: i64 = 1;
+
+names!(Keys {
+    tick,
+    delta,
+    move_ = "move",
+    fire,
+    yaw,
+    pitch,
+    buttons,
+    slot,
+    weapon,
+    view_lag_q,
+    view_back,
+    view_span,
+    view_targets,
+    lag_always,
+});
+
+thread_local! { static KEYS: Keys = Keys::default(); }
+
+/// Whether [param input] is Fatal Contact's command, packed as its own `_write` does.
+pub(crate) fn packs(input: &Obj) -> bool {
+    PACKED.extends(input) && PACKED.own(input) == 0
+}
+
+fn whole(v: Option<Variant>) -> i64 {
+    v.map_or(0, |v| {
+        v.try_to::<i64>()
+            .or_else(|_| v.try_to::<f64>().map(|f| f as i64))
+            .unwrap_or(0)
+    })
+}
+
+/// The command as `FpsCommand::from_row` takes it, and its targets as seven whole numbers each.
+pub(crate) fn row(input: &Obj) -> Option<([f64; 15], Vec<i64>)> {
+    KEYS.with(|k| {
+        let steps: Obj = held(input, &k.move_)?;
+        let fire: Obj = held(input, &k.fire)?;
+        let int = |of: &Obj, name| read::<i64>(of, name) as f64;
+        let along: Vector2 = read(&steps, &k.move_);
+        let row = [
+            int(input, &k.tick),
+            read(input, &k.delta),
+            f64::from(along.x),
+            f64::from(along.y),
+            read(&steps, &k.yaw),
+            read(&steps, &k.pitch),
+            int(&steps, &k.buttons),
+            int(&fire, &k.slot),
+            int(&fire, &k.buttons),
+            int(input, &k.weapon),
+            int(input, &k.view_lag_q),
+            int(input, &k.view_back),
+            int(input, &k.view_span),
+            f64::from(u8::from(read::<bool>(input, &k.lag_always))),
+            WEAPON_BITS as f64,
+        ];
+        let mut targets = Vec::new();
+        if let Ok(list) = input.get(&k.view_targets).try_to::<AnyArray>() {
+            targets.reserve(list.len() * 7);
+            for entry in list.iter_shared() {
+                let Ok(e) = entry.try_to::<AnyArray>() else {
+                    continue;
+                };
+                let eased = e.len() == 6;
+                targets.extend((0..3).map(|i| whole(e.get(i))));
+                targets.push(i64::from(eased));
+                targets.extend((3..6).map(|i| if eased { whole(e.get(i)) } else { 0 }));
+            }
+        }
+        Some((row, targets))
+    })
+}
+
+/// A view target the rewind could use: three or six numbers, an id, and a span that goes on.
+fn sound(entry: &Variant) -> bool {
+    entry.try_to::<AnyArray>().is_ok_and(|e| {
+        matches!(e.len(), 3 | 6)
+            && whole(e.get(0)) > 0
+            && whole(e.get(1)) >= 0
+            && whole(e.get(2)) > 0
+    })
+}
+
+/// `GSNetInput.sanitise` of Fatal Contact's command at [param rate] ticks a second. False, with nothing changed, for
+/// another command or a class with its own `_sanitise`.
+pub(crate) fn sanitise(input: &mut Obj, rate: i64) -> bool {
+    if !BOUNDED.extends(input) || BOUNDED.own(input) != 0 {
+        return false;
+    }
+    KEYS.with(|k| {
+        let (Some(mut steps), Some(mut fire)) =
+            (held::<Object>(input, &k.move_), held::<Object>(input, &k.fire))
+        else {
+            return false;
+        };
+        let delta: f64 = read(input, &k.delta);
+        write(input, &k.delta, delta.clamp(0.0, 2.0 / rate.max(1) as f64));
+        own(k, input, &mut steps, &mut fire);
+        true
+    })
+}
+
+/// `FcNetCommand._sanitise`: the game's own half.
+pub(crate) fn sanitise_own(input: &mut Obj) {
+    KEYS.with(|k| {
+        if let (Some(mut steps), Some(mut fire)) =
+            (held::<Object>(input, &k.move_), held::<Object>(input, &k.fire))
+        {
+            own(k, input, &mut steps, &mut fire);
+        }
+    });
+}
+
+/// Quantisation bounds each field alone; the length of a move, (1, 1) being 1.41, is bounded here.
+fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
+    let along: Vector2 = read(steps, &k.move_);
+    let along = if along.x.is_finite() && along.y.is_finite() {
+        along.limit_length(Some(1.0))
+    } else {
+        Vector2::ZERO
+    };
+    let yaw: f64 = read(steps, &k.yaw);
+    let yaw = if yaw.is_finite() { wrapf(yaw, -180.0, 180.0) } else { 0.0 };
+    let pitch: f64 = read(steps, &k.pitch);
+    let pitch = if pitch.is_finite() { pitch.clamp(-89.0, 89.0) } else { 0.0 };
+    write(steps, &k.move_, along);
+    write(steps, &k.yaw, yaw);
+    write(steps, &k.pitch, pitch);
+    let held_down = read::<i64>(steps, &k.buttons) & 0xff;
+    write(steps, &k.buttons, held_down);
+
+    let buttons = read::<i64>(fire, &k.buttons) & 0x1fff;
+    let slot = read::<i64>(fire, &k.slot).clamp(0, MAX_SLOTS);
+    write(fire, &k.slot, slot);
+    write(fire, &k.buttons, buttons);
+    // The movement's clamped angles: the aim never points where the movement did not look.
+    write(fire, &k.yaw, yaw);
+    write(fire, &k.pitch, pitch);
+
+    let bounded = |name: &StringName, least: i64, most: i64| read::<i64>(input, name).clamp(least, most);
+    let lag = bounded(&k.view_lag_q, -1, 1023);
+    let back = bounded(&k.view_back, -1, 127);
+    let span = bounded(&k.view_span, 0, 31);
+    let weapon = if buttons & ATTACK != 0 {
+        bounded(&k.weapon, 0, (1 << WEAPON_BITS) - 1)
+    } else {
+        0
+    };
+    write(input, &k.view_lag_q, lag);
+    write(input, &k.view_back, back);
+    write(input, &k.view_span, span);
+    write(input, &k.weapon, weapon);
+    // The server's rewind judges a pair; one that cannot be a pair is dropped.
+    let targets: VarArray = read(input, &k.view_targets);
+    if !targets.is_empty() {
+        let kept: VarArray = targets.iter_shared().filter(sound).collect();
+        write(input, &k.view_targets, kept);
+    }
+}

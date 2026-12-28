@@ -11,10 +11,12 @@ struct Row {
     node: Gd<Node3D>,
     body: Gd<Node3D>,
     swing: Swing,
+    /// Its script poses the moving part itself (`_turn` or `_pose` is its own).
+    posed_by_script: bool,
 }
 
 impl Row {
-    /// Whether the engine would run the toy's own `_physics_process` now.
+    /// Whether the toy ticks now: alive, in the tree and not paused.
     fn runs(&self) -> bool {
         self.node.is_instance_valid()
             && self.body.is_instance_valid()
@@ -47,7 +49,8 @@ impl GSSimToySwings {
 
 #[godot_api]
 impl GSSimToySwings {
-    /// Takes on a toy with its moving part and its numbers. Its row, or -1 for a kind that is not driven.
+    /// Takes on a toy with its moving part and its numbers. `shape` is
+    /// size, pivot, hang and axes. Its row, or -1 for a kind that is not driven.
     #[func]
     fn add(
         &mut self,
@@ -56,9 +59,10 @@ impl GSSimToySwings {
         kind: StringName,
         shape: PackedVector3Array,
         numbers: PackedFloat64Array,
+        posed_by_script: bool,
     ) -> i64 {
         crate::calls::hit("GSSimToySwings.add");
-        let (Some(kind), &[size, pivot, hang], &[damp, mass, limit, gravity]) = (
+        let (Some(kind), &[size, pivot, hang, axes], &[damp, mass, limit, gravity]) = (
             Kind::named(&kind.to_string()),
             shape.as_slice(),
             numbers.as_slice(),
@@ -73,6 +77,7 @@ impl GSSimToySwings {
                 size: v(size),
                 pivot: v(pivot),
                 hang: v(hang),
+                axes: v(axes),
                 damp,
                 mass,
                 limit,
@@ -81,6 +86,7 @@ impl GSSimToySwings {
                 spin: Vec3::default(),
                 torque: Vec3::default(),
             },
+            posed_by_script,
         };
         if let Some(free) = self.rows.iter().position(Option::is_none) {
             self.rows[free] = Some(row);
@@ -100,15 +106,27 @@ impl GSSimToySwings {
     }
 
     /// One tick of every toy that is in the tree and not paused.
-    #[func]
-    fn step(&mut self, delta: f64) {
+    /// `_pose` of a toy with its own runs last, with nothing here held: it reads its angle back.
+    #[func(gd_self)]
+    fn step(mut this: Gd<Self>, delta: f64) {
         crate::calls::hit("GSSimToySwings.step");
         if delta <= 0.0 {
             return;
         }
-        for row in self.rows.iter_mut().flatten() {
-            if row.runs() && row.swing.step(delta) {
+        let mut own: Vec<Gd<Node3D>> = Vec::new();
+        for row in this.bind_mut().rows.iter_mut().flatten() {
+            if !row.runs() || !row.swing.step(delta) {
+                continue;
+            }
+            if row.posed_by_script {
+                own.push(row.node.clone());
+            } else {
                 row.body.set_transform(placed(&row.swing.pose()));
+            }
+        }
+        for mut node in own {
+            if node.is_instance_valid() {
+                node.call("_pose", &[]);
             }
         }
     }

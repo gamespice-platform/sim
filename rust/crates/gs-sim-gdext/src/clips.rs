@@ -278,7 +278,7 @@ impl GSSimClipPlayer {
 
     /// `AnimationPlayer.current_animation`: empty when nothing plays (a one-shot clip that ended).
     #[func]
-    fn current_animation(&self) -> StringName {
+    pub(crate) fn current_animation(&self) -> StringName {
         crate::calls::hit("GSSimClipPlayer.current_animation");
         self.player
             .as_ref()

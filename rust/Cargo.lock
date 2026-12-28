@@ -263,6 +263,7 @@ dependencies = [
  "gs-sim-figure",
  "gs-sim-grid2d",
  "gs-sim-hazards",
+ "gs-sim-hide",
  "gs-sim-hold",
  "gs-sim-hull-view",
  "gs-sim-hunger",
@@ -287,6 +288,7 @@ dependencies = [
  "gs-sim-predict",
  "gs-sim-present",
  "gs-sim-procgen",
+ "gs-sim-props",
  "gs-sim-pvs",
  "gs-sim-radar",
  "gs-sim-rank",
@@ -324,9 +326,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "gs-sim-hide"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-brain",
+ "gs-sim-doors",
+ "gs-sim-math",
+ "gs-sim-seek",
+]
+
+[[package]]
 name = "gs-sim-hold"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-audio",
  "gs-sim-math",
 ]
 
@@ -461,6 +474,13 @@ name = "gs-sim-procgen"
 version = "0.1.0"
 
 [[package]]
+name = "gs-sim-props"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-math",
+]
+
+[[package]]
 name = "gs-sim-pvs"
 version = "0.1.0"
 
@@ -497,6 +517,7 @@ dependencies = [
 name = "gs-sim-seek"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-brain",
  "gs-sim-doubt",
  "gs-sim-math",
 ]

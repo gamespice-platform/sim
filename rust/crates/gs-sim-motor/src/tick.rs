@@ -247,7 +247,8 @@ fn set_air(s: &mut State) {
     s.ground_id = 0;
 }
 
-/// `GSFpsMotor._categorise_ground_settled` with no surfaces.
+/// Whether the body stands, and on what. Which surface a collider is stays the script's (a game's
+/// rule); a collider it calls not standable is refused here ([`crate::Body::refuse`]).
 pub fn categorise<S: Space>(
     m: &mut Mover<'_, S>,
     s: &mut State,
@@ -294,6 +295,11 @@ pub fn categorise<S: Space>(
         s.velocity = m.slide_along(s.velocity, floor);
     }
 
+    if floor != Vec3::default() && m.body.refuses(hit.collider_id) {
+        set_air(s);
+        s.surface_cleared = true;
+        return false;
+    }
     if floor != Vec3::default() {
         s.mode = GROUND;
         s.ground_normal = floor;
@@ -309,7 +315,10 @@ pub fn categorise<S: Space>(
         if !hit.hit && lift_clear(m, s) {
             c.lifted += 1;
             let recovered = m.sweep(capsule_centre(s.position, height), probe, height);
-            if recovered.hit && m.is_floor(recovered.normal) {
+            if recovered.hit
+                && m.is_floor(recovered.normal)
+                && !m.body.refuses(recovered.collider_id)
+            {
                 s.mode = GROUND;
                 s.ground_normal = recovered.normal;
                 s.ground_id = recovered.collider_id;
@@ -495,7 +504,7 @@ fn snap_to_ground<S: Space>(m: &mut Mover<'_, S>, s: &mut State, tt: &TickTun, s
     if hit.hit && !m.is_floor(hit.normal) {
         hit = quadrant_floor(m, centre, probe, height);
     }
-    if !hit.hit || !m.is_floor(hit.normal) {
+    if !hit.hit || !m.is_floor(hit.normal) || m.body.refuses(hit.collider_id) {
         return;
     }
     if tt.crest_launch_speed_scale > 0.0

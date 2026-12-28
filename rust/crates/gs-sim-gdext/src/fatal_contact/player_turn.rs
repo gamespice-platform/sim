@@ -450,14 +450,14 @@ impl Turn {
         Some(())
     }
 
-    fn fit_stance(&self, p: &mut Obj) -> Option<()> {
+    pub(crate) fn fit_stance(&self, p: &mut Obj) -> Option<()> {
         let k = &self.k;
         let controller: Obj = field(p, &k.controller)?;
         let crouch = field(&field::<Obj>(&controller, &k.state)?, &k.crouch_fraction)?;
         self.fit_crouch(p, crouch)
     }
 
-    fn fit_crouch(&self, p: &mut Obj, crouch: f64) -> Option<()> {
+    pub(crate) fn fit_crouch(&self, p: &mut Obj, crouch: f64) -> Option<()> {
         let k = &self.k;
         field::<Obj>(p, &k.hitboxes)?;
         let own: Obj = field(&field::<Obj>(p, &k.controller)?, &k.tunables)?;

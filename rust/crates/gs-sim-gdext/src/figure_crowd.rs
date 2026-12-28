@@ -2,6 +2,8 @@
 //! stepped by `frames_run` and written back, with no script per figure. A figure that needs any script (an event, a
 //! hook, a setting its slot was not told) is left untouched and named, and the script steps it. Drawing only.
 
+mod staged;
+
 use std::rc::Rc;
 
 use godot::builtin::math::ApproxEq;
@@ -17,6 +19,7 @@ use crate::figure_steps::GSSimFigureSteps;
 use crate::figure_ticks::GSSimFigureTicks;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, is, put};
+pub(crate) use staged::Settling;
 
 /// A due figure as `run` answers it: entry, owed seconds, speed, seen, distance.
 const DUE: usize = 5;
@@ -68,7 +71,8 @@ names! {
     explicit, fist, fist_to, floor_lift, floor_mask, floor_reach, height, hide_head, hold, kind, left, legs,
     limb_turn_rate, mode, move_pose, overlay, propped, ready, release_at, reload, run, run_flight_floor_m, run_phase,
     scripted, seated, secondary, side_yaw, state, stride_max_rate, stride_rate_span, style, support_grip, support_node,
-    support_node_offset, support_point, swap, travel, twist, two_handed, wall_run, wall_weight, weight, wind,
+    support_node_offset, support_point, swap, switching, travel, twist, two_handed, wall_run, wall_weight, weight, wind,
+    _struck, _traverse_weight, posed,
 }
 
 thread_local! {
@@ -305,7 +309,10 @@ impl GSSimFigureSteps {
             && on(&f, &n._step_plans)?
             && on(&f, &n._step_bound)?
             && num(&f, &n._swim_pitch)? + num(&f, &n._prop_pitch)? == 0.0
-            && num(&f, &n._own_back)? == 0.0;
+            && num(&f, &n._own_back)? == 0.0
+            // A blow or a sling is the full step's to pose.
+            && empty(&f, &n._struck)
+            && empty(&f, &n._traverse_weight);
         if !plain {
             return None;
         }
@@ -330,6 +337,7 @@ impl GSSimFigureSteps {
         let secondary = part(&f, &n.secondary)?;
         let (own, crawl) = (part(&f, &n._own)?, part(&f, &n._crawl)?);
         if num(&part(&f, &n.wall_run)?, &n.weight)? > 0.0
+            || !empty(&part(&f, &n.wall_run)?, &n.posed)
             || !empty(&part(&f, &n.move_pose)?, &n.kind)
             || field::<i64>(&own, &n.mode)? != OWN_THIRD
             || on(&own, &n.hide_head)?
@@ -350,7 +358,8 @@ impl GSSimFigureSteps {
             None => false,
         };
         if on(&carry, &n.scripted)?
-            || (explicit && two_handed && num(&carry, &n.swap)? >= FREE_FROM)
+            // A change under way may cross FREE_FROM inside the step (the script's `_arms_plain` asks the same).
+            || (explicit && two_handed && (on(&carry, &n.switching)? || num(&carry, &n.swap)? >= FREE_FROM))
             || num(&arms, &n.release_at)? < 1.0
             || num(&arms, &n.charge)? >= 0.0
             || num(&arms, &n._hold_left)? > 0.0

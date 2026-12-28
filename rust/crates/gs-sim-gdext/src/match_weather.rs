@@ -1,5 +1,5 @@
 //! `GSSimMatchWeather`: a match's weather as one node. The authority rolls a seed, both ends derive the same sky from
-//! seven numbers, the wind moves the flying bullets and a client's view (precipitation, fog, snow cover, wind sound) is
+//! ten numbers (three of them the hour, the day's length and the light level), the wind moves the flying bullets and a client's view (precipitation, fog, snow cover, wind sound) is
 //! driven each frame. The game hands over its settings and GameSpice Weather's scripts once, then only reports events.
 
 use std::collections::HashMap;
@@ -28,7 +28,23 @@ const SPEED: usize = 3;
 const DIR: usize = 4;
 const GUST: usize = 5;
 const CLOCK: usize = 6;
-const FIELDS: usize = 7;
+/// The hour (below zero the map's own light), seconds a day takes (0 stands still) and the level's brightness.
+const HOUR: usize = 7;
+const CYCLE: usize = 8;
+const LEVEL: usize = 9;
+const FIELDS: usize = 10;
+/// The settings that move the light and never the weather.
+const LIGHT: [&str; 3] = ["sv_time_of_day", "sv_time_cycle_sec", "sv_light_level"];
+/// The hours `sv_time_of_day` has names for.
+const HOURS: [(&str, f64); 5] = [
+    ("map", -1.0),
+    ("dawn", 6.5),
+    ("day", 13.0),
+    ("dusk", 17.5),
+    ("night", 0.0),
+];
+/// Where a running day starts when the hour is the map's own.
+const MAP_HOUR: f64 = 12.0;
 
 names!(Keys {
     authoritative,
@@ -59,6 +75,9 @@ names!(Keys {
     set_rate,
     set_speed,
     changed,
+    resolve,
+    set_time_of_day,
+    rebind_sky,
 });
 
 /// GameSpice Weather's scripts and the client's nodes.
@@ -78,6 +97,8 @@ pub struct GSSimMatchWeather {
     game: Option<Gd<Object>>,
     random: Option<Gd<Script>>,
     docs: Option<Gd<Script>>,
+    /// What `sv_weather map` picks its weather for.
+    climate: StringName,
     defaults: HashMap<String, String>,
     settings: HashMap<String, String>,
     /// Empty until the first roll.
@@ -86,6 +107,8 @@ pub struct GSSimMatchWeather {
     snow_rate: f64,
     /// The authority's seconds of this weather.
     clock: f64,
+    /// The authority's seconds since the hour was last set.
+    day_clock: f64,
     /// A client's `Time` of the weather's start.
     from_msec: i64,
     /// The first rolled wind (speed, direction, gust), kept while sv_wind_random is 0.
@@ -110,12 +133,14 @@ impl INode for GSSimMatchWeather {
             game: None,
             random: None,
             docs: None,
+            climate: StringName::from("temperate"),
             defaults: HashMap::new(),
             settings: HashMap::new(),
             state: None,
             sky: None,
             snow_rate: -0.5,
             clock: 0.0,
+            day_clock: 0.0,
             from_msec: 0,
             held_wind: None,
             reroll_left: 0.0,
@@ -133,6 +158,7 @@ impl INode for GSSimMatchWeather {
     fn physics_process(&mut self, delta: f64) {
         if self.authoritative() {
             self.clock += delta;
+            self.day_clock += delta;
             if self.reroll_left > 0.0 {
                 self.reroll_left -= delta;
                 if self.reroll_left <= 0.0 {
@@ -168,7 +194,7 @@ impl INode for GSSimMatchWeather {
 #[godot_api]
 impl GSSimMatchWeather {
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
 
     /// The weather changed; the argument is `snapshot`, for the authority to send on.
     #[signal]
@@ -235,6 +261,15 @@ impl GSSimMatchWeather {
         self.map = map;
         self.fog_scale = fog_scale as f32;
         self.dress();
+        let rebind = self.k.rebind_sky.clone();
+        self.view_call(&rebind, &[]);
+    }
+
+    /// The map's climate (a `GSWeatherClimate` name), which `sv_weather map` picks by at every roll.
+    #[func]
+    fn set_climate(&mut self, climate: StringName) {
+        crate::calls::hit("GSSimMatchWeather.set_climate");
+        self.climate = climate;
     }
 
     #[func]
@@ -254,7 +289,14 @@ impl GSSimMatchWeather {
     #[func]
     fn put(&mut self, name: GString, value: GString) {
         crate::calls::hit("GSSimMatchWeather.put");
-        if name.to_string().starts_with("sv_wind") {
+        let key = name.to_string();
+        if LIGHT.contains(&key.as_str()) {
+            let hour = self.hour();
+            self.store(name, value);
+            self.relight(&key, hour);
+            return;
+        }
+        if key.starts_with("sv_wind") {
             self.held_wind = None;
         }
         self.store(name, value);
@@ -297,6 +339,11 @@ impl GSSimMatchWeather {
             };
         }
         let wanted = self.text("sv_weather").to_lowercase();
+        let wanted = if wanted == "map" {
+            self.suited(weather_seed)
+        } else {
+            wanted
+        };
         let kind = KINDS.iter().position(|k| *k == wanted).unwrap_or(CLEAR);
         let intensity = self.number("sv_weather_intensity");
         let mut wind = [
@@ -333,6 +380,9 @@ impl GSSimMatchWeather {
             wind[1],
             wind[2],
             0.0,
+            self.hour(),
+            self.cycle(),
+            self.number("sv_light_level"),
         ]);
         self.take();
     }
@@ -345,6 +395,9 @@ impl GSSimMatchWeather {
             return PackedByteArray::new();
         };
         state[CLOCK] = self.time();
+        if self.authoritative() {
+            state[HOUR] = self.hour();
+        }
         PackedFloat64Array::from(&state[..]).to_byte_array()
     }
 
@@ -359,12 +412,18 @@ impl GSSimMatchWeather {
             return;
         };
         let kind = heard[KIND] as i64;
-        if kind < 0 || kind >= KINDS.len() as i64 || !heard[CLOCK].is_finite() {
+        if kind < 0 || kind >= KINDS.len() as i64 || heard.iter().any(|v| !v.is_finite()) {
             return;
         }
+        let same = self.state.is_some_and(|old| old[..CLOCK] == heard[..CLOCK]);
         self.state = Some(heard);
         self.from_msec = now() - (heard[CLOCK] * 1000.0) as i64;
-        self.take();
+        if same {
+            self.light();
+            self.tell();
+        } else {
+            self.take();
+        }
     }
 }
 
@@ -392,6 +451,113 @@ impl GSSimMatchWeather {
         finite(self.text(name))
             .or_else(|| self.defaults.get(name).and_then(|t| finite(t)))
             .unwrap_or(0.0)
+    }
+
+    /// The hour the settings ask for, before any time ran.
+    fn set_hour(&self) -> f64 {
+        let asked = self.text("sv_time_of_day").trim().to_lowercase();
+        if let Some((_, hour)) = HOURS.iter().find(|(name, _)| *name == asked) {
+            return *hour;
+        }
+        asked
+            .parse::<f64>()
+            .ok()
+            .filter(|h| h.is_finite() && *h >= 0.0)
+            .map_or(-1.0, |h| h.rem_euclid(24.0))
+    }
+
+    fn cycle(&self) -> f64 {
+        self.number("sv_time_cycle_sec").max(0.0)
+    }
+
+    /// The authority's hour now; below zero the map's own light.
+    fn hour(&self) -> f64 {
+        let (from, cycle) = (self.set_hour(), self.cycle());
+        if cycle <= 0.0 {
+            return from;
+        }
+        let from = if from < 0.0 { MAP_HOUR } else { from };
+        (from + self.day_clock * 24.0 / cycle).rem_euclid(24.0)
+    }
+
+    /// The time or light setting `key` changed at `hour`: the weather stays as it is.
+    fn relight(&mut self, key: &str, hour: f64) {
+        if key == "sv_time_of_day" {
+            self.day_clock = 0.0;
+        } else if key == "sv_time_cycle_sec" {
+            // A new day length goes on from the hour it is.
+            let cycle = self.cycle();
+            let from = self.set_hour();
+            let from = if from < 0.0 { MAP_HOUR } else { from };
+            let ran = if hour < 0.0 {
+                0.0
+            } else {
+                (hour - from).rem_euclid(24.0)
+            };
+            self.day_clock = ran * cycle / 24.0;
+        }
+        if !self.authoritative() || self.state.is_none() {
+            return;
+        }
+        let now = [self.hour(), self.cycle(), self.number("sv_light_level")];
+        if let Some(state) = &mut self.state {
+            state[HOUR..].copy_from_slice(&now);
+        }
+        self.light();
+        self.tell();
+    }
+
+    /// The kind `sv_weather map` means for this seed.
+    fn suited(&self, weather_seed: i64) -> String {
+        self.random(
+            &self.k.resolve,
+            &[
+                weather_seed.to_variant(),
+                StringName::from("map").to_variant(),
+                self.climate.to_variant(),
+            ],
+        )
+        .try_to::<StringName>()
+        .map_or_else(|_| String::new(), |kind| kind.to_string())
+    }
+
+    /// One call to the view's `GSWeather`, when there is one new enough to have `method`.
+    fn view_call(&self, method: &StringName, args: &[Variant]) {
+        let Some(mut weather) = self.view.as_ref().map(|v| v.weather.clone()) else {
+            return;
+        };
+        if weather.has_method(method) {
+            weather.call(method, args);
+        }
+    }
+
+    /// Hands the view the hour, the day's length and the light level; its sky runs on from there.
+    fn light(&self) {
+        let Some(state) = self.state else {
+            return;
+        };
+        let hour = if self.authoritative() {
+            self.hour()
+        } else if state[CYCLE] > 0.0 && state[HOUR] >= 0.0 {
+            let ran = (self.time() - state[CLOCK]).max(0.0);
+            (state[HOUR] + ran * 24.0 / state[CYCLE]).rem_euclid(24.0)
+        } else {
+            state[HOUR]
+        };
+        self.view_call(
+            &self.k.set_time_of_day,
+            &[
+                hour.to_variant(),
+                state[CYCLE].to_variant(),
+                state[LEVEL].to_variant(),
+            ],
+        );
+    }
+
+    fn tell(&mut self) {
+        let snapshot = self.snapshot().to_variant();
+        let changed = self.k.changed.clone();
+        self.base_mut().emit_signal(&changed, &[snapshot]);
     }
 
     /// `GSWeatherRandom.<method>`, a static function of the script.
@@ -468,9 +634,7 @@ impl GSSimMatchWeather {
         }
         self.dress();
         self.blow();
-        let snapshot = self.snapshot().to_variant();
-        let changed = self.k.changed.clone();
-        self.base_mut().emit_signal(&changed, &[snapshot]);
+        self.tell();
     }
 
     /// The wind moves the flying bullets (gs-weapon scales it), and the wind sound follows it.
@@ -537,6 +701,7 @@ impl GSSimMatchWeather {
             };
             weather.call(&self.k.setup, &[seen.to_variant()]);
         }
+        self.light();
         let volume = self.volume;
         if let Some(view) = &mut self.view {
             write(&mut view.sound, &self.k.volume, volume);

@@ -237,7 +237,7 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
                 else {
                     return false;
                 };
-                let made = catalogue.call("instantiate", &[def_object.get("id"), arsenal.to_variant()]);
+                let made = catalogue.call("instantiate", &[def_object.get("id"), arsenal.to_variant(), def.clone()]);
                 let Some(made) = object(made).filter(|m| m.get("ok").booleanize()) else {
                     return false;
                 };

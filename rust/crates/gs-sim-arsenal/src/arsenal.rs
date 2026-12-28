@@ -29,6 +29,8 @@ pub struct Rules {
     pub slot_capacity: usize,
     pub fire_buffer_seconds: f64,
     pub auto_switch_on_empty: bool,
+    /// A dry pull reloads even a weapon that does not reload itself: for a player with no reload key, a bot.
+    pub reload_dry_magazine: bool,
     pub carry: Option<Carry>,
 }
 
@@ -40,6 +42,7 @@ impl Default for Rules {
             slot_capacity: 1,
             fire_buffer_seconds: 0.15,
             auto_switch_on_empty: true,
+            reload_dry_magazine: false,
             carry: None,
         }
     }

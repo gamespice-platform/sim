@@ -8,6 +8,7 @@
 use godot::classes::{Object, Time};
 
 use crate::any_dict;
+use crate::gs_net::player_work::Direct;
 use godot::prelude::*;
 use gs_sim_predict::{Inputs, Predictor, Reason, Rule, Seen, Tuning};
 use std::cell::{Cell, RefCell};
@@ -93,9 +94,11 @@ impl Bound {
 
     fn apply_input(&self, names: &Names, input: &Variant, tick: i64) {
         for part in self.live() {
-            part.object
-                .clone()
-                .call(&names.apply_input, &[input.clone(), tick.to_variant()]);
+            if !Direct::default().apply_input(&part.object, input) {
+                part.object
+                    .clone()
+                    .call(&names.apply_input, &[input.clone(), tick.to_variant()]);
+            }
         }
     }
 
@@ -364,10 +367,12 @@ impl GSSimPredictor {
             for part in entity.live() {
                 let mut object = part.object.clone();
                 object.set(&self.names.replaying, &true.to_variant());
-                object.call(
-                    &self.names.simulate,
-                    &[tick.to_variant(), delta.to_variant()],
-                );
+                if !Direct::default().simulate(&object, tick, delta) {
+                    object.call(
+                        &self.names.simulate,
+                        &[tick.to_variant(), delta.to_variant()],
+                    );
+                }
                 if object.is_instance_valid() {
                     object.set(&self.names.replaying, &false.to_variant());
                 }
@@ -466,13 +471,15 @@ impl GSSimPredictor {
         };
         for part in entity.live() {
             let mut object = part.object.clone();
-            if !input.is_nil() {
+            if !input.is_nil() && !Direct::default().apply_input(&object, &input) {
                 object.call(&self.names.apply_input, &[input.clone(), tick.to_variant()]);
             }
-            object.call(
-                &self.names.simulate,
-                &[tick.to_variant(), delta.to_variant()],
-            );
+            if !Direct::default().simulate(&object, tick, delta) {
+                object.call(
+                    &self.names.simulate,
+                    &[tick.to_variant(), delta.to_variant()],
+                );
+            }
         }
         self.state.borrow_mut().note_predicted(net_id, tick);
         self.keep_tick(net_id, &entity, tick);

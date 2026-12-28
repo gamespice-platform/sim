@@ -18,7 +18,7 @@ use crate::figure::xf;
 pub(crate) const OUT_STRIDE: usize = 11;
 
 /// The motion dictionary's keys, made once: a script's `String` and `StringName` keys both match.
-struct Keys {
+pub(crate) struct Keys {
     alive: Variant,
     on_floor: Variant,
     speed: Variant,
@@ -56,7 +56,7 @@ impl Default for Keys {
 }
 
 impl Keys {
-    fn read(&self, d: &AnyDictionary) -> Motion {
+    pub(crate) fn read(&self, d: &AnyDictionary) -> Motion {
         let num = |key: &Variant| d.get(key).and_then(|v| v.try_to_relaxed::<f64>().ok());
         let on = |key: &Variant, or: bool| d.get(key).map_or(or, |v| v.booleanize());
         let velocity = d
@@ -192,6 +192,7 @@ impl GSSimFigureMind {
             has_sprint: on(16),
             air: on(17),
             has_air_tuck: on(18),
+            slung: on(19),
             own_propped: false,
             own_crawl: false,
         };

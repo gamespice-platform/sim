@@ -210,14 +210,14 @@ fn passes(keys: &Keys, player: &Obj, level: &Obj) -> Array<Rid> {
     rids
 }
 
-fn part<T: FromGodot + Default>(of: &VarDictionary, key: &str) -> T {
+pub(super) fn part<T: FromGodot + Default>(of: &VarDictionary, key: &str) -> T {
     of.get(key)
         .and_then(|v| v.try_to::<T>().ok())
         .unwrap_or_default()
 }
 
 /// Witch `i`'s look at a player as `LmPlayer.gaze` keeps it; none before her first.
-fn gaze_at(all: &VarDictionary, i: usize) -> Option<Gaze> {
+pub(super) fn gaze_at(all: &VarDictionary, i: usize) -> Option<Gaze> {
     let s = all.get(i as i64)?.try_to::<VarDictionary>().ok()?;
     if s.is_empty() {
         return None;
@@ -498,7 +498,7 @@ impl GSSimWitches {
     /// How fast each witch of [param level] fills [param player]'s meter at [param seconds], per second; 0 for one who
     /// cannot see him. Changes nothing.
     #[func(gd_self)]
-    fn rates_at(
+    pub(super) fn rates_at(
         this: Gd<Self>,
         player: Gd<Object>,
         level: Gd<Object>,

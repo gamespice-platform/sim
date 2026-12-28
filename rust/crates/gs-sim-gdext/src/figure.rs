@@ -8,7 +8,7 @@
 
 use std::cell::Cell;
 
-use godot::classes::Skeleton3D;
+use godot::classes::{Node3D, PhysicsRayQueryParameters3D, Skeleton3D};
 use godot::prelude::*;
 use gs_sim_figure::carry_state::CarryDraw;
 use gs_sim_figure::{
@@ -189,6 +189,60 @@ fn wall_bones(skeleton: &Gd<Skeleton3D>) -> Option<[WallLeg; 2]> {
         leg(["UpperLeg.L", "LowerLeg.L", "Foot.L"])?,
         leg(["UpperLeg.R", "LowerLeg.R", "Foot.R"])?,
     ])
+}
+
+/// The share of a leg's length a wall runner's hips hang off the wall at most.
+const WALL_REACH: f64 = 0.55;
+/// Nearest hip distance, in leg lengths, where pulling the wall out starts and where it is whole.
+const WALL_NEAR: f64 = 0.75;
+const WALL_FAR: f64 = 0.88;
+/// The least upward part of a floor's normal a body stands on.
+const FLOOR_NORMAL: f64 = 0.7;
+
+fn wall_within_reach(skeleton: &Gd<Skeleton3D>, wall: Plane) -> Option<Plane> {
+    if wall.normal == Vector3::ZERO {
+        return None;
+    }
+    let xform = skeleton.get_global_transform();
+    let (mut near, mut middle, mut length) = (f64::INFINITY, 0.0, 0.0);
+    for leg in wall_bones(skeleton)? {
+        let hip = xform * skeleton.get_bone_global_pose(leg.upper).origin;
+        let off = f64::from(wall.normal.dot(hip) - wall.d);
+        near = near.min(off);
+        middle += off * 0.5;
+        let rest = |bone| skeleton.get_bone_global_rest(bone).origin;
+        let knee = rest(leg.lower);
+        length += (f64::from(knee.distance_to(rest(leg.upper)))
+            + f64::from(knee.distance_to(rest(leg.foot))))
+            * 0.5;
+    }
+    length *= f64::from(xform.basis.get_scale().y);
+    let over = (middle - length * WALL_REACH).max(0.0)
+        * gs_sim_figure::smoothstep(WALL_NEAR * length, WALL_FAR * length, near);
+    (over > 0.0).then(|| Plane {
+        normal: wall.normal,
+        d: (f64::from(wall.d) + over) as f32,
+    })
+}
+
+fn lift_of(figure: &Gd<Node3D>, mask: u32, reach: f64) -> Option<f64> {
+    if mask == 0 || reach <= 0.0 || !figure.is_inside_tree() {
+        return None;
+    }
+    let mut space = figure.get_world_3d()?.get_direct_space_state()?;
+    let at = figure.get_global_position();
+    let mut query = PhysicsRayQueryParameters3D::new_gd();
+    query.set_from(at + Vector3::UP * reach as f32);
+    query.set_to(at);
+    query.set_collision_mask(mask);
+    query.set_hit_back_faces(false);
+    let hit = space.intersect_ray(&query);
+    let normal: Vector3 = hit.get("normal")?.to();
+    if f64::from(normal.y) < FLOOR_NORMAL {
+        return None;
+    }
+    let point: Vector3 = hit.get("position")?.to();
+    Some(f64::from(point.y - at.y).clamp(0.0, reach))
 }
 
 /// One figure's `GSHumanoidLegs` bone work. The script calls it in the same places with the same
@@ -387,7 +441,9 @@ impl GSSimLegs {
     /// (arm rate [code]args[10][/code]) and, on the floor and turned, the held feet are resettled and
     /// lifted again. [code]args[11][/code] 1, when given, says the body is off the floor: its legs are
     /// drawn as posed by both limits ([method frees_air_stride]). [code]args[12][/code] 1, when given, ends with
-    /// [method feet_on_legs]. Returns [method holding] after it all.
+    /// [method feet_on_legs]. A [param turn] with [method GSSimTurnLimit.set_accel] follows the legs' pose in the air and
+    /// just after a landing instead of capping its rate: no stride limit, no resettling, and a falling body's legs are
+    /// kept out of the floor it comes down on. Returns [method holding] after it all.
     #[func]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower(
@@ -409,7 +465,21 @@ impl GSSimLegs {
         }
         let (rate, dt) = (a[1], a[2]);
         let airborne = a.len() > 11 && a[11] > 0.0;
-        let stride_rate = gs_sim_figure::stride_rate(rate, airborne);
+        let o = to_world.origin;
+        let body = gs_sim_math::Vec3::new(o.x, o.y, o.z);
+        // Followed legs need no rate: they are drawn whenever the figure is, in the air too.
+        let tune = turn.as_ref().and_then(|t| {
+            let mut t = t.clone();
+            let mut t = t.bind_mut();
+            let followed = t.limit.watch(body, airborne, dt);
+            let drawn = rate > 0.0 || airborne || a.len() > 12 && a[12] > 0.0;
+            Some(t.limit.tune).filter(|t| t.accel > 0.0 && followed && drawn)
+        });
+        let stride_rate = if tune.is_some() {
+            0.0
+        } else {
+            gs_sim_figure::stride_rate(rate, airborne)
+        };
         self.on_wall_with(skeleton.clone(), wall, up, a[0], stride, stride_rate, dt);
         match a[3] as i64 {
             1 => self.hold_feet(
@@ -417,7 +487,7 @@ impl GSSimLegs {
                 to_world,
                 to_figure,
                 floor_y.clone(),
-                a[5],
+                tune.map_or(a[5], |t| a[5].min(t.plant_height)),
                 a[6],
                 a[7],
                 a[8],
@@ -441,7 +511,33 @@ impl GSSimLegs {
             self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), a[9]);
         }
         let mut turned = false;
-        if let Some(turn) = turn.as_ref() {
+        if let (Some(_), Some(turn)) = (tune, turn.as_ref()) {
+            let mut turn = turn.clone();
+            // A falling leg already keeps out of the floor it comes down on, so the first frame on it has nothing
+            // left to bend.
+            if !grounded && airborne && a[0] <= 0.0 && turn.bind().limit.falls() {
+                self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), 0.0);
+            }
+            turn.bind_mut()
+                .follow(skeleton.clone(), rate, dt, a[10], &self.legs.held_bones());
+            // A leg still swinging past its pose is kept out of the floor by the body.
+            if let Some(mut skeleton) = skeleton.clone() {
+                self.legs_for(&skeleton);
+                let mut s = Skel::new(
+                    &mut skeleton,
+                    &self.parents,
+                    &mut self.poses,
+                    &mut self.rots,
+                );
+                let floor = if grounded { floor_y.as_slice() } else { &[] };
+                self.legs
+                    .raise_body(&mut s, &xf(&to_figure), floor, a[9], dt);
+            }
+            // No second floor lift, which would bend the knee at once. A later capped step turns from these legs.
+            if grounded {
+                turn.bind_mut().drawn_as(skeleton.clone());
+            }
+        } else if let Some(turn) = turn.as_ref() {
             let mut turn = turn.clone();
             // A foot stepping off its hold is the floor IK's, and a body off the floor (args[11] 1) draws its
             // legs as posed: a leg held back from either leaves its foot off the end of it.
@@ -476,6 +572,26 @@ impl GSSimLegs {
             &mut self.rots,
         );
         self.legs.feet_on_legs(&mut s);
+    }
+
+    /// The wall a body stands [param wall]'s legs on: as given, or pulled out to where the feet reach when the hips
+    /// ride too far off it. The hips' distance and the legs' rest length decide, so the legs never stretch.
+    #[func]
+    pub(crate) fn feet_wall(&self, skeleton: Option<Gd<Skeleton3D>>, wall: Plane) -> Plane {
+        crate::calls::hit("GSSimLegs.feet_wall");
+        skeleton
+            .and_then(|skeleton| wall_within_reach(&skeleton, wall))
+            .unwrap_or(wall)
+    }
+
+    /// How far the floor under [param figure] stands above its origin, looked for up to [param reach]: 0 with no floor
+    /// there, or one too steep to stand on.
+    #[func]
+    fn floor_lift(&self, figure: Option<Gd<Node3D>>, mask: u32, reach: f64) -> f64 {
+        crate::calls::hit("GSSimLegs.floor_lift");
+        figure
+            .and_then(|figure| lift_of(&figure, mask, reach))
+            .unwrap_or(0.0)
     }
 
     /// `GSHumanoidLegs.lowest_ankle`.
@@ -657,6 +773,50 @@ pub struct GSSimTurnLimit {
     rots: Vec<Option<Quat>>,
 }
 
+impl GSSimTurnLimit {
+    /// Resolves the bones by name when the skeleton is a new one.
+    fn find_bones(&mut self, skeleton: &Gd<Skeleton3D>) {
+        let seen = Seen::of(skeleton);
+        if self.seen == seen {
+            return;
+        }
+        self.seen = seen;
+        self.parents = parents_of(skeleton);
+        let mut bones = Vec::new();
+        let mut arm = Vec::new();
+        for name in &self.names {
+            let bone = skeleton.find_bone(name);
+            if bone >= 0 {
+                bones.push(bone);
+                arm.push(self.arm_names.contains(name));
+            }
+        }
+        self.limit.set_bones(bones, arm);
+    }
+
+    fn follow(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        rate: f64,
+        dt: f64,
+        arm_rate: f64,
+        held: &[i32],
+    ) {
+        let Some(mut skeleton) = skeleton else {
+            self.limit.forget();
+            return;
+        };
+        self.find_bones(&skeleton);
+        let mut s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        self.limit.follow(&mut s, rate, dt, arm_rate, held);
+    }
+}
+
 #[godot_api]
 impl GSSimTurnLimit {
     /// The bones to turn, and those of them the arm rate governs.
@@ -681,21 +841,7 @@ impl GSSimTurnLimit {
             self.limit.forget();
             return;
         }
-        let seen = Seen::of(&skeleton);
-        if self.seen != seen {
-            self.seen = seen;
-            self.parents = parents_of(&skeleton);
-            let mut bones = Vec::new();
-            let mut arm = Vec::new();
-            for name in &self.names {
-                let bone = skeleton.find_bone(name);
-                if bone >= 0 {
-                    bones.push(bone);
-                    arm.push(self.arm_names.contains(name));
-                }
-            }
-            self.limit.set_bones(bones, arm);
-        }
+        self.find_bones(&skeleton);
         let mut s = Skel::new(
             &mut skeleton,
             &self.parents,
@@ -703,6 +849,33 @@ impl GSSimTurnLimit {
             &mut self.rots,
         );
         self.limit.step(&mut s, rate, dt, arm_rate);
+    }
+
+    /// Draws the legs as a follower of their pose in [method GSSimLegs.lower], not under its turn rate, while the body
+    /// is off the floor and for [param land_time] seconds after: a leg bone's
+    /// turn speed changes by at most [param accel] (radians a second squared), braking for the pose with
+    /// [param brake] of it, and a stride's foot is held from [param plant_height] metres over its rest height down.
+    /// A leg whose foot is held while the body moves under [param slow_speed] metres a second takes
+    /// [param slow_accel] when that is more. [param accel] 0 (the start) is the rate cap. The arms keep their rate either way.
+    #[func]
+    fn set_accel(
+        &mut self,
+        accel: f64,
+        brake: f64,
+        plant_height: f64,
+        slow_accel: f64,
+        slow_speed: f64,
+        land_time: f64,
+    ) {
+        crate::calls::hit("GSSimTurnLimit.set_accel");
+        self.limit.tune = gs_sim_figure::track::TrackTune {
+            accel: accel.max(0.0),
+            brake,
+            plant_height,
+            slow_accel,
+            slow_speed,
+            land_time,
+        };
     }
 
     /// `GSHumanoidTurnLimit.restore`.
@@ -781,6 +954,7 @@ pub struct GSSimFigurePose {
     poses: Vec<Option<Xform>>,
     rots: Vec<Option<Quat>>,
     carry_body: Option<CarryBody>,
+    chest_kick: gs_sim_figure::ChestKick,
     carry_style: Option<CarryStyle>,
     carry_state: Option<Gd<GSSimCarryState>>,
     /// The ease out of a clip cut the next [`GSSimFigurePose::upper`] writes over its aim.
@@ -959,6 +1133,7 @@ impl GSSimFigurePose {
         grip_pose: PackedFloat32Array,
     ) {
         crate::calls::hit("GSSimFigurePose.carry_body");
+        self.chest_kick = None;
         self.carry_body = Some(CarryBody {
             chest_chain: chest_chain.to_vec(),
             shoulder,
@@ -992,8 +1167,22 @@ impl GSSimFigurePose {
         self.arm_bases.push((bone, turns));
     }
 
+    /// Whether [`GSSimFigurePose::carry_style`] reads a seventh value, the body kick in degrees.
+    #[func]
+    fn carry_kicks_body(&self) -> bool {
+        crate::calls::hit("GSSimFigurePose.carry_kicks_body");
+        true
+    }
+
+    /// Whether [`GSSimFigurePose::carry_style`] reads an eighth value, the grip's pitch cap in degrees.
+    #[func]
+    fn carry_caps_grip(&self) -> bool {
+        crate::calls::hit("GSSimFigurePose.carry_caps_grip");
+        true
+    }
+
     /// A `GSHumanoidCarry` as the carry reads it: the five grips and baked turns (ready, sprint,
-    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll.
+    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll[, body_kick[, grip_pitch_up]].
     #[func]
     fn carry_style(
         &mut self,
@@ -1006,11 +1195,24 @@ impl GSSimFigurePose {
     ) {
         crate::calls::hit("GSSimFigurePose.carry_style");
         let turns = quats(&turns);
-        let (Ok(g), Ok(t), &[follow, kick, kick_climb, bolt, bolt_back, bolt_roll]) = (
+        let (
+            Ok(g),
+            Ok(t),
+            &[
+                follow,
+                kick,
+                kick_climb,
+                bolt,
+                bolt_back,
+                bolt_roll,
+                ref more @ ..,
+            ],
+        ) = (
             <[Vector3; 5]>::try_from(grips.as_slice()),
             <[Quat; 5]>::try_from(turns.as_slice()),
             values.as_slice(),
-        ) else {
+        )
+        else {
             self.carry_style = None;
             return;
         };
@@ -1022,11 +1224,23 @@ impl GSSimFigurePose {
             run_sway: v3(run_sway),
             kick,
             kick_climb,
+            body_kick: more.first().copied().unwrap_or(0.0),
+            grip_pitch_up: more.get(1).copied().unwrap_or(0.0),
             bolt,
             bolt_back,
             bolt_roll,
             support: v3(support),
+            reload_kind: 0,
         });
+    }
+
+    /// The reload's choreography for the style just given (`gs_sim_figure::reload`), 0 the shared path.
+    #[func]
+    fn carry_reload(&mut self, kind: i64) {
+        crate::calls::hit("GSSimFigurePose.carry_reload");
+        if let Some(style) = self.carry_style.as_mut() {
+            style.reload_kind = u8::try_from(kind).unwrap_or(0);
+        }
     }
 
     /// The carry whose eases a short frame takes: weight drawn, sprint, phase, pitch, size, speed, 1
@@ -1075,6 +1289,13 @@ impl GSSimFigurePose {
             &self.parents,
             &mut self.poses,
             &mut self.rots,
+        );
+        gs_sim_figure::body_kick(
+            &mut s,
+            &body.chest_chain,
+            &xf(&to_figure),
+            f.chest_degrees(style),
+            &mut self.chest_kick,
         );
         match gs_sim_figure::carry(
             &mut s,
@@ -1220,6 +1441,13 @@ impl GSSimFigurePose {
             frame,
         ) {
             carried = true;
+            gs_sim_figure::body_kick(
+                &mut s,
+                &body.chest_chain,
+                &to,
+                f.chest_degrees(style),
+                &mut self.chest_kick,
+            );
             grip = gs_sim_figure::carry(&mut s, body, style, [a, b, c], keyed.as_slice(), &to, &f);
         }
         if let &[a, b, c] = support_bones.as_slice() {

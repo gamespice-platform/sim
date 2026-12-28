@@ -42,10 +42,10 @@ pub(crate) const SHORT: i64 = 1024;
 pub(crate) const ON_BONE: i64 = 2048;
 
 /// The answer's bits.
-const EASED: i64 = 1;
-const SUPPORTED: i64 = 2;
+pub(crate) const EASED: i64 = 1;
+pub(crate) const SUPPORTED: i64 = 2;
 /// The support arm was solved again after the ease moved the gun arm.
-const RESOLVED: i64 = 4;
+pub(crate) const RESOLVED: i64 = 4;
 
 /// The swap share the other hand lets go at (`GSHumanoidCarryPose.FREE_FROM`).
 const FREE_FROM: f64 = 0.3;

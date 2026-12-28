@@ -4,6 +4,7 @@
 mod doors;
 mod gather;
 mod guns;
+mod hand;
 mod minds;
 mod roles;
 mod tick;

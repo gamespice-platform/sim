@@ -33,22 +33,27 @@ pub mod carry_state;
 pub mod ease;
 pub mod floor_plan;
 pub mod foot_plant;
+pub mod melee;
 pub mod mind;
 pub mod moves;
 pub mod overlay;
+pub mod reload;
 pub mod secondary;
 pub mod skin;
 pub mod stand;
 pub mod steps;
 pub mod ticks;
+pub mod track;
 pub mod traverse;
+pub mod wall_run;
 pub mod worn;
 pub mod wrap;
 pub use body::{
-    BRACE_SLACK, WALL_LIFT, Wall, WallLeg, aim, brace, held_turns, on_wall, two_bone_from,
-    two_bone_under,
+    BRACE_SLACK, WALL_CONTACT, WALL_LIFT, Wall, WallLeg, aim, brace, held_turns, on_wall,
+    two_bone_from, two_bone_under,
 };
-pub use carry::{CarryBody, CarryFrame, CarryStyle, carry};
+pub mod strike;
+pub use carry::{CarryBody, CarryFrame, CarryStyle, ChestKick, body_kick, carry};
 
 pub(crate) const IDENTITY_Q: Quat = [0.0, 0.0, 0.0, 1.0];
 pub(crate) const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);
@@ -329,6 +334,9 @@ pub struct Legs {
     unwind: [f64; 2],
     /// The body's heading at the last standing step.
     stood_yaw: Option<f64>,
+    /// How far [`Legs::raise_body`] holds the body up, in meters, and how fast that is changing.
+    raised: f64,
+    raising: f64,
 }
 
 impl Default for Legs {
@@ -350,12 +358,21 @@ impl Default for Legs {
             feet: Default::default(),
             unwind: [0.0; 2],
             stood_yaw: None,
+            raised: 0.0,
+            raising: 0.0,
         }
     }
 }
 
 /// The legs a figure has (`GSHumanoidLegs.LEGS`).
 pub const LEGS: usize = 2;
+
+/// The most [`Legs::raise_body`] lifts a body whose drawn ankle is under the floor, in meters.
+pub const BODY_RAISE: f64 = 0.04;
+/// How fast it lets the body back down, in meters a second.
+pub const BODY_LOWER: f64 = 0.25;
+/// The most its speed up or down changes, in meters a second squared.
+pub const BODY_ACCEL: f64 = 10.0;
 
 /// The farthest a foot control is drawn off the end of its leg (`GSHumanoidLegs.FOOT_STRETCH`).
 pub const FOOT_STRETCH: f64 = 0.04;
@@ -471,6 +488,45 @@ impl Legs {
             let target = to_skel.xform(at + UP.scale(lift));
             two_bone_to(p, leg.upper, leg.lower, leg.end_local, target, pole, 1.0);
         }
+    }
+
+    /// Raises the whole body by as much as its lower ankle is drawn under the floor (up to [`BODY_RAISE`]) and lets
+    /// it down again no faster than [`BODY_LOWER`], both eased by [`BODY_ACCEL`]. A straight leg lifted by its ankle
+    /// alone bends its knee some 17 degrees for the first centimeter, in one frame. `floor_y` empty (off the floor)
+    /// only lets the body down.
+    pub fn raise_body<P: Pose>(
+        &mut self,
+        p: &mut P,
+        to_figure: &Xform,
+        floor_y: &[f32],
+        raised: f64,
+        dt: f64,
+    ) {
+        let under = (raised - self.lowest_ankle(p, to_figure, floor_y)).clamp(0.0, BODY_RAISE);
+        if dt > 0.0 {
+            // The speed that still stops on `under`, reached at no more than the acceleration.
+            let far = under - self.raised;
+            let most = BODY_ACCEL * dt;
+            let stop = (most * most * 0.25 + 2.0 * BODY_ACCEL * far.abs()).sqrt() - most * 0.5;
+            let want = (far.signum() * stop.min(far.abs() / dt)).max(-BODY_LOWER);
+            self.raising += (want - self.raising).clamp(-most, most);
+            self.raised = (self.raised + self.raising * dt).max(0.0);
+        }
+        let Some(&top) = self.floor_legs.first().and_then(|l| l.chain_upper.first()) else {
+            return;
+        };
+        if self.raised <= 0.0 {
+            return;
+        }
+        let bone = self.saved_root_at.map_or(top, |(b, _)| b);
+        let at = p.pose(bone).origin;
+        self.saved_root_at.get_or_insert((bone, at));
+        let parent = global_pose(p, p.parent(bone));
+        let up = to_figure
+            .affine_inverse()
+            .basis_xform(UP.scale(self.raised));
+        let to = parent.xform(at) + up;
+        p.set_pos(bone, parent.affine_inverse().xform(to));
     }
 
     /// Holds each planted ankle at the world point it came down on (`GSHumanoidLegs.hold_feet`).
@@ -601,6 +657,18 @@ impl Legs {
     /// Whether any foot is held or still stepping off its hold.
     pub fn holding(&self) -> bool {
         self.armed || self.stands()
+    }
+
+    /// The upper and lower bones of the legs whose feet are held; -1 for a leg that is not.
+    pub fn held_bones(&self) -> [i32; 4] {
+        let mut bones = [-1; 4];
+        for (k, leg) in self.floor_legs.iter().enumerate().take(2) {
+            if self.holds[k].is_some() {
+                bones[k * 2] = leg.upper;
+                bones[k * 2 + 1] = leg.lower;
+            }
+        }
+        bones
     }
 
     /// [`legs_free`], less a standing planter's frames with both feet on the pose: those turn no faster
@@ -756,6 +824,17 @@ pub struct TurnLimit {
     was: Vec<Quat>,
     was_dt: f64,
     saved: Vec<(i32, Quat)>,
+    /// How [`TurnLimit::follow`] draws the legs; `accel` 0 leaves them to `step`.
+    pub tune: track::TrackTune,
+    /// The legs as `follow` drew them, per bone of `bones` (an arm's entry is idle).
+    tracks: Vec<track::Track>,
+    tracked: Vec<(i32, Quat)>,
+    /// What [`TurnLimit::watch`] last saw: where the body stood, its speed along the ground, whether it was coming
+    /// down, and the seconds since it was off the floor.
+    at: Option<Vec3>,
+    speed: f64,
+    falling: bool,
+    landed: f64,
 }
 
 impl TurnLimit {
@@ -770,6 +849,78 @@ impl TurnLimit {
     pub fn forget(&mut self) {
         self.drawn.clear();
         self.was.clear();
+        self.tracks.clear();
+    }
+
+    /// Takes where the body stands in the world this frame and whether it is off the floor, and returns whether its
+    /// legs are to be drawn by [`TurnLimit::follow`]: in the air, and for `tune.land_time` after. Call it every frame.
+    pub fn watch(&mut self, body: Vec3, airborne: bool, dt: f64) -> bool {
+        if let Some(was) = self.at
+            && dt > 0.0
+        {
+            self.speed = ((body.x - was.x) as f64).hypot((body.z - was.z) as f64) / dt;
+            self.falling = (was.y - body.y) as f64 > 0.06 * dt;
+        }
+        self.at = Some(body);
+        self.landed = if airborne { 0.0 } else { self.landed + dt };
+        airborne || self.landed < self.tune.land_time
+    }
+
+    /// Whether the body came down between the last two [`TurnLimit::watch`] calls (over 6 cm a second).
+    pub fn falls(&self) -> bool {
+        self.falling
+    }
+
+    /// [`TurnLimit::step`] for the arms; the legs follow their pose by `tune` instead ([`track::Track`]), at any
+    /// `rate` and in the air too, so a landing carries on from the legs as they were drawn falling. Coming from
+    /// `step`, a leg starts at the speed it was drawn turning. `held` is the bones of the legs whose feet are held
+    /// ([`Legs::held_bones`]).
+    pub fn follow<P: Pose>(&mut self, p: &mut P, rate: f64, dt: f64, arm_rate: f64, held: &[i32]) {
+        self.free_legs = true;
+        let n = self.bones.len();
+        if self.tracks.len() != n
+            && self.was_dt > 0.0
+            && self.was.len() == n
+            && self.drawn.len() == n
+        {
+            let turning = self.was.iter().zip(&self.drawn);
+            self.tracks = turning
+                .map(|(&was, &drawn)| track::Track::moving(was, drawn, self.was_dt))
+                .collect();
+        }
+        if rate > 0.0 {
+            self.held(p, rate, dt, arm_rate);
+        } else {
+            self.drawn.clear();
+            self.was.clear();
+        }
+        if self.tracks.len() != self.bones.len() {
+            self.tracks = self
+                .bones
+                .iter()
+                .map(|&b| track::Track::at(p.rot(b)))
+                .collect();
+            return;
+        }
+        for n in 0..self.bones.len() {
+            if self.arm[n] {
+                continue;
+            }
+            let bone = self.bones[n];
+            let pose = p.rot(bone);
+            let drawn = self.tracks[n].step(
+                pose,
+                &self.tune.at_speed(held.contains(&bone), self.speed),
+                dt.max(0.0),
+            );
+            if drawn != pose {
+                match self.tracked.iter_mut().find(|(b, _)| *b == bone) {
+                    Some(s) => s.1 = pose,
+                    None => self.tracked.push((bone, pose)),
+                }
+                p.set_rot(bone, drawn);
+            }
+        }
     }
 
     /// Turns each bone no further than `rate * dt` (`arm_rate * dt` for an arm) from its last drawn rotation,
@@ -779,6 +930,11 @@ impl TurnLimit {
             self.forget();
             return;
         }
+        self.tracks.clear();
+        self.held(p, rate, dt, arm_rate);
+    }
+
+    fn held<P: Pose>(&mut self, p: &mut P, rate: f64, dt: f64, arm_rate: f64) {
         let first = self.drawn.len() != self.bones.len();
         if first {
             self.drawn.resize(self.bones.len(), IDENTITY_Q);
@@ -858,6 +1014,9 @@ impl TurnLimit {
     /// Takes the bones' rotations as they are now as the drawn ones, after something posed them since the step (the
     /// floor lift that follows a held-back step), so the next step turns from what was drawn. Nothing before a step.
     pub fn drawn_as<P: Pose>(&mut self, p: &P) {
+        for (n, t) in self.tracks.iter_mut().enumerate() {
+            t.draw(p.rot(self.bones[n]));
+        }
         if self.drawn.len() != self.bones.len() {
             return;
         }
@@ -869,14 +1028,15 @@ impl TurnLimit {
     /// Puts back what [`TurnLimit::step`] turned.
     pub fn restore<P: Pose>(&mut self, p: Option<&mut P>) {
         if let Some(p) = p {
-            for &(b, q) in &self.saved {
+            for &(b, q) in self.saved.iter().chain(&self.tracked) {
                 p.set_rot(b, q);
             }
         }
         self.saved.clear();
+        self.tracked.clear();
     }
 
-    /// Whether the last step held a bone back.
+    /// Whether the last step held a bone back (not a leg that `follow` drew).
     pub fn turned(&self) -> bool {
         !self.saved.is_empty()
     }
@@ -885,6 +1045,7 @@ impl TurnLimit {
     pub fn clear(&mut self) {
         self.forget();
         self.saved.clear();
+        self.tracked.clear();
     }
 }
 
@@ -1152,6 +1313,44 @@ mod tests {
     }
 
     #[test]
+    fn a_body_is_raised_off_the_floor_without_bending_a_leg() {
+        let mut p = leg();
+        let mut legs = Legs {
+            floor_legs: vec![floor_leg()],
+            ..Legs::default()
+        };
+        let dt = 1.0 / 60.0;
+        let height = |p: &Bones| global_pose(p, 2).xform(Vec3::new(0.0, -0.45, 0.0)).y;
+        let stood = height(&p);
+        // The floor is 2 cm over the ankle.
+        let floor = [stood + 0.02; 2];
+        // The body rises to it over a few frames, none changing its speed by more than the ease.
+        let (mut at, mut speed) = (stood, 0.0);
+        for n in 0..30 {
+            legs.restore(&mut p);
+            legs.raise_body(&mut p, &Xform::IDENTITY, &floor, 0.0, dt);
+            let step = height(&p) - at;
+            assert!(
+                (step - speed).abs() as f64 <= BODY_ACCEL * dt * dt + 1e-5,
+                "{n}: {step}"
+            );
+            (at, speed) = (height(&p), step);
+        }
+        assert!((at - floor[0]).abs() < 1e-4, "{at}");
+        assert_eq!(p.rot, vec![IDENTITY_Q; 3]);
+        legs.restore(&mut p);
+        assert_eq!(height(&p), stood);
+        // Off the floor it comes down evenly, not at once.
+        legs.raise_body(&mut p, &Xform::IDENTITY, &[], 0.0, dt);
+        assert!(height(&p) > stood + 0.01);
+        for _ in 0..60 {
+            legs.restore(&mut p);
+            legs.raise_body(&mut p, &Xform::IDENTITY, &[], 0.0, dt);
+        }
+        assert!((height(&p) - stood).abs() < 1e-4);
+    }
+
+    #[test]
     fn apply_turns_the_root_and_the_hips_back() {
         let mut p = leg();
         let mut legs = Legs::default();
@@ -1278,6 +1477,75 @@ mod tests {
             .windows(3)
             .map(|w| (w[1] - (w[0] + w[2]) * 0.5).abs())
             .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn legs_are_followed_in_the_air_and_just_after() {
+        let mut limit = TurnLimit::default();
+        limit.tune.land_time = 0.1;
+        let body = |y| Vec3::new(0.0, y, 0.0);
+        let dt = 0.04;
+        assert!(limit.watch(body(1.0), true, dt));
+        assert!(!limit.falls());
+        assert!(limit.watch(body(0.95), false, dt));
+        assert!(limit.falls());
+        assert!(limit.watch(body(0.95), false, dt));
+        assert!(!limit.falls());
+        assert!(!limit.watch(body(0.95), false, dt));
+    }
+
+    #[test]
+    fn followed_legs_carry_on_through_a_landing_and_restore() {
+        let mut p = leg();
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![1, 2], vec![true, false]);
+        limit.tune = track::TrackTune {
+            accel: 471.0,
+            brake: 0.5,
+            plant_height: 0.02,
+            slow_accel: 0.0,
+            slow_speed: 0.0,
+            land_time: 0.3,
+        };
+        let dt = 1.0 / 60.0;
+        limit.follow(&mut p, 0.0, dt, -1.0, &[]);
+        // The landing: the rate comes back on, and the pose bends the knee 80 degrees in one frame.
+        let posed = quat_axis_angle(x, 1.4);
+        p.set_rot(1, posed);
+        p.set_rot(2, posed);
+        limit.follow(&mut p, 12.0, dt, -1.0, &[]);
+        // The arm is on its first step, as posed; the leg turned no further than the acceleration lets it.
+        assert_eq!(p.rot(1), posed);
+        let turned = quat_angle_to(IDENTITY_Q, p.rot(2)) as f64;
+        assert!((turned - 471.0 * dt * dt).abs() < 1e-3, "{turned}");
+        assert!(!limit.turned());
+        limit.restore(Some(&mut p));
+        assert_eq!(p.rot(2), posed);
+        // The plain limit forgets what was followed.
+        limit.step(&mut p, 12.0, dt, -1.0);
+        assert!(limit.tracks.is_empty());
+    }
+
+    #[test]
+    fn a_followed_leg_starts_at_the_speed_it_was_turning() {
+        let mut p = leg();
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![2], vec![false]);
+        limit.tune.accel = 471.0;
+        limit.tune.brake = 0.5;
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let dt = 1.0 / 60.0;
+        for n in 0..3 {
+            limit.restore(Some(&mut p));
+            p.set_rot(2, quat_axis_angle(x, 0.1 * n as f32));
+            limit.step(&mut p, 30.0, dt, -1.0);
+        }
+        limit.restore(Some(&mut p));
+        p.set_rot(2, quat_axis_angle(x, 0.3));
+        limit.follow(&mut p, 30.0, dt, -1.0, &[]);
+        let turned = quat_angle_to(IDENTITY_Q, p.rot(2)) as f64;
+        assert!((turned - 0.3).abs() < 1e-3, "{turned}");
     }
 
     #[test]
@@ -1483,5 +1751,25 @@ mod tests {
             assert!(wall.distance_to(foot).abs() < 1e-4, "{foot:?}");
             assert!((foot - hip).length() <= 0.882 + 1e-4, "{foot:?}");
         }
+    }
+
+    #[test]
+    fn on_wall_keeps_only_a_raised_foot_off_the_wall() {
+        let off = |rise: f32| {
+            let mut p = two_legs();
+            let foot = global_pose(&p, wall_leg(1, 0.1).foot).origin;
+            let legs = [wall_leg(1, 0.1), wall_leg(4, -0.1)].map(|mut leg| {
+                leg.foot_rest = Vec3::new(foot.x, foot.y - rise, foot.z);
+                leg
+            });
+            let wall = Wall {
+                normal: Vec3::new(0.0, 0.0, -1.0),
+                d: -0.2,
+            };
+            on_wall(&mut p, &legs, &wall, UP, 1.0);
+            wall.distance_to(global_pose(&p, legs[0].foot).origin)
+        };
+        assert!(off(0.005).abs() < 1e-4, "{}", off(0.005));
+        assert!(off(0.2) > 0.05 && off(0.2) < 0.12, "{}", off(0.2));
     }
 }

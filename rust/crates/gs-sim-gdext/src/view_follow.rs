@@ -1,6 +1,7 @@
 //! `GSSimViewFollow`: a player's own arms on the drawn weapon, one call a frame. It reads the view model, the arms and
 //! the game's tuning statics by name and writes what the arms draw from. `GSSimViewArmsGuard` watches that they draw.
 
+use crate::mesh_bounds::measure;
 use crate::vehicle_game::{float, num, object};
 use crate::view_magazine::{self, MagazineHand};
 use godot::builtin::{AnyDictionary, EulerOrder};
@@ -57,7 +58,7 @@ fn turn(basis: Basis) -> Basis {
 }
 
 /// The view model `host`'s body draws its weapon with.
-fn model_of(host: &Gd<Object>) -> Option<Gd<Object>> {
+pub(crate) fn model_of(host: &Gd<Object>) -> Option<Gd<Object>> {
     let mut weapons = object(&object(host, "body")?, "weapons")?;
     weapons
         .call("view_model", &[])
@@ -66,33 +67,12 @@ fn model_of(host: &Gd<Object>) -> Option<Gd<Object>> {
         .flatten()
 }
 
-fn holding(host: &Gd<Object>, arms: &Gd<Object>) -> bool {
+pub(crate) fn holding(host: &Gd<Object>, arms: &Gd<Object>) -> bool {
     flag(arms, "shown") && object(host, "_grip").is_some_and(|mut g| yes(&mut g, "is_valid"))
 }
 
 fn world(node: &Gd<Node3D>) -> Transform3D {
     node.get_global_transform()
-}
-
-/// Every drawn mesh under `node`, in the frame `to` gives it.
-fn measure(node: &Gd<Node>, to: Transform3D, mut found: Aabb) -> Aabb {
-    if let Ok(mesh) = node.clone().try_cast::<MeshInstance3D>() {
-        let own = mesh.get_aabb();
-        if mesh.is_visible() && own.has_volume() {
-            let own = to * own;
-            found = if found.has_volume() {
-                found.merge(own)
-            } else {
-                own
-            };
-        }
-    }
-    for child in node.get_children().iter_shared() {
-        if let Ok(child3) = child.clone().try_cast::<Node3D>() {
-            found = measure(&child, to * child3.get_transform(), found);
-        }
-    }
-    found
 }
 
 /// One frame of a player's own arms; [method setup] comes first.
@@ -256,7 +236,7 @@ impl GSSimViewFollow {
         self.script.as_ref().map_or(0.0, |s| float(s, name))
     }
 
-    fn follow_frame(&self, mut host: Gd<Node3D>) -> Option<f64> {
+    pub(crate) fn follow_frame(&self, mut host: Gd<Node3D>) -> Option<f64> {
         let fields: Gd<Object> = host.clone().upcast();
         let mut body = object(&fields, "body")?;
         let camera = object(&body, "camera")?.try_cast::<Camera3D>().ok()?;
@@ -372,7 +352,7 @@ impl GSSimViewFollow {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn fit_rig(
+    pub(crate) fn fit_rig(
         &self,
         mut rig: Gd<Object>,
         model: Option<Gd<Object>>,

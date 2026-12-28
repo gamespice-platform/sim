@@ -61,23 +61,23 @@ impl Rows {
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimNpcTurns {
+pub struct GSSimNpcPacing {
     rows: Rows,
 }
 
 #[godot_api]
-impl GSSimNpcTurns {
+impl GSSimNpcPacing {
     /// Whether pacing is on.
     #[func]
     fn is_on(&self) -> bool {
-        crate::calls::hit("GSSimNpcTurns.is_on");
+        crate::calls::hit("GSSimNpcPacing.is_on");
         self.rows.on
     }
 
     /// Turns pacing on or off, between ticks only. Off hands every paced brain its counters back.
     #[func(gd_self)]
     fn set_on(mut this: Gd<Self>, on: bool, npcs: VarDictionary) {
-        crate::calls::hit("GSSimNpcTurns.set_on");
+        crate::calls::hit("GSSimNpcPacing.set_on");
         if this.bind().rows.on == on {
             return;
         }
@@ -105,7 +105,7 @@ impl GSSimNpcTurns {
     /// A spawned NPC, in the spawner's order.
     #[func]
     fn added(&mut self, id: i64) {
-        crate::calls::hit("GSSimNpcTurns.added");
+        crate::calls::hit("GSSimNpcPacing.added");
         if self.rows.on {
             self.rows.pacer.add(id);
         }
@@ -114,7 +114,7 @@ impl GSSimNpcTurns {
     /// A removed NPC. Its brain is being let go, so its counters are dropped.
     #[func]
     fn removed(&mut self, id: i64) {
-        crate::calls::hit("GSSimNpcTurns.removed");
+        crate::calls::hit("GSSimNpcPacing.removed");
         if self.rows.on {
             self.rows.pacer.remove(id);
         }
@@ -123,7 +123,7 @@ impl GSSimNpcTurns {
     /// `npc`'s pacing may have changed. `retake` reads the counters from the brain again even when it stays paced.
     #[func(gd_self)]
     fn changed(mut this: Gd<Self>, npc: Option<Gd<Object>>, retake: bool) {
-        crate::calls::hit("GSSimNpcTurns.changed");
+        crate::calls::hit("GSSimNpcPacing.changed");
         let Some(npc) = npc else { return };
         let id = id_of(&npc);
         let Some(paced) = this.bind().rows.paced(id) else {
@@ -152,7 +152,7 @@ impl GSSimNpcTurns {
     /// A brain set its think interval to `n` ticks outside its own think.
     #[func(gd_self)]
     fn every(mut this: Gd<Self>, npc: Option<Gd<Object>>, n: i64) {
-        crate::calls::hit("GSSimNpcTurns.every");
+        crate::calls::hit("GSSimNpcPacing.every");
         let Some(npc) = npc.filter(|npc| this.bind().rows.on && brains::wants_pace(npc)) else {
             return;
         };
@@ -177,7 +177,7 @@ impl GSSimNpcTurns {
     /// gathered to `gathered`.
     #[func(gd_self)]
     fn think(mut this: Gd<Self>, npcs: VarDictionary, delta: f64, mut split: VarArray, mut gathered: VarArray) {
-        crate::calls::hit("GSSimNpcTurns.think");
+        crate::calls::hit("GSSimNpcPacing.think");
         if !this.bind().rows.on {
             // Keys first: a brain may kill its own NPC, or another.
             let ids: Vec<Variant> = npcs.keys_array().iter_shared().collect();
@@ -237,7 +237,7 @@ impl GSSimNpcTurns {
     /// The counters of NPC `id`: since, owed, every, paced (1 or 0); empty when it has no row.
     #[func]
     fn row(&self, id: i64) -> PackedFloat64Array {
-        crate::calls::hit("GSSimNpcTurns.row");
+        crate::calls::hit("GSSimNpcPacing.row");
         self.rows.pacer.row(id).map_or_else(PackedFloat64Array::new, |r| {
             PackedFloat64Array::from(&[
                 r.since as f64,
@@ -249,7 +249,7 @@ impl GSSimNpcTurns {
     }
 }
 
-impl GSSimNpcTurns {
+impl GSSimNpcPacing {
     fn toggle(this: &mut Gd<Self>, npc: &Gd<Object>, on: bool) {
         let id = id_of(npc);
         let brain = brains::of(npc);

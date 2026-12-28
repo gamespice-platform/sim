@@ -1,4 +1,4 @@
-//! `GSSimSpectate`: a tick's walk over the spectators, which names those the script has something to do for. GameSpice
+//! `GSSimSpectate`: a tick's walk over the spectators, which names those something happened to, and what. GameSpice
 //! Spectate's `gs_spectator_manager.gd` `_sweep` and `gs_spectator_host.gd` `advance_client` act on what it names and have
 //! no walk of their own; the rules are `gs_sim_players::spectate`.
 
@@ -46,8 +46,9 @@ impl GSSimSpectate {
         self.players = players.try_to::<VarDictionary>().ok();
     }
 
-    /// The keys of [param views], in its order, that the manager's sweep has to look at on [param tick]. [param present] is
-    /// who can be watched, [param rules] the bits of `gs_sim_players::spectate`.
+    /// What the manager's sweep has to do on [param tick]: a key of [param views] (in its order) to 1 (its timed camera ran
+    /// out), 2 (it roams where that is off) or 3 (its target may not be watched any more). [param present] is who can be
+    /// watched, [param rules] the bits of `gs_sim_players::spectate`, [param filter] the game's `target_filter`.
     #[func]
     fn due(
         &self,
@@ -55,34 +56,33 @@ impl GSSimSpectate {
         present: PackedStringArray,
         tick: i64,
         rules: i64,
-    ) -> PackedStringArray {
+        filter: Callable,
+    ) -> VarDictionary {
         crate::calls::hit("GSSimSpectate.due");
-        let mut out = PackedStringArray::new();
+        let mut out = VarDictionary::new();
         for (key, view) in views.iter_shared() {
             let (Ok(key), Ok(view)) = (key.try_to::<GString>(), view.try_to::<Gd<Object>>()) else {
                 continue;
             };
-            let due =
-                match spectate::look(self.int(&view, MODE), self.int(&view, UNTIL), tick, rules) {
-                    Look::Rest => false,
-                    Look::Due => true,
-                    Look::Target => {
-                        let target: GString = field(&view, &self.k[TARGET]).unwrap_or_default();
-                        !target.is_empty()
-                            && (target == key
-                                || !present.contains(&target)
-                                || !spectate::may_watch(
-                                    rules,
-                                    self.alive(&key),
-                                    self.alive(&target),
-                                    || self.side(&key),
-                                    || self.side(&target),
-                                ))
+            let what = match spectate::look(
+                self.int(&view, MODE),
+                self.int(&view, UNTIL),
+                tick,
+                rules,
+            ) {
+                Look::Rest => continue,
+                Look::TimedOut => 1,
+                Look::RoamingOff => 2,
+                Look::Target => {
+                    let target: GString = field(&view, &self.k[TARGET]).unwrap_or_default();
+                    if target.is_empty() || self.may_watch(&key, &target, &present, rules, &filter)
+                    {
+                        continue;
                     }
-                };
-            if due {
-                out.push(&key);
-            }
+                    3
+                }
+            };
+            out.set(&key, what);
         }
         out
     }
@@ -129,6 +129,31 @@ impl GSSimSpectate {
 impl GSSimSpectate {
     fn int(&self, view: &Gd<Object>, name: usize) -> i64 {
         field(view, &self.k[name]).unwrap_or(-1)
+    }
+
+    /// The manager's `may_watch(...).ok`, which stays script for a single question.
+    fn may_watch(
+        &self,
+        key: &GString,
+        target: &GString,
+        present: &PackedStringArray,
+        rules: i64,
+        filter: &Callable,
+    ) -> bool {
+        let [alive, _] = &self.ask;
+        target != key
+            && present.contains(target)
+            && spectate::may_watch(
+                rules,
+                self.alive(key),
+                !alive.is_valid() || self.alive(target),
+                || self.side(key),
+                || self.side(target),
+            )
+            && (!filter.is_valid()
+                || filter
+                    .call(&[key.to_variant(), target.to_variant()])
+                    .booleanize())
     }
 
     fn alive(&self, key: &GString) -> bool {

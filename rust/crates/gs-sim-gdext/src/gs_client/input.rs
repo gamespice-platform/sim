@@ -1,0 +1,217 @@
+//! The physics frame: sample once, then one command sent for every tick the clock says has passed.
+
+use godot::classes::{Input, InputMap};
+use godot::prelude::*;
+
+use super::{new_of, GSSimClientFrame};
+use crate::gs_net::match_link::{self as m, held, object};
+
+pub(super) fn truth(host: &mut Gd<Object>, method: &str) -> bool {
+    host.call(method, &[]).booleanize()
+}
+
+fn flag(of: &Gd<Object>, name: &str) -> bool {
+    of.get(name).booleanize()
+}
+
+pub(super) fn pressed(action: &StringName) -> bool {
+    InputMap::singleton().has_action(action) && Input::singleton().is_action_pressed(action)
+}
+
+/// `net` and `bridge`, on a connected client only.
+fn connected(host: &Gd<Object>) -> Option<(Gd<Object>, Gd<Object>)> {
+    let mut net = held(host, "net")?;
+    let bridge = held(host, "bridge")?;
+    net.call("is_running", &[]).booleanize().then_some((net, bridge))
+}
+
+/// The host's sampled command, or an empty one.
+fn sample(frame: &GSSimClientFrame, host: &Gd<Object>, delta: f64) -> Option<Gd<Object>> {
+    match held(host, "_sampler") {
+        Some(mut sampler) => object(&sampler.call("sample", &[delta.to_variant()])),
+        None => new_of(&frame.command, &[]),
+    }
+}
+
+/// The clock moved by `delta`: how many ticks that was.
+fn advance(net: &Gd<Object>, delta: f64) -> i64 {
+    held(net, "clock")
+        .and_then(|mut clock| clock.call("advance", &[delta.to_variant()]).try_to().ok())
+        .unwrap_or(0)
+}
+
+/// One `bridge.client_tick(tick, move, ..extra)` a tick. Each pass is its own tick: the clock has already moved by all
+/// of them, so `input_tick()` is the last one on every pass.
+fn send(net: &Gd<Object>, bridge: &mut Gd<Object>, ticks: i64, command: &Gd<Object>, extra: &[Variant]) {
+    let Some(mut clock) = held(net, "clock") else {
+        return;
+    };
+    for i in 0..ticks {
+        if !clock.call("is_synced", &[]).booleanize() {
+            continue;
+        }
+        let Ok(input) = clock.call("input_tick", &[]).try_to::<i64>() else {
+            return;
+        };
+        let mut args = vec![(input - (ticks - 1 - i)).to_variant(), command.to_variant()];
+        args.extend_from_slice(extra);
+        bridge.call("client_tick", &args);
+    }
+}
+
+pub(super) fn hide_seek(
+    frame: &GSSimClientFrame,
+    mut host: Gd<Object>,
+    delta: f64,
+    use_action: StringName,
+    use_button: i64,
+) {
+    // The use key, held: the game makes the press from the edge, on the server or here.
+    let hands = truth(&mut host, "_pointer_ours") || held(&host, "touch").is_some();
+    let using = hands && !truth(&mut host, "_covered") && pressed(&use_action);
+    if flag(&host, "_offline") {
+        if let Some(mut player) = held(&host, "player") {
+            player.set("wants_use", &using.to_variant());
+        }
+        return;
+    }
+    let Some((mut net, mut bridge)) = connected(&host) else {
+        return;
+    };
+    // Snapshots read since the last frame are reconciled before the clock moves.
+    net.call("flush_reconcile", &[]);
+    let ticks = advance(&net, delta);
+    // Under the cover only the sampling waits, so the server sees an idle body until it lifts.
+    if truth(&mut host, "_covered") {
+        return;
+    }
+    let Some(mut command) = sample(frame, &host, delta) else {
+        return;
+    };
+    command.call("set_button", &[use_button.to_variant(), using.to_variant()]);
+    if truth(&mut host, "is_roaming") {
+        // The roaming spectator flies a camera and does not walk the dead body about.
+        command.set("move", &Vector2::ZERO.to_variant());
+        command.set("buttons", &0i64.to_variant());
+    }
+    send(&net, &mut bridge, ticks, &command, &[]);
+}
+
+pub(super) fn stamp(mut host: Gd<Object>, command: Option<Gd<Object>>, buttons: &PackedInt64Array) {
+    let Some(mut command) = command else {
+        return;
+    };
+    for (i, name) in ["_firing", "_alt", "_reloading"].into_iter().enumerate() {
+        if let Some(button) = buttons.get(i) {
+            command.call("set_button", &[button.to_variant(), flag(&host, name).to_variant()]);
+        }
+    }
+    if truth(&mut host, "is_roaming") {
+        command.set("move", &Vector2::ZERO.to_variant());
+        command.set("buttons", &0i64.to_variant());
+    }
+}
+
+pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64) {
+    if flag(&host, "_offline") {
+        // The world samples for itself; what is left is what the client owns.
+        let Some(mut player) = held(&host, "player") else {
+            return;
+        };
+        if held(&player, "sampler").is_none() {
+            return;
+        }
+        let pending = held(&player, "controller").and_then(|c| held(&c, "current_command"));
+        if let Some(pending) = &pending {
+            host.call("_stamp", &[pending.to_variant()]);
+            player.set("wanted_slot", &host.get("_slot"));
+        }
+        player.set("aiming", &host.call("_aim_sent", &[]));
+        let using = flag(&host, "_use") && !truth(&mut host, "_covered");
+        player.set("wants_use", &using.to_variant());
+        host.call("_drive_view_model", &[pending.map_or(Variant::nil(), |c| c.to_variant())]);
+        return;
+    }
+    let Some((mut net, mut bridge)) = connected(&host) else {
+        return;
+    };
+    net.call("flush_reconcile", &[]);
+    let ticks = advance(&net, delta);
+    if truth(&mut host, "_covered") {
+        return;
+    }
+    let Some(command) = sample(frame, &host, delta) else {
+        return;
+    };
+    host.call("_stamp", &[command.to_variant()]);
+    let extra = [host.get("_slot"), host.get("_use"), host.call("_aim_sent", &[])];
+    send(&net, &mut bridge, ticks, &command, &extra);
+    // A teleport turns the predicted body in the tick; the next command would turn it back. Read after the tick, so a
+    // replay that crossed the same teleport re-aims to where the body is looking by then.
+    if let (Some(player), Some(mut sampler)) = (held(&host, "player"), held(&host, "_sampler")) {
+        let warps = player.get("warps");
+        if warps != host.get("_seen_warps") {
+            host.set("_seen_warps", &warps);
+            if let Some(state) = held(&player, "controller").and_then(|c| held(&c, "state")) {
+                sampler.call("look_at_angles", &[state.get("yaw"), state.get("pitch")]);
+            }
+        }
+    }
+    host.call("_drive_view_model", &[command.to_variant()]);
+}
+
+pub(super) fn buses(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64, swing_button: i64) {
+    if flag(&host, "_offline") {
+        return;
+    }
+    let Some((net, mut bridge)) = connected(&host) else {
+        return;
+    };
+    let ticks = advance(&net, delta);
+    if truth(&mut host, "_covered") {
+        return;
+    }
+    // The keys that fly the free camera must not also walk the body that fell.
+    let command = if truth(&mut host, "is_roaming") {
+        host.set("_swinging", &false.to_variant());
+        new_of(&frame.command, &[])
+    } else {
+        sample(frame, &host, delta)
+    };
+    let Some(mut command) = command else {
+        return;
+    };
+    if flag(&host, "_swinging") {
+        let held_buttons = m::int(&command, "buttons");
+        command.set("buttons", &(held_buttons | swing_button).to_variant());
+    }
+    send(&net, &mut bridge, ticks, &command, &[]);
+}
+
+pub(super) fn look_at_me(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f64) {
+    if flag(&host, "_offline") {
+        return;
+    }
+    let Some((mut net, mut bridge)) = connected(&host) else {
+        return;
+    };
+    if let Some(mut link) = held(&host, "link") {
+        if link.has_method("is_playing") && !link.call("is_playing", &[]).booleanize() {
+            return;
+        }
+    }
+    let typing = held(&host, "_command").is_some_and(|c| flag(&c, "visible"))
+        || held(&host, "chat").is_some_and(|mut c| c.call("is_typing", &[]).booleanize());
+    // Under the cover the keys are not read, so the server and the prediction see an idle body.
+    let sampled = if !typing && !truth(&mut host, "_covered") {
+        sample(frame, &host, delta)
+    } else {
+        new_of(&frame.command, &[])
+    };
+    let Some(command) = held(&host, "command_override").or(sampled) else {
+        return;
+    };
+    net.call("flush_reconcile", &[]);
+    let ticks = advance(&net, delta);
+    send(&net, &mut bridge, ticks, &command, &[]);
+}

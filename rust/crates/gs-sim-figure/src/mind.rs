@@ -132,6 +132,8 @@ pub struct Flags {
     pub overlay_loop: bool,
     pub action: bool,
     pub action_full: bool,
+    /// The gun is on the back for an emote: the hands neither carry nor hold it.
+    pub slung: bool,
     /// The clip playing now is the sprint.
     pub on_sprint: bool,
     /// The figure has an animation player, and that has these clips.
@@ -295,6 +297,17 @@ impl Mind {
         self.touch = 0.0;
     }
 
+    /// Only the movement state after `delta` more seconds, for a body drawn some other way; see `advance`.
+    pub fn walk(&mut self, m: &Motion, delta: f64, speed: f64, hops: bool) -> State {
+        self.advance(m, delta, speed, hops);
+        self.state
+    }
+
+    /// How long the feet have been off the floor, in seconds.
+    pub fn air_time(&self) -> f64 {
+        self.air_time
+    }
+
     /// One step. `blocked` is asked whether the straight line between two world points hits a wall,
     /// or gives `None` when there is no world to ask; only when a probe is due.
     pub fn step(
@@ -304,11 +317,11 @@ impl Mind {
         blocked: impl FnMut(Vec3, Vec3) -> Option<bool>,
     ) -> Out {
         let (delta, speed) = (now.delta, now.speed);
-        self.advance(m, delta, speed);
+        self.advance(m, delta, speed, true);
         self.ease_stance(m, delta);
         let stop = self.end_action();
         let f = self.flags;
-        let gun = f.hold == Hold::Gun;
+        let gun = f.hold == Hold::Gun && !(f.slung && f.action);
         let carry_sprint = if m.has_sprinting {
             f.sprinting
         } else {
@@ -336,7 +349,7 @@ impl Mind {
         }
         let pumping = ((carry_sprint && m.has_sprinting)
             || (f.hold == Hold::Melee && self.state == State::Run))
-            && !gun
+            && f.hold != Hold::Gun
             && standing
             && !f.overlay
             && (matches!(self.state, State::Run | State::Walk) || now.on_wall);
@@ -358,7 +371,7 @@ impl Mind {
     }
 
     /// Whether this is still the touch between two hops, in which the air state is held: the run
-    /// clip showed once a hop (`GSPlayerAnimState._hop_touch`).
+    /// clip showed once a hop.
     fn hop_touch(&mut self, m: &Motion, delta: f64, speed: f64) -> bool {
         let airborne = matches!(self.state, State::Jump | State::Fall);
         // Air with no rise or fall in it was not a hop (a wall run's end).
@@ -372,15 +385,15 @@ impl Mind {
         self.touch > 0.0 && self.touch < HOP_TOUCH
     }
 
-    /// The movement state after `delta` more seconds (`GSAnimationLocomotion.advance`).
-    fn advance(&mut self, m: &Motion, delta: f64, speed: f64) {
+    /// The movement state after `delta` more seconds; with `hops` the air state is held over the touch between two.
+    fn advance(&mut self, m: &Motion, delta: f64, speed: f64, hops: bool) {
         let t = self.tune;
         if !m.alive {
             self.state = State::Dead;
             return;
         }
         let speed = if speed.is_nan() { m.speed } else { speed };
-        if self.hop_touch(m, delta, speed) {
+        if hops && self.hop_touch(m, delta, speed) {
             return;
         }
         if m.swimming || m.climbing {
@@ -894,6 +907,19 @@ mod tests {
         let raised = mind.sprint;
         assert_eq!(probe(&mut mind, false), 5, "two ahead, two aside");
         assert!(mind.sprint < raised, "clear again, so it comes down");
+    }
+
+    #[test]
+    fn a_slung_gun_is_not_carried() {
+        let mut mind = drawn();
+        mind.flags.hold = Hold::Gun;
+        assert!(mind.step(&Motion::default(), &now(0.0), clear).carrying);
+        (mind.flags.slung, mind.flags.action) = (true, true);
+        assert!(!mind.step(&Motion::default(), &now(0.0), clear).carrying);
+        // The step that ends the emote carries again, though the figure's `slung` is not pushed yet.
+        mind.flags.overlay_loop = true;
+        assert!(mind.step(&Motion::default(), &now(6.0), clear).stop);
+        assert!(!mind.flags.action);
     }
 
     #[test]
