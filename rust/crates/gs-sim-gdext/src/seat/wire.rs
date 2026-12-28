@@ -22,6 +22,16 @@ const CROUCH_HELD: usize = 31;
 const MODIFIERS: i32 = 48;
 /// `GSFpsCommand.BUTTON_BITS`.
 const BUTTONS: i64 = (1 << 8) - 1;
+/// `GSWeaponNetSync.FITTED_BITS`.
+const FITTED: i64 = 32;
+
+/// Which of the optional fields a game's behaviours declare; asked of the first one seen.
+struct Declared {
+    timers: bool,
+    stamina: bool,
+    fire_mode: bool,
+    fitted: bool,
+}
 
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
@@ -50,6 +60,8 @@ names! {
     fire_mode_index, fire_seq, fire_kind, mirrored, mirror_slot, mirror_switching, mirror_fired, mirror_fire_kind,
     // A body.
     global_position,
+    // What only some games replicate, and a gun's fitted parts.
+    net_stamina, net_fire_mode, net_fitted, attachments, fitting, catalogue, get_def, id, code_bits, encode,
 }
 
 /// One table set, made once per bridge. Nothing here is written after `setup`, so a hook that comes back in finds it
@@ -63,8 +75,11 @@ pub struct GSSimSeatWire {
     adopts: Vec<Row>,
     commands: Vec<Row>,
     weapons: bool,
-    /// Whether this game's behaviours declare `net_timers`; asked of the first one seen.
-    timers: OnceCell<bool>,
+    declared: OnceCell<Declared>,
+    /// `[property, value, method]`: the player's `method` when a snapshot moves `property` onto or off `value`.
+    on_change: Option<(StringName, i64, StringName)>,
+    /// `[rig, method]`: the player's `method` with the owner's own counts, on the end that has a `rig`.
+    on_counts: Option<(StringName, StringName)>,
 }
 
 fn live(v: &Variant) -> Option<Obj> {
@@ -96,6 +111,21 @@ impl GSSimSeatWire {
         self.adopts = table(&adopts);
         self.commands = table(&commands);
         self.weapons = weapons;
+    }
+
+    /// The player methods a snapshot calls: `changed` when it moves `property` onto or off `value`; `counted` with
+    /// the server's magazine, reserve, slot and whether it is busy with the gun, on a player that has a `rig`.
+    #[func]
+    fn call_back(
+        &mut self,
+        property: StringName,
+        value: i64,
+        changed: StringName,
+        rig: StringName,
+        counted: StringName,
+    ) {
+        self.on_change = Some((property, value, changed));
+        self.on_counts = Some((rig, counted));
     }
 
     /// What each peer last sent, onto its player's controller. A seat without a peer is driven by the game itself.
@@ -161,12 +191,19 @@ impl GSSimSeatWire {
             return;
         };
         if !ours {
+            let was = self.is_changed(&player);
             for row in &self.adopts {
                 row.run(&net, &player);
+            }
+            if let Some((_, _, method)) = &self.on_change
+                && was != self.is_changed(&player)
+            {
+                player.call(method, &[]);
             }
             if self.weapons {
                 self.mirror(&mut net, &mut player);
             }
+            self.tell_counts(&net, &mut player);
         }
         if !predicted || carried {
             put(&mut player, &self.names.global_position, at);
@@ -209,6 +246,42 @@ impl GSSimSeatWire {
 }
 
 impl GSSimSeatWire {
+    fn declared(&self, net: &Obj) -> &Declared {
+        self.declared.get_or_init(|| Declared {
+            timers: has(net, &self.names.net_timers),
+            stamina: has(net, &self.names.net_stamina),
+            fire_mode: has(net, &self.names.net_fire_mode),
+            fitted: has(net, &self.names.net_fitted),
+        })
+    }
+
+    fn is_changed(&self, player: &Obj) -> bool {
+        self.on_change
+            .as_ref()
+            .is_some_and(|(property, value, _)| whole(&player.get(property)) == *value)
+    }
+
+    fn tell_counts(&self, net: &Obj, player: &mut Obj) {
+        let Some((rig, method)) = &self.on_counts else {
+            return;
+        };
+        if live(&player.get(rig)).is_none() {
+            return;
+        }
+        let n = &self.names;
+        let busy =
+            net.get(&n.net_reloading).booleanize() || net.get(&n.net_switching).booleanize();
+        player.call(
+            method,
+            &[
+                net.get(&n.net_magazine),
+                net.get(&n.net_reserve),
+                net.get(&n.net_slot),
+                busy.to_variant(),
+            ],
+        );
+    }
+
     fn player_of(&self, net: &Obj) -> Option<Obj> {
         live(&net.get(&self.names.player))
     }
@@ -271,9 +344,7 @@ impl GSSimSeatWire {
         let Some(player) = self.player_of(net) else {
             return;
         };
-        let timers = *self
-            .timers
-            .get_or_init(|| has(net, &self.names.net_timers));
+        let declared = self.declared(net);
         let n = &self.names;
         let Some(state) =
             field::<Obj>(&player, &n.controller).and_then(|c| field::<Obj>(&c, &n.state))
@@ -297,8 +368,11 @@ impl GSSimSeatWire {
         put(net, &n.net_pitch, state.get(&n.pitch));
         put(net, &n.net_crouch, cols[CROUCH]);
         put(net, &n.net_flags, net_pack::pack_flags(cols, &extra));
-        if timers {
+        if declared.timers {
             put(net, &n.net_timers, net_pack::pack_timers(cols));
+        }
+        if declared.stamina {
+            put(net, &n.net_stamina, net_pack::pack_stamina(&extra));
         }
         let held: Array<Vector2i> = field(&state, &n.modifiers).unwrap_or_default();
         let mask = held
@@ -354,6 +428,14 @@ impl GSSimSeatWire {
             charge_shown: 0.0,
             windup: -1.0,
         });
+        let declared = self.declared(net);
+        if declared.fire_mode {
+            put(net, &n.net_fire_mode, out[1]);
+        }
+        if declared.fitted {
+            let code = held.as_ref().and_then(|slot| self.fitted(&arsenal, slot));
+            put(net, &n.net_fitted, code.unwrap_or(0));
+        }
         put(net, &n.net_slot, out[0]);
         put(net, &n.net_magazine, out[2]);
         put(net, &n.net_reserve, out[3]);
@@ -371,11 +453,25 @@ impl GSSimSeatWire {
         );
     }
 
+    /// The parts on the held gun as one number; `None` for a gun with none, or with more than the field carries.
+    fn fitted(&self, arsenal: &Obj, slot: &Obj) -> Option<i64> {
+        let n = &self.names;
+        let mut parts = field::<Obj>(arsenal, &n.attachments)?;
+        let fitting = slot.get(&n.fitting);
+        if fitting.is_nil() {
+            return None;
+        }
+        let id = slot.clone().call(&n.id, &[]);
+        let gun = field::<Obj>(arsenal, &n.catalogue)?.call(&n.get_def, &[id]);
+        if gun.is_nil() || whole(&parts.call(&n.code_bits, std::slice::from_ref(&gun))) > FITTED {
+            return None;
+        }
+        Some(whole(&parts.call(&n.encode, &[gun, fitting])))
+    }
+
     /// The snapshot's movement into the controller's state: the rewind half of reconciliation. Gives the position.
     fn push(&self, net: &Obj, player: &Obj, timer_scale: f64) -> Option<Vector3> {
-        let timers = *self
-            .timers
-            .get_or_init(|| has(net, &self.names.net_timers));
+        let declared = self.declared(net);
         let n = &self.names;
         let mut state =
             field::<Obj>(player, &n.controller).and_then(|c| field::<Obj>(&c, &n.state))?;
@@ -393,11 +489,17 @@ impl GSSimSeatWire {
         );
         cols[CROUCH] = number(&net.get(&n.net_crouch));
         cols[CROUCH_HELD] = f64::from(u8::from(held));
-        if timers {
+        if declared.timers {
             net_pack::unpack_timers(&mut cols, whole(&net.get(&n.net_timers)));
         }
         put(&mut state, &n._f, packed(&cols));
         put(&mut state, &n.pitch, net.get(&n.net_pitch));
+        if declared.stamina {
+            let left = net_pack::unpack_stamina(whole(&net.get(&n.net_stamina)));
+            put(&mut state, &n.stamina, left.left);
+            put(&mut state, &n.stamina_exhausted, left.exhausted);
+            put(&mut state, &n.stamina_delay_left, left.delay_left);
+        }
 
         let mask = whole(&net.get(&n.net_modifiers));
         if let Some(mut list) = field::<Array<Vector2i>>(&state, &n.modifiers)

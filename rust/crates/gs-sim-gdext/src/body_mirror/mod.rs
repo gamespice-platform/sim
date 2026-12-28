@@ -11,6 +11,7 @@ mod platform;
 mod playlot_prop;
 mod pull;
 mod toy;
+mod zz_npc;
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, PoisonError};
@@ -26,18 +27,26 @@ pub(crate) use pull::{steering_byte, vehicle_state};
 
 names!(Keys {
     alive,
+    anim,
     body,
     chassis,
     def,
+    flags,
     health,
+    hit_code,
     id,
     identity,
     is_authoritative,
+    limb_mask,
     max_health,
     mirror_speed = "_mirror_speed",
     mirror_steering = "_mirror_steering",
     mirrored = "_mirrored",
+    net_anim,
+    net_flags,
     net_health,
+    net_hit,
+    net_limbs,
     net_occupancy,
     net_orientation,
     net_position,
@@ -54,6 +63,7 @@ names!(Keys {
     occupants,
     prop,
     seats,
+    state_msec,
     steering,
     target_id,
     vehicle,
@@ -77,6 +87,8 @@ enum Shape {
     Bus,
     /// `GSNpcNetSync`'s fields of `npc`, drawn on `body`.
     Npc,
+    /// A Zombie Zone zombie: `Npc` with its animation, flags, last hit and limbs (`zz_npc_net.gd`).
+    ZzNpc,
     /// A map's toy: its moving part, `on` and `count`.
     Toy,
     /// A falling floor of `platforms.decks`.
@@ -166,11 +178,14 @@ fn arrived(e: Entry, behaviour: &mut Gd<Object>, tick: &Variant) {
     match e.shape {
         Shape::Toy => toy::arrived(behaviour),
         Shape::PlaylotProp | Shape::PlaylotNpc => playlot_prop::arrived(behaviour, at),
+        Shape::ZzNpc => KEYS.with(|k| zz_npc::heard(k, behaviour)),
         _ => {}
     }
     shown(e, behaviour);
     if e.shape == Shape::PlaylotNpc {
         playlot_prop::weapon_arrived(behaviour);
+    } else if e.shape == Shape::ZzNpc {
+        KEYS.with(|k| zz_npc::arrived(k, behaviour));
     }
 }
 
@@ -241,6 +256,7 @@ impl GSSimBodyMirror {
             "wheeled" => Shape::Wheeled,
             "bus" => Shape::Bus,
             "npc" => Shape::Npc,
+            "zz_npc" => Shape::ZzNpc,
             "toy" => Shape::Toy,
             "platform" => Shape::Platform,
             "playlot_prop" => Shape::PlaylotProp,

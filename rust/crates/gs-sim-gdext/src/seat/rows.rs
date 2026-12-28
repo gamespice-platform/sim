@@ -18,6 +18,12 @@
 //! | `bits` | whether the integer has any of the bits `a` |
 //! | `ask` | the source method's answer, with the argument `a` if there is one; false without its object |
 //! | `ask_clamp` | the source method's integer answer held between `a` and `b`; 0 without its object |
+//! | `index` | where the source is in the list `a`; 0 when it is not |
+//! | `entry` | the entry of the list `a` the integer names, the nearest one for an integer outside it |
+//! | `pack` | several integers in one: the source is a list of `[path, shift, most]`, each held between 0 and `most` |
+//! | `part` | the integer shifted down by `a`, its bits `b` |
+//! | `scaled` | the number times `a`, rounded, held between `b` and `c`; 0 unless the path `d` is true |
+//! | `unscaled` | the integer over `a`; `b` when it is not above 0 |
 //!
 //! A row whose object is null does nothing, except the two that ask a method.
 
@@ -76,6 +82,17 @@ enum Op {
     Bits(i64),
     Ask(Option<Variant>),
     AskClamp(i64, i64),
+    Index(Vec<Variant>),
+    Entry(Vec<Variant>),
+    Pack(Vec<(Path, i64, i64)>),
+    Part(i64, i64),
+    Scaled {
+        by: f64,
+        low: i64,
+        high: i64,
+        gate: Path,
+    },
+    Unscaled(f64, f64),
 }
 
 pub(super) struct Row {
@@ -102,6 +119,10 @@ impl Row {
         let text = |i: usize| row.get(i).map(|v| v.stringify().to_string());
         let int = |i: usize| row.get(i).map(|v| whole(&v));
         let float = |i: usize| row.get(i).map(|v| number(&v));
+        let list = |i: usize| -> Option<Vec<Variant>> {
+            let list = row.get(i)?.try_to::<AnyArray>().ok()?;
+            Some(list.iter_shared().collect())
+        };
         let (low, high) = (int(3).unwrap_or(0), int(4).unwrap_or(i64::MAX));
         let op = match text(1)?.as_str() {
             "copy" => Op::Copy,
@@ -120,13 +141,38 @@ impl Row {
             "bits" => Op::Bits(low),
             "ask" => Op::Ask(row.get(3)),
             "ask_clamp" => Op::AskClamp(low, high),
+            "index" => Op::Index(list(3)?),
+            "entry" => Op::Entry(list(3).filter(|l| !l.is_empty())?),
+            "pack" => Op::Pack(list(2)?.iter().map(Self::part).collect::<Option<_>>()?),
+            "part" => Op::Part(int(3)?, int(4)?),
+            "scaled" => Op::Scaled {
+                by: float(3)?,
+                low: int(4)?,
+                high: int(5)?,
+                gate: Path::read(&text(6)?),
+            },
+            "unscaled" => Op::Unscaled(float(3)?, float(4)?),
             _ => return None,
         };
         Some(Self {
             target: Path::read(&text(0)?),
-            source: Path::read(&text(2)?),
+            source: if matches!(op, Op::Pack(_)) {
+                Path::read("")
+            } else {
+                Path::read(&text(2)?)
+            },
             op,
         })
+    }
+
+    /// One `[path, shift, most]` of a `pack`.
+    fn part(v: &Variant) -> Option<(Path, i64, i64)> {
+        let part = v.try_to::<AnyArray>().ok()?;
+        Some((
+            Path::read(&part.get(0)?.stringify().to_string()),
+            whole(&part.get(1)?),
+            whole(&part.get(2)?),
+        ))
     }
 
     /// A method's answer; `None` without its object.
@@ -150,6 +196,13 @@ impl Row {
                 let n = self.asked(from, None).map_or(0, |v| whole(&v));
                 return Some(n.max(*low).min(*high).to_variant());
             }
+            Op::Pack(parts) => {
+                let packed = parts.iter().fold(0i64, |all, (path, shift, most)| {
+                    let n = path.value(from).map_or(0, |v| whole(&v));
+                    all | n.max(0).min(*most) << shift
+                });
+                return Some(packed.to_variant());
+            }
             _ => {}
         }
         let v = self.source.value(from)?;
@@ -167,7 +220,32 @@ impl Row {
             Op::AndNot(other) => (v.booleanize() && !other.truth(from)).to_variant(),
             Op::Pick(yes, no) => if v.booleanize() { yes } else { no }.clone(),
             Op::Bits(bits) => (whole(&v) & bits != 0).to_variant(),
-            Op::Copy | Op::Ask(_) | Op::AskClamp(..) => v,
+            Op::Index(list) => {
+                let at = list.iter().position(|entry| *entry == v).unwrap_or(0);
+                i64::try_from(at).unwrap_or(0).to_variant()
+            }
+            Op::Entry(list) => {
+                let at = usize::try_from(whole(&v)).unwrap_or(0);
+                list[at.min(list.len() - 1)].clone()
+            }
+            Op::Part(shift, bits) => (whole(&v) >> shift & bits).to_variant(),
+            Op::Scaled {
+                by,
+                low,
+                high,
+                gate,
+            } => if gate.truth(from) {
+                ((number(&v) * by).round() as i64).max(*low).min(*high)
+            } else {
+                0
+            }
+            .to_variant(),
+            Op::Unscaled(by, other) => {
+                let n = whole(&v);
+                let real = if n > 0 { n as f64 / by } else { *other };
+                real.to_variant()
+            }
+            Op::Copy | Op::Ask(_) | Op::AskClamp(..) | Op::Pack(_) => v,
         })
     }
 

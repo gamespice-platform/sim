@@ -20,7 +20,11 @@ pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
         Shape::PlaylotProp | Shape::PlaylotNpc => return super::playlot_prop::draw(behaviour),
         _ => {}
     }
-    let on = if shape == Shape::Npc { &k.body } else { &k.prop };
+    let on = if matches!(shape, Shape::Npc | Shape::ZzNpc) {
+        &k.body
+    } else {
+        &k.prop
+    };
     let Some(mut body) = held::<Node3D>(behaviour, on).filter(|b| b.is_inside_tree()) else {
         return;
     };
@@ -31,7 +35,7 @@ pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
     }
     match shape {
         Shape::Toy | Shape::Platform | Shape::PlaylotProp | Shape::PlaylotNpc => return,
-        Shape::Npc => {
+        Shape::Npc | Shape::ZzNpc => {
             body.set_global_position(position(k, behaviour));
             let mut rotation = body.get_rotation();
             #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]

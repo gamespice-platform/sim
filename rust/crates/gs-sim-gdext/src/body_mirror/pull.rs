@@ -45,6 +45,7 @@ pub(super) fn pull(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
                 vehicle_state(k, &vehicle, behaviour);
             }
         }
+        Shape::ZzNpc => super::zz_npc::pull(k, behaviour),
         Shape::Npc => {
             if let Some(npc) = held::<Object>(behaviour, &k.npc) {
                 npc_state(k, &npc, behaviour);
@@ -109,7 +110,7 @@ pub(crate) fn vehicle_state(k: &Keys, vehicle: &Gd<Object>, into: &mut Gd<Object
 
 /// `GSNpcNetSync.pull`, attacking while it has a target; nothing for a dead NPC.
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-fn npc_state(k: &Keys, npc: &Gd<Object>, into: &mut Gd<Object>) {
+pub(super) fn npc_state(k: &Keys, npc: &Gd<Object>, into: &mut Gd<Object>) {
     if !read::<bool>(npc, &k.alive) {
         return;
     }
