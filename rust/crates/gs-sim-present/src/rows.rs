@@ -249,6 +249,15 @@ pub struct ClipRow {
     aim: Option<f64>,
 }
 
+/// [param deg] in -180..180, one already there untouched.
+pub fn wrap_deg(deg: f64) -> f64 {
+    if (-180.0..180.0).contains(&deg) {
+        deg
+    } else {
+        (deg + 180.0).rem_euclid(360.0) - 180.0
+    }
+}
+
 /// One clip step of a [ClipRow].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ClipOut {
@@ -291,7 +300,7 @@ impl ClipRow {
     pub fn step(&mut self, drawn: &DrawnRow, delta: f64, wrap: i64) -> ClipOut {
         let mut events = self.moved(drawn) << MOVE_SHIFT;
         let velocity = stride_velocity(&mut self.stride, drawn.velocity, drawn.at, delta);
-        let aim = drawn.pitch * (std::f64::consts::PI / 180.0);
+        let aim = wrap_deg(drawn.pitch) * (std::f64::consts::PI / 180.0);
         if self.aim != Some(aim) {
             self.aim = Some(aim);
             events |= EVENT_AIM;

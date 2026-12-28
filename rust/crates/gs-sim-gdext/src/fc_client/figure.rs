@@ -8,7 +8,7 @@ use crate::roster_tick::{field, put, vec3};
 use godot::classes::{Engine, Time};
 use godot::prelude::*;
 use gs_sim_present::render::{Stride, stride_velocity, uses_between};
-use gs_sim_present::rows::{DrawnRow, MOVE_DASH, MOVE_LAUNCH, MOVE_WALL_JUMP, move_made};
+use gs_sim_present::rows::{DrawnRow, MOVE_DASH, MOVE_LAUNCH, MOVE_WALL_JUMP, move_made, wrap_deg};
 use std::rc::Rc;
 
 /// `GSHumanoidFigure.Hold`.
@@ -36,7 +36,8 @@ names! {
     animate_all, arms, arsenal, body_mesh, carry, controller, current_def, dash, figure, fire_seq, fire_kind, throws_blade, bash, fist, id, is_alive,
     ladder, launch, mirror_fire_seq, mirror_fire_kind, mirror_weapon, mirrored, mode_id, move_poses_drawn, on_throw, on_windup, pitch,
     play_move, radius, resume, set_hold, set_motion, set_throw_charge, sprinting, swim, swing, throw_release, tunables,
-    view_model, visible, wall_jump, wall_normal, weapons, weight, windup,
+    view_model, visible, wall_jump, wall_normal, weapons, weight, windup, action, stop_action, mirror_reloading,
+    mirror_switching, is_reloading, is_switching,
 }
 
 fn child(obj: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
@@ -169,6 +170,23 @@ pub(crate) fn strike(this: &mut Gd<GSSimFcFigures>, body: &Gd<Object>, figure: &
         }
     } else {
         figure.call(&k.swing, &[]);
+    }
+}
+
+/// A shot, a reload or a switch ends an emote: the gun is on the back through it, and was fired from there.
+fn end_emote(body: &Gd<Object>, figure: &mut Gd<Object>, was: i64, seq: i64, wrap: i64, k: &Names) {
+    if field::<StringName>(figure, &k.action).is_none_or(|a| a.is_empty()) {
+        return;
+    }
+    let busy = if yes(body, &k.mirrored) {
+        yes(body, &k.mirror_reloading) || yes(body, &k.mirror_switching)
+    } else {
+        child(body, &k.arsenal).is_some_and(|mut a| {
+            a.call(&k.is_reloading, &[]).booleanize() || a.call(&k.is_switching, &[]).booleanize()
+        })
+    };
+    if busy || uses_between(was, seq, wrap) > 0 {
+        figure.call(&k.stop_action, &[]);
     }
 }
 
@@ -372,7 +390,8 @@ pub(crate) fn animate(
     };
     motion.set("wall", wall);
     // The upper body, the arms and the gun follow the view's pitch, so anybody watching reads the aim.
-    motion.set("aim", now.pitch.to_radians());
+    // A replicated pitch arrives 0..360: just below level reads 359.9.
+    motion.set("aim", wrap_deg(now.pitch).to_radians());
     figure.call(&k.set_motion, &[motion.to_variant()]);
 
     // No gun is drawn on a rider, so its arms hold none.
@@ -386,6 +405,7 @@ pub(crate) fn animate(
     };
     motion.set("sprinting", sprinting);
     let was: i64 = field(body, &k._figure_fire_seq).unwrap_or(seq);
+    end_emote(body, &mut figure, was, seq, wrap, k);
     let struck = kind == HOLD_MELEE || (kind == HOLD_GUN && used_kind(body, k) == KIND_SWING);
     if struck && uses_between(was, seq, wrap) > 0 {
         strike(this, body, &mut figure);

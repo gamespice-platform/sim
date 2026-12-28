@@ -296,3 +296,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 293 | `GSSimMeteredPeer.hold_silent`: a server holds reliable messages for a frozen client and sends them when it is heard again |
 | 294 | `GSSimFcFireKeys.read` measures the reticle offset (`GSSimShotAim`) as the script did |
 | 295 | Fatal Contact's native command sanitise and late shots aim along the reticle (`GSSimShotAim`) |
+| 296 | GSSimFcFigures: a shot, reload or switch ends an emote; a 0..360 replicated pitch is wrapped before it aims a figure |
