@@ -1,351 +1,433 @@
-//! `GSSimShotEffects`: one shooter's effects on screen and its bullet marks. The class owns every age and writes the
-//! nodes, those on a moving muzzle too ([`GSSimShotEffects::ride`], [`GSSimShotEffects::tether`]); the script pushes and
-//! drops rows as its own lists do and pools the nodes of the rows that end.
+//! `GSSimEffects` and `GSSimHazardPool`: the ticks of GameSpice Effects' `GSEffectManager` and `GSHazardPool`. Each call
+//! walks everybody, writes the numbers that move every tick, and returns what happened for the script to announce.
 
-use godot::classes::light_3d::Param;
-use godot::classes::{GeometryInstance3D, Node3D, OmniLight3D};
+use std::collections::HashSet;
+
+use godot::builtin::{AnyArray, AnyDictionary, VarArray};
 use godot::prelude::*;
-use gs_sim_math::Vec3;
-use gs_sim_present::effects::{Draw, Effect, Kind, Mark, mark};
+use gs_sim_players::hazard::Profile;
 
-fn v(a: Vector3) -> Vec3 {
-    Vec3::new(a.x, a.y, a.z)
+use crate::any_dict;
+use crate::names::{held, names, read, write};
+
+names!(Keys {
+    // GSEffectState, GSEffectInstance, GSEffectDef
+    instances,
+    def,
+    expires_at,
+    next_periodic,
+    damage_per_tick,
+    heal_per_tick,
+    tick_interval,
+    // GSDowned
+    state,
+    health,
+    reviver,
+    helpers,
+    progress,
+    // GSEffectRules
+    downed_revive_radius,
+    downed_revive_scales,
+    downed_revive_ticks,
+    downed_bleed_per_tick,
+    temp_decay_per_tick,
+    temp_grace_ticks,
+    // GSHazardProfile
+    kind,
+    dps_start,
+    ramp_seconds,
+    slow_factor,
+    grow_seconds,
+    start_fraction,
+    amount_mult,
+    reach,
+});
+
+const NEVER: i64 = i64::MAX;
+
+const DOWN: i64 = 1;
+const REVIVING: i64 = 2;
+
+const LEAVE: i64 = 0;
+const MOVED: i64 = 1;
+const INTERRUPTED: i64 = 2;
+const REVIVED: i64 = 3;
+const DEAD: i64 = 4;
+
+/// Who may still reach whom this tick; a position is asked for once an entity.
+struct Reach {
+    radius: f64,
+    position_fn: Callable,
+    at: std::collections::HashMap<i64, Vector3>,
 }
 
-fn g(a: Vec3) -> Vector3 {
-    Vector3::new(a.x, a.y, a.z)
-}
-
-struct Row {
-    node: Gd<Node3D>,
-    skin: Option<Gd<GeometryInstance3D>>,
-    lamp: Option<Gd<OmniLight3D>>,
-    fx: Effect,
-    ride: Option<Ride>,
-    tether: Option<Tether>,
-}
-
-/// A muzzle an effect stays on: where it is now, and how the effect's nodes sit on it.
-struct Ride {
-    follow: Callable,
-    rel: Transform3D,
-    /// The lamp's place on the muzzle, when it is not the node's own child.
-    lamp: Option<Transform3D>,
-    /// A second node standing on the muzzle itself, which keeps its own scale.
-    pack: Option<Gd<Node3D>>,
-}
-
-/// A ribbon from a muzzle to where the shot went.
-struct Tether {
-    from: Callable,
-    to: Vector3,
-    width: f32,
-}
-
-fn muzzle(held: &Callable) -> Option<Transform3D> {
-    if !held.is_valid() {
-        return None;
-    }
-    held.call(&[]).try_to::<Transform3D>().ok()
-}
-
-/// A unit ribbon stretched along Y between the two ends, or None when they meet.
-fn ribbon(from: Vector3, to: Vector3, width: f32) -> Option<Transform3D> {
-    let along = from - to;
-    let span = along.length();
-    if !span.is_finite() || span < 0.001 {
-        return None;
-    }
-    let y = along / span;
-    let up = if y.y.abs() < 0.98 {
-        Vector3::UP
-    } else {
-        Vector3::RIGHT
-    };
-    let x = up.cross(y).normalized();
-    let z = x.cross(y).normalized();
-    Some(Transform3D::new(
-        Basis::from_cols(x * width, y * span, z * width),
-        (from + to) * 0.5,
-    ))
-}
-
-impl Row {
-    fn moves(&self) -> bool {
-        self.ride.is_some() || self.tether.is_some()
-    }
-
-    /// Puts the row on its muzzle as it is now.
-    fn follow(&mut self) {
-        if let Some(ride) = &mut self.ride
-            && let Some(now) = muzzle(&ride.follow)
-        {
-            if matches!(self.fx.kind, Kind::Tracer | Kind::WideTracer) {
-                self.fx.from = v(now.origin);
-            } else {
-                self.node.set_global_transform(now * ride.rel);
-                if let Some(pack) = ride.pack.as_mut().filter(|p| p.is_instance_valid()) {
-                    let scale = pack.get_scale();
-                    pack.set_global_transform(now);
-                    pack.set_scale(scale);
-                }
-                if let (Some(rel), Some(lamp)) = (
-                    ride.lamp,
-                    self.lamp.as_mut().filter(|l| l.is_instance_valid()),
-                ) {
-                    lamp.set_global_transform(now * rel);
-                }
-            }
+impl Reach {
+    fn place(&mut self, entity: i64) -> Vector3 {
+        if let Some(at) = self.at.get(&entity) {
+            return *at;
         }
-        if let Some(tether) = &self.tether
-            && let Some(now) = muzzle(&tether.from)
-            && let Some(at) = ribbon(now.origin, tether.to, tether.width)
-        {
-            self.node.set_global_transform(at);
-        }
+        let at = self
+            .position_fn
+            .call(&[entity.to_variant()])
+            .try_to()
+            .unwrap_or(Vector3::ZERO);
+        self.at.insert(entity, at);
+        at
     }
 
-    /// Ages the row by `delta` and draws it. False once it is over or its node is gone.
-    fn step(&mut self, delta: f64, eye: Option<Vec3>) -> bool {
-        if !self.node.is_instance_valid() {
-            return false;
+    fn holds(&mut self, by: i64, entity: i64) -> bool {
+        if self.radius <= 0.0 || !self.position_fn.is_valid() {
+            return true;
         }
-        self.follow();
-        let node = &self.node;
-        match self.fx.step(delta, eye, || v(node.get_global_position())) {
-            Draw::Ended => return false,
-            Draw::Script(_) | Draw::Still => {}
-            Draw::Along(cols, centre) => {
-                let basis = Basis::from_cols(g(cols[0]), g(cols[1]), g(cols[2]));
-                self.node
-                    .set_global_transform(Transform3D::new(basis, g(centre)));
-            }
-            Draw::Energy(energy) => self.glow(energy),
-            Draw::Fade(transparency) => self.fade(transparency),
-            Draw::Look {
-                at,
-                scale,
-                transparency,
-                energy,
-            } => {
-                if let Some(at) = at {
-                    self.node.set_global_position(g(at));
-                }
-                self.node.set_scale(Vector3::new(scale, scale, scale));
-                self.fade(transparency);
-                if let Some(energy) = energy {
-                    self.glow(energy);
-                }
-            }
-        }
-        true
-    }
-
-    fn fade(&mut self, transparency: f64) {
-        if let Some(skin) = &mut self.skin {
-            skin.set_transparency(transparency as f32);
-        }
-    }
-
-    fn glow(&mut self, energy: f64) {
-        if let Some(lamp) = self.lamp.as_mut().filter(|l| l.is_instance_valid()) {
-            lamp.set_param(Param::ENERGY, energy as f32);
-        }
+        let (a, b) = (self.place(by), self.place(entity));
+        f64::from(a.distance_to(b)) <= self.radius
     }
 }
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimShotEffects {
-    rows: Vec<Row>,
-    /// Oldest first: each mark's node and the clock it was made at.
-    marks: Vec<(Gd<Node3D>, f64)>,
-    clock: f64,
+pub struct GSSimEffects {
+    keys: Keys,
 }
 
 #[godot_api]
-impl GSSimShotEffects {
-    /// An effect drawn by [param node], newest last. [param kind] is `Kind::from_code`'s number. [param a] and [param b] are a tracer's ends or a mist's origin and drift, [param p] a tracer's
-    /// length, a beam's hold or a light's energy, [param q] a tracer's width.
+impl GSSimEffects {
+    #[constant]
+    const LEAVE: i64 = LEAVE;
+    #[constant]
+    const MOVED: i64 = MOVED;
+    #[constant]
+    const INTERRUPTED: i64 = INTERRUPTED;
+    #[constant]
+    const REVIVED: i64 = REVIVED;
+    #[constant]
+    const DEAD: i64 = DEAD;
+
+    /// Every effect with something to do on [param tick]: `[next due tick, entity, state, instance, expired, ...]`, in
+    /// the order to apply it. A pulse's next tick is written here; the instance is left on its state either way.
     #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn push(
-        &mut self,
-        node: Gd<Node3D>,
-        kind: i64,
-        life: f64,
-        size: f64,
-        a: Vector3,
-        b: Vector3,
-        p: f64,
-        q: f64,
-        light: Option<Gd<OmniLight3D>>,
-    ) {
-        crate::calls::hit("GSSimShotEffects.push");
-        let kind = Kind::from_code(kind);
-        let lamp = if kind == Kind::Flashlight {
-            node.clone().try_cast::<OmniLight3D>().ok()
-        } else {
-            light
-        };
-        let fx = Effect {
-            kind,
-            life,
-            age: 0.0,
-            size,
-            from: v(a),
-            to: v(b),
-            length: p,
-            width: q,
-            hold: p,
-            energy: p,
-        };
-        self.rows.push(Row {
-            skin: node.clone().try_cast::<GeometryInstance3D>().ok(),
-            node,
-            lamp,
-            fx,
-            ride: None,
-            tether: None,
-        });
-    }
-
-    /// Keeps the effect pushed last on a moving muzzle: [param follow] returns its Transform3D now. A tracer starts
-    /// there; anything else stands at [param rel] on it, its light at [param light_rel] (a Transform3D, or null for a
-    /// light that moves with the node), and [param pack] on the muzzle itself.
-    #[func]
-    fn ride(
-        &mut self,
-        follow: Callable,
-        rel: Transform3D,
-        light_rel: Variant,
-        pack: Option<Gd<Node3D>>,
-    ) {
-        crate::calls::hit("GSSimShotEffects.ride");
-        if let Some(row) = self.rows.last_mut() {
-            row.ride = Some(Ride {
-                follow,
-                rel,
-                lamp: light_rel.try_to::<Transform3D>().ok(),
-                pack,
-            });
-        }
-    }
-
-    /// Stretches the effect pushed last from a moving muzzle to [param to], [param width] metres wide.
-    #[func]
-    fn tether(&mut self, from: Callable, to: Vector3, width: f64) {
-        crate::calls::hit("GSSimShotEffects.tether");
-        if let Some(row) = self.rows.last_mut() {
-            row.tether = Some(Tether {
-                from,
-                to,
-                width: width as f32,
-            });
-        }
-    }
-
-    /// Whether any effect is on a moving muzzle.
-    #[func]
-    fn rides(&self) -> bool {
-        crate::calls::hit("GSSimShotEffects.rides");
-        self.rows.iter().any(Row::moves)
-    }
-
-    /// Draws every effect on a moving muzzle again, no older, once the frame's guns stand where they will be drawn.
-    #[func]
-    fn reseat(&mut self, has_eye: bool, eye: Vector3) {
-        crate::calls::hit("GSSimShotEffects.reseat");
-        let eye = has_eye.then(|| v(eye));
-        for row in self.rows.iter_mut().filter(|row| row.moves()) {
-            row.step(0.0, eye);
-        }
-    }
-
-    /// Drops the oldest effect.
-    #[func]
-    fn pop_front(&mut self) {
-        crate::calls::hit("GSSimShotEffects.pop_front");
-        if !self.rows.is_empty() {
-            self.rows.remove(0);
-        }
-    }
-
-    /// Drops every effect and mark.
-    #[func]
-    fn clear(&mut self) {
-        crate::calls::hit("GSSimShotEffects.clear");
-        self.rows.clear();
-        self.marks.clear();
-    }
-
-    /// Ages every effect by [param delta] and draws it, seen from [param eye] when [param has_eye]. Returns the indices
-    /// of those that ended (ascending, as before this call; by age or because their node is gone), dropped here.
-    #[func]
-    fn advance(&mut self, delta: f64, has_eye: bool, eye: Vector3) -> PackedInt32Array {
-        crate::calls::hit("GSSimShotEffects.advance");
-        let eye = has_eye.then(|| v(eye));
-        let mut over: Vec<i32> = Vec::new();
-        let mut index = 0i32;
-        self.rows.retain_mut(|row| {
-            let kept = row.step(delta, eye);
-            if !kept {
-                over.push(index);
-            }
-            index += 1;
-            kept
-        });
-        PackedInt32Array::from(over)
-    }
-
-    /// A bullet mark drawn by [param node], newest last.
-    #[func]
-    fn push_mark(&mut self, node: Gd<Node3D>) {
-        crate::calls::hit("GSSimShotEffects.push_mark");
-        self.marks.push((node, self.clock));
-    }
-
-    /// Drops the oldest mark.
-    #[func]
-    fn pop_mark(&mut self) {
-        crate::calls::hit("GSSimShotEffects.pop_mark");
-        if !self.marks.is_empty() {
-            self.marks.remove(0);
-        }
-    }
-
-    /// Ages the marks by [param delta] and fades those in the last quarter of [param life] seconds. Returns how many,
-    /// from the oldest, are done; they are dropped here.
-    #[func]
-    fn advance_marks(&mut self, delta: f64, life: f64) -> i64 {
-        crate::calls::hit("GSSimShotEffects.advance_marks");
-        self.age_marks(delta, life) as i64
-    }
-}
-
-impl GSSimShotEffects {
-    pub(crate) fn has_marks(&self) -> bool {
-        !self.marks.is_empty()
-    }
-
-    /// [`Self::advance_marks`] without its call count, for a crowd stepping many shooters.
-    pub(crate) fn age_marks(&mut self, delta: f64, life: f64) -> usize {
-        self.clock += delta;
-        let mut done = 0;
-        for (node, born) in &mut self.marks {
-            match mark(self.clock - *born, life) {
-                Mark::Holding => break,
-                Mark::Done => done += 1,
-                Mark::Fading(transparency) => {
-                    if node.is_instance_valid()
-                        && let Ok(mut skin) = node.clone().try_cast::<GeometryInstance3D>()
-                    {
-                        skin.set_transparency(transparency as f32);
+    fn due(&self, states: AnyDictionary, tick: i64) -> VarArray {
+        crate::calls::hit("GSSimEffects.due");
+        let k = &self.keys;
+        let mut next = NEVER;
+        let mut out = VarArray::new();
+        out.push(&NEVER.to_variant());
+        for (entity, state) in states.iter_shared() {
+            let Ok(of) = state.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            let Ok(instances) = of.get(&k.instances).try_to::<AnyArray>() else {
+                continue;
+            };
+            for i in (0..instances.len()).rev() {
+                let item = instances.at(i);
+                let Ok(mut inst) = item.try_to::<Gd<Object>>() else {
+                    continue;
+                };
+                let expires: i64 = read(&inst, &k.expires_at);
+                if expires >= 0 && tick >= expires {
+                    for v in [&entity, &state, &item, &true.to_variant()] {
+                        out.push(v);
                     }
+                    continue;
+                }
+                if expires >= 0 {
+                    next = next.min(expires);
+                }
+                let Some(def) = held::<Object>(&inst, &k.def) else {
+                    continue;
+                };
+                let periodic = read::<f64>(&def, &k.damage_per_tick) > 0.0
+                    || read::<f64>(&def, &k.heal_per_tick) > 0.0;
+                if !periodic {
+                    continue;
+                }
+                let mut pulse: i64 = read(&inst, &k.next_periodic);
+                if tick >= pulse {
+                    pulse = tick + read::<i64>(&def, &k.tick_interval).max(1);
+                    write(&mut inst, &k.next_periodic, pulse);
+                    for v in [&entity, &state, &item, &false.to_variant()] {
+                        out.push(v);
+                    }
+                }
+                next = next.min(pulse);
+            }
+        }
+        out.set(0, &next.to_variant());
+        out
+    }
+
+    /// One tick of everybody who is down: progress and bleeding are written here; the answer is `entity, event, by`
+    /// for each thing the script must do, in order.
+    #[func]
+    fn downed(
+        &self,
+        downed: AnyDictionary,
+        rules: Gd<Object>,
+        position_fn: Callable,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimEffects.downed");
+        let k = &self.keys;
+        let mut out = PackedInt64Array::new();
+        let mut rows: Vec<(i64, Gd<Object>, i64)> = Vec::new();
+        for (entity, d) in downed.iter_shared() {
+            if let (Ok(entity), Ok(d)) = (entity.try_to::<i64>(), d.try_to::<Gd<Object>>()) {
+                let state: i64 = read(&d, &k.state);
+                if state == DOWN || state == REVIVING {
+                    rows.push((entity, d, state));
                 }
             }
         }
-        self.marks.drain(..done);
-        done
+        if rows.is_empty() {
+            return out;
+        }
+        let mut down: HashSet<i64> = rows.iter().map(|r| r.0).collect();
+        let mut reach = Reach {
+            radius: read(&rules, &k.downed_revive_radius),
+            position_fn,
+            at: Default::default(),
+        };
+        let scales: bool = read(&rules, &k.downed_revive_scales);
+        let needed: i64 = read(&rules, &k.downed_revive_ticks);
+        let bleed: f64 = read(&rules, &k.downed_bleed_per_tick);
+        let mut say = |entity: i64, event: i64, by: i64| {
+            for v in [entity, event, by] {
+                out.push(v);
+            }
+        };
+        for (entity, mut d, state) in rows {
+            if state == REVIVING {
+                // Tested every tick, not trusted: a reviver who died, walked away or went down must stop, and a game
+                // that only cancels from its death handler has one path to get wrong.
+                let reviver: i64 = read(&d, &k.reviver);
+                let helpers: Vec<i64> = d
+                    .get(&k.helpers)
+                    .try_to::<AnyArray>()
+                    .map(|a| a.iter_shared().filter_map(|h| h.try_to().ok()).collect())
+                    .unwrap_or_default();
+                let mut left = 0_i64;
+                for &helper in helpers.iter().rev() {
+                    if down.contains(&helper) || !reach.holds(helper, entity) {
+                        say(entity, LEAVE, helper);
+                    } else {
+                        left += 1;
+                    }
+                }
+                let reviver_down = down.contains(&reviver);
+                let mut gone = reviver_down || !reach.holds(reviver, entity);
+                if gone && left > 0 {
+                    // The reviver went, somebody else is still holding: they carry on.
+                    say(entity, LEAVE, reviver);
+                    left -= 1;
+                    gone = false;
+                }
+                if gone {
+                    say(entity, if reviver_down { INTERRUPTED } else { MOVED }, reviver);
+                } else {
+                    let progress = read::<f64>(&d, &k.progress)
+                        + if scales { (1 + left) as f64 } else { 1.0 };
+                    write(&mut d, &k.progress, progress);
+                    if progress >= needed as f64 {
+                        say(entity, REVIVED, 0);
+                        down.remove(&entity);
+                        continue;
+                    }
+                }
+            }
+            // Intended: the pool drains while a revive is under way too. A revive is a 5 s hold against a 90 s pool, so
+            // the drain costs a rescuer almost nothing, but it makes starting one in the last seconds a gamble, and
+            // since a cancelled revive throws its progress away, pausing the pool would let anyone start, stop and
+            // retry for free. A revive that completes never bleeds on the tick it finishes.
+            let health = read::<f64>(&d, &k.health) - bleed;
+            write(&mut d, &k.health, health);
+            if health <= 0.0 {
+                say(entity, DEAD, 0);
+                down.remove(&entity);
+            }
+        }
+        out
+    }
+
+    /// One tick of temporary health: [param temp] is written here; the answer is who lost how much, entity to amount.
+    #[func]
+    fn temp(&self, temp: AnyDictionary, at: AnyDictionary, tick: i64, rules: Gd<Object>) -> VarDictionary {
+        crate::calls::hit("GSSimEffects.temp");
+        let decay: f64 = read(&rules, &self.keys.temp_decay_per_tick);
+        let grace: i64 = read(&rules, &self.keys.temp_grace_ticks);
+        let mut took = VarDictionary::new();
+        if decay <= 0.0 {
+            return took;
+        }
+        let since = any_dict::read(at);
+        any_dict::edit(temp, |temp| {
+            let have: Vec<(Variant, f64)> = temp
+                .iter_shared()
+                .filter_map(|(k, v)| v.try_to_relaxed::<f64>().ok().map(|v| (k, v)))
+                .filter(|(_, v)| *v > 0.0)
+                .collect();
+            for (entity, have) in have {
+                let given: i64 = since
+                    .get(&entity)
+                    .and_then(|v| v.try_to_relaxed().ok())
+                    .unwrap_or(0);
+                if tick - given < grace {
+                    continue;
+                }
+                let take = decay.min(have);
+                temp.set(&entity, &(have - take).to_variant());
+                took.set(&entity, &take.to_variant());
+            }
+        });
+        took
+    }
+}
+
+names!(AreaKeys {
+    at,
+    radius,
+    until,
+    since,
+    amount,
+    owner,
+    profile,
+    paid_by,
+});
+
+struct Area {
+    id: Variant,
+    row: VarDictionary,
+    profile: Gd<Object>,
+}
+
+/// The pool's hooks, asked once an area (`occupants`) and once a victim (`victim_key`, when the game sets one).
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimHazardPool {
+    keys: Keys,
+    area: AreaKeys,
+}
+
+#[godot_api]
+impl GSSimHazardPool {
+    /// One tick of every puddle. Expired ones leave [param areas]; [param held] is `[stood, slow]`, rewritten for who
+    /// stands in one now. Answers `id, victim, amount, owner, kind` a payment, with an amount of -1 for a puddle ended.
+    #[func]
+    fn tick(
+        &self,
+        areas: VarDictionary,
+        held: VarArray,
+        now: f64,
+        delta: f64,
+        occupants: Callable,
+        victim_key: Callable,
+    ) -> VarArray {
+        crate::calls::hit("GSSimHazardPool.tick");
+        let (mut areas, mut out) = (areas, VarArray::new());
+        let (mut stood, mut slow) = (any_dict::element(&held.at(0)), any_dict::element(&held.at(1)));
+        let mut live: Vec<Area> = Vec::new();
+        let mut ended: Vec<Variant> = Vec::new();
+        for (id, row) in areas.iter_shared() {
+            let row = any_dict::element(&row);
+            if number(&row, &self.area.until) <= now {
+                ended.push(id);
+            } else if let Some(Ok(profile)) = row.get(&self.area.profile).map(|p| p.try_to()) {
+                live.push(Area { id, row, profile });
+            }
+        }
+        for id in ended {
+            areas.remove(&id);
+            push(&mut out, [id, Variant::nil(), (-1.0_f64).to_variant(), 0_i64.to_variant(), StringName::default().to_variant()]);
+        }
+        let before = stood.duplicate_shallow();
+        stood.clear();
+        slow.clear();
+        if !occupants.is_valid() {
+            return out;
+        }
+        for mut area in live {
+            self.soak(&mut area, [now, delta], [&occupants, &victim_key], &before, [&mut stood, &mut slow], &mut out);
+        }
+        out
+    }
+}
+
+impl GSSimHazardPool {
+    /// Everybody in one puddle: how long they have stood, how slow they go and what it pays them.
+    fn soak(
+        &self,
+        area: &mut Area,
+        [now, delta]: [f64; 2],
+        [occupants, victim_key]: [&Callable; 2],
+        before: &VarDictionary,
+        [stood, slow]: [&mut VarDictionary; 2],
+        out: &mut VarArray,
+    ) {
+        let (k, a) = (&self.keys, &self.area);
+        let p = Profile {
+            dps_start: read(&area.profile, &k.dps_start),
+            ramp_seconds: read(&area.profile, &k.ramp_seconds),
+            tick_interval: read(&area.profile, &k.tick_interval),
+            slow_factor: read(&area.profile, &k.slow_factor),
+            grow_seconds: read(&area.profile, &k.grow_seconds),
+            start_fraction: read(&area.profile, &k.start_fraction),
+        };
+        let radius = p.radius(number(&area.row, &a.radius), now - number(&area.row, &a.since));
+        let at = area.row.get(&a.at).unwrap_or_default();
+        let reach: f64 = read(&area.profile, &k.reach);
+        let Ok(inside) = occupants
+            .call(&[at, radius.to_variant(), reach.to_variant()])
+            .try_to::<AnyArray>()
+        else {
+            return;
+        };
+        if inside.is_empty() {
+            return;
+        }
+        let full = number(&area.row, &a.amount) * read::<f64>(&area.profile, &k.amount_mult);
+        let owner = area.row.get(&a.owner).unwrap_or_default();
+        let kind = area.profile.get(&k.kind);
+        let mut paid = area.row.get(&a.paid_by).map(|v| any_dict::element(&v));
+        for victim in inside.iter_shared() {
+            let key = if victim_key.is_valid() {
+                victim_key.call(std::slice::from_ref(&victim))
+            } else {
+                victim.clone()
+            };
+            let time = keyed(before, &key, 0.0) + delta;
+            stood.set(&key, &time.to_variant());
+            slow.set(&key, &keyed(slow, &key, 1.0).min(p.slow_factor).to_variant());
+            let owed = paid.as_ref().map_or(0.0, |d| keyed(d, &key, 0.0));
+            let (due, owed) = p.pay(p.rate(full, time), owed, delta);
+            if p.tick_interval > 0.0 {
+                // Payments are per puddle and victim: the clock is the puddle's.
+                let book = paid.get_or_insert_with(|| {
+                    let book = VarDictionary::new();
+                    area.row.set(&a.paid_by, &book.to_variant());
+                    book
+                });
+                book.set(&key, &owed.to_variant());
+            }
+            if let Some(due) = due {
+                push(out, [area.id.clone(), victim, due.to_variant(), owner.clone(), kind.clone()]);
+            }
+        }
+    }
+}
+
+fn number(row: &VarDictionary, name: &StringName) -> f64 {
+    row.get(name)
+        .and_then(|v| v.try_to_relaxed().ok())
+        .unwrap_or(0.0)
+}
+
+fn keyed(d: &VarDictionary, key: &Variant, or: f64) -> f64 {
+    d.get(key)
+        .and_then(|v| v.try_to_relaxed().ok())
+        .unwrap_or(or)
+}
+
+fn push(out: &mut VarArray, row: [Variant; 5]) {
+    for v in &row {
+        out.push(v);
     }
 }

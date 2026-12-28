@@ -22,6 +22,7 @@ pub mod post_head;
 pub mod pre;
 pub mod pulses;
 pub mod settled;
+pub mod hazard;
 pub mod pose_history;
 pub mod spectate;
 pub mod state;
