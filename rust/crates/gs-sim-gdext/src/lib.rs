@@ -114,6 +114,8 @@ mod contacts;
 #[cfg(feature = "decks")]
 mod copter;
 #[cfg(feature = "figure")]
+mod body_poses;
+#[cfg(feature = "figure")]
 mod crawl;
 #[cfg(feature = "crc")]
 mod crc;

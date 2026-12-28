@@ -3,6 +3,9 @@
 //! for a body that only stands or runs.
 
 use super::*;
+use crate::body_poses::{self, Posed};
+use crate::figure_frame::toward;
+use crate::moves::GSSimMove;
 use crate::traverse::GSSimTraverse;
 use godot::classes::Skeleton3D;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
@@ -25,12 +28,19 @@ const HOLDING: i64 = 8;
 const LANDS: i64 = 16;
 const TOLD_SEEN: i64 = 64;
 const TOLD_AIR: i64 = 128;
+/// Seconds the raised arms take to give way to a strike, and to come back.
+const STRIKE_IN: f64 = 0.08;
+const STRIKE_OUT: f64 = 0.2;
+/// Seconds a move pose eases in and out; one found on the floor after `MOVE_LANDS` has landed and eases out.
+const MOVE_IN: f64 = 0.08;
+const MOVE_OUT: f64 = 0.18;
+const MOVE_LANDS: f64 = 0.15;
 
 names! {
     _apply_swim, _cap, _hand, _leg_turns, _lift_at, _mesh_layers, _model_transform, _raw, _shadow,
-    _step_move_pose, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, apply,
-    close_hands, ease_seconds, foot_hold_reach, foot_land_plant, foot_step_off, ladder_reach, ladder_rung, on_floor,
-    posed, punch, slash, stab, strike_turn_rate, vertical,
+    _left, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, dash,
+    direction, ease_seconds, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
+    launch, posed, punch, slash, stab, strength, strike, strike_turn_rate, velocity, vertical, wall_jump,
 }
 thread_local! { static LOWER: Rc<Names> = Rc::new(Names::new()); }
 
@@ -199,9 +209,7 @@ fn leg_rate(k: &Kit, n: &Names, f: &Script, seen: bool, wall: f64, moving: f64) 
 
 /// How fast the arms may turn, radians a second. Under 0: no limit was asked.
 fn arm_rate(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, seen: bool) -> f64 {
-    let overlay = field::<StringName>(f, &k.b.overlay).unwrap_or_default();
-    let strikes = overlay == n.slash || overlay == n.stab || overlay == n.punch;
-    if strikes || arms.as_ref().is_some_and(|arms| real(arms, &k.b.release_at) < 1.0) {
+    if strikes(k, n, f) || arms.as_ref().is_some_and(|arms| real(arms, &k.b.release_at) < 1.0) {
         return real(f, &n.strike_turn_rate).to_radians();
     }
     let rate = real(f, &k.b.arm_turn_rate);
@@ -224,23 +232,34 @@ fn airborne(k: &Kit, n: &Names, f: &Script, state: Option<usize>, seen: bool, wa
 fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, seen: bool, delta: f64) -> (f64, f64) {
     let near = seen && real(f, &k.b._st_far) <= ANIM_FAR;
     let hold = field::<i64>(f, &k.b.hold).unwrap_or(0);
-    let skeleton = || f.get(&k.b._skeleton);
-    let model = || f.get(&k.b._model);
-    let anim = || field::<Gd<AnimationPlayer>>(f, &k.b._anim);
-    let animation = || {
-        let clip = field::<StringName>(f, &k.b.clip).unwrap_or_default();
-        anim().and_then(|player| player.get_animation(&clip)).to_variant()
+    let posed = || -> Option<Posed> {
+        let clip = field::<StringName>(f, &k.b.clip)?;
+        Some(Posed {
+            skeleton: field(f, &k.b._skeleton)?,
+            model: field(f, &k.b._model)?,
+            animation: field::<Gd<AnimationPlayer>>(f, &k.b._anim)?.get_animation(&clip)?,
+            to_figure: call(f, &n._to_figure, &[]).try_to().ok()?,
+        })
     };
     if let Some(arms) = arms.as_ref().filter(|_| near && hold != HOLD_GUN) {
+        if yes(arms, &n.gives_way) && delta > 0.0 {
+            let (to, seconds) = if strikes(k, n, f) { (1.0, STRIKE_IN) } else { (0.0, STRIKE_OUT) };
+            set(arms, &n.strike, toward(real(arms, &n.strike), to, delta / seconds));
+        }
         let bent = real(arms, &k.b.wind) > 0.0
             || real(arms, &k.b.release_at) < 1.0
             || real(arms, &k.b.run) > 0.0
             || real(arms, &k.b.ready) > 0.0;
-        if bent {
-            call(arms, &n.apply, &[skeleton(), model(), animation(), call(f, &n._to_figure, &[])]);
+        if bent && let Some(mut on) = posed() {
+            body_poses::arms(arms, &mut on);
         }
-        if real(arms, &k.b.fist) > 0.0 {
-            call(arms, &n.close_hands, &[skeleton(), model(), anim().to_variant()]);
+        let fist = real(arms, &k.b.fist);
+        if (fist > 0.0 || real(arms, &n.free_hand) > fist)
+            && let Some(mut skeleton) = field::<Gd<Skeleton3D>>(f, &k.b._skeleton)
+            && let Some(model) = field::<Gd<Node>>(f, &k.b._model)
+            && let Some(anim) = field::<Gd<AnimationPlayer>>(f, &k.b._anim)
+        {
+            body_poses::close_hands(&mut arms.clone(), &mut skeleton, &model, &anim);
         }
     }
     let swims = state_at(k, f) == Some(SWIM)
@@ -254,21 +273,91 @@ fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, se
     }
     crawl_feet(k, f, delta);
     let wall = on_wall(k, n, f, run, delta);
-    if near && wall > 0.0 {
-        let bare = (hold == 0).to_variant();
-        let free = (hold != HOLD_GUN).to_variant();
-        call(run, &n.apply, &[skeleton(), model(), animation(), call(f, &n._to_figure, &[]), bare, free]);
+    if near && wall > 0.0 && let Some(mut on) = posed() {
+        body_poses::wall_run(&mut run.clone(), &mut on, hold == 0, hold != HOLD_GUN);
     }
-    let moves = part(f, &k.b.move_pose).is_some_and(|pose| {
-        yes(&pose, &n.posed) || field::<StringName>(&pose, &k.b.kind).is_some_and(|kind| !kind.is_empty())
+    let moving = part(f, &k.b.move_pose).map_or(0.0, |mut pose| move_pose(k, n, f, &mut pose, near, delta, hold == 0));
+    (wall, moving)
+}
+
+/// Whether the figure plays a strike over its clip.
+fn strikes(k: &Kit, n: &Names, f: &Script) -> bool {
+    let overlay = field::<StringName>(f, &k.b.overlay).unwrap_or_default();
+    overlay == n.slash || overlay == n.stab || overlay == n.punch
+}
+
+/// Advances a dash, launch or wall jump and draws it when `near`. Answers its weight. It belongs to a body on its own
+/// feet: not downed, seated, driving, swimming or climbing.
+fn move_pose(k: &Kit, n: &Names, f: &Script, pose: &mut Script, near: bool, delta: f64, bare: bool) -> f64 {
+    let kind = field::<StringName>(pose, &k.b.kind).unwrap_or_default();
+    let shown = yes(pose, &n.posed);
+    if kind.is_empty() && !shown {
+        return 0.0;
+    }
+    let skeleton = field::<Gd<Skeleton3D>>(f, &k.b._skeleton);
+    let weight = if kind.is_empty() { 0.0 } else { move_step(k, n, f, pose, &kind, skeleton.is_some(), delta) };
+    let Some(skeleton) = skeleton.filter(|_| near && (weight > 0.0 || shown)) else {
+        return weight;
+    };
+    let strength = real(pose, &n.strength);
+    let index = [&n.dash, &n.launch, &n.wall_jump].iter().position(|known| **known == kind);
+    let native = field::<Gd<GSSimMove>>(pose, &k.b._native);
+    let Some(index) = index.filter(|_| weight > 0.0 && strength > 0.0) else {
+        if let Some(mut native) = native.filter(|_| shown) {
+            set(pose, &n.posed, false);
+            let none = Transform3D::IDENTITY;
+            native.bind_mut().apply(Some(skeleton), none, 0, 0.0, 0.0, Vector3::ZERO, 0.0, false, false);
+        }
+        return weight;
+    };
+    let mut native = native.unwrap_or_else(|| {
+        let made = GSSimMove::new_gd();
+        set(pose, &k.b._native, made.clone());
+        made
     });
-    let moving = if moves {
-        let told = call(f, &n._step_move_pose, &[near.to_variant(), delta.to_variant()]);
-        told.try_to_relaxed::<f64>().unwrap_or(0.0)
-    } else {
+    set(pose, &n.posed, true);
+    let to_figure = call(f, &n._to_figure, &[]).try_to().unwrap_or(Transform3D::IDENTITY);
+    let (time, way) = (real(pose, &n._time), vec(pose, &n.direction));
+    native.bind_mut().apply(Some(skeleton), to_figure, index as i64, time, weight, way, strength, bare, bare);
+    weight
+}
+
+/// One step of the move `kind`: its travel taken on the first one, its time run on, and its eased weight.
+fn move_step(k: &Kit, n: &Names, f: &Script, pose: &Script, kind: &StringName, posable: bool, delta: f64) -> f64 {
+    let motion = field::<AnyDictionary>(f, &k.b._motion);
+    let state = state_at(k, f);
+    let live = posable && !held_down(k, f) && state != Some(SWIM) && state != Some(CLIMB) && in_tree(f);
+    let clear = || {
+        set(pose, &k.b.kind, StringName::default());
+        set(pose, &k.b.weight, 0.0);
         0.0
     };
-    (wall, moving)
+    if !live || on(&motion, &k.n.wall_running, false) || !on(&motion, &n.alive, true) {
+        return clear();
+    }
+    if vec(pose, &n.direction) == Vector3::ZERO {
+        let velocity = said(&motion, &n.velocity).and_then(|v| v.try_to::<Vector3>().ok()).unwrap_or(Vector3::ZERO);
+        let facing = f.clone().try_cast::<Node3D>().map_or(Basis::IDENTITY, |node| node.get_global_transform().basis);
+        let mut local = facing.orthonormalized().inverse() * velocity;
+        local.y = 0.0;
+        let way = if local.length() > 0.5 { local.normalized() } else { Vector3::FORWARD };
+        set(pose, &n.direction, way);
+    }
+    let dt = delta.max(0.0);
+    let time = real(pose, &n._time) + dt;
+    let mut left = real(pose, &n._left) - dt;
+    if *kind != n.dash && time > MOVE_LANDS && on(&motion, &n.on_floor, false) {
+        left = left.min(MOVE_OUT);
+    }
+    set(pose, &n._time, time);
+    set(pose, &n._left, left);
+    if left <= 0.0 {
+        return clear();
+    }
+    let share = (time / MOVE_IN).min(left / MOVE_OUT).clamp(0.0, 1.0);
+    let weight = share * share * (3.0 - 2.0 * share);
+    set(pose, &k.b.weight, weight);
+    weight
 }
 
 /// The whole row of a figure whose limits were not told, or that runs along a wall.
