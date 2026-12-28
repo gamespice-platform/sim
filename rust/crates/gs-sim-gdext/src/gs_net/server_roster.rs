@@ -161,7 +161,7 @@ fn apply(registry: &mut Gd<Object>, peer: &Variant, input: &mut Gd<Object>, tick
     let direct = Direct::default();
     for identity in owned_by(registry, peer) {
         call_each(&identity, "behaviours", "_net_apply_input", &args, |behaviour| {
-            direct.apply_input(behaviour, &args[0])
+            direct.apply_input(behaviour, &args[0], tick)
         });
     }
 }
