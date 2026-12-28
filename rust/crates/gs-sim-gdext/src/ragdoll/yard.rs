@@ -33,7 +33,7 @@ names!(Keys {
     age, settled, expiring, landed, rules,
     skel = "_skel", skel_base = "_skel_base", parts = "_parts", body,
     poser = "_poser", keeper = "_keeper", keeper_copies = "_keeper_copies", fade_of = "_fade",
-    armed = "_armed", stepping = "_stepping", fusable = "_fusable", sim_from = "_sim_from",
+    armed = "_armed", sim_from = "_sim_from",
     offered_to = "_offered_to", reach_turns_native = "_reach_turns_native", cones_native = "_cones_native",
     tied_to = "_tied_to", ties_native = "_ties_native",
     bends = "_bends", brake_poser = "_brake_poser", brakes_native = "_brakes_native",
@@ -42,12 +42,11 @@ names!(Keys {
     reach_turn = "_reach_turn", steps_noted = "_steps_noted", still_for = "_still_for",
     fade_from = "_fade_from", fade_len = "_fade_len", fade_pivot = "_fade_pivot",
     lifetime, fade, hold_walls, collision_mask, drive_time, drive_strength,
-    native_pose, fused, reach, keep_joined, brake, cone_brake, smooth, seeded, yarded,
+    reach, keep_joined, brake, cone_brake, smooth, seeded, yarded,
     enabled, add_usec, ragdoll,
     can_yard, advance, expire, process = "_process", land = "_land", stall_or_settle = "_stall_or_settle",
-    pose_bones = "_pose_bones", after_step_native = "_after_step_native", hold_together = "_hold_together",
-    drive_to_clip = "_drive_to_clip", brake_bends = "_brake_bends", brake_cones = "_brake_cones",
-    cap_limb_spin = "_cap_limb_spin", note_step = "_note_step", plan_fade = "_plan_fade",
+    pose_bones = "_pose_bones", after_step_native = "_after_step_native",
+    note_step = "_note_step", plan_fade = "_plan_fade",
 });
 
 /// `GSPlayerRagdoll`'s switches, read once a tick.
@@ -132,9 +131,7 @@ impl INode for GSSimRagdollYard {
             .filter(|c| read::<bool>(c, &k.enabled))
             .map(|_| Time::singleton().get_ticks_usec());
         let switches = Switches {
-            on: read::<bool>(&script, &k.yarded)
-                && read::<bool>(&script, &k.native_pose)
-                && read::<bool>(&script, &k.fused),
+            on: read::<bool>(&script, &k.yarded),
             reach: read(&script, &k.reach),
             keep_joined: read(&script, &k.keep_joined),
             brake: read(&script, &k.brake),
@@ -364,9 +361,7 @@ fn join(
         body.set_physics_process(false);
         return Some(Resident { body, fall: None });
     }
-    if read::<i64>(&body, &k.stepping) != 1
-        || read::<i64>(&body, &k.fusable) != 1
-        || !body.is_processing()
+    if !body.is_processing()
         || !read::<bool>(&body, &k.keeper_copies)
         || read::<bool>(&body, &k.jointed_on_land)
         || read::<Vector3>(&body, &k.plank_axis) != Vector3::ZERO
@@ -561,14 +556,7 @@ fn answer(k: &Keys, body: &mut Gd<Node>, poser: &Gd<GSSimRagdollPose>, asked: i3
     body.call(&k.stall_or_settle, &[]);
     body.call(&k.pose_bones, &[]);
     let step = [delta.to_variant()];
-    let ran: i64 = body.call(&k.after_step_native, &step).try_to().unwrap_or(0);
-    if ran == 0 {
-        body.call(&k.hold_together, &[]);
-        body.call(&k.drive_to_clip, &step);
-        body.call(&k.brake_bends, &step);
-        body.call(&k.brake_cones, &step);
-        body.call(&k.cap_limb_spin, &[]);
-    }
+    let ran: i64 = body.call(&k.after_step_native, &step).try_to().unwrap_or(1);
     if ran != 2 {
         body.call(&k.note_step, &[]);
     }
