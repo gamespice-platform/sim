@@ -50,6 +50,7 @@ impl GSSimWeaponPose {
     /// Where the eye is along the view's z, so aimed motion shrinks with a sight held close to it.
     #[func]
     fn set_sight_eye(&mut self, z: f64) {
+        crate::calls::hit("GSSimWeaponPose.set_sight_eye");
         self.pose.sight_eye = z;
     }
 
