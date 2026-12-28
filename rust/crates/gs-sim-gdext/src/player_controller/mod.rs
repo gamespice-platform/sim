@@ -4,6 +4,7 @@
 pub(crate) mod batch_loop;
 #[cfg(feature = "motor")]
 mod batch_rows;
+mod controller_draw;
 #[cfg(feature = "motor")]
 pub(crate) mod controller_row;
 #[cfg(feature = "motor")]
@@ -12,4 +13,5 @@ mod sampler;
 mod tps;
 pub(crate) mod view;
 pub(crate) mod view_motion;
+mod volume_modes;
 pub(crate) mod wall_probe;

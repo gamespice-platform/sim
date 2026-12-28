@@ -226,6 +226,8 @@ const MODULES := {
 	&"fps_controller_tick": &"GSSimFpsControllerTick",
 	&"hull_sweep": &"GSSimHullSweep",
 	&"motor_rows": &"GSSimMotorRows",
+	&"fps_draw": &"GSSimFpsDraw",
+	&"fps_volumes": &"GSSimFpsVolumes",
 	&"tps": &"GSSimTps",
 	&"sampler": &"GSSimSampler",
 	&"bot_spacing": &"GSSimBotSpacing",
