@@ -12,6 +12,7 @@ use godot::prelude::*;
 names!(Keys {
     script, controller, state, tunables, health, alive, riding, watching, caught, player_id, position, velocity, mode,
     crouch_fraction, pitch, yaw, radius, stand_height, crouch_height, node,
+    marked,
     is_alive, eye_position, aim_direction, hull_height,
 });
 
@@ -127,6 +128,49 @@ impl GSSimPlayerRows {
         varray![&ids, &places, &aboard]
     }
 
+    /// Everybody as the bots' sight reads them, in the players' order: feet, eyes, looks (yaw then pitch, in degrees),
+    /// velocities, crouches, flags (1 alive, 2 watching, 4 caught, 8 marked), sides, the players, and each one's slot.
+    /// Empty when somebody has no motor yet: the slots are the players' order, so nobody can be left out.
+    #[func]
+    fn bodies(&self, players: AnyDictionary, sides: AnyDictionary, stock: Option<Gd<Script>>) -> VarArray {
+        crate::calls::hit("GSSimPlayerRows.bodies");
+        let k = &self.keys;
+        let mut feet = PackedVector3Array::new();
+        let mut eyes = PackedVector3Array::new();
+        let mut looks = PackedFloat64Array::new();
+        let mut velocities = PackedVector3Array::new();
+        let mut crouches = PackedFloat64Array::new();
+        let mut flags = PackedInt32Array::new();
+        let mut teams = PackedInt32Array::new();
+        let mut people = VarArray::new();
+        let mut slots = VarDictionary::new();
+        for (slot, (id, who)) in players.iter_shared().enumerate() {
+            let Some((player, state)) = self.moved(&who) else {
+                return VarArray::new();
+            };
+            let own = self.own(&player, &stock);
+            let at = read::<Vector3>(&state, &k.position);
+            let crouch = read::<f64>(&state, &k.crouch_fraction);
+            feet.push(at);
+            eyes.push(self.eyes(&player, own, at, crouch));
+            looks.push(read::<f64>(&state, &k.yaw));
+            looks.push(read::<f64>(&state, &k.pitch));
+            velocities.push(read::<Vector3>(&state, &k.velocity));
+            crouches.push(crouch);
+            let is = |on: bool, bit: i32| if on { bit } else { 0 };
+            flags.push(
+                is(self.lives(&player, own), 1)
+                    | is(read(&player, &k.watching), 2)
+                    | is(read(&player, &k.caught), 4)
+                    | is(read(&player, &k.marked), 8),
+            );
+            teams.push(whole(&sides, &id) as i32);
+            people.push(&who);
+            slots.set(&who, slot as i64);
+        }
+        varray![&feet, &eyes, &looks, &velocities, &crouches, &flags, &teams, &people, &slots]
+    }
+
     /// The seek's two sides. Of [param hunting]: feet, eyes and aims. Of [param hiding]: the slots that can be caught
     /// (up, not watching, not caught), their feet, and whether each crouches.
     #[func]
@@ -147,10 +191,7 @@ impl GSSimPlayerRows {
             let own = self.own(&who, &stock);
             let at = read::<Vector3>(&state, &k.position);
             feet.push(at);
-            eyes.push(self.asked(&who, own, &k.eye_position).unwrap_or_else(|| {
-                let crouch = read::<f64>(&state, &k.crouch_fraction).max(0.0);
-                at + Vector3::new(0.0, (EYES + (EYES_LOW - EYES) * crouch) as f32, 0.0)
-            }));
+            eyes.push(self.eyes(&who, own, at, read(&state, &k.crouch_fraction)));
             aims.push(self.asked(&who, own, &k.aim_direction).unwrap_or_else(|| {
                 aim(read::<f64>(&state, &k.pitch), read::<f64>(&state, &k.yaw))
             }));
@@ -196,6 +237,12 @@ impl GSSimPlayerRows {
         self.asked(who, own, &self.keys.is_alive).unwrap_or_else(|| {
             held::<Object>(who, &self.keys.health).is_none_or(|health| read(&health, &self.keys.alive))
         })
+    }
+
+    /// `eye_position()` of a player whose feet are at [param at].
+    fn eyes(&self, who: &Gd<Object>, own: bool, at: Vector3, crouch: f64) -> Vector3 {
+        self.asked(who, own, &self.keys.eye_position)
+            .unwrap_or_else(|| at + Vector3::new(0.0, (EYES + (EYES_LOW - EYES) * crouch.max(0.0)) as f32, 0.0))
     }
 
     /// A player and its motor's state.
