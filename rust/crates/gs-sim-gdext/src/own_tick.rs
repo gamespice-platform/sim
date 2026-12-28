@@ -29,7 +29,7 @@ names! {
     // The net behaviour.
     player, last_move, last_fire, net_replaying, _newest_simulated, _weapon_rollback,
     // The player.
-    simulate_tick, tick_pre, body_delta, tick_post, _post_head, _idle_row, tick_idle_row, tick_weapons,
+    simulate_tick, tick_pre, body_delta, tick_post_head, _idle_row, tick_idle_row, tick_weapons,
     health, alive, controller, chute, chute_worn, update, weapons, arsenal, ladder, now, wish, _posture_row,
     _tick_start, _yaw_before_tick, _position_two_back, _hull_tick, solid_hulls_fn, player_id,
     body_last_tick, body_d, body_every, body_skipped,
@@ -83,18 +83,19 @@ pub struct GSSimOwnTick {
     k: Names,
     /// `move`, a keyword here.
     #[init(val = StringName::from("move"))]
-    stick: StringName,
+    pub(crate) stick: StringName,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
     #[init(val = Callable::invalid())]
     dead: Callable,
-    probe: Option<Gd<Object>>,
+    pub(crate) probe: Option<Gd<Object>>,
     vitals: Option<Gd<Object>>,
     ids: Option<Gd<Object>>,
     /// The sidearm's and the melee slot, which a flag's one free hand may hold with the thrown one.
     sidearm: i64,
     melee: i64,
     chute: Chute,
+    pub(crate) turn: crate::fatal_contact::player_turn::Turn,
     plain: RefCell<HashMap<InstanceId, bool>>,
     rewound: Cell<i64>,
 }
@@ -241,7 +242,7 @@ impl GSSimOwnTick {
 }
 
 impl GSSimOwnTick {
-    fn stock(&self, player: &Gd<Object>) -> bool {
+    pub(crate) fn stock(&self, player: &Gd<Object>) -> bool {
         let Some(id) = player.get_script().map(|s| s.instance_id()) else {
             return false;
         };
@@ -317,15 +318,23 @@ impl GSSimOwnTick {
             controller.call(&k.simulate_tick, &[tick.to_variant(), d.to_variant()]);
         }
         self.charge(&k.p_controller, since);
-        if !stock {
+        let idle = if stock {
+            self.headed(&mut p, tick, delta);
+            self.after(&mut p, tick, delta, &fire)?
+        } else {
             let args = [tick.to_variant(), delta.to_variant(), fire.to_variant()];
-            return Some(p.call(&k.tick_post, &args));
-        }
-        p.call(&k._post_head, &[tick.to_variant(), delta.to_variant()]);
-        if self.after(&mut p, tick, delta, &fire)? {
+            p.call(&k.tick_post_head, &args).try_to().ok()?
+        };
+        if idle {
             let still = p.call(&k._idle_row, &[]);
             let row = p.get(&k._posture_row);
+            if stock {
+                return self.idle_turn(&mut p, &row, &still);
+            }
             return Some(p.call(&k.tick_idle_row, &[row, still]));
+        }
+        if stock {
+            return self.weapon_turn(&mut p, tick);
         }
         Some(p.call(&k.tick_weapons, &[tick.to_variant()]))
     }
@@ -355,7 +364,7 @@ impl GSSimOwnTick {
         Some(())
     }
 
-    fn command(
+    pub(crate) fn command(
         &self,
         controller: &mut Gd<Object>,
         movement: &Gd<Object>,
@@ -514,7 +523,7 @@ impl GSSimOwnTick {
         Some((on(&k._idle_now) || on(&k._cool_now)) && on(&k.idle_row_lane))
     }
 
-    fn settled(&self, p: &mut Gd<Object>, tick: i64) {
+    pub(crate) fn settled(&self, p: &mut Gd<Object>, tick: i64) {
         let k = &self.k;
         self.noted(p, tick);
         let fired: i64 = field(p, &k.fire_weapon).unwrap_or(0);
@@ -685,12 +694,12 @@ impl GSSimOwnTick {
         true
     }
 
-    fn fine(&self) -> bool {
+    pub(crate) fn fine(&self) -> bool {
         let on = |p: &Gd<Object>| field(p, &self.k.fine) == Some(true);
         self.probe.as_ref().is_some_and(on)
     }
 
-    fn charge(&self, section: &StringName, since: i64) {
+    pub(crate) fn charge(&self, section: &StringName, since: i64) {
         if let Some(mut probe) = self.probe.clone() {
             let spent = clock() - since;
             let args = [section.to_variant(), spent.to_variant()];
@@ -699,11 +708,11 @@ impl GSSimOwnTick {
     }
 }
 
-fn clock() -> i64 {
+pub(crate) fn clock() -> i64 {
     Time::singleton().get_ticks_usec() as i64
 }
 
-fn asks(obj: &Gd<Object>, question: &StringName) -> bool {
+pub(crate) fn asks(obj: &Gd<Object>, question: &StringName) -> bool {
     obj.clone().call(question, &[]).try_to().unwrap_or(false)
 }
 

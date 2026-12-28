@@ -32,7 +32,7 @@ macro_rules! names {
 
 names! {
     // The head pass.
-    _settled_tick, _quiet_tick, _head_tick, _head_row, _head_rev, _head_reach, _head_ratio, _head_out, _volumes_clear_tick,
+    _settled_tick, _quiet_tick, _head_tick, _head_row, _head_ratio, _head_out,
     head_gate, batch_slot,
     // The hull world.
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
@@ -60,6 +60,7 @@ fn map_side(tag: &str, swapped: bool) -> i64 {
 pub struct GSSimRosterReads {
     #[init(val = Names::new())]
     k: Names,
+    turn: crate::fatal_contact::player_turn::Turn,
     #[init(val = Callable::invalid())]
     is_plain: Callable,
     plain: HashMap<InstanceId, bool>,
@@ -80,6 +81,13 @@ impl GSSimRosterReads {
         self.is_plain = is_plain;
         self.plain.clear();
         self.answered.clear();
+    }
+
+    /// [param sizes] is the body tunables script, for the crouched zones' scale.
+    #[func]
+    fn set_sizes(&mut self, sizes: Gd<Object>) {
+        crate::calls::hit("GSSimRosterReads.set_sizes");
+        self.turn.sizes = Some(sizes);
     }
 
     /// The rows of `GSSimServerTick.post_head` for the players of [param ids] whose [param rows] entry is not negative and whose
@@ -109,11 +117,12 @@ impl GSSimRosterReads {
             {
                 continue;
             }
-            let known = if plain { gate(k, &player, tick) } else { None };
-            let gate = known.unwrap_or_else(|| {
+            let gate = if plain {
+                self.turn.gate(&mut player, tick)
+            } else {
                 let told = player.call(&k.head_gate, &[tick.to_variant()]);
                 told.try_to::<f64>().unwrap_or(-1.0)
-            });
+            };
             if gate < 0.0 {
                 continue;
             }
@@ -518,20 +527,6 @@ fn object(v: Variant) -> Option<Gd<Object>> {
 
 fn child(from: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
     field(from, name)
-}
-
-/// `head_gate`; `None` while the player has yet to measure these tunables, which its script does.
-fn gate(k: &Names, player: &Gd<Object>, tick: i64) -> Option<f64> {
-    let controller = child(player, &k.controller)?;
-    let own = child(&controller, &k.tunables)?;
-    let run = child(&child(&controller, &k.motor)?, &k.tunables)?;
-    let rev = field::<i64>(&run, &k.revision)? * 65536 + field::<i64>(&own, &k.revision)?;
-    if rev < 0 || rev != field::<i64>(player, &k._head_rev)? {
-        return None;
-    }
-    let clear = field::<bool>(player, &k._head_reach)?
-        && field::<i64>(player, &k._volumes_clear_tick)? == tick;
-    Some(if clear { 1.0 } else { 0.0 })
 }
 
 /// How tall a player that crouches at all is; `None` for one who stands.
