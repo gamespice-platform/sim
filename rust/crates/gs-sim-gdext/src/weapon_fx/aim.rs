@@ -13,12 +13,14 @@ use godot::prelude::*;
 use gs_sim_math::wrapf;
 
 use crate::names::{held, names, read, write};
+use crate::weapon_pose::GSSimWeaponPose;
 use crate::world_hold::{gt, xf};
 
 names!(AimNames {
     // The view model.
     art = "_art",
     pose = "_pose",
+    pose_twin = "_native",
     aim_node = "_aim_node",
     aim_held = "_aim_held",
     aim_fraction = "_aim_fraction",
@@ -56,6 +58,7 @@ names!(AimNames {
     aim_time,
     aim_arc,
     model_forward,
+    cycle_style,
     ads_cut,
     // The pose.
     pose_aim = "_aim",
@@ -475,8 +478,12 @@ impl GSSimViewAim {
             // A reload lowers the aim: its keys turn the gun about the rear sight, centimetres from the eye.
             let reload: f64 = read(&view, &k.reload_fraction);
             let reloading = reload > 0.0 && reload < 1.0;
-            // A scoped weapon leaves the scope while its action cycles and looks through it again after.
-            let cycling = scoped && read::<f64>(&view, &k.cycle_t) >= 0.0;
+            // A scoped bolt gun leaves the scope while its bolt is worked and looks through it again after.
+            let cycling = scoped
+                && read::<f64>(&view, &k.cycle_t) >= 0.0
+                && art.as_ref().is_some_and(|a| {
+                    read::<StringName>(a, &k.cycle_style) == StringName::from("bolt")
+                });
             let up = read::<bool>(&view, &k.aim_held) && can_aim && !reloading && !cycling;
             if !can_aim {
                 write(&mut view, &k.aim_held, false);
@@ -660,6 +667,13 @@ impl GSSimViewAim {
         write(view, &k.grown, grown);
         // The eye is where the camera is, in the view's space (a view lens pulls the view along z).
         let eye = Vector3::new(0.0, 0.0, -view.get_position().z);
+        // The pose shrinks aimed motion by how close the eye is.
+        if let Some(twin) = held::<Object>(view, &k.pose)
+            .and_then(|pose| held::<Object>(&pose, &k.pose_twin))
+            && let Ok(mut twin) = twin.try_cast::<GSSimWeaponPose>()
+        {
+            twin.bind_mut().set_sight_eye(f64::from(eye.z));
+        }
         let line = view
             .get(&k.sight_line)
             .try_to::<AnyDictionary>()
