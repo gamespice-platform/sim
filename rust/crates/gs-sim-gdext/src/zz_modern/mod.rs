@@ -1,5 +1,6 @@
 //! zz-modern-weapons: a carried and a first-person weapon's per-frame code.
 
+mod flight;
 mod pose;
 mod strap;
 mod view;

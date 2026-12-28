@@ -25,6 +25,8 @@ const LIFETIME_SECONDS: f64 = 90.0;
 const EMBED: f32 = 0.07;
 const PART_REACH: f64 = 1.2;
 const SEEK_SECONDS: f64 = 0.6;
+/// `GSWeaponCommand.BUTTON_AIM`.
+const BUTTON_AIM: i64 = 1 << 8;
 /// Radians a second it tumbles.
 const SPIN: f64 = 22.0;
 
@@ -48,7 +50,9 @@ names! {
     drawn_phase, drawn_at, drawn_facing, speed, boomerang, glide, turn, origin, path_dir, path_side, path_out,
     path_radius, path_angle, path_flown, path_len, leg, homing, riding, offset,
     // A player.
-    is_alive, arsenal, carries, controller, state, position, muzzle_position,
+    is_alive, arsenal, current_def, carries, controller, state, position, muzzle_position,
+    // The throw key.
+    _aim_held, _charge, id, buttons,
     // Combat and the ragdolls.
     trace, exclude, ray, ok, hitbox_sets, hitboxes_of, point, normal, blocked, live, part_nodes,
 }
@@ -697,6 +701,82 @@ impl<'a> Pass<'a> {
 }
 
 /// Nothing of it is borrowed while a script runs, so an event may come back in.
+/// How hard a throw wound up for `held` ticks is: `GSWeaponKnives.power_fraction`.
+fn power(rules: &AnyDictionary, held: i64, tick_rate: i64) -> f64 {
+    let rule = |name: &str, unset: f64| {
+        rules
+            .get(name)
+            .and_then(|v| v.try_to_relaxed::<f64>().ok())
+            .unwrap_or(unset)
+    };
+    let seconds = rule("charge_sec", 1.0);
+    let full = if seconds <= 0.0 {
+        1.0
+    } else {
+        (held as f64 / tick_rate as f64 / seconds).clamp(0.0, 1.0)
+    };
+    let least = rule("charge_min", 0.35);
+    least + (1.0 - least) * full
+}
+
+/// `GSSimKnives.input`: the power of the throw this tick makes, if it makes one.
+fn throw_key(layer: &Obj, id: i64, mut player: Obj, mut fire: Obj, k: &Names) -> Option<f64> {
+    if !on(layer, &k.is_authority) {
+        return None;
+    }
+    let mut arsenal: Obj = field(&player, &k.arsenal)?;
+    let key = id.to_variant();
+    let mut aim_held: VarDictionary = field(layer, &k._aim_held)?;
+    let mut charge: VarDictionary = field(layer, &k._charge)?;
+    let buttons = int(&fire, &k.buttons);
+    let down = buttons & BUTTON_AIM != 0;
+    let was = aim_held.get(&key).is_some_and(|v| v.booleanize());
+    if was != down {
+        aim_held.set(&key, &down.to_variant());
+    }
+    let wound: Option<i64> = charge.get(&key).and_then(|v| v.try_to().ok());
+    // Most players on most ticks: nothing held, nothing wound up.
+    if !down && wound.is_none() {
+        return None;
+    }
+    let rules: AnyDictionary = field(layer, &k.rules)?;
+    if rules.get("enabled").is_some_and(|v| !v.booleanize()) {
+        charge.remove(&key);
+        return None;
+    }
+    let def = arsenal.call(&k.current_def, &[]).try_to::<Obj>().ok();
+    let in_hand = def.is_some_and(|def| {
+        field::<StringName>(&def, &k.id) == field::<StringName>(layer, &k.weapon_id)
+    });
+    if let Some(held) = wound {
+        if !in_hand || !player.call(&k.is_alive, &[]).booleanize() {
+            charge.remove(&key);
+            return None;
+        }
+        put(&mut fire, &k.buttons, buttons & !BUTTON_AIM);
+        if down {
+            charge.set(&key, &(held + 1).to_variant());
+            return None;
+        }
+        charge.remove(&key);
+        let charges = rules.get("charge").is_some_and(|v| v.booleanize());
+        return Some(if charges {
+            power(&rules, held, int(layer, &k.tick_rate))
+        } else {
+            1.0
+        });
+    }
+    if was || !in_hand {
+        return None;
+    }
+    put(&mut fire, &k.buttons, buttons & !BUTTON_AIM);
+    if rules.get("charge").is_some_and(|v| v.booleanize()) {
+        charge.set(&key, &0_i64.to_variant());
+        return None;
+    }
+    Some(1.0)
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimKnives {
@@ -716,6 +796,16 @@ impl GSSimKnives {
         crate::calls::hit("GSSimKnives.tick");
         let names = this.bind().k.clone();
         Pass::new(layer, delta, &names).server();
+    }
+
+    /// The aim key of player `id` for this tick, before they simulate: its rising edge with the knife in hand throws, or
+    /// with the rule `charge` winds up and the release throws; the button is cleared on `fire` while it is the knife's.
+    /// Answers the power (0 to 1) of a throw to make now, or -1.
+    #[func(gd_self)]
+    fn input(this: Gd<Self>, layer: Gd<Object>, id: i64, player: Gd<Object>, fire: Gd<Object>) -> f64 {
+        crate::calls::hit("GSSimKnives.input");
+        let names = this.bind().k.clone();
+        throw_key(&layer, id, player, fire, &names).unwrap_or(-1.0)
     }
 
     /// One client tick: the mirrored knives in flight, against the world only.

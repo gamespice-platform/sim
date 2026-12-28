@@ -108,6 +108,7 @@ const MODULES := {
 	&"medieval_held": &"GSSimMedievalHeld",
 	&"medieval_cord": &"GSSimMedievalCord",
 	&"medieval_flight": &"GSSimMedievalFlight",
+	&"modern_flight": &"GSSimModernFlight",
 	&"modern_pose": &"GSSimModernPose",
 	&"modern_view": &"GSSimModernView",
 	&"modern_world": &"GSSimModernWorld",
