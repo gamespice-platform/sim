@@ -138,6 +138,8 @@ pub struct StepState {
     pub travelled: f64,
     pub air: f64,
     pub grounded: bool,
+    /// How far into the stride the last advance left a walking body; None when it is not walking.
+    pub phase: Option<f64>,
 }
 
 impl Default for StepState {
@@ -147,6 +149,7 @@ impl Default for StepState {
             travelled: 0.0,
             air: 0.0,
             grounded: true,
+            phase: None,
         }
     }
 }
@@ -176,6 +179,16 @@ pub struct Steps {
     pub stride: Option<f64>,
 }
 
+/// Metres a footfall covers at `speed`: what the footsteps sound by and what a view bobs by.
+pub fn stride_length(tun: &StepTun, speed: f64) -> f64 {
+    let t = clampf(
+        (speed - tun.quiet_speed) / maxf(tun.run_speed - tun.quiet_speed, 0.01),
+        0.0,
+        1.0,
+    );
+    maxf(lerpf(tun.stride_walk, tun.stride_run, t), 0.1)
+}
+
 /// `GSAudioFootsteps.advance` for one body and one physics frame. `out_of_earshot`, `surfing` and
 /// `grounded` are asked in that order, each only when the script would ask it.
 pub fn step_advance(
@@ -190,6 +203,7 @@ pub fn step_advance(
     let mut out = Steps::default();
     let last = st.last;
     st.last = pos;
+    st.phase = None;
     let moved = moved(last, pos);
     // A respawn or a correction is not a walk.
     if moved > 4.0 || delta <= 0.0 {
@@ -226,10 +240,11 @@ pub fn step_advance(
         1.0,
     );
     st.travelled += moved;
-    if st.travelled >= lerpf(tun.stride_walk, tun.stride_run, t) {
+    if st.travelled >= stride_length(tun, speed) {
         st.travelled = 0.0;
         out.stride = Some(lerpf(tun.walk_loudness, 1.0, t));
     }
+    st.phase = Some(st.travelled / stride_length(tun, speed));
     out
 }
 

@@ -47,6 +47,12 @@ impl GSSimWeaponPose {
         }
     }
 
+    /// Where the eye is along the view's z, so aimed motion shrinks with a sight held close to it.
+    #[func]
+    fn set_sight_eye(&mut self, z: f64) {
+        self.pose.sight_eye = z;
+    }
+
     /// `AwWeaponPose.advance`: the row's state (its first 30 floats) one frame on; empty when the row is another length.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -71,6 +77,7 @@ impl GSSimWeaponPose {
             on_floor,
             crouched,
             strafe,
+            feet: crate::gait::now(),
         };
         self.pose.advance(&mut state, &posture, delta, &motion);
         PackedFloat64Array::from(state.row())

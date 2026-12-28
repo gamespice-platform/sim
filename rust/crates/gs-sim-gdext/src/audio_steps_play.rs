@@ -141,6 +141,15 @@ impl StepPlay {
         }
     }
 
+    /// The footstep node's `local_body`.
+    pub(crate) fn local(&self) -> Option<godot::obj::InstanceId> {
+        self.owner
+            .get("local_body")
+            .try_to::<Gd<Object>>()
+            .ok()
+            .map(|b| b.instance_id())
+    }
+
     fn tick(&self) -> Tick {
         let o = &self.owner;
         let (water, reach) = self.water();

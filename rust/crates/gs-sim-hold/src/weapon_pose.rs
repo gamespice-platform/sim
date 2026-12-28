@@ -2,6 +2,7 @@
 //! and `scope_offset` of fc-weapons, to the bit. The script keeps the state and
 //! stays the fallback; it hands over one row a frame (`State` then `Posture`).
 
+use gs_sim_audio::{StepTun, stride_length};
 use std::f64::consts::{PI, TAU};
 
 use gs_sim_math::{Vec3, Xform, clampf, lerp_f32, maxf, minf};
@@ -9,6 +10,8 @@ use gs_sim_math::{Vec3, Xform, clampf, lerp_f32, maxf, minf};
 use crate::weapon_pose_row::{Posture, State, Tunables};
 use crate::{Basis, IDENTITY, Key, basis_mul, deg_to_rad, euler_yxz, fposmod, sample_field};
 
+/// The aimed sight's distance from the eye under which positional motion shrinks with it.
+const SIGHT_REACH: f64 = 0.5;
 /// `AwReadyHold.EASE_RATE`.
 const READY_RATE: f64 = 3.0;
 const BREATH_HZ: f64 = 0.23;
@@ -68,11 +71,22 @@ pub struct Motion {
     pub on_floor: bool,
     pub crouched: bool,
     pub strafe: f64,
+    /// Where the holder's own footsteps are, when something is sounding them.
+    pub feet: Option<Feet>,
+}
+
+/// The holder's footsteps this physics frame: how far into the stride, and the tuning they sound by.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Feet {
+    pub fraction: f64,
+    pub tun: StepTun,
 }
 
 /// The tuning and the authored key tables of one weapon's pose.
 #[derive(Clone, Debug, Default)]
 pub struct WeaponPose {
+    /// Where the eye is along the view's z, in the pose's space; 0 leaves every move as it is.
+    pub sight_eye: f64,
     pub tunables: Tunables,
     pub draw: Vec<Key>,
     pub holster: Vec<Key>,
@@ -88,6 +102,8 @@ const ADS_KICK_PITCH: f64 = 1.2;
 const ADS_KICK_YAW: f64 = 0.6;
 const ADS_KICK_ROLL: f64 = 1.5;
 const ADS_KICK_BACK: f64 = 0.008;
+/// How fast the bob is drawn onto the footsteps, per second.
+const FEET_PULL: f64 = 8.0;
 
 /// `value` at the hip; aimed, eased towards `most` without a hard stop.
 fn aimed_ease(value: f64, most: f64, aim: f64) -> f64 {
@@ -172,13 +188,17 @@ impl WeaponPose {
         s.bob_amount = lerpf(s.bob_amount, target, smoothing(step, t.bob_response));
         let run = clampf(p.sprint * s.bob_amount, 0.0, 1.0);
         s.run_shown = maxf(run, s.run_shown - step * 3.5);
-        if m.on_floor {
-            let mut cadence = ground;
-            if t.bob_max_rate > 0.0 && t.bob_per_metre > 0.0 {
-                let most = t.bob_max_rate * lerpf(1.0, 1.35, p.sprint) / t.bob_per_metre;
-                cadence = minf(ground, most);
+        // `bob_distance` counts footfalls: a whole number is a foot landing, and two are one side to side.
+        if m.on_floor && ground > 0.0 {
+            let tun = m.feet.map_or_else(StepTun::default, |f| f.tun);
+            s.bob_distance += ground * step / stride_length(&tun, ground);
+            if let Some(feet) = m.feet {
+                let off = fposmod(feet.fraction - s.bob_distance + 0.5, 1.0) - 0.5;
+                s.bob_distance += off * smoothing(step, FEET_PULL);
             }
-            s.bob_distance += cadence * step;
+        } else if s.bob_amount < 0.001 {
+            // Standing still: the next step starts a whole stride away, as the footsteps do.
+            s.bob_distance = s.bob_distance.floor();
         }
         s.bob_distance = fposmod(s.bob_distance, 1000.0);
     }
@@ -275,12 +295,12 @@ impl WeaponPose {
             return Vec3::default();
         }
         let t = &self.tunables;
-        let phase = s.bob_distance * t.bob_per_metre * TAU;
+        let phase = s.bob_distance * PI;
         let mut scale = t.bob_amount * s.bob_amount * maxf(0.1, p.weight) * maxf(0.0, p.feel);
         scale *= lerpf(1.0, t.sprint_bob, p.sprint * (1.0 - p.aim));
         let q = phase.sin();
         Vec3::new(
-            ((phase * 0.5).sin() * scale * t.bob_lateral) as f32,
+            (phase.sin() * scale * t.bob_lateral) as f32,
             (q * q * scale - scale * 0.5) as f32,
             0.0,
         )
@@ -353,7 +373,7 @@ impl WeaponPose {
             &mut acted.y,
             s.strafe * t.strafe_yaw * carried * p.tilt * p.yaw * strafe_hold,
         );
-        let swing = (s.bob_distance * t.bob_per_metre * PI).sin();
+        let swing = (s.bob_distance * PI).sin();
         bump(
             &mut acted.z,
             swing * t.sprint_bob_roll * carry * s.bob_amount,
@@ -368,13 +388,13 @@ impl WeaponPose {
             bump(&mut acted.z, rolled);
         }
 
-        let mut position = self.carried_position(s, p, kf, steady, steady_x, gun_aim);
-        position = position
+        let mut position = (self.carried_position(s, p, kf, steady, steady_x, gun_aim)
             + Vec3::new(
                 (f64::from(bob.x) * steady_x) as f32,
                 (f64::from(bob.y) * bob_kept) as f32,
                 (f64::from(bob.z) * bob_kept) as f32,
-            );
+            ))
+        .scale(self.near_sight(p));
         position = position + p.aim_shift.scale(p.aim);
         position = position
             + (keyed_pos
@@ -408,6 +428,16 @@ impl WeaponPose {
             origin: position.scale(p.lens_share),
         }
         .mul(&about)
+    }
+
+    /// The share of a move kept when the aimed sight is nearer the eye than [`SIGHT_REACH`], so it crosses the same
+    /// share of the screen as a sight held out there: the same centimetre behind an eyepiece threw it off the screen.
+    fn near_sight(&self, p: &Posture) -> f64 {
+        let away = self.sight_eye - f64::from(p.pivot.z);
+        if self.sight_eye <= 0.0 || away <= 0.0 {
+            return 1.0;
+        }
+        lerpf(1.0, clampf(away / SIGHT_REACH, 0.1, 1.0), p.aim)
     }
 
     /// Sway, strafe trail, landing dip, kick and charge, before the bob.
@@ -456,7 +486,7 @@ impl WeaponPose {
 
     fn run_pump(&self, s: &State) -> Vec3 {
         let t = &self.tunables;
-        let stride = TAU * fposmod(s.bob_distance * t.bob_per_metre * 0.5, 1.0);
+        let stride = TAU * fposmod(s.bob_distance * 0.5, 1.0);
         let (up, back) = (stride.sin() as f32, (-stride.sin()) as f32);
         Vec3::new(
             0.0 * t.sprint_pump.x,
@@ -551,6 +581,7 @@ fn lens_turn(angle: f64, share: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::weapon_pose_row::TUNABLES;
+    use gs_sim_audio::{StepState, step_advance};
 
     fn pose() -> WeaponPose {
         let mut row = vec![0.5; TUNABLES];
@@ -578,6 +609,24 @@ mod tests {
             ..Default::default()
         };
         (s, p)
+    }
+
+    #[test]
+    fn a_sight_close_to_the_eye_moves_less() {
+        let mut pose = pose();
+        let (mut s, mut p) = rest();
+        s.strafe = 1.0;
+        p.tilt = 1.0;
+        p.aim = 1.0;
+        p.ads_strafe = 1.0;
+        p.pivot = Vec3::new(0.0, 0.0, 0.5);
+        let far = pose.offset(&s, &p, false).origin.x;
+        pose.sight_eye = 0.6;
+        let near = pose.offset(&s, &p, false).origin.x;
+        assert!(
+            far != 0.0 && (f64::from(near / far) - 0.1 / SIGHT_REACH).abs() < 0.01,
+            "{near} {far}"
+        );
     }
 
     #[test]
@@ -622,5 +671,88 @@ mod tests {
         assert_eq!(pose.kick_carry(&s, &p).origin, Vec3::default());
         s.kick = 0.1;
         assert!(pose.kick_carry(&s, &p).origin.length() > 0.01);
+    }
+
+    /// Walks `metres` at `speed`: footsteps at 66 Hz as they sound, the view at 144 fps. Footfalls, the
+    /// bob's vertical dips, and its side-to-side cycles.
+    fn walk(speed: f64, crouched: bool, aim: f64) -> (i32, i32, i32) {
+        let (pose, (mut s, mut p)) = (pose(), rest());
+        p.aim = aim;
+        let tun = StepTun::default();
+        let mut feet = StepState::default();
+        let (physics, frame) = (1.0 / 66.0, 1.0 / 144.0);
+        let (mut at, mut ticks, mut time, mut heard) = (0.0_f32, 0, 0.0, 0);
+        let (mut dips, mut sides) = (0, 0);
+        let mut ys = [0.0_f32; 2];
+        let mut side = 0.0_f32;
+        let mut fraction = None;
+        while f64::from(at) < 90.0 {
+            time += frame;
+            while f64::from(ticks) * physics <= time {
+                ticks += 1;
+                at += (speed * physics) as f32;
+                let pos = gs_sim_audio::Vec3::new(at, 0.0, 0.0);
+                let out = step_advance(&mut feet, &tun, pos, physics, || false, || false, || true);
+                heard += i32::from(out.stride.is_some());
+                fraction = feet.phase;
+            }
+            let motion = Motion {
+                speed,
+                on_floor: true,
+                crouched,
+                feet: fraction.map(|fraction| Feet { fraction, tun }),
+                ..Default::default()
+            };
+            pose.advance(&mut s, &p, frame, &motion);
+            let bob = pose.bob_offset(&s, &p);
+            if time > 1.0 {
+                dips += i32::from(ys[1] < ys[0] && ys[1] <= bob.y);
+                sides += i32::from(side < 0.0 && bob.x >= 0.0);
+            } else {
+                heard = 0;
+            }
+            ys = [ys[1], bob.y];
+            side = bob.x;
+        }
+        (heard, dips, sides)
+    }
+
+    #[test]
+    fn the_bob_dips_once_a_footfall_and_sways_once_a_stride() {
+        for (speed, crouched, aim) in [
+            (1.9, true, 0.0),
+            (3.2, false, 0.0),
+            (4.5, false, 0.0),
+            (5.74, false, 0.0),
+            (8.0, false, 0.0),
+            (4.5, false, 1.0),
+        ] {
+            let (heard, dips, sides) = walk(speed, crouched, aim);
+            assert!(heard > 20, "{speed}: {heard}");
+            assert!(
+                (dips - heard).abs() <= 1,
+                "{speed}: {dips} dips, {heard} steps"
+            );
+            assert!(
+                (sides * 2 - heard).abs() <= 2,
+                "{speed}: {sides} sways, {heard} steps"
+            );
+        }
+    }
+
+    #[test]
+    fn nothing_bobs_standing_or_in_the_air() {
+        let (pose, (mut s, p)) = (pose(), rest());
+        for on_floor in [true, false] {
+            let motion = Motion {
+                speed: if on_floor { 0.0 } else { 6.0 },
+                on_floor,
+                ..Default::default()
+            };
+            for _ in 0..300 {
+                pose.advance(&mut s, &p, 0.016, &motion);
+            }
+            assert!(pose.bob_offset(&s, &p).length() < 1.0e-5);
+        }
     }
 }

@@ -11,6 +11,7 @@ use godot::classes::{
     AudioStreamPlayer3D, CharacterBody3D, CollisionObject3D, Engine, Node3D,
     PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
 };
+use godot::obj::InstanceId;
 use godot::prelude::*;
 use gs_sim_audio::{self as audio, SeenCache, SlideCurve, SlideGate, StepState, StepTun, Vec3};
 
@@ -311,6 +312,7 @@ impl GSSimAudioSteps {
                     travelled: at(3),
                     air: at(4),
                     grounded: at(5) != 0.0,
+                    phase: None,
                 },
                 wet: None,
             });
@@ -430,8 +432,26 @@ impl GSSimAudioSteps {
             probe,
             mask,
         );
+        this.bind().publish_feet(play.local(), tun.as_slice());
         let named = this.bind().ground.ready();
         play.steps(&rows, named, tun.as_slice().get(4).copied().unwrap_or(1.0));
+    }
+
+    /// Hands the view pose where the local body's stride is, when it is walking on the ground.
+    fn publish_feet(&self, local: Option<InstanceId>, tun: &[f64]) {
+        let Some(body) = self
+            .steps
+            .iter()
+            .find(|b| local.is_some() && b.node.as_ref().map(|n| n.instance_id()) == local)
+        else {
+            return;
+        };
+        if let Some(fraction) = body.st.phase {
+            crate::gait::publish(gs_sim_hold::weapon_pose::Feet {
+                fraction,
+                tun: StepTun::from_slice(tun),
+            });
+        }
     }
 
     /// One `GSAudioFootsteps._physics_process` over the loaded bodies: returns `[key, loudness, ...]` in order, -1 for a body

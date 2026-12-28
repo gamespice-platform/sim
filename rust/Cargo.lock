@@ -328,6 +328,7 @@ dependencies = [
 name = "gs-sim-hold"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-audio",
  "gs-sim-math",
 ]
 

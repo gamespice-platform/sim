@@ -194,6 +194,7 @@ mod flat_trace;
 mod flights;
 mod fx_sweep;
 mod fx_weather;
+mod gait;
 #[cfg(feature = "rank")]
 mod goals;
 #[cfg(feature = "grid2d")]
