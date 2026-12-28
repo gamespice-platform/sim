@@ -196,7 +196,7 @@ impl GSSimKillcamRows {
                 - Vector3::new(0.0, eye_h as f32, 0.0)
         } else if !p.get(&k.body_mesh).is_nil() && field::<bool>(p, &k.interpolate_body)? {
             self.at = "drawn position";
-            self.drawn(p, &controller, position)?
+            drawn(k, p, &controller, position)?
         } else {
             p.clone().try_cast::<Node3D>().ok()?.get_global_position()
         };
@@ -207,41 +207,6 @@ impl GSSimKillcamRows {
             row.push(&f64::from(v).to_variant());
         }
         Some(row)
-    }
-
-    /// `_render_position(drawn_alpha)`. A NaN alpha (every body but the local player's) is the controller's own
-    /// `render_position()`, whose script [method setup] was told; one with a [member render_clock] is asked.
-    fn drawn(&self, p: &Gd<Object>, controller: &Gd<Object>, now: Vector3) -> Option<Vector3> {
-        let k = &self.k;
-        let mut alpha = field::<f64>(p, &k.drawn_alpha)?;
-        let drive = field::<i64>(controller, &k.drive)?;
-        let tick_rate = field::<i64>(controller, &k.tick_rate)?;
-        if drive == REMOTE || tick_rate <= 0 {
-            return Some(now);
-        }
-        if alpha.is_nan() {
-            alpha = if drive == LOCAL {
-                field::<f64>(controller, &k._accumulator)? / (1.0 / tick_rate as f64)
-            } else if controller.get(&k.render_clock).is_nil() {
-                Engine::singleton().get_physics_interpolation_fraction()
-            } else {
-                let at = controller.clone().call(&k.render_position, &[]);
-                return at.try_to::<Vector3>().ok();
-            }
-            .clamp(0.0, 1.0);
-        }
-        let before = object(controller, &k._previous_state)?;
-        let before = field::<PackedFloat64Array>(&before, &k._f)?;
-        let before = before.as_slice();
-        if before.len() < VELOCITY {
-            return None;
-        }
-        let two_back = if alpha < 0.0 {
-            field::<Vector3>(p, &k._position_two_back)?
-        } else {
-            now
-        };
-        Some(drawn_at(alpha, two_back, vec3(before, 0), now))
     }
 
     /// `KillPov.fill_aux`.
@@ -316,6 +281,40 @@ impl GSSimKillcamRows {
     }
 }
 
+/// Where a body is drawn between its last two ticks, at its own `drawn_alpha`. A NaN alpha (every body but the local player's) is the controller's own
+/// `render_position()`, for a script this module knows; one with a [member render_clock] is asked.
+pub(crate) fn drawn(k: &Names, p: &Gd<Object>, controller: &Gd<Object>, now: Vector3) -> Option<Vector3> {
+    let mut alpha = field::<f64>(p, &k.drawn_alpha)?;
+    let drive = field::<i64>(controller, &k.drive)?;
+    let tick_rate = field::<i64>(controller, &k.tick_rate)?;
+    if drive == REMOTE || tick_rate <= 0 {
+        return Some(now);
+    }
+    if alpha.is_nan() {
+        alpha = if drive == LOCAL {
+            field::<f64>(controller, &k._accumulator)? / (1.0 / tick_rate as f64)
+        } else if controller.get(&k.render_clock).is_nil() {
+            Engine::singleton().get_physics_interpolation_fraction()
+        } else {
+            let at = controller.clone().call(&k.render_position, &[]);
+            return at.try_to::<Vector3>().ok();
+        }
+        .clamp(0.0, 1.0);
+    }
+    let before = object(controller, &k._previous_state)?;
+    let before = field::<PackedFloat64Array>(&before, &k._f)?;
+    let before = before.as_slice();
+    if before.len() < VELOCITY {
+        return None;
+    }
+    let two_back = if alpha < 0.0 {
+        field::<Vector3>(p, &k._position_two_back)?
+    } else {
+        now
+    };
+    Some(drawn_at(alpha, two_back, vec3(before, 0), now))
+}
+
 /// The marks the script keeps on `obj`; it makes them, and listens for the recoil, on its own first ask.
 fn marks(obj: &Gd<Object>, k: &Names) -> Option<Gd<Object>> {
     if !obj.has_meta(&k.kill_pov_marks) {
@@ -334,7 +333,7 @@ fn eye_height(y: f32, stand: f64, crouch: f64, radius: f64, fraction: f64) -> f6
     f64::from(y + (height - radius * 0.5) as f32) - f64::from(y)
 }
 
-/// `FcPlayer._render_position` of a blending controller, for a finite or infinite `alpha`.
+/// Between (or past) the last two ticks of a blending controller, for a finite or infinite `alpha`.
 fn drawn_at(alpha: f64, two_back: Vector3, before: Vector3, now: Vector3) -> Vector3 {
     if (0.0..=1.0).contains(&alpha) {
         return lerp(before, now, alpha);
@@ -352,7 +351,7 @@ fn drawn_at(alpha: f64, two_back: Vector3, before: Vector3, now: Vector3) -> Vec
 }
 
 /// `Vector3.lerp`, in the engine's order.
-fn lerp(a: Vector3, b: Vector3, weight: f64) -> Vector3 {
+pub(crate) fn lerp(a: Vector3, b: Vector3, weight: f64) -> Vector3 {
     a + (b - a) * weight as f32
 }
 

@@ -1,0 +1,7 @@
+//! What gs-player-controller runs per frame and tick.
+
+#[cfg(feature = "motor")]
+pub(crate) mod batch_loop;
+pub(crate) mod view;
+pub(crate) mod view_motion;
+pub(crate) mod wall_probe;

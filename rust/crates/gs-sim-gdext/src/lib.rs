@@ -6,6 +6,7 @@ use godot::prelude::*;
 mod air_pose;
 #[cfg(feature = "audio")]
 mod ambience;
+mod anim_driver;
 #[cfg_attr(not(feature = "arms"), allow(dead_code))]
 mod any_dict;
 #[cfg(feature = "arms")]
@@ -14,6 +15,8 @@ mod arms;
 mod arms_hands;
 #[cfg(feature = "arms")]
 mod arms_pass;
+#[cfg(feature = "arms")]
+mod arms_tick;
 mod arms_sleeve;
 #[cfg(feature = "audio")]
 mod audio;
@@ -114,6 +117,10 @@ mod concussion;
 mod contacts;
 #[cfg(feature = "decks")]
 mod copter;
+#[cfg(feature = "figure")]
+mod body_poses;
+#[cfg(feature = "figure")]
+mod crawl;
 #[cfg(feature = "crc")]
 mod crc;
 #[cfg(feature = "creature")]
@@ -165,6 +172,10 @@ mod events;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod falls;
 #[cfg(feature = "figure")]
+mod fc_client;
+#[cfg(feature = "motor")]
+mod fc_lamp;
+#[cfg(feature = "figure")]
 mod figure;
 #[cfg(feature = "figure")]
 mod figure_batch;
@@ -180,9 +191,13 @@ mod figure_mind;
 #[cfg(feature = "figure")]
 mod figure_overlay;
 #[cfg(feature = "figure")]
+mod figure_own;
+#[cfg(feature = "figure")]
 mod figure_rig;
 #[cfg(feature = "figure")]
 mod figure_steps;
+#[cfg(feature = "figure")]
+mod figure_tick;
 #[cfg(feature = "figure")]
 mod figure_ticks;
 #[cfg(feature = "figure")]
@@ -192,7 +207,7 @@ mod fired_queue;
 mod fitting_code;
 #[cfg(all(feature = "spawn", feature = "objective"))]
 mod flag_flight;
-#[cfg(feature = "present")]
+#[cfg(feature = "remote_render")]
 mod flag_view;
 #[cfg(feature = "weapon")]
 mod flare;
@@ -347,6 +362,15 @@ mod layer_watch;
 mod living;
 #[cfg(feature = "pvs")]
 mod map_vis;
+#[cfg(all(
+    feature = "killview",
+    feature = "world_hold",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon"
+))]
+mod local_eye;
 #[cfg(feature = "present")]
 mod mark_crowd;
 #[cfg(feature = "weather")]
@@ -398,6 +422,8 @@ mod net_core;
 mod net_history;
 #[cfg(feature = "net_pack")]
 mod net_pack;
+#[cfg(feature = "net_pack")]
+mod net_sync;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_batch;
 #[cfg(all(
@@ -467,6 +493,15 @@ mod playlot;
 mod playlot_port;
 #[cfg(feature = "airdrift")]
 mod airdrift_port;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present"
+))]
+mod player_controller;
 #[cfg(feature = "prey")]
 mod prey;
 #[cfg(feature = "radar")]
@@ -655,6 +690,8 @@ mod rank;
 #[cfg(feature = "world_hold")]
 mod reload_seq;
 #[cfg(feature = "remote_render")]
+mod remote_close;
+#[cfg(feature = "remote_render")]
 mod remote_render;
 #[cfg(feature = "remote_render")]
 mod remote_rows;
@@ -702,7 +739,7 @@ mod route;
 mod score_table;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod script_player;
-#[cfg(feature = "seek")]
+#[cfg(feature = "figure")]
 mod secondary;
 mod seek;
 mod seeker;

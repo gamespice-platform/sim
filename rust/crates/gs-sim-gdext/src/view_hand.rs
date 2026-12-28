@@ -40,7 +40,7 @@ impl GSSimViewHand {
     /// anything moved. Returns whether it did.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn pose(
+    pub(crate) fn pose(
         &mut self,
         mut skeleton: Gd<Skeleton3D>,
         thumb: Vector3,

@@ -1,7 +1,8 @@
-//! `GSSimRoundView` and `GSSimKnifeView`: what a client draws of rockets, grenades and thrown knives each frame
-//! (`gs_sim_present::thrown`), for FC's `fc_projectile_view.gd` and gs-weapon's `GSWeaponKnives`.
+//! `GSSimRounds`, `GSSimRoundView` and `GSSimKnifeView`: what a client draws of rockets, grenades and thrown knives each
+//! frame (`gs_sim_present::thrown`), for FC's `fc_projectile_view.gd` and gs-weapon's `GSWeaponKnives`.
 //! The scripts make, keep and free the nodes.
 
+use crate::flights::{GSSimFlights, Seen};
 use crate::ribbons::v;
 use godot::classes::Node3D;
 use godot::prelude::*;
@@ -19,10 +20,9 @@ pub(crate) fn placed(x: &Xform) -> Transform3D {
     )
 }
 
-/// One drawn round.
-#[derive(GodotClass)]
-#[class(base = RefCounted, init)]
-pub struct GSSimRoundView {
+/// One drawn round: its nodes and what a frame remembers.
+#[derive(Default)]
+struct Round {
     node: Option<Gd<Node3D>>,
     trail: Option<Gd<Node3D>>,
     light: Option<Gd<Node3D>>,
@@ -34,52 +34,35 @@ pub struct GSSimRoundView {
     normal: Vector3,
 }
 
-#[godot_api]
-impl GSSimRoundView {
-    /// Draws on [param node]. [param trail] is its CPUParticles3D or null, never born along less than [param least]
-    /// metres either way and starting [param back] metres behind the middle.
-    #[func]
-    fn bind(&mut self, node: Gd<Node3D>, trail: Option<Gd<Node3D>>, least: f64, back: f64) {
-        crate::calls::hit("GSSimRoundView.bind");
+impl Round {
+    fn new(node: Gd<Node3D>, trail: Option<Gd<Node3D>>, least: f64, back: f64) -> Self {
         let extents = trail.as_ref().map(|t| t.get("emission_box_extents"));
-        self.half = extents
-            .and_then(|e| e.try_to::<Vector3>().ok())
-            .map_or(0.0, |e| e.z);
-        self.node = Some(node);
-        self.trail = trail;
-        self.light = None;
-        self.least = least;
-        self.back = back;
-        self.ease = Ease::default();
-        self.heard = thrown::Heard::default();
+        Self {
+            half: extents
+                .and_then(|e| e.try_to::<Vector3>().ok())
+                .map_or(0.0, |e| e.z),
+            node: Some(node),
+            trail,
+            least,
+            back,
+            ..Self::default()
+        }
     }
 
-    /// Starts the round [param offset] off its path, back on it after [param seconds]; [param light] (or null) is shown then.
-    #[func]
     fn ease(&mut self, offset: Vector3, seconds: f64, light: Option<Gd<Node3D>>) {
-        crate::calls::hit("GSSimRoundView.ease");
         self.ease = Ease::new(v(offset), seconds);
         self.light = light;
     }
 
-    /// One frame: the place, the smoke's length, whether it shows and the turn. A round with a fuse ([param fused]) tumbles
-    /// until it is [param resting]; one without points along [param velocity], hidden within [param near] metres of the
-    /// camera while it eases. [param fresh] is its first frame. Answers what there is to hear of a fused one: above 0
-    /// the speed it just knocked into something with ([method impact_normal] points away from it), below 0 the speed it
-    /// is rolling at (now and then, not every frame), 0 nothing.
-    #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn step(
-        &mut self,
-        position: Vector3,
-        velocity: Vector3,
-        fused: bool,
-        resting: bool,
-        fresh: bool,
-        near: f64,
-        delta: f64,
-    ) -> f64 {
-        crate::calls::hit("GSSimRoundView.step");
+    /// See `GSSimRoundView.step`.
+    fn step(&mut self, seen: &Seen, fresh: bool, near: f64, delta: f64) -> f64 {
+        let &Seen {
+            position,
+            velocity,
+            fused,
+            resting,
+            ..
+        } = seen;
         let Some(node) = self.node.as_mut().filter(|n| n.is_instance_valid()) else {
             return 0.0;
         };
@@ -128,12 +111,277 @@ impl GSSimRoundView {
         }
         heard
     }
+}
+
+/// What a `GSSimRounds.step` has to tell the script, kept until nothing is borrowed: a handler calls `add`.
+enum Told {
+    Fresh(i64),
+    Knocked(Vector3, f64, Vector3),
+    Parked(Gd<Node3D>),
+}
+
+/// Every round a client draws: which are new, where each is, and the smoke a landed one leaves.
+#[derive(GodotClass)]
+#[class(base = RefCounted)]
+pub struct GSSimRounds {
+    /// By the row's id in the flights.
+    drawn: Vec<(i64, Round)>,
+    /// Landed rounds still smoking, and the seconds left of it.
+    landed: Vec<(Gd<Node3D>, f64)>,
+    seen: Vec<Seen>,
+    least: f64,
+    back: f64,
+    near: f64,
+    linger: f64,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for GSSimRounds {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            drawn: Vec::new(),
+            landed: Vec::new(),
+            seen: Vec::new(),
+            least: 0.0,
+            back: 0.0,
+            near: 0.0,
+            linger: 0.0,
+            base,
+        }
+    }
+}
+
+#[godot_api]
+impl GSSimRounds {
+    /// The round `id` is new: give it its nodes with [method add].
+    #[signal]
+    fn fresh(id: i64);
+
+    /// A fused round knocked into something at `heard` metres a second or, below 0, rolls at that speed; `away` points
+    /// off the surface.
+    #[signal]
+    fn knocked(at: Vector3, heard: f64, away: Vector3);
+
+    /// The drawn `node` is done with.
+    #[signal]
+    fn parked(node: Gd<Node3D>);
+
+    /// Smoke is born along no less than [param least] metres either way and starts [param back] metres behind a round's
+    /// middle; a round without a fuse is hidden within [param near] metres of the camera while it eases; one that
+    /// landed keeps its smoke [param linger] seconds.
+    #[func]
+    fn setup(&mut self, least: f64, back: f64, near: f64, linger: f64) {
+        crate::calls::hit("GSSimRounds.setup");
+        self.least = least;
+        self.back = back;
+        self.near = near;
+        self.linger = linger;
+    }
+
+    /// One frame of every round in [param flights] (null: none are in the air). Mostly it tells the script nothing; else
+    /// [signal fresh], [signal knocked] and [signal parked], after every node is placed.
+    #[func(gd_self)]
+    fn step(mut this: Gd<Self>, flights: Option<Gd<GSSimFlights>>, delta: f64) {
+        crate::calls::hit("GSSimRounds.step");
+        let told = this.bind_mut().advance(flights, delta);
+        for t in told {
+            match t {
+                Told::Fresh(id) => this.emit_signal("fresh", &[id.to_variant()]),
+                Told::Knocked(at, heard, away) => this.emit_signal(
+                    "knocked",
+                    &[at.to_variant(), heard.to_variant(), away.to_variant()],
+                ),
+                Told::Parked(node) => this.emit_signal("parked", &[node.to_variant()]),
+            };
+        }
+    }
+
+    /// Draws the round [param id] of [param flights] on [param node] from now on, its first frame included. [param trail]
+    /// is its CPUParticles3D or null. It starts [param offset] off its path and is back on it after [param seconds],
+    /// when [param light] (or null) is shown.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn add(
+        &mut self,
+        flights: Gd<GSSimFlights>,
+        id: i64,
+        node: Gd<Node3D>,
+        trail: Option<Gd<Node3D>>,
+        offset: Vector3,
+        seconds: f64,
+        light: Option<Gd<Node3D>>,
+        delta: f64,
+    ) {
+        crate::calls::hit("GSSimRounds.add");
+        let mut round = Round::new(node, trail, self.least, self.back);
+        if light.is_some() || offset != Vector3::ZERO {
+            round.ease(offset, seconds, light);
+        }
+        let mut seen = Vec::new();
+        flights.bind().seen(&mut seen);
+        if let Some(s) = seen.iter().find(|s| s.id == id) {
+            round.step(s, true, self.near, delta);
+        }
+        self.drawn.push((id, round));
+    }
+
+    /// Lets go of every round, smoke and all; answers their nodes.
+    #[func]
+    fn clear(&mut self) -> Array<Gd<Node3D>> {
+        crate::calls::hit("GSSimRounds.clear");
+        for (node, _) in &self.landed {
+            show_parts(node, None);
+        }
+        let landed = self.landed.drain(..).map(|(node, _)| node);
+        let drawn = self.drawn.drain(..).filter_map(|(_, r)| r.node);
+        landed
+            .chain(drawn)
+            .filter(|node| node.is_instance_valid())
+            .collect()
+    }
+
+    /// How many rounds in the air are drawn.
+    #[func]
+    fn count(&self) -> i64 {
+        crate::calls::hit("GSSimRounds.count");
+        self.drawn.len() as i64
+    }
+}
+
+impl GSSimRounds {
+    fn advance(&mut self, flights: Option<Gd<GSSimFlights>>, delta: f64) -> Vec<Told> {
+        let mut told = Vec::new();
+        self.fade(delta, &mut told);
+        let mut seen = std::mem::take(&mut self.seen);
+        seen.clear();
+        if let Some(flights) = flights {
+            flights.bind().seen(&mut seen);
+        }
+        let mut i = 0;
+        while i < self.drawn.len() {
+            if seen.iter().any(|s| s.id == self.drawn[i].0) {
+                i += 1;
+            } else {
+                let (_, round) = self.drawn.remove(i);
+                self.land(round, &mut told);
+            }
+        }
+        for s in &seen {
+            let Some((_, round)) = self.drawn.iter_mut().find(|d| d.0 == s.id) else {
+                told.push(Told::Fresh(s.id));
+                continue;
+            };
+            let heard = round.step(s, false, self.near, delta);
+            if heard != 0.0 {
+                told.push(Told::Knocked(s.position, heard, round.normal));
+            }
+        }
+        self.seen = seen;
+        told
+    }
+
+    /// A round that is over: one with a trail loses all but its smoke, any other is done with.
+    fn land(&mut self, round: Round, told: &mut Vec<Told>) {
+        let Some(node) = round.node.filter(|n| n.is_instance_valid()) else {
+            return;
+        };
+        let Some(mut trail) = round.trail.filter(|t| t.is_instance_valid()) else {
+            told.push(Told::Parked(node));
+            return;
+        };
+        trail.set("emitting", &false.to_variant());
+        show_parts(&node, Some(&trail));
+        self.landed.push((node, self.linger));
+    }
+
+    /// Counts the smoke of the landed ones down by `delta` seconds.
+    fn fade(&mut self, delta: f64, told: &mut Vec<Told>) {
+        self.landed.retain_mut(|(node, left)| {
+            if !node.is_instance_valid() {
+                return false;
+            }
+            *left -= delta;
+            if *left > 0.0 {
+                return true;
+            }
+            show_parts(node, None);
+            told.push(Told::Parked(node.clone()));
+            false
+        });
+    }
+}
+
+/// Shows every part of `node`, or `only` one of them.
+fn show_parts(node: &Gd<Node3D>, only: Option<&Gd<Node3D>>) {
+    if !node.is_instance_valid() {
+        return;
+    }
+    for part in node.get_children().iter_shared() {
+        if let Ok(mut part) = part.try_cast::<Node3D>() {
+            let shown = only.is_none_or(|o| o.instance_id() == part.instance_id());
+            part.set_visible(shown);
+        }
+    }
+}
+
+/// One drawn round, for a script that keeps the list itself (Fatal Contact before `GSSimRounds`).
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimRoundView {
+    round: Round,
+}
+
+#[godot_api]
+impl GSSimRoundView {
+    /// Draws on [param node]. [param trail] is its CPUParticles3D or null, never born along less than [param least]
+    /// metres either way and starting [param back] metres behind the middle.
+    #[func]
+    fn bind(&mut self, node: Gd<Node3D>, trail: Option<Gd<Node3D>>, least: f64, back: f64) {
+        crate::calls::hit("GSSimRoundView.bind");
+        self.round = Round::new(node, trail, least, back);
+    }
+
+    /// Starts the round [param offset] off its path, back on it after [param seconds]; [param light] (or null) is shown then.
+    #[func]
+    fn ease(&mut self, offset: Vector3, seconds: f64, light: Option<Gd<Node3D>>) {
+        crate::calls::hit("GSSimRoundView.ease");
+        self.round.ease(offset, seconds, light);
+    }
+
+    /// One frame: the place, the smoke's length, whether it shows and the turn. A round with a fuse ([param fused]) tumbles
+    /// until it is [param resting]; one without points along [param velocity], hidden within [param near] metres of the
+    /// camera while it eases. [param fresh] is its first frame. Answers what there is to hear of a fused one: above 0
+    /// the speed it just knocked into something with ([method impact_normal] points away from it), below 0 the speed it
+    /// is rolling at (now and then, not every frame), 0 nothing.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn step(
+        &mut self,
+        position: Vector3,
+        velocity: Vector3,
+        fused: bool,
+        resting: bool,
+        fresh: bool,
+        near: f64,
+        delta: f64,
+    ) -> f64 {
+        crate::calls::hit("GSSimRoundView.step");
+        let seen = Seen {
+            id: 0,
+            position,
+            velocity,
+            fused,
+            resting,
+        };
+        self.round.step(&seen, fresh, near, delta)
+    }
 
     /// Away from what the last knock [method step] answered was against.
     #[func]
     fn impact_normal(&self) -> Vector3 {
         crate::calls::hit("GSSimRoundView.impact_normal");
-        self.normal
+        self.round.normal
     }
 }
 

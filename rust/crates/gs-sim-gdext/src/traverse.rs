@@ -94,7 +94,7 @@ impl GSSimTraverse {
     /// (the hand's, under a `BoneAttachment3D`, or null) to the back. Returns the pose's weight.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         mount: Option<Gd<Node3D>>,

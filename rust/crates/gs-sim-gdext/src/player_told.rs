@@ -45,7 +45,12 @@ impl GSSimPlayerState {
     /// player nobody told a command for, and one holding any of the buttons [param asks], which the caller may have
     /// changed since.
     #[func]
-    fn moved_told(&mut self, rows: PackedInt32Array, asks: i64, cooling: bool) -> PackedInt32Array {
+    pub(crate) fn moved_told(
+        &mut self,
+        rows: PackedInt32Array,
+        asks: i64,
+        cooling: bool,
+    ) -> PackedInt32Array {
         crate::calls::hit("GSSimPlayerState.moved_told");
         let all = self.hands.cooling(cooling);
         let mut out = Vec::new();

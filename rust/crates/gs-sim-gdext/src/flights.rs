@@ -17,6 +17,16 @@ use crate::player_state::GSSimPlayerState;
 use crate::seeker::{Sensed, sensed};
 use crate::shots::GSSimShots;
 
+/// Where a row is, for what draws it.
+pub(crate) struct Seen {
+    pub id: i64,
+    pub position: Vector3,
+    pub velocity: Vector3,
+    /// It goes off on a fuse, not on contact.
+    pub fused: bool,
+    pub resting: bool,
+}
+
 struct Row {
     id: i64,
     flight: Flight,
@@ -224,6 +234,17 @@ pub struct GSSimFlights {
 }
 
 impl GSSimFlights {
+    /// Adds every row to `out`.
+    pub(crate) fn seen(&self, out: &mut Vec<Seen>) {
+        out.extend(self.rows.iter().map(|r| Seen {
+            id: r.id,
+            position: vector(r.flight.position),
+            velocity: vector(r.flight.velocity),
+            fused: r.flight.fuse > 0,
+            resting: r.flight.resting,
+        }));
+    }
+
     fn row(&self, id: i64) -> Option<&Row> {
         self.rows.iter().find(|r| r.id == id)
     }

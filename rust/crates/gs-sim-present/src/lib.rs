@@ -29,12 +29,14 @@ pub mod shells;
 pub mod shot;
 pub mod shoves;
 pub mod sight_mesh;
+pub mod stair_eye;
 pub mod stat_graph;
 pub mod sway;
 pub mod swings;
 pub mod tag_judge;
 pub mod tags;
 pub mod thrown;
+pub mod view_motion;
 pub mod worn;
 
 use gs_sim_math::Vec3;
