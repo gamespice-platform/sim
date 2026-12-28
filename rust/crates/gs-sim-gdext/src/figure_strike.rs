@@ -22,6 +22,11 @@ pub struct GSSimFigureStrike {
     from: Option<melee::Key>,
     armed: i64,
     bones: Option<Bones>,
+    stance: melee::Stance,
+    /// How much of the hips', legs' and head's part is drawn (0: arms and chest only).
+    #[var]
+    #[init(val = 1.0)]
+    body: f64,
     parents: Vec<i32>,
     poses: Vec<Option<Xform>>,
     rots: Vec<Option<Quat>>,
@@ -41,6 +46,8 @@ impl GSSimFigureStrike {
     const KNIFE_THROW: i64 = melee::KNIFE_THROW;
     #[constant]
     const GRENADE_THROW: i64 = melee::GRENADE_THROW;
+    #[constant]
+    const BASH: i64 = melee::BASH;
 
     /// Starts a stroke of [param kind]. [param entry] is how much of its first pose is drawn already
     /// (a throw's wind-up, 0 to 1). The same kind told again as it starts is one stroke: a throw is
@@ -98,8 +105,30 @@ impl GSSimFigureStrike {
             self.armed = id;
             self.parents = parents_of(&skeleton);
             let find = |name: &str| skeleton.find_bone(name);
+            let leg =
+                |side: &str| ["UpperLeg", "LowerLeg", "Foot"].map(|n| find(&format!("{n}.{side}")));
+            let legs = [leg("L"), leg("R")];
+            // The bone both legs and the trunk hang from: `Body` in the kit's rig, else the hips.
+            let mut pelvis = find("Body");
+            if pelvis < 0 {
+                pelvis = find("Hips");
+            }
+            let under = |mut at: i32| {
+                while at >= 0 && at != pelvis {
+                    at = self.parents.get(at as usize).copied().unwrap_or(-1);
+                }
+                at >= 0
+            };
+            let chest = find("Torso");
+            if !(under(legs[0][0]) && under(legs[1][0]) && under(chest)) {
+                pelvis = -1;
+            }
+            self.stance = melee::Stance::default();
             self.bones = Some(Bones {
-                chest: find("Torso"),
+                chest,
+                head: find("Head"),
+                pelvis,
+                legs,
                 right: [find("UpperArm.R"), find("LowerArm.R"), find("Middle1.R")],
                 left: [find("UpperArm.L"), find("LowerArm.L"), find("Middle1.L")],
             });
@@ -113,7 +142,16 @@ impl GSSimFigureStrike {
             &mut self.poses,
             &mut self.rots,
         );
-        melee::apply(&mut pose, &bones, &xf(&to_figure), &key, weight);
+        melee::apply(
+            &mut pose,
+            &bones,
+            &xf(&to_figure),
+            &key,
+            weight,
+            self.body,
+            self.kind != melee::BASH,
+            &mut self.stance,
+        );
         true
     }
 }

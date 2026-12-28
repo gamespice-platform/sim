@@ -130,8 +130,35 @@ pub fn two_bone_from<P: Pose>(
     } else {
         global_pose(p, bones[2])
     };
+    two_bone_reach(
+        p,
+        [bones[0], bones[1]],
+        upper_global_parent,
+        &upper,
+        &lower,
+        wrist.origin,
+        target,
+        pole_dir,
+        weight,
+    );
+}
+
+/// [`two_bone_from`] for a chain whose end is no bone below `bones[1]` (a foot that hangs off the
+/// root): `upper` and `lower` are the two bones in skeleton space and `end` where the chain ends.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn two_bone_reach<P: Pose>(
+    p: &mut P,
+    bones: [i32; 2],
+    upper_global_parent: &Xform,
+    upper: &Xform,
+    lower: &Xform,
+    end: Vec3,
+    target: Vec3,
+    pole_dir: Vec3,
+    weight: f64,
+) {
     let a = lower.origin - upper.origin;
-    let b = wrist.origin - lower.origin;
+    let b = end - lower.origin;
     let la = a.length() as f64;
     let lb = b.length() as f64;
     let to_target = target - upper.origin;
@@ -159,8 +186,8 @@ pub fn two_bone_from<P: Pose>(
         quat_xform(q1, b).normalized(),
         (hand_goal - elbow).normalized(),
     );
-    let upper_rot = quat_normalized(quat_mul(q1, basis_rotation(&upper)));
-    let lower_rot = quat_normalized(quat_mul(quat_mul(q2, q1), basis_rotation(&lower)));
+    let upper_rot = quat_normalized(quat_mul(q1, basis_rotation(upper)));
+    let lower_rot = quat_normalized(quat_mul(quat_mul(q2, q1), basis_rotation(lower)));
     let upper_parent = basis_rotation(upper_global_parent);
     let upper_local = quat_normalized(quat_mul(quat_inverse(upper_parent), upper_rot));
     let lower_local = quat_normalized(quat_mul(quat_inverse(upper_rot), lower_rot));

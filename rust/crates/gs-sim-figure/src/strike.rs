@@ -11,9 +11,9 @@ pub const BASH_LEAN: f64 = 22.0;
 /// gun's frame: -Z forward, positive pitch muzzle up, positive yaw muzzle left.
 const BASH: [(f64, [f32; 3], [f32; 3]); 5] = [
     (0.0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
-    (0.22, [0.05, 0.08, 0.12], [20.0, -15.0, 10.0]),
-    (0.42, [-0.10, 0.10, -0.34], [28.0, 62.0, -35.0]),
-    (0.62, [-0.10, 0.07, -0.30], [20.0, 55.0, -30.0]),
+    (0.22, [0.04, 0.10, 0.16], [8.0, 30.0, -10.0]),
+    (0.42, [-0.02, 0.18, -0.24], [14.0, 30.0, -16.0]),
+    (0.62, [-0.03, 0.13, -0.22], [8.0, 28.0, -14.0]),
     (1.0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
 ];
 
@@ -64,7 +64,7 @@ mod tests {
     fn a_bash_drives_forward_and_ends_where_it_began() {
         assert!(bash(0.0).is_none() && bash(1.0).is_none());
         let (_, at) = bash(0.45).unwrap();
-        assert!(at.z < -0.25, "{}", at.z);
+        assert!(at.z < -0.2, "{}", at.z);
         let (_, back) = bash(0.999).unwrap();
         assert!(back.z.abs() < 0.01);
         assert!(bash_lean(0.45) > 0.8 * BASH_LEAN && bash_lean(0.0) == 0.0);
