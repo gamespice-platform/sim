@@ -89,3 +89,38 @@ fn a_siege_goes_blow_after_blow_until_the_prop_is_out_of_the_way() {
     assert!(!siege.tick(0.01, None, false) && siege.on().is_none());
     assert!(!siege.tick(0.01, bar, true), "it has to be stopped again");
 }
+
+#[test]
+fn a_siege_gives_up_on_a_prop_that_never_breaks() {
+    let bar = Some(Bar {
+        id: 0,
+        at: Vec3::default(),
+        toward: Vec3::new(1.0, 0.0, 0.0),
+    });
+    let mut siege = Siege::default();
+    // How many of the tenths of a second against it were spent tearing.
+    let stand = |siege: &mut Siege, seconds: i32| {
+        (0..seconds * 10)
+            .filter(|_| {
+                let asked = if siege.on().is_some() { None } else { bar };
+                siege.tick(0.1, asked, true);
+                siege.on().is_some()
+            })
+            .count()
+    };
+    let first = stand(&mut siege, 60);
+    assert!(first > 400, "it is at it all the while: {first}");
+    stand(&mut siege, 120);
+    assert_eq!(stand(&mut siege, 60), 0, "it gave up, and stays so");
+    // A hop beside it is no fresh start: only a few more blows.
+    for _ in 0..10 {
+        siege.tick(0.1, None, false);
+    }
+    assert!(stand(&mut siege, 60) < 60);
+    // Half a minute away is.
+    for _ in 0..350 {
+        siege.tick(0.1, None, false);
+    }
+    assert!(!siege.remembers());
+    assert_eq!(stand(&mut siege, 60), first);
+}

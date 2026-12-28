@@ -13,6 +13,10 @@ const SQUARE: f64 = 0.6;
 /// Seconds of standing against it before the first blow, and between two.
 const PATIENCE: f64 = 0.2;
 const SWING: f64 = 0.6;
+/// Seconds at one prop after which they give up on it: one wedged in a doorway may never break.
+const GIVE_UP: f64 = 120.0;
+/// How many times as fast they forget that, away from every prop: a hop beside it does not start it over.
+const FORGET: f64 = 4.0;
 
 /// A prop in somebody's way.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -133,6 +137,7 @@ impl Ways {
 pub struct Siege {
     stood: f64,
     swing: f64,
+    held: f64,
     on: Option<Bar>,
 }
 
@@ -142,10 +147,16 @@ impl Siege {
         self.on
     }
 
+    /// Whether it remembers a prop it stood at, near one or not.
+    pub fn remembers(&self) -> bool {
+        self.held > 0.0
+    }
+
     /// One tick: `barred` is what holds them up, `near` whether they still touch what they tore at. True when a new
     /// blow falls.
     pub fn tick(&mut self, delta: f64, barred: Option<Bar>, near: bool) -> bool {
         if self.on.is_some() {
+            self.held += delta;
             self.swing -= delta;
             if near && self.swing > 0.0 {
                 return false;
@@ -154,7 +165,10 @@ impl Siege {
             // Straight into the next blow when it is still in the way.
             self.stood = if near { PATIENCE } else { 0.0 };
         }
-        let Some(bar) = barred else {
+        if !near {
+            self.held = (self.held - delta * FORGET).max(0.0);
+        }
+        let Some(bar) = barred.filter(|_| self.held < GIVE_UP) else {
             self.stood = (self.stood - delta).max(0.0);
             return false;
         };
