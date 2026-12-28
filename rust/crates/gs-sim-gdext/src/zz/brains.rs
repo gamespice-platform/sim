@@ -798,7 +798,7 @@ impl<'a> Z<'a> {
         true
     }
 
-    fn bash_if_barred(&self, delta: f64) {
+    pub(super) fn bash_if_barred(&self, delta: f64) {
         let k = self.k;
         if self.get::<bool>(&k.bashing) {
             self.put(&k.bashing, false);
