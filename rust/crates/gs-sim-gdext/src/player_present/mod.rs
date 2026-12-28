@@ -1,7 +1,7 @@
 //! What a frame does to a drawn player, shared by the games' present batches: the movement state read in one go, a
 //! `GSHumanoidFigure` told how its player moves, and a `GSFxBeacon`'s step.
 
-mod beacon;
+pub(crate) mod beacon;
 
 use godot::classes::{Engine, Node};
 use godot::prelude::*;
