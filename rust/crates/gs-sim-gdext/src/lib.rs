@@ -521,6 +521,8 @@ mod playlot;
 mod playlot_port;
 #[cfg(feature = "airdrift")]
 mod airdrift_port;
+#[cfg(feature = "coin_grab")]
+mod coin_grab_port;
 #[cfg(all(
     feature = "killview",
     feature = "motor",
