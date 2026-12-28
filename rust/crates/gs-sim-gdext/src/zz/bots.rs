@@ -4,7 +4,8 @@
 //! and each command is written back once. The scripts keep the memory, the personas and the override hooks.
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::Script;
+use godot::classes::{Engine, Script};
+use godot::obj::Singleton;
 use godot::prelude::*;
 
 use super::bots_drive::{
@@ -864,6 +865,13 @@ impl GSSimZzBots {
             let answers = command.is_none();
             let on = command.unwrap_or_else(|| RefCounted::new_gd().upcast());
             let mut bot = Bot::new(who, memory, Cmd::load(on));
+            if !answers {
+                // Steered by hand: the view turns by the time since it was last steered, one tick at least.
+                let since = drive.now - bot.time("now", f64::NAN);
+                let tick = 1.0 / f64::from(Engine::singleton().get_physics_ticks_per_second().max(1));
+                bot.dt = if since > 0.0 { since.min(0.25) } else { tick };
+                bot.note("now", drive.now);
+            }
             let out = work(drive, &mut bot);
             if !answers {
                 bot.cmd.store();
