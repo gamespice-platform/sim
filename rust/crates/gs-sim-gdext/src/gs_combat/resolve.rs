@@ -76,7 +76,6 @@ names!(Keys {
     direction,
     distance,
     duplicate_scaled,
-    emit_limb = "_emit_limb_hit",
     enabled,
     entity_killed,
     exclude,
@@ -205,6 +204,13 @@ names!(Keys {
     weapon_id,
     world = "_world",
     world_ray = "_world_ray",
+    is_critical,
+    same_team = "_same_team",
+    limb_hit,
+    limb_min_damage,
+    limb_target_fn,
+    hit_limb,
+    hit,
 });
 
 thread_local! {
@@ -272,10 +278,14 @@ fn entry(of: &VarDictionary, id: i64) -> Option<Obj> {
 }
 
 /// The game's team lookup; every entity is on no team without one.
-struct Teams(Option<Callable>);
+struct Teams(Option<Callable>, Option<bool>);
 
 impl Sides for Teams {
     fn team_of(&self, entity: i64) -> i64 {
+        // A resolver's own `_same_team` has answered: both on one team, or neither on any.
+        if let Some(same) = self.1 {
+            return i64::from(same);
+        }
         self.0
             .as_ref()
             .and_then(|f| f.call(&[entity.to_variant()]).try_to().ok())
@@ -774,7 +784,7 @@ impl Desk {
             manager: manager.clone(),
             adjust: callable(&resolver, &k.adjust),
             observer: callable(&trace, &k.ray_observer),
-            teams: Teams(teams),
+            teams: Teams(teams, None),
             pure: Resolver {
                 rules,
                 groups,
@@ -1486,8 +1496,7 @@ impl Desk {
         let rules = &self.pure.rules;
         if row.is_self_inflicted() {
             out.push(("self", kind.self_scale));
-        } else if self.teams.0.is_some()
-            && Resolver::are_team_mates(&self.teams, row.attacker, row.victim)
+        } else if Resolver::are_team_mates(&self.teams, row.attacker, row.victim)
         {
             out.push(("friendly", rules.friendly_scale * kind.friendly_scale));
         }
@@ -1565,7 +1574,7 @@ impl Desk {
             self.manager
                 .emit_signal(&k.damage_applied, &[damage.to_variant()]);
             if !read::<StringName>(&damage, &k.limb).is_empty() {
-                self.manager.call(&k.emit_limb, &[damage.to_variant()]);
+                limb_hit(k, &mut self.manager, &damage);
             }
             if read(&damage, &k.lethal) {
                 died = true;
@@ -1737,6 +1746,277 @@ pub(crate) fn resolve_all(manager: &Obj, shots: &VarArray) {
     });
 }
 
+impl Desk {
+    /// A desk for judging one damage by `resolver`'s stock rules: no manager, bodies or trace behind it.
+    fn bench(k: &Keys, resolver: &Obj) -> Option<Self> {
+        let rules = rules_of(k, &held::<Object>(resolver, &k.rules)?);
+        let (groups, own_groups) = groups_of(k, resolver);
+        Some(Self {
+            manager: resolver.clone(),
+            config: resolver.clone(),
+            trace: resolver.clone(),
+            adjust: callable(resolver, &k.adjust),
+            observer: None,
+            teams: Teams(callable(resolver, &k.team_of), None),
+            pure: Resolver {
+                rules,
+                groups,
+                ..Resolver::default()
+            },
+            own_groups,
+            sets: VarDictionary::new(),
+            owners: VarDictionary::new(),
+            bodies: Bodies::default(),
+            script: None,
+            own_resolver: false,
+            immunity: held::<Object>(resolver, &k.immunity),
+            resolver: resolver.clone(),
+            stale: false,
+        })
+    }
+}
+
+/// `GSDamageResolver.resolve`'s stock rules on one damage. A class's own `is_critical` and `_same_team` are asked.
+fn judge(k: &Keys, resolver: &Obj, damage: &mut Obj) {
+    let Some(mut desk) = Desk::bench(k, resolver) else {
+        return;
+    };
+    let Some(kind) = held::<Object>(damage, &k.kind) else {
+        write(damage, &k.refused, true);
+        write(damage, &k.refusal, &GString::from("no damage type"));
+        write(damage, &k.amount, 0.0);
+        return;
+    };
+    let own = RESOLVERS.own(resolver);
+    let own_critical = own & (1 << 1) != 0;
+    let attacker: i64 = read(damage, &k.attacker);
+    let victim: i64 = read(damage, &k.victim);
+    if own & (1 << 4) != 0 {
+        desk.teams.1 = Some(
+            resolver
+                .clone()
+                .call(&k.same_team, &[attacker.to_variant(), victim.to_variant()])
+                .booleanize(),
+        );
+    }
+    if own_critical {
+        desk.pure.rules.critical_headshots = false;
+        desk.pure.rules.critical_chance = 0.0;
+    }
+    desk.pure.types = vec![type_of(k, &kind)];
+    let weapon: StringName = read(damage, &k.weapon_id);
+    desk.pure.weapons = vec![weapon.to_string()];
+    let group: StringName = read(damage, &k.hit_group);
+    let mut context: VarDictionary = read(damage, &k.context);
+    let row = Damage {
+        group: numbered(&group, &mut desk.own_groups),
+        point: vec(read(damage, &k.point)),
+        direction: vec(read(damage, &k.direction)),
+        distance: read(damage, &k.distance),
+        tick: read(damage, &k.tick),
+        weapon: Some(0),
+        ignores_teams: context
+            .get("ignores_teams")
+            .is_some_and(|v| v.booleanize()),
+        ..Damage::new(attacker, victim, read(damage, &k.amount), Some(0))
+    };
+    desk.settle(k, damage, &mut context, row, Vec::new());
+    if own_critical
+        && !read::<bool>(damage, &k.refused)
+        && resolver
+            .clone()
+            .call(&k.is_critical, &[damage.to_variant()])
+            .booleanize()
+    {
+        write(damage, &k.critical, true);
+        let scaled = read::<f64>(damage, &k.amount) * desk.pure.rules.critical_scale;
+        write(damage, &k.amount, scaled);
+    }
+}
+
+/// The damage limb `limb` needs before it counts: its own entry, else `default`, else 0.
+fn threshold(k: &Keys, manager: &Obj, limb: &StringName) -> f64 {
+    let table = dictionary(manager, &k.limb_min_damage);
+    table
+        .get(limb.to_string())
+        .or_else(|| table.get(limb.clone()))
+        .or_else(|| table.get("default"))
+        .and_then(|v| {
+            v.try_to::<f64>()
+                .ok()
+                .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
+        })
+        .unwrap_or(0.0)
+}
+
+/// Announces a hit on a tagged limb and passes it to whoever the game says has limbs.
+fn limb_hit(k: &Keys, manager: &mut Obj, damage: &Obj) {
+    let limb: StringName = read(damage, &k.limb);
+    let amount: f64 = read(damage, &k.amount);
+    if limb.is_empty() || amount < threshold(k, manager, &limb) {
+        return;
+    }
+    let context: VarDictionary = read(damage, &k.context);
+    let Some(entity) = context
+        .get("entity")
+        .and_then(|v| v.try_to::<Option<Gd<Node>>>().ok().flatten())
+        .filter(|e| e.is_instance_valid())
+    else {
+        return;
+    };
+    let point: Vector3 = read(damage, &k.point);
+    let impulse = read::<Vector3>(damage, &k.direction) * amount as f32;
+    let told = [
+        limb.to_variant(),
+        point.to_variant(),
+        amount.to_variant(),
+        impulse.to_variant(),
+    ];
+    let mut args = vec![entity.to_variant()];
+    args.extend_from_slice(&told);
+    manager.emit_signal(&k.limb_hit, &args);
+    let Some(lookup) = callable(manager, &k.limb_target_fn) else {
+        return;
+    };
+    let Some(mut target) = lookup
+        .call(&[entity.to_variant()])
+        .try_to::<Option<Obj>>()
+        .ok()
+        .flatten()
+    else {
+        return;
+    };
+    if target.has_method(&k.hit_limb) {
+        target.call(&k.hit_limb, &told);
+    } else if target.has_method(&k.hit) {
+        target.call(&k.hit, &told[1..]);
+    }
+}
+
+/// `GSCombatManager.apply_damage`: a damage no weapon dealt, resolved, applied and announced.
+fn deal(k: &Keys, manager: &mut Obj, damage: &mut Obj) {
+    let Some(mut resolver) = held::<Object>(manager, &k.resolver) else {
+        return;
+    };
+    if held::<Object>(damage, &k.kind).is_none() {
+        let types = dictionary(manager, &k.damage_types);
+        let fallback = held::<Object>(manager, &k.config)
+            .map(|c| read::<StringName>(&c, &k.default_damage_type))
+            .unwrap_or_default();
+        let kind = [StringName::default(), fallback]
+            .iter()
+            .find_map(|n| types.get(n.clone())?.try_to::<Option<Obj>>().ok().flatten());
+        write(damage, &k.kind, kind);
+    }
+    if RESOLVERS.own(&resolver) != 0 {
+        resolver.call(&k.resolve, &[damage.to_variant()]);
+    } else {
+        judge(k, &resolver, damage);
+    }
+    if !read::<bool>(manager, &k.is_authority) || read::<bool>(damage, &k.refused) {
+        return;
+    }
+    let victim: i64 = read(damage, &k.victim);
+    let Some(mut health) = entry(&dictionary(manager, &k.healths), victim) else {
+        write(damage, &k.refused, true);
+        let why = format!("no health registered for victim {victim}");
+        write(damage, &k.refusal, &GString::from(&why));
+        write(damage, &k.amount, 0.0);
+        return;
+    };
+    if HEALTHS.own(&health) == 0 {
+        hurt(k, &mut health, damage, victim);
+    } else {
+        health.call(&StringName::from("apply"), &[damage.to_variant()]);
+    }
+    if read(damage, &k.refused) {
+        return;
+    }
+    manager.emit_signal(&k.damage_applied, &[damage.to_variant()]);
+    if read(damage, &k.lethal) {
+        manager.emit_signal(
+            &k.entity_killed,
+            &[victim.to_variant(), damage.to_variant()],
+        );
+    }
+}
+
+/// `GSCombatManager.explode`: everybody in reach whom no wall covers, nearest first. `out` is the script's array.
+#[allow(clippy::too_many_arguments)]
+fn blast(
+    k: &Keys,
+    manager: &mut Obj,
+    centre: Vector3,
+    radius: f64,
+    full: f64,
+    attacker: i64,
+    kind: Option<Obj>,
+    tick: i64,
+    out: &mut Variant,
+) {
+    let Some(mut desk) = Desk::open(k, manager) else {
+        return;
+    };
+    let kind = kind.or_else(|| {
+        let types = dictionary(manager, &k.damage_types);
+        let fallback: StringName = read(&desk.config, &k.default_damage_type);
+        [StringName::default(), fallback]
+            .iter()
+            .find_map(|n| types.get(n.clone())?.try_to::<Option<Obj>>().ok().flatten())
+    });
+    let scale: f64 = read(&desk.config, &k.damage_scale);
+    write(&mut desk.trace, &k.exclude, &VarArray::new());
+    if let Some(observer) = callable(&desk.trace, &k.sphere_observer) {
+        observer.call(&[centre.to_variant(), radius.to_variant()]);
+    }
+    let mut space = Space::new(k, &desk.trace);
+    let mut caught = Vec::new();
+    for at in 0..desk.bodies.nodes.len() {
+        let bounds = &desk.bodies.sets[at];
+        if f64::from(vector(bounds.centre).distance_to(centre)) > bounds.radius + radius {
+            continue;
+        }
+        let Some(closest) = desk.bodies.nearest(k, at, centre, radius) else {
+            continue;
+        };
+        let distance = f64::from(centre.distance_to(closest));
+        let open = distance <= 0.0001
+            || space
+                .ray(v3(centre), v3((closest - centre).normalized()), distance)
+                .is_none();
+        if open {
+            caught.push((distance, desk.bodies.ids[at], closest));
+        }
+    }
+    space.close(k);
+    caught.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (distance, victim, closest) in caught {
+        let amount = full * (1.0 - (distance / radius.max(0.001)).clamp(0.0, 1.0));
+        if victim == 0 || amount <= 0.0 {
+            continue;
+        }
+        let Some(mut damage) = desk.new_damage(k) else {
+            return;
+        };
+        let dir = if closest == centre {
+            Vector3::ZERO
+        } else {
+            (closest - centre).normalized()
+        };
+        write(&mut damage, &k.attacker, attacker);
+        write(&mut damage, &k.victim, victim);
+        write(&mut damage, &k.amount, amount * scale);
+        write(&mut damage, &k.base_amount, amount * scale);
+        write(&mut damage, &k.kind, kind.clone());
+        write(&mut damage, &k.hit_group, &StringName::from("generic"));
+        write(&mut damage, &k.point, closest);
+        write(&mut damage, &k.direction, dir);
+        write(&mut damage, &k.tick, tick);
+        deal(k, manager, &mut damage);
+        out.call("append", &[damage.to_variant()]);
+    }
+}
+
 /// `GSCombatManager`'s shots, for its script to hand over.
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
@@ -1756,6 +2036,73 @@ impl GSSimCombatShots {
                 desk.shot(k, &mut shot, view_tick);
             }
         });
+    }
+
+    /// `GSDamageResolver.resolve` for a damage no shot carries.
+    #[func]
+    fn judge(&self, resolver: Obj, mut damage: Obj) {
+        crate::calls::hit("GSSimCombatShots.judge");
+        KEYS.with(|k| judge(k, &resolver, &mut damage));
+    }
+
+    /// `apply_damage`.
+    #[func]
+    fn apply_damage(&self, mut manager: Obj, mut damage: Obj) {
+        crate::calls::hit("GSSimCombatShots.apply_damage");
+        KEYS.with(|k| deal(k, &mut manager, &mut damage));
+    }
+
+    /// `explode`; the damages are appended to `out`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn explode(
+        &self,
+        mut manager: Obj,
+        centre: Vector3,
+        radius: f64,
+        damage_amount: f64,
+        attacker: i64,
+        kind: Option<Obj>,
+        tick: i64,
+        mut out: Variant,
+    ) {
+        crate::calls::hit("GSSimCombatShots.explode");
+        KEYS.with(|k| {
+            blast(
+                k,
+                &mut manager,
+                centre,
+                radius,
+                damage_amount,
+                attacker,
+                kind,
+                tick,
+                &mut out,
+            );
+        });
+    }
+
+    /// `pass_through_sets`, appended to `out`.
+    #[func]
+    fn pass_through_sets(&self, manager: Obj, shot: Obj, mut out: Variant) {
+        crate::calls::hit("GSSimCombatShots.pass_through_sets");
+        KEYS.with(|k| {
+            let Some(mut desk) = Desk::open(k, &manager) else {
+                return;
+            };
+            let flight = desk.flight(k, &shot);
+            let mut skip = vec![false; desk.bodies.nodes.len()];
+            desk.pass_through(k, &shot, &flight, &mut skip);
+            for (node, _) in desk.bodies.nodes.iter().zip(&skip).filter(|(_, s)| **s) {
+                out.call("append", &[node.to_variant()]);
+            }
+        });
+    }
+
+    #[func]
+    fn limb_threshold(&self, manager: Obj, limb: StringName) -> f64 {
+        crate::calls::hit("GSSimCombatShots.limb_threshold");
+        KEYS.with(|k| threshold(k, &manager, &limb))
     }
 
     /// Every shot of a tick, in order, against the present.
