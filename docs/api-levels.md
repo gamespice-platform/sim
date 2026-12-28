@@ -273,3 +273,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 270 | GSSimAnimGraph.leaving |
 | 271 | GSSimHitFlinch.drive_with, GSSimDeadlines.file/start/poll, GSSimNpcLodDials |
 | 272 | GSSimSurfHooks.open/turn, GSSimBotSeat.tell_last; bot hook asks in Rust |
+| 273 | GSSimCombatShots and the shot rows log `trace_shots` damages themselves, through the manager's `_log_damage` |

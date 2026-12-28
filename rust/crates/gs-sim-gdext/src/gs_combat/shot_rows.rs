@@ -10,7 +10,8 @@ use godot::prelude::*;
 use gs_sim_damage::{Side, side_of};
 
 use super::resolve::{
-    DAMAGE, HEALTHS, KEYS, Keys, Obj, callable, dictionary, entry, hurt, list, named, vec,
+    DAMAGE, HEALTHS, KEYS, Keys, Obj, callable, dictionary, entry, hurt, list, log_damages, named,
+    vec,
 };
 use super::seats::GSSimBodySeats;
 use crate::names::{held, names, read, write};
@@ -304,7 +305,7 @@ impl GSSimShotRows {
                 add(&mut manager, &k.shots_resolved, 1);
                 add(&mut native, &o.shots, 1);
                 if held::<Object>(&manager, &k.config).is_some_and(|c| read(&c, &k.trace_shots)) {
-                    manager.call(&k.log_damages, &[shot.to_variant()]);
+                    log_damages(k, &mut manager, &shot);
                 }
                 manager.emit_signal(&k.shot_resolved, &[shot.to_variant()]);
             });

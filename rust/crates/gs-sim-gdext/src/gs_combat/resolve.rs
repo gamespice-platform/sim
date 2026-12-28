@@ -118,7 +118,7 @@ names!(Keys {
     lethal_is_final,
     limb,
     limiter = "_shot_limiter",
-    log_damages = "_log_damages",
+    log_damage = "_log_damage",
     make_limiter = "_make_limiter",
     material,
     material_fn,
@@ -270,6 +270,13 @@ pub(super) fn list(of: &Gd<impl Inherits<Object>>, name: &StringName) -> VarArra
         .try_to::<AnyArray>()
         .map(any_dict::array)
         .unwrap_or_default()
+}
+
+/// The `trace_shots` diagnostic: each damage of the shot goes to the manager's log.
+pub(super) fn log_damages(k: &Keys, manager: &mut Obj, shot: &Obj) {
+    for damage in list(shot, &k.damages).iter_shared() {
+        manager.call(&k.log_damage, &[damage]);
+    }
 }
 
 pub(super) fn dictionary(of: &Gd<impl Inherits<Object>>, name: &StringName) -> VarDictionary {
@@ -917,7 +924,7 @@ impl Desk {
         let count: i64 = read(&self.manager, &k.shots_resolved);
         write(&mut self.manager, &k.shots_resolved, count + 1);
         if read(&self.config, &k.trace_shots) {
-            self.manager.call(&k.log_damages, &[shot.to_variant()]);
+            log_damages(k, &mut self.manager, shot);
         }
         self.manager
             .emit_signal(&k.shot_resolved, &[shot.to_variant()]);
