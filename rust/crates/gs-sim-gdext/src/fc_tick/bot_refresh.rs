@@ -22,6 +22,7 @@ static CTF: Stock = Stock::new("gs_objective_ctf.gd", &[]);
 static MANAGER: Stock = Stock::new("gs_objective_manager.gd", &[]);
 
 names!(Names {
+    aim,
     applies,
     begin,
     bind,
@@ -58,7 +59,6 @@ names!(Names {
     objective,
     objectives,
     of,
-    owner_team,
     pair_sight,
     personas = "_personas",
     personas_for,
@@ -73,13 +73,11 @@ names!(Names {
     players_by_id = "_players",
     position,
     pvs,
-    radius,
     rated = "_rated",
     refresh,
     scan_budget,
     scan_every,
     set_flag,
-    set_point,
     set_rows,
     sight_far,
     sight_far_reuse,
@@ -345,15 +343,12 @@ impl GSSimFcBotTick {
         let Some(mut ctf) = ctf else {
             let hill = objectives.and_then(|o| self.hill_of(k, &o));
             let area = hill.as_ref().and_then(|hill| path(hill, &["def", "area"]));
-            if let (Some(hill), Some(area)) = (hill, area) {
+            if let (Some(hill), Some(_)) = (hill, area) {
                 if let Some(mut objective) = self.objective_of(k, world) {
-                    objective.call(
-                        &k.set_point,
-                        &[
-                            area.get(&k.centre),
-                            area.get(&k.radius),
-                            hill.get(&k.owner_team),
-                        ],
+                    // FcControlPoints.aim: beside the bomb target that wins the point, else its area.
+                    self.script("points").call(
+                        &k.aim,
+                        &[objective.to_variant(), game.to_variant(), hill.to_variant()],
                     );
                 }
             } else if let Some(mut objective) = held::<Object>(world, &k.objective) {
