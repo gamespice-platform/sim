@@ -1,6 +1,7 @@
 //! The tick end of `GSSimRosterTick` (`batch_apply_cols`, then `_end_plain`): a plain player's answered columns published once
 //! into its state, its motor's and controller's bookkeeping, the scene nodes and the event rows.
 
+use crate::player_controller::controller_row;
 use crate::roster_tick::{
     AIR, COLS, GROUND, GSSimRosterTick, MODE, Names, YAW, add, field, is, packed, put, vec3,
 };
@@ -336,7 +337,7 @@ impl GSSimRosterTick {
             nodes.push((node, vec3(n, 0)));
         }
         if !c.get(&k._capsule).is_nil() {
-            c.call(&k._apply_collider, &[s.to_variant()]);
+            controller_row::collider(c, s);
         }
         if !replaying {
             let air = if n[MODE] as i64 == AIR {
@@ -347,13 +348,9 @@ impl GSSimRosterTick {
             put(s, &k.airborne_time, air);
         }
         if observes && let Some(mut stats) = field::<Gd<Object>>(c, &k.stats) {
-            let args = [
-                s.to_variant(),
-                c.get(&k.current_command),
-                c.get(&k._stats_previous),
-                delta.to_variant(),
-            ];
-            stats.call(&k.observe, &args);
+            if let Some(command) = field::<Gd<Object>>(c, &k.current_command) {
+                controller_row::tell_stats(&mut stats, s, &command, &c.get(&k._stats_previous), delta);
+            }
         }
         Some([
             i as f64,

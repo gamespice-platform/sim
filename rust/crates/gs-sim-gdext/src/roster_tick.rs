@@ -60,8 +60,7 @@ names! {
     // A controller.
     motor, state, tunables, body, current_command, _previous_state, _started, drive, _external_velocity, _replaying,
     _position_two_back, _before_f, _before_surface, _before_launches, _before_dashes, _before_wall_jumps, _tick,
-    _body_node, _capsule, _apply_collider, _ev_side, event_entity, _last_modifiers, observe_stats, stats, _stats_previous,
-    observe,
+    _body_node, _capsule, _ev_side, event_entity, _last_modifiers, observe_stats, stats, _stats_previous,
     // A state and a command.
     _f, surface, modifiers, airborne_time, tick, pitch, ground_ticks, sprinting, stamina, stamina_exhausted,
     stamina_delay_left, batch_dirty, mark_dirty, buttons, r#move, yaw,

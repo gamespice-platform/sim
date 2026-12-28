@@ -223,6 +223,7 @@ const MODULES := {
 	&"fc_move_speed": &"GSSimFcMoveSpeed",
 	&"shot_rows": &"GSSimShotRows",
 	&"fc_touch": &"GSSimFcTouch",
+	&"fps_controller_tick": &"GSSimFpsControllerTick",
 	&"tps": &"GSSimTps",
 	&"sampler": &"GSSimSampler",
 	&"bot_spacing": &"GSSimBotSpacing",
