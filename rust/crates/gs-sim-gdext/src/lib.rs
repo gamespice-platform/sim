@@ -188,6 +188,8 @@ mod figure_rig;
 #[cfg(feature = "figure")]
 mod figure_steps;
 #[cfg(feature = "figure")]
+mod figure_tick;
+#[cfg(feature = "figure")]
 mod figure_ticks;
 #[cfg(feature = "figure")]
 mod finger_ease;

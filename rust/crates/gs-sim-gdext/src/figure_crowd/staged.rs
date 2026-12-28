@@ -70,7 +70,7 @@ const CLIP_LAND: usize = 10;
 const CLIP_AIR_TUCK: usize = 21;
 
 names! {
-    _apply_support, _details, _lift_body, _mesh, _mind_told, _overlay_stopping, _regrip, _shrunk, _skeleton_up,
+    _apply_support, _details, _mesh, _mind_told, _overlay_stopping, _regrip, _shrunk, _skeleton_up,
     _step_join, _step_shut, _stop_time, _stride_for, _stride_fraction, _strides, _tell_sprint, _worn_step, crawl,
     crouched, downed_clips, mesh, ready_pose, settle, side, step, stop_action, wall, wall_running,
 }
@@ -634,7 +634,9 @@ impl GSSimFigureSteps {
         }
         for entry in &told[lifts..details] {
             if let Some(f) = at(*entry) {
-                call(&f, &k.n._lift_body, &[]);
+                if let Ok(mut node) = f.try_cast::<Node3D>() {
+                    crate::figure_tick::stand(&mut node);
+                }
             }
         }
 

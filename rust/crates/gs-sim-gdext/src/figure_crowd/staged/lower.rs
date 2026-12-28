@@ -37,7 +37,7 @@ const MOVE_OUT: f64 = 0.18;
 const MOVE_LANDS: f64 = 0.15;
 
 names! {
-    _apply_swim, _cap, _hand, _leg_turns, _lift_at, _mesh_layers, _model_transform, _raw, _shadow,
+    _apply_swim, _cap, _hand, _leg_turns, _mesh_layers, _raw, _shadow,
     _left, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, dash,
     direction, ease_seconds, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
     launch, posed, punch, slash, stab, strength, strike, strike_turn_rate, velocity, vertical, wall_jump,
@@ -122,42 +122,14 @@ fn on_wall(k: &Kit, n: &Names, f: &Script, run: &Script, delta: f64) -> f64 {
 }
 
 /// Puts the model on the floor under it. A body that has not moved asks the world nothing.
-fn lift(k: &Kit, n: &Names, f: &Script, state: Option<usize>, native: bool) {
-    let node = f.clone().try_cast::<Node3D>().ok().filter(|node| node.is_inside_tree());
-    let at = node.as_ref().map_or(Vector3::splat(f32::INFINITY), |node| node.get_global_position());
-    let Some(mut model) = field::<Gd<Node3D>>(f, &k.b._model) else {
-        set(f, &n._lift_at, at);
+fn lift(k: &Kit, f: &Script, state: Option<usize>, native: bool) {
+    let Ok(mut node) = f.clone().try_cast::<Node3D>() else {
         return;
     };
     let allowed = part(f, &k.b._skeleton).is_some()
         && !(yes(f, &k.b.seated) || yes(f, &k.b.driving))
         && !matches!(state, Some(SWIM | CLIMB | DEAD));
-    let mask = field::<i64>(f, &k.b.floor_mask).unwrap_or(0);
-    let reach = real(f, &k.b.floor_reach);
-    if at.is_finite()
-        && at == vec(f, &n._lift_at)
-        && allowed == yes(f, &k.b._lift_allowed)
-        && field::<i64>(f, &k.b._lift_mask) == Some(mask)
-        && reach == real(f, &k.b._lift_reach)
-    {
-        return;
-    }
-    set(f, &n._lift_at, at);
-    set(f, &k.b._lift_allowed, allowed);
-    set(f, &k.b._lift_mask, mask);
-    set(f, &k.b._lift_reach, reach);
-    let lifted = match &node {
-        Some(node) if allowed && native => floor_under(node, at, mask, reach),
-        _ => 0.0,
-    };
-    if lifted == real(f, &k.b.floor_lift) {
-        return;
-    }
-    set(f, &k.b.floor_lift, lifted);
-    if let Ok(placed) = call(f, &n._model_transform, &[]).try_to::<Transform3D>() {
-        model.set_transform(placed);
-    }
-    set(f, &k.b._frame_tf_ok, false);
+    crate::figure_tick::lift(&mut node, field(f, &k.b._model), allowed, native);
 }
 
 /// Feet that may be held to a floor.
@@ -431,7 +403,7 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
     let lift_before = real(f, &k.b.floor_lift);
 
     if weight <= 0.0 && run_weight <= 0.0 {
-        lift(k, n, f, state, native);
+        lift(k, f, state, native);
         let told = !f.get(&k.b._lower_tune).booleanize() || call(f, &n._tell_limits, &[]).booleanize();
         if told {
             let shoes = seen
@@ -465,7 +437,7 @@ fn lower_figure(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script)
         Some(skeleton) if against => skeleton.get_global_transform().affine_inverse(),
         _ => Transform3D::IDENTITY,
     };
-    lift(k, n, f, state, native);
+    lift(k, f, state, native);
     let shoes = seen && run_weight <= 0.0;
     let all = Whole {
         wall: against.then(|| to_skeleton * wall),
