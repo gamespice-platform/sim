@@ -1023,6 +1023,8 @@ mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
 #[cfg(feature = "survivors")]
+mod zz_turn;
+#[cfg(feature = "survivors")]
 mod zz_walkers;
 #[cfg(feature = "zombie")]
 mod zz_world_wire;
