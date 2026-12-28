@@ -1,16 +1,25 @@
 //! What Buses from Hell's bots ask of the bowl: `GSSimBusRoads` (the way round an obstacle, the clear floor),
 //! `GSSimBusStreets` (the street route's grid and lines) and `GSSimBusLookout` (the block ahead, the nearest runner).
 //!
-//! Each answers as the script does, to the bit. The script keeps the ramp, the engine's path search and every decision.
+//! The game keeps the engine's path search.
 
 use godot::builtin::AnyArray;
 use godot::classes::Node3D;
 use godot::prelude::*;
+use gs_sim_buses::ramp::{Ramp, Slab};
 use gs_sim_buses::roads::{self, Disc, Flat, Roads};
 use gs_sim_buses::streets::{Rect, Streets};
 
 fn flat(v: Vector3) -> Flat {
     [v.x, v.z]
+}
+
+fn spot(v: Vector3) -> [f32; 3] {
+    [v.x, v.y, v.z]
+}
+
+fn vector([x, y, z]: [f32; 3]) -> Vector3 {
+    Vector3::new(x, y, z)
 }
 
 fn discs(centres: &PackedVector3Array, radii: &PackedFloat32Array) -> Vec<Disc> {
@@ -29,6 +38,7 @@ fn discs(centres: &PackedVector3Array, radii: &PackedFloat32Array) -> Vec<Disc> 
 #[class(base = RefCounted, init)]
 pub struct GSSimBusRoads {
     roads: Roads,
+    ramp: Ramp,
 }
 
 #[godot_api]
@@ -67,6 +77,56 @@ impl GSSimBusRoads {
     fn clear_at(&self, at: Vector3) -> f64 {
         crate::calls::hit("GSSimBusRoads.clear_at");
         self.roads.clear_at(flat(at))
+    }
+
+    /// Holds the ramp: `up` the normal of its top, `on` a point on it, `foot` where it meets the floor. Without
+    /// `standing` the bowl has no ramp.
+    #[func]
+    fn set_ramp(&mut self, standing: bool, up: Vector3, on: Vector3, foot: Vector3, radius: f64) {
+        crate::calls::hit("GSSimBusRoads.set_ramp");
+        self.ramp = Ramp {
+            slab: standing.then(|| Slab {
+                up: spot(up),
+                on: spot(on),
+            }),
+            foot: spot(foot),
+            radius,
+        };
+    }
+
+    /// `target`, moved aside when the straight line at it goes through an obstacle or the ramp.
+    #[func]
+    fn steer_around(&self, from: Vector3, target: Vector3, clearance: f64) -> Vector3 {
+        crate::calls::hit("GSSimBusRoads.steer_around");
+        vector(self.ramp.steer_around(&self.roads, spot(from), spot(target), clearance))
+    }
+
+    /// Whether a bus at `from` has to go up the ramp to get at `target`.
+    #[func]
+    fn ramp_bound(&self, from: Vector3, target: Vector3) -> bool {
+        crate::calls::hit("GSSimBusRoads.ramp_bound");
+        self.ramp.bound(spot(from), spot(target))
+    }
+
+    /// Whether a bus at `from` is on the ramp or in the strip in front of its foot.
+    #[func]
+    fn lining_up(&self, from: Vector3) -> bool {
+        crate::calls::hit("GSSimBusRoads.lining_up");
+        self.ramp.lining_up(spot(from))
+    }
+
+    /// Where in front of the ramp's foot a bus turns round.
+    #[func]
+    fn turn_point(&self) -> Vector3 {
+        crate::calls::hit("GSSimBusRoads.turn_point");
+        vector(self.ramp.turn_point(&self.roads))
+    }
+}
+
+impl GSSimBusRoads {
+    /// A copy of the bowl for one tick, so that nothing here is borrowed while a script answers.
+    pub(crate) fn ground(&self) -> (Roads, Ramp) {
+        (self.roads.clone(), self.ramp)
     }
 }
 
@@ -150,7 +210,7 @@ impl GSSimBusLookout {
     /// Where the nearest held block lies across the way of a bus at `at` facing the level unit `forward`: under `reach`
     /// ahead, no further than `to_goal`, within `half` of its line. `Vector3.INF` with none.
     #[func]
-    fn block_ahead(
+    pub(crate) fn block_ahead(
         &self,
         at: Vector3,
         forward: Vector3,

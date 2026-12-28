@@ -226,6 +226,7 @@ const MODULES := {
 	&"bus_roads": &"GSSimBusRoads",
 	&"bus_streets": &"GSSimBusStreets",
 	&"bus_lookout": &"GSSimBusLookout",
+	&"bus_pilot": &"GSSimBusPilot",
 	&"vehicles": &"GSSimVehicles",
 	&"vehicle_breakage": &"GSSimVehicleBreakage",
 	&"vehicle_craft": &"GSSimVehicleCraft",
