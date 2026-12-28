@@ -34,6 +34,8 @@ const MODULES := {
 	&"weapon": &"GSSimWeaponSpread",
 	&"weapon_idle": &"GSSimWeaponIdleBatch",
 	&"weapon_lanes": &"GSSimWeaponLanes",
+	&"arsenal_turn": &"GSSimArsenalTurn",
+	&"weapon_fired": &"GSSimWeaponFired",
 	&"weapon_show": &"GSSimWeaponShow",
 	&"view_lights": &"GSSimViewLights",
 	&"tree_watch": &"GSSimTreeWatch",

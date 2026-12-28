@@ -210,6 +210,7 @@ mod gs_combat;
 #[cfg(feature = "net_history")]
 mod gs_core;
 mod gs_fx;
+mod gs_weapon;
 #[cfg(feature = "grid2d")]
 mod grid2d;
 #[cfg(feature = "audio")]
