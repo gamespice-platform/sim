@@ -81,7 +81,7 @@ impl Held {
     }
 }
 
-fn near(a: f32, b: f32) -> bool {
+pub(crate) fn near(a: f32, b: f32) -> bool {
     a == b || (a - b).abs() < (EPSILON * a.abs()).max(EPSILON)
 }
 
@@ -129,7 +129,7 @@ impl Body {
     }
 }
 
-#[derive(GodotClass)]
+#[derive(Default, GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimBodyTurns {
     bodies: Vec<Option<Body>>,
@@ -143,7 +143,7 @@ impl GSSimBodyTurns {
     /// [param upright] is 1 where no turn of the body changes the rig. False, with nothing kept, when
     /// the two do not match. The rigs count as sent unturned.
     #[func]
-    fn set_bodies(&mut self, set_nodes: VarArray, upright: PackedByteArray) -> bool {
+    pub(crate) fn set_bodies(&mut self, set_nodes: VarArray, upright: PackedByteArray) -> bool {
         crate::calls::hit("GSSimBodyTurns.set_bodies");
         self.bodies.clear();
         self.held.clear();
@@ -165,7 +165,7 @@ impl GSSimBodyTurns {
 
     /// The first row whose body is missing, leans or is scaled; -1 when all stand.
     #[func]
-    fn check(&mut self) -> i64 {
+    pub(crate) fn check(&mut self) -> i64 {
         crate::calls::hit("GSSimBodyTurns.check");
         for (i, body) in self.bodies.iter_mut().enumerate() {
             let Some(body) = body else { continue };
@@ -185,7 +185,7 @@ impl GSSimBodyTurns {
     /// [param sets] with the transform of every rig whose body faces elsewhere than it was sent with;
     /// empty when none does.
     #[func]
-    fn turned(&mut self, mut sets: PackedFloat64Array) -> PackedFloat64Array {
+    pub(crate) fn turned(&mut self, mut sets: PackedFloat64Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimBodyTurns.turned");
         let mut any = false;
         for (i, body) in self.bodies.iter_mut().enumerate() {
@@ -212,7 +212,7 @@ impl GSSimBodyTurns {
     /// for a row that is not asked, and five numbers `[alive, set revision, owner's instance id, guard
     /// revision, guest]`. False, with nothing kept, when the rows do not match the bodies.
     #[func]
-    fn hold(&mut self, healths: VarArray, numbers: PackedInt64Array) -> bool {
+    pub(crate) fn hold(&mut self, healths: VarArray, numbers: PackedInt64Array) -> bool {
         crate::calls::hit("GSSimBodyTurns.hold");
         self.held.clear();
         if healths.len() != self.bodies.len() || numbers.len() != healths.len() * HELD_ROW {
@@ -247,7 +247,7 @@ impl GSSimBodyTurns {
     /// as before. With [param fired], asked before a shot is traced: zones on for the living and off
     /// for the dead, and no health rule moved. False when nothing is held.
     #[func]
-    fn still(&self, fired: bool) -> bool {
+    pub(crate) fn still(&self, fired: bool) -> bool {
         crate::calls::hit("GSSimBodyTurns.still");
         self.held.len() == self.bodies.len()
             && !self.held.is_empty()

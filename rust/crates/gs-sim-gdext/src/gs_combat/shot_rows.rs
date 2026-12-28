@@ -10,6 +10,7 @@ use godot::prelude::*;
 use gs_sim_damage::{Side, side_of};
 
 use super::resolve::{DAMAGE, HEALTHS, KEYS, Keys, Obj, callable, dictionary, entry, hurt, list, named, vec};
+use super::seats::GSSimBodySeats;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 
@@ -36,7 +37,7 @@ const ROUNDS_REFUSED: &str = "a weapon's rounds were refused";
 static SETS: Stock = Stock::new("gs_hitbox_set.gd", &[]);
 
 names!(Own {
-    boxes,
+    bodies = "_bodies",
     coarse_neck = "neck",
     coarse_stomach = "stomach",
     coarse_chest = "chest",
@@ -48,8 +49,6 @@ names!(Own {
     clear,
     append,
     defs,
-    groups = "_groups",
-    guests = "_guests",
     handed_back,
     hit_side,
     hits,
@@ -64,7 +63,6 @@ names!(Own {
     mismatches,
     refused_rows = "refused",
     right,
-    seats = "_seats",
     set_rounds,
     shots,
     shots_until,
@@ -418,7 +416,7 @@ impl GSSimShotRows {
         let group: StringName = scene
             .groups
             .get(r[5] as usize)
-            .and_then(|g| g.try_to().ok())
+            .cloned()
             .unwrap_or_default();
         let point = v(r, 6);
         let direction = v(r, 9);
@@ -450,7 +448,7 @@ impl GSSimShotRows {
         if r[25] != 0.0 {
             context.set("traded", true);
         }
-        let met = usize::try_from(r[24] as i64).ok().and_then(|n| scene.met(o, victim, n));
+        let met = usize::try_from(r[24] as i64).ok().and_then(|n| scene.met(victim, n));
         if let Some(mut met) = met {
             let limb = met.get(&k.limb);
             damage.set(&k.limb, &limb);
@@ -485,9 +483,10 @@ struct Desk {
 impl Desk {
     fn of(k: &Keys, o: &Own, native: &Obj, manager: &Obj) -> Self {
         let fine = held::<Object>(manager, &k.rules).is_some_and(|rules| read(&rules, &k.hitzones));
-        let zones = list(native, &o.groups)
-            .iter_shared()
-            .map(|g| g.try_to::<StringName>().unwrap_or_default())
+        let zones = held::<GSSimBodySeats>(native, &o.bodies)
+            .map(|bodies| bodies.bind().groups())
+            .unwrap_or_default()
+            .into_iter()
             .map(|g| if fine { g } else { coarse(o, g) })
             .collect();
         Self {
@@ -541,29 +540,27 @@ impl Desk {
 /// What a shot's damage rows name, read once per shot that hit.
 struct Scene {
     types: VarArray,
-    groups: VarArray,
-    seats: VarDictionary,
-    guests: VarDictionary,
+    groups: Vec<StringName>,
+    bodies: Option<Gd<GSSimBodySeats>>,
     minimum: f64,
     weapon_id: Variant,
 }
 
 impl Scene {
     fn of(k: &Keys, o: &Own, native: &Obj, manager: &Obj, shot: &Obj) -> Self {
+        let bodies = held::<GSSimBodySeats>(native, &o.bodies);
         Self {
             types: held::<Object>(native, &o.defs).map(|defs| list(&defs, &o.types)).unwrap_or_default(),
-            groups: list(native, &o.groups),
-            seats: dictionary(native, &o.seats),
-            guests: dictionary(native, &o.guests),
+            groups: bodies.as_ref().map(|b| b.bind().groups()).unwrap_or_default(),
+            bodies,
             minimum: held::<Object>(manager, &k.rules).map_or(0.0, |rules| read(&rules, &k.minimum)),
             weapon_id: shot.get(&k.weapon_id),
         }
     }
 
     /// Box `n` of the seat `victim` has.
-    fn met(&self, o: &Own, victim: i64, n: usize) -> Option<Obj> {
-        let seat = entry(&self.seats, victim).or_else(|| entry(&self.guests, victim))?;
-        list(&seat, &o.boxes).get(n)?.try_to().ok()
+    fn met(&self, victim: i64, n: usize) -> Option<Obj> {
+        self.bodies.as_ref()?.bind().met(victim, n)
     }
 }
 

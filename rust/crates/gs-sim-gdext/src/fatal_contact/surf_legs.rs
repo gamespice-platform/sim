@@ -1,7 +1,8 @@
 //! `GSSimSurfLegs`: a bot's legs on a surf map, for a tick. The walk to a teleport's centre, the choice of a ride, and the
-//! ride under way over GameSpice Bot's `GSBotSurfRide`. Fatal Contact's `fc_surf.gd` keeps what happens once a ride
-//! (`begin_ride`, `take_over`, `end_ride`); its `steer` is this class's.
+//! ride under way over GameSpice Bot's `GSBotSurfRide`. How a ride begins and ends is `surf_turns.rs`. Fatal Contact's
+//! `fc_surf.gd` keeps an edge's simulator (`_sim_for`); its `steer` is this class's.
 
+use crate::fatal_contact::surf_turns;
 use crate::navpoly::GSSimNavPoly;
 use crate::roster_tick::{field, put};
 use crate::surf_ride::RIDING;
@@ -35,7 +36,6 @@ macro_rules! names {
 names! {
     // The surf pilot, an edge and a ride.
     teleports, edges, _pads, nav, _poly_index, steer_usec, steer_ticks, linked, from, recording,
-    begin_ride, take_over, end_ride,
     // The bot, its state and its mind.
     controller, state, health, alive, position, mode, ride, door, door_until, teleported, brain, roam_target, roam,
     // Its intent.
@@ -86,16 +86,7 @@ impl Legs {
             if !field::<bool>(&edge, &k.linked)? {
                 return Some(());
             }
-            surf.call(
-                &k.begin_ride,
-                &[
-                    bot.to_variant(),
-                    mind.to_variant(),
-                    id.to_variant(),
-                    tick.to_variant(),
-                    tick_rate.to_variant(),
-                ],
-            );
+            surf_turns::begin(surf, bot, mind, id, &edge, tick, tick_rate);
         }
         let mut ride: Obj = field(mind, &k.ride)?;
         if let Some(s) = &state
@@ -103,7 +94,7 @@ impl Legs {
             && field::<i64>(s, &k.mode)? != GROUND
             && self.off_islands(surf, at)
         {
-            surf.call(&k.take_over, &[ride.to_variant()]);
+            surf_turns::take_over(surf, &mut ride);
         }
         let mut status = FELL;
         if let Some(s) = state
@@ -117,10 +108,7 @@ impl Legs {
             crate::roster_tick::add(surf, &k.steer_ticks, 1);
         }
         if status != RIDING {
-            surf.call(
-                &k.end_ride,
-                &[mind.to_variant(), ride.to_variant(), status.to_variant()],
-            );
+            surf_turns::end(surf, mind, &ride, status);
         }
         Some(())
     }

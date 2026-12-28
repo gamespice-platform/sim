@@ -46,6 +46,22 @@ pub struct GSSimFlatBvh {
     bvh: Option<gs_sim_trace::Bvh>,
 }
 
+impl GSSimFlatBvh {
+    /// The floor at `floor_y` (negative infinity for none) or the box a ray enters first.
+    pub(crate) fn world_ray(
+        &self,
+        floor_y: f64,
+        from: [f32; 3],
+        direction: [f32; 3],
+        limit: f64,
+    ) -> gs_sim_trace::Found {
+        match &self.bvh {
+            Some(bvh) => bvh.world_ray(floor_y, from, direction, limit),
+            None => gs_sim_trace::Bvh::new(&[]).world_ray(floor_y, from, direction, limit),
+        }
+    }
+}
+
 #[godot_api]
 impl GSSimFlatBvh {
     /// Builds over [param corners], each box as `position` then `position + size`.

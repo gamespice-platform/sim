@@ -5,11 +5,12 @@
 //! here (or by the controller's own `begin_tick`/`end_tick` when a game overrides a method these loops stand in for).
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{CollisionObject3D, Script as EngineScript};
+use godot::classes::Script as EngineScript;
 use godot::prelude::*;
 
 use crate::batch::GSSimMotorBatch;
 use crate::names::{held, names, read, write};
+use crate::player_controller::controller_row;
 use crate::roster_tick::{GSSimRosterTick, add};
 use crate::roster_tick_end::EVENT_IN;
 
@@ -31,8 +32,6 @@ const EVENTS_KNOWN: i64 = 64;
 /// `GSFpsController.Drive.REMOTE` and `GSFpsState.Mode.AIR`.
 const DRIVE_REMOTE: i64 = 2;
 const MODE_AIR: f64 = 1.0;
-/// The state columns `_before_f` keeps for the tick end's comparisons.
-const BEFORE: [usize; 6] = [9, 1, 4, 30, 17, 22];
 const MODE: usize = 9;
 const CROUCH: usize = 30;
 /// Bits of the event table's side column.
@@ -51,22 +50,21 @@ names!(Keys {
     // The motor batch.
     add, reserve, native, roster_flags, answered, told, finish, skip, ready_to, count_lane,
     // The event table.
-    slots_ready, record_row = "_record_event_row", mark_side, native_table, derive, clear, ints, side, row_count, count,
+    slots_ready, mark_side, native_table, derive, clear, ints, side, row_count, count,
     // The controller.
-    controller, begin_tick, end_tick, dispatch_events, motor, state, current_command, tunables, body, stats, observe_stats, drive,
-    started = "_started", gate_abilities = "_gate_abilities", repeat_command = "_repeat_command",
-    position_two_back = "_position_two_back", previous_state = "_previous_state", before_f = "_before_f",
-    before_surface = "_before_surface", before_launches = "_before_launches", before_dashes = "_before_dashes",
-    before_wall_jumps = "_before_wall_jumps", external_velocity = "_external_velocity",
-    consume_external = "_consume_external_velocity", replaying = "_replaying", tick = "_tick", body_node = "_body_node",
-    capsule = "_capsule", apply_collider = "_apply_collider", ev_side = "_ev_side", report_changes = "_report_changes",
-    last_modifiers = "_last_modifiers", stats_previous = "_stats_previous", event_rows, event_entity,
+    controller, begin_tick, end_tick, dispatch_events, motor, state, current_command, tunables, drive,
+    started = "_started",
+    before_surface = "_before_surface",
+    external_velocity = "_external_velocity",
+    replaying = "_replaying", tick = "_tick", body_node = "_body_node",
+    capsule = "_capsule", ev_side = "_ev_side",
+    last_modifiers = "_last_modifiers", event_rows, event_entity,
     ev_surface_from = "_ev_surface_from", ev_surface_to = "_ev_surface_to", ev_added = "_ev_added",
     ev_removed = "_ev_removed", surface_changed, modifier_added, modifier_removed, simulated,
     // The motor and the state.
-    launches, dashes, wall_jumps, batch_events_begin, batch_events, tick_events, batch_before, batch_slot, perf_caches,
-    f = "_f", surface, modifiers, position, crouch_fraction, is_crouched, airborne_time, batch_dirty,
-    can_noclip, collision_mask, step_height, observe, duplicate_command,
+    batch_events, tick_events, batch_before, batch_slot,
+    f = "_f", surface, modifiers, airborne_time, batch_dirty,
+    step_height,
 });
 
 type Object3 = Gd<Object>;
@@ -254,55 +252,24 @@ impl Pass<'_> {
         if !read::<bool>(c, &k.started) || read::<i64>(c, &k.drive) == DRIVE_REMOTE {
             return None;
         }
-        let state: Object3 = held(c, &k.state)?;
+        let mut state: Object3 = held(c, &k.state)?;
         let mut motor: Object3 = held(c, &k.motor)?;
-        let tunables: Option<Object3> = held(c, &k.tunables);
         self.n.begins += 1;
-        if tunables.as_ref().is_some_and(|t| read::<bool>(t, &k.can_noclip)) {
-            let _ = c.call(&k.gate_abilities, &[]);
-        }
+        controller_row::gate(c);
         if c.get(&k.current_command).is_nil() {
-            let again = c.call(&k.repeat_command, &[]);
-            c.set(&k.current_command, &again);
+            c.set(&k.current_command, &controller_row::repeated(c));
         }
         let f: PackedFloat64Array = read(&state, &k.f);
-        let f = f.as_slice();
         if f.len() <= CROUCH {
             return None;
         }
-        if let Some(mut previous) = held::<Object>(c, &k.previous_state) {
-            c.set(&k.position_two_back, &previous.get(&k.position));
-            write(&mut previous, &k.position, feet(f));
-            write(&mut previous, &k.crouch_fraction, f[CROUCH]);
-        }
-        let mut before: PackedFloat64Array = read(c, &k.before_f);
-        for (to, from) in before.as_mut_slice().iter_mut().zip(BEFORE) {
-            *to = f[from];
-        }
-        write(c, &k.before_f, before);
-        c.set(&k.before_surface, &state.get(&k.surface));
-        for (to, from) in [
-            (&k.before_launches, &k.launches),
-            (&k.before_dashes, &k.dashes),
-            (&k.before_wall_jumps, &k.wall_jumps),
-        ] {
-            c.set(to, &motor.get(from));
-        }
-        let owner = match &self.base {
-            Some(base) if self.hooked => base.to_variant(),
-            _ => c.get_script().to_variant(),
-        };
-        let _ = motor.call(&k.batch_events_begin, &[owner, c.get(&k.external_velocity)]);
-        if read::<Vector3>(c, &k.external_velocity) != Vector3::ZERO {
-            let replaying = c.get(&k.replaying);
-            let _ = c.call(&k.consume_external, &[state.to_variant(), replaying]);
-        }
-        if let (Some(mut body), Some(tunables)) = (held::<CollisionObject3D>(c, &k.body), &tunables) {
-            let mask = read::<i64>(tunables, &k.collision_mask) as u32;
-            if body.get_collision_mask() != mask {
-                body.set_collision_mask(mask);
-            }
-        }
+        controller_row::before(c, &state, &motor, f.as_slice());
+        // With the shared base's hook the pass has already run it for every row.
+        let hooked = !(self.hooked && self.base.is_some()) && controller_row::hooks_pre(c);
+        controller_row::events_begin(c, &mut motor, hooked);
+        let replaying: bool = read(c, &k.replaying);
+        controller_row::consume(c, &mut state, replaying);
+        controller_row::body_mask(c);
         Some(())
     }
 
@@ -331,13 +298,15 @@ impl Pass<'_> {
             }
         }
         if !c.get(&k.capsule).is_nil() {
-            let _ = c.call(&k.apply_collider, &[state.to_variant()]);
+            controller_row::collider(c, &state);
         }
         write(c, &k.ev_side, 0i64);
         let before = c.get(&k.before_surface);
         if state.get(&k.surface) != before || state.get(&k.modifiers) != c.get(&k.last_modifiers) {
-            let crouched = state.call(&k.is_crouched, &[]);
-            let _ = c.call(&k.report_changes, &[crouched, before]);
+            // The change of a crouch is an edge of the tick's row, not this report's.
+            let crouched = f[CROUCH] > 0.001;
+            let before: StringName = before.try_to().unwrap_or_default();
+            controller_row::report(c, crouched, &before);
         }
         let replaying: bool = read(c, &k.replaying);
         let side: i64 = read(c, &k.ev_side);
@@ -347,7 +316,7 @@ impl Pass<'_> {
             let told = [entity as f64, f64::from(u8::from(replaying)), step, slot as f64];
             self.ticks.bind().record(&mut self.events, &[told]);
         } else {
-            let _ = c.call(&k.record_row, &[self.events.to_variant()]);
+            controller_row::record(c, &mut self.events);
         }
         let _ = self.events.call(&k.mark_side, &[(side | SIDE_SIMULATED).to_variant()]);
         if replaying {
@@ -359,20 +328,7 @@ impl Pass<'_> {
             0.0
         };
         write(&mut state, &k.airborne_time, airborne);
-        if read::<bool>(c, &k.observe_stats) {
-            let command = c.get(&k.current_command);
-            let previous = c.get(&k.stats_previous);
-            if let Some(mut stats) = held::<Object>(c, &k.stats) {
-                let args = [state.to_variant(), command, previous.clone(), delta.to_variant()];
-                let _ = stats.call(&k.observe, &args);
-            }
-            if (previous.is_nil() || !read::<bool>(&motor, &k.perf_caches))
-                && let Some(mut command) = held::<Object>(c, &k.current_command)
-            {
-                let copy = command.call(&k.duplicate_command, &[]);
-                c.set(&k.stats_previous, &copy);
-            }
-        }
+        controller_row::watch(c, &state, &motor, delta);
         Some(())
     }
 
