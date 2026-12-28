@@ -327,6 +327,19 @@ impl GSSimRoundClock {
         }
     }
 
+    /// The course's clock ran out, or nobody is still on it.
+    #[func]
+    fn course_is_over(game: Obj, watch: Option<Obj>) -> bool {
+        read::<f64>(&game, "course_elapsed")
+            >= limit(&game, "course_doc", "course_seconds", "wo_course_seconds")
+            || watch.is_some_and(|mut w| {
+                let bodies: VarArray = read::<VarDictionary>(&game, "players").values_array();
+                w.call("all_across", &[bodies.to_variant()])
+                    .try_to::<bool>()
+                    .unwrap_or_default()
+            })
+    }
+
     /// `watch` is the game's `_watch`; without it the course only ends on the clock.
     #[func]
     fn wipeout(mut game: Obj, delta: f64, watch: Option<Obj>) {
@@ -354,15 +367,8 @@ impl GSSimRoundClock {
                 }
             }
             COURSE => {
-                let spent = add(&mut game, "course_elapsed", delta);
-                let over = spent
-                    >= limit(&game, "course_doc", "course_seconds", "wo_course_seconds")
-                    || watch.is_some_and(|mut w| {
-                        let bodies: VarArray = read::<VarDictionary>(&game, "players").values_array();
-                        w.call("all_across", &[bodies.to_variant()])
-                            .try_to::<bool>()
-                            .unwrap_or_default()
-                    });
+                add(&mut game, "course_elapsed", delta);
+                let over = Self::course_is_over(game.clone(), watch);
                 if over {
                     game.call("_close_course", &[]);
                 }
