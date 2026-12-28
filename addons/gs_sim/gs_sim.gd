@@ -50,6 +50,8 @@ const MODULES := {
 	&"fx_beam": &"GSSimFxBeam",
 	&"fx_beacon": &"GSSimFxBeacon",
 	&"fx_desk": &"GSSimFxDesk",
+	&"fx_muzzle": &"GSSimFxMuzzle",
+	&"fx_goo": &"GSSimFxGoo",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
 	&"doors": &"GSSimDoorReach",

@@ -21,7 +21,7 @@ pub struct GSSimFxLightBudget {
 }
 
 impl GSSimFxLightBudget {
-    fn take(&mut self, seconds: f64, cap: i64) -> bool {
+    pub(super) fn take(&mut self, seconds: f64, cap: i64) -> bool {
         let now = now();
         self.until.retain(|t| *t > now);
         if i64::try_from(self.until.len()).unwrap_or(i64::MAX) >= cap {
