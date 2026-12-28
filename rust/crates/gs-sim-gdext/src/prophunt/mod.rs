@@ -4,3 +4,4 @@ mod gather;
 mod hider;
 mod hunter;
 mod minds;
+mod tick;

@@ -7,6 +7,7 @@
 //! script's bit (`gs_sim_doors::state`; the game's `HS_DOORS_VERIFY` holds the two together).
 
 use crate::doors::GSSimDoorReach;
+use godot::builtin::AnyArray;
 use godot::classes::{CollisionObject3D, Node3D, PhysicsServer3D, physics_server_3d::BodyState};
 use godot::prelude::*;
 use gs_sim_doors::Panel;
