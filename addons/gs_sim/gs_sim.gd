@@ -217,6 +217,8 @@ const MODULES := {
 	&"fc_gun_orders": &"GSSimFcGunOrders",
 	&"fc_gun_turns": &"GSSimFcGunTurns",
 	&"fc_whole_turn": &"GSSimFcWholeTurn",
+	&"fc_fire_keys": &"GSSimFcFireKeys",
+	&"fc_jail_view": &"GSSimFcJailView",
 	&"fc_move_speed": &"GSSimFcMoveSpeed",
 	&"shot_rows": &"GSSimShotRows",
 	&"fc_touch": &"GSSimFcTouch",
