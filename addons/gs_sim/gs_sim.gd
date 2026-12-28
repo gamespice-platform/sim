@@ -41,6 +41,7 @@ const MODULES := {
 	&"zee_wall": &"GSSimZeeWallView",
 	&"charge_fx": &"GSSimChargeFx",
 	&"laser_sight": &"GSSimLaserSight",
+	&"view_overlay": &"GSSimViewOverlay",
 	&"fx_sweep": &"GSSimFxSweep",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
