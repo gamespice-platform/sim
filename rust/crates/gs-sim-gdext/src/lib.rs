@@ -736,6 +736,7 @@ mod spawn;
 mod spawn_sight;
 #[cfg(feature = "spawn")]
 mod spawn_watch;
+mod timer_port;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod spectate;
 mod effects;
