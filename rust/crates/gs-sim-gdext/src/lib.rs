@@ -179,6 +179,7 @@ mod falls;
 mod fc_client;
 #[cfg(feature = "motor")]
 mod fc_lamp;
+mod fc_near;
 #[cfg(all(feature = "vehicle", feature = "figure"))]
 mod fc_vehicles;
 #[cfg(feature = "figure")]
