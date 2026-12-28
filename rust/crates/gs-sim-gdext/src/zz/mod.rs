@@ -8,6 +8,8 @@ mod bots_drive;
 mod bots_loot;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "threat", feature = "seek"))]
 mod bots_steer;
+#[cfg(feature = "survivors")]
+mod around;
 mod bones;
 mod corpse_floor;
 mod hazards;
