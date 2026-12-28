@@ -904,6 +904,8 @@ mod worn_pose;
 mod worn_trail;
 #[cfg(feature = "world_hold")]
 mod zee_weapons;
+#[cfg(feature = "world_hold")]
+mod zz_medieval;
 #[cfg(all(feature = "npc_ai_think", feature = "creature"))]
 mod zhm;
 #[cfg(feature = "zombie")]

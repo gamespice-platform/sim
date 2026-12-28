@@ -16,7 +16,7 @@ const STYLES: usize = 64;
 #[class(base = RefCounted, init)]
 pub struct GSSimPackPose {
     modern: ModernPose,
-    medieval: MedievalPose,
+    pub(crate) medieval: MedievalPose,
     strap: Strap,
 }
 
