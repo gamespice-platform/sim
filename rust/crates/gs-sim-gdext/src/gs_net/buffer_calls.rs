@@ -112,6 +112,13 @@ impl GSSimInterpolator {
     }
 
     #[func]
+    fn buffer_hold(&mut self, snapshots: f64) {
+        crate::calls::hit("GSSimInterpolator.buffer_hold");
+        self.buffer.delay = snapshots;
+        self.buffer.target = snapshots;
+    }
+
+    #[func]
     fn delay_ticks(&self) -> f64 {
         crate::calls::hit("GSSimInterpolator.delay_ticks");
         self.buffer.delay_ticks()
