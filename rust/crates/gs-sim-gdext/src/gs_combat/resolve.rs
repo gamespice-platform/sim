@@ -29,7 +29,7 @@ use crate::names::{held, names, read, write};
 use crate::sever::group_of;
 use crate::stock::Stock;
 
-pub(super) type Obj = Gd<Object>;
+pub(crate) type Obj = Gd<Object>;
 
 names!(Keys {
     adjust,
@@ -208,7 +208,7 @@ names!(Keys {
 });
 
 thread_local! {
-    pub(super) static KEYS: Keys = Keys::default();
+    pub(crate) static KEYS: Keys = Keys::default();
 }
 
 static MANAGERS: Stock = Stock::new("gs_combat_manager.gd", &["resolve_shot"]);
@@ -285,17 +285,17 @@ impl Sides for Teams {
 
 /// The registered sets as the tracer reads them, with their nodes.
 #[derive(Default)]
-struct Bodies {
+pub(crate) struct Bodies {
     revision: i64,
-    nodes: Vec<Gd<Node3D>>,
-    sets: Vec<HitSet>,
+    pub(crate) nodes: Vec<Gd<Node3D>>,
+    pub(crate) sets: Vec<HitSet>,
     boxes: Vec<Vec<Gd<Node3D>>>,
     /// The entity each set is registered for; 0 when it is not.
-    ids: Vec<i64>,
+    pub(crate) ids: Vec<i64>,
 }
 
 impl Bodies {
-    fn gather(k: &Keys, manager: &Obj) -> Self {
+    pub(crate) fn gather(k: &Keys, manager: &Obj) -> Self {
         let mut out = Self {
             revision: read(manager, &k.sets_revision),
             ..Self::default()
@@ -326,7 +326,7 @@ impl Bodies {
     }
 
     /// Reads the boxes of every set on a pellet's line.
-    fn ready(&mut self, k: &Keys, from: V3, dir: V3, max: f64) {
+    pub(crate) fn ready(&mut self, k: &Keys, from: V3, dir: V3, max: f64) {
         for at in 0..self.sets.len() {
             // `hits_bounds` is geometry only; `enabled` is read with the boxes.
             if !self.sets[at].pending || !hits_bounds(&self.sets[at], from, dir, max) {
@@ -336,7 +336,7 @@ impl Bodies {
         }
     }
 
-    fn fill(&mut self, k: &Keys, at: usize) {
+    pub(crate) fn fill(&mut self, k: &Keys, at: usize) {
         let set = &mut self.sets[at];
         set.pending = false;
         set.enabled = read(&self.nodes[at], &k.enabled);
@@ -509,7 +509,7 @@ impl Space {
     }
 }
 
-fn struck(distance: f64, point: Vector3, normal: Vector3) -> WorldHit {
+pub(crate) fn struck(distance: f64, point: Vector3, normal: Vector3) -> WorldHit {
     WorldHit {
         distance,
         point: v3(point),

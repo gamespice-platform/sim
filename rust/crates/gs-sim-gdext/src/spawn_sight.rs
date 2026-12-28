@@ -13,6 +13,7 @@ use std::collections::HashMap;
 const SLACK: f64 = 0.05;
 
 /// `GSMapGlassSight.shot_mask`: a ray from inside the cell meets the glass, one from outside passes it.
+#[derive(Clone)]
 pub(crate) struct Cell {
     pub(crate) glass_mask: u32,
     pub(crate) world_mask: u32,
