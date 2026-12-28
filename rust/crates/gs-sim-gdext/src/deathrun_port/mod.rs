@@ -4,6 +4,8 @@
 pub(crate) mod draw;
 #[cfg(feature = "course")]
 mod drive;
+#[cfg(feature = "course")]
+mod fight;
 mod net;
 #[cfg(feature = "course")]
 mod tick;
