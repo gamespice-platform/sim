@@ -22,9 +22,29 @@ pub struct TrackTune {
     pub slow_speed: f64,
     /// Seconds after the floor a body's legs are still followed; 0 follows them in the air only.
     pub land_time: f64,
+    /// Seconds the drawn legs are the mean pose of ([`crate::even::Even`]), followed on the floor and off it; 0 is
+    /// none, and leaves the legs on the floor to the rate cap.
+    pub window: f64,
+    /// Seconds more of it per metre a second along the ground over `slow_speed`.
+    pub window_speed: f64,
+    /// `accel` for a leg on the floor, from `land_time` after it came down: a stride's foot stops on the floor in a
+    /// frame or two, and a leg that cannot swings past it and drags. Under `accel` is `accel`.
+    pub floor_accel: f64,
 }
 
 impl TrackTune {
+    /// The tune of a leg on the floor; an `accel` of 0 stays off.
+    pub fn on_floor(&self) -> Self {
+        Self {
+            accel: if self.accel > 0.0 {
+                self.accel.max(self.floor_accel)
+            } else {
+                0.0
+            },
+            ..*self
+        }
+    }
+
     /// The tune of a leg whose foot is held (`held`) on a body moving at `speed`.
     pub fn at_speed(&self, held: bool, speed: f64) -> Self {
         let slow = held && speed < self.slow_speed;
@@ -36,6 +56,14 @@ impl TrackTune {
             },
             ..*self
         }
+    }
+
+    /// The seconds to take the mean over for a body moving at `speed`.
+    pub fn window_at(&self, speed: f64) -> f64 {
+        if self.window <= 0.0 {
+            return 0.0;
+        }
+        self.window + self.window_speed.max(0.0) * (speed - self.slow_speed).max(0.0)
     }
 }
 
@@ -64,6 +92,11 @@ impl Track {
             posed: drawn,
             speed: scale(turn_of(quat_mul(drawn, conj(was))), 1.0 / dt),
         }
+    }
+
+    /// The rotation last drawn.
+    pub fn drawn(&self) -> Quat {
+        self.drawn
     }
 
     /// Takes `q` as the drawn rotation; the speed stays.
@@ -157,6 +190,9 @@ mod tests {
         slow_accel: 880.0,
         slow_speed: 2.8,
         land_time: 0.3,
+        window: 0.05,
+        window_speed: 0.02,
+        floor_accel: 1047.0,
     };
 
     fn about_x(a: f64) -> Quat {
@@ -199,6 +235,31 @@ mod tests {
         assert_eq!(TUNE.at_speed(true, 2.6).accel, 880.0);
         assert_eq!(TUNE.at_speed(true, 5.0).accel, 471.0);
         assert_eq!(TUNE.at_speed(false, 2.6).accel, 471.0);
+    }
+
+    #[test]
+    fn a_leg_on_the_floor_takes_the_floor_accel() {
+        assert_eq!(TUNE.on_floor().accel, 1047.0);
+        // The slow one is under it, and does not hold it back.
+        assert_eq!(TUNE.on_floor().at_speed(true, 2.6).accel, 1047.0);
+        let with = |accel, floor_accel| TrackTune {
+            accel,
+            floor_accel,
+            ..TUNE
+        };
+        assert_eq!(with(471.0, 0.0).on_floor().accel, 471.0);
+        assert_eq!(with(0.0, 1047.0).on_floor().accel, 0.0);
+    }
+
+    #[test]
+    fn the_window_grows_with_speed_and_0_is_none() {
+        assert_eq!(TUNE.window_at(2.0), 0.05);
+        assert!((TUNE.window_at(3.8) - 0.07).abs() < 1e-12);
+        let off = TrackTune {
+            window: 0.0,
+            ..TUNE
+        };
+        assert_eq!(off.window_at(5.0), 0.0);
     }
 
     #[test]

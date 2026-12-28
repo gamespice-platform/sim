@@ -11,6 +11,7 @@ use std::cell::Cell;
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_figure::carry_state::CarryDraw;
+use gs_sim_figure::last_word::LastWord;
 use gs_sim_figure::{
     CarryBody, CarryFrame, CarryStyle, FloorLeg, Legs, Pose, TurnLimit, Wall, WallLeg,
 };
@@ -21,6 +22,12 @@ use crate::carry_state::GSSimCarryState;
 pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
+
+/// [`LastWord`]'s height and most reach, and its release where the plan is not a stride's hold (metres, seconds).
+/// The reach comes on top of the hold's own.
+const WORD_HEIGHT: f64 = 0.05;
+const WORD_REACH: f64 = 0.08;
+const WORD_RELEASE: f64 = 0.12;
 
 /// Quaternions packed four floats each (x, y, z, w), as the script hands them in.
 pub(crate) fn quats(v: &PackedFloat32Array) -> Vec<Quat> {
@@ -389,7 +396,8 @@ impl GSSimLegs {
     /// drawn as posed by both limits ([method frees_air_stride]). [code]args[12][/code] 1, when given, ends with
     /// [method feet_on_legs]. A [param turn] with [method GSSimTurnLimit.set_accel] follows the legs' pose in the air and
     /// just after a landing instead of capping its rate: no stride limit, no resettling, and a falling body's legs are
-    /// kept out of the floor it comes down on. Returns [method holding] after it all.
+    /// kept out of the floor it comes down on. With [method GSSimTurnLimit.set_even] it follows them on the floor
+    /// too, averaged over that window. Returns [method holding] after it all.
     #[func]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower(
@@ -457,15 +465,35 @@ impl GSSimLegs {
             self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), a[9]);
         }
         let mut turned = false;
-        if let (Some(_), Some(turn)) = (tune, turn.as_ref()) {
+        if let (Some(tune), Some(turn)) = (tune, turn.as_ref()) {
             let mut turn = turn.clone();
             // A falling leg already keeps out of the floor it comes down on, so the first frame on it has nothing
             // left to bend.
             if !grounded && airborne && a[0] <= 0.0 && turn.bind().limit.falls() {
                 self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), 0.0);
             }
+            // Feet on a wall, and a body neither on the floor nor in the air (a seat, a ladder), are the pose's own.
+            let worded = a[0] <= 0.0 && (grounded || airborne);
+            if worded
+                && (tune.window > 0.0 || turn.bind().limit.window() > 0.0)
+                && let Some(mut skeleton) = skeleton.clone()
+            {
+                self.legs_for(&skeleton);
+                self.legs.save_legs(&Skel::new(
+                    &mut skeleton,
+                    &self.parents,
+                    &mut self.poses,
+                    &mut self.rots,
+                ));
+            }
             turn.bind_mut()
                 .follow(skeleton.clone(), rate, dt, a[10], &self.legs.held_bones());
+            // Read after the step, which opens the window on a body's first frame.
+            let behind = if worded {
+                turn.bind().limit.window()
+            } else {
+                0.0
+            };
             // A leg still swinging past its pose is kept out of the floor by the body.
             if let Some(mut skeleton) = skeleton.clone() {
                 self.legs_for(&skeleton);
@@ -483,10 +511,45 @@ impl GSSimLegs {
             if grounded {
                 turn.bind_mut().drawn_as(skeleton.clone());
             }
+            // Averaged legs carry the foot off its hold, which has the last word ([`LastWord`]). The average goes on
+            // from its own turn, not from this.
+            if behind <= 0.0 {
+                self.legs.drop_word();
+            }
+            if behind > 0.0
+                && let Some(mut skeleton) = skeleton.clone()
+            {
+                let strides = a[3] as i64 == 1;
+                let word = LastWord {
+                    height: WORD_HEIGHT,
+                    reach: if strides {
+                        a[7].min(WORD_REACH)
+                    } else {
+                        WORD_REACH
+                    },
+                    release: if strides { a[8] } else { WORD_RELEASE },
+                    behind,
+                    track: turn.bind().limit.tune_now(),
+                    speed: turn.bind().limit.speed,
+                };
+                let mut s = Skel::new(
+                    &mut skeleton,
+                    &self.parents,
+                    &mut self.poses,
+                    &mut self.rots,
+                );
+                let floor = if grounded { floor_y.as_slice() } else { &[] };
+                let (world, figure) = (xf(&to_world), xf(&to_figure));
+                self.legs
+                    .last_word(&mut s, &world, &figure, floor, a[9], &word, dt);
+                // The rig's feet hang off its root: left where the pose had them, the boots would slide on.
+                self.legs.feet_within(&mut s, 0.0);
+            }
         } else if let Some(turn) = turn.as_ref() {
             let mut turn = turn.clone();
             // A foot stepping off its hold is the floor IK's, and a body off the floor (args[11] 1) draws its
             // legs as posed: a leg held back from either leaves its foot off the end of it.
+            self.legs.drop_word();
             turn.bind_mut().limit.free_legs = self.legs.drawn_free(a[3] as i64, airborne);
             turn.bind_mut().step(skeleton.clone(), rate, dt, a[10]);
             turned = turn.bind().turned();
@@ -667,6 +730,15 @@ impl GSSimLegs {
         });
     }
 
+    /// A stride's foot that travels without being planted passes [param clearance] m over the floor (0: as posed);
+    /// with [param keep] a standing foot is held on as the body strides off and as it stops.
+    #[func]
+    fn set_step(&mut self, clearance: f64, keep: bool) {
+        crate::calls::hit("GSSimLegs.set_step");
+        self.legs
+            .set_step(gs_sim_figure::step_clear::StepTune { clearance, keep });
+    }
+
     #[func]
     pub(crate) fn holding(&self) -> bool {
         crate::calls::hit("GSSimLegs.holding");
@@ -801,7 +873,20 @@ impl GSSimTurnLimit {
             slow_accel,
             slow_speed,
             land_time,
+            ..self.limit.tune
         };
+    }
+
+    /// Draws the legs [method set_accel] follows as the mean of their poses over the last [param window] seconds
+    /// ([param window_speed] more per metre a second over its `slow_speed`), on the floor too: a planted foot stands
+    /// where the rate cap dragged it. [param window] 0 (the start) is none. On the floor, once a landing is over, a leg
+    /// takes [param floor_accel] when that is more than [method set_accel]'s.
+    #[func]
+    fn set_even(&mut self, window: f64, window_speed: f64, floor_accel: f64) {
+        crate::calls::hit("GSSimTurnLimit.set_even");
+        self.limit.tune.window = window.max(0.0);
+        self.limit.tune.window_speed = window_speed.max(0.0);
+        self.limit.tune.floor_accel = floor_accel.max(0.0);
     }
 
     /// `GSHumanoidTurnLimit.restore`.

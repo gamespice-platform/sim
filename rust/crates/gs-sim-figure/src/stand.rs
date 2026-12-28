@@ -2,7 +2,7 @@
 //! it stands in the world, heading and all, and steps one foot at a time when the pose has moved or turned far
 //! enough from it (turning on the spot, the stop after a run, a landing).
 
-use crate::{FloorLeg, LEGS, Legs, Pose, UP, chain_pose, chain_rotation, quat_inverse};
+use crate::{FloorLeg, LEGS, Legs, Pose, UP, chain_pose, chain_rotation, finite, quat_inverse};
 use gs_sim_math::{Quat, Vec3, Xform, quat_mul, quat_normalized};
 
 /// How the standing feet step. A `distance` of 0 turns the planter off.
@@ -26,6 +26,8 @@ const TELEPORT: f64 = 0.9;
 const SNAP_TURN: f64 = 1.5;
 /// How fast a standing heading left on a foot unwinds once the body strides off (radians per second).
 const UNWIND: f64 = 8.0;
+/// A stopping foot this near where the stride last had it (m) stands there.
+const STOP_REACH: f64 = 0.15;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct StandFoot {
@@ -86,6 +88,11 @@ impl Legs {
         p.set_rot(leg.foot, quat_normalized(local));
     }
 
+    /// Whether foot `k` stands planted under a standing body.
+    pub(crate) fn stands_on(&self, k: usize) -> bool {
+        self.feet[k].set && self.feet[k].t < 0.0
+    }
+
     /// The stride taking over from the stand: each standing foot's offset and heading ease out from where
     /// they are drawn, not at once.
     pub(crate) fn leave_stand(&mut self, release: f64) {
@@ -97,7 +104,8 @@ impl Legs {
             self.feet[k].set = false;
             self.held[k] = f.shift;
             self.letting[k] = f.shift.length() as f64 / release.max(0.001);
-            self.holds[k] = None;
+            // A foot still on the floor is the stride's first plant: it stands on where it stood.
+            self.holds[k] = (self.step.keep && f.t < 0.0).then_some(f.at);
             self.unwind[k] = f.turn;
         }
     }
@@ -155,9 +163,15 @@ impl Legs {
                 if hold.is_none() && low > height {
                     continue;
                 }
+                // The stopped pose has begun to draw the foot back; it stands where the stride last had it.
+                let was = self.was[k] + self.held[k];
+                let near = self.step.keep
+                    && finite(was)
+                    && flat(was, ankles[k]) <= tune.distance.max(STOP_REACH);
+                let down = if near { was } else { ankles[k] };
                 *f = StandFoot {
                     set: true,
-                    at: hold.unwrap_or(ankles[k]),
+                    at: hold.unwrap_or(down),
                     yaw: body,
                     t: -1.0,
                     ..Default::default()

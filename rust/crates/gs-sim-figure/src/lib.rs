@@ -31,8 +31,10 @@ mod body;
 mod carry;
 pub mod carry_state;
 pub mod ease;
+pub mod even;
 pub mod floor_plan;
 pub mod foot_plant;
+pub mod last_word;
 pub mod melee;
 pub mod mind;
 pub mod moves;
@@ -41,6 +43,7 @@ pub mod reload;
 pub mod secondary;
 pub mod skin;
 pub mod stand;
+pub mod step_clear;
 pub mod steps;
 pub mod ticks;
 pub mod track;
@@ -337,6 +340,10 @@ pub struct Legs {
     /// How far [`Legs::raise_body`] holds the body up, in meters, and how fast that is changing.
     raised: f64,
     raising: f64,
+    step: step_clear::StepTune,
+    /// How far each foot is up its [`step_clear::StepTune::clearance`], 0 to 1.
+    cleared: [f64; 2],
+    drawn_feet: [last_word::DrawnFoot; 2],
 }
 
 impl Default for Legs {
@@ -360,6 +367,9 @@ impl Default for Legs {
             stood_yaw: None,
             raised: 0.0,
             raising: 0.0,
+            step: Default::default(),
+            cleared: [0.0; 2],
+            drawn_feet: Default::default(),
         }
     }
 }
@@ -445,14 +455,19 @@ impl Legs {
 
     /// `GSHumanoidLegs.feet_on_legs`: each foot control back to within [`FOOT_STRETCH`] of its leg's end.
     pub fn feet_on_legs<P: Pose>(&self, p: &mut P) {
+        self.feet_within(p, FOOT_STRETCH);
+    }
+
+    /// Each foot control back to within `stretch` metres of its leg's end; 0 puts it on it.
+    pub fn feet_within<P: Pose>(&self, p: &mut P, stretch: f64) {
         for leg in &self.floor_legs {
             let ankle = chain_pose(p, &leg.chain_lower).xform(leg.end_local);
             let parent = chain_pose(p, &leg.chain_foot);
             let off = parent.xform(p.pose(leg.foot).origin) - ankle;
-            if off.length() as f64 <= FOOT_STRETCH {
+            if off.length() as f64 <= stretch {
                 continue;
             }
-            let drawn = ankle + limit_length(off, FOOT_STRETCH as f32);
+            let drawn = ankle + limit_length(off, stretch as f32);
             p.set_pos(leg.foot, parent.affine_inverse().xform(drawn));
         }
     }
@@ -612,6 +627,8 @@ impl Legs {
                 move_toward(self.held[k], Vec3::default(), (self.letting[k] * dt) as f32)
             };
             self.held[k] = shift;
+            let up = self.clear_step(k, planted, lows[k] as f64, flat, settle, dt);
+            let shift = Vec3::new(shift.x, up as f32, shift.z);
             if (shift.length_squared() as f64) < 1e-10 {
                 continue;
             }
@@ -771,6 +788,7 @@ impl Legs {
         self.armed = false;
         self.feet = Default::default();
         self.unwind = [0.0; 2];
+        self.cleared = [0.0; 2];
     }
 }
 
@@ -802,6 +820,9 @@ pub fn stride_rate(rate: f64, airborne: bool) -> f64 {
     if airborne { 0.0 } else { rate }
 }
 
+/// How fast the seconds [`TurnLimit::follow`] takes the mean over change, a second.
+const WINDOW_EASE: f64 = 0.25;
+
 /// A limb's turn rate cap, as `GSHumanoidTurnLimit` (bones resolved by the caller).
 ///
 /// With `ease > 0` the turn is also acceleration limited: each bone's drawn rotation keeps within `rate / ease`
@@ -829,10 +850,13 @@ pub struct TurnLimit {
     /// The legs as `follow` drew them, per bone of `bones` (an arm's entry is idle).
     tracks: Vec<track::Track>,
     tracked: Vec<(i32, Quat)>,
+    /// The last poses, and the seconds `follow` draws the mean of (`tune.window_at`, eased).
+    even: even::Even,
+    window: f64,
     /// What [`TurnLimit::watch`] last saw: where the body stood, its speed along the ground, whether it was coming
     /// down, and the seconds since it was off the floor.
     at: Option<Vec3>,
-    speed: f64,
+    pub speed: f64,
     falling: bool,
     landed: f64,
 }
@@ -850,10 +874,12 @@ impl TurnLimit {
         self.drawn.clear();
         self.was.clear();
         self.tracks.clear();
+        self.even.clear();
     }
 
     /// Takes where the body stands in the world this frame and whether it is off the floor, and returns whether its
-    /// legs are to be drawn by [`TurnLimit::follow`]: in the air, and for `tune.land_time` after. Call it every frame.
+    /// legs are to be drawn by [`TurnLimit::follow`]: in the air, for `tune.land_time` after, and always with a
+    /// `tune.window`. Call it every frame.
     pub fn watch(&mut self, body: Vec3, airborne: bool, dt: f64) -> bool {
         if let Some(was) = self.at
             && dt > 0.0
@@ -863,7 +889,21 @@ impl TurnLimit {
         }
         self.at = Some(body);
         self.landed = if airborne { 0.0 } else { self.landed + dt };
-        airborne || self.landed < self.tune.land_time
+        airborne || self.landed < self.tune.land_time || self.tune.window > 0.0
+    }
+
+    /// The seconds [`TurnLimit::follow`] draws the legs' mean over now.
+    pub fn window(&self) -> f64 {
+        self.window
+    }
+
+    /// The tune the legs are followed with now: [`track::TrackTune::on_floor`] once a landing is over.
+    pub fn tune_now(&self) -> track::TrackTune {
+        if self.landed > 0.0 && self.landed >= self.tune.land_time {
+            self.tune.on_floor()
+        } else {
+            self.tune
+        }
     }
 
     /// Whether the body came down between the last two [`TurnLimit::watch`] calls (over 6 cm a second).
@@ -894,6 +934,18 @@ impl TurnLimit {
             self.drawn.clear();
             self.was.clear();
         }
+        let to = self.tune.window_at(self.speed);
+        if to > 0.0 {
+            let bones = self.bones.iter();
+            self.even.push(bones.map(|&b| p.rot(b)), dt);
+        }
+        // Eased: a window that jumps moves the mean.
+        let most = WINDOW_EASE * dt.max(0.0);
+        self.window = if self.tracks.is_empty() {
+            to
+        } else {
+            to.clamp(self.window - most, self.window + most)
+        };
         if self.tracks.len() != self.bones.len() {
             self.tracks = self
                 .bones
@@ -902,15 +954,21 @@ impl TurnLimit {
                 .collect();
             return;
         }
+        let tune = self.tune_now();
         for n in 0..self.bones.len() {
             if self.arm[n] {
                 continue;
             }
             let bone = self.bones[n];
             let pose = p.rot(bone);
+            let aim = if to > 0.0 {
+                self.even.mean(n, self.window)
+            } else {
+                pose
+            };
             let drawn = self.tracks[n].step(
-                pose,
-                &self.tune.at_speed(held.contains(&bone), self.speed),
+                aim,
+                &tune.at_speed(held.contains(&bone), self.speed),
                 dt.max(0.0),
             );
             if drawn != pose {
@@ -931,6 +989,7 @@ impl TurnLimit {
             return;
         }
         self.tracks.clear();
+        self.even.clear();
         self.held(p, rate, dt, arm_rate);
     }
 
@@ -1071,7 +1130,7 @@ mod tests {
     use super::*;
 
     /// A chain of bones: root, upper leg, lower leg, each with a local pose (rotation and offset).
-    struct Bones {
+    pub(crate) struct Bones {
         parent: Vec<i32>,
         rot: Vec<Quat>,
         pos: Vec<Vec3>,
@@ -1110,7 +1169,7 @@ mod tests {
         }
     }
 
-    fn leg() -> Bones {
+    pub(crate) fn leg() -> Bones {
         Bones {
             parent: vec![-1, 0, 1],
             rot: vec![IDENTITY_Q; 3],
@@ -1122,7 +1181,7 @@ mod tests {
         }
     }
 
-    fn floor_leg() -> FloorLeg {
+    pub(crate) fn floor_leg() -> FloorLeg {
         FloorLeg {
             upper: 1,
             lower: 2,
@@ -1150,6 +1209,8 @@ mod tests {
         assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
         legs.feet_on_legs(&mut p);
         assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
+        legs.feet_within(&mut p, 0.0);
+        assert!(close(p.pose(2).origin, Vec3::default()));
     }
 
     #[test]
@@ -1378,6 +1439,49 @@ mod tests {
         assert_eq!(p.pos[0], Vec3::new(0.0, 1.0, 0.0));
     }
 
+    /// Runs one stride frame with the pose moved `x` metres aside; returns the drawn ankle.
+    fn stride_frame(p: &mut Bones, legs: &mut Legs, x: f32) -> Vec3 {
+        legs.restore(p);
+        p.pos[0].x = x;
+        let id = Xform::IDENTITY;
+        legs.hold_feet(p, &id, &id, &[0.1, 0.1], 0.05, 1.0, 0.15, 0.12, 1.0 / 60.0);
+        global_pose(p, 2).xform(Vec3::new(0.0, -0.45, 0.0))
+    }
+
+    #[test]
+    fn a_kept_foot_stands_on_as_the_body_strides_off_and_stops() {
+        let run = |keep: bool| {
+            let mut p = leg();
+            let mut legs = Legs {
+                floor_legs: vec![floor_leg()],
+                ..Legs::default()
+            };
+            legs.set_stand(stand::StandTune {
+                distance: 0.08,
+                angle: 0.6,
+                seconds: 0.2,
+                lift: 0.09,
+            });
+            legs.set_step(step_clear::StepTune {
+                clearance: 0.0,
+                keep,
+            });
+            let stood = stand_frame(&mut p, &mut legs, 0.0);
+            // The stride's blend sweeps the foot 2 cm a frame.
+            let mut off = stood;
+            for n in 1..5 {
+                off = stride_frame(&mut p, &mut legs, 0.02 * n as f32);
+            }
+            // The stopped pose draws it back.
+            let back = stand_frame(&mut p, &mut legs, 0.04);
+            ((off.x - stood.x).abs(), (back.x - off.x).abs())
+        };
+        let (off, back) = run(true);
+        assert!(off < 2e-3 && back < 2e-3, "{off} {back}");
+        let (off, _) = run(false);
+        assert!(off > 0.03, "{off}");
+    }
+
     #[test]
     fn a_held_foot_stays_put_while_the_body_moves_on() {
         let mut p = leg();
@@ -1507,6 +1611,7 @@ mod tests {
             slow_accel: 0.0,
             slow_speed: 0.0,
             land_time: 0.3,
+            ..Default::default()
         };
         let dt = 1.0 / 60.0;
         limit.follow(&mut p, 0.0, dt, -1.0, &[]);
@@ -1525,6 +1630,53 @@ mod tests {
         // The plain limit forgets what was followed.
         limit.step(&mut p, 12.0, dt, -1.0);
         assert!(limit.tracks.is_empty());
+    }
+
+    #[test]
+    fn the_floor_accel_waits_for_the_landing_to_be_over() {
+        let mut limit = TurnLimit::default();
+        limit.tune.accel = 471.0;
+        limit.tune.floor_accel = 1047.0;
+        limit.tune.land_time = 0.3;
+        let dt = 1.0 / 60.0;
+        limit.watch(Vec3::default(), true, dt);
+        assert_eq!(limit.tune_now().accel, 471.0);
+        limit.watch(Vec3::default(), false, dt);
+        assert_eq!(limit.tune_now().accel, 471.0);
+        for _ in 0..30 {
+            limit.watch(Vec3::default(), false, dt);
+        }
+        assert_eq!(limit.tune_now().accel, 1047.0);
+    }
+
+    #[test]
+    fn a_window_follows_on_the_floor_and_keeps_a_steady_sweep() {
+        let mut p = leg();
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![2], vec![false]);
+        limit.tune.accel = 471.0;
+        limit.tune.brake = 0.3;
+        limit.tune.window = 0.05;
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let dt = 1.0 / 60.0;
+        for _ in 0..60 {
+            assert!(limit.watch(Vec3::default(), false, dt));
+        }
+        let mut drawn = Vec::new();
+        for n in 0..20 {
+            // 18 degrees a frame, over the 700 a second the rate cap would hold it to.
+            let posed = quat_axis_angle(x, 0.1 * n as f32);
+            p.set_rot(2, posed);
+            limit.follow(&mut p, 12.0, dt, -1.0, &[]);
+            let q = p.rot(2);
+            drawn.push(2.0 * q[0].atan2(q[3]));
+            limit.restore(Some(&mut p));
+            assert_eq!(p.rot(2), posed);
+        }
+        for n in 12..20 {
+            assert!((drawn[n] - drawn[n - 1] - 0.1).abs() < 2e-3, "{drawn:?}");
+        }
+        assert!((drawn[19] - 1.75).abs() < 1e-2, "{drawn:?}");
     }
 
     #[test]
