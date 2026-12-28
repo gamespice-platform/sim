@@ -105,7 +105,7 @@ pub struct GSSimZzBoxRules {}
 #[godot_api]
 impl GSSimZzBoxRules {
     #[func]
-    fn nine_lives(mut boxes: Obj, mut fx: VarDictionary, dead: i64) {
+    fn nine_lives(mut effect: Obj, mut boxes: Obj, mut fx: VarDictionary, dead: i64) {
         crate::calls::hit("GSSimZzBoxRules.nine_lives");
         let Some(mut game) = obj(&boxes, "game") else {
             return;
@@ -132,20 +132,18 @@ impl GSSimZzBoxRules {
             return;
         }
         let _ = data.remove("due");
-        boxes.call(
-            "emit_signal",
-            &[StringName::from("effects_changed").to_variant()],
+        effect.call(
+            "_scatter",
+            &[boxes.to_variant(), box_id, player.to_variant()],
         );
-        if let Some(mut handler) = as_obj(&at(&fx, "handler")) {
-            handler.call(
-                "_scatter",
-                &[boxes.to_variant(), box_id, player.to_variant()],
-            );
-        }
         put(&mut fx, "stacks", stacks - 1);
         if stacks <= 1 {
             put(&mut fx, "until", time);
         }
+        boxes.call(
+            "emit_signal",
+            &[StringName::from("effects_changed").to_variant()],
+        );
     }
 
     /// Each survivor on any spot once, through the effect's `affect` hook.
@@ -500,6 +498,7 @@ impl GSSimZzBoxRules {
 
     #[func]
     fn time_bomb(
+        mut handler: Obj,
         boxes: Obj,
         mut fx: VarDictionary,
         ticking: Variant,
@@ -511,9 +510,6 @@ impl GSSimZzBoxRules {
     ) {
         crate::calls::hit("GSSimZzBoxRules.time_bomb");
         let Some(mut game) = obj(&boxes, "game") else {
-            return;
-        };
-        let Some(mut handler) = as_obj(&at(&fx, "handler")) else {
             return;
         };
         let mut data = data_of(&fx);
