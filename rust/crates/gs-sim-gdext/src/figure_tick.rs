@@ -4,14 +4,15 @@
 
 use std::rc::Rc;
 
+use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 
-use crate::figure::xf;
+use crate::figure::{GSSimLegs, xf};
 use crate::figure_crowd::floor_under;
 use crate::figure_steps::GSSimFigureSteps;
 use crate::figure_ticks::GSSimFigureTicks;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, read_dict, write};
 use crate::world_hold::gt;
 
 /// Seconds an auto-animated body may stand still between moves before it counts as stopped: longer than a physics tick
@@ -73,6 +74,12 @@ names!(Keys {
     _tick_native,
     _step_slot,
     _step_native,
+    downed,
+    wall_run,
+    move_pose,
+    weight,
+    _skel_to_model,
+    _floor_ankles,
 });
 thread_local! { static KEYS: Rc<Keys> = Rc::new(Keys::default()); }
 
@@ -193,6 +200,47 @@ pub(crate) fn stand(figure: &mut Gd<Node3D>) {
         held::<Object>(figure, &k.legs).is_some_and(|legs| held::<Object>(&legs, &k._n).is_some());
     let model = held::<Node3D>(figure, &k._model);
     lift(figure, model, allowed, cast);
+}
+
+/// Ends a replayed pose: the body stood on the floor under it, and where its clip stands on one, its feet put there.
+/// Every leg bone was just written from the record, so the lift does not add up.
+pub(crate) fn replayed(figure: &mut Gd<Node3D>) {
+    stand(figure);
+    let k = KEYS.with(Rc::clone);
+    let state: StringName = read(figure, &k.state);
+    let Some(skeleton) = held::<Skeleton3D>(figure, &k._skeleton) else {
+        return;
+    };
+    let motion = read_dict(figure, &k._motion);
+    let flag = |name: &str, unset: bool| motion.get(name).map_or(unset, |value| value.booleanize());
+    let weight = |part: &StringName| {
+        held::<Object>(figure, part).map_or(0.0, |part| read::<f64>(&part, &k.weight))
+    };
+    let off = [&k.downed, &k.seated, &k.driving]
+        .iter()
+        .any(|name| read::<bool>(figure, name))
+        || !flag("on_floor", true)
+        || flag("wall_running", false)
+        || weight(&k.wall_run) > 0.0
+        || weight(&k.move_pose) > 0.0
+        || UNLIFTED
+            .iter()
+            .chain(["jump", "fall"].iter())
+            .any(|&name| state == name);
+    let legs = held::<Object>(figure, &k.legs).and_then(|legs| held::<GSSimLegs>(&legs, &k._n));
+    if off {
+        return;
+    }
+    let (Some(mut legs), Some(model)) = (legs, held::<Node3D>(figure, &k._model)) else {
+        return;
+    };
+    let to_figure = model.get_transform() * read::<Transform3D>(figure, &k._skel_to_model);
+    legs.bind_mut().on_floor(
+        Some(skeleton),
+        to_figure,
+        read(figure, &k._floor_ankles),
+        read(figure, &k.floor_lift),
+    );
 }
 
 /// Raises [param model] to the floor under [param figure] at once, never eased: an eased rise is a body sunk into the
