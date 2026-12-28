@@ -3,8 +3,9 @@
 //! `gs_sky_lamps`. Everything written is restored exactly when the weather clears and the time and level are the map's.
 
 use godot::classes::{
-    DirectionalLight3D, Engine, GeometryInstance3D, INode, Material, Mesh, MeshInstance3D, Node,
-    ShaderMaterial, Sky, WorldEnvironment,
+    DirectionalLight3D, Engine, GeometryInstance3D, INode, Material, Mesh, MeshInstance3D,
+    MultiMeshInstance3D, Node, ShaderMaterial, Sky, SubViewport, Viewport, WorldEnvironment,
+    sky::ProcessMode,
 };
 use godot::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -14,6 +15,10 @@ use std::f64::consts::PI;
 const EASE: f64 = 0.35;
 /// The mood sky replaces the map's own from this much cloud.
 const SKY_FROM: f64 = 0.25;
+/// Steps of cloud, storm and brightness the sky is redrawn in: each one rebuilds its radiance map.
+const SKY_STEPS: f64 = 40.0;
+/// Seconds between two looks at whether the level was replaced.
+const LEVEL_CHECK_SEC: f64 = 0.5;
 
 /// What the level is under, before it is turned into numbers.
 #[derive(Clone, Copy, PartialEq)]
@@ -237,6 +242,7 @@ impl Prop {
 struct SkySwap {
     sky: Gd<Sky>,
     own: Option<Gd<Material>>,
+    own_mode: ProcessMode,
     swapped: bool,
 }
 
@@ -254,6 +260,12 @@ pub struct GSSimSkyLight {
     hour: f64,
     cycle_sec: f64,
     drawn: Option<[i64; 4]>,
+    /// What the sky was last drawn for, in coarser steps.
+    sky_drawn: Option<[i64; 3]>,
+    root: Option<Gd<Node>>,
+    /// The environment and sky of the bound level, to notice new ones.
+    environment: [Option<InstanceId>; 2],
+    until_check: f64,
     base: Base<Node>,
 }
 
@@ -271,6 +283,10 @@ impl INode for GSSimSkyLight {
             hour: -1.0,
             cycle_sec: 0.0,
             drawn: None,
+            sky_drawn: None,
+            root: None,
+            environment: [None; 2],
+            until_check: 0.0,
             base,
         }
     }
@@ -300,15 +316,11 @@ impl GSSimSkyLight {
     ) {
         crate::calls::hit("GSSimSkyLight.bind_level");
         self.restore();
-        self.props.clear();
-        self.skies.clear();
-        self.surfaces.clear();
         self.mood_sky = mood_sky;
         self.weather = weather;
-        if let Some(root) = root {
-            self.scan(root);
-        }
-        self.drawn = None;
+        self.root = root;
+        self.rescan();
+        self.step(0.0);
     }
 
     /// `overcast` and `storm` 0 to 1, `level` the brightness of the whole level (1 the map's own).
@@ -339,6 +351,13 @@ impl GSSimSkyLight {
         };
     }
 
+    /// Draws the light as it now is, without waiting for the next frame.
+    #[func]
+    fn refresh(&mut self) {
+        crate::calls::hit("GSSimSkyLight.refresh");
+        self.step(0.0);
+    }
+
     #[func]
     fn hour(&self) -> f64 {
         crate::calls::hit("GSSimSkyLight.hour");
@@ -359,23 +378,77 @@ impl GSSimSkyLight {
             material.set_shader_parameter("gs_sky_lamps", &0.0_f64.to_variant());
         }
         self.drawn = None;
+        self.sky_drawn = None;
     }
 }
 
 impl GSSimSkyLight {
+    /// Reads the level again; what was changed must have been restored first.
+    fn rescan(&mut self) {
+        self.props.clear();
+        self.skies.clear();
+        self.surfaces.clear();
+        self.environment = self.world_environment();
+        self.until_check = LEVEL_CHECK_SEC;
+        if let Some(root) = self.root.clone().filter(Gd::is_instance_valid) {
+            self.scan(root);
+        }
+    }
+
+    fn world_environment(&self) -> [Option<InstanceId>; 2] {
+        let environment = self
+            .root
+            .clone()
+            .filter(Gd::is_instance_valid)
+            .and_then(|root| match root.try_cast::<Viewport>() {
+                Ok(view) => Some(view),
+                Err(root) => root.get_viewport(),
+            })
+            .and_then(|view| view.find_world_3d())
+            .and_then(|world| world.get_environment());
+        let sky = environment.as_ref().and_then(|e| e.get_sky());
+        [
+            environment.map(|e| e.instance_id()),
+            sky.map(|s| s.instance_id()),
+        ]
+    }
+
+    /// Whether the level this was bound to is gone or another took its place.
+    fn level_replaced(&self) -> bool {
+        self.props.iter().any(|p| !p.on.is_instance_valid())
+            || self.world_environment() != self.environment
+    }
+
     fn scan(&mut self, root: Gd<Node>) {
         let mut shaders: HashMap<InstanceId, bool> = HashMap::new();
         let mut seen: HashSet<InstanceId> = HashSet::new();
         let mut suns: Vec<Gd<DirectionalLight3D>> = Vec::new();
         let mut todo = vec![root];
         while let Some(node) = todo.pop() {
+            // A weapon or portrait preview has its own world.
+            if Some(&node) != self.root.as_ref()
+                && node
+                    .clone()
+                    .try_cast::<SubViewport>()
+                    .is_ok_and(|v| v.is_using_own_world_3d() || v.get_world_3d().is_some())
+            {
+                continue;
+            }
             todo.extend(node.get_children().iter_shared());
             if let Ok(light) = node.clone().try_cast::<DirectionalLight3D>() {
                 suns.push(light);
             } else if let Ok(world) = node.clone().try_cast::<WorldEnvironment>() {
                 self.world(&world);
             } else if let Ok(mesh) = node.clone().try_cast::<MeshInstance3D>() {
-                self.mesh(&mesh, &mut shaders, &mut seen);
+                let mut found: Vec<Option<Gd<Material>>> = Vec::new();
+                let resource = mesh.get_mesh();
+                for surface in 0..resource.as_ref().map_or(0, |m| m.get_surface_count()) {
+                    found.push(mesh.get_surface_override_material(surface));
+                }
+                self.materials(mesh.upcast(), resource, found, &mut shaders, &mut seen);
+            } else if let Ok(many) = node.try_cast::<MultiMeshInstance3D>() {
+                let resource = many.get_multimesh().and_then(|m| m.get_mesh());
+                self.materials(many.upcast(), resource, vec![], &mut shaders, &mut seen);
             }
         }
         // The sun is the light that casts the shadows, or the brightest where none does.
@@ -422,27 +495,26 @@ impl GSSimSkyLight {
         if let Some(sky) = sky {
             self.skies.push(SkySwap {
                 own: sky.get_material(),
+                own_mode: sky.get_process_mode(),
                 sky,
                 swapped: false,
             });
         }
     }
 
-    fn mesh(
+    /// Keeps the materials of `geometry` whose shader takes the sky's light; `found` are its own overrides.
+    fn materials(
         &mut self,
-        mesh: &Gd<MeshInstance3D>,
+        geometry: Gd<GeometryInstance3D>,
+        resource: Option<Gd<Mesh>>,
+        mut found: Vec<Option<Gd<Material>>>,
         shaders: &mut HashMap<InstanceId, bool>,
         seen: &mut HashSet<InstanceId>,
     ) {
-        let geometry = mesh.clone().upcast::<GeometryInstance3D>();
-        let mut found: Vec<Option<Gd<Material>>> = vec![geometry.get_material_override()];
-        let resource: Option<Gd<Mesh>> = mesh.get_mesh();
+        found.push(geometry.get_material_override());
         if let Some(resource) = resource {
             for surface in 0..resource.get_surface_count() {
-                found.push(
-                    mesh.get_surface_override_material(surface)
-                        .or_else(|| resource.surface_get_material(surface)),
-                );
+                found.push(resource.surface_get_material(surface));
             }
         }
         for material in found.into_iter().flatten() {
@@ -475,9 +547,16 @@ impl GSSimSkyLight {
             swap.swapped = on;
             if on {
                 swap.own = swap.sky.get_material();
+                swap.own_mode = swap.sky.get_process_mode();
+                // Its radiance is worked out over several frames: a full one at every step of a change stutters.
+                swap.sky.set_process_mode(ProcessMode::INCREMENTAL);
                 swap.sky.set_material(&mood);
-            } else if let Some(own) = &swap.own {
-                swap.sky.set_material(own);
+            } else {
+                swap.sky.set_process_mode(swap.own_mode);
+                match &swap.own {
+                    Some(own) => swap.sky.set_material(own),
+                    None => swap.sky.set_material(Gd::null_arg()),
+                }
             }
         }
     }
@@ -499,6 +578,14 @@ impl GSSimSkyLight {
                 self.restore();
             }
             return;
+        }
+        self.until_check -= delta;
+        if self.until_check <= 0.0 {
+            self.until_check = LEVEL_CHECK_SEC;
+            if self.level_replaced() {
+                self.restore();
+                self.rescan();
+            }
         }
         // The lightning flash owns the environment's energies while it lasts.
         let flashing = self.weather.as_ref().is_some_and(|w| {
@@ -549,9 +636,23 @@ impl GSSimSkyLight {
             let dir = l
                 .sun_dir
                 .unwrap_or_else(|| Vector3::new(0.4, 0.7, 0.3).normalized());
+            let coarse = |v: f64| (v * SKY_STEPS).round();
+            let key = [
+                coarse(l.overcast) as i64,
+                coarse(l.storm) as i64,
+                if self.hour < 0.0 {
+                    -1
+                } else {
+                    (self.hour * 60.0) as i64
+                },
+            ];
+            if self.sky_drawn == Some(key) {
+                return self.swap_sky(cloudy);
+            }
+            self.sky_drawn = Some(key);
             for (name, value) in [
-                ("overcast", l.overcast.to_variant()),
-                ("storm", l.storm.to_variant()),
+                ("overcast", (coarse(l.overcast) / SKY_STEPS).to_variant()),
+                ("storm", (coarse(l.storm) / SKY_STEPS).to_variant()),
                 ("day", l.day.to_variant()),
                 ("warm", l.warm.to_variant()),
                 ("sun_dir", dir.to_variant()),
