@@ -19,6 +19,13 @@ pub struct GSSimDoorReach {
     found: Vec<i32>,
 }
 
+impl GSSimDoorReach {
+    /// The panels as posed, for a module that asks about many in one call.
+    pub(crate) fn panels(&self) -> &[Panel] {
+        &self.panels
+    }
+}
+
 #[godot_api]
 impl GSSimDoorReach {
     /// Holds [param count] doors, the new ones unposed (identity, zero size); fails loudly below zero.

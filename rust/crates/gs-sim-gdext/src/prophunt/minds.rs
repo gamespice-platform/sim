@@ -531,8 +531,6 @@ impl GSSimPropMinds {
         };
     }
 
-    /// One tick of every stand-in. `clock` is the tick, seconds a tick, the phase, how long it has
-    /// run and the round.
     /// Whether any player of `game` is a stand-in: the map is surveyed only when one is.
     #[func]
     fn any_bots(&self, game: Obj) -> bool {
@@ -549,6 +547,8 @@ impl GSSimPropMinds {
         })
     }
 
+    /// One tick of every stand-in. `clock` is the tick, seconds a tick, the phase, how long it has
+    /// run and the round.
     #[func]
     fn drive(&mut self, script: Obj, ray: Option<Gd<GSSimSightRay>>, clock: PackedFloat64Array) {
         crate::calls::hit("GSSimPropMinds.drive");

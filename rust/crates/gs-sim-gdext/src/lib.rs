@@ -484,6 +484,8 @@ mod fatal_contact;
 mod wipeout;
 #[cfg(all(feature = "seek", feature = "brain"))]
 mod prophunt;
+#[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
+mod murder;
 mod rounds;
 // The same rules over the script's own objective objects.
 #[cfg(all(feature = "motor", feature = "coast"))]

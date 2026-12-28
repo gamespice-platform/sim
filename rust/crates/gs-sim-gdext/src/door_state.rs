@@ -23,6 +23,18 @@ pub struct GSSimDoorState {
     points: [Vec3; 5],
 }
 
+impl GSSimDoorState {
+    /// Every door, for a module that asks about many in one call.
+    pub(crate) fn doors(&self) -> &[Door] {
+        &self.doors
+    }
+
+    /// The body the doors are measured against.
+    pub(crate) fn body(&self) -> Option<Body> {
+        self.body
+    }
+}
+
 #[godot_api]
 impl GSSimDoorState {
     /// Every door as the map document has it, at rest and shut, twelve numbers each: centre x, y,
