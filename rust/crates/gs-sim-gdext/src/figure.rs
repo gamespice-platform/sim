@@ -1078,7 +1078,7 @@ impl GSSimFigurePose {
     /// [param arms] is upper, lower and hand of the right arm then the left, targets and poles in
     /// skeleton space (`gs_sim_figure::brace`). [param hinge] -1 never leans.
     #[func]
-    fn brace(
+    pub(crate) fn brace(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         hinge: i32,
