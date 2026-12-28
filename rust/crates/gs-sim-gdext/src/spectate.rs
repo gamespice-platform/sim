@@ -3,7 +3,7 @@
 //! no walk of their own; the rules are `gs_sim_players::spectate`.
 
 use crate::roster_tick::field;
-use godot::builtin::{AnyDictionary, VarDictionary};
+use godot::builtin::{AnyDictionary, Dictionary, VarDictionary};
 use godot::prelude::*;
 use gs_sim_players::spectate::{self, Look};
 use std::cell::RefCell;
@@ -57,9 +57,9 @@ impl GSSimSpectate {
         tick: i64,
         rules: i64,
         filter: Callable,
-    ) -> VarDictionary {
+    ) -> Dictionary<GString, i64> {
         crate::calls::hit("GSSimSpectate.due");
-        let mut out = VarDictionary::new();
+        let mut out = Dictionary::<GString, i64>::new();
         for (key, view) in views.iter_shared() {
             let (Ok(key), Ok(view)) = (key.try_to::<GString>(), view.try_to::<Gd<Object>>()) else {
                 continue;
