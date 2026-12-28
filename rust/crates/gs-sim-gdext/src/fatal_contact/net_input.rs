@@ -1,8 +1,9 @@
 //! `GSSimFcNetInput`: Fatal Contact's `FcPlayerNet._net_apply_input`, one sanitised command copied onto the net it is
-//! for. The bridge's script is called only while a late tap or release of that peer waits.
+//! for, or the late tap or release of that peer the bridge's [GSSimFcLateFires] has waiting.
 
+use super::late_fires::GSSimFcLateFires;
 use crate::roster_tick::{field, put};
-use godot::builtin::{AnyArray, VarDictionary};
+use godot::builtin::VarDictionary;
 use godot::prelude::*;
 
 type Obj = Gd<Object>;
@@ -26,7 +27,7 @@ names! {
     last_move, last_fire, last_view_lag, last_view_back, last_view_span, last_view_tick, last_view_base,
     last_view_targets, last_view_targets_tick, late_fire_tick, late_fire_on_tick,
     player, identity, bridge, is_authoritative, owner_peer_id, fire_weapon, late_fire_aim, late_fire_behind,
-    late_fires, late_releases, take_late_fire, take_late_release,
+    late_shots,
 }
 
 #[derive(GodotClass)]
@@ -51,7 +52,7 @@ fn whole(v: Option<Variant>) -> i64 {
 }
 
 /// `[net_id, back, span(, ease x, y, z)]` rows as `{net_id: [Vector2i(older, newer), ease in metres]}`.
-fn pairs_of(targets: &VarArray, tick: i64) -> VarDictionary {
+pub(super) fn pairs_of(targets: &VarArray, tick: i64) -> VarDictionary {
     let mut pairs = VarDictionary::new();
     for entry in targets.iter_shared() {
         let Ok(e) = entry.try_to::<VarArray>() else {
@@ -121,45 +122,26 @@ impl GSSimFcNetInput {
         let (Some(mut bridge), Some(mut player)) = (bridge.filter(|_| peer != 0), player) else {
             return;
         };
-        // A shot whose own command came after its tick fires on this one, aimed where the shooter drew.
-        let args = [peer.to_variant(), tick.to_variant(), command.to_variant()];
-        let mut late = VarArray::new();
-        if waits(&bridge, &k.late_fires, peer) {
-            late = answer(&bridge.call(&k.take_late_fire, &args));
-        }
-        // A release whose own command came late ends a trigger gs-net held over the starved ticks: a weapon that fires on
-        // release fires now, and it is the shot the shooter's client fired on the release's tick, aimed and drawn there.
-        if late.is_empty() && was_held && waits(&bridge, &k.late_releases, peer) {
-            late = answer(&bridge.call(&k.take_late_release, &args));
-        }
-        if late.is_empty() {
+        // A shot whose own command came after its tick fires on this one, aimed where the shooter drew. A release whose own
+        // command came late ends a trigger gs-net held over the starved ticks: a weapon that fires on release fires now.
+        let Some(mut late) = field::<Gd<GSSimFcLateFires>>(&bridge, &k.late_shots) else {
             return;
-        }
-        let at = |i: usize| late.get(i).unwrap_or_default();
-        let angle = |i: usize| at(i).try_to::<f64>().unwrap_or(0.0) as f32;
-        let fired = whole(late.get(7));
-        net.set(&k.last_fire, &at(0));
-        net.set(&k.last_view_lag, &at(1));
-        net.set(&k.last_view_back, &at(2));
-        net.set(&k.last_view_span, &at(3));
-        put(&mut player, &k.late_fire_aim, Vector2::new(angle(4), angle(5)));
-        put(&mut player, &k.late_fire_behind, (tick - fired).max(0));
-        put(&mut player, &k.fire_weapon, whole(late.get(8)));
-        net.set(&k.last_view_targets, &at(6));
+        };
+        let Some(shot) = late.bind_mut().take(&mut bridge, peer, tick, &command, was_held) else {
+            return;
+        };
+        put(&mut net, &k.last_fire, shot.fire);
+        put(&mut net, &k.last_view_lag, shot.lag);
+        put(&mut net, &k.last_view_back, shot.back);
+        put(&mut net, &k.last_view_span, shot.span);
+        put(&mut player, &k.late_fire_aim, Vector2::new(shot.yaw as f32, shot.pitch as f32));
+        put(&mut player, &k.late_fire_behind, (tick - shot.tick).max(0));
+        put(&mut player, &k.fire_weapon, shot.weapon);
+        put(&mut net, &k.last_view_targets, shot.targets);
         // The bridge already moved the lag and bracket to this tick.
         put(&mut net, &k.last_view_targets_tick, tick);
         put(&mut net, &k.last_view_base, tick);
-        put(&mut net, &k.late_fire_tick, fired);
+        put(&mut net, &k.late_fire_tick, shot.tick);
         put(&mut net, &k.late_fire_on_tick, tick);
     }
-}
-
-/// Whether [param peer] has anything in the bridge's queue [param name].
-fn waits(bridge: &Obj, name: &StringName, peer: i64) -> bool {
-    let queue = bridge.get(name).call("get", &[peer.to_variant()]);
-    queue.try_to::<AnyArray>().is_ok_and(|q| !q.is_empty())
-}
-
-fn answer(v: &Variant) -> VarArray {
-    v.try_to::<VarArray>().unwrap_or_default()
 }
