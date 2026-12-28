@@ -1,6 +1,11 @@
-//! `gs-bot`'s own steps round a think script has a part in: the row written anew, its seat taken and the answer
-//! written back. `GSBotBrain`'s methods the steps are made of stay the brain's, called by name, so a game's own
-//! still run.
+//! What GameSpice Bot's runtime asks for beyond the brain: one file per script of gs-bot it serves.
 
+#[cfg(all(feature = "navjoin", feature = "navpoly"))]
+mod nav_edges;
+#[cfg(all(feature = "navjoin", feature = "navpoly"))]
+mod nav_prep;
+#[cfg(feature = "crowd")]
+mod spacing;
+// A think's row and answer: a brain's own methods it calls by name, so a game's own still run.
 pub(crate) mod row;
 pub(crate) mod take;
