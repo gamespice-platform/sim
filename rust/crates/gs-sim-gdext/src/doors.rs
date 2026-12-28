@@ -79,7 +79,7 @@ impl GSSimDoorReach {
     /// `MmDoors.door_for`: the nearest door within [param reach] of [param eyes] and in front of
     /// [param aim] (or close enough to touch), `-1` for none.
     #[func]
-    fn door_for(&self, eyes: Vector3, aim: Vector3, reach: f64) -> i64 {
+    pub(crate) fn door_for(&self, eyes: Vector3, aim: Vector3, reach: f64) -> i64 {
         crate::calls::hit("GSSimDoorReach.door_for");
         door_for(&self.panels, v3(eyes), v3(aim), reach)
     }

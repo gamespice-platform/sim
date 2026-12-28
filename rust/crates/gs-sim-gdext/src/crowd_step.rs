@@ -69,7 +69,7 @@ impl GSSimCrowdStep {
     /// `yaw_degrees`: aside from whoever is beside them, never back. A slot outside the table
     /// is an error and gives `wish` back.
     #[func]
-    fn step(&self, slot: i64, wish: Vector2, yaw_degrees: f64) -> Vector2 {
+    pub(crate) fn step(&self, slot: i64, wish: Vector2, yaw_degrees: f64) -> Vector2 {
         crate::calls::hit("GSSimCrowdStep.step");
         let Some(me) = self.slot("step", slot) else {
             return wish;

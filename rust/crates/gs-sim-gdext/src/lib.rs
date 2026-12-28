@@ -130,6 +130,8 @@ mod deathrun;
 mod deathrun_walk;
 #[cfg(feature = "deathrun")]
 mod deathrun_port;
+#[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
+mod hide_seek_port;
 #[cfg(feature = "decks")]
 mod decks;
 #[cfg(feature = "demo_take")]

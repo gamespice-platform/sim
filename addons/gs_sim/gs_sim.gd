@@ -212,6 +212,7 @@ const MODULES := {
 	&"deathrun_walk": &"GSSimDeathrunWalk",
 	&"deathrun_watch": &"GSSimDeathrunWatch",
 	&"deathrun_drive": &"GSSimDeathrunDrive",
+	&"hide_tick": &"GSSimHideTick",
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",
 	&"hunger_bot": &"GSSimHungerBot",
