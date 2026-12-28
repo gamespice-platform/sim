@@ -452,6 +452,7 @@ mod snow_live;
 mod stat_graph;
 #[cfg(feature = "crowd")]
 mod stomp_pairs;
+mod strike_bolts;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
@@ -620,6 +621,8 @@ mod reticle_view;
 mod ribbons;
 #[cfg(feature = "road")]
 mod road;
+#[cfg(all(feature = "road", feature = "vehicle"))]
+mod road_conditions;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod roster_bots;
 #[cfg(all(feature = "motor", feature = "volumes"))]

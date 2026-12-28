@@ -12,8 +12,8 @@ use crate::names::{held, names, read};
 const HAZE_RAIN: f64 = 0.0030;
 const HAZE_SNOW: f64 = 0.0028;
 const HAZE_STORM: f64 = 0.0034;
-const RAIN: i64 = 1;
-const SNOW: i64 = 2;
+pub(crate) const RAIN: i64 = 1;
+pub(crate) const SNOW: i64 = 2;
 
 names!(Keys {
     routes,
@@ -51,23 +51,34 @@ impl Road {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-struct Sky {
-    sky: i64,
-    wind: bool,
-    storm: bool,
-    fog: bool,
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(crate) struct Sky {
+    pub(crate) sky: i64,
+    pub(crate) wind: bool,
+    pub(crate) storm: bool,
+    pub(crate) fog: bool,
 }
 
-struct Field {
+pub(crate) struct Field {
     sky: Variant,
     wind: Variant,
     storm: Variant,
     fog: Variant,
 }
 
+impl Default for Field {
+    fn default() -> Self {
+        Self {
+            sky: "sky".to_variant(),
+            wind: "wind".to_variant(),
+            storm: "storm".to_variant(),
+            fog: "fog".to_variant(),
+        }
+    }
+}
+
 impl Field {
-    fn of(&self, weather: &VarDictionary) -> Sky {
+    pub(crate) fn of(&self, weather: &VarDictionary) -> Sky {
         let flag = |key: &Variant| weather.get(key).is_some_and(|v| v.booleanize());
         Sky {
             sky: weather
@@ -79,6 +90,35 @@ impl Field {
             fog: flag(&self.fog),
         }
     }
+}
+
+/// Which zone each of a route's points lies in (`u16::MAX` is none), and the zones' names, from its document.
+pub(crate) fn zones(segment_of: &[i32], doc: &VarDictionary) -> (Vec<u16>, Vec<String>) {
+    let segments: VarArray = doc
+        .get("segments")
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_default();
+    let mut names: Vec<String> = Vec::new();
+    let segment_zone: Vec<u16> = segments
+        .iter_shared()
+        .map(|segment| {
+            let zone = segment
+                .try_to::<VarDictionary>()
+                .ok()
+                .and_then(|s| s.get("zone"))
+                .map_or_else(String::new, |z| z.to_string());
+            let at = names.iter().position(|n| *n == zone).unwrap_or_else(|| {
+                names.push(zone);
+                names.len() - 1
+            });
+            at as u16
+        })
+        .collect();
+    let zone_of = segment_of
+        .iter()
+        .map(|s| segment_zone.get(*s as usize).copied().unwrap_or(u16::MAX))
+        .collect();
+    (zone_of, names)
 }
 
 /// The `GSWeatherDoc` dictionary that draws `sky`; empty for a clear one.
@@ -157,12 +197,7 @@ impl IRefCounted for GSSimZoneWeather {
         clear.set("fog", false);
         Self {
             k: Keys::default(),
-            field: Field {
-                sky: "sky".to_variant(),
-                wind: "wind".to_variant(),
-                storm: "storm".to_variant(),
-                fog: "fog".to_variant(),
-            },
+            field: Field::default(),
             game: None,
             weather: None,
             roads: HashMap::new(),
@@ -249,34 +284,11 @@ impl GSSimZoneWeather {
         let distances: PackedFloat32Array = read(road, &self.k.distances);
         let segment_of: PackedInt32Array = read(road, &self.k.segment_of);
         let doc: VarDictionary = read(road, &self.k.doc);
-        let segments: VarArray = doc
-            .get("segments")
-            .and_then(|v| v.try_to().ok())
-            .unwrap_or_default();
-        let mut zones: Vec<String> = Vec::new();
-        let segment_zone: Vec<u16> = segments
-            .iter_shared()
-            .map(|segment| {
-                let zone = segment
-                    .try_to::<VarDictionary>()
-                    .ok()
-                    .and_then(|s| s.get("zone"))
-                    .map_or_else(String::new, |z| z.to_string());
-                let at = zones.iter().position(|z| *z == zone).unwrap_or_else(|| {
-                    zones.push(zone);
-                    zones.len() - 1
-                });
-                at as u16
-            })
-            .collect();
+        let (zone_of, zones) = zones(segment_of.as_slice(), &doc);
         Road {
             id: road.instance_id(),
             distances: distances.to_vec(),
-            zone_of: segment_of
-                .as_slice()
-                .iter()
-                .map(|s| segment_zone.get(*s as usize).copied().unwrap_or(u16::MAX))
-                .collect(),
+            zone_of,
             keys: zones
                 .iter()
                 .map(|zone| format!("{route}|{zone}").to_variant())
