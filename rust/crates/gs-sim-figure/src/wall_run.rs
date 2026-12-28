@@ -144,7 +144,9 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, r: &WallRun) {
             turn(p, hand, toward, -(bend - roll * w));
         }
     }
-    keep_feet(p, &b.legs, &feet);
+    if r.hips > 0.0 || r.lean != 0.0 {
+        keep_feet(p, &b.legs, &feet);
+    }
     if r.sole != 0.0 {
         for l in &b.legs {
             turn(p, l.end, toward, -(r.sole - roll).max(0.0) * w);

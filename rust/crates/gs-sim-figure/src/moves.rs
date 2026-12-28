@@ -126,8 +126,11 @@ fn leg<P: Pose>(p: &mut P, f: &Frame, limb: &Limb, goal: Vec3, w: f64) {
 /// Each foot as it sits on its shin now. The foot controls hang off the root, so a pose that moves a
 /// shin or the hips without them leaves the shoe stretched between the two.
 pub(crate) fn feet_on_shins<P: Pose>(p: &P, legs: &[Limb; 2]) -> [Xform; 2] {
-    legs.each_ref()
-        .map(|l| global_pose(p, l.lower).affine_inverse().mul(&global_pose(p, l.end)))
+    legs.each_ref().map(|l| {
+        global_pose(p, l.lower)
+            .affine_inverse()
+            .mul(&global_pose(p, l.end))
+    })
 }
 
 /// Puts both feet back on their shins as [`feet_on_shins`] found them, place and turn.
