@@ -372,7 +372,9 @@ impl GSSimHideRound {
             });
             on.push(u8::from(moves));
             if let Some(behaviours) = &behaviours {
-                views.extend_array(&self.view_of(behaviours, &id));
+                for n in self.view_of(behaviours, &id) {
+                    views.push(n);
+                }
             }
         }
         varray![&on, &falls, thrown, &views]

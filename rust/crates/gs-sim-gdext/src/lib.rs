@@ -564,7 +564,13 @@ mod player_hands;
     feature = "volumes"
 ))]
 mod player_leave;
-#[cfg(any(feature = "playlot", feature = "airdrift"))]
+#[cfg(any(
+    feature = "playlot",
+    feature = "airdrift",
+    feature = "buses",
+    feature = "deathrun",
+    feature = "witches"
+))]
 mod player_present;
 mod player_rows;
 #[cfg(all(

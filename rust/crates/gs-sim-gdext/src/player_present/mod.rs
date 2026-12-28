@@ -2,6 +2,7 @@
 //! `GSHumanoidFigure` told how its player moves, and a `GSFxBeacon`'s step.
 
 pub(crate) mod beacon;
+pub(crate) mod crowd;
 
 use godot::classes::{Engine, Node};
 use godot::prelude::*;

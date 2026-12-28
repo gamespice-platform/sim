@@ -6,6 +6,7 @@
 //! between are [`brain`].
 
 mod brain;
+mod draw;
 mod rounds;
 
 use crate::crowd_step::GSSimCrowdStep;
