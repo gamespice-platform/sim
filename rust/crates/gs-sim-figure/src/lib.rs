@@ -50,6 +50,7 @@ pub use body::{
     BRACE_SLACK, WALL_CONTACT, WALL_LIFT, Wall, WallLeg, aim, brace, held_turns, on_wall,
     two_bone_from, two_bone_under,
 };
+pub mod strike;
 pub use carry::{CarryBody, CarryFrame, CarryStyle, ChestKick, body_kick, carry};
 
 pub(crate) const IDENTITY_Q: Quat = [0.0, 0.0, 0.0, 1.0];

@@ -98,6 +98,8 @@ pub struct CarryFrame {
     pub wall: f64,
     /// Degrees the shot's kick rolls the gun now.
     pub kick_roll: f64,
+    /// How far through a gun bash, 0 to 1; 0 for none.
+    pub bash: f64,
 }
 
 /// How far a wall draws the gun back before it tilts up, the tilt a metre and the most of it.
@@ -130,6 +132,7 @@ impl CarryFrame {
             support: v[13] != 0.0,
             wall: 0.0,
             kick_roll: 0.0,
+            bash: 0.0,
         })
     }
 }
@@ -267,6 +270,10 @@ pub fn carry<P: Pose>(
             turn = quat_mul(turn, quat_axis_angle(BACK, f.kick_roll.to_radians() as f32));
         }
     }
+    if let Some((cant, drive)) = crate::strike::bash(f.bash) {
+        grip = grip + quat_xform(turn, drive.scale(size));
+        turn = quat_mul(turn, cant);
+    }
     // The action worked after a shot.
     if f.bolt > 0.0 && s.bolt > 0.0 {
         let t = 1.0 - f.bolt / s.bolt;
@@ -322,10 +329,17 @@ pub fn carry<P: Pose>(
 /// The chest a kick was put on: its bone, what was written and what the clip had there.
 pub type ChestKick = Option<(i32, Quat, Quat)>;
 
+impl CarryFrame {
+    /// The degrees [`body_kick`] rocks the chest this frame: the shot's kick back, a bash's lean in.
+    pub fn chest_degrees(&self, s: &CarryStyle) -> f64 {
+        s.body_kick * self.kick - crate::strike::bash_lean(self.bash)
+    }
+}
+
 /// Share of the chest's backward rock that turns the gun shoulder back with it.
 const KICK_TWIST: f64 = 0.6;
 
-/// Rocks the chest (the last of `chain`) back by `degrees` and turns the right shoulder with it, before
+/// Rocks the chest (the last of `chain`) back by `degrees` (negative: leans in) and turns the right shoulder with it, before
 /// [`carry`] solves the arm on it. `memory` keeps the clip's chest, so a chest no clip rewrites between
 /// frames does not wind up.
 pub fn body_kick<P: Pose>(
@@ -347,7 +361,7 @@ pub fn body_kick<P: Pose>(
         }
         _ => now,
     };
-    if degrees <= 0.0 {
+    if degrees == 0.0 {
         return;
     }
     let into = quat_inverse(basis_rotation(&to_figure.mul(&chain_pose(p, above))));

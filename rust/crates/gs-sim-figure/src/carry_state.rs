@@ -130,6 +130,9 @@ pub struct CarryState {
     bolt: f64,
     clock: f64,
     reload_time: f64,
+    /// Seconds of the gun bash playing still to go, and its length.
+    bash_left: f64,
+    bash_seconds: f64,
 }
 
 impl CarryState {
@@ -178,6 +181,7 @@ impl CarryState {
             self.kick = move_toward(self.kick, 0.0, delta / self.kick_of.seconds.max(0.01));
         }
         self.bolt = (self.bolt - delta).max(0.0);
+        self.bash_left = (self.bash_left - delta).max(0.0);
         self.clock = (self.clock + delta) % CLOCK_WRAP;
     }
 
@@ -188,9 +192,24 @@ impl CarryState {
         self.bolt = bolt;
     }
 
+    /// A gun bash that takes `seconds`, 0 or less for none; one during another starts over.
+    pub fn bashed(&mut self, seconds: f64) {
+        self.bash_seconds = seconds.max(0.0);
+        self.bash_left = self.bash_seconds;
+    }
+
+    fn bash_at(&self) -> f64 {
+        if self.bash_left > 0.0 {
+            1.0 - self.bash_left / self.bash_seconds
+        } else {
+            0.0
+        }
+    }
+
     /// Drawn again after a gap: the eases stand where they are going.
     pub fn resume(&mut self) {
         self.stepped = false;
+        self.bash_left = 0.0;
         self.eases.aim = on(self.flags.raised);
         self.eases.reload = on(self.flags.reloading);
         self.eases.swap = on(self.flags.switching);
@@ -229,6 +248,7 @@ impl CarryState {
             reload_time: self.reload_time,
             support: d.support,
             wall: self.wall,
+            bash: self.bash_at(),
         }
     }
 }

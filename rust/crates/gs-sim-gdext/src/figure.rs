@@ -1113,7 +1113,7 @@ impl GSSimFigurePose {
             &mut s,
             &body.chest_chain,
             &xf(&to_figure),
-            style.body_kick * f.kick,
+            f.chest_degrees(style),
             &mut self.chest_kick,
         );
         match gs_sim_figure::carry(
@@ -1264,7 +1264,7 @@ impl GSSimFigurePose {
                 &mut s,
                 &body.chest_chain,
                 &to,
-                style.body_kick * f.kick,
+                f.chest_degrees(style),
                 &mut self.chest_kick,
             );
             grip = gs_sim_figure::carry(&mut s, body, style, [a, b, c], keyed.as_slice(), &to, &f);
