@@ -6,8 +6,10 @@
 //! inside a call this object made.
 
 use super::rewind::GSSimFcRewind;
+use crate::gs_combat::shot_rows::GSSimShotRows;
 use crate::names::{held, names, read, write};
 use crate::roster_guns::GSSimRosterGuns;
+use crate::stock::Stock;
 use crate::unlag::GSSimUnlagRing;
 use godot::builtin::{AnyArray, AnyDictionary, VarDictionary};
 use godot::prelude::*;
@@ -33,12 +35,17 @@ const WRITTEN: i32 = 1;
 const NO_ROW: i32 = 2;
 const DEAD: i32 = 4;
 
+/// The combat half's own two calls: a class that overrides one is asked.
+static NATIVES: Stock = Stock::new("fc_native_combat.gd", &["raise", "run_span"]);
+const RAISE: u32 = 1;
+const RUN_SPAN: u32 = 2;
+
 names!(Names {
     // The game.
     _players, _died_tick, _unlag_traded, _rewind, _unlag_native, unlag_rows, shot_debug, vehicles, sky_open, match_node,
     state, effects, manager, player_stack, spawns, protection, can_be_harmed,
     // GameSpice Combat's half.
-    calm, world_passes_guard, ready, raise, resend_vitals, run_span, spans, dropped, fresh,
+    calm, world_passes_guard, ready, raise, resend_vitals, run_span, spans, _rows,
     // The world's.
     fired, clear_field,
     // A shot and its damage.
@@ -389,7 +396,12 @@ impl GSSimFcShots {
             self.keep("the world handed a shot back");
             return self.hand_over();
         }
-        native.call(&k.raise, &[row.to_variant(), shot.to_variant()]);
+        match held::<GSSimShotRows>(&native, &k._rows).filter(|_| NATIVES.own(&native) & RAISE == 0) {
+            Some(rows) => rows.bind().raise(native.clone(), row, shot.clone()),
+            None => {
+                native.call(&k.raise, &[row.to_variant(), shot.to_variant()]);
+            }
+        }
         if self.bases.borrow().contains_key(&read(shot, &k.attacker)) {
             self.rewound.set(self.rewound.get() + 1);
         }
@@ -480,8 +492,10 @@ impl GSSimFcShots {
     /// it, so who hurt whom first stays as it was. The reason it cannot, or "".
     fn plan(&self, native: &Obj) -> String {
         let k = &self.k;
-        let dropped = native.get(&k.dropped).try_to::<AnyDictionary>().ok();
-        let fresh = native.get(&k.fresh).try_to::<AnyDictionary>().ok();
+        let Some(rows) = held::<GSSimShotRows>(native, &k._rows) else {
+            return "gs-combat has no shot rows".to_owned();
+        };
+        let rows = rows.bind();
         let mut ends = HashMap::new();
         let (mut end, mut after, mut cut) = (LAST, LAST, false);
         for shot in self.offered.borrow().iter().rev() {
@@ -492,14 +506,14 @@ impl GSSimFcShots {
             if row < 0 {
                 self.keep("a script turn's own shot");
                 end = after;
-            } else if let Some(why) = dropped.as_ref().and_then(|d| d.get(row)) {
-                self.keep(&why.stringify().to_string());
+            } else if let Some(why) = rows.why(row) {
+                self.keep(&why);
                 after = row;
                 end = row;
             } else {
                 ends.insert(row, end);
                 after = row;
-                if fresh.as_ref().is_some_and(|f| f.contains_key(row)) {
+                if rows.is_fresh(row) {
                     end = row;
                 }
             }
@@ -520,7 +534,13 @@ impl GSSimFcShots {
             self.rows_current(&game);
         }
         let hitscan: HashSet<i64> = self.rows.borrow().values().copied().collect();
+        let rows = held::<GSSimShotRows>(native, &self.k._rows).filter(|_| NATIVES.own(native) & RUN_SPAN == 0);
+        let world = self.world.borrow().clone();
+        let spans: bool = read(native, &self.k.spans);
         let mut span = |from: i64| -> i64 {
+            if let (Some(rows), Some(world)) = (&rows, &world) {
+                return rows.bind().run_span(native.clone(), world.clone(), from, end, spans);
+            }
             native
                 .call(&self.k.run_span, &[from.to_variant(), end.to_variant()])
                 .try_to()
