@@ -51,6 +51,7 @@ mod bot_ready;
 #[cfg(all(feature = "motor", feature = "coast"))]
 mod bot_recoil;
 mod bot_rows;
+mod bot_run;
 #[cfg(feature = "coast")]
 mod bot_schedule;
 mod bot_seats;

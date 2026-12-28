@@ -25,6 +25,8 @@ use std::collections::HashMap;
 const ALIVE: i32 = 1;
 /// A bot's word when its think was plain (`GSBotThinkAll.PLAIN`).
 pub(crate) const WORD_PLAIN: u8 = 2;
+/// A bot's word when its intent was told to script (`GSBotThinkAll.TOLD`).
+pub(crate) const WORD_TOLD: u8 = 1;
 
 /// What every seat of a tick is held against.
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -169,6 +171,8 @@ pub struct GSSimBotSeats {
     floor_stamp: i64,
     /// `GSBotIntent`, for the thinks `take_told` writes back.
     pub(crate) intent: Option<Gd<Object>>,
+    /// What `run_rows` keeps between ticks.
+    pub(crate) run: crate::bot_run::Run,
 }
 
 #[godot_api]
@@ -180,7 +184,7 @@ impl GSSimBotSeats {
     /// Returns the places in `brains` whose row the script must make ready and hand to
     /// [`Self::row_seat`]; the others think in [`Self::think_due`] as they are.
     #[func]
-    fn rows_due(
+    pub(crate) fn rows_due(
         &mut self,
         brains: AnyArray,
         mes: AnyArray,
@@ -268,7 +272,7 @@ impl GSSimBotSeats {
     /// team whose wave has yet to go; the rest as in `GSSimBotMind.goal_plan`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn jobs_due(
+    pub(crate) fn jobs_due(
         &mut self,
         facts: PackedFloat64Array,
         musters: PackedByteArray,
@@ -312,7 +316,7 @@ impl GSSimBotSeats {
     /// Call it before [`Self::rows_due`] when the stamp moved; without it such a row is the
     /// script's to check. False when the columns do not match.
     #[func]
-    fn floor_due(
+    pub(crate) fn floor_due(
         &mut self,
         stamp: i64,
         ids: PackedInt64Array,
@@ -342,7 +346,7 @@ impl GSSimBotSeats {
     /// (`GSSimBotRows.ANSWER` values each); empty where the sizes do not match.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn think_due(
+    pub(crate) fn think_due(
         &mut self,
         senses: Gd<GSSimBotSenses>,
         floats: PackedFloat64Array,

@@ -1,28 +1,21 @@
-//! What a bot asks of its world and of FcBots every tick (fc_bots_world_nav.gd, fc_bots.gd, fc_bot_contacts.gd), and the
-//! profiling probe, which is called only while something reads it.
+//! What a bot asks of its world and of FcBots every tick (fc_bots_world_nav.gd, fc_bots.gd, fc_bot_contacts.gd).
 
 use godot::prelude::*;
 
 use super::{int, object};
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, write};
 use crate::stock::Stock;
 
 static WORLD: Stock = Stock::new("gs_bot_world.gd", &["table"]);
 
 names!(Names {
-    add,
     contact_table,
     contacts_version,
-    enabled,
-    interval,
     surf_for_map,
     table,
-    timeline = "FcLoadTimeline",
-    tracing,
     version,
     every = "_every",
     sim = "_sim",
-    slow_tick_usec,
     surf_now = "_surf_now",
     surf_tick = "_surf_tick",
     tabled = "_table",
@@ -73,22 +66,6 @@ pub(super) fn filled_table(contacts: &Gd<Object>, world: &Gd<Object>) -> Option<
             && table(world).is_some_and(|now| now == filled))
         .then_some(filled)
     })
-}
-
-/// FcFrameProbe.add, called only while a recording, the slow-tick report, the frame cost or the load timeline reads it.
-pub(super) fn probe_add(probe: &Gd<Object>, cost: &Gd<Object>, section: &str, since: i64) {
-    NAMES.with(|k| {
-        let on = read::<f64>(probe, &k.interval) > 0.0
-            || read::<i64>(probe, &k.slow_tick_usec) > 0
-            || read::<bool>(cost, &k.enabled)
-            || held::<Object>(probe, &k.timeline).is_some_and(|line| read(&line, &k.tracing));
-        if on {
-            probe.clone().call(
-                &k.add,
-                &[StringName::from(section).to_variant(), since.to_variant()],
-            );
-        }
-    });
 }
 
 /// The native loops a roster script made (`_native`), or its `ready`'s answer while there are none yet.

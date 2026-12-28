@@ -4,22 +4,19 @@
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
+use super::bot_probe::usec;
 use super::bots::GSSimFcBotTick;
 use super::{as_object, bot_world, float, int, object};
 use crate::roster_bots::GSSimRosterBots;
 
-fn usec() -> i64 {
-    godot::classes::Time::singleton().get_ticks_usec() as i64
-}
-
 /// `script.name += by`, a static counter.
-fn count(script: &mut Gd<Object>, name: &str, by: i64) {
+pub(super) fn count(script: &mut Gd<Object>, name: &str, by: i64) {
     let had = int(&script.get(name));
     script.set(name, &(had + by).to_variant());
 }
 
 /// `script.name[at] += by`, a static packed array.
-fn count_at(script: &mut Gd<Object>, name: &str, at: i64, by: i64) {
+pub(super) fn count_at(script: &mut Gd<Object>, name: &str, at: i64, by: i64) {
     let Ok(mut held) = script.get(name).try_to::<PackedInt64Array>() else {
         return;
     };
@@ -132,8 +129,7 @@ impl GSSimFcBotTick {
                     .set_surf(Some(pilot.clone()), doors, !stock);
             }
         }
-        let mut cost = self.script("cost");
-        let timed = surf.as_ref().filter(|_| cost.get("enabled").booleanize());
+        let timed = surf.as_ref().filter(|_| self.costed());
         let steered = timed.map_or(0, |pilot| int(&pilot.get("steer_usec")));
         native.bind_mut().push(
             minds.clone(),
@@ -146,7 +142,7 @@ impl GSSimFcBotTick {
             float(&bots.get("recoil_control")),
         );
         if let Some(pilot) = timed {
-            cost.call(
+            self.script("cost").call(
                 "add_usec",
                 &[
                     StringName::from("surf_pilot").to_variant(),
@@ -163,13 +159,8 @@ impl GSSimFcBotTick {
         count_at(&mut phases, "script_calls", at, scripted);
         count(&mut roster, "taken", aimed + scripted);
         count(&mut roster, "refused", pending.len() as i64 - aimed - scripted);
-        let mut probe = self.script("probe");
-        bot_world::probe_add(&probe, &cost, "bot_after", after);
-        let tail = if probe.get("fine").booleanize() {
-            usec()
-        } else {
-            0
-        };
+        self.probe("bot_after", after);
+        let tail = self.lap_start();
         let acted = if phases.get("timing").booleanize() {
             usec()
         } else {
@@ -244,12 +235,7 @@ impl GSSimFcBotTick {
         if !native.bind().take(got, minds, players, pending, out.clone()) {
             return false;
         }
-        if tail != 0 {
-            probe.call(
-                "lap",
-                &[StringName::from("ba_tail").to_variant(), tail.to_variant()],
-            );
-        }
+        self.lap("ba_tail", tail);
         true
     }
 
@@ -261,13 +247,12 @@ impl GSSimFcBotTick {
         players: &Variant,
         minds: &Variant,
     ) {
-        let mut bots = self.script("bots");
         let Ok(mut rules) = commands.get("_rules").try_to::<PackedInt64Array>() else {
             return;
         };
         if let [.., moves, fires] = rules.as_mut_slice() {
-            *moves = int(&bots.call("held_moves", &[]));
-            *fires = int(&bots.call("held_fires", &[]));
+            *moves = int(&self.constant("coast_moves"));
+            *fires = int(&self.constant("coast_fires"));
         }
         table.call("set_sprint", &[self.constant("sprint")]);
         let synced = table

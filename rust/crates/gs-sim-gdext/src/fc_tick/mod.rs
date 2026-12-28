@@ -2,7 +2,10 @@
 //! still asked, by their own method names.
 
 mod bot_beat;
+mod bot_build;
 mod bot_commands;
+mod bot_probe;
+mod bot_refresh;
 pub(crate) mod bot_world;
 mod bots;
 mod drops;

@@ -5,10 +5,11 @@
 //! Nothing here holds a bind of the seats, a seat or a mind while script runs: script's setters
 //! touch the seat, and `row_sit` calls `GSSimBotSeats.row_seat`.
 
-use crate::bot_seats::GSSimBotSeats;
+use crate::bot_seats::{GSSimBotSeats, WORD_TOLD};
 use crate::brain::GSSimBotMind;
 use crate::gs_bot::plain;
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
 use crate::think_all::opt;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -20,8 +21,6 @@ const MAX_STEP: f64 = 0.25;
 const OPTIONS: usize = 31;
 /// The place of the engagement's rolls in an answer.
 const ROLLS: usize = 17;
-/// `GSBotThinkAll.TOLD`.
-const WORD_TOLD: u8 = 1;
 /// `GSBotGoal.GOAL_ROLES`.
 const ROLES: [&str; 4] = ["roam", "defend", "attack", "support"];
 /// `GSBotGoal.GOAL_KINDS`.
@@ -190,6 +189,13 @@ thread_local! {
 }
 
 type Obj = Gd<Object>;
+
+/// What a brain and its goal must leave alone for a seat to stand in for script.
+static SEATED: Stock = Stock::new(
+    "gs_bot_brain.gd",
+    &["row_plain", "row_intent", "row_sit", "_row_sync", "_settle", "_floor_sync"],
+);
+static CLOCKED: Stock = Stock::new("gs_bot_goal.gd", &["due"]);
 
 /// What every bot of the tick is checked and written with.
 struct Tick {
@@ -621,11 +627,11 @@ impl GSSimBotSeats {
     /// kept or written anew (`GSBotBrain.batch_row`, a game's to replace) and its seat taken
     /// (`row_sit`); a dead one gets its intent in `out` instead, from `think` where it needs it.
     /// Returns the places of the dead. `per_world` and `row` are `GSBotThinkAll`'s, written by
-    /// script; `vouch` says whether a brain's seat may stand in for script; `clock_on` whether
-    /// thinks are being timed; `intent_script` is `GSBotIntent`.
+    /// script; `vouch` is asked whether the seat of a brain that overrides a hook may stand in for
+    /// script; `clock_on` whether thinks are being timed; `intent_script` is `GSBotIntent`.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn ready_due(
+    pub(crate) fn ready_due(
         this: Gd<Self>,
         brains: AnyArray,
         mes: AnyArray,
@@ -664,15 +670,16 @@ impl GSSimBotSeats {
                     put(k, &out, i64::from(at), intent);
                     gone.push(at);
                 } else if ready(w, &mut brain, &me, &t, &row) {
-                    let sure = vouch.call(&[brain.to_variant()]);
+                    let stock = SEATED.own(&brain) == 0
+                        && held::<Object>(&brain, &k.goal).is_some_and(|goal| CLOCKED.own(&goal) == 0);
+                    let sure = stock || vouch.call(&[brain.to_variant()]).booleanize();
                     if brain.has_method(&k.row_sit) {
-                        let args = [this.to_variant(), at.to_variant(), me, sure];
+                        let args = [this.to_variant(), at.to_variant(), me, sure.to_variant()];
                         brain.call(&k.row_sit, &args);
                     } else if let Some(mut body) = object(&me) {
-                        let vouched = sure.try_to::<bool>().unwrap_or(false);
                         let mut seats = this.clone();
                         let at = i64::from(at);
-                        crate::gs_bot::row::sit(&mut seats, at, &mut brain, &mut body, vouched);
+                        crate::gs_bot::row::sit(&mut seats, at, &mut brain, &mut body, sure);
                     }
                 }
             }
@@ -685,7 +692,7 @@ impl GSSimBotSeats {
     /// its intent into `out`. Returns the tick's words, 1 as well for the dead at `gone`.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn take_told(
+    pub(crate) fn take_told(
         mut this: Gd<Self>,
         brains: AnyArray,
         mes: AnyArray,
@@ -771,7 +778,7 @@ impl GSSimBotSeats {
     /// vouched for them: `GSBotThinkAll.audit`'s question, for a suite.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn stale(
+    pub(crate) fn stale(
         _this: Gd<Self>,
         brains: AnyArray,
         mes: AnyArray,
