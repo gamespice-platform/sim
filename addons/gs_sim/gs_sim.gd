@@ -74,6 +74,7 @@ const MODULES := {
 	&"hazards": &"GSSimHazards",
 	&"road": &"GSSimRoad",
 	&"delivery_tick": &"GSSimDeliveryTick",
+	&"delivery_stand_ins": &"GSSimDeliveryStandIns",
 	&"tank_slosh": &"GSSimTankSlosh",
 	&"delivery_drive": &"GSSimDeliveryDrive",
 	&"delivery_hazards": &"GSSimDeliveryHazards",
