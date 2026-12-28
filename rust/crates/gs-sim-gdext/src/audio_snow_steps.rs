@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{
     MultiMesh, MultiMeshInstance3D, PhysicsRayQueryParameters3D, QuadMesh, Shader, ShaderMaterial,
 };
