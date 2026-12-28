@@ -31,7 +31,7 @@ macro_rules! names {
 }
 
 names! {
-    fire, buttons, tick, weapon, view_lag_q, view_back, view_span, yaw, pitch, view_targets,
+    fire, buttons, tick, weapon, view_lag_q, view_back, view_span, view_targets,
     game, max_unlag_ms, tick_rate, late_count, last_consumed_tick, oldest, duplicate_command,
     count_shot_rewind, late_fired, late_dropped, late_fire_honoured, late_fire_dropped, overflow_fires_queued,
 }
@@ -104,12 +104,10 @@ impl GSSimFcLateFires {
         let k = &self.k;
         let q = int(command, &k.view_lag_q);
         let drawn = field::<Obj>(command, &self.move_);
-        let angle = |name: &StringName| {
-            drawn
-                .as_ref()
-                .and_then(|m| field::<f64>(m, name))
-                .unwrap_or(0.0)
-        };
+        let fire = field::<Obj>(command, &k.fire).to_variant();
+        let (yaw, pitch) = drawn
+            .as_ref()
+            .map_or((0.0, 0.0), |m| crate::shot_aim::aimed_along(m, &fire));
         let targets: VarArray = field(command, &k.view_targets).unwrap_or_default();
         Shot {
             tick,
@@ -120,8 +118,8 @@ impl GSSimFcLateFires {
             },
             back: int(command, &k.view_back),
             span: int(command, &k.view_span),
-            yaw: angle(&k.yaw),
-            pitch: angle(&k.pitch),
+            yaw,
+            pitch,
             targets: super::net_input::pairs_of(&targets, tick),
             weapon: int(command, &k.weapon),
             aim: buttons & AIM != 0,

@@ -166,9 +166,10 @@ fn own(k: &Keys, input: &mut Obj, steps: &mut Obj, fire: &mut Obj) {
     let slot = read::<i64>(fire, &k.slot).clamp(0, MAX_SLOTS);
     write(fire, &k.slot, slot);
     write(fire, &k.buttons, buttons);
-    // The movement's clamped angles: the aim never points where the movement did not look.
-    write(fire, &k.yaw, yaw);
-    write(fire, &k.pitch, pitch);
+    // The movement's clamped angles, moved by the reticle: the shot, from a view already bounded.
+    let (aim_yaw, aim_pitch) = crate::shot_aim::aimed_along(steps, &fire.to_variant());
+    write(fire, &k.yaw, aim_yaw);
+    write(fire, &k.pitch, aim_pitch);
 
     let bounded =
         |name: &StringName, least: i64, most: i64| read::<i64>(input, name).clamp(least, most);

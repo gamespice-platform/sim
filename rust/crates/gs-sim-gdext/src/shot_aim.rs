@@ -28,7 +28,8 @@ fn number(of: &Gd<Object>, name: &str) -> f64 {
 }
 
 /// (yaw, pitch) of [param mv]'s view with [param fire]'s offset on it.
-fn aimed_along(mv: &Gd<Object>, fire: &Variant) -> (f64, f64) {
+/// The shot's yaw and pitch: [param mv]'s view moved by [param fire]'s reticle.
+pub(crate) fn aimed_along(mv: &Gd<Object>, fire: &Variant) -> (f64, f64) {
     let [pitch, yaw] = reticle_of(fire);
     (
         number(mv, "yaw") + yaw,
