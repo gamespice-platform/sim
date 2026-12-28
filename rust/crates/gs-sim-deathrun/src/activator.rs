@@ -197,6 +197,20 @@ impl Activators {
         (order, there)
     }
 
+    /// One stand-in that stands at a trap's button: where it looks and whether it presses.
+    pub fn press_at(&mut self, round: &Round, body: &Body, trap: usize) -> Order {
+        let mut mind = self.minds.get(&body.id).copied().unwrap_or_default();
+        let mut order = Order::default();
+        self.press(round, body, &mut mind, trap, &mut order);
+        self.minds.insert(body.id, mind);
+        order
+    }
+
+    /// The trap the runners reach first, -1 for none: where an activator waits for the start.
+    pub fn first(&self) -> i64 {
+        self.first
+    }
+
     /// The trap a stand-in would go for now, -1 for none.
     pub fn target(&mut self, world: &mut impl World, round: &Round, body: &Body) -> i64 {
         let mut mind = self.minds.get(&body.id).copied().unwrap_or_default();
@@ -272,25 +286,39 @@ impl Activators {
         }
         let target = target as usize;
         order.press = Some(false);
-        if !self.walk(world, round, body, mind, target, &mut order) {
-            return order;
+        if self.walk(world, round, body, mind, target, &mut order) {
+            self.press(round, body, mind, target, &mut order);
         }
+        order
+    }
+
+    /// At a trap's button: looks at it, and presses it once somebody has been in the trap for the delay.
+    fn press(
+        &self,
+        round: &Round,
+        body: &Body,
+        mind: &mut Mind,
+        target: usize,
+        order: &mut Order,
+    ) {
+        order.press = Some(false);
         let Some(&button) = self.walkway.buttons.get(target) else {
-            return order;
+            return;
         };
         let look = button - (body.feet + EYE);
         order.yaw = Some(rad_to_deg((-f64::from(look.x)).atan2(-f64::from(look.z))));
         let rise = clampf(f64::from(look.normalized().y), -1.0, 1.0);
         order.pitch = Some(clampf(rad_to_deg(rise.asin()), -89.0, 89.0));
 
-        let trap = &self.traps[target];
+        let Some(trap) = self.traps.get(target) else {
+            return;
+        };
         if !round.runners.iter().any(|(at, _)| trap.holds(*at + WAIST)) {
             mind.seen = None;
-            return order;
+            return;
         }
         let since = *mind.seen.get_or_insert(round.tick);
         order.press = Some(round.tick - since >= round.delay && !body.pressing);
-        order
     }
 
     /// Toward a trap's button by the walkway; true once it is near enough to press.

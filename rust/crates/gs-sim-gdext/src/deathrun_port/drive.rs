@@ -352,6 +352,36 @@ impl GSSimDeathrunDrive {
         there
     }
 
+    /// For a world that chooses the trap or walks an activator itself: `player` stands at trap `trap`'s button, so it is
+    /// turned to it in `command` and its use key is held or let go. The rest of `command` stays as it was.
+    #[func]
+    fn press_one(&mut self, player: Obj, command: Obj, trap: i64) {
+        crate::calls::hit("GSSimDeathrunDrive.press_one");
+        let (Some(body), Ok(trap)) = (self.body(&player), usize::try_from(trap)) else {
+            return;
+        };
+        let Some(round) = self.shared.round(false) else {
+            return;
+        };
+        let order = self.activators.press_at(&round, &body, trap);
+        let (mut player, mut command) = (player, command);
+        if let Some(held) = order.press {
+            put(&mut player, &self.k.wants_use, held);
+        }
+        if let Some(yaw) = order.yaw {
+            put(&mut command, &self.x.yaw, yaw);
+        }
+        if let Some(pitch) = order.pitch {
+            put(&mut command, &self.x.pitch, pitch);
+        }
+    }
+
+    /// The trap the runners reach first, or -1.
+    #[func]
+    fn first_trap(&self) -> i64 {
+        self.activators.first()
+    }
+
     /// The trap an activator goes for now, or -1.
     #[func]
     fn target(&mut self, player: Obj) -> i64 {
