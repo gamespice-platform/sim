@@ -14,7 +14,7 @@ use std::f64::consts::PI;
 /// How fast weather and brightness ease toward their target, in full ranges a second.
 const EASE: f64 = 0.35;
 /// The mood sky replaces the map's own from this much cloud.
-const SKY_FROM: f64 = 0.25;
+const SKY_FROM: f64 = 0.04;
 /// Steps of cloud, storm and brightness the sky is redrawn in: each one rebuilds its radiance map.
 const SKY_STEPS: f64 = 40.0;
 /// Seconds between two looks at whether the level was replaced.
@@ -92,7 +92,7 @@ fn look(mood: Mood, hour: f64) -> Look {
         sun_dir = Some(Vector3::new(east as f32, up as f32, 0.35).normalized());
     }
     let white = Color::from_rgb(1.0, 1.0, 1.0);
-    let night = Color::from_rgb(0.72, 0.85, 1.25);
+    let night = Color::from_rgb(0.85, 0.93, 1.1);
     let mut tint = blend(night, white, day);
     tint = blend(tint, Color::from_rgb(1.2, 0.82, 0.6), warm);
     let bright = mix(0.3, 1.0, day) * mood.level * (1.0 - 0.18 * mood.overcast - 0.25 * mood.storm);
