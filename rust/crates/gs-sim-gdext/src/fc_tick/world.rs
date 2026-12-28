@@ -241,8 +241,7 @@ impl GSSimFcWorld {
             if velocity == Vector3::INF {
                 continue;
             }
-            let flight = flight
-                .get_or_insert_with(|| flight_of(&mut trace, &ball));
+            let flight = flight.get_or_insert_with(|| flight_of(&mut trace, &ball));
             let Some(flight) = flight.as_mut() else {
                 // Without a flight (a game's own glass rule), the flag lies where it was let go.
                 motion.call("set", &[team, Vector3::INF.to_variant()]);

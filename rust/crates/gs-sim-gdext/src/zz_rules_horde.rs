@@ -26,7 +26,9 @@ fn draw(horde: &Obj, range: &str, squeeze: Option<fn(f64) -> f64>) -> f64 {
     let high = config.get(format!("{range}_max").as_str());
     let drawn = real(&rng.call("randf_range", &[low, high]));
     match squeeze {
-        Some(by) if horde.get("survival").booleanize() => drawn * by(num(horde, "intensity").max(0.01)),
+        Some(by) if horde.get("survival").booleanize() => {
+            drawn * by(num(horde, "intensity").max(0.01))
+        }
         _ => drawn,
     }
 }
@@ -75,8 +77,8 @@ impl GSSimZzHordeRules {
             return;
         };
         let survivors = horde.call("_survivor_count", &[]);
-        let cap = real(&config.call("specials_cap", &[survivors]))
-            + num(&horde, "box_special_extra");
+        let cap =
+            real(&config.call("specials_cap", &[survivors])) + num(&horde, "box_special_extra");
         if real(&horde.call("specials_alive", &[])) < cap {
             horde.call("_send_special", &[]);
         }

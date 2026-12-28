@@ -968,12 +968,11 @@ impl Desk {
             .iter()
             .map(|n| Some(n.instance_id()) == mine)
             .collect();
-        let mut tracer =
-            held::<Object>(&self.manager, &k.tracer).filter(|t| TRACERS.own(t) != 0);
+        let mut tracer = held::<Object>(&self.manager, &k.tracer).filter(|t| TRACERS.own(t) != 0);
         // A tracer that posed the shot names the bodies that can hold the muzzle, except under the broad rule.
-        let posed = tracer.as_mut().is_some_and(|t| {
-            t.call(&k.begin_shot, &[shot.to_variant()]).booleanize()
-        });
+        let posed = tracer
+            .as_mut()
+            .is_some_and(|t| t.call(&k.begin_shot, &[shot.to_variant()]).booleanize());
         let near = tracer
             .as_mut()
             .filter(|_| posed && !self.pure.rules.pass_through_team_mates)

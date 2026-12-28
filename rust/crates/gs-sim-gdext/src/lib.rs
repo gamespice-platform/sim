@@ -1100,6 +1100,10 @@ mod zz_prop_carry;
     feature = "weapon"
 ))]
 mod zz_roster;
+#[cfg(feature = "survivors")]
+mod zz_rules;
+mod zz_rules_horde;
+mod zz_rules_waves;
 #[cfg(feature = "zombie")]
 mod zz_shot_hits;
 #[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]
@@ -1110,10 +1114,6 @@ mod zz_stuck;
 mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
-#[cfg(feature = "survivors")]
-mod zz_rules;
-mod zz_rules_horde;
-mod zz_rules_waves;
 mod zz_ticks;
 #[cfg(feature = "survivors")]
 mod zz_turn;

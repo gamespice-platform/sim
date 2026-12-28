@@ -240,8 +240,7 @@ impl GSSimZzRules {
         }
         match int(&world.get("phase")) {
             READY => {
-                let start =
-                    obj(&world, "config").map_or(0.0, |c| num(&c, "start_grace_seconds"));
+                let start = obj(&world, "config").map_or(0.0, |c| num(&c, "start_grace_seconds"));
                 if world.call("_anybody_left_start", &[]).booleanize()
                     || num(&world, "phase_elapsed") >= start
                 {

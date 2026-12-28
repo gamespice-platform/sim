@@ -39,7 +39,11 @@ fn team(game: &mut Obj) -> i64 {
     };
     let on = roster.call(
         "on_side",
-        &[game.get("players"), game.get("sides"), SURVIVORS.to_variant()],
+        &[
+            game.get("players"),
+            game.get("sides"),
+            SURVIVORS.to_variant(),
+        ],
     );
     let mut n = 0;
     for i in 0..int(&on.call("size", &[])) {
@@ -97,9 +101,8 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
     let cap = config.call("commons_cap", &[team(game).to_variant()]);
     let wave_room = (real(&cap) * share) as i64;
     horde.set("wave_room", &wave_room.to_variant());
-    let room = wave_room
-        - int(&horde.call("commons", &[]))
-        - int(&horde.call("pending_commons", &[]));
+    let room =
+        wave_room - int(&horde.call("commons", &[])) - int(&horde.call("pending_commons", &[]));
     let n = int(&waves.call("take", &[room.to_variant()]));
     if n > 0 {
         let queued = int(&horde.call("spawn_wave", &[n.to_variant()]));
