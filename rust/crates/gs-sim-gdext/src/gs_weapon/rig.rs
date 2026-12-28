@@ -214,6 +214,19 @@ impl<'a> Rig<'a> {
     }
 }
 
+/// One rig's idle or cooling tick for a loop that already walks the players: its outcome, or `None` with the rig untouched.
+#[cfg(all(feature = "motor", feature = "players", feature = "present"))]
+pub(crate) fn idle_step(
+    rig: Gd<Object>,
+    command: Gd<Object>,
+    tick: i64,
+    cooling: bool,
+    row: &[f64],
+    gate: bool,
+) -> Option<Gd<Object>> {
+    KEYS.with(|k| step(rig, command, tick, cooling, row, gate, k))
+}
+
 fn step(
     me: Gd<Object>,
     command: Gd<Object>,

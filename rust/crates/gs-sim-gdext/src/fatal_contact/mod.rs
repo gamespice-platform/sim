@@ -4,6 +4,8 @@ mod late_fires;
 mod net_apply;
 mod net_input;
 pub(crate) mod player_turn;
+#[cfg(all(feature = "motor", feature = "players"))]
+mod posts;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod rewind;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
