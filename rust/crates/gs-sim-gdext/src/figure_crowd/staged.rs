@@ -1,11 +1,13 @@
 //! The start of a frame's step for every figure: the entries counted, the settled figures stepped whole, and the minds of
-//! the rest run and written on their nodes, ready to be posed in stages. Script is called for events only.
+//! the rest run and written on their nodes and their clips stepped, ready to be posed in stages. Script is called for events only.
 
 use super::*;
 use super::{NAMES as BASE, Names as Base};
 use crate::clips::GSSimClipPlayer;
 use crate::figure_mind::GSSimFigureMind;
 use crate::carry_state::GSSimCarryState;
+
+mod clip;
 
 type Script = Gd<Object>;
 
@@ -683,6 +685,14 @@ impl GSSimFigureSteps {
             mind_bind(&this, b, &mut f);
             settle(&this, &k, &mut f, &frame);
             think(&this, &k, &mut f, &mut live);
+        }
+
+        let mut posed: Vec<Script> = live
+            .iter_shared()
+            .filter_map(|f| f.try_to().ok())
+            .collect();
+        if !posed.is_empty() {
+            clip::step(&this, &k, &mut posed, threads);
         }
         live
     }
