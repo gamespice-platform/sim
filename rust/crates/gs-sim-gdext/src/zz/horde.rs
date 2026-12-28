@@ -323,7 +323,7 @@ impl GSSimZzHorde {
 
     /// The ids of [param survivors] (`ZzHorde._survivors`) alive.
     #[func]
-    fn alive_ids(&self, survivors: VarDictionary) -> VarArray {
+    pub(crate) fn alive_ids(&self, survivors: VarDictionary) -> VarArray {
         crate::calls::hit("GSSimZzHorde.alive_ids");
         standing(&survivors).map(|(id, _)| id).collect()
     }
@@ -365,7 +365,7 @@ impl GSSimZzHorde {
 
     /// How many survivors on their feet, [param exclude] left out, are within [param radius] of [param at].
     #[func]
-    fn up_near(
+    pub(crate) fn up_near(
         &self,
         survivors: VarDictionary,
         at: Vector3,
@@ -386,7 +386,7 @@ impl GSSimZzHorde {
     /// Whether a living survivor sees [param point]: [param horde]'s `line_clear` rule, on the game's wall ray where it
     /// has one.
     #[func]
-    fn seen_by(&mut self, mut horde: Gd<Object>, survivors: VarDictionary, point: Vector3) -> bool {
+    pub(crate) fn seen_by(&mut self, mut horde: Gd<Object>, survivors: VarDictionary, point: Vector3) -> bool {
         crate::calls::hit("GSSimZzHorde.seen_by");
         let ray = object(horde.get("game"))
             .and_then(|mut game| game.call("wall_ray", &[]).try_to::<Gd<GSSimSightRay>>().ok());

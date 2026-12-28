@@ -164,6 +164,33 @@ fn look_round(k: &Keys, b: &Gd<Object>) -> f64 {
     (think::memory_time(b) * 0.4).clamp(1.0, 6.0)
 }
 
+/// Whether a remembered target is left to search for (`remembers_target`).
+pub(crate) fn remembers(b: &Gd<Object>) -> bool {
+    KEYS.with(|k| search_entry(k, b, think::clock(b))).is_some()
+}
+
+/// `last_known_position`.
+pub(crate) fn last_seen(b: &Gd<Object>) -> Vector3 {
+    KEYS.with(|k| last_known(k, b))
+}
+
+/// `search_last_known`: a behaviour result.
+pub(crate) fn search_for(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, spacing: f64) -> i64 {
+    KEYS.with(|k| search(k, b, ctx, speed, spacing))
+}
+
+/// `claim_attack_slot` at the brain's own capacity.
+pub(crate) fn claim_attack_slot(b: &Gd<Object>) -> bool {
+    KEYS.with(|k| {
+        let capacity: i64 = read(b, &k.attack_capacity);
+        if BRAIN.own(b) & CLAIM_ROLE != 0 {
+            let with = ["attack".to_variant(), capacity.to_variant()];
+            return b.clone().call(&k.claim_role, &with).booleanize();
+        }
+        claim_role(k, b, "attack", capacity)
+    })
+}
+
 /// Walks to where the target should be by now, looks round there, then lets it go.
 fn search(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, spacing: f64) -> i64 {
     let (Some(npc), Some(board), Some(mut mind)) = (living(b), held::<Object>(b, &k.blackboard), think::mind_of(b))

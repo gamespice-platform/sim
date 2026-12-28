@@ -438,6 +438,11 @@ fn group(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, center: Vector3) -> Group {
     Group { mine: ids.iter().position(|i| *i == id), positions, facing }
 }
 
+/// `surround`, a behaviour result.
+pub(crate) fn ring_round(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f64, spacing: f64) -> i64 {
+    KEYS.with(|k| surround(k, b, ctx, speed, radius, spacing))
+}
+
 fn surround(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, radius: f64, spacing: f64) -> i64 {
     let Some(npc) = hunting(b) else { return FAILURE };
     let center = think::target_position(b, NOWHERE);

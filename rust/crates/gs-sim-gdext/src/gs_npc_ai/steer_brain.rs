@@ -93,3 +93,8 @@ impl GSSimNpcAiSteerBrain {
         run(&brain, delta);
     }
 }
+
+/// [`tune`] for a caller outside this file: the brain's own figure for `key`, or `fallback`.
+pub(crate) fn tuned(b: &Gd<Object>, npc: &Gd<Object>, key: &str, fallback: f64) -> f64 {
+    KEYS.with(|k| tune(k, b, npc, key, fallback))
+}

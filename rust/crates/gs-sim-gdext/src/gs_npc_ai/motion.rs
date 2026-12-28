@@ -225,6 +225,16 @@ fn turn_to(k: &Keys, b: &Gd<Object>, direction: Vector3) {
     }
 }
 
+/// The next corner on the way to `to`, or `NOWHERE` while a path is owed.
+pub(crate) fn goal_for(b: &Gd<Object>, to: Vector3) -> Vector3 {
+    KEYS.with(|k| steer_goal(k, b, to))
+}
+
+/// The brain's obstacle avoider, when one is on.
+pub(crate) fn avoider_of(b: &Gd<Object>) -> Option<Gd<Object>> {
+    KEYS.with(|k| avoider(k, b))
+}
+
 /// `halt()`.
 pub(crate) fn halt(b: &Gd<Object>) {
     KEYS.with(|k| {
@@ -297,6 +307,18 @@ fn cruise_here(k: &Keys, b: &Gd<Object>, delta: f64) {
 }
 
 fn toward_here(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains_move::toward(b, to, speed) {
+        return;
+    }
     let mut me = b.clone();
     let delta = if read::<bool>(b, &k.thinking) { read(b, &k.step_delta) } else { delta };
     if !read::<bool>(b, &k.cruising) {
@@ -336,6 +358,18 @@ fn along_path_here(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64
 }
 
 fn spacing_here(k: &Keys, b: &Gd<Object>, to: Vector3, speed: f64, delta: f64, spacing: f64) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains_move::spacing(b, to, speed, spacing) {
+        return;
+    }
     let Some(npc) = living(k, b) else {
         return;
     };
@@ -431,6 +465,18 @@ fn neighbours_here(k: &Keys, b: &Gd<Object>, radius: f64) -> Vec<Vector3> {
 
 /// The grid of everybody the brain's director runs, filled once a tick for all of them.
 fn crowd(k: &Keys, b: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if let Some(grid) = crate::zz::brains_move::crowd(b) {
+        return Some(grid);
+    }
     let director = held::<Object>(b, &k.director);
     if director != held::<Object>(b, &k.crowd_for) {
         b.clone().call(&k.live_crowd, &[]);
@@ -641,6 +687,18 @@ fn watch_progress_here(k: &Keys, b: &Gd<Object>, here: Vector3, to: Vector3) {
 }
 
 fn halt_here(k: &Keys, b: &Gd<Object>) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains_move::halt(b) {
+        return;
+    }
     write(&mut b.clone(), &k.cruise_on, false);
     if let Some(body) = living(k, b).and_then(|npc| held::<Node>(&npc, &k.node)) {
         halt_any(body);
@@ -648,6 +706,18 @@ fn halt_here(k: &Keys, b: &Gd<Object>) {
 }
 
 fn face_here(k: &Keys, b: &Gd<Object>, direction: Vector3) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains_move::face(b, direction) {
+        return;
+    }
     let Some(npc) = living(k, b) else {
         return;
     };

@@ -11,6 +11,14 @@ mod bots_steer;
 #[cfg(feature = "survivors")]
 mod around;
 mod bones;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+pub(crate) mod brains;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+pub(crate) mod brains_move;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod brains_common;
+#[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]
+mod brains_special;
 mod corpse_floor;
 mod hazards;
 #[cfg(all(feature = "survivors", feature = "crowd", feature = "threat", feature = "brain"))]

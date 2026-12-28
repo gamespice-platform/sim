@@ -79,6 +79,19 @@ pub(crate) fn pace_give(brain: &Gd<Object>, since: i64, owed: f64, every: i64) {
 
 /// A paced think owing `owed` seconds; how many ticks until the next.
 pub(crate) fn think_paced(brain: &Gd<Object>, owed: f64) -> i64 {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains::is_zombie(brain) {
+        grow(brain, owed);
+        return crate::zz::brains::think(brain, owed);
+    }
     if BASE.own(brain) & PACED != 0 {
         return KEYS
             .with(|k| brain.clone().call(&k.think_paced, &[owed.to_variant()]))
@@ -126,6 +139,19 @@ fn driven(brain: &Gd<Object>, delta: f64) -> bool {
 
 /// `_npc_think`: here for the stock AI, else the brain's own.
 fn turn(brain: &Gd<Object>, delta: f64) {
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::brains::is_zombie(brain) {
+        crate::zz::brains::turn(brain, delta);
+        return;
+    }
     if think::is_stock(brain) {
         think::run(brain, delta);
     } else if steer_brain::is_stock(brain) {

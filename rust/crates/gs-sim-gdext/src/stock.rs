@@ -13,6 +13,8 @@ pub(crate) struct Stock {
     hooks: &'static [&'static str],
     /// Script instance id to the hooks it overrides. Shared: a hosted server's tick may run on another thread.
     known: LazyLock<Mutex<HashMap<i64, u32>>>,
+    /// Script instance id to whether the stock script is in its base chain.
+    chain: LazyLock<Mutex<HashMap<i64, bool>>>,
 }
 
 impl Stock {
@@ -21,6 +23,7 @@ impl Stock {
             file,
             hooks,
             known: LazyLock::new(Mutex::default),
+            chain: LazyLock::new(Mutex::default),
         }
     }
 
@@ -51,6 +54,30 @@ impl Stock {
             .unwrap_or_else(PoisonError::into_inner)
             .insert(id, bits);
         bits
+    }
+
+    /// Whether `of`'s class is the stock script or extends it.
+    pub(crate) fn extends(&self, of: &Gd<impl Inherits<Object>>) -> bool {
+        let Some(script) = of.upcast_ref().get_script() else {
+            return false;
+        };
+        let id = script.instance_id().to_i64();
+        if let Some(known) = self.chain.lock().unwrap_or_else(PoisonError::into_inner).get(&id) {
+            return *known;
+        }
+        let mut at = Some(script);
+        while let Some(s) = &at {
+            if s.get_path().to_string().rsplit('/').next() == Some(self.file) {
+                break;
+            }
+            at = s.get_base_script();
+        }
+        let found = at.is_some();
+        self.chain
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, found);
+        found
     }
 
     /// How often `script` and its bases declare each hook.
