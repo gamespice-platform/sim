@@ -21,6 +21,7 @@
 //! [`director`] is `GSNpcDirector`'s spawn point ranking and distances along the level's route.
 
 pub mod avoid;
+pub mod chance;
 pub mod damage;
 pub mod director;
 pub mod memory;
@@ -30,6 +31,7 @@ pub mod steer;
 pub mod stress;
 pub mod tree;
 pub mod turns;
+pub mod utility;
 pub mod world;
 
 /// `GSNpcAiConditions.LIGHT_DAMAGE`: hurt since the last think.
