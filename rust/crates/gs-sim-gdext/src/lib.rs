@@ -7,6 +7,9 @@ mod air_pose;
 #[cfg(feature = "audio")]
 mod ambience;
 mod anim_driver;
+#[cfg(feature = "figure")]
+mod animation;
+mod anticheat;
 #[cfg_attr(not(feature = "arms"), allow(dead_code))]
 mod any_dict;
 #[cfg(feature = "arms")]
@@ -219,6 +222,12 @@ mod flashlight;
 mod engine_notes;
 #[cfg(feature = "present")]
 mod player_beams;
+#[cfg(feature = "present")]
+mod eye_beams;
+#[cfg(feature = "present")]
+mod eye_light;
+#[cfg(feature = "present")]
+mod held_light;
 #[cfg(feature = "trace")]
 mod flat_trace;
 mod flights;
@@ -787,6 +796,7 @@ mod spawn_watch;
 mod timer_port;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod spectate;
+mod spectate_camera;
 mod effects;
 mod spectate_history;
 #[cfg(feature = "seek")]

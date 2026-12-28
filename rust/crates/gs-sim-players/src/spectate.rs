@@ -1,5 +1,5 @@
-//! Which spectators a tick has work for. `gs_spectator_manager.gd` `_sweep`, `_next_wake`, `may_spectate` and `may_watch`
-//! are the specification: what is found here is handed to those, so a viewer nothing happened to costs no script.
+//! Which spectators a tick has work for, and what. `gs_spectator_manager.gd` `may_spectate` and `may_watch` are the
+//! specification of the rules; its `_sweep` applies what is found here and judges nothing itself.
 
 /// `GSSpectatorView.Mode`.
 pub const NONE: i64 = 0;
@@ -16,16 +16,18 @@ pub const ALLOW_DEAD: i64 = 8;
 pub const ALLOW_UNASSIGNED: i64 = 16;
 pub const DEAD_TARGETS: i64 = 32;
 pub const OWN_SIDE: i64 = 64;
-/// `force_camera 2`, or a `target_filter` only the script can ask.
-pub const ASK_SCRIPT: i64 = 128;
+/// `force_camera 2`: nobody may be watched.
+pub const FORBIDS_ALL: i64 = 128;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Look {
     /// Nothing to do.
     Rest,
-    /// The script acts, or decides.
-    Due,
-    /// Only if it may no longer watch its target.
+    /// Its timed camera ran out.
+    TimedOut,
+    /// It roams where roaming is off.
+    RoamingOff,
+    /// Something only if it may no longer watch its target.
     Target,
 }
 
@@ -35,14 +37,17 @@ pub fn look(mode: i64, until: i64, tick: i64, rules: i64) -> Look {
         return Look::Rest;
     }
     if until >= 0 {
-        return if tick >= until { Look::Due } else { Look::Rest };
+        return if tick >= until {
+            Look::TimedOut
+        } else {
+            Look::Rest
+        };
     }
     if rules & AUTO_RETARGET == 0 {
         return Look::Rest;
     }
     match mode {
-        ROAMING if rules & ROAMING_PERMITTED == 0 => Look::Due,
-        FIRST_PERSON | CHASE | FREEZE_CAM if rules & ASK_SCRIPT != 0 => Look::Due,
+        ROAMING if rules & ROAMING_PERMITTED == 0 => Look::RoamingOff,
         FIRST_PERSON | CHASE | FREEZE_CAM => Look::Target,
         _ => Look::Rest,
     }
@@ -56,6 +61,9 @@ pub fn may_watch(
     side: impl Fn() -> i64,
     target_side: impl Fn() -> i64,
 ) -> bool {
+    if rules & FORBIDS_ALL != 0 {
+        return false;
+    }
     if rules & if alive { ALLOW_ALIVE } else { ALLOW_DEAD } == 0 {
         return false;
     }
@@ -89,20 +97,22 @@ mod tests {
     #[test]
     fn a_timer_is_due_when_it_runs_out() {
         assert_eq!(look(1, 10, 9, STOCK), Look::Rest);
-        assert_eq!(look(1, 10, 10, STOCK), Look::Due);
+        assert_eq!(look(1, 10, 10, STOCK), Look::TimedOut);
         assert_eq!(look(NONE, 10, 10, STOCK), Look::Rest);
-        assert_eq!(look(FREEZE_CAM, 10, 9, STOCK | ASK_SCRIPT), Look::Rest);
-        assert_eq!(look(1, 10, 10, 0), Look::Due);
+        assert_eq!(look(FREEZE_CAM, 10, 9, STOCK | FORBIDS_ALL), Look::Rest);
+        assert_eq!(look(1, 10, 10, 0), Look::TimedOut);
     }
 
     #[test]
     fn only_followers_ask_for_their_target() {
         assert_eq!(look(CHASE, -1, 5, STOCK), Look::Target);
-        assert_eq!(look(CHASE, -1, 5, STOCK | ASK_SCRIPT), Look::Due);
         assert_eq!(look(CHASE, -1, 5, STOCK & !AUTO_RETARGET), Look::Rest);
         assert_eq!(look(ROAMING, -1, 5, STOCK), Look::Rest);
-        assert_eq!(look(ROAMING, -1, 5, STOCK & !ROAMING_PERMITTED), Look::Due);
-        assert_eq!(look(3, -1, 5, STOCK | ASK_SCRIPT), Look::Rest);
+        assert_eq!(
+            look(ROAMING, -1, 5, STOCK & !ROAMING_PERMITTED),
+            Look::RoamingOff
+        );
+        assert_eq!(look(3, -1, 5, STOCK | FORBIDS_ALL), Look::Rest);
     }
 
     #[test]
@@ -110,6 +120,7 @@ mod tests {
         let may = |rules, me, them, a, b| may_watch(rules, me, them, || a, || b);
         assert!(may(STOCK, false, true, 0, 2));
         assert!(!may(STOCK, true, true, 1, 1));
+        assert!(!may(STOCK | FORBIDS_ALL, false, true, 1, 1));
         assert!(may(STOCK | ALLOW_ALIVE, true, true, 1, 1));
         assert!(!may(STOCK, false, false, 1, 1));
         assert!(may(STOCK | DEAD_TARGETS, false, false, 1, 1));

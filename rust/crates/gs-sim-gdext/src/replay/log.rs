@@ -63,11 +63,7 @@ impl GSSimReplayLog {
     #[func]
     fn record_value(&mut self, tick: i64, channel: StringName, value: Variant, limits: Vector3i, compression: i64) -> i64 {
         crate::calls::hit("GSSimReplayLog.record_value");
-        if holds_object(&value, 0) {
-            return HOLDS_OBJECT;
-        }
-        let data = var_to_bytes(&value);
-        self.take(Record { tick, channel, data, flags: FLAG_VARIANT }, limits, compression)
+        self.put_value(tick, channel, &value, limits, compression)
     }
 
     /// The whole state at `tick`: seals what is pending and begins the next chunk with it.
@@ -199,6 +195,15 @@ impl GSSimReplayLog {
 }
 
 impl GSSimReplayLog {
+    /// `record_value` for the taps.
+    pub(super) fn put_value(&mut self, tick: i64, channel: StringName, value: &Variant, limits: Vector3i, compression: i64) -> i64 {
+        if holds_object(value, 0) {
+            return HOLDS_OBJECT;
+        }
+        let data = var_to_bytes(value);
+        self.take(Record { tick, channel, data, flags: FLAG_VARIANT }, limits, compression)
+    }
+
     fn take(&mut self, record: Record, limits: Vector3i, compression: i64) -> i64 {
         if record.channel.is_empty() || record.channel == StringName::from(KEYFRAME_CHANNEL) {
             return BAD_CHANNEL;
@@ -224,7 +229,7 @@ impl GSSimReplayLog {
 }
 
 /// An Object, Callable, Signal or RID at any depth, which `var_to_bytes` would write as a meaningless id.
-fn holds_object(value: &Variant, depth: u32) -> bool {
+pub(super) fn holds_object(value: &Variant, depth: u32) -> bool {
     if depth > 64 {
         return true;
     }
