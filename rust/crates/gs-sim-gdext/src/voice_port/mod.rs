@@ -92,6 +92,23 @@ impl GSSimVoiceJitter {
         };
     }
 
+    /// The buffer's decoder for `codec`: the stock ones are decoded here, any other is asked per frame.
+    #[func]
+    fn set_codec(&mut self, codec: Option<Gd<Object>>) {
+        let stock = codec
+            .as_ref()
+            .and_then(|c| c.get_script())
+            .map(
+                |script| match script.get_global_name().to_string().as_str() {
+                    "GSVoiceCodecAdpcm" => "adpcm",
+                    "GSVoiceCodecPcm16" => "pcm16",
+                    _ => "",
+                },
+            )
+            .unwrap_or("");
+        self.set_decoder(StringName::from(stock), codec);
+    }
+
     /// Takes one packet in. Returns whether it was kept.
     #[func]
     fn push(
@@ -324,6 +341,274 @@ impl GSSimVoicePlayback {
             self.accumulated_ms = 0.0;
         }
         changes
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimVoicePlayback {
+    /// `GSVoiceManager._ensure_speaker`: the speaker's entry in the manager's table, made on first hearing.
+    /// Empty when the codec or the playback cannot be had.
+    #[func]
+    fn ensure_speaker(
+        &self,
+        mut manager: Gd<Object>,
+        speaker: i64,
+        codec_id: StringName,
+    ) -> VarDictionary {
+        crate::calls::hit("GSSimVoicePlayback.ensure_speaker");
+        let none = VarDictionary::new();
+        let Ok(mut speakers) = manager.get("_speakers").try_to::<VarDictionary>() else {
+            return none;
+        };
+        if let Some(found) = speakers.get(speaker) {
+            return found.try_to::<VarDictionary>().unwrap_or(none);
+        }
+        // A codec instance of its own: speakers sharing a stateful decoder both come out as noise.
+        let codec = object(&manager.get("_codec_script"))
+            .map(|mut s| s.call("instance_for", &[codec_id.to_variant()]))
+            .unwrap_or_default();
+        if object(&codec).is_none() {
+            warn(
+                &manager,
+                "voice.manager",
+                "a speaker is using a codec this build does not have",
+                speaker,
+                "codec",
+                codec_id.to_string().to_variant(),
+            );
+            return none;
+        }
+        let (Some(config), Some(mut jitter_script)) = (
+            object(&manager.get("config")),
+            object(&manager.get("_jitter_script")),
+        ) else {
+            return none;
+        };
+        let frame_samples = config.clone().call("frame_samples", &[]);
+        let Some(mut jitter) = object(&jitter_script.call("new", &[frame_samples, codec.clone()]))
+        else {
+            return none;
+        };
+        let frame_ms = real(&config, "frame_ms");
+        let target = ((real(&config, "jitter_ms") / frame_ms) as i64).max(1);
+        jitter.set("target_frames", &target.to_variant());
+        let most = ((real(&config, "jitter_max_ms") / frame_ms) as i64).max(target + 1);
+        jitter.set("max_frames", &most.to_variant());
+
+        let Some(player_script) = manager
+            .get("_sink_player_script")
+            .try_to::<Gd<godot::classes::Script>>()
+            .ok()
+        else {
+            return none;
+        };
+        let factory = manager
+            .get("sink_factory")
+            .try_to::<Callable>()
+            .ok()
+            .filter(|c| c.is_valid());
+        let sink = if let Some(factory) = factory {
+            object(&factory.call(&[speaker.to_variant()]))
+        } else {
+            let mut root = manager.get("_playback_root");
+            if object(&root).is_none() {
+                if let Some(mut node_ref) = object(&manager.get("playback_root_ref")) {
+                    root = node_ref.call(
+                        "resolve_or_null",
+                        &[manager.to_variant(), "voice.manager".to_variant()],
+                    );
+                    manager.set("_playback_root", &root);
+                }
+            }
+            let mut script = player_script.clone();
+            let made = script.call("new", &[root, config.get("sample_rate")]);
+            object(&made).map(|mut player| {
+                let positional = manager.get("positional_playback").booleanize()
+                    && manager
+                        .get("speaker_position_fn")
+                        .try_to::<Callable>()
+                        .is_ok_and(|c| c.is_valid());
+                player.set("positional", &positional.to_variant());
+                player.set("bus", &manager.get("playback_bus"));
+                player.set("max_distance", &config.get("proximity_range"));
+                player.set("gain", &config.get("output_gain"));
+                player
+            })
+        };
+        let Some(mut sink) = sink else {
+            return none;
+        };
+        let started = sink.call("start", &[]);
+        if let Some(started) = object(&started)
+            && !started.get("ok").booleanize()
+        {
+            let why = object(&started.get("error"))
+                .map(|e| e.get("message"))
+                .unwrap_or_default();
+            warn(
+                &manager,
+                "voice.manager",
+                "could not start playback for a speaker",
+                speaker,
+                "why",
+                why,
+            );
+            return none;
+        }
+        let mut placed = false;
+        let mut at = sink.get_script();
+        while let Some(script) = at {
+            placed = placed || script.instance_id() == player_script.instance_id();
+            at = script.get_base_script();
+        }
+        let mut entry = VarDictionary::new();
+        entry.set("jitter", &jitter);
+        entry.set("sink", &sink);
+        entry.set("speaking", false);
+        entry.set("quiet_ms", 0.0);
+        entry.set("buffer", &jitter.get("native"));
+        entry.set("placed", placed);
+        speakers.set(speaker, &entry);
+        entry
+    }
+}
+
+fn object(value: &Variant) -> Option<Gd<Object>> {
+    value.try_to::<Gd<Object>>().ok()
+}
+
+/// An int or float property as a float.
+fn real(of: &Gd<Object>, name: &str) -> f64 {
+    let v = of.get(name);
+    v.try_to::<f64>()
+        .ok()
+        .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
+        .unwrap_or(0.0)
+}
+
+/// `GSLog.warn` through the owner's `_log_script`, with the speaker and one more field.
+fn warn(of: &Gd<Object>, channel: &str, message: &str, speaker: i64, key: &str, value: Variant) {
+    let mut fields = VarDictionary::new();
+    fields.set("speaker", speaker);
+    fields.set(key, &value);
+    if let Some(mut log) = object(&of.get("_log_script")) {
+        log.call(
+            "warn",
+            &[
+                channel.to_variant(),
+                message.to_variant(),
+                fields.to_variant(),
+            ],
+        );
+    }
+}
+
+#[godot_api(secondary)]
+impl GSSimVoiceRouter {
+    /// The whole of `GSVoiceRouter.relay`: its counters, signals and `GSResult`.
+    #[func]
+    fn relay_packet(
+        &self,
+        mut router: Gd<Object>,
+        from_peer: i64,
+        bytes: PackedByteArray,
+    ) -> Variant {
+        crate::calls::hit("GSSimVoiceRouter.relay_packet");
+        let Some(mut result) = object(&router.get("_result_script")) else {
+            return Variant::nil();
+        };
+        let refuse = |router: &mut Gd<Object>, counter: &str, why: &str| {
+            if !counter.is_empty() {
+                bump(router, counter, 1);
+            }
+            router.emit_signal(
+                "speech_refused",
+                &[from_peer.to_variant(), why.to_variant()],
+            );
+        };
+        if !router.get("enabled").booleanize() {
+            refuse(&mut router, "refused_disabled", "disabled");
+            return result.call("success", &[0.to_variant()]);
+        }
+        let frame = object(&router.get("config"))
+            .and_then(|mut c| c.call("frame_samples", &[]).try_to::<i64>().ok());
+        let max_samples = frame.map_or(4096, |f| f * 4);
+        let out = self.relay(
+            router.clone(),
+            from_peer,
+            bytes.clone(),
+            max_samples,
+            frame.unwrap_or(-1),
+        );
+        let at = |i: usize| out.get(i).and_then(|v| v.try_to::<i64>().ok()).unwrap_or(0);
+        match at(0) {
+            1 => {
+                refuse(&mut router, "refused_format", "format");
+                return object(&router.get("_packet_script"))
+                    .map(|mut p| {
+                        p.call(
+                            "from_bytes",
+                            &[bytes.to_variant(), max_samples.to_variant()],
+                        )
+                    })
+                    .unwrap_or_default();
+            }
+            2 => {
+                refuse(&mut router, "refused_format", "format");
+                let detail = format!("{} samples, expected {}", at(1), frame.unwrap_or(-1));
+                return result.call(
+                    "fail",
+                    &[
+                        "invalid".to_variant(),
+                        "A voice packet is not this server's frame length.".to_variant(),
+                        detail.to_variant(),
+                    ],
+                );
+            }
+            // A muted sender is not told: it would be told fifty times a second, and could time the mute.
+            3 => {
+                refuse(&mut router, "refused_muted", "muted");
+                return result.call("success", &[0.to_variant()]);
+            }
+            4 => {
+                refuse(&mut router, "refused_rate", "rate");
+                return result.call(
+                    "fail",
+                    &[
+                        "forbidden".to_variant(),
+                        "A client is sending voice faster than the server relays it.".to_variant(),
+                        format!("peer {from_peer}").to_variant(),
+                    ],
+                );
+            }
+            _ => {}
+        }
+        let unset = |name: &str| {
+            !router
+                .get(name)
+                .try_to::<Callable>()
+                .is_ok_and(|c| c.is_valid())
+        };
+        let missing = if at(3) == CHANNEL_TEAM && unset("team_fn") {
+            Some("a team packet arrived with no team_fn set")
+        } else if at(3) == CHANNEL_PROXIMITY && unset("position_fn") {
+            Some("a proximity packet arrived with no position_fn set")
+        } else {
+            None
+        };
+        if let Some(message) = missing
+            && let Some(mut log) = object(&router.get("_log_script"))
+        {
+            log.call("warn", &["voice.router".to_variant(), message.to_variant()]);
+        }
+        let listeners = at(1);
+        bump(&mut router, "relayed_packets", 1);
+        bump(&mut router, "relayed_bytes", at(2) * listeners);
+        router.emit_signal(
+            "speech_relayed",
+            &[from_peer.to_variant(), listeners.to_variant()],
+        );
+        result.call("success", &[listeners.to_variant()])
     }
 }
 
