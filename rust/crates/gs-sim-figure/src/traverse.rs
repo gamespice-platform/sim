@@ -30,6 +30,8 @@ pub fn mode_of(off: bool, swim: bool, climb: bool, sling: bool) -> i32 {
     }
 }
 
+/// A climbing hand's lowest grip, over its shoulder: the reach above it is the travel.
+const HAND_LOW: f64 = 0.02;
 const BLEND_SECONDS: f64 = 0.25;
 /// Speeds (m/s) between which treading turns into the stroke.
 const TREAD_SPEED: f64 = 0.2;
@@ -242,7 +244,7 @@ impl Traverse {
             let (up, off) = rung_cycle(u + i as f64 * 0.5);
             let goal = v(
                 side * 0.2,
-                f64::from(at.y) - 0.1 + up * travel,
+                f64::from(at.y) + HAND_LOW + up * travel,
                 -(m.reach - 0.06 * off),
             );
             let pole = into.xform(v(side, -0.6, 0.1)) - into.xform(Vec3::default());
