@@ -12,7 +12,7 @@ fn vec(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn group_of(name: &str) -> Group {
+pub(crate) fn group_of(name: &str) -> Group {
     match name {
         "head" => Group::HEAD,
         "chest" => Group::CHEST,

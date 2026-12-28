@@ -25,7 +25,6 @@ names!(Keys {
     note_held = "_note_held",
     origins = "_origins",
     players,
-    resolve_shot,
     tick_kit = "_tick_kit",
     weapon_used,
     // A kit.
@@ -142,10 +141,7 @@ impl GSSimAirdriftHands {
                 }
             }
             if read(&t.game, &k.authoritative) {
-                let mut manager = t.manager.clone();
-                for shot in listed(&shots).iter_shared() {
-                    manager.call(&k.resolve_shot, &[shot]);
-                }
+                crate::gs_combat::resolve::resolve_all(&t.manager, &listed(&shots));
             }
             rested
         })
