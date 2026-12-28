@@ -1,7 +1,7 @@
 //! The two loops of game-zombie-zone's use prompt, which `ZzClient._prompt` words: the survivor in reach of a hand,
 //! and the thing on the floor nearest the middle of the view.
 
-use godot::builtin::AnyDictionary;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 
@@ -42,7 +42,7 @@ impl GSSimZzPrompt {
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn hand(
-        &self, survivors: VarArray, player: Gd<Object>, revive_range: f64, defib_range: f64, life_down: i64,
+        &self, survivors: AnyArray, player: Gd<Object>, revive_range: f64, defib_range: f64, life_down: i64,
         life_dead: i64,
     ) -> VarArray {
         crate::calls::hit("GSSimZzPrompt.hand");
