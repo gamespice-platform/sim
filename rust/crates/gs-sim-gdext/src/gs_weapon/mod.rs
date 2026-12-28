@@ -11,5 +11,6 @@ mod outcome;
 mod picture;
 mod rig;
 mod rig_turn;
+mod spread;
 mod turn;
 mod uses;
