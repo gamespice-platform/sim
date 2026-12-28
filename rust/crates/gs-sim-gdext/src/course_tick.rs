@@ -1,16 +1,14 @@
 //! `GSSimCourseTick`: a movement course's loops over its players around the move: what the map does to each of them after
-//! it (Airdrift's `airdrift_player.gd` `_on_simulated`), the figures filed about it (`airdrift_progress.gd` `sample`) and
-//! the resting weapons of its deathmatch (`airdrift_combat.gd` `tick`). Those scripts are the specification.
+//! it (Airdrift's `airdrift_player.gd` `_on_simulated`) and the figures filed about it (`airdrift_progress.gd` `sample`).
+//! Those scripts are the specification.
 //! Each pass takes the quiet rows whole and names the others with what is left to do, so a script hook, an event or
 //! a teleport still runs in script.
 
 use crate::roster_tick::{field, put};
-use crate::weapon_rest::Resting;
 use crate::zones::{GSSimHullRider, GSSimHullVolumes, hull_of, v3};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node3D;
 use godot::prelude::*;
-use gs_sim_weapon::lanes;
 use gs_sim_zones::{Body, CONVEYOR, FALLS, HURTS, Hull, PUSH, Rules, SANK};
 
 /// What is left of a row for the script, in bits: everything, the hurt and the sunk block's event, the swim and ladder
@@ -55,17 +53,14 @@ pub(crate) use names;
 
 names! {
     // A player.
-    controller, mechanics, rider, replay, swim, ladder, timer, movement_style, prespeed_limit, _assisted, is_bot, held_weapon,
+    controller, mechanics, rider, replay, swim, ladder, timer, movement_style, prespeed_limit, _assisted, is_bot,
     // Its controller.
     motor, state, stats, tick_rate, static_world, tunables, radius, stand_height, crouch_height, gravity,
-    _f, tick, velocity, modifiers, pitch,
+    _f, tick, velocity, modifiers,
     // Its rider, its modes and its timer.
     native, last_index, waist, reach, _inside, _effects,
     // The figures.
     jumps, perfect_jumps, strafes, max_speed, base_tunables,
-    // A kit.
-    entity, health, arsenal, alive, regen_per_second, _slots, _current, def, id, lane_row, _revision_box,
-    airdrift_fire, airdrift_fire_previous, buttons, slot, yaw, copy_from,
 }
 
 type Obj = Gd<Object>;
@@ -115,8 +110,6 @@ pub struct GSSimCourseTick {
     k: Names,
     course: Course,
     left: Vec<i32>,
-    #[init(val = Resting::new())]
-    resting: Resting,
 }
 
 impl GSSimCourseTick {
@@ -499,140 +492,5 @@ impl GSSimCourseTick {
             }
         }
         out
-    }
-
-    /// The armed players' tick (`airdrift_combat.gd` `tick`) over [param kits]: the weapon in hand and the eye of everyone
-    /// alive, told to the player and to [param origins], and the whole idle tick of each weapon nobody is using, its cone
-    /// and state written back. [param left] is refilled with the players the script ticks whole. Returns how many idle
-    /// weapons ticked here; one of another behaviour than the stock hitscan runs its own `idle_tick` from inside the call.
-    #[func]
-    fn rest_hands(
-        &mut self,
-        kits: AnyDictionary,
-        players: AnyDictionary,
-        origins: Dictionary<i64, Vector3>,
-        tick: i64,
-        left: Array<StringName>,
-    ) -> i64 {
-        crate::calls::hit("GSSimCourseTick.rest_hands");
-        let (mut origins, mut left) = (origins, left);
-        left.clear();
-        let mut ticked = 0;
-        for (id, kit) in kits.iter_shared() {
-            let player = players.get(&id).and_then(|p| p.try_to::<Gd<Object>>().ok());
-            let (Some(mut player), Ok(name)) = (player, id.try_to::<StringName>()) else {
-                continue;
-            };
-            let kit = crate::any_dict::element(&kit);
-            match self.hand(&mut player, &kit, &mut origins, tick) {
-                Some(here) => ticked += i64::from(here),
-                None => left.push(&name),
-            }
-        }
-        ticked
-    }
-}
-
-impl GSSimCourseTick {
-    /// One kit's tick and whether its weapon idled here, or None when the script does it whole (only the weapon in hand
-    /// and the eye are told by then).
-    fn hand(
-        &self,
-        player: &mut Obj,
-        kit: &VarDictionary,
-        origins: &mut Dictionary<i64, Vector3>,
-        tick: i64,
-    ) -> Option<bool> {
-        let k = &self.k;
-        let part = |name: &StringName| kit.get(name)?.try_to::<Obj>().ok();
-        let mut arsenal = part(&k.arsenal)?;
-        let current: i64 = field(&arsenal, &k._current)?;
-        let in_hand = field::<AnyDictionary>(&arsenal, &k._slots)?
-            .get(current)
-            .and_then(|s| s.try_to::<Obj>().ok());
-        let held = in_hand
-            .as_ref()
-            .and_then(|s| field::<Obj>(s, &k.def))
-            .and_then(|d| field::<StringName>(&d, &k.id))
-            .unwrap_or_default();
-        if field::<StringName>(player, &k.held_weapon).as_ref() != Some(&held) {
-            put(player, &k.held_weapon, held);
-        }
-        let health = part(&k.health)?;
-        if !field::<bool>(&health, &k.alive)? {
-            return Some(false);
-        }
-        if field::<f64>(&health, &k.regen_per_second)? != 0.0 {
-            return None;
-        }
-        let c: Obj = field(player, &k.controller)?;
-        let state: Obj = field(&c, &k.state)?;
-        let f = columns(&state, k)?;
-        let f = f.as_slice();
-        let motor: Obj = field(&c, &k.motor)?;
-        let tunables: Obj = field(&motor, &k.tunables)?;
-        let radius: f64 = field(&tunables, &k.radius)?;
-        let height = height_at(
-            field(&tunables, &k.stand_height)?,
-            field(&tunables, &k.crouch_height)?,
-            f[CROUCH],
-        );
-        let entity: i64 = kit.get(&k.entity)?.try_to().ok()?;
-        let eye = at(f, 0) + Vector3::UP * (height - radius * 0.5) as f32;
-        origins.set(entity, eye);
-        if !player.has_meta(&k.airdrift_fire) {
-            return Some(false);
-        }
-        let mut command = player.get_meta(&k.airdrift_fire).try_to::<Obj>().ok()?;
-        // The first command of a player has no earlier one to copy into, so the script makes it.
-        let mut previous = if player.has_meta(&k.airdrift_fire_previous) {
-            player
-                .get_meta(&k.airdrift_fire_previous)
-                .try_to::<Obj>()
-                .ok()?
-        } else {
-            return None;
-        };
-        let buttons: i64 = field(&command, &k.buttons)?;
-        if buttons != 0 {
-            return None;
-        }
-        let row: PackedInt64Array = field(&arsenal, &k.lane_row)?;
-        let revision = field::<AnyArray>(&arsenal, &k._revision_box)?
-            .get(0)?
-            .try_to::<i64>()
-            .ok()?;
-        let ask = lanes::Ask {
-            revision,
-            buttons,
-            slot: field(&command, &k.slot)?,
-            prev_buttons: field(&previous, &k.buttons)?,
-            tick,
-            ..Default::default()
-        };
-        if lanes::lane(&lanes::Rules::default(), row.as_slice(), &ask) != lanes::IDLE {
-            return None;
-        }
-        // Read before the command is taken: from there on the tick is this one's.
-        let slot = in_hand?;
-        let pitch: f64 = field(&state, &k.pitch)?;
-        player.remove_meta(&k.airdrift_fire);
-        put(&mut command, &k.yaw, f[YAW]);
-        put(&mut command, &k.pitch, pitch);
-        previous.call(&k.copy_from, &[command.to_variant()]);
-        let v = at(f, 3);
-        let flag = |on: bool| if on { 1.0 } else { 0.0 };
-        let posture = [
-            f64::from(Vector2::new(v.x, v.z).length()),
-            flag(f[MODE] as i64 != GROUND),
-            flag(f[CROUCH] > CROUCHED),
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            tick as f64,
-            -1.0,
-        ];
-        Some(self.resting.tick(&mut arsenal, slot, &posture))
     }
 }
