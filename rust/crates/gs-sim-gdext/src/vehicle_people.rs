@@ -79,6 +79,27 @@ impl RunOverKeys {
     }
 }
 
+static REACH: Stock = Stock::new("gs_vehicle_instance.gd", &["distance_to"]);
+
+thread_local! {
+    static KEYS: RunOverKeys = RunOverKeys::default();
+}
+
+/// `vehicle.distance_to(at)` of a living vehicle: how far a point is from its hull. `None` when it measures none.
+pub(crate) fn reach(vehicle: &Gd<Object>, node: &Gd<Node3D>, at: Vector3) -> Option<f64> {
+    if REACH.own(vehicle) != 0 {
+        let far = vehicle.clone().call("distance_to", &[at.to_variant()]);
+        return far.try_to().ok();
+    }
+    if !REACH.extends(vehicle) {
+        return None;
+    }
+    let hull = KEYS.with(|k| k.hull_of(vehicle, INSTANCE.own(vehicle)));
+    let local = node.get_global_transform().affine_inverse() * at;
+    let edge = local.clamp(hull.position, hull.position + hull.size);
+    Some(f64::from(local.distance_to(edge)))
+}
+
 /// `GSVehicleRunOver`'s numbers, set by the script before a step.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]

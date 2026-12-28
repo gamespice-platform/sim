@@ -705,7 +705,7 @@ fn surface(row: &mut [f64; craft::ROW], height: f64) {
 }
 
 /// `GSVehicleMounts._pose`: each mount's nodes turned to its row; a node already there is not written.
-fn turn_mounts(
+pub(crate) fn turn_mounts(
     rows: &[f64],
     rests: &PackedVector2Array,
     yaw_nodes: &AnyArray,

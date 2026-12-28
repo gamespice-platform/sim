@@ -59,7 +59,7 @@ impl GSSimVehicleSound {
     /// One frame. Returns bits 0..7 for the loops started now, bit 8 for the starter, bit 9 for the run-down.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn update(
+    pub(crate) fn update(
         &mut self,
         speed: f64,
         throttle: f64,
@@ -130,7 +130,7 @@ impl GSSimVehicleSound {
 
     /// True on the frame a fast vehicle turns from closing on the listener to leaving. `away` below 0: no listener.
     #[func]
-    fn pass_by(&mut self, away: f64, fast_enough: bool, delta: f64) -> bool {
+    pub(crate) fn pass_by(&mut self, away: f64, fast_enough: bool, delta: f64) -> bool {
         crate::calls::hit("GSSimVehicleSound.pass_by");
         self.flyby_wait = (self.flyby_wait - delta.max(0.001)).max(0.0);
         if away < 0.0 {

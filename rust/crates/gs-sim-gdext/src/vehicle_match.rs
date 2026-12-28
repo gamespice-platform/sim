@@ -21,29 +21,29 @@ fn hand(rule: &Callable, rows: &VarArray) {
     }
 }
 
-fn text(of: &Gd<Object>, name: &str) -> String {
+pub(crate) fn text(of: &Gd<Object>, name: &str) -> String {
     of.get(name).to_string()
 }
 
-fn whole(of: &Gd<Object>, name: &str) -> i64 {
+pub(crate) fn whole(of: &Gd<Object>, name: &str) -> i64 {
     of.get(name).try_to::<i64>().unwrap_or(0)
 }
 
-fn vector(of: &Gd<Object>, name: &str) -> Vector3 {
+pub(crate) fn vector(of: &Gd<Object>, name: &str) -> Vector3 {
     of.get(name).try_to::<Vector3>().unwrap_or_default()
 }
 
-fn dict(of: &Gd<Object>, name: &str) -> AnyDictionary {
+pub(crate) fn dict(of: &Gd<Object>, name: &str) -> AnyDictionary {
     of.get(name)
         .try_to::<AnyDictionary>()
         .unwrap_or_else(|_| VarDictionary::new().upcast_any_dictionary())
 }
 
-fn node_of(vehicle: &Gd<Object>) -> Option<Gd<Node3D>> {
+pub(crate) fn node_of(vehicle: &Gd<Object>) -> Option<Gd<Node3D>> {
     object(vehicle, "node").and_then(|n| n.try_cast::<Node3D>().ok())
 }
 
-fn seat_of(def: &Gd<Object>, id: &str) -> Option<Gd<Object>> {
+pub(crate) fn seat_of(def: &Gd<Object>, id: &str) -> Option<Gd<Object>> {
     let seats = def.get("seats").try_to::<AnyArray>().ok()?;
     seats
         .iter_shared()
@@ -56,16 +56,16 @@ fn flies(def: &Gd<Object>) -> bool {
 }
 
 /// `FcVehicles._flies`: by the chassis the def names, which a client's mirror has too.
-fn has_wings(def: &Gd<Object>) -> bool {
+pub(crate) fn has_wings(def: &Gd<Object>) -> bool {
     let script = text(def, "chassis_script_path");
     script.ends_with("gs_vehicle_jet.gd") || script.ends_with("gs_vehicle_heli.gd")
 }
 
-fn alive(player: &Gd<Object>) -> bool {
+pub(crate) fn alive(player: &Gd<Object>) -> bool {
     object(player, "health").is_some_and(|h| h.get("alive").booleanize())
 }
 
-fn by_id(list: &AnyArray, key: &str) -> HashMap<i64, Gd<Object>> {
+pub(crate) fn by_id(list: &AnyArray, key: &str) -> HashMap<i64, Gd<Object>> {
     list.iter_shared()
         .filter_map(|v| v.try_to::<Gd<Object>>().ok())
         .map(|o| (whole(&o, key), o))
@@ -425,7 +425,7 @@ impl GSSimVehicleMatch {
 
     /// The highest water surface over (x, z) of a map's water boxes, NAN where there is none.
     #[func]
-    fn water_surface(boxes: AnyArray, x: f64, z: f64) -> f64 {
+    pub(crate) fn water_surface(boxes: AnyArray, x: f64, z: f64) -> f64 {
         crate::calls::hit("GSSimVehicleMatch.water_surface");
         let mut best = f64::NAN;
         for water in boxes.iter_shared() {
@@ -709,14 +709,14 @@ fn stands(seat: &Gd<Object>) -> bool {
 }
 
 /// `FcVehicles.closed_of`: a hull that hides its riders.
-fn closed(def: &Gd<Object>) -> bool {
+pub(crate) fn closed(def: &Gd<Object>) -> bool {
     match dict(def, "meta").get("enclosed") {
         Some(shut) => shut.booleanize(),
         None => matches!(text(def, "id").as_str(), "tank" | "jet"),
     }
 }
 
-fn place(node: &Gd<Node3D>, seat: &Gd<Object>) -> Vector3 {
+pub(crate) fn place(node: &Gd<Node3D>, seat: &Gd<Object>) -> Vector3 {
     let path = seat.get("attach_path");
     let path = path
         .try_to::<NodePath>()
