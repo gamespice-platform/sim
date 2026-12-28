@@ -17,6 +17,7 @@ pub(crate) const RUNNING: i64 = 2;
 pub(crate) const NOWHERE: Vector3 = director::NOWHERE;
 
 names!(Keys {
+    attack_capacity,
     attack_slot_name = "_attack_slot_name",
     attack_slot_target = "_attack_slot_target",
     blackboard,

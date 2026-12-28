@@ -390,8 +390,8 @@ impl GSSimShotRows {
         // The script's `_surface` reads these.
         let scaled = pen.clone().call(&k.duplicate_scaled, &[desk.scale.to_variant()]);
         native.set(&o.walls, &scaled);
-        write(native, &o.wall_materials, &materials);
-        write(native, &o.wall_ricochets, &names);
+        write(native, &o.wall_materials, materials.clone());
+        write(native, &o.wall_ricochets, names.clone());
         write(native, &o.wall_default, resistance);
         native.get(&o.space_key).call(&o.clear, &[]);
         *self.walls.borrow_mut() = Some(Walls { materials, ricochets, resistance });
@@ -425,9 +425,9 @@ impl GSSimShotRows {
         write(&mut damage, &k.base_amount, r[3]);
         write(&mut damage, &k.amount, r[3]);
         if let Some(kind) = &kind {
-            write(&mut damage, &k.kind, kind);
+            write(&mut damage, &k.kind, kind.clone());
         }
-        write(&mut damage, &k.hit_group, &group);
+        write(&mut damage, &k.hit_group, group.clone());
         write(&mut damage, &k.point, point);
         write(&mut damage, &k.direction, direction);
         write(&mut damage, &k.distance, r[12]);

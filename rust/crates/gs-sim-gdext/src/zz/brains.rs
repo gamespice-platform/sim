@@ -1004,20 +1004,20 @@ impl GSSimZzBrains {
     #[func]
     fn advance_swing(&self, brain: Gd<Object>) {
         crate::calls::hit("GSSimZzBrains.advance_swing");
-        with(&brain, (), Z::advance_swing);
+        with(&brain, (), |z| z.advance_swing());
     }
 
     /// The stock length of a swing against 1.
     #[func]
     fn attack_scale(&self, brain: Gd<Object>) -> f64 {
         crate::calls::hit("GSSimZzBrains.attack_scale");
-        with(&brain, 1.0, Z::stock_attack_scale)
+        with(&brain, 1.0, |z| z.stock_attack_scale())
     }
 
     #[func]
     fn quarry(&self, brain: Gd<Object>) -> StringName {
         crate::calls::hit("GSSimZzBrains.quarry");
-        with(&brain, StringName::default(), Z::quarry)
+        with(&brain, StringName::default(), |z| z.quarry())
     }
 
     /// A common's stock decision.

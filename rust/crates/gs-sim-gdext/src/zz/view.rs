@@ -65,7 +65,7 @@ fn within(d: &VarDictionary, key: &str) -> VarDictionary {
     d.get(key)
         .map(|v| {
             v.try_to::<AnyDictionary>()
-                .map_or_else(|_| VarDictionary::new(), |v| crate::any_dict::read(&v))
+                .map_or_else(|_| VarDictionary::new(), crate::any_dict::read)
         })
         .unwrap_or_default()
 }
@@ -77,7 +77,7 @@ fn name_of(v: &Variant) -> StringName {
 }
 
 fn scales(d: &AnyDictionary) -> Vec<(i32, Vector3)> {
-    crate::any_dict::read(d)
+    crate::any_dict::read(d.clone())
         .iter_shared()
         .filter_map(|(bone, size)| {
             Some((
@@ -374,7 +374,7 @@ impl GSSimZombieView {
         dead_bones: AnyDictionary,
     ) {
         crate::calls::hit("GSSimZombieView.bind_model");
-        let look = crate::any_dict::read(&look);
+        let look = crate::any_dict::read(look);
         let shamble = within(&look, "shamble");
         let gait = within(&look, "gait");
         let kind = kind.to_string();

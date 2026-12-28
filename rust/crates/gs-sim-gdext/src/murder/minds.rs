@@ -494,6 +494,7 @@ impl Scene<'_> {
 #[class(base = RefCounted, init)]
 pub struct GSSimMurderMinds {
     k: std::rc::Rc<Names>,
+    #[init(val = Callable::invalid())]
     factory: Callable,
     skill: Skill,
     minds: HashMap<String, Mind>,
@@ -558,7 +559,7 @@ impl GSSimMurderMinds {
             places: &self.places,
             feet: &self.feet,
             guns: field::<AnyDictionary>(&game, &names.gun_drops)
-                .unwrap_or_default()
+                .unwrap_or_else(crate::any_dict::no_dict)
                 .values_array()
                 .iter_shared()
                 .filter_map(|drop| {
@@ -605,7 +606,7 @@ impl GSSimMurderMinds {
         }
         for line in &scene.lines {
             let about = line.about.clone().unwrap_or_default();
-            let row = varray![line.who.clone(), StringName::from(line.moment), about, line.always];
+            let row = varray![&line.who.clone(), &StringName::from(line.moment), &about, line.always];
             said.push(&row.to_variant());
         }
         let Scene { sight, counts, stuck, .. } = scene;
@@ -786,7 +787,7 @@ impl GSSimMurderMinds {
     #[func]
     fn longest_stuck(&self) -> VarArray {
         crate::calls::hit("GSSimMurderMinds.longest_stuck");
-        varray![self.stuck.seconds, gv(self.stuck.at), self.stuck.who.clone()]
+        varray![self.stuck.seconds, gv(self.stuck.at), &self.stuck.who.clone()]
     }
 
     /// What one stand-in is about, for a status line: `mode`, `goal`, `target`, `suspects`, `stuck`,

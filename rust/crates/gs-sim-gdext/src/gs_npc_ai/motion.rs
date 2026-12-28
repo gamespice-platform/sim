@@ -477,7 +477,9 @@ fn separation_here(k: &Keys, b: &Gd<Object>, here: Vector3, spacing: f64, right:
 fn neighbours(k: &Keys, b: &Gd<Object>, radius: f64) -> Vec<Vector3> {
     if BRAIN.own(b) & NEIGHBOURS != 0 {
         let found = b.clone().call(&k.neighbours, &[radius.to_variant()]);
-        let found = found.try_to_relaxed::<AnyArray>().unwrap_or_default();
+        let found = found
+            .try_to_relaxed::<AnyArray>()
+            .unwrap_or_else(|_| crate::any_dict::no_array());
         return found.iter_shared().filter_map(|v| v.try_to().ok()).collect();
     }
     neighbours_here(k, b, radius)

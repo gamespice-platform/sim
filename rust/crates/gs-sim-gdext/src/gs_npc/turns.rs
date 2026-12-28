@@ -276,7 +276,7 @@ impl GSSimNpcPacing {
 
 /// The NPC under `id` and its brain, when it is alive and has one.
 fn ready(npcs: &VarDictionary, id: &Variant) -> Option<(Gd<Object>, Gd<Object>)> {
-    let npc = npcs.get(id.clone())?.try_to::<Gd<Object>>().ok()?;
+    let npc = npcs.get(id)?.try_to::<Gd<Object>>().ok()?;
     let brain = brains::of(&npc).filter(|_| body::is_alive(&npc))?;
     Some((npc, brain))
 }

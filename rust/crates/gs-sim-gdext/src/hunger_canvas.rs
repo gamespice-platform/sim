@@ -666,7 +666,7 @@ impl GSSimHungerCanvas {
                 continue;
             };
             let worn = read::<Obj>(&monster, &"avatar".into()).map_or(0, |a| a.instance_id().to_i64());
-            let dressed = rider.has_meta("worn_from") && rider.get_meta("worn_from").try_to::<i64>() == Ok(worn);
+            let dressed = rider.has_meta("worn_from") && rider.get_meta("worn_from").try_to::<i64>().ok() == Some(worn);
             let size = read::<f64>(&rider.clone().upcast(), &"scale_radius".into()).unwrap_or(18.0);
             let wanted = (place[3] * 0.55).clamp(10.0, 90.0);
             if !dressed || (wanted - size).abs() >= 0.5 {
@@ -831,6 +831,19 @@ impl GSSimHungerCanvas {
         }
         PackedFloat64Array::from(&out[..])
     }
+
+    /// A step of every `HungryFall` in `falls`: see [`crate::hunger_fall::advance`].
+    #[func]
+    fn falls_advance(&self, falls: AnyArray, world: Variant, delta: f64) -> i64 {
+        crate::calls::hit("GSSimHungerCanvas.falls_advance");
+        crate::hunger_fall::advance(&falls, world.try_to::<Obj>().ok(), delta)
+    }
+
+    #[func]
+    fn falls_draw(&self, mut canvas: Gd<CanvasItem>, falls: AnyArray) {
+        crate::calls::hit("GSSimHungerCanvas.falls_draw");
+        crate::hunger_fall::draw(&mut canvas, &falls);
+    }
 }
 
 /// The clouds on the floor, hashed a cell each, drifting against the camera; only whole ones inside the arena.
@@ -861,16 +874,4 @@ fn clouds(canvas: &mut Gd<CanvasItem>, view: Rect2, arena: Rect2, anchor: Vector
         }
     }
 
-    /// A step of every `HungryFall` in `falls`: see [`crate::hunger_fall::advance`].
-    #[func]
-    fn falls_advance(&self, falls: AnyArray, world: Variant, delta: f64) -> i64 {
-        crate::calls::hit("GSSimHungerCanvas.falls_advance");
-        crate::hunger_fall::advance(&falls, world.try_to::<Obj>().ok(), delta)
-    }
-
-    #[func]
-    fn falls_draw(&self, mut canvas: Gd<CanvasItem>, falls: AnyArray) {
-        crate::calls::hit("GSSimHungerCanvas.falls_draw");
-        crate::hunger_fall::draw(&mut canvas, &falls);
-    }
 }

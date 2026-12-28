@@ -93,7 +93,7 @@ fn touch(k: &Keys, row: &mut Obj, spawn: &Obj, velocity: Vector3, hit: Cast) {
         // Thrown at a person (a prop, here), it is on the person.
         if let Some(body) = hit.body {
             write(row, &k.stuck_offset, position - body.get_global_position());
-            write(row, &k.stuck_to, &body);
+            write(row, &k.stuck_to, body.clone());
         }
         return;
     }

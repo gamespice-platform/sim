@@ -398,7 +398,7 @@ impl GSSimWipeoutWatch {
                 }
             }
         }
-        varray![gone, hits]
+        varray![&gone, &hits]
     }
 
     /// Everybody playing walks against the loose toys of [param toys] (a `GSPropBodyBox`), in one push.

@@ -124,7 +124,7 @@ impl GSSimDirectorStress {
         let names = if same {
             last
         } else {
-            names.iter().map(ToVariant::to_variant).collect()
+            names.iter().map(godot::meta::ToGodot::to_variant).collect()
         };
         varray![
             &names,

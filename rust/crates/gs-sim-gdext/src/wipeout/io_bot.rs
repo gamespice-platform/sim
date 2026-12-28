@@ -3,7 +3,7 @@
 //! steps and the volumes that hurt are here, and its objects are asked only when the plan is made again.
 
 use crate::brain::v3 as brain_v3;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, write, read_array};
 use crate::vehicle::v3;
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, varray, vdict};
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D};
@@ -152,13 +152,20 @@ fn cell<T: FromGodot + Default>(row: &AnyDictionary, name: &StringName) -> T {
         .unwrap_or_default()
 }
 
+/// A row's array, typed or not; empty when it is none.
+fn cell_array(row: &AnyDictionary, name: &StringName) -> AnyArray {
+    row.get(name)
+        .and_then(|v| v.try_to().ok())
+        .unwrap_or_else(crate::any_dict::no_array)
+}
+
 fn count(row: &AnyDictionary, name: &StringName) -> usize {
     usize::try_from(cell::<i64>(row, name)).unwrap_or(0)
 }
 
 /// The rows of a script array of dictionaries.
 fn rows(of: &Obj, name: &StringName) -> Vec<AnyDictionary> {
-    read::<AnyArray>(of, name)
+    read_array(of, name)
         .iter_shared()
         .filter_map(|v| v.try_to().ok())
         .collect()
@@ -182,7 +189,7 @@ fn step_of(row: &AnyDictionary, k: &Keys) -> Step {
     if let Some(seconds) = row.get(&k.wait) {
         return Step::Wait((number(&seconds) * RATE) as i64);
     }
-    let to: Vec<f32> = cell::<AnyArray>(row, &k.to)
+    let to: Vec<f32> = cell_array(row, &k.to)
         .iter_shared()
         .map(|v| number(&v) as f32)
         .collect();
@@ -230,7 +237,7 @@ impl Course {
     fn centre(&self, k: &Keys, platform: &Platform) -> Option<Vector3> {
         let ent = alive(Some(platform.ent.clone()))?;
         let io = self.io.as_ref()?;
-        let corners = points(&read::<AnyArray>(&ent, &k.corners));
+        let corners = points(&read_array(&ent, &k.corners));
         let first = *corners.first()?;
         let ticks = read::<i64>(io, &k.now) - read::<i64>(&ent, &k.t0);
         let rate = read::<i64>(io, &k.rate).max(1);
@@ -243,7 +250,7 @@ impl Course {
         } else {
             run.clamp(0.0, length)
         };
-        let marks: Vec<f64> = read::<AnyArray>(&ent, &k.cum)
+        let marks: Vec<f64> = read_array(&ent, &k.cum)
             .iter_shared()
             .map(|v| number(&v))
             .collect();
@@ -535,7 +542,7 @@ impl Mind {
             .filter_map(|row| {
                 Some(Platform {
                     ent: row.get(&k.ent)?.try_to().ok()?,
-                    stops: points(&cell(row, &k.stops)),
+                    stops: points(&cell_array(row, &k.stops)),
                 })
             })
             .collect();
@@ -567,7 +574,7 @@ impl Mind {
             .nav
             .call(&k.rides, &[])
             .try_to()
-            .unwrap_or_default();
+            .unwrap_or_else(|_| crate::any_dict::no_array());
         self.ladders.clear();
         let mut ends = [(Vec::new(), Vec::new()), (Vec::new(), Vec::new())];
         for ride in rides.iter_shared() {
@@ -880,7 +887,7 @@ fn errand_of(k: &Keys, row: &Variant) -> Option<Errand> {
 
 /// The map's volumes that hurt, and their bounds: neither changes, only whether they are active does.
 fn hurt_volumes(volumes: &Obj, k: &Keys) -> Vec<Hurt> {
-    read::<AnyArray>(volumes, &k.nodes)
+    read_array(volumes, &k.nodes)
         .iter_shared()
         .filter_map(|node| {
             let node: Obj = node.try_to().ok()?;

@@ -153,7 +153,7 @@ impl Turn<'_> {
     pub(super) fn reserve(&self, pool: &StringName) -> i64 {
         held::<Object>(&self.a, &self.k._ammo)
             .map(|ammo| read::<VarDictionary>(&ammo, &self.k._pools))
-            .and_then(|pools| pools.get(pool.clone()))
+            .and_then(|pools| pools.get(&pool.clone()))
             .and_then(|count| count.try_to().ok())
             .unwrap_or(0)
     }
@@ -197,7 +197,7 @@ impl Turn<'_> {
         if read::<i64>(def, &self.k.fire_mode) != CHARGE {
             return 0;
         }
-        let Some(limit) = read::<VarDictionary>(def, &self.k.params).get(self.k.charge_max_hold_sec.clone()) else {
+        let Some(limit) = read::<VarDictionary>(def, &self.k.params).get(&self.k.charge_max_hold_sec.clone()) else {
             return 0;
         };
         let seconds = limit.try_to_relaxed::<f64>().unwrap_or(0.0);

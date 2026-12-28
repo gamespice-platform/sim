@@ -26,6 +26,10 @@ const EYE_POSITION: u32 = 2;
 const LOOK_DIRECTION: u32 = 4;
 static PLAYERS: Stock = Stock::new("lm_player.gd", &["present_body", "eye_position", "look_direction"]);
 
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
 names!(Keys {
     audio,
     beam_ids,

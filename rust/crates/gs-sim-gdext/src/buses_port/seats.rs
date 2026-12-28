@@ -85,7 +85,7 @@ fn watched(k: &Keys, spectate: &mut Gd<Object>, views: Option<&AnyDictionary>, i
         return (mode, session_of(&target.stringify().to_string()));
     }
     let Some(view) = views
-        .and_then(|views| views.get(id.stringify()))
+        .and_then(|views| views.get(&id.stringify()))
         .and_then(|v| object(&v))
     else {
         return (0, 0);

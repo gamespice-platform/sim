@@ -10,7 +10,7 @@ use godot::prelude::*;
 
 names! {
     // An arsenal and its slot.
-    idle_tick, spread_rules, crosshair_cone, tick_rate, _held_ticks, behaviour,
+    idle_tick, idle_native_took, spread_rules, crosshair_cone, tick_rate, _held_ticks, behaviour,
     // A hitscan behaviour, and what its twin was last given.
     idle_gate, state, def, _gate_revision, accuracy_revision, revision, _native, _native_def,
     _native_rate, _native_b, _native_b_rev, _native_rules, _native_rules_rev, _native_cone, _gate_ok, _gate_def_rev,

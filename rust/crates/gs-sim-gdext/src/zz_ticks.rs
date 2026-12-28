@@ -451,7 +451,7 @@ impl GSSimZzTicks {
                 bridge.get("_zombie_mirrors"),
                 net.get("interpolator"),
                 here,
-                ticks.to_variant(),
+                (ticks as i64).to_variant(),
                 limits.to_variant(),
                 v("brute"),
             ],

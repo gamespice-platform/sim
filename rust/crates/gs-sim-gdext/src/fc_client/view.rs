@@ -283,7 +283,7 @@ impl GSSimFcView {
             crowd.clone().call(&k.retain, &[keys.to_variant()]);
             let gone: Vec<Variant> = was.keys_array().iter_shared().filter(|key| !keys.contains(key)).collect();
             for key in gone {
-                was.remove(key);
+                was.remove(&key);
             }
         }
         let lit: VarArray = self.lit.iter().map(|l| l.key.to_variant()).collect();

@@ -313,8 +313,8 @@ fn track(k: &Keys, b: &Gd<Object>, npc: &Gd<Object>, now: f64) {
         return;
     }
     let target: StringName = read(npc, &k.target_id);
-    let velocity = mind(k, b).and_then(|m| {
-        let m = m.bind();
+    let velocity = mind(k, b).and_then(|mut m| {
+        let mut m = m.bind_mut();
         m.mind.memory.get_entry(&target, now).map(|e| e.velocity)
     });
     if let Some(v) = velocity {

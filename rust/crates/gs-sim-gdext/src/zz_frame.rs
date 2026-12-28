@@ -241,7 +241,7 @@ impl GSSimZzFrame {
             offset = Vector3::new(0.0, 1.0, 3.0);
         }
         let at = focus + offset.rotated(Vector3::UP, orbit_deg.to_radians() as f32);
-        Transform3D::new(Basis::looking_at(focus - at, Vector3::UP, false), at)
+        Transform3D::new(Basis::looking_at_ex(focus - at).done(), at)
     }
 
     /// Covers the view again when the server has the survivor outside the map this end has built.

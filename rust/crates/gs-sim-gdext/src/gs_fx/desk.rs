@@ -164,7 +164,7 @@ fn any_up(normal: Vector3) -> Vector3 {
 }
 
 fn facing(normal: Vector3, at: Vector3) -> Transform3D {
-    Transform3D::new(Basis::looking_at(-normal, any_up(normal), false), at)
+    Transform3D::new(Basis::looking_at_ex(-normal).up(any_up(normal)).done(), at)
 }
 
 fn has_script(node: &Gd<Node>) -> bool {
@@ -352,7 +352,7 @@ impl GSSimFxDesk {
             let found = KEYS.with(|k| book.call(&k.find, &[id.to_variant()]));
             return found.try_to::<Option<Gd<Resource>>>().ok().flatten();
         }
-        let defs: VarArray = KEYS.with(|k| array(book.get(&k.defs).try_to::<AnyArray>().unwrap_or_default()));
+        let defs: VarArray = KEYS.with(|k| array(book.get(&k.defs).try_to::<AnyArray>().unwrap_or_else(|_| crate::any_dict::no_array())));
         let stamp = (book.instance_id(), defs.len());
         let mut desk = this.bind_mut();
         if desk.indexed != Some(stamp) {

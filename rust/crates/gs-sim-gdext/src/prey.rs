@@ -181,7 +181,7 @@ impl GSSimPrey {
         let places = places_of(&near);
         let base = base.instance_id();
         for slot in (start.max(0) as usize)..ids.len() {
-            let found = npcs.get(ids.at(slot));
+            let found = npcs.get(&ids.at(slot));
             let Some(npc) = found.and_then(|v| v.try_to::<Gd<Object>>().ok()) else {
                 continue;
             };

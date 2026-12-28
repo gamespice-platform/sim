@@ -4,6 +4,7 @@
 //!
 //! The script still says which sight line, scope and rules the gun has: those change on a switch, not on a frame.
 
+use godot::builtin::math::ApproxEq;
 use godot::builtin::{AnyArray, AnyDictionary};
 use gs_sim_hold::view_hands::{stow_weight, stowed};
 use godot::classes::{
@@ -180,11 +181,11 @@ fn lens_share(view: &Gd<Node3D>, k: &AimNames) -> f64 {
 pub(crate) fn orientation(forward: Vector3) -> Basis {
     let forward = forward.normalized_or_zero();
     let ahead = Vector3::new(0.0, 0.0, -1.0);
-    if forward.is_equal_approx(ahead) {
+    if forward.approx_eq(&ahead) {
         return Basis::IDENTITY;
     }
     let back = || Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI);
-    if forward.is_equal_approx(-ahead) {
+    if forward.approx_eq(&-ahead) {
         return back();
     }
     let axis = forward.cross(ahead);

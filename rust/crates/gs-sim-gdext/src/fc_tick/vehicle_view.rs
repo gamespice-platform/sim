@@ -27,7 +27,7 @@ fn seat_of(client: &Gd<Object>) -> Option<VarDictionary> {
         return None;
     }
     let seated = vehicles.get("seated").try_to::<VarDictionary>().ok()?;
-    let held = seated.get(player.get("player_id"))?.try_to::<VarDictionary>().ok()?;
+    let held = seated.get(&player.get("player_id"))?.try_to::<VarDictionary>().ok()?;
     (!held.is_empty()).then_some(held)
 }
 
@@ -256,7 +256,7 @@ impl GSSimFcVehicleView {
         mut rider: Variant,
     ) -> VarArray {
         crate::calls::hit("GSSimFcVehicleView.client_tick");
-        let out = |held: Vector2, at: i64, rider: Variant| varray![held, at, rider];
+        let out = |held: Vector2, at: i64, rider: Variant| varray![held, at, &rider];
         let Some(mut bridge) = object(&of, "bridge") else {
             return out(held, at, rider);
         };

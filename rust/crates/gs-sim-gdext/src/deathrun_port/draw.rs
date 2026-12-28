@@ -97,7 +97,7 @@ impl GSSimDeathrunDraw {
                 }
                 let mine = own.as_ref() == Some(&player);
                 let side = if asked {
-                    game.call(&k.team_of, &[id]).to_int()
+                    game.call(&k.team_of, &[id]).try_to_relaxed::<i64>().unwrap_or(0)
                 } else {
                     side_of(&sides, &id)
                 };

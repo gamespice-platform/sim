@@ -7,7 +7,7 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::number;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, write, read_array};
 use crate::stock::Stock;
 
 names!(Keys {
@@ -39,7 +39,7 @@ thread_local! {
 static FIELD: Stock = Stock::new("sc_platforms_physics.gd", &["adopt", "_draw", "deck_at"]);
 
 fn deck(k: &Keys, platforms: &Gd<Object>, index: i64) -> Option<Gd<Object>> {
-    read::<AnyArray>(platforms, &k.decks)
+    read_array(platforms, &k.decks)
         .get(usize::try_from(index).ok()?)?
         .try_to()
         .ok()

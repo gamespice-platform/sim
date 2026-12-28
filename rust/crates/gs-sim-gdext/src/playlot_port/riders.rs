@@ -75,7 +75,7 @@ fn driver(vehicle: &Gd<Object>) -> Option<Variant> {
         if !flag(&seat, "drives") {
             return None;
         }
-        occupants.get(seat.get("id"))
+        occupants.get(&seat.get("id"))
     })
 }
 

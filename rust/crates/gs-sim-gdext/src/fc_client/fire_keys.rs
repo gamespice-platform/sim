@@ -88,7 +88,7 @@ fn uses_ammo(k: &Keys, def: &Obj) -> bool {
 fn is_short(k: &Keys, arsenal: &Obj, def: &Obj) -> bool {
     let pools: VarDictionary = held::<Object>(arsenal, &k._ammo).map_or_else(VarDictionary::new, |a| read(&a, &k._pools));
     let left = pools
-        .get(read::<StringName>(def, &k.ammo_type))
+        .get(&read::<StringName>(def, &k.ammo_type))
         .and_then(|n| n.try_to_relaxed::<i64>().ok())
         .unwrap_or(0);
     left < read::<i64>(def, &k.cost_per_use)

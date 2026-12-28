@@ -213,5 +213,5 @@ pub(crate) fn beacon(marker: &mut Gd<Node3D>, at: Vector3, local_view: bool, del
 
 /// What a frame hands back: how many are shown, then `GSHumanoidFigureBatch.animate_all`'s three lists.
 pub(crate) fn answer(shown: i64, posed: Posed) -> VarArray {
-    varray![shown, posed.figures, posed.speeds, posed.deltas]
+    varray![shown, &posed.figures, &posed.speeds, &posed.deltas]
 }

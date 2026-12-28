@@ -10,7 +10,7 @@ use godot::builtin::{AnyArray, AnyDictionary, VarArray};
 use godot::prelude::*;
 
 use crate::gs_weapon::GSSimRigIdle;
-use crate::names::{alive, held, names, read, write};
+use crate::names::{alive, held, names, read, write, read_dict};
 use crate::npc_ai_world::GSSimNpcSounds;
 use crate::weapon_lanes::GSSimWeaponLanes;
 use crate::zz_ballistics::GSSimZzBallistics;
@@ -168,7 +168,7 @@ impl GSSimZzArms {
         let (mut idle_players, mut idle_commands) = (VarArray::new(), VarArray::new());
         let spent = KEYS.with(|k| {
             let mut walk = Walk::of(&game, tick, k);
-            let players: AnyDictionary = read(&game, &k.players);
+            let players = read_dict(&game, &k.players);
             let every = walk.config.as_ref().map_or(1, |c| read(c, &k.bot_every));
             let turns = parts.turn.bind().turns(players, ui_held, tick, every);
             let mut turns = turns.iter_shared();

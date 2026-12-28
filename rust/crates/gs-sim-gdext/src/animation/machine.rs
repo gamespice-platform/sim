@@ -218,8 +218,8 @@ impl GSSimAnimMachine {
         self.read(|g, s| {
             let from = self.from.filter(|_| self.blend < 1.0);
             vdict! {
-                "clip" => s.clip.clone(),
-                "from_clip" => from.map(|i| g.states[i].clip.clone()).unwrap_or_default(),
+                "clip" => &s.clip.clone(),
+                "from_clip" => &from.map(|i| g.states[i].clip.clone()).unwrap_or_default(),
                 "weight" => self.blend,
                 "speed" => s.speed * scale,
                 "loop" => s.looped,

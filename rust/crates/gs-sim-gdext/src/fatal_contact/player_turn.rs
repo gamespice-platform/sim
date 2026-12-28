@@ -555,7 +555,7 @@ impl Turn {
         put(&mut ctx, &k.sliding, f[COL_SLIDE] >= 0.0);
         put(&mut ctx, &k.wall_running, f[COL_WALL_RUN] >= 0.0);
         let across = strafe(field(&state, &k.velocity)?, f);
-        field::<VarDictionary>(&ctx, &k.extra)?.set(k.strafe.clone(), across);
+        field::<VarDictionary>(&ctx, &k.extra)?.set(&k.strafe.clone(), across);
         ctx.set(&k.sprinting, &state.get(&k.sprinting));
         let hurt: i64 = field(&field::<Obj>(p, &k.health)?, &k.last_damage_tick)?;
         put(&mut ctx, &k.hurt_tick, hurt.max(-1));

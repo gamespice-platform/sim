@@ -38,7 +38,7 @@ impl GSSimFcDrops {
         drops.set("_tick_players", &players);
         let wants = field.get("wants_fn").try_to::<Callable>();
         if wants.map_or(true, |f| !f.is_valid()) {
-            let ours = self.to_gd().callable("wants").bindv(&varray![drops]);
+            let ours = self.to_gd().callable("wants").bindv(&varray![&drops]);
             field.set("wants_fn", &ours.to_variant());
         }
         let ids = reads.call("standing", std::slice::from_ref(&players));
@@ -60,7 +60,7 @@ impl GSSimFcDrops {
             let key = id.to_variant();
             let mut entry = players.call("get", std::slice::from_ref(&key));
             if entry.get_type() != VariantType::DICTIONARY {
-                let wrapped = vdict! { "position": stand, "player": entry };
+                let wrapped = vdict! { "position": stand, "player": &entry };
                 entry = wrapped.to_variant();
                 players
                     .clone()

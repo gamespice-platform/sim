@@ -74,7 +74,7 @@ impl Scene<'_> {
 
     /// The script picks the place: `_pick_spot(player, near, kind, taken, bad, retries)` answers
     /// `[place or {}, retries, how long to wait]`.
-    fn pick_spot(&mut self, me: &Who, mind: &mut Mind, near: f64, kind: &str) -> bool {
+    pub(super) fn pick_spot(&mut self, me: &Who, mind: &mut Mind, near: f64, kind: &str) -> bool {
         let k = self.k;
         let taken: PackedVector3Array =
             self.taken.iter().filter(|(id, _)| *id != me.id).map(|(_, at)| gv(*at)).collect();

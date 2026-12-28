@@ -194,5 +194,5 @@ fn look_basis(aim: Vector3) -> Basis {
         return Basis::IDENTITY;
     }
     let up = if aim.dot(Vector3::UP).abs() < 0.999 { Vector3::UP } else { Vector3::FORWARD };
-    Basis::looking_at(aim, up, false)
+    Basis::looking_at_ex(aim).up(up).done()
 }

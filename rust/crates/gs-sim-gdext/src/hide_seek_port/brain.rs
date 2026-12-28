@@ -812,11 +812,11 @@ fn state_row(mind: &Mind) -> VarDictionary {
     row.set("path", &mind.path.iter().map(|at| out(*at)).collect::<PackedVector3Array>());
     row.set("corner", mind.corner as i64);
     row.set("path_at", mind.path_at);
-    row.set("stuck_at", mind.stuck_at);
+    row.set("stuck_at", point(mind.stuck_at));
     row.set("stuck_count", mind.stuck_count as i64);
     row.set("threat", point(mind.threat));
     row.set("threat_at", mind.threat_at);
-    row.set("chasing", mind.chasing.to_variant());
+    row.set("chasing", &mind.chasing.to_variant());
     row.set("last_seen", out(mind.last_seen));
     row.set("last_seen_at", mind.last_seen_at);
     row.set("sprint", mind.sprint);

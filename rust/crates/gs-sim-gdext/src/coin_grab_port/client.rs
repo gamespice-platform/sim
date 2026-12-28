@@ -337,7 +337,7 @@ impl GSSimCoinClient {
                 }
                 let name: GString = read(&who, &keys.name);
                 centred(&mut canvas, &font, at + Vector2::new(-60.0, -radius - 8.0), &name, 16);
-                let Some(shown) = gestures.get(id).and_then(|value| value.try_to::<VarArray>().ok()) else {
+                let Some(shown) = gestures.get(&id).and_then(|value| value.try_to::<VarArray>().ok()) else {
                     continue;
                 };
                 if shown.len() > 1 && now < shown.at(1).try_to::<i64>().unwrap_or(0) {

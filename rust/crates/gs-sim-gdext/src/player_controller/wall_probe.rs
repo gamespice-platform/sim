@@ -35,7 +35,7 @@ pub(crate) fn find(
     let mut nearest = f32::INFINITY;
     for toward in [side, -side] {
         ray.set_to(origin + toward * reach);
-        let hit = space.intersect_ray(&*ray);
+        let hit = space.intersect_ray(&ray);
         let (Some(normal), Some(at)) = (hit.get("normal"), hit.get("position")) else {
             continue;
         };

@@ -131,7 +131,7 @@ impl Who {
 /// Everybody in the game, in the order they joined.
 pub(super) fn everybody(k: &Names, game: &Obj) -> Vec<Who> {
     let Some(players) = field::<AnyDictionary>(game, &k.players) else { return Vec::new() };
-    let sides = field::<AnyDictionary>(game, &k.sides).unwrap_or_default();
+    let sides = field::<AnyDictionary>(game, &k.sides).unwrap_or_else(crate::any_dict::no_dict);
     players
         .values_array()
         .iter_shared()

@@ -653,7 +653,7 @@ impl GSSimKillcamStage {
         }
         let dir = look - at;
         let basis = if dir.length() > 0.01 && dir.normalized().dot(Vector3::UP).abs() < 0.995 {
-            Basis::looking_at(dir, Vector3::UP, false)
+            Basis::looking_at_ex(dir).done()
         } else {
             eye.basis
         };

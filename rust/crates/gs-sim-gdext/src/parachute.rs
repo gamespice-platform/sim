@@ -294,7 +294,7 @@ impl GSSimParachute {
     fn keep_hands(&self, wearers: AnyDictionary, armed: bool, mut guns: Gd<Object>) -> bool {
         let k = &self.k;
         for id in self.scripted(wearers.clone()).as_slice() {
-            let one = || {
+            let mut one = || {
                 let mut wearer: Gd<Object> = wearers.get(*id)?.try_to().ok()?;
                 let controller: Gd<Object> = field(&wearer, &self.v.controller)?;
                 let state: Gd<Object> = field(&controller, &k.state)?;

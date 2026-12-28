@@ -6,7 +6,7 @@ use godot::classes::RigidBody3D;
 use godot::prelude::*;
 
 use super::draw::turned;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, write, read_array};
 use crate::rope_view::GSSimRopeView;
 
 names!(Keys {
@@ -152,7 +152,7 @@ fn unpacked(paint: i64) -> Color {
 
 fn pull_ropes(n: &Names, prop: &Gd<Node3D>, net: &mut Gd<Object>) {
     let k = &n.k;
-    let ropes = read::<AnyArray>(prop, &k.ropes);
+    let ropes = read_array(prop, &k.ropes);
     for (i, slot) in n.slots.iter().enumerate() {
         let rope = ropes.get(i).and_then(|r| r.try_to::<VarDictionary>().ok());
         let Some(rope) = rope else {

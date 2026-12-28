@@ -238,14 +238,18 @@ impl Aim {
         } else {
             0.0
         };
+        let reaction = self.of_profile("reaction");
+        let react_jitter = self.of_profile("react_jitter");
+        let notice = self.of_profile("notice");
+        let aim_error = self.of_profile("aim_error");
         let react = self.mind.bind_mut().engage(
             resumed,
             now,
             off,
-            self.of_profile("reaction"),
-            self.of_profile("react_jitter"),
-            self.of_profile("notice"),
-            self.of_profile("aim_error"),
+            reaction,
+            react_jitter,
+            notice,
+            aim_error,
         );
         self.target = id;
         self.script.set("target_id", &id.to_variant());
@@ -290,15 +294,19 @@ impl Aim {
     }
 
     pub fn look(&mut self, eye: Vector3, at: Vector3, dt: f64) -> (f64, f64) {
+        let (from_yaw, from_pitch) = (self.at("yaw"), self.at("pitch"));
+        let prediction = self.of_profile("prediction");
+        let turn_smooth = self.of_profile("turn_smooth");
+        let turn_rate = self.of_profile("turn_rate");
         let view = self.mind.bind_mut().look(
-            self.at("yaw"),
-            self.at("pitch"),
+            from_yaw,
+            from_pitch,
             eye,
             at,
             dt,
-            self.of_profile("prediction"),
-            self.of_profile("turn_smooth"),
-            self.of_profile("turn_rate"),
+            prediction,
+            turn_smooth,
+            turn_rate,
         );
         self.turned(&view)
     }

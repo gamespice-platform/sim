@@ -55,7 +55,7 @@ fn demons(view: &mut Gd<Object>, director: &Gd<Object>, k: &Keys) {
     let standing = director.get(&k.demons).try_to::<AnyArray>().map(crate::any_dict::array).unwrap_or_default();
     for demon in standing.iter_shared() {
         let demon = crate::any_dict::element(&demon);
-        let id = demon.get("id").map_or(0, |v| v.to_int());
+        let id = demon.get("id").map_or(0, |v| v.try_to_relaxed::<i64>().unwrap_or(0));
         live.push(id);
         let known = figures.get(id).and_then(|v| v.try_to::<Gd<Node3D>>().ok());
         let figure = known.or_else(|| {
@@ -68,7 +68,7 @@ fn demons(view: &mut Gd<Object>, director: &Gd<Object>, k: &Keys) {
         }
     }
     for id in figures.keys_array().iter_shared() {
-        if live.contains(&id.to_int()) {
+        if live.contains(&id.try_to_relaxed::<i64>().unwrap_or(0)) {
             continue;
         }
         if let Some(Ok(mut gone)) = figures.get(&id).map(|v| v.try_to::<Gd<Node3D>>()) {
@@ -127,7 +127,7 @@ fn animate(view: &mut Gd<Object>, delta: f64, eye: Vector3, forward: Vector3, k:
         let Ok(mut node) = node.try_to::<Gd<Node3D>>() else { continue };
         // Always facing you, with a slow lean: it does not walk, it is simply nearer when you look back.
         let to = eye - node.get_global_position();
-        turn(&mut node, toward(to), Some((sway * 1.3 + id.to_int() as f64).sin() * 0.06));
+        turn(&mut node, toward(to), Some((sway * 1.3 + id.try_to_relaxed::<i64>().unwrap_or(0) as f64).sin() * 0.06));
     }
 
     let mut alpha: f64 = read(view, &k.flash_alpha);

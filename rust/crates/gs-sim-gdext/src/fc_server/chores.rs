@@ -26,7 +26,7 @@ fn held_still(controller: &mut Gd<Object>) -> bool {
     };
     let modifiers = state.get("modifiers");
     !modifiers.is_nil()
-        && modifiers.call("is_empty", &[]).try_to::<bool>() == Ok(false)
+        && modifiers.call("is_empty", &[]).try_to::<bool>().ok() == Some(false)
         && controller
             .call("has_modifier", &[StringName::from(FREEZE).to_variant()])
             .booleanize()

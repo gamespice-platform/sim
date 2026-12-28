@@ -35,6 +35,22 @@ pub(crate) fn read<T: FromGodot + Default>(of: &Gd<impl Inherits<Object>>, name:
     of.upcast_ref().get(name).try_to().unwrap_or_default()
 }
 
+/// An array property, typed or not; empty when it is none.
+pub(crate) fn read_array(of: &Gd<impl Inherits<Object>>, name: &StringName) -> AnyArray {
+    of.upcast_ref()
+        .get(name)
+        .try_to()
+        .unwrap_or_else(|_| crate::any_dict::no_array())
+}
+
+/// A dictionary property, typed or not; empty when it is none.
+pub(crate) fn read_dict(of: &Gd<impl Inherits<Object>>, name: &StringName) -> AnyDictionary {
+    of.upcast_ref()
+        .get(name)
+        .try_to()
+        .unwrap_or_else(|_| crate::any_dict::no_dict())
+}
+
 /// A property that holds an object, or `None` when it is null or freed.
 pub(crate) fn held<T: GodotClass + Inherits<Object>>(
     of: &Gd<impl Inherits<Object>>,

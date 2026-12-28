@@ -140,7 +140,8 @@ impl GSSimFcTickNet {
         }
         roster.set("taken", &taken.to_variant());
         if taken > 0 {
-            if let Ok(mut script) = roster.get_script().try_to::<Gd<Object>>() {
+            if let Some(script) = roster.get_script() {
+                let mut script = script.upcast::<Object>();
                 let pulls = int(&script.get("pulls"));
                 script.set("pulls", &(pulls + taken).to_variant());
             }

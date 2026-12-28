@@ -133,10 +133,10 @@ pub(crate) fn play_move(
     }
     if let Some(mut drawn) = field::<VarDictionary>(body, &k.move_poses_drawn) {
         let count = drawn
-            .get(named.to_variant())
+            .get(&named.to_variant())
             .and_then(|v| v.try_to::<i64>().ok())
             .unwrap_or(0);
-        drawn.set(named.to_variant(), count + 1);
+        drawn.set(&named.to_variant(), count + 1);
     }
 }
 

@@ -149,8 +149,8 @@ impl GSSimFcGunOrders {
         }
         let rows: PackedFloat64Array = orders.at(0).try_to().unwrap_or_default();
         let ids: PackedInt64Array = orders.at(1).try_to().unwrap_or_default();
-        let players: AnyArray = orders.at(2).try_to().unwrap_or_default();
-        let moves: AnyArray = orders.at(3).try_to().unwrap_or_default();
+        let players: AnyArray = orders.at(2).try_to().unwrap_or_else(|_| crate::any_dict::no_array());
+        let moves: AnyArray = orders.at(3).try_to().unwrap_or_else(|_| crate::any_dict::no_array());
         let mut queue = self.queue.borrow_mut();
         queue.rows.extend_from_slice(rows.as_slice());
         queue.ids.extend_from_slice(ids.as_slice());

@@ -518,7 +518,7 @@ fn arm_clip(this: &mut Gd<GSSimRemoteRender>, body: &mut Gd<Object>, k: &Names) 
     }
     let mut motion: VarDictionary = shared.try_to().ok()?;
     motion.set("alive", true);
-    motion.set("wall", Plane::default());
+    motion.set("wall", Plane { normal: Vector3::ZERO, d: 0.0 });
     motion.set("wall_running", false);
     let number = |name: &StringName| field::<f64>(body, name).unwrap_or_default();
     let whole = |name: &StringName| field::<i64>(body, name).unwrap_or_default() as f64;

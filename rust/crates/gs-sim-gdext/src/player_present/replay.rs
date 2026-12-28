@@ -107,9 +107,9 @@ impl GSSimRoundReplay {
                         player.clone().try_cast::<Node3D>().map_or(Vector3::ZERO, |n| n.get_global_position())
                     };
                     let bus = bus.map_or(Variant::nil(), |b| b.get_global_transform().to_variant());
-                    varray![at, now.yaw, now.pitch, crowd::alive(&player), now.speed(), bus]
+                    varray![at, now.yaw, now.pitch, crowd::alive(&player), now.speed(), &bus]
                 };
-                shot.set(player.get(&k.player_id).to_string(), row);
+                shot.set(player.get(&k.player_id).to_string(), &row);
             }
         });
         shot

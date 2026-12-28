@@ -21,6 +21,7 @@ names!(Keys {
     ammo = "_ammo",
     ammo_types,
     auto_switch_on_empty,
+    reload_dry_magazine,
     ballistics_rules,
     buffer_until = "_buffer_until",
     burst_left = "_burst_left",
@@ -251,9 +252,10 @@ impl Turns {
         let mut native = Arsenal::new(Rules {
             rate,
             max_slots: read(arsenal, &k.max_slots),
-            slot_capacity: held::<Object>(arsenal, &k.carry).map_or(1, |c| read(&c, &k.slot_capacity)),
+            slot_capacity: held::<Object>(arsenal, &k.carry).map_or(1, |c| read::<i64>(&c, &k.slot_capacity).max(0) as usize),
             fire_buffer_seconds: read(arsenal, &k.fire_buffer_seconds),
             auto_switch_on_empty: read(arsenal, &k.auto_switch_on_empty),
+            reload_dry_magazine: read(arsenal, &k.reload_dry_magazine),
             // What a carrier may lift is asked when a weapon is given, never in a turn.
             carry: None,
         });
@@ -335,7 +337,7 @@ impl Turns {
             Some(shot) => shot,
             None => class.call(&k.new, &[]).try_to().ok()?,
         };
-        write(&mut shot, &k.weapon_id, &read::<StringName>(&def, &k.id));
+        write(&mut shot, &k.weapon_id, read::<StringName>(&def, &k.id));
         write(&mut shot, &k.attacker, entity);
         write(&mut shot, &k.tick, u.tick);
         write(&mut shot, &k.index, u.index);

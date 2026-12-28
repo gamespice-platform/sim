@@ -39,7 +39,7 @@ impl GSSimZzPropCarry {
         crate::calls::hit("GSSimZzPropCarry.advance");
         let mut dropped = VarArray::new();
         KEYS.with(|k| {
-            let toys: AnyArray = toy_box.get(&k.toys).try_to().unwrap_or_default();
+            let toys: AnyArray = toy_box.get(&k.toys).try_to().unwrap_or_else(|_| crate::any_dict::no_array());
             let now = toy_box.get(&k._now);
             let mut space = toy_box.get_world_3d().and_then(|w| w.clone().get_direct_space_state());
             for (id, index) in held.iter_shared().collect::<Vec<_>>() {

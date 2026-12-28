@@ -181,7 +181,7 @@ impl GSSimWeaponFired {
     ) -> Option<Gd<Object>> {
         let kind = f[1] as i64;
         let mut shot = make(self.shot.as_ref(), k)?;
-        write(&mut shot, &k.weapon_id, weapon);
+        write(&mut shot, &k.weapon_id, weapon.clone());
         write(&mut shot, &k.attacker, f[0] as i64);
         write(&mut shot, &k.tick, f[5] as i64);
         write(&mut shot, &k.index, f[4] as i64);

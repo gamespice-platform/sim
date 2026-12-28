@@ -47,3 +47,13 @@ pub(crate) fn array(a: AnyArray) -> VarArray {
     a.try_cast_var_array()
         .unwrap_or_else(|typed| typed.iter_shared().collect())
 }
+
+/// An empty array of no element type: `AnyArray` has no `Default`.
+pub(crate) fn no_array() -> AnyArray {
+    VarArray::new().upcast_any_array()
+}
+
+/// An empty dictionary of no key or value type: `AnyDictionary` has no `Default`.
+pub(crate) fn no_dict() -> AnyDictionary {
+    VarDictionary::new().upcast_any_dictionary()
+}

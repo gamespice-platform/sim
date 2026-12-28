@@ -6,6 +6,7 @@ use crate::any_dict;
 use crate::hunger::{bounds, v2, vector};
 use crate::hunger_level::fill;
 use crate::names::{held, names, read};
+use godot::builtin::math::ApproxEq;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node2D;
 use godot::prelude::*;
@@ -226,7 +227,7 @@ impl GSSimHungerBody {
             });
             let at = body.get_global_position();
             let clear = vector(rocks::nearest_clear(v2(at), radius, arena, &self.rocks));
-            if !clear.is_equal_approx(at) {
+            if !clear.approx_eq(&at) {
                 body.set_global_position(clear);
             }
         }

@@ -359,7 +359,7 @@ fn prop(of: &VarDictionary) -> Option<Gd<RigidBody3D>> {
 }
 
 fn set_mode(gun: &mut VarDictionary, mode: &str) {
-    gun.set("mode", StringName::from(mode));
+    gun.set("mode", &StringName::from(mode));
 }
 
 fn beam(s: &Special, kind: &str, from: Vector3, to: Vector3) {
@@ -375,7 +375,7 @@ fn release(s: &Special, mut gun: VarDictionary) {
         gun.set("ready_at", s.z.now() + 2.0);
     }
     set_mode(&mut gun, "idle");
-    gun.set("prop", Variant::nil());
+    gun.set("prop", &Variant::nil());
 }
 
 fn work_guns(s: &Special, victim: &StringName, at: Vector3, gone: i64) {
@@ -429,7 +429,7 @@ fn choose_use(
         && let Some(found) = loose_prop(s, guns)
     {
         set_mode(&mut gun, "pull");
-        gun.set("prop", found);
+        gun.set("prop", &found);
         gun.set("until", now + z.tune("pull_time", 3.0));
         z.anim(anim::ZAP);
         return;
@@ -505,12 +505,12 @@ fn hold(s: &Special, slot: usize, mut gun: VarDictionary, victim: &StringName, a
     let throw = launch_to(place, at + up(1.1), z.tune("throw_speed", 22.0), GRAVITY);
     body.set_linear_velocity(throw);
     let mut flight = VarDictionary::new();
-    flight.set("prop", body);
+    flight.set("prop", &body);
     flight.set("until", now + 3.0);
-    flight.set("victim", victim.clone());
+    flight.set("victim", &victim.clone());
     z.get::<Array<VarDictionary>>(&s.m.thrown).push(&flight);
     set_mode(&mut gun, "idle");
-    gun.set("prop", Variant::nil());
+    gun.set("prop", &Variant::nil());
     gun.set("ready_at", now + z.tune("throw_interval", 4.0));
 }
 

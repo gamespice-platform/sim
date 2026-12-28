@@ -59,8 +59,10 @@ pub struct GSSimDualPeer {
     enet: Option<Gd<MultiplayerPeer>>,
     /// `GSLog.warn` and `GSLog.debug`, for rare events.
     #[var]
+    #[init(val = Callable::invalid())]
     warn: Callable,
     #[var]
+    #[init(val = Callable::invalid())]
     debug: Callable,
     #[var(no_set)]
     demux: Option<Gd<GSSimUdpDemux>>,

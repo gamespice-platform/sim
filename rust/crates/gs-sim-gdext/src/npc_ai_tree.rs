@@ -369,7 +369,7 @@ impl GSSimNpcAiTree {
     /// `GSNpcAiNode.tick` of the root with [param ctx]. -1, and nothing run, when there is no plan or it is out of
     /// date: [method load] again.
     #[func]
-    fn tick(&self, ctx: Variant) -> i64 {
+    pub(crate) fn tick(&self, ctx: Variant) -> i64 {
         crate::calls::hit("GSSimNpcAiTree.tick");
         let Some(plan) = self.current() else {
             return -1;

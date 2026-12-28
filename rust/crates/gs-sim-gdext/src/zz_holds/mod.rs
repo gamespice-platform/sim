@@ -21,7 +21,7 @@ fn whole(of: &Gd<Object>, property: &str) -> i64 {
 }
 
 fn found(of: &VarDictionary, key: &Variant) -> Option<Gd<Object>> {
-    of.get(key.clone())?.try_to::<Gd<Object>>().ok().filter(|o| o.is_instance_valid())
+    of.get(key)?.try_to::<Gd<Object>>().ok().filter(|o| o.is_instance_valid())
 }
 
 #[godot_api]
@@ -38,13 +38,13 @@ impl GSSimZzHolds {
         let ids: Vec<Variant> = slowed.keys_array().iter_shared().collect();
         let mut masks: Vec<(InstanceId, i64)> = Vec::new();
         for id in ids {
-            let until = slowed.get(id.clone()).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
+            let until = slowed.get(&id).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
             let player = match game.clone() {
                 Some(mut game) => game.call("player_by_id", std::slice::from_ref(&id)).try_to::<Gd<Object>>().ok(),
                 None => found(&players, &id),
             };
             let Some(mut player) = player.filter(|p| now < until && p.is_instance_valid()) else {
-                slowed.remove(id);
+                slowed.remove(&id);
                 continue;
             };
             let hooks = player.get_script().map_or(0, |script| {
@@ -64,7 +64,7 @@ impl GSSimZzHolds {
                 life != dead && healthy
             };
             if !alive {
-                slowed.remove(id);
+                slowed.remove(&id);
                 continue;
             }
             let standing = if hooks & OWN_UP != 0 {

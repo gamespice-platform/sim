@@ -3,7 +3,7 @@
 use godot::classes::{CanvasItem, Node};
 use godot::prelude::*;
 
-use super::{float, object};
+use super::{as_object, float, object};
 
 /// Fatal Contact client frame work that reads only its own view.
 #[derive(GodotClass)]

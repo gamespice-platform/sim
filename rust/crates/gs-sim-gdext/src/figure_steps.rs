@@ -68,7 +68,7 @@ impl Bones {
     /// The skeleton's frame in its figure, multiplied as the engine does.
     pub(crate) fn to_figure(&self) -> Option<Transform3D> {
         let model = Gd::<Node3D>::try_from_instance_id(self.model).ok()?;
-        Some(gt(&xf(&model.get_transform()).mul(&xf(&self.to_model))))
+        Some(gt(xf(&model.get_transform()).mul(&xf(&self.to_model))))
     }
 
     pub(crate) fn skeleton(&self) -> Option<Gd<Skeleton3D>> {

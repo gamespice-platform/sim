@@ -7,7 +7,7 @@ use godot::classes::{RigidBody3D, VehicleWheel3D};
 use godot::prelude::*;
 
 use super::{Keys, Shape, number};
-use crate::names::{held, read, write};
+use crate::names::{held, read, write, read_array};
 
 /// `GSNpcNetSync.YAW_BITS`.
 pub(super) const YAW_STEPS: i64 = 1 << 9;
@@ -85,7 +85,7 @@ pub(super) fn draw(k: &Keys, shape: Shape, behaviour: &mut Gd<Object>) {
 }
 
 fn steer(k: &Keys, body: &Gd<Node3D>, steering: f64) {
-    let wheels: AnyArray = read(body, &k.wheels);
+    let wheels = read_array(body, &k.wheels);
     for wheel in wheels.iter_shared() {
         let Ok(mut wheel) = wheel.try_to::<Gd<VehicleWheel3D>>() else {
             continue;

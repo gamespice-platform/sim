@@ -33,8 +33,10 @@ pub struct GSSimUdpDemux {
     max_relays: i64,
     /// `GSLog.warn` and `GSLog.debug`, for rare events.
     #[var]
+    #[init(val = Callable::invalid())]
     warn: Callable,
     #[var]
+    #[init(val = Callable::invalid())]
     debug: Callable,
     socket: Option<Gd<PacketPeerUdp>>,
     enet_port: i32,
@@ -110,7 +112,7 @@ impl GSSimUdpDemux {
         crate::calls::hit("GSSimUdpDemux.remote_for_relay_port");
         let mut remote = VarDictionary::new();
         if let Some((ip, port)) = self.remote(relay_port) {
-            remote.set("ip", ip);
+            remote.set("ip", &ip);
             remote.set("port", port);
         }
         remote

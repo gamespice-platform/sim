@@ -6,6 +6,7 @@
 use crate::killview_roster::names;
 use crate::roster_tick::field;
 use crate::view_follow::{GSSimViewFollow, holding, model_of};
+use godot::builtin::math::ApproxEq;
 use godot::builtin::AnyArray;
 use godot::classes::{MeshInstance3D, Node, Node3D, Skeleton3D, VisualInstance3D};
 use godot::prelude::*;
@@ -122,7 +123,7 @@ fn turn_cuff(
     let joint = skeleton.get_global_transform() * skeleton.get_bone_global_pose(elbow).origin;
     let line = frame.basis.orthonormalized().inverse() * (frame.origin - joint);
     let turn = cuff_turn(line, most);
-    if !turn.is_equal_approx(&bones.get_bone_pose_rotation(cuff)) {
+    if !turn.approx_eq(&bones.get_bone_pose_rotation(cuff)) {
         bones.set_bone_pose_rotation(cuff, turn);
     }
     Some(())

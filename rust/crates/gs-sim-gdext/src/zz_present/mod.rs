@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use godot::builtin::math::ApproxEq;
 use godot::classes::{Node, Node3D, Time};
 use godot::prelude::*;
 
@@ -316,7 +317,7 @@ impl GSSimZzPresent {
 
         let atlas = self.atlas(player, hooks);
         let colour = figure.get("team_colour").try_to::<Color>().unwrap_or_default();
-        if figure.get("atlas") != atlas || !colour.is_equal_approx(team_colour) {
+        if figure.get("atlas") != atlas || !colour.approx_eq(&team_colour) {
             let seed = godot::global::hash(&player.get("player_id"));
             figure.set("look_seed", &seed.to_variant());
             let with = [self.bound.body_height.to_variant(), atlas, team_colour.to_variant()];

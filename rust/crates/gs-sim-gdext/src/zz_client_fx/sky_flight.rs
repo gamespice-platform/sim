@@ -124,7 +124,7 @@ impl GSSimZzSkyFlight {
             .filter(|it| it.node.is_instance_valid())
             .map(|it| {
                 vdict! {
-                    "node" => it.node.clone(),
+                    "node" => &it.node.clone(),
                     "kind" => it.kind,
                     "from" => it.from,
                     "to" => it.to,

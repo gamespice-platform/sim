@@ -1042,7 +1042,7 @@ fn still_silent(
     let state = bodies.call("get", std::slice::from_ref(key));
     if state.get_type() != VariantType::DICTIONARY
         || !of(&state, "on").booleanize()
-        || of(&state, "handle").try_to::<i64>() != Ok(0)
+        || of(&state, "handle").try_to::<i64>().ok() != Some(0)
     {
         return false;
     }

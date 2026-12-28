@@ -61,13 +61,13 @@ impl GSSimZzPrompt {
                 other.get("life").try_to::<i64>().is_ok_and(|l| l == life_down)
             };
             if down && near(&mut other, revive_range) {
-                return varray![1_i64, other];
+                return varray![1_i64, &other];
             }
         }
         if defib_range >= 0.0 {
             for mut other in others() {
                 if other.get("life").try_to::<i64>().is_ok_and(|l| l == life_dead) && near(&mut other, defib_range) {
-                    return varray![2_i64, other];
+                    return varray![2_i64, &other];
                 }
             }
         }

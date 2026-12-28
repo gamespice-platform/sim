@@ -323,7 +323,7 @@ fn in_hand(k: &Keys, player: Option<&Obj>, tick: i64, weapons: &VarDictionary) -
     if id.is_empty() {
         return 0;
     }
-    weapons.get(id).and_then(|at| at.try_to::<i64>().ok()).map_or(0, |at| at + 1)
+    weapons.get(&id).and_then(|at| at.try_to::<i64>().ok()).map_or(0, |at| at + 1)
 }
 
 fn ask<T: FromGodot + Default>(of: &mut Obj, method: &StringName, args: &[Variant]) -> T {

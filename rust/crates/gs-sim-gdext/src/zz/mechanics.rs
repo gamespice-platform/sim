@@ -762,7 +762,7 @@ impl GSSimZzMechanics {
     }
 
     fn pose_all(owner: &mut Gd<Object>, built: &Built, tick: i64) {
-        if owner.get("_posed_tick").try_to::<i64>() == Ok(tick) {
+        if owner.get("_posed_tick").try_to::<i64>().ok() == Some(tick) {
             return;
         }
         owner.set("_posed_tick", &tick.to_variant());

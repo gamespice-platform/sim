@@ -77,7 +77,7 @@ fn intersects(a: &Aabb, b: &Aabb) -> bool {
 }
 
 fn boxes(mode: &Gd<Object>, k: &Keys) -> AnyArray {
-    mode.get(&k.volumes).try_to().unwrap_or_default()
+    mode.get(&k.volumes).try_to().unwrap_or_else(|_| crate::any_dict::no_array())
 }
 
 fn surface(volumes: &AnyArray, at: Vector3) -> f64 {

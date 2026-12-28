@@ -8,7 +8,7 @@ use godot::prelude::*;
 
 use super::draw::YAW_STEPS;
 use super::{Keys, Shape, number};
-use crate::names::{held, read, write};
+use crate::names::{held, read, write, read_array};
 
 /// `GSVehicleNetSync.SPEED_BITS`: km/h.
 const SPEED_MAX: i64 = (1 << 12) - 1;
@@ -92,7 +92,7 @@ pub(crate) fn vehicle_state(k: &Keys, vehicle: &Gd<Object>, into: &mut Gd<Object
 
     let mut mask = 0i64;
     if let Some(def) = def {
-        let seats: AnyArray = read(&def, &k.seats);
+        let seats = read_array(&def, &k.seats);
         let occupants: VarDictionary = crate::any_dict::element(&vehicle.get(&k.occupants));
         for (i, seat) in seats.iter_shared().take(SEATS).enumerate() {
             let Ok(seat) = seat.try_to::<Gd<Object>>() else {

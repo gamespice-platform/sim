@@ -68,6 +68,7 @@ names!(Keys {
     damage_type,
     damage_types,
     damaged,
+    emit_limb = "_emit_limb_hit",
     damages,
     default_damage_type,
     default_resistance,
@@ -450,7 +451,7 @@ impl Space {
             query.set_exclude(&self.skip);
         }
         if self.own {
-            write(&mut self.trace, &k.exclude_rids, &self.skip);
+            write(&mut self.trace, &k.exclude_rids, self.skip.clone());
         }
     }
 
@@ -464,7 +465,7 @@ impl Space {
             query.set_exclude(&self.skip);
         }
         if self.own {
-            write(&mut self.trace, &k.exclude_rids, &self.first);
+            write(&mut self.trace, &k.exclude_rids, self.first.clone());
         }
     }
 
@@ -568,7 +569,7 @@ impl WorldTrace for Space {
 /// A number a dictionary holds under a name, as a StringName or a String.
 pub(super) fn named(of: &VarDictionary, name: &StringName) -> Option<f64> {
     of.get(name)
-        .or_else(|| of.get(&name.to_string()))?
+        .or_else(|| of.get(&name.to_string().to_variant()))?
         .try_to_relaxed::<f64>()
         .ok()
 }
@@ -974,7 +975,7 @@ impl Desk {
             for (node, _) in self.bodies.nodes.iter().zip(&skip).filter(|(_, s)| **s) {
                 excluded.push(&node.to_variant());
             }
-            write(&mut self.trace, &k.exclude, &excluded);
+            write(&mut self.trace, &k.exclude, excluded.clone());
             tracer.call(&k.begin_shot, &[shot.to_variant()]);
             let scaled = pen
                 .filter(|_| flight.round.is_some())
@@ -1311,12 +1312,12 @@ impl Desk {
         write(&mut damage, &k.victim, victim);
         write(&mut damage, &k.base_amount, amount);
         write(&mut damage, &k.kind, flight.kind.clone());
-        write(&mut damage, &k.hit_group, &name);
-        write(&mut damage, &k.limb, &read::<StringName>(&hitbox, &k.limb));
+        write(&mut damage, &k.hit_group, name.clone());
+        write(&mut damage, &k.limb, read::<StringName>(&hitbox, &k.limb));
         write(&mut damage, &k.point, point);
         write(&mut damage, &k.direction, dir);
         write(&mut damage, &k.distance, distance);
-        write(&mut damage, &k.weapon_id, &flight.weapon);
+        write(&mut damage, &k.weapon_id, flight.weapon.clone());
         write(&mut damage, &k.tick, flight.tick);
         let mut context: VarDictionary = read(&damage, &k.context);
         context.set(&StringName::from("hit_side"), &StringName::from(side));
@@ -1466,12 +1467,12 @@ impl Desk {
             write(&mut damage, &k.victim, victim);
             write(&mut damage, &k.base_amount, amount);
             write(&mut damage, &k.kind, kind.clone());
-            write(&mut damage, &k.hit_group, &group);
+            write(&mut damage, &k.hit_group, group.clone());
             write(&mut damage, &k.point, closest);
             write(&mut damage, &k.direction, dir);
             // The falloff is spent on the splash curve: a distance here would apply it twice.
             write(&mut damage, &k.distance, 0.0);
-            write(&mut damage, &k.weapon_id, &weapon);
+            write(&mut damage, &k.weapon_id, weapon.clone());
             write(&mut damage, &k.tick, tick);
             let mut context: VarDictionary = read(&damage, &k.context);
             let row = Damage {
@@ -1621,7 +1622,7 @@ impl Desk {
         write(
             &mut back,
             &k.weapon_id,
-            &read::<StringName>(damage, &k.weapon_id),
+            read::<StringName>(damage, &k.weapon_id),
         );
         let mut context: VarDictionary = read(&back, &k.context);
         context.set("reflected_from", victim);
@@ -1644,7 +1645,7 @@ struct Flight {
 
 fn refuse(k: &Keys, damage: &mut Obj, why: Refused, kind: &str, victim: i64) {
     write(damage, &k.refused, true);
-    write(damage, &k.refusal, &GString::from(&why.reason(kind, victim)));
+    write(damage, &k.refusal, GString::from(&why.reason(kind, victim)));
     write(damage, &k.amount, 0.0);
 }
 
@@ -1720,7 +1721,7 @@ pub(super) fn hurt(k: &Keys, health: &mut Obj, damage: &mut Obj, victim: i64) {
     // The setter announces the change.
     write(health, &k.alive, false);
     write(damage, &k.lethal, true);
-    write(health, &k.last_fatal, &*damage);
+    write(health, &k.last_fatal, damage.clone());
     health.emit_signal(&k.damaged, &told);
     health.emit_signal(&k.died, &told);
 }
@@ -1783,7 +1784,7 @@ fn judge(k: &Keys, resolver: &Obj, damage: &mut Obj) {
     };
     let Some(kind) = held::<Object>(damage, &k.kind) else {
         write(damage, &k.refused, true);
-        write(damage, &k.refusal, &GString::from("no damage type"));
+        write(damage, &k.refusal, GString::from("no damage type"));
         write(damage, &k.amount, 0.0);
         return;
     };
@@ -1839,7 +1840,7 @@ fn threshold(k: &Keys, manager: &Obj, limb: &StringName) -> f64 {
     let table = dictionary(manager, &k.limb_min_damage);
     table
         .get(limb.to_string())
-        .or_else(|| table.get(limb.clone()))
+        .or_else(|| table.get(&limb.clone()))
         .or_else(|| table.get("default"))
         .and_then(|v| {
             v.try_to::<f64>()
@@ -1905,7 +1906,7 @@ fn deal(k: &Keys, manager: &mut Obj, damage: &mut Obj) {
             .unwrap_or_default();
         let kind = [StringName::default(), fallback]
             .iter()
-            .find_map(|n| types.get(n.clone())?.try_to::<Option<Obj>>().ok().flatten());
+            .find_map(|n| types.get(&n.clone())?.try_to::<Option<Obj>>().ok().flatten());
         write(damage, &k.kind, kind);
     }
     if RESOLVERS.own(&resolver) != 0 {
@@ -1920,7 +1921,7 @@ fn deal(k: &Keys, manager: &mut Obj, damage: &mut Obj) {
     let Some(mut health) = entry(&dictionary(manager, &k.healths), victim) else {
         write(damage, &k.refused, true);
         let why = format!("no health registered for victim {victim}");
-        write(damage, &k.refusal, &GString::from(&why));
+        write(damage, &k.refusal, GString::from(&why));
         write(damage, &k.amount, 0.0);
         return;
     };
@@ -1962,10 +1963,10 @@ fn blast(
         let fallback: StringName = read(&desk.config, &k.default_damage_type);
         [StringName::default(), fallback]
             .iter()
-            .find_map(|n| types.get(n.clone())?.try_to::<Option<Obj>>().ok().flatten())
+            .find_map(|n| types.get(&n.clone())?.try_to::<Option<Obj>>().ok().flatten())
     });
     let scale: f64 = read(&desk.config, &k.damage_scale);
-    write(&mut desk.trace, &k.exclude, &VarArray::new());
+    write(&mut desk.trace, &k.exclude, VarArray::new());
     if let Some(observer) = callable(&desk.trace, &k.sphere_observer) {
         observer.call(&[centre.to_variant(), radius.to_variant()]);
     }
@@ -2008,7 +2009,7 @@ fn blast(
         write(&mut damage, &k.amount, amount * scale);
         write(&mut damage, &k.base_amount, amount * scale);
         write(&mut damage, &k.kind, kind.clone());
-        write(&mut damage, &k.hit_group, &StringName::from("generic"));
+        write(&mut damage, &k.hit_group, StringName::from("generic"));
         write(&mut damage, &k.point, closest);
         write(&mut damage, &k.direction, dir);
         write(&mut damage, &k.tick, tick);

@@ -60,8 +60,6 @@ names!(HandNames {
     bolt_fwd = "_bolt_fwd",
     bolt_up = "_bolt_up",
     bolt_w = "_bolt_w",
-    hands_carry = "_hands_carry",
-    hands_anchor = "_hands_anchor",
     support_screen_margin,
     hands_scale,
     hands_min_distance,

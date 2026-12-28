@@ -61,8 +61,10 @@ pub struct GSSimTcpScreen {
     trust_proxy_address: bool,
     /// `GSLog.warn` and `GSLog.debug`, for rare events.
     #[var]
+    #[init(val = Callable::invalid())]
     warn: Callable,
     #[var]
+    #[init(val = Callable::invalid())]
     debug: Callable,
     server: Option<Gd<TcpServer>>,
     #[var(no_set)]
@@ -113,7 +115,7 @@ fn write_from(to: &mut Gd<StreamPeerTcp>, held: &mut Vec<u8>) {
         return;
     }
     let put = to.put_partial_data(&PackedByteArray::from(held.as_slice()));
-    if put.at(0).try_to::<Error>() != Ok(Error::OK) {
+    if put.at(0).try_to::<Error>().ok() != Some(Error::OK) {
         return;
     }
     let sent = put.at(1).try_to::<i64>().unwrap_or(0).max(0) as usize;
@@ -169,7 +171,7 @@ impl GSSimTcpScreen {
         crate::calls::hit("GSSimTcpScreen.remote_for_inner_port");
         let mut remote = VarDictionary::new();
         if let Some((ip, port)) = self.remote(port) {
-            remote.set("ip", ip);
+            remote.set("ip", &ip);
             remote.set("port", port);
         }
         remote

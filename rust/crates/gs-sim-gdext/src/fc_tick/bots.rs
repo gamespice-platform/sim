@@ -569,7 +569,7 @@ impl GSSimFcBotTick {
         let started = usec();
         let (left, now) = self.run(pending, minds);
         for &i in left.as_slice() {
-            let Some(mind) = as_object(&at(minds, i as i64)) else {
+            let Some(mut mind) = as_object(&at(minds, i as i64)) else {
                 continue;
             };
             let Some(mut brain) = object(&mind, "brain") else {

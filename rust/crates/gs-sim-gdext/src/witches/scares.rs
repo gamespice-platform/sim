@@ -179,7 +179,7 @@ impl Night<'_> {
         let side = self.side();
         let seconds = self.f(&k.scare_seconds);
         self.events.push(&vdict! {
-            "kind" => StringName::from("scare"), "style" => StringName::from(style), "side" => side,
+            "kind" => &StringName::from("scare"), "style" => &StringName::from(style), "side" => side,
             "seconds" => seconds, "meter" => self.meter,
         });
     }
@@ -187,7 +187,7 @@ impl Night<'_> {
     fn whisper(&mut self, id: &Variant, at: Vector3) {
         let variant = self.third();
         self.events.push(&vdict! {
-            "kind" => StringName::from("whisper"), "id" => id.clone(), "at" => at + WHISPER_HEIGHT, "variant" => variant,
+            "kind" => &StringName::from("whisper"), "id" => id, "at" => at + WHISPER_HEIGHT, "variant" => variant,
         });
     }
 
@@ -224,7 +224,7 @@ impl Night<'_> {
         let whisper = self.f(&k.demon_whisper_gap) * self.range(0.6, 1.4);
         write(&mut self.director, &k.next_id, id + 1);
         demons.push(&vdict! { "id" => id, "at" => at, "age" => 0.0, "looked" => 0.0, "whisper" => whisper });
-        self.events.push(&vdict! { "kind" => StringName::from("demon_shows"), "id" => id, "at" => at });
+        self.events.push(&vdict! { "kind" => &StringName::from("demon_shows"), "id" => id, "at" => at });
         self.whisper(&id.to_variant(), at);
     }
 
@@ -239,7 +239,7 @@ impl Night<'_> {
             self.spent();
             let spike = self.spike(&k.demon_spike_min, &k.demon_spike_max);
             self.events.push(
-                &vdict! { "kind" => StringName::from("demon_jumps"), "id" => id.clone(), "at" => at, "spike" => spike },
+                &vdict! { "kind" => &StringName::from("demon_jumps"), "id" => id, "at" => at, "spike" => spike },
             );
             return false;
         }
@@ -257,7 +257,7 @@ impl Night<'_> {
             demon.set("whisper", left);
             return true;
         };
-        self.events.push(&vdict! { "kind" => StringName::from("demon_gone"), "id" => id.clone(), "why" => why });
+        self.events.push(&vdict! { "kind" => &StringName::from("demon_gone"), "id" => id, "why" => why });
         false
     }
 
@@ -312,7 +312,7 @@ impl Night<'_> {
             let spike = lerp(self.f(&k.clown_damage_min), self.f(&k.clown_damage_max), self.curve());
             let seconds = self.f(&k.clown_lunge_seconds);
             self.events.push(&vdict! {
-                "kind" => StringName::from("clown_lunges"), "at" => at, "spike" => spike, "seconds" => seconds,
+                "kind" => &StringName::from("clown_lunges"), "at" => at, "spike" => spike, "seconds" => seconds,
             });
         } else {
             let (looked, age) = self.watched(&mut clown, to);
@@ -321,7 +321,7 @@ impl Night<'_> {
                 return;
             }
             let why = if seen { "seen" } else { "faded" };
-            self.events.push(&vdict! { "kind" => StringName::from("clown_gone"), "why" => why });
+            self.events.push(&vdict! { "kind" => &StringName::from("clown_gone"), "why" => why });
         }
         write(&mut self.director, &k.clown, VarDictionary::new());
         let again = self.roll_clown();
@@ -346,7 +346,7 @@ impl Night<'_> {
             return;
         };
         write(&mut self.director, &k.clown, vdict! { "at" => at, "age" => 0.0, "looked" => 0.0 });
-        self.events.push(&vdict! { "kind" => StringName::from("clown_shows"), "at" => at });
+        self.events.push(&vdict! { "kind" => &StringName::from("clown_shows"), "at" => at });
     }
 
     fn look_behind(&mut self) {
@@ -373,7 +373,7 @@ impl Night<'_> {
                 vdict! { "left" => window, "back" => back, "at" => self.eye + scaled(back, 2.0) },
             );
             self.events.push(&vdict! {
-                "kind" => StringName::from("behind_whisper"),
+                "kind" => &StringName::from("behind_whisper"),
                 "at" => self.eye + scaled(back, 1.6) + Vector3::new(0.0, 0.1, 0.0), "window" => window,
             });
             return;
@@ -387,7 +387,7 @@ impl Night<'_> {
             let spike = self.spike(&k.look_behind_spike_min, &k.look_behind_spike_max);
             let seconds = self.f(&k.scare_seconds);
             self.events.push(&vdict! {
-                "kind" => StringName::from("behind_scare"), "at" => at, "spike" => spike, "seconds" => seconds,
+                "kind" => &StringName::from("behind_scare"), "at" => at, "spike" => spike, "seconds" => seconds,
             });
             self.spent();
         } else if left > 0.0 {

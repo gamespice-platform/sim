@@ -102,7 +102,7 @@ fn tick(mut machine: Gd<RefCounted>, ctx: &Gd<RefCounted>, k: &Keys) {
 
 fn current(machine: &Gd<RefCounted>, k: &Keys) -> Option<Gd<RefCounted>> {
     read::<VarDictionary>(machine, &k.states)
-        .get(machine.get(&k.current))?
+        .get(&machine.get(&k.current))?
         .try_to::<Option<Gd<RefCounted>>>()
         .ok()
         .flatten()

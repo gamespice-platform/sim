@@ -33,7 +33,7 @@ fn hold_ok(player: &Gd<Object>, consumables: &Gd<Object>) -> bool {
     let health = crate::zz_survivor::object(player.get("health"))
         .map_or(0.0, |health| say::<f64>(&health, "health"));
     let real = (health - say::<f64>(player, "temp_health")).max(0.0);
-    let at: AnyDictionary = consumables.get("_health_at").try_to().unwrap_or_default();
+    let at: AnyDictionary = consumables.get("_health_at").try_to().unwrap_or_else(|_| crate::any_dict::no_dict());
     let id = KEYS.with(|k| player.get(&k.player_id));
     let began = at.get(&id).and_then(|v| v.try_to::<f64>().ok()).unwrap_or(0.0);
     real >= began - 0.01

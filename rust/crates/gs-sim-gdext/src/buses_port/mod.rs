@@ -272,7 +272,7 @@ impl GSSimBusPilot {
                 continue;
             }
             let rider = player.get(&self.keys.player_id);
-            let Some(ridden) = riders.get(&rider).filter(|ridden| ridden.try_to::<i64>() != Ok(0)) else {
+            let Some(ridden) = riders.get(&rider).filter(|ridden| ridden.try_to::<i64>().ok() != Some(0)) else {
                 continue;
             };
             let Some(mut bus) = buses.get(&ridden).and_then(|bus| bus.try_to::<Gd<Object>>().ok()) else {
@@ -419,7 +419,7 @@ impl GSSimBusPilot {
             "stuck": pilot.mind.stuck,
             "turning": pilot.mind.is_turning(),
             "backing_off": pilot.mind.back_left,
-            "route": route,
+            "route": &route,
         }
     }
 }
@@ -492,7 +492,7 @@ impl GSSimBusPilot {
             .filter(|(id, _)| {
                 sides
                     .get(id)
-                    .is_some_and(|team| team.try_to::<i64>() == Ok(self.rules.runners))
+                    .is_some_and(|team| team.try_to::<i64>().ok() == Some(self.rules.runners))
             })
             .filter_map(|(_, who)| who.try_to::<Gd<Node3D>>().ok())
             .filter(|who| {

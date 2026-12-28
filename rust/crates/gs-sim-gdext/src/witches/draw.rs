@@ -688,7 +688,7 @@ impl GSSimWitchDraw {
                 "at" => gv(at),
                 "facing" => facing,
                 "head" => head,
-                "door" => door,
+                "door" => &door,
                 "open" => open,
                 "listening" => mode == Some(MODE_LISTEN),
                 "still" => mode == Some(MODE_LISTEN) || mode == Some(MODE_TURN),

@@ -79,7 +79,7 @@ impl GSSimHideDraw {
                     let side = game.call(&k.team_of, &[id]);
                     game.call(&k.side_colour, &[side]).try_to().unwrap_or(Color::WHITE)
                 } else {
-                    let side = sides.get(&id).map_or(0, |s| s.to_int());
+                    let side = sides.get(&id).map_or(0, |s| s.try_to_relaxed::<i64>().unwrap_or(0));
                     let of = usize::try_from(side).unwrap_or(0);
                     let nobody = colours.get(0).unwrap_or(Color::WHITE);
                     colours.get(of).unwrap_or(nobody)

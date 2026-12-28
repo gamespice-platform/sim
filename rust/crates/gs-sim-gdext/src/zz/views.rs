@@ -331,13 +331,13 @@ impl GSSimZombieViews {
                 continue;
             }
             let one = varray![
-                &row.key,
+                row.key,
                 &row.kind,
                 &row.view.get("variant"),
-                &at,
-                &f64::from(row.body.get_global_rotation().y),
-                &int(&row.body, "anim"),
-                &int(&row.body, "flags"),
+                at,
+                f64::from(row.body.get_global_rotation().y),
+                int(&row.body, "anim"),
+                int(&row.body, "flags"),
             ];
             out.push(&one.to_variant());
         }

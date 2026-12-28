@@ -133,7 +133,7 @@ impl Scene {
         };
         KEYS.with(|k| Self {
             config: alive(&game, &k.config),
-            players: game.get(&k.players).try_to().unwrap_or_default(),
+            players: game.get(&k.players).try_to().unwrap_or_else(|_| crate::any_dict::no_dict()),
             authoritative: read(&game, &k.authoritative),
             tick,
             fire,

@@ -136,7 +136,7 @@ impl GSSimDeliveryView {
         };
         let instance = truck.instance_id().to_i64();
         let key = StringName::from(format!("truck:{instance}").as_str());
-        fed.set(key.clone(), true);
+        fed.set(&key.clone(), true);
         let pace = (speed.abs() / TOP_SPEED).clamp(0.0, 1.0);
         let detune = 1.0 + ((instance % 7) as f64 - 3.0) * 0.018;
         let crowd = 10.0 * (heard.max(1) as f64).log10();
@@ -148,15 +148,15 @@ impl GSSimDeliveryView {
         let want_pitch = (0.55 + pace * 0.9) * detune;
         let k = 1.0 - (-delta * 8.0).exp();
         let mut state = loops
-            .get(key.clone())
+            .get(&key.clone())
             .and_then(|state| state.try_to::<VarDictionary>().ok())
             .unwrap_or_else(|| {
                 let mut state = VarDictionary::new();
-                state.set("id", StringName::from("engine_other"));
+                state.set("id", &StringName::from("engine_other"));
                 state.set("handle", 0);
                 state.set("db", -80.0);
                 state.set("pitch", want_pitch);
-                loops.set(key.clone(), state.clone());
+                loops.set(&key.clone(), &state.clone());
                 state
             });
         let number = |state: &VarDictionary, name: &str, or: f64| {

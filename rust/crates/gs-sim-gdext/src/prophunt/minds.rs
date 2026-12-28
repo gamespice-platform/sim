@@ -387,6 +387,7 @@ pub struct GSSimPropMinds {
     k: std::rc::Rc<Names>,
     #[init(val = StringName::from("move"))]
     move_name: StringName,
+    #[init(val = Callable::invalid())]
     factory: Callable,
     skill: Skill,
     minds: HashMap<String, Mind>,
@@ -654,10 +655,10 @@ impl GSSimPropMinds {
             m.spot.as_ref().map_or_else(|| (String::new(), Vec3::default()), |s| (s.kind.clone(), s.at));
         varray![
             m.mode.name(),
-            GString::from(&kind),
+            &GString::from(&kind),
             gv(at),
             m.goal.map_or(Vector3::ZERO, |g| gv(g.at)),
-            GString::from(&m.prey),
+            &GString::from(&m.prey),
             m.target
         ]
     }

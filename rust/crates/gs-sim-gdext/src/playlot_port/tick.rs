@@ -345,7 +345,7 @@ impl GSSimPlaylotTick {
                     heights.push(1.8);
                 }
             }
-            if state.get("mode").try_to::<i64>() == Ok(MODE_GROUND) {
+            if state.get("mode").try_to::<i64>().ok() == Some(MODE_GROUND) {
                 grounded.push(at);
             }
         }

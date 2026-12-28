@@ -257,7 +257,8 @@ impl Pass<'_> {
         self.n.begins += 1;
         controller_row::gate(c);
         if c.get(&k.current_command).is_nil() {
-            c.set(&k.current_command, &controller_row::repeated(c));
+            let repeated = controller_row::repeated(c);
+            c.set(&k.current_command, &repeated);
         }
         let f: PackedFloat64Array = read(&state, &k.f);
         if f.len() <= CROUCH {

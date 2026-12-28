@@ -257,7 +257,10 @@ impl GSSimZzHorde {
         };
         let grace = object(game.get("grace"))
             .is_some_and(|mut grace| grace.call("is_active", &[]).booleanize());
-        let gate: Callable = read(&game, "harm_gate");
+        let gate: Callable = game
+            .get("harm_gate")
+            .try_to()
+            .unwrap_or_else(|_| Callable::invalid());
         let now: f64 = game.call("now", &[]).try_to().unwrap_or(0.0);
         let biled = table(&horde, "_bile");
         let Ok(players) = game.call("survivors", &[]).try_to::<AnyArray>() else {
@@ -337,8 +340,8 @@ impl GSSimZzHorde {
                 continue;
             }
             names.push(id);
-            places.push(facts.get("position").and_then(|at| at.try_to().ok()).unwrap_or_default());
-            health.push(facts.get("health").and_then(|share| share.try_to().ok()).unwrap_or(0.0));
+            places.push(facts.get("position").and_then(|at| at.try_to::<Vector3>().ok()).unwrap_or_default());
+            health.push(facts.get("health").and_then(|share| share.try_to::<f64>().ok()).unwrap_or(0.0));
         }
         if !self.told.iter_shared().eq(names.iter().cloned()) {
             self.told = names.into_iter().collect();

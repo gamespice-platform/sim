@@ -88,7 +88,7 @@ fn crawl_feet(k: &Kit, f: &Script, delta: f64) -> Option<()> {
             .ok()?;
         let plays = match field::<Gd<GSSimClipPlayer>>(f, &k.b._clips) {
             Some(player) => player.bind().current_animation(),
-            None => StringName::from(&field::<Gd<AnimationPlayer>>(f, &k.b._anim)?.get_current_animation()),
+            None => field::<Gd<AnimationPlayer>>(f, &k.b._anim)?.get_current_animation(),
         };
         field::<StringName>(f, &k.b.clip)? == crawls && plays == crawls
     };

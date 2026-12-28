@@ -154,7 +154,7 @@ impl Parts {
             return;
         }
         let out = sample_field(keys, at, false).y;
-        let w = ramp(0.0, 0.3, out.clamp(0.0, 1.0)) as f32;
+        let w = ramp(0.0, 0.3, f64::from(out.clamp(0.0, 1.0))) as f32;
         let shape = mag.clone().try_cast::<MeshInstance3D>().ok().and_then(|m| m.get_mesh());
         let bounds = shape.map(|mesh| mesh.get_aabb());
         let centre = bounds.map_or(Vector3::ZERO, |b| b.position + b.size * 0.5);

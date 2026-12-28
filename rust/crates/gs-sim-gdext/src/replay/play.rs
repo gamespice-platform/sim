@@ -44,7 +44,7 @@ impl GSSimReplayPlay {
         let k = &me.k;
         let mut count = 0;
         loop {
-            let records: AnyArray = player.get(&k.records).try_to().unwrap_or_default();
+            let records: AnyArray = player.get(&k.records).try_to().unwrap_or_else(|_| crate::any_dict::no_array());
             let mut at = read::<i64>(&player, &k.at);
             if at >= records.len() as i64 {
                 if !Self::next_chunk(k, &mut player) {
@@ -52,7 +52,7 @@ impl GSSimReplayPlay {
                 }
                 continue;
             }
-            let channels: AnyDictionary = player.get(&k.channels).try_to().unwrap_or_default();
+            let channels: AnyDictionary = player.get(&k.channels).try_to().unwrap_or_else(|_| crate::any_dict::no_dict());
             // To the end of the chunk, or to the first record a listener hears.
             let mut heard = None;
             while heard.is_none() && at < records.len() as i64 {

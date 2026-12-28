@@ -45,7 +45,7 @@ pub(crate) fn local_inputs(net: &mut Gd<Object>) -> Option<Gd<Object>> {
 /// The bridge's behaviour of the player `key` names (`local_player_id` or `local_key`).
 pub(crate) fn mine(bridge: &Gd<Object>, key: &str) -> Option<Gd<Object>> {
     let behaviours = bridge.get("_behaviours").try_to::<VarDictionary>().ok()?;
-    behaviours.get(bridge.get(key)).and_then(|v| object(&v))
+    behaviours.get(&bridge.get(key)).and_then(|v| object(&v))
 }
 
 /// Histories of what was unregistered during the tick and stayed so, forgotten.

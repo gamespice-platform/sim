@@ -38,7 +38,7 @@ fn bones(k: &Keys, skeleton: &Gd<Skeleton3D>, live: i64, headless: bool) -> Vec<
     };
     names
         .iter()
-        .map(|name| skeleton.find_bone(*name))
+        .map(|name| skeleton.find_bone(&GString::from(*name)))
         .filter(|bone| *bone >= 0)
         .collect()
 }
@@ -48,7 +48,7 @@ fn cap(k: &Keys, own: &mut Gd<Object>, skeleton: &Gd<Skeleton3D>, live: i64) {
     if live == LEGS && there {
         return;
     }
-    let at = [&k.hips, &k.abdomen, &k.left_leg, &k.right_leg].map(|name| skeleton.find_bone(name));
+    let at = [&k.hips, &k.abdomen, &k.left_leg, &k.right_leg].map(|name| skeleton.find_bone(&GString::from(name)));
     if live == LEGS && at.iter().all(|bone| *bone >= 0) {
         let at = at.map(i64::from);
         own.call(

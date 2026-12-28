@@ -373,7 +373,7 @@ pub(super) fn queue_one(manager: &mut Gd<Object>, identity: &Gd<Object>, tick: i
             add(manager, "_reconciles_coalesced");
         }
     }
-    let fresh = varray![identity, &tick, values, &false];
+    let fresh = varray![identity, tick, values, false];
     waiting.call("set", &[net_id, fresh.to_variant()]);
 }
 
@@ -453,7 +453,7 @@ impl GSSimNetServerTick {
                 continue;
             };
             if registered(&mut registry, &identity) {
-                call_each(&identity, "behaviours", "_net_state_applied", &[held.at(1)]);
+                call_each(&identity, "behaviours", "_net_state_applied", &[held.at(1)], |_| false);
             }
         }
     }

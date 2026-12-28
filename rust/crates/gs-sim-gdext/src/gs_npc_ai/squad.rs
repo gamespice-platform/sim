@@ -6,7 +6,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use godot::classes::RandomNumberGenerator;
-use godot::global::is_instance_id_valid;
 use godot::prelude::*;
 
 use crate::names::{names, read};
@@ -98,7 +97,7 @@ pub struct GSSimNpcAiSquad {
 }
 
 fn alive(id: i64) -> bool {
-    is_instance_id_valid(id)
+    InstanceId::try_from_i64(id).is_some_and(|id| Gd::<Object>::try_from_instance_id(id).is_ok())
 }
 
 fn object(id: i64) -> Option<Gd<Object>> {

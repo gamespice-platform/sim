@@ -407,7 +407,7 @@ impl Scene<'_> {
         let arsenal = field::<Obj>(&rig, &k.arsenal)?;
         let slots = field::<AnyDictionary>(&arsenal, &k._slots)?;
         let slot = slots
-            .get(arsenal.get(&k._current))?
+            .get(&arsenal.get(&k._current))?
             .try_to::<Obj>()
             .ok()?;
         let def = field::<Obj>(&slot, &k.def)?;

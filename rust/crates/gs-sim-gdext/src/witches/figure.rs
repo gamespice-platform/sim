@@ -175,7 +175,7 @@ pub(super) fn watch(clown: &mut Gd<Node3D>, target: Vector3, delta: f64) {
             let Some(rest) = rests.get(i) else { break };
             let Some(parent) = eye.get_parent_node_3d() else { continue };
             let dir = (parent.to_local(target) - eye.get_position()).normalized();
-            let look = Basis::looking_at(-dir, Vector3::UP, false)
+            let look = Basis::looking_at_ex(-dir).done()
                 .rotated(Vector3::RIGHT, jitter.y)
                 .rotated(Vector3::UP, jitter.x);
             eye.set_basis(look.orthonormalized() * Basis::from_scale(rest.get_scale()));

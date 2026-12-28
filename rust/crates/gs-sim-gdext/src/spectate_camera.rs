@@ -91,7 +91,7 @@ fn looking_from(from: Vector3, at: Vector3) -> Transform3D {
     } else {
         Vector3::UP
     };
-    Transform3D::new(Basis::looking_at(dir, up, false), from)
+    Transform3D::new(Basis::looking_at_ex(dir).up(up).done(), from)
 }
 
 /// The level the camera stays out of.

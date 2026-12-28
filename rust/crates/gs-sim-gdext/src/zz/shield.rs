@@ -136,7 +136,7 @@ impl Shield {
             .try_to::<VarArray>()
             .is_ok_and(|gone| {
                 gone.iter_shared()
-                    .any(|bone| bone.try_to::<i64>() == Ok(i64::from(self.lower)))
+                    .any(|bone| bone.try_to::<i64>().ok() == Some(i64::from(self.lower)))
             })
     }
 

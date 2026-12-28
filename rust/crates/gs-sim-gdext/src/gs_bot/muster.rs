@@ -36,7 +36,7 @@ impl Jobs {
     }
 
     fn attacks_empty_handed(&self, id: &Variant) -> bool {
-        if self.roles.get(id.clone()) != Some(self.attack.clone()) {
+        if self.roles.get(id) != Some(self.attack.clone()) {
             return false;
         }
         let Ok(id) = id.try_to::<i64>() else {
@@ -113,8 +113,8 @@ impl GSSimBotMuster {
                 .try_to::<i32>()
                 .is_ok_and(|s| s != HOME);
             if !stage.x.is_finite() || away {
-                ready.set(key.clone(), true);
-                since.remove(key);
+                ready.set(&key, true);
+                since.remove(&key);
                 continue;
             }
             let Ok(foe) = home_of(&mut objective, &enemy).try_to::<Vector3>() else {
@@ -126,7 +126,7 @@ impl GSSimBotMuster {
                 let Ok(c) = contact.try_to::<Gd<Object>>() else {
                     continue;
                 };
-                if !c.get("alive").booleanize() || c.get("team").try_to::<i64>() != Ok(team as i64)
+                if !c.get("alive").booleanize() || c.get("team").try_to::<i64>().ok() != Some(team as i64)
                 {
                     continue;
                 }
@@ -171,23 +171,23 @@ impl GSSimBotMuster {
                 }
             }
             let at_or = |d: &VarDictionary, other: f64| {
-                d.get(key.clone())
+                d.get(&key)
                     .and_then(|v| v.try_to::<f64>().ok())
                     .unwrap_or(other)
             };
             let mut go = now - at_or(&launched, f64::NEG_INFINITY) < WINDOW;
             if near > 0 && !go {
                 let first = at_or(&since, now);
-                since.set(key.clone(), first);
+                since.set(&key, first);
                 go = near as f64 >= SHARE * total as f64 || now - first >= WAIT;
                 if go {
-                    launched.set(key.clone(), now);
+                    launched.set(&key, now);
                 }
             }
             if near == 0 || go {
-                since.remove(key.clone());
+                since.remove(&key);
             }
-            ready.set(key, go || total == 0);
+            ready.set(&key, go || total == 0);
         }
     }
 }

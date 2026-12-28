@@ -103,7 +103,7 @@ impl Sweeper {
                 1
             };
             let mut skip = vec![false; bodies.sets.len()];
-            let mut holds = |at: usize| {
+            let holds = |bodies: &mut Bodies, at: usize| {
                 if bodies.sets[at].pending {
                     bodies.fill(k, at);
                 }
@@ -113,7 +113,7 @@ impl Sweeper {
                 && let Some(at) = bodies.ids.iter().position(|id| *id == passing.owner)
             {
                 skip[at] = line.age <= ticks
-                    || (line.age as f64 * tick <= grace.inside && holds(at));
+                    || (line.age as f64 * tick <= grace.inside && holds(bodies, at));
             }
             let all = passing.all;
             passing.sets.retain(|set| {
@@ -121,7 +121,7 @@ impl Sweeper {
                     return false;
                 }
                 let at = bodies.nodes.iter().position(|node| node == set);
-                let keep = all || line.age <= ticks || at.is_some_and(&mut holds);
+                let keep = all || line.age <= ticks || at.is_some_and(|at| holds(bodies, at));
                 if let Some(at) = at
                     && keep
                 {

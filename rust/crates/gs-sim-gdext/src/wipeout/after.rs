@@ -5,6 +5,7 @@
 use crate::course::GSSimCourseDeck;
 use crate::hazards::GSSimHazards;
 use crate::roster_tick::{field, put};
+use godot::builtin::math::ApproxEq;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;
@@ -388,7 +389,7 @@ impl GSSimWipeoutAfter {
                 .pen
                 .map(|(at, yaw, size)| confine(row.position, at, yaw, size))
         };
-        if let Some(held) = held.filter(|held| !held.is_equal_approx(row.position)) {
+        if let Some(held) = held.filter(|held| !held.approx_eq(&row.position)) {
             row.position = held;
             row.velocity.x = 0.0;
             row.velocity.z = 0.0;
@@ -615,7 +616,7 @@ impl GSSimWipeoutAfter {
             on.push(u8::from(walks));
             airborne.push(air);
         }
-        varray![on, airborne]
+        varray![&on, &airborne]
     }
 
     /// After [method run]: a tick run outside the world's walk (a client's prediction) does its after-move at once.

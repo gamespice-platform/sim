@@ -81,8 +81,8 @@ impl GSSimPlaylotPlayerWork {
                 let hulls = held(&behaviour, "bridge")
                     .and_then(|bridge| held(&bridge, "game"))
                     .and_then(|game| held(&game, "hull_view"));
-                match hulls {
-                    Some(mut hulls) if hulls.call("live", &[]).booleanize() => {
+                match hulls.filter(|hulls| hulls.clone().call("live", &[]).booleanize()) {
+                    Some(mut hulls) => {
                         hulls.call(
                             "around",
                             &[player.get("player_id"), tick.to_variant(), step.to_variant()],
@@ -285,7 +285,7 @@ impl GSSimFcPlayerTick {
         if !authority {
             behaviour.call("_predict", &[tick.to_variant(), delta.to_variant()]);
         } else if let Some(bridge) = bridge.as_mut() {
-            let settled = |bridge: &Obj| bridge.get("settled_tick").try_to::<i64>() == Ok(tick);
+            let settled = |bridge: &Obj| bridge.get("settled_tick").try_to::<i64>().ok() == Some(tick);
             if !settled(bridge) {
                 bridge.call("ensure_game_ticked", &[tick.to_variant()]);
             }
@@ -294,7 +294,7 @@ impl GSSimFcPlayerTick {
             }
         }
         if !behaviour.is_instance_valid()
-            || behaviour.get("_batched_tick").try_to::<i64>() == Ok(tick)
+            || behaviour.get("_batched_tick").try_to::<i64>().ok() == Some(tick)
         {
             return;
         }
