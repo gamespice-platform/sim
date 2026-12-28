@@ -223,3 +223,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 219 | `GSSimCarryState.bashed(seconds)`: a gun bash on the carry (gun and both hands driven forward, chest leaning in). Additive. |
 | 220 | `GSSimWeaponPose.reticle_offset`: how far off the command's aim a scoped or optic reticle points, so the shot goes where the reticle is. Additive. |
 | 221 | `GSSimInputBatch.takes_reticle`: `push_command` and `encode_command` take a row with a reticle offset, and a firing command carries it (a flag bit, then two -3 to 3 degree fields when not zero). The old row is written as before. Additive. |
+| 222 | `GSSimReticle`, a child of a scope overlay: each drawn frame it writes the view model's `reticle_ray` and turns the lens camera down it. Additive. |

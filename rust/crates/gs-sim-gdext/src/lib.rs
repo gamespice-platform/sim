@@ -609,6 +609,8 @@ mod reload_seq;
 mod remote_render;
 #[cfg(feature = "remote_render")]
 mod remote_rows;
+#[cfg(feature = "world_hold")]
+mod reticle_view;
 #[cfg(feature = "present")]
 mod ribbons;
 #[cfg(feature = "road")]

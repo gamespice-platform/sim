@@ -69,6 +69,7 @@ const MODULES := {
 	&"remote_render": &"GSSimRemoteRender",
 	&"world_hold": &"GSSimWorldHold",
 	&"weapon_pose": &"GSSimWeaponPose",
+	&"reticle_view": &"GSSimReticle",
 	&"pack_pose": &"GSSimPackPose",
 	&"reload_seq": &"GSSimReloadSequence",
 	&"view_hands": &"GSSimViewHands",
