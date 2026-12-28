@@ -213,6 +213,8 @@ mod ground_names;
     feature = "snapshot"
 ))]
 mod gs_net;
+#[cfg(feature = "senses")]
+mod gs_npc;
 mod gs_bot;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod gun_spring;

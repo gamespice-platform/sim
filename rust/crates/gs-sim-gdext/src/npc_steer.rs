@@ -52,11 +52,9 @@ fn face(body: &mut Gd<Node3D>, heading: Vec3) {
     }
 }
 
-/// One body's step toward `to`; false when it is there already.
-fn steer_one(mut body: Gd<Node3D>, to: Vector3, speed: f64, delta: f64) -> bool {
-    let Some(way) = heading(body.get_global_position(), to) else {
-        return false;
-    };
+/// One body's step toward `to`, without its turn; the way it went, or `None` when it is there already.
+fn move_one(body: &mut Gd<Node3D>, to: Vector3, speed: f64, delta: f64) -> Option<Vec3> {
+    let way = heading(body.get_global_position(), to)?;
     if let Ok(mut walker) = body.clone().try_cast::<CharacterBody3D>() {
         let (y, floor) = (walker.get_velocity().y, walker.is_on_floor());
         walker.set_velocity(walk(y, way, speed, floor, delta));
@@ -71,8 +69,60 @@ fn steer_one(mut body: Gd<Node3D>, to: Vector3, speed: f64, delta: f64) -> bool 
         let at = body.get_global_position();
         body.set_global_position(at + Vector3::new(step.x, step.y, step.z));
     }
+    Some(way)
+}
+
+/// One body's step toward `to` and its turn; false when it is there already.
+fn steer_one(mut body: Gd<Node3D>, to: Vector3, speed: f64, delta: f64) -> bool {
+    let Some(way) = move_one(&mut body, to, speed, delta) else {
+        return false;
+    };
     face(&mut body, way);
     true
+}
+
+/// Turns a 2D or 3D body along the horizontal part of `direction`.
+fn face_any(node: Gd<Node>, direction: Vector3) {
+    let flat = Vec3::new(direction.x, 0.0, direction.z);
+    if f64::from(flat.length()) < 0.001 {
+        return;
+    }
+    match node.try_cast::<Node3D>() {
+        Ok(mut body) => face(&mut body, flat),
+        Err(node) => {
+            if let Ok(mut body) = node.try_cast::<Node2D>() {
+                body.set_global_rotation(flat.z.atan2(flat.x));
+            }
+        }
+    }
+}
+
+/// Stops a body's horizontal movement; a rigid or walking 3D body keeps its `y`.
+fn halt_any(node: Gd<Node>) {
+    let node = match node.try_cast::<CharacterBody3D>() {
+        Ok(mut walker) => {
+            let y = walker.get_velocity().y;
+            walker.set_velocity(Vector3::new(0.0, y, 0.0));
+            return;
+        }
+        Err(node) => node,
+    };
+    let node = match node.try_cast::<RigidBody3D>() {
+        Ok(mut rigid) => {
+            let y = rigid.get_linear_velocity().y;
+            rigid.set_linear_velocity(Vector3::new(0.0, y, 0.0));
+            return;
+        }
+        Err(node) => node,
+    };
+    match node.try_cast::<RigidBody2D>() {
+        Ok(mut rigid) => rigid.set_linear_velocity(Vector2::ZERO),
+        Err(node) => {
+            if let Ok(mut walker) = node.try_cast::<CharacterBody2D>() {
+                walker.set_velocity(Vector2::ZERO);
+            }
+        }
+    }
 }
 
 /// A 2D body's step toward `to`, whose `x` and `z` are the plane's; false when it is there already.
@@ -251,6 +301,45 @@ impl GSSimNpcSteer {
             speeds.as_slice(),
             deltas.as_slice(),
         )
+    }
+
+    /// One body's step now, for a brain that moves twice in a tick. With [param turn] a 3D body is turned too;
+    /// without it, answers the unit way it went, for a brain with a `face` of its own (`Vector3.ZERO`: it was
+    /// there already, or is a 2D body, which turns as it moves).
+    #[func]
+    fn steer_body(&self, node: Gd<Node>, to: Vector3, speed: f64, delta: f64, turn: bool) -> Vector3 {
+        crate::calls::hit("GSSimNpcSteer.steer_body");
+        let mut body = match node.try_cast::<Node3D>() {
+            Ok(body) => body,
+            Err(node) => {
+                if let Ok(body) = node.try_cast::<Node2D>() {
+                    steer_flat(body, to, speed, delta);
+                }
+                return Vector3::ZERO;
+            }
+        };
+        let Some(way) = move_one(&mut body, to, speed, delta) else {
+            return Vector3::ZERO;
+        };
+        if turn {
+            face(&mut body, way);
+            return Vector3::ZERO;
+        }
+        godot_vec(way)
+    }
+
+    /// Turns [param node] along the horizontal part of [param direction].
+    #[func]
+    fn face_body(&self, node: Gd<Node>, direction: Vector3) {
+        crate::calls::hit("GSSimNpcSteer.face_body");
+        face_any(node, direction);
+    }
+
+    /// Stops [param node]'s horizontal movement.
+    #[func]
+    fn halt_body(&self, node: Gd<Node>) {
+        crate::calls::hit("GSSimNpcSteer.halt_body");
+        halt_any(node);
     }
 }
 
