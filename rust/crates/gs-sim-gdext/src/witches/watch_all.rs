@@ -351,7 +351,8 @@ impl GSSimWitches {
 
     /// The doors each of [param players] walks through on [param levels]`[i]`: his own opened ones and those a witch
     /// holds open at [param seconds], the same clock on every machine. Written to his body's exclusions, with
-    /// `lift_level` the level when it has lifts. [param config] is `watch`'s.
+    /// `lift_level` the level when it has lifts. [param config] is `watch`'s. A level in [param own] (instance id ->
+    /// `Array[RID]`, from a game's own `witch_doors`) holds those open instead.
     #[func]
     fn open_doors(
         &self,
@@ -359,6 +360,7 @@ impl GSSimWitches {
         levels: Array<Gd<Object>>,
         config: PackedFloat64Array,
         seconds: f64,
+        own: VarDictionary,
     ) {
         crate::calls::hit("GSSimWitches.open_doors");
         let Some(cfg) = config_of(config.as_slice()) else {
@@ -378,13 +380,15 @@ impl GSSimWitches {
                 continue;
             };
             let mut rids = passes(&keys, &player, &node);
-            let open = held_open
-                .entry(node.instance_id().to_i64())
-                .or_insert_with(|| {
-                    level_of(&self.levels, &node)
+            let id = node.instance_id().to_i64();
+            let open = held_open.entry(id).or_insert_with(|| {
+                match own.get(id).and_then(|v| v.try_to::<Array<Rid>>().ok()) {
+                    Some(rids) => rids.iter_shared().filter(|rid| rid.is_valid()).collect(),
+                    None => level_of(&self.levels, &node)
                         .map(|level| witch_doors(&cfg, level, seconds))
-                        .unwrap_or_default()
-                });
+                        .unwrap_or_default(),
+                }
+            });
             for rid in open.iter() {
                 if !rids.contains(*rid) {
                     rids.push(*rid);
