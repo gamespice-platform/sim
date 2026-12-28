@@ -144,16 +144,28 @@ fn follow_lure(k: &PackKeys, z: &Z, delta: f64) {
         return;
     }
     let cfg: VarDictionary = read(brain, &k.cfg);
-    let scale = if brain.has_method(&k.scale) {
-        brain
-            .clone()
-            .call(&k.scale, &[k.speed_scale.to_variant()])
-            .try_to_relaxed()
-            .unwrap_or(1.0)
-    } else {
-        1.0
-    };
-    motion::steer_along_path(brain, lure, number(&cfg, "walk_speed", 3.0) * scale, delta);
+    motion::steer_along_path(brain, lure, number(&cfg, "walk_speed", 3.0) * lured_scale(k, brain), delta);
+}
+
+/// The brain's `_scale(&"speed_scale")`, 1 for a brain without one.
+fn lured_scale(k: &PackKeys, brain: &Gd<Object>) -> f64 {
+    if !brain.has_method(&k.scale) {
+        return 1.0;
+    }
+    if !crate::pack_factor::stock_brain(brain) {
+        let with = [k.speed_scale.to_variant()];
+        return brain.clone().call(&k.scale, &with).try_to_relaxed().unwrap_or(1.0);
+    }
+    let adapter = held::<Object>(brain, &k.pack_body)
+        .or_else(|| brain.clone().call(&k.body, &[]).try_to::<Option<Gd<Object>>>().ok().flatten());
+    let Some(mut adapter) = adapter else { return 1.0 };
+    if let Some(factor) = crate::pack_factor::of_adapter(&adapter, &k.speed_scale) {
+        return factor;
+    }
+    if !adapter.has_method(&k.speed_scale) {
+        return 1.0;
+    }
+    adapter.call(&k.speed_scale, &[]).try_to_relaxed().unwrap_or(1.0)
 }
 
 /// With no pose asked for, the gait the body is moving at.

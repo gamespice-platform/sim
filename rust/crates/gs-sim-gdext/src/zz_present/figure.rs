@@ -1,11 +1,11 @@
 //! The posing of one stock survivor figure, natively: `GSPlayerFigure.set_motion` and `pose` are done here, and
-//! `ZzFigure`'s `hold`, `fitted`, `show_box`, `show_defib` and `ZzPlayer`'s `_fitted_code` and `held_by_slot` are
+//! `ZzFigure`'s `hold`, `fitted`, `show_box` (to build the crate), `show_defib` and `ZzPlayer`'s `_fitted_code` and `held_by_slot` are
 //! asked only when what they read has changed. A figure or person with another script is called every frame.
 
 use godot::classes::{Engine, Node, Node3D};
 use godot::prelude::*;
 
-use super::{flag, int, name, object, GSSimZzPresent};
+use super::{box_pose, flag, int, name, object, GSSimZzPresent};
 use crate::fitting_code;
 use crate::zz_own::says_again;
 
@@ -225,7 +225,7 @@ impl GSSimZzPresent {
         figure.call("fitted", &[code.to_variant()]);
     }
 
-    /// `ZzFigure.show_box`.
+    /// `ZzFigure.show_box`: a stock figure's built crate is posed here.
     pub(super) fn show_box(&self, figure: &mut Gd<Object>, carried: i64, fraction: f64, out: Variant) {
         let with = [carried.to_variant(), fraction.to_variant(), out.clone()];
         if self.stock_figure(figure) {
@@ -236,6 +236,11 @@ impl GSSimZzPresent {
                 return;
             }
             posed.pack = Some(now);
+            drop(figures);
+            if now.0.is_some() {
+                box_pose::pose(figure, carried, fraction, now.3);
+                return;
+            }
         }
         figure.call("show_box", &with);
     }

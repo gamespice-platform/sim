@@ -9,8 +9,11 @@ use godot::prelude::*;
 
 use crate::fitting_code::FittingNames;
 
+mod box_pose;
 mod figure;
+mod tags;
 use figure::{Crowd, Mirrored, Posed};
+use tags::TagRows;
 
 /// `ZzPlayer.SCRIPT_HOOKS`, one bit each.
 const OWN_BODY: i64 = 1;
@@ -124,7 +127,16 @@ impl GSSimZzPresent {
     fn tag(&self, mut player: Gd<Object>, shown: bool, at: Vector3, batch: Variant) {
         crate::calls::hit("GSSimZzPresent.tag");
         let hooks = self.hooks(&mut player);
-        self.label(&mut player, hooks, shown, at, &batch);
+        let mut tags = TagRows::default();
+        self.label(&mut player, hooks, shown, at, &mut tags);
+        tags.write(&batch);
+    }
+
+    /// The rest of `ZzFigure.show_box` once it has built the crate.
+    #[func]
+    fn pose_box(mut figure: Gd<Object>, carrying: i64, deploying: f64, out: bool) {
+        crate::calls::hit("GSSimZzPresent.pose_box");
+        box_pose::pose(&mut figure, carrying, deploying, out);
     }
 
     /// Every survivor of [param players] for one frame; the caller flushes the two batches. Returns how many were drawn.
@@ -146,6 +158,7 @@ impl GSSimZzPresent {
             .map(|o| o.get_global_position());
         let mut shown = 0;
         let mut crowd = Crowd::default();
+        let mut tags = TagRows::default();
         for value in players.values_array().iter_shared() {
             let Ok(node) = value.try_to::<Gd<Node3D>>() else { continue };
             if !node.is_instance_valid() || !node.is_inside_tree() {
@@ -188,7 +201,7 @@ impl GSSimZzPresent {
             if hooks & OWN_TAG != 0 {
                 player.call("present_tag", &[named.to_variant(), at.to_variant(), tag_batch.clone()]);
             } else {
-                self.label(&mut player, hooks, named, at, &tag_batch);
+                self.label(&mut player, hooks, named, at, &mut tags);
             }
             // A beacon is an admin's rare flag: nothing to do without one, or a marker to take away.
             if flag(&player, "beacon") || object(&player, "beacon_marker").is_some() {
@@ -198,6 +211,7 @@ impl GSSimZzPresent {
             }
         }
         crowd.animate(&batch);
+        tags.write(&tag_batch);
         shown
     }
 }
@@ -411,7 +425,7 @@ impl GSSimZzPresent {
     }
 
     /// `ZzPlayer.present_tag`: the name and health pill over a drawn body.
-    fn label(&self, player: &mut Gd<Object>, hooks: i64, shown: bool, at: Vector3, batch: &Variant) {
+    fn label(&self, player: &mut Gd<Object>, hooks: i64, shown: bool, at: Vector3, tags: &mut TagRows) {
         let tag = object(player, "_tag");
         if !shown {
             if let Some(mut tag) = tag {
@@ -426,7 +440,6 @@ impl GSSimZzPresent {
                 tag
             }
         };
-        let Ok(mut batch) = batch.try_to::<Gd<Object>>() else { return };
         let health = object(player, "health");
         let real = if hooks & OWN_HEALTH != 0 {
             player.call("real_health", &[]).try_to::<f64>().unwrap_or(0.0)
@@ -435,9 +448,6 @@ impl GSSimZzPresent {
         };
         let fraction = real / health.map_or(1.0, |h| number(&h, "max_health")).max(1.0);
         let above = at + Vector3::new(0.0, self.bound.body_height as f32 + 0.35, 0.0);
-        let with = [
-            tag.to_variant(), above.to_variant(), fraction.to_variant(), player.get("display_name"), true.to_variant(),
-        ];
-        batch.call("add", &with);
+        tags.push(tag.to_variant(), above, fraction, player.get("display_name"));
     }
 }
