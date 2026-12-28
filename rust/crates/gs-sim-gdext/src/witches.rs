@@ -7,6 +7,8 @@
 //! (`gs_sim_witches`; the game's `headless_native_witches` and its `witch_verify` hold the two
 //! together). The script keeps the gaze, the meter and the signals.
 
+mod watch_all;
+
 use std::collections::HashMap;
 
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
@@ -33,6 +35,40 @@ fn v3(v: Vector3) -> Vec3 {
 #[inline]
 fn gv(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
+}
+
+/// `watch`'s [`CONFIG_F`] config floats as the kernel's settings; none for another count.
+fn config_of(c: &[f64]) -> Option<Config> {
+    if c.len() != CONFIG_F {
+        return None;
+    }
+    Some(Config {
+        speed_scale: c[0],
+        head_sweep: c[1] != 0.0,
+        door_seconds: c[2],
+        sight_scale: c[3],
+        flashlight_sight: c[4],
+        cone_scale: c[5],
+        exposure_rate: c[6],
+        opening_ease: c[7],
+        opening_levels: c[8] as i64,
+        flashlight_exposure: c[9],
+        crouch_exposure: c[10],
+        still_exposure: c[11],
+        listen_hearing: c[12],
+        light_range: c[13],
+        hear_walls: c[14],
+        reaction_seconds: c[15],
+        alert_seconds: c[16],
+        listens: c[17] != 0.0,
+        listen_seconds: c[18],
+        listen_confirm: c[19],
+        listen_cooldown: c[20],
+        turn_delay: c[21],
+        chase_seconds: c[22],
+        turn_rate: c[23],
+        chase_speed: c[24],
+    })
 }
 
 #[derive(Default)]
@@ -197,40 +233,13 @@ impl GSSimWitches {
         };
         let c = config.as_slice();
         let pl = player.as_slice();
-        if c.len() != CONFIG_F || pl.len() != PLAYER_F {
+        let (Some(cfg), PLAYER_F) = (config_of(c), pl.len()) else {
             godot_error!(
                 "GSSimWitches.watch: config has {} floats (want {CONFIG_F}), player {} (want {PLAYER_F})",
                 c.len(),
                 pl.len()
             );
             return PackedFloat64Array::new();
-        }
-        let cfg = Config {
-            speed_scale: c[0],
-            head_sweep: c[1] != 0.0,
-            door_seconds: c[2],
-            sight_scale: c[3],
-            flashlight_sight: c[4],
-            cone_scale: c[5],
-            exposure_rate: c[6],
-            opening_ease: c[7],
-            opening_levels: c[8] as i64,
-            flashlight_exposure: c[9],
-            crouch_exposure: c[10],
-            still_exposure: c[11],
-            listen_hearing: c[12],
-            light_range: c[13],
-            hear_walls: c[14],
-            reaction_seconds: c[15],
-            alert_seconds: c[16],
-            listens: c[17] != 0.0,
-            listen_seconds: c[18],
-            listen_confirm: c[19],
-            listen_cooldown: c[20],
-            turn_delay: c[21],
-            chase_seconds: c[22],
-            turn_rate: c[23],
-            chase_speed: c[24],
         };
         let p = Player {
             noise: pl[0],
