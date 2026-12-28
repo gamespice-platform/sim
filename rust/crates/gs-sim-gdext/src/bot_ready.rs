@@ -15,6 +15,13 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_brain::memory::event;
 
+/// `GSBotGoal`'s methods a native think answers for itself.
+static GOAL: Stock = Stock::new("gs_bot_goal.gd", &["strays", "presses_on"]);
+/// What a subclass may replace of a dead bot's think.
+static DEAD: Stock = Stock::new(
+    "gs_bot_brain.gd",
+    &["think", "_dead", "_row_end", "_forget_target", "_body_out"],
+);
 /// `GSBotBrain.MAX_STEP`.
 const MAX_STEP: f64 = 0.25;
 /// The place of the options in a row.
@@ -149,8 +156,6 @@ names!(Names {
     think_slide = "_think_slide",
     unstick = "_unstick",
     was_alive = "_was_alive",
-    ask_dead = "_ask_dead",
-    ask_goal = "_ask_goal",
     batch_row,
     batch_take,
     due,
@@ -426,7 +431,8 @@ fn load(
     brain.set(&k.row_sight, &p.get(&k.sight));
     write(brain, &k.row_through, num(&p, &k.through_walls) >= 0.5);
     if goal.to_variant() != brain.get(&k.row_goal) {
-        brain.call(&k.ask_goal, &[]);
+        brain.set(&k.row_goal, &goal.to_variant());
+        write(brain, &k.row_goal_plain, GOAL.own(&goal) == 0);
     }
     let does = brain
         .call(
@@ -519,7 +525,7 @@ fn begin_job(
 fn dead(w: &Known, brain: &mut Obj, now: f64, clock_on: bool, script: &mut Obj) -> Option<Variant> {
     let k = &w.names;
     if read::<i64>(brain, &k.dead_plain) < 0 {
-        brain.call(&k.ask_dead, &[]);
+        write(brain, &k.dead_plain, i64::from(DEAD.own(brain) == 0));
     }
     if clock_on
         || read::<bool>(brain, &k.was_alive)

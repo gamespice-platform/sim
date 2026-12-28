@@ -92,6 +92,13 @@ impl GSSimBotSeat {
         plain::stock_intent(&mut brain)
     }
 
+    /// `GSBotBrain._tell_last`: the latest plain think's intent is made, for a reader of `last`.
+    #[func(gd_self)]
+    fn tell_last(_this: Gd<Self>, mut brain: Gd<Object>) {
+        crate::calls::hit("GSSimBotSeat.tell_last");
+        plain::intent(&mut brain);
+    }
+
     /// `GSBotBrain._settle`: its fields as of the last plain think, and a new row for the next one.
     #[func(gd_self)]
     fn settle_brain(_this: Gd<Self>, mut brain: Gd<Object>) {

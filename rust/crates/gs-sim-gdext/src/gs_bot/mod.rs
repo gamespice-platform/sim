@@ -14,4 +14,6 @@ pub(crate) mod plain;
 #[cfg(feature = "brain")]
 pub(crate) mod row;
 #[cfg(feature = "brain")]
+mod surf_hooks;
+#[cfg(feature = "brain")]
 pub(crate) mod take;

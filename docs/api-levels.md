@@ -272,3 +272,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 269 | GSSimVehicleRunOver.step_for, GSSimVehiclePush.rig |
 | 270 | GSSimAnimGraph.leaving |
 | 271 | GSSimHitFlinch.drive_with, GSSimDeadlines.file/start/poll, GSSimNpcLodDials |
+| 272 | GSSimSurfHooks.open/turn, GSSimBotSeat.tell_last; bot hook asks in Rust |

@@ -4,6 +4,7 @@
 use crate::bot_seats::{GSSimBotSeat, GSSimBotSeats};
 use crate::brain::GSSimBotMind;
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
 use godot::prelude::*;
 
 /// `GSBotBrain.MAX_STEP`.
@@ -28,6 +29,39 @@ mod option {
     pub const BLIND: i64 = 1024;
     pub const PICKS: i64 = 4096;
 }
+
+/// What the batch answers without asking a brain; a subclass that defines one of these keeps its own think.
+static HOOKS: Stock = Stock::new(
+    "gs_bot_brain.gd",
+    &[
+        "think",
+        "_act",
+        "_sense",
+        "_perceive",
+        "_hear",
+        "_notice_hurt",
+        "_think_native",
+        "_fight",
+        "_roam",
+        "_calm_native",
+        "_sense_can",
+        "_scan_waits",
+        "_quiet",
+    ],
+);
+/// What a subclass may replace of picking a waypoint and walking to it.
+static PICK: Stock = Stock::new(
+    "gs_bot_brain.gd",
+    &[
+        "_pick_waypoint",
+        "_waypoint_native",
+        "_nearest_enemy",
+        "_prey",
+        "_walk",
+        "_toward_route",
+        "_roam_native",
+    ],
+);
 
 names!(Names {
     active,
@@ -71,8 +105,6 @@ names!(Names {
     waypoints,
     yaw,
     aim_styled = "_aim_styled",
-    ask_hooked = "_ask_hooked",
-    ask_pick_hooked = "_ask_pick_hooked",
     batch_blind = "_batch_blind",
     batch_dt = "_batch_dt",
     batch_looks = "_batch_looks",
@@ -158,7 +190,7 @@ fn write_with(
         return None;
     }
     if read::<i64>(brain, &k.hooked) < 0 {
-        brain.call(&k.ask_hooked, &[]);
+        write(brain, &k.hooked, i64::from(HOOKS.own(brain) != 0));
     }
     let w = world.to_variant();
     let body = me.to_variant();
@@ -314,7 +346,7 @@ fn row_options(
 /// Whether the mind picks this bot's next waypoint; hands it the world's places where they changed.
 fn picks_ready(k: &Names, brain: &mut Obj, world: &Obj, p: &Obj) -> bool {
     if read::<i64>(brain, &k.pick_hooked) < 0 {
-        brain.call(&k.ask_pick_hooked, &[]);
+        write(brain, &k.pick_hooked, i64::from(PICK.own(brain) != 0));
     }
     if read::<i64>(brain, &k.pick_hooked) == 1 {
         return false;
