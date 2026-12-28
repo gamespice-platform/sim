@@ -174,27 +174,64 @@ impl GSSimWorld {
                 if !arsenal.is_instance_valid() {
                     continue;
                 }
-                let (a, b) = (a as i64, b as i64);
-                let one = [a.to_variant()];
-                let two = [a.to_variant(), b.to_variant()];
-                match kind as i64 {
-                    0 => arsenal.emit_signal(&n.dry_used, &one),
-                    1 => arsenal.emit_signal(&n.reload_started, &one),
-                    2 => arsenal.emit_signal(&n.reload_finished, &two),
-                    3 => arsenal.emit_signal(&n.charge_full, &one),
-                    4 => arsenal.emit_signal(&n.switched, &two),
-                    5 => arsenal.emit_signal(&n.fire_mode_changed, &two),
-                    6 => {
-                        let Some(pool) = pools.get(a as usize) else {
-                            continue;
-                        };
-                        arsenal.emit_signal(&n.ammo_changed, &[pool, b.to_variant()])
-                    }
-                    _ => arsenal.emit_signal(&n.carried_changed, &[]),
-                };
+                emit(n, &mut arsenal, [kind, a, b], &pools);
             }
         });
     }
+}
+
+/// One event on the arsenal's own signal.
+fn emit(n: &Names, arsenal: &mut Gd<Object>, [kind, a, b]: [f64; 3], pools: &AnyArray) {
+    let (a, b) = (a as i64, b as i64);
+    let one = [a.to_variant()];
+    let two = [a.to_variant(), b.to_variant()];
+    match kind as i64 {
+        0 => arsenal.emit_signal(&n.dry_used, &one),
+        1 => arsenal.emit_signal(&n.reload_started, &one),
+        2 => arsenal.emit_signal(&n.reload_finished, &two),
+        3 => arsenal.emit_signal(&n.charge_full, &one),
+        4 => arsenal.emit_signal(&n.switched, &two),
+        5 => arsenal.emit_signal(&n.fire_mode_changed, &two),
+        6 => {
+            let Some(pool) = pools.get(a as usize) else {
+                return;
+            };
+            arsenal.emit_signal(&n.ammo_changed, &[pool, b.to_variant()])
+        }
+        _ => arsenal.emit_signal(&n.carried_changed, &[]),
+    };
+}
+
+/// One turn of an arsenal that has no seat in a world, written into the script. False, with nothing written, when the
+/// script carries other weapons than `held`.
+pub(crate) fn write_one(
+    arsenal: &mut Gd<Object>,
+    held: &[[f64; 14]],
+    rows: &[(i64, i64)],
+    clocks: &[f64],
+    defs: &AnyArray,
+    pools: &AnyArray,
+) -> bool {
+    NAMES.with(|n| {
+        let Some(pieces) = pieces_of(n, arsenal, held, defs) else {
+            return false;
+        };
+        for (mut piece, values) in pieces.into_iter().zip(held) {
+            write_piece(n, &mut piece, values);
+        }
+        write_pools(n, arsenal, rows, pools);
+        write_clocks(n, arsenal, clocks);
+        true
+    })
+}
+
+/// What such a turn did ([`event_row`]), on the arsenal's signals, in the order things happened.
+pub(crate) fn raise(arsenal: &mut Gd<Object>, events: &[[f64; 4]], pools: &AnyArray) {
+    NAMES.with(|n| {
+        for &[kind, a, b, _] in events {
+            emit(n, arsenal, [kind, a, b], pools);
+        }
+    });
 }
 
 /// The script's weapon behind each held row; `None` when the script carries others.

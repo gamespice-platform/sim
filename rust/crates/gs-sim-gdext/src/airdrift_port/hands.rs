@@ -5,13 +5,16 @@ use std::cell::Cell;
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
-use gs_sim_weapon::lanes;
+use gs_sim_arsenal::Command;
+use gs_sim_weapon::{Posture, lanes};
 
 use crate::any_dict;
 use crate::names::{held, names, read, write};
 use crate::player_present::{self as present, Moving};
 use crate::stock::Stock;
 use crate::weapon_rest::Resting;
+
+use super::turn::Turns;
 
 names!(Keys {
     // The deathmatch and its game.
@@ -103,6 +106,7 @@ struct Tick {
 pub struct GSSimAirdriftHands {
     #[init(val = Resting::new())]
     resting: Resting,
+    turns: Turns,
     /// How many kits had their hands emptied since deathmatch went off, or -1 while it is on.
     #[init(val = Cell::new(-1))]
     emptied: Cell<i64>,
@@ -324,24 +328,30 @@ impl GSSimAirdriftHands {
         (m, eye, entity): (&Moving, Vector3, i64),
         shots: &Variant,
     ) -> Option<()> {
-        let mut ctx = object(Some(t.contexts.clone().call(&k.new, &[])))?;
-        write(&mut ctx, &k.entity, entity);
-        write(&mut ctx, &k.tick, t.now);
-        write(&mut ctx, &k.origin, eye);
-        write(&mut ctx, &k.direction, aim(m.yaw, m.pitch));
-        write(&mut ctx, &k.speed, m.speed());
-        write(&mut ctx, &k.airborne, !m.grounded);
-        write(&mut ctx, &k.crouched, m.crouch > CROUCHED);
-        write(&mut ctx, &k.authority, read::<bool>(&t.game, &k.authoritative));
-        let before = previous.map_or_else(Variant::nil, ToGodot::to_variant);
-        let args = [command.to_variant(), ctx.to_variant(), before];
-        let outcome = object(Some(arsenal.call(&k.simulate_tick, &args)))?;
-        let fired = outcome.get(&k.shots);
-        let any = !listed(&fired).is_empty();
-        if any {
-            shots.call("append_array", &[fired]);
-        }
-        if read::<bool>(&outcome, &k.used) && !read::<bool>(&ctx, &k.replayed) {
+        let facing = aim(m.yaw, m.pitch);
+        let asked = Command {
+            buttons: read(command, &k.buttons),
+            previous: previous.map_or(0, |p| read(p, &k.buttons)),
+            slot: read(command, &k.slot),
+        };
+        let stance = Posture {
+            speed: m.speed(),
+            airborne: !m.grounded,
+            crouched: m.crouch > CROUCHED,
+            tick: t.now,
+            ..Posture::SETTLED
+        };
+        let (used, any) = match self.turns.run(arsenal, asked, (entity, eye, facing), stance) {
+            Some(fired) => {
+                let shot = fired.as_ref().and_then(|f| f.shot.as_ref());
+                if let Some(shot) = shot {
+                    shots.call("append", &[shot.to_variant()]);
+                }
+                (fired.is_some(), shot.is_some())
+            }
+            None => own_turn(k, t, arsenal, command, previous, (m, eye, entity), shots)?,
+        };
+        if used {
             let what = weapon(k, in_hand(k, arsenal).as_ref());
             let args = [id.clone(), what.to_variant(), eye.to_variant()];
             t.combat.clone().emit_signal(&k.weapon_used, &args);
@@ -352,6 +362,38 @@ impl GSSimAirdriftHands {
         }
         Some(())
     }
+}
+
+/// The tick of an arsenal whose class or rules are its own, by its `simulate_tick`: whether it was used and whether it
+/// fired.
+fn own_turn(
+    k: &Keys,
+    t: &Tick,
+    arsenal: &mut Obj,
+    command: &Obj,
+    previous: Option<&Obj>,
+    (m, eye, entity): (&Moving, Vector3, i64),
+    shots: &Variant,
+) -> Option<(bool, bool)> {
+    let mut ctx = object(Some(t.contexts.clone().call(&k.new, &[])))?;
+    write(&mut ctx, &k.entity, entity);
+    write(&mut ctx, &k.tick, t.now);
+    write(&mut ctx, &k.origin, eye);
+    write(&mut ctx, &k.direction, aim(m.yaw, m.pitch));
+    write(&mut ctx, &k.speed, m.speed());
+    write(&mut ctx, &k.airborne, !m.grounded);
+    write(&mut ctx, &k.crouched, m.crouch > CROUCHED);
+    write(&mut ctx, &k.authority, read::<bool>(&t.game, &k.authoritative));
+    let before = previous.map_or_else(Variant::nil, ToGodot::to_variant);
+    let args = [command.to_variant(), ctx.to_variant(), before];
+    let outcome = object(Some(arsenal.call(&k.simulate_tick, &args)))?;
+    let fired = outcome.get(&k.shots);
+    let any = !listed(&fired).is_empty();
+    if any {
+        shots.call("append_array", &[fired]);
+    }
+    let used = read::<bool>(&outcome, &k.used) && !read::<bool>(&ctx, &k.replayed);
+    Some((used, any))
 }
 
 /// An arsenal's lane row and the revision its slots are at.
