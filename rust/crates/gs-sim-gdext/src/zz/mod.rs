@@ -41,6 +41,7 @@ mod mechanics;
 mod scene;
 mod shield;
 mod turrets;
+mod pack_view;
 mod views;
 mod view;
 mod view_clips;

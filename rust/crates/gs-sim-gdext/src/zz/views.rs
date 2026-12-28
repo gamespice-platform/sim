@@ -5,6 +5,7 @@ use godot::classes::{AnimationPlayer, Camera3D, Node3D};
 use godot::prelude::*;
 use gs_sim_present::{Config, Plane as P, classify};
 
+use super::pack_view::GSSimPackView;
 use super::view::{GSSimZombieView, present_one};
 use super::view_clips::anim;
 use crate::figure::v3;
@@ -21,8 +22,10 @@ struct Row {
     key: i64,
     body: Gd<Node3D>,
     view: Gd<Node3D>,
-    /// None for a pack's own view, whose script draws it.
+    /// None for a pack's own view.
     core: Option<Gd<GSSimZombieView>>,
+    /// A pack view's native half; with neither, the view's script draws it.
+    pose: Option<Gd<GSSimPackView>>,
     kind: StringName,
     common: bool,
     mutant: bool,
@@ -35,6 +38,7 @@ struct Row {
 struct Corpse {
     view: Gd<Node3D>,
     core: Option<Gd<GSSimZombieView>>,
+    pose: Option<Gd<GSSimPackView>>,
     left: f64,
 }
 
@@ -122,9 +126,18 @@ fn codes_of(rows: &[Row], lod: &mut Gd<Object>, camera: Option<&Gd<Camera3D>>) -
     (codes, every)
 }
 
+/// The native half a pack's view keeps in `native_pose`; None for the game's own view, or a pack that draws in script.
+fn pose_of(view: &Gd<Node3D>, core: Option<&Gd<GSSimZombieView>>) -> Option<Gd<GSSimPackView>> {
+    if core.is_some() {
+        return None;
+    }
+    view.get("native_pose").try_to::<Gd<GSSimPackView>>().ok()
+}
+
 fn draw(
     view: &mut Gd<Node3D>,
     core: Option<&Gd<GSSimZombieView>>,
+    pose: Option<&mut Gd<GSSimPackView>>,
     delta: f64,
     frame: (i64, i64),
     code: i64,
@@ -132,6 +145,8 @@ fn draw(
 ) {
     if let Some(core) = core {
         present_one(core, delta, frame.0, frame.1, code, every);
+    } else if let Some(pose) = pose {
+        pose.bind_mut().draw(delta, frame.0);
     } else {
         view.set("lod_code", &code.to_variant());
         view.call(
@@ -241,6 +256,7 @@ impl GSSimZombieViews {
         self.rows.retain(|row| row.key != key);
         self.rows.push(Row {
             key,
+            pose: pose_of(&view, core.as_ref()),
             body,
             view,
             core,
@@ -265,6 +281,7 @@ impl GSSimZombieViews {
     fn lay(&mut self, view: Gd<Node3D>, core: Option<Gd<GSSimZombieView>>, seconds: f64) {
         crate::calls::hit("GSSimZombieViews.lay");
         self.corpses.push(Corpse {
+            pose: pose_of(&view, core.as_ref()),
             view,
             core,
             left: seconds,
@@ -363,6 +380,7 @@ impl GSSimZombieViews {
             draw(
                 &mut row.view,
                 row.core.as_ref(),
+                row.pose.as_mut(),
                 delta,
                 (a, flags),
                 code,
@@ -395,6 +413,7 @@ impl GSSimZombieViews {
                 draw(
                     &mut corpse.view,
                     corpse.core.as_ref(),
+                    corpse.pose.as_mut(),
                     delta,
                     (anim::DEAD, 0),
                     FULL,

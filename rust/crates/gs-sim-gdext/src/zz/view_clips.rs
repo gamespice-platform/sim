@@ -67,6 +67,7 @@ pub(super) mod anim {
     pub const WALK: i64 = 1;
     pub const RUN: i64 = 2;
     pub const ATTACK: i64 = 3;
+    pub const STAGGER: i64 = 4;
     pub const SIT: i64 = 5;
     pub const FEED: i64 = 6;
     pub const CROUCH: i64 = 7;
@@ -86,6 +87,10 @@ pub(super) mod anim {
     pub const STRIKE_DOWN: i64 = 24;
     pub const FLY: i64 = 25;
     pub const CHARGE_UP: i64 = 26;
+    pub const DIVE: i64 = 27;
+    pub const SLAM: i64 = 28;
+    pub const ZAP: i64 = 29;
+    pub const EAT: i64 = 30;
 }
 
 /// The clip and rate animation number `a` starts from; an unlisted one stands.
