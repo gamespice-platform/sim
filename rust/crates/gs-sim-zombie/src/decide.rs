@@ -3,7 +3,7 @@
 //! (`ZzHorde.barricade_in_way`), and how far the nearest survivor is (`ZzHorde.nearest_survivor_distance`).
 //! Each in the script's order and precision, so the script answers stay the reference.
 
-use crate::{Chaser, FORCED, Plan, Rules, Survivor, flat_distance, plan_chase};
+use crate::{Chaser, FORCED, LOST, Plan, Rules, Survivor, flat_distance, plan_chase};
 use gs_sim_math::{Vec3, clampf, maxf, minf};
 use std::collections::HashMap;
 
@@ -41,8 +41,11 @@ pub fn decide_chase(
     ring: f64,
     swinging: bool,
 ) -> Decision {
-    let plan = plan_chase(survivors, rules, z);
+    decide_from(plan_chase(survivors, rules, z), z.here, ring, swinging)
+}
 
+/// [`decide_chase`]'s choice for a `plan` already made, by a zombie standing at `here`.
+pub fn decide_from(plan: Plan, here: Vec3, ring: f64, swinging: bool) -> Decision {
     if plan.code < 0 {
         return Decision {
             plan,
@@ -53,7 +56,7 @@ pub fn decide_chase(
 
     // `forced != &"" or gap > ring + 3.0 or claim_attack_slot()`: forced outlives the plan only when it is chased.
     let ask = plan.code != FORCED && plan.gap <= ring + SLOT_FROM;
-    let level = (f64::from(z.here.y) - f64::from(plan.at.y)).abs() < HIT_RISE;
+    let level = (f64::from(here.y) - f64::from(plan.at.y)).abs() < HIT_RISE;
     let act = if plan.gap <= plan.reach && level {
         ACT_HIT
     } else if !swinging {
@@ -63,6 +66,32 @@ pub fn decide_chase(
     };
 
     Decision { plan, act, ask }
+}
+
+/// A plan from hook answers (`ZzCommonBrain`'s `quarry`, `survivor_at`, `_chase_speed`, `strikes_down`): who
+/// (`code`), where (infinite for a lost one), the speed with its pace, the reach before the ground strike's.
+#[allow(clippy::too_many_arguments)]
+pub fn plan_from(
+    code: i32,
+    dropped: bool,
+    at: Vec3,
+    speed: f64,
+    reach: f64,
+    burning: bool,
+    strikes_down: bool,
+    here: Vec3,
+) -> Plan {
+    if code < 0 || !at.x.is_finite() {
+        return Plan::none(if code < 0 { code } else { LOST }, dropped);
+    }
+    Plan {
+        code,
+        dropped,
+        at,
+        speed: if burning { speed * 1.2 } else { speed },
+        gap: flat_distance(here, at),
+        reach: if strikes_down { minf(reach, 1.1) } else { reach },
+    }
 }
 
 /// `ZzHorde.nearest_survivor_distance`: the flat metres from `at` to the nearest living survivor, `INF` with none.

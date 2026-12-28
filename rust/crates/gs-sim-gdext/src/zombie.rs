@@ -26,6 +26,25 @@ const DOWN: i32 = 2;
 const BURNING: i32 = 1;
 const CRAWLER: i32 = 2;
 const SWINGING: i32 = 4;
+/// [method GSSimZombieBrains.chase_from]'s flag: a downed quarry is struck on the ground.
+const STRIKES_DOWN: i32 = 8;
+
+/// The ten values `chase` and `chase_from` answer.
+fn decision_out(d: &decide::Decision) -> PackedFloat64Array {
+    let p = d.plan;
+    PackedFloat64Array::from(&[
+        f64::from(p.code),
+        if p.dropped { 1.0 } else { 0.0 },
+        f64::from(p.at.x),
+        f64::from(p.at.y),
+        f64::from(p.at.z),
+        p.speed,
+        p.gap,
+        p.reach,
+        f64::from(d.act),
+        if d.ask { 1.0 } else { 0.0 },
+    ])
+}
 
 /// The tick's survivor table and chase rules, and the plans asked of them.
 #[derive(GodotClass)]
@@ -299,19 +318,44 @@ impl GSSimZombieBrains {
             ring,
             flags & SWINGING != 0,
         );
-        let p = d.plan;
-        PackedFloat64Array::from(&[
-            f64::from(p.code),
-            if p.dropped { 1.0 } else { 0.0 },
-            f64::from(p.at.x),
-            f64::from(p.at.y),
-            f64::from(p.at.z),
-            p.speed,
-            p.gap,
-            p.reach,
-            f64::from(d.act),
-            if d.ask { 1.0 } else { 0.0 },
-        ])
+        decision_out(&d)
+    }
+
+    /// [method chase] for a brain that overrides `quarry`, `survivor_at`, `_chase_speed` or `strikes_down`: their
+    /// answers in, the same ten values out. [param code] is who (0 the forced survivor, 1 the perceived one),
+    /// [param at] infinite when they are not to be found, [param speed] with the pace, and [param flags] also takes 8
+    /// for a ground strike.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn chase_from(
+        &mut self,
+        code: f64,
+        dropped: bool,
+        at: Vector3,
+        speed: f64,
+        reach: f64,
+        ring: f64,
+        flags: i32,
+        here: Vector3,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimZombieBrains.chase_from");
+        self.planned += 1;
+        let plan = decide::plan_from(
+            code as i32,
+            dropped,
+            v3(at),
+            speed,
+            reach,
+            flags & BURNING != 0,
+            flags & STRIKES_DOWN != 0,
+            v3(here),
+        );
+        decision_out(&decide::decide_from(
+            plan,
+            v3(here),
+            ring,
+            flags & SWINGING != 0,
+        ))
     }
 
     /// The flat metres from [param at] to the nearest living survivor of the tick, INF with none
