@@ -59,6 +59,8 @@ const MODULES := {
 	&"prop_boxes": &"GSSimPropBoxes",
 	&"hazards": &"GSSimHazards",
 	&"road": &"GSSimRoad",
+	&"delivery_tick": &"GSSimDeliveryTick",
+	&"tank_slosh": &"GSSimTankSlosh",
 	&"sight": &"GSSimSightRay",
 	&"pvs": &"GSSimPvs",
 	&"map_vis": &"GSSimMapVis",

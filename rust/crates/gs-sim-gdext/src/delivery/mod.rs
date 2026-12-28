@@ -1,0 +1,5 @@
+//! mg-dangerous-delivery's own tick: the trucks on the road, the ones roaming the depot, the boulders and the
+//! liquid in a tank.
+
+pub(crate) mod slosh;
+pub(crate) mod tick;

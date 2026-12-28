@@ -67,7 +67,7 @@ impl GSSimTrailerRoll {
     }
 
     #[func]
-    fn set_braking(&mut self, fraction: f64, delta: f64) {
+    pub(crate) fn set_braking(&mut self, fraction: f64, delta: f64) {
         crate::calls::hit("GSSimTrailerRoll.set_braking");
         let Some(body) = self.trailer() else {
             return;
@@ -80,7 +80,7 @@ impl GSSimTrailerRoll {
     }
 
     #[func]
-    fn set_grip(&mut self, grip: f64) {
+    pub(crate) fn set_grip(&mut self, grip: f64) {
         crate::calls::hit("GSSimTrailerRoll.set_grip");
         for wheel in self.wheels.iter_mut().filter(|w| w.is_instance_valid()) {
             wheel.set_friction_slip((3.0 * grip) as f32);
@@ -180,7 +180,7 @@ impl GSSimBridgeDecks {
 
     /// A load of `mass` at `speed` and `position` (the route's frame) on whichever deck it is over.
     #[func]
-    fn bridge_report(&self, position: Vector3, mass: f64, speed: f64) {
+    pub(crate) fn bridge_report(&self, position: Vector3, mass: f64, speed: f64) {
         crate::calls::hit("GSSimBridgeDecks.bridge_report");
         if let Some(decks) = &self.decks {
             decks.report(position, mass, speed);
@@ -190,7 +190,7 @@ impl GSSimBridgeDecks {
     /// `[index, down, sag steps]` of each deck that moved a sag step or fell or stood since it was last sent, now
     /// marked as sent.
     #[func]
-    fn bridge_changes(&self) -> VarArray {
+    pub(crate) fn bridge_changes(&self) -> VarArray {
         crate::calls::hit("GSSimBridgeDecks.bridge_changes");
         self.decks
             .as_ref()
