@@ -107,7 +107,7 @@ impl GSSimNavPoly {
     /// Whether [param at] is over island [param island], within [param reach] metres up or down. False when this was
     /// not made with the islands.
     #[func]
-    fn on_island(&self, island: i32, at: Vector3, reach: f64) -> bool {
+    pub(crate) fn on_island(&self, island: i32, at: Vector3, reach: f64) -> bool {
         crate::calls::hit("GSSimNavPoly.on_island");
         self.index.as_ref().is_some_and(|x| {
             x.stands(v3(at), reach, |i| self.island_of.get(i) == Some(&island))

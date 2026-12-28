@@ -19,6 +19,7 @@ mod shot_turn;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod shots;
 pub(crate) mod surf_legs;
+pub(crate) mod surf_turns;
 mod toy_shots;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod whole_turn;
