@@ -162,12 +162,9 @@ struct Held<'a> {
 }
 
 impl<'a> Held<'a> {
-    fn new(rig: &Rig, k: &'a Keys, keys: &RigKeys) -> Self {
+    fn new(rig: &Rig, k: &'a Keys) -> Self {
         let def = in_hand(&rig.a);
         let rules = held::<Object>(&rig.me, &k.ads_rules);
-        if let Some(def) = &def {
-            aim_row(&rig.me, def, rig.aw, keys);
-        }
         Self {
             def,
             rules,
@@ -660,7 +657,11 @@ impl GSSimRigTurn {
             if let Some(mut view) = held::<Object>(&rig.me, &k._view) {
                 view.call(&k.set_sprinting, &[ctx.get(&k.sprinting)]);
             }
-            let mut hand = Held::new(rig, k, keys);
+            // The tick hands the def's aim row over; the single reads below take the rules as they stand.
+            if let Some(def) = in_hand(&rig.a) {
+                aim_row(&rig.me, &def, rig.aw, keys);
+            }
+            let mut hand = Held::new(rig, k);
             sprint_barrel(rig, &mut ctx, &mut hand, k);
             // The wall turns an aim only a use, a release or a bash reads: a trigger held inside the cadence casts no ray.
             if !(rig.aw && unread(rig, &command, &ctx, k, keys)) {
@@ -796,7 +797,7 @@ impl GSSimRigTurn {
     fn can_aim(&self, rig: Gd<Object>, command: Gd<Object>, ctx: Option<Gd<Object>>) -> bool {
         crate::calls::hit("GSSimRigTurn.can_aim");
         on(rig, |rig, k, keys| {
-            let mut hand = Held::new(rig, k, keys);
+            let mut hand = Held::new(rig, k);
             Some(can_aim(rig, &command, ctx.as_ref(), &mut hand, k, keys))
         })
         .unwrap_or(false)
@@ -806,8 +807,8 @@ impl GSSimRigTurn {
     #[func]
     fn aim_along_sprint_barrel(&self, rig: Gd<Object>, mut ctx: Gd<Object>) {
         crate::calls::hit("GSSimRigTurn.aim_along_sprint_barrel");
-        on(rig, |rig, k, keys| {
-            let mut hand = Held::new(rig, k, keys);
+        on(rig, |rig, k, _| {
+            let mut hand = Held::new(rig, k);
             sprint_barrel(rig, &mut ctx, &mut hand, k);
             Some(())
         });
@@ -817,8 +818,8 @@ impl GSSimRigTurn {
     #[func]
     fn aim_along_wall_barrel(&self, rig: Gd<Object>, mut ctx: Gd<Object>, bound: bool) {
         crate::calls::hit("GSSimRigTurn.aim_along_wall_barrel");
-        on(rig, |rig, k, keys| {
-            let mut hand = Held::new(rig, k, keys);
+        on(rig, |rig, k, _| {
+            let mut hand = Held::new(rig, k);
             wall_barrel(rig, &mut ctx, &mut hand, bound, k);
             Some(())
         });

@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::time::Instant;
 
 use godot::classes::{
-    CapsuleShape3D, CollisionObject3D, GDScript, Node3D, RefCounted, ResourceLoader,
+    CapsuleShape3D, GDScript, Node3D, RefCounted, ResourceLoader,
 };
 use godot::prelude::*;
 
@@ -973,13 +973,14 @@ pub(crate) fn body_mask(c: &Object3) {
 }
 
 fn mask(c: &Object3, k: &Keys) {
+    // `GSFpsBody` is a script object, not a collision node: its mask is a property.
     if let (Some(mut body), Some(tunables)) = (
-        held::<CollisionObject3D>(c, &k.body),
+        held::<Object>(c, &k.body),
         held::<Object>(c, &k.tunables),
     ) {
-        let mask = read::<i64>(&tunables, &k.collision_mask) as u32;
-        if body.get_collision_mask() != mask {
-            body.set_collision_mask(mask);
+        let mask = read::<i64>(&tunables, &k.collision_mask);
+        if read::<i64>(&body, &k.collision_mask) != mask {
+            body.set(&k.collision_mask, &mask.to_variant());
         }
     }
 }

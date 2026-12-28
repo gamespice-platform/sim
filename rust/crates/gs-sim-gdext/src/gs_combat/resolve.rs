@@ -187,6 +187,7 @@ names!(Keys {
     shots_refused = "_shots_refused",
     shots_resolved = "_shots_resolved",
     speed,
+    sets_near,
     sphere_observer,
     splash_damage,
     splash_hurts_owner,
@@ -967,7 +968,26 @@ impl Desk {
             .iter()
             .map(|n| Some(n.instance_id()) == mine)
             .collect();
-        self.pass_through(k, shot, &flight, &mut skip);
+        let mut tracer =
+            held::<Object>(&self.manager, &k.tracer).filter(|t| TRACERS.own(t) != 0);
+        // A tracer that posed the shot names the bodies that can hold the muzzle, except under the broad rule.
+        let posed = tracer.as_mut().is_some_and(|t| {
+            t.call(&k.begin_shot, &[shot.to_variant()]).booleanize()
+        });
+        let near = tracer
+            .as_mut()
+            .filter(|_| posed && !self.pure.rules.pass_through_team_mates)
+            .map(|t| {
+                // A copy of the manager's list keeps the element type `sets_near` asks for.
+                let out = self.manager.get(&k.set_list).call("duplicate", &[]);
+                out.call("clear", &[]);
+                t.call(&k.sets_near, &[flight.origin.to_variant(), out.clone()]);
+                any_dict::array(out.to::<AnyArray>())
+                    .iter_shared()
+                    .filter_map(|v| Some(v.try_to::<Option<Obj>>().ok()??.instance_id()))
+                    .collect::<Vec<InstanceId>>()
+            });
+        self.pass_through(k, shot, &flight, near.as_deref(), &mut skip);
         let scale: f64 = read(&self.manager, &k.penetration_scale);
         let pen = held::<Object>(shot, &k.penetration)
             .filter(|_| read(&self.manager, &k.penetration_enabled));
@@ -975,15 +995,12 @@ impl Desk {
             .as_ref()
             .and_then(|p| Round::open(k, &self.manager, p, scale));
 
-        if let Some(mut tracer) =
-            held::<Object>(&self.manager, &k.tracer).filter(|t| TRACERS.own(t) != 0)
-        {
+        if let Some(mut tracer) = tracer {
             let mut excluded = VarArray::new();
             for (node, _) in self.bodies.nodes.iter().zip(&skip).filter(|(_, s)| **s) {
                 excluded.push(&node.to_variant());
             }
             write(&mut self.trace, &k.exclude, excluded.clone());
-            tracer.call(&k.begin_shot, &[shot.to_variant()]);
             let scaled = pen
                 .filter(|_| flight.round.is_some())
                 .map_or(Variant::nil(), |mut p| {
@@ -1035,7 +1052,14 @@ impl Desk {
     }
 
     /// `pass_through_sets`: the bodies a shot does not see, by the game's policy or the team rules.
-    fn pass_through(&self, k: &Keys, shot: &Obj, flight: &Flight, skip: &mut [bool]) {
+    fn pass_through(
+        &self,
+        k: &Keys,
+        shot: &Obj,
+        flight: &Flight,
+        near_only: Option<&[InstanceId]>,
+        skip: &mut [bool],
+    ) {
         let policy = callable(&self.manager, &k.pass_through_fn);
         let at_muzzle = self.pure.rules.pass_through_team_mate_at_muzzle;
         let everywhere = self.pure.rules.pass_through_team_mates;
@@ -1043,6 +1067,9 @@ impl Desk {
             return;
         }
         for (at, skip) in skip.iter_mut().enumerate() {
+            if near_only.is_some_and(|n| !n.contains(&self.bodies.nodes[at].instance_id())) {
+                continue;
+            }
             let bounds = &self.bodies.sets[at];
             // The bounds first: nearly every body is far from the muzzle.
             let near = f64::from(vector(bounds.centre).distance_to(flight.origin)) <= bounds.radius;
@@ -2104,7 +2131,7 @@ impl GSSimCombatShots {
             };
             let flight = desk.flight(k, &shot);
             let mut skip = vec![false; desk.bodies.nodes.len()];
-            desk.pass_through(k, &shot, &flight, &mut skip);
+            desk.pass_through(k, &shot, &flight, None, &mut skip);
             for (node, _) in desk.bodies.nodes.iter().zip(&skip).filter(|(_, s)| **s) {
                 out.call("append", &[node.to_variant()]);
             }

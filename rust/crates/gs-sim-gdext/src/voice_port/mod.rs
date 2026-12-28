@@ -332,9 +332,14 @@ fn flag(entry: &VarDictionary, key: &str) -> bool {
 }
 
 fn number(entry: &VarDictionary, key: &str, or: f64) -> f64 {
+    // An int Variant does not convert to f64 by itself.
     entry
         .get(key)
-        .and_then(|v| v.try_to::<f64>().ok())
+        .and_then(|v| {
+            v.try_to::<f64>()
+                .ok()
+                .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
+        })
         .unwrap_or(or)
 }
 
