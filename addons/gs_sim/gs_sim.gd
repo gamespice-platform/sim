@@ -45,6 +45,7 @@ const MODULES := {
 	&"view_lights": &"GSSimViewLights",
 	&"tree_watch": &"GSSimTreeWatch",
 	&"tag_declutter": &"GSSimTagDeclutter",
+	&"health_tag": &"GSSimHealthTag",
 	&"fx_blood": &"GSSimFxBloodPool",
 	&"zee_pose": &"GSSimZeePose",
 	&"zee_wall": &"GSSimZeeWallView",
