@@ -3,7 +3,7 @@
 //! and the copy once.
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{MeshInstance3D, Node, Skeleton3D};
+use godot::classes::{Material, MeshInstance3D, Node, Skeleton3D};
 use godot::prelude::*;
 use std::rc::Rc;
 
@@ -11,6 +11,8 @@ use crate::names::{held, names, read, write};
 
 names!(Keys {
     mode, shown, hide_head, shadow_layers, _mesh_layers, _shrunk, _cap, _shadow, _make_cap, _make_shadow,
+    look, height, body, build, material_for, _mesh, first_person, _own, cap_colour, waist_colour,
+    tell_cap = "_tell_cap",
     head = "Head",
     hips = "Hips",
     abdomen = "Abdomen",
@@ -236,5 +238,49 @@ impl GSSimOwnView {
         }
         KEYS.with(|k| write(&mut own, &k._shrunk, PackedInt32Array::new()));
         apply(&mut own, skeleton, mesh);
+    }
+
+    /// `GSHumanoidFigure.recolour`: a new paint on the same body swaps the material, another body rebuilds.
+    #[func]
+    fn recolour(&self, mut figure: Gd<Object>, look: Option<Gd<Object>>) {
+        crate::calls::hit("GSSimOwnView.recolour");
+        let Some(look) = look else { return };
+        KEYS.with(|k| {
+            let old = held::<Object>(&figure, &k.look);
+            let mesh = held::<MeshInstance3D>(&figure, &k._mesh);
+            let same = old.is_some_and(|old| old.get(&k.body) == look.get(&k.body));
+            match mesh {
+                Some(mut mesh) if same => {
+                    figure.set(&k.look, &look.to_variant());
+                    figure.call(&k.tell_cap, &[]);
+                    let material = figure.call(&k.material_for, &[look.to_variant()]);
+                    if let Ok(material) = material.try_to::<Option<Gd<Material>>>() {
+                        mesh.set_material_override(material.as_ref());
+                    }
+                }
+                _ => {
+                    let height = figure.get(&k.height);
+                    figure.call(&k.build, &[look.to_variant(), height]);
+                }
+            }
+        });
+    }
+
+    /// Tells the own view the colour of the hips' cap; `assets` is `GSHumanoidAssets`.
+    #[func]
+    fn tell_cap(&self, figure: Gd<Object>, mut assets: Gd<Object>) {
+        crate::calls::hit("GSSimOwnView.tell_cap");
+        KEYS.with(|k| {
+            if read::<i64>(&figure, &k.first_person) != LEGS {
+                return;
+            }
+            let Some(look) = held::<Object>(&figure, &k.look) else {
+                return;
+            };
+            if let Some(mut own) = held::<Object>(&figure, &k._own) {
+                let colour = assets.call(&k.waist_colour, &[look.to_variant()]);
+                own.set(&k.cap_colour, &colour);
+            }
+        });
     }
 }

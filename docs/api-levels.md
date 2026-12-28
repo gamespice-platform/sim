@@ -283,3 +283,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 280 | GSSimFigureSteps.tune_from reads the figure tuning statics off the script; GSSimOwnView drops its own cap and shadow copy (GSHumanoidOwnView._drop_cap and _drop_shadow are gone) |
 | 281 | GSSimFigureTicks.replayed does a replayed pose's floor lift and foot plant (GSHumanoidFigure._on_a_floor and _lift_body are gone) |
 | 282 | GSSimViewArms.wrist_targets and hand_error (GSPlayerViewArms' tool and test readings, its GDScript hand maths is gone) |
+| 283 | GSSimOwnView.recolour and tell_cap, GSSimViewHand.curl_map |

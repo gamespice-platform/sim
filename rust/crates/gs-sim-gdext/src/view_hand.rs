@@ -80,4 +80,20 @@ impl GSSimViewHand {
         crate::calls::hit("GSSimViewHand.spread");
         self.fingers.spread
     }
+
+    /// The spread and each finger's curls by name, as `GSViewHand.curls` reports them.
+    #[func]
+    fn curl_map(&self) -> VarDictionary {
+        crate::calls::hit("GSSimViewHand.curl_map");
+        let at = self.curls();
+        let mut out = VarDictionary::new();
+        out.set(&StringName::from("spread"), self.fingers.spread);
+        for (finger, name) in ["thumb", "index", "middle", "ring", "pinky"]
+            .into_iter()
+            .enumerate()
+        {
+            out.set(&StringName::from(name), at[finger]);
+        }
+        out
+    }
 }
