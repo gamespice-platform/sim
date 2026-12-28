@@ -18,7 +18,7 @@ pub(super) const STEP: f64 = 0.4;
 pub(super) const GROUND: i64 = 0;
 pub(super) const AIR: i64 = 1;
 /// `MmGame`'s murderer side.
-const MURDERER: i64 = 2;
+pub(super) const MURDERER: i64 = 2;
 
 pub(super) fn v3(v: Vector3) -> Vec3 {
     Vec3 { x: v.x, y: v.y, z: v.z }

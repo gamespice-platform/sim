@@ -328,6 +328,19 @@ impl GSSimToyPush {
             .collect()
     }
 
+    /// `bearing` for everybody who stands: the toy, then the person, for each toy near a foot.
+    #[func]
+    fn bearing_all(&self, feet: PackedVector3Array) -> PackedInt32Array {
+        crate::calls::hit("GSSimToyPush.bearing_all");
+        let mut out: Vec<i32> = Vec::new();
+        for (who, at) in feet.as_slice().iter().enumerate() {
+            for toy in self.bearing(*at).as_slice() {
+                out.extend([*toy, who as i32]);
+            }
+        }
+        PackedInt32Array::from(out)
+    }
+
     /// The toys the box's tick has something to do for: all but those asleep where [method settle] left them, over
     /// [param kill_y].
     #[func]

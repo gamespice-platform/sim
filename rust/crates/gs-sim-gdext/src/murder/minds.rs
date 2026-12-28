@@ -810,6 +810,20 @@ impl GSSimMurderMinds {
         out
     }
 
+    /// Sends a stand-in to [param goal], past its opening thoughts, until [param until] seconds of the game's clock.
+    #[func]
+    fn send(&mut self, id: GString, goal: Vector3, until: f64) {
+        crate::calls::hit("GSSimMurderMinds.send");
+        let Some(m) = self.minds.get_mut(&id.to_string()) else {
+            godot_error!("GSSimMurderMinds.send: no mind for {id}");
+            return;
+        };
+        m.said_start = true;
+        m.goal = Some(v3(goal));
+        m.mode = Mode::Company;
+        m.picked_at = until;
+    }
+
     #[func]
     fn forget(&mut self, id: GString) {
         crate::calls::hit("GSSimMurderMinds.forget");

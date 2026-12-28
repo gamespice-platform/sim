@@ -6,7 +6,10 @@
 //! no call writes anything per tick but `due`, which remembers what it said was posed. To the
 //! script's bit (`gs_sim_doors::state`; the game's `HS_DOORS_VERIFY` holds the two together).
 
+use crate::doors::GSSimDoorReach;
+use godot::classes::{CollisionObject3D, Node3D, PhysicsServer3D, physics_server_3d::BodyState};
 use godot::prelude::*;
+use gs_sim_doors::Panel;
 use gs_sim_doors::state::{Body, Door, Motion, Spec, Swing, detour, due, open_near};
 use gs_sim_math::{Vec3, Xform};
 
@@ -179,6 +182,49 @@ impl GSSimDoorState {
             d.spec
                 .sweeps(v3(feet), radius, height, from, to, flipped(d, flip))
         })
+    }
+
+    /// Every door that moved since it was last posed, put where it is at [param tick]: its node of [param bodies], its body
+    /// in the physics server (a node's transform reaches it a frame late) and its panel in [param reach]. Returns how many.
+    #[func]
+    fn pose(&mut self, tick: i64, bodies: AnyArray, reach: Option<Gd<GSSimDoorReach>>) -> i64 {
+        crate::calls::hit("GSSimDoorState.pose");
+        due(&mut self.doors, tick, &mut self.due);
+        let mut reach = reach;
+        let mut server = PhysicsServer3D::singleton();
+        for &index in &self.due {
+            let index = index as usize;
+            let door = &self.doors[index];
+            let frame = door
+                .spec
+                .panel(door.swing.fraction(tick), door.swing.flip);
+            if let Some(reach) = &mut reach {
+                let size = door.spec.size;
+                reach.bind_mut().set_panel(
+                    index,
+                    Panel {
+                        frame,
+                        inverse: frame.affine_inverse(),
+                        size: Vec3::new(size[0] as f32, size[1] as f32, size[2] as f32),
+                    },
+                );
+            }
+            let Some(mut body) = bodies
+                .get(index)
+                .and_then(|body| body.try_to::<Gd<Node3D>>().ok())
+            else {
+                continue;
+            };
+            body.set_transform(tf(&frame));
+            if !body.is_inside_tree() {
+                continue;
+            }
+            let world = body.get_global_transform().to_variant();
+            if let Ok(solid) = body.try_cast::<CollisionObject3D>() {
+                server.body_set_state(solid.get_rid(), BodyState::TRANSFORM, &world);
+            }
+        }
+        self.due.len() as i64
     }
 
     /// The open swinging door whose panel the walk from [param at] to [param corner] crosses, or

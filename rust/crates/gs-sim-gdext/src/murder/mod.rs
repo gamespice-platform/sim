@@ -5,4 +5,5 @@ mod doors;
 mod gather;
 mod minds;
 mod roles;
+mod tick;
 mod walk;

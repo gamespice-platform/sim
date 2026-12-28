@@ -3,8 +3,7 @@
 //! The game writes a door's panel each time it poses it (`set_door`: the transform, its
 //! `affine_inverse()` from the engine, the box size), then asks `door_for` as often as it likes:
 //! one call instead of the script's per-door dictionary reads, inverse and clamps. The same
-//! index as the script to the bit (`gs_sim_doors`; the game's `headless_native_doors` and its
-//! `reach_verify` hold the two together).
+//! index a script loop over the panels would (`gs_sim_doors`).
 
 use godot::prelude::*;
 use gs_sim_doors::{Panel, Spot, door_for, near_swing};
@@ -23,6 +22,14 @@ impl GSSimDoorReach {
     /// The panels as posed, for a module that asks about many in one call.
     pub(crate) fn panels(&self) -> &[Panel] {
         &self.panels
+    }
+
+    /// Writes door `index`'s panel, making room for it.
+    pub(crate) fn set_panel(&mut self, index: usize, panel: Panel) {
+        if index >= self.panels.len() {
+            self.panels.resize(index + 1, Panel::default());
+        }
+        self.panels[index] = panel;
     }
 }
 
