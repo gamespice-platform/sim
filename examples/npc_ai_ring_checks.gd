@@ -37,10 +37,12 @@ static func run(check: Callable) -> void:
 	check.call(differ == 0, "%d ring places equal the script's to the bit" % asked, str(differ))
 	var pair := PackedVector3Array([Vector3.ONE, Vector3.ONE])
 	var plain := PackedFloat64Array([0.0, 4.0, 0.5, 1.0])
-	check.call(ring.call(&"place", Vector3.ZERO, pair, 0, Vector3.ONE, Vector3.ZERO, plain) == Vector3.INF,
-		"two waiters on one bearing are left to script", "")
-	check.call(ring.call(&"place", Vector3.ZERO, pair, -1, Vector3.ONE, Vector3.ZERO, plain) == Vector3.INF,
-		"a waiter not in the ring is left to script", "")
+	# Both wait on the bearing PI / 4: the first in the list takes the earlier half of the step, one outside the ring the middle.
+	for spot: Array in [[0, -0.25, "a tie goes to the earlier waiter"], [1, 0.25, "and the later one takes the other side"],
+			[-1, 0.0, "a waiter not in the ring is sent to the middle of the arc"]]:
+		var got: Vector3 = ring.call(&"place", Vector3.ZERO, pair, spot[0], Vector3.ONE, Vector3.ZERO, plain)
+		var heading: float = PI / 4.0 + spot[1]
+		check.call(got.is_equal_approx(Vector3(cos(heading), 0.0, sin(heading)) * 4.0), spot[2], str(got))
 	check.call(ring.call(&"place", Vector3.ZERO, pair, 0, Vector3.ONE, Vector3.ZERO, PackedFloat64Array()) == Vector3.INF,
 		"a short shape is refused", "")
 
