@@ -6,6 +6,7 @@ use godot::prelude::*;
 mod air_pose;
 #[cfg(feature = "audio")]
 mod ambience;
+mod anim_driver;
 #[cfg(feature = "arms")]
 mod any_dict;
 #[cfg(feature = "arms")]
