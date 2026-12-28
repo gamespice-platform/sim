@@ -1,6 +1,7 @@
 //! game-playlot's tick code ported on rust-all.
 
 mod after_move;
+mod entities;
 mod faces;
 mod flight;
 mod players;
