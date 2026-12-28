@@ -36,6 +36,7 @@ pub mod foot_plant;
 pub mod mind;
 pub mod moves;
 pub mod overlay;
+pub mod reload;
 pub mod secondary;
 pub mod skin;
 pub mod stand;

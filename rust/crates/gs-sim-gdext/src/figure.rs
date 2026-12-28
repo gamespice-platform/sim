@@ -1049,7 +1049,17 @@ impl GSSimFigurePose {
             bolt_back,
             bolt_roll,
             support: v3(support),
+            reload_kind: 0,
         });
+    }
+
+    /// The reload's choreography for the style just given (`gs_sim_figure::reload`), 0 the shared path.
+    #[func]
+    fn carry_reload(&mut self, kind: i64) {
+        crate::calls::hit("GSSimFigurePose.carry_reload");
+        if let Some(style) = self.carry_style.as_mut() {
+            style.reload_kind = u8::try_from(kind).unwrap_or(0);
+        }
     }
 
     /// The carry whose eases a short frame takes: weight drawn, sprint, phase, pitch, size, speed, 1

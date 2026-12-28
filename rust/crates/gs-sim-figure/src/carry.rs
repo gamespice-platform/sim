@@ -70,6 +70,8 @@ pub struct CarryStyle {
     pub bolt_back: f64,
     pub bolt_roll: f64,
     pub support: Vec3,
+    /// The reload's choreography ([`crate::reload`]), 0 for the shared magazine path.
+    pub reload_kind: u8,
 }
 
 /// One frame's state and arguments: the script's fields and `apply`'s.
@@ -190,6 +192,12 @@ pub fn carry<P: Pose>(
     turn = quat_slerp(turn, s.turns[3], f.reload as f32);
     grip = vlerp(grip, s.grips[4], f.swap);
     turn = quat_slerp(turn, s.turns[4], f.swap as f32);
+    if f.reload > 0.0
+        && let Some((cant, knock)) = crate::reload::gun(s.reload_kind, f.reload_time, f.reload)
+    {
+        grip = grip + quat_xform(turn, knock);
+        turn = quat_mul(turn, cant);
+    }
     // Ride the chest as the clip moves it.
     let chest_global = chain_pose(p, &body.chest_chain);
     let shoulder_global = chest_global.mul(&p.pose(body.shoulder));
@@ -388,6 +396,15 @@ fn support(
     if f.reload <= 0.0 {
         return fore;
     }
+    if let Some(hand) = crate::reload::hand(
+        s.reload_kind,
+        f.reload_time,
+        fore,
+        |point| gun.xform(point.scale(f.size)),
+        |point| to_skel.xform(chest + point.scale(f.size)),
+    ) {
+        return vlerp(fore, hand, f.reload);
+    }
     let well = gun.xform(WELL.scale(f.size));
     let belt = to_skel.xform(chest + BELT.scale(f.size));
     let t = f.reload_time / RELOAD_PATH;
@@ -480,6 +497,7 @@ mod tests {
             turns: [IDENTITY_Q; 5],
             follow: 0.5,
             support: Vec3::new(0.0, 0.0, -0.3),
+            reload_kind: 0,
             ..Default::default()
         }
     }
