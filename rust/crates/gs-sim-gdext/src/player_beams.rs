@@ -17,6 +17,7 @@ names!(Keys {
     controller,
     state,
     position,
+    crouch_fraction,
     global_position,
     places_itself = "_places_itself",
     lit = "_lit",
@@ -42,7 +43,7 @@ impl GSSimPlayerBeams {
                 .is_none_or(|health| read::<bool>(&health, &k.alive))
     }
 
-    fn origin(&self, player: &Gd<Object>, eye: f32, rise: f32) -> Option<Vector3> {
+    fn origin(&self, player: &Gd<Object>, eye: Vector2, rise: f32) -> Option<Vector3> {
         let k = &self.k;
         if read::<bool>(player, &k.riding) {
             let at: Vector3 = match held::<Object>(player, &k.ridden) {
@@ -53,14 +54,16 @@ impl GSSimPlayerBeams {
         }
         let controller = held::<Object>(player, &k.controller)?;
         let state = held::<Object>(&controller, &k.state)?;
-        Some(read::<Vector3>(&state, &k.position) + Vector3::new(0.0, eye, 0.0))
+        let crouch = read::<f64>(&state, &k.crouch_fraction).clamp(0.0, 1.0) as f32;
+        let up = eye.x + (eye.y - eye.x) * crouch;
+        Some(read::<Vector3>(&state, &k.position) + Vector3::new(0.0, up, 0.0))
     }
 }
 
 #[godot_api]
 impl GSSimPlayerBeams {
     /// Everybody's beam in `crowd` (`GSFlashlightCrowd`): `own` unlit, nobody lit unless `allowed`. `eye` is the eyes'
-    /// height over the feet, `rise` the beam's over a driven bus. The crowd's script hears of a switch and of somebody
+    /// height over the feet standing (x) and fully crouched (y), `rise` the beam's over a driven bus. The crowd's script hears of a switch and of somebody
     /// gone; it places the beams itself only when a subclass overrides `place`.
     #[func]
     fn place(
@@ -68,7 +71,7 @@ impl GSSimPlayerBeams {
         players: AnyDictionary,
         own: Option<Gd<Object>>,
         allowed: bool,
-        eye: f64,
+        eye: Vector2,
         rise: f64,
         mut crowd: Gd<Object>,
     ) {
@@ -84,7 +87,7 @@ impl GSSimPlayerBeams {
             let lit = allowed && Some(&player) != own.as_ref() && self.lit(&player);
             let changed = lit_now.get(&id) != Some(lit.to_variant());
             let at = if lit {
-                self.origin(&player, eye as f32, rise as f32).zip(aim(&player))
+                self.origin(&player, eye, rise as f32).zip(aim(&player))
             } else {
                 None
             };
