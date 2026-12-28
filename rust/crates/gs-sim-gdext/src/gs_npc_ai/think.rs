@@ -175,6 +175,11 @@ pub(crate) fn is_stock(brain: &Gd<Object>) -> bool {
     BRAIN.own(brain) & THINK == 0
 }
 
+/// Whether `script` or a base under the stock AI declares its own `_npc_think`.
+pub(crate) fn script_thinks_itself(script: Gd<godot::classes::Script>) -> bool {
+    BRAIN.own_script(script) & THINK != 0
+}
+
 /// `_npc_think(delta)`.
 pub(crate) fn run(b: &Gd<Object>, delta: f64) {
     KEYS.with(|k| run_with(k, b, delta));

@@ -152,6 +152,18 @@ fn turn(brain: &Gd<Object>, delta: f64) {
         crate::zz::brains::turn(brain, delta);
         return;
     }
+    #[cfg(all(
+        feature = "zombie",
+        feature = "figure",
+        feature = "present",
+        feature = "crowd",
+        feature = "brain",
+        feature = "survivors",
+        feature = "threat"
+    ))]
+    if crate::zz::pack_brain::turn(brain, delta) {
+        return;
+    }
     if think::is_stock(brain) {
         think::run(brain, delta);
     } else if steer_brain::is_stock(brain) {
