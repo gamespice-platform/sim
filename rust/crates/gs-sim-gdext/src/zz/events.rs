@@ -180,7 +180,7 @@ impl GSSimZzEvents {
                     let place = self.get_pos(r);
                     let q = r.read_quaternion(TURN_BITS);
                     let turn = Quaternion::new(q[0], q[1], q[2], q[3]);
-                    rows.push(&varray![id, place, turn].to_variant());
+                    rows.push(&varray![&id, &place, &turn].to_variant());
                 }
                 vec![rows.to_variant()]
             }
@@ -233,7 +233,7 @@ impl GSSimZzEvents {
                 for _ in 0..(r.read_bits(4) as usize).min(IMPACT_MAX) {
                     let point = self.get_pos(r);
                     let normal = get_normal(r);
-                    marks.push(&varray![point, normal].to_variant());
+                    marks.push(&varray![&point, &normal].to_variant());
                 }
                 vec![marks.to_variant()]
             }

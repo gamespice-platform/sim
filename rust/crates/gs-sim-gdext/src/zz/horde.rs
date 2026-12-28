@@ -26,6 +26,8 @@ const LOUDEST_AT: f64 = 7.0;
 const CROUCHED: f64 = 0.3;
 /// Cached survivors kept beyond the roster before the leavers are dropped.
 const SPARE: usize = 8;
+/// A survivor this close (m) to a zombie is a fight, not a snag.
+const FIGHT: f32 = 3.0;
 
 /// What is kept of one survivor from tick to tick, refilled in place.
 struct Kept {
@@ -116,6 +118,59 @@ fn loudness(state: &Gd<Object>) -> f64 {
     let heard = HEARD.0 + (HEARD.1 - HEARD.0) * (speed / LOUDEST_AT).clamp(0.0, 1.0);
     let crouched = read::<f64>(state, "crouch_fraction") > 0.001;
     if crouched { heard * CROUCHED } else { heard }
+}
+
+/// What a brain's own [param method] says; false for a brain without it.
+fn says(brain: &mut Gd<Object>, method: &str) -> bool {
+    brain.has_method(method) && brain.call(method, &[]).booleanize()
+}
+
+/// Whether a zombie chases, investigates or lures on a path it has not finished. Idle, at the boards, swinging,
+/// staggered, held up behind a shut gate or within [`FIGHT`] of a survivor it does not.
+fn walks(horde: &mut Gd<Object>, zombie: &Gd<Object>, here: &[Vector3]) -> bool {
+    let Some(mut brain) = object(zombie.get("brain")) else {
+        return false;
+    };
+    let state = brain.get("state").to_string();
+    // A special's brain names its walking states approach and retreat, never chase.
+    if !["chase", "investigate", "lure", "approach", "retreat"].contains(&state.as_str()) {
+        return false;
+    }
+    // At its place round a lure it stands by design.
+    if state == "lure" && says(&mut brain, "at_lure") {
+        return false;
+    }
+    let at = npc::position(zombie);
+    if here.iter().any(|spot| spot.distance_to(at) < FIGHT) {
+        return false;
+    }
+    // With no way to go (a shut gate between it and who it chases) it waits, which is the rule's doing and not a snag:
+    // only a mover with a path it does not follow is stuck.
+    let Some(mut path) = object(brain.get("path")) else {
+        return false;
+    };
+    let on_its_way = !path.get("partial").booleanize()
+        && path
+            .call("current", &[Vector3::INF.to_variant()])
+            .try_to::<Vector3>()
+            .is_ok_and(|goal| goal != Vector3::INF);
+    if !on_its_way {
+        return false;
+    }
+    if brain.get("bashing").booleanize() || says(&mut brain, "staggered") || says(&mut brain, "swinging") {
+        return false;
+    }
+    // At the boards, even between two blows or in the hop the body takes there.
+    let boarded = horde
+        .get("barricades")
+        .try_to::<VarDictionary>()
+        .is_ok_and(|all| !all.is_empty());
+    let Some(body) = object(zombie.get("node")).filter(|_| boarded) else {
+        return true;
+    };
+    let wish = body.get("wish");
+    let boards = horde.call("barricade_in_way", &[at.to_variant(), wish]);
+    boards.to_string().is_empty()
 }
 
 #[godot_api]
@@ -326,6 +381,50 @@ impl GSSimZzHorde {
     pub(crate) fn alive_ids(&self, survivors: VarDictionary) -> VarArray {
         crate::calls::hit("GSSimZzHorde.alive_ids");
         standing(&survivors).map(|(id, _)| id).collect()
+    }
+
+    /// Where every living survivor of [param survivors] stands.
+    #[func]
+    fn alive_places(&self, survivors: VarDictionary) -> PackedVector3Array {
+        crate::calls::hit("GSSimZzHorde.alive_places");
+        standing(&survivors)
+            .map(|(_, facts)| place(&facts, "position"))
+            .collect()
+    }
+
+    /// What the mover watch asks of the zombies [param ids]: `[places, whether each walks (1 or 0), kinds]`, one entry
+    /// an id. [param here] is where the living survivors stand.
+    #[func]
+    fn watched(&self, mut horde: Gd<Object>, ids: PackedInt64Array, here: PackedVector3Array) -> VarArray {
+        crate::calls::hit("GSSimZzHorde.watched");
+        let spawner = object(horde.get("spawner"));
+        let mut places = PackedVector3Array::new();
+        let mut goals = PackedByteArray::new();
+        let mut kinds = VarArray::new();
+        for &id in ids.as_slice() {
+            let zombie = spawner
+                .clone()
+                .and_then(|mut spawner| object(spawner.call("get_npc", &[id.to_variant()])));
+            let kind = zombie
+                .as_ref()
+                .and_then(|zombie| object(zombie.get("def")))
+                .map(|def| def.get("id").to_string())
+                .unwrap_or_default();
+            let special = !kind.is_empty() && kind != "common";
+            let kind = if special { "special" } else { "common" };
+            kinds.push(&StringName::from(kind).to_variant());
+            places.push(zombie.as_ref().map_or(Vector3::INF, npc::position));
+            let walks = zombie.is_some_and(|zombie| walks(&mut horde, &zombie, here.as_slice()));
+            goals.push(u8::from(walks));
+        }
+        varray![&places, &goals, &kinds]
+    }
+
+    /// Whether [param zombie] has somewhere to go and is going, with the living survivors standing at [param here].
+    #[func]
+    fn walks(&self, mut horde: Gd<Object>, zombie: Gd<Object>, here: PackedVector3Array) -> bool {
+        crate::calls::hit("GSSimZzHorde.walks");
+        walks(&mut horde, &zombie, here.as_slice())
     }
 
     /// How many of [param survivors] are alive.
