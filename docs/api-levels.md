@@ -232,3 +232,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 227 | `GSSimTps`: GameSpice Player Controller's third-person tick, look and camera rig frame. |
 | 228 | `GSSimSampler`: GameSpice Player Controller's first-person, touch and third-person device samplers. |
 | 229 | `GSSimSurfRide.steer`: a tick of gs-bot's surf ride (its end, the recorded row, the legs). |
+| 230 | `GSSimFlights.set_combat`, `set_passing`, `stuck_to`, `stuck_offset`, `cell` and `flat_world`: projectile sweeps, touches and bounces. `GSSimFcOwnCommand.fill`: the own command. |

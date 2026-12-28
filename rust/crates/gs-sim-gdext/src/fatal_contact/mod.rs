@@ -5,6 +5,8 @@ mod gun_turns;
 mod late_fires;
 mod net_apply;
 mod net_input;
+#[cfg(feature = "interp")]
+mod own_command;
 pub(crate) mod player_turn;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod posts;

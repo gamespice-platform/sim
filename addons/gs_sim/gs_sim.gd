@@ -209,6 +209,7 @@ const MODULES := {
 	&"fc_net_apply": &"GSSimFcNetApply",
 	&"fc_net_input": &"GSSimFcNetInput",
 	&"fc_late_fires": &"GSSimFcLateFires",
+	&"fc_own_command": &"GSSimFcOwnCommand",
 	&"fc_shot_turn": &"GSSimFcShotTurn",
 	&"fc_rewind": &"GSSimFcRewind",
 	&"fc_shots": &"GSSimFcShots",
