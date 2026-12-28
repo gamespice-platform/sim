@@ -201,6 +201,8 @@ mod flash_crowd;
 mod flash_petals;
 mod flashlight;
 #[cfg(feature = "present")]
+mod engine_notes;
+#[cfg(feature = "present")]
 mod player_beams;
 #[cfg(feature = "trace")]
 mod flat_trace;
