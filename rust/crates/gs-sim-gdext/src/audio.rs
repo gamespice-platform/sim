@@ -7,6 +7,7 @@
 //! to advance), so a script `advance()` between passes and the script's own suites see one state.
 
 use crate::ground_names::GroundNames;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{
     AudioStreamPlayer3D, CharacterBody3D, CollisionObject3D, Engine, Node3D,
     PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
@@ -285,6 +286,17 @@ impl IRefCounted for GSSimAudioSteps {
 
 #[godot_api]
 impl GSSimAudioSteps {
+    /// Whether `bodies` are exactly the keys of `followed` (a `keep()` call's usual frame), so the script has nobody to
+    /// add or drop. Equal sizes and every body followed is the same set when no body repeats.
+    #[func]
+    fn follows(&self, bodies: AnyArray, followed: AnyDictionary) -> bool {
+        crate::calls::hit("GSSimAudioSteps.follows");
+        bodies.len() == followed.len()
+            && bodies
+                .iter_shared()
+                .all(|b| b.try_to::<Gd<Node3D>>().is_ok() && followed.contains_key(&b))
+    }
+
     /// Loads the packed footstep pass: `keys` the script's body keys in order, `state` their states (`STEP_STRIDE`
     /// values each: last x, y, z, travelled, air, grounded) and `grounded` each body's `grounded` callable or null.
     /// The state is held here from now on; `steps_state` reads it back.
