@@ -597,6 +597,18 @@ impl GSSimWorldAwake {
         PackedFloat64Array::from(all.as_slice())
     }
 
+    /// How far into [param slot]'s reload, 0 to 1 per cycle; -1 when none is showing.
+    #[func]
+    fn reload_fraction(&self, slot: i64) -> f64 {
+        crate::calls::hit("GSSimWorldAwake.reload_fraction");
+        match self.slots.get(slot as usize) {
+            Some(Some(s)) if s.gun.reload.blend > 0.0 => {
+                (s.gun.reload.time / s.gun.reload.period).rem_euclid(1.0)
+            }
+            _ => -1.0,
+        }
+    }
+
     /// Whether [param slot]'s person has the support point (true) or was told to let go.
     #[func]
     fn support_sent(&self, slot: i64) -> bool {
