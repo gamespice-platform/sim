@@ -61,11 +61,7 @@ fn down(action: &StringName) -> bool {
 }
 
 fn bit(buttons: i64, bit: i64, on: bool) -> i64 {
-    if on {
-        buttons | bit
-    } else {
-        buttons & !bit
-    }
+    if on { buttons | bit } else { buttons & !bit }
 }
 
 /// The weapon in slot `at` of an arsenal, or `None` when the slot is empty.

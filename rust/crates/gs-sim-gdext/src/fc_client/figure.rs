@@ -393,7 +393,14 @@ pub(crate) fn animate(
     // A replicated pitch arrives 0..360: just below level reads 359.9. Your own legs never follow the look
     // (`GSHumanoidOwnView.THIRD` is 0).
     let third = field::<i64>(&figure, &k.first_person).unwrap_or(0) == 0;
-    motion.set("aim", if third { wrap_deg(now.pitch).to_radians() } else { 0.0 });
+    motion.set(
+        "aim",
+        if third {
+            wrap_deg(now.pitch).to_radians()
+        } else {
+            0.0
+        },
+    );
     figure.call(&k.set_motion, &[motion.to_variant()]);
 
     // No gun is drawn on a rider, so its arms hold none.
