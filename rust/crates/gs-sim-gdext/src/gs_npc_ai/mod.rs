@@ -7,10 +7,14 @@ mod machine;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod character;
 #[cfg(feature = "npc_ai_think")]
+pub(crate) mod game_leaf;
+#[cfg(feature = "npc_ai_think")]
 pub(crate) mod leaves;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod motion;
 pub(crate) mod npc;
+#[cfg(feature = "npc_ai_think")]
+mod soldier_leaf;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod steer_brain;
 #[cfg(feature = "npc_ai_think")]

@@ -63,7 +63,10 @@ struct Names {
     weapons: StringName,
     flashlight_ready: StringName,
     player_id: StringName,
+    node: StringName,
     at: Variant,
+    prop: Variant,
+    until: Variant,
 }
 
 impl Names {
@@ -93,7 +96,10 @@ impl Names {
             weapons: n("weapons"),
             flashlight_ready: n("flashlight_ready"),
             player_id: n("player_id"),
+            node: n("node"),
             at: GString::from("at").to_variant(),
+            prop: GString::from("prop").to_variant(),
+            until: GString::from("until").to_variant(),
         }
     }
 }
@@ -341,15 +347,31 @@ impl GSSimWipeoutWatch {
         PackedInt32Array::from(out)
     }
 
-    /// Who each of [param bodies] (thrown props, null for one to skip) is touching at [param pace] or faster: `[seat,
-    /// place in bodies]` pairs, in the bodies' order.
+    /// What the props of [param thrown] (instance id to `{"prop", "until"}`) meet at [param tick]: `[gone, hits]`.
+    /// `gone` holds the ids whose prop is removed or past `until`, for the game to forget; `hits` is `[seat, id]` pairs,
+    /// one for each player a prop moving at [param pace] or faster is touching, in the table's order.
     #[func]
-    fn struck(&self, players: AnyArray, bodies: AnyArray, pace: f64) -> PackedInt32Array {
-        crate::calls::hit("GSSimWipeoutWatch.struck");
-        let mut middles: Option<Vec<(i32, Vector3)>> = None;
-        let mut out: Vec<i32> = Vec::new();
-        for (i, body) in bodies.iter_shared().enumerate() {
-            let Ok(body) = body.try_to::<Gd<godot::classes::RigidBody3D>>() else {
+    fn thrown(&self, players: AnyArray, thrown: AnyDictionary, tick: i64, pace: f64) -> VarArray {
+        crate::calls::hit("GSSimWipeoutWatch.thrown");
+        let k = &self.k;
+        let mut middles: Option<Vec<(i64, Vector3)>> = None;
+        let (mut gone, mut hits) = (PackedInt64Array::new(), PackedInt64Array::new());
+        for (id, record) in crate::any_dict::read(thrown).iter_shared() {
+            let (Ok(id), Ok(record)) = (id.try_to::<i64>(), record.try_to::<AnyDictionary>()) else {
+                continue;
+            };
+            let prop = record.get(&k.prop).and_then(|v| v.try_to::<Obj>().ok());
+            let until = record.get(&k.until).and_then(|v| v.try_to::<i64>().ok());
+            let node = prop
+                .filter(|p| field(p, &k.alive).unwrap_or(false))
+                .map(|p| p.get(&k.node))
+                .filter(|_| until.is_some_and(|until| tick <= until));
+            let Some(node) = node else {
+                gone.push(id);
+                continue;
+            };
+            // A freed node, or a prop that is not a rigid body, meets nobody.
+            let Ok(body) = node.try_to::<Gd<godot::classes::RigidBody3D>>() else {
                 continue;
             };
             if f64::from(body.get_linear_velocity().length()) < pace {
@@ -365,17 +387,18 @@ impl GSSimWipeoutWatch {
                         if !self.plays(&p) {
                             return None;
                         }
-                        Some((seat as i32, feet_of(self.values(&p)?.as_slice()) + MIDDLE))
+                        Some((seat as i64, feet_of(self.values(&p)?.as_slice()) + MIDDLE))
                     })
                     .collect()
             });
             for (seat, middle) in middles.iter() {
                 if middle.distance_to(at) <= THROWN_REACH {
-                    out.extend([*seat, i as i32]);
+                    hits.push(*seat);
+                    hits.push(id);
                 }
             }
         }
-        PackedInt32Array::from(out)
+        varray![gone, hits]
     }
 
     /// Everybody playing walks against the loose toys of [param toys] (a `GSPropBodyBox`), in one push.

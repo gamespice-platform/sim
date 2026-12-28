@@ -19,6 +19,9 @@ use gs_sim_npcai::tree::{Host, Kind, Node as Step, Status, Tree};
 
 use rules::Rule;
 
+#[cfg(feature = "npc_ai_think")]
+use crate::gs_npc_ai::game_leaf;
+
 /// One planned script node and the callables of a leaf.
 struct Bound {
     node: Gd<RefCounted>,
@@ -27,6 +30,9 @@ struct Bound {
     on_abort: Callable,
     condition: bool,
     rule: Option<Rule>,
+    /// A leaf run here, with no callable unless a subclass defines one for it.
+    #[cfg(feature = "npc_ai_think")]
+    native: Option<game_leaf::Leaf>,
     /// A composite's own `_children`, to notice one added.
     children: Option<AnyArray>,
 }
@@ -64,6 +70,8 @@ impl Bound {
             GSSimNpcAiTree::SELECTOR => Kind::Selector,
             GSSimNpcAiTree::SEQUENCE => Kind::Sequence,
             GSSimNpcAiTree::CONDITION | GSSimNpcAiTree::ACTION => Kind::Leaf,
+            #[cfg(feature = "npc_ai_think")]
+            GSSimNpcAiTree::NATIVE => Kind::Leaf,
             _ if rule.is_some() => Kind::Rule,
             _ => Kind::Opaque,
         };
@@ -74,6 +82,7 @@ impl Bound {
             run: match code {
                 GSSimNpcAiTree::CONDITION => callable(&node, "test"),
                 GSSimNpcAiTree::ACTION => callable(&node, "act"),
+                GSSimNpcAiTree::NATIVE => callable(&node, "hook"),
                 _ => Callable::invalid(),
             },
             on_abort: if code == GSSimNpcAiTree::ACTION {
@@ -83,6 +92,13 @@ impl Bound {
             },
             condition: code == GSSimNpcAiTree::CONDITION,
             rule,
+            #[cfg(feature = "npc_ai_think")]
+            native: (code == GSSimNpcAiTree::NATIVE).then(|| game_leaf::Leaf {
+                op: node.get("op").try_to().unwrap_or(-1),
+                speed_scale: node.get("speed_scale").try_to().unwrap_or(1.0),
+                radius: node.get("radius").try_to().unwrap_or(0.0),
+                spacing: node.get("spacing").try_to().unwrap_or(0.0),
+            }),
             children: composite
                 .then(|| node.get("_children").try_to::<AnyArray>().ok())
                 .flatten(),
@@ -151,11 +167,23 @@ impl Walk<'_> {
 }
 
 impl Host for Walk<'_> {
-    pub(crate) fn tick(&self, at: usize) -> Status {
+    fn tick(&self, at: usize) -> Status {
         let bound = &self.plan.bound[at];
         if self.plan.tree.nodes[at].kind == Kind::Opaque {
             let mut node = bound.node.clone();
             return status_of(&self.script(|args| node.call(&self.plan.names.tick, args)));
+        }
+        #[cfg(feature = "npc_ai_think")]
+        if let Some(leaf) = bound.native.as_ref().filter(|_| !bound.run.is_valid()) {
+            let said = game_leaf::run(leaf, &self.ctx);
+            // An override hook the leaf called may have touched the tree.
+            if self.plan.dirty.get() {
+                self.plan.pull();
+            }
+            return match said {
+                game_leaf::Said::Yes(yes) => passed(yes),
+                game_leaf::Said::Status(raw) => Status::from_raw(raw).unwrap_or(Status::Failure),
+            };
         }
         if !bound.run.is_valid() {
             return Status::Failure;
@@ -279,6 +307,9 @@ impl GSSimNpcAiTree {
     /// Run whole in script. The codes above it are the rules of `GSNpcAiNode.Kind`.
     #[constant]
     const OPAQUE: i32 = 4;
+    /// A `GSNpcAiNativeLeaf`, run here.
+    #[constant]
+    const NATIVE: i32 = 19;
 
     /// The stock `_tick` of one script node, a [param kind] of [method load], with its children ticked in script. For a
     /// class that calls it from a `_tick` of its own; the caller's `tick` keeps `is_running` and `last_status`.

@@ -3,7 +3,7 @@
 //! per player. A behaviour that names none (a script that overrides either method) is called as before.
 //!
 //! Still the game's, called back: `ensure_game_ticked` once a tick, and for the one predicted player its controller's
-//! step and `pull`.
+//! step and `pull` (which a game whose pull is a native of its own hands over with `pull_by`).
 //!
 //! A game whose tick is not that shape hands a half to a native of its own (`input_by`, `step_by`).
 
@@ -32,6 +32,7 @@ struct Names {
     buttons: StringName,
     player: StringName,
     bridge: StringName,
+    pull_native: StringName,
 }
 
 impl Default for Names {
@@ -42,6 +43,7 @@ impl Default for Names {
             buttons: "buttons".into(),
             player: "player".into(),
             bridge: "bridge".into(),
+            pull_native: "pull_native".into(),
         }
     }
 }
@@ -93,6 +95,8 @@ pub struct GSSimNetPlayerWork {
     input_by: Option<(Gd<Object>, StringName, bool)>,
     /// The game's own native for the whole tick, its method, and the script whose `timer_scale` goes with it.
     step_by: Option<(Gd<Object>, StringName, Gd<Object>)>,
+    /// The native of the predicted player's `pull`, its method, and the script whose `timer_scale` goes with it.
+    pull_by: Option<(Gd<Object>, StringName, Gd<Object>)>,
     base: Base<RefCounted>,
 }
 
@@ -140,7 +144,21 @@ impl GSSimNetPlayerWork {
             }
         }
         if behaviour.is_instance_valid() {
-            behaviour.clone().call("pull", &[]);
+            self.pull(behaviour);
+        }
+    }
+
+    /// The stepped player back onto its behaviour: the native of [`Self::pull_by`] when the behaviour says its `pull`
+    /// is the game's own (`pull_native`), else its `pull`, so an override still runs.
+    fn pull(&self, behaviour: &Gd<Object>) {
+        match self.pull_by.as_ref() {
+            Some((native, method, scale)) if behaviour.get(&self.names.pull_native).booleanize() => {
+                let scale = scale.get("timer_scale");
+                native.clone().call(method, &[behaviour.to_variant(), scale]);
+            }
+            _ => {
+                behaviour.clone().call("pull", &[]);
+            }
         }
     }
 
@@ -239,6 +257,14 @@ impl GSSimNetPlayerWork {
     fn step_by(&mut self, native: Gd<Object>, method: StringName, scale: Gd<Object>) {
         crate::calls::hit("GSSimNetPlayerWork.step_by");
         self.step_by = Some((native, method, scale));
+    }
+
+    /// The predicted player's `pull` goes to `native.method(behaviour, timer_scale)` for a behaviour whose
+    /// `pull_native` is true, the scale read from `scale`.
+    #[func]
+    fn pull_by(&mut self, native: Gd<Object>, method: StringName, scale: Gd<Object>) {
+        crate::calls::hit("GSSimNetPlayerWork.pull_by");
+        self.pull_by = Some((native, method, scale));
     }
 
     /// A fresh or replayed command onto `behaviour` and its player. An input that is not the game's changes nothing.
