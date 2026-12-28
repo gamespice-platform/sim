@@ -92,6 +92,18 @@ impl GSSimNavPoly {
             .map_or(-1, |i| i as i64)
     }
 
+    /// The triangles of [param islands] by grid cell, as `GSSimAhead.set_course` takes a course's landing.
+    #[func]
+    fn island_triangles(&self, islands: PackedInt32Array) -> PackedFloat64Array {
+        crate::calls::hit("GSSimNavPoly.island_triangles");
+        let wanted = islands.as_slice();
+        self.index.as_ref().map_or_else(PackedFloat64Array::new, |x| {
+            PackedFloat64Array::from(x.triangle_rows(|i| {
+                self.island_of.get(i).is_some_and(|own| wanted.contains(own))
+            }))
+        })
+    }
+
     /// Whether [param at] is over island [param island], within [param reach] metres up or down. False when this was
     /// not made with the islands.
     #[func]
