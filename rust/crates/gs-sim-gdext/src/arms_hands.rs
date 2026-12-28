@@ -18,7 +18,7 @@ const TWO: i64 = 2;
 const UNARMED: i64 = 4;
 const FREE: i64 = 8;
 
-fn hold(at: &[Vector3]) -> Hold {
+pub(crate) fn hold(at: &[Vector3]) -> Hold {
     Hold {
         forward: v3(at[0]),
         up: v3(at[1]),

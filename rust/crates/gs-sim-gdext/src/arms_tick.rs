@@ -2,11 +2,14 @@
 //! keeps its settings and its state as script fields, so tools and hosts read them as before; only one-time work (the fit,
 //! the bone tables, a clip's trunk) is asked of the script.
 
-use crate::arms::GSSimViewArms;
+use crate::arms::{GSSimViewArms, pxf, v3};
+use crate::arms_hands::hold;
+use crate::arms_pass::engine_v;
 use crate::names::{held, names, read, write};
 use crate::view_hand::GSSimViewHand;
 use godot::classes::{Camera3D, Engine, MeshInstance3D, Skeleton3D};
 use godot::prelude::*;
+use gs_sim_arms::hands::{NOWHERE, kept_deep, mitt_wrist, scale_y, wrist};
 use std::rc::Rc;
 
 names!(Keys {
@@ -884,6 +887,39 @@ impl Tick {
         Some([aimed[2], aimed[1]])
     }
 
+    /// Where each wrist goes on `grip`: [firing, support], NOWHERE for what there is not. The tick's own
+    /// maths (`aim_hands`) on a grip that need not be the held one.
+    fn targets(&self, grip: &Grip) -> [Vector3; 2] {
+        let k = &self.k;
+        let view = pxf(&self.node.get_global_transform());
+        let mut wrists = [NOWHERE; 2];
+        let count = if grip.two { 2 } else { 1 };
+        let at = [grip.grip_world(), grip.support_world()];
+        if self.on(&k.real_hands) && self.hands().len() == 2 {
+            let rows = self.hand_rows(grip);
+            let s = self.life_size() * scale_y(&view);
+            for hand in 0..count {
+                let [forward, up] = grip.axes(hand, k);
+                let row = &rows[hand];
+                wrists[hand] = wrist(
+                    v3(at[hand]),
+                    &hold(&[forward, up, row.palm(), row.fingers()]),
+                    v3(row.centre()),
+                    s,
+                    row.size(),
+                    hand == 1,
+                );
+            }
+        } else {
+            let palm = v3(self.vec(&k.palm_offset));
+            for hand in 0..count {
+                wrists[hand] = mitt_wrist(v3(at[hand]), &view, palm, hand == 1);
+            }
+        }
+        kept_deep(&mut wrists, &view, self.real(&k.hand_min_depth));
+        wrists.map(engine_v)
+    }
+
     /// A real hand's drawn size against the figure's.
     fn life_size(&self) -> f64 {
         let k = &self.k;
@@ -1264,6 +1300,52 @@ fn bend(hand: &mut Gd<Node3D>, row: &Row, rate: f64, k: &Keys) {
 
 #[godot_api(secondary)]
 impl GSSimViewArms {
+    /// `GSPlayerViewArms.wrist_targets` (tools and tests): the wrists' targets on `grip`.
+    #[func]
+    fn wrist_targets(arms: Gd<Node3D>, grip: Gd<Object>) -> PackedVector3Array {
+        crate::calls::hit("GSSimViewArms.wrist_targets");
+        let k = KEYS.with(Rc::clone);
+        let grip = Grip::read(grip, &k);
+        PackedVector3Array::from(Tick::new(arms, k).targets(&grip))
+    }
+
+    /// `GSPlayerViewArms.hand_error`: metres from each wrist to its target on `grip`, the worst of the
+    /// two; -1 when the arms are not shown on that grip.
+    #[func]
+    fn hand_error(arms: Gd<Node3D>, grip: Option<Gd<Object>>) -> f64 {
+        crate::calls::hit("GSSimViewArms.hand_error");
+        let k = KEYS.with(Rc::clone);
+        let (Some(grip), true) = (grip, read::<bool>(&arms, &k.shown)) else {
+            return -1.0;
+        };
+        let grip = Grip::read(grip, &k);
+        let Some(mut figure) = held::<Node3D>(&arms, &k.arms) else {
+            return -1.0;
+        };
+        if grip.anchor.is_none() || !figure.has_method(&k.skeleton) {
+            return -1.0;
+        }
+        let Ok(skeleton) = figure.call(&k.skeleton, &[]).try_to::<Gd<Skeleton3D>>() else {
+            return -1.0;
+        };
+        let targets = Tick::new(arms, k).targets(&grip);
+        let world = skeleton.get_global_transform();
+        let mut worst = 0.0_f64;
+        for (bone, target) in ["Middle1.R", "Middle1.L"]
+            .into_iter()
+            .zip(targets)
+            .take(if grip.two { 2 } else { 1 })
+        {
+            let bone = skeleton.find_bone(bone);
+            if bone < 0 {
+                return -1.0;
+            }
+            let at = world * skeleton.get_bone_global_pose(bone).origin;
+            worst = worst.max(f64::from(at.distance_to(target)));
+        }
+        worst
+    }
+
     /// Poses the arms node `arms` for one tick of `delta` seconds at `speed` metres a second.
     #[func(gd_self)]
     fn tick(this: Gd<Self>, arms: Gd<Node3D>, speed: f64, delta: f64) {
