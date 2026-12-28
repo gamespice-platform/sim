@@ -4,7 +4,7 @@
 //! after this. Drawn only.
 
 use crate::body::Wall;
-use crate::moves::{Bones, Frame, length, turn, v};
+use crate::moves::{Bones, Frame, feet_on_shins, keep_feet, length, turn, v};
 use crate::{Pose, global_pose, two_bone_to};
 use gs_sim_math::{Vec3, Xform, clampf};
 
@@ -107,6 +107,7 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, r: &WallRun) {
     let roll = f64::from(r.wall.normal.y.clamp(-1.0, 1.0))
         .asin()
         .to_degrees();
+    let feet = feet_on_shins(p, &b.legs);
     if r.hips > 0.0 {
         let middle = (off(at(p, b.legs[0].upper)) + off(at(p, b.legs[1].upper))) * 0.5;
         let carry = clampf(middle - r.hips * leg, -CARRY_MOST * leg, CARRY_MOST * leg) * w;
@@ -143,6 +144,7 @@ pub fn apply<P: Pose>(p: &mut P, b: &Bones, to_figure: &Xform, r: &WallRun) {
             turn(p, hand, toward, -(bend - roll * w));
         }
     }
+    keep_feet(p, &b.legs, &feet);
     if r.sole != 0.0 {
         for l in &b.legs {
             turn(p, l.end, toward, -(r.sole - roll).max(0.0) * w);
@@ -343,6 +345,19 @@ mod tests {
                     let clear = from(a.upper);
                     assert!(clear > 0.11, "{side} {roll}: shoulder {clear}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn the_feet_stay_on_the_shins() {
+        for side in [-1.0, 1.0] {
+            let (mut p, b) = body();
+            apply(&mut p, &b, &id(), &run(side, 0.4, 25.0));
+            for l in &b.legs {
+                let shin = global_pose(&p, l.lower).xform(l.end_local);
+                let gap = (global_pose(&p, l.end).origin - shin).length();
+                assert!(gap < 0.001, "{side}: {gap}");
             }
         }
     }
