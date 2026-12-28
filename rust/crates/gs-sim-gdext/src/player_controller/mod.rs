@@ -2,6 +2,7 @@
 
 #[cfg(feature = "motor")]
 pub(crate) mod batch_loop;
+mod tps;
 pub(crate) mod view;
 pub(crate) mod view_motion;
 pub(crate) mod wall_probe;

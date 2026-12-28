@@ -229,3 +229,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 224 | `GSSimInputBatch.push_own`, `encode_own` and `GSSimFcNetInput.sanitise`: Fatal Contact's command object read, packed and bounded without a script call; `GSSimInputWire` and gs-net's server tick use the same readers. |
 | 225 | `GSSimKillViewBatch.take` writes the rows it records from; `settle`, `write`, `record`, `record_told` and `due` are gone. |
 | 226 | `GSSimFcTouch.crosshair_kind` and `assist_targets`: what Fatal Contact's touch controls ask every frame. |
+| 227 | `GSSimTps`: GameSpice Player Controller's third-person tick, look and camera rig frame. |
