@@ -121,6 +121,8 @@ pub struct CarryState {
     pub eases: CarryEases,
     /// Metres a wall ahead takes from the gun's reach.
     pub wall: f64,
+    /// How far this frame's stride swings the elbows ([`crate::secondary::Secondary::elbow_swing`]).
+    pub swing: f64,
     pub kick_of: CarryKick,
     /// The share of the aim stance a shot not down the sights leaves out (0 = none, 1 = it stays at the ready).
     pub shot_low: f64,
@@ -256,6 +258,7 @@ impl CarryState {
             support: d.support,
             wall: self.wall,
             bash: self.bash_at(),
+            swing: self.swing,
         }
     }
 }

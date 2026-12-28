@@ -78,6 +78,8 @@ const KICK: f64 = 1.0 / 0.441;
 /// The head snap's spring, and the start speed per degree and rad/s that reaches its peak (zeta 0.5).
 const SNAP_W: f64 = 9.0;
 const SNAP_KICK: f64 = 1.0 / 0.546;
+/// The shoulders' spring after the stride: soft enough that a foot strike is no jerk in the elbows.
+const ARM_W: f64 = 16.0;
 const SUBSTEP: f64 = 1.0 / 120.0;
 const MAX_STEP: f64 = 0.1;
 /// Seconds the eyes take to follow a change in the head's pitch; a stride's nod is quicker and is taken out.
@@ -201,6 +203,12 @@ pub struct Secondary {
     follow_side: [f64; 2],
     nod: [f64; 2],
     chest_stride: [f64; 2],
+    /// Degrees a full stride swings the shoulders by, and the stride as they follow it.
+    arm_deg: f64,
+    arm_stride: [f64; 2],
+    /// How far a full stride swings the elbows' pull, and what the last draw gave.
+    elbow: f64,
+    elbows: f64,
     sway: [f64; 2],
     /// The clock and the followed pitch of the head (degrees, forward) at the last draw.
     eyes: Option<(f64, f64)>,
@@ -350,6 +358,7 @@ impl Secondary {
     pub fn step(&mut self, delta: f64, m: &Motion) {
         let t = self.tune;
         let dt = if delta < MAX_STEP { delta } else { MAX_STEP };
+        self.elbows = 0.0;
         if dt <= 0.0 {
             return;
         }
@@ -480,6 +489,9 @@ impl Secondary {
             let shrug_to = self.brace.step(h);
             spring(&mut self.shrug, shrug_to, 12.0, 0.75, h);
             spring(&mut self.snap, 0.0, SNAP_W, 0.5, h);
+            if self.arm_deg > 0.0 || self.elbow > 0.0 {
+                spring(&mut self.arm_stride, stride_to, ARM_W, 0.8, h);
+            }
             if shape.overlap > 0.0 || shape.strafe_hip_deg != 0.0 || shape.hip_sway_m != 0.0 {
                 spring(&mut self.strafe, travel, 9.0 * quick, 0.8, h);
                 spring(&mut self.follow_lean, lean_to, 6.5 * quick, 1.0, h);
@@ -531,6 +543,21 @@ impl Secondary {
         }
     }
 
+    /// A held gun's arms against the legs, on their own spring: degrees a full stride swings the shoulders, and
+    /// how far it swings the elbows' pull over their pull down. 0 and 0 (the start) is off. The gun is placed from
+    /// the chest, so the elbows move and the gun does not.
+    pub fn arm_swing(&mut self, deg: f64, elbow: f64) {
+        if deg.is_finite() && elbow.is_finite() {
+            self.arm_deg = clampf(deg, 0.0, 45.0);
+            self.elbow = clampf(elbow, 0.0, 2.0);
+        }
+    }
+
+    /// What the last draw swings the elbows' pull by: the support arm's back, the gun arm's forward. 0 when it drew nothing.
+    pub fn elbow_swing(&self) -> f64 {
+        self.elbows
+    }
+
     /// Makes a hit's shrug a brace of its own: the shoulders rise `deg` degrees `wait` seconds after the hit
     /// and stay up for `hold`. No degrees (the start) is the single jolt at the moment of the hit.
     pub fn shrug_brace(&mut self, deg: f64, wait: f64, hold: f64) {
@@ -564,6 +591,7 @@ impl Secondary {
         self.follow_side = [0.0; 2];
         self.nod = [0.0; 2];
         self.chest_stride = [0.0; 2];
+        self.arm_stride = [0.0; 2];
         self.sway = [0.0; 2];
         self.eyes = None;
         self.stride = 0.0;
@@ -585,6 +613,7 @@ impl Secondary {
         let t = self.tune;
         let c = self.shape;
         let w = t.amount * self.weight * clampf(fade, 0.0, 1.0);
+        self.elbows = 0.0;
         if w <= 0.001 || f64::from(determinant(&to_figure.rows)).abs() < 1e-9 {
             self.rest_pelvis(pose);
             return false;
@@ -664,6 +693,9 @@ impl Secondary {
         let lead = -lag * t.head_lead;
         let gaze_yaw = -body_yaw * t.head_level * 0.5 + lead * 0.5;
         let gaze_roll = body_roll * t.head_level * 0.5;
+        // The swing a steadied chest no longer gives the arms goes on at the shoulders.
+        let arms = self.arm_stride[0] * self.arm_deg * self.held;
+        self.elbows = self.arm_stride[0] * self.elbow * self.held * w;
         let turn = |x: f64, y: f64, z: f64| Vec3::new(x as f32, y as f32, z as f32);
         let turns = [
             turn(-fwd_a, yaw_a, -roll_a + hips_roll),
@@ -680,8 +712,8 @@ impl Secondary {
                 gaze_yaw,
                 gaze_roll + 1.5 * self.own(6) + 0.35 * snap,
             ),
-            turn(0.0, 0.0, -shrug - lift - 1.5 * self.own(12)),
-            turn(0.0, 0.0, shrug + lift + 1.5 * self.own(13)),
+            turn(0.0, arms, -shrug - lift - 1.5 * self.own(12)),
+            turn(0.0, arms, shrug + lift + 1.5 * self.own(13)),
         ];
         let scale = (w * PI / 180.0) as f32;
         let mut drew = false;
@@ -1102,6 +1134,51 @@ mod shape_tests {
         };
         assert!(travel(0.0) < 0.01, "{}", travel(0.0));
         assert!((travel(8.0) - 8.0).abs() < 0.1, "{}", travel(8.0));
+    }
+
+    #[test]
+    fn a_held_gun_runner_swings_the_shoulders_only_when_asked() {
+        // The shoulder bone's yaw over a run with the left thigh forward, then back.
+        let swing = |deg: f64, gun: bool, forward: f64| {
+            let mut s = figure([0.0; SHAPE_PARAMS], gun);
+            s.arm_swing(deg, deg / 40.0);
+            let mut pose = Rig8::new();
+            for _ in 0..120 {
+                s.stride = forward;
+                s.step(1.0 / 60.0, &motion(Vec3::new(0.0, 0.0, -6.0), gun));
+                pose = Rig8::new();
+                s.apply(
+                    &mut pose,
+                    &[-1, -1, -1, -1, HEAD, -1],
+                    THIGHS,
+                    &Xform::IDENTITY,
+                    6.0,
+                    1.0,
+                );
+            }
+            (s.elbow_swing(), pose)
+        };
+        let yaw_of = |r: (f64, Rig8)| yaw(&r.1, HEAD);
+        let off = yaw_of(swing(0.0, true, 1.0));
+        let on = yaw_of(swing(20.0, true, 1.0));
+        assert!((on - off).abs() > 5.0, "{off} {on}");
+        let free = yaw_of(swing(20.0, false, 1.0)) - yaw_of(swing(0.0, false, 1.0));
+        assert!(free.abs() < 0.01, "no gun held: {free}");
+        assert_eq!(swing(0.0, true, 1.0).0, 0.0);
+        let (ahead, behind) = (swing(20.0, true, 1.0).0, swing(20.0, true, -1.0).0);
+        assert!(ahead * behind < 0.0, "{ahead} {behind}");
+        assert_eq!(swing(20.0, false, 1.0).0, 0.0);
+    }
+
+    #[test]
+    fn a_nonsense_arm_swing_is_ignored() {
+        let mut s = figure([0.0; SHAPE_PARAMS], true);
+        s.arm_swing(12.0, 0.5);
+        s.arm_swing(f64::NAN, 1.0);
+        s.arm_swing(1.0, f64::INFINITY);
+        assert_eq!((s.arm_deg, s.elbow), (12.0, 0.5));
+        s.arm_swing(400.0, 40.0);
+        assert_eq!((s.arm_deg, s.elbow), (45.0, 2.0));
     }
 
     #[test]

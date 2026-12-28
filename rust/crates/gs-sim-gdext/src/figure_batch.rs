@@ -251,7 +251,7 @@ impl GSSimFigureBatch {
                 let bones = val::<PackedInt32Array>(f.get(4));
                 let chain = val::<PackedInt32Array>(f.get(5));
                 hand.bind_mut()
-                    .run(skeleton, bones.as_slice(), chain.as_slice(), row, grip);
+                    .run_swung(skeleton, bones.as_slice(), chain.as_slice(), row, grip);
             }
             out.push(match obj::<GSSimFingerEase>(f.get(1)) {
                 Some(mut ease) => ease.bind_mut().ease(skeleton, held, val(f.get(3)), grip),

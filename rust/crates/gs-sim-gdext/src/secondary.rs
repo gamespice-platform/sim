@@ -7,6 +7,7 @@ use godot::prelude::*;
 use gs_sim_figure::secondary::{Motion, Rig, Secondary};
 use gs_sim_math::{Quat, Vec3, Xform};
 
+use crate::carry_state::GSSimCarryState;
 use crate::figure::{Skel, parents_of, xf};
 
 /// The bones the stride is read from.
@@ -56,6 +57,18 @@ pub struct GSSimSecondary {
     body: Body,
     poses: Vec<Option<Xform>>,
     rots: Vec<Option<Quat>>,
+    /// The carry whose elbows swing with the stride.
+    carry: Option<Gd<GSSimCarryState>>,
+}
+
+impl GSSimSecondary {
+    /// Tells the carry how far this frame's stride swings its elbows.
+    fn tell_elbows(&mut self) {
+        let swing = self.state.elbow_swing();
+        if let Some(carry) = &mut self.carry {
+            carry.bind_mut().set_swing(swing);
+        }
+    }
 }
 
 #[godot_api]
@@ -115,6 +128,7 @@ impl GSSimSecondary {
                 active,
             },
         );
+        self.tell_elbows();
     }
 
     #[func]
@@ -135,6 +149,24 @@ impl GSSimSecondary {
     fn breath_lift(&mut self, deg: f64) {
         crate::calls::hit("GSSimSecondary.breath_lift");
         self.state.breath_lift(deg);
+    }
+
+    /// Degrees a full stride swings the shoulders while a gun is held, and how far it swings the elbows' pull over
+    /// their pull down, the gun staying where it is; 0 and 0 (the start) is off.
+    #[func]
+    fn arm_swing(&mut self, deg: f64, elbow: f64) {
+        crate::calls::hit("GSSimSecondary.arm_swing");
+        self.state.arm_swing(deg, elbow);
+    }
+
+    /// The carry whose elbows `arm_swing` moves; null for none.
+    #[func]
+    fn elbows_of(&mut self, carry: Option<Gd<GSSimCarryState>>) {
+        crate::calls::hit("GSSimSecondary.elbows_of");
+        if let Some(old) = &mut self.carry {
+            old.bind_mut().set_swing(0.0);
+        }
+        self.carry = carry;
     }
 
     /// Degrees a hit raises the shoulders, seconds until they rise and seconds they stay up; 0 degrees (the start) is the single jolt.
@@ -190,7 +222,10 @@ impl GSSimSecondary {
             &mut self.rots,
         );
         let into = xf(&to_figure);
-        self.state
-            .apply(&mut pose, &bones, self.body.thighs, &into, speed, fade)
+        let drew = self
+            .state
+            .apply(&mut pose, &bones, self.body.thighs, &into, speed, fade);
+        self.tell_elbows();
+        drew
     }
 }

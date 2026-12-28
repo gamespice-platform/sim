@@ -53,6 +53,11 @@ const FREE_FROM: f64 = 0.3;
 const SUPPORT_POLE: Vector3 = Vector3::new(-0.5, -1.0, 0.4);
 pub(crate) const NONE: Vector3 = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
 
+/// The support elbow's pull in the skeleton's space, [param swing] of the stride further back.
+fn support_pole(to_figure: &Transform3D, swing: f64) -> Vector3 {
+    to_figure.basis.inverse() * (SUPPORT_POLE + Vector3::new(0.0, 0.0, swing as f32))
+}
+
 fn at(row: &[f64; ROW], i: usize) -> Vector3 {
     Vector3::new(row[i] as f32, row[i + 1] as f32, row[i + 2] as f32)
 }
@@ -161,7 +166,13 @@ impl GSSimFigureRig {
         let supported = bits & RANGE != 0 && weight > 0.0 && (from_carry || target.is_finite());
         let supported = supported && !self.clip.support.is_empty();
 
-        let pole = to_figure.basis.inverse() * SUPPORT_POLE;
+        let swing = {
+            let mut carry = carry.clone();
+            let mut carry = carry.bind_mut();
+            carry.swing_in(&to_figure);
+            carry.swing()
+        };
+        let pole = support_pole(&to_figure, swing);
         let mut values = [0.0; 14];
         values[..6].copy_from_slice(&row[1..7]);
         put(&mut values, 6, target);
@@ -313,10 +324,10 @@ impl GSSimFigureRig {
         if w.wrap > 0.0 && !self.hand.as_ref()?.bind().knows(skeleton) {
             return None;
         }
-        self.pose.as_mut()?.bind_mut().support(
+        self.pose.as_mut()?.bind_mut().support_on(
             Some(skeleton.clone()),
-            self.clip.support.clone(),
-            self.clip.chain.clone(),
+            &self.clip.support,
+            &self.clip.chain,
             target,
             pole,
             weight,
@@ -346,6 +357,7 @@ impl Regrip {
         target: Vector3,
         grip: Vector3,
     ) -> Option<f64> {
+        let pole = support_pole(&space, self.pose.bind().elbow_swing());
         let mut rig = GSSimFigureRig {
             skeleton: None,
             pose: Some(self.pose),
@@ -362,7 +374,6 @@ impl Regrip {
         let mut row = [0.0; ROW];
         row[0] = self.bits as f64;
         row[13] = 1.0;
-        let pole = space.basis.inverse() * SUPPORT_POLE;
         rig.again(skeleton, &row, self.eases, target, pole, 1.0, grip)
     }
 }

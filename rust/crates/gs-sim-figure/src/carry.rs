@@ -106,6 +106,8 @@ pub struct CarryFrame {
     pub kick_roll: f64,
     /// How far through a gun bash, 0 to 1; 0 for none.
     pub bash: f64,
+    /// How far the elbow's pull goes forward, over its pull down ([`crate::secondary::Secondary::elbow_swing`]).
+    pub swing: f64,
 }
 
 /// How far a wall draws the gun back before it tilts up, the tilt a metre and the most of it.
@@ -144,6 +146,7 @@ impl CarryFrame {
             wall: 0.0,
             kick_roll: 0.0,
             bash: 0.0,
+            swing: 0.0,
         })
     }
 }
@@ -317,7 +320,7 @@ pub fn carry<P: Pose>(
         origin: Vec3::default(),
     }
     .affine_inverse()
-    .basis_xform(POLE);
+    .basis_xform(POLE - Vec3::new(0.0, 0.0, f.swing as f32));
     crate::two_bone_from(
         p,
         bones,
@@ -572,6 +575,28 @@ mod tests {
         for i in 0..4 {
             assert!((got[i] - want[i]).abs() < 1e-6, "{got:?} {want:?}");
         }
+    }
+
+    #[test]
+    fn an_elbow_swing_moves_the_elbow_and_not_the_gun() {
+        let at = |swing: f64| {
+            let mut p = arm();
+            let b = body(&p);
+            let f = CarryFrame {
+                w: 1.0,
+                size: 1.0,
+                phase: -1.0,
+                support: true,
+                swing,
+                ..Default::default()
+            };
+            let fore = carry(&mut p, &b, &style(), [3, 4, 5], &[0], &Xform::IDENTITY, &f);
+            (global_pose(&p, 4).origin, global_pose(&p, 5), fore.unwrap())
+        };
+        let (still, swung) = (at(0.0), at(0.6));
+        assert!(swung.0.z < still.0.z - 0.01, "{:?} {:?}", still.0, swung.0);
+        assert!((swung.1.origin - still.1.origin).length() < 1e-4);
+        assert!((swung.2 - still.2).length() < 1e-4);
     }
 
     #[test]

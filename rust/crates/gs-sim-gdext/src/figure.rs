@@ -1131,8 +1131,57 @@ impl GSSimFigurePose {
     fn carry_frame(&self, v: &[f64]) -> Option<CarryFrame> {
         match CarryDraw::from_slice(v) {
             Some(draw) => Some(self.carry_state.as_ref()?.bind().frame(draw)),
-            None => CarryFrame::from_slice(v),
+            None => CarryFrame::from_slice(v).map(|frame| CarryFrame {
+                swing: self.elbow_swing(),
+                ..frame
+            }),
         }
+    }
+
+    /// Turns this frame's elbow swing into the skeleton's space and returns it.
+    fn swing_in(&mut self, to_figure: &Transform3D) -> Vector3 {
+        self.carry_state.as_mut().map_or(Vector3::ZERO, |s| {
+            let mut s = s.bind_mut();
+            s.swing_in(to_figure);
+            s.pole_by()
+        })
+    }
+
+    /// [`Self::support`] with a pole that already swings.
+    pub(crate) fn support_on(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        bones: &PackedInt32Array,
+        chain: &PackedInt32Array,
+        target: Vector3,
+        pole: Vector3,
+        weight: f64,
+    ) {
+        let Some(mut skeleton) = skeleton else { return };
+        let &[a, b, c] = bones.as_slice() else { return };
+        let base = self.arm_base_of(a);
+        self.parents_for(&skeleton);
+        let mut s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        let under = gs_sim_figure::chain_pose(&s, chain.as_slice());
+        gs_sim_figure::two_bone_from(
+            &mut s,
+            [a, b, c],
+            &under,
+            base.as_ref(),
+            v3(target),
+            v3(pole),
+            weight,
+        );
+    }
+
+    /// How far this frame's stride swings the elbows, off the carry's state.
+    pub(crate) fn elbow_swing(&self) -> f64 {
+        self.carry_state.as_ref().map_or(0.0, |s| s.bind().swing())
     }
 
     fn parents_for(&mut self, skeleton: &Gd<Skeleton3D>) {
@@ -1182,26 +1231,11 @@ impl GSSimFigurePose {
         weight: f64,
     ) {
         crate::calls::hit("GSSimFigurePose.support");
-        let Some(mut skeleton) = skeleton else { return };
-        let &[a, b, c] = bones.as_slice() else { return };
-        let base = self.arm_base_of(a);
-        self.parents_for(&skeleton);
-        let mut s = Skel::new(
-            &mut skeleton,
-            &self.parents,
-            &mut self.poses,
-            &mut self.rots,
-        );
-        let under = gs_sim_figure::chain_pose(&s, chain.as_slice());
-        gs_sim_figure::two_bone_from(
-            &mut s,
-            [a, b, c],
-            &under,
-            base.as_ref(),
-            v3(target),
-            v3(pole),
-            weight,
-        );
+        let by = self
+            .carry_state
+            .as_ref()
+            .map_or(Vector3::ZERO, |s| s.bind().pole_by());
+        self.support_on(skeleton, &bones, &chain, target, pole + by, weight);
     }
 
     /// Both hands on a mounted gun, the waist leaning at most [param lean] radians to reach:
@@ -1403,6 +1437,7 @@ impl GSSimFigurePose {
         frame: PackedFloat64Array,
     ) -> Vector3 {
         crate::calls::hit("GSSimFigurePose.carry");
+        self.swing_in(&to_figure);
         let none = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         let base = bones.as_slice().first().and_then(|&a| self.arm_base_of(a));
         if let Some(body) = self.carry_body.as_mut() {
@@ -1473,6 +1508,13 @@ impl GSSimFigurePose {
         chain: PackedInt32Array,
     ) -> Vector3 {
         crate::calls::hit("GSSimFigurePose.upper");
+        let by = self.swing_in(&to_figure);
+        let mut values = values;
+        if by != Vector3::ZERO && values.len() == 14 {
+            for (at, add) in values.as_mut_slice()[9..12].iter_mut().zip(by.to_array()) {
+                *at += f64::from(add);
+            }
+        }
         self.upper_on(
             skeleton,
             legs,

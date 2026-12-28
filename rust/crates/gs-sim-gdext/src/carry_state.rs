@@ -18,6 +18,8 @@ use crate::finger_ease::GSSimFingerEase;
 pub struct GSSimCarryState {
     state: CarryState,
     ease: Option<Gd<GSSimFingerEase>>,
+    /// What the swing adds to a skeleton-space elbow pole, set as the arms are drawn.
+    pole_by: Vector3,
 }
 
 impl GSSimCarryState {
@@ -35,6 +37,31 @@ impl GSSimCarryState {
 
     pub(crate) fn eases(&self) -> [f64; 4] {
         self.state.eases.to_array()
+    }
+
+    /// How far this frame's stride swings the elbows.
+    pub(crate) fn swing(&self) -> f64 {
+        self.state.swing
+    }
+
+    pub(crate) fn set_swing(&mut self, swing: f64) {
+        self.state.swing = swing;
+        if swing == 0.0 {
+            self.pole_by = Vector3::ZERO;
+        }
+    }
+
+    /// Turns the swing into the skeleton's space for the poles a script made.
+    pub(crate) fn swing_in(&mut self, to_figure: &Transform3D) {
+        self.pole_by = if self.state.swing == 0.0 {
+            Vector3::ZERO
+        } else {
+            to_figure.basis.inverse() * Vector3::new(0.0, 0.0, self.state.swing as f32)
+        };
+    }
+
+    pub(crate) fn pole_by(&self) -> Vector3 {
+        self.pole_by
     }
 
     pub(crate) fn frame(&self, draw: CarryDraw) -> CarryFrame {

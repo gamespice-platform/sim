@@ -12,6 +12,7 @@ use godot::prelude::*;
 use gs_sim_figure::wrap::{Hand, Hold, Links, SupportHand};
 use gs_sim_math::{Quat, Vec3, Xform};
 
+use crate::carry_state::GSSimCarryState;
 use crate::figure::{Skel, parents_of, quats, v3};
 
 /// Doubles in one figure's row: the target, the pole and up (skeleton space), then the reach, wrap
@@ -38,6 +39,8 @@ pub struct GSSimSupportHand {
     parents: Vec<i32>,
     poses: Vec<Option<Xform>>,
     rots: Vec<Option<Quat>>,
+    /// The carry whose stride swings the elbow of a pole the script made.
+    carry: Option<Gd<GSSimCarryState>>,
 }
 
 #[godot_api]
@@ -103,13 +106,39 @@ impl GSSimSupportHand {
     ) {
         crate::calls::hit("GSSimSupportHand.hold");
         if let (Some(mut skeleton), Some(row)) = (skeleton, values.as_slice().first_chunk()) {
-            self.run(&mut skeleton, bones.as_slice(), chain.as_slice(), row, grip);
+            self.run_swung(&mut skeleton, bones.as_slice(), chain.as_slice(), row, grip);
         }
+    }
+
+    /// The carry whose elbow swing `hold` adds to its pole; null for none.
+    #[func]
+    fn elbows_of(&mut self, carry: Option<Gd<GSSimCarryState>>) {
+        crate::calls::hit("GSSimSupportHand.elbows_of");
+        self.carry = carry;
     }
 
     /// Whether the hand told last is [param skeleton]'s.
     pub(crate) fn knows(&self, skeleton: &Gd<Skeleton3D>) -> bool {
         self.measured_on == skeleton.instance_id().to_i64()
+    }
+
+    /// [`Self::run`] for a row with the script's own pole, which does not swing yet.
+    pub(crate) fn run_swung(
+        &mut self,
+        skeleton: &mut Gd<Skeleton3D>,
+        bones: &[i32],
+        chain: &[i32],
+        row: &[f64; VALUES],
+        grip: Vector3,
+    ) {
+        let mut row = *row;
+        if let Some(carry) = &self.carry {
+            let by = carry.bind().pole_by();
+            for (at, add) in row[3..6].iter_mut().zip(by.to_array()) {
+                *at += f64::from(add);
+            }
+        }
+        self.run(skeleton, bones, chain, &row, grip);
     }
 
     pub(crate) fn run(
