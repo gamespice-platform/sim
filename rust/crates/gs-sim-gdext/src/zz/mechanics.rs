@@ -705,6 +705,9 @@ fn more(count: &Cell<i64>, by: usize) {
     count.set(count.get() + by as i64);
 }
 
+/// Where the players stood when the doors first asked: their spots, and who was at each.
+type Stood = (PackedVector3Array, Vec<(Gd<Object>, Vector3)>);
+
 impl GSSimZzMechanics {
     /// What the build fixed. A shared handle: a script function called while it is in use may mark it changed, and
     /// may ask this object again.
@@ -733,7 +736,7 @@ impl GSSimZzMechanics {
                 )
             })
             .flatten();
-        let mut stood: Option<(PackedVector3Array, Vec<(Gd<Object>, Vector3)>)> = None;
+        let mut stood: Option<Stood> = None;
         for (i, mover) in built.all().enumerate() {
             if !mover.auto || flag(&mover.live, "locked") {
                 continue;

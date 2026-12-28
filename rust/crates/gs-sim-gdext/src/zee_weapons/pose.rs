@@ -366,15 +366,15 @@ impl GSSimZeePose {
         let p = &self.pose;
         let [x, y, z] = p.turned;
         vdict! {
-            "sway": Vector2::new(p.sway_x as f32, p.sway_y as f32),
-            "roll": p.roll,
-            "strafe": p.strafe,
-            "bob": p.bob,
-            "kick": p.kick,
-            "kick_rotation": Vector3::new(x as f32, y as f32, z as f32),
-            "landing": p.landing,
-            "action": p.action,
-            "inspect": p.inspect,
+            "sway" => Vector2::new(p.sway_x as f32, p.sway_y as f32),
+            "roll" => p.roll,
+            "strafe" => p.strafe,
+            "bob" => p.bob,
+            "kick" => p.kick,
+            "kick_rotation" => Vector3::new(x as f32, y as f32, z as f32),
+            "landing" => p.landing,
+            "action" => p.action,
+            "inspect" => p.inspect,
         }
     }
 }

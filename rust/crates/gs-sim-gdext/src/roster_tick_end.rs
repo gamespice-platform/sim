@@ -347,16 +347,12 @@ impl GSSimRosterTick {
             };
             put(s, &k.airborne_time, air);
         }
-        if observes && let Some(mut stats) = field::<Gd<Object>>(c, &k.stats)
-            && let Some(command) = field::<Gd<Object>>(c, &k.current_command) {
-                controller_row::tell_stats(
-                    &mut stats,
-                    s,
-                    &command,
-                    &c.get(&k._stats_previous),
-                    delta,
-                );
-            }
+        if observes
+            && let Some(mut stats) = field::<Gd<Object>>(c, &k.stats)
+            && let Some(command) = field::<Gd<Object>>(c, &k.current_command)
+        {
+            controller_row::tell_stats(&mut stats, s, &command, &c.get(&k._stats_previous), delta);
+        }
         Some([
             i as f64,
             f64::from(u8::from(replaying)),

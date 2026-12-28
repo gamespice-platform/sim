@@ -144,13 +144,13 @@ fn thin(line: &[Vector3], tolerance: f32) -> Vec<Vector3> {
         let (a, b) = (line[first], line[last]);
         let n = b - a;
         let l2 = n.length_squared();
-        for i in first + 1..last {
+        for (i, &point) in line.iter().enumerate().take(last).skip(first + 1) {
             let seg = if l2 < 1e-20 {
                 a
             } else {
-                a + n * (n.dot(line[i] - a) / l2).clamp(0.0, 1.0)
+                a + n * (n.dot(point - a) / l2).clamp(0.0, 1.0)
             };
-            let d = seg.distance_to(line[i]);
+            let d = seg.distance_to(point);
             if d > far_d {
                 far_d = d;
                 far = Some(i);

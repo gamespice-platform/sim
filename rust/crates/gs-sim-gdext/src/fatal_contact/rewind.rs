@@ -362,10 +362,12 @@ impl GSSimFcRewind {
         noted: bool,
     ) -> Vec<Stood> {
         let says = self.says(game, shot);
-        if !matches!(says, Says::Hooks) && !noted
-            && let Some(out) = self.told(game, ring, &says, shooter, view_tick, shot) {
-                return out;
-            }
+        if !matches!(says, Says::Hooks)
+            && !noted
+            && let Some(out) = self.told(game, ring, &says, shooter, view_tick, shot)
+        {
+            return out;
+        }
         self.asked_of(game, shooter, view_tick, shot, noted)
     }
 

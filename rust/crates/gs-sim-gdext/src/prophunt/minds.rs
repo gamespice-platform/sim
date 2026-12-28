@@ -55,7 +55,6 @@ impl Mode {
 #[derive(Clone)]
 pub(super) struct Place {
     pub(super) at: Vec3,
-    pub(super) yaw: f64,
     pub(super) kind: String,
     pub(super) prop: i32,
     pub(super) row: AnyDictionary,

@@ -2,9 +2,7 @@
 //! hide the gun. The pack's script makes the nodes; following the screen's camera, sizing and stopping the pass is here.
 
 use godot::classes::sub_viewport::UpdateMode;
-use godot::classes::{
-    Camera3D, CanvasLayer, Engine, Environment, SubViewport, Time, Viewport,
-};
+use godot::classes::{Camera3D, CanvasLayer, Engine, Environment, SubViewport, Time, Viewport};
 use godot::prelude::*;
 
 /// What `update` reports.

@@ -17,7 +17,6 @@ type Obj = Gd<Object>;
 names!(Names {
     arsenal,
     tick_rate,
-    spread_rules,
     crosshair_cone,
     def,
     tuning,

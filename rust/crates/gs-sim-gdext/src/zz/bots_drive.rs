@@ -338,7 +338,6 @@ impl Aim {
 /// One stand-in deciding.
 pub(super) struct Bot {
     pub who: Gd<Object>,
-    pub id: Variant,
     pub feet: Vector3,
     pub eye: Vector3,
     pub memory: VarDictionary,
@@ -352,7 +351,6 @@ impl Bot {
     pub fn new(who: Gd<Object>, memory: VarDictionary, cmd: Cmd) -> Self {
         let (feet, eye) = stand(&who).unwrap_or_default();
         Self {
-            id: who.get("player_id"),
             feet,
             eye,
             aim: Aim::of(&memory),

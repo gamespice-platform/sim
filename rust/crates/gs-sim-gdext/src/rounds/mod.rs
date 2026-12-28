@@ -116,6 +116,7 @@ impl GSSimRoundFrame {
     /// Tells the frame which game it draws: its [param flags], a standing and a crouched eye's height, how far a
     /// figure's head turns up in radians, how many shots the wire counts before it starts over, the colours of sides
     /// 1 and up (or of the shirts), the colour of a player with no side, and each weapon's slot.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn setup(
         &mut self,

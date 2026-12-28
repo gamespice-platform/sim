@@ -117,7 +117,9 @@ fn offer_to(buffer: &mut Gd<Object>, input: &Gd<Object>, measure: bool) -> i64 {
 
 /// The live entities [param peer] owns, listed before any of them is handed anything: one the input registers waits.
 fn owned_by(registry: &mut Gd<Object>, peer: &Variant) -> Vec<Gd<Object>> {
-    let ids = registry.get("_by_owner").call("get", std::slice::from_ref(peer));
+    let ids = registry
+        .get("_by_owner")
+        .call("get", std::slice::from_ref(peer));
     let Ok(ids) = ids.try_to::<AnyArray>() else {
         return Vec::new();
     };
@@ -146,9 +148,10 @@ fn call_each(
     let mut index = 0;
     while index < behaviours.len() {
         if let Some(mut behaviour) = object(&behaviours.at(index))
-            && !direct(&behaviour) {
-                behaviour.call(method, args);
-            }
+            && !direct(&behaviour)
+        {
+            behaviour.call(method, args);
+        }
         index += 1;
     }
 }
@@ -398,12 +401,13 @@ pub(super) fn queue_one(
     let net_id = identity.get("net_id");
     let row = waiting.call("get", std::slice::from_ref(&net_id));
     if let Ok(held) = row.try_to::<AnyArray>()
-        && held.len() > 1 {
-            if held.at(1).try_to::<i64>().unwrap_or(0) > tick {
-                return;
-            }
-            add(manager, "_reconciles_coalesced");
+        && held.len() > 1
+    {
+        if held.at(1).try_to::<i64>().unwrap_or(0) > tick {
+            return;
         }
+        add(manager, "_reconciles_coalesced");
+    }
     let fresh = varray![identity, tick, values, false];
     waiting.call("set", &[net_id, fresh.to_variant()]);
 }

@@ -376,9 +376,11 @@ impl GSSimZzPresent {
         }
         let key = player.instance_id();
         if let Some(m) = self.mirrored.borrow().get(&key)
-            && m.slot == slot && m.dealt == dealt {
-                return m.id.clone();
-            }
+            && m.slot == slot
+            && m.dealt == dealt
+        {
+            return m.id.clone();
+        }
         let id = ask(player);
         let seen = Mirrored {
             dealt: dealt.duplicate_shallow(),

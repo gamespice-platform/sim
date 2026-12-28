@@ -12,7 +12,6 @@ names!(Keys {
     age,
     brain,
     drive,
-    npc,
     gather = "_npc_gather",
     decide = "_npc_decide",
     apply = "_npc_apply",

@@ -309,26 +309,4 @@ impl Turn<'_> {
             self.pick_spot(&[avoid], within);
         }
     }
-
-    /// Whether a way goes by the place this bot gave up on.
-    pub(crate) fn by_shunned(&self, path: &[Vec3]) -> bool {
-        let Some(shunned) = self.mind.shunned else {
-            return false;
-        };
-        self.scene.now < self.mind.shunned_until
-            && path.iter().any(|&p| {
-                len(flat(p - shunned)) < 0.8 && (f64::from(p.y) - f64::from(shunned.y)).abs() < 2.0
-            })
-    }
-
-    /// Stands and looks along a level line from the eye.
-    pub(crate) fn look_along(&mut self, dir: Vec3) {
-        self.look(self.me.eye + dir.scale(5.0));
-    }
-
-    /// The unit way in the flat, or none.
-    pub(crate) fn heading(v: Vec3) -> Option<Vec3> {
-        let flat = flat(v);
-        (len(flat) > 0.1).then(|| flat.normalized())
-    }
 }

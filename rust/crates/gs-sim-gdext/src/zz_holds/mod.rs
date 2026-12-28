@@ -90,10 +90,9 @@ impl GSSimZzHolds {
             } else {
                 life == up && healthy
             };
-            if standing
-                && let Some(mut controller) = object(&player, "controller") {
-                    controller.call("add_modifier", std::slice::from_ref(&tagged));
-                }
+            if standing && let Some(mut controller) = object(&player, "controller") {
+                controller.call("add_modifier", std::slice::from_ref(&tagged));
+            }
         }
     }
 

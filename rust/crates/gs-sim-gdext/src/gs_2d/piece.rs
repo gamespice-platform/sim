@@ -99,9 +99,10 @@ impl GSSimHungryPieceSeat {
                 behaviour.set(&k.net_blind, &monster.get(&k.blinded));
                 behaviour.set(&k.net_beacon, &beacon);
                 if let Some(identity) = identity.as_mut()
-                    && read::<bool>(identity, &k.is_authoritative) {
-                        identity.set(&k.always_relevant, &beacon);
-                    }
+                    && read::<bool>(identity, &k.is_authoritative)
+                {
+                    identity.set(&k.always_relevant, &beacon);
+                }
             }
             place(k, identity.as_ref(), &state);
         });

@@ -2,6 +2,7 @@
 //! drawn from to its figure, and the frame's queue of figure steps. A body calls it once per present; the crowd's close
 //! (`remote_close`) calls the same functions directly. Nothing is bound across a script call.
 
+use crate::figure_crowd::FIST_SECONDS;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put, vec3};
 use godot::classes::{Engine, Time};
@@ -35,7 +36,7 @@ names! {
     animate_all, arms, arsenal, body_mesh, carry, controller, current_def, dash, figure, fire_seq, fire_kind, throws_blade, bash, fist, id, is_alive,
     ladder, launch, mirror_fire_seq, mirror_fire_kind, mirror_weapon, mirrored, mode_id, move_poses_drawn, on_throw, on_windup, pitch,
     play_move, radius, resume, set_hold, set_motion, set_throw_charge, sprinting, swim, swing, throw_release, tunables,
-    view_model, visible, wall_jump, wall_normal, weapons, weight, windup, FIST_SECONDS,
+    view_model, visible, wall_jump, wall_normal, weapons, weight, windup,
 }
 
 fn child(obj: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
@@ -88,10 +89,9 @@ pub(crate) fn step(
         && let Some(mut arms) = child(figure, &k.arms)
     {
         // A grenade's hand closes to its own size as the fist would.
-        let seconds: f64 = field(&arms, &k.FIST_SECONDS).unwrap_or(1.0);
         let own: f64 = field(body, &k._figure_fist).unwrap_or(1.0);
         let fist: f64 = field(&arms, &k.fist).unwrap_or(0.0);
-        put(&mut arms, &k.fist, fist.min(own - delta / seconds));
+        put(&mut arms, &k.fist, fist.min(own - delta / FIST_SECONDS));
     }
     {
         let mut me = this.bind_mut();

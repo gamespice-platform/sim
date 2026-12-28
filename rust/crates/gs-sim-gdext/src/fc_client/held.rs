@@ -21,7 +21,7 @@ names! {
     _fore_gun, _fore_own, _fore_found, _fore_figure, _fore_node, _held_code_slot, _held_code_def, _held_code_cat,
     _held_code, _held_code_new,
     // Its gun model, weapons, arsenal and figure.
-    _id, _weapon, hide_while_switching, on_switching, on_reloading, on_aiming, on_charge, on_inspect, visible, fire_seq,
+    _id, _weapon, hide_while_switching, on_switching, on_reloading, on_aiming, on_charge, on_inspect, fire_seq,
     fire_kind, current_def, id, is_switching, is_reloading, view_model, inspect_fraction, current, def, attachments,
     state, _mesh, set_support_node, sprites,
     // The end of its present.

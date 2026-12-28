@@ -177,6 +177,7 @@ impl GSSimFcPosts {
     }
 
     /// The outcomes of the tick's weapon turns, in order. Answers fast posts, full posts and shots.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn post_all(
         &self,
@@ -279,7 +280,7 @@ impl GSSimFcPosts {
     fn step(&self, queue: &[Waiting], rows: &[f64], k: &Keys) -> Vec<Option<Obj>> {
         let mut outs: Vec<Option<Obj>> = queue
             .iter()
-            .zip(rows.chunks_exact(ROW))
+            .zip(rows.as_chunks::<ROW>().0.iter())
             .map(|(w, row)| {
                 if !self.lane {
                     return None;
@@ -298,12 +299,16 @@ impl GSSimFcPosts {
             })
             .collect();
         let mut declined = Vec::new();
-        for ((w, row), out) in queue.iter().zip(rows.chunks_exact(ROW)).zip(&mut outs) {
+        for ((w, row), out) in queue
+            .iter()
+            .zip(rows.as_chunks::<ROW>().0.iter())
+            .zip(&mut outs)
+        {
             if out.is_some() {
                 continue;
             }
             let args = [
-                PackedFloat64Array::from(row).to_variant(),
+                PackedFloat64Array::from(&row[..]).to_variant(),
                 (row[ROW - 1] != 0.0).to_variant(),
             ];
             *out = w.player.clone().call(&k.tick_idle_row, &args).try_to().ok();
@@ -404,13 +409,12 @@ impl<'a> Ctx<'a> {
         if (count > 0 || launched)
             && let (Some(mut horde), Some(state)) =
                 (held::<Object>(&game, &k.horde), state(player, k))
-            {
-                horde.call(&k.note_fire, &[id.to_variant(), state.get(&k.position)]);
-            }
-        if launched
-            && let Some(mut projectiles) = held::<Object>(&game, &k.projectiles) {
-                projectiles.call(&k.accept, &[out.to_variant()]);
-            }
+        {
+            horde.call(&k.note_fire, &[id.to_variant(), state.get(&k.position)]);
+        }
+        if launched && let Some(mut projectiles) = held::<Object>(&game, &k.projectiles) {
+            projectiles.call(&k.accept, &[out.to_variant()]);
+        }
     }
 
     fn note(&self, id: i64, player: &Obj, motion: &Variant, fired: bool) {

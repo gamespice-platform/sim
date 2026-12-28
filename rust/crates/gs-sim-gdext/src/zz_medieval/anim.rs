@@ -348,14 +348,14 @@ impl GSSimMedievalAnim {
         crate::calls::hit("GSSimMedievalAnim.pose");
         let p = pose_of(&anim);
         vdict! {
-            "pos": p.pos,
-            "rot": p.rot,
-            "string_pull": p.string_pull,
-            "nock": p.nock,
-            "off_string": p.off_string,
-            "block": p.block,
-            "inspect": p.inspect,
-            "holstered": p.holstered,
+            "pos" => p.pos,
+            "rot" => p.rot,
+            "string_pull" => p.string_pull,
+            "nock" => p.nock,
+            "off_string" => p.off_string,
+            "block" => p.block,
+            "inspect" => p.inspect,
+            "holstered" => p.holstered,
         }
     }
 }

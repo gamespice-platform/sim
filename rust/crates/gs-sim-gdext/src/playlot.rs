@@ -42,15 +42,6 @@ fn object(value: &Variant) -> Result<Option<Gd<Object>>, ()> {
     }
 }
 
-/// A number held as a float or an int, as GDScript's `float()` takes either.
-#[allow(clippy::cast_precision_loss)] // what `float(int)` does
-fn number(value: &Variant) -> Option<f64> {
-    value
-        .try_to::<f64>()
-        .ok()
-        .or_else(|| value.try_to::<i64>().ok().map(|n| n as f64))
-}
-
 fn body_velocity(names: &Names, prop: &Variant) -> Result<Option<Vector3>, ()> {
     let Some(prop) = object(prop)? else {
         return Err(());

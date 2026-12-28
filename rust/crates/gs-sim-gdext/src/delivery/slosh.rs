@@ -36,10 +36,10 @@ impl GSSimTankSlosh {
         let (right, forward) = (basis.col_a(), -basis.col_c());
         let a = [f64::from(accel.dot(right)), f64::from(accel.dot(forward))];
         let w = std::f64::consts::TAU * HZ;
-        for i in 0..2 {
-            let rel = -a[i] - self.at[i] * w * w - self.speed[i] * 2.0 * DAMPING * w;
-            self.speed[i] += rel * delta;
-            self.at[i] += self.speed[i] * delta;
+        for ((at, speed), a) in self.at.iter_mut().zip(&mut self.speed).zip(a) {
+            let rel = -a - *at * w * w - *speed * 2.0 * DAMPING * w;
+            *speed += rel * delta;
+            *at += *speed * delta;
         }
         let reach = self.at[0].hypot(self.at[1]);
         if reach > REACH {

@@ -163,7 +163,7 @@ fn bite(m: &Mind, attack: &VarDictionary) {
                 continue;
             }
             if host.has_method(&k.bug_hit) {
-                let info = vdict! { "impulse": dir * 2.0, "source": m.at };
+                let info = vdict! { "impulse" => dir * 2.0, "source" => m.at };
                 host.call(
                     &k.bug_hit,
                     &[
@@ -176,7 +176,7 @@ fn bite(m: &Mind, attack: &VarDictionary) {
                 );
             }
             if let Some(status) = &status {
-                let info = vdict! { "source": m.at };
+                let info = vdict! { "source" => m.at };
                 host.call(
                     &k.bug_status,
                     &[

@@ -103,7 +103,9 @@ pub(super) fn play(played: Option<&mut Played>, row: &Row, delta: f64) {
         let pending = held + delta;
         played.pending.set(&row.id, pending);
         if pending >= FLUSH {
-            played.progress.call("flush_playtime", std::slice::from_ref(&row.id));
+            played
+                .progress
+                .call("flush_playtime", std::slice::from_ref(&row.id));
         }
     });
 }

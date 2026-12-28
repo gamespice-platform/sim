@@ -18,7 +18,6 @@ fn place(answer: &Variant) -> Option<Place> {
         .filter(|r| !r.is_empty())?;
     Some(Place {
         at: v3(val::<Vector3>(&row, "at")?),
-        yaw: val(&row, "yaw").unwrap_or(0.0),
         kind: row.get(&"kind".to_variant())?.stringify().to_string(),
         prop: val::<i64>(&row, "prop").unwrap_or(-1) as i32,
         row,

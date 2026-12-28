@@ -11,7 +11,6 @@ use crate::stock::Stock;
 names!(Keys {
     def,
     meta,
-    npc,
     seed,
     ticks = "_ticks",
     wander_angle = "_wander_angle",

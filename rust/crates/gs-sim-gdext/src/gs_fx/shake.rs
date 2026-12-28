@@ -74,10 +74,6 @@ impl GSSimFxShake {
         self.scale = scale;
     }
 
-    pub(crate) fn level(&self) -> f64 {
-        self.trauma
-    }
-
     pub(crate) fn still(&mut self) {
         self.trauma = 0.0;
     }

@@ -245,15 +245,16 @@ impl GSSimZombieView {
         };
         let m = &mut self.m;
         m.choose(a, delta, &rig.clips, &rig.legs);
-        if m.drags && m.speed >= 0.25
+        if m.drags
+            && m.speed >= 0.25
             && let Some(at) = m.last_at
-                && self
-                    .trail_from
-                    .is_none_or(|from| from.distance_to(at) > TRAIL_STEP)
-                {
-                    self.trail_from = Some(at);
-                    asks.trail = Some(at);
-                }
+            && self
+                .trail_from
+                .is_none_or(|from| from.distance_to(at) > TRAIL_STEP)
+        {
+            self.trail_from = Some(at);
+            asks.trail = Some(at);
+        }
         Self::play(m, rig, m.want);
 
         if code >= 0 {

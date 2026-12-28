@@ -161,8 +161,12 @@ impl GSSimFcBotTick {
             if let Some(mut commands) = held::<Object>(state, &k.commands) {
                 write(&mut commands, &k.synced, false);
             }
-            state.get(&k.players).call("assign", std::slice::from_ref(players));
-            state.get(&k.minds).call("assign", std::slice::from_ref(minds));
+            state
+                .get(&k.players)
+                .call("assign", std::slice::from_ref(players));
+            state
+                .get(&k.minds)
+                .call("assign", std::slice::from_ref(minds));
             let Some(mut table) = held::<GSSimBotTable>(state, &k.table) else {
                 return;
             };

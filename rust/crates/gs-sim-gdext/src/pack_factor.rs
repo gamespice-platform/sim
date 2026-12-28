@@ -3,7 +3,7 @@
 
 use godot::prelude::*;
 
-use crate::names::held;
+use crate::names::{held, names};
 use crate::stock::Stock;
 
 static BRAIN: Stock = Stock::new("zhm_brain.gd", &["_scale"]);
@@ -13,6 +13,15 @@ static BODY: Stock = Stock::new(
     &["limb_speed_scale", "limb_attack_scale"],
 );
 static LIMBS: Stock = Stock::new("gs_npc_limbs.gd", &["speed_scale", "attack_scale"]);
+
+names!(Methods {
+    speed_scale,
+    attack_scale
+});
+
+thread_local! {
+    static METHODS: Methods = Methods::default();
+}
 
 /// The slowest `GSNpcLimbs.speed_scale` leaves a body.
 const SLOWEST: f64 = 0.2;
@@ -24,8 +33,8 @@ pub(crate) fn stock_brain(brain: &Gd<impl Inherits<Object>>) -> bool {
 
 /// `ZzPackBody.speed_scale` or `attack_scale` of `adapter`; `None` when `adapter` is to be asked.
 pub(crate) fn of_adapter(adapter: &Gd<impl Inherits<Object>>, method: &StringName) -> Option<f64> {
-    let speed = *method == StringName::from("speed_scale");
-    if !speed && *method != StringName::from("attack_scale") {
+    let (speed, attack) = METHODS.with(|m| (*method == m.speed_scale, *method == m.attack_scale));
+    if !speed && !attack {
         return None;
     }
     let bit = if speed { 1 } else { 2 };

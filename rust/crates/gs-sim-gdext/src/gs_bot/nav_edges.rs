@@ -128,6 +128,7 @@ pub struct GSSimBotNavEdges {
 impl GSSimBotNavEdges {
     /// The bake to search: the server's [param map], the point queries ([param index], null asks the server), and
     /// `GSSimBotNavPrep`'s tables.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn over(
         &mut self,
@@ -231,6 +232,7 @@ impl GSSimBotNavEdges {
     }
 
     /// The landing [method step] would take off [param rim] facing [param out], or `Vector3.INF`.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn landing(
         &self,

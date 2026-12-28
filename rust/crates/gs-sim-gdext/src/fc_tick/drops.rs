@@ -61,7 +61,7 @@ impl GSSimFcDrops {
             let key = id.to_variant();
             let mut entry = players.call("get", std::slice::from_ref(&key));
             if entry.get_type() != VariantType::DICTIONARY {
-                let wrapped = vdict! { "position": stand, "player": &entry };
+                let wrapped = vdict! { "position" => stand, "player" => &entry };
                 entry = wrapped.to_variant();
                 players.clone().call("set", &[key.clone(), entry.clone()]);
             }

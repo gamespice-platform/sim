@@ -395,11 +395,11 @@ impl Drive {
     /// Anything it wants within `zz_bot_loot_reach`, else a stocked cache it is not already standing at.
     fn loot(&mut self, bot: &mut Bot) -> bool {
         let reach = self.conf("bot_loot_reach");
-        self.pick_up(bot, Some(reach)) || self.to_cache(bot, 4.0, f64::INFINITY)
+        self.pick_up(bot, Some(reach)) || self.walk_to_cache(bot, 4.0, f64::INFINITY)
     }
 
     /// Walks to the nearest stocked cache more than `from` and less than `to` metres off.
-    fn to_cache(&mut self, bot: &mut Bot, from: f64, to: f64) -> bool {
+    fn walk_to_cache(&mut self, bot: &mut Bot, from: f64, to: f64) -> bool {
         let mut best = None;
         let mut best_gap = to;
         for at in self.stocked_caches() {
@@ -687,7 +687,7 @@ impl Drive {
         let wants = low_on_ammo(bot)
             || read::<i64>(&bot.who, "medkits") == 0
             || (bot.arsenal().is_some() && !self.has_primary(bot));
-        wants && self.to_cache(bot, -1.0, 70.0)
+        wants && self.walk_to_cache(bot, -1.0, 70.0)
     }
 
     // The team and the objective

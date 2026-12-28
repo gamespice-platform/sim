@@ -70,7 +70,7 @@ names!(Keys {
     alive, apply_command, at, avoid, bounds, buttons, controller, current_command, destinations, disabled,
     enabled, ent, entity, from, hit_frame, id, index, io, is_ready, jump, join, kind, ladders, mesh, next_gadget,
     next_teleport, nodes, now, path, platform, platform_links, platforms, player_id, position, random_point, rate,
-    refresh, rides, speed, state, stop_from, stop_to, stops, teleports, to, volume, volumes, wait, world, yaw,
+    refresh, rides, speed, state, stop_from, stop_to, stops, teleports, to, volume, volumes, wait, yaw,
     use_ = "use", box_ = "box", mode, way = "move",
     a0 = "_a0", v = "_v", t0 = "_t0", ring = "_ring", length = "_length", corners = "_corners", cum = "_cum",
 });
@@ -402,7 +402,7 @@ impl Mind {
             .walk
             .next_point(v3(feet))
             .map(|p| Vector3::new(p.x, p.y, p.z));
-        let Some(target) = self.into_teleport(next, feet).or_else(|| self.dive(feet)) else {
+        let Some(target) = self.teleport_aim(next, feet).or_else(|| self.dive(feet)) else {
             return press;
         };
         let toward = flat(feet, target);
@@ -413,7 +413,9 @@ impl Mind {
             if self.edge >= EDGE {
                 self.edge = 0;
                 if let Some(course) = &mut self.course {
-                    let to = course.nav.call(&k.random_point, std::slice::from_ref(&course.rng));
+                    let to = course
+                        .nav
+                        .call(&k.random_point, std::slice::from_ref(&course.rng));
                     self.wander = to.try_to().unwrap_or(feet);
                 }
                 self.wander_until = tick + WANDER;
@@ -756,7 +758,7 @@ impl Mind {
     }
 
     /// A teleport the path crosses may sit a step off the mesh: walk into its box rather than to its edge point.
-    fn into_teleport(&self, target: Option<Vector3>, feet: Vector3) -> Option<Vector3> {
+    fn teleport_aim(&self, target: Option<Vector3>, feet: Vector3) -> Option<Vector3> {
         let inside = |room: Aabb| {
             let middle = room.center();
             Vector3::new(middle.x, feet.y, middle.z)

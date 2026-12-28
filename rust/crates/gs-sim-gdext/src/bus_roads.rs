@@ -144,6 +144,7 @@ pub struct GSSimBusStreets {
 #[godot_api]
 impl GSSimBusStreets {
     /// Lays the grid. Returns its solid cells as runs along the second axis: x, first z, how many.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn lay(
         &mut self,

@@ -37,7 +37,6 @@ names!(Keys {
     audio,
     beam_ids,
     beams = "_beams",
-    centre,
     crown,
     door,
     doors,

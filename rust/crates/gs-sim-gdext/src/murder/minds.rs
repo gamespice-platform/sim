@@ -233,7 +233,9 @@ pub(super) struct Press {
 
 impl Press {
     fn buttons(self) -> i64 {
-        (i64::from(self.jump) * JUMP) | (i64::from(self.crouch) * CROUCH) | (i64::from(self.sprint) * SPRINT)
+        (i64::from(self.jump) * JUMP)
+            | (i64::from(self.crouch) * CROUCH)
+            | (i64::from(self.sprint) * SPRINT)
     }
 }
 
@@ -548,16 +550,19 @@ pub struct GSSimMurderMinds {
     stuck: Stuck,
 }
 
+/// What a mind sees by: sight rays, door states and door reach.
+type Eyes = (
+    Option<Gd<GSSimSightRay>>,
+    Option<Gd<GSSimDoorState>>,
+    Option<Gd<GSSimDoorReach>>,
+);
+
 impl GSSimMurderMinds {
     /// Builds the tick's scene, runs `work` over every stand-in in play, and returns the lines said.
     fn tick(
         &mut self,
         script: &Obj,
-        eyes: (
-            Option<Gd<GSSimSightRay>>,
-            Option<Gd<GSSimDoorState>>,
-            Option<Gd<GSSimDoorReach>>,
-        ),
+        eyes: Eyes,
         clock: &PackedFloat64Array,
         mut work: impl FnMut(&mut Scene, &mut Mind, usize),
     ) -> VarArray {

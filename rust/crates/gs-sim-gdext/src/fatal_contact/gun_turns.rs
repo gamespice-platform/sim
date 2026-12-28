@@ -139,7 +139,9 @@ impl GSSimFcGunTurns {
         let marked = |pairs: &PackedInt32Array, bit: i32| -> Vec<i64> {
             pairs
                 .as_slice()
-                .as_chunks::<2>().0.iter()
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .filter(|p| p[1] & bit != 0)
                 .filter_map(|p| ids.get(p[0] as usize).copied())
                 .collect()

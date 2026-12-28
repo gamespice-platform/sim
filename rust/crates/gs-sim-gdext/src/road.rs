@@ -101,7 +101,7 @@ impl GSSimRoad {
         crate::calls::hit("GSSimRoad.set_cars");
         self.cars = bodies
             .iter_shared()
-            .zip(rows.as_slice().chunks_exact(5))
+            .zip(rows.as_slice().as_chunks::<5>().0.iter())
             .map(|(body, row)| Car {
                 body,
                 from: row[0],

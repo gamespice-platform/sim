@@ -126,7 +126,10 @@ impl GSSimCoinGrab {
         };
         // Asked only of a player touching a coin; a game's override and its gate both answer here.
         let id = who.get(&self.names.id);
-        if !game.call("can_be_harmed", std::slice::from_ref(&id)).booleanize() {
+        if !game
+            .call("can_be_harmed", std::slice::from_ref(&id))
+            .booleanize()
+        {
             return -1;
         }
         let value = game

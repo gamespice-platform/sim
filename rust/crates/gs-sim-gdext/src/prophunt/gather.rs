@@ -70,10 +70,8 @@ names!(
     eye_position,
     game,
     health,
-    hull_height,
     is_bot,
     is_ready,
-    locked,
     map,
     marked,
     max_health,
@@ -100,7 +98,6 @@ names!(
 /// One person or stand-in, as the tick finds them.
 #[derive(Clone)]
 pub(super) struct Who {
-    pub(super) name: StringName,
     pub(super) id: String,
     pub(super) entity: i64,
     pub(super) object: Obj,
@@ -123,7 +120,6 @@ pub(super) struct Who {
     pub(super) kind: String,
     pub(super) disguised: bool,
     pub(super) tilted: bool,
-    pub(super) locked: bool,
 }
 
 /// How high somebody disguised looks from, kept until the disguise changes: its size is worked out
@@ -197,13 +193,12 @@ fn one(k: &Names, mut object: Obj, sides: &AnyDictionary, eyes: &mut Eyes) -> Op
     };
     let id = name.to_string();
     let mut kind = String::new();
-    let (mut pitch, mut roll, mut locked) = (0.0, 0.0, false);
+    let (mut pitch, mut roll) = (0.0, 0.0);
     if let Some(disguise) = field::<Obj>(&object, &k.disguise) {
         kind =
             field::<StringName>(&disguise, &k.prop_id).map_or_else(String::new, |n| n.to_string());
         pitch = field(&disguise, &k.pitch).unwrap_or(0.0);
         roll = field(&disguise, &k.roll).unwrap_or(0.0);
-        locked = field(&disguise, &k.locked).unwrap_or(false);
     }
     let disguised = !kind.is_empty();
     let height = if disguised {
@@ -250,14 +245,12 @@ fn one(k: &Names, mut object: Obj, sides: &AnyDictionary, eyes: &mut Eyes) -> Op
             .and_then(|s| s.try_to::<i64>().ok())
             == Some(PROPS),
         tilted: disguised && (pitch.abs() > 1.0 || roll.abs() > 1.0),
-        name,
         id,
         object,
         controller,
         at,
         kind,
         disguised,
-        locked,
     })
 }
 

@@ -75,30 +75,31 @@ impl GSSimPlaylotPlayerWork {
         if authority(&behaviour) {
             ticked(&behaviour, "ensure_game_ticked", tick);
         } else if let Some(_controller) = commanded(&behaviour, &player)
-            && !flag(&player, "riding") {
-                let step = Callable::from_object_method(&player, "step_controller")
-                    .bind(&[tick.to_variant(), delta.to_variant()]);
-                let hulls = held(&behaviour, "bridge")
-                    .and_then(|bridge| held(&bridge, "game"))
-                    .and_then(|game| held(&game, "hull_view"));
-                match hulls.filter(|hulls| hulls.clone().call("live", &[]).booleanize()) {
-                    Some(mut hulls) => {
-                        hulls.call(
-                            "around",
-                            &[
-                                player.get("player_id"),
-                                tick.to_variant(),
-                                step.to_variant(),
-                            ],
-                        );
-                    }
-                    _ => {
-                        player
-                            .clone()
-                            .call("step_controller", &[tick.to_variant(), delta.to_variant()]);
-                    }
+            && !flag(&player, "riding")
+        {
+            let step = Callable::from_object_method(&player, "step_controller")
+                .bind(&[tick.to_variant(), delta.to_variant()]);
+            let hulls = held(&behaviour, "bridge")
+                .and_then(|bridge| held(&bridge, "game"))
+                .and_then(|game| held(&game, "hull_view"));
+            match hulls.filter(|hulls| hulls.clone().call("live", &[]).booleanize()) {
+                Some(mut hulls) => {
+                    hulls.call(
+                        "around",
+                        &[
+                            player.get("player_id"),
+                            tick.to_variant(),
+                            step.to_variant(),
+                        ],
+                    );
+                }
+                _ => {
+                    player
+                        .clone()
+                        .call("step_controller", &[tick.to_variant(), delta.to_variant()]);
                 }
             }
+        }
         self.seats.pull(&PLAYLOT, behaviour, &timer_scale);
     }
 }

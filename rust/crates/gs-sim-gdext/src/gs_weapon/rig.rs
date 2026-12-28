@@ -84,6 +84,7 @@ impl GSSimRigIdle {
     /// Steps every rig of [param rigs] with its command and tick from its posture row in [param rows] ([param stride]
     /// floats each, at least ten). A row of [param cooling] that is not 0 is on its trigger's cooldown. Returns the
     /// arsenal outcome per rig; null means nothing was touched and the rig has to tick itself.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn run(
         &self,

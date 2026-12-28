@@ -23,7 +23,7 @@ struct Shot {
 impl Shot {
     fn row(&self) -> VarDictionary {
         vdict! {
-            "t": self.t, "id": self.id, "origin": self.origin, "dir": self.dir, "serial": self.serial,
+            "t" => self.t, "id" => self.id, "origin" => self.origin, "dir" => self.dir, "serial" => self.serial,
         }
     }
 }

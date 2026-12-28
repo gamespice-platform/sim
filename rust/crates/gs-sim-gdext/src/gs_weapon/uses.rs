@@ -358,6 +358,7 @@ impl Use {
     }
 
     /// The fields every ray has.
+    #[allow(clippy::too_many_arguments)]
     fn aim(
         &self,
         shot: &mut Obj,

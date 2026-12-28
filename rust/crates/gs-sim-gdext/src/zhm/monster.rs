@@ -290,7 +290,7 @@ fn hit_here(m: &Mind, victim: &StringName, amount: f64, kind: &StringName, push:
         let Some(mut host) = m.host(is_own(m, HOST)).filter(|h| h.has_method(&k.zhm_hit)) else {
             return;
         };
-        let info = vdict! { "impulse": push, "source": m.at };
+        let info = vdict! { "impulse" => push, "source" => m.at };
         host.call(
             &k.zhm_hit,
             &[
@@ -330,7 +330,7 @@ fn afflict_here(m: &Mind, victim: &StringName, status: &StringName, seconds: f64
         else {
             return;
         };
-        let info = vdict! { "source": m.at };
+        let info = vdict! { "source" => m.at };
         host.call(
             &k.zhm_status,
             &[
@@ -363,7 +363,7 @@ impl GSSimMonsterBrain {
                 .map(|e| any_dict::element(&e))
                 .unwrap_or_else(|| {
                     let next = now + number(&bleed, "tick", 1.0);
-                    vdict! { "stacks": 0_i64, "until": 0.0_f64, "next": next }
+                    vdict! { "stacks" => 0_i64, "until" => 0.0_f64, "next" => next }
                 });
             let most = number(&bleed, "max_stacks", 3.0) as i64;
             let stacks = number(&entry, "stacks", 0.0) as i64;

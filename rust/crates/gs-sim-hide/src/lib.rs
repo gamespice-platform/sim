@@ -16,7 +16,7 @@ mod walk;
 use gs_sim_brain::aim::{Aim, AimProfile, View};
 use gs_sim_brain::num::Stream;
 use gs_sim_doors::state::{Body as DoorBody, Door};
-use gs_sim_math::{Vec3, maxf, minf};
+use gs_sim_math::{Vec3, minf};
 use gs_sim_seek::body::{Body, BodyRules};
 use gs_sim_seek::places::{Search, Spot};
 use gs_sim_seek::walk::Rules as WalkRules;
@@ -520,8 +520,4 @@ pub(crate) fn rise(y: f64) -> Vec3 {
 pub(crate) fn turned(v: Vec3, degrees: f64) -> Vec3 {
     let angle = gs_sim_brain::num::deg_to_rad(degrees) as f32;
     gs_sim_math::Xform::from_axis_angle(UP, angle).basis_xform(v)
-}
-
-pub(crate) fn at_least(a: f64, b: f64) -> f64 {
-    maxf(a, b)
 }

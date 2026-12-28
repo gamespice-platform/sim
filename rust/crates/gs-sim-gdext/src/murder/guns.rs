@@ -20,9 +20,9 @@ impl GSSimMurderGuns {
             if !drops.contains_key(&id)
                 && let Some(Ok(mut node)) =
                     nodes.remove(&id).map(|held| held.try_to::<Gd<Node3D>>())
-                {
-                    node.queue_free();
-                }
+            {
+                node.queue_free();
+            }
         }
         let millis = Time::singleton().get_ticks_msec() as f64;
         let lift = Vector3::new(0.0, (0.25 + 0.05 * (millis / 300.0).sin()) as f32, 0.0);

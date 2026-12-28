@@ -1065,7 +1065,11 @@ impl<'a> Turn<'a> {
         }
         let o = self.o;
         let mut rows = vec![0.0; st.guests.len() * GUEST_ROW];
-        for (s, row) in st.guests.iter().zip(rows.chunks_exact_mut(GUEST_ROW)) {
+        for (s, row) in st
+            .guests
+            .iter()
+            .zip(rows.as_chunks_mut::<GUEST_ROW>().0.iter_mut())
+        {
             row[0] = s.id as f64;
             let (Some(set_node), Some(health)) = (s.set_node(), s.health()) else {
                 continue;

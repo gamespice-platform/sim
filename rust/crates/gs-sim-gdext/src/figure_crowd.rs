@@ -38,7 +38,7 @@ const HOLD_GUN: i64 = 1;
 const OWN_THIRD: i64 = 0;
 const FREE_FROM: f64 = 0.3;
 const FLOOR_NORMAL: f32 = 0.7;
-const FIST_SECONDS: f64 = 0.15;
+pub(crate) const FIST_SECONDS: f64 = 0.15;
 const RUN_SECONDS: f64 = 0.2;
 const RUN_STRIDE: f64 = 2.4;
 

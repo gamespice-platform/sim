@@ -30,6 +30,7 @@ impl<T> Default for Board<T> {
 }
 
 impl<T: Clone> Board<T> {
+    #[allow(clippy::too_many_arguments)]
     pub fn add(
         &mut self,
         item: T,

@@ -178,10 +178,7 @@ fn animate(view: &mut Gd<Object>, delta: f64, eye: Vector3, forward: Vector3, k:
     left -= delta;
     write(view, &k.scare_left, left);
     let jump: VarDictionary = read(view, &k.jump);
-    if jump
-        .get("style")
-        .is_some_and(|v| v.stringify() == "behind")
-    {
+    if jump.get("style").is_some_and(|v| v.stringify() == "behind") {
         if let (Some(mut shown), Some(at)) = (shown, spot(&jump, "where")) {
             shown.set_global_position(at);
             turn(&mut shown, toward(eye - at), None);

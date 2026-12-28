@@ -897,6 +897,7 @@ impl GSSimWipeoutRunners {
 
     /// Aims the stand-in `id` at `target` once from `command`'s view and writes the turn and the
     /// trigger into `command`: what a suite asks of one hand on its own.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn aim_once(
         &mut self,

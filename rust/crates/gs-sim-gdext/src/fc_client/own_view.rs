@@ -274,9 +274,7 @@ pub(crate) fn pose_body(
             .and_then(|c| field::<Gd<Object>>(&c, &k.tunables))
             .and_then(|t| field::<i64>(&t, &k.collision_mask))
             .unwrap_or(1);
-        let space = mesh
-            .get_world_3d()
-            .and_then(|w| w.get_direct_space_state());
+        let space = mesh.get_world_3d().and_then(|w| w.get_direct_space_state());
         let velocity = Vector3::new(row.velocity[0], row.velocity[1], row.velocity[2]);
         wall_probe::find(
             space,

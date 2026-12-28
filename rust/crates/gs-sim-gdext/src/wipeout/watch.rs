@@ -214,9 +214,11 @@ impl GSSimWipeoutWatch {
             }
             if flags & AUTHORITY != 0
                 && let Some(drop) = self.landed(&mut player, f)
-                    && f[1] >= water && drop > 0.0 {
-                        say(LANDED, drop);
-                    }
+                && f[1] >= water
+                && drop > 0.0
+            {
+                say(LANDED, drop);
+            }
 
             let held = match (&mut stage, &zones) {
                 (Some(stage), _) if flags & OWN_ZONES != 0 => self.own_zones(stage, feet),

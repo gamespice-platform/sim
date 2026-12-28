@@ -602,23 +602,24 @@ impl GSSimWipeoutAfter {
             let mut walks = false;
             let mut air = IN_TICK;
             if let Ok(mut player) = p.try_to::<Obj>()
-                && let Some(mut controller) = field::<Obj>(&player, &k.controller) {
-                    let stock = field(&player, &k.after_stock).unwrap_or(false);
-                    put(&mut controller, &k.after_batched, batched && stock);
-                    air = field::<Obj>(&controller, &k.state)
-                        .and_then(|s| field::<f64>(&s, &k.airborne_time))
-                        .unwrap_or(IN_TICK);
-                    walks = player
-                        .clone()
-                        .try_cast::<Node>()
-                        .map_or(true, |n| !n.is_inside_tree() || n.can_process());
-                    if walks && field(&player, &k.own_tick).unwrap_or(false) {
-                        player.call(&k.simulate, &[tick.to_variant(), delta.to_variant()]);
-                        walks = false;
-                    } else if walks && field::<Obj>(&player, &k.sampler).is_some() {
-                        player.call(&k.read_keys, &[delta.to_variant()]);
-                    }
+                && let Some(mut controller) = field::<Obj>(&player, &k.controller)
+            {
+                let stock = field(&player, &k.after_stock).unwrap_or(false);
+                put(&mut controller, &k.after_batched, batched && stock);
+                air = field::<Obj>(&controller, &k.state)
+                    .and_then(|s| field::<f64>(&s, &k.airborne_time))
+                    .unwrap_or(IN_TICK);
+                walks = player
+                    .clone()
+                    .try_cast::<Node>()
+                    .map_or(true, |n| !n.is_inside_tree() || n.can_process());
+                if walks && field(&player, &k.own_tick).unwrap_or(false) {
+                    player.call(&k.simulate, &[tick.to_variant(), delta.to_variant()]);
+                    walks = false;
+                } else if walks && field::<Obj>(&player, &k.sampler).is_some() {
+                    player.call(&k.read_keys, &[delta.to_variant()]);
                 }
+            }
             on.push(u8::from(walks));
             airborne.push(air);
         }

@@ -194,9 +194,10 @@ fn rewind(node: &Gd<Node>) {
             p.play();
         }
     } else if let Ok(mut p) = n().try_cast::<AudioStreamPlayer2D>()
-        && p.is_autoplay_enabled() {
-            p.play();
-        }
+        && p.is_autoplay_enabled()
+    {
+        p.play();
+    }
     for i in 0..node.get_child_count() {
         if let Some(child) = node.get_child(i) {
             rewind(&child);

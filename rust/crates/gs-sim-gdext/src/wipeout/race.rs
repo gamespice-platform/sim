@@ -467,9 +467,10 @@ impl Turn<'_> {
         let running = self.press.moving();
         let mut hop_yaw = self.press.yaw;
         if let Some(n) = next.filter(|_| point.jump && point.reach > 0.6 && grounded)
-            && len(toward) < 1.5 {
-                hop_yaw = yaw_of(n.at - at);
-            }
+            && len(toward) < 1.5
+        {
+            hop_yaw = yaw_of(n.at - at);
+        }
         self.hop(hop_yaw);
         if running && !self.press.moving() && point.jump {
             return;

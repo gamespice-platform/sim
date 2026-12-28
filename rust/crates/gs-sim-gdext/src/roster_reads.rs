@@ -37,7 +37,7 @@ names! {
     // The hull world.
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
     // A player.
-    controller, motor, tunables, state, position, health, alive, is_alive, revision, radius, stand_height, height,
+    controller, motor, tunables, state, position, health, alive, is_alive, radius, stand_height, height,
     crouch_height, crouch_fraction, team,
     // A side.
     id, spawn_tag,

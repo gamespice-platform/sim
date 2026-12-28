@@ -271,9 +271,9 @@ impl GSSimVoicePlayback {
                 let at = position_fn.call(&[speaker.to_variant()]);
                 if at.get_type() == VariantType::VECTOR3
                     && let Some(Ok(mut sink)) = entry.get("sink").map(|s| s.try_to::<Gd<Object>>())
-                    {
-                        sink.call("set_position", &[at]);
-                    }
+                {
+                    sink.call("set_position", &[at]);
+                }
             }
         }
 
@@ -530,9 +530,10 @@ impl GSSimVoiceRouter {
                     }
                     let mut level = Self::proximity_gain(distance, range, min_distance, falloff);
                     if let Some(wall) = &occlusion
-                        && wall.call(&[at.clone(), origin.clone()]).booleanize() {
-                            level *= occlusion_gain;
-                        }
+                        && wall.call(&[at.clone(), origin.clone()]).booleanize()
+                    {
+                        level *= occlusion_gain;
+                    }
                     // Silent after falloff or a wall: not sent.
                     if level <= 0.0 {
                         continue;
@@ -668,7 +669,7 @@ fn within_rate(router: &Gd<Object>, peer: i64, size: i64) -> bool {
     } else {
         (used + size, start)
     };
-    let window = vdict! { "bytes": used, "start": start };
+    let window = vdict! { "bytes" => used, "start" => start };
     rates.set(peer, &window.to_variant());
     used <= (per_second as f64 * window_sec) as i64
 }
@@ -721,10 +722,9 @@ impl GSSimVoiceCapture {
             }
             if !open {
                 // A stateful codec resumed mid-stream after a pause opens with a burst.
-                if was_open
-                    && let Some(encoder) = encoder.as_mut() {
-                        encoder.call("reset", &[]);
-                    }
+                if was_open && let Some(encoder) = encoder.as_mut() {
+                    encoder.call("reset", &[]);
+                }
                 continue;
             }
             let Some(encoder) = encoder.as_mut() else {
@@ -742,9 +742,10 @@ impl GSSimVoiceCapture {
             manager.set("_sequence", &((sequence + 1) & 0xFFFF).to_variant());
 
             if let Ok(send_fn) = manager.get("send_fn").try_to::<Callable>()
-                && send_fn.is_valid() {
-                    send_fn.call(&[bytes.to_variant()]);
-                }
+                && send_fn.is_valid()
+            {
+                send_fn.call(&[bytes.to_variant()]);
+            }
             bump(&mut manager, "frames_sent", 1);
             bump(&mut manager, "bytes_sent", bytes.len() as i64);
             manager.emit_signal("frame_sent", &[(bytes.len() as i64).to_variant()]);

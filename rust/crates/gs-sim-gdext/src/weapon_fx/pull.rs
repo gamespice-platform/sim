@@ -421,10 +421,7 @@ impl GSSimViewPull {
         let Some(b) = whole_box(self.walked(&gun).iter().cloned(), SKIN_PAD) else {
             return 1.0;
         };
-        let Some(mut space) = view
-            .get_world_3d()
-            .and_then(|w| w.get_direct_space_state())
-        else {
+        let Some(mut space) = view.get_world_3d().and_then(|w| w.get_direct_space_state()) else {
             return 1.0;
         };
         let muzzle = held::<Node3D>(view, &k.weapon).map_or_else(

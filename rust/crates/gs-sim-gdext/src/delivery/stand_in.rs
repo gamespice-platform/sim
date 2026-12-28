@@ -374,7 +374,7 @@ impl GSSimDeliveryStandIns {
                     &mut out,
                 );
             } else if let Some(truck) = roaming {
-                self.to_gate(
+                self.walk_to_gate(
                     &game,
                     &config,
                     world,
@@ -721,7 +721,7 @@ impl GSSimDeliveryStandIns {
 
     /// At the wheel off a road: along the land's road from the bay to its route's gate, where it accepts.
     #[allow(clippy::too_many_arguments)]
-    fn to_gate(
+    fn walk_to_gate(
         &mut self,
         game: &Obj,
         config: &Obj,

@@ -28,7 +28,7 @@ macro_rules! names {
 
 names! {
     // A player.
-    stock_reads, is_alive, ground_speed, controller, health, alive, riding, is_bot, team, standing_on, mass_kg, carried_metres, _ride_id, _ride_was,
+    stock_reads, is_alive, ground_speed, controller, health, alive, riding, standing_on, mass_kg, carried_metres, _ride_id, _ride_was,
     // Its controller and state.
     state, tunables, position, velocity, mode, ground_id, crouch_fraction, radius, stand_height, crouch_height,
     // A prop.

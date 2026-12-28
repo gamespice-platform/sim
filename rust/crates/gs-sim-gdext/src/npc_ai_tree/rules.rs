@@ -4,7 +4,7 @@
 
 use godot::prelude::*;
 use gs_sim_npcai::chance;
-use gs_sim_npcai::tree::{Host, Status, Tree};
+use gs_sim_npcai::tree::{Status, Tree};
 
 use super::{Walk, passed};
 use crate::names::{held, names, read, write};
@@ -201,7 +201,8 @@ pub(super) fn tick(walk: &Walk<'_>, tree: &Tree, at: usize) -> Status {
         match rule {
             Rule::Cooldown if !resumed => {
                 let ready = if walk.slow {
-                    node.call(&k.is_ready, std::slice::from_ref(&walk.ctx)).booleanize()
+                    node.call(&k.is_ready, std::slice::from_ref(&walk.ctx))
+                        .booleanize()
                 } else {
                     let since = now(&walk.ctx, k) - number(&node, &k.last_finished);
                     since >= number(&node, &k.cooldown)

@@ -20,7 +20,6 @@ names!(Keys {
     riding,
     watching,
     caught,
-    player_id,
     position,
     velocity,
     mode,

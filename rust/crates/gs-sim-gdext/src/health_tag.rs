@@ -387,6 +387,7 @@ impl GSSimHealthTag {
 
     /// A crowd's tags in one call: each is put at its place, turned to `camera` and drawn with its bar and its name.
     /// One row of every array for each tag; one that is freed or out of the tree is passed over.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn present(
         &self,

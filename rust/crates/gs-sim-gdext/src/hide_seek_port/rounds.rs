@@ -32,19 +32,16 @@ const NO_VIEW: [i64; 4] = [-1, 0, 0, 0];
 names!(Keys {
     held_until,
     use_was_held,
-    watching,
     caught,
     watched_by,
     sight_meter,
     taunt_meter,
     marked,
     flashlight_ready,
-    player_id,
     sampler,
     script,
     phase,
     _decided,
-    get_script,
     // Methods of the game, the controller, the taunts and the toys.
     remove_modifier,
     has_modifier,
@@ -165,7 +162,8 @@ impl GSSimHideRound {
         crate::calls::hit("GSSimHideRound.catching");
         let k = &self.keys;
         let mut game = game;
-        let is_loading = |id: &Variant| loading.is_valid() && truth(&loading.call(std::slice::from_ref(id)));
+        let is_loading =
+            |id: &Variant| loading.is_valid() && truth(&loading.call(std::slice::from_ref(id)));
 
         let mut hunting = VarArray::new();
         let mut hunters: Vec<Variant> = Vec::new();
@@ -425,19 +423,19 @@ impl GSSimHideRound {
                         return false;
                     }
                     if let Some(mut controller) = held::<Object>(&player, &self.names.controller)
-                        && read::<i64>(&motor, &k.mode) == GROUND {
-                            let at: Vector3 = read(&motor, &k.position);
-                            if own_launch
-                                || launchers
-                                    .iter()
-                                    .any(|l| l.distance_squared_to(at) <= LAUNCH_NEAR_SQ)
-                            {
-                                thrown |=
-                                    truth(&controller.call(&k.is_thrown, &[tick.to_variant()]));
-                            } else {
-                                write(&mut controller, &k._unthrown_tick, tick);
-                            }
+                        && read::<i64>(&motor, &k.mode) == GROUND
+                    {
+                        let at: Vector3 = read(&motor, &k.position);
+                        if own_launch
+                            || launchers
+                                .iter()
+                                .any(|l| l.distance_squared_to(at) <= LAUNCH_NEAR_SQ)
+                        {
+                            thrown |= truth(&controller.call(&k.is_thrown, &[tick.to_variant()]));
+                        } else {
+                            write(&mut controller, &k._unthrown_tick, tick);
                         }
+                    }
                     true
                 });
             on.push(u8::from(moves));
@@ -505,11 +503,11 @@ impl GSSimHideRound {
             feet.push(v3(at));
             heights.push(height);
             hulls.push(vdict! {
-                "id": self.names.entity(&player),
-                "feet": at,
-                "height": height,
-                "radius": radius,
-                "team": -1_i64,
+                "id" => self.names.entity(&player),
+                "feet" => at,
+                "height" => height,
+                "radius" => radius,
+                "team" => -1_i64,
             });
         }
 
@@ -635,7 +633,7 @@ fn judge(
     for (slot, pair) in slots
         .as_slice()
         .iter()
-        .zip(found.as_slice().chunks_exact(2))
+        .zip(found.as_slice().as_chunks::<2>().0.iter())
     {
         judged[*slot as usize * 2] = pair[0];
         judged[*slot as usize * 2 + 1] = pair[1];
@@ -659,7 +657,7 @@ fn watch(
         .and_then(|v| v.try_to().ok())
         .unwrap_or_default();
     if mine.is_empty() {
-        mine = vdict! { "anchor": at, "since": now, "last": f64::NEG_INFINITY, "length": 0.0_f64 };
+        mine = vdict! { "anchor" => at, "since" => now, "last" => f64::NEG_INFINITY, "length" => 0.0_f64 };
         state.set(id, &mine);
     } else {
         let anchor: Vector3 = mine

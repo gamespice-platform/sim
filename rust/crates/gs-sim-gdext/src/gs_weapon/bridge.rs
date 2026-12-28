@@ -7,7 +7,7 @@ use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 names!(Keys {
-    component, has_method, active_controller, motion, eye_transform, eye_height, body, player_key,
+    component, active_controller, motion, eye_transform, eye_height, body, player_key,
     switch_type = "GSPlayerControllerSwitch", controller_type = "GSPlayerController", char_type = "GSPlayerChar",
     speed, on_floor, airborne, crouched, sliding, wall_running, sprinting, sprint_blocks_aim, sprint_blocks_fire,
     sprint_shot_follows_barrel, entity, origin, direction,
@@ -111,9 +111,10 @@ fn write_posture(ctx: &mut Gd<Object>, m: &Motion, k: &Keys) {
 
 fn body_transform(player: &mut Gd<Object>, k: &Keys) -> Transform3D {
     if player.has_method(&k.body)
-        && let Ok(body) = player.call(&k.body, &[]).try_to::<Gd<Node3D>>() {
-            return body.get_global_transform();
-        }
+        && let Ok(body) = player.call(&k.body, &[]).try_to::<Gd<Node3D>>()
+    {
+        return body.get_global_transform();
+    }
     player
         .clone()
         .try_cast::<Node3D>()

@@ -325,9 +325,10 @@ impl GSSimZzFrame {
 /// model has neither `resolve_scope_mode` nor `view_fov_scale`.
 fn view_zoom_of(hands: &mut Obj, prefs: Option<Obj>) -> f64 {
     if hands.has_method("resolve_scope_mode")
-        && let Some(mut prefs) = prefs {
-            prefs.call("apply", &[hands.to_variant()]);
-        }
+        && let Some(mut prefs) = prefs
+    {
+        prefs.call("apply", &[hands.to_variant()]);
+    }
     if hands.has_method("view_fov_scale") {
         real(hands.call("view_fov_scale", &[]))
     } else {
@@ -513,16 +514,16 @@ impl GSSimZzFrame {
         if swimming != (int(c, "_last_water_level") >= self.s.waist)
             && let (Some(mut audio), Ok(body)) =
                 (obj(c, "audio"), player.clone().try_cast::<Node3D>())
-            {
-                audio.call(
-                    "at",
-                    &[
-                        self.s.splat.clone(),
-                        body.get_global_position().to_variant(),
-                        0.7_f64.to_variant(),
-                    ],
-                );
-            }
+        {
+            audio.call(
+                "at",
+                &[
+                    self.s.splat.clone(),
+                    body.get_global_position().to_variant(),
+                    0.7_f64.to_variant(),
+                ],
+            );
+        }
         c.set("_last_water_level", &level.to_variant());
     }
 
@@ -608,12 +609,13 @@ impl GSSimZzFrame {
             return true;
         };
         if let Some(mut manager) = obj(&spectate, "manager")
-            && manager.get("camera_world").is_nil() {
-                let world = camera.get_world_3d();
-                manager.set("camera_world", &world.to_variant());
-                let mask = game.call("world_mask", &[]);
-                manager.set("camera_mask", &mask);
-            }
+            && manager.get("camera_world").is_nil()
+        {
+            let world = camera.get_world_3d();
+            manager.set("camera_world", &world.to_variant());
+            let mask = game.call("world_mask", &[]);
+            manager.set("camera_mask", &mask);
+        }
         let id = player.get("player_id");
         let at: Transform3D = spectate
             .call("camera_for", std::slice::from_ref(&id))
@@ -621,7 +623,9 @@ impl GSSimZzFrame {
             .unwrap_or_default();
         if at != Transform3D::IDENTITY {
             camera.set_global_transform(at);
-            let target = spectate.call("watching", std::slice::from_ref(&id)).stringify();
+            let target = spectate
+                .call("watching", std::slice::from_ref(&id))
+                .stringify();
             let mut focus = at.origin - at.basis.col_c() * 3.0;
             if !target.is_empty() {
                 let who = game

@@ -152,8 +152,7 @@ fn flat(x: f32, z: f32) -> f64 {
 }
 
 fn lists(list: &AnyArray, what: &str) -> bool {
-    list.iter_shared()
-        .any(|v| v.stringify() == what)
+    list.iter_shared().any(|v| v.stringify() == what)
 }
 
 /// The room of [param level] that holds [param local]; empty in none.

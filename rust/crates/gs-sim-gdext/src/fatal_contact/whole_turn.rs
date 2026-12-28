@@ -283,22 +283,23 @@ impl<'a> Turn<'a> {
             self.own.bind().charge(&k.pl_sim, since);
         }
         if read(&self.game, &k._surf_after)
-            && let Some(mut rides) = held::<Object>(&self.game, &k.surf_rides) {
-                if let Some(watch) = held::<GSSimFcRideWatch>(&rides, &k.watch) {
-                    watch
-                        .bind()
-                        .turn(&mut rides, self.id, &self.player, &self.motion, self.tick);
-                } else {
-                    // A ride source of its own, with nothing native to watch for it.
-                    let args = [
-                        self.id.to_variant(),
-                        self.player.to_variant(),
-                        self.motion.clone(),
-                        self.tick.to_variant(),
-                    ];
-                    rides.call(&k.after, &args);
-                }
+            && let Some(mut rides) = held::<Object>(&self.game, &k.surf_rides)
+        {
+            if let Some(watch) = held::<GSSimFcRideWatch>(&rides, &k.watch) {
+                watch
+                    .bind()
+                    .turn(&mut rides, self.id, &self.player, &self.motion, self.tick);
+            } else {
+                // A ride source of its own, with nothing native to watch for it.
+                let args = [
+                    self.id.to_variant(),
+                    self.player.to_variant(),
+                    self.motion.clone(),
+                    self.tick.to_variant(),
+                ];
+                rides.call(&k.after, &args);
             }
+        }
         let part = self.lap(fine, &k.po_surf, post_from);
         let moved = read::<Vector3>(&self.state, &k.position) != rested;
         self.file(!told || moved, moved)?;

@@ -30,6 +30,7 @@ fn roster(game: &Gd<Object>) -> Option<(PackedInt64Array, AnyArray)> {
 impl GSSimFcHulls {
     /// The hulls player `id` stops at. `near_sq`, `reach_sq` and `cut` are the game's `HULL_NEAR_SQ`,
     /// `HULL_REACH_SQ` and `TELEPORT_CUT`.
+    #[allow(clippy::too_many_arguments)]
     #[func]
     fn solid(
         &self,

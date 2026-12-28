@@ -82,16 +82,18 @@ impl GSSimZeeWallView {
         let speed: f64 = read(&view, &self.view.speed);
         let (mut hit, mut eye, mut to_muzzle) = ([0.0; 8], Xform::IDENTITY, Vec3::default());
         let mut seen = false;
-        if retract > 0.0 && view.is_inside_tree()
-            && let Some(weapon) = held::<Node3D>(&view, &self.view.weapon) {
-                eye = eye_of(&view);
-                let muzzle: Vector3 = read(&view, &self.view.muzzle);
-                to_muzzle = xf(weapon.get_global_transform()).xform(v3(muzzle)) - eye.origin;
-                if let Some(found) = self.probe(&view, &eye, to_muzzle, &w) {
-                    hit = found;
-                    seen = true;
-                }
+        if retract > 0.0
+            && view.is_inside_tree()
+            && let Some(weapon) = held::<Node3D>(&view, &self.view.weapon)
+        {
+            eye = eye_of(&view);
+            let muzzle: Vector3 = read(&view, &self.view.muzzle);
+            to_muzzle = xf(weapon.get_global_transform()).xform(v3(muzzle)) - eye.origin;
+            if let Some(found) = self.probe(&view, &eye, to_muzzle, &w) {
+                hit = found;
+                seen = true;
             }
+        }
         let push = Push {
             seen,
             speed,

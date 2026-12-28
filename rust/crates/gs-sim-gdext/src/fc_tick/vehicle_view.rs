@@ -159,10 +159,12 @@ impl GSSimFcVehicleView {
             .is_some_and(|sat| sat.get("drives").booleanize());
         let flying = input.call("flies", &[vehicle.to_variant()]).booleanize() && drives;
         if let Some(sampler) = sampler.as_mut()
-            && flying && float(&sampler.get("pitch")).abs() > 60.0 {
-                let yaw = sampler.get("yaw");
-                sampler.call("look_at_angles", &[yaw, 0.0_f64.to_variant()]);
-            }
+            && flying
+            && float(&sampler.get("pitch")).abs() > 60.0
+        {
+            let yaw = sampler.get("yaw");
+            sampler.call("look_at_angles", &[yaw, 0.0_f64.to_variant()]);
+        }
         let angle = |name: &str| {
             sampler
                 .as_ref()
@@ -432,9 +434,10 @@ fn throttle(
     }
     let mut chassis = object(vehicle, "chassis");
     if client.get("_offline").booleanize()
-        && let Some(chassis) = chassis.as_mut().filter(|c| c.has_method("lever")) {
-            return float(&chassis.call("lever", &[]));
-        }
+        && let Some(chassis) = chassis.as_mut().filter(|c| c.has_method("lever"))
+    {
+        return float(&chassis.call("lever", &[]));
+    }
     let rate = chassis
         .map(|chassis| chassis.get("lever_rate"))
         .filter(|rate| !rate.is_nil())
@@ -492,15 +495,17 @@ fn update_hud(
         return;
     };
     let rounds = int(&mounts.call("ammo", std::slice::from_ref(&gun)));
-    if view.get("_kicks").booleanize() && rounds < int(&view.get("_rounds"))
-        && let Some(mut rig) = object(view, "_camera") {
-            let kick = if gun.to_string() == "cannon" {
-                CANNON_KICK
-            } else {
-                GUN_KICK
-            };
-            rig.call("kick", &[kick.to_variant()]);
-        }
+    if view.get("_kicks").booleanize()
+        && rounds < int(&view.get("_rounds"))
+        && let Some(mut rig) = object(view, "_camera")
+    {
+        let kick = if gun.to_string() == "cannon" {
+            CANNON_KICK
+        } else {
+            GUN_KICK
+        };
+        rig.call("kick", &[kick.to_variant()]);
+    }
     view.set("_rounds", &rounds.to_variant());
     let muzzle = mounts.call("muzzle_transform", std::slice::from_ref(&gun));
     let aim = mounts.call("aim", std::slice::from_ref(&gun));

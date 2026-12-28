@@ -493,9 +493,7 @@ impl GSSimPlaylotTick {
                         faction: Variant,
                         loudness: f64| {
             if used >= pool.len() {
-                let Some(made) = object(&candidate.call("new", &[])) else {
-                    return None;
-                };
+                let made = object(&candidate.call("new", &[]))?;
                 pool.push(made);
             }
             let row = &mut pool[used];

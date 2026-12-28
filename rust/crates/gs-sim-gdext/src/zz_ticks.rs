@@ -175,19 +175,21 @@ fn sync_weight(
         }
     };
     if let Some(mark) = at(bad, &i.to_variant())
-        && let Some(factor) = list(mark).get(1) {
-            now *= real(factor);
-        }
+        && let Some(factor) = list(mark).get(1)
+    {
+        now *= real(factor);
+    }
     if godot::global::is_equal_approx(astar.get_point_weight_scale(i) as f64, now) {
         return;
     }
     astar.set_point_weight_scale(i, now as f32);
     // What `GSNpcNavNativeSearch` keeps on the graph: its gs-sim copy, or false.
     if astar.has_meta("gs_search")
-        && let Some(mut sim) = as_obj(astar.get_meta("gs_search")) {
-            let weight = astar.get_point_weight_scale(i);
-            sim.call("set_weight", &[i.to_variant(), weight.to_variant()]);
-        }
+        && let Some(mut sim) = as_obj(astar.get_meta("gs_search"))
+    {
+        let weight = astar.get_point_weight_scale(i);
+        sim.call("set_weight", &[i.to_variant(), weight.to_variant()]);
+    }
 }
 
 fn tell_one(
@@ -632,10 +634,11 @@ impl GSSimZzTicks {
             &[game.get("players"), body_box.to_variant()],
         );
         if flag(&config, "crate_zombie_push")
-            && let Some(mut spawner) = obj(&game, "horde").and_then(|h| obj(&h, "spawner")) {
-                let npcs = spawner.call("all_npcs", &[]);
-                walkers.call("push_zombies", &[npcs, body_box.to_variant()]);
-            }
+            && let Some(mut spawner) = obj(&game, "horde").and_then(|h| obj(&h, "spawner"))
+        {
+            let npcs = spawner.call("all_npcs", &[]);
+            walkers.call("push_zombies", &[npcs, body_box.to_variant()]);
+        }
         body_box.call("advance", &[delta.to_variant()]);
 
         let (entries, sent, pending) = (

@@ -459,10 +459,10 @@ impl GSSimBusPilot {
         };
         let route: PackedVector3Array = pilot.mind.route().iter().copied().map(vector).collect();
         vdict! {
-            "stuck": pilot.mind.stuck,
-            "turning": pilot.mind.is_turning(),
-            "backing_off": pilot.mind.back_left,
-            "route": &route,
+            "stuck" => pilot.mind.stuck,
+            "turning" => pilot.mind.is_turning(),
+            "backing_off" => pilot.mind.back_left,
+            "route" => &route,
         }
     }
 }

@@ -130,10 +130,7 @@ fn seated_at(seq: &Gd<Object>, k: &StepNames) -> f64 {
         phases
             .iter_shared()
             .map(|p| element(&p))
-            .find(|p| {
-                p.get("name")
-                    .is_some_and(|n| n.stringify() == name)
-            })
+            .find(|p| p.get("name").is_some_and(|n| n.stringify() == name))
             .map(|p| ["t0", "t1"].map(|end| p.get(end).map_or(0.0, |t| number(&t))))
             .unwrap_or([-1.0, -1.0])
     };

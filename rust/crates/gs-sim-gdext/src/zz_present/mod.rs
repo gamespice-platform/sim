@@ -339,7 +339,11 @@ impl GSSimZzPresent {
             return false;
         };
         self.crawling(player, hooks)
-            && ask(&mut rules, "holstered", std::slice::from_ref(&self.bound.pose_crawl))
+            && ask(
+                &mut rules,
+                "holstered",
+                std::slice::from_ref(&self.bound.pose_crawl),
+            )
     }
 
     /// The skin's atlas, asked of the script again only when what picks it changed.
@@ -351,9 +355,12 @@ impl GSSimZzPresent {
         let avatar = player.get("avatar");
         let id = name(player, "player_id");
         if let Some(a) = self.atlases.borrow().get(&player.instance_id())
-            && a.skin == skin && a.avatar == avatar && a.id == id {
-                return a.path.clone();
-            }
+            && a.skin == skin
+            && a.avatar == avatar
+            && a.id == id
+        {
+            return a.path.clone();
+        }
         let path = player.call("_atlas", &[]);
         self.atlases.borrow_mut().insert(
             player.instance_id(),
@@ -428,10 +435,9 @@ impl GSSimZzPresent {
         } else {
             self.held(player, hooks, &mut figure, own_legs);
         }
-        if own_legs
-            && let Some(mut held) = object(&figure, "held") {
-                held.set("visible", &false.to_variant());
-            }
+        if own_legs && let Some(mut held) = object(&figure, "held") {
+            held.set("visible", &false.to_variant());
+        }
 
         let Some(controller) = object(player, "controller") else {
             return true;

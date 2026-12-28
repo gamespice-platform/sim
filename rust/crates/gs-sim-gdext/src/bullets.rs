@@ -316,9 +316,10 @@ impl GSSimBullets {
             .is_ok_and(|c| c.is_valid());
         if observed {
             if trace.has_method(&k.watched_bounds)
-                && let Ok(found) = trace.call(&k.watched_bounds, &[]).try_to::<VarArray>() {
-                    watched = found;
-                }
+                && let Ok(found) = trace.call(&k.watched_bounds, &[]).try_to::<VarArray>()
+            {
+                watched = found;
+            }
             if watched.len() != 2 {
                 return false;
             }
