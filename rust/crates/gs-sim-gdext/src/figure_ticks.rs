@@ -18,10 +18,60 @@ pub struct GSSimFigureTicks {
     /// Each slot's place on the batch's step list ([method follow]), None before its first batch.
     follows: Vec<Option<(Gd<GSSimFigureSteps>, usize)>>,
     out: Vec<i32>,
+    #[init(val = StringName::from("_central_step"))]
+    step_name: StringName,
 }
 
 #[godot_api]
 impl GSSimFigureTicks {
+    /// One frame of every listed figure that has one to run: calls each due figure's `_central_step`, and drops the
+    /// freed ones and those that answer false (they went back to their own `_process`). [param ask_all] calls every
+    /// figure, due or not. [param lift_range] is [method due_between]'s.
+    #[func(gd_self)]
+    fn run(this: Gd<Self>, frame: i64, delta: f64, lift_range: f64, ask_all: bool) {
+        crate::calls::hit("GSSimFigureTicks.run");
+        // Copied out: a step settles, follows, joins and frees figures, so nothing stays bound across a call.
+        let (due, name) = {
+            let mut own = this.clone();
+            let mut own = own.bind_mut();
+            let due: Vec<(i32, Option<InstanceId>)> = if ask_all {
+                let all = own.nodes.iter().enumerate();
+                all.filter(|(_, id)| id.is_some()).map(|(slot, id)| (slot as i32, *id)).collect()
+            } else {
+                own.gather(Some(lift_range));
+                own.out.iter().map(|&slot| (slot, own.nodes[slot as usize])).collect()
+            };
+            (due, own.step_name.clone())
+        };
+        let args = [frame.to_variant(), delta.to_variant()];
+        for (slot, id) in due {
+            let node = id.and_then(|id| Gd::<Node3D>::try_from_instance_id(id).ok());
+            if let Some(mut figure) = node {
+                if figure.call(&name, &args).try_to::<bool>().unwrap_or(false) {
+                    continue;
+                }
+                // A step that freed its own figure leaves nothing to tell.
+                if figure.is_instance_valid() {
+                    figure.set("_tick_slot", &(-1).to_variant());
+                    figure.set("_tick_native", &Variant::nil());
+                }
+            }
+            let mut own = this.clone();
+            let mut own = own.bind_mut();
+            // An earlier figure's step may have handed this slot to another one.
+            if own.nodes[slot as usize] == id {
+                own.leave(slot);
+            }
+        }
+    }
+
+    /// How many figures are listed.
+    #[func]
+    fn count(&self) -> i32 {
+        crate::calls::hit("GSSimFigureTicks.count");
+        self.nodes.iter().flatten().count() as i32
+    }
+
     /// Puts [param figure] on the list and returns its slot. [param always]: it runs every frame, moved or not.
     #[func]
     fn join(&mut self, figure: Gd<Node3D>, always: bool) -> i32 {
