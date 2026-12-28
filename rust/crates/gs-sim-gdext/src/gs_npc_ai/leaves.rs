@@ -195,6 +195,29 @@ fn aim_solution(k: &Keys, b: &Gd<Object>, muzzle: Vector3, travel_speed: f64) ->
     character::aim_point(&who, muzzle, at, velocity, travel_speed, shot)
 }
 
+// The stock leaves for another native leaf of this crate; the caller asks an override itself.
+
+pub(crate) fn flee(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
+    KEYS.with(|k| flee_danger(k, b, ctx, speed))
+}
+
+pub(crate) fn aim(b: &Gd<Object>, muzzle: Vector3, travel_speed: f64) -> Vector3 {
+    KEYS.with(|k| aim_solution(k, b, muzzle, travel_speed))
+}
+
+pub(crate) fn trigger(b: &Gd<Object>, muzzle: Vector3, tolerance_deg: f64) -> bool {
+    KEYS.with(|k| ready_to_fire(k, b, muzzle, tolerance_deg))
+}
+
+pub(crate) fn hold(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, near: f64, far: f64, spacing: f64) -> i64 {
+    KEYS.with(|k| hold_range(k, b, ctx, speed, near, far, spacing))
+}
+
+/// `_enemy_facing(center)`, an override included.
+pub(crate) fn facing_of(b: &Gd<Object>, center: Vector3) -> Vector3 {
+    KEYS.with(|k| enemy_facing(k, b, center))
+}
+
 /// `has_reacted` for `npc`, the brain's own.
 pub(crate) fn reacted(b: &Gd<Object>, npc: &Gd<Object>) -> bool {
     KEYS.with(|k| has_reacted(k, b, npc))

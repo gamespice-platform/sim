@@ -5,7 +5,7 @@ use godot::prelude::*;
 use gs_sim_npcai::steer;
 
 use super::tactics::{self, FAILURE, NOWHERE, RUNNING};
-use super::{leaves, motion, npc, think};
+use super::{leaves, motion, npc, soldier_leaf, think};
 use crate::names::{held, names, read};
 use crate::npc_steer::wandered;
 use crate::stock::Stock;
@@ -23,7 +23,6 @@ names!(Keys {
     remembers_target,
     search,
     seed,
-    speed,
     surround,
     target_position_of = "_target_position",
 });
@@ -59,7 +58,7 @@ const WANDER_JITTER: f64 = 0.3;
 /// One leaf as planned: what it does and its numbers.
 pub(crate) struct Leaf {
     pub(crate) op: i64,
-    /// Times the brain's `speed`, read each think.
+    /// Times the brain's speed ([`soldier_leaf::base_speed`]), read each think.
     pub(crate) speed_scale: f64,
     /// Metres: the surround ring, the patrol's search, how far ahead a wander aims.
     pub(crate) radius: f64,
@@ -81,7 +80,7 @@ pub(crate) fn run(leaf: &Leaf, ctx: &Variant) -> Said {
 }
 
 fn act(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>) -> Said {
-    let speed = read::<f64>(b, &k.speed) * leaf.speed_scale;
+    let speed = soldier_leaf::base_speed(b) * leaf.speed_scale;
     let own = BRAIN.own(b);
     let script = |method: &StringName, with: &[Variant]| b.clone().call(method, with);
     let result = |said: Variant| Said::Status(said.try_to_relaxed().unwrap_or(FAILURE));
@@ -112,6 +111,7 @@ fn act(k: &Keys, leaf: &Leaf, b: &Gd<Object>, ctx: &Gd<Object>) -> Said {
         )),
         PATROL => Said::Status(leaves::hot_round(b, ctx, speed, leaf.radius)),
         WANDER => Said::Status(wander(k, leaf, b, ctx, speed)),
+        op if op >= soldier_leaf::FIRST => soldier_leaf::run(leaf, b, ctx, speed),
         _ => Said::Status(FAILURE),
     }
 }

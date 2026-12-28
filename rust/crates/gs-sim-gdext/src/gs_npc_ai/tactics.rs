@@ -205,6 +205,22 @@ pub(crate) fn claim_attack_slot(b: &Gd<Object>) -> bool {
     })
 }
 
+/// `claim_role(role, capacity)`, an override included.
+pub(crate) fn claim_role_of(b: &Gd<Object>, role: &str, capacity: i64) -> bool {
+    KEYS.with(|k| {
+        if BRAIN.own(b) & CLAIM_ROLE != 0 {
+            let with = [StringName::from(role).to_variant(), capacity.to_variant()];
+            return b.clone().call(&k.claim_role, &with).booleanize();
+        }
+        claim_role(k, b, role, capacity)
+    })
+}
+
+/// `take_cover(ctx, speed)` from whatever is last known of the threat.
+pub(crate) fn cover(b: &Gd<Object>, ctx: &Gd<Object>, speed: f64) -> i64 {
+    KEYS.with(|k| take_cover(k, b, ctx, speed, NOWHERE))
+}
+
 /// Walks to where the target should be by now, looks round there, then lets it go.
 fn search(k: &Keys, b: &Gd<Object>, ctx: &Gd<Object>, speed: f64, spacing: f64) -> i64 {
     let (Some(npc), Some(board), Some(mut mind)) = (living(b), held::<Object>(b, &k.blackboard), think::mind_of(b))

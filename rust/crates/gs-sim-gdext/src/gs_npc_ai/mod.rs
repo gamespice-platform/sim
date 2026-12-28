@@ -14,6 +14,8 @@ pub(crate) mod leaves;
 pub(crate) mod motion;
 pub(crate) mod npc;
 #[cfg(feature = "npc_ai_think")]
+mod soldier_leaf;
+#[cfg(feature = "npc_ai_think")]
 pub(crate) mod steer_brain;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod tactics;
