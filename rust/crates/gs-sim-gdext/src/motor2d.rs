@@ -293,6 +293,18 @@ struct Scripted<'g, 'a, 'c> {
     saved: State,
 }
 
+const COMMAND_PATH: &str = "res://addons/gs_2d/core/gs_2d_command.gd";
+
+/// The command an entity with none this tick is moved by: a motor's own `_empty_command` when a game writes one, else a new `GS2DCommand`.
+pub(crate) fn empty_command(motor: &Gd<Object>) -> Variant {
+    let mut motor = motor.clone();
+    if motor.has_method("_empty_command") {
+        return motor.call("_empty_command", &[]);
+    }
+    let mut script: Gd<godot::classes::Script> = load(COMMAND_PATH);
+    script.call("new", &[])
+}
+
 impl Scripted<'_, '_, '_> {
     fn owns(&self, hook: u32) -> bool {
         self.ground.motor_own & hook != 0
@@ -320,7 +332,7 @@ impl Scripted<'_, '_, '_> {
     fn held(&self) -> Variant {
         match self.command {
             Some(command) => command.to_variant(),
-            None => self.ground.motor.clone().call("_empty_command", &[]),
+            None => empty_command(&self.ground.motor),
         }
     }
 
