@@ -285,3 +285,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 282 | GSSimViewArms.wrist_targets and hand_error (GSPlayerViewArms' tool and test readings, its GDScript hand maths is gone) |
 | 283 | GSSimOwnView.recolour and tell_cap, GSSimViewHand.curl_map |
 | 284 | GSSimCarryWords.step_pose, GSSimRagdollPose.plan_parts |
+| 285 | `GSSimHullView.rewind_view(owner, mover, bodies, tick, mover_feet)`, `count_miss(owner, missed)`, `ring_between(owner, key, older, newer, render)` |

@@ -1,13 +1,14 @@
 //! `GSSimHullView`: gs-player-controller's lag-compensated hulls (`GSPlayerHullView`), one call per mover. The server
 //! answers from its own ring ([`gs_sim_hull_view`]), a client from the feet its interpolator drew.
 
-use godot::builtin::{AnyDictionary, VarDictionary};
+use godot::builtin::{AnyArray, AnyDictionary, VarDictionary, real};
 use godot::classes::physics_server_3d::BodyState;
 use godot::classes::{CollisionObject3D, PhysicsServer3D};
 use godot::prelude::*;
 use gs_sim_hull_view::{Answer, Ring, View};
 use gs_sim_math::Vec3;
 use gs_sim_motor::net_pack::snap_range;
+use std::rc::Rc;
 
 /// Every player's recorded feet, and the hulls standing in the past.
 #[derive(GodotClass)]
@@ -19,7 +20,30 @@ pub struct GSSimHullView {
     held: Vec<(Rid, Transform3D)>,
     /// The wire grid of a replicated position: min, max and bits.
     grid: Option<(f64, f64, i64)>,
+    keys: Rc<Owner>,
 }
+
+crate::names::names!(Owner {
+    view_fn,
+    is_server,
+    teleport_cut,
+    snap_fn,
+    reach,
+    client_fn,
+    capacity,
+    counts,
+    moved_total,
+    grid_snap_fn = "_grid_snap_fn",
+    warn_miss = "_warn_miss",
+    ring,
+    interp,
+    miss,
+    teleport,
+    none,
+});
+
+/// Misses between two warnings.
+const WARN_EVERY: i64 = 256;
 
 /// One mover's question, the same for every hull.
 struct Ask {
@@ -297,5 +321,190 @@ impl GSSimHullView {
     fn rewound(&self) -> i64 {
         crate::calls::hit("GSSimHullView.rewound");
         self.held.len() as i64
+    }
+}
+
+/// Adds `by` to one of the script's counts.
+fn bump(counts: &mut VarDictionary, key: &StringName, by: i64) -> i64 {
+    let key = key.to_string();
+    let was = counts
+        .get(key.as_str())
+        .and_then(|v| v.try_to::<i64>().ok())
+        .unwrap_or(0);
+    counts.set(key.as_str(), was + by);
+    was
+}
+
+/// Counts `missed` ticks the ring did not hold on `owner`, which warns once every [`WARN_EVERY`].
+fn count_missed(this: &Gd<GSSimHullView>, owner: &mut Gd<RefCounted>, missed: i64) {
+    if missed <= 0 {
+        return;
+    }
+    let keys = this.bind().keys.clone();
+    let mut counts = crate::names::read::<VarDictionary>(owner, &keys.counts);
+    let was = bump(&mut counts, &keys.miss, missed);
+    if (was + WARN_EVERY - 1) / WARN_EVERY != (was + missed + WARN_EVERY - 1) / WARN_EVERY {
+        owner.call(&keys.warn_miss, &[]);
+    }
+}
+
+/// A valid callable property of `owner`.
+fn callable(owner: &Gd<RefCounted>, name: &StringName) -> Option<Callable> {
+    owner
+        .get(name)
+        .try_to::<Callable>()
+        .ok()
+        .filter(Callable::is_valid)
+}
+
+/// `int(v)` for a view field.
+fn int(v: &Variant) -> i64 {
+    v.try_to::<i64>()
+        .or_else(|_| v.try_to::<f64>().map(|f| f as i64))
+        .unwrap_or(0)
+}
+
+/// `GSPlayerHullView.resolve`: the render tick and the bracket's older tick (-1 for none).
+fn bracket(lag_q: i64, command_tick: i64, back: i64, span: i64, tick: i64) -> (f64, i64) {
+    let render = tick as f64 - lag_q as f64 * 0.25;
+    let mut older = -1;
+    if back >= 0 && command_tick >= 0 {
+        older = command_tick - back;
+        if span > 0 && render > (older + span) as f64 {
+            older += ((render - older as f64) / span as f64) as i64 * span;
+            if older as f64 > render {
+                older -= span;
+            }
+        }
+    }
+    (render, older)
+}
+
+#[godot_api(secondary)]
+impl GSSimHullView {
+    /// Stands the hulls where `mover`'s last command said, read off the script `owner` (a `GSPlayerHullView`), and
+    /// keeps its counts.
+    #[func(gd_self)]
+    fn rewind_view(
+        mut this: Gd<Self>,
+        mut owner: Gd<RefCounted>,
+        mover: Variant,
+        bodies: AnyDictionary,
+        tick: i64,
+        mover_feet: Variant,
+    ) {
+        crate::calls::hit("GSSimHullView.rewind_view");
+        this.bind_mut().restore();
+        let keys = this.bind().keys.clone();
+        let sent = callable(&owner, &keys.view_fn)
+            .map(|f| f.call(std::slice::from_ref(&mover)))
+            .and_then(|v| v.try_to::<AnyArray>().ok())
+            .map(crate::any_dict::array)
+            .filter(|a| a.len() >= 4 && int(&a.at(0)) >= 0);
+        let mut counts = crate::names::read::<VarDictionary>(&owner, &keys.counts);
+        let Some(sent) = sent else {
+            let others = this.bind().others(mover, bodies);
+            bump(&mut counts, &keys.none, others);
+            return;
+        };
+        let snap = callable(&owner, &keys.snap_fn).unwrap_or_else(Callable::invalid);
+        let grid_snap = callable(&owner, &keys.grid_snap_fn);
+        if grid_snap.is_some_and(|g| g != snap) {
+            crate::names::write(&mut owner, &keys.grid_snap_fn, Callable::invalid());
+            this.bind_mut().grid = None;
+        }
+        let (render, older) = bracket(
+            int(&sent.at(0)),
+            int(&sent.at(1)),
+            int(&sent.at(2)),
+            int(&sent.at(3)),
+            tick,
+        );
+        let span = int(&sent.at(3));
+        let is_server = crate::names::read::<bool>(&owner, &keys.is_server);
+        let reach = crate::names::read::<f64>(&owner, &keys.reach);
+        let tally = if is_server {
+            let cut = crate::names::read::<f64>(&owner, &keys.teleport_cut);
+            Self::rewind(
+                this.clone(),
+                mover,
+                bodies,
+                render,
+                older,
+                span,
+                cut,
+                snap,
+                reach,
+                mover_feet,
+            )
+        } else {
+            let drawn = callable(&owner, &keys.client_fn).unwrap_or_else(Callable::invalid);
+            Self::rewind_drawn(
+                this.clone(),
+                mover,
+                bodies,
+                render,
+                older,
+                span,
+                drawn,
+                snap,
+                reach,
+                mover_feet,
+            )
+        };
+        let tally = tally.as_slice();
+        if tally.len() >= 4 {
+            let moved = crate::names::read::<i64>(&owner, &keys.moved_total);
+            crate::names::write(&mut owner, &keys.moved_total, moved + tally[0]);
+            let kind = if is_server { &keys.ring } else { &keys.interp };
+            bump(&mut counts, kind, tally[1]);
+            bump(&mut counts, &keys.teleport, tally[3]);
+        }
+        let missed = tally.get(2).copied().unwrap_or(0);
+        count_missed(&this, &mut owner, missed);
+    }
+
+    /// Counts `missed` ticks the ring did not hold on `owner`.
+    #[func(gd_self)]
+    fn count_miss(this: Gd<Self>, mut owner: Gd<RefCounted>, missed: i64) {
+        crate::calls::hit("GSSimHullView.count_miss");
+        count_missed(&this, &mut owner, missed);
+    }
+
+    /// Feet of `key` blended between the ticks `older` and `newer` at `render`, counted on `owner`; null when
+    /// either is not held or they are a teleport apart.
+    #[func(gd_self)]
+    fn ring_between(
+        this: Gd<Self>,
+        mut owner: Gd<RefCounted>,
+        key: Variant,
+        older: i64,
+        newer: i64,
+        render: f64,
+    ) -> Variant {
+        crate::calls::hit("GSSimHullView.ring_between");
+        let ends = {
+            let me = this.bind();
+            me.ring(&key).and_then(|r| r.at(older).zip(r.at(newer)))
+        };
+        let Some((a, b)) = ends else {
+            count_missed(&this, &mut owner, 1);
+            return Variant::nil();
+        };
+        let keys = this.bind().keys.clone();
+        let mut counts = crate::names::read::<VarDictionary>(&owner, &keys.counts);
+        let cut = crate::names::read::<f64>(&owner, &keys.teleport_cut);
+        let (a, b) = (Vector3::new(a.x, a.y, a.z), Vector3::new(b.x, b.y, b.z));
+        if f64::from(a.distance_to(b)) > cut {
+            bump(&mut counts, &keys.teleport, 1);
+            return Variant::nil();
+        }
+        let alpha = if newer <= older {
+            0.0
+        } else {
+            ((render - older as f64) / (newer - older) as f64).clamp(0.0, 1.0)
+        };
+        bump(&mut counts, &keys.ring, 1);
+        a.lerp(b, alpha as real).to_variant()
     }
 }
