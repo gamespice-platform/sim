@@ -1,6 +1,6 @@
 //! `GSSimFxGoo`: how much of the screen `GSFxScreenGoo` covers, from its applications and its status.
 
-use godot::classes::{CanvasItem, ShaderMaterial};
+use godot::classes::{CanvasItem, Node, ShaderMaterial};
 use godot::prelude::*;
 
 struct Application {
@@ -100,10 +100,36 @@ impl GSSimFxGoo {
         i64::try_from(self.applied.len()).unwrap_or(0)
     }
 
-    /// One frame: ages, sums and writes the overlay. Bit 0: `active` changed; bit 1: something is still to be aged.
+    /// One frame for `owner`, a `GSFxScreenGoo`: ages, sums and writes its overlay, emits its `active_changed`
+    /// and stops its processing once nothing is left.
     #[func]
-    #[allow(clippy::cast_possible_truncation)] // shader uniforms
     fn advance(
+        this: Gd<Self>,
+        mut owner: Gd<Node>,
+        shown: Gd<CanvasItem>,
+        material: Gd<ShaderMaterial>,
+        delta: f64,
+        most: f64,
+        fade_in: f64,
+    ) {
+        crate::calls::hit("GSSimFxGoo.advance");
+        let mut goo = this.clone();
+        // The borrow ends here: a listener may apply more goo.
+        let said = goo.bind_mut().step(shown, material, delta, most, fade_in);
+        if said & 1 != 0 {
+            let active = goo.bind().active;
+            owner.emit_signal("active_changed", &[active.to_variant()]);
+        }
+        if said & 2 == 0 {
+            owner.set_process(false);
+        }
+    }
+}
+
+impl GSSimFxGoo {
+    /// Bit 0: `active` changed; bit 1: something is still to be aged.
+    #[allow(clippy::cast_possible_truncation)] // shader uniforms
+    fn step(
         &mut self,
         mut shown: Gd<CanvasItem>,
         mut material: Gd<ShaderMaterial>,
@@ -111,7 +137,6 @@ impl GSSimFxGoo {
         most: f64,
         fade_in: f64,
     ) -> i64 {
-        crate::calls::hit("GSSimFxGoo.advance");
         self.clock += delta;
         let clock = self.clock;
         self.applied.retain(|a| clock - a.start < a.seconds);

@@ -3,7 +3,7 @@
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param;
-use godot::classes::{Material, Mesh, MeshInstance3D, Node, OmniLight3D, Time};
+use godot::classes::{Engine, Material, Mesh, MeshInstance3D, Node, OmniLight3D, SceneTree, Time};
 use godot::prelude::*;
 
 fn now() -> i64 {
@@ -18,6 +18,44 @@ pub struct GSSimFxLightBudget {
     /// Lights refused since the last reset.
     #[var(no_set)]
     refused: i64,
+}
+
+/// Which prewarm frames a pool is still waiting for.
+#[derive(Default)]
+struct Warming {
+    left: i64,
+}
+
+/// Counts `frames` of `root`'s tree down through `me.prewarm_frame`; false when there is nothing to wait for.
+fn warm(wait: &mut Warming, root: &Gd<Node>, frames: i64, me: &Gd<RefCounted>) -> bool {
+    if frames <= 0 || !root.is_inside_tree() {
+        return false;
+    }
+    wait.left = frames;
+    let mut tree = root.get_tree();
+    let step = me.callable("prewarm_frame");
+    if !tree.is_connected("process_frame", &step) {
+        tree.connect("process_frame", &step);
+    }
+    true
+}
+
+/// One frame of the wait; true on the last, with the signal let go.
+fn warmed(wait: &mut Warming, me: &Gd<RefCounted>) -> bool {
+    wait.left -= 1;
+    if wait.left > 0 {
+        return false;
+    }
+    let tree = Engine::singleton()
+        .get_main_loop()
+        .and_then(|l| l.try_cast::<SceneTree>().ok());
+    if let Some(mut tree) = tree {
+        let step = me.callable("prewarm_frame");
+        if tree.is_connected("process_frame", &step) {
+            tree.disconnect("process_frame", &step);
+        }
+    }
+    true
 }
 
 impl GSSimFxLightBudget {
@@ -37,11 +75,23 @@ impl GSSimFxLightBudget {
 
 #[godot_api]
 impl GSSimFxLightBudget {
-    /// Takes a slot for `seconds`; false when `cap` lights are lit.
+    /// Takes a slot for `seconds`; false when `cap` lights are lit, told to `log` (`GSLog.debug`) on the first
+    /// refusal and every hundredth.
     #[func]
-    fn try_take(&mut self, seconds: f64, cap: i64) -> bool {
+    fn try_take(&mut self, seconds: f64, cap: i64, log: Callable) -> bool {
         crate::calls::hit("GSSimFxLightBudget.try_take");
-        self.take(seconds, cap)
+        let taken = self.take(seconds, cap);
+        if !taken && (self.refused == 1 || self.refused % 100 == 0) && log.is_valid() {
+            let mut fields = VarDictionary::new();
+            fields.set("cap", cap);
+            fields.set("refused", self.refused);
+            log.call(&[
+                StringName::from("fx.light").to_variant(),
+                GString::from("light cap reached").to_variant(),
+                fields.to_variant(),
+            ]);
+        }
+        taken
     }
 
     /// Lights holding a slot now.
@@ -64,6 +114,7 @@ impl GSSimFxLightBudget {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFxLightPool {
+    warming: Warming,
     free: Vec<Gd<OmniLight3D>>,
     built: i64,
     _base: Base<RefCounted>,
@@ -82,15 +133,29 @@ impl GSSimFxLightPool {
 
 #[godot_api]
 impl GSSimFxLightPool {
-    /// Builds `count` lights under `root`, faintly lit so the renderer compiles them, until `settle`.
+    /// Builds `count` lights under `root`, faintly lit so the renderer compiles them, and puts them out after
+    /// `frames` frames (at once outside the tree).
     #[func]
-    fn prewarm(&mut self, mut root: Gd<Node>, count: i64) {
+    fn prewarm(&mut self, mut root: Gd<Node>, count: i64, frames: i64) {
         crate::calls::hit("GSSimFxLightPool.prewarm");
         for _ in 0..count.max(0) {
             let mut light = self.make(&mut root);
             light.set_param(Param::ENERGY, 0.001);
             light.set_visible(true);
             self.free.push(light);
+        }
+        let me = self.to_gd().upcast::<RefCounted>();
+        if !warm(&mut self.warming, &root, frames, &me) {
+            self.settle();
+        }
+    }
+
+    #[func]
+    fn prewarm_frame(&mut self) {
+        crate::calls::hit("GSSimFxLightPool.prewarm_frame");
+        let me = self.to_gd().upcast::<RefCounted>();
+        if warmed(&mut self.warming, &me) {
+            self.settle();
         }
     }
 
@@ -175,12 +240,14 @@ impl GSSimFxLightPool {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFxMeshPool {
+    warming: Warming,
     free: Vec<Gd<MeshInstance3D>>,
     built: i64,
     /// The most in use at once since the last trim.
     peak: i64,
     #[var]
     floor_count: i64,
+    _base: Base<RefCounted>,
 }
 
 impl GSSimFxMeshPool {
@@ -207,7 +274,8 @@ impl GSSimFxMeshPool {
 
 #[godot_api]
 impl GSSimFxMeshPool {
-    /// Builds `count` instances of `mesh` under `root`, drawn so the shader compiles, until `settle`.
+    /// Builds `count` instances of `mesh` under `root`, drawn so the shader compiles, and hides them after
+    /// `frames` frames (at once outside the tree).
     #[func]
     fn prewarm(
         &mut self,
@@ -215,6 +283,7 @@ impl GSSimFxMeshPool {
         mesh: Option<Gd<Mesh>>,
         material: Option<Gd<Material>>,
         count: i64,
+        frames: i64,
     ) {
         crate::calls::hit("GSSimFxMeshPool.prewarm");
         for _ in 0..count.max(0) {
@@ -223,6 +292,19 @@ impl GSSimFxMeshPool {
             quad.set_material_override(material.as_ref());
             quad.set_visible(true);
             self.free.push(quad);
+        }
+        let me = self.to_gd().upcast::<RefCounted>();
+        if !warm(&mut self.warming, &root, frames, &me) {
+            self.settle();
+        }
+    }
+
+    #[func]
+    fn prewarm_frame(&mut self) {
+        crate::calls::hit("GSSimFxMeshPool.prewarm_frame");
+        let me = self.to_gd().upcast::<RefCounted>();
+        if warmed(&mut self.warming, &me) {
+            self.settle();
         }
     }
 
