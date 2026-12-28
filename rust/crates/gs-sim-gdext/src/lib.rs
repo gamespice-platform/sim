@@ -878,6 +878,8 @@ mod world_systems;
 mod world_wall_probe;
 #[cfg(feature = "world")]
 mod world_walls;
+#[cfg(feature = "world_hold")]
+mod weapon_fx;
 #[cfg(feature = "figure")]
 mod worn_pose;
 #[cfg(feature = "present")]

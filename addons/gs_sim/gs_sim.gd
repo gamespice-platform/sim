@@ -39,6 +39,8 @@ const MODULES := {
 	&"fx_blood": &"GSSimFxBloodPool",
 	&"zee_pose": &"GSSimZeePose",
 	&"zee_wall": &"GSSimZeeWallView",
+	&"charge_fx": &"GSSimChargeFx",
+	&"laser_sight": &"GSSimLaserSight",
 	&"fx_sweep": &"GSSimFxSweep",
 	&"senses": &"GSSimSenses",
 	&"zombie": &"GSSimZombieBrains",
