@@ -649,6 +649,7 @@ mod reload_seq;
 mod remote_render;
 #[cfg(feature = "remote_render")]
 mod remote_rows;
+mod replay;
 #[cfg(feature = "present")]
 mod ribbons;
 #[cfg(feature = "road")]
