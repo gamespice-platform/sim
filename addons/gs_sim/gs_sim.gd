@@ -270,6 +270,8 @@ const MODULES := {
 	&"witches_audio": &"GSSimWitchAudio",
 	&"witches_figure": &"GSSimWitchFigure",
 	&"witches_scare_view": &"GSSimWitchScareView",
+	&"witches_draw": &"GSSimWitchDraw",
+	&"witches_people": &"GSSimWitchPeople",
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",
 	&"hunger_bot": &"GSSimHungerBot",
