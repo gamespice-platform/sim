@@ -311,15 +311,6 @@ impl GSSimZeeArm {
         self.measured = Measured::of(skeleton);
         self.measured.is_some()
     }
-
-    /// The arm's length from shoulder to wrist, in the file's metres.
-    #[func]
-    fn reach_length(&self) -> f64 {
-        crate::calls::hit("GSSimZeeArm.reach_length");
-        self.measured
-            .as_ref()
-            .map_or(0.0, |m| f64::from(m.upper_length + m.fore_length))
-    }
 }
 
 impl GSSimZeeArm {
