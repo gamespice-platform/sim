@@ -26,9 +26,14 @@ impl GSSimNavPoly {
 
     /// The island under `at`, within a metre up or down, or -1.
     pub(crate) fn island_at(&self, at: Vec3) -> i32 {
+        self.island_within(at, 1.0)
+    }
+
+    /// The island under `at`, within `reach` metres up or down, or -1.
+    pub(crate) fn island_within(&self, at: Vec3, reach: f64) -> i32 {
         self.index
             .as_ref()
-            .and_then(|x| x.polygon_at(at, 1.0))
+            .and_then(|x| x.polygon_at(at, reach))
             .and_then(|i| self.island_of.get(i).copied())
             .unwrap_or(-1)
     }

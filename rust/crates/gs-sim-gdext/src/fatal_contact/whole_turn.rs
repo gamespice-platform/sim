@@ -6,6 +6,7 @@
 
 use super::gun_orders::GSSimFcGunOrders;
 use super::posts::GSSimFcPosts;
+use super::ride_watch::GSSimFcRideWatch;
 use crate::hulls::GSSimHullWorld;
 use crate::names::{held, names, read, write};
 use crate::own_tick::{GSSimOwnTick, clock};
@@ -17,7 +18,7 @@ type Obj = Gd<Object>;
 names!(Keys {
     // The game's.
     _tick, _players, _pc_ids, _head_ids, _batch_pairs, _pc_delta, _pc_fine, _pc_hull_world, _pc_shots, _pc_post_from,
-    _motor_batch, _surf_after, surf_rides, _walk_rows, demo_stats, _demo_gated, _posts, _rust_tick, guns, orders,
+    _motor_batch, _surf_after, surf_rides, watch, _walk_rows, demo_stats, _demo_gated, _posts, _rust_tick, guns, orders,
     _flush_posts,
     // A player's.
     controller, state, position, health, alive, hull_slot, ctl_usec, rust_turn, _quiet_tick,
@@ -214,8 +215,13 @@ impl<'a> Turn<'a> {
         }
         if read(&self.game, &k._surf_after) {
             if let Some(mut rides) = held::<Object>(&self.game, &k.surf_rides) {
-                let args = [self.id.to_variant(), self.player.to_variant(), self.motion.clone(), self.tick.to_variant()];
-                rides.call(&k.after, &args);
+                if let Some(watch) = held::<GSSimFcRideWatch>(&rides, &k.watch) {
+                    watch.bind().turn(&mut rides, self.id, &self.player, &self.motion, self.tick);
+                } else {
+                    // A ride source of its own, with nothing native to watch for it.
+                    let args = [self.id.to_variant(), self.player.to_variant(), self.motion.clone(), self.tick.to_variant()];
+                    rides.call(&k.after, &args);
+                }
             }
         }
         let part = self.lap(fine, &k.po_surf, post_from);

@@ -220,6 +220,7 @@ const MODULES := {
 	&"fc_fire_keys": &"GSSimFcFireKeys",
 	&"fc_jail_view": &"GSSimFcJailView",
 	&"fc_offline_bots": &"GSSimFcOfflineBots",
+	&"fc_ride_watch": &"GSSimFcRideWatch",
 	&"fc_move_speed": &"GSSimFcMoveSpeed",
 	&"shot_rows": &"GSSimShotRows",
 	&"fc_touch": &"GSSimFcTouch",
