@@ -1,6 +1,7 @@
 //! GameSpice Weapon's per-tick and per-shot code.
 
 mod arsenal;
+mod bridge;
 mod fired;
 mod grenade;
 mod keys;
