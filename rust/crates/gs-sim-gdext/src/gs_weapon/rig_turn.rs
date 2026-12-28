@@ -29,7 +29,7 @@ static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 names!(Keys {
     _player, _fx, _bash, _bash_ready_tick, _reload_started, _drive_strafe, _outcome_class, _slots, _reloading,
     _next_use_tick, _previous_command, _ads_move, _ads_progress, _aim_ticks, allow_bash, bash_damage, bashed, ads_button,
-    ads_rules, aim_row_for, authority, set_sprinting, _view, _context_for, _class_preset, _sprint_rotation,
+    ads_rules, aim_row_for, authority, set_sprinting, _view, _context_for, _class_preset, _sprint_rotation, pose,
     collision_mask, wall_shot_mask, wall_extra_mask, tick_rate, tick, sprinting, sprint_shot_follows_barrel,
     sprint_blocks_aim, origin, direction, speed, extra, strafe, id, params, tuning, buttons, sprint_rotation, aim_enabled,
     aim_time, aim_scoped, hip_muzzle, fitting_at, fitting_ref, current_art, is_idle_for, is_cooling_for, idle_tick_row,
@@ -216,11 +216,14 @@ fn sprint_barrel(rig: &mut Rig, ctx: &mut Gd<Object>, hand: &mut Held, k: &Keys)
     let Some(art) = hand.art(rig) else { return };
     let mut degrees = read::<Vector3>(&art, &k.sprint_rotation);
     if !degrees.is_finite() {
-        degrees = rig
-            .me
-            .call(&k._sprint_rotation, &[art.to_variant()])
-            .try_to()
-            .unwrap_or_default();
+        degrees = if rig.stock_sprint_rotation() {
+            super::rig_hooks::sprint_carry(&art.get(&k.pose).to_string()).1
+        } else {
+            rig.me
+                .call(&k._sprint_rotation, &[art.to_variant()])
+                .try_to()
+                .unwrap_or_default()
+        };
     }
     let radians = Vector3::new(
         degrees.x.to_radians(),
@@ -829,9 +832,14 @@ impl GSSimRigTurn {
     #[func]
     fn take_phases(&self) -> PackedInt64Array {
         crate::calls::hit("GSSimRigTurn.take_phases");
-        US.iter()
-            .chain(&CALLS)
-            .map(|n| n.swap(0, Relaxed))
-            .collect()
+        phases().into_iter().collect()
     }
+}
+
+/// Takes the part times and tick counts gathered since the last call.
+pub(super) fn phases() -> Vec<i64> {
+    US.iter()
+        .chain(&CALLS)
+        .map(|n| n.swap(0, Relaxed))
+        .collect()
 }

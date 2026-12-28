@@ -20,12 +20,16 @@ const HOOKS: &[&str] = &[
     "_advance_charge",
     "_update_presentation",
     "_keep_previous",
+    "_show_sprint",
+    "_sprint_rotation",
 ];
 const NOTICE_HOLSTER: u32 = 1;
 const NOTICE_SWITCH_END: u32 = 2;
 const ADVANCE_CHARGE: u32 = 4;
 const UPDATE_PRESENTATION: u32 = 8;
 const KEEP_PREVIOUS: u32 = 16;
+const SHOW_SPRINT: u32 = 32;
+const SPRINT_ROTATION: u32 = 64;
 pub(super) static AW: Stock = Stock::new("aw_weapon_rig.gd", HOOKS);
 pub(super) static ZEE: Stock = Stock::new("zee_weapon_rig.gd", HOOKS);
 
@@ -249,10 +253,19 @@ impl<'a> Rig<'a> {
         Some(Self { me, a, aw, own, k })
     }
 
+    /// Whether the sprint carry's turn is the stock table's, so the tick needs no script call for it.
+    pub(super) fn stock_sprint_rotation(&self) -> bool {
+        self.aw && self.own & SPRINT_ROTATION == 0
+    }
+
     /// The bookkeeping of a tick that cannot aim, before the arsenal's step.
     pub(super) fn before(&mut self, tick: i64) {
         if held::<Object>(&self.me, &self.k._view).is_some() {
-            self.me.call(&self.k._show_sprint, &[tick.to_variant()]);
+            if self.aw && self.own & SHOW_SPRINT == 0 {
+                super::rig_hooks::sprint(&self.me);
+            } else {
+                self.me.call(&self.k._show_sprint, &[tick.to_variant()]);
+            }
         }
         self.holster(tick);
         write(&mut self.me, &self.k._ads_move, 1.0_f64);

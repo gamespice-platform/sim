@@ -151,6 +151,11 @@ fn eye(
     Some(feet)
 }
 
+/// Whether the carrier's posture is a sprint.
+pub(super) fn sprinting(player: &mut Gd<Object>) -> bool {
+    KEYS.with(|k| motion(&controllers(player, k), k).sprinting)
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWeaponBridge {}

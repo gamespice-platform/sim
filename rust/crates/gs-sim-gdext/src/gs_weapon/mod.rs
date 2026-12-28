@@ -16,6 +16,7 @@ pub(crate) use rig::GSSimRigIdle;
 #[cfg(all(feature = "motor", feature = "players", feature = "present"))]
 pub(crate) use rig::idle_step;
 mod idle_for;
+mod rig_hooks;
 mod rig_turn;
 mod scope_lens;
 mod seat;
