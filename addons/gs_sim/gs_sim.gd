@@ -246,6 +246,7 @@ const MODULES := {
 	&"deathrun_watch": &"GSSimDeathrunWatch",
 	&"deathrun_drive": &"GSSimDeathrunDrive",
 	&"hide_tick": &"GSSimHideTick",
+	&"hide_brain": &"GSSimHideBrain",
 	&"hunger": &"GSSimHunger",
 	&"hunger_level": &"GSSimHungerLevel",
 	&"hunger_bot": &"GSSimHungerBot",

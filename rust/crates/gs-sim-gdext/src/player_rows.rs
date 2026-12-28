@@ -132,7 +132,7 @@ impl GSSimPlayerRows {
     /// velocities, crouches, flags (1 alive, 2 watching, 4 caught, 8 marked), sides, the players, and each one's slot.
     /// Empty when somebody has no motor yet: the slots are the players' order, so nobody can be left out.
     #[func]
-    fn bodies(&self, players: AnyDictionary, sides: AnyDictionary, stock: Option<Gd<Script>>) -> VarArray {
+    pub(crate) fn bodies(&self, players: AnyDictionary, sides: AnyDictionary, stock: Option<Gd<Script>>) -> VarArray {
         crate::calls::hit("GSSimPlayerRows.bodies");
         let k = &self.keys;
         let mut feet = PackedVector3Array::new();

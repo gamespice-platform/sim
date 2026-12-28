@@ -24,7 +24,7 @@ impl GSSimCrowdStep {
     /// How near somebody is stepped round (1.1), within what height (1.5), and how much the
     /// push weighs against the move (2.0).
     #[func]
-    fn set_rules(&mut self, radius: f64, height: f64, weight: f64) {
+    pub(crate) fn set_rules(&mut self, radius: f64, height: f64, weight: f64) {
         crate::calls::hit("GSSimCrowdStep.set_rules");
         self.rules = Rules {
             radius,
@@ -36,7 +36,7 @@ impl GSSimCrowdStep {
     /// The tick's people in the game's order: their feet and a flag word each. Somebody is in
     /// play when `flags & mask == want`. Returns whether the lengths agreed (none are kept when not).
     #[func]
-    fn load(
+    pub(crate) fn load(
         &mut self,
         at: PackedVector3Array,
         flags: PackedInt32Array,

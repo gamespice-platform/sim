@@ -105,7 +105,7 @@ impl GSSimNavRoute {
 
     /// The corners from [param from] to [param to]; empty when there is no way.
     #[func]
-    fn path(&self, from: Vector3, to: Vector3) -> PackedVector3Array {
+    pub(crate) fn path(&self, from: Vector3, to: Vector3) -> PackedVector3Array {
         crate::calls::hit("GSSimNavRoute.path");
         packed(&self.way(NOBODY, from, to).unwrap_or_default().points)
     }
@@ -153,7 +153,7 @@ impl GSSimNavRoute {
     /// Whether [param to] can be walked to from [param from], rides too, without a search; ground a side keeps off
     /// counts as walked. False without a mesh.
     #[func]
-    fn joined(&self, from: Vector3, to: Vector3) -> bool {
+    pub(crate) fn joined(&self, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimNavRoute.joined");
         self.mesh
             .as_ref()

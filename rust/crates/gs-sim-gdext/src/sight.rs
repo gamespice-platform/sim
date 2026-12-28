@@ -237,7 +237,7 @@ impl GSSimSightRay {
     /// `GSMapGlassSight` has them). Call it on the main thread, before any brain asks this tick.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn bind(
+    pub(crate) fn bind(
         &mut self,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
         mask: i64,
