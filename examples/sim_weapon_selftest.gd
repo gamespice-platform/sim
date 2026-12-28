@@ -190,12 +190,22 @@ func _weapon_case(rng: RandomNumberGenerator) -> Array:
 	return [h, native, arsenal]
 
 
+## The settle window in ticks: the weapon's own, else its class preset at the running (or authored) tick rate.
+func _settle_ticks(h: Object, b: Object) -> int:
+	if b.settle_ticks >= 0:
+		return h.scaled_ticks(b.settle_ticks)
+	var rate: int = h.running_tick_rate()
+	if rate <= 0:
+		rate = h.def.authored_tick_rate if h.def != null and h.def.authored_tick_rate > 0 else 64
+	return roundi(h._pre_settle * float(rate))
+
+
 ## The tuning row [method GSSimWeaponSpread.set_tuning] takes, from the behaviour's own resolution of its class.
 func _weapon_tuning(h: Object, b: Object) -> PackedFloat64Array:
 	h._class_of(b)
 	return PackedFloat64Array([
 		b.spread, b.spread_moving, b.spread_speed_ref, b.spread_airborne, b.spread_crouched, b.bloom, b.bloom_max,
-		h.scaled_per_tick(b.bloom_recovery), h._bloom_delay_of(b), h._settle_ticks_of(b),
+		h.scaled_per_tick(b.bloom_recovery), h._bloom_delay_of(b), _settle_ticks(h, b),
 		b.spread_hip if b.spread_hip >= 0.0 else h._pre_hip,
 		b.spread_slide if b.spread_slide >= 0.0 else h._pre_slide,
 		b.spread_sprint if b.spread_sprint >= 0.0 else h._pre_sprint,
