@@ -19,6 +19,7 @@ mod killview;
 mod net;
 mod rides;
 mod roles;
+mod side_bits;
 mod vehicle_view;
 mod vehicles;
 mod view;
