@@ -316,4 +316,45 @@ impl GSSimZzRules {
             }
         }
     }
+    /// `ZzVote.advance`: the map vote's clock, and when the map's one vote opens.
+    #[func]
+    fn vote_advance(mut vote: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzRules.vote_advance");
+        let Some(mut director) = obj(&vote, "director") else {
+            return;
+        };
+        director.call("advance", &[delta.to_variant()]);
+        if let Some(mut feed) = obj(&vote, "feed") {
+            feed.call("poll", &[]);
+        }
+        if flag(&director, "hibernating") {
+            return;
+        }
+        let asked = |name: &str| {
+            let gate = vote.get(name).try_to::<Callable>().ok()?;
+            gate.is_valid().then(|| gate.call(&[]).booleanize())
+        };
+        if asked("round_in_progress_fn") == Some(false) {
+            return;
+        }
+        let on_map = num(&vote, "_on_map_sec") + delta;
+        let early = on_map < num(&vote, "open_after_sec");
+        let opened = flag(&vote, "_opened_this_map");
+        let not_due = !opened && !early && asked("due_fn") == Some(false);
+        vote.set("_on_map_sec", &on_map.to_variant());
+        if opened || early || not_due {
+            return;
+        }
+        let few = |list: Variant| int(&list.call("size", &[])) < 2;
+        if few(vote.call("_voters", &[])) {
+            return;
+        }
+        vote.set("_opened_this_map", &true.to_variant());
+        let Some(mut source) = obj(&vote, "source") else {
+            return;
+        };
+        if !few(source.call("choices", &[])) {
+            vote.call("_open_vote", &[]);
+        }
+    }
 }
