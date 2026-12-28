@@ -48,7 +48,7 @@ fn holstered(player: &mut Gd<Object>) -> bool {
     // Whether this survivor's kind may crawl is the rules' own answer, asked only of a moving downed body.
     moving
         && read::<bool>(&rules, "holster_crawl")
-        && player.call("can_crawl_now", &[]).booleanize()
+        && crate::zz_own::can_crawl_now(&player)
 }
 
 /// `ZzPlayer.is_held`: hands pinned, busy or full.

@@ -223,7 +223,7 @@ impl GSSimZzPresent {
         let now = Time::singleton().get_ticks_msec() as i64;
         self.down(player, hooks)
             && (int(player, "_crawl_ticks") > 0 || now < int(player, "_seen_moving_until"))
-            && ask(player, "can_crawl_now", &[])
+            && crate::zz_own::can_crawl_now(player)
     }
 
     fn holstered(&self, player: &mut Gd<Object>, hooks: i64) -> bool {
