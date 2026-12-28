@@ -93,7 +93,7 @@ impl GSSimRosterLanes {
     /// node to stand on its feet or null, [param movers] its key in the view's bodies.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn set_rows(
+    pub(crate) fn set_rows(
         &mut self,
         motor_script: Gd<Object>,
         controllers: AnyArray,
@@ -142,7 +142,7 @@ impl GSSimRosterLanes {
 
     /// No hull is moved in the runs that follow.
     #[func]
-    fn clear_view(&mut self) {
+    pub(crate) fn clear_view(&mut self) {
         crate::calls::hit("GSSimRosterLanes.clear_view");
         self.view = None;
     }
@@ -184,7 +184,6 @@ impl GSSimRosterLanes {
             motors,
             view,
             tick,
-            delta,
             flags,
         };
         let mut t = Tally::default();
@@ -207,7 +206,7 @@ impl GSSimRosterLanes {
                 .get(i * VIEW..(i + 1) * VIEW)
                 .and_then(|four| <[i64; VIEW]>::try_from(four).ok());
             go.stand_back(&row.mover, sent, &mut t);
-            go.step(&row, scales.get(i).unwrap_or(1.0), &mut t);
+            go.step(&row, scales.get(i).unwrap_or(1.0), delta, &mut t);
             if let Some(v) = &go.view {
                 v.native.clone().bind_mut().restore();
             }
@@ -231,6 +230,54 @@ impl GSSimRosterLanes {
     }
 }
 
+/// What a game does around each row of [`run_between`], in the order of the rows.
+pub(crate) trait Between {
+    /// Before row `i`: the speed scale and the seconds it ticks for; none leaves its controller alone this tick.
+    fn before(&mut self, i: usize) -> Option<(f64, f64)>;
+    /// After row `i`, its node on its feet, whether it ticked or not.
+    fn after(&mut self, i: usize);
+}
+
+/// The arguments [`GSSimRosterLanes::run`] and [`run_between`] share.
+pub(crate) struct Walk {
+    pub walk: Gd<Object>,
+    pub batch: Gd<Object>,
+    pub events: Gd<Object>,
+    pub server: Gd<GSSimServerTick>,
+    pub tick: i64,
+    pub flags: i64,
+}
+
+/// `run` for a game with work between the rows: each player moves and then acts before the next one moves. No hull is
+/// moved. Answers how many rows the walk's script ticked or finished.
+pub(crate) fn run_between(this: Gd<GSSimRosterLanes>, by: Walk, work: &mut impl Between) -> i64 {
+    let mut server = by.server;
+    let motors = server.bind_mut().lane().0;
+    let count = this.bind().rows.len();
+    let go = Go {
+        this,
+        walk: by.walk,
+        batch: by.batch,
+        events: by.events,
+        server,
+        motors,
+        view: None,
+        tick: by.tick,
+        flags: by.flags,
+    };
+    let mut t = Tally::default();
+    for i in 0..count {
+        if let Some((scale, delta)) = work.before(i)
+            && let Some(row) = go.held(i)
+        {
+            go.step(&row, scale, delta, &mut t);
+            go.follow(&row);
+        }
+        work.after(i);
+    }
+    t.script
+}
+
 /// One run's arguments. Nothing of [`GSSimRosterLanes`] is borrowed while a script runs: a handler may set the rows again.
 struct Go {
     this: Gd<GSSimRosterLanes>,
@@ -241,13 +288,12 @@ struct Go {
     motors: Gd<GSSimMotorBatch>,
     view: Option<View>,
     tick: i64,
-    delta: f64,
     flags: i64,
 }
 
 impl Go {
     /// One row's tick at `scale` times its motor's own speed scale.
-    fn step(&self, row: &Row, scale: f64, t: &mut Tally) {
+    fn step(&self, row: &Row, scale: f64, delta: f64, t: &mut Tally) {
         let mut motor = self.motor(&row.controller);
         let name = self.this.bind().k.max_speed_scale.clone();
         let kept = motor
@@ -257,26 +303,26 @@ impl Go {
         if let (Some(m), Some(own)) = (&mut motor, kept) {
             put(m, &name, own * scale);
         }
-        self.tick(row, t);
+        self.tick(row, delta, t);
         if let (Some(mut m), Some(own)) = (motor.filter(|m| m.is_instance_valid()), kept) {
             put(&mut m, &name, own);
         }
     }
 
-    fn tick(&self, row: &Row, t: &mut Tally) {
+    fn tick(&self, row: &Row, delta: f64, t: &mut Tally) {
         let Some((lane, ticks)) = row.lane.as_ref().filter(|_| self.walkable(&row.controller))
         else {
-            return self.rest(row, OWN, t);
+            return self.rest(row, OWN, delta, t);
         };
         let mut c = row.controller.clone();
-        let args = [self.tick.to_variant(), self.delta.to_variant()];
+        let args = [self.tick.to_variant(), delta.to_variant()];
         // A developer's own hooks, only on a controller that overrides them.
         if row.hooked {
             let name = self.this.bind().k._on_pre_simulate.clone();
             c.call(&name, &args);
         }
         self.motors.clone().bind_mut().begin();
-        let bits = self.walk(&mut c, lane, ticks);
+        let bits = self.walk(&mut c, lane, ticks, delta);
         if bits & TOOK != 0 {
             t.begun += 1;
             t.opened += i64::from(bits & OPENED != 0);
@@ -288,7 +334,7 @@ impl Go {
             t.moved += i64::from(bits & MOVED != 0);
         }
         if bits & ENDED == 0 || bits & TOLD != 0 {
-            return self.rest(row, bits, t);
+            return self.rest(row, bits, delta, t);
         }
         if row.hooked {
             let name = self.this.bind().k._on_post_simulate.clone();
@@ -305,7 +351,7 @@ impl Go {
 
     /// The walk's existing script tick for a row not ended here: [`OWN`], or what `walk_row` answered. It leaves the batch
     /// started and empty.
-    fn rest(&self, row: &Row, bits: i64, t: &mut Tally) {
+    fn rest(&self, row: &Row, bits: i64, delta: f64, t: &mut Tally) {
         t.script += 1;
         let name = self.this.bind().k.rest.clone();
         self.walk.clone().call(
@@ -314,7 +360,7 @@ impl Go {
                 row.controller.to_variant(),
                 bits.to_variant(),
                 self.tick.to_variant(),
-                self.delta.to_variant(),
+                delta.to_variant(),
             ],
         );
     }
@@ -352,7 +398,13 @@ impl Go {
             && motor.get_script().map(|s| s.instance_id()) == me.motor_script
     }
 
-    fn walk(&self, c: &mut Gd<Object>, lane: &Gd<Object>, ticks: &Gd<GSSimRosterTick>) -> i64 {
+    fn walk(
+        &self,
+        c: &mut Gd<Object>,
+        lane: &Gd<Object>,
+        ticks: &Gd<GSSimRosterTick>,
+        delta: f64,
+    ) -> i64 {
         let (event_rows, event_entity) = {
             let me = self.this.bind();
             (me.k.event_rows.clone(), me.k.event_entity.clone())
@@ -365,7 +417,7 @@ impl Go {
             self.events.clone(),
             self.server.clone(),
             self.tick,
-            self.delta,
+            delta,
             self.flags,
         );
         c.set(&event_rows, &Variant::nil());

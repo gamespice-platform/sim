@@ -508,7 +508,7 @@ impl GSSimDropClock {
 
     /// Whether any drop lies within [param radius] of [param at]. The places are read once per [param revision].
     #[func]
-    fn any_within(&mut self, at: Vector3, radius: f64, revision: i64) -> bool {
+    pub(crate) fn any_within(&mut self, at: Vector3, radius: f64, revision: i64) -> bool {
         crate::calls::hit("GSSimDropClock.any_within");
         self.refresh_points(revision);
         let at = Vec3 {

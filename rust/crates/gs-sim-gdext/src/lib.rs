@@ -1064,6 +1064,16 @@ mod zz_client_fx;
 mod zz_holds;
 mod zz_own;
 mod zz_present;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "hull_view",
+    feature = "survivors",
+    feature = "zombie",
+    feature = "weapon"
+))]
+mod zz_roster;
 
 struct GSSimExtension;
 
