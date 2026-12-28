@@ -2,7 +2,7 @@
 //! included; a tag of an extended script is asked for its own box and side. The sums are the script's, in f64, rounded where it stores them in a `Vector2` or a `Rect2`.
 
 use godot::builtin::AnyArray;
-use godot::classes::{Node3D, VisualInstance3D};
+use godot::classes::{Node3D, ShaderMaterial, Tween, VisualInstance3D};
 use godot::prelude::*;
 
 use crate::any_dict::array;
@@ -138,6 +138,49 @@ impl GSSimTagDeclutter {
 impl GSSimTagDeclutter {
     #[constant]
     const API: i64 = 1;
+
+    /// `GSHealthTag.declutter`: fades `tag` out of the way (`hide`) or back over `seconds`, the engine running the fade;
+    /// writes nothing while the tag already is as asked.
+    #[func]
+    fn declutter(&self, mut tag: Gd<Node3D>, hide: bool, seconds: f64) {
+        crate::calls::hit("GSSimTagDeclutter.declutter");
+        if bool::try_from_variant(&tag.get("cluttered")).ok() == Some(hide) {
+            return;
+        }
+        tag.set("cluttered", &hide.to_variant());
+        let goal = if hide { 0.0_f64 } else { 1.0 }.to_variant();
+        if let Ok(mut old) = tag.get("_clutter_tween").try_to::<Gd<Tween>>() {
+            old.kill();
+            tag.set("_clutter_tween", &Variant::nil());
+        }
+        let own: Gd<Object> = tag.clone().upcast();
+        let mut materials: Vec<Gd<ShaderMaterial>> = ["_material", "_plate_material"]
+            .into_iter()
+            .filter_map(|name| field(&own, &StringName::from(name)))
+            .collect();
+        if let Some(label) = field::<Gd<Object>>(&own, &StringName::from("_label")) {
+            let surfaces = label.get("materials").try_to::<AnyArray>();
+            if let Ok(surfaces) = surfaces {
+                materials.extend(
+                    array(surfaces)
+                        .iter_shared()
+                        .filter_map(|m| m.try_to::<Gd<ShaderMaterial>>().ok()),
+                );
+            }
+        }
+        if !tag.is_inside_tree() {
+            for mut material in materials {
+                material.set_shader_parameter("clutter", &goal);
+            }
+            return;
+        }
+        let mut tween = tag.create_tween();
+        tween.set_parallel();
+        for material in materials {
+            tween.tween_property(&material, "shader_parameter/clutter", &goal, seconds);
+        }
+        tag.set("_clutter_tween", &tween.to_variant());
+    }
 
     /// `GSHealthTag.screen_box`: what `tag` covers on a screen of projection scale `focal`, `local` being its place in
     /// the camera's space.
