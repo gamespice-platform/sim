@@ -1,0 +1,9 @@
+# The released addons this release branch is checked with (gs-ci scripts/resolve-deps.sh).
+gs-bot	v0.1.57
+gs-bot-record	v0.1.7
+gs-combat	v0.1.32
+gs-core	v0.1.84
+gs-net	v0.1.56
+gs-profile	v0.1.27
+gs-sql	v0.1.9
+gs-weapon	v0.1.87
