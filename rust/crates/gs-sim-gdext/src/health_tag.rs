@@ -421,7 +421,7 @@ impl GSSimHealthTag {
                 name: name.clone(),
                 friend: *friend != 0,
                 delta,
-                tone: Color::TRANSPARENT_BLACK,
+                tone: Color::from_rgba(0.0, 0.0, 0.0, 0.0),
                 scale: 1.0,
                 opacity: 1.0,
             };
