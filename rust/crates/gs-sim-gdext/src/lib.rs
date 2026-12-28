@@ -1111,6 +1111,7 @@ mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
 #[cfg(feature = "survivors")]
+mod round_module;
 mod zz_rules;
 mod zz_rules_box;
 mod zz_rules_horde;
