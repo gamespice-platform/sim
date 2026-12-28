@@ -165,7 +165,7 @@ impl GSSimFpsBody {
     }
 }
 
-fn mv(v: Vector3) -> V3 {
+pub(crate) fn mv(v: Vector3) -> V3 {
     V3::new(v.x, v.y, v.z)
 }
 
@@ -361,7 +361,7 @@ impl IRefCounted for GSSimFpsBody {
     }
 }
 
-fn packed(h: &Hit) -> PackedFloat64Array {
+pub(crate) fn packed(h: &Hit) -> PackedFloat64Array {
     if !h.hit {
         return PackedFloat64Array::new();
     }
@@ -873,6 +873,13 @@ impl GSSimFpsBody {
     fn set_static_world(&mut self, on: bool) {
         crate::calls::hit("GSSimFpsBody.set_static_world");
         self.body.set_static_world(on);
+    }
+
+    /// Collider `id` cannot be stood on (`on`), however flat: its surface is not standable.
+    #[func]
+    fn refuse_ground(&mut self, id: i64, on: bool) {
+        crate::calls::hit("GSSimFpsBody.refuse_ground");
+        self.body.refuse(id, on);
     }
 
     #[func]

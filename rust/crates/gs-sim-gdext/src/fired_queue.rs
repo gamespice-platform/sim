@@ -3,7 +3,7 @@
 //! gun's own `on_fired_at`. The gun's row is asked of the body when it may have changed, never at every shot.
 
 use crate::roster_tick::field;
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::AnyDictionary;
 use godot::classes::{BoneAttachment3D, Engine, Node3D, Time};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
@@ -127,47 +127,16 @@ impl GSSimFiredQueue {
         crate::calls::hit("GSSimFiredQueue.forget");
         self.bursts.remove(&body.instance_id());
     }
-
-    /// Draws the queued shots, oldest first, until `budget_usec` is spent (0 = all); a shot held `max_wait` frames is
-    /// drawn regardless. Returns how many left the queue.
-    #[func(gd_self)]
-    #[allow(clippy::too_many_arguments)]
-    fn flush(
-        this: Gd<Self>,
-        bodies: AnyArray,
-        kinds: PackedInt64Array,
-        counts: PackedInt64Array,
-        frames: PackedInt64Array,
-        frame: i64,
-        budget_usec: i64,
-        max_wait: i64,
-    ) -> i64 {
-        crate::calls::hit("GSSimFiredQueue.flush");
-        let count = bodies
-            .len()
-            .min(kinds.len())
-            .min(counts.len())
-            .min(frames.len());
-        let time = Time::singleton();
-        let started = time.get_ticks_usec();
-        for i in 0..count {
-            let spent = (time.get_ticks_usec() - started) as i64;
-            let may_wait = max_wait <= 0 || frame - frames[i] < max_wait;
-            if budget_usec > 0 && i > 0 && spent >= budget_usec && may_wait {
-                return i as i64;
-            }
-            // A freed body does not convert.
-            if let Ok(body) = bodies.at(i).try_to::<Gd<Object>>() {
-                Self::draw(&this, body, kinds[i], counts[i]);
-            }
-        }
-        count as i64
-    }
 }
 
 impl GSSimFiredQueue {
     /// One body's shot. No borrow of the queue is held over a call into script: a gun's hook may fire another.
-    fn draw(this: &Gd<Self>, mut body: Gd<Object>, kind: i64, rounds: i64) -> Option<()> {
+    pub(crate) fn draw(
+        this: &Gd<Self>,
+        mut body: Gd<Object>,
+        kind: i64,
+        rounds: i64,
+    ) -> Option<()> {
         let mut held: Gd<Node3D> = field(&body, &StringName::from("held"))?;
         let health: Gd<Object> = field(&body, &StringName::from("health"))?;
         if !field::<bool>(&health, &StringName::from("alive"))? {

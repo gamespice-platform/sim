@@ -28,7 +28,7 @@ const SINCE: i32 = 2;
 const QUIET: i32 = 4;
 
 #[inline]
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
@@ -38,11 +38,31 @@ fn gv(v: Vec3) -> Vector3 {
 }
 
 /// Where one NPC casts from: its space and the RID it excludes, found at its first ray.
-enum Caster {
+#[derive(Default)]
+pub(crate) enum Caster {
+    #[default]
     Unknown,
     /// Not a 3D body or no world yet: the script treats its sight as clear.
     Clear,
     Space(Gd<PhysicsDirectSpaceState3D>, Option<Rid>),
+}
+
+/// The one ray a pass casts with.
+pub(crate) struct Eyes {
+    pub(crate) mask: u32,
+    ray: Gd<PhysicsRayQueryParameters3D>,
+    /// The RID the ray excludes now (`None`: excludes nothing).
+    excluded: Option<Rid>,
+}
+
+impl Default for Eyes {
+    fn default() -> Self {
+        Self {
+            mask: 1,
+            ray: PhysicsRayQueryParameters3D::new_gd(),
+            excluded: None,
+        }
+    }
 }
 
 /// The perception pass; [method configure] mirrors the `GSNpcSenses` settings.
@@ -50,10 +70,7 @@ enum Caster {
 #[class(base = RefCounted)]
 pub struct GSSimSenses {
     tuning: Tuning,
-    mask: u32,
-    ray: Gd<PhysicsRayQueryParameters3D>,
-    /// The RID the ray excludes now (`None`: excludes nothing).
-    excluded: Option<Rid>,
+    eyes: Eyes,
     keys: Vec<i64>,
     order: Vec<i32>,
     pos: Vec<Vec3>,
@@ -65,9 +82,7 @@ impl IRefCounted for GSSimSenses {
     fn init(_base: Base<RefCounted>) -> Self {
         Self {
             tuning: Tuning::default(),
-            mask: 1,
-            ray: PhysicsRayQueryParameters3D::new_gd(),
-            excluded: None,
+            eyes: Eyes::default(),
             keys: Vec::new(),
             order: Vec::new(),
             pos: Vec::new(),
@@ -95,7 +110,7 @@ impl GSSimSenses {
             los_enabled,
             prune_by_held,
         };
-        self.mask = mask as u32;
+        self.eyes.mask = mask as u32;
     }
 
     /// One pass at simulated second [param now] with candidate cap [param cap] (0 or less: all).
@@ -192,7 +207,10 @@ impl GSSimSenses {
                 &tuning,
                 now,
                 &mut checks,
-                &mut |from, to| self.clear(&nodes, k, &mut caster, &mut casts, from, to),
+                &mut |from, to| {
+                    let node = || nodes.get(k).and_then(|v| v.try_to::<Gd<Node3D>>().ok());
+                    self.eyes.clear(node, &mut caster, &mut casts, from, to)
+                },
             );
             self.blockers = blockers;
             let target = match o.target {
@@ -222,19 +240,18 @@ impl GSSimSenses {
     }
 }
 
-impl GSSimSenses {
-    /// `GSNpcSenses._has_line_of_sight` for NPC `k` of `nodes`.
-    fn clear(
+impl Eyes {
+    /// Whether nothing stands between two points for the body `node` answers, asked at its first ray.
+    pub(crate) fn clear(
         &mut self,
-        nodes: &VarArray,
-        k: usize,
+        node: impl FnOnce() -> Option<Gd<Node3D>>,
         caster: &mut Caster,
         casts: &mut i64,
         from: Vec3,
         to: Vec3,
     ) -> bool {
         if matches!(caster, Caster::Unknown) {
-            *caster = match nodes.get(k).and_then(|v| v.try_to::<Gd<Node3D>>().ok()) {
+            *caster = match node() {
                 None => Caster::Clear,
                 Some(body) => match body.get_world_3d().and_then(|w| w.get_direct_space_state()) {
                     None => Caster::Clear,

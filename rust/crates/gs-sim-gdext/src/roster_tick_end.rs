@@ -1,6 +1,7 @@
 //! The tick end of `GSSimRosterTick` (`batch_apply_cols`, then `_end_plain`): a plain player's answered columns published once
 //! into its state, its motor's and controller's bookkeeping, the scene nodes and the event rows.
 
+use crate::player_controller::controller_row;
 use crate::roster_tick::{
     AIR, COLS, GROUND, GSSimRosterTick, MODE, Names, YAW, add, field, is, packed, put, vec3,
 };
@@ -14,15 +15,15 @@ pub(crate) const OUT: usize = 45;
 pub(crate) const EVENT_IN: usize = 18;
 const SIDE_SIMULATED: i32 = 4;
 /// The counters of a row's answer, from its first value on (`_native_tick_flags`, `_native_full_counters`).
-const COUNTS_TICK: usize = 13;
-const COUNTS_FULL: usize = 40;
+pub(crate) const COUNTS_TICK: usize = 13;
+pub(crate) const COUNTS_FULL: usize = 40;
 /// Bits of a row's answer (`batch_apply_cols`).
-const OUT_REUSED: i64 = 2;
-const OUT_SURFACE: i64 = 4;
-const OUT_SETTLED: i64 = 8;
-const OUT_BAD: i64 = 16;
-const OUT_COUNTED: i64 = 32;
-const OUT_EVENTS: i64 = 64;
+pub(crate) const OUT_REUSED: i64 = 2;
+pub(crate) const OUT_SURFACE: i64 = 4;
+pub(crate) const OUT_SETTLED: i64 = 8;
+pub(crate) const OUT_BAD: i64 = 16;
+pub(crate) const OUT_COUNTED: i64 = 32;
+pub(crate) const OUT_EVENTS: i64 = 64;
 
 /// The columns the controller batch and its motor batch hold for a pass over answered rows.
 pub(crate) struct Ends {
@@ -49,7 +50,7 @@ pub(crate) fn marker(told: &[f64; 4], into: &mut [f64]) {
 }
 
 /// Adds each of `by` to the counter of the same place in `names`.
-fn count(m: &mut Gd<Object>, names: &[&StringName], by: &[f64]) {
+pub(crate) fn count(m: &mut Gd<Object>, names: &[&StringName], by: &[f64]) {
     for (name, by) in names.iter().zip(by) {
         if *by as i64 != 0 {
             add(m, name, *by as i64);
@@ -58,7 +59,7 @@ fn count(m: &mut Gd<Object>, names: &[&StringName], by: &[f64]) {
 }
 
 impl Names {
-    fn tick_counts(&self) -> [&StringName; 7] {
+    pub(crate) fn tick_counts(&self) -> [&StringName; 7] {
         [
             &self.depenetrated_ticks,
             &self.embedded_ticks,
@@ -70,7 +71,7 @@ impl Names {
         ]
     }
 
-    fn full_counts(&self) -> [&StringName; 5] {
+    pub(crate) fn full_counts(&self) -> [&StringName; 5] {
         [
             &self.slides,
             &self.launches,
@@ -256,6 +257,8 @@ impl GSSimRosterTick {
             || vec3(f.as_slice(), 3) != sent.1
             || !field::<bool>(m, &k.batch_before)?
             || !field::<bool>(m, &k.batch_states)?
+            // The game's surface resolver names the ground in the script's end.
+            || !m.get(&k.surfaces).is_nil()
         {
             return None;
         }
@@ -336,7 +339,7 @@ impl GSSimRosterTick {
             nodes.push((node, vec3(n, 0)));
         }
         if !c.get(&k._capsule).is_nil() {
-            c.call(&k._apply_collider, &[s.to_variant()]);
+            controller_row::collider(c, s);
         }
         if !replaying {
             let air = if n[MODE] as i64 == AIR {
@@ -346,14 +349,11 @@ impl GSSimRosterTick {
             };
             put(s, &k.airborne_time, air);
         }
-        if observes && let Some(mut stats) = field::<Gd<Object>>(c, &k.stats) {
-            let args = [
-                s.to_variant(),
-                c.get(&k.current_command),
-                c.get(&k._stats_previous),
-                delta.to_variant(),
-            ];
-            stats.call(&k.observe, &args);
+        if observes
+            && let Some(mut stats) = field::<Gd<Object>>(c, &k.stats)
+            && let Some(command) = field::<Gd<Object>>(c, &k.current_command)
+        {
+            controller_row::tell_stats(&mut stats, s, &command, &c.get(&k._stats_previous), delta);
         }
         Some([
             i as f64,

@@ -23,21 +23,6 @@ fn approx_scales_with_the_first_argument() {
 }
 
 #[test]
-fn doors_swing_until_they_arrive() {
-    assert!(is_swinging(true, 0.0));
-    assert!(is_swinging(false, 0.5));
-    assert!(!is_swinging(true, 1.0));
-    assert!(!is_swinging(false, 0.000_001));
-}
-
-#[test]
-fn due_at_the_very_moment() {
-    assert!(is_due(2.0, 2.0));
-    assert!(!is_due(2.1, 2.0));
-    assert!(!is_due(f64::NAN, 2.0));
-}
-
-#[test]
 fn drive_pulls_the_ground_axes_only() {
     let falling = Vec3::new(0.0, -3.0, 0.0);
     let north = Vec3::new(0.0, 5.0, -2.0);

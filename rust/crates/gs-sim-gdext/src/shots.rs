@@ -48,6 +48,9 @@ struct Names {
     enabled: StringName,
     fit: StringName,
     alive: StringName,
+    set_list: StringName,
+    bounds_offset: StringName,
+    bounds_radius: StringName,
 }
 
 fn valid(node: Option<&Gd<Node3D>>) -> Option<&Gd<Node3D>> {
@@ -163,6 +166,9 @@ impl IRefCounted for GSSimShots {
                 enabled: StringName::from("enabled"),
                 fit: StringName::from("_fit_k"),
                 alive: StringName::from("is_alive"),
+                set_list: StringName::from("_set_list"),
+                bounds_offset: StringName::from("bounds_offset"),
+                bounds_radius: StringName::from("bounds_radius"),
             },
             world: None,
             pen: None,
@@ -343,6 +349,58 @@ impl GSSimShots {
             at.live = true;
             set.centre = at.global.xform(rest.bounds_offset);
             set.pending = true;
+        }
+        true
+    }
+
+    /// Poses the bounds of every set registered with a GSCombatManager, for the projectile sweep (GSSimFlights.tick).
+    /// Bounds only: pellets walk in GSSimCombatShots. False, with nothing posed, without a manager.
+    #[func]
+    fn pose_manager(&mut self, manager: Option<Gd<Object>>) -> bool {
+        crate::calls::hit("GSSimShots.pose_manager");
+        self.rest.clear();
+        self.info.clear();
+        self.sets.clear();
+        self.nodes.clear();
+        let Some(manager) = manager.filter(|m| m.is_instance_valid()) else {
+            return false;
+        };
+        let Ok(list) = manager
+            .get(&self.names.set_list)
+            .try_to::<godot::builtin::AnyArray>()
+        else {
+            return false;
+        };
+        for item in crate::any_dict::array(list).iter_shared() {
+            let Some(node) = item
+                .try_to::<Option<Gd<Node3D>>>()
+                .ok()
+                .flatten()
+                .filter(|n| n.is_instance_valid())
+            else {
+                continue;
+            };
+            let global = node.get_global_transform();
+            let offset: Vector3 = node
+                .get(&self.names.bounds_offset)
+                .try_to()
+                .unwrap_or_default();
+            self.sets.push(HitSet {
+                centre: v3(global * offset),
+                radius: node
+                    .get(&self.names.bounds_radius)
+                    .try_to()
+                    .unwrap_or_default(),
+                pending: true,
+                ..HitSet::default()
+            });
+            self.nodes.push(LiveSet {
+                root: None,
+                set: Some(node),
+                player: false,
+                live: true,
+                global: xform_of(global),
+            });
         }
         true
     }

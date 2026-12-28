@@ -83,7 +83,7 @@ impl GSSimZzHands {
     /// The player's weapon tick under the grenade rules, telling the game when one is armed or put away. Returns
     /// what the rig's `simulate_tick` did.
     #[func]
-    fn simulate(
+    pub(crate) fn simulate(
         &self,
         game: Gd<Object>,
         mut player: Gd<Object>,

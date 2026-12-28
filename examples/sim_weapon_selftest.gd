@@ -1,6 +1,6 @@
 extends Node
 
-## gs-sim's weapon parity suite (`godot --headless --path . res://examples/sim_weapon_selftest.tscn`): GSSimWeaponSpread against gs-weapon's script tick, same inputs, same answers.
+## gs-sim's weapon suite (`godot --headless --path . res://examples/sim_weapon_selftest.tscn`): GSSimWeaponSpread.idle on two states, same inputs, same answers.
 ## Needs GameSpice Weapon linked and the library installed; without either it says so and passes.
 
 var _passed := 0
@@ -50,170 +50,65 @@ class WeaponArsenal:
 	var tick_rate: Variant = 0
 
 
+## The random weapons, `GSSimWeaponSpread.idle` on two copies of one state: same state, same cone. GameSpice
+## Weapon has no script tick to compare with any more (its hitscan runs on this library).
 func _test_weapon_parity() -> void:
 	print("weapon")
 	if not ResourceLoader.exists(WEAPON_DIR + "behaviour/gs_weapon_hitscan.gd"):
 		print("  skip  %s not linked" % WEAPON_DIR)
 		return
-	# The script side is the GDScript tick: with GameSpice Sim loaded the behaviour would otherwise run the native twin itself.
-	var hitscan: Script = load(WEAPON_DIR + "behaviour/gs_weapon_hitscan.gd")
-	var was_native: bool = hitscan.get(&"native_tick")
-	hitscan.set(&"native_tick", false)
+	if not GSSim.has(&"weapon"):
+		_check(false, "GSSimWeaponSpread is loaded")
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261116
-	var ticks := 0
-	var same_state := 0
-	var shown := 0
-	var same_shown := 0
-	var same_spread := 0
-	var same_factor := 0
-	var moved := [0, 0, 0, 0]  # ticks that settled motion, recovered a factor, shed bloom, wrote the cone
-	var first_miss := ""
+	var seen := {&"ticks": 0, &"same": 0, &"declines": 0, &"rested": 0, &"first_miss": ""}
 	for i: int in WEAPON_CASES:
-		var w := _weapon_case(rng)
-		var h: Object = w[0]
-		var native: Object = w[1]
-		var ctx: Object = load(WEAPON_DIR + "core/gs_weapon_context.gd").new()
-		var mirror := {}
-		var batched := {}
-		var hold := 0
-		for t: int in WEAPON_TICKS:
-			if hold <= 0:
-				_weapon_posture(rng, ctx, h)
-				hold = rng.randi_range(1, 24)
-			hold -= 1
-			ctx.tick = t
-			if rng.randf() < 0.05:
-				# A use between ticks: both states take the same writes.
-				var bloom := float(h.state.get(&"bloom", 0.0)) + rng.randf_range(0.0, 1.5)
-				for d: Dictionary in [h.state, mirror]:
-					d[&"since_use"] = 0
-					d[&"bloom"] = bloom
-			var none := rng.randf() < 0.1
-			var before: Dictionary = h.state.duplicate()
-			h._tick(null if none else ctx)
-			var row := PackedFloat64Array() if none else _weapon_row(ctx)
-			var got: float = native.tick(mirror, row)
-			ticks += 1
-			var miss := _weapon_state_diff(h.state, mirror)
-			if miss == "":
-				same_state += 1
-			elif first_miss == "":
-				first_miss = "case %d tick %d: %s" % [i, t, miss]
-			if none:
-				continue
-			shown += 1
-			if got == h._shown:
-				same_shown += 1
-			elif first_miss == "":
-				first_miss = "case %d tick %d: shown script %s native %s" % [i, t, h._shown, got]
-			var rules: Object = h._rules()
-			if native.spread(mirror, row) == h._spread_with(h._ballistics(), ctx, rules):
-				same_spread += 1
-			var want_factor: float = h._rules_object().target_factor(ctx) if h._rules_object() != null else 1.0
-			if native.target_factor(row) == want_factor:
-				same_factor += 1
-			if float(h.state.get(&"motion", 0.0)) < float(before.get(&"motion", 0.0)):
-				moved[0] += 1
-			if float(h.state.get(&"spread_factor", 1.0)) < float(before.get(&"spread_factor", 1.0)):
-				moved[1] += 1
-			if float(h.state.get(&"bloom", 0.0)) < float(before.get(&"bloom", 0.0)):
-				moved[2] += 1
-			if h.state.has(&"spread_now"):
-				moved[3] += 1
-	_check(same_state == ticks, "%d ticks of %d random weapons: the native tick leaves the state the script does, key for key and type for type" % [ticks, WEAPON_CASES], first_miss)
-	_check(same_shown == shown, "%d context ticks: the native cone matches the script's to the bit" % shown, first_miss)
-	_check(same_spread == shown and same_factor == shown, "the cone and target factor asked between ticks match (%d, %d of %d)" % [same_spread, same_factor, shown])
-	_check(moved[0] > 100 and moved[1] > 100 and moved[2] > 100 and moved[3] > shown / 4, "the ticks reach every branch (settle %d, recover %d, shed %d, cone %d)" % moved)
-	_test_weapon_idle_parity(rng)
-	_bench_weapon(rng)
-	hitscan.set(&"native_tick", was_native)
+		_idle_case(rng, i, seen)
+	var ticks: int = seen[&"ticks"]
+	_check(seen[&"same"] == ticks, "%d idle ticks: a second copy of the state is left the same and answered the same" % ticks, seen[&"first_miss"])
+	_check(seen[&"declines"] == ticks, "an untuned weapon declines every tick and is left untouched (%d of %d)" % [seen[&"declines"], ticks])
+	_check(seen[&"rested"] > ticks / 10 and seen[&"rested"] < ticks * 3 / 4, "the ticks both rest and compute (%d of %d rested)" % [seen[&"rested"], ticks])
 
 
-## `GSSimWeaponSpread.idle` against the arsenal's idle tick in script: `rest_tick(idle_still)` and, when it declines,
-## `_tick(idle_posture)`. Postures are often settled (the rest path) and never aiming, as an idle posture is.
-func _test_weapon_idle_parity(rng: RandomNumberGenerator) -> void:
-	if not ClassDB.class_has_method(&"GSSimWeaponSpread", &"idle"):
-		_check(false, "GSSimWeaponSpread has idle")
-		return
-	var ticks := 0
-	var same_state := 0
-	var computed := 0
-	var same_shown := 0
-	var rested := [0, 0]  # script rest ticks, native rest ticks agreeing with them
-	var first_miss := ""
-	# The batch runs each tick beside idle(): an untuned twin first (declined, untouched), then the real one at row 1.
-	var batch: Object = ClassDB.instantiate(&"GSSimWeaponIdleBatch") if GSSim.has(&"weapon_idle") else null
-	_check(batch != null, "GSSimWeaponIdleBatch is loaded")
+## One random weapon for WEAPON_TICKS idle ticks: idle() on two copies of the state, beside an untuned weapon that
+## declines and leaves its state alone. Counts into [param seen].
+func _idle_case(rng: RandomNumberGenerator, i: int, seen: Dictionary) -> void:
 	var untuned: Object = ClassDB.instantiate(&"GSSimWeaponSpread")
 	var untouched := {&"since_use": 3}
-	var took := _Took.new()
-	var batch_same := 0
-	var batch_declines := 0
-	for i: int in WEAPON_CASES:
-		var w := _weapon_case(rng)
-		var h: Object = w[0]
-		var native: Object = w[1]
-		var arsenal: Object = w[2]
-		var ctx: Object = load(WEAPON_DIR + "core/gs_weapon_context.gd").new()
-		var mirror := {}
-		var batched := {}
-		var hold := 0
-		var cone: bool = arsenal.spread_rules != null and arsenal.crosshair_cone
-		for t: int in WEAPON_TICKS:
-			if hold <= 0:
-				hold = _idle_posture(rng, ctx, h, t)
-			hold -= 1
-			ctx.tick = t
-			if rng.randf() < 0.04:
-				var bloom := float(h.state.get(&"bloom", 0.0)) + rng.randf_range(0.0, 1.5)
-				for d: Dictionary in [h.state, mirror, batched]:
-					d[&"since_use"] = 0
-					d[&"bloom"] = bloom
-			var still := _weapon_still(ctx, arsenal)
-			var script_rested: bool = h.rest_tick(func() -> bool: return still)
-			if not script_rested:
-				h._tick(ctx)
-			var got: float = native.idle(mirror, _weapon_row(ctx), still and not cone)
-			if batch != null:
-				var entries := [untuned, untouched, took, 0, true, native, batched, took, 1, not cone]
-				var flags := _idle_batch_step(batch, entries, ctx, still, got, mirror)
-				batch_declines += flags & 1
-				if flags & 2:
-					batch_same += 1
-				elif first_miss == "":
-					first_miss = "case %d tick %d: batch shown %s, idle %s, state %s" % [i, t, took.shown, got, _weapon_state_diff(mirror, batched)]
-			ticks += 1
-			var miss := _weapon_state_diff(h.state, mirror)
-			if miss == "":
-				same_state += 1
-			elif first_miss == "":
-				first_miss = "case %d tick %d: %s" % [i, t, miss]
-			if script_rested and not cone:
-				rested[0] += 1
-				if got == -2.0:
-					rested[1] += 1
-				elif first_miss == "":
-					first_miss = "case %d tick %d: script rested, native %s" % [i, t, got]
-				continue
-			if got == -2.0:
-				if first_miss == "":
-					first_miss = "case %d tick %d: native rested, script ticked" % [i, t]
-				continue
-			computed += 1
-			if got == h._shown:
-				same_shown += 1
-			elif first_miss == "":
-				first_miss = "case %d tick %d: shown script %s native %s" % [i, t, h._shown, got]
-	_check(same_state == ticks, "%d idle ticks: the native idle leaves the state the script's rest tick or tick does" % ticks, first_miss)
-	_check(rested[0] > ticks / 10 and rested[1] == rested[0], "it rests exactly when the script does (%d of %d rest ticks)" % [rested[1], rested[0]], first_miss)
-	_check(computed > ticks / 4 and same_shown == computed, "%d computed idle ticks: the native cone matches the script's to the bit" % computed, first_miss)
-	if batch != null:
-		_check(batch_same == ticks, "%d batched idle ticks: GSSimWeaponIdleBatch leaves the state and tells the behaviour what idle() answers" % ticks, first_miss)
-		_check(batch_declines == ticks, "an untuned entry declines every tick and is left untouched (%d of %d)" % [batch_declines, ticks])
+	var w := _weapon_case(rng)
+	var native: Object = w[1]
+	var arsenal: Object = w[2]
+	var ctx: Object = load(WEAPON_DIR + "core/gs_weapon_context.gd").new()
+	var mirror := {}
+	var second := {}
+	var hold := 0
+	var cone: bool = arsenal.spread_rules != null and arsenal.crosshair_cone
+	for t: int in WEAPON_TICKS:
+		if hold <= 0:
+			hold = _idle_posture(rng, ctx, w[0], t)
+		hold -= 1
+		ctx.tick = t
+		if rng.randf() < 0.04:
+			var bloom := float(mirror.get(&"bloom", 0.0)) + rng.randf_range(0.0, 1.5)
+			for d: Dictionary in [mirror, second]:
+				d[&"since_use"] = 0
+				d[&"bloom"] = bloom
+		var rest: bool = _weapon_still(ctx, arsenal) and not cone
+		var row := _weapon_row(ctx)
+		var got: float = native.idle(mirror, row, rest)
+		var again: float = native.idle(second, row, rest)
+		var declined: float = untuned.idle(untouched, row, rest)
+		seen[&"ticks"] += 1
+		seen[&"declines"] += 1 if declined == -1.0 and untouched == {&"since_use": 3} else 0
+		seen[&"rested"] += 1 if got == -2.0 else 0
+		if got == again and _weapon_state_diff(mirror, second) == "":
+			seen[&"same"] += 1
+		elif seen[&"first_miss"] == "":
+			seen[&"first_miss"] = "case %d tick %d: %s then %s, state %s" % [i, t, got, again, _weapon_state_diff(mirror, second)]
 
 
-## A fresh idle posture for [method _test_weapon_idle_parity]: half the time settled (standing still, maybe hurt),
+## A fresh idle posture for [method _idle_case]: half the time settled (standing still, maybe hurt),
 ## else a random one; never aiming. Returns how many ticks to hold it.
 func _idle_posture(rng: RandomNumberGenerator, ctx: Object, h: Object, t: int) -> int:
 	if rng.randf() < 0.5:
@@ -228,31 +123,6 @@ func _idle_posture(rng: RandomNumberGenerator, ctx: Object, h: Object, t: int) -
 		_weapon_posture(rng, ctx, h)
 	ctx.aiming = false
 	return rng.randi_range(1, 30)
-
-
-## One GSSimWeaponIdleBatch run of [param entries] (an untuned twin at row 0, the real one at row 1) beside idle()'s
-## answer [param got] and state [param mirror]. Bit 1: the untuned entry declined untouched; bit 2: the real one
-## left the state idle() did and told its behaviour the same cone.
-func _idle_batch_step(batch: Object, entries: Array, ctx: Object, still: bool, got: float, mirror: Dictionary) -> int:
-	var rows := PackedFloat64Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
-	rows.append_array(_weapon_row(ctx))
-	rows.append(1.0 if still else 0.0)
-	var took: Object = entries[2]
-	took.shown = -9.0
-	var declined: PackedInt32Array = batch.run(entries, rows, 10)
-	var flags := 1 if declined == PackedInt32Array([0]) and entries[1] == {&"since_use": 3} else 0
-	var want := got if got != -1.0 else -9.0
-	if _weapon_state_diff(mirror, entries[6]) == "" and took.shown == want:
-		flags |= 2
-	return flags
-
-
-## Stands in for a behaviour told GSSimWeaponIdleBatch's answer.
-class _Took:
-	var shown := -9.0
-
-	func idle_native_took(v: float) -> void:
-		shown = v
 
 
 ## The game's `idle_still` for [param ctx]: settled (no speed, grounded, standing, no slide, sprint or wall run) and no
@@ -320,12 +190,22 @@ func _weapon_case(rng: RandomNumberGenerator) -> Array:
 	return [h, native, arsenal]
 
 
+## The settle window in ticks: the weapon's own, else its class preset at the running (or authored) tick rate.
+func _settle_ticks(h: Object, b: Object) -> int:
+	if b.settle_ticks >= 0:
+		return h.scaled_ticks(b.settle_ticks)
+	var rate: int = h.running_tick_rate()
+	if rate <= 0:
+		rate = h.def.authored_tick_rate if h.def != null and h.def.authored_tick_rate > 0 else 64
+	return roundi(h._pre_settle * float(rate))
+
+
 ## The tuning row [method GSSimWeaponSpread.set_tuning] takes, from the behaviour's own resolution of its class.
 func _weapon_tuning(h: Object, b: Object) -> PackedFloat64Array:
 	h._class_of(b)
 	return PackedFloat64Array([
 		b.spread, b.spread_moving, b.spread_speed_ref, b.spread_airborne, b.spread_crouched, b.bloom, b.bloom_max,
-		h.scaled_per_tick(b.bloom_recovery), h._bloom_delay_of(b), h._settle_ticks_of(b),
+		h.scaled_per_tick(b.bloom_recovery), h._bloom_delay_of(b), _settle_ticks(h, b),
 		b.spread_hip if b.spread_hip >= 0.0 else h._pre_hip,
 		b.spread_slide if b.spread_slide >= 0.0 else h._pre_slide,
 		b.spread_sprint if b.spread_sprint >= 0.0 else h._pre_sprint,
@@ -362,33 +242,10 @@ func _weapon_row(ctx: Object) -> PackedFloat64Array:
 ## "" when the two states hold the same keys with the same types and values, else the first difference.
 func _weapon_state_diff(want: Dictionary, got: Dictionary) -> String:
 	if want.size() != got.size():
-		return "keys script %s native %s" % [want.keys(), got.keys()]
+		return "keys idle %s batch %s" % [want.keys(), got.keys()]
 	for k: Variant in want:
 		if not got.has(k):
-			return "native has no %s" % k
+			return "batch has no %s" % k
 		if typeof(want[k]) != typeof(got[k]) or want[k] != got[k]:
-			return "%s script %s (%s) native %s (%s)" % [k, want[k], type_string(typeof(want[k])), got[k], type_string(typeof(got[k]))]
+			return "%s idle %s (%s) batch %s (%s)" % [k, want[k], type_string(typeof(want[k])), got[k], type_string(typeof(got[k]))]
 	return ""
-
-
-## One weapon carried by a moving, aiming, sometimes hurt player: the script's context tick against the native tick
-## with the posture row built from the same context each tick (what a caller pays).
-func _bench_weapon(rng: RandomNumberGenerator) -> void:
-	var w := _weapon_case(rng)
-	var h: Object = w[0]
-	var native: Object = w[1]
-	var ctx: Object = load(WEAPON_DIR + "core/gs_weapon_context.gd").new()
-	var mirror := {}
-	const N := 20000
-	var t0 := Time.get_ticks_usec()
-	for t: int in N:
-		ctx.tick = t
-		ctx.speed = float(t % 7)
-		h._tick(ctx)
-	var t1 := Time.get_ticks_usec()
-	for t: int in N:
-		ctx.tick = t
-		ctx.speed = float(t % 7)
-		native.tick(mirror, _weapon_row(ctx))
-	var t2 := Time.get_ticks_usec()
-	print("  bench %d moving ticks: script %d us, native (with the row) %d us" % [N, t1 - t0, t2 - t1])

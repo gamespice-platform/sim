@@ -288,7 +288,7 @@ impl GSSimWorld {
     /// Unlike those, this keeps the claim, the immunity and the rig. The row holds until the target is made again
     /// ([method stale_targets]).
     #[func]
-    fn set_vitals(&mut self, id: i64, row: PackedFloat64Array) -> bool {
+    pub(crate) fn set_vitals(&mut self, id: i64, row: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimWorld.set_vitals");
         let Some(guard) = vitals_from(row.as_slice()) else {
             return false;

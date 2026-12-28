@@ -1,0 +1,17 @@
+//! What GameSpice Bot's runtime asks for beyond the brain: one file per script of gs-bot it serves.
+
+#[cfg(feature = "brain")]
+mod muster;
+#[cfg(all(feature = "navjoin", feature = "navpoly"))]
+mod nav_edges;
+#[cfg(all(feature = "navjoin", feature = "navpoly"))]
+mod nav_prep;
+#[cfg(feature = "crowd")]
+mod spacing;
+// A think's row and answer: a brain's own methods it calls by name, so a game's own still run.
+#[cfg(feature = "brain")]
+pub(crate) mod plain;
+#[cfg(feature = "brain")]
+pub(crate) mod row;
+#[cfg(feature = "brain")]
+pub(crate) mod take;

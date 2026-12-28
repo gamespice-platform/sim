@@ -14,7 +14,7 @@ pub(crate) fn v3(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
 }
 
-fn gd(v: [f32; 3]) -> Vector3 {
+pub(crate) fn gd(v: [f32; 3]) -> Vector3 {
     Vector3::new(v[0], v[1], v[2])
 }
 

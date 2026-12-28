@@ -104,7 +104,7 @@ impl GSSimGrid2D {
 
     /// `GS2DGrid.place` with its radius; the grid then answers every query of the script's.
     #[func]
-    fn place_sized(&mut self, id: i64, position: Vector2, radius: f64) {
+    pub(crate) fn place_sized(&mut self, id: i64, position: Vector2, radius: f64) {
         crate::calls::hit("GSSimGrid2D.place_sized");
         self.grid.place_sized(id, position.x, position.y, radius);
     }
@@ -182,7 +182,7 @@ impl GSSimGrid2D {
 
     /// `GS2DGrid.remove`.
     #[func]
-    fn remove(&mut self, id: i64) {
+    pub(crate) fn remove(&mut self, id: i64) {
         crate::calls::hit("GSSimGrid2D.remove");
         self.grid.remove(id);
     }

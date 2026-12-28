@@ -7,7 +7,7 @@
 //! carry one bone the later part's wins, as the script's dictionary keeps the last write. So every
 //! bone pose is the script's to the bit; only the script's dictionary and variant math go.
 //!
-//! Once armed, `step` is the whole physics step of a falling body: `_hold_walls` (a part that got
+//! Once armed, `step` is the whole physics step of a falling body: the wall pass (a part that got
 //! through a one-sided wall is put back), the walk of `_watch_motion` (each part's speed, the rest
 //! clock) and the bones. It keeps each part's last place and speed and the rest clock, and answers
 //! 0 unless the script has something to do: a landing, a stalled plank, a body at rest.
@@ -15,14 +15,16 @@
 //! `note_between` and `pose_between` draw between physics steps (`GSPlayerRagdoll.draw_between`): each part's transforms
 //! before and after the last step stay here, and a frame hands over only how far through the step it is.
 //!
-//! `bends` and `brake` are `_brake_bends`: a lower limb about to turn past its stop is slowed.
-//! `cones` and `brake_cones` are `_brake_cones`, the same for the joints that swing and twist;
-//! `reaches` and `hold_reach` are `_hold_reach`, a limb whose end is through a wall moved back out.
+//! `bends` and `brake` are the hinge brake: a lower limb about to turn past its stop is slowed.
+//! `cones` and `brake_cones` are the cone brake, the same for the joints that swing and twist;
+//! `reaches` and `hold_reach` are the reach pass, a limb whose end is through a wall moved back out.
 //! The joints' passes are in [`tether`]; [`pass`] runs a tick's passes in one call and fades a body;
 //! [`yard`] ticks and draws a whole yard of bodies.
 
 mod pass;
+mod solo;
 mod tether;
+mod topple;
 mod yard;
 
 use godot::classes::{
@@ -218,7 +220,7 @@ struct Reaching {
 }
 
 impl Reach {
-    /// `_hold_reach`: the ends [param turn] looks at of every part, each read where the last one left it.
+    /// the reach pass: the ends [param turn] looks at of every part, each read where the last one left it.
     fn hold(&mut self, turn: EndTurn) {
         let mut space: Option<Gd<PhysicsDirectSpaceState3D>> = None;
         // The part whose middle says which side of a wall is the body's: the first, or for it the second.
@@ -440,7 +442,7 @@ impl Clock {
 }
 
 impl Fall {
-    /// `_hold_walls`: any part whose way since the last step crosses a wall goes back in front of it.
+    /// the wall pass: any part whose way since the last step crosses a wall goes back in front of it.
     fn hold(&mut self) {
         let mut space: Option<Gd<PhysicsDirectSpaceState3D>> = None;
         for part in &mut self.parts {
@@ -724,7 +726,7 @@ impl GSSimRagdollPose {
         true
     }
 
-    /// `_brake_bends`: slows each lower limb that would turn past its stop within [param delta].
+    /// the hinge brake: slows each lower limb that would turn past its stop within [param delta].
     #[func]
     fn brake(&mut self, delta: f64) {
         crate::calls::hit("GSSimRagdollPose.brake");
@@ -788,7 +790,7 @@ impl GSSimRagdollPose {
         true
     }
 
-    /// `_brake_cones`: slows each part that would swing or twist past its cone within [param delta].
+    /// the cone brake: slows each part that would swing or twist past its cone within [param delta].
     #[func]
     fn brake_cones(&mut self, delta: f64) {
         crate::calls::hit("GSSimRagdollPose.brake_cones");
@@ -845,7 +847,7 @@ impl GSSimRagdollPose {
         true
     }
 
-    /// `_hold_reach`: moves each part back whose end is through a wall its middle is in front of.
+    /// the reach pass: moves each part back whose end is through a wall its middle is in front of.
     #[func]
     fn hold_reach(&mut self) {
         crate::calls::hit("GSSimRagdollPose.hold_reach");
@@ -905,7 +907,7 @@ impl GSSimRagdollPose {
     }
 
     /// The box round [param points] moved by [param to_local], the outer 5 % (3 % in height)
-    /// trimmed off unless [param whole]: `GSPlayerRagdollMath.trimmed_bounds`. Empty for no points.
+    /// trimmed off unless [param whole]. Empty for no points.
     #[func]
     fn trimmed(&self, points: PackedVector3Array, to_local: Transform3D, whole: bool) -> Aabb {
         crate::calls::hit("GSSimRagdollPose.trimmed");

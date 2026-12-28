@@ -1,5 +1,5 @@
 //! `GSSimRosterSetup`: the loops over the thinking bots' own objects before their brains run, and over the firing bots'
-//! weapons. Fatal Contact's `fc_bot_coast.gd` (`_begin_resident`, `_setup_all`, `_setup_brains`) is the specification.
+//! weapons, for Fatal Contact's `fc_bot_coast.gd`. A brain is made by the script it is handed (`FcBots.make_brain`), once a bot.
 
 use crate::bot_recoil::{BotRecoil, ROW};
 use crate::roster_tick::{field, put};
@@ -9,6 +9,10 @@ use godot::prelude::*;
 /// Plan flags of `GSSimBotContacts.setup_plan`: a brain or settings the plan does not know, settings behind the base.
 const FRESH: u8 = 1;
 const SYNC: i64 = 2;
+/// Its acts: the brain entered in the world's, the settings synced, the team job assigned.
+const ACT_ENTER: u8 = 1;
+const ACT_SYNC: u8 = 2;
+const ACT_ASSIGN: u8 = 4;
 /// Values of one thinking row of `GSSimBotTable.begin`: the bot, its recoil yaw and pitch.
 const THINKS: usize = 3;
 
@@ -26,7 +30,8 @@ macro_rules! names {
 
 names! {
     recoil_comp, brain, persona_epoch, plan_brain, plan_gen, plan_sync, settings, settings_gen, ride, last_position,
-    teleported, t_me, t_world, player_id, controller, state, yaw, pitch, position, ride_ended,
+    teleported, t_me, t_world, player_id, controller, state, yaw, pitch, position, ride_ended, set, sync, assign, profile,
+    persona_bias,
 }
 
 #[derive(GodotClass)]
@@ -39,6 +44,8 @@ pub struct GSSimRosterSetup {
     coasting: Vec<i32>,
     firing: Vec<i32>,
     thinking: Vec<i64>,
+    /// The bots that press nothing this tick: no body, no brain slot free, no contact row.
+    standing: Vec<i32>,
     ids: Vec<i32>,
     rows: Vec<i32>,
     flags: Vec<u8>,
@@ -56,8 +63,9 @@ impl GSSimRosterSetup {
     }
 
     /// Takes apart [param got], `GSSimBotTable.begin`'s answer ([method coasting], [method firing], [method thinking]), and
-    /// turns each thinking bot's view back by its recoil. False when a thinking bot has no body, no brain, or one dealt
-    /// before [param epoch]: the script then walks them, as brains are made in row order.
+    /// turns each thinking bot's view back by its recoil. A bot with no brain, or one dealt before [param epoch], gets one from
+    /// [param make], called with its row in row order; one it answers false for, or without a body, is in [method standing].
+    /// False when [param got] is no such answer.
     #[func]
     fn begin(
         &mut self,
@@ -65,11 +73,13 @@ impl GSSimRosterSetup {
         minds: AnyArray,
         players: AnyArray,
         epoch: i64,
+        make: Callable,
     ) -> bool {
         crate::calls::hit("GSSimRosterSetup.begin");
         self.coasting.clear();
         self.firing.clear();
         self.thinking.clear();
+        self.standing.clear();
         let got = got.as_slice();
         if got.len() < 2 {
             return false;
@@ -85,11 +95,19 @@ impl GSSimRosterSetup {
             .extend(listed[coasts..].iter().map(|i| *i as i32));
         for row in rows.as_chunks::<THINKS>().0 {
             let i = row[0] as usize;
-            if !self.kept(&minds, &players, i, row, epoch) {
-                self.thinking.clear();
-                return false;
+            let ready = match self.kept(&minds, &players, i, row, epoch) {
+                Some(true) => true,
+                Some(false) => make
+                    .call(&[(i as i64).to_variant()])
+                    .try_to::<bool>()
+                    .unwrap_or(false),
+                None => false,
+            };
+            if ready {
+                self.thinking.push(i as i64);
+            } else {
+                self.standing.push(i as i32);
             }
-            self.thinking.push(i as i64);
         }
         true
     }
@@ -113,6 +131,13 @@ impl GSSimRosterSetup {
     fn thinking(&self) -> Array<i64> {
         crate::calls::hit("GSSimRosterSetup.thinking");
         self.thinking.iter().copied().collect()
+    }
+
+    /// The bots that press nothing this tick, of the last [method begin] and [method gather].
+    #[func]
+    fn standing(&self) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterSetup.standing");
+        PackedInt32Array::from(&self.standing[..])
     }
 
     /// The recoil numbers of the bots at [param rows], for `GSSimBotTable`; [method firing] lists the rows that had any.
@@ -140,44 +165,29 @@ impl GSSimRosterSetup {
         PackedFloat64Array::from(&out[..])
     }
 
-    /// Reads the [param setting] bots for `GSSimBotContacts.setup_plan` and `setup_views` ([method ids], [method rows],
+    /// Reads the thinking bots for `GSSimBotContacts.setup_plan` and `setup_views` ([method ids], [method rows],
     /// [method flags], [method turns], [method last]) and marks their brains planned for [param gen]. [param index] is the
-    /// contact table's row by player id. False, with nothing written, when a bot is not in it.
+    /// contact table's row by player id; a bot that is not in it moves from [method thinking] to [method standing].
     #[func]
-    fn gather(
-        &mut self,
-        minds: AnyArray,
-        players: AnyArray,
-        setting: AnyArray,
-        index: AnyDictionary,
-        plan: i64,
-    ) -> bool {
+    fn gather(&mut self, minds: AnyArray, players: AnyArray, index: AnyDictionary, plan: i64) {
         crate::calls::hit("GSSimRosterSetup.gather");
-        let n = setting.len();
         self.ids.clear();
         self.rows.clear();
         self.flags.clear();
         self.turns.clear();
         self.last.clear();
-        let mut held = Vec::with_capacity(n);
-        for i in setting.iter_shared() {
-            let found = i
-                .try_to::<i64>()
-                .ok()
-                .and_then(|i| pair(&minds, &players, i as usize));
-            let Some((mind, bot)) = found else {
-                return false;
+        let mut held = Vec::with_capacity(self.thinking.len());
+        for i in std::mem::take(&mut self.thinking) {
+            let found = pair(&minds, &players, i as usize).and_then(|(mind, bot)| {
+                let id = field::<i64>(&bot, &self.k.player_id)?;
+                let row = index.get(id)?.try_to::<i64>().ok()?;
+                (row >= 0).then_some((mind, bot, id, row))
+            });
+            let Some((mind, bot, id, row)) = found else {
+                self.standing.push(i as i32);
+                continue;
             };
-            let Some(id) = field::<i64>(&bot, &self.k.player_id) else {
-                return false;
-            };
-            let row = index
-                .get(id)
-                .and_then(|v| v.try_to::<i64>().ok())
-                .unwrap_or(-1);
-            if row < 0 {
-                return false;
-            }
+            self.thinking.push(i);
             self.ids.push(id as i32);
             self.rows.push(row as i32);
             held.push((mind, bot));
@@ -194,7 +204,62 @@ impl GSSimRosterSetup {
                 Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY)
             });
         }
-        true
+    }
+
+    /// Takes the brain steps [param acts] (`GSSimBotContacts.setup_plan`'s answer; all of them when it has no answer) for the
+    /// bots of the last [method gather]: a brain entered in [param brains], its settings synced, its team job asked of
+    /// [param objective] (null: no team jobs) on its team in [param teams], the contact table's.
+    #[func]
+    fn run_plan(
+        &self,
+        acts: PackedByteArray,
+        minds: AnyArray,
+        brains: AnyDictionary,
+        objective: Option<Gd<Object>>,
+        teams: PackedInt32Array,
+    ) {
+        crate::calls::hit("GSSimRosterSetup.run_plan");
+        let k = &self.k;
+        let acts = acts.as_slice();
+        let told = acts.len() == self.thinking.len();
+        let brains = brains.to_variant();
+        let mut objective = objective;
+        for (at, &i) in self.thinking.iter().enumerate() {
+            let act = if told {
+                acts[at]
+            } else {
+                ACT_ENTER | ACT_SYNC | ACT_ASSIGN
+            };
+            if act == 0 {
+                continue;
+            }
+            let Some(mind) = minds
+                .get(i as usize)
+                .and_then(|v| v.try_to::<Gd<Object>>().ok())
+            else {
+                continue;
+            };
+            let id = i64::from(self.ids[at]).to_variant();
+            let brain = mind.get(&k.brain);
+            if act & ACT_ENTER != 0 {
+                brains.call(&k.set, &[id.clone(), brain.clone()]);
+            }
+            if act & ACT_SYNC != 0
+                && let Some(mut settings) = field::<Gd<Object>>(&mind, &k.settings)
+            {
+                settings.call(&k.sync, &[]);
+            }
+            let team = teams.get(self.rows[at] as usize).unwrap_or(0);
+            if act & ACT_ASSIGN != 0
+                && team > 0
+                && let Some(objective) = &mut objective
+                && let Ok(brain) = brain.try_to::<Gd<Object>>()
+                && let Some(settings) = field::<Gd<Object>>(&brain, &k.settings)
+            {
+                let (profile, bias) = (settings.get(&k.profile), mind.get(&k.persona_bias));
+                objective.call(&k.assign, &[id, team.to_variant(), profile, bias]);
+            }
+        }
     }
 
     /// The player ids of the last [method gather].
@@ -232,25 +297,16 @@ impl GSSimRosterSetup {
         PackedVector3Array::from(&self.last[..])
     }
 
-    /// `FcBots.setup_done` for the bots of the last [method gather]: [param hops] says who teleported, [param views] are the
+    /// Ends the setup of the bots of the last [method gather]: [param hops] says who teleported, [param views] are the
     /// contact table's.
     #[func]
-    fn done(
-        &self,
-        minds: AnyArray,
-        setting: AnyArray,
-        hops: PackedByteArray,
-        views: AnyArray,
-        world: Gd<Object>,
-    ) {
+    fn done(&self, minds: AnyArray, hops: PackedByteArray, views: AnyArray, world: Gd<Object>) {
         crate::calls::hit("GSSimRosterSetup.done");
         let k = &self.k;
         let world = world.to_variant();
-        for ((i, &hop), &row) in setting.iter_shared().zip(hops.as_slice()).zip(&self.rows) {
-            let mind = i
-                .try_to::<i64>()
-                .ok()
-                .and_then(|i| minds.get(i as usize))
+        for ((&i, &hop), &row) in self.thinking.iter().zip(hops.as_slice()).zip(&self.rows) {
+            let mind = minds
+                .get(i as usize)
                 .and_then(|v| v.try_to::<Gd<Object>>().ok());
             let me = views
                 .get(row as usize)
@@ -272,7 +328,7 @@ impl GSSimRosterSetup {
 }
 
 impl GSSimRosterSetup {
-    /// Row `row` of a thinking bot: its recoil turn written, and whether its brain stands.
+    /// Row `row` of a thinking bot: its recoil turn written, and whether its brain stands; none without a body.
     fn kept(
         &self,
         minds: &AnyArray,
@@ -280,18 +336,16 @@ impl GSSimRosterSetup {
         i: usize,
         row: &[f64; THINKS],
         epoch: i64,
-    ) -> bool {
+    ) -> Option<bool> {
         let k = &self.k;
-        let Some((mut mind, _)) = pair(minds, players, i) else {
-            return false;
-        };
+        let (mut mind, _) = pair(minds, players, i)?;
         put(
             &mut mind,
             &k.recoil_comp,
             Vector2::new(row[1] as f32, row[2] as f32),
         );
         let dealt: i64 = field(&mind, &k.persona_epoch).unwrap_or(0);
-        !mind.get(&k.brain).is_nil() && (dealt < 0 || dealt == epoch)
+        Some(!mind.get(&k.brain).is_nil() && (dealt < 0 || dealt == epoch))
     }
 
     /// The plan flags of `mind`, its brain and `gen` noted as planned.

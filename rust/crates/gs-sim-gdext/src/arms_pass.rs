@@ -276,7 +276,7 @@ impl GSSimViewArms {
     /// `above` is the pose (skeleton space) of the bone each arm hangs off.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn reach_pass(
+    pub(crate) fn reach_pass(
         &mut self,
         mut skeleton: Gd<Skeleton3D>,
         mut figure: Gd<Node3D>,
@@ -461,7 +461,7 @@ impl GSSimViewArms {
 
     /// Puts back what the last [`Self::reach_pass`] stretched: a reach let go, or taken up by the script.
     #[func]
-    fn reach_release(&mut self, mut skeleton: Gd<Skeleton3D>) {
+    pub(crate) fn reach_release(&mut self, mut skeleton: Gd<Skeleton3D>) {
         crate::calls::hit("GSSimViewArms.reach_release");
         self.pass.put_back(&mut self.rig.on(&mut skeleton));
     }

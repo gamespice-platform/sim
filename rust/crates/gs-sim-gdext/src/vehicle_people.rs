@@ -1,33 +1,263 @@
-//! `GSSimVehicleRunOver`: the loop over people on foot in `GSVehicleRunOver.step`, one call a moving vehicle.
+//! `GSSimVehicleRunOver`: the vehicles and the people on foot of `GSVehicleRunOver`, one call a tick.
 //! `GSSimVehicleWalker`: `GSVehicleWalker`'s walks. `GSSimVehiclePilot`: `gs_vehicle_pilot.gd`, one bot pilot.
 //! `GSSimVehicleDriver`: `GSVehicleDriver.drive_from`. `GSSimVehicleCrew`: the crew's aim and mount arcs. The arithmetic is gs-sim-vehicle's; the scripts are the spec.
 
 use std::collections::HashMap;
 
+use godot::builtin::AnyArray;
+use godot::classes::RigidBody3D;
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 use gs_sim_vehicle::driver::{self, Body, Drive, Setup};
 use gs_sim_vehicle::people::{Sweep, Walk};
 use gs_sim_vehicle::pilot::{Clear, Pilot};
 
+use crate::names::{alive, names, read};
+use crate::stock::Stock;
+use crate::vehicle::xf;
+
 fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
+names!(RunOverKeys {
+    is_alive,
+    body,
+    velocity,
+    hull,
+    hull_centre,
+    alive,
+    node,
+    instance_id,
+    kept = "_hull",
+});
+
+/// What a `GSVehicleInstance` of a game may answer itself.
+static INSTANCE: Stock = Stock::new(
+    "gs_vehicle_instance.gd",
+    &["is_alive", "body", "velocity", "hull", "hull_centre"],
+);
+const IS_ALIVE: u32 = 1;
+const BODY: u32 = 1 << 1;
+const VELOCITY: u32 = 1 << 2;
+const HULL: u32 = 1 << 3;
+const CENTRE: u32 = 1 << 4;
+
+impl RunOverKeys {
+    /// `vehicle.is_alive()`, then its `body()`.
+    fn body_of(&self, of: &Gd<Object>, own: u32) -> Option<Gd<RigidBody3D>> {
+        if own & BODY != 0 {
+            let body = of.clone().call(&self.body, &[]);
+            return body.try_to::<Option<Gd<RigidBody3D>>>().ok().flatten();
+        }
+        let lives = if own & IS_ALIVE != 0 {
+            of.clone().call(&self.is_alive, &[]).booleanize()
+        } else {
+            read(of, &self.alive)
+        };
+        lives.then(|| alive(of, &self.node))?
+    }
+
+    fn velocity_of(&self, of: &Gd<Object>, own: u32) -> Vector3 {
+        if own & VELOCITY != 0 {
+            let answer = of.clone().call(&self.velocity, &[]);
+            return answer.try_to().unwrap_or_default();
+        }
+        self.body_of(of, own)
+            .map_or(Vector3::ZERO, |b| b.get_linear_velocity())
+    }
+
+    /// `vehicle.hull()`: the kept box, measured by the script the first time.
+    fn hull_of(&self, of: &Gd<Object>, own: u32) -> Aabb {
+        if own & HULL == 0 {
+            let kept: Aabb = read(of, &self.kept);
+            if kept.size.x > 0.0 && kept.size.y > 0.0 && kept.size.z > 0.0 {
+                return kept;
+            }
+        }
+        of.clone()
+            .call(&self.hull, &[])
+            .try_to()
+            .unwrap_or_default()
+    }
+}
+
+static REACH: Stock = Stock::new("gs_vehicle_instance.gd", &["distance_to"]);
+
+thread_local! {
+    static KEYS: RunOverKeys = RunOverKeys::default();
+}
+
+/// `vehicle.distance_to(at)` of a living vehicle: how far a point is from its hull. `None` when it measures none.
+pub(crate) fn reach(vehicle: &Gd<Object>, node: &Gd<Node3D>, at: Vector3) -> Option<f64> {
+    if REACH.own(vehicle) != 0 {
+        let far = vehicle.clone().call("distance_to", &[at.to_variant()]);
+        return far.try_to().ok();
+    }
+    if !REACH.extends(vehicle) {
+        return None;
+    }
+    let hull = KEYS.with(|k| k.hull_of(vehicle, INSTANCE.own(vehicle)));
+    let local = node.get_global_transform().affine_inverse() * at;
+    let edge = local.clamp(hull.position, hull.position + hull.size);
+    Some(f64::from(local.distance_to(edge)))
+}
+
+/// `GSVehicleRunOver`'s numbers, set by the script before a step.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimVehicleRunOver {}
+pub struct GSSimVehicleRunOver {
+    #[var]
+    min_speed: f64,
+    #[var]
+    radius: f64,
+    #[var]
+    height: f64,
+    #[var]
+    roof: f64,
+    #[var]
+    cooldown: f64,
+    #[var]
+    damage_per_speed: f64,
+    #[var]
+    min_mass_scale: f64,
+    #[var]
+    max_mass_scale: f64,
+    /// The last [method step_all]'s hits.
+    #[var]
+    hit_ids: PackedInt64Array,
+    #[var]
+    hit_vehicles: PackedInt64Array,
+    #[var]
+    hit_damage: PackedFloat32Array,
+    keys: RunOverKeys,
+}
+
+impl GSSimVehicleRunOver {
+    /// The index of each person this hull runs over now. `safe` (id to the time it is safe until) is read and written:
+    /// each hit id is safe until `now + cooldown`.
+    #[allow(clippy::too_many_arguments)]
+    fn hits(
+        &self,
+        inverse: Xform,
+        velocity: Vector3,
+        hull: Aabb,
+        middle: Vec3,
+        ids: &[i64],
+        feet: &[Vector3],
+        safe: &mut VarDictionary,
+        now: f64,
+        delta: f64,
+        mut hit: impl FnMut(usize, i64),
+    ) {
+        let sweep = Sweep {
+            inverse,
+            velocity: v3(velocity),
+            hull_position: v3(hull.position),
+            hull_size: v3(hull.size),
+            middle,
+            min_speed: self.min_speed,
+            radius: self.radius,
+            height: self.height,
+            roof: self.roof,
+        };
+        sweep.run(delta, feet.iter().map(|&f| v3(f)), |i, foot| {
+            let Some(&id) = ids.get(i) else { return };
+            let until = safe.get(id).map_or(0.0, |v| v.to::<f64>());
+            if now < until || !sweep.driving_at(foot) {
+                return;
+            }
+            safe.set(id, now + self.cooldown);
+            hit(i, id);
+        });
+    }
+}
 
 #[godot_api]
 impl GSSimVehicleRunOver {
-    /// The indices into [param feet] of the people this vehicle runs over now, in order. [param safe] (id to the time
-    /// it is safe until) is read and written as the script does: each hit id is safe until `now + cooldown`.
-    ///
-    /// [param inverse] is the body's inverted world transform, [param middle] the hull's middle in the world and
-    /// [param reach] is `(min_speed, radius, height, roof)`.
+    /// Appends to [param out] those of [param vehicles] at [member min_speed] or faster.
+    #[func]
+    fn moving(&self, vehicles: AnyArray, out: AnyArray) {
+        crate::calls::hit("GSSimVehicleRunOver.moving");
+        let out = out.to_variant();
+        for row in vehicles.iter_shared() {
+            let Ok(Some(vehicle)) = row.try_to::<Option<Gd<Object>>>() else {
+                continue;
+            };
+            let velocity = self.keys.velocity_of(&vehicle, INSTANCE.own(&vehicle));
+            if f64::from(v3(velocity).length_squared()) >= self.min_speed * self.min_speed {
+                out.call("append", &[row]);
+            }
+        }
+    }
+
+    /// `GSVehicleRunOver.step` for every one of [param fast]: fills the hit lists and returns how many there are.
+    #[func]
+    fn step_all(
+        &mut self,
+        fast: AnyArray,
+        ids: PackedInt64Array,
+        feet: PackedVector3Array,
+        mut safe: VarDictionary,
+        now: f64,
+        delta: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimVehicleRunOver.step_all");
+        let mut people = Vec::new();
+        let mut vehicles = Vec::new();
+        let mut damages = Vec::new();
+        for row in fast.iter_shared() {
+            let Ok(Some(vehicle)) = row.try_to::<Option<Gd<Object>>>() else {
+                continue;
+            };
+            let own = INSTANCE.own(&vehicle);
+            let Some(body) = self.keys.body_of(&vehicle, own) else {
+                continue;
+            };
+            let velocity = body.get_linear_velocity();
+            let at = xf(&body.get_global_transform());
+            let hull = self.keys.hull_of(&vehicle, own);
+            let middle = if own & (CENTRE | IS_ALIVE) != 0 {
+                let answer = vehicle.clone().call(&self.keys.hull_centre, &[]);
+                v3(answer.try_to().unwrap_or_default())
+            } else {
+                at.xform(v3(hull.position) + v3(hull.size).scale(0.5))
+            };
+            let weight = (f64::from(body.get_mass()) * 0.001)
+                .max(self.min_mass_scale)
+                .min(self.max_mass_scale);
+            let speed = f64::from(Vec3::new(velocity.x, 0.0, velocity.z).length());
+            let damage = (speed - self.min_speed * 0.5) * self.damage_per_speed * weight;
+            let instance: i64 = read(&vehicle, &self.keys.instance_id);
+            self.hits(
+                at.affine_inverse(),
+                velocity,
+                hull,
+                middle,
+                ids.as_slice(),
+                feet.as_slice(),
+                &mut safe,
+                now,
+                delta,
+                |_, id| {
+                    people.push(id);
+                    vehicles.push(instance);
+                    damages.push(damage as f32);
+                },
+            );
+        }
+        self.hit_ids = people.into();
+        self.hit_vehicles = vehicles.into();
+        self.hit_damage = damages.into();
+        self.hit_ids.len() as i64
+    }
+
+    /// The indices into [param feet] of the people one vehicle runs over now, for a script with its own `_sweep` that
+    /// asks its base. [param inverse] is the body's inverted world transform, [param middle] the hull's middle.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn step(
+    fn sweep(
+        &self,
         inverse: Transform3D,
         velocity: Vector3,
         hull: Aabb,
@@ -37,39 +267,21 @@ impl GSSimVehicleRunOver {
         mut safe: VarDictionary,
         now: f64,
         delta: f64,
-        cooldown: f64,
-        reach: PackedFloat64Array,
     ) -> PackedInt32Array {
-        crate::calls::hit("GSSimVehicleRunOver.step");
+        crate::calls::hit("GSSimVehicleRunOver.sweep");
         let mut hits = PackedInt32Array::new();
-        let &[min_speed, radius, height, roof] = reach.as_slice() else {
-            return hits;
-        };
-        let sweep = Sweep {
-            inverse: Xform {
-                rows: inverse.basis.rows.map(v3),
-                origin: v3(inverse.origin),
-            },
-            velocity: v3(velocity),
-            hull_position: v3(hull.position),
-            hull_size: v3(hull.size),
-            middle: v3(middle),
-            min_speed,
-            radius,
-            height,
-            roof,
-        };
-        let ids = ids.as_slice();
-        let feet = feet.as_slice();
-        sweep.run(delta, feet.iter().map(|&f| v3(f)), |i, foot| {
-            let Some(&id) = ids.get(i) else { return };
-            let until = safe.get(id).map_or(0.0, |v| v.to::<f64>());
-            if now < until || !sweep.driving_at(foot) {
-                return;
-            }
-            safe.set(id, now + cooldown);
-            hits.push(i as i32);
-        });
+        self.hits(
+            xf(&inverse),
+            velocity,
+            hull,
+            v3(middle),
+            ids.as_slice(),
+            feet.as_slice(),
+            &mut safe,
+            now,
+            delta,
+            |i, _| hits.push(i as i32),
+        );
         hits
     }
 }

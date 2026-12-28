@@ -83,6 +83,11 @@ impl ArmKeys {
         &self.changed
     }
 
+    /// Row `i`'s last key; `None` when the last call had no such row.
+    pub fn key(&self, i: usize) -> Option<&ArmKey> {
+        self.keys.get(i)
+    }
+
     /// Drops every key, so the next call works out every row.
     pub fn forget(&mut self) {
         self.keys.clear();

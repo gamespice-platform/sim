@@ -1,6 +1,6 @@
 //! The walk of a behaviour tree: `GSNpcAiNode.tick` and `abort`, `GSNpcAiSelector` and `GSNpcAiSequence`.
 //!
-//! The leaves and every node a game wrote stay with the [`Host`]. State lives in cells and is read again after
+//! The leaves, the rules of decorators and other composites, and every node a game wrote stay with the [`Host`]. State lives in cells and is read again after
 //! each call to the host, because a leaf may abort or tick any part of the tree from inside its own call.
 
 use std::cell::Cell;
@@ -32,6 +32,9 @@ pub enum Kind {
     Sequence,
     /// A stock condition or action: the walk keeps its state, the host runs its callable.
     Leaf,
+    /// A decorator or a composite with its own way of running its children: the walk keeps its state and aborts what
+    /// runs below it, the host decides in [`Host::rule`].
+    Rule,
     /// A node the host ticks and aborts whole and keeps the state of, with everything below it.
     Opaque,
 }
@@ -67,6 +70,10 @@ pub trait Host {
     fn tick(&self, at: usize) -> Status;
     /// Runs leaf `at`'s abandon callable, or `abort` of opaque node `at`.
     fn abort(&self, at: usize);
+    /// Rule node `at` starts afresh.
+    fn enter(&self, at: usize);
+    /// One tick of rule node `at`, which runs its children through [`Tree::tick`].
+    fn rule(&self, tree: &Tree, at: usize) -> Status;
     /// Whether opaque node `at` is running.
     fn running(&self, at: usize) -> bool;
     /// Node `at`'s `is_running` or `last_status` changed.
@@ -82,15 +89,28 @@ pub struct Tree {
 impl Tree {
     /// `GSNpcAiNode.tick` of node `at`.
     pub fn tick(&self, host: &impl Host, at: usize) -> Status {
-        let node = &self.nodes[at];
-        let status = match node.kind {
-            Kind::Opaque => return host.tick(at),
-            Kind::Leaf => host.tick(at),
-            Kind::Selector => self.run(host, node, Status::Success),
-            Kind::Sequence => self.run(host, node, Status::Failure),
-        };
+        if self.nodes[at].kind == Kind::Opaque {
+            return host.tick(at);
+        }
+        let status = self.step(host, at);
         self.set(host, at, status);
         status
+    }
+
+    /// `GSNpcAiNode._tick` of node `at`: what it answers, its own state left to the caller.
+    pub fn step(&self, host: &impl Host, at: usize) -> Status {
+        let node = &self.nodes[at];
+        match node.kind {
+            Kind::Opaque | Kind::Leaf => host.tick(at),
+            Kind::Selector => self.run(host, node, Status::Success),
+            Kind::Sequence => self.run(host, node, Status::Failure),
+            Kind::Rule => {
+                if !node.running.get() {
+                    host.enter(at);
+                }
+                host.rule(self, at)
+            }
+        }
     }
 
     /// `GSNpcAiNode.abort` of node `at`.
@@ -106,6 +126,13 @@ impl Tree {
         self.set(host, at, Status::Failure);
         if node.kind == Kind::Leaf {
             host.abort(at);
+            return;
+        }
+        if node.kind == Kind::Rule {
+            for &kid in &node.kids {
+                self.drop_running(host, kid);
+            }
+            node.child.set(-1);
             return;
         }
         if let Some(&kid) = usize::try_from(node.child.get())
@@ -128,8 +155,12 @@ impl Tree {
             if !running && status != stop {
                 continue;
             }
-            if node.reactive && resume != i && (!running || node.kind == Kind::Selector) {
-                self.abandon(host, node.kids.get(resume));
+            if node.reactive
+                && resume != i
+                && (!running || node.kind == Kind::Selector)
+                && let Some(&kid) = node.kids.get(resume)
+            {
+                self.drop_running(host, kid);
             }
             if running {
                 node.child.set(i as i64);
@@ -143,10 +174,8 @@ impl Tree {
         }
     }
 
-    fn abandon(&self, host: &impl Host, kid: Option<&usize>) {
-        let Some(&kid) = kid else {
-            return;
-        };
+    /// Aborts node `kid` if it is running.
+    pub fn drop_running(&self, host: &impl Host, kid: usize) {
         let node = &self.nodes[kid];
         let running = match node.kind {
             Kind::Opaque => host.running(kid),
@@ -186,6 +215,19 @@ mod tests {
         }
         fn abort(&self, at: usize) {
             self.log.borrow_mut().push(format!("a{at}"));
+        }
+        fn enter(&self, at: usize) {
+            self.log.borrow_mut().push(format!("e{at}"));
+        }
+        /// Every child ticked; running while any is.
+        fn rule(&self, tree: &Tree, at: usize) -> Status {
+            let mut out = Status::Success;
+            for &kid in &tree.nodes[at].kids {
+                if tree.tick(self, kid) == Status::Running {
+                    out = Status::Running;
+                }
+            }
+            out
         }
         fn running(&self, at: usize) -> bool {
             self.says.borrow()[at] == Status::Running
@@ -266,6 +308,16 @@ mod tests {
         assert_eq!(fake.log.take().join(" "), "a2");
         assert_eq!(tree.nodes[0].child.get(), -1);
         assert_eq!(tree.nodes[2].last.get(), F);
+    }
+
+    #[test]
+    fn a_rule_enters_once_and_aborts_what_runs() {
+        let (tree, fake) = flat(Kind::Rule, false, 2);
+        assert_eq!(step(&tree, &fake, &[S, R]), (R, "e0 t1 t2".into()));
+        assert_eq!(step(&tree, &fake, &[S, R]), (R, "t1 t2".into()));
+        tree.abort(&fake, 0);
+        assert_eq!(fake.log.take().join(" "), "a2");
+        assert_eq!(step(&tree, &fake, &[S, S]), (S, "e0 t1 t2".into()));
     }
 
     #[test]

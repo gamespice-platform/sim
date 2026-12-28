@@ -1,0 +1,205 @@
+//! Walks of Fatal Contact's roster that a script used to make: the held bots' brains told to forget they stood still,
+//! the motor rows rewritten for players a script wrote after the batch ran, and the riding bots' minds asked.
+
+use godot::builtin::{AnyArray, VariantType};
+use godot::prelude::*;
+
+use crate::roster_tick::{field, put};
+
+/// The admin modifier that holds a player still (`GSFpsAdminModifiers.FREEZE`).
+const FREEZE: &str = "admin_freeze";
+
+/// Fatal Contact's roster walks, one call each.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcChores {}
+
+fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
+    of.get(name).try_to::<Option<Gd<Object>>>().ok().flatten()
+}
+
+/// Whether an admin, a countdown or a match end holds this controller. The controller's own rule is asked only for one
+/// with a modifier at all; nearly every player has none.
+fn held_still(controller: &mut Gd<Object>) -> bool {
+    let Some(state) = object(controller, "state") else {
+        return false;
+    };
+    let modifiers = state.get("modifiers");
+    !modifiers.is_nil()
+        && modifiers.call("is_empty", &[]).try_to::<bool>().ok() == Some(false)
+        && controller
+            .call("has_modifier", &[StringName::from(FREEZE).to_variant()])
+            .booleanize()
+}
+
+fn seated(owner: &Gd<Object>) -> VarDictionary {
+    owner.get("seated").try_to().unwrap_or_default()
+}
+
+/// One riding bot's row. The crew's mind, and what a bot that may no longer ride does, are the owner's own methods.
+fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarArray) {
+    let Ok(vehicle) = owner
+        .call("vehicle_of_player", &[id.to_variant()])
+        .try_to::<Gd<Object>>()
+    else {
+        return;
+    };
+    let Ok(held) = seated(owner)
+        .get(id)
+        .unwrap_or_default()
+        .try_to::<VarDictionary>()
+    else {
+        return;
+    };
+    let row = |look: Variant, fire: bool| varray![id, &held, &vehicle, &look, fire].to_variant();
+    let Some(mut crew) = object(owner, "crew") else {
+        rows.push(&row(Variant::nil(), false));
+        return;
+    };
+    let rider = StringName::from(&id.to_string());
+    let seat = held.get("seat").unwrap_or_default();
+    let drives = object(&vehicle, "def")
+        .and_then(|mut def| {
+            def.call("get_seat", std::slice::from_ref(&seat))
+                .try_to::<Gd<Object>>()
+                .ok()
+        })
+        .is_some_and(|seat| seat.get("drives").booleanize());
+    let Some(mut game) = object(owner, "game") else {
+        return;
+    };
+    let cvar = if drives {
+        "bot_vehicle_drive"
+    } else {
+        "bot_vehicle_ride"
+    };
+    let instance = vehicle.get("instance_id");
+    let drive = |owner: &Gd<Object>, what: &Variant| {
+        if let Some(mut spawner) = object(owner, "spawner") {
+            spawner.call(
+                "set_command",
+                &[instance.clone(), rider.to_variant(), what.clone()],
+            );
+        }
+    };
+    if !game.get(cvar).booleanize() {
+        // The cvar went off with the bot aboard: it gets out. A vehicle too fast or too high to leave is braked
+        // meanwhile, or the last command would hold its throttle down.
+        let player = game.call("player_for", &[id.to_variant()]);
+        owner.call("toggle", &[player]);
+        if drives && seated(owner).contains_key(id) {
+            let mut stop = command.clone();
+            if let Ok(mut stop) = stop.call("new", &[]).try_to::<Gd<Object>>() {
+                stop.set("brake", &1.0f64.to_variant());
+                drive(owner, &stop.to_variant());
+            }
+        }
+        rows.push(&row(Variant::nil(), false));
+        return;
+    }
+    let step = 1.0 / game.get("tick_rate").try_to::<f64>().unwrap_or(60.0);
+    let Ok(made) = crew
+        .call(
+            "think",
+            &[
+                rider.to_variant(),
+                vehicle.to_variant(),
+                seat,
+                step.to_variant(),
+            ],
+        )
+        .try_to::<VarDictionary>()
+    else {
+        return;
+    };
+    if made.get("leave").is_some_and(|v| v.booleanize()) {
+        let player = game.call("player_for", &[id.to_variant()]);
+        owner.call("toggle", &[player]);
+        return;
+    }
+    if let Some(what) = made.get("command").filter(|v| !v.is_nil()) {
+        drive(owner, &what);
+    }
+    let look = made
+        .get("aim")
+        .filter(|v| v.get_type() == VariantType::VECTOR2)
+        .unwrap_or_default();
+    rows.push(&row(look, made.get("fire").is_some_and(|v| v.booleanize())));
+}
+
+#[godot_api]
+impl GSSimFcChores {
+    /// A bot held still pushes and does not move: its brain forgets that, or every held bot reports itself stranded.
+    /// The caller sets how often.
+    #[func]
+    fn rest_held(&self, players: AnyArray, minds: AnyArray) {
+        crate::calls::hit("GSSimFcChores.rest_held");
+        for (player, mind) in players.iter_shared().zip(minds.iter_shared()) {
+            let (Ok(player), Ok(mind)) =
+                (player.try_to::<Gd<Object>>(), mind.try_to::<Gd<Object>>())
+            else {
+                continue;
+            };
+            let Some(mut brain) = object(&mind, "brain") else {
+                continue;
+            };
+            let Some(mut controller) = object(&player, "controller") else {
+                continue;
+            };
+            if held_still(&mut controller) {
+                brain.call("ride_ended", &[true.to_variant()]);
+            }
+        }
+    }
+
+    /// What each riding bot of `ids` does in its seat, as rows for `GSSimVehicleMatch.crew`: `[id, seat, vehicle,
+    /// look, fire]`, with no look for a gun left alone. A bot that got out has none, or only a body to still. `owner`
+    /// is the game's vehicle node, `command` the vehicle command's script.
+    #[func]
+    fn crew(&self, mut owner: Gd<Object>, ids: PackedInt64Array, command: Gd<Object>) -> VarArray {
+        crate::calls::hit("GSSimFcChores.crew");
+        let mut rows = VarArray::new();
+        for &id in ids.as_slice() {
+            aboard(&mut owner, id, &command, &mut rows);
+        }
+        rows
+    }
+
+    /// Rewrites the motor rows of the living players whose state changed since the batch ran. False when there was none.
+    #[func]
+    fn push_stale(&self, players: AnyArray) -> bool {
+        crate::calls::hit("GSSimFcChores.push_stale");
+        let dirty_name = StringName::from("batch_dirty");
+        let mut pushed = false;
+        for player in players.iter_shared() {
+            let Ok(player) = player.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            let Some(controller) = object(&player, "controller") else {
+                continue;
+            };
+            let (Some(mut state), Some(mut motor)) =
+                (object(&controller, "state"), object(&controller, "motor"))
+            else {
+                continue;
+            };
+            if field::<bool>(&state, &dirty_name) != Some(true) {
+                continue;
+            }
+            let alive = object(&player, "health").is_some_and(|h| h.get("alive").booleanize());
+            let slot = motor.get("batch_slot").try_to::<i64>().unwrap_or(-1);
+            if !alive || slot < 0 || object(&motor, "batch_slot_state").as_ref() != Some(&state) {
+                continue;
+            }
+            let Some(mut owner) = object(&motor, "batch_slot_owner") else {
+                continue;
+            };
+            owner.call("slot_push", &[slot.to_variant(), state.get("_f")]);
+            put(&mut state, &dirty_name, false);
+            motor.set("batch_slot_position", &state.get("position"));
+            motor.set("batch_slot_velocity", &state.get("velocity"));
+            pushed = true;
+        }
+        pushed
+    }
+}

@@ -44,6 +44,7 @@ fn gun(id: i32, slot: i64) -> Def {
         charge_ticks: 0,
         min_charge: 0.0,
         charge_requires_min: false,
+        charge_hold_seconds: 0.0,
         reload_ticks: 60,
         reload_start_ticks: 0,
         deploy_ticks: 0,

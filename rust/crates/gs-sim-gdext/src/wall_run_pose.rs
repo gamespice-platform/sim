@@ -16,19 +16,19 @@ pub struct GSSimWallRun {
     /// Degrees the chest leans to the wall off upright beside it, whatever the body's own roll.
     #[var]
     #[init(val = 22.0)]
-    lean: f64,
+    pub(crate) lean: f64,
     /// How far off the wall the hips and thighs are carried to, in leg lengths; 0 leaves it.
     #[var]
     #[init(val = 0.66)]
-    hips: f64,
+    pub(crate) hips: f64,
     /// Degrees each sole turns to the wall; 0 leaves the feet to the clip.
     #[var]
     #[init(val = 50.0)]
-    sole: f64,
+    pub(crate) sole: f64,
     /// How far out the free wall-side hand reaches, in arm lengths; 0 leaves it to the clip.
     #[var]
     #[init(val = 0.9)]
-    reach: f64,
+    pub(crate) reach: f64,
 }
 
 #[godot_api]
@@ -42,7 +42,7 @@ impl GSSimWallRun {
     /// the gun, then the side.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn apply(
+    pub(crate) fn apply(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         to_figure: Transform3D,

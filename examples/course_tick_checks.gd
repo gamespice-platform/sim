@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## GSSimCourseTick's reads over a roster against the script loops they stand in for, on made-up players. The map, weapon
-## and event halves are held by game-airdrift's `headless_course_tick`, on the real ones.
+## and event halves run only in the game, on the real ones.
 
 const PLAYERS := 9
 const TICKS := 400

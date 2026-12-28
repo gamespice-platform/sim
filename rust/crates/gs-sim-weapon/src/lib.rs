@@ -22,12 +22,14 @@ pub mod homing;
 pub mod knives;
 pub mod lanes;
 pub mod loans;
+pub mod near;
 pub mod reach;
 pub mod rig;
 pub mod shot;
 pub mod shot_tally;
 pub mod show;
 pub mod spend;
+pub mod spin;
 
 /// `GSWeaponHitscan._NEVER`: the ticks-since-use count before any use, and its ceiling.
 pub const NEVER: i64 = 1 << 20;

@@ -1,11 +1,8 @@
-//! `GSSimHazards`: mg-wipeout's `WoCourse.knock`, `path_clear` and stand-in hop asks over a table of the course's
-//! hazards.
+//! `GSSimHazards`: a course's hazards (mg-wipeout), and what is asked of them: the knock of a body, whether a way is
+//! clear, and when a stand-in hops or waits.
 //!
-//! The course writes each hazard once after it is built (`add`: its root frame, the spec's numbers,
-//! the cull sphere), then asks `knock` or a whole `path_clear` in one call each instead of the
-//! script's per-piece dictionary reads, transforms and segment tests. The same answer as the
-//! script to the bit (`gs_sim_hazards`; the game's `headless_native_knock` and its
-//! `knock_verify` hold the two together). Bots ask it; the players' own knock stays in script.
+//! The course writes each hazard once after it is built (`add`: its root frame, the spec's numbers, the cull sphere),
+//! and every ask is one call over the table.
 
 use godot::prelude::*;
 use gs_sim_hazards::{Hazard, Hazards, Kind, Run};

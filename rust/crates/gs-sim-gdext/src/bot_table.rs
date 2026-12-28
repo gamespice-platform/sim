@@ -5,8 +5,34 @@
 use crate::tier::{GSSimThinkTier, v3};
 use godot::prelude::*;
 use gs_sim_bots::decide::{Rules, Throw, Want};
-use gs_sim_bots::table::{BotTable, Decided, Decision, RECOILS, STATE_LEN, Tick};
+use gs_sim_bots::table::{Beats, BotTable, Decided, Decision, RECOILS, STATE_LEN, Tick};
 use gs_sim_weapon::shot::{PREVIEW_LEN, recoil_preview};
+
+/// The contact table's columns, for a bot's nearest enemy.
+struct Crowd<'a> {
+    ids: &'a [i64],
+    at: &'a [Vector3],
+    flags: &'a [i32],
+    teams: &'a [i32],
+}
+
+impl Crowd<'_> {
+    /// Whether a live enemy of player `id` is nearer than `reach_sq` to `at`.
+    fn enemy_near(&self, id: i64, at: Vector3, reach_sq: f64) -> bool {
+        let own = self.ids.iter().position(|&i| i == id);
+        let team = own.and_then(|i| self.teams.get(i)).copied().unwrap_or(0);
+        self.ids
+            .iter()
+            .zip(self.at)
+            .zip(self.flags.iter().zip(self.teams))
+            .any(|((&other, &p), (&flags, &side))| {
+                flags & 1 != 0
+                    && other != id
+                    && (team == 0 || side == 0 || side != team)
+                    && f64::from((at - p).length_squared()) < reach_sq
+            })
+    }
+}
 
 /// The resident bot table, one per match.
 #[derive(GodotClass)]
@@ -20,6 +46,63 @@ pub struct GSSimBotTable {
 }
 
 impl GSSimBotTable {
+    /// The body of `act` and `act_flat`; `clock` is the tick and the tick rate.
+    #[allow(clippy::too_many_arguments)]
+    fn pressed(
+        &mut self,
+        clock: (i64, f64),
+        ints: &PackedInt64Array,
+        floats: &PackedFloat64Array,
+        at: &PackedVector3Array,
+        recoil: &PackedFloat64Array,
+        beats: Beats,
+        shared: &PackedInt64Array,
+    ) -> PackedFloat64Array {
+        let (tick, tick_rate) = clock;
+        let rows = decisions(
+            ints.as_slice(),
+            floats.as_slice(),
+            at.as_slice(),
+            recoil.as_slice(),
+            tick,
+            tick_rate,
+        );
+        let made = match (rows, shared.as_slice()) {
+            (Some(rows), &[floor, floor_engaged, thrown]) => {
+                let t = Tick {
+                    tick,
+                    rate: tick_rate,
+                    rules: &self.rules,
+                    thrown,
+                    floors: (floor, floor_engaged),
+                };
+                self.table.decide(&t, beats, &rows)
+            }
+            _ => None,
+        };
+        let Some(made) = made else {
+            godot_error!(
+                "GSSimBotTable: {} ints, {} floats, {} positions, {} recoil and {} shared values do not line up",
+                ints.len(),
+                floats.len(),
+                at.len(),
+                recoil.len(),
+                shared.len()
+            );
+            return PackedFloat64Array::new();
+        };
+        #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
+        self.tell(
+            ints.as_slice()
+                .as_chunks::<ACT_INTS>()
+                .0
+                .iter()
+                .zip(&made)
+                .map(|(i, d)| (i[0] as usize, d.presses.fire_buttons, d.presses.slot)),
+        );
+        answer(&made)
+    }
+
     /// Hands the player table the `(row, fire buttons, wanted slot)` of every command just made.
     #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
     fn tell(&mut self, made: impl Iterator<Item = (usize, i64, i64)>) {
@@ -126,7 +209,7 @@ impl GSSimBotTable {
     /// The rows are [param ids] from now on: a bot already here keeps its state, one not listed is forgotten. -1 is a
     /// row with no bot.
     #[func]
-    fn roster(&mut self, ids: PackedInt32Array) {
+    pub(crate) fn roster(&mut self, ids: PackedInt32Array) {
         crate::calls::hit("GSSimBotTable.roster");
         self.table.roster(&wide(&ids));
     }
@@ -142,7 +225,7 @@ impl GSSimBotTable {
 
     /// Row [param row] from the values [method export_bot] gives; false when they do not fit.
     #[func]
-    fn import_row(&mut self, row: i64, state: PackedFloat64Array) -> bool {
+    pub(crate) fn import_row(&mut self, row: i64, state: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotTable.import_row");
         usize::try_from(row).is_ok_and(|r| self.table.import(r, state.as_slice()))
     }
@@ -224,54 +307,74 @@ impl GSSimBotTable {
         shared: PackedInt64Array,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotTable.act");
-        let rows = decisions(
-            ints.as_slice(),
-            floats.as_slice(),
-            at.as_slice(),
-            recoil.as_slice(),
-            tick,
-            tick_rate,
-        );
-        let made = match (rows, shared.as_slice()) {
-            (Some(rows), &[floor, floor_engaged, thrown]) => {
-                let t = Tick {
-                    tick,
-                    rate: tick_rate,
-                    rules: &self.rules,
-                    thrown,
-                    floors: (floor, floor_engaged),
-                };
-                self.table.decide(&t, tier.bind_mut().tier_mut(), &rows)
-            }
-            _ => None,
+        let mut tier = tier.bind_mut();
+        let beats = Beats::Tiers(tier.tier_mut());
+        self.pressed(
+            (tick, tick_rate),
+            &ints,
+            &floats,
+            &at,
+            &recoil,
+            beats,
+            &shared,
+        )
+    }
+
+    /// [method act] with no tiers: a bot thinks every [param every] ticks while no live enemy is within [param reach]
+    /// metres, else every tick. [param ids], [param positions], [param flags] and [param teams] are the contact table's
+    /// columns (flag 1: alive; team 0 fights everybody).
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn act_flat(
+        &mut self,
+        tick: i64,
+        tick_rate: f64,
+        ints: PackedInt64Array,
+        floats: PackedFloat64Array,
+        at: PackedVector3Array,
+        recoil: PackedFloat64Array,
+        every: i64,
+        reach: f64,
+        shared: PackedInt64Array,
+        ids: PackedInt64Array,
+        positions: PackedVector3Array,
+        flags: PackedInt32Array,
+        teams: PackedInt32Array,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimBotTable.act_flat");
+        let crowd = Crowd {
+            ids: ids.as_slice(),
+            at: positions.as_slice(),
+            flags: flags.as_slice(),
+            teams: teams.as_slice(),
         };
-        let Some(made) = made else {
-            godot_error!(
-                "GSSimBotTable.act: {} ints, {} floats, {} positions, {} recoil and {} shared values do not line up",
-                ints.len(),
-                floats.len(),
-                at.len(),
-                recoil.len(),
-                shared.len()
-            );
-            return PackedFloat64Array::new();
-        };
-        #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
-        self.tell(
-            ints.as_slice()
-                .as_chunks::<ACT_INTS>()
-                .0
-                .iter()
-                .zip(&made)
-                .map(|(i, d)| (i[0] as usize, d.presses.fire_buttons, d.presses.slot)),
-        );
-        answer(&made)
+        let far: Vec<bool> = ints
+            .as_slice()
+            .as_chunks::<ACT_INTS>()
+            .0
+            .iter()
+            .zip(at.as_slice())
+            .map(|(i, &at)| {
+                let id = usize::try_from(i[0]).ok().and_then(|r| self.table.id(r));
+                every > 1 && id.is_some_and(|id| !crowd.enemy_near(id, at, reach * reach))
+            })
+            .collect();
+        let beats = Beats::Flat { every, far: &far };
+        self.pressed(
+            (tick, tick_rate),
+            &ints,
+            &floats,
+            &at,
+            &recoil,
+            beats,
+            &shared,
+        )
     }
 
     /// Bot [param id] as 17 values: every, last think tick, view from (2), view to (2), stick (2), yaw, pitch,
     /// buttons, slot, fire buttons, fire yaw, fire pitch, recoil yaw, recoil pitch; empty when it is not here.
     #[func]
-    fn export_bot(&self, id: i64) -> PackedFloat64Array {
+    pub(crate) fn export_bot(&self, id: i64) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotTable.export_bot");
         self.table
             .export(id)

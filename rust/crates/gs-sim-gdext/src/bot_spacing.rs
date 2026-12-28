@@ -54,6 +54,9 @@ pub struct GSSimBotSpacing {
     #[init(val = Names::new())]
     k: Names,
     spacing: Spacing,
+    /// A mod's own spacing (`GSBotSpacing` with hooks of its own), asked for the pushes and the nudges; null for none.
+    #[var]
+    asked: Option<Gd<Object>>,
     /// The state script whose `position` is read off its columns ([method stock_state]).
     stock: Option<InstanceId>,
     /// Per player row, the state read last and whether it is a stock one.
@@ -265,11 +268,15 @@ impl GSSimBotSpacing {
             });
         }
         // Asking a side runs the game's script, so only those near somebody are asked: a push needs a neighbour.
-        let crowded = self.spacing.crowded(&at, radius);
-        let mut close = crowded.iter();
-        bodies.retain(|_| *close.next().unwrap_or(&false));
-        let mut close = crowded.iter();
-        at.retain(|_| *close.next().unwrap_or(&false));
+        let mut asked = self.asked.clone();
+        // A mod's own spacing may look further than the radius: it is given everybody.
+        if asked.is_none() {
+            let crowded = self.spacing.crowded(&at, radius);
+            let mut close = crowded.iter();
+            bodies.retain(|_| *close.next().unwrap_or(&false));
+            let mut close = crowded.iter();
+            at.retain(|_| *close.next().unwrap_or(&false));
+        }
         if bodies.is_empty() {
             return Some(Vec::new());
         }
@@ -279,7 +286,28 @@ impl GSSimBotSpacing {
             let team: i64 = game.call(&k.team_of, &[id.to_variant()]).try_to().ok()?;
             groups.push(if team > 0 { team as i32 } else { -1 });
         }
-        let pushes = self.spacing.pushes(&ids, &at, &groups, radius);
+        let pushes = match &mut asked {
+            Some(asked) => {
+                asked.set("radius", &radius.to_variant());
+                let at: PackedVector3Array =
+                    at.iter().map(|p| Vector3::new(p.x, p.y, p.z)).collect();
+                let args = [
+                    PackedInt64Array::from(ids.as_slice()).to_variant(),
+                    at.to_variant(),
+                    PackedInt32Array::from(groups.as_slice()).to_variant(),
+                ];
+                let pushes: PackedVector3Array = asked.call("pushes", &args).try_to().ok()?;
+                if pushes.len() != ids.len() {
+                    return None;
+                }
+                pushes
+                    .as_slice()
+                    .iter()
+                    .map(|p| Vec3::new(p.x, p.y, p.z))
+                    .collect()
+            }
+            None => self.spacing.pushes(&ids, &at, &groups, radius),
+        };
         let row_of: HashMap<InstanceId, usize> =
             bodies.iter().enumerate().map(|(i, b)| (b.key, i)).collect();
         let mut turns = Vec::new();
@@ -301,8 +329,16 @@ impl GSSimBotSpacing {
             }
             let from: Gd<Object> = from.try_to().ok()?;
             let stick: Vector2 = field(&from, &k.r#move)?;
-            let yaw = field(&from, &k.yaw)?;
-            let to = nudge([stick.x, stick.y], yaw, pushes[i], weight);
+            let yaw: f64 = field(&from, &k.yaw)?;
+            let to = match &mut asked {
+                Some(asked) => {
+                    let push = Vector3::new(pushes[i].x, pushes[i].y, pushes[i].z);
+                    let args = [stick.to_variant(), yaw.to_variant(), push.to_variant()];
+                    let to: Vector2 = asked.call("nudge", &args).try_to().ok()?;
+                    [to.x, to.y]
+                }
+                None => nudge([stick.x, stick.y], yaw, pushes[i], weight),
+            };
             turns.push(Turn {
                 row,
                 id: ids[i],

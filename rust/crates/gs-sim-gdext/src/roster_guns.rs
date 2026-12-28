@@ -226,6 +226,32 @@ impl GSSimRosterGuns {
         PackedInt32Array::from(&out[..])
     }
 
+    /// [param readers] and every index of [method throwers_of] it does not hold yet.
+    #[func]
+    fn join_throwers(
+        &mut self,
+        readers: PackedInt32Array,
+        ids: AnyArray,
+        players: AnyDictionary,
+        slot: i64,
+        is_stock: Callable,
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimRosterGuns.join_throwers");
+        let mut held = Vec::new();
+        for i in 0..ids.len() {
+            if let Some(player) = players.get(&ids.at(i)) {
+                self.note_thrower(i, &player, slot, &is_stock, &mut held);
+            }
+        }
+        let mut out = readers.to_vec();
+        for pair in held.as_chunks::<2>().0 {
+            if !out.contains(&pair[0]) {
+                out.push(pair[0]);
+            }
+        }
+        PackedInt32Array::from(&out[..])
+    }
+
     /// The players [param ids] names in [param players] a shot's world does not see by their motor row, as pairs of index
     /// and flags (1 alive with a state a script wrote, 2 alive without a row, 4 dead). A player it cannot read says 7.
     #[func]
@@ -432,7 +458,7 @@ fn moved(k: &Names, command: &Variant) -> bool {
 
 impl GSSimRosterGuns {
     /// [method behind] of one player.
-    fn row_flags(&self, player: &Gd<Object>) -> Option<i32> {
+    pub(crate) fn row_flags(&self, player: &Gd<Object>) -> Option<i32> {
         let k = &self.k;
         let health: Gd<Object> = field(player, &k.health)?;
         if !field::<bool>(&health, &k.alive)? {

@@ -30,6 +30,8 @@ mod batch;
 mod ledger;
 #[path = "net_core_position.rs"]
 mod position;
+#[path = "gs_net/send_roster.rs"]
+mod roster;
 
 const ABI: i64 = 5;
 /// `GSNetVar.MAX_STRING_BYTES`.
@@ -78,6 +80,7 @@ pub struct GSSimNetCore {
     /// The peers whose sends are counted here, and this snapshot's starvation edges ([`ledger`]).
     sends: HashMap<i64, SendPeer>,
     edges: Vec<i64>,
+    observers: roster::Observers,
     icfg: InterestCfg,
     all: Vec<usize>,
     by_net: HashMap<i64, usize>,
@@ -120,6 +123,7 @@ impl IRefCounted for GSSimNetCore {
             free_ids: Vec::new(),
             peers: HashMap::new(),
             sends: HashMap::new(),
+            observers: roster::Observers::default(),
             edges: Vec::new(),
             icfg: InterestCfg::default(),
             all: Vec::new(),

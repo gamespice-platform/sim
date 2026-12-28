@@ -4,6 +4,7 @@ use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 use gs_sim_objective::Flight;
 
+use crate::flight_sweep::FlatWorld;
 use crate::objective::{out3, vec3};
 use crate::spawn_sight::Cell;
 
@@ -15,6 +16,8 @@ pub struct GSSimFlagFlight {
     mask: u32,
     cell: Option<Cell>,
     rules: Flight,
+    /// A floor and boxes flown over instead of a space.
+    flat: Option<FlatWorld>,
 }
 
 #[godot_api]
@@ -44,6 +47,7 @@ impl GSSimFlagFlight {
             q
         });
         query.set_exclude(&exclude);
+        self.flat = None;
         self.space = Some(space);
         self.mask = mask;
         self.cell = None;
@@ -73,6 +77,22 @@ impl GSSimFlagFlight {
     #[func]
     fn fly(&mut self, at: Vector3, velocity: Vector3, delta: f64) -> PackedVector3Array {
         crate::calls::hit("GSSimFlagFlight.fly");
+        if let Some(flat) = &self.flat {
+            let ray = |from, direction, length: f64| {
+                let (from, direction) = (out3(from), out3(direction));
+                let hit = flat.ray(
+                    [from.x, from.y, from.z],
+                    [direction.x, direction.y, direction.z],
+                    length,
+                )?;
+                let read = |v: [f32; 3]| vec3(Vector3::new(v[0], v[1], v[2]));
+                Some((read(hit.point), read(hit.normal)))
+            };
+            let (at, vel, rest) =
+                gs_sim_objective::fly(&self.rules, vec3(at), vec3(velocity), delta, ray);
+            let rest = Vector3::new(f32::from(u8::from(rest)), 0.0, 0.0);
+            return PackedVector3Array::from(&[out3(at), out3(vel), rest]);
+        }
         let (Some(space), Some(query)) = (&mut self.space, &mut self.query) else {
             return PackedVector3Array::new();
         };
@@ -90,5 +110,20 @@ impl GSSimFlagFlight {
             gs_sim_objective::fly(&self.rules, vec3(at), vec3(velocity), delta, ray);
         let rest = Vector3::new(f32::from(u8::from(rest)), 0.0, 0.0);
         PackedVector3Array::from(&[out3(at), out3(vel), rest])
+    }
+}
+
+impl GSSimFlagFlight {
+    /// [method begin] over a `GSTraceFlat`'s floor and boxes, with the game's [param ball] numbers.
+    pub(crate) fn flat(ball: &[f64], world: FlatWorld) -> Option<Gd<Self>> {
+        let &[gravity, friction, bounce, radius, body_up] = ball else {
+            return None;
+        };
+        let mut made = Self::new_gd();
+        let mut this = made.bind_mut();
+        this.set_rules(gravity, friction, bounce, radius, body_up);
+        this.flat = Some(world);
+        drop(this);
+        Some(made)
     }
 }

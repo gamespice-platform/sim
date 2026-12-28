@@ -479,7 +479,7 @@ impl GSSimMotorBatch {
     /// each of them ran. The caller ticks them again or by itself.
 
     #[func]
-    fn rollback(&mut self, from: i64) {
+    pub(crate) fn rollback(&mut self, from: i64) {
         crate::calls::hit("GSSimMotorBatch.rollback");
         while let Some((row, _, _, _)) = self.moved.last() {
             if (*row as i64) < from {

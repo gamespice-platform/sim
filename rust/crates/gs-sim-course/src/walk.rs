@@ -12,6 +12,9 @@ const HEIGHT: f64 = 1.0;
 const HOP: f64 = 3.0;
 const START: f64 = 2.0;
 const END: f64 = 1.0;
+/// A leg is on the path when a point of it is this near its end, flat and in height.
+const LEG_END: f64 = 0.6;
+const LEG_HEIGHT: f64 = 1.0;
 /// A hurt box starting further than this over the feet is walked under.
 const HEADROOM: f64 = 2.0;
 
@@ -62,6 +65,13 @@ impl Walk {
     pub fn next_point(&self, feet: Vec3) -> Option<Vec3> {
         self.path.iter().copied().find(|p| {
             flat(*p, feet) > REACHED || (f64::from(p.y) - f64::from(feet.y)).abs() > HEIGHT
+        })
+    }
+
+    /// Whether the path passes within `LEG_END` of `to` along the ground and `LEG_HEIGHT` in height: a leg ending there is used.
+    pub fn path_uses(&self, to: Vec3) -> bool {
+        self.path.iter().any(|p| {
+            flat(*p, to) < LEG_END && (f64::from(p.y) - f64::from(to.y)).abs() < LEG_HEIGHT
         })
     }
 

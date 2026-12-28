@@ -10,6 +10,7 @@ use crate::bots::{GSSimBotSenses, Packed};
 use crate::brain::GSSimBotMind;
 use crate::brain_fetch::DropRows;
 use crate::brain_goal::{World, rows};
+use crate::gs_bot::plain;
 use crate::think_all::ANSWER;
 use godot::builtin::AnyArray;
 use godot::obj::InstanceId;
@@ -23,7 +24,9 @@ use std::collections::HashMap;
 /// The table's body flag for a living one.
 const ALIVE: i32 = 1;
 /// A bot's word when its think was plain (`GSBotThinkAll.PLAIN`).
-const WORD_PLAIN: u8 = 2;
+pub(crate) const WORD_PLAIN: u8 = 2;
+/// A bot's word when its intent was told to script (`GSBotThinkAll.TOLD`).
+pub(crate) const WORD_TOLD: u8 = 1;
 
 /// What every seat of a tick is held against.
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -55,13 +58,15 @@ pub struct GSSimBotSeat {
     looks: bool,
     /// The roles' stamp where the mind plans the job itself.
     job: Option<i64>,
+    /// `GSBotIntent`, for a plain think's intent.
+    pub(crate) intent: Option<Gd<Object>>,
 }
 
 #[godot_api]
 impl GSSimBotSeat {
     /// Something the row was written from changed: the script checks it before the next think.
     #[func]
-    fn row_touch(&self) {
+    pub(crate) fn row_touch(&self) {
         crate::calls::hit("GSSimBotSeat.row_touch");
         self.sure.set(false);
     }
@@ -71,6 +76,27 @@ impl GSSimBotSeat {
     fn row_sure(&self) -> bool {
         crate::calls::hit("GSSimBotSeat.row_sure");
         self.sure.get()
+    }
+
+    /// `GSBotBrain._row_sync`: learns of the plain thinks `brain` was not told of.
+    #[func(gd_self)]
+    fn sync_brain(_this: Gd<Self>, mut brain: Gd<Object>) {
+        crate::calls::hit("GSSimBotSeat.sync_brain");
+        plain::stock_sync(&mut brain);
+    }
+
+    /// `GSBotBrain.row_intent`: the `GSBotIntent` of its latest think when that was plain, else null.
+    #[func(gd_self)]
+    fn brain_intent(_this: Gd<Self>, mut brain: Gd<Object>) -> Variant {
+        crate::calls::hit("GSSimBotSeat.brain_intent");
+        plain::stock_intent(&mut brain)
+    }
+
+    /// `GSBotBrain._settle`: its fields as of the last plain think, and a new row for the next one.
+    #[func(gd_self)]
+    fn settle_brain(_this: Gd<Self>, mut brain: Gd<Object>) {
+        crate::calls::hit("GSSimBotSeat.settle_brain");
+        plain::stock_settle(&mut brain);
     }
 }
 
@@ -143,6 +169,10 @@ pub struct GSSimBotSeats {
     floor: DropRows,
     #[init(val = -1)]
     floor_stamp: i64,
+    /// `GSBotIntent`, for the thinks `take_told` writes back.
+    pub(crate) intent: Option<Gd<Object>>,
+    /// What `run_rows` keeps between ticks.
+    pub(crate) run: crate::bot_run::Run,
 }
 
 #[godot_api]
@@ -154,7 +184,7 @@ impl GSSimBotSeats {
     /// Returns the places in `brains` whose row the script must make ready and hand to
     /// [`Self::row_seat`]; the others think in [`Self::think_due`] as they are.
     #[func]
-    fn rows_due(
+    pub(crate) fn rows_due(
         &mut self,
         brains: AnyArray,
         mes: AnyArray,
@@ -202,7 +232,7 @@ impl GSSimBotSeats {
     /// drops change where it `looks` at them.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn row_seat(
+    pub(crate) fn row_seat(
         &mut self,
         at: i64,
         seat: Gd<GSSimBotSeat>,
@@ -232,6 +262,7 @@ impl GSSimBotSeats {
         s.due = due;
         s.looks = looks;
         s.job = job;
+        s.intent = self.intent.clone();
         s.sure.set(sure);
     }
 
@@ -241,7 +272,7 @@ impl GSSimBotSeats {
     /// team whose wave has yet to go; the rest as in `GSSimBotMind.goal_plan`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn jobs_due(
+    pub(crate) fn jobs_due(
         &mut self,
         facts: PackedFloat64Array,
         musters: PackedByteArray,
@@ -285,7 +316,7 @@ impl GSSimBotSeats {
     /// Call it before [`Self::rows_due`] when the stamp moved; without it such a row is the
     /// script's to check. False when the columns do not match.
     #[func]
-    fn floor_due(
+    pub(crate) fn floor_due(
         &mut self,
         stamp: i64,
         ids: PackedInt64Array,
@@ -306,7 +337,7 @@ impl GSSimBotSeats {
     #[func]
     fn row_jobs(&mut self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotSeats.row_jobs");
-        PackedFloat64Array::from(std::mem::take(&mut self.planned))
+        PackedFloat64Array::from(self.take_planned())
     }
 
     /// One think of every bot of the tick that has its row ready, as `GSSimBotRows.think_rows`
@@ -315,7 +346,7 @@ impl GSSimBotSeats {
     /// (`GSSimBotRows.ANSWER` values each); empty where the sizes do not match.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn think_due(
+    pub(crate) fn think_due(
         &mut self,
         senses: Gd<GSSimBotSenses>,
         floats: PackedFloat64Array,
@@ -396,6 +427,11 @@ impl GSSimBotSeats {
 }
 
 impl GSSimBotSeats {
+    /// [`Self::row_jobs`] for `take_told`.
+    pub(crate) fn take_planned(&mut self) -> Vec<f64> {
+        std::mem::take(&mut self.planned)
+    }
+
     /// Keeps the plans `minds` made this tick for [`Self::row_jobs`], and when each is due again.
     fn mark_planned(&mut self, minds: Vec<Option<Gd<GSSimBotMind>>>) {
         for (i, mind) in minds.into_iter().enumerate() {

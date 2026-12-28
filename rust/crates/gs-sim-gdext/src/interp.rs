@@ -59,6 +59,9 @@ pub(crate) struct Plan {
     stale: bool,
 }
 
+/// How many of the newest snapshot ticks `bracket_at` looks among.
+const TIMELINE: usize = 32;
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimInterpolator {
@@ -81,6 +84,8 @@ pub struct GSSimInterpolator {
     /// state says (on by default).
     #[init(val = true)]
     same_skip: bool,
+    /// How far behind the snapshots everything is drawn, and the ticks held.
+    pub(crate) buffer: crate::gs_net::buffer::Buffer,
 }
 
 /// `bind_mirror`: what a behaviour's `_net_interpolated` does, done here instead of a script call.
@@ -323,7 +328,7 @@ impl GSSimInterpolator {
                 mirror.run(&behaviour, drawn, self.same_skip);
                 self.mirrored += 1;
             } else {
-                behaviour.call("_net_interpolated", std::slice::from_ref(tick));
+                crate::body_mirror::interpolated(&mut behaviour, tick);
             }
         }
         plan.last = frame.map(|_| values);
@@ -360,6 +365,7 @@ impl GSSimInterpolator {
             out.push((self.key(name), to_value(&v)));
         }
         self.interp.push(net_id, tick, out);
+        self.buffer.note_tick(tick, TIMELINE);
         if let Some(plan) = self.interp.plan_mut(net_id) {
             plan.stale = true;
         }
@@ -378,6 +384,7 @@ impl GSSimInterpolator {
             out.push((self.key(name), to_value(&v)));
         }
         self.interp.push(net_id, tick, out);
+        self.buffer.note_tick(tick, TIMELINE);
         if let Some(plan) = self.interp.plan_mut(net_id) {
             plan.stale = true;
         }
@@ -466,6 +473,9 @@ impl GSSimInterpolator {
                 missed.push(id);
             }
         }
+        if missed.len() < net_ids.len() {
+            self.buffer.note_tick(tick, TIMELINE);
+        }
         PackedInt64Array::from(missed.as_slice())
     }
 
@@ -475,7 +485,7 @@ impl GSSimInterpolator {
     /// call, read as the script reads it. Returns whether anything was sampled.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn apply(
+    pub(crate) fn apply(
         &mut self,
         net_id: i64,
         behaviours: AnyArray,
@@ -509,7 +519,7 @@ impl GSSimInterpolator {
     /// does. Returns how many were sampled.
     #[allow(clippy::too_many_arguments)]
     #[func]
-    fn apply_all(
+    pub(crate) fn apply_all(
         &mut self,
         identities: AnyArray,
         server_tick: f64,
@@ -873,6 +883,7 @@ impl GSSimInterpolator {
         crate::calls::hit("GSSimInterpolator.clear");
         self.interp.clear();
         self.mirrors.clear();
+        self.buffer.clear();
     }
 
     #[func]

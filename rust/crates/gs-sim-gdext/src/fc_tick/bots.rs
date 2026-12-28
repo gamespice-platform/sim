@@ -1,0 +1,683 @@
+//! Fatal Contact's bot tick (fc_bot_threads.gd, fc_bot_coast.gd, fc_bot_state.gd, fc_bot_think_all.gd): the begin
+//! pass, the brains and the finish. The state stays on the game's own objects; a brain's `think` is still asked.
+
+use godot::builtin::AnyArray;
+use godot::prelude::*;
+
+use super::bot_commands::count;
+use super::bot_probe::{Probe, usec};
+use super::bot_refresh::Begun;
+use super::{as_object, bot_world, int, object};
+use crate::bot_seats::GSSimBotSeats;
+
+const CHANNEL: &str = "fc.bots";
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcBotTick {
+    scripts: VarDictionary,
+    pub(super) clocks: Probe,
+    /// The world of the last tick begun.
+    pub(super) begun: Begun,
+}
+
+/// The parts of FcBotThreads.phase_us (its SB_ values).
+const BEGIN: i64 = 1;
+const MERGE: i64 = 2;
+const FINISH: i64 = 3;
+
+pub(super) fn size(of: &Variant) -> i64 {
+    int(&of.call("size", &[]))
+}
+
+pub(super) fn at(of: &Variant, i: i64) -> Variant {
+    of.call("get", &[i.to_variant()])
+}
+
+/// The whole numbers of an array, typed or not.
+pub(super) fn longs(of: &Variant) -> PackedInt64Array {
+    if let Ok(typed) = of.try_to::<Array<i64>>() {
+        return typed.iter_shared().collect();
+    }
+    (0..size(of)).map(|i| int(&at(of, i))).collect()
+}
+
+fn ints(of: &Variant) -> PackedInt32Array {
+    of.try_to::<PackedInt32Array>().unwrap_or_default()
+}
+
+#[godot_api]
+impl GSSimFcBotTick {
+    /// The scripts and constants the tick asks: `bots`, `mind`, `threads`, `coast`, `state`, `roster_setup`,
+    /// `think_all`, `think_lib`, `brain`, `probe`, `walk_told`, `log`, `commands`, `cost`,
+    /// `phases`, `world`, `settings`, `contacts`, `player`, `objective`, `points`, `contact`, `contact_table`,
+    /// `weapon_def`, `move_command`, `fire_command` (scripts), `attack`, `teleport_jump`, `sprint`, `gun_beat`,
+    /// `cook_sec`, `give_up_sec`, `phase_bots`, `us_think`, `chest`, `stagger_above`, `personas_off`, `coast_moves` and
+    /// `coast_fires`.
+    #[func]
+    fn setup(&mut self, scripts: VarDictionary) {
+        self.scripts = scripts;
+    }
+
+    /// FcBotThreads.think_all: a command pair into `out` for every bot of `players`.
+    #[allow(clippy::too_many_arguments)]
+    #[func]
+    fn think_all(
+        &self,
+        game: Gd<Object>,
+        players: Variant,
+        minds: Variant,
+        tick: i64,
+        tick_rate: f64,
+        out: Variant,
+    ) {
+        crate::calls::hit("GSSimFcBotTick.think_all");
+        self.open_probe();
+        if let Some(mut world) = self.tick_world(&game, tick) {
+            self.think_in(&game, &mut world, &players, &minds, (tick, tick_rate), &out);
+        }
+        self.close_probe();
+    }
+
+    /// FcBots.Mind.take_back: one bot's beat state back in its mind between ticks.
+    #[func]
+    fn take_back(&self, mut mind: Gd<Object>) {
+        crate::calls::hit("GSSimFcBotTick.take_back");
+        self.take_back_one(&mut mind);
+    }
+}
+
+impl GSSimFcBotTick {
+    fn think_in(
+        &self,
+        game: &Gd<Object>,
+        world: &mut Gd<Object>,
+        players: &Variant,
+        minds: &Variant,
+        (tick, tick_rate): (i64, f64),
+        out: &Variant,
+    ) {
+        let mut pending = VarArray::new().to_variant();
+        let part = self.phase_start();
+        self.begin_all(
+            game,
+            world,
+            players,
+            minds,
+            tick,
+            tick_rate,
+            out,
+            &mut pending,
+        );
+        self.phase(BEGIN, part);
+        if size(&pending) == 0 {
+            return;
+        }
+        self.decide(&pending, minds);
+        let part = self.phase_start();
+        match object(world, "bot_state").filter(|state| int(&state.get("_tick")) == tick) {
+            Some(state) => self.finish(state, &pending, tick, tick_rate, out),
+            None => {
+                for n in 0..size(&pending) {
+                    self.stand(minds, int(&at(&pending, n)), out);
+                }
+            }
+        }
+        self.phase(FINISH, part);
+    }
+
+    pub(super) fn script(&self, name: &str) -> Gd<Object> {
+        self.scripts
+            .get(name)
+            .and_then(|v| as_object(&v))
+            .expect("GSSimFcBotTick.setup")
+    }
+
+    pub(super) fn constant(&self, name: &str) -> Variant {
+        self.scripts.get(name).unwrap_or_default()
+    }
+
+    pub(super) fn error(&self, text: &str) {
+        self.script("log")
+            .call("error", &[CHANNEL.to_variant(), text.to_variant()]);
+    }
+
+    /// FcBots.stand into `out[i]`: the mind's own pair, cleared.
+    fn stand(&self, minds: &Variant, i: i64, out: &Variant) {
+        let Some(mind) = as_object(&at(minds, i)) else {
+            return;
+        };
+        let mut pair = mind.get("out");
+        if size(&pair) == 0 {
+            pair = self.script("bots").call("pair_of", &[mind.to_variant()]);
+        }
+        if let Some(mut walk) = as_object(&at(&pair, 0)) {
+            walk.set("move", &Vector2::ZERO.to_variant());
+            walk.set("yaw", &0.0_f64.to_variant());
+            walk.set("pitch", &0.0_f64.to_variant());
+            walk.set("buttons", &0_i64.to_variant());
+        }
+        if let Some(mut fire) = as_object(&at(&pair, 1)) {
+            fire.set("slot", &0_i64.to_variant());
+            fire.set("buttons", &0_i64.to_variant());
+            fire.set("yaw", &0.0_f64.to_variant());
+            fire.set("pitch", &0.0_f64.to_variant());
+        }
+        out.call("set", &[i.to_variant(), pair]);
+    }
+
+    /// Still commands for the bots at `rows`, their beats stopped.
+    fn stand_rows(
+        &self,
+        rows: &PackedInt32Array,
+        minds: &Variant,
+        state: &Gd<Object>,
+        out: &Variant,
+    ) {
+        let table = object(state, "_table");
+        for &i in rows.as_slice() {
+            self.stand(minds, i as i64, out);
+            if let Some(mut table) = table.clone() {
+                table.call("stop", &[(i as i64).to_variant()]);
+            }
+        }
+    }
+
+    /// FcBotCoast.begin_all.
+    #[allow(clippy::too_many_arguments)]
+    fn begin_all(
+        &self,
+        game: &Gd<Object>,
+        world: &mut Gd<Object>,
+        players: &Variant,
+        minds: &Variant,
+        tick: i64,
+        tick_rate: f64,
+        out: &Variant,
+        pending: &mut Variant,
+    ) {
+        let gate = self.lap_start();
+        let bots = self.script("bots");
+        let state = match object(world, "bot_state") {
+            Some(state) => state,
+            None => {
+                let made = self.script("state").call("new", &[]);
+                world.set("bot_state", &made);
+                let Some(state) = as_object(&made) else {
+                    return;
+                };
+                state
+            }
+        };
+        let got = self.begin(state.clone(), world, players, minds, tick);
+        let native = if got.is_empty() {
+            None
+        } else {
+            self.roster_begin(&got, game, world, players, minds, tick, tick_rate)
+        };
+        let Some(mut native) = native else {
+            for i in 0..size(players) {
+                self.stand(minds, i, out);
+            }
+            return;
+        };
+        let coasting = ints(&native.call("coasting", &[]));
+        let mut firing = if bots.get("recoil_compensation").booleanize() {
+            ints(&native.call("firing", &[]))
+        } else {
+            PackedInt32Array::new()
+        };
+        let mut recoil = PackedFloat64Array::new();
+        if !firing.is_empty() {
+            recoil = native
+                .call(
+                    "recoil",
+                    &[
+                        minds.clone(),
+                        players.clone(),
+                        firing.to_variant(),
+                        bots.get("recoil_control"),
+                    ],
+                )
+                .try_to::<PackedFloat64Array>()
+                .unwrap_or_default();
+            firing = ints(&native.call("firing", &[]));
+        }
+        self.lap("bt_gate", gate);
+        let thinking = ints(&native.call("thinking", &[]));
+        if !thinking.is_empty() {
+            let setup = self.lap_start();
+            if self.set_up(&mut native, game, world, players, minds) {
+                pending.call(
+                    "append_array",
+                    &[Array::<i64>::from_iter(
+                        ints(&native.call("thinking", &[]))
+                            .as_slice()
+                            .iter()
+                            .map(|&i| i as i64),
+                    )
+                    .to_variant()],
+                );
+            } else {
+                let rows = ints(&native.call("thinking", &[]));
+                self.stand_rows(&rows, minds, &state, out);
+            }
+            self.lap("bt_setup", setup);
+        }
+        let standing = ints(&native.call("standing", &[]));
+        self.stand_rows(&standing, minds, &state, out);
+        if coasting.is_empty() {
+            return;
+        }
+        let since = self.lap_start();
+        if !self.coast(state, &coasting, &firing, &recoil, tick, tick_rate, out) {
+            for &i in coasting.as_slice() {
+                self.stand(minds, i as i64, out);
+            }
+        }
+        self.lap("bt_coast", since);
+    }
+
+    /// FcBotState.begin: gs-sim's bot table says who coasts, fires and thinks.
+    fn begin(
+        &self,
+        mut state: Gd<Object>,
+        world: &Gd<Object>,
+        players: &Variant,
+        minds: &Variant,
+        tick: i64,
+    ) -> PackedFloat64Array {
+        let takes = self.script("mind").get("takes");
+        if tick != int(&state.get("_tick")) + 1
+            || state.get("_takes") != takes
+            || *minds != state.get("_minds")
+            || *players != state.get("_players")
+        {
+            self.hand_over(&mut state, players, minds);
+        }
+        state.set("_tick", &tick.to_variant());
+        let woken_in = world.get("woken");
+        let list = if woken_in.get_type() == VariantType::DICTIONARY {
+            woken_in.call("keys", &[])
+        } else {
+            woken_in
+        };
+        let woken: PackedInt32Array = longs(&list)
+            .as_slice()
+            .iter()
+            .map(|&id| id as i32)
+            .collect();
+        let Some(mut table) = object(&state, "_table") else {
+            return PackedFloat64Array::new();
+        };
+        let coasting_on = bot_world::coasting_on(&self.script("bots")).to_variant();
+        let got = table
+            .call(
+                "begin",
+                &[
+                    tick.to_variant(),
+                    coasting_on,
+                    woken.to_variant(),
+                    self.constant("attack"),
+                ],
+            )
+            .try_to::<PackedFloat64Array>()
+            .unwrap_or_default();
+        let head = got.as_slice();
+        let (bodies, firing) = if head.len() >= 2 {
+            (head[0] as i64, head[1] as i64)
+        } else {
+            (0, 0)
+        };
+        if head.len() as i64 != 2 + bodies + firing + (size(players) - bodies) * 3 {
+            self.error("FcBotState: GSSimBotTable.begin gave the wrong number of values; the bots press nothing this tick");
+            self.let_go(&mut state);
+            return PackedFloat64Array::new();
+        }
+        let mut script = self.script("state");
+        let ticks = int(&script.get("native_ticks")) + 1;
+        script.set("native_ticks", &ticks.to_variant());
+        got
+    }
+
+    /// FcRosterSetup.begin: the roster takes the table's rows; brains are made through the script's own maker.
+    #[allow(clippy::too_many_arguments)]
+    fn roster_begin(
+        &self,
+        got: &PackedFloat64Array,
+        game: &Gd<Object>,
+        world: &Gd<Object>,
+        players: &Variant,
+        minds: &Variant,
+        tick: i64,
+        tick_rate: f64,
+    ) -> Option<Gd<Object>> {
+        let mut setup = self.script("roster_setup");
+        let mut native = bot_world::made(&mut setup)?;
+        let head = got.as_slice();
+        let mut world = world.clone();
+        if head.len() >= 2 && head.len() as i64 > 2 + head[0] as i64 + head[1] as i64 {
+            let since = self.lap_start();
+            self.refresh(&mut world, tick, tick_rate);
+            if since != 0 {
+                self.probe("bot_refresh", since);
+            }
+            self.personas(&mut world);
+        }
+        let make = setup.call(
+            "maker",
+            &[
+                game.to_variant(),
+                world.to_variant(),
+                players.clone(),
+                minds.clone(),
+                tick.to_variant(),
+            ],
+        );
+        let began = native.call(
+            "begin",
+            &[
+                got.to_variant(),
+                minds.clone(),
+                players.clone(),
+                world.get("persona_epoch"),
+                make,
+            ],
+        );
+        if !began.booleanize() {
+            return None;
+        }
+        let taken = int(&setup.get("taken")) + 1;
+        setup.set("taken", &taken.to_variant());
+        Some(native)
+    }
+
+    /// FcBotCoast._set_up: the thinking bots' brain steps, as gs-sim's plan names them.
+    fn set_up(
+        &self,
+        native: &mut Gd<Object>,
+        game: &Gd<Object>,
+        world: &mut Gd<Object>,
+        players: &Variant,
+        minds: &Variant,
+    ) -> bool {
+        let Some(contacts) = object(world, "_native_contacts") else {
+            return false;
+        };
+        let Some(table) = bot_world::filled_table(&contacts, world) else {
+            return false;
+        };
+        let Some(mut sim) = object(&contacts, "_sim") else {
+            return false;
+        };
+        let base = self.base_of(world, game);
+        native.call(
+            "gather",
+            &[
+                minds.clone(),
+                players.clone(),
+                table.get("_index"),
+                world.get("plan_gen"),
+            ],
+        );
+        let rows = native.call("rows", &[]);
+        if size(&rows) == 0 {
+            return true;
+        }
+        let objective = match object(world, "objective") {
+            Some(o) if o.get("active").booleanize() => o.to_variant(),
+            _ => Variant::nil(),
+        };
+        let revision = base.map_or(0, |b| int(&b.get("revision"))).to_variant();
+        let acts = sim.call(
+            "setup_plan",
+            &[
+                native.call("ids", &[]),
+                rows.clone(),
+                native.call("flags", &[]),
+                world.get("plan_epoch"),
+                revision,
+                (!objective.is_nil()).to_variant(),
+            ],
+        );
+        let planned = size(&acts) == size(&rows);
+        if planned {
+            count(&mut self.script("coast"), "planned", size(&rows));
+        } else {
+            // No plan: every step is taken, and the next plan starts over.
+            let epoch = int(&world.get("plan_epoch")) + 1;
+            world.set("plan_epoch", &epoch.to_variant());
+        }
+        if !planned || int(&acts.call("count", &[0_i64.to_variant()])) != size(&acts) {
+            native.call(
+                "run_plan",
+                &[
+                    acts,
+                    minds.clone(),
+                    world.get("brains"),
+                    objective,
+                    table.get("teams"),
+                ],
+            );
+        }
+        let hops = sim.call(
+            "setup_views",
+            &[
+                table.to_variant(),
+                table.get("views"),
+                rows.clone(),
+                native.call("turns", &[]),
+                native.call("last", &[]),
+                self.constant("teleport_jump"),
+            ],
+        );
+        if size(&hops) != size(&rows) {
+            self.error("FcBotCoast: GSSimBotContacts.setup_views declined these bots; they stand this tick");
+            return false;
+        }
+        count(&mut self.script("contacts"), "setup_bots", size(&rows));
+        native.call(
+            "done",
+            &[minds.clone(), hops, table.get("views"), world.to_variant()],
+        );
+        true
+    }
+
+    /// FcBotState._tell: the player table the bot table tells each weapon command.
+    fn tell(&self, state: &mut Gd<Object>) {
+        let to = self.script("walk_told").get("to");
+        if state.get("_told_to") != to {
+            state.set("_told_to", &to);
+            if let Some(mut table) = object(state, "_table") {
+                table.call("tell_to", &[to]);
+            }
+        }
+    }
+
+    /// FcBotState.coast: the coasting bots' commands.
+    #[allow(clippy::too_many_arguments)]
+    fn coast(
+        &self,
+        mut state: Gd<Object>,
+        coasting: &PackedInt32Array,
+        firing: &PackedInt32Array,
+        recoil: &PackedFloat64Array,
+        tick: i64,
+        tick_rate: f64,
+        out: &Variant,
+    ) -> bool {
+        let n = coasting.len() as i64;
+        self.tell(&mut state);
+        let Some(mut table) = object(&state, "_table") else {
+            return false;
+        };
+        let got = table.call(
+            "coast",
+            &[
+                tick.to_variant(),
+                tick_rate.to_variant(),
+                firing.to_variant(),
+                recoil.to_variant(),
+            ],
+        );
+        let len = size(&got);
+        let wrong = len < n * 4 || (len - n * 4) % 6 != 0;
+        let taken = !wrong
+            && object(&state, "_commands")
+                .and_then(|c| object(&c, "roster"))
+                .and_then(|mut roster| bot_world::made(&mut roster))
+                .is_some_and(|mut native| {
+                    native
+                        .call(
+                            "coast",
+                            &[got, coasting.to_variant(), state.get("_minds"), out.clone()],
+                        )
+                        .booleanize()
+                });
+        if !taken {
+            self.error(if wrong {
+                "FcBotState: GSSimBotTable.coast gave the wrong number of values; the bots press nothing this tick"
+            } else {
+                "FcBotState: GSSimRosterBots.coast took no command; the bots press nothing this tick"
+            });
+            self.script("walk_told").set("to", &Variant::nil());
+            self.let_go(&mut state);
+        }
+        taken
+    }
+
+    /// FcBotState.finish: the thinking bots' commands from their intents.
+    fn finish(
+        &self,
+        mut state: Gd<Object>,
+        pending: &Variant,
+        tick: i64,
+        tick_rate: f64,
+        out: &Variant,
+    ) {
+        self.tell(&mut state);
+        let Some(mut commands) = object(&state, "_commands") else {
+            return;
+        };
+        let tiers = self.native_tiers();
+        let minds = state.get("_minds");
+        let done = self.act(
+            &mut commands,
+            state.get("_table"),
+            &tiers,
+            &state.get("_players"),
+            &minds,
+            pending,
+            (tick, tick_rate),
+            out,
+        );
+        if !done {
+            self.error("FcBotState: gs-sim took no intent; the bots press nothing this tick");
+            for n in 0..size(pending) {
+                self.stand(&minds, int(&at(pending, n)), out);
+            }
+            self.let_go(&mut state);
+        }
+    }
+
+    /// FcBotThreads._decide and _merge: gs-bot's one call for every pending brain, then the brains it leaves out.
+    fn decide(&self, pending: &Variant, minds: &Variant) {
+        let started = usec();
+        let (left, now) = self.run(pending, minds);
+        for &i in left.as_slice() {
+            let Some(mut mind) = as_object(&at(minds, i as i64)) else {
+                continue;
+            };
+            let Some(mut brain) = object(&mind, "brain") else {
+                continue;
+            };
+            let intent = brain.call(
+                "think",
+                &[mind.get("t_me"), mind.get("t_world"), now.to_variant()],
+            );
+            mind.set("t_intent", &intent);
+        }
+        self.probe("bot_brain", started);
+        let part = self.phase_start();
+        let mut brain = self.script("brain");
+        if brain.get("phase_timers").booleanize() {
+            // The brain's own array type, filled only while the phase timers are on.
+            let think = self.script("think_all");
+            let brains = think.get("_brains").call("duplicate", &[]);
+            brains.call("clear", &[]);
+            for n in 0..size(pending) {
+                if let Some(mind) = as_object(&at(minds, int(&at(pending, n)))) {
+                    brains.call("append", &[mind.get("brain")]);
+                }
+            }
+            brain.call("merge_phases", &[brains]);
+        }
+        self.phase(MERGE, part);
+    }
+
+    /// FcBotThinkAll.run: the rows gs-sim left out of the one call, and the world's clock.
+    fn run(&self, pending: &Variant, minds: &Variant) -> (PackedInt32Array, f64) {
+        let rows: PackedInt32Array = (0..size(pending))
+            .map(|n| int(&at(pending, n)) as i32)
+            .collect();
+        let world = rows
+            .get(0)
+            .and_then(|i| as_object(&at(minds, i64::from(i))))
+            .and_then(|mind| object(&mind, "t_world"));
+        let Some(world) = world else {
+            return (rows, 0.0);
+        };
+        let now = self.world_now(&world);
+        let Some(seats) = self.seats() else {
+            return (rows, now);
+        };
+        let mut think = self.script("think_all");
+        let native = object(&think, "_native").or_else(|| {
+            let native = godot::classes::ClassDb::singleton()
+                .instantiate("GSSimRosterBots")
+                .try_to::<Gd<Object>>()
+                .ok()?;
+            think.set("_native", &native.to_variant());
+            Some(native)
+        });
+        let Some(mut native) = native else {
+            return (rows, now);
+        };
+        let lists = ["_brains", "_mes", "_intents"].map(|name| think.get(name));
+        let [brains, mes, intents] = &lists;
+        let array = |of: &Variant| of.try_to::<AnyArray>().ok();
+        let (Some(all), Some(bodies), Some(out)) = (array(brains), array(mes), array(intents))
+        else {
+            return (rows, now);
+        };
+        native.call(
+            "thinkers",
+            &[pending.clone(), minds.clone(), brains.clone(), mes.clone()],
+        );
+        let threads = int(&self.script("threads").get("threads")).max(1);
+        let words = GSSimBotSeats::run_rows(seats, all, bodies, Some(world), now, threads, out);
+        let left = ints(&native.call(
+            "thought",
+            &[
+                pending.clone(),
+                minds.clone(),
+                words.to_variant(),
+                intents.clone(),
+            ],
+        ));
+        for list in &lists {
+            list.call("clear", &[]);
+        }
+        (left, now)
+    }
+
+    /// gs-bot's seats; GSBotThinkAll makes them the first time.
+    fn seats(&self) -> Option<Gd<GSSimBotSeats>> {
+        let mut lib = self.script("think_lib");
+        let seats = object(&lib, "_seats").or_else(|| {
+            lib.call("available", &[]);
+            object(&lib, "_seats")
+        });
+        seats?.try_cast().ok()
+    }
+}

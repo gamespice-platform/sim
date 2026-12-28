@@ -1,12 +1,12 @@
 //! `GSSimKillViewTrack`: one entity's ring of kill-cam view samples, each row built natively.
 //!
-//! The twin of `GSKillViewRing._Track` and the row its `record` builds (gs-replay): time apart,
+//! What `GSKillViewRing` holds per entity (gs-replay): time apart,
 //! a row is `[0, origin xyz, rotation xyzw, fov, cursor xy, aux 0..AUX]` in `f32`, the rotation
 //! `basis.orthonormalized().get_rotation_quaternion()` in the engine's order and rounding
 //! (`gs_sim_math::rotation_quaternion`), aux zero-padded or cut to `AUX`, the oldest row
-//! overwritten when full. So every row is the script's to the bit; only the script's array
-//! building and per-float copies go.
+//! overwritten when full. `GSSimKillViewEyes` records a whole tick's eyes in one call.
 
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_math::{Vec3, orthonormalized, rotation_quaternion};
 
@@ -83,6 +83,110 @@ impl GSSimKillViewTrack {
         crate::calls::hit("GSSimKillViewTrack.row_at");
         PackedFloat32Array::from(self.ring.row_at(usize::try_from(i).unwrap_or(0)))
     }
+
+    /// The rows a clip of [param from] to [param to] needs, end to end: the last one before [param from]
+    /// first, so its first instant can be drawn. Each row's time slot is its time after [param kill_time].
+    #[func]
+    fn clip(&self, from: f64, to: f64, kill_time: f64) -> PackedFloat32Array {
+        crate::calls::hit("GSSimKillViewTrack.clip");
+        PackedFloat32Array::from(self.ring.clip(from, to, kill_time))
+    }
+}
+
+crate::names::names!(Keys {
+    rules,
+    record_hz,
+    include_cursor,
+    max_entities,
+    tracks = "_tracks",
+    newest = "_newest",
+});
+
+/// Every eye of a tick into its ring's track, in one call: gs-replay's `GSKillViewServer.record`.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimKillViewEyes {
+    n: Keys,
+}
+
+#[godot_api]
+impl GSSimKillViewEyes {
+    /// Records each of [param eyes] (`{id, transform, fov?, cursor?, aux?}`) whose turn it is at [param time] into
+    /// [param ring] (a `GSKillViewRing`). An entity's first sample makes its track, [param cap] samples long. The
+    /// number recorded.
+    #[func]
+    fn record(
+        &mut self,
+        ring: Gd<RefCounted>,
+        time: f64,
+        eyes: AnyArray,
+        default_fov: f64,
+        cap: i32,
+    ) -> i32 {
+        crate::calls::hit("GSSimKillViewEyes.record");
+        let k = &self.n;
+        let Some(rules) = crate::names::held::<Object>(&ring, &k.rules) else {
+            return 0;
+        };
+        let hz: f64 = crate::names::read(&rules, &k.record_hz);
+        let with_cursor: bool = crate::names::read(&rules, &k.include_cursor);
+        let most: i64 = crate::names::read(&ring, &k.max_entities);
+        let mut tracks: VarDictionary = crate::names::read(&ring, &k.tracks);
+        let mut newest: VarDictionary = crate::names::read(&ring, &k.newest);
+        let mut taken = 0;
+        for e in eyes.iter_shared() {
+            let eye = crate::any_dict::element(&e);
+            let Some(id) = eye.get("id") else {
+                continue;
+            };
+            let last = newest.get(&id).and_then(|v| v.try_to::<f64>().ok());
+            if last.is_some_and(|t| time - t < 1.0 / hz - 0.0001) {
+                continue;
+            }
+            let Some(xform) = eye
+                .get("transform")
+                .and_then(|v| v.try_to::<Transform3D>().ok())
+            else {
+                continue;
+            };
+            let held = tracks
+                .get(&id)
+                .and_then(|v| v.try_to::<Gd<GSSimKillViewTrack>>().ok());
+            let mut track = match held {
+                Some(track) => track,
+                None => {
+                    if tracks.len() as i64 >= most {
+                        continue;
+                    }
+                    let mut made = GSSimKillViewTrack::new_gd();
+                    made.bind_mut().setup(cap);
+                    tracks.set(&id, &made.to_variant());
+                    made
+                }
+            };
+            // Whole numbers are allowed: a script's `"fov": 75`.
+            let fov = eye.get("fov").map_or(default_fov, |v| {
+                v.try_to::<f64>()
+                    .or_else(|_| v.try_to::<i64>().map(|n| n as f64))
+                    .unwrap_or(default_fov)
+            });
+            let cursor = if with_cursor {
+                eye.get("cursor")
+                    .and_then(|v| v.try_to::<Vector2>().ok())
+                    .unwrap_or(Vector2::new(0.5, 0.5))
+            } else {
+                Vector2::ZERO
+            };
+            let aux = eye
+                .get("aux")
+                .and_then(|v| v.try_to::<PackedFloat32Array>().ok())
+                .unwrap_or_default();
+            track.bind_mut().record(time, xform, fov, cursor, aux);
+            newest.set(&id, &time.to_variant());
+            taken += 1;
+        }
+        taken
+    }
 }
 
 /// A row's first `HEAD` floats: the time slot (0), origin, rotation, fov rounded to `f32`, cursor.
@@ -99,7 +203,7 @@ pub(crate) fn row_head(
     ]
 }
 
-/// Fixed-size ring of rows, oldest overwritten; the script `_Track`'s slots and order.
+/// Fixed-size ring of rows, oldest overwritten.
 #[derive(Default)]
 pub(crate) struct Ring {
     cap: usize,
@@ -152,11 +256,42 @@ impl Ring {
         let s = self.slot(i) * STRIDE;
         self.data.get(s..s + STRIDE).unwrap_or(&[])
     }
+
+    fn clip(&self, from: f64, to: f64, kill_time: f64) -> Vec<f32> {
+        let first = (0..self.count)
+            .find(|&i| self.time_at(i) >= from)
+            .unwrap_or(self.count);
+        let mut out = Vec::new();
+        for i in first.saturating_sub(1)..self.count {
+            let t = self.time_at(i);
+            if i >= first && t > to {
+                break;
+            }
+            let at = out.len();
+            out.extend_from_slice(self.row_at(i));
+            if let Some(slot) = out.get_mut(at) {
+                *slot = (t - kill_time) as f32;
+            }
+        }
+        out
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_clip_starts_with_the_row_before_it_and_counts_from_the_kill() {
+        let mut r = Ring::new(8);
+        for t in 0..6 {
+            r.push(f64::from(t), &[0.0; HEAD], &[]);
+        }
+        let times = |c: Vec<f32>| c.chunks(STRIDE).map(|w| w[0]).collect::<Vec<_>>();
+        assert_eq!(times(r.clip(1.5, 3.0, 3.0)), [-2.0, -1.0, 0.0]);
+        assert_eq!(times(r.clip(9.0, 10.0, 9.0)), [-4.0]);
+        assert_eq!(times(r.clip(-2.0, -1.0, 0.0)), []);
+    }
 
     #[test]
     fn the_ring_keeps_the_newest_rows_in_order_and_pads_aux() {

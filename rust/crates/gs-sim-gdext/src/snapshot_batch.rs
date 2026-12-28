@@ -95,6 +95,24 @@ struct Entry {
 }
 
 impl Entry {
+    /// What the server last sent for the interpolated properties.
+    fn interpolated_baseline(&self) -> Vec<(StringName, Variant)> {
+        let mut values: Vec<(StringName, Variant)> = Vec::new();
+        for part in &self.parts {
+            for (index, prop) in part.props.iter().enumerate() {
+                if part.interpolated[index]
+                    && let Some(v) = part.baseline.get(prop)
+                {
+                    match values.iter_mut().find(|(k, _)| k == prop) {
+                        Some(slot) => slot.1 = v,
+                        None => values.push((prop.clone(), v)),
+                    }
+                }
+            }
+        }
+        values
+    }
+
     /// Whether the entry still is the entity the registry holds under its net id: every
     /// behaviour alive and the identity alive and registered. The script reads the registry's
     /// identity each snapshot; a stale entry would decode into behaviours nobody draws.
@@ -171,6 +189,8 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
         }
         let baseline = object.get("_baseline").try_to::<VarDictionary>().ok()?;
         let read_now = object.get("_read_now").try_to::<VarDictionary>().ok()?;
+        let hooked =
+            row.at(4).try_to::<bool>().unwrap_or(false) || crate::body_mirror::listens(&object);
         held.push(Part {
             object,
             decls,
@@ -181,7 +201,7 @@ fn read_parts(parts: &VarArray, predicted: bool) -> Option<Vec<Part>> {
             interpolated: flags.as_slice().iter().map(|&b| b != 0).collect(),
             baseline,
             read_now,
-            hooked: row.at(4).try_to::<bool>().unwrap_or(false),
+            hooked,
             always: row.len() >= 6 && row.at(5).try_to::<bool>().unwrap_or(false),
             groups,
             mirror: RefCell::new(None),
@@ -275,7 +295,7 @@ impl GSSimSnapshotBatch {
             }
             object.set("_read_tick", tick_v);
             if part.hooked {
-                object.call("_net_state_applied", std::slice::from_ref(tick_v));
+                crate::body_mirror::applied(&mut object, tick_v);
             }
             for (prop, rule) in part.props.iter().zip(&part.rules) {
                 if (rule & RATED == 0 || read_now.contains_key(prop))
@@ -311,7 +331,7 @@ impl GSSimSnapshotBatch {
             } else if part.applied(&mut object, &[], 0, tick_v, !self.mirrors_off.get()) {
                 self.hooks_mirrored.set(self.hooks_mirrored.get() + 1);
             } else {
-                object.call("_net_state_applied", std::slice::from_ref(tick_v));
+                crate::body_mirror::applied(&mut object, tick_v);
             }
         }
     }
@@ -608,7 +628,7 @@ impl GSSimSnapshotBatch {
                     if part.applied(&mut object, rows, changed_bits, &tick_v, mirrors) {
                         self.hooks_mirrored.set(self.hooks_mirrored.get() + 1);
                     } else if !skip_unchanged || part.always || part_changed {
-                        object.call("_net_state_applied", std::slice::from_ref(&tick_v));
+                        crate::body_mirror::applied(&mut object, &tick_v);
                     } else {
                         skipped += 1;
                     }
@@ -666,9 +686,9 @@ impl GSSimSnapshotBatch {
     /// newest interpolator sample repeated. `args[2]` is the bits of an id, `args[4]` the list's
     /// mark, `args[5]` the most ids it may hold. Only where `interp` keeps the only samples.
     ///
-    /// Returns `[bit position, ids listed, predicted entities waiting, ids not held, those ids...,
-    /// then the ids without a sample to repeat]`. Empty, nothing applied, for a list the script
-    /// refuses: it reads it again and says why.
+    /// Returns `[bit position, ids listed, predicted entities waiting, then the ids not held]`.
+    /// Empty, nothing applied, for a bad list. A held entity with no sample to repeat has its
+    /// baseline pushed here.
     #[func]
     fn apply_tail(
         &self,
@@ -708,10 +728,17 @@ impl GSSimSnapshotBatch {
                 .bind_mut()
                 .push_repeat(PackedInt64Array::from(repeat.as_slice()), tick)
         };
+        for &net_id in missed.as_slice() {
+            if let Some(entry) = self.entry(net_id) {
+                let values = entry.interpolated_baseline();
+                if !values.is_empty() {
+                    interp.bind_mut().push_list(net_id, tick, values);
+                }
+            }
+        }
         let waiting = self.predicted.borrow().len() as i64;
-        let mut out = vec![r.bit_pos, ids.len() as i64, waiting, others.len() as i64];
+        let mut out = vec![r.bit_pos, ids.len() as i64, waiting];
         out.extend(&others);
-        out.extend(missed.as_slice());
         PackedInt64Array::from(out.as_slice())
     }
 }

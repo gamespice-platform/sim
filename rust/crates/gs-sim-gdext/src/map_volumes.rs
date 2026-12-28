@@ -200,9 +200,135 @@ pub struct GSSimMapVolumes {
     /// The soundscapes that could cover anybody, and who was put inside each.
     live: Vec<Scape>,
     live_of: Vec<(usize, AnyDictionary)>,
+    /// The map's env_fire entities and the entity count they were gathered at.
+    fires: Vec<Gd<Object>>,
+    #[init(val = -1)]
+    fires_seen: i64,
+}
+
+/// Whether `o`'s script is `script` or extends it.
+fn extends(o: &Gd<Object>, script: &Gd<Script>) -> bool {
+    let mut at: Option<Gd<Script>> = o.get_script().and_then(|s| s.try_cast::<Script>().ok());
+    while let Some(s) = at {
+        if s == *script {
+            return true;
+        }
+        at = s.get_base_script();
+    }
+    false
+}
+
+/// Where a body is hurt from: its middle, at its feet as they are now.
+fn middle(keys: &Keys, info: &AnyDictionary) -> Vector3 {
+    keys.feet(info) + Vector3::new(0.0, 0.9, 0.0)
 }
 
 impl GSSimMapVolumes {
+    /// `io.damage(body, amount, kind, attacker)` of one body: the map's rule, run for a hit only.
+    fn damage(io: &mut Gd<Object>, body: Variant, amount: f64, kind: &Variant, by: &Variant) {
+        io.call(
+            "damage",
+            &[body, amount.to_variant(), kind.clone(), by.clone()],
+        );
+    }
+
+    /// Burns the bodies standing in an env_fire, every `fire_period` seconds.
+    fn fires(
+        &mut self,
+        owner: &Gd<Object>,
+        io: &mut Gd<Object>,
+        list: &[AnyDictionary],
+        effect: &Gd<Script>,
+    ) {
+        let period = float(&owner.get("fire_period")).unwrap_or(0.5);
+        let ticks: i64 = io
+            .call("ticks_for", &[period.to_variant()])
+            .try_to()
+            .unwrap_or(1);
+        let now: i64 = io.get("now").try_to().unwrap_or(0);
+        if now % ticks.max(1) != 0 {
+            return;
+        }
+        let Ok(entities) = io.get("entities").try_to::<AnyArray>() else {
+            return;
+        };
+        if self.fires_seen != entities.len() as i64 {
+            self.fires_seen = entities.len() as i64;
+            self.fires = entities
+                .iter_shared()
+                .filter_map(|e| e.try_to::<Gd<Object>>().ok())
+                .filter(|e| {
+                    extends(e, effect)
+                        && text(e, "classname").to_string().to_lowercase() == "env_fire"
+                })
+                .collect();
+        }
+        let radius = float(&owner.get("fire_radius_units")).unwrap_or(64.0);
+        let unit = float(&io.get("unit_scale")).unwrap_or(1.0);
+        let io_arg = io.to_variant();
+        let burn = GString::from("burn").to_variant();
+        let scale_key = GString::from("damagescale").to_variant();
+        let size_key = GString::from("firesize").to_variant();
+        for e in &mut self.fires {
+            if !flag(e, "alive") || !flag(e, "enabled") {
+                continue;
+            }
+            let args = [scale_key.clone(), 1.0f64.to_variant()];
+            let scale = float(&e.call("key_float", &args)).unwrap_or(1.0);
+            if scale <= 0.0 {
+                continue;
+            }
+            let at: Vector3 = e
+                .call("origin", std::slice::from_ref(&io_arg))
+                .try_to()
+                .unwrap_or_default();
+            let args = [size_key.clone(), radius.to_variant()];
+            let size = float(&e.call("key_float", &args)).unwrap_or(radius);
+            let r = size.max(1.0) * unit;
+            let by = e.to_variant();
+            for info in list {
+                if f64::from(middle(&self.keys, info).distance_to(at)) <= r {
+                    let body = info.get(&self.keys.body).unwrap_or_default();
+                    Self::damage(io, body, 10.0 * period * scale, &burn, &by);
+                }
+            }
+        }
+    }
+
+    /// The queued explosions against the bodies; what they queue in turn waits for the next step.
+    fn blasts(&self, io: &mut Gd<Object>, list: &[AnyDictionary]) {
+        let Ok(queue) = io.get("area_damage").try_to::<AnyArray>() else {
+            return;
+        };
+        if queue.is_empty() {
+            return;
+        }
+        io.set("area_damage", &VarArray::new().to_variant());
+        for blast in queue
+            .iter_shared()
+            .filter_map(|b| b.try_to::<AnyDictionary>().ok())
+        {
+            let key = |k: &str| {
+                blast
+                    .get(&GString::from(k).to_variant())
+                    .unwrap_or_default()
+            };
+            let origin: Vector3 = key("origin").try_to().unwrap_or_default();
+            let radius = float(&key("radius")).unwrap_or(0.0);
+            let amount = float(&key("amount")).unwrap_or(0.0);
+            let kind = GString::from(&key("kind").to_string()).to_variant();
+            let by = key("source");
+            for info in list {
+                let d = f64::from(middle(&self.keys, info).distance_to(origin));
+                if d <= radius {
+                    let body = info.get(&self.keys.body).unwrap_or_default();
+                    let dealt = amount * (1.0 - 0.5 * d / radius.max(0.001));
+                    Self::damage(io, body, dealt, &kind, &by);
+                }
+            }
+        }
+    }
+
     /// The bodies as columns, for this class and for the owner's movers.
     fn gather(&mut self, owner: &mut Gd<Object>, list: &[AnyDictionary]) {
         let k = &self.keys;
@@ -365,6 +491,20 @@ impl GSSimMapVolumes {
             Keys::number(&info, &keys.radius, RADIUS),
             carried.as_ref(),
         )
+    }
+
+    /// The area damage of a tick, after [method touch]: the env_fire entities of the owner's [code]io[/code] burn who
+    /// stands in them, then the queued explosions land. [param effect] is the script [code]GSMapEffect[/code];
+    /// [code]io.damage[/code] runs for each hit.
+    #[func]
+    fn hurt(&mut self, owner: Gd<Object>, bodies: Variant, effect: Gd<Script>) {
+        crate::calls::hit("GSSimMapVolumes.hurt");
+        let Ok(mut io) = owner.get("io").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let list = records(&bodies);
+        self.fires(&owner, &mut io, &list, &effect);
+        self.blasts(&mut io, &list);
     }
 
     /// The soundscape each player of [param bodies] hears, where [method touch] found them; the owner's

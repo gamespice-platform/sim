@@ -277,7 +277,7 @@ impl MedievalPose {
     }
 }
 
-/// The strap's path on the back and in the hands, and its webbing (`ZzSlingStrap`'s constants).
+/// The strap's path on the back and in the hands, and its webbing.
 #[derive(Default)]
 pub struct Strap {
     pub held: Vec<Vec3>,
@@ -287,7 +287,7 @@ pub struct Strap {
     pub thickness: f64,
 }
 
-/// Where the strap hangs this frame, `ZzSlingStrap.place`'s arguments.
+/// Where the strap hangs this frame.
 #[derive(Clone, Copy)]
 pub struct StrapIn {
     pub fig: Xform,
@@ -299,7 +299,7 @@ pub struct StrapIn {
 }
 
 impl Strap {
-    /// `ZzSlingStrap.place`: each link's transform; `None` for a link too short to show.
+    /// Each link's transform; `None` for a link too short to show.
     pub fn links(&self, h: &StrapIn) -> Vec<Option<Xform>> {
         let k = h.height / self.path_height;
         let mut points = Vec::with_capacity(self.back.len() + 2);

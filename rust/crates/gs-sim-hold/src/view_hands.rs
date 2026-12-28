@@ -242,6 +242,15 @@ fn rigid(x: &Xform) -> Xform {
     }
 }
 
+/// How much of the stow at `deploy`: 1 at 0, easing to 0 when the gun is up.
+pub fn stow_weight(deploy: f64) -> f64 {
+    if !deploy.is_finite() {
+        return 0.0;
+    }
+    let x = clampf(deploy, 0.0, 1.0);
+    1.0 - x * x * (3.0 - 2.0 * x)
+}
+
 /// The animated node's transform `w` of the way to the common stowed pose, keeping the gun's scale (`aw_view_stow.gd`'s
 /// `animated`); `below` is the aim, holder and model under it.
 pub fn stowed(animated: &Xform, below: &Xform, w: f64) -> Xform {
@@ -301,7 +310,7 @@ impl Input<'_> {
     }
 
     /// `_support_hand`, and the cycle's pinch.
-    fn support(&self) -> (Vec3, f64) {
+    pub fn support(&self) -> (Vec3, f64) {
         let pinch = self.number(number::CYCLE_GRIP);
         if self.has(flag::SUPPORT_GIVEN) {
             return (self.point(point::SUPPORT), pinch);

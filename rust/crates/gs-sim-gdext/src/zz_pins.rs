@@ -1,0 +1,284 @@
+//! game-zombie-zone's pins (`zz_pins.gd`), a tick at a time: where a special takes the survivor it holds, where it
+//! sits on them, and what that costs them. Who is held and let go of, and the damage itself, stay in the script.
+
+use godot::classes::Node3D;
+use godot::prelude::*;
+
+use crate::gs_npc_ai::npc;
+use crate::zz_own::says_again;
+use crate::zz_survivor::{self, motor_state, object, read};
+
+/// `ZzPlayer.Life.DOWN`.
+const DOWN: i64 = 1;
+/// How close a choked survivor ends up to the strangler, in metres.
+const CHOKE_GAP: f64 = 1.2;
+/// How far from the special a carried or grabbed survivor is.
+const REACH: f32 = 0.9;
+/// How hard a carried survivor is pulled to where they should be.
+const PULL: f32 = 8.0;
+/// Damage is dealt once this much is owed.
+const DEAL_AT: f64 = 2.0;
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimZzPins;
+
+/// One hold: `ZzPins.pins[victim]` and who is in it.
+struct Hold {
+    held: VarDictionary,
+    kind: String,
+    npc: Option<Gd<Object>>,
+    player: Option<Gd<Object>>,
+}
+
+impl Hold {
+    fn of(pins: &Gd<Object>, game: &Gd<Object>, victim: &Variant) -> Option<Self> {
+        let pinned: VarDictionary = pins.get("pins").try_to().ok()?;
+        let held: VarDictionary = pinned.get(victim)?.try_to().ok()?;
+        let player = if says_again(game, &["player_by_id"]) {
+            object(
+                game.clone()
+                    .call("player_by_id", std::slice::from_ref(victim)),
+            )
+        } else {
+            let players: VarDictionary = game.get("players").try_to().unwrap_or_default();
+            players.get(victim).and_then(object)
+        };
+        Some(Self {
+            kind: held
+                .get("kind")
+                .map(|kind| kind.to_string())
+                .unwrap_or_default(),
+            npc: held.get("npc").and_then(object).filter(npc::is_alive),
+            player,
+            held,
+        })
+    }
+
+    fn number(&self, name: &str) -> f64 {
+        self.held
+            .get(name)
+            .map_or(0.0, |value| float(&value).unwrap_or(0.0))
+    }
+}
+
+fn float(value: &Variant) -> Option<f64> {
+    value
+        .try_to::<f64>()
+        .ok()
+        .or_else(|| value.try_to::<i64>().ok().map(|whole| whole as f64))
+}
+
+/// The monster's own numbers (`npc.def.meta`).
+fn meta(npc: &Gd<Object>) -> VarDictionary {
+    object(npc.get("def"))
+        .map(|def| read(&def, "meta"))
+        .unwrap_or_default()
+}
+
+fn tuned(meta: &VarDictionary, name: &str, otherwise: f64) -> f64 {
+    meta.get(name)
+        .and_then(|value| float(&value))
+        .unwrap_or(otherwise)
+}
+
+fn flat(v: Vector3) -> Vector3 {
+    Vector3::new(v.x, 0.0, v.z)
+}
+
+fn ids(pins: &Gd<Object>) -> Vec<Variant> {
+    let pinned: VarDictionary = pins.get("pins").try_to().unwrap_or_default();
+    pinned.keys_array().iter_shared().collect()
+}
+
+fn release(pins: &mut Gd<Object>, victim: &Variant, why: &str) {
+    pins.call(
+        "release",
+        &[victim.clone(), StringName::from(why).to_variant()],
+    );
+}
+
+/// How far above the monster's feet its victim is held: rises through the lift, stays up after.
+fn eat_lift(elapsed: f64, meta: &VarDictionary) -> f64 {
+    let grab = tuned(meta, "eat_grab_seconds", 0.6);
+    let lift = tuned(meta, "eat_lift_seconds", 0.8);
+    tuned(meta, "eat_lift_height", 1.4) * ((elapsed - grab) / lift.max(0.001)).clamp(0.0, 1.0)
+}
+
+/// Damage a second per kind of hold, on normal, for a monster without a `pin_dps` of its own.
+fn damage_per_second(kind: &str) -> f64 {
+    match kind {
+        "pounce" => 10.0,
+        "carry" => 13.0,
+        "ride" => 4.0,
+        "grab" => 6.0,
+        "hold" | "eat" => 0.0,
+        _ => 5.0,
+    }
+}
+
+fn alive(player: &Gd<Object>) -> bool {
+    if says_again(player, &["is_alive"]) {
+        player.clone().call("is_alive", &[]).booleanize()
+    } else {
+        zz_survivor::is_alive(player)
+    }
+}
+
+fn down(player: &Gd<Object>) -> bool {
+    if says_again(player, &["is_down"]) {
+        player.clone().call("is_down", &[]).booleanize()
+    } else {
+        read::<i64>(player, "life") == DOWN
+    }
+}
+
+/// The velocity that takes a survivor at `from`, falling at `fall`, where the special wants them.
+fn pull(hold: &Hold, npc: &Gd<Object>, from: Vector3, fall: f32, now: f64) -> Vector3 {
+    let special = npc::position(npc);
+    let falling = |v: Vector3| Vector3::new(v.x, fall.min(0.0), v.z);
+    let body = |name: &str| {
+        object(npc.get("node"))
+            .map(|node| read::<Vector3>(&node, name))
+            .unwrap_or_default()
+    };
+    match hold.kind.as_str() {
+        "choke" => {
+            let to = flat(special - from);
+            if f64::from(to.length()) <= CHOKE_GAP {
+                return falling(Vector3::ZERO);
+            }
+            falling(to.normalized() * tuned(&meta(npc), "pull_speed", 3.2) as f32)
+        }
+        // Held in front of the ram, at its speed.
+        "carry" => flat(body("velocity")) + flat(special + npc::facing(npc) * REACH - from) * PULL,
+        // Held up at the mouth: the lift is the pin's own height, the rest follows the monster.
+        "eat" => {
+            let meta = meta(npc);
+            let mouth = special + npc::facing(npc) * tuned(&meta, "eat_hold_gap", 1.1) as f32;
+            let lift = eat_lift(now - hold.number("since"), &meta);
+            let height = (f64::from(special.y) + lift) as f32;
+            (Vector3::new(mouth.x, height, mouth.z) - from) * PULL
+        }
+        "ride" => falling(body("wish")),
+        _ => falling(Vector3::ZERO),
+    }
+}
+
+/// Puts the special on, or at the feet of, the survivor at `at`.
+fn sit(kind: &str, npc: &Gd<Object>, at: Vector3) {
+    let Some(mut node) = object(npc.get("node")) else {
+        return;
+    };
+    if let Ok(mut body) = node.clone().try_cast::<Node3D>() {
+        match kind {
+            "pounce" => body
+                .set_global_position(at + Vector3::new(0.0, 0.25, 0.0) - npc::facing(npc) * 0.35),
+            "ride" => body.set_global_position(at + Vector3::new(0.0, 1.05, 0.0)),
+            "grab" | "hold" => {
+                let toward = flat(at - body.get_global_position());
+                if f64::from(toward.length()) > 0.9 {
+                    body.set_global_position(at - toward.normalized() * REACH);
+                }
+            }
+            _ => {}
+        }
+    }
+    if matches!(kind, "pounce" | "ride" | "grab" | "hold" | "eat") {
+        node.set("anchored", &true.to_variant());
+    }
+}
+
+#[godot_api]
+impl GSSimZzPins {
+    /// Before the survivors move: the velocity of everybody held in [param pins] (`ZzPins`), towards where they are
+    /// being taken.
+    #[func(gd_self)]
+    fn steer(_this: Gd<Self>, mut pins: Gd<Object>) {
+        crate::calls::hit("GSSimZzPins.steer");
+        let victims = ids(&pins);
+        if victims.is_empty() {
+            return;
+        }
+        let Some(mut game) = object(pins.get("game")) else {
+            return;
+        };
+        let now = game.call("now", &[]).try_to().unwrap_or(0.0);
+        for victim in &victims {
+            let Some(hold) = Hold::of(&pins, &game, victim) else {
+                continue;
+            };
+            let (Some(player), Some(npc)) = (&hold.player, &hold.npc) else {
+                release(&mut pins, victim, "killed");
+                continue;
+            };
+            let Some(mut state) = object(player.get("controller")).and_then(|c| motor_state(&c))
+            else {
+                continue;
+            };
+            let fall = read::<Vector3>(&state, "velocity").y;
+            let velocity = pull(&hold, npc, read(&state, "position"), fall, now);
+            state.set("velocity", &velocity.to_variant());
+        }
+    }
+
+    /// After they moved: every special sits where it should on its victim, and does its damage.
+    #[func(gd_self)]
+    fn advance(_this: Gd<Self>, mut pins: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimZzPins.advance");
+        let victims = ids(&pins);
+        if victims.is_empty() {
+            return;
+        }
+        let Some(mut game) = object(pins.get("game")) else {
+            return;
+        };
+        for victim in &victims {
+            let Some(mut hold) = Hold::of(&pins, &game, victim) else {
+                continue;
+            };
+            // Down, they have no hands to shove a hold off with: it lets go.
+            let Some(player) = hold
+                .player
+                .clone()
+                .filter(|p| alive(p) && !(hold.kind == "hold" && down(p)))
+            else {
+                release(&mut pins, victim, "died");
+                continue;
+            };
+            let Some(npc) = hold.npc.clone() else {
+                release(&mut pins, victim, "killed");
+                continue;
+            };
+            let Some(state) = object(player.get("controller")).and_then(|c| motor_state(&c)) else {
+                continue;
+            };
+            sit(&hold.kind, &npc, read(&state, "position"));
+
+            let meta = meta(&npc);
+            let rate = if hold.kind == "eat" {
+                tuned(&meta, "eat_victim_dps", 6.0)
+            } else {
+                tuned(&meta, "pin_dps", damage_per_second(&hold.kind))
+            };
+            let owed = hold.number("dealt") + rate * delta;
+            // Whole points, a few a second: a stream of 0.15 hits would be a kill feed and a hurt flash every tick.
+            let amount = if owed >= DEAL_AT { owed.floor() } else { 0.0 };
+            hold.held.set("dealt", owed - amount);
+            if amount > 0.0 {
+                let kind = hold.held.get("kind").unwrap_or_default();
+                let entity = hold.held.get("entity").unwrap_or_default();
+                game.call(
+                    "pin_damage",
+                    &[
+                        npc.to_variant(),
+                        entity,
+                        victim.clone(),
+                        amount.to_variant(),
+                        kind,
+                    ],
+                );
+            }
+        }
+    }
+}

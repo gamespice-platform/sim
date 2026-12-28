@@ -1,8 +1,8 @@
-//! `GSSimFxSweep`: the walks GameSpice FX makes every frame, over its blood splatters (`GSFxDecals.advance`), its live
-//! effects (`GSFxManager.advance`) and a weather's volumes (`GSFxWeather`). The sums are the script's, in its precision.
+//! `GSSimFxSweep`: the walks GameSpice FX makes every frame, over its live effects (`GSFxManager.advance`)
+//! and a weather's volumes (`GSFxWeather`).
 
 use godot::builtin::{AnyArray, VarDictionary};
-use godot::classes::{BaseMaterial3D, Decal, MeshInstance3D, ShaderMaterial};
+use godot::classes::ShaderMaterial;
 use godot::prelude::*;
 
 use crate::any_dict::{array, element};
@@ -41,41 +41,15 @@ fn distance(b: Aabb, p: Vector3) -> f32 {
     (d.x * d.x + d.y * d.y + d.z * d.z).sqrt()
 }
 
-/// `GSFxDecals._set_alpha`: a decal's modulate, or the albedo of a quad's own material.
-fn fade(node: Gd<Node3D>, alpha: f32) {
-    let quad = match node.try_cast::<Decal>() {
-        Ok(mut decal) => {
-            let mut colour = decal.get_modulate();
-            colour.a = alpha;
-            decal.set_modulate(colour);
-            return;
-        }
-        Err(node) => node.try_cast::<MeshInstance3D>(),
-    };
-    let material = quad.ok().and_then(|q| q.get_material_override());
-    if let Some(mut m) = material.and_then(|m| m.try_cast::<BaseMaterial3D>().ok()) {
-        let mut colour = m.get_albedo();
-        colour.a = alpha;
-        m.set_albedo(colour);
-    }
-}
-
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFxSweep {
-    #[init(val = ["node", "age", "expires", "vol_count", "vol_min", "vol_max"].map(StringName::from))]
-    k: [StringName; 6],
+    #[init(val = ["node", "expires", "vol_count", "vol_min", "vol_max"].map(StringName::from))]
+    k: [StringName; 5],
     near: Vec<(f32, Aabb)>,
 }
 
 impl GSSimFxSweep {
-    fn number(&self, entry: &VarDictionary, key: usize) -> f64 {
-        entry
-            .get(&self.k[key])
-            .and_then(|v| v.try_to::<f64>().ok())
-            .unwrap_or(0.0)
-    }
-
     fn node(&self, entry: &VarDictionary) -> Option<Gd<Node>> {
         entry.get(&self.k[0])?.try_to().ok()
     }
@@ -83,29 +57,6 @@ impl GSSimFxSweep {
 
 #[godot_api]
 impl GSSimFxSweep {
-    /// Ages every splatter of `blood` ({node, age}) by `delta` and fades those past `hold`. The indices of those `fade_sec`
-    /// past it, in order, for the script to retire.
-    #[func]
-    fn age(&self, blood: AnyArray, delta: f64, hold: f64, fade_sec: f64) -> PackedInt32Array {
-        crate::calls::hit("GSSimFxSweep.age");
-        let mut done = PackedInt32Array::new();
-        for (i, entry) in array(blood).iter_shared().enumerate() {
-            let mut entry = element(&entry);
-            let age = self.number(&entry, 1) + delta;
-            entry.set(&self.k[1], age);
-            let over = age - hold;
-            if over >= fade_sec {
-                done.push(i as i32);
-            } else if over > 0.0 {
-                let node = self.node(&entry).and_then(|n| n.try_cast::<Node3D>().ok());
-                if let Some(node) = node {
-                    fade(node, (1.0 - over / fade_sec.max(0.001)) as f32);
-                }
-            }
-        }
-        done
-    }
-
     /// The indices, last first, of the effects of `live` ({node, expires}) whose time is up at `now` or whose node is gone.
     #[func]
     fn expired(&self, live: AnyArray, now: i64) -> PackedInt32Array {
@@ -114,7 +65,7 @@ impl GSSimFxSweep {
         for (i, entry) in array(live).iter_shared().enumerate() {
             let entry = element(&entry);
             let until = entry
-                .get(&self.k[2])
+                .get(&self.k[1])
                 .and_then(|v| v.try_to::<i64>().ok())
                 .unwrap_or(0);
             if now >= until || self.node(&entry).is_none() {
@@ -160,9 +111,9 @@ impl GSSimFxSweep {
             hi[i] = end(*v);
         }
         let count = self.near.len() as i64;
-        material.set_shader_parameter(&self.k[3], &count.to_variant());
-        material.set_shader_parameter(&self.k[4], &PackedVector3Array::from(lo).to_variant());
-        material.set_shader_parameter(&self.k[5], &PackedVector3Array::from(hi).to_variant());
+        material.set_shader_parameter(&self.k[2], &count.to_variant());
+        material.set_shader_parameter(&self.k[3], &PackedVector3Array::from(lo).to_variant());
+        material.set_shader_parameter(&self.k[4], &PackedVector3Array::from(hi).to_variant());
         count
     }
 }

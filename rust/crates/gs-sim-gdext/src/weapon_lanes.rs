@@ -12,6 +12,12 @@ pub struct GSSimWeaponLanes {
     rules: lanes::Rules,
 }
 
+impl GSSimWeaponLanes {
+    pub(crate) fn rules(&self) -> &lanes::Rules {
+        &self.rules
+    }
+}
+
 #[godot_api]
 impl GSSimWeaponLanes {
     /// The attack button, the buttons a cooling tick refuses, and the CHARGE, BURST, AUTO and HOLD fire modes.

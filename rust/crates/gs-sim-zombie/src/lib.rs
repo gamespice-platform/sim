@@ -109,7 +109,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    fn none(code: i32, dropped: bool) -> Self {
+    pub(crate) fn none(code: i32, dropped: bool) -> Self {
         Self {
             code,
             dropped,

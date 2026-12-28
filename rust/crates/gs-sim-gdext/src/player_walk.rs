@@ -26,11 +26,11 @@ impl GSSimPlayerState {
     /// [method write_gate]'s flags: nothing on the body needs its whole turn; it may shoot while it sprints; the light
     /// button was down on its last turn.
     #[constant]
-    const GATE_OPEN: i64 = 1;
+    pub(crate) const GATE_OPEN: i64 = 1;
     #[constant]
-    const GATE_SHOOTS_SPRINTING: i64 = 2;
+    pub(crate) const GATE_SHOOTS_SPRINTING: i64 = 2;
     #[constant]
-    const GATE_LIGHT_HELD: i64 = 4;
+    pub(crate) const GATE_LIGHT_HELD: i64 = 4;
     /// [method run_walk]'s flags: take settled turns, quiet turns, and cooling weapons in settled turns.
     #[constant]
     const WALK_SETTLES: i64 = 1;
@@ -81,7 +81,7 @@ impl GSSimPlayerState {
     /// What of player slot's body decides its turn, when it changed: the GATE flags, its hitboxes' crouch height ratio,
     /// the metres under the map it falls out at, its hull slot and its map as the caller numbers it.
     #[func]
-    fn write_gate(
+    pub(crate) fn write_gate(
         &mut self,
         slot: i64,
         flags: i64,

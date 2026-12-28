@@ -96,6 +96,15 @@ impl Chute {
     }
 }
 
+/// `@GlobalScope.move_toward`.
+fn move_toward(from: f64, to: f64, delta: f64) -> f64 {
+    if (to - from).abs() <= delta {
+        to
+    } else {
+        from + (to - from).signum() * delta
+    }
+}
+
 /// Whether `p` is under its canopy and drawn here.
 fn under_canopy(k: &Chute, v: &ViewNames, p: &Gd<Object>) -> Option<bool> {
     let controller: Gd<Object> = field(p, &v.controller)?;
@@ -277,6 +286,80 @@ impl GSSimParachute {
             }
         }
         owed
+    }
+
+    /// Takes back a scripted wearer's weapon turn once gs-sim armed them, while the canopy is open or a weapon is still
+    /// to be taken back out. Hands `armed` back.
+    #[func]
+    fn keep_hands(&self, wearers: AnyDictionary, armed: bool, mut guns: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimParachute.keep_hands");
+        let k = &self.k;
+        for id in self.scripted(wearers.clone()).as_slice() {
+            let mut one = || {
+                let mut wearer: Gd<Object> = wearers.get(*id)?.try_to().ok()?;
+                let controller: Gd<Object> = field(&wearer, &self.v.controller)?;
+                let state: Gd<Object> = field(&controller, &k.state)?;
+                let worn: Gd<Object> = field(&wearer, &k.chute)?;
+                if field::<i64>(&state, &k.mode)? == field::<i64>(&worn, &k.mode_id)?
+                    || field::<i64>(&worn, &k.held_before)? != 0
+                {
+                    wearer.set("rust_turn", &false.to_variant());
+                    guns.call("script_turn", &[id.to_variant()]);
+                }
+                Some(())
+            };
+            let _: Option<()> = one();
+        }
+        armed
+    }
+
+    /// The flight of `FcParachuteMode._simulate`, for the motor's own tick: a slow sink and a little steering toward
+    /// the move keys, until the jump is let go or the feet are down.
+    #[func]
+    fn fly(
+        &self,
+        mut state: Gd<Object>,
+        command: Gd<Object>,
+        delta: f64,
+        mut motor: Gd<Object>,
+        chute: Gd<Object>,
+    ) {
+        crate::calls::hit("GSSimParachute.fly");
+        let (k, v) = (&self.k, &self.v);
+        let number = |name: &str| chute.get(name).try_to::<f64>().unwrap_or_default();
+        let buttons = field::<i64>(&command, &v.buttons).unwrap_or_default();
+        if chute.get("require_hold").booleanize() && buttons & BUTTON_JUMP == 0 {
+            motor.call(&v.set_mode, &[state.to_variant(), AIR.to_variant()]);
+            motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
+            return;
+        }
+        let yaw = field::<f64>(&state, &v.yaw)
+            .unwrap_or_default()
+            .to_radians();
+        let keys: Vector2 = command.get("move").try_to().unwrap_or_default();
+        let right = Vector3::new(yaw.cos() as f32, 0.0, -yaw.sin() as f32);
+        let forward = Vector3::new(-yaw.sin() as f32, 0.0, -yaw.cos() as f32);
+        let wish = (right * keys.x + forward * keys.y).limit_length(Some(1.0))
+            * number("steer_speed") as f32;
+        let velocity: Vector3 = field(&state, &v.velocity).unwrap_or_default();
+        let flat = Vector3::new(velocity.x, 0.0, velocity.z)
+            .move_toward(wish, (number("steer_accel") * delta) as f32);
+        let sink = move_toward(
+            f64::from(velocity.y),
+            -number("descent_speed"),
+            number("brake") * delta,
+        );
+        state.set(
+            &v.velocity,
+            &Vector3::new(flat.x, sink as f32, flat.z).to_variant(),
+        );
+        motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
+        if field::<Vector3>(&state, &v.velocity).is_some_and(|moved| moved.y <= 0.0) {
+            motor.call("categorise_ground", &[state.to_variant()]);
+            if !state.call("is_grounded", &[]).booleanize() {
+                state.set(&k.mode, &chute.get(&k.mode_id));
+            }
+        }
     }
 
     /// Applies the hand rule to `command`, the weapon command of `player`, for the turns the script takes.

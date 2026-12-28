@@ -8,6 +8,7 @@
 use godot::classes::{Object, Time};
 
 use crate::any_dict;
+use crate::gs_net::player_work::Direct;
 use godot::prelude::*;
 use gs_sim_predict::{Inputs, Predictor, Reason, Rule, Seen, Tuning};
 use std::cell::{Cell, RefCell};
@@ -18,7 +19,7 @@ use std::rc::Rc;
 const GAP: i64 = 1 << 32;
 const SNAPPED: i64 = 1 << 33;
 /// The entity is not bound as it is now: nothing was done.
-const UNBOUND: i64 = -1;
+pub(crate) const UNBOUND: i64 = -1;
 
 const NO_PREDICTION: &str = "(no prediction)";
 
@@ -93,9 +94,11 @@ impl Bound {
 
     fn apply_input(&self, names: &Names, input: &Variant, tick: i64) {
         for part in self.live() {
-            part.object
-                .clone()
-                .call(&names.apply_input, &[input.clone(), tick.to_variant()]);
+            if !Direct::default().apply_input(&part.object, input, tick) {
+                part.object
+                    .clone()
+                    .call(&names.apply_input, &[input.clone(), tick.to_variant()]);
+            }
         }
     }
 
@@ -364,10 +367,12 @@ impl GSSimPredictor {
             for part in entity.live() {
                 let mut object = part.object.clone();
                 object.set(&self.names.replaying, &true.to_variant());
-                object.call(
-                    &self.names.simulate,
-                    &[tick.to_variant(), delta.to_variant()],
-                );
+                if !Direct::default().simulate(&object, tick, delta) {
+                    object.call(
+                        &self.names.simulate,
+                        &[tick.to_variant(), delta.to_variant()],
+                    );
+                }
                 if object.is_instance_valid() {
                     object.set(&self.names.replaying, &false.to_variant());
                 }
@@ -430,7 +435,7 @@ impl GSSimPredictor {
     /// `GSNetConfig`'s prediction settings, as they are now; `keep` whether ticks are kept to skip a matching replay.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tune(
+    pub(crate) fn tune(
         &self,
         history: i64,
         keep: bool,
@@ -450,7 +455,7 @@ impl GSSimPredictor {
     /// One tick of one predicted entity: input, simulate, keep. False when it must be bound first (nothing was done).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn predict(
+    pub(crate) fn predict(
         &self,
         net_id: i64,
         identity: Gd<Object>,
@@ -466,13 +471,15 @@ impl GSSimPredictor {
         };
         for part in entity.live() {
             let mut object = part.object.clone();
-            if !input.is_nil() {
+            if !input.is_nil() && !Direct::default().apply_input(&object, &input, tick) {
                 object.call(&self.names.apply_input, &[input.clone(), tick.to_variant()]);
             }
-            object.call(
-                &self.names.simulate,
-                &[tick.to_variant(), delta.to_variant()],
-            );
+            if !Direct::default().simulate(&object, tick, delta) {
+                object.call(
+                    &self.names.simulate,
+                    &[tick.to_variant(), delta.to_variant()],
+                );
+            }
         }
         self.state.borrow_mut().note_predicted(net_id, tick);
         self.keep_tick(net_id, &entity, tick);
@@ -481,7 +488,7 @@ impl GSSimPredictor {
 
     /// Keeps the entity's values as `tick` left them (a game that simulates a tick itself). False: bind it first.
     #[func]
-    fn remember(
+    pub(crate) fn remember(
         &self,
         net_id: i64,
         identity: Gd<Object>,
@@ -502,7 +509,7 @@ impl GSSimPredictor {
     /// ([`Self::last_error`]); -1 when the entity must be bound first (nothing was done).
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn reconcile(
+    pub(crate) fn reconcile(
         &self,
         net_id: i64,
         identity: Gd<Object>,

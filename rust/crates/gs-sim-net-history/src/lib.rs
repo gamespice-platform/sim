@@ -3,6 +3,8 @@
 //!
 //! `E` is the extra state a game records beside the transform; it is carried, never read.
 
+pub mod stall;
+
 use std::collections::{HashMap, VecDeque};
 
 use gs_sim_math::{Quat, Vec3, lerp_f32, quat_slerp};

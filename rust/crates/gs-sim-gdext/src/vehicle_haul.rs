@@ -67,7 +67,7 @@ impl GSSimTrailerRoll {
     }
 
     #[func]
-    fn set_braking(&mut self, fraction: f64, delta: f64) {
+    pub(crate) fn set_braking(&mut self, fraction: f64, delta: f64) {
         crate::calls::hit("GSSimTrailerRoll.set_braking");
         let Some(body) = self.trailer() else {
             return;
@@ -190,11 +190,21 @@ impl GSSimBridgeDecks {
     /// `[index, down, sag steps]` of each deck that moved a sag step or fell or stood since it was last sent, now
     /// marked as sent.
     #[func]
-    fn bridge_changes(&self) -> VarArray {
+    pub(crate) fn bridge_changes(&self) -> VarArray {
         crate::calls::hit("GSSimBridgeDecks.bridge_changes");
         self.decks
             .as_ref()
             .map_or_else(VarArray::new, |decks| decks.changes())
+    }
+
+    /// The fastest a load of `mass` may take the decks between here (`d` along the road) and `lookahead` further on;
+    /// INF with none standing there.
+    #[func]
+    pub(crate) fn safe_speed(&self, d: f64, mass: f64, lookahead: f64) -> f64 {
+        crate::calls::hit("GSSimBridgeDecks.safe_speed");
+        self.decks
+            .as_ref()
+            .map_or(f64::INFINITY, |decks| decks.safe_speed(d, mass, lookahead))
     }
 }
 
@@ -236,6 +246,33 @@ impl Decks {
                 node.call(&k.report, &[load]);
             }
         }
+    }
+
+    pub(crate) fn safe_speed(&self, d: f64, mass: f64, lookahead: f64) -> f64 {
+        let mut best = f64::INFINITY;
+        let share = maxf(mass / (mass + 8000.0), 0.01);
+        for entry in self.bridges.iter_shared() {
+            let entry = element(&entry);
+            let number = |key: &str| {
+                let v = entry.get(key)?;
+                v.try_to::<f64>()
+                    .ok()
+                    .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
+            };
+            let (Some(mut node), Some(at), Some(length)) =
+                (self.deck(&entry), number("d"), number("length"))
+            else {
+                continue;
+            };
+            let half = length * 0.5;
+            if d < at - half - lookahead || d > at + half + 4.0 || !self.standing(&mut node) {
+                continue;
+            }
+            let rating = node.get("rating");
+            let rating = rating.try_to::<f64>().unwrap_or_default();
+            best = best.min(7.0 * maxf(rating * 0.7 / share - 1.0, 0.1).sqrt());
+        }
+        best
     }
 
     fn changes(&self) -> VarArray {

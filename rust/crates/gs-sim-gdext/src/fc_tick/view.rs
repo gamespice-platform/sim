@@ -1,0 +1,144 @@
+//! The client's own per-frame checks: facing the spawn's way on a respawn, covering the shell's HUD in a replay.
+
+use godot::classes::{CanvasItem, Node};
+use godot::prelude::*;
+
+use super::{as_object, float, object};
+
+/// Fatal Contact client frame work that reads only its own view.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcClientFrame {}
+
+#[godot_api]
+impl GSSimFcClientFrame {
+    /// Everybody on the map steps: a body not followed yet has its change signals connected to the presentation,
+    /// once, and its gear class set now.
+    #[func]
+    fn keep_walkers(&self, mut presentation: Gd<Object>, bodies: AnyArray) {
+        crate::calls::hit("GSSimFcClientFrame.keep_walkers");
+        let Some(mut steps) = object(&presentation, "steps") else {
+            return;
+        };
+        steps.call("keep", &[bodies.to_variant()]);
+        presentation.call("_hear_local_gear", &[]);
+        let wear = Callable::from_object_method(&presentation, "_wear");
+        let armour = Callable::from_object_method(&presentation, "_wear_armour");
+        for v in bodies.iter_shared() {
+            let Some(mut player) = as_object(&v) else {
+                continue;
+            };
+            if !player.has_signal("mirror_weapon_changed") {
+                continue;
+            }
+            let bound = varray![&v].upcast_any_array();
+            if !player.is_connected("mirror_weapon_changed", &wear) {
+                player.connect("mirror_weapon_changed", &wear.bindv(&bound));
+            }
+            // By name: an older gs-weapon has no held_changed.
+            if let Some(mut arsenal) = object(&player, "arsenal")
+                && arsenal.has_signal("held_changed")
+                && !arsenal.is_connected("held_changed", &wear)
+            {
+                arsenal.connect("held_changed", &wear.bindv(&bound));
+            }
+            if let Some(mut health) = object(&player, "health")
+                && !health.is_connected("armour_changed", &armour)
+            {
+                health.connect("armour_changed", &armour.bindv(&bound));
+            }
+            presentation.call("_wear", &[v]);
+        }
+    }
+
+    /// Back from the dead at a spawn: the sampler looks the way the spawn faces.
+    #[func]
+    fn face_a_respawn(&self, mut client: Gd<Object>, reach: f64) {
+        crate::calls::hit("GSSimFcClientFrame.face_a_respawn");
+        if client.get("_offline").booleanize() {
+            return;
+        }
+        let (Some(mut player), Some(mut sampler), Some(game)) = (
+            object(&client, "player"),
+            object(&client, "_sampler"),
+            object(&client, "game"),
+        ) else {
+            return;
+        };
+        let Some(controller) = object(&player, "controller") else {
+            return;
+        };
+        let alive = player.call("is_alive", &[]).booleanize();
+        let came_back = alive && !client.get("_was_alive").booleanize();
+        client.set("_was_alive", &alive.to_variant());
+        if !came_back {
+            return;
+        }
+        let (Some(map), Some(state)) = (object(&game, "map"), object(&controller, "state")) else {
+            return;
+        };
+        let at = state
+            .get("position")
+            .try_to::<Vector3>()
+            .unwrap_or(Vector3::ZERO);
+        let Ok(spawns) = map.get("spawns").try_to::<AnyArray>() else {
+            return;
+        };
+        let mut nearest = f64::INFINITY;
+        let mut yaw = f64::NAN;
+        for spawn in spawns.iter_shared() {
+            let Ok(spawn) = spawn.try_to::<Transform3D>() else {
+                continue;
+            };
+            let away = f64::from(spawn.origin.distance_to(at));
+            if away < nearest {
+                nearest = away;
+                yaw = f64::from(spawn.basis.get_euler().y).to_degrees();
+            }
+        }
+        if nearest < reach {
+            sampler.call("look_at_angles", &[yaw.to_variant(), 0.0_f64.to_variant()]);
+        }
+    }
+
+    /// While a replay is on screen the `gs_hud_cover` widgets are faded; `faded` keeps each one's alpha by instance id.
+    #[func]
+    fn cover_shell_hud(&self, client: Gd<Node>, mut faded: VarDictionary, replay: bool) {
+        crate::calls::hit("GSSimFcClientFrame.cover_shell_hud");
+        if !replay {
+            if faded.is_empty() {
+                return;
+            }
+            for (id, alpha) in faded.iter_shared() {
+                let was = id.try_to::<i64>().ok().and_then(|id| {
+                    Gd::<CanvasItem>::try_from_instance_id(InstanceId::from_i64(id)).ok()
+                });
+                if let Some(mut was) = was {
+                    let mut tint = was.get_modulate();
+                    tint.a = float(&alpha) as f32;
+                    was.set_modulate(tint);
+                }
+            }
+            faded.clear();
+            return;
+        }
+        let tree = client.get_tree();
+        // Asked every frame of a replay; with no shell widget in the tree no group array is built.
+        if !tree.has_group("gs_hud_cover") {
+            return;
+        }
+        for node in tree.get_nodes_in_group("gs_hud_cover").iter_shared() {
+            let Ok(mut item) = node.try_cast::<CanvasItem>() else {
+                continue;
+            };
+            let id = item.instance_id().to_i64();
+            if faded.contains_key(id) {
+                continue;
+            }
+            let mut tint = item.get_modulate();
+            faded.set(id, f64::from(tint.a));
+            tint.a = 0.0;
+            item.set_modulate(tint);
+        }
+    }
+}

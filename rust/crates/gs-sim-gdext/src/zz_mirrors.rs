@@ -3,7 +3,7 @@
 
 use crate::interp::GSSimInterpolator;
 use crate::names::{held, names, read, write};
-use godot::builtin::{AnyArray, AnyDictionary};
+use godot::builtin::AnyDictionary;
 use godot::classes::Node3D;
 use godot::prelude::*;
 
@@ -13,13 +13,6 @@ names!(Keys {
     seen_tick,
     state_msec,
     native = "_native",
-    toy,
-    on,
-    count,
-    net_position,
-    net_rotation,
-    net_on,
-    net_count
 });
 
 #[derive(GodotClass)]
@@ -73,28 +66,6 @@ impl GSSimZzMirrors {
             let stale = (now - heard) as f64 > f64::from(limits.x);
             let far = body.get_global_position().distance_to(eye) > limits.y;
             body.set_visible(!(stale && far));
-        }
-    }
-
-    /// Where each of `nets` (`ZzToyNet`) finds its toy (`GSPropToy.state_transform`), whether it is on and how often it
-    /// was used, into the net's own fields. A toy out of the tree keeps what it last said.
-    #[func]
-    fn pull_toys(&self, nets: AnyArray) {
-        crate::calls::hit("GSSimZzMirrors.pull_toys");
-        let k = &self.k;
-        for mut net in nets
-            .iter_shared()
-            .filter_map(|net| net.try_to::<Gd<Object>>().ok())
-        {
-            let Some(toy) = held::<Node3D>(&net, &k.toy).filter(|toy| toy.is_inside_tree()) else {
-                continue;
-            };
-            let part = held::<Node3D>(&toy, &k.body).unwrap_or_else(|| toy.clone());
-            let at = part.get_global_transform();
-            write(&mut net, &k.net_position, at.origin);
-            write(&mut net, &k.net_rotation, at.basis.get_quaternion());
-            write(&mut net, &k.net_on, read::<bool>(&toy, &k.on));
-            write(&mut net, &k.net_count, read::<i64>(&toy, &k.count));
         }
     }
 }

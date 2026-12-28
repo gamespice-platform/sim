@@ -53,7 +53,7 @@ impl GSSimNetCore {
     /// dictionaries or nulls. `rows` is (peer, lead, lead tick), one a job; `observers` its entity.
     /// Answers the peers queued.
     #[func]
-    fn submit_ledger(
+    pub(super) fn submit_ledger(
         &mut self,
         params: PackedInt64Array,
         acks: PackedInt64Array,

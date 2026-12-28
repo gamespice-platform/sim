@@ -36,7 +36,7 @@ names! {
     controller, state_row, weapons, _command, health, hitboxes, _combat, player_id, rust_turn, ctl_usec, aiming,
     protected_view, _render, _settled_tick, _settled_at, _quiet_tick, _post_moved, _fit_k, _view_owed, _posture_tick,
     _cool_now, _idle_now, _late_behind_now, _muzzle, muzzle_position,
-    _volumes_clear_tick, _tick_start, _aim_tick, _fit_hitboxes_k, global_position,
+    _volumes_clear_tick, _tick_start, _aim_tick, global_position,
     // Its row, weapons and health.
     regen_at, step_regen, owns_regen, hands_rev, _idle_rev, _idle_tick, _last_tick, invulnerable, invulnerable_until_tick,
     // A state and a command.
@@ -83,6 +83,8 @@ struct Asks<'a> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimRosterLeave {
+    /// The player turn's zone fit: the crouched hitboxes follow the refit scale.
+    fitter: crate::fatal_contact::player_turn::Turn,
     #[init(val = Names::new())]
     k: Names,
     chute: Chute,
@@ -288,7 +290,7 @@ impl GSSimRosterLeave {
         }
         put(p, &k._post_moved, false);
         if let Some(scale) = t.refit {
-            p.call(&k._fit_hitboxes_k, &[scale.to_variant()]);
+            self.fitter.fit(p, scale);
         }
         if let Some(at) = t.body {
             put(p, &k.global_position, at);

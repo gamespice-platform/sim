@@ -1,7 +1,6 @@
 extends RefCounted
 
-## GSSimPackPose at rest and with a playing key table, for both zz packs and the sling strap.
-## Its parity with the scripts it replaces is checked where they live (the packs' selftests).
+## GSSimPackPose at rest and with a playing key table, for both zz packs.
 
 
 static func run(check: Callable, _host: Node) -> void:
@@ -22,9 +21,3 @@ static func run(check: Callable, _host: Node) -> void:
 	var swung: PackedVector3Array = pose.pose(1, 1.0, 1.0, 0.0, -1.0, 0.0, -1.0, 0.0, true, 0.0, 0.0)
 	check.call(held.size() == 2 and swung.size() == 2, "a medieval pose is a place and a turn")
 	check.call(swung[0].x > held[0].x + 0.1, "a swing's key carries the weapon")
-
-	var path := PackedVector3Array([Vector3(0, 1.2, 0), Vector3(0.2, 1.1, 0.1), Vector3(0, 0.9, 0.2)])
-	pose.set_strap(path, path, 1.8, 0.03, 0.006)
-	var links: Array = pose.strap_links(Transform3D.IDENTITY, 1.8, Vector3(0, 1.3, -0.3), Vector3(0, 1, 0.3), 1.0, 1.0)
-	check.call(links.size() == path.size() + 1, "a strap has a link between each pair of points")
-	check.call((links[0] as Transform3D).is_finite(), "its links are finite")

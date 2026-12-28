@@ -38,6 +38,15 @@ class Body:
 		return 0.5 if limb_mask != 0 else 1.0
 
 
+class Npc:
+	extends RefCounted
+	var alive := true
+	var instance_id := 0
+	var owner_id := &""
+	var brain: RefCounted = null
+	var def: RefCounted = null
+
+
 static func run(check: Callable, world: Node) -> void:
 	if not ClassDB.class_exists(&"GSSimHordeBodies"):
 		print("  skip  no GSSimHordeBodies in this library")
@@ -46,7 +55,9 @@ static func run(check: Callable, world: Node) -> void:
 	var npcs: Array[RefCounted] = []
 	var bodies: Array[CharacterBody3D] = []
 	for i in 6:
-		npcs.append(RefCounted.new())
+		var npc := Npc.new()
+		npc.instance_id = i + 1
+		npcs.append(npc)
 		var body := Body.new()
 		world.add_child(body)
 		body.global_position = Vector3(i * 10.0, 500.0, 0.0)
@@ -65,9 +76,17 @@ static func run(check: Callable, world: Node) -> void:
 	native.enrol(npcs, bodies, PackedByteArray([1, 1, 3, 1, 0, 1]), PackedFloat64Array([0.1, 0.9, NAN, NAN, 0.1, 0.1]), 0.45)
 	check.call(native.holds(npcs) and not native.holds(npcs.slice(1)), "horde bodies: the enrolled roster is known again")
 
-	check.call(_tick(native, 0.0) == [2, 6, 10, 14, 19], "horde bodies: each row is shown to the stuck watch, one ticks itself")
-	check.call(_tick(native, 0.5) == [17], "horde bodies: and not again within the second")
-	check.call(_tick(native, 1.0) == [2, 6, 10, 14, 19], "horde bodies: but after it")
+	# The watch repaths one that has not closed on a survivor for a second; the anchored one is never measured.
+	var watch: Object = ClassDB.instantiate(&"GSSimStuckRescue")
+	watch.repath_after = 1.0
+	watch.low_count = 0
+	var survivors := {&"s": {"alive": true, "position": Vector3(1000.0, 500.0, 0.0)}}
+	check.call(_tick(native, 0.0, watch, survivors) == [17], "horde bodies: a first look only records, one ticks itself")
+	check.call(_tick(native, 0.5, watch, survivors) == [17], "horde bodies: and nothing is asked within the second")
+	var stuck: Array = _tick(native, 1.0, watch, survivors)
+	check.call(stuck == [2, 10, 14, 19], "horde bodies: after it the stalled rows ask for the watch", str(stuck))
+	var act: Array = native.rescue_act()
+	check.call(act.size() == 3 and act[0] == 1 and act[2] == &"s", "horde bodies: the act is a repath at the survivor", str(act))
 
 	var waits := bodies[0] as Body
 	check.call(waits._waited == 0 and is_equal_approx(waits.velocity.y, -20.0 * TICK * 3.0), "horde bodies: a strided body falls three ticks at once", str(waits.velocity))
@@ -80,7 +99,7 @@ static func run(check: Callable, world: Node) -> void:
 
 	bodies[3].free()
 	bodies[3] = null
-	var after: Array = _tick(native, 1.5)
+	var after: Array = _tick(native, 1.5, watch, survivors)
 	check.call(after == [17], "horde bodies: a freed body is passed over", str(after))
 	spare.free()
 	for body in bodies:
@@ -88,10 +107,11 @@ static func run(check: Callable, world: Node) -> void:
 			body.free()
 
 
-static func _tick(native: Object, now: float) -> Array:
+static func _tick(native: Object, now: float, watch: Object, survivors: Dictionary) -> Array:
 	var seen := []
 	native.begin(TICK, 1, 2.0, now, 1.0)
 	native.begin_boxes(1.5, 4.0, 0.5)
+	native.begin_rescue(watch, survivors, 6, &"witch")
 	var at: int = native.next()
 	while at >= 0:
 		seen.append(at)

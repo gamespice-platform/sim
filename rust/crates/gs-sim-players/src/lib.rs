@@ -14,10 +14,12 @@
 pub mod activity;
 pub mod due;
 pub mod falls;
+pub mod hazard;
 pub mod hull_grid;
 pub mod leave;
 pub mod living;
 pub mod own_tick;
+pub mod pose_history;
 pub mod post_head;
 pub mod pre;
 pub mod pulses;

@@ -18,6 +18,7 @@ use gs_sim_math::Vec3 as V3;
 use crate::carry_state::GSSimCarryState;
 use crate::figure::{GSSimLegs, GSSimTurnLimit, xf};
 use crate::figure_batch::{MIND_ROW, carry_on};
+use crate::figure_crowd::Settling;
 use crate::figure_frame::Frame;
 use crate::figure_held::{Held, Mood};
 use crate::figure_mind::GSSimFigureMind;
@@ -33,6 +34,8 @@ pub(crate) struct Figure {
     pub(crate) bones: Option<Bones>,
     pub(crate) mind: Option<Mind>,
     pub(crate) frame: Option<Frame>,
+    /// What its settling hung on when the script was last asked, and the staged steps since.
+    pub(crate) settling: (Option<Settling>, u32),
 }
 
 /// What a figure decides with, handed over once ([method GSSimFigureSteps.bind_mind]): its mind, its carry's clocks and the
@@ -62,6 +65,12 @@ pub(crate) struct Bones {
 }
 
 impl Bones {
+    /// The skeleton's frame in its figure, multiplied as the engine does.
+    pub(crate) fn to_figure(&self) -> Option<Transform3D> {
+        let model = Gd::<Node3D>::try_from_instance_id(self.model).ok()?;
+        Some(gt(xf(&model.get_transform()).mul(&xf(&self.to_model))))
+    }
+
     pub(crate) fn skeleton(&self) -> Option<Gd<Skeleton3D>> {
         Gd::try_from_instance_id(self.skeleton).ok()
     }
@@ -131,6 +140,7 @@ impl GSSimFigureSteps {
             bones: None,
             mind: None,
             frame: None,
+            settling: (None, 0),
         };
         let dead = |f: &Figure| Gd::<Node3D>::try_from_instance_id(f.id).is_err();
         let slot = match self.slots.get(&id) {
@@ -211,7 +221,7 @@ impl GSSimFigureSteps {
     /// The mind of the figure in [param slot], its carry's clocks (or null) and its motion Dictionary, which is read where it
     /// is, not copied. Told when one of them is another object; a null mind unbinds. Returns whether the slot has a mind.
     #[func]
-    fn bind_mind(
+    pub(crate) fn bind_mind(
         &mut self,
         slot: i32,
         mind: Option<Gd<GSSimFigureMind>>,
@@ -230,22 +240,9 @@ impl GSSimFigureSteps {
         figure.mind.is_some()
     }
 
-    /// `GSSimFigureBatch.mind_carry` for figures with a bound mind, each standing where its node is: [param rows] has four
-    /// values a figure (its slot, delta, speed and bits). Returns the same fifteen a figure, zeros for one without a mind.
-    #[func]
-    fn minds(&mut self, rows: PackedFloat64Array) -> PackedFloat64Array {
-        crate::calls::hit("GSSimFigureSteps.minds");
-        let rows = rows.as_slice().as_chunks::<MIND_ARGS>().0;
-        let mut out = Vec::with_capacity(rows.len() * MIND_ROW);
-        for row in rows {
-            out.extend_from_slice(&self.think_one(row).unwrap_or([0.0; MIND_ROW]));
-        }
-        PackedFloat64Array::from(out)
-    }
-
     /// `GSSimLegs.restore_with` for the bound figure in each of [param slots], in order.
     #[func]
-    fn restore(&mut self, slots: PackedInt32Array) {
+    pub(crate) fn restore(&mut self, slots: PackedInt32Array) {
         crate::calls::hit("GSSimFigureSteps.restore");
         for slot in slots.as_slice() {
             let Some(bones) = self.bones(*slot) else {
@@ -433,7 +430,7 @@ impl GSSimFigureSteps {
 
     /// The posed figure in [param slot] ended its step: its foregrip is a step older.
     #[func]
-    fn shut(&mut self, slot: i32) {
+    pub(crate) fn shut(&mut self, slot: i32) {
         crate::calls::hit("GSSimFigureSteps.shut");
         if let Some(figure) = self.figure(slot) {
             figure.row.shut();
@@ -453,7 +450,7 @@ impl GSSimFigureSteps {
     /// (entry, owed seconds, last speed, seen, distance), lifted (entry), swapped (entry, level). When some figures
     /// have no slot nothing is counted: it returns -1 and their entries, to [method join] and call again.
     #[func]
-    fn run(
+    pub(crate) fn run(
         &mut self,
         figures: AnyArray,
         speeds: PackedFloat64Array,
@@ -526,7 +523,7 @@ impl GSSimFigureSteps {
 }
 
 impl GSSimFigureSteps {
-    /// One figure's row of [method minds], or none without a live figure and its mind.
+    /// One figure's fifteen numbers, as `mind_carry` answers them, or none without a live figure and its mind.
     pub(crate) fn think_one(
         &mut self,
         &[slot, delta, speed, bits]: &[f64; MIND_ARGS],
@@ -586,7 +583,17 @@ impl GSSimFigureSteps {
         let mut model = Gd::<Node3D>::try_from_instance_id(bones.model).ok()?;
         let flags = row[20] as u32;
         let (lift, lift_before, drop) = (row[9], row[21], row[24]);
-        // The script's `_model_transform` for an upright body: the lift less the drop, rounded once, over the model.
+        // A body tilted (swimming, prone) or set back under its own camera is drawn off the model as built: its base is then
+        // the transform it is drawn with, less the lift in it.
+        let now = model.get_transform();
+        let base = if now.basis == base.basis && now.origin.z == base.origin.z {
+            base
+        } else {
+            let mut at = now;
+            at.origin.y -= (lift - drop) as f32;
+            at
+        };
+        // The lift less the drop, rounded once, over the model.
         let stood = |lift: f64, drop: f64| {
             let mut at = base;
             at.origin.y += (lift - drop) as f32;

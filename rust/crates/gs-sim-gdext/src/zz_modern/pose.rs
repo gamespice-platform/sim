@@ -1,0 +1,234 @@
+//! `GSSimModernPose`: the modern pack's procedural weapon pose (`ZzModernWeaponPose`), its clocks, springs and offset.
+
+use godot::builtin::VarDictionary;
+use godot::classes::RefCounted;
+use godot::prelude::*;
+use gs_sim_hold::pack_pose::{ModernIn, sample_eased, smoothstep};
+
+use super::toward;
+use crate::names::{held, names, read, write};
+use crate::pack_pose::GSSimPackPose;
+use crate::world_hold::gt;
+
+names!(PoseNames {
+    profile,
+    hold,
+    scale_factor,
+    aim_time,
+    body_keys,
+    settle,
+    slide_locked,
+    sight = "aim",
+    kernel = "_kernel",
+    clock = "_clock",
+    walk = "_walk",
+    draw = "_draw",
+    draw_seconds = "_draw_seconds",
+    draw_reverse = "_draw_reverse",
+    reload = "_reload",
+    reload_seconds = "_reload_seconds",
+    reload_empty = "_reload_empty",
+    action = "_action",
+    action_seconds = "_action_seconds",
+    aim = "_aim",
+    aim_want = "_aim_want",
+    kick_pitch = "_kick_pitch",
+    kick_pitch_v = "_kick_pitch_v",
+    kick_back = "_kick_back",
+    kick_back_v = "_kick_back_v",
+    kick_yaw = "_kick_yaw",
+    kick_yaw_v = "_kick_yaw_v",
+});
+
+thread_local! {
+    static KEYS: PoseNames = PoseNames::default();
+}
+
+const SPRING_OMEGA: f64 = 22.0;
+const KICK_LIMIT_DEG: f64 = 9.0;
+/// The longest step: a hitch must not throw the springs.
+const MAX_STEP: f64 = 0.1;
+
+pub(super) type Pose = Gd<RefCounted>;
+
+/// One exact step of a critically damped spring at rest at 0, stored as the script's Vector2 did.
+fn spring(x: f64, v: f64, dt: f64, omega: f64) -> (f64, f64) {
+    let e = (-omega * dt).exp();
+    let c = v + omega * x;
+    let kept = |n: f64| f64::from(n as f32);
+    (kept((x + c * dt) * e), kept((v - omega * c * dt) * e))
+}
+
+pub(super) fn advance(pose: &mut Pose, delta: f64, speed: f64) {
+    if !delta.is_finite() || delta <= 0.0 {
+        return;
+    }
+    let dt = delta.min(MAX_STEP);
+    KEYS.with(|k| {
+        let num = |pose: &Pose, name| read::<f64>(pose, name);
+        write(pose, &k.clock, num(pose, &k.clock) + dt);
+        let gait = if speed.is_finite() {
+            (speed / 6.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let walk = num(pose, &k.walk);
+        write(pose, &k.walk, walk + (gait - walk) * (dt * 8.0).min(1.0));
+
+        let drawn = dt / num(pose, &k.draw_seconds);
+        let by = if read::<bool>(pose, &k.draw_reverse) {
+            -drawn
+        } else {
+            drawn
+        };
+        write(pose, &k.draw, (num(pose, &k.draw) + by).clamp(0.0, 1.0));
+
+        let mut reload = num(pose, &k.reload);
+        if reload >= 0.0 {
+            reload += dt / num(pose, &k.reload_seconds);
+            if reload >= 1.0 {
+                reload = -1.0;
+                write(pose, &k.slide_locked, false);
+            }
+            write(pose, &k.reload, reload);
+        }
+        let mut action = num(pose, &k.action);
+        if action >= 0.0 {
+            action += dt / num(pose, &k.action_seconds);
+            write(pose, &k.action, if action >= 1.0 { -1.0 } else { action });
+        }
+        let want = if read::<bool>(pose, &k.aim_want) {
+            1.0
+        } else {
+            0.0
+        };
+        let aim = toward(num(pose, &k.aim), want, dt / num(pose, &k.aim_time));
+        write(pose, &k.aim, aim);
+
+        let omega = SPRING_OMEGA * num(pose, &k.settle);
+        for (at, speed, limit) in [
+            (&k.kick_pitch, &k.kick_pitch_v, KICK_LIMIT_DEG),
+            (&k.kick_back, &k.kick_back_v, f64::INFINITY),
+            (&k.kick_yaw, &k.kick_yaw_v, f64::INFINITY),
+        ] {
+            let (x, v) = spring(num(pose, at), num(pose, speed), dt, omega);
+            write(pose, at, x.clamp(-limit, limit));
+            write(pose, speed, v);
+        }
+    });
+}
+
+pub(super) fn offset(pose: &Pose) -> Transform3D {
+    KEYS.with(|k| {
+        let Some(kernel) = held::<GSSimPackPose>(pose, &k.kernel) else {
+            return Transform3D::IDENTITY;
+        };
+        let num = |name| read::<f64>(pose, name);
+        // A carried weapon's draw and reload are the body's: only the inspection plays on the gun.
+        let body = read::<bool>(pose, &k.body_keys);
+        let aim = num(&k.aim);
+        let kernel = kernel.bind();
+        gt(kernel.modern.offset(&ModernIn {
+            clock: num(&k.clock),
+            walk: num(&k.walk),
+            aim,
+            aimed: smoothstep(0.0, 1.0, aim),
+            draw: if body { f64::NAN } else { num(&k.draw) },
+            reload: if body { -1.0 } else { num(&k.reload) },
+            action: num(&k.action),
+            kick_pitch: num(&k.kick_pitch),
+            kick_back: num(&k.kick_back),
+            kick_yaw: num(&k.kick_yaw),
+            scale: num(&k.scale_factor),
+        }))
+    })
+}
+
+pub(super) fn slide_back(pose: &Pose) -> f64 {
+    KEYS.with(|k| {
+        let reload = read::<f64>(pose, &k.reload);
+        if reload >= 0.0 {
+            let Some(kernel) = held::<GSSimPackPose>(pose, &k.kernel) else {
+                return 0.0;
+            };
+            let empty = usize::from(read::<bool>(pose, &k.reload_empty));
+            let (pos, _) = sample_eased(&kernel.bind().slide[empty], reload);
+            return f64::from(pos.x).clamp(0.0, 1.0);
+        }
+        if read::<bool>(pose, &k.slide_locked) {
+            return 1.0;
+        }
+        let kick = (read::<f64>(pose, &k.kick_pitch).abs() / KICK_LIMIT_DEG).clamp(0.0, 1.0);
+        (kick * 1.5).clamp(0.0, 1.0)
+    })
+}
+
+/// The reload's progress, below zero while none runs.
+pub(super) fn reload(pose: &Pose) -> f64 {
+    KEYS.with(|k| read(pose, &k.reload))
+}
+
+pub(super) fn aimed(pose: &Pose) -> f64 {
+    KEYS.with(|k| smoothstep(0.0, 1.0, read(pose, &k.aim)))
+}
+
+pub(super) fn profile(pose: &Pose) -> VarDictionary {
+    KEYS.with(|k| read(pose, &k.profile))
+}
+
+/// Where the weapon rests: the hip hold eased to the aim hold.
+pub(super) fn hold(pose: &Pose, profile: &VarDictionary) -> Vector3 {
+    KEYS.with(|k| {
+        let at = |name: &StringName| {
+            profile
+                .get(name)
+                .and_then(|v| v.try_to::<Vector3>().ok())
+                .unwrap_or_default()
+        };
+        at(&k.hold).lerp(at(&k.sight), aimed(pose) as f32)
+            * read::<f64>(pose, &k.scale_factor) as f32
+    })
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimModernPose {}
+
+#[godot_api]
+impl GSSimModernPose {
+    /// One frame of a `ZzModernWeaponPose`: its clocks, the aim and the kick springs. `speed` drives the walk bob.
+    #[func]
+    fn advance(mut pose: Pose, delta: f64, speed: f64) {
+        crate::calls::hit("GSSimModernPose.advance");
+        advance(&mut pose, delta, speed);
+    }
+
+    /// The weapon's transform from its rest placement.
+    #[func]
+    fn offset(pose: Pose) -> Transform3D {
+        crate::calls::hit("GSSimModernPose.offset");
+        offset(&pose)
+    }
+
+    /// How far back the slide is, 0..1.
+    #[func]
+    fn slide_back(pose: Pose) -> f64 {
+        crate::calls::hit("GSSimModernPose.slide_back");
+        slide_back(&pose)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spring;
+
+    #[test]
+    fn a_kick_settles_without_swinging_past_rest() {
+        let (mut x, mut v) = (4.0, 0.0);
+        for _ in 0..120 {
+            (x, v) = spring(x, v, 1.0 / 60.0, 22.0);
+            assert!(x >= 0.0);
+        }
+        assert!(x < 0.001 && v.abs() < 0.01);
+    }
+}

@@ -5,5 +5,5 @@ extends RefCounted
 ## something a game could have called is removed or changes meaning.
 
 # What each level added: docs/api-levels.md (a new level adds its line there).
-const LEVEL := 241
+const LEVEL := 262
 const OLDEST := 1

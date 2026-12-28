@@ -13,8 +13,10 @@
 //! teleport test (`gs_sim_contacts::setup`); [method setup_plan] its brain half, the steps not
 //! already done (`gs_sim_contacts::plan`).
 //! [method world_rows] reads the think tiers' rows and the near grid's cells off the filled table.
-//! [method gather] reads the records off the players themselves (`contacts/gather.rs`).
+//! [method gather] reads the records off the players themselves (`contacts/gather.rs`);
+//! [method arm] works out and writes the loadouts and weapons in hand it found moved (`contacts/arm.rs`).
 
+mod arm;
 mod gather;
 
 use godot::prelude::*;
@@ -96,8 +98,58 @@ pub struct GSSimBotContacts {
     plan: Plan,
     /// What [method gather] keeps between calls.
     gather: gather::Gather,
+    /// What [method arm] keeps between calls.
+    armed: arm::Armed,
     /// [method setup_plan]'s teams, gathered each call without a new buffer.
     plan_teams: Vec<i32>,
+}
+
+impl GSSimBotContacts {
+    /// The index of style class `name`, given out on its first ask.
+    fn class_index(&mut self, name: StringName) -> i64 {
+        if let Some(i) = self.classes.iter().position(|c| *c == name) {
+            return i as i64;
+        }
+        self.classes.push(name);
+        (self.classes.len() - 1) as i64
+    }
+
+    /// Writes each row's `weapon_class` and `magazine` onto its contact ([method fill_arms]' rules); false when a
+    /// contact is no object. `rows` is one per contact, its classes interned.
+    fn write_arms(&mut self, contacts: &VarArray, rows: &[Arms], changed_only: bool) -> bool {
+        let (klass, mag, none) = self
+            .arm_names
+            .get_or_insert_with(|| {
+                (
+                    StringName::from("weapon_class"),
+                    StringName::from("magazine"),
+                    StringName::default(),
+                )
+            })
+            .clone();
+        let mut kept = Vec::with_capacity(rows.len());
+        for (i, arms) in rows.iter().enumerate() {
+            let Ok(mut obj) = contacts.at(i).try_to::<Gd<Object>>() else {
+                self.arms_kept.clear();
+                return false;
+            };
+            let now = arms.written();
+            let id = obj.instance_id();
+            let same = changed_only && self.arms_kept.get(i) == Some(&(id, now));
+            if !same {
+                let name = if now.0 < 0 {
+                    &none
+                } else {
+                    &self.classes[now.0 as usize]
+                };
+                obj.set(&klass, &name.to_variant());
+                obj.set(&mag, &arms.magazine().to_variant());
+            }
+            kept.push((id, now));
+        }
+        self.arms_kept = kept;
+        true
+    }
 }
 
 #[godot_api]
@@ -436,11 +488,7 @@ impl GSSimBotContacts {
     #[func]
     fn intern_class(&mut self, name: StringName) -> i64 {
         crate::calls::hit("GSSimBotContacts.intern_class");
-        if let Some(i) = self.classes.iter().position(|c| *c == name) {
-            return i as i64;
-        }
-        self.classes.push(name);
-        (self.classes.len() - 1) as i64
+        self.class_index(name)
     }
 
     /// Writes each of [param contacts]' weapon in hand, as the script's `_weapon_of` does:
@@ -469,43 +517,16 @@ impl GSSimBotContacts {
             self.arms_kept.clear();
             return false;
         }
-        let (klass, mag, none) = self
-            .arm_names
-            .get_or_insert_with(|| {
-                (
-                    StringName::from("weapon_class"),
-                    StringName::from("magazine"),
-                    StringName::default(),
-                )
-            })
-            .clone();
-        let mut kept = Vec::with_capacity(n);
-        for (i, &class) in cl.iter().enumerate() {
-            let Ok(mut obj) = contacts.at(i).try_to::<Gd<Object>>() else {
-                self.arms_kept.clear();
-                return false;
-            };
-            let arms = Arms {
+        let arms: Vec<Arms> = cl
+            .iter()
+            .enumerate()
+            .map(|(i, &class)| Arms {
                 class,
                 rounds: ro[i * 2],
                 size: ro[i * 2 + 1],
-            };
-            let now = arms.written();
-            let id = obj.instance_id();
-            let same = changed_only && self.arms_kept.get(i) == Some(&(id, now));
-            if !same {
-                let name = if now.0 < 0 {
-                    &none
-                } else {
-                    &self.classes[now.0 as usize]
-                };
-                obj.set(&klass, &name.to_variant());
-                obj.set(&mag, &arms.magazine().to_variant());
-            }
-            kept.push((id, now));
-        }
-        self.arms_kept = kept;
-        true
+            })
+            .collect();
+        self.write_arms(&contacts, &arms, changed_only)
     }
 
     /// Drops what [method fill_changed] remembers writing and what [method setup_plan] asked, so

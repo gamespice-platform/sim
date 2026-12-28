@@ -189,6 +189,30 @@ impl Hover {
         steering: f64,
         delta: f64,
     ) -> Thrust {
+        let speed = body.forward_speed();
+        self.thrust_by(
+            h,
+            body,
+            cmd,
+            steering,
+            h.engine(cmd.throttle, speed),
+            speed,
+            delta,
+        )
+    }
+
+    /// [`Hover::thrust`] with the `engine` force and the forward `speed` the chassis' own script answered.
+    #[allow(clippy::too_many_arguments)]
+    pub fn thrust_by(
+        &self,
+        h: &Handling,
+        body: &Motion,
+        cmd: &Command,
+        steering: f64,
+        engine: f64,
+        forward_speed: f64,
+        delta: f64,
+    ) -> Thrust {
         let forward = forward_of(&body.at);
         let speed = body.forward_speed();
         let braking = (cmd.brake > 0.0 || cmd.handbrake).then(|| {
@@ -202,11 +226,11 @@ impl Hover {
                 .scale(force)
                 .scale(maxf(cmd.brake, least))
         });
-        let authority = clampf(speed.abs() / maxf(h.top_speed, 0.001), 0.1, 1.0);
+        let authority = clampf(forward_speed.abs() / maxf(h.top_speed, 0.001), 0.1, 1.0);
         let right = right_of(&body.at);
         let sideways = f64::from(body.linear.dot(right));
         Thrust {
-            engine: forward.scale(h.engine(cmd.throttle, speed)),
+            engine: forward.scale(engine),
             braking,
             torque: UP
                 .scale(-steering)

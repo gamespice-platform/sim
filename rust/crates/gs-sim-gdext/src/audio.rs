@@ -7,6 +7,7 @@
 //! to advance), so a script `advance()` between passes and the script's own suites see one state.
 
 use crate::ground_names::GroundNames;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{
     AudioStreamPlayer3D, CharacterBody3D, CollisionObject3D, Engine, Node3D,
     PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
@@ -286,6 +287,17 @@ impl IRefCounted for GSSimAudioSteps {
 
 #[godot_api]
 impl GSSimAudioSteps {
+    /// Whether `bodies` are exactly the keys of `followed` (a `keep()` call's usual frame), so the script has nobody to
+    /// add or drop. Equal sizes and every body followed is the same set when no body repeats.
+    #[func]
+    fn follows(&self, bodies: AnyArray, followed: AnyDictionary) -> bool {
+        crate::calls::hit("GSSimAudioSteps.follows");
+        bodies.len() == followed.len()
+            && bodies
+                .iter_shared()
+                .all(|b| b.try_to::<Gd<Node3D>>().is_ok() && followed.contains_key(&b))
+    }
+
     /// Loads the packed footstep pass: `keys` the script's body keys in order, `state` their states (`STEP_STRIDE`
     /// values each: last x, y, z, travelled, air, grounded) and `grounded` each body's `grounded` callable or null.
     /// The state is held here from now on; `steps_state` reads it back.
@@ -759,8 +771,9 @@ impl GSSimAudioSteps {
 }
 
 impl GSSimAudioSteps {
-    /// Shapes and carries the loop of every body that still slides on the same surface and takes its row out; any other
-    /// row leaves its loop to the script.
+    /// Shapes and carries the loop of every body that still slides on the same surface and takes its row out; a row on
+    /// which the script would do nothing (no loop yet and no level to start one) goes too; any other row leaves its
+    /// loop to the script.
     fn carry_voices(&mut self, rows: &mut Vec<f64>) {
         let (Some(fixed), Some(owner)) = (self.fixed.clone(), self.ground.owner()) else {
             return;
@@ -797,6 +810,19 @@ impl GSSimAudioSteps {
                 carried = b.voice.as_mut().is_some_and(|v| {
                     v.carry(node, rid, &row, &fixed, &mut self.ray, &mut self.ground)
                 });
+                if !carried && b.voice.is_none() {
+                    let bodies = bodies.get_or_insert_with(|| owner.get("_bodies"));
+                    carried = still_silent(
+                        bodies,
+                        &node.to_variant(),
+                        node,
+                        rid,
+                        &row,
+                        &fixed,
+                        &mut self.ray,
+                        &mut self.ground,
+                    );
+                }
             }
             if carried {
                 continue;
@@ -948,25 +974,19 @@ impl SlideVoice {
             return false;
         }
         let pos = Vec3::new(row[5] as f32, row[6] as f32, row[7] as f32);
-        let said = self.opts.get("surface").map(|v| v.stringify());
-        let same = match said {
-            Some(s) if !s.is_empty() => s == GString::from(&self.surface),
-            _ if !fixed.is_empty() => *fixed == self.surface,
-            _ if !ground.ready() => return false,
-            _ => {
-                ground.refresh();
-                let hit = ray.cast(node, || rid, pos, ground.probe, ground.mask);
-                ground.of_hit(hit.as_ref()) == self.surface
-            }
-        };
-        if !same {
+        if !same_surface(
+            &self.surface,
+            &self.opts,
+            node,
+            rid,
+            pos,
+            fixed,
+            ray,
+            ground,
+        ) {
             return false;
         }
-        let loudness = self.opts.get("loudness").map_or(1.0, |v| {
-            v.try_to::<f64>()
-                .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
-                .unwrap_or(1.0)
-        });
+        let loudness = loudness_of(&self.opts);
         let (db, pitch) = audio::voice_shape(
             self.gain_db,
             self.trim_db,
@@ -979,4 +999,69 @@ impl SlideVoice {
         self.player.set_global_position(gv(pos));
         true
     }
+}
+
+/// Whether the loop of a body at `pos` still belongs to `surface`: what its `opts` name, else `fixed`, else the ground.
+/// False too when the ground cannot be named here yet.
+#[allow(clippy::too_many_arguments)]
+fn same_surface(
+    surface: &StringName,
+    opts: &VarDictionary,
+    node: &Gd<Node3D>,
+    rid: Option<Rid>,
+    pos: Vec3,
+    fixed: &StringName,
+    ray: &mut DownRay,
+    ground: &mut GroundNames,
+) -> bool {
+    match opts.get("surface").map(|v| v.stringify()) {
+        Some(s) if !s.is_empty() => s == GString::from(surface),
+        _ if !fixed.is_empty() => fixed == surface,
+        _ if !ground.ready() => false,
+        _ => {
+            ground.refresh();
+            let hit = ray.cast(node, || rid, pos, ground.probe, ground.mask);
+            ground.of_hit(hit.as_ref()) == *surface
+        }
+    }
+}
+
+fn loudness_of(opts: &VarDictionary) -> f64 {
+    opts.get("loudness").map_or(1.0, |v| {
+        v.try_to::<f64>()
+            .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
+            .unwrap_or(1.0)
+    })
+}
+
+/// A sliding body with no loop, already `on` on the same surface and too quiet to start one: `GSAudioSlide._ride`
+/// would return without doing anything.
+#[allow(clippy::too_many_arguments)]
+fn still_silent(
+    bodies: &Variant,
+    key: &Variant,
+    node: &Gd<Node3D>,
+    rid: Option<Rid>,
+    row: &[f64; SLIDE_ROW],
+    fixed: &StringName,
+    ray: &mut DownRay,
+    ground: &mut GroundNames,
+) -> bool {
+    let of = |from: &Variant, key: &str| from.call("get", &[GString::from(key).to_variant()]);
+    let state = bodies.call("get", std::slice::from_ref(key));
+    if state.get_type() != VariantType::DICTIONARY
+        || !of(&state, "on").booleanize()
+        || of(&state, "handle").try_to::<i64>().ok() != Some(0)
+    {
+        return false;
+    }
+    let (Ok(surface), Ok(opts)) = (
+        of(&state, "surface").try_to::<StringName>(),
+        of(&state, "opts").try_to::<VarDictionary>(),
+    ) else {
+        return false;
+    };
+    let pos = Vec3::new(row[5] as f32, row[6] as f32, row[7] as f32);
+    row[3] * loudness_of(&opts) <= 0.0
+        && same_surface(&surface, &opts, node, rid, pos, fixed, ray, ground)
 }

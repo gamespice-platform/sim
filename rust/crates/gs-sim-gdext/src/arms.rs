@@ -259,7 +259,7 @@ impl GSSimViewArms {
     /// The trunk bones [`Self::trunk_hold`] holds: each one's mean rotation as 4 floats (all 0: leave
     /// it) and place (not finite: leave it). Set when the skeleton or the clip changes.
     #[func]
-    fn trunk_set(
+    pub(crate) fn trunk_set(
         &mut self,
         bones: PackedInt32Array,
         means: PackedFloat32Array,
@@ -283,7 +283,7 @@ impl GSSimViewArms {
 
     /// `GSPlayerViewArms._hold_trunk`: each trunk bone taken `hold` (0 to 1) of the way to its mean.
     #[func]
-    fn trunk_hold(&mut self, mut skeleton: Gd<Skeleton3D>, hold: f64) {
+    pub(crate) fn trunk_hold(&mut self, mut skeleton: Gd<Skeleton3D>, hold: f64) {
         crate::calls::hit("GSSimViewArms.trunk_hold");
         trunk_hold(&mut self.rig.on(&mut skeleton), &self.trunk, hold);
     }
@@ -291,7 +291,7 @@ impl GSSimViewArms {
     /// The bones a cut eases, and the firing and support wrist (-1 without one).
     /// The kept pose stays while the bones are the same.
     #[func]
-    fn swap_set(&mut self, bones: PackedInt32Array, right_wrist: i32, left_wrist: i32) {
+    pub(crate) fn swap_set(&mut self, bones: PackedInt32Array, right_wrist: i32, left_wrist: i32) {
         crate::calls::hit("GSSimViewArms.swap_set");
         self.swap.set(bones.as_slice(), [right_wrist, left_wrist]);
     }
@@ -300,7 +300,7 @@ impl GSSimViewArms {
     /// `starts` is each wrist's distance from the eye at the cut. A cut made with the arms under the
     /// camera's view goes straight to the end.
     #[func]
-    fn swap_ease(
+    pub(crate) fn swap_ease(
         &mut self,
         mut skeleton: Gd<Skeleton3D>,
         skel_xf: Transform3D,
@@ -327,7 +327,7 @@ impl GSSimViewArms {
 
     /// Keeps this tick's arm pose for the next cut; the firing and support wrists' distance from the eye.
     #[func]
-    fn swap_keep(
+    pub(crate) fn swap_keep(
         &mut self,
         mut skeleton: Gd<Skeleton3D>,
         skel_xf: Transform3D,

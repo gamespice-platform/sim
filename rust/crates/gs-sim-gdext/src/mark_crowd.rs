@@ -5,7 +5,7 @@
 use godot::classes::Node;
 use godot::prelude::*;
 
-use crate::effects::GSSimShotEffects;
+use crate::shot_effects::GSSimShotEffects;
 
 struct Member {
     id: i64,

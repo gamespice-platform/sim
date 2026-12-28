@@ -8,7 +8,7 @@ use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::classes::RigidBody3D;
 use godot::prelude::*;
 use gs_sim_decks::{
-    Act, Creak, Flight, GONE, STANDING, Vec2, carried, creak, fly, landing, lift, rotor, stick,
+    Act, Creak, Flight, GONE, STANDING, Vec2, carried, creak, fly, landing, lift, rotor,
 };
 use gs_sim_math::{Vec3, Xform};
 use std::collections::HashSet;
@@ -28,16 +28,21 @@ macro_rules! names {
 
 names! {
     // A player.
-    stock_reads, controller, health, alive, riding, is_bot, team, standing_on, mass_kg, carried_metres, _ride_id, _ride_was,
+    stock_reads, is_alive, ground_speed, controller, health, alive, riding, standing_on, mass_kg, carried_metres, _ride_id, _ride_was,
     // Its controller and state.
     state, tunables, position, velocity, mode, ground_id, crouch_fraction, radius, stand_height, crouch_height,
     // A prop.
     instance_id, def, mass,
     // A deck.
     centre, sink, previous_sink, lean, previous_normal,
+    // The platforms, and a player's own step after the move.
+    _by_body, decks, after_tick,
     // A body that carries whoever stands on it.
     sc_carrier,
 }
+
+static AFTER: crate::stock::Stock =
+    crate::stock::Stock::new("sc_player.gd", &["after_tick", "_on_simulated"]);
 
 fn vec3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -76,6 +81,8 @@ struct Who {
     player: Gd<Object>,
     controller: Gd<Object>,
     state: Gd<Object>,
+    /// Whether `is_alive` and `ground_speed` are the game's own.
+    stock: bool,
     alive: bool,
     riding: bool,
 }
@@ -90,31 +97,34 @@ pub struct GSSimCopter {
 }
 
 impl GSSimCopter {
-    /// `None` when a player keeps its own `is_alive` or `ground_speed`, or is not whole: the script answers for all.
+    /// `None` when a player is not whole. One that keeps its own `is_alive` is asked.
     fn who(&self, player: &Variant) -> Option<Who> {
         let k = &self.k;
-        let player = player.try_to::<Gd<Object>>().ok()?;
-        if !field::<bool>(&player, &k.stock_reads)? {
-            return None;
-        }
+        let mut player = player.try_to::<Gd<Object>>().ok()?;
+        let stock = field::<bool>(&player, &k.stock_reads).unwrap_or(true);
         let controller = field::<Gd<Object>>(&player, &k.controller)?;
         let state = field::<Gd<Object>>(&controller, &k.state)?;
-        let alive = field::<Gd<Object>>(&player, &k.health)
-            .is_none_or(|h| field::<bool>(&h, &k.alive).unwrap_or(false));
+        let alive = if stock {
+            field::<Gd<Object>>(&player, &k.health)
+                .is_none_or(|h| field::<bool>(&h, &k.alive).unwrap_or(false))
+        } else {
+            player.call(&k.is_alive, &[]).booleanize()
+        };
         let riding = field::<bool>(&player, &k.riding)?;
         Some(Who {
             player,
             controller,
             state,
+            stock,
             alive,
             riding,
         })
     }
 
-    fn everybody(&self, players: &AnyDictionary) -> Option<Vec<(Variant, Who)>> {
+    fn everybody(&self, players: &AnyDictionary) -> Vec<(Variant, Who)> {
         players
             .iter_shared()
-            .map(|(id, player)| Some((id, self.who(&player)?)))
+            .filter_map(|(id, player)| Some((id, self.who(&player)?)))
             .collect()
     }
 
@@ -267,21 +277,52 @@ impl GSSimCopter {
         put(&mut me, &k.carried_metres, metres + lift.abs());
     }
 
-    /// `_apply_wind`: a push on every loose prop, and on whoever is in the air. False, and nothing done, when a player
-    /// has to be asked in script.
+    /// [method carry] for every row of [param due] in [param seated] that is still there, after the rows' walk. Without
+    /// platforms ([param platforms] null) a player is only put where it moved to. A class with an `after_tick` or
+    /// `_on_simulated` of its own is asked instead.
     #[func]
-    fn blow(
-        &self,
-        props: AnyArray,
-        players: AnyDictionary,
-        push: Vector3,
-        delta: f64,
-        air: i64,
-    ) -> bool {
+    fn carry_all(&self, seated: AnyArray, due: PackedInt64Array, platforms: Variant) {
+        crate::calls::hit("GSSimCopter.carry_all");
+        let k = &self.k;
+        let platforms = platforms.try_to::<Gd<Object>>().ok();
+        let maps = platforms.as_ref().and_then(|p| {
+            Some((
+                field::<AnyDictionary>(p, &k._by_body)?,
+                field::<AnyArray>(p, &k.decks)?,
+            ))
+        });
+        for row in due.as_slice() {
+            let Some(mut player) = usize::try_from(*row)
+                .ok()
+                .and_then(|at| seated.get(at))
+                .and_then(|p| p.try_to::<Gd<Node3D>>().ok())
+            else {
+                continue;
+            };
+            let mut me = player.clone().upcast::<Object>();
+            if AFTER.own(&me) != 0 {
+                me.call(&k.after_tick, &[]);
+                continue;
+            }
+            let Some(state) = field::<Gd<Object>>(&me, &k.controller)
+                .and_then(|c| field::<Gd<Object>>(&c, &k.state))
+            else {
+                continue;
+            };
+            if let Some((by_body, decks)) = &maps {
+                self.carry(player, state, by_body.clone(), decks.clone());
+            } else {
+                player.set_global_position(field(&state, &k.position).unwrap_or_default());
+                put(&mut me, &k.standing_on, -1_i64);
+            }
+        }
+    }
+
+    /// `_apply_wind`: a push on every loose prop, and on whoever is in the air.
+    #[func]
+    fn blow(&self, props: AnyArray, players: AnyDictionary, push: Vector3, delta: f64, air: i64) {
         crate::calls::hit("GSSimCopter.blow");
-        let Some(all) = self.everybody(&players) else {
-            return false;
-        };
+        let all = self.everybody(&players);
         let force = vec3(push);
         for prop in props.iter_shared() {
             let body = prop
@@ -304,31 +345,34 @@ impl GSSimCopter {
             let was = field::<Vector3>(&who.state, &k.velocity).unwrap_or_default();
             put(&mut who.state, &k.velocity, vector3(vec3(was) + gust));
         }
-        true
     }
 
-    /// `_load_platforms_native`'s rows, in the order `ScPlatforms.load_all` takes them: the decks stood on, where, kilos
-    /// and speed for each, then where each prop is and its kilos. Empty when a player has to be asked in script.
+    /// `_load_platforms`' rows, in the order `ScPlatforms.load_all` takes them: the decks stood on, where, kilos
+    /// and speed for each, then where each prop is and its kilos.
     #[func]
     fn gather_loads(&self, players: AnyDictionary, props: AnyArray) -> VarArray {
         crate::calls::hit("GSSimCopter.gather_loads");
         let k = &self.k;
-        let Some(all) = self.everybody(&players) else {
-            return VarArray::new();
-        };
+        let all = self.everybody(&players);
         let mut riders = PackedInt32Array::new();
         let mut rider_at = PackedVector3Array::new();
         let mut weights = PackedFloat64Array::new();
-        for (_, who) in all {
+        for (_, mut who) in all {
             let on = field::<i32>(&who.player, &k.standing_on).unwrap_or(-1);
             if on < 0 || who.riding || !who.alive {
                 continue;
             }
-            let speed = field::<Vector3>(&who.state, &k.velocity).unwrap_or_default();
+            let speed = if who.stock {
+                let v = field::<Vector3>(&who.state, &k.velocity).unwrap_or_default();
+                f64::from(Vec2::new(v.x, v.z).length())
+            } else {
+                let own = who.player.call(&k.ground_speed, &[]);
+                own.try_to::<f64>().unwrap_or(0.0)
+            };
             riders.push(on);
             rider_at.push(field::<Vector3>(&who.state, &k.position).unwrap_or_default());
             weights.push(field(&who.player, &k.mass_kg).unwrap_or(0.0));
-            weights.push(f64::from(Vec2::new(speed.x, speed.z).length()));
+            weights.push(speed);
         }
         let mut prop_at = PackedVector3Array::new();
         let mut prop_kilos = PackedFloat64Array::new();
@@ -392,14 +436,11 @@ impl GSSimCopter {
         VarArray::new()
     }
 
-    /// Whom `_watch_falls` has to look at: the ids of the living that ride, or are at or under [param floor]. Ids in an
-    /// array of one; empty when a player has to be asked in script.
+    /// Whom `_watch_falls` has to look at: the ids of the living that ride, or are at or under [param floor].
     #[func]
     fn fallen(&self, players: AnyDictionary, floor: f64) -> VarArray {
         crate::calls::hit("GSSimCopter.fallen");
-        let Some(all) = self.everybody(&players) else {
-            return VarArray::new();
-        };
+        let all = self.everybody(&players);
         let mut ids = VarArray::new();
         for (id, who) in all {
             let low = || {
@@ -413,15 +454,12 @@ impl GSSimCopter {
         varray![&ids]
     }
 
-    /// `_advance_toys`' rows: the living's feet, velocities, radii and heights. Empty when a player has to be asked in
-    /// script.
+    /// `_advance_toys`' rows: the living's feet, velocities, radii and heights.
     #[func]
     fn walkers(&self, players: AnyDictionary) -> VarArray {
         crate::calls::hit("GSSimCopter.walkers");
         let k = &self.k;
-        let Some(all) = self.everybody(&players) else {
-            return VarArray::new();
-        };
+        let all = self.everybody(&players);
         let mut feet = PackedVector3Array::new();
         let mut velocities = PackedVector3Array::new();
         let mut radii = PackedFloat64Array::new();
@@ -441,45 +479,6 @@ impl GSSimCopter {
             heights.push(height);
         }
         varray![&feet, &velocities, &radii, &heights]
-    }
-
-    /// `_scan_bots`' rows: the living, where each is and its side, then per driven stand-in its row there, team and deck.
-    /// Empty when a player has to be asked in script.
-    #[func]
-    fn living(&self, players: AnyDictionary, sides: AnyDictionary) -> VarArray {
-        crate::calls::hit("GSSimCopter.living");
-        let k = &self.k;
-        let Some(all) = self.everybody(&players) else {
-            return VarArray::new();
-        };
-        let mut living = VarArray::new();
-        let mut at = PackedVector3Array::new();
-        let mut on_side = PackedInt32Array::new();
-        let mut bots = PackedInt32Array::new();
-        for (id, who) in all.into_iter().filter(|(_, who)| who.alive) {
-            if !who.riding && field::<bool>(&who.player, &k.is_bot).unwrap_or(false) {
-                bots.push(row(living.len()));
-                bots.push(field(&who.player, &k.team).unwrap_or(0));
-                bots.push(field(&who.player, &k.standing_on).unwrap_or(-1));
-            }
-            living.push(&who.player.to_variant());
-            at.push(field::<Vector3>(&who.state, &k.position).unwrap_or_default());
-            on_side.push(
-                sides
-                    .get(&id)
-                    .and_then(|s| s.try_to::<i32>().ok())
-                    .unwrap_or(0),
-            );
-        }
-        varray![&living, &at, &on_side, &bots]
-    }
-
-    /// `_bot_walk`: a world direction as the stick of somebody facing [param yaw] degrees.
-    #[func]
-    fn stick(&self, yaw: f64, dir: Vector3) -> Vector2 {
-        crate::calls::hit("GSSimCopter.stick");
-        let v = stick(yaw, vec3(dir));
-        Vector2::new(v.x, v.y)
     }
 
     /// `_age_props`: every age in [param ages] [param delta] older; answers the ids at or past [param limit].

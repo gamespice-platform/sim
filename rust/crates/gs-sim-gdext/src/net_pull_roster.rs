@@ -2,15 +2,17 @@
 //! its weapon, widths and vitals again when one moved, its movement every pull, and a peer's exact copy with it. Only a
 //! net with another pull of its own, or with parts this cannot read, goes back to Fatal Contact's `fc_player_net.gd`.
 
+use crate::fitting_code::{self, FittingNames};
 use crate::net_pull_batch::{
     GSSimFpsNetPullBatch, REST_STRIDE, WEAPON_WRITE, read_held, write_changed,
 };
-use crate::net_pull_exact::{ExactNames, own_copy};
+use crate::net_pull_exact::{Carried, ExactNames, own_copy};
 use crate::net_pull_states::Movement;
 use crate::own_pull::modifier_mask;
 use crate::player_state::GSSimPlayerState;
 use crate::roster_tick::{field, is, put};
 use godot::builtin::AnyArray;
+use godot::global::is_same;
 use godot::prelude::*;
 use gs_sim_motor::net_pull_batch::RESIDENT_COLUMNS;
 use std::collections::{HashMap, HashSet};
@@ -31,7 +33,7 @@ names! {
     _wire_config, _wire, _wire_for, is_authoritative, owner_peer_id,
     // A player and what it holds.
     weapons, controller, state, state_row, health, _command, _view_owed, windup, blinded, challenge, challenge_value,
-    chute_worn, app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
+    chute_worn, aiming, net_aiming, app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
     // A weapon rig and its arsenal.
     arsenal, fire_seq, fire_kind, charge_shown, _revision_box, _current, _reloading, _switch_done_tick,
     current, current_def, ammo, count, attachments, fitting, fire_mode_index, magazine, def, ammo_type, id,
@@ -57,6 +59,8 @@ struct Kept {
     identity: InstanceId,
     owner: i64,
     pulled: i64,
+    /// A played player's carry words as last built.
+    carried: Carried,
 }
 
 /// The pull of one net, read before anything is written.
@@ -117,6 +121,10 @@ pub struct GSSimNetPullRoster {
     kept: HashMap<InstanceId, Kept>,
     #[init(val = ExactNames::new())]
     exact: ExactNames,
+    #[init(val = FittingNames::new())]
+    fittings: FittingNames,
+    /// The wire table of the carry words; a game that gave none has its script asked for them.
+    ids: Option<Array<StringName>>,
     /// The batch that has the kept rows.
     batch: Option<Gd<GSSimFpsNetPullBatch>>,
     pulled: i64,
@@ -139,6 +147,20 @@ impl GSSimNetPullRoster {
     fn code_fittings(&mut self, fitted: Callable) {
         crate::calls::hit("GSSimNetPullRoster.code_fittings");
         self.fitted = fitted;
+    }
+
+    /// [param ids], the wire table of the carry words, given before a [method pull]: with it no script is asked what a
+    /// played player carries.
+    #[func]
+    fn carry_table(&mut self, ids: Array<StringName>) {
+        crate::calls::hit("GSSimNetPullRoster.carry_table");
+        let same = |k: &Array<StringName>| is_same(&k.to_variant(), &ids.to_variant());
+        if !self.ids.as_ref().is_some_and(same) {
+            self.ids = Some(ids);
+            for kept in self.kept.values_mut() {
+                kept.carried = None;
+            }
+        }
     }
 
     /// Lets go of every net's row.
@@ -294,7 +316,7 @@ impl GSSimNetPullRoster {
             .get(&net.instance_id())
             .filter(|o| o.pulled == batched);
         let player: Gd<Object> = field(net, &k.player)?;
-        let gun = armed(k, &player, kept, &self.fitted)?;
+        let gun = armed(k, &player, kept, (&self.fittings, &self.fitted))?;
         let rest = vitals(k, &player)?;
         let same = |o: &Kept| {
             o.rest == Some(rest) && o.owner == owner && o.identity == identity.instance_id()
@@ -345,6 +367,7 @@ impl GSSimNetPullRoster {
             identity: p.identity.instance_id(),
             owner: p.owner,
             pulled: tick,
+            carried: None,
         });
         let handle = kept.handle;
         if p.wire != kept.wire {
@@ -373,11 +396,12 @@ impl GSSimNetPullRoster {
                 return false;
             }
             put(net, &self.k.net_chute, p.rest.0[0] >> CHUTE_BIT & 1 != 0);
+            put(net, &self.k.net_aiming, p.rest.0[0] >> AIM_BIT & 1 != 0);
             (kept.rest, kept.owner) = (Some(p.rest), p.owner);
             kept.identity = p.identity.instance_id();
         }
         batch.set_aim(handle, p.aim);
-        if p.owner != 0 && !own_copy(&self.exact, net) {
+        if p.owner != 0 && !own_copy(&self.exact, net, self.ids.as_ref(), &mut kept.carried) {
             return false;
         }
         kept.pulled = tick;
@@ -409,7 +433,7 @@ fn armed(
     k: &Names,
     player: &Gd<Object>,
     kept: Option<&Kept>,
-    fitted: &Callable,
+    (fittings, fitted): (&FittingNames, &Callable),
 ) -> Option<Option<Gun>> {
     let rig: Gd<Object> = field(player, &k.weapons)?;
     let a: Gd<Object> = field(&rig, &k.arsenal)?;
@@ -452,8 +476,11 @@ fn armed(
             if !fitted.is_valid() {
                 return None;
             }
-            let code = fitted.call(&[a.to_variant(), held]);
-            row[9] = code.try_to::<i64>().ok()? as f64;
+            let code = match fitting_code::code(fittings, &a, &s) {
+                Some(code) => code,
+                None => fitted.call(&[a.to_variant(), held]).try_to().ok()?,
+            };
+            row[9] = code as f64;
         }
         id = field(&def, &k.id)?;
     }
@@ -496,6 +523,8 @@ fn rest_row(rest: &Rest, owned: bool) -> [f64; REST_STRIDE] {
 
 /// The parachute's bit in the vitals row's flags, past those `write_rest` reads.
 const CHUTE_BIT: u32 = 7;
+/// Aiming down sights: replicated so others see the gun shouldered.
+const AIM_BIT: u32 = 8;
 
 /// What `FcPlayerNet._pull_rest` writes, as it is compared.
 fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
@@ -514,6 +543,7 @@ fn vitals(k: &Names, player: &Gd<Object>) -> Option<Rest> {
     }
     // A bit gs-sim's rest columns do not write (`pull` does); a game without parachutes has no such field.
     flags |= i64::from(field::<bool>(player, &k.chute_worn).unwrap_or(false)) << CHUTE_BIT;
+    flags |= i64::from(field::<bool>(player, &k.aiming).unwrap_or(false)) << AIM_BIT;
     Some((
         [
             flags,

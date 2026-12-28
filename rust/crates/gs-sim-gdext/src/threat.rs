@@ -178,7 +178,7 @@ impl GSSimBotThreat {
 
     /// How many commons stand within [param reach] of [param point].
     #[func]
-    fn commons(&mut self, grid: Gd<GSSimCrowdGrid>, point: Vector3, reach: f64) -> i32 {
+    pub(crate) fn commons(&mut self, grid: Gd<GSSimCrowdGrid>, point: Vector3, reach: f64) -> i32 {
         crate::calls::hit("GSSimBotThreat.commons");
         let g = &grid.bind().grid;
         g.near(v3(point), reach, &mut self.near);
@@ -234,5 +234,12 @@ impl GSSimBotThreat {
             }
         }
         self.calm = threat::rank(&self.cands, v3(feet), v3(eye), calm_radius, &mut self.top);
+    }
+}
+
+impl GSSimBotThreat {
+    /// Sets or clears the sitting flag of `id`; one not registered is left.
+    pub(crate) fn seat(&mut self, id: i64, on: bool) {
+        self.table.set_sitting(id, on);
     }
 }

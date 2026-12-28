@@ -13,7 +13,7 @@ use gs_sim_npcai::Mind;
 use gs_sim_npcai::damage::DamageSense;
 use gs_sim_npcai::memory::{Entry, Settings};
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
@@ -45,7 +45,7 @@ fn snapshot(e: Option<&Entry<StringName>>) -> PackedFloat64Array {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcAiSenses {
-    mind: Mind<StringName>,
+    pub(crate) mind: Mind<StringName>,
 }
 
 #[godot_api]
@@ -150,6 +150,30 @@ impl GSSimNpcAiSenses {
     fn get_entry(&mut self, id: StringName, now: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimNpcAiSenses.get_entry");
         snapshot(self.mind.memory.get_entry(&id, now))
+    }
+
+    /// The entry learned of last, as `[id, snapshot]`; empty with nothing remembered.
+    #[func]
+    fn freshest(&mut self, now: f64) -> VarArray {
+        crate::calls::hit("GSSimNpcAiSenses.freshest");
+        let mut out = VarArray::new();
+        if let Some(e) = self.mind.memory.freshest(now) {
+            out.push(&e.id.to_variant());
+            out.push(&snapshot(Some(e)).to_variant());
+        }
+        out
+    }
+
+    /// `GSNpcAiMemory.predicted`: the last known position led by the velocity; `Vector3.INF` once forgotten.
+    #[func]
+    fn predict(&mut self, id: StringName, now: f64, lead: f64) -> Vector3 {
+        crate::calls::hit("GSSimNpcAiSenses.predict");
+        let memory = &mut self.mind.memory;
+        let Some(e) = memory.get_entry(&id, now).cloned() else {
+            return Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        };
+        let p = memory.predict_entry(&e, now, lead);
+        Vector3::new(p.x, p.y, p.z)
     }
 
     /// The ids of every entry still remembered, in order.

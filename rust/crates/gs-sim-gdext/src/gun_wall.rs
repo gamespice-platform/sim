@@ -69,6 +69,8 @@ pub(crate) struct Gun {
     pub(crate) tilt: f64,
     pub(crate) speed: f64,
     pub(crate) aim: f64,
+    /// Sideways speed for a gun whose turn also answers how it meets the wall, `None` for one that does not.
+    pub(crate) strafe: Option<f64>,
 }
 
 struct Found {
@@ -84,7 +86,7 @@ fn shape_query(ball: &Gd<SphereShape3D>) -> Gd<PhysicsShapeQueryParameters3D> {
     q
 }
 
-fn number(row: &VarDictionary, key: &str) -> f64 {
+pub(crate) fn number(row: &VarDictionary, key: &str) -> f64 {
     let value = row.get(key).unwrap_or_default();
     value
         .try_to::<f64>()
@@ -92,7 +94,7 @@ fn number(row: &VarDictionary, key: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
-fn numbers(row: &VarDictionary) -> Numbers {
+pub(crate) fn numbers(row: &VarDictionary) -> Numbers {
     Numbers {
         margin: number(row, "margin"),
         cap: number(row, "max"),
@@ -205,6 +207,39 @@ impl Tools {
             .done()
     }
 
+    /// The nearest thing `stops` stops at on the way from `eye` to each of `points`, as a share of that way; 1 for none.
+    pub(crate) fn world_share(
+        &mut self,
+        space: &mut Gd<PhysicsDirectSpaceState3D>,
+        stops: &Stops,
+        eye: Vec3,
+        points: &[Vec3],
+    ) -> f64 {
+        let reach = points
+            .iter()
+            .fold(0.0, |most, &p| maxf(most, f64::from(eye.distance_to(p))));
+        if self
+            .near(space, stops, eye, maxf(reach, 0.01), 1)
+            .is_empty()
+        {
+            return 1.0;
+        }
+        let mut share = 1.0;
+        self.aim(stops, eye);
+        for &point in points {
+            let gap = point - eye;
+            let length = f64::from(gap.length());
+            if length < 0.05 {
+                continue;
+            }
+            let to = point - gap.div_scalar(length).scale(0.02);
+            if let Some(hit) = self.cast(space, stops, to, 4) {
+                share = minf(share, f64::from(eye.distance_to(hit.at)) / length);
+            }
+        }
+        share
+    }
+
     /// `AwWallSlam._open_air`: nothing a probe could stop at is within `radius`.
     fn open_air(
         &mut self,
@@ -222,6 +257,38 @@ impl Tools {
         }
         hits.iter_shared()
             .all(|h| is_character(h.get(&self.keys.collider)))
+    }
+
+    /// `AwWallSlam.probe_from`: `[depth, normal x, y, z (view space), up, down, left, right]`; with `bound` one sphere
+    /// answers for a gun in open air.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn probed(
+        &mut self,
+        space: &mut Gd<PhysicsDirectSpaceState3D>,
+        stops: &Stops,
+        eye: &Xform,
+        reach: f64,
+        muzzle_dir: Vec3,
+        w: &Numbers,
+        spread: f64,
+        bound: bool,
+    ) -> [f64; 8] {
+        let mut out = [0.0f64; 8];
+        let radius = maxf(reach + w.margin, w.cast) + BOUND_SLACK;
+        if reach <= 0.01 || (bound && self.open_air(space, stops, eye.origin, radius)) {
+            return out;
+        }
+        let found = self.depth(space, stops, eye, reach, muzzle_dir, w);
+        let n = eye.affine_inverse().basis_xform(found.normal);
+        out[0] = found.depth;
+        out[1] = f64::from(n.x);
+        out[2] = f64::from(n.y);
+        out[3] = f64::from(n.z);
+        if spread > 0.0 {
+            let sides = self.sides(space, stops, eye, reach, muzzle_dir, w, spread);
+            out[4..].copy_from_slice(&sides);
+        }
+        out
     }
 
     /// `AwWallSlam._sweep`: the distance, normal (zero for none) and height above `from` of what the sphere stops at.
@@ -386,10 +453,19 @@ impl Tools {
             return None;
         }
         let dir = eye.basis_xform(gun.muzzle).div_scalar(dist);
-        let depth = self.depth(space, stops, eye, reach, dir, w).depth;
+        let Found { depth, normal } = self.depth(space, stops, eye, reach, dir, w);
         if depth <= 0.0 {
             return None;
         }
+        let (closing, lateral) = gun.strafe.map_or((0.0, 0.0), |strafe| {
+            let facing = if normal == Vec3::ZERO {
+                1.0
+            } else {
+                let n = eye.affine_inverse().basis_xform(normal);
+                f64::from(n.z).clamp(0.0, 1.0)
+            };
+            (gun.speed * facing, strafe)
+        });
         let spread = gun.spread / maxf(gun.scale, 0.1);
         let sides = if spread > 0.0 {
             self.sides(space, stops, eye, reach, dir, w, spread)
@@ -407,6 +483,8 @@ impl Tools {
             impulse: gun.impulse,
             cap: w.cap,
             lean: gun.lean,
+            closing,
+            lateral,
         }))
     }
 }
@@ -443,10 +521,6 @@ impl GSSimGunWall {
         bound: bool,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimGunWall.probe");
-        let mut out = [0.0f64; 8];
-        if reach <= 0.01 {
-            return PackedFloat64Array::from(out);
-        }
         let tools = self.tools.get_or_insert_with(Tools::new);
         let stops = Stops {
             mask: mask as u32,
@@ -454,25 +528,14 @@ impl GSSimGunWall {
             exclude,
         };
         let (eye, dir, w) = (xf(eye), v3(muzzle_dir), numbers(&row));
-        let radius = maxf(reach + w.margin, w.cast) + BOUND_SLACK;
-        if bound && tools.open_air(&mut space, &stops, eye.origin, radius) {
-            return PackedFloat64Array::from(out);
-        }
-        let found = tools.depth(&mut space, &stops, &eye, reach, dir, &w);
-        let n = eye.affine_inverse().basis_xform(found.normal);
-        out[0] = found.depth;
-        out[1] = f64::from(n.x);
-        out[2] = f64::from(n.y);
-        out[3] = f64::from(n.z);
-        if spread > 0.0 {
-            let sides = tools.sides(&mut space, &stops, &eye, reach, dir, &w, spread);
-            out[4..].copy_from_slice(&sides);
-        }
-        PackedFloat64Array::from(out)
+        PackedFloat64Array::from(
+            tools.probed(&mut space, &stops, &eye, reach, dir, &w, spread, bound),
+        )
     }
 
     /// `AwWallSlam.barrel_turn` at the gun's own size: the view-space turn a wall holds the barrel at. [param pose] is
-    /// `[view scale, retract scale, tilt scale, speed, aim]`.
+    /// `[view scale, retract scale, tilt scale, speed, aim]`, and a sixth number, the sideways speed, for a gun whose
+    /// turn also answers how fast it meets the wall.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn barrel_turn(
@@ -488,7 +551,7 @@ impl GSSimGunWall {
         bound: bool,
     ) -> Basis {
         crate::calls::hit("GSSimGunWall.barrel_turn");
-        let &[scale, retract, tilt, speed, aim] = pose.as_slice() else {
+        let &[scale, retract, tilt, speed, aim, ref rest @ ..] = pose.as_slice() else {
             return Basis::IDENTITY;
         };
         let gun = Gun {
@@ -503,6 +566,7 @@ impl GSSimGunWall {
             tilt,
             speed,
             aim,
+            strafe: rest.first().copied(),
         };
         let stops = Stops {
             mask: mask as u32,
@@ -528,36 +592,14 @@ impl GSSimGunWall {
         exclude: Array<Rid>,
     ) -> f64 {
         crate::calls::hit("GSSimGunWall.world_share");
-        let tools = self.tools.get_or_insert_with(Tools::new);
         let stops = Stops {
             mask: mask as u32,
             ignore_characters,
             exclude,
         };
-        let eye = v3(eye);
-        let reach = points.as_slice().iter().fold(0.0, |most, &p| {
-            maxf(most, f64::from(eye.distance_to(v3(p))))
-        });
-        if tools
-            .near(&mut space, &stops, eye, maxf(reach, 0.01), 1)
-            .is_empty()
-        {
-            return 1.0;
-        }
-        let mut share = 1.0;
-        tools.aim(&stops, eye);
-        for &point in points.as_slice() {
-            let point = v3(point);
-            let gap = point - eye;
-            let length = f64::from(gap.length());
-            if length < 0.05 {
-                continue;
-            }
-            let to = point - gap.div_scalar(length).scale(0.02);
-            if let Some(hit) = tools.cast(&mut space, &stops, to, 4) {
-                share = minf(share, f64::from(eye.distance_to(hit.at)) / length);
-            }
-        }
-        share
+        let points: Vec<Vec3> = points.as_slice().iter().map(|&p| v3(p)).collect();
+        self.tools
+            .get_or_insert_with(Tools::new)
+            .world_share(&mut space, &stops, v3(eye), &points)
     }
 }

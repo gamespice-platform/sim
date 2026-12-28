@@ -60,6 +60,13 @@ pub struct Awake {
     pub wall_clock: f64,
     pub wall_target: f64,
     pub carry_wall: f64,
+    /// Whether a carry (the person's arm pose) takes the wall pull and the reload. Without one the gun itself is
+    /// pushed back, tilted by [`Awake::wall_tilt`] and lowered.
+    pub carried: bool,
+    /// Degrees the free gun tilts per metre of wall pull.
+    pub wall_tilt: f64,
+    /// A free gun stood off a wall last frame, so one more frame puts it back.
+    pub wall_was: bool,
     pub rest: Xform,
     pub sprint_offset: Vec3,
     pub sprint_degrees: Vec3,
@@ -94,6 +101,9 @@ impl Default for Awake {
             wall_clock: 0.0,
             wall_target: 0.0,
             carry_wall: 0.0,
+            carried: true,
+            wall_tilt: 0.0,
+            wall_was: false,
             rest: Xform::IDENTITY,
             sprint_offset: Vec3::default(),
             sprint_degrees: Vec3::default(),
@@ -190,7 +200,10 @@ impl Awake {
         let told = std::mem::take(&mut self.inspect_told);
         let (looked_moved, looked_degrees) = self.inspect_turn(delta, told, inspect_keys);
         let looking = self.inspect_shown > 0.0;
-        if self.kick <= 0.00001
+        let walled = !self.carried && (self.carry_wall > 0.0 || self.wall_was);
+        self.wall_was = !self.carried && self.carry_wall > 0.0;
+        if !walled
+            && self.kick <= 0.00001
             && self.action >= 1.0
             && self.sprint <= 0.0
             && !self.sprint_was_on
@@ -212,6 +225,7 @@ impl Awake {
         if acting {
             self.action = minf(1.0, self.action + delta / maxf(self.action_seconds, 0.01));
         }
+        let pushed = if self.carried { 0.0 } else { self.carry_wall };
         let mut at = hold(
             &self.keys,
             &HoldIn {
@@ -220,17 +234,17 @@ impl Awake {
                 looking,
                 looked_moved,
                 looked_degrees,
-                reload: 0.0,
+                reload: if self.carried { 0.0 } else { self.reload.blend },
                 rest: self.rest,
                 sprint: self.sprint,
                 sprint_offset: self.sprint_offset,
                 sprint_degrees: self.sprint_degrees,
-                wall_tilt: 0.0,
-                push: self.kick,
+                wall_tilt: pushed * self.wall_tilt,
+                push: self.kick + pushed,
                 grown: self.grown(),
             },
         );
-        if self.reload.blend > 0.0 {
+        if self.carried && self.reload.blend > 0.0 {
             let share = smoothstep01(self.reload.blend);
             let roll = Xform::from_axis_angle(
                 Vec3::new(0.0, 0.0, 1.0),
@@ -409,6 +423,33 @@ mod tests {
         assert_eq!(frame(&mut g).holder.unwrap().origin.x, 0.1);
         g.sprint = 0.0;
         assert_eq!(frame(&mut g).holder.unwrap().origin.x, 0.0);
+        assert!(frame(&mut g).at_rest);
+    }
+
+    #[test]
+    fn a_free_gun_is_pushed_off_a_wall_and_put_back() {
+        let mut g = Awake {
+            keys: keys(),
+            carried: false,
+            wall_rate: 10.0,
+            wall_target: 0.2,
+            ..Awake::default()
+        };
+        for _ in 0..60 {
+            frame(&mut g);
+        }
+        let at = frame(&mut g).holder.expect("a pushed gun is posed");
+        assert!((at.origin.z - 0.2).abs() < 0.01);
+        g.wall_target = 0.0;
+        let mut last = None;
+        for _ in 0..240 {
+            let posed = frame(&mut g);
+            if posed.at_rest {
+                break;
+            }
+            last = posed.holder.or(last);
+        }
+        assert!(last.expect("a last pose").origin.z.abs() < 1e-6);
         assert!(frame(&mut g).at_rest);
     }
 }

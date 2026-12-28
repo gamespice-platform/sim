@@ -98,7 +98,7 @@ impl GSSimTraverse {
     /// Wants the held item on the back (`on`) from the next step, the body left to its clip; kept
     /// until told again. Since API 218.
     #[func]
-    fn sling(&mut self, on: bool) {
+    pub(crate) fn sling(&mut self, on: bool) {
         crate::calls::hit("GSSimTraverse.sling");
         self.slung = on;
     }
@@ -107,7 +107,7 @@ impl GSSimTraverse {
     /// (the hand's, under a `BoneAttachment3D`, or null) to the back. Returns the pose's weight.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn step(
+    pub(crate) fn step(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         mount: Option<Gd<Node3D>>,

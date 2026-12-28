@@ -320,7 +320,7 @@ impl GSSimBotMind {
     /// `engage` past its continue check; returns `react_at`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn engage(
+    pub(crate) fn engage(
         &mut self,
         resumed: bool,
         now: f64,
@@ -394,7 +394,7 @@ impl GSSimBotMind {
     /// `look_at_point`; returns the new [yaw, pitch].
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn look(
+    pub(crate) fn look(
         &mut self,
         yaw: f64,
         pitch: f64,
@@ -422,7 +422,7 @@ impl GSSimBotMind {
     /// `track` with no aim solver. `io`: yaw, pitch, engaged_at, now, dt, projectile speed, then
     /// the aim profile (prediction .. burst_pause, as [`Self::fight`]). Returns [yaw, pitch].
     #[func]
-    fn track(
+    pub(crate) fn track(
         &mut self,
         eye: Vector3,
         point: Vector3,
@@ -458,7 +458,7 @@ impl GSSimBotMind {
 
     /// `trigger`. `io`: yaw, pitch, react_at, then the aim profile.
     #[func]
-    fn trigger(&mut self, now: f64, distance: f64, io: PackedFloat64Array) -> bool {
+    pub(crate) fn trigger(&mut self, now: f64, distance: f64, io: PackedFloat64Array) -> bool {
         crate::calls::hit("GSSimBotMind.trigger");
         let a = io.as_slice();
         if a.len() < 15 {
@@ -480,7 +480,7 @@ impl GSSimBotMind {
 
     /// `note_shot`'s error: degrees between the view and `point` from `eye`.
     #[func]
-    fn shot_error(&self, yaw: f64, pitch: f64, eye: Vector3, point: Vector3) -> f64 {
+    pub(crate) fn shot_error(&self, yaw: f64, pitch: f64, eye: Vector3, point: Vector3) -> f64 {
         crate::calls::hit("GSSimBotMind.shot_error");
         rad_to_deg(direction(yaw, pitch).angle_to(v3(point) - v3(eye)) as f64)
     }

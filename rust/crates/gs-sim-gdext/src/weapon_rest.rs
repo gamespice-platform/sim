@@ -10,9 +10,9 @@ use godot::prelude::*;
 
 names! {
     // An arsenal and its slot.
-    idle_tick, spread_rules, crosshair_cone, tick_rate, _held_ticks, behaviour,
+    idle_tick, idle_native_took, spread_rules, crosshair_cone, tick_rate, _held_ticks, behaviour,
     // A hitscan behaviour, and what its twin was last given.
-    idle_gate, native_tick, state, def, _gate_revision, accuracy_revision, revision, _native, _native_def,
+    idle_gate, state, def, _gate_revision, accuracy_revision, revision, _native, _native_def,
     _native_rate, _native_b, _native_b_rev, _native_rules, _native_rules_rev, _native_cone, _gate_ok, _gate_def_rev,
     _gate_class_gen, _class_gen, _plain, _plain_hitscan, _steady, _shown, _shown_stale,
 }
@@ -61,16 +61,44 @@ impl Resting {
         Some(())
     }
 
+    /// Runs [param twin] on [param b]'s state for a posture row and writes the behaviour back; false when it declined
+    /// (nothing changed).
+    pub(crate) fn step(
+        &self,
+        twin: &Gd<GSSimWeaponSpread>,
+        b: &mut Obj,
+        row: &[f64],
+        rest: bool,
+    ) -> bool {
+        let k = &self.k;
+        let Some(state) = field::<AnyDictionary>(b, &k.state) else {
+            return false;
+        };
+        let shown = crate::any_dict::edit(state, |s| twin.bind().idle_on(s, &row[..9], rest));
+        if shown == DECLINED {
+            return false;
+        }
+        if field::<i64>(b, &k._plain) == Some(1) {
+            put(b, &k._shown_stale, shown == RESTED);
+            if shown != RESTED {
+                put(b, &k._steady, false);
+                put(b, &k._shown, shown);
+            }
+        } else {
+            b.call(&k.idle_native_took, &[shown.to_variant()]);
+        }
+        true
+    }
+
     /// The twin of [param b] while it holds what the script would send it now. `_native_idle` is not asked: it only says
     /// whether the library has an idle tick, and stays unknown in a game that never calls `idle_row`.
-    fn twin(&self, arsenal: &Obj, b: &mut Obj) -> Option<Gd<GSSimWeaponSpread>> {
+    pub(crate) fn twin(&self, arsenal: &Obj, b: &mut Obj) -> Option<Gd<GSSimWeaponSpread>> {
         let k = &self.k;
         let int = |o: &Obj, name: &StringName| field::<i64>(o, name);
         let on = |o: &Obj, name: &StringName| field::<bool>(o, name);
         let revision = |o: &Obj, name: &StringName| field::<PackedInt64Array>(o, name)?.get(0);
         if int(b, &k.idle_gate)? != 1
             || !on(b, &k._gate_ok)?
-            || !on(b, &k.native_tick)?
             || int(b, &k._native_rate)? != int(arsenal, &k.tick_rate)?
             || int(b, &k._class_gen)? != int(b, &k._gate_class_gen)?
         {

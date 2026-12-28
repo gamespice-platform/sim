@@ -124,7 +124,7 @@ impl GSSimZzLine {
     /// (`func(from, to) -> bool`) answers the sight lines instead, for a game that changed them.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn friend_in_way(
+    pub(crate) fn friend_in_way(
         mut this: Gd<Self>,
         player: Gd<Object>,
         team: AnyArray,

@@ -71,7 +71,7 @@ impl GSSimPlayerState {
 
     /// The roster indexes of the players whose row must be written before they are asked about, in order.
     #[func]
-    fn stale_lanes(&mut self) -> PackedInt32Array {
+    pub(crate) fn stale_lanes(&mut self) -> PackedInt32Array {
         crate::calls::hit("GSSimPlayerState.stale_lanes");
         (self.states().roster().iter().enumerate())
             .filter(|&(_, &slot)| self.hands.wants_row(slot))
@@ -92,7 +92,7 @@ impl GSSimPlayerState {
     /// The command a player's next weapon tick runs, when it changed: its buttons and wanted slot, the buttons of the
     /// command before (-1: none), and whether the cooling lane is open to it. False when there is no such player.
     #[func]
-    fn write_command(
+    pub(crate) fn write_command(
         &mut self,
         slot: i64,
         buttons: i64,
@@ -134,7 +134,7 @@ impl GSSimPlayerState {
     /// Each roster player's weapon lane on [param tick], as `GSSimWeaponLanes.lane` says it: 1 idle, 2 cooling (the
     /// caller turns that down for a carrier who sprints and may not shoot), 0 the full tick, -1 ask the script.
     #[func]
-    fn run_lanes(&mut self, tick: i64) -> PackedInt32Array {
+    pub(crate) fn run_lanes(&mut self, tick: i64) -> PackedInt32Array {
         crate::calls::hit("GSSimPlayerState.run_lanes");
         let hands = &self.hands;
         self.states()
@@ -146,6 +146,11 @@ impl GSSimPlayerState {
 }
 
 impl GSSimPlayerState {
+    /// Whether player slot's arsenal changed since its row was written.
+    pub(crate) fn lane_waits(&self, slot: i64) -> bool {
+        self.held(slot).is_some_and(|s| self.hands.wants_row(s))
+    }
+
     pub(crate) fn held(&self, slot: i64) -> Option<usize> {
         let slot = usize::try_from(slot).ok()?;
         self.states().cols(slot).map(|_| slot)

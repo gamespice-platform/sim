@@ -58,7 +58,7 @@ fn carried(arsenal: &Gd<Object>) -> Vec<StringName> {
     out
 }
 
-fn words_of(arsenal: &Gd<Object>, ids: &Array<StringName>) -> [i64; 2] {
+pub(crate) fn words_of(arsenal: &Gd<Object>, ids: &Array<StringName>) -> [i64; 2] {
     let count = ids.len() as i64;
     let mut out = [0_i64; 2];
     for id in carried(arsenal) {

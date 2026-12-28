@@ -27,6 +27,8 @@ pub(crate) struct Probe {
     forward: V3,
     last: f64,
     still: f64,
+    /// How much of the pull the holder has already moved back by: capped on a carry, all of it for a free gun.
+    pub draw: f64,
 }
 
 impl Probe {
@@ -54,6 +56,7 @@ impl Probe {
             forward: V3::default(),
             last: 0.0,
             still: f64::INFINITY,
+            draw: DRAW,
         }
     }
 
@@ -89,7 +92,7 @@ impl Probe {
         }
         forward = forward.normalized();
         let grip = v3(holder.get_global_transform().origin);
-        let from = grip + forward.scale(minf(carry_wall, DRAW)) - forward.scale(ARM);
+        let from = grip + forward.scale(minf(carry_wall, self.draw)) - forward.scale(ARM);
         if from == self.from && forward == self.forward && self.still < STILL {
             return Some(self.last);
         }

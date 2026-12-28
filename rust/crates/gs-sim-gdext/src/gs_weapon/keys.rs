@@ -1,0 +1,245 @@
+//! A player's use and drop keys over dropped weapons (GameSpice Weapon's `GSWeaponUseKey`, `GSWeaponDropKey` and
+//! `GSWeaponUseHold`): one call per player and tick. What a prompt says, and what a take or a throw does, stay the
+//! drops' own methods; an idle key asks for none of them.
+
+use crate::names::{names, read, write};
+use godot::builtin::AnyDictionary;
+use godot::prelude::*;
+
+names!(Keys {
+    // a hold
+    hold, hold_time, progress, _down, _fired,
+    // a key
+    _was_down, _holding, _held_id,
+    // the drops and their rules
+    rules, _entries, prompt_for, take = "use", throw, key_hold, drop_key_hold,
+    // a prompt
+    can_take, mode,
+    // an arsenal and its slot
+    current, id,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+const NONE: i64 = 0;
+const TAP: i64 = 1;
+const HOLD: i64 = 2;
+
+fn object(from: &Gd<Object>, key: &StringName) -> Option<Gd<Object>> {
+    from.get(key).try_to::<Option<Gd<Object>>>().ok().flatten()
+}
+
+fn cancel(hold: &mut Gd<Object>, k: &Keys) {
+    write(hold, &k._down, -1.0);
+    write(hold, &k._fired, false);
+    write(hold, &k.progress, 0.0);
+}
+
+fn hold_step(hold: &mut Gd<Object>, pressed: bool, delta: f64, active: bool, k: &Keys) -> i64 {
+    let mut down: f64 = read(hold, &k._down);
+    if !active || !pressed {
+        let tapped = active && down >= 0.0 && !read::<bool>(hold, &k._fired);
+        cancel(hold, k);
+        return if tapped { TAP } else { NONE };
+    }
+    let mut fired = down >= 0.0 && read(hold, &k._fired);
+    down = down.max(0.0) + delta;
+    let time: f64 = read(hold, &k.hold_time);
+    let reached = down >= time && !fired;
+    fired |= reached;
+    write(hold, &k._down, down);
+    write(hold, &k._fired, fired);
+    write(hold, &k.progress, (down / time.max(0.01)).clamp(0.0, 1.0));
+    if reached { HOLD } else { NONE }
+}
+
+/// `GSWeaponDropRules.key_hold_for`: the class's own hold when it sets one of 0 or more, else the rules'.
+fn wait_for(rules: &Gd<Object>, source: Option<&Gd<Object>>, k: &Keys) -> f64 {
+    let own = source.map(|s| s.get(&k.drop_key_hold)).and_then(|v| {
+        v.try_to::<f64>()
+            .ok()
+            .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
+    });
+    own.filter(|own| *own >= 0.0)
+        .unwrap_or_else(|| read(rules, &k.key_hold))
+}
+
+fn current_id(arsenal: &mut Gd<Object>, k: &Keys) -> StringName {
+    if !arsenal.has_method(&k.current) {
+        return StringName::default();
+    }
+    let slot = arsenal.call(&k.current, &[]).try_to::<Option<Gd<Object>>>();
+    let Some(mut slot) = slot.ok().flatten() else {
+        return StringName::default();
+    };
+    slot.call(&k.id, &[]).try_to().unwrap_or_default()
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimWeaponKeys {}
+
+#[godot_api]
+impl GSSimWeaponKeys {
+    /// `GSWeaponUseHold.step`: 0 nothing, 1 a tap, 2 a hold.
+    #[func]
+    fn hold(&self, mut hold: Gd<Object>, pressed: bool, delta: f64, active: bool) -> i64 {
+        crate::calls::hit("GSSimWeaponKeys.hold");
+        KEYS.with(|k| hold_step(&mut hold, pressed, delta, active, k))
+    }
+
+    /// `GSWeaponUseKey.step`. [param who] is `[taker_id, taker_team]`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn use_key(
+        &self,
+        mut key: Gd<Object>,
+        mut drops: Gd<Object>,
+        arsenal: Option<Gd<Object>>,
+        position: Vector3,
+        direction: Vector3,
+        who: Vector2i,
+        pressed: bool,
+        delta: f64,
+        source: Option<Gd<Object>>,
+    ) -> bool {
+        crate::calls::hit("GSSimWeaponKeys.use_key");
+        KEYS.with(|k| {
+            let was_down: bool = read(&key, &k._was_down);
+            let Some(mut hold) = object(&key, &k.hold) else {
+                return false;
+            };
+            if !pressed && !was_down && read::<f64>(&hold, &k._down) < 0.0 {
+                return false;
+            }
+            write(&mut key, &k._was_down, pressed);
+            let any = drops
+                .get(&k._entries)
+                .try_to::<AnyDictionary>()
+                .is_ok_and(|entries| !entries.is_empty());
+            let info = if any {
+                let args = [
+                    arsenal.to_variant(),
+                    position.to_variant(),
+                    direction.to_variant(),
+                    source.to_variant(),
+                    who.y.to_variant(),
+                ];
+                crate::any_dict::element(&drops.call(&k.prompt_for, &args))
+            } else {
+                VarDictionary::new()
+            };
+            let flag = |name: &StringName, or: bool| {
+                info.get(name).and_then(|v| v.try_to().ok()).unwrap_or(or)
+            };
+            if info.is_empty() || !flag(&k.can_take, true) {
+                cancel(&mut hold, k);
+                return false;
+            }
+            if let Some(rules) = object(&drops, &k.rules) {
+                let time: f64 = read(&rules, &k.hold_time);
+                write(&mut hold, &k.hold_time, time);
+            }
+            let mut take = |held: bool| {
+                drops.call(
+                    &k.take,
+                    &[
+                        arsenal.to_variant(),
+                        position.to_variant(),
+                        direction.to_variant(),
+                        who.x.to_variant(),
+                        source.to_variant(),
+                        held.to_variant(),
+                    ],
+                );
+            };
+            let ammo = info
+                .get(&k.mode)
+                .is_some_and(|mode| mode.to_string() == "ammo");
+            if !ammo && !flag(&k.hold, false) {
+                cancel(&mut hold, k);
+                if pressed && !was_down {
+                    take(false);
+                }
+                return pressed;
+            }
+            let event = hold_step(&mut hold, pressed, delta, true, k);
+            if event != NONE {
+                take(event == HOLD);
+            }
+            pressed || event != NONE
+        })
+    }
+
+    /// `GSWeaponDropKey.step`: the id of what was thrown this tick, or 0.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn drop_key(
+        &self,
+        mut key: Gd<Object>,
+        mut drops: Gd<Object>,
+        arsenal: Option<Gd<Object>>,
+        origin: Vector3,
+        aim: Vector3,
+        owner: i64,
+        pressed: bool,
+        delta: f64,
+        source: Option<Gd<Object>>,
+        inherit: Vector3,
+    ) -> i64 {
+        crate::calls::hit("GSSimWeaponKeys.drop_key");
+        KEYS.with(|k| {
+            let was_down: bool = read(&key, &k._was_down);
+            let holding: bool = read(&key, &k._holding);
+            let Some(mut hold) = object(&key, &k.hold) else {
+                return 0;
+            };
+            if !pressed && !was_down && !holding && read::<f64>(&hold, &k._down) < 0.0 {
+                return 0;
+            }
+            write(&mut key, &k._was_down, pressed);
+            let Some(rules) = object(&drops, &k.rules) else {
+                return 0;
+            };
+            let wait = wait_for(&rules, source.as_ref(), k);
+            let throws = if wait <= 0.0 {
+                cancel(&mut hold, k);
+                pressed && !was_down
+            } else {
+                let now = arsenal
+                    .clone()
+                    .map(|mut a| current_id(&mut a, k))
+                    .unwrap_or_default();
+                if pressed && !holding {
+                    write(&mut key, &k._holding, true);
+                    write(&mut key, &k._held_id, now);
+                } else if holding && now != read::<StringName>(&key, &k._held_id) {
+                    // The weapon changed mid-hold: the new one must not be thrown by a press meant for the old.
+                    cancel(&mut hold, k);
+                    write(&mut key, &k._holding, false);
+                    write(&mut key, &k._held_id, StringName::default());
+                    return 0;
+                }
+                if !pressed {
+                    write(&mut key, &k._holding, false);
+                }
+                write(&mut hold, &k.hold_time, wait);
+                hold_step(&mut hold, pressed, delta, true, k) == HOLD
+            };
+            if !throws {
+                return 0;
+            }
+            let args = [
+                arsenal.to_variant(),
+                origin.to_variant(),
+                aim.to_variant(),
+                owner.to_variant(),
+                source.to_variant(),
+                inherit.to_variant(),
+            ];
+            drops.call(&k.throw, &args).try_to().unwrap_or(0)
+        })
+    }
+}

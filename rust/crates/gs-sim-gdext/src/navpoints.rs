@@ -14,8 +14,15 @@ pub struct GSSimNavPoints {
 }
 
 #[inline]
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
+}
+
+impl GSSimNavPoints {
+    /// The index, once built.
+    pub(crate) fn point_index(&self) -> Option<&PointIndex> {
+        self.index.as_ref()
+    }
 }
 
 #[godot_api]
@@ -50,6 +57,21 @@ impl GSSimNavPoints {
             .as_ref()
             .and_then(|x| x.nearest_by(v3(p), limit, |_| true))
             .map_or(-1, |i| i as i64)
+    }
+
+    /// [method nearest] for each of [param places], keeping those with a point within [param limit].
+    #[func]
+    fn nearest_each(&self, places: PackedVector3Array, limit: f64) -> PackedInt32Array {
+        crate::calls::hit("GSSimNavPoints.nearest_each");
+        let Some(index) = self.index.as_ref() else {
+            return PackedInt32Array::new();
+        };
+        places
+            .as_slice()
+            .iter()
+            .filter_map(|p| index.nearest_by(v3(*p), limit, |_| true))
+            .map(|i| i as i32)
+            .collect()
     }
 
     /// Every point `nearest_point_where` could answer, nearest first, ties by the lower index: the first one

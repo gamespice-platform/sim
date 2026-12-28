@@ -126,6 +126,8 @@ pub struct Def {
     pub charge_ticks: i64,
     pub min_charge: f64,
     pub charge_requires_min: bool,
+    /// Seconds after which a held charge lets itself go; 0 for no limit.
+    pub charge_hold_seconds: f64,
     pub reload_ticks: i64,
     pub reload_start_ticks: i64,
     pub deploy_ticks: i64,
@@ -179,6 +181,20 @@ impl Def {
             return 1.0;
         }
         (held as f64 / full as f64).clamp(0.0, 1.0)
+    }
+
+    /// `max_hold_ticks`: ticks after which a held charge fires itself, 0 for no limit.
+    pub fn max_hold(&self, rate: i64) -> i64 {
+        let seconds = self.charge_hold_seconds;
+        if self.mode != Mode::Charge || !seconds.is_finite() || seconds <= 0.0 {
+            return 0;
+        }
+        let ticks = ((seconds * rate as f64).ceil() as i64).max(1);
+        if !self.charge_requires_min {
+            return ticks;
+        }
+        let draw = self.ticks(self.charge_ticks, rate) as f64;
+        ticks.max((self.min_charge * draw - 0.001).ceil() as i64)
     }
 }
 

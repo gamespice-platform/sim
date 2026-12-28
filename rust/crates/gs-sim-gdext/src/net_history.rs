@@ -2,7 +2,7 @@
 //! recorded, and the world rewound and restored, in one call each. Rules in [`gs_sim_net_history`].
 
 use godot::builtin::{AnyDictionary, VarDictionary, varray};
-use godot::classes::Node3D;
+use godot::classes::{Node, Node2D, Node3D};
 use godot::prelude::*;
 use gs_sim_math::{Quat, Vec3, basis_from_quat, rotation_quaternion};
 use gs_sim_net_history::{History, Sample};
@@ -10,20 +10,85 @@ use gs_sim_net_history::{History, Sample};
 /// An entity standing in the past, and where it goes back to.
 struct Held {
     id: i64,
-    node: Gd<Node3D>,
+    body: Body,
     position: Vector3,
     rotation: Quat,
+}
+
+/// What an entity is placed by.
+#[derive(Clone)]
+pub(crate) enum Body {
+    Solid(Gd<Node3D>),
+    Flat(Gd<Node2D>),
+    /// No transform of its own: recorded, never moved.
+    Plain(Gd<Node>),
+}
+
+impl Body {
+    /// [param entity] as something in the scene tree, or `None`.
+    pub(crate) fn of(entity: Gd<Object>) -> Option<Self> {
+        let node = entity.try_cast::<Node>().ok()?;
+        if !node.is_inside_tree() {
+            return None;
+        }
+        Some(match node.try_cast::<Node3D>() {
+            Ok(solid) => Self::Solid(solid),
+            Err(node) => match node.try_cast::<Node2D>() {
+                Ok(flat) => Self::Flat(flat),
+                Err(node) => Self::Plain(node),
+            },
+        })
+    }
+
+    fn in_world(&self) -> bool {
+        match self {
+            Self::Solid(n) => n.is_instance_valid() && n.is_inside_tree(),
+            Self::Flat(n) => n.is_instance_valid() && n.is_inside_tree(),
+            Self::Plain(n) => n.is_instance_valid() && n.is_inside_tree(),
+        }
+    }
+
+    pub(crate) fn position(&self) -> Vector3 {
+        match self {
+            Self::Solid(n) => n.get_global_position(),
+            Self::Flat(n) => {
+                let at = n.get_global_position();
+                Vector3::new(at.x, at.y, 0.0)
+            }
+            Self::Plain(_) => Vector3::ZERO,
+        }
+    }
+
+    pub(crate) fn rotation(&self) -> Quat {
+        match self {
+            Self::Solid(n) => rotation_of(n),
+            _ => [0.0, 0.0, 0.0, 1.0],
+        }
+    }
+
+    /// Two setters for a 3D node, as a script would: each goes through the parent's transform on its own.
+    fn place(&mut self, position: Vector3, rotation: Quat) {
+        match self {
+            Self::Solid(n) => {
+                n.set_global_position(position);
+                let rows = basis_from_quat(rotation).map(|r| Vector3::new(r.x, r.y, r.z));
+                n.set_global_basis(Basis::from_rows(rows[0], rows[1], rows[2]));
+            }
+            Self::Flat(n) => n.set_global_position(Vector2::new(position.x, position.y)),
+            Self::Plain(_) => {}
+        }
+    }
 }
 
 /// Every entity's recorded transforms, and the ones a rewind moved.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNetHistory {
-    history: History<VarDictionary>,
+    pub(crate) history: History<VarDictionary>,
     held: Vec<Held>,
 }
 
-fn vec3(v: Vector3) -> Vec3 {
+pub(crate) fn vec3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
@@ -34,13 +99,6 @@ fn rotation_of(node: &Gd<Node3D>) -> Quat {
 
 fn in_world(node: &Gd<Node3D>) -> bool {
     node.is_instance_valid() && node.is_inside_tree()
-}
-
-/// Two setters, as the script does: each goes through the parent's transform on its own.
-fn place(node: &mut Gd<Node3D>, position: Vector3, rotation: Quat) {
-    node.set_global_position(position);
-    let rows = basis_from_quat(rotation).map(|r| Vector3::new(r.x, r.y, r.z));
-    node.set_global_basis(Basis::from_rows(rows[0], rows[1], rows[2]));
 }
 
 #[godot_api]
@@ -125,37 +183,13 @@ impl GSSimNetHistory {
     /// Moves [param nodes] to where entities [param ids] were at [param tick], keeping where they stood for
     /// [method restore]. Returns how many moved; -1 when the rows differ in length or a rewind is still held.
     #[func(gd_self)]
-    fn rewind(
-        mut this: Gd<Self>,
-        ids: PackedInt64Array,
-        nodes: Array<Gd<Node3D>>,
-        tick: f64,
-    ) -> i64 {
+    fn rewind(this: Gd<Self>, ids: PackedInt64Array, nodes: Array<Gd<Node3D>>, tick: f64) -> i64 {
         crate::calls::hit("GSSimNetHistory.rewind");
         if ids.len() != nodes.len() || !this.bind().held.is_empty() {
             return -1;
         }
-        let mut moved = 0;
-        for (id, mut node) in ids.as_slice().iter().zip(nodes.iter_shared()) {
-            if !in_world(&node) {
-                continue;
-            }
-            // Bound per step only: moving a node runs its transform notifications, which may ask this history.
-            let Some(s) = this.bind().history.sample_at(*id, tick) else {
-                continue;
-            };
-            let held = Held {
-                id: *id,
-                position: node.get_global_position(),
-                rotation: rotation_of(&node),
-                node: node.clone(),
-            };
-            this.bind_mut().held.push(held);
-            let p = s.position;
-            place(&mut node, Vector3::new(p.x, p.y, p.z), s.rotation);
-            moved += 1;
-        }
-        moved
+        let rows = ids.as_slice().iter().copied().zip(nodes.iter_shared());
+        rewind_rows(this, rows.map(|(id, node)| (id, Body::Solid(node))), tick)
     }
 
     /// Puts every entity [method rewind] moved back, except one taken out of the tree since. Returns how many were held.
@@ -165,8 +199,8 @@ impl GSSimNetHistory {
         let held = std::mem::take(&mut this.bind_mut().held);
         let count = held.len() as i64;
         for mut h in held {
-            if in_world(&h.node) {
-                place(&mut h.node, h.position, h.rotation);
+            if h.body.in_world() {
+                h.body.place(h.position, h.rotation);
             }
         }
         count
@@ -207,4 +241,42 @@ impl GSSimNetHistory {
         crate::calls::hit("GSSimNetHistory.sample_count");
         self.history.samples() as i64
     }
+}
+
+impl GSSimNetHistory {
+    /// Whether a rewind is still held.
+    pub(crate) fn is_holding(&self) -> bool {
+        !self.held.is_empty()
+    }
+}
+
+/// Moves each entity of [param rows] to where it was at [param tick], holding where it stood. How many moved.
+pub(crate) fn rewind_rows(
+    mut this: Gd<GSSimNetHistory>,
+    rows: impl Iterator<Item = (i64, Body)>,
+    tick: f64,
+) -> i64 {
+    let mut moved = 0;
+    for (id, mut body) in rows {
+        if !body.in_world() {
+            continue;
+        }
+        // Bound per step only: moving a node runs its transform notifications, which may ask this history.
+        let Some(s) = this.bind().history.sample_at(id, tick) else {
+            continue;
+        };
+        let held = Held {
+            id,
+            position: body.position(),
+            rotation: body.rotation(),
+            body: body.clone(),
+        };
+        this.bind_mut().held.push(held);
+        body.place(
+            Vector3::new(s.position.x, s.position.y, s.position.z),
+            s.rotation,
+        );
+        moved += 1;
+    }
+    moved
 }

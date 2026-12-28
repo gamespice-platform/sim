@@ -47,6 +47,15 @@ class Beast:
 	var pieces: Array[Bit] = []
 
 
+## A [code]GS2DCommand[/code]'s fields.
+class Told:
+	extends RefCounted
+	var move := Vector2.ZERO
+	var aim := Vector2.ZERO
+	var reach := 0.0
+	var buttons := 0
+
+
 static func run(check: Callable) -> void:
 	if not GSSim.has(&"hunger"):
 		return
@@ -63,15 +72,20 @@ static func run(check: Callable) -> void:
 		var tick := rng.randi_range(0, 60)
 		var hunter := _hunter(beasts, tick)
 		hunting += int(hunter >= 0)
-		differ[0] += int(int(native.call(&"first_hunter", beasts, tick, OVERLAP, RATIO, MAW_RATIO)) != hunter)
+		var placed: Object = ClassDB.instantiate(&"GSSimGrid2D")
+		for beast in beasts:
+			for bit in beast.pieces:
+				placed.call(&"place_sized", bit.id, bit.state.position, bit.state.radius)
+		var pairs: PackedInt64Array = native.call(&"prey_pairs", placed, beasts, tick, OVERLAP, RATIO, MAW_RATIO, EDIBLE)
+		differ[0] += int((-1 if pairs.is_empty() else pairs[0]) != hunter)
 		var grid: Object = ClassDB.instantiate(&"GSSimGrid2D")
 		var food := PackedVector2Array()
 		for i in 30:
 			food.append(Vector2(rng.randf_range(-400.0, 400.0), rng.randf_range(-400.0, 400.0)))
 			grid.call(&"place_sized", EDIBLE + i, food[i], 3.0)
-		var feeders := _feeders(beasts, food)
-		feeding += feeders.size()
-		differ[1] += int(native.call(&"feeders", grid, beasts, OVERLAP, EDIBLE) != feeders)
+		var meals := _meals(beasts, food)
+		feeding += meals.size()
+		differ[1] += int(_coded(native.call(&"meals", grid, beasts, OVERLAP, EDIBLE)) != meals)
 		var masses := PackedFloat64Array()
 		var bits := PackedInt64Array()
 		for beast in beasts:
@@ -84,7 +98,7 @@ static func run(check: Callable) -> void:
 				wrote.append(bit.state.flags)
 		differ[2] += int(swept != masses or wrote != bits)
 	check.call(differ[0] == 0 and hunting > 0 and hunting < ROUNDS, "the first hunter is the plain search's (%d of %d rounds had one, %d differ)" % [hunting, ROUNDS, differ[0]])
-	check.call(differ[1] == 0 and feeding > 0, "the feeders are the plain search's (%d, %d rounds differ)" % [feeding, differ[1]])
+	check.call(differ[1] == 0 and feeding > 0, "the meals are the plain search's (%d, %d rounds differ)" % [feeding, differ[1]])
 	check.call(differ[2] == 0, "sweep writes the flags and adds the masses up (%d rounds differ)" % differ[2])
 
 
@@ -96,11 +110,13 @@ static func _roam(native: Object, check: Callable) -> void:
 	var bit := Bit.new()
 	bit.state.mass = 100.0
 	bit.drawn_from = Vector2(-3.0, 0.0)
-	# One piece, aim right at 300 away, 200 a second, half a second; admin bits that say nothing.
-	var row := PackedFloat64Array([1.0, 1.0, 0.0, 300.0, 0.0, 200.0, 0.0])
-	check.call(native.call(&"roam", [bit], row, 7, true) and bit.state.position == Vector2(100.0, 0.0) and bit.state.velocity == Vector2(200.0, 0.0) and bit.state.radius == 40.0 and bit.state.tick == 7, "a piece moves at its top speed")
+	# Nobody's piece, told to go right at 300 away, 200 a second, half a second.
+	var told := Told.new()
+	told.aim = Vector2.RIGHT
+	told.reach = 300.0
+	check.call(native.call(&"roam_piece", bit, null, told, {}, 200.0, 7) and bit.state.position == Vector2(100.0, 0.0) and bit.state.velocity == Vector2(200.0, 0.0) and bit.state.radius == 40.0 and bit.state.tick == 7, "a piece moves at its top speed")
 	check.call(bit.drawn_two_back == Vector2(-3.0, 0.0) and bit.drawn_from == Vector2.ZERO, "and remembers where it was drawn")
-	check.call(not native.call(&"roam", [bit, 4], PackedFloat64Array([2.0, 1.0, 0.0, 300.0, 0.0, 200.0, 0.0]), 8, true) and bit.state.position == Vector2(100.0, 0.0) and bit.state.tick == 7, "a piece that does not read moves nobody")
+	check.call(not native.call(&"roam_piece", RefCounted.new(), null, told, {}, 200.0, 8) and bit.state.position == Vector2(100.0, 0.0) and bit.state.tick == 7, "a piece that does not read moves nobody")
 
 
 static func _beasts(rng: RandomNumberGenerator) -> Array[Beast]:
@@ -147,14 +163,23 @@ static func _hunter(beasts: Array[Beast], tick: int) -> int:
 	return -1
 
 
-static func _feeders(beasts: Array[Beast], food: PackedVector2Array) -> PackedInt64Array:
+## Each piece and food in reach as one number, sorted.
+static func _meals(beasts: Array[Beast], food: PackedVector2Array) -> PackedInt64Array:
 	var out := PackedInt64Array()
 	for beast in beasts:
 		for bit in beast.pieces:
-			for at in food:
-				if bit.state.position.distance_to(at) <= bit.state.radius * OVERLAP:
-					out.append(bit.id)
-					break
+			for i in food.size():
+				if bit.state.position.distance_to(food[i]) <= bit.state.radius * OVERLAP:
+					out.append(bit.id * EDIBLE + EDIBLE + i)
+	out.sort()
+	return out
+
+
+static func _coded(pairs: PackedInt64Array) -> PackedInt64Array:
+	var out := PackedInt64Array()
+	for at in range(0, pairs.size(), 2):
+		out.append(pairs[at] * EDIBLE + pairs[at + 1])
+	out.sort()
 	return out
 
 

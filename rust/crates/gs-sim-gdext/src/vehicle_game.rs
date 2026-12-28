@@ -95,7 +95,7 @@ impl GSSimVehicleRider {
 
     /// A seen rider's body on its seat: upright with the hull, turned `facing_deg` about it, sunk by `drop` along it.
     #[func]
-    fn seated(
+    pub(crate) fn seated(
         mut body: Gd<Node3D>,
         vehicle: Gd<Node3D>,
         attach: NodePath,

@@ -45,7 +45,7 @@ impl GSSimFigureOverlay {
     /// The clip [param source] turns these bones: [param pairs] has each bone with its rotation
     /// track. Told once per clip; the clip is kept until [method forget].
     #[func]
-    fn tracks(&mut self, source: Option<Gd<Animation>>, pairs: PackedInt32Array) {
+    pub(crate) fn tracks(&mut self, source: Option<Gd<Animation>>, pairs: PackedInt32Array) {
         crate::calls::hit("GSSimFigureOverlay.tracks");
         let Some(source) = source else {
             return;
@@ -109,7 +109,7 @@ impl GSSimFigureOverlay {
 
     /// Nothing plays: the next one-shot clip starts from the pose, not from the last one's.
     #[func]
-    fn rest(&mut self) {
+    pub(crate) fn rest(&mut self) {
         crate::calls::hit("GSSimFigureOverlay.rest");
         self.overlay.rest();
     }

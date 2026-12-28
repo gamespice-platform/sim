@@ -46,7 +46,7 @@ macro_rules! names {
         #[allow(non_snake_case)]
         pub(crate) struct Names { $(pub(crate) $n: StringName),* }
         impl Names {
-            fn new() -> Self { Self { $($n: StringName::from(stringify!($n).trim_start_matches("r#"))),* } }
+            pub(crate) fn new() -> Self { Self { $($n: StringName::from(stringify!($n).trim_start_matches("r#"))),* } }
         }
     };
 }
@@ -60,8 +60,7 @@ names! {
     // A controller.
     motor, state, tunables, body, current_command, _previous_state, _started, drive, _external_velocity, _replaying,
     _position_two_back, _before_f, _before_surface, _before_launches, _before_dashes, _before_wall_jumps, _tick,
-    _body_node, _capsule, _apply_collider, _ev_side, event_entity, _last_modifiers, observe_stats, stats, _stats_previous,
-    observe,
+    _body_node, _capsule, _ev_side, event_entity, _last_modifiers, observe_stats, stats, _stats_previous,
     // A state and a command.
     _f, surface, modifiers, airborne_time, tick, pitch, ground_ticks, sprinting, stamina, stamina_exhausted,
     stamina_delay_left, batch_dirty, mark_dirty, buttons, r#move, yaw,
@@ -79,7 +78,7 @@ names! {
     batch_slot_tun_custom, batch_slot_position, batch_slot_velocity, _fill_for, _fill_rev, _fill_scale, _fill_load,
     _fill_buttons, _fill_clean, _fill_speed, load_fraction, _consts_native, _consts_surface, _consts_speed, _consts_c,
     _consts_push, _consts_scales, _mstate, speed_for, _surface, _effects, _effects_clean, _modes, surfaces, perf_caches,
-    idle_fast_path, reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
+    reuse_settled_ground, _rest_valid, _rest_native, _rest_in_script, _rest_surface, _rest_ground_node, _rest_ground_xform,
     _ground_node, batch_body, batch_states, batch_crouch, batch_fill, batch_tun_custom, batch_clocks, _crouch_pending, batch_stand_hulls,
     _body_waits, view_turn, ticks_simulated, settled_ground_ticks, reused_ground_ticks,
     depenetrated_ticks, embedded_ticks, lifted_ticks, stuck_ticks, duplicate_plane_ticks, crease_leg_ticks, split_leg_ticks,
@@ -272,15 +271,14 @@ pub(crate) enum Why {
     Mode,
     Moved,
     Rest,
-    Idle,
     Refill,
     Body,
 }
 
 /// [`Why`]'s names for a report, in order.
-const WHYS: [&str; 14] = [
+const WHYS: [&str; 13] = [
     "script", "room", "objects", "push", "limits", "unsynced", "extras", "tunables", "mode",
-    "moved", "rest", "idle", "refill", "body",
+    "moved", "rest", "refill", "body",
 ];
 
 #[godot_api]
@@ -323,7 +321,7 @@ impl GSSimRosterTick {
     /// Starts [param roster]'s rows from [param from] on in [param batch] (room made beforehand, [param native] its motor
     /// batch), up to the first one the script has to start. Answers that row and the motor ticks started.
     #[func]
-    fn begin_rows(
+    pub(crate) fn begin_rows(
         &mut self,
         mut roster: Gd<Object>,
         mut batch: Gd<Object>,
@@ -356,7 +354,7 @@ impl GSSimRosterTick {
     /// [param batch] has, up to the first one the script has to end. Answers that row, the motor ticks ended, the scene
     /// nodes looked at and the ones moved.
     #[func]
-    fn finish_rows(
+    pub(crate) fn finish_rows(
         &mut self,
         roster: Gd<Object>,
         mut batch: Gd<Object>,
@@ -751,10 +749,6 @@ impl GSSimRosterTick {
         let mut bits = ROW_CONSTS | ROW_CROUCH | ROW_FILL | stand;
         if rest {
             if !field::<bool>(m, &k._rest_native)? {
-                return None;
-            }
-            if buttons == 0 && wish == Vector2::ZERO && field::<bool>(m, &k.idle_fast_path)? {
-                self.asked.set(Why::Idle);
                 return None;
             }
             if field::<StringName>(s, &k.surface)? == field::<StringName>(m, &k._rest_surface)?

@@ -9,12 +9,14 @@ use gs_sim_math::Vec3;
 
 mod deck;
 mod motion;
+mod route;
 #[cfg(test)]
 mod tests;
 mod walk;
 
 pub use deck::{Cell, Change, Deck, Kind, Pace, Tiles};
 pub use motion::{Motion, Pose, Slats};
+pub use route::{Point, Route, Way};
 pub use walk::Walk;
 
 /// Groups a set takes: a caller's typo must not allocate without bound.

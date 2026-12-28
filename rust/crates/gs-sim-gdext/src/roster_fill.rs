@@ -106,6 +106,19 @@ impl GSSimRosterFill {
         self.rows.clear();
     }
 
+    /// Each of [param ids]' waiting commands in [param commands] into [param out], in order; [param none] for a player
+    /// without any. [param out] already has a place for every id.
+    #[func]
+    fn pairs(&self, commands: AnyDictionary, ids: AnyArray, none: Variant, out: AnyArray) {
+        crate::calls::hit("GSSimRosterFill.pairs");
+        // `AnyArray` has no `set`; the engine's own, on the Variant, writes to the same array.
+        let target = out.to_variant();
+        for (i, id) in ids.iter_shared().enumerate() {
+            let pair = commands.get(&id).unwrap_or_else(|| none.clone());
+            target.call("set", &[(i as i64).to_variant(), pair]);
+        }
+    }
+
     /// Lets go of every player's objects; the next pass takes them again.
     #[func]
     fn clear(&mut self) {

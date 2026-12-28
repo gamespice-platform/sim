@@ -1,0 +1,14 @@
+//! Weapon effects drawn on the gun and shared by the weapon packs: the aim, the pull out of a wall, the charge ball,
+//! the laser sight, a reload's magazine and its step, and the pass that draws the gun over a wall.
+
+pub(crate) mod aim;
+mod charge;
+mod laser;
+mod magazine;
+mod overlay;
+#[cfg(feature = "arms")]
+mod pull;
+#[cfg(feature = "arms")]
+mod push;
+mod reload_step;
+mod world_round;

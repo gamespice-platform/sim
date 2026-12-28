@@ -1,6 +1,6 @@
 //! The twins of `GSPlayerRagdoll`'s per-step passes over its own parts (gs-player-char):
-//! `_keep_joined` (`links`, `keep_joined`), `_drive_to_clip` (`drives`, `drive`),
-//! `_cap_limb_spin` (`cap_spins`) and the push of `_keep_tipping` (`tip_plank`).
+//! the joint pass (`links`, `keep_joined`), the clip drive (`drives`, `drive`),
+//! the spin cap (`cap_spins`) and the push of `_keep_tipping` (`tip_plank`).
 //!
 //! Each reads and writes the engine in the script's order, in the engine's `f32` with the script's
 //! `f64` scalars rounded where the script's are, so every body is left as the script leaves it.
@@ -119,7 +119,7 @@ impl GSSimRagdollPose {
         true
     }
 
-    /// `_keep_joined`: brings parts back to the ones they hang from, trunk outwards. True if any moved.
+    /// the joint pass: brings parts back to the ones they hang from, trunk outwards. True if any moved.
     #[func]
     pub(super) fn keep_joined(&mut self, hold_walls: bool, mask: u32) -> bool {
         crate::calls::hit("GSSimRagdollPose.keep_joined");
@@ -209,7 +209,7 @@ impl GSSimRagdollPose {
         true
     }
 
-    /// `_drive_to_clip`'s joints: each turns toward its clip's pose at [param age], closing
+    /// the clip drive's joints: each turns toward its clip's pose at [param age], closing
     /// [param grip] of the way, and the parent gives back what the child gains.
     #[func]
     pub(super) fn drive(&mut self, age: f64, grip: f64) {
@@ -262,7 +262,7 @@ impl GSSimRagdollPose {
         }
     }
 
-    /// `_cap_limb_spin`: every planned part but the first turns no faster than [param ceiling].
+    /// the spin cap: every planned part but the first turns no faster than [param ceiling].
     #[func]
     pub(super) fn cap_spins(&mut self, ceiling: f64) {
         crate::calls::hit("GSSimRagdollPose.cap_spins");
@@ -286,6 +286,19 @@ impl GSSimRagdollPose {
     #[func]
     fn tip_plank(&mut self, size: Vector3, middle: Vector3, axis: Vector3, pivot: Vector3) -> bool {
         crate::calls::hit("GSSimRagdollPose.tip_plank");
+        self.tip(size, middle, axis, pivot)
+    }
+}
+
+impl GSSimRagdollPose {
+    /// [method tip_plank], for the native step.
+    pub(super) fn tip(
+        &mut self,
+        size: Vector3,
+        middle: Vector3,
+        axis: Vector3,
+        pivot: Vector3,
+    ) -> bool {
         let Some(first) = self.bodies.first().filter(|b| b.is_instance_valid()) else {
             return false;
         };

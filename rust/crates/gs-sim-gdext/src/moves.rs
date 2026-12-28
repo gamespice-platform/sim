@@ -168,7 +168,7 @@ impl GSSimMove {
     /// gives back.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn apply(
+    pub(crate) fn apply(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         to_figure: Transform3D,

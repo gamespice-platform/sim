@@ -282,6 +282,43 @@ fn boxes_sweep(
     ))
 }
 
+/// The first of `boxes` a sweep meets (`GSFpsHullBody.sweep` past the world's answer), its id [`HULL_ID_BASE`] + its
+/// index; `near` and `near_index` are scratch.
+pub fn nearest_hull(
+    from: Vec3,
+    motion: Vec3,
+    height: f64,
+    radius: f64,
+    boxes: &[Aabb],
+    near: &mut Vec<Aabb>,
+    near_index: &mut Vec<usize>,
+) -> Option<Hit> {
+    if boxes.is_empty() {
+        return None;
+    }
+    let half = Vec3::new(radius as f32, (height * 0.5) as f32, radius as f32);
+    let lo = from - half;
+    let hi = from + half;
+    let end = from + motion;
+    let skin = Vec3::new(1.0, 1.0, 1.0).scale(1e-3);
+    let pos = vmin(lo, end - half) - skin;
+    let swept = Aabb {
+        pos,
+        size: (vmax(hi, end + half) + skin) - pos,
+    };
+    near.clear();
+    near_index.clear();
+    for (i, b) in boxes.iter().enumerate() {
+        if b.intersects(&swept) {
+            near.push(*b);
+            near_index.push(i);
+        }
+    }
+    let (mut other, k) = boxes_sweep(from, motion, height, radius, near)?;
+    other.collider_id = HULL_ID_BASE + near_index[k] as i64;
+    Some(other)
+}
+
 /// One move's queries: the body, the space it asks, the hulls beside it, and what the script would have counted.
 pub struct Mover<'a, S: Space> {
     pub body: &'a mut Body,
@@ -326,40 +363,23 @@ impl<'a, S: Space> Mover<'a, S> {
         if world.hit {
             self.counters.world_touches += 1;
         }
-        if boxes.is_empty() {
-            return world;
-        }
-        let half = Vec3::new(radius as f32, (height * 0.5) as f32, radius as f32);
-        let lo = from - half;
-        let hi = from + half;
-        let end = from + motion;
-        let skin = Vec3::new(1.0, 1.0, 1.0).scale(1e-3);
-        let pos = vmin(lo, end - half) - skin;
-        let swept = Aabb {
-            pos,
-            size: (vmax(hi, end + half) + skin) - pos,
-        };
-        self.near.clear();
-        self.near_index.clear();
-        for (i, b) in boxes.iter().enumerate() {
-            if b.intersects(&swept) {
-                self.near.push(*b);
-                self.near_index.push(i);
+        let near = nearest_hull(
+            from,
+            motion,
+            height,
+            radius,
+            boxes,
+            &mut self.near,
+            &mut self.near_index,
+        );
+        match near {
+            Some(other) if !(world.hit && world.fraction <= other.fraction) => {
+                self.counters.hull_stops += 1;
+                self.counters.hull_blocks += 1;
+                other
             }
+            _ => world,
         }
-        if self.near.is_empty() {
-            return world;
-        }
-        let Some((mut other, k)) = boxes_sweep(from, motion, height, radius, &self.near) else {
-            return world;
-        };
-        if world.hit && world.fraction <= other.fraction {
-            return world;
-        }
-        self.counters.hull_stops += 1;
-        self.counters.hull_blocks += 1;
-        other.collider_id = HULL_ID_BASE + self.near_index[k] as i64;
-        other
     }
 
     pub(crate) fn rest_contact(&mut self, at: Vec3, height: f64, radius: f64) -> Hit {

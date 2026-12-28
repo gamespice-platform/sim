@@ -89,12 +89,23 @@ impl Objective {
     }
 }
 
+/// A game's own answer to which teams may act on an objective, in place of the set's `requires_owned`.
+#[derive(Clone, Copy, Debug)]
+pub struct TeamGate {
+    /// Bit `t` set: team `t` may.
+    pub teams: u64,
+    /// The def's own teams are not looked at any more.
+    pub whole: bool,
+}
+
 /// The set and the manager's own state. Every call that can say something appends it to `out`, followed by what the
 /// manager says on a completion (`round_met`, `all_captured`).
 #[derive(Clone, Debug, Default)]
 pub struct Set {
     pub rules: Rules,
     pub objectives: Vec<Objective>,
+    /// By place, where the game answers for an objective; short or `None` where it does not.
+    pub team_gates: Vec<Option<TeamGate>>,
     round: Vec<usize>,
     announced_sweep: i64,
 }
@@ -104,6 +115,7 @@ impl Set {
         Self {
             rules,
             objectives: defs.into_iter().map(Objective::new).collect(),
+            team_gates: Vec::new(),
             round: Vec::new(),
             announced_sweep: 0,
         }
@@ -138,7 +150,8 @@ impl Set {
         if i >= self.objectives.len() {
             return None;
         }
-        let gate = self.gate(i);
+        let own = self.team_gates.get(i).copied().flatten();
+        let gate = own.map_or_else(|| self.gate(i), |g| g.teams);
         let mut said = Vec::new();
         let o = &mut self.objectives[i];
         let def = std::mem::take(&mut o.def);
@@ -148,6 +161,7 @@ impl Set {
                 def: &def,
                 rules: &self.rules,
                 gate,
+                gate_only: own.is_some_and(|g| g.whole),
                 out: &mut said,
             },
         );
@@ -211,42 +225,77 @@ impl Set {
         });
     }
 
+    /// The carrier of flag `i` where they stand on the area they score at and may: `_check_flag_captures` for one flag.
+    pub fn capturer(&self, i: usize, people: People) -> Option<i64> {
+        let State::Flag(flag) = &self.objectives.get(i)?.state else {
+            return None;
+        };
+        if flag.state != FlagState::Carried {
+            return None;
+        }
+        let team = flag.carrier_team;
+        let def = &self.objectives[i].def;
+        let target = if def.flag_capture_at_own_stand {
+            self.objectives
+                .iter()
+                .find(|o| o.def.kind == Kind::Flag && o.def.initial_team == team)
+                .and_then(|o| o.def.area)
+        } else {
+            def.flag_capture_area.or(def.area)
+        }?;
+        let carrier = flag.carrier?;
+        if !target.contains(people.get(carrier)?.at) {
+            return None;
+        }
+        let own_away = def.flag_requires_own_at_home
+            && self.objectives.iter().enumerate().any(|(n, o)| {
+                n != i
+                    && o.def.initial_team == team
+                    && matches!(&o.state, State::Flag(f) if f.state != FlagState::Home)
+            });
+        (!own_away).then_some(carrier)
+    }
+
+    /// The first of the living, in order, who takes or returns flag `i` by standing on it. Nobody who carries one does.
+    pub fn touch_near(&mut self, i: usize, people: People, out: &mut Vec<Event>) -> Touch {
+        let Some(Objective {
+            def,
+            state: State::Flag(flag),
+            ..
+        }) = self.objectives.get(i)
+        else {
+            return Touch::Refused;
+        };
+        let (at, reach) = (flag.at, def.flag_touch_radius);
+        let near: Vec<i64> = people
+            .0
+            .iter()
+            .filter(|p| f64::from(p.at.distance_to(at)) <= reach)
+            .map(|p| p.key)
+            .filter(|&key| !self.carries(key))
+            .collect();
+        for key in near {
+            let got = self.touch(i, key, people, out);
+            if !matches!(got, Touch::Refused) {
+                return got;
+            }
+        }
+        Touch::Refused
+    }
+
+    fn carries(&self, key: i64) -> bool {
+        self.objectives.iter().any(|o| {
+            matches!(&o.state, State::Flag(f)
+                if f.state == FlagState::Carried && f.carrier == Some(key))
+        })
+    }
+
     /// The flags' captures and the sweep's release, after every objective advanced.
     pub fn finish_advance(&mut self, people: People, out: &mut Vec<Event>) {
         for i in 0..self.objectives.len() {
-            let State::Flag(flag) = &self.objectives[i].state else {
-                continue;
-            };
-            if flag.state != FlagState::Carried {
-                continue;
+            if let Some(carrier) = self.capturer(i, people) {
+                self.capture(i, Some(carrier), out);
             }
-            let (team, carrier) = (flag.carrier_team, flag.carrier);
-            let def = &self.objectives[i].def;
-            let target = if def.flag_capture_at_own_stand {
-                self.objectives
-                    .iter()
-                    .find(|o| o.def.kind == Kind::Flag && o.def.initial_team == team)
-                    .and_then(|o| o.def.area)
-            } else {
-                def.flag_capture_area.or(def.area)
-            };
-            let Some(target) = target else { continue };
-            let Some(p) = carrier.and_then(|k| people.get(k)) else {
-                continue;
-            };
-            if !target.contains(p.at) {
-                continue;
-            }
-            let own_away = def.flag_requires_own_at_home
-                && self.objectives.iter().enumerate().any(|(n, o)| {
-                    n != i
-                        && o.def.initial_team == team
-                        && matches!(&o.state, State::Flag(f) if f.state != FlagState::Home)
-                });
-            if own_away {
-                continue;
-            }
-            self.capture(i, carrier, out);
         }
         if self.announced_sweep != 0 && !self.owns_everything(self.announced_sweep) {
             self.announced_sweep = 0;

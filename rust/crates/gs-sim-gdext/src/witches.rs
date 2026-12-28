@@ -7,7 +7,16 @@
 //! (`gs_sim_witches`; the game's `headless_native_witches` and its `witch_verify` hold the two
 //! together). The script keeps the gaze, the meter and the signals.
 
+mod audio;
+mod draw;
+mod figure;
+mod people;
+mod scare_view;
+mod scares;
+mod watch_all;
+
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use godot::classes::{PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
@@ -35,7 +44,41 @@ fn gv(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-#[derive(Default)]
+/// `watch`'s [`CONFIG_F`] config floats as the kernel's settings; none for another count.
+fn config_of(c: &[f64]) -> Option<Config> {
+    if c.len() != CONFIG_F {
+        return None;
+    }
+    Some(Config {
+        speed_scale: c[0],
+        head_sweep: c[1] != 0.0,
+        door_seconds: c[2],
+        sight_scale: c[3],
+        flashlight_sight: c[4],
+        cone_scale: c[5],
+        exposure_rate: c[6],
+        opening_ease: c[7],
+        opening_levels: c[8] as i64,
+        flashlight_exposure: c[9],
+        crouch_exposure: c[10],
+        still_exposure: c[11],
+        listen_hearing: c[12],
+        light_range: c[13],
+        hear_walls: c[14],
+        reaction_seconds: c[15],
+        alert_seconds: c[16],
+        listens: c[17] != 0.0,
+        listen_seconds: c[18],
+        listen_confirm: c[19],
+        listen_cooldown: c[20],
+        turn_delay: c[21],
+        chase_seconds: c[22],
+        turn_rate: c[23],
+        chase_speed: c[24],
+    })
+}
+
+#[derive(Clone, Default)]
 struct Witches {
     loops: Vec<Loop>,
     doors: Vec<Rid>,
@@ -45,7 +88,8 @@ struct Witches {
 #[derive(GodotClass)]
 #[class(base = RefCounted)]
 pub struct GSSimWitches {
-    levels: HashMap<i64, Witches>,
+    levels: HashMap<i64, Rc<Witches>>,
+    hooks: watch_all::Hooks,
     ray: Gd<PhysicsRayQueryParameters3D>,
     states: Vec<Option<Gaze>>,
     out: Vec<Watched>,
@@ -58,6 +102,7 @@ impl IRefCounted for GSSimWitches {
         ray.set_collision_mask(LAYER_WORLD);
         Self {
             levels: HashMap::new(),
+            hooks: watch_all::Hooks::default(),
             ray,
             states: Vec::new(),
             out: Vec::new(),
@@ -74,10 +119,17 @@ struct Caster<'a> {
     /// The open door the ray's exclusions were last set for (`None`: not set this call).
     set_for: Option<i32>,
     casts: i64,
+    /// A game's own line of sight, and the player it asks for; the ray is not cast then.
+    asked: Option<(&'a Callable, &'a Gd<Object>)>,
 }
 
 impl witches::Rays for Caster<'_> {
     fn clear(&mut self, from: Vec3, to: Vec3, open_door: i32) -> bool {
+        if let Some((clear, player)) = self.asked {
+            return clear
+                .callv(&varray![gv(from), gv(to), player, i64::from(open_door)])
+                .booleanize();
+        }
         let Some(space) = self.space.as_mut() else {
             return true;
         };
@@ -109,7 +161,7 @@ impl GSSimWitches {
     #[func]
     fn clear_level(&mut self, key: i64) {
         crate::calls::hit("GSSimWitches.clear_level");
-        self.levels.insert(key, Witches::default());
+        self.levels.insert(key, Rc::default());
     }
 
     /// Forgets level [param key] altogether (a level freed).
@@ -143,22 +195,24 @@ impl GSSimWitches {
         cone: f64,
     ) {
         crate::calls::hit("GSSimWitches.add_witch");
-        self.levels.entry(key).or_default().loops.push(Loop {
-            points: points.as_slice().iter().map(|p| v3(*p)).collect(),
-            lengths: lengths.as_slice().to_vec(),
-            doors: doors.as_slice().to_vec(),
-            total,
-            speed,
-            sight,
-            cone,
-        });
+        Rc::make_mut(self.levels.entry(key).or_default())
+            .loops
+            .push(Loop {
+                points: points.as_slice().iter().map(|p| v3(*p)).collect(),
+                lengths: lengths.as_slice().to_vec(),
+                doors: doors.as_slice().to_vec(),
+                total,
+                speed,
+                sight,
+                cone,
+            });
     }
 
     /// Level [param key]'s door bodies by slot (`LmLevel.door_rid`; an invalid RID excludes nothing).
     #[func]
     fn set_doors(&mut self, key: i64, rids: Array<Rid>) {
         crate::calls::hit("GSSimWitches.set_doors");
-        self.levels.entry(key).or_default().doors = rids.iter_shared().collect();
+        Rc::make_mut(self.levels.entry(key).or_default()).doors = rids.iter_shared().collect();
     }
 
     /// How many witches level [param key] has.
@@ -197,40 +251,13 @@ impl GSSimWitches {
         };
         let c = config.as_slice();
         let pl = player.as_slice();
-        if c.len() != CONFIG_F || pl.len() != PLAYER_F {
+        let (Some(cfg), PLAYER_F) = (config_of(c), pl.len()) else {
             godot_error!(
                 "GSSimWitches.watch: config has {} floats (want {CONFIG_F}), player {} (want {PLAYER_F})",
                 c.len(),
                 pl.len()
             );
             return PackedFloat64Array::new();
-        }
-        let cfg = Config {
-            speed_scale: c[0],
-            head_sweep: c[1] != 0.0,
-            door_seconds: c[2],
-            sight_scale: c[3],
-            flashlight_sight: c[4],
-            cone_scale: c[5],
-            exposure_rate: c[6],
-            opening_ease: c[7],
-            opening_levels: c[8] as i64,
-            flashlight_exposure: c[9],
-            crouch_exposure: c[10],
-            still_exposure: c[11],
-            listen_hearing: c[12],
-            light_range: c[13],
-            hear_walls: c[14],
-            reaction_seconds: c[15],
-            alert_seconds: c[16],
-            listens: c[17] != 0.0,
-            listen_seconds: c[18],
-            listen_confirm: c[19],
-            listen_cooldown: c[20],
-            turn_delay: c[21],
-            chase_seconds: c[22],
-            turn_rate: c[23],
-            chase_speed: c[24],
         };
         let p = Player {
             noise: pl[0],
@@ -270,6 +297,7 @@ impl GSSimWitches {
             doors: &level.doors,
             set_for: None,
             casts: 0,
+            asked: None,
         };
         witches::watch(
             &cfg,

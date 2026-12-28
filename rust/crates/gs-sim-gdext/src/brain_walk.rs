@@ -327,3 +327,36 @@ impl GSSimBotMind {
         PackedFloat64Array::from(row)
     }
 }
+
+/// `GSBotClimb`: one ladder ride for a caller that steers without a mind.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimBotClimb {
+    climb: Climb,
+}
+
+#[godot_api]
+impl GSSimBotClimb {
+    /// The ladder in the box at `pos`, `size` across, landing at `to`, ridden from `since`.
+    #[func]
+    fn begin(&mut self, pos: Vector3, size: Vector3, to: Vector3, since: f64) {
+        crate::calls::hit("GSSimBotClimb.begin");
+        self.climb = Climb::new(v3(pos), v3(size), v3(to), since);
+    }
+
+    /// `GSBotClimb.step`'s answer.
+    #[func]
+    fn step(&mut self, at: Vector3, now: f64) -> VarDictionary {
+        crate::calls::hit("GSSimBotClimb.step");
+        let mut out = VarDictionary::new();
+        let Some(step) = self.climb.step(v3(at), now) else {
+            out.set("done", true);
+            return out;
+        };
+        out.set("yaw", step.yaw);
+        out.set("move", Vector2::new(0.0, step.forward as f32));
+        out.set("jump", step.jump);
+        out.set("done", false);
+        out
+    }
+}

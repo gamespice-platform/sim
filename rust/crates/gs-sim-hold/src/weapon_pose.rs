@@ -18,11 +18,11 @@ const BREATH_HZ: f64 = 0.23;
 const BREATH_HIP_DEGREES: f64 = 0.7;
 const BREATH_HIP_REACH: f64 = 0.004;
 
-fn lerpf(a: f64, b: f64, w: f64) -> f64 {
+pub(crate) fn lerpf(a: f64, b: f64, w: f64) -> f64 {
     a + (b - a) * w
 }
 
-fn move_toward(from: f64, to: f64, by: f64) -> f64 {
+pub(crate) fn move_toward(from: f64, to: f64, by: f64) -> f64 {
     if (to - from).abs() <= by {
         to
     } else {
@@ -30,18 +30,18 @@ fn move_toward(from: f64, to: f64, by: f64) -> f64 {
     }
 }
 
-fn smoothing(step: f64, rate: f64) -> f64 {
+pub(crate) fn smoothing(step: f64, rate: f64) -> f64 {
     1.0 - (-maxf(0.0, rate) * step).exp()
 }
 
-fn ease(w: f64) -> f64 {
+pub(crate) fn ease(w: f64) -> f64 {
     let w = clampf(w, 0.0, 1.0);
     w * w * (3.0 - 2.0 * w)
 }
 
 /// A critically damped spring over `t`; the script returns it in a `Vector2`,
 /// so both halves are rounded to f32.
-fn critical(x: f64, v: f64, omega: f64, t: f64) -> (f64, f64) {
+pub(crate) fn critical(x: f64, v: f64, omega: f64, t: f64) -> (f64, f64) {
     let decay = (-omega * t).exp();
     let c = v + omega * x;
     (

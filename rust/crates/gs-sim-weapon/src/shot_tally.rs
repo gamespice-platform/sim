@@ -1,8 +1,12 @@
 //! Shots fired against damage applied, per shooter, and why a shot that touched nobody missed: Fatal Contact's
 //! `fc_shot_stats.gd`. Distances are the script's floats: `f32` measures widened to `f64`.
 
+use crate::bullet::{V3, dot, length, scale, sub};
+
 /// Metres from a player's body axis that still count as on line.
 pub const BODY_RADIUS: f64 = 0.3;
+/// How far off a pellet's line an impact may lie and still be that pellet's, metres.
+const IMPACT_SLACK: f64 = 0.02;
 /// On-line misses kept.
 pub const KEEP: usize = 32;
 
@@ -119,9 +123,98 @@ impl Tally {
     }
 }
 
+/// How far the pellet along `dir` flew before the level stopped it; infinite when nothing did.
+fn impact_along(origin: V3, dir: V3, impacts: &[V3]) -> f64 {
+    let mut best = f64::INFINITY;
+    for at in impacts {
+        let v = sub(*at, origin);
+        let t = f64::from(dot(v, dir));
+        if t >= 0.0 && t < best && f64::from(length(sub(v, scale(dir, t)))) <= IMPACT_SLACK {
+            best = t;
+        }
+    }
+    best
+}
+
+/// The living one of `chests` nearest the line along `dir`, when it is within `radius`; the first of two as near.
+/// `alive` is asked from the nearest outward, so mostly once.
+fn on_line(
+    origin: V3,
+    dir: V3,
+    radius: f64,
+    chests: &[(i64, V3)],
+    alive: &mut impl FnMut(i64) -> bool,
+) -> Option<Near> {
+    let mut near: Vec<Near> = chests
+        .iter()
+        .filter_map(|(id, chest)| {
+            let v = sub(*chest, origin);
+            let along = f64::from(dot(v, dir));
+            if along <= 0.0 {
+                return None;
+            }
+            let lateral = f64::from(length(sub(v, scale(dir, along))));
+            (lateral <= radius).then_some(Near {
+                id: *id,
+                lateral,
+                along,
+            })
+        })
+        .collect();
+    near.sort_by(|a, b| a.lateral.total_cmp(&b.lateral));
+    near.into_iter().find(|n| alive(n.id))
+}
+
+/// The pellet of a missed shot that most needs explaining, as the player it went through and how far it flew: through
+/// a torso and unstopped, else through a torso and stopped short; none when no pellet's line meets one.
+pub fn judge(
+    origin: V3,
+    pellets: &[V3],
+    impacts: &[V3],
+    radius: f64,
+    chests: &[(i64, V3)],
+    mut alive: impl FnMut(i64) -> bool,
+) -> Option<(Near, f64)> {
+    let mut out = None;
+    for dir in pellets {
+        let Some(near) = on_line(origin, *dir, radius, chests, &mut alive) else {
+            continue;
+        };
+        let impact = impact_along(origin, *dir, impacts);
+        if impact >= near.along - BODY_RADIUS {
+            return Some((near, impact));
+        }
+        out = out.or(Some((near, impact)));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_miss_is_judged_by_the_pellet_that_needs_explaining() {
+        let chests = [
+            (3, [0.1, 0.0, 5.0]),
+            (4, [0.0, 0.0, 9.0]),
+            (5, [9.0, 0.0, 0.0]),
+        ];
+        let (z, x, up) = ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+        let seen = |pellets: &[V3], impacts: &[V3], dead: i64| {
+            judge([0.0; 3], pellets, impacts, 0.3, &chests, |id| id != dead)
+                .map(|(near, impact)| (near.id, near.along, impact))
+        };
+        let free = f64::INFINITY;
+        assert_eq!(seen(&[z], &[], 0), Some((4, 9.0, free)));
+        assert_eq!(seen(&[z], &[], 4), Some((3, 5.0, free)));
+        assert_eq!(seen(&[up], &[], 0), None);
+        assert_eq!(seen(&[[-1.0, 0.0, 0.0]], &[], 0), None);
+        let wall = [[0.0, 0.0, 2.0]];
+        assert_eq!(seen(&[z], &wall, 0), Some((4, 9.0, 2.0)));
+        assert_eq!(seen(&[z, x], &wall, 0), Some((5, 9.0, free)));
+        assert_eq!(seen(&[z, up], &wall, 0), Some((4, 9.0, 2.0)));
+    }
 
     fn near(lateral: f64, along: f64) -> Option<Near> {
         Some(Near {

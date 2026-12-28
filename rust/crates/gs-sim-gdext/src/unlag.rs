@@ -117,6 +117,35 @@ impl GSSimUnlagRing {
         }
     }
 
+    /// Records tick [param tick] for everybody in [param players], whatever the game keys them by, under their
+    /// `entity_id`; standing, since a game that asks only for a position needs no crouch.
+    #[func]
+    fn record_seated(&mut self, tick: i64, players: godot::builtin::AnyDictionary, cut: f64) {
+        crate::calls::hit("GSSimUnlagRing.record_seated");
+        let seat = [
+            StringName::from("entity_id"),
+            StringName::from("controller"),
+            StringName::from("state"),
+            StringName::from("position"),
+        ];
+        for player in players.values_shared() {
+            let Ok(player) = player.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            let Ok(id) = player.get(&seat[0]).try_to::<i64>() else {
+                continue;
+            };
+            let feet = player
+                .get(&seat[1])
+                .try_to::<Gd<Object>>()
+                .and_then(|c| c.get(&seat[2]).try_to::<Gd<Object>>())
+                .and_then(|s| s.get(&seat[3]).try_to::<Vector3>());
+            if let Ok(feet) = feet {
+                self.rings.record(tick, id, feet.to_array(), 0.0, cut);
+            }
+        }
+    }
+
     /// Where player [param id] was at fractional tick [param at]; null when not recorded.
     #[func]
     fn position_at(&self, id: i64, at: f64) -> Variant {

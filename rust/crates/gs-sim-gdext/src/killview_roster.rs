@@ -1,10 +1,29 @@
 //! `GSSimKillViewBatch.take`: the kill view's samples of every settled player due, in one call over the players' own
-//! objects. Fatal Contact's `fc_killview_server.gd` `record` and `fc_killview_native.gd` `add`, `Row.is_for`, `Row.sync`
-//! and `_cone` are the specification: a player any of them would treat otherwise is left, by id, for that script.
+//! objects, whose rows are written here when anything they hold moved. A player this cannot record (not watched yet, a
+//! mirror, a camera of his own, a state a script wrote) is left, by id: Fatal Contact's `fc_killview_native.gd` watches
+//! him and asks again, and its `fc_killview_server.gd` builds the sample of the ones left after that.
 
+use crate::killview::AUX;
 use crate::killview_batch::{GSSimKillViewBatch, told_view};
 use crate::roster_tick::{field, is};
+use godot::builtin::AnyDictionary;
 use godot::prelude::*;
+
+/// `fc_kill_pov.gd`'s aux layout, its signed-recoil flag and the field of view of a client that reported none.
+const WEAPON: usize = 0;
+const ADS: usize = 1;
+const FIRE_SEQ: usize = 2;
+const FIRE_KIND: usize = 3;
+const MAG: usize = 4;
+const RESERVE: usize = 5;
+const HITS: usize = 7;
+const KICK_PITCH: usize = 8;
+const KICK_YAW: usize = 9;
+const FLAGS: usize = 10;
+const SIGNED: f32 = 4.0;
+const DEFAULT_FOV: f64 = 83.6;
+/// Counts in an aux float wrap here, where a float still holds them.
+const COUNTS: i64 = 4096;
 
 /// The cone of a weapon whose state is lent to gs-sim.
 const LENT: f64 = -1.0;
@@ -12,9 +31,9 @@ const LENT: f64 = -1.0;
 macro_rules! names {
     ($($n:ident),* $(,)?) => {
         /// The script names read here, made once.
-        struct Names { $($n: StringName),* }
+        pub(crate) struct Names { $($n: StringName),* }
         impl Names {
-            fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
+            pub(crate) fn new() -> Self { Self { $($n: StringName::from(stringify!($n))),* } }
         }
     };
 }
@@ -29,6 +48,8 @@ names! {
     // Its rig, arsenal, marks and sizes.
     fire_seq, fire_kind, _revision_box, _current, spread_rules, enabled, idle_lent, cooling_lent, rev, stand_height,
     crouch_height, radius,
+    // The held weapon, its def, the ammunition and the marks.
+    _slots, def, id, magazine, ammo_type, _ammo, _pools, hits, kick, fov,
 }
 
 thread_local! {
@@ -43,11 +64,12 @@ pub(crate) struct Watched {
     tunables: Gd<Object>,
     player_marks: Gd<Object>,
     rig_marks: Gd<Object>,
-    /// What the row was last written from, and whether a weapon is held; `None` until settled.
+    /// What the row was last written from, and whether a weapon is held; `None` until written.
     settled: Option<(Values, bool)>,
 }
 
-/// What `Row.sync` compares.
+/// What a row is written from: it is written again when any of them moved. The arsenal's revision covers the def, the
+/// magazine and the ammunition.
 #[derive(PartialEq)]
 struct Values {
     revision: i64,
@@ -70,8 +92,7 @@ struct Sample {
 
 #[godot_api(secondary)]
 impl GSSimKillViewBatch {
-    /// Lets [method take] record [param handle] from these objects while they stay the player's own, once
-    /// [method settle] was called.
+    /// Lets [method take] record [param handle] from these objects while they stay the player's own.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn watch(
@@ -98,16 +119,7 @@ impl GSSimKillViewBatch {
         }
     }
 
-    /// [param handle]'s row was just written from its objects as they are; [param armed] says a weapon is held.
-    #[func]
-    fn settle(&mut self, handle: i64, armed: bool) {
-        crate::calls::hit("GSSimKillViewBatch.settle");
-        if let Some(w) = self.eye_mut(handle).and_then(|e| e.watched.as_mut()) {
-            w.settled = NAMES.with(|k| w.values(k)).map(|values| (values, armed));
-        }
-    }
-
-    /// Stores a sample at [param time] of every living player whose turn it is ([method due]) and whose newest sample
+    /// Stores a sample at [param time] of every living player whose turn it is and whose newest sample
     /// is [param gap] seconds old, and notes it in [param newest]. [param tracks] and [param newest] are the ring's own,
     /// by player id. [param told_tick] is the tick whose views were told, or -1; [param loans] allows a lent cone.
     /// Returns the ids left for the script; [method took] counts the others.
@@ -144,8 +156,11 @@ impl GSSimKillViewBatch {
                     }
                 }
             }
-            let seen = tracks
-                .get(id)
+            let track = tracks.get(id);
+            if let Some(track) = &track {
+                NAMES.with(|k| self.refresh(k, slot, track));
+            }
+            let seen = track
                 .and_then(|track| self.watched_at(slot, &track))
                 .and_then(|(handle, w)| {
                     let (cone, view) = NAMES.with(|k| w.look(k, table, slot, told_tick, loans))?;
@@ -188,7 +203,85 @@ impl GSSimKillViewBatch {
     }
 }
 
+impl GSSimKillViewBatch {
+    /// Writes the row of the player recorded into `track` when anything it is written from moved.
+    fn refresh(&mut self, k: &Names, slot: usize, track: &Variant) {
+        let Some((handle, w)) = self.watched_at(slot, track) else {
+            return;
+        };
+        let Some(values) = w.values(k) else {
+            return;
+        };
+        if w.settled.as_ref().is_some_and(|(was, _)| *was == values) {
+            return;
+        }
+        let row = w.row(k, &values);
+        let Some(eye) = self.eye_mut(handle) else {
+            return;
+        };
+        let Some(w) = eye.watched.as_mut() else {
+            return;
+        };
+        match row {
+            Some(row) => {
+                w.settled = Some((values, row.armed));
+                eye.aux = row.aux;
+                eye.body = Some(row.body);
+            }
+            None => w.settled = None,
+        }
+    }
+}
+
+/// A row's values: the aux floats, then fov, stand height, crouch height and radius, and whether a weapon is held.
+struct Row {
+    aux: [f32; AUX],
+    body: [f64; 4],
+    armed: bool,
+}
+
 impl Watched {
+    /// `KillPov.fill_aux` and `KillPov.fov_of` of a player who is no mirror and has no camera, but for what the motor row says.
+    fn row(&self, k: &Names, values: &Values) -> Option<Row> {
+        let mut aux = [0.0; AUX];
+        let slots: AnyDictionary = field(&self.arsenal, &k._slots)?;
+        let held: Option<Gd<Object>> = slots
+            .get(&values.held.to_variant())
+            .and_then(|slot| slot.try_to().ok());
+        if let Some(held) = &held {
+            let def: Gd<Object> = field(held, &k.def)?;
+            aux[WEAPON] = weapon_hash(&field(&def, &k.id)?);
+            if field::<i64>(&def, &k.magazine)? > 0 {
+                aux[MAG] = field::<i64>(held, &k.magazine)? as f32;
+            }
+            let kind: StringName = field(&def, &k.ammo_type)?;
+            if !kind.is_empty() {
+                let pools: AnyDictionary =
+                    field(&field::<Gd<Object>>(&self.arsenal, &k._ammo)?, &k._pools)?;
+                let rounds = pools
+                    .get(&kind.to_variant())
+                    .and_then(|n| n.try_to::<i64>().ok());
+                aux[RESERVE] = rounds.unwrap_or(0) as f32;
+            }
+        }
+        aux[ADS] = f32::from(u8::from(values.aim));
+        aux[FIRE_SEQ] = (values.fire_seq % COUNTS) as f32;
+        aux[FIRE_KIND] = values.fire_kind as f32;
+        aux[HITS] = (field::<i64>(&self.player_marks, &k.hits)? % COUNTS) as f32;
+        let kick: Vector3 = field(&self.rig_marks, &k.kick)?;
+        aux[KICK_PITCH] = kick.x;
+        aux[KICK_YAW] = kick.y;
+        aux[FLAGS] = if kick.z > 0.0 { SIGNED } else { 0.0 };
+        let told: f64 = field(&self.player_marks, &k.fov)?;
+        let [stand, crouch, radius] = values.sizes;
+        let fov = if told > 0.0 { told } else { DEFAULT_FOV };
+        Some(Row {
+            aux,
+            body: [fov, stand, crouch, radius],
+            armed: held.is_some(),
+        })
+    }
+
     fn values(&self, k: &Names) -> Option<Values> {
         if !self.player.is_instance_valid() || !self.weapons.is_instance_valid() {
             return None;
@@ -250,8 +343,8 @@ impl Watched {
         {
             return None;
         }
-        let view = if field::<bool>(p, &k._view_owed)? {
-            if told_tick < 0 || field::<i64>(p, &k._posture_tick)? != told_tick {
+        let view = if told_tick >= 0 && field::<bool>(p, &k._view_owed)? {
+            if field::<i64>(p, &k._posture_tick)? != told_tick {
                 return None;
             }
             None
@@ -282,6 +375,12 @@ impl Watched {
         let cone = self.player.clone().call(&k.spread_degrees, &[]);
         cone.try_to::<f64>().ok()
     }
+}
+
+/// `float(String(id).hash() & 0xFFFFFF)`, the engine's own hash.
+pub(crate) fn weapon_hash(id: &StringName) -> f32 {
+    let hash = id.to_string().to_variant().call("hash", &[]);
+    (hash.try_to::<i64>().unwrap_or(0) & 0xFF_FFFF) as f32
 }
 
 /// A ring's stored time, which a script may have given as an int.

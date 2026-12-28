@@ -44,26 +44,133 @@ fn unpack(rules: &PackedFloat64Array) -> Option<Rules> {
     })
 }
 
+/// The movers told of one at a time: a slot each, and a number for the rows, which know no other ids.
+#[derive(Default)]
+struct Told {
+    /// Id to slot.
+    slots: VarDictionary,
+    ids: Vec<Variant>,
+    numbers: Vec<i64>,
+    at: Vec<Vector3>,
+    goals: Vec<bool>,
+    kinds: Vec<StringName>,
+    next: i64,
+}
+
+impl Told {
+    fn slot(&self, id: &Variant) -> Option<usize> {
+        let slot = self.slots.get(id)?.try_to::<i64>().ok()?;
+        usize::try_from(slot).ok()
+    }
+}
+
+/// The game's own probes; an invalid one skips its verdict.
+struct Probes {
+    nav: Callable,
+    off_nav_distance: f64,
+    reachable: Callable,
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimSpawnWatch {
     watch: Watch,
     rules: Option<Rules>,
+    told: Told,
+    /// A kind's number is its place here.
+    kind_names: Vec<StringName>,
+    /// The ids the last open wanted.
+    wanted: Vec<i64>,
+}
+
+fn number_of(value: &Variant) -> f64 {
+    value
+        .try_to::<f64>()
+        .or_else(|_| value.try_to::<i64>().map(|v| v as f64))
+        .unwrap_or(0.0)
+}
+
+impl GSSimSpawnWatch {
+    fn open_rows(&mut self, ids: &[i64], delta: f64) -> Vec<i64> {
+        let Some(rules) = self.rules else {
+            return Vec::new();
+        };
+        self.wanted = self.watch.open(ids, delta, &rules);
+        self.wanted.clone()
+    }
+
+    /// `[entry, category, seconds]` of each verdict.
+    fn judge_rows(
+        &mut self,
+        at: &[Vector3],
+        goals: &[bool],
+        kinds: &[StringName],
+        players: &PackedVector3Array,
+        probes: &Probes,
+    ) -> Vec<(usize, u8, f64)> {
+        let Some(rules) = self.rules else {
+            return Vec::new();
+        };
+        if self.wanted.is_empty() || at.len() != self.wanted.len() {
+            return Vec::new();
+        }
+        let players: Vec<[f32; 3]> = players.as_slice().iter().map(|p| [p.x, p.y, p.z]).collect();
+        let mut flags: Vec<u8> = goals.iter().map(|&g| if g { GOAL } else { 0 }).collect();
+        let nav = probes.nav.is_valid();
+        let path = probes.reachable.is_valid() && !players.is_empty();
+        if nav || path {
+            for (i, probing) in self.watch.probing(&rules).into_iter().enumerate() {
+                let (Some(&pos), Some(f)) = (at.get(i), flags.get_mut(i)) else {
+                    continue;
+                };
+                if probing && pos.is_finite() && f64::from(pos.y) >= rules.kill_y {
+                    if nav {
+                        let far = number_of(&probes.nav.call(&[pos.to_variant()]));
+                        *f |= NAV_ASKED
+                            | if far > probes.off_nav_distance {
+                                OFF_NAV
+                            } else {
+                                0
+                            };
+                    }
+                    if path {
+                        let reached = probes.reachable.call(&[pos.to_variant()]).booleanize();
+                        *f |= PATH_ASKED | if reached { 0 } else { BLOCKED };
+                    }
+                }
+            }
+        }
+        let seen: Vec<Seen> = at
+            .iter()
+            .zip(&flags)
+            .zip(kinds)
+            .map(|((p, &f), kind)| {
+                let number = match self.kind_names.iter().position(|k| k == kind) {
+                    Some(number) => number,
+                    None => {
+                        self.kind_names.push(kind.clone());
+                        self.kind_names.len() - 1
+                    }
+                };
+                Seen {
+                    at: [p.x, p.y, p.z],
+                    kind: number as u8,
+                    has_goal: f & GOAL != 0,
+                    off_nav: (f & NAV_ASKED != 0).then_some(f & OFF_NAV != 0),
+                    blocked: (f & PATH_ASKED != 0).then_some(f & BLOCKED != 0),
+                }
+            })
+            .collect();
+        self.watch
+            .judge(&seen, &players, &rules)
+            .into_iter()
+            .map(|v| (v.row, v.category as u8, v.seconds))
+            .collect()
+    }
 }
 
 #[godot_api]
 impl GSSimSpawnWatch {
-    #[constant]
-    const GOAL: i64 = GOAL as i64;
-    #[constant]
-    const NAV_ASKED: i64 = NAV_ASKED as i64;
-    #[constant]
-    const OFF_NAV: i64 = OFF_NAV as i64;
-    #[constant]
-    const PATH_ASKED: i64 = PATH_ASKED as i64;
-    #[constant]
-    const BLOCKED: i64 = BLOCKED as i64;
-
     /// Sets the rules [method open] and [method judge] go by: enabled, sample seconds, most per tick,
     /// kill height, stuck radius and seconds, probe seconds, off-nav, unreachable seconds, far
     /// distance and seconds. False when there are not that many.
@@ -101,10 +208,94 @@ impl GSSimSpawnWatch {
     #[func]
     fn open(&mut self, ids: PackedInt64Array, delta: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimSpawnWatch.open");
-        let Some(rules) = self.rules else {
-            return PackedInt64Array::new();
+        PackedInt64Array::from(self.open_rows(ids.as_slice(), delta).as_slice())
+    }
+
+    /// One mover's state, told of one at a time; it is only stored.
+    #[func]
+    fn report(&mut self, id: Variant, at: Vector3, kind: StringName, has_goal: bool) {
+        crate::calls::hit("GSSimSpawnWatch.report");
+        let told = &mut self.told;
+        if let Some(slot) = told.slot(&id) {
+            told.at[slot] = at;
+            told.goals[slot] = has_goal;
+            told.kinds[slot] = kind;
+            return;
+        }
+        told.next += 1;
+        told.slots.set(&id, told.ids.len() as i64);
+        told.ids.push(id);
+        told.numbers.push(told.next);
+        told.at.push(at);
+        told.goals.push(has_goal);
+        told.kinds.push(kind);
+    }
+
+    /// Stops watching a mover told of by [method report].
+    #[func]
+    fn forget(&mut self, id: Variant) {
+        crate::calls::hit("GSSimSpawnWatch.forget");
+        let told = &mut self.told;
+        let Some(slot) = told.slot(&id) else {
+            return;
         };
-        PackedInt64Array::from(self.watch.open(ids.as_slice(), delta, &rules).as_slice())
+        let _ = told.slots.remove(&id);
+        told.ids.swap_remove(slot);
+        told.numbers.swap_remove(slot);
+        told.at.swap_remove(slot);
+        told.goals.swap_remove(slot);
+        told.kinds.swap_remove(slot);
+        if let Some(moved) = told.ids.get(slot) {
+            told.slots.set(moved, slot as i64);
+        }
+    }
+
+    /// A tick of the reported movers: opens, probes and judges. Returns `[id, kind, category,
+    /// seconds, position]` of each verdict.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn advance(
+        &mut self,
+        delta: f64,
+        players: PackedVector3Array,
+        nav: Callable,
+        off_nav_distance: f64,
+        reachable: Callable,
+    ) -> VarArray {
+        crate::calls::hit("GSSimSpawnWatch.advance");
+        let numbers = self.told.numbers.clone();
+        let wanted = self.open_rows(&numbers, delta);
+        let slot_of: std::collections::HashMap<i64, usize> = numbers
+            .iter()
+            .enumerate()
+            .map(|(slot, &number)| (number, slot))
+            .collect();
+        let slots: Vec<usize> = wanted
+            .iter()
+            .filter_map(|n| slot_of.get(n).copied())
+            .collect();
+        let at: Vec<Vector3> = slots.iter().map(|&s| self.told.at[s]).collect();
+        let goals: Vec<bool> = slots.iter().map(|&s| self.told.goals[s]).collect();
+        let kinds: Vec<StringName> = slots.iter().map(|&s| self.told.kinds[s].clone()).collect();
+        let probes = Probes {
+            nav,
+            off_nav_distance,
+            reachable,
+        };
+        let mut out = VarArray::new();
+        for (row, category, seconds) in self.judge_rows(&at, &goals, &kinds, &players, &probes) {
+            let Some(&slot) = slots.get(row) else {
+                continue;
+            };
+            let mut verdict = VarArray::new();
+            verdict.push(&self.told.ids[slot]);
+            verdict.push(&kinds[row].to_variant());
+            verdict.push(&i64::from(category).to_variant());
+            verdict.push(&seconds.to_variant());
+            verdict.push(&at[row].to_variant());
+            out.push(&verdict.to_variant());
+        }
+        out
     }
 
     /// The movers the last [method open] forgot.
@@ -121,54 +312,52 @@ impl GSSimSpawnWatch {
         self.watch.due() as i64
     }
 
-    /// One byte per due row, 1 where its navigation and path are to be probed this time.
+    /// The second half, one entry per id [method open] returned: where it is, whether it has somewhere
+    /// to go and its kind; [param players] are the living players and [param nav] and
+    /// [param reachable] the game's probes, asked for the rows whose turn it is. Returns
+    /// `[entry, kind, category, seconds, position]` of each verdict.
     #[func]
-    fn probing(&self) -> PackedByteArray {
-        crate::calls::hit("GSSimSpawnWatch.probing");
-        let Some(rules) = self.rules else {
-            return PackedByteArray::new();
-        };
-        self.watch
-            .probing(&rules)
-            .into_iter()
-            .map(u8::from)
-            .collect()
-    }
-
-    /// The second half, one entry per id [method open] returned: where it is, its flags and its kind's
-    /// number; [param players] are the living players. Returns three numbers a verdict: the entry, the
-    /// `GSSpawnVerdict.Category` and the seconds.
-    #[func]
+    #[allow(clippy::too_many_arguments)]
     fn judge(
         &mut self,
         at: PackedVector3Array,
-        flags: PackedByteArray,
-        kinds: PackedByteArray,
+        goals: PackedByteArray,
+        kinds: Array<StringName>,
         players: PackedVector3Array,
-    ) -> PackedFloat64Array {
+        nav: Callable,
+        off_nav_distance: f64,
+        reachable: Callable,
+    ) -> VarArray {
         crate::calls::hit("GSSimSpawnWatch.judge");
-        let Some(rules) = self.rules else {
-            return PackedFloat64Array::new();
+        let goals: Vec<bool> = goals.as_slice().iter().map(|&g| g != 0).collect();
+        let kinds: Vec<StringName> = kinds.iter_shared().collect();
+        let probes = Probes {
+            nav,
+            off_nav_distance,
+            reachable,
         };
-        let seen: Vec<Seen> = at
-            .as_slice()
-            .iter()
-            .zip(flags.as_slice())
-            .zip(kinds.as_slice())
-            .map(|((p, &f), &kind)| Seen {
-                at: [p.x, p.y, p.z],
-                kind,
-                has_goal: f & GOAL != 0,
-                off_nav: (f & NAV_ASKED != 0).then_some(f & OFF_NAV != 0),
-                blocked: (f & PATH_ASKED != 0).then_some(f & BLOCKED != 0),
-            })
-            .collect();
-        let players: Vec<[f32; 3]> = players.as_slice().iter().map(|p| [p.x, p.y, p.z]).collect();
-        self.watch
-            .judge(&seen, &players, &rules)
-            .into_iter()
-            .flat_map(|v| [v.row as f64, f64::from(v.category as u8), v.seconds])
-            .collect()
+        let at = at.as_slice();
+        let mut out = VarArray::new();
+        for (row, category, seconds) in self.judge_rows(at, &goals, &kinds, &players, &probes) {
+            let mut verdict = VarArray::new();
+            verdict.push(&(row as i64).to_variant());
+            verdict.push(&kinds[row].to_variant());
+            verdict.push(&i64::from(category).to_variant());
+            verdict.push(&seconds.to_variant());
+            verdict.push(&at[row].to_variant());
+            out.push(&verdict.to_variant());
+        }
+        out
+    }
+
+    /// The kind a number of [method kind_stats] stands for.
+    #[func]
+    fn kind_name(&self, number: i64) -> StringName {
+        crate::calls::hit("GSSimSpawnWatch.kind_name");
+        usize::try_from(number)
+            .ok()
+            .and_then(|i| self.kind_names.get(i).cloned())
+            .unwrap_or_default()
     }
 
     /// The watch's clock.
@@ -181,7 +370,10 @@ impl GSSimSpawnWatch {
     #[func]
     fn tracked(&self) -> i64 {
         crate::calls::hit("GSSimSpawnWatch.tracked");
-        self.watch.tracked() as i64
+        match self.told.ids.len() {
+            0 => self.watch.tracked() as i64,
+            told => told as i64,
+        }
     }
 
     #[func]

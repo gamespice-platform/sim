@@ -19,7 +19,7 @@ use crate::surf_ahead::{CLEARED, GSSimAhead, Plan, Ride, SUM_COUNT, SUM_VIEW_TUR
 use crate::surf_cache::GSSimSurfCache;
 
 /// Values in [`GSSimSurfPilot::setup`]'s `rules`, its callables, and the parts of an origin.
-const RULES: usize = 4;
+const RULES: usize = 6;
 const CALLS: usize = 4;
 const ORIGIN: usize = 5;
 /// Values a path tick has.
@@ -257,6 +257,19 @@ impl Rider for Turn<'_> {
         let policy = self.host.policy.bind();
         policy.action(self.now.position, self.now.velocity)
     }
+
+    fn aim(&mut self, following: &mut i64, ahead: i64) -> Option<(i64, i64)> {
+        let policy = self.host.policy.bind();
+        policy.aim(following, ahead, self.now.position, self.now.velocity)
+    }
+
+    fn off(&mut self, s: &Option<Slot>, target: i64) -> f64 {
+        let Some(slot) = s.as_ref().filter(|_| !self.broken) else {
+            return f64::INFINITY;
+        };
+        let policy = self.host.policy.bind();
+        policy.off(target, at(&slot.c, 0), at(&slot.c, 3))
+    }
 }
 
 #[derive(GodotClass)]
@@ -270,7 +283,8 @@ pub struct GSSimSurfPilot {
 #[godot_api]
 impl GSSimSurfPilot {
     /// Starts a ride. [param policy] knows the actions (`GSSimSurfCache.set_moves`); [param rules] is the horizon, the
-    /// ticks between two checks, and the ticks a turn may simulate for a forecast and for a veto (0: all);
+    /// ticks between two checks, the ticks a turn may simulate for a forecast and for a veto (0: all), 1 for a rolling
+    /// forecast (0: a fresh one each check), and the ticks a tracked action holds (0: no tracking);
     /// [param reference] is the course's heading in degrees. [param calls] are the script's side: `origin()` a copy of
     /// the ridden state (the state, its columns, tunables, extra values, and [reuse, ground ticks, jump button]; no
     /// tunables where the motor cannot ride it), `open()` the body and its [hulls, collision, pass-out],
@@ -290,7 +304,15 @@ impl GSSimSurfPilot {
         self.pilot = Pilot::default();
         self.rules = None;
         self.host = None;
-        let &[horizon, check_every, forecast_budget, veto_budget] = rules.as_slice() else {
+        let &[
+            horizon,
+            check_every,
+            forecast_budget,
+            veto_budget,
+            rolling,
+            track_every,
+        ] = rules.as_slice()
+        else {
             godot_error!("GSSimSurfPilot: the rules are {RULES} values");
             return false;
         };
@@ -311,6 +333,8 @@ impl GSSimSurfPilot {
             forecast_budget,
             veto_budget,
             actions,
+            rolling: rolling != 0,
+            track_every,
         });
         self.host = Some(Host {
             ahead,

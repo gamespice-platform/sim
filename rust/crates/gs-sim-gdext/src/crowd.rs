@@ -6,6 +6,15 @@ use godot::prelude::*;
 use gs_sim_crowd::Grid;
 use gs_sim_math::Vec3;
 
+use crate::gs_npc_ai::npc;
+use crate::names::{names, read};
+
+names!(NpcKeys { instance_id });
+
+thread_local! {
+    static NPC: NpcKeys = NpcKeys::default();
+}
+
 #[inline]
 fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -60,6 +69,25 @@ impl GSSimCrowdGrid {
         for (id, p) in ids.as_slice().iter().zip(at.as_slice()) {
             self.grid.add(*id, v3(*p));
         }
+    }
+
+    /// The whole crowd of a tick: empties the grid, then adds every living `GSNpcInstance` of [param npcs] under its
+    /// `instance_id` where its body stands.
+    #[func]
+    fn fill_npcs(&mut self, npcs: AnyArray) {
+        crate::calls::hit("GSSimCrowdGrid.fill_npcs");
+        self.grid.clear();
+        NPC.with(|k| {
+            for npc in npcs.iter_shared() {
+                let Ok(npc) = npc.try_to::<Gd<Object>>() else {
+                    continue;
+                };
+                if npc::is_alive(&npc) {
+                    let id = read::<i64>(&npc, &k.instance_id);
+                    self.grid.add(id, v3(npc::position(&npc)));
+                }
+            }
+        });
     }
 
     /// [method fill] from each node's global position; a node below [param kill_y] or not at a finite place is
@@ -146,7 +174,7 @@ impl GSSimCrowdGrid {
 
     /// [method separation] for [param id]'s entry, zero when it is not in the grid: one call for two.
     #[func]
-    fn separation_of(
+    pub(crate) fn separation_of(
         &self,
         id: i64,
         from: Vector3,
@@ -169,7 +197,7 @@ impl GSSimCrowdGrid {
     /// [param forward] turned a quarter turn, flat and unit or zero. INF when [param id] is not in
     /// the grid, for the script's own pass.
     #[func]
-    fn spaced_direction(
+    pub(crate) fn spaced_direction(
         &self,
         id: i64,
         here: Vector3,

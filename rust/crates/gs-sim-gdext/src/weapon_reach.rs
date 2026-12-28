@@ -2,6 +2,8 @@
 //! drop's position as one packed column when its drop revision moves ([`GSSimWeaponReach::set_points`]), then asks
 //! per player per tick ([`GSSimWeaponReach::any_within`]); no engine object is read from here.
 
+use godot::builtin::AnyArray;
+use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_weapon::reach;
@@ -43,8 +45,8 @@ impl GSSimWeaponReach {
     }
 }
 
-/// `GSSimPickupReach`: gs-loadout's pickup reach test (`GSPickupField.sweep`). The script hands over the tick's reach
-/// table once ([`GSSimPickupReach::set_table`]: position, radius and height per pickup), then asks per taker
+/// `GSSimPickupReach`: gs-loadout's pickup reach test (`GSPickupField.sweep`). It reads the tick's reach
+/// table off the pickups once ([`GSSimPickupReach::gather`]: position, radius and height per pickup), then asks per taker
 /// ([`GSSimPickupReach::within`]) for the table indices in reach, ascending; availability, tags and taking stay script.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -77,6 +79,37 @@ impl GSSimPickupReach {
         self.radius.extend_from_slice(&radius.as_slice()[..n]);
         self.height.clear();
         self.height.extend_from_slice(&height.as_slice()[..n]);
+    }
+
+    /// Reads the table off the pickups themselves (`GSPickup` nodes, in the field's order): one call a tick. A freed
+    /// one keeps its index and is out of everybody's reach.
+    #[func]
+    fn gather(&mut self, pickups: AnyArray) {
+        crate::calls::hit("GSSimPickupReach.gather");
+        self.pos.clear();
+        self.radius.clear();
+        self.height.clear();
+        for held in pickups.iter_shared() {
+            let node = held
+                .try_to::<Gd<Node3D>>()
+                .ok()
+                .filter(|n| n.is_inside_tree());
+            let (at, radius, height) = match node {
+                Some(n) => (
+                    n.get_global_position(),
+                    n.get("radius").try_to::<f64>().unwrap_or(-1.0),
+                    n.get("height").try_to::<f64>().unwrap_or(-1.0),
+                ),
+                None => (Vector3::ZERO, -1.0, -1.0),
+            };
+            self.pos.push(Vec3 {
+                x: at.x,
+                y: at.y,
+                z: at.z,
+            });
+            self.radius.push(radius);
+            self.height.push(height);
+        }
     }
 
     /// The table indices whose pickup `at` is within reach of, ascending (declaration order).

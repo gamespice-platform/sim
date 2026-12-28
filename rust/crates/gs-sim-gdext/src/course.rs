@@ -20,7 +20,7 @@ fn list(points: &PackedVector3Array) -> Vec<Vec3> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimZones {
-    set: ZoneSet,
+    pub(crate) set: ZoneSet,
 }
 
 #[godot_api]
@@ -204,6 +204,19 @@ pub struct GSSimCourseDeck {
     nodes: Nodes,
 }
 
+impl GSSimCourseDeck {
+    pub(crate) fn tiles_warned(
+        &self,
+        before: f64,
+        now: f64,
+        ears: Vec3,
+        earshot: f64,
+    ) -> Vec<Vec3> {
+        self.nodes
+            .tiles_warned(&self.deck, before, now, ears, earshot)
+    }
+}
+
 #[godot_api]
 impl GSSimCourseDeck {
     /// Forgets every piece and what its tiles were last drawn as.
@@ -260,11 +273,23 @@ impl GSSimCourseDeck {
         )
     }
 
+    /// Keeps the tiles of the grid `index` under `node`: [method pose] drops them, and shakes them in `hazard` first.
+    #[func]
+    fn drive_tiles(
+        &mut self,
+        index: i64,
+        node: Gd<Node3D>,
+        hazard: Option<Gd<godot::classes::Material>>,
+    ) -> bool {
+        crate::calls::hit("GSSimCourseDeck.drive_tiles");
+        self.nodes.add_tiles(&self.deck, index, node, hazard)
+    }
+
     /// Puts every node [method drive] kept where it is at [param t] seconds, bodies in the physics server too.
     #[func]
     fn pose(&mut self, t: f64) {
         crate::calls::hit("GSSimCourseDeck.pose");
-        self.nodes.pose(&self.deck, t);
+        self.nodes.pose(&mut self.deck, t);
     }
 
     #[func]
@@ -426,6 +451,13 @@ impl GSSimCourseWalk {
     fn next_point(&self, feet: Vector3) -> Vector3 {
         crate::calls::hit("GSSimCourseWalk.next_point");
         self.walk.next_point(v3(feet)).map_or(Vector3::INF, vector)
+    }
+
+    /// Whether the path passes a leg's end at [param to].
+    #[func]
+    fn path_uses(&self, to: Vector3) -> bool {
+        crate::calls::hit("GSSimCourseWalk.path_uses");
+        self.walk.path_uses(v3(to))
     }
 
     /// The first teleport starting beside [param feet] that ends at [param target], or -1.

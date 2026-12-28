@@ -1,0 +1,548 @@
+//! `GSSimLookAtMePlay`: Look At Me's per-player tick round the walk: who moves, who rides a lift, every lift car's pose,
+//! and for whom an event, a warp or the way out is due. What then happens to a player is the game's own script.
+
+use godot::classes::{Node, Node3D};
+use godot::prelude::*;
+
+use crate::any_dict::{element, read as plain};
+use crate::names::{alive, held, names, read, write};
+use crate::stock::Stock;
+use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
+
+type Obj = Gd<Object>;
+
+const WARP_REACH: f64 = 0.75;
+/// A slab's thickness, twice: what a storey is taller than its rooms by where the document does not say.
+const SLABS: f64 = 0.5;
+/// Metres off the car's top a rider's feet may be.
+const ON_CAR: f64 = 0.08;
+/// How far an open gate sinks.
+const GATE_SUNK: f64 = 50.0;
+
+static LEVEL: Stock = Stock::new(
+    "lm_level.gd",
+    &[
+        "lift_pose",
+        "lift_top",
+        "lift_gate_open",
+        "lift_carry",
+        "room_at",
+        "is_out",
+        "warp_at",
+        "storey",
+        "in_world",
+    ],
+);
+/// [`LEVEL`]'s hooks that pose a car, that carry a rider, and that say where somebody is.
+const POSES: u32 = 0b111;
+const CARRIES: u32 = 0b1111;
+const PLACES: u32 = 0b1_1111_0000;
+
+static PLAYER: Stock = Stock::new("lm_player.gd", &["before_tick", "carry_lift"]);
+
+static GAME: Stock = Stock::new(
+    "lm_game.gd",
+    &[
+        "fire_events",
+        "_done",
+        "_given",
+        "_check_warps",
+        "_check_exit",
+        "level_of",
+    ],
+);
+
+names!(Keys {
+    caught_left,
+    sampler,
+    lift_level,
+    controller,
+    state,
+    position,
+    level,
+    events,
+    fired,
+    slams_waiting,
+    holds,
+    taken,
+    used,
+    opened,
+    stations,
+    doors,
+    rooms,
+    lifts,
+    doc,
+    rest,
+    travel,
+    phase,
+    lift_pose,
+});
+
+/// One `GSFpsLiftCycle`, read off its script object.
+struct Cycle {
+    rest: f64,
+    travel: f64,
+    phase: f64,
+}
+
+impl Cycle {
+    fn of(lift: &VarDictionary, k: &Keys) -> Option<Self> {
+        let cycle = object(&lift.get("cycle")?)?;
+        Some(Self {
+            rest: read(&cycle, &k.rest),
+            travel: read(&cycle, &k.travel),
+            phase: read(&cycle, &k.phase),
+        })
+    }
+
+    /// 0 at the bottom stop, 1 at the top.
+    fn fraction(&self, seconds: f64) -> f64 {
+        let mut t = (seconds + self.phase).rem_euclid(2.0 * (self.rest + self.travel));
+        if t < self.rest {
+            return 0.0;
+        }
+        t -= self.rest;
+        if t < self.travel {
+            return ease(t / self.travel);
+        }
+        t -= self.travel;
+        if t < self.rest {
+            return 1.0;
+        }
+        1.0 - ease((t - self.rest) / self.travel)
+    }
+}
+
+fn ease(x: f64) -> f64 {
+    x * x * (3.0 - 2.0 * x)
+}
+
+fn object(v: &Variant) -> Option<Obj> {
+    v.try_to::<Option<Obj>>().ok().flatten()
+}
+
+fn list(of: &Obj, name: &StringName) -> AnyArray {
+    read::<Variant>(of, name)
+        .try_to()
+        .unwrap_or_else(|_| VarArray::new().upcast_any_array())
+}
+
+/// A number of a document, which JSON may have read as either kind.
+fn number(d: &VarDictionary, key: &str) -> Option<f64> {
+    let v = d.get(key)?;
+    v.try_to::<f64>()
+        .ok()
+        .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
+}
+
+fn vector(d: &VarDictionary, key: &str) -> Vector3 {
+    d.get(key).and_then(|v| v.try_to().ok()).unwrap_or_default()
+}
+
+fn table(of: &Obj, name: &StringName) -> VarDictionary {
+    element(&read::<Variant>(of, name))
+}
+
+fn text(d: &VarDictionary, key: &str) -> Option<String> {
+    d.get(key).map(|v| v.stringify().to_string())
+}
+
+fn flat(x: f32, z: f32) -> f64 {
+    f64::from(Vector2::new(x, z).length())
+}
+
+fn lists(list: &AnyArray, what: &str) -> bool {
+    list.iter_shared().any(|v| v.stringify() == what)
+}
+
+/// The room of [param level] that holds [param local]; empty in none.
+fn room_at(level: &Obj, local: Vector3, k: &Keys) -> String {
+    let doc = table(level, &k.doc);
+    let world = doc.contains_key("world");
+    let high =
+        number(&doc, "storey").unwrap_or_else(|| number(&doc, "height").unwrap_or(3.2) + SLABS);
+    let y = f64::from(local.y);
+    for (id, room) in table(level, &k.rooms).iter_shared() {
+        let room = element(&room);
+        let Some(rect) = room.get("rect").and_then(|v| v.try_to::<Rect2>().ok()) else {
+            continue;
+        };
+        if !rect
+            .grow(0.05)
+            .contains_point(Vector2::new(local.x, local.z))
+        {
+            continue;
+        }
+        let inside = if world {
+            let own = room.get("doc").map(|v| element(&v)).unwrap_or_default();
+            let foot = number(&own, "y").unwrap_or(0.0);
+            y >= foot - 1.0 && y < number(&own, "y2").unwrap_or(foot) + 2.0
+        } else {
+            let base = number(&room, "floor").unwrap_or(0.0) * high;
+            y >= base - 0.9 && y < base + number(&room, "floors").unwrap_or(1.0) * high - 0.9
+        };
+        if inside {
+            return id.stringify().to_string();
+        }
+    }
+    String::new()
+}
+
+/// Where one player stands on their level, looked up once.
+struct Here<'a> {
+    player: &'a Obj,
+    level: &'a Obj,
+    local: Vector3,
+    opened: VarDictionary,
+    doors: VarDictionary,
+    k: &'a Keys,
+}
+
+impl Here<'_> {
+    fn door(&self, id: &Variant) -> Option<VarDictionary> {
+        let door = element(&self.doors.get(id)?);
+        (!door.is_empty()).then_some(door)
+    }
+
+    /// Whether an event's condition holds.
+    fn done(&self, when: &VarDictionary, room: &str) -> bool {
+        if when.is_empty() {
+            return false;
+        }
+        if let Some(item) = text(when, "holds") {
+            let has = lists(&list(self.player, &self.k.holds), &item)
+                || table(self.player, &self.k.taken).contains_key(item.as_str())
+                || self.given(&item);
+            if !has {
+                return false;
+            }
+        }
+        if text(when, "opened").is_some_and(|id| !self.opened.contains_key(id.as_str())) {
+            return false;
+        }
+        if text(when, "used")
+            .is_some_and(|id| !table(self.player, &self.k.used).contains_key(id.as_str()))
+        {
+            return false;
+        }
+        text(when, "entered").is_none_or(|id| id == room)
+    }
+
+    /// Whether a station they used gives [param item].
+    fn given(&self, item: &str) -> bool {
+        let stations = table(self.level, &self.k.stations);
+        table(self.player, &self.k.used).keys_shared().any(|id| {
+            let station = stations.get(&id).map(|v| element(&v)).unwrap_or_default();
+            let doc = station.get("doc").map(|v| element(&v)).unwrap_or_default();
+            text(&doc, "gives").unwrap_or_default() == item
+        })
+    }
+
+    /// Whether an event comes true now, or a door waiting to slam is clear of them.
+    fn event(&self, slam_clear: f64) -> bool {
+        let events = table(self.level, &self.k.events);
+        if events.is_empty() || read::<f64>(self.player, &self.k.caught_left) > 0.0 {
+            return false;
+        }
+        let fired = table(self.player, &self.k.fired);
+        let waiting = list(self.player, &self.k.slams_waiting);
+        let mut room: Option<String> = None;
+        for (id, event) in events.iter_shared() {
+            if fired.contains_key(&id) || lists(&waiting, &id.stringify().to_string()) {
+                continue;
+            }
+            let when = element(&event)
+                .get("when")
+                .map(|v| element(&v))
+                .unwrap_or_default();
+            let room = room.get_or_insert_with(|| room_at(self.level, self.local, self.k));
+            if self.done(&when, room) {
+                return true;
+            }
+        }
+        waiting.iter_shared().any(|id| {
+            let event = events.get(&id).map(|v| element(&v)).unwrap_or_default();
+            let Some(door) = event.get("door").and_then(|id| self.door(&id)) else {
+                return true;
+            };
+            let centre = vector(&door, "centre");
+            let off = self.local - centre;
+            flat(off.x, off.z) >= slam_clear || f64::from(off.y).abs() >= 2.0
+        })
+    }
+
+    /// Whether they stand in an end of a teleport door they opened.
+    fn warps(&self) -> bool {
+        self.opened.keys_shared().any(|id| {
+            let Some(door) = self.door(&id) else {
+                return false;
+            };
+            door.contains_key("far")
+                && [("centre", "normal"), ("far", "far_normal")]
+                    .iter()
+                    .any(|(centre, normal)| {
+                        let normal = vector(&door, normal);
+                        let off = self.local - vector(&door, centre);
+                        let into = off.dot(normal);
+                        let across = off - normal * into;
+                        f64::from(into) > -WARP_REACH
+                            && f64::from(into) < 0.5
+                            && flat(across.x, across.z) < 0.6
+                            && f64::from(off.y).abs() < 1.5
+                    })
+        })
+    }
+
+    /// Whether they are through the exit doorway and out of the house.
+    fn out(&self) -> bool {
+        if !self.opened.contains_key("exit") {
+            return false;
+        }
+        let Some(exit) = self.door(&"exit".to_variant()) else {
+            return false;
+        };
+        let centre = vector(&exit, "centre");
+        let off = self.local - centre;
+        if f64::from(off.dot(vector(&exit, "normal"))) <= 0.6 {
+            return false;
+        }
+        let clear = if table(self.level, &self.k.doc).contains_key("world") {
+            flat(off.x, off.z) <= 3.0
+        } else {
+            f64::from(self.local.y) > f64::from(centre.y) - 0.9
+        };
+        clear && room_at(self.level, self.local, self.k).is_empty()
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimLookAtMePlay {
+    /// One byte a player in the roster's order: whether the walk moves them this tick.
+    #[var]
+    on: PackedByteArray,
+    /// Who is in play this tick; a caught player waiting to be put back is not.
+    #[var]
+    playing: VarArray,
+    /// Whose wait after a catch ended this tick.
+    #[var]
+    back: VarArray,
+    /// Whose own script is to be asked before the walk, and their places in `on`.
+    #[var]
+    asked: VarArray,
+    #[var]
+    asked_at: PackedInt32Array,
+    k: Keys,
+    _base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl GSSimLookAtMePlay {
+    /// The tick up to the walk: everybody's wait after a catch counts down (not while `held`), and with `walk` each
+    /// player who moves is put into `on` and carried by the lift under them. A player with this machine's own keys, or
+    /// whose script overrides the step before the walk, goes into `asked` instead.
+    #[func]
+    fn begin(
+        &mut self,
+        players: AnyDictionary,
+        held_still: bool,
+        walk: bool,
+        delta: f64,
+        tick: i64,
+        tick_rate: i64,
+    ) {
+        crate::calls::hit("GSSimLookAtMePlay.begin");
+        let k = &self.k;
+        let rate = tick_rate.max(1) as f64;
+        let (from, to) = ((tick - 1) as f64 / rate, tick as f64 / rate);
+        let mut on = Vec::new();
+        let mut playing = VarArray::new();
+        let mut back = VarArray::new();
+        let mut asked = VarArray::new();
+        let mut asked_at = Vec::new();
+        for (_, value) in players.iter_shared() {
+            let Some(mut player) = object(&value) else {
+                on.push(0);
+                continue;
+            };
+            let caught: f64 = read(&player, &k.caught_left);
+            if !held_still && caught > 0.0 {
+                write(&mut player, &k.caught_left, caught - delta);
+                if caught - delta <= 0.0 {
+                    back.push(&value);
+                }
+                on.push(0);
+                continue;
+            }
+            playing.push(&value);
+            if !walk {
+                on.push(0);
+                continue;
+            }
+            let lift: Option<Gd<Node3D>> = held(&player, &k.lift_level);
+            let own_car = lift.as_ref().is_some_and(|l| LEVEL.own(l) & CARRIES != 0);
+            if own_car || PLAYER.own(&player) != 0 || held::<Object>(&player, &k.sampler).is_some()
+            {
+                asked_at.push(on.len() as i32);
+                asked.push(&value);
+                on.push(0);
+                continue;
+            }
+            // A body the load gate froze does not move.
+            if player
+                .clone()
+                .try_cast::<Node>()
+                .is_ok_and(|node| node.is_inside_tree() && !node.can_process())
+            {
+                on.push(0);
+                continue;
+            }
+            if let Some(level) = lift {
+                carry(&player, &level, from, to, k);
+            }
+            on.push(1);
+        }
+        self.on = PackedByteArray::from(on);
+        self.asked_at = PackedInt32Array::from(asked_at);
+        self.playing = playing;
+        self.back = back;
+        self.asked = asked;
+    }
+
+    /// Every level's lift cars and head gates where they are at `seconds` on the shared clock.
+    #[func]
+    fn pose(&self, levels: AnyDictionary, seconds: f64) {
+        crate::calls::hit("GSSimLookAtMePlay.pose");
+        for (_, value) in levels.iter_shared() {
+            let Some(mut level) = object(&value) else {
+                continue;
+            };
+            let lifts = table(&level, &self.k.lifts);
+            if lifts.is_empty() {
+                continue;
+            }
+            if LEVEL.own(&level) & POSES != 0 {
+                level.call(&self.k.lift_pose, &[seconds.to_variant()]);
+                continue;
+            }
+            for (_, lift) in lifts.iter_shared() {
+                let lift = element(&lift);
+                let Some(cycle) = Cycle::of(&lift, &self.k) else {
+                    continue;
+                };
+                let at = cycle.fraction(seconds);
+                let get = |key: &str| number(&lift, key).unwrap_or(0.0);
+                stand(
+                    &lift,
+                    "body",
+                    get("bottom") + at * get("rise") - get("size_y") * 0.5,
+                );
+                // Shut unless the car is at the head.
+                stand(
+                    &lift,
+                    "gate",
+                    get("gate_y") - if at >= 1.0 { GATE_SUNK } else { 0.0 },
+                );
+            }
+        }
+    }
+
+    /// Who of `playing` has an event, a warp or the way out coming to them now. `game`: whose overrides of those steps
+    /// make everybody due, as does a level script's own say about where somebody is.
+    #[func]
+    fn due(
+        &self,
+        game: Option<Obj>,
+        playing: AnyArray,
+        levels: AnyDictionary,
+        slam_clear: f64,
+    ) -> VarArray {
+        crate::calls::hit("GSSimLookAtMePlay.due");
+        let k = &self.k;
+        let all = game.is_some_and(|game| GAME.own(&game) != 0);
+        let levels = plain(levels);
+        let mut out = VarArray::new();
+        for value in playing.iter_shared() {
+            let Some(player) = object(&value) else {
+                continue;
+            };
+            if all {
+                out.push(&value);
+                continue;
+            }
+            let Some(level) = levels
+                .get(read::<i64>(&player, &k.level))
+                .and_then(|v| object(&v))
+            else {
+                continue;
+            };
+            let (Ok(body), Ok(house)) = (
+                player.clone().try_cast::<Node3D>(),
+                level.clone().try_cast::<Node3D>(),
+            ) else {
+                continue;
+            };
+            let here = Here {
+                player: &player,
+                level: &level,
+                local: body.get_global_position() - house.get_position(),
+                opened: table(&player, &k.opened),
+                doors: table(&level, &k.doors),
+                k,
+            };
+            if LEVEL.own(&level) & PLACES != 0
+                || here.event(slam_clear)
+                || here.warps()
+                || here.out()
+            {
+                out.push(&value);
+            }
+        }
+        out
+    }
+}
+
+/// Moves [param player] with the car of [param level] they stand on.
+fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Keys) {
+    let Some(mut state) =
+        alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state))
+    else {
+        return;
+    };
+    let mut at: Vector3 = read(&state, &k.position);
+    let local = at - level.get_position();
+    let level = level.clone().upcast::<Object>();
+    for (_, lift) in table(&level, &k.lifts).iter_shared() {
+        let lift = element(&lift);
+        let under = lift
+            .get("rect")
+            .and_then(|v| v.try_to::<Rect2>().ok())
+            .is_some_and(|rect| rect.contains_point(Vector2::new(local.x, local.z)));
+        if !under {
+            continue;
+        }
+        let Some(cycle) = Cycle::of(&lift, k) else {
+            return;
+        };
+        let rise = number(&lift, "rise").unwrap_or(0.0);
+        let before = cycle.fraction(from);
+        let top = number(&lift, "bottom").unwrap_or(0.0) + before * rise;
+        let dy = (cycle.fraction(to) - before) * rise;
+        if (f64::from(local.y) - top).abs() <= ON_CAR && dy != 0.0 {
+            at.y = (f64::from(at.y) + dy) as f32;
+            write(&mut state, &k.position, at);
+        }
+        return;
+    }
+}
+
+fn stand(lift: &VarDictionary, key: &str, y: f64) {
+    if let Some(mut node) = lift
+        .get(key)
+        .and_then(|v| v.try_to::<Option<Gd<Node3D>>>().ok().flatten())
+    {
+        let mut at = node.get_position();
+        at.y = y as f32;
+        node.set_position(at);
+    }
+}

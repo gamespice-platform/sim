@@ -35,7 +35,6 @@ static func run(check: Callable) -> void:
 	rng.seed = 17
 	_bodies(check, native, rng)
 	_walkers(check, native, rng)
-	_ids(check, native, rng)
 	_near(check, native, rng)
 	_steps(check, native, rng)
 	await _ropes(check, native)
@@ -100,35 +99,6 @@ static func _walkers(check: Callable, native: Object, rng: RandomNumberGenerator
 	check.call(wrong == 0 and found > 0, "playlot: the fast walkers are the script's (%d found)" % found)
 	(players[&"u3"] as Walker).controller = null
 	check.call((native.fast_walkers(players, 1.0e9) as PackedInt32Array) == PackedInt32Array([3]), "playlot: a player that does not read is handed back")
-
-
-static func _ids(check: Callable, native: Object, rng: RandomNumberGenerator) -> void:
-	var wrong_due := 0
-	var wrong_doors := 0
-	var ends: Array[float] = [0.0, 1.0, 0.000009, 0.000011, 0.99999, 0.99998, 0.5]
-	for round_at in ROUNDS:
-		var expiry: Dictionary = {}
-		var doors: Dictionary = {}
-		var now := snappedf(rng.randf_range(0.0, 10.0), 0.5)
-		var due := PackedInt64Array()
-		var moving := PackedInt64Array()
-		for i in 30:
-			var id := rng.randi()
-			if expiry.has(id):
-				continue
-			expiry[id] = snappedf(rng.randf_range(0.0, 10.0), 0.5)
-			doors[id] = {"open": rng.randf() < 0.5, "t": ends[rng.randi() % ends.size()]}
-			if now >= float(expiry[id]):
-				due.append(id)
-			if not is_equal_approx(float(doors[id]["t"]), 1.0 if bool(doors[id]["open"]) else 0.0):
-				moving.append(id)
-		if native.due(expiry, now) != due:
-			wrong_due += 1
-		if native.swinging(doors) != moving:
-			wrong_doors += 1
-	check.call(wrong_due == 0, "playlot: the due debris is the script's, in order")
-	check.call(wrong_doors == 0, "playlot: the swinging doors are the script's, in order")
-	check.call(native.swinging({7: {"open": true}, 8: {"open": true, "t": 1.0}}) == PackedInt64Array([7]), "playlot: a door that does not read is handed back")
 
 
 static func _spot(rng: RandomNumberGenerator) -> Vector3:
@@ -199,7 +169,7 @@ static func _steps(check: Callable, native: Object, rng: RandomNumberGenerator) 
 			theirs.linear_velocity = Vector3(lerpf(now.x, goal.x, blend), now.y, lerpf(now.z, goal.z, blend))
 			theirs.angular_velocity = Vector3.ZERO
 			theirs.global_transform.basis = Basis(Quaternion(Vector3.FORWARD, flat.normalized()))
-		if native.drive(mine, direction, speed, 0.0078125, grip) != moves or native.look_at(mine, direction) != moves:
+		if native.drive(mine, direction, speed, 0.0078125, grip, false) != moves or native.look_at(mine, direction) != moves:
 			wrong += 1
 		elif mine.linear_velocity != theirs.linear_velocity or mine.angular_velocity != theirs.angular_velocity or mine.global_transform != theirs.global_transform:
 			wrong += 1

@@ -40,6 +40,12 @@ impl Show {
         false
     }
 
+    /// Whether the last tick told was one at rest.
+    #[must_use]
+    pub fn resting(&self) -> bool {
+        self.told.is_some()
+    }
+
     /// The next tick tells everything.
     pub fn forget(&mut self) {
         self.told = None;

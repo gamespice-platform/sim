@@ -8,7 +8,7 @@
 
 use std::cell::Cell;
 
-use godot::classes::Skeleton3D;
+use godot::classes::{Node3D, PhysicsRayQueryParameters3D, Skeleton3D};
 use godot::prelude::*;
 use gs_sim_figure::carry_state::CarryDraw;
 use gs_sim_figure::last_word::LastWord;
@@ -200,6 +200,60 @@ fn wall_bones(skeleton: &Gd<Skeleton3D>) -> Option<[WallLeg; 2]> {
         leg(["UpperLeg.L", "LowerLeg.L", "Foot.L"])?,
         leg(["UpperLeg.R", "LowerLeg.R", "Foot.R"])?,
     ])
+}
+
+/// The share of a leg's length a wall runner's hips hang off the wall at most.
+const WALL_REACH: f64 = 0.55;
+/// Nearest hip distance, in leg lengths, where pulling the wall out starts and where it is whole.
+const WALL_NEAR: f64 = 0.75;
+const WALL_FAR: f64 = 0.88;
+/// The least upward part of a floor's normal a body stands on.
+const FLOOR_NORMAL: f64 = 0.7;
+
+fn wall_within_reach(skeleton: &Gd<Skeleton3D>, wall: Plane) -> Option<Plane> {
+    if wall.normal == Vector3::ZERO {
+        return None;
+    }
+    let xform = skeleton.get_global_transform();
+    let (mut near, mut middle, mut length) = (f64::INFINITY, 0.0, 0.0);
+    for leg in wall_bones(skeleton)? {
+        let hip = xform * skeleton.get_bone_global_pose(leg.upper).origin;
+        let off = f64::from(wall.normal.dot(hip) - wall.d);
+        near = near.min(off);
+        middle += off * 0.5;
+        let rest = |bone| skeleton.get_bone_global_rest(bone).origin;
+        let knee = rest(leg.lower);
+        length += (f64::from(knee.distance_to(rest(leg.upper)))
+            + f64::from(knee.distance_to(rest(leg.foot))))
+            * 0.5;
+    }
+    length *= f64::from(xform.basis.get_scale().y);
+    let over = (middle - length * WALL_REACH).max(0.0)
+        * gs_sim_figure::smoothstep(WALL_NEAR * length, WALL_FAR * length, near);
+    (over > 0.0).then(|| Plane {
+        normal: wall.normal,
+        d: (f64::from(wall.d) + over) as f32,
+    })
+}
+
+fn lift_of(figure: &Gd<Node3D>, mask: u32, reach: f64) -> Option<f64> {
+    if mask == 0 || reach <= 0.0 || !figure.is_inside_tree() {
+        return None;
+    }
+    let mut space = figure.get_world_3d()?.get_direct_space_state()?;
+    let at = figure.get_global_position();
+    let mut query = PhysicsRayQueryParameters3D::new_gd();
+    query.set_from(at + Vector3::UP * reach as f32);
+    query.set_to(at);
+    query.set_collision_mask(mask);
+    query.set_hit_back_faces(false);
+    let hit = space.intersect_ray(&query);
+    let normal: Vector3 = hit.get("normal")?.to();
+    if f64::from(normal.y) < FLOOR_NORMAL {
+        return None;
+    }
+    let point: Vector3 = hit.get("position")?.to();
+    Some(f64::from(point.y - at.y).clamp(0.0, reach))
 }
 
 /// One figure's `GSHumanoidLegs` bone work. The script calls it in the same places with the same
@@ -626,6 +680,26 @@ impl GSSimLegs {
     pub(crate) fn feet_on_legs(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
         crate::calls::hit("GSSimLegs.feet_on_legs");
         self.feet_to_legs(&skeleton, None);
+    }
+
+    /// The wall a body stands [param wall]'s legs on: as given, or pulled out to where the feet reach when the hips
+    /// ride too far off it. The hips' distance and the legs' rest length decide, so the legs never stretch.
+    #[func]
+    pub(crate) fn feet_wall(&self, skeleton: Option<Gd<Skeleton3D>>, wall: Plane) -> Plane {
+        crate::calls::hit("GSSimLegs.feet_wall");
+        skeleton
+            .and_then(|skeleton| wall_within_reach(&skeleton, wall))
+            .unwrap_or(wall)
+    }
+
+    /// How far the floor under [param figure] stands above its origin, looked for up to [param reach]: 0 with no floor
+    /// there, or one too steep to stand on.
+    #[func]
+    fn floor_lift(&self, figure: Option<Gd<Node3D>>, mask: u32, reach: f64) -> f64 {
+        crate::calls::hit("GSSimLegs.floor_lift");
+        figure
+            .and_then(|figure| lift_of(&figure, mask, reach))
+            .unwrap_or(0.0)
     }
 
     /// `GSHumanoidLegs.lowest_ankle`.
@@ -1134,7 +1208,7 @@ impl GSSimFigurePose {
     /// [param arms] is upper, lower and hand of the right arm then the left, targets and poles in
     /// skeleton space (`gs_sim_figure::brace`). [param hinge] -1 never leans.
     #[func]
-    fn brace(
+    pub(crate) fn brace(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         hinge: i32,

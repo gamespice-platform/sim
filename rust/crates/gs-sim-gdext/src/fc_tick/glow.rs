@@ -1,0 +1,91 @@
+//! Who wears the team-mate glow (fc_body_glow.gd): judged when the viewer, their side or a switch moves, or a body was
+//! built or changed side. The script's `dress` puts the overlay on and takes it off.
+
+use godot::prelude::*;
+
+use super::{as_object, int};
+
+/// Fatal Contact's team glow judge. `rules` is fc_name_tag_rules.gd, `glow` is fc_body_glow.gd.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcGlow {
+    judged: Option<Vector3i>,
+}
+
+#[godot_api]
+impl GSSimFcGlow {
+    /// One body judged now: its see-through flag, and its overlay when `drawn`.
+    #[func]
+    fn sync(&self, mut glow: Gd<Object>, rules: Gd<Object>, body: Gd<Object>, drawn: bool) {
+        crate::calls::hit("GSSimFcGlow.sync");
+        judge(&mut glow, &rules, body, drawn);
+    }
+
+    /// Every body, only when something the answer depends on moved.
+    #[func]
+    fn sync_team(
+        &mut self,
+        mut glow: Gd<Object>,
+        rules: Gd<Object>,
+        mut state: Gd<Object>,
+        bodies: Variant,
+        lod: Variant,
+        drawn: bool,
+    ) {
+        crate::calls::hit("GSSimFcGlow.sync_team");
+        let on = |client: &str, server: &str| {
+            rules.get(client).booleanize() && rules.get(server).booleanize()
+        };
+        let lod = as_object(&lod);
+        let flags = i32::from(on("client_highlight", "server_highlight"))
+            | (i32::from(on("client_through_walls", "server_through_walls")) << 1)
+            | (i32::from(lod.is_some()) << 2);
+        let judged = Vector3i::new(
+            int(&rules.get("viewer_id")) as i32,
+            int(&rules.get("viewer_team")) as i32,
+            flags,
+        );
+        if self.judged == Some(judged) && !state.get("glow_dirty").booleanize() {
+            return;
+        }
+        self.judged = Some(judged);
+        state.set("glow_dirty", &false.to_variant());
+        let mut through = PackedInt64Array::new();
+        for i in 0..int(&bodies.call("size", &[])) {
+            let Some(body) = as_object(&bodies.call("get", &[i.to_variant()])) else {
+                continue;
+            };
+            judge(&mut glow, &rules, body.clone(), drawn);
+            if body.get("see_through").booleanize() {
+                through.push(body.instance_id().to_i64());
+            }
+        }
+        // An older library's lod has no list; its own occluder test then drops a team-mate behind a wall.
+        if let Some(mut lod) = lod
+            && lod.has_method("set_always_shown")
+        {
+            lod.call("set_always_shown", &[through.to_variant()]);
+        }
+    }
+}
+
+fn judge(glow: &mut Gd<Object>, rules: &Gd<Object>, mut body: Gd<Object>, drawn: bool) {
+    let team = int(&rules.get("viewer_team"));
+    let mate = team > 0
+        && int(&body.get("player_id")) != int(&rules.get("viewer_id"))
+        && int(&body.get("team")) == team;
+    let through = mate
+        && rules.get("client_through_walls").booleanize()
+        && rules.get("server_through_walls").booleanize();
+    body.set("see_through", &through.to_variant());
+    if body.get("body_mesh").is_nil() || !drawn {
+        return;
+    }
+    let wears = mate
+        && rules.get("client_highlight").booleanize()
+        && rules.get("server_highlight").booleanize()
+        && !body.get("_fell").booleanize()
+        && body.get("_broken").call("is_empty", &[]).booleanize()
+        && !body.get("_severed").booleanize();
+    glow.call("dress", &[body.to_variant(), wears.to_variant()]);
+}

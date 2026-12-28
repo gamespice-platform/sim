@@ -166,7 +166,7 @@ pub fn rank(
 }
 
 /// One NPC's decide, with the line of sight asked of `los(from, to)` (true: clear).
-struct Pass<'a, L: FnMut(Vec3, Vec3) -> bool> {
+struct Pass<'a, 's, L: FnMut(Vec3, Vec3) -> bool> {
     npc: &'a Npc,
     c: &'a Cands<'a>,
     blockers: &'a [Blocker],
@@ -174,9 +174,11 @@ struct Pass<'a, L: FnMut(Vec3, Vec3) -> bool> {
     now: f64,
     checks: &'a mut i64,
     los: &'a mut L,
+    /// Answers a candidate instead of the test here.
+    see: Option<&'s mut dyn FnMut(usize) -> bool>,
 }
 
-impl<L: FnMut(Vec3, Vec3) -> bool> Pass<'_, L> {
+impl<L: FnMut(Vec3, Vec3) -> bool> Pass<'_, '_, L> {
     #[inline]
     fn eye(&self) -> Vec3 {
         self.npc.here + Vec3::new(0.0, 1.0, 0.0).scale(self.npc.eye)
@@ -184,30 +186,14 @@ impl<L: FnMut(Vec3, Vec3) -> bool> Pass<'_, L> {
 
     /// `GSNpcSenses.sight_blocked`; expired blockers never block.
     fn sight_blocked(&self, from: Vec3, to: Vec3) -> bool {
-        if self.blockers.is_empty() {
-            return false;
-        }
-        let seg = to - from;
-        let len2 = seg.length_squared() as f64;
-        for b in self.blockers.iter().rev() {
-            if self.now >= b.until {
-                continue;
-            }
-            let c = b.center;
-            let t = if len2 < 0.000001 {
-                0.0
-            } else {
-                clampf((c - from).dot(seg) as f64 / len2, 0.0, 1.0)
-            };
-            if d2(from + seg.scale(t), c) as f64 <= b.radius * b.radius {
-                return true;
-            }
-        }
-        false
+        blocked(self.blockers, self.now, from, to)
     }
 
     /// `GSNpcSenses._perceives_at` for candidate `i`.
     fn perceives(&mut self, i: usize) -> bool {
+        if let Some(see) = self.see.as_deref_mut() {
+            return see(i);
+        }
         *self.checks += 1;
         let npc = self.npc;
         let to = self.c.pos[i];
@@ -382,6 +368,23 @@ pub fn decide<L: FnMut(Vec3, Vec3) -> bool>(
     checks: &mut i64,
     los: &mut L,
 ) -> Outcome {
+    decide_by(npc, c, blockers, order, t, now, checks, los, None)
+}
+
+/// [`decide`] with `see(candidate)`, when given, answering who is perceived: a class with a rule of its own. It counts
+/// its own checks.
+#[allow(clippy::too_many_arguments)]
+pub fn decide_by<L: FnMut(Vec3, Vec3) -> bool>(
+    npc: &Npc,
+    c: &Cands,
+    blockers: &[Blocker],
+    order: &[i32],
+    t: &Tuning,
+    now: f64,
+    checks: &mut i64,
+    los: &mut L,
+    see: Option<&mut dyn FnMut(usize) -> bool>,
+) -> Outcome {
     Pass {
         npc,
         c,
@@ -390,6 +393,50 @@ pub fn decide<L: FnMut(Vec3, Vec3) -> bool>(
         now,
         checks,
         los,
+        see,
     }
     .decide(order)
+}
+
+/// Whether `npc` perceives candidate `i`, its commitment aside.
+#[allow(clippy::too_many_arguments)]
+pub fn perceives<L: FnMut(Vec3, Vec3) -> bool>(
+    npc: &Npc,
+    c: &Cands,
+    blockers: &[Blocker],
+    i: usize,
+    t: &Tuning,
+    now: f64,
+    checks: &mut i64,
+    los: &mut L,
+) -> bool {
+    Pass {
+        npc,
+        c,
+        blockers,
+        t,
+        now,
+        checks,
+        los,
+        see: None,
+    }
+    .perceives(i)
+}
+
+/// Whether a live blocker stands between two points.
+#[must_use]
+pub fn blocked(blockers: &[Blocker], now: f64, from: Vec3, to: Vec3) -> bool {
+    let seg = to - from;
+    let len2 = seg.length_squared() as f64;
+    blockers.iter().rev().any(|b| {
+        if now >= b.until {
+            return false;
+        }
+        let t = if len2 < 0.000001 {
+            0.0
+        } else {
+            clampf((b.center - from).dot(seg) as f64 / len2, 0.0, 1.0)
+        };
+        d2(from + seg.scale(t), b.center) as f64 <= b.radius * b.radius
+    })
 }

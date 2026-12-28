@@ -432,6 +432,11 @@ impl Sequence {
         p
     }
 
+    /// Whether part `i` is the gun's own magazine.
+    pub fn is_own(&self, i: usize) -> bool {
+        self.props.get(i).is_some_and(|prop| prop.own)
+    }
+
     /// `props_at`: every part at `f`, `None` out of sight.
     pub fn props_at(&self, f: f64) -> Vec<Option<Placed>> {
         let mut out = vec![None; self.props.len()];
@@ -493,6 +498,16 @@ impl Sequence {
             self.cover(f),
         ]
     }
+}
+
+/// The share of its sequence a watched reload stands at `time` seconds in, of `period`: a one-round sequence
+/// repeats, a whole one holds just short of its end until the reload is over.
+pub fn watched_share(time: f64, period: f64, per_round: bool) -> f64 {
+    if period <= 0.0 {
+        return 0.0;
+    }
+    let f = maxf(time / period, 0.0);
+    if per_round { f.fract() } else { f.min(0.999) }
 }
 
 #[cfg(test)]
@@ -581,6 +596,14 @@ mod tests {
         assert_eq!(s.drum_angle(0.25), 30.0);
         assert_eq!(s.drum_angle(0.5), 60.0);
         assert_eq!(s.drum_angle(1.0), 0.0);
+    }
+
+    #[test]
+    fn a_watched_round_repeats_and_a_whole_reload_holds() {
+        assert_eq!(watched_share(0.75, 0.5, true), 0.5);
+        assert_eq!(watched_share(0.75, 0.5, false), 0.999);
+        assert_eq!(watched_share(0.25, 0.5, false), 0.5);
+        assert_eq!(watched_share(1.0, 0.0, true), 0.0);
     }
 
     #[test]

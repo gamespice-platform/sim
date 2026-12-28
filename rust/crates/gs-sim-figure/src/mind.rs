@@ -328,6 +328,17 @@ impl Mind {
         self.touch = 0.0;
     }
 
+    /// Only the movement state after `delta` more seconds, for a body drawn some other way; see `advance`.
+    pub fn walk(&mut self, m: &Motion, delta: f64, speed: f64, hops: bool) -> State {
+        self.advance(m, delta, speed, hops);
+        self.state
+    }
+
+    /// How long the feet have been off the floor, in seconds.
+    pub fn air_time(&self) -> f64 {
+        self.air_time
+    }
+
     /// One step. `blocked` is asked whether the straight line between two world points hits a wall,
     /// or gives `None` when there is no world to ask; only when a probe is due.
     pub fn step(
@@ -338,7 +349,7 @@ impl Mind {
     ) -> Out {
         let (delta, speed) = (now.delta, now.speed);
         self.feel(delta, speed);
-        self.advance(m, delta, speed);
+        self.advance(m, delta, speed, true);
         if self.gait.sprint_min > 0.0
             && matches!(
                 self.state,
@@ -437,7 +448,7 @@ impl Mind {
     }
 
     /// Whether this is still the touch between two hops, in which the air state is held: the run
-    /// clip showed once a hop (`GSPlayerAnimState._hop_touch`).
+    /// clip showed once a hop.
     fn hop_touch(&mut self, m: &Motion, delta: f64, speed: f64) -> bool {
         let airborne = matches!(self.state, State::Jump | State::Fall);
         // Air with no rise or fall in it was not a hop (a wall run's end).
@@ -451,15 +462,15 @@ impl Mind {
         self.touch > 0.0 && self.touch < HOP_TOUCH
     }
 
-    /// The movement state after `delta` more seconds (`GSAnimationLocomotion.advance`).
-    fn advance(&mut self, m: &Motion, delta: f64, speed: f64) {
+    /// The movement state after `delta` more seconds; with `hops` the air state is held over the touch between two.
+    fn advance(&mut self, m: &Motion, delta: f64, speed: f64, hops: bool) {
         let t = self.tune;
         if !m.alive {
             self.state = State::Dead;
             return;
         }
         let speed = if speed.is_nan() { m.speed } else { speed };
-        if self.hop_touch(m, delta, speed) {
+        if hops && self.hop_touch(m, delta, speed) {
             return;
         }
         if m.swimming || m.climbing {

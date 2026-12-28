@@ -1,0 +1,112 @@
+//! Which of a node's methods an addon's or a game's own class overrides, so a batch can do every stock row itself and call
+//! the script only for the rows that override the hook.
+
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex, PoisonError};
+
+use godot::classes::Script;
+use godot::prelude::*;
+
+/// The hooks of one stock script. `file` is its file name: a class that extends it further is compared with it.
+pub(crate) struct Stock {
+    file: &'static str,
+    hooks: &'static [&'static str],
+    /// Script instance id to the hooks it overrides. Shared: a hosted server's tick may run on another thread.
+    known: LazyLock<Mutex<HashMap<i64, u32>>>,
+    /// Script instance id to whether the stock script is in its base chain.
+    chain: LazyLock<Mutex<HashMap<i64, bool>>>,
+}
+
+impl Stock {
+    pub(crate) const fn new(file: &'static str, hooks: &'static [&'static str]) -> Self {
+        Self {
+            file,
+            hooks,
+            known: LazyLock::new(Mutex::default),
+            chain: LazyLock::new(Mutex::default),
+        }
+    }
+
+    /// Bit `i` for the `i`th hook when `of`'s class overrides it. A class that does not extend the stock script has a bit
+    /// for every hook it declares.
+    pub(crate) fn own(&self, of: &Gd<impl Inherits<Object>>) -> u32 {
+        of.upcast_ref()
+            .get_script()
+            .map_or(0, |script| self.own_script(script))
+    }
+
+    /// [`Stock::own`], asked of a script.
+    pub(crate) fn own_script(&self, script: Gd<Script>) -> u32 {
+        let id = script.instance_id().to_i64();
+        if let Some(bits) = self
+            .known
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&id)
+        {
+            return *bits;
+        }
+        let mut at = Some(script.clone());
+        while let Some(s) = &at {
+            if s.get_path().to_string().rsplit('/').next() == Some(self.file) {
+                break;
+            }
+            at = s.get_base_script();
+        }
+        let mine = self.declared(&script);
+        let theirs = at.map_or_else(|| vec![0; self.hooks.len()], |s| self.declared(&s));
+        let bits = (0..self.hooks.len())
+            .filter(|&i| mine[i] > theirs[i])
+            .fold(0, |bits, i| bits | 1 << i);
+        self.known
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, bits);
+        bits
+    }
+
+    /// Whether `of`'s class is the stock script or extends it.
+    pub(crate) fn extends(&self, of: &Gd<impl Inherits<Object>>) -> bool {
+        let Some(script) = of.upcast_ref().get_script() else {
+            return false;
+        };
+        let id = script.instance_id().to_i64();
+        if let Some(known) = self
+            .chain
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&id)
+        {
+            return *known;
+        }
+        let mut at = Some(script);
+        while let Some(s) = &at {
+            if s.get_path().to_string().rsplit('/').next() == Some(self.file) {
+                break;
+            }
+            at = s.get_base_script();
+        }
+        let found = at.is_some();
+        self.chain
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(id, found);
+        found
+    }
+
+    /// How often `script` and its bases declare each hook.
+    fn declared(&self, script: &Gd<Script>) -> Vec<usize> {
+        let mut counts = vec![0; self.hooks.len()];
+        for method in script.clone().get_script_method_list().iter_shared() {
+            let name = method.get("name").map(|n| n.stringify().to_string());
+            if let Some(i) = self
+                .hooks
+                .iter()
+                .position(|hook| name.as_deref() == Some(*hook))
+            {
+                counts[i] += 1;
+            }
+        }
+        counts
+    }
+}

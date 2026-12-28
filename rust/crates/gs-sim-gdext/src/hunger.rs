@@ -1,11 +1,14 @@
 //! `GSSimHunger`: Hungario's world tick over its own monsters and pieces, one call per stage and tick.
 //!
-//! `roam` is `HungryWorld._simulate_monsters`' inner loop with GameSpice 2D's blob motor in it, `feeders` and
-//! `first_hunter` say which pieces the eating rules have any work for (the script does the eating), and `sweep` is
-//! `_sync_flags` with each monster's mass. `mergers`, `wedged`, `touching` and `hunter_contacts` say in the same way who
-//! merging, shedding, hazards and hunters have work for. Everything is read before anything is written, so a call that cannot read
-//! something says so (`false`, `-2` or an empty answer) with the world as it was and the script does that stage.
-//! `gs_sim_hunger` is the maths; game-hungario's `headless_native_tick` holds both to the script's bits.
+//! `hunger/orders.rs` reads the commands and moves everybody; `meals` and `prey_pairs` name what the eating
+//! rules have any work for (the script does the eating), and `sweep` writes the flags and gives each monster's mass.
+//! `mergers` and `wedged` say in the same way who merging and shedding have work for; `hunger/hunters.rs` and
+//! `hunger/strikes.rs` say who met a hunter, a thrown thing or a hazard. Everything is read before anything is written. There is no script twin; `gs_sim_hunger` is the maths.
+
+mod body;
+mod hunters;
+mod orders;
+mod strikes;
 
 use crate::grid2d::GSSimGrid2D;
 use crate::hunger_level::fill;
@@ -13,7 +16,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_hunger::rocks::{Rock, WEDGED_DEPTH, wedged_depth};
 use gs_sim_hunger::{
-    ADMIN_ALL, Bounds, Diner, FREEZE, Order, Piece, Place, Rules, V2, first_hunter, rider, roam,
+    ADMIN_ALL, Bounds, Diner, FREEZE, Order, Piece, Place, Rules, V2, first_hunter, rider,
 };
 
 /// Numbers per monster in `roam`'s rows: how many pieces, aim x and y, reach, boost, top speed, admin bits.
@@ -74,7 +77,7 @@ impl Names {
     }
 }
 
-fn read<T: FromGodot>(from: &Gd<Object>, name: &StringName) -> Option<T> {
+pub(crate) fn read<T: FromGodot>(from: &Gd<Object>, name: &StringName) -> Option<T> {
     from.get(name).try_to::<T>().ok()
 }
 
@@ -119,9 +122,6 @@ pub struct GSSimHunger {
     rocks: Vec<Rock>,
 }
 
-/// A monster's pieces: where each is and how wide.
-type Discs = Vec<(V2, f64)>;
-
 /// Where a piece is and how wide.
 fn disc(names: &Names, piece: &Variant) -> Option<(V2, f64)> {
     let piece = piece.try_to::<Gd<Object>>().ok()?;
@@ -130,21 +130,6 @@ fn disc(names: &Names, piece: &Variant) -> Option<(V2, f64)> {
         v2(read(&state, &names.position)?),
         read(&state, &names.radius)?,
     ))
-}
-
-/// Every living monster's discs, with where it is in the list.
-fn discs(names: &Names, monsters: &AnyArray) -> Option<Vec<(usize, Discs)>> {
-    let mut out = Vec::with_capacity(monsters.len());
-    for (i, monster) in monsters.iter_shared().enumerate() {
-        let monster = monster.try_to::<Gd<Object>>().ok()?;
-        if !read::<bool>(&monster, &names.alive)? {
-            continue;
-        }
-        let pieces: AnyArray = read(&monster, &names.pieces)?;
-        let own: Option<Vec<_>> = pieces.iter_shared().map(|p| disc(names, &p)).collect();
-        out.push((i, own?));
-    }
-    Some(out)
 }
 
 /// The discs of `monster`'s pieces that may merge at `tick`.
@@ -243,11 +228,15 @@ fn marked(names: &Names, eater: &Eater, tick: i64) -> Option<Vec<Marked>> {
 
 impl GSSimHunger {
     /// Reads `roam`'s pieces into `self`; `None` leaves the world untouched.
-    fn gather(&mut self, pieces: &AnyArray, rows: &[f64], adopt: bool) -> Option<()> {
+    fn gather(
+        &mut self,
+        mut left: impl Iterator<Item = Variant>,
+        rows: &[f64],
+        adopt: bool,
+    ) -> Option<()> {
         let names = self.names.get_or_insert_with(Names::new);
         self.pieces.clear();
         self.bodies.clear();
-        let mut left = pieces.iter_shared();
         for row in rows.as_chunks::<ROW>().0 {
             let count = row[0] as usize;
             let admin = row[6] as i64 & ADMIN_ALL;
@@ -381,45 +370,19 @@ impl GSSimHunger {
         true
     }
 
-    /// Moves `pieces`, every living monster's in turn, with one row of `ROW` numbers per monster. `adopt` writes the
-    /// row's admin bits onto its pieces first (the authority). False, and nothing moved, when something did not read.
+    /// Everything edible (an id of `edible_from` or more) under each piece, as pairs of the piece's id and the edible's,
+    /// the pieces in id order and each one's in the grid's. Empty when something did not read.
     #[func]
-    fn roam(&mut self, pieces: AnyArray, rows: PackedFloat64Array, tick: i64, adopt: bool) -> bool {
-        crate::calls::hit("GSSimHunger.roam");
-        if self.gather(&pieces, rows.as_slice(), adopt).is_none() {
-            self.bodies.clear();
-            return false;
-        }
-        self.place.tick = tick;
-        let mut rest = self.pieces.as_mut_slice();
-        for row in rows.as_slice().as_chunks::<ROW>().0 {
-            let (own, others) = rest.split_at_mut(row[0] as usize);
-            let order = Order {
-                aim: V2::new(row[1] as f32, row[2] as f32),
-                reach: row[3],
-                boost: row[4] != 0.0,
-                max_speed: row[5],
-            };
-            roam(&self.place, &self.rules, &order, own);
-            rest = others;
-        }
-        self.give_back(tick, adopt);
-        true
-    }
-
-    /// The ids of the pieces with anything edible (an id of `edible_from` or more) under them, in order; -2 alone when
-    /// something did not read.
-    #[func]
-    fn feeders(
+    fn meals(
         &mut self,
         grid: Gd<GSSimGrid2D>,
         monsters: AnyArray,
         overlap: f64,
         edible_from: i64,
     ) -> PackedInt64Array {
-        crate::calls::hit("GSSimHunger.feeders");
+        crate::calls::hit("GSSimHunger.meals");
         let Some(diners) = self.diners(&monsters, 0, 1.0, 1.0) else {
-            return PackedInt64Array::from(&[-2][..]);
+            return PackedInt64Array::new();
         };
         let grid = grid.bind();
         let mut out = Vec::new();
@@ -427,29 +390,50 @@ impl GSSimHunger {
             self.query.clear();
             grid.kernel()
                 .query_circle(d.at.x, d.at.y, d.radius * overlap, d.id, &mut self.query);
-            if self.query.iter().any(|&id| id >= edible_from) {
-                out.push(d.id);
+            for &id in self.query.iter().filter(|&&id| id >= edible_from) {
+                out.extend([d.id, id]);
             }
         }
         PackedInt64Array::from(&out[..])
     }
 
-    /// The lowest id of a piece that could eat another monster's where they stand, whoever may be harmed: no piece
-    /// before it eats. -1 for none, -2 when something did not read.
+    /// Every other monster's piece (an id below `piece_limit`) in reach of a piece, as pairs of eater and other, from the
+    /// first piece that could eat where they stand on, whoever may be harmed: no piece before it eats. In id order, each
+    /// eater's in the grid's. Who eats whom is the script's rule. Empty for no eater or when something did not read.
     #[func]
-    fn first_hunter(
+    #[allow(clippy::too_many_arguments)]
+    fn prey_pairs(
         &mut self,
+        grid: Gd<GSSimGrid2D>,
         monsters: AnyArray,
         tick: i64,
         overlap: f64,
         ratio: f64,
         maw: f64,
-    ) -> i64 {
-        crate::calls::hit("GSSimHunger.first_hunter");
+        piece_limit: i64,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimHunger.prey_pairs");
         let Some(diners) = self.diners(&monsters, tick, ratio, maw) else {
-            return -2;
+            return PackedInt64Array::new();
         };
-        first_hunter(&diners, overlap).map_or(-1, |i| diners[i].id)
+        let Some(first) = first_hunter(&diners, overlap) else {
+            return PackedInt64Array::new();
+        };
+        let grid = grid.bind();
+        let mut out = Vec::new();
+        for d in &diners[first..] {
+            self.query.clear();
+            grid.kernel()
+                .query_circle(d.at.x, d.at.y, d.radius * overlap, d.id, &mut self.query);
+            for &id in self.query.iter().filter(|&&id| id < piece_limit) {
+                // `diners` are sorted by id.
+                let found = diners.binary_search_by_key(&id, |other| other.id);
+                if found.is_ok_and(|i| diners[i].owner != d.owner) {
+                    out.extend([d.id, id]);
+                }
+            }
+        }
+        PackedInt64Array::from(&out[..])
     }
 
     /// `HungryWorld._sync_flags`, and each monster's mass in order. Empty when something did not read.
@@ -526,59 +510,5 @@ impl GSSimHunger {
                 })
                 .map(|(i, _)| i),
         )
-    }
-
-    /// Which living monsters, by index, have a piece overlapping a disc of the lists (one radius a place): the ones
-    /// a hazard has anything to do to. -2 alone when something did not read.
-    #[func]
-    fn touching(
-        &mut self,
-        monsters: AnyArray,
-        places: PackedVector2Array,
-        radii: PackedFloat64Array,
-    ) -> PackedInt64Array {
-        crate::calls::hit("GSSimHunger.touching");
-        let names = self.names.get_or_insert_with(Names::new);
-        let Some(all) = discs(names, &monsters) else {
-            return unread();
-        };
-        let near = |at: V2, own: f64| {
-            places
-                .as_slice()
-                .iter()
-                .zip(radii.as_slice())
-                .any(|(&place, &radius)| f64::from(at.minus(v2(place)).length()) < radius + own)
-        };
-        indexes(
-            all.iter()
-                .filter(|(_, own)| own.iter().any(|&(at, radius)| near(at, radius)))
-                .map(|&(i, _)| i),
-        )
-    }
-
-    /// The first hunter, by index, that reaches a living monster's piece: no hunter before it meets anybody. -1 for
-    /// none, -2 when something did not read.
-    #[func]
-    fn hunter_contacts(
-        &mut self,
-        monsters: AnyArray,
-        hunters: PackedVector2Array,
-        reaches: PackedFloat64Array,
-    ) -> i64 {
-        crate::calls::hit("GSSimHunger.hunter_contacts");
-        let names = self.names.get_or_insert_with(Names::new);
-        let Some(all) = discs(names, &monsters) else {
-            return -2;
-        };
-        hunters
-            .as_slice()
-            .iter()
-            .zip(reaches.as_slice())
-            .position(|(&hunter, &reach)| {
-                all.iter()
-                    .flat_map(|(_, own)| own)
-                    .any(|&(at, radius)| f64::from(v2(hunter).minus(at).length()) <= reach + radius)
-            })
-            .map_or(-1, |i| i as i64)
     }
 }

@@ -10,23 +10,30 @@
 //!
 //! [`tree::Tree`] walks a behaviour tree's selectors and sequences; its leaves stay in script.
 //!
-//! [`sched::sweep`] is `GSNpcAiScheduler.advance`'s walk over every brain.
+//! [`sched::Gate`] is `GSNpcAiScheduler`'s slots, grants and budget.
 //!
 //! [`ring::place`] is one waiter's place in `GSNpcAiBrain.surround`'s ring.
 //!
 //! [`turns`] is the spawner's stagger: which NPCs look this tick.
 //!
+//! [`world`] is `GSNpcAiSounds` and `GSNpcAiHeatmap`.
+//!
 //! [`director`] is `GSNpcDirector`'s spawn point ranking and distances along the level's route.
 
 pub mod avoid;
+pub mod chance;
 pub mod damage;
 pub mod director;
 pub mod memory;
 pub mod ring;
 pub mod sched;
+pub mod skill;
+pub mod steer;
 pub mod stress;
 pub mod tree;
 pub mod turns;
+pub mod utility;
+pub mod world;
 
 /// `GSNpcAiConditions.LIGHT_DAMAGE`: hurt since the last think.
 pub const LIGHT_DAMAGE: i64 = 1 << 4;

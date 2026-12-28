@@ -18,13 +18,13 @@ pub trait World {
 /// A course's walkway and, per trap, its button and the walkway point it is pressed from (-1: none).
 #[derive(Default)]
 pub struct Walkway {
-    points: Vec<Vec3>,
+    pub(crate) points: Vec<Vec3>,
     lengths: Vec<f64>,
-    buttons: Vec<Vec3>,
+    pub(crate) buttons: Vec<Vec3>,
     stops: Vec<i64>,
 }
 
-fn flat(to: Vec3, from: Vec3) -> f64 {
+pub(crate) fn flat(to: Vec3, from: Vec3) -> f64 {
     let (x, z) = (to.x - from.x, to.z - from.z);
     f64::from((x * x + z * z).sqrt())
 }
@@ -55,7 +55,7 @@ impl Walkway {
         }
     }
 
-    fn stop(&self, trap: usize) -> i64 {
+    pub(crate) fn stop(&self, trap: usize) -> i64 {
         let stop = self.stops.get(trap).copied().unwrap_or(-1);
         if stop < self.points.len() as i64 {
             stop

@@ -263,6 +263,7 @@ dependencies = [
  "gs-sim-figure",
  "gs-sim-grid2d",
  "gs-sim-hazards",
+ "gs-sim-hide",
  "gs-sim-hold",
  "gs-sim-hull-view",
  "gs-sim-hunger",
@@ -322,6 +323,16 @@ name = "gs-sim-hazards"
 version = "0.1.0"
 dependencies = [
  "gs-sim-math",
+]
+
+[[package]]
+name = "gs-sim-hide"
+version = "0.1.0"
+dependencies = [
+ "gs-sim-brain",
+ "gs-sim-doors",
+ "gs-sim-math",
+ "gs-sim-seek",
 ]
 
 [[package]]
@@ -506,6 +517,7 @@ dependencies = [
 name = "gs-sim-seek"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-brain",
  "gs-sim-doubt",
  "gs-sim-math",
 ]

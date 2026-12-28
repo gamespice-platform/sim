@@ -11,6 +11,8 @@
 //! of lag-compensated movers: filed where each stood at `begin`, re-filed where its own turn left it
 //! (`refile`, `turn`), never by a batch running a motor ahead; `near` is the grid's answer.
 
+use std::collections::HashMap;
+
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 use gs_sim_motor::Vec3 as V3;
@@ -52,6 +54,8 @@ pub struct GSSimHullWorld {
     memo: Vec<u8>,
     /// Each slot's side when the game filed them ([`Self::sides`]; 0 none), else empty.
     side: Vec<i64>,
+    /// The number each side text got, kept from loop to loop ([`Self::sides_asked`]).
+    side_ids: HashMap<String, i64>,
     #[init(val = StringName::from("team"))]
     team: StringName,
     /// The answers for a pair on one side and for any other pair, with `side` filed.
@@ -206,6 +210,53 @@ impl GSSimHullWorld {
         }
         self.same_blocks = same;
         self.other_blocks = other;
+        true
+    }
+
+    /// [method sides] by asking [param side_fn] (a game's own rule: a player id to its side, null or empty for none)
+    /// once per slot. Nothing is held while it runs, so the rule may ask this world.
+    #[func(gd_self)]
+    fn sides_asked(mut this: Gd<Self>, side_fn: Callable, same: bool, other: bool) -> bool {
+        crate::calls::hit("GSSimHullWorld.sides_asked");
+        let ids = {
+            let mut world = this.bind_mut();
+            world.side.clear();
+            if !world.live {
+                return false;
+            }
+            world.ids.clone()
+        };
+        let asks = side_fn.is_valid();
+        let mut texts = Vec::with_capacity(ids.len());
+        for &id in &ids {
+            let side = if asks {
+                side_fn.call(&[id.to_variant()])
+            } else {
+                Variant::nil()
+            };
+            texts.push(if side.is_nil() {
+                String::new()
+            } else {
+                side.stringify().to_string()
+            });
+        }
+        let mut world = this.bind_mut();
+        let world = &mut *world;
+        if !world.live || world.ids != ids {
+            return false;
+        }
+        world.side.clear();
+        for text in texts {
+            let at = if text.is_empty() {
+                0
+            } else {
+                let next = world.side_ids.len() as i64 + 1;
+                *world.side_ids.entry(text).or_insert(next)
+            };
+            world.side.push(at);
+        }
+        world.same_blocks = same;
+        world.other_blocks = other;
         true
     }
 

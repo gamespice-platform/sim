@@ -5,12 +5,15 @@
 //! Bit-identical to the script: vectors are `f32`, every scalar the script holds between two vector operations is an
 //! `f64`, and a cell's polygons are tried in ascending order, so a tie goes to the same polygon.
 
+pub mod islands;
+pub mod stitch;
+
 use std::collections::HashMap;
 
 use gs_sim_math::Vec3;
 
 /// `GSBotNavGeometry.ISLAND_CELL`: a grid cell's side, metres.
-const CELL: f64 = 2.0;
+pub const CELL: f64 = 2.0;
 /// `GSBotNavGeometry.BOUNDS_PAD`.
 const BOUNDS_PAD: f64 = 0.006;
 /// Coordinates past this are refused: their cells would leave `i32`.
@@ -135,6 +138,29 @@ impl PolyIndex {
         self.is_filed()
     }
 
+    /// The triangles of the polygons `keep` lets through by grid cell, as a ride's course reads its landing: eleven
+    /// values each, the cell's x and z, then the three corners. A triangle is in every cell its bounds touch.
+    pub fn triangle_rows(&self, keep: impl Fn(usize) -> bool) -> Vec<f64> {
+        let mut out = Vec::new();
+        for i in (0..self.len()).filter(|&i| keep(i)) {
+            let polygon = self.polygon(i);
+            for k in 1..polygon.len().saturating_sub(1) {
+                let corners = [polygon[0], polygon[k], polygon[k + 1]];
+                let lo = corners.into_iter().reduce(least).unwrap_or_default();
+                let hi = corners.into_iter().reduce(most).unwrap_or_default();
+                for cx in cell_of(f64::from(lo.x))..=cell_of(f64::from(hi.x)) {
+                    for cz in cell_of(f64::from(lo.z))..=cell_of(f64::from(hi.z)) {
+                        out.extend([f64::from(cx), f64::from(cz)]);
+                        for v in corners {
+                            out.extend([v.x, v.y, v.z].map(f64::from));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
     fn polygon(&self, i: usize) -> &[Vec3] {
         &self.corners[self.starts[i]..self.starts[i + 1]]
     }
@@ -168,6 +194,19 @@ impl PolyIndex {
             }
         }
         best
+    }
+
+    /// Whether `at` is over a polygon `keep` lets through, seen from above and within `reach` up or down.
+    pub fn stands(&self, at: Vec3, reach: f64, keep: impl Fn(usize) -> bool) -> bool {
+        let y = f64::from(at.y);
+        self.bucket(at).iter().any(|&i| {
+            let polygon = self.polygon(i as usize);
+            keep(i as usize)
+                && (1..polygon.len().saturating_sub(1)).any(|k| {
+                    height_in(at, polygon[0], polygon[k], polygon[k + 1])
+                        .is_some_and(|height| (y - height).abs() <= reach)
+                })
+        })
     }
 
     /// The polygon under `at`: inside its outline seen from above and nearest in height, within `reach` up or down.
