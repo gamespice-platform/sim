@@ -173,6 +173,7 @@ impl GSSimNetHistory {
     /// `sample_at` as a `kind.new(tick, position, rotation, extra)`; null when there is none.
     #[func]
     fn sample(&self, mut kind: Gd<Object>, id: i64, tick: f64) -> Variant {
+        crate::calls::hit("GSSimNetHistory.sample");
         let row = self.sample_at(id, tick);
         if row.is_empty() {
             return Variant::nil();

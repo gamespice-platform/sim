@@ -143,7 +143,7 @@ impl crate::carry_words::GSSimCarryWords {
     /// `GSHumanoidCarry`), then its eases step and are written back.
     #[func]
     fn step_pose(&self, mut pose: Gd<Object>, delta: f64, active: bool, mut carries: Gd<Object>) {
-        crate::calls::hit("GSSimCarryWords.step_pose");
+        crate::calls::hit("GSSimCarryState.step_pose");
         if active && pose.get("style").is_nil() && !pose.get("explicit").booleanize() {
             let rifle = StringName::from("rifle");
             let mut style = pose

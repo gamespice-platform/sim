@@ -532,12 +532,14 @@ impl GSSimFlagView {
     /// How many flags are drawn right now.
     #[func]
     fn drawn_count(&self) -> i64 {
+        crate::calls::hit("GSSimFlagView.drawn_count");
         self.markers.len() as i64
     }
 
     /// Where [param team]'s flag is drawn; INF when it is not.
     #[func]
     fn view_position(&self, team: i64) -> Vector3 {
+        crate::calls::hit("GSSimFlagView.view_position");
         self.markers
             .iter()
             .find(|m| m.team == team && m.view.is_instance_valid())
@@ -547,18 +549,21 @@ impl GSSimFlagView {
     /// The name of a team's flag.
     #[func]
     fn name_of(team: i64) -> GString {
+        crate::calls::hit("GSSimFlagView.name_of");
         parts::name_of(team)
     }
 
     /// The colour of a team's flag.
     #[func]
     fn color_of(team: i64) -> Color {
+        crate::calls::hit("GSSimFlagView.color_of");
         parts::color_of(team)
     }
 
     /// "19.4m", as a marker words it.
     #[func]
     fn distance_text(metres: f64) -> GString {
+        crate::calls::hit("GSSimFlagView.distance_text");
         parts::distance_text(metres)
     }
 }

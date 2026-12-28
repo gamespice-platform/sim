@@ -112,6 +112,7 @@ impl GSSimSnapshotCodec {
     /// The writer script the declarations the codec does not do are written with.
     #[func]
     fn set_writer(&mut self, script: Gd<Object>) {
+        crate::calls::hit("GSSimSnapshotCodec.set_writer");
         self.script_writer = Some(script);
     }
 
