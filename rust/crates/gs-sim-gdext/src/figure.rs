@@ -387,7 +387,9 @@ impl GSSimLegs {
     /// (arm rate [code]args[10][/code]) and, on the floor and turned, the held feet are resettled and
     /// lifted again. [code]args[11][/code] 1, when given, says the body is off the floor: its legs are
     /// drawn as posed by both limits ([method frees_air_stride]). [code]args[12][/code] 1, when given, ends with
-    /// [method feet_on_legs]. Returns [method holding] after it all.
+    /// [method feet_on_legs]. A [param turn] with [method GSSimTurnLimit.set_accel] follows the legs' pose in the air and
+    /// just after a landing instead of capping its rate: no stride limit, no resettling, and a falling body's legs are
+    /// kept out of the floor it comes down on. Returns [method holding] after it all.
     #[func]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower(
@@ -409,7 +411,21 @@ impl GSSimLegs {
         }
         let (rate, dt) = (a[1], a[2]);
         let airborne = a.len() > 11 && a[11] > 0.0;
-        let stride_rate = gs_sim_figure::stride_rate(rate, airborne);
+        let o = to_world.origin;
+        let body = gs_sim_math::Vec3::new(o.x, o.y, o.z);
+        // Followed legs need no rate: they are drawn whenever the figure is, in the air too.
+        let tune = turn.as_ref().and_then(|t| {
+            let mut t = t.clone();
+            let mut t = t.bind_mut();
+            let followed = t.limit.watch(body, airborne, dt);
+            let drawn = rate > 0.0 || airborne || a.len() > 12 && a[12] > 0.0;
+            Some(t.limit.tune).filter(|t| t.accel > 0.0 && followed && drawn)
+        });
+        let stride_rate = if tune.is_some() {
+            0.0
+        } else {
+            gs_sim_figure::stride_rate(rate, airborne)
+        };
         self.on_wall_with(skeleton.clone(), wall, up, a[0], stride, stride_rate, dt);
         match a[3] as i64 {
             1 => self.hold_feet(
@@ -417,7 +433,7 @@ impl GSSimLegs {
                 to_world,
                 to_figure,
                 floor_y.clone(),
-                a[5],
+                tune.map_or(a[5], |t| a[5].min(t.plant_height)),
                 a[6],
                 a[7],
                 a[8],
@@ -441,7 +457,33 @@ impl GSSimLegs {
             self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), a[9]);
         }
         let mut turned = false;
-        if let Some(turn) = turn.as_ref() {
+        if let (Some(_), Some(turn)) = (tune, turn.as_ref()) {
+            let mut turn = turn.clone();
+            // A falling leg already keeps out of the floor it comes down on, so the first frame on it has nothing
+            // left to bend.
+            if !grounded && airborne && a[0] <= 0.0 && turn.bind().limit.falls() {
+                self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), 0.0);
+            }
+            turn.bind_mut()
+                .follow(skeleton.clone(), rate, dt, a[10], &self.legs.held_bones());
+            // A leg still swinging past its pose is kept out of the floor by the body.
+            if let Some(mut skeleton) = skeleton.clone() {
+                self.legs_for(&skeleton);
+                let mut s = Skel::new(
+                    &mut skeleton,
+                    &self.parents,
+                    &mut self.poses,
+                    &mut self.rots,
+                );
+                let floor = if grounded { floor_y.as_slice() } else { &[] };
+                self.legs
+                    .raise_body(&mut s, &xf(&to_figure), floor, a[9], dt);
+            }
+            // No second floor lift, which would bend the knee at once. A later capped step turns from these legs.
+            if grounded {
+                turn.bind_mut().drawn_as(skeleton.clone());
+            }
+        } else if let Some(turn) = turn.as_ref() {
             let mut turn = turn.clone();
             // A foot stepping off its hold is the floor IK's, and a body off the floor (args[11] 1) draws its
             // legs as posed: a leg held back from either leaves its foot off the end of it.
@@ -657,6 +699,50 @@ pub struct GSSimTurnLimit {
     rots: Vec<Option<Quat>>,
 }
 
+impl GSSimTurnLimit {
+    /// Resolves the bones by name when the skeleton is a new one.
+    fn find_bones(&mut self, skeleton: &Gd<Skeleton3D>) {
+        let seen = Seen::of(skeleton);
+        if self.seen == seen {
+            return;
+        }
+        self.seen = seen;
+        self.parents = parents_of(skeleton);
+        let mut bones = Vec::new();
+        let mut arm = Vec::new();
+        for name in &self.names {
+            let bone = skeleton.find_bone(name);
+            if bone >= 0 {
+                bones.push(bone);
+                arm.push(self.arm_names.contains(name));
+            }
+        }
+        self.limit.set_bones(bones, arm);
+    }
+
+    fn follow(
+        &mut self,
+        skeleton: Option<Gd<Skeleton3D>>,
+        rate: f64,
+        dt: f64,
+        arm_rate: f64,
+        held: &[i32],
+    ) {
+        let Some(mut skeleton) = skeleton else {
+            self.limit.forget();
+            return;
+        };
+        self.find_bones(&skeleton);
+        let mut s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        self.limit.follow(&mut s, rate, dt, arm_rate, held);
+    }
+}
+
 #[godot_api]
 impl GSSimTurnLimit {
     /// The bones to turn, and those of them the arm rate governs.
@@ -681,21 +767,7 @@ impl GSSimTurnLimit {
             self.limit.forget();
             return;
         }
-        let seen = Seen::of(&skeleton);
-        if self.seen != seen {
-            self.seen = seen;
-            self.parents = parents_of(&skeleton);
-            let mut bones = Vec::new();
-            let mut arm = Vec::new();
-            for name in &self.names {
-                let bone = skeleton.find_bone(name);
-                if bone >= 0 {
-                    bones.push(bone);
-                    arm.push(self.arm_names.contains(name));
-                }
-            }
-            self.limit.set_bones(bones, arm);
-        }
+        self.find_bones(&skeleton);
         let mut s = Skel::new(
             &mut skeleton,
             &self.parents,
@@ -703,6 +775,33 @@ impl GSSimTurnLimit {
             &mut self.rots,
         );
         self.limit.step(&mut s, rate, dt, arm_rate);
+    }
+
+    /// Draws the legs as a follower of their pose in [method GSSimLegs.lower], not under its turn rate, while the body
+    /// is off the floor and for [param land_time] seconds after: a leg bone's
+    /// turn speed changes by at most [param accel] (radians a second squared), braking for the pose with
+    /// [param brake] of it, and a stride's foot is held from [param plant_height] metres over its rest height down.
+    /// A leg whose foot is held while the body moves under [param slow_speed] metres a second takes
+    /// [param slow_accel] when that is more. [param accel] 0 (the start) is the rate cap. The arms keep their rate either way.
+    #[func]
+    fn set_accel(
+        &mut self,
+        accel: f64,
+        brake: f64,
+        plant_height: f64,
+        slow_accel: f64,
+        slow_speed: f64,
+        land_time: f64,
+    ) {
+        crate::calls::hit("GSSimTurnLimit.set_accel");
+        self.limit.tune = gs_sim_figure::track::TrackTune {
+            accel: accel.max(0.0),
+            brake,
+            plant_height,
+            slow_accel,
+            slow_speed,
+            land_time,
+        };
     }
 
     /// `GSHumanoidTurnLimit.restore`.
