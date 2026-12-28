@@ -250,6 +250,7 @@ const MODULES := {
 	&"hide_round": &"GSSimHideRound",
 	&"hide_draw": &"GSSimHideDraw",
 	&"deathrun_draw": &"GSSimDeathrunDraw",
+	&"deathrun_tick": &"GSSimDeathrunTick",
 	&"buses_draw": &"GSSimBusesDraw",
 	&"round_replay": &"GSSimRoundReplay",
 	&"hunger": &"GSSimHunger",

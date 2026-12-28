@@ -183,7 +183,7 @@ impl GSSimCoursePose {
     /// Where a player with its feet at [param at] is once what it stands on ([param ground], a collider's instance
     /// id, or 0) and the wind have moved it for [param tick].
     #[func]
-    fn moved(
+    pub(crate) fn moved(
         &self,
         ground: i64,
         at: Vector3,

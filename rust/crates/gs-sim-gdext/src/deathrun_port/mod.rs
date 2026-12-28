@@ -1,8 +1,11 @@
-//! Deathrun's server tick: what the course does to everybody ([`watch`]), and the stand-ins' driver ([`drive`]).
+//! Deathrun's server tick: what the course does to everybody ([`watch`]), the ends of everybody's movement
+//! tick ([`tick`]), and the stand-ins' driver ([`drive`]).
 
 pub(crate) mod draw;
 #[cfg(feature = "course")]
 mod drive;
+#[cfg(feature = "course")]
+mod tick;
 #[cfg(feature = "course")]
 mod watch;
 
