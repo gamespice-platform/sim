@@ -182,7 +182,7 @@ impl GSSimNpcLimbs {
             };
             let line = if own {
                 limbs
-                    .call("points_of", &[value.clone()])
+                    .call("points_of", std::slice::from_ref(&value))
                     .try_to::<PackedVector3Array>()
                     .unwrap_or_default()
                     .to_vec()

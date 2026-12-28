@@ -407,7 +407,7 @@ impl GSSimEffects {
             .try_to()
             .unwrap_or_else(|_| Callable::invalid());
         let said = self.downed(downed.clone(), rules.clone(), position_fn);
-        for row in said.as_slice().chunks_exact(3) {
+        for row in said.as_slice().as_chunks::<3>().0 {
             let (entity, event, by) = (row[0], row[1], row[2]);
             // A handler of an earlier event may have forgotten them or stood them up.
             let Some(Ok(mut d)) = downed

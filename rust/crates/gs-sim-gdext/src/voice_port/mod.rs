@@ -411,14 +411,14 @@ impl GSSimVoicePlayback {
             object(&factory.call(&[speaker.to_variant()]))
         } else {
             let mut root = manager.get("_playback_root");
-            if object(&root).is_none() {
-                if let Some(mut node_ref) = object(&manager.get("playback_root_ref")) {
-                    root = node_ref.call(
-                        "resolve_or_null",
-                        &[manager.to_variant(), "voice.manager".to_variant()],
-                    );
-                    manager.set("_playback_root", &root);
-                }
+            if object(&root).is_none()
+                && let Some(mut node_ref) = object(&manager.get("playback_root_ref"))
+            {
+                root = node_ref.call(
+                    "resolve_or_null",
+                    &[manager.to_variant(), "voice.manager".to_variant()],
+                );
+                manager.set("_playback_root", &root);
             }
             let mut script = player_script.clone();
             let made = script.call("new", &[root, config.get("sample_rate")]);

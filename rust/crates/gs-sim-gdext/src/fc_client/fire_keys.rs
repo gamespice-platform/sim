@@ -35,7 +35,7 @@ names!(Keys {
     // What it holds.
     is_active, active, is_held, _until, look_scale, stun, look, aim_held, _aim_fov_scale, is_alive, arsenal,
     // The commands.
-    buttons, yaw, pitch, slot, move_ = "move",
+    buttons, slot, move_ = "move",
     // The arsenal, its slots, the weapon and the ammunition.
     _current, _slots, _switch_done_tick, _charge_started, _ammo, _pools, ticks_for, def, ammo_type, cost_per_use,
     magazine, infinite_reserve, use_interval_ticks, fire_mode, params, fuse_ticks,

@@ -191,15 +191,16 @@ fn advance_play(world: &mut Obj, delta: &Variant, grace: &mut Option<Obj>) {
             }
         }
     }
-    if let Some(mut infection) = obj(world, "infection") {
-        if flag(world, "authoritative") && !graced() {
-            infection.call("tick", std::slice::from_ref(delta));
-        }
+    if let Some(mut infection) = obj(world, "infection")
+        && flag(world, "authoritative")
+        && !graced()
+    {
+        infection.call("tick", std::slice::from_ref(delta));
     }
-    if let Some(mut possession) = obj(world, "possession") {
-        if flag(world, "authoritative") {
-            possession.call("tick", std::slice::from_ref(delta));
-        }
+    if let Some(mut possession) = obj(world, "possession")
+        && flag(world, "authoritative")
+    {
+        possession.call("tick", std::slice::from_ref(delta));
     }
     world.call("_advance_objectives", std::slice::from_ref(delta));
     world.call("_check_round", &[]);
@@ -221,22 +222,20 @@ impl GSSimZzRules {
         }
         let elapsed = num(&world, "phase_elapsed") + delta;
         world.set("phase_elapsed", &elapsed.to_variant());
-        if phase == READY {
-            if let Some(mut horde) = obj(&world, "horde") {
-                if horde.call("nav_blocks_play", &[]).booleanize() {
-                    world.set("phase_elapsed", &0.0f64.to_variant());
-                    return;
-                }
-            }
+        if phase == READY
+            && let Some(mut horde) = obj(&world, "horde")
+            && horde.call("nav_blocks_play", &[]).booleanize()
+        {
+            world.set("phase_elapsed", &0.0f64.to_variant());
+            return;
         }
         let delta = delta.to_variant();
         let mut grace = obj(&world, "grace");
-        if phase == PLAY {
-            if let Some(g) = grace.as_mut() {
-                if g.call("is_active", &[]).booleanize() {
-                    g.call("tick", std::slice::from_ref(&delta));
-                }
-            }
+        if phase == PLAY
+            && let Some(g) = grace.as_mut()
+            && g.call("is_active", &[]).booleanize()
+        {
+            g.call("tick", std::slice::from_ref(&delta));
         }
         match int(&world.get("phase")) {
             READY => {

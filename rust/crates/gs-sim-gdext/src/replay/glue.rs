@@ -31,7 +31,6 @@ names!(Keys {
     ring,
     ok,
     error,
-    value,
     path,
     success,
     fail,
@@ -40,7 +39,6 @@ names!(Keys {
     write_chunk,
     finish,
     push,
-    assign,
     file_stopped,
     chunk_sealed,
 });
@@ -79,7 +77,7 @@ impl GSSimReplayGlue {
 
     fn success(&self, value: &Variant) -> Variant {
         self.results.clone().map_or(Variant::nil(), |mut r| {
-            r.call(&self.k.success, &[value.clone()])
+            r.call(&self.k.success, std::slice::from_ref(value))
         })
     }
 

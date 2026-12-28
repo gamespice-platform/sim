@@ -170,7 +170,7 @@ fn surface(mesh: &Gd<Mesh>, material: &str) -> Option<i32> {
     }
     (0..mesh.get_surface_count()).find(|s| {
         mesh.surface_get_material(*s)
-            .is_some_and(|own| own.get_name().to_string() == material)
+            .is_some_and(|own| own.get_name() == material)
     })
 }
 
@@ -192,7 +192,7 @@ fn make(weapon: &Gd<Node3D>, material: &str) -> Option<Gd<MeshInstance3D>> {
         let Some(s) = surface(&mesh, material) else {
             continue;
         };
-        if body.get_name().to_string() == STOCK {
+        if body.get_name() == STOCK {
             continue;
         }
         let stock = body

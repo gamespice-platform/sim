@@ -30,7 +30,6 @@ crate::names::names!(Owner {
     snap_fn,
     reach,
     client_fn,
-    capacity,
     counts,
     moved_total,
     grid_snap_fn = "_grid_snap_fn",

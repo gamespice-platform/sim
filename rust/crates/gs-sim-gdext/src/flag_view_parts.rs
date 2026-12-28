@@ -244,7 +244,7 @@ const PARTS: [&str; 5] = ["pole", "cloth", "icon", "label", "light"];
 #[derive(GodotClass)]
 #[class(base = Node3D, init)]
 pub struct GSSimFlagWarm {
-    base: Base<Node3D>,
+    _base: Base<Node3D>,
     root: Option<Gd<Node3D>>,
     mark: Option<Callable>,
     step: usize,

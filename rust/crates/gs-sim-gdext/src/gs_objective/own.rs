@@ -280,9 +280,7 @@ impl GSSimObjectives {
             let Ok(d) = e.try_to::<VarDictionary>() else {
                 continue;
             };
-            captured = captured
-                || d.get("what")
-                    .is_some_and(|w| w.stringify() == GString::from("captured"));
+            captured = captured || d.get("what").is_some_and(|w| w.stringify() == "captured");
             let place = d.get("objective").and_then(|p| p.try_to::<i64>().ok());
             if let Some(obj) = place.and_then(|p| all.get(p as usize)) {
                 say.callv(&varray![

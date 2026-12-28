@@ -807,14 +807,14 @@ impl GSSimFpsBody {
         for b in crate::any_dict::array(boxes).iter_shared() {
             if let Ok(b) = b.try_to::<Aabb>() {
                 let (p, s) = (b.position, b.size);
-                packed_boxes.extend([p.x, p.y, p.z, s.x, s.y, s.z].map(|v| v as f32));
+                packed_boxes.extend([p.x, p.y, p.z, s.x, s.y, s.z]);
             }
         }
         let mut packed_planes = Vec::with_capacity(planes.len() * 4);
         for p in crate::any_dict::array(planes).iter_shared() {
             if let Ok(p) = p.try_to::<Plane>() {
                 let n = p.normal;
-                packed_planes.extend([n.x, n.y, n.z, p.d].map(|v| v as f32));
+                packed_planes.extend([n.x, n.y, n.z, p.d]);
             }
         }
         self.set_flat_world(

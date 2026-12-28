@@ -89,10 +89,10 @@ impl GSSimNpcLodDials {
     #[func]
     fn release(&mut self, mut lod: Gd<Object>) {
         crate::calls::hit("GSSimNpcLodDials.release");
-        if let Some(scheduler) = object(lod.get("scheduler")) {
-            if let Ok(mut node) = scheduler.try_cast::<Node>() {
-                node.queue_free();
-            }
+        if let Some(scheduler) = object(lod.get("scheduler"))
+            && let Ok(mut node) = scheduler.try_cast::<Node>()
+        {
+            node.queue_free();
         }
         lod.set("scheduler", &Variant::nil());
         if let Ok(mut applied) = lod.get("_applied").try_to::<VarDictionary>() {

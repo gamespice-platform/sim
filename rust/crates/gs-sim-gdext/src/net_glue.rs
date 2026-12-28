@@ -72,7 +72,7 @@ fn fail_with(result: &mut Gd<Object>, code: i64, message: &str, detail: &str) ->
 }
 
 fn success(result: &mut Gd<Object>, value: &Variant) -> Variant {
-    result.call("success", &[value.clone()])
+    result.call("success", std::slice::from_ref(value))
 }
 
 fn id_in(registry: &mut Gd<Object>, name: &Variant) -> i64 {
@@ -80,11 +80,11 @@ fn id_in(registry: &mut Gd<Object>, name: &Variant) -> i64 {
         registry.call("seal", &[]);
     }
     let by_name = registry.get("_by_name");
-    if !by_name.call("has", &[name.clone()]).booleanize() {
+    if !by_name.call("has", std::slice::from_ref(name)).booleanize() {
         return -1;
     }
     int(&by_name
-        .call("get", &[name.clone()])
+        .call("get", std::slice::from_ref(name))
         .call("get", &["id".to_variant()]))
 }
 
@@ -178,7 +178,7 @@ impl GSSimNetGlue {
             for i in 0..len(&identities) {
                 let behaviours = prop(&at(&identities, i), "behaviours");
                 for b in 0..len(&behaviours) {
-                    at(&behaviours, b).call("forget_peer", &[peer.clone()]);
+                    at(&behaviours, b).call("forget_peer", std::slice::from_ref(&peer));
                 }
             }
         }
@@ -393,10 +393,12 @@ impl GSSimNetGlue {
             if phase >= 0 && peer_id.rem_euclid(period) != phase {
                 continue;
             }
-            budget.call("begin_tick", &[peer.clone()]);
+            budget.call("begin_tick", std::slice::from_ref(&peer));
             let ordered = ranked(&mut manager, &peer, &identities, &context);
             let mut lead = Vector2i::new(lead_none as i32, -1);
-            let buffer = manager.get("_input_buffers").call("get", &[peer.clone()]);
+            let buffer = manager
+                .get("_input_buffers")
+                .call("get", std::slice::from_ref(&peer));
             if !buffer.is_nil() {
                 lead = buffer.call("take_lead_sample", &[]).to::<Vector2i>();
             }
@@ -407,7 +409,7 @@ impl GSSimNetGlue {
             };
             let leads = i64::from(lead.x) != lead_none && supports(&feature_input_lead);
             let ring = manager
-                .call("acked_ring", &[peer.clone()])
+                .call("acked_ring", std::slice::from_ref(&peer))
                 .to::<PackedInt64Array>();
             let ack = int(&manager
                 .get("_acks")
@@ -422,7 +424,7 @@ impl GSSimNetGlue {
                     ack,
                     i64::from(wired),
                     i64::from(supports(&feature_unchanged_runs)),
-                    int(&budget.call("remaining", &[peer.clone()])),
+                    int(&budget.call("remaining", std::slice::from_ref(&peer))),
                     i64::from(leads),
                     i64::from(lead.x),
                     i64::from(lead.y),
@@ -430,7 +432,7 @@ impl GSSimNetGlue {
                 ][..],
             );
             info.extend_array(&ring);
-            let record = budget.call("for_peer", &[peer.clone()]);
+            let record = budget.call("for_peer", std::slice::from_ref(&peer));
             core.call(
                 "submit_peer",
                 &[
@@ -672,7 +674,7 @@ impl GSSimNetGlue {
             return fail(&mut result, code_invalid, &said);
         }
         let body = writer_type.call("new", &[]);
-        message.call("write", &[body.clone()]);
+        message.call("write", std::slice::from_ref(&body));
         if prop(&body, "overflowed").booleanize() {
             let said = format!("Message '{name}' is too large to encode.");
             return fail(&mut result, code_invalid, &said);
@@ -690,7 +692,7 @@ fn ranked(
     context: &Variant,
 ) -> Variant {
     let interest = manager.get("interest");
-    let observer = manager.call("_observer_for", &[peer.clone()]);
+    let observer = manager.call("_observer_for", std::slice::from_ref(peer));
     let mut relevant = interest.call(
         "relevant_for",
         &[
@@ -766,7 +768,7 @@ fn apply_built(
 ) {
     let peer = peer_id.to_variant();
     let budget = manager.get("budget");
-    let record = budget.call("for_peer", &[peer.clone()]);
+    let record = budget.call("for_peer", std::slice::from_ref(&peer));
     for (name, from) in [
         ("starved_this_tick", 3),
         ("total_starved", 3),

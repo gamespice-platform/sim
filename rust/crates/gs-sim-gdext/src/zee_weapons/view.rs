@@ -93,10 +93,10 @@ impl GSSimZeeView {
     #[func]
     fn view_row_for(mut rules: Gd<Object>, mut kept: VarDictionary, id: StringName) -> VarArray {
         crate::calls::hit("GSSimZeeView.view_row_for");
-        if let Some(hit) = kept.get(&id.to_variant()) {
-            if let Ok(row) = hit.try_to::<VarArray>() {
-                return row;
-            }
+        if let Some(hit) = kept.get(&id.to_variant())
+            && let Ok(row) = hit.try_to::<VarArray>()
+        {
+            return row;
         }
         let key = id.to_variant();
         let number = |value: Variant| value.try_to_relaxed::<f64>().unwrap_or_default();
