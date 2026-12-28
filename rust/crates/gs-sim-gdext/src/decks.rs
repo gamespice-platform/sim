@@ -1,9 +1,10 @@
 //! `GSSimDecks`: Smash Copter's platforms and stand-ins, a tick of all of them per call.
 //!
-//! Only the layout is held. Every moving number is handed in and handed back, because the script and its suites write
-//! the decks directly. The bodies, signals and collapses stay in script.
+//! Only the layout is held. Every moving number is read from the script's `Deck` objects and written back to them,
+//! because the game and its suites write the decks directly. Signals and collapses stay in script.
 
-use godot::builtin::VarArray;
+use crate::roster_tick::{field, put};
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_decks::{
     Bot, Deck, Event, Living, LoadRules, Ring, Slab, StepRules, Turn, Vec2, add_load, add_prop, drive,
@@ -40,55 +41,128 @@ fn number(values: &PackedFloat64Array, at: usize) -> f64 {
     values.get(at).unwrap_or(0.0)
 }
 
+macro_rules! names {
+    ($($n:ident),* $(,)?) => {
+        /// A deck's script names, made once.
+        #[allow(non_snake_case)]
+        struct Names { $($n: StringName),* }
+        impl Names {
+            fn new() -> Self {
+                Self { $($n: StringName::from(stringify!($n))),* }
+            }
+        }
+    };
+}
+
+names! {
+    state, lean, lean_velocity, sink, sink_velocity, falling_for, load_torque, load_mass, body,
+    previous_normal, previous_sink, _normal, _normal_lean,
+}
+
+/// What `gs_sim_decks::step` marks a deck with.
+const MOVED: i32 = 1;
+const KEEP_LAST: i32 = 2;
+const DRAWN: i32 = 4;
+
+fn load_rules(rules: &PackedFloat64Array) -> LoadRules {
+    LoadRules {
+        motion_gain: number(rules, 0),
+        run_speed: number(rules, 1),
+        load_gain: number(rules, 2),
+        reach: number(rules, 3),
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimDecks {
+    #[init(val = Names::new())]
+    k: Names,
     slabs: Vec<Slab>,
     marks: Vec<i32>,
+    /// The decks as [`GSSimDecks::pull`] last read them, for the stand-ins.
+    held: Vec<Deck>,
 }
 
 impl GSSimDecks {
-    /// What each of `bots` does about the decks under it; empty unless there is a lean and a state a slab.
+    /// What each of `bots` does about the decks under it; empty unless the decks were pulled.
     pub(crate) fn turns(
         &self,
-        leans: &PackedVector2Array,
-        states: &PackedInt32Array,
         living: &[Living],
         bots: &[Bot],
         notice: f64,
         ring: Option<&Ring>,
     ) -> Vec<Turn> {
-        let level = vec![0.0; self.slabs.len()];
-        self.moving(leans, states, &level)
-            .map(|decks| drive(&self.slabs, &decks, living, bots, notice, ring))
-            .unwrap_or_default()
+        if self.held.len() != self.slabs.len() {
+            return Vec::new();
+        }
+        drive(&self.slabs, &self.held, living, bots, notice, ring)
     }
 
-    /// The decks from the arrays of [`GSSimDecks::step`]; `None` unless there is a row for each slab.
-    fn moving(
-        &self,
-        leans: &PackedVector2Array,
-        states: &PackedInt32Array,
-        sinks: &[f64],
-    ) -> Option<Vec<Deck>> {
-        let count = self.slabs.len();
-        if leans.len() != count || states.len() != count || sinks.len() < count {
+    /// Every deck's object and numbers; `None` unless there is one for each slab.
+    fn read(&self, decks: &AnyArray) -> Option<(Vec<Gd<Object>>, Vec<Deck>)> {
+        if decks.len() != self.slabs.len() {
             return None;
         }
-        Some(
-            leans
-                .as_slice()
-                .iter()
-                .zip(states.as_slice())
-                .zip(sinks)
-                .map(|((lean, state), sink)| Deck {
-                    lean: vec2(*lean),
-                    state: *state,
-                    sink: *sink,
-                    ..Deck::default()
-                })
-                .collect(),
-        )
+        let k = &self.k;
+        let mut objects = Vec::with_capacity(decks.len());
+        let mut rows = Vec::with_capacity(decks.len());
+        for deck in decks.iter_shared() {
+            let deck = deck.try_to::<Gd<Object>>().ok()?;
+            let pair = |name| vec2(field::<Vector2>(&deck, name).unwrap_or_default());
+            let one = |name| field::<f64>(&deck, name).unwrap_or(0.0);
+            rows.push(Deck {
+                lean: pair(&k.lean),
+                state: field::<i32>(&deck, &k.state)?,
+                sink: one(&k.sink),
+                lean_velocity: pair(&k.lean_velocity),
+                torque: pair(&k.load_torque),
+                sink_velocity: one(&k.sink_velocity),
+                falling_for: one(&k.falling_for),
+                mass: one(&k.load_mass),
+            });
+            objects.push(deck);
+        }
+        Some((objects, rows))
+    }
+
+    fn write_loads(&self, objects: &mut [Gd<Object>], rows: &[Deck]) {
+        for (object, row) in objects.iter_mut().zip(rows) {
+            put(object, &self.k.load_torque, vector2(row.torque));
+            put(object, &self.k.load_mass, row.mass);
+        }
+    }
+
+    /// Writes one stepped deck back, and moves its body.
+    fn write_step(&self, object: &mut Gd<Object>, slab: &Slab, was: &Deck, now: &Deck, mark: i32) {
+        let k = &self.k;
+        if mark & MOVED == 0 {
+            return;
+        }
+        if mark & KEEP_LAST != 0 {
+            put(object, &k.previous_normal, vector3(normal(was.lean)));
+            put(object, &k.previous_sink, was.sink);
+        }
+        put(object, &k.lean, vector2(now.lean));
+        put(object, &k._normal, vector3(normal(now.lean)));
+        put(object, &k._normal_lean, vector2(now.lean));
+        put(object, &k.lean_velocity, vector2(now.lean_velocity));
+        put(object, &k.sink, now.sink);
+        put(object, &k.sink_velocity, now.sink_velocity);
+        put(object, &k.falling_for, now.falling_for);
+        if mark & DRAWN == 0 {
+            return;
+        }
+        if let Some(mut body) = field::<Gd<Node3D>>(object, &k.body)
+            && body.is_inside_tree()
+        {
+            let at = pose(slab, now);
+            let [x, y, z] = at.rows.map(vector3);
+            body.set_global_transform(Transform3D::new(
+                Basis::from_rows(x, y, z),
+                vector3(at.origin),
+            ));
+        }
     }
 }
 
@@ -123,91 +197,100 @@ impl GSSimDecks {
         i64::from(row(self.slabs.len()))
     }
 
-    /// Everything standing on the field: `riders` on the deck they name, then props on whichever they are over.
-    /// `rules` is motion gain, run speed, load gain, prop reach. Returns torques and masses; empty if rows are missing.
+    /// Nothing stands on any of `decks`.
     #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn loads(
+    fn clear_loads(&self, decks: AnyArray) {
+        crate::calls::hit("GSSimDecks.clear_loads");
+        for deck in decks.iter_shared() {
+            if let Ok(mut deck) = deck.try_to::<Gd<Object>>() {
+                put(&mut deck, &self.k.load_torque, Vector2::ZERO);
+                put(&mut deck, &self.k.load_mass, 0.0_f64);
+            }
+        }
+    }
+
+    /// One more weight on deck `at_deck`, over what is there. `rules` as [`GSSimDecks::load_all`] takes them. For a
+    /// caller with a single load; the tick uses `load_all`.
+    #[func]
+    fn add_one(
         &self,
-        leans: PackedVector2Array,
-        states: PackedInt32Array,
-        sinks: PackedFloat64Array,
-        riders: PackedInt32Array,
-        rider_at: PackedVector3Array,
-        rider_kilos_speed: PackedFloat64Array,
-        prop_at: PackedVector3Array,
-        prop_kilos: PackedFloat64Array,
+        decks: AnyArray,
+        at_deck: i32,
+        at: Vector3,
+        kilos: f64,
+        motion: f64,
         rules: PackedFloat64Array,
-    ) -> VarArray {
-        crate::calls::hit("GSSimDecks.loads");
-        let Some(mut decks) = self.moving(&leans, &states, sinks.as_slice()) else {
-            return VarArray::new();
+    ) {
+        crate::calls::hit("GSSimDecks.add_one");
+        let Some(deck) = index(at_deck).filter(|deck| *deck < self.slabs.len()) else {
+            return;
         };
-        let rules = LoadRules {
-            motion_gain: number(&rules, 0),
-            run_speed: number(&rules, 1),
-            load_gain: number(&rules, 2),
-            reach: number(&rules, 3),
+        let Some((mut objects, mut rows)) = self.read(&decks) else {
+            return;
         };
-        let weights = rider_kilos_speed.as_slice().as_chunks::<2>().0;
-        for ((deck, at), weight) in riders
+        let rules = load_rules(&rules);
+        add_load(&self.slabs, &mut rows, &rules, deck, vec3(at), kilos, motion);
+        self.write_loads(&mut objects, &rows);
+    }
+
+    /// Everything standing on the field, in place of what stood there: `rows` are `GSSimCopter.gather_loads`' five, riders
+    /// on the deck they name, then props on whichever they are over. `rules` is motion gain, run speed, load gain, prop
+    /// reach.
+    #[func]
+    fn load_all(&self, decks: AnyArray, rows: AnyArray, rules: PackedFloat64Array) {
+        crate::calls::hit("GSSimDecks.load_all");
+        let Some((mut objects, mut held)) = self.read(&decks) else {
+            return;
+        };
+        for deck in &mut held {
+            deck.torque = Vec2::new(0.0, 0.0);
+            deck.mass = 0.0;
+        }
+        let rules = load_rules(&rules);
+        let riders: PackedInt32Array = part(&rows, 0);
+        let rider_at: PackedVector3Array = part(&rows, 1);
+        let weights: PackedFloat64Array = part(&rows, 2);
+        let prop_at: PackedVector3Array = part(&rows, 3);
+        let prop_kilos: PackedFloat64Array = part(&rows, 4);
+        let pairs = weights.as_slice().as_chunks::<2>().0;
+        for ((deck, at), [kilos, speed]) in riders
             .as_slice()
             .iter()
             .zip(rider_at.as_slice())
-            .zip(weights)
+            .zip(pairs)
         {
             if let Some(deck) = index(*deck) {
-                let at = vec3(*at);
-                add_load(
-                    &self.slabs,
-                    &mut decks,
-                    &rules,
-                    deck,
-                    at,
-                    weight[0],
-                    weight[1],
-                );
+                add_load(&self.slabs, &mut held, &rules, deck, vec3(*at), *kilos, *speed);
             }
         }
         for (at, kilos) in prop_at.as_slice().iter().zip(prop_kilos.as_slice()) {
-            add_prop(&self.slabs, &mut decks, &rules, vec3(*at), *kilos);
+            add_prop(&self.slabs, &mut held, &rules, vec3(*at), *kilos);
         }
-        let torques: PackedVector2Array = decks.iter().map(|deck| vector2(deck.torque)).collect();
-        let masses: PackedFloat64Array = decks.iter().map(|deck| deck.mass).collect();
-        varray![&torques, &masses]
+        self.write_loads(&mut objects, &held);
     }
 
-    /// One tick. `numbers` is every sink, then every sink velocity, seconds fallen and load mass. `rules` is stiffness,
-    /// inertia, damping, collapse lean, tip rate, gravity, its scale, fall seconds. Returns marks, leans, lean
-    /// velocities, numbers, normals, transforms, and events as (deck, what) pairs; empty if rows are missing.
+    /// One tick of every deck, written back onto the decks and their bodies. `rules` is stiffness, inertia, damping,
+    /// collapse lean, tip rate, gravity, its scale, fall seconds. Returns what the script decides on, as (deck, what)
+    /// pairs: 0 leant too far, 1 lost a support, 2 finished falling.
     #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn step(
+    fn step_all(
         &mut self,
-        leans: PackedVector2Array,
-        states: PackedInt32Array,
-        velocities: PackedVector2Array,
-        torques: PackedVector2Array,
-        numbers: PackedFloat64Array,
+        decks: AnyArray,
         rules: PackedFloat64Array,
         delta: f64,
-    ) -> VarArray {
-        crate::calls::hit("GSSimDecks.step");
-        let count = self.slabs.len();
-        let values = numbers.as_slice();
-        if velocities.len() != count || torques.len() != count || values.len() != count * 4 {
-            return VarArray::new();
-        }
-        let Some(mut decks) = self.moving(&leans, &states, values) else {
-            return VarArray::new();
+    ) -> PackedInt32Array {
+        crate::calls::hit("GSSimDecks.step_all");
+        let Some((mut objects, mut rows)) = self.read(&decks) else {
+            return PackedInt32Array::new();
         };
-        for (at, deck) in decks.iter_mut().enumerate() {
-            deck.lean_velocity = vec2(velocities[at]);
-            deck.torque = vec2(torques[at]);
-            deck.sink_velocity = values[count + at];
-            deck.falling_for = values[count * 2 + at];
-            deck.mass = values[count * 3 + at];
-        }
+        let was: Vec<Deck> = rows
+            .iter()
+            .map(|deck| Deck {
+                lean: deck.lean,
+                sink: deck.sink,
+                ..Deck::default()
+            })
+            .collect();
         let rules = StepRules {
             stiffness: number(&rules, 0),
             inertia: number(&rules, 1),
@@ -218,110 +301,34 @@ impl GSSimDecks {
             gravity_scale: number(&rules, 6),
             fall_seconds: number(&rules, 7),
         };
-        let events = step(&self.slabs, &mut decks, &rules, delta, &mut self.marks);
-        let events: PackedInt32Array = events
+        let mut marks = std::mem::take(&mut self.marks);
+        let events = step(&self.slabs, &mut rows, &rules, delta, &mut marks);
+        for (at, object) in objects.iter_mut().enumerate() {
+            let mark = marks.get(at).copied().unwrap_or(0);
+            self.write_step(object, &self.slabs[at], &was[at], &rows[at], mark);
+        }
+        self.marks = marks;
+        events
             .into_iter()
             .flat_map(|event| match event {
                 Event::Leant(at) => [row(at), 0],
                 Event::Unsupported(at) => [row(at), 1],
                 Event::Gone(at) => [row(at), 2],
             })
-            .collect();
-        let leans: PackedVector2Array = decks.iter().map(|deck| vector2(deck.lean)).collect();
-        let velocities: PackedVector2Array = decks
-            .iter()
-            .map(|deck| vector2(deck.lean_velocity))
-            .collect();
-        let numbers: PackedFloat64Array = decks
-            .iter()
-            .map(|deck| deck.sink)
-            .chain(decks.iter().map(|deck| deck.sink_velocity))
-            .chain(decks.iter().map(|deck| deck.falling_for))
-            .collect();
-        let normals: PackedVector3Array = decks
-            .iter()
-            .map(|deck| vector3(normal(deck.lean)))
-            .collect();
-        let transforms: Array<Transform3D> = self
-            .slabs
-            .iter()
-            .zip(&decks)
-            .map(|(slab, deck)| {
-                let at = pose(slab, deck);
-                Transform3D::new(
-                    Basis::from_rows(
-                        vector3(at.rows[0]),
-                        vector3(at.rows[1]),
-                        vector3(at.rows[2]),
-                    ),
-                    vector3(at.origin),
-                )
-            })
-            .collect();
-        let marks = PackedInt32Array::from(self.marks.as_slice());
-        varray![
-            &marks,
-            &leans,
-            &velocities,
-            &numbers,
-            &normals,
-            &transforms,
-            &events
-        ]
+            .collect()
     }
 
-    /// Where each bot goes. `bots` is three per bot: its row among the living, its team, the deck under it or -1.
-    /// `ring` is empty outside the showdown, else half its side, where a pad begins and its mouth; `corners` the
-    /// ring's middle, then each pad's. Returns walks, goals, and per bot its flags and enemy's row or -1.
+    /// Reads `decks` for the stand-ins of this tick.
     #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn bots(
-        &self,
-        leans: PackedVector2Array,
-        states: PackedInt32Array,
-        living_at: PackedVector3Array,
-        sides: PackedInt32Array,
-        bots: PackedInt32Array,
-        notice: f64,
-        corners: PackedVector3Array,
-        ring: PackedFloat64Array,
-    ) -> VarArray {
-        crate::calls::hit("GSSimDecks.bots");
-        let living: Vec<Living> = living_at
-            .as_slice()
-            .iter()
-            .zip(sides.as_slice())
-            .map(|(at, side)| Living {
-                at: vec3(*at),
-                side: *side,
-            })
-            .collect();
-        let rows: Vec<Bot> = bots
-            .as_slice()
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|bot| Bot {
-                row: index(bot[0]).unwrap_or(usize::MAX),
-                team: bot[1],
-                deck: index(bot[2]),
-            })
-            .collect();
-        let pads: Vec<Vec3> = corners.as_slice().iter().copied().map(vec3).collect();
-        let ground = (ring.len() == 3)
-            .then(|| pads.split_first())
-            .flatten()
-            .map(|(middle, pads)| Ring::new(*middle, ring[0], ring[1], ring[2], pads));
-        let turns = self.turns(&leans, &states, &living, &rows, notice, ground.as_ref());
-        if turns.len() != rows.len() {
-            return VarArray::new();
-        }
-        let walks: PackedVector3Array = turns.iter().map(|turn| vector3(turn.walk)).collect();
-        let goals: PackedVector3Array = turns.iter().map(|turn| vector3(turn.goal)).collect();
-        let rows: PackedInt32Array = turns
-            .iter()
-            .flat_map(|turn| [turn.flags, turn.enemy.map_or(-1, row)])
-            .collect();
-        varray![&walks, &goals, &rows]
+    fn pull(&mut self, decks: AnyArray) {
+        crate::calls::hit("GSSimDecks.pull");
+        self.held = self.read(&decks).map(|(_, rows)| rows).unwrap_or_default();
     }
+}
+
+/// The `at`th packed array of `rows`, empty when it is not there.
+fn part<T: FromGodot + Default>(rows: &AnyArray, at: usize) -> T {
+    rows.get(at)
+        .and_then(|v| v.try_to::<T>().ok())
+        .unwrap_or_default()
 }

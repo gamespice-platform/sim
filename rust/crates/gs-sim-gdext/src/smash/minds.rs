@@ -588,8 +588,6 @@ impl GSSimCopterMinds {
         roster: AnyDictionary,
         sides: AnyDictionary,
         decks: Gd<GSSimDecks>,
-        leans: PackedVector2Array,
-        states: PackedInt32Array,
         clock: PackedFloat64Array,
         shared: Obj,
         ray: Option<Gd<GSSimSightRay>>,
@@ -654,7 +652,7 @@ impl GSSimCopterMinds {
             });
         let turns = decks
             .bind()
-            .turns(&leans, &states, &living, &bots, clock.notice, ring.as_ref());
+            .turns(&living, &bots, clock.notice, ring.as_ref());
         let middle = Middle {
             at: self.pads.first().copied().unwrap_or_default(),
             half: self.ring[0],
