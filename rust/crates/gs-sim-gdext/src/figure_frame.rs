@@ -141,7 +141,7 @@ fn told<T: FromGodot>(motion: &AnyDictionary, key: &StringName) -> Option<T> {
 
 #[godot_api(secondary)]
 impl GSSimFigureSteps {
-    /// Arms the figure in [param slot] for [method frames]: its clip player and [param clip] with its stride [param table]
+    /// Arms the figure in [param slot] for the whole-step path: its clip player and [param clip] with its stride [param table]
     /// (empty off a stride), the overlay's object and the instance id of the clip it holds at 0 s (0 for none), the sway
     /// and its bones, and [param numbers]: the state and clip the mind must want, the hips' side and which sides have a
     /// clip (1 left, 2 right), the near, far and support distances, the stride's most rate and span, the limbs' turn, the
@@ -213,7 +213,7 @@ impl GSSimFigureSteps {
 
     /// Forgets what [method frame_arm] told of [param slot].
     #[func]
-    fn frame_drop(&mut self, slot: i32) {
+    pub(crate) fn frame_drop(&mut self, slot: i32) {
         crate::calls::hit("GSSimFigureSteps.frame_drop");
         if let Some(figure) = self.figure(slot) {
             figure.frame = None;
@@ -230,32 +230,6 @@ impl GSSimFigureSteps {
         };
         frame.ease = blend;
         frame.ease.is_some()
-    }
-
-    /// Plays [param source] at [param t] over the next step of the armed [param slot] instead of the idle hands: a
-    /// flinch, whose clip the overlay was told. False when the slot is not armed with an overlay.
-    #[func]
-    fn frame_over(&mut self, slot: i32, source: i64, t: f64, weight: f64, gain: f64) -> bool {
-        crate::calls::hit("GSSimFigureSteps.frame_over");
-        let Some(frame) = self.figure(slot).and_then(|f| f.frame.as_mut()) else {
-            return false;
-        };
-        if frame.overlay.is_none() {
-            return false;
-        }
-        frame.over = Some((source, t, weight, gain));
-        true
-    }
-
-    /// The whole step of every armed figure in [param rows] (`ROW` numbers each), the clips on up to [param threads]
-    /// threads. Answers `OUT` numbers a figure: the kind (0 nothing was stepped, 1 only the mind, 2 all of it and its
-    /// entries counted), the row of [method minds], the clip's rate (NaN when it was left), the row of [method rigs], the
-    /// legs' twist and side turn, and the plan, the drop and whether the chest was turned under the arms.
-    #[func]
-    fn frames(&mut self, rows: PackedFloat64Array, threads: i64) -> PackedFloat64Array {
-        crate::calls::hit("GSSimFigureSteps.frames");
-        let out = self.frames_run(rows.as_slice().as_chunks::<ROW>().0, threads);
-        PackedFloat64Array::from(out.as_flattened())
     }
 }
 
