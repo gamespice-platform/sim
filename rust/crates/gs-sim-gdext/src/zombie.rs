@@ -271,6 +271,13 @@ impl GSSimZombieBrains {
         i32::try_from(self.barricades.len()).unwrap_or(i32::MAX)
     }
 
+    /// The barricade a zombie at `at` heading along `wish` would walk into, empty for none.
+    #[func]
+    fn barricade_in_way(&self, at: Vector3, wish: Vector3) -> GString {
+        crate::calls::hit("GSSimZombieBrains.barricade_in_way");
+        self.barred(at, wish).unwrap_or_default()
+    }
+
     /// Zombies in the store (freed brains included until the next sweep).
     #[func]
     fn stored(&self) -> i64 {

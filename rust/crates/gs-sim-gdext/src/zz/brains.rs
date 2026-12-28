@@ -1008,6 +1008,13 @@ impl GSSimZzBrains {
         with(&brain, (), |z| brains_common::begin_alert(z, &who, noise, extra));
     }
 
+    /// The unstick watchdog alone, for a suite that shows it a body mid-hop.
+    #[func]
+    fn unstick_watch(&self, brain: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimZzBrains.unstick_watch");
+        with(&brain, (), |z| z.unstick_watch(delta));
+    }
+
     /// A special's stock decision.
     #[func]
     fn special_decide(&self, brain: Gd<Object>, delta: f64) {
