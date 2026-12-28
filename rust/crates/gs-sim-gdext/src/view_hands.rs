@@ -4,7 +4,9 @@
 use godot::builtin::math::ApproxEq;
 use godot::classes::{Camera3D, Object};
 use godot::prelude::*;
+use gs_sim_hold::magazine_hand::{Change, sample};
 use gs_sim_hold::view_hands::{Input, flag, number, point, stow_weight, stowed};
+use gs_sim_hold::{keys_from_rows, sample_field};
 use gs_sim_math::{Vec3, Xform};
 
 use crate::names::{alive, names, read, write};
@@ -31,6 +33,15 @@ names!(HandNames {
     arms_cycle_grip = "_arms_cycle_grip",
     has_well = "_has_well",
     feeds = "_feeds",
+    well = "_well",
+    feed_rows = "_feed_rows",
+    generic = "_generic_reload",
+    out_dir,
+    away,
+    length,
+    line_up,
+    line_up_at,
+    marks,
     own_support = "_own_support",
     own_samplers = "_own_samplers",
     stow_w = "_stow_w",
@@ -142,6 +153,41 @@ fn local(node: Option<&Gd<Node3D>>) -> Xform {
 fn playing(view: &Gd<Node3D>, k: &HandNames) -> Option<Gd<Object>> {
     let f: f64 = read(view, &k.reload_fraction);
     alive::<Object>(view, &k.seq).filter(|_| f > 0.0 && f < 1.0)
+}
+
+/// How far below the well the generic magazine change grabs, metres.
+const GENERIC_GRAB: f64 = 0.035;
+
+/// The support hand through a reload without a sequence: along a hand-fed gun's keys, or changing a magazine on the view
+/// model's `_generic_reload` timings, from and back to `at`. `at` outside such a reload.
+fn magazine_hand(view: &Gd<Node3D>, k: &HandNames, at: Vector3) -> Vector3 {
+    let f: f64 = read(view, &k.reload_fraction);
+    if !(f > 0.0 && f < 1.0) || !read::<bool>(view, &k.has_well) {
+        return at;
+    }
+    if read::<bool>(view, &k.feeds) {
+        let rows: PackedFloat64Array = read(view, &k.feed_rows);
+        return gv(sample_field(&keys_from_rows(rows.as_slice()), f, false));
+    }
+    let Some(generic) = alive::<Object>(view, &k.generic) else {
+        return at;
+    };
+    let marks: PackedFloat32Array = read(&generic, &k.marks);
+    let Some(marks) = marks.as_slice().first_chunk::<6>() else {
+        return at;
+    };
+    let length: f64 = read(&generic, &k.length);
+    let well: Vector3 = read(view, &k.well);
+    let change = Change {
+        well: v3(well + Vector3::UP * (length * 0.55 - GENERIC_GRAB) as f32),
+        out_dir: v3(read(&generic, &k.out_dir)),
+        away: v3(read(&generic, &k.away)),
+        length,
+        line_up: read(&generic, &k.line_up),
+        line_up_at: read(&generic, &k.line_up_at),
+        marks: marks.map(f64::from),
+    };
+    gv(sample(&change, f, v3(at)).hand)
 }
 
 /// The left hand, the right hand's offset and the reach for the handle at `f`; a sequence script that overrides a sampler
@@ -275,7 +321,7 @@ pub struct GSSimViewHands {}
 impl GSSimViewHands {
     /// Places both hands of `view` (an `AwViewModel`) for this frame: its hands frame and arms are moved, its bolt hand's
     /// turn, pinch and near limit kept, `hands_reached` told. Its `_support_hand` is asked only when `_own_support` says a
-    /// subclass has its own, or while a magazine or round-by-round reload without a sequence plays.
+    /// subclass has its own.
     #[func]
     fn drive(&self, view: Gd<Node3D>) {
         crate::calls::hit("GSSimViewHands.drive");
@@ -294,7 +340,14 @@ impl GSSimViewHands {
             let Some(art) = alive::<Object>(&view, &k.art) else {
                 return read(&view, &k.fore_at);
             };
-            gv(gather(&view, &art, k).input().support().0)
+            let frame = gather(&view, &art, k);
+            let at = gv(frame.input().support().0);
+            let cycles = frame.numbers[number::CYCLE_T] >= 0.0
+                && frame.flags & (flag::SLIDE | flag::GRIP_WORKS_BOLT) == 0;
+            if cycles {
+                return at;
+            }
+            magazine_hand(&view, k, at)
         })
     }
 
@@ -419,12 +472,15 @@ fn drive(mut view: Gd<Node3D>, k: &HandNames) {
     }
     let cycles = frame.numbers[number::CYCLE_T] >= 0.0
         && frame.flags & (flag::SLIDE | flag::GRIP_WORKS_BOLT) == 0;
-    if own || (!in_sequence && !cycles && has_well && reloading) {
+    if own {
         support = Some(
             view.call(&k.support_hand, &[])
                 .try_to()
                 .unwrap_or_default(),
         );
+    } else if !in_sequence && !cycles && has_well && reloading {
+        let at = gv(frame.input().support().0);
+        support = Some(magazine_hand(&view, k, at));
     }
     if let Some(at) = support {
         frame.flags |= flag::SUPPORT_GIVEN;
