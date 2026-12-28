@@ -1100,8 +1100,15 @@ impl GSSimFigurePose {
         true
     }
 
+    /// Whether [`GSSimFigurePose::carry_style`] reads an eighth value, the grip's pitch cap in degrees.
+    #[func]
+    fn carry_caps_grip(&self) -> bool {
+        crate::calls::hit("GSSimFigurePose.carry_caps_grip");
+        true
+    }
+
     /// A `GSHumanoidCarry` as the carry reads it: the five grips and baked turns (ready, sprint,
-    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll[, body_kick].
+    /// aim, reload, swap), `values` = follow, kick, kick_climb, bolt, bolt_back, bolt_roll[, body_kick[, grip_pitch_up]].
     #[func]
     fn carry_style(
         &mut self,
@@ -1144,6 +1151,7 @@ impl GSSimFigurePose {
             kick,
             kick_climb,
             body_kick: more.first().copied().unwrap_or(0.0),
+            grip_pitch_up: more.get(1).copied().unwrap_or(0.0),
             bolt,
             bolt_back,
             bolt_roll,

@@ -66,6 +66,9 @@ pub struct CarryStyle {
     pub kick_climb: f64,
     /// Degrees a shot rocks the chest back and turns the gun shoulder with it (0 = none).
     pub body_kick: f64,
+    /// Degrees up the grip follows the look about the shoulder; the gun's own turn follows all of it
+    /// (0 = no cap: grip and turn alike).
+    pub grip_pitch_up: f64,
     pub bolt: f64,
     pub bolt_back: f64,
     pub bolt_roll: f64,
@@ -246,9 +249,14 @@ pub fn carry<P: Pose>(
     let shoulder = to_figure.xform(shoulder_global.mul(&p.pose(bones[0])).origin);
     let share = lerpf(0.5, 1.0, f.aim) * (1.0 - 0.7 * f.sprint * (1.0 - f.aim))
         - CHEST_PITCH * follow_share;
-    let tilt = quat_axis_angle(RIGHT, (f.pitch * share) as f32);
-    grip = shoulder + quat_xform(tilt, grip - shoulder);
-    turn = quat_mul(tilt, turn);
+    let held = if s.grip_pitch_up > 0.0 {
+        f.pitch.min(s.grip_pitch_up.to_radians())
+    } else {
+        f.pitch
+    };
+    let arc = quat_axis_angle(RIGHT, (held * share) as f32);
+    grip = shoulder + quat_xform(arc, grip - shoulder);
+    turn = quat_mul(quat_axis_angle(RIGHT, (f.pitch * share) as f32), turn);
     // Drawn back from a wall, then tilted up.
     if f.wall > 0.0 {
         let draw = f.wall.min(WALL_DRAW * size);
