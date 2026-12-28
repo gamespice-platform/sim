@@ -61,6 +61,7 @@ const MODULES := {
 	&"road": &"GSSimRoad",
 	&"delivery_tick": &"GSSimDeliveryTick",
 	&"tank_slosh": &"GSSimTankSlosh",
+	&"delivery_drive": &"GSSimDeliveryDrive",
 	&"sight": &"GSSimSightRay",
 	&"pvs": &"GSSimPvs",
 	&"map_vis": &"GSSimMapVis",
