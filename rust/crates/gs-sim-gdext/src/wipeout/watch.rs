@@ -60,6 +60,9 @@ struct Names {
     checkpoint_at: StringName,
     in_finish: StringName,
     push_all: StringName,
+    weapons: StringName,
+    flashlight_ready: StringName,
+    player_id: StringName,
     at: Variant,
 }
 
@@ -87,6 +90,9 @@ impl Names {
             checkpoint_at: n("checkpoint_at"),
             in_finish: n("in_finish"),
             push_all: n("push_all"),
+            weapons: n("weapons"),
+            flashlight_ready: n("flashlight_ready"),
+            player_id: n("player_id"),
             at: GString::from("at").to_variant(),
         }
     }
@@ -118,6 +124,15 @@ impl GSSimWipeoutWatch {
             && field::<Option<Obj>>(player, &self.k.health)
                 .flatten()
                 .is_none_or(|h| field(&h, &self.k.alive).unwrap_or(true))
+    }
+
+    fn seats(&self, players: &AnyArray, mut picks: impl FnMut(&mut Obj) -> bool) -> PackedInt32Array {
+        let found: Vec<i32> = players
+            .iter_shared()
+            .enumerate()
+            .filter_map(|(seat, p)| picks(&mut p.try_to::<Obj>().ok()?).then_some(seat as i32))
+            .collect();
+        PackedInt32Array::from(found)
     }
 
     /// How far a player has just dropped, when it landed this tick; keeps the top of its flight.
@@ -236,6 +251,64 @@ impl GSSimWipeoutWatch {
                         || field(&p, &self.k.watching).unwrap_or(false)
                 })
             })
+    }
+
+    /// How many of [param players] are alive and not in the gallery.
+    #[func]
+    fn up(&self, players: AnyArray) -> i64 {
+        crate::calls::hit("GSSimWipeoutWatch.up");
+        players
+            .iter_shared()
+            .filter(|p| p.try_to::<Obj>().is_ok_and(|p| self.plays(&p)))
+            .count() as i64
+    }
+
+    /// How many are up on each side that has anybody up. [param sides] is each player id's side, 0 for none.
+    #[func]
+    fn up_by_side(&self, players: AnyArray, sides: AnyDictionary) -> VarDictionary {
+        crate::calls::hit("GSSimWipeoutWatch.up_by_side");
+        let mut standing = VarDictionary::new();
+        for player in players.iter_shared() {
+            let Ok(player) = player.try_to::<Obj>() else {
+                continue;
+            };
+            if !self.plays(&player) {
+                continue;
+            }
+            let side = sides
+                .get(&player.get(&self.k.player_id))
+                .and_then(|side| side.try_to::<i64>().ok())
+                .unwrap_or(0);
+            let before = standing
+                .get(side)
+                .and_then(|count| count.try_to::<i64>().ok())
+                .unwrap_or(0);
+            standing.set(side, before + 1);
+        }
+        standing
+    }
+
+    /// The seats of those on the course who hold no weapons.
+    #[func]
+    fn unarmed(&self, players: AnyArray) -> PackedInt32Array {
+        crate::calls::hit("GSSimWipeoutWatch.unarmed");
+        self.seats(&players, |p| {
+            !field::<bool>(p, &self.k.watching).unwrap_or(false)
+                && field::<Obj>(p, &self.k.weapons).is_none()
+        })
+    }
+
+    /// The seats whose light the stage has yet to set, marked as set. [param again] asks for everybody's.
+    #[func]
+    fn unlit(&self, players: AnyArray, again: bool) -> PackedInt32Array {
+        crate::calls::hit("GSSimWipeoutWatch.unlit");
+        self.seats(&players, |p| {
+            let due = again || !field(p, &self.k.flashlight_ready).unwrap_or(false);
+            if due {
+                put(p, &self.k.flashlight_ready, true);
+            }
+            due
+        })
     }
 
     /// Who stands within [param reach] of which of [param pickups] (each a dictionary with an `at`): `[seat, place in
