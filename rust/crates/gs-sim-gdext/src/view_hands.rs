@@ -1,6 +1,7 @@
 //! `GSSimViewHands`: where a frame puts a drawn weapon's hands (fc-weapons' `AwViewModel._place_hands`). It keeps
 //! nothing: `drive` reads the view model's own fields and writes the answer back to them, its hands frame and its arms.
 
+use godot::builtin::math::ApproxEq;
 use godot::classes::{Camera3D, Object};
 use godot::prelude::*;
 use gs_sim_hold::view_hands::{Input, flag, number, point, stow_weight, stowed};
@@ -369,7 +370,7 @@ impl GSSimViewHands {
             let Some(anchor) = alive::<Node3D>(&view, &k.hands_anchor) else {
                 return Transform3D::IDENTITY;
             };
-            if carry.is_equal_approx(Transform3D::IDENTITY) {
+            if carry.approx_eq(&Transform3D::IDENTITY) {
                 return Transform3D::IDENTITY;
             }
             let at = anchor.get_global_transform();
