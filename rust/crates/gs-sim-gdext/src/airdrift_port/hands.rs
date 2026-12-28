@@ -147,6 +147,9 @@ impl GSSimAirdriftHands {
             if read(&t.game, &k.authoritative) {
                 crate::gs_combat::resolve::resolve_all(&t.manager, &listed(&shots));
             }
+            if own & TICK_KIT == 0 {
+                self.turns.reclaim(&listed(&shots));
+            }
             rested
         })
     }

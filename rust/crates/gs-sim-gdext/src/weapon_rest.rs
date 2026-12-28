@@ -12,7 +12,7 @@ names! {
     // An arsenal and its slot.
     idle_tick, spread_rules, crosshair_cone, tick_rate, _held_ticks, behaviour,
     // A hitscan behaviour, and what its twin was last given.
-    idle_gate, native_tick, state, def, _gate_revision, accuracy_revision, revision, _native, _native_def,
+    idle_gate, state, def, _gate_revision, accuracy_revision, revision, _native, _native_def,
     _native_rate, _native_b, _native_b_rev, _native_rules, _native_rules_rev, _native_cone, _gate_ok, _gate_def_rev,
     _gate_class_gen, _class_gen, _plain, _plain_hitscan, _steady, _shown, _shown_stale,
 }
@@ -70,7 +70,6 @@ impl Resting {
         let revision = |o: &Obj, name: &StringName| field::<PackedInt64Array>(o, name)?.get(0);
         if int(b, &k.idle_gate)? != 1
             || !on(b, &k._gate_ok)?
-            || !on(b, &k.native_tick)?
             || int(b, &k._native_rate)? != int(arsenal, &k.tick_rate)?
             || int(b, &k._class_gen)? != int(b, &k._gate_class_gen)?
         {

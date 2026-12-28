@@ -1,5 +1,5 @@
 //! One armed player's whole weapon tick in `gs_sim_arsenal`: the arsenal's fields are gathered, the turn is computed
-//! and what it moved is written back, with one script object made per shot. An arsenal whose class overrides a hook of the
+//! and what it moved is written back, in shots that are used again once nobody holds them. An arsenal whose class overrides a hook of the
 //! turn, or that carries what the kernel has no rules for, is left to its own `simulate_tick`.
 
 use std::cell::RefCell;
@@ -99,7 +99,6 @@ names!(Keys {
     direction,
     fixed_pattern,
     id,
-    make,
     max_range,
     origin,
     pellet_count,
@@ -109,6 +108,17 @@ names!(Keys {
     splash_radius,
     splash_type,
     spread,
+    attacker,
+    index,
+    tick,
+    weapon_id,
+    deferred,
+    replayed,
+    damages,
+    impacts,
+    penetrations,
+    ricochets,
+    penetration,
 });
 
 thread_local! {
@@ -173,7 +183,12 @@ pub(crate) struct Fired {
 pub(crate) struct Turns {
     table: RefCell<Option<Table>>,
     shots: RefCell<Option<Gd<GDScript>>>,
+    /// Resolved shots nobody kept, fired again.
+    spent: RefCell<Vec<Obj>>,
 }
+
+/// Most shots kept for the next ones.
+const SPENT: usize = 64;
 
 /// A turn as it was computed, before any of it is written.
 struct Done {
@@ -270,6 +285,32 @@ impl Turns {
         })
     }
 
+    /// Takes back the shots of a resolved tick. One a listener, a replay or anything else still holds is left alone.
+    pub fn reclaim(&self, shots: &VarArray) {
+        let Some(class) = self.shots.borrow().clone() else {
+            return;
+        };
+        KEYS.with(|k| {
+            for item in shots.iter_shared() {
+                if self.spent.borrow().len() >= SPENT {
+                    return;
+                }
+                let Ok(shot) = item.try_to::<Gd<RefCounted>>() else {
+                    continue;
+                };
+                drop(item);
+                // The list and this.
+                let kept = shot.get_reference_count() != 2;
+                if kept || shot.get_script().is_none_or(|s| s.instance_id() != class.instance_id()) {
+                    continue;
+                }
+                let mut shot: Obj = shot.upcast();
+                blank(k, &mut shot);
+                self.spent.borrow_mut().push(shot);
+            }
+        });
+    }
+
     /// The `GSShot` of a use; `None` for a use that fires none.
     fn shot(&self, k: &Keys, arsenal: &Obj, u: &Use, entity: i64, done: &Done) -> Option<Obj> {
         if !matches!(u.kind, Kind::Shot | Kind::Swing | Kind::Beam) {
@@ -289,13 +330,15 @@ impl Turns {
             }
             class.clone()?
         };
-        let args = [
-            def.get(&k.id),
-            entity.to_variant(),
-            u.tick.to_variant(),
-            u.index.to_variant(),
-        ];
-        let mut shot: Obj = class.call(&k.make, &args).try_to().ok()?;
+        let spent = self.spent.borrow_mut().pop();
+        let mut shot: Obj = match spent {
+            Some(shot) => shot,
+            None => class.call(&k.new, &[]).try_to().ok()?,
+        };
+        write(&mut shot, &k.weapon_id, &read::<StringName>(&def, &k.id));
+        write(&mut shot, &k.attacker, entity);
+        write(&mut shot, &k.tick, u.tick);
+        write(&mut shot, &k.index, u.index);
         let kind_of = |number: i32| -> Option<Obj> {
             types.get(usize::try_from(number).ok()?)?.try_to().ok()
         };
@@ -326,6 +369,26 @@ impl Turns {
             crate::gs_weapon::load_round(&mut shot, arsenal, &read(&def, &k.id), &tuning);
         }
         Some(shot)
+    }
+}
+
+/// Puts back what [`Turns::shot`] does not always write. The lists are replaced, not emptied: a listener may have kept one.
+fn blank(k: &Keys, shot: &mut Obj) {
+    for key in [&k.damage_type, &k.splash_type, &k.penetration] {
+        write(shot, key, None::<Obj>);
+    }
+    for key in [&k.deferred, &k.replayed] {
+        write(shot, key, false);
+    }
+    for key in [&k.damages, &k.impacts, &k.penetrations, &k.ricochets] {
+        let old = shot.get(key);
+        if old.call("is_empty", &[]) != true.to_variant() {
+            // Slicing nothing out of a typed array keeps its type.
+            shot.set(key, &old.call("slice", &[0.to_variant(), 0.to_variant()]));
+        }
+    }
+    for name in shot.get_meta_list().iter_shared() {
+        shot.remove_meta(&name);
     }
 }
 
