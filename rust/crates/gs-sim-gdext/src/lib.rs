@@ -128,6 +128,8 @@ mod death_eyes;
 mod deathrun;
 #[cfg(feature = "deathrun")]
 mod deathrun_walk;
+#[cfg(feature = "deathrun")]
+mod deathrun_port;
 #[cfg(feature = "decks")]
 mod decks;
 #[cfg(feature = "demo_take")]

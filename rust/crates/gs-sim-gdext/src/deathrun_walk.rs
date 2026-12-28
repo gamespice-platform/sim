@@ -8,9 +8,9 @@ use gs_sim_deathrun::{Walkway, World};
 use gs_sim_math::Vec3;
 
 /// The rays of one call. Without a space nothing is in the way and there is floor everywhere.
-struct Rays<'a> {
-    space: Option<Gd<PhysicsDirectSpaceState3D>>,
-    ray: &'a mut Gd<PhysicsRayQueryParameters3D>,
+pub(crate) struct Rays<'a> {
+    pub(crate) space: Option<Gd<PhysicsDirectSpaceState3D>>,
+    pub(crate) ray: &'a mut Gd<PhysicsRayQueryParameters3D>,
 }
 
 impl Rays<'_> {
