@@ -10,6 +10,8 @@ pub(crate) mod codec_state;
 mod history_roster;
 #[cfg(any(feature = "buses", feature = "deathrun", feature = "witches"))]
 pub(crate) mod match_link;
+#[cfg(any(feature = "snapshot", feature = "predict"))]
+pub(crate) mod player_work;
 #[cfg(feature = "predict")]
 mod predict_roster;
 #[cfg(feature = "snapshot")]

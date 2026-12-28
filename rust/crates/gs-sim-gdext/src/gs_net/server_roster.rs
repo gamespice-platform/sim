@@ -1,7 +1,9 @@
 //! `GSSimNetServerTick`: the loops of gs-net's server tick (every peer's input, every entity's `_net_simulate`) and the
 //! queue of `GSNetInput.Buffer`, one call each. Holds nothing: the script objects keep the state, so a game's own
-//! `_net_apply_input`, `_net_simulate`, `_sanitise` and `can_simulate` run as they did.
+//! `_net_apply_input`, `_net_simulate`, `_sanitise` and `can_simulate` run as they did. A behaviour with a `net_work` has
+//! the first two run here instead ([`super::player_work`]).
 
+use super::player_work::Direct;
 use godot::prelude::*;
 
 /// What [`GSSimNetServerTick::offer`] did with an input.
@@ -124,7 +126,14 @@ fn owned_by(registry: &mut Gd<Object>, peer: &Variant) -> Vec<Gd<Object>> {
         .collect()
 }
 
-fn call_each(identity: &Gd<Object>, list: &str, method: &str, args: &[Variant]) {
+/// `direct` answers whether it did the work itself; `method` is called on the behaviours it did not.
+fn call_each(
+    identity: &Gd<Object>,
+    list: &str,
+    method: &str,
+    args: &[Variant],
+    mut direct: impl FnMut(&Gd<Object>) -> bool,
+) {
     if !identity.is_instance_valid() {
         return;
     }
@@ -135,7 +144,9 @@ fn call_each(identity: &Gd<Object>, list: &str, method: &str, args: &[Variant]) 
     let mut index = 0;
     while index < behaviours.len() {
         if let Some(mut behaviour) = object(&behaviours.at(index)) {
-            behaviour.call(method, args);
+            if !direct(&behaviour) {
+                behaviour.call(method, args);
+            }
         }
         index += 1;
     }
@@ -147,8 +158,11 @@ fn apply(registry: &mut Gd<Object>, peer: &Variant, input: &mut Gd<Object>, tick
         input.call("sanitise", &[rate.to_variant()]);
     }
     let args = [input.to_variant(), tick.to_variant()];
+    let direct = Direct::default();
     for identity in owned_by(registry, peer) {
-        call_each(&identity, "behaviours", "_net_apply_input", &args);
+        call_each(&identity, "behaviours", "_net_apply_input", &args, |behaviour| {
+            direct.apply_input(behaviour, &args[0])
+        });
     }
 }
 
@@ -218,6 +232,7 @@ impl GSSimNetServerTick {
     fn simulate(&self, mut registry: Gd<Object>, identities: AnyArray, table: i64, tick: i64, step: f64) {
         crate::calls::hit("GSSimNetServerTick.simulate");
         let args = [tick.to_variant(), step.to_variant()];
+        let mut direct = Direct::default();
         for identity in identities.iter_shared() {
             let Some(mut identity) = object(&identity) else {
                 continue;
@@ -231,7 +246,9 @@ impl GSSimNetServerTick {
                 identity.get("simulates").booleanize()
             };
             if may {
-                call_each(&identity, "simulate_behaviours", "_net_simulate", &args);
+                call_each(&identity, "simulate_behaviours", "_net_simulate", &args, |behaviour| {
+                    direct.simulate(behaviour, tick, step)
+                });
             }
         }
     }
