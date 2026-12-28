@@ -290,3 +290,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 287 | `GSSimNetGlue`, `GSSimNetHistory.sample`, `GSSimNetServerTick.offer_said`/`offer_batch_said`/`acknowledge`, `GSSimSnapshotCodec.set_writer`: the send, clock and input bookkeeping of gs-net. |
 | 288 | GSSimReplayGlue; replay taps tell_through; GSSimKillViewEyes.tick/sample; GSSimKillcamStage.record_frame (gs-replay) |
 | 289 | gs-npc hot paths: senses update_target/asks/sees, steer step_brain/settle, limbs limb_at/points_of, prey rows_as, crowd count_near, nav line ready/leg_memo, navbuild apply_cover/begin_native/worker_count/bridge_pairs, search prepare |
+| 290 | fc-weapons feed cover: GSSimFeedCover (lift, seat, lift_of, seat_of, opened) |

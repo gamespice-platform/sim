@@ -210,6 +210,7 @@ mod fc_server;
 mod fc_tick;
 #[cfg(all(feature = "vehicle", feature = "figure"))]
 mod fc_vehicles;
+mod feed_cover;
 #[cfg(feature = "figure")]
 mod figure;
 #[cfg(feature = "figure")]
