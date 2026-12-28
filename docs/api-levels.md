@@ -314,3 +314,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 311 | Fatal Contact's remaining tick and frame functions in Rust (surf ride recorder and others): the pre-push efficiency gate's list. |
 | 312 | `GSSimPuddles.set_level`: rain puddles in the open slow the motor to 0.9 and footsteps in them splash; same noise as gs-weather's puddle shader |
 | 313 | `GSSimFcBotTick.refresh_world` sends a hill or control point objective through `FcControlPoints.aim` (bomb targets on Day of Defeat maps) |
+| 314 | The stowed gun of an emote: `GSSimTraverse.sling_back` (metres behind the torso bone, read from the figure's `sling_back`), `GSSimTraverse.unsling` (in the hand at once), called when a shot ends an emote |

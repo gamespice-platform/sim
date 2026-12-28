@@ -50,6 +50,9 @@ const HIPS_BACK: f64 = 0.42;
 /// The stowed item's muzzle, radians from straight up the back, on land and swimming.
 const MUZZLE_UP: f64 = std::f64::consts::FRAC_PI_6;
 const MUZZLE_DOWN: f64 = -2.5;
+/// Metres the stowed item's grip sits behind the torso bone unless the figure says otherwise: a
+/// thin body's own back is nearer, and the item floats behind it there.
+pub const SLING_BACK: f64 = 0.17;
 
 /// One limb: the upper and lower bones, the end bone (a hand under `lower`, or a foot control under
 /// the root) and, for a foot, its place and turn at rest in the lower bone's frame and its own rest turn.
@@ -319,8 +322,9 @@ impl Traverse {
     }
 
     /// Where the held item goes on the back, in skeleton space, with -Z (its muzzle) up over the
-    /// shoulder, or down past the hip for a swimmer: none unless posing. `torso_rest` is the torso's skeleton-space rest rotation.
-    pub fn stow<P: Pose>(&self, p: &P, torso: i32, torso_rest: Quat) -> Option<Xform> {
+    /// shoulder, or down past the hip for a swimmer: none unless posing. `torso_rest` is the torso's skeleton-space rest rotation,
+    /// `back` the metres behind the torso bone ([`SLING_BACK`]).
+    pub fn stow<P: Pose>(&self, p: &P, torso: i32, torso_rest: Quat, back: f64) -> Option<Xform> {
         if self.weight <= 0.0 {
             return None;
         }
@@ -331,7 +335,7 @@ impl Traverse {
         let (sin, cos) = (MUZZLE_UP + (MUZZLE_DOWN - MUZZLE_UP) * down).sin_cos();
         let y = quat_xform(turn, v(-cos, sin, 0.0));
         let z = quat_xform(turn, v(-sin, -cos, 0.0));
-        let grip = mix(v(-0.07, -0.02, -0.17), v(0.05, -0.05, -0.17), down);
+        let grip = mix(v(-0.07, -0.02, -back), v(0.05, -0.05, -back), down);
         Some(Xform {
             rows: [
                 Vec3::new(x.x, y.x, z.x),
@@ -562,6 +566,17 @@ mod tests {
     }
 
     #[test]
+    fn the_stowed_item_sits_as_far_back_as_asked() {
+        let (p, _) = climber();
+        let mut t = Traverse::default();
+        for _ in 0..6 {
+            t.advance(&motion(CLIMB, 0.0));
+        }
+        let z = |back: f64| t.stow(&p, 0, [0.0, 0.0, 0.0, 1.0], back).unwrap().origin.z;
+        assert!((z(0.12) - z(SLING_BACK) - 0.05).abs() < 1e-4);
+    }
+
+    #[test]
     fn a_swimmers_item_points_down_the_back() {
         let (p, _) = climber();
         let muzzle = |mode: i32| {
@@ -569,7 +584,7 @@ mod tests {
             for _ in 0..6 {
                 t.advance(&motion(mode, 0.0));
             }
-            let at = t.stow(&p, 0, [0.0, 0.0, 0.0, 1.0]).unwrap();
+            let at = t.stow(&p, 0, [0.0, 0.0, 0.0, 1.0], SLING_BACK).unwrap();
             -at.rows[1].z
         };
         assert!(muzzle(CLIMB) > 0.8);

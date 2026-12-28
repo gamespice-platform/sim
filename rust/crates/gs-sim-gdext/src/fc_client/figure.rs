@@ -5,6 +5,7 @@
 use crate::figure_crowd::FIST_SECONDS;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put, vec3};
+use crate::traverse::GSSimTraverse;
 use godot::classes::{Engine, Time};
 use godot::prelude::*;
 use gs_sim_present::render::{Stride, stride_velocity, uses_between};
@@ -38,6 +39,7 @@ names! {
     play_move, radius, resume, set_hold, set_motion, set_throw_charge, sprinting, swim, swing, throw_release, tunables,
     view_model, visible, wall_jump, wall_normal, weapons, weight, windup, action, stop_action, mirror_reloading,
     mirror_switching, is_reloading, is_switching,
+    _traverse, _traverse_weight,
 }
 
 fn child(obj: &Gd<Object>, name: &StringName) -> Option<Gd<Object>> {
@@ -173,7 +175,8 @@ pub(crate) fn strike(this: &mut Gd<GSSimFcFigures>, body: &Gd<Object>, figure: &
     }
 }
 
-/// A shot, a reload or a switch ends an emote: the gun is on the back through it, and was fired from there.
+/// A shot, a reload or a switch ends an emote: the gun is on the back through it. A shot has the gun back in the hand
+/// at once, so its flash and tracer leave from there.
 fn end_emote(body: &Gd<Object>, figure: &mut Gd<Object>, was: i64, seq: i64, wrap: i64, k: &Names) {
     if field::<StringName>(figure, &k.action).is_none_or(|a| a.is_empty()) {
         return;
@@ -185,8 +188,13 @@ fn end_emote(body: &Gd<Object>, figure: &mut Gd<Object>, was: i64, seq: i64, wra
             a.call(&k.is_reloading, &[]).booleanize() || a.call(&k.is_switching, &[]).booleanize()
         })
     };
-    if busy || uses_between(was, seq, wrap) > 0 {
+    let used = uses_between(was, seq, wrap) > 0;
+    if busy || used {
         figure.call(&k.stop_action, &[]);
+    }
+    if used && let Some(mut traverse) = field::<Gd<GSSimTraverse>>(figure, &k._traverse) {
+        traverse.bind_mut().unsling();
+        put(figure, &k._traverse_weight, 0.0);
     }
 }
 

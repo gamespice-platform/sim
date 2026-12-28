@@ -4,7 +4,7 @@
 use godot::classes::{BoneAttachment3D, Node3D, Skeleton3D};
 use godot::prelude::*;
 use gs_sim_figure::quat_inverse;
-use gs_sim_figure::traverse::{Bones, Limb, Motion, Traverse, mode_of};
+use gs_sim_figure::traverse::{Bones, Limb, Motion, SLING_BACK, Traverse, mode_of};
 use gs_sim_math::{Quat, Vec3, Xform, quat_mul, rotation_quaternion};
 
 use crate::figure::{Skel, parents_of, xf};
@@ -91,6 +91,10 @@ pub struct GSSimTraverse {
     #[var]
     #[init(val = gs_sim_figure::ankle::ANKLE_DEG)]
     ankle_deg: f64,
+    /// Metres the stowed item's grip sits behind the torso bone. Since API 314.
+    #[var]
+    #[init(val = SLING_BACK)]
+    sling_back: f64,
 }
 
 #[godot_api]
@@ -101,6 +105,20 @@ impl GSSimTraverse {
     pub(crate) fn sling(&mut self, on: bool) {
         crate::calls::hit("GSSimTraverse.sling");
         self.slung = on;
+    }
+
+    /// Puts the stowed item back in the hand and drops the pose now, not over the ease: a shot is
+    /// fired from the hand. Since API 314.
+    #[func]
+    pub(crate) fn unsling(&mut self) {
+        crate::calls::hit("GSSimTraverse.unsling");
+        self.slung = false;
+        self.state = Traverse::default();
+        if let Some((id, own)) = self.mount.take()
+            && let Ok(mut mount) = Gd::<Node3D>::try_from_instance_id(id)
+        {
+            mount.set_transform(own);
+        }
     }
 
     /// Poses `skeleton` swimming or climbing, or drops the pose at once (`off`), and moves `mount`
@@ -155,7 +173,9 @@ impl GSSimTraverse {
                 &mut self.rots,
             );
             self.state.apply(&mut pose, bones, &into, &motion);
-            stow = self.state.stow(&pose, self.rig.torso, self.rig.torso_rest);
+            stow = self
+                .state
+                .stow(&pose, self.rig.torso, self.rig.torso_rest, self.sling_back);
         }
         self.stow(&skeleton, mount, stow, weight);
         weight

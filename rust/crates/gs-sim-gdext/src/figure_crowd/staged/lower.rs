@@ -40,7 +40,7 @@ const MOVE_LANDS: f64 = 0.15;
 
 names! {
     _apply_swim, _cap, _hand, _leg_turns, _mesh_layers, _raw, _shadow,
-    _left, _struck_gun, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, ankle_deg, dash,
+    _left, _struck_gun, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, ankle_deg, sling_back, dash,
     direction, ease_seconds, emote_stows_gun, hips, lean_deg, reach, rides_grip, side, sole_deg, struck, _strike_n, _struck, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
     launch, posed, punch, slash, stab, strength, strike, strike_turn_rate, velocity, vertical, wall_jump,
 }
@@ -791,6 +791,9 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
             let mut made = GSSimTraverse::new_gd();
             if let Some(deg) = field::<f64>(f, &n.ankle_deg) {
                 made.set("ankle_deg", &deg.to_variant());
+            }
+            if let Some(back) = field::<f64>(f, &n.sling_back) {
+                made.set("sling_back", &back.to_variant());
             }
             set(f, &n._traverse, made.clone());
             made
