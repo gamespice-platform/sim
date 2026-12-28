@@ -67,6 +67,7 @@ gs-sim-playlot = { path = "../gs-sim-playlot", optional = true }
 gs-sim-buses = { path = "../gs-sim-buses", optional = true }
 gs-sim-vehicle = { path = "../gs-sim-vehicle", optional = true }
 gs-sim-decks = { path = "../gs-sim-decks", optional = true }
+gs-sim-hide = { path = "../gs-sim-hide", optional = true }
 gs-sim-deathrun = { path = "../gs-sim-deathrun", optional = true }
 gs-sim-traps = { path = "../gs-sim-traps", optional = true }
 gs-sim-contacts = { path = "../gs-sim-contacts", optional = true }

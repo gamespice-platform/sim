@@ -47,9 +47,20 @@ pub struct Place {
 }
 
 /// `GSBotSearch`: what one seeker has looked at.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Search {
     pub places: Vec<Place>,
+    /// Seconds before a place looked at is worth another look.
+    pub recheck: f64,
+}
+
+impl Default for Search {
+    fn default() -> Self {
+        Self {
+            places: Vec::new(),
+            recheck: RECHECK,
+        }
+    }
 }
 
 impl Search {
@@ -65,6 +76,7 @@ impl Search {
                     heard_at: f64::NEG_INFINITY,
                 })
                 .collect(),
+            recheck: RECHECK,
         }
     }
 
@@ -79,8 +91,9 @@ impl Search {
         los: &mut dyn FnMut(Vec3, Vec3) -> bool,
     ) {
         let reach = minf(LOOK_REACH, sight);
+        let again = self.recheck * 0.25;
         for p in &mut self.places {
-            if now - p.seen_at < RECHECK * 0.25 {
+            if now - p.seen_at < again {
                 continue;
             }
             if f64::from((p.at.x - eye.x).abs()) > reach
@@ -118,7 +131,7 @@ impl Search {
             let mut best = None;
             let mut best_score = f64::NEG_INFINITY;
             for (i, p) in self.places.iter().enumerate() {
-                if now - p.seen_at < RECHECK {
+                if now - p.seen_at < self.recheck {
                     continue;
                 }
                 let d = far(p.at, from);

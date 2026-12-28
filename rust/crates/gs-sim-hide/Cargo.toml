@@ -1,0 +1,13 @@
+[package]
+name = "gs-sim-hide"
+description = "Hide and Seek's stand-ins, the whole brain of one bot's tick: hiding, fleeing, seeking, walking and doors, pure Rust in the script's order and precision."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gs-sim-math = { path = "../gs-sim-math" }
+gs-sim-seek = { path = "../gs-sim-seek" }
+gs-sim-brain = { path = "../gs-sim-brain" }
+gs-sim-doors = { path = "../gs-sim-doors" }
