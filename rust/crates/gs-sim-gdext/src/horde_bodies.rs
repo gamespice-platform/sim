@@ -3,6 +3,7 @@
 //! see: a body with a script of its own, or one the stuck watch looks at. What a body is told and what is left on it
 //! stay members of its script, so a brain, a pin or a mod reads and writes them as before.
 
+use godot::builtin::VarDictionary;
 use godot::classes::CharacterBody3D;
 use godot::prelude::*;
 use gs_sim_math::Vec3;
@@ -11,6 +12,7 @@ use gs_sim_zombie::body::{Body, step, waits};
 use crate::roster_tick::{field, is, put};
 use crate::survivors::GSSimWaterBoxes;
 use crate::zombie_body::{Held, Walker, gv, v3};
+use crate::zz_stuck::{Act, GSSimStuckRescue, Rescue, measure};
 
 /// `enrol`: no script of its own overrides a step of this body.
 const PLAIN: u8 = 1;
@@ -18,7 +20,7 @@ const PLAIN: u8 = 1;
 const SPECIAL: u8 = 2;
 /// `next`: the script has to tick this row.
 const TICK: i64 = 1;
-/// `next`: the stuck watch may look at this row.
+/// `next`: the stuck watch wants something done about this row ([method GSSimHordeBodies.rescue_act]).
 const LOOK: i64 = 2;
 
 macro_rules! names {
@@ -54,6 +56,7 @@ struct Row {
     landed: bool,
     /// When the stuck watch was last shown this row.
     looked: Option<f64>,
+    npc: Option<Gd<Object>>,
 }
 
 /// What one tick is run with.
@@ -77,6 +80,8 @@ pub struct GSSimHordeBodies {
     rows: Vec<Option<Row>>,
     told: Told,
     at: usize,
+    rescue: Option<Rescue>,
+    act: Option<Act>,
 }
 
 #[godot_api]
@@ -88,6 +93,8 @@ impl IRefCounted for GSSimHordeBodies {
             rows: Vec::new(),
             told: Told::default(),
             at: 0,
+            rescue: None,
+            act: None,
         }
     }
 }
@@ -150,6 +157,7 @@ impl GSSimHordeBodies {
                     limbs: 1.0,
                     landed: true,
                     looked,
+                    npc: npcs.at(i).try_to().ok(),
                     held: had.map_or_else(|| Held::new(body, step_up), |r| r.held),
                     object,
                 })
@@ -172,6 +180,41 @@ impl GSSimHordeBodies {
             ..Told::default()
         };
         self.at = 0;
+        self.rescue = None;
+        self.act = None;
+    }
+
+    /// This tick's stuck watch: [param survivors] is `ZzHorde._survivors`, [param live] how many infected are left and
+    /// [param sleeper] the kind that is left alone while it sits.
+    #[func]
+    fn begin_rescue(
+        &mut self,
+        watch: Gd<GSSimStuckRescue>,
+        survivors: VarDictionary,
+        live: i64,
+        sleeper: StringName,
+    ) {
+        crate::calls::hit("GSSimHordeBodies.begin_rescue");
+        self.rescue = Some(Rescue {
+            watch,
+            survivors,
+            live,
+            sleeper,
+        });
+    }
+
+    /// What the watch wants done about the row [method next] just gave with its look bit: [action, metres to the
+    /// nearest survivor, that survivor's id].
+    #[func]
+    fn rescue_act(&self) -> VarArray {
+        crate::calls::hit("GSSimHordeBodies.rescue_act");
+        self.act.as_ref().map_or_else(VarArray::new, |act| {
+            varray![
+                &act.action.to_variant(),
+                &act.distance.to_variant(),
+                &act.target.to_variant()
+            ]
+        })
     }
 
     /// This tick's pace boxes: a common whose roll is under [param share] goes [param sprint] times its pace, a special
@@ -212,7 +255,14 @@ impl GSSimHordeBodies {
                     .is_none_or(|then| self.told.now - then >= every || self.told.now < then)
             }) {
                 row.looked = Some(self.told.now);
-                asks |= LOOK;
+                if let (Some(rescue), Some(npc)) = (self.rescue.as_mut(), row.npc.as_ref()) {
+                    let anchored = field(&row.object, &self.k.anchored).unwrap_or(false);
+                    let at = row.held.body.get_global_position();
+                    self.act = measure(rescue, npc, anchored, at, self.told.now);
+                    if self.act.is_some() {
+                        asks |= LOOK;
+                    }
+                }
             }
             if asks != 0 {
                 return at * 4 + asks;
