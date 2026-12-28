@@ -192,6 +192,7 @@ impl GSSimFigureMind {
             has_sprint: on(16),
             air: on(17),
             has_air_tuck: on(18),
+            slung: on(19),
             own_propped: false,
             own_crawl: false,
         };
