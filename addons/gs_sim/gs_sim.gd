@@ -233,6 +233,7 @@ const MODULES := {
 	&"wipeout_view": &"GSSimWipeoutView",
 	&"prop_minds": &"GSSimPropMinds",
 	&"seat_wire": &"GSSimSeatWire",
+	&"eye_rig": &"GSSimEyeRig",
 	&"round_frame": &"GSSimRoundFrame",
 	&"murder_guns": &"GSSimMurderGuns",
 	&"replay_log": &"GSSimReplayLog",

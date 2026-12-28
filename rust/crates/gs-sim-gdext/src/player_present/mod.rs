@@ -3,6 +3,7 @@
 
 pub(crate) mod beacon;
 pub(crate) mod crowd;
+pub(crate) mod eye;
 #[cfg(any(feature = "deathrun", feature = "buses"))]
 pub(crate) mod replay;
 
