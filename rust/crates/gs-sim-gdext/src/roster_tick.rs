@@ -322,7 +322,7 @@ impl GSSimRosterTick {
     /// Starts [param roster]'s rows from [param from] on in [param batch] (room made beforehand, [param native] its motor
     /// batch), up to the first one the script has to start. Answers that row and the motor ticks started.
     #[func]
-    fn begin_rows(
+    pub(crate) fn begin_rows(
         &mut self,
         mut roster: Gd<Object>,
         mut batch: Gd<Object>,
@@ -355,7 +355,7 @@ impl GSSimRosterTick {
     /// [param batch] has, up to the first one the script has to end. Answers that row, the motor ticks ended, the scene
     /// nodes looked at and the ones moved.
     #[func]
-    fn finish_rows(
+    pub(crate) fn finish_rows(
         &mut self,
         roster: Gd<Object>,
         mut batch: Gd<Object>,
