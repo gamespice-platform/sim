@@ -3,8 +3,10 @@
 mod after_move;
 mod faces;
 mod flight;
+mod players;
 mod riders;
 mod tick;
+mod walk_anim;
 
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;

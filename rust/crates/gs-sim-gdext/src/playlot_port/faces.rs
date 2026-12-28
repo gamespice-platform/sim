@@ -212,6 +212,12 @@ fn face(k: &Keys, player: &mut Gd<Node>, posed: &mut Posed) {
     }
 }
 
+/// [`turn`] for the tick, which does nothing else to the body.
+pub(super) fn turn_body(player: &Gd<Node>, character: &mut Gd<Node>, yaw: f64) {
+    let own = CHARACTERS.own(character);
+    KEYS.with(|k| turn(k, player, character, own, yaw));
+}
+
 /// A rider's body faces the vehicle, whoever is looking where. Everybody else's faces where they look.
 fn turn(k: &Keys, player: &Gd<Node>, character: &mut Gd<Node>, own: u32, yaw: f64) {
     let ride = if read::<bool>(player, &k.rides) {

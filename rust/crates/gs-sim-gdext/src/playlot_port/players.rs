@@ -1,0 +1,244 @@
+//! `GSSimPlaylotPlayers`: what the tick asks of every player around the shared walk, one call a tick for each: the commands
+//! before it, the views and places the lagged hulls keep, and the locomotion state after it.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::{Node, Object};
+use godot::prelude::*;
+
+use super::{faces, object, rows, walk_anim};
+use crate::names::{held, names, read};
+use crate::player_present as present;
+use crate::stock::Stock;
+
+names!(Keys {
+    ads_move = "_ads_move",
+    ads_move_scale,
+    anim,
+    apply_command,
+    around,
+    character,
+    crouched,
+    drive_character,
+    last_view_back,
+    last_view_q,
+    last_view_span,
+    last_view_tick,
+    rides = "riding",
+    rig,
+    sample,
+    sampler,
+    set_stance,
+    simulate,
+    turn_body = "_face",
+    zee_rig,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+const DRIVE: u32 = 1;
+const TURN: u32 = 2;
+static PLAYERS: Stock = Stock::new("playlot_player_base.gd", &["drive_character", "_face"]);
+static CHARACTERS: Stock = Stock::new("playlot_character.gd", &["set_stance"]);
+static RIGS: Stock = Stock::new("zee_weapon_rig.gd", &["ads_move_scale"]);
+
+/// The slowest an aimed gun may make its holder walk.
+const SLOWEST: f64 = 0.05;
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimPlaylotPlayers {
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl GSSimPlaylotPlayers {
+    /// Readies `players` for this tick's walk: the local player's command is sampled, and one whose class has its own step
+    /// (`own`), or everybody while the rows cannot run (`rowed` false), is stepped by it. `hulls` is the game's
+    /// PlaylotHullView while hulls are lagged, else null. Returns `[on, scales]`, a row a player: who the walk moves, and
+    /// how much slower the gun in hand makes them.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // the tick's own arguments
+    fn gather(
+        &self,
+        players: AnyArray,
+        ids: AnyArray,
+        own: PackedByteArray,
+        rowed: bool,
+        tick: i64,
+        delta: f64,
+        hulls: Variant,
+    ) -> VarArray {
+        crate::calls::hit("GSSimPlaylotPlayers.gather");
+        let mut hulls = object(&hulls);
+        let players: Vec<Variant> = players.iter_shared().collect();
+        let ids: Vec<Variant> = ids.iter_shared().collect();
+        let own = own.as_slice();
+        let mut on = vec![0_u8; players.len()];
+        let mut scales = vec![1.0_f64; players.len()];
+        KEYS.with(|k| {
+            for (row, player) in players.iter().enumerate() {
+                let Some(mut player) = node(player) else {
+                    continue;
+                };
+                if !rowed || own.get(row).is_some_and(|&own| own != 0) {
+                    let id = ids.get(row).cloned().unwrap_or_default();
+                    step(k, &mut player, &id, tick, delta, hulls.as_mut());
+                    continue;
+                }
+                sample(k, &player, delta);
+                on[row] = u8::from(!read::<bool>(&player, &k.rides));
+                scales[row] = aimed_scale(k, &player);
+            }
+        });
+        let on = PackedByteArray::from(on.as_slice());
+        let scales = PackedFloat64Array::from(scales.as_slice());
+        varray![&on, &scales]
+    }
+
+    /// Where each of `ids` said it saw the others, four ints a row: lag, tick, back, span. -1 lag is nothing sent.
+    /// `behaviours` is the bridge's own table, session to PlaylotPlayerNet.
+    #[func]
+    fn sent_rows(&self, behaviours: AnyDictionary, ids: AnyArray) -> PackedInt64Array {
+        crate::calls::hit("GSSimPlaylotPlayers.sent_rows");
+        let behaviours = crate::any_dict::read(behaviours);
+        let mut out = Vec::with_capacity(ids.len() * 4);
+        KEYS.with(|k| {
+            for id in ids.iter_shared() {
+                let sent = behaviours.get(session_of(&id)).and_then(|b| object(&b));
+                out.extend(sent.map_or([-1, 0, 0, 0], |b| {
+                    [
+                        &k.last_view_q,
+                        &k.last_view_tick,
+                        &k.last_view_back,
+                        &k.last_view_span,
+                    ]
+                    .map(|name| read::<i64>(&b, name))
+                }));
+            }
+        });
+        PackedInt64Array::from(out.as_slice())
+    }
+
+    /// Where the simulation has everybody in `players`, id to feet, for the lagged hulls' ring.
+    #[func]
+    fn positions(&self, players: AnyDictionary) -> VarDictionary {
+        crate::calls::hit("GSSimPlaylotPlayers.positions");
+        let mut out = VarDictionary::new();
+        for (id, player) in rows(&players) {
+            let state = object(&player)
+                .and_then(|p| present::controller(&p))
+                .and_then(|c| present::state(&c));
+            if let Some(state) = state {
+                out.set(&id, present::moving(&state).position);
+            }
+        }
+        out
+    }
+
+    /// Moves everybody's locomotion state on from the movement just done, and turns the body. A player whose class
+    /// overrides `drive_character` is driven by it, unless `stock` (the stock method itself is asking).
+    #[func]
+    fn drive_characters(&self, players: AnyDictionary, delta: f64, stock: bool) {
+        crate::calls::hit("GSSimPlaylotPlayers.drive_characters");
+        KEYS.with(|k| {
+            for (_, player) in rows(&players) {
+                let Some(mut player) = node(&player) else {
+                    continue;
+                };
+                let own = PLAYERS.own(&player);
+                if !stock && own & DRIVE != 0 {
+                    player.call(&k.drive_character, &[delta.to_variant()]);
+                } else {
+                    drive(k, &mut player, own, delta);
+                }
+            }
+        });
+    }
+}
+
+fn node(value: &Variant) -> Option<Gd<Node>> {
+    object(value)?.try_cast::<Node>().ok()
+}
+
+/// `PlaylotHullView.session_of`: the number in "u12".
+fn session_of(id: &Variant) -> i64 {
+    let id = id.stringify().to_string();
+    id.strip_prefix('u').unwrap_or(&id).parse().unwrap_or(0)
+}
+
+/// A player stepped by its own class. One the client's load gate froze (`process_mode` DISABLED) is left out: simulating
+/// it is how it fell through an unbuilt map.
+fn step(
+    k: &Keys,
+    player: &mut Gd<Node>,
+    id: &Variant,
+    tick: i64,
+    delta: f64,
+    hulls: Option<&mut Gd<Object>>,
+) {
+    if player.is_inside_tree() && !player.can_process() {
+        return;
+    }
+    let args = [tick.to_variant(), delta.to_variant()];
+    if let Some(hulls) = hulls {
+        let work = Callable::from_object_method(&*player, &k.simulate).bind(&args);
+        hulls.call(&k.around, &[id.clone(), tick.to_variant(), work.to_variant()]);
+    } else {
+        player.call(&k.simulate, &args);
+    }
+}
+
+/// The command from the keys, for the one player that reads them here.
+fn sample(k: &Keys, player: &Gd<Node>, delta: f64) {
+    let Some(mut sampler) = held::<Object>(player, &k.sampler) else {
+        return;
+    };
+    if !player.can_process() {
+        return;
+    }
+    if let Some(mut controller) = present::controller(&player.clone().upcast()) {
+        let command = sampler.call(&k.sample, &[delta.to_variant()]);
+        controller.call(&k.apply_command, &[command]);
+    }
+}
+
+fn aimed_scale(k: &Keys, player: &Gd<Node>) -> f64 {
+    let Some(mut rig) = held::<Object>(player, &k.zee_rig) else {
+        return 1.0;
+    };
+    let scale = if RIGS.own(&rig) == 0 {
+        super::number(&rig.get(&k.ads_move))
+    } else {
+        super::number(&rig.call(&k.ads_move_scale, &[]))
+    };
+    scale.map_or(1.0, |scale| scale.clamp(SLOWEST, 1.0))
+}
+
+fn drive(k: &Keys, player: &mut Gd<Node>, own: u32, delta: f64) {
+    let Some(mut anim) = held::<Node>(player, &k.anim) else {
+        return;
+    };
+    let state = present::controller(&player.clone().upcast()).and_then(|c| present::state(&c));
+    let Some(state) = state else {
+        return;
+    };
+    let moving = present::moving(&state);
+    walk_anim::drive(&mut anim, &moving, delta);
+
+    let Some(mut character) = held::<Node>(player, &k.character) else {
+        return;
+    };
+    let crouched = moving.crouch > 0.5;
+    if CHARACTERS.own(&character) != 0 {
+        character.call(&k.set_stance, &[crouched.to_variant()]);
+    } else if let Some(mut rig) = held::<Node>(&character, &k.rig) {
+        rig.set_meta(&k.crouched, &crouched.to_variant());
+    }
+    if own & TURN != 0 {
+        player.call(&k.turn_body, &[moving.yaw.to_variant()]);
+    } else {
+        faces::turn_body(player, &mut character, moving.yaw);
+    }
+}
