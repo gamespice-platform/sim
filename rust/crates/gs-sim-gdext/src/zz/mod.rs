@@ -9,6 +9,8 @@ mod bots_loot;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "threat", feature = "seek"))]
 mod bots_steer;
 mod hazards;
+#[cfg(feature = "volumes")]
+mod mechanics;
 mod scene;
 mod turrets;
 mod views;
