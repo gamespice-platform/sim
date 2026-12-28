@@ -59,6 +59,7 @@ names!(Snow {
     _drawn_depth,
     _ready_to_draw,
     _stepping,
+    snow_shaders,
     _drop,
     baked,
     size,
@@ -319,6 +320,10 @@ impl GSSimSnowCover {
 
     /// Hands the bake the next surface that can hold snow, or moves on when there is none.
     fn read_next(&self, node: &mut Gd<Node3D>) {
+        let taken = node
+            .get(&self.k.snow_shaders)
+            .try_to::<Array<Gd<Shader>>>()
+            .unwrap_or_default();
         let k = &self.k;
         let Some(mut bake) = self.baker(node) else {
             return;
@@ -344,7 +349,7 @@ impl GSSimSnowCover {
             }
             let this = surface as i32;
             surface += 1;
-            if holds_snow(&shape, &mesh, this) {
+            if holds_snow(&shape, &mesh, this, &taken) {
                 write(node, &k._node_at, at);
                 write(node, &k._surface_at, surface);
                 push(&mut bake, shape, &mesh, this);
@@ -512,7 +517,14 @@ fn mesh_of(shape: &Gd<GeometryInstance3D>) -> Option<Gd<Mesh>> {
     }
 }
 
-fn holds_snow(shape: &Gd<GeometryInstance3D>, mesh: &Gd<Mesh>, surface: i32) -> bool {
+/// `taken` are the owner's `snow_shaders`: a mesh instance's surface drawn with one of them, with no material
+/// override, takes snow whatever its code says (a map whose light is baked is unshaded).
+fn holds_snow(
+    shape: &Gd<GeometryInstance3D>,
+    mesh: &Gd<Mesh>,
+    surface: i32,
+    taken: &Array<Gd<Shader>>,
+) -> bool {
     if let Ok(array) = mesh.clone().try_cast::<ArrayMesh>()
         && array.surface_get_primitive_type(surface) != PrimitiveType::TRIANGLES
     {
@@ -545,6 +557,12 @@ fn holds_snow(shape: &Gd<GeometryInstance3D>, mesh: &Gd<Mesh>, surface: i32) -> 
     let Some(shader) = shader else {
         return true;
     };
+    if taken.contains(&shader)
+        && shape.get_material_override().is_none()
+        && shape.clone().try_cast::<MeshInstance3D>().is_ok()
+    {
+        return true;
+    }
     let code = shader.get_code().to_string();
     ![
         "ALPHA",
