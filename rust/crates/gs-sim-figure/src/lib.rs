@@ -27,6 +27,7 @@ pub trait Pose {
 }
 
 pub mod air_pose;
+pub mod ankle;
 mod body;
 mod carry;
 pub mod carry_state;
@@ -314,6 +315,8 @@ pub struct FloorLeg {
     /// The foot control and the root-to-parent chain it hangs from (empty at the root).
     pub foot: i32,
     pub chain_foot: Vec<i32>,
+    /// The foot's turn in the lower bone's frame at rest.
+    pub end_turn: Quat,
 }
 
 /// One figure's legs, as `GSHumanoidLegs` (the parts that pose bones).
@@ -344,6 +347,7 @@ pub struct Legs {
     /// How far each foot is up its [`step_clear::StepTune::clearance`], 0 to 1.
     cleared: [f64; 2],
     drawn_feet: [last_word::DrawnFoot; 2],
+    ankles: ankle::Ankles,
 }
 
 impl Default for Legs {
@@ -370,6 +374,7 @@ impl Default for Legs {
             step: Default::default(),
             cleared: [0.0; 2],
             drawn_feet: Default::default(),
+            ankles: ankle::Ankles::default(),
         }
     }
 }
@@ -386,6 +391,8 @@ pub const BODY_ACCEL: f64 = 10.0;
 
 /// The farthest a foot control is drawn off the end of its leg (`GSHumanoidLegs.FOOT_STRETCH`).
 pub const FOOT_STRETCH: f64 = 0.04;
+/// A foot pulled in beside a wall stays this far off its plane, in meters: more than rounding.
+const WALL_CLEAR: f32 = 0.002;
 
 impl Legs {
     fn save(&mut self, bone: i32, q: Quat) {
@@ -455,11 +462,16 @@ impl Legs {
 
     /// `GSHumanoidLegs.feet_on_legs`: each foot control back to within [`FOOT_STRETCH`] of its leg's end.
     pub fn feet_on_legs<P: Pose>(&self, p: &mut P) {
-        self.feet_within(p, FOOT_STRETCH);
+        self.feet_on_legs_off(p, None);
+    }
+
+    /// [`Legs::feet_on_legs`] beside this wall (skeleton space): a foot pulled in does not go through it.
+    pub fn feet_on_legs_off<P: Pose>(&self, p: &mut P, wall: Option<&Wall>) {
+        self.feet_within(p, FOOT_STRETCH, wall);
     }
 
     /// Each foot control back to within `stretch` metres of its leg's end; 0 puts it on it.
-    pub fn feet_within<P: Pose>(&self, p: &mut P, stretch: f64) {
+    pub fn feet_within<P: Pose>(&self, p: &mut P, stretch: f64, wall: Option<&Wall>) {
         for leg in &self.floor_legs {
             let ankle = chain_pose(p, &leg.chain_lower).xform(leg.end_local);
             let parent = chain_pose(p, &leg.chain_foot);
@@ -467,7 +479,11 @@ impl Legs {
             if off.length() as f64 <= stretch {
                 continue;
             }
-            let drawn = ankle + limit_length(off, stretch as f32);
+            let mut drawn = ankle + limit_length(off, stretch as f32);
+            if let Some(wall) = wall {
+                let under = wall.d + WALL_CLEAR - wall.normal.dot(drawn);
+                drawn = drawn + wall.normal.scale(f64::from(under.max(0.0)));
+            }
             p.set_pos(leg.foot, parent.affine_inverse().xform(drawn));
         }
     }
@@ -1131,9 +1147,9 @@ mod tests {
 
     /// A chain of bones: root, upper leg, lower leg, each with a local pose (rotation and offset).
     pub(crate) struct Bones {
-        parent: Vec<i32>,
-        rot: Vec<Quat>,
-        pos: Vec<Vec3>,
+        pub(crate) parent: Vec<i32>,
+        pub(crate) rot: Vec<Quat>,
+        pub(crate) pos: Vec<Vec3>,
     }
 
     fn basis(q: Quat) -> [Vec3; 3] {
@@ -1209,7 +1225,7 @@ mod tests {
         assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
         legs.feet_on_legs(&mut p);
         assert!(close(p.pose(2).origin, Vec3::new(0.0, -0.04, 0.0)));
-        legs.feet_within(&mut p, 0.0);
+        legs.feet_within(&mut p, 0.0, None);
         assert!(close(p.pose(2).origin, Vec3::default()));
     }
 

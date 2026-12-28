@@ -53,10 +53,8 @@ impl Rig {
         for leg in &mut legs {
             let (lower, foot) = (rest(skeleton, leg.lower), rest(skeleton, leg.end));
             leg.end_local = lower.affine_inverse().xform(foot.origin);
-            leg.end_turn = quat_mul(
-                quat_inverse(rotation_quaternion(&lower.rows)),
-                rotation_quaternion(&foot.rows),
-            );
+            leg.end_rest = rotation_quaternion(&foot.rows);
+            leg.end_turn = quat_mul(quat_inverse(rotation_quaternion(&lower.rows)), leg.end_rest);
         }
         let spine = spine
             .iter()
@@ -88,6 +86,11 @@ pub struct GSSimTraverse {
     mount: Option<(InstanceId, Transform3D)>,
     /// The item is wanted on the back though the figure neither swims nor climbs.
     slung: bool,
+    /// Degrees a shoe turns off its shin at most in a swim or on a ladder; 0 leaves it as posed.
+    /// Since API 237.
+    #[var]
+    #[init(val = gs_sim_figure::ankle::ANKLE_DEG)]
+    ankle_deg: f64,
 }
 
 #[godot_api]
@@ -138,6 +141,7 @@ impl GSSimTraverse {
             height,
             rung,
             reach,
+            ankle: self.ankle_deg.to_radians(),
         };
         self.state.advance(&motion);
         let weight = self.state.weight();

@@ -5,7 +5,7 @@
 //! Skeleton space is the kit's: +Y up the body, +Z out of the chest, +X the `.L` side. Figure space
 //! is the drawn figure's: metres, +Y up, -Z forward.
 
-use crate::{Pose, basis_rotation, global_pose, quat_inverse, quat_xform, two_bone_to};
+use crate::{Pose, ankle, basis_rotation, global_pose, quat_inverse, quat_xform, two_bone_to};
 use gs_sim_math::{Quat, Vec3, Xform, clampf, quat_mul, quat_normalized, quat_slerp};
 
 use std::f64::consts::TAU;
@@ -36,11 +36,23 @@ const BLEND_SECONDS: f64 = 0.25;
 /// Speeds (m/s) between which treading turns into the stroke.
 const TREAD_SPEED: f64 = 0.2;
 const STROKE_SPEED: f64 = 1.5;
-/// The share of a limb's cycle it stays on its rung.
+/// The share of a hand's cycle it stays on its rung.
 const ON_RUNG: f64 = 0.65;
+/// A foot's: just half, as a short leg folds under the hip on a longer travel.
+const FOOT_ON_RUNG: f64 = 0.5;
+/// A climbing foot's lowest rung over the figure's floor.
+const FOOT_LOW: f64 = 0.12;
+/// How far short of the rung a foot's ankle stays: the shoe reaches the rest.
+const FOOT_SHORT: f64 = 0.16;
+/// A climber's hips over the lowest foot and back from it, in leg lengths: a leg just short of straight.
+const HIPS_UP: f64 = 0.86;
+const HIPS_BACK: f64 = 0.42;
+/// The stowed item's muzzle, radians from straight up the back, on land and swimming.
+const MUZZLE_UP: f64 = std::f64::consts::FRAC_PI_6;
+const MUZZLE_DOWN: f64 = -2.5;
 
 /// One limb: the upper and lower bones, the end bone (a hand under `lower`, or a foot control under
-/// the root) and, for a foot, its place and turn in the lower bone's frame at rest.
+/// the root) and, for a foot, its place and turn at rest in the lower bone's frame and its own rest turn.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Limb {
     pub upper: i32,
@@ -48,6 +60,7 @@ pub struct Limb {
     pub end: i32,
     pub end_local: Vec3,
     pub end_turn: Quat,
+    pub end_rest: Quat,
 }
 
 /// The bones posed, `.L` first; `spine` are the bones put back to rest (abdomen, torso, shoulders,
@@ -72,6 +85,8 @@ pub struct Motion {
     pub rung: f64,
     /// How far ahead of the figure the rungs are.
     pub reach: f64,
+    /// Radians a shoe turns off its shin at most; 0 holds nothing.
+    pub ankle: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -82,6 +97,8 @@ pub struct Traverse {
     swim_phase: f64,
     climbed: f64,
     last_height: Option<f64>,
+    /// How far the stowed item is swung over, muzzle to the hip: a swimmer's head is up where it was.
+    slung_down: f64,
 }
 
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
@@ -99,12 +116,12 @@ fn mix(a: Vec3, b: Vec3, t: f64) -> Vec3 {
 
 /// A limb's height over its rung cycle: 1 at the top of its travel, 0 at the bottom. It sinks with
 /// the body while it holds the rung and goes up in the rest of the cycle. Also how far off the rung.
-fn rung_cycle(u: f64) -> (f64, f64) {
+fn rung_cycle(u: f64, on: f64) -> (f64, f64) {
     let u = u.rem_euclid(1.0);
-    if u < ON_RUNG {
-        (1.0 - u / ON_RUNG, 0.0)
+    if u < on {
+        (1.0 - u / on, 0.0)
     } else {
-        let t = (u - ON_RUNG) / (1.0 - ON_RUNG);
+        let t = (u - on) / (1.0 - on);
         (smooth(0.0, 1.0, t), (t * TAU / 2.0).sin())
     }
 }
@@ -128,7 +145,14 @@ impl Traverse {
                 self.climbed = 0.0;
                 self.last_height = None;
             }
-            self.weight = (self.weight + m.delta / BLEND_SECONDS).min(1.0);
+            let to = if m.mode == SWIM { 1.0 } else { 0.0 };
+            let step = m.delta / BLEND_SECONDS;
+            self.slung_down = if self.weight > 0.0 {
+                self.slung_down + clampf(to - self.slung_down, -step, step)
+            } else {
+                to
+            };
+            self.weight = (self.weight + step).min(1.0);
         } else {
             self.weight = (self.weight - m.delta / BLEND_SECONDS).max(0.0);
         }
@@ -161,13 +185,13 @@ impl Traverse {
             p.set_rot(bone, q);
         }
         if self.mode == SWIM {
-            self.swim(p, bones);
+            self.swim(p, bones, m.ankle);
         } else {
             self.climb(p, bones, to_figure, m);
         }
     }
 
-    fn swim<P: Pose>(&self, p: &mut P, bones: &Bones) {
+    fn swim<P: Pose>(&self, p: &mut P, bones: &Bones, ankle: f64) {
         let (w, s) = (self.weight, self.stroke);
         // The head up out of the water while the body lies forward.
         turn_about_x(p, bones.neck, -0.55 * s * w);
@@ -227,7 +251,7 @@ impl Traverse {
             let goal = hip + mix(beater, flutter, s);
             let pole = v(out * 0.4 * (1.0 - s), 0.0, 1.0);
             // Toes pointed in the stroke, level in the tread.
-            pose_leg(p, leg, goal, pole, w, Some(1.1 * s + 0.3));
+            pose_leg(p, leg, goal, pole, w, Some(0.35 * s + 0.3), ankle);
         }
     }
 
@@ -237,11 +261,12 @@ impl Traverse {
         let period = 2.0 * m.rung.max(0.01);
         let travel = ON_RUNG * period;
         let u = self.climbed / period;
+        self.stand_on_rungs(p, bones, to_figure, m);
         for (i, arm) in bones.arms.iter().enumerate() {
             let shoulder = global_pose(p, arm.upper).origin;
             let at = to_figure.xform(shoulder);
             let side = if at.x < 0.0 { -1.0 } else { 1.0 };
-            let (up, off) = rung_cycle(u + i as f64 * 0.5);
+            let (up, off) = rung_cycle(u + i as f64 * 0.5, ON_RUNG);
             let goal = v(
                 side * 0.2,
                 f64::from(at.y) + HAND_LOW + up * travel,
@@ -262,19 +287,39 @@ impl Traverse {
         for (i, leg) in bones.legs.iter().enumerate() {
             let at = to_figure.xform(global_pose(p, leg.upper).origin);
             let side = if at.x < 0.0 { -1.0 } else { 1.0 };
-            let (up, off) = rung_cycle(u + (1 - i) as f64 * 0.5);
+            let (up, off) = rung_cycle(u + (1 - i) as f64 * 0.5, FOOT_ON_RUNG);
             let goal = v(
                 side * 0.15,
-                0.12 + up * travel,
-                -(m.reach - 0.16 - 0.07 * off),
+                FOOT_LOW + up * FOOT_ON_RUNG * period,
+                -(m.reach - FOOT_SHORT - 0.07 * off),
             );
             let pole = into.xform(v(side * 0.5, 0.0, -1.0)) - into.xform(Vec3::default());
-            pose_leg(p, leg, into.xform(goal), pole, w, None);
+            pose_leg(p, leg, into.xform(goal), pole, w, None, m.ankle);
         }
     }
 
+    /// Lifts the body over its feet: the climb clip squats, which folds the legs up past the hips.
+    fn stand_on_rungs<P: Pose>(&self, p: &mut P, bones: &Bones, to_figure: &Xform, m: &Motion) {
+        let legs = &bones.legs;
+        let hip = |i: usize| to_figure.xform(global_pose(p, legs[i].upper).origin);
+        let now = mix(hip(0), hip(1), 0.5);
+        let scale = f64::from((to_figure.xform(v(0.0, 1.0, 0.0)) - to_figure.origin).length());
+        let len = limb_length(p, &legs[0]) * scale;
+        let to = v(
+            f64::from(now.x),
+            FOOT_LOW + HIPS_UP * len,
+            HIPS_BACK * len - (m.reach - FOOT_SHORT),
+        );
+        let into = to_figure.affine_inverse();
+        let by = (into.xform(to) - into.xform(now)).scale(self.weight);
+        let body = p.parent(legs[0].upper);
+        let parent = global_pose(p, p.parent(body)).affine_inverse();
+        let at = p.pose(body).origin + (parent.xform(by) - parent.xform(Vec3::default()));
+        p.set_pos(body, at);
+    }
+
     /// Where the held item goes on the back, in skeleton space, with -Z (its muzzle) up over the
-    /// shoulder: none unless posing. `torso_rest` is the torso's skeleton-space rest rotation.
+    /// shoulder, or down past the hip for a swimmer: none unless posing. `torso_rest` is the torso's skeleton-space rest rotation.
     pub fn stow<P: Pose>(&self, p: &P, torso: i32, torso_rest: Quat) -> Option<Xform> {
         if self.weight <= 0.0 {
             return None;
@@ -282,15 +327,18 @@ impl Traverse {
         let at = global_pose(p, torso);
         let turn = quat_normalized(quat_mul(basis_rotation(&at), quat_inverse(torso_rest)));
         let x = quat_xform(turn, v(0.0, 0.0, 1.0));
-        let y = quat_xform(turn, v(-0.866, 0.5, 0.0));
-        let z = quat_xform(turn, v(-0.5, -0.866, 0.0));
+        let down = smooth(0.0, 1.0, self.slung_down);
+        let (sin, cos) = (MUZZLE_UP + (MUZZLE_DOWN - MUZZLE_UP) * down).sin_cos();
+        let y = quat_xform(turn, v(-cos, sin, 0.0));
+        let z = quat_xform(turn, v(-sin, -cos, 0.0));
+        let grip = mix(v(-0.07, -0.02, -0.17), v(0.05, -0.05, -0.17), down);
         Some(Xform {
             rows: [
                 Vec3::new(x.x, y.x, z.x),
                 Vec3::new(x.y, y.y, z.y),
                 Vec3::new(x.z, y.z, z.z),
             ],
-            origin: at.origin + quat_xform(turn, v(-0.07, -0.02, -0.17)),
+            origin: at.origin + quat_xform(turn, grip),
         })
     }
 }
@@ -323,22 +371,36 @@ fn turn_about_x<P: Pose>(p: &mut P, bone: i32, angle: f64) {
     p.set_rot(bone, quat_normalized(q));
 }
 
-/// A leg to `goal`, then its foot control to where the shin ends: flat as at rest, or with `point`
-/// following the shin with the toes turned down by that angle.
-fn pose_leg<P: Pose>(p: &mut P, leg: &Limb, goal: Vec3, pole: Vec3, w: f64, point: Option<f64>) {
+/// A leg to `goal`, then its foot control to where the shin ends: with `point` following the
+/// shin with the toes turned down by that angle, else sole down, within `ankle` of the shin (0 leaves it
+/// as posed: a clip's own shoe turns as its body does, not as this leg).
+fn pose_leg<P: Pose>(
+    p: &mut P,
+    leg: &Limb,
+    goal: Vec3,
+    pole: Vec3,
+    w: f64,
+    point: Option<f64>,
+    ankle: f64,
+) {
     let reached = two_bone_to(p, leg.upper, leg.lower, leg.end_local, goal, pole, w);
     let parent = global_pose(p, p.parent(leg.end));
     let local = parent.affine_inverse().xform(reached);
     let now = p.pose(leg.end).origin;
     p.set_pos(leg.end, mix(now, local, w));
-    if let Some(angle) = point {
-        let shin = basis_rotation(&global_pose(p, leg.lower));
-        let toes = about_x(angle);
-        let want = quat_mul(shin, quat_mul(toes, leg.end_turn));
-        let q = quat_normalized(quat_mul(quat_inverse(basis_rotation(&parent)), want));
-        let q = quat_slerp(p.rot(leg.end), q, w as f32);
-        p.set_rot(leg.end, q);
-    }
+    let shin = basis_rotation(&global_pose(p, leg.lower));
+    let turn = basis_rotation(&parent);
+    let toes = match point {
+        Some(angle) => ankle::held(about_x(angle), ankle),
+        None if ankle > 0.0 => {
+            let flat = quat_mul(leg.end_rest, quat_inverse(leg.end_turn));
+            ankle::held(quat_mul(quat_inverse(shin), flat), ankle)
+        }
+        None => return,
+    };
+    let want = quat_mul(shin, quat_mul(toes, leg.end_turn));
+    let q = quat_normalized(quat_mul(quat_inverse(turn), want));
+    p.set_rot(leg.end, quat_slerp(p.rot(leg.end), q, w as f32));
 }
 
 #[cfg(test)]
@@ -354,6 +416,7 @@ mod tests {
             height: 0.0,
             rung: 0.3,
             reach: 0.34,
+            ankle: 0.0,
         }
     }
 
@@ -402,8 +465,114 @@ mod tests {
     #[test]
     fn a_held_limb_sinks_with_the_body() {
         let period = 0.6;
-        let (a, _) = rung_cycle(0.1);
-        let (b, _) = rung_cycle(0.1 + 0.06 / period);
+        let (a, _) = rung_cycle(0.1, ON_RUNG);
+        let (b, _) = rung_cycle(0.1 + 0.06 / period, ON_RUNG);
         assert!(((a - b) * ON_RUNG * period - 0.06).abs() < 1e-9);
+    }
+
+    /// Body (0) with a thigh, shin and shoe control each side; the shoes hang off the root bone.
+    fn climber() -> (crate::tests::Bones, Bones) {
+        let mut b = crate::tests::Bones {
+            parent: vec![-1, 0, 1, 2, 0, 1, 5, 0],
+            rot: vec![[0.0, 0.0, 0.0, 1.0]; 8],
+            pos: vec![
+                v(0.0, 0.0, 0.0),
+                v(0.0, 0.3, -0.12),
+                v(0.12, 0.0, 0.0),
+                v(0.0, -0.25, 0.0),
+                v(0.12, 0.0, 0.0),
+                v(-0.12, 0.0, 0.0),
+                v(0.0, -0.25, 0.0),
+                v(-0.12, 0.0, 0.0),
+            ],
+        };
+        b.parent[3] = 2;
+        let leg = |upper: i32, lower: i32, end: i32| Limb {
+            upper,
+            lower,
+            end,
+            end_local: v(0.0, -0.25, 0.0),
+            end_turn: [0.0, 0.0, 0.0, 1.0],
+            end_rest: [0.0, 0.0, 0.0, 1.0],
+        };
+        let bones = Bones {
+            legs: [leg(2, 3, 4), leg(5, 6, 7)],
+            ..Bones::default()
+        };
+        (b, bones)
+    }
+
+    #[test]
+    fn a_climber_stands_over_the_rungs_with_its_feet_in_reach() {
+        // Figure space is the skeleton turned to face -Z.
+        let to_figure = Xform {
+            rows: [v(-1.0, 0.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, -1.0)],
+            origin: Vec3::default(),
+        };
+        let m = Motion {
+            ankle: 0.7,
+            ..motion(CLIMB, 1.0)
+        };
+        let t = Traverse {
+            weight: 1.0,
+            mode: CLIMB,
+            ..Traverse::default()
+        };
+        for step in 0..12 {
+            let (mut p, bones) = climber();
+            let t = Traverse {
+                climbed: step as f64 * 0.05,
+                ..t
+            };
+            t.stand_on_rungs(&mut p, &bones, &to_figure, &m);
+            for (i, leg) in bones.legs.iter().enumerate() {
+                let hip = to_figure.xform(global_pose(&p, leg.upper).origin);
+                let (up, off) = rung_cycle(t.climbed / 0.6 + (1 - i) as f64 * 0.5, FOOT_ON_RUNG);
+                let foot = v(
+                    f64::from(hip.x),
+                    FOOT_LOW + up * FOOT_ON_RUNG * 0.6,
+                    -(m.reach - FOOT_SHORT - 0.07 * off),
+                );
+                assert!(foot.y < hip.y - 0.1);
+                assert!((foot - hip).length() < 0.5);
+            }
+        }
+    }
+
+    #[test]
+    fn a_climbers_shoe_ignores_the_clips_turn() {
+        let bone = |turn: Quat| {
+            let (mut p, bones) = climber();
+            p.rot[4] = turn;
+            let leg = &bones.legs[0];
+            pose_leg(
+                &mut p,
+                leg,
+                v(0.12, -0.1, 0.1),
+                v(0.12, 0.1, 0.5),
+                1.0,
+                None,
+                0.7,
+            );
+            p.rot[4]
+        };
+        let (a, b) = (bone([0.0, 0.0, 0.0, 1.0]), bone([1.0, 0.0, 0.0, 0.0]));
+        let dot: f32 = (0..4).map(|i| a[i] * b[i]).sum();
+        assert!(dot.abs() > 0.9999);
+    }
+
+    #[test]
+    fn a_swimmers_item_points_down_the_back() {
+        let (p, _) = climber();
+        let muzzle = |mode: i32| {
+            let mut t = Traverse::default();
+            for _ in 0..6 {
+                t.advance(&motion(mode, 0.0));
+            }
+            let at = t.stow(&p, 0, [0.0, 0.0, 0.0, 1.0]).unwrap();
+            -at.rows[1].z
+        };
+        assert!(muzzle(CLIMB) > 0.8);
+        assert!(muzzle(SWIM) < -0.7);
     }
 }

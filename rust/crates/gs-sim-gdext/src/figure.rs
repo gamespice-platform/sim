@@ -15,7 +15,7 @@ use gs_sim_figure::last_word::LastWord;
 use gs_sim_figure::{
     CarryBody, CarryFrame, CarryStyle, FloorLeg, Legs, Pose, TurnLimit, Wall, WallLeg,
 };
-use gs_sim_math::{Quat, Vec3, Xform};
+use gs_sim_math::{Quat, Vec3, Xform, quat_mul, rotation_quaternion};
 
 use crate::carry_state::GSSimCarryState;
 
@@ -157,10 +157,14 @@ fn floor_bones(skeleton: &Gd<Skeleton3D>, parents: &[i32]) -> Vec<FloorLeg> {
         if upper < 0 || lower < 0 || foot < 0 {
             break;
         }
-        let end_local = xf(&skeleton.get_bone_global_rest(lower))
-            .affine_inverse()
-            .xform(v3(skeleton.get_bone_global_rest(foot).origin));
+        let shin = xf(&skeleton.get_bone_global_rest(lower));
+        let shoe = xf(&skeleton.get_bone_global_rest(foot));
+        let end_local = shin.affine_inverse().xform(shoe.origin);
         out.push(FloorLeg {
+            end_turn: quat_mul(
+                gs_sim_figure::quat_inverse(rotation_quaternion(&shin.rows)),
+                rotation_quaternion(&shoe.rows),
+            ),
             upper,
             lower,
             end_local,
@@ -203,6 +207,11 @@ fn wall_bones(skeleton: &Gd<Skeleton3D>) -> Option<[WallLeg; 2]> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimLegs {
+    /// Degrees a shoe turns off its shin at most while the legs are on a wall or in the air
+    /// ([method lower]); 0 leaves it, and a foot on a wall, as posed. Since API 237.
+    #[var]
+    #[init(val = gs_sim_figure::ankle::ANKLE_DEG)]
+    ankle_deg: f64,
     legs: Legs,
     floor_seen: Seen,
     turn_seen: Seen,
@@ -217,6 +226,40 @@ pub struct GSSimLegs {
 }
 
 impl GSSimLegs {
+    /// Reads the ankles before the leg passes (whether the legs are free, and the step), or with none holds them.
+    fn ankles(&mut self, skeleton: &Option<Gd<Skeleton3D>>, read: Option<(bool, f64)>) {
+        let Some(mut skeleton) = skeleton.clone() else {
+            return;
+        };
+        self.legs_for(&skeleton);
+        let mut s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        match read {
+            Some((free, dt)) => self
+                .legs
+                .read_ankles(&s, free, self.ankle_deg.to_radians(), dt),
+            None => self.legs.hold_ankles(&mut s),
+        }
+    }
+
+    fn feet_to_legs(&mut self, skeleton: &Option<Gd<Skeleton3D>>, wall: Option<&Wall>) {
+        let Some(mut skeleton) = skeleton.clone() else {
+            return;
+        };
+        self.legs_for(&skeleton);
+        let mut s = Skel::new(
+            &mut skeleton,
+            &self.parents,
+            &mut self.poses,
+            &mut self.rots,
+        );
+        self.legs.feet_on_legs_off(&mut s, wall);
+    }
+
     fn parents_for(&mut self, skeleton: &Gd<Skeleton3D>) {
         let seen = Seen::of(skeleton);
         if self.parents_seen != seen {
@@ -434,6 +477,8 @@ impl GSSimLegs {
         } else {
             gs_sim_figure::stride_rate(rate, airborne)
         };
+        let on_wall = a[0] > 0.0;
+        self.ankles(&skeleton, Some((on_wall || airborne, dt)));
         self.on_wall_with(skeleton.clone(), wall, up, a[0], stride, stride_rate, dt);
         match a[3] as i64 {
             1 => self.hold_feet(
@@ -543,7 +588,7 @@ impl GSSimLegs {
                 self.legs
                     .last_word(&mut s, &world, &figure, floor, a[9], &word, dt);
                 // The rig's feet hang off its root: left where the pose had them, the boots would slide on.
-                self.legs.feet_within(&mut s, 0.0);
+                self.legs.feet_within(&mut s, 0.0, None);
             }
         } else if let Some(turn) = turn.as_ref() {
             let mut turn = turn.clone();
@@ -562,9 +607,17 @@ impl GSSimLegs {
                 turn.bind_mut().drawn_as(skeleton.clone());
             }
         }
-        if a.len() > 12 && a[12] > 0.0 {
-            self.feet_on_legs(skeleton);
+        // On a wall too: the limits leave the leg short of the foot the wall IK placed.
+        if on_wall && self.ankle_deg > 0.0 {
+            let plane = Wall {
+                normal: v3(wall.normal),
+                d: wall.d,
+            };
+            self.feet_to_legs(&skeleton, Some(&plane));
+        } else if a.len() > 12 && a[12] > 0.0 {
+            self.feet_on_legs(skeleton.clone());
         }
+        self.ankles(&skeleton, None);
         self.legs.holding()
     }
 
@@ -572,15 +625,7 @@ impl GSSimLegs {
     #[func]
     pub(crate) fn feet_on_legs(&mut self, skeleton: Option<Gd<Skeleton3D>>) {
         crate::calls::hit("GSSimLegs.feet_on_legs");
-        let Some(mut skeleton) = skeleton else { return };
-        self.legs_for(&skeleton);
-        let mut s = Skel::new(
-            &mut skeleton,
-            &self.parents,
-            &mut self.poses,
-            &mut self.rots,
-        );
-        self.legs.feet_on_legs(&mut s);
+        self.feet_to_legs(&skeleton, None);
     }
 
     /// `GSHumanoidLegs.lowest_ankle`.
