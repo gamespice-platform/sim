@@ -151,7 +151,7 @@ impl Walk<'_> {
 }
 
 impl Host for Walk<'_> {
-    fn tick(&self, at: usize) -> Status {
+    pub(crate) fn tick(&self, at: usize) -> Status {
         let bound = &self.plan.bound[at];
         if self.plan.tree.nodes[at].kind == Kind::Opaque {
             let mut node = bound.node.clone();

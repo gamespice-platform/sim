@@ -248,7 +248,7 @@ impl GSSimNpcAiSched {
 
     /// The delta `brain` thinks with this tick, or -1 when it may not.
     #[func]
-    fn admit(&self, brain: Gd<Object>, delta: f64) -> f64 {
+    pub(crate) fn admit(&self, brain: Gd<Object>, delta: f64) -> f64 {
         crate::calls::hit("GSSimNpcAiSched.admit");
         KEYS.with(|k| {
             let Some(mut at) = self.at(k) else {
@@ -289,7 +289,7 @@ impl GSSimNpcAiSched {
 
     /// Ends a think that [method admit] allowed, charging its time to the frame.
     #[func]
-    fn finish(&self, brain: Gd<Object>) {
+    pub(crate) fn finish(&self, brain: Gd<Object>) {
         crate::calls::hit("GSSimNpcAiSched.finish");
         KEYS.with(|k| {
             let Some(mut at) = self.at(k) else { return };
@@ -332,7 +332,7 @@ impl GSSimNpcAiSched {
 
     /// The tier `brain` is in; 0 when it is not registered.
     #[func]
-    fn tier_of(&self, brain: Gd<Object>) -> i64 {
+    pub(crate) fn tier_of(&self, brain: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimNpcAiSched.tier_of");
         self.tier(&brain)
     }
@@ -406,7 +406,7 @@ impl GSSimNpcAiSched {
 
     /// Spends one of this frame's path computations; false when they are used up.
     #[func]
-    fn take_path_slot(&self) -> bool {
+    pub(crate) fn take_path_slot(&self) -> bool {
         crate::calls::hit("GSSimNpcAiSched.take_path_slot");
         KEYS.with(|k| self.at(k).is_none_or(|at| self.take_path(k, &at)))
     }
@@ -580,6 +580,13 @@ fn now_us(k: &Keys, owner: &Gd<Node>) -> i64 {
                 .unwrap_or_else(|_| now.try_to::<f64>().unwrap_or(0.0) as i64)
         }
         _ => Time::singleton().get_ticks_usec() as i64,
+    }
+}
+
+/// `bump`, for the brains' own caches.
+pub(crate) fn count(owner: &Gd<Object>, what: &str, by: i64) {
+    if let Ok(owner) = owner.clone().try_cast::<Node>() {
+        KEYS.with(|k| bump(k, &owner, what, by));
     }
 }
 

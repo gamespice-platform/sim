@@ -34,7 +34,7 @@ impl GSSimNpcSounds {
 
     /// The live sounds newer than [param after] that a listener at [param at] hears.
     #[func]
-    fn audible(&self, at: Vector3, now: f64, hearing: f64, after: i64) -> VarArray {
+    pub(crate) fn audible(&self, at: Vector3, now: f64, hearing: f64, after: i64) -> VarArray {
         crate::calls::hit("GSSimNpcSounds.audible");
         self.board.audible(point(at), now, hearing, after).cloned().collect()
     }
@@ -95,7 +95,7 @@ impl GSSimNpcHeat {
 
     /// [param shape] is cell size, half life, radius and minimum.
     #[func]
-    fn hottest(&self, channel: StringName, near: Vector3, now: f64, count: i64, shape: PackedFloat64Array) -> PackedVector3Array {
+    pub(crate) fn hottest(&self, channel: StringName, near: Vector3, now: f64, count: i64, shape: PackedFloat64Array) -> PackedVector3Array {
         crate::calls::hit("GSSimNpcHeat.hottest");
         let (&[cell, half_life, radius, minimum], Some(held)) = (shape.as_slice(), self.channels.get(&channel)) else {
             return PackedVector3Array::new();
@@ -109,7 +109,7 @@ impl GSSimNpcHeat {
     }
 
     #[func]
-    fn flow_at(&self, channel: StringName, at: Vector3, now: f64, cell: f64, half_life: f64) -> Vector3 {
+    pub(crate) fn flow_at(&self, channel: StringName, at: Vector3, now: f64, cell: f64, half_life: f64) -> Vector3 {
         crate::calls::hit("GSSimNpcHeat.flow_at");
         let grid = Grid { cell, half_life };
         self.channels

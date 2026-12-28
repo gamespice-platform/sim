@@ -52,6 +52,11 @@ impl GSSimNpcAiMachine {
     }
 }
 
+/// `GSNpcAiMachine.tick`, for a brain that thinks here.
+pub(crate) fn step(machine: Gd<RefCounted>, ctx: &Gd<RefCounted>) {
+    KEYS.with(|k| tick(machine, ctx, k));
+}
+
 fn tick(mut machine: Gd<RefCounted>, ctx: &Gd<RefCounted>, k: &Keys) {
     if read::<StringName>(&machine, &k.current).is_empty() {
         return;

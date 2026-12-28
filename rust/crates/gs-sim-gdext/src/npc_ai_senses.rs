@@ -13,7 +13,7 @@ use gs_sim_npcai::Mind;
 use gs_sim_npcai::damage::DamageSense;
 use gs_sim_npcai::memory::{Entry, Settings};
 
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
@@ -45,7 +45,7 @@ fn snapshot(e: Option<&Entry<StringName>>) -> PackedFloat64Array {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcAiSenses {
-    mind: Mind<StringName>,
+    pub(crate) mind: Mind<StringName>,
 }
 
 #[godot_api]

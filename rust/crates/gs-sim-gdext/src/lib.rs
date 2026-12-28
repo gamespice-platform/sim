@@ -466,7 +466,6 @@ mod shot_player;
 mod snow_live;
 #[cfg(feature = "present")]
 mod stat_graph;
-#[cfg(any(feature = "playlot", feature = "airdrift"))]
 mod stock;
 #[cfg(feature = "crowd")]
 mod stomp_pairs;
@@ -522,8 +521,6 @@ mod moves;
 mod name_tags;
 #[cfg(feature = "objective")]
 mod objective_live;
-#[cfg(feature = "zombie")]
-mod pace;
 #[cfg(feature = "world_hold")]
 mod pack_pose;
 #[cfg(feature = "panes")]

@@ -112,7 +112,7 @@ impl GSSimNpcAiAvoid {
     /// The velocity [param key]'s agent in scheduler [param tier] should use instead of [param want]; a key not seen
     /// yet is taken in, standing where [param source] is.
     #[func(gd_self)]
-    fn steer(
+    pub(crate) fn steer(
         mut this: Gd<Self>,
         key: Variant,
         source: Gd<Object>,

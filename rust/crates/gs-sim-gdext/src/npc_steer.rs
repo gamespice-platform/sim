@@ -9,16 +9,34 @@ use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_npcai::steer;
 
-fn math(v: Vector3) -> Vec3 {
+pub(crate) fn math(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn godot_vec(v: Vec3) -> Vector3 {
+pub(crate) fn godot_vec(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-fn wandered(angle: f64, jitter: f64, seed: i64) -> f64 {
+pub(crate) fn wandered(angle: f64, jitter: f64, seed: i64) -> f64 {
     steer::wander(angle, jitter, seed.to_variant().hash_u32())
+}
+
+/// A steering brain's whole decision: the seek to `goal`, a wander from `angle` when it is `Vector3::INF`, with 0.6 of
+/// `apart`. Answers the flat unit direction, or zero, and the wander angle.
+pub(crate) fn wish(here: Vector3, goal: Vector3, apart: Vector3, angle: f64, jitter: f64, seed: i64) -> (Vector3, f64) {
+    let (wanted, angle) = if goal.x.is_finite() {
+        (steer::seek(math(here), math(goal)), angle)
+    } else {
+        let angle = wandered(angle, jitter, seed);
+        (steer::angle_to_direction(angle), angle)
+    };
+    let dir = wanted + math(apart).scale(0.6);
+    let flat = Vec3::new(dir.x, 0.0, dir.z);
+    if f64::from(flat.length()) > 0.001 {
+        (godot_vec(flat.normalized()), angle)
+    } else {
+        (Vector3::ZERO, angle)
+    }
 }
 
 /// The horizontal way from `at` to `to`; `None` when they are as good as above one another.
@@ -81,8 +99,29 @@ fn steer_one(mut body: Gd<Node3D>, to: Vector3, speed: f64, delta: f64) -> bool 
     true
 }
 
+/// One step of a 2D or 3D body; without `turn`, the unit way a 3D one went (zero: it was there already, or is 2D).
+pub(crate) fn step_any(node: Gd<Node>, to: Vector3, speed: f64, delta: f64, turn: bool) -> Vector3 {
+    let mut body = match node.try_cast::<Node3D>() {
+        Ok(body) => body,
+        Err(node) => {
+            if let Ok(body) = node.try_cast::<Node2D>() {
+                steer_flat(body, to, speed, delta);
+            }
+            return Vector3::ZERO;
+        }
+    };
+    let Some(way) = move_one(&mut body, to, speed, delta) else {
+        return Vector3::ZERO;
+    };
+    if turn {
+        face(&mut body, way);
+        return Vector3::ZERO;
+    }
+    godot_vec(way)
+}
+
 /// Turns a 2D or 3D body along the horizontal part of `direction`.
-fn face_any(node: Gd<Node>, direction: Vector3) {
+pub(crate) fn face_any(node: Gd<Node>, direction: Vector3) {
     let flat = Vec3::new(direction.x, 0.0, direction.z);
     if f64::from(flat.length()) < 0.001 {
         return;
@@ -98,7 +137,7 @@ fn face_any(node: Gd<Node>, direction: Vector3) {
 }
 
 /// Stops a body's horizontal movement; a rigid or walking 3D body keeps its `y`.
-fn halt_any(node: Gd<Node>) {
+pub(crate) fn halt_any(node: Gd<Node>) {
     let node = match node.try_cast::<CharacterBody3D>() {
         Ok(mut walker) => {
             let y = walker.get_velocity().y;
@@ -186,36 +225,6 @@ pub struct GSSimNpcSteer {}
 
 #[godot_api]
 impl GSSimNpcSteer {
-    /// A steering brain's whole decision: the seek to [param goal] (a wander from [param angle] when it is
-    /// `Vector3.INF`) with 0.6 of [param apart], flat and unit. Answers `[x, z, angle]`.
-    #[func]
-    fn wish(
-        &self,
-        here: Vector3,
-        goal: Vector3,
-        apart: Vector3,
-        angle: f64,
-        jitter: f64,
-        seed: i64,
-    ) -> PackedFloat64Array {
-        crate::calls::hit("GSSimNpcSteer.wish");
-        let mut angle = angle;
-        let wanted = if goal.x.is_finite() {
-            steer::seek(math(here), math(goal))
-        } else {
-            angle = wandered(angle, jitter, seed);
-            steer::angle_to_direction(angle)
-        };
-        let dir = wanted + math(apart).scale(0.6);
-        let flat = Vec3::new(dir.x, 0.0, dir.z);
-        let dir = if f64::from(flat.length()) > 0.001 {
-            flat.normalized()
-        } else {
-            Vec3::default()
-        };
-        PackedFloat64Array::from([f64::from(dir.x), f64::from(dir.z), angle].as_slice())
-    }
-
     /// The next wander from [param angle]: `[angle, x, z]` of the new heading.
     #[func]
     fn wander(&self, angle: f64, jitter: f64, seed: i64) -> PackedFloat64Array {
@@ -309,23 +318,7 @@ impl GSSimNpcSteer {
     #[func]
     fn steer_body(&self, node: Gd<Node>, to: Vector3, speed: f64, delta: f64, turn: bool) -> Vector3 {
         crate::calls::hit("GSSimNpcSteer.steer_body");
-        let mut body = match node.try_cast::<Node3D>() {
-            Ok(body) => body,
-            Err(node) => {
-                if let Ok(body) = node.try_cast::<Node2D>() {
-                    steer_flat(body, to, speed, delta);
-                }
-                return Vector3::ZERO;
-            }
-        };
-        let Some(way) = move_one(&mut body, to, speed, delta) else {
-            return Vector3::ZERO;
-        };
-        if turn {
-            face(&mut body, way);
-            return Vector3::ZERO;
-        }
-        godot_vec(way)
+        step_any(node, to, speed, delta, turn)
     }
 
     /// Turns [param node] along the horizontal part of [param direction].

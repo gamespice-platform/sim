@@ -44,11 +44,11 @@ struct Slot {
     holders: Vec<i64>,
 }
 
-struct Report {
-    enemy: StringName,
-    position: Vector3,
-    velocity: Vector3,
-    at: f64,
+pub(crate) struct Report {
+    pub(crate) enemy: StringName,
+    pub(crate) position: Vector3,
+    pub(crate) velocity: Vector3,
+    pub(crate) at: f64,
     from: i64,
 }
 
@@ -113,7 +113,12 @@ fn has_report(member: &Gd<Object>) -> bool {
     KEYS.with(|k| member.has_method(&k.squad_report))
 }
 
+/// One report for one member: the stock brain takes it here, script is asked where the hook is overridden.
 fn hand(member: &mut Gd<Object>, r: &Report) -> bool {
+    #[cfg(feature = "npc_ai_think")]
+    if let Some(news) = super::think::told(member, r) {
+        return news;
+    }
     let hook = KEYS.with(|k| k.squad_report.clone());
     member
         .call(
@@ -169,7 +174,7 @@ impl GSSimNpcAiSquad {
 
     /// The members still alive, by instance id.
     #[func]
-    fn members(&mut self) -> Array<Gd<Object>> {
+    pub(crate) fn members(&mut self) -> Array<Gd<Object>> {
         crate::calls::hit("GSSimNpcAiSquad.members");
         self.bury();
         self.members.iter().filter_map(|&id| object(id)).collect()
@@ -203,7 +208,7 @@ impl GSSimNpcAiSquad {
     /// `from` saw `enemy`: logged for [`Self::pull`] when `keep`, else told to every other member now.
     /// Answers how many took it as news.
     #[func(gd_self)]
-    fn report(
+    pub(crate) fn report(
         mut this: Gd<Self>,
         keep: bool,
         from: Option<Gd<Object>>,
@@ -254,7 +259,7 @@ impl GSSimNpcAiSquad {
     /// Hands `member` every enemy's newest report from `since` on that it did not make itself.
     /// Answers the sequence number to pass next time.
     #[func(gd_self)]
-    fn pull(this: Gd<Self>, member: Option<Gd<Object>>, since: i64) -> i64 {
+    pub(crate) fn pull(this: Gd<Self>, member: Option<Gd<Object>>, since: i64) -> i64 {
         crate::calls::hit("GSSimNpcAiSquad.pull");
         let (end, due) = {
             let squad = this.bind();
@@ -281,7 +286,7 @@ impl GSSimNpcAiSquad {
 
     /// Takes one of `capacity` places in `slot`, or keeps the one already held.
     #[func]
-    fn claim(&mut self, slot: StringName, member: Option<Gd<Object>>, capacity: i64) -> bool {
+    pub(crate) fn claim(&mut self, slot: StringName, member: Option<Gd<Object>>, capacity: i64) -> bool {
         crate::calls::hit("GSSimNpcAiSquad.claim");
         match id_of(&member) {
             Some(id) if capacity > 0 => self.take_slot(slot, id, capacity),
@@ -290,7 +295,7 @@ impl GSSimNpcAiSquad {
     }
 
     #[func]
-    fn release(&mut self, slot: StringName, member: Option<Gd<Object>>) {
+    pub(crate) fn release(&mut self, slot: StringName, member: Option<Gd<Object>>) {
         crate::calls::hit("GSSimNpcAiSquad.release");
         if let Some(id) = id_of(&member)
             && let Some(&at) = self.slot_of.get(&slot)
@@ -301,7 +306,7 @@ impl GSSimNpcAiSquad {
 
     /// Releases every slot of `member` whose name begins with `prefix`.
     #[func]
-    fn release_prefixed(&mut self, prefix: GString, member: Option<Gd<Object>>) {
+    pub(crate) fn release_prefixed(&mut self, prefix: GString, member: Option<Gd<Object>>) {
         crate::calls::hit("GSSimNpcAiSquad.release_prefixed");
         if let Some(id) = id_of(&member) {
             let prefix = prefix.to_string();
@@ -311,7 +316,7 @@ impl GSSimNpcAiSquad {
 
     /// Releases every slot of `member` whose name ends with `suffix`.
     #[func]
-    fn release_suffixed(&mut self, suffix: GString, member: Option<Gd<Object>>) {
+    pub(crate) fn release_suffixed(&mut self, suffix: GString, member: Option<Gd<Object>>) {
         crate::calls::hit("GSSimNpcAiSquad.release_suffixed");
         if let Some(id) = id_of(&member) {
             let suffix = suffix.to_string();
@@ -327,20 +332,20 @@ impl GSSimNpcAiSquad {
     }
 
     #[func]
-    fn holds(&mut self, slot: StringName, member: Option<Gd<Object>>) -> bool {
+    pub(crate) fn holds(&mut self, slot: StringName, member: Option<Gd<Object>>) -> bool {
         crate::calls::hit("GSSimNpcAiSquad.holds");
         id_of(&member).is_some_and(|id| self.live(&slot).contains(&id))
     }
 
     /// The instance ids holding `slot`, oldest first.
     #[func]
-    fn holder_ids(&mut self, slot: StringName) -> VarArray {
+    pub(crate) fn holder_ids(&mut self, slot: StringName) -> VarArray {
         crate::calls::hit("GSSimNpcAiSquad.holder_ids");
         self.live(&slot).iter().map(|id| id.to_variant()).collect()
     }
 
     #[func]
-    fn holder_count(&mut self, slot: StringName) -> i64 {
+    pub(crate) fn holder_count(&mut self, slot: StringName) -> i64 {
         crate::calls::hit("GSSimNpcAiSquad.holder_count");
         self.live(&slot).len() as i64
     }
@@ -365,14 +370,14 @@ impl GSSimNpcAiSquad {
 
     /// What was remembered under `key` at this clock reading, or null.
     #[func]
-    fn memo(&mut self, key: Variant, now: f64) -> Variant {
+    pub(crate) fn memo(&mut self, key: Variant, now: f64) -> Variant {
         crate::calls::hit("GSSimNpcAiSquad.memo");
         self.memo_clock(now);
         self.memo.get(&key).unwrap_or_default()
     }
 
     #[func]
-    fn remember(&mut self, key: Variant, now: f64, value: Variant) {
+    pub(crate) fn remember(&mut self, key: Variant, now: f64, value: Variant) {
         crate::calls::hit("GSSimNpcAiSquad.remember");
         self.memo_clock(now);
         self.memo.set(&key, &value);
@@ -382,7 +387,7 @@ impl GSSimNpcAiSquad {
     /// Without a member nothing is claimed and no holder is asked about.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn find_cover(
+    pub(crate) fn find_cover(
         &mut self,
         positions: PackedVector3Array,
         normals: PackedVector3Array,
@@ -429,7 +434,7 @@ impl GSSimNpcAiSquad {
 
     /// Asks for an attack token against `target`; true when `member` holds one. `config` is a `GSNpcAiTokenConfig`.
     #[func]
-    fn take_token(
+    pub(crate) fn take_token(
         &mut self,
         config: Gd<Object>,
         member: Option<Gd<Object>>,
@@ -460,7 +465,7 @@ impl GSSimNpcAiSquad {
     }
 
     #[func]
-    fn release_token(
+    pub(crate) fn release_token(
         &mut self,
         config: Gd<Object>,
         member: Option<Gd<Object>>,
@@ -493,7 +498,7 @@ impl GSSimNpcAiSquad {
 
     /// Whether `member` sees its target now.
     #[func]
-    fn token_sight(&mut self, member: Option<Gd<Object>>, seen: bool, now: f64) {
+    pub(crate) fn token_sight(&mut self, member: Option<Gd<Object>>, seen: bool, now: f64) {
         crate::calls::hit("GSSimNpcAiSquad.token_sight");
         if let Some(token) = id_of(&member).and_then(|id| self.tokens.get_mut(&id)) {
             if seen {
@@ -506,7 +511,7 @@ impl GSSimNpcAiSquad {
 
     /// Takes back tokens that timed out or lost sight for too long, once per clock reading.
     #[func]
-    fn sweep(&mut self, config: Gd<Object>, now: f64) {
+    pub(crate) fn sweep(&mut self, config: Gd<Object>, now: f64) {
         crate::calls::hit("GSSimNpcAiSquad.sweep");
         KEYS.with(|k| self.clean(&config, now, k));
     }

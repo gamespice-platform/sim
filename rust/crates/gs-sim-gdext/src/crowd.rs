@@ -172,7 +172,7 @@ impl GSSimCrowdGrid {
 
     /// [method separation] for [param id]'s entry, zero when it is not in the grid: one call for two.
     #[func]
-    fn separation_of(
+    pub(crate) fn separation_of(
         &self,
         id: i64,
         from: Vector3,
@@ -195,7 +195,7 @@ impl GSSimCrowdGrid {
     /// [param forward] turned a quarter turn, flat and unit or zero. INF when [param id] is not in
     /// the grid, for the script's own pass.
     #[func]
-    fn spaced_direction(
+    pub(crate) fn spaced_direction(
         &self,
         id: i64,
         here: Vector3,
