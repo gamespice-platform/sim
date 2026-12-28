@@ -6,6 +6,7 @@
 //! between are [`brain`].
 
 mod brain;
+mod rounds;
 
 use crate::crowd_step::GSSimCrowdStep;
 use crate::deathrun_port::{side_of, vec_of, Names, Obj, CROUCH, VELOCITY};

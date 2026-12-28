@@ -174,7 +174,7 @@ impl GSSimPlayerRows {
     /// The seek's two sides. Of [param hunting]: feet, eyes and aims. Of [param hiding]: the slots that can be caught
     /// (up, not watching, not caught), their feet, and whether each crouches.
     #[func]
-    fn seek(&self, hunting: AnyArray, hiding: AnyArray, stock: Option<Gd<Script>>) -> VarArray {
+    pub(crate) fn seek(&self, hunting: AnyArray, hiding: AnyArray, stock: Option<Gd<Script>>) -> VarArray {
         crate::calls::hit("GSSimPlayerRows.seek");
         let k = &self.keys;
         let mut feet = PackedVector3Array::new();
