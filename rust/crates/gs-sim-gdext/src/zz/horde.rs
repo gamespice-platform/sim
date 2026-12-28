@@ -39,6 +39,8 @@ struct Kept {
 #[class(base = RefCounted, init)]
 pub struct GSSimZzHorde {
     kept: HashMap<StringName, Kept>,
+    /// Who was last reported to the director. It looks its slots up again only for a new Array.
+    told: VarArray,
     /// The zombie of each row of the crowd grid.
     rows: Vec<Gd<Object>>,
     near: Vec<i32>,
@@ -314,6 +316,35 @@ impl GSSimZzHorde {
         if self.kept.len() > survivors.len() + SPARE {
             self.kept.retain(|id, _| survivors.contains_key(id));
         }
+    }
+
+    /// Reports every living survivor of [param horde] to its director, as one set of rows.
+    #[func]
+    fn report_survivors(&mut self, horde: Gd<Object>) {
+        crate::calls::hit("GSSimZzHorde.report_survivors");
+        let Some(mut director) = object(horde.get("director")) else {
+            return;
+        };
+        let survivors = table(&horde, "_survivors");
+        let mut names: Vec<Variant> = Vec::new();
+        let mut places = PackedVector3Array::new();
+        let mut health = PackedFloat64Array::new();
+        for (id, facts) in survivors.iter_shared() {
+            let Ok(facts) = facts.try_to::<VarDictionary>() else {
+                continue;
+            };
+            if !flag(&facts, "alive") {
+                continue;
+            }
+            names.push(id);
+            places.push(facts.get("position").and_then(|at| at.try_to().ok()).unwrap_or_default());
+            health.push(facts.get("health").and_then(|share| share.try_to().ok()).unwrap_or(0.0));
+        }
+        if !self.told.iter_shared().eq(names.iter().cloned()) {
+            self.told = names.into_iter().collect();
+        }
+        let rows = [self.told.to_variant(), places.to_variant(), health.to_variant()];
+        director.call("report_rows", &rows);
     }
 
     /// Refills [param horde]'s crowd grid with its living zombies and tells its threat table which sleepers sit. One

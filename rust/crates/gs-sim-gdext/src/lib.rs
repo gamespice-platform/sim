@@ -1070,6 +1070,8 @@ mod zz_arms;
 mod zz_client_fx;
 mod zz_holds;
 mod zz_own;
+#[cfg(feature = "survivors")]
+mod zz_pins;
 mod zz_present;
 #[cfg(all(
     feature = "motor",
