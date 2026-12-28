@@ -10,6 +10,14 @@ use crate::decide::{Presses, Rules, Throw, Want, presses};
 use crate::tier::Tier;
 use std::collections::HashMap;
 
+/// How often the bots of a [`BotTable::decide`] think.
+pub enum Beats<'a> {
+    /// By distance and view, see [`Tier`].
+    Tiers(&'a mut Tier),
+    /// Every `every` ticks where `far`, every tick elsewhere, see [`BotTable::flat`].
+    Flat { every: i64, far: &'a [bool] },
+}
+
 /// The decision starts a coast: its turn is spread over the beat.
 pub const COASTS: i64 = 1;
 /// A think after skipped ticks is held to one tick's turn.
@@ -313,6 +321,41 @@ impl BotTable {
         Some(out)
     }
 
+    /// The beat of each decision with no tiers: every `every` ticks for a bot with nobody near (`far`), every tick for
+    /// the rest. Only an idle one that holds nothing and is on its own beat may coast. `None` as [`BotTable::tiers`].
+    pub fn flat(
+        &self,
+        every: i64,
+        far: &[bool],
+        tick: i64,
+        ints: &mut [i64],
+        seeds: &[i64],
+    ) -> Option<Vec<(i64, i64)>> {
+        let (rows, rest) = ints.as_chunks_mut::<DECISION_INTS>();
+        if !rest.is_empty()
+            || far.len() != rows.len()
+            || seeds.len() != rows.len()
+            || rows
+                .iter()
+                .any(|i| i[0] < 0 || i[0] as usize >= self.ids.len())
+        {
+            return None;
+        }
+        let mut out = Vec::with_capacity(rows.len());
+        for ((i, &far), &seed) in rows.iter_mut().zip(far).zip(seeds) {
+            let e = if far { every.max(1) } else { 1 };
+            let free = i[1] & IDLE != 0 && i[1] & (ROOTED | RELEASED) == 0 && i[3] == 0 && i[5] == 0;
+            let coasts = e > 1 && free && (tick + seed) % e == 0;
+            i[1] &= !(COASTS | MASKED | RELEASED);
+            if coasts {
+                i[1] |= COASTS;
+            }
+            i[2] = e;
+            out.push((e, 1));
+        }
+        Some(out)
+    }
+
     /// Row `row` thinks every tick until its next decision.
     pub fn stop(&mut self, row: usize) -> bool {
         match self.bots.get_mut(row) {
@@ -460,11 +503,11 @@ impl BotTable {
     }
 
     /// Closes the thinks of this tick from what the brains want: each intent into presses (see [`presses`]), its beat
-    /// from `tier`, then [`BotTable::finish`]. `None`, with nothing changed, when a decision's row is not here.
+    /// from `beats`, then [`BotTable::finish`]. `None`, with nothing changed, when a decision's row is not here.
     pub fn decide(
         &mut self,
         t: &Tick,
-        tier: &mut Tier,
+        beats: Beats,
         decisions: &[Decision],
     ) -> Option<Vec<Decided>> {
         if decisions.iter().any(|d| d.row >= self.bots.len()) {
@@ -505,7 +548,10 @@ impl BotTable {
         }
         let at: Vec<Vec3> = decisions.iter().map(|d| d.at).collect();
         let seeds: Vec<i64> = decisions.iter().map(|d| d.seed).collect();
-        let plans = self.tiers(tier, t.tick, &mut ints, &at, &seeds, t.floors)?;
+        let plans = match beats {
+            Beats::Tiers(tier) => self.tiers(tier, t.tick, &mut ints, &at, &seeds, t.floors)?,
+            Beats::Flat { every, far } => self.flat(every, far, t.tick, &mut ints, &seeds)?,
+        };
         let made = self.finish(t.tick, &ints, &floats, t.rules.held, &offsets)?;
         for (k, o) in out.iter_mut().enumerate() {
             let (m, flags) = (&made[k], ints[k * DECISION_INTS + 1]);
@@ -684,6 +730,24 @@ mod tests {
     }
 
     #[test]
+    fn flat_beats_slow_the_far_and_coast_the_idle_only() {
+        let t = table(4);
+        let mut ints: Vec<i64> = [
+            decide(0, IDLE, 0, 0, 0),
+            decide(1, IDLE, 0, 0, 0),
+            decide(2, IDLE | ROOTED, 0, 0, 0),
+            decide(3, IDLE, 0, 1, 0),
+        ]
+        .concat();
+        let far = [true, false, true, true];
+        let plans = t.flat(2, &far, 4, &mut ints, &[0; 4]).unwrap();
+        assert_eq!(plans, [(2, 1), (1, 1), (2, 1), (2, 1)]);
+        let coasts: Vec<bool> = ints.chunks(6).map(|i| i[1] & COASTS != 0).collect();
+        assert_eq!(coasts, [true, false, false, false]);
+        assert_eq!(t.flat(2, &far[..3], 4, &mut ints, &[0; 4]), None);
+    }
+
+    #[test]
     fn tiers_set_the_beat_and_coasting_of_their_rows_only() {
         let mut t = table(3);
         let mut tier = Tier::default();
@@ -750,12 +814,12 @@ mod tests {
         };
         let mut t = table(1);
         let mut tier = Tier::default();
-        let d = t.decide(&tick(0), &mut tier, &[one(1 | 2)]).unwrap()[0];
+        let d = t.decide(&tick(0), Beats::Tiers(&mut tier), &[one(1 | 2)]).unwrap()[0];
         assert_eq!((d.presses.buttons, d.presses.fire_buttons), (2, 1));
         assert_eq!((d.presses.yaw, d.presses.fire_yaw), (9.5, 10.0));
         assert_eq!(d.throw, None);
         // A throw after a gap: no recoil without the trigger, and it keeps the held-back view.
-        let d = t.decide(&tick(3), &mut tier, &[one(32)]).unwrap()[0];
+        let d = t.decide(&tick(3), Beats::Tiers(&mut tier), &[one(32)]).unwrap()[0];
         assert_eq!((d.presses.slot, d.presses.fire_buttons), (4, 0));
         assert_eq!(
             (d.presses.yaw, d.presses.fire_yaw, d.coasts),
@@ -766,13 +830,13 @@ mod tests {
         let mut fine = one(32);
         fine.rate = 2.1;
         let mut t = table(1);
-        t.decide(&tick(0), &mut tier, &[one(0)]).unwrap();
-        let d = t.decide(&tick(3), &mut tier, &[fine]).unwrap()[0];
+        t.decide(&tick(0), Beats::Tiers(&mut tier), &[one(0)]).unwrap();
+        let d = t.decide(&tick(3), Beats::Tiers(&mut tier), &[fine]).unwrap()[0];
         assert_eq!((d.presses.yaw, d.presses.fire_yaw), (2.1, 2.1));
         assert_eq!(d.throw.map(|t| t.view), Some((2.1, 0.0)));
         let mut stray = one(0);
         stray.row = 1;
-        assert_eq!(t.decide(&tick(4), &mut tier, &[stray]), None);
+        assert_eq!(t.decide(&tick(4), Beats::Tiers(&mut tier), &[stray]), None);
     }
 
     #[test]

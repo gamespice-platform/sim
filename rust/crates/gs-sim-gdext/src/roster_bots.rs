@@ -25,6 +25,8 @@ const BURST: i64 = 2;
 const INTS: usize = 6;
 const FLOATS: usize = 7;
 const MADE: usize = 12;
+/// Values per bot whose throw is or was under way, after the commands.
+const THROW: usize = 7;
 const COAST: usize = 4;
 const FRESH: usize = 6;
 /// What a script still has to do for a row of [method GSSimRosterBots.push]: all of it, or its recoil numbers.
@@ -45,7 +47,7 @@ macro_rules! names {
 
 names! {
     // A bot's mind.
-    t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, seed, far, out, every, coasting, teleported, door,
+    t_world, t_me, t_intent, brain, ride, throw_stage, throw_back, throw_view, throw_at, throw_cook_from, seed, out, every, coasting, teleported, door,
     // Its brain and intent.
     aim, _n, _mind, settings, profile, turn_rate, yaw, pitch, r#move, fire, crouch, jump, walk, air_jump, throw, r#use, stranded,
     target_id, state,
@@ -219,7 +221,6 @@ impl GSSimRosterBots {
             };
             row.ints[0] = i as i64;
             woken.erase(&row.player.to_variant());
-            put(&mut mind, &self.k.far, false);
             if row.native {
                 self.tallies.x += 1;
             } else {
@@ -298,7 +299,8 @@ impl GSSimRosterBots {
         self.tallies
     }
 
-    /// `act`'s answer [param got] onto the [param pending] bots, their command pairs into [param out]. False, with nothing
+    /// The answer of `act` or `act_flat` [param got] onto the [param pending] bots, throws too, their command pairs into
+    /// [param out]. False, with nothing
     /// written, when a bot has no pair yet.
     #[func]
     fn take(
@@ -311,9 +313,12 @@ impl GSSimRosterBots {
     ) -> bool {
         crate::calls::hit("GSSimRosterBots.take");
         let k = &self.k;
-        let rows = got.as_slice().as_chunks::<MADE>().0;
         let n = pending.len();
-        if rows.len() < n {
+        let Some((made, thrown)) = got.as_slice().split_at_checked(n * MADE) else {
+            return false;
+        };
+        let (rows, (throws, rest)) = (made.as_chunks::<MADE>().0, thrown.as_chunks::<THROW>());
+        if !rest.is_empty() {
             return false;
         }
         let mut held = Vec::with_capacity(n);
@@ -346,6 +351,16 @@ impl GSSimRosterBots {
                 mind.set(held, &Variant::nil());
             }
             out.call(&self.w.set, &[(row as i64).to_variant(), pair.array]);
+        }
+        for t in throws {
+            let Some((_, mut mind, _)) = entry(&minds, &players, &pending, t[0] as usize) else {
+                continue;
+            };
+            put(&mut mind, &k.throw_stage, t[1] as i64);
+            put(&mut mind, &k.throw_view, Vector2::new(t[2] as f32, t[3] as f32));
+            put(&mut mind, &k.throw_back, t[4] as i64);
+            put(&mut mind, &k.throw_at, t[5] as i64);
+            put(&mut mind, &k.throw_cook_from, t[6] as i64);
         }
         true
     }
