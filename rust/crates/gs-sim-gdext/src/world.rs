@@ -872,6 +872,14 @@ impl GSSimWorld {
             .is_some()
     }
 
+    /// No shot or reload while true; switching goes on (a round's freeze).
+    #[func]
+    fn set_holds_fire(&mut self, id: i64, held: bool) -> bool {
+        crate::calls::hit("GSSimWorld.set_holds_fire");
+        self.with_arsenal(id, |a, _, _| a.holds_fire = held)
+            .is_some()
+    }
+
     /// Slot [param number] into the hands at once, no switch time.
     #[func]
     fn equip(&mut self, id: i64, number: i64) -> bool {

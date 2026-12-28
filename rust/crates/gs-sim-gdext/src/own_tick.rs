@@ -45,7 +45,7 @@ names! {
     stand_height, crouch_height, radius, buttons, slot, duplicate_command, sprinting, sprint_can_shoot,
     // The arsenal.
     is_switching, is_reloading, slots, slot_at, def, id, deploy_ticks, holster_ticks, settle_in_hand,
-    current_slot, current_def, has_slot, ticks_for, disabled, _charge_started, _slots, _current,
+    current_slot, current_def, has_slot, ticks_for, disabled, holds_fire, _charge_started, _slots, _current,
     _next_use_tick, _use_index, _held_ticks, _burst_left, _buffer_until, behaviour,
     charge_ticks, fire_mode, params, fuse_ticks,
     // The scripts.
@@ -760,7 +760,8 @@ impl GSSimOwnTick {
         if since < 0 {
             return (slot, buttons & !ATTACK);
         }
-        if field(&arsenal, &k.disabled) == Some(true) {
+        if field(&arsenal, &k.disabled) == Some(true) || field(&arsenal, &k.holds_fire) == Some(true)
+        {
             put(&mut arsenal, &k._charge_started, -1_i64);
             return hand;
         }

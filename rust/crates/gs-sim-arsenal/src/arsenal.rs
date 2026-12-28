@@ -148,6 +148,8 @@ pub struct Slot {
 pub struct Arsenal {
     pub rules: Rules,
     pub disabled: bool,
+    /// The hands work and the trigger does not: a round's freeze, where switching stays.
+    pub holds_fire: bool,
     pub pools: Pools,
     /// In the order the slots were filled, as the script's dictionary keeps them.
     pub(crate) slots: Vec<(i64, Slot)>,
@@ -179,6 +181,7 @@ impl Arsenal {
         Self {
             rules,
             disabled: false,
+            holds_fire: false,
             pools: Pools::default(),
             slots: Vec::new(),
             shelf: Vec::new(),

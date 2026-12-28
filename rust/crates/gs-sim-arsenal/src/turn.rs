@@ -29,6 +29,16 @@ pub struct Command {
 }
 
 impl Command {
+    /// The same asks with nothing that fires or reloads.
+    fn without_fire(&self) -> Self {
+        let fire = button::ATTACK | button::ALT | button::RELOAD;
+        Self {
+            buttons: self.buttons & !fire,
+            previous: self.previous & !fire,
+            slot: self.slot,
+        }
+    }
+
     fn down(&self, bit: i64) -> bool {
         self.buttons & bit != 0
     }
@@ -115,6 +125,13 @@ impl Arsenal {
         if self.disabled {
             return;
         }
+        let held;
+        let command = if self.holds_fire {
+            held = command.without_fire();
+            &held
+        } else {
+            command
+        };
         self.advance_switch(defs, tick, &mut out.events);
         self.advance_reload(defs, tick, &mut out.events);
         let number = self.current;

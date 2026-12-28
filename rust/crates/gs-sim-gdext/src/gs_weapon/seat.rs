@@ -9,7 +9,7 @@ names!(Keys {
     stale = "_stale", arsenals = "_arsenals", rules_map = "_rules", sent = "_sent", unseat,
     say_once = "_say_once", seated, rig_out, world, defs, pools, pool_of, number,
     idle_recall, tick_rate, max_slots, slot_capacity, fire_buffer_seconds, auto_switch_on_empty, capacity,
-    remove_player, add_player, set_held, set_pools, set_clocks, set_disabled, disabled,
+    remove_player, add_player, set_held, set_pools, set_clocks, set_disabled, disabled, set_holds_fire, holds_fire,
     slots = "_slots", shelf = "_shelf", ammo = "_ammo", count, cap, def, magazine, fire_mode_index, behaviour, state,
     revision_box = "_revision_box", lane_dirty = "_lane_dirty", table_is = "_table_is",
     since_use, bloom, motion, spread_factor, spread_now, recoil_n, recoil_tick, recoil_ax, recoil_ay,
@@ -215,6 +215,8 @@ fn send(host: &mut Gd<Object>, id: i64, arsenal: &mut Gd<Object>, k: &Keys) -> b
         return false;
     }
     world.call(&k.set_disabled, &[vid.clone(), arsenal.get(&k.disabled)]);
+    let held = arsenal.get(&k.holds_fire).try_to::<bool>().unwrap_or(false);
+    world.call(&k.set_holds_fire, &[vid.clone(), held.to_variant()]);
     // From here on one script write to the arsenal reports it stale.
     let revision = arsenal.get(&k.revision_box);
     write(arsenal, &k.lane_dirty, false);

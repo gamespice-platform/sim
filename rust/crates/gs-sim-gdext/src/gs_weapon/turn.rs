@@ -8,6 +8,7 @@ use crate::stock::Stock;
 use godot::prelude::*;
 
 pub(super) const ATTACK: i64 = 1;
+const ALT: i64 = 2;
 const RELOAD: i64 = 4;
 const NEXT: i64 = 16;
 const PREVIOUS: i64 = 32;
@@ -37,7 +38,7 @@ static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["can_use", "_ca
 
 names!(Keys {
     // the arsenal
-    _ready_for_use, _replaying, authority, disabled, tick_rate, spread_rules, crosshair_cone, fire_buffer_seconds,
+    _ready_for_use, _replaying, authority, disabled, holds_fire, tick_rate, spread_rules, crosshair_cone, fire_buffer_seconds,
     auto_switch_on_empty, _slots, _ammo, _revision_box, _current, _previous, _buffer_until, _next_use_tick, _switch_to,
     _switch_done_tick, _holstering, _reload_done_tick, _reloading, _burst_left, _charge_started, _charge_announced,
     _held_ticks, _use_index,
@@ -355,8 +356,11 @@ impl Turn<'_> {
             return self.refuse("setup() has not been called.");
         }
         let k = self.k;
-        let buttons: i64 = read(command, &k.buttons);
-        let before: i64 = previous.map_or(0, |p| read(&p, &k.buttons));
+        // A held trigger (a round's freeze): everything but firing and reloading goes on.
+        let held = self.a.get(&k.holds_fire).try_to::<bool>().unwrap_or(false);
+        let fire = if held { ATTACK | ALT | RELOAD } else { 0 };
+        let buttons = read::<i64>(command, &k.buttons) & !fire;
+        let before: i64 = previous.map_or(0, |p| read::<i64>(&p, &k.buttons) & !fire);
         let sprinting: bool = read(ctx, &k.sprinting);
         let no_aim = sprinting && read::<bool>(ctx, &k.sprint_blocks_aim);
         write(ctx, &k.replayed, self.flag(|k| &k._replaying));
