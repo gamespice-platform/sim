@@ -294,3 +294,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 291 | `GSSimRigHooks`: a weapon rig's weapon-shown, sprint, class preset, stop-spin and phase bodies; `GSSimRigTurn` and the rig tick skip the stock sprint hooks |
 | 292 | `GSSimWeaponViewHooks` (value_for, view_row, ocular_row, arm_trim, launch_waiting) and `GSSimWorldAwake.reload_fraction` |
 | 293 | `GSSimMeteredPeer.hold_silent`: a server holds reliable messages for a frozen client and sends them when it is heard again |
+| 294 | `GSSimFcFireKeys.read` measures the reticle offset (`GSSimShotAim`) as the script did |

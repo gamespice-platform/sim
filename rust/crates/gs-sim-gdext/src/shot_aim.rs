@@ -95,6 +95,23 @@ fn apply_to(player: &Variant, mv: &Gd<Object>, fire: &Variant) {
     }
 }
 
+/// [method GSSimShotAim.measure]'s body, for the native trigger read too.
+pub(crate) fn measure_into(
+    fire: &mut Gd<Object>,
+    player: Option<Gd<Object>>,
+    mv: &Gd<Object>,
+    aimed: bool,
+) {
+    fire.set("yaw", &mv.get("yaw"));
+    fire.set("pitch", &mv.get("pitch"));
+    let offset = player.filter(|_| aimed).and_then(|p| drawn(&p));
+    let [pitch, yaw] = offset.unwrap_or([0.0, 0.0]);
+    fire.set(
+        "reticle",
+        &Vector2::new(pitch as f32, yaw as f32).to_variant(),
+    );
+}
+
 /// The shot's aim, wherever a game sets or reads it.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -107,18 +124,7 @@ impl GSSimShotAim {
     #[func]
     fn measure(&self, mut fire: Gd<Object>, player: Variant, mv: Gd<Object>, aimed: bool) {
         crate::calls::hit("GSSimShotAim.measure");
-        fire.set("yaw", &mv.get("yaw"));
-        fire.set("pitch", &mv.get("pitch"));
-        let offset = player
-            .try_to::<Gd<Object>>()
-            .ok()
-            .filter(|_| aimed)
-            .and_then(|p| drawn(&p));
-        let [pitch, yaw] = offset.unwrap_or([0.0, 0.0]);
-        fire.set(
-            "reticle",
-            &Vector2::new(pitch as f32, yaw as f32).to_variant(),
-        );
+        measure_into(&mut fire, player.try_to::<Gd<Object>>().ok(), &mv, aimed);
     }
 
     /// (yaw, pitch) the shot of [param fire] goes along from [param mv]'s view.

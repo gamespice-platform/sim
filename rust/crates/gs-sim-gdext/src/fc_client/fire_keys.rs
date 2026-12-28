@@ -378,8 +378,8 @@ impl GSSimFcFireKeys {
             self.quick.set(quick);
         }
         write(&mut fire, &k.buttons, buttons);
-        write(&mut fire, &k.yaw, read::<f64>(command, &k.yaw));
-        write(&mut fire, &k.pitch, read::<f64>(command, &k.pitch));
+        // The view's angles, and while aimed the offset of the reticle the view model drew.
+        crate::shot_aim::measure_into(&mut fire, player, command, right && aims);
         write(&mut fire, &k.slot, slot);
     }
 
