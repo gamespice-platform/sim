@@ -483,6 +483,8 @@ mod fatal_contact;
 mod wipeout;
 #[cfg(all(feature = "seek", feature = "brain"))]
 mod prophunt;
+#[cfg(all(feature = "brain", feature = "decks"))]
+mod smash;
 #[cfg(all(feature = "brain", feature = "doors", feature = "crowd"))]
 mod murder;
 mod rounds;

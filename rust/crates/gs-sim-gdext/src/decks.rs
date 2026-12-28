@@ -6,7 +6,7 @@
 use godot::builtin::VarArray;
 use godot::prelude::*;
 use gs_sim_decks::{
-    Bot, Deck, Event, Living, LoadRules, Ring, Slab, StepRules, Vec2, add_load, add_prop, drive,
+    Bot, Deck, Event, Living, LoadRules, Ring, Slab, StepRules, Turn, Vec2, add_load, add_prop, drive,
     normal, pose, step,
 };
 use gs_sim_math::Vec3;
@@ -48,6 +48,22 @@ pub struct GSSimDecks {
 }
 
 impl GSSimDecks {
+    /// What each of `bots` does about the decks under it; empty unless there is a lean and a state a slab.
+    pub(crate) fn turns(
+        &self,
+        leans: &PackedVector2Array,
+        states: &PackedInt32Array,
+        living: &[Living],
+        bots: &[Bot],
+        notice: f64,
+        ring: Option<&Ring>,
+    ) -> Vec<Turn> {
+        let level = vec![0.0; self.slabs.len()];
+        self.moving(leans, states, &level)
+            .map(|decks| drive(&self.slabs, &decks, living, bots, notice, ring))
+            .unwrap_or_default()
+    }
+
     /// The decks from the arrays of [`GSSimDecks::step`]; `None` unless there is a row for each slab.
     fn moving(
         &self,
@@ -271,10 +287,6 @@ impl GSSimDecks {
         ring: PackedFloat64Array,
     ) -> VarArray {
         crate::calls::hit("GSSimDecks.bots");
-        let level = vec![0.0; self.slabs.len()];
-        let Some(decks) = self.moving(&leans, &states, &level) else {
-            return VarArray::new();
-        };
         let living: Vec<Living> = living_at
             .as_slice()
             .iter()
@@ -300,7 +312,10 @@ impl GSSimDecks {
             .then(|| pads.split_first())
             .flatten()
             .map(|(middle, pads)| Ring::new(*middle, ring[0], ring[1], ring[2], pads));
-        let turns = drive(&self.slabs, &decks, &living, &rows, notice, ground.as_ref());
+        let turns = self.turns(&leans, &states, &living, &rows, notice, ground.as_ref());
+        if turns.len() != rows.len() {
+            return VarArray::new();
+        }
         let walks: PackedVector3Array = turns.iter().map(|turn| vector3(turn.walk)).collect();
         let goals: PackedVector3Array = turns.iter().map(|turn| vector3(turn.goal)).collect();
         let rows: PackedInt32Array = turns

@@ -8,7 +8,7 @@ use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::classes::RigidBody3D;
 use godot::prelude::*;
 use gs_sim_decks::{
-    Act, Creak, Flight, GONE, STANDING, Vec2, carried, creak, fly, landing, lift, rotor, stick,
+    Act, Creak, Flight, GONE, STANDING, Vec2, carried, creak, fly, landing, lift, rotor,
 };
 use gs_sim_math::{Vec3, Xform};
 use std::collections::HashSet;
@@ -441,45 +441,6 @@ impl GSSimCopter {
             heights.push(height);
         }
         varray![&feet, &velocities, &radii, &heights]
-    }
-
-    /// `_scan_bots`' rows: the living, where each is and its side, then per driven stand-in its row there, team and deck.
-    /// Empty when a player has to be asked in script.
-    #[func]
-    fn living(&self, players: AnyDictionary, sides: AnyDictionary) -> VarArray {
-        crate::calls::hit("GSSimCopter.living");
-        let k = &self.k;
-        let Some(all) = self.everybody(&players) else {
-            return VarArray::new();
-        };
-        let mut living = VarArray::new();
-        let mut at = PackedVector3Array::new();
-        let mut on_side = PackedInt32Array::new();
-        let mut bots = PackedInt32Array::new();
-        for (id, who) in all.into_iter().filter(|(_, who)| who.alive) {
-            if !who.riding && field::<bool>(&who.player, &k.is_bot).unwrap_or(false) {
-                bots.push(row(living.len()));
-                bots.push(field(&who.player, &k.team).unwrap_or(0));
-                bots.push(field(&who.player, &k.standing_on).unwrap_or(-1));
-            }
-            living.push(&who.player.to_variant());
-            at.push(field::<Vector3>(&who.state, &k.position).unwrap_or_default());
-            on_side.push(
-                sides
-                    .get(&id)
-                    .and_then(|s| s.try_to::<i32>().ok())
-                    .unwrap_or(0),
-            );
-        }
-        varray![&living, &at, &on_side, &bots]
-    }
-
-    /// `_bot_walk`: a world direction as the stick of somebody facing [param yaw] degrees.
-    #[func]
-    fn stick(&self, yaw: f64, dir: Vector3) -> Vector2 {
-        crate::calls::hit("GSSimCopter.stick");
-        let v = stick(yaw, vec3(dir));
-        Vector2::new(v.x, v.y)
     }
 
     /// `_age_props`: every age in [param ages] [param delta] older; answers the ids at or past [param limit].

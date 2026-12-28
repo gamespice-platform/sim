@@ -197,6 +197,7 @@ const MODULES := {
 	&"murder_minds": &"GSSimMurderMinds",
 	&"murder_tick": &"GSSimMurderTick",
 	&"prop_tick": &"GSSimPropTick",
+	&"copter_minds": &"GSSimCopterMinds",
 	&"hull_volumes": &"GSSimHullVolumes",
 	&"hull_rider": &"GSSimHullRider",
 	&"ride_book": &"GSSimRideBook",
