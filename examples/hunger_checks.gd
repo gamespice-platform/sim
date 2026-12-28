@@ -110,6 +110,7 @@ static func _roam(native: Object, check: Callable) -> void:
 	told.aim = Vector2.RIGHT
 	told.reach = 300.0
 	check.call(native.call(&"roam_piece", bit, null, told, {}, 200.0, 7) and bit.state.position == Vector2(100.0, 0.0) and bit.state.velocity == Vector2(200.0, 0.0) and bit.state.radius == 40.0 and bit.state.tick == 7, "a piece moves at its top speed")
+	check.call(bit.drawn_two_back == Vector2(-3.0, 0.0) and bit.drawn_from == Vector2.ZERO, "and remembers where it was drawn")
 	check.call(not native.call(&"roam_piece", RefCounted.new(), null, told, {}, 200.0, 8) and bit.state.position == Vector2(100.0, 0.0) and bit.state.tick == 7, "a piece that does not read moves nobody")
 
 
