@@ -95,7 +95,7 @@ impl GSSimTraverse {
     /// Wants the held item on the back (`on`) from the next step, the body left to its clip; kept
     /// until told again. Since API 218.
     #[func]
-    fn sling(&mut self, on: bool) {
+    pub(crate) fn sling(&mut self, on: bool) {
         crate::calls::hit("GSSimTraverse.sling");
         self.slung = on;
     }

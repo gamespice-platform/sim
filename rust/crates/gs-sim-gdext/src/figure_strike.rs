@@ -64,7 +64,7 @@ impl GSSimFigureStrike {
 
     /// Ends the stroke: the figure died, or took a gun.
     #[func]
-    fn stop(&mut self) {
+    pub(crate) fn stop(&mut self) {
         crate::calls::hit("GSSimFigureStrike.stop");
         self.length = 0.0;
     }
@@ -72,7 +72,7 @@ impl GSSimFigureStrike {
     /// Steps the stroke by [param delta] seconds and writes it over the pose. [param to_figure] is
     /// skeleton space to the figure's frame. False once it has ended.
     #[func]
-    fn pose(
+    pub(crate) fn pose(
         &mut self,
         skeleton: Option<Gd<Skeleton3D>>,
         to_figure: Transform3D,

@@ -125,7 +125,8 @@ fn overlays(k: &Kit, n: &Names, f: &Script, skeleton: &Gd<Skeleton3D>, player: &
     };
     let gain = real(f, &k.b._overlay_gain);
     let id = source.instance_id().to_i64();
-    native.bind_mut().write(Some(skeleton.clone()), id, time, weight.clamp(0.0, 1.0), gain, most);
+    let weight = if super::lower::covered(k, f) { 0.0 } else { weight.clamp(0.0, 1.0) };
+    native.bind_mut().write(Some(skeleton.clone()), id, time, weight, gain, most);
 }
 
 /// The springs of the chest and head: stepped always, drawn near and seen.

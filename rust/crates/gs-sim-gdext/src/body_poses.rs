@@ -1,5 +1,5 @@
 //! Poses a figure's arms and chest hold over its clip: a throw's windup and release, sprinting arms, a raised blade,
-//! closed hands, and the lean and reach of a wall run. All tuning and state is on the figure's script parts.
+//! and closed hands. All tuning and state is on the figure's script parts.
 
 use godot::classes::animation::TrackType;
 use godot::classes::{Animation, AnimationPlayer, Node, Skeleton3D};
@@ -10,14 +10,13 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::figure::{Skel, parents_of, v3, xf};
+use crate::figure::{Skel, parents_of, xf};
 use crate::names::{names, read, write};
 
 const ARM_R: [&str; 3] = ["UpperArm.R", "LowerArm.R", "Middle1.R"];
 const ARM_L: [&str; 3] = ["UpperArm.L", "LowerArm.L", "Middle1.L"];
 const CHEST: [&str; 2] = ["Torso", "UpperArm.R"];
 const UP: Vec3 = Vec3::new(0.0, 1.0, 0.0);
-const BACK: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 
 /// The hand cocked by the ear, of the arm's length from the shoulder, and where its elbow points.
 const COCKED: Vec3 = Vec3::new(0.12, 0.42, 0.42);
@@ -34,17 +33,10 @@ const RUN_ELBOW_DEG: f64 = 92.0;
 const RUN_INWARD: f64 = 0.12;
 const READY_RIGHT: Vec3 = Vec3::new(-0.12, -0.45, -0.6);
 const READY_LEFT: Vec3 = Vec3::new(0.22, -0.55, -0.45);
-/// How near the wall a wall runner's hand may come, in metres.
-const WALL_GAP: f32 = 0.04;
 /// Skeleton and clip pairs whose bones are remembered before all are forgotten.
 const KEYED_MOST: usize = 4096;
 
 names!(Keys {
-    weight,
-    wall,
-    side,
-    lean_deg,
-    reach,
     wind,
     cocked,
     release_at,
@@ -53,6 +45,7 @@ names!(Keys {
     run_phase,
     ready,
     strike,
+    struck,
     fist,
     free_hand,
     fist_bones = "_fist_bones",
@@ -208,52 +201,6 @@ impl<'a, 'b> Limbs<'a, 'b> {
     }
 }
 
-/// The lean into a wall and the hand on it. `bare` is empty hands, `free` a left hand that holds nothing up.
-pub(crate) fn wall_run(run: &mut Gd<Object>, on: &mut Posed, bare: bool, free: bool) {
-    let k = KEYS.with(Rc::clone);
-    let weight: f64 = read(run, &k.weight);
-    let wall: Plane = run.get(&k.wall).try_to().unwrap_or(Plane::new(Vector3::UP, 0.0));
-    if weight <= 0.0 || run.get(&k.wall).is_nil() || wall.normal == Vector3::ZERO {
-        return;
-    }
-    // The wall in the figure's space, by hand: a point on it and its normal.
-    let seen = on.to_figure * on.skeleton.get_global_transform().affine_inverse();
-    let point = seen * (wall.normal * wall.d);
-    let normal = (seen.basis.inverse().transposed() * wall.normal).normalized_or_zero();
-    let across = -f64::from(normal.x);
-    let mut side: f64 = read(run, &k.side);
-    if across.abs() > 0.05 {
-        side = across.signum();
-        write(run, &k.side, side);
-    }
-    if side == 0.0 {
-        return;
-    }
-    let lean: f64 = read(run, &k.lean_deg);
-    let reach: f64 = read(run, &k.reach);
-    let chest = on.keyed(&CHEST).filter(|_| lean != 0.0);
-    let arm = if side > 0.0 { on.arm(&ARM_R).filter(|_| bare) } else { on.arm(&ARM_L).filter(|_| free) };
-    let parents = parents_of(&on.skeleton);
-    let (mut poses, mut rots) = (vec![None; parents.len()], vec![None; parents.len()]);
-    let mut p = Skel::new(&mut on.skeleton, &parents, &mut poses, &mut rots);
-    let mut limbs = Limbs::new(&mut p, &on.to_figure);
-    if let Some(chest) = chest {
-        limbs.turn(chest[0], BACK, -side * lean.to_radians() * weight);
-    }
-    let Some(arm) = arm.filter(|_| reach > 0.0) else {
-        return;
-    };
-    let at = limbs.measure(arm);
-    let away = Vec3::new((side * 0.85) as f32, -0.15, -0.35).normalized();
-    let mut out = at.shoulder + away.scale(f64::from(at.upper + at.fore)).scale(reach);
-    let normal = v3(normal);
-    let gap = normal.dot(out - v3(point));
-    if gap < WALL_GAP {
-        out = out + normal.scale(f64::from(WALL_GAP - gap));
-    }
-    limbs.hand_to(arm, out, Vec3::new((side * 0.2) as f32, -1.0, 0.5), weight);
-}
-
 /// Where a throw holds the right hand: hand, elbow side, the chest's twist in degrees and how much of it counts.
 fn thrown(wind: f64, cocked: f64, release_at: f64, from: f64) -> (Vec3, Vec3, f64, f64) {
     if release_at < 1.0 {
@@ -281,10 +228,12 @@ pub(crate) fn arms(arms: &Gd<Object>, on: &mut Posed) {
     let strike: f64 = read(arms, &k.strike);
     let ready = read::<f64>(arms, &k.ready) * (1.0 - strike);
     let phase: f64 = read(arms, &k.run_phase);
+    // A native stroke draws the throw: neither the windup's arm nor the release is written under it.
+    let struck: bool = read(arms, &k.struck);
     let (hand, pole, twist, w) = thrown(
-        read(arms, &k.wind),
+        if struck { 0.0 } else { read(arms, &k.wind) },
         read(arms, &k.cocked),
-        read(arms, &k.release_at),
+        if struck { 1.0 } else { read(arms, &k.release_at) },
         read(arms, &k.release_from),
     );
     let twist = twist * (1.0 - run * 0.5);

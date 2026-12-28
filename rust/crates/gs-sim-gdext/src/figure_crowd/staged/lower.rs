@@ -4,9 +4,11 @@
 
 use super::*;
 use crate::body_poses::{self, Posed};
+use crate::figure_strike::GSSimFigureStrike;
 use crate::figure_frame::toward;
 use crate::moves::GSSimMove;
 use crate::traverse::GSSimTraverse;
+use crate::wall_run_pose::GSSimWallRun;
 use godot::classes::Skeleton3D;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use gs_sim_figure::floor_plan::{PLAN_ROW, TOLD_ROW};
@@ -39,7 +41,7 @@ const MOVE_LANDS: f64 = 0.15;
 names! {
     _apply_swim, _cap, _hand, _leg_turns, _mesh_layers, _raw, _shadow,
     _left, _time, _tell_limits, _to_figure, _traverse, _traverse_weight, air_legs_free, alive, dash,
-    direction, ease_seconds, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
+    direction, ease_seconds, emote_stows_gun, hips, lean_deg, reach, rides_grip, side, sole_deg, struck, _strike_n, _struck, foot_hold_reach, foot_land_plant, foot_step_off, free_hand, gives_way, ladder_reach, ladder_rung, on_floor,
     launch, posed, punch, slash, stab, strength, strike, strike_turn_rate, velocity, vertical, wall_jump,
 }
 thread_local! { static LOWER: Rc<Names> = Rc::new(Names::new()); }
@@ -234,6 +236,7 @@ fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, se
             body_poses::close_hands(&mut arms.clone(), &mut skeleton, &model, &anim);
         }
     }
+    blow(k, n, f, arms, near, hold, delta);
     let swims = state_at(k, f) == Some(SWIM)
         || real(f, &k.b._swim_pitch) != 0.0
         || real(f, &k.b._prop_pitch) != 0.0
@@ -245,15 +248,99 @@ fn poses(k: &Kit, n: &Names, f: &Script, run: &Script, arms: &Option<Script>, se
     }
     crawl_feet(k, f, delta);
     let wall = on_wall(k, n, f, run, delta);
-    if near && wall > 0.0 && let Some(mut on) = posed() {
-        body_poses::wall_run(&mut run.clone(), &mut on, hold == 0, hold != HOLD_GUN);
-    }
+    wall_pose(k, n, f, run, near, wall, hold);
     let moving = part(f, &k.b.move_pose).map_or(0.0, |mut pose| move_pose(k, n, f, &mut pose, near, delta, hold == 0));
     (wall, moving)
 }
 
+/// Steps the stroke playing over the arms: posed when `near`, only timed otherwise. A gun, a fall, a full-body
+/// action or death ends it.
+fn blow(k: &Kit, n: &Names, f: &Script, arms: &Option<Script>, near: bool, hold: i64, delta: f64) {
+    if !yes(f, &n._struck) {
+        return;
+    }
+    let Some(mut native) = field::<Gd<GSSimFigureStrike>>(f, &n._strike_n) else { return };
+    let off = hold == HOLD_GUN
+        || yes(f, &k.b.downed)
+        || field::<StringName>(f, &k.b._action_full).is_some_and(|action| !action.is_empty())
+        || state_at(k, f) == Some(DEAD);
+    let struck = if off {
+        native.bind_mut().stop();
+        false
+    } else {
+        let skeleton = field::<Gd<Skeleton3D>>(f, &k.b._skeleton).filter(|_| near);
+        let to_figure = call(f, &n._to_figure, &[]).try_to().unwrap_or(Transform3D::IDENTITY);
+        native.bind_mut().pose(skeleton, to_figure, delta)
+    };
+    set(f, &n._struck, struck);
+    if let Some(arms) = arms {
+        set(arms, &n.struck, struck);
+    }
+}
+
+/// Poses a body running a wall, the gun carried along with it, or gives back what the last pose wrote. A move pose
+/// gives its bones back first: it is drawn again over this one.
+fn wall_pose(k: &Kit, n: &Names, f: &Script, run: &Script, near: bool, weight: f64, hold: i64) {
+    let shown = yes(run, &n.posed);
+    if weight <= 0.0 && !shown {
+        return;
+    }
+    let Some(skeleton) = field::<Gd<Skeleton3D>>(f, &k.b._skeleton) else { return };
+    if let Some(pose) = part(f, &k.b.move_pose).filter(|pose| yes(pose, &n.posed))
+        && let Some(mut native) = field::<Gd<GSSimMove>>(&pose, &k.b._native)
+    {
+        set(&pose, &n.posed, false);
+        let none = Transform3D::IDENTITY;
+        native.bind_mut().apply(Some(skeleton.clone()), none, 0, 0.0, 0.0, Vector3::ZERO, 0.0, false, false);
+    }
+    let wall = field::<Plane>(run, &k.n.wall).unwrap_or(Plane { normal: Vector3::ZERO, d: 0.0 });
+    let side = real(run, &n.side);
+    let nowhere = Vector3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+    let native = field::<Gd<GSSimWallRun>>(run, &k.b._native);
+    if !near || weight <= 0.0 || wall.normal == Vector3::ZERO {
+        if let Some(mut native) = native.filter(|_| shown) {
+            set(run, &n.posed, false);
+            let none = Plane { normal: Vector3::ZERO, d: 0.0 };
+            native.bind_mut().apply(Some(skeleton), Transform3D::IDENTITY, none, 0.0, side, false, false, nowhere);
+        }
+        return;
+    }
+    let mut native = native.unwrap_or_else(|| {
+        let made = GSSimWallRun::new_gd();
+        set(run, &k.b._native, made.clone());
+        made
+    });
+    set(run, &n.rides_grip, true);
+    set(run, &n.posed, true);
+    let carry = part(f, &k.b.carry);
+    let grip = carry.as_ref().and_then(|carry| field::<Vector3>(carry, &k.b.support_grip)).unwrap_or(nowhere);
+    let to_figure = call(f, &n._to_figure, &[]).try_to().unwrap_or(Transform3D::IDENTITY);
+    let out = {
+        let mut pose = native.bind_mut();
+        pose.lean = real(run, &n.lean_deg);
+        pose.hips = real(run, &n.hips);
+        pose.sole = real(run, &n.sole_deg);
+        pose.reach = real(run, &n.reach);
+        pose.apply(Some(skeleton), to_figure, wall, weight, side, hold == 0, hold != HOLD_GUN, grip)
+    };
+    set(run, &n.side, f64::from(out.w));
+    if let Some(carry) = carry {
+        set(&carry, &k.b.support_grip, Vector3::new(out.x, out.y, out.z));
+    }
+}
+
+/// Whether a stroke of the arms' own is drawn in place of the swing overlay playing.
+pub(super) fn covered(k: &Kit, f: &Script) -> bool {
+    LOWER.with(|n| yes(f, &n._struck) && swings(k, n, f))
+}
+
 /// Whether the figure plays a strike over its clip.
 fn strikes(k: &Kit, n: &Names, f: &Script) -> bool {
+    yes(f, &n._struck) || swings(k, n, f)
+}
+
+/// Whether the overlay playing is a swing of the arms.
+fn swings(k: &Kit, n: &Names, f: &Script) -> bool {
     let overlay = field::<StringName>(f, &k.b.overlay).unwrap_or_default();
     overlay == n.slash || overlay == n.stab || overlay == n.punch
 }
@@ -476,7 +563,10 @@ fn planned(
     set(f, &k.b._landing, landing);
     if seen && real(f, &k.b._st_far) <= SUPPORT_RANGE {
         let turned = this.bind_mut().bones(slot).map(|bones| bones.turn.clone());
-        if turned.is_some_and(|turn| turn.bind().turned()) {
+        let rides = LOWER.with(|n| {
+            part(f, &k.b.wall_run).is_some_and(|run| yes(&run, &n.rides_grip) && real(&run, &k.b.weight) > 0.0)
+        });
+        if rides || turned.is_some_and(|turn| turn.bind().turned()) {
             call(f, &k.n._regrip, &[]);
         }
     }
@@ -498,7 +588,13 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
     let swim = state == Some(SWIM);
     let climb = state == Some(CLIMB) && rung > 0.0;
     let was = real(f, &n._traverse_weight);
-    if was > 0.0 || swim || climb {
+    // An emote puts a held gun on the back until it ends.
+    let slung = yes(f, &LOWER.with(|n| n.emote_stows_gun.clone()))
+        && field::<i64>(f, &k.b.hold) == Some(HOLD_GUN)
+        && field::<StringName>(f, &k.b.action).is_some_and(|action| !action.is_empty())
+        && !held_down(k, f)
+        && mode == OWN_THIRD;
+    if was > 0.0 || swim || climb || slung {
         let mut traverse = field::<Gd<GSSimTraverse>>(f, &n._traverse).unwrap_or_else(|| {
             let made = GSSimTraverse::new_gd();
             set(f, &n._traverse, made.clone());
@@ -509,6 +605,7 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
         let vertical = said(&motion, &n.vertical).and_then(|v| v.try_to_relaxed::<f64>().ok()).unwrap_or(0.0);
         let height = f.clone().try_cast::<Node3D>().map_or(0.0, |node| f64::from(node.get_global_position().y));
         let to_figure = call(f, &n._to_figure, &[]).try_to::<Transform3D>().unwrap_or(Transform3D::IDENTITY);
+        traverse.bind_mut().sling(slung);
         let weight = traverse.bind_mut().step(
             field::<Gd<Skeleton3D>>(f, &k.b._skeleton),
             field::<Gd<Node3D>>(f, &n._hand),
