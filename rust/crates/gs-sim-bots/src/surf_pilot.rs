@@ -36,6 +36,15 @@ pub trait Rider {
     fn score(&mut self, s: &Self::State) -> f64;
     /// What the nearest remembered ride did in the ridden state.
     fn policy(&mut self) -> i64;
+    /// The entry to track from (`following`, moved on): its action and the entry `ahead` ticks
+    /// later on the same ride. `None` with nothing remembered.
+    fn aim(&mut self, _following: &mut i64, _ahead: i64) -> Option<(i64, i64)> {
+        None
+    }
+    /// The squared distance of `s` from entry `target`.
+    fn off(&mut self, _s: &Self::State, _target: i64) -> f64 {
+        f64::INFINITY
+    }
 }
 
 /// How far a pilot looks and how much of it a tick may simulate (0: all of it).
@@ -46,6 +55,10 @@ pub struct Rules {
     pub forecast_budget: i64,
     pub veto_budget: i64,
     pub actions: i64,
+    /// Whether the forecast is kept and extended, rather than made anew every check.
+    pub rolling: bool,
+    /// Ticks an action is tracked for; 0: the policy's action, no tracking.
+    pub track_every: i64,
 }
 
 /// The ridden state, as far as the pilot itself looks at it.
@@ -96,6 +109,9 @@ pub struct Pilot<S> {
     forecast_tick: i64,
     forecast_left: i64,
     veto: Option<Veto<S>>,
+    tracked: i64,
+    tracked_left: i64,
+    following: i64,
 }
 
 impl<S> Default for Pilot<S> {
@@ -116,6 +132,9 @@ impl<S> Default for Pilot<S> {
             forecast_tick: -1000,
             forecast_left: 0,
             veto: None,
+            tracked: -1,
+            tracked_left: 0,
+            following: -1,
         }
     }
 }
@@ -130,11 +149,15 @@ impl<S: Clone> Pilot<S> {
     pub fn action<R: Rider<State = S>>(&mut self, r: &mut R, rules: &Rules, now: Now) -> i64 {
         if self.veto.is_some() {
             self.run_veto(r, rules);
-            if self.veto.is_none() {
+            if self.veto.is_none() && rules.rolling {
                 self.forecast(r, rules, self.hold, self.hold_left);
             }
         } else if rules.horizon > 0 {
-            self.keep_forecast(r, rules, now);
+            if rules.rolling && rules.track_every <= 0 {
+                self.keep_forecast(r, rules, now);
+            } else if self.hold_left <= 0 && self.tick % rules.check_every.max(1) == 0 {
+                self.check(r, rules);
+            }
         }
         self.tick += 1;
         self.cooldown -= (self.cooldown > 0) as i64;
@@ -142,7 +165,65 @@ impl<S: Clone> Pilot<S> {
             self.hold_left -= 1;
             return self.hold;
         }
+        if rules.track_every > 0 {
+            if self.tracked_left <= 0 {
+                self.tracked = self.track(r, rules);
+                self.tracked_left = rules.track_every;
+            }
+            self.tracked_left -= 1;
+            return self.tracked;
+        }
         r.policy()
+    }
+
+    /// Vetoes when the policy's own future falls.
+    fn check<R: Rider<State = S>>(&mut self, r: &mut R, rules: &Rules) {
+        self.tally.checks += 1;
+        let mut s = r.copy();
+        let mut t = 0;
+        while t < rules.horizon {
+            let (ran, event) = r.run(&mut s, rules.horizon - t, (-1, 0), None);
+            t += ran;
+            self.tally.lookahead_ticks += ran;
+            if event == GOAL {
+                return;
+            }
+            if event != NONE {
+                self.begin_veto(r, rules);
+                return;
+            }
+        }
+    }
+
+    /// The action whose future ends nearest where the followed ride was that many ticks later.
+    /// One that reaches the goal wins; one that falls is not chosen while another does not.
+    fn track<R: Rider<State = S>>(&mut self, r: &mut R, rules: &Rules) -> i64 {
+        let Some((mut best, target)) = r.aim(&mut self.following, rules.track_every) else {
+            return 0;
+        };
+        let mut best_off = f64::INFINITY;
+        for action in 0..rules.actions {
+            let mut s = r.copy();
+            let (mut t, mut event) = (0, NONE);
+            while t < rules.track_every && event == NONE {
+                let left = rules.track_every - t;
+                let (ran, ended) = r.run(&mut s, left, (action, left), None);
+                t += ran;
+                event = ended;
+            }
+            if event == GOAL {
+                return action;
+            }
+            if event != NONE {
+                continue;
+            }
+            let off = r.off(&s, target);
+            if off < best_off {
+                best_off = off;
+                best = action;
+            }
+        }
+        best
     }
 
     /// The rolling veto: follows the forecast while the ride is on it, adds a tick at its far end,
@@ -336,6 +417,7 @@ impl<S: Clone> Pilot<S> {
         if best >= 0 {
             self.hold = best;
             self.hold_left = rules.check_every;
+            self.tracked_left = 0;
         }
         // A doomed ride waits longer before it looks for a way out again.
         self.cooldown = rules.check_every * (1 << self.hopeless_streak.min(3));
@@ -362,6 +444,8 @@ mod tests {
         forecast_budget: 0,
         veto_budget: 0,
         actions: 3,
+        rolling: true,
+        track_every: 0,
     };
 
     /// A line: action 1 goes right, 2 left, 0 straight on; it falls at x over 30 and arrives at

@@ -6,12 +6,18 @@ use gs_sim_bots::Vec3;
 use gs_sim_bots::surf_ahead::Moves;
 use gs_sim_bots::surf_cache::SurfCache;
 
+/// `GSBotSurfPilot`'s FOLLOW_WINDOW, SWITCH_RATIO and SWITCH_SLACK.
+const FOLLOW_WINDOW: usize = 48;
+const SWITCH_RATIO: f64 = 4.0;
+const SWITCH_SLACK: f64 = 0.25;
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimSurfCache {
     cache: SurfCache,
     /// Per entry, the action its ride took.
     actions: Vec<i64>,
+    ride_ends: Vec<i32>,
     /// What the pilot's actions are, once it said so.
     pub(crate) moves: Option<Moves>,
 }
@@ -27,6 +33,34 @@ impl GSSimSurfCache {
         let action = nearest.ok().and_then(|i| self.actions.get(i));
         action.copied().unwrap_or(0)
     }
+
+    #[cfg(feature = "motor")]
+    /// `GSBotSurfPilot._follow` and the entry `ahead` ticks on: the followed entry's action and that
+    /// one. Sticky: the ride followed is kept unless another is much nearer.
+    pub(crate) fn aim(&self, following: &mut i64, ahead: i64, p: Vec3, v: Vec3) -> Option<(i64, i64)> {
+        let anywhere = i64::from(self.cache.nearest(p, v));
+        let held = usize::try_from(*following).ok();
+        let end = held.and_then(|i| self.ride_ends.get(i).copied());
+        *following = match (usize::try_from(anywhere), held, end) {
+            (Ok(other), Some(from), Some(end)) => {
+                let stretch = from..(end.max(0) as usize).min(from + FOLLOW_WINDOW);
+                let elsewhere = self.cache.distance_squared(other, p, v);
+                match self.cache.nearest_in(stretch, p, v) {
+                    Some((i, d)) if d <= SWITCH_RATIO * elsewhere + SWITCH_SLACK => i as i64,
+                    _ => anywhere,
+                }
+            }
+            _ => anywhere,
+        };
+        let i = usize::try_from(*following).ok()?;
+        let last = i64::from(*self.ride_ends.get(i)?) - 1;
+        Some((*self.actions.get(i)?, (*following + ahead).min(last)))
+    }
+
+    #[cfg(feature = "motor")]
+    pub(crate) fn off(&self, index: i64, p: Vec3, v: Vec3) -> f64 {
+        usize::try_from(index).map_or(f64::INFINITY, |i| self.cache.distance_squared(i, p, v))
+    }
 }
 
 #[godot_api]
@@ -38,6 +72,13 @@ impl GSSimSurfCache {
         self.cache = SurfCache::new(rides.as_slice());
         let entries = rides.as_slice().as_chunks::<RIDE>().0;
         self.actions = entries.iter().map(|r| r[RIDE - 1] as i64).collect();
+    }
+
+    /// Where each entry's ride ends (one past its last entry), for a tracking pilot.
+    #[func]
+    fn set_ride_ends(&mut self, ends: PackedInt32Array) {
+        crate::calls::hit("GSSimSurfCache.set_ride_ends");
+        self.ride_ends = ends.to_vec();
     }
 
     /// The pilot's actions, for `GSSimAhead` to ride with: per action the degrees of its stick off the heading (NaN for
