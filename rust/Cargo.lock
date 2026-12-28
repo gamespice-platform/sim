@@ -497,6 +497,7 @@ dependencies = [
 name = "gs-sim-seek"
 version = "0.1.0"
 dependencies = [
+ "gs-sim-brain",
  "gs-sim-doubt",
  "gs-sim-math",
 ]

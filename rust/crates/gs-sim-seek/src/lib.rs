@@ -23,7 +23,9 @@ pub mod body;
 pub mod catch;
 pub mod hiding;
 pub mod legs;
+pub mod places;
 pub mod prop_boxes;
+pub mod sorting;
 pub mod walk;
 
 /// The doubt reach (metres): the script's `DOUBT_REACH`.
