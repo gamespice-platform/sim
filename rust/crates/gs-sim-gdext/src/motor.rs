@@ -165,7 +165,7 @@ impl GSSimFpsBody {
     }
 }
 
-fn mv(v: Vector3) -> V3 {
+pub(crate) fn mv(v: Vector3) -> V3 {
     V3::new(v.x, v.y, v.z)
 }
 
@@ -361,7 +361,7 @@ impl IRefCounted for GSSimFpsBody {
     }
 }
 
-fn packed(h: &Hit) -> PackedFloat64Array {
+pub(crate) fn packed(h: &Hit) -> PackedFloat64Array {
     if !h.hit {
         return PackedFloat64Array::new();
     }

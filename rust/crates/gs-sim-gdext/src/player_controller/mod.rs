@@ -4,6 +4,8 @@
 pub(crate) mod batch_loop;
 #[cfg(feature = "motor")]
 pub(crate) mod controller_row;
+#[cfg(feature = "motor")]
+mod hull_sweep;
 mod sampler;
 mod tps;
 pub(crate) mod view;
