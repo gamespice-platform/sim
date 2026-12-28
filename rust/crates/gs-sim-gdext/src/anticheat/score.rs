@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use godot::builtin::Dictionary;
 use godot::classes::Time;
 use godot::prelude::*;
 
@@ -185,6 +186,15 @@ impl GSSimSuspicion {
     }
 }
 
+/// What `observe` answers: `{score, level, changed}`, typed for the script that holds it.
+fn seen(score: f64, level: i64, changed: bool) -> Dictionary<GString, Variant> {
+    let mut out = Dictionary::<GString, Variant>::new();
+    out.set(&GString::from("score"), &score.to_variant());
+    out.set(&GString::from("level"), &level.to_variant());
+    out.set(&GString::from("changed"), &changed.to_variant());
+    out
+}
+
 #[godot_api]
 impl GSSimSuspicion {
     /// `GSSuspicionConfig.weight_table()`: detection name to points.
@@ -206,14 +216,14 @@ impl GSSimSuspicion {
         kind: StringName,
         impossible: bool,
         now: f64,
-    ) -> VarDictionary {
+    ) -> Dictionary<GString, Variant> {
         crate::calls::hit("GSSimSuspicion.observe");
         if !read::<bool>(&config, &self.k.enabled) {
-            return vdict! { "score" => 0.0, "level" => NONE, "changed" => false };
+            return seen(0.0, NONE, false);
         }
         let id = player.stringify();
         if id.is_empty() {
-            return VarDictionary::new();
+            return Dictionary::new();
         }
         let now = clock(now);
         let rules = self.rules(&config);
@@ -257,7 +267,7 @@ impl GSSimSuspicion {
         if keep > 0 && p.recent.len() as i64 > keep {
             p.recent.pop_front();
         }
-        vdict! { "score" => p.score, "level" => p.level, "changed" => p.level != before }
+        seen(p.score, p.level, p.level != before)
     }
 
     /// The score at [param now]; 0 for a player never seen.
