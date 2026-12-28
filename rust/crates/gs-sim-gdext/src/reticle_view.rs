@@ -2,6 +2,7 @@
 //! `AwScopeOverlay`: it writes the view model's `reticle_ray` (camera space, zero when the shot goes along the camera) for
 //! the game to fire along, and turns the lens camera down it so the glass shows what a bullet reaches.
 
+use godot::builtin::AnyDictionary;
 use godot::classes::{Camera3D, INode, Node, Node3D};
 use godot::prelude::*;
 
@@ -78,14 +79,14 @@ fn ray_of(overlay: &Gd<Node>, view: &mut Gd<Node3D>, camera: &Gd<Camera3D>) -> V
     if !view.call("has_scope", &[]).booleanize() {
         let dressed = view
             .get("_dressed")
-            .try_to::<VarDictionary>()
+            .try_to::<AnyDictionary>()
             .unwrap_or_default();
         if !dressed.contains_key("line") {
             return Vector3::ZERO;
         }
         let points = view
             .call("sight_points", &[])
-            .try_to::<VarDictionary>()
+            .try_to::<AnyDictionary>()
             .unwrap_or_default();
         return points
             .get("front")
@@ -104,7 +105,7 @@ fn ray_of(overlay: &Gd<Node>, view: &mut Gd<Node3D>, camera: &Gd<Camera3D>) -> V
     if let Ok(mut body) = overlay.get("_body_view").try_to::<Gd<Object>>() {
         let points = body
             .call("scope_ocular_points", &[])
-            .try_to::<VarDictionary>()
+            .try_to::<AnyDictionary>()
             .unwrap_or_default();
         if let Some(centre) = points
             .get("centre")
