@@ -820,6 +820,8 @@ mod surf_ahead;
 mod surf_cache;
 #[cfg(all(feature = "motor", feature = "surf_cache"))]
 mod surf_pilot;
+#[cfg(any(feature = "surf_cache", feature = "present"))]
+mod surf_ride;
 #[cfg(feature = "survivors")]
 mod survivors;
 #[cfg(feature = "audio")]

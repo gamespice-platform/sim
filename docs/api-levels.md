@@ -231,3 +231,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 226 | `GSSimFcTouch.crosshair_kind` and `assist_targets`: what Fatal Contact's touch controls ask every frame. |
 | 227 | `GSSimTps`: GameSpice Player Controller's third-person tick, look and camera rig frame. |
 | 228 | `GSSimSampler`: GameSpice Player Controller's first-person, touch and third-person device samplers. |
+| 229 | `GSSimSurfRide.steer`: a tick of gs-bot's surf ride (its end, the recorded row, the legs). |
