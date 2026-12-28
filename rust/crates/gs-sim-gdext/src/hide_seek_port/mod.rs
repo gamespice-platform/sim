@@ -130,7 +130,7 @@ impl GSSimHideTick {
             .unwrap_or(f64::INFINITY)
     }
 
-    /// Where the nearest sound `me` hears from `side` was made, the first of equals.
+    /// Where the nearest sound `me` hears from `side` was made and how loud, the first of equals.
     fn heard(
         &self,
         sides: &AnyDictionary,
@@ -138,7 +138,7 @@ impl GSSimHideTick {
         at: Vec3,
         side: i64,
         hearing: f64,
-    ) -> Option<Vec3> {
+    ) -> Option<(Vec3, f64)> {
         let mut best = None;
         let mut near = f64::INFINITY;
         for sound in &self.sounds {
@@ -149,7 +149,7 @@ impl GSSimHideTick {
                 && side_of(sides, &sound.by.to_variant()) == side
             {
                 near = d;
-                best = Some(sound.at);
+                best = Some((sound.at, sound.loud));
             }
         }
         best
@@ -251,7 +251,7 @@ impl GSSimHideTick {
     }
 
     /// What each bot in the round notices, by player id and only for a bot with something:
-    /// `heard` (`{at}`, the nearest sound from the other side), `caught_at` (a catch close by)
+    /// `heard` (`{at, loud}`, the nearest sound from the other side), `caught_at` (a catch close by)
     /// and `door` (the doorway it stands in). `steps` says whether this tick has footsteps.
     #[func]
     fn listen(
@@ -296,9 +296,10 @@ impl GSSimHideTick {
                 continue;
             }
             let mut one = VarDictionary::new();
-            if let Some(p) = heard {
+            if let Some((p, loud)) = heard {
                 let mut sound = VarDictionary::new();
                 sound.set("at", out(p));
+                sound.set("loud", loud);
                 one.set("heard", &sound);
             }
             if let Some(p) = caught {
