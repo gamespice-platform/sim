@@ -310,7 +310,7 @@ impl Input<'_> {
     }
 
     /// `_support_hand`, and the cycle's pinch.
-    fn support(&self) -> (Vec3, f64) {
+    pub fn support(&self) -> (Vec3, f64) {
         let pinch = self.number(number::CYCLE_GRIP);
         if self.has(flag::SUPPORT_GIVEN) {
             return (self.point(point::SUPPORT), pinch);

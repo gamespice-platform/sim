@@ -102,17 +102,22 @@ fn round_for(arsenal: &Gd<Object>, weapon: &StringName, loaded: &StringName, k: 
 }
 
 /// [`stamp`] for a shot built elsewhere.
-pub(crate) fn load_round(shot: &mut Gd<Object>, arsenal: &Gd<Object>, weapon: &StringName, tuning: &Gd<Object>) {
+pub(crate) fn load_round(
+    shot: &mut Gd<Object>,
+    arsenal: &Gd<Object>,
+    weapon: &StringName,
+    tuning: Option<&Gd<Object>>,
+) {
     KEYS.with(|k| stamp(shot, arsenal, weapon, tuning, k));
 }
 
 /// The loaded round on a shot: a simulated bullet flies it, or it says what the ray goes through.
-fn stamp(shot: &mut Gd<Object>, arsenal: &Gd<Object>, weapon: &StringName, tuning: &Gd<Object>, k: &Keys) {
+fn stamp(shot: &mut Gd<Object>, arsenal: &Gd<Object>, weapon: &StringName, tuning: Option<&Gd<Object>>, k: &Keys) {
     let loaded = entry(arsenal, &k.loaded_ammo, weapon)
         .try_to::<StringName>()
         .unwrap_or_default();
     let simulated = held::<Object>(arsenal, &k.ballistics_rules).is_some_and(|r| read::<bool>(&r, &k.enabled))
-        && read::<f64>(tuning, &k.muzzle_velocity) > 0.0;
+        && tuning.is_some_and(|b| read::<f64>(b, &k.muzzle_velocity) > 0.0);
     if simulated {
         write(shot, &k.deferred, true);
         if !loaded.is_empty() {
@@ -202,7 +207,7 @@ impl GSSimWeaponFired {
         if kind == SHOT
             && let Some(b) = &b
         {
-            stamp(&mut shot, arsenal, weapon, b, k);
+            stamp(&mut shot, arsenal, weapon, Some(b), k);
         }
         Some(shot)
     }

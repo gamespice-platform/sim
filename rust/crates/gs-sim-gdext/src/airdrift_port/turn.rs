@@ -366,7 +366,7 @@ impl Turns {
             && let Some(tuning) = held::<Object>(&def, &k.tuning)
             && !tuning.get(&k.muzzle_velocity).is_nil()
         {
-            crate::gs_weapon::load_round(&mut shot, arsenal, &read(&def, &k.id), &tuning);
+            crate::gs_weapon::load_round(&mut shot, arsenal, &read(&def, &k.id), Some(&tuning));
         }
         Some(shot)
     }

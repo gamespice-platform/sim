@@ -15,7 +15,7 @@ impl GSSimWeaponSpread {
     /// tuning or a short row.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn fire(
+    pub(crate) fn fire(
         &mut self,
         state: AnyDictionary,
         posture: PackedFloat64Array,

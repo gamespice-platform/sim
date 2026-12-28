@@ -238,6 +238,7 @@ mod gun_spring;
 mod gun_wall;
 #[cfg(feature = "hazards")]
 mod hazards;
+mod health_tag;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod horde_bodies;
 #[cfg(feature = "motor")]
@@ -911,6 +912,10 @@ mod worn_pose;
 mod worn_trail;
 #[cfg(feature = "world_hold")]
 mod zee_weapons;
+#[cfg(feature = "world_hold")]
+mod zz_medieval;
+#[cfg(feature = "world_hold")]
+mod zz_modern;
 #[cfg(all(feature = "npc_ai_think", feature = "creature"))]
 mod zhm;
 #[cfg(feature = "zombie")]
