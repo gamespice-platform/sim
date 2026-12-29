@@ -518,11 +518,15 @@ impl GSSimLegs {
         let airborne = a.len() > 11 && a[11] > 0.0;
         let o = to_world.origin;
         let body = gs_sim_math::Vec3::new(o.x, o.y, o.z);
+        // Feet on a wall, and a body neither on the floor nor in the air (a seat, a ladder), are the pose's own.
+        let grounded = a[4] > 0.0;
+        let worded = a[0] <= 0.0 && (grounded || airborne);
         // Followed legs need no rate: they are drawn whenever the figure is, in the air too.
         let tune = turn.as_ref().and_then(|t| {
             let mut t = t.clone();
             let mut t = t.bind_mut();
-            let followed = t.limit.watch(body, airborne, dt);
+            let followed = t.limit.watch(body, airborne, !worded, dt);
+            t.limit.strides(a[3] as i64 == 1, dt);
             let drawn = rate > 0.0 || airborne || a.len() > 12 && a[12] > 0.0;
             Some(t.limit.tune).filter(|t| t.accel > 0.0 && followed && drawn)
         });
@@ -559,7 +563,6 @@ impl GSSimLegs {
             3 => self.let_go(),
             _ => {}
         }
-        let grounded = a[4] > 0.0;
         if grounded {
             self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), a[9]);
         }
@@ -571,8 +574,6 @@ impl GSSimLegs {
             if !grounded && airborne && a[0] <= 0.0 && turn.bind().limit.falls() {
                 self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), 0.0);
             }
-            // Feet on a wall, and a body neither on the floor nor in the air (a seat, a ladder), are the pose's own.
-            let worded = a[0] <= 0.0 && (grounded || airborne);
             if worded
                 && (tune.window > 0.0 || turn.bind().limit.window() > 0.0)
                 && let Some(mut skeleton) = skeleton.clone()
@@ -585,6 +586,7 @@ impl GSSimLegs {
                     &mut self.rots,
                 ));
             }
+            turn.bind_mut().limit.worded = worded;
             turn.bind_mut()
                 .follow(skeleton.clone(), rate, dt, a[10], &self.legs.held_bones());
             // Read after the step, which opens the window on a body's first frame.
@@ -630,6 +632,7 @@ impl GSSimLegs {
                     behind,
                     track: turn.bind().limit.tune_now(),
                     speed: turn.bind().limit.speed,
+                    on_the_spot: turn.bind().limit.on_the_spot(),
                 };
                 let mut s = Skel::new(
                     &mut skeleton,
@@ -637,12 +640,15 @@ impl GSSimLegs {
                     &mut self.poses,
                     &mut self.rots,
                 );
+                self.legs.word_from(&turn.bind().limit);
                 let floor = if grounded { floor_y.as_slice() } else { &[] };
                 let (world, figure) = (xf(&to_world), xf(&to_figure));
                 self.legs
                     .last_word(&mut s, &world, &figure, floor, a[9], &word, dt);
                 // The rig's feet hang off its root: left where the pose had them, the boots would slide on.
                 self.legs.feet_within(&mut s, 0.0, None);
+                // A capped step may be next, getting on a wall: it turns from the legs drawn.
+                turn.bind_mut().limit.capped_from(&s);
             }
         } else if let Some(turn) = turn.as_ref() {
             let mut turn = turn.clone();
@@ -1006,6 +1012,14 @@ impl GSSimTurnLimit {
         self.limit.tune.window = window.max(0.0);
         self.limit.tune.window_speed = window_speed.max(0.0);
         self.limit.tune.floor_accel = floor_accel.max(0.0);
+    }
+
+    /// Past [param speed] metres a second along the ground [method set_even]'s floor_accel grows with the square of
+    /// the speed, as the turn a stride needs does with its cadence. 0 (the start) leaves it.
+    #[func]
+    fn set_floor_speed(&mut self, speed: f64) {
+        crate::calls::hit("GSSimTurnLimit.set_floor_speed");
+        self.limit.tune.floor_speed = speed.max(0.0);
     }
 
     /// `GSHumanoidTurnLimit.restore`.

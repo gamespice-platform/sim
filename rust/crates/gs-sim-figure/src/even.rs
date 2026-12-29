@@ -4,6 +4,9 @@
 //! drags the planted foot for as long as it takes to catch up. The mean over the last few hundredths of a second
 //! spreads the same corner over that time. A planted foot sweeps back under its body at a steady speed, and the mean
 //! of a steady sweep is the same sweep a little later: the foot still stands, and only the ends of its stance blend.
+//!
+//! The mean is weighted as a tent over the window, most at its middle. Poses that enter and leave an even-weighted window
+//! do so at full weight, so a corner still turned the bone's speed at once at each end of it; under a tent it eases.
 use gs_sim_math::{Quat, quat_normalized};
 
 /// The most steps the mean looks back over; past it (over 700 steps a second) it is shorter.
@@ -47,8 +50,8 @@ impl Even {
         }
     }
 
-    /// `bone`'s mean over the last `window` seconds, the pose taken as turning evenly from step to step. The newest
-    /// pose when `window` is 0 or there is none before it.
+    /// `bone`'s mean over the last `window` seconds, weighted as a tent that peaks half the window back, the pose taken as
+    /// turning evenly from step to step. The newest pose when `window` is 0 or there is none before it.
     pub fn mean(&self, bone: usize, window: f64) -> Quat {
         let row = |back: usize| self.rows[(self.newest + STEPS - back) % STEPS * self.bones + bone];
         let now = row(0);
@@ -61,18 +64,32 @@ impl Even {
                 sum[i] += q[i] as f64 * share;
             }
         };
-        let mut left = window;
+        let middle = window * 0.5;
+        let mut from = 0.0;
         for back in 1..self.len {
             let span = self.spans[(self.newest + STEPS + 1 - back) % STEPS];
-            if left <= 1e-9 {
+            if from >= window - 1e-9 {
                 break;
             }
-            let part = left.min(span);
-            // The mean of the last `part` of a step from the older row to the newer.
-            let older = part * part / span * 0.5;
-            take(row(back - 1), part - older);
+            let to = from + span;
+            // The tent has a corner at its middle: a step across it is two pieces.
+            let corner = middle.clamp(from, to);
+            let (mut newer, mut older) = (0.0, 0.0);
+            for (a, b) in [(from, corner), (corner, to.min(window))] {
+                if b <= a {
+                    continue;
+                }
+                // Simpson's rule is exact here: a pose turning evenly times a straight edge is a square.
+                for (age, part) in [(a, 1.0), ((a + b) * 0.5, 4.0), (b, 1.0)] {
+                    let share = (middle - (age - middle).abs()) * part * (b - a) / 6.0;
+                    let toward = (age - from) / span;
+                    newer += share * (1.0 - toward);
+                    older += share * toward;
+                }
+            }
+            take(row(back - 1), newer);
             take(row(back), older);
-            left -= part;
+            from = to;
         }
         let size = sum.iter().map(|x| x * x).sum::<f64>().sqrt();
         if size < 1e-9 {
@@ -132,10 +149,31 @@ mod tests {
                 1.0 / 60.0,
             );
             let drawn = angle(even.mean(0, 0.05));
-            assert!(drawn - last < 0.21, "{n}: {last} to {drawn}");
+            assert!(drawn - last < 0.33, "{n}: {last} to {drawn}");
             last = drawn;
         }
         assert!((last - 0.6).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_stopped_sweep_eases_its_speed_out() {
+        let (mut even, mut last, mut speed, mut most) = (Even::default(), 0.0, 0.0, 0.0f64);
+        for n in 0..40 {
+            // 0.2 radians a frame, then a stop.
+            even.push(
+                [about_x(0.2 * n.min(20) as f64 - 2.0)].into_iter(),
+                1.0 / 60.0,
+            );
+            let drawn = angle(even.mean(0, 0.1));
+            if n > 10 {
+                most = most.max((drawn - last - speed).abs());
+            }
+            speed = drawn - last;
+            last = drawn;
+        }
+        // Six frames of window: an even weight changes the speed by a sixth or more at each end, the tent by a third at its middle only.
+        assert!(most < 0.2 * 0.36, "{most}");
+        assert!((last - 2.0).abs() < 1e-4);
     }
 
     #[test]

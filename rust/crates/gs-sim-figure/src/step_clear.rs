@@ -1,7 +1,7 @@
 //! How a stride takes a standing foot over and how high a foot that travels passes over the floor.
 
 use crate::{Legs, smoothstep};
-use gs_sim_math::maxf;
+use gs_sim_math::{Vec3, maxf};
 
 /// What a stride does with its feet beside holding them; all off at the start.
 #[derive(Clone, Copy, Debug, Default)]
@@ -17,8 +17,38 @@ pub struct StepTune {
 const CLEAR_SECONDS: f64 = 0.06;
 /// A foot at this many times the planting speed has the whole clearance.
 const CLEAR_SPEED: f64 = 3.0;
+/// A held foot its clip moves forward this much faster than the body, metres a second, has begun its swing. A clip
+/// blended in from standing lifts it only later: held until then it is dragged a whole step along the floor.
+const SWINGS_OFF: f64 = 0.5;
+
+/// The stride's last frame, to tell a foot that swings from one the body leaves behind.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Gait {
+    /// Where the body was, in the world; none before a stride's second frame.
+    pub body: Option<Vec3>,
+    /// Each ankle as posed, from the body.
+    ankles: [Vec3; 2],
+    /// Which feet swung off their hold while low.
+    pub swung: [bool; 2],
+}
 
 impl Legs {
+    /// Whether foot `k` has left its hold because the pose, `ankle` in the world, swings it forward past `body`; true
+    /// until it stops doing so. Only with [`StepTune::keep`], and never for a body that stays where it is.
+    pub(crate) fn swings_off(&mut self, k: usize, ankle: Vec3, body: Vec3, dt: f64) -> bool {
+        let from = ankle - body;
+        let was = std::mem::replace(&mut self.gait.ankles[k], from);
+        let ahead = self.gait.body.map_or(Vec3::default(), |b| {
+            Vec3::new(body.x - b.x, 0.0, body.z - b.z)
+        });
+        let went = ahead.length() as f64;
+        self.gait.swung[k] = self.step.keep
+            && went > SWINGS_OFF * dt
+            && (self.holds[k].is_some() || self.gait.swung[k])
+            && (from - was).dot(ahead) as f64 / went > SWINGS_OFF * dt;
+        self.gait.swung[k]
+    }
+
     /// Sets [`StepTune`].
     pub fn set_step(&mut self, tune: StepTune) {
         self.step = tune;
@@ -70,5 +100,30 @@ mod tests {
         assert_eq!(up(&mut legs, false, 0.08, 4.0), 0.0);
         assert!(up(&mut legs, true, 0.01, 4.0).abs() < 1e-9);
         assert!(up(&mut legs, false, 0.01, 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_held_foot_leaves_its_hold_once_the_pose_swings_it_past_the_body() {
+        let run = |keep: bool, body: f32, foot: f32| {
+            let mut legs = Legs::default();
+            legs.set_step(StepTune {
+                clearance: 0.0,
+                keep,
+            });
+            legs.holds[0] = Some(Vec3::default());
+            let mut off = false;
+            for n in 0..4 {
+                let to = Vec3::new(0.0, 0.0, -body * n as f32 / 60.0);
+                let ankle = Vec3::new(0.0, 0.1, -foot * n as f32 / 60.0);
+                off = legs.swings_off(0, ankle, to, 1.0 / 60.0);
+                legs.gait.body = Some(to);
+            }
+            off
+        };
+        assert!(run(true, 1.0, 3.0));
+        assert!(!run(true, 1.0, 0.0), "the body leaves it behind");
+        assert!(!run(true, 1.0, 1.2), "it goes along with the body");
+        assert!(!run(true, 0.0, 3.0), "a body on the spot");
+        assert!(!run(false, 1.0, 3.0), "off");
     }
 }

@@ -25,19 +25,45 @@ pub struct TrackTune {
     /// Seconds the drawn legs are the mean pose of ([`crate::even::Even`]), followed on the floor and off it; 0 is
     /// none, and leaves the legs on the floor to the rate cap.
     pub window: f64,
-    /// Seconds more of it per metre a second along the ground over `slow_speed`.
+    /// Seconds more of it per metre a second along the ground over `slow_speed`, up to [`WINDOW_MOST`] in all: a
+    /// sprinter's foot is down for three or four frames, and a mean of more than that never lets it stop.
     pub window_speed: f64,
     /// `accel` for a leg on the floor, from `land_time` after it came down: a stride's foot stops on the floor in a
     /// frame or two, and a leg that cannot swings past it and drags. Under `accel` is `accel`.
     pub floor_accel: f64,
+    /// Metres a second along the ground past which `floor_accel` grows with the square of the speed, as the turn a
+    /// stride needs does with its cadence; 0 leaves it.
+    pub floor_speed: f64,
 }
 
+/// The most seconds [`TrackTune::window_speed`] grows the mean to.
+const WINDOW_MOST: f64 = 0.065;
+
+/// The most `brake` of a leg whose foot is not held: planning a harder stop, a swing foot is still quick when its
+/// pose turns down, and is thrown up past it.
+const SWING_BRAKE: f64 = 0.15;
+
+/// How much harder a leg whose foot has to clear the floor may speed up its turn (1.0: twice as hard).
+const LIFTS: f64 = 1.0;
+
+/// How much harder legs on the floor may turn while a second track follows them: the two lags add up, so the
+/// first is left little of its own.
+const FOLLOWED: f64 = 2.0;
+
+/// The most times `floor_speed` a stride counts as: past it a leg is as good as drawn as posed.
+const QUICKEST: f64 = 2.0;
+
 impl TrackTune {
-    /// The tune of a leg on the floor; an `accel` of 0 stays off.
-    pub fn on_floor(&self) -> Self {
+    /// The tune of a leg on the floor under a body moving at `speed`; an `accel` of 0 stays off.
+    pub fn on_floor(&self, speed: f64) -> Self {
+        let quick = if self.floor_speed > 0.0 {
+            (speed / self.floor_speed).clamp(1.0, QUICKEST)
+        } else {
+            1.0
+        };
         Self {
             accel: if self.accel > 0.0 {
-                self.accel.max(self.floor_accel)
+                self.accel.max(self.floor_accel * quick * quick)
             } else {
                 0.0
             },
@@ -58,12 +84,33 @@ impl TrackTune {
         }
     }
 
+    /// The tune of a leg whose foot is not held, for the last track that follows it. `need` (0 to 1): how far the foot
+    /// is under the height it has to clear. It brakes softly where it is clear, and gets out of the floor quickly.
+    pub fn swung(&self, need: f64) -> Self {
+        let need = need.clamp(0.0, 1.0);
+        let soft = self.brake.min(SWING_BRAKE);
+        Self {
+            brake: soft + (self.brake - soft) * need,
+            accel: self.accel * (1.0 + LIFTS * need),
+            ..*self
+        }
+    }
+
+    /// The tune of legs on the floor that a second track follows ([`crate::last_word::LastWord`]).
+    pub fn followed(&self) -> Self {
+        Self {
+            accel: self.accel * FOLLOWED,
+            ..*self
+        }
+    }
+
     /// The seconds to take the mean over for a body moving at `speed`.
     pub fn window_at(&self, speed: f64) -> f64 {
         if self.window <= 0.0 {
             return 0.0;
         }
-        self.window + self.window_speed.max(0.0) * (speed - self.slow_speed).max(0.0)
+        let more = self.window_speed.max(0.0) * (speed - self.slow_speed).max(0.0);
+        (self.window + more).min(WINDOW_MOST.max(self.window))
     }
 }
 
@@ -91,6 +138,14 @@ impl Track {
             drawn,
             posed: drawn,
             speed: scale(turn_of(quat_mul(drawn, conj(was))), 1.0 / dt),
+        }
+    }
+
+    /// This bone taken as on its pose: a track that starts from it goes on turning.
+    pub fn settled(&self) -> Self {
+        Self {
+            posed: self.drawn,
+            ..*self
         }
     }
 
@@ -193,6 +248,7 @@ mod tests {
         window: 0.05,
         window_speed: 0.02,
         floor_accel: 1047.0,
+        floor_speed: 5.0,
     };
 
     fn about_x(a: f64) -> Quat {
@@ -205,6 +261,19 @@ mod tests {
         poses
             .map(|a| turn_of(t.step(about_x(a), &TUNE, dt))[0])
             .collect()
+    }
+
+    #[test]
+    fn a_swing_foot_too_low_turns_harder_than_one_that_is_clear() {
+        let tune = TrackTune {
+            brake: 0.6,
+            accel: 100.0,
+            ..TrackTune::default()
+        };
+        let (clear, low) = (tune.swung(f64::NEG_INFINITY), tune.swung(1.0));
+        assert_eq!((clear.brake, clear.accel), (SWING_BRAKE, 100.0));
+        assert_eq!((low.brake, low.accel), (0.6, 200.0));
+        assert_eq!(tune.swung(5.0).accel, low.accel);
     }
 
     #[test]
@@ -238,23 +307,68 @@ mod tests {
     }
 
     #[test]
+    fn a_swing_foot_is_not_thrown_past_its_pose() {
+        let poses: Vec<f64> = (0..40)
+            .map(|n| {
+                0.6 * (std::f64::consts::PI * n.min(16) as f64 / 16.0)
+                    .sin()
+                    .powi(2)
+            })
+            .collect();
+        let top = |held| {
+            let slow = TrackTune {
+                accel: 90.0,
+                ..TUNE
+            };
+            let tune = if held { slow } else { slow.swung(0.0) };
+            let mut t = Track::at(about_x(0.0));
+            poses
+                .iter()
+                .map(|&a| turn_of(t.step(about_x(a), &tune, DT))[0])
+                .fold(0.0, f64::max)
+        };
+        assert!(
+            top(false) < top(true) - 0.03,
+            "{} {}",
+            top(false),
+            top(true)
+        );
+        assert_eq!(TUNE.followed().accel, TUNE.accel * FOLLOWED);
+    }
+
+    #[test]
     fn a_leg_on_the_floor_takes_the_floor_accel() {
-        assert_eq!(TUNE.on_floor().accel, 1047.0);
+        assert_eq!(TUNE.on_floor(2.6).accel, 1047.0);
         // The slow one is under it, and does not hold it back.
-        assert_eq!(TUNE.on_floor().at_speed(true, 2.6).accel, 1047.0);
+        assert_eq!(TUNE.on_floor(2.6).at_speed(true, 2.6).accel, 1047.0);
         let with = |accel, floor_accel| TrackTune {
             accel,
             floor_accel,
             ..TUNE
         };
-        assert_eq!(with(471.0, 0.0).on_floor().accel, 471.0);
-        assert_eq!(with(0.0, 1047.0).on_floor().accel, 0.0);
+        assert_eq!(with(471.0, 0.0).on_floor(2.6).accel, 471.0);
+        assert_eq!(with(0.0, 1047.0).on_floor(2.6).accel, 0.0);
+        // Half again the speed turns 2.25 times as hard.
+        assert_eq!(TUNE.on_floor(5.0).accel, 1047.0);
+        assert_eq!(TUNE.on_floor(7.5).accel, 2.25 * 1047.0);
+        assert_eq!(TUNE.on_floor(f64::INFINITY).accel, 4.0 * 1047.0);
+        let steady = TrackTune {
+            floor_speed: 0.0,
+            ..TUNE
+        };
+        assert_eq!(steady.on_floor(10.0).accel, 1047.0);
     }
 
     #[test]
     fn the_window_grows_with_speed_and_0_is_none() {
         assert_eq!(TUNE.window_at(2.0), 0.05);
-        assert!((TUNE.window_at(3.8) - 0.07).abs() < 1e-12);
+        assert!((TUNE.window_at(3.3) - 0.06).abs() < 1e-12);
+        assert_eq!(TUNE.window_at(7.2), WINDOW_MOST);
+        let long = TrackTune {
+            window: 0.1,
+            ..TUNE
+        };
+        assert_eq!(long.window_at(7.2), 0.1);
         let off = TrackTune {
             window: 0.0,
             ..TUNE

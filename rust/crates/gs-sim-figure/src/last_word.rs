@@ -5,7 +5,8 @@
 
 use crate::track::{Track, TrackTune};
 use crate::{
-    FORWARD, FloorLeg, LEGS, Legs, Pose, UP, chain_pose, flat_length, limit_length, move_toward,
+    BODY_RAISE, FORWARD, FloorLeg, LEGS, Legs, Pose, TurnLimit, UP, chain_pose, flat_length,
+    limit_length, move_toward,
 };
 use gs_sim_math::{Vec3, Xform};
 
@@ -20,8 +21,26 @@ pub(crate) struct DrawnFoot {
     since: f64,
     /// The ankle as posed, before the smoothing, in the skeleton's space.
     posed: Vec3,
+    /// How high over the floor a held foot is drawn at most, metres: as low as posed, some frames late like the leg.
+    /// The clip's own heel comes up while the foot still stands, and one drawn as high as that at once hovers.
+    rests: f64,
     /// The upper and lower bone as last drawn; none before the first call and after [`Legs::drop_word`].
     tracks: Option<[Track; 2]>,
+    /// The ankle as last drawn, in the world, and the seconds it has been stopping on a new hold; [`STOPPING`] once
+    /// it stands.
+    seen: Option<Vec3>,
+    stopping: f64,
+    /// The ankle's height over the floor as last drawn, metres; its speed along the ground, metres a second; and
+    /// whether it was lifted since it last stood.
+    low: f64,
+    fast: f64,
+    coming: bool,
+    /// How high it is kept off the floor while it travels, metres ([`DrawnFoot::step_clear`]).
+    clear: f64,
+    /// Seconds left in which it is lifted because its hold just ended ([`LEAVES`]).
+    leaving: f64,
+    /// Its hold is out of [`LastWord::reach`]: it goes along with the leg, held or not.
+    dragged: bool,
 }
 
 /// How [`Legs::last_word`] holds a drawn foot.
@@ -40,6 +59,9 @@ pub struct LastWord {
     pub track: TrackTune,
     /// How fast the body moves along the ground, for [`TrackTune::at_speed`].
     pub speed: f64,
+    /// Whether it strides without being carried ([`crate::TurnLimit::on_the_spot`]): its feet slide back under it and
+    /// have no place in the world to stand on.
+    pub on_the_spot: bool,
 }
 
 /// A foot this far off its hold was moved, not walked, metres.
@@ -48,8 +70,48 @@ const JUMPED: f64 = 1.0;
 /// An ankle coming down is slowed within about this height of the floor, metres; stopped dead it kinks the knee.
 const SOFT: f64 = 0.012;
 
-/// A leg that cannot speed up fast enough to stay out of the floor is lifted at once when this far in it, metres.
-const SUNK: f64 = 0.004;
+/// A leg that cannot speed up fast enough to stay out of the floor has the body carry it from this far in it, metres
+/// ([`Legs::raise_body`]).
+const SUNK: f64 = 0.002;
+
+/// Deeper than this the body is lifted at once, metres: a body half a centimetre up does not show, a knee bent for it does.
+const SUNK_LIFTS: f64 = 0.004;
+
+/// The farthest an ankle is drawn in the floor while the leg and the body catch up, metres: past it the leg is lifted
+/// at once, which snaps a straight knee by tens of degrees.
+const SUNK_MOST: f64 = 0.02;
+
+/// The seconds a foot that came down may take to stop, and the speed it stands at, metres a second. Until then its
+/// hold is where it is drawn: a leg that cannot stop in one frame would run past a fixed hold and slide back to it.
+const STOPPING: f64 = 0.07;
+const STANDS: f64 = 0.3;
+
+/// A foot that comes down still travelling is kept this high until it slows, metres, all of it from [`SKIM_SPEED`]
+/// metres a second: smoothing brings the leg over its plant some frames late, and a foot set down before that scuffs
+/// along the floor. It counts as lifted from [`SKIM_FROM`] metres.
+const SKIM: f64 = 0.032;
+const SKIM_SPEED: f64 = 0.7;
+const SKIM_FROM: f64 = 0.05;
+
+/// A foot swinging forward low, one that leaves a stand say, is lifted to [`SKIM`] this fast, metres a second: the
+/// smoothing takes the pose's own small lift away and the foot would be dragged a whole step. It swings when it is
+/// faster than the body by [`SWINGS`] metres a second, wholly by twice that; one that only goes along with the body
+/// (a slide) stays down.
+const RISE: f64 = 1.2;
+const SWINGS: f64 = 0.3;
+
+/// Seconds a foot is lifted for once its hold ends under a moving body, before it is fast enough to count as swinging:
+/// a leg let go far behind straightens as it starts forward and would press the foot into the floor.
+const LEAVES: f64 = 0.05;
+
+/// How fast [`DrawnFoot::clear`] is let down, in root metres a second: a knee's bend goes with the root of how much
+/// shorter it makes the leg, so this turns the knee evenly.
+const SETTLES: f64 = 2.2;
+
+/// Above this many metres a second the body runs, and a planted foot is down for a few frames only. By how much faster
+/// it goes than this, cubed, a foot may still travel when it is set down; it is let down by the square of it sooner, and
+/// kept less high by the root of it. Without this a sprinter never touched the floor.
+const RUNS: f64 = 3.0;
 
 /// How fast a held foot is drawn down onto the floor, metres a second.
 const DOWN: f64 = 0.9;
@@ -60,6 +122,41 @@ fn lifted(under: f64) -> f64 {
         return under;
     }
     SOFT * (under / SOFT).exp().ln_1p()
+}
+
+impl DrawnFoot {
+    /// Steps [`DrawnFoot::clear`] for a body going `speed` metres a second. A foot coming down waits for the speed it
+    /// still has, never higher than it was last drawn; one that swings low is lifted. Both are let down over some
+    /// frames ([`SETTLES`]): dropped at once, a nearly straight leg runs past the floor, kicks the foot ahead and slides it back.
+    fn step_clear(&mut self, speed: f64, dt: f64) {
+        if !self.low.is_finite() {
+            self.clear = 0.0;
+            return;
+        }
+        let held = self.at.is_some() && !self.dragged;
+        let swings = ((self.fast - speed) / SWINGS - 1.0).clamp(0.0, 1.0);
+        let leaves = if self.leaving > 0.0 {
+            (speed / SWINGS - 1.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        self.leaving -= dt;
+        let lift = if held { 0.0 } else { SKIM * swings.max(leaves) };
+        let brisk = (speed / RUNS).max(1.0);
+        let waits = ((self.fast / brisk.powi(3) - STANDS) / (SKIM_SPEED - STANDS)).clamp(0.0, 1.0);
+        let wait = if self.coming {
+            SKIM * waits / brisk.sqrt()
+        } else {
+            0.0
+        };
+        let settled = (self.clear.sqrt() - SETTLES * brisk.powi(2) * dt)
+            .max(0.0)
+            .powi(2);
+        let next = (self.clear + RISE * dt).min(lift);
+        self.clear = next
+            .max(settled.max(lift.min(self.clear)))
+            .max(wait.min(self.low));
+    }
 }
 
 impl Legs {
@@ -79,6 +176,20 @@ impl Legs {
     /// Forgets the drawn feet: the legs are not smoothed this frame.
     pub fn drop_word(&mut self) {
         self.drawn_feet = Default::default();
+        self.sunk = 0.0;
+    }
+
+    /// Starts the second track of a leg that has none where the first one stood before this frame, turning as fast:
+    /// getting off a wall in mid-stride it would else stop dead, or leap as the first one does. Call it before [`Legs::last_word`].
+    pub fn word_from(&mut self, limit: &TurnLimit) {
+        for (leg, foot) in self.floor_legs.iter().zip(&mut self.drawn_feet) {
+            if foot.tracks.is_none()
+                && let (Some(upper), Some(lower)) =
+                    (limit.before(leg.upper), limit.before(leg.lower))
+            {
+                foot.tracks = Some([upper, lower]);
+            }
+        }
     }
 
     /// Draws each foot the pose has planted where the drawn foot came down, and no ankle under the floor. Without
@@ -95,6 +206,7 @@ impl Legs {
         dt: f64,
     ) {
         let to_skel = to_world.affine_inverse();
+        let mut deepest = 0.0f64;
         for k in 0..self.floor_legs.len().min(LEGS) {
             let leg: FloorLeg = self.floor_legs[k].clone();
             let bones = [leg.upper, leg.lower];
@@ -113,30 +225,49 @@ impl Legs {
                 to_figure.xform(ankle_s).y as f64 - *floor as f64
             });
             let mut foot = self.drawn_feet[k];
+            let floor_under = raised;
+            let raised = raised + foot.clear;
             if dt > 0.0 {
-                let wanted = self.holds[k].is_some() || self.stands_on(k);
+                // As low as posed: a leg drawn as its mean is bent where the pose's is straight.
+                let posed = floor_y.get(k).map_or(low, |floor| {
+                    to_figure.xform(foot.posed).y as f64 - *floor as f64
+                });
+                foot.rests = if foot.seen.is_none()
+                    || !posed.is_finite()
+                    || foot.at.is_none() && posed > SKIM_FROM
+                {
+                    posed
+                } else {
+                    let late = (dt / tune.behind.max(dt)).min(1.0);
+                    posed.min(foot.rests + (posed - foot.rests) * late)
+                };
+                let wanted = !tune.on_the_spot && (self.holds[k].is_some() || self.stands_on(k));
                 foot.since = if wanted { 0.0 } else { foot.since + dt };
-                let stays = foot.at.is_some() && foot.since <= tune.behind;
+                let stays = !tune.on_the_spot
+                    && foot.at.is_some()
+                    && foot.since <= tune.behind
+                    && !self.gait.swung[k];
                 if low <= tune.height && (wanted || stays) {
                     let at = foot.at.unwrap_or(ankle + foot.off);
                     let mut off = Vec3::new(at.x - ankle.x, 0.0, at.z - ankle.z);
                     if off.length() as f64 > JUMPED {
                         off = Vec3::default();
                     }
+                    foot.dragged = off.length() as f64 > tune.reach;
                     off = limit_length(off, tune.reach as f32);
                     foot.at = Some(ankle + off);
-                    // As low as posed: a leg drawn as its mean is bent where the pose's is straight.
-                    let posed = floor_y.get(k).map_or(low, |floor| {
-                        to_figure.xform(foot.posed).y as f64 - *floor as f64
-                    });
-                    let down = low.min(posed).max(raised) - low - lifted(raised - low);
+                    let down = low.min(foot.rests).max(raised) - low - lifted(raised - low);
                     let step = DOWN * dt;
                     let was = foot.off.y as f64;
                     off.y = down.clamp(was - step, was + step) as f32;
                     foot.off = off;
                     foot.letting = off.length() as f64 / tune.release.max(0.001);
                 } else {
+                    if foot.at.is_some() {
+                        foot.leaving = LEAVES;
+                    }
                     foot.at = None;
+                    foot.stopping = 0.0;
                     foot.off = move_toward(foot.off, Vec3::default(), (foot.letting * dt) as f32);
                 }
             }
@@ -150,17 +281,25 @@ impl Legs {
             if tune.track.accel <= 0.0 {
                 continue;
             }
-            let track_tune = tune.track.at_speed(foot.at.is_some(), tune.speed);
+            let mut track_tune = tune.track.at_speed(foot.at.is_some(), tune.speed);
+            if foot.at.is_none() {
+                // Only a stride is hurried: a leg the floor lifts under a standing body bends as its track does.
+                let strides = (tune.speed / SWINGS - 1.0).clamp(0.0, 1.0);
+                let low = ((foot.clear - foot.low) / SKIM).clamp(0.0, 1.0);
+                track_tune = track_tune.swung(low * strides);
+            }
             let mut tracks = foot.tracks.unwrap_or(smoothed.map(Track::at));
             for (track, bone) in tracks.iter_mut().zip(bones) {
                 let q = track.step(p.rot(bone), &track_tune, dt);
                 p.set_rot(bone, q);
             }
-            // The floor comes before the smoothing.
+            // The body carries what the smoothing leaves in the floor; the knee bends at once only for the rest.
             if let Some(floor) = floor_y.get(k) {
                 let knee = chain_pose(p, &leg.chain_lower);
                 let ankle_s = knee.xform(leg.end_local);
-                let under = raised - SUNK - (to_figure.xform(ankle_s).y as f64 - *floor as f64);
+                let under = floor_under - (to_figure.xform(ankle_s).y as f64 - *floor as f64);
+                deepest = deepest.max(under.min(SUNK_MOST));
+                let under = under - SUNK_MOST;
                 if under > 0.0 {
                     let ahead = to_figure.affine_inverse().basis_xform(FORWARD);
                     let up = UP.scale(under);
@@ -170,7 +309,46 @@ impl Legs {
                     }
                 }
             }
-            self.drawn_feet[k].tracks = Some(tracks);
+            let ankle_s = chain_pose(p, &leg.chain_lower).xform(leg.end_local);
+            let drawn = to_world.xform(ankle_s);
+            let foot = &mut self.drawn_feet[k];
+            let step = foot.seen.map_or(Vec3::default(), |was| drawn - was);
+            let fast = flat_length(step.x as f64, step.z as f64) as f64 / dt.max(1e-6);
+            if dt > 0.0 && foot.at.is_some() && foot.stopping < STOPPING {
+                foot.stopping += dt;
+                if fast <= STANDS {
+                    foot.stopping = STOPPING;
+                }
+                foot.at = Some(drawn);
+            }
+            if dt > 0.0 {
+                foot.fast = fast;
+                foot.low = floor_y.get(k).map_or(f64::INFINITY, |floor| {
+                    to_figure.xform(ankle_s).y as f64 - *floor as f64 - floor_under
+                });
+                foot.coming = foot.low >= SKIM_FROM || (foot.coming && fast > STANDS);
+                if tune.on_the_spot {
+                    // Its speed over the floor is not known: nothing is lifted for it.
+                    foot.clear = 0.0;
+                    foot.leaving = 0.0;
+                    foot.coming = false;
+                } else {
+                    foot.step_clear(tune.speed, dt);
+                }
+            }
+            foot.seen = Some(drawn);
+            foot.tracks = Some(tracks);
+        }
+        if dt > 0.0 {
+            self.sunk = (deepest - SUNK).max(0.0);
+            let lift = (deepest - SUNK_LIFTS).min(BODY_RAISE - self.raised);
+            if lift > 0.0 {
+                self.lift_root(p, to_figure, lift);
+                self.raised += lift;
+                for foot in &mut self.drawn_feet {
+                    foot.low += lift;
+                }
+            }
         }
     }
 }
@@ -179,7 +357,8 @@ impl Legs {
 mod tests {
     use super::*;
     use crate::tests::{floor_leg, leg};
-    use crate::{global_pose, quat_axis_angle};
+    use crate::{global_pose, quat_axis_angle, quat_dot};
+    use gs_sim_math::Quat;
 
     const DT: f64 = 1.0 / 60.0;
 
@@ -243,6 +422,38 @@ mod tests {
     }
 
     #[test]
+    fn a_leg_off_the_wall_goes_on_turning_in_its_second_track() {
+        let mut p = leg();
+        let mut legs = Legs {
+            floor_legs: vec![floor_leg()],
+            ..Legs::default()
+        };
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![1, 2], vec![false, false]);
+        limit.tune.accel = 471.0;
+        legs.word_from(&limit);
+        assert!(
+            legs.drawn_feet[0].tracks.is_none(),
+            "nothing to go on from yet"
+        );
+        let mut was = p.rot(1);
+        for n in 0..20 {
+            was = p.rot(1);
+            limit.restore(Some(&mut p));
+            let q = quat_axis_angle(Vec3::new(1.0, 0.0, 0.0), 0.05 * n as f32);
+            p.set_rot(1, q);
+            p.set_rot(2, q);
+            limit.follow(&mut p, 12.0, DT, -1.0, &[]);
+        }
+        legs.word_from(&limit);
+        let [upper, _] = legs.drawn_feet[0].tracks.unwrap();
+        let turn = |a: Quat, b: Quat| 2.0 * quat_dot(a, b).abs().min(1.0).acos();
+        // One frame back it stood where it was drawn a frame ago, and that was a real turn.
+        assert!(turn(upper.drawn(), was) < 1e-3);
+        assert!(turn(upper.drawn(), p.rot(1)) > 0.03);
+    }
+
+    #[test]
     fn a_leg_lifted_out_of_the_floor_bends_no_faster_than_its_track() {
         let mut p = leg();
         let mut legs = Legs {
@@ -279,6 +490,149 @@ mod tests {
             }
             legs.restore(&mut p);
         }
+    }
+
+    #[test]
+    fn a_foot_that_comes_down_moving_stops_without_sliding_back() {
+        let mut p = leg();
+        let mut legs = Legs {
+            floor_legs: vec![floor_leg()],
+            ..Legs::default()
+        };
+        let world = Xform::IDENTITY;
+        let floor = ankle(&p, &world).y;
+        let tune = LastWord {
+            height: 0.3,
+            reach: 0.3,
+            release: 0.1,
+            track: TrackTune {
+                accel: 27000f64.to_radians(),
+                brake: 0.3,
+                ..TrackTune::default()
+            },
+            ..LastWord::default()
+        };
+        // The leg swings at 6 degrees a frame and is held from the sixth on, where the pose stops dead.
+        let turn = 6f32.to_radians();
+        let mut at = Vec::new();
+        for n in 0..24 {
+            let swung = (n.min(6) as f32 - 6.0) * turn;
+            p.set_rot(0, quat_axis_angle(Vec3::new(1.0, 0.0, 0.0), swung));
+            legs.holds[0] = (n >= 6).then_some(Vec3::default());
+            legs.save_legs(&p);
+            legs.last_word(&mut p, &world, &world, &[floor; 2], 0.0, &tune, DT);
+            at.push(ankle(&p, &world).z);
+            legs.restore(&mut p);
+        }
+        let ahead = (at[5] - at[4]).signum();
+        let farthest = at.iter().fold(f32::MIN, |a, z| a.max(z * ahead));
+        assert!(
+            farthest - at[23] * ahead < 0.01,
+            "slid back {} {at:?}",
+            farthest - at[23] * ahead
+        );
+    }
+
+    #[test]
+    fn a_foot_still_travelling_is_not_set_down() {
+        let foot = DrawnFoot {
+            coming: true,
+            low: 0.1,
+            fast: 3.0,
+            ..DrawnFoot::default()
+        };
+        // A body that keeps up with the foot: only its landing counts.
+        let clear = |mut foot: DrawnFoot| {
+            foot.step_clear(3.0, DT);
+            foot.clear
+        };
+        assert_eq!(clear(foot), SKIM);
+        assert_eq!(clear(DrawnFoot { fast: 0.2, ..foot }), 0.0, "it stands");
+        assert_eq!(clear(DrawnFoot { low: 0.01, ..foot }), 0.01, "never lifted");
+        let left = DrawnFoot {
+            coming: false,
+            ..foot
+        };
+        assert_eq!(clear(left), 0.0, "a foot leaving");
+        // It stopped: let down over some frames, not dropped.
+        let mut stood = DrawnFoot {
+            fast: 0.1,
+            clear: SKIM,
+            ..foot
+        };
+        stood.step_clear(3.0, DT);
+        assert!(stood.clear > 0.5 * SKIM && stood.clear < SKIM);
+        (0..5).for_each(|_| stood.step_clear(3.0, DT));
+        assert_eq!(stood.clear, 0.0);
+    }
+
+    #[test]
+    fn a_sprinter_s_foot_reaches_the_floor_while_it_is_down() {
+        // It comes in at 6 m/s and is down for four frames.
+        let frames_up = |speed: f64| {
+            let mut foot = DrawnFoot {
+                at: Some(Vec3::default()),
+                coming: true,
+                low: 0.04,
+                fast: 6.0,
+                ..DrawnFoot::default()
+            };
+            foot.step_clear(speed, DT);
+            assert!(foot.clear > 0.015, "still travelling: {}", foot.clear);
+            foot.fast = 1.5;
+            (0..20)
+                .take_while(|_| {
+                    foot.low = foot.clear;
+                    foot.step_clear(speed, DT);
+                    foot.clear > 0.002
+                })
+                .count()
+        };
+        assert!(frames_up(6.5) <= 1, "{}", frames_up(6.5));
+        assert_eq!(frames_up(3.0), 20, "a jogger's waits until it slows");
+    }
+
+    #[test]
+    fn a_low_foot_that_swings_is_lifted_and_one_that_rides_along_is_not() {
+        let after = |fast: f64, speed: f64| {
+            let mut foot = DrawnFoot {
+                low: 0.005,
+                fast,
+                ..DrawnFoot::default()
+            };
+            let mut was = 0.0;
+            for _ in 0..12 {
+                foot.step_clear(speed, DT);
+                assert!((foot.clear - was).abs() <= RISE * DT + 1e-9);
+                was = foot.clear;
+            }
+            was
+        };
+        assert!((after(3.6, 2.6) - SKIM).abs() < 1e-9, "swinging");
+        let mut landing = DrawnFoot {
+            at: Some(Vec3::default()),
+            low: 0.005,
+            fast: 3.6,
+            ..DrawnFoot::default()
+        };
+        landing.step_clear(2.6, DT);
+        assert_eq!(landing.clear, 0.0, "stopping on its hold");
+        landing.dragged = true;
+        landing.step_clear(2.6, DT);
+        assert!(landing.clear > 0.0, "out of its hold's reach");
+        assert_eq!(after(8.0, 8.0), 0.0, "sliding with the body");
+        assert_eq!(after(0.0, 2.6), 0.0, "standing while the body leaves");
+        let let_go = |speed: f64| {
+            let mut foot = DrawnFoot {
+                low: 0.02,
+                leaving: LEAVES,
+                ..DrawnFoot::default()
+            };
+            foot.step_clear(speed, DT);
+            foot.clear
+        };
+        assert!(let_go(2.6) > 0.01, "let go under a moving body");
+        assert_eq!(let_go(0.0), 0.0, "let go where it stands");
     }
 
     #[test]
@@ -335,7 +689,8 @@ mod tests {
             legs.save_legs(&p);
             legs.last_word(&mut p, &world, &world, &[floor + up; 2], 0.0, &tune, DT);
             let under = (floor + up - ankle(&p, &world).y) as f64;
-            assert!(under < SUNK + 1e-3, "{n}: {under}");
+            assert!(under < SUNK_MOST + 1e-3, "{n}: {under}");
+            assert!(n < 12 || under < SUNK, "{n}: {under}");
             legs.restore(&mut p);
         }
     }

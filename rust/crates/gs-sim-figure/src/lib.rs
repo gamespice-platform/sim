@@ -331,6 +331,7 @@ pub struct Legs {
     held: [Vec3; 2],
     letting: [f64; 2],
     was: [Vec3; 2],
+    gait: step_clear::Gait,
     off: [f64; 2],
     off_from: [Vec3; 2],
     stepped: [bool; 2],
@@ -340,6 +341,8 @@ pub struct Legs {
     unwind: [f64; 2],
     /// The body's heading at the last standing step.
     stood_yaw: Option<f64>,
+    /// How far past its slack [`Legs::last_word`] left a drawn ankle in the floor last frame, in meters.
+    sunk: f64,
     /// How far [`Legs::raise_body`] holds the body up, in meters, and how fast that is changing.
     raised: f64,
     raising: f64,
@@ -361,6 +364,7 @@ impl Default for Legs {
             held: [Vec3::default(); 2],
             letting: [0.0; 2],
             was: [inf; 2],
+            gait: Default::default(),
             off: [-1.0; 2],
             off_from: [Vec3::default(); 2],
             stepped: [false; 2],
@@ -369,6 +373,7 @@ impl Default for Legs {
             feet: Default::default(),
             unwind: [0.0; 2],
             stood_yaw: None,
+            sunk: 0.0,
             raised: 0.0,
             raising: 0.0,
             step: Default::default(),
@@ -533,7 +538,15 @@ impl Legs {
         raised: f64,
         dt: f64,
     ) {
-        let under = (raised - self.lowest_ankle(p, to_figure, floor_y)).clamp(0.0, BODY_RAISE);
+        // An ankle still in the floor was drawn with the body as high as it is now.
+        let sunk = if self.sunk > 0.0 && !floor_y.is_empty() {
+            self.raised + self.sunk
+        } else {
+            0.0
+        };
+        let under = (raised - self.lowest_ankle(p, to_figure, floor_y))
+            .max(sunk)
+            .clamp(0.0, BODY_RAISE);
         if dt > 0.0 {
             // The speed that still stops on `under`, reached at no more than the acceleration.
             let far = under - self.raised;
@@ -543,19 +556,21 @@ impl Legs {
             self.raising += (want - self.raising).clamp(-most, most);
             self.raised = (self.raised + self.raising * dt).max(0.0);
         }
+        if self.raised > 0.0 {
+            self.lift_root(p, to_figure, self.raised);
+        }
+    }
+
+    /// Draws the body `by` metres higher than it stands now; [`Legs::restore`] puts it back.
+    fn lift_root<P: Pose>(&mut self, p: &mut P, to_figure: &Xform, by: f64) {
         let Some(&top) = self.floor_legs.first().and_then(|l| l.chain_upper.first()) else {
             return;
         };
-        if self.raised <= 0.0 {
-            return;
-        }
         let bone = self.saved_root_at.map_or(top, |(b, _)| b);
         let at = p.pose(bone).origin;
         self.saved_root_at.get_or_insert((bone, at));
         let parent = global_pose(p, p.parent(bone));
-        let up = to_figure
-            .affine_inverse()
-            .basis_xform(UP.scale(self.raised));
+        let up = to_figure.affine_inverse().basis_xform(UP.scale(by));
         let to = parent.xform(at) + up;
         p.set_pos(bone, parent.affine_inverse().xform(to));
     }
@@ -606,10 +621,12 @@ impl Legs {
                 f64::INFINITY
             };
             self.was[k] = ankle;
+            let swings = self.swings_off(k, ankle, to_world.origin, dt);
             let other = if n > 1 { 1 - k } else { k };
             let support = other != k && lows[k] < lows[other] && self.holds[other].is_none();
-            let planted =
-                lows[k] as f64 <= height && (flat <= settle || self.holds[k].is_some() || support);
+            let planted = !swings
+                && lows[k] as f64 <= height
+                && (flat <= settle || self.holds[k].is_some() || support);
             let shift = if planted {
                 let held = match self.holds[k] {
                     Some(h) => h,
@@ -651,6 +668,7 @@ impl Legs {
             let ahead = to_figure.affine_inverse().basis_xform(FORWARD);
             self.pin(p, &leg, &knee, ankle_s, to_world, &to_skel, shift, ahead);
         }
+        self.gait.body = Some(to_world.origin);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -733,6 +751,7 @@ impl Legs {
         if dt <= 0.0 || floor_y.len() < LEGS {
             return;
         }
+        self.gait = Default::default();
         if self.stands() {
             self.stand_step(p, to_world, to_figure, floor_y, height, dt);
             return;
@@ -800,6 +819,7 @@ impl Legs {
         self.held = [Vec3::default(); 2];
         let inf = Vec3::new(f32::INFINITY, f32::INFINITY, f32::INFINITY);
         self.was = [inf; 2];
+        self.gait = Default::default();
         self.off = [-1.0; 2];
         self.armed = false;
         self.feet = Default::default();
@@ -856,6 +876,8 @@ pub struct TurnLimit {
     /// The leg bones (those the arm rate does not govern) are drawn as posed: the floor IK is stepping a foot off
     /// its hold, and a leg held back from it would drag the planted foot.
     pub free_legs: bool,
+    /// A second [`track::Track`] follows these legs ([`last_word`]).
+    pub worded: bool,
     drawn: Vec<Quat>,
     /// The drawn rotations one step before `drawn`, and that step's `dt`.
     was: Vec<Quat>,
@@ -865,6 +887,8 @@ pub struct TurnLimit {
     pub tune: track::TrackTune,
     /// The legs as `follow` drew them, per bone of `bones` (an arm's entry is idle).
     tracks: Vec<track::Track>,
+    /// `tracks` before the last `follow`; empty when it began them.
+    before: Vec<track::Track>,
     tracked: Vec<(i32, Quat)>,
     /// The last poses, and the seconds `follow` draws the mean of (`tune.window_at`, eased).
     even: even::Even,
@@ -873,9 +897,25 @@ pub struct TurnLimit {
     /// down, and the seconds since it was off the floor.
     at: Option<Vec3>,
     pub speed: f64,
+    /// `speed`, but lost at [`EASES`] at most: what the legs still turn for.
+    pace: f64,
     falling: bool,
     landed: f64,
+    /// Seconds it strode slower than [`CARRIED`] along the ground.
+    spot: f64,
 }
+
+/// A body that strides, yet is carried under this many metres a second for [`ON_THE_SPOT`] seconds, strides on the spot:
+/// a preview, a treadmill.
+const CARRIED: f64 = 0.3;
+const ON_THE_SPOT: f64 = 0.1;
+
+/// A body that stops loses its pace this fast at most for its legs, metres a second each second: a sprint's legs
+/// held to a stand's bound the frame it stops cannot brake, and swing the foot that came down past its place and back.
+const EASES: f64 = 8.0;
+
+/// The most a pace counts as, metres a second: a body moved by hand did not run.
+const FASTEST: f64 = 12.0;
 
 impl TurnLimit {
     /// New bones: forgets the last drawn pose.
@@ -890,22 +930,38 @@ impl TurnLimit {
         self.drawn.clear();
         self.was.clear();
         self.tracks.clear();
+        self.before.clear();
         self.even.clear();
     }
 
     /// Takes where the body stands in the world this frame and whether it is off the floor, and returns whether its
     /// legs are to be drawn by [`TurnLimit::follow`]: in the air, for `tune.land_time` after, and always with a
-    /// `tune.window`. Call it every frame.
-    pub fn watch(&mut self, body: Vec3, airborne: bool, dt: f64) -> bool {
+    /// `tune.window` unless the feet are `placed` (on a wall, a seat, a ladder). Call it every frame.
+    pub fn watch(&mut self, body: Vec3, airborne: bool, placed: bool, dt: f64) -> bool {
         if let Some(was) = self.at
             && dt > 0.0
         {
             self.speed = ((body.x - was.x) as f64).hypot((body.z - was.z) as f64) / dt;
+            self.pace = self.speed.min(FASTEST).max(self.pace - EASES * dt);
             self.falling = (was.y - body.y) as f64 > 0.06 * dt;
         }
         self.at = Some(body);
         self.landed = if airborne { 0.0 } else { self.landed + dt };
-        airborne || self.landed < self.tune.land_time || self.tune.window > 0.0
+        airborne || self.landed < self.tune.land_time || self.tune.window > 0.0 && !placed
+    }
+
+    /// Takes whether the legs stride this frame, after [`TurnLimit::watch`].
+    pub fn strides(&mut self, strides: bool, dt: f64) {
+        self.spot = if strides && self.speed < CARRIED {
+            self.spot + dt
+        } else {
+            0.0
+        };
+    }
+
+    /// Whether the body strides without being carried; [`TurnLimit::speed`] says nothing of its stride then.
+    pub fn on_the_spot(&self) -> bool {
+        self.spot >= ON_THE_SPOT
     }
 
     /// The seconds [`TurnLimit::follow`] draws the legs' mean over now.
@@ -916,7 +972,11 @@ impl TurnLimit {
     /// The tune the legs are followed with now: [`track::TrackTune::on_floor`] once a landing is over.
     pub fn tune_now(&self) -> track::TrackTune {
         if self.landed > 0.0 && self.landed >= self.tune.land_time {
-            self.tune.on_floor()
+            self.tune.on_floor(if self.on_the_spot() {
+                f64::INFINITY
+            } else {
+                self.pace
+            })
         } else {
             self.tune
         }
@@ -970,7 +1030,11 @@ impl TurnLimit {
                 .collect();
             return;
         }
-        let tune = self.tune_now();
+        self.before.clone_from(&self.tracks);
+        let mut tune = self.tune_now();
+        if self.worded && to > 0.0 {
+            tune = tune.followed();
+        }
         for n in 0..self.bones.len() {
             if self.arm[n] {
                 continue;
@@ -1005,6 +1069,7 @@ impl TurnLimit {
             return;
         }
         self.tracks.clear();
+        self.before.clear();
         self.even.clear();
         self.held(p, rate, dt, arm_rate);
     }
@@ -1098,6 +1163,20 @@ impl TurnLimit {
         for n in 0..self.bones.len() {
             self.drawn[n] = p.rot(self.bones[n]);
         }
+    }
+
+    /// [`TurnLimit::drawn_as`] for the next capped step only: the legs [`TurnLimit::follow`] draws go on from its own
+    /// turn. Call it every frame [`Legs::last_word`] draws them.
+    pub fn capped_from<P: Pose>(&mut self, p: &P) {
+        for (drawn, &bone) in self.drawn.iter_mut().zip(&self.bones) {
+            *drawn = p.rot(bone);
+        }
+    }
+
+    /// A leg bone as it was drawn, and turned, before the last [`TurnLimit::follow`].
+    pub fn before(&self, bone: i32) -> Option<track::Track> {
+        let n = self.bones.iter().position(|&b| b == bone)?;
+        self.before.get(n).map(track::Track::settled)
     }
 
     /// Puts back what [`TurnLimit::step`] turned.
@@ -1605,13 +1684,13 @@ mod tests {
         limit.tune.land_time = 0.1;
         let body = |y| Vec3::new(0.0, y, 0.0);
         let dt = 0.04;
-        assert!(limit.watch(body(1.0), true, dt));
+        assert!(limit.watch(body(1.0), true, false, dt));
         assert!(!limit.falls());
-        assert!(limit.watch(body(0.95), false, dt));
+        assert!(limit.watch(body(0.95), false, false, dt));
         assert!(limit.falls());
-        assert!(limit.watch(body(0.95), false, dt));
+        assert!(limit.watch(body(0.95), false, false, dt));
         assert!(!limit.falls());
-        assert!(!limit.watch(body(0.95), false, dt));
+        assert!(!limit.watch(body(0.95), false, false, dt));
     }
 
     #[test]
@@ -1655,14 +1734,67 @@ mod tests {
         limit.tune.floor_accel = 1047.0;
         limit.tune.land_time = 0.3;
         let dt = 1.0 / 60.0;
-        limit.watch(Vec3::default(), true, dt);
+        limit.watch(Vec3::default(), true, false, dt);
         assert_eq!(limit.tune_now().accel, 471.0);
-        limit.watch(Vec3::default(), false, dt);
+        limit.watch(Vec3::default(), false, false, dt);
         assert_eq!(limit.tune_now().accel, 471.0);
         for _ in 0..30 {
-            limit.watch(Vec3::default(), false, dt);
+            limit.watch(Vec3::default(), false, false, dt);
         }
         assert_eq!(limit.tune_now().accel, 1047.0);
+    }
+
+    #[test]
+    fn legs_of_a_body_that_stops_keep_the_turn_they_ran_with_for_a_moment() {
+        let dt = 1.0 / 60.0;
+        let mut limit = TurnLimit::default();
+        limit.tune.accel = 471.0;
+        limit.tune.floor_accel = 471.0;
+        limit.tune.floor_speed = 5.0;
+        let mut z = 0.0;
+        let mut go = |limit: &mut TurnLimit, speed: f64, frames: usize| {
+            for _ in 0..frames {
+                z += speed * dt;
+                limit.watch(Vec3::new(0.0, 0.0, z as f32), false, false, dt);
+            }
+            limit.tune_now().accel
+        };
+        let ran = go(&mut limit, 7.0, 30);
+        let stopping = go(&mut limit, 0.0, 6);
+        assert!(
+            limit.speed == 0.0 && stopping < ran && stopping > 471.0,
+            "{ran} {stopping}"
+        );
+        assert_eq!(go(&mut limit, 0.0, 30), 471.0);
+        go(&mut limit, 6000.0, 1);
+        assert_eq!(go(&mut limit, 0.0, 60), 471.0, "a teleport is no sprint");
+    }
+
+    #[test]
+    fn a_body_that_strides_but_is_not_carried_strides_on_the_spot() {
+        let dt = 1.0 / 60.0;
+        let after = |carried: f64, strides: bool, frames: usize| {
+            let mut limit = TurnLimit::default();
+            limit.tune.accel = 471.0;
+            limit.tune.floor_accel = 471.0;
+            limit.tune.floor_speed = 5.0;
+            for i in 0..frames {
+                limit.watch(
+                    Vec3::new(0.0, 0.0, (i as f64 * carried * dt) as f32),
+                    false,
+                    false,
+                    dt,
+                );
+                limit.strides(strides, dt);
+            }
+            (limit.on_the_spot(), limit.tune_now().accel)
+        };
+        let (spot, accel) = after(0.0, true, 30);
+        assert!(spot);
+        assert!(accel > 471.0, "the cadence is not known: the quickest");
+        assert!(!after(4.8, true, 30).0);
+        assert!(!after(0.0, false, 30).0, "standing");
+        assert!(!after(0.0, true, 3).0, "a late frame off the network");
     }
 
     #[test]
@@ -1676,7 +1808,7 @@ mod tests {
         let x = Vec3::new(1.0, 0.0, 0.0);
         let dt = 1.0 / 60.0;
         for _ in 0..60 {
-            assert!(limit.watch(Vec3::default(), false, dt));
+            assert!(limit.watch(Vec3::default(), false, false, dt));
         }
         let mut drawn = Vec::new();
         for n in 0..20 {
