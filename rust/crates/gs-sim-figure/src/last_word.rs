@@ -3,12 +3,13 @@
 //! [`Legs::hold_feet`] pins the clip's foot, but smoothing the joints afterwards ([`crate::TurnLimit::follow`])
 //! moves the drawn foot off that pin and under the floor. [`Legs::last_word`] puts it back on the drawn legs.
 
-use crate::track::{Knee, Track, TrackTune};
+use crate::plan::{self, Aim, Plan};
+use crate::track::{Knee, Track, TrackTune, wide};
 use crate::{
     BODY_RAISE, FORWARD, FloorLeg, LEGS, Legs, Pose, TurnLimit, UP, chain_pose, flat_length,
-    limit_length, move_toward,
+    limit_length, move_toward, pin_to,
 };
-use gs_sim_math::{Vec3, Xform};
+use gs_sim_math::{Quat, Vec3, Xform, basis_from_quat, quat_mul, quat_normalized};
 
 /// A drawn foot's own hold: where it stands in the world, how far it is drawn off the smoothed leg, how fast that
 /// is let out, and the seconds since the pose let go of it.
@@ -45,6 +46,10 @@ pub(crate) struct DrawnFoot {
     leaving: f64,
     /// Its hold is out of [`LastWord::reach`]: it goes along with the leg, held or not.
     dragged: bool,
+    /// How the upper and lower bone's smoothed pose turns to each of the next two frames ([`Legs::word_from`]).
+    ahead: Option<[[Quat; 2]; 2]>,
+    /// What the last frame's [`Plan`] left to turn.
+    plan: Option<plan::Turns>,
 }
 
 /// How [`Legs::last_word`] holds a drawn foot.
@@ -120,6 +125,61 @@ const RUNS: f64 = 3.0;
 /// How fast a held foot is drawn down onto the floor, metres a second.
 const DOWN: f64 = 0.9;
 
+/// Under this many metres a second the body stands, and its legs are drawn without a [`Plan`].
+const PLANS: f64 = 0.05;
+/// Frames this long, seconds, are not planned: two of them are longer than a foot stands.
+const PLANS_UNDER: f64 = 0.04;
+/// From here a planted foot is held stiller than its pose, metres a second: wholly at [`HOLDS_BY`] more.
+const HOLDS_FROM: f64 = 0.5;
+const HOLDS_BY: f64 = 1.0;
+/// An ankle that will be this low is planned as planted, metres.
+const NEAR: f64 = 0.04;
+
+/// A pose with one leg's two bones turned otherwise.
+struct Turned<'a, P> {
+    base: &'a P,
+    bones: [i32; 2],
+    rots: [Quat; 2],
+}
+
+impl<P: Pose> Pose for Turned<'_, P> {
+    fn parent(&self, bone: i32) -> i32 {
+        self.base.parent(bone)
+    }
+    fn pose(&self, bone: i32) -> Xform {
+        let mut pose = self.base.pose(bone);
+        if let Some(n) = self.bones.iter().position(|&b| b == bone) {
+            pose.rows = basis_from_quat(self.rots[n]);
+        }
+        pose
+    }
+    fn rot(&self, bone: i32) -> Quat {
+        match self.bones.iter().position(|&b| b == bone) {
+            Some(n) => self.rots[n],
+            None => self.base.rot(bone),
+        }
+    }
+    fn set_rot(&mut self, bone: i32, q: Quat) {
+        if let Some(n) = self.bones.iter().position(|&b| b == bone) {
+            self.rots[n] = q;
+        }
+    }
+    fn set_pos(&mut self, _bone: i32, _at: Vec3) {}
+}
+
+/// What is known of a leg in a frame to come.
+struct Next {
+    /// How far the body goes until then.
+    goes: Vec3,
+    /// The floor in the figure, and the height an ankle has over it.
+    floor: Option<f64>,
+    under: f64,
+    /// Where the foot is held by then, or how far it is still off its leg; and how much higher it is held.
+    holds: Option<Vec3>,
+    off: Vec3,
+    held: f32,
+}
+
 /// How far an ankle `under` its height is lifted: all of it well under, none well over, [`SOFT`] metres of blend.
 fn lifted(under: f64) -> f64 {
     if under > 20.0 * SOFT {
@@ -183,12 +243,19 @@ impl Legs {
     pub fn drop_word(&mut self) {
         self.drawn_feet = Default::default();
         self.sunk = 0.0;
+        self.word_at = None;
     }
 
     /// Starts the second track of a leg that has none where the first one stood before this frame, turning as fast:
     /// getting off a wall in mid-stride it would else stop dead, or leap as the first one does. Call it before [`Legs::last_word`].
-    pub fn word_from(&mut self, limit: &TurnLimit) {
+    pub fn word_from(&mut self, limit: &TurnLimit, dt: f64) {
         for (leg, foot) in self.floor_legs.iter().zip(&mut self.drawn_feet) {
+            foot.ahead = if limit.tune.last_accel > 0.0 && dt > 0.0 {
+                limit.coming(leg.upper, dt).zip(limit.coming(leg.lower, dt))
+            } else {
+                None
+            }
+            .map(|(upper, lower)| [upper, lower]);
             if foot.tracks.is_none()
                 && let (Some(upper), Some(lower)) =
                     (limit.before(leg.upper), limit.before(leg.lower))
@@ -206,7 +273,7 @@ impl Legs {
             ..*tune
         };
         for k in 0..self.floor_legs.len().min(LEGS) {
-            let bone = self.floor_legs[k].foot;
+            let (bone, rest) = (self.floor_legs[k].foot, self.floor_legs[k].foot_rest);
             if tune.accel <= 0.0 {
                 self.drawn_feet[k].shoe = None;
                 continue;
@@ -214,7 +281,52 @@ impl Legs {
             let pose = p.rot(bone);
             self.save_once(bone, pose);
             let shoe = self.drawn_feet[k].shoe.get_or_insert(Track::at(pose));
-            p.set_rot(bone, shoe.step(pose, &tune, dt));
+            let was = shoe.drawn();
+            shoe.step(pose, &tune, dt);
+            p.set_rot(bone, shoe.stop_folding(was, rest, pose, &tune, dt));
+        }
+    }
+
+    /// Where `leg`, `bent` as it will be, has its foot in a frame to come: as [`Legs::last_word`] will put it.
+    fn aim<P: Pose>(
+        &self,
+        mut bent: Turned<P>,
+        leg: &FloorLeg,
+        to_world: &Xform,
+        to_figure: &Xform,
+        tune: &LastWord,
+        next: &Next,
+    ) -> Aim {
+        let knee = chain_pose(&bent, &leg.chain_lower);
+        let ankle_s = knee.xform(leg.end_local);
+        let low = next.floor.map_or(f64::INFINITY, |floor| {
+            to_figure.xform(ankle_s).y as f64 - floor
+        });
+        let up = lifted(next.under - low);
+        let holds = next.holds.filter(|_| low <= tune.height);
+        let off = match holds {
+            Some(at) => {
+                let off = at - (to_world.xform(ankle_s) + next.goes);
+                let off = limit_length(Vec3::new(off.x, 0.0, off.z), tune.reach as f32);
+                off + UP.scale(next.held as f64 + up)
+            }
+            None => next.off + UP.scale(up),
+        };
+        if off.length() > 1e-5 {
+            let ahead = to_figure.affine_inverse().basis_xform(FORWARD);
+            let to_skel = to_world.affine_inverse();
+            let stands = self.stands();
+            pin_to(
+                &mut bent, leg, &knee, ankle_s, to_world, &to_skel, off, ahead, stands,
+            );
+        }
+        let ankle_s = chain_pose(&bent, &leg.chain_lower).xform(leg.end_local);
+        let over = low + off.y as f64 - next.under;
+        Aim {
+            turns: bent.rots,
+            ankle: to_world.xform(ankle_s) + next.goes,
+            over,
+            planted: holds.is_some() || (!tune.on_the_spot && over <= NEAR),
         }
     }
 
@@ -233,6 +345,24 @@ impl Legs {
     ) {
         let to_skel = to_world.affine_inverse();
         let mut deepest = 0.0f64;
+        // How far the body goes in a frame; none when it was moved, or not drawn before.
+        let goes = self
+            .word_at
+            .map(|was| to_world.origin - was)
+            .filter(|step| (step.length() as f64) < JUMPED);
+        if dt > 0.0 {
+            self.word_at = Some(to_world.origin);
+        }
+        // The share of that across the body: a strafing leg is held no stiller than its pose, or it splits the legs.
+        let sideways = goes.map_or(0.0, |step| {
+            let step = to_figure.basis_xform(to_skel.basis_xform(step));
+            let long = (step.x as f64).hypot(step.z as f64);
+            if long > 1e-5 {
+                (step.x as f64).abs() / long
+            } else {
+                0.0
+            }
+        });
         for k in 0..self.floor_legs.len().min(LEGS) {
             let leg: FloorLeg = self.floor_legs[k].clone();
             let bones = [leg.upper, leg.lower];
@@ -253,6 +383,7 @@ impl Legs {
             let mut foot = self.drawn_feet[k];
             let floor_under = raised;
             let raised = raised + foot.clear;
+            let mut wanted = false;
             if dt > 0.0 {
                 // As low as posed: a leg drawn as its mean is bent where the pose's is straight.
                 let posed = floor_y.get(k).map_or(low, |floor| {
@@ -267,7 +398,7 @@ impl Legs {
                     let late = (dt / tune.behind.max(dt)).min(1.0);
                     posed.min(foot.rests + (posed - foot.rests) * late)
                 };
-                let wanted = !tune.on_the_spot && (self.holds[k].is_some() || self.stands_on(k));
+                wanted = !tune.on_the_spot && (self.holds[k].is_some() || self.stands_on(k));
                 foot.since = if wanted { 0.0 } else { foot.since + dt };
                 let stays = !tune.on_the_spot
                     && foot.at.is_some()
@@ -317,9 +448,83 @@ impl Legs {
             let capped = track_tune.last_accel > 0.0;
             let track_tune = track_tune.last();
             let mut tracks = foot.tracks.unwrap_or(smoothed.map(Track::at));
-            for (track, bone) in tracks.iter_mut().zip(bones) {
+            let plans = if capped && dt > 0.0 && dt < PLANS_UNDER && tune.speed > PLANS {
+                foot.ahead.zip(goes)
+            } else {
+                None
+            };
+            let turns = plans.map(|(ahead, goes)| {
+                let next = [0, 1].map(|n: usize| {
+                    let turned =
+                        [0, 1].map(|b| quat_normalized(quat_mul(ahead[b][n], smoothed[b])));
+                    let late = (n + 1) as f64 * dt;
+                    let holds = foot
+                        .at
+                        .filter(|_| wanted || foot.since + late <= tune.behind);
+                    let to_go = (foot.off.length() as f64 - foot.letting * late).max(0.0);
+                    let off = limit_length(foot.off, to_go as f32);
+                    let next = Next {
+                        goes: goes.scale((n + 1) as f64),
+                        floor: floor_y.get(k).map(|floor| *floor as f64),
+                        under: floor_under,
+                        holds,
+                        off,
+                        held: foot.off.y,
+                    };
+                    let bent = Turned {
+                        base: &*p,
+                        bones,
+                        rots: turned,
+                    };
+                    self.aim(bent, &leg, to_world, to_figure, tune, &next)
+                });
+                let high = low + foot.off.y as f64;
+                let [upper, lower] = &tracks;
+                let hip = chain_pose(p, &leg.chain_upper);
+                let knee = chain_pose(p, &leg.chain_lower);
+                let ankle = knee.xform(leg.end_local);
+                let along = |x: &Xform| {
+                    [Vec3::new(1.0, 0.0, 0.0), UP, Vec3::new(0.0, 0.0, 1.0)]
+                        .map(|axis| wide(x.basis_xform(axis)))
+                };
+                let axes = |chain: &[i32]| {
+                    let parents = &chain[..chain.len().saturating_sub(1)];
+                    along(&chain_pose(p, parents))
+                };
+                let seen = to_world.xform(ankle);
+                let now = Aim {
+                    turns: bones.map(|b| p.rot(b)),
+                    ankle: seen,
+                    over: high - floor_under,
+                    planted: foot.at.is_some() || (!tune.on_the_spot && high < NEAR),
+                };
+                let plan = Plan {
+                    aims: [now, next[0], next[1]],
+                    drawn: [upper.drawn(), lower.drawn()],
+                    turning: [upper.turning(dt), lower.turning(dt)],
+                    moves: [
+                        plan::moved(axes(&leg.chain_upper), wide(ankle - hip.origin)),
+                        plan::moved(axes(&leg.chain_lower), wide(ankle - knee.origin)),
+                    ],
+                    world: along(to_world),
+                    up: floor_y.get(k).map(|_| along(to_figure).map(|axis| axis[1])),
+                    seen: foot
+                        .seen
+                        .filter(|was| ((seen - *was).length() as f64) < JUMPED),
+                    goes: ((tune.speed - HOLDS_FROM) / HOLDS_BY).clamp(0.0, 1.0) * (1.0 - sideways),
+                    most: track_tune.last_accel * dt * dt,
+                };
+                plan.solve(&foot.plan.unwrap_or_default())
+            });
+            for (n, (track, bone)) in tracks.iter_mut().zip(bones).enumerate() {
                 let was = track.drawn();
-                let mut q = track.step(p.rot(bone), &track_tune, dt);
+                let mut q = match &turns {
+                    Some(turns) => {
+                        let turn = crate::track::add(track.turning(dt), plan::first(turns, n));
+                        track.turn_by(turn, p.rot(bone), dt)
+                    }
+                    None => track.step(p.rot(bone), &track_tune, dt),
+                };
                 if let Some(knee) = foot.knee.filter(|_| bone == leg.lower && capped) {
                     q = track.stop_straight(was, &knee, &track_tune, dt);
                 }
@@ -370,6 +575,7 @@ impl Legs {
             }
             foot.seen = Some(drawn);
             foot.tracks = Some(tracks);
+            foot.plan = turns.map(|turns| plan::shifted(&turns));
         }
         if dt > 0.0 {
             self.sunk = (deepest - SUNK).max(0.0);
@@ -463,7 +669,7 @@ mod tests {
         let mut limit = TurnLimit::default();
         limit.set_bones(vec![1, 2], vec![false, false]);
         limit.tune.accel = 471.0;
-        legs.word_from(&limit);
+        legs.word_from(&limit, DT);
         assert!(
             legs.drawn_feet[0].tracks.is_none(),
             "nothing to go on from yet"
@@ -477,12 +683,93 @@ mod tests {
             p.set_rot(2, q);
             limit.follow(&mut p, 12.0, DT, -1.0, &[]);
         }
-        legs.word_from(&limit);
+        legs.word_from(&limit, DT);
         let [upper, _] = legs.drawn_feet[0].tracks.unwrap();
         let turn = |a: Quat, b: Quat| 2.0 * quat_dot(a, b).abs().min(1.0).acos();
         // One frame back it stood where it was drawn a frame ago, and that was a real turn.
         assert!(turn(upper.drawn(), was) < 1e-3);
         assert!(turn(upper.drawn(), p.rot(1)) > 0.03);
+    }
+
+    /// How far a walking body's planted foot slides over eight strides, metres, and whether its leg was planned.
+    fn slid(plans: bool, speed: f64) -> (f64, bool) {
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let mut p = leg();
+        let mut legs = Legs {
+            floor_legs: vec![floor_leg()],
+            ..Legs::default()
+        };
+        let track = TrackTune {
+            accel: 27000f64.to_radians(),
+            brake: 0.3,
+            window: 0.065,
+            last_accel: 4000f64.to_radians(),
+            ..TrackTune::default()
+        };
+        let tune = LastWord {
+            height: 0.12,
+            reach: 0.3,
+            release: 0.1,
+            behind: 0.03,
+            speed,
+            track,
+            ..LastWord::default()
+        };
+        let mut limit = TurnLimit::default();
+        limit.set_bones(vec![1, 2], vec![false, false]);
+        limit.tune = track;
+        if !plans {
+            limit.tune.last_accel = 0.0;
+        }
+        let (mut body, mut was) = (0.0f64, 0.0f64);
+        let (mut slid, mut planned) = (0.0, false);
+        let mut seen: Option<Vec3> = None;
+        for n in 0..240 {
+            // Eighteen frames down and going back under the body, twelve swinging forward with a bent knee.
+            let at = n % 30;
+            let down = at < 18;
+            let (turn, bend) = if down {
+                (0.35 - 0.7 * at as f64 / 18.0, 0.0)
+            } else {
+                let half = std::f64::consts::PI * (at - 18) as f64 / 12.0;
+                (-0.35 * half.cos(), -0.9 * half.sin())
+            };
+            p.set_rot(1, quat_axis_angle(x, turn as f32));
+            p.set_rot(2, quat_axis_angle(x, bend as f32));
+            let z = -0.9 * turn.sin();
+            body -= if down && at > 0 { z - was } else { 0.035 };
+            was = z;
+            let mut world = Xform::IDENTITY;
+            let mut figure = Xform::IDENTITY;
+            figure.origin.y = (0.9 * turn.cos() - 1.0) as f32;
+            world.origin = Vec3::new(0.0, figure.origin.y, body as f32);
+            legs.holds[0] = down.then_some(Vec3::default());
+            limit.follow(&mut p, 12.0, DT, -1.0, &[]);
+            legs.save_legs(&p);
+            legs.word_from(&limit, DT);
+            legs.last_word(&mut p, &world, &figure, &[0.0; 2], 0.0, &tune, DT);
+            planned |= legs.drawn_feet[0].plan.is_some();
+            let now = ankle(&p, &world);
+            if let Some(was) = seen.filter(|_| down && at > 4 && n >= 30) {
+                slid += (now.z - was.z).abs() as f64;
+            }
+            seen = Some(now);
+            legs.restore(&mut p);
+            limit.restore(Some(&mut p));
+        }
+        (slid, planned)
+    }
+
+    #[test]
+    fn a_planned_leg_slides_its_planted_foot_less() {
+        let (plain, none) = slid(false, 2.1);
+        let (planned, some) = slid(true, 2.1);
+        println!("slid {plain:.3} m plain, {planned:.3} m planned");
+        assert!(some && !none);
+        assert!(planned < plain, "{planned} against {plain}");
+        let (stood, none) = slid(true, 0.01);
+        assert!(!none, "a standing body's legs are not planned");
+        assert_eq!(stood, slid(false, 0.01).0);
     }
 
     #[test]
@@ -761,6 +1048,44 @@ mod tests {
         legs.last_shoes(&mut p, &tune, DT);
         assert_eq!(p.rot(foot), rest);
         assert!(legs.drawn_feet[0].shoe.is_none());
+    }
+
+    #[test]
+    fn a_shoe_whose_pose_turns_back_does_not_swing_on_and_fold() {
+        let mut p = leg();
+        let foot = floor_leg().foot;
+        let rest = p.rot(foot);
+        let mut legs = Legs {
+            floor_legs: vec![FloorLeg {
+                foot_rest: rest,
+                ..floor_leg()
+            }],
+            ..Legs::default()
+        };
+        let tune = TrackTune {
+            brake: 0.6,
+            last_accel: 28000f64.to_radians(),
+            ..TrackTune::default()
+        };
+        let most = tune.last_accel * DT * DT + 1e-3;
+        let (mut at, mut speed, mut farthest) = (0.0f64, 0.0f64, 0.0f64);
+        for n in 0..40 {
+            // Out to 36 degrees at 12 a frame, and back at once as fast.
+            let out: f64 = [0.0, 12.0, 24.0, 36.0, 24.0, 12.0][n % 6];
+            p.set_rot(
+                foot,
+                quat_axis_angle(Vec3::new(1.0, 0.0, 0.0), out.to_radians() as f32),
+            );
+            legs.last_shoes(&mut p, &tune, DT);
+            let a = crate::track::turn_of(quat_mul(
+                p.rot(foot),
+                [-rest[0], -rest[1], -rest[2], rest[3]],
+            ))[0];
+            assert!((a - at - speed).abs() <= most, "{n}: {a} after {at}");
+            (speed, at) = (a - at, a);
+            farthest = farthest.max(a.to_degrees());
+        }
+        assert!(farthest < 38.5, "{farthest}");
     }
 
     #[test]

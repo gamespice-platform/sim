@@ -40,6 +40,7 @@ pub mod melee;
 pub mod mind;
 pub mod moves;
 pub mod overlay;
+mod plan;
 pub mod reload;
 pub mod secondary;
 pub mod skin;
@@ -317,6 +318,39 @@ pub struct FloorLeg {
     pub chain_foot: Vec<i32>,
     /// The foot's turn in the lower bone's frame at rest.
     pub end_turn: Quat,
+    /// The foot's own turn at rest, off its parent; all 0 is not known.
+    pub foot_rest: Quat,
+}
+
+/// Bends `leg` (its shin's pose `knee`, its ankle `ankle_s`) until its ankle is `shift` off in the world.
+#[allow(clippy::too_many_arguments)]
+fn pin_to<P: Pose>(
+    p: &mut P,
+    leg: &FloorLeg,
+    knee: &Xform,
+    ankle_s: Vec3,
+    to_world: &Xform,
+    to_skel: &Xform,
+    shift: Vec3,
+    ahead: Vec3,
+    stands: bool,
+) {
+    let ankle = to_world.xform(ankle_s);
+    let hip_s = chain_pose(p, &leg.chain_upper).origin;
+    let pole = knee_pole(hip_s, knee.origin, ankle_s, ahead, stands);
+    let knee_w = to_world.xform(knee.origin);
+    let hip_w = to_world.xform(hip_s);
+    let span = knee_w.distance_to(hip_w) as f64 + knee_w.distance_to(ankle) as f64;
+    let target = within_leg(hip_w, ankle + shift, span);
+    two_bone_to(
+        p,
+        leg.upper,
+        leg.lower,
+        leg.end_local,
+        to_skel.xform(target),
+        pole,
+        1.0,
+    );
 }
 
 /// One figure's legs, as `GSHumanoidLegs` (the parts that pose bones).
@@ -350,6 +384,8 @@ pub struct Legs {
     /// How far each foot is up its [`step_clear::StepTune::clearance`], 0 to 1.
     cleared: [f64; 2],
     drawn_feet: [last_word::DrawnFoot; 2],
+    /// Where the body was in the world at the last [`Legs::last_word`].
+    word_at: Option<Vec3>,
     ankles: ankle::Ankles,
 }
 
@@ -379,6 +415,7 @@ impl Default for Legs {
             step: Default::default(),
             cleared: [0.0; 2],
             drawn_feet: Default::default(),
+            word_at: None,
             ankles: ankle::Ankles::default(),
         }
     }
@@ -687,21 +724,9 @@ impl Legs {
             let q = p.rot(bone);
             self.save_once(bone, q);
         }
-        let ankle = to_world.xform(ankle_s);
-        let hip_s = chain_pose(p, &leg.chain_upper).origin;
-        let pole = knee_pole(hip_s, knee.origin, ankle_s, ahead, self.stands());
-        let knee_w = to_world.xform(knee.origin);
-        let hip_w = to_world.xform(hip_s);
-        let span = knee_w.distance_to(hip_w) as f64 + knee_w.distance_to(ankle) as f64;
-        let target = within_leg(hip_w, ankle + shift, span);
-        two_bone_to(
-            p,
-            leg.upper,
-            leg.lower,
-            leg.end_local,
-            to_skel.xform(target),
-            pole,
-            1.0,
+        let stands = self.stands();
+        pin_to(
+            p, leg, knee, ankle_s, to_world, to_skel, shift, ahead, stands,
         );
     }
 
@@ -1171,6 +1196,21 @@ impl TurnLimit {
         for (drawn, &bone) in self.drawn.iter_mut().zip(&self.bones) {
             *drawn = p.rot(bone);
         }
+    }
+
+    /// How a leg bone's even mean turns from now to each of the next two frames, on the poses it already has.
+    pub(crate) fn coming(&self, bone: i32, dt: f64) -> Option<[Quat; 2]> {
+        let n = self.bones.iter().position(|&b| b == bone)?;
+        if self.window <= 0.0 {
+            return None;
+        }
+        let now = quat_inverse(self.even.mean(n, self.window));
+        // A tent `w` wide is the pose `w / 2` ago: each frame ahead takes two off it.
+        let mean = |frames: f64| {
+            self.even
+                .mean(n, (self.window - 2.0 * frames * dt).max(0.0))
+        };
+        Some([1.0, 2.0].map(|frames| quat_normalized(quat_mul(mean(frames), now))))
     }
 
     /// A leg bone as it was drawn, and turned, before the last [`TurnLimit::follow`].

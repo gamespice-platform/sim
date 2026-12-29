@@ -47,6 +47,9 @@ const WINDOW_MOST: f64 = 0.065;
 /// pose turns down, and is thrown up past it.
 const SWING_BRAKE: f64 = 0.15;
 
+/// How far off its rest a shoe may swing past its pose, radians.
+const FOLDS: f64 = 38.0 * std::f64::consts::PI / 180.0;
+
 /// How much harder a leg whose foot has to clear the floor may speed up its turn (1.0: twice as hard).
 const LIFTS: f64 = 1.0;
 
@@ -208,6 +211,19 @@ impl Track {
         self.drawn
     }
 
+    /// The turn it makes in `dt` seconds at the speed it has.
+    pub(crate) fn turning(&self, dt: f64) -> [f64; 3] {
+        scale(self.speed, dt)
+    }
+
+    /// Turns it by `turn` over `dt` seconds, toward `pose`.
+    pub(crate) fn turn_by(&mut self, turn: [f64; 3], pose: Quat, dt: f64) -> Quat {
+        self.drawn = quat_normalized(quat_mul(turned_by(turn), self.drawn));
+        self.posed = pose;
+        self.speed = scale(turn, 1.0 / dt);
+        self.drawn
+    }
+
     /// Call after [`Track::step`]: holds a knee back so that it can stop at straight within `tune.accel`, instead of
     /// swinging through and bending backwards. `straight` is the shin's direction in the thigh's frame when the leg is
     /// straight, `shin` in its own, `hinge` the axis (thigh's frame) it bends about from there; `was` is the rotation
@@ -218,11 +234,7 @@ impl Track {
             return self.drawn;
         }
         let (from, to) = (knee.bend(was).max(0.0), knee.bend(self.drawn));
-        // The quickest a step may close `from` and still stop at straight in `n` steps, each `most` slower.
-        let n = (((1.0 + 8.0 * from / most).sqrt() - 1.0) * 0.5)
-            .ceil()
-            .max(1.0);
-        let least = from - (from / n + most * (n - 1.0) * 0.5);
+        let least = from - closes(from, most);
         if to < least {
             let back = scale(knee.hinge, least - to);
             self.drawn = quat_normalized(quat_mul(turned_by(back), self.drawn));
@@ -230,6 +242,42 @@ impl Track {
         }
         self.drawn
     }
+
+    /// Call after [`Track::step`]: holds a shoe back so that it can stop within `tune.accel` before it is [`FOLDS`] off
+    /// `rest`, or as far as `pose` is, instead of swinging on past a pose that turned back. `was` is the rotation drawn
+    /// before the step; a `rest` of all 0 is not known, and holds nothing.
+    pub fn stop_folding(
+        &mut self,
+        was: Quat,
+        rest: Quat,
+        pose: Quat,
+        tune: &TrackTune,
+        dt: f64,
+    ) -> Quat {
+        let most = tune.accel * dt * dt;
+        if most <= 0.0 || rest == [0.0; 4] {
+            return self.drawn;
+        }
+        let off = |q: Quat| turn_of(quat_mul(q, conj(rest)));
+        let end = length(off(pose)).max(FOLDS);
+        let from = length(off(was));
+        let turn = off(self.drawn);
+        let to = length(turn);
+        let farthest = from + closes((end - from).max(0.0), most);
+        if to > farthest {
+            self.drawn = quat_normalized(quat_mul(turned_by(scale(turn, farthest / to)), rest));
+            self.speed = scale(turn_of(quat_mul(self.drawn, conj(was))), 1.0 / dt);
+        }
+        self.drawn
+    }
+}
+
+/// The quickest a step may close `from` and still stop there in `n` steps, each `most` slower.
+fn closes(from: f64, most: f64) -> f64 {
+    let n = (((1.0 + 8.0 * from / most).sqrt() - 1.0) * 0.5)
+        .ceil()
+        .max(1.0);
+    from / n + most * (n - 1.0) * 0.5
 }
 
 /// How a knee bends, for [`Track::stop_straight`].
@@ -263,7 +311,7 @@ impl Knee {
 /// The sine of the bend a pose tells the hinge from.
 const BENT: f64 = 0.1;
 
-fn wide(v: Vec3) -> [f64; 3] {
+pub(crate) fn wide(v: Vec3) -> [f64; 3] {
     [v.x as f64, v.y as f64, v.z as f64]
 }
 
@@ -276,7 +324,7 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(crate) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -284,24 +332,24 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-fn conj(q: Quat) -> Quat {
+pub(crate) fn conj(q: Quat) -> Quat {
     [-q[0], -q[1], -q[2], q[3]]
 }
 
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(crate) fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
 
-fn scale(a: [f64; 3], s: f64) -> [f64; 3] {
+pub(crate) fn scale(a: [f64; 3], s: f64) -> [f64; 3] {
     [a[0] * s, a[1] * s, a[2] * s]
 }
 
-fn length(a: [f64; 3]) -> f64 {
+pub(crate) fn length(a: [f64; 3]) -> f64 {
     (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
 }
 
 /// The rotation as an axis times its angle, the short way round.
-fn turn_of(q: Quat) -> [f64; 3] {
+pub(crate) fn turn_of(q: Quat) -> [f64; 3] {
     let s = if q[3] < 0.0 { -1.0 } else { 1.0 };
     let v = [q[0] as f64 * s, q[1] as f64 * s, q[2] as f64 * s];
     let n = length(v);
@@ -311,7 +359,7 @@ fn turn_of(q: Quat) -> [f64; 3] {
     scale(v, 2.0 * n.atan2((q[3] as f64 * s).max(0.0)) / n)
 }
 
-fn turned_by(v: [f64; 3]) -> Quat {
+pub(crate) fn turned_by(v: [f64; 3]) -> Quat {
     let n = length(v);
     let k = if n < 1e-9 { 0.5 } else { (n * 0.5).sin() / n };
     quat_normalized([

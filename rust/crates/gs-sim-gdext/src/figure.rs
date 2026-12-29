@@ -165,6 +165,7 @@ fn floor_bones(skeleton: &Gd<Skeleton3D>, parents: &[i32]) -> Vec<FloorLeg> {
                 gs_sim_figure::quat_inverse(rotation_quaternion(&shin.rows)),
                 rotation_quaternion(&shoe.rows),
             ),
+            foot_rest: rotation_quaternion(&xf(&skeleton.get_bone_rest(foot)).rows),
             upper,
             lower,
             end_local,
@@ -642,7 +643,7 @@ impl GSSimLegs {
                     &mut self.poses,
                     &mut self.rots,
                 );
-                self.legs.word_from(&turn.bind().limit);
+                self.legs.word_from(&turn.bind().limit, dt);
                 let floor = if grounded { floor_y.as_slice() } else { &[] };
                 let (world, figure) = (xf(&to_world), xf(&to_figure));
                 self.legs
