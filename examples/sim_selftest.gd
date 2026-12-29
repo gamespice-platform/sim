@@ -76,6 +76,10 @@ func _run() -> void:
 	if GSSim.has(&"bot_table"):
 		BotTableChecks.run(_check)
 		ContactTurnChecks.run(_check)
+	if ClassDB.class_has_method(&"GSSimFcBotTick", &"think_one"):
+		var thought: Array = []
+		preload("res://examples/think_one_checks.gd").run(_check, thought)
+		_check(not thought.is_empty(), "think_one: the checks ran to the end")
 	if GSSim.has(&"rank"):
 		RankChecks.run(_check)
 	if GSSim.has(&"pose") and ClassDB.class_has_method(&"GSSimPoseBlend", &"record"):

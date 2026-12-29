@@ -42,6 +42,13 @@ pub(super) fn longs(of: &Variant) -> PackedInt64Array {
     (0..size(of)).map(|i| int(&at(of, i))).collect()
 }
 
+/// A new array of `like`'s type that holds `one`: a script's typed parameter refuses an untyped array.
+fn one_of(like: &Variant, one: &Gd<Object>) -> Variant {
+    let made = like.call("slice", &[0.to_variant(), 0.to_variant()]);
+    made.call("append", &[one.to_variant()]);
+    made
+}
+
 fn ints(of: &Variant) -> PackedInt32Array {
     of.try_to::<PackedInt32Array>().unwrap_or_default()
 }
@@ -83,15 +90,13 @@ impl GSSimFcBotTick {
         let (Some(mut game), Some(bot)) = (game, bot) else {
             return self.stand_one(mind);
         };
-        // An empty slice keeps the game's array type.
-        let players = game
-            .call("players", &[])
-            .call("slice", &[0.to_variant(), 0.to_variant()]);
-        players.call("append", &[bot.to_variant()]);
-        let minds = varray![&mind].to_variant();
+        let players = one_of(&game.call("players", &[]), &bot);
         let out = varray![&Variant::nil()].to_variant();
         self.open_probe();
-        if let Some(mut world) = self.tick_world(&game, tick) {
+        if let Some(mut world) = self.tick_world(&game, tick)
+            && let Some(state) = self.state_of(&mut world)
+        {
+            let minds = one_of(&state.get("_minds"), &mind);
             self.think_in(&game, &mut world, &players, &minds, (tick, tick_rate), &out);
         }
         self.close_probe();
@@ -227,6 +232,15 @@ impl GSSimFcBotTick {
         }
     }
 
+    /// The world's FcBotState, made when it has none.
+    fn state_of(&self, world: &mut Gd<Object>) -> Option<Gd<Object>> {
+        object(world, "bot_state").or_else(|| {
+            let made = self.script("state").call("new", &[]);
+            world.set("bot_state", &made);
+            as_object(&made)
+        })
+    }
+
     /// FcBotCoast.begin_all.
     #[allow(clippy::too_many_arguments)]
     fn begin_all(
@@ -242,16 +256,8 @@ impl GSSimFcBotTick {
     ) {
         let gate = self.lap_start();
         let bots = self.script("bots");
-        let state = match object(world, "bot_state") {
-            Some(state) => state,
-            None => {
-                let made = self.script("state").call("new", &[]);
-                world.set("bot_state", &made);
-                let Some(state) = as_object(&made) else {
-                    return;
-                };
-                state
-            }
+        let Some(state) = self.state_of(world) else {
+            return;
         };
         let got = self.begin(state.clone(), world, players, minds, tick);
         let native = if got.is_empty() {
