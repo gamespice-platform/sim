@@ -380,7 +380,11 @@ impl GSSimRoundClock {
             }
             FINALE => {
                 if let Some(watch) = watch {
-                    finale(&mut game, watch, elapsed >= read::<f64>(&config, "finale_seconds"));
+                    finale(
+                        &mut game,
+                        watch,
+                        elapsed >= read::<f64>(&config, "finale_seconds"),
+                    );
                 }
             }
             _ => {}

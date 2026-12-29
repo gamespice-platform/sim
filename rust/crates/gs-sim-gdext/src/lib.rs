@@ -996,6 +996,10 @@ mod world_reload;
 
 #[cfg(any(feature = "creature", feature = "survivors"))]
 mod pack_factor;
+#[cfg(feature = "survivors")]
+mod round_clock;
+#[cfg(feature = "survivors")]
+mod round_module;
 #[cfg(feature = "world_hold")]
 mod weapon_fx;
 #[cfg(feature = "world")]
@@ -1114,6 +1118,7 @@ mod zz_prop_carry;
 mod zz_roster;
 #[cfg(feature = "survivors")]
 mod zz_rules;
+mod zz_rules_box;
 mod zz_rules_horde;
 mod zz_rules_waves;
 #[cfg(feature = "zombie")]
@@ -1126,14 +1131,6 @@ mod zz_stuck;
 mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
-#[cfg(feature = "survivors")]
-mod round_module;
-#[cfg(feature = "survivors")]
-mod round_clock;
-mod zz_rules;
-mod zz_rules_box;
-mod zz_rules_horde;
-mod zz_rules_waves;
 mod zz_ticks;
 #[cfg(feature = "survivors")]
 mod zz_turn;

@@ -62,7 +62,7 @@ impl GSSimRoundModule {
             };
             let userid = session.get("userid").try_to::<i64>().unwrap_or_default();
             let who = players
-                .get(StringName::from(format!("u{userid}").as_str()))
+                .get(&StringName::from(format!("u{userid}").as_str()))
                 .and_then(|v| v.try_to::<Option<Obj>>().ok().flatten());
             if let Some(mut who) = who {
                 who.set("ping_ms", &session.get("ping_ms"));

@@ -1,3 +1,4 @@
+#![allow(clippy::collapsible_if, clippy::too_many_arguments)]
 //! game-zombie-zone's box effects while they run: each effect's `on_tick`, the hook a developer overrides, forwards
 //! here. `boxes` is the box framework, `fx` the running effect; constants and enum values come from the script.
 
@@ -57,7 +58,13 @@ fn number(boxes: &mut Obj, box_id: &Variant, key: &str, range: &[f64]) -> f64 {
     real(&boxes.call("number", &args))
 }
 /// The survivors within a spot, asked of the native lane with a list gathered once.
-fn within(game: &Obj, survivors: &Variant, centre: Vector3, radius: f64, height: f64) -> Vec<Variant> {
+fn within(
+    game: &Obj,
+    survivors: &Variant,
+    centre: Vector3,
+    radius: f64,
+    height: f64,
+) -> Vec<Variant> {
     let Some(mut lane) = obj(game, "survivors_lane") else {
         return Vec::new();
     };
@@ -254,8 +261,8 @@ impl GSSimZzBoxRules {
         };
         let player = player_of(&mut game, &name_of(&at(&fx, "who")));
         let time = now(&mut game);
-        let mut player = match player {
-            Some(mut p) if alive(&mut p) => p,
+        let mut player = match player.map(|mut p| (alive(&mut p), p)) {
+            Some((true, p)) => p,
             _ => {
                 put(&mut fx, "until", time);
                 return;
@@ -421,7 +428,7 @@ impl GSSimZzBoxRules {
             return;
         };
         let data = data_of(&fx);
-        let mut carriers = at(&data, "carriers");
+        let carriers = at(&data, "carriers");
         let radius = real(&at(&data, "radius"));
         let contagion = real(&at(&data, "contagion")) * delta;
         let survivors = game.call("survivors", &[]);
@@ -430,8 +437,8 @@ impl GSSimZzBoxRules {
         while i > 0 {
             i -= 1;
             let id = carriers.call("get", &[i.to_variant()]);
-            let mut carrier = match player_of(&mut game, &id) {
-                Some(mut p) if alive(&mut p) => p,
+            let mut carrier = match player_of(&mut game, &id).map(|mut p| (alive(&mut p), p)) {
+                Some((true, p)) => p,
                 _ => {
                     carriers.call("remove_at", &[i.to_variant()]);
                     continue;
@@ -514,13 +521,14 @@ impl GSSimZzBoxRules {
         };
         let mut data = data_of(&fx);
         let time = now(&mut game);
-        let mut player = match player_of(&mut game, &at(&data, "player")) {
-            Some(mut p) if alive(&mut p) => p,
-            _ => {
-                put(&mut fx, "until", time);
-                return;
-            }
-        };
+        let mut player =
+            match player_of(&mut game, &at(&data, "player")).map(|mut p| (alive(&mut p), p)) {
+                Some((true, p)) => p,
+                _ => {
+                    put(&mut fx, "until", time);
+                    return;
+                }
+            };
         let feet = player
             .call("feet", &[])
             .try_to::<Vector3>()
@@ -601,7 +609,14 @@ impl GSSimZzBoxRules {
     }
 
     #[func]
-    fn fire(boxes: Obj, fx: VarDictionary, mut player: Obj, delta: f64, linger: f64, kind: Variant) {
+    fn fire(
+        boxes: Obj,
+        fx: VarDictionary,
+        mut player: Obj,
+        delta: f64,
+        linger: f64,
+        kind: Variant,
+    ) {
         crate::calls::hit("GSSimZzBoxRules.fire");
         if let Some(mut game) = obj(&boxes, "game") {
             let until = real(&player.get("burning_until")).max(now(&mut game) + linger);
@@ -633,7 +648,10 @@ impl GSSimZzBoxRules {
         let switched = seen.get(&id).is_some_and(|before| before != held);
         seen.set(&id, &held);
         let moving = obj(&controller, "state").is_some_and(|state| {
-            let velocity = state.get("velocity").try_to::<Vector3>().unwrap_or_default();
+            let velocity = state
+                .get("velocity")
+                .try_to::<Vector3>()
+                .unwrap_or_default();
             velocity.length() as f64 > real(&at(&data, "still_speed"))
         });
         if !(switched || player.get("previous_fire").booleanize() || moving) {
