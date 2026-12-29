@@ -19,6 +19,8 @@ impl AsRef<[u8]> for Payload {
 pub struct GSSimSnapshotHold {
     held: RefCell<Hold<Payload>>,
     dropped: std::cell::Cell<i64>,
+    last_msec: std::cell::Cell<u64>,
+    stall_frame: std::cell::Cell<i64>,
 }
 
 #[godot_api]
@@ -29,6 +31,29 @@ impl GSSimSnapshotHold {
     fn hold(&self, payload: PackedByteArray) -> bool {
         crate::calls::hit("GSSimSnapshotHold.hold");
         self.held.borrow_mut().push(Payload(payload))
+    }
+
+    /// A client that decodes every snapshot, after it fell behind: a snapshot arriving more than
+    /// `gap_msec` after the last starts a poll that is held, so only its newest tick is decoded.
+    /// 0: not behind, the caller applies it now. 1: held, the first of its poll (queue the flush).
+    /// 2: held.
+    #[func]
+    fn hold_after_gap(&self, payload: PackedByteArray, gap_msec: i64) -> i64 {
+        crate::calls::hit("GSSimSnapshotHold.hold_after_gap");
+        let now = godot::classes::Time::singleton().get_ticks_msec();
+        let frame = godot::classes::Engine::singleton().get_process_frames() as i64;
+        let last = self.last_msec.replace(now);
+        if last != 0 && now.saturating_sub(last) > gap_msec.max(0) as u64 {
+            self.stall_frame.set(frame + 1);
+        }
+        if self.stall_frame.get() != frame + 1 {
+            return 0;
+        }
+        if self.held.borrow_mut().push(Payload(payload)) {
+            1
+        } else {
+            2
+        }
     }
 
     /// The newest tick's snapshots in arrival order; nothing is held after it.
