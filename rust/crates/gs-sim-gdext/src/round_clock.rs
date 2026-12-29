@@ -126,6 +126,7 @@ impl GSSimRoundClock {
 
     #[func]
     fn prop_hunt_check(mut game: Obj, seeking: bool) {
+        crate::calls::hit("GSSimRoundClock.prop_hunt_check");
         const PROPS: i64 = 1;
         const HUNTERS: i64 = 2;
         if obj(&game, "_all").is_none() {
@@ -186,6 +187,7 @@ impl GSSimRoundClock {
 
     #[func]
     fn mystery_check(mut game: Obj, who: Option<Obj>) {
+        crate::calls::hit("GSSimRoundClock.mystery_check");
         const BYSTANDERS: i64 = 1;
         const MURDERERS: i64 = 2;
         if !read::<bool>(&game, "authoritative")
@@ -292,6 +294,7 @@ impl GSSimRoundClock {
 
     #[func]
     fn hide_seek_check(mut game: Obj, seeking: bool, round: Option<Obj>, tuning: VarDictionary) {
+        crate::calls::hit("GSSimRoundClock.hide_seek_check");
         const HIDERS: i64 = 1;
         const SEEKERS: i64 = 2;
         let (hiders, seekers) = match round {
@@ -330,6 +333,7 @@ impl GSSimRoundClock {
     /// The course's clock ran out, or nobody is still on it.
     #[func]
     fn course_is_over(game: Obj, watch: Option<Obj>) -> bool {
+        crate::calls::hit("GSSimRoundClock.course_is_over");
         read::<f64>(&game, "course_elapsed")
             >= limit(&game, "course_doc", "course_seconds", "wo_course_seconds")
             || watch.is_some_and(|mut w| {
