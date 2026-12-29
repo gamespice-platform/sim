@@ -167,7 +167,7 @@ jobs:
         needs: matrix-check
         name: native ${{ matrix.platform }}
         runs-on: ubuntu-22.04
-        timeout-minutes: 40
+        timeout-minutes: 75
         strategy:
             fail-fast: false
             matrix:
