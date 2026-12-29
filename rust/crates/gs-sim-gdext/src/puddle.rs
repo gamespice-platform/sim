@@ -1,15 +1,59 @@
 //! Rain puddles. Where they lie is value noise over the ground plane, the same arithmetic as the puddle shader
 //! (gs-weather's `gs_puddle_cover.gdshader`), so what is drawn is what slows and splashes. How full they are is one
-//! number the game sets when its weather changes, on the server and on each client.
+//! number the game sets when its weather changes, on the server and on each client. With `drift_to` they fill in
+//! the rain and dry after it, worked out from the clock when asked, so nothing runs per tick.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{PoisonError, RwLock};
+use std::time::Instant;
 
 use godot::prelude::*;
 
 /// Less water than this is no puddle.
 const MIN_LEVEL: f32 = 0.05;
 
-static LEVEL: AtomicU32 = AtomicU32::new(0);
+/// Seconds from dry ground to brimming, and back.
+const FILL_SEC: f32 = 90.0;
+const DRY_SEC: f32 = 240.0;
+
+#[derive(Clone, Copy)]
+struct Water {
+    from: f32,
+    to: f32,
+    /// None: the water stands at `to`.
+    since: Option<Instant>,
+}
+
+impl Water {
+    fn now(&self) -> f32 {
+        match self.since {
+            Some(since) => drift(self.from, self.to, since.elapsed().as_secs_f32()),
+            None => self.to,
+        }
+    }
+}
+
+static WATER: RwLock<Water> = RwLock::new(Water {
+    from: 0.0,
+    to: 0.0,
+    since: None,
+});
+
+fn water() -> Water {
+    *WATER.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn keep(water: Water) {
+    *WATER.write().unwrap_or_else(PoisonError::into_inner) = water;
+}
+
+/// `from` on its way to `to`, `secs` later.
+fn drift(from: f32, to: f32, secs: f32) -> f32 {
+    if to > from {
+        (from + secs / FILL_SEC).min(to)
+    } else {
+        (from - secs / DRY_SEC).max(to)
+    }
+}
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
@@ -23,7 +67,32 @@ impl GSSimPuddles {
     #[func]
     fn set_level(level: f64) {
         crate::calls::hit("GSSimPuddles.set_level");
-        LEVEL.store((level.clamp(0.0, 1.0) as f32).to_bits(), Ordering::Relaxed);
+        keep(Water {
+            from: 0.0,
+            to: level.clamp(0.0, 1.0) as f32,
+            since: None,
+        });
+    }
+
+    /// The weather wants `level` of water, and has for `age_sec` (a late joiner is that far along).
+    #[func]
+    fn drift_to(level: f64, age_sec: f64) {
+        crate::calls::hit("GSSimPuddles.drift_to");
+        let from = water().now();
+        let to = level.clamp(0.0, 1.0) as f32;
+        let from = drift(from, to, age_sec.max(0.0) as f32);
+        keep(Water {
+            from,
+            to,
+            since: Some(Instant::now()),
+        });
+    }
+
+    /// How full they are at this moment.
+    #[func]
+    fn level() -> f64 {
+        crate::calls::hit("GSSimPuddles.level");
+        f64::from(water().now())
     }
 }
 
@@ -56,12 +125,20 @@ fn lies(x: f32, z: f32, level: f32) -> bool {
 
 /// Whether a puddle lies at (`x`, `z`) now, taken no account of what is overhead.
 pub(crate) fn over(x: f32, z: f32) -> bool {
-    lies(x, z, f32::from_bits(LEVEL.load(Ordering::Relaxed)))
+    lies(x, z, water().now())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fills_and_dries_over_time() {
+        assert_eq!(drift(0.0, 1.0, 45.0), 0.5);
+        assert_eq!(drift(0.0, 0.4, 900.0), 0.4);
+        assert_eq!(drift(1.0, 0.0, 120.0), 0.5);
+        assert_eq!(drift(0.3, 0.0, 900.0), 0.0);
+    }
 
     #[test]
     fn more_water_covers_more_ground() {
