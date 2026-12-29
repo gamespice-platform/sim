@@ -45,6 +45,9 @@ pub struct Rig {
     /// The head's and chest's rest rotations in skeleton space.
     pub head_rest: Quat,
     pub chest_rest: Quat,
+    /// The upper arms and the forearms, left and right, -1 for none.
+    pub arms: [i32; 2],
+    pub elbows: [i32; 2],
 }
 
 impl Default for Rig {
@@ -53,6 +56,8 @@ impl Default for Rig {
             hips: -1,
             head_rest: [0.0, 0.0, 0.0, 1.0],
             chest_rest: [0.0, 0.0, 0.0, 1.0],
+            arms: [-1; 2],
+            elbows: [-1; 2],
         }
     }
 }
@@ -158,9 +163,148 @@ impl Brace {
     }
 }
 
+/// Seconds the shoulders rise behind the chest, as a share of a breath.
+const LIFT_LATE: f64 = 0.06;
+/// How much of a breath's lift empty arms show: they hang from the shoulders, and all of it opened them like wings.
+const BARE_LIFT: f64 = 0.4;
+/// Degrees off straight down an empty arm hangs, clear of the hips and thighs.
+const ARM_HANG_DEG: f64 = 15.0;
+/// The share of a hit's shrug that empty hands show: no gun holds the arms, so all of it raised them like wings.
+const BARE_SHRUG: f64 = 0.2;
+/// Seconds a hit is remembered, so that the next one in a burst adds to it and does not replay it.
+const SORE_SECONDS: f64 = 0.8;
+/// The jolt's spring, and the start speed per degree and rad/s that reaches its peak (zeta 0.55).
+const JOLT_W: f64 = 13.0;
+const JOLT_KICK: f64 = 1.0 / 0.525;
+/// How slowly the shoulders come down after a brace, against how they went up.
+const RELEASE_W: f64 = 6.0;
+
+/// A body that lives instead of repeating: it settles on one leg and then the other for as long as it likes, no two
+/// breaths are the same, and now and then it looks aside. Everything is drawn from the seed and a count, so a
+/// figure is the same in every run.
+#[derive(Clone, Copy, Default)]
+struct Life {
+    /// How much of it, 0 (off: a sine for the weight, equal breaths) to 1, and the most it looks aside in degrees.
+    amount: f64,
+    glance_deg: f64,
+    /// The breath: where in it, how many there were, how deep this one is and how long.
+    breath: f64,
+    breaths: u64,
+    deep: f64,
+    pace: f64,
+    /// The weight, -1 on the left leg to 1 on the right: where it goes, the pelvis there, then the chest after it.
+    stance: f64,
+    stance_left: f64,
+    stances: u64,
+    hips: [f64; 2],
+    chest: [f64; 2],
+    /// The look aside, degrees left and up, and what is left of it (or of the wait for the next).
+    look: [f64; 2],
+    look_left: f64,
+    looks: u64,
+    yaw: [f64; 2],
+    pitch: [f64; 2],
+}
+
+impl Life {
+    /// `(roll + 1) / 2` between `least` and `most`.
+    fn pick(seed: u64, k: u64, least: f64, most: f64) -> f64 {
+        lerpf(least, most, 0.5 * (roll_of(seed, k) + 1.0))
+    }
+
+    fn start(&mut self, seed: u64) {
+        let (amount, glance_deg) = (self.amount, self.glance_deg);
+        let side = if roll_of(seed, 200) < 0.0 { -1.0 } else { 1.0 };
+        *self = Life {
+            amount,
+            glance_deg,
+            breath: Self::pick(seed, 201, 0.0, 1.0),
+            deep: 1.0,
+            pace: 1.0,
+            stance: side * Self::pick(seed, 202, 0.5, 1.0),
+            stance_left: Self::pick(seed, 203, 0.5, 4.0),
+            look_left: Self::pick(seed, 204, 1.0, 5.0),
+            ..Life::default()
+        };
+        self.hips[0] = self.stance;
+        self.chest[0] = self.stance;
+    }
+
+    /// `h` more seconds: `breath_seconds` and `shift_seconds` are the middle of what a breath and a stance last.
+    fn step(&mut self, h: f64, seed: u64, breath_seconds: f64, shift_seconds: f64) {
+        self.breath += h / (breath_seconds * self.pace).max(0.2);
+        if self.breath >= 1.0 {
+            self.breath = self.breath.fract();
+            self.breaths += 1;
+            // Every seventh or so is a sigh.
+            let sigh = roll_of(seed, 3000 + self.breaths) > 0.72;
+            self.deep = if sigh {
+                1.4
+            } else {
+                Self::pick(seed, 1000 + self.breaths, 0.65, 1.1)
+            };
+            self.pace = if sigh {
+                1.3
+            } else {
+                Self::pick(seed, 2000 + self.breaths, 0.82, 1.2)
+            };
+        }
+        self.stance_left -= h;
+        if self.stance_left <= 0.0 {
+            self.stances += 1;
+            let k = self.stances;
+            // Mostly onto the other leg; sometimes only a smaller settling on the same one.
+            let side = if roll_of(seed, 4000 + k) < 0.5 {
+                -self.stance.signum()
+            } else {
+                self.stance.signum()
+            };
+            self.stance = side * Self::pick(seed, 5000 + k, 0.25, 1.0);
+            self.stance_left = shift_seconds * Self::pick(seed, 6000 + k, 0.35, 1.3);
+        }
+        spring(&mut self.hips, self.stance, 3.2, 0.9, h);
+        spring(&mut self.chest, self.hips[0], 4.0, 0.8, h);
+        self.look_left -= h;
+        if self.look_left <= 0.0 {
+            self.looks += 1;
+            let k = self.looks;
+            if k % 2 == 1 {
+                let side = roll_of(seed, 7000 + k);
+                self.look = [
+                    side.signum() * lerpf(0.35, 1.0, side.abs()),
+                    0.3 * roll_of(seed, 8000 + k),
+                ];
+                self.look_left = Self::pick(seed, 9000 + k, 0.7, 2.6);
+            } else {
+                self.look = [0.0; 2];
+                self.look_left = Self::pick(seed, 9000 + k, 1.5, 6.0);
+            }
+        }
+        spring(&mut self.yaw, self.look[0], 7.0, 0.85, h);
+        spring(&mut self.pitch, self.look[1], 6.0, 0.9, h);
+    }
+}
+
+/// How each hit throws the body: aside, round and back, a little differently every time.
+#[derive(Clone, Copy, Default)]
+struct Jolt {
+    /// Degrees an ordinary hit throws the chest; 0 is off.
+    deg: f64,
+    hits: u64,
+    /// The hits still felt, counted down over [`SORE_SECONDS`].
+    sore: f64,
+    back: [f64; 2],
+    roll: [f64; 2],
+    yaw: [f64; 2],
+    /// Which shoulder comes up more, -1 to 1.
+    uneven: f64,
+}
+
 /// One figure's springs, filters and clock.
 #[derive(Clone, Copy, Default)]
 pub struct Secondary {
+    life: Life,
+    jolt: Jolt,
     tune: Tune,
     lean: [f64; 2],
     side: [f64; 2],
@@ -197,6 +341,7 @@ pub struct Secondary {
     pelvis: Pelvis,
     /// How much of a gun is held, eased.
     held: f64,
+    arm_rest: f64,
     speed: f64,
     strafe: [f64; 2],
     follow_lean: [f64; 2],
@@ -384,6 +529,7 @@ impl Secondary {
             self.on_floor = m.on_floor;
             self.weight = if m.active { 1.0 } else { 0.0 };
             self.still = Self::rest_at(f64::from(velocity.x.hypot(velocity.z)));
+            self.life.start(self.shape.seed);
         }
         // A varied figure's periods do not divide the script's wrap, so it wraps where no one looks.
         let wrap = if self.shape.variation > 0.0 {
@@ -478,6 +624,8 @@ impl Secondary {
         let sway_to = swing * moving;
         let stride_to = self.stride * moving;
         let quick = 1.0 + 0.2 * self.own(4);
+        let (breath_seconds, shift_seconds) = self.periods();
+        self.jolt.sore *= (-dt / SORE_SECONDS).exp();
         let mut left = dt;
         while left > 0.0 {
             let h = left.min(SUBSTEP);
@@ -487,7 +635,21 @@ impl Secondary {
             spring(&mut self.lag, lag_to, 10.0, 1.0, h);
             spring(&mut self.fold, fold_to, 14.0, 0.75, h);
             let shrug_to = self.brace.step(h);
-            spring(&mut self.shrug, shrug_to, 12.0, 0.75, h);
+            // Shoulders jerk up and sink back; on one spring they dropped as fast as they rose.
+            let shrug_w = if self.jolt.deg > 0.0 && shrug_to < self.shrug[0] {
+                RELEASE_W
+            } else {
+                12.0
+            };
+            spring(&mut self.shrug, shrug_to, shrug_w, 0.75, h);
+            if self.life.amount > 0.0 {
+                self.life.step(h, shape.seed, breath_seconds, shift_seconds);
+            }
+            if self.jolt.deg > 0.0 {
+                spring(&mut self.jolt.back, 0.0, JOLT_W, 0.55, h);
+                spring(&mut self.jolt.roll, 0.0, JOLT_W * 0.8, 0.55, h);
+                spring(&mut self.jolt.yaw, 0.0, JOLT_W * 0.9, 0.55, h);
+            }
             spring(&mut self.snap, 0.0, SNAP_W, 0.5, h);
             if self.arm_deg > 0.0 || self.elbow > 0.0 {
                 spring(&mut self.arm_stride, stride_to, ARM_W, 0.8, h);
@@ -506,7 +668,7 @@ impl Secondary {
     /// `GSHumanoidSecondary.hit`.
     pub fn hit(&mut self, strength: f64) {
         if strength.is_finite() {
-            let s = clampf(strength, 0.0, 2.0);
+            let s = clampf(strength, 0.0, 2.0) * self.throw(clampf(strength, 0.0, 2.0));
             if self.brace_deg > 0.0 {
                 let deg = self.brace_deg * s;
                 // A second hit while braced keeps the shoulders up; it does not drop them to wait again.
@@ -525,6 +687,60 @@ impl Secondary {
             }
             self.snap[1] += self.snap_deg * s * SNAP_W * SNAP_KICK;
         }
+    }
+
+    /// Throws the chest for a hit of `strength`, and gives the share of the head's snap and the brace that goes with it.
+    fn throw(&mut self, strength: f64) -> f64 {
+        if self.jolt.deg <= 0.0 {
+            return 1.0;
+        }
+        let (seed, j) = (self.shape.seed, &mut self.jolt);
+        j.hits += 1;
+        let k = 10_000 + 8 * j.hits;
+        // A body already thrown gives less to the next round, or a burst reads as one hit played three times.
+        let share = Life::pick(seed, k, 0.75, 1.15) / (1.0 + 0.8 * j.sore);
+        j.sore += strength;
+        let side = roll_of(seed, k + 1);
+        let side = side.signum() * lerpf(0.4, 1.0, side.abs());
+        let kick = j.deg * strength * share * JOLT_KICK * JOLT_W;
+        j.back[1] += kick * Life::pick(seed, k + 2, 0.7, 1.1);
+        j.roll[1] += kick * side * 0.8 * 0.55;
+        j.yaw[1] += kick * side * Life::pick(seed, k + 3, 0.5, 1.1) * 0.9;
+        j.uneven = side;
+        share
+    }
+
+    /// Lets a standing body live: weight that settles on one leg for a while and then the other, breaths of their own
+    /// depth and length, and looks aside of up to `glance_deg`. `amount` 0 (the start) is off: a sine and equal breaths.
+    pub fn idle_life(&mut self, amount: f64, glance_deg: f64) {
+        if amount.is_finite() && glance_deg.is_finite() {
+            self.life.amount = clampf(amount, 0.0, 1.0);
+            self.life.glance_deg = clampf(glance_deg, 0.0, 45.0);
+        }
+    }
+
+    /// Degrees the arms of a standing figure without a gun come down from where the clip holds them out, never nearer
+    /// the body than they hang; 0 (the start) is off.
+    pub fn arm_rest(&mut self, deg: f64) {
+        if deg.is_finite() {
+            self.arm_rest = clampf(deg, 0.0, 60.0);
+        }
+    }
+
+    /// Degrees a [`Self::hit`] throws the chest back and to a side of its own; 0 (the start) is off. The rounds of a
+    /// burst add up, each less than the one before, and the shoulders come down slower than they went up.
+    pub fn hit_jolt(&mut self, deg: f64) {
+        if deg.is_finite() {
+            self.jolt.deg = clampf(deg, 0.0, 40.0);
+        }
+    }
+
+    /// Seconds a breath and a weight shift of this figure take.
+    fn periods(&self) -> (f64, f64) {
+        (
+            self.tune.breath_seconds * (1.0 + 0.2 * self.own(0)),
+            self.tune.shift_seconds * (1.0 + 0.25 * self.own(1)),
+        )
     }
 
     /// Degrees a [`Self::hit`] also snaps the head and neck back; 0 (the start) is off.
@@ -583,6 +799,11 @@ impl Secondary {
         self.shrug = [0.0; 2];
         self.snap = [0.0; 2];
         self.brace = Brace::default();
+        self.jolt = Jolt {
+            deg: self.jolt.deg,
+            hits: self.jolt.hits,
+            ..Jolt::default()
+        };
         self.accel = Vec3::default();
         self.yaw_rate = 0.0;
         self.fall = 0.0;
@@ -621,21 +842,37 @@ impl Secondary {
         let into = basis_rotation(to_figure);
         let out = quat_inverse(into);
         let rest = Self::rest_at(speed);
-        let (breath_seconds, shift_seconds) = (
-            t.breath_seconds * (1.0 + 0.2 * self.own(0)),
-            t.shift_seconds * (1.0 + 0.25 * self.own(1)),
-        );
+        let (breath_seconds, shift_seconds) = self.periods();
+        let (life, jolt) = (self.life, self.jolt);
+        let alive = life.amount > 0.0;
         let size = 1.0 + 0.3 * self.own(3);
         let breaths = self.clock / breath_seconds + 0.5 * self.own(2);
-        let (wave, lift) = if self.lift_deg > 0.0 {
+        let (wave, lift) = if alive {
+            let full = lungs(life.breath) * life.deep;
+            let late = lungs((life.breath - LIFT_LATE).max(0.0)) * life.deep;
+            let shown = lerpf(BARE_LIFT, 1.0, self.held);
+            (
+                2.0 * full - 1.0,
+                late * self.lift_deg * size * self.still * shown,
+            )
+        } else if self.lift_deg > 0.0 {
             let full = lungs(breaths);
             (2.0 * full - 1.0, full * self.lift_deg * size * self.still)
         } else {
             ((TAU * breaths).sin(), 0.0)
         };
         let b = wave * t.breath_deg * size * lerpf(0.35, 1.0, rest);
-        let shift = (TAU * (self.clock / shift_seconds + 0.5 * self.own(7))).sin();
-        let s = shift * t.shift_deg * size * rest;
+        // The pelvis goes over a leg first and the chest leans after it; the sine moved both at once.
+        let (shift, chest_shift) = if alive {
+            (life.hips[0], life.chest[0])
+        } else {
+            let pendulum = (TAU * (self.clock / shift_seconds + 0.5 * self.own(7))).sin();
+            (pendulum, pendulum)
+        };
+        let s = chest_shift * t.shift_deg * size * rest;
+        let glance = life.amount * life.glance_deg * self.still;
+        // Eyes on a gun's sights leave them less.
+        let glance = glance * lerpf(1.0, 0.45, self.held);
         let [lean, side, lag, fold, shrug] = [
             self.lean[0],
             self.side[0],
@@ -645,7 +882,10 @@ impl Secondary {
         ];
         let snap = self.snap[0];
         // A jolt throws the chest and head back; a brace curls them in under the shoulders.
-        let (chest_shrug, head_shrug) = if self.brace_deg > 0.0 {
+        let (chest_shrug, head_shrug) = if jolt.deg > 0.0 {
+            // The jolt has thrown the chest already, and a full curl after it read as a second hit.
+            (0.3, -0.25)
+        } else if self.brace_deg > 0.0 {
             (0.3, -0.5)
         } else {
             (-0.5, 0.3)
@@ -658,10 +898,13 @@ impl Secondary {
         let moving = clampf(speed / t.stride_full_speed.max(0.1), 0.0, 1.0);
         let strafe = self.strafe[0];
         let into_strafe = strafe * c.strafe_lean_deg;
-        let fwd_a = 0.45 * chest_lean + 0.5 * fold + 0.4 * b + 1.2 * self.own(8);
-        let fwd_t = 0.35 * chest_lean + 0.4 * fold - b + chest_shrug * shrug;
-        let roll_a = 0.5 * chest_side + s + 0.45 * into_strafe + 1.5 * self.own(9);
-        let roll_t = 0.3 * chest_side - 1.4 * s + 0.55 * into_strafe - 1.5 * self.own(9);
+        let fwd_a =
+            0.45 * chest_lean + 0.5 * fold + 0.4 * b + 1.2 * self.own(8) - 0.4 * jolt.back[0];
+        let fwd_t = 0.35 * chest_lean + 0.4 * fold - b + chest_shrug * shrug - 0.6 * jolt.back[0];
+        let roll_a =
+            0.5 * chest_side + s + 0.45 * into_strafe + 1.5 * self.own(9) + 0.4 * jolt.roll[0];
+        let roll_t = 0.3 * chest_side - 1.4 * s + 0.55 * into_strafe - 1.5 * self.own(9)
+            + 0.6 * jolt.roll[0];
         self.stride = Self::stride_of(pose, thighs, into);
         let counter_stride = lerpf(self.stride * moving, self.chest_stride[0], c.overlap);
         // A held gun keeps the chest on the aim, so it takes back that share of the counter-turn too.
@@ -684,9 +927,18 @@ impl Secondary {
             0.0
         };
         let back_yaw = -0.5 * (hips_yaw + clip_yaw);
-        let yaw_a = -0.6 * self.twist + 0.5 * lag + counter / 3.0 + back_yaw + 1.2 * self.own(5);
-        let yaw_t =
-            -0.4 * self.twist + 0.5 * lag + counter * 2.0 / 3.0 + back_yaw + 1.8 * self.own(5);
+        let yaw_a = -0.6 * self.twist
+            + 0.5 * lag
+            + counter / 3.0
+            + back_yaw
+            + 1.2 * self.own(5)
+            + 0.35 * jolt.yaw[0];
+        let yaw_t = -0.4 * self.twist
+            + 0.5 * lag
+            + counter * 2.0 / 3.0
+            + back_yaw
+            + 1.8 * self.own(5)
+            + 0.65 * jolt.yaw[0];
         let body_fwd = fwd_a + fwd_t;
         let body_roll = roll_a + roll_t - hips_roll;
         let body_yaw = yaw_a + yaw_t;
@@ -696,6 +948,20 @@ impl Secondary {
         // The swing a steadied chest no longer gives the arms goes on at the shoulders.
         let arms = self.arm_stride[0] * self.arm_deg * self.held;
         self.elbows = self.arm_stride[0] * self.elbow * self.held * w;
+        // The struck side's shoulder comes up more, and no breath fills both alike.
+        let uneven = jolt.uneven * 0.3;
+        let (left, right) = if alive {
+            (1.0 + 0.2 * self.own(14), 1.0 - 0.2 * self.own(14))
+        } else {
+            (1.0, 1.0)
+        };
+        let shown = if self.arm_rest > 0.0 {
+            shrug * lerpf(BARE_SHRUG, 1.0, self.held)
+        } else {
+            shrug
+        };
+        let up_left = shown * (1.0 + uneven) + lift * left;
+        let up_right = shown * (1.0 - uneven) + lift * right;
         let turn = |x: f64, y: f64, z: f64| Vec3::new(x as f32, y as f32, z as f32);
         let turns = [
             turn(-fwd_a, yaw_a, -roll_a + hips_roll),
@@ -712,8 +978,8 @@ impl Secondary {
                 gaze_yaw,
                 gaze_roll + 1.5 * self.own(6) + 0.35 * snap,
             ),
-            turn(0.0, arms, -shrug - lift - 1.5 * self.own(12)),
-            turn(0.0, arms, shrug + lift + 1.5 * self.own(13)),
+            turn(0.0, arms, -up_left - 1.5 * self.own(12)),
+            turn(0.0, arms, up_right + 1.5 * self.own(13)),
         ];
         let scale = (w * PI / 180.0) as f32;
         let mut drew = false;
@@ -750,10 +1016,15 @@ impl Secondary {
             }
             drew |= Self::turn_bone(pose, bone, e, into, out);
         }
+        let hang = self.still * (1.0 - self.held) * w;
+        if self.arm_rest > 0.0 && hang > 0.001 {
+            drew |= self.hang_arms(pose, hang, into, out);
+        }
         // Then the eyes: whatever the clip and the layer left the head turned off the facing comes back.
         if c.head_aim > 0.0 && bones[3] >= 0 {
             let off = Self::yaw_off(pose, bones[3], self.rig.head_rest, into).clamp(-60.0, 60.0);
-            let lagging = -lag * t.head_lead * 0.5;
+            // A thrown chest takes the head a little way with it before the eyes come back.
+            let lagging = -lag * t.head_lead * 0.5 + life.yaw[0] * glance + 0.35 * jolt.yaw[0];
             let back = (lagging - off) * c.head_aim * w;
             let neck = if bones[2] >= 0 { 0.5 } else { 0.0 };
             for (bone, part) in [(bones[2], neck), (bones[3], 1.0 - neck)] {
@@ -776,8 +1047,35 @@ impl Secondary {
             };
             self.eyes = Some((self.clock, held));
             let back = clampf(held - seen, -EYES_SLACK_DEG, EYES_SLACK_DEG) * c.head_aim * w;
-            let e = turn(-back * PI / 180.0, 0.0, 0.0);
+            let e = turn((life.pitch[0] * glance * w - back) * PI / 180.0, 0.0, 0.0);
             drew |= Self::turn_bone(pose, bones[3], e, into, out);
+        }
+        drew
+    }
+
+    /// Brings each arm the clip holds out to the side down by up to `arm_rest` degrees times `share`. It is measured on
+    /// the pose as it stands, so a clip that does not key the arm cannot pile it up and an arm that hangs is left alone.
+    fn hang_arms<P: Pose>(&self, pose: &mut P, share: f64, into: Quat, out: Quat) -> bool {
+        let mut drew = false;
+        for (k, sign) in [(0, 1.0), (1, -1.0)] {
+            let (arm, elbow) = (self.rig.arms[k], self.rig.elbows[k]);
+            if arm < 0 || elbow < 0 {
+                continue;
+            }
+            let along = Self::carried(pose, elbow, into) - Self::carried(pose, arm, into);
+            let (x, y, z) = (f64::from(along.x), f64::from(along.y), f64::from(along.z));
+            let long = (x * x + y * y + z * z).sqrt();
+            if long < 1e-4 {
+                continue;
+            }
+            // An arm raised past the level (a wave, a reach) is meant to be there.
+            let lowered = clampf(-y / long / 0.5, 0.0, 1.0);
+            let aside = x.abs().atan2(-y) * 180.0 / PI - ARM_HANG_DEG;
+            let down = clampf(aside, 0.0, self.arm_rest) * lowered * share;
+            // Down is toward the body: about the forward axis, by the side the arm is on.
+            let side = if x == 0.0 { sign } else { x.signum() };
+            let e = Vec3::new(0.0, 0.0, (-side * down * PI / 180.0) as f32);
+            drew |= Self::turn_bone(pose, arm, e, into, out);
         }
         drew
     }
@@ -998,6 +1296,72 @@ mod tests {
             .collect()
     }
 
+    /// A figure that lives, seed `seed`, standing.
+    fn alive(seed: f64) -> Secondary {
+        let mut s = tuned();
+        let mut shape = [0.0; SHAPE_PARAMS];
+        shape[0] = 1.0;
+        shape[1] = seed;
+        s.shape(&shape);
+        s.idle_life(1.0, 10.0);
+        s
+    }
+
+    #[test]
+    fn a_living_stand_repeats_no_stance_and_no_breath() {
+        let mut s = alive(3.0);
+        let (mut stances, mut deeps) = (Vec::new(), Vec::new());
+        let mut jump = 0.0_f64;
+        let mut last: Option<f64> = None;
+        for _ in 0..60 * 60 {
+            s.step(1.0 / 60.0, &standing(Vec3::default()));
+            if stances.last() != Some(&s.life.stance) {
+                stances.push(s.life.stance);
+            }
+            if deeps.last() != Some(&s.life.deep) {
+                deeps.push(s.life.deep);
+            }
+            let full = lungs(s.life.breath) * s.life.deep + s.life.hips[0];
+            jump = jump.max(last.map_or(0.0, |l: f64| (full - l).abs()));
+            last = Some(full);
+        }
+        assert!(stances.len() > 5, "{stances:?}");
+        assert!(stances.iter().any(|x| *x > 0.0) && stances.iter().any(|x| *x < 0.0));
+        assert!(deeps.len() > 6, "{deeps:?}");
+        assert!(jump < 0.1, "a jump of {jump}");
+        let mut again = alive(3.0);
+        for _ in 0..60 * 60 {
+            again.step(1.0 / 60.0, &standing(Vec3::default()));
+        }
+        assert_eq!(again.life.hips, s.life.hips);
+    }
+
+    #[test]
+    fn a_burst_throws_less_each_time_and_never_the_same_way() {
+        let mut s = alive(5.0);
+        s.hit_jolt(9.0);
+        s.step(1.0 / 60.0, &standing(Vec3::default()));
+        let mut kicks = Vec::new();
+        for k in 0..120 {
+            if k % 15 == 0 && k < 60 {
+                let before = s.jolt.yaw[1];
+                s.hit(1.0);
+                kicks.push(s.jolt.yaw[1] - before);
+            }
+            let was = s.jolt.back[0];
+            s.step(1.0 / 60.0, &standing(Vec3::default()));
+            assert!((s.jolt.back[0] - was).abs() < 5.0, "thrown in one frame");
+        }
+        for (k, a) in kicks.iter().enumerate() {
+            assert!(kicks[k + 1..].iter().all(|b| (a - b).abs() > 0.1));
+        }
+        assert!(kicks[3].abs() < kicks[0].abs(), "{kicks:?}");
+        for _ in 0..90 {
+            s.step(1.0 / 60.0, &standing(Vec3::default()));
+        }
+        assert!(s.jolt.back[0].abs() < 0.3 && s.jolt.yaw[0].abs() < 0.3);
+    }
+
     #[test]
     fn a_braced_shrug_comes_after_the_jolt_holds_and_settles() {
         let up = braced(&[0]);
@@ -1067,6 +1431,39 @@ mod shape_tests {
         }
         fn set_pos(&mut self, bone: i32, v: Vec3) {
             self.pos[bone as usize] = v;
+        }
+    }
+
+    #[test]
+    fn an_empty_arm_comes_down_to_a_hang_and_no_further() {
+        let mut s = Secondary::default();
+        s.set_rig(Rig {
+            arms: [4, -1],
+            elbows: [5, -1],
+            ..Rig::default()
+        });
+        let aside = |rig: &Rig8| {
+            let v = Secondary::carried(rig, 5, [0.0, 0.0, 0.0, 1.0])
+                - Secondary::carried(rig, 4, [0.0, 0.0, 0.0, 1.0]);
+            f64::from(v.x).atan2(f64::from(-v.y)) * 180.0 / PI
+        };
+        let level = [0.0, 0.0, 0.0, 1.0];
+        for (out_deg, share, want) in [
+            (45.0_f64, 1.0, 25.0),
+            (-45.0, 1.0, -25.0),
+            (25.0, 1.0, ARM_HANG_DEG),
+            (8.0, 1.0, 8.0),
+            (45.0, 0.0, 45.0),
+            (150.0, 1.0, 150.0),
+        ] {
+            let mut rig = Rig8::new();
+            rig.rot = [level; 8];
+            let a = out_deg * PI / 180.0;
+            rig.pos[5] = Vec3::new(0.3 * a.sin() as f32, -0.3 * a.cos() as f32, 0.0);
+            s.arm_rest(20.0);
+            s.hang_arms(&mut rig, share, level, level);
+            let got = aside(&rig);
+            assert!((got - want).abs() < 0.1, "{out_deg} at {share}: {got}");
         }
     }
 

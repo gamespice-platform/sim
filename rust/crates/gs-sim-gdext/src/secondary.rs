@@ -46,6 +46,8 @@ fn rig_of(skeleton: &Gd<Skeleton3D>, body: &Body) -> Rig {
         hips,
         head_rest: rest("Head"),
         chest_rest: rest("Torso"),
+        arms: ["UpperArm.L", "UpperArm.R"].map(|name| skeleton.find_bone(name)),
+        elbows: ["LowerArm.L", "LowerArm.R"].map(|name| skeleton.find_bone(name)),
     }
 }
 
@@ -142,6 +144,29 @@ impl GSSimSecondary {
     fn head_snap(&mut self, deg: f64) {
         crate::calls::hit("GSSimSecondary.head_snap");
         self.state.head_snap(deg);
+    }
+
+    /// How much a standing figure lives, 0 (the start: a sine and equal breaths) to 1: weight that settles on one leg
+    /// and then the other, breaths of their own depth and length, and looks aside of up to `glance_deg`.
+    #[func]
+    fn idle_life(&mut self, amount: f64, glance_deg: f64) {
+        crate::calls::hit("GSSimSecondary.idle_life");
+        self.state.idle_life(amount, glance_deg);
+    }
+
+    /// Degrees the arms of a standing figure without a gun come down from where the clip holds them out, never nearer
+    /// the body than they hang; 0 (the start) is off.
+    #[func]
+    fn arm_rest(&mut self, deg: f64) {
+        crate::calls::hit("GSSimSecondary.arm_rest");
+        self.state.arm_rest(deg);
+    }
+
+    /// Degrees each `hit` throws the chest back and aside, differently every time and less within a burst; 0 is off.
+    #[func]
+    fn hit_jolt(&mut self, deg: f64) {
+        crate::calls::hit("GSSimSecondary.hit_jolt");
+        self.state.hit_jolt(deg);
     }
 
     /// Degrees a breath in lifts the shoulders at rest; 0 (the start) is off.

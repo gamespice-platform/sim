@@ -161,6 +161,15 @@ impl GSSimFigureMind {
             .set_collision_mask(self.mind.tune.floor_mask as u32);
     }
 
+    /// How fast the standing and crouched idle clips play; 0 (the start) is the authored once a second.
+    #[func]
+    fn idle_rate(&mut self, rate: f64) {
+        crate::calls::hit("GSSimFigureMind.idle_rate");
+        if rate.is_finite() {
+            self.mind.idle_rate = rate.clamp(0.0, 4.0);
+        }
+    }
+
     /// How the figure starts, stops and changes gait, each 0 for off. Leaving a stand with at least [param start_accel]
     /// (m/s2) goes straight into the run or the sprint; slowing by more than [param brake] (m/s2) keeps a sprint
     /// until the run's exit speed, not flashing the run; below [param sprint_min] (m/s) the game's `sprinting` alone is not drawn as a sprint.

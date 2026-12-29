@@ -270,6 +270,8 @@ fn one(on: bool) -> f64 {
 pub struct Mind {
     pub tune: Tune,
     pub gait: Gait,
+    /// How fast the standing and crouched idle clips play; 0 is the script's own, once a second.
+    pub idle_rate: f64,
     pub flags: Flags,
     pub state: State,
     pub crouch_amount: f64,
@@ -699,6 +701,15 @@ impl Mind {
         chosen
     }
 
+    /// The rate of an idle clip.
+    fn idle_pace(&self) -> f64 {
+        if self.idle_rate > 0.0 {
+            self.idle_rate
+        } else {
+            1.0
+        }
+    }
+
     /// The clip for the state and its rate (`_clip_for`).
     fn clip_for(&mut self, m: &Motion, speed: f64) -> (Clip, f64) {
         let f = self.flags;
@@ -760,7 +771,7 @@ impl Mind {
             State::Jump => (Clip::Jump, 1.0),
             State::Fall => (Clip::Fall, 1.0),
             State::Land => (Clip::Land, 1.4),
-            State::CrouchIdle => (Clip::Crouch, 1.0),
+            State::CrouchIdle => (Clip::Crouch, self.idle_pace()),
             State::CrouchWalk => (Clip::CrouchWalk, clampf(speed / 1.6, 0.5, 1.6)),
             State::Walk => {
                 let limit = self.tune.sprint_speed;
@@ -781,7 +792,7 @@ impl Mind {
                 }
             }
             State::Climb => (Clip::Climb, clampf(m.vertical.abs() / 2.5, 0.0, 1.2)),
-            State::Idle => (or_gun(Clip::IdleGun, Clip::Idle), 1.0),
+            State::Idle => (or_gun(Clip::IdleGun, Clip::Idle), self.idle_pace()),
         }
     }
 
@@ -896,6 +907,17 @@ mod tests {
             sprint_min: 3.2,
         };
         mind
+    }
+
+    #[test]
+    fn an_idle_plays_at_its_own_rate_and_a_walk_does_not() {
+        let mut mind = drawn();
+        let m = Motion::default();
+        assert_eq!(mind.step(&m, &now(0.0), clear).rate, 1.0);
+        let walk = mind.clone().step(&m, &now(1.5), clear).rate;
+        mind.idle_rate = 0.35;
+        assert_eq!(mind.step(&m, &now(0.0), clear).rate, 0.35);
+        assert_eq!(mind.step(&m, &now(1.5), clear).rate, walk);
     }
 
     #[test]
