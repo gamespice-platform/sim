@@ -10,7 +10,7 @@ use super::{as_object, int, object};
 pub struct GSSimFcClientBits {}
 
 fn call_if_parented(node: &mut Gd<Object>) {
-    let mut parent = node.call("get_parent", &[]);
+    let parent = node.call("get_parent", &[]);
     if !parent.is_nil() {
         parent.call("remove_child", &[node.to_variant()]);
     }

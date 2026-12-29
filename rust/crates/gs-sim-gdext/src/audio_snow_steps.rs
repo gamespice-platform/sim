@@ -67,10 +67,7 @@ impl SnowSteps {
         if !snow_ground && now.depth < MIN_DEPTH {
             return surface;
         }
-        let Some(mut space) = body
-            .get_world_3d()
-            .and_then(|mut w| w.get_direct_space_state())
-        else {
+        let Some(mut space) = body.get_world_3d().and_then(|w| w.get_direct_space_state()) else {
             return surface;
         };
         let rid = body
@@ -104,10 +101,7 @@ impl SnowSteps {
         if !crate::puddle::over(at.x, at.z) {
             return false;
         }
-        let Some(mut space) = body
-            .get_world_3d()
-            .and_then(|mut w| w.get_direct_space_state())
-        else {
+        let Some(mut space) = body.get_world_3d().and_then(|w| w.get_direct_space_state()) else {
             return false;
         };
         let rid = body

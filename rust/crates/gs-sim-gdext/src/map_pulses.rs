@@ -63,10 +63,11 @@ impl GSSimMapPulses {
             self.held.set(&rows, shared);
         }
         if self.hull != Some((hull, rate)) {
-            if let Some((_, was)) = self.hull {
-                if was > 0 && was != rate {
-                    self.held.rescale(tick, rate as f64 / was as f64);
-                }
+            if let Some((_, was)) = self.hull
+                && was > 0
+                && was != rate
+            {
+                self.held.rescale(tick, rate as f64 / was as f64);
             }
             self.hull = Some((hull, rate));
             let interval = ((seconds * rate as f64).round() as i64).max(1);

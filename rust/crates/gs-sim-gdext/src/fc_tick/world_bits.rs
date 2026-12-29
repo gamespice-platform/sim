@@ -1,8 +1,10 @@
 //! What Fatal Contact's bot world answers (fc_bots_world.gd): weapon classes, places to roam to, how fast a held
 //! weapon's shot flies, and who is heard shooting.
 
+// the derive writes `base: base` for a class whose only field is its base
+#![allow(clippy::redundant_field_names)]
+
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::Script;
 use godot::prelude::*;
 
 use super::{as_object, int, object};
@@ -126,7 +128,7 @@ impl GSSimFcWorldBits {
         let Some(def) = as_object(&arsenal.call("current_def", &[])) else {
             return Variant::nil();
         };
-        let Ok(mut known) = world.get("_projectile_def").try_to::<AnyDictionary>() else {
+        let Ok(known) = world.get("_projectile_def").try_to::<AnyDictionary>() else {
             return Variant::nil();
         };
         let key = def.to_variant();
@@ -135,7 +137,9 @@ impl GSSimFcWorldBits {
             None => {
                 let path = def.get("behaviour_path").stringify().to_string();
                 let shoots = path.ends_with(&behaviour.to_string())
-                    || world.call("_make_lead", &[key.clone()]).booleanize();
+                    || world
+                        .call("_make_lead", std::slice::from_ref(&key))
+                        .booleanize();
                 // The world's own dictionary, written through a call so its types are kept.
                 world
                     .get("_projectile_def")

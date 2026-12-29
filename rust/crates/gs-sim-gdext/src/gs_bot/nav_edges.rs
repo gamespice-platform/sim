@@ -1,8 +1,8 @@
-//! `GSSimBotNavEdges`: `GSBotNav`'s searches for edges between floors (drops, hops, stitches) over one prepared bake,
+//! `GSSimBotNavEdges`: `GSBotNav`'s searches for edges between floors (drops, hops, stitches, lifts) over one prepared bake,
 //! a slice at a time with their own physics rays. The script gives the space and turns what [method take] hands out
 //! into rides.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use godot::classes::{
     NavigationServer3D, PhysicsDirectSpaceState3D, PhysicsPointQueryParameters3D,
@@ -16,6 +16,27 @@ use crate::navpoly::GSSimNavPoly;
 
 /// Polygons or points between two looks at the clock where no ray is cast.
 const LOOK: usize = 64;
+
+/// Metres between samples of the second look along the rims of an island no hop leads out of: a window is narrower
+/// than the first look's step.
+const WAY_OUT_SPACING: f64 = 0.35;
+/// The reaches of that look, nearest first: over a sill onto the ground right behind it.
+const WAY_OUT_REACHES: [f64; 5] = [0.9, 1.6, 2.0, 2.75, 3.5];
+/// Half the width that must be clear to the landing, in metres.
+const WAY_OUT_HALF: f32 = 0.3;
+/// The grid that keeps two ways out apart, so one window does not use them all up.
+const WAY_OUT_APART: f64 = 1.5;
+/// Ways out kept per pair of islands.
+const WAY_OUT_KEPT: usize = 4;
+
+/// Metres past a lift's edge the floor it leads to is looked for.
+const LIFT_EXITS: [f64; 3] = [0.5, 0.9, 1.3];
+const SIDES: [Vec3; 4] = [
+    Vec3::new(1.0, 0.0, 0.0),
+    Vec3::new(-1.0, 0.0, 0.0),
+    Vec3::new(0.0, 0.0, 1.0),
+    Vec3::new(0.0, 0.0, -1.0),
+];
 
 fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
@@ -79,6 +100,23 @@ impl Rays {
     }
 }
 
+/// The islands that no chain of `joined` pairs leads out of to the main island (0).
+fn cut_off(joined: &HashSet<(i32, i32)>, islands: impl Iterator<Item = i32>) -> HashSet<i32> {
+    let mut home = HashSet::from([0]);
+    loop {
+        let more: Vec<i32> = joined
+            .iter()
+            .filter(|(from, to)| home.contains(to) && !home.contains(from))
+            .map(|&(from, _)| from)
+            .collect();
+        if more.is_empty() {
+            break;
+        }
+        home.extend(more);
+    }
+    islands.filter(|i| *i >= 0 && !home.contains(i)).collect()
+}
+
 /// What a drop or a hop may be.
 #[derive(Clone, Default)]
 struct Reach {
@@ -120,6 +158,10 @@ pub struct GSSimBotNavEdges {
     added: usize,
     cells: HashSet<[i64; 6]>,
     joined: HashSet<(i32, i32)>,
+    /// The islands the second look goes round; none during the first.
+    stuck: HashSet<i32>,
+    ways_out: HashMap<(i32, i32), usize>,
+    looked_twice: bool,
     found: Vec<Vector3>,
     stage: Stage,
 }
@@ -153,7 +195,8 @@ impl GSSimBotNavEdges {
         self.stage = Stage::Done;
     }
 
-    /// Starts on the drops or hops: a landing [param min_drop] to [param max_drop] metres below a rim, [param reaches]
+    /// Starts on the drops or hops ([param other_island]; those then look closer round the islands left without a way
+    /// out): a landing [param min_drop] to [param max_drop] metres below a rim, [param reaches]
     /// metres out, looked for every [param spacing] metres. Past [param limit] (0 = none) only an edge that joins two
     /// islands nothing joined yet.
     #[func]
@@ -177,6 +220,9 @@ impl GSSimBotNavEdges {
         self.limit = usize::try_from(limit).unwrap_or(0);
         self.cells.clear();
         self.joined.clear();
+        self.stuck.clear();
+        self.ways_out.clear();
+        self.looked_twice = false;
         self.stage = Stage::Rim(0, 0, 0);
     }
 
@@ -193,6 +239,16 @@ impl GSSimBotNavEdges {
         } else {
             Stage::Done
         };
+    }
+
+    /// Finds the way up of every lift in [param rows], three each: the middle of its top at rest, half its size, and its
+    /// climb as `y`. From its shaft's floor to the floor at the top of each side that has one; [method take] has them.
+    #[func]
+    fn begin_lifts(&mut self, rows: PackedVector3Array) {
+        crate::calls::hit("GSSimBotNavEdges.begin_lifts");
+        for &[top, half, climb] in rows.as_slice().as_chunks::<3>().0 {
+            self.lift(v3(top), v3(half), climb.y);
+        }
     }
 
     /// Works until the search is over (true) or the clock passes [param until_usec] (false; 0 runs it out), at least
@@ -216,6 +272,10 @@ impl GSSimBotNavEdges {
                 Stage::Link(i, pairs) => self.link(&mut rays, i, pairs, until_usec),
             };
             if matches!(self.stage, Stage::Done) {
+                if self.look_again(&rays) {
+                    self.stage = Stage::Rim(0, 0, 0);
+                    continue;
+                }
                 return true;
             }
             if past(until_usec) {
@@ -307,6 +367,28 @@ impl GSSimBotNavEdges {
         ((near - at).length_squared() < 1.0).then_some(near)
     }
 
+    /// Starts the hops' second look, once: finer, along the rims of the islands that lead nowhere. Whether it did.
+    fn look_again(&mut self, rays: &Rays) -> bool {
+        if !self.other_island || self.looked_twice || rays.space.is_none() {
+            return false;
+        }
+        self.looked_twice = true;
+        self.stuck = cut_off(&self.joined, self.island_of.as_slice().iter().copied());
+        self.reach.reaches = WAY_OUT_REACHES.to_vec();
+        self.spacing = WAY_OUT_SPACING;
+        self.cells.clear();
+        !self.stuck.is_empty()
+    }
+
+    /// Whether a body, not only a ray, passes from `rim` to over `spot`.
+    fn wide(rays: &mut Rays, rim: Vec3, spot: Vec3, out: Vec3) -> bool {
+        let over = lift(Vec3::new(spot.x, rim.y, spot.z), 1.0);
+        [-WAY_OUT_HALF, WAY_OUT_HALF].into_iter().all(|side| {
+            let aside = Vec3::new(-out.z * side, 0.0, out.x * side);
+            rays.hit(lift(rim, 1.0) + aside, over + aside).is_none()
+        })
+    }
+
     fn rim(
         &mut self,
         rays: &mut Rays,
@@ -316,6 +398,11 @@ impl GSSimBotNavEdges {
         let count = self.count();
         let mut fresh = true;
         while i < count {
+            if !self.stuck.is_empty() && !self.stuck.contains(&self.island_of.get(i).unwrap_or(-1))
+            {
+                (i, k0, s0) = (i + 1, 0, 0);
+                continue;
+            }
             let slots = self.polygon(i);
             let corners: Vec<Vec3> = self.polys.as_slice()[slots.clone()]
                 .iter()
@@ -365,7 +452,12 @@ impl GSSimBotNavEdges {
         if rays.buried(found) {
             return;
         }
-        let cell = |v: f32| (f64::from(v) / self.spacing).round() as i64;
+        let grid = if self.stuck.is_empty() {
+            self.spacing
+        } else {
+            WAY_OUT_APART
+        };
+        let cell = |v: f32| (f64::from(v) / grid).round() as i64;
         // per pair of islands: two floors a metre apart under one rim must not shadow each other
         let pair = (self.island_at(rim), self.island_at(found));
         let key = [
@@ -386,9 +478,45 @@ impl GSSimBotNavEdges {
         {
             return;
         }
+        if !self.stuck.is_empty() {
+            let kept = self.ways_out.get(&pair).copied().unwrap_or(0);
+            if pair.0 < 0
+                || pair.1 < 0
+                || kept >= WAY_OUT_KEPT
+                || !Self::wide(rays, rim, found, out)
+            {
+                return;
+            }
+            self.ways_out.insert(pair, kept + 1);
+        }
         self.cells.insert(key);
         self.joined.insert(pair);
         self.edge(rim, found);
+    }
+
+    /// The mesh by `at`, no further off than `reach` to the side and `height` up or down.
+    fn by(&self, at: Vec3, reach: f64, height: f32) -> Option<Vec3> {
+        let near = self.near(at).unwrap_or_else(|| self.server(at));
+        (across(near, at) < reach && (near.y - at.y).abs() < height).then_some(near)
+    }
+
+    fn lift(&mut self, top: Vec3, half: Vec3, rise: f32) {
+        // a bake without the lift has the shaft's floor, which lies under it
+        let Some(from) = self
+            .by(top, 0.9, 0.8)
+            .or_else(|| self.by(lift(top, half.y * -2.0), 0.9, 0.8))
+        else {
+            return;
+        };
+        for side in SIDES {
+            let edge = lift(top, rise) + side.scale(f64::from(half.dot(side).abs()));
+            let floor = LIFT_EXITS
+                .iter()
+                .find_map(|&out| self.by(edge + side.scale(out), 0.4, 0.5));
+            if let Some(to) = floor {
+                self.edge(from, to);
+            }
+        }
     }
 
     fn edge(&mut self, from: Vec3, to: Vec3) {
@@ -525,5 +653,18 @@ impl GSSimBotNavEdges {
             }
         }
         Stage::Done
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_island_is_cut_off_until_a_chain_leads_to_the_main_one() {
+        let joined = HashSet::from([(1, 2), (2, 0), (0, 3), (4, 5)]);
+        let mut stuck: Vec<i32> = cut_off(&joined, -1..6).into_iter().collect();
+        stuck.sort_unstable();
+        assert_eq!(stuck, [3, 4, 5]);
     }
 }

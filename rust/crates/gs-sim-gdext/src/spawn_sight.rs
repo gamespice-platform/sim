@@ -182,7 +182,7 @@ impl GSSimSpawnSight {
         let rays = rays.as_slice();
         let drops = drops.filter(|d| d.is_instance_valid() && observer == ours);
         let Some(mut drops) = drops else {
-            for r in rays.chunks_exact(3) {
+            for r in rays.as_chunks::<3>().0 {
                 observer.call(&[r[0].to_variant(), r[1].to_variant(), r[2].x.to_variant()]);
             }
             return;
@@ -192,7 +192,7 @@ impl GSSimSpawnSight {
             return;
         }
         let Ok(mut native) = native else { return };
-        for r in rays.chunks_exact(3) {
+        for r in rays.as_chunks::<3>().0 {
             let (from, dir, far) = (r[0], r[1], r[2].x);
             let seg = dir * far;
             let length = seg.length();

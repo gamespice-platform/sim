@@ -50,7 +50,7 @@ fn world_space(world: Option<Gd<Node3D>>) -> Variant {
     };
     world
         .get_world_3d()
-        .and_then(|mut w| w.get_direct_space_state())
+        .and_then(|w| w.get_direct_space_state())
         .map_or_else(Variant::nil, |s| s.to_variant())
 }
 
@@ -185,7 +185,7 @@ impl GSSimFcSideBits {
             let tag = side_tag(&entities, &game, i);
             let on = !tag.is_empty();
             point.set("enabled", &on.to_variant());
-            let mut tags = point.get("tags");
+            let tags = point.get("tags");
             if on {
                 let mut one: Array<StringName> = Array::new();
                 one.push(&tag);

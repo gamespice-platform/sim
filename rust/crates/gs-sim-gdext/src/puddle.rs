@@ -57,9 +57,7 @@ fn drift(from: f32, to: f32, secs: f32) -> f32 {
 
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
-pub struct GSSimPuddles {
-    base: Base<RefCounted>,
-}
+pub struct GSSimPuddles {}
 
 #[godot_api]
 impl GSSimPuddles {

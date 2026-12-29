@@ -344,7 +344,7 @@ impl GSSimFcBotTick {
             let hill = objectives.and_then(|o| self.hill_of(k, &o));
             let area = hill.as_ref().and_then(|hill| path(hill, &["def", "area"]));
             if let (Some(hill), Some(_)) = (hill, area) {
-                if let Some(mut objective) = self.objective_of(k, world) {
+                if let Some(objective) = self.objective_of(k, world) {
                     // FcControlPoints.aim: beside the bomb target that wins the point, else its area.
                     self.script("points").call(
                         &k.aim,

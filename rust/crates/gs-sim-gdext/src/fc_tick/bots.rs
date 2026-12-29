@@ -84,7 +84,7 @@ impl GSSimFcBotTick {
             return self.stand_one(mind);
         };
         // An empty slice keeps the game's array type.
-        let mut players = game
+        let players = game
             .call("players", &[])
             .call("slice", &[0.to_variant(), 0.to_variant()]);
         players.call("append", &[bot.to_variant()]);

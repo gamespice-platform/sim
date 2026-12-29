@@ -208,7 +208,7 @@ fn cancel(rides: &Gd<Object>, id: i64) {
 
 fn discard(rides: &mut Gd<Object>, reason: GString) {
     count(rides, "discarded");
-    let mut why = rides.get("why_not");
+    let why = rides.get("why_not");
     let key = reason.to_variant();
     let held = why
         .call("get", &[key.clone(), 0.to_variant()])

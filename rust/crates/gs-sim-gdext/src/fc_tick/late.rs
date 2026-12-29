@@ -75,7 +75,7 @@ impl GSSimFcLate {
         {
             if row
                 .get("class")
-                .is_some_and(|c| c.stringify() == GString::from(class_name))
+                .is_some_and(|c| c.stringify() == class_name)
             {
                 let file = row.get("path")?.stringify();
                 let loaded = ResourceLoader::singleton().load(&file)?.upcast::<Object>();
@@ -194,14 +194,14 @@ impl GSSimFcLate {
         if !spacing.get("_looked").booleanize() {
             spacing.set("_looked", &true.to_variant());
             let file = spacing.get("PATH").stringify();
-            if ResourceLoader::singleton().exists(&file) {
-                if let Some(stock) = ResourceLoader::singleton().load(&file) {
-                    let mut stock = stock.upcast::<Object>();
-                    spacing.set("_stock", &stock.to_variant());
-                    if spacing.get("spacing").is_nil() {
-                        let made = stock.call("new", &[]);
-                        spacing.set("spacing", &made);
-                    }
+            if ResourceLoader::singleton().exists(&file)
+                && let Some(stock) = ResourceLoader::singleton().load(&file)
+            {
+                let mut stock = stock.upcast::<Object>();
+                spacing.set("_stock", &stock.to_variant());
+                if spacing.get("spacing").is_nil() {
+                    let made = stock.call("new", &[]);
+                    spacing.set("spacing", &made);
                 }
             }
         }
@@ -545,10 +545,10 @@ impl GSSimFcLate {
         let out = game.get("_sweepers");
         out.clone().call("clear", &[]);
         let drops = object(&game, "drops");
-        if let Some(mut drops) = drops.clone() {
-            if !drops.call("has_work", &[]).booleanize() {
-                return out;
-            }
+        if let Some(mut drops) = drops.clone()
+            && !drops.call("has_work", &[]).booleanize()
+        {
+            return out;
         }
         let table = game.call("state_table", &[]);
         let tick = game.get("_tick");
@@ -858,10 +858,10 @@ impl GSSimFcLate {
         ));
         let rows = fill.call("rows", &[]);
         game.set("_batch_rows", &rows);
-        if game.get("_pc_surfing").booleanize() {
-            if let Some(mut rides) = object(&game, "surf_rides") {
-                rides.call("before_all", &[ids.clone(), players.clone()]);
-            }
+        if game.get("_pc_surfing").booleanize()
+            && let Some(mut rides) = object(&game, "surf_rides")
+        {
+            rides.call("before_all", &[ids.clone(), players.clone()]);
         }
         let Some(mut pre) = object(&game, "_volume_pre") else {
             return;
@@ -899,16 +899,16 @@ impl GSSimFcLate {
         if let Some(mut batch) = object(&game, "_ctl_batch") {
             batch.set("deltas", &deltas);
         }
-        if timing {
-            if let (Some(mut phases), Ok(mut spent)) = (
+        if timing
+            && let (Some(mut phases), Ok(mut spent)) = (
                 phases.clone(),
                 constant(&phases, "native_us").try_to::<PackedInt64Array>(),
-            ) {
-                let at = int(&phases.get("US_FILL")) as usize;
-                if at < spent.len() {
-                    spent[at] += usec() - t_fill;
-                    phases.set("native_us", &spent.to_variant());
-                }
+            )
+        {
+            let at = int(&phases.get("US_FILL")) as usize;
+            if at < spent.len() {
+                spent[at] += usec() - t_fill;
+                phases.set("native_us", &spent.to_variant());
             }
         }
         let Ok(tallies) = fill.call("tallies", &[]).try_to::<PackedInt64Array>() else {
