@@ -3,7 +3,8 @@
 //! A turn rate cap holds a leg behind its pose for as long as the pose is quicker than the cap, and snaps it
 //! on a landing. This follows the pose at any speed and bounds only how fast that speed may
 //! change: a bone matches a steady swing with no lag, and a cut, a landing or a reversal becomes a short curve.
-use gs_sim_math::{Quat, quat_mul, quat_normalized};
+use crate::quat_xform;
+use gs_sim_math::{Quat, Vec3, quat_mul, quat_normalized};
 
 /// How drawn legs follow the pose. All are tunables; `accel` 0 is off.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -34,6 +35,9 @@ pub struct TrackTune {
     /// Metres a second along the ground past which `floor_accel` grows with the square of the speed, as the turn a
     /// stride needs does with its cadence; 0 leaves it.
     pub floor_speed: f64,
+    /// The most any of these gives the leg and the shoe as they are drawn, after everything else turned them
+    /// ([`TrackTune::last`]); 0 is no bound, and leaves the shoe as posed.
+    pub last_accel: f64,
 }
 
 /// The most seconds [`TrackTune::window_speed`] grows the mean to.
@@ -102,6 +106,16 @@ impl TrackTune {
             accel: self.accel * FOLLOWED,
             ..*self
         }
+    }
+
+    /// The tune of the last track before a leg is drawn, whatever its speed or its foot asked for.
+    pub fn last(&self) -> Self {
+        let accel = if self.last_accel > 0.0 {
+            self.accel.min(self.last_accel)
+        } else {
+            self.accel
+        };
+        Self { accel, ..*self }
     }
 
     /// The seconds to take the mean over for a body moving at `speed`.
@@ -193,6 +207,81 @@ impl Track {
         self.speed = scale(turn, 1.0 / dt);
         self.drawn
     }
+
+    /// Call after [`Track::step`]: holds a knee back so that it can stop at straight within `tune.accel`, instead of
+    /// swinging through and bending backwards. `straight` is the shin's direction in the thigh's frame when the leg is
+    /// straight, `shin` in its own, `hinge` the axis (thigh's frame) it bends about from there; `was` is the rotation
+    /// drawn before the step.
+    pub fn stop_straight(&mut self, was: Quat, knee: &Knee, tune: &TrackTune, dt: f64) -> Quat {
+        let most = tune.accel * dt * dt;
+        if most <= 0.0 {
+            return self.drawn;
+        }
+        let (from, to) = (knee.bend(was).max(0.0), knee.bend(self.drawn));
+        // The quickest a step may close `from` and still stop at straight in `n` steps, each `most` slower.
+        let n = (((1.0 + 8.0 * from / most).sqrt() - 1.0) * 0.5)
+            .ceil()
+            .max(1.0);
+        let least = from - (from / n + most * (n - 1.0) * 0.5);
+        if to < least {
+            let back = scale(knee.hinge, least - to);
+            self.drawn = quat_normalized(quat_mul(turned_by(back), self.drawn));
+            self.speed = scale(turn_of(quat_mul(self.drawn, conj(was))), 1.0 / dt);
+        }
+        self.drawn
+    }
+}
+
+/// How a knee bends, for [`Track::stop_straight`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Knee {
+    pub straight: [f64; 3],
+    pub shin: Vec3,
+    pub hinge: [f64; 3],
+}
+
+impl Knee {
+    /// The knee whose shin hangs from `at` in the thigh's frame, bent as `pose` is; none when that is too straight to
+    /// tell which way it bends.
+    pub fn of(at: Vec3, shin: Vec3, pose: Quat) -> Option<Self> {
+        let straight = unit(wide(at))?;
+        let axis = cross(straight, unit(wide(quat_xform(pose, shin)))?);
+        (length(axis) > BENT).then(|| Self {
+            straight,
+            shin,
+            hinge: scale(axis, 1.0 / length(axis)),
+        })
+    }
+
+    /// The bend at `q`, radians; under 0 it bends backwards.
+    fn bend(&self, q: Quat) -> f64 {
+        let shin = wide(quat_xform(q, self.shin));
+        dot(cross(self.straight, shin), self.hinge).atan2(dot(self.straight, shin))
+    }
+}
+
+/// The sine of the bend a pose tells the hinge from.
+const BENT: f64 = 0.1;
+
+fn wide(v: Vec3) -> [f64; 3] {
+    [v.x as f64, v.y as f64, v.z as f64]
+}
+
+fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
+    let n = length(v);
+    (n > 1e-6).then(|| scale(v, 1.0 / n))
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 
 fn conj(q: Quat) -> Quat {
@@ -249,6 +338,7 @@ mod tests {
         window_speed: 0.02,
         floor_accel: 1047.0,
         floor_speed: 5.0,
+        last_accel: 0.0,
     };
 
     fn about_x(a: f64) -> Quat {
@@ -274,6 +364,36 @@ mod tests {
         assert_eq!((clear.brake, clear.accel), (SWING_BRAKE, 100.0));
         assert_eq!((low.brake, low.accel), (0.6, 200.0));
         assert_eq!(tune.swung(5.0).accel, low.accel);
+    }
+
+    #[test]
+    fn a_knee_that_whips_straight_stops_there_instead_of_bending_backwards() {
+        let down = Vec3::new(0.0, -0.45, 0.0);
+        let tune = TrackTune {
+            accel: 28000f64.to_radians(),
+            brake: 0.6,
+            ..TrackTune::default()
+        };
+        let most = tune.accel * DT * DT;
+        // Out to straight at 20 degrees a frame and back at once, as a sprinter's knee does.
+        let poses = (0..24i32).map(|n| ((n - 6).abs().min(6) as f64 * 20.0 + 3.0).to_radians());
+        let knee = Knee::of(down, down, about_x(1.0)).unwrap();
+        assert!(Knee::of(down, down, about_x(0.01)).is_none());
+        for stops in [false, true] {
+            let (mut t, mut speed, mut least) = (Track::at(about_x(2.1)), 0.0, f64::INFINITY);
+            for a in poses.clone() {
+                let was = t.drawn();
+                t.step(about_x(a), &tune, DT);
+                if stops {
+                    t.stop_straight(was, &knee, &tune, DT);
+                }
+                let turn = turn_of(quat_mul(t.drawn(), conj(was)))[0];
+                assert!((turn - speed).abs() <= most + 1e-3, "{turn} after {speed}");
+                speed = turn;
+                least = least.min(knee.bend(t.drawn()));
+            }
+            assert_eq!(least > -1e-3, stops, "bent to {least}");
+        }
     }
 
     #[test]
@@ -357,6 +477,18 @@ mod tests {
             ..TUNE
         };
         assert_eq!(steady.on_floor(10.0).accel, 1047.0);
+    }
+
+    #[test]
+    fn the_last_accel_bounds_what_the_floor_grew_to() {
+        let bound = TrackTune {
+            last_accel: 1100.0,
+            ..TUNE
+        };
+        assert_eq!(bound.on_floor(7.5).last().accel, 1100.0);
+        assert_eq!(bound.last().accel, TUNE.accel);
+        // 0 is no bound.
+        assert_eq!(TUNE.on_floor(7.5).last().accel, 2.25 * 1047.0);
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! [`Legs::hold_feet`] pins the clip's foot, but smoothing the joints afterwards ([`crate::TurnLimit::follow`])
 //! moves the drawn foot off that pin and under the floor. [`Legs::last_word`] puts it back on the drawn legs.
 
-use crate::track::{Track, TrackTune};
+use crate::track::{Knee, Track, TrackTune};
 use crate::{
     BODY_RAISE, FORWARD, FloorLeg, LEGS, Legs, Pose, TurnLimit, UP, chain_pose, flat_length,
     limit_length, move_toward,
@@ -26,6 +26,10 @@ pub(crate) struct DrawnFoot {
     rests: f64,
     /// The upper and lower bone as last drawn; none before the first call and after [`Legs::drop_word`].
     tracks: Option<[Track; 2]>,
+    /// The shoe's own turn as last drawn ([`Legs::last_shoes`]).
+    shoe: Option<Track>,
+    /// How the knee bends, from the last pose bent enough to tell.
+    knee: Option<Knee>,
     /// The ankle as last drawn, in the world, and the seconds it has been stopping on a new hold; [`STOPPING`] once
     /// it stands.
     seen: Option<Vec3>,
@@ -169,6 +173,8 @@ impl Legs {
             if k < LEGS {
                 let leg = &self.floor_legs[k];
                 self.drawn_feet[k].posed = chain_pose(p, &leg.chain_lower).xform(leg.end_local);
+                let knee = Knee::of(p.pose(leg.lower).origin, leg.end_local, p.rot(leg.lower));
+                self.drawn_feet[k].knee = knee.or(self.drawn_feet[k].knee);
             }
         }
     }
@@ -189,6 +195,26 @@ impl Legs {
             {
                 foot.tracks = Some([upper, lower]);
             }
+        }
+    }
+
+    /// Bounds how fast each shoe's own turn speeds up, as its leg's is ([`TrackTune::last_accel`]; 0 leaves it as
+    /// posed). Call it after everything that turns the shoes.
+    pub fn last_shoes<P: Pose>(&mut self, p: &mut P, tune: &TrackTune, dt: f64) {
+        let tune = TrackTune {
+            accel: tune.last_accel,
+            ..*tune
+        };
+        for k in 0..self.floor_legs.len().min(LEGS) {
+            let bone = self.floor_legs[k].foot;
+            if tune.accel <= 0.0 {
+                self.drawn_feet[k].shoe = None;
+                continue;
+            }
+            let pose = p.rot(bone);
+            self.save_once(bone, pose);
+            let shoe = self.drawn_feet[k].shoe.get_or_insert(Track::at(pose));
+            p.set_rot(bone, shoe.step(pose, &tune, dt));
         }
     }
 
@@ -288,9 +314,15 @@ impl Legs {
                 let low = ((foot.clear - foot.low) / SKIM).clamp(0.0, 1.0);
                 track_tune = track_tune.swung(low * strides);
             }
+            let capped = track_tune.last_accel > 0.0;
+            let track_tune = track_tune.last();
             let mut tracks = foot.tracks.unwrap_or(smoothed.map(Track::at));
             for (track, bone) in tracks.iter_mut().zip(bones) {
-                let q = track.step(p.rot(bone), &track_tune, dt);
+                let was = track.drawn();
+                let mut q = track.step(p.rot(bone), &track_tune, dt);
+                if let Some(knee) = foot.knee.filter(|_| bone == leg.lower && capped) {
+                    q = track.stop_straight(was, &knee, &track_tune, dt);
+                }
                 p.set_rot(bone, q);
             }
             // The body carries what the smoothing leaves in the floor; the knee bends at once only for the rest.
@@ -693,6 +725,42 @@ mod tests {
             assert!(n < 12 || under < SUNK, "{n}: {under}");
             legs.restore(&mut p);
         }
+    }
+
+    #[test]
+    fn a_shoe_that_is_flicked_speeds_up_no_faster_than_its_leg() {
+        let mut p = leg();
+        let mut legs = Legs {
+            floor_legs: vec![floor_leg()],
+            ..Legs::default()
+        };
+        let foot = floor_leg().foot;
+        let rest = p.rot(foot);
+        let flicked = quat_axis_angle(Vec3::new(1.0, 0.0, 0.0), 0.6);
+        let mut tune = TrackTune {
+            brake: 0.6,
+            last_accel: 28000f64.to_radians(),
+            ..TrackTune::default()
+        };
+        legs.last_shoes(&mut p, &tune, DT);
+        assert!(quat_dot(p.rot(foot), rest).abs() > 0.99999);
+        let most = tune.last_accel * DT * DT + 1e-3;
+        let (mut at, mut speed) = (0.0, 0.0);
+        for n in 0..40 {
+            p.set_rot(foot, flicked);
+            legs.last_shoes(&mut p, &tune, DT);
+            let a = crate::quat_angle_to(rest, p.rot(foot)) as f64;
+            assert!((a - at - speed).abs() <= most, "{n}: {a} after {at}");
+            speed = a - at;
+            at = a;
+        }
+        assert!(quat_dot(p.rot(foot), flicked).abs() > 0.99999);
+        // 0 leaves it as posed, and starts afresh.
+        tune.last_accel = 0.0;
+        p.set_rot(foot, rest);
+        legs.last_shoes(&mut p, &tune, DT);
+        assert_eq!(p.rot(foot), rest);
+        assert!(legs.drawn_feet[0].shoe.is_none());
     }
 
     #[test]

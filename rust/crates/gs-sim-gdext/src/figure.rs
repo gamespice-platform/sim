@@ -567,6 +567,7 @@ impl GSSimLegs {
             self.on_floor(skeleton.clone(), to_figure, floor_y.clone(), a[9]);
         }
         let mut turned = false;
+        let mut shoes = None;
         if let (Some(tune), Some(turn)) = (tune, turn.as_ref()) {
             let mut turn = turn.clone();
             // A falling leg already keeps out of the floor it comes down on, so the first frame on it has nothing
@@ -621,6 +622,7 @@ impl GSSimLegs {
                 && let Some(mut skeleton) = skeleton.clone()
             {
                 let strides = a[3] as i64 == 1;
+                shoes = Some(tune);
                 let word = LastWord {
                     height: WORD_HEIGHT,
                     reach: if strides {
@@ -678,6 +680,19 @@ impl GSSimLegs {
             self.feet_on_legs(skeleton.clone());
         }
         self.ankles(&skeleton, None);
+        if let (Some(tune), Some(mut skeleton)) = (shoes, skeleton.clone()) {
+            let mut s = Skel::new(
+                &mut skeleton,
+                &self.parents,
+                &mut self.poses,
+                &mut self.rots,
+            );
+            self.legs.last_shoes(&mut s, &tune, dt);
+        }
+        // A shoe held back stays within what its ankle bends.
+        if shoes.is_some() {
+            self.ankles(&skeleton, None);
+        }
         self.legs.holding()
     }
 
@@ -1020,6 +1035,14 @@ impl GSSimTurnLimit {
     fn set_floor_speed(&mut self, speed: f64) {
         crate::calls::hit("GSSimTurnLimit.set_floor_speed");
         self.limit.tune.floor_speed = speed.max(0.0);
+    }
+
+    /// The most a followed leg and its shoe speed up as drawn, radians a second squared, however much more
+    /// [method set_even]'s floor_accel grew to. 0 (the start) is no bound, and leaves the shoes as posed.
+    #[func]
+    fn set_last_accel(&mut self, accel: f64) {
+        crate::calls::hit("GSSimTurnLimit.set_last_accel");
+        self.limit.tune.last_accel = accel.max(0.0);
     }
 
     /// `GSHumanoidTurnLimit.restore`.
