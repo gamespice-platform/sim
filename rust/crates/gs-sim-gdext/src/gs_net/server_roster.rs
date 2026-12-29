@@ -418,7 +418,7 @@ fn said(
     code: i64,
     input: Option<Gd<Object>>,
     result: &mut Gd<Object>,
-    code_state: i64,
+    code_state: Variant,
 ) -> Variant {
     if code != LATE {
         return result.call("success", &[(code == TAKEN).to_variant()]);
@@ -431,7 +431,7 @@ fn said(
     result.call(
         "fail",
         &[
-            code_state.to_variant(),
+            code_state,
             "Input arrived too late.".to_variant(),
             detail.to_variant(),
         ],
@@ -447,7 +447,7 @@ impl GSSimNetServerTick {
         mut buffer: Gd<Object>,
         input: Gd<Object>,
         mut result: Gd<Object>,
-        code_state: i64,
+        code_state: Variant,
     ) -> Variant {
         crate::calls::hit("GSSimNetServerTick.offer_said");
         let code = offer_to(&mut buffer, &input, true);
@@ -461,7 +461,7 @@ impl GSSimNetServerTick {
         buffer: Gd<Object>,
         inputs: AnyArray,
         mut result: Gd<Object>,
-        code_state: i64,
+        code_state: Variant,
     ) -> Variant {
         crate::calls::hit("GSSimNetServerTick.offer_batch_said");
         let last = (!inputs.is_empty()).then(|| inputs.at(inputs.len() - 1));

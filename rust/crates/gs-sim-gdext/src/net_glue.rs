@@ -60,14 +60,15 @@ fn empty_like(typed: &Variant) -> Variant {
     out
 }
 
-fn fail(result: &mut Gd<Object>, code: i64, message: &str) -> Variant {
-    result.call("fail", &[code.to_variant(), message.to_variant()])
+// `code` is a `GSError.CODE_*`, which is a String: it is passed through, never converted.
+fn fail(result: &mut Gd<Object>, code: &Variant, message: &str) -> Variant {
+    result.call("fail", &[code.clone(), message.to_variant()])
 }
 
-fn fail_with(result: &mut Gd<Object>, code: i64, message: &str, detail: &str) -> Variant {
+fn fail_with(result: &mut Gd<Object>, code: &Variant, message: &str, detail: &str) -> Variant {
     result.call(
         "fail",
-        &[code.to_variant(), message.to_variant(), detail.to_variant()],
+        &[code.clone(), message.to_variant(), detail.to_variant()],
     )
 }
 
@@ -216,8 +217,8 @@ impl GSSimNetGlue {
         mut stats: Gd<Object>,
         failed: Variant,
         mut result: Gd<Object>,
-        code_version: i64,
-        code_parse: i64,
+        code_version: Variant,
+        code_parse: Variant,
     ) -> Variant {
         crate::calls::hit("GSSimNetGlue.failed_read");
         stats.call("note_decode_failure", &[]);
@@ -229,7 +230,7 @@ impl GSSimNetGlue {
         } else {
             code_parse
         };
-        result.call("fail", &[code.to_variant(), at(&failed, 1), at(&failed, 2)])
+        result.call("fail", &[code.clone(), at(&failed, 1), at(&failed, 2)])
     }
 
     /// The snapshot codec's failure `code` (stop in the low three bits, index above) as a `GSResult`.
@@ -239,17 +240,17 @@ impl GSSimNetGlue {
         mut result: Gd<Object>,
         code: i64,
         net_vars: Variant,
-        code_parse: i64,
-        code_version: i64,
+        code_parse: Variant,
+        code_version: Variant,
     ) -> Variant {
         crate::calls::hit("GSSimNetGlue.codec_failure");
         let index = -code >> 3;
         match -code & 7 {
-            1 => fail(&mut result, code_parse, "Truncated state header."),
-            2 => fail(&mut result, code_parse, "Truncated state entry."),
+            1 => fail(&mut result, &code_parse, "Truncated state header."),
+            2 => fail(&mut result, &code_parse, "Truncated state entry."),
             3 => fail_with(
                 &mut result,
-                code_version,
+                &code_version,
                 "State references an unknown property index.",
                 &format!(
                     "index {index}, this behaviour has {} — the peers' declarations differ",
@@ -258,7 +259,7 @@ impl GSSimNetGlue {
             ),
             _ => fail_with(
                 &mut result,
-                code_parse,
+                &code_parse,
                 "Truncated property value.",
                 &prop(&at(&net_vars, index), "property").to_string(),
             ),
@@ -664,20 +665,20 @@ impl GSSimNetGlue {
         writer: Variant,
         mut writer_type: Gd<Object>,
         mut result: Gd<Object>,
-        code_invalid: i64,
+        code_invalid: Variant,
     ) -> Variant {
         crate::calls::hit("GSSimNetGlue.encode");
         let name = message.call("type_name", &[]);
         let id = id_in(&mut registry, &name);
         if id < 0 {
             let said = format!("Message type '{name}' is not registered.");
-            return fail(&mut result, code_invalid, &said);
+            return fail(&mut result, &code_invalid, &said);
         }
         let body = writer_type.call("new", &[]);
         message.call("write", std::slice::from_ref(&body));
         if prop(&body, "overflowed").booleanize() {
             let said = format!("Message '{name}' is too large to encode.");
-            return fail(&mut result, code_invalid, &said);
+            return fail(&mut result, &code_invalid, &said);
         }
         registry.call("_frame", &[writer, id.to_variant(), body]);
         success(&mut result, &id.to_variant())
