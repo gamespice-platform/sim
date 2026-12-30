@@ -3,8 +3,11 @@
 //! bindings, the settings and the events between two samples.
 
 use crate::names::{held, names, read, write};
-use godot::classes::{Engine, Input, InputMap};
-use godot::global::wrapf;
+use godot::classes::{
+    Engine, Input, InputEvent, InputEventKey, InputEventMouseMotion, InputEventScreenDrag,
+    InputEventScreenTouch, InputEventWithModifiers, InputMap,
+};
+use godot::global::{Key, wrapf};
 use godot::prelude::*;
 
 names!(Keys {
@@ -63,6 +66,17 @@ names!(Keys {
     look,
     missing = "_missing",
     note_missing = "_note_missing",
+    shift_checked_frame = "_shift_checked_frame",
+    ignore_fn,
+    screen_width = "_screen_width",
+    move_zone,
+    look_last = "_look_last",
+    look_start = "_look_start",
+    look_travel = "_look_travel",
+    look_sensitivity,
+    tap_time,
+    tap_slop,
+    tap_button,
 });
 
 thread_local! { static KEYS: Keys = Keys::default(); }
@@ -279,6 +293,168 @@ fn stick(k: &Keys, sampler: &Obj) -> Vector2 {
     Vector2::new(direction.x, -direction.y) * scaled
 }
 
+fn is_shift(key: &Gd<InputEventKey>) -> bool {
+    key.get_keycode() == Key::SHIFT || key.get_physical_keycode() == Key::SHIFT
+}
+
+/// Whether an event other than Shift's own says Shift is up.
+fn says_shift_up(event: &Gd<InputEvent>) -> bool {
+    let Ok(modified) = event.clone().try_cast::<InputEventWithModifiers>() else {
+        return false;
+    };
+    !modified.is_shift_pressed()
+        && !event
+            .clone()
+            .try_cast::<InputEventKey>()
+            .is_ok_and(|key| is_shift(&key))
+}
+
+/// Whether the engine holds `action` and one of its bindings is Shift.
+fn held_on_shift(pad: &mut Pad, action: &StringName) -> bool {
+    !action.is_empty()
+        && pad.map.has_action(action)
+        && pad.input.is_action_pressed(action)
+        && pad
+            .map
+            .action_get_events(action)
+            .iter_shared()
+            .any(|bound| {
+                bound
+                    .try_cast::<InputEventKey>()
+                    .is_ok_and(|key| is_shift(&key))
+            })
+}
+
+/// Tells the engine Shift is up when `action` hangs on it. The caller has checked `says_shift_up`.
+fn release_shift(pad: &mut Pad, action: &StringName) -> bool {
+    if !held_on_shift(pad, action) {
+        return false;
+    }
+    let mut key = InputEventKey::new_gd();
+    key.set_keycode(Key::SHIFT);
+    key.set_physical_keycode(Key::SHIFT);
+    key.set_pressed(false);
+    pad.input.parse_input_event(&key);
+    true
+}
+
+/// `GSFpsSampler.handle_event`: mouse motion waits for the next sample, a press latches its button.
+fn take_event(k: &Keys, sampler: &mut Obj, event: &Gd<InputEvent>, can_stick: bool) {
+    // Before the suspended test: a menu is where a Shift released elsewhere is first noticed.
+    if can_stick && says_shift_up(event) {
+        let frame = Engine::singleton().get_process_frames() as i64;
+        if read::<i64>(sampler, &k.shift_checked_frame) != frame {
+            write(sampler, &k.shift_checked_frame, frame);
+            if let Ok(actions) = sampler.get(&k.actions).try_to::<AnyDictionary>() {
+                let mut pad = Pad::new();
+                for named in actions.values_array().iter_shared() {
+                    let action = named
+                        .try_to::<StringName>()
+                        .or_else(|_| named.try_to::<GString>().map(|s| StringName::from(&s)));
+                    if action.is_ok_and(|a| release_shift(&mut pad, &a)) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if read::<bool>(sampler, &k.suspended) {
+        return;
+    }
+    if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
+        let waiting: Vector2 = read(sampler, &k.mouse_delta);
+        write(sampler, &k.mouse_delta, waiting + motion.get_relative());
+        return;
+    }
+    if !event.is_pressed() || event.is_echo() {
+        return;
+    }
+    let Ok(actions) = sampler.get(&k.actions).try_to::<AnyDictionary>() else {
+        return;
+    };
+    let pad = Pad::new();
+    let before: i64 = read(sampler, &k.latched);
+    let mut latched = before;
+    for (role, bit) in BUTTONS {
+        if pad
+            .bound(&actions, role)
+            .is_some_and(|action| event.is_action_pressed(&action))
+        {
+            latched |= bit;
+        }
+    }
+    if latched != before {
+        write(sampler, &k.latched, latched);
+    }
+}
+
+/// A finger down takes the stick or the look, whichever half it lands on; a short still look is a tap.
+fn take_touch(k: &Keys, sampler: &mut Obj, touch: &Gd<InputEventScreenTouch>) {
+    let finger = i64::from(touch.get_index());
+    if !touch.is_pressed() {
+        if finger == read::<i64>(sampler, &k.move_finger) {
+            write(sampler, &k.move_finger, -1_i64);
+        } else if finger == read::<i64>(sampler, &k.look_finger) {
+            let button: i64 = read(sampler, &k.tap_button);
+            if button != 0
+                && read::<f64>(sampler, &k.look_elapsed) <= read::<f64>(sampler, &k.tap_time)
+                && read::<f64>(sampler, &k.look_travel) <= read::<f64>(sampler, &k.tap_slop)
+            {
+                let tapped = read::<i64>(sampler, &k.tapped) | button;
+                write(sampler, &k.tapped, tapped);
+            }
+            write(sampler, &k.look_finger, -1_i64);
+        }
+        return;
+    }
+    let at = touch.get_position();
+    let ignore = sampler
+        .get(&k.ignore_fn)
+        .try_to::<Callable>()
+        .unwrap_or_else(|_| Callable::invalid());
+    if ignore.is_valid() && ignore.call(&[at.to_variant()]).booleanize() {
+        return;
+    }
+    let edge = read::<f64>(sampler, &k.screen_width) * read::<f64>(sampler, &k.move_zone);
+    if f64::from(at.x) < edge {
+        if read::<i64>(sampler, &k.move_finger) == -1 {
+            write(sampler, &k.move_finger, finger);
+            write(sampler, &k.move_origin, at);
+            write(sampler, &k.move_current, at);
+        }
+    } else if read::<i64>(sampler, &k.look_finger) == -1 {
+        write(sampler, &k.look_finger, finger);
+        write(sampler, &k.look_last, at);
+        write(sampler, &k.look_start, at);
+        write(sampler, &k.look_travel, 0.0_f64);
+        write(sampler, &k.look_elapsed, 0.0_f64);
+    }
+}
+
+fn take_drag(k: &Keys, sampler: &mut Obj, drag: &Gd<InputEventScreenDrag>) {
+    let at = drag.get_position();
+    if !at.is_finite() || !drag.get_relative().is_finite() {
+        return;
+    }
+    let finger = i64::from(drag.get_index());
+    if finger == read::<i64>(sampler, &k.move_finger) {
+        write(sampler, &k.move_current, at);
+    } else if finger == read::<i64>(sampler, &k.look_finger) {
+        let moved = at - read::<Vector2>(sampler, &k.look_last);
+        write(sampler, &k.look_last, at);
+        let travel = read::<f64>(sampler, &k.look_travel) + f64::from(moved.length());
+        write(sampler, &k.look_travel, travel);
+        let Some(tunables) = held::<Object>(sampler, &k.tunables) else {
+            return;
+        };
+        // The fold multiplies by the mouse's sensitivity; this takes it back out.
+        let scale = read::<f64>(sampler, &k.look_sensitivity)
+            / read::<f64>(&tunables, &k.mouse_sensitivity).max(0.0001);
+        let waiting: Vector2 = read(sampler, &k.mouse_delta);
+        write(sampler, &k.mouse_delta, waiting + moved * scale as f32);
+    }
+}
+
 #[derive(GodotClass)]
 #[class(init, base=RefCounted)]
 pub struct GSSimSampler {
@@ -287,6 +463,50 @@ pub struct GSSimSampler {
 
 #[godot_api]
 impl GSSimSampler {
+    /// `GSFpsSampler.handle_event`: one input event, folded into what the next sample takes.
+    #[func]
+    fn handle_event(&self, mut sampler: Obj, event: Option<Gd<InputEvent>>, can_stick: bool) {
+        crate::calls::hit("GSSimSampler.handle_event");
+        if let Some(event) = event {
+            KEYS.with(|k| take_event(k, &mut sampler, &event, can_stick));
+        }
+    }
+
+    /// `GSFpsTouchSampler.handle_event`: fingers here, every other event as `handle_event`.
+    #[func]
+    fn handle_touch_event(&self, mut sampler: Obj, event: Option<Gd<InputEvent>>, can_stick: bool) {
+        crate::calls::hit("GSSimSampler.handle_touch_event");
+        let Some(event) = event else {
+            return;
+        };
+        KEYS.with(|k| {
+            if read::<bool>(&sampler, &k.suspended) {
+                return;
+            }
+            if let Ok(touch) = event.clone().try_cast::<InputEventScreenTouch>() {
+                take_touch(k, &mut sampler, &touch);
+            } else if let Ok(drag) = event.clone().try_cast::<InputEventScreenDrag>() {
+                take_drag(k, &mut sampler, &drag);
+            } else {
+                take_event(k, &mut sampler, &event, can_stick);
+            }
+        });
+    }
+
+    /// `GSFpsSampler.release_stuck_shift` for one action of the game's own.
+    #[func]
+    fn release_stuck_shift(
+        &self,
+        event: Option<Gd<InputEvent>>,
+        action: StringName,
+        can_stick: bool,
+    ) -> bool {
+        crate::calls::hit("GSSimSampler.release_stuck_shift");
+        can_stick
+            && event.is_some_and(|e| says_shift_up(&e))
+            && release_shift(&mut Pad::new(), &action)
+    }
+
     /// Fills one tick's `GSFpsCommand` from the devices and takes what waited on the sampler.
     #[func]
     fn sample(&self, mut sampler: Obj, mut command: Obj, delta: f64) {

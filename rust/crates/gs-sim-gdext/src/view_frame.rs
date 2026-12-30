@@ -16,6 +16,7 @@ use crate::names::{alive, names, read, read_array};
 use crate::scope_glass::{self, Dials};
 use crate::stock::Stock;
 use crate::weapon_cycle::GSSimWeaponCycle;
+use crate::weapon_fx::reload_step::GSSimViewReloadStep;
 
 type Obj = Gd<Object>;
 
@@ -991,6 +992,14 @@ pub struct GSSimViewModelFrame {
 
 #[godot_api]
 impl GSSimViewModelFrame {
+    /// `AwViewModel._process`: the reload and the switch between two ticks, then `advance`.
+    #[func(gd_self)]
+    fn frame(this: Gd<Self>, view: Gd<Node3D>, delta: f64) {
+        crate::calls::hit("GSSimViewModelFrame.frame");
+        GSSimViewReloadStep::smooth(view.clone());
+        Self::advance(this, view, delta);
+    }
+
     /// `AwViewModel.advance`: one frame of the view, [param delta] seconds long.
     #[func(gd_self)]
     fn advance(this: Gd<Self>, view: Gd<Node3D>, delta: f64) {

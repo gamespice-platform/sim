@@ -339,7 +339,7 @@ impl GSSimViewReloadStep {
 
     /// Once a frame: the reload and the switch moved on by the part of a tick that has run since the simulation set them.
     #[func]
-    fn smooth(mut view: Gd<Node3D>) {
+    pub(crate) fn smooth(mut view: Gd<Node3D>) {
         crate::calls::hit("GSSimViewReloadStep.smooth");
         let into = Engine::singleton().get_physics_interpolation_fraction();
         KEYS.with(|k| {

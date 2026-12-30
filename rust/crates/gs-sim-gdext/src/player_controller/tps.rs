@@ -16,6 +16,10 @@ const ZOOM: i64 = 1 << 8;
 const FLOOR_BIAS: f32 = -2.0;
 
 names!(Keys {
+    state,
+    rig,
+    rotate_body,
+    was_on_floor = "_was_on_floor",
     velocity,
     facing,
     target_facing,
@@ -71,6 +75,9 @@ thread_local! { static KEYS: Keys = Keys::default(); }
 type Obj = Gd<Object>;
 
 /// One player's moving numbers, read from a `GSTpsState` and written back after the step.
+/// `GSPlayerIntent.Btn.ABILITY_3`, the shoulder swap.
+const SWAP_SHOULDER: i64 = 1 << 11;
+
 struct Mover {
     velocity: Vector3,
     facing: f64,
@@ -353,6 +360,48 @@ impl GSSimTps {
             }
             body.is_on_floor()
         })
+    }
+
+    /// `GSTpsController._apply_intent`: the shoulder, the tick, and `grounded_changed` on an edge.
+    #[func]
+    fn apply(
+        &self,
+        mut controller: Gd<Object>,
+        body: Option<Gd<CharacterBody3D>>,
+        intent: Option<Gd<Object>>,
+        delta: f64,
+    ) {
+        crate::calls::hit("GSSimTps.apply");
+        let Some(body) = body else {
+            return;
+        };
+        let read_all = KEYS.with(|k| {
+            let mut state = held::<Object>(&controller, &k.state)?;
+            let tunables = held::<Object>(&controller, &k.tunables)?;
+            // The look is applied in the tick, so a replayed command turns the camera as the live one did.
+            let swaps = intent
+                .as_ref()
+                .is_some_and(|i| read::<i64>(i, &k.pressed) & SWAP_SHOULDER != 0);
+            if swaps && held::<Object>(&controller, &k.rig).is_some() {
+                let side: i64 = read(&state, &k.shoulder);
+                write(&mut state, &k.shoulder, -side);
+            }
+            Some((state, tunables, read::<bool>(&controller, &k.rotate_body)))
+        });
+        let Some((state, tunables, rotate_body)) = read_all else {
+            return;
+        };
+        let grounded = self.tick(body, state, intent, tunables, delta, rotate_body);
+        let changed = KEYS.with(|k| {
+            let changed = grounded != read::<bool>(&controller, &k.was_on_floor);
+            if changed {
+                write(&mut controller, &k.was_on_floor, grounded);
+            }
+            changed
+        });
+        if changed {
+            controller.emit_signal("grounded_changed", &[grounded.to_variant()]);
+        }
     }
 
     /// `GSTpsCameraRig.follow`: the rig, its arm and its camera placed for this frame.

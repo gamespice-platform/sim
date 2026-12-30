@@ -10,5 +10,5 @@ mod overlay;
 mod pull;
 #[cfg(feature = "arms")]
 mod push;
-mod reload_step;
+pub(crate) mod reload_step;
 pub(crate) mod world_round;

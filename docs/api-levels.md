@@ -361,3 +361,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 356 | a ready bot is checked against its mind in Rust; the brain's sync methods run only where something changed or a game overrides them. |
 | 357 | `GSSimMapIo.advance`: the clock of a map's logic, calling `GSMapIO._flush` only on a tick an event is due. Fatal Contact's client and server loops read the players, the tick, the sides, the eye height and the level mask here unless a class overrides them |
 | 358 | `GSSimDeathrunDrive.begin_for`; `GSSimDeathrunTick.can_step`, `step_rows`; `GSSimTraps.lethal_at`, `reach_at`; `GSSimCoursePose.carry`: a deathrun walks and steers everybody without a script step in between |
+| 359 | `GSSimSampler.handle_event`, `handle_touch_event`, `release_stuck_shift`: input events reach the samplers without a script step; `GSSimTps.apply`; `GSSimViewModelFrame.frame` |
