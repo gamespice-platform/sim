@@ -9,6 +9,8 @@ use godot::classes::Script as GdScriptRes;
 use godot::prelude::*;
 
 use super::{NAMES, Names, Probe, Script, ask, number, tell, usec, yes};
+use crate::gs_net::input_path::{encode_ack, keep};
+use crate::gs_net::server_roster::inputs_of;
 use crate::names::{alive, read, read_array, read_dict};
 use crate::roster_tick::{field, put};
 use crate::spectate::GSSimSpectate;
@@ -179,8 +181,8 @@ impl Inner {
             return;
         };
         let given = [command.to_variant()];
-        if let Some(inputs) = ask::<Script>(&net, &k.local_inputs, &[]) {
-            tell(&inputs, &k.push, &given);
+        if let Some(mut inputs) = alive::<Object>(&net, &k._local_inputs) {
+            keep(&mut inputs, &command);
         }
         // The snapshots read since the last tick, reconciled once against the newest, before this tick predicts on top.
         let started = usec();
@@ -373,8 +375,8 @@ impl Inner {
         let k = &*self.k;
         let net = alive::<Object>(bridge, &k.net)?;
         let command = self.command(bridge, &net, orders)?;
-        let oldest = ask::<Script>(&net, &k.local_inputs, &[])
-            .and_then(|inputs| ask::<Script>(&inputs, &k.oldest, &[]))
+        let oldest = alive::<Object>(&net, &k._local_inputs)
+            .and_then(|inputs| inputs_of(&inputs)?.get(0)?.try_to::<Script>().ok())
             .and_then(|input| field(&input, &k.tick))
             .unwrap_or(orders.tick);
         let limits = PackedInt64Array::from([
@@ -386,7 +388,7 @@ impl Inner {
             &alive::<Object>(bridge, &k._input_batch)?,
             &k.encode_own,
             &[
-                net.clone().call(&k.encode_ack, &[]),
+                encode_ack(&net).to_variant(),
                 command.to_variant(),
                 oldest.to_variant(),
                 limits.to_variant(),

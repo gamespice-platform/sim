@@ -83,6 +83,23 @@ pub struct GSSimVoteTick {
 
 #[godot_api]
 impl GSSimVoteTick {
+    /// One tick of [param bans] (a `GSVoteBans`): its clock, and the end of a vote whose time ran out.
+    #[func]
+    fn ban(&self, mut bans: Obj, delta: f64) {
+        crate::calls::hit("GSSimVoteTick.ban");
+        let now = num(&bans, "_now") + delta;
+        put(&mut bans, "_now", now);
+        if !flag(&bans, "_open") {
+            return;
+        }
+        let left = num(&bans, "_left") - delta;
+        put(&mut bans, "_left", left);
+        if left <= 0.0 {
+            let why = "not enough yes votes in time".to_variant();
+            bans.call("_finish", &[false.to_variant(), why]);
+        }
+    }
+
     /// One tick of [param director] (a `GSVoteDirector`) and its clock. No borrow is held across a script call, so a
     /// handler may open, close or extend.
     #[func(gd_self)]

@@ -12,6 +12,7 @@ use godot::classes::{CanvasItem, Engine, Font, Input, Node2D, ThemeDb, Time};
 use godot::global::{HorizontalAlignment, Key};
 use godot::prelude::*;
 
+use crate::gs_net::input_path::Kinds;
 use crate::names::{alive, names, read, write};
 
 names!(Keys {
@@ -33,7 +34,6 @@ struct Wire {
     command: Gd<Object>,
     writer: Gd<Object>,
     reader: Gd<Object>,
-    input: Gd<Object>,
 }
 
 /// A player's disc position `alpha` of the way through its last tick; see `TplGame.Player.drawn_position`.
@@ -88,20 +88,26 @@ fn centred(canvas: &mut Gd<CanvasItem>, font: &Gd<Font>, at: Vector2, text: &GSt
 #[class(base = RefCounted, init)]
 pub struct GSSimCoinClient {
     wire: RefCell<Option<Wire>>,
+    kinds: Kinds,
     _base: Base<RefCounted>,
 }
 
 #[godot_api]
 impl GSSimCoinClient {
-    /// Once, by the bridge: the command, writer, reader and input scripts.
+    /// Once, by the bridge: the command, writer, reader and input scripts. A packet is written here, not by the last.
     #[func]
-    fn wire(&self, command: Gd<Object>, writer: Gd<Object>, reader: Gd<Object>, input: Gd<Object>) {
+    fn wire(
+        &self,
+        command: Gd<Object>,
+        writer: Gd<Object>,
+        reader: Gd<Object>,
+        _input: Gd<Object>,
+    ) {
         crate::calls::hit("GSSimCoinClient.wire");
         *self.wire.borrow_mut() = Some(Wire {
             command,
             writer,
             reader,
-            input,
         });
     }
 
@@ -215,9 +221,8 @@ impl GSSimCoinClient {
             let Some(mut clock) = alive::<Object>(&net, &keys.clock) else {
                 return;
             };
-            let (Ok(mut command), Ok(mut bytes), Ok(mut sent)) = (
+            let (Ok(mut command), Ok(mut sent)) = (
                 wire.command.call("new", &[]).try_to::<Gd<Object>>(),
-                wire.writer.call("new", &[]).try_to::<Gd<Object>>(),
                 wire.command.call("new", &[]).try_to::<Gd<Object>>(),
             ) else {
                 return;
@@ -228,32 +233,20 @@ impl GSSimCoinClient {
 
             // Decoded again before it is kept or predicted with: the server simulates the quantised value.
             // Not sanitised, because it is resent as a copy and must encode back to the same bits.
-            command.call("write", &[bytes.to_variant()]);
-            let encoded = bytes.call("to_bytes", &[]);
-            let Ok(reader) = wire.reader.call("new", &[encoded]).try_to::<Gd<Object>>() else {
+            if !self.kinds.copy(&command, &sent) {
+                let Ok(mut bytes) = wire.writer.call("new", &[]).try_to::<Gd<Object>>() else {
+                    return;
+                };
+                command.call("write", &[bytes.to_variant()]);
+                let encoded = bytes.call("to_bytes", &[]);
+                let reader = wire.reader.call("new", &[encoded]);
+                sent.call("read", &[reader]);
+            }
+            let Ok(mut history) = net.get("_local_inputs").try_to::<Gd<Object>>() else {
                 return;
             };
-            sent.call("read", &[reader.to_variant()]);
-            let Ok(mut history) = net.call("local_inputs", &[]).try_to::<Gd<Object>>() else {
-                return;
-            };
-            history.call("push", &[sent.to_variant()]);
-
-            // `recent` returns a fresh typed array: this one goes last whatever the history did with it.
-            let copies = history.call(
-                "recent",
-                &[(input_copies - 1).to_variant(), (tick - 1).to_variant()],
-            );
-            copies.call("append", &[sent.to_variant()]);
-            let Ok(mut batch) = wire.writer.call("new", &[]).try_to::<Gd<Object>>() else {
-                return;
-            };
-            wire.input
-                .call("write_batch", &[batch.to_variant(), copies]);
-            let mut payload: PackedByteArray =
-                net.call("encode_ack", &[]).try_to().unwrap_or_default();
-            let body: PackedByteArray = batch.call("to_bytes", &[]).try_to().unwrap_or_default();
-            payload.extend_array(&body);
+            crate::gs_net::input_path::keep(&mut history, &sent);
+            let payload = self.kinds.packet(&net, &sent, input_copies);
             if let Some(mut link) = alive::<Object>(&bridge, &keys.link) {
                 link.call("send_input", &[payload.to_variant()]);
             }

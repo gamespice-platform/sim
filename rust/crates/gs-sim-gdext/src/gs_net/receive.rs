@@ -499,79 +499,146 @@ impl GSSimNetReceive {
         put(&mut manager, "_replay_due_usec", now + wait.min(most_usec));
     }
 
-    /// Takes a peer's ack of `tick`. The newest acked tick, or `[kind, message, detail]` with kind `forbidden`,
-    /// `state` or `invalid`. `ring` is the manager's acked-ring size, two ack windows.
+    /// [method ack_said] for a GameSpice Net below level 54: the newest acked tick, or `[code, message, detail]`.
     #[func]
-    fn ack(&self, mut manager: Gd<Object>, peer_id: i64, tick: i64, ring: i64) -> Variant {
+    fn ack(&self, mut manager: Gd<Object>, peer_id: i64, tick: i64, _ring: i64) -> Variant {
         crate::calls::hit("GSSimNetReceive.ack");
-        let refuse = |kind: &str, message: &str, detail: String| {
+        ack(&mut manager, peer_id, tick).unwrap_or_else(|(code, message, detail)| {
             let mut out = VarArray::new();
-            out.push(&kind.to_variant());
+            out.push(&code.to_variant());
             out.push(&message.to_variant());
             out.push(&GString::from(detail.as_str()).to_variant());
             out.to_variant()
-        };
-        if !flag(&manager, "is_server") {
-            return refuse(
-                "forbidden",
-                "Only a server receives acknowledgements.",
-                String::new(),
-            );
-        }
-        let Ok(mut acks) = manager.get("_acks").try_to::<VarDictionary>() else {
-            return Variant::nil();
-        };
-        let Some(newest) = acks.get(peer_id) else {
-            return refuse("state", "No such peer.", format!("peer {peer_id}"));
-        };
-        let newest = newest.try_to::<i64>().unwrap_or(0);
-        let last = int(&manager, "_last_snapshot_tick");
-        // An ack for a tick never sent would confirm baselines the peer cannot hold.
-        if tick < 0 || tick > last {
-            return refuse(
-                "invalid",
-                "Acknowledged a snapshot that was never sent.",
-                format!("peer {peer_id} claimed tick {tick}; the newest is {last}"),
-            );
-        }
-        // Tick 0 is a peer that has applied nothing yet: it must not use up the one re-send. The manager
-        // holds `false` for every new peer, so test the value, not the key.
-        if tick > 0
-            && let Ok(mut wired) = manager.get("_ack_wired").try_to::<VarDictionary>()
-            && !wired.get(peer_id).is_some_and(|v| v.booleanize())
-        {
-            wired.set(peer_id, true);
-            manager.call(
-                "_first_ack",
-                &[peer_id.to_variant(), (ring / 2).to_variant()],
-            );
-        }
-        let newest = newest.max(tick);
-        acks.set(peer_id, newest);
-        // Which snapshots got there, one by one: what later sends decode against.
-        if ring > 0
-            && let Ok(mut rings) = manager.get("_acked_rings").try_to::<VarDictionary>()
-        {
-            let mut held = rings
-                .get(peer_id)
-                .and_then(|row| row.try_to::<PackedInt64Array>().ok())
-                .unwrap_or_default();
-            if held.len() as i64 != ring {
-                held = PackedInt64Array::new();
-                held.resize(ring as usize);
-                held.fill(-1);
-            }
-            held[(tick % ring) as usize] = tick;
-            rings.set(peer_id, &held);
-        }
-        if flag(&manager, "_ledger_live")
-            && let Ok(mut queued) = manager.get("_ledger_acks").try_to::<PackedInt64Array>()
-        {
-            queued.push(peer_id);
-            queued.push(tick);
-            queued.push(ring);
-            manager.set("_ledger_acks", &queued.to_variant());
-        }
-        newest.to_variant()
+        })
     }
+
+    /// `GSNetManager.receive_ack`: [param peer_id]'s ack of [param tick], as a `GSResult` made by [param result].
+    #[func]
+    fn ack_said(
+        &self,
+        mut manager: Gd<Object>,
+        peer_id: i64,
+        tick: i64,
+        result: Gd<Object>,
+    ) -> Variant {
+        crate::calls::hit("GSSimNetReceive.ack_said");
+        answer(ack(&mut manager, peer_id, tick), result)
+    }
+
+    /// [method ack_said] of what `encode_ack` wrote.
+    #[func]
+    fn ack_payload(
+        &self,
+        mut manager: Gd<Object>,
+        peer_id: i64,
+        payload: PackedByteArray,
+        result: Gd<Object>,
+    ) -> Variant {
+        crate::calls::hit("GSSimNetReceive.ack_payload");
+        answer(
+            ack_payload(&mut manager, peer_id, payload.as_slice()),
+            result,
+        )
+    }
+}
+
+/// A `GSError` code, the message and the detail.
+type Refusal = (&'static str, &'static str, String);
+
+fn answer(taken: Result<Variant, Refusal>, mut result: Gd<Object>) -> Variant {
+    match taken {
+        Ok(newest) => result.call("success", &[newest]),
+        Err((code, message, detail)) => result.call(
+            "fail",
+            &[
+                code.to_variant(),
+                message.to_variant(),
+                GString::from(detail.as_str()).to_variant(),
+            ],
+        ),
+    }
+}
+
+/// The ack in `bytes`, as `encode_ack` wrote it, taken from `peer_id`.
+pub(crate) fn ack_payload(
+    manager: &mut Gd<Object>,
+    peer_id: i64,
+    bytes: &[u8],
+) -> Result<Variant, Refusal> {
+    let mut r = Reader::new(bytes);
+    let tick = r.read_bits(32);
+    if r.exhausted {
+        return Err(("parse", "Truncated acknowledgement.", String::new()));
+    }
+    ack(manager, peer_id, tick)
+}
+
+/// Takes a peer's ack of `tick`: the newest tick it acked.
+fn ack(manager: &mut Gd<Object>, peer_id: i64, tick: i64) -> Result<Variant, Refusal> {
+    // Two ack windows, as `GSNetManager._acked_ring_size`.
+    let ring = member(manager, "config").map_or(0, |config| {
+        2 * int(&config, "ack_window_snapshots") * crate::net_tables::ticks_per_snapshot(&config)
+    });
+    if !flag(manager, "is_server") {
+        return Err((
+            "forbidden",
+            "Only a server receives acknowledgements.",
+            String::new(),
+        ));
+    }
+    let Ok(mut acks) = manager.get("_acks").try_to::<VarDictionary>() else {
+        return Ok(Variant::nil());
+    };
+    let Some(newest) = acks.get(peer_id) else {
+        return Err(("state", "No such peer.", format!("peer {peer_id}")));
+    };
+    let newest = newest.try_to::<i64>().unwrap_or(0);
+    let last = int(manager, "_last_snapshot_tick");
+    // An ack for a tick never sent would confirm baselines the peer cannot hold.
+    if tick < 0 || tick > last {
+        return Err((
+            "invalid",
+            "Acknowledged a snapshot that was never sent.",
+            format!("peer {peer_id} claimed tick {tick}; the newest is {last}"),
+        ));
+    }
+    // Tick 0 is a peer that has applied nothing yet: it must not use up the one re-send. The manager
+    // holds `false` for every new peer, so test the value, not the key.
+    if tick > 0
+        && let Ok(mut wired) = manager.get("_ack_wired").try_to::<VarDictionary>()
+        && !wired.get(peer_id).is_some_and(|v| v.booleanize())
+    {
+        wired.set(peer_id, true);
+        manager.call(
+            "_first_ack",
+            &[peer_id.to_variant(), (ring / 2).to_variant()],
+        );
+    }
+    let newest = newest.max(tick);
+    acks.set(peer_id, newest);
+    // Which snapshots got there, one by one: what later sends decode against.
+    if ring > 0
+        && let Ok(mut rings) = manager.get("_acked_rings").try_to::<VarDictionary>()
+    {
+        let mut held = rings
+            .get(peer_id)
+            .and_then(|row| row.try_to::<PackedInt64Array>().ok())
+            .unwrap_or_default();
+        if held.len() as i64 != ring {
+            held = PackedInt64Array::new();
+            held.resize(ring as usize);
+            held.fill(-1);
+        }
+        held[(tick % ring) as usize] = tick;
+        rings.set(peer_id, &held);
+    }
+    if flag(manager, "_ledger_live")
+        && let Ok(mut queued) = manager.get("_ledger_acks").try_to::<PackedInt64Array>()
+    {
+        queued.push(peer_id);
+        queued.push(tick);
+        queued.push(ring);
+        manager.set("_ledger_acks", &queued.to_variant());
+    }
+    Ok(newest.to_variant())
 }

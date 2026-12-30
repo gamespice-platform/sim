@@ -10,6 +10,8 @@ pub(crate) mod codec_state;
 pub(crate) mod game_player_work;
 #[cfg(feature = "net_history")]
 mod history_roster;
+#[cfg(feature = "net_bits")]
+pub(crate) mod input_path;
 #[cfg(any(feature = "buses", feature = "deathrun", feature = "witches"))]
 pub(crate) mod match_link;
 pub(crate) mod player_work;
@@ -20,4 +22,4 @@ mod receive;
 #[cfg(any(feature = "snapshot", feature = "predict"))]
 mod seat_behaviour;
 #[cfg(feature = "snapshot")]
-mod server_roster;
+pub(crate) mod server_roster;

@@ -6,6 +6,8 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{AStar3D, Node, Time};
 use godot::prelude::*;
 
+use crate::gs_net::input_path;
+
 type Obj = Gd<Object>;
 
 fn as_obj(v: Variant) -> Option<Obj> {
@@ -396,17 +398,8 @@ impl GSSimZzTicks {
         if flag(&net, "is_server") {
             return;
         }
-        let (
-            Some(mut packet_script),
-            Some(mut command_script),
-            Some(mut writer_script),
-            Some(mut input_script),
-        ) = (
-            as_obj(v("packet")),
-            as_obj(v("command")),
-            as_obj(v("writer")),
-            as_obj(v("input")),
-        )
+        let (Some(mut packet_script), Some(mut command_script)) =
+            (as_obj(v("packet")), as_obj(v("command")))
         else {
             return;
         };
@@ -433,10 +426,10 @@ impl GSSimZzTicks {
         packet.set("actions", &actions.to_variant());
 
         // Into the local history before predicting: reconciliation replays it.
-        let Some(mut inputs) = as_obj(net.call("local_inputs", &[])) else {
+        let Some(mut inputs) = obj(&net, "_local_inputs") else {
             return;
         };
-        inputs.call("push", &[packet.to_variant()]);
+        crate::gs_net::input_path::keep(&mut inputs, &packet);
 
         let mine = at(&bridge.get("_behaviours"), &bridge.get("local_player_id")).and_then(as_obj);
         if let Some(mut mine) = mine {
@@ -448,20 +441,10 @@ impl GSSimZzTicks {
         }
 
         if let Some(mut link) = obj(&bridge, "link") {
-            let mut payload: PackedByteArray =
-                net.call("encode_ack", &[]).try_to().unwrap_or_default();
-            if let Some(mut writer) = as_obj(writer_script.call("new", &[])) {
-                let copies = real(&v("copies")) as i64;
-                let kept = inputs.call("recent", &[copies.to_variant(), (tick - 1).to_variant()]);
-                let kept = list(kept);
-                let skip = kept.len().saturating_sub((copies - 1).max(0) as usize);
-                let mut batch: VarArray = kept.into_iter().skip(skip).collect();
-                batch.push(&packet.to_variant());
-                input_script.call("write_batch", &[writer.to_variant(), batch.to_variant()]);
-                let bytes: PackedByteArray =
-                    writer.call("to_bytes", &[]).try_to().unwrap_or_default();
-                payload.extend_array(&bytes);
-            }
+            let copies = real(&v("copies")) as i64;
+            let payload = input_path::kept_on(&mut bridge)
+                .bind()
+                .packet(&net, &packet, copies);
             link.call("send_input", &[payload.to_variant()]);
         }
 

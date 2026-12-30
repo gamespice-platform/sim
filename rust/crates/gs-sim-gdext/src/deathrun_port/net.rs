@@ -135,7 +135,7 @@ impl GSSimDeathrunNet {
         }
         // Into the local history before predicting: reconciliation replays it.
         if let Some(mut inputs) = m::local_inputs(&mut net) {
-            inputs.call("push", &[packet.to_variant()]);
+            crate::gs_net::input_path::keep(&mut inputs, &packet);
         }
         if let Some(mut mine) = mine {
             mine.set("last_move", &command.to_variant());

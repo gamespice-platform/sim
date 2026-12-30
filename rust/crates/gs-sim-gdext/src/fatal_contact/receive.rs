@@ -3,6 +3,8 @@
 
 use super::late_fires::GSSimFcLateFires;
 use crate::any_dict::no_array;
+use crate::gs_net::input_path::{self, Kinds};
+use crate::gs_net::server_roster::{inputs_of, int, lower_bound};
 use crate::names::{alive, held, names, read, read_dict};
 use godot::builtin::AnyArray;
 use godot::classes::Time;
@@ -20,25 +22,16 @@ names!(Names {
     link,
     send_event,
     late_shots,
-    receive_ack_payload,
-    input_buffer_for,
-    last_consumed_tick,
-    since,
-    size,
     capacity,
-    push_batch,
     overflow_count,
     overflowed,
-    read_batch,
     fail,
-    new,
 });
 
 /// The scripts Rust cannot name.
 struct Kit {
     make: Callable,
-    input: Obj,
-    reader: Obj,
+    kinds: Kinds,
     result: Obj,
 }
 
@@ -51,13 +44,12 @@ pub struct GSSimFcReceive {
 
 #[godot_api]
 impl GSSimFcReceive {
-    /// Once: what makes the game's own command, then `GSNetInput`, `GSNetReader` and `GSResult`.
+    /// Once: what makes the game's own command, and `GSResult`. `GSNetInput` and `GSNetReader` are read and written here.
     #[func]
-    fn setup(&mut self, make: Callable, input: Obj, reader: Obj, result: Obj) {
+    fn setup(&mut self, make: Callable, _input: Obj, _reader: Obj, result: Obj) {
         self.kit = Some(Kit {
             make,
-            input,
-            reader,
+            kinds: Kinds::default(),
             result,
         });
     }
@@ -83,15 +75,13 @@ impl GSSimFcReceive {
             return self.fail("parse", "Input packet is too short.");
         }
         let peer = peer_id.to_variant();
-        let acked = payload.subarray(..ack).to_variant();
-        net.call(&k.receive_ack_payload, &[peer.clone(), acked]);
+        input_path::take_ack(&mut net, peer_id, &payload, ack);
         count(&bridge, &k.inputs_from, &peer);
         self.heard(bridge.clone(), peer_id);
         let Some(batch) = self.commands(&payload.subarray(ack..)) else {
             return self.fail("parse", "Input packet carries no command.");
         };
-        let buffer = net.call(&k.input_buffer_for, &[peer]);
-        let Ok(buffer) = buffer.try_to::<Obj>() else {
+        let Some(buffer) = input_path::buffer_of(&mut net, &peer) else {
             return self.fail("parse", "No input buffer for that peer.");
         };
         self.push(&mut bridge, peer_id, buffer, batch)
@@ -133,18 +123,20 @@ impl GSSimFcReceive {
     }
 
     /// The commands of one packet, oldest first; `None` where it carries none.
-    fn commands(&self, bytes: &PackedByteArray) -> Option<AnyArray> {
+    fn commands(&self, bytes: &PackedByteArray) -> Option<Vec<Obj>> {
         let kit = self.kit.as_ref()?;
-        let reader = kit.reader.clone().call(&self.k.new, &[bytes.to_variant()]);
-        let args = [reader, kit.make.to_variant()];
-        let batch = kit.input.clone().call(&self.k.read_batch, &args);
-        batch.try_to::<AnyArray>().ok().filter(|b| !b.is_empty())
+        Some(kit.kinds.read(bytes, &kit.make)).filter(|batch| !batch.is_empty())
     }
 
     /// The commands into the peer's buffer in one call: copies of ticks already simulated are skipped there rather than
     /// counted late, and the arrival lead is measured on the packet's own command only.
-    fn push(&self, bridge: &mut Obj, peer: i64, mut buffer: Obj, batch: AnyArray) -> Variant {
+    fn push(&self, bridge: &mut Obj, peer: i64, buffer: Obj, inputs: Vec<Obj>) -> Variant {
         let k = &self.k;
+        let Some(kit) = &self.kit else {
+            return Variant::nil();
+        };
+        let batch: VarArray = inputs.iter().map(ToGodot::to_variant).collect();
+        let batch = batch.upcast_any_array();
         let late = alive::<GSSimFcLateFires>(bridge, &k.late_shots);
         if let Some(mut late) = late.clone() {
             late.bind_mut()
@@ -152,15 +144,15 @@ impl GSSimFcReceive {
         }
         let was: i64 = read(&buffer, &k.overflow_count);
         // Only a push that can overflow keeps the commands it may drop.
-        let size = buffer.call(&k.size, &[]).try_to::<i64>().unwrap_or(0);
-        let before = if size + batch.len() as i64 > read::<i64>(&buffer, &k.capacity) {
-            let last = buffer.call(&k.last_consumed_tick, &[]);
-            let next = last.try_to::<i64>().unwrap_or(-1) + 1;
-            buffer.call(&k.since, &[next.to_variant()]).try_to().ok()
-        } else {
-            None
-        };
-        let pushed = buffer.call(&k.push_batch, &[batch.to_variant()]);
+        let queued = inputs_of(&buffer).filter(|queued| {
+            (queued.len() + inputs.len()) as i64 > read::<i64>(&buffer, &k.capacity)
+        });
+        let before = queued.map(|queued| {
+            let from = lower_bound(&queued, int(&buffer, "_last_consumed_tick") + 1);
+            let kept: VarArray = (from..queued.len()).map(|i| queued.at(i)).collect();
+            kept.upcast_any_array()
+        });
+        let pushed = input_path::queue(&buffer, &inputs, &kit.result);
         // A command dropped unconsumed past the buffer's capacity is a tick, trigger included, the server never simulated:
         // after a stall of 3 s the client is 132 ticks ahead, and a tap it drew would vanish.
         let dropped = read::<i64>(&buffer, &k.overflow_count) - was;

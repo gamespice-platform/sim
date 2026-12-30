@@ -144,7 +144,7 @@ impl GSSimBusesNet {
         packet.set("move", &command.to_variant());
         // Into the local history before predicting: reconciliation replays it.
         if let Some(mut inputs) = m::local_inputs(&mut net) {
-            inputs.call("push", &[packet.to_variant()]);
+            crate::gs_net::input_path::keep(&mut inputs, &packet);
         }
         if let Some(mut mine) = m::mine(&bridge, "local_player_id") {
             mine.set("last_move", &command.to_variant());

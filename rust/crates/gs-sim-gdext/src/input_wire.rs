@@ -199,7 +199,7 @@ impl GSSimInputWire {
     /// Reads what [param input] writes into [param fresh], a new command of its script. False,
     /// with neither changed, for one this cannot write.
     #[func]
-    fn copy(&self, mut input: Gd<Object>, mut fresh: Gd<Object>) -> bool {
+    pub(crate) fn copy(&self, mut input: Gd<Object>, mut fresh: Gd<Object>) -> bool {
         crate::calls::hit("GSSimInputWire.copy");
         self.wire.borrow().copy(&mut input, &mut fresh).is_some()
     }
@@ -234,5 +234,13 @@ impl GSSimInputWire {
             out.push(&(w.bit_length() as i64).to_variant());
         }
         out
+    }
+}
+
+impl GSSimInputWire {
+    /// The last `most` of `inputs` as one batch; none for a command this cannot write or of another script.
+    pub(crate) fn batch(&self, inputs: &AnyArray, most: usize) -> Option<Writer> {
+        crate::calls::hit("GSSimInputWire.write_batch");
+        self.wire.borrow().batch(inputs, most)
     }
 }

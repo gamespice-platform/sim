@@ -12,7 +12,7 @@ const LATE: i64 = 0;
 const DUPLICATE: i64 = 1;
 const TAKEN: i64 = 2;
 
-fn int(object: &Gd<Object>, name: &str) -> i64 {
+pub(crate) fn int(object: &Gd<Object>, name: &str) -> i64 {
     object.get(name).try_to::<i64>().unwrap_or(0)
 }
 
@@ -26,7 +26,7 @@ fn object(value: &Variant) -> Option<Gd<Object>> {
     value.try_to::<Gd<Object>>().ok()
 }
 
-fn inputs_of(buffer: &Gd<Object>) -> Option<AnyArray> {
+pub(crate) fn inputs_of(buffer: &Gd<Object>) -> Option<AnyArray> {
     buffer.get("_inputs").try_to::<AnyArray>().ok()
 }
 
@@ -35,7 +35,7 @@ fn tick_at(inputs: &AnyArray, index: usize) -> i64 {
 }
 
 /// The first of [param inputs] (ascending) for [param tick] or later.
-fn lower_bound(inputs: &AnyArray, tick: i64) -> usize {
+pub(crate) fn lower_bound(inputs: &AnyArray, tick: i64) -> usize {
     let (mut low, mut high) = (0, inputs.len());
     while low < high {
         let middle = (low + high) / 2;
@@ -72,7 +72,7 @@ fn take_from(buffer: &mut Gd<Object>, tick: i64) -> Option<Gd<Object>> {
     found
 }
 
-fn offer_to(buffer: &mut Gd<Object>, input: &Gd<Object>, measure: bool) -> i64 {
+pub(crate) fn offer_to(buffer: &mut Gd<Object>, input: &Gd<Object>, measure: bool) -> i64 {
     let tick = int(input, "tick");
     let consumed = int(buffer, "_last_consumed_tick");
     // Measured only for an input newer than any before it, and of a packet only on its newest: that one came as late as
@@ -114,6 +114,19 @@ fn offer_to(buffer: &mut Gd<Object>, input: &Gd<Object>, measure: bool) -> i64 {
         );
     }
     TAKEN
+}
+
+/// One packet's `inputs`, oldest first, as [method GSSimNetServerTick.offer_batch] queues them.
+pub(crate) fn offer_all(buffer: &mut Gd<Object>, inputs: &[Gd<Object>]) -> i64 {
+    let mut out = DUPLICATE;
+    for (index, input) in inputs.iter().enumerate() {
+        let newest = index + 1 == inputs.len();
+        if !newest && int(input, "tick") <= int(buffer, "_last_consumed_tick") {
+            continue;
+        }
+        out = offer_to(buffer, input, newest);
+    }
+    out
 }
 
 /// The live entities [param peer] owns, listed before any of them is handed anything: one the input registers waits.
@@ -330,19 +343,8 @@ impl GSSimNetServerTick {
     #[func]
     fn offer_batch(&self, mut buffer: Gd<Object>, inputs: AnyArray) -> i64 {
         crate::calls::hit("GSSimNetServerTick.offer_batch");
-        let mut out = DUPLICATE;
-        let count = inputs.len();
-        for (index, input) in inputs.iter_shared().enumerate() {
-            let Some(input) = object(&input) else {
-                continue;
-            };
-            let newest = index + 1 == count;
-            if !newest && int(&input, "tick") <= int(&buffer, "_last_consumed_tick") {
-                continue;
-            }
-            out = offer_to(&mut buffer, &input, newest);
-        }
-        out
+        let inputs: Vec<Gd<Object>> = inputs.iter_shared().filter_map(|v| object(&v)).collect();
+        offer_all(&mut buffer, &inputs)
     }
 
     /// The index of the first of [param inputs] (ascending) for [param tick] or later; their number when there is none.
@@ -414,7 +416,7 @@ pub(super) fn queue_one(
 }
 
 /// `GSNetInput.Buffer.push`'s answer for [`offer_to`]'s `code` as a `GSResult`.
-fn said(
+pub(crate) fn said(
     buffer: &Gd<Object>,
     code: i64,
     input: Option<Gd<Object>>,

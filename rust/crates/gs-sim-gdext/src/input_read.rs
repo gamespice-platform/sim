@@ -12,7 +12,7 @@ use gs_sim_snapshot::fields::{self, Field, FieldValue};
 use crate::net_bits::to_variant;
 
 /// The highest tick a batch can hold: `GSNetInput.MAX_TICK`.
-const MAX_TICK: i64 = 0xFFFF_FFFF;
+pub(crate) const MAX_TICK: i64 = 0xFFFF_FFFF;
 
 /// One command script's layout.
 #[derive(Default)]
@@ -106,35 +106,10 @@ impl GSSimInputRead {
         first: Gd<Object>,
         make: Callable,
     ) -> VarArray {
-        crate::calls::hit("GSSimInputRead.read_batch");
-        let command = self.command.borrow();
         let mut r = Reader::at(bytes.as_slice(), bit_pos, end_bits);
+        let (read, whole) = self.batch(&mut r, count, first, &make);
         let mut inputs = VarArray::new();
-        let mut first = Some(first);
-        let mut tick = -1;
-        let mut whole = true;
-        for _ in 0..count {
-            if tick < 0 {
-                tick = r.read_bits(32);
-            } else {
-                let step = r.read_varint().max(1);
-                if step > MAX_TICK - tick {
-                    break;
-                }
-                tick += step;
-            }
-            let (read, ok) = command.read(&mut r, tick);
-            if !ok {
-                whole = false;
-                break;
-            }
-            let made = first
-                .take()
-                .or_else(|| make.call(&[]).try_to::<Gd<Object>>().ok());
-            let Some(mut input) = made else {
-                break;
-            };
-            command.apply(read, &mut input);
+        for input in &read {
             inputs.push(&input.to_variant());
         }
         let mut out = VarArray::new();
@@ -154,5 +129,46 @@ impl GSSimInputRead {
         let (read, ok) = command.read(&mut r, tick);
         command.apply(read, &mut input);
         ok
+    }
+}
+
+impl GSSimInputRead {
+    /// The `count` commands `r` stands at, `first` and then what `make` returns, and whether none ran out.
+    pub(crate) fn batch(
+        &self,
+        r: &mut Reader<'_>,
+        count: i64,
+        first: Gd<Object>,
+        make: &Callable,
+    ) -> (Vec<Gd<Object>>, bool) {
+        crate::calls::hit("GSSimInputRead.read_batch");
+        let command = self.command.borrow();
+        let mut inputs = Vec::new();
+        let mut first = Some(first);
+        let mut tick = -1;
+        for _ in 0..count {
+            if tick < 0 {
+                tick = r.read_bits(32);
+            } else {
+                let step = r.read_varint().max(1);
+                if step > MAX_TICK - tick {
+                    break;
+                }
+                tick += step;
+            }
+            let (read, ok) = command.read(r, tick);
+            if !ok {
+                return (inputs, false);
+            }
+            let made = first
+                .take()
+                .or_else(|| make.call(&[]).try_to::<Gd<Object>>().ok());
+            let Some(mut input) = made else {
+                break;
+            };
+            command.apply(read, &mut input);
+            inputs.push(input);
+        }
+        (inputs, true)
     }
 }

@@ -32,7 +32,7 @@ macro_rules! names {
 
 names! {
     fire, buttons, tick, weapon, view_lag_q, view_back, view_span, view_targets,
-    game, max_unlag_ms, tick_rate, late_count, last_consumed_tick, oldest, duplicate_command,
+    game, max_unlag_ms, tick_rate, late_count, _last_consumed_tick, _inputs, duplicate_command,
     count_shot_rewind, late_fired, late_dropped, late_fire_honoured, late_fire_dropped, overflow_fires_queued,
 }
 
@@ -278,9 +278,9 @@ impl GSSimFcLateFires {
     /// Finds the taps and releases in [param batch] whose command is new here but for a tick the server has simulated:
     /// the input buffer skips such a copy without a count. Runs before the batch is pushed.
     #[func]
-    pub(super) fn note(&mut self, mut bridge: Obj, peer: i64, mut buffer: Obj, batch: AnyArray) {
+    pub(super) fn note(&mut self, mut bridge: Obj, peer: i64, buffer: Obj, batch: AnyArray) {
         crate::calls::hit("GSSimFcLateFires.note");
-        let consumed = int_of(&buffer.call(&self.k.last_consumed_tick, &[]), -1);
+        let consumed = int_of(&buffer.get(&self.k._last_consumed_tick), -1);
         let rows: Vec<Option<(Obj, i64, i64)>> = array(batch)
             .iter_shared()
             .map(|item| {
@@ -344,13 +344,14 @@ impl GSSimFcLateFires {
         &mut self,
         mut bridge: Obj,
         peer: i64,
-        mut buffer: Obj,
+        buffer: Obj,
         before: AnyArray,
         batch: AnyArray,
     ) {
         crate::calls::hit("GSSimFcLateFires.overflow");
-        let consumed = int_of(&buffer.call(&self.k.last_consumed_tick, &[]), -1);
-        let oldest = buffer.call(&self.k.oldest, &[]).try_to::<Obj>();
+        let consumed = int_of(&buffer.get(&self.k._last_consumed_tick), -1);
+        let oldest = array(buffer.get(&self.k._inputs)).get(0);
+        let oldest = oldest.and_then(|input| input.try_to::<Obj>().ok());
         let kept_from = oldest.map_or(i64::from(i32::MAX), |o| int(&o, &self.k.tick));
         let mut dropped: BTreeMap<i64, Obj> = BTreeMap::new();
         for item in array(before)

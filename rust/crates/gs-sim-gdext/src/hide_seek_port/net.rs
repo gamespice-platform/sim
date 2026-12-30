@@ -130,7 +130,7 @@ impl GSSimHideSeekNet {
                         &[packet.to_variant(), tick.to_variant(), Variant::nil()],
                     );
                 }
-                inputs.call("push", &[packet.to_variant()]);
+                crate::gs_net::input_path::keep(&mut inputs, &packet);
                 packet
             }
         };

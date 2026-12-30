@@ -3,6 +3,8 @@
 
 use godot::prelude::*;
 
+use super::input_path::{self, Kinds};
+
 /// A live object, or `None` for null, freed or anything else.
 pub(crate) fn object(value: &Variant) -> Option<Gd<Object>> {
     value
@@ -38,8 +40,8 @@ pub(crate) fn tick_duration(net: &Gd<Object>) -> f64 {
 }
 
 /// `net.local_inputs()`, the history a replay reads.
-pub(crate) fn local_inputs(net: &mut Gd<Object>) -> Option<Gd<Object>> {
-    object(&net.call("local_inputs", &[]))
+pub(crate) fn local_inputs(net: &Gd<Object>) -> Option<Gd<Object>> {
+    held(net, "_local_inputs")
 }
 
 /// The bridge's behaviour of the player `key` names (`local_player_id` or `local_key`).
@@ -67,25 +69,20 @@ pub(crate) fn forget_unregistered(bridge: &Gd<Object>, net: &Gd<Object>) {
     waiting.clone().call("clear", &[]);
 }
 
-/// The script's side of a match's input packets: what Rust cannot name. `kit` is
-/// `[make_command, GSNetInput, GSNetWriter, GSNetReader, GSResult]`.
+/// The script's side of a match's input packets: what Rust cannot name. Of `kit`,
+/// `[make_command, GSNetInput, GSNetWriter, GSNetReader, GSResult]`, the first and the last are used.
 pub(crate) struct MatchLink {
     make: Callable,
-    input: Gd<Object>,
-    writer: Gd<Object>,
-    reader: Gd<Object>,
+    kinds: Kinds,
     result: Gd<Object>,
 }
 
 impl MatchLink {
     pub(crate) fn new(kit: &VarArray) -> Option<Self> {
-        let script = |i: usize| kit.get(i).and_then(|v| object(&v));
         Some(Self {
             make: kit.get(0)?.try_to().ok()?,
-            input: script(1)?,
-            writer: script(2)?,
-            reader: script(3)?,
-            result: script(4)?,
+            kinds: Kinds::default(),
+            result: object(&kit.get(4)?)?,
         })
     }
 
@@ -97,37 +94,12 @@ impl MatchLink {
     /// `packet` and the commands before it, `copies` in all, behind the ack, out through `link`.
     pub(crate) fn send(
         &self,
-        net: &mut Gd<Object>,
+        net: &Gd<Object>,
         link: &mut Gd<Object>,
         packet: &Gd<Object>,
         copies: i64,
     ) {
-        let Some(mut inputs) = local_inputs(net) else {
-            return;
-        };
-        let tick = int(packet, "tick");
-        let recent = inputs.call("recent", &[copies.to_variant(), (tick - 1).to_variant()]);
-        let Ok(recent) = recent.try_to::<AnyArray>() else {
-            return;
-        };
-        let keep = (copies - 1).max(0) as usize;
-        let mut batch = VarArray::new();
-        for input in recent.iter_shared().skip(recent.len().saturating_sub(keep)) {
-            batch.push(&input);
-        }
-        batch.push(&packet.to_variant());
-        let Ok(mut payload) = net.call("encode_ack", &[]).try_to::<PackedByteArray>() else {
-            return;
-        };
-        let Some(mut writer) = object(&self.writer.clone().call("new", &[])) else {
-            return;
-        };
-        self.input
-            .clone()
-            .call("write_batch", &[writer.to_variant(), batch.to_variant()]);
-        if let Ok(bytes) = writer.call("to_bytes", &[]).try_to::<PackedByteArray>() {
-            payload.extend_array(&bytes);
-        }
+        let payload = self.kinds.packet(net, packet, copies);
         link.call("send_input", &[payload.to_variant()]);
     }
 
@@ -157,44 +129,14 @@ impl MatchLink {
         if payload.len() <= ack {
             return self.fail("parse", "Input packet is too short.");
         }
-        net.call(
-            "receive_ack_payload",
-            &[peer_id.to_variant(), payload.subarray(..ack).to_variant()],
-        );
-        // A batch: this tick's command and the ones before it. Copies of ticks already simulated are skipped rather than
-        // pushed, or each would count as a late input; the packet's own tick is always pushed, so a late one still counts.
-        let reader = self
-            .reader
-            .clone()
-            .call("new", &[payload.subarray(ack..).to_variant()]);
-        let batch = self
-            .input
-            .clone()
-            .call("read_batch", &[reader, self.make.to_variant()]);
-        let Some(batch) = batch.try_to::<AnyArray>().ok().filter(|b| !b.is_empty()) else {
+        input_path::take_ack(&mut net, peer_id, payload, ack);
+        let batch = self.kinds.read(&payload.subarray(ack..), &self.make);
+        if batch.is_empty() {
             return self.fail("parse", "Input packet carries no command.");
-        };
-        let Some(mut buffer) = object(&net.call("input_buffer_for", &[peer_id.to_variant()]))
-        else {
+        }
+        let Some(buffer) = input_path::buffer_of(&mut net, &peer_id.to_variant()) else {
             return self.fail("parse", "No input buffer for that peer.");
         };
-        let newest = batch.len() - 1;
-        let mut pushed = self.result.clone().call("success", &[false.to_variant()]);
-        for (at, input) in batch.iter_shared().enumerate() {
-            let Some(command) = object(&input) else {
-                continue;
-            };
-            if at != newest
-                && int(&command, "tick")
-                    <= buffer
-                        .call("last_consumed_tick", &[])
-                        .try_to::<i64>()
-                        .unwrap_or(-1)
-            {
-                continue;
-            }
-            pushed = buffer.call("push", &[input]);
-        }
-        pushed
+        input_path::queue(&buffer, &batch, &self.result)
     }
 }

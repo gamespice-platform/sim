@@ -70,3 +70,20 @@ impl GSSimFrameTree {
         })
     }
 }
+
+impl GSSimFrameTree {
+    /// [method add_frame] for Rust, with the parent and key of every node past the first `known`.
+    pub(crate) fn grown(
+        &mut self,
+        usec: &PackedInt64Array,
+        events: &PackedInt64Array,
+        ticks: &PackedInt64Array,
+        known: i64,
+    ) -> (PackedInt64Array, Vec<(i64, i64)>) {
+        let (usec, events, ticks) = (usec.as_slice(), events.as_slice(), ticks.as_slice());
+        let _used = self.tree.add_frame(usec, events, ticks, &mut self.flat);
+        let new = self.tree.nodes.iter().skip(known.max(0) as usize);
+        let links = new.map(|n| (i64::from(n.parent), n.key)).collect();
+        (PackedInt64Array::from(self.flat.as_slice()), links)
+    }
+}

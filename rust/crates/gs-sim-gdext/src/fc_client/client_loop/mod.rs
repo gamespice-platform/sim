@@ -70,8 +70,8 @@ names!(Names {
     report_frames, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
     // The networked client's tick, and the held sprite.
     _tick, projectiles, _live, tick_duration, air, bullet_mirrors, count, _mirror_world, combat, _behaviours,
-    tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, encode_ack,
-    local_inputs, push, oldest, predict_tick, predictor, replays, _last_replay_ticks, _own_command, fill,
+    tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, _local_inputs,
+    predict_tick, predictor, replays, _last_replay_ticks, _own_command, fill,
     _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, eye_height, _own_id,
     buttons, manager, native, _walk, _seen_dead,
     identity, predicted, latency, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
