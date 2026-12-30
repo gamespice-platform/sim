@@ -218,6 +218,7 @@ mod figure;
 mod figure_batch;
 #[cfg(feature = "figure")]
 mod figure_crowd;
+mod figure_direct;
 #[cfg(feature = "figure")]
 mod figure_ease;
 #[cfg(feature = "figure")]

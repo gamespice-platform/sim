@@ -4,6 +4,7 @@
 //! (`flag_view_parts`), traces the floor when a flag moved and words the label; a view with its own `_add_flag`,
 //! `_drop_flag`, `_grounded` or `_format_distance` is asked instead. Nothing is bound across a script call.
 
+use crate::figure_direct;
 use crate::flag_view_parts as parts;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
@@ -261,7 +262,9 @@ fn hold(carrier: &Gd<Node3D>, grip: Option<Vector3>, k: &Names) {
         figure.remove_meta(&k.flag_grip);
     }
     put(&mut figure, &k.support_point, grip.unwrap_or(Vector3::INF));
-    put(&mut figure, &k._grip_age, 0_i64);
+    if !figure_direct::grip_fresh_now(&mut figure) {
+        put(&mut figure, &k._grip_age, 0_i64);
+    }
     put(&mut figure, &k._support_local, local);
 }
 

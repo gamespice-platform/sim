@@ -503,7 +503,7 @@ impl GSSimFigureSteps {
             put(&mut f, &n._lift_reach, reach);
             figure.row.lift_at = crate::arms::v3(at);
             if let Some((mut ticks, tick)) = ticks {
-                ticks.bind_mut().settle(tick, at);
+                ticks.bind_mut().settle_row(tick, at);
             }
             lift = floor_under(&node, at, mask, reach);
             if lift != before {

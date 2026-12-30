@@ -386,8 +386,13 @@ impl GSSimFigureSteps {
 
     /// The figure in [param slot] looked for the floor under [param at].
     #[func]
-    pub(crate) fn settle(&mut self, slot: i32, at: Vector3) {
+    fn settle(&mut self, slot: i32, at: Vector3) {
         crate::calls::hit("GSSimFigureSteps.settle");
+        self.settle_row(slot, at);
+    }
+
+    /// [method settle] from this library, not counted as a script's call.
+    pub(crate) fn settle_row(&mut self, slot: i32, at: Vector3) {
         if let Some(figure) = self.figure(slot) {
             figure.row.lift_at = v3(at);
         }
@@ -472,8 +477,13 @@ impl GSSimFigureSteps {
 
     /// The posed figure in [param slot] ended its step: its foregrip is a step older.
     #[func]
-    pub(crate) fn shut(&mut self, slot: i32) {
+    fn shut(&mut self, slot: i32) {
         crate::calls::hit("GSSimFigureSteps.shut");
+        self.shut_row(slot);
+    }
+
+    /// [method shut] from this library.
+    pub(crate) fn shut_row(&mut self, slot: i32) {
         if let Some(figure) = self.figure(slot) {
             figure.row.shut();
         }

@@ -499,11 +499,23 @@ fn mind_done(
     Some(true)
 }
 
+/// `_step_shut` for a figure in the list's slot, without the call into its script.
+fn shut(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &mut Script) {
+    let slot = field::<i64>(f, &k.b._step_slot).unwrap_or(-1) as i32;
+    if slot < 0 {
+        call(f, &k.n._step_shut, &[]);
+        return;
+    }
+    this.clone().bind_mut().shut_row(slot);
+    put(f, &k.b._frame_tf_on, false);
+    put(f, &k.b._frame_tf_ok, false);
+}
+
 /// Ends the open of a figure whose mind was stepped: into `live` to be posed, or shut.
 fn opened(this: &Gd<GSSimFigureSteps>, k: &Kit, f: &mut Script, out: &[f64], live: &mut VarArray) {
     let facing = local(f).map_or(Basis::IDENTITY, |at| at.basis);
     if mind_done(this, k, f, out, facing) != Some(true) {
-        call(f, &k.n._step_shut, &[]);
+        shut(this, k, f);
         return;
     }
     if let Some(own) = part(f, &k.b._own)

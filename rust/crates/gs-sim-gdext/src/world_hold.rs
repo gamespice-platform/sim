@@ -2,6 +2,7 @@
 //! turns, reload dip, sprint carry, wall tilt and the holder transform), bit for bit the script's.
 //! Presentation only: it never feeds the simulation.
 
+use crate::figure_direct;
 use godot::prelude::*;
 use gs_sim_hold::{
     HoldIn, Key, Reload, euler_yxz, hold, keys_from_rows, sample_field, support_point,
@@ -264,7 +265,7 @@ impl GSSimWorldHoldBatch {
                     reload,
                     &self.support_keys,
                 );
-                person.call(&self.grip, &[gv(at).to_variant()]);
+                figure_direct::grip(&mut person, gv(at), &self.grip);
             }
             if flags & POSE != 0 {
                 let h = HoldIn {

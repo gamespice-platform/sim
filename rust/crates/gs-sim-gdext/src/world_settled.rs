@@ -2,6 +2,7 @@
 //! hands its frame over here; this class owns the list, the wall-probe clocks and the loop, and names the guns
 //! whose script has to run again. Presentation only: it never feeds the simulation.
 
+use crate::figure_direct;
 use crate::gun_wall::Tools;
 use crate::world_hold::{gv, v3, xf};
 use crate::world_wall_probe::Probe;
@@ -96,7 +97,7 @@ impl Slot {
                 };
                 at = near;
             }
-            person.call(grip, &[gv(at).to_variant()]);
+            figure_direct::grip(&mut person, gv(at), grip);
         }
         self.clock += delta;
         if self.wall && self.clock >= PROBE_EVERY {

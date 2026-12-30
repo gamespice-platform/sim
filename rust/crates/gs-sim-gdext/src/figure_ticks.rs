@@ -139,8 +139,13 @@ impl GSSimFigureTicks {
     /// The figure in [param slot] has the floor under [param at]: it is not due again until it is drawn elsewhere.
     /// An infinite place makes it due.
     #[func]
-    pub(crate) fn settle(&mut self, slot: i32, at: Vector3) {
+    fn settle(&mut self, slot: i32, at: Vector3) {
         crate::calls::hit("GSSimFigureTicks.settle");
+        self.settle_row(slot, at);
+    }
+
+    /// [method settle] from this library, not counted as a script's call.
+    pub(crate) fn settle_row(&mut self, slot: i32, at: Vector3) {
         if let Ok(slot) = usize::try_from(slot) {
             self.ticks.settle(slot, V3::new(at.x, at.y, at.z));
         }

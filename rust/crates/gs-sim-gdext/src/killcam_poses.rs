@@ -3,6 +3,7 @@
 //! `fc_killcam_bodies.gd` `pose_unchanged` and `read_pose` is the specification; a player they would read any other way
 //! (another player or figure script, a skeleton whose root bones are not noted yet) is left for them.
 
+use crate::figure_direct;
 use crate::killview_roster::names;
 use crate::pose;
 use crate::roster_tick::field;
@@ -159,7 +160,11 @@ impl GSSimKillcamPoses {
         }
         if let Some((row, at)) = was
             && at >= 0
-            && now - at < field::<i64>(&figure, &self.k.anim_step)?
+            && now - at
+                < match figure_direct::step(&figure) {
+                    Some(step) => step,
+                    None => field::<i64>(&figure, &self.k.anim_step)?,
+                }
         {
             return Some(Taken::Kept(row));
         }

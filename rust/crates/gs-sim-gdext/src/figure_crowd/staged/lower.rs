@@ -855,7 +855,7 @@ fn close(this: &mut Gd<GSSimFigureSteps>, k: &Kit, n: &Names, f: &Script) {
     set(f, &k.b._frame_tf_on, false);
     set(f, &k.b._frame_tf_ok, false);
     let slot = field::<i64>(f, &k.b._step_slot).unwrap_or(-1) as i32;
-    this.bind_mut().shut(slot);
+    this.bind_mut().shut_row(slot);
 }
 
 #[godot_api(secondary)]

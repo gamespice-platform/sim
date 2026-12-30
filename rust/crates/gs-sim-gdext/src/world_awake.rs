@@ -2,6 +2,7 @@
 //! wall). fc-weapons' `AwWorldModel` hands its animation state over and tells this class of each change as it is
 //! made, so no frame reads the script back. Presentation only: it never feeds the simulation.
 
+use crate::figure_direct;
 use crate::gun_wall::Tools;
 use crate::world_hold::{gt, gv, v3, xf};
 use crate::world_settled::{Arm, node};
@@ -273,11 +274,11 @@ impl Slot {
                     None => self.arm = None,
                 }
             }
-            person.call(&names.grip, &[gv(at).to_variant()]);
+            figure_direct::grip(person, gv(at), &names.grip);
             self.support_sent = true;
         } else if self.support_sent {
             if let Some(person) = person.as_mut() {
-                person.call(&names.grip, &[Vector3::INF.to_variant()]);
+                figure_direct::grip(person, Vector3::INF, &names.grip);
             }
             self.support_sent = false;
         }

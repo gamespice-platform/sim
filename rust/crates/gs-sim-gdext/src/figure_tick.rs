@@ -2,6 +2,7 @@
 //! that keeps the drawn body on the floor between steps. `GSSimFigureTicks` runs it for its whole list; the crowd's
 //! lower stage and the kill camera share the lift. Nothing is bound across a script call.
 
+use crate::figure_direct;
 use std::rc::Rc;
 
 use godot::classes::Skeleton3D;
@@ -120,9 +121,12 @@ pub(crate) fn own(figure: &mut Gd<Node3D>, delta: f64, lift_range: f64) -> Optio
     let k = KEYS.with(Rc::clone);
     let at = figure.get_global_position();
     if delta <= 0.0 || !read::<bool>(figure, &k.auto_animate) {
-        let near = lift_range <= 0.0
-            || (read::<bool>(figure, &k._step_seen)
-                && read::<f64>(figure, &k._step_distance) <= lift_range);
+        let near = lift_range <= 0.0 || {
+            // Read from the list's row: the properties are getters that call back into this library.
+            let (seen, distance) = figure_direct::seen(figure)
+                .unwrap_or_else(|| (read(figure, &k._step_seen), read(figure, &k._step_distance)));
+            seen && distance <= lift_range
+        };
         if near && at != read::<Vector3>(figure, &k._lift_was) {
             stand(figure);
         }
@@ -294,10 +298,10 @@ fn settle(k: &Keys, figure: &mut Gd<Node3D>, was: Vector3, at: Vector3) {
     let ticks = held::<GSSimFigureTicks>(figure, &k._tick_native);
     let steps = held::<GSSimFigureSteps>(figure, &k._step_native);
     if let Some(mut list) = ticks {
-        list.bind_mut().settle(read(figure, &k._tick_slot), at);
+        list.bind_mut().settle_row(read(figure, &k._tick_slot), at);
     }
     if let Some(mut list) = steps {
-        list.bind_mut().settle(read(figure, &k._step_slot), at);
+        list.bind_mut().settle_row(read(figure, &k._step_slot), at);
     }
     write(figure, &k._lift_was, at);
 }
