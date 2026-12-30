@@ -973,6 +973,7 @@ mod voice;
 mod voice_port;
 #[cfg(feature = "volumes")]
 mod volumes;
+mod vote_tick;
 #[cfg(feature = "weapon")]
 mod weapon;
 #[cfg(feature = "world_hold")]

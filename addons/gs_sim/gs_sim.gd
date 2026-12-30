@@ -248,6 +248,7 @@ const MODULES := {
 	&"motor_clocks": &"GSSimMotorClocks",
 	&"aim_sway": &"GSSimAimSway",
 	&"grenade_pin": &"GSSimGrenadePin",
+	&"vote_tick": &"GSSimVoteTick",
 	&"fps_draw": &"GSSimFpsDraw",
 	&"fps_volumes": &"GSSimFpsVolumes",
 	&"tps": &"GSSimTps",
