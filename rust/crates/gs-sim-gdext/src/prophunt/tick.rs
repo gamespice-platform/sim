@@ -284,6 +284,31 @@ impl GSSimPropTick {
         }
     }
 
+    /// [`Self::beacons`] from the round's own numbers: `left` seconds of it remain, `late` (0 = never) is when marks start and
+    /// `few` how few hidden start them. `remote` is a client's count of the hidden, which it cannot see all of; negative here.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn give_away(
+        &self,
+        players: AnyDictionary,
+        sides: AnyDictionary,
+        side: i64,
+        live: bool,
+        left: f64,
+        late: f64,
+        few: i64,
+        remote: i64,
+    ) {
+        crate::calls::hit("GSSimPropTick.give_away");
+        let due = late > 0.0 && left <= late;
+        if remote >= 0 {
+            let always = due || (few > 0 && remote <= few);
+            self.beacons(players, sides, side, live && remote > 0, always, 0);
+        } else {
+            self.beacons(players, sides, side, live, due, few);
+        }
+    }
+
     /// Marks everybody of [param side] still in it, while [param always], or while at most [param few] of them are left.
     /// [param live] is whether marks are given at all.
     #[func]

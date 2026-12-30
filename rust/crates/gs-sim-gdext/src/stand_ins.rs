@@ -211,6 +211,33 @@ impl GSSimStandIns {
         PackedInt32Array::from(self.pool.as_slice())
     }
 
+    /// [`Self::pool`] as copies of the rows of `spots` (the places `set_spots` was given, in its order), each with the
+    /// `exposure` gs-bot weighs it by.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn picks(
+        &mut self,
+        spots: AnyArray,
+        at: Vector3,
+        near: f64,
+        kind: i32,
+        bad: PackedInt32Array,
+        snug: bool,
+    ) -> VarArray {
+        crate::calls::hit("GSSimStandIns.picks");
+        let picked = self.pool(at, near, kind, bad, snug);
+        let mut out = VarArray::new();
+        for index in picked.as_slice() {
+            let Some(row) = usize::try_from(*index).ok().and_then(|i| spots.get(i)) else {
+                continue;
+            };
+            let mut row = crate::any_dict::element(&row).duplicate_shallow();
+            row.set("exposure", self.scored(i64::from(*index)));
+            out.push(&row.to_variant());
+        }
+        out
+    }
+
     /// What gs-bot weighs as the exposure of place `index`; 1 for no such place.
     #[func]
     fn scored(&self, index: i64) -> f64 {
