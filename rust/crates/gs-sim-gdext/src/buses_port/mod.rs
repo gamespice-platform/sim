@@ -4,6 +4,7 @@
 //! into pedals, and writes each bus's command. The game keeps the horn, the hop, the restart and the street route.
 
 mod draw;
+mod game;
 mod net;
 mod seats;
 mod tick;
@@ -158,6 +159,10 @@ pub struct GSSimBusPilot {
     fresh: Option<Callable>,
     /// The game drives its bots itself: `drive` leaves them alone.
     own_bots: bool,
+    /// What else the game chooses itself.
+    own: game::Own,
+    /// The game's list of props whose blocks the lookout holds.
+    live: Variant,
 }
 
 /// Whom the bots chase and the ground they drive on, gathered once a call.
