@@ -199,6 +199,7 @@ pub struct GSSimFcSpectator {
     hint: GString,
     drop_wiring: Option<Script>,
     free_clip: Option<Script>,
+    killcam: super::killcam::Killcam,
 }
 
 fn script(cached: &mut Option<Script>, path: &str) -> Option<Script> {
@@ -546,5 +547,26 @@ impl GSSimFcSpectator {
         crate::calls::hit("GSSimFcSpectator.eye_body");
         let k = NAMES.with(Rc::clone);
         eye_body(&mut client.clone(), replay_over, &k);
+    }
+
+    /// The killcam's frame; `match_end` is `GSMatch.State.MATCH_END`.
+    #[func]
+    fn killcam(&mut self, client: Gd<Node>, match_end: i64) {
+        crate::calls::hit("GSSimFcSpectator.killcam");
+        self.killcam.frame(&client, match_end);
+    }
+
+    /// The camera fade alone, `delta` seconds on.
+    #[func]
+    fn replay_fade(&mut self, client: Gd<Node>, delta: f64) {
+        crate::calls::hit("GSSimFcSpectator.replay_fade");
+        self.killcam.fade(&client, delta);
+    }
+
+    /// Brings back a HUD left hidden with no replay or reveal up.
+    #[func]
+    fn restore_hud(&mut self, client: Gd<Node>) {
+        crate::calls::hit("GSSimFcSpectator.restore_hud");
+        self.killcam.restore_hud(&client);
     }
 }
