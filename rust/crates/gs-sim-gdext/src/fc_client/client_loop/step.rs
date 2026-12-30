@@ -39,7 +39,7 @@ impl Inner {
                 put(&mut tiers, &k.load_scale, stretch);
             }
         }
-        self.probe.close(&self.parts.probe, k);
+        self.probe.close(&self.parts.probe);
     }
 
     /// The solo game's measured tick cost; none in a joined game.

@@ -333,7 +333,7 @@ pub(super) fn input(
     if buttons & DROP != 0 && !was {
         return;
     }
-    hand.aim = fire.clone().call("aim_direction", &[]);
+    hand.aim = super::who::command_aim(&fire).to_variant();
     use_keys(&mut hand, use_now, used, auto);
 }
 
@@ -355,7 +355,7 @@ fn drop_step(hand: &mut Hand, down: bool) {
         hand.drops.to_variant(),
         hand.arsenal(),
         hand.muzzle(),
-        hand.player.call("aim_direction", &[]),
+        super::who::player_aim(&hand.player).to_variant(),
         hand.id.clone(),
         down.to_variant(),
         hand.step_time().to_variant(),

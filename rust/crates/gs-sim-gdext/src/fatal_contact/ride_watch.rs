@@ -401,15 +401,19 @@ fn drop_ride(rides: &mut Obj, id: i64, track: &mut Track, reason: &str, k: &Keys
 /// The native episode the recorder opened for `id`; `None` when it samples in its own way.
 #[cfg(feature = "demo_take")]
 fn take_of(rides: &Obj, id: i64, k: &Keys) -> Option<Gd<GSSimDemoTake>> {
-    let recorder = held::<Object>(rides, &k.recorder)?;
-    if RECORDER.own(&recorder) != 0 {
+    take_in(&held::<Object>(rides, &k.recorder)?, &id.to_variant())
+}
+
+/// The native episode `recorder` has open for `subject`; `None` when it samples in its own way.
+#[cfg(feature = "demo_take")]
+pub(super) fn take_in(recorder: &Obj, subject: &Variant) -> Option<Gd<GSSimDemoTake>> {
+    if RECORDER.own(recorder) != 0 {
         return None;
     }
-    let active = recorder.get(&k._active).try_to::<AnyDictionary>().ok()?;
-    held(
-        &active.get(&id.to_variant())?.try_to::<Obj>().ok()?,
-        &k.take,
-    )
+    KEYS.with(|k| {
+        let active = recorder.get(&k._active).try_to::<AnyDictionary>().ok()?;
+        held(&active.get(subject)?.try_to::<Obj>().ok()?, &k.take)
+    })
 }
 
 /// One tick of the ride: where the player was and how fast, and the command the server applied.

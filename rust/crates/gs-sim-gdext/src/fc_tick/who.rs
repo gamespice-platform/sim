@@ -317,3 +317,25 @@ impl GSSimFcWho {
         let _done = hold(&game, id, &player, on);
     }
 }
+
+/// Where a command looks (`aim_direction` of its yaw and pitch); a script that says it in its own way is asked.
+pub(crate) fn command_aim(command: &Gd<Object>) -> Vector3 {
+    if crate::zz_own::says_again(command, &["aim_direction"]) {
+        let said = command.clone().call("aim_direction", &[]);
+        return said.try_to().unwrap_or(Vector3::FORWARD);
+    }
+    let of = |name: &str| super::float(&command.get(name));
+    let [x, y, z] = gs_sim_snapshot::net_rest::aim_direction(of("yaw"), of("pitch"));
+    Vector3::new(x, y, z)
+}
+
+/// `FcPlayer.aim_direction`: where the player's last command looks.
+pub(crate) fn player_aim(player: &Gd<Object>) -> Vector3 {
+    if !crate::zz_own::says_again(player, &["aim_direction"])
+        && let Some(command) = super::object(player, "_command")
+    {
+        return command_aim(&command);
+    }
+    let said = player.clone().call("aim_direction", &[]);
+    said.try_to().unwrap_or(Vector3::FORWARD)
+}

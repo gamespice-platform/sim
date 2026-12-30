@@ -4,6 +4,7 @@
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
+use super::probe::Probe;
 use super::{alive, as_object, float, int, object, path, player, vec3};
 
 /// Fatal Contact's game tick.
@@ -59,7 +60,7 @@ impl GSSimFcTickGame {
         shots: Variant,
         outcome: Variant,
         mut hull_grid: Gd<Object>,
-        mut probe: Gd<Object>,
+        probe: Gd<Object>,
         mut census: Gd<Object>,
     ) {
         crate::calls::hit("GSSimFcTickGame.flush_posts");
@@ -84,21 +85,18 @@ impl GSSimFcTickGame {
             let now = int(&game.get(name));
             game.set(name, &(now + by).to_variant());
         }
-        let key = |name: &str| StringName::from(name).to_variant();
-        probe.call("add_spent", &[key("p_weapons"), posted[6].to_variant()]);
-        if probe.get("fine").booleanize() {
-            let now = godot::classes::Time::singleton().get_ticks_usec() as i64;
-            probe.call("lap", &[key("tf_rows"), (now - posted[5]).to_variant()]);
-            probe.call("lap", &[key("tf_post"), (now - posted[7]).to_variant()]);
+        let mut probe = Probe::new(probe);
+        probe.add_spent(&"p_weapons".into(), posted[6]);
+        if probe.fine {
+            let now = Probe::now();
+            probe.lap("tf_rows", now - posted[5]);
+            probe.lap("tf_post", now - posted[7]);
         }
         if census.get("on").booleanize() {
-            probe.call("count", &[key("wc_flush")]);
-            probe.call("add_spent", &[key("pwx_batch_run"), posted[6].to_variant()]);
-            probe.call(
-                "count",
-                &[key("wc_joined"), (posted[3] - posted[4]).to_variant()],
-            );
-            probe.call("count", &[key("wc_declined"), posted[4].to_variant()]);
+            probe.count("wc_flush", 1.to_variant());
+            probe.add_spent(&"pwx_batch_run".into(), posted[6]);
+            probe.count("wc_joined", (posted[3] - posted[4]).to_variant());
+            probe.count("wc_declined", posted[4].to_variant());
             if let Ok(declined) = posts.call("turned_down", &[]).try_to::<AnyArray>() {
                 for who in declined.iter_shared() {
                     census.call("not_joined", &[who]);

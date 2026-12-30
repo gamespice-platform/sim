@@ -34,7 +34,7 @@ impl Inner {
         }
         self.present(client, delta);
         self.probe.add("present", started);
-        self.probe.close(&self.parts.probe, k);
+        self.probe.close(&self.parts.probe);
         if self.probe.recording.get() {
             if !self.probe.log.borrow().running() {
                 tell(client, &k._watch_draw, &[]);
@@ -361,11 +361,7 @@ impl Inner {
             .clone()
             .call(&k.replaying, std::slice::from_ref(&me));
         if let Some(frame) = alive::<Object>(client, &k._client_frame) {
-            tell(
-                &frame,
-                &k.cover_shell_hud,
-                &[me, client.get(&k._faded_covers), replay],
-            );
+            tell(&frame, &k.cover_shell_hud, &[me, replay]);
         }
     }
 }

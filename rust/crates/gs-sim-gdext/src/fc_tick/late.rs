@@ -7,6 +7,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{ClassDb, Node3D, ProjectSettings, ResourceLoader, Time};
 use godot::prelude::*;
 
+use super::probe::Probe;
 use super::{as_object, float, int, object, path};
 
 #[derive(GodotClass)]
@@ -32,6 +33,13 @@ fn call_static(class: &Option<Gd<Object>>, method: &str, args: &[Variant]) -> Va
         .clone()
         .map(|mut class| class.call(method, args))
         .unwrap_or_default()
+}
+
+/// Charges one section to `FcFrameProbe`, whoever records.
+fn charge(probe: Option<Gd<Object>>, section: impl FnOnce(&mut Probe)) {
+    if let Some(probe) = probe {
+        section(&mut Probe::new(probe));
+    }
 }
 
 fn constant(class: &Option<Gd<Object>>, field: &str) -> Variant {
@@ -436,7 +444,7 @@ impl GSSimFcLate {
         }
         body.call("_tick_held", &[]);
         let probe = self.class(&on, "FcFrameProbe");
-        call_static(&probe, "add", &[name("r_held_equip"), t_equip.to_variant()]);
+        charge(probe, |clock| clock.add("r_held_equip", t_equip));
     }
 
     #[func]
@@ -681,7 +689,7 @@ impl GSSimFcLate {
             None => VarArray::new().to_variant(),
         };
         let probe = self.class(&on, "FcFrameProbe");
-        call_static(&probe, "add", &[name("p_hulls"), t_h.to_variant()]);
+        charge(probe, |clock| clock.add("p_hulls", t_h));
         got
     }
 
@@ -911,7 +919,9 @@ impl GSSimFcLate {
         }
         if fine {
             let probe = self.class(&on, "FcFrameProbe");
-            call_static(&probe, "lap", &[name("pl_rows"), t_fill.to_variant()]);
+            charge(probe, |clock| {
+                clock.lap("pl_rows", t_fill);
+            });
         }
     }
 

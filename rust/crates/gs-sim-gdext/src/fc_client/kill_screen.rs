@@ -8,7 +8,7 @@ use crate::kill_lens::{GSSimKillLens, kick};
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
 use crate::view_follow::GSSimViewFollow;
-use godot::classes::Camera3D;
+use godot::classes::{Camera3D, CanvasItem, Node};
 use godot::prelude::*;
 use std::rc::Rc;
 
@@ -16,7 +16,9 @@ names! {
     // The screen and its hooks.
     world_mask, visible, hands, arms, recoil, crosshair, kill_weapon,
     _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth, _gun_id, _gun_other,
-    _hold_gun, _fire, _say_ammo,
+    _hold_gun, _fire, _say_ammo, _camera, _start, _end, _weapon_in,
+    // The view a replay hands over each frame, and its camera's mark (`FcKillPov.REPLAY_META`).
+    camera, aux, behind, fc_replay_camera,
     // The view model.
     _id, aim, drive, _process, arms_hidden_by_scope, aim_fov_scale,
     // The arms.
@@ -93,6 +95,44 @@ impl GSSimFcKillScreen {
         self.since_check = 0.0;
         self.hits = None;
         self.said = None;
+    }
+
+    /// A replay's `present_fn`, with the kill view bound behind it: one frame of the killer's screen, and an empty `view`
+    /// ends it. The script starts a kill on a new camera and ends one; nothing else of it runs here.
+    #[func(gd_self)]
+    fn present(this: Gd<Self>, view: AnyDictionary, screen: Gd<Node>) {
+        crate::calls::hit("GSSimFcKillScreen.present");
+        let n = NAMES.with(Rc::clone);
+        let script: Script = screen.clone().upcast();
+        if view.is_empty() {
+            tell(&script, &n._end, &[]);
+            return;
+        }
+        let of = |key: &StringName| view.get(key).unwrap_or_default();
+        let Ok(mut cam) = of(&n.camera).try_to::<Gd<Camera3D>>() else {
+            return;
+        };
+        let mut aux = of(&n.aux)
+            .try_to::<PackedFloat32Array>()
+            .unwrap_or_default();
+        if aux.len() < AUX {
+            aux.resize(AUX);
+        }
+        let behind = of(&n.behind).try_to::<bool>().unwrap_or(false);
+        // The replay's own crosshair gives way to the killer's.
+        if let Ok(mut own) = of(&n.crosshair).try_to::<Gd<CanvasItem>>()
+            && own.is_visible()
+        {
+            own.set_visible(false);
+        }
+        if field::<Gd<Camera3D>>(&script, &n._camera).as_ref() != Some(&cam) {
+            let weapon = aux.as_slice()[WEAPON].to_variant();
+            let weapon = script.clone().call(&n._weapon_in, &[weapon]);
+            tell(&script, &n._start, &[cam.to_variant(), weapon]);
+        }
+        cam.set_meta(&n.fc_replay_camera, &true.to_variant());
+        let delta = screen.get_process_delta_time();
+        Self::frame(this, script, cam, aux, behind, delta);
     }
 
     /// Draws one frame of `screen` on `cam` from the recorded `aux`; `behind` hides the screen and keeps it stepped.

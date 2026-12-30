@@ -1,4 +1,4 @@
-//! The bot tick's profiling sections, timed here and handed to FcFrameProbe in one call a tick.
+//! The bot tick's profiling sections, timed here and kept in FcFrameProbe's tables once a tick.
 
 use std::cell::{Cell, RefCell};
 
@@ -7,10 +7,10 @@ use godot::prelude::*;
 
 use super::bot_commands::count_at;
 use super::bots::GSSimFcBotTick;
+use super::probe::Probe as Laps;
 use crate::names::{held, names, read};
 
 names!(Names {
-    add_rows,
     enabled,
     fine,
     interval,
@@ -115,14 +115,9 @@ impl GSSimFcBotTick {
         if spent.is_empty() {
             return;
         }
-        let sections: Array<StringName> = spent
-            .iter()
-            .map(|&(name, _)| StringName::from(name))
-            .collect();
-        let times: PackedInt64Array = spent.iter().map(|&(_, time)| time).collect();
-        NAMES.with(|k| {
-            self.script("probe")
-                .call(&k.add_rows, &[sections.to_variant(), times.to_variant()]);
-        });
+        let mut probe = Laps::new(self.script("probe"));
+        for (name, time) in spent {
+            probe.add_spent(&StringName::from(name), time);
+        }
     }
 }

@@ -4,6 +4,7 @@
 //! game may override (the volumes, the hands, the muzzle, the rig) is called by name, once a tick each. The server's
 //! batched loop uses its parts.
 
+use crate::fc_tick::probe::Probe;
 use crate::hulls::GSSimHullWorld;
 use crate::parachute::Chute;
 use crate::roster_tick::{add, field, put};
@@ -50,7 +51,7 @@ names! {
     _next_use_tick, _use_index, _held_ticks, _burst_left, _buffer_until, behaviour,
     charge_ticks, fire_mode, params, fuse_ticks,
     // The scripts.
-    fine, add_spent, enabled, thrown_slot,
+    fine, enabled, thrown_slot,
     p_pre, p_controller, pt_command, pt_health, pt_muzzle, pt_lanes, ph_tail,
 }
 
@@ -913,10 +914,9 @@ impl GSSimOwnTick {
     }
 
     pub(crate) fn charge(&self, section: &StringName, since: i64) {
-        if let Some(mut probe) = self.probe.clone() {
+        if let Some(probe) = self.probe.clone() {
             let spent = clock() - since;
-            let args = [section.to_variant(), spent.to_variant()];
-            probe.call(&self.k.add_spent, &args);
+            Probe::new(probe).add_spent(section, spent);
         }
     }
 }

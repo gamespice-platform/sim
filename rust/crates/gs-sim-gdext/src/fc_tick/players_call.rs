@@ -14,6 +14,7 @@ use super::input::{activity_stride, batched_input};
 use super::probe::Probe;
 use super::roster_passes::{self as passes, Passes, Roster};
 use super::{as_object, object};
+use crate::fatal_contact::demo_stats;
 use crate::names::{held, names, read, read_array, write};
 
 type Obj = Gd<Object>;
@@ -22,7 +23,7 @@ names!(Keys {
     // The game's.
     _tick, _players, _ctl_batch, _ctl_controllers, _motor_batch, _motor_post_row, _rust_tick, _native_tick, _native_tick_on, _batch_rows, _batch_pairs, _head_due, _head_ids, _surf_after, _volume_pre, _walk_rows, _roster_fill, _roster_turn, _roster_leave, _reads, _whole_turn, _activity, _hull_grid, _protect_anchor, _post_native, _demo_gated, demo_stats, map, post_outcome_fast_count, input_keys = "INPUT_KEYS", _pc_ids, _pc_shots, _pc_hull_world, _pc_delta, _pc_surfing, _pc_fine, _pc_mark_due, _pc_post_from, _pc_input_fn, _pc_rest, // A player's.
     health, alive, _quiet_tick, rust_turn, _head_tick, ctl_usec, // The other parts'.
-    guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, run, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, take_rest, take_headed, moved_after, walk_rows, take, tallies, least, asks, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, add_spent, lap, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
+    guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, run, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, take_rest, take_headed, moved_after, walk_rows, take, tallies, least, asks, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
     player = "FcPlayer", turn_class = "FcRosterTurn", leave_class = "FcRosterLeave", walk_class = "FcWalkRows", held_class = "FcWalkHeld", census = "FcWeaponCensus", probe = "FcFrameProbe", pass_class = "FcPlayerPass", tick_class = "FcNativeTick", grid_class = "FcHullGrid", own_class = "FcOwnTick", demo_class = "FcDemoSource", own_native = "native", headed_key = "HEADED", taken_key = "TAKEN", carried = "CARRIED", unprotected = "UNPROTECTED", turns = "TURNS", let_go = "LET_GO", spent = "SPENT", quiets = "QUIETS", firsts = "FIRSTS", hulls = "HULLS", mechanics_key = "MECHANICS", whole_all = "WHOLE_ALL", whole_none = "WHOLE_NONE", whole_read = "WHOLE_READ",
 });
 
@@ -109,6 +110,22 @@ fn usec() -> i64 {
 
 fn stat(class: &Option<Obj>, name: &StringName) -> Variant {
     class.as_ref().map(|c| c.get(name)).unwrap_or_default()
+}
+
+/// Whose turns the play statistics keep whole this tick: `FcDemoSource.WHOLE_*`.
+fn whole_turns(stats: &mut Obj, classes: &Classes, k: &Keys) -> i64 {
+    if demo_stats::stock(stats).is_some() {
+        let said = if demo_stats::on(stats) {
+            &k.whole_read
+        } else {
+            &k.whole_none
+        };
+        return stat_int(&classes.demo, said);
+    }
+    stats
+        .call(&k.whole_turns, &[])
+        .try_to()
+        .unwrap_or_else(|_| stat_int(&classes.demo, &k.whole_all))
 }
 
 fn stat_int(class: &Option<Obj>, name: &StringName) -> i64 {
@@ -359,7 +376,7 @@ impl GSSimFcPlayersCall {
             if t.fine {
                 // The run covers what the rows' own laps would: the motor's finish, the controller's end and the turn.
                 self.state.borrow_mut().ret = 0;
-                lap(k, &classes, "c_run", since);
+                lap(&classes, "c_run", since);
             }
             let mut state = self.state.borrow_mut();
             state.sums.ctl_spent += usec() - since + at(&k.spent);
@@ -391,20 +408,16 @@ fn mechanics(k: &Keys, game: &Obj) -> bool {
     held::<Object>(game, &k.map).is_some_and(|m| !m.get(&k.mechanics).is_nil())
 }
 
-fn lap(k: &Keys, classes: &Classes, section: &str, since: i64) {
-    stat_call(
-        &classes.probe,
-        &k.lap,
-        &[StringName::from(section).to_variant(), since.to_variant()],
-    );
+fn lap(classes: &Classes, section: &str, since: i64) {
+    if let Some(probe) = &classes.probe {
+        Probe::new(probe.clone()).lap(section, since);
+    }
 }
 
-fn spent(k: &Keys, classes: &Classes, section: &str, usec: i64) {
-    stat_call(
-        &classes.probe,
-        &k.add_spent,
-        &[StringName::from(section).to_variant(), usec.to_variant()],
-    );
+fn spent(classes: &Classes, section: &str, usec: i64) {
+    if let Some(probe) = &classes.probe {
+        Probe::new(probe.clone()).add_spent(&StringName::from(section), usec);
+    }
 }
 
 fn row_of(k: &Keys, batch: &Obj) -> PackedInt32Array {
@@ -500,13 +513,11 @@ impl GSSimFcPlayersCall {
         let stats = held::<Object>(&game, &k.demo_stats);
         write(&mut game, &k._demo_gated, stats.is_some());
         if let Some(mut stats) = stats {
-            // The stock statistics have nothing to do unless they record; a game's own have no `recorder`.
-            let on = match object(&stats, "recorder") {
-                Some(recorder) => super::recording(&recorder),
-                None => !stats.has_method("is_on"),
-            };
-            if on {
+            // The stock statistics only follow the map, while they record.
+            if demo_stats::stock(&stats).is_none() {
                 stats.call(&k.begin_tick, &[]);
+            } else if demo_stats::on(&stats) {
+                demo_stats::follow_map(&mut stats);
             }
         }
         write(&mut game, &k._pc_mark_due, true);
@@ -667,7 +678,7 @@ impl GSSimFcPlayersCall {
         let since = self.state.borrow().ret;
         if t.fine && since != 0 {
             self.state.borrow_mut().ret = 0;
-            spent(k, &self.classes(), section, usec() - since);
+            spent(&self.classes(), section, usec() - since);
         }
     }
 
@@ -692,10 +703,7 @@ impl GSSimFcPlayersCall {
             return true;
         };
         let all = stat_int(&classes.demo, &k.whole_all);
-        let whole = stats
-            .call(&k.whole_turns, &[])
-            .try_to::<i64>()
-            .unwrap_or(all);
+        let whole = whole_turns(&mut stats, classes, k);
         if whole == stat_int(&classes.demo, &k.whole_read) {
             let readers = part(
                 &t.game,
@@ -843,7 +851,7 @@ impl GSSimFcPlayersCall {
         if let Some(mut stats) = held::<Object>(&game, &k.demo_stats) {
             let all = stat_int(&classes.demo, &k.whole_all);
             let whole = if read(&game, &k._demo_gated) {
-                stats.call(&k.whole_turns, &[]).try_to().unwrap_or(all)
+                whole_turns(&mut stats, &classes, k)
             } else {
                 all
             };
@@ -857,7 +865,7 @@ impl GSSimFcPlayersCall {
         let since = if t.fine { usec() } else { 0 };
         passes::heads(held(&game, &k._reads), field(&k.native), &roster());
         if t.fine {
-            lap(k, &classes, "pb_head_pass", since);
+            lap(&classes, "pb_head_pass", since);
         }
     }
 

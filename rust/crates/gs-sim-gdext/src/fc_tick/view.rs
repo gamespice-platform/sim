@@ -3,12 +3,15 @@
 use godot::classes::{CanvasItem, Node};
 use godot::prelude::*;
 
-use super::{as_object, float, object};
+use super::{as_object, object};
 
 /// Fatal Contact client frame work that reads only its own view.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimFcClientFrame {}
+pub struct GSSimFcClientFrame {
+    /// The shell's faded widgets, each with the alpha it had.
+    faded: Vec<(InstanceId, f32)>,
+}
 
 #[godot_api]
 impl GSSimFcClientFrame {
@@ -101,25 +104,19 @@ impl GSSimFcClientFrame {
         }
     }
 
-    /// While a replay is on screen the `gs_hud_cover` widgets are faded; `faded` keeps each one's alpha by instance id.
+    /// While a replay is on screen the `gs_hud_cover` widgets are faded, and get the alpha each had back after it.
     #[func]
-    fn cover_shell_hud(&self, client: Gd<Node>, mut faded: VarDictionary, replay: bool) {
+    fn cover_shell_hud(&mut self, client: Gd<Node>, replay: bool) {
         crate::calls::hit("GSSimFcClientFrame.cover_shell_hud");
         if !replay {
-            if faded.is_empty() {
-                return;
-            }
-            for (id, alpha) in faded.iter_shared() {
-                let was = id.try_to::<i64>().ok().and_then(|id| {
-                    Gd::<CanvasItem>::try_from_instance_id(InstanceId::from_i64(id)).ok()
-                });
-                if let Some(mut was) = was {
+            for (id, alpha) in self.faded.drain(..) {
+                // By id: a widget freed in the replay is gone.
+                if let Ok(mut was) = Gd::<CanvasItem>::try_from_instance_id(id) {
                     let mut tint = was.get_modulate();
-                    tint.a = float(&alpha) as f32;
+                    tint.a = alpha;
                     was.set_modulate(tint);
                 }
             }
-            faded.clear();
             return;
         }
         let tree = client.get_tree();
@@ -131,12 +128,12 @@ impl GSSimFcClientFrame {
             let Ok(mut item) = node.try_cast::<CanvasItem>() else {
                 continue;
             };
-            let id = item.instance_id().to_i64();
-            if faded.contains_key(id) {
+            let id = item.instance_id();
+            if self.faded.iter().any(|(had, _)| *had == id) {
                 continue;
             }
             let mut tint = item.get_modulate();
-            faded.set(id, f64::from(tint.a));
+            self.faded.push((id, tint.a));
             tint.a = 0.0;
             item.set_modulate(tint);
         }

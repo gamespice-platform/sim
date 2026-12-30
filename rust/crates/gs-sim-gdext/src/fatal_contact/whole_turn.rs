@@ -4,9 +4,11 @@
 //! Every method borrows this object shared and holds nothing of the game across a call: a map volume, a meddling
 //! statistic or an overriding hook may finish another player from inside one.
 
+use super::demo_stats;
 use super::gun_orders::GSSimFcGunOrders;
 use super::posts::GSSimFcPosts;
 use super::ride_watch::GSSimFcRideWatch;
+use crate::fc_tick::probe::Probe;
 use crate::hulls::GSSimHullWorld;
 use crate::names::{held, names, read, write};
 use crate::own_tick::{GSSimOwnTick, clock};
@@ -59,8 +61,6 @@ names!(Keys {
     after,
     after_reads,
     active,
-    lap,
-    count,
     p_controller,
     pb_head,
     pb_postin,
@@ -69,7 +69,6 @@ names!(Keys {
     po_hullw,
     po_out,
     pl_post,
-    wc_posted,
 });
 
 thread_local! {
@@ -201,6 +200,9 @@ fn roster(game: &Obj, ids: &StringName, k: &Keys) -> Vec<Option<Obj>> {
 
 /// The statistics' own answer: a class derived from theirs may read bots too.
 fn reads(stats: &mut Obj, player: &Obj, k: &Keys) -> bool {
+    if demo_stats::stock(stats).is_some() {
+        return demo_stats::reads(stats, player);
+    }
     stats
         .call(&k.after_reads, &[player.to_variant()])
         .try_to()
@@ -273,8 +275,10 @@ impl<'a> Turn<'a> {
                 self.row,
             );
             self.lap(fine, &k.pb_postin, head_to);
-            if census.is_some() {
-                self.probe(&k.count, &[k.wc_posted.to_variant()]);
+            if census.is_some()
+                && let Some(mut probe) = self.probe()
+            {
+                probe.count("wc_posted", 1.to_variant());
             }
         }
         let post_from = clock();
@@ -436,6 +440,13 @@ impl<'a> Turn<'a> {
         if !read::<bool>(&self.game, &k._demo_gated) || reads(&mut stats, &self.player, k) {
             self.flush();
         }
+        if let Some(plays) = demo_stats::stock(&stats) {
+            let (motion, fire) = (self.motion.clone(), self.fire.to_variant());
+            plays
+                .bind()
+                .after(stats, self.id, self.player.clone(), motion, fire, self.tick);
+            return;
+        }
         let args = [
             self.id.to_variant(),
             self.player.to_variant(),
@@ -479,13 +490,11 @@ impl<'a> Turn<'a> {
         if !fine {
             return 0;
         }
-        self.probe(&self.k.lap, &[section.to_variant(), since.to_variant()])
-            .try_to()
-            .unwrap_or(0)
+        self.probe()
+            .map_or(0, |mut p| p.lap(&section.to_string(), since))
     }
 
-    fn probe(&self, method: &StringName, args: &[Variant]) -> Variant {
-        let probe = self.own.bind().probe.clone();
-        probe.map_or(Variant::nil(), |mut p| p.call(method, args))
+    fn probe(&self) -> Option<Probe> {
+        self.own.bind().probe.clone().map(Probe::new)
     }
 }

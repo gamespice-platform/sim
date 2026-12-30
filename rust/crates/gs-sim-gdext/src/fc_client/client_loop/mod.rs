@@ -25,7 +25,7 @@ pub(super) type Script = Gd<Object>;
 
 names!(Names {
     // The client's own members.
-    _offline, _tick_budget, _view_native, _touch, _faded_covers, _sampler, _sway, _hurt_sway, _sprite_view,
+    _offline, _tick_budget, _view_native, _touch, _sampler, _sway, _hurt_sway, _sprite_view,
     _client_frame, _client_bits, _fire_keys, _fire, _offline_bots, _bots, _changing, _spectator, _port_touch, _probe_extra,
     hud, game, presentation, player, bridge, net, extras, platform, ragdolls, killview, killcam, solo_killview, view_model,
     mouse_capture_override,
@@ -67,7 +67,7 @@ names!(Names {
     render_alpha, flush_reconcile, _drawn_tick, _drawn_received, _drawn_newest, interpolator, received_tick, _timeline,
     _feet_asked, _bind_feet, is_server, receive_slip, delay_ticks,
     // FcFrameProbe.
-    add_rows, report_frames, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
+    report_frames, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
     // The networked client's tick, and the held sprite.
     _tick, projectiles, _live, tick_duration, air, bullet_mirrors, count, _mirror_world, combat, _behaviours,
     tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, encode_ack,
@@ -100,7 +100,7 @@ pub(super) fn usec() -> i64 {
     Time::singleton().get_ticks_usec() as i64
 }
 
-/// What reads the clocks this frame or tick, and what they gathered: handed to FcFrameProbe in one call.
+/// What reads the clocks this frame or tick, and what they gathered: kept in FcFrameProbe's tables at its end.
 #[derive(Default)]
 pub(super) struct Probe {
     /// The sub-spans are recorded.
@@ -150,18 +150,15 @@ impl Probe {
         }
     }
 
-    fn close(&self, probe: &Script, k: &Names) {
+    fn close(&self, probe: &Script) {
         let spent = self.spent.take();
         if spent.is_empty() {
             return;
         }
-        let sections: Array<StringName> = spent.iter().map(|(s, _)| StringName::from(*s)).collect();
-        let times: PackedInt64Array = spent.iter().map(|(_, t)| *t).collect();
-        tell(
-            probe,
-            &k.add_rows,
-            &[sections.to_variant(), times.to_variant()],
-        );
+        let mut probe = crate::fc_tick::probe::Probe::new(probe.clone());
+        for (section, time) in spent {
+            probe.add_spent(&StringName::from(section), time);
+        }
     }
 }
 

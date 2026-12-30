@@ -22,7 +22,8 @@ names! {
     _head_tick, _head_row, _head_rev, _head_reach, _head_ratio, _head_out, _volumes_clear_tick, _tick_start,
     _post_moved, _fit_k, _map, _fall_out_depth, _volumes_send, _visit_map_volumes, _volumes_skip,
     fit_hitboxes_to_stance, head_verify, head_fast, head_checked, head_misses, head_script, mechanics_skips, lean_tick,
-    hitboxes, stand_y, stand_h, height, shape, position, global_position, mechanics, acts, volumes, swim, waist, reach,
+    hitboxes, stand_y, stand_h, height, shape, position, global_position, mechanics, acts, pushes, gravity, conveyors,
+    volumes, swim, waist, reach,
     ladder, manifest_path, bounds, spawns, p_hitbox, p_mechanics,
     avatar_crouch_zone_lift_units, avatar_unit_metres,
     // The movement head of a hooked player.
@@ -467,7 +468,17 @@ impl Turn {
             let volumes = field::<Obj>(p, mode).and_then(|m| field::<AnyArray>(&m, &k.volumes));
             volumes.is_some_and(|v| !v.is_empty())
         };
-        if inside(&k.ladder) || inside(&k.swim) || asks(&mechanics, &k.acts) {
+        // `FcMapMechanics.acts`, unless a map's own script says otherwise.
+        let acts = || {
+            if says_again(&mechanics, &["acts"]) {
+                return asks(&mechanics, &k.acts);
+            }
+            let some = |list: &StringName| {
+                field::<AnyArray>(&mechanics, list).is_some_and(|l| !l.is_empty())
+            };
+            some(&k.pushes) || some(&k.gravity) || some(&k.conveyors)
+        };
+        if inside(&k.ladder) || inside(&k.swim) || acts() {
             put(p, &k._post_moved, true);
         }
         // Unmoved (most ticks) the node is left alone: a write sends every child's transform round again.

@@ -27,7 +27,7 @@ impl GSSimFcRides {
             return false;
         }
         follow(&mut rides, &self.world_for);
-        if !rides.call("is_on", &[]).booleanize() {
+        if !is_on(&rides) {
             return false;
         }
         if let Some(mut nav) = object(&rides, "nav")
@@ -56,7 +56,7 @@ impl GSSimFcRides {
         } else if !rides.get("_dirty").call("is_empty", &[]).booleanize()
             && !rides.get("_busy").booleanize()
             && recorder.call("queued", &[]).try_to::<i64>().unwrap_or(0) == 0
-            && rides.call("is_on", &[]).booleanize()
+            && is_on(&rides)
         {
             rides.call("_start_job", &[]);
         }
@@ -190,6 +190,20 @@ impl GSSimFcRides {
     }
 }
 
+/// `fc_surf_rides.gd`'s `is_on`: the server records and the bots' mesh has landed.
+fn is_on(rides: &Gd<Object>) -> bool {
+    object(rides, "recorder").is_some_and(|recorder| super::recording(&recorder))
+        && object(rides, "watch").is_some()
+        && object(rides, "nav").is_some_and(|nav| mesh_ready(&nav))
+}
+
+/// `GSBotNav.is_ready`: the mesh is not held back, not settling and on the server, which it is asked until it is.
+pub(super) fn mesh_ready(nav: &Gd<Object>) -> bool {
+    !nav.get("held").booleanize()
+        && !nav.get("_settling").booleanize()
+        && (nav.get("_synced").booleanize() || nav.clone().call("is_ready", &[]).booleanize())
+}
+
 /// Whether a `GSResult` succeeded.
 fn ok(result: &Variant) -> bool {
     super::as_object(result).is_some_and(|result| result.get("ok").booleanize())
@@ -228,16 +242,20 @@ fn follow(rides: &mut Gd<Object>, world_for: &Callable) {
     let records = object(rides, "recorder")
         .and_then(|recorder| object(&recorder, "config"))
         .is_some_and(|config| config.get("record").booleanize());
-    if !records
-        || !map.has_method("is_imported")
-        || !map.clone().call("is_imported", &[]).booleanize()
-    {
+    // `FcMap.is_imported`.
+    let manifest = map.get("manifest_path").stringify();
+    if !records || !map.has_method("is_imported") || manifest.is_empty() {
         return;
     }
     let Some(mut world) = super::world_of(&game, || world_for.call(&[game.to_variant()])) else {
         return;
     };
-    let Some(mut mesh) = super::as_object(&world.call("nav_for_rides", &[])) else {
+    // The world's own mesh once it is this map's; asked for it, the world starts the bake.
+    let baked = object(&world, "_nav_map")
+        .filter(|of| of.instance_id() == map.instance_id())
+        .and_then(|_| object(&world, "_nav"));
+    let asked = || super::as_object(&world.call("nav_for_rides", &[]));
+    let Some(mesh) = baked.or_else(asked) else {
         return;
     };
     let same = |name: &str, other: &Gd<Object>| {
@@ -247,8 +265,8 @@ fn follow(rides: &mut Gd<Object>, world_for: &Callable) {
         rides.call("set_map", &[map.to_variant(), mesh.to_variant()]);
     }
     // warm() is false while the edge search is still sliced, when the surf is not loaded yet.
-    if mesh.call("is_ready", &[]).booleanize()
-        && !rides.get("_attached").booleanize()
+    if !rides.get("_attached").booleanize()
+        && mesh_ready(&mesh)
         && world.call("warm", &[]).booleanize()
     {
         rides.set("_attached", &true.to_variant());

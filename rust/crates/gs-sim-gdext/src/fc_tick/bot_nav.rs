@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use godot::prelude::*;
 
 use super::probe::{Probe, TickProbe};
+use super::rides::mesh_ready;
 use super::{as_object, bot_world, vec3};
 use crate::names::{held, names, read, read_array, read_dict, write};
 use crate::stock::Stock;
@@ -36,7 +37,6 @@ names!(Names {
     guarded = "_guarded",
     is_baking,
     is_imported,
-    is_ready,
     joined,
     joining = "_joining",
     kept_contacts = "_contacts",
@@ -143,9 +143,9 @@ impl GSSimFcBotNav {
             let nav = self.nav_of(k, &world)?;
             if read::<bool>(&world, &k.surf_looked) {
                 let surf = held::<Object>(&world, &k.surf)?;
-                return yes(&nav, &k.is_ready).then_some(surf);
+                return mesh_ready(&nav).then_some(surf);
             }
-            if !loading(k, &world) && !yes(&nav, &k.is_ready) {
+            if !loading(k, &world) && !mesh_ready(&nav) {
                 return None;
             }
             as_object(&world.clone().call(&k.load_links, &[nav.to_variant()]))
@@ -161,7 +161,7 @@ impl GSSimFcBotNav {
                 return true;
             };
             // held unready while the edge search is sliced, and stepped here all the same
-            if !yes(&nav, &k.is_ready) && !loading(k, &world) {
+            if !mesh_ready(&nav) && !loading(k, &world) {
                 return false;
             }
             world.call(&k.surf_for_map, &[]);
@@ -181,7 +181,7 @@ impl GSSimFcBotNav {
                 return false;
             }
             yes(&nav, &k.is_baking)
-                || ((loading(k, &world) || yes(&nav, &k.is_ready))
+                || ((loading(k, &world) || mesh_ready(&nav))
                     && !world.call(&k.warm, &[]).booleanize())
         })
     }
@@ -231,7 +231,7 @@ impl GSSimFcBotNav {
         crate::calls::hit("GSSimFcBotNav.closest");
         NAMES.with(|k| {
             self.nav_of(k, &world)
-                .filter(|nav| yes(nav, &k.is_ready))
+                .filter(mesh_ready)
                 .map_or(Vector3::INF, |mut nav| {
                     vec3(&nav.call(&k.closest, &[at.to_variant()]))
                 })
@@ -418,7 +418,7 @@ impl GSSimFcBotNav {
         }
         if held::<Object>(world, &k.links).is_some()
             && let Some(mut nav) = held::<Object>(world, &k.nav)
-            && yes(&nav, &k.is_ready)
+            && mesh_ready(&nav)
         {
             if !nav.call(&k.joined, &ends).booleanize() {
                 return no_way(false).to_variant();

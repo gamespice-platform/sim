@@ -91,7 +91,7 @@ impl GSSimFcClientTick {
                 .probe
                 .open(&inner.parts.probe, &inner.parts.cost, &inner.k);
             inner.tick(&bridge, &Orders { tick, moves, fire });
-            inner.probe.close(&inner.parts.probe, &inner.k);
+            inner.probe.close(&inner.parts.probe);
         }
     }
 
