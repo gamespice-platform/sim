@@ -120,15 +120,6 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn world_native(&mut self, mut carry: Gd<Object>) -> Variant {
-        crate::calls::hit("GSSimFcLate.world_native");
-        let on = Some(carry.clone());
-        kept(&mut carry, "_world", || {
-            self.side_native(&on, "GSSimFcWorld", "flags")
-        })
-    }
-
-    #[func]
     fn rewinder(&mut self, mut unlag: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.rewinder");
         let on = script_of(&unlag);

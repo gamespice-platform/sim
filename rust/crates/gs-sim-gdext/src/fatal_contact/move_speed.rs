@@ -1,5 +1,5 @@
 //! `GSSimFcMoveSpeed`: how fast each player of Fatal Contact may run now, over `fc_effects.gd` (the server's effects) and
-//! `fc_carrier_speed.gd` (a client, which has no effects layer).
+//! `GSSimFcObjectives` (a client, which has no effects layer).
 //!
 //! A speed is always made from the map's own (`fc_base_speed`, kept on the tunables): a live value scaled every tick would
 //! compound to a standstill. Only players something changed for are looked at; everybody when tunables were written, a
@@ -64,7 +64,7 @@ pub struct GSSimFcMoveSpeed {
 impl GSSimFcMoveSpeed {
     /// Whether [method due] is told of every scale that moves. Without it everybody is looked at every tick.
     #[func]
-    fn set_told(&self, told: bool) {
+    pub(crate) fn set_told(&self, told: bool) {
         crate::calls::hit("GSSimFcMoveSpeed.set_told");
         self.told.set(told);
     }
@@ -79,7 +79,7 @@ impl GSSimFcMoveSpeed {
     /// Writes the speeds that moved. [param manager] is the effect manager or null, [param ids] the game's players and
     /// [param writes] the count of tunables written elsewhere (`FcSideLoops.speed_writes`).
     #[func]
-    fn apply(&self, game: Obj, manager: Option<Obj>, ids: AnyArray, writes: i64) {
+    pub(crate) fn apply(&self, game: Obj, manager: Option<Obj>, ids: AnyArray, writes: i64) {
         crate::calls::hit("GSSimFcMoveSpeed.apply");
         KEYS.with(|k| {
             let (carriers, carry) = carried(k, &game);
@@ -123,6 +123,11 @@ impl GSSimFcMoveSpeed {
             }
         });
     }
+}
+
+/// Who carries a flag. Nobody outside capture the flag.
+pub(crate) fn carriers(game: &Obj) -> Vec<i64> {
+    KEYS.with(|k| carried(k, game).0)
 }
 
 /// Who carries a flag, and how fast a carrier may go. Nobody outside capture the flag.

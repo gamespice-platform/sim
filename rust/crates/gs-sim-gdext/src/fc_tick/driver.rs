@@ -278,7 +278,7 @@ impl Turn {
 }
 
 /// `FcGame.player_ids`: sorted once per change of the roster.
-fn roster_ids(game: &mut Gd<Object>) -> Variant {
+pub(super) fn roster_ids(game: &mut Gd<Object>) -> Variant {
     let held = game.get("_ids_cache");
     let players = game.get("_players");
     if int(&held.call("size", &[])) == int(&players.call("size", &[])) {

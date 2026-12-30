@@ -5,7 +5,7 @@ pub(crate) mod gun_orders;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod gun_turns;
 mod late_fires;
-mod move_speed;
+pub(crate) mod move_speed;
 mod net_apply;
 mod net_input;
 #[cfg(feature = "interp")]
