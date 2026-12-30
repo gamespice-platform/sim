@@ -47,7 +47,8 @@ impl GSSimHurtSway {
             given.try_to::<Gd<Object>>().ok()
         };
         let mut node = node;
-        let alive = from("local_fn").is_some_and(|mut body| body.call("is_alive", &[]).booleanize());
+        let alive =
+            from("local_fn").is_some_and(|mut body| body.call("is_alive", &[]).booleanize());
         let stun: Option<Gd<Object>> = node.get("stun").try_to().ok();
         if !alive && let Some(stun) = &stun {
             stun.clone().call("clear", &[]);

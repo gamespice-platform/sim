@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use godot::prelude::*;
 
-use super::{NAMES, Names, Probe, Script, ask, number, tell, yes, usec};
+use super::{NAMES, Names, Probe, Script, ask, number, tell, usec, yes};
 use crate::names::{alive, read, read_array, read_dict};
 use crate::roster_tick::{field, put};
 
@@ -79,7 +79,9 @@ impl GSSimFcClientTick {
         crate::calls::hit("GSSimFcClientTick.tick");
         let inner = this.bind().inner.clone();
         if let Some(inner) = inner {
-            inner.probe.open(&inner.parts.probe, &inner.parts.cost, &inner.k);
+            inner
+                .probe
+                .open(&inner.parts.probe, &inner.parts.cost, &inner.k);
             inner.tick(&bridge, &Orders { tick, moves, fire });
             inner.probe.close(&inner.parts.probe, &inner.k);
         }
@@ -133,7 +135,8 @@ impl Inner {
     fn tick(&self, bridge: &Script, orders: &Orders) {
         let k = &*self.k;
         put(&mut bridge.clone(), &k._tick, orders.tick);
-        let Some(net) = alive::<Object>(bridge, &k.net).filter(|net| !yes(net, &k.is_server)) else {
+        let Some(net) = alive::<Object>(bridge, &k.net).filter(|net| !yes(net, &k.is_server))
+        else {
             return;
         };
         let Some(clock) = alive::<Object>(&net, &k.clock) else {
@@ -166,7 +169,11 @@ impl Inner {
         self.probe.add("reconcile", started);
         let started = usec();
         // Through gs-net's predictor: it remembers the tick, and so skips the replay of a snapshot that agrees.
-        tell(&net, &k.predict_tick, &[orders.tick.to_variant(), command.to_variant()]);
+        tell(
+            &net,
+            &k.predict_tick,
+            &[orders.tick.to_variant(), command.to_variant()],
+        );
         self.probe.add("predict", started);
         // The predict rounds the command as the wire does: the copies sent again are the rounded ones.
         if let Some(batch) = alive::<Object>(bridge, &k._input_batch) {
@@ -211,7 +218,11 @@ impl Inner {
         };
         let left = read::<i64>(&unsent, &k._until_look) - 1;
         let look = left <= 0;
-        put(&mut unsent, &k._until_look, if look { UNSENT_EVERY } else { left });
+        put(
+            &mut unsent,
+            &k._until_look,
+            if look { UNSENT_EVERY } else { left },
+        );
         let hidden = unsent.get(&k._hidden);
         if !look && read_array(&unsent, &k._hidden).is_empty() {
             return;
