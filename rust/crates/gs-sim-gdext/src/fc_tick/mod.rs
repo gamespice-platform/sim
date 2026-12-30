@@ -31,6 +31,7 @@ mod side_bits;
 mod vehicle_view;
 mod vehicles;
 mod view;
+mod weapon_names;
 mod world;
 mod world_bits;
 mod world_pass;
