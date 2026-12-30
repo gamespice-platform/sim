@@ -192,7 +192,7 @@ impl GSSimShotFrame {
             return;
         }
         let Some(mut native) = obj(&script, "_native_shells") else {
-            fx.call("_retire_shell", &[throw.node.to_variant()]);
+            crate::shell_flight::retire(&script, throw.node.clone().upcast());
             return;
         };
         if let Ok(mut shells) = fx.get("_shells").try_to::<Array<VarDictionary>>() {

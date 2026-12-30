@@ -611,6 +611,7 @@ mod run_rows;
 mod runs;
 mod server_frame;
 mod session_list;
+mod shell_flight;
 #[cfg(feature = "present")]
 mod shot_crowd;
 #[cfg(feature = "present")]

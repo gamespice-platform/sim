@@ -320,7 +320,15 @@ impl GSSimWeaponPull {
                 // One kick however many shots arrived in the snapshot: one per shot would put a burst's recoil into a
                 // single frame.
                 if fired > 0 {
-                    model.call(&k.on_fired, &[recoil(kind).to_variant(), kind.to_variant()]);
+                    match model.try_cast::<Node3D>() {
+                        Ok(mut model) => {
+                            super::world_shot::fired(&mut model, recoil(kind), kind, true);
+                        }
+                        Err(mut model) => {
+                            let args = [recoil(kind).to_variant(), kind.to_variant()];
+                            model.call(&k.on_fired, &args);
+                        }
+                    }
                 }
             });
         }

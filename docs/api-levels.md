@@ -399,3 +399,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 394 | `GSSimRoundReplay` kind 2: Wipeout's final killcam, recorded and replayed by the key of `players` |
 | 395 | wave schedule, brute music, seat view: `GSSimDirectorWaves.tick`, `GSSimZzMusic.advance`, `GSSimVehicleEye.seen` (`GSVehicleCamera.view` whole: cameras entry, kick, chase, walls); Zombie Zone's NPC worker counts are followed in Rust |
 | 396 | a bot aboard a vehicle: `GSSimVehicleMind.think` (`GSVehicleCrew.think` whole: aim and arcs, route, driver, pilot and its rays); Fatal Contact's riding bots ask it without the script |
+| 397 | the weapon packs' watched shot and spent cases: `GSSimRigHooks.world_fired`, `world_fired_at`, `world_line`, `world_muzzle` (`AwWorldModel.on_fired`, `on_fired_at`, `shot_transform`, `muzzle_transform` whole); `GSSimShotFrame.fly_shells`, `reseat_later`, `reseat`; `fc-weapons` drops its own shell flight |

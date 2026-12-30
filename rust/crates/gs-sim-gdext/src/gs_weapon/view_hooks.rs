@@ -121,7 +121,7 @@ impl GSSimWeaponViewHooks {
 
     /// `AwShotFx._launch_waiting`: lets every due case out of the port where the gun is now. True when one left.
     #[func]
-    fn launch_waiting(mut fx: Gd<Object>) -> bool {
+    pub(crate) fn launch_waiting(mut fx: Gd<Object>) -> bool {
         crate::calls::hit("GSSimWeaponViewHooks.launch_waiting");
         let waited = float(&fx, "_waited");
         if waited < float(&fx, "_next_due") {
@@ -165,7 +165,7 @@ impl GSSimWeaponViewHooks {
                 port = follow.call(&[]).try_to().unwrap_or(port);
             }
             if !port.origin.is_finite() || native.is_nil() {
-                fx.call("_retire_shell", &[node.to_variant()]);
+                crate::shell_flight::retire(&fx, node);
                 continue;
             }
             let turned = port.basis.orthonormalized();

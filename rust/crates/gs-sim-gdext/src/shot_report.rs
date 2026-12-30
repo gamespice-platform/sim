@@ -801,7 +801,7 @@ impl GSSimShotFrame {
     /// `AwShotFx.play_remote`: a use somebody else made, known by its kind on the wire.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn use_seen(
+    pub(crate) fn use_seen(
         mut this: Gd<Self>,
         mut fx: Gd<Node3D>,
         kind: i64,

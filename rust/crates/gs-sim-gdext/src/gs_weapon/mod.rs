@@ -29,3 +29,4 @@ mod turn;
 mod uses;
 pub(crate) mod view_hooks;
 mod view_shot;
+pub(crate) mod world_shot;

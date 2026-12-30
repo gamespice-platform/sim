@@ -45,9 +45,9 @@ impl GSSimShotFrame {
     /// `AwShotFx.advance` by [param delta] seconds. With [param own_frame] it is the node's own frame: the shot crowd steps
     /// itself, and a shooter with nothing left to move goes to sleep.
     #[func(gd_self)]
-    fn effects(_this: Gd<Self>, mut fx: Gd<Node3D>, delta: f64, own_frame: bool) {
+    fn effects(this: Gd<Self>, mut fx: Gd<Node3D>, delta: f64, own_frame: bool) {
         crate::calls::hit("GSSimShotFrame.effects");
-        let script = fx.clone().upcast::<Object>();
+        let mut script = fx.clone().upcast::<Object>();
         let shared = script.get("_layers_shared").booleanize();
         let layers = if shared {
             None
@@ -61,13 +61,13 @@ impl GSSimShotFrame {
             crowd.call("step", &[fx.to_variant(), delta.to_variant()]);
         }
         if has_shells(&script) {
-            fx.call("_advance_shells", &[delta.to_variant()]);
+            crate::shell_flight::fly(&mut script, delta);
         }
         if has_waiting(&script) {
             let waited = num(&script, "_waited") + delta;
             fx.set("_waited", &waited.to_variant());
             if waited >= num(&script, "_next_due") {
-                fx.call("_queue_reseat", &[]);
+                crate::shell_flight::queue(&this, &mut script);
             }
         }
         if own_frame && layers.is_none() && !has_shells(&script) && !has_waiting(&script) {

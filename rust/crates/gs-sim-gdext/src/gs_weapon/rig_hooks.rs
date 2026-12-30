@@ -219,6 +219,40 @@ impl GSSimRigHooks {
         }
     }
 
+    /// `AwWorldModel.on_fired`: somebody else's gun kicks and its shot is drawn.
+    #[func]
+    fn world_fired(mut model: Gd<Node3D>, recoil: Vector2, kind: i64, shown: bool) {
+        crate::calls::hit("GSSimRigHooks.world_fired");
+        super::world_shot::stock(&mut model, recoil, kind, shown);
+    }
+
+    /// `AwWorldModel.on_fired_at`: the same, flying to where the carrier looks.
+    #[func]
+    fn world_fired_at(
+        mut model: Gd<Node3D>,
+        recoil: Vector2,
+        kind: i64,
+        eye: Vector3,
+        aim: Vector3,
+    ) {
+        crate::calls::hit("GSSimRigHooks.world_fired_at");
+        super::world_shot::aimed(&mut model, recoil, kind, eye, aim);
+    }
+
+    /// `AwWorldModel.shot_transform`.
+    #[func]
+    fn world_line(model: Gd<Node3D>) -> Transform3D {
+        crate::calls::hit("GSSimRigHooks.world_line");
+        super::world_shot::line(&model)
+    }
+
+    /// `AwWorldModel.muzzle_transform`.
+    #[func]
+    fn world_muzzle(model: Gd<Node3D>) -> Transform3D {
+        crate::calls::hit("GSSimRigHooks.world_muzzle");
+        super::world_shot::mouth(&model)
+    }
+
     /// Adds `GSSimRigTurn.take_phases`' ten numbers to the script's totals and returns them: microseconds, then calls.
     #[func]
     fn add_phases(

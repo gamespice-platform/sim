@@ -1,7 +1,8 @@
 //! `GSSimFiredQueue`: Fatal Contact's `flush_fired`: the shots a snapshot told of other players' guns, drawn in one
-//! call a frame. Each body's muzzle, line and recoil burst are worked out here; a shot reaches the script once, as the
-//! gun's own `on_fired_at`. The gun's row is asked of the body when it may have changed, never at every shot.
+//! call a frame. Each body's muzzle, line and recoil burst are worked out here; the gun's own `on_fired_at` is called
+//! only when a game replaces it. The gun's row is asked of the body when it may have changed, never at every shot.
 
+use crate::gs_weapon::world_shot;
 use crate::roster_tick::field;
 use godot::builtin::AnyDictionary;
 use godot::classes::{BoneAttachment3D, Engine, Node3D, Time};
@@ -158,7 +159,7 @@ impl GSSimFiredQueue {
         };
         let hooks: i64 = field(&body, &StringName::from("_held_hooks")).unwrap_or(0);
         if hooks & SHOT_AIM == 0 {
-            held.call("on_fired", &[kick.to_variant(), kind.to_variant()]);
+            world_shot::fired(&mut held, kick, kind, true);
             return Some(());
         }
         let stance = field::<Gd<Object>>(&body, &StringName::from("controller"))
@@ -174,15 +175,7 @@ impl GSSimFiredQueue {
             Some(s) => Self::turned(this, &mut body, &held, s, rounds),
             None => Vector3::ZERO,
         };
-        held.call(
-            "on_fired_at",
-            &[
-                kick.to_variant(),
-                kind.to_variant(),
-                muzzle.to_variant(),
-                aim.to_variant(),
-            ],
-        );
+        world_shot::fired_at(&mut held, kick, kind, muzzle, aim);
         Some(())
     }
 

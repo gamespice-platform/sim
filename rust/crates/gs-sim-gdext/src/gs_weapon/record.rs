@@ -1,6 +1,7 @@
 //! `AwWeaponRig._record_use`: a use counted, announced and shown on the gun in the hands, once per shot or strike.
 
 use super::view_shot::{self, Seat};
+use super::world_shot;
 use crate::held_slot;
 use crate::names::{held, names, read, read_dict, write};
 use crate::shot_frame::GSSimShotFrame;
@@ -45,7 +46,6 @@ names!(Keys {
     report_scale_for,
     hides_flash,
     muzzle_transform,
-    on_fired,
     recoil,
     effects,
     flash = "FLASH",
@@ -53,13 +53,13 @@ names!(Keys {
 
 /// What the parts on a gun do to its shot.
 #[derive(Clone, Copy)]
-struct Parts {
-    suppressed: bool,
-    report: f64,
-    hidden: bool,
+pub(super) struct Parts {
+    pub(super) suppressed: bool,
+    pub(super) report: f64,
+    pub(super) hidden: bool,
 }
 
-const BARE: Parts = Parts {
+pub(super) const BARE: Parts = Parts {
     suppressed: false,
     report: 1.0,
     hidden: false,
@@ -103,14 +103,9 @@ pub(crate) fn record(rig: &mut Gd<Object>, arsenal: &Gd<Object>, outcome: &Gd<Ob
             }
             None => false,
         };
-        if let Some(mut world) = held::<Object>(rig, &k._world) {
+        if let Some(mut world) = held::<Node3D>(rig, &k._world) {
             let shown = read::<bool>(rig, &k.effects) && !drawn;
-            let args = [
-                outcome.get(&k.recoil),
-                kind.to_variant(),
-                shown.to_variant(),
-            ];
-            world.call(&k.on_fired, &args);
+            world_shot::fired(&mut world, read(outcome, &k.recoil), kind, shown);
         }
     });
 }
@@ -144,7 +139,8 @@ fn dress(
     slot: Option<&Gd<Object>>,
     k: &Keys,
 ) {
-    let parts = slot.map_or(BARE, |slot| parts_of(slot, k));
+    let fitting = slot.and_then(|slot| held::<Object>(slot, &k.fitting));
+    let parts = fitting.map_or(BARE, |f| parts_of(&f));
     write(
         fx,
         &k.first_person_flash_scale,
@@ -158,11 +154,13 @@ fn dress(
     write(fx, &k.flash_hidden, parts.hidden);
 }
 
-fn parts_of(slot: &Gd<Object>, k: &Keys) -> Parts {
-    let Some(fitting) = held::<Object>(slot, &k.fitting) else {
-        return BARE;
-    };
-    let fitted = read_dict(&fitting, &k._fitted);
+/// What [param fitting] does to a shot.
+pub(super) fn parts_of(fitting: &Gd<Object>) -> Parts {
+    KEYS.with(|k| fitted_parts(fitting, k))
+}
+
+fn fitted_parts(fitting: &Gd<Object>, k: &Keys) -> Parts {
+    let fitted = read_dict(fitting, &k._fitted);
     if fitted.is_empty() {
         return BARE;
     }
@@ -188,6 +186,19 @@ fn parts_of(slot: &Gd<Object>, k: &Keys) -> Parts {
     };
     PARTS.with_borrow_mut(|parts| parts.insert(key, found));
     found
+}
+
+/// The flash row of the weapon [param id], for its spent case.
+pub(super) fn profile(
+    frame: &mut Gd<GSSimShotFrame>,
+    fx: &Gd<Node3D>,
+    id: &StringName,
+) -> VarDictionary {
+    let class = GSSimShotFrame::class_of(frame, id, "shot");
+    let rows = KEYS.with(|k| read_dict(fx, &k.flash));
+    rows.get(&class)
+        .and_then(|row| row.try_to::<AnyDictionary>().ok())
+        .map_or_else(VarDictionary::new, |row| crate::any_dict::read(row))
 }
 
 /// The report, the flash and streak, and the spent case, from the gun in the hands.
@@ -224,12 +235,7 @@ fn draw(
     let Some(case) = view_shot::case(view) else {
         return;
     };
-    let class = GSSimShotFrame::class_of(&mut frame, id, "shot");
-    let rows = read_dict(fx, &k.flash);
-    let profile = rows
-        .get(&class)
-        .and_then(|row| row.try_to::<AnyDictionary>().ok())
-        .map_or_else(VarDictionary::new, |row| crate::any_dict::read(row));
+    let profile = profile(&mut frame, fx, id);
     GSSimShotFrame::eject(
         frame,
         fx.clone(),
