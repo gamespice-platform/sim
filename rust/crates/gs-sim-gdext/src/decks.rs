@@ -57,7 +57,13 @@ macro_rules! names {
 names! {
     state, lean, lean_velocity, sink, sink_velocity, falling_for, load_torque, load_mass, body,
     previous_normal, previous_sink, _normal, _normal_lean,
+    decks, config, gravity, stiffness_scale,
+    platform_stiffness, platform_inertia, platform_damping, platform_collapse_lean, fall_tip_rate,
+    fall_gravity_scale, platform_fall_seconds, platform_motion_gain, run_speed, platform_load_gain,
 }
+
+/// How far above a deck a loose prop still counts as resting on it, metres.
+const PROP_REACH: f64 = 1.8;
 
 /// What `gs_sim_decks::step` marks a deck with.
 const MOVED: i32 = 1;
@@ -280,6 +286,53 @@ impl GSSimDecks {
             add_prop(&self.slabs, &mut held, &rules, vec3(*at), *kilos);
         }
         self.write_loads(&mut objects, &held);
+    }
+
+    /// `load_all` for the game's platform field, whose decks and config are read here.
+    #[func]
+    fn load_field(&self, field_of: Gd<Object>, rows: AnyArray) {
+        crate::calls::hit("GSSimDecks.load_field");
+        let k = &self.k;
+        let (Some(decks), Some(config)) = (
+            field::<AnyArray>(&field_of, &k.decks),
+            field::<Gd<Object>>(&field_of, &k.config),
+        ) else {
+            return;
+        };
+        let of = |name| field::<f64>(&config, name).unwrap_or(0.0);
+        let rules = [
+            of(&k.platform_motion_gain),
+            of(&k.run_speed),
+            of(&k.platform_load_gain),
+            PROP_REACH,
+        ];
+        self.load_all(decks, rows, PackedFloat64Array::from(rules));
+    }
+
+    /// `step_all` for the game's platform field, whose decks and config are read here.
+    #[func]
+    fn step_field(&mut self, field_of: Gd<Object>, delta: f64) -> PackedInt32Array {
+        crate::calls::hit("GSSimDecks.step_field");
+        let k = &self.k;
+        let (Some(decks), Some(config)) = (
+            field::<AnyArray>(&field_of, &k.decks),
+            field::<Gd<Object>>(&field_of, &k.config),
+        ) else {
+            return PackedInt32Array::new();
+        };
+        let of = |name| field::<f64>(&config, name).unwrap_or(0.0);
+        let softness = field::<f64>(&field_of, &k.stiffness_scale).unwrap_or(1.0);
+        let rules = [
+            of(&k.platform_stiffness) * softness.max(0.01),
+            of(&k.platform_inertia).max(1.0),
+            of(&k.platform_damping),
+            of(&k.platform_collapse_lean),
+            of(&k.fall_tip_rate),
+            field::<f64>(&field_of, &k.gravity).unwrap_or(0.0),
+            of(&k.fall_gravity_scale),
+            of(&k.platform_fall_seconds),
+        ];
+        self.step_all(decks, PackedFloat64Array::from(rules), delta)
     }
 
     /// One tick of every deck, written back onto the decks and their bodies. `rules` is stiffness, inertia, damping,

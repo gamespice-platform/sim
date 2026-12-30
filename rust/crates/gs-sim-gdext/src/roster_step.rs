@@ -29,6 +29,12 @@ names!(Keys {
     prop_id,
     riding,
     sampler,
+    refit,
+    tick,
+    views,
+    on,
+    scales,
+    after_rows,
     watching,
     weapons,
 });
@@ -111,6 +117,20 @@ fn view_of(k: &Keys, behaviours: &AnyDictionary, id: &Variant) -> [i64; 4] {
     .map(|name| read(&from, name))
 }
 
+/// The gathered columns onto the roster rows, then their one walk; the rows due their after-move.
+fn walk(rows: &mut Obj, gathered: &VarArray, tick: i64, delta: f64) -> PackedInt64Array {
+    let due = KEYS.with(|k| {
+        for (name, column) in [&k.on, &k.scales, &k.after_rows, &k.views]
+            .into_iter()
+            .zip(gathered.iter_shared())
+        {
+            rows.set(name, &column);
+        }
+        rows.call(&k.tick, &[tick.to_variant(), delta.to_variant()])
+    });
+    due.try_to().unwrap_or_default()
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimRosterStep {
@@ -119,6 +139,39 @@ pub struct GSSimRosterStep {
 
 #[godot_api]
 impl GSSimRosterStep {
+    /// Prop Hunt's whole movement tick: [`Self::props`], the walk of `rows` (gs-player-controller's roster rows), then
+    /// `refit` on whoever's hitboxes follow their move.
+    #[func]
+    fn run_props(&self, mut rows: Gd<Object>, seated: AnyArray, tick: i64, delta: f64) {
+        crate::calls::hit("GSSimRosterStep.run_props");
+        let gathered = self.props(seated.clone(), delta);
+        for row in walk(&mut rows, &gathered, tick, delta).as_slice() {
+            let player = usize::try_from(*row).ok().and_then(|at| seated.get(at));
+            if let Some(mut player) = player.and_then(|p| object(&p)) {
+                KEYS.with(|k| player.call(&k.refit, &[]));
+            }
+        }
+    }
+
+    /// Smash Copter's movement tick: [`Self::crew`], then the walk of `rows`. Answers the rows to carry.
+    #[func]
+    fn run_crew(
+        &self,
+        mut rows: Gd<Object>,
+        seated: AnyArray,
+        ids: AnyArray,
+        tick: i64,
+        delta: f64,
+        behaviours: Variant,
+    ) -> PackedInt64Array {
+        crate::calls::hit("GSSimRosterStep.run_crew");
+        let mut gathered = self.crew(seated, ids, delta, behaviours.clone());
+        if behaviours.is_nil() {
+            gathered.resize(3, &Variant::nil());
+        }
+        walk(&mut rows, &gathered, tick, delta)
+    }
+
     /// Prop Hunt, one row each of `seated`: `[on, scales, after]`. Who is up and in play and moves, at the aimed gun's pace;
     /// `after` asks for whoever wears a prop that turns with their view, whose hitboxes follow the move.
     #[func]
