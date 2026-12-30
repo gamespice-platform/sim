@@ -1,6 +1,7 @@
 //! A think's row (`GSSimBotThinkAll.ROW` numbers) written from the brain and its contact, and the seat that
 //! vouches for it.
 
+use super::sync;
 use crate::bot_seats::{GSSimBotSeat, GSSimBotSeats};
 use crate::brain::GSSimBotMind;
 use crate::names::{held, names, read, write};
@@ -66,6 +67,7 @@ static PICK: Stock = Stock::new(
 names!(Names {
     active,
     aim,
+    aim_mind = "_n",
     air_jump_ready,
     alive,
     dest,
@@ -75,22 +77,19 @@ names!(Names {
     grounded,
     health,
     id,
-    last_sound,
     magazine,
     map_knowledge,
     objective,
     pickup,
     pitch,
     position,
-    presses_on,
     profile,
-    refresh,
     row_seat,
     row_touch,
+    scan_every,
     set_places,
     settings,
     sight,
-    strays,
     style,
     target_id,
     team,
@@ -98,32 +97,23 @@ names!(Names {
     tricks,
     urgent,
     velocity,
-    view_from,
     view_pitch,
     view_yaw,
     wall_running,
     waypoints,
     yaw,
-    aim_styled = "_aim_styled",
     batch_blind = "_batch_blind",
     batch_dt = "_batch_dt",
     batch_looks = "_batch_looks",
     batch_picks = "_batch_picks",
     batch_ways = "_batch_ways",
     blind_until = "_blind_until",
-    body_ready = "_body_ready",
-    calm_mode = "_calm_mode",
     climb = "_climb",
     counter = "_counter",
-    due,
-    eye,
-    fetch_ready = "_fetch_ready",
     goal_next = "_next",
     heard_seq = "_heard_seq",
     hooked = "_hooked",
-    job_rides = "_job_rides",
     last_seen_vel = "_last_seen_vel",
-    lod_sync = "_lod_sync",
     me_id = "_me_id",
     mem_dirty = "_mem_dirty",
     memory_push = "_memory_push",
@@ -136,12 +126,9 @@ names!(Names {
     rng = "_rng",
     row_kept = "_row_kept",
     row_seat_own = "_row_seat",
-    rules_sync = "_rules_sync",
-    scan_waits = "_scan_waits",
-    sense_can = "_sense_can",
+    scan_turn = "_scan_turn",
     unstick = "_unstick",
     visible = "_visible",
-    walk_ready = "_walk_ready",
     was_alive = "_was_alive",
     waypoint = "_waypoint",
 });
@@ -154,14 +141,6 @@ type Obj = Gd<Object>;
 
 fn num(of: &Obj, name: &StringName) -> f64 {
     of.get(name).try_to_relaxed::<f64>().unwrap_or(0.0)
-}
-
-fn truth(v: Variant) -> bool {
-    v.try_to::<bool>().unwrap_or(false)
-}
-
-fn yes(of: &mut Obj, method: &StringName, args: &[Variant]) -> bool {
-    truth(of.call(method, args))
 }
 
 /// The row of a think of `brain` for the body `me`, with everything the mind reads handed over. `None` when the
@@ -192,45 +171,36 @@ fn write_with(
     if read::<i64>(brain, &k.hooked) < 0 {
         write(brain, &k.hooked, i64::from(HOOKS.own(brain) != 0));
     }
-    let w = world.to_variant();
-    let body = me.to_variant();
-    let at_now = now.to_variant();
-    if read::<i64>(brain, &k.hooked) == 1 || !yes(brain, &k.sense_can, std::slice::from_ref(&w)) {
+    let mut aim: Obj = held(brain, &k.aim)?;
+    // `GSBotBrain._sense_can`; a class with its own is hooked.
+    if read::<i64>(brain, &k.hooked) == 1
+        || brain.get(&k.mind).object_id().is_none()
+        || aim.get(&k.aim_mind) != brain.get(&k.mind)
+        || aim.get(&k.settings) != brain.get(&k.settings)
+    {
         return None;
     }
     let mut goal: Obj = held(brain, &k.goal)?;
     let objective = held::<Object>(world, &k.objective).is_some();
-    if objective
-        && yes(&mut goal, &k.due, std::slice::from_ref(&at_now))
-        && !yes(brain, &k.job_rides, std::slice::from_ref(per_world))
-    {
+    if objective && sync::due(&mut goal, now) && !sync::job_rides(brain, per_world) {
         return None;
     }
     let told = per_world.try_to::<PackedInt64Array>().unwrap_or_default();
     let told = |i: usize| told.get(i).unwrap_or(0);
-    let heard = world.call(&k.last_sound, &[]).try_to::<i64>().unwrap_or(0);
+    let heard = sync::last_sound(world);
     if heard != read::<i64>(brain, &k.heard_seq) && told(2) == 0 {
         return None;
     }
     let settings: Obj = held(brain, &k.settings)?;
     let p: Obj = held(&settings, &k.profile)?;
-    let profile = p.to_variant();
-    let mut aim: Obj = held(brain, &k.aim)?;
-    aim.call(&k.view_from, &[me.get(&k.view_yaw), me.get(&k.view_pitch)]);
-    let mut style: Obj = held(brain, &k.style)?;
-    style.call(&k.refresh, &[body.clone(), settings.to_variant()]);
-    brain.call(&k.aim_styled, &[]);
-    brain.call(&k.lod_sync, std::slice::from_ref(&w));
-    brain.call(&k.rules_sync, &[body.clone(), profile.clone()]);
+    sync::view_from(&mut aim, me.get(&k.view_yaw), me.get(&k.view_pitch));
+    let style: Obj = held(brain, &k.style)?;
+    sync::rules(brain, me, world, &p, &settings)?;
     if read::<bool>(brain, &k.mem_dirty) {
-        brain.call(&k.memory_push, &[]);
+        brain.call(&k.memory_push, &[]); // script wrote the memory
     }
     // The body stands for a target: whether there is one is the call's to find, so the fight is handed over too.
-    if !yes(
-        brain,
-        &k.body_ready,
-        &[body.clone(), body.clone(), w.clone(), profile.clone()],
-    ) {
+    if !sync::body_ready(brain, me, world, &p) {
         return None;
     }
     let was = num(brain, &k.now);
@@ -242,29 +212,25 @@ fn write_with(
     write(brain, &k.batch_dt, dt);
     let blind = now < num(brain, &k.blind_until);
     write(brain, &k.batch_blind, blind);
-    let looks = yes(
-        brain,
-        &k.fetch_ready,
-        &[body.clone(), w.clone(), profile.clone()],
-    );
+    let looks = sync::fetch_ready(brain, me, world, &p);
     write(brain, &k.batch_looks, looks);
-    if objective && !looks && yes(&mut goal, &k.due, std::slice::from_ref(&at_now)) {
+    if objective && !looks && sync::due(&mut goal, now) {
         return None;
     }
     let team = me.get(&k.team);
-    let ways = yes(brain, &k.walk_ready, &[w.clone(), team]);
+    let ways = sync::walk_ready(brain, world, team);
     write(brain, &k.batch_ways, ways);
     let picks =
         ways && read::<Vector3>(&goal, &k.dest) == Vector3::INF && picks_ready(k, brain, world, &p);
     write(brain, &k.batch_picks, picks);
-    let skip = !blind && yes(brain, &k.scan_waits, std::slice::from_ref(&w));
+    let skip = !blind && scan_waits(k, brain, world);
     if !blind && !skip {
         // A sight query the call makes asks for this body.
         brain.set(&k.me_id, &me.get(&k.id));
     }
     let through = i64::from(num(&p, &k.through_walls) >= 0.5) * 2;
     let flags = through | told(0);
-    let eye = me.call(&k.eye, &[]).try_to::<Vector3>().unwrap_or_default();
+    let eye = sync::eye(me);
     let here: Vector3 = read(me, &k.position);
     let speed: Vector3 = read(me, &k.velocity);
     let dest: Vector3 = read(&goal, &k.dest);
@@ -279,10 +245,7 @@ fn write_with(
     if picks && to == Vector3::INF {
         to = here; // the mind picks one
     }
-    let calm = brain.call(
-        &k.calm_mode,
-        &[to.to_variant(), profile, at_now, looks.to_variant()],
-    );
+    let calm = sync::calm_mode(brain, to, &p, now, looks);
     let v = |a: Vector3| [f64::from(a.x), f64::from(a.y), f64::from(a.z)];
     let mut row = [0.0f64; ROW];
     row[0] = num(me, &k.id);
@@ -307,11 +270,19 @@ fn write_with(
     row[25..28].copy_from_slice(&v(waypoint));
     row[28..31].copy_from_slice(&v(seen));
     row[31] = options as f64;
-    row[32] = calm.try_to_relaxed::<f64>().unwrap_or(0.0);
+    row[32] = calm as f64;
     row[33] = num(me, &k.health);
     row[34..37].copy_from_slice(&v(here));
     row[37..40].copy_from_slice(&v(speed));
     Some(PackedFloat64Array::from(row.as_slice()))
+}
+
+/// `GSBotBrain._scan_waits`: whether this think's scan is another bot's turn.
+fn scan_waits(k: &Names, brain: &Obj, world: &Obj) -> bool {
+    let every = read::<i64>(world, &k.scan_every);
+    !read::<bool>(brain, &k.visible)
+        && every > 1
+        && (read::<i64>(brain, &k.scan_turn) + read::<i64>(brain, &k.id)) % every != 0
 }
 
 /// The row's O_* bits.
@@ -323,9 +294,9 @@ fn row_options(
     style: &Obj,
     here: Vector3,
 ) -> Option<i64> {
-    let presses = yes(goal, &k.presses_on, &[]);
+    let presses = sync::presses_on(goal);
     let urgent = read::<bool>(goal, &k.urgent);
-    let tethered = urgent || presses || yes(goal, &k.strays, &[here.to_variant()]);
+    let tethered = urgent || presses || sync::strays(goal, here);
     let bit = |on: bool, value: i64| if on { value } else { 0 };
     Some(
         bit(urgent, option::URGENT)

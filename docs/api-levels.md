@@ -356,3 +356,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 353 | `GSSimHideHead` (a skeleton modifier that shrinks one bone), `GSSimFcMapClock` (a client's map logic clock) and `GSSimFcRecoil.step`. Fatal Contact's shot trace, stance fit, breathing and prop sends run here; `GSSimFcTickVehicles.watch_sky` is gone, and `shot_fx_trace`, `fit_hitboxes_to_stance`, `after_step` and `tally_native` of its scripts are no longer called |
 | 354 | `GSSimWipeoutAfter.step` and `keys`, `GSSimWipeoutRunners.tune_from`, `GSSimZones.first_at`: Wipeout's roster walk with its after-moves, the local player's keys, and the stand-ins' numbers, one call each |
 | 355 | `GSSimDueWatch` (`watch`, `due`, `again`): whether what a game hands gs-sim now and then is due again, by the objects it holds and the tick |
+| 356 | a ready bot is checked against its mind in Rust; the brain's sync methods run only where something changed or a game overrides them. |

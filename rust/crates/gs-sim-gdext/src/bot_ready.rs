@@ -7,7 +7,7 @@
 
 use crate::bot_seats::{GSSimBotSeats, WORD_TOLD};
 use crate::brain::GSSimBotMind;
-use crate::gs_bot::plain;
+use crate::gs_bot::{plain, sync};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use crate::think_all::opt;
@@ -158,16 +158,9 @@ names!(Names {
     was_alive = "_was_alive",
     batch_row,
     batch_take,
-    due,
-    floor_sync = "_floor_sync",
-    hand_to = "_hand_to",
-    job_rides = "_job_rides",
-    marks_ok = "_marks_ok",
     new,
-    role_of,
     row_sit,
     set,
-    style_stamp,
     think,
 });
 
@@ -300,7 +293,7 @@ fn holds(k: &Names, brain: &mut Obj, me: &Obj, t: &Tick) -> Option<bool> {
     {
         return Some(false);
     }
-    let mut settings: Obj = held(brain, &k.settings)?;
+    let settings: Obj = held(brain, &k.settings)?;
     let p: Obj = held(&settings, &k.profile)?;
     if read::<bool>(brain, &k.row_job) {
         if read::<i64>(brain, &k.row_roles) != t.roles
@@ -309,7 +302,7 @@ fn holds(k: &Names, brain: &mut Obj, me: &Obj, t: &Tick) -> Option<bool> {
         {
             return Some(false);
         }
-    } else if t.objective.is_some() && yes(&mut goal, &k.due, &[t.now.to_variant()]) {
+    } else if t.objective.is_some() && sync::due(&mut goal, t.now) {
         return Some(false);
     }
     if !same(me, &k.id, brain, &k.rules_id)
@@ -319,7 +312,7 @@ fn holds(k: &Names, brain: &mut Obj, me: &Obj, t: &Tick) -> Option<bool> {
         || !same(&style, &k.rev, brain, &k.rules_style)
         || !same(&p, &k.aim_error, brain, &k.rules_error)
         || !same(me, &k.weapon_class, &style, &k.held_name)
-        || settings.call(&k.style_stamp, &[]) != style.get(&k.table_stamp)
+        || sync::style_stamp(&settings) != style.get(&k.table_stamp)
         || !same(&tricks, &k.slide_speed, brain, &k.think_slide)
     {
         return Some(false);
@@ -347,21 +340,14 @@ fn holds(k: &Names, brain: &mut Obj, me: &Obj, t: &Tick) -> Option<bool> {
     if !read::<bool>(brain, &k.batch_looks) {
         return Some(true);
     }
-    let mut pickup: Obj = held(brain, &k.pickup)?;
+    let pickup: Obj = held(brain, &k.pickup)?;
     if pickup.to_variant() != brain.get(&k.errand_pickup)
         || pickup.get(&k.held_mind) != mind
         || !same(&pickup, &k.hold_time, brain, &k.errand_hold)
-        || t.drops.object_id().is_none()
-        || !yes(brain, &k.floor_sync, std::slice::from_ref(&t.drops))
     {
         return Some(false);
     }
-    // It has the errand: only the body and the world it asks about.
-    Some(yes(
-        &mut pickup,
-        &k.hand_to,
-        &[mind, me.to_variant(), t.world.to_variant()],
-    ))
+    Some(sync::errand(brain, me, &t.world, &t.drops))
 }
 
 /// Readies the mind's row for a think, kept or new; false when `GSBotBrain.think` must think.
@@ -434,13 +420,7 @@ fn load(
         brain.set(&k.row_goal, &goal.to_variant());
         write(brain, &k.row_goal_plain, GOAL.own(&goal) == 0);
     }
-    let does = brain
-        .call(
-            &k.marks_ok,
-            &[t.world.to_variant(), t.world_id.to_variant()],
-        )
-        .try_to::<i64>()
-        .unwrap_or(0);
+    let does = sync::marks_ok(brain, &t.world, t.world_id, opt::MARKS);
     write(brain, &k.row_does, does);
     let looks = read::<bool>(brain, &k.batch_looks);
     let kept = (looks || read::<bool>(&goal, &k.urgent))
@@ -493,7 +473,7 @@ fn begin_job(
     let objective = t
         .objective
         .clone()
-        .filter(|_| looks && yes(brain, &k.job_rides, std::slice::from_ref(&t.per_world)));
+        .filter(|_| looks && sync::job_rides(brain, &t.per_world));
     write(brain, &k.row_job, objective.is_some());
     let Some(mut objective) = objective else {
         return;
@@ -510,10 +490,7 @@ fn begin_job(
         num(p, &k.defend_radius),
         num(p, &k.objective_focus),
     ];
-    let role = objective
-        .call(&k.role_of, &[me.get(&k.id)])
-        .try_to::<StringName>()
-        .unwrap_or_default();
+    let role = sync::role_of(&mut objective, &me.get(&k.id));
     mind.bind_mut().row_job(
         place(&w.roles, &role).max(0),
         PackedFloat64Array::from(told),
@@ -560,8 +537,8 @@ fn jobbed(w: &Known, brain: &mut Obj, r: &[f64], objective: Option<&mut Obj>) {
     if let Some(objective) = objective
         && read::<bool>(objective, &k.active)
     {
-        let role = objective.call(&k.role_of, &[brain.get(&k.me_id)]);
-        g.set(&k.role, &role);
+        let role = sync::role_of(objective, &brain.get(&k.me_id));
+        write(&mut g, &k.role, role);
     }
     if let Some(kind) = w.kinds.get(r[1] as usize) {
         write(&mut g, &k.kind, kind.clone());
