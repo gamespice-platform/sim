@@ -251,7 +251,7 @@ impl GSSimRouteBots {
     /// move y, buttons. Counts that differ, or a slot with no bot, are an error and answer empty.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn drive(
+    pub(crate) fn drive(
         &mut self,
         slots: PackedInt32Array,
         positions: PackedVector3Array,

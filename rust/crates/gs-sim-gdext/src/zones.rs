@@ -362,6 +362,16 @@ impl GSSimRideBook {
     fn ride(&mut self, slot: i64) -> Option<&mut Ride> {
         self.rides.get_mut(usize::try_from(slot).ok()?)?.as_mut()
     }
+
+    /// Whether the ride in `slot` ends at `at` with the course's `event`, counted when it does. `wedged` is a game's own
+    /// answer to [method GSSimRideBook.wedged].
+    pub(crate) fn over(&mut self, slot: i64, at: Vector3, event: u8, wedged: Option<bool>) -> bool {
+        let rules = self.rules;
+        self.ride(slot).is_some_and(|r| match wedged {
+            Some(wedged) => r.end(event, wedged, &rules),
+            None => r.judge(v3(at), event, &rules),
+        })
+    }
 }
 
 #[godot_api]
@@ -369,7 +379,7 @@ impl GSSimRideBook {
     /// The rules in force; the rides stay. A ride ends after [param limit] ticks, or after
     /// [param settle_ticks] within [param settle_radius] metres of one spot.
     #[func]
-    fn begin(
+    pub(crate) fn begin(
         &mut self,
         start: Vector3,
         limit: i64,
@@ -389,7 +399,7 @@ impl GSSimRideBook {
 
     /// A slot with nothing booked.
     #[func]
-    fn add(&mut self) -> i64 {
+    pub(crate) fn add(&mut self) -> i64 {
         crate::calls::hit("GSSimRideBook.add");
         let slot = self.rides.iter().position(Option::is_none);
         let slot = slot.unwrap_or_else(|| {
@@ -460,12 +470,21 @@ impl GSSimRideBook {
 
     /// [method drove] for one slot.
     #[func]
-    fn drove_one(&mut self, slot: i64, position: Vector3, spent: i64) {
+    pub(crate) fn drove_one(&mut self, slot: i64, position: Vector3, spent: i64) {
         crate::calls::hit("GSSimRideBook.drove_one");
         let rules = self.rules;
         if let Some(ride) = self.ride(slot) {
             ride.drove(v3(position), spent, &rules);
         }
+    }
+
+    /// Whether the bot in [param slot] has settled on one spot for too long, seen now at [param position].
+    #[func]
+    fn wedged(&mut self, slot: i64, position: Vector3) -> bool {
+        crate::calls::hit("GSSimRideBook.wedged");
+        let rules = self.rules;
+        self.ride(slot)
+            .is_some_and(|r| r.wedged(v3(position), &rules))
     }
 
     /// Ticks, rides, arrived, fell, stuck, usec, worst usec, driven, best, far, far this ride, the anchor

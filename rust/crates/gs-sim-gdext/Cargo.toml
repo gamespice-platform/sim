@@ -159,7 +159,7 @@ motor2d = ["dep:gs-sim-motor2d", "dep:gs-sim-hunger"]
 disasters = ["dep:gs-sim-disasters", "dep:gs-sim-math"]
 prop_field = ["dep:gs-sim-props", "dep:gs-sim-math"]
 playlot = ["dep:gs-sim-playlot"]
-airdrift = ["world"]
+airdrift = ["world", "route", "zones"]
 # The game template's coin grab (GSSimCoinGrab).
 coin_grab = []
 buses = ["dep:gs-sim-buses"]

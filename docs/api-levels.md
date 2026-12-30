@@ -394,3 +394,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 389 | `GSSimLookAtMeLook` (`show_only`, `step`, `target`, `lift`), `GSSimBusesDraw.wheels`, `GSSimDeliverySound.frame`, `GSSimPlaylotEffects.frame`, `GSSimSides.both/run_out`, `GSSimDirectorStress.gather_report`. |
 | 390 | `GSSimNpcDirector.tick` / `choice` / `target` / `count_threats` / `report_rows`, `GSSimNpcAiSquad.prune`, `GSSimNpcHeat.keep`: the NPC director's whole tick, the squads' prune and the heat keeper's tick |
 | 391 | match tick: `GSSimMatchTick.tick/check_live` (`GSMatch.tick`: state gates, clocks, stock win check; script on a changed state, a due respawn and a mode's own `_round_outcome`) |
+| 392 | `GSSimAirdriftRides.drive`, `GSSimAirdriftTails`, `GSSimFcPropGuns.follow`, `GSSimRideBook.wedged`: Airdrift's bots, held blocks and shot tails, one call each a tick or frame. |

@@ -40,7 +40,8 @@ fn distance(a: [f32; 3], b: [f32; 3]) -> f64 {
 }
 
 impl Ride {
-    fn wedged(&mut self, at: [f32; 3], rules: &RideRules) -> bool {
+    /// Whether the bot at `at` has settled on one spot for too long; moves the anchor when it has not.
+    pub fn wedged(&mut self, at: [f32; 3], rules: &RideRules) -> bool {
         let settled = self.anchor.map(|a| distance(at, a));
         if settled.is_none_or(|d| d > rules.settle_radius) {
             self.anchor = Some(at);
@@ -54,6 +55,11 @@ impl Ride {
     pub fn judge(&mut self, at: [f32; 3], event: u8, rules: &RideRules) -> bool {
         // Asked on every tick, over or not: it is what moves the anchor.
         let wedged = self.wedged(at, rules);
+        self.end(event, wedged, rules)
+    }
+
+    /// [`Ride::judge`] with `wedged` already answered.
+    pub fn end(&mut self, event: u8, wedged: bool, rules: &RideRules) -> bool {
         if event == EVENT_NONE && self.ticks < rules.limit && !wedged {
             return false;
         }

@@ -107,6 +107,49 @@ impl GSSimFcPropGuns {
     }
 }
 
+#[godot_api(secondary)]
+impl GSSimFcPropGuns {
+    /// One tick of [param guns] (player id to `GSPhysGun`) held by [param players] who only need to be there: Airdrift's
+    /// admins, who carry a block from the eye.
+    #[func]
+    fn follow(&self, guns: AnyDictionary, players: AnyDictionary, delta: f64) {
+        crate::calls::hit("GSSimFcPropGuns.follow");
+        KEYS.with(|k| {
+            for (id, mut gun) in self::guns(&guns) {
+                let Some(prop) = held::<Object>(&gun, &k.held).filter(|p| is_there(k, p)) else {
+                    continue;
+                };
+                let eye = players
+                    .get(&id)
+                    .and_then(|p| p.try_to::<Gd<Object>>().ok())
+                    .filter(|p| p.is_instance_valid())
+                    .and_then(|mut p| {
+                        let aim: Vector3 = p.call(&k.turned, &[]).try_to().ok()?;
+                        let from: Vector3 = p.call("eye_position", &[]).try_to().ok()?;
+                        Some((from, aim))
+                    });
+                let body = body_of(k, &prop);
+                let (Some((from, aim)), Some(body)) = (eye, body) else {
+                    gun.call(&k.release, &[]);
+                    continue;
+                };
+                let view = look_basis(aim);
+                if PHYS.own(&gun) == 0 {
+                    hold(k, &gun, body, from, aim, view, delta);
+                    continue;
+                }
+                let told = [
+                    from.to_variant(),
+                    aim.to_variant(),
+                    view.to_variant(),
+                    delta.to_variant(),
+                ];
+                gun.call(&k.hold, &told);
+            }
+        });
+    }
+}
+
 /// The players the guns belong to.
 struct Hands<'a> {
     k: &'a Keys,
