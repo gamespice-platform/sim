@@ -257,6 +257,9 @@ impl GSSimFcServerFrame {
         let bench = self.knobs.borrow().bench_usec;
         if bench > 0 && now - self.bench_from.get() >= bench {
             server.call("_end_bench", &[]);
+            if let Ok(node) = server.clone().try_cast::<Node>() {
+                node.get_tree().quit();
+            }
             return;
         }
         self.check_sec.set(0.0);
