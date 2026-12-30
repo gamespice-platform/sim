@@ -3,6 +3,7 @@
 
 use crate::game_frame::{float, num, obj};
 use crate::net_glue::{at, empty_like, flag, int, len, prop, whole};
+use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
 use godot::classes::{Script, Time};
 use godot::prelude::*;
@@ -13,6 +14,10 @@ pub struct GSSimNetTables {}
 
 /// The statics `GSNetRegistry` compares its lists against.
 const STATICS: &str = "res://addons/gs_net/replication/gs_net_behaviour_statics.gd";
+
+/// Which behaviours define `_net_simulate`, and which entities answer `can_simulate` themselves.
+static BEHAVIOUR: Stock = Stock::new("gs_net_behaviour.gd", &["_net_simulate"]);
+static IDENTITY: Stock = Stock::new("gs_net_identity.gd", &["can_simulate"]);
 
 /// What an unlimited budget answers: a megabyte is no limit for one tick.
 const UNLIMITED: i64 = 1 << 20;
@@ -95,10 +100,35 @@ pub(crate) fn all(registry: &mut Gd<Object>) -> Variant {
             return kept;
         }
     }
-    registry.call("_list_all", &[])
+    list_all(registry)
 }
 
-/// `GSNetRegistry.predicted`.
+/// [`all`]'s list made again (a new array: a caller may still walk the old one), without the entities that were freed.
+fn list_all(registry: &mut Gd<Object>) -> Variant {
+    let out = empty_like(&registry.get("_all"));
+    if let Ok(mut table) = registry.get("_by_id").try_to::<VarDictionary>() {
+        let mut stale = Vec::new();
+        for (net_id, held) in table.iter_shared() {
+            if live(&held) {
+                out.call("append", &[held]);
+            } else {
+                stale.push(net_id);
+            }
+        }
+        for net_id in &stale {
+            let _ = table.remove(net_id);
+        }
+        if !stale.is_empty() {
+            let changes = whole(registry, "_changes") + stale.len() as i64;
+            put(registry, "_changes", changes);
+        }
+    }
+    registry.set("_all", &out);
+    registry.set("_all_dirty", &false.to_variant());
+    out
+}
+
+/// `GSNetRegistry.predicted`: the entities the local peer predicts.
 pub(crate) fn predicted(registry: &mut Gd<Object>) -> Variant {
     if !flag(registry, "_all_dirty")
         && whole(registry, "_predicted_at") == whole(registry, "_changes")
@@ -109,17 +139,58 @@ pub(crate) fn predicted(registry: &mut Gd<Object>) -> Variant {
             return kept;
         }
     }
-    registry.call("_list_predicted", &[])
+    let out = empty_like(&registry.get("_predicted"));
+    let everyone = all(registry);
+    for i in 0..len(&everyone) {
+        let entity = at(&everyone, i);
+        if prop(&entity, "predicted").booleanize() {
+            out.call("append", &[entity]);
+        }
+    }
+    registry.set("_predicted", &out);
+    let changes = whole(registry, "_changes");
+    put(registry, "_predicted_at", changes);
+    put(registry, "_predicted_version", statics("predicted_version"));
+    out
 }
 
-/// `GSNetRegistry.simulated`.
+/// Those of [param everyone] with a behaviour that defines `_net_simulate`, in the same order: asking the rest is a call
+/// each per tick for nothing. Kept until an entity or its behaviours change.
 pub(crate) fn simulated(registry: &mut Gd<Object>, everyone: &Variant) -> Variant {
     if whole(registry, "_simulated_at") == whole(registry, "_changes")
         && whole(registry, "_simulated_layout") == statics("layout_version")
     {
         return registry.get("_simulated");
     }
-    registry.call("_list_simulated", std::slice::from_ref(everyone))
+    let out = empty_like(&registry.get("_simulated"));
+    for i in 0..len(everyone) {
+        let held = at(everyone, i);
+        let Ok(mut entity) = held.try_to::<Gd<Object>>() else {
+            continue;
+        };
+        let behaviours = entity.get("behaviours");
+        let own = empty_like(&entity.get("simulate_behaviours"));
+        for b in 0..len(&behaviours) {
+            let behaviour = at(&behaviours, b);
+            if behaviour
+                .try_to::<Gd<Object>>()
+                .is_ok_and(|of| BEHAVIOUR.own(&of) != 0)
+            {
+                own.call("append", &[behaviour]);
+            }
+        }
+        entity.set("simulate_behaviours", &own);
+        let asks = IDENTITY.own(&entity) != 0;
+        entity.set("asks_simulate", &asks.to_variant());
+        if len(&own) > 0 {
+            out.call("append", &[held]);
+        }
+    }
+    registry.set("_simulated", &out);
+    let changes = whole(registry, "_changes");
+    put(registry, "_simulated_at", changes);
+    put(registry, "_simulated_layout", statics("layout_version"));
+    out
 }
 
 /// `GSNetManager._observer_for`: the first live entity [param peer] owns, or null.
@@ -153,15 +224,26 @@ pub(crate) fn peer_supports(messages: &Gd<Object>, peer: &Variant, feature: i64)
     said & feature == feature
 }
 
+/// A peer's first record, of the class `GSNetBudget` declares for it.
+fn new_record(budget: &Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
+    let mut class = budget
+        .get_script()?
+        .get_script_constant_map()
+        .get("PeerBudget")?
+        .try_to::<Gd<Object>>()
+        .ok()?;
+    let row = class.call("new", std::slice::from_ref(peer));
+    budget
+        .get("_peers")
+        .call("set", &[peer.clone(), row.clone()]);
+    row.try_to::<Gd<Object>>().ok()
+}
+
 /// `GSNetBudget.record`: the peer's record, its counters read back from the core first when that holds newer ones.
 fn record(budget: &mut Gd<Object>, peer: &Variant) -> Option<Gd<Object>> {
     let held = budget.get("_peers").call("get", std::slice::from_ref(peer));
     let Ok(mut row) = held.try_to::<Gd<Object>>() else {
-        // A peer's first: the script makes its record.
-        return budget
-            .call("_new_record", std::slice::from_ref(peer))
-            .try_to::<Gd<Object>>()
-            .ok();
+        return new_record(budget, peer);
     };
     let Some(mut ledger) = obj(&row, "_ledger") else {
         return Some(row);
@@ -482,6 +564,15 @@ impl GSSimNetTables {
     fn for_peer(mut budget: Gd<Object>, peer: i64) -> Variant {
         crate::calls::hit("GSSimNetTables.for_peer");
         for_peer(&mut budget, &peer.to_variant()).to_variant()
+    }
+
+    /// Rolls the peer's one-second window if it ran out.
+    #[func]
+    fn roll(mut budget: Gd<Object>, peer: i64) {
+        crate::calls::hit("GSSimNetTables.roll");
+        if let Some(mut row) = record(&mut budget, &peer.to_variant()) {
+            roll_window(&budget, &mut row);
+        }
     }
 
     /// `GSNetBudget.remaining`.
