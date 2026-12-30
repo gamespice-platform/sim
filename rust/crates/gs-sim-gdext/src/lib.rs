@@ -268,6 +268,8 @@ mod fps_glue;
 mod fx_sweep;
 mod fx_weather;
 mod gait;
+mod game_fit;
+mod game_frame;
 #[cfg(feature = "rank")]
 mod goals;
 #[cfg(feature = "present")]

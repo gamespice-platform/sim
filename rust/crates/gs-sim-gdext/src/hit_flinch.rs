@@ -87,7 +87,7 @@ impl GSSimHitFlinch {
 
     /// [method drive], asking the game's sampler, camera and aim hooks first.
     #[func]
-    fn drive_with(
+    pub(crate) fn drive_with(
         &mut self,
         aim_break: Gd<Object>,
         sampler_fn: Callable,

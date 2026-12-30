@@ -2,10 +2,14 @@
 
 use godot::prelude::*;
 
+use crate::game_frame::Workers;
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNpcLodDials {
     watched: bool,
+    /// The server worker settings the spawner's path workers last followed.
+    workers: Option<Workers>,
 }
 
 fn object(v: Variant) -> Option<Gd<Object>> {
@@ -17,6 +21,35 @@ fn object(v: Variant) -> Option<Gd<Object>> {
 
 #[godot_api]
 impl GSSimNpcLodDials {
+    /// One server tick of [param lod], a `GSGameNpcLod`: the path workers after the server's setting changed, the dials
+    /// after a cvar did, then the scheduler by [param delta].
+    #[func(gd_self)]
+    pub(crate) fn follow(mut this: Gd<Self>, mut lod: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimNpcLodDials.follow");
+        let Some(mut spawner) = object(lod.get("spawner")) else {
+            return;
+        };
+        if let Some(mut server) = object(lod.get("server_config"))
+            && server.has_method("npc_workers")
+        {
+            let now = Workers::read(&server, &spawner, "threads_npc");
+            let was = this.bind().workers;
+            if !now.stands(was, &server) {
+                this.bind_mut().workers = Some(now);
+                spawner.set("path_workers", &server.call("npc_workers", &[]));
+            }
+        }
+        if lod.get("_dirty").booleanize() {
+            lod.call("_apply", &[]);
+        }
+        if delta > 0.0
+            && lod.get("_lod_on").booleanize()
+            && let Some(mut scheduler) = object(lod.get("scheduler"))
+        {
+            scheduler.call("advance", &[delta.to_variant()]);
+        }
+    }
+
     /// Writes [param cvars]' values (typed by [param types]) onto the scheduler of [param lod], building it through
     /// `lod._build_scheduler()` the first time `npc_lod` is on; connects the cvars' `changed` once.
     #[func(gd_self)]
