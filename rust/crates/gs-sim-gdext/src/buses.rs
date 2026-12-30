@@ -1,12 +1,14 @@
 //! `GSSimBuses`: which runners and props each of Buses from Hell's buses is near this tick, all of them in one call.
 //!
 //! It only narrows. The script repeats its own test on what comes back, in its own order, and does the work; what does
-//! not read here is handed back too. Nothing is written.
+//! not read here is handed back too. Nothing is written. A whole tick of the buses is `turns.rs`.
 
 use godot::builtin::AnyArray;
 use godot::classes::{Node3D, RigidBody3D};
 use godot::prelude::*;
 use gs_sim_buses::Frame;
+
+mod turns;
 
 fn point(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
@@ -46,6 +48,9 @@ pub struct GSSimBuses {
     props: Vec<Option<Gd<Node3D>>>,
     /// Where each stands this scan; none when it could not be read.
     at: Vec<Option<[f32; 3]>>,
+    /// The live list the held props came from, and how the game measures a bus (turns.rs).
+    live: Variant,
+    shape: turns::Shape,
 }
 
 #[godot_api]

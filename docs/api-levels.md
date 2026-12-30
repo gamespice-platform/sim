@@ -341,3 +341,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 338 | `GSSimBotLists` (`hidden`, `clear_ended`, `sound`, `expire`, `drops`, `bodies`, `with_id`): the lists a `GSBotWorld` keeps in script, walked natively. |
 | 339 | `GSSimBusPilot.drive_game`, `run_clocks`, `turn_knobs`, `set_own_choices`: a whole tick of the bus drivers and the stuck clocks, read from the game itself. |
 | 340 | `GSSimFrameAverages` (`step`) and `GSSimFrameLog` (`add`, `charge`): gs-profiler's work on every measured frame, whole calls. |
+| 341 | `GSSimBuses.set_shape`, `take_turns`, `break_under`, `clear_under`: a whole tick of what the buses drive into, calling `_bus_hit` for a hit. The player scripts' figure and beacon hooks are called `_build_figure`, `_make_marker` and `_on_beacon_boarded`. |

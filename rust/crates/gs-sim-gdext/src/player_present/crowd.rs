@@ -2,8 +2,8 @@
 //! `beacon_marker` (Hide and Seek, Deathrun, Buses from Hell): who is in the list, where a frame draws them, the figure
 //! dressed, shown, told how it moves and posed, and the beacon placed and advanced.
 //!
-//! Building stays the game's script, asked only when something changed: `_dress(wanted)` makes or rebuilds the figure
-//! for a side (whatever `wanted` is to that game) and an avatar, and `_new_marker()` makes a beacon.
+//! Building stays the game's script, asked only when something changed: `_build_figure(wanted)` makes or rebuilds the figure
+//! for a side (whatever `wanted` is to that game) and an avatar, and `_make_marker()` makes a beacon.
 
 use godot::builtin::AnyDictionary;
 use godot::classes::{Engine, Node, Node3D};
@@ -19,14 +19,14 @@ names!(Keys {
     avatar,
     beacon_marker,
     columns = "_f",
-    dress = "_dress",
+    dress = "_build_figure",
     dressed_as = "_dressed_as",
     dressed_for = "_dressed_for",
     drive,
     figure,
     health,
     local_view,
-    new_marker = "_new_marker",
+    new_marker = "_make_marker",
     person,
     pose,
     posed = "_posed",
@@ -182,7 +182,7 @@ pub(crate) fn pose(figure: &mut Gd<Node3D>, at: Vector3, now: &Moving, posed: &m
     });
 }
 
-/// The marker of a player that has a beacon now, made by the script (`_new_marker`) the first time; without one, any marker goes.
+/// The marker of a player that has a beacon now, made by the script (`_make_marker`) the first time; without one, any marker goes.
 pub(crate) fn marker(player: &mut Gd<Object>, on: bool, with: &[Variant]) -> Option<Gd<Node3D>> {
     KEYS.with(|k| {
         let have = held::<Node3D>(player, &k.beacon_marker);

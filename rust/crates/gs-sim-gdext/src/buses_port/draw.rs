@@ -17,7 +17,7 @@ names!(Keys {
     present_body,
     ridden,
     riding,
-    show_on_bus = "_beacon_boarded",
+    show_on_bus = "_on_beacon_boarded",
     sides,
     team_of,
 });
