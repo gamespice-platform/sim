@@ -128,6 +128,16 @@ fn at(rows: &Variant, r: usize) -> Option<Obj> {
     rows.try_to::<AnyArray>().ok()?.get(r)?.try_to().ok()
 }
 
+/// `GSFpsMotorBatch.moved_after`, for the loops here: the rows after `row` run again.
+pub(crate) fn moved_after(batch: &mut Obj, row: i64) {
+    match batch.get("_native_rows").try_to::<Gd<GSSimMotorRows>>() {
+        Ok(rows) => rows.bind().moved(batch, row),
+        Err(_) => {
+            batch.call("moved_after", &[row.to_variant()]);
+        }
+    }
+}
+
 #[godot_api]
 impl GSSimMotorRows {
     /// `motor`: the script `GSFpsMotor`, for its stage numbers; `cols`: the state's column numbers.
@@ -349,6 +359,13 @@ impl GSSimMotorRows {
             &[state.to_variant(), command, delta.to_variant()],
         );
         false
+    }
+
+    /// `moved_after`: the player of `row` ended its tick somewhere else than its motor left it, or died.
+    #[func]
+    fn moved_after(&self, mut batch: Obj, row: i64) {
+        crate::calls::hit("GSSimMotorRows.moved_after");
+        self.moved(&mut batch, row);
     }
 
     /// `_take_back`: rows `row` and later run again.
@@ -636,6 +653,17 @@ impl GSSimMotorRows {
         }
     }
 
+    fn moved(&self, batch: &mut Obj, row: i64) {
+        if let Some(mut motor) = at(&batch.get(&self.n._motors), row.max(0) as usize) {
+            put(
+                &mut motor,
+                &self.k.batch_moved_loop,
+                self.whole(batch, &self.k._loop),
+            );
+        }
+        self.back(batch, row + 1);
+    }
+
     fn back(&self, batch: &mut Obj, row: i64) {
         let from = self.whole(batch, &self.n._out_from);
         let to = self.whole(batch, &self.n._out_to);
@@ -867,10 +895,7 @@ impl GSSimMotorRows {
         };
         put(m, &n.batch_clocks, 0i64);
         put(m, &n._crouch_pending, false);
-        body.call(
-            &n.native_batch_done,
-            &[20, 21, 22].map(|i: usize| (out[i] as i64).to_variant()),
-        );
+        super::bodies::batch_done(&mut body, [20, 21, 22].map(|i: usize| out[i] as i64));
         // The batch took the columns at add; the yaw is the one column the answer does not write, so the state's stays.
         let own: PackedFloat64Array = field(s, &n._f).unwrap_or_default();
         let yaw = own.get(YAW).unwrap_or(0.0);
@@ -917,7 +942,7 @@ impl GSSimMotorRows {
         if self.flag(m, &n._body_waits) {
             put(m, &n._body_waits, false);
         } else {
-            body.call(&n.end_tick, &[]);
+            super::bodies::end(&mut body);
         }
     }
 

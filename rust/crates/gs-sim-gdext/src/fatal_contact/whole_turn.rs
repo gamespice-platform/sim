@@ -57,7 +57,6 @@ names!(Keys {
     _post_tail,
     tick_weapons,
     // Theirs.
-    moved_after,
     after,
     after_reads,
     active,
@@ -425,8 +424,8 @@ impl<'a> Turn<'a> {
             .bind_mut()
             .turn(slot, x, y, z, place, !alive);
         if self.row >= 0 && (moved || !alive) {
-            held::<Object>(&self.game, &k._motor_batch)?
-                .call(&k.moved_after, &[self.row.to_variant()]);
+            let mut batch = held::<Object>(&self.game, &k._motor_batch)?;
+            crate::player_controller::batch_rows::moved_after(&mut batch, self.row);
         }
         Some(())
     }

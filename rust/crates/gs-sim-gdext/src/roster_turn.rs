@@ -86,7 +86,7 @@ names! {
     state, position, sprinting, slot, buttons, yaw, pitch, volumes,
     set_authoritative_origin, erase,
     // A run's controllers and motor batch.
-    ctl_usec, _external_velocity, _meta, _meta_len, runs, retakes, _native, moved_after,
+    ctl_usec, _external_velocity, _meta, _meta_len, runs, retakes, _native,
     // A motor near a volume.
     motor, tunables, radius, stand_height, gravity, reach, waist, batch_slot, batch_slot_position,
     batch_slot_velocity, stuck_ticks, _f,
@@ -520,7 +520,7 @@ impl GSSimRosterTurn {
             if carried {
                 // The rows after it were answered against where it no longer stands.
                 ticks.bind().applied(&mut batch, &ends, last);
-                batch.call(&self.k.moved_after, &[row.to_variant()]);
+                crate::player_controller::batch_rows::moved_after(&mut batch, row);
                 last = -1;
                 break;
             }

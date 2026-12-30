@@ -14,6 +14,7 @@ use std::collections::HashMap;
 
 use crate::batch::GSSimMotorBatch;
 use crate::motor_state::GSSimMotorState;
+use crate::player_controller::bodies;
 use crate::roster_tick_effects::{Definition, Rebuilt};
 
 /// Flags of a pass (`GSFpsMotorBatch.ROSTER_*`).
@@ -84,8 +85,6 @@ names! {
     _body_waits, view_turn, ticks_simulated, settled_ground_ticks, reused_ground_ticks,
     depenetrated_ticks, embedded_ticks, lifted_ticks, stuck_ticks, duplicate_plane_ticks, crease_leg_ticks, split_leg_ticks,
     slides, wall_runs,
-    // A body.
-    native_batch_open, native_batch, native_batch_done, begin_tick, end_tick,
 }
 
 /// Reads `name` of `obj` as `T`; `None` when it holds anything else.
@@ -912,16 +911,16 @@ impl GSSimRosterTick {
         row: usize,
         flags: i64,
     ) -> Option<bool> {
-        let args = [meta.clone(), ((row * META) as i64).to_variant()];
+        let at = (row * META) as i64;
         if flags & FLAG_OPENS_BODIES != 0 {
-            let got = s.body.call(&self.k.native_batch_open, &args);
+            let got = bodies::batch_open(&mut s.body, meta, at);
             if !got.is_nil() {
                 s.bits |= ROW_BODY;
                 return is(&got, s.slot_body).then_some(true);
             }
         }
-        s.body.call(&self.k.begin_tick, &[]);
-        let got = s.body.call(&self.k.native_batch, &args);
+        bodies::begin(&mut s.body);
+        let got = bodies::batch(&mut s.body, meta, at, 0);
         is(&got, s.slot_body).then_some(false)
     }
 

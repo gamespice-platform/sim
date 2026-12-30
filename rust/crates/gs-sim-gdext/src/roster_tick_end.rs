@@ -282,8 +282,10 @@ impl GSSimRosterTick {
         // From here on the row is this one's: `batch_apply_cols`, then `_end_plain`.
         put(m, &k.batch_clocks, 0i64);
         put(m, &k._crouch_pending, false);
-        let done = [20, 21, 22].map(|o| (out[o] as i64).to_variant());
-        body.call(&k.native_batch_done, &done);
+        crate::player_controller::bodies::batch_done(
+            &mut body,
+            [20, 21, 22].map(|o| out[o] as i64),
+        );
         let yaw = f.as_slice()[YAW];
         if n[YAW] == yaw {
             s.set(&k._f, cols);
@@ -326,7 +328,7 @@ impl GSSimRosterTick {
         if field::<bool>(m, &k._body_waits) == Some(true) {
             put(m, &k._body_waits, false);
         } else {
-            body.call(&k.end_tick, &[]);
+            crate::player_controller::bodies::end(&mut body);
         }
         put(s, &k.batch_dirty, false);
         put(m, &k.batch_slot_position, vec3(n, 0));
