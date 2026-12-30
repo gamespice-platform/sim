@@ -36,6 +36,9 @@ names! {
     head_gate, batch_slot,
     // The hull world.
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
+    // Lag compensation.
+    game, hull_rows, _lagged, _bridge, _bridge_hooked, remote_feet_fn, remote_view_fn, remote_wire, body_rules,
+    ready, _unlag_ring, _tick,
     // A player.
     unsent, controller, motor, tunables, state, position, health, alive, is_alive, radius, stand_height, height,
     crouch_height, crouch_fraction, team,
@@ -74,6 +77,55 @@ pub struct GSSimRosterReads {
 /// Who plays behind (`lags`, by id) and, with `(view, tick)`, what such a mover saw.
 type Lag = Option<(Callable, Option<(Callable, i64)>)>;
 
+/// When the game and its bridge leave lag-compensated sweeps to gs-sim (what `FcHullRows.lagged` asks), names
+/// `world`'s unlag ring and answers the bridge's `remote_view`, the game and the loop's tick. The hull rows learn
+/// whether a bridge has hooks of its own from their first sweep, so movers gather by script until then.
+#[cfg(feature = "unlag")]
+fn lagged_view(
+    k: &Names,
+    mut world: Gd<GSSimHullWorld>,
+    lags: &Callable,
+) -> Option<(Callable, Gd<Object>, i64)> {
+    world.bind_mut().drop_ring();
+    let bridge = lags.object()?;
+    let mut game = child(&bridge, &k.game)?;
+    let mut rows = child(&game, &k.hull_rows)?;
+    let owner = bridge.instance_id();
+    if field::<bool>(&rows, &k._lagged) != Some(true)
+        || field::<bool>(&rows, &k._bridge_hooked) != Some(false)
+        || child(&rows, &k._bridge).map(|b| b.instance_id()) != Some(owner)
+    {
+        return None;
+    }
+    let feet = field::<Callable>(&game, &k.remote_feet_fn)?;
+    let view = field::<Callable>(&game, &k.remote_view_fn)?;
+    if feet.object().map(|o| o.instance_id()) != Some(owner)
+        || view.object().map(|o| o.instance_id()) != Some(owner)
+        || feet.method_name() != Some(StringName::from("remote_feet"))
+    {
+        return None;
+    }
+    let rules = game.get(&k.body_rules);
+    if !rows.call(&k.ready, &[rules]).booleanize() {
+        return None;
+    }
+    let ring = game.call(&k._unlag_ring, &[]);
+    let ring = ring.try_to::<Gd<crate::unlag::GSSimUnlagRing>>().ok()?;
+    let near_sq = game.get("HULL_NEAR_SQ").try_to::<f64>().ok()?;
+    let tick = field::<i64>(&game, &k._tick)?;
+    world.bind_mut().name_ring(ring, near_sq);
+    Some((view, game, tick))
+}
+
+#[cfg(not(feature = "unlag"))]
+fn lagged_view(
+    _k: &Names,
+    _world: Gd<GSSimHullWorld>,
+    _lags: &Callable,
+) -> Option<(Callable, Gd<Object>, i64)> {
+    None
+}
+
 /// Gives slot `i` of `world` the view of the lag-compensated mover `id`. False when it has none to give.
 fn give_view(
     world: Option<&mut Gd<GSSimHullWorld>>,
@@ -99,7 +151,7 @@ fn give_view(
 }
 
 impl GSSimRosterReads {
-    /// [method hulls] and [method hulls_lagged].
+    /// [method hulls].
     fn file_hulls(
         &mut self,
         roster: AnyArray,
@@ -261,28 +313,22 @@ impl GSSimRosterReads {
         lags: Callable,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimRosterReads.hulls");
-        let lag = lagged.then_some((lags, None));
-        self.file_hulls(roster, ids, world, bind, lag)
-    }
-
-    /// [method hulls] on a server with lag-compensated movers that gather natively too: one [param lags]
-    /// says plays behind is asked [param view] (`(id, tick) -> [at, older, span]`, empty: it gathers by
-    /// script) and its slot of [param world] is given that view (`GSSimHullWorld.lag_with` first).
-    #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn hulls_lagged(
-        &mut self,
-        roster: AnyArray,
-        ids: PackedInt64Array,
-        world: Variant,
-        bind: bool,
-        lags: Callable,
-        view: Callable,
-        tick: i64,
-    ) -> PackedFloat64Array {
-        crate::calls::hit("GSSimRosterReads.hulls_lagged");
-        let view = view.is_valid().then_some((view, tick));
-        self.file_hulls(roster, ids, world, bind, Some((lags, view)))
+        let tall = world.try_to::<Gd<GSSimHullWorld>>().ok();
+        let seen = match &tall {
+            Some(tall) if lagged && bind => lagged_view(&self.k, tall.clone(), &lags),
+            _ => None,
+        };
+        let game = seen.as_ref().map(|(_, game, _)| game.clone());
+        let view = seen.map(|(view, _, tick)| (view, tick));
+        let lag = lagged.then_some((lags, view));
+        let out = self.file_hulls(roster, ids, world, bind, lag);
+        // The bridge says how it sends a sample only once it has been asked for a view.
+        if let (Some(game), Some(mut tall)) = (game, tall)
+            && let Some(wire) = field::<PackedFloat64Array>(&game, &self.k.remote_wire)
+        {
+            tall.bind_mut().set_wire(wire.as_slice());
+        }
+        out
     }
 
     /// Posts the empty outcomes of the first [param count] players: an unprotected one loses its record in [param anchors] and its

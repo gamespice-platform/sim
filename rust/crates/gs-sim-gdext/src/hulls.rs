@@ -11,8 +11,8 @@
 //! of lag-compensated movers: filed where each stood at `begin`, re-filed where its own turn left it
 //! (`refile`, `turn`), never by a batch running a motor ahead; `near` is the grid's answer.
 //!
-//! On a server a lag-compensated mover's slot is given its view ([`GSSimHullWorld::lag_with`], then
-//! `GSSimRosterReads.hulls_lagged`): it stops at each player where the unlag ring had them then, as
+//! On a server a lag-compensated mover's slot is given its view (`GSSimRosterReads.hulls` given
+//! the lags): it stops at each player where the unlag ring had them then, as
 //! [`crate::hull_rows::GSSimHullRows::lagged`] answers.
 //!
 //! A predicting client has no live positions for its mover: the game's own list for that tick (the lagged,
@@ -115,12 +115,34 @@ impl GSSimHullWorld {
         self.unsent.clear();
     }
 
-    /// Whether [`Self::view`] can be answered: [`Self::lag_with`] has named a ring.
+    /// Whether [`Self::view`] can be answered: `name_ring` has named a ring.
     pub(crate) fn can_lag(&self) -> bool {
         #[cfg(feature = "unlag")]
         return self.ring.is_some();
         #[cfg(not(feature = "unlag"))]
         false
+    }
+
+    /// What a lag-compensated mover is answered from: the unlag `ring` and the squared reach by present
+    /// position `coarse_sq`. The samples are not rounded until [`Self::set_wire`] says how they are sent.
+    #[cfg(feature = "unlag")]
+    pub(crate) fn name_ring(&mut self, ring: Gd<crate::unlag::GSSimUnlagRing>, coarse_sq: f64) {
+        (self.ring, self.wire, self.coarse_sq) = (Some(ring), [0.0; 3], coarse_sq);
+    }
+
+    /// Forgets the ring, so no view is filed.
+    pub(crate) fn drop_ring(&mut self) {
+        #[cfg(feature = "unlag")]
+        {
+            self.ring = None;
+        }
+    }
+
+    /// `[position extent, position bits, crouch bits]` of the samples as sent, 0 bits: not rounded.
+    pub(crate) fn set_wire(&mut self, wire: &[f64]) {
+        if let Ok(wire) = <[f64; 3]>::try_from(wire) {
+            self.wire = wire;
+        }
     }
 
     /// Slot `slot`'s mover saw the others at `view` (`[at, older, span]`), for the loop about to begin.
@@ -389,26 +411,6 @@ impl GSSimHullWorld {
         self.live = false;
         // The next loop tracks again when its reads are native; a script loop must find no heights.
         self.untrack();
-    }
-
-    /// What a lag-compensated mover is answered from: the unlag `ring`, `wire` as its samples are sent
-    /// (`[position extent, position bits, crouch bits]`, 0 bits: not rounded) and the squared reach by
-    /// present position `coarse_sq`. False (nothing kept) when `wire` is not three values.
-    #[cfg(feature = "unlag")]
-    #[func]
-    fn lag_with(
-        &mut self,
-        ring: Gd<crate::unlag::GSSimUnlagRing>,
-        wire: PackedFloat64Array,
-        coarse_sq: f64,
-    ) -> bool {
-        crate::calls::hit("GSSimHullWorld.lag_with");
-        let Ok(wire) = <[f64; 3]>::try_from(wire.as_slice()) else {
-            self.ring = None;
-            return false;
-        };
-        (self.ring, self.wire, self.coarse_sq) = (Some(ring), wire, coarse_sq);
-        true
     }
 
     #[func]
