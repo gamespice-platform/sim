@@ -37,12 +37,14 @@ impl Inner {
         self.probe.close(&self.parts.probe, k);
         if self.probe.recording.get() {
             tell(client, &k._watch_draw, &[]);
-            let extra = Callable::from_object_method(client, &k._probe_extra);
-            tell(
-                &self.parts.probe,
-                &k.frame,
-                &[delta.to_variant(), extra.to_variant()],
-            );
+            let interval = self.probe.interval.get();
+            let due = self.probe.log.borrow_mut().note(usec(), delta, interval);
+            if let Some(mut report) = due {
+                report.push(Callable::from_object_method(client, &k._probe_extra).to_variant());
+                tell(&self.parts.probe, &k.report_frames, &report);
+            }
+        } else {
+            self.probe.log.borrow_mut().stop();
         }
     }
 

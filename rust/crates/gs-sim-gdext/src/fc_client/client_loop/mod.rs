@@ -5,6 +5,7 @@
 
 mod bodies;
 mod frame;
+mod frame_log;
 mod hooks;
 mod step;
 mod sway;
@@ -65,7 +66,7 @@ names!(Names {
     render_alpha, flush_reconcile, _drawn_tick, _drawn_received, _drawn_newest, interpolator, received_tick, _timeline,
     _feet_asked, _bind_feet, is_server, receive_slip, delay_ticks,
     // FcFrameProbe.
-    add_rows, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
+    add_rows, report_frames, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
 });
 
 thread_local! {
@@ -99,13 +100,17 @@ pub(super) struct Probe {
     on: Cell<bool>,
     /// FcFrameProbe.interval is set: a recording runs.
     recording: Cell<bool>,
+    /// The seconds between its reports.
+    interval: Cell<f64>,
+    log: RefCell<frame_log::FrameLog>,
     spent: RefCell<Vec<(&'static str, i64)>>,
 }
 
 impl Probe {
     fn open(&self, probe: &Script, cost: &Script, k: &Names) {
         self.fine.set(read(probe, &k.fine));
-        self.recording.set(read::<f64>(probe, &k.interval) > 0.0);
+        self.interval.set(read(probe, &k.interval));
+        self.recording.set(self.interval.get() > 0.0);
         self.on.set(
             self.recording.get()
                 || read::<bool>(cost, &k.enabled)
