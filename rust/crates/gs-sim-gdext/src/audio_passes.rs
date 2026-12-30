@@ -125,7 +125,7 @@ impl GSSimAudioSteps {
         }
         // The script's own array: it starts a new one when its bodies change, so these indexes stay good.
         let keys: VarArray = owner.get("_native_keys").try_to().unwrap_or_default();
-        for row in rows.as_slice().chunks_exact(SLIDE_ROW) {
+        for row in rows.as_slice().as_chunks::<SLIDE_ROW>().0 {
             let i = row[0] as usize;
             let Some(body) = keys.get(i) else {
                 continue;
