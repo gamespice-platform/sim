@@ -115,7 +115,7 @@ impl IRefCounted for GSSimPacer {
 impl GSSimPacer {
     /// Call once per physics tick, as it starts.
     #[func]
-    fn note_tick(&mut self) {
+    pub(crate) fn note_tick(&mut self) {
         crate::calls::hit("GSSimPacer.note_tick");
         self.pacer.note_tick();
     }
@@ -123,7 +123,7 @@ impl GSSimPacer {
     /// Call once per frame, last: blocks until the next tick at [param rate] ticks a second is due and returns how long it
     /// waited (usec). With [param catch_up] a frame that ran late starts the next one at once.
     #[func]
-    fn pace(&mut self, rate: i64, catch_up: bool) -> i64 {
+    pub(crate) fn pace(&mut self, rate: i64, catch_up: bool) -> i64 {
         crate::calls::hit("GSSimPacer.pace");
         if rate <= 0 {
             return 0;

@@ -10,7 +10,7 @@ mod hooks;
 mod net_tick;
 mod step;
 mod sway;
-mod tick_cost;
+pub(crate) mod tick_cost;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

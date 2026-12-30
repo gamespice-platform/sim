@@ -58,7 +58,7 @@ impl GSSimFcTickCost {
         self.shed
     }
 
-    pub(super) fn steps(&mut self, sec: f64, max_steps: i64) -> i64 {
+    pub(crate) fn steps(&mut self, sec: f64, max_steps: i64) -> i64 {
         self.smooth(sec);
         if self.cost <= 0.0 {
             return if max_steps > 0 { max_steps } else { MAX_STEPS };
@@ -70,7 +70,7 @@ impl GSSimFcTickCost {
         clampi(fit, MIN_STEPS.min(max_steps), max_steps)
     }
 
-    pub(super) fn load(&self, period: f64) -> f64 {
+    pub(crate) fn load(&self, period: f64) -> f64 {
         if self.cost <= 0.0 || period <= 0.0 {
             return 1.0;
         }
@@ -78,12 +78,12 @@ impl GSSimFcTickCost {
         over.max(1.0 + (BEHIND_SCALE - 1.0) * self.shed)
     }
 
-    pub(super) fn ticked(&mut self) {
+    pub(crate) fn ticked(&mut self) {
         self.ticks += 1;
     }
 
     /// The shed after a frame of `frame` seconds, and whether a spell of running behind just began.
-    pub(super) fn drew(&mut self, frame: f64, period: f64, cap: i64) -> (f64, bool) {
+    pub(crate) fn drew(&mut self, frame: f64, period: f64, cap: i64) -> (f64, bool) {
         let behind = period > 0.0 && self.ticks >= cap && frame / period > self.ticks as f64 + 0.5;
         self.ticks = 0;
         let shed = self.behind(behind);
@@ -96,7 +96,7 @@ impl GSSimFcTickCost {
         (shed, began)
     }
 
-    pub(super) fn drew_slow(&mut self, frame: f64, period: f64) -> f64 {
+    pub(crate) fn drew_slow(&mut self, frame: f64, period: f64) -> f64 {
         self.behind(period > 0.0 && frame > period * SLOW_FRAME_TICKS)
     }
 }
@@ -113,7 +113,7 @@ impl GSSimFcTickCost {
     /// The cap for a server's next frame: as many ticks as fit in [param budget_ms] (0: only [param limit] caps it), at
     /// most [param limit] (0: none). [param sec] 0: none ran.
     #[func]
-    fn server_steps(&mut self, sec: f64, limit: i64, budget_ms: i64) -> i64 {
+    pub(crate) fn server_steps(&mut self, sec: f64, limit: i64, budget_ms: i64) -> i64 {
         crate::calls::hit("GSSimFcTickCost.server_steps");
         if sec > 0.0 {
             self.smooth(sec);
@@ -128,7 +128,7 @@ impl GSSimFcTickCost {
 
     /// The smoothed cost of one tick in seconds (0 until one ran).
     #[func]
-    fn cost(&self) -> f64 {
+    pub(crate) fn cost(&self) -> f64 {
         crate::calls::hit("GSSimFcTickCost.cost");
         self.cost
     }
