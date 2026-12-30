@@ -379,3 +379,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 374 | `GSSimAirdriftCrew.pick_up(layer, near, delta)`: Airdrift's use keys and drops underfoot for everybody in one call; `GSSimCourseTick` compares the map's volume lists itself and asks the script's `_make_twin` only when one changes (was `ridden` every tick) |
 | 375 | `GSSimSpawnClock`, `GSSimRoster.advance`: gs-spawn's protection and entity spawner clocks and gs-player's reconnect windows |
 | 376 | playlot's soldiers are told of a new weapon through `_on_weapon_state` (was `_show_weapon_state`) |
+| 377 | `GSSimVehicleFleet.run(spawner, delta)`: gs-vehicle's spawner tick; Fatal Contact's run-over and vehicle spawner take no script step |

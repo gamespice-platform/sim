@@ -6,6 +6,7 @@ use godot::classes::ClassDb;
 use godot::prelude::*;
 
 use super::{alive, as_object, fleet, float, int, object, player, vec3};
+use crate::vehicle_people::GSSimVehicleRunOver;
 
 const WALK_SECONDS: f64 = 15.0;
 const REST_SECONDS: f64 = 20.0;
@@ -164,10 +165,16 @@ impl GSSimFcTickVehicles {
         let Some(mut owner) = object(&people, "owner") else {
             return;
         };
-        run.call("advance", &[delta.to_variant()]);
-        let vehicles = fleet::all(&mut owner);
-        let fast = run.call("moving", &[vehicles]);
-        if fast.call("is_empty", &[]).booleanize() {
+        let Some(mut solver) =
+            object(&run, "_solver").and_then(|s| s.try_cast::<GSSimVehicleRunOver>().ok())
+        else {
+            return;
+        };
+        let Ok(vehicles) = fleet::all(&mut owner).try_to::<AnyArray>() else {
+            return;
+        };
+        let fast = solver.bind_mut().turn(&mut run, vehicles, delta);
+        if fast.is_empty() {
             return;
         }
         let Some(mut game) = object(&owner, "game") else {
@@ -191,24 +198,29 @@ impl GSSimFcTickVehicles {
         if pair.len() < 2 {
             return;
         }
-        let hits = int(&run.call("step", &[fast, pair.at(0), pair.at(1), delta.to_variant()]));
-        for i in 0..hits {
-            let at = i.to_variant();
-            let instance = run
-                .get("hit_vehicles")
-                .call("get", std::slice::from_ref(&at));
+        let (Ok(ids), Ok(feet)) = (pair.at(0).try_to(), pair.at(1).try_to()) else {
+            return;
+        };
+        let fast = fast.upcast_any_array();
+        if GSSimVehicleRunOver::step_for(solver, run.clone(), fast, ids, feet, delta) == 0 {
+            return;
+        }
+        let ids: PackedInt64Array = run.get("hit_ids").try_to().unwrap_or_default();
+        let hulls: PackedInt64Array = run.get("hit_vehicles").try_to().unwrap_or_default();
+        let damage: PackedFloat32Array = run.get("hit_damage").try_to().unwrap_or_default();
+        let hits = ids.as_slice().iter().zip(hulls.as_slice());
+        for ((id, instance), amount) in hits.zip(damage.as_slice()) {
+            let instance = instance.to_variant();
             let Some(mut vehicle) = fleet::find(&mut owner, &instance) else {
                 continue;
             };
             let driver = vehicle.call("driver", &[]).to_string();
             let driver: i64 = driver.parse().unwrap_or(0);
-            let id = run.get("hit_ids").call("get", std::slice::from_ref(&at));
-            let amount = run.get("hit_damage").call("get", std::slice::from_ref(&at));
             let weapon = object(&vehicle, "def").map(|def| def.get("id"));
             hurt(
                 &mut game,
                 &damage_script,
-                [driver.to_variant(), id, amount],
+                [driver.to_variant(), id.to_variant(), amount.to_variant()],
                 &damage_world,
                 weapon,
             );

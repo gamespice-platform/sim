@@ -51,7 +51,7 @@ pub(super) fn run(walk: &GSSimFcTickVehicles, owner: &Gd<Object>, delta: f64, sh
             walk.lose_the_strays(owner.clone(), script, world);
         }
     }
-    spawner.call("tick", &[delta.to_variant()]);
+    crate::vehicle_fleet::spawner_tick(&mut spawner, delta);
 }
 
 /// gs-combat's damage script and the world's damage kind.

@@ -14,8 +14,66 @@ use gs_sim_vehicle::fleet::{
 };
 
 use crate::any_dict::{edit, element, read as dictionary};
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, read_array, read_dict, write};
+use crate::stock::Stock;
 use crate::vehicle::{GSSimVehicleRig, Names, STRIDE, motion, number};
+
+/// A spawner of a game's own may tick its vehicles itself.
+static SPAWNER: Stock = Stock::new("gs_vehicle_spawner.gd", &["tick"]);
+
+names!(SpawnerKeys {
+    authoritative,
+    now = "_now",
+    stepping = "_stepping",
+    deferred = "_deferred",
+    run_deferred = "_run_deferred",
+    vehicles = "_vehicles",
+    fleet = "_fleet",
+    drive_own = "_drive_own",
+});
+
+thread_local! {
+    static SPAWNER_KEYS: SpawnerKeys = SpawnerKeys::default();
+}
+
+/// `GSVehicleSpawner.tick` for gs-sim's own game ticks.
+pub(crate) fn spawner_tick(spawner: &mut Gd<Object>, delta: f64) {
+    if SPAWNER.own(spawner) != 0 || !spawner.has_method("_drive_own") {
+        spawner.call("tick", &[delta.to_variant()]);
+        return;
+    }
+    turn(spawner, delta);
+}
+
+/// One tick: what was asked between ticks, then every vehicle's drive. The script hears of the queue only when it holds
+/// something, and drives only the vehicles that are its own (an autopilot, an overridden step).
+fn turn(spawner: &mut Gd<Object>, delta: f64) {
+    SPAWNER_KEYS.with(|k| {
+        if !read::<bool>(spawner, &k.authoritative) {
+            return;
+        }
+        let now = read::<f64>(spawner, &k.now) + delta;
+        write(spawner, &k.now, now);
+        write(spawner, &k.stepping, true);
+        if !read_array(spawner, &k.deferred).is_empty() {
+            spawner.call(&k.run_deferred, &[]);
+        }
+        let vehicles = read_dict(spawner, &k.vehicles);
+        let fleet = held::<RefCounted>(spawner, &k.fleet)
+            .and_then(|fleet| fleet.try_cast::<GSSimVehicleFleet>().ok());
+        let left = match fleet {
+            Some(mut fleet) => fleet.bind_mut().tick(vehicles, delta),
+            None => vehicles
+                .iter_shared()
+                .filter_map(|(id, _)| id.try_to::<i64>().ok())
+                .collect(),
+        };
+        if !left.is_empty() {
+            spawner.call(&k.drive_own, &[left.to_variant(), delta.to_variant()]);
+        }
+        write(spawner, &k.stepping, false);
+    });
+}
 
 names!(Keys {
     alive,
@@ -104,6 +162,13 @@ impl GSSimVehicleFleet {
         self.stock = Some(command);
         self.park_speed = park_speed;
         self.ask = Some(attach);
+    }
+
+    /// `GSVehicleSpawner.tick`: one tick of [param spawner] and its vehicles.
+    #[func]
+    fn run(mut spawner: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimVehicleFleet.run");
+        turn(&mut spawner, delta);
     }
 
     /// Picks each vehicle's command (`vehicles`: instance id to `GSVehicleInstance`) and drives it; returns the ids

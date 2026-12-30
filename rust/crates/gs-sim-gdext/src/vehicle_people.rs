@@ -134,6 +134,22 @@ pub struct GSSimVehicleRunOver {
 }
 
 impl GSSimVehicleRunOver {
+    /// `GSVehicleRunOver.advance` and `moving` for gs-sim's own ticks: `run`'s clock moved on and those of `vehicles`
+    /// fast enough to hurt anybody.
+    pub(crate) fn turn(
+        &mut self,
+        run: &mut Gd<Object>,
+        vehicles: AnyArray,
+        delta: f64,
+    ) -> VarArray {
+        let now = run.get("_now").try_to::<f64>().unwrap_or(0.0);
+        run.set("_now", &(now + delta).to_variant());
+        self.min_speed = run.get("min_speed").try_to::<f64>().unwrap_or(0.0);
+        let fast = VarArray::new();
+        self.moving(vehicles, fast.clone().upcast_any_array());
+        fast
+    }
+
     /// The index of each person this hull runs over now. `safe` (id to the time it is safe until) is read and written:
     /// each hit id is safe until `now + cooldown`.
     #[allow(clippy::too_many_arguments)]
@@ -255,7 +271,7 @@ impl GSSimVehicleRunOver {
     /// `GSVehicleRunOver.step` for `owner`: takes its numbers, runs [method step_all] (or, for a script with its own
     /// `_sweep`, asks that once a fast vehicle) and writes its hit lists. How many hits.
     #[func(gd_self)]
-    fn step_for(
+    pub(crate) fn step_for(
         this: Gd<Self>,
         mut owner: Gd<Object>,
         fast: AnyArray,
