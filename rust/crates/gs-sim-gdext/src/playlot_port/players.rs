@@ -5,7 +5,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::{Node, Object};
 use godot::prelude::*;
 
-use super::{faces, object, rows, walk_anim};
+use super::{child, faces, flag, object, rows, walk_anim};
 use crate::names::{held, names, read};
 use crate::player_present as present;
 use crate::stock::Stock;
@@ -95,6 +95,65 @@ impl GSSimPlaylotPlayers {
         let on = PackedByteArray::from(on.as_slice());
         let scales = PackedFloat64Array::from(scales.as_slice());
         varray![&on, &scales]
+    }
+
+    /// The tick's whole walk: the commands, the steps of those with their own (see `gather`), then everybody else in
+    /// one run of `rows` (gs-player-controller's `gs_fps_roster_rows.gd`, null without it), each against the hulls its
+    /// own view drew while `game`'s body rules ask. `players` is the game's table; `seated`, `ids` and `own` are its rows.
+    #[func]
+    #[allow(clippy::too_many_arguments)] // the tick's own arguments
+    fn walk(
+        &self,
+        rows: Variant,
+        game: Gd<Object>,
+        players: Variant,
+        seated: AnyArray,
+        ids: AnyArray,
+        own: PackedByteArray,
+        tick: i64,
+        delta: f64,
+    ) {
+        crate::calls::hit("GSSimPlaylotPlayers.walk");
+        let hulls = object(&game.get("hull_view"));
+        let rules = game.get("body_rules");
+        let lagged = hulls.is_some()
+            && object(&rules).is_some_and(|r| flag(&r, "solid") && flag(&r, "unlag"));
+        let mut rows = object(&rows).filter(|_| !seated.is_empty());
+        if let Some(to) = &mut rows {
+            let view = hulls.as_ref().map(|h| h.get("view")).unwrap_or_default();
+            // A client's hulls come from its interpolator, which the rows cannot ask.
+            let theirs = lagged && !object(&view).is_some_and(|v| flag(&v, "is_server"));
+            if !theirs {
+                to.set("rules", &rules);
+                to.set("view", &view);
+                to.set("bodies", &players);
+            }
+            if theirs || !to.call("ready", &[]).booleanize() {
+                rows = None;
+            }
+        }
+        let around = hulls.as_ref().filter(|_| lagged).to_variant();
+        let gathered = self.gather(
+            seated,
+            ids.clone(),
+            own,
+            rows.is_some(),
+            tick,
+            delta,
+            around,
+        );
+        let Some(mut rows) = rows else {
+            return;
+        };
+        rows.set("on", &gathered.at(0));
+        rows.set("scales", &gathered.at(1));
+        if let Some(bridge) = hulls.filter(|_| lagged).and_then(|h| child(&h, "_bridge")) {
+            let behaviours = bridge.get("_behaviours").try_to::<AnyDictionary>();
+            if let Ok(behaviours) = behaviours {
+                rows.set("views", &self.sent_rows(behaviours, ids).to_variant());
+            }
+        }
+        rows.call("tick", &[tick.to_variant(), delta.to_variant()]);
     }
 
     /// Where each of `ids` said it saw the others, four ints a row: lag, tick, back, span. -1 lag is nothing sent.
