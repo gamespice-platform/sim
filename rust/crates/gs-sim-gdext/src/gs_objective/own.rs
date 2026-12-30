@@ -2,7 +2,7 @@
 //! script runs itself, a flag with its own `touch`, and one objective ticked alone.
 
 use super::Asked;
-use crate::objective::GSSimObjectives;
+use crate::objective::{GSSimObjectives, Said};
 use crate::stock::Stock;
 use godot::classes::Script;
 use godot::prelude::*;
@@ -55,8 +55,8 @@ static KINDS: [Stock; 7] = [
     Stock::new("gs_objective_holdout.gd", KIND_HOOKS),
     Stock::new("gs_objective.gd", KIND_HOOKS),
 ];
-const FLAG: usize = 3;
-const HOLDOUT: usize = 5;
+pub(super) const FLAG: usize = 3;
+pub(super) const HOLDOUT: usize = 5;
 static DEF: Stock = Stock::new("gs_objective_def.gd", DEF_HOOKS);
 static AREA: Stock = Stock::new("gs_objective_area.gd", AREA_HOOKS);
 static RULES: Stock = Stock::new("gs_objective_rules.gd", RULES_HOOKS);
@@ -92,7 +92,7 @@ pub(super) fn complain_rules(rules: &Gd<Object>) {
 }
 
 /// The most derived kind in `of`'s script chain.
-fn kind(of: &Gd<Object>) -> usize {
+pub(super) fn kind(of: &Gd<Object>) -> usize {
     let mut at: Option<Gd<Script>> = of.get_script().and_then(|s| s.try_cast().ok());
     while let Some(script) = at {
         let path = script.get_path().to_string();
@@ -110,7 +110,7 @@ fn object(of: &Gd<Object>, property: &str) -> Option<Gd<Object>> {
 }
 
 /// Which steps of `objective` its script, or its definition's, overrides.
-fn own(objective: &Gd<Object>) -> i64 {
+pub(super) fn own(objective: &Gd<Object>) -> i64 {
     let at = kind(objective);
     let bits = KINDS[at].own(objective);
     complain(objective, KIND_HOOKS, bits & KIND_CLOSED);
@@ -145,6 +145,110 @@ fn own(objective: &Gd<Object>) -> i64 {
     own
 }
 
+/// Offers a flag whose script has its own `touch` to everybody in reach who carries none, until one is let.
+pub(super) fn offer(mut flag: Gd<Object>, presence: Gd<Object>, flags: &AnyArray) {
+    let script = presence
+        .get_script()
+        .and_then(|s| s.try_cast::<Script>().ok());
+    let own = script.is_some_and(|s| {
+        !s.get_path()
+            .to_string()
+            .ends_with("/gs_objective_presence.gd")
+    });
+    let (keys, at) = Asked {
+        presence: presence.clone(),
+        own,
+    }
+    .living();
+    let carriers: Vec<GString> = flags
+        .iter_shared()
+        .filter_map(|f| f.try_to::<Gd<Object>>().ok())
+        .filter(|f| f.get("state").try_to::<i64>().ok() == Some(CARRIED))
+        .map(|f| f.get("carrier").to::<GString>())
+        .collect();
+    let stands = flag.get("at").try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+    let radius = object(&flag, "def")
+        .and_then(|d| d.get("flag_touch_radius").try_to::<f64>().ok())
+        .unwrap_or_default();
+    for (key, at) in keys.as_slice().iter().zip(at.as_slice()) {
+        if f64::from(at.distance_to(stands)) > radius || carriers.contains(key) {
+            continue;
+        }
+        let answer = flag.call("touch", &[key.to_variant(), presence.to_variant()]);
+        let ok = answer
+            .try_to::<Gd<Object>>()
+            .is_ok_and(|a| a.get("ok").booleanize());
+        if ok {
+            return;
+        }
+    }
+}
+
+/// Says that a tick was not run.
+pub(super) fn unread(count: usize) {
+    godot_error!("[objective] GameSpice Sim could not read the objectives ({count})");
+}
+
+/// One objective's own tick, with the point a holdout follows ticked into the set but not advanced: the objects read, and
+/// what was said. `None` when nothing ran.
+pub(super) fn alone(
+    sim: &Gd<GSSimObjectives>,
+    objective: &Gd<Object>,
+    presence: &Gd<Object>,
+    rules: Gd<Object>,
+    tick: i64,
+) -> Option<(AnyArray, Vec<Said>)> {
+    let mut all = VarArray::new();
+    if kind(objective) == HOLDOUT
+        && let Some(linked) = object(objective, "linked")
+    {
+        all.push(&linked.to_variant());
+    }
+    all.push(&objective.to_variant());
+    let own_bytes: PackedByteArray = all
+        .iter_shared()
+        .map(|o| {
+            let teams = o.try_to::<Gd<Object>>().map_or(0, |o| own(&o) & TEAMS);
+            (teams | CAPTURE) as u8
+        })
+        .collect();
+    if !sim
+        .clone()
+        .bind_mut()
+        .define(all.clone().upcast_any_array())
+    {
+        return None;
+    }
+    let script = presence
+        .get_script()
+        .and_then(|s| s.try_cast::<Script>().ok());
+    let presence_own = script.is_some_and(|s| {
+        !s.get_path()
+            .to_string()
+            .ends_with("/gs_objective_presence.gd")
+    });
+    let step = all.len() as i64 * 2 - 1;
+    let next = GSSimObjectives::run_tick(
+        sim.clone(),
+        all.clone().upcast_any_array(),
+        presence.clone(),
+        presence_own,
+        rules,
+        own_bytes,
+        VarArray::new().upcast_any_array(),
+        step,
+        tick,
+    );
+    if next == super::FAILED {
+        unread(all.len());
+    }
+    if next < 0 {
+        return None;
+    }
+    let said = sim.clone().bind_mut().said();
+    Some((all.upcast_any_array(), said))
+}
+
 #[godot_api(secondary)]
 impl GSSimObjectives {
     /// Which steps of `objective` a game overrides, as [method run_tick]'s `own` reads them.
@@ -177,50 +281,16 @@ impl GSSimObjectives {
 
     /// Offers a flag whose script has its own `touch` to everybody in reach who carries none, until one is let.
     #[func]
-    fn offer_touch(mut flag: Gd<Object>, presence: Gd<Object>, flags: AnyArray) {
+    fn offer_touch(flag: Gd<Object>, presence: Gd<Object>, flags: AnyArray) {
         crate::calls::hit("GSSimObjectives.offer_touch");
-        let script = presence
-            .get_script()
-            .and_then(|s| s.try_cast::<Script>().ok());
-        let own = script.is_some_and(|s| {
-            !s.get_path()
-                .to_string()
-                .ends_with("/gs_objective_presence.gd")
-        });
-        let (keys, at) = Asked {
-            presence: presence.clone(),
-            own,
-        }
-        .living();
-        let carriers: Vec<GString> = flags
-            .iter_shared()
-            .filter_map(|f| f.try_to::<Gd<Object>>().ok())
-            .filter(|f| f.get("state").try_to::<i64>().ok() == Some(CARRIED))
-            .map(|f| f.get("carrier").to::<GString>())
-            .collect();
-        let stands = flag.get("at").try_to::<Vector3>().unwrap_or(Vector3::ZERO);
-        let radius = object(&flag, "def")
-            .and_then(|d| d.get("flag_touch_radius").try_to::<f64>().ok())
-            .unwrap_or_default();
-        for (key, at) in keys.as_slice().iter().zip(at.as_slice()) {
-            if f64::from(at.distance_to(stands)) > radius || carriers.contains(key) {
-                continue;
-            }
-            let answer = flag.call("touch", &[key.to_variant(), presence.to_variant()]);
-            let ok = answer
-                .try_to::<Gd<Object>>()
-                .is_ok_and(|a| a.get("ok").booleanize());
-            if ok {
-                return;
-            }
-        }
+        offer(flag, presence, &flags);
     }
 
-    /// One objective's own tick, with the point a holdout follows ticked into the set but not advanced. Each thing said is
-    /// handed to `say(objective, event, presence, captured)`.
+    /// One objective's own tick. Each thing said is handed to `say(objective, event, presence, captured)`: for a
+    /// gs-objective older than `GSSimObjectiveTick`, which says it itself.
     #[func(gd_self)]
     fn run_alone(
-        mut this: Gd<Self>,
+        this: Gd<Self>,
         objective: Gd<Object>,
         presence: Gd<Object>,
         rules: Gd<Object>,
@@ -228,64 +298,16 @@ impl GSSimObjectives {
         say: Callable,
     ) {
         crate::calls::hit("GSSimObjectives.run_alone");
-        let mut all = VarArray::new();
-        if kind(&objective) == HOLDOUT
-            && let Some(linked) = object(&objective, "linked")
-        {
-            all.push(&linked.to_variant());
-        }
-        all.push(&objective.to_variant());
-        let own_bytes: PackedByteArray = all
-            .iter_shared()
-            .map(|o| {
-                let teams = o.try_to::<Gd<Object>>().map_or(0, |o| own(&o) & TEAMS);
-                (teams | CAPTURE) as u8
-            })
-            .collect();
-        if !this.bind_mut().define(all.clone().upcast_any_array()) {
+        let Some((all, said)) = alone(&this, &objective, &presence, rules, tick) else {
             return;
-        }
-        let script = presence
-            .get_script()
-            .and_then(|s| s.try_cast::<Script>().ok());
-        let presence_own = script.is_some_and(|s| {
-            !s.get_path()
-                .to_string()
-                .ends_with("/gs_objective_presence.gd")
-        });
-        let step = all.len() as i64 * 2 - 1;
-        let next = Self::run_tick(
-            this.clone(),
-            all.clone().upcast_any_array(),
-            presence.clone(),
-            presence_own,
-            rules,
-            own_bytes,
-            VarArray::new().upcast_any_array(),
-            step,
-            tick,
-        );
-        if next == -1 {
-            godot_error!(
-                "[objective] GameSpice Sim could not read the objectives ({})",
-                all.len()
-            );
-        }
-        if next < 0 {
-            return;
-        }
-        let events = this.bind_mut().take_events();
+        };
         let mut captured = false;
-        for e in events.iter_shared() {
-            let Ok(d) = e.try_to::<VarDictionary>() else {
-                continue;
-            };
-            captured = captured || d.get("what").is_some_and(|w| w.stringify() == "captured");
-            let place = d.get("objective").and_then(|p| p.try_to::<i64>().ok());
-            if let Some(obj) = place.and_then(|p| all.get(p as usize)) {
+        for one in &said {
+            captured |= one.what == "captured";
+            if let Some(obj) = all.get(one.objective) {
                 say.callv(&varray![
                     &obj,
-                    &e,
+                    &one.dictionary().to_variant(),
                     &presence.to_variant(),
                     &captured.to_variant()
                 ]);

@@ -10,6 +10,7 @@ use godot::prelude::*;
 
 use super::{alive, as_object, driver, flags, int, object, path, player, table};
 use crate::fatal_contact::move_speed::GSSimFcMoveSpeed;
+use crate::gs_objective::drive::{drive_ctf, drive_manager};
 
 /// What `step_flags` adds to the place it got to: a flag is carried, a flag lies dropped.
 const CARRIED: i64 = 1 << 17;
@@ -73,7 +74,7 @@ impl GSSimFcObjectives {
             && tick >= int(&game.get("setup_until"));
         if let Some(mut ctf) = object(&objectives, "ctf") {
             self.bits.set(-1);
-            ctf.call("advance", &[tick.to_variant(), live.to_variant()]);
+            drive_ctf(&mut ctf, tick, live);
             if self
                 .after_flags(&mut objectives, &game, ctf, delta)
                 .is_none()
@@ -82,10 +83,7 @@ impl GSSimFcObjectives {
             }
             return;
         }
-        if matched.is_some() {
-            manager.call("set_live", &[live.to_variant()]);
-        }
-        manager.call("advance", &[tick.to_variant()]);
+        drive_manager(&mut manager, tick, matched.map(|_| live));
     }
 
     /// `str(id)` of every player, in the roster's order.

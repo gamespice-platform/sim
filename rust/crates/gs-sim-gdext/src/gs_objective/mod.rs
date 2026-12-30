@@ -2,6 +2,7 @@
 //! runs touches, objectives and captures, and writes back what changed. The script only repeats what was said as
 //! signals, and is called for nothing but the game's own callables and overrides, with nothing of this class bound.
 
+pub(crate) mod drive;
 mod own;
 
 use crate::objective::{GSSimObjectives, place};

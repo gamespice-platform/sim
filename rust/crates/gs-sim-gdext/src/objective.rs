@@ -189,7 +189,53 @@ pub(crate) fn place(i: i64) -> usize {
     usize::try_from(i).unwrap_or(usize::MAX)
 }
 
+/// An event with its keys as the script knows them.
+pub(crate) struct Said {
+    pub(crate) objective: usize,
+    pub(crate) what: &'static str,
+    pub(crate) reason: &'static str,
+    pub(crate) team: i64,
+    pub(crate) by: GString,
+    pub(crate) value: f64,
+    pub(crate) at: Vector3,
+    pub(crate) follower: GString,
+}
+
+impl Said {
+    pub(crate) fn dictionary(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        d.set("objective", self.objective as i64);
+        d.set("what", &StringName::from(self.what));
+        d.set("reason", &GString::from(self.reason));
+        d.set("team", self.team);
+        d.set("by", &self.by);
+        d.set("value", self.value);
+        d.set("at", self.at);
+        d.set("follower", &self.follower);
+        d
+    }
+}
+
 impl GSSimObjectives {
+    /// What has been said since the last call, in the order the script's signals fire.
+    pub(crate) fn said(&mut self) -> Vec<Said> {
+        let events = std::mem::take(&mut self.events);
+        let said = events.iter().map(|e| Said {
+            objective: e.objective,
+            what: e.what,
+            reason: e.reason,
+            team: e.team,
+            by: self.key(e.by),
+            value: e.value,
+            at: out3(e.at),
+            follower: e
+                .follower
+                .and_then(|f| self.followers.get(e.objective)?.get(f))
+                .map_or_else(GString::new, |f| GString::from(f.as_str())),
+        });
+        said.collect()
+    }
+
     pub(crate) fn run(&mut self, tick: i64) {
         self.set
             .advance(tick, People(&self.people), &mut self.events);
@@ -332,26 +378,10 @@ impl GSSimObjectives {
     /// What has been said since the last call, in the order the script's signals fire: `objective` (place), `what`,
     /// `reason`, `team`, `by` (key), `value`, `at`, `follower` (id).
     #[func]
-    pub(crate) fn take_events(&mut self) -> VarArray {
+    fn take_events(&mut self) -> VarArray {
         crate::calls::hit("GSSimObjectives.take_events");
-        let mut out = VarArray::new();
-        for e in std::mem::take(&mut self.events) {
-            let follower = e
-                .follower
-                .and_then(|f| self.followers.get(e.objective)?.get(f))
-                .map_or_else(GString::new, |f| GString::from(f.as_str()));
-            let mut d = VarDictionary::new();
-            d.set("objective", e.objective as i64);
-            d.set("what", &StringName::from(e.what));
-            d.set("reason", &GString::from(e.reason));
-            d.set("team", e.team);
-            d.set("by", &self.key(e.by));
-            d.set("value", e.value);
-            d.set("at", out3(e.at));
-            d.set("follower", &follower);
-            out.push(&d.to_variant());
-        }
-        out
+        let said = self.said();
+        said.iter().map(|e| e.dictionary().to_variant()).collect()
     }
 
     /// One objective as the script's `to_wire` writes it, for `apply_wire`. Empty for a place there is not.
