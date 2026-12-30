@@ -4,7 +4,13 @@
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::viewport::Msaa;
 use godot::classes::{Camera3D, Control, DisplayServer, SubViewport};
+use godot::global::is_same;
 use godot::prelude::*;
+
+use crate::game_frame::{float, num};
+
+/// What `follow` sets every frame: a style that names one of these is applied every frame, not only when it changed.
+const FOLLOWED: [&str; 5] = ["fraction", "lens_scale", "mode", "clear", "lens_zoom"];
 
 fn f(of: &Gd<Control>, name: &str) -> f64 {
     let v = of.get(name);
@@ -34,6 +40,59 @@ impl GSSimScopeLens {
             overlay.queue_redraw();
         }
     }
+
+    /// Takes the scope's look from [param view] for this frame. A weapon with its scope down, or none, costs three reads.
+    #[func(gd_self)]
+    fn follow(_this: Gd<Self>, overlay: Gd<Control>, view: Gd<Object>) {
+        crate::calls::hit("GSSimScopeLens.follow");
+        follow(overlay.upcast(), view);
+    }
+}
+
+fn follow(mut overlay: Gd<Object>, mut view: Gd<Object>) {
+    let shown = view.call("scope_fraction", &[]);
+    let style = view.call("scope_style", &[]);
+    let id = view.instance_id().to_i64().to_variant();
+    let every_frame = overlay.get("_style_every_frame").booleanize();
+    // An older view model has no `scope_mode`: the overlay's own stands.
+    let mode = view.get("scope_mode");
+    if !mode.is_nil() {
+        overlay.set("mode", &mode);
+    }
+    if float(&shown) <= 0.0
+        && num(&overlay, "fraction") <= 0.0
+        && !every_frame
+        && overlay.get("_rest_view") == id
+        && is_same(&style, &overlay.get("_rest_style"))
+    {
+        return;
+    }
+    overlay.set("_rest_view", &id);
+    overlay.set("_rest_style", &style);
+    overlay.set("fraction", &shown);
+    overlay.set("lens_scale", &view.call("scope_lens_scale", &[]));
+    let clear = if view.has_method("scope_clear") {
+        view.call("scope_clear", &[])
+    } else {
+        0.0.to_variant()
+    };
+    overlay.set("clear", &clear);
+    overlay.set("lens_zoom", &view.call("aim_fov_scale", &[]));
+    let hash = i64::from(style.hash_u32()).to_variant();
+    if hash == overlay.get("_style_hash") && !every_frame {
+        return;
+    }
+    overlay.set("_style_hash", &hash);
+    let mut followed = false;
+    for (key, value) in crate::any_dict::element(&style).iter_shared() {
+        if key.get_type() != VariantType::STRING {
+            continue;
+        }
+        let name = key.to_string();
+        overlay.set(name.as_str(), &value);
+        followed |= FOLLOWED.contains(&name.as_str());
+    }
+    overlay.set("_style_every_frame", &followed.to_variant());
 }
 
 fn sync(overlay: &mut Gd<Control>) {

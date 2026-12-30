@@ -996,6 +996,7 @@ mod weapon_reach;
     feature = "arms"
 ))]
 mod weapon_rest;
+mod weapon_ticks;
 #[cfg(feature = "witches")]
 mod witches;
 #[cfg(feature = "world")]
