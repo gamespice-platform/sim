@@ -2,7 +2,7 @@
 //! reads the body and writes the nodes, so one call a drawn frame does the whole vehicle.
 
 use godot::classes::{
-    BaseMaterial3D, Node3D, PhysicsRayQueryParameters3D, RigidBody3D, VehicleWheel3D,
+    BaseMaterial3D, INode, Node3D, PhysicsRayQueryParameters3D, RigidBody3D, VehicleWheel3D,
 };
 use godot::prelude::*;
 use gs_sim_vehicle::anim::{Anim, Params};
@@ -50,6 +50,12 @@ struct GSSimVehicleAnim {
     sources: Vec<f64>,
     ground: Option<Ground>,
     inputs: Vec<f64>,
+    /// 1 or 0 when the game feeds it, -1 to go by the speed.
+    #[init(val = -1)]
+    aboard: i64,
+    /// The clip bits the script last played.
+    #[init(val = -1)]
+    played: i64,
 }
 
 #[godot_api]
@@ -236,6 +242,55 @@ impl GSSimVehicleAnim {
         flags
     }
 
+    /// Whether anyone is aboard, from a game that knows.
+    #[func]
+    fn feed(&mut self, occupied: bool) {
+        crate::calls::hit("GSSimVehicleAnim.feed");
+        self.aboard = i64::from(occupied);
+    }
+
+    /// One drawn frame of the animator [param node]: poses a body that is shown, and calls the script's `_play` when the
+    /// gear, canopy or stand bits changed.
+    #[func(gd_self)]
+    fn frame(mut this: Gd<Self>, mut node: Gd<Node>, delta: f64) {
+        crate::calls::hit("GSSimVehicleAnim.frame");
+        let flags = {
+            let mut anim = this.bind_mut();
+            let Some(body) = anim.ground.as_ref().map(|g| g.body.clone()) else {
+                return;
+            };
+            if !body.is_instance_valid() || !body.is_visible_in_tree() {
+                return;
+            }
+            let at = body.get_global_transform();
+            let frozen = body
+                .try_cast::<RigidBody3D>()
+                .map_or(true, |b| b.is_freeze_enabled());
+            let aboard = anim.aboard;
+            let flags = anim.step_felt(delta, at, aboard, frozen);
+            if flags == anim.played {
+                return;
+            }
+            anim.played = flags;
+            flags
+        };
+        node.call("_play", &[flags.to_variant()]);
+    }
+
+    /// The node, a child of the animator [param node], that runs [`Self::feel`] on every physics tick and
+    /// [`Self::frame`] on every drawn frame. `gear` says something needs the height over the ground.
+    #[func(gd_self)]
+    fn ticker(this: Gd<Self>, node: Gd<Node>, gear: bool) -> Gd<Node> {
+        crate::calls::hit("GSSimVehicleAnim.ticker");
+        let mut ticker = GSSimVehicleAnimTicker::new_alloc();
+        {
+            let mut own = ticker.bind_mut();
+            own.of = Some((this, node));
+            own.gear = gear;
+        }
+        ticker.upcast()
+    }
+
     /// Says `rotor` is a source here; a library without this has the suspension one place earlier.
     #[func]
     fn has_rotor(&self) -> bool {
@@ -331,5 +386,28 @@ fn pose(target: Option<&mut Target>, ops: &[f64], sources: &[f64]) {
             node.set_transform(Transform3D::new(basis, origin));
         }
         None => {}
+    }
+}
+
+/// `GSSimVehicleAnimTicker`: animates its vehicle, the world asked from the physics tick alone.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+struct GSSimVehicleAnimTicker {
+    of: Option<(Gd<GSSimVehicleAnim>, Gd<Node>)>,
+    gear: bool,
+}
+
+#[godot_api]
+impl INode for GSSimVehicleAnimTicker {
+    fn physics_process(&mut self, delta: f64) {
+        if let Some((anim, _)) = self.of.as_mut() {
+            anim.bind_mut().feel(delta, self.gear);
+        }
+    }
+
+    fn process(&mut self, delta: f64) {
+        if let Some((anim, node)) = self.of.as_ref().filter(|(_, n)| n.is_instance_valid()) {
+            GSSimVehicleAnim::frame(anim.clone(), node.clone(), delta);
+        }
     }
 }

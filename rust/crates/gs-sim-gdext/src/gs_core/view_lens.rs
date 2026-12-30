@@ -1,7 +1,8 @@
 //! The view model's lens (`GSViewLens.apply`): the X and Y scale that draws the hands at their own field of view under
 //! the camera's, and the pull along Z that keeps them at the depth they were posed at.
 
-use godot::classes::{Camera3D, Node3D};
+use crate::game_frame::float;
+use godot::classes::{Camera3D, INode, Node3D};
 use godot::prelude::*;
 
 const REFERENCE_FOV: f64 = 90.0;
@@ -50,5 +51,64 @@ impl GSSimViewLens {
     ) {
         crate::calls::hit("GSSimViewLens.apply");
         place(&mut model, camera.as_ref(), hands, depth_comp, extra_z);
+    }
+}
+
+/// A tool's kick is gone in a sixth of a second, and pushes the model back this far, in metres.
+const KICK_FADE: f64 = 6.0;
+const KICK_BACK: f64 = 0.05;
+
+/// `GSSimToolLens`: a child of a gs-props `GSToolView` that lenses it, with the kick of its last use, on every drawn frame.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimToolLens {
+    left: f64,
+    camera: Option<Gd<Camera3D>>,
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl GSSimToolLens {
+    /// The tool was used.
+    #[func]
+    fn kick(&mut self) {
+        crate::calls::hit("GSSimToolLens.kick");
+        self.left = 1.0;
+    }
+
+    /// How much of the last kick is left, 1 to 0.
+    #[func]
+    fn kick_left(&self) -> f64 {
+        crate::calls::hit("GSSimToolLens.kick_left");
+        self.left
+    }
+
+    /// One drawn frame. The script is asked for its camera (`_find_camera`) until there is one.
+    #[func]
+    fn frame(&mut self, delta: f64) {
+        crate::calls::hit("GSSimToolLens.frame");
+        let parent = self.base().get_parent();
+        let Some(mut view) = parent.and_then(|p| p.try_cast::<Node3D>().ok()) else {
+            return;
+        };
+        self.left = (self.left - delta * KICK_FADE).max(0.0);
+        if !self.camera.as_ref().is_some_and(Gd::is_instance_valid) {
+            self.camera = view.call("_find_camera", &[]).try_to().ok();
+        }
+        let hands = float(&view.get("hands_fov"));
+        place(
+            &mut view,
+            self.camera.as_ref(),
+            hands,
+            1.0,
+            self.left * KICK_BACK,
+        );
+    }
+}
+
+#[godot_api]
+impl INode for GSSimToolLens {
+    fn process(&mut self, delta: f64) {
+        self.frame(delta);
     }
 }

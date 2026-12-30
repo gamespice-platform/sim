@@ -1,7 +1,9 @@
 //! `GSSimToyKnocks`: the knocks of every toy in a gs-props `GSPropBodyBox` in one call a tick
 //! (`gs_sim_present::knocks`). It keeps each toy's last position, velocity and quiet time.
 
+use crate::game_frame::obj;
 use crate::ribbons::v;
+use godot::classes::INode;
 use godot::prelude::*;
 use gs_sim_present::knocks::Knock;
 
@@ -68,9 +70,65 @@ impl GSSimToyKnocks {
     #[func]
     fn tick(&mut self, delta: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimToyKnocks.tick");
+        self.listen(delta);
+        PackedFloat64Array::from(self.rows.as_slice())
+    }
+
+    /// One step of a `GSPropBodySenses` over [param toys]: its list loaded again when it changed, its uses, the toys that
+    /// listen for themselves, then every knock told to its toy.
+    #[func(gd_self)]
+    fn run(mut this: Gd<Self>, mut senses: Gd<Object>, toys: Variant, delta: f64) {
+        crate::calls::hit("GSSimToyKnocks.run");
+        if senses.get("_listed") != toys {
+            senses.call("_load", &[toys]);
+        }
+        if !array(&senses, "_changed").is_empty() {
+            senses.call("_take_changes", &[]);
+        }
+        for toy in array(&senses, "_own").iter_shared() {
+            if let Ok(mut toy) = toy.try_to::<Gd<Object>>() {
+                toy.call("sense", &[delta.to_variant()]);
+            }
+        }
+        let rows = {
+            let mut ears = this.bind_mut();
+            ears.listen(delta);
+            if ears.rows.is_empty() {
+                return;
+            }
+            ears.rows.clone()
+        };
+        let listed = array(&senses, "_listed");
+        for row in rows.as_chunks::<ROW>().0 {
+            let toy = listed.get(row[0] as usize);
+            if let Some(mut toy) = toy.and_then(|t| t.try_to::<Gd<Object>>().ok()) {
+                let at = Vector3::new(row[1] as f32, row[2] as f32, row[3] as f32);
+                toy.call("knocked", &[at.to_variant(), row[4].to_variant()]);
+            }
+        }
+    }
+
+    /// The node, a child of [param of] (a `GSPropBodyBox`), that runs [param senses] over the box's toys: on the physics
+    /// tick where the toys are simulated, on the drawn frame of a client.
+    #[func(gd_self)]
+    fn ticker(this: Gd<Self>, of: Gd<Node>, senses: Gd<RefCounted>) -> Gd<Node> {
+        crate::calls::hit("GSSimToyKnocks.ticker");
+        let mut ticker = GSSimToyKnocksTicker::new_alloc();
+        ticker.bind_mut().of = Some((this, of, senses));
+        ticker.upcast()
+    }
+}
+
+fn array(of: &Gd<Object>, name: &str) -> AnyArray {
+    crate::names::read_array(of, &StringName::from(name))
+}
+
+impl GSSimToyKnocks {
+    /// The knocks of one tick, into `rows`.
+    fn listen(&mut self, delta: f64) {
         self.rows.clear();
         if delta <= 0.0 {
-            return PackedFloat64Array::new();
+            return;
         }
         for (i, slot) in self.toys.iter_mut().enumerate() {
             let Some(toy) = slot else { continue };
@@ -86,6 +144,43 @@ impl GSSimToyKnocks {
                 self.rows.push(loud);
             }
         }
-        PackedFloat64Array::from(self.rows.as_slice())
+    }
+}
+
+/// `GSSimToyKnocksTicker`: hears the toys of its `GSPropBodyBox`.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimToyKnocksTicker {
+    of: Option<(Gd<GSSimToyKnocks>, Gd<Node>, Gd<RefCounted>)>,
+}
+
+impl GSSimToyKnocksTicker {
+    fn step(&self, delta: f64, simulated: bool) {
+        let Some((ears, toys, senses)) = self.of.as_ref().filter(|(_, b, _)| b.is_instance_valid())
+        else {
+            return;
+        };
+        if toys.get("authoritative").booleanize() == simulated
+            && toys.get("draw").booleanize()
+            && obj(&toys.clone().upcast(), "rules").is_some_and(|r| r.get("enabled").booleanize())
+        {
+            GSSimToyKnocks::run(
+                ears.clone(),
+                senses.clone().upcast(),
+                toys.get("toys"),
+                delta,
+            );
+        }
+    }
+}
+
+#[godot_api]
+impl INode for GSSimToyKnocksTicker {
+    fn physics_process(&mut self, delta: f64) {
+        self.step(delta, true);
+    }
+
+    fn process(&mut self, delta: f64) {
+        self.step(delta, false);
     }
 }

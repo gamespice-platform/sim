@@ -2,7 +2,7 @@
 //! clusters (`gs_sim_pvs::map`). The map, items, portals are pushed when they change; the script
 //! asks `look` once the camera has moved a step and applies only the items `resolve` lists.
 
-use godot::classes::{Camera3D, DisplayServer};
+use godot::classes::{Camera3D, DisplayServer, INode};
 use godot::prelude::*;
 
 use crate::any_dict;
@@ -160,7 +160,16 @@ impl GSSimMapVis {
         PackedInt32Array::from(out)
     }
 
-    /// `GSMapVisibility._process`: follows its camera, in the drawn tree's space.
+    /// The node, a child of [param node] (a `GSMapVisibility`), that runs [`Self::frame`] on every drawn frame.
+    #[func(gd_self)]
+    fn ticker(this: Gd<Self>, node: Gd<Node>) -> Gd<Node> {
+        crate::calls::hit("GSSimMapVis.ticker");
+        let mut ticker = GSSimMapVisTicker::new_alloc();
+        ticker.bind_mut().of = Some((this, node));
+        ticker.upcast()
+    }
+
+    /// One drawn frame of a `GSMapVisibility`: follows its camera, in the drawn tree's space.
     #[func(gd_self)]
     fn frame(this: Gd<Self>, view: Gd<Node>) {
         crate::calls::hit("GSSimMapVis.frame");
@@ -226,4 +235,20 @@ fn num(view: &Gd<Node>, name: &str) -> f64 {
 fn headless() -> bool {
     static KNOWN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *KNOWN.get_or_init(|| DisplayServer::singleton().get_name() == "headless")
+}
+
+/// `GSSimMapVisTicker`: follows the camera of its `GSMapVisibility` on every drawn frame.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimMapVisTicker {
+    of: Option<(Gd<GSSimMapVis>, Gd<Node>)>,
+}
+
+#[godot_api]
+impl INode for GSSimMapVisTicker {
+    fn process(&mut self, _delta: f64) {
+        if let Some((vis, view)) = self.of.as_ref().filter(|(_, v)| v.is_instance_valid()) {
+            GSSimMapVis::frame(vis.clone(), view.clone());
+        }
+    }
 }

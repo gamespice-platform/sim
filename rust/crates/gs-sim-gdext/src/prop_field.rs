@@ -11,8 +11,8 @@ mod space;
 use self::space::Look;
 use crate::ribbons::v;
 use crate::stir::{Stir, tell};
-use godot::classes::RigidBody3D;
 use godot::classes::rigid_body_3d::FreezeMode;
+use godot::classes::{INode, RigidBody3D};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_props::glide::Glide;
@@ -481,6 +481,16 @@ impl GSSimPropField {
         self.told.len() as i64
     }
 
+    /// The node, a child of a client's [param node] (a `GSPropPhysField`), that runs [`Self::play`] on every drawn frame and
+    /// calls the script's `_tell` when something happened.
+    #[func(gd_self)]
+    fn ticker(this: Gd<Self>, node: Gd<Node>) -> Gd<Node> {
+        crate::calls::hit("GSSimPropField.ticker");
+        let mut ticker = GSSimPropFieldTicker::new_alloc();
+        ticker.bind_mut().of = Some((this, node));
+        ticker.upcast()
+    }
+
     #[func]
     fn count(&self) -> i64 {
         crate::calls::hit("GSSimPropField.count");
@@ -714,4 +724,24 @@ impl Row {
 fn state_of(at: Vec3, turn: Quaternion, gone: bool, burning: bool) -> State {
     let turn = [turn.x as _, turn.y as _, turn.z as _, turn.w as _];
     State::new(at, turn, gone, burning)
+}
+
+/// `GSSimPropFieldTicker`: plays a client's physics props on every drawn frame.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimPropFieldTicker {
+    of: Option<(Gd<GSSimPropField>, Gd<Node>)>,
+}
+
+#[godot_api]
+impl INode for GSSimPropFieldTicker {
+    fn process(&mut self, delta: f64) {
+        let Some((field, node)) = self.of.as_mut().filter(|(_, n)| n.is_instance_valid()) else {
+            return;
+        };
+        let waiting = field.bind_mut().play(delta);
+        if waiting > 0 {
+            node.call("_tell", &[]);
+        }
+    }
 }

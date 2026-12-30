@@ -2,7 +2,7 @@
 //! actors by it (`GSMapLitWorld`).
 
 use godot::classes::environment::AmbientSource;
-use godot::classes::{DirectionalLight3D, Environment};
+use godot::classes::{DirectionalLight3D, Environment, INode};
 use godot::prelude::*;
 
 use crate::game_frame::float;
@@ -53,7 +53,16 @@ impl GSSimLitWorld {
         lift(c, floor, max_chroma)
     }
 
-    /// `GSMapLitWorld._process` for [param node]: the sun's floor, and five times a second the ambient at the camera.
+    /// The node, a child of [param node] (a `GSMapLitWorld`), that runs [`Self::frame`] on every drawn frame.
+    #[func(gd_self)]
+    fn ticker(this: Gd<Self>, node: Gd<Node>) -> Gd<Node> {
+        crate::calls::hit("GSSimLitWorld.ticker");
+        let mut ticker = GSSimLitWorldTicker::new_alloc();
+        ticker.bind_mut().of = Some((this, node));
+        ticker.upcast()
+    }
+
+    /// One drawn frame of a `GSMapLitWorld`, [param node]: the sun's floor, and five times a second the ambient at the camera.
     #[func]
     fn frame(&mut self, node: Gd<Node>, delta: f64) {
         crate::calls::hit("GSSimLitWorld.frame");
@@ -175,4 +184,20 @@ fn limit_chroma(c: Vector3, ratio: f32) -> Vector3 {
     let k = ((ratio - 1.0) * g / denom).min(1.0);
     let grey = Vector3::new(g, g, g);
     grey + (c - grey) * k
+}
+
+/// `GSSimLitWorldTicker`: lights the actors of its `GSMapLitWorld` on every drawn frame.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimLitWorldTicker {
+    of: Option<(Gd<GSSimLitWorld>, Gd<Node>)>,
+}
+
+#[godot_api]
+impl INode for GSSimLitWorldTicker {
+    fn process(&mut self, delta: f64) {
+        if let Some((lit, node)) = self.of.as_mut().filter(|(_, n)| n.is_instance_valid()) {
+            lit.bind_mut().frame(node.clone(), delta);
+        }
+    }
 }
