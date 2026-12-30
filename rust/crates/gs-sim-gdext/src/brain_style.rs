@@ -303,7 +303,7 @@ impl GSSimBotMind {
     /// `GSBotStyle._to_vantage` over the world's waypoints: whether a phase was begun, the
     /// counter, the phase, the phases begun. `los` as in `perceive`.
     #[func]
-    fn style_vantage(
+    pub(crate) fn style_vantage(
         &mut self,
         points: PackedVector3Array,
         los: Callable,

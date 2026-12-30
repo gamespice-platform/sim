@@ -1,6 +1,7 @@
 //! The parts of a think's end by the names script has for them: `GSBotBrain`'s own methods are one call each to
 //! these, for the thinks script still walks and for a class that calls its parent's.
 
+use super::ask::{self, Ask};
 use super::finish::{self, Think};
 use super::{life, sensed, unstick, walked};
 use crate::brain::GSSimBotMind;
@@ -45,6 +46,61 @@ impl GSSimBotMind {
             now,
         };
         finish::taken(&mut brain, &t, since, flags, r.as_slice(), &mut out)
+    }
+
+    /// `GSBotBrain._think_ask`: a whole think of `brain`, its T_* word. `looks` and `ways` as there.
+    #[func(gd_self)]
+    #[allow(clippy::too_many_arguments)]
+    fn think_ask(
+        _this: Gd<Self>,
+        mut brain: Gd<Object>,
+        me: Gd<Object>,
+        seen: Variant,
+        world: Variant,
+        p: Gd<Object>,
+        now: f64,
+        dt: f64,
+        mut out: Gd<Object>,
+        looks: bool,
+        ways: bool,
+        told: PackedFloat64Array,
+    ) -> i64 {
+        crate::calls::hit("GSSimBotMind.think_ask");
+        let seen = object(&seen);
+        let t = Think {
+            me: &me,
+            seen: seen.as_ref(),
+            world: object(&world),
+            now,
+        };
+        let a = Ask {
+            p: &p,
+            dt,
+            looks,
+            ways,
+        };
+        let told = (told.len() == ROW).then(|| told.as_slice());
+        ask::ask(&mut brain, &t, &a, told, &mut out)
+    }
+
+    /// `GSBotBrain._style_vantage`: whether the style of `brain` found a place to go to, away from `from`.
+    #[func(gd_self)]
+    fn vantage_taken(
+        _this: Gd<Self>,
+        brain: Gd<Object>,
+        me: Gd<Object>,
+        world: Variant,
+        now: f64,
+        from: Vector3,
+    ) -> bool {
+        crate::calls::hit("GSSimBotMind.vantage_taken");
+        let t = Think {
+            me: &me,
+            seen: None,
+            world: object(&world),
+            now,
+        };
+        ask::own_vantage(&brain, &t, from)
     }
 
     /// `GSBotBrain._finish`: the stock end of a think that got as far as `did`.

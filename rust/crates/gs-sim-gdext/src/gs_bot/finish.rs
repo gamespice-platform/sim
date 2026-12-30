@@ -146,7 +146,7 @@ impl Think<'_> {
         read(self.me, &k.position)
     }
 
-    fn world(&self) -> Variant {
+    pub(super) fn world(&self) -> Variant {
         self.world
             .as_ref()
             .map_or_else(Variant::nil, ToGodot::to_variant)
@@ -168,10 +168,32 @@ pub(crate) fn told(brain: &mut Obj, t: &Think, r: &[f64], out: &mut Obj) -> Opti
         return None;
     }
     let flags = NAMES.with(|k| flags(k, brain, t.seen.is_some()))?;
-    let since = NAMES
+    Some(taken(brain, t, since(brain), flags, r, out))
+}
+
+/// Whether the brain's class has its own `_think_ask`.
+pub(super) fn asks(brain: &Obj) -> bool {
+    BRAIN.own(brain) & OWN_ASK != 0
+}
+
+/// The time a part of a think starts at, 0 while `GSBotClock` is off.
+pub(super) fn since(brain: &Obj) -> i64 {
+    NAMES
         .with(|k| clock(k, brain))
-        .map_or(0, |_| Time::singleton().get_ticks_usec() as i64);
-    Some(taken(brain, t, since, flags, r, out))
+        .map_or(0, |_| Time::singleton().get_ticks_usec() as i64)
+}
+
+/// `GSBotClock.add` of the part begun at [`since`]'s answer.
+pub(super) fn timed(brain: &Obj, part: i64, since: i64) {
+    if since == 0 {
+        return;
+    }
+    NAMES.with(|k| {
+        if let Some(mut clock) = clock(k, brain) {
+            let args = [clock.to_variant(), part.to_variant(), since.to_variant()];
+            clock.call(&k.add, &args);
+        }
+    });
 }
 
 /// `GSBotBrain._think_ask`'s flags, as far as the answer's taking reads them.
@@ -210,34 +232,27 @@ pub(crate) fn taken(
 ) -> i64 {
     walked::apply(brain, t, flags, r, out);
     let part = walked::count(brain, r[15] as i64, r[6] as i64, t.seen.is_some(), flags);
-    NAMES.with(|k| {
-        if since != 0
-            && let Some(mut clock) = clock(k, brain)
-        {
-            let args = [clock.to_variant(), part.to_variant(), since.to_variant()];
-            clock.call(&k.add, &args);
+    timed(brain, part, since);
+    NAMES.with(|k| match r[0] as i64 {
+        DONE => {
+            rested(k, brain, t, r, out);
+            T_DONE
         }
-        match r[0] as i64 {
-            DONE => {
-                rested(k, brain, t, r, out);
-                T_DONE
+        WALL => {
+            if let Some(mut tricks) = held::<Object>(brain, &k.tricks) {
+                let args = [
+                    PROBE.to_variant(),
+                    brain.get(&k.mind),
+                    t.me.to_variant(),
+                    t.world(),
+                    brain.get(&k.rng),
+                    out.to_variant(),
+                ];
+                tricks.call(&k.take, &args);
             }
-            WALL => {
-                if let Some(mut tricks) = held::<Object>(brain, &k.tricks) {
-                    let args = [
-                        PROBE.to_variant(),
-                        brain.get(&k.mind),
-                        t.me.to_variant(),
-                        t.world(),
-                        brain.get(&k.rng),
-                        out.to_variant(),
-                    ];
-                    tricks.call(&k.take, &args);
-                }
-                T_TRICKED
-            }
-            _ => T_SCRIPT,
+            T_TRICKED
         }
+        _ => T_SCRIPT,
     })
 }
 

@@ -1,6 +1,7 @@
 //! The rest of a think the call answered and left to script in part: what it sensed and decided into the
 //! brain's fields, then the brain's own methods for what is left.
 
+use super::ask::{self, Ask};
 use super::finish::{self, T_SCRIPT, Think};
 use super::sensed;
 use crate::names::{held, names, read, write};
@@ -177,6 +178,17 @@ fn asked(
     let now = t.now.to_variant();
     let did = if let Some(row) = row {
         let looks = read::<bool>(brain, &k.batch_looks) && t.seen.is_none();
+        if !finish::asks(brain)
+            && let (Some(p), Some(mut out)) = (object(p), object(out))
+        {
+            let a = Ask {
+                p: &p,
+                dt: dt.try_to_relaxed::<f64>().unwrap_or(0.0),
+                looks,
+                ways: read(brain, &k.batch_ways),
+            };
+            return ask::ask(brain, t, &a, Some(row), &mut out);
+        }
         let args = [
             me,
             seen,

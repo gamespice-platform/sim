@@ -1,6 +1,8 @@
 //! What GameSpice Bot's runtime asks for beyond the brain: one file per script of gs-bot it serves.
 
 #[cfg(feature = "brain")]
+mod ask;
+#[cfg(feature = "brain")]
 mod ends;
 #[cfg(feature = "brain")]
 mod finish;
