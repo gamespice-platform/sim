@@ -109,6 +109,26 @@ impl GSSimFcBridge {
         self.game_tick(&mut bridge, tick);
     }
 
+    /// The physics props that moved, to every peer that is ready.
+    #[func]
+    fn send_props(bridge: Gd<Object>, bytes: PackedByteArray) {
+        crate::calls::hit("GSSimFcBridge.send_props");
+        let Some(mut link) = object(&bridge, "link") else {
+            return;
+        };
+        let ready = bridge.get("_ready_peers");
+        let bytes = bytes.to_variant();
+        if let Ok(peers) = ready.try_to::<AnyDictionary>() {
+            for (peer, _) in peers.iter_shared() {
+                link.call("send_props", &[peer, bytes.clone()]);
+            }
+        } else if let Ok(peers) = ready.try_to::<AnyArray>() {
+            for peer in peers.iter_shared() {
+                link.call("send_props", &[peer, bytes.clone()]);
+            }
+        }
+    }
+
     /// The flag state to `peer` (0: everyone) when it changed, at once to one peer or when `force`.
     #[func]
     fn send_ctf(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {

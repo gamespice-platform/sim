@@ -1,5 +1,5 @@
 //! `GSSimSnapshotHold`: the snapshots one poll brought, of which only the newest tick's are
-//! decoded. Fatal Contact's `FcNetLink._flush_held` is the fallback and the specification.
+//! decoded. Fatal Contact's `FcNetLink` holds one.
 
 use std::cell::RefCell;
 
@@ -63,6 +63,29 @@ impl GSSimSnapshotHold {
         let (parts, dropped) = self.held.borrow_mut().take();
         self.dropped.set(self.dropped.get() + dropped);
         parts.iter().map(|p| p.0.clone()).collect()
+    }
+
+    /// Hands the newest tick's snapshots to `link._apply_snapshot` in arrival order. After a stall (`link._behind`) the
+    /// history predicted before it is dropped first (`link._drop_prediction`).
+    #[func]
+    fn flush(&self, mut link: Gd<Object>) {
+        crate::calls::hit("GSSimSnapshotHold.flush");
+        let parts = {
+            let (parts, dropped) = self.held.borrow_mut().take();
+            self.dropped.set(self.dropped.get() + dropped);
+            parts
+        };
+        if parts.is_empty() || link.get("bridge").is_nil() {
+            return;
+        }
+        link.set("snapshots_coalesced", &self.dropped.get().to_variant());
+        if link.get("_behind").booleanize() {
+            link.set("_behind", &false.to_variant());
+            link.call("_drop_prediction", &[]);
+        }
+        for part in &parts {
+            link.call("_apply_snapshot", &[part.0.to_variant()]);
+        }
     }
 
     /// Snapshots of an older tick never handed back, since the start.

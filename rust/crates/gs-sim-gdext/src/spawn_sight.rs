@@ -193,28 +193,7 @@ impl GSSimSpawnSight {
         }
         let Ok(mut native) = native else { return };
         for r in rays.as_chunks::<3>().0 {
-            let (from, dir, far) = (r[0], r[1], r[2].x);
-            let seg = dir * far;
-            let length = seg.length();
-            if length < 0.0001 {
-                continue;
-            }
-            let row = native
-                .call("raycast", &[from.to_variant(), (from + seg).to_variant()])
-                .try_to::<PackedFloat64Array>()
-                .unwrap_or_default();
-            if let [id, along, ..] = *row.as_slice() {
-                let point = from + seg / length * along as real;
-                drops.call(
-                    "hit",
-                    &[
-                        (id as i64).to_variant(),
-                        point.to_variant(),
-                        dir.to_variant(),
-                        3.0f64.to_variant(),
-                    ],
-                );
-            }
+            shove(&mut drops, &mut native, r[0], r[1], r[2].x);
         }
     }
 
@@ -222,6 +201,35 @@ impl GSSimSpawnSight {
     fn take_rays(&mut self) -> PackedVector3Array {
         crate::calls::hit("GSSimSpawnSight.take_rays");
         std::mem::take(&mut self.rays)
+    }
+}
+
+/// Shoves the first weapon of `drops` a ray of `far` metres crosses; `boxes` are gs-sim's of that layer.
+pub(crate) fn shove(
+    drops: &mut Gd<Object>,
+    boxes: &mut Gd<Object>,
+    from: Vector3,
+    dir: Vector3,
+    far: real,
+) {
+    let seg = dir * far;
+    let length = seg.length();
+    if length < 0.0001 {
+        return;
+    }
+    let row = boxes
+        .call("raycast", &[from.to_variant(), (from + seg).to_variant()])
+        .try_to::<PackedFloat64Array>()
+        .unwrap_or_default();
+    if let [id, along, ..] = *row.as_slice() {
+        let point = from + seg / length * along as real;
+        let with = [
+            (id as i64).to_variant(),
+            point.to_variant(),
+            dir.to_variant(),
+            3.0f64.to_variant(),
+        ];
+        drops.call("hit", &with);
     }
 }
 

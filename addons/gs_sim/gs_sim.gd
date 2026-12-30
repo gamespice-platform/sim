@@ -179,6 +179,7 @@ const MODULES := {
 	&"spawn_watch": &"GSSimSpawnWatch",
 	&"spawn_clock": &"GSSimSpawnClock",
 	&"drop_rays": &"GSSimDropRays",
+	&"drop_shots": &"GSSimDropShots",
 	&"drop_clock": &"GSSimDropClock",
 	&"flag_view": &"GSSimFlagView",
 	&"flash_crowd": &"GSSimFlashCrowd",

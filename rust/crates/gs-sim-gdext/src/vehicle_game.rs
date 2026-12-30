@@ -28,6 +28,11 @@ pub(crate) fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
     of.get(name).try_to::<Option<Gd<Object>>>().ok().flatten()
 }
 
+/// A property's object, or `None` for null and for one that was freed.
+fn alive_object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
+    object(of, name).filter(|held| held.is_instance_valid())
+}
+
 fn wrap(value: f64, low: f64, high: f64) -> f64 {
     let range = high - low;
     value - range * ((value - low) / range).floor()
@@ -468,6 +473,46 @@ impl GSSimVehicleWire {
             ammo[i] = (num(&from.get(&names.at(i * 3 + 2))).unwrap_or(0.0) as i64 - 1) as i32;
         }
         varray![&rows, &ammo]
+    }
+
+    /// One pad's vehicle into the `values` of its behaviour `net`, its mounts with it. An empty pad says so; after a wreck
+    /// it says 0 health too, because clients blow that one up and not one its pad took back.
+    #[func]
+    fn pull_pad(mut net: Gd<Object>) {
+        crate::calls::hit("GSSimVehicleWire.pull_pad");
+        let Ok(mut values) = net.get("values").try_to::<VarDictionary>() else {
+            return;
+        };
+        let live = alive_object(&net, "pads").and_then(|mut pads| {
+            let pad = net.get("pad_id");
+            let live = pads.call("vehicle_of", &[pad]);
+            live.try_to::<Option<Gd<Object>>>().ok().flatten()
+        });
+        let live = live.filter(|live| {
+            live.clone().call("is_alive", &[]).booleanize()
+                && alive_object(live, "node")
+                    .and_then(|node| node.try_cast::<Node>().ok())
+                    .is_some_and(|node| node.is_inside_tree())
+        });
+        values.set(&StringName::from("net_present"), live.is_some());
+        let Some(live) = live else {
+            if object(&net, "_last").is_some_and(|last| float(&last, "health") <= 0.0) {
+                values.set(&StringName::from("net_health"), 0);
+            }
+            net.set("_last", &Variant::nil());
+            return;
+        };
+        net.set("_last", &live.to_variant());
+        let mounts = object(&net, "owner_node")
+            .and_then(|owner| owner.get("mounts").try_to::<AnyDictionary>().ok())
+            .and_then(|all| all.get(&live.get("instance_id")))
+            .and_then(|held| held.try_to::<Option<Gd<Object>>>().ok().flatten());
+        if let Some(mut mounts) = mounts {
+            mounts.call("pull", &[net.to_variant()]);
+        }
+        if let Ok(riders) = net.get("riders").try_to::<AnyArray>() {
+            Self::pull(live, values, riders);
+        }
     }
 
     /// `GSVehicleNetSync.pull` plus the riders (`riders[i]` names seat `i`) and the horn, for a living vehicle.
