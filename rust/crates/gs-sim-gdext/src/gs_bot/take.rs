@@ -2,6 +2,7 @@
 //! brain's fields, then the brain's own methods for what is left.
 
 use super::finish::{self, T_SCRIPT, Think};
+use super::sensed;
 use crate::names::{held, names, read, write};
 use godot::prelude::*;
 
@@ -9,7 +10,6 @@ use godot::prelude::*;
 const B_ROW: usize = 28;
 
 names!(Names {
-    apply = "_sense_apply",
     on,
     start,
     batched,
@@ -34,7 +34,6 @@ names!(Names {
     rng = "_rng",
     scan_turn = "_scan_turn",
     senses_native,
-    sensed = "_sensed",
     think_ask = "_think_ask",
     think_sensed = "_think_sensed",
 });
@@ -102,10 +101,7 @@ fn take_with(
     let at_now = now.to_variant();
     let mut seen = Variant::nil();
     if r[2] != 0.0 {
-        let part = PackedFloat64Array::from(&r[1..9]);
-        brain.call(&k.apply, &[part.to_variant(), w.clone(), at_now.clone()]);
-        seen = brain.get(&k.sensed);
-        brain.set(&k.sensed, &Variant::nil());
+        seen = sensed::told(brain, &r[1..9], world, now);
     }
     let intent = intent.call(&k.new, &[]);
     let dt = brain.get(&k.batch_dt);

@@ -60,7 +60,7 @@ const G_POST: i64 = 1;
 const G_URGENT: i64 = 2;
 /// `GSLog.Level.TRACE`, and the bots' channel.
 const TRACE: i64 = 0;
-const CHANNEL: &str = "gs.bot";
+pub(crate) const CHANNEL: &str = "gs.bot";
 
 names!(Names {
     active,
@@ -693,6 +693,16 @@ pub(crate) fn marks_ok(brain: &mut Obj, world: &Obj, world_id: i64, marks: i64) 
         } else {
             does
         }
+    })
+}
+
+/// `GSLog` when the bots' traces are on.
+pub(crate) fn trace_log() -> Option<Obj> {
+    KNOWN.with(|w| {
+        if !traced(w) {
+            return None;
+        }
+        w.log.get()?.clone()
     })
 }
 

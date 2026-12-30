@@ -2,7 +2,7 @@
 //! these, for the thinks script still walks and for a class that calls its parent's.
 
 use super::finish::{self, Think};
-use super::{life, unstick, walked};
+use super::{life, sensed, unstick, walked};
 use crate::brain::GSSimBotMind;
 use godot::prelude::*;
 
@@ -195,5 +195,47 @@ impl GSSimBotMind {
     fn life_body_out(_this: Gd<Self>, mut brain: Gd<Object>) {
         crate::calls::hit("GSSimBotMind.life_body_out");
         life::body_out(&mut brain);
+    }
+
+    /// `GSBotBrain._sense_apply`: the answer `r` of [`Self::sense`] into `brain`. The contact seen, else null.
+    #[func(gd_self)]
+    fn sense_taken(
+        _this: Gd<Self>,
+        mut brain: Gd<Object>,
+        r: PackedFloat64Array,
+        mut world: Gd<Object>,
+        now: f64,
+    ) -> Variant {
+        crate::calls::hit("GSSimBotMind.sense_taken");
+        sensed::stock(&mut brain, r.as_slice(), &mut world, now)
+    }
+
+    /// `GSBotBrain._sense_seen`: the contact `c` seen, with the event bits `e`.
+    #[func(gd_self)]
+    fn sense_seen(
+        _this: Gd<Self>,
+        mut brain: Gd<Object>,
+        c: Gd<Object>,
+        e: i64,
+        react_at: f64,
+        hesitate_until: f64,
+        now: f64,
+    ) {
+        crate::calls::hit("GSSimBotMind.sense_seen");
+        sensed::seen(&mut brain, &c, e, react_at, hesitate_until, now);
+    }
+
+    /// `GSBotBrain._take_hurt`.
+    #[func(gd_self)]
+    fn sense_hurt(_this: Gd<Self>, mut brain: Gd<Object>, now: f64) {
+        crate::calls::hit("GSSimBotMind.sense_hurt");
+        sensed::hurt(&mut brain, now);
+    }
+
+    /// `GSBotBrain._memory_push`: `brain`'s memory fields into its mind.
+    #[func(gd_self)]
+    fn memory_take(_this: Gd<Self>, mut brain: Gd<Object>) {
+        crate::calls::hit("GSSimBotMind.memory_take");
+        sensed::push_stock(&mut brain);
     }
 }

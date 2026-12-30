@@ -1,7 +1,7 @@
 //! A think's row (`GSSimBotThinkAll.ROW` numbers) written from the brain and its contact, and the seat that
 //! vouches for it.
 
-use super::sync;
+use super::{sensed, sync};
 use crate::bot_seats::{GSSimBotSeat, GSSimBotSeats};
 use crate::brain::GSSimBotMind;
 use crate::names::{held, names, read, write};
@@ -116,7 +116,6 @@ names!(Names {
     last_seen_vel = "_last_seen_vel",
     me_id = "_me_id",
     mem_dirty = "_mem_dirty",
-    memory_push = "_memory_push",
     mind = "_mind",
     now = "_now",
     pick_hooked = "_pick_hooked",
@@ -203,7 +202,7 @@ fn write_with(
     let style: Obj = held(brain, &k.style)?;
     sync::rules(brain, me, world, &p, &settings)?;
     if read::<bool>(brain, &k.mem_dirty) {
-        brain.call(&k.memory_push, &[]); // script wrote the memory
+        sensed::push(brain); // script wrote the memory
     }
     // The body stands for a target: whether there is one is the call's to find, so the fight is handed over too.
     if !sync::body_ready(brain, me, world, &p) {
