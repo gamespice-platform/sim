@@ -81,13 +81,12 @@ impl Killcam {
         let again: VarArray = field(&killcam, &k._again).unwrap_or_default();
         if gap == 0 || playing || now - self.recorded_usec >= gap {
             self.recorded_usec = now;
-            if let Some(mut shots) = field::<Script>(&me, &k.killcam_shots) {
-                if !playing {
-                    if let Some(clock) = field::<Callable>(&killcam, &k.now_fn) {
-                        let at = clock.call(&[]);
-                        shots.call(&k.record, &[at, bodies.clone()]);
-                    }
-                }
+            if let Some(mut shots) = field::<Script>(&me, &k.killcam_shots)
+                && !playing
+                && let Some(clock) = field::<Callable>(&killcam, &k.now_fn)
+            {
+                let at = clock.call(&[]);
+                shots.call(&k.record, &[at, bodies.clone()]);
             }
             killcam.call(&k.frame, &[]);
         } else if !again.is_empty() {
