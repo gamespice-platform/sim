@@ -38,7 +38,7 @@ names! {
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
     // Lag compensation.
     game, hull_rows, _lagged, _bridge, _bridge_hooked, remote_feet_fn, remote_view_fn, remote_wire, body_rules,
-    ready, _unlag_ring, _tick,
+    ready, _tick,
     // A player.
     unsent, controller, motor, tunables, state, position, health, alive, is_alive, radius, stand_height, height,
     crouch_height, crouch_fraction, team,
@@ -109,8 +109,8 @@ fn lagged_view(
     if !rows.call(&k.ready, &[rules]).booleanize() {
         return None;
     }
-    let ring = game.call(&k._unlag_ring, &[]);
-    let ring = ring.try_to::<Gd<crate::unlag::GSSimUnlagRing>>().ok()?;
+    let ring = crate::fc_tick::unlag_ring(&game)?;
+    let ring = ring.try_cast::<crate::unlag::GSSimUnlagRing>().ok()?;
     let near_sq = game.get("HULL_NEAR_SQ").try_to::<f64>().ok()?;
     let tick = field::<i64>(&game, &k._tick)?;
     world.bind_mut().name_ring(ring, near_sq);

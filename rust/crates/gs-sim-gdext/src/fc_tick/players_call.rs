@@ -9,14 +9,17 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Time;
 use godot::prelude::*;
 
-use super::as_object;
+use super::client_bits::GSSimFcClientBits;
+use super::input::{activity_stride, batched_input};
+use super::probe::Probe;
+use super::{as_object, object};
 use crate::names::{held, names, read, write};
 
 type Obj = Gd<Object>;
 
 names!(Keys {
     // The game's.
-    _tick, _players, _ctl_batch, _ctl_controllers, _motor_batch, _motor_post_row, _rust_tick, _native_tick, _native_tick_on, _batch_rows, _batch_pairs, _head_due, _head_ids, _surf_after, _volume_pre, _walk_rows, _walk_held, _roster_fill, _roster_turn, _roster_leave, _head_pass, _reads, _whole_turn, _activity, _hull_grid, _protect_anchor, _post_native, _demo_gated, demo_stats, map, post_outcome_fast_count, input_keys = "INPUT_KEYS", _pc_ids, _pc_shots, _pc_hull_world, _pc_delta, _pc_surfing, _pc_fine, _pc_mark_due, _pc_post_from, _pc_input_fn, _activity_stride_now, _batched_input, _pc_rest, _count_posts, // A player's.
+    _tick, _players, _ctl_batch, _ctl_controllers, _motor_batch, _motor_post_row, _rust_tick, _native_tick, _native_tick_on, _batch_rows, _batch_pairs, _head_due, _head_ids, _surf_after, _volume_pre, _walk_rows, _walk_held, _roster_fill, _roster_turn, _roster_leave, _head_pass, _reads, _whole_turn, _activity, _hull_grid, _protect_anchor, _post_native, _demo_gated, demo_stats, map, post_outcome_fast_count, input_keys = "INPUT_KEYS", _pc_ids, _pc_shots, _pc_hull_world, _pc_delta, _pc_surfing, _pc_fine, _pc_mark_due, _pc_post_from, _pc_input_fn, _pc_rest, // A player's.
     health, alive, _quiet_tick, rust_turn, _head_tick, ctl_usec, // The other parts'.
     guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, ready, run, reach, left, spans, out, mark, note, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, with_throwers, runs_ready, take_rest, take_headed, moved_after, walk_rows, take, tallies, hide, show, waits, next_row, over, least, asks, files_alone, make_native_post, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, add_spent, lap, available, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
     player = "FcPlayer", turn_class = "FcRosterTurn", leave_class = "FcRosterLeave", walk_class = "FcWalkRows", held_class = "FcWalkHeld", census = "FcWeaponCensus", probe = "FcFrameProbe", pass_class = "FcPlayerPass", tick_class = "FcNativeTick", grid_class = "FcHullGrid", own_class = "FcOwnTick", demo_class = "FcDemoSource", own_native = "native", headed_key = "HEADED", taken_key = "TAKEN", carried = "CARRIED", unprotected = "UNPROTECTED", turns = "TURNS", let_go = "LET_GO", spent = "SPENT", quiets = "QUIETS", firsts = "FIRSTS", hulls = "HULLS", mechanics_key = "MECHANICS", whole_all = "WHOLE_ALL", whole_none = "WHOLE_NONE", whole_read = "WHOLE_READ",
@@ -91,6 +94,7 @@ struct State {
     ret: i64,
     ret_runs: i64,
     late: Option<Obj>,
+    probe: Option<Probe>,
     sums: Sums,
 }
 
@@ -196,24 +200,26 @@ impl GSSimFcPlayersCall {
             let Some(pair) = pairs.get(i as usize) else {
                 return rest;
             };
-            let since = if t.fine { usec() } else { 0 };
-            let args = [
-                id.clone(),
-                t.players.get(&id).unwrap_or_default(),
-                pair,
-                t.knife.to_variant(),
-                since.to_variant(),
-            ];
-            let made = call(&t.game, &k._batched_input, &args);
-            let Ok(list) = made.try_to::<AnyArray>() else {
+            let (Ok(pair), Some(player)) = (
+                pair.try_to::<AnyArray>(),
+                as_object(&t.players.get(&id).unwrap_or_default()),
+            ) else {
                 return rest;
             };
-            if list.is_empty() {
+            // Out of the state while the input runs: it can call hooks of the game, which may come back here.
+            let probe = self.state.borrow_mut().probe.take();
+            let Some(mut probe) = probe.or_else(|| Some(Probe::new(object(&t.game, "FcFrameProbe")?)))
+            else {
                 return rest;
-            }
+            };
+            let made = batched_input(&t.game, &id, &player, &pair, t.knife, &mut probe);
+            self.state.borrow_mut().probe = Some(probe);
+            let Some(made) = made else {
+                return rest;
+            };
             pairs
                 .to_variant()
-                .call("set", &[i.to_variant(), made.clone()]);
+                .call("set", &[i.to_variant(), made.to_variant()]);
             rest | 1
         })
     }
@@ -550,7 +556,7 @@ impl GSSimFcPlayersCall {
         ];
         batch.call(&k.tick_filled, &args);
         // The roster's activity in one call: the fill marked every row that reached the note with 0.
-        let stride = call(&game, &k._activity_stride_now, &[]);
+        let stride = activity_stride(&game).to_variant();
         part(
             &game,
             &k._activity,
@@ -585,6 +591,7 @@ impl GSSimFcPlayersCall {
         let sums = {
             let mut state = self.state.borrow_mut();
             state.now = None;
+            state.probe = None;
             std::mem::take(&mut state.sums)
         };
         add(classes.turn.clone(), &k.taken, sums.taken);
@@ -611,11 +618,7 @@ impl GSSimFcPlayersCall {
             spent(k, classes, "p_controller", sums.ctl_spent);
         }
         if sums.posts != [0; 3] {
-            call(
-                &t.game,
-                &k._count_posts,
-                &[PackedInt64Array::from(&sums.posts).to_variant()],
-            );
+            GSSimFcClientBits {}.count_posts(t.game.clone(), PackedInt64Array::from(&sums.posts));
         }
     }
 

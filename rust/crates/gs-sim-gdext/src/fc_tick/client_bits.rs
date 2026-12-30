@@ -57,7 +57,7 @@ impl GSSimFcClientBits {
 
     /// fc_game_idle.gd: the post-outcome tallies of one native pass.
     #[func]
-    fn count_posts(&self, mut game: Gd<Object>, posted: PackedInt64Array) {
+    pub(super) fn count_posts(&self, mut game: Gd<Object>, posted: PackedInt64Array) {
         crate::calls::hit("GSSimFcClientBits.count_posts");
         for (name, n) in [
             "post_outcome_fast_count",

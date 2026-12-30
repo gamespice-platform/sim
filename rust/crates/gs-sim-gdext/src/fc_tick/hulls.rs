@@ -126,7 +126,7 @@ impl GSSimFcHulls {
             let Ok(cand) = cand.try_to::<AnyArray>() else {
                 return out;
             };
-            let ring = game.call("_unlag_ring", &[]);
+            let ring = super::unlag_ring(&game);
             let args = [
                 out.to_variant(),
                 cand.to_variant(),

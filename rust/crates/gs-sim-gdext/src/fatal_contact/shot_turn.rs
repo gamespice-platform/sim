@@ -21,7 +21,7 @@ macro_rules! names {
 names! {
     attacker, _tick, _fired_tick, _unlag_shooter, _unlag_shot, _unlag_ray, _unlag_nearest, _unlag_skipped,
     _unlag_ahead, _resolving_shot, _unlag_fired_tick, _unlag_traded, shot_debug, _rust_tick, guns, shots, rust,
-    _resolve_shot, _confirm_traded_hits, _log_shot_debug,
+    _confirm_traded_hits, _log_shot_debug,
 }
 
 #[derive(GodotClass)]
@@ -38,8 +38,42 @@ fn number(row: &VarArray, at: usize) -> Option<f64> {
         .ok()
 }
 
+fn resolve_shot(game: &Obj, shot: &Variant, view_tick: f64) {
+    let view = view_tick.to_variant();
+    let Ok(mut bridge) = game.get("bullet_bridge").try_to::<Obj>() else {
+        if let Ok(mut combat) = game.get("combat").try_to::<Obj>() {
+            combat.call("resolve_shot", &[shot.clone(), view]);
+        }
+        return;
+    };
+    let tuning = shot
+        .try_to::<Obj>()
+        .ok()
+        .and_then(|s| weapon_tuning(game, &s.get("weapon_id")))
+        .unwrap_or_default();
+    bridge.call("resolve_shot", &[shot.clone(), tuning, view]);
+}
+
+/// The ballistics of the weapon `id` names in the catalogue.
+fn weapon_tuning(game: &Obj, id: &Variant) -> Option<Variant> {
+    let mut players = game.get("FcPlayer").try_to::<Obj>().ok()?;
+    let mut catalogue = players.call("weapon_catalogue", &[]).try_to::<Obj>().ok()?;
+    if !catalogue.call("has", std::slice::from_ref(id)).booleanize() {
+        return None;
+    }
+    let def = catalogue.call("get_def", std::slice::from_ref(id));
+    def.try_to::<Obj>().ok().map(|d| d.get("tuning"))
+}
+
 #[godot_api]
 impl GSSimFcShotTurn {
+    /// Shot [param shot] resolved by the game's combat, or by its ballistics while they run.
+    #[func]
+    fn resolve(&self, game: Obj, shot: Variant, view_tick: f64) {
+        crate::calls::hit("GSSimFcShotTurn.resolve");
+        resolve_shot(&game, &shot, view_tick);
+    }
+
     /// [param commands] is `{player id: [move, fire, view lag, base tick, ...]}`. [`GSSimFcShots::take`] has the combat
     /// world resolve a shot; the script resolves the ones it refuses.
     #[func]
@@ -85,7 +119,7 @@ impl GSSimFcShotTurn {
             let view = if lag >= 0.0 { from as f64 - lag } else { -1.0 };
             let taken = native.as_ref().is_some_and(|n| n.bind().take(&shot_obj));
             if !taken {
-                game.call(&k._resolve_shot, &[shot.clone(), view.to_variant()]);
+                resolve_shot(&game, &shot, view);
             }
             // Before the shot stops being the one resolving: the bridge names the tap a HIT was from by it.
             if game.get(&k._unlag_traded).booleanize() {

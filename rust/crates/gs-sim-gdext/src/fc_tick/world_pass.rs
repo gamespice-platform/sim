@@ -1,57 +1,18 @@
 //! The end of the server's tick: what follows the players and their shots, in the game's order. Each system still
 //! ticks itself; the order, the toys, the match and the motor batch's close are here.
 
-use godot::classes::Time;
 use godot::prelude::*;
 
-use super::{int, object};
-
-/// `FcFrameProbe`, the game's static section clock.
-struct Probe(Gd<Object>);
-
-impl Probe {
-    fn now() -> i64 {
-        Time::singleton().get_ticks_usec() as i64
-    }
-
-    fn lap_start(&mut self) -> i64 {
-        int(&self.0.call("lap_start", &[]))
-    }
-
-    fn lap(&mut self, section: &str, since: i64) -> i64 {
-        let section = StringName::from(section).to_variant();
-        int(&self.0.call("lap", &[section, since.to_variant()]))
-    }
-
-    fn add(&mut self, section: &str, since: i64) {
-        let section = StringName::from(section).to_variant();
-        self.0.call("add", &[section, since.to_variant()]);
-    }
-
-    /// `of.name.tick(args)` when there is one, charged to `section`.
-    fn ticked(
-        &mut self,
-        of: &Gd<Object>,
-        name: &str,
-        args: &[Variant],
-        section: &str,
-        since: &mut i64,
-    ) {
-        if let Some(mut system) = object(of, name) {
-            system.call("tick", args);
-            *since = self.lap(section, *since);
-        }
-    }
-}
+use super::probe::Probe;
+use super::{falls_air, int, object};
 
 pub(super) fn run(
     walks: &super::game::GSSimFcTickGame,
     mut game: Gd<Object>,
     delta: f64,
-    probe: Gd<Object>,
+    probe: &mut Probe,
     noclip: i64,
 ) {
-    let mut probe = Probe(probe);
     let dt = [delta.to_variant()];
     let authority = game.get("is_authority").booleanize();
     let world_start = Probe::now();
@@ -65,7 +26,7 @@ pub(super) fn run(
     }
     // After the shots, before everything that can end the round: a kill here counts in this tick's win check.
     if authority {
-        game.call("_resolve_stomps", &[]);
+        falls_air::resolve_stomps(&mut game);
         lap = probe.lap("w_stomps", lap);
         pulses(walks, &game, noclip);
         lap = probe.lap("w_hurt", lap);
@@ -102,18 +63,25 @@ pub(super) fn run(
         && authority
     {
         let lap = probe.lap_start();
-        let sweepers = game.call("_drop_sweepers", &[]);
+        let sweepers = combat_walk(&game, "drop_sweepers");
         let lap = probe.lap("d_sweepers", lap);
         drops.call("tick", &[tick.clone(), sweepers]);
         probe.lap("d_tick", lap);
     }
     probe.add("tick_drops", drops_start);
 
-    game.call("_sweep_jail_button", &[]);
+    combat_walk(&game, "sweep_jail");
 
     let rest_start = Probe::now();
-    rest(&mut probe, &game, &tick, &dt);
+    rest(probe, &game, &tick, &dt);
     probe.add("tick_rest", rest_start);
+}
+
+/// One of `GSSimFcLate`'s walks the game keeps for its combat, nil without it.
+fn combat_walk(game: &Gd<Object>, walk: &str) -> Variant {
+    object(game, "_port_combat").map_or(Variant::nil(), |mut port| {
+        port.call(walk, &[game.to_variant()])
+    })
 }
 
 /// The hurt volumes and the resupply lockers: a living player standing in one is served once an interval.
@@ -154,15 +122,9 @@ fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
         && progress.get("held_stats").booleanize()
         && let Some(mut stats) = object(&progress, "stats")
     {
-        let lap = if probe.0.get("fine").booleanize() {
-            Probe::now()
-        } else {
-            0
-        };
+        let lap = probe.lap_start();
         stats.call("apply_pending", &[]);
-        if lap != 0 {
-            probe.lap("st_apply", lap);
-        }
+        probe.lap("st_apply", lap);
     }
     for name in ["surf_rides", "demo_stats"] {
         if let Some(mut system) = object(game, name) {
@@ -172,7 +134,7 @@ fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
 }
 
 /// Everybody near a toy against the toys, after they moved, then the box's own tick.
-pub(super) fn advance_toys(mut game: Gd<Object>, delta: f64) {
+pub(super) fn advance_toys(game: Gd<Object>, delta: f64) {
     let Some(mut toys) = object(&game, "toys") else {
         return;
     };
@@ -180,7 +142,7 @@ pub(super) fn advance_toys(mut game: Gd<Object>, delta: f64) {
         return;
     }
     if let Some(mut people) = object(&game, "_toy_people") {
-        let table = game.call("state_table", &[]);
+        let table = super::table(&game);
         people.call("push", &[game.to_variant(), toys.to_variant(), table]);
     }
     toys.call("advance", &[delta.to_variant()]);
@@ -208,34 +170,35 @@ pub(super) fn shoot_toys(game: Gd<Object>, shots: Variant) {
 
 /// The motor batch closed for the tick: the held events and signals to their controllers in roster order, then the
 /// batch's counters into the probe (fine only) and the hull grid's totals, and zeroed.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn close_batch(
-    mut events: Gd<Object>,
+    game: &Gd<Object>,
     ids: Variant,
-    players: Variant,
-    mut dispatch: Gd<Object>,
-    mut batch: Gd<Object>,
-    mut grid: Gd<Object>,
-    probe: Gd<Object>,
-    fine: bool,
+    probe: &mut Probe,
     since: i64,
-) {
-    let mut probe = Probe(probe);
+) -> Option<()> {
+    let mut events = object(game, "_tick_events")?;
+    let mut batch = object(game, "_motor_batch")?;
+    let mut grid = object(game, "FcHullGrid")?;
     if int(&events.get("row_count")) != 0 {
         events.call("derive", &[]);
-        dispatch.call("dispatch", &[events.to_variant(), ids, players]);
+        let mut native = object(game, "FcNativeTick")?;
+        let mut dispatch = object(&native, "_rows_script")
+            .or_else(|| super::as_object(&native.call("rows_dispatch", &[])))?;
+        dispatch.call(
+            "dispatch",
+            &[events.to_variant(), ids, game.get("_players")],
+        );
         events.call("clear", &[]);
         probe.lap("tb_events", since);
     }
-    if fine {
+    if probe.fine {
         for (name, counter) in [
             ("cn_runs", "runs"),
             ("cn_retakes", "retakes"),
             ("cn_stale", "stale"),
             ("cn_rows", "rows"),
         ] {
-            let name = StringName::from(name).to_variant();
-            probe.0.call("count", &[name, batch.get(counter)]);
+            probe.count(name, batch.get(counter));
         }
         batch.set("runs", &0.to_variant());
         batch.set("retakes", &0.to_variant());
@@ -245,4 +208,5 @@ pub(super) fn close_batch(
         grid.set(total, &sum.to_variant());
         batch.set(counter, &0.to_variant());
     }
+    Some(())
 }

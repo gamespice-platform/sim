@@ -1,0 +1,356 @@
+//! `GSSimFcDriver`: Fatal Contact's server tick in its order. The players and what they fire, then the shots against
+//! the world as it is after everyone moved, then the rest of the world. Every system and rule a game may replace is
+//! still asked by its own name.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::prelude::*;
+
+use super::bot_commands::count_at;
+use super::client_bits::GSSimFcClientBits;
+use super::game::GSSimFcTickGame;
+use super::probe::Probe;
+use super::{driver_parts, falls_air, float, int, object, path, world_pass};
+
+/// Fatal Contact's server tick.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcDriver {
+    warmup: i64,
+    noclip: i64,
+}
+
+/// One tick's own things.
+struct Turn {
+    game: Gd<Object>,
+    commands: Variant,
+    shots: Variant,
+    delta: f64,
+    authority: bool,
+    probe: Probe,
+}
+
+#[godot_api]
+impl GSSimFcDriver {
+    /// gs-match's warm-up state and gs-player-controller's noclip mode.
+    #[func]
+    fn set_states(&mut self, warmup: i64, noclip: i64) {
+        crate::calls::hit("GSSimFcDriver.set_states");
+        self.warmup = warmup;
+        self.noclip = noclip;
+    }
+
+    /// Advances the whole game one tick. `commands` is `{player id: [GSFpsCommand, GSWeaponCommand]}`; the tick's shots
+    /// are added to `shots`.
+    #[func]
+    fn tick(&self, game: Gd<Object>, commands: Variant, shots: Variant) {
+        crate::calls::hit("GSSimFcDriver.tick");
+        if self.run(game, commands, shots).is_none() {
+            godot_error!("GSSimFcDriver: the game lacks a part of its tick");
+        }
+    }
+
+    /// Every player's motor takes the map's mirror, or lets it go (a predicting client's tick asks too).
+    #[func]
+    fn bind_mirror(&self, game: Gd<Object>, players: Variant) {
+        crate::calls::hit("GSSimFcDriver.bind_mirror");
+        driver_parts::bind_mirror(&game, &players);
+    }
+}
+
+impl GSSimFcDriver {
+    fn run(&self, mut game: Gd<Object>, commands: Variant, shots: Variant) -> Option<()> {
+        let tick = int(&game.get("_tick")) + 1;
+        game.set("_tick", &tick.to_variant());
+        let walks = GSSimFcTickGame {};
+        walks.sync_round_freeze(game.clone());
+        let mut turn = Turn {
+            delta: 1.0 / float(&game.get("tick_rate")),
+            authority: game.get("is_authority").booleanize(),
+            probe: Probe::new(object(&game, "FcFrameProbe")?),
+            game,
+            commands,
+            shots,
+        };
+        let vehicles = object(&turn.game, "vehicles");
+        if let Some(mut vehicles) = vehicles.clone() {
+            vehicles.call("before_players", &[turn.commands.clone()]);
+        }
+        let started = Probe::now();
+        // A part missing in the players' loop costs that loop; the match goes on.
+        if turn.players(&walks).is_none() {
+            godot_error!("GSSimFcDriver: the players' loop lacks a part");
+        }
+        turn.probe.add("tick_players", started);
+
+        // The toys after everybody moved: a walk into a ball sends it on. Then every shot that passes one pushes it,
+        // before the combat resolves the shot, which a toy never stops.
+        if turn.authority {
+            world_pass::advance_toys(turn.game.clone(), turn.delta);
+            world_pass::shoot_toys(turn.game.clone(), turn.shots.clone());
+            walks.respawn_in_warmup(turn.game.clone(), self.warmup);
+        }
+        if let Some(mut vehicles) = vehicles {
+            vehicles.call(
+                "after_players",
+                &[turn.delta.to_variant(), turn.shots.clone()],
+            );
+        }
+        turn.fire();
+        let Turn {
+            game,
+            delta,
+            mut probe,
+            ..
+        } = turn;
+        world_pass::run(&walks, game, delta, &mut probe, self.noclip);
+        Some(())
+    }
+}
+
+impl Turn {
+    /// Everything the players do: their part before their motor, the motors, what follows, the native tick.
+    fn players(&mut self, walks: &GSSimFcTickGame) -> Option<()> {
+        let mut lap = self.probe.lap_start();
+        if object(&self.game, "_motor_batch").is_none() {
+            self.game.call("_make_batch_parts", &[]);
+        }
+        let mut grid = object(&self.game, "_hull_grid")?;
+        walks.ensure_roster(self.game.clone(), grid.clone());
+        falls_air::note_falls(&mut self.game);
+        // Native motors collide against the map's mirror on the server and the predicting client alike.
+        driver_parts::bind_mirror(&self.game, &self.game.get("_roster"));
+        self.begin_guns()?;
+        let world = driver_parts::hull_world(&mut self.game);
+        lap = self.probe.lap("tp_hullw", lap);
+        grid.set("_native", &world.to_variant());
+        grid.set("live", &world.is_some().to_variant());
+        lap = self.probe.lap("tp_grid", lap);
+        if self.authority {
+            self.hook_drops();
+        }
+        if let Some(world) = &world
+            && driver_parts::start_motors(&mut self.game, self.delta)
+        {
+            lap = self.probe.lap("tp_start", lap);
+            driver_parts::open_chutes(&self.game, &self.commands);
+            if self.batched(world).is_none() {
+                godot_error!("GSSimFcDriver: the batched players lack a part");
+            }
+            driver_parts::step_native(&self.game, world, self.delta);
+            let mut phases = object(&self.game, "FcNativePhases")?;
+            let motor = int(&phases.get("MOTOR"));
+            count_at(&mut phases, "native_calls", motor, 1);
+        }
+        lap = self.probe.lap("tp_loop", lap);
+        grid.set("live", &false.to_variant());
+        if let Some(mut world) = world {
+            world.call("end", &[]);
+        }
+        self.finish_guns()?;
+        self.probe.lap("tp_end", lap);
+        Some(())
+    }
+
+    fn begin_guns(&mut self) -> Option<()> {
+        let game = &self.game;
+        object(game, "_rust_tick")?.call(
+            "begin",
+            &[
+                self.authority.to_variant(),
+                game.get("_roster_ids"),
+                game.get("_roster"),
+                game.to_variant(),
+                game.get("_native_tick"),
+                game.get("_roster_gen"),
+                game.get("_tick"),
+            ],
+        );
+        Some(())
+    }
+
+    /// The trace is built later than the drop layer: once it is there, the drops hear its rays.
+    fn hook_drops(&self) {
+        let game = &self.game;
+        if object(game, "weapon_drops").is_none() {
+            return;
+        }
+        let Some(trace) = path(game, &["combat", "trace"]) else {
+            return;
+        };
+        let hears = trace
+            .get("ray_observer")
+            .try_to::<Callable>()
+            .is_ok_and(|observer| observer.is_valid());
+        if !hears && let Some(mut wiring) = object(game, "FcWeaponDropWiring") {
+            wiring.call("hook_shots", &[game.to_variant()]);
+        }
+    }
+
+    /// The players' loop with the motors in gs-sim's batch: every player's part before its motor in roster order, then
+    /// each motor and the rest of that player's tick. A player whose tick ends elsewhere than its motor left it (a
+    /// pit, a death) has the later rows run again.
+    fn batched(&mut self, world: &Gd<Object>) -> Option<()> {
+        if self.game.get("shot_debug").booleanize() {
+            self.game.set("_debug_commands", &self.commands);
+        }
+        let since = self.probe.lap_start();
+        let game = &mut self.game;
+        let ids = roster_ids(game);
+        let count = ids.call("size", &[]);
+        let surfing = object(game, "surf_rides")
+            .is_some_and(|mut rides| rides.call("begin_tick", &[]).booleanize());
+        game.set("_surf_after", &surfing.to_variant());
+        let mut rows = game.get("_batch_rows").try_to::<PackedInt32Array>().ok()?;
+        let pairs = game.get("_batch_pairs");
+        if (rows.len() as i64) < int(&count) {
+            rows.resize(int(&count) as usize);
+            game.set("_batch_rows", &rows.to_variant());
+            pairs.call("resize", &[count]);
+        }
+        let native_on = game.get("_native_tick_on");
+        game.set("_head_due", &native_on);
+        if native_on.booleanize() {
+            let mut guns = path(game, &["_rust_tick", "guns"])?;
+            let armed = guns.call("arm", &[]);
+            driver_parts::keep_hands(game, armed, &guns);
+        }
+        game.set("_head_ids", &ids);
+        object(game, "_ctl_batch")?;
+        let since = self.probe.lap("tb_setup", since);
+        let game = &self.game;
+        pair_up(&self.commands, &ids, &game.get("_NO_PAIR"), &pairs)?;
+        let knives = object(game, "knives").is_some() && game.get("_knife_charges").booleanize();
+        object(game, "_players_call")?.call(
+            "tick",
+            &[
+                game.to_variant(),
+                self.delta.to_variant(),
+                world.to_variant(),
+                self.shots.clone(),
+                ids.clone(),
+                knives.to_variant(),
+                surfing.to_variant(),
+                game.get("_tick_events"),
+                self.probe.fine.to_variant(),
+            ],
+        );
+        let since = self.probe.lap("tb_players", since);
+        flush_posts(game, self.shots.clone());
+        let since = self.probe.lap("tb_flush", since);
+        world_pass::close_batch(game, ids, &mut self.probe, since)
+    }
+
+    /// The weapon turns gs-sim ran, their outcomes posted and their shots offered to the shot turn.
+    fn finish_guns(&mut self) -> Option<()> {
+        let game = &self.game;
+        let mut rust = object(game, "_rust_tick")?;
+        rust.call(
+            "flush",
+            &[
+                game.get("_roster_ids"),
+                game.get("_roster"),
+                self.delta.to_variant(),
+                game.get("_tick"),
+                self.commands.clone(),
+            ],
+        );
+        let mut guns = object(&rust, "guns")?;
+        let posted = object(game, "_posts")?.call(
+            "post_all",
+            &[
+                game.to_variant(),
+                guns.get("post_ids"),
+                game.get("_players"),
+                guns.get("post_moves"),
+                guns.get("post_outcomes"),
+                self.shots.clone(),
+                outcome_fast(game),
+            ],
+        );
+        if let Ok(sums) = posted.try_to::<PackedInt64Array>() {
+            GSSimFcClientBits {}.count_posts(game.clone(), sums);
+        }
+        guns.set("post_ids", &PackedInt64Array::new().to_variant());
+        object(&guns, "shots")?.call("offer", &[self.shots.clone()]);
+        Some(())
+    }
+
+    /// The tick's shots, against the world as it is after everyone moved.
+    fn fire(&mut self) {
+        let started = Probe::now();
+        if self.authority {
+            let lap = self.probe.lap_start();
+            falls_air::record(&mut self.game);
+            falls_air::step_air(&self.game);
+            let lap = self.probe.lap("s_unlag", lap);
+            if let Some(mut turn) = object(&self.game, "_shot_turn") {
+                turn.call(
+                    "run",
+                    &[
+                        self.game.to_variant(),
+                        self.shots.clone(),
+                        self.commands.clone(),
+                    ],
+                );
+            }
+            let lap = self.probe.lap("s_resolve", lap);
+            if let Some(mut bridge) = object(&self.game, "bullet_bridge") {
+                let tick = int(&self.game.get("_tick")) as f64;
+                bridge.call("tick", &[tick.to_variant()]);
+                self.probe.lap("s_bullets", lap);
+            }
+        }
+        self.probe.add("tick_shots", started);
+    }
+}
+
+/// `FcGame.player_ids`: sorted once per change of the roster.
+fn roster_ids(game: &mut Gd<Object>) -> Variant {
+    let held = game.get("_ids_cache");
+    let players = game.get("_players");
+    if int(&held.call("size", &[])) == int(&players.call("size", &[])) {
+        return held;
+    }
+    game.call("player_ids", &[])
+}
+
+/// Each player's commands beside its id, `none` for a player who sent none.
+fn pair_up(commands: &Variant, ids: &Variant, none: &Variant, pairs: &Variant) -> Option<()> {
+    let commands = commands.try_to::<AnyDictionary>().ok()?;
+    let ids = ids.try_to::<AnyArray>().ok()?;
+    for (row, id) in ids.iter_shared().enumerate() {
+        let pair = commands.get(&id).unwrap_or_else(|| none.clone());
+        pairs.call("set", &[(row as i64).to_variant(), pair]);
+    }
+    Some(())
+}
+
+fn outcome_fast(game: &Gd<Object>) -> Variant {
+    object(game, "FcPlayer").map_or(Variant::nil(), |player| player.get("post_outcome_fast"))
+}
+
+/// The idle players' posts, stepped and counted at once.
+pub(crate) fn flush_posts(game: &Gd<Object>, shots: Variant) {
+    let parts = || {
+        Some((
+            object(game, "_posts")?,
+            object(game, "FcHullGrid")?,
+            object(game, "FcFrameProbe")?,
+            object(game, "FcWeaponCensus")?,
+        ))
+    };
+    let Some((posts, grid, probe, census)) = parts() else {
+        godot_error!("GSSimFcDriver: the idle players' posts are missing");
+        return;
+    };
+    GSSimFcTickGame {}.flush_posts(
+        game.clone(),
+        posts,
+        game.get("_post_native"),
+        shots,
+        outcome_fast(game),
+        grid,
+        probe,
+        census,
+    );
+}

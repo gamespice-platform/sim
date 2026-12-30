@@ -15,7 +15,7 @@ pub struct GSSimFcTickGame {}
 impl GSSimFcTickGame {
     /// The id that pressed the jail's button this tick, `-1` when nobody did.
     #[func]
-    fn sweep_jail(
+    pub(super) fn sweep_jail(
         &self,
         game: Gd<Object>,
         mut zone: Gd<Object>,
@@ -55,7 +55,7 @@ impl GSSimFcTickGame {
     /// The posted shots flushed and counted. The frame probe and the weapon census are fed only while they are on.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn flush_posts(
+    pub(super) fn flush_posts(
         &self,
         mut game: Gd<Object>,
         mut posts: Gd<Object>,
@@ -113,7 +113,7 @@ impl GSSimFcTickGame {
 
     /// Holds or releases players as the round's freeze asks. What freezing does to one is the game's own method.
     #[func]
-    fn sync_round_freeze(&self, mut game: Gd<Object>) {
+    pub(super) fn sync_round_freeze(&self, mut game: Gd<Object>) {
         crate::calls::hit("GSSimFcTickGame.sync_round_freeze");
         let want = game.call("round_frozen", &[]).booleanize();
         game.set("_round_frozen_want", &want.to_variant());
@@ -121,7 +121,7 @@ impl GSSimFcTickGame {
         if !want && held.call("is_empty", &[]).booleanize() {
             return;
         }
-        let Some(mut table) = as_object(&game.call("state_table", &[])) else {
+        let Some(mut table) = as_object(&super::table(&game)) else {
             return;
         };
         let mut ids = PackedInt64Array::new();
@@ -148,13 +148,6 @@ impl GSSimFcTickGame {
         }
     }
 
-    /// Everything after the players and their shots ([`super::world_pass`]).
-    #[func]
-    fn world(&self, game: Gd<Object>, delta: f64, probe: Gd<Object>, noclip: i64) {
-        crate::calls::hit("GSSimFcTickGame.world");
-        super::world_pass::run(self, game, delta, probe, noclip);
-    }
-
     /// The toys against the players, then their own tick.
     #[func]
     fn advance_toys(&self, game: Gd<Object>, delta: f64) {
@@ -169,27 +162,6 @@ impl GSSimFcTickGame {
         super::world_pass::shoot_toys(game, shots);
     }
 
-    /// The motor batch's close: its held events, then its counters.
-    #[func]
-    #[allow(clippy::too_many_arguments)]
-    fn close_batch(
-        &self,
-        events: Gd<Object>,
-        ids: Variant,
-        players: Variant,
-        dispatch: Gd<Object>,
-        batch: Gd<Object>,
-        grid: Gd<Object>,
-        probe: Gd<Object>,
-        fine: bool,
-        since: i64,
-    ) {
-        crate::calls::hit("GSSimFcTickGame.close_batch");
-        super::world_pass::close_batch(
-            events, ids, players, dispatch, batch, grid, probe, fine, since,
-        );
-    }
-
     /// The map's hurt volumes: what each pulse does is the game's `_hurt_pulse`.
     #[func]
     pub(super) fn hurt(
@@ -201,7 +173,7 @@ impl GSSimFcTickGame {
     ) {
         crate::calls::hit("GSSimFcTickGame.hurt");
         let tick = game.get("_tick");
-        let table = game.call("state_table", &[]);
+        let table = super::table(&game);
         let due = pulses.call(
             "due",
             &[volumes, table, tick.clone(), game.get("tick_rate")],
@@ -255,7 +227,7 @@ impl GSSimFcTickGame {
     ) {
         crate::calls::hit("GSSimFcTickGame.regen");
         let tick = game.get("_tick");
-        let table = game.call("state_table", &[]);
+        let table = super::table(&game);
         let due = pulses.call(
             "due",
             &[volumes, table, tick.clone(), game.get("tick_rate")],
@@ -308,7 +280,7 @@ impl GSSimFcTickGame {
 
     /// Respawns that fell due while the match warms up.
     #[func]
-    fn respawn_in_warmup(&self, mut game: Gd<Object>, warmup: i64) {
+    pub(super) fn respawn_in_warmup(&self, mut game: Gd<Object>, warmup: i64) {
         crate::calls::hit("GSSimFcTickGame.respawn_in_warmup");
         let Some(mut match_node) = object(&game, "match_node") else {
             return;
@@ -346,7 +318,7 @@ impl GSSimFcTickGame {
 
     /// Fills the roster lists in id order, in place.
     #[func]
-    fn ensure_roster(&self, mut game: Gd<Object>, mut hull_grid: Gd<Object>) {
+    pub(super) fn ensure_roster(&self, mut game: Gd<Object>, mut hull_grid: Gd<Object>) {
         crate::calls::hit("GSSimFcTickGame.ensure_roster");
         if !game.get("_roster_dirty").booleanize() {
             return;

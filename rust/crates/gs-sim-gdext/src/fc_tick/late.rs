@@ -550,7 +550,7 @@ impl GSSimFcLate {
         {
             return out;
         }
-        let table = game.call("state_table", &[]);
+        let table = super::table(&game);
         let tick = game.get("_tick");
         let mut named = match drops {
             Some(mut drops) if !table.is_nil() => drops.call("takers_in", &[table, tick]),
@@ -585,7 +585,7 @@ impl GSSimFcLate {
         if !jail.get("enabled").booleanize() {
             return;
         }
-        let table = game.call("state_table", &[]);
+        let table = super::table(&game);
         let tick = game.get("_tick");
         // The game tick, which every player's pits are asked on and a client predicts on too.
         let by = int(&walks.call(
@@ -840,7 +840,7 @@ impl GSSimFcLate {
         let fine = game.get("_pc_fine").booleanize();
         let t_fill = if fine || timing { usec() } else { 0 };
         // An idle row skips its input in script.
-        let rest = game.call("_keys_rest", &[]);
+        let rest = super::input::keys_rest(&game).to_variant();
         game.set("_pc_rest", &rest);
         let ids = game.get("_pc_ids");
         let tick = game.get("_tick");

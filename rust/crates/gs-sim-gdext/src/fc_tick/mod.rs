@@ -10,15 +10,21 @@ mod bot_refresh;
 pub(crate) mod bot_world;
 mod bots;
 mod client_bits;
+pub(crate) mod driver;
+mod driver_parts;
+mod drop_input;
 mod drops;
+mod falls_air;
 mod follow;
 mod game;
 mod glow;
 mod hulls;
+mod input;
 mod killview;
 mod late;
 mod net;
 mod players_call;
+mod probe;
 mod rides;
 mod roles;
 mod side_bits;
@@ -29,7 +35,15 @@ mod world;
 mod world_bits;
 mod world_pass;
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use godot::classes::{ProjectSettings, ResourceLoader};
 use godot::prelude::*;
+
+thread_local! {
+    static GLOBALS: RefCell<HashMap<&'static str, Option<Gd<Object>>>> = RefCell::default();
+}
 
 /// The object in property `name`, `None` when unset or freed.
 pub(super) fn object(of: &Gd<Object>, name: &str) -> Option<Gd<Object>> {
@@ -70,4 +84,49 @@ pub(super) fn player(players: &Variant, id: i64) -> Option<Gd<Object>> {
 /// `player.health.alive`.
 pub(super) fn alive(player: &Gd<Object>) -> bool {
     object(player, "health").is_some_and(|health| health.get("alive").booleanize())
+}
+
+/// The script of the project's global class `name`, looked up once.
+pub(super) fn global(name: &'static str) -> Option<Gd<Object>> {
+    if let Some(known) = GLOBALS.with(|all| all.borrow().get(name).cloned()) {
+        return known;
+    }
+    let mut file = None;
+    for row in ProjectSettings::singleton()
+        .get_global_class_list()
+        .iter_shared()
+    {
+        if row.get("class").is_some_and(|c| c.stringify() == name) {
+            file = row.get("path").map(|path| path.stringify());
+        }
+    }
+    let found = file
+        .and_then(|file| ResourceLoader::singleton().load(&file))
+        .map(|script| script.upcast::<Object>());
+    GLOBALS.with(|all| all.borrow_mut().insert(name, found.clone()));
+    found
+}
+
+/// The native tick's state table while it holds this roster, else nil: every walk then reads the players themselves.
+pub(super) fn table(game: &Gd<Object>) -> Variant {
+    if !game.get("_native_tick_on").booleanize() {
+        return Variant::nil();
+    }
+    let Some(native) = object(game, "_native_tick") else {
+        return Variant::nil();
+    };
+    if !native.get("_state_ok").booleanize()
+        || int(&native.get("_state_gen")) != int(&game.get("_roster_gen"))
+    {
+        return Variant::nil();
+    }
+    native.get("state")
+}
+
+/// The game's rewind ring; the game makes it the first time.
+pub(crate) fn unlag_ring(game: &Gd<Object>) -> Option<Gd<Object>> {
+    if game.get("_unlag_asked").booleanize() {
+        return object(game, "_unlag_native");
+    }
+    as_object(&game.clone().call("_unlag_ring", &[]))
 }

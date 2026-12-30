@@ -1,0 +1,291 @@
+//! What the driver opens before the players' loop: the hull world and who blocks whom, the native tick, the map's
+//! trace mirror and the canopies.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::{Engine, Node};
+use godot::prelude::*;
+
+use super::bot_commands::count_at;
+use super::{alive, as_object, float, int, object, path};
+use crate::stock::Stock;
+
+/// `FcGame.HULL_REACH_SQ`: how far apart two hulls can still touch, squared.
+const HULL_REACH_SQ: f64 = 16.0;
+
+static GAME: Stock = Stock::new("fc_game.gd", &["block_side", "team_of", "teams"]);
+static TEAMS: Stock = Stock::new("gs_team_manager.gd", &["team_of"]);
+static BOARD: Stock = Stock::new("gs_scoreboard.gd", &["find"]);
+
+fn callable(of: &Gd<Object>, name: &str) -> Callable {
+    of.get(name)
+        .try_to::<Callable>()
+        .unwrap_or_else(|_| Callable::invalid())
+}
+
+/// The game's roster readers, made the first time.
+fn reads(game: &Gd<Object>) -> Option<Gd<Object>> {
+    let mut reads = object(game, "_reads")?;
+    object(&reads, "_native").or_else(|| as_object(&reads.call("ready", &[])))
+}
+
+/// Starts gs-sim's hull world for the players' loop: where everybody stands, their hull sizes, who is alive and which
+/// movers gather natively. Players who are not solid meet nobody. `None` without the library.
+pub(super) fn hull_world(game: &mut Gd<Object>) -> Option<Gd<Object>> {
+    let mut world = object(game, "_hull_world")?;
+    let rules = object(game, "body_rules")?;
+    let lagged = callable(game, "remote_feet_fn").is_valid();
+    let ids = game.get("_roster_ids");
+    let data = reads(game)?.call(
+        "hulls",
+        &[
+            game.get("_roster"),
+            ids.clone(),
+            world.to_variant(),
+            true.to_variant(),
+            lagged.to_variant(),
+            game.get("remote_lags_fn"),
+        ],
+    );
+    game.set("_hull_world_data", &data);
+    let reach = if rules.get("solid").booleanize() {
+        HULL_REACH_SQ
+    } else {
+        -1.0
+    };
+    let pair_fn = rules.get("pair_fn");
+    world.call("begin", &[ids, data, pair_fn.clone(), reach.to_variant()]);
+    file_sides(&mut world, game, &pair_fn);
+    Some(world)
+}
+
+/// Files who blocks whom while the pair rule is gs-team's own, so the loop asks no script about a pair.
+fn file_sides(world: &mut Gd<Object>, game: &Gd<Object>, pair_fn: &Variant) {
+    let Some(rules) = object(game, "block_rules") else {
+        return;
+    };
+    let stock = rules.get_script().is_some_and(|script| {
+        let path = script.get_path().to_string();
+        path.ends_with("/gs_team_block_rules.gd")
+    });
+    if !stock
+        || !rules.get("team_set").is_nil()
+        || !rules.get("_overrides").call("is_empty", &[]).booleanize()
+        || pair_fn.try_to::<Callable>().ok() != Some(Callable::from_object_method(&rules, "blocks"))
+    {
+        return;
+    }
+    let Some(config) = object(&rules, "config") else {
+        return;
+    };
+    let sides = [config.get("team_block"), config.get("enemy_block")];
+    let side_fn = callable(&rules, "side_fn");
+    if let Some(records) = records(&side_fn)
+        && world
+            .call(
+                "sides_from",
+                &[records, sides[0].clone(), sides[1].clone()],
+            )
+            .booleanize()
+    {
+        return;
+    }
+    let [same, other] = sides;
+    world.call("sides_asked", &[side_fn.to_variant(), same, other]);
+}
+
+/// The scoreboard's records when they alone say who is on which side; `None` when a rule replaces that.
+fn records(side_fn: &Callable) -> Option<Variant> {
+    let mut game = side_fn.object()?;
+    if !GAME.extends(&game)
+        || !game.get("is_authority").booleanize()
+        || side_fn.method_name()? != StringName::from("block_side")
+        || int(&side_fn
+            .to_variant()
+            .call("get_bound_arguments_count", &[]))
+            != 0
+    {
+        return None;
+    }
+    let teams = path(&game, &["match_node", "teams"])?;
+    let board = object(&teams, "scoreboard")?;
+    if GAME.own(&game) != 0 || TEAMS.own(&teams) != 0 || BOARD.own(&board) != 0 {
+        return None;
+    }
+    if game.call("teams", &[]).call("is_empty", &[]).booleanize() {
+        return Some(VarDictionary::new().to_variant());
+    }
+    Some(board.get("_records"))
+}
+
+/// Readies the native tick and the motor batch; whether the batch runs this tick.
+pub(super) fn start_motors(game: &mut Gd<Object>, delta: f64) -> bool {
+    let Some(mut batch) = object(game, "_motor_batch") else {
+        return false;
+    };
+    let was_on = game.get("_native_tick_on").booleanize();
+    if let Some(mut native) = object(game, "_native_tick") {
+        let events = game.get("_tick_events");
+        let wired = object(&native, "_wired_batch").is_some_and(|held| held == batch)
+            && native.get("_wired_events") == events
+            && !native.get("_motor").is_nil()
+            && batch.get("_native") == native.get("_motor");
+        let on = wired
+            || native
+                .call("start", &[batch.to_variant(), events])
+                .booleanize();
+        if on != was_on {
+            game.set("_native_tick_on", &on.to_variant());
+            // The posture rows go to whichever object runs them this tick (the same answer either way).
+            let post = if on { native.get("native") } else { Variant::nil() };
+            game.set("_post_native", &post);
+        }
+    }
+    batch.call("start", &[delta.to_variant()]).booleanize()
+}
+
+/// The native tick over the roster after the batched loop. A roster with a player not built yet is bound again next
+/// tick: until then that player has no row.
+pub(super) fn step_native(game: &Gd<Object>, world: &Gd<Object>, delta: f64) -> Option<()> {
+    if !game.get("_native_tick_on").booleanize() {
+        return Some(());
+    }
+    let mut tick = object(game, "_native_tick")?;
+    let roster = game.get("_roster");
+    let generation = game.get("_roster_gen");
+    if int(&generation) != int(&tick.get("_state_gen")) || !tick.get("_state_ok").booleanize() {
+        tick.set("_state_gen", &generation);
+        let whole = tick.call("_bind_rows", &[roster.clone(), game.get("_roster_ids")]);
+        tick.set("_state_ok", &whole);
+    }
+    let mut native = object(&tick, "native")?;
+    native.call("begin_state", &[]);
+    let moved = world.to_variant();
+    if tick.get("_world") != moved {
+        tick.set("_world", &moved);
+        native.call("bind_world", &[moved]);
+    }
+    native.call("step", &[delta.to_variant()]);
+    let mut totals = object(game, "FcNativeTick")?;
+    for name in ["state_steps", "steps"] {
+        let sum = int(&totals.get(name)) + 1;
+        totals.set(name, &sum.to_variant());
+    }
+    if totals.get("check_weapons").booleanize() {
+        tick.call("check_step", &[roster]);
+    }
+    Some(())
+}
+
+/// The map's mirror while the owner's switch is on; a new map loads it through the script, the movers follow here.
+fn mirror_of(script: &mut Gd<Object>, game: &Gd<Object>) -> Option<Gd<Object>> {
+    if !script.get("enabled").booleanize() || !script.call("motor_available", &[]).booleanize() {
+        return None;
+    }
+    let root = path(game, &["map", "collision_root"])?
+        .try_cast::<Node>()
+        .ok()?;
+    if !root.is_inside_tree() {
+        return None;
+    }
+    let held = object(script, "_mirror")
+        .filter(|_| int(&script.get("_root_id")) == root.instance_id().to_i64());
+    let Some(mut mirror) = held else {
+        return as_object(&script.call("of_game", &[game.to_variant()]));
+    };
+    let frame = Engine::singleton().get_physics_frames() as i64;
+    if int(&script.get("_movers")) > 0 && int(&script.get("_synced_frame")) != frame {
+        script.set("_synced_frame", &frame.to_variant());
+        mirror.call("sync_dynamic", &[]);
+    }
+    Some(mirror)
+}
+
+/// Gives every player's motor the map's mirror under `sv_trace_mirror`, or takes it away once it is off.
+pub(super) fn bind_mirror(game: &Gd<Object>, players: &Variant) -> Option<()> {
+    let mut script = object(game, "FcTraceMirror")?;
+    if !script.get("enabled").booleanize() && int(&script.get("_bound_mirror")) == 0 {
+        return Some(());
+    }
+    let mirror = mirror_of(&mut script, game);
+    if mirror.is_none() && int(&script.get("_bound_mirror")) == 0 {
+        return Some(());
+    }
+    let bound = mirror.as_ref().map_or(0, |m| m.instance_id().to_i64());
+    script.set("_bound_mirror", &bound.to_variant());
+    let root = mirror
+        .as_ref()
+        .and_then(|_| path(game, &["map", "collision_root"]));
+    let delta = 1.0 / float(&game.get("tick_rate")).max(1.0);
+    let mut near = object(&script, "_near")
+        .or_else(|| as_object(&script.call("_near_check", &[])))?;
+    near.set("props_held", &script.get("_props_held"));
+    let told = near
+        .call(
+            "bind_all",
+            &[
+                players.clone(),
+                mirror.to_variant(),
+                root.to_variant(),
+                delta.to_variant(),
+            ],
+        )
+        .try_to::<Vector2i>()
+        .ok()?;
+    let fallbacks = int(&script.get("near_fallbacks")) + i64::from(told.y);
+    script.set("near_fallbacks", &fallbacks.to_variant());
+    let mut phases = object(game, "FcNativePhases")?;
+    let at = int(&phases.get("MIRROR"));
+    count_at(&mut phases, "native_calls", at, i64::from(told.x));
+    Some(())
+}
+
+/// The canopy rule's native half, when somebody wears one.
+fn canopies(game: &Gd<Object>) -> Option<(Gd<Object>, Variant)> {
+    let wearers = game.get("chute_wearers");
+    if wearers.call("is_empty", &[]).booleanize() {
+        return None;
+    }
+    let mut mode = object(game, "FcParachuteMode")?;
+    let native = object(&mode, "_native").or_else(|| as_object(&mode.call("native", &[])))?;
+    Some((native, wearers))
+}
+
+/// Opens the wearers' canopies before they move. A chute a subclass changed is asked itself.
+pub(super) fn open_chutes(game: &Gd<Object>, commands: &Variant) -> Option<()> {
+    let (mut native, wearers) = canopies(game)?;
+    let owed = native
+        .call("open_all", &[wearers.clone(), commands.clone()])
+        .try_to::<PackedInt64Array>()
+        .ok()?;
+    let wearers = wearers.try_to::<AnyDictionary>().ok()?;
+    let commands = commands.try_to::<AnyDictionary>().ok()?;
+    for id in owed.as_slice() {
+        let command = commands
+            .get(*id)
+            .and_then(|pair| pair.try_to::<AnyArray>().ok())
+            .and_then(|pair| pair.get(0))
+            .filter(|command| !command.is_nil());
+        let wearer = wearers.get(*id).and_then(|wearer| as_object(&wearer));
+        let (Some(command), Some(wearer)) = (command, wearer) else {
+            continue;
+        };
+        if let (true, Some(controller), Some(mut chute)) = (
+            alive(&wearer),
+            object(&wearer, "controller"),
+            object(&wearer, "chute"),
+        ) {
+            chute.call(
+                "update",
+                &[controller.get("motor"), controller.get("state"), command],
+            );
+        }
+    }
+    Some(())
+}
+
+/// Takes the armed weapon turns back from the wearers whose chute is a subclass.
+pub(super) fn keep_hands(game: &Gd<Object>, armed: Variant, guns: &Gd<Object>) {
+    if let Some((mut native, wearers)) = canopies(game) {
+        native.call("keep_hands", &[wearers, armed, guns.to_variant()]);
+    }
+}

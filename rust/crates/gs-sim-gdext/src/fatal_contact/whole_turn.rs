@@ -38,7 +38,6 @@ names!(Keys {
     _rust_tick,
     guns,
     orders,
-    _flush_posts,
     // A player's.
     controller,
     state,
@@ -458,7 +457,7 @@ impl<'a> Turn<'a> {
         let waiting = self.posts().map_or(0, |p| p.bind().waiting());
         if waiting > 0 {
             let shots = self.game.get(&self.k._pc_shots);
-            self.game.clone().call(&self.k._flush_posts, &[shots]);
+            crate::fc_tick::driver::flush_posts(&self.game, shots);
         }
     }
 
