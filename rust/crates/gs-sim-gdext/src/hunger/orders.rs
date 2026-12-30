@@ -427,6 +427,50 @@ impl GSSimHunger {
         indexes(all.into_iter().take(count.max(0) as usize).map(|m| m.2))
     }
 
+    /// `leaders` as the monsters themselves, in an array typed as `monsters` is.
+    #[func]
+    fn heaviest(&mut self, monsters: AnyArray, count: i64) -> AnyArray {
+        crate::calls::hit("GSSimHunger.heaviest");
+        let places = self.leaders(monsters.clone(), count);
+        chosen(&monsters, &places)
+    }
+
+    /// `mergers` as the monsters themselves, in an array typed as `monsters` is.
+    #[func]
+    fn merging(&mut self, monsters: AnyArray, tick: i64) -> AnyArray {
+        crate::calls::hit("GSSimHunger.merging");
+        let places = self.mergers(monsters.clone(), tick);
+        chosen(&monsters, &places)
+    }
+
+    /// `wedged` as the pieces themselves, in an array typed as `pieces` is.
+    #[func]
+    fn stuck(&mut self, pieces: AnyArray, arena: Rect2, blocks: PackedVector3Array) -> AnyArray {
+        crate::calls::hit("GSSimHunger.stuck");
+        let places = self.wedged(pieces.clone(), arena, blocks);
+        chosen(&pieces, &places)
+    }
+
+    /// `interest` as an `Array[int]`.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn interest_ids(
+        &mut self,
+        grid: Gd<GSSimGrid2D>,
+        monster: Gd<Object>,
+        extent: Vector2,
+        usual: f64,
+        edible_from: i64,
+        limit: i64,
+    ) -> Array<i64> {
+        crate::calls::hit("GSSimHunger.interest_ids");
+        self.interest(grid, monster, extent, usual, edible_from, limit)
+            .as_slice()
+            .iter()
+            .copied()
+            .collect()
+    }
+
     /// What a player is sent: the ids round its monster, `extent` wide for one of `usual` spread, pieces before the
     /// field (ids of `edible_from` and more), `limit` at most.
     #[func]

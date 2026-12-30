@@ -159,6 +159,19 @@ fn indexes(found: impl Iterator<Item = usize>) -> PackedInt64Array {
     PackedInt64Array::from(&out[..])
 }
 
+/// The elements of `of` at `places`, in an array of `of`'s own element type, which a script hands on as its typed list.
+fn chosen(of: &AnyArray, places: &PackedInt64Array) -> AnyArray {
+    let mut out = of.duplicate_shallow();
+    out.clear();
+    let target = out.to_variant();
+    for at in places.as_slice() {
+        if let Some(one) = usize::try_from(*at).ok().and_then(|at| of.get(at)) {
+            target.call("append", &[one]);
+        }
+    }
+    out
+}
+
 /// The effect bits of a monster's `effects` (flag to the tick it runs out) at `tick`.
 fn effect_flags(effects: &AnyDictionary, tick: i64) -> Option<i64> {
     let mut bits = 0;

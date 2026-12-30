@@ -78,6 +78,25 @@ fn piece(names: &Names, v: &Variant) -> Option<(i64, V2, f64, f64)> {
 
 #[godot_api]
 impl GSSimHungerBot {
+    /// The `rules` row `fill` and `drive` take. `mass_rules` is the world's, `skill` the bots' profile and `usual` an
+    /// untouched one; `base` is `[sight, flee_margin, split_reach, throw_reach, fear_ratio, max_carried, max_reach,
+    /// button_split, button_action]`. With `asks` the script asks its own `can_split` after, so nothing forbids a
+    /// split here. Empty when something did not read.
+    #[func]
+    fn rules(
+        &self,
+        mass_rules: Gd<Object>,
+        skill: Gd<Object>,
+        usual: Gd<Object>,
+        base: PackedFloat64Array,
+        asks: bool,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimHungerBot.rules");
+        rules_row(&mass_rules, &skill, &usual, base.as_slice(), asks)
+            .map(|row| PackedFloat64Array::from(&row[..]))
+            .unwrap_or_default()
+    }
+
     /// Fills `commands[i]` (a fresh `GS2DCommand`) with what `monsters[i]` (a `HungryMonster`,
     /// or null) wants at [param tick]; a dead or missing one is left as it is. [param grid] is
     /// the world grid's kernel and [param pieces] its id -> piece. [param rules] is `[sight,
@@ -150,6 +169,52 @@ impl GSSimHungerBot {
         let mut grid = grid.bind_mut();
         fill_all(names, &mut grid, &asked, &pieces, &out, bounds, tick, rules).is_some()
     }
+}
+
+fn rules_row(
+    mass_rules: &Gd<Object>,
+    skill: &Gd<Object>,
+    usual: &Gd<Object>,
+    base: &[f64],
+    asks: bool,
+) -> Option<[f64; 14]> {
+    let of = |from: &Gd<Object>, name: &str| number(from, &StringName::from(name));
+    let [
+        sight,
+        flee,
+        split,
+        throw,
+        fear,
+        carried,
+        reach,
+        button_split,
+        button_action,
+    ] = <[f64; 9]>::try_from(base).ok()?;
+    let quick = of(usual, "reaction")? / of(skill, "reaction")?.max(0.05);
+    let (least, most) = if asks {
+        (0.0, f64::from(1 << 30))
+    } else {
+        (
+            of(mass_rules, "min_split_mass")?,
+            of(mass_rules, "max_pieces")?,
+        )
+    };
+    Some([
+        sight * of(skill, "sight")? / of(usual, "sight")?,
+        flee * quick.clamp(0.25, 3.0),
+        split,
+        throw,
+        fear,
+        of(mass_rules, "eat_ratio")?,
+        least,
+        most,
+        of(skill, "aim_floor")?,
+        of(skill, "aim_error")?,
+        carried,
+        reach,
+        button_split,
+        button_action,
+    ])
 }
 
 #[allow(clippy::too_many_arguments)]
