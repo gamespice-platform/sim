@@ -105,7 +105,7 @@ impl GSSimBotMind {
     /// place, 2 the place nearest the known enemy (now forgotten), 3 the bot hunts: ask
     /// [`Self::waypoint_hunt`] with the nearest enemy.
     #[func]
-    fn waypoint(
+    pub(crate) fn waypoint(
         &mut self,
         points: PackedVector3Array,
         here: Vector3,
@@ -122,7 +122,7 @@ impl GSSimBotMind {
     /// The rest of a hunt: [`Self::waypoint`]'s answer for the nearest enemy at `prey`, or
     /// `Vector3.INF` for none alive.
     #[func]
-    fn waypoint_hunt(
+    pub(crate) fn waypoint_hunt(
         &self,
         points: PackedVector3Array,
         here: Vector3,

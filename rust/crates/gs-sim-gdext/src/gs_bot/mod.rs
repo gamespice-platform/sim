@@ -22,6 +22,8 @@ mod spacing;
 #[cfg(feature = "brain")]
 pub(crate) mod plain;
 #[cfg(feature = "brain")]
+mod rest;
+#[cfg(feature = "brain")]
 pub(crate) mod row;
 #[cfg(feature = "brain")]
 mod sensed;

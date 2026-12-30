@@ -272,7 +272,7 @@ impl GSSimBotMind {
     /// under way. Returns the direction x y, the corners passed and what the script mirrors (64
     /// a route was asked for, 128 a ride was reached). Empty without a world.
     #[func]
-    fn walk_to(
+    pub(crate) fn walk_to(
         &mut self,
         here: Vector3,
         to: Vector3,

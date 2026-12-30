@@ -761,7 +761,7 @@ impl GSSimBotMind {
     /// unknown mode (nothing changed; the script then steers). No engine calls: worker-safe.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn steer_step(
+    pub(crate) fn steer_step(
         &mut self,
         mode: i64,
         yaw: f64,
@@ -813,7 +813,7 @@ impl GSSimBotMind {
     /// [`Self::steer_step`]); returns the view, yaw and pitch.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn steer_drift(
+    pub(crate) fn steer_drift(
         &mut self,
         yaw: f64,
         pitch: f64,

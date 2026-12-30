@@ -94,7 +94,12 @@ impl GSSimBotMind {
     /// The script's route: `_route_goal`, `_route` and `_route_rides`. Call it whenever the
     /// script asked for a route or passed a corner itself.
     #[func]
-    fn road_load(&mut self, goal: Vector3, corners: PackedVector3Array, rides: PackedInt32Array) {
+    pub(crate) fn road_load(
+        &mut self,
+        goal: Vector3,
+        corners: PackedVector3Array,
+        rides: PackedInt32Array,
+    ) {
         crate::calls::hit("GSSimBotMind.road_load");
         let corners = corners.as_slice().iter().map(|&p| v3(p));
         self.road.load(v3(goal), corners, rides.as_slice());
@@ -108,7 +113,7 @@ impl GSSimBotMind {
     /// nothing changed when the script must pick a waypoint, ask for a route or take a ride.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn roam(
+    pub(crate) fn roam(
         &mut self,
         mode: i64,
         eye: Vector3,
@@ -140,7 +145,11 @@ impl GSSimBotMind {
     /// enemy to `here` in `senses`, or when null in [`Self::hold_senses`]'s bodies.
     /// `Vector3.INF` for none, x NaN when there are no bodies to read (the script then looks).
     #[func]
-    fn nearest_enemy(&self, senses: Option<Gd<GSSimBotSenses>>, here: Vector3) -> Vector3 {
+    pub(crate) fn nearest_enemy(
+        &self,
+        senses: Option<Gd<GSSimBotSenses>>,
+        here: Vector3,
+    ) -> Vector3 {
         crate::calls::hit("GSSimBotMind.nearest_enemy");
         let unread = Vector3::new(f32::NAN, f32::NAN, f32::NAN);
         let bodies = match senses {

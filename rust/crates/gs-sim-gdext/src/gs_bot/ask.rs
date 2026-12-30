@@ -1,8 +1,9 @@
 //! `GSBotBrain._think_ask`: a whole think asked of the mind for one brain, the style's way to a vantage point
-//! included. `_shot_speed`, `_style_vantage` and `_body_rest` are called by name only when a class has its own, but
-//! for `_body_rest`, which walks where the mind has no nav to walk on.
+//! included, and the walks it leaves to [`rest`]. `_shot_speed` and `_style_vantage` are called by name only when a
+//! class has its own.
 
 use super::finish::{self, T_SCRIPT, Think};
+use super::rest::{self, Rest};
 use super::{sync, walked};
 use crate::brain::GSSimBotMind;
 use crate::brain_think::{Asked, flag, stage};
@@ -43,7 +44,6 @@ names!(Names {
     wall_running,
     waypoints,
     yaw,
-    body_rest = "_body_rest",
     climb = "_climb",
     counter = "_counter",
     last_seen_vel = "_last_seen_vel",
@@ -125,17 +125,12 @@ fn ask_with(
     if did != T_SCRIPT {
         return Some(did);
     }
-    let args = [
-        t.me.to_variant(),
-        t.seen.map_or_else(Variant::nil, ToGodot::to_variant),
-        t.world(),
-        with.p.to_variant(),
-        t.now.to_variant(),
-        with.dt.to_variant(),
-        PackedFloat64Array::from(&r[..]).to_variant(),
-        out.to_variant(),
-    ];
-    brain.call(&k.body_rest, &args).try_to().ok()
+    let rest = Rest {
+        t,
+        p: with.p,
+        dt: with.dt,
+    };
+    rest::rest(brain, rest, &r, out)
 }
 
 /// What the mind is asked: the enemy in sight and the goal it may be pressing, or the way it is going.

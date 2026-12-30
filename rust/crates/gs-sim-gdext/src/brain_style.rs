@@ -363,7 +363,7 @@ impl GSSimBotMind {
     /// callable for a game with none; `los` as in `perceive`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn style_hide(
+    pub(crate) fn style_hide(
         &mut self,
         walkable: Callable,
         los: Callable,
