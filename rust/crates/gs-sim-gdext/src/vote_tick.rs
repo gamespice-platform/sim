@@ -4,7 +4,16 @@
 
 use godot::prelude::*;
 
+use crate::stock::Stock;
+
 type Obj = Gd<Object>;
+
+/// The hooks of a round game's vote that run every tick, called only when the game's class overrides them.
+static ROUND: Stock = Stock::new("gs_vote_round_game.gd", &["_ticked", "_ballot_may_open"]);
+const TICKED: u32 = 1;
+const MAY_OPEN: u32 = 2;
+/// `GSVoteRules.Trigger.MANUAL`.
+const MANUAL: i64 = 3;
 
 /// `GSVoteDirector.State`.
 const RUNNING: i64 = 0;
@@ -32,6 +41,25 @@ fn int(of: &Obj, name: &str) -> i64 {
 }
 fn put(of: &mut Obj, name: &str, value: f64) {
     of.set(name, &value.to_variant());
+}
+fn asked(of: &Obj, name: &str) -> Option<Variant> {
+    let asks = of.get(name).try_to::<Callable>().ok()?;
+    asks.is_valid().then(|| asks.call(&[]))
+}
+
+/// How many may vote now: `voters_fn`'s list, else the players.
+fn voters(director: &Obj) -> i64 {
+    match asked(director, "voters_fn") {
+        Some(list) => list.try_to::<AnyArray>().map_or(0, |l| l.len() as i64),
+        None => players(director),
+    }
+}
+/// `player_count_fn`, asked of a director without `voters_fn`.
+fn players(director: &Obj) -> i64 {
+    let count = asked(director, "player_count_fn").unwrap_or_default();
+    count
+        .try_to::<i64>()
+        .unwrap_or_else(|_| count.try_to::<f64>().unwrap_or_default() as i64)
 }
 
 /// What the open ballot looked like when it was last asked about.
@@ -187,28 +215,94 @@ impl GSSimVoteTick {
         }
     }
 
+    /// One tick of [param game], a `GSVoteTimedGame`: its director, its ballot's feed, and the clock a client counts on.
+    #[func(gd_self)]
+    fn timed_game(this: Gd<Self>, mut game: Obj, delta: f64) {
+        crate::calls::hit("GSSimVoteTick.timed_game");
+        let Some(director) = obj(&game, "director") else {
+            return;
+        };
+        Self::advance(this, director, delta);
+        Self::feed(&game);
+        let now = num(&game, "_clock_time") + delta;
+        put(&mut game, "_clock_time", now);
+        let Some(view) = obj(&game, "clock_view") else {
+            return;
+        };
+        if Self::out_of_date(&view, obj(&game, "director"), now) {
+            game.call("_send_clock", &[]);
+        }
+    }
+
+    /// One tick of [param game], a `GSVoteRoundGame`: its director, its ballot's feed, the game's own work and the
+    /// seconds this map ran, until its ballot is due.
+    #[func(gd_self)]
+    fn round_game(this: Gd<Self>, mut game: Obj, delta: f64) {
+        crate::calls::hit("GSSimVoteTick.round_game");
+        let Some(director) = obj(&game, "director") else {
+            return;
+        };
+        Self::advance(this, director, delta);
+        Self::feed(&game);
+        let own = ROUND.own(&game);
+        if own & TICKED != 0 {
+            game.call("_ticked", &[delta.to_variant()]);
+        }
+        if own & MAY_OPEN != 0 && !game.call("_ballot_may_open", &[]).booleanize() {
+            return;
+        }
+        if obj(&game, "director").is_none_or(|d| flag(&d, "hibernating")) {
+            return;
+        }
+        let ran = num(&game, "_on_map_sec") + delta;
+        put(&mut game, "_on_map_sec", ran);
+        if flag(&game, "_opened_this_map") || ran < num(&game, "open_after_sec") {
+            return;
+        }
+        if asked(&game, "due_fn").is_none_or(|due| due.booleanize()) {
+            game.call("_open_ballot", &[]);
+        }
+    }
+
+    /// One look at [param feed] (a `GSVoteBallotFeed`), whose watch this is: its state is sent when the ballot moved or
+    /// one closed.
+    #[func(gd_self)]
+    fn poll(mut this: Gd<Self>, mut feed: Obj) {
+        crate::calls::hit("GSSimVoteTick.poll");
+        let Some(director) = obj(&feed, "director") else {
+            return;
+        };
+        let sends = feed.get("send_fn").try_to::<Callable>();
+        if !sends.is_ok_and(|send| send.is_valid()) {
+            return;
+        }
+        let moved = this.bind_mut().ballot_moved(director);
+        if moved || feed.get("_closed").booleanize() {
+            feed.call("_send", &[]);
+        }
+    }
+
+    /// How many may vote on [param director]'s ballot now.
+    #[func(gd_self)]
+    fn eligible(_this: Gd<Self>, director: Obj) -> i64 {
+        crate::calls::hit("GSSimVoteTick.eligible");
+        voters(&director)
+    }
+
+    /// Whether what [param view] (a `GSVoteClockView`) shows at [param now] no longer matches the clock of
+    /// [param director], which may be null.
+    #[func]
+    fn view_stale(&self, view: Obj, director: Option<Obj>, now: f64) -> bool {
+        crate::calls::hit("GSSimVoteTick.view_stale");
+        Self::out_of_date(&view, director, now)
+    }
+
     /// Whether what [param view] (a `GSVoteClockView`) shows at [param now] no longer matches [param director]'s clock.
     /// [param counts] is whether that clock ends anything under the rules.
     #[func]
     fn stale(&self, view: Obj, clock: Obj, counts: bool, now: f64) -> bool {
         crate::calls::hit("GSSimVoteTick.stale");
-        let shown = counts && num(&clock, "duration") > 0.0;
-        let runs = shown && flag(&clock, "running") && !flag(&clock, "_expired");
-        if shown != flag(&view, "has_clock") || runs != flag(&view, "running") {
-            return true;
-        }
-        if !shown {
-            return false;
-        }
-        let age = now - num(&view, "_at");
-        if runs && age >= RESYNC {
-            return true;
-        }
-        let mut seen = num(&view, "seconds_left");
-        if runs {
-            seen = (seen - age.max(0.0)).max(0.0);
-        }
-        (num(&clock, "remaining").max(0.0).ceil() - seen).abs() > STALE_TOLERANCE
+        Self::moved_on(&view, &clock, counts, now)
     }
 
     /// Whether [param director]'s ballot may draw differently than at the last call: opened, closed, a vote cast, moved
@@ -238,11 +332,60 @@ impl GSSimVoteTick {
 }
 
 impl GSSimVoteTick {
+    /// [method poll] of a game's feed, by the feed's own watch.
+    fn feed(game: &Obj) {
+        let Some(feed) = obj(game, "feed") else {
+            return;
+        };
+        let watch = feed.get("_watch").try_to::<Option<Gd<Self>>>();
+        if let Some(watch) = watch.ok().flatten() {
+            Self::poll(watch, feed);
+        }
+    }
+
+    /// [method view_stale]: never told, or told of a clock that is gone, or [method moved_on].
+    fn out_of_date(view: &Obj, director: Option<Obj>, now: f64) -> bool {
+        if !flag(view, "known") {
+            return true;
+        }
+        let director = director.filter(|d| d.is_instance_valid());
+        let held = director.and_then(|d| Some((obj(&d, "clock")?, obj(&d, "rules")?)));
+        let Some((clock, rules)) = held else {
+            return flag(view, "has_clock") || flag(view, "running");
+        };
+        let counts = flag(&rules, "enabled") && int(&rules, "trigger") != MANUAL;
+        Self::moved_on(view, &clock, counts, now)
+    }
+
+    /// [method stale].
+    fn moved_on(view: &Obj, clock: &Obj, counts: bool, now: f64) -> bool {
+        let shown = counts && num(clock, "duration") > 0.0;
+        let runs = shown && flag(clock, "running") && !flag(clock, "_expired");
+        if shown != flag(view, "has_clock") || runs != flag(view, "running") {
+            return true;
+        }
+        if !shown {
+            return false;
+        }
+        let age = now - num(view, "_at");
+        if runs && age >= RESYNC {
+            return true;
+        }
+        let mut seen = num(view, "seconds_left");
+        if runs {
+            seen = (seen - age.max(0.0)).max(0.0);
+        }
+        (num(clock, "remaining").max(0.0).ceil() - seen).abs() > STALE_TOLERANCE
+    }
+
     /// An open ballot's tick: its time, who may vote, the running tally, and its close.
     fn vote(director: &mut Obj, rules: &Obj, delta: f64) {
         let left = (num(director, "_vote_remaining") - delta).max(0.0);
         put(director, "_vote_remaining", left);
-        director.call("_refresh_eligible", &[]);
+        let eligible = voters(director).max(1);
+        if let Some(mut ballot) = obj(director, "ballot") {
+            ballot.set("eligible", &eligible.to_variant());
+        }
         let every = num(rules, "announce_interval_sec");
         if every > 0.0 {
             let next = num(director, "_announce_countdown") - delta;
@@ -259,8 +402,11 @@ impl GSSimVoteTick {
             }
         }
         let full = flag(rules, "close_when_all_voted")
-            && obj(director, "ballot")
-                .is_some_and(|mut b| b.call("everybody_voted", &[]).booleanize());
+            && obj(director, "ballot").is_some_and(|ballot| {
+                let cast = ballot.get("ballots").try_to::<AnyDictionary>();
+                let eligible = int(&ballot, "eligible");
+                eligible > 0 && cast.is_ok_and(|cast| cast.len() as i64 >= eligible)
+            });
         if full || num(director, "_vote_remaining") <= 0.0 {
             director.call("close_vote", &[]);
         }
