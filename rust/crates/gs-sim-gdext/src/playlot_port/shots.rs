@@ -1,7 +1,6 @@
 //! `GSSimPlaylotShots`: what a shot does in Playlot once a rig has fired it (`playlot.gd`, `PlaylotZee.shove_props`). The
 //! rays, who was hit and the shove are here; the script is called for a hit on something that can be hurt.
 
-use godot::builtin::AnyDictionary;
 use godot::classes::{
     CollisionObject3D, Node, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
     RigidBody3D, StaticBody3D,
@@ -30,6 +29,7 @@ names!(Keys {
     _entries,
     _now,
     _props,
+    _take,
     accept,
     addons,
     arena_hurt,
@@ -43,6 +43,7 @@ names!(Keys {
     drops,
     emit,
     frozen,
+    game,
     grab_range,
     grav_gun,
     gs_prop_toy,
@@ -122,45 +123,44 @@ impl GSSimPlaylotShots {
         }
     }
 
-    /// The ids of [param players] with no weapon who stand at a gun on [param drops]' floor ([param lift] over their
-    /// feet). Empty off the server and with nothing lying about.
+    /// Tells [param layer] (`playlot_weapon_layer.gd`) of each player with no weapon who stands at a gun on its floor
+    /// ([param lift] over their feet): its `_take(player_id)` decides. Nothing off the server or with an empty floor.
     #[func]
-    fn takers(
-        &self,
-        drops: Option<Gd<Object>>,
-        players: AnyDictionary,
-        lift: f64,
-    ) -> Array<StringName> {
-        crate::calls::hit("GSSimPlaylotShots.takers");
+    fn pick_up(&self, layer: Gd<Object>, lift: f64) {
+        crate::calls::hit("GSSimPlaylotShots.pick_up");
         KEYS.with(|k| {
-            let mut out = Array::new();
-            let Some(mut drops) = drops else {
-                return out;
-            };
-            if !read::<bool>(&drops, &k.is_authority) || read_dict(&drops, &k._entries).is_empty() {
-                return out;
+            for id in takers(k, &layer, lift) {
+                layer.clone().call(&k._take, &[id]);
             }
-            let Some(mut rules) = alive::<Object>(&drops, &k.rules) else {
-                return out;
-            };
-            let radius = rules.call(&k.pickup_radius_for, &[Variant::nil()]);
-            let with = [players.to_variant(), lift.to_variant(), radius];
-            let near = drops.call(&k.players_in_reach, &with);
-            let Ok(near) = near.try_to::<AnyArray>() else {
-                return out;
-            };
-            for id in near.iter_shared() {
-                let armed = players
-                    .get(&id)
-                    .and_then(|player| object(&player))
-                    .is_none_or(|player| alive::<Object>(&player, &k.zee_rig).is_some());
-                if !armed && let Ok(id) = id.try_to::<StringName>() {
-                    out.push(&id);
-                }
-            }
-            out
-        })
+        });
     }
+}
+
+/// The ids of the unarmed players in reach of a gun on [param layer]'s floor.
+fn takers(k: &Keys, layer: &Gd<Object>, lift: f64) -> Vec<Variant> {
+    let Some(mut drops) = alive::<Object>(layer, &k.drops) else {
+        return Vec::new();
+    };
+    if !read::<bool>(&drops, &k.is_authority) || read_dict(&drops, &k._entries).is_empty() {
+        return Vec::new();
+    }
+    let game = alive::<Object>(layer, &k.game);
+    let rules = alive::<Object>(&drops, &k.rules);
+    let (Some(game), Some(mut rules)) = (game, rules) else {
+        return Vec::new();
+    };
+    let players = read_dict(&game, &k.players);
+    let radius = rules.call(&k.pickup_radius_for, &[Variant::nil()]);
+    let with = [players.to_variant(), lift.to_variant(), radius];
+    let near = drops.call(&k.players_in_reach, &with);
+    let Ok(near) = near.try_to::<AnyArray>() else {
+        return Vec::new();
+    };
+    let unarmed = |id: &Variant| {
+        let player = players.get(id).and_then(|player| object(&player));
+        player.is_some_and(|player| alive::<Object>(&player, &k.zee_rig).is_none())
+    };
+    near.iter_shared().filter(unarmed).collect()
 }
 
 /// Everything a player's rig did this tick (`_on_rig_used` before `shot_fn`).
