@@ -47,7 +47,6 @@ impl Probe {
 pub(super) fn run(
     walks: &super::game::GSSimFcTickGame,
     mut game: Gd<Object>,
-    shots: Variant,
     delta: f64,
     probe: Gd<Object>,
     noclip: i64,
@@ -93,7 +92,7 @@ pub(super) fn run(
     // Expires spawn protection, so a player whose protection ran out is killable this tick.
     let stack_start = Probe::now();
     if let Some(mut stack) = object(&game, "player_stack") {
-        stack.call("tick", &[tick.clone()]);
+        stack.call("tick", std::slice::from_ref(&tick));
     }
     probe.add("tick_stack", stack_start);
 
