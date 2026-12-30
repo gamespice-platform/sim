@@ -434,6 +434,21 @@ pub(crate) fn accumulate(
     ordered(candidates, &values)
 }
 
+static INTEREST: Stock = Stock::new("gs_net_interest.gd", &["thins"]);
+
+/// `interest.thins()`: whether `thin_into` drops anything at all.
+fn thins(interest: &Variant) -> bool {
+    let Ok(mut interest) = interest.try_to::<Gd<Object>>() else {
+        return false;
+    };
+    let interest = &mut interest;
+    if INTEREST.own(interest) != 0 {
+        return interest.call("thins", &[]).booleanize();
+    }
+    whole(interest, "far_every") > 1
+        && (num(interest, "far_distance") > 0.0 || interest.get("far_distance_by_tag").booleanize())
+}
+
 /// The entities the game's strategy wants `peer` sent, in order, within both caps.
 pub(crate) fn ranked(
     manager: &Gd<Object>,
@@ -452,7 +467,7 @@ pub(crate) fn ranked(
             context.clone(),
         ],
     );
-    if interest.call("thins", &[]).booleanize() {
+    if thins(&interest) {
         let kept = empty_like(identities);
         interest.call(
             "thin_into",

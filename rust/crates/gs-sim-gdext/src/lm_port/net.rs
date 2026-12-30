@@ -108,7 +108,7 @@ impl GSSimLookAtMeNet {
         if m::int(&bridge, "_client_ticked_for") != tick {
             bridge.set("_client_ticked_for", &tick.to_variant());
             game.set("tick", &tick.to_variant());
-            net.call("predict_tick", &[tick.to_variant(), packet.to_variant()]);
+            crate::net_frame::predict_tick(&mut net, tick, &packet.to_variant());
         }
     }
 

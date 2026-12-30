@@ -147,7 +147,7 @@ impl GSSimHideSeekNet {
             if let Some(mut doors) = m::held(&game, "map").and_then(|map| m::held(&map, "doors")) {
                 doors.call("pose_at", &[tick.to_variant()]);
             }
-            net.call("predict_tick", &[tick.to_variant(), packet.to_variant()]);
+            crate::net_frame::predict_tick(&mut net, tick, &packet.to_variant());
             m::add(&mut game, "phase_elapsed", dt);
             if m::int(&game, "phase") == seek_phase {
                 m::add(&mut game, "seek_elapsed", dt);

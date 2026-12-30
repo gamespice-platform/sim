@@ -174,14 +174,14 @@ impl GSSimFcBullets {
         let Some(mut trace) = object(&combat, "trace") else {
             return out;
         };
-        let shooter = as_object(&combat.call("hitboxes_of", &[owner.to_variant()]));
+        let shooter = as_object(&crate::gs_combat::hitboxes_of(&mut combat, owner));
         let skip: VarArray = shooter.iter().map(|shooter| shooter.to_variant()).collect();
         trace.set("exclude", &skip.to_variant());
         let args = [
             from.to_variant(),
             (reach / dist as f32).to_variant(),
             dist.to_variant(),
-            combat.call("hitbox_sets", &[]),
+            crate::gs_combat::hitbox_sets(&mut combat),
         ];
         if let Some(mut hit) = as_object(&trace.call("ray", &args))
             && hit.call("ok", &[]).booleanize()

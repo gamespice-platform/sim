@@ -19,6 +19,87 @@ struct Buffered {
     ease_sec: f64,
 }
 
+/// `GSSimNetGlue.send_ledger`; [param share] is the phase and period.
+pub(crate) fn send_ledger(
+    manager: &mut Gd<Object>,
+    mut core: Gd<Object>,
+    share: (i64, i64),
+    context: &Variant,
+    lead_none: i64,
+) -> i64 {
+    let (phase, period) = share;
+    let started = usec();
+    let messages = manager.get("messages");
+    let version = prop(&messages, "peers_version");
+    let listed = manager.get("_peers");
+    let peers: PackedInt64Array = (0..len(&listed)).map(|i| int(&at(&listed, i))).collect();
+    let loads = VarArray::new().to_variant();
+    let held = prop(&manager.get("budget"), "_peers");
+    let unheld = core
+        .call(
+            "ledger_unheld",
+            &[
+                peers.to_variant(),
+                held,
+                phase.to_variant(),
+                period.to_variant(),
+                version.clone(),
+            ],
+        )
+        .to::<PackedInt64Array>();
+    for &peer_id in unheld.as_slice() {
+        manager.call(
+            "_ledger_load",
+            &[
+                core.to_variant(),
+                loads.clone(),
+                peer_id.to_variant(),
+                version.clone(),
+            ],
+        );
+    }
+    let submit_at = usec();
+    add(
+        manager,
+        "_snapshot_interest_usec_total",
+        submit_at - started,
+    );
+    let asked = PackedInt64Array::from(
+        &[
+            int(&prop(&manager.get("config"), "per_client_budget")),
+            lead_none,
+            phase,
+            period,
+            int(&prop(&manager.get("registry"), "owners_version")),
+        ][..],
+    );
+    let queued = int(&core.call(
+        "submit_ledger_roster",
+        &[
+            manager.to_variant(),
+            asked.to_variant(),
+            manager.get("_ledger_acks"),
+            loads,
+            peers.to_variant(),
+            manager.get("_input_buffers"),
+        ],
+    ));
+    manager.set("_ledger_acks", &PackedInt64Array::new().to_variant());
+    manager.set("_ledger_live", &true.to_variant());
+    let finish_at = usec();
+    add(
+        manager,
+        "_snapshot_submit_usec_total",
+        finish_at - submit_at,
+    );
+    let result = core.call("finish_ledger", &[]);
+    let apply_at = usec();
+    add(manager, "_snapshot_join_usec_total", apply_at - finish_at);
+    manager.call("_ledger_apply", &[result, context.clone()]);
+    add(manager, "_snapshot_apply_usec_total", usec() - apply_at);
+    queued
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNetGlue {
@@ -251,7 +332,7 @@ impl GSSimNetGlue {
         code_parse: Variant,
     ) -> Variant {
         crate::calls::hit("GSSimNetGlue.failed_read");
-        stats.call("note_decode_failure", &[]);
+        add(&mut stats, "decode_failures", 1);
         if failed.get_type() == VariantType::OBJECT {
             return failed;
         }
@@ -302,93 +383,15 @@ impl GSSimNetGlue {
     #[allow(clippy::too_many_arguments)]
     fn send_ledger(
         &self,
-        manager: Gd<Object>,
-        mut core: Gd<Object>,
+        mut manager: Gd<Object>,
+        core: Gd<Object>,
         phase: i64,
         period: i64,
         context: Variant,
         lead_none: i64,
     ) -> i64 {
         crate::calls::hit("GSSimNetGlue.send_ledger");
-        let mut manager = manager;
-        let started = usec();
-        let messages = manager.get("messages");
-        let version = prop(&messages, "peers_version");
-        let listed = manager.get("_peers");
-        let peers: PackedInt64Array = (0..len(&listed)).map(|i| int(&at(&listed, i))).collect();
-        let loads = VarArray::new().to_variant();
-        let held = prop(&manager.get("budget"), "_peers");
-        let unheld = core
-            .call(
-                "ledger_unheld",
-                &[
-                    peers.to_variant(),
-                    held,
-                    phase.to_variant(),
-                    period.to_variant(),
-                    version.clone(),
-                ],
-            )
-            .to::<PackedInt64Array>();
-        for &peer_id in unheld.as_slice() {
-            manager.call(
-                "_ledger_load",
-                &[
-                    core.to_variant(),
-                    loads.clone(),
-                    peer_id.to_variant(),
-                    version.clone(),
-                ],
-            );
-        }
-        let submit_at = usec();
-        add(
-            &mut manager,
-            "_snapshot_interest_usec_total",
-            submit_at - started,
-        );
-        let asked = PackedInt64Array::from(
-            &[
-                int(&prop(&manager.get("config"), "per_client_budget")),
-                lead_none,
-                phase,
-                period,
-                int(&prop(&manager.get("registry"), "owners_version")),
-            ][..],
-        );
-        let queued = int(&core.call(
-            "submit_ledger_roster",
-            &[
-                manager.to_variant(),
-                asked.to_variant(),
-                manager.get("_ledger_acks"),
-                loads,
-                peers.to_variant(),
-                manager.get("_input_buffers"),
-            ],
-        ));
-        manager.set("_ledger_acks", &PackedInt64Array::new().to_variant());
-        manager.set("_ledger_live", &true.to_variant());
-        let finish_at = usec();
-        add(
-            &mut manager,
-            "_snapshot_submit_usec_total",
-            finish_at - submit_at,
-        );
-        let result = core.call("finish_ledger", &[]);
-        let apply_at = usec();
-        add(
-            &mut manager,
-            "_snapshot_join_usec_total",
-            apply_at - finish_at,
-        );
-        manager.call("_ledger_apply", &[result, context]);
-        add(
-            &mut manager,
-            "_snapshot_apply_usec_total",
-            usec() - apply_at,
-        );
-        queued
+        send_ledger(&mut manager, core, (phase, period), &context, lead_none)
     }
 
     /// A snapshot to the peers of an interest strategy a game replaced: the strategy names each

@@ -1,6 +1,7 @@
 //! `GSSimNetFrame`: what `GSNetManager` does every frame, tick and snapshot, one call each. The
 //! manager's objects keep the state, and what a game may override (`step`, `server_tick`,
-//! `client_tick`, `flush_reconcile`, `_send_snapshots`) is still called on the manager by name.
+//! `client_tick`, `flush_reconcile`, `_send_snapshots`) is called on the manager by name when a
+//! game's own class says it again.
 
 use crate::game_frame::{num as number, obj as object};
 use crate::net_clock_frame::{receive_slip, received, render_alpha, synced};
@@ -8,6 +9,7 @@ use crate::net_glue::{add, at, empty_like, flag, int, len, prop, usec, whole};
 use crate::net_interest;
 use crate::net_packets::{note_probe, roll};
 use crate::net_tables;
+use crate::stock::Stock;
 use godot::classes::{Os, Time};
 use godot::prelude::*;
 
@@ -18,6 +20,289 @@ const READS_NATIVE: i64 = 1;
 
 /// `GSNetConfig.MAX_SNAPSHOT_PARTS`: the most parts the wire can number.
 const MOST_PARTS: i64 = 16;
+
+/// The manager's calls a game may override; each runs here while the class is the stock one.
+static MANAGER: Stock = Stock::new(
+    "gs_net_manager.gd",
+    &[
+        "flush_reconcile",
+        "predict_tick",
+        "interpolate_frame",
+        "_send_snapshots",
+        "_send_ledger",
+    ],
+);
+const OWN_FLUSH: u32 = 1;
+const OWN_PREDICT: u32 = 1 << 1;
+const OWN_INTERPOLATE: u32 = 1 << 2;
+const OWN_SEND: u32 = 1 << 3;
+const OWN_LEDGER: u32 = 1 << 4;
+
+/// `GSNetManager.REPLAY_FREE_USEC` and `REPLAY_HOLD_MAX_USEC`.
+const REPLAY_FREE_USEC: i64 = 4000;
+const REPLAY_HOLD_MAX_USEC: i64 = 250_000;
+/// `GSNetIdentity.Authority.SHARED`.
+const SHARED: i64 = 2;
+/// `GSNetInput.Buffer.LEAD_NONE`.
+const LEAD_NONE: i64 = 1 << 30;
+
+/// `manager.flush_reconcile()`.
+pub(crate) fn flush_reconcile(manager: &mut Gd<Object>) {
+    if MANAGER.own(manager) & OWN_FLUSH != 0 {
+        manager.call("flush_reconcile", &[]);
+    } else {
+        flush_waiting(manager, REPLAY_FREE_USEC, REPLAY_HOLD_MAX_USEC);
+    }
+}
+
+/// `manager.predict_tick(tick, input)`.
+pub(crate) fn predict_tick(manager: &mut Gd<Object>, tick: i64, input: &Variant) {
+    if MANAGER.own(manager) & OWN_PREDICT != 0 {
+        manager.call("predict_tick", &[tick.to_variant(), input.clone()]);
+    } else {
+        predict_now(manager, tick, input);
+    }
+}
+
+/// `manager.interpolate_frame()`, at the clock's own fraction.
+pub(crate) fn interpolate_frame(manager: &mut Gd<Object>) {
+    if MANAGER.own(manager) & OWN_INTERPOLATE != 0 {
+        manager.call("interpolate_frame", &[(-1.0_f64).to_variant()]);
+    } else {
+        interpolate_now(manager, -1.0);
+    }
+}
+
+/// `manager._send_snapshots(tick, identities, phase, period)`.
+fn send_snapshots(manager: &mut Gd<Object>, tick: i64, identities: &Variant, share: (i64, i64)) {
+    if MANAGER.own(manager) & OWN_SEND != 0 {
+        let args = [
+            tick.to_variant(),
+            identities.clone(),
+            share.0.to_variant(),
+            share.1.to_variant(),
+        ];
+        manager.call("_send_snapshots", &args);
+    } else {
+        send_now(manager, tick, identities, share, SHARED);
+    }
+}
+
+/// `manager._send_ledger(core, phase, period, context)`.
+fn send_ledger(
+    manager: &mut Gd<Object>,
+    core: Variant,
+    phase: i64,
+    period: i64,
+    context: Variant,
+) -> Variant {
+    if MANAGER.own(manager) & OWN_LEDGER == 0
+        && let Ok(core) = core.try_to::<Gd<Object>>()
+    {
+        let sent =
+            crate::net_glue::send_ledger(manager, core, (phase, period), &context, LEAD_NONE);
+        return sent.to_variant();
+    }
+    let args = [core, phase.to_variant(), period.to_variant(), context];
+    manager.call("_send_ledger", &args)
+}
+
+fn predict_now(manager: &mut Gd<Object>, tick: i64, input: &Variant) {
+    let Some(clock) = object(manager, "clock") else {
+        return;
+    };
+    if !synced(&clock) {
+        return;
+    }
+    flush_reconcile(manager);
+    predict(manager, &clock, tick, input);
+}
+
+fn interpolate_now(manager: &mut Gd<Object>, alpha: f64) {
+    if flag(manager, "is_server") {
+        return;
+    }
+    let (Some(mut interpolator), Some(clock), Some(mut registry)) = (
+        object(manager, "interpolator"),
+        object(manager, "clock"),
+        object(manager, "registry"),
+    ) else {
+        return;
+    };
+    if !synced(&clock) {
+        return;
+    }
+    flush_reconcile(manager);
+    let alpha = if alpha < 0.0 {
+        render_alpha(&clock, -1.0, -1.0)
+    } else {
+        alpha
+    };
+    // The buffer follows its target at a bounded rate, on the frame's own time, so it never
+    // moves the render time backwards.
+    let now = usec();
+    let last = whole(manager, "_last_frame_usec");
+    let elapsed = if last == 0 {
+        0.0
+    } else {
+        (now - last) as f64 / 1e6
+    };
+    put_whole(manager, "_last_frame_usec", now);
+    // The receive timeline, not the server's tick: the delay is counted back from the newest
+    // snapshot held, plus what re-anchoring moved that the drawing has not followed yet.
+    let base = received(&clock) as f64 + alpha.clamp(-1.0, 2.0);
+    let time = base + receive_slip(&clock, -1.0, -1.0);
+    let identities = net_tables::all(&mut registry);
+    interpolator.call(
+        "draw_frame",
+        &[
+            identities,
+            time.to_variant(),
+            elapsed.min(0.25).to_variant(),
+        ],
+    );
+}
+
+fn flush_waiting(manager: &mut Gd<Object>, free_usec: i64, most_usec: i64) {
+    let waiting = manager.get("_pending_reconcile");
+    if !waiting.booleanize() {
+        return;
+    }
+    let (Some(mut receive), Some(mut roster)) =
+        (object(manager, "_receive"), object(manager, "_roster"))
+    else {
+        return;
+    };
+    let me = manager.to_variant();
+    let held = receive.call("replays_held", std::slice::from_ref(&me));
+    if held.booleanize() {
+        add(manager, "_flushes_held", 1);
+        roster.call("hold_reconciles", &[me]);
+        return;
+    }
+    let started = usec();
+    let spare = manager.get("_reconcile_spare");
+    manager.set("_pending_reconcile", &spare);
+    roster.call("flush_reconciles", &[me.clone(), waiting.clone()]);
+    waiting.call("clear", &[]);
+    manager.set("_reconcile_spare", &waiting);
+    let spent = usec() - started;
+    receive.call(
+        "note_flush_cost",
+        &[
+            me,
+            spent.to_variant(),
+            free_usec.to_variant(),
+            most_usec.to_variant(),
+        ],
+    );
+}
+
+fn send_now(
+    manager: &mut Gd<Object>,
+    tick: i64,
+    identities: &Variant,
+    share: (i64, i64),
+    shared: i64,
+) {
+    let (phase, period) = share;
+    put_whole(manager, "_last_snapshot_tick", tick);
+    let (Some(config), Some(mut budget), Some(mut interest)) = (
+        object(manager, "config"),
+        object(manager, "budget"),
+        object(manager, "interest"),
+    ) else {
+        return;
+    };
+    let sends = manager.get("send_fn").call("is_valid", &[]).booleanize();
+    if !sends || (flag(&config, "skip_idle_snapshots") && !peer_due(manager, phase, period)) {
+        manager.emit_signal("snapshot_sent", &[tick.to_variant(), 0.to_variant()]);
+        return;
+    }
+    // The clock read once for the whole snapshot, for interest's cache and every rate limit:
+    // read per peer, two peers either side of a millisecond could be answered differently.
+    let rate = whole(&config, "tick_rate");
+    let now_ms = if flag(&config, "snapshot_clock_from_tick") && rate != 0 {
+        tick * 1000 / rate
+    } else {
+        Time::singleton().get_ticks_msec() as i64
+    };
+    let mut context = VarDictionary::new();
+    context.set("tick", tick);
+    context.set("config", &config.to_variant());
+    context.set("now_ms", now_ms);
+    let context = context.to_variant();
+    // The budget's window too, until the snapshot is sent.
+    put_whole(&mut budget, "snapshot_now_ms", now_ms);
+    let started = usec();
+    let core = crate::net_glue::snapshot_core(manager);
+    interest.set("native_core", &core);
+
+    // The core ranks a stock strategy itself and then reads positions itself. A strategy a game
+    // replaced is asked per peer, and until the thaw every answer is about one instant.
+    let ranks = net_interest::ranks(&mut interest);
+    if !ranks {
+        freeze(identities, true);
+    }
+    net_interest::prepare(&mut interest, ranks, identities, &context);
+    if !ranks {
+        interest.call("index_snapshot", std::slice::from_ref(identities));
+    }
+    let begin_at = usec();
+    add(manager, "_ph_prepare_usec", begin_at - started);
+    add(manager, "_ph_snapshots", 1);
+
+    // No world-wide baseline: with interest management no two peers were sent the same
+    // entities. The core keeps one per peer.
+    let mut ranking = VarDictionary::new();
+    if ranks {
+        ranking = net_interest::config(&mut interest, &config);
+        for name in ["starvation_ticks", "starvation_weight"] {
+            ranking.set(name, &budget.get(name));
+        }
+    }
+    core.call("set_interest", &[ranking.to_variant()]);
+    let every = net_tables::ticks_per_snapshot(&config);
+    let window = whole(&config, "ack_window_snapshots") * every;
+    let threads = workers(&config);
+    let asked = PackedInt64Array::from(
+        &[
+            tick,
+            now_ms,
+            whole(&config, "mtu"),
+            tick - window,
+            threads,
+            shared,
+            READS_NATIVE,
+            i64::from(ranks),
+            net_tables::part_cap(&config, MOST_PARTS),
+        ][..],
+    );
+    core.call("begin_snapshot", &[identities.clone(), asked.to_variant()]);
+    add(manager, "_ph_begin_usec", usec() - begin_at);
+
+    let sent_to = if ranks {
+        send_ledger(manager, core, phase, period, context)
+    } else {
+        let sent = manager.call(
+            "_send_ranked",
+            &[
+                core,
+                identities.clone(),
+                phase.to_variant(),
+                period.to_variant(),
+                context,
+            ],
+        );
+        let thaw_at = usec();
+        interest.call("index_snapshot", &[empty_like(identities)]);
+        freeze(identities, false);
+        add(manager, "_ph_thaw_usec", usec() - thaw_at);
+        sent
+    };
+    put_whole(&mut budget, "snapshot_now_ms", -1);
+    manager.emit_signal("snapshot_sent", &[tick.to_variant(), sent_to]);
+}
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -59,9 +344,8 @@ fn record_and_send(
     share: (i64, i64),
     since: i64,
 ) {
-    let tick = tick.to_variant();
     if let Some(mut history) = object(manager, "history") {
-        history.call("record", &[identities.clone(), tick.clone()]);
+        history.call("record", &[identities.clone(), tick.to_variant()]);
     }
     let spent = usec() - since;
     charge(
@@ -71,15 +355,7 @@ fn record_and_send(
         "net.history",
         spent,
     );
-    manager.call(
-        "_send_snapshots",
-        &[
-            tick,
-            identities.clone(),
-            share.0.to_variant(),
-            share.1.to_variant(),
-        ],
-    );
+    send_snapshots(manager, tick, identities, share);
     add(manager, "_perf_server_send_usec", usec() - since);
 }
 
@@ -301,100 +577,21 @@ impl GSSimNetFrame {
     #[func]
     fn predict_tick(&self, mut manager: Gd<Object>, tick: i64, input: Variant) {
         crate::calls::hit("GSSimNetFrame.predict_tick");
-        let Some(clock) = object(&manager, "clock") else {
-            return;
-        };
-        if !synced(&clock) {
-            return;
-        }
-        manager.call("flush_reconcile", &[]);
-        predict(&mut manager, &clock, tick, &input);
+        predict_now(&mut manager, tick, &input);
     }
 
     /// `GSNetManager.interpolate_frame`; [param alpha] below 0 is the clock's own.
     #[func]
     fn interpolate(&self, mut manager: Gd<Object>, alpha: f64) {
         crate::calls::hit("GSSimNetFrame.interpolate");
-        if flag(&manager, "is_server") {
-            return;
-        }
-        let (Some(mut interpolator), Some(clock), Some(mut registry)) = (
-            object(&manager, "interpolator"),
-            object(&manager, "clock"),
-            object(&manager, "registry"),
-        ) else {
-            return;
-        };
-        if !synced(&clock) {
-            return;
-        }
-        manager.call("flush_reconcile", &[]);
-        let alpha = if alpha < 0.0 {
-            render_alpha(&clock, -1.0, -1.0)
-        } else {
-            alpha
-        };
-        // The buffer follows its target at a bounded rate, on the frame's own time, so it never
-        // moves the render time backwards.
-        let now = usec();
-        let last = whole(&manager, "_last_frame_usec");
-        let elapsed = if last == 0 {
-            0.0
-        } else {
-            (now - last) as f64 / 1e6
-        };
-        put_whole(&mut manager, "_last_frame_usec", now);
-        // The receive timeline, not the server's tick: the delay is counted back from the newest
-        // snapshot held, plus what re-anchoring moved that the drawing has not followed yet.
-        let base = received(&clock) as f64 + alpha.clamp(-1.0, 2.0);
-        let time = base + receive_slip(&clock, -1.0, -1.0);
-        let identities = net_tables::all(&mut registry);
-        interpolator.call(
-            "draw_frame",
-            &[
-                identities,
-                time.to_variant(),
-                elapsed.min(0.25).to_variant(),
-            ],
-        );
+        interpolate_now(&mut manager, alpha);
     }
 
     /// `GSNetManager.flush_reconcile`: the replays waiting, unless they are held to a later frame.
     #[func]
     fn flush(&self, mut manager: Gd<Object>, free_usec: i64, most_usec: i64) {
         crate::calls::hit("GSSimNetFrame.flush");
-        let waiting = manager.get("_pending_reconcile");
-        if !waiting.booleanize() {
-            return;
-        }
-        let (Some(mut receive), Some(mut roster)) =
-            (object(&manager, "_receive"), object(&manager, "_roster"))
-        else {
-            return;
-        };
-        let me = manager.to_variant();
-        let held = receive.call("replays_held", std::slice::from_ref(&me));
-        if held.booleanize() {
-            add(&mut manager, "_flushes_held", 1);
-            roster.call("hold_reconciles", &[me]);
-            return;
-        }
-        let started = usec();
-        let spare = manager.get("_reconcile_spare");
-        manager.set("_pending_reconcile", &spare);
-        roster.call("flush_reconciles", &[me.clone(), waiting.clone()]);
-        waiting.call("clear", &[]);
-        manager.set("_reconcile_spare", &waiting);
-        let spent = usec() - started;
-        receive.call(
-            "note_flush_cost",
-            &[
-                me,
-                spent.to_variant(),
-                free_usec.to_variant(),
-                most_usec.to_variant(),
-            ],
-        );
+        flush_waiting(&mut manager, free_usec, most_usec);
     }
 
     /// `GSNetManager._send_snapshots`. [param shared] is `GSNetIdentity.Authority.SHARED`.
@@ -409,97 +606,7 @@ impl GSSimNetFrame {
         shared: i64,
     ) {
         crate::calls::hit("GSSimNetFrame.send_snapshots");
-        put_whole(&mut manager, "_last_snapshot_tick", tick);
-        let (Some(config), Some(mut budget), Some(mut interest)) = (
-            object(&manager, "config"),
-            object(&manager, "budget"),
-            object(&manager, "interest"),
-        ) else {
-            return;
-        };
-        let sends = manager.get("send_fn").call("is_valid", &[]).booleanize();
-        if !sends || (flag(&config, "skip_idle_snapshots") && !peer_due(&manager, phase, period)) {
-            manager.emit_signal("snapshot_sent", &[tick.to_variant(), 0.to_variant()]);
-            return;
-        }
-        // The clock read once for the whole snapshot, for interest's cache and every rate limit:
-        // read per peer, two peers either side of a millisecond could be answered differently.
-        let rate = whole(&config, "tick_rate");
-        let now_ms = if flag(&config, "snapshot_clock_from_tick") && rate != 0 {
-            tick * 1000 / rate
-        } else {
-            Time::singleton().get_ticks_msec() as i64
-        };
-        let mut context = VarDictionary::new();
-        context.set("tick", tick);
-        context.set("config", &config.to_variant());
-        context.set("now_ms", now_ms);
-        let context = context.to_variant();
-        // The budget's window too, until the snapshot is sent.
-        put_whole(&mut budget, "snapshot_now_ms", now_ms);
-        let started = usec();
-        let core = crate::net_glue::snapshot_core(&mut manager);
-        interest.set("native_core", &core);
-
-        // The core ranks a stock strategy itself and then reads positions itself. A strategy a game
-        // replaced is asked per peer, and until the thaw every answer is about one instant.
-        let ranks = net_interest::ranks(&mut interest);
-        if !ranks {
-            freeze(&identities, true);
-        }
-        net_interest::prepare(&mut interest, ranks, &identities, &context);
-        if !ranks {
-            interest.call("index_snapshot", std::slice::from_ref(&identities));
-        }
-        let begin_at = usec();
-        add(&mut manager, "_ph_prepare_usec", begin_at - started);
-        add(&mut manager, "_ph_snapshots", 1);
-
-        // No world-wide baseline: with interest management no two peers were sent the same
-        // entities. The core keeps one per peer.
-        let mut ranking = VarDictionary::new();
-        if ranks {
-            ranking = net_interest::config(&mut interest, &config);
-            for name in ["starvation_ticks", "starvation_weight"] {
-                ranking.set(name, &budget.get(name));
-            }
-        }
-        core.call("set_interest", &[ranking.to_variant()]);
-        let every = net_tables::ticks_per_snapshot(&config);
-        let window = whole(&config, "ack_window_snapshots") * every;
-        let threads = workers(&config);
-        let asked = PackedInt64Array::from(
-            &[
-                tick,
-                now_ms,
-                whole(&config, "mtu"),
-                tick - window,
-                threads,
-                shared,
-                READS_NATIVE,
-                i64::from(ranks),
-                net_tables::part_cap(&config, MOST_PARTS),
-            ][..],
-        );
-        core.call("begin_snapshot", &[identities.clone(), asked.to_variant()]);
-        add(&mut manager, "_ph_begin_usec", usec() - begin_at);
-
-        let (phase, period) = (phase.to_variant(), period.to_variant());
-        let sent_to = if ranks {
-            manager.call("_send_ledger", &[core, phase, period, context])
-        } else {
-            let sent = manager.call(
-                "_send_ranked",
-                &[core, identities.clone(), phase, period, context],
-            );
-            let thaw_at = usec();
-            interest.call("index_snapshot", &[empty_like(&identities)]);
-            freeze(&identities, false);
-            add(&mut manager, "_ph_thaw_usec", usec() - thaw_at);
-            sent
-        };
-        put_whole(&mut budget, "snapshot_now_ms", -1);
-        manager.emit_signal("snapshot_sent", &[tick.to_variant(), sent_to]);
+        send_now(&mut manager, tick, &identities, (phase, period), shared);
     }
 
     /// `GSNetManager._ledger_apply`: what the core built for every peer, sent and counted.

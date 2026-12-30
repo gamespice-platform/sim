@@ -207,7 +207,7 @@ fn physics(client: &mut Obj, delta: f64) {
     }
     // Snapshots read since the last frame are reconciled before the clock moves: the replay runs to the clock's tick,
     // and after `advance` that is a tick nobody has predicted yet, so it was played twice.
-    net.call("flush_reconcile", &[]);
+    crate::net_frame::flush_reconcile(&mut net);
     let Some(mut clock) = obj(&net, "clock") else {
         return;
     };

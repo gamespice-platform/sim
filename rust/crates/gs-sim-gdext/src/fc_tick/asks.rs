@@ -77,14 +77,21 @@ pub(super) fn needs_ammo(player: &Gd<Object>) -> bool {
     };
     slots.iter_shared().any(|slot| {
         let held = as_object(&arsenal.call("slot_at", &[slot]));
-        let Some(mut def) = held.and_then(|held| object(&held, "def")) else {
+        let Some(def) = held.and_then(|held| object(&held, "def")) else {
             return false;
         };
         let kind = def.get("ammo_type");
-        def.call("uses_ammo", &[]).booleanize()
+        // `GSWeaponDef.uses_ammo` and `reserve_cap`: no cap of its own is the reserve it starts with.
+        let most = float(&def.get("reserve_max"));
+        let cap = if most > 0.0 {
+            most
+        } else {
+            float(&def.get("reserve"))
+        };
+        int(&def.get("cost_per_use")) > 0
             && !kind.stringify().is_empty()
             && !def.get("infinite_reserve").booleanize()
-            && float(&ammo.call("count", &[kind])) < float(&def.call("reserve_cap", &[]))
+            && float(&ammo.call("count", &[kind])) < cap
     })
 }
 

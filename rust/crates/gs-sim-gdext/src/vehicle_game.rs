@@ -543,7 +543,7 @@ impl GSSimVehicleWire {
         );
         let health = float(&vehicle, "health");
         let max = float(&def, "max_health");
-        let destructible = vehicle.call("is_destructible", &[]).booleanize();
+        let destructible = max > 0.0;
         let quantised = if !destructible {
             100
         } else if health <= 0.0 {

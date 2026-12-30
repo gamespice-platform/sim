@@ -97,14 +97,11 @@ impl GSSimFcWorld {
                 .map(|f| f.call(std::slice::from_ref(&owner)))
                 .filter(|eye| eye.get_type() == VariantType::VECTOR3);
             if eye.is_some() {
-                combat.call(
-                    "set_authoritative_origin",
-                    &[owner.clone(), at.to_variant()],
-                );
+                crate::gs_combat::set_origin(&mut combat, int(&owner), at);
             }
             combat.call("resolve_shot", &[shot.to_variant()]);
             if let Some(eye) = eye {
-                combat.call("set_authoritative_origin", &[owner.clone(), eye]);
+                crate::gs_combat::set_origin(&mut combat, int(&owner), vec3(&eye));
             }
             // Cooked too long: the holder gets all of it, whatever falloff and armour would leave of the splash.
             if float(&splash) > 0.0

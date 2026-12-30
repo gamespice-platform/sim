@@ -422,7 +422,7 @@ impl GSSimZzBallistics {
         if dist <= 0.0 {
             return out;
         }
-        let shooter = combat.call("hitboxes_of", &[owner_id.to_variant()]);
+        let shooter = crate::gs_combat::hitboxes_of(&mut combat, owner_id);
         let Ok(mut trace) = combat.get("trace").try_to::<Gd<Object>>() else {
             return out;
         };
@@ -431,7 +431,7 @@ impl GSSimZzBallistics {
             skip.push(&shooter);
         }
         trace.set("exclude", &skip.to_variant());
-        let sets = combat.call("hitbox_sets", &[]);
+        let sets = crate::gs_combat::hitbox_sets(&mut combat);
         let Ok(mut hit) = trace
             .call(
                 "ray",

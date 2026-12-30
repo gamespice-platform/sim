@@ -20,7 +20,7 @@ fn leading(vote: &Gd<Object>) -> i64 {
     if !object(&node, "rules").is_some_and(|rules| rules.get("team_based").booleanize()) {
         return int(&board.call("best_score", &[]));
     }
-    let scores = board.call("team_scores", &[]).call("values", &[]);
+    let scores = board.get("_team_scores").call("values", &[]);
     scores.try_to::<AnyArray>().map_or(0, |scores| {
         scores
             .iter_shared()

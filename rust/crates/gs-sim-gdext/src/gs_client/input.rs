@@ -86,7 +86,7 @@ pub(super) fn hide_seek(
         return;
     };
     // Snapshots read since the last frame are reconciled before the clock moves.
-    net.call("flush_reconcile", &[]);
+    crate::net_frame::flush_reconcile(&mut net);
     let ticks = advance(&net, delta);
     // Under the cover only the sampling waits, so the server sees an idle body until it lifts.
     if truth(&mut host, "_covered") {
@@ -148,7 +148,7 @@ pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f6
     let Some((mut net, mut bridge)) = connected(&host) else {
         return;
     };
-    net.call("flush_reconcile", &[]);
+    crate::net_frame::flush_reconcile(&mut net);
     let ticks = advance(&net, delta);
     if truth(&mut host, "_covered") {
         return;
@@ -229,7 +229,7 @@ pub(super) fn look_at_me(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: 
     let Some(command) = held(&host, "command_override").or(sampled) else {
         return;
     };
-    net.call("flush_reconcile", &[]);
+    crate::net_frame::flush_reconcile(&mut net);
     let ticks = advance(&net, delta);
     send(&net, &mut bridge, ticks, &command, &[]);
 }

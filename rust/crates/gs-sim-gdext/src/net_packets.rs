@@ -134,7 +134,7 @@ fn read_snapshot(
     note_probe(probe, &name("snapshot"), false, size);
     let head = net_say::read(reader, |r| (r.read_bits(32), r.read_bits(12)));
     let Some((tick, count)) = head else {
-        stats.call("note_decode_failure", &[]);
+        add(&mut stats, "decode_failures", 1);
         let code = "parse".to_variant();
         return fail(result, &code, "Truncated snapshot header.");
     };
@@ -186,7 +186,7 @@ fn refused(
 ) -> Option<Variant> {
     let config = object(manager, "config")?;
     if size > whole(&config, "max_client_payload") {
-        stats.call("note_decode_failure", &[]);
+        add(stats, "decode_failures", 1);
         let detail = format!("{size} bytes from peer {from}");
         let code = "invalid".to_variant();
         let said = "Payload from a client is too large.";
@@ -196,7 +196,7 @@ fn refused(
     if limiter.call("allow", &[from.to_variant()]).booleanize() {
         return None;
     }
-    stats.call("note_rate_limited", &[]);
+    add(stats, "rate_limited", 1);
     let detail = format!("peer {from}");
     let code = "rate_limited".to_variant();
     let said = "Peer is sending too fast.";
@@ -334,9 +334,9 @@ impl GSSimNetPackets {
             // play. It is reported through `peer_schema_refused`, not as noise.
             let code = decoded.call("code", &[]).stringify().to_string();
             if code == "forbidden" {
-                stats.call("note_direction_violation", &[]);
+                add(&mut stats, "direction_violations", 1);
             } else if code != "version" {
-                stats.call("note_decode_failure", &[]);
+                add(&mut stats, "decode_failures", 1);
             }
             return decoded;
         }

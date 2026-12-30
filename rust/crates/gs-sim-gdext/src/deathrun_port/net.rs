@@ -153,7 +153,7 @@ impl GSSimDeathrunNet {
         // One predicted player; the course is posed by its own controller at each tick it simulates.
         if m::int(&bridge, "_client_ticked_for") != tick {
             bridge.set("_client_ticked_for", &tick.to_variant());
-            net.call("predict_tick", &[tick.to_variant(), packet.to_variant()]);
+            crate::net_frame::predict_tick(&mut net, tick, &packet.to_variant());
             m::add(&mut game, "phase_elapsed", dt);
             if running.as_slice().contains(&m::int(&game, "phase")) {
                 m::add(&mut game, "run_elapsed", dt);

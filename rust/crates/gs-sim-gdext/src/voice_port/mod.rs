@@ -384,7 +384,7 @@ impl GSSimVoicePlayback {
         ) else {
             return none;
         };
-        let frame_samples = config.clone().call("frame_samples", &[]);
+        let frame_samples = frame_samples(&config).to_variant();
         let Some(mut jitter) = object(&jitter_script.call("new", &[frame_samples, codec.clone()]))
         else {
             return none;
@@ -478,6 +478,11 @@ fn object(value: &Variant) -> Option<Gd<Object>> {
 }
 
 /// An int or float property as a float.
+/// `GSVoiceConfig.frame_samples`: the samples one frame of speech holds.
+fn frame_samples(config: &Gd<Object>) -> i64 {
+    (real(config, "sample_rate") * real(config, "frame_ms") / 1000.0).round() as i64
+}
+
 fn real(of: &Gd<Object>, name: &str) -> f64 {
     let v = of.get(name);
     v.try_to::<f64>()
@@ -530,8 +535,7 @@ impl GSSimVoiceRouter {
             refuse(&mut router, "refused_disabled", "disabled");
             return result.call("success", &[0.to_variant()]);
         }
-        let frame = object(&router.get("config"))
-            .and_then(|mut c| c.call("frame_samples", &[]).try_to::<i64>().ok());
+        let frame = object(&router.get("config")).map(|config| frame_samples(&config));
         let max_samples = frame.map_or(4096, |f| f * 4);
         let out = self.relay(
             router.clone(),
@@ -983,7 +987,7 @@ impl GSSimVoiceCapture {
             return;
         };
         let mut encoder = object(&manager, "_encoder");
-        let frame_samples = config.clone().call("frame_samples", &[]).to::<i64>();
+        let frame_samples = frame_samples(&config);
         let frame_ms = config.get("frame_ms").try_to::<f64>().unwrap_or(0.0);
         let codec_id = config.get("codec_id").to_string();
 

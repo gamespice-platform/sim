@@ -366,7 +366,7 @@ impl GSSimZzFrame {
         let mut net = obj(c, "net");
         let networked = net.as_mut().is_some_and(|n| asks(n, "is_running"));
         if let Some(net) = net.as_mut().filter(|_| networked) {
-            net.call("interpolate_frame", &[(-1.0_f64).to_variant()]);
+            crate::net_frame::interpolate_frame(net);
         }
         // Your own player is drawn at the clock's render alpha, not the engine's fraction.
         if let Some(mut controller) = player.as_ref().and_then(|p| obj(p, "controller")) {

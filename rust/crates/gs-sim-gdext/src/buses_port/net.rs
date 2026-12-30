@@ -159,7 +159,7 @@ impl GSSimBusesNet {
         // One predicted player, and nothing else: crates and buses are drawn from snapshots.
         if m::int(&bridge, "_client_ticked_for") != tick {
             bridge.set("_client_ticked_for", &tick.to_variant());
-            net.call("predict_tick", &[tick.to_variant(), packet.to_variant()]);
+            crate::net_frame::predict_tick(&mut net, tick, &packet.to_variant());
             m::add(&mut game, "round_elapsed", dt);
         }
     }
