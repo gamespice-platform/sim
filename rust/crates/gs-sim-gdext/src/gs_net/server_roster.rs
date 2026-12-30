@@ -105,6 +105,10 @@ pub(crate) fn offer_to(buffer: &mut Gd<Object>, input: &Gd<Object>, measure: boo
     held.call("insert", &[(index as i64).to_variant(), input.to_variant()]);
     let capacity = int(buffer, "capacity").max(0);
     for _ in 0..(inputs.len() as i64 - capacity).max(0) {
+        // A command the simulation never took: whoever queued it may still want its trigger.
+        if tick_at(&inputs, 0) > consumed {
+            add(buffer, "overflow_count");
+        }
         held.call("pop_front", &[]);
     }
     if let Some(mut mirror) = mirror_of(buffer) {
