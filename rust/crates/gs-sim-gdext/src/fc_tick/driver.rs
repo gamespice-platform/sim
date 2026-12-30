@@ -9,7 +9,10 @@ use super::bot_commands::count_at;
 use super::client_bits::GSSimFcClientBits;
 use super::game::GSSimFcTickGame;
 use super::probe::Probe;
-use super::{driver_parts, falls_air, float, gun_turn, int, object, path, world_pass};
+use super::vehicles::GSSimFcTickVehicles;
+use super::{
+    driver_parts, falls_air, float, gun_turn, int, object, path, vehicles_after, world_pass,
+};
 
 /// Fatal Contact's server tick.
 #[derive(GodotClass)]
@@ -72,8 +75,20 @@ impl GSSimFcDriver {
             shots,
         };
         let vehicles = object(&turn.game, "vehicles");
-        if let Some(mut vehicles) = vehicles.clone() {
-            vehicles.call("before_players", &[turn.commands.clone()]);
+        let drives = GSSimFcTickVehicles {};
+        if let Some(vehicles) = &vehicles
+            && object(vehicles, "_rides").is_some()
+        {
+            drives.before_players(
+                vehicles.clone(),
+                turn.commands.clone(),
+                vehicles.get("_chores"),
+                vehicles.get("_command_script"),
+                vehicles
+                    .get("_launcher")
+                    .try_to()
+                    .unwrap_or_else(|_| Callable::invalid()),
+            );
         }
         let started = Probe::now();
         // A part missing in the players' loop costs that loop; the match goes on.
@@ -89,11 +104,8 @@ impl GSSimFcDriver {
             world_pass::shoot_toys(turn.game.clone(), turn.shots.clone());
             walks.respawn_in_warmup(turn.game.clone(), self.warmup.get());
         }
-        if let Some(mut vehicles) = vehicles {
-            vehicles.call(
-                "after_players",
-                &[turn.delta.to_variant(), turn.shots.clone()],
-            );
+        if let Some(vehicles) = &vehicles {
+            vehicles_after::run(&drives, vehicles, turn.delta, &turn.shots);
         }
         turn.fire();
         let Turn {
@@ -180,8 +192,13 @@ impl Turn {
         let game = &mut self.game;
         let ids = roster_ids(game);
         let count = ids.call("size", &[]);
-        let surfing = object(game, "surf_rides")
-            .is_some_and(|mut rides| rides.call("begin_tick", &[]).booleanize());
+        let surfing = object(game, "surf_rides").is_some_and(|rides| {
+            object(&rides, "_native").is_some_and(|mut native| {
+                native
+                    .call("begin_tick", &[rides.to_variant()])
+                    .booleanize()
+            })
+        });
         game.set("_surf_after", &surfing.to_variant());
         let mut rows = game.get("_batch_rows").try_to::<PackedInt32Array>().ok()?;
         let pairs = game.get("_batch_pairs");

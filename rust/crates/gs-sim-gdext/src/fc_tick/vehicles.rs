@@ -19,7 +19,7 @@ pub struct GSSimFcTickVehicles {}
 impl GSSimFcTickVehicles {
     /// Answers the asks, seats and drives the riders, gives the riding bots their minds and walks the others to seats.
     #[func]
-    fn before_players(
+    pub(super) fn before_players(
         &self,
         mut owner: Gd<Object>,
         commands: Variant,
@@ -97,7 +97,7 @@ impl GSSimFcTickVehicles {
 
     /// Takes down the vehicles that left the map and the players who fell from it.
     #[func]
-    fn lose_the_strays(
+    pub(super) fn lose_the_strays(
         &self,
         mut owner: Gd<Object>,
         damage_script: Variant,
@@ -151,7 +151,7 @@ impl GSSimFcTickVehicles {
 
     /// The fast vehicles against the players on foot.
     #[func]
-    fn run_over(
+    pub(super) fn run_over(
         &self,
         mut people: Gd<Object>,
         delta: f64,
@@ -214,6 +214,20 @@ impl GSSimFcTickVehicles {
                 weapon,
             );
         }
+    }
+
+    /// The tick's shots against the hulls.
+    #[func]
+    fn shoot(&self, owner: Gd<Object>, shots: Variant) {
+        crate::calls::hit("GSSimFcTickVehicles.shoot");
+        super::vehicles_after::shoot(&owner, shots);
+    }
+
+    /// Whether an aircraft is out of the sky box, told to the owner when it changes.
+    #[func]
+    fn watch_sky(&self, mut owner: Gd<Object>) {
+        crate::calls::hit("GSSimFcTickVehicles.watch_sky");
+        super::vehicles_after::watch_sky(&mut owner);
     }
 
     /// The bots' route to a seat: `null` to ask again later, empty when only a surf ride or a ladder leads there.

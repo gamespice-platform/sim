@@ -4,7 +4,7 @@
 use godot::prelude::*;
 
 use super::probe::Probe;
-use super::{falls_air, int, object};
+use super::{falls_air, float, int, object};
 
 pub(super) fn run(
     walks: &super::game::GSSimFcTickGame,
@@ -126,10 +126,29 @@ fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
         stats.call("apply_pending", &[]);
         probe.lap("st_apply", lap);
     }
-    for name in ["surf_rides", "demo_stats"] {
-        if let Some(mut system) = object(game, name) {
-            system.call("process", dt);
-        }
+    if let Some(rides) = object(game, "surf_rides")
+        && let Some(mut native) = object(&rides, "_native")
+    {
+        native.call("process", &[rides.to_variant(), dt[0].clone()]);
+    }
+    if let Some(stats) = object(game, "demo_stats") {
+        write_demo_stats(stats, float(&dt[0]));
+    }
+}
+
+/// The recorder writes its queue; while it is on, the shown numbers are asked again every `refresh_interval`.
+fn write_demo_stats(mut stats: Gd<Object>, delta: f64) {
+    let Some(mut recorder) = object(&stats, "recorder") else {
+        return;
+    };
+    recorder.call("process", &[delta.to_variant()]);
+    if !recorder.call("is_on", &[]).booleanize() {
+        return;
+    }
+    let since = float(&stats.get("_since_refresh")) + delta;
+    stats.set("_since_refresh", &since.to_variant());
+    if since >= float(&stats.get("refresh_interval")) {
+        stats.call("_refresh_soon", &[]);
     }
 }
 

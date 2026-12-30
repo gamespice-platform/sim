@@ -96,6 +96,23 @@ impl GSSimFcSideBits {
         )
     }
 
+    /// fc_disasters.gd: the living players, for the disasters' pushes and damage.
+    #[func]
+    fn living(&self, game: Option<Gd<Object>>) -> Array<Gd<Node3D>> {
+        crate::calls::hit("GSSimFcSideBits.living");
+        let mut out = Array::new();
+        let players = game.and_then(|game| game.get("_players").try_to::<AnyDictionary>().ok());
+        for (_, player) in players.iter().flat_map(|players| players.iter_shared()) {
+            let Ok(player) = player.try_to::<Gd<Node3D>>() else {
+                continue;
+            };
+            if super::alive(&player.clone().upcast()) {
+                out.push(&player);
+            }
+        }
+        out
+    }
+
     /// fc_killview_server.gd: a living player with a body to look out of.
     #[func]
     fn alive(&self, player: Gd<Object>) -> bool {

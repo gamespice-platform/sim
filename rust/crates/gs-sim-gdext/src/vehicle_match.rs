@@ -362,7 +362,7 @@ impl GSSimVehicleMatch {
     /// Every rider onto its seat after the players moved: the body stands where the seat is, a sitter in an open seat
     /// has its feet under it and is folded as a crouch, so a shot at the drawn body lands.
     #[func]
-    fn seat(seated: AnyDictionary, players: AnyArray, vehicles: AnyArray) {
+    pub(crate) fn seat(seated: AnyDictionary, players: AnyArray, vehicles: AnyArray) {
         crate::calls::hit("GSSimVehicleMatch.seat");
         let players = by_id(&players, "player_id");
         let vehicles = by_id(&vehicles, "instance_id");
@@ -448,7 +448,7 @@ impl GSSimVehicleMatch {
     /// Whether any aircraft of `vehicles` is out of the sky box: over its ceiling or past a side, both `edge` metres in.
     /// An aircraft's ground rays look at `outside_mask` out there and at the world (1) inside.
     #[func]
-    fn watch_sky(vehicles: AnyArray, sky: Aabb, edge: f64, outside_mask: i64) -> bool {
+    pub(crate) fn watch_sky(vehicles: AnyArray, sky: Aabb, edge: f64, outside_mask: i64) -> bool {
         crate::calls::hit("GSSimVehicleMatch.watch_sky");
         let (low, high) = (sky.position, sky.end());
         let mut open = false;

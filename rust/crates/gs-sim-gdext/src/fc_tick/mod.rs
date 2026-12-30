@@ -33,6 +33,7 @@ mod roles;
 mod side_bits;
 mod vehicle_view;
 mod vehicles;
+mod vehicles_after;
 mod view;
 mod weapon_names;
 mod world;
