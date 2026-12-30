@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use godot::builtin::{AnyDictionary, VarArray};
 use godot::prelude::*;
 
-use crate::names::{held, names, read};
+use crate::names::{held, names, read, read_array, read_dict};
 
 /// A trip's state while its truck is on the way.
 const DRIVING: i64 = 1;
@@ -18,8 +18,32 @@ names!(Keys {
     trip,
     route_id,
     state,
-    distance
+    distance,
+    manager,
+    authority,
+    _pending,
+    _game,
+    hazards,
+    routes,
+    drivers,
+    seed_value,
+    config,
+    stage_hazards,
+    _strike,
+    _setup_sites,
+    _warn,
 });
+
+/// A number of the hazards' settings.
+fn setting(of: &AnyDictionary, key: &str, stock: f64) -> f64 {
+    of.get(&key.to_variant())
+        .and_then(|v| {
+            v.try_to::<f64>()
+                .or_else(|_| v.try_to::<i64>().map(|n| n as f64))
+                .ok()
+        })
+        .unwrap_or(stock)
+}
 
 struct Site {
     kind: StringName,
@@ -34,10 +58,80 @@ pub struct GSSimDeliveryHazards {
     sites: HashMap<StringName, Vec<Site>>,
     /// Seconds a site still rests, by route, kind and number. Kept while the sites are told again.
     resting: HashMap<(StringName, StringName, i64), f64>,
+    /// What the sites were told from: the settings, the roads, the seed and whether hazards are on.
+    told: Option<(u32, u32, i64, bool)>,
 }
 
 #[godot_api]
 impl GSSimDeliveryHazards {
+    /// One tick of the stage hazards, server side, for `owner` (`DdDisasters`): `_strike` for each warning that has run
+    /// out, `_setup_sites` when the settings, the seed or a road changed, and `_warn` for each site a truck came up to.
+    #[func(gd_self)]
+    fn step(mut this: Gd<Self>, mut owner: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimDeliveryHazards.step");
+        // No borrow is held across the calls: they tell the sites here.
+        let k = Keys::default();
+        let Some(manager) = held::<Object>(&owner, &k.manager) else {
+            return;
+        };
+        let Some(game) = held::<Object>(&owner, &k._game) else {
+            return;
+        };
+        if !read::<bool>(&manager, &k.authority) {
+            return;
+        }
+
+        // Backwards, for the ones that leave. Empty but for a few seconds a stage.
+        let mut pending = read_array(&owner, &k._pending);
+        for i in (0..pending.len()).rev() {
+            let Ok(mut row) = pending.at(i).try_to::<VarDictionary>() else {
+                continue;
+            };
+            let left = row
+                .get("left")
+                .and_then(|v| v.try_to::<f64>().ok())
+                .unwrap_or(0.0)
+                - delta;
+            row.set("left", left);
+            if left <= 0.0 {
+                pending.remove(i);
+                owner.call(&k._strike, &[row.to_variant()]);
+            }
+        }
+
+        let hazards = read_dict(&owner, &k.hazards);
+        let routes = read_dict(&game, &k.routes);
+        let on = held::<Object>(&game, &k.config)
+            .is_some_and(|config| read::<bool>(&config, &k.stage_hazards));
+        let told = Some((
+            hazards.hash_u32(),
+            routes.hash_u32(),
+            read::<i64>(&game, &k.seed_value),
+            on,
+        ));
+        if this.bind().told != told {
+            this.bind_mut().told = told;
+            owner.call(&k._setup_sites, &[]);
+        }
+
+        let due = this.bind_mut().due(
+            read_dict(&game, &k.drivers),
+            setting(&hazards, "lead_metres", 110.0),
+            setting(&hazards, "cooldown_seconds", 120.0),
+            delta,
+        );
+        for row in due.iter_shared() {
+            let Ok(row) = row.try_to::<VarArray>() else {
+                continue;
+            };
+            let road = routes.get(&row.at(0)).unwrap_or_default();
+            owner.call(
+                &k._warn,
+                &[row.at(0), road, row.at(1), row.at(3), row.at(2)],
+            );
+        }
+    }
+
     /// Forgets the sites, for a changed config or road; the rests go on.
     #[func]
     fn clear_sites(&mut self) {
