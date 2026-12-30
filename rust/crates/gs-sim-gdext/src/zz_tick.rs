@@ -1,0 +1,541 @@
+//! `GSSimZzTick`: Zombie Zone's server and offline world tick, whole in one call. The order is `zz_game.gd`'s; the state
+//! stays the script's fields, and a script method runs only where a part is the game's or a mod's to say.
+
+use std::cell::RefCell;
+
+use godot::builtin::AnyArray;
+use godot::classes::{Engine, ProjectSettings, ResourceLoader, Time};
+use godot::prelude::*;
+
+use crate::game_frame::{float, num, obj};
+
+pub(crate) type Obj = Gd<Object>;
+
+/// `ZzGame.Phase.IDLE`.
+const IDLE: i64 = 0;
+/// The carry rules' enum in their script's constants; its `DROP` is read there.
+const OVER_LIMIT: &str = "OverLimit";
+
+thread_local! {
+    static COSTS: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
+    static DAMAGE: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
+}
+
+pub(crate) fn as_obj(value: &Variant) -> Option<Obj> {
+    let held = value.try_to::<Option<Obj>>().ok().flatten();
+    held.filter(|o| o.is_instance_valid())
+}
+pub(crate) fn flag(of: &Obj, name: &str) -> bool {
+    of.get(name).booleanize()
+}
+pub(crate) fn int(of: &Obj, name: &str) -> i64 {
+    float(&of.get(name)) as i64
+}
+pub(crate) fn name(of: &str) -> Variant {
+    StringName::from(of).to_variant()
+}
+pub(crate) fn rows(value: &Variant) -> Vec<Variant> {
+    value
+        .try_to::<AnyArray>()
+        .map(|a| a.iter_shared().collect())
+        .unwrap_or_default()
+}
+pub(crate) fn usec() -> i64 {
+    Time::singleton().get_ticks_usec() as i64
+}
+
+/// The script of the project's global class `name`.
+pub(crate) fn global(name: &str) -> Option<Obj> {
+    let path = ProjectSettings::singleton()
+        .get_global_class_list()
+        .iter_shared()
+        .find(|row| row.get("class").is_some_and(|c| c.stringify() == name))
+        .and_then(|row| row.get("path"))?;
+    ResourceLoader::singleton()
+        .load(&path.stringify())
+        .map(|script| script.upcast::<Object>())
+}
+
+type Kept = std::thread::LocalKey<RefCell<Option<Option<Obj>>>>;
+
+/// [`global`], looked up once a thread.
+fn kept(at: &'static Kept, name: &str) -> Option<Obj> {
+    at.with(|kept| {
+        kept.borrow_mut()
+            .get_or_insert_with(|| global(name))
+            .clone()
+    })
+}
+
+/// `GSFrameCost`, or None while nobody measures: then a section costs nothing.
+struct Costs(Option<Obj>);
+
+impl Costs {
+    fn read() -> Self {
+        let script = kept(&COSTS, "GSFrameCost");
+        Self(script.filter(|s| flag(s, "enabled")))
+    }
+
+    fn now(&self) -> i64 {
+        if self.0.is_some() { usec() } else { 0 }
+    }
+
+    fn add(&mut self, system: &str, since: i64) {
+        if let Some(script) = self.0.as_mut() {
+            script.call("add", &[name(system), since.to_variant()]);
+        }
+    }
+}
+
+/// Calls `method` on `game`'s part `part` when there is one.
+fn part(game: &Obj, part: &str, method: &str, with: &[Variant]) {
+    if let Some(mut part) = obj(game, part) {
+        part.call(method, with);
+    }
+}
+
+fn open_gate(game: &Obj) {
+    part(game, "tick_gate", "open", &[]);
+}
+
+fn walk_players(game: &Obj, delta: f64, bodies_only: bool) {
+    let with = [
+        game.to_variant(),
+        game.get("_tick"),
+        delta.to_variant(),
+        bodies_only.to_variant(),
+    ];
+    part(game, "player_rows", "step", &with);
+}
+
+fn step(game: &mut Obj, delta: f64) {
+    let mut costs = Costs::read();
+    let tick = game.get("_tick");
+    let seconds = delta.to_variant();
+    let authoritative = flag(game, "authoritative");
+    let mut began = costs.now();
+    let with = [game.to_variant(), seconds.clone()];
+    part(game, "_rules", "advance_phase", &with);
+    costs.add("zz.phase", began);
+    if authoritative {
+        part(game, "bots", "drive", std::slice::from_ref(&seconds));
+    }
+    part(game, "pins", "steer", std::slice::from_ref(&seconds));
+    began = costs.now();
+    walk_players(game, delta, false);
+    costs.add("zz.players", began);
+    began = costs.now();
+    if weapons(game) {
+        costs.add("zz.weapons", began);
+    }
+    if let Some(mut flights) = obj(game, "ballistics").and_then(|b| obj(&b, "native")) {
+        flights.call("step", &[float(&tick).to_variant()]);
+    }
+    if let Some(mut mechanics) = obj(game, "map").and_then(|map| obj(&map, "mechanics")) {
+        began = costs.now();
+        mechanics.call("step", std::slice::from_ref(&tick));
+        costs.add("zz.mechanics", began);
+        if authoritative {
+            let with = [game.to_variant(), game.get("_ui_bits")];
+            part(game, "_ticks", "feed_map_uis", &with);
+        }
+    }
+    if authoritative {
+        world(game, delta, &mut costs);
+    }
+    if let Some(mut combat) = obj(game, "combat") {
+        began = costs.now();
+        combat.call("tick", &[tick.clone(), seconds]);
+        costs.add("zz.combat", began);
+    }
+    part(game, "spectate", "advance", std::slice::from_ref(&tick));
+    if int(game, "phase") == IDLE && !game.call("sides_are_playable", &[]).booleanize() {
+        return;
+    }
+    part(game, "match_node", "tick", &[tick]);
+}
+
+/// The server's half: everything but the survivors, their weapons and the map's mechanics.
+fn world(game: &mut Obj, delta: f64, costs: &mut Costs) {
+    let seconds = [delta.to_variant()];
+    let mut began = costs.now();
+    toys(game, delta);
+    part(game, "crates", "tick", &seconds);
+    costs.add("zz.toys", began);
+    if let Some(mut props) = obj(game, "map").and_then(|map| obj(&map, "phys_props")) {
+        began = costs.now();
+        let bodies = obj(game, "horde").map_or_else(Variant::nil, |h| h.get("bodies_native"));
+        let bash = obj(game, "config").map_or_else(Variant::nil, |c| c.get("barricade_bash"));
+        props.call(
+            "step",
+            &[
+                delta.to_variant(),
+                game.get("players"),
+                bodies,
+                bash,
+                game.get("weather"),
+            ],
+        );
+        costs.add("zz.phys_props", began);
+    }
+    horde(game, delta);
+    began = costs.now();
+    part(game, "pins", "advance", &seconds);
+    let with = [game.get("_tick"), delta.to_variant()];
+    part(game, "weapon_layer", "knife_tick", &with);
+    costs.add("zz.pins", began);
+    if obj(game, "hazards").is_some() {
+        began = costs.now();
+        part(game, "hazards", "tick", &seconds);
+        part(game, "sky", "tick", &seconds);
+        part(game, "grenades", "tick", &[]);
+        costs.add("zz.hazards", began);
+    }
+    if obj(game, "turrets").is_some() {
+        began = costs.now();
+        part(game, "turrets", "tick", &seconds);
+        costs.add("zz.turrets", began);
+    }
+    began = costs.now();
+    part(game, "boxes", "tick", &seconds);
+    part(game, "loot", "tick", &seconds);
+    part(game, "spawners", "tick", &[]);
+    costs.add("zz.items", began);
+    began = costs.now();
+    bodies(game, delta);
+    costs.add("zz.bodies", began);
+}
+
+/// The horde's tick, or with `horde_per_frame` one longer tick a drawn frame. Ticks beyond the cap are dropped: under a
+/// slow frame the crowd slows instead of spiralling.
+fn horde(game: &mut Obj, delta: f64) {
+    let Some(mut horde) = obj(game, "horde") else {
+        return;
+    };
+    let most = obj(game, "config").map_or(0, |c| int(&c, "horde_frame_ticks"));
+    if most <= 0 || !flag(game, "horde_per_frame") || flag(game, "external_tick") {
+        horde.call("tick", &[delta.to_variant()]);
+        return;
+    }
+    let owed = (int(game, "_horde_owed") + 1).min(most);
+    game.set("_horde_owed", &owed.to_variant());
+    let frame = Engine::singleton().get_process_frames() as i64;
+    if frame == int(game, "_horde_frame") {
+        return;
+    }
+    game.set("_horde_frame", &frame.to_variant());
+    let began = usec();
+    horde.call("tick", &[delta.to_variant(), owed.to_variant()]);
+    game.set("horde_frame_us", &(usec() - began).to_variant());
+    game.set("_horde_owed", &0i64.to_variant());
+}
+
+/// Every survivor against the map's toys after they moved, then the toys' own tick and who they roll into.
+fn toys(game: &mut Obj, delta: f64) {
+    let Some(mut toys) = obj(game, "map").and_then(|map| obj(&map, "toys")) else {
+        return;
+    };
+    if float(&toys.call("count", &[])) == 0.0 {
+        return;
+    }
+    let with = [game.get("players"), toys.to_variant()];
+    part(game, "walkers", "push_survivors", &with);
+    let mask = game.call("world_mask", &[]);
+    let with = [toys.to_variant(), game.to_variant(), mask];
+    part(game, "prop_carry", "advance", &with);
+    toys.call("advance", &[delta.to_variant()]);
+    roll_survivors(game, delta);
+}
+
+/// Whether any rolling kind of toy is past the speed that hurts; false is the usual tick.
+fn moving_fast(game: &Obj, toys: &Obj) -> bool {
+    let slowest = |rule: &str| obj(game, rule).map_or(f64::INFINITY, |r| num(&r, "min_speed"));
+    let floor = slowest("rolling").min(slowest("rolling_zombies"));
+    obj(game, "walkers").is_some_and(|mut walkers| {
+        walkers
+            .call("any_fast", &[toys.get("toys"), floor.to_variant()])
+            .booleanize()
+    })
+}
+
+fn scan(game: &Obj, rule: &str, toys: &Obj, victims: Variant, delta: f64) -> Vec<VarDictionary> {
+    let Some(mut rule) = obj(game, rule) else {
+        return Vec::new();
+    };
+    let hits = rule.call("scan", &[toys.to_variant(), victims, delta.to_variant()]);
+    rows(&hits)
+        .iter()
+        .filter_map(|hit| hit.try_to::<VarDictionary>().ok())
+        .collect()
+}
+
+/// A barrel's blow on `victim`, credited to nobody.
+fn blow(game: &Obj, combat: &mut Obj, victim: Variant, amount: f64) -> Option<Obj> {
+    let kind = combat.call("damage_type", &[name("strike")]);
+    let made = kept(&DAMAGE, "GSDamage")?.call(
+        "make",
+        &[0i64.to_variant(), victim, amount.to_variant(), kind],
+    );
+    let mut damage = as_obj(&made)?;
+    damage.set("tick", &game.get("_tick"));
+    damage.set("weapon_id", &name("barrel"));
+    Some(damage)
+}
+
+fn read(hit: &VarDictionary, key: &str) -> Variant {
+    hit.get(key).unwrap_or_default()
+}
+
+fn roll_survivors(game: &mut Obj, delta: f64) {
+    let Some(toys) = obj(game, "map").and_then(|map| obj(&map, "toys")) else {
+        return;
+    };
+    if !moving_fast(game, &toys) {
+        // Still advances the cooldown clocks; no victim list for 100 players and 250 zombies a tick.
+        for rule in ["rolling", "rolling_zombies"] {
+            scan(game, rule, &toys, VarArray::new().to_variant(), delta);
+        }
+        return;
+    }
+    let players = game.get("players");
+    let victims = obj(game, "walkers").map_or_else(Variant::nil, |mut w| {
+        w.call("survivor_victims", std::slice::from_ref(&players))
+    });
+    for hit in scan(game, "rolling", &toys, victims, delta) {
+        let Some(mut player) = as_obj(&players.call("get", &[read(&hit, "victim")])) else {
+            continue;
+        };
+        let amount = float(&read(&hit, "damage"));
+        let Some(mut combat) = obj(game, "combat") else {
+            return;
+        };
+        let Some(mut damage) = blow(game, &mut combat, player.get("entity_id"), amount) else {
+            continue;
+        };
+        let mut why = VarDictionary::new();
+        why.set("why", StringName::from("hazard"));
+        damage.set("context", &why.to_variant());
+        combat.call("apply_damage", &[damage.to_variant()]);
+        let feet = player.call("feet", &[]);
+        let told = [player.get("player_id"), amount.to_variant(), feet];
+        game.emit_signal("player_hurt", &told);
+    }
+    if obj(game, "config").is_some_and(|c| flag(&c, "roll_damage_zombies")) {
+        roll_zombies(game, &toys, delta);
+    }
+}
+
+/// The same barrel against commons and specials, on its own cooldown clock.
+fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
+    let Some(mut horde) = obj(game, "horde") else {
+        return;
+    };
+    let Some(mut spawner) = obj(&horde, "spawner") else {
+        return;
+    };
+    let all = spawner.call("all_npcs", &[]);
+    let victims = obj(game, "walkers").map_or_else(Variant::nil, |mut w| {
+        w.call("zombie_victims", std::slice::from_ref(&all))
+    });
+    for hit in scan(game, "rolling_zombies", toys, victims, delta) {
+        let Some(mut npc) = as_obj(&read(&hit, "victim")) else {
+            continue;
+        };
+        let entity = horde.call("entity_id_for", &[npc.to_variant()]);
+        if float(&entity) == 0.0 {
+            continue;
+        }
+        let Some(mut combat) = obj(game, "combat") else {
+            return;
+        };
+        let amount = float(&read(&hit, "damage"));
+        let Some(mut damage) = blow(game, &mut combat, entity, amount) else {
+            continue;
+        };
+        damage.set("point", &npc.call("position", &[]));
+        damage.set("direction", &read(&hit, "direction"));
+        combat.call("apply_damage", &[damage.to_variant()]);
+    }
+}
+
+/// Bleeding, limping, borrowed health, bile, burning, the rescue and the footing net; the rules are told only who died,
+/// was rescued or fell out.
+fn bodies(game: &mut Obj, delta: f64) {
+    let Some(mut table) = obj(game, "bodies") else {
+        return;
+    };
+    let nowhere = f64::NEG_INFINITY.to_variant();
+    let map = obj(game, "map");
+    let plane = map.as_ref().map_or_else(
+        || nowhere.clone(),
+        |map| {
+            obj(game, "footing").map_or_else(
+                || nowhere.clone(),
+                |mut footing| footing.call("floor_plane", &[map.to_variant()]),
+            )
+        },
+    );
+    let kill = map.map_or(nowhere, |mut map| map.call("kill_height", &[]));
+    let slow = obj(game, "hazards")
+        .and_then(|h| obj(&h, "pool"))
+        .map_or_else(|| VarDictionary::new().to_variant(), |p| p.get("_slow"));
+    let now = int(game, "_tick") as f64 / int(game, "tick_rate").max(1) as f64;
+    let told = table.call(
+        "advance",
+        &[
+            game.to_variant(),
+            slow,
+            now.to_variant(),
+            delta.to_variant(),
+            plane,
+            kill,
+        ],
+    );
+    for told in rows(&told).chunks_exact(3) {
+        game.call("_body_told", told);
+    }
+}
+
+/// Everybody's guns; false in a world without combat.
+fn weapons(game: &mut Obj) -> bool {
+    if obj(game, "combat").is_none() {
+        return false;
+    }
+    carry(game);
+    let held = game.get("ui_holders").call("values", &[]);
+    let with = [game.to_variant(), held, game.get("_tick")];
+    part(game, "arms", "step", &with);
+    true
+}
+
+/// Follows the carry rules: a player whose load or whose rules changed drops what is over the limit and is weighed.
+fn carry(game: &mut Obj) {
+    let Some(mut carry) = obj(game, "carry") else {
+        return;
+    };
+    let rules = carry.call("sync", &[game.get("config"), game.get("boxes")]);
+    let Some(mut watch) = obj(&carry, "watch") else {
+        return;
+    };
+    let due = rows(&watch.call("due", &[game.get("players"), rules]));
+    if due.is_empty() {
+        return;
+    }
+    let drops = obj(&carry, "carry").is_some_and(|c| flag(&c, "enabled") && drops(&c));
+    for player in due {
+        let Some(mut arsenal) = as_obj(&player)
+            .and_then(|p| obj(&p, "weapons"))
+            .and_then(|w| obj(&w, "arsenal"))
+        else {
+            continue;
+        };
+        if drops {
+            for dropped in rows(&arsenal.call("enforce_limit", &[])) {
+                game.call("_too_heavy", &[player.clone(), dropped]);
+            }
+        }
+        game.call("_weigh", &[player, arsenal.to_variant()]);
+    }
+}
+
+/// Whether the carry rules `carry` drop what is over the limit.
+fn drops(carry: &Obj) -> bool {
+    let named = carry
+        .get_script()
+        .map(|s| s.get_script_constant_map())
+        .and_then(|all| all.get(OVER_LIMIT))
+        .and_then(|modes| modes.try_to::<VarDictionary>().ok())
+        .and_then(|modes| modes.get("DROP"));
+    named.is_some_and(|drop| float(&drop) == num(carry, "over_limit"))
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimZzTick {}
+
+#[godot_api]
+impl GSSimZzTick {
+    /// `ZzGame._physics_process`: one tick a world that counts its own ticks runs.
+    #[func]
+    fn physics(game: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzTick.physics");
+        if flag(&game, "authoritative")
+            && !flag(&game, "external_tick")
+            && obj(&game, "match_node").is_some()
+        {
+            Self::counted(game, delta);
+        }
+    }
+
+    /// `ZzGame.simulate`: one tick, counted by the world. Under a cover the bodies move and settle and nothing else happens.
+    #[func]
+    fn simulate(game: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzTick.simulate");
+        Self::counted(game, delta);
+    }
+
+    /// `ZzGame.tick_once`: one tick, numbered by the netcode.
+    #[func]
+    fn tick_once(mut game: Obj, tick: i64) {
+        crate::calls::hit("GSSimZzTick.tick_once");
+        open_gate(&game);
+        if obj(&game, "match_node").is_none() {
+            return;
+        }
+        game.set("_tick", &tick.to_variant());
+        let rate = int(&game, "tick_rate").max(1);
+        step(&mut game, 1.0 / rate as f64);
+    }
+
+    /// The map's toys alone, for a tool.
+    #[func]
+    fn toys(mut game: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzTick.toys");
+        toys(&mut game, delta);
+    }
+
+    /// Who the rolling toys run into, for a tool.
+    #[func]
+    fn roll(mut game: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzTick.roll");
+        roll_survivors(&mut game, delta);
+    }
+
+    /// The survivors' bodies alone, for a tool.
+    #[func]
+    fn bodies(mut game: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzTick.bodies");
+        bodies(&mut game, delta);
+    }
+
+    /// The carry rules and everybody's guns alone, for a tool.
+    #[func]
+    fn weapons(mut game: Obj) {
+        crate::calls::hit("GSSimZzTick.weapons");
+        weapons(&mut game);
+    }
+
+    /// The carry rules alone, for a tool.
+    #[func]
+    fn carry(mut game: Obj) {
+        crate::calls::hit("GSSimZzTick.carry");
+        carry(&mut game);
+    }
+}
+
+impl GSSimZzTick {
+    fn counted(mut game: Obj, delta: f64) {
+        let began = usec();
+        let tick = int(&game, "_tick") + 1;
+        game.set("_tick", &tick.to_variant());
+        open_gate(&game);
+        let held = game.get("hold_clock").try_to::<Callable>();
+        if held.is_ok_and(|held| held.is_valid() && held.call(&[]).booleanize()) {
+            walk_players(&game, delta, true);
+        } else {
+            step(&mut game, delta);
+        }
+        let total = int(&game, "tick_us_total") + usec() - began;
+        game.set("tick_us_total", &total.to_variant());
+    }
+}

@@ -1083,6 +1083,7 @@ mod zz_bullet_wire;
 #[cfg(feature = "survivors")]
 mod zz_carry_watch;
 mod zz_client_fx;
+mod zz_client_tick;
 #[cfg(feature = "zombie")]
 mod zz_disasters;
 #[cfg(all(feature = "survivors", feature = "present"))]
@@ -1092,6 +1093,7 @@ mod zz_gait;
 #[cfg(feature = "zombie")]
 mod zz_hands;
 mod zz_holds;
+mod zz_horde_tick;
 #[cfg(all(feature = "survivors", feature = "brain"))]
 mod zz_line;
 #[cfg(feature = "world_hold")]
@@ -1141,6 +1143,7 @@ mod zz_stuck;
 mod zz_survivor;
 #[cfg(all(feature = "survivors", feature = "brain", feature = "interp"))]
 mod zz_team;
+mod zz_tick;
 mod zz_ticks;
 #[cfg(feature = "survivors")]
 mod zz_turn;
