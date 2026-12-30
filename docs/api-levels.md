@@ -391,3 +391,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 386 | `GSSimShotCrowd.used`: one use of a gun on the shot crowd, its class rows, its pooled GameSpice FX flash and what it hit, picked in Rust; `GSSimShotFrame` draws its shots through it without a script step |
 | 387 | `GSSimPackClock` (npc-bugged-up and zz-historical-monsters tick and prey), `GSSimMedievalFrame` (zz-medieval-weapons frames), `GSSimPrey.targets_within` |
 | 388 | A server input queue counts `overflow_count`: commands it dropped past its capacity before the simulation took them |
+| 389 | `GSSimLookAtMeLook` (`show_only`, `step`, `target`, `lift`), `GSSimBusesDraw.wheels`, `GSSimDeliverySound.frame`, `GSSimPlaylotEffects.frame`, `GSSimSides.both/run_out`, `GSSimDirectorStress.gather_report`. |

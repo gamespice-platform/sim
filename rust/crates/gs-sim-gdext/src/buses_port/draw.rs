@@ -3,7 +3,7 @@
 use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
-use crate::names::{held, names, read};
+use crate::names::{held, names, read, read_array, write};
 use crate::player_present::{self as present, crowd};
 use crate::stock::Stock;
 
@@ -20,6 +20,14 @@ names!(Keys {
     show_on_bus = "_on_beacon_boarded",
     sides,
     team_of,
+    front = "_front",
+    rear = "_rear",
+    mirrored = "_mirrored",
+    mirror_steering = "_mirror_steering",
+    mirror_speed = "_mirror_speed",
+    radius = "_art_wheel_radius",
+    sign = "_art_sign",
+    roll = "_roll",
 });
 
 thread_local! {
@@ -49,6 +57,46 @@ pub struct GSSimBusesDraw {
 
 #[godot_api]
 impl GSSimBusesDraw {
+    /// Steers and rolls the drawn wheels of `bus` for one frame, from the simulated bus or what a client was told.
+    #[func]
+    fn wheels(&self, mut bus: Gd<godot::classes::RigidBody3D>, delta: f64) {
+        crate::calls::hit("GSSimBusesDraw.wheels");
+        KEYS.with(|k| {
+            let front = read_array(&bus, &k.front);
+            let rear = read_array(&bus, &k.rear);
+            if front.is_empty() && rear.is_empty() {
+                return;
+            }
+            let (steering, speed) = if read::<bool>(&bus, &k.mirrored) {
+                (
+                    read::<f64>(&bus, &k.mirror_steering),
+                    read::<f64>(&bus, &k.mirror_speed),
+                )
+            } else {
+                let ahead = -bus.get_global_basis().col_c();
+                (
+                    steering_of(&bus),
+                    f64::from(bus.get_linear_velocity().dot(ahead)),
+                )
+            };
+            let sign = read::<f64>(&bus, &k.sign);
+            let radius = read::<f64>(&bus, &k.radius);
+            let turn = std::f64::consts::TAU;
+            let roll = read::<f64>(&bus, &k.roll) + speed / radius * delta * sign;
+            let roll = (roll + turn).rem_euclid(2.0 * turn) - turn;
+            write(&mut bus, &k.roll, roll);
+            // Yaw first and roll second, Godot's own YXZ order: the hub is steered and the tyre spins about the axle the
+            // steering left it on. The other order wobbles.
+            for (wheels, yaw) in [(front, steering * sign), (rear, 0.0)] {
+                for wheel in wheels.iter_shared() {
+                    if let Ok(mut wheel) = wheel.try_to::<Gd<Node3D>>() {
+                        wheel.set_rotation(Vector3::new(roll as f32, yaw as f32, 0.0));
+                    }
+                }
+            }
+        });
+    }
+
     /// Every figure on foot and every beacon; `drivers` is the drivers' side. Returns how many figures are shown.
     #[func]
     fn present(
@@ -142,6 +190,15 @@ fn bus(k: &Keys, player: &Gd<Object>) -> Option<Gd<Node3D>> {
     } else {
         None
     }
+}
+
+/// The angle the simulated bus steers by, in radians: its first steering wheel's.
+fn steering_of(bus: &Gd<godot::classes::RigidBody3D>) -> f64 {
+    bus.get_children()
+        .iter_shared()
+        .filter_map(|child| child.try_cast::<godot::classes::VehicleWheel3D>().ok())
+        .find(|wheel| wheel.is_used_as_steering())
+        .map_or(0.0, |wheel| f64::from(wheel.get_steering()))
 }
 
 fn marker(k: &Keys, player: &mut Gd<Object>, delta: f64, own_view: bool) {

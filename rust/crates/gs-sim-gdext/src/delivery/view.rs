@@ -8,9 +8,10 @@ use godot::builtin::AnyDictionary;
 use godot::classes::{Node, Node3D};
 use godot::prelude::*;
 
+use super::sound::shape_loop;
+
 type Obj = Gd<Object>;
 
-const SILENT_DB: f64 = -60.0;
 const OTHER_DB: f64 = -5.0;
 const TOP_SPEED: f64 = 22.0;
 const EARSHOT: f32 = 60.0;
@@ -24,10 +25,6 @@ fn read<T: FromGodot>(from: &Obj, name: &str) -> Option<T> {
 
 fn flag(from: &Obj, name: &str) -> bool {
     read(from, name).unwrap_or(false)
-}
-
-fn db_to_linear(db: f64) -> f64 {
-    (db * 0.115_129_254_649_702_28).exp()
 }
 
 /// Who one driver sees: the game's own rule, or a developer's override of it when `scripted`.
@@ -150,67 +147,15 @@ impl GSSimDeliveryView {
         };
         let want_pitch = (0.55 + pace * 0.9) * detune;
         let k = 1.0 - (-delta * 8.0).exp();
-        let mut state = loops
-            .get(&key.clone())
-            .and_then(|state| state.try_to::<VarDictionary>().ok())
-            .unwrap_or_else(|| {
-                let mut state = VarDictionary::new();
-                state.set("id", &StringName::from("engine_other"));
-                state.set("handle", 0);
-                state.set("db", -80.0);
-                state.set("pitch", want_pitch);
-                loops.set(&key.clone(), &state.clone());
-                state
-            });
-        let number = |state: &VarDictionary, name: &str, or: f64| {
-            state
-                .get(name)
-                .and_then(|value| value.try_to::<f64>().ok())
-                .unwrap_or(or)
-        };
-        let was_db = number(&state, "db", -80.0);
-        let was_pitch = number(&state, "pitch", want_pitch);
-        let db = was_db + (target - was_db) * k;
-        let pitch = was_pitch + (want_pitch - was_pitch) * k;
-        state.set("db", db);
-        state.set("pitch", pitch);
-        let mut handle = state
-            .get("handle")
-            .and_then(|value| value.try_to::<i64>().ok())
-            .unwrap_or(0);
-        if db < SILENT_DB {
-            if handle != 0 {
-                manager.call("stop", &[handle.to_variant()]);
-                state.set("handle", 0);
-            }
-            return;
-        }
-        let at = truck.get_global_position();
-        let volume = db_to_linear(db);
-        let playing = handle != 0
-            && manager
-                .call("is_playing", &[handle.to_variant()])
-                .try_to()
-                .unwrap_or(false);
-        if playing {
-            manager.call("move", &[handle.to_variant(), at.to_variant()]);
-        } else {
-            let id = state.get("id").unwrap_or_default();
-            handle = manager
-                .call(
-                    "play_at",
-                    &[id, at.to_variant(), volume.to_variant(), pitch.to_variant()],
-                )
-                .try_to()
-                .unwrap_or(0);
-            state.set("handle", handle);
-        }
-        if handle != 0 {
-            manager.call(
-                "shape",
-                &[handle.to_variant(), volume.to_variant(), pitch.to_variant()],
-            );
-        }
+        shape_loop(
+            manager,
+            &mut loops,
+            &key,
+            "engine_other",
+            (target, want_pitch),
+            k,
+            Some(truck.get_global_position()),
+        );
     }
 }
 

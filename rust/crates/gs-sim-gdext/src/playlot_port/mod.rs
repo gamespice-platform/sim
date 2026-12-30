@@ -2,6 +2,7 @@
 
 pub(crate) mod after_move;
 mod crowd;
+mod effects;
 mod entities;
 mod faces;
 mod flight;

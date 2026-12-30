@@ -128,6 +128,45 @@ impl GSSimDirectorStress {
         })
     }
 
+    /// [method gather], reported: drops from `director` who is gone, reads everybody's health (0 to 1) from `health_of`
+    /// (`func(id) -> float`; invalid: all full) and hands it the rows. Returns `[names, positions]`; pass the names
+    /// back as `last`.
+    #[func(gd_self)]
+    fn gather_report(
+        this: Gd<Self>,
+        mut director: Gd<Object>,
+        players: AnyDictionary,
+        prefix: GString,
+        last: VarArray,
+        health_of: Callable,
+    ) -> VarArray {
+        crate::calls::hit("GSSimDirectorStress.gather_report");
+        let found = this
+            .bind()
+            .gather(players, prefix, StringName::default(), last);
+        let (names, positions, lost, ids) = (found.at(0), found.at(1), found.at(2), found.at(3));
+        for name in lost.to::<VarArray>().iter_shared() {
+            director.call("forget_player", &[name]);
+        }
+        let asked = health_of.is_valid();
+        let health: PackedFloat64Array = ids
+            .to::<VarArray>()
+            .iter_shared()
+            .map(|id| {
+                if asked {
+                    health_of.call(&[id]).try_to_relaxed().unwrap_or(1.0)
+                } else {
+                    1.0
+                }
+            })
+            .collect();
+        director.call(
+            "report_rows",
+            &[names.clone(), positions.clone(), health.to_variant()],
+        );
+        varray![&names, &positions]
+    }
+
     /// One pass over the game's player table for a tick's report: `[names, positions, lost, ids]` for every player with
     /// a `controller.state`. A name is [param prefix] and the id; [param skip] is an id left out. `names` is
     /// [param last] itself while the same players are in it, which `GSNpcDirector.report_rows` compares by identity.

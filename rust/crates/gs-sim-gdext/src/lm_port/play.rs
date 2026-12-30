@@ -9,7 +9,7 @@ use crate::names::{alive, held, names, read, write};
 use crate::stock::Stock;
 use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 
-type Obj = Gd<Object>;
+pub(super) type Obj = Gd<Object>;
 
 const WARP_REACH: f64 = 0.75;
 /// A slab's thickness, twice: what a storey is taller than its rooms by where the document does not say.
@@ -19,7 +19,7 @@ const ON_CAR: f64 = 0.08;
 /// How far an open gate sinks.
 const GATE_SUNK: f64 = 50.0;
 
-static LEVEL: Stock = Stock::new(
+pub(super) static LEVEL: Stock = Stock::new(
     "lm_level.gd",
     &[
         "lift_pose",
@@ -34,13 +34,13 @@ static LEVEL: Stock = Stock::new(
     ],
 );
 /// [`LEVEL`]'s hooks that pose a car, that carry a rider, and that say where somebody is.
-const POSES: u32 = 0b111;
-const CARRIES: u32 = 0b1111;
+pub(super) const POSES: u32 = 0b111;
+pub(super) const CARRIES: u32 = 0b1111;
 const PLACES: u32 = 0b1_1111_0000;
 
 static PLAYER: Stock = Stock::new("lm_player.gd", &["before_tick", "carry_lift"]);
 
-static GAME: Stock = Stock::new(
+pub(super) static GAME: Stock = Stock::new(
     "lm_game.gd",
     &[
         "fire_events",
@@ -117,33 +117,33 @@ fn ease(x: f64) -> f64 {
     x * x * (3.0 - 2.0 * x)
 }
 
-fn object(v: &Variant) -> Option<Obj> {
+pub(super) fn object(v: &Variant) -> Option<Obj> {
     v.try_to::<Option<Obj>>().ok().flatten()
 }
 
-fn list(of: &Obj, name: &StringName) -> AnyArray {
+pub(super) fn list(of: &Obj, name: &StringName) -> AnyArray {
     read::<Variant>(of, name)
         .try_to()
         .unwrap_or_else(|_| VarArray::new().upcast_any_array())
 }
 
 /// A number of a document, which JSON may have read as either kind.
-fn number(d: &VarDictionary, key: &str) -> Option<f64> {
+pub(super) fn number(d: &VarDictionary, key: &str) -> Option<f64> {
     let v = d.get(key)?;
     v.try_to::<f64>()
         .ok()
         .or_else(|| v.try_to::<i64>().ok().map(|n| n as f64))
 }
 
-fn vector(d: &VarDictionary, key: &str) -> Vector3 {
+pub(super) fn vector(d: &VarDictionary, key: &str) -> Vector3 {
     d.get(key).and_then(|v| v.try_to().ok()).unwrap_or_default()
 }
 
-fn table(of: &Obj, name: &StringName) -> VarDictionary {
+pub(super) fn table(of: &Obj, name: &StringName) -> VarDictionary {
     element(&read::<Variant>(of, name))
 }
 
-fn text(d: &VarDictionary, key: &str) -> Option<String> {
+pub(super) fn text(d: &VarDictionary, key: &str) -> Option<String> {
     d.get(key).map(|v| v.stringify().to_string())
 }
 
@@ -189,13 +189,13 @@ fn room_at(level: &Obj, local: Vector3, k: &Keys) -> String {
 }
 
 /// Where one player stands on their level, looked up once.
-struct Here<'a> {
-    player: &'a Obj,
-    level: &'a Obj,
-    local: Vector3,
-    opened: VarDictionary,
-    doors: VarDictionary,
-    k: &'a Keys,
+pub(super) struct Here<'a> {
+    pub(super) player: &'a Obj,
+    pub(super) level: &'a Obj,
+    pub(super) local: Vector3,
+    pub(super) opened: VarDictionary,
+    pub(super) doors: VarDictionary,
+    pub(super) k: &'a Keys,
 }
 
 impl Here<'_> {
@@ -205,7 +205,7 @@ impl Here<'_> {
     }
 
     /// Whether an event's condition holds.
-    fn done(&self, when: &VarDictionary, room: &str) -> bool {
+    pub(super) fn done(&self, when: &VarDictionary, room: &str) -> bool {
         if when.is_empty() {
             return false;
         }
@@ -417,33 +417,7 @@ impl GSSimLookAtMePlay {
             let Some(mut level) = object(&value) else {
                 continue;
             };
-            let lifts = table(&level, &self.k.lifts);
-            if lifts.is_empty() {
-                continue;
-            }
-            if LEVEL.own(&level) & POSES != 0 {
-                level.call(&self.k.lift_pose, &[seconds.to_variant()]);
-                continue;
-            }
-            for (_, lift) in lifts.iter_shared() {
-                let lift = element(&lift);
-                let Some(cycle) = Cycle::of(&lift, &self.k) else {
-                    continue;
-                };
-                let at = cycle.fraction(seconds);
-                let get = |key: &str| number(&lift, key).unwrap_or(0.0);
-                stand(
-                    &lift,
-                    "body",
-                    get("bottom") + at * get("rise") - get("size_y") * 0.5,
-                );
-                // Shut unless the car is at the head.
-                stand(
-                    &lift,
-                    "gate",
-                    get("gate_y") - if at >= 1.0 { GATE_SUNK } else { 0.0 },
-                );
-            }
+            pose_level(&mut level, seconds, &self.k);
         }
     }
 
@@ -503,7 +477,7 @@ impl GSSimLookAtMePlay {
 }
 
 /// Moves [param player] with the car of [param level] they stand on.
-fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Keys) {
+pub(super) fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Keys) {
     let Some(mut state) =
         alive::<Object>(player, &k.controller).and_then(|c| alive::<Object>(&c, &k.state))
     else {
@@ -533,6 +507,37 @@ fn carry(player: &Obj, level: &Gd<Node3D>, from: f64, to: f64, k: &Keys) {
             write(&mut state, &k.position, at);
         }
         return;
+    }
+}
+
+/// Every lift car and head gate of `level` where they are at `seconds`; a level script's own way of posing them is asked.
+pub(super) fn pose_level(level: &mut Obj, seconds: f64, k: &Keys) {
+    let lifts = table(level, &k.lifts);
+    if lifts.is_empty() {
+        return;
+    }
+    if LEVEL.own(level) & POSES != 0 {
+        level.call(&k.lift_pose, &[seconds.to_variant()]);
+        return;
+    }
+    for (_, lift) in lifts.iter_shared() {
+        let lift = element(&lift);
+        let Some(cycle) = Cycle::of(&lift, k) else {
+            continue;
+        };
+        let at = cycle.fraction(seconds);
+        let get = |key: &str| number(&lift, key).unwrap_or(0.0);
+        stand(
+            &lift,
+            "body",
+            get("bottom") + at * get("rise") - get("size_y") * 0.5,
+        );
+        // Shut unless the car is at the head.
+        stand(
+            &lift,
+            "gate",
+            get("gate_y") - if at >= 1.0 { GATE_SUNK } else { 0.0 },
+        );
     }
 }
 

@@ -104,6 +104,40 @@ impl GSSimSides {
             .collect()
     }
 
+    /// Whether both sides have somebody on them.
+    #[func]
+    fn both(&self, sides: AnyDictionary, a: i64, b: i64) -> bool {
+        crate::calls::hit("GSSimSides.both");
+        let (mut on_a, mut on_b) = (false, false);
+        for (_, side) in sides.iter_shared() {
+            let side = side.try_to_relaxed::<i64>().unwrap_or(0);
+            on_a |= side == a;
+            on_b |= side == b;
+        }
+        on_a && on_b
+    }
+
+    /// Takes `delta` off every time left in `until`. Returns the keys that ran out, which leave the table.
+    #[func]
+    fn run_out(&self, until: AnyDictionary, delta: f64) -> VarArray {
+        crate::calls::hit("GSSimSides.run_out");
+        let rows: Vec<(Variant, f64)> = until
+            .iter_shared()
+            .map(|(id, left)| (id, left.try_to_relaxed::<f64>().unwrap_or(0.0) - delta))
+            .collect();
+        let table = until.to_variant();
+        let mut over = VarArray::new();
+        for (id, left) in rows {
+            if left > 0.0 {
+                table.call("set", &[id, left.to_variant()]);
+            } else {
+                table.call("erase", std::slice::from_ref(&id));
+                over.push(&id);
+            }
+        }
+        over
+    }
+
     /// How many on [param side] stand and are not watching.
     #[func]
     fn up_on(&self, players: AnyDictionary, sides: AnyDictionary, side: i64) -> i64 {
