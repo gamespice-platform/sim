@@ -21,6 +21,7 @@ pub mod knocks;
 pub mod lens;
 pub mod nametag;
 pub mod occlusion;
+pub mod own_sight;
 pub mod pose;
 pub mod render;
 pub mod ribbon;

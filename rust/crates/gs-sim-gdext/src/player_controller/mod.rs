@@ -4,6 +4,8 @@
 pub(crate) mod batch_loop;
 #[cfg(feature = "motor")]
 mod batch_rows;
+#[cfg(feature = "motor")]
+mod clocks;
 mod controller_draw;
 #[cfg(feature = "motor")]
 pub(crate) mod controller_row;

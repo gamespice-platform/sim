@@ -2,6 +2,8 @@
 
 use godot::prelude::*;
 
+#[cfg(feature = "present")]
+mod aim_sway;
 #[cfg(feature = "figure")]
 mod air_pose;
 #[cfg(feature = "airdrift")]
@@ -268,6 +270,8 @@ mod fx_weather;
 mod gait;
 #[cfg(feature = "rank")]
 mod goals;
+#[cfg(feature = "present")]
+mod grenade_pin;
 #[cfg(feature = "grid2d")]
 mod grid2d;
 #[cfg(feature = "audio")]

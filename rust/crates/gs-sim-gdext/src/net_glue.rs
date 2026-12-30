@@ -91,6 +91,16 @@ fn id_in(registry: &mut Gd<Object>, name: &Variant) -> i64 {
 
 #[godot_api]
 impl GSSimNetGlue {
+    /// Whether any of [param peers] gets this snapshot: one at all, or, staggered, one whose id falls on [param phase].
+    #[func]
+    fn peer_due(&self, peers: Array<i64>, phase: i64, period: i64) -> bool {
+        crate::calls::hit("GSSimNetGlue.peer_due");
+        if phase < 0 {
+            return !peers.is_empty();
+        }
+        period > 0 && peers.iter_shared().any(|id| id.rem_euclid(period) == phase)
+    }
+
     /// `GSNetClock.advance`: configures a stale core, runs it and returns the row the script takes.
     #[func]
     fn advance_clock(

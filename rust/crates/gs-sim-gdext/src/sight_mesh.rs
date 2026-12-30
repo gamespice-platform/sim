@@ -4,6 +4,7 @@
 use crate::ribbons::v;
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
+use gs_sim_present::own_sight;
 use gs_sim_present::sight_mesh::{self, Plane, SurfaceCut};
 
 #[derive(GodotClass)]
@@ -73,6 +74,28 @@ impl GSSimSightMesh {
             ],
             None => VarArray::new(),
         }
+    }
+
+    /// The sight the triangles [param corners] were made with, looked along [param forward] (level, normalised):
+    /// `{kind, y, s, front_t, back_t}` with `post` when one shows, or `{}`.
+    #[func]
+    fn own_sight(&self, corners: PackedVector3Array, forward: Vector3) -> VarDictionary {
+        crate::calls::hit("GSSimSightMesh.own_sight");
+        let f = v(forward);
+        let side = Vec3::new(0.0, 1.0, 0.0).cross(f).normalized();
+        let mut out = VarDictionary::new();
+        let Some(sight) = own_sight::own_sight(&points(&corners), f, side) else {
+            return out;
+        };
+        out.set("kind", if sight.aperture { "aperture" } else { "post" });
+        out.set("y", sight.y);
+        out.set("s", sight.s);
+        out.set("front_t", sight.front_t);
+        out.set("back_t", sight.back_t);
+        if sight.post {
+            out.set("post", true);
+        }
+        out
     }
 
     /// `[min, max]` of the dot of [param dir] with [param verts], or `[]` with none.
