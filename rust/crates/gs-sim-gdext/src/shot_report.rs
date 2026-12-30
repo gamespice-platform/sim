@@ -40,7 +40,7 @@ const STOCK: [&str; 13] = [
 /// `AwWeaponNet`'s kinds as `GSWeaponOutcome` names them.
 const KINDS: [&str; 6] = ["none", "shot", "swing", "spawn", "beam", "throw"];
 /// `AwShotFx.ShotKind`.
-const LAUNCH: i64 = 0;
+pub(crate) const LAUNCH: i64 = 0;
 const ROUNDS: i64 = 1;
 const BEAM: i64 = 2;
 const RAIL: i64 = 3;
@@ -76,6 +76,48 @@ struct Gun {
     own_sound: bool,
     late: bool,
     shot: StringName,
+}
+
+/// One use of a gun as the shot crowd draws it.
+#[cfg_attr(not(feature = "present"), allow(dead_code))]
+pub(crate) struct Use<'a> {
+    pub(crate) muzzle: Transform3D,
+    /// Where each ray starts and its way, in pairs.
+    pub(crate) rays: PackedVector3Array,
+    /// [`LAUNCH`], [`ROUNDS`], [`BEAM`] or [`RAIL`].
+    pub(crate) kind: i64,
+    pub(crate) reach: f64,
+    /// A rail's charge.
+    pub(crate) draw: f64,
+    /// Scales the flash; 0 for none.
+    pub(crate) size: f64,
+    pub(crate) rocket: bool,
+    pub(crate) class: &'a StringName,
+    pub(crate) id: &'a StringName,
+    /// The player's own view.
+    pub(crate) local: bool,
+    /// Valid, it answers the muzzle as it is now.
+    pub(crate) follow: Callable,
+}
+
+#[cfg(feature = "present")]
+use crate::shot_crowd::GSSimShotCrowd as Crowd;
+
+#[cfg(not(feature = "present"))]
+struct Crowd;
+
+#[cfg(not(feature = "present"))]
+impl Crowd {
+    fn fire_use(_: &mut Gd<Node>, _: &mut Gd<Node3D>, _: Use) {}
+
+    fn round_seen(
+        _: &mut Gd<Node>,
+        _: &mut Gd<Node3D>,
+        _: &Use,
+        _: Option<Gd<Node3D>>,
+        _: Transform3D,
+    ) {
+    }
 }
 
 fn plain(of: &Gd<Node3D>) -> Obj {
@@ -591,9 +633,11 @@ impl GSSimShotFrame {
     }
 
     /// The shot crowd drawing for `fx`, built on its first use.
-    fn crowd(fx: &mut Gd<Node3D>) -> Option<Obj> {
+    fn crowd(fx: &mut Gd<Node3D>) -> Option<Gd<Node>> {
         obj(&plain(fx), "_shot_crowd")
-            .or_else(|| fx.call("_make_shot_crowd", &[]).try_to::<Obj>().ok())
+            .or_else(|| fx.call("_make_shot_crowd", &[]).try_to::<Obj>().ok())?
+            .try_cast()
+            .ok()
     }
 }
 
@@ -729,31 +773,29 @@ impl GSSimShotFrame {
             let seated = follow.is_valid();
             Self::smoke_of_use(&mut this, &mut fx, muzzle, &id, true, seated);
         }
-        let (drawn, flash, (rays, reach)) = if kind == "spawn" {
-            let rocket = fx.call("fires_rocket", &[id.to_variant()]).booleanize();
+        let mut rocket = false;
+        let (drawn, size, (rays, reach)) = if kind == "spawn" {
+            rocket = fx.call("fires_rocket", &[id.to_variant()]).booleanize();
             let none = (PackedVector3Array::new(), 0.0);
             (LAUNCH, if rocket { 1.4 } else { 1.0 }, none)
         } else {
-            let flash = if beam { 0.0 } else { 1.0 };
-            (drawn_as(&class, beam), flash, rays_of(&outcome))
+            let size = if beam { 0.0 } else { 1.0 };
+            (drawn_as(&class, beam), size, rays_of(&outcome))
         };
-        let charge = fx.get("rail_charge");
-        crowd.call(
-            "fire",
-            &[
-                fx.to_variant(),
-                muzzle.to_variant(),
-                rays.to_variant(),
-                drawn.to_variant(),
-                reach.to_variant(),
-                charge,
-                flash.to_variant(),
-                class.to_variant(),
-                id.to_variant(),
-                true.to_variant(),
-                follow.to_variant(),
-            ],
-        );
+        let shot = Use {
+            muzzle,
+            rays,
+            kind: drawn,
+            reach,
+            draw: num(&plain(&fx), "rail_charge"),
+            size,
+            rocket,
+            class: &class,
+            id: &id,
+            local: true,
+            follow,
+        };
+        Crowd::fire_use(&mut crowd, &mut fx, shot);
     }
 
     /// `AwShotFx.play_remote`: a use somebody else made, known by its kind on the wire.
@@ -794,65 +836,53 @@ impl GSSimShotFrame {
         if launch || drawn != BEAM {
             Self::smoke_of_use(&mut this, &mut fx, muzzle, &id, false, rides);
         }
-        let carrier = obj(&script, "carrier");
+        let carrier = obj(&script, "carrier").and_then(|c| c.try_cast::<Node3D>().ok());
         let hooked = num(&script, "shot_hooks") != 0.0;
+        let use_of = |rays: PackedVector3Array, kind: i64, draw: f64, on: Callable| Use {
+            muzzle,
+            rays,
+            kind,
+            reach: if kind == LAUNCH {
+                0.0
+            } else {
+                num(&script, "miss_distance")
+            },
+            draw,
+            size: f64::from(kind == LAUNCH),
+            rocket: false,
+            class: &class,
+            id: &id,
+            local: false,
+            follow: on,
+        };
+        // A watcher's streak stays where the shot left; only the flash rides the gun.
+        let ray = PackedVector3Array::from([muzzle.origin, direction]);
         if !launch && drawn == ROUNDS && !hooked && (!rides || carrier.is_some()) {
             let (on, barrel) = if rides {
-                (carrier.to_variant(), follow.call(&[]))
+                (carrier, follow.call(&[]).try_to().unwrap_or(muzzle))
             } else {
-                (Variant::nil(), muzzle.to_variant())
+                (None, muzzle)
             };
-            crowd.call(
-                "round_of",
-                &[
-                    fx.to_variant(),
-                    muzzle.to_variant(),
-                    direction.to_variant(),
-                    class.to_variant(),
-                    id.to_variant(),
-                    on,
-                    barrel,
-                ],
-            );
+            let mut shot = use_of(ray, drawn, 0.0, Callable::invalid());
+            shot.size = 1.0;
+            Crowd::round_seen(&mut crowd, &mut fx, &shot, on, barrel);
             return;
         }
-        let mut fire =
-            |rays: PackedVector3Array, kind: i64, draw: f64, flash: f64, on: &Callable| {
-                let reach = if kind == LAUNCH {
-                    0.0
-                } else {
-                    num(&script, "miss_distance")
-                };
-                crowd.call(
-                    "fire",
-                    &[
-                        fx.to_variant(),
-                        muzzle.to_variant(),
-                        rays.to_variant(),
-                        kind.to_variant(),
-                        reach.to_variant(),
-                        draw.to_variant(),
-                        flash.to_variant(),
-                        class.to_variant(),
-                        id.to_variant(),
-                        false.to_variant(),
-                        on.to_variant(),
-                    ],
-                );
-            };
         if launch || drawn != BEAM {
-            let rocket = launch
+            let mut shot = use_of(PackedVector3Array::new(), LAUNCH, 0.0, follow);
+            shot.rocket = launch
                 && fx
                     .clone()
                     .call("fires_rocket", &[id.to_variant()])
                     .booleanize();
-            let flash = if rocket { 1.4 } else { 1.0 };
-            fire(PackedVector3Array::new(), LAUNCH, 0.0, flash, &follow);
+            if shot.rocket {
+                shot.size = 1.4;
+            }
+            Crowd::fire_use(&mut crowd, &mut fx, shot);
         }
         if !launch {
-            // A watcher's streak stays where the shot left; only the flash rides the gun.
-            let ray = PackedVector3Array::from([muzzle.origin, direction]);
-            fire(ray, drawn, charge, 0.0, &Callable::invalid());
+            let shot = use_of(ray, drawn, charge, Callable::invalid());
+            Crowd::fire_use(&mut crowd, &mut fx, shot);
         }
     }
 }

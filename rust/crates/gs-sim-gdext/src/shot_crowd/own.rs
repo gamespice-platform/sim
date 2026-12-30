@@ -74,7 +74,7 @@ impl GSSimShotCrowd {
     /// Returns where the last body was hit and drawn, or an infinite vector.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn fire(
+    pub(super) fn fire(
         &mut self,
         owner: Gd<Node3D>,
         muzzle: Transform3D,

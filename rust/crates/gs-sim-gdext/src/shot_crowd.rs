@@ -20,6 +20,7 @@ use gs_sim_present::shot;
 
 mod limits;
 mod own;
+mod used;
 
 use crate::shot_effects::{muzzle as muzzle_of, ribbon};
 #[cfg(feature = "audio")]
@@ -221,6 +222,7 @@ pub struct GSSimShotCrowd {
     #[cfg(feature = "audio")]
     impacts: Option<Impacts>,
     limits: limits::Limits,
+    pack: used::Pack,
     placing: bool,
     /// Counts the placings, so a view is asked for its muzzle once in each.
     pass: u64,
@@ -248,6 +250,7 @@ impl IRefCounted for GSSimShotCrowd {
             #[cfg(feature = "audio")]
             impacts: Default::default(),
             limits: Default::default(),
+            pack: Default::default(),
             placing: Default::default(),
             pass: 1,
             layer: 0,
