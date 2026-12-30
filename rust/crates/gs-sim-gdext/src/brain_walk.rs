@@ -214,7 +214,7 @@ impl GSSimBotMind {
 
     /// The waypoint the last think picked and the known enemy it left (`Vector3.INF`: none).
     #[func]
-    fn pick_told(&self) -> PackedVector3Array {
+    pub(crate) fn pick_told(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimBotMind.pick_told");
         let picked = self.ways.picked.unwrap_or(NOWHERE);
         PackedVector3Array::from([gv(picked), gv(self.memory.known_enemy)])
@@ -294,21 +294,21 @@ impl GSSimBotMind {
 
     /// Where the road leads.
     #[func]
-    fn road_goal(&self) -> Vector3 {
+    pub(crate) fn road_goal(&self) -> Vector3 {
         crate::calls::hit("GSSimBotMind.road_goal");
         gv(self.road.left().0)
     }
 
     /// The road's corners not passed yet.
     #[func]
-    fn road_corners(&self) -> PackedVector3Array {
+    pub(crate) fn road_corners(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimBotMind.road_corners");
         self.road.left().1.iter().map(|&p| gv(p)).collect()
     }
 
     /// The rides of [`Self::road_corners`].
     #[func]
-    fn road_rides(&self) -> PackedInt32Array {
+    pub(crate) fn road_rides(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimBotMind.road_rides");
         PackedInt32Array::from(self.road.left().2)
     }
@@ -316,7 +316,7 @@ impl GSSimBotMind {
     /// The last walk's ride: its id (-1 none) and, when a ladder ride began, the ladder's box
     /// (position, size) and where it lands.
     #[func]
-    fn ride_told(&self) -> PackedFloat64Array {
+    pub(crate) fn ride_told(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.ride_told");
         let mut row = vec![self.ways.ride as f64];
         if let Some(l) = self.ways.ladder {

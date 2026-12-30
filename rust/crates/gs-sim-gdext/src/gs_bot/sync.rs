@@ -712,7 +712,7 @@ fn traced(w: &Known) -> bool {
     level <= TRACE
 }
 
-fn log_script() -> Option<Obj> {
+pub(crate) fn log_script() -> Option<Obj> {
     let classes = ProjectSettings::singleton().get_global_class_list();
     let entry = classes
         .iter_shared()

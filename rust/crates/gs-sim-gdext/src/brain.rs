@@ -704,7 +704,7 @@ impl GSSimBotMind {
     /// left 32, a window ended stuck 64, wants the nudge 128) with the level from bit 8.
     /// `can_nudge`: the brain has a world to ask; `after`: the stranded interval (0: never).
     #[func]
-    fn unstick_step(
+    pub(crate) fn unstick_step(
         &mut self,
         position: Vector3,
         pushing: bool,
@@ -719,7 +719,7 @@ impl GSSimBotMind {
 
     /// GSBotUnstick.reset on the kept state (an infinite `position` waits for the next step).
     #[func]
-    fn unstick_reset(&mut self, position: Vector3, now: f64) {
+    pub(crate) fn unstick_reset(&mut self, position: Vector3, now: f64) {
         crate::calls::hit("GSSimBotMind.unstick_reset");
         let p = gs_sim_brain::num::Vec3::new(position.x, position.y, position.z);
         self.unstick.reset(p, now);

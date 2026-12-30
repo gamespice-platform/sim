@@ -504,14 +504,16 @@ fn dead(w: &Known, brain: &mut Obj, now: f64, clock_on: bool, script: &mut Obj) 
     if read::<i64>(brain, &k.dead_plain) < 0 {
         write(brain, &k.dead_plain, i64::from(DEAD.own(brain) == 0));
     }
-    if clock_on
-        || read::<bool>(brain, &k.was_alive)
-        || read::<i64>(brain, &k.dead_plain) == 0
+    if clock_on || read::<i64>(brain, &k.dead_plain) == 0 {
+        return None;
+    }
+    if read::<bool>(brain, &k.was_alive)
         || read::<i64>(brain, &k.target_id) != -1
         || read::<Vector3>(brain, &k.last_seen_pos) != Vector3::INF
         || num(brain, &k.last_seen_at) != f64::NEG_INFINITY
     {
-        return None;
+        crate::gs_bot::life::row_end(brain);
+        crate::gs_bot::life::die(brain);
     }
     let aim: Obj = held(brain, &k.aim)?;
     write(brain, &k.now, now);

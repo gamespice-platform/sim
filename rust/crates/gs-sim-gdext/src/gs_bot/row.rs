@@ -165,8 +165,14 @@ fn write_with(
     per_world: &Variant,
 ) -> Option<PackedFloat64Array> {
     crate::gs_bot::plain::settle(brain);
-    if !read::<bool>(me, &k.alive) || !read::<bool>(brain, &k.was_alive) {
+    if !read::<bool>(me, &k.alive) {
         return None;
+    }
+    if !read::<bool>(brain, &k.was_alive) {
+        if !super::life::stock(brain) {
+            return None;
+        }
+        super::life::respawned(brain);
     }
     if read::<i64>(brain, &k.hooked) < 0 {
         write(brain, &k.hooked, i64::from(HOOKS.own(brain) != 0));

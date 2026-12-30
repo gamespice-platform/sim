@@ -1,11 +1,10 @@
 //! The rest of a think the call answered and left to script in part: what it sensed and decided into the
 //! brain's fields, then the brain's own methods for what is left.
 
+use super::finish::{self, T_SCRIPT, Think};
 use crate::names::{held, names, read, write};
 use godot::prelude::*;
 
-/// `GSBotBrain.T_SCRIPT`.
-const T_SCRIPT: i64 = 0;
 /// `GSBotBrain.B_ROW`.
 const B_ROW: usize = 28;
 
@@ -29,7 +28,6 @@ names!(Names {
     body_out = "_body_out",
     clock = "_clock",
     counter = "_counter",
-    finish = "_finish",
     heard_seq = "_heard_seq",
     held_version = "_held_version",
     now = "_now",
@@ -109,52 +107,96 @@ fn take_with(
         seen = brain.get(&k.sensed);
         brain.set(&k.sensed, &Variant::nil());
     }
-    let out = intent.call(&k.new, &[]);
+    let intent = intent.call(&k.new, &[]);
     let dt = brain.get(&k.batch_dt);
-    let did = if ran == 2 {
-        if let Some(script) = brain.get_script() {
-            let mut script = script.upcast::<Object>();
-            let count = read::<i64>(&script, &k.batched);
-            write(&mut script, &k.batched, count + 1);
-        }
-        let looks = read::<bool>(brain, &k.batch_looks) && seen.is_nil();
-        let row = PackedFloat64Array::from(&r[9..9 + B_ROW]);
+    let (Some(body), Some(mut out)) = (object(me), object(&intent)) else {
+        return Variant::nil();
+    };
+    let enemy = object(&seen);
+    let t = Think {
+        me: &body,
+        seen: enemy.as_ref(),
+        world: Some(world.clone()),
+        now,
+    };
+    let row = &r[9..9 + B_ROW];
+    if ran == 2 {
+        counted(k, brain);
+    }
+    let done = if ran == 2 {
+        finish::told(brain, &t, row, &mut out)
+    } else {
+        None
+    };
+    let did = match done {
+        Some(did) => did,
+        None => asked(k, brain, &t, &p, &dt, (ran == 2).then_some(row), &intent),
+    };
+    if did == T_SCRIPT {
+        brain.call(&k.body_out, &[]);
         let args = [
             me.clone(),
             seen.clone(),
-            w.clone(),
+            w,
             p.clone(),
-            at_now.clone(),
+            at_now,
+            dt.clone(),
+            intent,
+        ];
+        brain.call(&k.act, &args);
+    }
+    let dt = dt.try_to_relaxed::<f64>().unwrap_or(0.0);
+    finish::finish(brain, &t, &p, dt, did, &mut out)
+}
+
+fn object(v: &Variant) -> Option<Obj> {
+    v.try_to::<Option<Obj>>().ok().flatten()
+}
+
+/// `GSBotBrain.batched`, the suite's.
+fn counted(k: &Names, brain: &Obj) {
+    if let Some(script) = brain.get_script() {
+        let mut script = script.upcast::<Object>();
+        let count = read::<i64>(&script, &k.batched);
+        write(&mut script, &k.batched, count + 1);
+    }
+}
+
+/// What script does itself of a think: the walk the answer `row` stopped for, or all but its senses without one.
+fn asked(
+    k: &Names,
+    brain: &mut Obj,
+    t: &Think,
+    p: &Variant,
+    dt: &Variant,
+    row: Option<&[f64]>,
+    out: &Variant,
+) -> i64 {
+    let me = t.me.to_variant();
+    let seen = t.seen.map_or_else(Variant::nil, ToGodot::to_variant);
+    let world = t
+        .world
+        .as_ref()
+        .map_or_else(Variant::nil, ToGodot::to_variant);
+    let now = t.now.to_variant();
+    let did = if let Some(row) = row {
+        let looks = read::<bool>(brain, &k.batch_looks) && t.seen.is_none();
+        let args = [
+            me,
+            seen,
+            world,
+            p.clone(),
+            now,
             dt.clone(),
             out.clone(),
             looks.to_variant(),
             brain.get(&k.batch_ways),
-            row.to_variant(),
+            PackedFloat64Array::from(row).to_variant(),
         ];
         brain.call(&k.think_ask, &args)
     } else {
-        let args = [
-            me.clone(),
-            seen.clone(),
-            w.clone(),
-            p.clone(),
-            at_now.clone(),
-            out.clone(),
-        ];
+        let args = [me, seen, world, p.clone(), now, out.clone()];
         brain.call(&k.think_sensed, &args)
     };
-    if did.try_to::<i64>().unwrap_or(T_SCRIPT) == T_SCRIPT {
-        brain.call(&k.body_out, &[]);
-        let args = [
-            me.clone(),
-            seen,
-            w.clone(),
-            p.clone(),
-            at_now.clone(),
-            dt.clone(),
-            out.clone(),
-        ];
-        brain.call(&k.act, &args);
-    }
-    brain.call(&k.finish, &[me.clone(), w, p, at_now, dt, did, out])
+    did.try_to::<i64>().unwrap_or(T_SCRIPT)
 }

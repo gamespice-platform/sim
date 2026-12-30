@@ -23,7 +23,7 @@ mod press {
 }
 
 /// `GSBotBrain.B_STATES`.
-const STATES: [&str; 12] = [
+pub(crate) const STATES: [&str; 12] = [
     "roam",
     "fight",
     "retreat",

@@ -170,7 +170,7 @@ impl GSSimBotMind {
     /// `GSBotClimb.step`: the yaw to face (degrees, NaN to keep it), the push forward and
     /// whether to jump. Empty when the ride is over.
     #[func]
-    fn climb_step(&mut self, position: Vector3, now: f64) -> PackedFloat64Array {
+    pub(crate) fn climb_step(&mut self, position: Vector3, now: f64) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.climb_step");
         match self.climb.step(v3(position), now) {
             Some(s) => PackedFloat64Array::from([s.yaw, s.forward, f64::from(u8::from(s.jump))]),

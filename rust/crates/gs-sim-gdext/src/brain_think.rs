@@ -577,7 +577,7 @@ impl GSSimBotMind {
 
     /// The body's state in [`Self::body_load`]'s layout.
     #[func]
-    fn body_state(&self) -> PackedFloat64Array {
+    pub(crate) fn body_state(&self) -> PackedFloat64Array {
         crate::calls::hit("GSSimBotMind.body_state");
         let b = &self.body;
         let f = |x: bool| if x { 1.0 } else { 0.0 };

@@ -1,0 +1,609 @@
+//! The end of a think: `GSSimBotMind.think_act`'s answer into the brain's fields and its intent, and what the mind
+//! left of the tricks, the unstick and the ladder ride. A brain's own `_finish`, `_free_if_stuck`, `_stuck_act`,
+//! `_side_floor`, `_climb_step` and `_ride_out` are called by name, and only when its class has one.
+
+use super::sync::log_script;
+use super::unstick;
+use super::walked;
+use crate::brain::GSSimBotMind;
+use crate::names::{held, names, read, write};
+use crate::stock::Stock;
+use godot::classes::{Os, Time};
+use godot::prelude::*;
+
+static BRAIN: Stock = Stock::new(
+    "gs_bot_brain.gd",
+    &[
+        "_free_if_stuck",
+        "_stuck_act",
+        "_side_floor",
+        "_climb_step",
+        "_ride_out",
+        "_finish",
+        "_think_ask",
+    ],
+);
+const OWN_FREE: u32 = 1;
+const OWN_STUCK: u32 = 1 << 1;
+const OWN_FLOOR: u32 = 1 << 2;
+const OWN_CLIMB: u32 = 1 << 3;
+const OWN_RIDE: u32 = 1 << 4;
+const OWN_FINISH: u32 = 1 << 5;
+const OWN_ASK: u32 = 1 << 6;
+
+/// `GSBotBrain`'s T_* words: how much of a think is done.
+pub(crate) const T_SCRIPT: i64 = 0;
+const T_TRICKED: i64 = 2;
+const T_DONE: i64 = 3;
+/// `GSBotBrain`'s ST_DONE and ST_WALL.
+const DONE: i64 = 0;
+const WALL: i64 = 9;
+/// `GSBotTricks.R_PROBE`.
+const PROBE: i64 = 8;
+/// `GSBotBrain`'s SIDE_REACH, SIDE_SLACK and SIDE_RISE.
+const SIDE_REACH: f64 = 1.0;
+const SIDE_SLACK: f64 = 0.5;
+const SIDE_RISE: f64 = 1.0;
+/// `GSBotLinks`' ids of hops, ladders and stitches.
+const HOP: i64 = 4_000_000;
+const LADDER: i64 = 5_000_000;
+const STITCH: i64 = 6_000_000;
+const CHANNEL: &str = "gs.bot";
+const STRANDED: &str =
+    "bot stranded: stuck with every unstick step tried, the game should respawn it";
+/// `GSBotTricks._COUNT_KEYS`.
+const COUNTS: [&str; 6] = ["slide", "hop", "wall", "wall_jump", "crouch", "air_jump"];
+
+names!(Names {
+    active,
+    add,
+    aim,
+    apply,
+    counts,
+    crouch,
+    jump,
+    kind,
+    dest,
+    id,
+    lap,
+    last,
+    level,
+    nudge_to,
+    on,
+    pitch,
+    policy,
+    position,
+    profile,
+    replan,
+    ride,
+    settings,
+    state,
+    stick = "move",
+    strafe,
+    stranded,
+    stranded_sec,
+    style,
+    take,
+    target_id,
+    tricks,
+    urgent,
+    goal,
+    walkable_near,
+    warn,
+    yaw,
+    aim_mind = "_n",
+    climb = "_climb",
+    climb_mind = "_climb_mind",
+    climb_step = "_climb_step",
+    clock = "_clock",
+    clock_fold = "_clock_fold",
+    finish = "_finish",
+    free_if_stuck = "_free_if_stuck",
+    mind = "_mind",
+    ride_out = "_ride_out",
+    ride_reached = "_ride_reached",
+    rng = "_rng",
+    route_goal = "_route_goal",
+    scene = "_scene",
+    scene_up = "_scene_up",
+    side_floor = "_side_floor",
+    stranded_logged = "_stranded_logged",
+    stuck_act = "_stuck_act",
+    unstick = "_unstick",
+    visible = "_visible",
+    waypoint = "_waypoint",
+});
+
+thread_local! {
+    static NAMES: Names = Names::default();
+    static CLIMBING: StringName = StringName::from("climb");
+    static STILL: [StringName; 2] = ["dead", "fight"].map(StringName::from);
+    static GRAB: StringName = StringName::from("grab");
+}
+
+type Obj = Gd<Object>;
+
+fn num(of: &Obj, name: &StringName) -> f64 {
+    of.get(name).try_to_relaxed::<f64>().unwrap_or(0.0)
+}
+
+/// `Vector2.limit_length(1.0)`.
+fn limited(v: Vector2) -> Vector2 {
+    let len = v.length();
+    if len > 0.0 && 1.0 < len { v / len } else { v }
+}
+
+/// What every step of a think's end is about.
+pub(crate) struct Think<'a> {
+    pub me: &'a Obj,
+    pub seen: Option<&'a Obj>,
+    pub world: Option<Obj>,
+    pub now: f64,
+}
+
+impl Think<'_> {
+    fn at(&self, k: &Names) -> Vector3 {
+        read(self.me, &k.position)
+    }
+
+    fn world(&self) -> Variant {
+        self.world
+            .as_ref()
+            .map_or_else(Variant::nil, ToGodot::to_variant)
+    }
+}
+
+/// `GSBotClock` while the profiler's parts are on.
+fn clock(k: &Names, brain: &Obj) -> Option<Obj> {
+    let clock = held::<Object>(brain, &k.clock)?;
+    let script = clock.get_script()?.upcast::<Object>();
+    read::<bool>(&script, &k.on).then_some(clock)
+}
+
+/// The answer `r` of a think the call did to its end, or to a wall it wants looked at, into `brain` and `out`: the T_*
+/// word. `None`, with nothing changed, when script has a walk to do for it or the class asks for itself.
+pub(crate) fn told(brain: &mut Obj, t: &Think, r: &[f64], out: &mut Obj) -> Option<i64> {
+    let stage = r[0] as i64;
+    if (stage != DONE && stage != WALL) || BRAIN.own(brain) & OWN_ASK != 0 {
+        return None;
+    }
+    let flags = NAMES.with(|k| flags(k, brain, t.seen.is_some()))?;
+    let since = NAMES
+        .with(|k| clock(k, brain))
+        .map_or(0, |_| Time::singleton().get_ticks_usec() as i64);
+    Some(taken(brain, t, since, flags, r, out))
+}
+
+/// `GSBotBrain._think_ask`'s flags, as far as the answer's taking reads them.
+fn flags(k: &Names, brain: &Obj, seen: bool) -> Option<i64> {
+    let goal: Obj = held(brain, &k.goal)?;
+    let style: Obj = held(brain, &k.style)?;
+    let active = read::<bool>(&style, &k.active);
+    if !seen {
+        return Some(if active { walked::STYLED } else { 0 });
+    }
+    let urgent = read::<bool>(&goal, &k.urgent);
+    let bound = read::<Vector3>(&goal, &k.dest) != Vector3::INF;
+    let presses = bound && GRAB.with(|grab| read::<StringName>(&goal, &k.kind) == *grab);
+    let mut flags = 0;
+    if urgent && bound {
+        flags |= walked::GOING;
+    }
+    if presses {
+        flags |= walked::PRESSING;
+    }
+    if active && !urgent && !presses {
+        flags |= walked::STYLED;
+    }
+    Some(flags)
+}
+
+/// The answer `r` into `brain` and `out`, and all of what it stopped for that is not a walk: `T_SCRIPT` when a walk is
+/// still to do. `since` is when the asking began, 0 untimed.
+pub(crate) fn taken(
+    brain: &mut Obj,
+    t: &Think,
+    since: i64,
+    flags: i64,
+    r: &[f64],
+    out: &mut Obj,
+) -> i64 {
+    walked::apply(brain, t, flags, r, out);
+    let part = walked::count(brain, r[15] as i64, r[6] as i64, t.seen.is_some(), flags);
+    NAMES.with(|k| {
+        if since != 0
+            && let Some(mut clock) = clock(k, brain)
+        {
+            let args = [clock.to_variant(), part.to_variant(), since.to_variant()];
+            clock.call(&k.add, &args);
+        }
+        match r[0] as i64 {
+            DONE => {
+                rested(k, brain, t, r, out);
+                T_DONE
+            }
+            WALL => {
+                if let Some(mut tricks) = held::<Object>(brain, &k.tricks) {
+                    let args = [
+                        PROBE.to_variant(),
+                        brain.get(&k.mind),
+                        t.me.to_variant(),
+                        t.world(),
+                        brain.get(&k.rng),
+                        out.to_variant(),
+                    ];
+                    tricks.call(&k.take, &args);
+                }
+                T_TRICKED
+            }
+            _ => T_SCRIPT,
+        }
+    })
+}
+
+/// A think done to its end: its tricks counted, and what its unstick asks for on the intent.
+fn rested(k: &Names, brain: &mut Obj, t: &Think, r: &[f64], out: &mut Obj) {
+    if let Some(tricks) = held::<Object>(brain, &k.tricks) {
+        count_tricks(&tricks, r[14] as i64);
+    }
+    let Some(mut stick) = held::<Object>(brain, &k.unstick) else {
+        return;
+    };
+    let stuck = r[13] as i64;
+    if brain.get(&k.climb).object_id().is_some() {
+        return;
+    }
+    // With nothing to free it from and nothing left of the last time, there is nothing to say.
+    let settled = stuck == 0 && read::<i64>(&stick, &k.level) == 0;
+    if settled && !read::<bool>(brain, &k.stranded_logged) {
+        return;
+    }
+    if unstick::take(&mut stick, stuck, t.at(k), t.world.as_ref()) == 0 {
+        write(brain, &k.stranded_logged, false);
+    } else {
+        act_stuck(k, brain, t, out);
+    }
+}
+
+/// `GSBotTricks.count`: the tricks packed in `r`, `GSSimBotMind.tricks_step`'s answer.
+pub(crate) fn count_tricks(tricks: &Obj, r: i64) {
+    if r & 0xFFFF_FF00 == 0 {
+        return;
+    }
+    let mut counts: VarDictionary = NAMES.with(|k| read(tricks, &k.counts));
+    for (i, key) in COUNTS.iter().enumerate() {
+        let n = (r >> (8 + 4 * i)) & 15;
+        if n != 0 {
+            let key = StringName::from(*key).to_variant();
+            let had = counts
+                .get(&key)
+                .and_then(|v| v.try_to_relaxed::<i64>().ok())
+                .unwrap_or(0);
+            counts.set(&key, had + n);
+        }
+    }
+}
+
+/// `GSBotBrain._finish`, by name when the class has its own.
+pub(crate) fn finish(
+    brain: &mut Obj,
+    t: &Think,
+    p: &Variant,
+    dt: f64,
+    did: i64,
+    out: &mut Obj,
+) -> Variant {
+    if BRAIN.own(brain) & OWN_FINISH == 0 {
+        end(brain, t, p, dt, did, out);
+        return out.to_variant();
+    }
+    let args = [
+        t.me.to_variant(),
+        t.world(),
+        p.clone(),
+        t.now.to_variant(),
+        dt.to_variant(),
+        did.to_variant(),
+        out.to_variant(),
+    ];
+    NAMES.with(|k| brain.call(&k.finish, &args))
+}
+
+/// The stock end of a think: the view, the tricks and the unstick where the mind did not do them, a policy's say, the
+/// ladder ride, and the ride the bot reached.
+pub(crate) fn end(brain: &mut Obj, t: &Think, p: &Variant, dt: f64, did: i64, out: &mut Obj) {
+    NAMES.with(|k| {
+        let Some(mut aim) = held::<Object>(brain, &k.aim) else {
+            return;
+        };
+        out.set(&k.yaw, &aim.get(&k.yaw));
+        out.set(&k.pitch, &aim.get(&k.pitch));
+        let mut timed = clock(k, brain);
+        lap(k, &mut timed, 4);
+        if did < T_TRICKED {
+            tricks(k, brain, t, p, dt, out);
+        }
+        let target = if read::<bool>(brain, &k.visible) {
+            read::<i64>(brain, &k.target_id)
+        } else {
+            -1
+        };
+        write(out, &k.target_id, target);
+        let riding = brain.get(&k.climb).object_id().is_some();
+        if !riding && read::<i64>(brain, &k.ride_reached) < 0 {
+            policy(k, brain, &mut aim, t, p, dt, out);
+        }
+        lap(k, &mut timed, 5);
+        let own = BRAIN.own(brain);
+        if riding {
+            if own & OWN_CLIMB != 0 {
+                let args = [t.me.to_variant(), t.now.to_variant(), out.to_variant()];
+                brain.call(&k.climb_step, &args);
+            } else {
+                climb(k, brain, &mut aim, t, out);
+            }
+            if let Some(mut stick) = held::<Object>(brain, &k.unstick) {
+                unstick::reset(&mut stick, t.at(k), t.now);
+            }
+        } else if did < T_DONE {
+            if own & OWN_FREE != 0 {
+                let me = t.me.to_variant();
+                let args = [me, t.world(), t.now.to_variant(), out.to_variant()];
+                brain.call(&k.free_if_stuck, &args);
+            } else {
+                free(brain, t, out);
+            }
+        }
+        lap(k, &mut timed, 6);
+        let os = Os::singleton();
+        if timed.is_some() && os.get_thread_caller_id() == os.get_main_thread_id() {
+            brain.call(&k.clock_fold, &[]);
+        }
+        if own & OWN_RIDE != 0 {
+            brain.call(&k.ride_out, &[out.to_variant()]);
+        } else {
+            let ride = read::<i64>(brain, &k.ride_reached);
+            if (HOP..LADDER).contains(&ride) || ride >= STITCH {
+                write(out, &k.jump, true);
+            }
+            write(out, &k.ride, ride);
+            write(brain, &k.ride_reached, -1i64);
+        }
+        brain.set(&k.last, &out.to_variant());
+    });
+}
+
+fn lap(k: &Names, clock: &mut Option<Obj>, phase: i64) {
+    if let Some(clock) = clock {
+        clock.call(&k.lap, &[phase.to_variant()]);
+    }
+}
+
+/// `GSBotTricks.apply` after a think script walked itself.
+fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
+    let (Some(mut tricks), Some(aim)) = (
+        held::<Object>(brain, &k.tricks),
+        held::<Object>(brain, &k.aim),
+    ) else {
+        return;
+    };
+    let mind = brain.get(&k.mind);
+    let args = [
+        t.me.to_variant(),
+        t.world(),
+        p.clone(),
+        brain.get(&k.rng),
+        brain.get(&k.scene),
+        brain.get(&k.scene_up),
+        aim.get(&k.yaw),
+        t.now.to_variant(),
+        dt.to_variant(),
+        out.to_variant(),
+        if mind.object_id().is_none() {
+            aim.get(&k.aim_mind)
+        } else {
+            mind
+        },
+    ];
+    tricks.call(&k.apply, &args);
+}
+
+/// The learned policy's say over the intent, for a brain that has one.
+fn policy(k: &Names, brain: &Obj, aim: &mut Obj, t: &Think, p: &Variant, dt: f64, out: &mut Obj) {
+    let Some(mut policy) = held::<Object>(brain, &k.policy) else {
+        return;
+    };
+    let on = policy.call(&k.active, &[p.clone(), brain.get(&k.id)]);
+    if !on.try_to::<bool>().unwrap_or(false) {
+        return;
+    }
+    let args = [
+        t.me.to_variant(),
+        t.world(),
+        p.clone(),
+        dt.to_variant(),
+        out.to_variant(),
+    ];
+    policy.call(&k.apply, &args);
+    // The view stays the brain's: its aim carries on from where the policy turned it.
+    aim.set(&k.yaw, &out.get(&k.yaw));
+    aim.set(&k.pitch, &out.get(&k.pitch));
+}
+
+/// `GSBotBrain._climb_step`: the legs while a ladder is climbed.
+fn climb(k: &Names, brain: &mut Obj, aim: &mut Obj, t: &Think, out: &mut Obj) {
+    let at = t.at(k);
+    let step = held::<GSSimBotMind>(brain, &k.climb_mind)
+        .map(|mut mind| mind.bind_mut().climb_step(at, t.now))
+        .unwrap_or_default();
+    let step = step.as_slice();
+    let &[yaw, push, jump] = step else {
+        brain.set(&k.climb, &Variant::nil());
+        write(brain, &k.route_goal, Vector3::INF);
+        brain.set(&k.climb_mind, &Variant::nil());
+        return;
+    };
+    if !yaw.is_nan() {
+        write(aim, &k.yaw, yaw);
+        write(aim, &k.pitch, 0.0);
+    }
+    out.set(&k.yaw, &aim.get(&k.yaw));
+    write(out, &k.pitch, 0.0);
+    write(out, &k.stick, Vector2::new(0.0, push as f32));
+    write(out, &k.jump, jump != 0.0);
+    write(out, &k.crouch, false);
+    CLIMBING.with(|name| write(out, &k.state, name.clone()));
+}
+
+/// `GSBotBrain._free_if_stuck`: a step of the unstick for a body that should be getting somewhere.
+pub(crate) fn free(brain: &mut Obj, t: &Think, out: &mut Obj) {
+    NAMES.with(|k| {
+        let (Some(mut stick), Some(mind)) = (
+            held::<Object>(brain, &k.unstick),
+            held::<GSSimBotMind>(brain, &k.mind),
+        ) else {
+            return;
+        };
+        // A duel strafes on the spot by design; only travelling can be stuck.
+        let pushing = f64::from(read::<Vector2>(out, &k.stick).length()) > 0.3
+            && STILL.with(|still| !still.contains(&read::<StringName>(out, &k.state)));
+        let after = held::<Object>(brain, &k.settings)
+            .and_then(|s| held::<Object>(&s, &k.profile))
+            .map_or(0.0, |p| num(&p, &k.stranded_sec));
+        let world = t.world.as_ref();
+        if unstick::step(&mut stick, mind, t.at(k), pushing, t.now, world, after) == 0 {
+            write(brain, &k.stranded_logged, false);
+        } else {
+            act_stuck(k, brain, t, out);
+        }
+    });
+}
+
+/// `GSBotBrain._stuck_act`, by name when the class has its own.
+fn act_stuck(k: &Names, brain: &mut Obj, t: &Think, out: &mut Obj) {
+    if BRAIN.own(brain) & OWN_STUCK != 0 {
+        let args = [t.me.to_variant(), t.world(), out.to_variant()];
+        brain.call(&k.stuck_act, &args);
+    } else {
+        stuck(brain, t, out);
+    }
+}
+
+/// What the unstick's step asks for, into the intent.
+pub(crate) fn stuck(brain: &mut Obj, t: &Think, out: &mut Obj) {
+    NAMES.with(|k| {
+        let (Some(stick), Some(aim)) = (
+            held::<Object>(brain, &k.unstick),
+            held::<Object>(brain, &k.aim),
+        ) else {
+            return;
+        };
+        let at = t.at(k);
+        if read::<bool>(&stick, &k.stranded) {
+            write(out, &k.stranded, true);
+            if !read::<bool>(brain, &k.stranded_logged) {
+                write(brain, &k.stranded_logged, true);
+                say_stranded(k, brain, at);
+            }
+        }
+        if read::<bool>(&stick, &k.replan) {
+            write(brain, &k.waypoint, Vector3::INF);
+            write(brain, &k.route_goal, Vector3::INF);
+        }
+        if read::<bool>(&stick, &k.jump) {
+            write(out, &k.jump, true);
+        }
+        if read::<bool>(&stick, &k.crouch) {
+            write(out, &k.crouch, true);
+        }
+        let yaw = num(&aim, &k.yaw).to_radians();
+        let side = num(&stick, &k.strafe);
+        if side != 0.0 && floor_beside(k, brain, t, yaw, side) {
+            let ahead = read::<Vector2>(out, &k.stick).y;
+            write(out, &k.stick, limited(Vector2::new(side as f32, ahead)));
+        }
+        let to = read::<Vector3>(&stick, &k.nudge_to);
+        if to != Vector3::INF {
+            let d = Vector2::new(to.x, to.z) - Vector2::new(at.x, at.z);
+            let len = d.length();
+            if f64::from(len) > 0.01 {
+                write(out, &k.stick, legs(yaw, d / len));
+            }
+        }
+    });
+}
+
+/// `GSBotBrain._set_move`: the stick that walks `dir` on the ground with the view at `yaw` (radians).
+fn legs(yaw: f64, dir: Vector2) -> Vector2 {
+    let (sin, cos) = (yaw.sin(), yaw.cos());
+    let ahead = Vector2::new(-sin as f32, -cos as f32);
+    let right = Vector2::new(cos as f32, -sin as f32);
+    limited(Vector2::new(dir.dot(right), dir.dot(ahead)))
+}
+
+fn say_stranded(k: &Names, brain: &Obj, at: Vector3) {
+    let Some(mut log) = log_script() else {
+        return;
+    };
+    let after = held::<Object>(brain, &k.settings)
+        .and_then(|s| held::<Object>(&s, &k.profile))
+        .map(|p| p.get(&k.stranded_sec))
+        .unwrap_or_default();
+    let mut fields = VarDictionary::new();
+    fields.set("bot", &brain.get(&k.id));
+    fields.set("at", at);
+    fields.set("after", &after);
+    let args = [
+        CHANNEL.to_variant(),
+        STRANDED.to_variant(),
+        fields.to_variant(),
+    ];
+    log.call(&k.warn, &args);
+}
+
+/// `GSBotBrain._side_floor`, by name when the class has its own.
+fn floor_beside(k: &Names, brain: &mut Obj, t: &Think, yaw: f64, side: f64) -> bool {
+    if BRAIN.own(brain) & OWN_FLOOR != 0 {
+        let args = [t.me.to_variant(), t.world()];
+        let said = brain.call(&k.side_floor, &args);
+        return said.try_to::<bool>().unwrap_or(false);
+    }
+    side_floor(k, t, yaw, side)
+}
+
+/// Whether the unstick's side-step lands on floor, so a bot freed by a door that opened does not step off a platform.
+/// A game that cannot say (INF) is taken to have floor.
+fn side_floor(k: &Names, t: &Think, yaw: f64, side: f64) -> bool {
+    let Some(mut world) = t.world.clone() else {
+        return true;
+    };
+    let reach = (side.signum() * SIDE_REACH) as f32;
+    let to = t.at(k) + Vector3::new(yaw.cos() as f32, 0.0, -yaw.sin() as f32) * reach;
+    let floor = world
+        .call(&k.walkable_near, &[to.to_variant()])
+        .try_to::<Vector3>()
+        .unwrap_or(Vector3::INF);
+    if floor == Vector3::INF {
+        return true;
+    }
+    let off = Vector2::new(
+        (f64::from(floor.x) - f64::from(to.x)) as f32,
+        (f64::from(floor.z) - f64::from(to.z)) as f32,
+    );
+    let rise = (f64::from(floor.y) - f64::from(to.y)).abs();
+    rise < SIDE_RISE && f64::from(off.length()) < SIDE_SLACK
+}
+
+/// The stock [`side_floor`] of `brain`, for a class that calls its parent's.
+pub(crate) fn stock_floor(brain: &Obj, t: &Think) -> bool {
+    NAMES.with(|k| {
+        let (Some(stick), Some(aim)) = (
+            held::<Object>(brain, &k.unstick),
+            held::<Object>(brain, &k.aim),
+        ) else {
+            return true;
+        };
+        let yaw = num(&aim, &k.yaw).to_radians();
+        side_floor(k, t, yaw, num(&stick, &k.strafe))
+    })
+}
