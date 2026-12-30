@@ -29,7 +29,12 @@ names!(SpawnerKeys {
     run_deferred = "_run_deferred",
     vehicles = "_vehicles",
     fleet = "_fleet",
-    drive_own = "_drive_own",
+    batch = "_batch",
+    command_for = "_command_for",
+    chassis,
+    is_alive,
+    drive,
+    flush,
 });
 
 thread_local! {
@@ -38,11 +43,36 @@ thread_local! {
 
 /// `GSVehicleSpawner.tick` for gs-sim's own game ticks.
 pub(crate) fn spawner_tick(spawner: &mut Gd<Object>, delta: f64) {
-    if SPAWNER.own(spawner) != 0 || !spawner.has_method("_drive_own") {
+    if SPAWNER.own(spawner) != 0 {
         spawner.call("tick", &[delta.to_variant()]);
         return;
     }
     turn(spawner, delta);
+}
+
+/// The vehicles with a script of their own (an autopilot, an overridden step): each is asked for its command and handed
+/// to the batch. Looked up again one by one, since a step may destroy a vehicle.
+fn drive_own(k: &SpawnerKeys, spawner: &mut Gd<Object>, ids: &PackedInt64Array, delta: f64) {
+    let Some(mut batch) = held::<RefCounted>(spawner, &k.batch) else {
+        return;
+    };
+    let delta = delta.to_variant();
+    for &id in ids.as_slice() {
+        let found = read_dict(spawner, &k.vehicles).get(id);
+        let Some(Ok(mut vehicle)) = found.map(|v| v.try_to::<Gd<RefCounted>>()) else {
+            continue;
+        };
+        if !vehicle.call(&k.is_alive, &[]).booleanize() {
+            continue;
+        }
+        let chassis = vehicle.get(&k.chassis);
+        if !chassis.booleanize() {
+            continue;
+        }
+        let command = spawner.call(&k.command_for, &[vehicle.to_variant(), delta.clone()]);
+        batch.call(&k.drive, &[chassis, command, delta.clone()]);
+    }
+    batch.call(&k.flush, &[delta]);
 }
 
 /// One tick: what was asked between ticks, then every vehicle's drive. The script hears of the queue only when it holds
@@ -69,7 +99,7 @@ fn turn(spawner: &mut Gd<Object>, delta: f64) {
                 .collect(),
         };
         if !left.is_empty() {
-            spawner.call(&k.drive_own, &[left.to_variant(), delta.to_variant()]);
+            drive_own(k, spawner, &left, delta);
         }
         write(spawner, &k.stepping, false);
     });
