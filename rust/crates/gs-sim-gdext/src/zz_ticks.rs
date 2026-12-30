@@ -407,10 +407,7 @@ impl GSSimZzTicks {
         let Some(clock) = obj(&net, "clock") else {
             return;
         };
-        let duration = {
-            let mut clock = clock;
-            real(&clock.call("tick_duration", &[]))
-        };
+        let duration = crate::net_clock_frame::tick_duration(&clock);
         let wanted = if command.is_nil() {
             command_script.call("new", &[])
         } else {

@@ -14,6 +14,7 @@ use godot::prelude::*;
 
 use crate::gs_net::input_path::Kinds;
 use crate::names::{alive, names, read, write};
+use crate::net_clock_frame::{input_tick, synced, tick_duration};
 
 names!(Keys {
     platform, steer, game, view, net, clock, link, local_id, intent, position, size, arena, coins, players, name,
@@ -189,10 +190,10 @@ impl GSSimCoinClient {
                 .unwrap_or(0);
             let local_id: i64 = local.try_to().unwrap_or(0);
             for pass in 0..ticks {
-                if !clock.call("is_synced", &[]).booleanize() || local_id == 0 {
+                if !synced(&clock) || local_id == 0 {
                     continue;
                 }
-                let latest: i64 = clock.call("input_tick", &[]).try_to().unwrap_or(0);
+                let latest = input_tick(&clock);
                 if let Some(mut bridge) = alive::<Object>(&client, &keys.bridge) {
                     bridge.call(
                         "client_tick",
@@ -218,7 +219,7 @@ impl GSSimCoinClient {
             ) else {
                 return;
             };
-            let Some(mut clock) = alive::<Object>(&net, &keys.clock) else {
+            let Some(clock) = alive::<Object>(&net, &keys.clock) else {
                 return;
             };
             let (Ok(mut command), Ok(mut sent)) = (
@@ -228,7 +229,7 @@ impl GSSimCoinClient {
                 return;
             };
             write(&mut command, &keys.tick, tick);
-            command.set(&keys.delta, &clock.call("tick_duration", &[]));
+            write(&mut command, &keys.delta, tick_duration(&clock));
             write(&mut command, &keys.movement, movement);
 
             // Decoded again before it is kept or predicted with: the server simulates the quantised value.

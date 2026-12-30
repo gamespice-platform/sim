@@ -8,6 +8,7 @@ use super::{Inner, Script, ask, tell, usec, yes};
 use crate::fc_client::offline_bots;
 use crate::fc_tick::{killview_solo, who};
 use crate::names::{alive, read};
+use crate::net_clock_frame::{input_tick, synced};
 use crate::roster_tick::put;
 
 /// Ticks between two reads of the launch key's name: a rebind shows within a quarter second.
@@ -179,11 +180,10 @@ impl Inner {
         super::net_tick::release(&bridge, delta, k);
         let ticks: i64 = ask(&clock, &k.advance, &[delta.to_variant()]).unwrap_or(0);
         for i in 0..ticks {
-            if !ask(&clock, &k.is_synced, &[]).unwrap_or(false) {
+            if !synced(&clock) {
                 continue;
             }
-            let last: i64 = ask(&clock, &k.input_tick, &[]).unwrap_or(0);
-            let tick = (last - (ticks - 1 - i)).to_variant();
+            let tick = (input_tick(&clock) - (ticks - 1 - i)).to_variant();
             let args = [client.to_variant(), tick.clone(), command.clone()];
             tell(&self.parts.vehicles, &k.client_tick, &args);
             tell(

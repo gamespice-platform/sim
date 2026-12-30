@@ -34,9 +34,10 @@ pub(crate) fn add(owner: &mut Gd<Object>, name: &str, by: f64) {
 
 /// The length of a tick of `net`'s clock.
 pub(crate) fn tick_duration(net: &Gd<Object>) -> f64 {
-    held(net, "clock")
-        .and_then(|mut clock| clock.call("tick_duration", &[]).try_to().ok())
-        .unwrap_or(0.0)
+    let Some(clock) = held(net, "clock") else {
+        return 0.0;
+    };
+    crate::net_clock_frame::tick_duration(&clock)
 }
 
 /// `net.local_inputs()`, the history a replay reads.

@@ -220,7 +220,7 @@ impl Inner {
         if let Some(projectiles) = alive::<Object>(game, &k.projectiles)
             && !read_array(&projectiles, &k._live).is_empty()
         {
-            let period = clock.clone().call(&k.tick_duration, &[]);
+            let period = crate::net_clock_frame::tick_duration(clock).to_variant();
             tell(&projectiles, &k.tick, &[period]);
         }
         let now = (tick as f64).to_variant();

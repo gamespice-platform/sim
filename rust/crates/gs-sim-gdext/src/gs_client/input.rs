@@ -5,6 +5,7 @@ use godot::prelude::*;
 
 use super::{GSSimClientFrame, new_of};
 use crate::gs_net::match_link::{self as m, held, object};
+use crate::net_clock_frame::{input_tick, synced};
 
 pub(super) fn truth(host: &mut Gd<Object>, method: &str) -> bool {
     host.call(method, &[]).booleanize()
@@ -51,17 +52,15 @@ fn send(
     command: &Gd<Object>,
     extra: &[Variant],
 ) {
-    let Some(mut clock) = held(net, "clock") else {
+    let Some(clock) = held(net, "clock") else {
         return;
     };
     for i in 0..ticks {
-        if !clock.call("is_synced", &[]).booleanize() {
+        if !synced(&clock) {
             continue;
         }
-        let Ok(input) = clock.call("input_tick", &[]).try_to::<i64>() else {
-            return;
-        };
-        let mut args = vec![(input - (ticks - 1 - i)).to_variant(), command.to_variant()];
+        let tick = input_tick(&clock) - (ticks - 1 - i);
+        let mut args = vec![tick.to_variant(), command.to_variant()];
         args.extend_from_slice(extra);
         bridge.call("client_tick", &args);
     }

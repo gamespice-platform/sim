@@ -10,6 +10,7 @@ use crate::fc_tick::who;
 use crate::flash_crowd::GSSimFlashCrowd;
 use crate::gs_combat::body_ray::body_ray;
 use crate::killview_roster::names;
+use crate::net_clock_frame::render_alpha;
 use crate::roster_tick::{field, put};
 use godot::builtin::AnyArray;
 use godot::classes::{Camera3D, Node, Node3D, PhysicsDirectSpaceState3D, Time};
@@ -29,7 +30,7 @@ names! {
     alive, view, controller, state, position, eye_height, _command, flash_revision, flash_hears_lives, weapons, arsenal,
     invulnerable_view, unsent, hitboxes,
     // The net side.
-    predictor, clock, render_alpha, visual_offset, behaviour_for, identity, predicted, net_id,
+    predictor, clock, visual_offset, behaviour_for, identity, predicted, net_id,
     // The presentation.
     fx, shake, offset, roll, _n, shot_enclosure, shot_roof, ambient, mask,
     // The flashlights.
@@ -371,7 +372,7 @@ impl GSSimFcView {
         );
         let alpha = net
             .and_then(|net| field::<Script>(&net, &k.clock))
-            .and_then(|clock| ask::<f64>(&clock, &k.render_alpha, &[]));
+            .map(|clock| render_alpha(&clock, -1.0, -1.0));
         put(&mut player, &k.drawn_alpha, alpha.unwrap_or(f64::NAN));
     }
 

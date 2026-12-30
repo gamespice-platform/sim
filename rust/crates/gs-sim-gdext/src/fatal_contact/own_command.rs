@@ -2,6 +2,7 @@
 //! drew the others, the snapshot pair it drew them between, the targets its shot names and the weapon it fires with.
 
 use crate::names::{held, names, read, write};
+use crate::net_clock_frame::{received, synced};
 use crate::view_targets::GSSimViewRoster;
 use godot::builtin::VarDictionary;
 use godot::prelude::*;
@@ -50,8 +51,6 @@ names!(Keys {
     player,
     arsenal,
     id,
-    received_tick,
-    is_synced,
     delay_ticks,
     bracket_at,
     view_roster_targets,
@@ -120,7 +119,7 @@ impl GSSimFcOwnCommand {
     ) {
         crate::calls::hit("GSSimFcOwnCommand.fill");
         KEYS.with(|k| {
-            let (Some(mut clock), Some(config)) = (
+            let (Some(clock), Some(config)) = (
                 held::<Object>(&net, &k.clock),
                 held::<Object>(&net, &k.config),
             ) else {
@@ -130,7 +129,7 @@ impl GSSimFcOwnCommand {
             let rate = read::<i64>(&clock, &k.tick_rate) as f64;
             write(&mut command, &k.delta, 1.0 / rate);
             let interpolator: Option<Obj> = held(&net, &k.interpolator);
-            let received: i64 = ask(&mut clock, &k.received_tick, &[]);
+            let received = received(&clock);
             let config_rate = read::<i64>(&config, &k.tick_rate) as f64;
             let since = received - read::<i64>(&bridge, &k.drawn_received);
             let drawn_at: f64 = read(&bridge, &k.drawn_tick);
@@ -149,7 +148,7 @@ impl GSSimFcOwnCommand {
                     tick,
                     received,
                     &drawn,
-                    &mut clock,
+                    &clock,
                     interpolator.clone(),
                     game.as_ref(),
                 );
@@ -216,7 +215,7 @@ impl GSSimFcOwnCommand {
         tick: i64,
         received: i64,
         drawn: &Drawn,
-        clock: &mut Obj,
+        clock: &Obj,
         interpolator: Option<Obj>,
         game: Option<&Obj>,
     ) {
@@ -224,7 +223,7 @@ impl GSSimFcOwnCommand {
         let Some(mut interpolator) = interpolator else {
             return;
         };
-        if !ask::<bool>(clock, &k.is_synced, &[]) {
+        if !synced(clock) {
             return;
         }
         // The click was aimed at the frame on screen, drawn a fraction into an earlier tick, not at the start of the tick

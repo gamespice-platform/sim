@@ -302,3 +302,13 @@ pub(crate) fn received(clock: &Gd<Object>) -> i64 {
 pub(crate) fn synced(clock: &Gd<Object>) -> bool {
     clock.get("is_authority").booleanize() || clock.get("_synced").booleanize()
 }
+
+/// The tick an input sent now is for: `GSNetClock.input_tick`.
+pub(crate) fn input_tick(clock: &Gd<Object>) -> i64 {
+    int(&clock.get("tick"))
+}
+
+/// The length of a tick in seconds: `GSNetClock.tick_duration`.
+pub(crate) fn tick_duration(clock: &Gd<Object>) -> f64 {
+    1.0 / int(&clock.get("tick_rate")).max(1) as f64
+}

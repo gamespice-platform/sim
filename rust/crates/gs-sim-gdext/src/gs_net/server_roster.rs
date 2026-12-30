@@ -366,7 +366,7 @@ pub(super) fn reconcile_one(
     tick: &Variant,
     values: &Variant,
 ) {
-    let (Some(mut predictor), Some(mut inputs), Some(mut clock)) = (
+    let (Some(mut predictor), Some(mut inputs), Some(clock)) = (
         object(&manager.get("predictor")),
         object(&manager.get("_local_inputs")),
         object(&manager.get("clock")),
@@ -375,7 +375,7 @@ pub(super) fn reconcile_one(
     };
     let started = std::time::Instant::now();
     let now = clock.get("tick");
-    let step = clock.call("tick_duration", &[]);
+    let step = crate::net_clock_frame::tick_duration(&clock).to_variant();
     predictor.call(
         "reconcile",
         &[

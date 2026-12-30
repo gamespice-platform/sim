@@ -5,6 +5,7 @@ use godot::classes::Engine;
 use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
+use crate::net_clock_frame::{input_tick, synced};
 use crate::zz_own::says_again;
 use crate::zz_tick::{Obj, flag, int};
 
@@ -224,10 +225,10 @@ fn physics(client: &mut Obj, delta: f64) {
     };
     stamp(client, &mut command);
     for back in (0..ticks).rev() {
-        if !said(&mut clock, "is_synced") {
+        if !synced(&clock) {
             continue;
         }
-        let at = float(&clock.call("input_tick", &[])) as i64 - back;
+        let at = input_tick(&clock) - back;
         let slot = client.get("_slot");
         let bits = actions(client).to_variant();
         bridge.call("client_tick", &[at.to_variant(), made.clone(), slot, bits]);
