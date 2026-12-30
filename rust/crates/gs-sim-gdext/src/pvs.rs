@@ -36,7 +36,7 @@ impl GSSimPvs {
     /// one held. False, with an error and the old set kept, when a field is missing or mistyped;
     /// a set that is not ready loads and answers everything visible, as the script.
     #[func]
-    fn load(&mut self, vis: AnyDictionary) -> bool {
+    pub(crate) fn load(&mut self, vis: AnyDictionary) -> bool {
         crate::calls::hit("GSSimPvs.load");
         let vis = any_dict::read(vis);
         let Some(serial) = field::<i64>(&vis, "serial") else {
@@ -90,7 +90,7 @@ impl GSSimPvs {
 
     /// The `serial` of the set held, -1 before the first load.
     #[func]
-    fn serial(&self) -> i64 {
+    pub(crate) fn serial(&self) -> i64 {
         crate::calls::hit("GSSimPvs.serial");
         self.serial
     }
@@ -118,7 +118,7 @@ impl GSSimPvs {
 
     /// `GSNetVisibility.visible`: whether anything at [param from] could see anything at [param to].
     #[func]
-    fn visible(&self, from: Vector3, to: Vector3) -> bool {
+    pub(crate) fn visible(&self, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimPvs.visible");
         !self.ready
             || self

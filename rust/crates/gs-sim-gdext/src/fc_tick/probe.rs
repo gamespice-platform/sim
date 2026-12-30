@@ -1,18 +1,25 @@
 //! `FcFrameProbe`, the game's static section clock, asked only while something records: a section that nobody reads
 //! costs no script call.
 
+use std::sync::{Mutex, PoisonError};
+
 use godot::classes::{Script, Time};
 use godot::prelude::*;
 
-use super::{float, int, object};
+use super::{float, global, int, object};
 
 /// The profiler's own totals, one of the clock's readers.
 const FRAME_COST: &str = "res://addons/gs_core/profile/gs_frame_cost.gd";
 
+/// The clock itself.
+const CLOCK: &str = "res://game/fc_frame_probe.gd";
+
 thread_local! {
+    static TICK: StringName = StringName::from("_tick");
     static COST: Option<Gd<Script>> = try_load::<Script>(FRAME_COST).ok();
 }
 
+#[derive(Clone)]
 pub(crate) struct Probe {
     script: Gd<Object>,
     pub(crate) fine: bool,
@@ -80,5 +87,27 @@ impl Probe {
             system.call("tick", args);
             *since = self.lap(section, *since);
         }
+    }
+}
+
+/// The clock as the bots' world reads it, looked up once a tick; brains ask from worker threads too.
+#[derive(Default)]
+pub(crate) struct TickProbe(Mutex<(Option<i64>, Option<Probe>)>);
+
+impl TickProbe {
+    /// The clock of the world's tick; `None` while nothing records.
+    pub(crate) fn at(&self, world: &Gd<Object>) -> Option<Probe> {
+        let tick = TICK.with(|name| int(&world.get(name)));
+        {
+            let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            if held.0 == Some(tick) {
+                return held.1.clone();
+            }
+        }
+        let probe = global(CLOCK)
+            .map(Probe::new)
+            .filter(|probe| probe.records || probe.fine);
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = (Some(tick), probe.clone());
+        probe
     }
 }

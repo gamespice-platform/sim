@@ -311,7 +311,7 @@ impl GSSimSightRay {
     /// The sight blockers (smoke) every later [method bind] refuses `clear` through: x, y, z, radius
     /// each, `GSBotWorld.segment_hits_sphere`'s rule. `clear_to` ignores them.
     #[func]
-    fn set_spheres(&mut self, rows: PackedFloat64Array) {
+    pub(crate) fn set_spheres(&mut self, rows: PackedFloat64Array) {
         crate::calls::hit("GSSimSightRay.set_spheres");
         self.spheres = rows
             .as_slice()
@@ -342,7 +342,7 @@ impl GSSimSightRay {
 
     /// Whether nothing blocks the line from `from` to `to` (the world's `line_of_sight`).
     #[func]
-    fn clear(&self, from: Vector3, to: Vector3) -> bool {
+    pub(crate) fn clear(&self, from: Vector3, to: Vector3) -> bool {
         crate::calls::hit("GSSimSightRay.clear");
         let mut query = self.query.lock().unwrap_or_else(|e| e.into_inner());
         self.conf.clear(&mut query, from, to)

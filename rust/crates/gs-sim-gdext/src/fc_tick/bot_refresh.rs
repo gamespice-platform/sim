@@ -25,7 +25,6 @@ names!(Names {
     aim,
     applies,
     begin,
-    bind,
     brains,
     by_id = "_by_id",
     capture_area_for,
@@ -72,13 +71,13 @@ names!(Names {
     players,
     players_by_id = "_players",
     position,
-    pvs,
     rated = "_rated",
     refresh,
     scan_budget,
     scan_every,
     set_flag,
     set_rows,
+    sight = "_sight",
     sight_far,
     sight_far_reuse,
     sight_grid,
@@ -271,8 +270,8 @@ impl GSSimFcBotTick {
         };
         let shift = game.get(&k.clock_shift).try_to::<f64>().unwrap_or(0.0);
         write(world, &k.clock_shift, shift);
-        if let Some(mut pvs) = held::<Object>(world, &k.pvs) {
-            pvs.call(&k.bind, &[game.to_variant()]);
+        if let Some(mut sight) = held::<Object>(world, &k.sight) {
+            sight.call(&k.begin, &[world.to_variant(), game.to_variant()]);
         }
         write(world, &k.contacts_version, tick);
         for kept in [&k.contacts, &k.players_by_id, &k.rated] {

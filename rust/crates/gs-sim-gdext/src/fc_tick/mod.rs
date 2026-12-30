@@ -7,8 +7,11 @@ mod awards;
 mod bot_beat;
 mod bot_build;
 mod bot_commands;
+mod bot_nav;
 mod bot_probe;
 mod bot_refresh;
+#[cfg(all(feature = "brain", feature = "pvs"))]
+mod bot_sight;
 pub(crate) mod bot_world;
 mod bots;
 mod bridge;
