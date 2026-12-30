@@ -906,6 +906,7 @@ mod snapshot_batch;
 mod snapshot_hold;
 #[cfg(feature = "spawn")]
 mod spawn;
+mod spawn_clock;
 #[cfg(feature = "spawn")]
 mod spawn_sight;
 #[cfg(feature = "spawn")]

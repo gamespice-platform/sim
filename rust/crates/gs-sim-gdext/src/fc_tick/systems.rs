@@ -256,13 +256,13 @@ pub(super) fn player_stack(stack: &mut Gd<Object>, game: &Gd<Object>, tick: &Var
         return;
     }
     if let Some(mut protection) = path(stack, &["spawns", "protection"]) {
-        protection.call("advance", std::slice::from_ref(tick));
+        crate::spawn_clock::protection_tick(&mut protection, int(tick));
     }
     // A held seat is minutes long, and the walk over every record finds nothing on nearly every tick.
     if int(tick) % int(&game.get("tick_rate")).max(1) == 0
         && let Some(mut roster) = object(stack, "roster")
     {
-        roster.call("advance", std::slice::from_ref(tick));
+        crate::gs_player::roster_tick(&mut roster, int(tick));
     }
     if let Some(mut spectate) = object(stack, "spectate") {
         spectate.call("advance", std::slice::from_ref(tick));
