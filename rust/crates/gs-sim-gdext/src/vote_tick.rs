@@ -95,7 +95,7 @@ impl GSSimVoteTick {
                 put(&mut director, "_countdown_remaining", left);
                 let whole = (left.ceil() as i64).max(0);
                 if left <= 0.0 || int(&director, "_countdown_last") > whole {
-                    director.call("_count_down_to", &[whole.to_variant()]);
+                    director.call("_advance_countdown", &[whole.to_variant()]);
                 }
             }
             PENDING => {
@@ -110,7 +110,11 @@ impl GSSimVoteTick {
                     && num(&director, "_cooldown_remaining") <= 0.0
                     && !director.call("_busy", &[]).booleanize()
                 {
-                    director.call("_retry_due_vote", &[]);
+                    let reason = director.get("_vote_due_reason");
+                    let opened = director.call("start_vote", &[reason]);
+                    if opened.try_to::<Obj>().is_ok_and(|r| flag(&r, "ok")) {
+                        director.set("_vote_due_pending", &false.to_variant());
+                    }
                 }
             }
             _ => {}
@@ -249,7 +253,10 @@ impl GSSimVoteTick {
                 if next <= 0.0 { every } else { next },
             );
             if next <= 0.0 {
-                director.call("_announce_tally", &[]);
+                if let Some(mut ballot) = obj(director, "ballot") {
+                    let tally = ballot.call("tally", &[]);
+                    director.emit_signal("tally_updated", &[tally]);
+                }
             }
         }
         let full = flag(rules, "close_when_all_voted")
