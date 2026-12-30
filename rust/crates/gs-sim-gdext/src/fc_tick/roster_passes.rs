@@ -486,7 +486,7 @@ impl Passes {
             on.pairs.clone(),
             on.tick.to_variant(),
             (i64::from(cooling) | i64::from(wide) << 1).to_variant(),
-            super::gun_turn::thrown_slot()?,
+            super::thrown_slot()?,
         ];
         let said: i64 = native.call(&k.tell, &args).try_to().unwrap_or(-1);
         if said < 0 {

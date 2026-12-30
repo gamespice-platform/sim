@@ -75,7 +75,10 @@ impl GSSimFcHulls {
             .and_then(|ctl| object(&ctl, "state"))
             .map(|state| vec3(&state.get("position")));
         if game.get("_roster_dirty").booleanize() {
-            game.call("_ensure_roster", &[]);
+            let grid = game.get("_hull_grid");
+            if let Some(mut walks) = object(&game, "_tick_walks") {
+                walks.call("ensure_roster", &[game.to_variant(), grid]);
+            }
         }
         let feet_fn: Callable = game
             .get("remote_feet_fn")

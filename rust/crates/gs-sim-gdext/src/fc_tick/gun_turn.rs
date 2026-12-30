@@ -166,10 +166,6 @@ fn stock_arsenal(guns: &Obj) -> Option<Variant> {
     Some(Callable::from_object_method(&script, "is_stock_arsenal").to_variant())
 }
 
-pub(super) fn thrown_slot() -> Option<Variant> {
-    Some(global("AwWeaponIds")?.call("thrown_slot", &[]))
-}
-
 /// `held` and the rows of the players who hold a throwable or whose throw is still latched.
 pub(super) fn with_throwers(
     guns: &Obj,

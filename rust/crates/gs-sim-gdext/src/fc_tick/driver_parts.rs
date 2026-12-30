@@ -176,9 +176,17 @@ pub(super) fn step_native(game: &Gd<Object>, world: &Gd<Object>, delta: f64) -> 
     Some(())
 }
 
+/// `FcTraceMirror.motor_available`, asked of the script once: it keeps its answer.
+fn motor_known(script: &mut Gd<Object>) -> bool {
+    match script.get("_motor_known").try_to::<i64>() {
+        Ok(known) if known >= 0 => known == 1,
+        _ => script.call("motor_available", &[]).booleanize(),
+    }
+}
+
 /// The map's mirror while the owner's switch is on; a new map loads it through the script, the movers follow here.
 fn mirror_of(script: &mut Gd<Object>, game: &Gd<Object>) -> Option<Gd<Object>> {
-    if !script.get("enabled").booleanize() || !script.call("motor_available", &[]).booleanize() {
+    if !script.get("enabled").booleanize() || !motor_known(script) {
         return None;
     }
     let root = path(game, &["map", "collision_root"])?

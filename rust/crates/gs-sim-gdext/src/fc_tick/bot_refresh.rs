@@ -38,7 +38,6 @@ names!(Names {
     ctf,
     every = "_every",
     eye_height,
-    fc_bot_world,
     flags,
     front_of,
     game,
@@ -165,15 +164,8 @@ impl GSSimFcBotTick {
         NAMES.with(|k| {
             let mut bots = self.script("bots");
             let mut game = game.clone();
-            let known = if game.has_meta(&k.fc_bot_world) {
-                as_object(&game.get_meta(&k.fc_bot_world))
-            } else {
-                None
-            };
-            let mut world = match known {
-                Some(world) => world,
-                None => as_object(&bots.call(&k.world_for, &[game.to_variant()]))?,
-            };
+            let mut world =
+                super::world_of(&game, || bots.call(&k.world_for, &[game.to_variant()]))?;
             let players = size(&game.call(&k.player_ids, &[]));
             let every = match read::<i64>(&bots, &k.think_every) {
                 every if every > 0 => every,

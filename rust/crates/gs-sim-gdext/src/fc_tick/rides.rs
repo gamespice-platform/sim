@@ -228,13 +228,13 @@ fn follow(rides: &mut Gd<Object>, world_for: &Callable) {
     let records = object(rides, "recorder")
         .and_then(|recorder| object(&recorder, "config"))
         .is_some_and(|config| config.get("record").booleanize());
-    if !map.has_method("is_imported")
+    if !records
+        || !map.has_method("is_imported")
         || !map.clone().call("is_imported", &[]).booleanize()
-        || !records
     {
         return;
     }
-    let Some(mut world) = super::as_object(&world_for.call(&[game.to_variant()])) else {
+    let Some(mut world) = super::world_of(&game, || world_for.call(&[game.to_variant()])) else {
         return;
     };
     let Some(mut mesh) = super::as_object(&world.call("nav_for_rides", &[])) else {

@@ -5,7 +5,7 @@ use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 use super::input::{DROP, USE, drops_allowed};
-use super::{as_object, float, global, int, object, path, vec3};
+use super::{as_object, float, int, object, path, vec3};
 
 const USER: &str = "fc_drop_user";
 const SWALLOWED: &str = "drop_swallowed";
@@ -75,8 +75,7 @@ fn pin_held(player: &Gd<Object>) -> bool {
     // FcGrenadeCook.is_pinned: a charged throwable with a fuse.
     as_object(&def).is_some_and(|def| {
         int(&def.get("fire_mode")) == FIRE_CHARGE
-            && global("AwWeaponIds")
-                .is_some_and(|mut ids| ids.call("thrown_slot", &[]) == def.get("slot"))
+            && super::thrown_slot().is_some_and(|slot| slot == def.get("slot"))
             && def
                 .get("params")
                 .call("has", &["fuse_ticks".to_variant()])

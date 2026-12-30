@@ -130,6 +130,31 @@ pub(super) fn global(name: &'static str) -> Option<Gd<Object>> {
     found
 }
 
+/// `AwWeaponIds.thrown_slot`: the slot grenades sit in, which a server may swap with the heavy one.
+pub(super) fn thrown_slot() -> Option<Variant> {
+    let ids = global("AwWeaponIds")?;
+    let first = ids.get("_thrown_before_heavy").booleanize();
+    let slot = ids.get(if first { "SLOT_HEAVY" } else { "SLOT_THROWN" });
+    (!slot.is_nil()).then_some(slot)
+}
+
+/// The bots' world `FcBots.world_for` keeps on the game; `make` asks the script for it the first time.
+pub(super) fn world_of(game: &Gd<Object>, make: impl FnOnce() -> Variant) -> Option<Gd<Object>> {
+    if game.has_meta("fc_bot_world")
+        && let Some(held) = as_object(&game.get_meta("fc_bot_world"))
+    {
+        return Some(held);
+    }
+    as_object(&make())
+}
+
+/// `GSBotDemoRecorder.is_on`: a server that records and has somewhere to put it.
+pub(super) fn recording(recorder: &Gd<Object>) -> bool {
+    recorder.get("is_server").booleanize()
+        && object(recorder, "store").is_some()
+        && object(recorder, "config").is_some_and(|config| config.get("record").booleanize())
+}
+
 /// The native tick's state table while it holds this roster, else nil: every walk then reads the players themselves.
 pub(super) fn table(game: &Gd<Object>) -> Variant {
     if !game.get("_native_tick_on").booleanize() {

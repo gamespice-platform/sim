@@ -502,7 +502,7 @@ impl GSSimFcPlayersCall {
         if let Some(mut stats) = stats {
             // The stock statistics have nothing to do unless they record; a game's own have no `recorder`.
             let on = match object(&stats, "recorder") {
-                Some(mut recorder) => recorder.call("is_on", &[]).booleanize(),
+                Some(recorder) => super::recording(&recorder),
                 None => !stats.has_method("is_on"),
             };
             if on {

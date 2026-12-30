@@ -160,7 +160,7 @@ fn write_demo_stats(mut stats: Gd<Object>, delta: f64) {
         return;
     };
     recorder.call("process", &[delta.to_variant()]);
-    if !recorder.call("is_on", &[]).booleanize() {
+    if !super::recording(&recorder) {
         return;
     }
     let since = float(&stats.get("_since_refresh")) + delta;
