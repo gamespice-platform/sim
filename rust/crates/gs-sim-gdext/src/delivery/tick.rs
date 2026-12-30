@@ -93,6 +93,8 @@ names!(Keys {
     manager,
     active,
     wind_at,
+    road_native,
+    decks,
 });
 
 /// The rules the tick reads, taken from the config once a tick.
@@ -274,6 +276,8 @@ pub struct GSSimDeliveryTick {
     empty: Option<Obj>,
     /// Where each walker's feet were last tick.
     feet: HashMap<InstanceId, Vector3>,
+    /// The seed and the ids of each road, its samples and its decks, as last told.
+    told: Vec<i64>,
 }
 
 #[godot_api]
@@ -288,6 +292,37 @@ impl GSSimDeliveryTick {
     #[func]
     fn clear_routes(&mut self) {
         self.routes.clear();
+    }
+
+    /// Whether the roads are others than at the last call: one was added, went or was rebuilt, or the seed changed.
+    /// Asked once a tick; the script then tells each road again with `clear_routes` and `set_route`.
+    #[func]
+    fn routes_stale(&mut self, seed: i64, routes: AnyDictionary) -> bool {
+        crate::calls::hit("GSSimDeliveryTick.routes_stale");
+        let id_of = |value: Variant| -> i64 {
+            value
+                .try_to::<Obj>()
+                .map_or(0, |object| object.instance_id().to_i64())
+        };
+        let mut told = Vec::with_capacity(1 + routes.len() * 3);
+        told.push(seed);
+
+        for road in routes.values_array().iter_shared() {
+            let Ok(mut road) = road.try_to::<Obj>() else {
+                continue;
+            };
+            let sampled = road.call(&self.n.road_native, &[]);
+            told.push(road.instance_id().to_i64());
+            told.push(id_of(sampled));
+            told.push(id_of(road.get(&self.n.decks)));
+        }
+
+        if told == self.told {
+            return false;
+        }
+
+        self.told = told;
+        true
     }
 
     /// Every boulder site forgets its falls and its rest.
