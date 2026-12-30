@@ -483,6 +483,13 @@ impl Look {
         f64::from(steps[level.min(last)])
     }
 
+    fn aim_zoom(&self) -> f64 {
+        if self.art.is_none() {
+            return 1.0;
+        }
+        lerp(1.0, self.zoom_scale(), ease(self.aim()))
+    }
+
     fn can_aim(&self) -> bool {
         if self.own & CAN_AIM != 0 {
             return truth(&self.ask("can_aim"));
@@ -983,6 +990,75 @@ pub(crate) fn advance_belt(belt: &mut Obj, delta: f64) {
     }
 }
 
+/// The native frame of an `AwViewModel`; None for any other view model.
+pub(crate) fn native(view: &Obj) -> Option<Gd<GSSimViewModelFrame>> {
+    view.get("_frame").try_to().ok()
+}
+
+fn look_at(view: &Obj) -> Option<Look> {
+    let frame = native(view)?;
+    let view = view.clone().try_cast::<Node3D>().ok()?;
+    Some(Look::new(&frame, &view))
+}
+
+/// How a view model's sight changes the eye this frame.
+pub(crate) struct Eye {
+    /// `AwViewModel.aim_fov_scale`.
+    pub(crate) aim_zoom: f64,
+    /// `AwViewModel.view_fov_scale`: a lens scope zooms its own picture, not the whole view.
+    pub(crate) view_zoom: f64,
+    /// `AwViewModel.scope_fraction`.
+    pub(crate) scoped: f64,
+}
+
+/// None without a native frame.
+pub(crate) fn eye(view: &Obj) -> Option<Eye> {
+    let look = look_at(view)?;
+    let aim_zoom = look.aim_zoom();
+    Some(Eye {
+        aim_zoom,
+        view_zoom: if look.is_lens() { 1.0 } else { aim_zoom },
+        scoped: look.fraction(),
+    })
+}
+
+/// The scope body's ocular centre and a point on its edge, in global space; None while the body is not drawn.
+fn ocular_points(look: &Look, view: &Gd<Node3D>) -> Option<[Vector3; 2]> {
+    let holder: Gd<Node3D> = alive(view, &look.k.holder)?;
+    let animated: Gd<Node3D> = alive(view, &look.k.animated)?;
+    if !look.body_active() || !holder.is_inside_tree() || !animated.is_visible() {
+        return None;
+    }
+    let ocular = look.ocular();
+    let mut row = ocular.iter_shared();
+    let centre = row.next()?.try_to::<Vector3>().ok()?;
+    let radius = row.next()?;
+    let held = holder.get_global_transform();
+    let edge = centre + Vector3::new(float(&radius) as f32, 0.0, 0.0);
+    Some([held * centre, held * edge])
+}
+
+/// `AwViewModel.scope_ocular_points`' centre.
+pub(crate) fn ocular_centre(view: &Obj) -> Option<Vector3> {
+    let node = view.clone().try_cast::<Node3D>().ok()?;
+    ocular_points(&look_at(view)?, &node).map(|points| points[0])
+}
+
+/// `AwViewModel.has_scope`; None for any other view model.
+pub(crate) fn has_scope(view: &Obj) -> Option<bool> {
+    look_at(view).map(|look| look.has_scope())
+}
+
+/// `AwViewModel.arms_hidden_by_scope`; None for any other view model.
+pub(crate) fn arms_hidden(view: &Obj) -> Option<bool> {
+    look_at(view).map(|look| look.arms_hidden())
+}
+
+/// Whether the view is a scoped lens with no scope body drawn round it.
+pub(crate) fn bare_lens(view: &Obj) -> bool {
+    look_at(view).is_some_and(|look| look.is_scoped() && look.is_lens() && !look.body_active())
+}
+
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimViewModelFrame {
@@ -1173,35 +1249,15 @@ impl GSSimViewModelFrame {
     #[func(gd_self)]
     fn aim_fov_scale(this: Gd<Self>, view: Gd<Node3D>) -> f64 {
         crate::calls::hit("GSSimViewModelFrame.aim_fov_scale");
-        let look = Look::new(&this, &view);
-        if look.art.is_none() {
-            return 1.0;
-        }
-        lerp(1.0, look.zoom_scale(), ease(look.aim()))
+        Look::new(&this, &view).aim_zoom()
     }
 
     /// The ocular's centre and a point on its edge, in global space; empty while the scope body is not drawn.
     #[func(gd_self)]
     fn ocular_points(this: Gd<Self>, view: Gd<Node3D>) -> PackedVector3Array {
         crate::calls::hit("GSSimViewModelFrame.ocular_points");
-        let look = Look::new(&this, &view);
-        let holder: Option<Gd<Node3D>> = alive(&view, &look.k.holder);
-        let animated: Option<Gd<Node3D>> = alive(&view, &look.k.animated);
-        let (Some(holder), Some(animated)) = (holder, animated) else {
-            return PackedVector3Array::new();
-        };
-        if !look.body_active() || !holder.is_inside_tree() || !animated.is_visible() {
-            return PackedVector3Array::new();
-        }
-        let ocular = look.ocular();
-        let mut row = ocular.iter_shared();
-        let centre = row.next().and_then(|v| v.try_to::<Vector3>().ok());
-        let (Some(centre), Some(radius)) = (centre, row.next()) else {
-            return PackedVector3Array::new();
-        };
-        let held = holder.get_global_transform();
-        let edge = centre + Vector3::new(float(&radius) as f32, 0.0, 0.0);
-        PackedVector3Array::from([held * centre, held * edge])
+        ocular_points(&Look::new(&this, &view), &view)
+            .map_or_else(PackedVector3Array::new, PackedVector3Array::from)
     }
 
     /// `AwBeltFeed.advance`.

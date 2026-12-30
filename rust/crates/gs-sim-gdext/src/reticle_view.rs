@@ -69,24 +69,33 @@ fn float(of: &Gd<impl Inherits<Object>>, name: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
+/// `sight_points`' front, in the view's own space.
+fn front_sight(view: &Gd<Object>) -> Option<Vector3> {
+    let line = crate::any_dict::element(&view.get("_sight_line"));
+    let front = line.get("front")?.try_to::<Vector3>().ok()?;
+    let local = |name: &str| {
+        let node = view.get(name).try_to::<Gd<Node3D>>().ok()?;
+        Some(node.get_transform())
+    };
+    Some(local("_animated")? * local("_aim_node")? * local("_holder")? * front)
+}
+
 /// The reticle's direction in the camera's space: a scope body's eyepiece, a flat lens's centre on screen, or a fitted
 /// optic's front sight. Zero on the way in, at the hip and on iron sights.
 fn ray_of(overlay: &Gd<Node>, view: &mut Gd<Node3D>, camera: &Gd<Camera3D>) -> Vector3 {
     if float(view, "_aim_fraction") < 0.9 {
         return Vector3::ZERO;
     }
-    if !view.call("has_scope", &[]).booleanize() {
+    let model: Gd<Object> = view.clone().upcast();
+    let scope = crate::view_frame::has_scope(&model);
+    if !scope.unwrap_or_else(|| view.call("has_scope", &[]).booleanize()) {
         let dressed = crate::any_dict::element(&view.get("_dressed"));
         if !dressed.contains_key("line") {
             return Vector3::ZERO;
         }
-        let points = crate::any_dict::element(&view.call("sight_points", &[]));
-        return points
-            .get("front")
-            .and_then(|v| v.try_to::<Vector3>().ok())
-            .map_or(Vector3::ZERO, |front| {
-                (view.get_transform() * front).normalized_or_zero()
-            });
+        return front_sight(&model).map_or(Vector3::ZERO, |front| {
+            (view.get_transform() * front).normalized_or_zero()
+        });
     }
     let size = overlay
         .get("size")
@@ -95,14 +104,10 @@ fn ray_of(overlay: &Gd<Node>, view: &mut Gd<Node3D>, camera: &Gd<Camera3D>) -> V
     if float(overlay, "fraction") <= 0.0 || size.x <= 0.0 || size.y <= 0.0 {
         return Vector3::ZERO;
     }
-    if let Ok(mut body) = overlay.get("_body_view").try_to::<Gd<Object>>() {
-        let points = crate::any_dict::element(&body.call("scope_ocular_points", &[]));
-        if let Some(centre) = points
-            .get("centre")
-            .and_then(|v| v.try_to::<Vector3>().ok())
-        {
-            return (camera.get_global_transform().affine_inverse() * centre).normalized_or_zero();
-        }
+    if let Ok(body) = overlay.get("_body_view").try_to::<Gd<Object>>()
+        && let Some(centre) = crate::view_frame::ocular_centre(&body)
+    {
+        return (camera.get_global_transform().affine_inverse() * centre).normalized_or_zero();
     }
     let lens = float(overlay, "mode") as i64 == 1;
     let circle = float(overlay, if lens { "lens_circle" } else { "circle" });

@@ -59,12 +59,16 @@ fn turn(basis: Basis) -> Basis {
 
 /// The view model `host`'s body draws its weapon with.
 pub(crate) fn model_of(host: &Gd<Object>) -> Option<Gd<Object>> {
-    let mut weapons = object(&object(host, "body")?, "weapons")?;
-    weapons
-        .call("view_model", &[])
-        .try_to::<Option<Gd<Object>>>()
-        .ok()
-        .flatten()
+    object(&object(&object(host, "body")?, "weapons")?, "_view")
+}
+
+/// `aim_fraction` of `model`: an `AwViewModel`'s eased, any other's as it answers.
+fn aim_of(model: &mut Gd<Object>) -> f64 {
+    if crate::view_frame::native(model).is_none() {
+        return ask(model, "aim_fraction");
+    }
+    let t = float(model, "_aim_fraction").clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 pub(crate) fn holding(host: &Gd<Object>, arms: &Gd<Object>) -> bool {
@@ -251,11 +255,12 @@ impl GSSimViewFollow {
             camera.get_global_position(),
         );
         // The shoulders ride the recoil with the gun, or the forearm swings into it on every shot.
-        if let Some(mut model) = model
+        if let Some(model) = model
             .clone()
-            .filter(|m| holds && m.has_method("hands_kick"))
-            && let Ok(kick) = model.call("hands_kick", &[]).try_to::<Transform3D>()
+            .filter(|m| holds && crate::view_frame::native(m).is_some())
+            .and_then(|m| m.try_cast::<Node3D>().ok())
         {
+            let kick = crate::view_hands::kick(&model);
             place = kick * place;
             place.basis = turn(place.basis);
         }
@@ -282,9 +287,11 @@ impl GSSimViewFollow {
             flag(&fields, "_has_draw_depth"),
         );
         let alive = yes(&mut body, "is_alive");
-        let shows = model
-            .clone()
-            .is_some_and(|mut m| flag(&m, "visible") && !yes(&mut m, "arms_hidden_by_scope"));
+        let shows = model.clone().is_some_and(|mut m| {
+            flag(&m, "visible")
+                && !crate::view_frame::arms_hidden(&m)
+                    .unwrap_or_else(|| yes(&mut m, "arms_hidden_by_scope"))
+        });
         host.set_visible(shows && alive);
         if flag(&fields, "_look_override") {
             let worn = self.look_number(&fields, &body, &arms);
@@ -365,7 +372,7 @@ impl GSSimViewFollow {
         if let Some(mut model) = model.clone() {
             let comp = self.tuned("hold_depth_comp");
             model.set("hands_depth_comp", &comp.to_variant());
-            let aim = ask(&mut model, "aim_fraction");
+            let aim = aim_of(&mut model);
             self.size_hands(&rig, model, aim, pose);
             if min_depth {
                 rig.set("hand_min_depth", &self.least_depth(aim).to_variant());
@@ -382,9 +389,11 @@ impl GSSimViewFollow {
         let Some(mut model) = model else {
             return;
         };
-        let own = ask(&mut model, "art_hand_scale");
+        let art = object(&model, "_art");
+        let own = art.as_ref().map_or(0.0, |a| float(a, "hand_scale"));
         let own = if own > 0.0 { own } else { DEFAULT_HAND_SCALE };
-        let by_id = object(&model, "_art")
+        let by_id = art
+            .as_ref()
             .zip(self.script.as_ref())
             .and_then(|(art, s)| dict(s, "hand_scale_by_id").get(&art.get("id")))
             .and_then(|v| num(&v))
@@ -392,7 +401,7 @@ impl GSSimViewFollow {
         let hand = own * by_id * self.tuned("hand_scale_mult") * self.tuned("hands_gun_ratio")
             / self.tuned("hand_gun_ratio");
         rig.set("hand_scale", &hand.to_variant());
-        let fore = ask(&mut model, "art_forearm_scale");
+        let fore = art.as_ref().map_or(0.0, |a| float(a, "forearm_scale"));
         let fore = if fore > 0.0 { fore } else { 1.0 };
         rig.set(
             "forearm_scale",
@@ -403,7 +412,7 @@ impl GSSimViewFollow {
             &self.tuned("scope_arms_hide_override").to_variant(),
         );
         let forced = self.tuned("max_lean_override");
-        let art = ask(&mut model, "art_max_lean");
+        let art = art.map_or(-1.0, |a| float(&a, "max_lean"));
         let lean = [forced, art].into_iter().find(|l| *l >= 0.0);
         rig.set("max_lean", &lean.unwrap_or(own_lean).to_variant());
     }
@@ -552,12 +561,7 @@ fn depth_of(anchor: &Gd<Node3D>) -> f64 {
 }
 
 fn bounds_of(mut model: Gd<Object>, mut boxes: VarDictionary) -> Option<Aabb> {
-    let weapon = model
-        .call("weapon_node", &[])
-        .try_to::<Option<Gd<Node3D>>>()
-        .ok()
-        .flatten()
-        .filter(|w| w.is_inside_tree())?;
+    let weapon = node3(&model, "_weapon").filter(|w| w.is_inside_tree())?;
     // The animated node, the model's child the weapon hangs from: the grips are given in its frame.
     let mut animated = weapon.clone();
     loop {
@@ -610,7 +614,15 @@ fn bolt_axes(mut model: Gd<Object>, anchor: &Gd<Node3D>) -> Option<(Vector3, Vec
 
 /// How far the hands have closed on a turn-bolt's knob: the model's own arms are hidden and never reach these.
 fn close_bolt(mut arms: Gd<Object>, mut model: Gd<Object>) {
-    if model.has_method("bolt_grip_amount") {
+    if crate::view_frame::native(&model).is_some() {
+        let cycle = if float(&model, "_cycle_t") >= 0.0 {
+            float(&model, "_cycle_grip")
+        } else {
+            0.0
+        };
+        arms.set("bolt_grip", &float(&model, "_bolt_w").to_variant());
+        arms.set("cycle_grip", &cycle.to_variant());
+    } else if model.has_method("bolt_grip_amount") {
         for (to, from) in [
             ("bolt_grip", "bolt_grip_amount"),
             ("cycle_grip", "cycle_grip_amount"),

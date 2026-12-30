@@ -311,6 +311,25 @@ fn gather(view: &Gd<Node3D>, art: &Gd<Object>, k: &HandNames) -> Frame {
     }
 }
 
+/// How recoil moved the hands of `view` this frame, world space (`AwViewModel.hands_kick`): the carry taken at its
+/// hands anchor, identity without one.
+pub(crate) fn kick(view: &Gd<Node3D>) -> Transform3D {
+    NAMES.with(|k| {
+        let carry: Transform3D = read(view, &k.hands_carry);
+        let Some(anchor) = alive::<Node3D>(view, &k.hands_anchor) else {
+            return Transform3D::IDENTITY;
+        };
+        if carry.approx_eq(&Transform3D::IDENTITY) {
+            return Transform3D::IDENTITY;
+        }
+        let at = anchor.get_global_transform();
+        if at.basis.determinant() == 0.0 {
+            return Transform3D::IDENTITY;
+        }
+        at * carry * at.affine_inverse()
+    })
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimViewHands {}
@@ -410,28 +429,14 @@ impl GSSimViewHands {
         .collect()
     }
 
-    /// How much of the common stow a gun `deploy` of the way up shows.
-    /// How recoil moved the hands of `view` this frame, world space (`AwViewModel.hands_kick`): the carry taken at its
-    /// hands anchor, identity without one.
-    #[func]
-    fn kick(&self, view: Gd<Node3D>) -> Transform3D {
+    /// [`kick`] of `view`.
+    #[func(rename = kick)]
+    fn kick_of(&self, view: Gd<Node3D>) -> Transform3D {
         crate::calls::hit("GSSimViewHands.kick");
-        NAMES.with(|k| {
-            let carry: Transform3D = read(&view, &k.hands_carry);
-            let Some(anchor) = alive::<Node3D>(&view, &k.hands_anchor) else {
-                return Transform3D::IDENTITY;
-            };
-            if carry.approx_eq(&Transform3D::IDENTITY) {
-                return Transform3D::IDENTITY;
-            }
-            let at = anchor.get_global_transform();
-            if at.basis.determinant() == 0.0 {
-                return Transform3D::IDENTITY;
-            }
-            at * carry * at.affine_inverse()
-        })
+        kick(&view)
     }
 
+    /// How much of the common stow a gun `deploy` of the way up shows.
     #[func]
     fn stow_weight(&self, deploy: f64) -> f64 {
         crate::calls::hit("GSSimViewHands.stow_weight");

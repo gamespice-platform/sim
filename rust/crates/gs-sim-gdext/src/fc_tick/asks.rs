@@ -94,9 +94,14 @@ pub(crate) fn step_regen(row: &mut Gd<Object>, tick: i64, delta: f64) {
     let slot = row.get("slot");
     let args = [slot.clone(), tick.to_variant(), delta.to_variant()];
     let level = table.call("step_regen", &args);
-    if float(&level) > float(&health.get("health")) {
-        // Its healed signal pushes the vitals, which asks for the next due tick.
-        health.call("regen_to", &[level]);
+    let before = float(&health.get("health"));
+    if float(&level) > before {
+        // `GSHealth.regen_to`; its healed signal pushes the vitals, which asks for the next due tick.
+        if health.get("alive").booleanize() {
+            let healed = (float(&level) - before).to_variant();
+            health.set("health", &level);
+            health.emit_signal("healed", &[healed, 0.to_variant()]);
+        }
     } else {
         let next = table.call("regen_at", &[slot]);
         row.set("regen_at", &next);
