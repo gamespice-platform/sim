@@ -1,0 +1,445 @@
+//! `GSSimPlaylotHands`: what the connected players' commands do on the server, one call a pass: the movement command handed
+//! to each controller, then the buttons run the tool in each hand (a weapon's rig, a toy, the gravity gun, the physics
+//! gun). The script is called for what happens: a press, a shot, a prop picked up or let go.
+
+use godot::builtin::AnyDictionary;
+use godot::classes::Node3D;
+use godot::prelude::*;
+use gs_sim_snapshot::net_rest::aim_direction;
+
+use super::{object, rows, soldier};
+use crate::fc_prop_guns::{carry_one, hold_one};
+use crate::names::{alive, held, names, read, read_dict, write};
+use crate::player_controller::drive::{new_command, take_command};
+use crate::stock::Stock;
+
+/// `GSFpsCommand.BUTTON_USER_0` to `_2`: the trigger, the second trigger and reload.
+const PRIMARY: i64 = 1 << 5;
+const SECONDARY: i64 = 1 << 6;
+const RELOAD: i64 = 1 << 7;
+/// `GSWeaponCommand`'s attack, alt, reload and aim.
+const GUN_ATTACK: i64 = 1;
+const GUN_ALT: i64 = 1 << 1;
+const GUN_RELOAD: i64 = 1 << 2;
+const GUN_AIM: i64 = 1 << 8;
+
+const WEAPON_COMMAND: &str = "res://addons/gs_weapon/core/gs_weapon_command.gd";
+
+static CONTROLLER: Stock = Stock::new("gs_fps_controller.gd", &["apply_command"]);
+static PLAYER: Stock = Stock::new("playlot_player_base.gd", &["eye_position", "aim_direction"]);
+static MOTOR: Stock = Stock::new("gs_fps_motor.gd", &["eye_position", "_height"]);
+static TOY: Stock = Stock::new("playlot_weapon.gd", &["tick", "_tick", "held", "_held"]);
+const TOY_TICK: u32 = 1 | 2;
+const TOY_HELD: u32 = 4 | 8;
+
+names!(Keys {
+    age, aim_direction, apply_command, arsenal, buttons, carried, config, controller, crouch_fraction, crouch_height,
+    current_tick, drop, eye_position, freeze_held, grav_gun, held, holds = "_holds", identity, last_aim, last_move,
+    motor, moves = "move", multi_fire, on_grab_pressed = "_on_grab_pressed",
+    on_held_changed = "_on_held_changed", on_rig_used = "_on_rig_used", owner_peer_id, phys_gun, phys_gun_release,
+    pickup, pitch, player, player_id, position, prev_buttons = "_prev_buttons", primary, pull, punt, radius, reload,
+    secondary, shots, simulate_tick, slot, spawns, stand_height, state, tick, tick_rate, tool_of = "_tool_of",
+    touch_others_props, toy_of = "_toy_of", toy_result = "_toy_result", tunables, used, wielder, yaw, zee_rig,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+/// The connected players' commands and tools.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimPlaylotHands {}
+
+#[godot_api]
+impl GSSimPlaylotHands {
+    /// Hands each of [param behaviours] (session id to `PlaylotPlayerNet`) the last command its peer sent. A bot has no
+    /// peer, and an empty command over its own would stand it still.
+    #[func]
+    fn command(&self, behaviours: AnyDictionary) {
+        crate::calls::hit("GSSimPlaylotHands.command");
+        KEYS.with(|k| {
+            for (_, behaviour) in rows(&behaviours) {
+                let Some(Driven { player, sent, .. }) = driven(k, &behaviour) else {
+                    continue;
+                };
+                let controller = alive::<Object>(&player, &k.controller);
+                let (Some(mut controller), Some(mut command)) = (controller, new_command()) else {
+                    continue;
+                };
+                for name in [&k.moves, &k.yaw, &k.pitch, &k.buttons] {
+                    command.set(name, &sent.get(name));
+                }
+                if CONTROLLER.own(&controller) == 0 {
+                    take_command(controller, Some(command));
+                } else {
+                    controller.call(&k.apply_command, &[command.to_variant()]);
+                }
+            }
+        });
+    }
+
+    /// One tick of the tool in each connected player's hand, from the buttons their command carried, after the move:
+    /// a gun is aimed from where the player ended the tick. [param bridge] is the `PlaylotNetBridge`.
+    #[func]
+    fn run(&self, bridge: Gd<Object>, behaviours: AnyDictionary, game: Gd<Object>) {
+        crate::calls::hit("GSSimPlaylotHands.run");
+        KEYS.with(|k| {
+            let may_touch = held::<Object>(&game, &k.config)
+                .is_none_or(|config| read(&config, &k.touch_others_props));
+            let rate = read::<i64>(&game, &k.tick_rate).max(1);
+            let mut pass = Pass {
+                k,
+                holds: held::<Object>(&game, &k.pickup).map(|p| read_dict(&p, &k.holds)),
+                before: crate::any_dict::read(read_dict(&bridge, &k.prev_buttons)),
+                tools: read_dict(&bridge, &k.tool_of),
+                toys: read_dict(&bridge, &k.toy_of),
+                bridge,
+                game,
+                may_touch,
+                delta: 1.0 / rate as f64,
+                tick: None,
+            };
+            for (session, behaviour) in rows(&behaviours) {
+                if let Some(of) = driven(k, &behaviour) {
+                    pass.hand(session, of);
+                }
+            }
+        });
+    }
+}
+
+/// A player a peer drives, and what it sent.
+struct Driven {
+    behaviour: Gd<Object>,
+    player: Gd<Object>,
+    sent: Gd<Object>,
+}
+
+fn driven(k: &Keys, behaviour: &Variant) -> Option<Driven> {
+    let behaviour = object(behaviour)?;
+    let player = alive::<Object>(&behaviour, &k.player)?;
+    let identity = alive::<Object>(&behaviour, &k.identity)?;
+    if read::<i64>(&identity, &k.owner_peer_id) <= 0 {
+        return None;
+    }
+    let sent = held::<Object>(&behaviour, &k.last_move)?;
+    Some(Driven {
+        behaviour,
+        player,
+        sent,
+    })
+}
+
+/// The buttons down now and those that went down this tick.
+#[derive(Clone, Copy)]
+struct Buttons {
+    down: i64,
+    pressed: i64,
+}
+
+/// Where a player looks from and at.
+struct Sight {
+    space: Variant,
+    from: Vector3,
+    aim: Vector3,
+}
+
+impl Sight {
+    fn args(&self) -> [Variant; 3] {
+        [
+            self.space.clone(),
+            self.from.to_variant(),
+            self.aim.to_variant(),
+        ]
+    }
+
+    fn with(&self, last: Variant) -> [Variant; 4] {
+        let [space, from, aim] = self.args();
+        [space, from, aim, last]
+    }
+}
+
+struct Pass<'a> {
+    k: &'a Keys,
+    bridge: Gd<Object>,
+    game: Gd<Object>,
+    holds: Option<AnyDictionary>,
+    before: VarDictionary,
+    tools: AnyDictionary,
+    toys: AnyDictionary,
+    may_touch: bool,
+    delta: f64,
+    tick: Option<i64>,
+}
+
+impl Pass<'_> {
+    fn hand(&mut self, session: Variant, of: Driven) {
+        let k = self.k;
+        let mut player = of.player.clone();
+        let down: i64 = read(&of.sent, &k.buttons);
+        let before = self
+            .before
+            .get(&session)
+            .and_then(|b| b.try_to::<i64>().ok())
+            .unwrap_or(0);
+        if before != down {
+            self.before.set(&session, down);
+        }
+        let buttons = Buttons {
+            down,
+            pressed: down & !before,
+        };
+        if buttons.pressed & PRIMARY != 0 {
+            self.kick(&mut player);
+        }
+        if let Some(rig) = alive::<Object>(&player, &k.zee_rig) {
+            self.rig(rig, &of, down);
+            return;
+        }
+        if let Some(toy) = self.toys.get(&session).as_ref().and_then(object) {
+            self.toy(&session, &mut player, toy, buttons);
+            return;
+        }
+        let grav = self
+            .tools
+            .get(&session)
+            .is_some_and(|tool| tool.stringify() == GString::from("grav"));
+        if grav {
+            self.grav(&player, buttons);
+        } else {
+            self.phys(&session, &player, buttons);
+        }
+    }
+
+    /// The device's kick, for everyone: a counter that changes, not a message a shot.
+    fn kick(&self, player: &mut Gd<Object>) {
+        let shots: i64 = read(player, &self.k.multi_fire);
+        write(player, &self.k.multi_fire, (shots + 1) & 0xF);
+    }
+
+    /// The weapon in hand owns all three buttons, and the physics gun none of them.
+    fn rig(&mut self, mut rig: Gd<Object>, of: &Driven, down: i64) {
+        let k = self.k;
+        // A new one every tick: the rig keeps the last to find the edges with.
+        let made = godot::classes::ResourceLoader::singleton()
+            .load(WEAPON_COMMAND)
+            .and_then(|mut script| script.call("new", &[]).try_to::<Gd<Object>>().ok());
+        let Some(mut command) = made else {
+            return;
+        };
+        let mut gun = 0;
+        for (from, to) in [
+            (PRIMARY, GUN_ATTACK),
+            (SECONDARY, GUN_ALT),
+            (RELOAD, GUN_RELOAD),
+        ] {
+            if down & from != 0 {
+                gun |= to;
+            }
+        }
+        if read(&of.behaviour, &k.last_aim) {
+            gun |= GUN_AIM;
+        }
+        write(&mut command, &k.buttons, gun);
+        command.set(&k.yaw, &of.sent.get(&k.yaw));
+        command.set(&k.pitch, &of.sent.get(&k.pitch));
+        let slot = alive::<Object>(&rig, &k.arsenal)
+            .map_or(0, |mut arsenal| soldier::slot_in_hand(&mut arsenal));
+        write(&mut command, &k.slot, slot);
+        let tick = match self.tick {
+            Some(tick) => tick,
+            None => {
+                let now = self.game.call(&k.current_tick, &[]);
+                *self.tick.insert(now.try_to().unwrap_or(0))
+            }
+        };
+        let with = [command.to_variant(), tick.to_variant()];
+        let Some(outcome) = object(&rig.call(&k.simulate_tick, &with)) else {
+            return;
+        };
+        let some = |name: &StringName| !crate::names::read_array(&outcome, name).is_empty();
+        if read(&outcome, &k.used) || some(&k.shots) || some(&k.spawns) {
+            let with = [
+                of.player.to_variant(),
+                outcome.to_variant(),
+                self.may_touch.to_variant(),
+            ];
+            self.bridge.call(&k.on_rig_used, &with);
+        }
+    }
+
+    /// A toy's buttons: pressed edges for primary, secondary and reload, a tick every tick.
+    fn toy(
+        &mut self,
+        session: &Variant,
+        player: &mut Gd<Object>,
+        mut toy: Gd<Object>,
+        buttons: Buttons,
+    ) {
+        let k = self.k;
+        let own = TOY.own(&toy);
+        let (ticks, repeats) = (own & TOY_TICK != 0, own & TOY_HELD != 0);
+        let busy = buttons.pressed & (PRIMARY | SECONDARY | RELOAD) != 0
+            || ticks
+            || (repeats && buttons.down & PRIMARY != 0);
+        if busy {
+            let Some(sight) = self.sight(player) else {
+                return;
+            };
+            if buttons.pressed & PRIMARY != 0 {
+                let result = toy.call(&k.primary, &sight.args());
+                self.tell(session, player, &toy, result);
+            } else if repeats && buttons.down & PRIMARY != 0 {
+                let again = toy.call(&k.held, &sight.with(self.delta.to_variant()));
+                if !again.is_nil() {
+                    self.kick(player);
+                    self.tell(session, player, &toy, again);
+                }
+            }
+            for (button, name) in [(SECONDARY, &k.secondary), (RELOAD, &k.reload)] {
+                if buttons.pressed & button != 0 {
+                    let result = toy.call(name, &sight.args());
+                    self.tell(session, player, &toy, result);
+                }
+            }
+            if ticks {
+                toy.call(&k.tick, &sight.with(self.delta.to_variant()));
+            }
+        }
+        if !ticks && toy.is_instance_valid() {
+            let age: f64 = read(&toy, &k.age);
+            write(&mut toy, &k.age, age + self.delta);
+        }
+    }
+
+    fn tell(&mut self, session: &Variant, player: &Gd<Object>, toy: &Gd<Object>, result: Variant) {
+        if result.is_nil() {
+            return;
+        }
+        let id = player.get(&self.k.player_id);
+        let with = [session.clone(), id, toy.to_variant(), result];
+        self.bridge.call(&self.k.toy_result, &with);
+    }
+
+    /// The gravity gun: punt, pull, carry or drop.
+    fn grav(&mut self, player: &Gd<Object>, buttons: Buttons) {
+        let k = self.k;
+        let Some(mut gun) = held::<Object>(player, &k.grav_gun) else {
+            return;
+        };
+        let before = held::<Object>(&gun, &k.carried);
+        if buttons.pressed & (PRIMARY | SECONDARY) != 0 {
+            let Some(sight) = self.sight(player) else {
+                return;
+            };
+            let with = sight.with(self.may_touch.to_variant());
+            if buttons.pressed & PRIMARY != 0 {
+                gun.call(&k.punt, &with);
+            }
+            if buttons.pressed & SECONDARY != 0 {
+                gun.call(&k.pull, &with);
+            }
+        }
+        if buttons.down & SECONDARY == 0 {
+            if held::<Object>(&gun, &k.carried).is_some() {
+                gun.call(&k.drop, &[]);
+            }
+        } else if buttons.pressed & SECONDARY == 0
+            && before.is_some()
+            && let Some((from, aim)) = eye(k, player)
+        {
+            carry_one(&mut gun, from, aim, self.delta);
+        }
+        // A carry is told like a physics gun's hold, so every client draws its beam from the palm.
+        let now = held::<Object>(&gun, &k.carried);
+        if now == before {
+            return;
+        }
+        let with = [
+            gun.get(&k.wielder),
+            now.as_ref().or(before.as_ref()).to_variant(),
+            now.is_some().to_variant(),
+        ];
+        self.bridge.call(&k.on_held_changed, &with);
+    }
+
+    /// The physics gun: grabs on the press, holds while it is down, lets go after, freezes on the second trigger.
+    fn phys(&mut self, session: &Variant, player: &Gd<Object>, buttons: Buttons) {
+        let k = self.k;
+        let Some(mut gun) = held::<Object>(player, &k.phys_gun) else {
+            return;
+        };
+        if buttons.pressed & PRIMARY != 0 {
+            let Some(sight) = self.sight(player) else {
+                return;
+            };
+            let [space, from, aim] = sight.args();
+            let with = [
+                session.clone(),
+                player.to_variant(),
+                space,
+                from,
+                aim,
+                self.may_touch.to_variant(),
+            ];
+            self.bridge.call(&k.on_grab_pressed, &with);
+        } else if buttons.down & PRIMARY != 0 {
+            if held::<Object>(&gun, &k.held).is_some()
+                && let Some((from, aim)) = eye(k, player)
+            {
+                hold_one(&mut gun, from, aim, Basis::IDENTITY, self.delta);
+            }
+        } else {
+            let id = player.get(&k.player_id);
+            let carries = self.holds.as_ref().is_some_and(|h| h.contains_key(&id));
+            if carries || held::<Object>(&gun, &k.held).is_some() {
+                self.game.call(&k.phys_gun_release, &[player.to_variant()]);
+            }
+        }
+        if buttons.pressed & SECONDARY != 0 {
+            gun.call(&k.freeze_held, &[]);
+        }
+    }
+
+    fn sight(&self, player: &Gd<Object>) -> Option<Sight> {
+        let (from, aim) = eye(self.k, player)?;
+        let space = player
+            .clone()
+            .try_cast::<Node3D>()
+            .ok()
+            .filter(|body| body.is_inside_tree())
+            .and_then(|body| body.get_world_3d())
+            .and_then(|mut world| world.get_direct_space_state());
+        Some(Sight {
+            space: space.to_variant(),
+            from,
+            aim,
+        })
+    }
+}
+
+/// `PlaylotPlayer.eye_position` and `aim_direction`.
+fn eye(k: &Keys, player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
+    let controller = held::<Object>(player, &k.controller)?;
+    let state = held::<Object>(&controller, &k.state)?;
+    let motor = held::<Object>(&controller, &k.motor)?;
+    let own = PLAYER.own(player);
+    let from = if own & 1 != 0 || MOTOR.own(&motor) != 0 {
+        player.clone().call(&k.eye_position, &[]).try_to().ok()?
+    } else {
+        let tunables = held::<Object>(&motor, &k.tunables)?;
+        let stand: f64 = read(&tunables, &k.stand_height);
+        let crouch: f64 = read(&tunables, &k.crouch_height);
+        let share = read::<f64>(&state, &k.crouch_fraction).clamp(0.0, 1.0);
+        let up = stand + (crouch - stand) * share - read::<f64>(&tunables, &k.radius) * 0.5;
+        read::<Vector3>(&state, &k.position) + Vector3::new(0.0, up as f32, 0.0)
+    };
+    let aim = if own & 2 != 0 {
+        player.clone().call(&k.aim_direction, &[]).try_to().ok()?
+    } else {
+        let [x, y, z] = aim_direction(read(&state, &k.yaw), read(&state, &k.pitch));
+        Vector3::new(x, y, z)
+    };
+    Some((from, aim))
+}

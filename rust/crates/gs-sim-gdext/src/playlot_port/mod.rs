@@ -6,6 +6,17 @@ mod effects;
 mod entities;
 mod faces;
 mod flight;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch"
+))]
+mod hands;
 mod held;
 mod players;
 mod riders;

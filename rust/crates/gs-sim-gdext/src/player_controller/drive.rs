@@ -117,20 +117,9 @@ impl GSSimFpsDrive {
     /// Takes [param command] for [param controller]'s next tick, cleaned and with its style's keys out: on a server every
     /// field came from a client.
     #[func(gd_self)]
-    fn command(_this: Gd<Self>, mut controller: Obj, command: Option<Obj>) {
+    fn command(_this: Gd<Self>, controller: Obj, command: Option<Obj>) {
         crate::calls::hit("GSSimFpsDrive.command");
-        let Some(mut command) = command else {
-            return;
-        };
-        if let Some(tunables) = obj(&controller, "tunables") {
-            let limits = (num(&tunables, "pitch_min"), num(&tunables, "pitch_max"));
-            sanitise(&mut command, limits);
-        }
-        // Before the motor, on both ends: filtering on the server alone makes a client predict what will not happen.
-        if let Some(mut style) = obj(&controller, "style") {
-            fps_style::apply(&mut style, &mut command);
-        }
-        controller.set("current_command", &command.to_variant());
+        take_command(controller, command);
     }
 
     /// A tick of [param controller] by its own `begin_tick`, motor and `end_tick`, for one whose class or game keeps them.
@@ -158,46 +147,9 @@ impl GSSimFpsDrive {
     /// `simulate_tick` of [param controller] through [param walker], a `gs_fps_roster_walk.gd`; false, and nothing
     /// happened, when this tick is the controller's own to run.
     #[func(gd_self)]
-    fn walk(_this: Gd<Self>, mut walker: Obj, mut controller: Obj, tick: i64, delta: f64) -> bool {
+    fn walk(_this: Gd<Self>, walker: Obj, controller: Obj, tick: i64, delta: f64) -> bool {
         crate::calls::hit("GSSimFpsDrive.walk");
-        let on = |name: &str| walker.get(name).booleanize();
-        if delta <= 0.0 || on("_busy") || !on("enabled") || !on("_available") {
-            return false;
-        }
-        let (started, drive) = KEYS.with(|k| {
-            let started: bool = read(&controller, &k.started);
-            (started, read::<i64>(&controller, &k.drive))
-        });
-        if !started || drive == REMOTE || obj(&controller, "event_rows").is_some() {
-            return false;
-        }
-        let Some(motor) = obj(&controller, "motor") else {
-            return false;
-        };
-        let stock = motor.get_script().to_variant() == walker.get("_motor_script");
-        if !stock || motor.get("profile").booleanize() {
-            return false;
-        }
-        let Some(mut lane) = lane_of(&mut walker, &controller) else {
-            return false;
-        };
-        let (Some(mut motors), Some(events)) = (obj(&walker, "_motors"), obj(&walker, "_events"))
-        else {
-            return false;
-        };
-        busy(&mut walker, true);
-        let hooked = KEYS.with(|k| read::<bool>(&lane, &k.hooked));
-        let (at, by) = (tick.to_variant(), delta.to_variant());
-        if hooked {
-            controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
-        }
-        // After the hook: it may have moved what the motor stands on.
-        motors.call("start", std::slice::from_ref(&by));
-        let args = [motors.to_variant(), at, events.to_variant(), by];
-        let ticked = lane.call("tick_one", &args).booleanize();
-        tell(&mut walker, &mut controller, &mut lane, ticked, tick, delta);
-        busy(&mut walker, false);
-        true
+        walk_one(walker, controller, tick, delta)
     }
 
     /// The script's part of a row the roster's lanes did not end: [param took] is `walk_row`'s answer, -1 for a controller
@@ -298,4 +250,70 @@ fn tell(
         let state = KEYS.with(|k| controller.get(&k.state));
         controller.emit_signal("simulated", &[tick.to_variant(), state]);
     }
+}
+
+/// `GSFpsController.apply_command`.
+pub(crate) fn take_command(mut controller: Obj, command: Option<Obj>) {
+    let Some(mut command) = command else {
+        return;
+    };
+    if let Some(tunables) = obj(&controller, "tunables") {
+        let limits = (num(&tunables, "pitch_min"), num(&tunables, "pitch_max"));
+        sanitise(&mut command, limits);
+    }
+    // Before the motor, on both ends: filtering on the server alone makes a client predict what will not happen.
+    if let Some(mut style) = obj(&controller, "style") {
+        fps_style::apply(&mut style, &mut command);
+    }
+    controller.set("current_command", &command.to_variant());
+}
+
+/// `gs_fps_roster_walk.gd`'s `walk`.
+pub(crate) fn walk_one(mut walker: Obj, mut controller: Obj, tick: i64, delta: f64) -> bool {
+    let on = |name: &str| walker.get(name).booleanize();
+    if delta <= 0.0 || on("_busy") || !on("enabled") || !on("_available") {
+        return false;
+    }
+    let (started, drive) = KEYS.with(|k| {
+        let started: bool = read(&controller, &k.started);
+        (started, read::<i64>(&controller, &k.drive))
+    });
+    if !started || drive == REMOTE || obj(&controller, "event_rows").is_some() {
+        return false;
+    }
+    let Some(motor) = obj(&controller, "motor") else {
+        return false;
+    };
+    let stock = motor.get_script().to_variant() == walker.get("_motor_script");
+    if !stock || motor.get("profile").booleanize() {
+        return false;
+    }
+    let Some(mut lane) = lane_of(&mut walker, &controller) else {
+        return false;
+    };
+    let (Some(mut motors), Some(events)) = (obj(&walker, "_motors"), obj(&walker, "_events"))
+    else {
+        return false;
+    };
+    busy(&mut walker, true);
+    let hooked = KEYS.with(|k| read::<bool>(&lane, &k.hooked));
+    let (at, by) = (tick.to_variant(), delta.to_variant());
+    if hooked {
+        controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
+    }
+    // After the hook: it may have moved what the motor stands on.
+    motors.call("start", std::slice::from_ref(&by));
+    let args = [motors.to_variant(), at, events.to_variant(), by];
+    let ticked = lane.call("tick_one", &args).booleanize();
+    tell(&mut walker, &mut controller, &mut lane, ticked, tick, delta);
+    busy(&mut walker, false);
+    true
+}
+
+const FPS_COMMAND: &str = "res://addons/gs_player_controller/fp/core/gs_fps_command.gd";
+
+/// A new `GSFpsCommand`: a controller keeps the one it is handed.
+pub(crate) fn new_command() -> Option<Obj> {
+    let mut script = godot::classes::ResourceLoader::singleton().load(FPS_COMMAND)?;
+    script.call("new", &[]).try_to().ok()
 }

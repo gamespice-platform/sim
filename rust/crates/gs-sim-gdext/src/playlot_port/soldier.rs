@@ -165,6 +165,16 @@ fn current_slot(arsenal: &mut Gd<Object>, k: &Keys) -> Option<Gd<Object>> {
     object(&slots.get(&arsenal.get(&k.current_slot))?)
 }
 
+/// `arsenal.current_def().slot`, 0 with nothing in hand.
+#[cfg(all(feature = "net_pull_batch", feature = "volumes"))]
+pub(super) fn slot_in_hand(arsenal: &mut Gd<Object>) -> i64 {
+    KEYS.with(|k| {
+        current_slot(arsenal, k)
+            .and_then(|slot| alive::<Object>(&slot, &k.def))
+            .map_or(0, |def| read(&def, &k.slot))
+    })
+}
+
 /// Whether the arsenal's definition in hand is a melee one (`holds_melee`, armed).
 pub(super) fn holds_melee(mut entity: Gd<Object>) -> bool {
     KEYS.with(|k| {

@@ -222,6 +222,47 @@ fn guns(of: &AnyDictionary) -> Vec<(Variant, Gd<Object>)> {
         .collect()
 }
 
+/// `GSPhysGun.hold` of one gun; the gun's own when its class has one, or the prop is gone and has to be let go.
+pub(crate) fn hold_one(gun: &mut Gd<Object>, from: Vector3, aim: Vector3, view: Basis, delta: f64) {
+    KEYS.with(|k| {
+        let Some(prop) = held::<Object>(gun, &k.held) else {
+            return;
+        };
+        let body = (PHYS.own(gun) == 0 && is_there(k, &prop))
+            .then(|| body_of(k, &prop))
+            .flatten();
+        if let Some(body) = body {
+            hold(k, gun, body, from, aim, view, delta);
+            return;
+        }
+        let told = [
+            from.to_variant(),
+            aim.to_variant(),
+            view.to_variant(),
+            delta.to_variant(),
+        ];
+        gun.call(&k.hold, &told);
+    });
+}
+
+/// `GSGravGun.carry` of one gun, as [`hold_one`].
+pub(crate) fn carry_one(gun: &mut Gd<Object>, from: Vector3, aim: Vector3, delta: f64) {
+    KEYS.with(|k| {
+        let Some(prop) = held::<Object>(gun, &k.carried) else {
+            return;
+        };
+        let body = (GRAV.own(gun) == 0 && is_there(k, &prop))
+            .then(|| body_of(k, &prop))
+            .flatten();
+        if let Some(body) = body {
+            carry(k, gun, body, from, aim, delta);
+            return;
+        }
+        let told = [from.to_variant(), aim.to_variant(), delta.to_variant()];
+        gun.call(&k.carry, &told);
+    });
+}
+
 /// `GSPropInstance.is_alive`.
 fn is_there(k: &Keys, prop: &Gd<Object>) -> bool {
     if PROP.own(prop) & 1 != 0 {

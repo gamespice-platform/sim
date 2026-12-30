@@ -663,6 +663,18 @@ mod course_nodes;
     feature = "arms"
 ))]
 mod course_tick;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "zones",
+    feature = "arms"
+))]
+mod course_walk;
 #[cfg(feature = "covering")]
 mod covering;
 #[cfg(feature = "present")]
