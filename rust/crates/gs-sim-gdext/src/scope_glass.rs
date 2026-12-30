@@ -56,8 +56,7 @@ pub(crate) fn shown_through(
         root.set_meta("lens_seen", &frame.to_variant());
         return true;
     }
-    root.has_meta("lens_seen")
-        && frame - meta_num(root, "lens_seen", 0.0) as i64 <= HANDOFF_FRAMES
+    root.has_meta("lens_seen") && frame - meta_num(root, "lens_seen", 0.0) as i64 <= HANDOFF_FRAMES
 }
 
 pub(crate) fn side_for(pixels: f64) -> i64 {

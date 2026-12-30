@@ -515,11 +515,7 @@ impl Look {
         if at < 0.0 {
             return;
         }
-        let Some(art) = self
-            .art
-            .as_ref()
-            .filter(|_| self.helper("_seq").is_none())
-        else {
+        let Some(art) = self.art.as_ref().filter(|_| self.helper("_seq").is_none()) else {
             self.ask("_end_cycle");
             return;
         };
@@ -751,11 +747,7 @@ impl Look {
         };
         let arms: Option<Gd<Node3D>> = alive(&self.view, &self.k.arms);
         let hand = arms.map_or(f64::INFINITY, |arms| nearest_hand(&arms, &camera));
-        let args = [
-            self.view.to_variant(),
-            rest.to_variant(),
-            hand.to_variant(),
-        ];
+        let args = [self.view.to_variant(), rest.to_variant(), hand.to_variant()];
         puller.call("keep_off_plane", &args);
     }
 
