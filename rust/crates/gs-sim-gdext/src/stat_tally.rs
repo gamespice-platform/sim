@@ -2,7 +2,7 @@
 //! and cells once and pushes one call per reading; the totals come back changed-only per tick, or whole on a settle.
 
 use godot::prelude::*;
-use gs_sim_rank::stat_tally::{Fresh, Tally};
+use gs_sim_rank::stat_tally::{Fresh, Limit, Offer, Tally};
 
 /// Handles are the script's own small numbers; a negative one is no handle.
 fn at(handle: i64) -> usize {
@@ -22,10 +22,23 @@ pub struct GSSimStatTally {
     tally: Tally,
 }
 
+impl GSSimStatTally {
+    /// `GSSimStatFeed` files a reading with the handles the script gave it.
+    pub(crate) fn offer_now(
+        &mut self,
+        slot: i64,
+        kind: i64,
+        value: f64,
+        now: fn() -> f64,
+    ) -> Offer {
+        self.tally.offer(at(slot), at(kind), value, now)
+    }
+}
+
 #[godot_api]
 impl GSSimStatTally {
     #[constant]
-    const API: i64 = 1;
+    const API: i64 = 2;
 
     #[func]
     fn add_player(&mut self) -> i64 {
@@ -45,6 +58,35 @@ impl GSSimStatTally {
         crate::calls::hit("GSSimStatTally.add_kind");
         let cells = cells.as_slice().iter().map(|&key| at(key)).collect();
         self.tally.add_kind(at(stat), cells) as i64
+    }
+
+    /// What [method offer] refuses for this sort of reading: `[least, most, rate, whole, positive]`, NAN for no bound,
+    /// a rate of 0 for any, and the last two 0 or 1.
+    #[func]
+    fn limit(&mut self, kind: i64, limits: PackedFloat64Array) {
+        crate::calls::hit("GSSimStatTally.limit");
+        let told = |i: usize| limits.get(i).unwrap_or(f64::NAN);
+        let bound = |i: usize| Some(told(i)).filter(|b| !b.is_nan());
+        let limit = Limit {
+            min: bound(0),
+            max: bound(1),
+            rate: bound(2).unwrap_or(0.0),
+            whole: told(3) == 1.0,
+            positive: told(4) == 1.0,
+        };
+        self.tally.limit(at(kind), limit);
+    }
+
+    /// [method hold] that keeps to the kind's limits: `held`, `ask` (see [method prime], or the reading does not fit its
+    /// stat), or why it was refused as `GSStatsTracker.refused` says it.
+    #[func]
+    fn offer(&mut self, slot: i64, kind: i64, value: f64) -> StringName {
+        crate::calls::hit("GSSimStatTally.offer");
+        match self.offer_now(slot, kind, value, crate::stat_feed::now) {
+            Offer::Held => StringName::from("held"),
+            Offer::Ask => StringName::from("ask"),
+            refused => StringName::from(refused.why()),
+        }
     }
 
     /// Forgets every kind and total. Settle the players first.

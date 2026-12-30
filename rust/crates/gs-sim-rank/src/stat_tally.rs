@@ -5,6 +5,50 @@
 struct Kind {
     stat: usize,
     cells: Vec<usize>,
+    limit: Limit,
+}
+
+/// What [`Tally::offer`] refuses, as `GSStatsDef` declares it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Limit {
+    /// The least and the most the session total may come to.
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    /// Growth per minute; 0 is any.
+    pub rate: f64,
+    pub whole: bool,
+    /// No reading below nothing.
+    pub positive: bool,
+}
+
+/// What became of a reading.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Offer {
+    Held,
+    /// Not for here: the reading does not fit its stat's type, or a total has no start yet (see [`Tally::prime`]).
+    Ask,
+    OverRate,
+    BelowMin,
+    AboveMax,
+}
+
+impl Offer {
+    /// The script's word for a refusal.
+    pub fn why(self) -> &'static str {
+        match self {
+            Self::Held | Self::Ask => "",
+            Self::OverRate => "over_rate",
+            Self::BelowMin => "below_min",
+            Self::AboveMax => "above_max",
+        }
+    }
+}
+
+/// How much of a counter's rate is unspent, and since when.
+struct Bucket {
+    stat: usize,
+    tokens: f64,
+    at: f64,
 }
 
 struct Total {
@@ -22,6 +66,7 @@ struct Player {
     at: Vec<usize>,
     /// Counters read since the last [`Tally::fresh`], in the order first touched.
     fresh: Vec<usize>,
+    buckets: Vec<Bucket>,
 }
 
 impl Player {
@@ -34,6 +79,29 @@ impl Player {
             self.totals[i].session += value;
             self.totals[i].delta += value;
         }
+    }
+
+    /// Spends `value` of what `rate` a minute allows; the whole minute's is there at the start.
+    fn spend(&mut self, stat: usize, value: f64, rate: f64, now: f64) -> bool {
+        let i = match self.buckets.iter().position(|b| b.stat == stat) {
+            Some(i) => i,
+            None => {
+                self.buckets.push(Bucket {
+                    stat,
+                    tokens: rate,
+                    at: now,
+                });
+                self.buckets.len() - 1
+            }
+        };
+        let bucket = &mut self.buckets[i];
+        bucket.tokens = rate.min(bucket.tokens + (now - bucket.at) * rate / 60.0);
+        bucket.at = now;
+        if value > bucket.tokens {
+            return false;
+        }
+        bucket.tokens -= value;
+        true
     }
 }
 
@@ -72,8 +140,19 @@ impl Tally {
     }
 
     pub fn add_kind(&mut self, stat: usize, cells: Vec<usize>) -> usize {
-        self.kinds.push(Kind { stat, cells });
+        self.kinds.push(Kind {
+            stat,
+            cells,
+            limit: Limit::default(),
+        });
         self.kinds.len() - 1
+    }
+
+    /// What a kind's readings must keep to. Kinds of one counter get the same.
+    pub fn limit(&mut self, kind: usize, limit: Limit) {
+        if let Some(k) = self.kinds.get_mut(kind) {
+            k.limit = limit;
+        }
     }
 
     /// Forgets every kind and total; the players keep their slots.
@@ -85,6 +164,53 @@ impl Tally {
                 live: p.live,
                 ..Player::default()
             };
+        }
+    }
+
+    /// [`Tally::hold`] for a counter with limits, checked against the running total. `now` is in seconds and only asked
+    /// when a rate needs it.
+    pub fn offer(
+        &mut self,
+        slot: usize,
+        kind: usize,
+        value: f64,
+        now: impl FnOnce() -> f64,
+    ) -> Offer {
+        let (Some(p), Some(k)) = (self.players.get_mut(slot), self.kinds.get(kind)) else {
+            return Offer::Ask;
+        };
+        let Limit {
+            min,
+            max,
+            rate,
+            whole,
+            positive,
+        } = k.limit;
+        if !p.live
+            || !value.is_finite()
+            || (whole && value != value.floor())
+            || (positive && value < 0.0)
+            || k.cells.iter().any(|&key| p.place(key).is_none())
+        {
+            return Offer::Ask;
+        }
+        let Some(i) = p.place(k.stat) else {
+            return Offer::Ask;
+        };
+        let total = p.totals[i].session + value;
+        if min.is_some_and(|min| total < min) {
+            return Offer::BelowMin;
+        }
+        if max.is_some_and(|max| total > max) {
+            return Offer::AboveMax;
+        }
+        if rate > 0.0 && value > 0.0 && !p.spend(k.stat, value, rate, now()) {
+            return Offer::OverRate;
+        }
+        if self.hold(slot, kind, value) {
+            Offer::Held
+        } else {
+            Offer::Ask
         }
     }
 
@@ -212,6 +338,36 @@ mod tests {
             vec![(0, 12.5, 3.5), (1, 6.5, 3.5), (2, 2.5, 2.5)]
         );
         assert!(!t.hold(p, k, 1.0), "a settled total starts over");
+    }
+
+    #[test]
+    fn an_offer_keeps_to_the_limits() {
+        let (mut t, p, k) = one();
+        t.limit(
+            k,
+            Limit {
+                min: Some(0.0),
+                max: Some(100.0),
+                rate: 60.0,
+                whole: true,
+                positive: false,
+            },
+        );
+        assert_eq!(t.offer(p, k, 1.0, || 0.0), Offer::Ask);
+        t.prime(p, k, &[5.0, 0.0, 0.0], &[0.0; 3]);
+        assert_eq!(t.offer(p, k, 0.5, || 0.0), Offer::Ask);
+        assert_eq!(t.offer(p, k, f64::NAN, || 0.0), Offer::Ask);
+        assert_eq!(t.offer(p, k, -6.0, || 0.0), Offer::BelowMin);
+        assert_eq!(t.offer(p, k, 96.0, || 0.0), Offer::AboveMax);
+        assert_eq!(t.offer(p, k, 50.0, || 0.0), Offer::Held);
+        assert_eq!(t.offer(p, k, 11.0, || 0.0), Offer::OverRate);
+        assert_eq!(t.offer(p, k, 11.0, || 1.0), Offer::Held);
+        assert_eq!(t.offer(p, k, 1.0, || 1.0), Offer::OverRate);
+        // The bucket outlives a settle.
+        assert_eq!(t.settle(p)[0].1, 66.0);
+        t.prime(p, k, &[66.0, 0.0, 0.0], &[0.0; 3]);
+        assert_eq!(t.offer(p, k, 1.0, || 1.0), Offer::OverRate);
+        assert_eq!(t.offer(p, k, 1.0, || 2.0), Offer::Held);
     }
 
     #[test]

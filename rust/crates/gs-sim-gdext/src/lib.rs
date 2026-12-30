@@ -26,6 +26,8 @@ mod arms_pass;
 mod arms_sleeve;
 #[cfg(feature = "arms")]
 mod arms_tick;
+#[cfg(feature = "rank")]
+mod assists;
 #[cfg(feature = "audio")]
 mod audio;
 #[cfg(feature = "audio")]
@@ -959,6 +961,8 @@ mod spectate_camera;
 mod spectate_history;
 #[cfg(feature = "seek")]
 mod stand_ins;
+#[cfg(feature = "rank")]
+mod stat_feed;
 #[cfg(feature = "rank")]
 mod stat_tally;
 #[cfg(feature = "snapshot_batch")]

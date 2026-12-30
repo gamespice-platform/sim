@@ -405,6 +405,8 @@ const MODULES := {
 	&"net_unsent": &"GSSimNetUnsent",
 	&"layer_watch": &"GSSimLayerWatch",
 	&"stat_tally": &"GSSimStatTally",
+	&"stat_feed": &"GSSimStatFeed",
+	&"assists": &"GSSimAssists",
 	&"shot_tally": &"GSSimShotTally",
 	&"trace_mirror": &"GSSimTraceMirror",
 	&"bot_coast": &"GSSimBotCoast",
