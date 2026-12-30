@@ -23,6 +23,7 @@ mod driver_parts;
 mod drop_input;
 mod drops;
 mod falls_air;
+mod feet;
 mod flags;
 mod follow;
 mod game;
@@ -48,6 +49,7 @@ mod vehicles;
 mod vehicles_after;
 mod view;
 mod weapon_names;
+pub(crate) mod who;
 mod world;
 mod world_bits;
 mod world_pass;
@@ -55,7 +57,7 @@ mod world_pass;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use godot::classes::{ProjectSettings, ResourceLoader};
+use godot::classes::{ClassDb, ProjectSettings, ResourceLoader};
 use godot::prelude::*;
 
 thread_local! {
@@ -145,5 +147,12 @@ pub(crate) fn unlag_ring(game: &Gd<Object>) -> Option<Gd<Object>> {
     if game.get("_unlag_asked").booleanize() {
         return object(game, "_unlag_native");
     }
-    as_object(&game.clone().call("_unlag_ring", &[]))
+    let ring = ClassDb::singleton()
+        .instantiate("GSSimUnlagRing")
+        .try_to::<Gd<Object>>()
+        .ok();
+    let mut game = game.clone();
+    game.set("_unlag_asked", &true.to_variant());
+    game.set("_unlag_native", &ring.to_variant());
+    ring
 }

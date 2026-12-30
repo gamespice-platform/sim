@@ -188,7 +188,7 @@ impl GSSimFcWorldBits {
         } else {
             0.3
         };
-        let at = body.call("muzzle_position", &[]);
+        let at = super::who::muzzle(&mut body).to_variant();
         let now = world.call("now", &[]);
         world.call(
             "emit_sound",

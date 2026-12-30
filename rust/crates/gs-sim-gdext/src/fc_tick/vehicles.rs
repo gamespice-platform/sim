@@ -316,7 +316,7 @@ fn hurt(
     if let Some(weapon) = weapon {
         damage.set("weapon_id", &weapon);
     }
-    let tick = game.call("current_tick", &[]);
+    let tick = super::who::tick(game).to_variant();
     damage.set("tick", &tick);
     combat.call("apply_damage", &[damage.to_variant()]);
 }
@@ -338,7 +338,7 @@ fn walk_bots(
         return;
     }
     let vehicles = owner.call("all_vehicles", &[]);
-    let Ok(ids) = game.call("player_ids", &[]).try_to::<AnyArray>() else {
+    let Ok(ids) = super::who::ids(game).try_to::<AnyArray>() else {
         return;
     };
     if ids.is_empty() || vehicles.call("is_empty", &[]).booleanize() {
@@ -348,7 +348,7 @@ fn walk_bots(
     people.set("_turn", &turn.to_variant());
     let id = int(&ids.at(turn as usize));
     let rate = float(&game.get("tick_rate")).max(1.0);
-    let tick = int(&game.call("current_tick", &[]));
+    let tick = super::who::tick(game);
 
     // The one bot whose turn it is.
     let chooses = owner.call("is_bot", &[id.to_variant()]).booleanize()
@@ -361,7 +361,7 @@ fn walk_bots(
             .booleanize();
     let players = game.get("_players");
     if let Some(bot) = player(&players, id).filter(|bot| chooses && alive(bot)) {
-        let side = int(&game.call("team_of", &[id.to_variant()]));
+        let side = super::who::side(game, id);
         let team = if side > 0 {
             side.to_string()
         } else {

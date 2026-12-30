@@ -1,0 +1,284 @@
+//! Who plays, on which side and from which eye: what a tick asks the game about its players. A class that overrides one
+//! of these questions is asked in script, everybody else is answered here.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::Node3D;
+use godot::prelude::*;
+
+use super::{as_object, float, global, int, object, path, vec3};
+use crate::stock::Stock;
+
+static GAME: Stock = Stock::new(
+    "fc_game.gd",
+    &["team_of", "teams", "player_ids", "current_tick"],
+);
+static PLAYER: Stock = Stock::new("fc_player.gd", &["muzzle_position"]);
+const TEAM_OF: u32 = 1;
+const TEAMS: u32 = 2;
+const IDS: u32 = 4;
+const TICK: u32 = 8;
+
+/// The game's tick.
+pub(crate) fn tick(game: &mut Gd<Object>) -> i64 {
+    if GAME.own(game) & TICK != 0 {
+        return int(&game.call("current_tick", &[]));
+    }
+    int(&game.get("_tick"))
+}
+
+/// The players' ids, lowest first.
+pub(crate) fn ids(game: &mut Gd<Object>) -> Variant {
+    if GAME.own(game) & IDS != 0 {
+        return game.call("player_ids", &[]);
+    }
+    let held = game.get("_ids_cache");
+    let players = game.get("_players");
+    if int(&held.call("size", &[])) == int(&players.call("size", &[])) {
+        return held;
+    }
+    let ids = sorted_ids(game).to_variant();
+    // Replaced, never edited: a loop over the former array goes on over it.
+    game.set("_ids_cache", &ids);
+    ids
+}
+
+fn sorted_ids(game: &Gd<Object>) -> Array<i64> {
+    let mut ids: Vec<i64> = game
+        .get("_players")
+        .try_to::<AnyDictionary>()
+        .map(|players| {
+            players
+                .keys_array()
+                .iter_shared()
+                .map(|id| int(&id))
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.sort_unstable();
+    ids.into_iter().collect()
+}
+
+/// The side of player `id`, 0 without one.
+pub(crate) fn side(game: &mut Gd<Object>, id: i64) -> i64 {
+    if GAME.own(game) & TEAM_OF != 0 {
+        return int(&game.call("team_of", &[id.to_variant()]));
+    }
+    stock_side(game, id)
+}
+
+fn stock_side(game: &Gd<Object>, id: i64) -> i64 {
+    if !game.get("is_authority").booleanize()
+        && let Ok(told) = game.get("replicated_teams").try_to::<AnyDictionary>()
+        && let Some(side) = told.get(id)
+    {
+        return int(&side);
+    }
+    path(game, &["match_node", "teams"]).map_or(0, |mut teams| {
+        int(&teams.call("team_of", &[id.to_string().to_variant()]))
+    })
+}
+
+/// Whether the game is played in sides.
+pub(crate) fn has_sides(game: &mut Gd<Object>) -> bool {
+    let teams = if GAME.own(game) & TEAMS != 0 {
+        game.call("teams", &[])
+    } else {
+        stock_sides(game)
+    };
+    teams
+        .try_to::<AnyArray>()
+        .is_ok_and(|teams| !teams.is_empty())
+}
+
+fn stock_sides(game: &mut Gd<Object>) -> Variant {
+    // A client's own match is the mode it started in, not the one the server plays: its sides are those of the mode it
+    // is shown.
+    if !game.get("is_authority").booleanize()
+        && let Some(mut shown) = as_object(&game.call("displayed_mode", &[]))
+        && int(&shown.get("team_count")) >= 2
+    {
+        if object(game, "_shown_sides_for").as_ref() != Some(&shown) {
+            let sides = shown.call("teams", &[]);
+            game.set("_shown_sides_for", &shown.to_variant());
+            game.set("_shown_sides", &sides);
+        }
+        return game.get("_shown_sides");
+    }
+    path(game, &["match_node", "teams"])
+        .map_or_else(|| game.get("_no_sides"), |teams| teams.get("teams"))
+}
+
+/// Metres of the avatar body in play from one of the tunables' unit counts.
+fn body_metres(units: &str) -> f64 {
+    super::asks::tunables().map_or(0.0, |t| {
+        float(&t.get(units)) * float(&t.get("avatar_unit_metres"))
+    })
+}
+
+/// Radius, standing height and crouched height of a player's body, metres.
+pub(crate) fn body() -> [f64; 3] {
+    [
+        body_metres("avatar_radius_units"),
+        body_metres("avatar_height_units"),
+        body_metres("avatar_crouch_units"),
+    ]
+}
+
+/// Standing eye height above the feet, metres: the height less half the radius, as the motor has it.
+pub(crate) fn eye_height() -> f64 {
+    let [radius, stand, _] = body();
+    stand - radius * 0.5
+}
+
+/// Where a player's shots start: the view when it has one, as the arsenal is given that one.
+pub(crate) fn muzzle(player: &mut Gd<Object>) -> Vector3 {
+    if PLAYER.own(player) != 0 {
+        return vec3(&player.call("muzzle_position", &[]));
+    }
+    stock_muzzle(player)
+}
+
+fn stock_muzzle(player: &Gd<Object>) -> Vector3 {
+    if let Some(view) = object(player, "view").and_then(|view| view.try_cast::<Node3D>().ok())
+        && view.is_inside_tree()
+    {
+        return view.get_global_position();
+    }
+    let feet = path(player, &["controller", "state"]).map(|state| vec3(&state.get("position")));
+    feet.unwrap_or_default() + Vector3::new(0.0, eye_height() as f32, 0.0)
+}
+
+/// Whose flashlight and weapon turn `GSSimWorld` takes; a player class of the game's own keeps the script ones.
+pub(super) fn mark_lamps(rust: &mut Gd<Object>, roster: &Variant, on: bool) {
+    let Ok(roster) = roster.try_to::<AnyArray>() else {
+        return;
+    };
+    for row in roster.iter_shared() {
+        let Some(mut player) = as_object(&row) else {
+            continue;
+        };
+        if !on {
+            player.set("rust_lamp", &false.to_variant());
+        } else if !player.get("rust_lamp").booleanize() {
+            let stock = is_stock(rust, &player);
+            player.set("rust_lamp", &stock.to_variant());
+        }
+    }
+}
+
+fn is_stock(rust: &Gd<Object>, player: &Gd<Object>) -> bool {
+    let file = player
+        .get_script()
+        .map_or_else(String::new, |script| script.get_path().to_string());
+    if file.rsplit('/').next() == Some(PLAYER.file()) {
+        return true;
+    }
+    let id = player.get("player_id");
+    let told = rust.get("_overridden");
+    if !told.call("has", std::slice::from_ref(&id)).booleanize() {
+        told.call("set", &[id.clone(), true.to_variant()]);
+        if let Some(mut log) = global("GSLog") {
+            let text = format!(
+                "sv_rust_tick: player {id}'s flashlight and weapon turns stay in script: {file} overrides FcPlayer"
+            );
+            log.call(
+                "info",
+                &[
+                    StringName::from("rust_tick").to_variant(),
+                    text.to_variant(),
+                ],
+            );
+        }
+    }
+    false
+}
+
+/// What the round sets on somebody it holds: no harm, no shots (the hands still switch weapons) and no steps. An admin's
+/// own freeze or god mode is left alone.
+pub(super) fn hold(game: &Gd<Object>, id: i64, player: &Gd<Object>, on: bool) -> Option<()> {
+    let held = game.get("_round_frozen_ids");
+    let controller = player.get("controller");
+    let mut health = object(player, "health")?;
+    let mut arsenal = object(player, "arsenal")?;
+    let mut admin = global("GSFpsAdminModifiers")?;
+    let key = id.to_variant();
+    let has = held.call("has", std::slice::from_ref(&key)).booleanize();
+    let god = if on {
+        if has
+            || admin
+                .call("is_frozen", std::slice::from_ref(&controller))
+                .booleanize()
+        {
+            return None;
+        }
+        let god = health.get("invulnerable");
+        held.call("set", &[key, god]);
+        true.to_variant()
+    } else {
+        if !has {
+            return None;
+        }
+        let god = held.call("get", std::slice::from_ref(&key));
+        held.call("erase", &[key]);
+        god
+    };
+    health.set("invulnerable", &god);
+    // An older gs-weapon can only disable the whole arsenal.
+    let trigger = if arsenal.get("holds_fire").is_nil() {
+        "disabled"
+    } else {
+        "holds_fire"
+    };
+    arsenal.set(trigger, &on.to_variant());
+    admin.call("set_frozen", &[controller, on.to_variant()]);
+    Some(())
+}
+
+/// The game's own answers, for its script methods of the same names; a class that overrides one still reaches these.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+struct GSSimFcWho {}
+
+#[godot_api]
+impl GSSimFcWho {
+    #[func]
+    fn player_ids(&self, mut game: Gd<Object>) -> Array<i64> {
+        crate::calls::hit("GSSimFcWho.player_ids");
+        let held = game.get("_ids_cache").try_to::<Array<i64>>();
+        let players = game.get("_players");
+        if let Ok(held) = held
+            && held.len() as i64 == int(&players.call("size", &[]))
+        {
+            return held;
+        }
+        let ids = sorted_ids(&game);
+        game.set("_ids_cache", &ids.to_variant());
+        ids
+    }
+
+    #[func]
+    fn team_of(&self, game: Gd<Object>, id: i64) -> i64 {
+        crate::calls::hit("GSSimFcWho.team_of");
+        stock_side(&game, id)
+    }
+
+    /// The sides in play, empty in a free-for-all. Callers only read it.
+    #[func]
+    fn teams(&self, mut game: Gd<Object>) -> Variant {
+        crate::calls::hit("GSSimFcWho.teams");
+        stock_sides(&mut game)
+    }
+
+    #[func]
+    fn muzzle_position(&self, player: Gd<Object>) -> Vector3 {
+        crate::calls::hit("GSSimFcWho.muzzle_position");
+        stock_muzzle(&player)
+    }
+
+    /// Holds a player for the round, or lets a held one go.
+    #[func]
+    fn hold(&self, game: Gd<Object>, id: i64, player: Gd<Object>, on: bool) {
+        crate::calls::hit("GSSimFcWho.hold");
+        let _done = hold(&game, id, &player, on);
+    }
+}

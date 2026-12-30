@@ -42,7 +42,7 @@ pub(super) fn run(walk: &GSSimFcTickVehicles, owner: &Gd<Object>, delta: f64, sh
     if let (Some(people), Some((script, world))) = (people, &kinds) {
         walk.run_over(people, delta, script.clone(), world.clone());
     }
-    let tick = int(&game.call("current_tick", &[]));
+    let tick = super::who::tick(&mut game);
     if tick % SKY_TICKS == 0 && object(&owner, "_air").is_some() {
         watch_sky(&mut owner);
         if tick % STRAY_TICKS == 0

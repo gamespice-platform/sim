@@ -111,7 +111,7 @@ impl Hand<'_> {
     }
 
     fn muzzle(&mut self) -> Variant {
-        self.player.call("muzzle_position", &[])
+        super::who::muzzle(&mut self.player).to_variant()
     }
 
     fn count(&mut self) -> i64 {
@@ -120,15 +120,10 @@ impl Hand<'_> {
 
     /// The player's side for the pick-up rules, 0 without sides.
     fn team(&mut self) -> Variant {
-        if self
-            .game
-            .call("teams", &[])
-            .call("is_empty", &[])
-            .booleanize()
-        {
+        if !super::who::has_sides(self.game) {
             return 0_i64.to_variant();
         }
-        self.game.call("team_of", std::slice::from_ref(self.id))
+        super::who::side(self.game, int(self.id)).to_variant()
     }
 
     /// This player's key object from the game's meta `name`, made by the wiring's own `maker` the first time.

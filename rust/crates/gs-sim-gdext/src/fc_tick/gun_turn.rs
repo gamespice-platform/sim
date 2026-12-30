@@ -58,7 +58,7 @@ pub(super) fn begin(game: &Obj, authority: bool) -> Option<()> {
     if gen_now != rust.get("_lamp_gen") || on != yes(&rust.get("_lamp_on")) {
         rust.set("_lamp_gen", &gen_now);
         rust.set("_lamp_on", &on.to_variant());
-        rust.call("_mark_lamps", &[game.get("_roster")]);
+        super::who::mark_lamps(&mut rust, &game.get("_roster"), on);
     }
     if !on {
         return Some(());

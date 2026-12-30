@@ -5,8 +5,26 @@
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
+use super::feet::{GSSimFcFeet, ring_view};
 use super::{int, object, vec3};
 use crate::hull_rows::{GSSimHullRows, Mover};
+use crate::stock::Stock;
+
+/// `_add_hull`, `_add_hull_at`, then what the ring answers in place of.
+static GAME: Stock = Stock::new(
+    "fc_game.gd",
+    &[
+        "_add_hull",
+        "_add_hull_at",
+        "unlag_position_at",
+        "unlag_position_between",
+        "unlag_crouch_at",
+        "unlag_crouch_between",
+    ],
+);
+const ADD: u32 = 1;
+const ADD_AT: u32 = 2;
+static RULES: Stock = Stock::new("gs_player_body_rules.gd", &["blocks"]);
 
 /// Values per `near_between` row: roster index, known, x, y, z.
 const ROW: usize = 5;
@@ -56,7 +74,9 @@ impl GSSimFcHulls {
             .and_then(|me| object(&me, "controller"))
             .and_then(|ctl| object(&ctl, "state"))
             .map(|state| vec3(&state.get("position")));
-        game.call("_ensure_roster", &[]);
+        if game.get("_roster_dirty").booleanize() {
+            game.call("_ensure_roster", &[]);
+        }
         let feet_fn: Callable = game
             .get("remote_feet_fn")
             .try_to()
@@ -88,10 +108,8 @@ impl GSSimFcHulls {
             ];
             return world.call("gather", &args).try_to().unwrap_or_default();
         }
-        let Some(mut hull_rows) = object(&game, "hull_rows") else {
-            return out;
-        };
-        let walks = hull_rows.get("add_hooked").booleanize();
+        let own = GAME.own(&game);
+        let walks = own & ADD != 0;
         let hook = |game: &mut Gd<Object>, out: &VarArray, i: i64, near: bool| {
             game.call(
                 "_add_hull",
@@ -107,18 +125,12 @@ impl GSSimFcHulls {
                 ],
             );
         };
-        let pair = |hull_rows: &mut Gd<Object>| -> Callable {
-            hull_rows
-                .call("pair_of", &[rules.to_variant()])
-                .try_to()
-                .unwrap_or_else(|_| Callable::invalid())
-        };
-        let mover = |pair: Callable| Mover {
+        let mover = Mover {
             id,
             me: me_at,
             coarse_sq: coarse,
             reach_sq,
-            pair,
+            pair: pair_of(&rules),
         };
         let to_feet = remote.then_some((&feet_fn, tick));
         if let Some(mut grid) = grid {
@@ -126,114 +138,55 @@ impl GSSimFcHulls {
             let Ok(cand) = cand.try_to::<AnyArray>() else {
                 return out;
             };
-            let ring = super::unlag_ring(&game);
-            let args = [
-                out.to_variant(),
-                cand.to_variant(),
-                id.to_variant(),
-                tick.to_variant(),
-                me_at.to_variant(),
-                coarse.to_variant(),
-                rules.to_variant(),
-                ring.to_variant(),
-            ];
-            if !hull_rows.call("lagged", &args).booleanize() {
-                if walks {
-                    for i in cand.iter_shared() {
-                        hook(&mut game, &out, int(&i), near);
-                    }
-                } else {
-                    let mover = mover(pair(&mut hull_rows));
-                    let Some((ids, players)) = roster(&game) else {
-                        return out;
-                    };
-                    let of = cand.iter_shared().map(|i| int(&i) as usize);
-                    self.rows
-                        .bind()
-                        .walk(&mut out, of, &ids, &players, &mover, near, to_feet);
+            let seen = if own & !ADD_AT == 0 {
+                self.lagged(&game, &cand, &mover, ring_view(&feet_fn, id, tick))
+            } else {
+                None
+            };
+            if let Some(seen) = seen {
+                return seen;
+            }
+            if walks {
+                for i in cand.iter_shared() {
+                    hook(&mut game, &out, int(&i), near);
                 }
+            } else if let Some((ids, players)) = roster(&game) {
+                let of = cand.iter_shared().map(|i| int(&i) as usize);
+                self.rows
+                    .bind()
+                    .walk(&mut out, of, &ids, &players, &mover, near, to_feet);
             }
             return out;
         }
-        let hull_near = object(&game, "hull_near").filter(|_| near && near_on);
-        if let Some(mut hull_near) = hull_near {
-            let roster_ids = game.get("_roster_ids");
-            let roster_gen = game.get("_roster_gen");
-            if remote {
-                let args = [
-                    roster_ids.clone(),
-                    roster_gen.clone(),
-                    id.to_variant(),
-                    tick.to_variant(),
-                    me_at.to_variant(),
-                    coarse.to_variant(),
-                    reach_sq.to_variant(),
-                    cut.to_variant(),
-                ];
-                let read = hull_near.call("between", &args);
-                if let Ok(read) = read.try_to::<PackedFloat64Array>() {
-                    if hull_rows.call("ready", &[rules.to_variant()]).booleanize() {
-                        let args = [
-                            read.to_variant(),
-                            roster_ids,
-                            game.get("_roster"),
-                            id.to_variant(),
-                            me_at.to_variant(),
-                            coarse.to_variant(),
-                            reach_sq.to_variant(),
-                            pair(&mut hull_rows).to_variant(),
-                            hull_near.to_variant(),
-                            cut.to_variant(),
-                        ];
-                        return hull_rows.call("viewed", &args).try_to().unwrap_or_default();
-                    }
-                    if hull_rows.get("row_hooked").booleanize() {
-                        for row in read.as_slice().as_chunks::<ROW>().0 {
-                            game.call(
-                                "_add_hull_at",
-                                &[
-                                    out.to_variant(),
-                                    (row[0] as i64).to_variant(),
-                                    id.to_variant(),
-                                    me_at.to_variant(),
-                                    coarse.to_variant(),
-                                    (row[1] > 0.0).to_variant(),
-                                    Vector3::new(row[2] as f32, row[3] as f32, row[4] as f32)
-                                        .to_variant(),
-                                ],
-                            );
-                        }
-                        return out;
-                    }
-                    let mover = mover(pair(&mut hull_rows));
-                    let Some((ids, players)) = roster(&game) else {
-                        return out;
-                    };
-                    return self.rows.bind().gather_rows(
-                        read.as_slice(),
-                        &ids,
-                        &players,
-                        &mover,
-                        |_| None,
-                    );
+        let Some((ids, players)) = roster(&game) else {
+            return out;
+        };
+        let feet = object(&game, "hull_near")
+            .filter(|_| near && near_on)
+            .and_then(|feet| feet.try_cast::<GSSimFcFeet>().ok());
+        if let Some(mut feet) = feet {
+            let of = (&ids, int(&game.get("_roster_gen")));
+            let read = if remote {
+                let reach = [coarse, reach_sq, cut];
+                feet.bind_mut().between(of, (id, tick), me_at, reach)
+            } else {
+                None
+            };
+            if let Some((read, view, from)) = read {
+                if own & ADD_AT != 0 {
+                    add_rows(&mut game, &out, &read, &mover);
+                    return out;
                 }
+                let net_ids = feet.bind().net_ids.clone();
+                return self.viewed(&read, (&ids, &players), &mover, (from, net_ids, view), cut);
             }
-            let args = [
-                roster_ids,
-                roster_gen,
-                me_at.to_variant(),
-                coarse.to_variant(),
-            ];
-            if let Ok(named) = hull_near.call("near", &args).try_to::<PackedInt32Array>() {
+            let named = feet.bind_mut().near(of.0, of.1, me_at, coarse);
+            if let Some(named) = named {
                 if walks {
                     for &i in named.as_slice() {
                         hook(&mut game, &out, i64::from(i), true);
                     }
                 } else {
-                    let mover = mover(pair(&mut hull_rows));
-                    let Some((ids, players)) = roster(&game) else {
-                        return out;
-                    };
                     let of = named.as_slice().iter().map(|&i| i as usize);
                     self.rows
                         .bind()
@@ -242,15 +195,11 @@ impl GSSimFcHulls {
                 return out;
             }
         }
-        let Some((ids, players)) = roster(&game) else {
-            return out;
-        };
         if walks {
             for i in 0..players.len() {
                 hook(&mut game, &out, i as i64, near);
             }
         } else {
-            let mover = mover(pair(&mut hull_rows));
             self.rows.bind().walk(
                 &mut out,
                 0..players.len(),
@@ -331,14 +280,94 @@ impl GSSimFcHulls {
     }
 }
 
-fn stock_pair(game: &Gd<Object>) -> Callable {
-    let (Some(mut hull_rows), Some(rules)) =
-        (object(game, "hull_rows"), object(game, "body_rules"))
-    else {
-        return Callable::invalid();
-    };
-    hull_rows
-        .call("pair_of", &[rules.to_variant()])
+impl GSSimFcHulls {
+    /// The hulls off the lag-compensation ring at `seen`; `None` without a ring or a view to read it at.
+    fn lagged(
+        &self,
+        game: &Gd<Object>,
+        cand: &AnyArray,
+        mover: &Mover,
+        seen: Option<([f64; 3], [f64; 3])>,
+    ) -> Option<VarArray> {
+        let (view, wire) = seen?;
+        let ring = super::unlag_ring(game)?;
+        let args = [
+            cand.to_variant(),
+            game.get("_roster_ids"),
+            game.get("_roster"),
+            mover.id.to_variant(),
+            mover.me.to_variant(),
+            mover.coarse_sq.to_variant(),
+            mover.reach_sq.to_variant(),
+            mover.pair.to_variant(),
+            ring.to_variant(),
+            PackedFloat64Array::from(view.as_slice()).to_variant(),
+            PackedFloat64Array::from(wire.as_slice()).to_variant(),
+        ];
+        let mut rows = self.rows.clone().upcast::<Object>();
+        rows.call("lagged", &args).try_to().ok()
+    }
+
+    /// The hulls of `read`'s rows, each at the height the client drew that player at.
+    fn viewed(
+        &self,
+        read: &PackedFloat64Array,
+        (ids, players): (&PackedInt64Array, &AnyArray),
+        mover: &Mover,
+        (from, net_ids, view): (Gd<Object>, PackedInt64Array, [f64; 3]),
+        cut: f64,
+    ) -> VarArray {
+        let args = [
+            read.to_variant(),
+            ids.to_variant(),
+            players.to_variant(),
+            mover.id.to_variant(),
+            mover.me.to_variant(),
+            mover.coarse_sq.to_variant(),
+            mover.reach_sq.to_variant(),
+            mover.pair.to_variant(),
+            from.to_variant(),
+            net_ids.to_variant(),
+            StringName::from("net_crouch").to_variant(),
+            PackedFloat64Array::from(view.as_slice()).to_variant(),
+            cut.to_variant(),
+        ];
+        let mut rows = self.rows.clone().upcast::<Object>();
+        rows.call("viewed", &args).try_to().unwrap_or_default()
+    }
+}
+
+/// Asks a game's own `_add_hull_at` for every row of `read`.
+fn add_rows(game: &mut Gd<Object>, out: &VarArray, read: &PackedFloat64Array, mover: &Mover) {
+    for row in read.as_slice().as_chunks::<ROW>().0 {
+        let at = Vector3::new(row[2] as f32, row[3] as f32, row[4] as f32);
+        game.call(
+            "_add_hull_at",
+            &[
+                out.to_variant(),
+                (row[0] as i64).to_variant(),
+                mover.id.to_variant(),
+                mover.me.to_variant(),
+                mover.coarse_sq.to_variant(),
+                (row[1] > 0.0).to_variant(),
+                at.to_variant(),
+            ],
+        );
+    }
+}
+
+/// What answers whether two players block each other: the rules' pair rule, or their own `blocks` where a game defines it
+/// again.
+fn pair_of(rules: &Gd<Object>) -> Callable {
+    if RULES.own(rules) != 0 {
+        return Callable::from_object_method(rules, "blocks");
+    }
+    rules
+        .get("pair_fn")
         .try_to()
         .unwrap_or_else(|_| Callable::invalid())
+}
+
+fn stock_pair(game: &Gd<Object>) -> Callable {
+    object(game, "body_rules").map_or_else(Callable::invalid, |rules| pair_of(&rules))
 }

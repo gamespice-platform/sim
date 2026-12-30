@@ -288,10 +288,7 @@ impl GSSimFcBridge {
         if !moved && !due {
             return;
         }
-        let split = game
-            .call("teams", &[])
-            .try_to::<AnyArray>()
-            .is_ok_and(|teams| !teams.is_empty());
+        let split = super::who::has_sides(&mut game);
         let mut text = GString::new();
         if split {
             let Some(mut table) = open else {

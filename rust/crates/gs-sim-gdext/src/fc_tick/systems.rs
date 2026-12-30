@@ -78,8 +78,7 @@ fn advance_props(props: &Gd<Object>, delta: f64) {
     if phys.is_empty() && grav.is_empty() {
         return;
     }
-    let eyes =
-        object(props, "FcPlayer").map_or(0.0, |mut player| float(&player.call("eye_height", &[])));
+    let eyes = super::who::eye_height();
     GSSimFcPropGuns {}.carry(phys, grav, game, eyes, delta);
 }
 
@@ -212,11 +211,11 @@ pub(super) fn effects(effects: &mut Gd<Object>, delta: f64, probe: &mut Probe) {
         return;
     };
     let lap = probe.lap_start();
-    let tick = game.call("current_tick", &[]);
+    let tick = super::who::tick(&mut game).to_variant();
     manager.call("advance", &[tick]);
     let lap = probe.lap("ef_advance", lap);
     if let Some(mut speeds) = object(effects, "_speeds") {
-        let ids = game.call("player_ids", &[]);
+        let ids = super::who::ids(&mut game);
         let writes = object(effects, "FcSideLoops")
             .map_or(0.to_variant(), |loops| loops.get("speed_writes"));
         speeds.call(

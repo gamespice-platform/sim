@@ -1,0 +1,304 @@
+//! Which view a lag-compensated mover sees the other players at, and which of them gs-net's interpolator can place near
+//! it. One per net bridge: the game's `remote_lags_fn` is its `lags`, and a client's `hull_near` is the object itself.
+
+use godot::builtin::AnyDictionary;
+use godot::prelude::*;
+
+use super::{float, int, object, path};
+use crate::names::{held, names, read, read_dict};
+use crate::stock::Stock;
+
+/// Metres added to the reach asked for: a mirrored player's state is its last draw or a sample just read, in the wire's
+/// rounding.
+const MARGIN: f64 = 1.0;
+/// Gathers before the net ids are read again: with every player known, and while one is not mirrored yet.
+const KEEP_COMPLETE: i64 = 256;
+const KEEP_PARTIAL: i64 = 32;
+/// `FcGame.COLLISION_LAG_MAX_SEC`.
+const LAG_MAX_SEC: f64 = 0.485;
+/// How finely `net_crouch` reaches a client.
+const CROUCH_BITS: f64 = 6.0;
+
+static GAME: Stock = Stock::new("fc_game.gd", &["collision_lag"]);
+static BRIDGE: Stock = Stock::new(
+    "fc_net_bridge_late.gd",
+    &[
+        "_view_older",
+        "remote_feet",
+        "_remote_feet_at",
+        "_position_wire",
+    ],
+);
+
+names!(Names {
+    last_view_lag,
+    last_view_back,
+    last_view_span,
+    last_view_tick,
+    max_unlag_ms,
+    tick_rate,
+    solid_trace,
+    behaviours = "_behaviours",
+    game,
+    net,
+    config,
+    is_server,
+    world_extent,
+    position_step,
+});
+
+thread_local! { static NAMES: Names = Names::default(); }
+
+/// `[at, older, span]`: the fractional tick drawn, the older sample's tick (< 0: none named) and the ticks to the newer.
+pub(super) type View = [f64; 3];
+
+/// `FcGame.collision_lag`: the ticks `view_lag` counts for, -1 for none.
+fn collision_lag(game: &Gd<Object>, view_lag: f64) -> f64 {
+    if GAME.own(game) != 0 {
+        return float(&game.clone().call("collision_lag", &[view_lag.to_variant()]));
+    }
+    NAMES.with(|k| {
+        let most = float(&game.get(&k.max_unlag_ms));
+        if view_lag < 0.0 || most <= 0.0 {
+            return -1.0;
+        }
+        view_lag.min((most * 0.001).min(LAG_MAX_SEC) * read::<i64>(game, &k.tick_rate) as f64)
+    })
+}
+
+/// The older snapshot tick the mover's view of `tick` is read from, aged for a repeated command; -1 when it named none.
+fn older(back: i64, span: i64, sent: i64, tick: i64, lag: f64) -> i64 {
+    if back < 0 {
+        return -1;
+    }
+    let aged = if sent >= 0 { (tick - sent).max(0) } else { 0 };
+    let mut older = tick - aged - back;
+    if aged > 0 && span > 0 {
+        while tick as f64 - lag > (older + span) as f64 {
+            older += span;
+        }
+    }
+    older
+}
+
+fn mover(bridge: &Gd<Object>, id: i64) -> Option<Gd<Object>> {
+    let all = NAMES.with(|k| read_dict(bridge, &k.behaviours));
+    all.get(id)?.try_to().ok()
+}
+
+/// The view player `id` had on `tick`; `None` with the trace on, or with no lag to read at.
+fn view(bridge: &Gd<Object>, id: i64, tick: i64) -> Option<View> {
+    let mover = mover(bridge, id)?;
+    NAMES.with(|k| {
+        if read::<bool>(bridge, &k.solid_trace) {
+            return None;
+        }
+        let game = held::<Object>(bridge, &k.game)?;
+        let lag = collision_lag(&game, read(&mover, &k.last_view_lag));
+        if lag < 0.0 {
+            return None;
+        }
+        let span = read::<i64>(&mover, &k.last_view_span);
+        let from = if BRIDGE.own(bridge) & 1 != 0 {
+            let args = [mover.to_variant(), tick.to_variant(), lag.to_variant()];
+            int(&bridge.clone().call("_view_older", &args))
+        } else {
+            let back = read(&mover, &k.last_view_back);
+            older(back, span, read(&mover, &k.last_view_tick), tick, lag)
+        };
+        Some([tick as f64 - lag, from as f64, span as f64])
+    })
+}
+
+/// The server's bridge behind the game's `remote_feet_fn`, when that is the stock one; what the ring can answer for.
+pub(super) fn ring_view(feet_fn: &Callable, id: i64, tick: i64) -> Option<(View, [f64; 3])> {
+    let bridge = feet_fn.object()?;
+    if feet_fn.method_name()? != StringName::from("remote_feet")
+        || !BRIDGE.extends(&bridge)
+        || BRIDGE.own(&bridge) != 0
+    {
+        return None;
+    }
+    let net = object(&bridge, "net")?;
+    if !NAMES.with(|k| read::<bool>(&net, &k.is_server)) {
+        return None;
+    }
+    let config = object(&net, "config")?;
+    Some((view(&bridge, id, tick)?, wire(&config)))
+}
+
+/// `[position extent, position bits, crouch bits]`: how `net_position` and `net_crouch` reach a client.
+fn wire(config: &Gd<Object>) -> [f64; 3] {
+    thread_local! { static BITS: std::cell::Cell<[f64; 3]> = const { std::cell::Cell::new([0.0; 3]) }; }
+    let (extent, step) = NAMES.with(|k| {
+        (
+            float(&config.get(&k.world_extent)),
+            float(&config.get(&k.position_step)),
+        )
+    });
+    let [known, by, mut bits] = BITS.get();
+    if known != extent || by != step {
+        bits = float(&config.clone().call("position_bits", &[]));
+        BITS.set([extent, step, bits]);
+    }
+    [extent, bits, CROUCH_BITS]
+}
+
+/// A net bridge's reader of who stands where for a mover.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcFeet {
+    /// Not held: the bridge holds this.
+    bridge: Option<InstanceId>,
+    /// GameSpice Sim's interpolator behind gs-net's, while it keeps the draws read here.
+    interpolator: Option<Gd<Object>>,
+    #[init(val = -1)]
+    generation: i64,
+    #[init(val = -1)]
+    known: i64,
+    left: i64,
+    /// The roster's net ids, in its order.
+    pub(super) net_ids: PackedInt64Array,
+}
+
+#[godot_api]
+impl GSSimFcFeet {
+    /// Reads `bridge`'s movers, and `interpolator` (a GSNetInterpolator) while it keeps its draws; null: near asks answer
+    /// for nobody.
+    #[func]
+    fn watch(&mut self, bridge: Gd<Object>, interpolator: Option<Gd<Object>>) {
+        crate::calls::hit("GSSimFcFeet.watch");
+        self.bridge = Some(bridge.instance_id());
+        self.interpolator = interpolator
+            .filter(|of| {
+                of.has_method("keeps_draws") && of.clone().call("keeps_draws", &[]).booleanize()
+            })
+            .and_then(|of| object(&of, "_native"));
+        self.generation = -1;
+    }
+
+    /// Whether the mover `id` can see the others elsewhere than now: it has sent a view lag and compensation is on (or
+    /// the trace is, which prints each answer). A bot, or a person with no lag, is moved against the others as they are.
+    #[func]
+    fn lags(&self, id: i64) -> bool {
+        crate::calls::hit("GSSimFcFeet.lags");
+        let Some(bridge) = self.bridge() else {
+            return false;
+        };
+        let (Some(mover), Some(game)) = (mover(&bridge, id), object(&bridge, "game")) else {
+            return false;
+        };
+        NAMES.with(|k| {
+            read::<bool>(&bridge, &k.solid_trace)
+                || collision_lag(&game, read(&mover, &k.last_view_lag)) >= 0.0
+        })
+    }
+}
+
+impl GSSimFcFeet {
+    fn bridge(&self) -> Option<Gd<Object>> {
+        Gd::try_from_instance_id(self.bridge?).ok()
+    }
+
+    /// Indices into the roster, ascending, of the players that can be within `reach_sq` of `at`; `None` when unknown. A
+    /// prefilter: the caller tests the players named.
+    pub(super) fn near(
+        &mut self,
+        ids: &PackedInt64Array,
+        generation: i64,
+        at: Vector3,
+        reach_sq: f64,
+    ) -> Option<PackedInt32Array> {
+        let mut from = self.interpolator.clone()?;
+        self.refresh(ids, generation);
+        let reach = reach_sq.sqrt() + MARGIN;
+        let args = [
+            self.net_ids.to_variant(),
+            StringName::from("net_position").to_variant(),
+            at.to_variant(),
+            (reach * reach).to_variant(),
+        ];
+        from.call("near_ids", &args).try_to().ok()
+    }
+
+    /// Rows of 5 (`index, known, x, y, z`), in roster order: the players whose feet, where the client's mover `id` saw
+    /// them on `tick`, are within `reach_sq` of `at` (known 1), and those with no such reading (known 0). With the view
+    /// they were read at and the interpolator.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn between(
+        &mut self,
+        (ids, generation): (&PackedInt64Array, i64),
+        (id, tick): (i64, i64),
+        at: Vector3,
+        [near_sq, reach_sq, cut]: [f64; 3],
+    ) -> Option<(PackedFloat64Array, View, Gd<Object>)> {
+        let mut from = self.interpolator.clone()?;
+        let bridge = self.bridge()?;
+        let net = path(&bridge, &["net"])?;
+        if NAMES.with(|k| read::<bool>(&net, &k.is_server)) {
+            return None;
+        }
+        let view = view(&bridge, id, tick)?;
+        self.refresh(ids, generation);
+        let near = near_sq.sqrt() + MARGIN;
+        let older = view[1] as i64;
+        let args = [
+            self.net_ids.to_variant(),
+            StringName::from("net_position").to_variant(),
+            at.to_variant(),
+            (near * near).to_variant(),
+            reach_sq.to_variant(),
+            older.to_variant(),
+            (older + view[2] as i64).to_variant(),
+            view[0].to_variant(),
+            cut.to_variant(),
+        ];
+        let rows = from.call("near_between", &args).try_to().ok()?;
+        Some((rows, view, from))
+    }
+
+    /// The roster's net ids, read again when it changed. One with none yet is filed as -1, which the interpolator does
+    /// not know and so always names.
+    fn refresh(&mut self, ids: &PackedInt64Array, generation: i64) {
+        let Some(bridge) = self.bridge() else {
+            return;
+        };
+        let all: AnyDictionary = NAMES.with(|k| read_dict(&bridge, &k.behaviours));
+        self.left -= 1;
+        let known = all.len() as i64;
+        if generation == self.generation && known == self.known && self.left >= 0 {
+            return;
+        }
+        let net_id = |id: &i64| {
+            all.get(*id)
+                .and_then(|of| super::as_object(&of))
+                .and_then(|of| object(&of, "identity"))
+                .map_or(0, |identity| int(&identity.get("net_id")))
+        };
+        let read: Vec<i64> = ids.as_slice().iter().map(net_id).collect();
+        let complete = read.iter().all(|&id| id > 0);
+        self.net_ids = read
+            .iter()
+            .map(|&id| if id > 0 { id } else { -1 })
+            .collect();
+        self.generation = generation;
+        self.known = known;
+        self.left = if complete {
+            KEEP_COMPLETE
+        } else {
+            KEEP_PARTIAL
+        };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::older;
+
+    #[test]
+    fn a_repeated_command_steps_to_the_pair_its_view_reached() {
+        assert_eq!(older(-1, 2, 10, 10, 3.0), -1);
+        assert_eq!(older(4, 2, 10, 10, 3.0), 6);
+        assert_eq!(older(4, 2, 10, 13, 3.0), 8);
+    }
+}

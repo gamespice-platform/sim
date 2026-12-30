@@ -142,12 +142,8 @@ impl GSSimFcTickGame {
             let Some(who) = player(&players, id) else {
                 continue;
             };
-            let args = [id.to_variant(), who.to_variant()];
-            if want && alive(&who) {
-                game.call("_freeze_for_round", &args);
-            } else if held.call("has", &[id.to_variant()]).booleanize() {
-                game.call("_release_from_round", &args);
-            }
+            let hold = want && alive(&who);
+            let _done = super::who::hold(&game, id, &who, hold);
         }
     }
 
@@ -200,7 +196,7 @@ impl GSSimFcTickGame {
             if !alive(&who) || int(&state.get("mode")) == noclip {
                 continue;
             }
-            let team = game.call("team_of", &[id.to_variant()]);
+            let team = super::who::side(&mut game, id);
             let at = pulses.call(
                 "at",
                 &[
@@ -257,7 +253,7 @@ impl GSSimFcTickGame {
                 if int(&state.get("mode")) == noclip {
                     continue;
                 }
-                let team = game.call("team_of", &[id.to_variant()]);
+                let team = super::who::side(&mut game, id);
                 let at = pulses.call(
                     "at",
                     &[

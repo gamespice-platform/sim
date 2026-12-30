@@ -296,12 +296,7 @@ impl Turn {
 
 /// `FcGame.player_ids`: sorted once per change of the roster.
 pub(super) fn roster_ids(game: &mut Gd<Object>) -> Variant {
-    let held = game.get("_ids_cache");
-    let players = game.get("_players");
-    if int(&held.call("size", &[])) == int(&players.call("size", &[])) {
-        return held;
-    }
-    game.call("player_ids", &[])
+    super::who::ids(game)
 }
 
 /// Each player's commands beside its id, `none` for a player who sent none.

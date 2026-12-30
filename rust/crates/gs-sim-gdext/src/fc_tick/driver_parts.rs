@@ -105,7 +105,7 @@ fn records(side_fn: &Callable) -> Option<Variant> {
     if GAME.own(&game) != 0 || TEAMS.own(&teams) != 0 || BOARD.own(&board) != 0 {
         return None;
     }
-    if game.call("teams", &[]).call("is_empty", &[]).booleanize() {
+    if !super::who::has_sides(&mut game) {
         return Some(VarDictionary::new().to_variant());
     }
     Some(board.get("_records"))

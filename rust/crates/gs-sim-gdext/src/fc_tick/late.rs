@@ -549,7 +549,7 @@ impl GSSimFcLate {
         };
         if named.is_nil() {
             let mut ids = PackedInt64Array::new();
-            if let Ok(all) = game.call("player_ids", &[]).try_to::<AnyArray>() {
+            if let Ok(all) = super::who::ids(&mut game).try_to::<AnyArray>() {
                 for id in all.iter_shared() {
                     ids.push(int(&id));
                 }
@@ -666,21 +666,18 @@ impl GSSimFcLate {
         let t_h = usec();
         let on = script_of(&game);
         let got = match object(&game, "_hulls") {
-            Some(mut hulls) => {
-                let near = self.class(&on, "FcHullNear");
-                hulls.call(
-                    "solid",
-                    &[
-                        game.to_variant(),
-                        id.to_variant(),
-                        tick.to_variant(),
-                        game.get("HULL_NEAR_SQ"),
-                        game.get("HULL_REACH_SQ"),
-                        game.get("TELEPORT_CUT"),
-                        constant(&near, "enabled"),
-                    ],
-                )
-            }
+            Some(mut hulls) => hulls.call(
+                "solid",
+                &[
+                    game.to_variant(),
+                    id.to_variant(),
+                    tick.to_variant(),
+                    game.get("HULL_NEAR_SQ"),
+                    game.get("HULL_REACH_SQ"),
+                    game.get("TELEPORT_CUT"),
+                    game.get("hull_near_on"),
+                ],
+            ),
             None => VarArray::new().to_variant(),
         };
         let probe = self.class(&on, "FcFrameProbe");
@@ -957,8 +954,7 @@ impl GSSimFcLate {
         if int(&stack.get("_sight_stock")) == 0 {
             return Variant::nil();
         }
-        let player = self.class(&on, "FcPlayer");
-        let eye = call_static(&player, "eye_height", &[]);
+        let eye = super::who::eye_height().to_variant();
         if !is_flat {
             return trace.call("spawn_sight", &[tick.to_variant(), eye]);
         }

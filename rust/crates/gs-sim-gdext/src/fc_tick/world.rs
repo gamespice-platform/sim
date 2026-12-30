@@ -213,18 +213,18 @@ impl GSSimFcWorld {
             return;
         }
         props.set("_queued_acts", &VarArray::new().to_variant());
-        let Some(mut game) = object(&props, "game") else {
+        let Some(game) = object(&props, "game") else {
             return;
         };
         for entry in queued.iter_shared() {
             let id = int(&entry.call("get", &[0.to_variant()]));
-            let Some(mut player) = as_object(&game.call("player_for", &[id.to_variant()])) else {
+            let Some(mut player) = super::player(&game.get("_players"), id) else {
                 continue;
             };
-            if !player.call("is_alive", &[]).booleanize() {
+            if !super::alive(&player) {
                 continue;
             }
-            let muzzle = player.call("muzzle_position", &[]);
+            let muzzle = super::who::muzzle(&mut player).to_variant();
             props.call(
                 "act",
                 &[

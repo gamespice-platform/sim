@@ -33,7 +33,7 @@ pub(super) fn resolve_stomps(game: &mut Gd<Object>) {
         return;
     };
     tell_rules(game, &config, &mut falls);
-    let sides = !game.call("teams", &[]).call("is_empty", &[]).booleanize();
+    let sides = super::who::has_sides(game);
     falls.call(
         "land",
         &[
@@ -59,9 +59,7 @@ fn tell_rules(game: &mut Gd<Object>, config: &Gd<Object>, falls: &mut Gd<Object>
     {
         return;
     }
-    let Some(mut tunables) = object(game, "FcPlayerTunables") else {
-        return;
-    };
+    let [radius, stand, crouch] = super::who::body();
     game.set("_told_tolerance", &tolerance.to_variant());
     game.set("_told_wait", &wait.to_variant());
     game.set("_told_same_team", &same.to_variant());
@@ -71,9 +69,9 @@ fn tell_rules(game: &mut Gd<Object>, config: &Gd<Object>, falls: &mut Gd<Object>
             tolerance.to_variant(),
             wait.to_variant(),
             same.to_variant(),
-            tunables.call("radius_m", &[]),
-            tunables.call("stand_height_m", &[]),
-            tunables.call("crouch_height_m", &[]),
+            radius.to_variant(),
+            stand.to_variant(),
+            crouch.to_variant(),
         ],
     );
 }

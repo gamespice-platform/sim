@@ -57,7 +57,7 @@ pub(crate) fn in_box(table: &Variant, area: Aabb) -> PackedInt64Array {
 fn exposed(game: &mut Gd<Object>, grenades: &Gd<Object>) -> Vec<i64> {
     let table = crate::fc_tick::table(game);
     if table.is_nil() {
-        let ids = game.call("player_ids", &[]).try_to::<AnyArray>();
+        let ids = crate::fc_tick::who::ids(game).try_to::<AnyArray>();
         return ids.map_or_else(
             |_| Vec::new(),
             |ids| ids.iter_shared().map(|id| int(&id)).collect(),
@@ -167,7 +167,7 @@ impl GSSimFcNear {
                 continue;
             };
             let feet = vec3(&state.get("position"));
-            let eye = who.call("muzzle_position", &[]);
+            let eye = crate::fc_tick::who::muzzle(&mut who);
             let row = victim(id, feet, eye, who.call("aim_direction", &[]));
             out.push(&row.to_variant());
         }

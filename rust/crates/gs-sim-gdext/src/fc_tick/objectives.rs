@@ -116,7 +116,7 @@ impl GSSimFcObjectives {
         crate::calls::hit("GSSimFcObjectives.team");
         let id = key.to_string().parse::<i64>().unwrap_or(0);
         self.game()
-            .map_or(0, |mut game| int(&game.call("team_of", &[id.to_variant()])))
+            .map_or(0, |mut game| super::who::side(&mut game, id))
     }
 
     #[func]
