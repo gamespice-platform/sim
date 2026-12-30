@@ -425,6 +425,9 @@ impl GSSimViewHands {
                 return Transform3D::IDENTITY;
             }
             let at = anchor.get_global_transform();
+            if at.basis.determinant() == 0.0 {
+                return Transform3D::IDENTITY;
+            }
             at * carry * at.affine_inverse()
         })
     }

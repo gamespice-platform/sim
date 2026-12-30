@@ -120,6 +120,10 @@ fn turn_cuff(
             .filter(|&bone| bone >= 0)?;
     }
     let frame = hand.get_global_transform();
+    // A throw scales the hand to nothing: there is no frame to turn the cuff in, and orthonormalizing it panics.
+    if frame.basis.determinant() == 0.0 {
+        return None;
+    }
     let joint = skeleton.get_global_transform() * skeleton.get_bone_global_pose(elbow).origin;
     let line = frame.basis.orthonormalized().inverse() * (frame.origin - joint);
     let turn = cuff_turn(line, most);

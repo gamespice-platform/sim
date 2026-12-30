@@ -515,6 +515,7 @@ impl GSSimViewFollow {
             .ok()?
             .get_viewport()
             .and_then(|v| v.get_camera_3d())
+            .filter(|_| world(anchor).basis.determinant() != 0.0)
             .map_or(Vector3::ZERO, |c| {
                 world(anchor).affine_inverse() * c.get_global_position()
             });
@@ -591,7 +592,7 @@ fn bounds_of(mut model: Gd<Object>, mut boxes: VarDictionary) -> Option<Aabb> {
             own
         }
     };
-    own.has_volume()
+    (own.has_volume() && world(&animated).basis.determinant() != 0.0)
         .then(|| (world(&animated).affine_inverse() * world(&weapon)) * own)
 }
 
