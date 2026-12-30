@@ -100,8 +100,8 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
     if let Some(mut watch) = obj(horde, "wcull") {
         cull(horde, &mut watch, &seconds[0]);
     }
-    if let Some(mut squads) = obj(horde, "squads") {
-        squads.call("prune", &[]);
+    if let Some(squads) = obj(horde, "squads") {
+        crate::gs_npc_ai::squad::prune_squads(&squads);
     }
     release_pending(horde);
     if flag(horde, "pacing") {
@@ -426,15 +426,13 @@ fn pace(horde: &mut Obj, seconds: &[Variant]) {
     let me = [horde.to_variant()];
     if !flag(horde, "waves_mode") {
         asked(horde, "report_survivors", &me);
-        if let (Some(mut director), Some(mut config)) =
-            (obj(horde, "director"), obj(horde, "config"))
-        {
+        if let (Some(director), Some(mut config)) = (obj(horde, "director"), obj(horde, "config")) {
             let up = float(&asked(horde, "alive_count", &[horde.get("_survivors")])) as i64;
             let cap = config.call("commons_cap", &[up.max(1).to_variant()]);
             if let Some(mut limits) = obj(&director, "rules") {
                 limits.set("absolute_cap", &cap);
             }
-            director.call("tick", seconds);
+            crate::director_tick::tick(&director, float(&seconds[0]));
         }
         for due in ["mobs", "specials", "brute"] {
             rules.call(due, &me);

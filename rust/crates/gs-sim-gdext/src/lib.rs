@@ -160,6 +160,8 @@ mod delivery;
 mod demo_take;
 #[cfg(feature = "npc_ai_senses")]
 mod director_stress;
+#[cfg(all(feature = "npc_director", feature = "npc_ai_senses", feature = "crowd"))]
+mod director_tick;
 #[cfg(feature = "disasters")]
 mod disasters;
 #[cfg(feature = "doors")]

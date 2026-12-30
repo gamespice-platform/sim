@@ -23,10 +23,13 @@ names! {
     }
 }
 
-impl GSSimNpcDirector {
-    /// The director's own living NPCs that chase nobody: their ids and where they stand.
-    fn resting(&self, spawner: &Gd<Object>) -> (Vec<i64>, Vec<Vector3>) {
-        let keys = &self.keys;
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+/// The director's own living NPCs that chase nobody: their ids and where they stand.
+pub(crate) fn resting(spawner: &Gd<Object>) -> (Vec<i64>, Vec<Vector3>) {
+    KEYS.with(|keys| {
         let npcs = crate::any_dict::element(&spawner.get(&keys.npcs));
         let mut ids = Vec::new();
         let mut places = Vec::new();
@@ -44,7 +47,20 @@ impl GSSimNpcDirector {
             places.push(place_of(&npc, keys));
         }
         (ids, places)
-    }
+    })
+}
+
+/// `flow_of` for each of `points` along `route`.
+pub(crate) fn route_flow(route: &PackedVector3Array, points: &[Vector3]) -> PackedFloat64Array {
+    let route = vecs(route);
+    let route = Route::new(&route);
+    let flow = |p: &Vector3| route.flow_of(Vec3::new(p.x, p.y, p.z));
+    points.iter().map(flow).collect()
+}
+
+/// The largest flow among `points`, 0 with none.
+pub(crate) fn route_furthest(route: &PackedVector3Array, points: &PackedVector3Array) -> f64 {
+    Route::new(&vecs(route)).furthest(vecs(points))
 }
 
 const EYES: Vector3 = Vector3::new(0.0, 1.6, 0.0);
@@ -110,7 +126,7 @@ static SCORING: Stock = Stock::new(
     ],
 );
 
-static FLOW: Stock = Stock::new(
+pub(crate) static FLOW: Stock = Stock::new(
     "gs_npc_director_flow.gd",
     &["flow_of", "has_route", "set_route"],
 );
@@ -253,12 +269,56 @@ fn authored(director: &Gd<Object>) -> Vec<Site> {
     sites.iter_shared().map(row).collect()
 }
 
+/// The point `director` spawns at, or -1: the route, the rules and the sites read off it.
+pub(crate) fn choose_from(
+    director: &Gd<Object>,
+    players: &PackedVector3Array,
+    party: f64,
+    use_sites: bool,
+    allow_behind: bool,
+    ahead_of: f64,
+) -> i64 {
+    let Some(rules) = object(&director.get("rules")) else {
+        return -1;
+    };
+    let want = Want {
+        min_distance: number(&rules.get("spawn_min_distance"), 0.0),
+        max_distance: number(&rules.get("spawn_max_distance"), 0.0),
+        party,
+        allow_behind,
+        ahead_of,
+    };
+    let route = object(&director.get("flow")).map_or_else(PackedVector3Array::new, |flow| {
+        points_of(&flow.get("points"))
+    });
+    let sites = if use_sites {
+        authored(director)
+    } else {
+        Vec::new()
+    };
+    pick(
+        &route,
+        &points_of(&director.get("spawn_points")),
+        players,
+        &want,
+        rules.get("spawn_out_of_sight").booleanize(),
+        &sites,
+        world_of(&director.get("spawner")).as_ref(),
+    )
+}
+
+impl GSSimNpcDirector {
+    /// Whether `director` or its flow overrides a scoring hook.
+    pub(crate) fn scripted(director: &Gd<Object>) -> bool {
+        SCORING.own(director) != 0
+            || object(&director.get("flow")).is_some_and(|flow| FLOW.own(&flow) != 0)
+    }
+}
+
 /// The director's geometry over whole lists of points.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimNpcDirector {
-    keys: Keys,
-}
+pub struct GSSimNpcDirector {}
 
 #[godot_api]
 impl GSSimNpcDirector {
@@ -316,33 +376,13 @@ impl GSSimNpcDirector {
         ahead_of: f64,
     ) -> i64 {
         crate::calls::hit("GSSimNpcDirector.choose_for");
-        let Some(rules) = object(&director.get("rules")) else {
-            return -1;
-        };
-        let want = Want {
-            min_distance: number(&rules.get("spawn_min_distance"), 0.0),
-            max_distance: number(&rules.get("spawn_max_distance"), 0.0),
-            party: number(&director.get("_scan_party"), 0.0),
+        choose_from(
+            &director,
+            &points_of(&director.get("_scan_positions")),
+            number(&director.get("_scan_party"), 0.0),
+            use_sites,
             allow_behind,
             ahead_of,
-        };
-        let hidden = rules.get("spawn_out_of_sight").booleanize();
-        let route = object(&director.get("flow")).map_or_else(PackedVector3Array::new, |flow| {
-            points_of(&flow.get("points"))
-        });
-        let sites = if use_sites {
-            authored(&director)
-        } else {
-            Vec::new()
-        };
-        pick(
-            &route,
-            &points_of(&director.get("spawn_points")),
-            &points_of(&director.get("_scan_positions")),
-            &want,
-            hidden,
-            &sites,
-            world_of(&director.get("spawner")).as_ref(),
         )
     }
 
@@ -365,8 +405,7 @@ impl GSSimNpcDirector {
     #[func]
     fn scoring_overridden(&self, director: Gd<Object>) -> bool {
         crate::calls::hit("GSSimNpcDirector.scoring_overridden");
-        SCORING.own(&director) != 0
-            || object(&director.get("flow")).is_some_and(|flow| FLOW.own(&flow) != 0)
+        Self::scripted(&director)
     }
 
     /// `sees` in the world `spawner` is in.
@@ -407,7 +446,7 @@ impl GSSimNpcDirector {
     #[func]
     fn idle(&self, spawner: Gd<Object>) -> VarArray {
         crate::calls::hit("GSSimNpcDirector.idle");
-        let (ids, places) = self.resting(&spawner);
+        let (ids, places) = resting(&spawner);
         let ids = PackedInt64Array::from(ids);
         let places = PackedVector3Array::from(places);
         varray![&ids, &places]
@@ -422,7 +461,7 @@ impl GSSimNpcDirector {
         behind_of: f64,
     ) -> PackedInt64Array {
         crate::calls::hit("GSSimNpcDirector.left_behind");
-        let (ids, places) = self.resting(&spawner);
+        let (ids, places) = resting(&spawner);
         let points = vecs(&route);
         let route = Route::new(&points);
         let behind = |p: &Vector3| route.flow_of(Vec3::new(p.x, p.y, p.z)) < behind_of;
@@ -434,19 +473,14 @@ impl GSSimNpcDirector {
     #[func]
     fn flows(&self, route: PackedVector3Array, points: PackedVector3Array) -> PackedFloat64Array {
         crate::calls::hit("GSSimNpcDirector.flows");
-        let route = vecs(&route);
-        let route = Route::new(&route);
-        vecs(&points)
-            .into_iter()
-            .map(|p| route.flow_of(p))
-            .collect()
+        route_flow(&route, points.as_slice())
     }
 
     /// The largest flow among [param points], 0 with none.
     #[func]
     fn furthest(&self, route: PackedVector3Array, points: PackedVector3Array) -> f64 {
         crate::calls::hit("GSSimNpcDirector.furthest");
-        Route::new(&vecs(&route)).furthest(vecs(&points))
+        route_furthest(&route, &points)
     }
 
     /// The indices of the [param points] a spawn may use before sight is asked, best first.

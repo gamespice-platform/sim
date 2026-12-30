@@ -18,7 +18,7 @@ mod sched;
 #[cfg(feature = "npc_ai_think")]
 mod soldier_leaf;
 #[cfg(feature = "npc_ai_world")]
-mod squad;
+pub(crate) mod squad;
 #[cfg(feature = "npc_ai_think")]
 pub(crate) mod steer_brain;
 #[cfg(feature = "npc_ai_think")]

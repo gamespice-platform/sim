@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
+use godot::builtin::AnyDictionary;
 use godot::classes::RandomNumberGenerator;
 use godot::prelude::*;
 
@@ -35,6 +36,41 @@ names!(Keys {
 
 thread_local! {
     static KEYS: Keys = Keys::default();
+}
+
+static SQUADS: crate::stock::Stock = crate::stock::Stock::new("gs_npc_ai_squads.gd", &["prune"]);
+
+/// Drops from a `GSNpcAiSquads`' `_squads` those nobody is in; how many.
+fn prune(squads: AnyDictionary) -> i64 {
+    let native = StringName::from("_native");
+    let empty: Vec<Variant> = crate::any_dict::read(squads.clone())
+        .iter_shared()
+        .filter(|(_, squad)| {
+            let kept = squad
+                .try_to::<Gd<Object>>()
+                .ok()
+                .and_then(|squad| crate::names::alive::<GSSimNpcAiSquad>(&squad, &native));
+            kept.is_some_and(|mut kept| kept.bind_mut().size() == 0)
+        })
+        .map(|(name, _)| name)
+        .collect();
+    if !empty.is_empty() {
+        crate::any_dict::edit(squads, |squads| {
+            for name in &empty {
+                squads.remove(name);
+            }
+        });
+    }
+    empty.len() as i64
+}
+
+/// `GSNpcAiSquads.prune`, unless its class has another.
+pub(crate) fn prune_squads(squads: &Gd<Object>) {
+    if SQUADS.own(squads) != 0 {
+        squads.clone().call("prune", &[]);
+    } else if let Ok(all) = squads.get("_squads").try_to::<AnyDictionary>() {
+        prune(all);
+    }
 }
 
 struct Slot {
@@ -177,6 +213,13 @@ impl GSSimNpcAiSquad {
         crate::calls::hit("GSSimNpcAiSquad.members");
         self.bury();
         self.members.iter().filter_map(|&id| object(id)).collect()
+    }
+
+    /// Drops from [param squads], a `GSNpcAiSquads`' by name, those nobody is in; how many.
+    #[func(rename = prune)]
+    fn prune_named(squads: AnyDictionary) -> i64 {
+        crate::calls::hit("GSSimNpcAiSquad.prune");
+        prune(squads)
     }
 
     #[func]

@@ -44,7 +44,7 @@ impl GSSimDirectorStress {
 
     /// [method join_id] for every name of a tick's rows.
     #[func]
-    fn join_rows(
+    pub(crate) fn join_rows(
         &mut self,
         mut players: Dictionary<StringName, i64>,
         names: AnyArray,
@@ -93,7 +93,7 @@ impl GSSimDirectorStress {
 
     /// One tick of everybody's skill, after `advance`.
     #[func]
-    fn advance_skill(&mut self, delta: f64, rules: Variant) {
+    pub(crate) fn advance_skill(&mut self, delta: f64, rules: Variant) {
         crate::calls::hit("GSSimDirectorStress.advance_skill");
         if let Some(rules) = rules_of(&rules) {
             self.table.advance_skill(&rules, delta);
@@ -121,7 +121,7 @@ impl GSSimDirectorStress {
 
     /// The population the party is worth, `peak` a player by skill, `t` of the way to `relax`.
     #[func]
-    fn skilled_total(&self, rules: Variant, peak: f64, relax: f64, t: f64) -> f64 {
+    pub(crate) fn skilled_total(&self, rules: Variant, peak: f64, relax: f64, t: f64) -> f64 {
         crate::calls::hit("GSSimDirectorStress.skilled_total");
         rules_of(&rules).map_or(0.0, |rules| {
             self.table.skilled_total(&rules, peak, relax, t)
@@ -233,7 +233,7 @@ impl GSSimDirectorStress {
     /// Where the players at [param slots] are and what health they have left, row for row. False when the lengths
     /// differ or a slot is not there.
     #[func]
-    fn report(
+    pub(crate) fn report(
         &mut self,
         slots: PackedInt32Array,
         positions: PackedVector3Array,
@@ -254,7 +254,7 @@ impl GSSimDirectorStress {
 
     /// Everybody's position as last reported, in order.
     #[func]
-    fn positions(&self) -> PackedVector3Array {
+    pub(crate) fn positions(&self) -> PackedVector3Array {
         crate::calls::hit("GSSimDirectorStress.positions");
         let rows = self.table.players().iter();
         rows.map(|r| Vector3::new(r.position[0], r.position[1], r.position[2]))
@@ -264,7 +264,7 @@ impl GSSimDirectorStress {
     /// One tick of every player's estimate (`GSNpcDirectorStress.advance`). [param threats] counts the enemies near
     /// each, or is empty for none; any other length changes nothing and answers false.
     #[func]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         delta: f64,
         per_damage: f64,
@@ -283,14 +283,14 @@ impl GSSimDirectorStress {
 
     /// The worst player's stress, or everybody's average.
     #[func]
-    fn stress(&self, of_worst: bool) -> f64 {
+    pub(crate) fn stress(&self, of_worst: bool) -> f64 {
         crate::calls::hit("GSSimDirectorStress.stress");
         self.table.stress(of_worst)
     }
 
     /// Metres the least-travelled player has come since [method reset_travel].
     #[func]
-    fn travel(&self) -> f64 {
+    pub(crate) fn travel(&self) -> f64 {
         crate::calls::hit("GSSimDirectorStress.travel");
         self.table.travel()
     }

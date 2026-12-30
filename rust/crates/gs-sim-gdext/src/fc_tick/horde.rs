@@ -4,12 +4,14 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::{float, object, table};
+use crate::director_tick;
 use crate::fc_server::chores::GSSimFcChores;
 use crate::gs_npc::{director, ticks};
 use crate::living::GSSimLivingPlayers;
 use crate::player_state::GSSimPlayerState;
 use crate::stock::Stock;
 
+static HEAT: Stock = Stock::new("gs_npc_ai_heat_keeper.gd", &["tick"]);
 static HORDE: Stock = Stock::new("fc_horde.gd", &["tick"]);
 
 /// A chest's height over the feet, and how a player is heard: silent below the first m/s, else from the second to the
@@ -37,7 +39,6 @@ pub(super) fn advance(horde: &Gd<Object>, delta: f64) {
         return;
     };
     let mut horde = horde.clone();
-    let dt = [delta.to_variant()];
     // Without the rows the monsters keep the players of the tick before.
     let feet = note(&mut horde, &game).map(|mut living| {
         let mut living = living.bind_mut();
@@ -56,38 +57,39 @@ pub(super) fn advance(horde: &Gd<Object>, delta: f64) {
     {
         let map =
             object(&game, "map").map_or(StringName::default().to_variant(), |map| map.get("id"));
-        let feet: VarArray = feet.as_slice().iter().map(|at| at.to_variant()).collect();
-        let now = director::now(&spawner).unwrap_or(0.0).to_variant();
-        let args = [
-            dt[0].clone(),
-            map,
-            feet.to_variant(),
-            now,
-            spawner.to_variant(),
-        ];
-        heat.call("tick", &args);
+        let map = map.try_to_relaxed::<StringName>().unwrap_or_default();
+        let now = director::now(&spawner).unwrap_or(0.0);
+        if HEAT.own(&heat) != 0 {
+            let feet: VarArray = feet.as_slice().iter().map(|at| at.to_variant()).collect();
+            let args = [
+                delta.to_variant(),
+                map.to_variant(),
+                feet.to_variant(),
+                now.to_variant(),
+                spawner.to_variant(),
+            ];
+            heat.call("tick", &args);
+        } else {
+            crate::npc_ai_world::keep(&heat, delta, &map, || feet, now, &spawner.to_variant());
+        }
     }
     ticks::tick(&spawner, delta);
-    if let Some(mut squads) = object(&horde, "squads") {
-        squads.call("prune", &[]);
+    if let Some(squads) = object(&horde, "squads") {
+        crate::gs_npc_ai::squad::prune_squads(&squads);
     }
-    let Some(mut director) = object(&horde, "director") else {
+    let Some(director) = object(&horde, "director") else {
         return;
     };
     director.set("enabled", &horde.get("enabled"));
     // Again: the monsters' tick may have hurt or killed some.
     let rows = note(&mut horde, &game).map(|mut living| {
         let mut living = living.bind_mut();
-        [
-            living.names().to_variant(),
-            living.positions().to_variant(),
-            living.health().to_variant(),
-        ]
+        (living.names(), living.positions(), living.health())
     });
-    if let Some(rows) = rows {
-        director.call("report_rows", &rows);
+    if let Some((names, positions, health)) = rows {
+        director_tick::report_rows(&director, &names.upcast_any_array(), &positions, health);
     }
-    director.call("tick", &dt);
+    director_tick::tick(&director, delta);
 }
 
 /// Who lives and where, read into the horde's `_living`; `None` while the rows are not of this tick.

@@ -3,8 +3,97 @@
 
 use std::collections::HashMap;
 
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_npcai::world::{Board, Channel, Grid};
+
+use crate::names::{alive, names, read, write};
+use crate::stock::Stock;
+
+names!(KeeperKeys {
+    map_id,
+    adopt,
+    heatmap,
+    heat = "_heat",
+    since_sample = "_since_sample",
+    since_save = "_since_save",
+    sample_every,
+    save_every,
+    persist,
+    save,
+    cell_size,
+    half_life,
+    capacity,
+    record_all,
+    traffic,
+});
+
+thread_local! {
+    static KEEPER: KeeperKeys = KeeperKeys::default();
+}
+
+static HEATMAP: Stock = Stock::new("gs_npc_ai_heatmap.gd", &["record_all"]);
+
+/// `GSNpcAiHeatKeeper.tick`: the script swaps the map and saves; a sample goes straight into the cells unless the heat
+/// map's class records its own way. `at` is asked for on a sample only.
+pub(crate) fn keep(
+    keeper: &Gd<Object>,
+    delta: f64,
+    map: &StringName,
+    at: impl FnOnce() -> PackedVector3Array,
+    now: f64,
+    director: &Variant,
+) {
+    KEEPER.with(|k| {
+        let mut keeper = keeper.clone();
+        if read::<StringName>(&keeper, &k.map_id) != *map {
+            keeper.call(
+                &k.adopt,
+                &[map.to_variant(), now.to_variant(), director.clone()],
+            );
+        }
+        let since_sample = read::<f64>(&keeper, &k.since_sample) + delta;
+        let since_save = read::<f64>(&keeper, &k.since_save) + delta;
+        let sampled = since_sample >= read::<f64>(&keeper, &k.sample_every);
+        write(
+            &mut keeper,
+            &k.since_sample,
+            if sampled { 0.0 } else { since_sample },
+        );
+        if sampled && let Some(mut heatmap) = alive::<Object>(&keeper, &k.heatmap) {
+            let at = at();
+            if HEATMAP.own(&heatmap) != 0 {
+                heatmap.call(
+                    &k.record_all,
+                    &[k.traffic.to_variant(), at.to_variant(), now.to_variant()],
+                );
+            } else if let Some(mut heat) = alive::<GSSimNpcHeat>(&heatmap, &k.heat) {
+                let (cell, half_life) =
+                    (read(&heatmap, &k.cell_size), read(&heatmap, &k.half_life));
+                let capacity = read(&heatmap, &k.capacity);
+                heat.bind_mut().record_all(
+                    k.traffic.clone(),
+                    at,
+                    now,
+                    1.0,
+                    cell,
+                    half_life,
+                    capacity,
+                );
+            }
+        }
+        let saves =
+            read::<bool>(&keeper, &k.persist) && since_save >= read::<f64>(&keeper, &k.save_every);
+        write(
+            &mut keeper,
+            &k.since_save,
+            if saves { 0.0 } else { since_save },
+        );
+        if saves {
+            keeper.call(&k.save, &[now.to_variant()]);
+        }
+    });
+}
 
 fn point(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
@@ -90,6 +179,24 @@ impl GSSimNpcHeat {
 
 #[godot_api]
 impl GSSimNpcHeat {
+    /// One tick of [param keeper], a `GSNpcAiHeatKeeper`, with where the players stand (Vector3s).
+    #[func]
+    fn keep(
+        keeper: Gd<Object>,
+        delta: f64,
+        map: StringName,
+        positions: AnyArray,
+        now: f64,
+        director: Variant,
+    ) {
+        crate::calls::hit("GSSimNpcHeat.keep");
+        let at = || {
+            let places = positions.iter_shared();
+            places.filter_map(|p| p.try_to::<Vector3>().ok()).collect()
+        };
+        keep(&keeper, delta, &map, at, now, &director);
+    }
+
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn record(

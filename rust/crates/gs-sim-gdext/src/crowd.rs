@@ -265,33 +265,43 @@ impl GSSimCrowdGrid {
         radius: f64,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimCrowdGrid.count_near");
-        let mut at = Vec::new();
-        let npcs = spawner
-            .get("_npcs")
-            .call("values", &[])
-            .try_to::<godot::builtin::VarArray>()
-            .unwrap_or_default();
-        NEAR.with(|k| {
-            for value in npcs.iter_shared() {
-                let Ok(Some(mut npc)) = value.try_to::<Option<Gd<Object>>>() else {
-                    continue;
-                };
-                if !read::<bool>(&npc, &k.alive) {
-                    continue;
-                }
-                let Some(node) = crate::names::held::<Object>(&npc, &k.node) else {
-                    continue;
-                };
-                let here = if INSTANCE.own(&npc) != 0 {
-                    npc.call(&k.position, &[]).try_to().unwrap_or_default()
-                } else {
-                    npc::stands(&node).0
-                };
-                at.push(v3(here));
-            }
-        });
-        let p: Vec<Vec3> = points.as_slice().iter().map(|q| v3(*q)).collect();
-        gs_sim_crowd::count_within(&p, &at, radius, &mut self.scratch);
+        near(&spawner, &points, radius, &mut self.scratch);
         PackedInt32Array::from(self.scratch.as_slice())
     }
+}
+
+/// Per point, the living NPCs of `spawner` within `radius`, into `counts`.
+pub(crate) fn near(
+    spawner: &Gd<Object>,
+    points: &PackedVector3Array,
+    radius: f64,
+    counts: &mut Vec<i32>,
+) {
+    let mut at = Vec::new();
+    let npcs = spawner
+        .get("_npcs")
+        .call("values", &[])
+        .try_to::<godot::builtin::VarArray>()
+        .unwrap_or_default();
+    NEAR.with(|k| {
+        for value in npcs.iter_shared() {
+            let Ok(Some(mut npc)) = value.try_to::<Option<Gd<Object>>>() else {
+                continue;
+            };
+            if !read::<bool>(&npc, &k.alive) {
+                continue;
+            }
+            let Some(node) = crate::names::held::<Object>(&npc, &k.node) else {
+                continue;
+            };
+            let here = if INSTANCE.own(&npc) != 0 {
+                npc.call(&k.position, &[]).try_to().unwrap_or_default()
+            } else {
+                npc::stands(&node).0
+            };
+            at.push(v3(here));
+        }
+    });
+    let p: Vec<Vec3> = points.as_slice().iter().map(|q| v3(*q)).collect();
+    gs_sim_crowd::count_within(&p, &at, radius, counts);
 }
