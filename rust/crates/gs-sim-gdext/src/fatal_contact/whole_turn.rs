@@ -31,7 +31,10 @@ names!(Keys {
     _surf_after,
     surf_rides,
     watch,
-    _walk_rows,
+    _native_tick,
+    state_row,
+    slot,
+    forget_leave,
     demo_stats,
     _demo_gated,
     _posts,
@@ -52,7 +55,6 @@ names!(Keys {
     _post_tail,
     tick_weapons,
     // Theirs.
-    unleft,
     moved_after,
     after,
     after_reads,
@@ -246,9 +248,7 @@ impl<'a> Turn<'a> {
         if read::<i64>(&self.player, &k._quiet_tick) == self.tick {
             // Answered as a quiet turn and walked whole after all.
             write(&mut self.player, &k._quiet_tick, -1_i64);
-            if let Some(mut rows) = held::<Object>(&self.game, &k._walk_rows) {
-                rows.call(&k.unleft, &[self.player.to_variant()]);
-            }
+            self.forget_leave();
         }
         let waits = self.head();
         let head_to = self.lap(fine, &k.pb_head, head_from);
@@ -328,6 +328,19 @@ impl<'a> Turn<'a> {
         self.file(!told || carried, carried)?;
         self.demo();
         Some([fast, 0, 0])
+    }
+
+    /// The player's quiet turn was walked whole after all, so his next is written whole.
+    fn forget_leave(&self) {
+        let k = self.k;
+        let Some(tick) = held::<Object>(&self.game, &k._native_tick) else {
+            return;
+        };
+        if let Some(mut state) = held::<Object>(&tick, &k.state)
+            && let Some(row) = held::<Object>(&self.player, &k.state_row)
+        {
+            state.call(&k.forget_leave, &[row.get(&k.slot)]);
+        }
     }
 
     /// The hit zones, the map's volumes and the tail; whether the weapon's tick may wait for the others'. A player

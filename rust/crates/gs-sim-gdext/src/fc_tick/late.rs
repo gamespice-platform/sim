@@ -855,10 +855,11 @@ impl GSSimFcLate {
             let first = fill.call("first", &[]);
             let id = ids.call("get", &[first]);
             if let Some(first) = as_object(&players.call("get", &[id])) {
-                usable = pre.call("can_mark", &[first.get("_map")]).booleanize();
+                let map = as_object(&first.get("_map"));
+                usable = super::roster_passes::volumes_ready(&mut pre, map.as_ref());
             }
             if usable {
-                volumes = pre.call("volumes", &[]);
+                volumes = super::roster_passes::volumes(&pre);
             }
             game.set("_pc_mark_due", &false.to_variant());
         }

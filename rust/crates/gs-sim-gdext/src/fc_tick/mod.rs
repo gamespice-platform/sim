@@ -44,6 +44,7 @@ pub(crate) mod posture;
 pub(crate) mod probe;
 mod rides;
 mod roles;
+mod roster_passes;
 mod side_bits;
 mod systems;
 mod turn_start;

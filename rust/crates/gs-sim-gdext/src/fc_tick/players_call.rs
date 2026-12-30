@@ -12,16 +12,17 @@ use godot::prelude::*;
 use super::client_bits::GSSimFcClientBits;
 use super::input::{activity_stride, batched_input};
 use super::probe::Probe;
+use super::roster_passes::{self as passes, Passes, Roster};
 use super::{as_object, object};
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, read_array, write};
 
 type Obj = Gd<Object>;
 
 names!(Keys {
     // The game's.
-    _tick, _players, _ctl_batch, _ctl_controllers, _motor_batch, _motor_post_row, _rust_tick, _native_tick, _native_tick_on, _batch_rows, _batch_pairs, _head_due, _head_ids, _surf_after, _volume_pre, _walk_rows, _walk_held, _roster_fill, _roster_turn, _roster_leave, _head_pass, _reads, _whole_turn, _activity, _hull_grid, _protect_anchor, _post_native, _demo_gated, demo_stats, map, post_outcome_fast_count, input_keys = "INPUT_KEYS", _pc_ids, _pc_shots, _pc_hull_world, _pc_delta, _pc_surfing, _pc_fine, _pc_mark_due, _pc_post_from, _pc_input_fn, _pc_rest, // A player's.
+    _tick, _players, _ctl_batch, _ctl_controllers, _motor_batch, _motor_post_row, _rust_tick, _native_tick, _native_tick_on, _batch_rows, _batch_pairs, _head_due, _head_ids, _surf_after, _volume_pre, _walk_rows, _roster_fill, _roster_turn, _roster_leave, _reads, _whole_turn, _activity, _hull_grid, _protect_anchor, _post_native, _demo_gated, demo_stats, map, post_outcome_fast_count, input_keys = "INPUT_KEYS", _pc_ids, _pc_shots, _pc_hull_world, _pc_delta, _pc_surfing, _pc_fine, _pc_mark_due, _pc_post_from, _pc_input_fn, _pc_rest, // A player's.
     health, alive, _quiet_tick, rust_turn, _head_tick, ctl_usec, // The other parts'.
-    guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, ready, run, reach, left, spans, out, mark, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, runs_ready, take_rest, take_headed, moved_after, walk_rows, take, tallies, hide, show, waits, next_row, over, least, asks, files_alone, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, add_spent, lap, available, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
+    guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, run, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, take_rest, take_headed, moved_after, walk_rows, take, tallies, least, asks, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, add_spent, lap, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
     player = "FcPlayer", turn_class = "FcRosterTurn", leave_class = "FcRosterLeave", walk_class = "FcWalkRows", held_class = "FcWalkHeld", census = "FcWeaponCensus", probe = "FcFrameProbe", pass_class = "FcPlayerPass", tick_class = "FcNativeTick", grid_class = "FcHullGrid", own_class = "FcOwnTick", demo_class = "FcDemoSource", own_native = "native", headed_key = "HEADED", taken_key = "TAKEN", carried = "CARRIED", unprotected = "UNPROTECTED", turns = "TURNS", let_go = "LET_GO", spent = "SPENT", quiets = "QUIETS", firsts = "FIRSTS", hulls = "HULLS", mechanics_key = "MECHANICS", whole_all = "WHOLE_ALL", whole_none = "WHOLE_NONE", whole_read = "WHOLE_READ",
 });
 
@@ -62,6 +63,7 @@ struct Sums {
     walked: i64,
     asks: i64,
     ctl_spent: i64,
+    ran: i64,
     posts: [i64; 3],
 }
 
@@ -97,6 +99,9 @@ struct State {
     probe: Option<Probe>,
     sums: Sums,
 }
+
+/// The last word of a run of turns' answer (`FcRosterTurn.SPENT`): a shorter one took none.
+const RUN_WORDS: usize = 8;
 
 fn usec() -> i64 {
     Time::singleton().get_ticks_usec() as i64
@@ -142,6 +147,7 @@ fn part(game: &Obj, part: &StringName, method: &StringName, args: &[Variant]) ->
 #[class(base = RefCounted, init)]
 struct GSSimFcPlayersCall {
     state: RefCell<State>,
+    passes: Passes,
     _base: Base<RefCounted>,
 }
 
@@ -270,7 +276,12 @@ impl GSSimFcPlayersCall {
             let spans_set = self.state.borrow().spans_set;
             let armed = read::<bool>(&t.guns, &k.armed);
             if t.walk_lean && (row >= 0 || (spans_set && armed)) && !t.surf_after && !t.census_on {
-                if row >= 0 && !told && spans_set && armed && self.held_ready(k) {
+                if row >= 0
+                    && !told
+                    && spans_set
+                    && armed
+                    && passes::held_ready(&self.classes().held)
+                {
                     self.post_held(k, &t, i, row);
                     return;
                 }
@@ -319,23 +330,24 @@ impl GSSimFcPlayersCall {
                 let state = self.state.borrow();
                 (state.spans_set, state.readers.clone())
             };
+            let Some(mut run) = t.turns.clone() else {
+                return none;
+            };
+            let marks = passes::turn_marks(&t.batch, spans_set, &readers, t.ids.len());
             let args = [
                 ticks,
                 t.batch.to_variant(),
                 t.motor.to_variant(),
                 events,
                 from.to_variant(),
-                spans_set.to_variant(),
-                readers.to_variant(),
+                marks.to_variant(),
                 t.players.to_variant(),
                 t.ids.to_variant(),
                 t.game.get(&k._batch_pairs),
             ];
-            let said: PackedInt64Array = part(&t.game, &k._roster_turn, &k.run, &args)
-                .try_to()
-                .unwrap_or_default();
-            if said.is_empty() {
-                return said;
+            let said: PackedInt64Array = run.call(&k.run, &args).try_to().unwrap_or_default();
+            if said.len() <= RUN_WORDS || said.get(2) == Some(0) {
+                return none;
             }
             let classes = self.classes();
             let at = |name: &StringName| {
@@ -351,6 +363,8 @@ impl GSSimFcPlayersCall {
             }
             let mut state = self.state.borrow_mut();
             state.sums.ctl_spent += usec() - since + at(&k.spent);
+            state.sums.taken += turns;
+            state.sums.ran += turns;
             state.sums.head_fast += turns;
             state.sums.mechanics_skips += skips;
             state.sums.let_go += at(&k.let_go);
@@ -366,6 +380,11 @@ fn array(of: &Obj, name: &StringName) -> Option<AnyArray> {
 fn player(t: &Tick, i: i64) -> Option<Obj> {
     let id = t.ids.get(usize::try_from(i).ok()?)?;
     t.players.get(&id)?.try_to().ok()
+}
+
+/// Whether this tick's hull world is filed, so gs-sim's calls re-file every player themselves.
+fn filed(k: &Keys, game: &Obj) -> bool {
+    held::<Object>(game, &k._hull_grid).is_some_and(|grid| read(&grid, &k.live))
 }
 
 fn mechanics(k: &Keys, game: &Obj) -> bool {
@@ -449,14 +468,10 @@ impl GSSimFcPlayersCall {
         let rust: Obj = held(&game, &k._rust_tick)?;
         let guns: Obj = held(&rust, &k.guns)?;
         batch.call(&k.resize, &[n.to_variant()]);
-        let keys = as_object(&game.get_script().to_variant()).map(|s| s.get(&k.input_keys));
-        let filler = part(
-            &game,
-            &k._roster_fill,
-            &k.ready,
-            &[keys.unwrap_or_default()],
-        );
-        let mut fill: Obj = as_object(&filler)?;
+        let mut fill = passes::fill(held(&game, &k._roster_fill), || {
+            let script = as_object(&game.get_script().to_variant());
+            script.map(|s| s.get(&k.input_keys)).unwrap_or_default()
+        })?;
         fill.call(
             &k.roster,
             &[
@@ -511,7 +526,7 @@ impl GSSimFcPlayersCall {
             fine,
             walk_lean: stat(&classes.player, &k.walk_lean).booleanize(),
             census_on: stat(&classes.census, &k.on).booleanize(),
-            walk_available: stat_call(&classes.walk, &k.available, &[]).booleanize(),
+            walk_available: passes::walk_available(&classes.walk),
         };
         self.state.borrow_mut().sums = Sums::default();
 
@@ -535,7 +550,7 @@ impl GSSimFcPlayersCall {
         }
         let turns = if read::<bool>(&guns, &k.armed)
             && self.demo_leaves(k, &now, &classes)
-            && part(&game, &k._hull_grid, &k.files_alone, &[]).booleanize()
+            && filed(k, &game)
         {
             held::<Object>(&game, &k._roster_turn).and_then(|mut turn| {
                 let anchors = game.get(&k._protect_anchor);
@@ -599,6 +614,7 @@ impl GSSimFcPlayersCall {
             std::mem::take(&mut state.sums)
         };
         add(classes.turn.clone(), &k.taken, sums.taken);
+        add(classes.turn.clone(), &k.ran, sums.ran);
         add(classes.turn.clone(), &k.refused, sums.refused);
         add(classes.turn.clone(), &k.headed, sums.headed);
         add(classes.turn.clone(), &k.rested, sums.rested);
@@ -641,13 +657,9 @@ impl GSSimFcPlayersCall {
 
     fn mark(&self, k: &Keys, t: &mut Tick) {
         write(&mut t.game, &k._pc_mark_due, false);
-        let args = [
-            t.tick.to_variant(),
-            t.ids.to_variant(),
-            t.players.to_variant(),
-            row_of(k, &t.batch).to_variant(),
-        ];
-        part(&t.game, &k._volume_pre, &k.mark, &args);
+        if let Some(mut pre) = held::<Object>(&t.game, &k._volume_pre) {
+            passes::mark(&mut pre, t.tick, &t.ids, &t.players, row_of(k, &t.batch));
+        }
     }
 
     /// The fine probe's lap from the last hook's return to here.
@@ -666,10 +678,10 @@ impl GSSimFcPlayersCall {
             && stat(&classes.player, &k.lean_tick).booleanize()
             && !t.surf_after
             && !t.census_on
-            && part(&t.game, &k._hull_grid, &k.files_alone, &[]).booleanize()
+            && filed(k, &t.game)
             && held::<Object>(&t.game, &k._native_tick).is_some_and(|n| !n.get(&k.native).is_nil())
             && read::<bool>(&t.guns, &k.turns_on)
-            && stat_call(&classes.walk, &k.ready, &[]).booleanize()
+            && passes::walk_ready(&classes.walk, &classes.player)
     }
 
     /// Whether the play statistics leave this tick's turns to gs-sim: they are off, or read only the players of
@@ -709,19 +721,15 @@ impl GSSimFcPlayersCall {
             let readers = super::gun_turn::with_throwers(&t.guns, held, ids, players);
             self.state.borrow_mut().readers = readers.unwrap_or_default();
         }
-        if !stat_call(&classes.turn, &k.runs_ready, &[]).booleanize() {
+        if !passes::runs_ready(&classes.turn) {
             return;
         }
-        if t.turns.is_some()
+        if let Some(turns) = &t.turns
             && let Some(first) = player(t, 0)
+            && let Some(mut turn) = held::<Object>(&t.game, &k._roster_turn)
         {
-            let args = [
-                t.game.get(&k.map),
-                t.game.get(&k._volume_pre),
-                t.motor.to_variant(),
-                first.to_variant(),
-            ];
-            part(&t.game, &k._roster_turn, &k.reach, &args);
+            let pre = held(&t.game, &k._volume_pre);
+            passes::turn_places(&mut turn, turns, &t.game.get(&k.map), pre, &t.motor, &first);
         }
         let lean = t.turns.is_some() && t.walk_lean && !t.surf_after && !t.census_on;
         let mut batch = t.batch.clone();
@@ -736,15 +744,6 @@ impl GSSimFcPlayersCall {
         );
     }
 
-    fn held_ready(&self, k: &Keys) -> bool {
-        stat_call(&self.classes().held, &k.ready, &[]).booleanize()
-    }
-
-    fn waits(&self, k: &Keys, t: &Tick, i: i64, rows: &PackedInt32Array) -> bool {
-        let args = [i.to_variant(), rows.to_variant(), t.motor.to_variant()];
-        stat_call(&self.classes().held, &k.waits, &args).booleanize()
-    }
-
     /// [method post] of a player whose motor ran in script: when the players after him wait for theirs, the roster's
     /// passes come after his turn, for the rest of the roster.
     fn post_held(&self, k: &Keys, t: &Tick, i: i64, row: i64) {
@@ -752,7 +751,7 @@ impl GSSimFcPlayersCall {
         let mut game = t.game.clone();
         let rows = row_of(k, &t.batch);
         let mut due: bool = read(&game, &k._head_due);
-        let waits = self.waits(k, t, i, &rows);
+        let waits = passes::waits(&rows, i, &t.motor);
         if due && !waits {
             self.run_roster_spans(k, t);
             due = false;
@@ -764,25 +763,17 @@ impl GSSimFcPlayersCall {
         }
         if !due
             && (rows.len() as i64 - i <= stat_int(&classes.held, &k.least)
-                || !self.waits(k, t, i, &row_of(k, &t.batch)))
+                || !passes::waits(&row_of(k, &t.batch), i, &t.motor))
         {
             return;
         }
-        part(
-            &game,
-            &k._walk_held,
-            &k.over,
-            &[(i + 1).to_variant(), t.tick.to_variant()],
-        );
+        self.passes.over(i + 1, t.tick);
         // Still due when the next player's motor is script's too.
         write(&mut game, &k._head_due, due);
-        let next = stat_call(
-            &classes.held,
-            &k.next_row,
-            &[i.to_variant(), rows.to_variant()],
-        );
-        let next: i64 = next.try_to().unwrap_or(-1);
-        if next < 0 || !call(&t.motor, &k.answered, &[next.to_variant()]).booleanize() {
+        let Some(next) = passes::next_row(&rows, i) else {
+            return;
+        };
+        if !call(&t.motor, &k.answered, &[next.to_variant()]).booleanize() {
             return;
         }
         let on: bool = read(&game, &k._native_tick_on);
@@ -796,25 +787,24 @@ impl GSSimFcPlayersCall {
     /// The roster's passes for the players whose turns are to come, and the runs their turns may be taken in.
     fn run_roster_spans(&self, k: &Keys, t: &Tick) {
         let mut game = t.game.clone();
-        let tick = t.tick.to_variant();
-        let hidden = part(
-            &game,
-            &k._walk_held,
-            &k.hide,
-            &[game.get(&k._batch_rows), tick.clone()],
-        );
-        game.set(&k._batch_rows, &hidden);
-        self.run_roster_passes(k, t);
-        let shown = part(&game, &k._walk_held, &k.show, &[game.get(&k._batch_rows)]);
-        game.set(&k._batch_rows, &shown);
-        if !self.state.borrow().spans_set || !read::<bool>(&t.guns, &k.armed) {
-            return;
+        let mut rows: PackedInt32Array = read(&game, &k._batch_rows);
+        let kept = self.passes.hide(&mut rows, t.tick);
+        if !kept.is_empty() {
+            write(&mut game, &k._batch_rows, rows);
         }
-        let Some(mut walk) = held::<Object>(&game, &k._walk_rows) else {
-            return;
-        };
-        if read::<i64>(&walk, &k.answered) == t.tick {
-            let spans = walk.call(&k.spans, &[tick]);
+        self.run_roster_passes(k, t);
+        if !kept.is_empty() {
+            let mut rows: PackedInt32Array = read(&game, &k._batch_rows);
+            for (row, kept) in rows.as_mut_slice().iter_mut().zip(kept) {
+                *row = kept;
+            }
+            write(&mut game, &k._batch_rows, rows);
+        }
+        if self.state.borrow().spans_set
+            && read::<bool>(&t.guns, &k.armed)
+            && self.passes.answered(t.tick)
+        {
+            let spans = self.passes.spans(t.tick);
             t.batch.clone().set(&k.span_rows, &spans);
         }
     }
@@ -831,27 +821,25 @@ impl GSSimFcPlayersCall {
             return;
         }
         let native_tick = held::<Object>(&game, &k._native_tick);
-        let field = |name: &StringName| {
-            native_tick
-                .as_ref()
-                .map(|n| n.get(name))
-                .unwrap_or_default()
-        };
-        let tick = t.tick.to_variant();
-        if read::<bool>(&t.guns, &k.armed) && self.state.borrow().spans_set {
-            let args = [
-                tick.clone(),
-                game.get(&k._head_ids),
-                t.players.to_variant(),
-                game.get(&k._batch_rows),
-                game.get(&k._batch_pairs),
-                field(&k.state),
-                game.get(&k._volume_pre),
-                row_of(k, &t.batch).to_variant(),
-            ];
-            part(&game, &k._walk_rows, &k.run, &args);
-        }
+        let field = |name: &StringName| native_tick.as_ref().and_then(|n| held::<Object>(n, name));
         let classes = self.classes();
+        let ids = read_array(&game, &k._head_ids);
+        let roster = || Roster {
+            tick: t.tick,
+            ids: &ids,
+            players: &t.players,
+            rows: read(&game, &k._batch_rows),
+            pairs: game.get(&k._batch_pairs),
+            motor_rows: row_of(k, &t.batch),
+        };
+        if read::<bool>(&t.guns, &k.armed)
+            && self.state.borrow().spans_set
+            && passes::walk_ready(&classes.walk, &classes.player)
+        {
+            let (rows, pre) = (held(&game, &k._walk_rows), held(&game, &k._volume_pre));
+            let state = field(&k.state);
+            self.passes.walk(&classes.walk, rows, state, pre, &roster());
+        }
         if let Some(mut stats) = held::<Object>(&game, &k.demo_stats) {
             let all = stat_int(&classes.demo, &k.whole_all);
             let whole = if read(&game, &k._demo_gated) {
@@ -867,16 +855,7 @@ impl GSSimFcPlayersCall {
         // After the first finish the motor batch's native run has answered every row: the post-head pass for all.
         write(&mut game, &k._head_due, false);
         let since = if t.fine { usec() } else { 0 };
-        let reads = part(&game, &k._reads, &k.ready, &[]);
-        let args = [
-            tick,
-            game.get(&k._head_ids),
-            t.players.to_variant(),
-            game.get(&k._batch_rows),
-            field(&k.native),
-            reads,
-        ];
-        part(&game, &k._head_pass, &k.run, &args);
+        passes::heads(held(&game, &k._reads), field(&k.native), &roster());
         if t.fine {
             lap(k, &classes, "pb_head_pass", since);
         }
@@ -955,8 +934,7 @@ impl GSSimFcPlayersCall {
     }
 
     fn reach(&self, k: &Keys, t: &Tick, from: i64, limit: i64) -> i64 {
-        let answered = held::<Object>(&t.game, &k._walk_rows)
-            .is_some_and(|w| read::<i64>(&w, &k.answered) == t.tick);
+        let answered = self.passes.answered(t.tick);
         let native =
             held::<Object>(&t.game, &k._native_tick).and_then(|n| held::<Object>(&n, &k.native));
         let (true, Some(native)) = (answered, native) else {
@@ -978,23 +956,11 @@ impl GSSimFcPlayersCall {
     fn leave(&self, k: &Keys, t: &Tick, from: i64, to: i64) {
         let game = &t.game;
         let classes = self.classes();
-        let Some(mut leave) = as_object(&part(
-            game,
-            &k._roster_leave,
-            &k.ready,
-            &[t.delta.to_variant()],
-        )) else {
+        let Some(mut leave) = passes::leave(held(game, &k._roster_leave), t.delta) else {
             return;
         };
-        let words = part(
-            game,
-            &k._walk_rows,
-            &k.left,
-            &[from.to_variant(), to.to_variant()],
-        );
-        let out = held::<Object>(game, &k._walk_rows)
-            .map(|w| w.get(&k.out))
-            .unwrap_or_default();
+        let words = self.passes.left(from, to);
+        let out = self.passes.out().to_variant();
         let gates = stat_int(&classes.leave, &k.hulls)
             + if mechanics(k, game) {
                 stat_int(&classes.leave, &k.mechanics_key)

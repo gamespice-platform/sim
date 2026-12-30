@@ -267,67 +267,13 @@ pub(crate) fn on_stride(
     rows
 }
 
-/// The players' loop's small walks over a tick's rows, and where the people talking stand.
+/// Where the people talking stand.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
-pub struct GSSimFcRows {
-    kept: Vec<i32>,
-}
+pub struct GSSimFcRows {}
 
 #[godot_api]
 impl GSSimFcRows {
-    /// [param rows] with the first [param done] left out (-1); [method show] puts them back.
-    #[func]
-    fn hide(&mut self, mut rows: PackedInt32Array, done: i64) -> PackedInt32Array {
-        crate::calls::hit("GSSimFcRows.hide");
-        let n = (done.max(0) as usize).min(rows.len());
-        let held = &mut rows.as_mut_slice()[..n];
-        self.kept.clear();
-        self.kept.extend_from_slice(held);
-        held.fill(-1);
-        rows
-    }
-
-    /// [param rows] with what the last [method hide] left out in place again.
-    #[func]
-    fn show(&self, mut rows: PackedInt32Array) -> PackedInt32Array {
-        crate::calls::hit("GSSimFcRows.show");
-        for (row, &kept) in rows.as_mut_slice().iter_mut().zip(&self.kept) {
-            *row = kept;
-        }
-        rows
-    }
-
-    /// The first of [param rows] past place [param after] that is zero or more, or -1.
-    #[func]
-    fn next(&self, rows: PackedInt32Array, after: i64) -> i32 {
-        crate::calls::hit("GSSimFcRows.next");
-        let from = (after + 1).max(0) as usize;
-        let found = rows.as_slice().iter().skip(from).find(|&&row| row >= 0);
-        found.copied().unwrap_or(-1)
-    }
-
-    /// The first place in [param rows] that is not -1; their count when there is none.
-    #[func]
-    fn first(&self, rows: PackedInt32Array) -> i64 {
-        crate::calls::hit("GSSimFcRows.first");
-        let rows = rows.as_slice();
-        rows.iter().position(|&row| row != -1).unwrap_or(rows.len()) as i64
-    }
-
-    /// [param rows] with only the players whose turn of [param stride] ticks [param tick] is; the rest are -1.
-    #[func]
-    fn every(
-        &self,
-        ids: PackedInt64Array,
-        rows: PackedInt32Array,
-        tick: i64,
-        stride: i64,
-    ) -> PackedInt32Array {
-        crate::calls::hit("GSSimFcRows.every");
-        on_stride(ids.as_slice(), rows, tick, stride)
-    }
-
     /// Tells [param voice] (gs-voice's manager) where each of its active speakers stands, from [param players] by id.
     #[func]
     fn place_speakers(&self, mut voice: Gd<Object>, players: AnyDictionary) {

@@ -16,6 +16,26 @@ fn filled(of: &Gd<Object>, field: &str) -> bool {
     !held.is_nil() && !held.call("is_empty", &[]).booleanize()
 }
 
+/// Whether `map` has a volume that moves a player who stands still.
+pub(super) fn acts(map: &Gd<Object>) -> bool {
+    object(map, "mechanics").is_some_and(|mechanics| {
+        ["pushes", "gravity", "conveyors"]
+            .iter()
+            .any(|field| filled(&mechanics, field))
+    })
+}
+
+/// The height a player of an imported map falls out below; none on a built-in one.
+pub(super) fn bottom(map: &Gd<Object>) -> f64 {
+    let imported = !map.get("manifest_path").to_string().is_empty();
+    if !imported || !filled(map, "spawns") {
+        return f64::NEG_INFINITY;
+    }
+    map.get("bounds")
+        .try_to::<Aabb>()
+        .map_or(f64::NEG_INFINITY, |bounds| f64::from(bounds.position.y))
+}
+
 /// The native pass told about this tick, or `None` when it is off, gs-sim lacks it or the script has to look on.
 pub(super) fn begin(
     turn: &mut Gd<Object>,
@@ -38,23 +58,13 @@ pub(super) fn begin(
     if body.get("lean_tick").booleanize() {
         gates += LEAN;
     }
-    if let Some(mechanics) = object(&map, "mechanics") {
+    if !map.get("mechanics").is_nil() {
         gates += MECHANICS;
-        if ["pushes", "gravity", "conveyors"]
-            .iter()
-            .any(|field| filled(&mechanics, field))
-        {
+        if acts(&map) {
             gates += ACTS;
         }
     }
-    let imported = !map.get("manifest_path").to_string().is_empty();
-    let bottom = if imported && filled(&map, "spawns") {
-        map.get("bounds")
-            .try_to::<Aabb>()
-            .map_or(f64::NEG_INFINITY, |bounds| f64::from(bounds.position.y))
-    } else {
-        f64::NEG_INFINITY
-    };
+    let bottom = bottom(&map);
     native.call(
         "begin",
         &[

@@ -166,7 +166,7 @@ fn stock_arsenal(guns: &Obj) -> Option<Variant> {
     Some(Callable::from_object_method(&script, "is_stock_arsenal").to_variant())
 }
 
-fn thrown_slot() -> Option<Variant> {
+pub(super) fn thrown_slot() -> Option<Variant> {
     Some(global("AwWeaponIds")?.call("thrown_slot", &[]))
 }
 
