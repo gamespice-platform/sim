@@ -150,9 +150,9 @@ impl GSSimFcTickGame {
 
     /// Everything after the players and their shots ([`super::world_pass`]).
     #[func]
-    fn world(&self, game: Gd<Object>, shots: Variant, delta: f64, probe: Gd<Object>, noclip: i64) {
+    fn world(&self, game: Gd<Object>, delta: f64, probe: Gd<Object>, noclip: i64) {
         crate::calls::hit("GSSimFcTickGame.world");
-        super::world_pass::run(self, game, shots, delta, probe, noclip);
+        super::world_pass::run(self, game, delta, probe, noclip);
     }
 
     /// The toys against the players, then their own tick.
