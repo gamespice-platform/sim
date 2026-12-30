@@ -1,0 +1,367 @@
+//! `GSSimFcClientTick`: a networked client's tick (`game/fc_net_bridge.gd` `client_tick`): the copies flown for
+//! drawing, the command recorded, the snapshots reconciled and the tick predicted, and the packet the command is sent in.
+//! gs-net's and gs-spectate's own steps are asked by name.
+
+use std::rc::Rc;
+
+use godot::prelude::*;
+
+use super::{NAMES, Names, Probe, Script, ask, number, tell, yes, usec};
+use crate::names::{alive, read, read_array, read_dict};
+use crate::roster_tick::{field, put};
+
+/// How far behind the local player's newest state another's may fall before it is not drawn: past the slowest relevance
+/// ring and a few lost packets.
+const UNSENT_GAP_SEC: f64 = 1.5;
+/// Ticks between looks at everyone; the hidden ones are looked at every tick, so one that is sent again shows at once.
+const UNSENT_EVERY: i64 = 16;
+/// The least ticks after its own a late shot is still fired, and the most seconds (`fatal_contact::late_fires`).
+const LATE_FIRE_TICKS: i64 = 16;
+const LAG_MAX_SEC: f64 = 0.485;
+
+struct Parts {
+    probe: Script,
+    cost: Script,
+    command: Script,
+    player: Script,
+    content: Script,
+}
+
+struct Inner {
+    k: Rc<Names>,
+    parts: Parts,
+    probe: Probe,
+}
+
+/// What the trigger and the legs do this tick, as the client sampled them.
+struct Orders {
+    tick: i64,
+    moves: Variant,
+    fire: Variant,
+}
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcClientTick {
+    inner: Option<Rc<Inner>>,
+}
+
+#[godot_api]
+impl GSSimFcClientTick {
+    /// Takes the scripts it reads: FcFrameProbe, GSFrameCost, FcNetCommand, FcPlayer and FcContent.
+    #[func]
+    fn setup(
+        &mut self,
+        probe: Gd<Object>,
+        cost: Gd<Object>,
+        command: Gd<Object>,
+        player: Gd<Object>,
+        content: Gd<Object>,
+    ) {
+        crate::calls::hit("GSSimFcClientTick.setup");
+        self.inner = Some(Rc::new(Inner {
+            k: NAMES.with(Rc::clone),
+            parts: Parts {
+                probe,
+                cost,
+                command,
+                player,
+                content,
+            },
+            probe: Probe::default(),
+        }));
+    }
+
+    /// One client tick of [param bridge]: the command is recorded in the manager's history before the predict, because a
+    /// reconciliation replays that history.
+    #[func(gd_self)]
+    fn tick(this: Gd<Self>, bridge: Gd<Object>, tick: i64, moves: Variant, fire: Variant) {
+        crate::calls::hit("GSSimFcClientTick.tick");
+        let inner = this.bind().inner.clone();
+        if let Some(inner) = inner {
+            inner.probe.open(&inner.parts.probe, &inner.parts.cost, &inner.k);
+            inner.tick(&bridge, &Orders { tick, moves, fire });
+            inner.probe.close(&inner.parts.probe, &inner.k);
+        }
+    }
+
+    /// The packet for [param tick]: the snapshot acknowledgement, then the command with the copies and taps before it.
+    #[func(gd_self)]
+    fn encode(
+        this: Gd<Self>,
+        bridge: Gd<Object>,
+        tick: i64,
+        moves: Variant,
+        fire: Variant,
+    ) -> PackedByteArray {
+        crate::calls::hit("GSSimFcClientTick.encode");
+        let inner = this.bind().inner.clone();
+        inner
+            .and_then(|inner| inner.encode(&bridge, &Orders { tick, moves, fire }))
+            .unwrap_or_default()
+    }
+
+    /// Sends that packet over the bridge's link, held back while `cl_latency_baseline` delays.
+    #[func(gd_self)]
+    fn send(this: Gd<Self>, bridge: Gd<Object>, tick: i64, moves: Variant, fire: Variant) {
+        crate::calls::hit("GSSimFcClientTick.send");
+        let inner = this.bind().inner.clone();
+        if let Some(inner) = inner {
+            inner.send(&bridge, &Orders { tick, moves, fire });
+        }
+    }
+
+    /// Releases what `cl_latency_baseline` holds and is due.
+    #[func(gd_self)]
+    fn release(_this: Gd<Self>, bridge: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimFcClientTick.release");
+        release(&bridge, delta, &NAMES.with(Rc::clone));
+    }
+}
+
+/// A client drives its own clock (gs-net's `auto_tick` off), so held snapshots would wait for ever without this.
+pub(super) fn release(bridge: &Script, delta: f64, k: &Names) {
+    let latency = alive::<Object>(bridge, &k.net).and_then(|net| alive::<Object>(&net, &k.latency));
+    if let Some(latency) = latency
+        && ask(&latency, &k.busy, &[]).unwrap_or(false)
+    {
+        tell(&latency, &k.advance, &[delta.to_variant()]);
+    }
+}
+
+impl Inner {
+    fn tick(&self, bridge: &Script, orders: &Orders) {
+        let k = &*self.k;
+        put(&mut bridge.clone(), &k._tick, orders.tick);
+        let Some(net) = alive::<Object>(bridge, &k.net).filter(|net| !yes(net, &k.is_server)) else {
+            return;
+        };
+        let Some(clock) = alive::<Object>(&net, &k.clock) else {
+            return;
+        };
+        if let Some(game) = alive::<Object>(bridge, &k.game) {
+            self.copies(&game, &clock, orders.tick);
+        }
+        self.unsent(bridge, &net, &clock);
+        let Some(command) = self.command(bridge, &net, orders) else {
+            return;
+        };
+        let given = [command.to_variant()];
+        if let Some(inputs) = ask::<Script>(&net, &k.local_inputs, &[]) {
+            tell(&inputs, &k.push, &given);
+        }
+        // The snapshots read since the last tick, reconciled once against the newest, before this tick predicts on top.
+        let started = usec();
+        let predictor = alive::<Object>(&net, &k.predictor).filter(|_| self.probe.recording.get());
+        let replays = |p: &Script| ask::<i64>(p, &k.replays, &[]);
+        let before = predictor.as_ref().and_then(replays);
+        tell(&net, &k.flush_reconcile, &[]);
+        if let Some(predictor) = predictor
+            && before.is_some()
+            && replays(&predictor) != before
+        {
+            let ran = predictor.get(&k._last_replay_ticks);
+            tell(&self.parts.probe, &k.count, &["replay_n".to_variant(), ran]);
+        }
+        self.probe.add("reconcile", started);
+        let started = usec();
+        // Through gs-net's predictor: it remembers the tick, and so skips the replay of a snapshot that agrees.
+        tell(&net, &k.predict_tick, &[orders.tick.to_variant(), command.to_variant()]);
+        self.probe.add("predict", started);
+        // The predict rounds the command as the wire does: the copies sent again are the rounded ones.
+        if let Some(batch) = alive::<Object>(bridge, &k._input_batch) {
+            tell(&batch, &k.push_own, &given);
+        }
+    }
+
+    /// What a client that mirrors the server advances itself: the spectator, the rockets and grenades, the bullets.
+    fn copies(&self, game: &Script, clock: &Script, tick: i64) {
+        let k = &*self.k;
+        if let Some(spectate) = alive::<Object>(game, &k.spectate) {
+            tell(&spectate, &k.client_tick, &[tick.to_variant()]);
+        }
+        if let Some(projectiles) = alive::<Object>(game, &k.projectiles)
+            && !read_array(&projectiles, &k._live).is_empty()
+        {
+            let period = clock.clone().call(&k.tick_duration, &[]);
+            tell(&projectiles, &k.tick, &[period]);
+        }
+        let now = (tick as f64).to_variant();
+        let bullets = alive::<Object>(game, &k.bullet_mirrors);
+        let air = alive::<Object>(game, &k.air).and_then(|air| alive::<Object>(&air, &k.clock));
+        if let Some(air) = air {
+            tell(&air, &k.step, &[now.clone(), game.get(&k.bullet_mirrors)]);
+        }
+        if let Some(bullets) = bullets
+            && ask::<i64>(&bullets, &k.count, &[]).unwrap_or(0) > 0
+        {
+            // A new map has a new combat.
+            if let Some(mut world) = alive::<Object>(game, &k._mirror_world) {
+                world.set(&k.combat, &game.get(&k.combat));
+            }
+            tell(&bullets, &k.step, &[now]);
+        }
+    }
+
+    /// Hides the players the server stopped sending, and shows the ones it sends again (`FcNetUnsent`).
+    fn unsent(&self, bridge: &Script, net: &Script, clock: &Script) {
+        let k = &*self.k;
+        let Some(mut unsent) = alive::<Object>(bridge, &k.unsent) else {
+            return;
+        };
+        let left = read::<i64>(&unsent, &k._until_look) - 1;
+        let look = left <= 0;
+        put(&mut unsent, &k._until_look, if look { UNSENT_EVERY } else { left });
+        let hidden = unsent.get(&k._hidden);
+        if !look && read_array(&unsent, &k._hidden).is_empty() {
+            return;
+        }
+        let id = |of: Option<Script>| of.map(|o| o.instance_id());
+        let interpolator = alive::<Object>(net, &k.interpolator);
+        if id(interpolator.clone()) != id(alive::<Object>(&unsent, &k._native_for)) {
+            tell(&unsent, &k._make_native, &[interpolator.to_variant()]);
+        }
+        let Some(native) = alive::<Object>(&unsent, &k._native) else {
+            return;
+        };
+        let gap = (UNSENT_GAP_SEC * number(&clock.get(&k.tick_rate))) as i64;
+        tell(
+            &native,
+            &k.step,
+            &[
+                bridge.get(&k._behaviours),
+                hidden,
+                interpolator.to_variant(),
+                gap.to_variant(),
+                unsent.get(&k.enabled),
+                look.to_variant(),
+                unsent.get(&k._replay),
+            ],
+        );
+    }
+
+    /// The command for a tick, the same whether [`Self::tick`] or [`Self::encode`] made it: the server keeps the first
+    /// copy of a tick to arrive, which is usually the encoded one.
+    fn command(&self, bridge: &Script, net: &Script, orders: &Orders) -> Option<Script> {
+        let k = &*self.k;
+        let mut command: Script = ask(&self.parts.command, &k.new, &[])?;
+        command.set(&k.tick, &orders.tick.to_variant());
+        command.set(&k.moves, &orders.moves);
+        command.set(&k.fires, &orders.fire);
+        let filler = alive::<Object>(bridge, &k._own_command)?;
+        tell(
+            &filler,
+            &k.fill,
+            &[
+                command.to_variant(),
+                bridge.to_variant(),
+                net.to_variant(),
+                bridge.get(&k.game),
+                self.own_net(bridge).to_variant(),
+                self.roster(bridge, net),
+                self.parts.content.clone().call(&k.weapon_places, &[]),
+                number(&self.parts.player.clone().call(&k.eye_height, &[])).to_variant(),
+            ],
+        );
+        Some(command)
+    }
+
+    /// This client's own player's net. Kept by id, so the roster is walked only when that one no longer answers.
+    fn own_net(&self, bridge: &Script) -> Option<Script> {
+        let k = &*self.k;
+        let nets = read_dict(bridge, &k._behaviours);
+        let own = |net: Variant| {
+            let net = net.try_to::<Script>().ok()?;
+            let predicted = yes(&alive::<Object>(&net, &k.identity)?, &k.predicted);
+            (predicted && alive::<Object>(&net, &k.player).is_some()).then_some(net)
+        };
+        if let Some(kept) = nets.get(bridge.get(&k._own_id)).and_then(own) {
+            return Some(kept);
+        }
+        nets.iter_shared().find_map(|(id, net)| {
+            let net = own(net)?;
+            bridge.clone().set(&k._own_id, &id);
+            Some(net)
+        })
+    }
+
+    /// The targets a shot may name, filed again only after a join or a leave (`FcShotTargets.roster`).
+    fn roster(&self, bridge: &Script, net: &Script) -> Variant {
+        let k = &*self.k;
+        let Some(targets) = alive::<Object>(bridge, &k._shot_targets) else {
+            return Variant::nil();
+        };
+        let id = |of: Option<Script>| of.map(|o| o.instance_id());
+        let registry = alive::<Object>(net, &k.registry);
+        let count = read_dict(bridge, &k._behaviours).len() as i64;
+        let filed = targets.get(&k._roster);
+        if !filed.is_nil()
+            && !yes(&targets, &k._stale)
+            && field::<i64>(&targets, &k._known) == Some(count)
+            && id(registry.clone()) == id(alive::<Object>(&targets, &k._registry))
+        {
+            return filed;
+        }
+        let args = [registry.to_variant(), bridge.get(&k._behaviours)];
+        targets.clone().call(&k.roster, &args)
+    }
+
+    fn encode(&self, bridge: &Script, orders: &Orders) -> Option<PackedByteArray> {
+        let k = &*self.k;
+        let net = alive::<Object>(bridge, &k.net)?;
+        let command = self.command(bridge, &net, orders)?;
+        let oldest = ask::<Script>(&net, &k.local_inputs, &[])
+            .and_then(|inputs| ask::<Script>(&inputs, &k.oldest, &[]))
+            .and_then(|input| field(&input, &k.tick))
+            .unwrap_or(orders.tick);
+        let limits = PackedInt64Array::from([
+            read::<i64>(bridge, &k.input_copies),
+            read::<i64>(bridge, &k.resent_taps),
+            self.late_fire_ticks(bridge),
+        ]);
+        ask(
+            &alive::<Object>(bridge, &k._input_batch)?,
+            &k.encode_own,
+            &[
+                net.clone().call(&k.encode_ack, &[]),
+                command.to_variant(),
+                oldest.to_variant(),
+                limits.to_variant(),
+            ],
+        )
+    }
+
+    /// How many ticks after its own a late shot is still fired: the shot rewind's window (`fc_max_unlag_ms`).
+    fn late_fire_ticks(&self, bridge: &Script) -> i64 {
+        let k = &*self.k;
+        let Some(game) = alive::<Object>(bridge, &k.game) else {
+            return LATE_FIRE_TICKS;
+        };
+        let unlag = number(&game.get(&k.max_unlag_ms)) * 0.001;
+        if unlag <= 0.0 {
+            return LATE_FIRE_TICKS;
+        }
+        let ticks = unlag.min(LAG_MAX_SEC) * number(&game.get(&k.tick_rate));
+        LATE_FIRE_TICKS.max(ticks.ceil() as i64)
+    }
+
+    fn send(&self, bridge: &Script, orders: &Orders) {
+        let k = &*self.k;
+        let Some(link) = alive::<Object>(bridge, &k.link) else {
+            return;
+        };
+        let Some(packet) = self.encode(bridge, orders) else {
+            return;
+        };
+        let packet = packet.to_variant();
+        let held = alive::<Object>(bridge, &k.net)
+            .and_then(|net| alive::<Object>(&net, &k.latency))
+            .is_some_and(|l| ask(&l, &k.delaying, &[]).unwrap_or(false));
+        if held {
+            let sender = Callable::from_object_method(&link, &k.send_input);
+            tell(bridge, &k._send_held, &[sender.to_variant(), packet]);
+        } else {
+            tell(&link, &k.send_input, &[packet]);
+        }
+    }
+}

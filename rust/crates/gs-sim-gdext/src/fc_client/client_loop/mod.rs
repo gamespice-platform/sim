@@ -7,6 +7,7 @@ mod bodies;
 mod frame;
 mod frame_log;
 mod hooks;
+mod net_tick;
 mod step;
 mod sway;
 mod tick_cost;
@@ -53,7 +54,7 @@ names!(Names {
     follow_team_bodies, config, team_bodies, team_body_dirs, ffa_bodies, is_team_mode, teams, colour, is_spectator,
     _registered_for, team_avatars, team_tint, team_body_a, team_body_b, fp_body, mode, shown_mode,
     // The tick.
-    sample, new, gate_jump, launch, thrown_slot, tick, commands, shot, apply, current_tick, is_running, advance_latency,
+    sample, new, gate_jump, launch, thrown_slot, tick, commands, shot, apply, current_tick, is_running,
     clock, advance, is_synced, input_tick, client_tick, send_input,
     // The presentation's own frame.
     announcer, pending, next_line, sound_id, _shot_queue, _shot_slice, _bake_ids, _bake_slice, _chat_screen, _chat_frame,
@@ -67,6 +68,13 @@ names!(Names {
     _feet_asked, _bind_feet, is_server, receive_slip, delay_ticks,
     // FcFrameProbe.
     add_rows, report_frames, enabled, fine, interval, slow_tick_usec, timeline = "FcLoadTimeline", tracing,
+    // The networked client's tick, and the held sprite.
+    _tick, projectiles, _live, tick_duration, air, bullet_mirrors, count, _mirror_world, combat, _behaviours,
+    tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, encode_ack,
+    local_inputs, push, oldest, predict_tick, predictor, replays, _last_replay_ticks, _own_command, fill,
+    _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, eye_height, _own_id,
+    identity, predicted, latency, busy, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
+    moves = "move", fires = "fire", input_copies = "INPUT_COPIES", resent_taps = "RESENT_TAPS_MAX",
 });
 
 thread_local! {

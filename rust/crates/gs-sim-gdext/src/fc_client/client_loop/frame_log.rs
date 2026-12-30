@@ -28,6 +28,11 @@ pub(super) struct FrameLog {
 }
 
 impl FrameLog {
+    /// Whether a recording has begun.
+    pub(super) fn running(&self) -> bool {
+        self.interval > 0.0
+    }
+
     /// Forgets everything once the recording stops.
     pub(super) fn stop(&mut self) {
         if self.interval > 0.0 {

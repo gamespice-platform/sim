@@ -34,32 +34,57 @@ impl GSSimHurtSway {
         self.spring.push(amount, side, rules)
     }
 
-    /// One frame: the spring moves on ([param alive] false drops it at once) and [param model] turns by it and by
-    /// [param stun] degrees, the sights [param aim] of the way up. False once the spring is at rest.
-    #[func]
-    fn step(
-        &mut self,
-        delta: f64,
-        alive: bool,
-        model: Option<Gd<Node3D>>,
-        aim: f64,
-        scoped: bool,
-        stun: Vector3,
-    ) -> bool {
-        crate::calls::hit("GSSimHurtSway.step");
-        let moving = alive && self.spring.step(delta);
-        if !moving {
-            self.spring.rest();
+    /// One frame of [param node] (`game/fc_hurt_sway.gd`), which runs while the gun moves or a stun lasts: the spring moves
+    /// on, dropped at once for a dead player, and the gun in their hands turns by it and by the stun, the less the
+    /// further its sights are up. The node stops once both are at rest.
+    #[func(gd_self)]
+    fn frame(this: Gd<Self>, node: Gd<Node>, delta: f64) {
+        crate::calls::hit("GSSimHurtSway.frame");
+        let asked = node.clone();
+        let from = |name: &str| {
+            let given: Callable = asked.get(name).try_to().ok()?;
+            let given = given.is_valid().then(|| given.call(&[]))?;
+            given.try_to::<Gd<Object>>().ok()
+        };
+        let mut node = node;
+        let alive = from("local_fn").is_some_and(|mut body| body.call("is_alive", &[]).booleanize());
+        let stun: Option<Gd<Object>> = node.get("stun").try_to().ok();
+        if !alive && let Some(stun) = &stun {
+            stun.clone().call("clear", &[]);
         }
+        let model = from("model_fn").and_then(|m| m.try_cast::<Node3D>().ok());
+        let (scoped, aim) = model.clone().map_or((false, 0.0), |mut model| {
+            let aim = model.call("aim_fraction", &[]);
+            (
+                model.call("is_scoped", &[]).booleanize(),
+                aim.try_to::<f64>().unwrap_or(0.0),
+            )
+        });
+        let shaken: Vector3 = stun
+            .as_ref()
+            .and_then(|s| s.get("gun").try_to().ok())
+            .unwrap_or_default();
+        let (moving, t) = {
+            let mut this = this;
+            let mut this = this.bind_mut();
+            let spring = &mut this.spring;
+            let moving = alive && spring.step(delta);
+            if !moving {
+                spring.rest();
+            }
+            (moving, spring.turn(aim, scoped))
+        };
         if let Some(mut model) = model {
-            let t = self.spring.turn(aim, scoped);
             let turn = |a: f32, b: f32| f64::from(a + b).to_radians() as f32;
             model.set_rotation(Vector3::new(
-                turn(t.x, stun.x),
-                turn(t.y, stun.y),
-                turn(t.z, stun.z),
+                turn(t.x, shaken.x),
+                turn(t.y, shaken.y),
+                turn(t.z, shaken.z),
             ));
         }
-        moving
+        if !moving {
+            let level = stun.and_then(|s| s.get("level").try_to::<f64>().ok());
+            node.set_process(level.unwrap_or(0.0) > 0.0);
+        }
     }
 }

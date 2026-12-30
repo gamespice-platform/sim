@@ -170,7 +170,7 @@ impl Inner {
         let Some(clock) = alive::<Object>(&net, &k.clock) else {
             return;
         };
-        tell(&bridge, &k.advance_latency, &[delta.to_variant()]);
+        super::net_tick::release(&bridge, delta, k);
         let ticks: i64 = ask(&clock, &k.advance, &[delta.to_variant()]).unwrap_or(0);
         for i in 0..ticks {
             if !ask(&clock, &k.is_synced, &[]).unwrap_or(false) {

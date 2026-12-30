@@ -36,7 +36,9 @@ impl Inner {
         self.probe.add("present", started);
         self.probe.close(&self.parts.probe, k);
         if self.probe.recording.get() {
-            tell(client, &k._watch_draw, &[]);
+            if !self.probe.log.borrow().running() {
+                tell(client, &k._watch_draw, &[]);
+            }
             let interval = self.probe.interval.get();
             let due = self.probe.log.borrow_mut().note(usec(), delta, interval);
             if let Some(mut report) = due {
@@ -258,10 +260,18 @@ impl Inner {
         let id = alive::<Object>(&player, &k.arsenal)
             .and_then(|a| ask::<Script>(&a, &k.current_def, &[]))
             .map_or(StringName::default(), |d| read(&d, &k.id));
-        // The script drops a weapon and a style it already shows.
-        tell(&sprite, &k.show_weapon, &[id.to_variant()]);
-        tell(&sprite, &k.set_alive, &[self.living(&player).to_variant()]);
-        if yes(&model, &k.visible) && !sprite.get(&k.texture).is_nil() {
+        let style = alive::<Object>(&self.parts.icons, &k.shared).map(|s| s.get(&k.style));
+        if field::<StringName>(&sprite, &k._shown_id).as_ref() != Some(&id)
+            || Some(sprite.get(&k._shown_style)) != style
+        {
+            tell(&sprite, &k.show_weapon, &[id.to_variant()]);
+        }
+        let living = self.living(&player);
+        let drawn = !sprite.get(&k.texture).is_nil();
+        if yes(&sprite, &k.visible) != (living && drawn) {
+            tell(&sprite, &k.set_alive, &[living.to_variant()]);
+        }
+        if drawn && yes(&model, &k.visible) {
             put(&mut model, &k.visible, false);
         }
     }
