@@ -29,7 +29,7 @@ static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
 names!(Keys {
     _player, _fx, _bash, _bash_ready_tick, _reload_started, _drive_strafe, _outcome_class, _slots, _reloading,
     _next_use_tick, _previous_command, _ads_move, _ads_progress, _aim_ticks, allow_bash, bash_damage, bashed, ads_button,
-    ads_rules, aim_row_for, authority, set_sprinting, _view, _class_preset, _sprint_rotation, pose,
+    ads_rules, aim_row_for, authority, _class_preset, _sprint_rotation, pose,
     collision_mask, wall_shot_mask, wall_extra_mask, tick_rate, tick, sprinting, sprint_shot_follows_barrel,
     sprint_blocks_aim, origin, direction, speed, extra, strafe, id, params, tuning, buttons, sprint_rotation, aim_enabled,
     aim_time, aim_scoped, hip_muzzle, fitting_at, fitting_ref, current_art, is_idle_for, is_cooling_for, idle_tick_row,
@@ -655,9 +655,7 @@ impl GSSimRigTurn {
             };
             write(&mut ctx, &k.tick, tick);
             write(&mut ctx, &k.authority, read::<bool>(&rig.me, &k.authority));
-            if let Some(mut view) = held::<Object>(&rig.me, &k._view) {
-                view.call(&k.set_sprinting, &[ctx.get(&k.sprinting)]);
-            }
+            super::rig_hooks::tell_sprint(&rig.me, &ctx.get(&k.sprinting));
             // The tick hands the def's aim row over; the single reads below take the rules as they stand.
             if let Some(def) = in_hand(&rig.a) {
                 aim_row(&rig.me, &def, rig.aw, keys);

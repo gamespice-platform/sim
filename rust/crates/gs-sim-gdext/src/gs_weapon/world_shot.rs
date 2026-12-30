@@ -23,6 +23,7 @@ const SHOT_TRANSFORM: u32 = 4;
 const MUZZLE: u32 = 8;
 const EJECT_TRANSFORM: u32 = 16;
 static MODEL: Stock = Stock::new("aw_world_model.gd", HOOKS);
+static RIG: Stock = Stock::new("aw_weapon_rig.gd", &["draws_shots"]);
 
 const MODELS: &str = "res://addons/fc_weapons/art/aw_model_cache.gd";
 /// `AwWeaponNet`'s kind numbers.
@@ -85,6 +86,7 @@ names!(Keys {
     _walk_for_carrier_fx,
     draws_shots,
     _fx,
+    _view,
     _shot_fx,
     _frame,
     sounds,
@@ -303,6 +305,11 @@ fn carrier_draws(model: &mut Gd<Node3D>, k: &Keys) -> bool {
         return false;
     }
     match alive::<Object>(model, &k._draws_own_rig) {
+        Some(rig) if RIG.extends(&rig) && RIG.own(&rig) == 0 => {
+            let fx = alive::<Object>(&rig, &k._fx);
+            let view = alive::<Node3D>(&rig, &k._view).filter(|_| fx.is_some());
+            view.is_some_and(|v| super::view_shot::draws(&v)) || !model.is_visible_in_tree()
+        }
         Some(mut rig) if rig.has_method(&k.draws_shots) => {
             rig.call(&k.draws_shots, &[]).booleanize() || !model.is_visible_in_tree()
         }

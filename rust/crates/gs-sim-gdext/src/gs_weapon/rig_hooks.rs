@@ -50,15 +50,19 @@ thread_local! {
 /// Tells the view model whether the carrier's posture this tick is a sprint.
 pub(super) fn sprint(rig: &Gd<Object>) {
     KEYS.with(|k| {
-        let (Some(mut view), Some(mut player)) = (
-            held::<Object>(rig, &k._view),
-            held::<Object>(rig, &k._player),
-        ) else {
-            return;
-        };
-        let sprinting = bridge::sprinting(&mut player);
-        if view.get(&k._sprinting).try_to::<bool>().ok() != Some(sprinting) {
-            view.call(&k.set_sprinting, &[sprinting.to_variant()]);
+        if let Some(mut player) = held::<Object>(rig, &k._player) {
+            tell_sprint(rig, &bridge::sprinting(&mut player).to_variant());
+        }
+    });
+}
+
+/// `set_sprinting` on the rig's view, only when the sprint starts or ends.
+pub(super) fn tell_sprint(rig: &Gd<Object>, on: &Variant) {
+    KEYS.with(|k| {
+        if let Some(mut view) = held::<Object>(rig, &k._view)
+            && view.get(&k._sprinting) != *on
+        {
+            view.call(&k.set_sprinting, &[on.clone()]);
         }
     });
 }

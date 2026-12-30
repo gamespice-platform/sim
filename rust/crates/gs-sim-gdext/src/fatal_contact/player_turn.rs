@@ -586,7 +586,10 @@ impl Turn {
         let k = &self.k;
         let mut hands: Obj = weapons.call(&k.view_model, &[]).try_to().ok()?;
         let state: Obj = field(&field::<Obj>(p, &k.controller)?, &k.state)?;
-        hands.call(&k.set_sprinting, &[state.get(&k.sprinting)]);
+        let on = state.get(&k.sprinting);
+        if hands.get("_sprinting") != on {
+            hands.call(&k.set_sprinting, &[on]);
+        }
         Some(())
     }
 

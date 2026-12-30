@@ -40,6 +40,16 @@ fn ask(of: &mut Gd<Object>, name: &str) -> f64 {
     num(&of.call(name, &[])).unwrap_or(0.0)
 }
 
+/// How much of the running stride shows and where in it the hand is: off the model's pose, or asked of a model without one.
+fn stride(model: &mut Gd<Object>) -> (f64, f64) {
+    let pose = object(model, "_pose").filter(|p| !p.get("_run_shown").is_nil());
+    let Some(pose) = pose else {
+        return (ask(model, "run_amount"), ask(model, "run_phase"));
+    };
+    let shown = float(&pose, "_run_shown") * (1.0 - float(&pose, "_aim"));
+    (shown, (float(&pose, "_bob_distance") * 0.5).rem_euclid(1.0))
+}
+
 fn yes(of: &mut Gd<Object>, name: &str) -> bool {
     of.call(name, &[]).try_to::<bool>().unwrap_or(false)
 }
@@ -309,10 +319,9 @@ impl GSSimViewFollow {
         }
         // The empty hands' and the knife's stride: how much shows, and where in it.
         if let Some(mut model) = model {
-            for name in ["run_amount", "run_phase"] {
-                let to = if name == "run_amount" { "run" } else { name };
-                arms.set(to, &ask(&mut model, name).to_variant());
-            }
+            let (run, phase) = stride(&mut model);
+            arms.set("run", &run.to_variant());
+            arms.set("run_phase", &phase.to_variant());
         }
         // The knife throw's wind-back turns the fist into the throw's pinch; the body has -1 out of one.
         if flag(&fields, "_has_throw_grip") {
