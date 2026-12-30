@@ -84,7 +84,6 @@ pub struct GSSimDeliveryDrive {
 
 #[godot_api]
 impl GSSimDeliveryDrive {
-    /// One tick: shifts, lets the road and the air push back on `body`, and gives the drive force for the wheels.
     /// What the HUD and the engine's sound read.
     #[func]
     fn gauge(&self) -> VarDictionary {
@@ -98,6 +97,7 @@ impl GSSimDeliveryDrive {
         out
     }
 
+    /// One tick: shifts, lets the road and the air push back on `body`, and gives the drive force for the wheels.
     #[func]
     fn step(&mut self, mut body: Gd<RigidBody3D>, forward: f64, throttle: f64, delta: f64) -> f64 {
         crate::calls::hit("GSSimDeliveryDrive.step");

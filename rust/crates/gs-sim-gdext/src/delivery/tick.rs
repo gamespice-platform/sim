@@ -434,6 +434,29 @@ impl GSSimDeliveryTick {
         }
     }
 
+    /// The keys of the drivers on a trip that somebody plays: `peers` is driver key -> peer id.
+    #[func]
+    fn trips_due(&self, drivers: AnyDictionary, peers: AnyDictionary) -> VarArray {
+        crate::calls::hit("GSSimDeliveryTick.trips_due");
+        let k = &self.n;
+        let mut out = VarArray::new();
+        for (key, driver) in drivers.iter_shared() {
+            let peer = peers.get(&key).and_then(|p| p.try_to::<i64>().ok());
+            if peer.unwrap_or(0) <= 0 {
+                continue;
+            }
+            let Ok(driver) = driver.try_to::<Obj>() else {
+                continue;
+            };
+            if held::<Object>(&driver, &k.truck).is_some()
+                && held::<Object>(&driver, &k.trip).is_some()
+            {
+                out.push(&key);
+            }
+        }
+        out
+    }
+
     /// Where every truck and trailer is, seen from `origin`: what a road's own traffic gives way to.
     #[func]
     fn bodies(&self, game: Obj, origin: Vector3) -> PackedVector3Array {

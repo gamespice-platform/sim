@@ -66,7 +66,8 @@ names!(Keys {
     account,
     starter,
     is_unlocked,
-    stand_in_skill,
+    gs_bot_settings,
+    profile,
     quick_start,
     stand_in_speed,
     stand_in_road_seconds,
@@ -396,14 +397,20 @@ impl GSSimDeliveryStandIns {
 }
 
 impl GSSimDeliveryStandIns {
-    fn tune_by(&self, mut game: Obj, mut autopilot: Obj) {
+    fn tune_by(&self, game: Obj, mut autopilot: Obj) {
         let k = &self.k;
-        let skill = game.call(&k.stand_in_skill, &[]).try_to::<Obj>();
-        let (Ok(skill), Some(medium), Some(config)) =
-            (skill, &self.medium, held::<Object>(&game, &k.config))
-        else {
+        let (Some(medium), Some(config)) = (&self.medium, held::<Object>(&game, &k.config)) else {
             return;
         };
+        // `GSBotSettings.of(game)`: settings nobody made yet are the stock ones.
+        let settings = if game.has_meta(&k.gs_bot_settings) {
+            game.get_meta(&k.gs_bot_settings).try_to::<Obj>().ok()
+        } else {
+            None
+        };
+        let skill = settings
+            .and_then(|s| held::<Object>(&s, &k.profile))
+            .unwrap_or_else(|| medium.clone());
         let bold = read::<f64>(&skill, &k.aggression) - read::<f64>(medium, &k.aggression);
         let cruise = read::<f64>(&config, &k.stand_in_speed) * (1.0 + 0.4 * bold);
         let slow = read::<f64>(medium, &k.reaction) / read::<f64>(&skill, &k.reaction).max(0.05);
