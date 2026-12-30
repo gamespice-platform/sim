@@ -483,13 +483,19 @@ mod net_bits;
 #[cfg(feature = "net_bits")]
 mod net_clock;
 #[cfg(feature = "net_core")]
+mod net_clock_frame;
+#[cfg(feature = "net_core")]
 mod net_core;
+#[cfg(feature = "net_core")]
+mod net_frame;
 #[cfg(feature = "net_core")]
 mod net_glue;
 #[cfg(feature = "net_history")]
 mod net_history;
 #[cfg(feature = "net_pack")]
 mod net_pack;
+#[cfg(feature = "net_core")]
+mod net_packets;
 #[cfg(feature = "net_pull_batch")]
 mod net_pull_batch;
 #[cfg(all(
@@ -585,6 +591,7 @@ mod rounds;
 mod run_rows;
 #[cfg(feature = "runs")]
 mod runs;
+mod server_frame;
 #[cfg(feature = "present")]
 mod shot_crowd;
 #[cfg(feature = "present")]
@@ -610,6 +617,7 @@ mod strike_bolts;
 mod tag_declutter;
 #[cfg(feature = "present")]
 mod tag_judge;
+mod tick_stamps;
 mod wall_run_pose;
 #[cfg(feature = "weather")]
 mod weather;

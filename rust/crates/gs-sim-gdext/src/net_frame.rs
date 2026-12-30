@@ -1,0 +1,573 @@
+//! `GSSimNetFrame`: what `GSNetManager` does every frame, tick and snapshot, one call each. The
+//! manager's objects keep the state, and what a game may override (`step`, `server_tick`,
+//! `client_tick`, `flush_reconcile`, `_send_snapshots`) is still called on the manager by name.
+
+use crate::game_frame::{num as number, obj as object};
+use crate::net_clock_frame::{receive_slip, received, render_alpha, synced};
+use crate::net_glue::{add, at, empty_like, flag, int, len, prop, usec, whole};
+use crate::net_packets::{note_probe, roll};
+use godot::classes::Time;
+use godot::prelude::*;
+
+/// What a hold of no seconds comes to: never.
+const NO_HOLD: i64 = 1 << 30;
+/// `begin_snapshot`'s read mode: the core reads every property from its behaviour itself.
+const READS_NATIVE: i64 = 1;
+
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimNetFrame {}
+
+fn put_whole(of: &mut Gd<Object>, name: &str, value: i64) {
+    of.set(name, &value.to_variant());
+}
+
+/// Seconds as whole ticks at the config's rate, rounded up.
+fn hold_ticks(config: &Gd<Object>, seconds: f64) -> i64 {
+    if seconds <= 0.0 {
+        return NO_HOLD;
+    }
+    ((seconds * number(config, "tick_rate")).ceil() as i64).max(1)
+}
+
+/// Adds [param spent] to the manager's own total and to the frame cost page while it is open.
+fn charge(
+    manager: &mut Gd<Object>,
+    costs: &mut Gd<Object>,
+    total: &str,
+    section: &str,
+    spent: i64,
+) {
+    add(manager, total, spent);
+    if flag(costs, "enabled") {
+        let section = StringName::from(section).to_variant();
+        costs.call("add_usec", &[section, spent.to_variant()]);
+    }
+}
+
+/// Records the tick for the rewind and sends its snapshots.
+fn record_and_send(
+    manager: &mut Gd<Object>,
+    costs: &mut Gd<Object>,
+    identities: &Variant,
+    tick: i64,
+    share: (i64, i64),
+    since: i64,
+) {
+    let tick = tick.to_variant();
+    if let Some(mut history) = object(manager, "history") {
+        history.call("record", &[identities.clone(), tick.clone()]);
+    }
+    let spent = usec() - since;
+    charge(
+        manager,
+        costs,
+        "_perf_server_history_usec",
+        "net.history",
+        spent,
+    );
+    manager.call(
+        "_send_snapshots",
+        &[
+            tick,
+            identities.clone(),
+            share.0.to_variant(),
+            share.1.to_variant(),
+        ],
+    );
+    add(manager, "_perf_server_send_usec", usec() - since);
+}
+
+/// Runs the prediction for one tick. [param input] is nil for the tick the clock asks for itself.
+fn predict(manager: &mut Gd<Object>, clock: &Gd<Object>, tick: i64, input: &Variant) {
+    let started = usec();
+    let (Some(config), Some(mut registry), Some(mut predictor)) = (
+        object(manager, "config"),
+        object(manager, "registry"),
+        object(manager, "predictor"),
+    ) else {
+        return;
+    };
+    let mut predicted = input.clone();
+    if !input.is_nil() {
+        // Rounded in place: the server decodes exactly this whether it was sent before or after,
+        // and the buffered input is this object, so the replays run on the rounded one too.
+        if flag(&config, "predict_wire_input") {
+            input.call("round_trip", &[]);
+        }
+        // The hold predicts on a neutral copy and leaves the caller's input as sent.
+        let heard = whole(manager, "_snapshot_heard_tick");
+        let hold = number(&config, "prediction_hold_sec");
+        if heard >= 0 && tick - heard > hold_ticks(&config, hold) {
+            predicted = input.call("neutralised", &[prop(input, "tick")]);
+            add(manager, "_held_ticks", 1);
+        }
+    }
+    let list = registry.call("predicted", &[]);
+    let duration = 1.0 / number(clock, "tick_rate");
+    let mut args = vec![list, tick.to_variant(), duration.to_variant()];
+    if !predicted.is_nil() {
+        args.push(predicted);
+    }
+    predictor.call("predict", &args);
+    add(manager, "_perf_predict_usec", usec() - started);
+    add(manager, "_perf_client_ticks", 1);
+}
+
+/// The threads asked for: only a config that wants any asks the script how many there are.
+fn workers(manager: &mut Gd<Object>, config: &Gd<Object>) -> i64 {
+    if whole(config, "snapshot_workers") == 0 {
+        return 0;
+    }
+    int(&manager.call("_snapshot_workers", &[]))
+}
+
+/// Keeps every entity's position as it is now, or lets it go, for a strategy a game replaced.
+fn freeze(identities: &Variant, on: bool) {
+    for i in 0..len(identities) {
+        let Ok(mut identity) = at(identities, i).try_to::<Gd<Object>>() else {
+            continue;
+        };
+        identity.set("_position_frozen", &false.to_variant());
+        if on {
+            let position = identity.call("world_position", &[]);
+            identity.set("_frozen_position", &position);
+            identity.set("_position_frozen", &true.to_variant());
+        }
+    }
+}
+
+#[godot_api]
+impl GSSimNetFrame {
+    /// `GSNetManager._physics_process`, outside the editor.
+    #[func]
+    fn physics(&self, mut manager: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimNetFrame.physics");
+        if !flag(&manager, "_running") || !flag(&manager, "auto_tick") {
+            return;
+        }
+        // Unconditional: rolling rates close their window even on a frame with no traffic, or a
+        // silent peer keeps reporting its last throughput.
+        if let Some(mut stats) = object(&manager, "stats") {
+            roll(&mut stats);
+        }
+        manager.call("step", &[delta.to_variant()]);
+    }
+
+    /// `GSNetManager.step`: the ticks this frame owes, each on the manager's own tick function.
+    #[func]
+    fn step(&self, mut manager: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimNetFrame.step");
+        let delta = delta.to_variant();
+        if let Some(mut latency) = object(&manager, "latency") {
+            let waiting = latency.get("_queue").booleanize();
+            if waiting || number(&latency, "_effective") > 0.0 {
+                latency.call("advance", std::slice::from_ref(&delta));
+            }
+        }
+        let Some(mut clock) = object(&manager, "clock") else {
+            return;
+        };
+        let ticks = int(&clock.call("advance", &[delta]));
+        for _ in 0..ticks {
+            let run = if flag(&manager, "is_server") {
+                "server_tick"
+            } else {
+                "client_tick"
+            };
+            manager.call(run, &[clock.get("tick")]);
+            manager.emit_signal("ticked", &[clock.get("tick")]);
+        }
+    }
+
+    /// `GSNetManager.server_tick`. [param costs] is the `GSFrameCost` script.
+    #[func]
+    fn server_tick(&self, mut manager: Gd<Object>, tick: i64, mut costs: Gd<Object>) {
+        crate::calls::hit("GSSimNetFrame.server_tick");
+        let (Some(mut clock), Some(mut registry), Some(mut config), Some(mut roster)) = (
+            object(&manager, "clock"),
+            object(&manager, "registry"),
+            object(&manager, "config"),
+            object(&manager, "_roster"),
+        ) else {
+            return;
+        };
+        // The clock follows the tick it is driven at: a host that ticks this itself never advanced
+        // the server's clock, and every joiner synced from tick 0.
+        if flag(&manager, "is_server") {
+            let at = whole(&clock, "tick").max(tick);
+            put_whole(&mut clock, "tick", at);
+        }
+        let identities = registry.call("all", &[]);
+        let simulating = registry.call("simulated", std::slice::from_ref(&identities));
+        let table = registry.get("_changes");
+
+        let input_started = usec();
+        let hold = hold_ticks(&config, number(&config, "starved_input_hold_sec"));
+        roster.call(
+            "take_inputs",
+            &[manager.to_variant(), tick.to_variant(), hold.to_variant()],
+        );
+        let step = 1.0 / number(&clock, "tick_rate");
+        let started = usec();
+        add(&mut manager, "_perf_server_ticks", 1);
+        charge(
+            &mut manager,
+            &mut costs,
+            "_perf_server_input_usec",
+            "net.input",
+            started - input_started,
+        );
+
+        // The list was taken before anything ran and a behaviour can change the world: a round
+        // re-laying its map unregisters entities this walk would then simulate and send after
+        // clients were told they were gone.
+        roster.call(
+            "simulate",
+            &[
+                registry.to_variant(),
+                simulating,
+                table.clone(),
+                tick.to_variant(),
+                step.to_variant(),
+            ],
+        );
+        let check_started = usec();
+        let identities = roster.call(
+            "still_registered",
+            &[registry.to_variant(), identities, table],
+        );
+        let period = int(&config.call("ticks_per_snapshot", &[]));
+        let simulated = usec();
+        add(&mut manager, "_perf_server_sim_usec", simulated - started);
+        charge(
+            &mut manager,
+            &mut costs,
+            "_perf_server_check_usec",
+            "net.check",
+            simulated - check_started,
+        );
+
+        // Staggered: some peers every tick, each on its own phase.
+        let share = if flag(&config, "stagger_snapshots") && period > 1 {
+            (tick.rem_euclid(period), period)
+        } else {
+            let waited = whole(&manager, "_ticks_since_snapshot") + 1;
+            let due = waited >= period;
+            let left = if due { 0 } else { waited };
+            put_whole(&mut manager, "_ticks_since_snapshot", left);
+            if !due {
+                return;
+            }
+            (-1, 1)
+        };
+        record_and_send(
+            &mut manager,
+            &mut costs,
+            &identities,
+            tick,
+            share,
+            simulated,
+        );
+    }
+
+    /// `GSNetManager.client_tick` and `predict_tick`. Predicting before the clock is aligned makes
+    /// inputs for ticks the server has already passed, every one of which is discarded.
+    #[func]
+    fn predict_tick(&self, mut manager: Gd<Object>, tick: i64, input: Variant) {
+        crate::calls::hit("GSSimNetFrame.predict_tick");
+        let Some(clock) = object(&manager, "clock") else {
+            return;
+        };
+        if !synced(&clock) {
+            return;
+        }
+        manager.call("flush_reconcile", &[]);
+        predict(&mut manager, &clock, tick, &input);
+    }
+
+    /// `GSNetManager.interpolate_frame`; [param alpha] below 0 is the clock's own.
+    #[func]
+    fn interpolate(&self, mut manager: Gd<Object>, alpha: f64) {
+        crate::calls::hit("GSSimNetFrame.interpolate");
+        if flag(&manager, "is_server") {
+            return;
+        }
+        let (Some(mut interpolator), Some(clock), Some(mut registry)) = (
+            object(&manager, "interpolator"),
+            object(&manager, "clock"),
+            object(&manager, "registry"),
+        ) else {
+            return;
+        };
+        if !synced(&clock) {
+            return;
+        }
+        manager.call("flush_reconcile", &[]);
+        let alpha = if alpha < 0.0 {
+            render_alpha(&clock, -1.0, -1.0)
+        } else {
+            alpha
+        };
+        // The buffer follows its target at a bounded rate, on the frame's own time, so it never
+        // moves the render time backwards.
+        let now = usec();
+        let last = whole(&manager, "_last_frame_usec");
+        let elapsed = if last == 0 {
+            0.0
+        } else {
+            (now - last) as f64 / 1e6
+        };
+        put_whole(&mut manager, "_last_frame_usec", now);
+        // The receive timeline, not the server's tick: the delay is counted back from the newest
+        // snapshot held, plus what re-anchoring moved that the drawing has not followed yet.
+        let base = received(&clock) as f64 + alpha.clamp(-1.0, 2.0);
+        let time = base + receive_slip(&clock, -1.0, -1.0);
+        let identities = registry.call("all", &[]);
+        interpolator.call(
+            "draw_frame",
+            &[
+                identities,
+                time.to_variant(),
+                elapsed.min(0.25).to_variant(),
+            ],
+        );
+    }
+
+    /// `GSNetManager.flush_reconcile`: the replays waiting, unless they are held to a later frame.
+    #[func]
+    fn flush(&self, mut manager: Gd<Object>, free_usec: i64, most_usec: i64) {
+        crate::calls::hit("GSSimNetFrame.flush");
+        let waiting = manager.get("_pending_reconcile");
+        if !waiting.booleanize() {
+            return;
+        }
+        let (Some(mut receive), Some(mut roster)) =
+            (object(&manager, "_receive"), object(&manager, "_roster"))
+        else {
+            return;
+        };
+        let me = manager.to_variant();
+        let held = receive.call("replays_held", std::slice::from_ref(&me));
+        if held.booleanize() {
+            add(&mut manager, "_flushes_held", 1);
+            roster.call("hold_reconciles", &[me]);
+            return;
+        }
+        let started = usec();
+        let spare = manager.get("_reconcile_spare");
+        manager.set("_pending_reconcile", &spare);
+        roster.call("flush_reconciles", &[me.clone(), waiting.clone()]);
+        waiting.call("clear", &[]);
+        manager.set("_reconcile_spare", &waiting);
+        let spent = usec() - started;
+        receive.call(
+            "note_flush_cost",
+            &[
+                me,
+                spent.to_variant(),
+                free_usec.to_variant(),
+                most_usec.to_variant(),
+            ],
+        );
+    }
+
+    /// `GSNetManager._send_snapshots`. [param shared] is `GSNetIdentity.Authority.SHARED`.
+    #[func]
+    fn send_snapshots(
+        &self,
+        mut manager: Gd<Object>,
+        tick: i64,
+        identities: Variant,
+        phase: i64,
+        period: i64,
+        shared: i64,
+    ) {
+        crate::calls::hit("GSSimNetFrame.send_snapshots");
+        put_whole(&mut manager, "_last_snapshot_tick", tick);
+        let (Some(mut config), Some(mut budget), Some(mut interest)) = (
+            object(&manager, "config"),
+            object(&manager, "budget"),
+            object(&manager, "interest"),
+        ) else {
+            return;
+        };
+        let sends = manager.get("send_fn").call("is_valid", &[]).booleanize();
+        if !sends || (flag(&config, "skip_idle_snapshots") && !peer_due(&manager, phase, period)) {
+            manager.emit_signal("snapshot_sent", &[tick.to_variant(), 0.to_variant()]);
+            return;
+        }
+        // The clock read once for the whole snapshot, for interest's cache and every rate limit:
+        // read per peer, two peers either side of a millisecond could be answered differently.
+        let rate = whole(&config, "tick_rate");
+        let now_ms = if flag(&config, "snapshot_clock_from_tick") && rate != 0 {
+            tick * 1000 / rate
+        } else {
+            Time::singleton().get_ticks_msec() as i64
+        };
+        let mut context = VarDictionary::new();
+        context.set("tick", tick);
+        context.set("config", &config.to_variant());
+        context.set("now_ms", now_ms);
+        let context = context.to_variant();
+        // The budget's window too, until the snapshot is sent.
+        put_whole(&mut budget, "snapshot_now_ms", now_ms);
+        let started = usec();
+        let core = crate::net_glue::snapshot_core(&mut manager);
+        interest.set("native_core", &core);
+
+        // The core ranks a stock strategy itself and then reads positions itself. A strategy a game
+        // replaced is asked per peer, and until the thaw every answer is about one instant.
+        let ranks = interest.call("native_interest_ok", &[]).booleanize();
+        if !ranks {
+            freeze(&identities, true);
+        }
+        interest.call("_prepare", &[identities.clone(), context.clone()]);
+        if !ranks {
+            interest.call("index_snapshot", std::slice::from_ref(&identities));
+        }
+        let begin_at = usec();
+        add(&mut manager, "_ph_prepare_usec", begin_at - started);
+        add(&mut manager, "_ph_snapshots", 1);
+
+        // No world-wide baseline: with interest management no two peers were sent the same
+        // entities. The core keeps one per peer.
+        let mut ranking = VarDictionary::new();
+        if ranks {
+            let asked = interest.call("native_config", &[config.to_variant()]);
+            ranking = asked.try_to::<VarDictionary>().unwrap_or_default();
+            for name in ["starvation_ticks", "starvation_weight"] {
+                ranking.set(name, &budget.get(name));
+            }
+        }
+        core.call("set_interest", &[ranking.to_variant()]);
+        let every = int(&config.call("ticks_per_snapshot", &[]));
+        let window = whole(&config, "ack_window_snapshots") * every;
+        let threads = workers(&mut manager, &config);
+        let asked = PackedInt64Array::from(
+            &[
+                tick,
+                now_ms,
+                whole(&config, "mtu"),
+                tick - window,
+                threads,
+                shared,
+                READS_NATIVE,
+                i64::from(ranks),
+                int(&config.call("snapshot_part_cap", &[])),
+            ][..],
+        );
+        core.call("begin_snapshot", &[identities.clone(), asked.to_variant()]);
+        add(&mut manager, "_ph_begin_usec", usec() - begin_at);
+
+        let (phase, period) = (phase.to_variant(), period.to_variant());
+        let sent_to = if ranks {
+            manager.call("_send_ledger", &[core, phase, period, context])
+        } else {
+            let sent = manager.call(
+                "_send_ranked",
+                &[core, identities.clone(), phase, period, context],
+            );
+            let thaw_at = usec();
+            interest.call("index_snapshot", &[empty_like(&identities)]);
+            freeze(&identities, false);
+            add(&mut manager, "_ph_thaw_usec", usec() - thaw_at);
+            sent
+        };
+        put_whole(&mut budget, "snapshot_now_ms", -1);
+        manager.emit_signal("snapshot_sent", &[tick.to_variant(), sent_to]);
+    }
+
+    /// `GSNetManager._ledger_apply`: what the core built for every peer, sent and counted.
+    /// [param budget_script] and [param probe] are the `GSNetBudget` and `GSNetCostProbe` scripts.
+    #[func]
+    fn ledger_apply(
+        &self,
+        mut manager: Gd<Object>,
+        result: Variant,
+        context: Variant,
+        mut budget_script: Gd<Object>,
+        mut probe: Gd<Object>,
+        unreliable: i64,
+    ) {
+        crate::calls::hit("GSSimNetFrame.ledger_apply");
+        let (Some(mut config), Some(mut interest), Some(mut stats)) = (
+            object(&manager, "config"),
+            object(&manager, "interest"),
+            object(&manager, "stats"),
+        ) else {
+            return;
+        };
+        let row = |i: i64| -> PackedInt64Array { at(&result, i).try_to().unwrap_or_default() };
+        for edge in row(3).as_slice().chunks_exact(5) {
+            budget_script.call(
+                "log_starving",
+                &[
+                    edge[0].to_variant(),
+                    (edge[1] != 0).to_variant(),
+                    edge[2].to_variant(),
+                    edge[3].to_variant(),
+                    config.get("per_client_budget"),
+                    edge[4].to_variant(),
+                ],
+            );
+        }
+        let caps = row(4);
+        if !caps.is_empty() {
+            let cap = config.call("entity_cap", &[]);
+            for capped in caps.as_slice().chunks_exact(2) {
+                interest.call(
+                    "note_cap",
+                    &[
+                        capped[0].to_variant(),
+                        capped[1].to_variant(),
+                        cap.clone(),
+                        context.clone(),
+                    ],
+                );
+            }
+        }
+        let totals = row(2);
+        let totals = totals.as_slice();
+        if totals.len() < 9 {
+            return;
+        }
+        add(&mut manager, "snapshots_split", totals[0]);
+        add(&mut manager, "unchanged_listed", totals[1]);
+        add(&mut manager, "unchanged_bytes_saved", totals[2]);
+        add(&mut manager, "input_leads_sent", totals[3]);
+        if totals[4] >= 0 && !flag(&manager, "_warned_oversize") {
+            manager.call(
+                "_warn_oversize",
+                &[totals[4].to_variant(), totals[5].to_variant()],
+            );
+        }
+        let largest = whole(&manager, "largest_part_bytes").max(totals[6]);
+        put_whole(&mut manager, "largest_part_bytes", largest);
+        let to = row(0);
+        if to.is_empty() {
+            return;
+        }
+        crate::net_packets::sent(&mut stats, totals[7], to.len() as i64, totals[8]);
+        let payloads = at(&result, 1);
+        let send = manager.get("send_fn");
+        for (i, peer) in to.as_slice().iter().enumerate() {
+            let payload = at(&payloads, i as i64);
+            send.call(
+                "call",
+                &[peer.to_variant(), payload.clone(), unreliable.to_variant()],
+            );
+            let name = StringName::from("snapshot").to_variant();
+            note_probe(&mut probe, &name, true, len(&payload));
+        }
+    }
+}
+
+/// Whether any peer gets this snapshot: one at all, or, staggered, one whose id falls on the phase.
+fn peer_due(manager: &Gd<Object>, phase: i64, period: i64) -> bool {
+    let peers = manager.get("_peers");
+    if phase < 0 {
+        return peers.booleanize();
+    }
+    period > 0 && (0..len(&peers)).any(|i| int(&at(&peers, i)).rem_euclid(period) == phase)
+}

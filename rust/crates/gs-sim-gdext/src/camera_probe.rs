@@ -7,7 +7,17 @@ use gs_sim_math::Vec3;
 use gs_sim_present::camera_arm::{Arm, Tuning};
 
 use crate::camera_sweep::Sweep;
+use crate::game_frame::float;
 use crate::names::{held, names, read};
+use crate::stock::Stock;
+
+/// What a game's own boom may change of a frame.
+static BOOM: Stock = Stock::new(
+    "gs_camera_boom.gd",
+    &["wanted_local", "wanted_global", "place"],
+);
+const WANTED: u32 = 3;
+const PLACE: u32 = 4;
 
 names!(Keys {
     world,
@@ -90,6 +100,44 @@ impl GSSimCameraProbe {
             }
         }
         length
+    }
+
+    /// A frame of [param boom], a `GSCameraBoom`: where it wants its camera, and [method place] with its [param probe].
+    /// With [param own_frame] it is the node's own frame, which does nothing with `auto_place` off.
+    #[func(gd_self)]
+    fn boom(
+        this: Gd<Self>,
+        mut boom: Gd<Node3D>,
+        mut probe: Gd<RefCounted>,
+        delta: f64,
+        own_frame: bool,
+    ) {
+        crate::calls::hit("GSSimCameraProbe.boom");
+        if own_frame && !boom.get("auto_place").booleanize() {
+            return;
+        }
+        let own = BOOM.own(&boom);
+        if own_frame && own & PLACE != 0 {
+            boom.call("place", &[delta.to_variant()]);
+            return;
+        }
+        if !boom.is_inside_tree() {
+            return;
+        }
+        if probe.get("world").is_nil() {
+            probe.set("world", &boom.get_world_3d().to_variant());
+        }
+        let wanted = if own & WANTED != 0 {
+            let wanted = boom.call("wanted_global", &[]);
+            wanted.try_to::<Vector3>().unwrap_or_default()
+        } else {
+            let part = |name: &str| float(&boom.get(name)) as f32;
+            let local = Vector3::new(part("side_offset"), 0.0, part("spring_length"));
+            boom.get_global_transform() * local + Vector3::UP * part("lift")
+        };
+        let hooked = probe.get("_hooked").booleanize();
+        let length = Self::place(this, probe, boom.clone(), wanted, delta, hooked);
+        boom.set("_length", &length.to_variant());
     }
 
     /// Forgets the eased distance.

@@ -133,6 +133,28 @@ impl GSSimFpsDrive {
         controller.set("current_command", &command.to_variant());
     }
 
+    /// A tick of [param controller] by its own `begin_tick`, motor and `end_tick`, for one whose class or game keeps them.
+    #[func(gd_self)]
+    fn own_tick(_this: Gd<Self>, mut controller: Obj, tick: i64, delta: f64, timed: bool) {
+        crate::calls::hit("GSSimFpsDrive.own_tick");
+        let args = [tick.to_variant(), delta.to_variant()];
+        if !controller.call("begin_tick", &args).booleanize() {
+            return;
+        }
+        if let Some(mut motor) = obj(&controller, "motor") {
+            let step = [
+                controller.get("state"),
+                controller.get("current_command"),
+                delta.to_variant(),
+            ];
+            motor.call("simulate", &step);
+        }
+        if timed {
+            controller.call("_lap_ctrl", &[2i64.to_variant(), 0i64.to_variant()]);
+        }
+        controller.call("end_tick", &args);
+    }
+
     /// `simulate_tick` of [param controller] through [param walker], a `gs_fps_roster_walk.gd`; false, and nothing
     /// happened, when this tick is the controller's own to run.
     #[func(gd_self)]

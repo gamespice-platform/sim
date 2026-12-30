@@ -24,19 +24,19 @@ pub struct GSSimNetGlue {
     cut: Option<(f64, String)>,
 }
 
-fn int(v: &Variant) -> i64 {
+pub(crate) fn int(v: &Variant) -> i64 {
     v.try_to::<i64>().unwrap_or_default()
 }
 
-fn len(v: &Variant) -> i64 {
+pub(crate) fn len(v: &Variant) -> i64 {
     int(&v.call("size", &[]))
 }
 
-fn at(v: &Variant, i: i64) -> Variant {
+pub(crate) fn at(v: &Variant, i: i64) -> Variant {
     v.call("get", &[i.to_variant()])
 }
 
-fn prop(v: &Variant, name: &str) -> Variant {
+pub(crate) fn prop(v: &Variant, name: &str) -> Variant {
     v.call("get", &[StringName::from(name).to_variant()])
 }
 
@@ -44,36 +44,59 @@ fn set_prop(v: &Variant, name: &str, value: &Variant) {
     v.call("set", &[StringName::from(name).to_variant(), value.clone()]);
 }
 
-fn add(o: &mut Gd<Object>, name: &str, by: i64) {
+pub(crate) fn add(o: &mut Gd<Object>, name: &str, by: i64) {
     let v = int(&o.get(name)) + by;
     o.set(name, &v.to_variant());
 }
 
-fn usec() -> i64 {
+pub(crate) fn whole(o: &Gd<Object>, name: &str) -> i64 {
+    int(&o.get(name))
+}
+
+pub(crate) fn flag(o: &Gd<Object>, name: &str) -> bool {
+    o.get(name).booleanize()
+}
+
+pub(crate) fn usec() -> i64 {
     Time::singleton().get_ticks_usec() as i64
 }
 
 /// The first `size` elements of `typed` emptied out: an array of its element type to fill.
-fn empty_like(typed: &Variant) -> Variant {
+pub(crate) fn empty_like(typed: &Variant) -> Variant {
     let out = typed.call("duplicate", &[]);
     out.call("clear", &[]);
     out
 }
 
 // `code` is a `GSError.CODE_*`, which is a String: it is passed through, never converted.
-fn fail(result: &mut Gd<Object>, code: &Variant, message: &str) -> Variant {
+pub(crate) fn fail(result: &mut Gd<Object>, code: &Variant, message: &str) -> Variant {
     result.call("fail", &[code.clone(), message.to_variant()])
 }
 
-fn fail_with(result: &mut Gd<Object>, code: &Variant, message: &str, detail: &str) -> Variant {
+pub(crate) fn fail_with(
+    result: &mut Gd<Object>,
+    code: &Variant,
+    message: &str,
+    detail: &str,
+) -> Variant {
     result.call(
         "fail",
         &[code.clone(), message.to_variant(), detail.to_variant()],
     )
 }
 
-fn success(result: &mut Gd<Object>, value: &Variant) -> Variant {
+pub(crate) fn success(result: &mut Gd<Object>, value: &Variant) -> Variant {
     result.call("success", std::slice::from_ref(value))
+}
+
+/// The manager's snapshot core, made on first use.
+pub(crate) fn snapshot_core(manager: &mut Gd<Object>) -> Variant {
+    if manager.get("_native").is_nil() {
+        let made = ClassDb::singleton().instantiate("GSSimNetCore");
+        manager.set("_native", &made);
+        manager.set("_native_note", &"on (GameSpice Sim)".to_variant());
+    }
+    manager.get("_native")
 }
 
 fn id_in(registry: &mut Gd<Object>, name: &Variant) -> i64 {
@@ -161,12 +184,7 @@ impl GSSimNetGlue {
     #[func]
     fn core_for_snapshot(&self, mut manager: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimNetGlue.core_for_snapshot");
-        if manager.get("_native").is_nil() {
-            let made = ClassDb::singleton().instantiate("GSSimNetCore");
-            manager.set("_native", &made);
-            manager.set("_native_note", &"on (GameSpice Sim)".to_variant());
-        }
-        manager.get("_native")
+        snapshot_core(&mut manager)
     }
 
     /// A peer's first acknowledgement: what it missed for longer than `window` is sent again.

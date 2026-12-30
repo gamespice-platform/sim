@@ -221,6 +221,23 @@ impl GSSimCameraFade {
         this.bind_mut().step(&fade, roots, delta)
     }
 
+    /// The node's own frame: [method update] from the camera it hangs off to its focus, or from the camera to itself.
+    #[func(gd_self)]
+    fn frame(this: Gd<Self>, fade: Gd<Node>, delta: f64, hooked: bool) {
+        crate::calls::hit("GSSimCameraFade.frame");
+        let Some(camera) = fade.get_parent().and_then(|p| p.try_cast::<Node3D>().ok()) else {
+            return;
+        };
+        if !camera.is_inside_tree() {
+            return;
+        }
+        let at = camera.get_global_position();
+        let focus = fade.get("focus").try_to::<Option<Gd<Node3D>>>();
+        let focus = focus.ok().flatten().filter(|f| f.is_inside_tree());
+        let to = focus.map_or(at, |f| f.get_global_position());
+        Self::update(this, fade, camera.get_world_3d(), at, to, delta, hooked);
+    }
+
     /// The stock test of `bodies_fn`'s characters alone, into [param wanted] (body to amount): what a subclass's
     /// `_analytic` gets from its `super()`.
     #[func]
