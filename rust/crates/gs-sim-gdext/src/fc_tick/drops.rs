@@ -102,6 +102,19 @@ impl GSSimFcDrops {
         mirror_taken(&mut drops, id, taker);
     }
 
+    /// A drop is drawn: its burst, settling and flight step from now on, by a child of `drops` made with the first one.
+    #[func]
+    fn animate(&self, mut drops: Gd<Node>) {
+        crate::calls::hit("GSSimFcDrops.animate");
+        if let Some(mut frame) = drops.get_node_or_null(DROP_FRAME) {
+            frame.set_process(true);
+            return;
+        }
+        let mut frame = GSSimFcDropFrame::new_alloc();
+        frame.set_name(DROP_FRAME);
+        drops.add_child(&frame);
+    }
+
     /// The field's wants_fn: whether `taker` wants `pickup`.
     #[func]
     fn wants(&self, taker: i64, pickup: Gd<Object>, drops: Gd<Object>) -> bool {
@@ -127,6 +140,9 @@ impl GSSimFcDrops {
         lacks(&entry, health)
     }
 }
+
+/// The name of the node that steps the drawn drops.
+const DROP_FRAME: &str = "DropFrame";
 
 /// The frame of the drawn drops: a child of fc_drops.gd that ages and moves its rows, a taken one flying to where its
 /// taker is. It is told to process with a drop's drawing, and stops by itself once none is drawn.
