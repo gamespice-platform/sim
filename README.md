@@ -40,6 +40,9 @@ Design and numbers: [docs/design.md](docs/design.md). Writing a native twin and 
 ## Documentation
 
 - [`docs/native-ci.md`](docs/native-ci.md): Native build, CI and release.
+- [`docs/api-levels.md`](docs/api-levels.md): What each LEVEL in gs_sim_api.gd added.
+- [`docs/design.md`](docs/design.md): Native (Rust, GDExtension) twins of hot script code in the Gamespice family, one module per job.
+- [`docs/web.md`](docs/web.md): Status: works, being shipped (decided 2026-11-13).
 
 ## Used by
 

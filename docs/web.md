@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # GameSpice Sim on the web
 
 **Status: works, being shipped (decided 2026-11-13).** The real gs-sim extension, with all its modules, loads and runs in a Godot 4.7.2 web export built from the single-threaded dlink template. Its native paths are 3 to 7 times faster than the script twins in the browser, and their bytes equal the script's on wasm too. The script path stays as the complete fallback: every module has a script twin that produces the same bytes, and a web export without the side module runs it.
