@@ -69,7 +69,7 @@ mod hazards;
     feature = "threat",
     feature = "brain"
 ))]
-mod horde;
+pub(crate) mod horde;
 #[cfg(feature = "volumes")]
 mod mechanics;
 #[cfg(all(

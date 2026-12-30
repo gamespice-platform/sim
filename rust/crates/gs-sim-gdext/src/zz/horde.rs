@@ -59,6 +59,12 @@ fn zombies(horde: &Gd<Object>) -> Vec<Gd<Object>> {
     object(horde.get("spawner")).map_or_else(Vec::new, |spawner| npc::living(&spawner))
 }
 
+/// How many living zombies of `horde` are not sleepers still sitting.
+pub(crate) fn left(horde: &Gd<Object>) -> i64 {
+    let up = zombies(horde).into_iter().filter(|zombie| !sits(zombie));
+    up.count() as i64
+}
+
 /// A sleeper that has not been woken.
 fn sits(zombie: &Gd<Object>) -> bool {
     is_sleeper(zombie) && is_sitting(zombie)
@@ -109,7 +115,7 @@ fn standing(survivors: &VarDictionary) -> impl Iterator<Item = (Variant, VarDict
 }
 
 /// `ZzGame.can_be_harmed`: not shielded, and not behind the loading cover the game's gate knows of.
-fn can_be_harmed(player: &Gd<Object>, id: &Variant, now: f64, gate: &Callable) -> bool {
+pub(crate) fn can_be_harmed(player: &Gd<Object>, id: &Variant, now: f64, gate: &Callable) -> bool {
     now >= read::<f64>(player, "shield_until")
         && (!gate.is_valid() || gate.call(std::slice::from_ref(id)).booleanize())
 }
@@ -252,22 +258,17 @@ impl GSSimZzHorde {
         };
         found.clear();
         survivors.clear();
-        let Some(mut game) = object(horde.get("game")) else {
+        let Some(game) = object(horde.get("game")) else {
             return;
         };
-        let grace = object(game.get("grace"))
-            .is_some_and(|mut grace| grace.call("is_active", &[]).booleanize());
+        let grace = object(game.get("grace")).is_some_and(|grace| read::<bool>(&grace, "_active"));
         let gate: Callable = game
             .get("harm_gate")
             .try_to()
             .unwrap_or_else(|_| Callable::invalid());
-        let now: f64 = game.call("now", &[]).try_to().unwrap_or(0.0);
+        let now = crate::zz_asks::now(&game);
         let biled = table(&horde, "_bile");
-        let Ok(players) = game.call("survivors", &[]).try_to::<AnyArray>() else {
-            return;
-        };
-
-        for player in players.iter_shared().filter_map(object) {
+        for player in crate::zz_asks::survivors(&game) {
             let name: StringName = read(&player, "player_id");
             let id = name.to_variant();
             let Some(state) = object(player.get("controller")).and_then(|c| motor_state(&c)) else {
@@ -510,8 +511,7 @@ impl GSSimZzHorde {
     #[func]
     fn left(&self, horde: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimZzHorde.left");
-        let up = zombies(&horde).into_iter().filter(|zombie| !sits(zombie));
-        up.count() as i64
+        left(&horde)
     }
 
     /// The ids of [param survivors] (`ZzHorde._survivors`) alive.

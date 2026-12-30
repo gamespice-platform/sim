@@ -5,10 +5,9 @@ use godot::builtin::VarDictionary;
 use godot::prelude::*;
 
 use crate::director_waves::{self, HORDE, ROUNDS};
+use crate::zz_asks;
 
 type Obj = Gd<Object>;
-
-const SURVIVORS: i64 = 1;
 
 fn obj(of: &Obj, name: &str) -> Option<Obj> {
     of.get(name)
@@ -32,40 +31,6 @@ fn whole(of: &Obj, name: &str) -> i64 {
     int(&of.get(name))
 }
 
-/// Survivors alive, playing and harmable; at least one. `can_be_harmed` is the game's gate, asked by name.
-fn team(game: &mut Obj) -> i64 {
-    let Some(mut roster) = obj(game, "roster") else {
-        return 1;
-    };
-    let on = roster.call(
-        "on_side",
-        &[
-            game.get("players"),
-            game.get("sides"),
-            SURVIVORS.to_variant(),
-        ],
-    );
-    let mut n = 0;
-    for i in 0..int(&on.call("size", &[])) {
-        let Ok(player) = on.call("get", &[i.to_variant()]).try_to::<Obj>() else {
-            continue;
-        };
-        if player.get("watching").booleanize() {
-            continue;
-        }
-        if !player.clone().call("is_alive", &[]).booleanize() {
-            continue;
-        }
-        if game
-            .call("can_be_harmed", &[player.get("player_id")])
-            .booleanize()
-        {
-            n += 1;
-        }
-    }
-    n.max(1)
-}
-
 fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj) {
     let refused = whole(horde, "refused_wave");
     if refused > 0 {
@@ -76,10 +41,9 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
     }
     let index = whole(waves, "index");
     horde.set("wave_index", &index.to_variant());
-    survival.call("_note_wave", &[index.to_variant()]);
     let count = num(waves, "count");
     let ramp = ((index - 1) as f64 / (count - 1.0).max(1.0)).clamp(0.0, 1.0);
-    let Some(mut config) = obj(game, "config") else {
+    let Some(config) = obj(game, "config") else {
         return;
     };
     let id = game
@@ -98,11 +62,10 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
         .map_or_else(|| num(&config, "wave_alive_share"), |v| real(&v))
         .clamp(0.1, 1.0);
     let share = base + (1.0 - base) * (ramp * ramp);
-    let cap = config.call("commons_cap", &[team(game).to_variant()]);
-    let wave_room = (real(&cap) * share) as i64;
+    let cap = zz_asks::commons_cap(&config, zz_asks::team(game));
+    let wave_room = (cap as f64 * share) as i64;
     horde.set("wave_room", &wave_room.to_variant());
-    let room =
-        wave_room - int(&horde.call("commons", &[])) - int(&horde.call("pending_commons", &[]));
+    let room = wave_room - zz_asks::commons(horde) - zz_asks::pending_commons(horde);
     let n = director_waves::take(waves, room);
     if n > 0 {
         let queued = int(&horde.call("spawn_wave", &[n.to_variant()]));
@@ -120,7 +83,7 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
     }
     let brutes = whole(survival, "_brutes_owed");
     if brutes > 0 {
-        let total = int(&survival.call("_brutes_total", &[]));
+        let total = whole(survival, "_brutes_this_wave");
         if progress >= 1.0 / 3.0 * (total - brutes + 1) as f64 {
             let wave = StringName::from("wave").to_variant();
             let made = horde.call("spawn_brute", &[Vector3::INF.to_variant(), wave]);
@@ -173,14 +136,14 @@ impl GSSimZzWaves {
         };
         let time = num(&survival, "_time") + delta;
         survival.set("_time", &time.to_variant());
-        let mut alive = int(&horde.call("wave_alive", &[]));
+        let mut alive = zz_asks::wave_alive(&horde);
         if whole(&waves, "style") == ROUNDS
             && whole(&waves, "stage") == HORDE
-            && int(&horde.call("wave_brutes", &[])) > 0
+            && zz_asks::wave_brutes(&horde) > 0
         {
             alive = alive.max(whole(&waves, "straggler_count") + 1);
         }
-        let n = team(&mut game);
+        let n = zz_asks::team(&game);
         director_waves::tick(&waves, delta, alive, n);
         if whole(&waves, "stage") != HORDE {
             return;

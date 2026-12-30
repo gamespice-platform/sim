@@ -1158,6 +1158,8 @@ mod zz_after;
 ))]
 mod zz_arms;
 #[cfg(feature = "zombie")]
+mod zz_asks;
+#[cfg(feature = "zombie")]
 mod zz_ballistics;
 #[cfg(feature = "survivors")]
 mod zz_bodies;

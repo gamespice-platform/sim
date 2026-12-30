@@ -81,7 +81,7 @@ fn inside(boxes: &[(Vector3, Vector3)], feet: Vector3) -> bool {
 }
 
 /// The players of `side`, in the dictionary's order.
-fn on(players: &AnyDictionary, sides: &AnyDictionary, side: i64) -> Vec<Gd<Object>> {
+pub(crate) fn on(players: &AnyDictionary, sides: &AnyDictionary, side: i64) -> Vec<Gd<Object>> {
     players
         .iter_shared()
         .filter(|(id, _)| {

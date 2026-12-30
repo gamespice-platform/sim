@@ -910,7 +910,7 @@ impl GSSimZzTicks {
 
     /// `ZzNavNotes.update`: forgets zombies not asked about for a while, and reads which chokes are overrun.
     #[func]
-    fn nav_notes_update(mut notes: Obj, delta: f64, mut horde: Obj, ready: i64) {
+    pub(crate) fn nav_notes_update(mut notes: Obj, delta: f64, mut horde: Obj, ready: i64) {
         crate::calls::hit("GSSimZzTicks.nav_notes_update");
         let time = num(&notes, "_time") + delta;
         notes.set("_time", &time.to_variant());
