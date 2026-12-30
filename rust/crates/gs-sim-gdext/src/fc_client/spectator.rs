@@ -24,7 +24,7 @@ names! {
     // The player.
     player_id, is_alive, camera, body_mesh, controller, tunables, mouse_sensitivity, weapons, view_model,
     // The HUD, the death eyes, the prompt and the helpers.
-    drop_click_notice, roam_hint, use_hint, blood_dead, running, pose, headshot, aim_from, r#use, in_reach, label,
+    drop_click_notice, roam_hint, use_hint, blood_dead, running, pose, headshot, aim_from, r#use, in_reach,
     is_active, is_playing, update_panel, clip, pickup_view, fc_replay_camera,
 }
 
@@ -333,7 +333,7 @@ impl GSSimFcSpectator {
             self.free_space = if camera.is_inside_tree() {
                 camera
                     .get_world_3d()
-                    .and_then(|mut w| w.get_direct_space_state())
+                    .and_then(|w| w.get_direct_space_state())
             } else {
                 None
             };
