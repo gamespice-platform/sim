@@ -3,11 +3,12 @@
 
 use std::collections::HashMap;
 
-use godot::classes::{AudioStream, AudioStreamPlayer3D, Time};
+use godot::classes::{AudioStream, Time};
 use godot::global::{randf_range, randi};
 use godot::prelude::*;
 
 use crate::ground_names::GroundNames;
+use crate::shot_play::voice_of;
 
 /// Shortest gap between two world impacts of one shooter, ms: a shotgun's pellets land in one frame.
 const GAP_MSEC: i64 = 30;
@@ -170,21 +171,4 @@ impl Impacts {
         let played = take.copy.clone().unwrap_or_else(|| take.stream.clone());
         Some((take.stream.clone(), played))
     }
-}
-
-/// A voice of `owner` (its `_voices`): an idle one, a new one under `cap`, else the oldest, cut off.
-fn voice_of(owner: &mut Gd<Node3D>, cap: usize) -> Option<Gd<AudioStreamPlayer3D>> {
-    let mut voices: Array<Gd<AudioStreamPlayer3D>> = owner.get("_voices").try_to().ok()?;
-    if let Some(idle) = voices
-        .iter_shared()
-        .find(|v| v.is_instance_valid() && !v.is_playing())
-    {
-        return Some(idle);
-    }
-    if voices.len() < cap {
-        return owner.call("_make_voice", &[]).try_to().ok();
-    }
-    let oldest = voices.pop_front().filter(Gd::is_instance_valid)?;
-    voices.push(&oldest);
-    Some(oldest)
 }

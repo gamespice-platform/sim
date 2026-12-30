@@ -33,6 +33,8 @@ thread_local! {
 #[derive(GodotClass)]
 #[class(init, base = RefCounted)]
 pub struct GSSimShotFrame {
+    /// What gs-audio said of each recording, for `voice` ([`crate::shot_play`]).
+    pub(crate) decoded: crate::shot_play::Decoded,
     _base: Base<RefCounted>,
 }
 

@@ -608,6 +608,7 @@ mod shot_effects;
 mod shot_frame;
 #[cfg(feature = "audio")]
 mod shot_impacts;
+mod shot_play;
 #[cfg(feature = "audio")]
 mod shot_player;
 #[cfg(feature = "weather")]
