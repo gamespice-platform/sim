@@ -10,13 +10,22 @@ use gs_sim_math::Vec3;
 use gs_sim_senses::prey::{Hit, Reach, nearest_sq, within};
 
 use crate::gs_npc::ticks;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, read_array, write};
 use crate::stock::Stock;
 
 names!(Keys {
     spawner = "_spawner",
     native_fed,
     object_fed,
+    perception = "_perception",
+    listed = "_candidates",
+    rows,
+    packed,
+    positions,
+    names,
+    position,
+    id,
+    d,
 });
 
 thread_local! {
@@ -127,7 +136,7 @@ impl GSSimPrey {
 
     /// `GSNpcPrey.feed`: hands `of`'s spawner this tick's candidates, as columns when every row has one faction.
     #[func(gd_self)]
-    fn feed(mut this: Gd<Self>, of: Gd<Object>, list: AnyArray, candidate: Gd<Script>) {
+    pub(crate) fn feed(mut this: Gd<Self>, of: Gd<Object>, list: AnyArray, candidate: Gd<Script>) {
         crate::calls::hit("GSSimPrey.feed");
         let gathered = this
             .bind_mut()
@@ -143,7 +152,7 @@ impl GSSimPrey {
 
     /// [method feed] from the 3D nodes of `group`: each by its name, where it is.
     #[func(gd_self)]
-    fn feed_group(
+    pub(crate) fn feed_group(
         mut this: Gd<Self>,
         of: Gd<Object>,
         tree: Option<Gd<SceneTree>>,
@@ -209,6 +218,29 @@ impl GSSimPrey {
         within(list, &reach, &mut self.hits);
         self.distances = self.hits.iter().map(|h| f64::from(h.distance)).collect();
         self.hits.iter().map(|h| h.index).collect()
+    }
+
+    /// `GSNpcPrey.targets_within` of `prey`: whom an attack from `from` reaches, nearest first, as `{id, position, d}`:
+    /// within `radius` metres on the ground and `height` up or down, and ahead by at least the cosine `cone` when that
+    /// is above -1.5.
+    #[func]
+    fn targets_within(
+        prey: Gd<Object>,
+        from: Vector3,
+        forward: Vector3,
+        radius: f64,
+        height: f64,
+        cone: f64,
+    ) -> VarArray {
+        crate::calls::hit("GSSimPrey.targets_within");
+        let reach = Reach {
+            from: v3(from),
+            forward: v3(forward),
+            radius,
+            height,
+            cone,
+        };
+        targets(&prey, &reach)
     }
 
     /// The horizontal distance of each hit of the last [method within], in its order.
@@ -303,6 +335,49 @@ fn fed(mut of: Gd<Object>, k: &Keys, counter: &StringName) -> Option<Gd<Object>>
     let n = read::<i64>(&of, counter) + 1;
     write(&mut of, counter, n);
     held(&of, &k.spawner)
+}
+
+/// Whom of `prey`'s spawner's candidates `reach` holds, nearest first, as `{id, position, d}`. A missing candidate is
+/// infinitely far.
+pub(crate) fn targets(prey: &Gd<Object>, reach: &Reach) -> VarArray {
+    KEYS.with(|k| {
+        let Some(spawner) = held::<Object>(prey, &k.spawner) else {
+            return VarArray::new();
+        };
+        let Some(perception) = held::<Object>(&spawner, &k.perception) else {
+            return VarArray::new();
+        };
+        let packed = if read::<bool>(&perception, &k.rows) {
+            held::<Object>(&perception, &k.packed)
+        } else {
+            None
+        };
+        let (ids, places): (Vec<Variant>, Vec<Vector3>) = match packed {
+            Some(packed) => (
+                read_array(&packed, &k.names).iter_shared().collect(),
+                read::<PackedVector3Array>(&packed, &k.positions).to_vec(),
+            ),
+            None => read_array(&spawner, &k.listed)
+                .iter_shared()
+                .map(|c| match c.try_to::<Gd<Object>>() {
+                    Ok(c) => (c.get(&k.id), read::<Vector3>(&c, &k.position)),
+                    Err(_) => (Variant::nil(), Vector3::splat(f32::INFINITY)),
+                })
+                .unzip(),
+        };
+        let mut hits = Vec::new();
+        within(places.iter().copied().map(v3), reach, &mut hits);
+        hits.iter()
+            .filter_map(|hit| {
+                let i = usize::try_from(hit.index).ok()?;
+                let mut row = VarDictionary::new();
+                row.set(&k.id, ids.get(i)?);
+                row.set(&k.position, places[i]);
+                row.set(&k.d, f64::from(hit.distance));
+                Some(row.to_variant())
+            })
+            .collect()
+    })
 }
 
 /// `GSNpcPrey.as_objects`, at its own faction and loudness.

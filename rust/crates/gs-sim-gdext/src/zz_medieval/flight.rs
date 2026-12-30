@@ -5,6 +5,7 @@ use godot::prelude::*;
 
 use super::arms::facing;
 use crate::names::{names, read, write};
+use crate::stock::Stock;
 
 names!(FlightNames {
     velocity,
@@ -15,11 +16,14 @@ names!(FlightNames {
     mask,
     age = "_age",
     land = "_land",
+    step,
 });
 
 thread_local! {
     static KEYS: FlightNames = FlightNames::default();
 }
+
+static FLIGHT: Stock = Stock::new("zz_projectile_flight.gd", &["step"]);
 
 /// `ZzProjectileFlight.GRAVITY`.
 const GRAVITY: f64 = 9.8;
@@ -39,6 +43,56 @@ fn hit(flight: &Gd<Node3D>, from: Vector3, to: Vector3, mask: u32) -> Option<[Va
     ])
 }
 
+/// A drawn frame of `flight`: its own `step` when its class has one.
+pub(super) fn frame(mut flight: Gd<Node3D>, dt: f64) {
+    if FLIGHT.own(&flight) == 0 {
+        step(flight, dt);
+    } else {
+        KEYS.with(|k| flight.call(&k.step, &[dt.to_variant()]));
+    }
+}
+
+fn step(mut flight: Gd<Node3D>, dt: f64) {
+    KEYS.with(|k| {
+        let age = read::<f64>(&flight, &k.age) + dt;
+        write(&mut flight, &k.age, age);
+        let stuck = read::<bool>(&flight, &k.stuck);
+        let kept = if stuck { &k.stuck_for } else { &k.life };
+        if age > read::<f64>(&flight, kept) {
+            flight.queue_free();
+            return;
+        }
+        if stuck {
+            return;
+        }
+        let mut velocity = read::<Vector3>(&flight, &k.velocity);
+        velocity.y -= (GRAVITY * read::<f64>(&flight, &k.gravity_scale) * dt) as f32;
+        write(&mut flight, &k.velocity, velocity);
+        let from = flight.get_global_position();
+        let to = from + velocity * dt as f32;
+        let mask = u32::try_from(read::<i64>(&flight, &k.mask)).unwrap_or(0);
+        if mask != 0
+            && flight.is_inside_tree()
+            && let Some(met) = hit(&flight, from, to, mask)
+        {
+            flight.call(&k.land, &met);
+            return;
+        }
+        let mut at = flight.get_global_transform();
+        at.origin = to;
+        if velocity.length_squared() > 0.01 {
+            let dir = velocity.normalized();
+            let up = if dir.y.abs() < 0.99 {
+                Vector3::UP
+            } else {
+                Vector3::RIGHT
+            };
+            at.basis = facing(dir, up).scaled(at.basis.get_scale());
+        }
+        flight.set_global_transform(at);
+    });
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimMedievalFlight {}
@@ -47,45 +101,8 @@ pub struct GSSimMedievalFlight {}
 impl GSSimMedievalFlight {
     /// Flies a `ZzProjectileFlight` on by `dt` seconds, or lets it age where it stuck.
     #[func]
-    fn step(mut flight: Gd<Node3D>, dt: f64) {
+    fn step(flight: Gd<Node3D>, dt: f64) {
         crate::calls::hit("GSSimMedievalFlight.step");
-        KEYS.with(|k| {
-            let age = read::<f64>(&flight, &k.age) + dt;
-            write(&mut flight, &k.age, age);
-            let stuck = read::<bool>(&flight, &k.stuck);
-            let kept = if stuck { &k.stuck_for } else { &k.life };
-            if age > read::<f64>(&flight, kept) {
-                flight.queue_free();
-                return;
-            }
-            if stuck {
-                return;
-            }
-            let mut velocity = read::<Vector3>(&flight, &k.velocity);
-            velocity.y -= (GRAVITY * read::<f64>(&flight, &k.gravity_scale) * dt) as f32;
-            write(&mut flight, &k.velocity, velocity);
-            let from = flight.get_global_position();
-            let to = from + velocity * dt as f32;
-            let mask = u32::try_from(read::<i64>(&flight, &k.mask)).unwrap_or(0);
-            if mask != 0
-                && flight.is_inside_tree()
-                && let Some(met) = hit(&flight, from, to, mask)
-            {
-                flight.call(&k.land, &met);
-                return;
-            }
-            let mut at = flight.get_global_transform();
-            at.origin = to;
-            if velocity.length_squared() > 0.01 {
-                let dir = velocity.normalized();
-                let up = if dir.y.abs() < 0.99 {
-                    Vector3::UP
-                } else {
-                    Vector3::RIGHT
-                };
-                at.basis = facing(dir, up).scaled(at.basis.get_scale());
-            }
-            flight.set_global_transform(at);
-        });
+        step(flight, dt);
     }
 }

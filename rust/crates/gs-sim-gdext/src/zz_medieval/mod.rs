@@ -4,6 +4,7 @@ mod anim;
 mod arms;
 mod cord;
 mod flight;
+mod frame;
 mod held;
 
 use godot::builtin::VarDictionary;

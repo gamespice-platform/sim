@@ -1056,6 +1056,8 @@ mod world;
 #[cfg(feature = "world_hold")]
 mod world_reload;
 
+#[cfg(all(feature = "prey", feature = "npc_ai_think"))]
+mod pack_clock;
 #[cfg(any(feature = "creature", feature = "survivors"))]
 mod pack_factor;
 #[cfg(feature = "survivors")]

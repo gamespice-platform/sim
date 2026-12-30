@@ -389,3 +389,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 384 | `GSSimShotFrame.use_shot`, `.use_seen`, `.report`, `.smoke`, `.smoke_on`: fc-weapons' whole shot, its report, layered sound, crowd limit and barrel smoke, in one call |
 | 385 | `GSSimMapVolumes.step(owner, bodies)` and `step_world(world, bodies)`, `GSSimMapFilter`: the whole tick of a map is native, script runs only for an entry, an exit and an output that fires |
 | 386 | `GSSimShotCrowd.used`: one use of a gun on the shot crowd, its class rows, its pooled GameSpice FX flash and what it hit, picked in Rust; `GSSimShotFrame` draws its shots through it without a script step |
+| 387 | `GSSimPackClock` (npc-bugged-up and zz-historical-monsters tick and prey), `GSSimMedievalFrame` (zz-medieval-weapons frames), `GSSimPrey.targets_within` |

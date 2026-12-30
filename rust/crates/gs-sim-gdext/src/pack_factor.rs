@@ -1,4 +1,5 @@
-//! A pack monster's `speed_scale` and `attack_scale` (game-zombie-zone's `zz_pack_body.gd`), read off the lost limbs
+//! A pack monster's `speed_scale` and `attack_scale` (zz-historical-monsters' `zhm_body.gd`, game-zombie-zone's
+//! `zz_pack_body.gd`), read off the lost limbs
 //! without calling the adapter, the body or the limbs, unless one of them is a class that overrides the method.
 
 use godot::prelude::*;
@@ -12,6 +13,7 @@ static BODY: Stock = Stock::new(
     "zz_zombie_body.gd",
     &["limb_speed_scale", "limb_attack_scale"],
 );
+static OWN_BODY: Stock = Stock::new("zhm_body.gd", &["speed_scale", "attack_scale"]);
 static LIMBS: Stock = Stock::new("gs_npc_limbs.gd", &["speed_scale", "attack_scale"]);
 
 names!(Methods {
@@ -31,13 +33,20 @@ pub(crate) fn stock_brain(brain: &Gd<impl Inherits<Object>>) -> bool {
     BRAIN.extends(brain) && BRAIN.own(brain) == 0
 }
 
-/// `ZzPackBody.speed_scale` or `attack_scale` of `adapter`; `None` when `adapter` is to be asked.
+/// `speed_scale` or `attack_scale` of `adapter`, a `ZhmBody` or a `ZzPackBody`; `None` when `adapter` is to be asked.
 pub(crate) fn of_adapter(adapter: &Gd<impl Inherits<Object>>, method: &StringName) -> Option<f64> {
     let (speed, attack) = METHODS.with(|m| (*method == m.speed_scale, *method == m.attack_scale));
     if !speed && !attack {
         return None;
     }
     let bit = if speed { 1 } else { 2 };
+    if OWN_BODY.extends(adapter) {
+        return if OWN_BODY.own(adapter) & bit == 0 {
+            of_limbs(adapter, speed)
+        } else {
+            None
+        };
+    }
     if !ADAPTER.extends(adapter) || ADAPTER.own(adapter) & bit != 0 {
         return None;
     }
@@ -47,7 +56,13 @@ pub(crate) fn of_adapter(adapter: &Gd<impl Inherits<Object>>, method: &StringNam
     if BODY.own(&body) & bit != 0 {
         return None;
     }
-    let Some(limbs) = held::<Object>(&body, &StringName::from("limbs")) else {
+    of_limbs(&body, speed)
+}
+
+/// The factor of the limbs `body` lost, 1 without any; `None` when its limbs are to be asked.
+fn of_limbs(body: &Gd<impl Inherits<Object>>, speed: bool) -> Option<f64> {
+    let bit = if speed { 1 } else { 2 };
+    let Some(limbs) = held::<Object>(body, &StringName::from("limbs")) else {
         return Some(1.0);
     };
     if LIMBS.own(&limbs) & bit != 0 {

@@ -24,15 +24,20 @@ names!(MonsterKeys {
     claws = "_claws",
     cooldown = "_cooldown",
     d,
+    director,
     go_to,
     hit = "_hit",
     hit_victims = "_hit_victims",
+    horde,
     land,
     locked_dir = "_locked_dir",
     locked_target = "_locked_target",
+    perception = "_perception",
+    prey,
     set_action = "_set_action",
     speed_scale,
     status = "_status",
+    survivors = "_survivors",
     targets_within = "_targets_within",
     tick_bleeds = "_tick_bleeds",
     tick_leap = "_tick_leap",
@@ -58,6 +63,9 @@ const SET_ACTION: u32 = 1 << 7;
 const TICK_LEAP: u32 = 1 << 8;
 const SCALE: u32 = 1 << 9;
 
+/// The pack's own host: without a version of these it reads gs-npc's candidates.
+static HOST_OF_PACK: Stock = Stock::new("zhm_host.gd", &["zhm_targets", "zhm_targets_within"]);
+static HOST_OF_ZZ: Stock = Stock::new("zz_monster_host.gd", &["zhm_targets"]);
 static BRAIN: Stock = Stock::new(
     "zhm_brain.gd",
     &[
@@ -208,6 +216,63 @@ fn within(m: &Mind, radius: f64, cone: f64) -> Vec<Victim> {
     victims(&rows_within(m, radius, cone))
 }
 
+/// [fn rows_within] of the pack's own host, or of the one game-zombie-zone sets: read off gs-npc's candidates or the
+/// horde's survivors. `None` when the host is to be asked.
+fn stock_rows(
+    host: &Gd<Object>,
+    m: &Mind,
+    forward: Vector3,
+    radius: f64,
+    cone: f64,
+) -> Option<VarArray> {
+    if !HOST_OF_PACK.extends(host) || HOST_OF_PACK.own(host) != 0 {
+        return None;
+    }
+    let prey = MONSTER.with(|k| {
+        let director = held::<Object>(host, &k.director)?;
+        held::<Object>(&held::<Object>(&director, &k.perception)?, &k.prey)
+    })?;
+    let reach = gs_sim_senses::prey::Reach {
+        from: crate::prey::v3(m.at),
+        forward: crate::prey::v3(forward),
+        radius,
+        height: REACH_HEIGHT,
+        cone,
+    };
+    Some(crate::prey::targets(&prey, &reach))
+}
+
+/// Everybody the host lets a monster hunt; game-zombie-zone's living survivors without asking it.
+fn hunted(host: &mut Gd<Object>, k: &MonsterKeys) -> Vec<Victim> {
+    if HOST_OF_ZZ.extends(host) && HOST_OF_ZZ.own(host) == 0 {
+        let Some(horde) = held::<Object>(host, &k.horde) else {
+            return Vec::new();
+        };
+        return crate::names::read_dict(&horde, &k.survivors)
+            .iter_shared()
+            .filter_map(|(id, row)| {
+                let row = any_dict::element(&row);
+                if !row.get("alive")?.booleanize() {
+                    return None;
+                }
+                Some(Victim {
+                    id: id.try_to().ok()?,
+                    at: row.get("position")?.try_to().ok()?,
+                })
+            })
+            .collect();
+    }
+    if !host.has_method(&k.zhm_targets) {
+        return Vec::new();
+    }
+    let all = host
+        .call(&k.zhm_targets, &[])
+        .try_to::<AnyArray>()
+        .map(any_dict::array)
+        .unwrap_or_default();
+    victims(&all)
+}
+
 /// `{id, position, d}` of everybody within [param radius] over the floor, nearest first; with a cone
 /// also in front of the monster.
 fn rows_within(m: &Mind, radius: f64, cone: f64) -> VarArray {
@@ -216,6 +281,9 @@ fn rows_within(m: &Mind, radius: f64, cone: f64) -> VarArray {
             return VarArray::new();
         };
         let forward = flat(m.forward()).normalized_or_zero();
+        if let Some(near) = stock_rows(&host, m, forward, radius, cone) {
+            return near;
+        }
         if host.has_method(&k.zhm_targets_within) {
             let near = host.call(
                 &k.zhm_targets_within,
@@ -231,15 +299,7 @@ fn rows_within(m: &Mind, radius: f64, cone: f64) -> VarArray {
                 return any_dict::array(near);
             }
         }
-        if !host.has_method(&k.zhm_targets) {
-            return VarArray::new();
-        }
-        let all = host
-            .call(&k.zhm_targets, &[])
-            .try_to::<AnyArray>()
-            .map(any_dict::array)
-            .unwrap_or_default();
-        let mut near: Vec<(f64, Victim)> = victims(&all)
+        let mut near: Vec<(f64, Victim)> = hunted(&mut host, k)
             .into_iter()
             .filter_map(|v| {
                 let way = v.at - m.at;

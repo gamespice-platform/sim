@@ -23,6 +23,7 @@ names!(HeldNames {
     weapon_id,
     arms,
     tick,
+    step,
     advance,
     pose,
     grip_transform,
@@ -44,7 +45,9 @@ thread_local! {
     static KEYS: HeldNames = HeldNames::default();
 }
 
-static HELD: Stock = Stock::new("zz_medieval_held.gd", &["grip_transform"]);
+static HELD: Stock = Stock::new("zz_medieval_held.gd", &["grip_transform", "step"]);
+const GRIP: u32 = 1;
+const STEP: u32 = 2;
 static ANIM: Stock = Stock::new("zz_weapon_anim.gd", &["advance", "pose"]);
 const ADVANCE: u32 = 1;
 const POSE: u32 = 2;
@@ -238,7 +241,7 @@ fn apply(view: &mut Gd<Node3D>, k: &HeldNames) {
     }
     let row = row_of(view, k);
     let pose = pose_of(view, k);
-    let at = if HELD.own(view) != 0 {
+    let at = if HELD.own(view) & GRIP != 0 {
         view.call(&k.grip_transform, &[])
             .try_to()
             .unwrap_or_default()
@@ -283,6 +286,23 @@ fn apply(view: &mut Gd<Node3D>, k: &HeldNames) {
     }
 }
 
+fn step(view: &mut Gd<Node3D>, k: &HeldNames, dt: f64) {
+    step_anim(view, k, dt);
+    write(view, &k.dt, dt);
+    apply(view, k);
+}
+
+/// A drawn frame of `view`: its own `step` when its class has one.
+pub(super) fn frame(mut view: Gd<Node3D>, dt: f64) {
+    KEYS.with(|k| {
+        if HELD.own(&view) & STEP != 0 {
+            view.call(&k.step, &[dt.to_variant()]);
+        } else {
+            step(&mut view, k, dt);
+        }
+    });
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimMedievalHeld {}
@@ -293,11 +313,7 @@ impl GSSimMedievalHeld {
     #[func]
     fn step(mut view: Gd<Node3D>, dt: f64) {
         crate::calls::hit("GSSimMedievalHeld.step");
-        KEYS.with(|k| {
-            step_anim(&view, k, dt);
-            write(&mut view, &k.dt, dt);
-            apply(&mut view, k);
-        });
+        KEYS.with(|k| step(&mut view, k, dt));
     }
 
     /// Lays every part out for the current animation state.
