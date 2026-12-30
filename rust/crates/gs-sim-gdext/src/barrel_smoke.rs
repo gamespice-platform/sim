@@ -73,7 +73,7 @@ impl GSSimBarrelSmoke {
 
     /// A multiplier on all of it (0 draws none), the most puffs alive (0 for no limit) and the wind in m/s.
     #[func]
-    fn tune(&mut self, amount: f64, limit: i64, wind: Vector3) {
+    pub(crate) fn tune(&mut self, amount: f64, limit: i64, wind: Vector3) {
         crate::calls::hit("GSSimBarrelSmoke.tune");
         self.set = Settings {
             amount: amount.max(0.0),
@@ -86,7 +86,7 @@ impl GSSimBarrelSmoke {
     /// is remembered by and its smoke follows; with none only the shot's puff is left. [param seated] is false when
     /// [param muzzle] is not where the model's own is, as through a scope.
     #[func]
-    fn fired(
+    pub(crate) fn fired(
         &mut self,
         node: Option<Gd<Node3D>>,
         muzzle: Transform3D,

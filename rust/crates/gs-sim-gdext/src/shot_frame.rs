@@ -35,6 +35,8 @@ thread_local! {
 pub struct GSSimShotFrame {
     /// What gs-audio said of each recording, for `voice` ([`crate::shot_play`]).
     pub(crate) decoded: crate::shot_play::Decoded,
+    /// What the scripts said of each gun, for `use_shot` ([`crate::shot_report`]).
+    pub(crate) reported: crate::shot_report::Known,
     _base: Base<RefCounted>,
 }
 

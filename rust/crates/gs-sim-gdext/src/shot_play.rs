@@ -59,17 +59,17 @@ pub(crate) fn voice_of(owner: &mut Gd<Node3D>, cap: usize) -> Option<Gd<AudioStr
 }
 
 /// Metres from the camera of `fx`'s viewport to `at`; none without a camera.
-fn away(fx: &Gd<Node3D>, at: Vector3) -> Option<f64> {
+pub(crate) fn away(fx: &Gd<Node3D>, at: Vector3) -> Option<f64> {
     let camera = fx.get_viewport()?.get_camera_3d()?;
     Some(f64::from(camera.get_global_position().distance_to(at)))
 }
 
 /// `limit` of `rules`, a number (0 never limits).
-fn rule(fx: &Gd<Object>, limit: &str) -> f64 {
+pub(crate) fn rule(fx: &Gd<Object>, limit: &str) -> f64 {
     obj(fx, "rules").map_or(0.0, |rules| num(&rules, limit))
 }
 
-fn beyond(away: Option<f64>, limit: f64) -> bool {
+pub(crate) fn beyond(away: Option<f64>, limit: f64) -> bool {
     limit > 0.0 && away.is_some_and(|m| m > limit)
 }
 
@@ -236,7 +236,7 @@ impl GSSimShotFrame {
     /// `AwShotFx._play`: plays [param stream] at [param at] on one of [param fx]'s voices, [param extra_db] over its own
     /// level, with the reach and pitch spread of [param falloff]. A sound nobody near can hear takes no voice.
     #[func(gd_self)]
-    fn voice(
+    pub(crate) fn voice(
         mut this: Gd<Self>,
         mut fx: Gd<Node3D>,
         stream: Option<Gd<AudioStream>>,

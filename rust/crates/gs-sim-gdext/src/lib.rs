@@ -618,6 +618,7 @@ mod shot_impacts;
 mod shot_play;
 #[cfg(feature = "audio")]
 mod shot_player;
+mod shot_report;
 #[cfg(feature = "weather")]
 mod sky_light;
 #[cfg(all(feature = "brain", feature = "decks"))]
