@@ -6,7 +6,7 @@ use crate::fired_queue::GSSimFiredQueue;
 use crate::killview_roster::names;
 use crate::remote_render::GSSimRemoteRender;
 use crate::roster_tick::{field, put};
-use godot::classes::{Node3D, Time};
+use godot::classes::{Camera3D, Engine, Node3D, Time};
 use godot::prelude::*;
 use gs_sim_present::render::{HeldIn, HeldSlot, uses_between};
 use std::collections::VecDeque;
@@ -26,12 +26,15 @@ names! {
     state, _mesh, set_support_node, sprites,
     // The end of its present.
     position, _crest_level, _crest, _respawn_hidden, respawn_at, _respawn_since_ms, _hold_for_respawn, beacon,
-    beacon_marker, _present_beacon, _severed, _broken, _mend_body, _down_seen_dead, _down_at_ms, protected_view,
-    protection_bubble, _present_bubble, sync,
+    beacon_marker, _new_beacon, local_view, global_position, advance, beacon_pulsed, queue_free, camera,
+    replay_on_screen, _severed, _broken, _mend_body, _down_seen_dead, _down_at_ms, protected_view,
+    protection_bubble, _new_bubble, sync,
 }
 
 thread_local! {
     static NAMES: Rc<Names> = Rc::new(Names::new());
+    /// The process frame the last spawn bubble was made on.
+    static BUBBLE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
 }
 
 /// The hooks a gun model has (`_held_hooks` of the game's fc_player_held_gate.gd).
@@ -726,12 +729,69 @@ pub(crate) fn tail(player: &Script, delta: f64, drawn: &Script) {
         player.call(&k._hold_for_respawn, &[]);
     }
     if holds(&player, &k.beacon) || holds(&player, &k.beacon_marker) {
-        player.call(&k._present_beacon, &[delta.to_variant(), at.to_variant()]);
+        beacon(&mut player, hidden, delta, at, &k);
     }
     mend(&mut player, hidden, &k);
     // After the mend: the bubble is drawn only round a body that is showing.
     if holds(&player, &k.protected_view) || holds(&player, &k.protection_bubble) {
-        player.call(&k._present_bubble, &[at.to_variant()]);
+        bubble(&mut player, hidden, at, &k);
+    }
+}
+
+/// The ring and column over a marked player, only while alive, at the drawn position; `beacon_pulsed` on each ping.
+fn beacon(player: &mut Script, hidden: bool, delta: f64, at: Vector3, k: &Names) {
+    let marker = field::<Script>(player, &k.beacon_marker);
+    if !yes(player, &k.beacon) || !alive(player, k) || hidden {
+        if let Some(mut marker) = marker {
+            marker.call(&k.queue_free, &[]);
+            player.set(&k.beacon_marker, &Variant::nil());
+        }
+        return;
+    }
+    if marker.is_none() {
+        player.call(&k._new_beacon, &[]);
+    }
+    let Some(mut marker) = field::<Script>(player, &k.beacon_marker) else {
+        return;
+    };
+    let local = field::<Script>(player, &k.camera).is_some();
+    put(&mut marker, &k.local_view, local);
+    put(&mut marker, &k.global_position, at);
+    if marker
+        .call(&k.advance, &[delta.to_variant()])
+        .try_to()
+        .unwrap_or(false)
+    {
+        player.emit_signal(&k.beacon_pulsed, &[at.to_variant()]);
+    }
+}
+
+/// The spawn-protection bubble round a body that is showing to somebody else.
+fn bubble(player: &mut Script, hidden: bool, at: Vector3, k: &Names) {
+    let want = yes(player, &k.protected_view)
+        && !yes(player, &k.replay_on_screen)
+        && alive(player, k)
+        && !hidden
+        && field::<Gd<Node3D>>(player, &k.body_mesh).is_none_or(|m| m.is_visible())
+        && !field::<Gd<Camera3D>>(player, &k.camera).is_some_and(|c| c.is_current())
+        && !yes(player, &k.beyond_figure);
+    if !want {
+        if let Some(mut bubble) = field::<Script>(player, &k.protection_bubble) {
+            bubble.call(&k.sync, &[false.to_variant()]);
+        }
+        return;
+    }
+    if field::<Script>(player, &k.protection_bubble).is_none() {
+        // A new bubble compiles its own shader (26 ms on staging02): one a frame, the rest over the next few.
+        let frame = Engine::singleton().get_process_frames();
+        if BUBBLE_FRAME.replace(frame) == frame {
+            return;
+        }
+        player.call(&k._new_bubble, &[]);
+    }
+    if let Some(mut bubble) = field::<Script>(player, &k.protection_bubble) {
+        put(&mut bubble, &k.global_position, at);
+        bubble.call(&k.sync, &[true.to_variant()]);
     }
 }
 
