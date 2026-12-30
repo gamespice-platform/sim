@@ -376,3 +376,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 371 | `GSSimCourseTick.close` marks an admin-helped run itself and calls the player's `_on_admin_help` only when the state's modifiers change (was `_admin_help` every helped tick) |
 | 372 | `GSSimShotFrame.voice(fx, stream, at, extra_db, falloff)`: one sound of a shot on a voice of its shooter, level, reach and pitch; `eject(fx, port, profile, speed_scale, size_scale, follow)`: a spent case out of the port, held or flying. Fewer script calls a shot |
 | 373 | `GSSimKillcam` and `GSSimKillViewSolo`: GameSpice Replay's killcam clock, kill view frame and solo kill view tick, with no script step |
+| 374 | `GSSimAirdriftCrew.pick_up(layer, near, delta)`: Airdrift's use keys and drops underfoot for everybody in one call; `GSSimCourseTick` compares the map's volume lists itself and asks the script's `_make_twin` only when one changes (was `ridden` every tick) |

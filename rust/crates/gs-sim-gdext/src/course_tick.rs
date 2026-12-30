@@ -78,7 +78,7 @@ names! {
     // Its rider, its modes and its timer.
     native, last_index, waist, reach, mode_id, update, _inside, _effects, kind, track, number,
     // The map's volumes.
-    ridden, simulate, water, ladders, lethal_damage,
+    _make_twin, pushes, conveyors, hurt, blocks, reindexed, simulate, water, ladders, lethal_damage,
     // The figures.
     jumps, perfect_jumps, strafes, max_speed, base_tunables,
 }
@@ -127,6 +127,8 @@ struct Course {
     /// The map's class has a `simulate` of its own, asked for every row.
     asks: bool,
     volumes: Option<Gd<GSSimHullVolumes>>,
+    /// The lengths of the lists `volumes` was written from, and how often the script said one was edited in place.
+    lists: [i64; 6],
     water: Vec<Aabb>,
     ladders: Vec<Hull>,
     lethal: f64,
@@ -177,12 +179,26 @@ impl GSSimCourseTick {
             None if held.mechanics.is_none() => return held,
             None => Course::default(),
             Some(m) => {
-                let volumes = m
-                    .clone()
-                    .call(&k.ridden, &[])
-                    .try_to::<Option<Gd<GSSimHullVolumes>>>()
-                    .ok()
-                    .flatten();
+                let size = |name: &StringName| {
+                    field::<AnyArray>(m, name).map_or(0, |list| list.len() as i64)
+                };
+                let lists = [
+                    size(&k.pushes),
+                    size(&k.gravity),
+                    size(&k.conveyors),
+                    size(&k.hurt),
+                    size(&k.blocks),
+                    field(m, &k.reindexed).unwrap_or(0),
+                ];
+                let volumes = if held.mechanics == id && held.lists == lists {
+                    held.volumes.clone()
+                } else {
+                    m.clone()
+                        .call(&k._make_twin, &[])
+                        .try_to::<Option<Gd<GSSimHullVolumes>>>()
+                        .ok()
+                        .flatten()
+                };
                 let lethal: f64 = field(m, &k.lethal_damage).unwrap_or(0.0);
                 let water: Array<Aabb> = field(m, &k.water).unwrap_or_default();
                 let ladders: Array<Aabb> = field(m, &k.ladders).unwrap_or_default();
@@ -198,6 +214,7 @@ impl GSSimCourseTick {
                     mechanics: id,
                     asks: MECHANICS.own(m) != 0,
                     volumes,
+                    lists,
                     water: water.iter_shared().collect(),
                     ladders: ladders.iter_shared().map(hull_of).collect(),
                     lethal,

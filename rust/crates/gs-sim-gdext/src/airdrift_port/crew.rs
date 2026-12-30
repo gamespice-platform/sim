@@ -11,17 +11,29 @@ use crate::roster_tick::{field, put};
 type Obj = Gd<Object>;
 
 names!(Keys {
+    alive,
+    arsenal_of,
     base_tunables,
     by_key = "_by_key",
+    combat,
     controller,
+    disabled,
+    drops,
+    entity_for,
+    game,
     health,
+    health_of,
     max_health,
     max_speed,
     move_speed = "_move_speed",
     columns = "_f",
+    players,
     state,
     states = "_states",
+    take_for,
     tunables,
+    use_down,
+    use_step,
 });
 
 thread_local! {
@@ -140,6 +152,32 @@ impl GSSimAirdriftCrew {
         });
     }
 
+    /// The weapons on the floor for the players of `near` (a drop in reach) and for everybody in `layer`'s `use_down`, stepped
+    /// with no drop near too so a hold ends: the use key first, else the drop at their feet. A key let go is forgotten once
+    /// it has been stepped.
+    #[func]
+    fn pick_up(&self, layer: Obj, near: AnyArray, delta: f64) {
+        crate::calls::hit("GSSimAirdriftCrew.pick_up");
+        KEYS.with(|k| {
+            let Some(down) = field::<AnyDictionary>(&layer, &k.use_down) else {
+                return;
+            };
+            let mut ids: Vec<Variant> = near.iter_shared().collect();
+            for (id, _) in down.iter_shared() {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+            for id in &ids {
+                let pressed = down.get(id).map(|v| v.booleanize());
+                reach(k, &layer, id, pressed.unwrap_or(false), delta);
+                if pressed == Some(false) {
+                    down.clone().remove(id);
+                }
+            }
+        });
+    }
+
     /// Shows or hides every body but `own`. With `hide` only `shown` (the runner being spectated) is drawn; `inside`, whose
     /// eyes the camera is at, never is.
     #[func]
@@ -166,6 +204,36 @@ impl GSSimAirdriftCrew {
             }
         }
     }
+}
+
+/// One living, armed player at a drop, or with a use key to follow.
+fn reach(k: &Keys, layer: &Obj, id: &Variant, pressed: bool, delta: f64) -> Option<()> {
+    let game = held::<Object>(layer, &k.game)?;
+    let mut combat = held::<Object>(&game, &k.combat)?;
+    let player = object(&field::<AnyDictionary>(&game, &k.players)?.get(id)?)?;
+    let arsenal = object(&combat.call(&k.arsenal_of, std::slice::from_ref(id)))?;
+    let health = object(&combat.call(&k.health_of, std::slice::from_ref(id)))?;
+    if field(&arsenal, &k.disabled).unwrap_or(false) || !field(&health, &k.alive).unwrap_or(false) {
+        return None;
+    }
+    let busy = layer.clone().call(
+        &k.use_step,
+        &[
+            id.clone(),
+            arsenal.to_variant(),
+            player.to_variant(),
+            pressed.to_variant(),
+            delta.to_variant(),
+        ],
+    );
+    if busy.booleanize() {
+        return None;
+    }
+    let at = feet(&columns_of(k, &player.to_variant())?) + Vector3::new(0.0, 0.5, 0.0);
+    let taker = combat.call(&k.entity_for, std::slice::from_ref(id));
+    held::<Object>(layer, &k.drops)?
+        .call(&k.take_for, &[arsenal.to_variant(), at.to_variant(), taker]);
+    Some(())
 }
 
 fn object(value: &Variant) -> Option<Obj> {
