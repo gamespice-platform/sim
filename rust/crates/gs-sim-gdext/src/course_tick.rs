@@ -71,7 +71,7 @@ pub(crate) use names;
 names! {
     // A player.
     controller, mechanics, rider, replay, swim, ladder, timer, movement_style, prespeed_limit, _assisted, is_bot,
-    map_event, _on_simulated, _after_move, _ask_modes, _settle, _admin_help, world_is_static,
+    map_event, _on_simulated, _after_move, _ask_modes, _settle, _on_admin_help, _helped_by, taint, world_is_static,
     // Its controller.
     motor, state, stats, tick_rate, static_world, tunables, radius, stand_height, crouch_height, gravity,
     _f, tick, velocity, modifiers, set_mode, move_and_slide,
@@ -414,11 +414,13 @@ impl GSSimCourseTick {
         if let Ok(mut body) = row.player.clone().try_cast::<Node3D>() {
             body.set_global_position(at(f.as_slice(), 0));
         }
-        let timer: Obj = field::<Option<Obj>>(&row.player, &k.timer)??;
-        // An admin's modifier on the state, or the help that was on last tick: the player marks the run and logs the edge.
-        let helped = field::<AnyArray>(&row.state, &k.modifiers).is_none_or(|m| !m.is_empty());
-        if helped || field(&row.player, &k._assisted).unwrap_or(true) {
-            row.player.call(&k._admin_help, &[]);
+        let mut timer: Obj = field::<Option<Obj>>(&row.player, &k.timer)??;
+        // An admin's help makes the run assisted every tick it is on; the player reads which help it is, and logs it, only
+        // when the state's modifiers change.
+        if row.state.get(&k.modifiers) != row.player.get(&k._helped_by) {
+            row.player.call(&k._on_admin_help, &[]);
+        } else if field(&row.player, &k._assisted).unwrap_or(false) {
+            timer.call(&k.taint, &[]);
         }
         let numbers = self.numbers.get();
         let limit = field::<Option<Obj>>(&row.player, &k.movement_style)
