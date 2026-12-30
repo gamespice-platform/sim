@@ -208,7 +208,8 @@ impl GSSimFcPlayersCall {
             };
             // Out of the state while the input runs: it can call hooks of the game, which may come back here.
             let probe = self.state.borrow_mut().probe.take();
-            let Some(mut probe) = probe.or_else(|| Some(Probe::new(object(&t.game, "FcFrameProbe")?)))
+            let Some(mut probe) =
+                probe.or_else(|| Some(Probe::new(object(&t.game, "FcFrameProbe")?)))
             else {
                 return rest;
             };

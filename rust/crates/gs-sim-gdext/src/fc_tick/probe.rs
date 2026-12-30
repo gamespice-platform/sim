@@ -23,12 +23,10 @@ pub(super) struct Probe {
 impl Probe {
     /// Reads who records now; the answer holds for the tick.
     pub(super) fn new(script: Gd<Object>) -> Self {
-        let counts =
-            float(&script.get("interval")) > 0.0 || int(&script.get("slow_tick_usec")) > 0;
-        let cost =
-            COST.with(|cost| cost.as_ref().is_none_or(|c| c.get("enabled").booleanize()));
-        let traced = object(&script, "FcLoadTimeline")
-            .is_some_and(|line| line.get("tracing").booleanize());
+        let counts = float(&script.get("interval")) > 0.0 || int(&script.get("slow_tick_usec")) > 0;
+        let cost = COST.with(|cost| cost.as_ref().is_none_or(|c| c.get("enabled").booleanize()));
+        let traced =
+            object(&script, "FcLoadTimeline").is_some_and(|line| line.get("tracing").booleanize());
         Self {
             fine: script.get("fine").booleanize(),
             records: counts || cost || traced,
@@ -39,10 +37,6 @@ impl Probe {
 
     pub(super) fn now() -> i64 {
         Time::singleton().get_ticks_usec() as i64
-    }
-
-    pub(super) fn script(&self) -> Gd<Object> {
-        self.script.clone()
     }
 
     /// The clock while the fine sections record, else 0.

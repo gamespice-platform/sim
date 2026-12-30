@@ -43,9 +43,7 @@ pub(super) fn drops_allowed(game: &Gd<Object>) -> bool {
     if game.get("gungame_weapon_drops").booleanize() {
         return true;
     }
-    object(game, "mode").is_none_or(|mode| {
-        mode.get("gun_game").call("is_empty", &[]).booleanize()
-    })
+    object(game, "mode").is_none_or(|mode| mode.get("gun_game").call("is_empty", &[]).booleanize())
 }
 
 /// Whether a floor weapon waits for whoever walks over it.
@@ -94,7 +92,10 @@ fn drops_idle(k: &Keys, game: &Gd<Object>, id: &Variant, buttons: i64) -> bool {
         let table: AnyDictionary = read_dict(game, name);
         !table.is_empty() && table.contains_key(id)
     };
-    !pending(&k.drop_held) && !pending(&k.use_held) && !pending(&k.use_retry) && !floor_waits(k, game)
+    !pending(&k.drop_held)
+        && !pending(&k.use_held)
+        && !pending(&k.use_retry)
+        && !floor_waits(k, game)
 }
 
 fn add(game: &mut Gd<Object>, counter: &StringName) {

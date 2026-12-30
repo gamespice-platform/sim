@@ -159,8 +159,7 @@ impl Hand<'_> {
             self.team(),
         ];
         let info = self.drops.call("prompt_for", &args);
-        info.try_to()
-            .unwrap_or_else(|_| crate::any_dict::no_dict())
+        info.try_to().unwrap_or_else(|_| crate::any_dict::no_dict())
     }
 
     fn take(&mut self, replace: bool) {
@@ -211,8 +210,7 @@ impl Hand<'_> {
         if edge {
             return;
         }
-        let left =
-            float(&table.call("get", std::slice::from_ref(self.id))) - self.step_time();
+        let left = float(&table.call("get", std::slice::from_ref(self.id))) - self.step_time();
         if left <= 0.0 || self.arsenal().is_nil() {
             forget(self.id);
             return;
@@ -276,7 +274,10 @@ pub(super) fn input(
     } else if !was
         && let Some(mut flags) = object(&wiring, "FcFlagCarry")
         && flags
-            .call("try_drop", &[game.to_variant(), id.clone(), player.to_variant()])
+            .call(
+                "try_drop",
+                &[game.to_variant(), id.clone(), player.to_variant()],
+            )
             .booleanize()
     {
         swallow(game, id);

@@ -271,7 +271,7 @@ impl Turn {
             GSSimFcClientBits {}.count_posts(game.clone(), sums);
         }
         guns.set("post_ids", &PackedInt64Array::new().to_variant());
-        object(&guns, "shots")?.call("offer", &[self.shots.clone()]);
+        object(&guns, "shots")?.call("offer", std::slice::from_ref(&self.shots));
         Some(())
     }
 

@@ -81,10 +81,7 @@ fn file_sides(world: &mut Gd<Object>, game: &Gd<Object>, pair_fn: &Variant) {
     let side_fn = callable(&rules, "side_fn");
     if let Some(records) = records(&side_fn)
         && world
-            .call(
-                "sides_from",
-                &[records, sides[0].clone(), sides[1].clone()],
-            )
+            .call("sides_from", &[records, sides[0].clone(), sides[1].clone()])
             .booleanize()
     {
         return;
@@ -98,11 +95,8 @@ fn records(side_fn: &Callable) -> Option<Variant> {
     let mut game = side_fn.object()?;
     if !GAME.extends(&game)
         || !game.get("is_authority").booleanize()
-        || side_fn.method_name()? != StringName::from("block_side")
-        || int(&side_fn
-            .to_variant()
-            .call("get_bound_arguments_count", &[]))
-            != 0
+        || side_fn.method_name()? != "block_side"
+        || int(&side_fn.to_variant().call("get_bound_arguments_count", &[])) != 0
     {
         return None;
     }
@@ -136,7 +130,11 @@ pub(super) fn start_motors(game: &mut Gd<Object>, delta: f64) -> bool {
         if on != was_on {
             game.set("_native_tick_on", &on.to_variant());
             // The posture rows go to whichever object runs them this tick (the same answer either way).
-            let post = if on { native.get("native") } else { Variant::nil() };
+            let post = if on {
+                native.get("native")
+            } else {
+                Variant::nil()
+            };
             game.set("_post_native", &post);
         }
     }
@@ -216,8 +214,8 @@ pub(super) fn bind_mirror(game: &Gd<Object>, players: &Variant) -> Option<()> {
         .as_ref()
         .and_then(|_| path(game, &["map", "collision_root"]));
     let delta = 1.0 / float(&game.get("tick_rate")).max(1.0);
-    let mut near = object(&script, "_near")
-        .or_else(|| as_object(&script.call("_near_check", &[])))?;
+    let mut near =
+        object(&script, "_near").or_else(|| as_object(&script.call("_near_check", &[])))?;
     near.set("props_held", &script.get("_props_held"));
     let told = near
         .call(

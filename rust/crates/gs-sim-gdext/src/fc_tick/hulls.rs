@@ -135,7 +135,7 @@ impl GSSimFcHulls {
                 me_at.to_variant(),
                 coarse.to_variant(),
                 rules.to_variant(),
-                ring,
+                ring.to_variant(),
             ];
             if !hull_rows.call("lagged", &args).booleanize() {
                 if walks {

@@ -88,7 +88,7 @@ fn lagged_view(
 ) -> Option<(Callable, Gd<Object>, i64)> {
     world.bind_mut().drop_ring();
     let bridge = lags.object()?;
-    let mut game = child(&bridge, &k.game)?;
+    let game = child(&bridge, &k.game)?;
     let mut rows = child(&game, &k.hull_rows)?;
     let owner = bridge.instance_id();
     if field::<bool>(&rows, &k._lagged) != Some(true)
