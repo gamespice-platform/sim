@@ -267,6 +267,7 @@ mod flights;
 #[cfg(feature = "motor")]
 mod fps_glue;
 mod fps_style;
+mod fx_graphics;
 mod fx_sweep;
 mod fx_weather;
 mod gait;
@@ -424,6 +425,7 @@ mod killview_roster;
 mod knives;
 #[cfg(feature = "net_core")]
 mod layer_watch;
+mod lit_world;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod living;
 #[cfg(feature = "witches")]

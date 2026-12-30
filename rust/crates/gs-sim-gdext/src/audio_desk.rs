@@ -76,6 +76,8 @@ struct Names {
     gs_audio_handle: StringName,
     load_native_stream: StringName,
     unit_at: StringName,
+    sweep_at_ms: StringName,
+    ended: StringName,
     key_player: Variant,
     key_priority: Variant,
     key_id: Variant,
@@ -121,6 +123,8 @@ impl Default for Names {
             gs_audio_handle: "gs_audio_handle".into(),
             load_native_stream: "load_native_stream".into(),
             unit_at: "unit_at".into(),
+            sweep_at_ms: "_sweep_at_ms".into(),
+            ended: "_ended".into(),
             key_player: key("player"),
             key_priority: key("priority"),
             key_id: key("id"),
@@ -295,6 +299,9 @@ fn count(d: &VarDictionary, key: &Variant) -> i64 {
 /// A settled stream and the level its copy is made up by.
 type Settled = Option<Kept>;
 
+/// `GSAudioManager.SWEEP_MS`: a voice whose player left the tree ends with no report.
+const SWEEP_MS: i64 = 1000;
+
 /// How long an answer the sink may still change is played before it is asked again.
 const UNSETTLED_MS: u64 = 250;
 
@@ -378,6 +385,44 @@ impl GSSimAudioDesk {
         self.streams.borrow_mut().clear();
     }
 
+    /// Drops the book-keeping of the sounds that ended: what the sink reports, and every voice asked once a second.
+    #[func]
+    fn reap(&self) {
+        crate::calls::hit("GSSimAudioDesk.reap");
+        let Some(b) = self.bound.borrow().clone() else {
+            return;
+        };
+        if b.playing.is_empty() || !b.manager.is_instance_valid() {
+            return;
+        }
+        let (mut manager, mut sink) = (b.manager.clone(), b.sink.clone());
+        let now = Time::singleton().get_ticks_msec() as i64;
+        let due: i64 = manager
+            .get(&self.names.sweep_at_ms)
+            .try_to()
+            .unwrap_or_default();
+        if now >= due || !(b.pool || sink.call("reports_ended", &[]).booleanize()) {
+            manager.set(
+                &self.names.sweep_at_ms,
+                &now.saturating_add(SWEEP_MS).to_variant(),
+            );
+            self.sweep(&b);
+            return;
+        }
+        let ended: PackedInt64Array = if b.pool {
+            let ended: PackedInt64Array = sink.get(&self.names.ended).try_to().unwrap_or_default();
+            if !ended.is_empty() {
+                sink.set(&self.names.ended, &PackedInt64Array::new().to_variant());
+            }
+            ended
+        } else {
+            sink.call("take_ended", &[]).try_to().unwrap_or_default()
+        };
+        for handle in ended.as_slice() {
+            release(&b, &handle.to_variant());
+        }
+    }
+
     /// Microseconds spent starting sounds since the last call.
     #[func]
     fn take_spent_usec(&self) -> i64 {
@@ -386,7 +431,43 @@ impl GSSimAudioDesk {
     }
 }
 
+/// `GSAudioManager._release`, for a handle it still counts.
+fn release(b: &Bound, handle: &Variant) {
+    let mut playing = b.playing.clone();
+    let Some(id) = playing.remove(handle) else {
+        return;
+    };
+    b.voice_base.clone().remove(handle);
+    if id.try_to::<StringName>().is_ok_and(|id| !id.is_empty()) {
+        let left = (count(&b.concurrent, &id) - 1).max(0);
+        b.concurrent.clone().set(&id, left);
+    }
+}
+
 impl GSSimAudioDesk {
+    /// Releases every voice the sink no longer plays.
+    fn sweep(&self, b: &Bound) {
+        for handle in b.playing.keys_array().iter_shared() {
+            let sounding = if b.pool {
+                b.busy
+                    .get(&handle)
+                    .and_then(|v| v.try_to::<VarDictionary>().ok())
+                    .and_then(|entry| entry.get(&self.names.key_player))
+                    .and_then(|v| v.try_to::<Gd<Node>>().ok())
+                    .and_then(Player::any)
+                    .is_some_and(|player| player.is_playing())
+            } else {
+                b.sink
+                    .clone()
+                    .call("is_playing", std::slice::from_ref(&handle))
+                    .booleanize()
+            };
+            if !sounding {
+                release(b, &handle);
+            }
+        }
+    }
+
     /// `play_at` for the other natives.
     pub(crate) fn play_at(
         &self,
@@ -424,7 +505,7 @@ impl GSSimAudioDesk {
             .and_then(Player::any);
         let (Some(entry), Some(mut player)) = (entry, player.filter(Player::is_playing)) else {
             // Ended since the last reap, which does not run while the tree is paused.
-            b.manager.clone().call("_release", &[key]);
+            release(&b, &key);
             return false;
         };
         let base: VarDictionary = b
@@ -517,7 +598,7 @@ impl GSSimAudioDesk {
         let cap = int(&def, &n.max_concurrent);
         if cap > 0 && count(&b.concurrent, &key) >= cap {
             // At its cap only: a paused tree reaps nothing in `_process`.
-            manager.call("_reap", &[]);
+            self.sweep(b);
             if count(&b.concurrent, &key) >= cap {
                 return Err("concurrent");
             }

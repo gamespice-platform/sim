@@ -2,9 +2,11 @@
 //! clusters (`gs_sim_pvs::map`). The map, items, portals are pushed when they change; the script
 //! asks `look` once the camera has moved a step and applies only the items `resolve` lists.
 
+use godot::classes::{Camera3D, DisplayServer};
 use godot::prelude::*;
 
 use crate::any_dict;
+use crate::game_frame::float;
 use gs_sim_pvs::map::{Box3, Light, Look, MapData, MapVis, Shadows};
 
 /// The drawn set of one converted map.
@@ -157,4 +159,71 @@ impl GSSimMapVis {
         });
         PackedInt32Array::from(out)
     }
+
+    /// `GSMapVisibility._process`: follows its camera, in the drawn tree's space.
+    #[func(gd_self)]
+    fn frame(this: Gd<Self>, view: Gd<Node>) {
+        crate::calls::hit("GSSimMapVis.frame");
+        if !pvs_on(&view) || (headless() && !view.get("run_headless").booleanize()) {
+            return;
+        }
+        let Ok(root) = view.get("root").try_to::<Gd<Node3D>>() else {
+            return;
+        };
+        let camera = match view.get("camera_ref").try_to::<Gd<Object>>() {
+            Ok(mut held) => held
+                .call(
+                    "resolve_or_null",
+                    &[view.to_variant(), "gs_map.visibility".to_variant()],
+                )
+                .try_to::<Gd<Camera3D>>()
+                .ok(),
+            Err(_) => view.get_viewport().and_then(|v| v.get_camera_3d()),
+        };
+        if let Some(camera) = camera {
+            let local = root.to_local(camera.get_global_position());
+            step(this, view, local);
+        }
+    }
+
+    /// `GSMapVisibility.update_from`: looks again once the camera, at [param local], has moved a step, and calls the
+    /// script's `_look_native` only when its clusters changed.
+    #[func(gd_self)]
+    fn update_from(this: Gd<Self>, view: Gd<Node>, local: Vector3) {
+        crate::calls::hit("GSSimMapVis.update_from");
+        if pvs_on(&view) {
+            step(this, view, local);
+        }
+    }
+}
+
+fn step(mut this: Gd<GSSimMapVis>, mut view: Gd<Node>, local: Vector3) {
+    let last: Vector3 = view.get("_last_pos").try_to().unwrap_or(Vector3::INF);
+    if f64::from(local.distance_to(last)) < num(&view, "move_step") {
+        return;
+    }
+    view.set("_last_pos", &local.to_variant());
+    let margin = num(&view, "margin") as f32;
+    let force = view.get("_dirty").booleanize();
+    let found = this.bind_mut().vis.look(p3(local), margin, force);
+    let outside = match found {
+        Look::Same => return,
+        Look::Moved => false,
+        Look::Outside => true,
+    };
+    view.call("_look_native", &[local.to_variant(), outside.to_variant()]);
+}
+
+/// `GSMapVisibility.Mode` PVS or BOTH, with clusters.
+fn pvs_on(view: &Gd<Node>) -> bool {
+    num(view, "_clusters") > 0.0 && matches!(num(view, "mode") as i64, 1 | 3)
+}
+
+fn num(view: &Gd<Node>, name: &str) -> f64 {
+    float(&view.get(name))
+}
+
+fn headless() -> bool {
+    static KNOWN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *KNOWN.get_or_init(|| DisplayServer::singleton().get_name() == "headless")
 }

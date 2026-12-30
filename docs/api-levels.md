@@ -381,3 +381,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 376 | playlot's soldiers are told of a new weapon through `_on_weapon_state` (was `_show_weapon_state`) |
 | 377 | `GSSimVehicleFleet.run(spawner, delta)`: gs-vehicle's spawner tick; Fatal Contact's run-over and vehicle spawner take no script step |
 | 378 | `GSSimPlaylotPlayers.walk(rows, game, players, seated, ids, own, tick, delta)`: playlot's whole player walk in one call; its beacon marker is asked for as `_make_beacon_marker`, a new hold as `_on_hold_changed` |
+| 379 | `GSSimLitWorld`: gs-map's ambient samples and the lit world's frame; `GSSimMapVis.frame`, `.update_from`; `GSSimFxGraphics.frame`; `GSSimAudioDesk.reap`; `GSSimShotFrame.trace_ray`. Fewer script steps a frame and a shot |

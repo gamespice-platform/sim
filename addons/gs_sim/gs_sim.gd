@@ -100,6 +100,8 @@ const MODULES := {
 	&"sight": &"GSSimSightRay",
 	&"pvs": &"GSSimPvs",
 	&"map_vis": &"GSSimMapVis",
+	&"lit_world": &"GSSimLitWorld",
+	&"fx_graphics": &"GSSimFxGraphics",
 	&"route": &"GSSimRouteBots",
 	&"crc": &"GSSimCrc",
 	&"rank": &"GSSimScoreRank",

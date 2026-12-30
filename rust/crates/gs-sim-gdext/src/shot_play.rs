@@ -2,7 +2,10 @@
 
 use std::collections::HashMap;
 
-use godot::classes::{AudioStream, AudioStreamPlayer3D, Material, MeshInstance3D, Time};
+use godot::classes::{
+    AudioStream, AudioStreamPlayer3D, CharacterBody3D, Material, MeshInstance3D,
+    PhysicsRayQueryParameters3D, Time,
+};
 use godot::global::randf_range;
 use godot::prelude::*;
 
@@ -225,6 +228,9 @@ struct Throw {
     life_size: Vector3,
 }
 
+/// `AwShotTrace.PASSES`: characters one ray passes at most.
+const PASSES: usize = 8;
+
 #[godot_api(secondary)]
 impl GSSimShotFrame {
     /// `AwShotFx._play`: plays [param stream] at [param at] on one of [param fx]'s voices, [param extra_db] over its own
@@ -394,5 +400,70 @@ impl GSSimShotFrame {
             "life_size" => throw.life_size,
         };
         Self::let_fly(&mut fx, &shell, &throw, &follow);
+    }
+
+    /// `AwShotFx.trace_ray`: where the ray from [param eye] along [param dir] lands within [param reach] (position,
+    /// normal, collider, shape; empty for a miss). With a `body_trace` the world ray passes every character's capsule
+    /// and that callable answers for the bodies.
+    #[func(gd_self)]
+    fn trace_ray(
+        _this: Gd<Self>,
+        fx: Gd<Node3D>,
+        eye: Vector3,
+        dir: Vector3,
+        reach: f64,
+    ) -> VarDictionary {
+        crate::calls::hit("GSSimShotFrame.trace_ray");
+        let bodies: Option<Callable> = fx
+            .get("body_trace")
+            .try_to::<Callable>()
+            .ok()
+            .filter(Callable::is_valid);
+        let mask = fx.get("collision_mask").try_to::<i64>().unwrap_or_default();
+        let mut skip: Array<Rid> = fx.get("exclude").try_to().unwrap_or_default();
+        let space = fx.get_world_3d().and_then(|w| w.get_direct_space_state());
+        let mut found = VarDictionary::new();
+        if let Some(mut space) = space
+            && let Some(mut query) =
+                PhysicsRayQueryParameters3D::create(eye, eye + dir * reach as f32)
+        {
+            query.set_collision_mask(mask as u32);
+            query.set_collide_with_areas(false);
+            for pass in 0..PASSES {
+                query.set_exclude(&skip);
+                found = space.intersect_ray(&query);
+                let body = found
+                    .get("collider")
+                    .and_then(|c| c.try_to::<Gd<CharacterBody3D>>().ok());
+                let (Some(body), true) = (body, bodies.is_some()) else {
+                    break;
+                };
+                if pass == 0 {
+                    skip = skip.duplicate_shallow();
+                }
+                skip.push(body.get_rid());
+                found = VarDictionary::new();
+            }
+        }
+        let Some(bodies) = bodies else {
+            return found;
+        };
+        let world_reach = found
+            .get("position")
+            .and_then(|p| p.try_to::<Vector3>().ok())
+            .map_or(reach, |p| f64::from(eye.distance_to(p)));
+        let on_body: VarDictionary = bodies
+            .call(&[eye.to_variant(), dir.to_variant(), world_reach.to_variant()])
+            .try_to()
+            .unwrap_or_default();
+        let Some(position) = on_body.get("position") else {
+            return found;
+        };
+        vdict! {
+            "position" => &position,
+            "normal" => &on_body.get("normal").unwrap_or_else(|| (-dir).to_variant()),
+            "collider" => &on_body.get("collider").unwrap_or_default(),
+            "shape" => -1,
+        }
     }
 }
