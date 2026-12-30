@@ -175,8 +175,8 @@ mod drop_ground;
 mod drop_rays;
 #[cfg(feature = "present")]
 mod drop_rows;
-#[cfg(any(feature = "motor", feature = "players"))]
 mod due_watch;
+#[cfg(any(feature = "motor", feature = "players"))]
 mod effects;
 #[cfg(feature = "present")]
 mod engine_notes;
