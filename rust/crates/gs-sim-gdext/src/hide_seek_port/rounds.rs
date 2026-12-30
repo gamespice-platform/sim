@@ -16,6 +16,9 @@ use gs_sim_math::Vec3;
 
 use super::{HIDERS, SEEKERS};
 
+#[path = "round_steps.rs"]
+mod round_steps;
+
 /// What a seeker is asked for, in `catching`'s flags.
 const TOUCH: i64 = 1;
 const SIGHT: i64 = 2;
@@ -45,9 +48,13 @@ names!(Keys {
     // Methods of the game, the controller, the taunts and the toys.
     remove_modifier,
     has_modifier,
-    _catch_seen,
-    _keep_judged,
-    _ask_own,
+    _on_caught_by,
+    _judged_hiders,
+    _judged_hunting,
+    _judged_now,
+    _toucher,
+    _watcher,
+    assign,
     before_tick,
     is_thrown,
     observe,
@@ -145,7 +152,7 @@ impl GSSimHideRound {
 
     /// Who is caught this tick. `rows` gathers, `table` (its sights and rules set) judges, both may
     /// be null; the meters and `watched_by` are written here, `fill` and `drain` being a tick's
-    /// share. A hider caught goes to `game._catch_seen(id, by, sight)` at once, and the walk ends
+    /// share. A hider caught goes to `game._on_caught_by(id, by, sight)` at once, and the walk ends
     /// when that decides the round. `loading` may be unset.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -197,16 +204,15 @@ impl GSSimHideRound {
             }
             _ => Vec::new(),
         };
+        // A round with an override of its own finds the tick's answers on the game, for the base to give: two numbers
+        // for each hider (who touches, who watches: a place among the hunters).
+        let asked_of = game.get(&k._judged_hunting);
         if flags & (OWN_TOUCHER | OWN_WATCHER) != 0 {
             let answers: PackedInt32Array = judged.iter().copied().collect();
-            game.call(
-                &k._keep_judged,
-                &[
-                    hiding.to_variant(),
-                    hunting.to_variant(),
-                    answers.to_variant(),
-                ],
-            );
+            game.get(&k._judged_hiders)
+                .call(&k.assign, &[hiding.to_variant()]);
+            asked_of.call(&k.assign, &[hunting.to_variant()]);
+            write(&mut game, &k._judged_now, answers);
         }
 
         let phase: i64 = read(&game, &k.phase);
@@ -222,14 +228,15 @@ impl GSSimHideRound {
                 write(player, &k.watched_by, StringName::default());
                 continue;
             }
+            let body = player.to_variant();
             let mut asked = |own: i64, sight: usize| -> Option<Variant> {
                 let place = if flags & own != 0 {
-                    game.call(
-                        &k._ask_own,
-                        &[(slot as i64).to_variant(), (sight == 1).to_variant()],
-                    )
-                    .try_to::<i64>()
-                    .unwrap_or(-1)
+                    let hook = if sight == 1 { &k._watcher } else { &k._toucher };
+                    let who = game.call(hook, &[body.clone(), asked_of.clone()]);
+                    hunting
+                        .iter_shared()
+                        .position(|hunter| hunter == who)
+                        .map_or(-1, |at| at as i64)
                 } else {
                     i64::from(judged.get(slot * 2 + sight).copied().unwrap_or(NOT_JUDGED))
                 };
@@ -241,7 +248,7 @@ impl GSSimHideRound {
                 None
             };
             if let Some(by) = toucher {
-                game.call(&k._catch_seen, &[id.clone(), by, false.to_variant()]);
+                game.call(&k._on_caught_by, &[id.clone(), by, false.to_variant()]);
                 continue;
             }
             if flags & SIGHT == 0 {
@@ -261,7 +268,7 @@ impl GSSimHideRound {
             }
             if meter >= 1.0 {
                 let by = player.get(&k.watched_by);
-                game.call(&k._catch_seen, &[id.clone(), by, true.to_variant()]);
+                game.call(&k._on_caught_by, &[id.clone(), by, true.to_variant()]);
             }
         }
     }
@@ -598,7 +605,7 @@ impl GSSimHideRound {
         hits
     }
 
-    /// The hunter the tick's answers name for [param hider] (see `_keep_judged`): who touches, or with [param sight] who
+    /// The hunter the tick's answers name for [param hider] (its `_judged_now`): who touches, or with [param sight] who
     /// watches; null for nobody.
     #[func]
     fn judged(

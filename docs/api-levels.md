@@ -352,3 +352,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 349 | `GSSimNetTables.roll`; its lists (`all`, `predicted`, the simulated ones) and a peer's first record are made here, with no call back into the script |
 | 350 | `GSSimHideBrain.tick` (the stand-ins' whole tick off the game), `GSSimHideRound.stomp_hits` and `judged`, `GSSimDoorState.pose_by` and `posed_at` |
 | 351 | `GSSimNetInputs` (`GSNetInput.read_batch` and `write_batch` whole) and `GSSimNetReceive.ack_said` / `ack_payload`; every match port reads, acks, queues and writes an input packet here, with no call back into GameSpice Net but a command's own `_read` / `_write`. `GSSimFrameWatch` (the profiler's frame, its tree and GPU samples) and `GSSimVoteTick.ban` |
+| 352 | `GSSimHideRound.step_rows`, `resolve_stomps`, `light_up`: Hide & Seek's walk, stomps and map lights, one call each a tick |
