@@ -522,7 +522,7 @@ impl GSSimRosterReads {
     /// scoreboard's, by the id as text; none is side 0). With [param swapped] red is 3 and blue 2, as a Day of
     /// Defeat map counts them. A player's Dictionary is the same one every call.
     #[func]
-    fn map_bodies(
+    pub(crate) fn map_bodies(
         &mut self,
         ids: AnyArray,
         players: AnyDictionary,

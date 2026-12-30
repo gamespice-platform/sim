@@ -875,6 +875,9 @@ impl GSSimZzMechanics {
             #[cfg(not(feature = "movers"))]
             io.call("advance", &[1i64.to_variant()]);
         }
+        #[cfg(all(feature = "volumes", feature = "movers"))]
+        crate::map_volumes::step(&mut volumes, &near.to_variant());
+        #[cfg(not(all(feature = "volumes", feature = "movers")))]
         volumes.call("step", &[near.to_variant()]);
     }
 

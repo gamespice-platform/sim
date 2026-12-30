@@ -9,22 +9,27 @@ use gs_sim_math::{Vec3, Xform};
 use gs_sim_movers::pose::{BLOCK_TICKS, Held, Path, Shape, Sweep, Touch, Track};
 use gs_sim_movers::{Bodies, Kind, Mover};
 
-fn v3(v: Vector3) -> Vec3 {
+use crate::stock::Stock;
+
+/// A mover whose class overrides neither goes by the rules here.
+static MOVER: Stock = Stock::new("gs_map_mover_node.gd", &["pose_delta", "_travel_at"]);
+
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn xform(t: Transform3D) -> Xform {
+pub(crate) fn xform(t: Transform3D) -> Xform {
     Xform {
         rows: t.basis.rows.map(v3),
         origin: v3(t.origin),
     }
 }
 
-fn vector(v: Vec3) -> Vector3 {
+pub(crate) fn vector(v: Vec3) -> Vector3 {
     Vector3::new(v.x, v.y, v.z)
 }
 
-fn transform(x: &Xform) -> Transform3D {
+pub(crate) fn transform(x: &Xform) -> Transform3D {
     let [a, b, c] = x.rows.map(vector);
     Transform3D::new(Basis::from_rows(a, b, c), vector(x.origin))
 }
@@ -152,19 +157,24 @@ fn draw(node: &Gd<Object>, track: &Track, f: f64) -> bool {
 }
 
 /// The tick's numbers of the runtime.
-struct Now {
+pub(crate) struct Now {
     io: Gd<Object>,
     tick: i64,
     rate: i64,
 }
 
 impl Now {
-    fn read(io: Gd<Object>) -> Self {
+    pub(crate) fn read(io: Gd<Object>) -> Self {
         Self {
             tick: whole(&io, "now"),
             rate: whole(&io, "rate"),
             io,
         }
+    }
+
+    /// The runtime, as an argument.
+    pub(crate) fn io(&self) -> Variant {
+        self.io.to_variant()
     }
 
     fn travel(&self, node: &mut Gd<Object>, back: i64) -> f64 {
@@ -221,6 +231,10 @@ impl Row {
         } else {
             Way::Asks
         };
+        Self::of(node, way)
+    }
+
+    fn of(node: Gd<Object>, way: Way) -> Self {
         let mut row = Self {
             node,
             way,
@@ -324,6 +338,30 @@ impl Row {
     }
 }
 
+/// A mover that carries a volume.
+pub(crate) struct Carrier(Row);
+
+impl Carrier {
+    pub(crate) fn new(node: Gd<Object>) -> Self {
+        let plain = MOVER.extends(&node) && MOVER.own(&node) == 0;
+        Self(Row::of(node, if plain { Way::Plain } else { Way::Asks }))
+    }
+
+    /// How far it has moved since the map was built (`GSMapMoverNode.pose_delta`), or `None` once it is gone.
+    pub(crate) fn pose(&mut self, now: &Now) -> Option<Xform> {
+        let row = &mut self.0;
+        if !flag(&row.node, "alive") {
+            return None;
+        }
+        if row.way != Way::Plain {
+            return Some(now.pose(&mut row.node, 0));
+        }
+        row.refresh();
+        let track = row.track.as_ref()?;
+        Some(track.pose(track.mover.travel(now.tick, now.rate)))
+    }
+}
+
 /// What the movers may do to the bodies this tick.
 struct Push {
     ride: f64,
@@ -400,7 +438,7 @@ impl GSSimMapMovers {
     /// [code]carry_body[/code], and tells a mover of a body that blocks it. [param bodies] are the volumes' records,
     /// the rest their columns.
     #[func(gd_self)]
-    fn push(
+    pub(crate) fn push(
         mut this: Gd<Self>,
         io: Gd<Object>,
         bodies: Variant,

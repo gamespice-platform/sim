@@ -1,6 +1,7 @@
 //! `GSSimMapVolumes`: a tick of a map's trigger volumes and soundscapes (`GSMapVolumes`), and `GSSimTouchDoors`: a tick
 //! of its touch doors (`GSMapTouchDoors`). Each gathers the bodies, finds who touches what and calls the script only
-//! for a volume somebody is in, a soundscape that changed or a door that is touched: what happens then is the map's rule.
+//! for who enters or leaves a volume, an output that fires, a soundscape that changed or a door that is touched: what
+//! happens then is the map's rule. [`world`] is the whole tick of a map (`GSMapWorld.step`).
 
 use std::collections::HashMap;
 
@@ -13,6 +14,13 @@ use gs_sim_volumes::brushes::{
 use gs_sim_volumes::scapes::{Scape, nearest};
 use gs_sim_volumes::{Bounds, VolumeSet};
 
+use crate::map_movers::{GSSimMapMovers, Now};
+use crate::map_touch::{Carried, Rules, flag, key, text};
+use crate::stock::Stock;
+
+static WORLD: Stock = Stock::new("gs_map_world.gd", &["step"]);
+static VOLUMES: Stock = Stock::new("gs_map_volumes.gd", &["step"]);
+
 fn v3(v: Vector3) -> [f32; 3] {
     [v.x, v.y, v.z]
 }
@@ -21,14 +29,6 @@ fn float(v: &Variant) -> Option<f64> {
     v.try_to::<f64>()
         .ok()
         .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
-}
-
-fn flag(o: &Gd<Object>, name: &str) -> bool {
-    o.get(name).try_to().unwrap_or(false)
-}
-
-fn text(o: &Gd<Object>, name: &str) -> GString {
-    o.get(name).try_to().unwrap_or_default()
 }
 
 /// Whether the dictionary or array `name` of `o` holds anything.
@@ -109,11 +109,11 @@ const RADIUS: f64 = 0.4;
 /// One volume node.
 struct Volume {
     node: Gd<Object>,
-    entity: Option<Gd<Object>>,
+    rules: Rules,
     brushes: Vec<Vec<Side>>,
     /// Its box covers every brush; without one every body gets the exact test.
     boxed: bool,
-    /// It hangs from a mover, or its parent changed: the node says where it is now.
+    /// It hangs from a mover, or its parent changed: the rules say where it is now.
     hung: bool,
     /// Somebody is inside.
     holds: bool,
@@ -139,7 +139,7 @@ impl Volume {
             }
         }
         Self {
-            entity: node.get("entity").try_to().ok(),
+            rules: Rules::read(&node),
             boxed: node.get("_culls").try_to::<i64>().unwrap_or(0) == 1,
             holds: holds(&node, "inside"),
             // The first step of each finds what it hangs from.
@@ -147,21 +147,6 @@ impl Volume {
             brushes,
             node,
         }
-    }
-
-    /// Whether its parent is not the one its chain was found for.
-    fn moved_house(&self) -> bool {
-        self.entity
-            .as_ref()
-            .is_some_and(|e| text(e, "parentname") != text(&self.node, "_parent_of"))
-    }
-
-    /// The way into the frame of what carries it, or `None` when nothing does.
-    fn follow(&mut self, io: &Variant) -> Option<Transform3D> {
-        self.node.call("_follow", std::slice::from_ref(io));
-        self.hung = holds(&self.node, "_chain");
-        self.hung
-            .then(|| self.node.get("_inv").try_to().unwrap_or_default())
     }
 
     fn touched(
@@ -182,9 +167,9 @@ impl Volume {
     }
 }
 
-#[derive(GodotClass)]
-#[class(base = RefCounted, init)]
-pub struct GSSimMapVolumes {
+/// What a map's volumes hold.
+#[derive(Default)]
+struct Volumes {
     keys: Keys,
     set: VolumeSet,
     volumes: Vec<Volume>,
@@ -194,36 +179,48 @@ pub struct GSSimMapVolumes {
     /// `GSMapEntity.parents_rev` the volumes' parents were read at.
     volumes_rev: i64,
     /// `GSMapEntity.state_rev` the soundscapes were read at.
-    #[init(val = -1)]
-    scapes_rev: i64,
+    scapes_rev: Option<i64>,
     scapes: Vec<Gd<Object>>,
     /// The soundscapes that could cover anybody, and who was put inside each.
     live: Vec<Scape>,
     live_of: Vec<(usize, AnyDictionary)>,
+    /// Whether an OnPlay of a soundscape is linked to anything, and the `state_rev` it was found at.
+    wired: (Option<i64>, bool),
     /// The map's env_fire entities and the entity count they were gathered at.
     fires: Vec<Gd<Object>>,
-    #[init(val = -1)]
-    fires_seen: i64,
+    fires_seen: Option<usize>,
+    /// The script `GSMapEntity`.
+    entity: Option<Gd<Script>>,
 }
 
-/// Whether `o`'s script is `script` or extends it.
-fn extends(o: &Gd<Object>, script: &Gd<Script>) -> bool {
-    let mut at: Option<Gd<Script>> = o.get_script().and_then(|s| s.try_cast::<Script>().ok());
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimMapVolumes {
+    /// Taken out while `step` runs: what an output does may come back in.
+    #[init(val = Some(Box::default()))]
+    all: Option<Box<Volumes>>,
+}
+
+/// The script file `name` among the bases of `o`'s script.
+fn base_named(o: &Gd<Object>, name: &str) -> Option<Gd<Script>> {
+    let mut at = o.get_script();
     while let Some(s) = at {
-        if s == *script {
-            return true;
+        if s.get_path().to_string().rsplit('/').next() == Some(name) {
+            return Some(s);
         }
         at = s.get_base_script();
     }
-    false
+    None
 }
+
+static EFFECT: Stock = Stock::new("gs_map_effect.gd", &[]);
 
 /// Where a body is hurt from: its middle, at its feet as they are now.
 fn middle(keys: &Keys, info: &AnyDictionary) -> Vector3 {
     keys.feet(info) + Vector3::new(0.0, 0.9, 0.0)
 }
 
-impl GSSimMapVolumes {
+impl Volumes {
     /// `io.damage(body, amount, kind, attacker)` of one body: the map's rule, run for a hit only.
     fn damage(io: &mut Gd<Object>, body: Variant, amount: f64, kind: &Variant, by: &Variant) {
         io.call(
@@ -233,18 +230,10 @@ impl GSSimMapVolumes {
     }
 
     /// Burns the bodies standing in an env_fire, every `fire_period` seconds.
-    fn fires(
-        &mut self,
-        owner: &Gd<Object>,
-        io: &mut Gd<Object>,
-        list: &[AnyDictionary],
-        effect: &Gd<Script>,
-    ) {
+    fn fires(&mut self, owner: &Gd<Object>, io: &mut Gd<Object>, list: &[AnyDictionary]) {
         let period = float(&owner.get("fire_period")).unwrap_or(0.5);
-        let ticks: i64 = io
-            .call("ticks_for", &[period.to_variant()])
-            .try_to()
-            .unwrap_or(1);
+        let rate = float(&io.get("rate")).unwrap_or(0.0);
+        let ticks = (period * rate).round() as i64;
         let now: i64 = io.get("now").try_to().unwrap_or(0);
         if now % ticks.max(1) != 0 {
             return;
@@ -252,13 +241,13 @@ impl GSSimMapVolumes {
         let Ok(entities) = io.get("entities").try_to::<AnyArray>() else {
             return;
         };
-        if self.fires_seen != entities.len() as i64 {
-            self.fires_seen = entities.len() as i64;
+        if self.fires_seen != Some(entities.len()) {
+            self.fires_seen = Some(entities.len());
             self.fires = entities
                 .iter_shared()
                 .filter_map(|e| e.try_to::<Gd<Object>>().ok())
                 .filter(|e| {
-                    extends(e, effect)
+                    EFFECT.extends(e)
                         && text(e, "classname").to_string().to_lowercase() == "env_fire"
                 })
                 .collect();
@@ -267,14 +256,15 @@ impl GSSimMapVolumes {
         let unit = float(&io.get("unit_scale")).unwrap_or(1.0);
         let io_arg = io.to_variant();
         let burn = GString::from("burn").to_variant();
-        let scale_key = GString::from("damagescale").to_variant();
-        let size_key = GString::from("firesize").to_variant();
+        let number = |e: &Gd<Object>, name: &str, or: f64| {
+            let said = key(e, name);
+            if said.is_empty() { or } else { said.to_float() }
+        };
         for e in &mut self.fires {
             if !flag(e, "alive") || !flag(e, "enabled") {
                 continue;
             }
-            let args = [scale_key.clone(), 1.0f64.to_variant()];
-            let scale = float(&e.call("key_float", &args)).unwrap_or(1.0);
+            let scale = number(e, "damagescale", 1.0);
             if scale <= 0.0 {
                 continue;
             }
@@ -282,9 +272,7 @@ impl GSSimMapVolumes {
                 .call("origin", std::slice::from_ref(&io_arg))
                 .try_to()
                 .unwrap_or_default();
-            let args = [size_key.clone(), radius.to_variant()];
-            let size = float(&e.call("key_float", &args)).unwrap_or(radius);
-            let r = size.max(1.0) * unit;
+            let r = number(e, "firesize", radius).max(1.0) * unit;
             let by = e.to_variant();
             for info in list {
                 if f64::from(middle(&self.keys, info).distance_to(at)) <= r {
@@ -329,8 +317,8 @@ impl GSSimMapVolumes {
         }
     }
 
-    /// The bodies as columns, for this class and for the owner's movers.
-    fn gather(&mut self, owner: &mut Gd<Object>, list: &[AnyDictionary]) {
+    /// The bodies as columns, for the volumes and for the movers.
+    fn gather(&mut self, list: &[AnyDictionary]) {
         let k = &self.keys;
         self.feet = list.iter().map(|i| k.feet(i)).collect();
         self.heights = list
@@ -341,9 +329,114 @@ impl GSSimMapVolumes {
             .iter()
             .map(|i| Keys::number(i, &k.radius, RADIUS) as f32)
             .collect();
-        owner.set("_feet", &self.feet.to_variant());
-        owner.set("_heights", &self.heights.to_variant());
-        owner.set("_radii", &self.radii.to_variant());
+    }
+
+    /// Every volume for the bodies `list`, in map order.
+    fn touch(&mut self, io: &mut Gd<Object>, list: &[AnyDictionary]) {
+        let now = Now::read(io.clone());
+        let feet: Vec<[f32; 3]> = self.feet.as_slice().iter().map(|v| v3(*v)).collect();
+        let near = self
+            .set
+            .touched_bodies(&feet, self.heights.as_slice(), self.radii.as_slice());
+        let everybody: Vec<i32> = (0..list.len() as i32).collect();
+        let mut at = 0;
+        for i in 0..self.volumes.len() {
+            let rev = self.entity.as_ref().map_or(0, parents_rev);
+            if rev != self.volumes_rev {
+                self.volumes_rev = rev;
+                for v in &mut self.volumes {
+                    v.hung = v.hung || v.rules.moved_house();
+                }
+            }
+            let mut columns: &[i32] = &[];
+            if near.get(at) == Some(&(i as i32)) {
+                let end = at + 2 + near[at + 1] as usize;
+                columns = &near[at + 2..end];
+                at = end;
+            }
+            let v = &mut self.volumes[i];
+            let mut carried: Option<Carried> = None;
+            if v.hung {
+                if !v.rules.active() {
+                    if v.holds {
+                        v.holds = v.rules.step(&mut v.node, io, list, &[], None);
+                    }
+                    continue;
+                }
+                carried = v.rules.follow(&mut v.node, &now);
+                v.hung = carried.is_some();
+            }
+            if v.hung || !v.boxed {
+                columns = &everybody;
+            }
+            // The positions as they are now: a volume before this one may have moved a body.
+            let who: Vec<i32> = columns
+                .iter()
+                .copied()
+                .filter(|&k| {
+                    let info = &list[k as usize];
+                    let height = Keys::number(info, &self.keys.height, 1.8);
+                    let radius = f64::from(self.radii.as_slice()[k as usize]);
+                    let inv = carried.as_ref().map(|c| &c.inv);
+                    v.touched(self.keys.feet(info), height, radius, inv)
+                })
+                .collect();
+            if who.is_empty() && !v.holds {
+                continue;
+            }
+            v.holds = v.rules.step(&mut v.node, io, list, &who, carried.as_ref());
+        }
+    }
+
+    /// Whether an OnPlay of a soundscape is linked: map logic runs on it even with no listener.
+    fn scapes_wired(&mut self) -> bool {
+        let rev = self.entity.as_ref().map(state_rev);
+        if self.wired.0 != rev || rev.is_none() {
+            let output = "output".to_variant();
+            let plays = |link: Variant| {
+                link.try_to::<AnyDictionary>()
+                    .ok()
+                    .and_then(|link| link.get(&output))
+                    .is_some_and(|name| name.to_string() == "onplay")
+            };
+            let wired = self.scapes.iter().any(|s| {
+                s.get("links")
+                    .try_to::<AnyArray>()
+                    .is_ok_and(|links| links.iter_shared().any(plays))
+            });
+            self.wired = (rev, wired);
+        }
+        self.wired.1
+    }
+
+    /// The soundscape each player of `list` hears; the owner's `_hear` runs for one that changed.
+    fn hear(&mut self, owner: &mut Gd<Object>, list: &[AnyDictionary]) {
+        if self.scapes.is_empty() {
+            return;
+        }
+        let rev = self.entity.as_ref().map(state_rev);
+        if rev != self.scapes_rev || rev.is_none() {
+            self.scapes_rev = rev;
+            self.read_scapes(&owner.get("io"));
+        }
+        let Ok(heard) = owner.get("_heard").try_to::<AnyDictionary>() else {
+            return;
+        };
+        for (info, feet) in list.iter().zip(self.feet.as_slice()) {
+            if !self.keys.is_player(info) {
+                continue;
+            }
+            let id = info.get(&self.keys.id).unwrap_or_default();
+            let best = nearest(v3(*feet), &self.live, |j| {
+                self.live_of[j].1.contains_key(&id)
+            });
+            let best = best.map(|j| self.scapes[self.live_of[j].0].clone());
+            let before = heard.get(&id).and_then(|v| v.object_id_unchecked());
+            if best.as_ref().map(Gd::instance_id) == before {
+                continue;
+            }
+            owner.call("_hear", &[info.to_variant(), best.to_variant()]);
+        }
     }
 
     fn read_scapes(&mut self, io: &Variant) {
@@ -392,11 +485,14 @@ impl GSSimMapVolumes {
     #[func]
     fn set_nodes(&mut self, nodes: AnyArray) {
         crate::calls::hit("GSSimMapVolumes.set_nodes");
-        self.set.clear();
-        self.volumes = nodes
+        let Some(all) = &mut self.all else {
+            return;
+        };
+        all.set.clear();
+        all.volumes = nodes
             .iter_shared()
             .filter_map(|n| n.try_to::<Gd<Object>>().ok())
-            .map(|n| Volume::read(n, &mut self.set))
+            .map(|n| Volume::read(n, &mut all.set))
             .collect();
     }
 
@@ -404,81 +500,89 @@ impl GSSimMapVolumes {
     #[func]
     fn set_scapes(&mut self, scapes: AnyArray) {
         crate::calls::hit("GSSimMapVolumes.set_scapes");
-        self.scapes_rev = -1;
-        self.scapes = scapes
+        let Some(all) = &mut self.all else {
+            return;
+        };
+        all.scapes_rev = None;
+        all.wired.0 = None;
+        all.scapes = scapes
             .iter_shared()
             .filter_map(|s| s.try_to::<Gd<Object>>().ok())
             .collect();
     }
 
-    /// One tick of every volume for [param bodies], each as its box ([code]radius[/code], 0.4 m without one): the
-    /// owner's body columns are written, then each node that somebody touches or is in runs [code]step[/code], in map
-    /// order. [param entity] is the script [code]GSMapEntity[/code].
+    /// One tick of [param owner], a GSMapVolumes, for [param bodies], each as its box ([code]radius[/code], 0.4 m
+    /// without one): every volume in map order, the fires and the queued explosions, what each player hears, the
+    /// movers' push, then what all of it fired. A step from inside a step does nothing.
+    #[func(gd_self)]
+    fn step(mut this: Gd<Self>, owner: Gd<Object>, bodies: Variant) {
+        crate::calls::hit("GSSimMapVolumes.step");
+        let mut owner = owner;
+        let Ok(mut io) = owner.get("io").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let count = owner.get("nodes").try_to::<AnyArray>();
+        let count = count.map_or(0, |n| n.len() as i64);
+        if owner.get("_given").try_to::<i64>().ok() != Some(count) {
+            owner.call("_native_ready", &[]);
+        }
+        let Some(mut all) = this.bind_mut().all.take() else {
+            return;
+        };
+        if all.entity.is_none() {
+            let entities = io.get("entities").try_to::<AnyArray>().ok();
+            all.entity = entities
+                .and_then(|list| list.get(0))
+                .and_then(|e| e.try_to::<Gd<Object>>().ok())
+                .and_then(|e| base_named(&e, "gs_map_entity.gd"));
+        }
+        let list = records(&bodies);
+        all.gather(&list);
+        all.touch(&mut io, &list);
+        all.fires(&owner, &mut io, &list);
+        all.blasts(&mut io, &list);
+        // A host that plays no ambience has neither, and the soundscapes are not looked at.
+        let told = io.get("event_fn").try_to::<Callable>();
+        if told.is_ok_and(|f| f.is_valid()) || all.scapes_wired() {
+            all.hear(&mut owner, &list);
+        }
+        if !flag(&owner, "_movers_checked") {
+            owner.call("_bind_movers", &[]);
+        }
+        let columns = (all.feet.clone(), all.heights.clone(), all.radii.clone());
+        this.bind_mut().all = Some(all);
+        if holds(&owner, "_mover_nodes")
+            && let Ok(movers) = owner.get("_mover_push").try_to::<Gd<GSSimMapMovers>>()
+        {
+            let (feet, heights, radii) = columns;
+            GSSimMapMovers::push(movers, io.clone(), bodies, feet, heights, radii);
+        }
+        crate::map_io::settle(&mut io);
+    }
+
+    /// The volumes' part of [method step], for a gs-map from before it: the owner's body columns are written too.
+    /// [param entity] is the script [code]GSMapEntity[/code].
     #[func]
     fn touch(&mut self, owner: Gd<Object>, bodies: Variant, entity: Gd<Script>) {
         crate::calls::hit("GSSimMapVolumes.touch");
         let mut owner = owner;
+        let Ok(mut io) = owner.get("io").try_to::<Gd<Object>>() else {
+            return;
+        };
+        let Some(all) = &mut self.all else {
+            return;
+        };
+        all.entity = Some(entity);
         let list = records(&bodies);
-        self.gather(&mut owner, &list);
-        let io = owner.get("io");
-        let feet: Vec<[f32; 3]> = self.feet.as_slice().iter().map(|v| v3(*v)).collect();
-        let near = self
-            .set
-            .touched_bodies(&feet, self.heights.as_slice(), self.radii.as_slice());
-        let everybody: Vec<i32> = (0..list.len() as i32).collect();
-        let mut at = 0;
-        for i in 0..self.volumes.len() {
-            let rev = parents_rev(&entity);
-            if rev != self.volumes_rev {
-                self.volumes_rev = rev;
-                for v in &mut self.volumes {
-                    v.hung = v.hung || v.moved_house();
-                }
-            }
-            let mut columns: &[i32] = &[];
-            if near.get(at) == Some(&(i as i32)) {
-                let end = at + 2 + near[at + 1] as usize;
-                columns = &near[at + 2..end];
-                at = end;
-            }
-            let v = &mut self.volumes[i];
-            let mut carried = None;
-            if v.hung {
-                if !v.node.call("active", &[]).try_to().unwrap_or(false) {
-                    if v.holds {
-                        let nobody = PackedInt32Array::new().to_variant();
-                        v.node.call("step", &[io.clone(), bodies.clone(), nobody]);
-                        v.holds = holds(&v.node, "inside");
-                    }
-                    continue;
-                }
-                carried = v.follow(&io);
-            }
-            if v.hung || !v.boxed {
-                columns = &everybody;
-            }
-            // The positions as they are now: a volume before this one may have moved a body.
-            let who: PackedInt32Array = columns
-                .iter()
-                .copied()
-                .filter(|&k| {
-                    let info = &list[k as usize];
-                    let height = Keys::number(info, &self.keys.height, 1.8);
-                    let radius = f64::from(self.radii.as_slice()[k as usize]);
-                    v.touched(self.keys.feet(info), height, radius, carried.as_ref())
-                })
-                .collect();
-            if who.is_empty() && !v.holds {
-                continue;
-            }
-            let args = [io.clone(), bodies.clone(), who.to_variant()];
-            v.node.call("step", &args);
-            v.holds = holds(&v.node, "inside");
-        }
+        all.gather(&list);
+        owner.set("_feet", &all.feet.to_variant());
+        owner.set("_heights", &all.heights.to_variant());
+        owner.set("_radii", &all.radii.to_variant());
+        all.touch(&mut io, &list);
     }
 
-    /// Whether body [param info] touches a brush of volume [param node] where the node was last carried: [method touch]'s
-    /// test for one body and one volume, for a check. A tick calls [method touch].
+    /// Whether body [param info] touches a brush of volume [param node] where the node was last carried: a tick's
+    /// test for one body and one volume, for a check.
     #[func]
     fn touches(node: Gd<Object>, info: AnyDictionary) -> bool {
         crate::calls::hit("GSSimMapVolumes.touches");
@@ -493,52 +597,88 @@ impl GSSimMapVolumes {
         )
     }
 
-    /// The area damage of a tick, after [method touch]: the env_fire entities of the owner's [code]io[/code] burn who
-    /// stands in them, then the queued explosions land. [param effect] is the script [code]GSMapEffect[/code];
-    /// [code]io.damage[/code] runs for each hit.
+    /// The area damage's part of [method step], for a gs-map from before it.
     #[func]
-    fn hurt(&mut self, owner: Gd<Object>, bodies: Variant, effect: Gd<Script>) {
+    fn hurt(&mut self, owner: Gd<Object>, bodies: Variant, _effect: Gd<Script>) {
         crate::calls::hit("GSSimMapVolumes.hurt");
         let Ok(mut io) = owner.get("io").try_to::<Gd<Object>>() else {
             return;
         };
-        let list = records(&bodies);
-        self.fires(&owner, &mut io, &list, &effect);
-        self.blasts(&mut io, &list);
+        if let Some(all) = &mut self.all {
+            let list = records(&bodies);
+            all.fires(&owner, &mut io, &list);
+            all.blasts(&mut io, &list);
+        }
     }
 
-    /// The soundscape each player of [param bodies] hears, where [method touch] found them; the owner's
-    /// [code]_hear(info, scape)[/code] runs for one that changed since its [code]_heard[/code].
+    /// The soundscapes' part of [method step], for a gs-map from before it.
     #[func]
     fn hear(&mut self, owner: Gd<Object>, bodies: Variant, entity: Gd<Script>) {
         crate::calls::hit("GSSimMapVolumes.hear");
-        if self.scapes.is_empty() {
-            return;
-        }
-        let rev = state_rev(&entity);
         let mut owner = owner;
-        if rev != self.scapes_rev {
-            self.scapes_rev = rev;
-            self.read_scapes(&owner.get("io"));
+        if let Some(all) = &mut self.all {
+            all.entity = Some(entity);
+            all.hear(&mut owner, &records(&bodies));
         }
-        let Ok(heard) = owner.get("_heard").try_to::<AnyDictionary>() else {
-            return;
-        };
-        for (info, feet) in records(&bodies).iter().zip(self.feet.as_slice()) {
-            if !self.keys.is_player(info) {
-                continue;
-            }
-            let id = info.get(&self.keys.id).unwrap_or_default();
-            let best = nearest(v3(*feet), &self.live, |j| {
-                self.live_of[j].1.contains_key(&id)
-            });
-            let best = best.map(|j| self.scapes[self.live_of[j].0].clone());
-            let before = heard.get(&id).and_then(|v| v.object_id_unchecked());
-            if best.as_ref().map(Gd::instance_id) == before {
-                continue;
-            }
-            owner.call("_hear", &[info.to_variant(), best.to_variant()]);
+    }
+
+    /// The whole tick of a GSMapWorld for [param bodies]: its touch doors, its logic, its volumes and, when a model
+    /// went or came, its boxes.
+    #[func(gd_self)]
+    fn step_world(_this: Gd<Self>, world: Gd<Object>, bodies: Variant) {
+        crate::calls::hit("GSSimMapVolumes.step_world");
+        stock_world(&mut { world }, &bodies);
+    }
+}
+
+/// One tick of `volumes`, a GSMapVolumes; a class with a step of its own is asked in script.
+pub(crate) fn step(volumes: &mut Gd<Object>, bodies: &Variant) {
+    if VOLUMES.own(volumes) != 0 {
+        volumes.call("step", std::slice::from_ref(bodies));
+    } else if let Ok(native) = volumes.get("_native").try_to::<Gd<GSSimMapVolumes>>() {
+        GSSimMapVolumes::step(native, volumes.clone(), bodies.clone());
+    }
+}
+
+/// One tick of `world`, a GSMapWorld; a class with a step of its own is asked in script.
+pub(crate) fn world(world: &mut Gd<Object>, bodies: &Variant) {
+    if WORLD.own(world) != 0 {
+        world.call("step", std::slice::from_ref(bodies));
+    } else {
+        stock_world(world, bodies);
+    }
+}
+
+fn stock_world(world: &mut Gd<Object>, bodies: &Variant) {
+    let Ok(mut io) = world.get("io").try_to::<Gd<Object>>() else {
+        return;
+    };
+    let whole = |name: &str| world.get(name).try_to::<i64>().unwrap_or(0);
+    let (steps, interval) = (whole("_steps") + 1, whole("touch_interval_steps"));
+    world.set("_steps", &steps.to_variant());
+    if flag(world, "touch_doors")
+        && flag(&io, "authoritative")
+        && bodies.try_to::<AnyArray>().is_ok_and(|b| !b.is_empty())
+        && let Ok(mut doors) = world.get("_touch_doors").try_to::<Gd<Object>>()
+        && let Ok(mut native) = doors.get("_native").try_to::<Gd<GSSimTouchDoors>>()
+    {
+        if !flag(&doors, "_read") {
+            doors.call("_read_doors", &[io.to_variant()]);
         }
+        native
+            .bind_mut()
+            .step(io.clone(), bodies.clone(), steps, interval);
+    }
+    crate::map_io::advance(&mut io, 1);
+    // Client: its clock is set by the state it is sent, and it runs no volumes.
+    if flag(&io, "authoritative")
+        && let Ok(mut volumes) = world.get("volumes").try_to::<Gd<Object>>()
+    {
+        step(&mut volumes, bodies);
+    }
+    if flag(world, "_boxes_dirty") {
+        world.set("_boxes_dirty", &false.to_variant());
+        world.call("_push_boxes", &[]);
     }
 }
 

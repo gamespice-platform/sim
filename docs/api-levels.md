@@ -387,3 +387,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 382 | `GSSimPickupReach.respawn`, `.sweep_field`, `.reachers_of`, `.takers_of`: gs-loadout's pickup field, respawns and sweeps, in Rust; Fatal Contact's drop tick no longer calls it |
 | 383 | `GSSimArmedTurn` (a tick of the guns in Smash Copter, Deathrun, Wipeout and Prop Hunt, and the gun a client draws), `GSSimHungerFeast` (monsters eating monsters), `GSSimPlaylotHeld` (held players, smoke and fire, the armed NPC list), `GSSimRoundClock.grace`; the murderers’ blood is part of `GSSimRoundClock.mystery` |
 | 384 | `GSSimShotFrame.use_shot`, `.use_seen`, `.report`, `.smoke`, `.smoke_on`: fc-weapons' whole shot, its report, layered sound, crowd limit and barrel smoke, in one call |
+| 385 | `GSSimMapVolumes.step(owner, bodies)` and `step_world(world, bodies)`, `GSSimMapFilter`: the whole tick of a map is native, script runs only for an entry, an exit and an output that fires |

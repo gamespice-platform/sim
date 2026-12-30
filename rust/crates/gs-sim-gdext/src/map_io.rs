@@ -60,6 +60,16 @@ fn stock_advance(io: &mut Gd<Object>, ticks: i64) {
     }
 }
 
+/// Ends a tick of the volumes (`GSMapIO.settle`): what they fired without a delay runs now, and the views follow.
+pub(crate) fn settle(io: &mut Gd<Object>) {
+    if due(io, whole(io, "now")) {
+        io.call("_flush", &[]);
+    }
+    views(io);
+    let now = io.get("now");
+    io.emit_signal("settled", &[now]);
+}
+
 /// Moves `io` on by `ticks`; a clock of a game's own class is asked in script.
 pub(crate) fn advance(io: &mut Gd<Object>, ticks: i64) {
     if IO.own(io) != 0 {

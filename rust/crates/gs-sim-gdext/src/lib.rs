@@ -673,7 +673,9 @@ mod map_movers;
 #[cfg(feature = "motor")]
 mod map_places;
 mod map_pulses;
-#[cfg(feature = "volumes")]
+#[cfg(all(feature = "volumes", feature = "movers"))]
+mod map_touch;
+#[cfg(all(feature = "volumes", feature = "movers"))]
 mod map_volumes;
 mod mode_switch;
 #[cfg(feature = "present")]

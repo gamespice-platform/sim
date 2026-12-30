@@ -167,6 +167,14 @@ fn stock_mask(layout: &Gd<Object>, names: &[StringName]) -> Option<i64> {
     })
 }
 
+/// The sides in play, empty in a free-for-all.
+pub(crate) fn sides(game: &mut Gd<Object>) -> Variant {
+    if GAME.own(game) & TEAMS != 0 {
+        return game.call("teams", &[]);
+    }
+    stock_sides(game)
+}
+
 fn stock_sides(game: &mut Gd<Object>) -> Variant {
     // A client's own match is the mode it started in, not the one the server plays: its sides are those of the mode it
     // is shown.

@@ -8,13 +8,15 @@ use godot::prelude::*;
 
 use super::probe::Probe;
 use super::world::GSSimFcWorld;
-use super::{float, horde, int, object, path};
+use super::{float, horde, int, object, path, who};
 use crate::fc_prop_guns::GSSimFcPropGuns;
+use crate::roster_reads::GSSimRosterReads;
 use crate::stock::Stock;
 
 static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["tick"]);
 /// The prop spawner's `advance` is a clock and nothing else.
 static SPAWNER: Stock = Stock::new("gs_prop_spawner.gd", &["advance"]);
+static MAP_IO: Stock = Stock::new("fc_map_io.gd", &["bodies"]);
 static PROPS: Stock = Stock::new("fc_props.gd", &["tick"]);
 
 /// Whether a class of the game's own ticks `of` itself: the stock scripts of these have no `tick`.
@@ -186,16 +188,61 @@ fn publish_props(side: &mut Gd<Object>, field: &mut Gd<Object>, game: &Gd<Object
     side.set("_wait", &wait.to_variant());
 }
 
+/// The living players as the map's logic takes them (`fc_map_io.gd bodies`): the same dictionaries every tick.
+fn map_bodies(io: &mut Gd<Object>, game: &mut Gd<Object>) -> Variant {
+    if MAP_IO.own(io) != 0 {
+        return io.call("bodies", &[]);
+    }
+    let Some(mut reads) = object(game, "_reads") else {
+        return io.get("_nobody");
+    };
+    let native = match object(&reads, "_native") {
+        Some(native) => {
+            let passes = int(&reads.get("passes")) + 1;
+            reads.set("passes", &passes.to_variant());
+            native.to_variant()
+        }
+        None => reads.call("ready", &[]),
+    };
+    let Ok(mut native) = native.try_to::<Gd<GSSimRosterReads>>() else {
+        return io.get("_nobody");
+    };
+    let records = path(game, &["match_node", "teams", "scoreboard"])
+        .map_or_else(|| io.get("_no_records"), |board| board.get("_records"));
+    let (ids, sides) = (who::ids(game), who::sides(game));
+    let (Ok(ids), Ok(players), Ok(records), Ok(sides)) = (
+        ids.try_to::<AnyArray>(),
+        game.get("_players").try_to::<AnyDictionary>(),
+        records.try_to::<AnyDictionary>(),
+        sides.try_to::<AnyArray>(),
+    ) else {
+        return io.get("_nobody");
+    };
+    let swapped = io.get("_dod").booleanize();
+    let mut native = native.bind_mut();
+    native
+        .map_bodies(ids, players, records, sides, swapped)
+        .to_variant()
+}
+
+/// One tick of the map `world` for `living`.
+fn step_world(world: &mut Gd<Object>, living: &Variant) {
+    #[cfg(all(feature = "volumes", feature = "movers"))]
+    crate::map_volumes::world(world, living);
+    #[cfg(not(all(feature = "volumes", feature = "movers")))]
+    world.call("step", std::slice::from_ref(living));
+}
+
 /// The map's logic with the living players as the bodies its movers carry, push and crush, then its bomb targets.
 pub(super) fn map_io(io: &mut Gd<Object>) {
     if own_tick(io, &[]) || !io.get("is_authority").booleanize() {
         return;
     }
-    let (Some(mut world), Some(game)) = (object(io, "world"), object(io, "game")) else {
+    let (Some(mut world), Some(mut game)) = (object(io, "world"), object(io, "game")) else {
         return;
     };
-    let living = io.call("bodies", &[]);
-    world.call("step", std::slice::from_ref(&living));
+    let living = map_bodies(io, &mut game);
+    step_world(&mut world, &living);
     let Some(mut bombs) = path(io, &["rounds", "bombs", "_native"]) else {
         return;
     };
