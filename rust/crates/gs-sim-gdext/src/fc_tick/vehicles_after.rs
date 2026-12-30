@@ -70,7 +70,7 @@ pub(super) fn shoot(owner: &Gd<Object>, shots: Variant) {
         .ok()
         .and_then(|game| game.get_viewport())
         .and_then(|view| view.find_world_3d())
-        .and_then(|mut world| world.get_direct_space_state());
+        .and_then(|world| world.get_direct_space_state());
     let Some(space) = space else {
         return;
     };

@@ -64,7 +64,7 @@ pub(super) fn run(
     probe.ticked(&game, "objectives", &dt, "w_objectives", &mut lap);
     if let Some(mut of) = object(&game, "spectate") {
         systems::spectate(&mut of, delta);
-        lap = probe.lap("w_spectate", lap);
+        probe.lap("w_spectate", lap);
     }
     probe.add("tick_world", world_start);
 
