@@ -278,7 +278,7 @@ impl GSSimFcLateFires {
     /// Finds the taps and releases in [param batch] whose command is new here but for a tick the server has simulated:
     /// the input buffer skips such a copy without a count. Runs before the batch is pushed.
     #[func]
-    fn note(&mut self, mut bridge: Obj, peer: i64, mut buffer: Obj, batch: AnyArray) {
+    pub(super) fn note(&mut self, mut bridge: Obj, peer: i64, mut buffer: Obj, batch: AnyArray) {
         crate::calls::hit("GSSimFcLateFires.note");
         let consumed = int_of(&buffer.call(&self.k.last_consumed_tick, &[]), -1);
         let rows: Vec<Option<(Obj, i64, i64)>> = array(batch)
@@ -340,7 +340,7 @@ impl GSSimFcLateFires {
     /// Queues the taps among the commands the buffer just dropped unconsumed past its capacity (those older than its oldest
     /// now, of [param before] the push and [param batch]) for their own tick, which the server reaches on a starved command.
     #[func]
-    fn overflow(
+    pub(super) fn overflow(
         &mut self,
         mut bridge: Obj,
         peer: i64,

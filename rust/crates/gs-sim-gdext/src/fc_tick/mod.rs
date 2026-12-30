@@ -48,6 +48,7 @@ pub(crate) mod roster_passes;
 mod side_bits;
 mod systems;
 mod turn_start;
+mod vehicle_sky;
 mod vehicle_view;
 mod vehicles;
 mod vehicles_after;

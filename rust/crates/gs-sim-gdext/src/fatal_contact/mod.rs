@@ -15,6 +15,7 @@ mod own_command;
 pub(crate) mod player_turn;
 #[cfg(all(feature = "motor", feature = "players"))]
 mod posts;
+mod receive;
 #[cfg(all(feature = "motor", feature = "players", feature = "unlag"))]
 mod rewind;
 #[cfg(all(feature = "motor", feature = "players"))]

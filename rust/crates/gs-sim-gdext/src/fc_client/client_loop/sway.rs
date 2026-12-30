@@ -35,12 +35,41 @@ impl Inner {
         let stun =
             alive::<Object>(client, &k._hurt_sway).and_then(|h| alive::<Object>(&h, &k.stun));
         if let (Some(stun), Some(sampler)) = (stun, sampler) {
-            let args = [delta.to_variant(), active.to_variant()];
-            let turn: Vector2 = ask(&stun, &k.step, &args).unwrap_or(Vector2::ZERO);
+            let turn = self.stunned(stun, delta, active);
             if turn != Vector2::ZERO {
                 self.turn(&sampler, turn);
             }
         }
+    }
+
+    /// Moves the stun (`game/fc_concussion.gd`) a frame on; the aim's turn this frame in radians, zero while not `active`:
+    /// what a menu held back is kept, so the sway still gives the aim back where it was.
+    fn stunned(&self, mut stun: Script, delta: f64, active: bool) -> Vector2 {
+        let k = &*self.k;
+        if read::<f64>(&stun, &k.level) <= 0.0 {
+            return Vector2::ZERO;
+        }
+        let Some(native) = alive::<Object>(&stun, &k.native) else {
+            return Vector2::ZERO;
+        };
+        let got: Option<PackedFloat64Array> = ask(&native, &k.step, &[delta.to_variant()]);
+        let Some(got) = got.filter(|got| got.len() >= 7) else {
+            return Vector2::ZERO;
+        };
+        let got = got.as_slice();
+        put(&mut stun, &k.look, got[2]);
+        put(&mut stun, &k.level, got[3]);
+        let gun = Vector3::new(got[4] as f32, got[5] as f32, got[6] as f32);
+        put(&mut stun, &k.gun, gun);
+        let owed: Vector2 = read(&stun, &k._owed);
+        let turn = owed + Vector2::new(got[0] as f32, got[1] as f32);
+        let (now, later) = if active {
+            (turn, Vector2::ZERO)
+        } else {
+            (Vector2::ZERO, turn)
+        };
+        put(&mut stun, &k._owed, later);
+        now
     }
 
     fn turn(&self, sampler: &Script, by: Vector2) {

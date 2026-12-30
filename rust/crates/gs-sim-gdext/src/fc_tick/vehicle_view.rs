@@ -3,7 +3,7 @@
 use godot::classes::{Camera3D, ClassDb, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 
-use super::{as_object, float, int, object};
+use super::{as_object, float, int, object, vehicle_sky};
 
 const CANNON_KICK: f64 = 0.035;
 const GUN_KICK: f64 = 0.008;
@@ -215,10 +215,7 @@ impl GSSimFcVehicleView {
         }
         update_hud(&mut view, &vehicles, &vehicle, yaw, &camera, &mut input);
         vehicles.call("watch_sky", &[]);
-        if vehicles
-            .call("leaving", &[vehicle.to_variant()])
-            .booleanize()
-        {
+        if vehicle_sky::leaving(&game, &mut vehicles, &vehicle) {
             held.set(
                 &key("warning"),
                 &"LEAVING THE COMBAT AREA - TURN BACK".to_variant(),
@@ -227,8 +224,8 @@ impl GSSimFcVehicleView {
             held.remove(&key("warning"));
         }
         if held.get("flies").is_some_and(|flies| flies.booleanize()) {
-            let height = vehicles.call("height_above", &[vehicle.to_variant()]);
-            held.set(&key("altitude"), &height);
+            let height = vehicle_sky::height_above(&vehicles, &vehicle);
+            held.set(&key("altitude"), &height.to_variant());
         }
         if flying {
             let collective = throttle(&mut view, &client, &follow, &def, &vehicle, delta);
