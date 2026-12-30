@@ -18,6 +18,7 @@ mod falls_air;
 mod follow;
 mod game;
 mod glow;
+mod gun_turn;
 mod hulls;
 mod input;
 mod killview;

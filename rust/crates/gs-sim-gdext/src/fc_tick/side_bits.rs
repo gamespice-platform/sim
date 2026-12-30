@@ -542,42 +542,4 @@ impl GSSimFcSideBits {
         said.set(&what.to_variant(), true);
         true
     }
-
-    /// fc_rust_weapons.gd: the once-a-tick screen of the roster. True: some keep the script turn.
-    #[func]
-    fn screen(
-        &self,
-        mut weapons: Gd<Object>,
-        mut roster: Gd<Object>,
-        thrown_slot: Variant,
-        is_stock: Variant,
-    ) -> bool {
-        crate::calls::hit("GSSimFcSideBits.screen");
-        let rules = roster.call("rules", &[]);
-        if rules != weapons.get("_rules") {
-            weapons.set("_rules", &rules);
-            weapons.set("_rules_owed", &true.to_variant());
-        }
-        let ids = weapons.get("_ids");
-        let gone = roster.call("unseated", &[ids.clone(), weapons.get("_seated")]);
-        let held = roster.call(
-            "throwers",
-            &[weapons.get("_ordered"), thrown_slot, is_stock],
-        );
-        let Some(mut turned) = object(&weapons, "_turned") else {
-            return false;
-        };
-        turned
-            .call(
-                "screen",
-                &[
-                    ids,
-                    weapons.get("_flags"),
-                    gone,
-                    held,
-                    weapons.get("_by_script"),
-                ],
-            )
-            .booleanize()
-    }
 }

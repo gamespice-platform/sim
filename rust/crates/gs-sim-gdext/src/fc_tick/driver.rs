@@ -9,7 +9,7 @@ use super::bot_commands::count_at;
 use super::client_bits::GSSimFcClientBits;
 use super::game::GSSimFcTickGame;
 use super::probe::Probe;
-use super::{driver_parts, falls_air, float, int, object, path, world_pass};
+use super::{driver_parts, falls_air, float, gun_turn, int, object, path, world_pass};
 
 /// Fatal Contact's server tick.
 #[derive(GodotClass)]
@@ -119,7 +119,7 @@ impl Turn {
         falls_air::note_falls(&mut self.game);
         // Native motors collide against the map's mirror on the server and the predicting client alike.
         driver_parts::bind_mirror(&self.game, &self.game.get("_roster"));
-        self.begin_guns()?;
+        gun_turn::begin(&self.game, self.authority)?;
         let world = driver_parts::hull_world(&mut self.game);
         lap = self.probe.lap("tp_hullw", lap);
         grid.set("_native", &world.to_variant());
@@ -148,23 +148,6 @@ impl Turn {
         }
         self.finish_guns()?;
         self.probe.lap("tp_end", lap);
-        Some(())
-    }
-
-    fn begin_guns(&mut self) -> Option<()> {
-        let game = &self.game;
-        object(game, "_rust_tick")?.call(
-            "begin",
-            &[
-                self.authority.to_variant(),
-                game.get("_roster_ids"),
-                game.get("_roster"),
-                game.to_variant(),
-                game.get("_native_tick"),
-                game.get("_roster_gen"),
-                game.get("_tick"),
-            ],
-        );
         Some(())
     }
 
@@ -211,7 +194,7 @@ impl Turn {
         game.set("_head_due", &native_on);
         if native_on.booleanize() {
             let mut guns = path(game, &["_rust_tick", "guns"])?;
-            let armed = guns.call("arm", &[]);
+            let armed = gun_turn::arm(&mut guns).to_variant();
             driver_parts::keep_hands(game, armed, &guns);
         }
         game.set("_head_ids", &ids);
@@ -243,18 +226,8 @@ impl Turn {
     /// The weapon turns gs-sim ran, their outcomes posted and their shots offered to the shot turn.
     fn finish_guns(&mut self) -> Option<()> {
         let game = &self.game;
-        let mut rust = object(game, "_rust_tick")?;
-        rust.call(
-            "flush",
-            &[
-                game.get("_roster_ids"),
-                game.get("_roster"),
-                self.delta.to_variant(),
-                game.get("_tick"),
-                self.commands.clone(),
-            ],
-        );
-        let mut guns = object(&rust, "guns")?;
+        gun_turn::flush(game, &self.commands, self.delta)?;
+        let mut guns = path(game, &["_rust_tick", "guns"])?;
         let posted = object(game, "_posts")?.call(
             "post_all",
             &[
@@ -271,7 +244,7 @@ impl Turn {
             GSSimFcClientBits {}.count_posts(game.clone(), sums);
         }
         guns.set("post_ids", &PackedInt64Array::new().to_variant());
-        object(&guns, "shots")?.call("offer", std::slice::from_ref(&self.shots));
+        path(&guns, &["shots", "rust"])?.call("offer", std::slice::from_ref(&self.shots));
         Some(())
     }
 

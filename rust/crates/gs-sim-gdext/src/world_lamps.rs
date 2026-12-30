@@ -35,25 +35,22 @@ impl Names {
     }
 }
 
-/// The rules `ask` answers for `player`; `None` when it answers anything but its five numbers.
-fn rules(ask: &Callable, player: &Gd<Object>) -> Option<Lamp> {
-    let told: PackedFloat64Array = ask.call(&[player.to_variant()]).try_to().ok()?;
-    let &[
-        enabled,
-        battery,
-        battery_seconds,
-        recharge_seconds,
-        restart_charge,
-    ] = told.as_slice()
-    else {
-        return None;
+/// The rules of `player`'s `flashlight_cfg` on its `flashlight_map` (`GSFlashlightRules.allowed_on`); `None` without one.
+fn rules(player: &Gd<Object>) -> Option<Lamp> {
+    let cfg: Gd<Object> = player.get("flashlight_cfg").try_to().ok()?;
+    let number = |name: &str| cfg.get(name).try_to_relaxed::<f64>().ok();
+    let maps = cfg.get("allowed_maps");
+    let listed = || {
+        maps.call("has", &[player.get("flashlight_map")])
+            .booleanize()
     };
+    let anywhere = maps.call("is_empty", &[]).booleanize();
     Some(Lamp {
-        enabled: enabled != 0.0,
-        battery: battery != 0.0,
-        battery_seconds,
-        recharge_seconds,
-        restart_charge,
+        enabled: cfg.get("enabled").booleanize() && (anywhere || listed()),
+        battery: cfg.get("battery").booleanize(),
+        battery_seconds: number("battery_seconds")?,
+        recharge_seconds: number("recharge_seconds")?,
+        restart_charge: number("restart_charge")?,
     })
 }
 
@@ -61,17 +58,11 @@ fn rules(ask: &Callable, player: &Gd<Object>) -> Option<Lamp> {
 impl GSSimWorld {
     /// One tick of the flashlights of the players in [param players] (ids in [param ids]) whose `rust_lamp_due` is set: clears
     /// it, steps the light from the player's own `flashlight`, `flashlight_charge` and `rust_lamp_*`, and writes both back
-    /// (the charge only where the player's `flashlight_cfg` has a battery). [param rules] is asked once, with the first of
-    /// them, for `[enabled, battery, battery seconds, recharge seconds, restart charge]`; it must not call this object.
-    /// Returns how many were stepped; -1 changed nothing, as the rules were no such row.
+    /// (the charge only where the player's `flashlight_cfg` has a battery). The first of them has the
+    /// rules for all: its `flashlight_cfg` on its `flashlight_map`. Returns how many were stepped; -1 changed nothing, as
+    /// it has no such rules.
     #[func]
-    fn step_roster_lamps(
-        &mut self,
-        ids: PackedInt64Array,
-        players: AnyArray,
-        delta: f64,
-        rules: Callable,
-    ) -> i64 {
+    fn step_roster_lamps(&mut self, ids: PackedInt64Array, players: AnyArray, delta: f64) -> i64 {
         crate::calls::hit("GSSimWorld.step_roster_lamps");
         let k = Names::new();
         let mut asked = false;
@@ -84,7 +75,7 @@ impl GSSimWorld {
                 continue;
             }
             if !asked {
-                let Some(lamp) = self::rules(&rules, &player) else {
+                let Some(lamp) = rules(&player) else {
                     return -1;
                 };
                 self.lamp = lamp;

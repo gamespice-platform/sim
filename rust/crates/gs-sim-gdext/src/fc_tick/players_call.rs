@@ -21,7 +21,7 @@ names!(Keys {
     // The game's.
     _tick, _players, _ctl_batch, _ctl_controllers, _motor_batch, _motor_post_row, _rust_tick, _native_tick, _native_tick_on, _batch_rows, _batch_pairs, _head_due, _head_ids, _surf_after, _volume_pre, _walk_rows, _walk_held, _roster_fill, _roster_turn, _roster_leave, _head_pass, _reads, _whole_turn, _activity, _hull_grid, _protect_anchor, _post_native, _demo_gated, demo_stats, map, post_outcome_fast_count, input_keys = "INPUT_KEYS", _pc_ids, _pc_shots, _pc_hull_world, _pc_delta, _pc_surfing, _pc_fine, _pc_mark_due, _pc_post_from, _pc_input_fn, _pc_rest, // A player's.
     health, alive, _quiet_tick, rust_turn, _head_tick, ctl_usec, // The other parts'.
-    guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, ready, run, reach, left, spans, out, mark, note, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, with_throwers, runs_ready, take_rest, take_headed, moved_after, walk_rows, take, tallies, hide, show, waits, next_row, over, least, asks, files_alone, make_native_post, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, add_spent, lap, available, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
+    guns, orders, armed, turns_on, native, state, rows, resize, tick_filled, span, span_post, span_rests, span_rows, active, faults, batch_faults, runs, run_ahead, answered, mechanics, ready, run, reach, left, spans, out, mark, note, roster, begin_tick, whole_turns, demo_readers, keep_whole, finish, finish_headed, set_roster, runs_ready, take_rest, take_headed, moved_after, walk_rows, take, tallies, hide, show, waits, next_row, over, least, asks, files_alone, make_native_post, walk_lean, lean_tick, head_fast, mechanics_skips, post_outcome_fast, on, add_spent, lap, available, taken, refused, headed, rested, quiet_lean, fill_calls, player_calls, pc_fill, // Script constants.
     player = "FcPlayer", turn_class = "FcRosterTurn", leave_class = "FcRosterLeave", walk_class = "FcWalkRows", held_class = "FcWalkHeld", census = "FcWeaponCensus", probe = "FcFrameProbe", pass_class = "FcPlayerPass", tick_class = "FcNativeTick", grid_class = "FcHullGrid", own_class = "FcOwnTick", demo_class = "FcDemoSource", own_native = "native", headed_key = "HEADED", taken_key = "TAKEN", carried = "CARRIED", unprotected = "UNPROTECTED", turns = "TURNS", let_go = "LET_GO", spent = "SPENT", quiets = "QUIETS", firsts = "FIRSTS", hulls = "HULLS", mechanics_key = "MECHANICS", whole_all = "WHOLE_ALL", whole_none = "WHOLE_NONE", whole_read = "WHOLE_READ",
 });
 
@@ -701,13 +701,10 @@ impl GSSimFcPlayersCall {
             orders.call(&k.set_roster, std::slice::from_ref(&turns));
         }
         if t.turns.is_some() {
-            let args = [
-                self.state.borrow().readers.to_variant(),
-                t.ids.to_variant(),
-                t.players.to_variant(),
-            ];
-            let readers = call(&t.guns, &k.with_throwers, &args);
-            self.state.borrow_mut().readers = readers.try_to().unwrap_or_default();
+            let held = self.state.borrow().readers.to_variant();
+            let (ids, players) = (t.ids.to_variant(), t.players.to_variant());
+            let readers = super::gun_turn::with_throwers(&t.guns, held, ids, players);
+            self.state.borrow_mut().readers = readers.unwrap_or_default();
         }
         if !stat_call(&classes.turn, &k.runs_ready, &[]).booleanize() {
             return;
