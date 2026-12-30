@@ -36,8 +36,7 @@ pub(super) fn height_above(vehicles: &Gd<Object>, vehicle: &Gd<Object>) -> f64 {
     };
     let at = node.get_global_position();
     ground_below(vehicles, vehicle, &node, at).map_or(f64::from(at.y), |ground| {
-        let hull = vehicle.clone().call("hull", &[]).try_to::<Aabb>();
-        let under = hull.map_or(0.0, |hull| hull.position.y);
+        let under = crate::vehicle_people::hull(vehicle).position.y;
         f64::from((at.y - ground + under).max(0.0))
     })
 }
@@ -49,8 +48,7 @@ fn ground_below(
     at: Vector3,
 ) -> Option<f32> {
     let mut without: Array<Rid> = Array::new();
-    let body = vehicle.clone().call("body", &[]);
-    if let Ok(Some(body)) = body.try_to::<Option<Gd<CollisionObject3D>>>() {
+    if let Some(body) = crate::vehicle_people::body(vehicle) {
         without.push(body.get_rid());
     }
     let mut mask = 1;

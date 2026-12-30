@@ -489,7 +489,7 @@ impl GSSimVehicleWire {
             live.try_to::<Option<Gd<Object>>>().ok().flatten()
         });
         let live = live.filter(|live| {
-            live.clone().call("is_alive", &[]).booleanize()
+            crate::vehicle_people::lives(live)
                 && alive_object(live, "node")
                     .and_then(|node| node.try_cast::<Node>().ok())
                     .is_some_and(|node| node.is_inside_tree())
@@ -517,7 +517,7 @@ impl GSSimVehicleWire {
 
     /// `GSVehicleNetSync.pull` plus the riders (`riders[i]` names seat `i`) and the horn, for a living vehicle.
     #[func]
-    fn pull(mut vehicle: Gd<Object>, mut values: VarDictionary, riders: AnyArray) {
+    fn pull(vehicle: Gd<Object>, mut values: VarDictionary, riders: AnyArray) {
         crate::calls::hit("GSSimVehicleWire.pull");
         let (Some(node), Some(def)) = (object(&vehicle, "node"), object(&vehicle, "def")) else {
             return;
@@ -525,7 +525,7 @@ impl GSSimVehicleWire {
         let Ok(node) = node.try_cast::<Node3D>() else {
             return;
         };
-        let speed = vehicle.call("speed", &[]).try_to::<f64>().unwrap_or(0.0);
+        let speed = crate::vehicle_people::speed(&vehicle);
         let put = |values: &mut VarDictionary, key: &str, value: Variant| {
             values.set(&StringName::from(key), &value);
         };

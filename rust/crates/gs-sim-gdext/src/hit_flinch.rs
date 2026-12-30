@@ -132,7 +132,7 @@ impl GSSimHitFlinch {
                 if step != Vector2::ZERO {
                     let yaw = read(&s, "yaw") + step.x as f64;
                     let pitch = read(&s, "pitch") + step.y as f64;
-                    s.call("look_at_angles", &[yaw.to_variant(), pitch.to_variant()]);
+                    crate::script_answers::look_at(&mut s, yaw, pitch);
                 }
             }
             _ => self.wobble_applied = Vector2::ZERO,

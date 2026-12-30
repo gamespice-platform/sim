@@ -17,6 +17,7 @@ static GAME: Stock = Stock::new(
         "current_tick",
         "players",
         "player_for",
+        "displayed_mode",
     ],
 );
 static PLAYER: Stock = Stock::new("fc_player.gd", &["muzzle_position", "is_alive"]);
@@ -28,6 +29,7 @@ const IDS: u32 = 4;
 const TICK: u32 = 8;
 const PLAYERS: u32 = 16;
 const PLAYER_FOR: u32 = 32;
+const DISPLAYED: u32 = 64;
 const MUZZLE: u32 = 1;
 const IS_ALIVE: u32 = 2;
 
@@ -110,8 +112,8 @@ fn stock_side(game: &Gd<Object>, id: i64) -> i64 {
     {
         return int(&side);
     }
-    path(game, &["match_node", "teams"]).map_or(0, |mut teams| {
-        int(&teams.call("team_of", &[id.to_string().to_variant()]))
+    path(game, &["match_node", "teams"]).map_or(0, |teams| {
+        crate::script_answers::team_of(&teams, &id.to_string())
     })
 }
 
@@ -155,7 +157,7 @@ pub(crate) fn level_mask(client: &Gd<Object>) -> Variant {
 }
 
 /// The bits of the named layers of a built layout.
-fn stock_mask(layout: &Gd<Object>, names: &[StringName]) -> Option<i64> {
+pub(super) fn stock_mask(layout: &Gd<Object>, names: &[StringName]) -> Option<i64> {
     let by_id = layout.get("_by_id").try_to::<AnyDictionary>().ok()?;
     let layers = layout.get("layers").try_to::<AnyArray>().ok()?;
     if !layout.get("_built").booleanize() || by_id.len() != layers.len() {
@@ -175,11 +177,19 @@ pub(crate) fn sides(game: &mut Gd<Object>) -> Variant {
     stock_sides(game)
 }
 
+/// The mode a client shows: the server's once it told one, else the one it started in.
+fn displayed_mode(game: &mut Gd<Object>) -> Option<Gd<Object>> {
+    if GAME.own(game) & DISPLAYED != 0 {
+        return as_object(&game.call("displayed_mode", &[]));
+    }
+    object(game, "shown_mode").or_else(|| object(game, "mode"))
+}
+
 fn stock_sides(game: &mut Gd<Object>) -> Variant {
     // A client's own match is the mode it started in, not the one the server plays: its sides are those of the mode it
     // is shown.
     if !game.get("is_authority").booleanize()
-        && let Some(mut shown) = as_object(&game.call("displayed_mode", &[]))
+        && let Some(mut shown) = displayed_mode(game)
         && int(&shown.get("team_count")) >= 2
     {
         if object(game, "_shown_sides_for").as_ref() != Some(&shown) {

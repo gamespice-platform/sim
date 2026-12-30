@@ -356,7 +356,7 @@ impl GSSimParachute {
         motor.call("move_and_slide", &[state.to_variant(), delta.to_variant()]);
         if field::<Vector3>(&state, &v.velocity).is_some_and(|moved| moved.y <= 0.0) {
             motor.call("categorise_ground", &[state.to_variant()]);
-            if !state.call("is_grounded", &[]).booleanize() {
+            if !crate::script_answers::stance(&state).grounded {
                 state.set(&k.mode, &chute.get(&k.mode_id));
             }
         }

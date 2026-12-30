@@ -135,7 +135,7 @@ fn fov_of(kill_pov: &mut Gd<Object>, p: &Gd<Object>) -> f64 {
 
 fn aux_of(kill_pov: &mut Gd<Object>, p: Option<Gd<Object>>) -> PackedFloat32Array {
     let mut aux = [0.0_f32; SIZE];
-    let Some(mut p) = p else {
+    let Some(p) = p else {
         return PackedFloat32Array::from(&aux[..]);
     };
     aux[HITS] = marks(kill_pov, &p, "marks_of").map_or(0, |m| int(&m.get("hits")) % 4096) as f32;
@@ -164,7 +164,7 @@ fn aux_of(kill_pov: &mut Gd<Object>, p: Option<Gd<Object>>) -> PackedFloat32Arra
         } else {
             crate::held_slot::reserve(&arsenal, &ammo).unwrap_or(0) as f32
         };
-        aux[SPREAD] = float(&p.call("spread_degrees", &[])) as f32;
+        aux[SPREAD] = crate::script_answers::spread_degrees(&p) as f32;
     }
     if !id.is_empty() {
         aux[WEAPON] = (GString::from(id.as_str()).hash_u32() & 0x00FF_FFFF) as f32;
@@ -188,14 +188,15 @@ fn aux_of(kill_pov: &mut Gd<Object>, p: Option<Gd<Object>>) -> PackedFloat32Arra
         aux[KICK_YAW] = kick.y;
         aux[FLAGS] = if kick.z > 0.0 { SIGNED } else { 0.0 };
     }
-    if let Some(mut state) = object(&p, "controller").and_then(|c| object(&c, "state")) {
-        if state.call("is_grounded", &[]).booleanize() {
+    if let Some(state) = object(&p, "controller").and_then(|c| object(&c, "state")) {
+        let at = crate::script_answers::stance(&state);
+        if at.grounded {
             aux[FLAGS] += GROUNDED;
         }
-        if state.call("is_crouched", &[]).booleanize() {
+        if at.crouched {
             aux[FLAGS] += CROUCHED;
         }
-        aux[SPEED] = float(&state.call("horizontal_speed", &[])) as f32;
+        aux[SPEED] = at.speed as f32;
     }
     PackedFloat32Array::from(&aux[..])
 }

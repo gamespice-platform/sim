@@ -1,14 +1,33 @@
 //! The local seat's frame (camera, look, readout, throttle, kick) and its tick (two quiet commands to the bridge).
 
-use godot::classes::{Camera3D, ClassDb, Node3D, PhysicsRayQueryParameters3D};
+use godot::classes::{Camera3D, CanvasItem, ClassDb, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 
 use super::{as_object, float, int, object, vehicle_sky};
+use crate::script_answers::{self, look_at};
+use crate::stock::Stock;
 use crate::vehicle_eye;
 
 const CANNON_KICK: f64 = 0.035;
 const GUN_KICK: f64 = 0.008;
 const RING: usize = 256;
+
+static HUD: Stock = Stock::new("gs_vehicle_hud.gd", &["show_state"]);
+
+/// `GSVehicleHud.show_state`.
+fn show_state(hud: Gd<Object>, state: &VarDictionary) {
+    let mut hud = hud;
+    if HUD.own(&hud) == 0
+        && HUD.extends(&hud)
+        && let Ok(mut panel) = hud.clone().try_cast::<CanvasItem>()
+    {
+        panel.set("_state", &state.to_variant());
+        panel.set_visible(!state.is_empty());
+        panel.queue_redraw();
+        return;
+    }
+    hud.call("show_state", &[state.to_variant()]);
+}
 
 fn key(name: &str) -> Variant {
     name.to_variant()
@@ -125,13 +144,7 @@ impl GSSimFcVehicleView {
                     .and_then(|taken| taken.get("meta").try_to::<VarDictionary>().ok())
                     .and_then(|meta| meta.get("facing_deg"))
                     .map_or(0.0, |deg| float(&deg));
-                sampler.call(
-                    "look_at_angles",
-                    &[
-                        (basis_yaw_deg(&node) + faces).to_variant(),
-                        0.0_f64.to_variant(),
-                    ],
-                );
+                look_at(sampler, basis_yaw_deg(&node) + faces, 0.0);
             }
         }
         let mark = int(&seat_name.call("hash", &[]))
@@ -158,13 +171,14 @@ impl GSSimFcVehicleView {
         let drives = sat
             .as_ref()
             .is_some_and(|sat| sat.get("drives").booleanize());
-        let flying = input.call("flies", &[vehicle.to_variant()]).booleanize() && drives;
+        let flying = drives
+            && (def.get("id").to_string() == "jet" || def.get("category").to_string() == "air");
         if let Some(sampler) = sampler.as_mut()
             && flying
             && float(&sampler.get("pitch")).abs() > 60.0
         {
-            let yaw = sampler.get("yaw");
-            sampler.call("look_at_angles", &[yaw, 0.0_f64.to_variant()]);
+            let yaw = float(&sampler.get("yaw"));
+            look_at(sampler, yaw, 0.0);
         }
         let angle = |name: &str| {
             sampler
@@ -231,8 +245,8 @@ impl GSSimFcVehicleView {
                 );
             }
         }
-        if let Some(mut hud) = object(&view, "_hud") {
-            hud.call("show_state", &[held.to_variant()]);
+        if let Some(hud) = object(&view, "_hud") {
+            show_state(hud, &held);
         }
     }
 
@@ -387,8 +401,8 @@ fn leave_seat(view: &mut Gd<Object>) {
         .try_to::<VarDictionary>()
         .unwrap_or_default();
     held.clear();
-    if let Some(mut hud) = object(view, "_hud") {
-        hud.call("show_state", &[held.to_variant()]);
+    if let Some(hud) = object(view, "_hud") {
+        show_state(hud, &held);
     }
     if int(&view.get("_inside")) == 0 {
         return;
@@ -446,7 +460,9 @@ fn update_hud(
     camera: &Gd<Camera3D>,
     input: &mut Gd<Object>,
 ) {
-    input.call("probe_rider", &[]);
+    if object(input, "rider_frame").is_none() && !input.get("_rider_probed").booleanize() {
+        input.call("probe_rider", &[]);
+    }
     let Some(mut frame) = object(input, "rider_frame") else {
         return;
     };
@@ -463,7 +479,7 @@ fn update_hud(
         .ok()
         .and_then(|meta| meta.get("speed"))
         .map_or_else(
-            || float(&vehicle.clone().call("speed", &[])),
+            || crate::vehicle_people::speed(vehicle),
             |speed| float(&speed),
         );
     frame.call(
@@ -482,10 +498,12 @@ fn update_hud(
         return;
     }
     let instance = vehicle.get("instance_id");
-    let Some(mut mounts) = as_object(&vehicles.get("mounts").call("get", &[instance])) else {
+    let Some(mounts) = as_object(&vehicles.get("mounts").call("get", &[instance])) else {
         return;
     };
-    let rounds = int(&mounts.call("ammo", std::slice::from_ref(&gun)));
+    let id = StringName::from(gun.to_string().as_str());
+    let state = script_answers::gun(&mounts, &id);
+    let rounds = state.rounds;
     if view.get("_kicks").booleanize()
         && rounds < int(&view.get("_rounds"))
         && let Some(mut rig) = object(view, "_camera")
@@ -498,19 +516,16 @@ fn update_hud(
         rig.call("kick", &[kick.to_variant()]);
     }
     view.set("_rounds", &rounds.to_variant());
-    let muzzle = mounts.call("muzzle_transform", std::slice::from_ref(&gun));
-    let aim = mounts.call("aim", std::slice::from_ref(&gun));
-    let aim = aim.try_to::<Vector2>().map(|aim| aim.x).unwrap_or(0.0);
-    let reloading = mounts.call("is_reloading", &[gun]);
+    let muzzle = script_answers::muzzle(&mounts, &id);
     frame.call(
         "hud_gun",
         &[
             held.to_variant(),
             camera.to_variant(),
-            muzzle,
-            aim.to_variant(),
+            muzzle.to_variant(),
+            state.aim.x.to_variant(),
             rounds.to_variant(),
-            reloading,
+            state.reloading.to_variant(),
         ],
     );
 }

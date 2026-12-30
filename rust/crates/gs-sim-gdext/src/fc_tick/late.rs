@@ -746,7 +746,7 @@ impl GSSimFcLate {
             .unwrap_or(0);
         if object(&player, "_crowd_lod").is_none()
             || ids != count
-            || player.call("crowd_draw", &[]).is_nil()
+            || (object(&player, "_crowd_draw").is_none() && player.call("crowd_draw", &[]).is_nil())
         {
             return false;
         }

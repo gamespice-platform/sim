@@ -12,6 +12,7 @@ use gs_sim_weapon::{Frame, Posture, Rules, Tuning};
 
 use crate::any_dict;
 use crate::names::{held, names, read, write};
+use crate::stock::Stock;
 use crate::weapon::GSSimWeaponSpread;
 
 type Obj = Gd<Object>;
@@ -240,6 +241,55 @@ pub(super) fn cones_for(mut h: Obj, b: &Obj) -> Option<Gd<GSSimWeaponSpread>> {
     let mut twin = twin_of(&k, &mut h);
     let ready = twin.bind_mut().ready_for(h, b.clone(), rules, cone);
     ready.then_some(twin)
+}
+
+static HITSCAN: Stock = Stock::new(
+    "gs_weapon_hitscan.gd",
+    &["spread_now", "_refresh_shown", "_ballistics"],
+);
+static BEHAVIOUR: Stock = Stock::new("gs_weapon_behaviour.gd", &["spread_now"]);
+static BALLISTICS: Stock = Stock::new("gs_weapon_ballistics.gd", &[]);
+
+/// `spread_now()` of a weapon's behaviour, degrees: the cone the next shot is spread by.
+pub(crate) fn spread_now(behaviour: &Obj) -> f64 {
+    let k = cached();
+    let hitscan = HITSCAN.extends(behaviour);
+    if hitscan && HITSCAN.own(behaviour) == 0 && behaviour.get(&k._loan).is_nil() {
+        return shown(&k, behaviour);
+    }
+    if !hitscan && BEHAVIOUR.extends(behaviour) && BEHAVIOUR.own(behaviour) == 0 {
+        return 0.0;
+    }
+    let told = behaviour.clone().call("spread_now", &[]);
+    told.try_to().unwrap_or(0.0)
+}
+
+/// The hitscan's kept cone, worked out again when a rule moved it.
+fn shown(k: &Names, behaviour: &Obj) -> f64 {
+    let state = read::<AnyDictionary>(behaviour, &k.state);
+    if flag(behaviour, &k._shown_stale) {
+        let ballistics = held::<Object>(behaviour, &k.def)
+            .and_then(|def| held::<Object>(&def, &k.tuning))
+            .filter(|tuning| BALLISTICS.extends(tuning));
+        if let Some(b) = ballistics {
+            let mut of = behaviour.clone();
+            write(&mut of, &k._shown_stale, false);
+            let cone = cones_for(of.clone(), &b).map_or(-1.0, |twin| {
+                let mut blank = PackedFloat64Array::from(&[0.0; 9]);
+                blank[8] = -1.0;
+                twin.bind().spread(state.clone(), blank)
+            });
+            write(&mut of, &k._shown, cone);
+        }
+    }
+    let kept = read::<f64>(behaviour, &k._shown);
+    if kept >= 0.0 {
+        return kept;
+    }
+    state
+        .get("spread_now")
+        .and_then(|cone| cone.try_to::<f64>().ok())
+        .unwrap_or(0.0)
 }
 
 /// `GSWeaponHitscan._tick` under the arsenal's own rules.

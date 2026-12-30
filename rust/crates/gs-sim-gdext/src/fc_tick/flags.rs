@@ -8,9 +8,39 @@ use crate::fatal_contact::move_speed;
 use crate::flag_flight::GSSimFlagFlight;
 use crate::flat_trace::GSSimFlatBvh;
 use crate::flight_sweep::FlatWorld;
+use crate::stock::Stock;
 
 /// `GSObjectiveFlag.State.DROPPED`.
 const DROPPED: i64 = 2;
+
+static CTF: Stock = Stock::new("gs_objective_ctf.gd", &["flags"]);
+static SET: Stock = Stock::new("gs_objective_set.gd", &["flags"]);
+static FLAG: Stock = Stock::new("gs_objective_flag.gd", &["home_team"]);
+
+/// The flags in play: the set's own list while it is current.
+fn flags_of(ctf: &mut Gd<Object>) -> Variant {
+    if CTF.extends(ctf)
+        && CTF.own(ctf) == 0
+        && let Some(set) = path(ctf, &["manager", "objectives"])
+        && SET.extends(&set)
+        && SET.own(&set) == 0
+        && let Ok(all) = set.get("objectives").try_to::<AnyArray>()
+        && int(&set.get("_flags_of")) == all.len() as i64
+    {
+        return set.get("_flags");
+    }
+    ctf.call("flags", &[])
+}
+
+/// The side a flag belongs to.
+fn home_team(flag: &mut Gd<Object>) -> Variant {
+    if FLAG.own(flag) != 0 || !FLAG.extends(flag) {
+        return flag.call("home_team", &[]);
+    }
+    let def = path(flag, &["def"]);
+    def.map_or(0, |def| int(&def.get("initial_team")))
+        .to_variant()
+}
 
 /// The flags' flight for this tick: the trace's own (`fc_glass_trace.gd`), else one over a `GSTraceFlat`.
 fn flight_of(trace: &mut Gd<Object>, ball: &PackedFloat64Array) -> Option<Gd<Object>> {
@@ -56,9 +86,9 @@ pub(super) fn fly(
     }
     let mut flight: Option<Option<Gd<Object>>> = None;
     let mut flown = 0;
-    let flags = ctf.call("flags", &[]).try_to::<AnyArray>().ok()?;
+    let flags = flags_of(ctf).try_to::<AnyArray>().ok()?;
     for mut flag in flags.iter_shared().filter_map(|flag| as_object(&flag)) {
-        let team = flag.call("home_team", &[]);
+        let team = home_team(&mut flag);
         if int(&flag.get("state")) != DROPPED {
             motion.call("erase", std::slice::from_ref(&team));
             continue;

@@ -103,6 +103,44 @@ pub(crate) fn reach(vehicle: &Gd<Object>, node: &Gd<Node3D>, at: Vector3) -> Opt
     Some(f64::from(local.distance_to(edge)))
 }
 
+static SPEED: Stock = Stock::new("gs_vehicle_instance.gd", &["speed"]);
+
+/// `vehicle.hull()`.
+pub(crate) fn hull(vehicle: &Gd<Object>) -> Aabb {
+    KEYS.with(|k| k.hull_of(vehicle, INSTANCE.own(vehicle)))
+}
+
+/// The hooks a vehicle answers itself; a class of its own that is no `GSVehicleInstance` answers for its body.
+fn hooks(vehicle: &Gd<Object>) -> u32 {
+    if INSTANCE.extends(vehicle) {
+        INSTANCE.own(vehicle)
+    } else {
+        BODY | VELOCITY
+    }
+}
+
+/// `vehicle.body()`.
+pub(crate) fn body(vehicle: &Gd<Object>) -> Option<Gd<RigidBody3D>> {
+    KEYS.with(|k| k.body_of(vehicle, hooks(vehicle)))
+}
+
+/// `vehicle.speed()`, metres a second.
+pub(crate) fn speed(vehicle: &Gd<Object>) -> f64 {
+    if SPEED.extends(vehicle) && SPEED.own(vehicle) == 0 {
+        return KEYS.with(|k| f64::from(k.velocity_of(vehicle, hooks(vehicle)).length()));
+    }
+    let told = vehicle.clone().call("speed", &[]);
+    told.try_to().unwrap_or(0.0)
+}
+
+/// `vehicle.is_alive()`.
+pub(crate) fn lives(vehicle: &Gd<Object>) -> bool {
+    if INSTANCE.own(vehicle) & IS_ALIVE != 0 || !INSTANCE.extends(vehicle) {
+        return vehicle.clone().call("is_alive", &[]).booleanize();
+    }
+    KEYS.with(|k| read::<bool>(vehicle, &k.alive) && alive::<Node3D>(vehicle, &k.node).is_some())
+}
+
 /// `GSVehicleRunOver`'s numbers, set by the script before a step.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]

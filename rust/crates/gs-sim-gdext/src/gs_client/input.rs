@@ -170,7 +170,8 @@ pub(super) fn deathrun(frame: &GSSimClientFrame, mut host: Gd<Object>, delta: f6
         if warps != host.get("_seen_warps") {
             host.set("_seen_warps", &warps);
             if let Some(state) = held(&player, "controller").and_then(|c| held(&c, "state")) {
-                sampler.call("look_at_angles", &[state.get("yaw"), state.get("pitch")]);
+                let angle = |name: &str| state.get(name).try_to::<f64>().unwrap_or(0.0);
+                crate::script_answers::look_at(&mut sampler, angle("yaw"), angle("pitch"));
             }
         }
     }

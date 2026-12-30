@@ -24,6 +24,7 @@ mod rig_turn;
 mod scope_lens;
 mod seat;
 mod spread;
+pub(crate) use spread::spread_now;
 mod tuned;
 mod turn;
 mod uses;

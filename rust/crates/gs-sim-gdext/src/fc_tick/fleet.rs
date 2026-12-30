@@ -1,28 +1,45 @@
 //! The vehicles of `FcVehicles` as a tick asks for them. A game's own class that overrides a question is asked in script.
 
+use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 use super::{as_object, int, object, who};
 use crate::stock::Stock;
+use crate::vehicle_people::lives;
 
 static FLEET: Stock = Stock::new(
     "fc_vehicles.gd",
     &["all_vehicles", "find", "vehicle_of_player", "is_bot"],
 );
+static LOOKUP: Stock = Stock::new("gs_vehicle_lookup.gd", &["all_vehicles", "get_vehicle"]);
 const ALL: u32 = 1;
 const FIND: u32 = 2;
 const OF_PLAYER: u32 = 4;
 const IS_BOT: u32 = 8;
 
 /// Every vehicle on the map: the spawner's, or a client's mirrors of them.
-pub(super) fn all(owner: &mut Gd<Object>) -> Variant {
+pub(crate) fn all(owner: &mut Gd<Object>) -> Variant {
     if FLEET.own(owner) & ALL != 0 {
         return owner.call("all_vehicles", &[]);
     }
     match object(owner, "spawner") {
+        Some(spawner) if LOOKUP.extends(&spawner) && LOOKUP.own(&spawner) & ALL == 0 => {
+            living(&spawner).to_variant()
+        }
         Some(mut spawner) => spawner.call("all_vehicles", &[]),
         None => owner.get("mirrors").call("values", &[]),
     }
+}
+
+/// The vehicles of a spawner that are not wrecked.
+fn living(spawner: &Gd<Object>) -> VarArray {
+    let Ok(held) = spawner.get("_vehicles").try_to::<AnyDictionary>() else {
+        return VarArray::new();
+    };
+    held.values_array()
+        .iter_shared()
+        .filter(|row| as_object(row).is_some_and(|vehicle| lives(&vehicle)))
+        .collect()
 }
 
 /// The vehicle numbered `instance`.
@@ -32,6 +49,9 @@ pub(super) fn find(owner: &mut Gd<Object>, instance: &Variant) -> Option<Gd<Obje
         return as_object(&owner.call("find", args));
     }
     as_object(&match object(owner, "spawner") {
+        Some(spawner) if LOOKUP.extends(&spawner) && LOOKUP.own(&spawner) & FIND == 0 => {
+            spawner.get("_vehicles").call("get", args)
+        }
         Some(mut spawner) => spawner.call("get_vehicle", args),
         None => owner.get("mirrors").call("get", args),
     })

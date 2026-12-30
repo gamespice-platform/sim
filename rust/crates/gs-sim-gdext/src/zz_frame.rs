@@ -13,6 +13,25 @@ use crate::audio_ear;
 
 type Obj = Gd<Object>;
 
+static HUD_AIM: crate::stock::Stock = crate::stock::Stock::new("zz_hud_aim.gd", &["set_spread"]);
+
+/// `ZzHudAim.set_spread` with the cone and the crosshair scale of `arsenal`.
+fn show_spread(hud: &mut Obj, arsenal: &Obj, fov: f64) {
+    let spread = crate::script_answers::spread_now(arsenal);
+    let scale = crate::script_answers::crosshair_scale(arsenal);
+    if HUD_AIM.own(hud) != 0 || !HUD_AIM.extends(hud) {
+        let args = [spread.to_variant(), fov.to_variant(), scale.to_variant()];
+        hud.call("set_spread", &args);
+        return;
+    }
+    let crosshair = obj(hud, "_crosshair").filter(|c| c.has_method("set_spread"));
+    if let Some(mut crosshair) = crosshair {
+        crosshair.set("gap_scale", &scale.clamp(0.1, 4.0).to_variant());
+        crosshair.set("fov_degrees", &fov.clamp(10.0, 170.0).to_variant());
+        crate::script_answers::open_crosshair(&mut crosshair, spread);
+    }
+}
+
 fn obj(of: &Obj, name: &str) -> Option<Obj> {
     let v = of.get(name);
     v.try_to::<Option<Obj>>()
@@ -555,13 +574,8 @@ impl GSSimZzFrame {
         }
         if let Some(mut hud) = obj(c, "hud") {
             hud.call("follow_hands", &[hands.to_variant(), camera.to_variant()]);
-            if let Some(mut arsenal) = obj(c, "weapons").and_then(|w| obj(&w, "arsenal")) {
-                let spread = arsenal.call("spread_now", &[]);
-                let scale = arsenal.call("crosshair_scale", &[]);
-                hud.call(
-                    "set_spread",
-                    &[spread, f64::from(camera.get_fov()).to_variant(), scale],
-                );
+            if let Some(arsenal) = obj(c, "weapons").and_then(|w| obj(&w, "arsenal")) {
+                show_spread(&mut hud, &arsenal, f64::from(camera.get_fov()));
             }
         }
     }

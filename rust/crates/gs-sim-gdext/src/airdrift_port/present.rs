@@ -19,7 +19,6 @@ names!(Keys {
     crouch = "_crouch",
     crown = "_crown",
     drawn_offset,
-    eye_position,
     first,
     has_camera,
     hat,
@@ -185,12 +184,7 @@ fn one(k: &Keys, player: &mut Gd<Node>, delta: f64, posed: &mut Posed) {
 
     if let Some(mut camera) = camera.clone() {
         let eye = held::<Object>(&controller, &k.motor)
-            .and_then(|mut motor| {
-                motor
-                    .call(&k.eye_position, &[state.to_variant()])
-                    .try_to::<Vector3>()
-                    .ok()
-            })
+            .and_then(|motor| crate::script_answers::eye(&motor, &state))
             .unwrap_or(moving.position);
         camera.set_global_position(eye + offset);
         camera.set_global_basis(up(yaw));

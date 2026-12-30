@@ -102,7 +102,7 @@ pub(super) fn watch_sky(owner: &mut Gd<Object>) {
     let mut open = false;
     if as_object(&air.get("_copy")).is_some()
         && let (Ok(vehicles), Ok(sky)) = (
-            owner.call("all_vehicles", &[]).try_to::<AnyArray>(),
+            super::fleet::all(owner).try_to::<AnyArray>(),
             air.get("_sky").try_to::<Aabb>(),
         )
     {

@@ -132,7 +132,7 @@ impl GSSimFcSideBits {
             return Transform3D::IDENTITY;
         };
         let eye: Vector3 = match object(&controller, "motor") {
-            Some(mut motor) => motor.call("eye_position", &[state.to_variant()]).to(),
+            Some(motor) => crate::script_answers::eye(&motor, &state).unwrap_or_default(),
             None => {
                 state.get("position").to::<Vector3>() + Vector3::new(0.0, eye_height as f32, 0.0)
             }

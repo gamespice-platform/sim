@@ -28,7 +28,7 @@ names! {
     // A player.
     script, player_id, controller, camera, view, view_now, body_mesh, interpolate_body, drawn_alpha,
     _position_two_back, health, alive, mirrored, mirror_weapon, mirror_fire_seq, mirror_fire_kind, arsenal, weapons,
-    aim_held, spread_degrees,
+    aim_held,
     // Its controller.
     state, motor, tunables, _previous_state, drive, tick_rate, _accumulator, render_clock, render_position, _f, pitch, stand_height, crouch_height, radius,
     // Its weapons.
@@ -243,9 +243,7 @@ impl GSSimKillcamRows {
                     aux[5] = count.try_to::<i64>().ok()? as f64 as f32;
                 }
             }
-            // Asked of the script, whose rules a game may set.
-            let spread = p.clone().call(&k.spread_degrees, &[]);
-            aux[6] = spread.try_to::<f64>().ok()? as f32;
+            aux[6] = crate::script_answers::spread_degrees(p) as f32;
         }
         self.at = "fire counters";
         aux[1] = f32::from(field::<bool>(p, &k.aim_held)?);

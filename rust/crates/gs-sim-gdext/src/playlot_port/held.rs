@@ -12,8 +12,6 @@ names!(Keys {
     _blockers,
     _holds,
     _regions,
-    aim_direction,
-    eye_position,
     max_speed,
     npc,
     position,
@@ -65,20 +63,21 @@ impl GSSimPlaylotHeld {
                 let pair = holder
                     .filter(|holder| !read::<bool>(holder, &k.riding))
                     .zip(target);
-                let Some((mut holder, mut target)) = pair else {
+                let Some((holder, mut target)) = pair else {
                     let with = [players.to_variant(), holder_id, false.to_variant()];
                     beam.call(&k.release, &with);
                     continue;
                 };
                 let distance = hold.get("distance").as_ref().and_then(number);
-                let goal = point(&mut holder, &k.eye_position)
-                    + point(&mut holder, &k.aim_direction) * distance.unwrap_or(0.0) as real;
+                let (eye, aim) = super::hands::sight_line(&holder).unwrap_or_default();
+                let goal = eye + aim * distance.unwrap_or(0.0) as real;
                 let Some(mut state) = state_of(&target.clone().upcast()) else {
                     continue;
                 };
                 let feet = read::<Vector3>(&state, &k.position);
-                let centre =
-                    feet + (point(&mut target.clone().upcast(), &k.eye_position) - feet) * 0.5;
+                let top = super::hands::sight_line(&target.clone().upcast())
+                    .map_or(Vector3::ZERO, |(eye, _)| eye);
+                let centre = feet + (top - feet) * 0.5;
                 let push = ((goal - centre) * stiffness).limit_length(Some(fastest)) * step as real;
                 let before = target.get_global_position();
                 if target.is_inside_tree() {
@@ -128,10 +127,6 @@ impl GSSimPlaylotHeld {
             }
         });
     }
-}
-
-fn point(of: &mut Gd<Object>, method: &StringName) -> Vector3 {
-    of.call(method, &[]).try_to().unwrap_or(Vector3::ZERO)
 }
 
 /// Takes `delta` off each row's `left`; the rows that ran out are removed and answered, last first.

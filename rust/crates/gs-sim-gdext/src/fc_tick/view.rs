@@ -4,6 +4,10 @@ use godot::classes::{CanvasItem, Node};
 use godot::prelude::*;
 
 use super::{as_object, object};
+use crate::stock::Stock;
+
+static PRESENTATION: Stock = Stock::new("fc_presentation.gd", &["_hear_local_gear"]);
+const HEAR: u32 = 1;
 
 /// Fatal Contact client frame work that reads only its own view.
 #[derive(GodotClass)]
@@ -24,7 +28,13 @@ impl GSSimFcClientFrame {
             return;
         };
         steps.call("keep", &[bodies.to_variant()]);
-        presentation.call("_hear_local_gear", &[]);
+        if PRESENTATION.own(&presentation) & HEAR == 0 {
+            let body = object(&presentation, "_camera_player");
+            let local = body.map_or_else(Variant::nil, |body| body.to_variant());
+            steps.set("local_body", &local);
+        } else {
+            presentation.call("_hear_local_gear", &[]);
+        }
         let wear = Callable::from_object_method(&presentation, "_wear");
         let armour = Callable::from_object_method(&presentation, "_wear_armour");
         for v in bodies.iter_shared() {
@@ -100,7 +110,7 @@ impl GSSimFcClientFrame {
             }
         }
         if nearest < reach {
-            sampler.call("look_at_angles", &[yaw.to_variant(), 0.0_f64.to_variant()]);
+            crate::script_answers::look_at(&mut sampler, yaw, 0.0);
         }
     }
 

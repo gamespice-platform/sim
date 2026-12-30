@@ -52,8 +52,7 @@ pub struct GSSimFcVehicleDraw {
 }
 
 fn fleet(vehicles: &mut Gd<Object>) -> AnyArray {
-    vehicles
-        .call("all_vehicles", &[])
+    crate::fc_tick::fleet::all(vehicles)
         .try_to::<AnyArray>()
         .unwrap_or_else(|_| VarArray::new().upcast_any_array())
 }

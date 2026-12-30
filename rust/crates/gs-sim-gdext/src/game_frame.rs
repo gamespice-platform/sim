@@ -446,7 +446,7 @@ impl GSSimGameFrame {
     }
 
     fn open_crosshair(feel: &Obj, crosshair: Option<Obj>, arsenal: Option<Obj>, fov: f64) {
-        let (Some(mut crosshair), Some(mut arsenal)) = (crosshair, arsenal) else {
+        let (Some(mut crosshair), Some(arsenal)) = (crosshair, arsenal) else {
             return;
         };
         if !obj(feel, "spread").is_some_and(|spread| flag(&spread, "enabled"))
@@ -456,11 +456,11 @@ impl GSSimGameFrame {
         }
         put(&mut crosshair, "fov_degrees", fov.clamp(10.0, 170.0));
         if arsenal.has_method("crosshair_scale") {
-            let scale = float(&arsenal.call("crosshair_scale", &[]));
+            let scale = crate::script_answers::crosshair_scale(&arsenal);
             put(&mut crosshair, "gap_scale", scale.clamp(0.1, 4.0));
         }
-        let spread = float(&arsenal.call("spread_now", &[]));
-        crosshair.call("set_spread", &[spread.to_variant()]);
+        let spread = crate::script_answers::spread_now(&arsenal);
+        crate::script_answers::open_crosshair(&mut crosshair, spread);
     }
 
     fn flinch(flinch: &Obj) {

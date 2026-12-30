@@ -42,7 +42,6 @@ pub(crate) use names;
 names! {
     // A player.
     health, controller, state_row, weapons, arsenal, mirrored, camera, aim_held, _view_owed, _posture_tick,
-    spread_degrees,
     // Its health, controller and row.
     alive, state, motor, tunables, batch_dirty, yaw, pitch, slot, _table,
     // Its rig, arsenal, marks and sizes.
@@ -372,8 +371,7 @@ impl Watched {
                 }
             }
         }
-        let cone = self.player.clone().call(&k.spread_degrees, &[]);
-        cone.try_to::<f64>().ok()
+        Some(crate::script_answers::spread_degrees(&self.player))
     }
 }
 

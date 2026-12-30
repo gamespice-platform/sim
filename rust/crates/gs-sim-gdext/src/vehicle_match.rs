@@ -225,9 +225,9 @@ impl GSSimVehicleMatch {
         let hulls: Vec<(Vector3, f64)> = vehicles
             .iter_shared()
             .filter_map(|v| v.try_to::<Gd<Object>>().ok())
-            .filter_map(|mut vehicle| {
+            .filter_map(|vehicle| {
                 let at = node_of(&vehicle)?.get_global_position();
-                let hull = vehicle.call("hull", &[]).try_to::<Aabb>().ok()?;
+                let hull = crate::vehicle_people::hull(&vehicle);
                 let reach = f64::from(hull.center().length()) + f64::from(hull.size.length()) * 0.5;
                 Some((at, reach + HULL_MARGIN))
             })

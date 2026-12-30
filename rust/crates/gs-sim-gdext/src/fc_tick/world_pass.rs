@@ -197,7 +197,9 @@ pub(super) fn shoot_toys(game: Gd<Object>, shots: Variant) {
         .and_then(|stack| object(&stack, "physics"))
         .and_then(|physics| object(&physics, "layout"));
     let mask = layout.map_or(1, |mut layout| {
-        int(&layout.call("layer_mask", &[StringName::from("world").to_variant()]))
+        let world = StringName::from("world");
+        super::who::stock_mask(&layout, std::slice::from_ref(&world))
+            .unwrap_or_else(|| int(&layout.call("layer_mask", &[world.to_variant()])))
     });
     horde::shoot_toys(&game, &toys, shots, mask);
 }

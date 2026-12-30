@@ -900,6 +900,7 @@ mod route;
 mod scope_glass;
 #[cfg(feature = "rank")]
 mod score_table;
+mod script_answers;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 mod script_player;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]

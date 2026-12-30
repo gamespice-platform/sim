@@ -17,7 +17,7 @@ names! {
     // Its controller, motor and states.
     state, motor, tunables, _f, tick, position, yaw, pitch, max_slope_angle, step_height,
     // What stays a script's own.
-    render_state, previous_position, duplicate_state, eye_position, eye_height, note_landing,
+    render_state, previous_position, duplicate_state, eye_height, note_landing,
 }
 
 #[derive(GodotClass)]
@@ -196,8 +196,8 @@ fn eye_at(
     drawn: &Gd<Object>,
     k: &Names,
 ) -> Option<Vector3> {
-    if let Some(mut motor) = field::<Gd<Object>>(controller, &k.motor) {
-        return ask(&mut motor, &k.eye_position, &[drawn.to_variant()]);
+    if let Some(motor) = field::<Gd<Object>>(controller, &k.motor) {
+        return crate::script_answers::eye(&motor, drawn);
     }
     let height: f64 = ask(&mut player.clone(), &k.eye_height, &[])?;
     Some(field::<Vector3>(drawn, &k.position)? + Vector3::new(0.0, height as f32, 0.0))
