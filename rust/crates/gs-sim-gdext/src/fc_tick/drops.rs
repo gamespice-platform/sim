@@ -102,10 +102,19 @@ impl GSSimFcDrops {
         mirror_taken(&mut drops, id, taker);
     }
 
-    /// A drop is drawn: its burst, settling and flight step from now on, by a child of `drops` made with the first one.
+    /// Drop `id` is drawn by `model`, over where it fell `from`. A map's pack is bigger than a kill's drop: it is
+    /// something to walk to across a room. Its burst, settling and flight step from now on, by a child of `drops` made
+    /// with the first one.
     #[func]
-    fn animate(&self, mut drops: Gd<Node>) {
-        crate::calls::hit("GSSimFcDrops.animate");
+    fn show(&self, mut drops: Gd<Node>, mut model: Gd<Node3D>, pack: bool, from: Vector3) {
+        crate::calls::hit("GSSimFcDrops.show");
+        if pack {
+            model.set_scale(Vector3::ONE * 2.2);
+        }
+        if model.get_parent().is_none() {
+            drops.add_child(&model);
+        }
+        model.set_global_position(from + Vector3::UP);
         if let Some(mut frame) = drops.get_node_or_null(DROP_FRAME) {
             frame.set_process(true);
             return;

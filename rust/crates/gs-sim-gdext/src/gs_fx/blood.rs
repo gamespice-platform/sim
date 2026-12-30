@@ -252,7 +252,7 @@ impl GSSimFxBloodPool {
 
     /// Ages every mark, fades those past the hold and keeps the finished ones for reuse. A hold of 0 never fades.
     #[func]
-    fn advance(&mut self, delta: f64) {
+    pub(crate) fn advance(&mut self, delta: f64) {
         crate::calls::hit("GSSimFxBloodPool.advance");
         let Some(config) = &self.config else { return };
         let hold: f64 = read(config, &self.k.blood_hold);

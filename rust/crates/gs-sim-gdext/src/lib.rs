@@ -30,6 +30,7 @@ mod arms_tick;
 mod audio;
 #[cfg(feature = "audio")]
 mod audio_desk;
+mod audio_ear;
 #[cfg(feature = "audio")]
 mod audio_passes;
 mod audio_snow_steps;

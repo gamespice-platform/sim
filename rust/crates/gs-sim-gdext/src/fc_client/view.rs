@@ -4,6 +4,7 @@
 //! beams' list stays here. Nothing is bound across a script call.
 
 use super::view_tags;
+use crate::audio_ear;
 use crate::fatal_contact::player_turn::fit_present;
 use crate::fc_tick::who;
 use crate::flash_crowd::GSSimFlashCrowd;
@@ -11,7 +12,7 @@ use crate::gs_combat::body_ray::body_ray;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
 use godot::builtin::AnyArray;
-use godot::classes::{Camera3D, Node, Node3D, Time};
+use godot::classes::{Camera3D, Node, Node3D, PhysicsDirectSpaceState3D, Time};
 use godot::prelude::*;
 use std::f64::consts::{PI, TAU};
 use std::rc::Rc;
@@ -30,7 +31,7 @@ names! {
     // The net side.
     predictor, clock, render_alpha, visual_offset, behaviour_for, identity, predicted, net_id,
     // The presentation.
-    fx, shake, offset, roll, _n, follow_roof, shot_roof,
+    fx, shake, offset, roll, _n, shot_enclosure, shot_roof, ambient, mask,
     // The flashlights.
     apply_state, set_viewer, set_lit, place, retain, beam_ids, _native,
     // The game, its stack and its trace.
@@ -57,6 +58,28 @@ const BODY_REACH: f32 = 4.0;
 
 fn ask<T: FromGodot>(of: &Script, name: &StringName, args: &[Variant]) -> Option<T> {
     of.clone().call(name, args).try_to().ok()
+}
+
+/// The room and the roof round the listener: the gun's tail, the shots' roof and the ambience's indoor mood.
+fn under_roof(
+    presentation: &Script,
+    delta: f64,
+    eye: Vector3,
+    space: &Option<Gd<PhysicsDirectSpaceState3D>>,
+    mask: i64,
+    k: &Names,
+) {
+    if let Some(mut room) = field::<Script>(presentation, &k.shot_enclosure) {
+        put(&mut room, &k.mask, mask);
+        audio_ear::enclosure(&mut room, delta, eye, space);
+    }
+    if let Some(mut roof) = field::<Script>(presentation, &k.shot_roof) {
+        put(&mut roof, &k.mask, mask);
+        audio_ear::roof_step(&mut roof, delta, eye, space);
+    }
+    if let Some(ambient) = field::<Script>(presentation, &k.ambient) {
+        audio_ear::follow_roof(&ambient, delta, eye, space, mask);
+    }
 }
 
 fn yes(of: &Script, name: &StringName) -> bool {
@@ -478,7 +501,7 @@ impl GSSimFcView {
         crate::calls::hit("GSSimFcView.roof");
         let k = NAMES.with(Rc::clone);
         let mut client = client;
-        let (Some(game), Some(mut presentation)) = (
+        let (Some(game), Some(presentation)) = (
             field::<Script>(&client, &k.game),
             field::<Script>(&client, &k.presentation),
         ) else {
@@ -500,14 +523,8 @@ impl GSSimFcView {
                 .and_then(|c| c.get_viewport())
                 .and_then(|v| v.get_world_3d())
                 .and_then(|w| w.get_direct_space_state());
-            let mask = client.get(&k._roof_mask);
-            let args = [
-                delta.to_variant(),
-                eye.to_variant(),
-                space.to_variant(),
-                mask,
-            ];
-            presentation.call(&k.follow_roof, &args);
+            let mask = whole(&client, &k._roof_mask);
+            under_roof(&presentation, delta, eye, &space, mask, &k);
         }
         let Some(mut rig) =
             field::<Script>(&client, &k.player).and_then(|p| field::<Script>(&p, &k.weapons))

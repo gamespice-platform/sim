@@ -291,17 +291,24 @@ impl IRefCounted for GSSimAudioSteps {
     }
 }
 
-#[godot_api]
 impl GSSimAudioSteps {
-    /// Whether `bodies` are exactly the keys of `followed` (a `keep()` call's usual frame), so the script has nobody to
-    /// add or drop. Equal sizes and every body followed is the same set when no body repeats.
-    #[func]
-    fn follows(&self, bodies: AnyArray, followed: AnyDictionary) -> bool {
-        crate::calls::hit("GSSimAudioSteps.follows");
+    /// Whether `bodies` are exactly the keys of `followed`.
+    pub(crate) fn follows(&self, bodies: &AnyArray, followed: &AnyDictionary) -> bool {
         bodies.len() == followed.len()
             && bodies
                 .iter_shared()
                 .all(|b| b.try_to::<Gd<Node3D>>().is_ok() && followed.contains_key(&b))
+    }
+}
+
+#[godot_api]
+impl GSSimAudioSteps {
+    /// Whether `bodies` are exactly the keys of `followed` (a `keep()` call's usual frame), so the script has nobody to
+    /// add or drop. Equal sizes and every body followed is the same set when no body repeats.
+    #[func(rename = follows)]
+    fn follows_script(&self, bodies: AnyArray, followed: AnyDictionary) -> bool {
+        crate::calls::hit("GSSimAudioSteps.follows");
+        self.follows(&bodies, &followed)
     }
 
     /// Loads the packed footstep pass: `keys` the script's body keys in order, `state` their states (`STEP_STRIDE`

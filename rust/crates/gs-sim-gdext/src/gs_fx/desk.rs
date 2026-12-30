@@ -820,7 +820,7 @@ impl GSSimFxDesk {
 
     /// One frame: shake and flash fade, effects whose time is up leave, the decal ring is trimmed, the budget renews.
     #[func(gd_self)]
-    fn advance(mut this: Gd<Self>, delta: f64) {
+    pub(crate) fn advance(mut this: Gd<Self>, delta: f64) {
         crate::calls::hit("GSSimFxDesk.advance");
         let Some(config) = this.bind().config() else {
             return;

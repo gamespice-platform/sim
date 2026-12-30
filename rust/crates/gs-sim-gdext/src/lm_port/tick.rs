@@ -95,7 +95,6 @@ names!(Keys {
     audio,
     camera,
     settings,
-    listen_from,
     get_bool,
     allow_flashes,
 });
@@ -317,11 +316,11 @@ impl GSSimLookAtMeTick {
                 slots = self.slots(&game, level);
             }
         }
-        if let (Some(mut audio), Some(camera)) = (
+        if let (Some(audio), Some(camera)) = (
             held::<Object>(&client, &k.audio),
             held::<Node3D>(&client, &k.camera),
         ) {
-            audio.call(&k.listen_from, &[camera.get_global_position().to_variant()]);
+            crate::audio_ear::listen(&audio, camera.get_global_position());
         }
         let flashes = held::<Object>(&client, &k.settings)
             .and_then(|own| held::<Object>(&own, &k.settings))

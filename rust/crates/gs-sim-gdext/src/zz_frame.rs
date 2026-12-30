@@ -2,9 +2,14 @@
 //! view arms and hands, water, daylight, spectating and the ending camera. HUD wording stays in script
 //! (`_present_prompt`), as do the builders of the nodes (`_make_*`), each called only when its node is missing.
 
+use std::cell::Cell;
+
 use godot::builtin::{AnyArray, AnyDictionary, EulerOrder};
 use godot::classes::{Camera3D, Engine, Input, Node, Node3D, Time, input::MouseMode};
 use godot::prelude::*;
+
+use crate::any_dict::no_dict;
+use crate::audio_ear;
 
 type Obj = Gd<Object>;
 
@@ -81,6 +86,8 @@ struct Setup {
 #[class(base = RefCounted, init)]
 pub struct GSSimZzFrame {
     s: Setup,
+    /// The physics layout last asked for its "world" layer, and the answer.
+    world: Cell<Option<(InstanceId, i64)>>,
 }
 
 #[godot_api]
@@ -1036,39 +1043,47 @@ impl GSSimZzFrame {
         let game = obj(c, "game");
         let at = camera.get_global_position();
         if let (Some(mut audio), Some(game)) = (obj(c, "audio"), game.as_ref()) {
-            audio.call("listen_from", &[at.to_variant()]);
+            audio_ear::listen(&audio, at);
             crate::zz_music::advance(&mut audio, delta);
-            let everyone = game
-                .get("players")
-                .try_to::<AnyDictionary>()
-                .ok()
-                .map(|d| d.values_array());
-            if let Some(everyone) = everyone {
-                audio.call("keep_walkers", &[everyone.to_variant()]);
+            if let Ok(players) = game.get("players").try_to::<AnyDictionary>() {
+                audio_ear::walkers(&audio, &players.values_array(), no_dict);
             }
-            if let Some(mut physics) = obj(game, "physics") {
+            if let Some(physics) = obj(game, "physics") {
                 let space = camera
                     .clone()
                     .get_world_3d()
                     .and_then(|w| w.get_direct_space_state());
-                let mask = physics.call("layer_mask", &[StringName::from("world").to_variant()]);
-                audio.call(
-                    "follow_roof",
-                    &[
-                        delta.to_variant(),
-                        at.to_variant(),
-                        space.to_variant(),
-                        mask,
-                    ],
-                );
+                let mask = self.world_mask(physics);
+                if let Some(director) = obj(&audio, "ambient") {
+                    audio_ear::follow_roof(&director, delta, at, &space, mask);
+                }
+                if let Some(shots) = obj(&audio, "shots") {
+                    audio_ear::enclosure_of(&shots, delta, at, &space);
+                }
             }
         }
         if let Some(mut effects) = game.as_ref().and_then(|g| obj(g, "effects")) {
             effects.set("viewer_position", &at.to_variant());
-            effects.call("advance", &[delta.to_variant()]);
+            crate::gs_fx::manager_frame(&effects, delta);
         }
-        if let Some(mut blood) = obj(c, "blood") {
-            blood.call("advance", &[delta.to_variant()]);
+        if let Some(blood) = obj(c, "blood") {
+            crate::gs_fx::blood_frame(&blood, delta);
         }
+    }
+
+    /// The layout's "world" layer, asked once per layout.
+    fn world_mask(&self, mut physics: Obj) -> i64 {
+        let id = physics.instance_id();
+        if let Some((of, mask)) = self.world.get()
+            && of == id
+        {
+            return mask;
+        }
+        let mask = physics
+            .call("layer_mask", &[StringName::from("world").to_variant()])
+            .try_to()
+            .unwrap_or_default();
+        self.world.set(Some((id, mask)));
+        mask
     }
 }

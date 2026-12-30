@@ -87,6 +87,35 @@ impl GSSimRoomRays {
         self.ray.set_exclude(exclude);
     }
 
+    /// `GSAudioEnclosure.step`: banks `delta` until `step_seconds` is due, then steps the room.
+    pub(crate) fn probe_room(
+        &mut self,
+        mut owner: Gd<Object>,
+        delta: f64,
+        space: Option<Gd<PhysicsDirectSpaceState3D>>,
+        at: Vector3,
+    ) {
+        let banked = read(&owner, "_banked", -1.0);
+        if banked >= 0.0 && banked + delta < read(&owner, "step_seconds", 0.0) {
+            owner.set("_banked", &(banked + delta).to_variant());
+            return;
+        }
+        owner.set("_banked", &0.0_f64.to_variant());
+        if space.is_some()
+            && let Ok(rules) = owner.get("rules").try_to::<Gd<Object>>()
+            && read(&rules, "enclosure", true)
+        {
+            let rays: i64 = read(&rules, "rays", 24);
+            let dirs: PackedVector3Array = read(&owner, "_dirs", PackedVector3Array::new());
+            if dirs.len() as i64 != rays {
+                let spread = owner.call("fibonacci", &[rays.to_variant()]);
+                owner.set("_dirs", &spread);
+                owner.set("_cursor", &0_i64.to_variant());
+            }
+        }
+        self.step(owner, delta + banked.max(0.0), space, at);
+    }
+
     /// How far the ray `way` from `at` reached, or [`MISS`].
     fn reach(
         &mut self,
@@ -142,6 +171,19 @@ impl GSSimRoomRays {
             i = (i + 1) % dirs.len();
         }
         out
+    }
+
+    /// `GSAudioEnclosure.step` whole, called every frame.
+    #[func]
+    fn probe(
+        &mut self,
+        owner: Gd<Object>,
+        delta: f64,
+        space: Option<Gd<PhysicsDirectSpaceState3D>>,
+        at: Vector3,
+    ) {
+        crate::calls::hit("GSSimRoomRays.probe");
+        self.probe_room(owner, delta, space, at);
     }
 
     /// `GSAudioEnclosure.step` of `owner` once its time is due: `rays_per_step` rays from `at`, the sweep, the easing, the

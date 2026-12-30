@@ -2,7 +2,8 @@
 
 use godot::prelude::*;
 
-use crate::names::{alive, names, read, read_dict, write};
+use crate::audio_desk::GSSimAudioDesk;
+use crate::names::{alive, held, names, read, read_dict, write};
 
 const FADE_SECONDS: f64 = 3.0;
 /// What a voice is held at while it is silent: 0 would end it.
@@ -12,7 +13,7 @@ names! {
     Keys {
         manager, level = "_brute_level", target = "_brute_target", handle = "_brute_handle", bed = "_bed_for_brute",
         horde = "_horde_wanted", playing = "_playing", ambient, brute = "music_brute", music, play, stop, stop_music,
-        shape, unduck
+        shape, shape_desk, unduck
     }
 }
 
@@ -57,10 +58,16 @@ fn step(k: &Keys, audio: &mut Gd<Object>, delta: f64) {
         return;
     }
     if level > 0.0 || target > 0.0 {
-        manager.call(
-            &k.shape,
-            &[handle.to_variant(), level.max(QUIETEST).to_variant()],
-        );
+        let level = level.max(QUIETEST);
+        match held::<GSSimAudioDesk>(&manager, &k.shape_desk) {
+            Some(desk) => {
+                desk.bind().shape(handle, level, 1.0);
+            }
+            // A sink of the game's own shapes the voice.
+            None => {
+                manager.call(&k.shape, &[handle.to_variant(), level.to_variant()]);
+            }
+        }
         return;
     }
     manager.call(&k.stop, &[handle.to_variant()]);

@@ -13,6 +13,8 @@ use super::sound::shape_loop;
 type Obj = Gd<Object>;
 
 const OTHER_DB: f64 = -5.0;
+/// How far a step is over gs-audio's own level.
+const STEP_DB: f64 = 8.0;
 const TOP_SPEED: f64 = 22.0;
 const EARSHOT: f32 = 60.0;
 const FOOT_EYE: f32 = 1.62;
@@ -304,8 +306,12 @@ impl GSSimDeliveryView {
                 walking.push(&body.to_variant());
             }
         }
-        if let Some(audio) = audio.as_mut() {
-            audio.call("keep_walkers", &[walking.to_variant()]);
+        if let Some(audio) = &audio {
+            crate::audio_ear::walkers(audio, &walking.upcast_any_array(), || {
+                let mut louder = VarDictionary::new();
+                louder.set("loudness", godot::global::db_to_linear(STEP_DB));
+                louder.upcast_any_dictionary()
+            });
         }
     }
 
