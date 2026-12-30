@@ -395,9 +395,7 @@ pub(super) fn draw_net(bridge: &Script, alpha: f64, probe: Option<&Probe>, k: &N
     let drawn = if yes(&net, &k.is_server) {
         -1.0
     } else {
-        received as f64
-            + alpha.clamp(-1.0, 2.0)
-            + receive_slip(&clock, -1.0, -1.0)
+        received as f64 + alpha.clamp(-1.0, 2.0) + receive_slip(&clock, -1.0, -1.0)
             - number(&interpolator.clone().call(&k.delay_ticks, &[]))
     };
     let newest = match interpolator.get(&k._timeline).try_to::<PackedInt32Array>() {
