@@ -123,7 +123,7 @@ impl GSSimRoad {
     /// Drives every car to [param now] seconds, each stopping for one of [param trucks]
     /// (route-local) in its lane. Returns where the cars on the road are.
     #[func]
-    fn step_cars(&mut self, now: f64, trucks: PackedVector3Array) -> PackedVector3Array {
+    pub(crate) fn step_cars(&mut self, now: f64, trucks: PackedVector3Array) -> PackedVector3Array {
         crate::calls::hit("GSSimRoad.step_cars");
         self.trucks.clear();
         self.trucks.extend(trucks.as_slice().iter().map(|p| v3(*p)));

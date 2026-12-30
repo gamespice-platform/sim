@@ -3,7 +3,7 @@
 //! The walk itself is gs-player-controller's roster rows; this is what the game adds round it: whose body moves, the prop
 //! or toy that carries them after the move, and the hammers' clocks.
 
-use godot::builtin::AnyArray;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node;
 use godot::prelude::*;
 
@@ -28,6 +28,7 @@ names!(Keys {
     position,
     riding,
     sampler,
+    simulate_tick,
     spawner = "_spawner",
     state,
     tick,
@@ -62,6 +63,16 @@ fn moves(k: &Keys, player: &Gd<Object>) -> bool {
         .try_cast::<Node>()
         .is_ok_and(|node| node.is_inside_tree() && !node.can_process());
     !frozen && !read::<bool>(player, &k.riding)
+}
+
+/// Whether this body moves itself this tick, its command taken first. The person at this machine is asked in script, where
+/// their keys are read.
+fn goes(k: &Keys, player: &mut Gd<Object>, own: u32, delta: f64) -> bool {
+    if own & BEFORE == 0 && held::<Object>(player, &k.sampler).is_none() {
+        return moves(k, player);
+    }
+    let asked = player.call(&k.before_tick, &[delta.to_variant()]);
+    asked.booleanize()
 }
 
 /// The node on its feet, then the prop or toy that carries them, written into the state as well since the next move starts
@@ -126,16 +137,7 @@ impl GSSimBusesTick {
                 let Some(player) = player else { continue };
                 let own = PLAYERS.own(player);
                 owns[row] = own;
-                // The person at this machine is asked in script, where their keys are read.
-                let asked = own & BEFORE != 0 || held::<Object>(player, &k.sampler).is_some();
-                let goes = if asked {
-                    player
-                        .call(&k.before_tick, &[delta.to_variant()])
-                        .booleanize()
-                } else {
-                    moves(k, player)
-                };
-                on[row] = u8::from(goes);
+                on[row] = u8::from(goes(k, player, own, delta));
                 after[row] = match held::<Object>(player, &k.carry) {
                     _ if own & AFTER != 0 => AFTER_ALWAYS,
                     None => AFTER_NEVER,
@@ -186,6 +188,30 @@ impl GSSimBusesTick {
                     && let Some(mut hammer) =
                         player.as_ref().and_then(|p| held::<Object>(p, &k.hammer))
                 {
+                    cool(k, &mut hammer, delta);
+                }
+            }
+        });
+    }
+
+    /// Ticks each of `players` through its own controller, where the rows do not run: a mirror, or `native_walk` off.
+    #[func]
+    fn each(&self, players: AnyDictionary, number: i64, delta: f64) {
+        crate::calls::hit("GSSimBusesTick.each");
+        KEYS.with(|k| {
+            for (_, player) in players.iter_shared() {
+                let Some(mut player) = object(&player) else {
+                    continue;
+                };
+                let own = PLAYERS.own(&player);
+                if !goes(k, &mut player, own, delta) {
+                    continue;
+                }
+                if let Some(mut controller) = held::<Object>(&player, &k.controller) {
+                    let with = [number.to_variant(), delta.to_variant()];
+                    controller.call(&k.simulate_tick, &with);
+                }
+                if let Some(mut hammer) = held::<Object>(&player, &k.hammer) {
                     cool(k, &mut hammer, delta);
                 }
             }

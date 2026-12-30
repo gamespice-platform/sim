@@ -457,22 +457,11 @@ impl GSSimDeliveryTick {
         out
     }
 
-    /// Where every truck and trailer is, seen from `origin`: what a road's own traffic gives way to.
+    /// Moves the oncoming cars of every one of `routes` on to `tick`, each stopping for a truck or trailer in its lane.
     #[func]
-    fn bodies(&self, game: Obj, origin: Vector3) -> PackedVector3Array {
-        crate::calls::hit("GSSimDeliveryTick.bodies");
-        let k = &self.n;
-        let mut out = PackedVector3Array::new();
-        for (_, driver) in drivers_of(&game, k) {
-            for name in [&k.truck, &k.trailer] {
-                if let Some(body) = held::<Node3D>(&driver, name)
-                    && body.is_inside_tree()
-                {
-                    out.push(body.get_global_position() - origin);
-                }
-            }
-        }
-        out
+    fn step_traffic(&self, game: Obj, routes: AnyDictionary, tick: i64, tick_rate: i64) {
+        crate::calls::hit("GSSimDeliveryTick.step_traffic");
+        super::traffic::step(&game, &routes, tick, tick_rate);
     }
 
     /// One tick of every truck and every boulder. Returns rows for the script, in order: `[what, key or route, ...]`

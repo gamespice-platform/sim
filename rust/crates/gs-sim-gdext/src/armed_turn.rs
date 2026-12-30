@@ -8,6 +8,7 @@ use godot::prelude::*;
 
 use crate::held_slot;
 use crate::names::{alive, names, read, read_array, read_dict, write};
+use crate::stock::Stock;
 
 type Obj = Gd<Object>;
 
@@ -19,6 +20,26 @@ const AIM: i64 = 1 << 8;
 /// An impact this near a damage's point is on somebody.
 const ON_SOMEBODY: real = 0.02;
 
+/// What a game may write itself of a shot, called instead of the step here only when it does.
+const STEPS: &[&str] = &[
+    "_shoot_toys",
+    "_note_hits",
+    "_shoot_io",
+    "_charge_for_decoys",
+    "_break_furniture",
+];
+const OWN_TOYS: u32 = 1;
+const OWN_HITS: u32 = 1 << 1;
+const OWN_IO: u32 = 1 << 2;
+const OWN_CHARGE: u32 = 1 << 3;
+const OWN_BREAK: u32 = 1 << 4;
+static GAMES: [Stock; 4] = [
+    Stock::new("dr_game.gd", STEPS),
+    Stock::new("sc_game.gd", STEPS),
+    Stock::new("wo_game.gd", STEPS),
+    Stock::new("ph_game.gd", STEPS),
+];
+
 names!(Names {
     _hands,
     _prop_damage,
@@ -29,9 +50,11 @@ names!(Names {
     attacker,
     authoritative,
     body_of,
+    break_furniture = "_break_furniture",
     break_prop,
     breaks,
     buttons,
+    charge_for_decoys = "_charge_for_decoys",
     combat,
     config,
     controller,
@@ -55,6 +78,7 @@ names!(Names {
     lethal,
     map,
     max_range,
+    note_hits = "_note_hits",
     on_broke = "_on_furniture_broke",
     on_charge = "_charge",
     origin,
@@ -76,6 +100,8 @@ names!(Names {
     report_shot,
     resolve_shot,
     shoot,
+    shoot_io = "_shoot_io",
+    shoot_toys = "_shoot_toys",
     shot_along,
     shots,
     simulate_tick,
@@ -117,6 +143,7 @@ impl GSSimArmedTurn {
         asks: bool,
     ) {
         crate::calls::hit("GSSimArmedTurn.run");
+        let own = overridden(&game);
         NAMES.with(|k| {
             for player in shooters.iter_shared() {
                 let Some(mut player) = object(&player) else {
@@ -129,9 +156,9 @@ impl GSSimArmedTurn {
                     continue;
                 };
                 for mut shot in fire(k, &game, &player, &command).1 {
-                    push(k, toys.as_ref(), &shot, mask);
+                    knock(k, own, &game, toys.as_ref(), &shot, mask);
                     resolve(k, &game, &mut shot);
-                    told(k, &game, &player, &shot);
+                    confirm(k, own, &game, &player, &shot);
                 }
             }
         });
@@ -149,6 +176,7 @@ impl GSSimArmedTurn {
         mask: i64,
     ) {
         crate::calls::hit("GSSimArmedTurn.run_course");
+        let own = overridden(&game);
         NAMES.with(|k| {
             for seat in seats.as_slice() {
                 let player = usize::try_from(*seat)
@@ -166,12 +194,12 @@ impl GSSimArmedTurn {
                             .then(|| alive::<Object>(&game, &k.stage))
                             .flatten()
                             .and_then(|stage| alive::<Object>(&stage, &k.toys));
-                        push(k, toys.as_ref(), &shot, mask);
+                        knock(k, own, &game, toys.as_ref(), &shot, mask);
                         resolve(k, &game, &mut shot);
-                        press(k, &game, &player, &shot, mask);
-                        told(k, &game, &player, &shot);
+                        panel(k, own, &game, &player, &shot, mask);
+                        confirm(k, own, &game, &player, &shot);
                     } else {
-                        press(k, &game, &player, &shot, mask);
+                        panel(k, own, &game, &player, &shot, mask);
                     }
                 }
             }
@@ -190,6 +218,7 @@ impl GSSimArmedTurn {
         asks: bool,
     ) {
         crate::calls::hit("GSSimArmedTurn.run_seek");
+        let own = overridden(&game);
         NAMES.with(|k| {
             for player in hunters.iter_shared() {
                 let Some(mut player) = object(&player) else {
@@ -205,10 +234,24 @@ impl GSSimArmedTurn {
                 };
                 let (outcome, shots) = fire(k, &game, &player, &command);
                 for mut shot in shots {
-                    push(k, toys.as_ref(), &shot, mask);
+                    knock(k, own, &game, toys.as_ref(), &shot, mask);
                     resolve(k, &game, &mut shot);
-                    told(k, &game, &player, &shot);
-                    furniture(k, &game, Some(&player), &shot);
+                    confirm(k, own, &game, &player, &shot);
+                    if own & (OWN_CHARGE | OWN_BREAK) == 0 {
+                        furniture(k, &game, Some(&player), true, &shot);
+                        continue;
+                    }
+                    if own & OWN_CHARGE == 0 {
+                        furniture(k, &game, Some(&player), false, &shot);
+                    } else {
+                        let with = [player.to_variant(), shot.to_variant()];
+                        game.clone().call(&k.charge_for_decoys, &with);
+                    }
+                    if own & OWN_BREAK == 0 {
+                        furniture(k, &game, None, true, &shot);
+                    } else {
+                        game.clone().call(&k.break_furniture, &[shot.to_variant()]);
+                    }
                 }
                 if let Some(outcome) = outcome {
                     throw(k, &game, &player, &outcome);
@@ -221,7 +264,21 @@ impl GSSimArmedTurn {
     #[func]
     fn break_furniture(&self, game: Gd<Object>, shot: Gd<Object>) {
         crate::calls::hit("GSSimArmedTurn.break_furniture");
-        NAMES.with(|k| furniture(k, &game, None, &shot));
+        NAMES.with(|k| furniture(k, &game, None, true, &shot));
+    }
+
+    /// Charges `shooter` for every pellet of `shot` that stopped on furniture and on nobody.
+    #[func]
+    fn charge(&self, game: Gd<Object>, shooter: Gd<Object>, shot: Gd<Object>) {
+        crate::calls::hit("GSSimArmedTurn.charge");
+        NAMES.with(|k| furniture(k, &game, Some(&shooter), false, &shot));
+    }
+
+    /// `shot` against the map's own breakables, buttons and doors, for a course game's `_shoot_io`.
+    #[func]
+    fn press(&self, game: Gd<Object>, shooter: Gd<Object>, shot: Gd<Object>, mask: i64) {
+        crate::calls::hit("GSSimArmedTurn.press");
+        NAMES.with(|k| press(k, &game, &shooter, &shot, mask));
     }
 
     /// Pushes the first of `toys` on each of the shot's rays, nearer than a wall of `mask`. The shot goes on.
@@ -275,6 +332,43 @@ impl GSSimArmedTurn {
 
 fn object(value: &Variant) -> Option<Obj> {
     value.try_to::<Obj>().ok().filter(Gd::is_instance_valid)
+}
+
+/// The [`STEPS`] this game's own class overrides.
+fn overridden(game: &Obj) -> u32 {
+    GAMES
+        .iter()
+        .find(|stock| stock.extends(game))
+        .map_or(0, |stock| stock.own(game))
+}
+
+/// The shot against the toys, or the game's own `_shoot_toys`.
+fn knock(k: &Names, own: u32, game: &Obj, toys: Option<&Obj>, shot: &Obj, mask: i64) {
+    if own & OWN_TOYS == 0 {
+        push(k, toys, shot, mask);
+    } else {
+        game.clone().call(&k.shoot_toys, &[shot.to_variant()]);
+    }
+}
+
+/// The shooter's confirmed hits, or the game's own `_note_hits`.
+fn confirm(k: &Names, own: u32, game: &Obj, shooter: &Obj, shot: &Obj) {
+    if own & OWN_HITS == 0 {
+        told(k, game, shooter, shot);
+    } else {
+        let with = [shooter.to_variant(), shot.to_variant()];
+        game.clone().call(&k.note_hits, &with);
+    }
+}
+
+/// The shot against the map's logic, or the game's own `_shoot_io`.
+fn panel(k: &Names, own: u32, game: &Obj, shooter: &Obj, shot: &Obj, mask: i64) {
+    if own & OWN_IO == 0 {
+        press(k, game, shooter, shot, mask);
+    } else {
+        let with = [shooter.to_variant(), shot.to_variant()];
+        game.clone().call(&k.shoot_io, &with);
+    }
 }
 
 /// The command a player's gun is given this tick.
@@ -490,8 +584,8 @@ fn told(k: &Names, game: &Obj, shooter: &Obj, shot: &Obj) {
 }
 
 /// What a shot does to the furniture it stopped on, never to a piece beside somebody it hit: with `payer`, every pellet
-/// on a real prop costs them a share of its damage; then the pieces the shots have worn down break.
-fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, shot: &Obj) {
+/// on a real prop costs them a share of its damage; then, with `breaks`, the pieces the shots have worn down break.
+fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, breaks: bool, shot: &Obj) {
     let Some(mut map) = alive::<Object>(game, &k.map) else {
         return;
     };
@@ -525,6 +619,9 @@ fn furniture(k: &Names, game: &Obj, payer: Option<&Obj>, shot: &Obj) {
             let with = [payer.to_variant(), cost.to_variant()];
             game.clone().call(&k.on_charge, &with);
         }
+    }
+    if !breaks {
+        return;
     }
     let Some(mut catalogue) = alive::<Object>(game, &k.props_catalogue) else {
         return;

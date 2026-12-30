@@ -8,16 +8,37 @@ use godot::prelude::*;
 
 use super::{GSSimBuses, placed};
 use crate::names::{held, names, read, read_array, read_dict};
+use crate::stock::Stock;
+
+/// The steps of a bus's turn a game may write itself, asked only when it does.
+static STEPS: Stock = Stock::new(
+    "bfh_game.gd",
+    &[
+        "driver_of",
+        "_hit_runners",
+        "_roof_of",
+        "_touch",
+        "_break_props_under",
+    ],
+);
+const OWN_DRIVER: u32 = 1;
+const OWN_HITS: u32 = 1 << 1;
+const OWN_ROOF: u32 = 1 << 2;
+const OWN_TOUCH: u32 = 1 << 3;
+const OWN_BREAKS: u32 = 1 << 4;
 
 names!(Keys {
     alive,
     break_now,
+    break_props_under = "_break_props_under",
     bus_hit = "_bus_hit",
     bus_ids = "_bus_ids",
     bus_struck,
     buses = "_vehicles",
     controller,
+    driver_of,
     health,
+    hit_runners = "_hit_runners",
     impact,
     instance_id,
     live_props,
@@ -28,8 +49,10 @@ names!(Keys {
     ride,
     riders = "_rider_vehicle",
     riding,
+    roof_of = "_roof_of",
     sides,
     state,
+    touch = "_touch",
     vehicles,
     velocity,
 });
@@ -108,6 +131,75 @@ fn touch(
     (closing >= TOUCH_SPEED).then_some((closing, offset))
 }
 
+/// Every player against one bus, each read when their turn comes: a hit can kill, throw or unseat somebody.
+fn runners(
+    k: &Keys,
+    shape: Shape,
+    game: &Gd<Object>,
+    body: &Gd<RigidBody3D>,
+    velocity: Vector3,
+    by: &StringName,
+) {
+    let own = STEPS.own(game);
+    let roof = if own & OWN_ROOF == 0 {
+        roof_of(body)
+    } else {
+        let answer = game.clone().call(&k.roof_of, &[body.to_variant()]);
+        answer.try_to_relaxed::<f32>().unwrap_or_default()
+    };
+    let everybody: Vec<Variant> = read_dict(game, &k.players).keys_shared().collect();
+    for who in everybody {
+        if own & OWN_TOUCH == 0 {
+            let _hit = hit(k, shape, game, &who, body, roof, velocity, by);
+            continue;
+        }
+        let with = [
+            who,
+            body.to_variant(),
+            roof.to_variant(),
+            velocity.to_variant(),
+            by.to_variant(),
+        ];
+        game.clone().call(&k.touch, &with);
+    }
+}
+
+/// One player against one bus: the game's `_bus_hit` when it hits them, and whether it did.
+#[allow(clippy::too_many_arguments)]
+fn hit(
+    k: &Keys,
+    shape: Shape,
+    game: &Gd<Object>,
+    who: &Variant,
+    body: &Gd<RigidBody3D>,
+    roof: f32,
+    velocity: Vector3,
+    by: &StringName,
+) -> bool {
+    let player = read_dict(game, &k.players)
+        .get(who)
+        .and_then(|player| player.try_to::<Gd<Node3D>>().ok());
+    let Some(player) = player else {
+        return false;
+    };
+    let side = read_dict(game, &k.sides)
+        .get(who)
+        .and_then(|side| side.try_to_relaxed::<i64>().ok())
+        .unwrap_or(0);
+    let touched = touch(k, shape, &player, side, body, roof, velocity);
+    let Some((closing, offset)) = touched else {
+        return false;
+    };
+    let with = [
+        player.to_variant(),
+        by.to_variant(),
+        closing.to_variant(),
+        offset.to_variant(),
+    ];
+    game.clone().call(&k.bus_hit, &with);
+    true
+}
+
 #[godot_api(secondary)]
 impl GSSimBuses {
     /// How the game measures a bus, for [method take_turns], [method break_under] and [method clear_under].
@@ -131,7 +223,8 @@ impl GSSimBuses {
     }
 
     /// One tick of every living bus of `game`, in the order of its `_bus_ids`: `game._bus_hit(player, by, closing, offset)`
-    /// for each runner it hits, then every prop in its box is told of the impact.
+    /// for each runner it hits, then every prop in its box is told of the impact. A step the game's own class overrides
+    /// ([`STEPS`]) is called instead of done here.
     #[func(gd_self)]
     fn take_turns(this: Gd<Self>, mut game: Gd<Object>) {
         crate::calls::hit("GSSimBuses.take_turns");
@@ -143,6 +236,7 @@ impl GSSimBuses {
                 return;
             };
             let shape = this.bind().shape;
+            let own = STEPS.own(&game);
             let buses = read_dict(&vehicles, &k.buses);
             let ids: Vec<Variant> = read_array(&game, &k.bus_ids).iter_shared().collect();
             for id in ids {
@@ -157,40 +251,65 @@ impl GSSimBuses {
                     continue;
                 };
                 let velocity = body.get_linear_velocity();
-                let players = read_dict(&game, &k.players);
-                let by = driver(&players, &read_dict(&ride, &k.riders), &id);
-                let roof = roof_of(&body);
-                // A hit can kill, throw or unseat somebody, so each is read when their turn comes.
-                let everybody: Vec<Variant> = players.keys_shared().collect();
-                for who in everybody {
-                    let Some(player) = players
-                        .get(&who)
-                        .and_then(|player| player.try_to::<Gd<Node3D>>().ok())
-                    else {
-                        continue;
-                    };
-                    let side = read_dict(&game, &k.sides)
-                        .get(&who)
-                        .and_then(|side| side.try_to_relaxed::<i64>().ok())
-                        .unwrap_or(0);
-                    if let Some((closing, offset)) =
-                        touch(k, shape, &player, side, &body, roof, velocity)
-                    {
-                        game.call(
-                            &k.bus_hit,
-                            &[
-                                player.to_variant(),
-                                by.to_variant(),
-                                closing.to_variant(),
-                                offset.to_variant(),
-                            ],
-                        );
-                    }
+                let by = if own & OWN_DRIVER == 0 {
+                    let players = read_dict(&game, &k.players);
+                    driver(&players, &read_dict(&ride, &k.riders), &id)
+                } else {
+                    let answer = game.call(&k.driver_of, std::slice::from_ref(&id));
+                    StringName::from(&answer.stringify())
+                };
+                if own & OWN_HITS == 0 {
+                    runners(k, shape, &game, &body, velocity, &by);
+                } else {
+                    let with = [body.to_variant(), velocity.to_variant(), by.to_variant()];
+                    game.call(&k.hit_runners, &with);
                 }
                 let speed = f64::from(velocity.length());
-                Self::break_under(this.clone(), game.clone(), bus, speed, by);
+                if own & OWN_BREAKS == 0 {
+                    Self::break_under(this.clone(), game.clone(), bus, speed, by);
+                } else {
+                    let with = [bus.to_variant(), speed.to_variant(), by.to_variant()];
+                    game.call(&k.break_props_under, &with);
+                }
             }
         });
+    }
+
+    /// Every runner against one bus: the stock `_hit_runners`.
+    #[func(gd_self)]
+    fn hit_runners(
+        this: Gd<Self>,
+        game: Gd<Object>,
+        body: Gd<RigidBody3D>,
+        velocity: Vector3,
+        by: StringName,
+    ) {
+        crate::calls::hit("GSSimBuses.hit_runners");
+        let shape = this.bind().shape;
+        KEYS.with(|k| runners(k, shape, &game, &body, velocity, &by));
+    }
+
+    /// One player against one bus, and whether it hit them: the stock `_touch`.
+    #[func(gd_self)]
+    fn touch_runner(
+        this: Gd<Self>,
+        game: Gd<Object>,
+        who: Variant,
+        body: Gd<RigidBody3D>,
+        roof: f32,
+        velocity: Vector3,
+        by: StringName,
+    ) -> bool {
+        crate::calls::hit("GSSimBuses.touch_runner");
+        let shape = this.bind().shape;
+        KEYS.with(|k| hit(k, shape, &game, &who, &body, roof, velocity, &by))
+    }
+
+    /// The top of a bus's hull in world height: the stock `_roof_of`.
+    #[func]
+    fn roof_of(&self, body: Gd<RigidBody3D>) -> f32 {
+        crate::calls::hit("GSSimBuses.roof_of");
+        roof_of(&body)
     }
 
     /// Every prop in one bus's box hit at `speed`; none for a bus slower than the shape's break speed.
