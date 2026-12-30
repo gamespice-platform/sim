@@ -16,6 +16,7 @@ mod animation;
 mod anticheat;
 #[cfg_attr(not(feature = "arms"), allow(dead_code))]
 mod any_dict;
+mod armed_turn;
 #[cfg(feature = "arms")]
 mod arms;
 #[cfg(feature = "arms")]

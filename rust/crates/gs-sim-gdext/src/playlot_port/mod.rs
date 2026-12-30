@@ -5,6 +5,7 @@ mod crowd;
 mod entities;
 mod faces;
 mod flight;
+mod held;
 mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]

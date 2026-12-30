@@ -91,6 +91,48 @@ fn up(game: &Obj, counter: &mut Obj, method: &str, side: i64, told: &str) -> i64
         .unwrap_or_default()
 }
 
+/// The blood on the murderers: none until `blood_seconds` before the end, then rising in `blood_stages` steps to the
+/// whole of it at the buzzer, with a step more for each kill when `blood_per_kill`.
+fn blood(game: &mut Obj) {
+    const MURDERERS: i64 = 2;
+    let Some(config) = obj(game, "config") else {
+        return;
+    };
+    let stages = read::<i64>(&config, "blood_stages");
+    let seconds = read::<f64>(&config, "blood_seconds");
+    let left = limit(game, "map_doc", "round_seconds", "mm_round_seconds")
+        - read::<f64>(game, "play_elapsed");
+    let into = seconds - left;
+    let timed = if seconds > 0.0 && into > 0.0 {
+        ((into / seconds * stages as f64).ceil() as i64)
+            .min(stages)
+            .max(1)
+    } else {
+        0
+    };
+    let per_kill = seconds > 0.0 && read::<bool>(&config, "blood_per_kill");
+    let Ok(murderers) = game
+        .call("players_on", &[MURDERERS.to_variant()])
+        .try_to::<AnyArray>()
+    else {
+        return;
+    };
+    for player in murderers.iter_shared() {
+        let Ok(mut player) = player.try_to::<Obj>() else {
+            continue;
+        };
+        let kills = if per_kill {
+            read::<i64>(&player, "kills")
+        } else {
+            0
+        };
+        let now = (timed + kills).min(stages);
+        if read::<i64>(&player, "blood") != now {
+            player.set("blood", &now.to_variant());
+        }
+    }
+}
+
 fn players_on(game: &mut Obj, side: i64) -> usize {
     game.call("players_on", &[side.to_variant()])
         .try_to::<AnyArray>()
@@ -180,8 +222,40 @@ impl GSSimRoundClock {
             }
         } else if phase == PLAY {
             add(&mut game, "play_elapsed", delta);
-            game.call("_advance_blood", &[]);
+            blood(&mut game);
             Self::mystery_check(game, who);
+        }
+    }
+
+    /// Deathrun: ends the grace of everybody whose arrival was long enough ago (`_grace`, player id to its last tick).
+    #[func]
+    fn grace(game: Obj) {
+        crate::calls::hit("GSSimRoundClock.grace");
+        let table = read::<VarDictionary>(&game, "_grace");
+        if table.is_empty() {
+            return;
+        }
+        let tick = read::<i64>(&game, "_tick");
+        let players = game.get("players").try_to::<AnyDictionary>().ok();
+        let over: Vec<Variant> = table
+            .iter_shared()
+            .filter(|(_, until)| tick >= until.try_to::<i64>().unwrap_or(0))
+            .map(|(id, _)| id)
+            .collect();
+        for id in over {
+            table.to_variant().call("erase", std::slice::from_ref(&id));
+            let player = players
+                .as_ref()
+                .and_then(|players| players.get(&id))
+                .and_then(|player| player.try_to::<Obj>().ok());
+            let Some(player) = player else {
+                continue;
+            };
+            if let Some(mut health) = obj(&player, "health")
+                && !read::<bool>(&player, "watching")
+            {
+                health.set("invulnerable", &false.to_variant());
+            }
         }
     }
 
