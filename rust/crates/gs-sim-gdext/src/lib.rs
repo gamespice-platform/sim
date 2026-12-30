@@ -507,6 +507,8 @@ mod net_glue;
 #[cfg(feature = "net_history")]
 mod net_history;
 #[cfg(feature = "net_core")]
+mod net_interest;
+#[cfg(feature = "net_core")]
 mod net_latency;
 #[cfg(feature = "net_pack")]
 mod net_pack;

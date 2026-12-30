@@ -405,3 +405,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 400 | `GSSimFcDrops.animate`: starts the node that steps the drawn drops, making it with the first one |
 | 401 | `GSSimAudioEar.roof_step`, `roof_feed`, `follow_roof` (`GSAmbienceRoof`, `GSAmbienceDirector.follow_roof` whole); `GSSimRoomRays.probe` banks the time between steps itself (`GSAudioEnclosure.step` whole). Client frames ask the footsteps, the music's shape, the effects' desk and the blood pool in Rust. `GSSimFcDrops.show` replaces `animate`: it places the model too |
 | 402 | `GSSimMatchTick.net_pull`: the replicated match state, copied in one call a tick |
+| 403 | A client snapshot, its unchanged list, the interpolator push and the clock are read in Rust; `GSNetSnapshotBatch` is only asked to hold an entity. A stock interest strategy is ranked, prepared and capped without a script call; a game's own is asked only for what it overrides. Needs no new class |

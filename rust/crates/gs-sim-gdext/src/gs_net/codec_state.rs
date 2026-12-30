@@ -148,7 +148,7 @@ impl GSSimSnapshotCodec {
     /// `GSNetBehaviour.read_state` from where `reader` stands, which is left where the read ended. The number of values
     /// read, or a failure (`failed`). `this` stays shared: a change handler may read another behaviour, or this one.
     #[func]
-    fn read_state(
+    pub(crate) fn read_state(
         &self,
         mut behaviour: Gd<Object>,
         mut reader: Gd<Object>,
@@ -217,7 +217,7 @@ impl GSSimSnapshotCodec {
 
     /// `GSNetBehaviour.apply_unchanged`: a read of no properties.
     #[func]
-    fn read_nothing(&self, mut behaviour: Gd<Object>, tick: i64, rewind: bool) {
+    pub(crate) fn read_nothing(&self, mut behaviour: Gd<Object>, tick: i64, rewind: bool) {
         crate::calls::hit("GSSimSnapshotCodec.read_nothing");
         let mut at = Applied {
             read_now: dictionary(&behaviour, "_read_now"),
@@ -278,6 +278,23 @@ impl GSSimSnapshotCodec {
             &recorded,
             &rated,
         ]
+    }
+}
+
+impl GSSimSnapshotCodec {
+    /// `GSNetBehaviour._net_read_property`; the script is asked only where it is overridden.
+    pub(crate) fn property(&self, behaviour: &mut Gd<Object>, name: &Variant) -> Variant {
+        if self.layout.direct_reads {
+            behaviour.get(&name.to::<StringName>())
+        } else {
+            behaviour.call("_net_read_property", std::slice::from_ref(name))
+        }
+    }
+
+    /// `GSNetBehaviour._net_write_property`, the same way.
+    pub(crate) fn put_property(&self, behaviour: &mut Gd<Object>, name: &Variant, value: &Variant) {
+        self.layout
+            .write(behaviour, &name.to::<StringName>(), value);
     }
 }
 

@@ -1,6 +1,7 @@
 //! `GSSimNetReceive`: the client's side of a snapshot (admit, entity walk, unchanged tail, part trailer, flush pacing)
-//! and the server's side of an ack. Holds nothing: the manager keeps the state, and a behaviour's own `read_state`,
-//! `apply_unchanged`, `_net_read_property`, `_net_write_property` and `_authoritative_into` run as they did.
+//! and the server's side of an ack. Holds nothing: the manager keeps the state. A behaviour's `read_state`,
+//! `apply_unchanged` and `_authoritative_into` are done here; `_net_read_property` and `_net_write_property` run where a
+//! game overrides them.
 //!
 //! A failure is returned as `[version mismatch, message, detail]` for the manager to make its `GSResult` from.
 
@@ -9,9 +10,11 @@ use godot::classes::Time;
 use godot::prelude::*;
 use gs_sim_snapshot::Reader;
 
+use crate::net_clock_frame;
 use crate::net_say;
 use crate::net_tables::identity as identity_of;
 
+use super::batch_calls;
 use super::server_roster::{queue_one, reconcile_one};
 
 // As the manager's constants of the same names.
@@ -97,17 +100,38 @@ fn signed(raw: i64, bits: i64) -> i64 {
     }
 }
 
-/// The result of a behaviour's read, when it failed.
-fn failed_read(result: &Variant) -> bool {
-    object(result).is_some_and(|result| !flag(&result, "ok"))
+/// What `GSNetSimCodec.failure` says of a read's `code` (the stop in the low three bits, the index above).
+fn codec_failure(code: i64, net_vars: &Variant) -> Variant {
+    let index = -code >> 3;
+    let declarations = array(net_vars.clone()).unwrap_or_else(crate::any_dict::no_array);
+    match -code & 7 {
+        1 => parse("Truncated state header."),
+        2 => parse("Truncated state entry."),
+        3 => failure(
+            true,
+            "State references an unknown property index.",
+            format!(
+                "index {index}, this behaviour has {} — the peers' declarations differ",
+                declarations.len()
+            ),
+        ),
+        _ => failure(
+            false,
+            "Truncated property value.",
+            declarations
+                .get(index as usize)
+                .and_then(|declaration| object(&declaration))
+                .map_or_else(String::new, |d| d.get("property").to_string()),
+        ),
+    }
 }
 
-/// One entity of a snapshot. Null when applied, else the behaviour's failed `GSResult` or a failure.
+/// One entity of a snapshot. Null when applied, else a failure.
 fn apply_one(
     manager: &mut Gd<Object>,
     identity: &Gd<Object>,
     tick: i64,
-    mut reader: Option<&mut Gd<Object>>,
+    reader: Option<&mut Gd<Object>>,
     behaviour_count: i64,
 ) -> Variant {
     let Some(behaviours) = array(identity.get("behaviours")) else {
@@ -132,53 +156,36 @@ fn apply_one(
         let Some(mut behaviour) = object(&behaviours.at(b)) else {
             continue;
         };
+        // Deferred, the prediction stays in the properties until the flush.
+        let mut held: Vec<(Variant, Variant)> = Vec::new();
+        let codec = batch_calls::codec(&behaviour);
+        if predicted
+            && once
+            && let (Some(codec), Some(declarations)) = (&codec, array(behaviour.get("net_vars")))
+        {
+            for declaration in declarations.iter_shared() {
+                let Some(declaration) = object(&declaration) else {
+                    continue;
+                };
+                if flag(&declaration, "client_predicts") {
+                    let property = declaration.get("property");
+                    let now = codec.bind().property(&mut behaviour, &property);
+                    held.push((property, now));
+                }
+            }
+        }
+        let read = batch_calls::read_state(&behaviour, reader.as_deref(), tick, predicted);
+        if read < 0 {
+            return codec_failure(read, &behaviour.get("net_vars"));
+        }
         if predicted {
-            // Deferred, the prediction stays in the properties until the flush.
-            let mut held: Vec<(Variant, Variant)> = Vec::new();
-            if once && let Some(declarations) = array(behaviour.get("net_vars")) {
-                for declaration in declarations.iter_shared() {
-                    let Some(declaration) = object(&declaration) else {
-                        continue;
-                    };
-                    if flag(&declaration, "client_predicts") {
-                        let property = declaration.get("property");
-                        let now =
-                            behaviour.call("_net_read_property", std::slice::from_ref(&property));
-                        held.push((property, now));
-                    }
+            batch_calls::authoritative_into(&behaviour, &mut values);
+            if let Some(codec) = &codec {
+                for (property, value) in held {
+                    codec.bind().put_property(&mut behaviour, &property, &value);
                 }
-            }
-            match reader.as_deref_mut() {
-                None => {
-                    behaviour.call("apply_unchanged", &[tick.to_variant(), true.to_variant()]);
-                }
-                Some(reader) => {
-                    let applied = behaviour.call(
-                        "read_state",
-                        &[reader.to_variant(), tick.to_variant(), true.to_variant()],
-                    );
-                    if failed_read(&applied) {
-                        return applied;
-                    }
-                }
-            }
-            behaviour.call("_authoritative_into", &[values.to_variant()]);
-            for (property, value) in held {
-                behaviour.call("_net_write_property", &[property, value]);
             }
         } else {
-            match reader.as_deref_mut() {
-                None => {
-                    behaviour.call("apply_unchanged", &[tick.to_variant()]);
-                }
-                Some(reader) => {
-                    let applied =
-                        behaviour.call("read_state", &[reader.to_variant(), tick.to_variant()]);
-                    if failed_read(&applied) {
-                        return applied;
-                    }
-                }
-            }
             // What the server last sent, not what the property holds: an interpolated property holds the blend.
             let (Ok(baseline), Some(declarations)) = (
                 behaviour.get("_baseline").try_to::<AnyDictionary>(),
@@ -211,24 +218,15 @@ fn apply_one(
             );
         }
     } else if !values.is_empty()
-        && let Some(mut interpolator) = member(manager, "interpolator")
+        && let Some(interpolator) = member(manager, "interpolator")
     {
-        interpolator.call(
-            "push",
-            &[
-                identity.get("net_id"),
-                tick.to_variant(),
-                values.to_variant(),
-            ],
-        );
+        batch_calls::push(&interpolator, int(identity, "net_id"), tick, &values);
     }
     Variant::nil()
 }
 
 fn queue_predicted(manager: &mut Gd<Object>, batch: &mut Gd<Object>, tick: i64) {
-    let Some(rows) = array(batch.call("take_predicted", &[])) else {
-        return;
-    };
+    let rows = batch_calls::take_predicted(batch);
     let Some(mut registry) = member(manager, "registry") else {
         return;
     };
@@ -283,8 +281,8 @@ impl GSSimNetReceive {
                 (member(&manager, "interpolator"), member(&manager, "clock"))
             {
                 net_say::note_timing(&mut interpolator, "note_arrival", &[]);
-                let rtt = net_say::rtt_percentile(&stats, 0.5).to_variant();
-                clock.call("sync_from_server", &[tick.to_variant(), rtt]);
+                let rtt = net_say::rtt_percentile(&stats, 0.5);
+                batch_calls::sync_clock(&mut clock, tick, rtt);
                 let late = [
                     tick.to_variant(),
                     net_say::received_tick(&clock).to_variant(),
@@ -295,8 +293,8 @@ impl GSSimNetReceive {
         Variant::nil()
     }
 
-    /// The snapshot's entries. Null when all were applied, true to stop at an unknown entity, else a failure or a
-    /// behaviour's failed `GSResult`. `id_bits` is the registry's.
+    /// The snapshot's entries. Null when all were applied, true to stop at an unknown entity, else a
+    /// failure. `id_bits` is the registry's.
     #[func]
     fn entities(
         &self,
@@ -320,18 +318,7 @@ impl GSSimNetReceive {
         while left > 0 {
             // The native batch takes every entity it holds; one it does not is read here.
             if !flag(&reader, "exhausted") {
-                left = batch
-                    .call(
-                        "apply",
-                        &[
-                            interpolator.to_variant(),
-                            reader.to_variant(),
-                            left.to_variant(),
-                            tick.to_variant(),
-                        ],
-                    )
-                    .try_to::<i64>()
-                    .unwrap_or(left);
+                left = batch_calls::apply(&mut batch, &interpolator, &mut reader, left, tick);
                 if flag(&batch, "predicted_waiting") {
                     queue_predicted(&mut manager, &mut batch, tick);
                 }
@@ -363,7 +350,7 @@ impl GSSimNetReceive {
                 return applied;
             }
             interpolator = member(&manager, "interpolator").unwrap_or(interpolator);
-            batch.call("hold", &[interpolator.to_variant(), identity.to_variant()]);
+            batch_calls::hold(&mut batch, &interpolator, &identity);
         }
         Variant::nil()
     }
@@ -378,27 +365,21 @@ impl GSSimNetReceive {
         let Some(mut batch) = member(&interpolator, "snapshot_batch") else {
             return Ok(());
         };
-        let out = batch
-            .call(
-                "apply_tail",
-                &[
-                    interpolator.to_variant(),
-                    reader.to_variant(),
-                    tick.to_variant(),
-                    UNCHANGED_TAIL_MARK.to_variant(),
-                    MAX_UNCHANGED_LISTED.to_variant(),
-                ],
-            )
-            .try_to::<PackedInt64Array>()
-            .unwrap_or_default();
-        if out.is_empty() {
+        let Some(unheld) = batch_calls::apply_tail(
+            &mut batch,
+            &interpolator,
+            reader,
+            tick,
+            UNCHANGED_TAIL_MARK,
+            MAX_UNCHANGED_LISTED,
+        ) else {
             return Err(parse("Bad unchanged-entity list."));
-        }
+        };
         if flag(&batch, "predicted_waiting") {
             queue_predicted(manager, &mut batch, tick);
         }
         // What the batch does not hold: an entity whose script reads its own state.
-        for &net_id in out.as_slice().iter().skip(3) {
+        for net_id in unheld {
             let held = identity_of(&mut registry, &net_id.to_variant());
             let Some(identity) = object(&held) else {
                 continue;
@@ -412,7 +393,7 @@ impl GSSimNetReceive {
         Ok(())
     }
 
-    /// `Vector2i(part, total)`, or a failure or a behaviour's failed `GSResult`.
+    /// `Vector2i(part, total)`, or a failure.
     #[func]
     fn trailer(&self, mut manager: Gd<Object>, mut reader: Gd<Object>, tick: i64) -> Variant {
         crate::calls::hit("GSSimNetReceive.trailer");
@@ -445,13 +426,7 @@ impl GSSimNetReceive {
                 && let Some(mut clock) = member(&manager, "clock")
             {
                 let input_tick = tick + signed(offset, LEAD_FIELD_BITS);
-                clock.call(
-                    "note_input_lead",
-                    &[
-                        input_tick.to_variant(),
-                        signed(arrival, LEAD_FIELD_BITS).to_variant(),
-                    ],
-                );
+                net_clock_frame::lead(&mut clock, input_tick, signed(arrival, LEAD_FIELD_BITS));
             }
         } else if remaining(&reader) >= PART_TRAILER_BITS {
             let Some([at, of]) = read(&mut reader, [4, 4]) else {

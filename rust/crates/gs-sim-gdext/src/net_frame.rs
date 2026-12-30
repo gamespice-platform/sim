@@ -5,6 +5,7 @@
 use crate::game_frame::{num as number, obj as object};
 use crate::net_clock_frame::{receive_slip, received, render_alpha, synced};
 use crate::net_glue::{add, at, empty_like, flag, int, len, prop, usec, whole};
+use crate::net_interest;
 use crate::net_packets::{note_probe, roll};
 use crate::net_tables;
 use godot::classes::{Os, Time};
@@ -442,11 +443,11 @@ impl GSSimNetFrame {
 
         // The core ranks a stock strategy itself and then reads positions itself. A strategy a game
         // replaced is asked per peer, and until the thaw every answer is about one instant.
-        let ranks = interest.call("native_interest_ok", &[]).booleanize();
+        let ranks = net_interest::ranks(&mut interest);
         if !ranks {
             freeze(&identities, true);
         }
-        interest.call("_prepare", &[identities.clone(), context.clone()]);
+        net_interest::prepare(&mut interest, ranks, &identities, &context);
         if !ranks {
             interest.call("index_snapshot", std::slice::from_ref(&identities));
         }
@@ -458,8 +459,7 @@ impl GSSimNetFrame {
         // entities. The core keeps one per peer.
         let mut ranking = VarDictionary::new();
         if ranks {
-            let asked = interest.call("native_config", &[config.to_variant()]);
-            ranking = asked.try_to::<VarDictionary>().unwrap_or_default();
+            ranking = net_interest::config(&mut interest, &config);
             for name in ["starvation_ticks", "starvation_weight"] {
                 ranking.set(name, &budget.get(name));
             }
@@ -538,18 +538,9 @@ impl GSSimNetFrame {
         }
         let caps = row(4);
         if !caps.is_empty() {
-            let cap = net_tables::entity_cap(&config).to_variant();
-            for capped in caps.as_slice().as_chunks::<2>().0 {
-                interest.call(
-                    "note_cap",
-                    &[
-                        capped[0].to_variant(),
-                        capped[1].to_variant(),
-                        cap.clone(),
-                        context.clone(),
-                    ],
-                );
-            }
+            let cap = net_tables::entity_cap(&config);
+            let pairs = caps.as_slice().as_chunks::<2>().0;
+            net_interest::note_caps(&mut interest, pairs, cap, &context);
         }
         let totals = row(2);
         let totals = totals.as_slice();

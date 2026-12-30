@@ -142,6 +142,47 @@ pub(crate) fn render_alpha(clock: &Gd<Object>, physics_fraction: f64, physics_de
     (frac + move_toward(slip, 0.0, step)).clamp(-1.0, 2.0)
 }
 
+/// `GSNetClock.sync_from_server`.
+pub(crate) fn sync(clock: &mut Gd<Object>, sampled: i64, rtt: f64, trace: bool, served: bool) {
+    if clock.get("is_authority").booleanize() {
+        return;
+    }
+    let row = configured(clock).call(
+        "sync_from_server",
+        &[
+            sampled.to_variant(),
+            rtt.to_variant(),
+            trace.to_variant(),
+            clock.get("follow_engine_time"),
+            served.to_variant(),
+            clock.get("tick"),
+            clock.get("_received_tick"),
+            clock.get("_receive_slip"),
+            clock.get("_slip"),
+        ],
+    );
+    take(clock, &row);
+}
+
+/// `GSNetClock.note_input_lead`.
+pub(crate) fn lead(clock: &mut Gd<Object>, produced: i64, arrival_lead: i64) {
+    if clock.get("is_authority").booleanize() {
+        return;
+    }
+    let row = configured(clock).call(
+        "note_input_lead",
+        &[
+            produced.to_variant(),
+            arrival_lead.to_variant(),
+            clock.get("tick"),
+            clock.get("_received_tick"),
+            clock.get("_receive_slip"),
+            clock.get("_slip"),
+        ],
+    );
+    take(clock, &row);
+}
+
 #[godot_api]
 impl GSSimNetClockFrame {
     /// `GSNetClock.advance`: the ticks to run now.
@@ -180,45 +221,14 @@ impl GSSimNetClockFrame {
     #[func]
     fn sync(&self, mut clock: Gd<Object>, sampled: i64, rtt: f64, trace: bool, served: bool) {
         crate::calls::hit("GSSimNetClockFrame.sync");
-        if clock.get("is_authority").booleanize() {
-            return;
-        }
-        let row = configured(&mut clock).call(
-            "sync_from_server",
-            &[
-                sampled.to_variant(),
-                rtt.to_variant(),
-                trace.to_variant(),
-                clock.get("follow_engine_time"),
-                served.to_variant(),
-                clock.get("tick"),
-                clock.get("_received_tick"),
-                clock.get("_receive_slip"),
-                clock.get("_slip"),
-            ],
-        );
-        take(&mut clock, &row);
+        sync(&mut clock, sampled, rtt, trace, served);
     }
 
     /// `GSNetClock.note_input_lead`.
     #[func]
     fn lead(&self, mut clock: Gd<Object>, produced: i64, arrival_lead: i64) {
         crate::calls::hit("GSSimNetClockFrame.lead");
-        if clock.get("is_authority").booleanize() {
-            return;
-        }
-        let row = configured(&mut clock).call(
-            "note_input_lead",
-            &[
-                produced.to_variant(),
-                arrival_lead.to_variant(),
-                clock.get("tick"),
-                clock.get("_received_tick"),
-                clock.get("_receive_slip"),
-                clock.get("_slip"),
-            ],
-        );
-        take(&mut clock, &row);
+        lead(&mut clock, produced, arrival_lead);
     }
 
     /// `GSNetClock.note_engine_frame`; [param frame] below 0 is a moment outside a physics step.

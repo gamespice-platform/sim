@@ -371,7 +371,7 @@ impl GSSimSnapshotBatch {
     /// `GSNetConfig.reconcile_once_per_frame` has the script do, its values left for
     /// `take_predicted`.
     #[func]
-    fn set_apply_predicted(&self, on: bool) {
+    pub(crate) fn set_apply_predicted(&self, on: bool) {
         crate::calls::hit("GSSimSnapshotBatch.set_apply_predicted");
         self.apply_predicted.set(on);
     }
@@ -379,7 +379,7 @@ impl GSSimSnapshotBatch {
     /// The predicted entities applied since the last call, in wire order: `[net id, values, ...]`,
     /// `values` the server's state by property, for the reconcile.
     #[func]
-    fn take_predicted(&self) -> VarArray {
+    pub(crate) fn take_predicted(&self) -> VarArray {
         crate::calls::hit("GSSimSnapshotBatch.take_predicted");
         let mut out = VarArray::new();
         for (net_id, values) in self.predicted.borrow_mut().drain(..) {
@@ -398,7 +398,7 @@ impl GSSimSnapshotBatch {
     }
 
     #[func]
-    fn has(&self, net_id: i64) -> bool {
+    pub(crate) fn has(&self, net_id: i64) -> bool {
         crate::calls::hit("GSSimSnapshotBatch.has");
         self.entries.borrow().contains_key(&net_id)
     }
@@ -424,7 +424,7 @@ impl GSSimSnapshotBatch {
     /// Off (the default): every hooked behaviour's `_net_state_applied` runs on each snapshot.
     /// On: only one that decoded a value differing from its baseline, or registered `always`.
     #[func]
-    fn set_skip_unchanged_hooks(&self, on: bool) {
+    pub(crate) fn set_skip_unchanged_hooks(&self, on: bool) {
         crate::calls::hit("GSSimSnapshotBatch.set_skip_unchanged_hooks");
         self.skip_unchanged.set(on);
     }
@@ -506,7 +506,7 @@ impl GSSimSnapshotBatch {
 
     /// Off: every hook runs, bound mirror or not. On is the default.
     #[func]
-    fn set_state_mirrors(&self, on: bool) {
+    pub(crate) fn set_state_mirrors(&self, on: bool) {
         crate::calls::hit("GSSimSnapshotBatch.set_state_mirrors");
         self.mirrors_off.set(!on);
     }
@@ -525,7 +525,7 @@ impl GSSimSnapshotBatch {
     /// are left, and calls again. A third element, only there when not 0: how many predicted
     /// entities wait in `take_predicted`.
     #[func]
-    fn apply(
+    pub(crate) fn apply(
         &self,
         bytes: PackedByteArray,
         args: PackedInt64Array,
@@ -690,7 +690,7 @@ impl GSSimSnapshotBatch {
     /// Empty, nothing applied, for a bad list. A held entity with no sample to repeat has its
     /// baseline pushed here.
     #[func]
-    fn apply_tail(
+    pub(crate) fn apply_tail(
         &self,
         bytes: PackedByteArray,
         args: PackedInt64Array,
