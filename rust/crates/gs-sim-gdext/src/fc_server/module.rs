@@ -140,8 +140,8 @@ impl GSSimFcServerModule {
         // Simulated time: a stalled server does not lose it off its map.
         if let Some(mut vote) = object(module, "vote") {
             super::vote::advance(&mut vote, delta);
-        } else if let Some(mut session) = path(module, &["maps", "session"]) {
-            session.call("advance", &[delta.to_variant()]);
+        } else if let Some(session) = path(module, &["maps", "session"]) {
+            crate::map_clock::advance(&session, delta);
         }
         // The vote may have ended the map and freed the game. The match clock goes out once a second: state changes
         // cover the transitions, not the time inside one.

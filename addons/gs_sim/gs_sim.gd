@@ -196,6 +196,7 @@ const MODULES := {
 	&"tag_judge": &"GSSimTagJudge",
 	&"name_tags": &"GSSimNameTags",
 	&"map_trail": &"GSSimMapTrail",
+	&"map_clock": &"GSSimMapClock",
 	&"tracers": &"GSSimTracers",
 	&"knife_trail": &"GSSimKnifeTrail",
 	&"hurt_sway": &"GSSimHurtSway",

@@ -407,3 +407,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 402 | `GSSimMatchTick.net_pull`: the replicated match state, copied in one call a tick |
 | 403 | A client snapshot, its unchanged list, the interpolator push and the clock are read in Rust; `GSNetSnapshotBatch` is only asked to hold an entity. A stock interest strategy is ranked, prepared and capped without a script call; a game's own is asked only for what it overrides. Needs no new class |
 | 404 | `GSSimGoals.ticker`: the playtime clock's own node. `GSSimFcInbox` and `GSSimFcLinkIn`: a client's snapshots and events from the RPC to GameSpice Net. `GSSimAudioFrame`: a sound manager's frame; `GSSimFcAudioFrame`: Fatal Contact's. `GSSimShotTally.resolved`: a whole shot filed in one call |
+| 405 | `GSSimMapClock` (`GSMapSession.advance`, `GSMapTimeLimit.advance`): a map's time limit counted down in Rust; the script hears of the warning and the end |

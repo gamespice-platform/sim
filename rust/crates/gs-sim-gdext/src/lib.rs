@@ -687,6 +687,7 @@ mod covering;
 mod frame_tree;
 #[cfg(feature = "volumes")]
 mod map_bombs;
+mod map_clock;
 #[cfg(feature = "movers")]
 mod map_io;
 #[cfg(feature = "movers")]
