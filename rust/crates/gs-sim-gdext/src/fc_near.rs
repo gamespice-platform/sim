@@ -252,6 +252,21 @@ impl GSSimFcSweepers {
     }
 }
 
+/// `rows` with only the players whose turn of `stride` ticks `tick` is; the rest are -1.
+pub(crate) fn on_stride(
+    ids: &[i64],
+    mut rows: PackedInt32Array,
+    tick: i64,
+    stride: i64,
+) -> PackedInt32Array {
+    for (row, id) in rows.as_mut_slice().iter_mut().zip(ids) {
+        if (tick + id).rem_euclid(stride.max(1)) != 0 {
+            *row = -1;
+        }
+    }
+    rows
+}
+
 /// The players' loop's small walks over a tick's rows, and where the people talking stand.
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -305,17 +320,12 @@ impl GSSimFcRows {
     fn every(
         &self,
         ids: PackedInt64Array,
-        mut rows: PackedInt32Array,
+        rows: PackedInt32Array,
         tick: i64,
         stride: i64,
     ) -> PackedInt32Array {
         crate::calls::hit("GSSimFcRows.every");
-        for (row, id) in rows.as_mut_slice().iter_mut().zip(ids.as_slice()) {
-            if (tick + id).rem_euclid(stride.max(1)) != 0 {
-                *row = -1;
-            }
-        }
-        rows
+        on_stride(ids.as_slice(), rows, tick, stride)
     }
 
     /// Tells [param voice] (gs-voice's manager) where each of its active speakers stands, from [param players] by id.

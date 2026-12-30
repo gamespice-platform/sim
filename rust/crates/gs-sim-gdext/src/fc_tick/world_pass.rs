@@ -1,10 +1,10 @@
-//! The end of the server's tick: what follows the players and their shots, in the game's order. Each system still
-//! ticks itself; the order, the toys, the match and the motor batch's close are here.
+//! The end of the server's tick: what follows the players and their shots, in the game's order. The systems are in
+//! systems.rs and horde.rs; the order, the match and the motor batch's close are here.
 
 use godot::prelude::*;
 
 use super::probe::Probe;
-use super::{falls_air, float, int, object};
+use super::{activity, falls_air, float, horde, int, object, systems};
 
 pub(super) fn run(
     walks: &super::game::GSSimFcTickGame,
@@ -18,10 +18,10 @@ pub(super) fn run(
     let world_start = Probe::now();
     let mut lap = probe.lap_start();
     if let Some(mut props) = object(&game, "map_props") {
-        props.call("tick", &dt);
+        systems::map_props(&mut props, delta);
     }
     if let Some(mut io) = object(&game, "map_io") {
-        io.call("tick", &[]);
+        systems::map_io(&mut io);
         lap = probe.lap("w_map_io", lap);
     }
     // After the shots, before everything that can end the round: a kill here counts in this tick's win check.
@@ -31,8 +31,14 @@ pub(super) fn run(
         pulses(walks, &game, noclip);
         lap = probe.lap("w_hurt", lap);
     }
-    probe.ticked(&game, "projectiles", &dt, "w_projectiles", &mut lap);
-    probe.ticked(&game, "grenades", &dt, "w_grenades", &mut lap);
+    if let Some(mut of) = object(&game, "projectiles") {
+        systems::projectiles(&mut of, delta);
+        lap = probe.lap("w_projectiles", lap);
+    }
+    if let Some(mut of) = object(&game, "grenades") {
+        systems::grenades(&mut of, delta);
+        lap = probe.lap("w_grenades", lap);
+    }
     let tick = game.get("_tick");
     if authority {
         probe.ticked(
@@ -43,17 +49,29 @@ pub(super) fn run(
             &mut lap,
         );
     }
-    probe.ticked(&game, "props", &dt, "w_props", &mut lap);
-    probe.ticked(&game, "horde", &dt, "w_horde", &mut lap);
-    probe.ticked(&game, "effects", &dt, "w_effects", &mut lap);
+    if let Some(mut of) = object(&game, "props") {
+        systems::props(&mut of, delta);
+        lap = probe.lap("w_props", lap);
+    }
+    if let Some(mut of) = object(&game, "horde") {
+        horde::tick(&mut of, delta);
+        lap = probe.lap("w_horde", lap);
+    }
+    if let Some(mut of) = object(&game, "effects") {
+        systems::effects(&mut of, delta, probe);
+        lap = probe.lap("w_effects", lap);
+    }
     probe.ticked(&game, "objectives", &dt, "w_objectives", &mut lap);
-    probe.ticked(&game, "spectate", &dt, "w_spectate", &mut lap);
+    if let Some(mut of) = object(&game, "spectate") {
+        systems::spectate(&mut of, delta);
+        lap = probe.lap("w_spectate", lap);
+    }
     probe.add("tick_world", world_start);
 
     // Expires spawn protection, so a player whose protection ran out is killable this tick.
     let stack_start = Probe::now();
     if let Some(mut stack) = object(&game, "player_stack") {
-        stack.call("tick", std::slice::from_ref(&tick));
+        systems::player_stack(&mut stack, &game, &tick);
     }
     probe.add("tick_stack", stack_start);
 
@@ -65,7 +83,7 @@ pub(super) fn run(
         let lap = probe.lap_start();
         let sweepers = combat_walk(&game, "drop_sweepers");
         let lap = probe.lap("d_sweepers", lap);
-        drops.call("tick", &[tick.clone(), sweepers]);
+        systems::drops(&mut drops, &tick, sweepers);
         probe.lap("d_tick", lap);
     }
     probe.add("tick_drops", drops_start);
@@ -113,7 +131,7 @@ fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
     if let Some(mut matched) = object(game, "match_node") {
         if let Some(mut activity) = object(game, "_activity") {
             // The column's notes gs-match's idle check could misjudge, into the records first.
-            activity.call("hand_over", &[matched.to_variant(), tick.clone()]);
+            activity::hand_over(&mut activity, &matched, int(tick));
         }
         matched.call("tick", std::slice::from_ref(tick));
     }
@@ -160,10 +178,7 @@ pub(super) fn advance_toys(game: Gd<Object>, delta: f64) {
     if int(&toys.call("count", &[])) == 0 {
         return;
     }
-    if let Some(mut people) = object(&game, "_toy_people") {
-        let table = super::table(&game);
-        people.call("push", &[game.to_variant(), toys.to_variant(), table]);
-    }
+    horde::push_toys(&game, &mut toys);
     toys.call("advance", &[delta.to_variant()]);
 }
 
@@ -175,16 +190,13 @@ pub(super) fn shoot_toys(game: Gd<Object>, shots: Variant) {
     if int(&toys.call("count", &[])) == 0 || shots.call("is_empty", &[]).booleanize() {
         return;
     }
-    let Some(mut people) = object(&game, "_toy_people") else {
-        return;
-    };
     let layout = object(&game, "player_stack")
         .and_then(|stack| object(&stack, "physics"))
         .and_then(|physics| object(&physics, "layout"));
     let mask = layout.map_or(1, |mut layout| {
         int(&layout.call("layer_mask", &[StringName::from("world").to_variant()]))
     });
-    people.call("shoot", &[toys.to_variant(), shots, mask.to_variant()]);
+    horde::shoot_toys(&game, &toys, shots, mask);
 }
 
 /// The motor batch closed for the tick: the held events and signals to their controllers in roster order, then the

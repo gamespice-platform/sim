@@ -1,6 +1,5 @@
 //! Small per-frame work of Fatal Contact's client and side loops.
 
-use godot::classes::Time;
 use godot::prelude::*;
 
 use super::{as_object, int, object};
@@ -70,41 +69,6 @@ impl GSSimFcClientBits {
             let total = int(&game.get(name)) + n;
             game.set(name, &total.to_variant());
         }
-    }
-
-    /// fc_effects.gd: one tick of the effect clouds and what they do to movement speed.
-    #[func]
-    fn effects(&self, effects: Gd<Object>, probe: Option<Gd<Object>>, speed_writes: Variant) {
-        crate::calls::hit("GSSimFcClientBits.effects");
-        let (Some(mut manager), Some(mut game)) =
-            (object(&effects, "manager"), object(&effects, "game"))
-        else {
-            return;
-        };
-        let mut probe = probe;
-        let mut lap = match probe {
-            Some(_) => Time::singleton().get_ticks_usec() as i64,
-            None => 0,
-        };
-        let mut mark = |name: &str, since: &mut i64| {
-            if let Some(p) = probe.as_mut() {
-                *since = int(&p.call(
-                    "lap",
-                    &[StringName::from(name).to_variant(), since.to_variant()],
-                ));
-            }
-        };
-        let tick = game.call("current_tick", &[]);
-        manager.call("advance", &[tick]);
-        mark("ef_advance", &mut lap);
-        if let Some(mut speeds) = object(&effects, "_speeds") {
-            let ids = game.call("player_ids", &[]);
-            speeds.call(
-                "apply",
-                &[game.to_variant(), manager.to_variant(), ids, speed_writes],
-            );
-        }
-        mark("ef_move", &mut lap);
     }
 
     /// fc_kill_pov_view.gd: the recorded shots of this frame on the killer's own gun.

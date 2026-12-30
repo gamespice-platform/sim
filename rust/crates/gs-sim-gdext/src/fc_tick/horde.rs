@@ -1,0 +1,207 @@
+//! The monsters' tick, and the players against the map's loose toys: both read the living players off the state table.
+
+use godot::builtin::AnyArray;
+use godot::prelude::*;
+
+use super::{float, object, table};
+use crate::fc_server::chores::GSSimFcChores;
+use crate::living::GSSimLivingPlayers;
+use crate::player_state::GSSimPlayerState;
+use crate::stock::Stock;
+
+static HORDE: Stock = Stock::new("fc_horde.gd", &["tick"]);
+
+/// A chest's height over the feet, and how a player is heard: silent below the first m/s, else from the second to the
+/// third metres as the speed goes to the fourth, times the last when ducking.
+const RAISE: f64 = 0.9;
+const STILL: f64 = 0.5;
+const QUIET: f64 = 4.0;
+const LOUD: f64 = 18.0;
+const FULL: f64 = 9.0;
+const DUCKED: f64 = 0.4;
+
+/// `game.horde`, unless its class has another `tick`.
+pub(super) fn tick(horde: &mut Gd<Object>, delta: f64) {
+    if HORDE.own(horde) != 0 {
+        horde.call("tick", &[delta.to_variant()]);
+    } else {
+        advance(horde, delta);
+    }
+}
+
+/// The candidates are read first, so every monster perceives where the players are after they moved; then the spawner,
+/// which runs perception and every brain; the director last, because what it spawns depends on the stress of this tick.
+pub(super) fn advance(horde: &Gd<Object>, delta: f64) {
+    let (Some(mut spawner), Some(game)) = (object(horde, "spawner"), object(horde, "game")) else {
+        return;
+    };
+    let mut horde = horde.clone();
+    let dt = [delta.to_variant()];
+    // Without the rows the monsters keep the players of the tick before.
+    let feet = note(&mut horde, &game).map(|mut living| {
+        let mut living = living.bind_mut();
+        let args = [
+            living.names().to_variant(),
+            living.raised().to_variant(),
+            living.loudness().to_variant(),
+            StringName::from("player").to_variant(),
+        ];
+        let feet = living.positions();
+        (args, feet)
+    });
+    if let Some((args, _)) = &feet {
+        spawner.call("set_candidate_rows", args);
+        let used = super::int(&horde.get("rows_used")) + 1;
+        horde.set("rows_used", &used.to_variant());
+    }
+    hear_rockets(&horde, &game, &mut spawner, delta);
+    if let Some((_, feet)) = feet
+        && let Some(mut heat) = object(&horde, "heat")
+    {
+        let map =
+            object(&game, "map").map_or(StringName::default().to_variant(), |map| map.get("id"));
+        let feet: VarArray = feet.as_slice().iter().map(|at| at.to_variant()).collect();
+        let now = spawner.call("now", &[]);
+        let args = [
+            dt[0].clone(),
+            map,
+            feet.to_variant(),
+            now,
+            spawner.to_variant(),
+        ];
+        heat.call("tick", &args);
+    }
+    spawner.call("tick", &dt);
+    if let Some(mut squads) = object(&horde, "squads") {
+        squads.call("prune", &[]);
+    }
+    let Some(mut director) = object(&horde, "director") else {
+        return;
+    };
+    director.set("enabled", &horde.get("enabled"));
+    // Again: the monsters' tick may have hurt or killed some.
+    let rows = note(&mut horde, &game).map(|mut living| {
+        let mut living = living.bind_mut();
+        [
+            living.names().to_variant(),
+            living.positions().to_variant(),
+            living.health().to_variant(),
+        ]
+    });
+    if let Some(rows) = rows {
+        director.call("report_rows", &rows);
+    }
+    director.call("tick", &dt);
+}
+
+/// Who lives and where, read into the horde's `_living`; `None` while the rows are not of this tick.
+pub(super) fn note(horde: &mut Gd<Object>, game: &Gd<Object>) -> Option<Gd<GSSimLivingPlayers>> {
+    let state = table(game).try_to::<Gd<GSSimPlayerState>>().ok()?;
+    let mut living = match horde.get("_living").try_to::<Gd<GSSimLivingPlayers>>() {
+        Ok(living) => living,
+        Err(_) => {
+            let mut living = GSSimLivingPlayers::new_gd();
+            living
+                .bind_mut()
+                .configure(RAISE, STILL, QUIET, LOUD, FULL, DUCKED);
+            horde.set("_living", &living.to_variant());
+            living
+        }
+    };
+    if living.bind_mut().note(state.clone()) {
+        return Some(living);
+    }
+    let noted = push_stale(game) && living.bind_mut().note(state);
+    noted.then_some(living)
+}
+
+/// The motor rows a script wrote after the batch (a respawn), brought up to date. False when there was none.
+fn push_stale(game: &Gd<Object>) -> bool {
+    game.clone()
+        .call("players", &[])
+        .try_to::<AnyArray>()
+        .is_ok_and(|players| GSSimFcChores {}.push_stale(players))
+}
+
+/// Every rocket in the air is a danger with its splash as its reach, for this tick only: a monster flees from the rocket
+/// coming at it, not from the muzzle it left. Every detonation is an explosion, heard across the arena.
+fn hear_rockets(horde: &Gd<Object>, game: &Gd<Object>, spawner: &mut Gd<Object>, delta: f64) {
+    let (Some(mut missiles), Some(mut noise)) =
+        (object(game, "projectiles"), object(horde, "_rocket_noise"))
+    else {
+        return;
+    };
+    let told = horde.callable("_on_detonated");
+    if !missiles.is_connected("detonated", &told) {
+        missiles.connect("detonated", &told);
+    }
+    let args = [
+        missiles.get("_live"),
+        horde.get("sounds"),
+        spawner.call("now", &[]),
+        (delta * 1.5).to_variant(),
+        horde.get("DANGER_MARGIN"),
+    ];
+    noise.call("hear", &args);
+}
+
+/// Everybody living against the loose toys: gs-props pushes those they walk into.
+pub(super) fn push_toys(game: &Gd<Object>, toys: &mut Gd<Object>) {
+    let Ok(state) = table(game).try_to::<Gd<GSSimPlayerState>>() else {
+        return;
+    };
+    let (Ok(mut walkers), Some(mut body)) = (
+        game.get("_toy_walkers").try_to::<Gd<GSSimLivingPlayers>>(),
+        object(game, "FcPlayerTunables"),
+    ) else {
+        return;
+    };
+    let [stand, duck, radius] =
+        ["stand_height_m", "crouch_height_m", "radius_m"].map(|name| float(&body.call(name, &[])));
+    // Without a row to bring up to date, the values last known serve.
+    if !walkers.bind_mut().note_walkers(state.clone(), stand, duck) && push_stale(game) {
+        walkers.bind_mut().note_walkers(state, stand, duck);
+    }
+    let args = {
+        let walkers = walkers.bind();
+        [
+            walkers.walker_feet().to_variant(),
+            walkers.walker_velocities().to_variant(),
+            PackedFloat64Array::from([radius]).to_variant(),
+            walkers.walker_heights().to_variant(),
+        ]
+    };
+    toys.call("push_all", &args);
+}
+
+/// The first toy along each pellet, nearer than any wall (`wall_mask`), pushed as gs-props' `shot` does.
+pub(super) fn shoot_toys(game: &Gd<Object>, toys: &Gd<Object>, shots: Variant, wall_mask: i64) {
+    let on = |of: &Gd<Object>, name: &str| of.get(name).booleanize();
+    if !on(toys, "authoritative") || !object(toys, "rules").is_some_and(|r| on(&r, "enabled")) {
+        return;
+    }
+    let Ok(node) = toys.clone().try_cast::<Node3D>() else {
+        return;
+    };
+    if !node.is_inside_tree() {
+        return;
+    }
+    let (Some(space), Some(mut native)) = (
+        node.get_world_3d()
+            .and_then(|world| world.get_direct_space_state()),
+        object(game, "_toy_shots"),
+    ) else {
+        return;
+    };
+    let mask =
+        wall_mask | super::int(&toys.get("loose_layer")) | super::int(&toys.get("solid_layer"));
+    native.call(
+        "push",
+        &[
+            space.to_variant(),
+            shots,
+            mask.to_variant(),
+            toys.to_variant(),
+        ],
+    );
+}

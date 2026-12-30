@@ -137,7 +137,7 @@ impl GSSimFcWorld {
     /// Flies every projectile of `layer` (fc_projectiles.gd) one tick and sets off the ones that are due, last launched
     /// first. They have all moved before the first goes off; one that ended the round cleared the list.
     #[func]
-    fn fly(&self, mut layer: Gd<Object>, delta: f64) {
+    pub(super) fn fly(&self, mut layer: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimFcWorld.fly");
         let Ok(live) = layer.get("_live").try_to::<AnyArray>() else {
             return;
@@ -204,7 +204,7 @@ impl GSSimFcWorld {
 
     /// The prop asks clients sent since the last tick. `props` is fc_props.gd, whose `act` is the rule.
     #[func]
-    fn answer_props(&self, mut props: Gd<Object>) {
+    pub(super) fn answer_props(&self, mut props: Gd<Object>) {
         crate::calls::hit("GSSimFcWorld.answer_props");
         let Ok(queued) = props.get("_queued_acts").try_to::<AnyArray>() else {
             return;

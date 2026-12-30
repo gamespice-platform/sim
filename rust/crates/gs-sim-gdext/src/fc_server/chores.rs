@@ -171,7 +171,7 @@ impl GSSimFcChores {
 
     /// Rewrites the motor rows of the living players whose state changed since the batch ran. False when there was none.
     #[func]
-    fn push_stale(&self, players: AnyArray) -> bool {
+    pub(crate) fn push_stale(&self, players: AnyArray) -> bool {
         crate::calls::hit("GSSimFcChores.push_stale");
         let dirty_name = StringName::from("batch_dirty");
         let mut pushed = false;

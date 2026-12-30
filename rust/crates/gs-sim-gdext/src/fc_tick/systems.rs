@@ -1,0 +1,279 @@
+//! The world's systems the server ticks after the players: missiles, burning ground, props, the map's logic, effects,
+//! spectators, the protection clock and the dropped things. Each reads its node's fields and calls the library's own
+//! classes; a class that extends one and has a `tick` of its own is asked instead.
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::classes::Engine;
+use godot::prelude::*;
+
+use super::probe::Probe;
+use super::world::GSSimFcWorld;
+use super::{float, horde, int, object, path};
+use crate::fc_prop_guns::GSSimFcPropGuns;
+use crate::stock::Stock;
+
+static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["tick"]);
+static PROPS: Stock = Stock::new("fc_props.gd", &["tick"]);
+
+/// Whether a class of the game's own ticks `of` itself: the stock scripts of these have no `tick`.
+pub(super) fn own_tick(of: &mut Gd<Object>, args: &[Variant]) -> bool {
+    let own = of.has_method("tick");
+    if own {
+        of.call("tick", args);
+    }
+    own
+}
+
+/// The ticks `GSSimFcDriver` runs that a suite also steps by itself.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcSystems {}
+
+#[godot_api]
+impl GSSimFcSystems {
+    /// One tick of [param props] (fc_props.gd): the clients' asks, the spawner's clock and what the prop guns hold.
+    #[func]
+    fn props(&self, props: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimFcSystems.props");
+        advance_props(&props, delta);
+    }
+
+    /// One tick of [param horde] (fc_horde.gd).
+    #[func]
+    fn horde(&self, horde: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimFcSystems.horde");
+        horde::advance(&horde, delta);
+    }
+
+    /// Reads the living players of [param horde]'s game into its `_living`; false while their rows are not of this tick.
+    #[func]
+    fn note_living(&self, horde: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimFcSystems.note_living");
+        object(&horde, "game").is_some_and(|game| horde::note(&mut horde.clone(), &game).is_some())
+    }
+}
+
+/// `game.props`, unless its class has another `tick`.
+pub(super) fn props(props: &mut Gd<Object>, delta: f64) {
+    if PROPS.own(props) != 0 {
+        props.call("tick", &[delta.to_variant()]);
+    } else {
+        advance_props(props, delta);
+    }
+}
+
+fn advance_props(props: &Gd<Object>, delta: f64) {
+    GSSimFcWorld {}.answer_props(props.clone());
+    if let Some(mut spawner) = object(props, "spawner") {
+        spawner.call("advance", &[delta.to_variant()]);
+    }
+    let guns = |name: &str| props.get(name).try_to::<AnyDictionary>().ok();
+    let (Some(game), Some(phys), Some(grav)) = (
+        object(props, "game"),
+        guns("_phys_guns"),
+        guns("_grav_guns"),
+    ) else {
+        return;
+    };
+    if phys.is_empty() && grav.is_empty() {
+        return;
+    }
+    let eyes =
+        object(props, "FcPlayer").map_or(0.0, |mut player| float(&player.call("eye_height", &[])));
+    GSSimFcPropGuns {}.carry(phys, grav, game, eyes, delta);
+}
+
+/// Every missile one tick on, and those that are due set off.
+pub(super) fn projectiles(layer: &mut Gd<Object>, delta: f64) {
+    if PROJECTILES.own(layer) != 0 {
+        layer.call("tick", &[delta.to_variant()]);
+    } else {
+        GSSimFcWorld {}.fly(layer.clone(), delta);
+    }
+}
+
+/// The burning and smoking ground.
+pub(super) fn grenades(grenades: &mut Gd<Object>, delta: f64) {
+    if !own_tick(grenades, &[delta.to_variant()])
+        && let Some(mut zones) = object(grenades, "zones")
+    {
+        zones.call("tick", &[delta.to_variant()]);
+    }
+}
+
+/// The map's props pushed by the people who walk into them and by the wind.
+pub(super) fn map_props(props: &mut Gd<Object>, delta: f64) {
+    if own_tick(props, &[delta.to_variant()]) {
+        return;
+    }
+    let (Some(mut field), Some(game)) = (object(props, "field"), object(props, "game")) else {
+        return;
+    };
+    if !field.get("authoritative").booleanize() {
+        return;
+    }
+    let missiles = object(&game, "projectiles");
+    if missiles != object(props, "_projectiles") {
+        props.set("_projectiles", &missiles.to_variant());
+        if let Some(mut missiles) = missiles {
+            let told = props.callable("_on_detonated");
+            if !missiles.is_connected("detonated", &told) {
+                missiles.connect("detonated", &told);
+            }
+        }
+    }
+    // Not before the physics server has stepped the new bodies once: a push before that step goes off hundreds of times
+    // too hard, so a map that loaded in a storm threw its props.
+    let made = int(&props.get("_made_at"));
+    if let Some(air) = object(&game, "air")
+        && Engine::singleton().get_physics_frames() as i64 > made + 1
+    {
+        field.set("wind", &air.get("wind"));
+    }
+    let mut feet = PackedVector3Array::new().to_variant();
+    let mut going = feet.clone();
+    if let (Some(mut gather), Ok(players)) = (
+        object(props, "_gather"),
+        props.get("_players").try_to::<AnyArray>(),
+    ) && !players.is_empty()
+    {
+        let off = false.to_variant();
+        let none = 0.0.to_variant();
+        let size = players.len() as i64;
+        let args = [
+            players.to_variant(),
+            VarArray::new().to_variant(),
+            off.clone(),
+            none.clone(),
+            none,
+            off.clone(),
+            off.clone(),
+            off,
+        ];
+        if int(&gather.call("gather", &args)) == size {
+            feet = gather.call("positions", &[]);
+            going = gather.call("velocities", &[]);
+        }
+    }
+    let args = [
+        delta.to_variant(),
+        feet,
+        going,
+        props.get("_radii"),
+        props.get("_heights"),
+    ];
+    field.call("step", &args);
+    // The network side.
+    if let Ok(after) = props.get("after_step").try_to::<Callable>()
+        && after.is_valid()
+    {
+        after.call(&[]);
+    }
+}
+
+/// The map's logic with the living players as the bodies its movers carry, push and crush, then its bomb targets.
+pub(super) fn map_io(io: &mut Gd<Object>) {
+    if own_tick(io, &[]) || !io.get("is_authority").booleanize() {
+        return;
+    }
+    let (Some(mut world), Some(game)) = (object(io, "world"), object(io, "game")) else {
+        return;
+    };
+    let living = io.call("bodies", &[]);
+    world.call("step", std::slice::from_ref(&living));
+    let Some(mut bombs) = path(io, &["rounds", "bombs", "_native"]) else {
+        return;
+    };
+    let (Some(clock), Some(using)) = (object(&world, "io"), object(io, "use")) else {
+        return;
+    };
+    /// Seconds between two looks at the bots near a target.
+    const EVERY_SEC: f64 = 1.0;
+    let every = (float(&clock.get("rate")) * EVERY_SEC).round() as i64;
+    let args = [
+        using.to_variant(),
+        living,
+        game.get("_players"),
+        game.get("BOT_SESSION_BASE"),
+        using.get("reach"),
+        clock.get("now"),
+        every.to_variant(),
+    ];
+    bombs.call("step", &args);
+}
+
+/// gs-effects' clock, then the speeds it scales.
+pub(super) fn effects(effects: &mut Gd<Object>, delta: f64, probe: &mut Probe) {
+    if own_tick(effects, &[delta.to_variant()]) {
+        return;
+    }
+    let (Some(mut manager), Some(mut game)) = (object(effects, "manager"), object(effects, "game"))
+    else {
+        return;
+    };
+    let lap = probe.lap_start();
+    let tick = game.call("current_tick", &[]);
+    manager.call("advance", &[tick]);
+    let lap = probe.lap("ef_advance", lap);
+    if let Some(mut speeds) = object(effects, "_speeds") {
+        let ids = game.call("player_ids", &[]);
+        let writes = object(effects, "FcSideLoops")
+            .map_or(0.to_variant(), |loops| loops.get("speed_writes"));
+        speeds.call(
+            "apply",
+            &[game.to_variant(), manager.to_variant(), ids, writes],
+        );
+    }
+    probe.lap("ef_move", lap);
+}
+
+/// Who watches whom. How often gs-spectate looks for a better target is told once.
+pub(super) fn spectate(spectate: &mut Gd<Object>, delta: f64) {
+    if own_tick(spectate, &[delta.to_variant()]) {
+        return;
+    }
+    if spectate.get("_recheck") != spectate.get("RECHECK") {
+        spectate.call("_follow_recheck", &[]);
+    }
+    spectate.call("advance_live", &[]);
+}
+
+/// Spawn protection and the roster's reconnect windows. Respawn timers are gs-match's.
+pub(super) fn player_stack(stack: &mut Gd<Object>, game: &Gd<Object>, tick: &Variant) {
+    if own_tick(stack, std::slice::from_ref(tick)) || !game.get("is_authority").booleanize() {
+        return;
+    }
+    if let Some(mut protection) = path(stack, &["spawns", "protection"]) {
+        protection.call("advance", std::slice::from_ref(tick));
+    }
+    // A held seat is minutes long, and the walk over every record finds nothing on nearly every tick.
+    if int(tick) % int(&game.get("tick_rate")).max(1) == 0
+        && let Some(mut roster) = object(stack, "roster")
+    {
+        roster.call("advance", std::slice::from_ref(tick));
+    }
+    if let Some(mut spectate) = object(stack, "spectate") {
+        spectate.call("advance", std::slice::from_ref(tick));
+    }
+}
+
+/// Every living player over the drops, and the old ones gone. `takers` is id -> player, or a pickup's own entry.
+pub(super) fn drops(drops: &mut Gd<Object>, tick: &Variant, takers: Variant) {
+    if own_tick(drops, &[tick.clone(), takers.clone()])
+        || !drops.get("is_authority").booleanize()
+        || object(drops, "field").is_none()
+    {
+        return;
+    }
+    // Made on the first tick.
+    if object(drops, "_tick_native").is_none() {
+        drops.call("_native", &[]);
+    }
+    let (Some(mut native), Some(mut reads)) =
+        (object(drops, "_tick_native"), object(drops, "_reads"))
+    else {
+        return;
+    };
+    let reads = reads.call("ready", &[]);
+    native.call("tick", &[drops.to_variant(), reads, tick.clone(), takers]);
+}

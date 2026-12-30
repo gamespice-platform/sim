@@ -37,7 +37,7 @@ impl GSSimFcPropGuns {
     /// or dead lets go; one with a `hold` or `carry` of its own is asked. [param eye_height] is
     /// `FcPlayer.eye_height()`.
     #[func]
-    fn carry(
+    pub(crate) fn carry(
         &self,
         phys: AnyDictionary,
         grav: AnyDictionary,

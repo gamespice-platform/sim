@@ -457,7 +457,12 @@ impl GSSimServerTick {
     /// Notes every `ids[i]` whose `rows[i]` is not -1 as active at [param tick]: the players'
     /// loop's `GSMatch.note_activity` calls for the whole roster in one (`gs_sim_players::activity`).
     #[func]
-    fn activity_note(&mut self, ids: PackedInt64Array, rows: PackedInt32Array, tick: i64) {
+    pub(crate) fn activity_note(
+        &mut self,
+        ids: PackedInt64Array,
+        rows: PackedInt32Array,
+        tick: i64,
+    ) {
         crate::calls::hit("GSSimServerTick.activity_note");
         self.activity.note(ids.as_slice(), rows.as_slice(), tick);
     }
@@ -466,7 +471,7 @@ impl GSSimServerTick {
     /// misjudge without the column; the caller writes `max(record, noted)` into each record. Empty
     /// on most ticks.
     #[func]
-    fn activity_due(&mut self, tick: i64, threshold: i64) -> PackedInt64Array {
+    pub(crate) fn activity_due(&mut self, tick: i64, threshold: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimServerTick.activity_due");
         self.activity_out.clear();
         self.activity.due(tick, threshold, &mut self.activity_out);
