@@ -95,7 +95,7 @@ impl GSSimKillViewBatch {
     /// Lets [method take] record [param handle] from these objects while they stay the player's own.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn watch(
+    pub(crate) fn watch(
         &mut self,
         handle: i64,
         player: Gd<Object>,
@@ -125,7 +125,7 @@ impl GSSimKillViewBatch {
     /// Returns the ids left for the script; [method took] counts the others.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn take(
+    pub(crate) fn take(
         &mut self,
         turns: i64,
         turn: i64,
@@ -197,7 +197,7 @@ impl GSSimKillViewBatch {
 
     /// The samples the last [method take] stored, and how many of them were seen along a told view.
     #[func]
-    fn took(&self) -> Vector2i {
+    pub(crate) fn took(&self) -> Vector2i {
         crate::calls::hit("GSSimKillViewBatch.took");
         self.took
     }

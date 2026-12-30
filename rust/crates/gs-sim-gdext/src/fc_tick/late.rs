@@ -179,7 +179,7 @@ impl GSSimFcLate {
     }
 
     #[func]
-    fn spacing_native(&mut self, mut spacing: Gd<Object>) -> Variant {
+    pub(super) fn spacing_native(&mut self, mut spacing: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.spacing_native");
         let on = Some(spacing.clone());
         if !spacing.get("_looked").booleanize() {
@@ -234,7 +234,7 @@ impl GSSimFcLate {
 
     /// The bots' tick, made once with what it reads, and told to the mind and the world.
     #[func]
-    fn bot_tick_native(&mut self, mut threads: Gd<Object>) -> Variant {
+    pub(super) fn bot_tick_native(&mut self, mut threads: Gd<Object>) -> Variant {
         crate::calls::hit("GSSimFcLate.bot_tick_native");
         if object(&threads, "_native").is_some() {
             return threads.get("_native");

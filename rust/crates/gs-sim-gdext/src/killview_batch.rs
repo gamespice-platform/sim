@@ -53,7 +53,7 @@ impl GSSimKillViewBatch {
 
     /// Reads players from [param state]; [param ground] is `GSFpsState.Mode.GROUND`. Drops every tracked player.
     #[func]
-    fn setup(&mut self, state: Gd<GSSimPlayerState>, ground: i64) {
+    pub(crate) fn setup(&mut self, state: Gd<GSSimPlayerState>, ground: i64) {
         crate::calls::hit("GSSimKillViewBatch.setup");
         self.state = Some(state);
         self.ground = ground;
@@ -62,7 +62,7 @@ impl GSSimKillViewBatch {
 
     /// Records state table row [param slot] into [param track] from now on: the handle, or -1 for a slot below 0.
     #[func]
-    fn track(&mut self, track: Gd<GSSimKillViewTrack>, slot: i64) -> i64 {
+    pub(crate) fn track(&mut self, track: Gd<GSSimKillViewTrack>, slot: i64) -> i64 {
         crate::calls::hit("GSSimKillViewBatch.track");
         let Ok(slot) = usize::try_from(slot) else {
             return -1;
@@ -89,7 +89,7 @@ impl GSSimKillViewBatch {
 
     /// Forgets [param handle]; it may be handed out again.
     #[func]
-    fn untrack(&mut self, handle: i64) {
+    pub(crate) fn untrack(&mut self, handle: i64) {
         crate::calls::hit("GSSimKillViewBatch.untrack");
         if let Some(eye) = at_mut(&mut self.eyes, handle) {
             *eye = None;

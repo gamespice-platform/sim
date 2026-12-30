@@ -1,0 +1,464 @@
+//! The net bridge's server tick: what the clients asked, the flag, side and score messages, the players' net tick, the
+//! game's one tick with everybody's commands, and the pulls the snapshot is made from.
+
+use std::cell::{Cell, RefCell};
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::prelude::*;
+
+use super::bridge_commands::Commands;
+use super::net::{GSSimFcTickNet, answer_asks, flush_hits};
+use super::probe::Probe;
+use super::{as_object, float, global, int, killview_tick, object, path};
+use crate::stock::Stock;
+
+/// FcNativePhases.US_PULL and SNAPSHOTS.
+const US_PULL: i64 = 2;
+const SNAPSHOTS: i64 = 5;
+/// Ticks between two looks of a sender that found nothing to say.
+const LOOK: i64 = 15;
+/// The scores' look, on another tick than the sides'.
+const SCORE_LOOK: i64 = 8;
+/// A flag state that did not change is said again after this many seconds.
+const REPEAT_SECONDS: i64 = 2;
+
+const WIRE_TEXT: u32 = 1;
+static OBJECTIVES: Stock = Stock::new("fc_objectives.gd", &["ctf_wire_text"]);
+
+/// The `FcEvents` numbers the bridge sends and answers.
+#[derive(Clone, Copy)]
+struct Kinds {
+    ctf: i64,
+    team: i64,
+    score: i64,
+    hit: i64,
+    killview: i64,
+    killview_bytes: i64,
+    ready: i64,
+    respawn: i64,
+}
+
+/// The scoreboard's table and what each sender last saw of it.
+#[derive(Default)]
+struct Scores {
+    board: Option<Gd<Object>>,
+    table: Option<Gd<Object>>,
+    ids: Variant,
+    scores: Option<i64>,
+    sides: Option<i64>,
+}
+
+/// Fatal Contact's net bridge tick: one per bridge.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimFcBridge {
+    kinds: Cell<Option<Kinds>>,
+    scores: RefCell<Scores>,
+    commands: Commands,
+    mirror: RefCell<Option<Gd<Object>>>,
+    pulls: RefCell<Option<Gd<GSSimFcTickNet>>>,
+}
+
+#[godot_api]
+impl GSSimFcBridge {
+    /// One authoritative tick, in order: the asks, the state messages, gs-net's tick (which runs the game when the first
+    /// player simulates), the game when no player ran it, and the hits.
+    #[func]
+    fn server_tick(&self, mut bridge: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimFcBridge.server_tick");
+        let Some(mut probe) = object(&bridge, "FcFrameProbe").map(Probe::new) else {
+            return;
+        };
+        bridge.set("_tick", &tick.to_variant());
+        bridge.set("_game_ticked_for", &(-1).to_variant());
+        bridge.set("settled_tick", &(-1).to_variant());
+        let since = Probe::now();
+        if let Some(mut gate) = path(&bridge, &["game", "tick_gate"]) {
+            gate.call("open", &[]);
+        }
+        let kinds = self.kinds(&bridge);
+        if let Some(kinds) = kinds {
+            answer_asks(&mut bridge, kinds.ready, kinds.respawn);
+        }
+        let watch = object(&bridge, "_layer_watch");
+        if watch.is_none_or(|mut watch| watch.call("changed", &[bridge.to_variant()]).booleanize())
+        {
+            bridge.call("on_layers_changed", &[]);
+        }
+        self.ctf(&mut bridge, 0, tick, false);
+        self.teams(&mut bridge, 0, tick, false);
+        self.score(&mut bridge, 0, tick, false);
+        probe.add("srv_pre", since);
+        let since = Probe::now();
+        if let Some(mut net) = object(&bridge, "net") {
+            net.call("server_tick", &[tick.to_variant()]);
+        }
+        probe.add("srv_net", since);
+        self.game_tick(&mut bridge, tick);
+        let since = Probe::now();
+        if let (Some(kinds), Some(mut events)) = (kinds, object(&bridge, "FcEvents")) {
+            flush_hits(&mut bridge, &mut events, kinds.hit);
+        }
+        probe.add("srv_hits", since);
+    }
+
+    /// Runs the whole game for `tick`, at most once: the first player to simulate asks for it.
+    #[func]
+    fn ensure_game_ticked(&self, mut bridge: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimFcBridge.ensure_game_ticked");
+        self.game_tick(&mut bridge, tick);
+    }
+
+    /// The flag state to `peer` (0: everyone) when it changed, at once to one peer or when `force`.
+    #[func]
+    fn send_ctf(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
+        crate::calls::hit("GSSimFcBridge.send_ctf");
+        self.ctf(&mut bridge, peer, tick, force);
+    }
+
+    /// Who is on which side, to `peer` (0: everyone) on the tick it changed.
+    #[func]
+    fn send_teams(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
+        crate::calls::hit("GSSimFcBridge.send_teams");
+        self.teams(&mut bridge, peer, tick, force);
+    }
+
+    /// Every player's counters and the team scores, to `peer` (0: everyone) when they changed.
+    #[func]
+    fn send_scores(&self, mut bridge: Gd<Object>, peer: i64, tick: i64, force: bool) {
+        crate::calls::hit("GSSimFcBridge.send_scores");
+        self.score(&mut bridge, peer, tick, force);
+    }
+
+    /// The objectives' replicated state as JSON when it changed or is due again, else "".
+    #[func]
+    fn ctf_wire_text(objectives: Gd<Object>, tick: i64, force: bool) -> GString {
+        crate::calls::hit("GSSimFcBridge.ctf_wire_text");
+        wire_text(objectives, tick, force)
+    }
+}
+
+impl GSSimFcBridge {
+    fn kinds(&self, bridge: &Gd<Object>) -> Option<Kinds> {
+        if self.kinds.get().is_none() {
+            let events = object(bridge, "FcEvents")?;
+            let kind = events.get("Kind").try_to::<AnyDictionary>().ok()?;
+            let ask = events.get("Ask").try_to::<AnyDictionary>().ok()?;
+            let of = |all: &AnyDictionary, name: &str| all.get(name).map(|v| int(&v));
+            self.kinds.set(Some(Kinds {
+                ctf: of(&kind, "CTF")?,
+                team: of(&kind, "TEAM")?,
+                score: of(&kind, "SCORE")?,
+                hit: of(&kind, "HIT")?,
+                killview: of(&kind, "KILLVIEW")?,
+                killview_bytes: int(&events.get("KILLVIEW_BYTES")),
+                ready: of(&ask, "READY")?,
+                respawn: of(&ask, "RESPAWN")?,
+            }));
+        }
+        self.kinds.get()
+    }
+
+    fn game_tick(&self, bridge: &mut Gd<Object>, tick: i64) {
+        let Some(mut game) = object(bridge, "game") else {
+            return;
+        };
+        if int(&bridge.get("_game_ticked_for")) == tick || bridge.get("host_paused").booleanize() {
+            return;
+        }
+        let Some(mut probe) = object(bridge, "FcFrameProbe").map(Probe::new) else {
+            return;
+        };
+        bridge.set("_game_ticked_for", &tick.to_variant());
+        let since = Probe::now();
+        let commands = self.commands.make(bridge, &mut game, &mut probe, tick);
+        probe.add("srv_bots", since);
+        let since = Probe::now();
+        game.call("tick", &[commands]);
+        self.commands.close(bridge);
+        probe.add("srv_game", since);
+        let since = Probe::now();
+        if let Some(kinds) = self.kinds(bridge) {
+            killview_tick::run(
+                bridge,
+                &mut game,
+                &mut probe,
+                kinds.killview,
+                kinds.killview_bytes,
+            );
+        }
+        probe.add("srv_killview", since);
+        // The toys where the physics left them, after every player's turn and before the snapshot.
+        let since = Probe::now();
+        if let Some(mut mirror) = self.mirror(bridge) {
+            mirror.call("pull_list", &[bridge.get("_toy_nets")]);
+            mirror.call("pull_all", &[bridge.get("_monster_nets")]);
+        }
+        probe.add("srv_pulls", since);
+        let since = Probe::now();
+        self.pull_players(bridge, tick);
+        probe.add("srv_netpull", since);
+        bridge.set("settled_tick", &tick.to_variant());
+    }
+
+    fn mirror(&self, bridge: &Gd<Object>) -> Option<Gd<Object>> {
+        if let Some(known) = self.mirror.borrow().clone() {
+            return Some(known);
+        }
+        let made = as_object(&object(bridge, "FcNpcNet")?.call("mirror", &[]))?;
+        *self.mirror.borrow_mut() = Some(made.clone());
+        Some(made)
+    }
+
+    fn pull_players(&self, bridge: &Gd<Object>, tick: i64) {
+        let Some(mut batch) = object(bridge, "FcNetPullBatch") else {
+            return;
+        };
+        if object(&batch, "_roster").is_none()
+            && let Some(mut roster) = object(&batch, "FcNetPullRoster")
+        {
+            let made = roster.call("new", &[]);
+            batch.set("_roster", &made);
+        }
+        let (Some(roles), Some(phases), Ok(nets)) = (
+            object(&batch, "Roles"),
+            object(&batch, "FcNativePhases"),
+            bridge.get("_behaviours").try_to::<AnyDictionary>(),
+        ) else {
+            return;
+        };
+        let native = batch.call("native", &[]);
+        let scale = global("GSFpsNetSync").map_or(0.0, |sync| float(&sync.get("timer_scale")));
+        let mut all = VarArray::new();
+        for net in nets.values_shared() {
+            all.push(&net);
+        }
+        let mut pulls = self
+            .pulls
+            .borrow_mut()
+            .get_or_insert_with(GSSimFcTickNet::new_gd)
+            .clone();
+        let args = [
+            batch.get("_roster"),
+            native,
+            all.to_variant(),
+            tick.to_variant(),
+            scale.to_variant(),
+            roles.to_variant(),
+            phases.to_variant(),
+            US_PULL.to_variant(),
+            SNAPSHOTS.to_variant(),
+        ];
+        pulls.call("pull_all", &args);
+    }
+
+    fn ctf(&self, bridge: &mut Gd<Object>, peer: i64, tick: i64, force: bool) {
+        let Some(mut objectives) = path(bridge, &["game", "objectives"]) else {
+            return;
+        };
+        if object(&objectives, "ctf").is_none() && !captures(&objectives) {
+            return;
+        }
+        let force = force || peer != 0;
+        let text = if OBJECTIVES.own(&objectives) & WIRE_TEXT == 0 {
+            wire_text(objectives, tick, force)
+        } else {
+            objectives
+                .call("ctf_wire_text", &[tick.to_variant(), force.to_variant()])
+                .stringify()
+        };
+        if let Some(kinds) = self.kinds(bridge).filter(|_| !text.is_empty()) {
+            send(
+                bridge,
+                peer,
+                kinds.ctf,
+                &PackedByteArray::from(text.to_string().as_bytes()),
+            );
+        }
+    }
+
+    fn teams(&self, bridge: &mut Gd<Object>, peer: i64, tick: i64, force: bool) {
+        let Some(mut game) = object(bridge, "game") else {
+            return;
+        };
+        let due = peer != 0 || force || tick % LOOK == 0;
+        let open = self.open(&mut game);
+        let rev = open.as_ref().map(|table| revision(table, "sides_rev"));
+        let moved = rev.is_some() && rev != self.scores.borrow().sides;
+        if !moved && !due {
+            return;
+        }
+        let split = game
+            .call("teams", &[])
+            .try_to::<AnyArray>()
+            .is_ok_and(|teams| !teams.is_empty());
+        let mut text = GString::new();
+        if split {
+            let Some(mut table) = open else {
+                return;
+            };
+            if peer == 0 {
+                if !moved {
+                    return;
+                }
+                self.scores.borrow_mut().sides = rev;
+            }
+            text = table.call("sides_text", &[]).stringify();
+        } else if !due {
+            return;
+        }
+        if peer == 0 {
+            if bridge.get("_teams_wire").stringify() == text {
+                return;
+            }
+            bridge.set("_teams_wire", &text.to_variant());
+        } else if text.is_empty() {
+            return;
+        }
+        if let Some(kinds) = self.kinds(bridge) {
+            send(
+                bridge,
+                peer,
+                kinds.team,
+                &PackedByteArray::from(text.to_string().as_bytes()),
+            );
+        }
+    }
+
+    fn score(&self, bridge: &mut Gd<Object>, peer: i64, tick: i64, force: bool) {
+        if peer == 0 && !force && tick % LOOK != SCORE_LOOK {
+            return;
+        }
+        let Some(mut table) = object(bridge, "game").and_then(|mut game| self.open(&mut game))
+        else {
+            return;
+        };
+        if peer == 0 {
+            let rev = Some(revision(&table, "scores_rev"));
+            if self.scores.borrow().scores == rev {
+                return;
+            }
+            self.scores.borrow_mut().scores = rev;
+        }
+        let Ok(body) = table.call("score_body", &[]).try_to::<PackedByteArray>() else {
+            return;
+        };
+        if peer == 0 {
+            if bridge.get("_scores_wire").try_to::<PackedByteArray>().ok() == Some(body.clone()) {
+                return;
+            }
+            bridge.set("_scores_wire", &body.to_variant());
+        }
+        if let Some(kinds) = self.kinds(bridge) {
+            send(bridge, peer, kinds.score, &body);
+        }
+    }
+
+    /// The scoreboard's table with the roster listed in it, `None` without one.
+    fn open(&self, game: &mut Gd<Object>) -> Option<Gd<Object>> {
+        let mut board = path(game, &["match_node", "scoreboard"])?;
+        if self.scores.borrow().board.as_ref() != Some(&board) {
+            let table = as_object(&board.call("score_table", &[]));
+            if table.is_none() {
+                godot_error!(
+                    "GSSimFcBridge: the scoreboard has no table: no scores or sides are sent"
+                );
+            }
+            *self.scores.borrow_mut() = Scores {
+                board: Some(board),
+                table,
+                ..Scores::default()
+            };
+        }
+        let mut table = self.scores.borrow().table.clone()?;
+        // A roster change replaces the array, so the same array is the same roster.
+        let ids = super::driver::roster_ids(game);
+        if !godot::global::is_same(&ids, &self.scores.borrow().ids) {
+            let listed: PackedInt64Array = ids
+                .try_to::<AnyArray>()
+                .map(|ids| ids.iter_shared().map(|id| int(&id)).collect())
+                .unwrap_or_default();
+            table.call("seat", &[listed.to_variant()]);
+            self.scores.borrow_mut().ids = ids;
+        }
+        Some(table)
+    }
+}
+
+fn revision(table: &Gd<Object>, name: &str) -> i64 {
+    int(&table.clone().call(name, &[]))
+}
+
+fn send(bridge: &mut Gd<Object>, peer: i64, kind: i64, body: &PackedByteArray) {
+    let args = [peer.to_variant(), kind.to_variant(), body.to_variant()];
+    bridge.call("send_event", &args);
+}
+
+/// Whether the objectives are capture points; the points use the flags' message, the two never run together.
+fn captures(objectives: &Gd<Object>) -> bool {
+    objectives.get("layout").stringify() == "cp"
+}
+
+fn wire_text(mut objectives: Gd<Object>, tick: i64, force: bool) -> GString {
+    let none = GString::new();
+    let points = captures(&objectives);
+    let (Some(game), Some(mut state)) = (
+        object(&objectives, "game"),
+        object(&objectives, if points { "manager" } else { "ctf" }),
+    ) else {
+        return none;
+    };
+    if !game.get("is_authority").booleanize() {
+        return none;
+    }
+    let rate = int(&game.get("tick_rate"));
+    let since = tick - int(&objectives.get("_wire_tick"));
+    if !force && since < (rate / 8).max(1) {
+        return none;
+    }
+    let wire = if points {
+        let mut wire = VarDictionary::new();
+        wire.set("cp", &state.call("to_wire", &[]));
+        wire
+    } else {
+        let Ok(mut wire) = state.call("to_json_wire", &[]).try_to::<VarDictionary>() else {
+            return none;
+        };
+        flag_parts(&objectives, &game, &mut wire);
+        wire
+    };
+    let text = godot::classes::Json::stringify(&wire.to_variant());
+    if !force && since < rate * REPEAT_SECONDS && text == objectives.get("_last_wire").stringify() {
+        return none;
+    }
+    objectives.set("_last_wire", &text.to_variant());
+    objectives.set("_wire_tick", &tick.to_variant());
+    text
+}
+
+/// The server's flag view, its carry rule and which flags fly.
+fn flag_parts(objectives: &Gd<Object>, game: &Gd<Object>, wire: &mut VarDictionary) {
+    let bit = |of: Option<Gd<Object>>, name: &str| {
+        i64::from(of.is_some_and(|of| of.get(name).booleanize()))
+    };
+    let shown = object(game, "ctf_view");
+    let mut view = VarDictionary::new();
+    view.set("i", &bit(shown.clone(), "indicator").to_variant());
+    view.set("x", &bit(shown, "see_through").to_variant());
+    wire.set("view", &view.to_variant());
+    let mut moving = VarArray::new();
+    if let Ok(motion) = objectives.get("flag_motion").try_to::<AnyDictionary>() {
+        for (team, at) in motion.iter_shared() {
+            if at.try_to::<Vector3>().is_ok_and(|at| at != Vector3::INF) {
+                moving.push(&team);
+            }
+        }
+    }
+    let mut carry = VarDictionary::new();
+    carry.set(
+        "oh",
+        &bit(object(objectives, "FcFlagCarry"), "one_hand").to_variant(),
+    );
+    carry.set("mv", &moving.to_variant());
+    wire.set("fc", &carry.to_variant());
+}

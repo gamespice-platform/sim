@@ -1,7 +1,7 @@
 //! The net bridge's per-tick walks: the hits owed to each attacker, the asks held for this tick and the pull of
 //! every player's row.
 
-use godot::builtin::AnyArray;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
 use super::{as_object, int, object};
@@ -9,6 +9,17 @@ use super::{as_object, int, object};
 const DUE: i64 = 1;
 const SKIP_IDLE: i64 = 2;
 const HOLD: i64 = 4;
+
+/// The peer that plays as `session`, 0 for a bot.
+pub(super) fn peer_of(bridge: &Gd<Object>, session: i64) -> i64 {
+    let Ok(peers) = bridge.get("_players_by_peer").try_to::<AnyDictionary>() else {
+        return 0;
+    };
+    peers
+        .iter_shared()
+        .find(|(_, held)| int(held) == session)
+        .map_or(0, |(peer, _)| int(&peer))
+}
 
 /// Fatal Contact's net bridge tick.
 #[derive(GodotClass)]
@@ -20,94 +31,6 @@ pub struct GSSimFcTickNet {
 
 #[godot_api]
 impl GSSimFcTickNet {
-    /// Sends every held hit to its attacker's peer and empties `pending`. `events` is the FcEvents script.
-    #[func]
-    fn flush_hits(
-        &self,
-        mut bridge: Gd<Object>,
-        mut pending: VarDictionary,
-        mut events: Gd<Object>,
-        kind: i64,
-    ) {
-        crate::calls::hit("GSSimFcTickNet.flush_hits");
-        if pending.is_empty() {
-            return;
-        }
-        let peers = bridge
-            .get("_players_by_peer")
-            .try_to::<VarDictionary>()
-            .unwrap_or_default();
-        for (attacker, mine) in pending.iter_shared() {
-            let session = int(&attacker);
-            let peer = peers
-                .iter_shared()
-                .find(|(_, held)| int(held) == session)
-                .map_or(0, |(peer, _)| int(&peer));
-            if peer == 0 {
-                continue;
-            }
-            let Ok(mine) = mine.try_to::<VarDictionary>() else {
-                continue;
-            };
-            for (victim, hit) in mine.iter_shared() {
-                let Ok(hit) = hit.try_to::<AnyArray>() else {
-                    continue;
-                };
-                if hit.len() < 5 {
-                    continue;
-                }
-                let at = |i: usize| hit.at(i);
-                let body = events.call(
-                    "write_hit",
-                    &[
-                        int(&victim).to_variant(),
-                        at(0),
-                        at(1),
-                        at(2).booleanize().to_variant(),
-                        at(3).booleanize().to_variant(),
-                        at(4),
-                    ],
-                );
-                bridge.call("send_event", &[peer.to_variant(), kind.to_variant(), body]);
-            }
-        }
-        pending.clear();
-    }
-
-    /// Answers the asks held for this tick. A respawn is never granted; a victim watching their kill view may skip it.
-    #[func]
-    fn answer_asks(&self, mut bridge: Gd<Object>, ready: i64, respawn: i64) {
-        crate::calls::hit("GSSimFcTickNet.answer_asks");
-        let Ok(asks) = bridge.get("_tick_asks").try_to::<VarArray>() else {
-            return;
-        };
-        if asks.is_empty() {
-            return;
-        }
-        bridge.set("_tick_asks", &VarArray::new().to_variant());
-        for ask in asks.iter_shared() {
-            let Ok(ask) = ask.try_to::<AnyArray>() else {
-                continue;
-            };
-            if ask.len() < 2 {
-                continue;
-            }
-            let (peer, kind) = (int(&ask.at(0)), int(&ask.at(1)));
-            if kind == ready {
-                bridge.call("mark_ready", &[peer.to_variant()]);
-            } else if kind == respawn {
-                let (Some(mut killview), Some(mut game)) =
-                    (object(&bridge, "killview"), object(&bridge, "game"))
-                else {
-                    continue;
-                };
-                let session = bridge.call("session_for_peer", &[peer.to_variant()]);
-                let tick = game.call("current_tick", &[]);
-                killview.call("skip", &[session, tick]);
-            }
-        }
-    }
-
     /// Pulls every player in `nets`: the plain ones in the roster's one call, the rest through their own `pull`.
     /// Returns how many pulled. `roster` is a FcNetPullRoster, `roles` and `phases` the scripts whose statics are read.
     #[func]
@@ -235,6 +158,67 @@ impl GSSimFcTickNet {
         );
         let taken = int(&native.call("pulled", &[]));
         (left.try_to::<PackedInt32Array>().ok(), taken)
+    }
+}
+
+/// Sends every held hit to its attacker's peer and empties `_pending_hits`. `events` is the FcEvents script.
+pub(super) fn flush_hits(bridge: &mut Gd<Object>, events: &mut Gd<Object>, kind: i64) {
+    let Ok(mut pending) = bridge.get("_pending_hits").try_to::<AnyDictionary>() else {
+        return;
+    };
+    if pending.is_empty() {
+        return;
+    }
+    for (attacker, mine) in pending.iter_shared() {
+        let peer = peer_of(bridge, int(&attacker));
+        let Some(mine) = mine.try_to::<AnyDictionary>().ok().filter(|_| peer != 0) else {
+            continue;
+        };
+        for (victim, hit) in mine.iter_shared() {
+            let Some(hit) = hit.try_to::<AnyArray>().ok().filter(|hit| hit.len() >= 5) else {
+                continue;
+            };
+            let args = [
+                int(&victim).to_variant(),
+                hit.at(0),
+                hit.at(1),
+                hit.at(2).booleanize().to_variant(),
+                hit.at(3).booleanize().to_variant(),
+                hit.at(4),
+            ];
+            let body = events.call("write_hit", &args);
+            bridge.call("send_event", &[peer.to_variant(), kind.to_variant(), body]);
+        }
+    }
+    pending.clear();
+}
+
+/// Answers the asks held for this tick, in arrival order. A respawn is never granted; a victim watching their kill view
+/// may skip it.
+pub(super) fn answer_asks(bridge: &mut Gd<Object>, ready: i64, respawn: i64) {
+    let Ok(asks) = bridge.get("_tick_asks").try_to::<VarArray>() else {
+        return;
+    };
+    if asks.is_empty() {
+        return;
+    }
+    bridge.set("_tick_asks", &VarArray::new().to_variant());
+    for ask in asks.iter_shared() {
+        let Some(ask) = ask.try_to::<AnyArray>().ok().filter(|ask| ask.len() >= 2) else {
+            continue;
+        };
+        let (peer, kind) = (int(&ask.at(0)), int(&ask.at(1)));
+        if kind == ready {
+            bridge.call("mark_ready", &[peer.to_variant()]);
+        } else if kind == respawn {
+            let (Some(mut killview), Some(game)) =
+                (object(bridge, "killview"), object(bridge, "game"))
+            else {
+                continue;
+            };
+            let session = bridge.call("session_for_peer", &[peer.to_variant()]);
+            killview.call("skip", &[session, game.get("_tick")]);
+        }
     }
 }
 

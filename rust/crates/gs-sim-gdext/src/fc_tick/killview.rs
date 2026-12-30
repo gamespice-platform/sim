@@ -42,7 +42,7 @@ impl GSSimFcKillviewRows {
     /// enough. `server.eye_transform` stays the game's to override.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn record(
+    pub(super) fn record(
         &self,
         mut server: Gd<Object>,
         mut kill_pov: Gd<Object>,

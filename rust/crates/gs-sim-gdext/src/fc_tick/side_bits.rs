@@ -1,7 +1,7 @@
 //! Fatal Contact's small per-tick work: spawn sides, the tick's order, props, shot targets.
 
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::{Node3D, Time};
+use godot::classes::Node3D;
 use godot::prelude::*;
 
 use super::{as_object, float, int, object};
@@ -254,69 +254,6 @@ impl GSSimFcSideBits {
             ],
         );
         bridge.call("send_event", &[peer.to_variant(), kind.to_variant(), body]);
-    }
-
-    /// fc_net_bridge_players.gd: one server tick of the game and what follows it, in order.
-    #[func]
-    fn ensure_game_ticked(
-        &self,
-        mut bridge: Gd<Object>,
-        tick: i64,
-        walk_told: Variant,
-        probe: Variant,
-        npc_net: Variant,
-        pull_batch: Variant,
-    ) {
-        crate::calls::hit("GSSimFcSideBits.ensure_game_ticked");
-        let Some(mut game) = object(&bridge, "game") else {
-            return;
-        };
-        if int(&bridge.get("_game_ticked_for")) == tick || bridge.get("host_paused").booleanize() {
-            return;
-        }
-        let (Some(mut told), Some(mut probe), Some(mut npc), Some(mut pulls)) = (
-            as_object(&walk_told),
-            as_object(&probe),
-            as_object(&npc_net),
-            as_object(&pull_batch),
-        ) else {
-            return;
-        };
-        bridge.set("_game_ticked_for", &tick.to_variant());
-        let time = Time::singleton();
-        let now = || (time.get_ticks_usec() as i64).to_variant();
-        let mut span = |name: &str, since: Variant| {
-            probe.call("add", &[text(name), since]);
-        };
-        let started = now();
-        let state = object(&game, "_native_tick").map_or_else(Variant::nil, |n| n.get("state"));
-        told.call("begin", &[state]);
-        let commands = bridge.call("_commands", &[]);
-        told.call("seal", &[]);
-        span("srv_bots", started);
-        let started = now();
-        game.call("tick", &[commands]);
-        told.call("close", &[]);
-        span("srv_game", started);
-        let started = now();
-        bridge.call("_tick_killview", &[]);
-        span("srv_killview", started);
-        // The toys where the physics left them, after every player's turn and before the snapshot.
-        let started = now();
-        if let Some(mut mirror) = as_object(&npc.call("mirror", &[])) {
-            mirror.call("pull_list", &[bridge.get("_toy_nets")]);
-        }
-        npc.call("pull_all", &[bridge.get("_monster_nets")]);
-        span("srv_pulls", started);
-        let started = now();
-        let behaviours: AnyDictionary = bridge.get("_behaviours").to();
-        let mut all = VarArray::new();
-        for behaviour in behaviours.values_shared() {
-            all.push(&behaviour);
-        }
-        pulls.call("pull_all", &[all.to_variant(), tick.to_variant()]);
-        span("srv_netpull", started);
-        bridge.set("settled_tick", &tick.to_variant());
     }
 
     /// fc_net_bridge_players.gd: the session a peer plays as, 0 for none.
