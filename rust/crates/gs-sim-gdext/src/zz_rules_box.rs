@@ -1,12 +1,165 @@
 #![allow(clippy::collapsible_if, clippy::too_many_arguments)]
-//! game-zombie-zone's box effects while they run: each effect's `on_tick`, the hook a developer overrides, forwards
-//! here. `boxes` is the box framework, `fx` the running effect; constants and enum values come from the script.
+//! game-zombie-zone's box effects while they run. A stock box's tick, reach and touch run here; `on_tick`, `affect` and
+//! `height` are hooks, called only on a handler that declares one again. `boxes` is the box framework, `fx` the running
+//! effect.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 use godot::builtin::{VarArray, VarDictionary};
 use godot::global::{hash, randf, randf_range};
 use godot::prelude::*;
 
+use crate::zz_own::says_again;
+use crate::zz_tick::name;
+
 type Obj = Gd<Object>;
+
+/// `ZzPlayer.Life.DEAD`, `ZzPlayer.WaterLevel.NONE` and `GSFpsState.Mode.AIR`.
+const DEAD: i64 = 2;
+const DRY: i64 = 0;
+const AIR: i64 = 1;
+
+/// The stock handler a box's script is or extends, by its file.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    None,
+    NineLives,
+    Area,
+    Acid,
+    Lava,
+    Fire,
+    Electric,
+    BombsBelow,
+    Burnt,
+    Flashbang,
+    Heal,
+    Gym,
+    Upgrade,
+    Plague,
+    Speed,
+    TimeBomb,
+}
+
+fn kind_named(file: &str) -> Kind {
+    match file {
+        "zz_box_9_lives.gd" => Kind::NineLives,
+        "zz_box_area.gd" => Kind::Area,
+        "zz_box_acid.gd" => Kind::Acid,
+        "zz_box_lava.gd" => Kind::Lava,
+        "zz_box_fire.gd" => Kind::Fire,
+        "zz_box_electric.gd" => Kind::Electric,
+        "zz_box_bombs_below.gd" => Kind::BombsBelow,
+        "zz_box_burnt.gd" => Kind::Burnt,
+        "zz_box_flashbang.gd" => Kind::Flashbang,
+        "zz_box_heal.gd" => Kind::Heal,
+        "zz_box_hit_the_gym.gd" => Kind::Gym,
+        "zz_box_im_the_upgrade.gd" => Kind::Upgrade,
+        "zz_box_plague.gd" => Kind::Plague,
+        "zz_box_speed.gd" => Kind::Speed,
+        "zz_box_time_bomb.gd" => Kind::TimeBomb,
+        _ => Kind::None,
+    }
+}
+
+thread_local! {
+    static KINDS: RefCell<HashMap<i64, Kind>> = RefCell::new(HashMap::new());
+}
+
+/// The nearest stock handler in `effect`'s base chain, looked up once a script.
+fn kind_of(effect: &Obj) -> Kind {
+    let Some(script) = effect.get_script() else {
+        return Kind::None;
+    };
+    let id = script.instance_id().to_i64();
+    if let Some(known) = KINDS.with(|kinds| kinds.borrow().get(&id).copied()) {
+        return known;
+    }
+    let mut found = Kind::None;
+    let mut at = Some(script);
+    while let Some(script) = at {
+        let path = script.get_path().to_string();
+        found = kind_named(path.rsplit('/').next().unwrap_or_default());
+        if found != Kind::None {
+            break;
+        }
+        at = script.get_base_script();
+    }
+    KINDS.with(|kinds| kinds.borrow_mut().insert(id, found));
+    found
+}
+
+/// One tick of one running effect: the handler's own `on_tick` when it declares one, else the stock box's.
+pub(crate) fn run(effect: &Obj, boxes: &Obj, fx: &Variant, delta: f64) {
+    if says_again(effect, &["on_tick"]) {
+        let with = [boxes.to_variant(), fx.clone(), delta.to_variant()];
+        effect.clone().call("on_tick", &with);
+    } else if let Ok(fx) = fx.try_to::<VarDictionary>() {
+        stock(effect.clone(), boxes.clone(), fx, delta);
+    }
+}
+
+fn stock(effect: Obj, boxes: Obj, fx: VarDictionary, delta: f64) {
+    type Rules = GSSimZzBoxRules;
+    match kind_of(&effect) {
+        Kind::None => {}
+        Kind::NineLives => Rules::nine_lives(effect, boxes, fx, DEAD),
+        Kind::Area | Kind::Acid | Kind::Lava | Kind::Electric => {
+            Rules::area(effect, boxes, fx, delta);
+        }
+        Kind::Fire => {
+            Rules::area(effect, boxes.clone(), fx.clone(), delta);
+            Rules::ignite(boxes, fx);
+        }
+        Kind::BombsBelow => {
+            Rules::bombs_below(boxes, fx, Vector3::new(0.0, 0.5, 0.0), 1.5, 1.0);
+        }
+        Kind::Burnt => Rules::burnt(boxes, fx, delta, 0.4, DRY, name("box_fire")),
+        Kind::Flashbang => Rules::flashbang(boxes, fx),
+        Kind::Heal => Rules::heal(boxes, fx),
+        Kind::Gym => Rules::gym(boxes, fx),
+        Kind::Upgrade => Rules::upgrade(boxes, fx),
+        Kind::Plague => Rules::plague(boxes, fx, delta, 0.5, name("box_plague")),
+        Kind::Speed => {
+            let wanted = at(&fx, "params")
+                .try_to::<VarDictionary>()
+                .ok()
+                .and_then(|params| params.get("modifier"));
+            let crawl = wanted.is_some_and(|w| w.stringify() == "crawl");
+            let id = if crawl {
+                "zz_crawl_boost"
+            } else {
+                "zz_move_boost"
+            };
+            Rules::give_modifier(boxes, name(id));
+        }
+        Kind::TimeBomb => {
+            Rules::time_bomb(effect, boxes, fx, name("ticking"), 0.3, AIR, 0.2, 1.5, 6.0);
+        }
+    }
+}
+
+/// How far above or below the floor a stock box still reaches.
+fn reach_of(kind: Kind, fx: &VarDictionary) -> f64 {
+    match kind {
+        Kind::Fire => data_of(fx).get("height").map_or(2.8, |v| real(&v)),
+        Kind::Electric => 3.0,
+        _ => 0.9,
+    }
+}
+
+/// One survivor inside a stock box's area for one tick.
+fn touch(kind: Kind, boxes: &Obj, fx: &VarDictionary, player: Obj, delta: f64) {
+    type Rules = GSSimZzBoxRules;
+    let (boxes, fx) = (boxes.clone(), fx.clone());
+    match kind {
+        Kind::Acid => Rules::acid(boxes, fx, player, delta, name("box_acid")),
+        Kind::Lava => Rules::lava(boxes, fx, player, delta, name("box_lava")),
+        Kind::Fire => Rules::fire(boxes, fx, player, delta, 0.6, name("box_fire")),
+        Kind::Electric => Rules::electric(boxes, fx, player, 0.4, name("box_electric")),
+        _ => {}
+    }
+}
 
 fn obj(of: &Obj, name: &str) -> Option<Obj> {
     as_obj(&of.get(name))
@@ -111,6 +264,27 @@ pub struct GSSimZzBoxRules {}
 
 #[godot_api]
 impl GSSimZzBoxRules {
+    /// `ZzBoxEffect.on_tick`: the stock box's tick, for a handler's `super` call.
+    #[func]
+    fn tick(effect: Obj, boxes: Obj, fx: VarDictionary, delta: f64) {
+        crate::calls::hit("GSSimZzBoxRules.tick");
+        stock(effect, boxes, fx, delta);
+    }
+
+    /// `ZzBoxArea.height`: how far above or below the floor the stock box still reaches.
+    #[func]
+    fn reach(effect: Obj, fx: VarDictionary) -> f64 {
+        crate::calls::hit("GSSimZzBoxRules.reach");
+        reach_of(kind_of(&effect), &fx)
+    }
+
+    /// `ZzBoxArea.affect`: one survivor inside the stock box's area for one tick.
+    #[func]
+    fn touch(effect: Obj, boxes: Obj, fx: VarDictionary, player: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzBoxRules.touch");
+        touch(kind_of(&effect), &boxes, &fx, player, delta);
+    }
+
     #[func]
     fn nine_lives(mut effect: Obj, mut boxes: Obj, mut fx: VarDictionary, dead: i64) {
         crate::calls::hit("GSSimZzBoxRules.nine_lives");
@@ -153,14 +327,20 @@ impl GSSimZzBoxRules {
         );
     }
 
-    /// Each survivor on any spot once, through the effect's `affect` hook.
+    /// Each survivor on any spot once.
     #[func]
     fn area(mut effect: Obj, boxes: Obj, fx: VarDictionary, delta: f64) {
         crate::calls::hit("GSSimZzBoxRules.area");
         let Some(mut game) = obj(&boxes, "game") else {
             return;
         };
-        let reach = real(&effect.call("height", &[boxes.to_variant(), fx.to_variant()]));
+        let kind = kind_of(&effect);
+        let reach = if says_again(&effect, &["height"]) {
+            real(&effect.call("height", &[boxes.to_variant(), fx.to_variant()]))
+        } else {
+            reach_of(kind, &fx)
+        };
+        let hooked = says_again(&effect, &["affect"]);
         let only = at(&fx, "who").to_string();
         let survivors = game.call("survivors", &[]);
         let mut done: Vec<Variant> = Vec::new();
@@ -174,6 +354,10 @@ impl GSSimZzBoxRules {
                     && !done.contains(&player)
                 {
                     done.push(player.clone());
+                    if !hooked {
+                        touch(kind, &boxes, &fx, body, delta);
+                        continue;
+                    }
                     effect.call(
                         "affect",
                         &[

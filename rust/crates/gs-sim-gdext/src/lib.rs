@@ -1101,6 +1101,7 @@ mod zz_hands;
 mod zz_holds;
 mod zz_horde_tick;
 #[cfg(all(feature = "survivors", feature = "brain"))]
+mod zz_killcam_play;
 mod zz_line;
 #[cfg(feature = "world_hold")]
 mod zz_medieval;

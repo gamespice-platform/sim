@@ -19,6 +19,7 @@ use crate::roster_lanes::{Between, GSSimRosterLanes, Walk, run_between};
 use crate::server_tick::GSSimServerTick;
 use crate::zz_own::says_again;
 use crate::zz_survivor::is_alive;
+use crate::zz_tick::{as_obj, global, int};
 
 names!(Keys {
     // The survivor.
@@ -252,11 +253,10 @@ impl Between for Work<'_> {
         {
             return None;
         }
-        if KEYS
-            .with(|k| alive::<Object>(&player, &k.sampler))
-            .is_some()
-        {
+        if says_again(&player, &["sample_input"]) {
             player.call("sample_input", &[seconds.to_variant()]);
+        } else {
+            sample_input(&player, seconds);
         }
         Some((pace(&row.player, &row.controller), seconds))
     }
@@ -527,6 +527,58 @@ impl GSSimZzRoster {
             acting: false,
             played,
         });
+    }
+}
+
+thread_local! {
+    /// `GSLoadGate` and `GSFpsCommand`, looked up once.
+    static CLASSES: [Option<Gd<Object>>; 2] = [global("GSLoadGate"), global("GSFpsCommand")];
+}
+
+/// `GSLoadGate.State.OPEN`.
+const GATE_OPEN: i64 = 2;
+
+/// Whether the load gate over `node` is still closed: the nearest one held by an ancestor, else the registered one.
+fn gated(node: &Gd<Node>) -> bool {
+    let meta = StringName::from("gs_load_gate");
+    let mut at = Some(node.clone());
+    while let Some(here) = at {
+        if here.has_meta(&meta)
+            && let Some(gate) = as_obj(&here.get_meta(&meta))
+        {
+            return int(&gate, "_state") != GATE_OPEN;
+        }
+        at = here.get_parent();
+    }
+    CLASSES.with(|[gate, _]| {
+        let registered = gate
+            .clone()
+            .and_then(|mut gate| as_obj(&gate.call("of", &[node.to_variant()])));
+        registered.is_some_and(|gate| int(&gate, "_state") != GATE_OPEN)
+    })
+}
+
+/// `ZzPlayer.sample_input`: the command this machine's own input makes for `delta` seconds, given to the motor. Under
+/// the load gate's cover the body runs with its input off.
+pub(crate) fn sample_input(player: &Gd<Object>, delta: f64) {
+    let Some(mut sampler) = KEYS.with(|k| alive::<Object>(player, &k.sampler)) else {
+        return;
+    };
+    let node = player.clone().try_cast::<Node>().ok();
+    let command = if node.is_some_and(|node| node.is_inside_tree() && gated(&node)) {
+        CLASSES.with(|[_, command]| {
+            let made = command.clone().map(|mut class| class.call("new", &[]));
+            made.unwrap_or_default()
+        })
+    } else {
+        sampler.call("sample", &[delta.to_variant()])
+    };
+    let stamp = player.get("command_stamp").try_to::<Callable>();
+    if let Some(stamp) = stamp.ok().filter(Callable::is_valid) {
+        stamp.call(std::slice::from_ref(&command));
+    }
+    if let Some(mut controller) = as_obj(&player.get("controller")) {
+        controller.call("apply_command", &[command]);
     }
 }
 

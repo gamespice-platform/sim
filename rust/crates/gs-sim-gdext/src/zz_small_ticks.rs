@@ -276,8 +276,8 @@ impl GSSimZzSmallTicks {
                 .try_to::<AnyDictionary>()
                 .ok()
                 .and_then(|e| e.get("handler"));
-            if let Some(mut handler) = handler.as_ref().and_then(as_obj) {
-                handler.call("on_tick", &[boxes.to_variant(), effect, delta.to_variant()]);
+            if let Some(handler) = handler.as_ref().and_then(as_obj) {
+                crate::zz_rules_box::run(&handler, &boxes, &effect, delta);
             }
         }
     }
@@ -352,6 +352,20 @@ impl GSSimZzSmallTicks {
         for id in rows(&native.call("possessed", &with)) {
             possession.call("_body_lost", &[id]);
         }
+    }
+
+    /// `ZzPlayer.sample_input`: this tick's input of a body played on this machine, into its motor.
+    #[func]
+    fn sample(player: Obj, delta: f64) {
+        crate::calls::hit("GSSimZzSmallTicks.sample");
+        crate::zz_roster::sample_input(&player, delta);
+    }
+
+    /// `ZzKillcam._apply`: poses the bodies and the camera for the replay's frame that is due.
+    #[func]
+    fn replay(killcam: Obj, sample: VarDictionary) {
+        crate::calls::hit("GSSimZzSmallTicks.replay");
+        crate::zz_killcam_play::apply(killcam, &sample);
     }
 
     /// `ZzPlayer.step_controller`: one motor tick at the pace of the rig in hand.

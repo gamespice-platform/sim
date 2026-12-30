@@ -213,7 +213,7 @@ impl GSSimKillcamRing {
 }
 
 /// `lerp_angle`.
-fn lerp_angle(from: f64, to: f64, way: f64) -> f64 {
+pub(crate) fn lerp_angle(from: f64, to: f64, way: f64) -> f64 {
     use std::f64::consts::TAU;
     let far = (to - from) % TAU;
     from + ((2.0 * far) % TAU - far) * way
