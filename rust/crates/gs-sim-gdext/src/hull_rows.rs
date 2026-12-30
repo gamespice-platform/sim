@@ -205,7 +205,7 @@ impl Mover {
 /// Where and how crouched the ring saw player `id` at `view` (`[at, older, span]`), as FcGame.unlag_position_between and
 /// unlag_crouch_between read it (`older` < 0: the plain `_at` reads). None for what it does not know.
 #[cfg(feature = "unlag")]
-fn seen(
+pub(crate) fn seen(
     rings: &gs_sim_unlag::Rings,
     id: i64,
     [at, older, span]: [f64; VIEW],
@@ -401,7 +401,13 @@ impl GSSimHullRows {
 
 /// `FcSolidBody.hull_against`: scalars in f64 and vector parts in f32, as GDScript keeps them.
 /// A mover `crouch` or more under `feet` is under the hull, not beside it: no set-back.
-fn hull_against(feet: Vector3, height: f64, radius: f64, crouch: f64, me: Vector3) -> Aabb {
+pub(crate) fn hull_against(
+    feet: Vector3,
+    height: f64,
+    radius: f64,
+    crouch: f64,
+    me: Vector3,
+) -> Aabb {
     let r = radius as f32;
     let wide = (radius * 2.0) as f32;
     let mut at = feet - Vector3::new(r, 0.0, r);

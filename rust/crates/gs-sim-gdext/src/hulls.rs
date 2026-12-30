@@ -11,6 +11,10 @@
 //! of lag-compensated movers: filed where each stood at `begin`, re-filed where its own turn left it
 //! (`refile`, `turn`), never by a batch running a motor ahead; `near` is the grid's answer.
 //!
+//! On a server a lag-compensated mover's slot is given its view ([`GSSimHullWorld::lag_with`], then
+//! `GSSimRosterReads.hulls_lagged`): it stops at each player where the unlag ring had them then, as
+//! [`crate::hull_rows::GSSimHullRows::lagged`] answers.
+//!
 //! A predicting client has no live positions for its mover: the game's own list for that tick (the lagged,
 //! set-back boxes) is held for the slot instead ([`GSSimHullWorld::hold`]) and answered as it stands.
 
@@ -74,6 +78,16 @@ pub struct GSSimHullWorld {
     /// The slot whose boxes are held, and the boxes ([`Self::hold`]).
     held: Option<i64>,
     held_boxes: Vec<SlideBox>,
+    /// Per slot the view of a lag-compensated mover (`[at, older, span]`), for one loop.
+    views: Vec<Option<[f64; 3]>>,
+    /// Per slot whether the player was never sent: a lag-compensated mover walks through it.
+    unsent: Vec<bool>,
+    #[cfg(feature = "unlag")]
+    ring: Option<Gd<crate::unlag::GSSimUnlagRing>>,
+    /// The position extent, position bits and crouch bits the ring's samples are rounded as.
+    wire: [f64; 3],
+    /// The squared distance, by where they stand now, past which a lagged mover ignores a player.
+    coarse_sq: f64,
 }
 
 impl GSSimHullWorld {
@@ -94,9 +108,35 @@ impl GSSimHullWorld {
         self.held = None;
     }
 
-    /// Drops what the last loop tracked.
+    /// Drops what the last loop tracked and the views it was given.
     pub(crate) fn untrack(&mut self) {
         self.tracked.clear();
+        self.views.clear();
+        self.unsent.clear();
+    }
+
+    /// Whether [`Self::view`] can be answered: [`Self::lag_with`] has named a ring.
+    pub(crate) fn can_lag(&self) -> bool {
+        #[cfg(feature = "unlag")]
+        return self.ring.is_some();
+        #[cfg(not(feature = "unlag"))]
+        false
+    }
+
+    /// Slot `slot`'s mover saw the others at `view` (`[at, older, span]`), for the loop about to begin.
+    pub(crate) fn view(&mut self, slot: usize, view: [f64; 3]) {
+        if self.views.len() <= slot {
+            self.views.resize(slot + 1, None);
+        }
+        self.views[slot] = Some(view);
+    }
+
+    /// Slot `slot`'s player was never sent.
+    pub(crate) fn mark_unsent(&mut self, slot: usize) {
+        if self.unsent.len() <= slot {
+            self.unsent.resize(slot + 1, false);
+        }
+        self.unsent[slot] = true;
     }
 
     /// Slot `slot`'s hull follows `state.fraction` between `stand` and `low` from its turn on.
@@ -348,7 +388,27 @@ impl GSSimHullWorld {
         crate::calls::hit("GSSimHullWorld.end");
         self.live = false;
         // The next loop tracks again when its reads are native; a script loop must find no heights.
-        self.tracked.clear();
+        self.untrack();
+    }
+
+    /// What a lag-compensated mover is answered from: the unlag `ring`, `wire` as its samples are sent
+    /// (`[position extent, position bits, crouch bits]`, 0 bits: not rounded) and the squared reach by
+    /// present position `coarse_sq`. False (nothing kept) when `wire` is not three values.
+    #[cfg(feature = "unlag")]
+    #[func]
+    fn lag_with(
+        &mut self,
+        ring: Gd<crate::unlag::GSSimUnlagRing>,
+        wire: PackedFloat64Array,
+        coarse_sq: f64,
+    ) -> bool {
+        crate::calls::hit("GSSimHullWorld.lag_with");
+        let Ok(wire) = <[f64; 3]>::try_from(wire.as_slice()) else {
+            self.ring = None;
+            return false;
+        };
+        (self.ring, self.wire, self.coarse_sq) = (Some(ring), wire, coarse_sq);
+        true
     }
 
     #[func]
@@ -446,7 +506,11 @@ impl GSSimHullWorld {
         }
         out.clear();
         self.gathers += 1;
-        let id = self.ids[me_i];
+        #[cfg(feature = "unlag")]
+        if let Some(&Some(view)) = self.views.get(me_i) {
+            self.fill_lagged(me_i, me, view, in_turn, out);
+            return true;
+        }
         for i in 0..n {
             if i == me_i || self.flags[i] & PRESENT == 0 {
                 continue;
@@ -461,28 +525,8 @@ impl GSSimHullWorld {
             if d2 as f64 > self.reach_sq || self.flags[i] & ALIVE == 0 {
                 continue;
             }
-            if !self.side.is_empty() {
-                let one_side = self.side[me_i] > 0 && self.side[me_i] == self.side[i];
-                let blocks = if one_side {
-                    self.same_blocks
-                } else {
-                    self.other_blocks
-                };
-                if !blocks {
-                    continue;
-                }
-            } else if let Some(pair) = &self.pair {
-                let mut known = self.memo[me_i * n + i];
-                if known == 0 {
-                    self.pair_calls += 1;
-                    let v = pair.call(&[id.to_variant(), self.ids[i].to_variant()]);
-                    known = if v.booleanize() { 1 } else { 2 };
-                    self.memo[me_i * n + i] = known;
-                    self.memo[i * n + me_i] = known;
-                }
-                if known == 2 {
-                    continue;
-                }
+            if !self.blocks(me_i, i) {
+                continue;
             }
             let r = self.radius[i];
             let rf = r as f32;
@@ -493,5 +537,84 @@ impl GSSimHullWorld {
             });
         }
         true
+    }
+
+    /// Whether slot `me` and slot `other` block each other, asked once per pair and loop.
+    fn blocks(&mut self, me: usize, other: usize) -> bool {
+        if !self.side.is_empty() {
+            let one_side = self.side[me] > 0 && self.side[me] == self.side[other];
+            return if one_side {
+                self.same_blocks
+            } else {
+                self.other_blocks
+            };
+        }
+        let Some(pair) = &self.pair else {
+            return true;
+        };
+        let n = self.ids.len();
+        let mut known = self.memo[me * n + other];
+        if known == 0 {
+            self.pair_calls += 1;
+            let v = pair.call(&[self.ids[me].to_variant(), self.ids[other].to_variant()]);
+            known = if v.booleanize() { 1 } else { 2 };
+            self.memo[me * n + other] = known;
+            self.memo[other * n + me] = known;
+        }
+        known == 1
+    }
+
+    /// [`Self::fill_at`] for a mover with a view: `GSSimHullRows.lagged` over the whole loop's slots.
+    #[cfg(feature = "unlag")]
+    fn fill_lagged(
+        &mut self,
+        me_i: usize,
+        me: V3,
+        view: [f64; 3],
+        in_turn: bool,
+        out: &mut Vec<SlideBox>,
+    ) {
+        let Some(ring) = self.ring.clone() else {
+            return;
+        };
+        let ring = ring.bind();
+        let me = Vector3::new(me.x, me.y, me.z);
+        for i in 0..self.ids.len() {
+            if i == me_i
+                || self.flags[i] & PRESENT == 0
+                || self.unsent.get(i).copied().unwrap_or(false)
+            {
+                continue;
+            }
+            let f = if in_turn && i > me_i {
+                self.stood[i]
+            } else {
+                self.feet[i]
+            };
+            let now = Vector3::new(f.x, f.y, f.z);
+            if f64::from(now.distance_squared_to(me)) > self.coarse_sq
+                || self.flags[i] & ALIVE == 0
+                || !self.blocks(me_i, i)
+            {
+                continue;
+            }
+            let (then, part) = crate::hull_rows::seen(&ring.rings, self.ids[i], view, self.wire);
+            let feet = then.map_or(now, |p| Vector3::new(p[0], p[1], p[2]));
+            if f64::from(feet.distance_squared_to(me)) > self.reach_sq {
+                continue;
+            }
+            let tracked = self.tracked.get(i).and_then(Option::as_ref);
+            let height = match (part, tracked) {
+                (Some(part), Some(t)) => t.stand + (t.low - t.stand) * part,
+                _ => self.height[i],
+            };
+            let crouch = tracked.map_or(self.height[i], |t| t.low);
+            let hull = crate::hull_rows::hull_against(feet, height, self.radius[i], crouch, me);
+            let (pos, size) = (hull.position, hull.size);
+            out.push(SlideBox {
+                pos: V3::new(pos.x, pos.y, pos.z),
+                size: V3::new(size.x, size.y, size.z),
+            });
+        }
     }
 }

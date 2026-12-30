@@ -37,7 +37,7 @@ names! {
     // The hull world.
     hull_world, hull_slot, _hull_body, _hull_body_slot, _hull_body_ok, use_hull_world, body,
     // A player.
-    controller, motor, tunables, state, position, health, alive, is_alive, radius, stand_height, height,
+    unsent, controller, motor, tunables, state, position, health, alive, is_alive, radius, stand_height, height,
     crouch_height, crouch_fraction, team,
     // A side.
     id, spawn_tag,
@@ -69,6 +69,103 @@ pub struct GSSimRosterReads {
     at: Vec<Vector3>,
     /// `map_bodies`: each player's Dictionary, the same one every tick.
     map_body: HashMap<i64, VarDictionary>,
+}
+
+/// Who plays behind (`lags`, by id) and, with `(view, tick)`, what such a mover saw.
+type Lag = Option<(Callable, Option<(Callable, i64)>)>;
+
+/// Gives slot `i` of `world` the view of the lag-compensated mover `id`. False when it has none to give.
+fn give_view(
+    world: Option<&mut Gd<GSSimHullWorld>>,
+    view: Option<&(Callable, i64)>,
+    i: usize,
+    id: i64,
+) -> bool {
+    let (Some(world), Some((view, tick))) = (world, view) else {
+        return false;
+    };
+    if !world.bind().can_lag() {
+        return false;
+    }
+    let seen = view.call(&[id.to_variant(), tick.to_variant()]);
+    let Ok(seen) = seen.try_to::<PackedFloat64Array>() else {
+        return false;
+    };
+    let Ok(seen) = <[f64; 3]>::try_from(seen.as_slice()) else {
+        return false;
+    };
+    world.bind_mut().view(i, seen);
+    true
+}
+
+impl GSSimRosterReads {
+    /// [method hulls] and [method hulls_lagged].
+    fn file_hulls(
+        &mut self,
+        roster: AnyArray,
+        ids: PackedInt64Array,
+        world: Variant,
+        bind: bool,
+        lag: Lag,
+    ) -> PackedFloat64Array {
+        let mut out = vec![0.0; roster.len() * HULL];
+        let mut tall = world.try_to::<Gd<GSSimHullWorld>>().ok();
+        if let Some(tall) = &mut tall {
+            tall.bind_mut().untrack();
+        }
+        let slots = out.as_chunks_mut::<HULL>().0;
+        for (i, (player, slot)) in roster.iter_shared().zip(slots).enumerate() {
+            let Some(mut player) = object(player) else {
+                continue;
+            };
+            let plain = self.stock(&player);
+            let k = &self.k;
+            let Some((feet, radius, height)) = stance(k, &player) else {
+                let none = [Variant::nil(), (-1_i64).to_variant(), false.to_variant()];
+                player.call(&k.use_hull_world, &none);
+                continue;
+            };
+            let alive = child(&player, &k.health).and_then(|h| field(&h, &k.alive));
+            let id = ids.get(i).unwrap_or(-1);
+            let native = bind
+                && match &lag {
+                    None => true,
+                    Some((lags, view)) => {
+                        lags.is_valid()
+                            && (!lags
+                                .call(&[id.to_variant()])
+                                .try_to::<bool>()
+                                .unwrap_or(true)
+                                || give_view(tall.as_mut(), view.as_ref(), i, id))
+                    }
+                };
+            if field::<bool>(&player, &k.unsent) == Some(true)
+                && let Some(tall) = &mut tall
+            {
+                tall.bind_mut().mark_unsent(i);
+            }
+            let mut flags = PRESENT;
+            if alive.unwrap_or(false) {
+                flags |= ALIVE;
+            }
+            if file(k, &mut player, &world, i as i64, native, plain) && native {
+                flags |= NATIVE;
+            }
+            if let Some(tall) = &mut tall {
+                track(k, &player, &mut tall.bind_mut(), i);
+            }
+            let height = crouched(k, &player).unwrap_or(height);
+            *slot = [
+                f64::from(feet.x),
+                f64::from(feet.y),
+                f64::from(feet.z),
+                radius,
+                height,
+                flags as f64,
+            ];
+        }
+        PackedFloat64Array::from(&out[..])
+    }
 }
 
 #[godot_api]
@@ -164,54 +261,28 @@ impl GSSimRosterReads {
         lags: Callable,
     ) -> PackedFloat64Array {
         crate::calls::hit("GSSimRosterReads.hulls");
-        let known = lags.is_valid();
-        let mut out = vec![0.0; roster.len() * HULL];
-        let mut tall = world.try_to::<Gd<GSSimHullWorld>>().ok();
-        if let Some(tall) = &mut tall {
-            tall.bind_mut().untrack();
-        }
-        let slots = out.as_chunks_mut::<HULL>().0;
-        for (i, (player, slot)) in roster.iter_shared().zip(slots).enumerate() {
-            let Some(mut player) = object(player) else {
-                continue;
-            };
-            let plain = self.stock(&player);
-            let k = &self.k;
-            let Some((feet, radius, height)) = stance(k, &player) else {
-                let none = [Variant::nil(), (-1_i64).to_variant(), false.to_variant()];
-                player.call(&k.use_hull_world, &none);
-                continue;
-            };
-            let alive = child(&player, &k.health).and_then(|h| field(&h, &k.alive));
-            let id = ids.get(i).unwrap_or(-1);
-            let native = bind
-                && (!lagged
-                    || (known
-                        && !lags
-                            .call(&[id.to_variant()])
-                            .try_to::<bool>()
-                            .unwrap_or(true)));
-            let mut flags = PRESENT;
-            if alive.unwrap_or(false) {
-                flags |= ALIVE;
-            }
-            if file(k, &mut player, &world, i as i64, native, plain) && native {
-                flags |= NATIVE;
-            }
-            if let Some(tall) = &mut tall {
-                track(k, &player, &mut tall.bind_mut(), i);
-            }
-            let height = crouched(k, &player).unwrap_or(height);
-            *slot = [
-                f64::from(feet.x),
-                f64::from(feet.y),
-                f64::from(feet.z),
-                radius,
-                height,
-                flags as f64,
-            ];
-        }
-        PackedFloat64Array::from(&out[..])
+        let lag = lagged.then_some((lags, None));
+        self.file_hulls(roster, ids, world, bind, lag)
+    }
+
+    /// [method hulls] on a server with lag-compensated movers that gather natively too: one [param lags]
+    /// says plays behind is asked [param view] (`(id, tick) -> [at, older, span]`, empty: it gathers by
+    /// script) and its slot of [param world] is given that view (`GSSimHullWorld.lag_with` first).
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn hulls_lagged(
+        &mut self,
+        roster: AnyArray,
+        ids: PackedInt64Array,
+        world: Variant,
+        bind: bool,
+        lags: Callable,
+        view: Callable,
+        tick: i64,
+    ) -> PackedFloat64Array {
+        crate::calls::hit("GSSimRosterReads.hulls_lagged");
+        let view = view.is_valid().then_some((view, tick));
+        self.file_hulls(roster, ids, world, bind, Some((lags, view)))
     }
 
     /// Posts the empty outcomes of the first [param count] players: an unprotected one loses its record in [param anchors] and its
