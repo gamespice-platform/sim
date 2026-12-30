@@ -265,6 +265,7 @@ mod flight_sweep;
 mod flights;
 #[cfg(feature = "motor")]
 mod fps_glue;
+mod fps_style;
 mod fx_sweep;
 mod fx_weather;
 mod gait;
@@ -588,6 +589,7 @@ mod runs;
 mod shot_crowd;
 #[cfg(feature = "present")]
 mod shot_effects;
+mod shot_frame;
 #[cfg(feature = "audio")]
 mod shot_impacts;
 #[cfg(feature = "audio")]

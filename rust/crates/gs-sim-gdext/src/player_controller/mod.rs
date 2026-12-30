@@ -9,6 +9,8 @@ mod clocks;
 mod controller_draw;
 #[cfg(feature = "motor")]
 pub(crate) mod controller_row;
+#[cfg(feature = "volumes")]
+mod drive;
 #[cfg(feature = "motor")]
 mod hull_sweep;
 mod sampler;

@@ -1,0 +1,279 @@
+//! `GSSimFpsDrive`: the locally driven `GSFpsController`'s physics frame, drawn frame and command, and the walk that runs
+//! one player's tick through the controller batch. The controller's public methods and hooks are still called by name.
+
+use godot::classes::Engine;
+use godot::prelude::*;
+
+use crate::fps_style;
+use crate::game_frame::{num, obj};
+use crate::names::{names, read, read_dict, write};
+use crate::roster_fill::sanitise;
+
+type Obj = Gd<Object>;
+
+/// `GSFpsController.Drive`.
+const LOCAL: i64 = 0;
+const REMOTE: i64 = 2;
+/// The most ticks one frame may run, so a stall does not make the next frame longer still.
+const BUDGET: i32 = 8;
+/// `GSFpsTickEvents.SIDE_SIMULATED` and `GSFpsControllerBatch.LANE_ENDED`.
+const SIDE_SIMULATED: i32 = 4;
+const LANE_ENDED: i64 = 4;
+
+names!(Keys {
+    accumulator = "_accumulator",
+    busy = "_busy",
+    drive,
+    hooked,
+    lanes = "_lanes",
+    pitch,
+    row_count,
+    side,
+    started = "_started",
+    state,
+    tick = "_tick",
+    walked,
+    yaw,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+#[derive(GodotClass)]
+#[class(init, base = RefCounted)]
+pub struct GSSimFpsDrive {
+    _base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl GSSimFpsDrive {
+    /// A physics frame of [param controller]: as many fixed steps as the time since the last one holds, each with a fresh
+    /// command from its sampler.
+    #[func(gd_self)]
+    fn local(_this: Gd<Self>, mut controller: Obj, delta: f64) {
+        crate::calls::hit("GSSimFpsDrive.local");
+        let (started, drive) = KEYS.with(|k| {
+            let started: bool = read(&controller, &k.started);
+            (started, read::<i64>(&controller, &k.drive))
+        });
+        if !started || drive != LOCAL {
+            return;
+        }
+        // A constant step both peers agree on, not the frame's own delta.
+        let step = 1.0 / num(&controller, "tick_rate").max(1.0);
+        let mut left = num(&controller, "_accumulator") + delta;
+        let mut budget = BUDGET;
+        while left >= step && budget > 0 {
+            left -= step;
+            budget -= 1;
+            // Before the tick: what draws from inside it reads how far into the next step it is.
+            put(&mut controller, left);
+            if let Some(mut sampler) = obj(&controller, "sampler") {
+                let command = sampler.call("sample", &[step.to_variant()]);
+                controller.call("apply_command", &[command]);
+            }
+            let next = KEYS.with(|k| read::<i64>(&controller, &k.tick)) + 1;
+            controller.call("simulate_tick", &[next.to_variant(), step.to_variant()]);
+            // A handler inside the tick may have reset it.
+            left = num(&controller, "_accumulator");
+        }
+        if left >= step {
+            controller.call("_dropped_time", &[left.to_variant()]);
+            left = 0.0;
+        }
+        put(&mut controller, left);
+    }
+
+    /// A drawn frame of [param controller]: its view placed where the state is drawn, turned by this frame's mouse and not
+    /// the last tick's.
+    #[func(gd_self)]
+    fn drawn(_this: Gd<Self>, mut controller: Obj, delta: f64) {
+        crate::calls::hit("GSSimFpsDrive.drawn");
+        let started = KEYS.with(|k| read::<bool>(&controller, &k.started));
+        if !started || Engine::singleton().is_editor_hint() {
+            return;
+        }
+        let Some(mut view) = obj(&controller, "view") else {
+            return;
+        };
+        let drawn = controller.call("render_state", &[]);
+        let local = KEYS.with(|k| read::<i64>(&controller, &k.drive)) == LOCAL;
+        if local
+            && let Some(mut sampler) = obj(&controller, "sampler")
+            && let Ok(mut state) = drawn.try_to::<Obj>()
+        {
+            let look = sampler.call("look_now", &[]);
+            let look = look.try_to::<Vector2>().unwrap_or_default();
+            KEYS.with(|k| {
+                write(&mut state, &k.yaw, f64::from(look.x));
+                write(&mut state, &k.pitch, f64::from(look.y));
+            });
+        }
+        let args = [drawn, controller.get("motor"), delta.to_variant()];
+        view.call("apply", &args);
+    }
+
+    /// Takes [param command] for [param controller]'s next tick, cleaned and with its style's keys out: on a server every
+    /// field came from a client.
+    #[func(gd_self)]
+    fn command(_this: Gd<Self>, mut controller: Obj, command: Option<Obj>) {
+        crate::calls::hit("GSSimFpsDrive.command");
+        let Some(mut command) = command else {
+            return;
+        };
+        if let Some(tunables) = obj(&controller, "tunables") {
+            let limits = (num(&tunables, "pitch_min"), num(&tunables, "pitch_max"));
+            sanitise(&mut command, limits);
+        }
+        // Before the motor, on both ends: filtering on the server alone makes a client predict what will not happen.
+        if let Some(mut style) = obj(&controller, "style") {
+            fps_style::apply(&mut style, &mut command);
+        }
+        controller.set("current_command", &command.to_variant());
+    }
+
+    /// `simulate_tick` of [param controller] through [param walker], a `gs_fps_roster_walk.gd`; false, and nothing
+    /// happened, when this tick is the controller's own to run.
+    #[func(gd_self)]
+    fn walk(_this: Gd<Self>, mut walker: Obj, mut controller: Obj, tick: i64, delta: f64) -> bool {
+        crate::calls::hit("GSSimFpsDrive.walk");
+        let on = |name: &str| walker.get(name).booleanize();
+        if delta <= 0.0 || on("_busy") || !on("enabled") || !on("_available") {
+            return false;
+        }
+        let (started, drive) = KEYS.with(|k| {
+            let started: bool = read(&controller, &k.started);
+            (started, read::<i64>(&controller, &k.drive))
+        });
+        if !started || drive == REMOTE || obj(&controller, "event_rows").is_some() {
+            return false;
+        }
+        let Some(motor) = obj(&controller, "motor") else {
+            return false;
+        };
+        let stock = motor.get_script().to_variant() == walker.get("_motor_script");
+        if !stock || motor.get("profile").booleanize() {
+            return false;
+        }
+        let Some(mut lane) = lane_of(&mut walker, &controller) else {
+            return false;
+        };
+        let (Some(mut motors), Some(events)) = (obj(&walker, "_motors"), obj(&walker, "_events"))
+        else {
+            return false;
+        };
+        busy(&mut walker, true);
+        let hooked = KEYS.with(|k| read::<bool>(&lane, &k.hooked));
+        let (at, by) = (tick.to_variant(), delta.to_variant());
+        if hooked {
+            controller.call("_on_pre_simulate", &[at.clone(), by.clone()]);
+        }
+        // After the hook: it may have moved what the motor stands on.
+        motors.call("start", std::slice::from_ref(&by));
+        let args = [motors.to_variant(), at, events.to_variant(), by];
+        let ticked = lane.call("tick_one", &args).booleanize();
+        tell(&mut walker, &mut controller, &mut lane, ticked, tick, delta);
+        busy(&mut walker, false);
+        true
+    }
+
+    /// The script's part of a row the roster's lanes did not end: [param took] is `walk_row`'s answer, -1 for a controller
+    /// that keeps its own tick.
+    #[func(gd_self)]
+    fn rest(
+        _this: Gd<Self>,
+        mut walker: Obj,
+        mut controller: Obj,
+        took: i64,
+        tick: i64,
+        delta: f64,
+    ) {
+        crate::calls::hit("GSSimFpsDrive.rest");
+        let (at, by) = (tick.to_variant(), delta.to_variant());
+        let Some(mut motors) = obj(&walker, "_motors") else {
+            return;
+        };
+        if took < 0 {
+            busy(&mut walker, false);
+            walker.call("tick", &[controller.to_variant(), at, by.clone()]);
+            busy(&mut walker, true);
+        } else if let Some(mut lane) = lane_of(&mut walker, &controller) {
+            let ticked = took & LANE_ENDED != 0 || {
+                let args = [
+                    motors.to_variant(),
+                    at,
+                    walker.get("_events"),
+                    by.clone(),
+                    took.to_variant(),
+                    false.to_variant(),
+                ];
+                lane.call("tick_rest", &args).booleanize()
+            };
+            tell(&mut walker, &mut controller, &mut lane, ticked, tick, delta);
+        }
+        motors.call("start", &[by]);
+    }
+}
+
+fn put(controller: &mut Obj, left: f64) {
+    KEYS.with(|k| write(controller, &k.accumulator, left));
+}
+
+fn busy(walker: &mut Obj, on: bool) {
+    KEYS.with(|k| write(walker, &k.busy, on));
+}
+
+/// [param controller]'s lane, opened on its first tick; none when its script keeps its own tick.
+fn lane_of(walker: &mut Obj, controller: &Obj) -> Option<Obj> {
+    let id = controller.instance_id().to_i64().to_variant();
+    let mut lane = known_lane(walker, &id);
+    if lane.is_none() {
+        walker.call("_open", &[controller.to_variant(), id.clone()]);
+        lane = known_lane(walker, &id);
+    }
+    lane?.try_to::<Option<Obj>>().ok().flatten()
+}
+
+fn known_lane(walker: &Obj, id: &Variant) -> Option<Variant> {
+    KEYS.with(|k| read_dict(walker, &k.lanes)).get(id)
+}
+
+/// A walked tick's edges, hooks and `simulated`, in `simulate_tick`'s order.
+fn tell(
+    walker: &mut Obj,
+    controller: &mut Obj,
+    lane: &mut Obj,
+    ticked: bool,
+    tick: i64,
+    delta: f64,
+) {
+    let hooked = KEYS.with(|k| {
+        let walked: i64 = read(walker, &k.walked);
+        write(walker, &k.walked, walked + 1);
+        read::<bool>(lane, &k.hooked)
+    });
+    let events = obj(walker, "_events");
+    let rows = events.filter(|e| KEYS.with(|k| read::<i64>(e, &k.row_count)) > 0);
+    let quiet = rows.is_none();
+    if let Some(mut events) = rows {
+        if hooked {
+            KEYS.with(|k| {
+                let mut side: PackedInt32Array = read(&events, &k.side);
+                if let Some(first) = side.as_mut_slice().first_mut() {
+                    *first &= !SIDE_SIMULATED;
+                }
+                write(&mut events, &k.side, side);
+            });
+        }
+        lane.call("dispatch", &[events.to_variant()]);
+    }
+    if hooked {
+        let args = [tick.to_variant(), delta.to_variant()];
+        controller.call("_on_post_simulate", &args);
+    }
+    if hooked || (quiet && ticked) {
+        let state = KEYS.with(|k| controller.get(&k.state));
+        controller.emit_signal("simulated", &[tick.to_variant(), state]);
+    }
+}

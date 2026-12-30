@@ -3,6 +3,7 @@
 //! `_keys_idle`, `pre_head` and `pre_apply` are the specification; a player with a script of its own still runs those two.
 
 use crate::roster_tick::{field, is, put};
+use crate::stock::Stock;
 use crate::volumes::GSSimVolumes;
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Script;
@@ -38,7 +39,7 @@ names! {
     // A ladder mode.
     now, wish,
     // A controller, a state, a command and tunables.
-    state, _previous_state, drive, tick_rate, tunables, style, _external_velocity, current_command, filter_command,
+    state, _previous_state, drive, tick_rate, tunables, style, _external_velocity, current_command,
     _f, pitch, tick, r#move, yaw, buttons, sanitise, pitch_min, pitch_max,
     set,
 }
@@ -463,7 +464,7 @@ impl GSSimRosterFill {
             command.call(&k.sanitise, &[limits.0.to_variant(), limits.1.to_variant()]);
         }
         if let Some(mut style) = s.style {
-            style.call(&k.filter_command, &[command.to_variant()]);
+            crate::fps_style::apply(&mut style, &mut command);
         }
         put(&mut r.controller, &k.current_command, command.clone());
         let mut head = s.head;
@@ -518,6 +519,22 @@ fn read_start(k: &Names, r: &Enrolled, command: &Gd<Object>) -> Option<Start> {
         style: c.get(&k.style).try_to().ok(),
         head,
     })
+}
+
+static COMMAND: Stock = Stock::new("gs_fps_command.gd", &["sanitise"]);
+
+thread_local! {
+    static NAMES: Names = Names::new();
+}
+
+/// [param command]'s own `sanitise` when its class has one, else the stock one without a script call.
+#[cfg_attr(not(feature = "killview"), allow(dead_code))]
+pub(crate) fn sanitise(command: &mut Gd<Object>, limits: (f64, f64)) {
+    let stock = COMMAND.own(command) == 0;
+    if !stock || !NAMES.with(|k| clean(k, command, limits)) {
+        let args = [limits.0.to_variant(), limits.1.to_variant()];
+        command.call("sanitise", &args);
+    }
 }
 
 /// `GSFpsCommand.sanitise`, writing only what it changes; false, with nothing written, when a value has another type.
