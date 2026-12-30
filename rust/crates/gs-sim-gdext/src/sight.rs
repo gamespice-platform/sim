@@ -56,14 +56,14 @@ struct Cell {
 
 /// One sight blocker; the radius stays `f64`, as script squares it.
 #[derive(Clone, Copy)]
-struct Sphere {
-    centre: Vector3,
-    radius: f64,
+pub(crate) struct Sphere {
+    pub(crate) centre: Vector3,
+    pub(crate) radius: f64,
 }
 
 impl Sphere {
-    /// `GSBotWorld.segment_hits_sphere`, to the bit: `f32` vectors, `f64` scalars.
-    fn hit(&self, from: Vector3, to: Vector3) -> bool {
+    /// Whether the way passes through it: `f32` vectors, `f64` scalars.
+    pub(crate) fn hit(&self, from: Vector3, to: Vector3) -> bool {
         let dot = |a: Vector3, b: Vector3| a.x * b.x + a.y * b.y + a.z * b.z;
         let d = to - from;
         let len2 = f64::from(dot(d, d));
