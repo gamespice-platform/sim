@@ -123,7 +123,7 @@ impl GSSimFcLate {
         crate::calls::hit("GSSimFcLate.drops_native");
         let on = script_of(&drops);
         kept(&mut drops, "_tick_native", || {
-            self.side_native(&on, "GSSimFcDrops", "frame")
+            self.side_native(&on, "GSSimFcDrops", "tick")
         })
     }
 

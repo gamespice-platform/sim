@@ -61,7 +61,10 @@ pub(super) fn run(
         systems::effects(&mut of, delta, probe);
         lap = probe.lap("w_effects", lap);
     }
-    probe.ticked(&game, "objectives", &dt, "w_objectives", &mut lap);
+    if let Some(mut of) = object(&game, "objectives") {
+        systems::objectives(&mut of, &delta.to_variant());
+        lap = probe.lap("w_objectives", lap);
+    }
     if let Some(mut of) = object(&game, "spectate") {
         systems::spectate(&mut of, delta);
         probe.lap("w_spectate", lap);

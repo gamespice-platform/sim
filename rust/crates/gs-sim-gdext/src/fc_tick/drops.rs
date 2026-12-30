@@ -2,7 +2,7 @@
 //! The pickup field's own prefilter and sweep are gs-loadout's.
 
 use godot::builtin::AnyArray;
-use godot::classes::Node3D;
+use godot::classes::{INode, Node, Node3D};
 use godot::prelude::*;
 
 use super::{as_object, float, int, object};
@@ -102,39 +102,6 @@ impl GSSimFcDrops {
         mirror_taken(&mut drops, id, taker);
     }
 
-    /// The frame of the drawn drops: the rows age and move them, a taken one flies to where its taker is.
-    #[func]
-    fn frame(&self, mut drops: Gd<Object>, delta: f64) {
-        crate::calls::hit("GSSimFcDrops.frame");
-        let drawn = drops.get("_drawn");
-        if drawn.call("is_empty", &[]).booleanize() {
-            drops.call("set_process", &[false.to_variant()]);
-            return;
-        }
-        let Some(mut rows) = object(&drops, "_rows") else {
-            return;
-        };
-        let taken = rows.call("step", &[delta.to_variant()]);
-        let taken = taken.try_to::<PackedInt64Array>().unwrap_or_default();
-        let position_of = drops.get("position_of").try_to::<Callable>().ok();
-        for &[id, taker] in taken.as_slice().as_chunks::<2>().0 {
-            let target = position_of
-                .as_ref()
-                .filter(|of| of.is_valid())
-                .map_or(Variant::nil(), |of| of.call(&[taker.to_variant()]));
-            if !target.is_nil() && rows.call("fly", &[id.to_variant(), target]).booleanize() {
-                continue;
-            }
-            let key = id.to_variant();
-            let entry = drawn.call("get", std::slice::from_ref(&key));
-            if let Ok(entry) = entry.try_to::<VarDictionary>() {
-                give_back(&drops, &entry);
-            }
-            drawn.call("erase", &[key]);
-            rows.call("remove", &[id.to_variant()]);
-        }
-    }
-
     /// The field's wants_fn: whether `taker` wants `pickup`.
     #[func]
     fn wants(&self, taker: i64, pickup: Gd<Object>, drops: Gd<Object>) -> bool {
@@ -159,6 +126,57 @@ impl GSSimFcDrops {
         }
         lacks(&entry, health)
     }
+}
+
+/// The frame of the drawn drops: a child of fc_drops.gd that ages and moves its rows, a taken one flying to where its
+/// taker is. It is told to process with a drop's drawing, and stops by itself once none is drawn.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimFcDropFrame {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimFcDropFrame {
+    fn process(&mut self, delta: f64) {
+        let Some(drops) = self.base().get_parent() else {
+            return;
+        };
+        if !fly(&drops.upcast::<Object>(), delta) {
+            self.base_mut().set_process(false);
+        }
+    }
+}
+
+/// One frame of the drawn drops; false when none is drawn.
+fn fly(drops: &Gd<Object>, delta: f64) -> bool {
+    let drawn = drops.get("_drawn");
+    if drawn.call("is_empty", &[]).booleanize() {
+        return false;
+    }
+    let Some(mut rows) = object(drops, "_rows") else {
+        return true;
+    };
+    let taken = rows.call("step", &[delta.to_variant()]);
+    let taken = taken.try_to::<PackedInt64Array>().unwrap_or_default();
+    let position_of = drops.get("position_of").try_to::<Callable>().ok();
+    for &[id, taker] in taken.as_slice().as_chunks::<2>().0 {
+        let target = position_of
+            .as_ref()
+            .filter(|of| of.is_valid())
+            .map_or(Variant::nil(), |of| of.call(&[taker.to_variant()]));
+        if !target.is_nil() && rows.call("fly", &[id.to_variant(), target]).booleanize() {
+            continue;
+        }
+        let key = id.to_variant();
+        let entry = drawn.call("get", std::slice::from_ref(&key));
+        if let Ok(entry) = entry.try_to::<VarDictionary>() {
+            give_back(drops, &entry);
+        }
+        drawn.call("erase", &[key]);
+        rows.call("remove", &[id.to_variant()]);
+    }
+    true
 }
 
 /// Whether the drops' tick has anything to do: with no live drop and no pack it returns before reading its players.

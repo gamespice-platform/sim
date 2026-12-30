@@ -14,6 +14,15 @@ use crate::stock::Stock;
 /// A mover whose class overrides neither goes by the rules here.
 static MOVER: Stock = Stock::new("gs_map_mover_node.gd", &["pose_delta", "_travel_at"]);
 
+/// A mover whose class overrides neither has its model placed here.
+static MOVER_VIEW: Stock = Stock::new("gs_map_mover_node.gd", &["tick_view", "_view"]);
+
+/// A physics brush whose class does not override it is shown here.
+static BODY_VIEW: Stock = Stock::new("gs_map_physbox.gd", &["tick_view"]);
+
+/// Any other entity has nothing to show each tick unless its class overrides it.
+static ENTITY_VIEW: Stock = Stock::new("gs_map_entity.gd", &["tick_view"]);
+
 pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
@@ -196,8 +205,46 @@ enum Way {
     Plain,
     /// A mover whose own script answers for its travel, its pose and its view.
     Asks,
-    /// No mover: only its `tick_view` is called.
+    /// No mover.
     Other,
+}
+
+/// Who shows an entity each tick.
+#[derive(Clone, Copy, PartialEq)]
+enum Shows {
+    /// The travel the rules here work out.
+    Travel,
+    /// A mover's model, placed for the travel its script answers.
+    Asked,
+    /// A physics brush: the pose of its body.
+    Body,
+    /// Its class's own `tick_view`.
+    Script,
+    Nothing,
+}
+
+impl Shows {
+    fn of(node: &Gd<Object>, way: Way) -> Self {
+        if way != Way::Other {
+            return match (MOVER_VIEW.own(node), way) {
+                (0, Way::Plain) => Self::Travel,
+                (0, _) => Self::Asked,
+                _ => Self::Script,
+            };
+        }
+        if BODY_VIEW.extends(node) {
+            return if BODY_VIEW.own(node) == 0 {
+                Self::Body
+            } else {
+                Self::Script
+            };
+        }
+        if ENTITY_VIEW.own(node) == 0 {
+            Self::Nothing
+        } else {
+            Self::Script
+        }
+    }
 }
 
 /// A body in the box, by its id.
@@ -213,6 +260,7 @@ struct Inside {
 struct Row {
     node: Gd<Object>,
     way: Way,
+    shows: Shows,
     /// The node's `motion_rev` the rest was read at.
     rev: i64,
     track: Option<Track>,
@@ -223,10 +271,10 @@ struct Row {
 }
 
 impl Row {
-    fn new(node: Gd<Object>, mover_script: &Gd<Script>) -> Self {
+    fn new(node: Gd<Object>) -> Self {
         let way = if node.get("motion_rev").is_nil() {
             Way::Other
-        } else if node.get_script().as_ref() == Some(mover_script) {
+        } else if MOVER.extends(&node) && MOVER.own(&node) == 0 {
             Way::Plain
         } else {
             Way::Asks
@@ -236,6 +284,7 @@ impl Row {
 
     fn of(node: Gd<Object>, way: Way) -> Self {
         let mut row = Self {
+            shows: Shows::of(&node, way),
             node,
             way,
             rev: 0,
@@ -338,6 +387,47 @@ impl Row {
     }
 }
 
+/// A physics brush's tick (`GSMapPhysbox`): the authority reports the pose of a body that moved, ten times a second at
+/// most, and a client eases its frozen body toward the last pose received.
+fn show_body(node: &mut Gd<Object>, now: &Now) {
+    let Ok(mut body) = node.get("body").try_to::<Gd<Node3D>>() else {
+        return;
+    };
+    if !flag(node, "alive") {
+        return;
+    }
+    let at = body.get_transform();
+    if !flag(&now.io, "authoritative") {
+        if flag(node, "_has_target") {
+            let target: Transform3D = node.get("_pose_target").try_to().unwrap_or_default();
+            body.set_transform(at.interpolate_with(&target, 0.4));
+        }
+        return;
+    }
+    if now.tick - whole(node, "_pose_tick") < (now.rate / 10).max(1) {
+        return;
+    }
+    let sent: Transform3D = node.get("_pose_sent").try_to().unwrap_or_default();
+    let turn = at.basis.get_quaternion();
+    if f64::from(at.origin.distance_to(sent.origin)) < BODY_STILL
+        && f64::from(turn.angle_to(sent.basis.get_quaternion())) < BODY_STILL
+    {
+        return;
+    }
+    node.set("_pose_tick", &now.tick.to_variant());
+    node.set("_pose_sent", &at.to_variant());
+    let o = at.origin;
+    let pose: VarArray = [o.x, o.y, o.z, turn.x, turn.y, turn.z, turn.w]
+        .iter()
+        .map(|x| f64::from(*x).to_variant())
+        .collect();
+    let args = [node.to_variant(), "pose".to_variant(), pose.to_variant()];
+    now.io.clone().call("report_state", &args);
+}
+
+/// Metres and radians below which a body has not moved since its pose was last sent.
+const BODY_STILL: f64 = 0.002;
+
 /// A mover that carries a volume.
 pub(crate) struct Carrier(Row);
 
@@ -418,10 +508,10 @@ impl Turn {
 #[godot_api]
 impl GSSimMapMovers {
     /// The entities, in order: movers, and for [method view] others with a [code]tick_view[/code] of their own.
-    /// [param entity_script] is GSMapEntity, [param mover_script] GSMapMoverNode: a mover with another script is asked
-    /// for its travel, pose and view.
+    /// [param entity_script] is GSMapEntity. A mover whose class overrides [code]pose_delta[/code] or
+    /// [code]_travel_at[/code] is asked for them, one that overrides [code]tick_view[/code] for its view.
     #[func]
-    fn set_movers(&mut self, list: Variant, entity_script: Gd<Script>, mover_script: Gd<Script>) {
+    fn set_movers(&mut self, list: Variant, entity_script: Gd<Script>, _mover_script: Gd<Script>) {
         crate::calls::hit("GSSimMapMovers.set_movers");
         self.rev = moves_rev(&entity_script);
         self.entity = Some(entity_script);
@@ -430,7 +520,7 @@ impl GSSimMapMovers {
             .iter()
             .flat_map(|l| l.iter_shared())
             .filter_map(|n| n.try_to::<Gd<Object>>().ok())
-            .map(|n| Row::new(n, &mover_script))
+            .map(Row::new)
             .collect();
     }
 
@@ -475,8 +565,8 @@ impl GSSimMapMovers {
         turn.give_back(&mut this);
     }
 
-    /// Places the models of the movers that moved and calls [code]tick_view[/code] of the entities that show
-    /// themselves.
+    /// Places the models of the movers that moved, reports or eases the physics brushes, and calls
+    /// [code]tick_view[/code] of the entities whose class overrides it.
     #[func(gd_self)]
     pub(crate) fn view(mut this: Gd<Self>, io: Gd<Object>) {
         crate::calls::hit("GSSimMapMovers.view");
@@ -484,15 +574,27 @@ impl GSSimMapMovers {
         let mut turn = Turn::take(&mut this);
         for i in 0..turn.rows.len() {
             let row = &mut turn.rows[i];
-            if row.way != Way::Plain {
-                row.node.call("tick_view", &[now.io.to_variant()]);
-                turn.refresh();
-                continue;
+            match row.shows {
+                Shows::Travel | Shows::Asked => {}
+                Shows::Body => {
+                    show_body(&mut row.node, &now);
+                    continue;
+                }
+                Shows::Script => {
+                    row.node.call("tick_view", &[now.io.to_variant()]);
+                    turn.refresh();
+                    continue;
+                }
+                Shows::Nothing => continue,
             }
             let Some(track) = &row.track else {
                 continue;
             };
-            let f = track.mover.travel(now.tick, now.rate);
+            let f = if row.shows == Shows::Travel {
+                track.mover.travel(now.tick, now.rate)
+            } else {
+                now.travel(&mut row.node, 0)
+            };
             if f != row.shown && draw(&row.node, track, f) {
                 row.shown = f;
             }

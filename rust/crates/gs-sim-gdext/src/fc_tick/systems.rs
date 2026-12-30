@@ -336,3 +336,13 @@ pub(super) fn drops(drops: &mut Gd<Object>, tick: &Variant, takers: Variant) {
     let reads = super::bot_world::made(&mut reads).to_variant();
     native.call("tick", &[drops.to_variant(), reads, tick.clone(), takers]);
 }
+
+/// The mode's objectives, by the native half fc_objectives.gd keeps.
+pub(super) fn objectives(objectives: &mut Gd<Object>, delta: &Variant) {
+    if own_tick(objectives, std::slice::from_ref(delta)) {
+        return;
+    }
+    if let Some(mut native) = object(objectives, "_native") {
+        native.call("tick", &[objectives.to_variant(), delta.clone()]);
+    }
+}
