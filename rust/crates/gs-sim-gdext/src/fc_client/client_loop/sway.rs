@@ -1,0 +1,165 @@
+//! The aim's sway: the breathing behind a scope, the breath key the dash gives up, and the turn a stun adds
+//! (`game/fc_sway.gd` keeps the rules and the sounds).
+
+use godot::prelude::*;
+
+use super::{Inner, Script, ask, tell, yes};
+use crate::names::{alive, read};
+use crate::roster_tick::put;
+
+/// `GSFpsCommand.BUTTON_SPRINT`.
+const BUTTON_SPRINT: i64 = 4;
+
+impl Inner {
+    /// Turns the view by this frame's sway and stun and plays the breath sounds.
+    pub(super) fn sway(&self, client: &Script, presentation: &Script, delta: f64) {
+        let k = &*self.k;
+        let player = alive::<Object>(client, &k.player);
+        let active = player.as_ref().is_some_and(|p| self.living(p))
+            && (self.drives_view(client) || self.touch_on(client))
+            && !self.roaming(client)
+            && !self.watching_a_kill(client);
+        let sampler = alive::<Object>(client, &k._sampler);
+        if let (Some(sway), Some(player), Some(game)) = (
+            alive::<Object>(client, &k._sway),
+            player,
+            alive::<Object>(client, &k.game),
+        ) {
+            let turn = self.breathe(&sway, &game, player, presentation, delta, active);
+            if let Some(sampler) = sampler.as_ref().filter(|_| turn != Vector2::ZERO) {
+                // look_at_angles drops the mouse motion not yet applied, so apply it first.
+                tell(sampler, &k.look_now, &[]);
+                self.turn(sampler, turn);
+            }
+        }
+        let stun =
+            alive::<Object>(client, &k._hurt_sway).and_then(|h| alive::<Object>(&h, &k.stun));
+        if let (Some(stun), Some(sampler)) = (stun, sampler) {
+            let args = [delta.to_variant(), active.to_variant()];
+            let turn: Vector2 = ask(&stun, &k.step, &args).unwrap_or(Vector2::ZERO);
+            if turn != Vector2::ZERO {
+                self.turn(&sampler, turn);
+            }
+        }
+    }
+
+    fn turn(&self, sampler: &Script, by: Vector2) {
+        let k = &*self.k;
+        let yaw = read::<f64>(sampler, &k.yaw) + f64::from(by.x);
+        let pitch = read::<f64>(sampler, &k.pitch) + f64::from(by.y);
+        tell(
+            sampler,
+            &k.look_at_angles,
+            &[yaw.to_variant(), pitch.to_variant()],
+        );
+    }
+
+    /// One frame of the breathing under the game's sway rules: the turn it makes, zero without rules.
+    fn breathe(
+        &self,
+        sway: &Script,
+        game: &Script,
+        mut player: Script,
+        presentation: &Script,
+        delta: f64,
+        active: bool,
+    ) -> Vector2 {
+        let k = &*self.k;
+        let Some(rules) = alive::<Object>(game, &k.sway_rules) else {
+            return Vector2::ZERO;
+        };
+        let state = alive::<Object>(sway, &k._aim).or_else(|| ask(sway, &k.make_state, &[]));
+        let Some(mut state) = state else {
+            return Vector2::ZERO;
+        };
+        put(&mut state, &k.rules, rules.clone());
+        // The sway replaces the scoped camera's drawn breathing, which moved the picture and not the shot.
+        put(
+            &mut player,
+            &k.sway_moves_aim,
+            read::<f64>(&rules, &k.scale) > 0.0,
+        );
+        let arsenal = alive::<Object>(&player, &k.arsenal);
+        let gun = arsenal
+            .as_ref()
+            .and_then(|a| ask::<Script>(a, &k.current_def, &[]));
+        let fitting = arsenal.filter(|_| gun.is_some()).and_then(|a| {
+            let slot = a.clone().call(&k.current_slot, &[]);
+            ask::<Script>(&a, &k.fitting_ref, &[slot])
+        });
+        let fitted = match fitting {
+            Some(mut f) => f.call(&k.ids, &[]),
+            None => VarArray::new().to_variant(),
+        };
+        let args = [
+            delta.to_variant(),
+            gun.to_variant(),
+            fitted,
+            yes(&player, &k.aim_held).to_variant(),
+            (active && self.dash_held()).to_variant(),
+            (active && gun.is_some()).to_variant(),
+        ];
+        let turn: Vector2 = ask(&state, &k.step, &args).unwrap_or(Vector2::ZERO);
+        let events: AnyArray = ask(&state, &k.take_events, &[]).unwrap_or_default();
+        if !events.is_empty()
+            && let Some(audio) = alive::<Object>(presentation, &k.audio)
+        {
+            for id in events.iter_shared() {
+                tell(&audio, &k.play, &[id]);
+            }
+        }
+        turn
+    }
+
+    /// Takes the sprint key's bit off the tick's command while it holds the breath behind a scope, so it does not dash,
+    /// and undoes the press for a sprint toggle. With dash on, the key stays taken after unscoping until it comes up.
+    pub(super) fn take_dash(&self, client: &Script, command: &Script, driven: bool) {
+        let k = &*self.k;
+        let Some(mut sway) = alive::<Object>(client, &k._sway) else {
+            return;
+        };
+        let key = driven && self.dash_held();
+        let sprint = [BUTTON_SPRINT.to_variant()];
+        let pressed = driven && (key || ask(command, &k.is_pressed, &sprint).unwrap_or(false));
+        // No key and none taken: the state has nothing to forget. That is nearly every tick.
+        if !pressed && !yes(&sway, &k._took) {
+            return;
+        }
+        let Some(player) = alive::<Object>(client, &k.player) else {
+            return;
+        };
+        let (Some(aim), Some(controller)) = (
+            alive::<Object>(&sway, &k._aim),
+            alive::<Object>(&player, &k.controller),
+        ) else {
+            return;
+        };
+        let Some(tunables) = alive::<Object>(&controller, &k.tunables) else {
+            return;
+        };
+        // A tap shorter than a tick is only in the sampled command; a sprint toggle's bit is not the key.
+        let toggles = yes(&tunables, &k.sprint_toggle);
+        let held = key || (pressed && !toggles);
+        let gun = alive::<Object>(&player, &k.arsenal)
+            .and_then(|a| ask::<Script>(&a, &k.current_def, &[]));
+        let args = [
+            gun.to_variant(),
+            yes(&player, &k.aim_held).to_variant(),
+            held.to_variant(),
+            tunables.get(&k.dash_enabled),
+        ];
+        let took = ask(&aim, &k.takes_key, &args).unwrap_or(false);
+        put(&mut sway, &k._took, took);
+        if !took {
+            return;
+        }
+        tell(
+            command,
+            &k.set_button,
+            &[BUTTON_SPRINT.to_variant(), false.to_variant()],
+        );
+        if toggles && let Some(mut sampler) = alive::<Object>(client, &k._sampler) {
+            put(&mut sampler, &k._sprint_on, false);
+        }
+    }
+}

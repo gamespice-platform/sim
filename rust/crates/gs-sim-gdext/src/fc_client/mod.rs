@@ -4,6 +4,8 @@
 #[cfg(all(feature = "remote_render", feature = "vehicle"))]
 pub(crate) mod arms;
 #[cfg(feature = "remote_render")]
+pub(crate) mod client_loop;
+#[cfg(feature = "remote_render")]
 pub(crate) mod crowd;
 pub(crate) mod figure;
 pub(crate) mod fire_keys;
