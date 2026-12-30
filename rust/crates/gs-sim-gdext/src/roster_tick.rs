@@ -37,6 +37,7 @@ pub(crate) const EXTRA: usize = 27;
 const BUTTON_CROUCH: i64 = 2;
 const BUTTON_SPRINT: i64 = 4;
 const BUTTON_WALK: i64 = 8;
+const BUTTON_NOCLIP: i64 = 16;
 /// Values in `_fill_clean`.
 pub(crate) const CLEAN: usize = 9;
 
@@ -188,7 +189,8 @@ struct Reconsts {
 pub(crate) struct Start {
     pub(crate) motor: Gd<Object>,
     pub(crate) state: Gd<Object>,
-    previous: Gd<Object>,
+    /// The controller's; none for a row started without one ([`GSSimRosterTick::start_row`]).
+    previous: Option<Gd<Object>>,
     pub(crate) command: Variant,
     body: Gd<Object>,
     f: PackedFloat64Array,
@@ -515,6 +517,16 @@ impl GSSimRosterTick {
         self.refused[self.asked.get() as usize] += 1;
     }
 
+    /// Forgets what the last pass read, before a row of [`Self::start_row`] outside a pass. Tunables are kept while their revision is.
+    pub(crate) fn fresh_row(&mut self) {
+        if !self.recheck || self.tuns.len() > 8 {
+            self.tuns.clear();
+        }
+        self.recheck = true;
+        self.surfaces.clear();
+        self.definitions.borrow_mut().clear();
+    }
+
     /// Whether `c`'s script leaves the tick hooks alone; the script side is asked once a script.
     pub(crate) fn plain_controller(&mut self, c: &Gd<Object>) -> bool {
         let Some(script) = c.get_script() else {
@@ -641,20 +653,40 @@ impl GSSimRosterTick {
         }
         self.asked.set(Why::Limits);
         let command = c.get(&k.current_command);
-        let cmd: Gd<Object> = command.try_to().ok()?;
         let owned: Gd<Object> = field(c, &k.tunables)?;
         let body: Gd<Object> = field(c, &k.body)?;
         // A host may put new tunables on a running controller: the motor moves on its own until a setup, as in the script.
-        let tunables: Gd<Object> = field(&self.rows[i].as_ref()?.motor, &k.tunables)?;
         let own = self.tun(&owned)?;
-        let t = self.tun(&tunables)?;
-        let t_id = tunables.instance_id();
-        let k = &self.k;
-        if own.can_noclip || t.can_noclip || field::<i64>(&body, &k.collision_mask)? != own.mask {
+        if own.can_noclip || field::<i64>(&body, &self.k.collision_mask)? != own.mask {
             return None;
         }
         let r = self.rows[i].as_ref()?;
-        let (m, s) = (&r.motor, &r.state);
+        let (motor, state) = (r.motor.clone(), r.state.clone());
+        let previous = r.previous.clone();
+        let mut s = self.start_row(motor, state, command, body, native, flags, delta)?;
+        s.previous = Some(previous);
+        Some(s)
+    }
+
+    /// The motor's part of a steady row's tick start, for a row with or without a controller; reads only.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn start_row(
+        &mut self,
+        motor: Gd<Object>,
+        state: Gd<Object>,
+        command: Variant,
+        body: Gd<Object>,
+        native: InstanceId,
+        flags: i64,
+        delta: f64,
+    ) -> Option<Start> {
+        self.asked.set(Why::Limits);
+        let cmd: Gd<Object> = command.try_to().ok()?;
+        let tunables: Gd<Object> = field(&motor, &self.k.tunables)?;
+        let t = self.tun(&tunables)?;
+        let t_id = tunables.instance_id();
+        let k = &self.k;
+        let (m, s) = (&motor, &state);
         let slot: i64 = field(m, &k.batch_slot)?;
         self.asked.set(Why::Unsynced);
         if slot < 0
@@ -710,6 +742,9 @@ impl GSSimRosterTick {
             return None;
         }
         let buttons: i64 = field(&cmd, &k.buttons)?;
+        if t.can_noclip && buttons & !(cols[BUTTONS] as i64) & BUTTON_NOCLIP != 0 {
+            return None;
+        }
         let wish: Vector2 = field(&cmd, &k.r#move)?;
         let wants = buttons & BUTTON_SPRINT != 0
             && t.can_sprint
@@ -765,15 +800,11 @@ impl GSSimRosterTick {
         }
         self.asked.set(Why::Refill);
         let pitch: f64 = field(&cmd, &k.pitch)?;
-        let (refill, reconsts) = self.refill(i, &tunables, filled, scale, clean)?;
+        let (refill, reconsts) = self.refill(m, &tunables, filled, scale, clean)?;
         let k = &self.k;
-        let r = self.rows[i].as_ref()?;
-        let (m, s) = (&r.motor, &r.state);
         Some(Start {
-            motor: m.clone(),
-            state: s.clone(),
-            previous: r.previous.clone(),
             slot_body: m.get(&k.batch_slot_body).object_id_unchecked()?,
+            previous: None,
             command,
             body,
             slot,
@@ -799,6 +830,8 @@ impl GSSimRosterTick {
             refill,
             reconsts,
             rebuilt,
+            motor,
+            state,
         })
     }
 
@@ -806,16 +839,15 @@ impl GSSimRosterTick {
     /// tunables' own `speed_for` so a script's override answers, and the kept values (`_consts_kept`, `_consts_keep`).
     fn refill(
         &mut self,
-        i: usize,
+        m: &Gd<Object>,
         tunables: &Gd<Object>,
         buttons: i64,
         scale: f64,
         clean: PackedFloat64Array,
     ) -> Option<(Option<Refill>, Option<Reconsts>)> {
-        let surface: Gd<Object> = field(&self.rows[i].as_ref()?.motor, &self.k._surface)?;
+        let surface: Gd<Object> = field(m, &self.k._surface)?;
         let (push, scales) = self.surface(&surface)?;
         let k = &self.k;
-        let m = &self.rows[i].as_ref()?.motor;
         let load: f64 = field(m, &k.load_fraction)?;
         let mut speed: f64 = field(m, &k._fill_speed)?;
         let mut refill = None;
@@ -916,8 +948,9 @@ impl GSSimRosterTick {
     /// Everything a steady row's start leaves in the script's objects.
     pub(crate) fn write_start(&self, c: &mut Gd<Object>, s: &mut Start, flags: i64, waits: bool) {
         let k = &self.k;
-        let previous = &mut s.previous;
-        if let Some(mut pf) = field::<PackedFloat64Array>(previous, &k._f) {
+        if let Some(previous) = &mut s.previous
+            && let Some(mut pf) = field::<PackedFloat64Array>(previous, &k._f)
+        {
             put(c, &k._position_two_back, vec3(pf.as_slice(), 0));
             let to = pf.as_mut_slice();
             to[..3].copy_from_slice(&s.f.as_slice()[..3]);
@@ -928,12 +961,22 @@ impl GSSimRosterTick {
             }
         }
         put(c, &k._before_f, s.f.clone());
-        let clocks = s.clocks();
-        let (m, st) = (&mut s.motor, &mut s.state);
+        let (m, st) = (&s.motor, &s.state);
         c.set(&k._before_surface, &st.get(&k.surface));
         c.set(&k._before_launches, &m.get(&k.launches));
         c.set(&k._before_dashes, &m.get(&k.dashes));
         c.set(&k._before_wall_jumps, &m.get(&k.wall_jumps));
+        put(&mut s.motor, &k.batch_events, 0i64);
+        put(&mut s.motor, &k.tick_events, 0i64);
+        put(&mut s.motor, &k.batch_events_allowed, true);
+        self.write_row(s, flags & FLAG_BEFORE != 0, waits);
+    }
+
+    /// The motor's and state's part of [`Self::write_start`]. `before`: the resident row holds the tick's start.
+    pub(crate) fn write_row(&self, s: &mut Start, before: bool, waits: bool) {
+        let k = &self.k;
+        let clocks = s.clocks();
+        let (m, st) = (&mut s.motor, &mut s.state);
         if let Some(r) = s.rebuilt.take() {
             self.write_effects(m, st, r);
         }
@@ -951,10 +994,7 @@ impl GSSimRosterTick {
             put(m, &k._consts_scales, packed(&r.scales));
             r.state.bind_mut().consts = Some(r.vals);
         }
-        put(m, &k.batch_events, 0i64);
-        put(m, &k.tick_events, 0i64);
-        put(m, &k.batch_events_allowed, true);
-        put(m, &k.batch_before, flags & FLAG_BEFORE != 0);
+        put(m, &k.batch_before, before);
         let body = m.get(&k.batch_slot_body);
         m.set(&k.batch_body, &body);
         put(m, &k._body_waits, waits);

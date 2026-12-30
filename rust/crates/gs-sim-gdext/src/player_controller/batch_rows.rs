@@ -10,7 +10,10 @@ use godot::classes::Script;
 use godot::prelude::*;
 
 use crate::batch::GSSimMotorBatch;
-use crate::roster_tick::{GROUND, MODE, Names, YAW, add, field, is, packed, put, vec3};
+use crate::roster_tick::{
+    FLAG_BEFORE, FLAG_EVENTS, GROUND, GSSimRosterTick, META, MODE, Names, YAW, add, field, is,
+    packed, put, vec3,
+};
 use crate::roster_tick_end::{
     COUNTS_FULL, COUNTS_TICK, OUT, OUT_BAD, OUT_COUNTED, OUT_EVENTS, OUT_REUSED, OUT_SETTLED,
     OUT_SURFACE, count,
@@ -67,6 +70,15 @@ crate::names::names!(Keys {
     batch_rest_bits,
     _native_full_settle,
     _settle_surface,
+    _delta,
+    _grow,
+    _loop_flags,
+    _before_slots,
+    _crouch_ok,
+    native_crouch,
+    _fill_ok,
+    native_fill,
+    batch_prepare,
 });
 
 #[derive(GodotClass)]
@@ -79,6 +91,12 @@ pub struct GSSimMotorRows {
     done: i64,
     clocks: usize,
     clock_count: usize,
+    /// Starts the steady rows ([`GSSimMotorRows::add`]); its passes are the roster's own.
+    #[init(val = GSSimRosterTick::new_gd())]
+    tick: Gd<GSSimRosterTick>,
+    /// The scripts whose rows start here; a subclass's hooks run in `batch_prepare`.
+    motor_script: Option<InstanceId>,
+    state_script: Option<InstanceId>,
 }
 
 /// Whether `f`'s feet and speed are still the ones row `r` was started with.
@@ -90,6 +108,11 @@ fn unmoved(
     f.len() >= 6
         && sent.0.get(r) == Some(vec3(f.as_slice(), 0))
         && sent.1.get(r) == Some(vec3(f.as_slice(), 3))
+}
+
+/// Sets value `i` of `list`, an array the script holds too.
+fn place(list: &Variant, i: usize, value: Variant) {
+    list.call("set", &[(i as i64).to_variant(), value]);
 }
 
 fn at(rows: &Variant, r: usize) -> Option<Obj> {
@@ -113,6 +136,55 @@ impl GSSimMotorRows {
         self.done = of(&motor, DONE);
         self.clocks = usize::try_from(of(&cols, "CLOCKS")).unwrap_or(0);
         self.clock_count = usize::try_from(of(&cols, "CLOCK_COUNT")).unwrap_or(0);
+    }
+
+    /// The scripts of the motor and the state whose steady rows [method add] starts itself.
+    #[func]
+    fn starts(&mut self, motor: Gd<Script>, state: Gd<Script>) {
+        crate::calls::hit("GSSimMotorRows.starts");
+        self.motor_script = Some(motor.instance_id());
+        self.state_script = Some(state.instance_id());
+    }
+
+    /// `add`: a new row for `motor`'s tick of `state`, with its start run; the row.
+    #[func]
+    fn add(
+        &self,
+        mut batch: Obj,
+        mut motor: Obj,
+        mut state: Obj,
+        command: Variant,
+        delta: f64,
+    ) -> i64 {
+        crate::calls::hit("GSSimMotorRows.add");
+        let (k, n) = (&self.k, &self.n);
+        let row = self.whole(&batch, &n._count);
+        let r = row.max(0) as usize;
+        put(&mut batch, &n._count, row + 1);
+        if field::<PackedByteArray>(&batch, &n._stage).is_none_or(|s| s.len() <= r) {
+            batch.call(&k._grow, &[(row + 1).to_variant()]);
+        }
+        let held = [
+            (&n._motors, motor.to_variant()),
+            (&n._states, state.to_variant()),
+            (&n._commands, command.clone()),
+        ];
+        for (name, v) in held {
+            place(&batch.get(name), r, v);
+        }
+        let delta = if delta > 0.0 {
+            delta
+        } else {
+            field(&batch, &k._delta).unwrap_or(0.0)
+        };
+        place(&batch.get(&n._deltas), r, delta.to_variant());
+        if self
+            .add_steady(&mut batch, &motor, &state, &command, r, delta)
+            .is_none()
+        {
+            self.add_prepared(&mut batch, &mut motor, &mut state, command, r, delta);
+        }
+        row
     }
 
     /// `_run`: ticks the rows from `row` on as far as one call may go.
@@ -324,6 +396,143 @@ impl GSSimMotorRows {
 }
 
 impl GSSimMotorRows {
+    /// Starts a walker whose resident row holds all but this tick's command; `None`, with nothing done that
+    /// `batch_prepare` does not do again, for any other tick.
+    fn add_steady(
+        &self,
+        batch: &mut Obj,
+        motor: &Obj,
+        state: &Obj,
+        command: &Variant,
+        r: usize,
+        delta: f64,
+    ) -> Option<()> {
+        let n = &self.n;
+        let script = |o: &Obj| o.get_script().map(|s| s.instance_id());
+        let mut flags = self.whole(batch, &self.k._loop_flags);
+        if flags < 0
+            || self.motor_script.is_none()
+            || script(motor) != self.motor_script
+            || script(state) != self.state_script
+        {
+            return None;
+        }
+        if !self.flag(motor, &n.batch_events_allowed) {
+            flags &= !(FLAG_EVENTS | FLAG_BEFORE);
+        }
+        let native = self.native(batch)?;
+        let body: Obj = field(motor, &n.body)?;
+        let dirty = self.flag(state, &n.batch_dirty);
+        let meta = batch.get(&n._meta);
+        let mut tick = self.tick.clone();
+        let mut tick = tick.bind_mut();
+        tick.fresh_row();
+        let mut s = tick.start_row(
+            motor.clone(),
+            state.clone(),
+            command.clone(),
+            body,
+            native.instance_id(),
+            flags,
+            delta,
+        )?;
+        let waits = tick.open_body(&mut s, &meta, r, flags)?;
+        if !tick.push_dirty(&mut s, &native) {
+            return None;
+        }
+        tick.write_row(&mut s, flags & FLAG_BEFORE != 0, waits);
+        drop(tick);
+        place(&meta, r * META + 3, s.clocks().to_variant());
+        let mut extra: PackedFloat64Array = field(batch, &n._extra)?;
+        // Held here alone, so the write does not copy every row.
+        put(batch, &n._extra, PackedFloat64Array::new());
+        if let Some(e) = extra.as_mut_slice().get_mut(r * EXTRA..(r + 1) * EXTRA) {
+            s.extra(delta, e);
+        }
+        put(batch, &n._extra, extra);
+        place(&batch.get(&n._stage), r, self.ready.to_variant());
+        place(&batch.get(&n._slots), r, s.slot.to_variant());
+        place(&batch.get(&n._sent_position), r, s.position.to_variant());
+        place(&batch.get(&n._sent_velocity), r, s.velocity.to_variant());
+        add(batch, &n.steady, 1);
+        add(batch, &n.opened, i64::from(waits));
+        add(batch, &self.k.pushes, i64::from(dirty));
+        Some(())
+    }
+
+    /// Starts any other row by the motor's own steps (`batch_prepare`: a first tick, new tunables, a custom mode, a
+    /// motor with hooks of its own).
+    fn add_prepared(
+        &self,
+        batch: &mut Obj,
+        motor: &mut Obj,
+        state: &mut Obj,
+        command: Variant,
+        r: usize,
+        delta: f64,
+    ) {
+        let (k, n) = (&self.k, &self.n);
+        let resident = self.flag(batch, &k._use_states);
+        let states = resident && !motor.call(&k.batch_motor_state, &[]).is_nil();
+        let on =
+            |a: &StringName, b: &StringName| states && self.flag(batch, a) && self.flag(batch, b);
+        let (crouch, fill) = (
+            on(&k._crouch_ok, &k.native_crouch),
+            on(&k._fill_ok, &k.native_fill),
+        );
+        put(motor, &n.batch_states, states);
+        put(motor, &n.batch_crouch, crouch);
+        put(motor, &n.batch_fill, fill);
+        let before = states
+            && self.flag(batch, &k._before_slots)
+            && self.flag(motor, &n.batch_events_allowed)
+            && self.push_before(batch.clone(), motor.clone(), state.clone()) >= 0;
+        let args = [
+            state.to_variant(),
+            command,
+            delta.to_variant(),
+            batch.get(&n._extra),
+            batch.get(&n._meta),
+            (r as i64).to_variant(),
+            batch.get(&k._meta_len),
+        ];
+        let stage: i64 = motor
+            .call(&k.batch_prepare, &args)
+            .try_to()
+            .unwrap_or(self.done);
+        place(&batch.get(&n._stage), r, stage.to_variant());
+        if stage != self.ready {
+            return;
+        }
+        if states {
+            let made = |batch: &Obj| self.whole(batch, &k.unmarked) + self.whole(batch, &k._made);
+            let kept = made(batch);
+            let slot = self.slot_for(batch.clone(), motor.clone(), state.clone());
+            place(&batch.get(&n._slots), r, slot.to_variant());
+            // A row made again here, or sent for a write that did not mark it, did not hold the tick's start.
+            put(motor, &n.batch_before, before && made(batch) == kept);
+        } else if resident {
+            place(&batch.get(&n._slots), r, (-1i64).to_variant());
+        } else {
+            place(&batch.get(&k._cols), r, state.get(&n._f));
+        }
+        place(&batch.get(&k._bodies), r, motor.get(&n.batch_body));
+        place(&batch.get(&k._tuns), r, motor.get(&k.batch_tun));
+        let f: PackedFloat64Array = field(state, &n._f).unwrap_or_default();
+        if f.len() >= 6 {
+            place(
+                &batch.get(&n._sent_position),
+                r,
+                vec3(f.as_slice(), 0).to_variant(),
+            );
+            place(
+                &batch.get(&n._sent_velocity),
+                r,
+                vec3(f.as_slice(), 3).to_variant(),
+            );
+        }
+    }
+
     fn flag(&self, of: &Obj, name: &StringName) -> bool {
         field(of, name).unwrap_or(false)
     }
