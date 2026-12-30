@@ -6,6 +6,7 @@
 use crate::fc_client::figure::GSSimFcFigures;
 use crate::fc_client::held::{self, GSSimFcHeld};
 use crate::fc_client::own_view::{self, GSSimFcOwnView};
+use crate::fc_client::view_model;
 use crate::killview_roster::names;
 use crate::local_eye::GSSimLocalEye;
 use crate::present::GSSimPresentLod;
@@ -110,7 +111,11 @@ fn one(this: &Gd<GSSimFcCrowd>, sides: &Sides, player: &mut Script, delta: f64, 
         };
         let seen = eye.bind_mut().frame(player.clone(), delta);
         let Some(seen) = seen else { return };
-        player.call(&k._present_view_model, &[seen.to_variant()]);
+        if sides.render.clone().bind_mut().plain_body(player) {
+            view_model::present(player, &seen);
+        } else {
+            player.call(&k._present_view_model, &[seen.to_variant()]);
+        }
         GSSimFcOwnView::aim(sides.view.clone(), player.clone(), seen.clone(), delta);
         if yes(player, &k._tag_watched) {
             player.call(&k.clear_name_tag, &[]);

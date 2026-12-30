@@ -3,7 +3,7 @@
 //! fitting, a hook of the gun model, a mend, a beacon.
 
 use crate::fired_queue::GSSimFiredQueue;
-use crate::killview_roster::names;
+use crate::names::names;
 use crate::remote_render::GSSimRemoteRender;
 use crate::roster_tick::{field, put};
 use godot::classes::{Camera3D, Engine, Node3D, Time};
@@ -12,11 +12,12 @@ use gs_sim_present::render::{HeldIn, HeldSlot, uses_between};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-names! {
+names!(Names {
     // The body.
     held, replaying_gun, mirrored, mirror_weapon, mirror_fire_seq, mirror_fire_kind, mirror_switching, mirror_reloading,
     mirror_charge, mirror_aiming, mirror_fitted, weapons, arsenal, health, alive, aim_held, figure, body_mesh, beyond_figure, _riding,
-    _fell, _held_sprite, _present_held_sprite, held_equip_allowed, _equip_held, _fit_held, _held_fitted, _tick_held,
+    _fell, _held_sprite, held_equip_allowed, _equip_held, _fit_held, _held_fitted, set_ticking,
+    show_weapon, _shown_id, _shown_style, style, attachment, make, sprite_class = "FcSpriteWeapon", script,
     _held_thin, _held_native, _held_told, _held_told_state, _held_told_charge, _held_told_id, _seen_fire_seq, _held_hooks,
     _fore_gun, _fore_own, _fore_found, _fore_figure, _fore_node, _held_code_slot, _held_code_def, _held_code_cat,
     _held_code, _held_code_new,
@@ -29,10 +30,10 @@ names! {
     beacon_marker, _new_beacon, local_view, global_position, advance, beacon_pulsed, queue_free, camera,
     replay_on_screen, _severed, _broken, _mend_body, _down_seen_dead, _down_at_ms, protected_view,
     protection_bubble, _new_bubble, sync,
-}
+});
 
 thread_local! {
-    static NAMES: Rc<Names> = Rc::new(Names::new());
+    static NAMES: Rc<Names> = Rc::new(Names::default());
     /// The process frame the last spawn bubble was made on.
     static BUBBLE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(u64::MAX) };
 }
@@ -48,6 +49,9 @@ const RESPAWN_WAIT_MS: i64 = 3000;
 const DOWN_GRACE_MS: i64 = 1500;
 
 type Script = Gd<Object>;
+
+/// `FcSpriteWeapon.Mode.HELD`.
+const HELD_SPRITE: i64 = 1;
 
 /// One remote body's gun this frame, waiting for the gate.
 struct Queued {
@@ -332,12 +336,16 @@ impl GSSimFcHeld {
 
 pub(crate) fn thinned(player: &Script, thin: bool) {
     let k = NAMES.with(Rc::clone);
-    if field::<Script>(player, &k.held).is_none() || yes(player, &k._held_thin) == thin {
+    let Some(mut gun) = field::<Script>(player, &k.held) else {
+        return;
+    };
+    if yes(player, &k._held_thin) == thin {
         return;
     }
     let mut player = player.clone();
     put(&mut player, &k._held_thin, thin);
-    player.call(&k._tick_held, &[]);
+    // A stopped gun still builds a model put off by the frame's build budget or on its way with a late addon group.
+    gun.call(&k.set_ticking, &[(!thin).to_variant()]);
 }
 
 /// The weapon a body's gun shows: what the snapshot said, or what its own rig carries.
@@ -364,6 +372,49 @@ fn gun_of(player: &Script, wrap: i64, k: &Names) -> Gun {
     }
 }
 
+/// The optional flat held sprite (`cl_weapon_sprites 1`), on the hand the model hangs from. The sprite's own script is
+/// called only for another gun or sprite style.
+fn sprite(player: &mut Script, set: Option<&Script>, on: bool, id: &StringName, k: &Names) {
+    let had = field::<Gd<Node3D>>(player, &k._held_sprite);
+    if !on {
+        if let Some(mut had) = had {
+            had.queue_free();
+            player.set(&k._held_sprite, &Variant::nil());
+        }
+        return;
+    }
+    let mut drawn = match had {
+        Some(had) => had,
+        None => {
+            let hand = [StringName::from("right_hand").to_variant()];
+            let Some(mut hand) = ask::<Gd<Node3D>>(player, &k.attachment, &hand) else {
+                return;
+            };
+            let Some(class) = field::<Script>(player, &k.script)
+                .and_then(|script| field::<Script>(&script, &k.sprite_class))
+            else {
+                return;
+            };
+            let Some(made) = ask::<Gd<Node3D>>(&class, &k.make, &[HELD_SPRITE.to_variant()]) else {
+                return;
+            };
+            put(player, &k._held_sprite, made.clone());
+            hand.add_child(&made);
+            made
+        }
+    };
+    let node = drawn.clone().upcast::<Object>();
+    let style = set.map(|set| set.get(&k.style)).unwrap_or_default();
+    if field::<StringName>(&node, &k._shown_id).as_ref() != Some(id)
+        || node.get(&k._shown_style) != style
+    {
+        drawn.call(&k.show_weapon, &[id.to_variant()]);
+    }
+    if drawn.is_visible() && (!alive(player, k) || yes(player, &k.beyond_figure)) {
+        drawn.set_visible(false);
+    }
+}
+
 pub(crate) fn present(this: &Gd<GSSimFcHeld>, mut player: Script, remote: bool) {
     let k = NAMES.with(Rc::clone);
     let Some(mut held) = field::<Gd<Node3D>>(&player, &k.held) else {
@@ -386,7 +437,8 @@ pub(crate) fn present(this: &Gd<GSSimFcHeld>, mut player: Script, remote: bool) 
     let gun = gun_of(&player, wrap, &k);
     show(&mut held, shown);
     if icons || holds(&player, &k._held_sprite) {
-        player.call(&k._present_held_sprite, &[gun.id.to_variant()]);
+        let set = this.bind().icons.clone();
+        sprite(&mut player, set.as_ref(), icons, &gun.id, &k);
     }
     let model = held.clone().upcast::<Object>();
     let mut equipped: StringName = field(&model, &k._id).unwrap_or_default();
