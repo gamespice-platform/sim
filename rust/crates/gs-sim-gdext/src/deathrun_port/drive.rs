@@ -15,6 +15,9 @@ use gs_sim_deathrun::{
 use gs_sim_math::{Vec3, clampf, wrapf};
 use std::collections::HashMap;
 
+#[path = "drive_begin.rs"]
+mod begin;
+
 /// `GSFpsCommand.BUTTON_*`.
 const JUMP: i64 = 1;
 const CROUCH: i64 = 2;

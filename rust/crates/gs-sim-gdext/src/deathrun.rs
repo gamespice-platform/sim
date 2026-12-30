@@ -10,7 +10,7 @@ use godot::classes::{
 use godot::prelude::*;
 use gs_sim_deathrun::{Bots, Button, Point, Posed, Rules, Runner, TrapPose, choose_button};
 use gs_sim_math::{Vec3, Xform};
-use gs_sim_traps::{Body, Presses};
+use gs_sim_traps::{Body, Course, Presses};
 use std::collections::HashMap;
 
 /// A part of a trap that moves or is switched, and the node it is drawn by.
@@ -180,6 +180,28 @@ impl GSSimCoursePose {
         changed
     }
 
+    /// How far what [param ground] is (a collider's instance id) moves a point at [param at] between [param tick] and
+    /// the next. Zero for anything that does not move.
+    #[func]
+    fn carry(
+        &self,
+        ground: i64,
+        at: Vector3,
+        tick: i64,
+        fired: PackedInt32Array,
+        rate: i64,
+    ) -> Vector3 {
+        crate::calls::hit("GSSimCoursePose.carry");
+        let Some(table) = &self.table else {
+            return Vector3::ZERO;
+        };
+        let presses = Presses {
+            fired: fired.as_slice(),
+            rate,
+        };
+        out(self.carry_of(&table.bind().course, ground, v3(at), tick, presses))
+    }
+
     /// Where a player with its feet at [param at] is once what it stands on ([param ground], a collider's instance
     /// id, or 0) and the wind have moved it for [param tick].
     #[func]
@@ -203,13 +225,7 @@ impl GSSimCoursePose {
         };
         let mut feet = v3(at);
         let still = Vec3::default();
-        let carry = match self.carriers.get(&ground) {
-            Some(Carrier::Mover(mover)) => table.course.carry_mover(*mover, feet, tick, rate),
-            Some(Carrier::Part(trap, part)) => {
-                table.course.carry_part(*trap, *part, feet, tick, presses)
-            }
-            None => still,
-        };
+        let carry = self.carry_of(&table.course, ground, feet, tick, presses);
         if carry != still {
             feet = feet + carry;
         }
@@ -218,6 +234,23 @@ impl GSSimCoursePose {
             feet = feet + wind;
         }
         out(feet)
+    }
+}
+
+impl GSSimCoursePose {
+    fn carry_of(
+        &self,
+        course: &Course,
+        ground: i64,
+        at: Vec3,
+        tick: i64,
+        presses: Presses,
+    ) -> Vec3 {
+        match self.carriers.get(&ground) {
+            Some(Carrier::Mover(mover)) => course.carry_mover(*mover, at, tick, presses.rate),
+            Some(Carrier::Part(trap, part)) => course.carry_part(*trap, *part, at, tick, presses),
+            None => Vec3::default(),
+        }
     }
 }
 

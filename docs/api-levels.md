@@ -360,3 +360,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 355 | `GSSimDueWatch` (`watch`, `due`, `again`): whether what a game hands gs-sim now and then is due again, by the objects it holds and the tick |
 | 356 | a ready bot is checked against its mind in Rust; the brain's sync methods run only where something changed or a game overrides them. |
 | 357 | `GSSimMapIo.advance`: the clock of a map's logic, calling `GSMapIO._flush` only on a tick an event is due. Fatal Contact's client and server loops read the players, the tick, the sides, the eye height and the level mask here unless a class overrides them |
+| 358 | `GSSimDeathrunDrive.begin_for`; `GSSimDeathrunTick.can_step`, `step_rows`; `GSSimTraps.lethal_at`, `reach_at`; `GSSimCoursePose.carry`: a deathrun walks and steers everybody without a script step in between |

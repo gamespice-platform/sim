@@ -2,6 +2,9 @@
 //! them; after it, what the course does to where they came to rest (the floor and the wind that carry them, the pads
 //! that send them on). Also a connected client's own replayed step, one player at a time.
 
+#[path = "tick_rows.rs"]
+mod rows;
+
 use super::{CROUCH, CROUCHED, MODE, Names, Obj, RUNNERS, VELOCITY};
 use crate::course::GSSimZones;
 use crate::deathrun::GSSimCoursePose;

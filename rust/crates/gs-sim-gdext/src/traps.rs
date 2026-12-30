@@ -208,6 +208,27 @@ impl GSSimTraps {
             .collect()
     }
 
+    /// [method watch]'s first number for one body: what kills it on [param tick].
+    #[func]
+    fn lethal_at(
+        &self,
+        feet: Vector3,
+        crouched: bool,
+        tick: i64,
+        fired: PackedInt32Array,
+        rate: i64,
+    ) -> i64 {
+        crate::calls::hit("GSSimTraps.lethal_at");
+        self.one(feet, crouched, tick, &fired, rate).0
+    }
+
+    /// [method watch]'s second number for one standing body: the first running trap whose reach holds it, or -1.
+    #[func]
+    fn reach_at(&self, feet: Vector3, tick: i64, fired: PackedInt32Array, rate: i64) -> i64 {
+        crate::calls::hit("GSSimTraps.reach_at");
+        self.one(feet, false, tick, &fired, rate).1
+    }
+
     /// How far the running push zones move a body during [param tick].
     #[func]
     fn push_at(
@@ -278,5 +299,29 @@ impl GSSimTraps {
     fn progress(&self, point: Vector3) -> i64 {
         crate::calls::hit("GSSimTraps.progress");
         i64::from(self.course.progress(v3(point)))
+    }
+}
+
+impl GSSimTraps {
+    fn one(
+        &self,
+        feet: Vector3,
+        crouched: bool,
+        tick: i64,
+        fired: &PackedInt32Array,
+        rate: i64,
+    ) -> (i64, i64) {
+        let body = Body {
+            feet: v3(feet),
+            crouched,
+        };
+        let presses = Presses {
+            fired: fired.as_slice(),
+            rate,
+        };
+        self.course
+            .watch(&[body], tick, presses)
+            .first()
+            .map_or((-1, -1), |v| (i64::from(v.lethal), i64::from(v.reach)))
     }
 }
