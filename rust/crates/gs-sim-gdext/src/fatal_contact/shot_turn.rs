@@ -49,20 +49,10 @@ fn resolve_shot(game: &Obj, shot: &Variant, view_tick: f64) {
     let tuning = shot
         .try_to::<Obj>()
         .ok()
-        .and_then(|s| weapon_tuning(game, &s.get("weapon_id")))
+        .and_then(|s| crate::fc_tick::weapon_def(&s.get("weapon_id")))
+        .map(|def| def.get("tuning"))
         .unwrap_or_default();
     bridge.call("resolve_shot", &[shot.clone(), tuning, view]);
-}
-
-/// The ballistics of the weapon `id` names in the catalogue.
-fn weapon_tuning(game: &Obj, id: &Variant) -> Option<Variant> {
-    let mut players = game.get("FcPlayer").try_to::<Obj>().ok()?;
-    let mut catalogue = players.call("weapon_catalogue", &[]).try_to::<Obj>().ok()?;
-    if !catalogue.call("has", std::slice::from_ref(id)).booleanize() {
-        return None;
-    }
-    let def = catalogue.call("get_def", std::slice::from_ref(id));
-    def.try_to::<Obj>().ok().map(|d| d.get("tuning"))
 }
 
 #[godot_api]

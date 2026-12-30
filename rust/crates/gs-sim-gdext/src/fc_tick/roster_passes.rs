@@ -137,7 +137,7 @@ fn size(of: &Obj, list: &StringName) -> i64 {
 }
 
 /// Whether the prefilter's volume set is the one of `map` and what it holds now, built again when it is not.
-pub(super) fn volumes_ready(pre: &mut Obj, map: Option<&Obj>) -> bool {
+pub(crate) fn volumes_ready(pre: &mut Obj, map: Option<&Obj>) -> bool {
     let Some(map) = map else {
         return false;
     };

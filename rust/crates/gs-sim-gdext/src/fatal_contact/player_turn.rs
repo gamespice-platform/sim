@@ -3,6 +3,7 @@
 
 use crate::own_tick::{GSSimOwnTick, asks, clock};
 use crate::roster_tick::{add, field, put};
+use crate::zz_own::says_again;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
 
@@ -22,7 +23,7 @@ names! {
     _post_moved, _fit_k, _map, _fall_out_depth, _volumes_send, _visit_map_volumes, _volumes_skip,
     fit_hitboxes_to_stance, head_verify, head_fast, head_checked, head_misses, head_script, mechanics_skips, lean_tick,
     hitboxes, stand_y, stand_h, height, shape, position, global_position, mechanics, acts, volumes, swim, waist, reach,
-    ladder, is_imported, bounds, spawns, p_hitbox, p_mechanics,
+    ladder, manifest_path, bounds, spawns, p_hitbox, p_mechanics,
     avatar_crouch_zone_lift_units, avatar_unit_metres,
     // The movement head of a hooked player.
     _yaw_before_tick, _position_two_back, previous_position, now, wish, _hull_tick, solid_hulls_fn, player_id,
@@ -192,10 +193,14 @@ impl GSSimOwnTick {
             self.charge(&k.p_hitbox, since);
         }
         let since = clock();
-        p.call(
-            &k._visit_map_volumes,
-            &[tick.to_variant(), delta.to_variant()],
-        );
+        if says_again(p, &["_visit_map_volumes", "_volumes_skip"]) {
+            p.call(
+                &k._visit_map_volumes,
+                &[tick.to_variant(), delta.to_variant()],
+            );
+        } else {
+            self.visit_volumes_of(p, tick, delta);
+        }
         self.charge(&k.p_mechanics, since);
     }
 
@@ -383,7 +388,7 @@ impl Turn {
         Some(((crouch + lift.max(0.0) * unit) / stand.max(0.01)).clamp(0.0, 1.0))
     }
 
-    fn skips(&self, p: &Obj, tick: i64, start: Vector3) -> Option<bool> {
+    pub(super) fn skips(&self, p: &Obj, tick: i64, start: Vector3) -> Option<bool> {
         let k = &self.k;
         if field::<i64>(p, &k._volumes_clear_tick)? != tick {
             return Some(false);
@@ -446,30 +451,49 @@ impl Turn {
 
     /// What a player who skips the map's volumes still does: the node on its feet, and back to a spawn out of the map.
     fn passed(&self, p: &mut Obj, feet: Vector3) -> Option<()> {
-        let k = &self.k;
-        let map: Obj = field(p, &k._map)?;
-        if let Some(mechanics) = field::<Obj>(&map, &k.mechanics) {
-            let inside = |mode: &StringName| {
-                let volumes = field::<Obj>(p, mode).and_then(|m| field::<AnyArray>(&m, &k.volumes));
-                volumes.is_some_and(|v| !v.is_empty())
-            };
-            if asks(&mechanics, &k.acts) || inside(&k.ladder) || inside(&k.swim) {
-                put(p, &k._post_moved, true);
-            }
-            add(p, &k.mechanics_skips, 1);
-            if field(p, &k.lean_tick) != Some(true)
-                || field::<Vector3>(p, &k.global_position) != Some(feet)
-            {
-                put(p, &k.global_position, feet);
-            }
+        let map: Obj = field(p, &self.k._map)?;
+        if field::<Obj>(&map, &self.k.mechanics).is_some() {
+            add(p, &self.k.mechanics_skips, 1);
         }
-        if !asks(&map, &k.is_imported) {
+        self.placed(p, &map, feet);
+        self.fell_out(p, &map, feet)
+    }
+
+    /// The node on the feet the map's mechanics left at `feet`.
+    pub(super) fn placed(&self, p: &mut Obj, map: &Obj, feet: Vector3) -> Option<()> {
+        let k = &self.k;
+        let mechanics = field::<Obj>(map, &k.mechanics)?;
+        let inside = |mode: &StringName| {
+            let volumes = field::<Obj>(p, mode).and_then(|m| field::<AnyArray>(&m, &k.volumes));
+            volumes.is_some_and(|v| !v.is_empty())
+        };
+        if inside(&k.ladder) || inside(&k.swim) || asks(&mechanics, &k.acts) {
+            put(p, &k._post_moved, true);
+        }
+        // Unmoved (most ticks) the node is left alone: a write sends every child's transform round again.
+        if field(p, &k.lean_tick) != Some(true)
+            || field::<Vector3>(p, &k.global_position) != Some(feet)
+        {
+            put(p, &k.global_position, feet);
+        }
+        Some(())
+    }
+
+    /// `FcMap.is_imported`.
+    pub(super) fn imported(&self, map: &Obj) -> bool {
+        field::<GString>(map, &self.k.manifest_path).is_some_and(|path| !path.is_empty())
+    }
+
+    /// Back to the first spawn of an imported map once `feet` are far enough under it.
+    pub(super) fn fell_out(&self, p: &mut Obj, map: &Obj, feet: Vector3) -> Option<()> {
+        let k = &self.k;
+        if !self.imported(map) {
             return None;
         }
-        let bounds: Aabb = field(&map, &k.bounds)?;
+        let bounds: Aabb = field(map, &k.bounds)?;
         let depth: f64 = field(p, &k._fall_out_depth)?;
         if f64::from(feet.y) < f64::from(bounds.position.y) - depth {
-            let spawn: Transform3D = field::<AnyArray>(&map, &k.spawns)?.get(0)?.try_to().ok()?;
+            let spawn: Transform3D = field::<AnyArray>(map, &k.spawns)?.get(0)?.try_to().ok()?;
             let yaw = f64::from(spawn.basis.get_euler().y).to_degrees();
             p.call(
                 &k._volumes_send,

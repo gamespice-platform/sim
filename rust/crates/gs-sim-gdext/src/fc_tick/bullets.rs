@@ -6,7 +6,7 @@ use std::cell::Cell;
 use godot::prelude::*;
 
 use super::world_bits::is_script;
-use super::{as_object, global, int, object, player};
+use super::{as_object, global, int, object, player, weapon_def};
 
 /// From this gs-weapon build on a bullet world lets gs-sim fly the bullets that meet nothing.
 const WORLD_BUILD: i64 = 95;
@@ -120,10 +120,7 @@ impl GSSimFcBullets {
         {
             return false;
         }
-        let tuning = global("res://game/fc_player.gd")
-            .and_then(|mut class| as_object(&class.call("weapon_catalogue", &[])))
-            .filter(|all| all.clone().call("has", &[weapon.to_variant()]).booleanize())
-            .and_then(|mut all| as_object(&all.call("get_def", &[weapon.to_variant()])))
+        let tuning = weapon_def(&weapon.to_variant())
             .and_then(|def| object(&def, "tuning"))
             .filter(|tuning| is_script(tuning, "GSWeaponBallistics"));
         let Some(tuning) = tuning else {

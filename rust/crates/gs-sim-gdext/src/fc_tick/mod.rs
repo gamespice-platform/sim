@@ -44,7 +44,7 @@ pub(crate) mod posture;
 pub(crate) mod probe;
 mod rides;
 mod roles;
-mod roster_passes;
+pub(crate) mod roster_passes;
 mod side_bits;
 mod systems;
 mod turn_start;
@@ -110,7 +110,7 @@ pub(super) fn alive(player: &Gd<Object>) -> bool {
 }
 
 /// The script of the project's global class `name`, or the script at a `res://` path, looked up once.
-pub(super) fn global(name: &'static str) -> Option<Gd<Object>> {
+pub(crate) fn global(name: &'static str) -> Option<Gd<Object>> {
     if let Some(known) = GLOBALS.with(|all| all.borrow().get(name).cloned()) {
         return known;
     }
@@ -136,6 +136,25 @@ pub(super) fn thrown_slot() -> Option<Variant> {
     let first = ids.get("_thrown_before_heavy").booleanize();
     let slot = ids.get(if first { "SLOT_HEAVY" } else { "SLOT_THROWN" });
     (!slot.is_nil()).then_some(slot)
+}
+
+/// The weapon `id` names in the players' shared catalogue, `None` when it has none. The script builds the catalogue the
+/// first time and after a weapon pack changed it; every other ask reads the table it filled.
+pub(crate) fn weapon_def(id: &Variant) -> Option<Gd<Object>> {
+    let mut players = global("res://game/fc_player.gd")?;
+    let fresh = players.get("_shared_warm").booleanize()
+        && global("res://game/fc_weapon_roles.gd")
+            .is_some_and(|roles| roles.get("generation") == players.get("_shared_generation"));
+    let mut catalogue = fresh
+        .then(|| object(&players, "_shared_catalogue"))
+        .flatten()
+        .or_else(|| as_object(&players.call("weapon_catalogue", &[])))?;
+    if catalogue.get("_indexed").booleanize()
+        && let Ok(rows) = catalogue.get("_by_id").try_to::<VarDictionary>()
+    {
+        return as_object(&rows.get(id)?);
+    }
+    as_object(&catalogue.call("get_def", std::slice::from_ref(id)))
 }
 
 /// The bots' world `FcBots.world_for` keeps on the game; `make` asks the script for it the first time.

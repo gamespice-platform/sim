@@ -25,4 +25,6 @@ pub(crate) mod surf_legs;
 pub(crate) mod surf_turns;
 mod toy_shots;
 #[cfg(all(feature = "motor", feature = "players"))]
+mod volume_visit;
+#[cfg(all(feature = "motor", feature = "players"))]
 mod whole_turn;
