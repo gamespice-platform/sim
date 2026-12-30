@@ -84,7 +84,7 @@ impl GSSimPickupReach {
     /// Reads the table off the pickups themselves (`GSPickup` nodes, in the field's order): one call a tick. A freed
     /// one keeps its index and is out of everybody's reach.
     #[func]
-    fn gather(&mut self, pickups: AnyArray) {
+    pub(crate) fn gather(&mut self, pickups: AnyArray) {
         crate::calls::hit("GSSimPickupReach.gather");
         self.pos.clear();
         self.radius.clear();
@@ -114,7 +114,7 @@ impl GSSimPickupReach {
 
     /// The table indices whose pickup `at` is within reach of, ascending (declaration order).
     #[func]
-    fn within(&mut self, at: Vector3) -> PackedInt32Array {
+    pub(crate) fn within(&mut self, at: Vector3) -> PackedInt32Array {
         crate::calls::hit("GSSimPickupReach.within");
         reach::pickups_within(
             &self.pos,
@@ -133,7 +133,7 @@ impl GSSimPickupReach {
     /// The indices into `at` (the takers, in the caller's order) that have any pickup of the table in reach: one call
     /// for a tick's takers, so the script sweeps only those (`GSPickupField.reachers`).
     #[func]
-    fn reachers(&mut self, at: PackedVector3Array) -> PackedInt32Array {
+    pub(crate) fn reachers(&mut self, at: PackedVector3Array) -> PackedInt32Array {
         crate::calls::hit("GSSimPickupReach.reachers");
         let mut hit = Vec::new();
         for (k, p) in at.as_slice().iter().enumerate() {

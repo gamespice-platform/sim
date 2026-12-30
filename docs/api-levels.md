@@ -384,3 +384,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 379 | `GSSimLitWorld`: gs-map's ambient samples and the lit world's frame; `GSSimMapVis.frame`, `.update_from`; `GSSimFxGraphics.frame`; `GSSimAudioDesk.reap`; `GSSimShotFrame.trace_ray`. Fewer script steps a frame and a shot |
 | 380 | `GSSimVehicleWire.pull_pad`, `GSSimSnapshotHold.flush`, `GSSimFcBridge.send_props` and `GSSimDropShots` (`hook`): a pad's vehicle, a poll's snapshots, the moved props and the pushes traced shots give dropped weapons, each in one call. |
 | 381 | `GSSimNpcSpawnerTick`: gs-npc's spawner tick, candidates, repath answers and reclaim sweep; `GSSimPrey.feed`, `.feed_group`; `GSSimNpcSteer.flush_queue`. The FC and Zombie Zone hordes run the spawner without a script step | |
+| 382 | `GSSimPickupReach.respawn`, `.sweep_field`, `.reachers_of`, `.takers_of`: gs-loadout's pickup field, respawns and sweeps, in Rust; Fatal Contact's drop tick no longer calls it |

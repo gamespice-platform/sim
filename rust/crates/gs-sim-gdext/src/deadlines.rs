@@ -103,7 +103,7 @@ impl GSSimDeadlines {
     }
 
     #[func]
-    fn clear(&mut self, key: i64) {
+    pub(crate) fn clear(&mut self, key: i64) {
         crate::calls::hit("GSSimDeadlines.clear");
         self.held.clear(key);
     }
@@ -146,7 +146,7 @@ impl GSSimDeadlines {
 
     /// The keys due at [param tick] or before, in first-set order. They stay held until cleared.
     #[func]
-    fn due(&self, tick: i64) -> PackedInt64Array {
+    pub(crate) fn due(&self, tick: i64) -> PackedInt64Array {
         crate::calls::hit("GSSimDeadlines.due");
         self.held.due(tick).collect()
     }

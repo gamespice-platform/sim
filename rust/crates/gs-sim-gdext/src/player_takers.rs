@@ -15,7 +15,7 @@ impl GSSimPickupReach {
     /// A player whose motor row is missing or out of date is named too: the script's own test at the exact position
     /// follows for each one named.
     #[func]
-    fn roster_takers(&self, state: Gd<GSSimPlayerState>) -> PackedInt64Array {
+    pub(crate) fn roster_takers(&self, state: Gd<GSSimPlayerState>) -> PackedInt64Array {
         crate::calls::hit("GSSimPickupReach.roster_takers");
         if self.pos.is_empty() {
             return PackedInt64Array::new();

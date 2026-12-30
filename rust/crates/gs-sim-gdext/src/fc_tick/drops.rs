@@ -6,6 +6,8 @@ use godot::classes::Node3D;
 use godot::prelude::*;
 
 use super::{as_object, float, int, object};
+use crate::pickup_field;
+use crate::player_state::GSSimPlayerState;
 
 /// `FcDrops.Kind.POINT`.
 const POINT: i64 = 0;
@@ -33,7 +35,7 @@ impl GSSimFcDrops {
             return;
         }
         // Respawns first, so a pack that comes back this tick can be taken this tick.
-        field.call("tick", &[tick.to_variant()]);
+        pickup_field::respawn(&mut field, tick);
         let mut drops = drops;
         drops.set("_tick_players", &players);
         let wants = field.get("wants_fn").try_to::<Callable>();
@@ -49,8 +51,7 @@ impl GSSimFcDrops {
         ) else {
             return;
         };
-        let near = field.call("reachers", &[at, tick.to_variant()]);
-        let near = near.try_to::<PackedInt32Array>().unwrap_or_default();
+        let near = pickup_field::reachers(&mut field, stands.clone(), tick);
         for &i in near.as_slice() {
             let i = i as usize;
             let (Some(&id), Some(&stand)) = (ids.as_slice().get(i), stands.as_slice().get(i))
@@ -65,19 +66,13 @@ impl GSSimFcDrops {
                 entry = wrapped.to_variant();
                 players.clone().call("set", &[key.clone(), entry.clone()]);
             }
-            let swept = field.call(
-                "sweep",
-                &[key.clone(), stand.to_variant(), tick.to_variant()],
-            );
-            let Ok(swept) = swept.try_to::<AnyArray>() else {
-                continue;
-            };
+            let swept = pickup_field::sweep(&mut field, id, stand, tick);
             if swept.is_empty() {
                 continue;
             }
             let entry = entry.to::<AnyDictionary>();
-            for pickup in swept.iter_shared() {
-                if let Some(pickup) = as_object(&pickup) {
+            for pickup in &swept {
+                if let Some(pickup) = as_object(pickup) {
                     take(&mut drops, &entry, id, pickup);
                 }
             }
@@ -180,11 +175,10 @@ pub(super) fn takers_in(drops: &Gd<Object>, state: Variant, tick: Variant) -> Va
     let Some(mut field) = object(drops, "field") else {
         return Variant::nil();
     };
-    if !field.has_method("names_takers") || !field.call("names_takers", &[]).booleanize() {
+    let Ok(state) = state.try_to::<Gd<GSSimPlayerState>>() else {
         return Variant::nil();
-    }
-    let named = field.call("takers_in", &[state, tick]);
-    let Ok(mut named) = named.try_to::<PackedInt64Array>() else {
+    };
+    let Some(mut named) = pickup_field::takers(&mut field, state, int(&tick)) else {
         return Variant::nil();
     };
     named.as_mut_slice().sort_unstable();

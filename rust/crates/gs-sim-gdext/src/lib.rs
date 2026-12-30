@@ -691,6 +691,14 @@ mod panes;
     feature = "motor",
     feature = "players",
     feature = "events",
+    feature = "weapon",
+    feature = "timer"
+))]
+mod pickup_field;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
     feature = "weapon"
 ))]
 mod player_feed;
