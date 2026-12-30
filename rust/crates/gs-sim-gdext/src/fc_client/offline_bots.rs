@@ -2,6 +2,7 @@
 //! tick, the commands their brains make (`drive`), and everybody's commands for the game's tick. The brains are `FcBots`.
 
 use crate::fc_server::chores;
+use crate::fc_tick::who;
 use crate::names::{alive, names, read, read_array, read_dict};
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
@@ -10,7 +11,7 @@ type Obj = Gd<Object>;
 
 names!(Keys {
     // On the client and the game.
-    _bots, _bot_minds, _driven, _driven_minds, _driven_made, _driven_moves, current_tick, tick_rate,
+    _bots, _bot_minds, _driven, _driven_minds, _driven_made, _driven_moves, tick_rate,
     // On the bots, their brains' script, and the scripts of the thinks and the spacing.
     bot_move, bot_fire, bot_scripted, mind = "Mind", new, seed, _native, _port_threads, bot_tick_native, think_all,
     _port_spacing, spacing_native, radius, spacing, weight, _turned, turn, native_passes,
@@ -57,11 +58,7 @@ pub(crate) fn drive(client: &Obj, game: &Obj, scripts: &Scripts) {
         if driven.is_empty() {
             return;
         }
-        let tick: i64 = game
-            .clone()
-            .call(&k.current_tick, &[])
-            .try_to()
-            .unwrap_or(0);
+        let tick = who::tick(&mut game.clone());
         let tick_rate: i64 = read(game, &k.tick_rate);
         // Twice a second: a bot held still forgets that it pushed and did not move.
         if tick % (tick_rate >> 1).max(1) == 0 {

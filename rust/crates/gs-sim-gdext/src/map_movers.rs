@@ -440,7 +440,7 @@ impl GSSimMapMovers {
     /// Places the models of the movers that moved and calls [code]tick_view[/code] of the entities that show
     /// themselves.
     #[func(gd_self)]
-    fn view(mut this: Gd<Self>, io: Gd<Object>) {
+    pub(crate) fn view(mut this: Gd<Self>, io: Gd<Object>) {
         crate::calls::hit("GSSimMapMovers.view");
         let now = Now::read(io);
         let mut turn = Turn::take(&mut this);

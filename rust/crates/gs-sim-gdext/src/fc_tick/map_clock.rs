@@ -26,7 +26,10 @@ impl INode for GSSimFcMapClock {
         };
         let costs = global("GSFrameCost").filter(|costs| costs.get("enabled").booleanize());
         let since = Time::singleton().get_ticks_usec();
-        io.call("advance", &[1.to_variant()]);
+        #[cfg(feature = "movers")]
+        crate::map_io::advance(&mut io, 1);
+        #[cfg(not(feature = "movers"))]
+        io.call("advance", &[1i64.to_variant()]);
         if let Some(mut costs) = costs {
             let spent = (Time::singleton().get_ticks_usec() - since) as i64;
             let system = StringName::from("arena.map_io").to_variant();

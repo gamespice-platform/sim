@@ -870,6 +870,9 @@ impl GSSimZzMechanics {
             }
         }
         if let Some(mut io) = object(owner.get("_vol_io")) {
+            #[cfg(feature = "movers")]
+            crate::map_io::advance(&mut io, 1);
+            #[cfg(not(feature = "movers"))]
             io.call("advance", &[1i64.to_variant()]);
         }
         volumes.call("step", &[near.to_variant()]);

@@ -8,7 +8,7 @@ use godot::prelude::*;
 use super::bot_build::Rows;
 use super::bot_commands::count;
 use super::bots::{GSSimFcBotTick, at, size};
-use super::{as_object, bot_world, float, int, path, vec3};
+use super::{as_object, bot_world, float, int, path, vec3, who};
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 
@@ -37,7 +37,6 @@ names!(Names {
     contacts_version,
     ctf,
     every = "_every",
-    eye_height,
     flags,
     front_of,
     game,
@@ -45,7 +44,6 @@ names!(Names {
     home_team,
     id,
     instantiate = "new",
-    is_team_mode,
     keys,
     layout,
     manager,
@@ -66,8 +64,6 @@ names!(Names {
     plan_epoch,
     plan_gen,
     plan_gens = "_plan_gens",
-    player_ids,
-    players,
     players_by_id = "_players",
     position,
     rated = "_rated",
@@ -80,7 +76,6 @@ names!(Names {
     sight_far,
     sight_far_reuse,
     sight_grid,
-    stand_height,
     state,
     think_every,
     tick = "_tick",
@@ -107,9 +102,7 @@ fn empty(of: &Gd<Object>, name: &StringName, k: &Names) {
 
 /// Whether the game's mode has sides.
 fn team_mode(game: &Gd<Object>, k: &Names) -> bool {
-    held::<Object>(game, &k.mode).is_some_and(|mut mode| {
-        mode.has_method(&k.is_team_mode) && mode.call(&k.is_team_mode, &[]).booleanize()
-    })
+    held::<Object>(game, &k.mode).is_some_and(|mode| who::team_mode(&mode))
 }
 
 #[godot_api(secondary)]
@@ -166,7 +159,7 @@ impl GSSimFcBotTick {
             let mut game = game.clone();
             let mut world =
                 super::world_of(&game, || bots.call(&k.world_for, &[game.to_variant()]))?;
-            let players = size(&game.call(&k.player_ids, &[]));
+            let players = size(&who::ids(&mut game));
             let every = match read::<i64>(&bots, &k.think_every) {
                 every if every > 0 => every,
                 _ if players > int(&self.constant("stagger_above")) => 2,
@@ -272,10 +265,9 @@ impl GSSimFcBotTick {
         world.set(&k.tunables, &Variant::nil());
         let lap = self.lap_start();
         let teams = team_mode(&game, k);
-        let mut player = self.script("player");
-        let eye = float(&player.call(&k.eye_height, &[]));
-        let aim = float(&self.constant("chest")) * float(&player.call(&k.stand_height, &[])) / 1.8;
-        let players = game.call(&k.players, &[]);
+        let eye = who::eye_height();
+        let aim = float(&self.constant("chest")) * who::body()[1] / 1.8;
+        let players = who::players(&mut game);
         let contacts = held::<Object>(world, &k.native_contacts);
         let rows = contacts.clone().and_then(|contacts| {
             self.build_contacts(world, contacts, &players, tick, (eye, aim), teams)

@@ -359,3 +359,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 354 | `GSSimWipeoutAfter.step` and `keys`, `GSSimWipeoutRunners.tune_from`, `GSSimZones.first_at`: Wipeout's roster walk with its after-moves, the local player's keys, and the stand-ins' numbers, one call each |
 | 355 | `GSSimDueWatch` (`watch`, `due`, `again`): whether what a game hands gs-sim now and then is due again, by the objects it holds and the tick |
 | 356 | a ready bot is checked against its mind in Rust; the brain's sync methods run only where something changed or a game overrides them. |
+| 357 | `GSSimMapIo.advance`: the clock of a map's logic, calling `GSMapIO._flush` only on a tick an event is due. Fatal Contact's client and server loops read the players, the tick, the sides, the eye height and the level mask here unless a class overrides them |

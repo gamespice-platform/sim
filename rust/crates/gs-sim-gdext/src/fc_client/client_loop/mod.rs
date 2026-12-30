@@ -38,7 +38,7 @@ names!(Names {
     overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, arsenal, current_def, knives,
     bind_view, blood, interpolate_frame, probe_replays_before, probe_replays_after, voice, link,
     update_speakers, look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
-    listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, roster_generation, players, unsent, _replay, is_active, is_playing,
+    listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, roster_generation, unsent, _replay, is_active, is_playing,
     frame, replaying, cover_shell_hud, walkers_on_change, shared, sprites, visible, show_weapon,
     set_alive, is_alive, texture, id, make,
     // Settings and rules.
@@ -51,10 +51,10 @@ names!(Names {
     crowd_draw, open, _port_present, crowd_present, crowd_close, present_all, present_remote_paused, _names, _tell, step,
     viewer_id, viewer_team, avatar_height_units, avatar_unit_metres, _figures, close,
     figure_budget_usec, figure_max_wait, follow_events, follow_dirty, _follow_seen, follow, version,
-    follow_team_bodies, config, team_bodies, team_body_dirs, ffa_bodies, is_team_mode, teams, colour, is_spectator,
+    follow_team_bodies, config, team_bodies, team_body_dirs, ffa_bodies, teams, colour, is_spectator,
     _registered_for, team_avatars, team_tint, team_body_a, team_body_b, fp_body, mode, shown_mode,
     // The tick.
-    sample, new, gate_jump, launch, thrown_slot, tick, commands, shot, apply, current_tick, is_running,
+    sample, new, gate_jump, launch, thrown_slot, tick, commands, shot, apply, is_running,
     clock, advance, is_synced, input_tick, client_tick, send_input,
     // The presentation's own frame.
     announcer, pending, next_line, sound_id, _shot_queue, _shot_slice, _bake_ids, _bake_slice, _chat_screen, _chat_frame,
@@ -72,7 +72,7 @@ names!(Names {
     _tick, projectiles, _live, tick_duration, air, bullet_mirrors, count, _mirror_world, combat, _behaviours,
     tick_rate, _until_look, _hidden, _native_for, _make_native, _input_batch, push_own, encode_own, _local_inputs,
     predict_tick, predictor, replays, _last_replay_ticks, _own_command, fill,
-    _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, eye_height, _own_id,
+    _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, _own_id,
     buttons, manager, native, _walk, _seen_dead,
     identity, predicted, latency, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
     moves = "move", fires = "fire", input_copies = "INPUT_COPIES", resent_taps = "RESENT_TAPS_MAX",

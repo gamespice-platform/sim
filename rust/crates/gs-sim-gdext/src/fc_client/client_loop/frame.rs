@@ -328,7 +328,7 @@ impl Inner {
             return;
         }
         self.walkers.set(now);
-        let players = game.clone().call(&k.players, &[]);
+        let players = who::players(&mut game.clone());
         tell(presentation, &k.keep_walkers, &[players]);
     }
 

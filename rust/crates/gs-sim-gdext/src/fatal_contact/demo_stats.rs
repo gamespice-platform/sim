@@ -50,7 +50,6 @@ names!(Keys {
     // The game's.
     map,
     mode,
-    is_team_mode,
     combat,
     trace,
     line_of_sight,
@@ -457,9 +456,7 @@ fn unit(v: Vector3) -> Vector3 {
 
 /// Whether the game's mode has sides.
 fn team_mode(game: &Obj, k: &Keys) -> bool {
-    held::<Object>(game, &k.mode).is_some_and(|mut mode| {
-        mode.has_method(&k.is_team_mode) && mode.call(&k.is_team_mode, &[]).booleanize()
-    })
+    held::<Object>(game, &k.mode).is_some_and(|mode| who::team_mode(&mode))
 }
 
 /// Where the shot's command looks, else the walk's.

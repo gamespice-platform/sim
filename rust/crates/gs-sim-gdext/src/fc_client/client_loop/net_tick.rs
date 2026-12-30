@@ -9,6 +9,7 @@ use godot::classes::Script as GdScriptRes;
 use godot::prelude::*;
 
 use super::{NAMES, Names, Probe, Script, ask, number, tell, usec, yes};
+use crate::fc_tick::who;
 use crate::gs_net::input_path::{encode_ack, keep};
 use crate::gs_net::server_roster::inputs_of;
 use crate::names::{alive, read, read_array, read_dict};
@@ -30,7 +31,6 @@ struct Parts {
     probe: Script,
     cost: Script,
     command: Script,
-    player: Script,
     content: Script,
 }
 
@@ -57,14 +57,14 @@ pub struct GSSimFcClientTick {
 
 #[godot_api]
 impl GSSimFcClientTick {
-    /// Takes the scripts it reads: FcFrameProbe, GSFrameCost, FcNetCommand, FcPlayer and FcContent.
+    /// Takes the scripts it reads: FcFrameProbe, GSFrameCost, FcNetCommand, FcPlayer (no longer read) and FcContent.
     #[func]
     fn setup(
         &mut self,
         probe: Gd<Object>,
         cost: Gd<Object>,
         command: Gd<Object>,
-        player: Gd<Object>,
+        _player: Gd<Object>,
         content: Gd<Object>,
     ) {
         crate::calls::hit("GSSimFcClientTick.setup");
@@ -74,7 +74,6 @@ impl GSSimFcClientTick {
                 probe,
                 cost,
                 command,
-                player,
                 content,
             },
             probe: Probe::default(),
@@ -326,7 +325,7 @@ impl Inner {
             return (places.clone(), *eye);
         }
         let places = self.parts.content.clone().call(&k.weapon_places, &[]);
-        let eye = number(&self.parts.player.clone().call(&k.eye_height, &[]));
+        let eye = who::eye_height();
         *self.shot.borrow_mut() = Some((orders.tick, places.clone(), eye));
         (places, eye)
     }

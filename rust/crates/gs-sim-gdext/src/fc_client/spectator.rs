@@ -3,6 +3,7 @@
 //! prompt and the spectator cameras, the free one included. The client keeps the state other scripts read. Nothing is
 //! bound across a script call.
 
+use crate::fc_tick::who;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
 use godot::classes::{
@@ -15,7 +16,7 @@ names! {
     // The client.
     game, player, hud, killcam, killview, projectile_view, _heard_projectiles, _death_eyes, _free_cam, _roam_look,
     _eye_view_body, _killview_eye_killer, _view_reads_only, _muzzle_of_entity, _on_launched, _on_knocked,
-    _on_detonated, _on_thrown, _stop_death_eyes, _level_mask, _new_free_cam, mouse_drives_view,
+    _on_detonated, _on_thrown, _stop_death_eyes, _new_free_cam, mouse_drives_view,
     // The game and gs-spectate.
     projectiles, spectate, manager, map_io, player_for, is_spectating, is_roaming, can_roam, camera_for, view, mode,
     target, move_free, camera_world, camera_mask, position, look, step, transform,
@@ -255,7 +256,7 @@ impl GSSimFcSpectator {
             me.call(&k._stop_death_eyes, &[]);
             return false;
         }
-        let mask = me.call(&k._level_mask, &[]);
+        let mask = who::level_mask(&me);
         if let Some(pose) = ask::<Transform3D>(eyes, &k.pose, &[mask]) {
             camera.set_global_transform(pose);
         }
@@ -373,7 +374,7 @@ impl GSSimFcSpectator {
                     .map_or(Variant::nil(), |s| s.to_variant()),
                 from.to_variant(),
                 stepped.origin.to_variant(),
-                me.call(&k._level_mask, &[]),
+                who::level_mask(&me),
             ];
             cam.set(&k.position, &clip.call(&k.clip, &args));
         }
@@ -506,7 +507,7 @@ impl GSSimFcSpectator {
                 &k.camera_world,
                 &world.map_or(Variant::nil(), |w| w.to_variant()),
             );
-            let mask = me.call(&k._level_mask, &[]);
+            let mask = who::level_mask(&me);
             manager.set(&k.camera_mask, &mask);
         }
 

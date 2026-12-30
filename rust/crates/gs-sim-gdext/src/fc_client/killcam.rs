@@ -2,14 +2,15 @@
 //! plays, the body record or re-pose, the camera fade at the replay's lens, the HUD left hidden with no screen up and
 //! the solo match's end.
 
+use crate::fc_tick::who;
 use crate::roster_tick::{field, put};
 use godot::classes::{Camera3D, Node, ResourceLoader, Time};
 use godot::prelude::*;
 
 crate::killview_roster::names! {
     game, player, hud, view_model, killcam, killview, winner_reveal, camera, killcam_shots, _offline, _reveal_hid,
-    _killview_eye_killer, _keep_killview_killer_hidden, _replay_lens, _level_mask, _begin_match_end, hide_while_playing,
-    world_mask, players, hz_for, _again, now_fn, record, frame, repose, pose, set_replay_on_screen, is_active,
+    _killview_eye_killer, _keep_killview_killer_hidden, _replay_lens, _begin_match_end, hide_while_playing,
+    world_mask, crowd_players, crowd_hz, record_hz, _again, now_fn, record, frame, repose, pose, set_replay_on_screen, is_active,
     is_playing, visible, match_node, state, update,
 }
 
@@ -62,19 +63,23 @@ impl Killcam {
                 varray![&hud, &view_model],
             );
         }
-        let mask = me.call(&k._level_mask, &[]);
+        let mask = who::level_mask(&me);
         killcam.set(&k.world_mask, &mask);
 
         let now = Time::singleton().get_ticks_usec() as i64;
-        let bodies = game.call(&k.players, &[]);
+        let bodies = who::players(&mut game);
         let count = bodies.try_to::<VarArray>().map_or(0, |a| a.len()) as i64;
         if self.bodies_rate.is_none() {
             self.bodies_rate = load("res://game/fc_killcam_bodies.gd");
         }
-        let hz = self.bodies_rate.as_mut().map_or(0.0, |s| {
-            s.call(&k.hz_for, &[count.to_variant()])
-                .try_to::<f64>()
-                .unwrap_or(0.0)
+        let hz = self.bodies_rate.as_ref().map_or(0.0, |s| {
+            let crowd = field::<i64>(s, &k.crowd_players).unwrap_or(0);
+            let hz = if crowd > 0 && count > crowd {
+                &k.crowd_hz
+            } else {
+                &k.record_hz
+            };
+            field::<f64>(s, hz).unwrap_or(0.0)
         });
         let gap = if hz > 0.0 { (1.0e6 / hz) as i64 } else { 0 };
         let playing = yes(&killcam, &k.is_playing);

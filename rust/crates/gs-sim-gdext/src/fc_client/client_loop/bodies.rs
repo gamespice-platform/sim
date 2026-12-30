@@ -6,6 +6,7 @@ use godot::prelude::*;
 
 use super::hooks::shown_mode;
 use super::{Inner, Names, Script, ask, number, tell, yes};
+use crate::fc_tick::who;
 use crate::names::{alive, read, read_dict};
 use crate::roster_tick::put;
 
@@ -112,7 +113,7 @@ impl Inner {
             .and_then(|v| v.get_camera_3d());
         let thinned = yes(&people, &k.present_lod_enabled);
         self.follow_sides(game);
-        let bodies = game.clone().call(&k.players, &[]);
+        let bodies = who::players(&mut game.clone());
         let count = bodies.try_to::<AnyArray>().map_or(0, |b| b.len());
         if read::<i64>(&people, &k._lod_players) != count as i64 {
             put(&mut people, &k._lod_players, count as i64);
@@ -332,7 +333,7 @@ impl Inner {
         }
         if let Some(mode) = shown_mode(self, game) {
             out.push(mode.instance_id().to_i64().to_variant());
-            out.push(mode.clone().call(&k.is_team_mode, &[]));
+            out.push(who::team_mode(&mode).to_variant());
         }
         let teams: Option<AnyArray> = ask(game, &k.teams, &[]);
         for team in teams.iter().flat_map(AnyArray::iter_shared) {

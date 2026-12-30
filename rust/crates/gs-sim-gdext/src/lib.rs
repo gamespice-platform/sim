@@ -653,6 +653,8 @@ mod frame_tree;
 #[cfg(feature = "volumes")]
 mod map_bombs;
 #[cfg(feature = "movers")]
+mod map_io;
+#[cfg(feature = "movers")]
 mod map_movers;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
 #[cfg(feature = "motor")]

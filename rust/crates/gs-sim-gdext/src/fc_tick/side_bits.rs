@@ -4,7 +4,7 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::classes::Node3D;
 use godot::prelude::*;
 
-use super::{as_object, float, int, object};
+use super::{as_object, float, int, object, who};
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -159,8 +159,7 @@ impl GSSimFcSideBits {
             return Variant::nil();
         };
         let wanted = map.get("spawns").to::<AnyArray>().len();
-        let team_mode =
-            object(&game, "mode").is_some_and(|mut m| m.call("is_team_mode", &[]).booleanize());
+        let team_mode = object(&game, "mode").is_some_and(|m| who::team_mode(&m));
         if object(&spawns, "stages").is_none()
             || entities.is_empty()
             || points.len() != wanted

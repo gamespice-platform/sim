@@ -20,6 +20,8 @@ static GAME: Stock = Stock::new(
     ],
 );
 static PLAYER: Stock = Stock::new("fc_player.gd", &["muzzle_position", "is_alive"]);
+static MODE: Stock = Stock::new("fc_mode.gd", &["is_team_mode"]);
+static CLIENT: Stock = Stock::new("fc_client_hud_and_camera.gd", &["_level_mask"]);
 const TEAM_OF: u32 = 1;
 const TEAMS: u32 = 2;
 const IDS: u32 = 4;
@@ -123,6 +125,46 @@ pub(crate) fn has_sides(game: &mut Gd<Object>) -> bool {
     teams
         .try_to::<AnyArray>()
         .is_ok_and(|teams| !teams.is_empty())
+}
+
+/// Whether `mode` is played in sides.
+pub(crate) fn team_mode(mode: &Gd<Object>) -> bool {
+    if MODE.own(mode) != 0 {
+        return mode.clone().call("is_team_mode", &[]).booleanize();
+    }
+    int(&mode.get("team_count")) >= 2
+}
+
+/// The collision mask of the level (the world and its props) for a client's cameras, 1 without a layout.
+pub(crate) fn level_mask(client: &Gd<Object>) -> Variant {
+    if CLIENT.own(client) != 0 {
+        return client.clone().call("_level_mask", &[]);
+    }
+    let Some(mut layout) = path(client, &["game", "player_stack", "physics", "layout"]) else {
+        return 1i64.to_variant();
+    };
+    let names = ["world", "prop"].map(StringName::from);
+    stock_mask(&layout, &names).map_or_else(
+        || {
+            // Not built yet, or a layer is missing: the layout builds itself or says so.
+            let ids: Array<StringName> = names.iter().cloned().collect();
+            layout.call("mask_of", &[ids.to_variant()])
+        },
+        |mask| mask.to_variant(),
+    )
+}
+
+/// The bits of the named layers of a built layout.
+fn stock_mask(layout: &Gd<Object>, names: &[StringName]) -> Option<i64> {
+    let by_id = layout.get("_by_id").try_to::<AnyDictionary>().ok()?;
+    let layers = layout.get("layers").try_to::<AnyArray>().ok()?;
+    if !layout.get("_built").booleanize() || by_id.len() != layers.len() {
+        return None;
+    }
+    names.iter().try_fold(0, |mask, name| {
+        let layer = as_object(&by_id.get(name)?)?;
+        Some(mask | 1 << int(&layer.get("bit")))
+    })
 }
 
 fn stock_sides(game: &mut Gd<Object>) -> Variant {
