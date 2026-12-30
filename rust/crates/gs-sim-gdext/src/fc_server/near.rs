@@ -7,6 +7,7 @@ use godot::prelude::*;
 use gs_sim_players::zones::{Body, Zones};
 
 use crate::fc_tick::{alive, asks, float, int, object, path, player, vec3};
+use crate::gs_npc_ai::npc;
 use crate::player_state::GSSimPlayerState;
 use crate::player_zones::named;
 
@@ -105,18 +106,17 @@ fn add_monsters(out: &mut VarArray, game: &Gd<Object>, grenades: &Gd<Object>) ->
         return None;
     }
     let mut horde = object(game, "horde")?;
-    let mut spawner = object(&horde, "spawner")?;
-    let near = [grenades.get("_reach_at"), reach.to_variant()];
-    let npcs = spawner.call("npcs_near", &near).try_to::<AnyArray>().ok()?;
-    for npc in npcs.iter_shared() {
-        let entity = int(&horde.call("entity_id_for", std::slice::from_ref(&npc)));
-        let Some(mut npc) = crate::fc_tick::as_object(&npc) else {
-            continue;
-        };
-        if entity == 0 || !npc.call("is_alive", &[]).booleanize() {
+    let spawner = object(&horde, "spawner")?;
+    let at = vec3(&grenades.get("_reach_at"));
+    for npc in npc::living(&spawner) {
+        let feet = npc::position(&npc);
+        if f64::from(feet.distance_squared_to(at)) > reach * reach {
             continue;
         }
-        let feet = vec3(&npc.call("position", &[]));
+        let entity = int(&horde.call("entity_id_for", &[npc.to_variant()]));
+        if entity == 0 {
+            continue;
+        }
         let body = object(&npc, "node").and_then(|node| node.try_cast::<Node3D>().ok());
         let forward = body.map_or(Vector3::FORWARD, |b| {
             -b.get_global_transform().basis.col_c()

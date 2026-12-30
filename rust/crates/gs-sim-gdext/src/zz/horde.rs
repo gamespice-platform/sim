@@ -55,11 +55,8 @@ fn grid_of(horde: &Gd<Object>) -> Option<Gd<GSSimCrowdGrid>> {
     horde.get("crowd").try_to().ok()
 }
 
-fn zombies(horde: &Gd<Object>) -> Option<AnyArray> {
-    object(horde.get("spawner"))?
-        .call("all_npcs", &[])
-        .try_to()
-        .ok()
+fn zombies(horde: &Gd<Object>) -> Vec<Gd<Object>> {
+    object(horde.get("spawner")).map_or_else(Vec::new, |spawner| npc::living(&spawner))
 }
 
 /// A sleeper that has not been woken.
@@ -382,13 +379,7 @@ impl GSSimZzHorde {
             .ok();
         let mut grid = grid.bind_mut();
         grid.grid.clear();
-        let Some(all) = zombies(&horde) else {
-            return;
-        };
-        for zombie in all.iter_shared().filter_map(object) {
-            if !npc::is_alive(&zombie) {
-                continue;
-            }
+        for zombie in zombies(&horde) {
             let at = npc::position(&zombie);
             if f64::from(at.y) < kill_y || !at.is_finite() {
                 continue;
@@ -502,8 +493,8 @@ impl GSSimZzHorde {
         crate::calls::hit("GSSimZzHorde.nearest_zombie");
         let mut best = None;
         let mut gap = f32::INFINITY;
-        for zombie in zombies(&horde)?.iter_shared().filter_map(object) {
-            if !npc::is_alive(&zombie) || sits(&zombie) {
+        for zombie in zombies(&horde) {
+            if sits(&zombie) {
                 continue;
             }
             let off = npc::position(&zombie).distance_to(point);
@@ -519,12 +510,8 @@ impl GSSimZzHorde {
     #[func]
     fn left(&self, horde: Gd<Object>) -> i64 {
         crate::calls::hit("GSSimZzHorde.left");
-        zombies(&horde).map_or(0, |all| {
-            all.iter_shared()
-                .filter_map(object)
-                .filter(|zombie| npc::is_alive(zombie) && !sits(zombie))
-                .count() as i64
-        })
+        let up = zombies(&horde).into_iter().filter(|zombie| !sits(zombie));
+        up.count() as i64
     }
 
     /// The ids of [param survivors] (`ZzHorde._survivors`) alive.
@@ -558,9 +545,7 @@ impl GSSimZzHorde {
         let mut goals = PackedByteArray::new();
         let mut kinds = VarArray::new();
         for &id in ids.as_slice() {
-            let zombie = spawner
-                .clone()
-                .and_then(|mut spawner| object(spawner.call("get_npc", &[id.to_variant()])));
+            let zombie = spawner.as_ref().and_then(|spawner| npc::by_id(spawner, id));
             let kind = zombie
                 .as_ref()
                 .and_then(|zombie| object(zombie.get("def")))

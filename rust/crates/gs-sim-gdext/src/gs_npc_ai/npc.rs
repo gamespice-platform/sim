@@ -3,7 +3,7 @@
 use godot::classes::{Node2D, Node3D};
 use godot::prelude::*;
 
-use crate::names::{held, names, read};
+use crate::names::{held, names, read, read_dict};
 use crate::stock::Stock;
 
 names!(Keys {
@@ -12,6 +12,7 @@ names!(Keys {
     has_target,
     is_alive,
     node,
+    npcs = "_npcs",
     position,
     target_id,
 });
@@ -76,6 +77,24 @@ pub(crate) fn has_target(npc: &Gd<Object>) -> bool {
         }
         !read::<StringName>(npc, &k.target_id).is_empty()
     })
+}
+
+/// `GSNpcSpawner.all_npcs`: every NPC of `spawner` alive, in the order they came.
+pub(crate) fn living(spawner: &Gd<Object>) -> Vec<Gd<Object>> {
+    KEYS.with(|k| read_dict(spawner, &k.npcs))
+        .values_array()
+        .iter_shared()
+        .filter_map(|npc| npc.try_to::<Gd<Object>>().ok())
+        .filter(is_alive)
+        .collect()
+}
+
+/// `GSNpcSpawner.get_npc`.
+pub(crate) fn by_id(spawner: &Gd<Object>, id: i64) -> Option<Gd<Object>> {
+    KEYS.with(|k| read_dict(spawner, &k.npcs))
+        .get(id)?
+        .try_to()
+        .ok()
 }
 
 fn body(k: &Keys, npc: &Gd<Object>) -> Option<Gd<Object>> {
