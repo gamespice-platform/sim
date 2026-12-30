@@ -356,7 +356,7 @@ impl GSSimShots {
     /// Poses the bounds of every set registered with a GSCombatManager, for the projectile sweep (GSSimFlights.tick).
     /// Bounds only: pellets walk in GSSimCombatShots. False, with nothing posed, without a manager.
     #[func]
-    fn pose_manager(&mut self, manager: Option<Gd<Object>>) -> bool {
+    pub(crate) fn pose_manager(&mut self, manager: Option<Gd<Object>>) -> bool {
         crate::calls::hit("GSSimShots.pose_manager");
         self.rest.clear();
         self.info.clear();

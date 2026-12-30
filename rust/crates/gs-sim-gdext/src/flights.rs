@@ -646,7 +646,13 @@ impl GSSimFlights {
     /// How they bounce: speed kept into the surface and along it, the speed they stop below on a floor, and the bounces
     /// they stop after (0 for no limit).
     #[func]
-    fn set_bounce(&mut self, bounce: f64, friction: f64, rest_speed: f64, max_bounces: i64) {
+    pub(crate) fn set_bounce(
+        &mut self,
+        bounce: f64,
+        friction: f64,
+        rest_speed: f64,
+        max_bounces: i64,
+    ) {
         crate::calls::hit("GSSimFlights.set_bounce");
         self.bounce = Bounce {
             bounce,
@@ -810,7 +816,7 @@ impl GSSimFlights {
     /// [param blocked].
     #[allow(clippy::too_many_arguments)]
     #[func(gd_self)]
-    fn fly(
+    pub(crate) fn fly(
         mut this: Gd<Self>,
         delta: f64,
         gravity: f64,

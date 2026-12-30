@@ -5,6 +5,7 @@ use godot::prelude::*;
 
 use super::tick_cost::GSSimFcTickCost;
 use super::{Inner, Script, ask, tell, usec, yes};
+use crate::fc_client::offline_bots;
 use crate::names::{alive, read};
 use crate::roster_tick::put;
 
@@ -113,10 +114,15 @@ impl Inner {
         let Some(game) = alive::<Object>(client, &k.game) else {
             return;
         };
-        let offline_bots = alive::<Object>(client, &k._offline_bots);
+        let commander = alive::<Object>(client, &k._offline_bots);
         let started = usec();
-        if offline_bots.is_some() && !read_bots(client, k).is_empty() {
-            tell(client, &k._drive_bots, &[]);
+        if commander.is_some() && !read_bots(client, k).is_empty() {
+            let scripts = offline_bots::Scripts {
+                bots: &self.parts.bots,
+                threads: &self.parts.bot_threads,
+                spacing: &self.parts.bot_spacing,
+            };
+            offline_bots::drive(client, &game, &scripts);
         }
         self.probe.add("bots", started);
         let started = usec();
@@ -131,7 +137,7 @@ impl Inner {
                 &[player.to_variant(), command.clone(), fire.clone()],
             );
         }
-        let commands = match offline_bots {
+        let commands = match commander {
             Some(mut bots) => {
                 let id = player.map_or(-1, |p| read::<i64>(&p, &k.player_id));
                 let args = [

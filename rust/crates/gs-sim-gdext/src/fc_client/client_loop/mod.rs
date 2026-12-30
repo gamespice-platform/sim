@@ -30,7 +30,7 @@ names!(Names {
     hud, game, presentation, player, bridge, net, extras, platform, ragdolls, killview, killcam, solo_killview, view_model,
     mouse_capture_override,
     // Its methods, called for events and by a client script of a developer's own.
-    _menu_open, _watch_draw, _report_position, _drive_bots, _touch_on, _present_flashlights, _face_a_respawn, _read_fire,
+    _menu_open, _watch_draw, _report_position, _touch_on, _present_flashlights, _face_a_respawn, _read_fire,
     own_body_mode, is_roaming, mouse_drives_view, props_on_e, right_mouse_aims, camera_position,
     // The tick budget.
     _native, shed_now, shed_slow_frames, max_steps, _say_behind, tiers, load_scale,
@@ -170,6 +170,8 @@ pub(super) struct Parts {
     pub(super) cost: Script,
     pub(super) budget: Script,
     pub(super) bots: Script,
+    pub(super) bot_threads: Script,
+    pub(super) bot_spacing: Script,
     pub(super) player: Script,
     pub(super) figure: Script,
     pub(super) shot_class: Script,
@@ -210,6 +212,8 @@ impl Parts {
             cost: part(given, "cost")?,
             budget: part(given, "budget")?,
             bots: part(given, "bots")?,
+            bot_threads: part(given, "bot_threads")?,
+            bot_spacing: part(given, "bot_spacing")?,
             player: part(given, "player")?,
             figure: part(given, "figure")?,
             shot_class: part(given, "shot_class")?,

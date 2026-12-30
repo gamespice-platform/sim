@@ -4,6 +4,12 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::{as_object, float, int, object, vec3};
+use crate::flights::GSSimFlights;
+use crate::shots::GSSimShots;
+
+/// A fused grenade's bounce without `sv_grenade_*` rules: the speed kept into the surface and along it, the speed it stops
+/// below on a floor, and the bounces it stops after. Low into it (rubber otherwise), higher along it (it rolls on).
+const PLAIN_BOUNCE: (f64, f64, f64, i64) = (0.35, 0.7, 1.2, 12);
 
 /// Fatal Contact's world tick.
 #[derive(GodotClass)]
@@ -126,6 +132,74 @@ impl GSSimFcWorld {
             }
         }
         layer.emit_signal("detonated", &[at.to_variant(), spawn.to_variant()]);
+    }
+
+    /// Flies every projectile of `layer` (fc_projectiles.gd) one tick and sets off the ones that are due, last launched
+    /// first. They have all moved before the first goes off; one that ended the round cleared the list.
+    #[func]
+    fn fly(&self, mut layer: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimFcWorld.fly");
+        let Ok(live) = layer.get("_live").try_to::<AnyArray>() else {
+            return;
+        };
+        let (Some(mut rows), Ok(bounds)) = (
+            object(&layer, "_rows"),
+            layer.get("_bounds").try_to::<Gd<GSSimShots>>(),
+        ) else {
+            return;
+        };
+        let Ok(mut flights) = rows.get("native").try_to::<Gd<GSSimFlights>>() else {
+            return;
+        };
+        let combat = object(&layer, "_combat");
+        let mut posing = bounds.clone();
+        let posed = posing.bind_mut().pose_manager(combat.clone());
+        let mut damp = 1.0;
+        let rules =
+            object(&layer, "grenade_rules").filter(|_| layer.get("_rules_bounce").booleanize());
+        if let Some(rules) = rules {
+            flights.bind_mut().set_bounce(
+                float(&rules.get("bounce")),
+                float(&rules.get("friction")),
+                float(&rules.get("rest_speed")),
+                float(&rules.get("max_bounces")) as i64,
+            );
+            let damping = float(&rules.get("damping"));
+            if damping > 0.0 {
+                damp = (-damping * delta).exp();
+            }
+        } else {
+            let (bounce, friction, rest_speed, max_bounces) = PLAIN_BOUNCE;
+            flights
+                .bind_mut()
+                .set_bounce(bounce, friction, rest_speed, max_bounces);
+        }
+        let trace = combat.and_then(|c| object(&c, "trace"));
+        // `_blocked` asks this one: a trace with a script of its own (a map's or a mod's).
+        rows.set("_trace", &trace.to_variant());
+        let acts = GSSimFlights::fly(
+            flights,
+            delta,
+            float(&layer.get("_gravity")),
+            damp,
+            posed.then_some(bounds),
+            trace,
+            rows.get("_blocked_fn")
+                .try_to()
+                .unwrap_or_else(|_| Callable::invalid()),
+        );
+        rows.set("_trace", &Variant::nil());
+        for act in acts.as_slice().as_chunks::<2>().0 {
+            let Some(flying) = usize::try_from(act[0]).ok().and_then(|at| live.get(at)) else {
+                return;
+            };
+            if let Some(mut body) = as_object(&flying) {
+                let at = body.get("position");
+                layer.call("_detonate", &[flying.clone(), at]);
+                body.call("leave", &[]);
+            }
+            live.to_variant().call("erase", &[flying]);
+        }
     }
 
     /// The prop asks clients sent since the last tick. `props` is fc_props.gd, whose `act` is the rule.

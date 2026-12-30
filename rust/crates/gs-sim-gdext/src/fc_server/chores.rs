@@ -127,6 +127,25 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
     rows.push(&row(look, made.get("fire").is_some_and(|v| v.booleanize())));
 }
 
+/// Each of `players` that is held still: its brain in `minds` forgets that it pushed and did not move.
+pub(crate) fn rest(players: &AnyArray, minds: &AnyArray) {
+    for (player, mind) in players.iter_shared().zip(minds.iter_shared()) {
+        let (Ok(player), Ok(mind)) = (player.try_to::<Gd<Object>>(), mind.try_to::<Gd<Object>>())
+        else {
+            continue;
+        };
+        let Some(mut brain) = object(&mind, "brain") else {
+            continue;
+        };
+        let Some(mut controller) = object(&player, "controller") else {
+            continue;
+        };
+        if held_still(&mut controller) {
+            brain.call("ride_ended", &[true.to_variant()]);
+        }
+    }
+}
+
 #[godot_api]
 impl GSSimFcChores {
     /// A bot held still pushes and does not move: its brain forgets that, or every held bot reports itself stranded.
@@ -134,22 +153,7 @@ impl GSSimFcChores {
     #[func]
     fn rest_held(&self, players: AnyArray, minds: AnyArray) {
         crate::calls::hit("GSSimFcChores.rest_held");
-        for (player, mind) in players.iter_shared().zip(minds.iter_shared()) {
-            let (Ok(player), Ok(mind)) =
-                (player.try_to::<Gd<Object>>(), mind.try_to::<Gd<Object>>())
-            else {
-                continue;
-            };
-            let Some(mut brain) = object(&mind, "brain") else {
-                continue;
-            };
-            let Some(mut controller) = object(&player, "controller") else {
-                continue;
-            };
-            if held_still(&mut controller) {
-                brain.call("ride_ended", &[true.to_variant()]);
-            }
-        }
+        rest(&players, &minds);
     }
 
     /// What each riding bot of `ids` does in its seat, as rows for `GSSimVehicleMatch.crew`: `[id, seat, vehicle,
