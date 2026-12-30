@@ -4,6 +4,7 @@
 //! the first two run here instead ([`super::player_work`]).
 
 use super::player_work::Direct;
+use crate::net_tables::identity as identity_of;
 use godot::prelude::*;
 
 /// What [`GSSimNetServerTick::offer`] did with an input.
@@ -126,7 +127,7 @@ fn owned_by(registry: &mut Gd<Object>, peer: &Variant) -> Vec<Gd<Object>> {
     // Copied: `get_identity` drops a freed entity from the table as it finds it.
     let ids: Vec<Variant> = ids.iter_shared().collect();
     ids.iter()
-        .filter_map(|id| object(&registry.call("get_identity", std::slice::from_ref(id))))
+        .filter_map(|id| object(&identity_of(registry, id)))
         .collect()
 }
 
@@ -176,7 +177,7 @@ fn apply(registry: &mut Gd<Object>, peer: &Variant, input: &mut Gd<Object>, tick
 
 /// Whether the table of [param registry] still holds [param identity] under its own id.
 fn registered(registry: &mut Gd<Object>, identity: &Gd<Object>) -> bool {
-    let held = registry.call("get_identity", &[identity.get("net_id")]);
+    let held = identity_of(registry, &identity.get("net_id"));
     object(&held).is_some_and(|held| held.instance_id() == identity.instance_id())
 }
 
@@ -528,7 +529,7 @@ impl GSSimNetServerTick {
             return;
         };
         for index in (1..rows.len()).step_by(2) {
-            let held = registry.call("get_identity", &[rows.at(index - 1)]);
+            let held = identity_of(&mut registry, &rows.at(index - 1));
             if let Some(identity) = object(&held) {
                 queue_one(&mut manager, &identity, tick, &rows.at(index));
             }

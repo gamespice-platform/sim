@@ -93,7 +93,7 @@ fn name(text: &str) -> Variant {
 
 /// Whether the simulated latency kept the call for later.
 fn delayed(manager: &Gd<Object>, method: &str, args: &[Variant]) -> bool {
-    let Some(mut latency) = object(manager, "latency") else {
+    let Some(latency) = object(manager, "latency") else {
         return false;
     };
     if crate::game_frame::num(&latency, "_effective") <= 0.0 {
@@ -105,7 +105,7 @@ fn delayed(manager: &Gd<Object>, method: &str, args: &[Variant]) -> bool {
     }
     let later = Callable::from_object_method(manager, method).to_variant();
     let later = later.call("bindv", &[bound.to_variant()]);
-    latency.call("hold", &[later]);
+    crate::net_latency::hold(&latency, &later);
     true
 }
 

@@ -47,7 +47,7 @@ impl GSSimNetCore {
                 Some(Err(_)) => {}
             }
         }
-        let found = owner.call("_observer_for", &[peer_id.to_variant()]);
+        let found = crate::net_tables::observer(owner, &peer_id.to_variant());
         let entity = found.try_to::<Gd<Object>>().ok();
         self.observers
             .by_peer

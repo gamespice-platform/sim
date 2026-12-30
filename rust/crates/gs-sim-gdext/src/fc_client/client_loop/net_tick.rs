@@ -132,10 +132,10 @@ impl GSSimFcClientTick {
 /// A client drives its own clock (gs-net's `auto_tick` off), so held snapshots would wait for ever without this.
 pub(super) fn release(bridge: &Script, delta: f64, k: &Names) {
     let latency = alive::<Object>(bridge, &k.net).and_then(|net| alive::<Object>(&net, &k.latency));
-    if let Some(latency) = latency
-        && ask(&latency, &k.busy, &[]).unwrap_or(false)
+    if let Some(mut latency) = latency
+        && crate::net_latency::busy(&latency)
     {
-        tell(&latency, &k.advance, &[delta.to_variant()]);
+        crate::net_latency::advance(&mut latency, delta);
     }
 }
 

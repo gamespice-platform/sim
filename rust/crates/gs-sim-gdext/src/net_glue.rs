@@ -3,6 +3,8 @@
 //! or answers with what it built. Scripts whose static functions are needed (`GSResult`, the log)
 //! are handed in, so no path into gs-net is spelled here.
 
+use crate::game_frame::obj;
+use crate::net_tables;
 use godot::classes::{ClassDb, Time};
 use godot::prelude::*;
 
@@ -410,36 +412,45 @@ impl GSSimNetGlue {
     ) -> i64 {
         crate::calls::hit("GSSimNetGlue.send_ranked");
         let mut manager = manager;
-        manager.call("_ledger_off", &[]);
+        if manager.get("_ledger_live").booleanize() {
+            manager.call("_ledger_off", &[]);
+        }
         let started = usec();
         let mut to = Vec::new();
         let peers = manager.get("_peers");
-        let budget = manager.get("budget");
-        let messages = manager.get("messages");
+        let (Some(mut budget), Some(messages)) =
+            (obj(&manager, "budget"), obj(&manager, "messages"))
+        else {
+            return 0;
+        };
         for i in 0..len(&peers) {
             let peer_id = int(&at(&peers, i));
             let peer = peer_id.to_variant();
             if phase >= 0 && peer_id.rem_euclid(period) != phase {
                 continue;
             }
-            budget.call("begin_tick", std::slice::from_ref(&peer));
-            let ordered = ranked(&mut manager, &peer, &identities, &context);
+            net_tables::begin_tick(&mut budget, &peer);
+            let ordered = net_tables::ranked(&manager, &peer, &identities, &context);
             let mut lead = Vector2i::new(lead_none as i32, -1);
             let buffer = manager
                 .get("_input_buffers")
                 .call("get", std::slice::from_ref(&peer));
             if !buffer.is_nil() {
-                lead = buffer.call("take_lead_sample", &[]).to::<Vector2i>();
+                lead = Vector2i::new(
+                    int(&prop(&buffer, "_lead_min")) as i32,
+                    int(&prop(&buffer, "_lead_input_tick")) as i32,
+                );
+                set_prop(&buffer, "_lead_min", &lead_none.to_variant());
+                set_prop(&buffer, "_lead_input_tick", &(-1_i64).to_variant());
             }
-            let supports = |feature: &Variant| {
-                messages
-                    .call("peer_supports", &[peer.clone(), feature.clone()])
-                    .booleanize()
-            };
+            let supports =
+                |feature: &Variant| net_tables::peer_supports(&messages, &peer, int(feature));
             let leads = i64::from(lead.x) != lead_none && supports(&feature_input_lead);
             let ring = manager
-                .call("acked_ring", std::slice::from_ref(&peer))
-                .to::<PackedInt64Array>();
+                .get("_acked_rings")
+                .call("get", std::slice::from_ref(&peer))
+                .try_to::<PackedInt64Array>()
+                .unwrap_or_default();
             let ack = int(&manager
                 .get("_acks")
                 .call("get", &[peer.clone(), 0.to_variant()]));
@@ -453,7 +464,7 @@ impl GSSimNetGlue {
                     ack,
                     i64::from(wired),
                     i64::from(supports(&feature_unchanged_runs)),
-                    int(&budget.call("remaining", std::slice::from_ref(&peer))),
+                    net_tables::remaining(&mut budget, &peer),
                     i64::from(leads),
                     i64::from(lead.x),
                     i64::from(lead.y),
@@ -461,7 +472,7 @@ impl GSSimNetGlue {
                 ][..],
             );
             info.extend_array(&ring);
-            let record = budget.call("for_peer", std::slice::from_ref(&peer));
+            let record = net_tables::for_peer(&mut budget, &peer).to_variant();
             core.call(
                 "submit_peer",
                 &[
@@ -518,7 +529,7 @@ impl GSSimNetGlue {
             .call("get", &[peer_id.to_variant()]);
         if !owned.is_nil() {
             for i in 0..len(&owned) {
-                let identity = registry.call("get_identity", &[at(&owned, i)]);
+                let identity = net_tables::identity(&mut registry, &at(&owned, i));
                 if !identity.is_nil() {
                     out.call("append", &[identity]);
                 }
@@ -641,7 +652,7 @@ impl GSSimNetGlue {
 
     /// Tells the interpolator's core of a config change at run time (a cvar).
     #[func]
-    fn match_config(&mut self, native: Variant, mut config: Gd<Object>) {
+    fn match_config(&mut self, native: Variant, config: Gd<Object>) {
         crate::calls::hit("GSSimNetGlue.match_config");
         let float = |v: Variant| v.try_to::<f64>().unwrap_or_default();
         let distance = float(config.get("teleport_distance"));
@@ -668,7 +679,7 @@ impl GSSimNetGlue {
             &[
                 now.adaptive.to_variant(),
                 (now.tick_rate as f64).to_variant(),
-                float(config.call("ticks_per_snapshot", &[])).to_variant(),
+                (net_tables::ticks_per_snapshot(&config) as f64).to_variant(),
                 now.extrapolation.to_variant(),
                 now.ease_max.to_variant(),
                 now.ease_sec.to_variant(),
@@ -713,79 +724,6 @@ impl GSSimNetGlue {
     }
 }
 
-/// The entities the game's strategy wants `peer` sent, in order, within both caps.
-fn ranked(
-    manager: &mut Gd<Object>,
-    peer: &Variant,
-    identities: &Variant,
-    context: &Variant,
-) -> Variant {
-    let interest = manager.get("interest");
-    let observer = manager.call("_observer_for", std::slice::from_ref(peer));
-    let mut relevant = interest.call(
-        "relevant_for",
-        &[
-            observer.clone(),
-            identities.clone(),
-            peer.clone(),
-            context.clone(),
-        ],
-    );
-    if interest.call("thins", &[]).booleanize() {
-        let kept = empty_like(identities);
-        interest.call(
-            "thin_into",
-            &[
-                kept.clone(),
-                observer.clone(),
-                relevant,
-                peer.clone(),
-                context.clone(),
-            ],
-        );
-        relevant = kept;
-    }
-    let scores = interest.call(
-        "scores_for",
-        &[observer.clone(), relevant.clone(), context.clone()],
-    );
-    let config = manager.get("config");
-    // Both caps at once (`GSNetConfig.entity_cap`), by prioritise, which pins always_relevant.
-    relevant = interest.call(
-        "prioritise",
-        &[
-            observer.clone(),
-            relevant,
-            config.call("entity_cap", &[]),
-            context.clone(),
-            peer.clone(),
-            scores.clone(),
-        ],
-    );
-    relevant = manager
-        .get("budget")
-        .call("accumulate", &[peer.clone(), relevant, scores]);
-    let limit = int(&prop(&config, "peer_send_budget"));
-    if limit <= 0 || len(&relevant) <= limit {
-        return relevant;
-    }
-    // The first `limit`, and every later one the observer's owner owns; those left out keep their
-    // accumulated priority and lead a later snapshot.
-    let kept = empty_like(identities);
-    let owner = if observer.is_nil() {
-        -1
-    } else {
-        int(&prop(&observer, "owner_peer_id"))
-    };
-    for i in 0..len(&relevant) {
-        let identity = at(&relevant, i);
-        if i < limit || (owner > 0 && int(&prop(&identity, "owner_peer_id")) == owner) {
-            kept.call("append", &[identity]);
-        }
-    }
-    kept
-}
-
 /// Sends one peer's build (a `finish_snapshot` result) and records it.
 fn apply_built(
     manager: &mut Gd<Object>,
@@ -796,8 +734,10 @@ fn apply_built(
     unreliable: i64,
 ) {
     let peer = peer_id.to_variant();
-    let budget = manager.get("budget");
-    let record = budget.call("for_peer", std::slice::from_ref(&peer));
+    let Some(mut budget) = obj(manager, "budget") else {
+        return;
+    };
+    let record = net_tables::for_peer(&mut budget, &peer).to_variant();
     for (name, from) in [
         ("starved_this_tick", 3),
         ("total_starved", 3),
@@ -828,7 +768,7 @@ fn apply_built(
         );
         let largest = int(&manager.get("largest_part_bytes")).max(size);
         manager.set("largest_part_bytes", &largest.to_variant());
-        budget.call("note_packet", &[peer.clone(), size.to_variant()]);
+        net_tables::note_packet(&mut budget, &peer, size);
         let count = counts.as_slice().get(index as usize).copied().unwrap_or(0);
         stats.call("note_sent", &[size.to_variant(), count.to_variant()]);
         probe.call(

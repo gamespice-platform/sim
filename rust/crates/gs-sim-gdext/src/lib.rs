@@ -492,6 +492,8 @@ mod net_frame;
 mod net_glue;
 #[cfg(feature = "net_history")]
 mod net_history;
+#[cfg(feature = "net_core")]
+mod net_latency;
 #[cfg(feature = "net_pack")]
 mod net_pack;
 #[cfg(feature = "net_core")]
@@ -525,6 +527,8 @@ mod net_pull_views;
 mod net_rest;
 #[cfg(feature = "net_pack")]
 mod net_sync;
+#[cfg(feature = "net_core")]
+mod net_tables;
 #[cfg(all(feature = "motor", feature = "net_core"))]
 mod net_unsent;
 #[cfg(feature = "npc_ai_sched")]

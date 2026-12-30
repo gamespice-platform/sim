@@ -9,6 +9,8 @@ use godot::classes::Time;
 use godot::prelude::*;
 use gs_sim_snapshot::Reader;
 
+use crate::net_tables::identity as identity_of;
+
 use super::server_roster::{queue_one, reconcile_one};
 
 // As the manager's constants of the same names.
@@ -230,7 +232,7 @@ fn queue_predicted(manager: &mut Gd<Object>, batch: &mut Gd<Object>, tick: i64) 
         return;
     };
     for index in (1..rows.len()).step_by(2) {
-        let held = registry.call("get_identity", &[rows.at(index - 1)]);
+        let held = identity_of(&mut registry, &rows.at(index - 1));
         if let Some(identity) = object(&held) {
             queue_one(manager, &identity, tick, &rows.at(index));
         }
@@ -247,13 +249,13 @@ impl GSSimNetReceive {
     #[func]
     fn admit(&self, mut manager: Gd<Object>, tick: i64) -> Variant {
         crate::calls::hit("GSSimNetReceive.admit");
-        let (Some(mut stats), Some(mut config)) =
+        let (Some(mut stats), Some(config)) =
             (member(&manager, "stats"), member(&manager, "config"))
         else {
             return Variant::nil();
         };
         // Every time: a client adopts the server's tick rate after it started.
-        let interval = config.call("ticks_per_snapshot", &[]);
+        let interval = crate::net_tables::ticks_per_snapshot(&config).to_variant();
         stats.set("snapshot_interval_ticks", &interval);
         // Once per tick, not per part.
         if let Ok(mut seen) = manager.get("_seen_ticks").try_to::<Array<i64>>()
@@ -337,7 +339,7 @@ impl GSSimNetReceive {
             let Some([net_id, behaviour_count]) = read(&mut reader, [id_bits, 6]) else {
                 return parse("Truncated snapshot entry.");
             };
-            let held = registry.call("get_identity", &[net_id.to_variant()]);
+            let held = identity_of(&mut registry, &net_id.to_variant());
             let Some(identity) = object(&held) else {
                 // Not spawned yet or already despawned; the body cannot be skipped without its declarations.
                 if !registry
@@ -395,7 +397,7 @@ impl GSSimNetReceive {
         }
         // What the batch does not hold: an entity whose script reads its own state.
         for &net_id in out.as_slice().iter().skip(3) {
-            let held = registry.call("get_identity", &[net_id.to_variant()]);
+            let held = identity_of(&mut registry, &net_id.to_variant());
             let Some(identity) = object(&held) else {
                 continue;
             };

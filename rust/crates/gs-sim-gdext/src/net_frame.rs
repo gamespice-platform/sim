@@ -6,13 +6,17 @@ use crate::game_frame::{num as number, obj as object};
 use crate::net_clock_frame::{receive_slip, received, render_alpha, synced};
 use crate::net_glue::{add, at, empty_like, flag, int, len, prop, usec, whole};
 use crate::net_packets::{note_probe, roll};
-use godot::classes::Time;
+use crate::net_tables;
+use godot::classes::{Os, Time};
 use godot::prelude::*;
 
 /// What a hold of no seconds comes to: never.
 const NO_HOLD: i64 = 1 << 30;
 /// `begin_snapshot`'s read mode: the core reads every property from its behaviour itself.
 const READS_NATIVE: i64 = 1;
+
+/// `GSNetConfig.MAX_SNAPSHOT_PARTS`: the most parts the wire can number.
+const MOST_PARTS: i64 = 16;
 
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
@@ -103,7 +107,7 @@ fn predict(manager: &mut Gd<Object>, clock: &Gd<Object>, tick: i64, input: &Vari
             add(manager, "_held_ticks", 1);
         }
     }
-    let list = registry.call("predicted", &[]);
+    let list = net_tables::predicted(&mut registry);
     let duration = 1.0 / number(clock, "tick_rate");
     let mut args = vec![list, tick.to_variant(), duration.to_variant()];
     if !predicted.is_nil() {
@@ -114,12 +118,34 @@ fn predict(manager: &mut Gd<Object>, clock: &Gd<Object>, tick: i64, input: &Vari
     add(manager, "_perf_client_ticks", 1);
 }
 
-/// The threads asked for: only a config that wants any asks the script how many there are.
-fn workers(manager: &mut Gd<Object>, config: &Gd<Object>) -> i64 {
-    if whole(config, "snapshot_workers") == 0 {
+/// gs-core's `GSParallel`, whose `auto_max` caps the automatic count.
+const PARALLEL: &str = "res://addons/gs_core/core/gs_parallel.gd";
+
+thread_local! {
+    /// The processors, read once (the engine reads /sys for every call), and the script that holds the cap.
+    static MACHINE: (i64, Option<Gd<godot::classes::Script>>) = (
+        i64::from(Os::singleton().get_processor_count()).max(1),
+        godot::tools::try_load::<godot::classes::Script>(PARALLEL).ok(),
+    );
+}
+
+/// The threads the core builds this snapshot on (`GSParallel.resolve_workers`); 0 is the calling one.
+fn workers(config: &Gd<Object>) -> i64 {
+    let wanted = whole(config, "snapshot_workers");
+    if wanted == 0 || cfg!(target_family = "wasm") {
         return 0;
     }
-    int(&manager.call("_snapshot_workers", &[]))
+    MACHINE.with(|(cores, parallel)| match (*cores, wanted) {
+        (..=1, _) => 0,
+        (_, 0..) => wanted,
+        _ => {
+            let most = parallel
+                .as_ref()
+                .map_or(0, |script| int(&script.get("auto_max")));
+            let spare = (cores - 1).max(1);
+            if most == 0 { spare } else { spare.min(most) }
+        }
+    })
 }
 
 /// Keeps every entity's position as it is now, or lets it go, for a strategy a game replaced.
@@ -158,17 +184,15 @@ impl GSSimNetFrame {
     #[func]
     fn step(&self, mut manager: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimNetFrame.step");
-        let delta = delta.to_variant();
-        if let Some(mut latency) = object(&manager, "latency") {
-            let waiting = latency.get("_queue").booleanize();
-            if waiting || number(&latency, "_effective") > 0.0 {
-                latency.call("advance", std::slice::from_ref(&delta));
-            }
+        if let Some(mut latency) = object(&manager, "latency")
+            && crate::net_latency::busy(&latency)
+        {
+            crate::net_latency::advance(&mut latency, delta);
         }
         let Some(mut clock) = object(&manager, "clock") else {
             return;
         };
-        let ticks = int(&clock.call("advance", &[delta]));
+        let ticks = int(&clock.call("advance", &[delta.to_variant()]));
         for _ in 0..ticks {
             let run = if flag(&manager, "is_server") {
                 "server_tick"
@@ -184,7 +208,7 @@ impl GSSimNetFrame {
     #[func]
     fn server_tick(&self, mut manager: Gd<Object>, tick: i64, mut costs: Gd<Object>) {
         crate::calls::hit("GSSimNetFrame.server_tick");
-        let (Some(mut clock), Some(mut registry), Some(mut config), Some(mut roster)) = (
+        let (Some(mut clock), Some(mut registry), Some(config), Some(mut roster)) = (
             object(&manager, "clock"),
             object(&manager, "registry"),
             object(&manager, "config"),
@@ -198,8 +222,8 @@ impl GSSimNetFrame {
             let at = whole(&clock, "tick").max(tick);
             put_whole(&mut clock, "tick", at);
         }
-        let identities = registry.call("all", &[]);
-        let simulating = registry.call("simulated", std::slice::from_ref(&identities));
+        let identities = net_tables::all(&mut registry);
+        let simulating = net_tables::simulated(&mut registry, &identities);
         let table = registry.get("_changes");
 
         let input_started = usec();
@@ -237,7 +261,7 @@ impl GSSimNetFrame {
             "still_registered",
             &[registry.to_variant(), identities, table],
         );
-        let period = int(&config.call("ticks_per_snapshot", &[]));
+        let period = net_tables::ticks_per_snapshot(&config);
         let simulated = usec();
         add(&mut manager, "_perf_server_sim_usec", simulated - started);
         charge(
@@ -323,7 +347,7 @@ impl GSSimNetFrame {
         // snapshot held, plus what re-anchoring moved that the drawing has not followed yet.
         let base = received(&clock) as f64 + alpha.clamp(-1.0, 2.0);
         let time = base + receive_slip(&clock, -1.0, -1.0);
-        let identities = registry.call("all", &[]);
+        let identities = net_tables::all(&mut registry);
         interpolator.call(
             "draw_frame",
             &[
@@ -385,7 +409,7 @@ impl GSSimNetFrame {
     ) {
         crate::calls::hit("GSSimNetFrame.send_snapshots");
         put_whole(&mut manager, "_last_snapshot_tick", tick);
-        let (Some(mut config), Some(mut budget), Some(mut interest)) = (
+        let (Some(config), Some(mut budget), Some(mut interest)) = (
             object(&manager, "config"),
             object(&manager, "budget"),
             object(&manager, "interest"),
@@ -441,9 +465,9 @@ impl GSSimNetFrame {
             }
         }
         core.call("set_interest", &[ranking.to_variant()]);
-        let every = int(&config.call("ticks_per_snapshot", &[]));
+        let every = net_tables::ticks_per_snapshot(&config);
         let window = whole(&config, "ack_window_snapshots") * every;
-        let threads = workers(&mut manager, &config);
+        let threads = workers(&config);
         let asked = PackedInt64Array::from(
             &[
                 tick,
@@ -454,7 +478,7 @@ impl GSSimNetFrame {
                 shared,
                 READS_NATIVE,
                 i64::from(ranks),
-                int(&config.call("snapshot_part_cap", &[])),
+                net_tables::part_cap(&config, MOST_PARTS),
             ][..],
         );
         core.call("begin_snapshot", &[identities.clone(), asked.to_variant()]);
@@ -491,7 +515,7 @@ impl GSSimNetFrame {
         unreliable: i64,
     ) {
         crate::calls::hit("GSSimNetFrame.ledger_apply");
-        let (Some(mut config), Some(mut interest), Some(mut stats)) = (
+        let (Some(config), Some(mut interest), Some(mut stats)) = (
             object(&manager, "config"),
             object(&manager, "interest"),
             object(&manager, "stats"),
@@ -514,7 +538,7 @@ impl GSSimNetFrame {
         }
         let caps = row(4);
         if !caps.is_empty() {
-            let cap = config.call("entity_cap", &[]);
+            let cap = net_tables::entity_cap(&config).to_variant();
             for capped in caps.as_slice().chunks_exact(2) {
                 interest.call(
                     "note_cap",

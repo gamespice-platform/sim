@@ -347,3 +347,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 344 | `GSSimDeliveryHazards.step`: a whole tick of the stage hazards of Dangerous Delivery, calling `_strike`, `_setup_sites` and `_warn` of the script that owns them. |
 | 345 | `GSSimDeliveryDrive.gauge`: gear, rpm, redline, idle and whether it shifts, as one dictionary for the HUD and the sound. |
 | 346 | `GSSimDeliveryTick.trips_due`: the drivers on a trip that somebody plays. `GSSimDeliveryStandIns.tune` reads the bot settings of the game itself and no longer calls `stand_in_skill`. |
+| 347 | `GSSimNetLatency` (the packets `cl_latency_baseline` holds) and `GSSimNetTables` (what the tick and the snapshot ask of the registry, the settings and the per-peer budget of GameSpice Net). `GSSimNetFrame` settles the worker count itself; it no longer calls `_snapshot_workers`. |

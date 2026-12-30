@@ -74,7 +74,7 @@ names!(Names {
     local_inputs, push, oldest, predict_tick, predictor, replays, _last_replay_ticks, _own_command, fill,
     _shot_targets, _roster, roster, _registry, _stale, _known, registry, weapon_places, eye_height, _own_id,
     buttons, manager, native, _walk, _seen_dead,
-    identity, predicted, latency, busy, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
+    identity, predicted, latency, delaying, _send_held, max_unlag_ms, _shown_id, _shown_style, style,
     moves = "move", fires = "fire", input_copies = "INPUT_COPIES", resent_taps = "RESENT_TAPS_MAX",
 });
 
