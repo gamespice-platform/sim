@@ -18,6 +18,7 @@ mod hulls;
 mod killview;
 mod late;
 mod net;
+mod players_call;
 mod rides;
 mod roles;
 mod side_bits;
