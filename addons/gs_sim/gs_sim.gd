@@ -381,6 +381,7 @@ const MODULES := {
 	&"body_mirror": &"GSSimBodyMirror",
 	&"vehicle_pads": &"GSSimVehiclePads",
 	&"vehicle_wreck": &"GSSimVehicleWreckClock",
+	&"vehicle_mind": &"GSSimVehicleMind",
 	&"trailer_roll": &"GSSimTrailerRoll",
 	&"zone_weather": &"GSSimZoneWeather",
 	&"road_conditions": &"GSSimRoadConditions",

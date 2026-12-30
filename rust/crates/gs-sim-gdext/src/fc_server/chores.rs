@@ -1,7 +1,7 @@
 //! Walks of Fatal Contact's roster that a script used to make: the held bots' brains told to forget they stood still,
 //! the motor rows rewritten for players a script wrote after the batch ran, and the riding bots' minds asked.
 
-use godot::builtin::{AnyArray, VariantType};
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use crate::roster_tick::{field, put};
@@ -49,7 +49,7 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
         return;
     };
     let row = |look: Variant, fire: bool| varray![id, &held, &vehicle, &look, fire].to_variant();
-    let Some(mut crew) = object(owner, "crew") else {
+    let Some(crew) = object(owner, "crew") else {
         rows.push(&row(Variant::nil(), false));
         return;
     };
@@ -91,33 +91,50 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
         return;
     }
     let step = 1.0 / game.get("tick_rate").try_to::<f64>().unwrap_or(60.0);
-    let Ok(made) = crew
-        .call(
-            "think",
-            &[
-                rider.to_variant(),
-                vehicle.to_variant(),
-                seat,
-                step.to_variant(),
-            ],
-        )
-        .try_to::<VarDictionary>()
-    else {
+    let Some(made) = decide(&crew, &rider, &vehicle, &seat, step) else {
         return;
     };
-    if made.get("leave").is_some_and(|v| v.booleanize()) {
+    if made.leave {
         let player = crate::fc_tick::who::player_of(&mut game, id).to_variant();
         owner.call("toggle", &[player]);
         return;
     }
-    if let Some(what) = made.get("command").filter(|v| !v.is_nil()) {
-        drive(owner, &what);
+    if !made.command.is_nil() {
+        drive(owner, &made.command);
     }
-    let look = made
-        .get("aim")
-        .filter(|v| v.get_type() == VariantType::VECTOR2)
-        .unwrap_or_default();
-    rows.push(&row(look, made.get("fire").is_some_and(|v| v.booleanize())));
+    rows.push(&row(made.look, made.fire));
+}
+
+/// What a riding bot does this tick; `command` and `look` are nil for none.
+struct Act {
+    command: Variant,
+    look: Variant,
+    fire: bool,
+    leave: bool,
+}
+
+/// The crew's mind.
+#[cfg(feature = "vehicle")]
+fn decide(
+    crew: &Gd<Object>,
+    rider: &StringName,
+    vehicle: &Gd<Object>,
+    seat: &Variant,
+    step: f64,
+) -> Option<Act> {
+    let act = crate::vehicle_mind::think(crew, &rider.to_variant(), vehicle, seat, step);
+    Some(Act {
+        command: act.command.map_or_else(Variant::nil, |c| c.to_variant()),
+        look: act.aim.map_or_else(Variant::nil, |aim| aim.to_variant()),
+        fire: act.fire,
+        leave: act.leave,
+    })
+}
+
+/// A build without vehicles has no mind for them.
+#[cfg(not(feature = "vehicle"))]
+fn decide(_: &Gd<Object>, _: &StringName, _: &Gd<Object>, _: &Variant, _: f64) -> Option<Act> {
+    None
 }
 
 /// Each of `players` that is held still: its brain in `minds` forgets that it pushed and did not move.
