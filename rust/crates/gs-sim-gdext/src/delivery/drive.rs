@@ -85,6 +85,19 @@ pub struct GSSimDeliveryDrive {
 #[godot_api]
 impl GSSimDeliveryDrive {
     /// One tick: shifts, lets the road and the air push back on `body`, and gives the drive force for the wheels.
+    /// What the HUD and the engine's sound read.
+    #[func]
+    fn gauge(&self) -> VarDictionary {
+        crate::calls::hit("GSSimDeliveryDrive.gauge");
+        let mut out = VarDictionary::new();
+        out.set("gear", self.gear);
+        out.set("rpm", self.rpm);
+        out.set("redline", self.redline_rpm);
+        out.set("idle", self.idle_rpm);
+        out.set("shifting", self.shifting > 0.0);
+        out
+    }
+
     #[func]
     fn step(&mut self, mut body: Gd<RigidBody3D>, forward: f64, throttle: f64, delta: f64) -> f64 {
         crate::calls::hit("GSSimDeliveryDrive.step");

@@ -345,3 +345,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 342 | `GSSimDeliveryTick.routes_stale`: whether the roads of Dangerous Delivery changed since the last tick, so the script tells them again only then |
 | 343 | `GSSimDeliveryTick.follow_routes` reads each road of Dangerous Delivery itself (zones, wind, ice, gravel, checkpoints, boulder sites), only when one changed; it replaces `clear_routes`, `set_route` and `routes_stale`. Whether a boulder comes down is drawn here too, so the `boulder` row is `[what, road, site, lead]` and says it fell. |
 | 344 | `GSSimDeliveryHazards.step`: a whole tick of the stage hazards of Dangerous Delivery, calling `_strike`, `_setup_sites` and `_warn` of the script that owns them. |
+| 345 | `GSSimDeliveryDrive.gauge`: gear, rpm, redline, idle and whether it shifts, as one dictionary for the HUD and the sound. |
