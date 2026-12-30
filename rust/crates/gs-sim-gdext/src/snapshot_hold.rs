@@ -28,7 +28,7 @@ impl GSSimSnapshotHold {
     /// Holds a received snapshot. True when it is the first since [method take]: the caller then
     /// queues its flush.
     #[func]
-    fn hold(&self, payload: PackedByteArray) -> bool {
+    pub(crate) fn hold(&self, payload: PackedByteArray) -> bool {
         crate::calls::hit("GSSimSnapshotHold.hold");
         self.held.borrow_mut().push(Payload(payload))
     }
@@ -38,7 +38,7 @@ impl GSSimSnapshotHold {
     /// 0: not behind, the caller applies it now. 1: held, the first of its poll (queue the flush).
     /// 2: held.
     #[func]
-    fn hold_after_gap(&self, payload: PackedByteArray, gap_msec: i64) -> i64 {
+    pub(crate) fn hold_after_gap(&self, payload: PackedByteArray, gap_msec: i64) -> i64 {
         crate::calls::hit("GSSimSnapshotHold.hold_after_gap");
         let now = godot::classes::Time::singleton().get_ticks_msec();
         let frame = godot::classes::Engine::singleton().get_process_frames() as i64;
@@ -93,5 +93,14 @@ impl GSSimSnapshotHold {
     fn dropped(&self) -> i64 {
         crate::calls::hit("GSSimSnapshotHold.dropped");
         self.dropped.get()
+    }
+}
+
+impl GSSimSnapshotHold {
+    /// The newest tick's snapshots in arrival order, and how many older ones were never handed back since the start.
+    pub(crate) fn newest(&self) -> (Vec<PackedByteArray>, i64) {
+        let (parts, dropped) = self.held.borrow_mut().take();
+        self.dropped.set(self.dropped.get() + dropped);
+        (parts.into_iter().map(|p| p.0).collect(), self.dropped.get())
     }
 }

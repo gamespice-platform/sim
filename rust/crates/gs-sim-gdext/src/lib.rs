@@ -32,6 +32,8 @@ mod audio;
 mod audio_desk;
 mod audio_ear;
 #[cfg(feature = "audio")]
+mod audio_frame;
+#[cfg(feature = "audio")]
 mod audio_passes;
 mod audio_snow_steps;
 mod audio_steps_play;

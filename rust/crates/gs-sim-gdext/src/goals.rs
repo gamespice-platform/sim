@@ -1,7 +1,15 @@
 //! `GSSimGoals`: the achievement each player is nearest to and their unfiled playtime, for Fatal Contact's `fc_progress.gd`.
 
+use godot::classes::{INode, Node};
 use godot::prelude::*;
 use gs_sim_rank::goals::{Goals, PlayClock};
+
+use crate::names::{names, read};
+
+names!(Names {
+    attached = "_attached",
+    flush_playtime = "_flush_playtime",
+});
 
 /// Goals first ([method add_goal]), then players; a stat is a small number of the caller's.
 #[derive(GodotClass)]
@@ -78,10 +86,52 @@ impl GSSimGoals {
         self.clock.remove(id);
     }
 
+    /// A node that counts every drawn frame for everybody while [param host] is `_attached`, and has it file
+    /// (`_flush_playtime(id, false)`) each player who now holds a whole second. The host adds it under itself.
+    #[func(gd_self)]
+    fn ticker(this: Gd<Self>, host: Gd<Node>) -> Gd<Node> {
+        crate::calls::hit("GSSimGoals.ticker");
+        let mut made = GSSimGoalsTicker::new_alloc();
+        made.bind_mut().of = Some((this, host));
+        made.upcast()
+    }
+
     /// Adds [param delta] to every player counted; the ids that hold a whole second.
     #[func]
     fn tick(&mut self, delta: f64) -> PackedInt64Array {
         crate::calls::hit("GSSimGoals.tick");
         PackedInt64Array::from(self.clock.tick(delta))
+    }
+}
+
+/// The node of [method GSSimGoals.ticker].
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimGoalsTicker {
+    of: Option<(Gd<GSSimGoals>, Gd<Node>)>,
+    k: Names,
+}
+
+#[godot_api]
+impl INode for GSSimGoalsTicker {
+    fn process(&mut self, delta: f64) {
+        let Some((goals, host)) = self
+            .of
+            .as_mut()
+            .filter(|(_, host)| host.is_instance_valid())
+        else {
+            return;
+        };
+        if !read::<bool>(host, &self.k.attached) {
+            return;
+        }
+        // Filing writes the clock back, so the goals are let go first.
+        let due = goals.bind_mut().clock.tick(delta);
+        for id in due {
+            host.call(
+                &self.k.flush_playtime,
+                &[id.to_variant(), false.to_variant()],
+            );
+        }
     }
 }

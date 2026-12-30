@@ -387,7 +387,7 @@ impl GSSimAudioDesk {
 
     /// Drops the book-keeping of the sounds that ended: what the sink reports, and every voice asked once a second.
     #[func]
-    fn reap(&self) {
+    pub(crate) fn reap(&self) {
         crate::calls::hit("GSSimAudioDesk.reap");
         let Some(b) = self.bound.borrow().clone() else {
             return;
@@ -425,7 +425,7 @@ impl GSSimAudioDesk {
 
     /// Microseconds spent starting sounds since the last call.
     #[func]
-    fn take_spent_usec(&self) -> i64 {
+    pub(crate) fn take_spent_usec(&self) -> i64 {
         crate::calls::hit("GSSimAudioDesk.take_spent_usec");
         self.spent_usec.replace(0)
     }

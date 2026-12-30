@@ -6,6 +6,7 @@ use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_weapon::shot_tally::{Fate, Near, Row, Tally, judge};
 
+use crate::names::{names, read, read_array};
 use crate::shots::GSSimShots;
 
 const FATES: [&str; 6] = [
@@ -35,6 +36,24 @@ fn near_of(row: &PackedFloat64Array) -> Option<Near> {
         }),
         _ => None,
     }
+}
+
+names!(ShotNames {
+    attacker,
+    tick,
+    origin,
+    direction,
+    pellets,
+    impacts,
+    damages,
+    refused,
+    refusal,
+    health_lost,
+    armour_absorbed,
+});
+
+thread_local! {
+    static SHOT: ShotNames = ShotNames::default();
 }
 
 #[derive(GodotClass)]
@@ -153,6 +172,40 @@ impl GSSimShotTally {
         self.tally.missed(attacker, tick, impact, near);
     }
 
+    /// Files a resolved [param shot] (a `GSShot`) by what its damages say: one that took health or armour, else one that
+    /// was prevented, else a miss, judged as [method miss] does.
+    #[func]
+    fn resolved(&mut self, shot: Gd<Object>, chest: Vector3, radius: f64, people: AnyDictionary) {
+        crate::calls::hit("GSSimShotTally.resolved");
+        let attacker: i64 = SHOT.with(|k| read(&shot, &k.attacker));
+        let (applied, prevented) = SHOT.with(|k| self.harm(&shot, k));
+        if applied {
+            self.tally.count(attacker, Fate::Damaged);
+            return;
+        }
+        if prevented {
+            self.tally.count(attacker, Fate::Prevented);
+            return;
+        }
+        let points = |name: &StringName| {
+            shot.get(name)
+                .try_to::<Array<Vector3>>()
+                .unwrap_or_default()
+        };
+        let (tick, origin, direction, pellets, impacts) = SHOT.with(|k| {
+            (
+                read(&shot, &k.tick),
+                read(&shot, &k.origin),
+                read(&shot, &k.direction),
+                points(&k.pellets),
+                points(&k.impacts),
+            )
+        });
+        self.miss(
+            attacker, tick, origin, direction, pellets, impacts, chest, radius, people,
+        );
+    }
+
     /// One shooter's counts; a new shooter gets a row of zeros.
     #[func]
     fn row(&mut self, attacker: i64) -> VarDictionary {
@@ -198,5 +251,27 @@ impl GSSimShotTally {
                 out
             })
             .collect()
+    }
+}
+
+impl GSSimShotTally {
+    /// Whether any of a shot's damages took something, and whether any was refused; each refusal is counted.
+    fn harm(&mut self, shot: &Gd<Object>, k: &ShotNames) -> (bool, bool) {
+        let (mut applied, mut prevented) = (false, false);
+        for damage in read_array(shot, &k.damages).iter_shared() {
+            let Ok(damage) = damage.try_to::<Gd<Object>>() else {
+                continue;
+            };
+            if read(&damage, &k.refused) {
+                prevented = true;
+                self.refuse("damage".into(), damage.get(&k.refusal).stringify());
+            } else if read::<f64>(&damage, &k.health_lost)
+                + read::<f64>(&damage, &k.armour_absorbed)
+                > 0.0
+            {
+                applied = true;
+            }
+        }
+        (applied, prevented)
     }
 }
