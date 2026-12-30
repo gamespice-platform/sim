@@ -276,6 +276,7 @@ const MODULES := {
 	&"net_pull_roster": &"GSSimNetPullRoster",
 	&"npc_steer": &"GSSimNpcSteer",
 	&"npc_turns": &"GSSimNpcTurns",
+	&"npc_spawner_tick": &"GSSimNpcSpawnerTick",
 	&"prey": &"GSSimPrey",
 	&"npc_limbs": &"GSSimNpcLimbs",
 	&"contacts": &"GSSimBotContacts",

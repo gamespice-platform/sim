@@ -3,13 +3,37 @@
 //! The native half of gs-npc's `GSNpcPrey`: a game's `{id, position, faction, loudness}` rows or a node
 //! group become the arrays `GSNpcSpawner.set_candidate_rows` takes, with no object per player.
 
+use godot::builtin::AnyArray;
 use godot::classes::{Node, Node2D, Node3D, SceneTree, Script};
 use godot::prelude::*;
 use gs_sim_math::Vec3;
 use gs_sim_senses::prey::{Hit, Reach, nearest_sq, within};
 
+use crate::gs_npc::ticks;
+use crate::names::{held, names, read, write};
+use crate::stock::Stock;
+
+names!(Keys {
+    spawner = "_spawner",
+    native_fed,
+    object_fed,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+/// `GSNpcPrey`'s `FACTION` and `LOUDNESS`: what a row is when it does not say.
+const FACTION: &str = "player";
+const LOUDNESS: f64 = 12.0;
+
+static NPCS: Stock = Stock::new(
+    "gs_npc_instance.gd",
+    &["is_alive", "has_target", "position"],
+);
+
 #[inline]
-fn v3(v: Vector3) -> Vec3 {
+pub(crate) fn v3(v: Vector3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
@@ -56,7 +80,7 @@ impl GSSimPrey {
     /// Reads dictionaries with `id` and `position`, and `faction` and `loudness` where they differ from the
     /// ones given. False, with the columns as they were, when a row has another shape or the factions differ.
     #[func]
-    fn gather(&mut self, list: VarArray, faction: StringName, loudness: f64) -> bool {
+    fn gather(&mut self, list: AnyArray, faction: StringName, loudness: f64) -> bool {
         crate::calls::hit("GSSimPrey.gather");
         self.rows.clear();
         let mut shared: Option<StringName> = None;
@@ -99,6 +123,39 @@ impl GSSimPrey {
         }
         self.keep(faction);
         true
+    }
+
+    /// `GSNpcPrey.feed`: hands `of`'s spawner this tick's candidates, as columns when every row has one faction.
+    #[func(gd_self)]
+    fn feed(mut this: Gd<Self>, of: Gd<Object>, list: AnyArray, candidate: Gd<Script>) {
+        crate::calls::hit("GSSimPrey.feed");
+        let gathered = this
+            .bind_mut()
+            .gather(list.clone(), StringName::from(FACTION), LOUDNESS);
+        if gathered {
+            Self::hand(&this, of);
+            return;
+        }
+        if let Some(spawner) = KEYS.with(|k| fed(of, k, &k.object_fed)) {
+            ticks::feed_objects(&spawner, list, candidate);
+        }
+    }
+
+    /// [method feed] from the 3D nodes of `group`: each by its name, where it is.
+    #[func(gd_self)]
+    fn feed_group(
+        mut this: Gd<Self>,
+        of: Gd<Object>,
+        tree: Option<Gd<SceneTree>>,
+        group: StringName,
+    ) {
+        crate::calls::hit("GSSimPrey.feed_group");
+        let gathered =
+            this.bind_mut()
+                .gather_group(tree, group, StringName::from(FACTION), LOUDNESS);
+        if gathered {
+            Self::hand(&this, of);
+        }
     }
 
     /// The ids, in order. The same array for as long as the ids stay the same, so a reader may compare by
@@ -164,7 +221,7 @@ impl GSSimPrey {
     /// The first slot of [param ids], from [param start] on, whose NPC in [param npcs] the reclaim sweep takes:
     /// alive, without a target, not engaged since [param engaged_by], and no place of [param near] within the root of
     /// [param limit_sq]. [param near] is the candidates' positions, or their objects with a `position`. The size of
-    /// [param ids] when there is none. An NPC with a script other than [param base] is asked its own methods.
+    /// [param ids] when there is none. An NPC whose class overrides them is asked its own methods.
     #[func]
     #[allow(clippy::too_many_arguments)]
     fn first_far(
@@ -172,20 +229,20 @@ impl GSSimPrey {
         npcs: VarDictionary,
         ids: VarArray,
         start: i64,
-        base: Gd<Script>,
+        _base: Gd<Script>,
         engaged_by: f64,
         near: Variant,
         limit_sq: f64,
     ) -> i64 {
         crate::calls::hit("GSSimPrey.first_far");
         let places = places_of(&near);
-        let base = base.instance_id();
         for slot in (start.max(0) as usize)..ids.len() {
             let found = npcs.get(&ids.at(slot));
             let Some(npc) = found.and_then(|v| v.try_to::<Gd<Object>>().ok()) else {
                 continue;
             };
-            let Some(at) = reclaimable(npc, base, engaged_by) else {
+            let own = asks_itself(&npc);
+            let Some(at) = reclaimable(npc, own, engaged_by) else {
                 continue;
             };
             let list = places.iter().copied().map(v3);
@@ -241,7 +298,37 @@ impl GSSimPrey {
     }
 }
 
+/// Counts a gathering of `of` (`GSNpcPrey`) in `counter` and answers its spawner.
+fn fed(mut of: Gd<Object>, k: &Keys, counter: &StringName) -> Option<Gd<Object>> {
+    let n = read::<i64>(&of, counter) + 1;
+    write(&mut of, counter, n);
+    held(&of, &k.spawner)
+}
+
+/// `GSNpcPrey.as_objects`, at its own faction and loudness.
+pub(crate) fn objects_of(list: &AnyArray, candidate: Gd<Script>) -> VarArray {
+    let plain: VarArray = list.iter_shared().collect();
+    GSSimPrey::rows_as(plain, candidate, StringName::from(FACTION), LOUDNESS)
+}
+
 impl GSSimPrey {
+    /// Hands the gathered columns to the spawner of `of` (`GSNpcPrey`).
+    fn hand(this: &Gd<Self>, of: Gd<Object>) {
+        let Some(spawner) = KEYS.with(|k| fed(of, k, &k.native_fed)) else {
+            return;
+        };
+        let (names, positions, loudness, faction) = {
+            let own = this.bind();
+            (
+                own.names.clone().upcast_any_array(),
+                own.positions.clone(),
+                own.loudness.clone(),
+                own.faction.clone(),
+            )
+        };
+        ticks::set_rows(&spawner, &names, &positions, &loudness, &faction);
+    }
+
     /// Makes the rows read the columns; a new names array only when the ids changed.
     fn keep(&mut self, faction: StringName) {
         self.faction = faction;
@@ -256,11 +343,11 @@ impl GSSimPrey {
 }
 
 /// Where the candidates are: the array as it is, or each object's `position`.
-fn places_of(near: &Variant) -> Vec<Vector3> {
+pub(crate) fn places_of(near: &Variant) -> Vec<Vector3> {
     if let Ok(packed) = near.try_to::<PackedVector3Array>() {
         return packed.as_slice().to_vec();
     }
-    let Ok(list) = near.try_to::<VarArray>() else {
+    let Ok(list) = near.try_to::<AnyArray>() else {
         return Vec::new();
     };
     list.iter_shared()
@@ -269,9 +356,13 @@ fn places_of(near: &Variant) -> Vec<Vector3> {
         .collect()
 }
 
-/// Where `npc` stands, when it is alive, hunts nothing and was last engaged by `engaged_by`.
-fn reclaimable(mut npc: Gd<Object>, base: InstanceId, engaged_by: f64) -> Option<Vector3> {
-    let own = npc.get_script().map(|s| s.instance_id()) != Some(base);
+/// Whether `npc`'s class has a say of its own in whether it is reclaimed.
+pub(crate) fn asks_itself(npc: &Gd<Object>) -> bool {
+    NPCS.own(npc) != 0
+}
+
+/// Where `npc` stands, when it is alive, hunts nothing and was last engaged by `engaged_by`. `own`: it is asked itself.
+pub(crate) fn reclaimable(mut npc: Gd<Object>, own: bool, engaged_by: f64) -> Option<Vector3> {
     let alive = if own {
         npc.call("is_alive", &[]).booleanize()
     } else {

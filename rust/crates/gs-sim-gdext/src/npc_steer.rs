@@ -275,10 +275,51 @@ crate::names::names!(Queue {
     speeds = "_speeds",
     deltas = "_deltas",
     settled,
+    enabled,
+    open = "_open",
+    native_steered,
 });
 
 thread_local! {
     static QUEUE: Queue = Queue::default();
+}
+
+/// `GSNpcSteering.begin`: collects this tick's steers when it is enabled.
+pub(crate) fn open_queue(steering: &Gd<Object>) {
+    QUEUE.with(|k| {
+        let on: bool = read(steering, &k.enabled);
+        write(&mut steering.clone(), &k.open, on);
+    });
+}
+
+/// `GSNpcSteering.flush`: moves every queued body, in the order the brains asked, and empties the queue.
+pub(crate) fn flush_queue(steering: &Gd<Object>) {
+    QUEUE.with(|k| {
+        let mut steering = steering.clone();
+        write(&mut steering, &k.open, false);
+        let mut brains = crate::names::read_array(&steering, &k.brains);
+        if brains.is_empty() {
+            return;
+        }
+        let mut nodes = crate::names::read_array(&steering, &k.nodes);
+        let targets: PackedVector3Array = read(&steering, &k.targets);
+        let speeds: PackedFloat64Array = read(&steering, &k.speeds);
+        let deltas: PackedFloat64Array = read(&steering, &k.deltas);
+        let moved = flush(
+            &brains,
+            &nodes,
+            targets.as_slice(),
+            speeds.as_slice(),
+            deltas.as_slice(),
+        );
+        let steered = read::<i64>(&steering, &k.native_steered) + moved.max(0);
+        write(&mut steering, &k.native_steered, steered);
+        brains.clear();
+        nodes.clear();
+        write(&mut steering, &k.targets, PackedVector3Array::new());
+        write(&mut steering, &k.speeds, PackedFloat64Array::new());
+        write(&mut steering, &k.deltas, PackedFloat64Array::new());
+    });
 }
 
 #[derive(GodotClass)]
@@ -372,6 +413,13 @@ impl GSSimNpcSteer {
             speeds.as_slice(),
             deltas.as_slice(),
         )
+    }
+
+    /// Moves everything queued on a `GSNpcSteering`, for a host that runs its own tick.
+    #[func]
+    fn flush_queue(&self, steering: Gd<Object>) {
+        crate::calls::hit("GSSimNpcSteer.flush_queue");
+        flush_queue(&steering);
     }
 
     /// Every queued step of a tick; `brains[i]` asked for `nodes[i]`, and is null when it moved ahead of the queue.

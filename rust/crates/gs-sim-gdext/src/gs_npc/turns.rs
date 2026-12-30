@@ -77,7 +77,7 @@ impl GSSimNpcPacing {
 
     /// Turns pacing on or off, between ticks only. Off hands every paced brain its counters back.
     #[func(gd_self)]
-    fn set_on(mut this: Gd<Self>, on: bool, npcs: VarDictionary) {
+    pub(super) fn set_on(mut this: Gd<Self>, on: bool, npcs: VarDictionary) {
         crate::calls::hit("GSSimNpcPacing.set_on");
         if this.bind().rows.on == on {
             return;
@@ -179,7 +179,7 @@ impl GSSimNpcPacing {
     /// One tick's thinking for every NPC in `npcs`. A brain that splits its think is appended to `split`, and what it
     /// gathered to `gathered`.
     #[func(gd_self)]
-    fn think(
+    pub(super) fn think(
         mut this: Gd<Self>,
         npcs: VarDictionary,
         delta: f64,

@@ -25,7 +25,7 @@ impl GSSimNpcTurns {
     /// Which of [param npcs] (id -> `GSNpcInstance`) look this tick, in order: each living one with a definition, one
     /// tick in [param period], or in [param quiet] while it has no target and nothing is near.
     #[func]
-    fn due(&self, npcs: AnyDictionary, ticks: i64, period: i64, quiet: i64) -> VarArray {
+    pub(crate) fn due(&self, npcs: AnyDictionary, ticks: i64, period: i64, quiet: i64) -> VarArray {
         crate::calls::hit("GSSimNpcTurns.due");
         let keys = &self.keys;
         let mut slot = 0;

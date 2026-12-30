@@ -123,6 +123,11 @@ pub(crate) fn path_toward(
     })
 }
 
+/// `GSNpcSpawner.has_nav`.
+pub(super) fn finds_paths(director: &Gd<Object>) -> bool {
+    KEYS.with(|k| has_nav(k, director))
+}
+
 fn has_nav(k: &Keys, director: &Gd<Object>) -> bool {
     held::<Object>(director, &k.nav).is_some_and(|nav| {
         held::<Object>(&nav, &k.data).is_some() && nav.get(&k.adjacency).booleanize()

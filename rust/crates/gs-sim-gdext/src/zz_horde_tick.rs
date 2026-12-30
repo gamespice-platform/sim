@@ -1,9 +1,11 @@
 //! `GSSimZzHordeTick`: Zombie Zone's horde tick, whole in one call. The order is `zz_horde.gd`'s; the state stays the
 //! script's fields, and a script method runs only where something fell due or a mod has a say.
 
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use crate::game_frame::{float, num, obj};
+use crate::gs_npc::ticks;
 use crate::stock::Stock;
 use crate::zz_tick::{Obj, as_obj, flag, int, name, rows, usec};
 
@@ -58,7 +60,7 @@ fn asked(horde: &Obj, method: &str, with: &[Variant]) -> Variant {
 }
 
 fn tick(horde: &mut Obj, step: f64, ticks: i64) {
-    let Some(mut spawner) = obj(horde, "spawner") else {
+    let Some(spawner) = obj(horde, "spawner") else {
         return;
     };
     let mut laps = Laps {
@@ -81,7 +83,9 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
     keep_reaching(horde, now);
     grid(horde);
     feed(horde);
-    spawner.call("set_candidates", &[horde.get("_candidates")]);
+    if let Ok(list) = horde.get("_candidates").try_to::<AnyArray>() {
+        ticks::set_list(&spawner, &list);
+    }
     land_alerts(horde);
     lures(horde);
     let bile = horde.get("_bile");
@@ -91,7 +95,7 @@ fn tick(horde: &mut Obj, step: f64, ticks: i64) {
     if let Some(mut monsters) = obj(horde, "monster_host") {
         monsters.call("tick", &[]);
     }
-    spawner.call("tick", &seconds);
+    ticks::tick(&spawner, delta);
     bodies(horde, step, ticks);
     if let Some(mut watch) = obj(horde, "wcull") {
         cull(horde, &mut watch, &seconds[0]);

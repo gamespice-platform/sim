@@ -5,6 +5,7 @@ use godot::prelude::*;
 
 use super::{float, object, table};
 use crate::fc_server::chores::GSSimFcChores;
+use crate::gs_npc::{director, ticks};
 use crate::living::GSSimLivingPlayers;
 use crate::player_state::GSSimPlayerState;
 use crate::stock::Stock;
@@ -32,7 +33,7 @@ pub(super) fn tick(horde: &mut Gd<Object>, delta: f64) {
 /// The candidates are read first, so every monster perceives where the players are after they moved; then the spawner,
 /// which runs perception and every brain; the director last, because what it spawns depends on the stress of this tick.
 pub(super) fn advance(horde: &Gd<Object>, delta: f64) {
-    let (Some(mut spawner), Some(game)) = (object(horde, "spawner"), object(horde, "game")) else {
+    let (Some(spawner), Some(game)) = (object(horde, "spawner"), object(horde, "game")) else {
         return;
     };
     let mut horde = horde.clone();
@@ -40,28 +41,23 @@ pub(super) fn advance(horde: &Gd<Object>, delta: f64) {
     // Without the rows the monsters keep the players of the tick before.
     let feet = note(&mut horde, &game).map(|mut living| {
         let mut living = living.bind_mut();
-        let args = [
-            living.names().to_variant(),
-            living.raised().to_variant(),
-            living.loudness().to_variant(),
-            StringName::from("player").to_variant(),
-        ];
-        let feet = living.positions();
-        (args, feet)
+        let rows = (living.names(), living.raised(), living.loudness());
+        (rows, living.positions())
     });
-    if let Some((args, _)) = &feet {
-        spawner.call("set_candidate_rows", args);
+    if let Some(((names, raised, loudness), _)) = &feet {
+        let names = names.clone().upcast_any_array();
+        ticks::set_rows(&spawner, &names, raised, loudness, &"player".into());
         let used = super::int(&horde.get("rows_used")) + 1;
         horde.set("rows_used", &used.to_variant());
     }
-    hear_rockets(&horde, &game, &mut spawner, delta);
+    hear_rockets(&horde, &game, &spawner, delta);
     if let Some((_, feet)) = feet
         && let Some(mut heat) = object(&horde, "heat")
     {
         let map =
             object(&game, "map").map_or(StringName::default().to_variant(), |map| map.get("id"));
         let feet: VarArray = feet.as_slice().iter().map(|at| at.to_variant()).collect();
-        let now = spawner.call("now", &[]);
+        let now = director::now(&spawner).unwrap_or(0.0).to_variant();
         let args = [
             dt[0].clone(),
             map,
@@ -71,7 +67,7 @@ pub(super) fn advance(horde: &Gd<Object>, delta: f64) {
         ];
         heat.call("tick", &args);
     }
-    spawner.call("tick", &dt);
+    ticks::tick(&spawner, delta);
     if let Some(mut squads) = object(&horde, "squads") {
         squads.call("prune", &[]);
     }
@@ -124,7 +120,7 @@ fn push_stale(game: &Gd<Object>) -> bool {
 
 /// Every rocket in the air is a danger with its splash as its reach, for this tick only: a monster flees from the rocket
 /// coming at it, not from the muzzle it left. Every detonation is an explosion, heard across the arena.
-fn hear_rockets(horde: &Gd<Object>, game: &Gd<Object>, spawner: &mut Gd<Object>, delta: f64) {
+fn hear_rockets(horde: &Gd<Object>, game: &Gd<Object>, spawner: &Gd<Object>, delta: f64) {
     let (Some(mut missiles), Some(mut noise)) =
         (object(game, "projectiles"), object(horde, "_rocket_noise"))
     else {
@@ -137,7 +133,7 @@ fn hear_rockets(horde: &Gd<Object>, game: &Gd<Object>, spawner: &mut Gd<Object>,
     let args = [
         missiles.get("_live"),
         horde.get("sounds"),
-        spawner.call("now", &[]),
+        director::now(spawner).unwrap_or(0.0).to_variant(),
         (delta * 1.5).to_variant(),
         horde.get("DANGER_MARGIN"),
     ];

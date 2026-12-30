@@ -95,7 +95,7 @@ pub struct GSSimNpcSenses {
 impl GSSimNpcSenses {
     /// Fills `packed` (`GSNpcSenses.Packed`) from a list of `GSNpcSenses.Candidate`.
     #[func]
-    fn pack(&self, packed: Gd<Object>, candidates: AnyArray) {
+    pub(super) fn pack(&self, packed: Gd<Object>, candidates: AnyArray) {
         crate::calls::hit("GSSimNpcSenses.pack");
         let mut packed = packed;
         let n = candidates.len();
@@ -135,7 +135,7 @@ impl GSSimNpcSenses {
     /// `target_changed(npc, id)` right after an NPC whose target changed.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn sense(
+    pub(super) fn sense(
         &self,
         of: Gd<Object>,
         due: AnyArray,
@@ -320,14 +320,14 @@ impl GSSimNpcSenses {
 
     /// Whether `of`'s class decides one NPC at a time, by an `update_target` of its own.
     #[func]
-    fn asks(&self, of: Gd<Object>) -> bool {
+    pub(super) fn asks(&self, of: Gd<Object>) -> bool {
         crate::calls::hit("GSSimNpcSenses.asks");
         SENSES.own(&of) & 2 != 0
     }
 
     /// Whether `of`'s class has a `perceives` of its own.
     #[func]
-    fn sees(&self, of: Gd<Object>) -> bool {
+    pub(super) fn sees(&self, of: Gd<Object>) -> bool {
         crate::calls::hit("GSSimNpcSenses.sees");
         SENSES.own(&of) & 1 != 0
     }

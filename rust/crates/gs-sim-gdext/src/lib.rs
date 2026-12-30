@@ -589,7 +589,7 @@ mod player_controller;
 mod playlot;
 #[cfg(feature = "playlot")]
 mod playlot_port;
-#[cfg(feature = "prey")]
+#[cfg(all(feature = "prey", feature = "npc_ai_think"))]
 mod prey;
 #[cfg(feature = "prop_field")]
 mod prop_field;
