@@ -4,6 +4,7 @@ use godot::builtin::AnyArray;
 use godot::prelude::*;
 
 use super::{as_object, float, global, int, object};
+use crate::net_tables::ticks_per_snapshot;
 
 /// `GSMatch.State`.
 const COUNTDOWN: i64 = 2;
@@ -26,10 +27,15 @@ pub(super) fn frozen(game: &Gd<Object>) -> bool {
 
 /// Whether the tick being simulated ends in a snapshot. True without a net, or under one that cannot say.
 pub(crate) fn snapshot_due(bridge: &Variant) -> bool {
-    let net = as_object(bridge).and_then(|bridge| object(&bridge, "net"));
-    net.is_none_or(|mut net| {
-        !net.has_method("snapshot_due") || net.call("snapshot_due", &[]).booleanize()
-    })
+    let Some(net) = as_object(bridge).and_then(|bridge| object(&bridge, "net")) else {
+        return true;
+    };
+    let Some(config) = object(&net, "config") else {
+        return true;
+    };
+    let period = ticks_per_snapshot(&config);
+    (config.get("stagger_snapshots").booleanize() && period > 1)
+        || int(&net.get("_ticks_since_snapshot")) + 1 >= period
 }
 
 /// Whether nobody reads the pull of `net` (a player's net behaviour) on a tick that is not `due`: a bot has no client to

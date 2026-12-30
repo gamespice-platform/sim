@@ -30,7 +30,9 @@ names! {
         intermission_sec, match_end_sec, time_limit_sec, score_limit, team_based, pause_when_empty,
         tick, drain = "_drain_respawns", idle = "_check_idle", prepare = "_prepare_round", go_live = "_go_live",
         end_round = "_end_round", transition = "_transition", start, clear, round_number,
-        reset_match = "_reset_match", round_outcome, is_team_mode, playing_team_ids, team_score
+        reset_match = "_reset_match", round_outcome, is_team_mode, playing_team_ids, team_score,
+        freeze = "freeze_during_countdown", last_winner = "_last_winner", net_state, net_round, net_winner, net_frozen,
+        net_ends_at
     }
 }
 
@@ -234,6 +236,32 @@ fn limit_reached(k: &Keys, look: &mut Look, teams: &Variant, limit: i64) -> bool
     look.table.bind_mut().table.best_score() >= limit
 }
 
+/// The end of what `state` waits for, as a tick counted from `at`; 0 when it has none.
+fn ends_at(k: &Keys, matched: &Gd<Object>, state: i64, at: i64) -> i64 {
+    let (length, optional) = match state {
+        WARMUP => (&k.warmup_sec, true),
+        COUNTDOWN => (&k.countdown_sec, false),
+        LIVE => (&k.time_limit_sec, true),
+        INTERMISSION => (&k.intermission_sec, false),
+        MATCH_END => (&k.match_end_sec, false),
+        _ => return 0,
+    };
+    let Some(rules) = alive::<Object>(matched, &k.rules) else {
+        return 0;
+    };
+    let Some(config) = alive::<Object>(matched, &k.config) else {
+        return 0;
+    };
+    let length = num(&rules, length);
+    if optional && length <= 0.0 {
+        return 0;
+    }
+    let rate = num(&config, &k.tick_rate);
+    let waited = read::<i64>(matched, &k.current) - read::<i64>(matched, &k.since);
+    let left = (length - waited as f64 / rate).max(0.0);
+    (at + (left * rate).round() as i64).max(0)
+}
+
 /// The match loop's tick and win check. Nothing is bound while a script runs.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
@@ -253,5 +281,24 @@ impl GSSimMatchTick {
     fn check_live(matched: Gd<Object>, at: i64) {
         crate::calls::hit("GSSimMatchTick.check_live");
         KEYS.with(|k| check_live(k, matched, at));
+    }
+
+    /// Copies what every client is told of `matched` onto `target`, a replicating object, for tick `at`.
+    #[func]
+    fn net_pull(matched: Gd<Object>, mut target: Gd<Object>, at: i64) {
+        crate::calls::hit("GSSimMatchTick.net_pull");
+        KEYS.with(|k| {
+            let state = read::<i64>(&matched, &k.state);
+            let frozen = state == COUNTDOWN
+                && alive::<Object>(&matched, &k.rules)
+                    .is_some_and(|rules| read::<bool>(&rules, &k.freeze));
+            let round = read::<i64>(&matched, &k.round_number).clamp(0, 63);
+            let winner = read::<i64>(&matched, &k.last_winner).clamp(0, 63);
+            write(&mut target, &k.net_state, state);
+            write(&mut target, &k.net_round, round);
+            write(&mut target, &k.net_winner, winner);
+            write(&mut target, &k.net_frozen, i64::from(frozen));
+            write(&mut target, &k.net_ends_at, ends_at(k, &matched, state, at));
+        });
     }
 }
