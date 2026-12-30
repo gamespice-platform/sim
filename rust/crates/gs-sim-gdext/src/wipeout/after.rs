@@ -69,6 +69,8 @@ names! {
     _by_collider, pieces, io, instant, gate_closed, _course, doc, gusts, strikes,
     // Its map's movers.
     _movers, base, rate, alive, pose_delta,
+    // The roster rows, and the stamp of a sampled command.
+    on, ready, sample, command_stamp, apply_command,
     // The rules a script may replace.
     confine_to_start, carry, bounce, wind, strike, knock,
 }
@@ -624,6 +626,69 @@ impl GSSimWipeoutAfter {
             airborne.push(air);
         }
         varray![&on, &airborne]
+    }
+
+    /// The whole tick of [param players], who are seated in [param rows] (gs-player-controller's roster rows) in this order:
+    /// [method gather], the one walk, [method run] on [param stage] (nothing on it acts while it, its deck or its hazards
+    /// are null) and [method release]. Nobody moves while the rows are not ready.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn step(
+        &self,
+        rows: Gd<Object>,
+        players: AnyArray,
+        stage: Option<Gd<Object>>,
+        deck: Option<Gd<GSSimCourseDeck>>,
+        hazards: Option<Gd<GSSimHazards>>,
+        boxes: Array<Aabb>,
+        settling: StringName,
+        tick: i64,
+        delta: f64,
+        overridden: i64,
+    ) {
+        crate::calls::hit("GSSimWipeoutAfter.step");
+        let (k, mut rows) = (&self.k, rows);
+        if !rows.call(&k.ready, &[]).booleanize() {
+            return;
+        }
+        let gathered = self.gather(players.clone(), stage.is_some(), tick, delta);
+        rows.set(&k.on, &gathered.at(0));
+        rows.call(&k.tick, &[tick.to_variant(), delta.to_variant()]);
+        if let (Some(stage), Some(deck), Some(hazards)) = (stage, deck, hazards) {
+            self.run(
+                players.clone(),
+                Some(stage),
+                deck,
+                hazards,
+                boxes,
+                settling,
+                tick,
+                gathered.at(1).to(),
+                overridden,
+            );
+        }
+        self.release(players);
+    }
+
+    /// The keys of the player at this machine: its `sampler` read once, the command given to `command_stamp` when there
+    /// is one, then applied to its controller.
+    #[func]
+    fn keys(&self, player: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimWipeoutAfter.keys");
+        let k = &self.k;
+        let (Some(mut sampler), Some(mut controller)) = (
+            field::<Obj>(&player, &k.sampler),
+            field::<Obj>(&player, &k.controller),
+        ) else {
+            return;
+        };
+        let sampled = sampler.call(&k.sample, &[delta.to_variant()]);
+        if let Some(stamp) =
+            field::<Callable>(&player, &k.command_stamp).filter(|stamp| stamp.is_valid())
+        {
+            stamp.call(std::slice::from_ref(&sampled));
+        }
+        controller.call(&k.apply_command, &[sampled]);
     }
 
     /// After [method run]: a tick run outside the world's walk (a client's prediction) does its after-move at once.

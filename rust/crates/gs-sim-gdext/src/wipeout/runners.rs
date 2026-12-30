@@ -146,6 +146,13 @@ fn number(d: &AnyDictionary, key: &Variant) -> Option<f64> {
         .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
 }
 
+/// A script's number, whichever of the two number types it is; 0 for anything else.
+fn real(v: &Variant) -> f64 {
+    v.try_to::<f64>()
+        .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
+        .unwrap_or(0.0)
+}
+
 fn flag(d: &AnyDictionary, key: &Variant) -> bool {
     d.get(key).is_some_and(|v| v.booleanize())
 }
@@ -756,6 +763,60 @@ impl GSSimWipeoutRunners {
                 memory,
             };
         }
+    }
+
+    /// [method tune] with the numbers read here: the game's configuration, its racer (whose `value(field)` and
+    /// `reaction()` are asked, so a script's own answers count) and gs-bot's profile.
+    #[func]
+    fn tune_from(&mut self, config: Gd<Object>, racer: Gd<Object>, aim: Gd<Object>) {
+        crate::calls::hit("GSSimWipeoutRunners.tune_from");
+        let mut racer = racer;
+        let mut skill: PackedFloat64Array = [
+            "fumble", "rash", "timing", "landing", "hop_miss", "risk", "variety", "recover",
+        ]
+        .iter()
+        .map(|name| real(&racer.call("value", &[GString::from(*name).to_variant()])))
+        .collect();
+        skill.push(real(&racer.call("reaction", &[])));
+        let of = |from: &Obj, names: &[&str]| -> PackedFloat64Array {
+            names.iter().map(|name| real(&from.get(*name))).collect()
+        };
+        let rules = of(
+            &config,
+            &[
+                "run_speed",
+                "walk_speed_scale",
+                "gravity",
+                "jump_height",
+                "bot_hop_speed",
+                "bot_ground_brake",
+                "bot_tile_start_seconds",
+                "bot_tile_margin_seconds",
+            ],
+        );
+        let aim = of(
+            &aim,
+            &[
+                "prediction",
+                "track_lag",
+                "overshoot",
+                "aim_floor",
+                "aim_settle",
+                "fire_cone",
+                "turn_smooth",
+                "turn_rate",
+                "max_range",
+                "burst_range",
+                "burst",
+                "burst_pause",
+                "reaction",
+                "react_jitter",
+                "notice",
+                "aim_error",
+                "memory",
+            ],
+        );
+        self.tune(rules, skill, aim);
     }
 
     /// The course now built: its route points and its high arms (hubs and how far each reaches).

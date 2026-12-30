@@ -78,6 +78,17 @@ impl GSSimZones {
         let out = self.set.first_in(&list(&points), groups.as_slice());
         PackedInt32Array::from(out.as_slice())
     }
+
+    /// The first zone of [param group] holding [param point], or -1.
+    #[func]
+    fn first_at(&self, group: i32, point: Vector3) -> i64 {
+        crate::calls::hit("GSSimZones.first_at");
+        let out = self.set.first_in(
+            &list(&PackedVector3Array::from([point].as_slice())),
+            &[group],
+        );
+        out.first().map_or(-1, |zone| i64::from(*zone))
+    }
 }
 
 #[derive(GodotClass)]
