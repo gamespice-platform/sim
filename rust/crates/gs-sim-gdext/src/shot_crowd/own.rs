@@ -64,13 +64,13 @@ struct Near {
 impl GSSimShotCrowd {
     /// Draws one use of [param owner] from [param muzzle], every ray of it. [param rays]: where each ray starts and its way,
     /// in pairs. [param style]: 0 a launch (no ray), 1 rounds, 2 a beam, 3 a rail; how far a ray reaches; the rail's draw
-    /// (0..1); 1 for a rocket's backblast; the flash's size (0 = none); the visual layers of the flash (0 = the world's);
+    /// (0..1); 1 for a rocket's backblast; the flash's size (0 = none); the visual layer of the flash, from 1 (0 = the world's);
     /// 1 where [param body_trace] is the whole trace and no ray is cast here.
     /// [param flash], [param round] and [param rules] as [method shot] reads them (the rules' reach is where a miss is drawn
     /// to). [param flash] goes on for the machine's own view: scale, widest core, metres ahead, fan petals, degrees they
     /// splay, their longest, 1 to draw through the gun; its light then takes no wall into account.
     /// [param follow] valid returns the muzzle as it is now, and what leaves the barrel rides it. [param landed] valid is
-    /// called with position, normal, collider and shape in place of drawing the impact.
+    /// called with position, normal, collider, [param sound] and shape in place of drawing the impact.
     /// Returns where the last body was hit and drawn, or an infinite vector.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -86,16 +86,18 @@ impl GSSimShotCrowd {
         exclude: Array<Rid>,
         body_trace: Callable,
         landed: Callable,
+        sound: StringName,
         follow: Callable,
         pack: Option<Gd<Node3D>>,
     ) -> Vector3 {
         crate::calls::hit("GSSimShotCrowd.fire");
         let mut on_body = Vector3::ONE * f32::INFINITY;
+        let numbers = self.numbers(&owner, &rules);
         let (style, flash, round, r) = (
             style.as_slice(),
             flash.as_slice(),
             round.as_slice(),
-            rules.as_slice(),
+            numbers.as_slice(),
         );
         if style.len() < 7
             || flash.len() < 8
@@ -106,6 +108,7 @@ impl GSSimShotCrowd {
             godot_error!("GSSimShotCrowd.fire: short arrays, or a shooter out of the tree");
             return on_body;
         }
+        super::limits::douse(pack.as_ref());
         let mut rules = Rules::read(r);
         let miss = rules.reach;
         rules.reach = style[1];
@@ -133,7 +136,10 @@ impl GSSimShotCrowd {
         });
         let size = style[4];
         if size > 0.0 {
-            self.layer = style[5] as u32;
+            self.layer = match style[5] as u32 {
+                0 => 0,
+                layer => 1 << (layer - 1).min(31),
+            };
             if let Some(near) = &near {
                 self.near_flash(id, muzzle, size, flash, near, &rules, mount.as_ref(), pack);
                 self.near_light(id, muzzle, size, flash, &rules, eye, mount.as_ref());
@@ -199,6 +205,7 @@ impl GSSimShotCrowd {
                     found.at.to_variant(),
                     found.normal.to_variant(),
                     found.collider.to_variant(),
+                    sound.to_variant(),
                     found.shape.to_variant(),
                 ];
                 // Unborrowed: it may draw on this crowd.
@@ -236,7 +243,8 @@ impl GSSimShotCrowd {
         rules: PackedFloat64Array,
     ) -> i64 {
         crate::calls::hit("GSSimShotCrowd.impact_at");
-        let r = rules.as_slice();
+        let numbers = self.numbers(&owner, &rules);
+        let r = numbers.as_slice();
         if r.len() < 9 || !at.is_finite() {
             return 0;
         }

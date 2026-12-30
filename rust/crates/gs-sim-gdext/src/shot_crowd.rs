@@ -18,6 +18,7 @@ use gs_sim_math::Vec3;
 use gs_sim_present::effects::{Draw, Effect, Kind, Mark, distance_scale, mark};
 use gs_sim_present::shot;
 
+mod limits;
 mod own;
 
 use crate::shot_effects::{muzzle as muzzle_of, ribbon};
@@ -219,6 +220,7 @@ pub struct GSSimShotCrowd {
     clock: f64,
     #[cfg(feature = "audio")]
     impacts: Option<Impacts>,
+    limits: limits::Limits,
     placing: bool,
     /// Counts the placings, so a view is asked for its muzzle once in each.
     pass: u64,
@@ -245,6 +247,7 @@ impl IRefCounted for GSSimShotCrowd {
             clock: Default::default(),
             #[cfg(feature = "audio")]
             impacts: Default::default(),
+            limits: Default::default(),
             placing: Default::default(),
             pass: 1,
             layer: 0,
@@ -356,11 +359,13 @@ impl GSSimShotCrowd {
     ) -> VarArray {
         crate::calls::hit("GSSimShotCrowd.shot");
         let mut out = VarArray::new();
-        let (flash, round, r) = (flash.as_slice(), round.as_slice(), rules.as_slice());
+        let numbers = self.numbers(&owner, &rules);
+        let (flash, round, r) = (flash.as_slice(), round.as_slice(), numbers.as_slice());
         if flash.len() < 8 || round.len() < 3 || r.len() < 9 || !owner.is_inside_tree() {
             godot_error!("GSSimShotCrowd.shot: short arrays, or a shooter out of the tree");
             return out;
         }
+        limits::douse(pack.as_ref());
         let rules = Rules::read(r);
         let id = owner.instance_id().to_i64();
         let eye = self.eye();
