@@ -679,6 +679,8 @@ mod map_pulses;
 mod map_touch;
 #[cfg(all(feature = "volumes", feature = "movers"))]
 mod map_volumes;
+#[cfg(feature = "rank")]
+mod match_tick;
 mod mode_switch;
 #[cfg(feature = "present")]
 mod motor_fit;

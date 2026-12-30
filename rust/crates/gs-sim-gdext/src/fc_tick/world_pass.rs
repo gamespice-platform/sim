@@ -128,12 +128,12 @@ fn pulses(walks: &super::game::GSSimFcTickGame, game: &Gd<Object>, noclip: i64) 
 
 /// The match's clock and win check run last of the game's rules, then the held stats and the recordings.
 fn rest(probe: &mut Probe, game: &Gd<Object>, tick: &Variant, dt: &[Variant]) {
-    if let Some(mut matched) = object(game, "match_node") {
+    if let Some(matched) = object(game, "match_node") {
         if let Some(mut activity) = object(game, "_activity") {
             // The column's notes gs-match's idle check could misjudge, into the records first.
             activity::hand_over(&mut activity, &matched, int(tick));
         }
-        matched.call("tick", std::slice::from_ref(tick));
+        crate::match_tick::tick(&matched, int(tick));
     }
     // The hits the stats feed held this tick, folded into the sessions once.
     if let Some(progress) = object(game, "progress")

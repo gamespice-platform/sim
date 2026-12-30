@@ -8,7 +8,7 @@ use gs_sim_rank::table;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimScoreTable {
-    table: table::Table,
+    pub(crate) table: table::Table,
 }
 
 #[godot_api]

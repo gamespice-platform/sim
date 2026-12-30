@@ -105,6 +105,7 @@ const MODULES := {
 	&"route": &"GSSimRouteBots",
 	&"crc": &"GSSimCrc",
 	&"rank": &"GSSimScoreRank",
+	&"match_tick": &"GSSimMatchTick",
 	&"interest": &"GSSimInterestGrid",
 	&"trace": &"GSSimFlatTrace",
 	&"players": &"GSSimPlayerPost",

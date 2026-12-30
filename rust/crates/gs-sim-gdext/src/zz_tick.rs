@@ -152,7 +152,9 @@ fn step(game: &mut Obj, delta: f64) {
     if int(game, "phase") == IDLE && !game.call("sides_are_playable", &[]).booleanize() {
         return;
     }
-    part(game, "match_node", "tick", &[tick]);
+    if let Some(matched) = obj(game, "match_node") {
+        crate::match_tick::tick(&matched, tick.try_to().unwrap_or(0));
+    }
 }
 
 /// The server's half: everything but the survivors, their weapons and the map's mechanics.

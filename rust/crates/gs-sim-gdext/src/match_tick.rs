@@ -1,0 +1,257 @@
+//! `GSMatch.tick`: the state gates, the clocks and the stock rules' win check, off the script's own fields. The script runs
+//! for what happens: a changed state, a respawn that came due, the once a second idle look, and a mode's own
+//! `_round_outcome`.
+
+use godot::builtin::AnyArray;
+use godot::prelude::*;
+
+use crate::names::{alive, names, read, read_dict, write};
+use crate::score_table::GSSimScoreTable;
+use crate::stock::Stock;
+
+/// `GSMatch.State`, in its order.
+const IDLE: i64 = 0;
+const WARMUP: i64 = 1;
+const COUNTDOWN: i64 = 2;
+const LIVE: i64 = 3;
+const INTERMISSION: i64 = 4;
+const MATCH_END: i64 = 5;
+
+/// `GSMatchRules.Outcome`.
+const NONE: i64 = 0;
+const SCORE: i64 = 1;
+const TIME: i64 = 2;
+const ABANDONED: i64 = 4;
+
+names! {
+    Keys {
+        state, current = "_current_tick", since = "state_since_tick", config, rules, respawns, scoreboard, teams,
+        table = "_table", waiting = "_waiting", tick_rate, idle_seconds, min_players, warmup_sec, countdown_sec,
+        intermission_sec, match_end_sec, time_limit_sec, score_limit, team_based, pause_when_empty,
+        tick, drain = "_drain_respawns", idle = "_check_idle", prepare = "_prepare_round", go_live = "_go_live",
+        end_round = "_end_round", transition = "_transition", start, clear, round_number,
+        reset_match = "_reset_match", round_outcome, is_team_mode, playing_team_ids, team_score
+    }
+}
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+static MATCH: Stock = Stock::new("gs_match.gd", &["tick"]);
+static RULES: Stock = Stock::new("gs_match_rules.gd", &["round_outcome", "_round_outcome"]);
+
+/// A float a script may hold as an int.
+fn num(of: &Gd<Object>, name: &StringName) -> f64 {
+    let value = of.get(name);
+    value
+        .try_to::<f64>()
+        .or_else(|_| value.try_to::<i64>().map(|n| n as f64))
+        .unwrap_or(0.0)
+}
+
+/// Runs `matched`'s tick, its own when its class has another.
+pub(crate) fn tick(matched: &Gd<Object>, at: i64) {
+    if MATCH.own(matched) != 0 {
+        let name = KEYS.with(|k| k.tick.clone());
+        matched.clone().call(&name, &[at.to_variant()]);
+        return;
+    }
+    KEYS.with(|k| advance(k, matched.clone(), at));
+}
+
+/// What a check reads of the match, fetched when it runs: the calls before it may have changed any of it.
+struct Look {
+    rules: Gd<Object>,
+    board: Gd<Object>,
+    table: Gd<GSSimScoreTable>,
+    seconds: f64,
+}
+
+impl Look {
+    fn new(k: &Keys, matched: &Gd<Object>, at: i64) -> Option<Self> {
+        let board = alive::<Object>(matched, &k.scoreboard)?;
+        let rate = num(&alive::<Object>(matched, &k.config)?, &k.tick_rate);
+        Some(Self {
+            rules: alive(matched, &k.rules)?,
+            table: alive(&board, &k.table)?,
+            board,
+            seconds: (at - read::<i64>(matched, &k.since)) as f64 / rate,
+        })
+    }
+
+    /// The state has lasted as long as the rules' `length`.
+    fn over(&self, length: &StringName) -> bool {
+        self.seconds >= num(&self.rules, length)
+    }
+
+    fn enough(&mut self, k: &Keys) -> bool {
+        self.table.bind_mut().table.present_count() >= read::<i64>(&self.rules, &k.min_players)
+    }
+
+    /// The mode pauses when short of players, and is short.
+    fn deserted(&mut self, k: &Keys) -> bool {
+        read::<bool>(&self.rules, &k.pause_when_empty) && !self.enough(k)
+    }
+}
+
+fn advance(k: &Keys, mut matched: Gd<Object>, at: i64) {
+    write(&mut matched, &k.current, at);
+    let now = [at.to_variant()];
+    let state = read::<i64>(&matched, &k.state);
+    if state == IDLE {
+        return;
+    }
+    if (state == LIVE || state == COUNTDOWN) && respawn_due(k, &matched, at) {
+        matched.call(&k.drain, &now);
+    }
+    if read::<i64>(&matched, &k.state) == LIVE && idle_look_due(k, &matched, at) {
+        matched.call(&k.idle, &now);
+    }
+    // Read again: a handler of either may have moved the match.
+    let state = read::<i64>(&matched, &k.state);
+    if state == LIVE {
+        check_live(k, matched, at);
+        return;
+    }
+    let Some(mut look) = Look::new(k, &matched, at) else {
+        return;
+    };
+    match state {
+        WARMUP => {
+            let waited = look.over(&k.warmup_sec);
+            if !look.enough(k) {
+                // The warmup clock restarts while the server is short of players, so no round starts into an empty one.
+                write(&mut matched, &k.since, at);
+            } else if waited || num(&look.rules, &k.warmup_sec) <= 0.0 {
+                matched.call(&k.prepare, &now);
+            }
+        }
+        COUNTDOWN => {
+            let counted = look.over(&k.countdown_sec);
+            if look.deserted(k) {
+                // The round never went live, so its number is handed back: the next warmup prepares the same one.
+                let round = read::<i64>(&matched, &k.round_number);
+                write(&mut matched, &k.round_number, round - 1);
+                if let Some(mut queue) = alive::<Object>(&matched, &k.respawns) {
+                    queue.call(&k.clear, &[]);
+                }
+                back_to_warmup(k, &mut matched, at);
+            } else if counted {
+                matched.call(&k.go_live, &now);
+            }
+        }
+        INTERMISSION if look.over(&k.intermission_sec) => {
+            if look.deserted(k) {
+                back_to_warmup(k, &mut matched, at);
+            } else {
+                matched.call(&k.prepare, &now);
+            }
+        }
+        // They just played together, so a second warmup would be the same wait twice; an emptied server waits again.
+        MATCH_END if look.over(&k.match_end_sec) => {
+            if look.enough(k) {
+                matched.call(&k.reset_match, &now);
+                matched.call(&k.prepare, &now);
+            } else {
+                matched.call(&k.start, &now);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn back_to_warmup(k: &Keys, matched: &mut Gd<Object>, at: i64) {
+    matched.call(&k.transition, &[WARMUP.to_variant(), at.to_variant()]);
+}
+
+/// Somebody in the respawn queue may come back on this tick.
+fn respawn_due(k: &Keys, matched: &Gd<Object>, at: i64) -> bool {
+    alive::<Object>(matched, &k.respawns).is_some_and(|queue| {
+        read_dict(&queue, &k.waiting)
+            .iter_shared()
+            .any(|(_, due)| at >= due.try_to::<i64>().unwrap_or(i64::MAX))
+    })
+}
+
+/// A look a second, and none while no idle time is set.
+fn idle_look_due(k: &Keys, matched: &Gd<Object>, at: i64) -> bool {
+    alive::<Object>(matched, &k.config).is_some_and(|config| {
+        at % read::<i64>(&config, &k.tick_rate).max(1) == 0 && num(&config, &k.idle_seconds) > 0.0
+    })
+}
+
+/// A live round's win check: each tick, and after each kill and objective.
+fn check_live(k: &Keys, mut matched: Gd<Object>, at: i64) {
+    let Some(mut look) = Look::new(k, &matched, at) else {
+        return;
+    };
+    let outcome = if look.deserted(k) {
+        ABANDONED
+    } else {
+        let teams = matched.get(&k.teams);
+        if RULES.own(&look.rules) == 0 {
+            stock_outcome(k, &mut look, &teams)
+        } else {
+            let with = [look.board.to_variant(), teams, look.seconds.to_variant()];
+            let told = look.rules.call(&k.round_outcome, &with);
+            told.try_to().unwrap_or(NONE)
+        }
+    };
+    if outcome != NONE {
+        matched.call(&k.end_round, &[at.to_variant(), outcome.to_variant()]);
+    }
+}
+
+/// `GSMatchRules._round_outcome`: the score limit, then the clock.
+fn stock_outcome(k: &Keys, look: &mut Look, teams: &Variant) -> i64 {
+    let limit = read::<i64>(&look.rules, &k.score_limit);
+    if limit > 0 && look.table.bind_mut().table.near(limit) && limit_reached(k, look, teams, limit)
+    {
+        return SCORE;
+    }
+    let clock = num(&look.rules, &k.time_limit_sec);
+    if clock > 0.0 && look.seconds >= clock {
+        return TIME;
+    }
+    NONE
+}
+
+/// Somebody is at the limit: whether it is one the mode counts, a side's score or a player's.
+fn limit_reached(k: &Keys, look: &mut Look, teams: &Variant, limit: i64) -> bool {
+    if read::<bool>(&look.rules, &k.team_based)
+        && let Ok(Some(mut teams)) = teams.try_to::<Option<Gd<Object>>>()
+        && teams.call(&k.is_team_mode, &[]).booleanize()
+    {
+        let sides = teams.call(&k.playing_team_ids, &[]).try_to::<AnyArray>();
+        return sides.is_ok_and(|sides| {
+            sides.iter_shared().any(|side| {
+                let score = look.board.call(&k.team_score, &[side]);
+                score.try_to::<i64>().unwrap_or(0) >= limit
+            })
+        });
+    }
+    look.table.bind_mut().table.best_score() >= limit
+}
+
+/// The match loop's tick and win check. Nothing is bound while a script runs.
+#[derive(GodotClass)]
+#[class(no_init, base = RefCounted)]
+pub struct GSSimMatchTick {}
+
+#[godot_api]
+impl GSSimMatchTick {
+    /// Advances `matched` to tick `at`.
+    #[func]
+    fn tick(matched: Gd<Object>, at: i64) {
+        crate::calls::hit("GSSimMatchTick.tick");
+        KEYS.with(|k| advance(k, matched, at));
+    }
+
+    /// Ends `matched`'s live round when its rules say so, for a kill or an objective that was just scored.
+    #[func]
+    fn check_live(matched: Gd<Object>, at: i64) {
+        crate::calls::hit("GSSimMatchTick.check_live");
+        KEYS.with(|k| check_live(k, matched, at));
+    }
+}
