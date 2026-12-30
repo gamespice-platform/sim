@@ -156,6 +156,31 @@ pub(super) fn sprinting(player: &mut Gd<Object>) -> bool {
     KEYS.with(|k| motion(&controllers(player, k), k).sprinting)
 }
 
+/// Writes the carrier's entity, eye and motion into [param ctx]; false when the body's transform stood in for the eye.
+pub(super) fn carrier(mut ctx: Gd<Object>, mut player: Gd<Object>) -> bool {
+    KEYS.with(|k| {
+        let key = player.get(&k.player_key).stringify().to_variant();
+        ctx.set(
+            &k.entity,
+            &i64::from(key.hash_u32() & 0x7FFF_FFFF).to_variant(),
+        );
+        let controllers = controllers(&mut player, k);
+        let found = eye(&mut player, &controllers, k);
+        let at = found.unwrap_or_else(|| body_transform(&mut player, k));
+        ctx.set(&k.origin, &at.origin.to_variant());
+        ctx.set(&k.direction, &(-at.basis.col_c()).to_variant());
+        let m = motion(&controllers, k);
+        write_posture(&mut ctx, &m, k);
+        ctx.set(&k.sprint_blocks_aim, &m.sprint_blocks_aim.to_variant());
+        ctx.set(&k.sprint_blocks_fire, &m.sprint_blocks_fire.to_variant());
+        ctx.set(
+            &k.sprint_shot_follows_barrel,
+            &m.sprint_shot_follows_barrel.to_variant(),
+        );
+        found.is_some()
+    })
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWeaponBridge {}
@@ -165,29 +190,9 @@ impl GSSimWeaponBridge {
     /// `context_for`'s entity, eye and motion fields. False when neither a controller nor a character gave an
     /// eye and the body's transform stood in, which the caller logs.
     #[func]
-    fn aim_into(&self, mut ctx: Gd<Object>, mut player: Gd<Object>) -> bool {
+    fn aim_into(&self, ctx: Gd<Object>, player: Gd<Object>) -> bool {
         crate::calls::hit("GSSimWeaponBridge.aim_into");
-        KEYS.with(|k| {
-            let key = player.get(&k.player_key).stringify().to_variant();
-            ctx.set(
-                &k.entity,
-                &i64::from(key.hash_u32() & 0x7FFF_FFFF).to_variant(),
-            );
-            let controllers = controllers(&mut player, k);
-            let found = eye(&mut player, &controllers, k);
-            let at = found.unwrap_or_else(|| body_transform(&mut player, k));
-            ctx.set(&k.origin, &at.origin.to_variant());
-            ctx.set(&k.direction, &(-at.basis.col_c()).to_variant());
-            let m = motion(&controllers, k);
-            write_posture(&mut ctx, &m, k);
-            ctx.set(&k.sprint_blocks_aim, &m.sprint_blocks_aim.to_variant());
-            ctx.set(&k.sprint_blocks_fire, &m.sprint_blocks_fire.to_variant());
-            ctx.set(
-                &k.sprint_shot_follows_barrel,
-                &m.sprint_shot_follows_barrel.to_variant(),
-            );
-            found.is_some()
-        })
+        carrier(ctx, player)
     }
 
     /// The posture fields of `posture_for`. False when the carrier is settled (see `still`).

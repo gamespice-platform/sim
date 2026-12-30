@@ -66,7 +66,7 @@ thread_local! {
 
 /// `authored` ticks counted at `from` a second, as a count at `rate` a second (`GSWeaponDef.ticks_at`).
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // tick counts
-fn scaled(authored: i64, from: i64, rate: i64) -> i64 {
+pub(super) fn scaled(authored: i64, from: i64, rate: i64) -> i64 {
     if authored <= 0 || from <= 0 || rate <= 0 || from == rate {
         return authored;
     }

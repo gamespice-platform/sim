@@ -203,6 +203,22 @@ impl GSSimRigHooks {
         });
     }
 
+    /// Counts and shows [param outcome] as a use of [param rig]'s weapon, for a caller that made the outcome itself.
+    #[func]
+    fn record_use(rig: Gd<Object>, outcome: Gd<Object>) {
+        crate::calls::hit("GSSimRigHooks.record_use");
+        super::rig::record_use(rig, &outcome);
+    }
+
+    /// `AwViewModel.on_used`: the kick, the belt, the bolt and the round that left.
+    #[func]
+    fn view_used(mut view: Gd<Node3D>, outcome: Option<Gd<Object>>) {
+        crate::calls::hit("GSSimRigHooks.view_used");
+        if let Some(outcome) = outcome {
+            super::view_shot::used(&mut view, &outcome);
+        }
+    }
+
     /// Adds `GSSimRigTurn.take_phases`' ten numbers to the script's totals and returns them: microseconds, then calls.
     #[func]
     fn add_phases(

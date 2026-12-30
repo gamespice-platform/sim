@@ -298,7 +298,7 @@ impl GSSimShotFrame {
     /// [param size_scale] and thrown at [param speed_scale]. With a valid [param follow] it leaves the port as that says
     /// it is once its delay is up.
     #[func(gd_self)]
-    fn eject(
+    pub(crate) fn eject(
         _this: Gd<Self>,
         mut fx: Gd<Node3D>,
         port: Transform3D,

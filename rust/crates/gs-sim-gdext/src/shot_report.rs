@@ -204,7 +204,7 @@ impl GSSimShotFrame {
     }
 
     /// `AwWeaponSound.class_for`.
-    fn class_of(this: &mut Gd<Self>, id: &StringName, kind: &str) -> StringName {
+    pub(crate) fn class_of(this: &mut Gd<Self>, id: &StringName, kind: &str) -> StringName {
         if matches!(kind, "swing" | "throw" | "beam") {
             return kind.into();
         }
@@ -743,7 +743,7 @@ impl GSSimShotFrame {
 
     /// `AwShotFx.play_use`: a use this machine simulated, heard and drawn.
     #[func(gd_self)]
-    fn use_shot(
+    pub(crate) fn use_shot(
         mut this: Gd<Self>,
         mut fx: Gd<Node3D>,
         outcome: Option<Gd<Object>>,

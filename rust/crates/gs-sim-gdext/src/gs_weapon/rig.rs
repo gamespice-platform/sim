@@ -5,6 +5,7 @@ use super::picture::GSSimRigPicture;
 use crate::names::{held, names, read, write};
 use crate::stock::Stock;
 use godot::builtin::AnyDictionary;
+use godot::classes::Script;
 use godot::prelude::*;
 
 /// `Role.SERVER`, `GSWeaponDef.Fire.CHARGE`, `GSWeaponCommand.BUTTON_ATTACK`.
@@ -22,6 +23,8 @@ const HOOKS: &[&str] = &[
     "_keep_previous",
     "_show_sprint",
     "_sprint_rotation",
+    "_record_use",
+    "_context_for",
 ];
 const NOTICE_HOLSTER: u32 = 1;
 const NOTICE_SWITCH_END: u32 = 2;
@@ -30,6 +33,9 @@ const UPDATE_PRESENTATION: u32 = 8;
 const KEEP_PREVIOUS: u32 = 16;
 const SHOW_SPRINT: u32 = 32;
 const SPRINT_ROTATION: u32 = 64;
+const RECORD_USE: u32 = 128;
+const CONTEXT_FOR: u32 = 256;
+const CONTEXT: &str = "res://addons/gs_weapon/core/gs_weapon_context.gd";
 pub(super) static AW: Stock = Stock::new("aw_weapon_rig.gd", HOOKS);
 pub(super) static ZEE: Stock = Stock::new("zee_weapon_rig.gd", HOOKS);
 
@@ -57,6 +63,17 @@ names!(Keys {
     _keep_previous,
     _show_sprint,
     _record_use,
+    _context_for,
+    _player,
+    _switch_deploying,
+    _switch_ticks,
+    holster_ticks,
+    authored_tick_rate,
+    tick_rate,
+    authority,
+    tick,
+    new,
+    duplicate_command,
     _replaying,
     _picture,
     _switch_done_tick,
@@ -302,15 +319,55 @@ impl<'a> Rig<'a> {
 
     /// What a use or a bash leaves behind for the picture and the reload clock.
     pub(super) fn record(&mut self, outcome: &Gd<Object>) {
-        self.me.call(&self.k._record_use, &[outcome.to_variant()]);
+        if self.aw && self.own & RECORD_USE == 0 {
+            super::record::record(&mut self.me, &self.a, outcome);
+        } else {
+            self.me.call(&self.k._record_use, &[outcome.to_variant()]);
+        }
     }
 
-    /// `_notice_holster`: the script starts the animation, every other tick only the flag can change.
+    /// `_context_for`: a new context for [param tick], from the carrier when the rig has one.
+    pub(super) fn context(&mut self, tick: i64) -> Option<Gd<Object>> {
+        let k = self.k;
+        if !self.aw || self.own & CONTEXT_FOR != 0 {
+            let made = self.me.call(&k._context_for, &[tick.to_variant()]);
+            return made.try_to().ok();
+        }
+        let mut class = try_load::<Script>(CONTEXT).ok()?.upcast::<Object>();
+        let mut ctx = class.call(&k.new, &[]).try_to::<Gd<Object>>().ok()?;
+        if let Some(player) = held::<Object>(&self.me, &k._player) {
+            super::bridge::carrier(ctx.clone(), player);
+        }
+        write(&mut ctx, &k.tick, tick);
+        write(&mut ctx, &k.authority, read::<bool>(&self.me, &k.authority));
+        Some(ctx)
+    }
+
+    /// The first tick of a switch: the holster half of its animation starts.
+    fn lower(&mut self, tick: i64) {
+        let k = self.k;
+        let carried = crate::held_slot::current_def(&self.a).try_to::<Option<Gd<Object>>>();
+        let ticks = carried.ok().flatten().map_or(1, |def| {
+            super::turn::scaled(
+                read(&def, &k.holster_ticks),
+                read(&def, &k.authored_tick_rate),
+                read(&self.a, &k.tick_rate),
+            )
+        });
+        write(&mut self.me, &k._switch_started, tick);
+        write(&mut self.me, &k._switch_deploying, false);
+        write(&mut self.me, &k._switch_ticks, ticks.max(1));
+        write(&mut self.me, &k._was_switching, true);
+    }
+
+    /// `_notice_holster`: no signal announces a switch, so its first tick starts the animation.
     pub(super) fn holster(&mut self, tick: i64) {
         let now = read::<i64>(&self.a, &self.k._switch_done_tick) >= 0;
         let was = read::<bool>(&self.me, &self.k._was_switching);
-        if self.own & NOTICE_HOLSTER != 0 || (now && !was) {
+        if self.own & NOTICE_HOLSTER != 0 || (now && !was && !self.aw) {
             self.me.call(&self.k._notice_holster, &[tick.to_variant()]);
+        } else if now && !was {
+            self.lower(tick);
         } else if now != was {
             write(&mut self.me, &self.k._was_switching, now);
         }
@@ -370,6 +427,11 @@ impl<'a> Rig<'a> {
                 return;
             }
             Some(p) if self.own & KEEP_PREVIOUS == 0 => p,
+            None if self.aw && self.own & KEEP_PREVIOUS == 0 => {
+                let copy = command.clone().call(&k.duplicate_command, &[]);
+                self.me.set(&k._previous_command, &copy);
+                return;
+            }
             _ => {
                 self.me.call(&k._keep_previous, &[command.to_variant()]);
                 return;
@@ -380,6 +442,25 @@ impl<'a> Rig<'a> {
         write(&mut previous, &k.yaw, read::<f64>(command, &k.yaw));
         write(&mut previous, &k.pitch, read::<f64>(command, &k.pitch));
     }
+}
+
+/// Counts and shows a use of [param me]'s weapon as its own tick does.
+pub(crate) fn record_use(me: Gd<Object>, outcome: &Gd<Object>) {
+    KEYS.with(|k| {
+        if let Some(mut rig) = Rig::new(me, k) {
+            rig.record(outcome);
+        }
+    });
+}
+
+/// Leaves [param command] as the one [param me]'s next tick compares its edges with.
+#[cfg(feature = "present")]
+pub(crate) fn keep_command(me: Gd<Object>, command: &Gd<Object>) {
+    KEYS.with(|k| {
+        if let Some(mut rig) = Rig::new(me, k) {
+            rig.keep(command, Lane::Full);
+        }
+    });
 }
 
 /// One rig's idle or cooling tick for a loop that already walks the players: its outcome, or `None` with the rig untouched.

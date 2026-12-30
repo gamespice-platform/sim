@@ -72,7 +72,6 @@ names!(Keys {
     _late_behind_now,
     _last_tick,
     _previous_command,
-    _keep_previous,
     is_protected,
     used,
 
@@ -83,7 +82,6 @@ names!(Keys {
     shots,
     ads_progress,
     quickscope,
-    _record_use,
     bashed,
     set,
     append,
@@ -457,7 +455,7 @@ fn settle_rig(k: &Keys, mut player: Obj, tick: i64) {
         before.set(&k.buttons, &command.get(&k.buttons));
         before.set(&k.slot, &command.get(&k.slot));
     } else {
-        rig.call(&k._keep_previous, &[command.to_variant()]);
+        crate::gs_weapon::keep_command(rig, &command);
     }
 }
 
@@ -502,7 +500,7 @@ fn say_used(
         }
         arsenal.emit_signal(&k.used, &[outcome.to_variant()]);
     }
-    rig.call(&k._record_use, &[outcome.to_variant()]);
+    crate::gs_weapon::record_use(rig.clone(), &outcome);
     rig.set(&k.fire_seq, &seq);
     rig.set(&k.fire_kind, &kind);
     if strike {

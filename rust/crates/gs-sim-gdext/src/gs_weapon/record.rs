@@ -1,0 +1,242 @@
+//! `AwWeaponRig._record_use`: a use counted, announced and shown on the gun in the hands, once per shot or strike.
+
+use super::view_shot::{self, Seat};
+use crate::held_slot;
+use crate::names::{held, names, read, read_dict, write};
+use crate::shot_frame::GSSimShotFrame;
+use godot::builtin::AnyDictionary;
+use godot::classes::Script;
+use godot::prelude::*;
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+const ATTACHMENTS: &str = "res://addons/fc_weapons/content/aw_attachment_pack.gd";
+/// `AwWeaponNet`'s kind numbers; a kind it does not know is a shot.
+const KINDS: [&str; 6] = ["none", "shot", "swing", "spawn", "beam", "throw"];
+const SHOT: i64 = 1;
+
+names!(Keys {
+    fire_seq,
+    fire_kind,
+    kind,
+    _replaying,
+    used,
+    _view,
+    _world,
+    _fx,
+    _frame,
+    fire_interval,
+    use_interval_ticks,
+    authored_tick_rate,
+    tick_rate,
+    id,
+    first_person_flash_scale,
+    first_person_layer,
+    view_layer,
+    barrel_node,
+    rail_charge,
+    charge_shown,
+    suppressed,
+    report_scale,
+    flash_hidden,
+    fitting,
+    _fitted,
+    suppresses,
+    report_scale_for,
+    hides_flash,
+    muzzle_transform,
+    on_fired,
+    recoil,
+    effects,
+    flash = "FLASH",
+});
+
+/// What the parts on a gun do to its shot.
+#[derive(Clone, Copy)]
+struct Parts {
+    suppressed: bool,
+    report: f64,
+    hidden: bool,
+}
+
+const BARE: Parts = Parts {
+    suppressed: false,
+    report: 1.0,
+    hidden: false,
+};
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+    /// The parts of a fitting to what they do; the pack's rows never change.
+    static PARTS: RefCell<HashMap<String, Parts>> = RefCell::default();
+}
+
+/// Runs the stock `_record_use` of [param rig] for a use of [param arsenal].
+pub(crate) fn record(rig: &mut Gd<Object>, arsenal: &Gd<Object>, outcome: &Gd<Object>) {
+    KEYS.with(|k| {
+        let kind = number(&read::<StringName>(outcome, &k.kind));
+        let seq = read::<i64>(rig, &k.fire_seq) + 1;
+        write(rig, &k.fire_seq, seq);
+        write(rig, &k.fire_kind, kind);
+        if read::<bool>(rig, &k._replaying) {
+            return;
+        }
+        rig.emit_signal(&k.used, &[outcome.to_variant()]);
+        let slot = object(&held_slot::current(arsenal));
+        let def = object(&held_slot::current_def(arsenal));
+        let view = held::<Node3D>(rig, &k._view);
+        let drawn = match view {
+            Some(mut view) => {
+                if let Some(gap) = def.as_ref().and_then(|def| interval(rig, arsenal, def, k)) {
+                    write(&mut view, &k.fire_interval, gap);
+                }
+                view_shot::on_used(&mut view, outcome);
+                match held::<Node3D>(rig, &k._fx).filter(|_| view_shot::draws(&view)) {
+                    Some(mut fx) => {
+                        let id = def.map_or_else(StringName::default, |d| read(&d, &k.id));
+                        dress(rig, &mut fx, &view, slot.as_ref(), k);
+                        draw(rig, &mut fx, &view, outcome, &id, kind, k);
+                        true
+                    }
+                    None => false,
+                }
+            }
+            None => false,
+        };
+        if let Some(mut world) = held::<Object>(rig, &k._world) {
+            let shown = read::<bool>(rig, &k.effects) && !drawn;
+            let args = [
+                outcome.get(&k.recoil),
+                kind.to_variant(),
+                shown.to_variant(),
+            ];
+            world.call(&k.on_fired, &args);
+        }
+    });
+}
+
+fn object(v: &Variant) -> Option<Gd<Object>> {
+    v.try_to::<Option<Gd<Object>>>().ok().flatten()
+}
+
+fn number(kind: &StringName) -> i64 {
+    let at = KINDS.iter().position(|k| *kind == *k);
+    at.map_or(SHOT, |at| at as i64)
+}
+
+/// Seconds between two uses of [param def]; none for one that sets no interval.
+fn interval(rig: &Gd<Object>, arsenal: &Gd<Object>, def: &Gd<Object>, k: &Keys) -> Option<f64> {
+    let authored = read::<i64>(def, &k.use_interval_ticks);
+    let rate = read::<i64>(rig, &k.tick_rate);
+    if authored <= 0 || rate <= 0 {
+        return None;
+    }
+    let from = read(def, &k.authored_tick_rate);
+    let ticks = super::turn::scaled(authored, from, read(arsenal, &k.tick_rate));
+    Some(ticks as f64 / rate as f64)
+}
+
+/// Tells the effects whose gun the shot leaves and what is on it.
+fn dress(
+    rig: &Gd<Object>,
+    fx: &mut Gd<Node3D>,
+    view: &Gd<Node3D>,
+    slot: Option<&Gd<Object>>,
+    k: &Keys,
+) {
+    let parts = slot.map_or(BARE, |slot| parts_of(slot, k));
+    write(
+        fx,
+        &k.first_person_flash_scale,
+        view_shot::flash_scale(view),
+    );
+    write(fx, &k.first_person_layer, read::<i64>(view, &k.view_layer));
+    fx.set(&k.barrel_node, &view_shot::barrel(view).to_variant());
+    fx.set(&k.rail_charge, &rig.get(&k.charge_shown));
+    write(fx, &k.suppressed, parts.suppressed);
+    write(fx, &k.report_scale, parts.report);
+    write(fx, &k.flash_hidden, parts.hidden);
+}
+
+fn parts_of(slot: &Gd<Object>, k: &Keys) -> Parts {
+    let Some(fitting) = held::<Object>(slot, &k.fitting) else {
+        return BARE;
+    };
+    let fitted = read_dict(&fitting, &k._fitted);
+    if fitted.is_empty() {
+        return BARE;
+    }
+    let mut key = String::new();
+    for id in fitted.values_array().iter_shared() {
+        key.push_str(&id.stringify().to_string());
+        key.push('|');
+    }
+    if let Some(known) = PARTS.with_borrow(|parts| parts.get(&key).copied()) {
+        return known;
+    }
+    let Ok(pack) = try_load::<Script>(ATTACHMENTS) else {
+        return BARE;
+    };
+    let (mut pack, asked) = (pack.upcast::<Object>(), [fitting.to_variant()]);
+    let found = Parts {
+        suppressed: pack.call(&k.suppresses, &asked).booleanize(),
+        report: pack
+            .call(&k.report_scale_for, &asked)
+            .try_to()
+            .unwrap_or(1.0),
+        hidden: pack.call(&k.hides_flash, &asked).booleanize(),
+    };
+    PARTS.with_borrow_mut(|parts| parts.insert(key, found));
+    found
+}
+
+/// The report, the flash and streak, and the spent case, from the gun in the hands.
+fn draw(
+    rig: &Gd<Object>,
+    fx: &mut Gd<Node3D>,
+    view: &Gd<Node3D>,
+    outcome: &Gd<Object>,
+    id: &StringName,
+    kind: i64,
+    k: &Keys,
+) {
+    view_shot::note_fired(view);
+    // Followed through the rig, not the view: once the view is hidden (third person) a beam still on screen re-seats on
+    // the world model's muzzle, where that camera sees the gun.
+    let (muzzle, follow) = match view_shot::seat(view) {
+        Seat::Eye(at) => (at, Callable::invalid()),
+        Seat::Gun(at) => (at, Callable::from_object_method(rig, &k.muzzle_transform)),
+    };
+    let Some(mut frame) = held::<GSSimShotFrame>(fx, &k._frame) else {
+        return;
+    };
+    GSSimShotFrame::use_shot(
+        frame.clone(),
+        fx.clone(),
+        Some(outcome.clone()),
+        muzzle,
+        id.clone(),
+        follow,
+    );
+    if kind != SHOT {
+        return;
+    }
+    let Some(case) = view_shot::case(view) else {
+        return;
+    };
+    let class = GSSimShotFrame::class_of(&mut frame, id, "shot");
+    let rows = read_dict(fx, &k.flash);
+    let profile = rows
+        .get(&class)
+        .and_then(|row| row.try_to::<AnyDictionary>().ok())
+        .map_or_else(VarDictionary::new, |row| crate::any_dict::read(row));
+    GSSimShotFrame::eject(
+        frame,
+        fx.clone(),
+        case.port,
+        profile,
+        case.speed,
+        case.scale,
+        case.follow,
+    );
+}
