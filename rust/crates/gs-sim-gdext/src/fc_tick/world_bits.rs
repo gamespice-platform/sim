@@ -198,7 +198,7 @@ impl GSSimFcWorldBits {
 }
 
 /// Whether `of`'s script is `class` or extends it.
-fn is_script(of: &Gd<Object>, class: &str) -> bool {
+pub(super) fn is_script(of: &Gd<Object>, class: &str) -> bool {
     let mut at = of.get_script();
     while let Some(script) = at {
         if script.get_global_name() == class {

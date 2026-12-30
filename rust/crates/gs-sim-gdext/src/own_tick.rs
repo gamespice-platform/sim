@@ -31,8 +31,8 @@ names! {
     // The net behaviour.
     player, last_move, last_fire, net_replaying, _newest_simulated, _weapon_rollback,
     // The player.
-    simulate_tick, tick_pre, body_delta, tick_post_head, _idle_row, tick_idle_row, tick_weapons,
-    health, alive, controller, chute, chute_worn, update, weapons, arsenal, ladder, now, wish, _posture_row,
+    simulate_tick, tick_pre, body_delta, tick_post_head, tick_idle_row, tick_weapons,
+    health, alive, controller, chute, chute_worn, update, weapons, arsenal, ladder, now, wish,
     _tick_start, _yaw_before_tick, _position_two_back, _hull_tick, solid_hulls_fn, player_id,
     body_last_tick, body_d, body_every, body_skipped,
     _command, _view_owed, late_fire_aim, _late_behind_now, late_fire_behind, rust_turn, flag_one_hand, nade_latch,
@@ -366,8 +366,11 @@ impl GSSimOwnTick {
             p.call(&k.tick_post_head, &args).try_to().ok()?
         };
         if idle {
-            let still = p.call(&k._idle_row, &[]);
-            let row = p.get(&k._posture_row);
+            let (row, still) = crate::fc_tick::posture::row(&p)?;
+            let (row, still) = (
+                PackedFloat64Array::from(row.as_slice()).to_variant(),
+                still.to_variant(),
+            );
             if stock {
                 return self.idle_turn(&mut p, &row, &still);
             }

@@ -196,10 +196,7 @@ impl GSSimFcBotTick {
         let Some(mind) = as_object(&at(minds, i)) else {
             return;
         };
-        let mut pair = mind.get("out");
-        if size(&pair) == 0 {
-            pair = self.script("bots").call("pair_of", &[mind.to_variant()]);
-        }
+        let pair = mind.get("out");
         if let Some(mut walk) = as_object(&at(&pair, 0)) {
             walk.set("move", &Vector2::ZERO.to_variant());
             walk.set("yaw", &0.0_f64.to_variant());

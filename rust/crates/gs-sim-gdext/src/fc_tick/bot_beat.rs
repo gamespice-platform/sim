@@ -190,7 +190,6 @@ impl GSSimFcBotTick {
                 if held::<Object>(&mind, &k.held).is_some() {
                     self.put_back(k, &mut mind);
                 }
-                self.script("bots").call("pair_of", &[mind.to_variant()]);
                 let free = held::<Object>(&mind, &k.brain).is_some()
                     && held::<Object>(&mind, &k.ride).is_none()
                     && read::<i64>(&mind, &k.throw_stage) == 0;

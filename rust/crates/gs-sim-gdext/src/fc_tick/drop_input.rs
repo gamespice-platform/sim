@@ -5,7 +5,7 @@ use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 use super::input::{DROP, USE, drops_allowed};
-use super::{as_object, float, int, object, path, vec3};
+use super::{as_object, float, global, int, object, path, vec3};
 
 const USER: &str = "fc_drop_user";
 const SWALLOWED: &str = "drop_swallowed";
@@ -60,8 +60,11 @@ fn swallow(game: &mut Gd<Object>, id: &Variant) {
     meta(game, SWALLOWED, true).call("set", &[id.clone(), true.to_variant()]);
 }
 
+/// `GSWeaponDef.Fire.CHARGE`.
+const FIRE_CHARGE: i64 = 3;
+
 /// Whether a pinned grenade is held.
-fn pin_held(game: &Gd<Object>, player: &Gd<Object>) -> bool {
+fn pin_held(player: &Gd<Object>) -> bool {
     let Some(mut arsenal) = object(player, "arsenal") else {
         return false;
     };
@@ -69,9 +72,16 @@ fn pin_held(game: &Gd<Object>, player: &Gd<Object>) -> bool {
         return false;
     }
     let def = arsenal.call("current_def", &[]);
-    object(game, "FcGrenadeCook")
-        .or_else(|| object(&object(game, "FcWeaponDropWiring")?, "FcGrenadeCook"))
-        .is_some_and(|mut cook| cook.call("is_pinned", &[def]).booleanize())
+    // FcGrenadeCook.is_pinned: a charged throwable with a fuse.
+    as_object(&def).is_some_and(|def| {
+        int(&def.get("fire_mode")) == FIRE_CHARGE
+            && global("AwWeaponIds")
+                .is_some_and(|mut ids| ids.call("thrown_slot", &[]) == def.get("slot"))
+            && def
+                .get("params")
+                .call("has", &["fuse_ticks".to_variant()])
+                .booleanize()
+    })
 }
 
 /// Whether what a tap found is a full gun of the same kind, which a tap then replaces.
@@ -298,7 +308,7 @@ pub(super) fn input(
     if !drops_allowed(game) {
         return;
     }
-    if (held || use_now || used) && pin_held(game, player) {
+    if (held || use_now || used) && pin_held(player) {
         if held {
             swallow(game, id);
         }
