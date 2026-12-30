@@ -133,11 +133,20 @@ impl GSSimFcHulls {
             pair: pair_of(&rules),
         };
         let to_feet = remote.then_some((&feet_fn, tick));
-        if let Some(mut grid) = grid {
-            let cand = grid.call("near", &[me_at.to_variant(), coarse.to_variant()]);
-            let Ok(cand) = cand.try_to::<AnyArray>() else {
+        if let Some(grid) = grid {
+            let Some(mut cells) = object(&grid, "_native") else {
                 return out;
             };
+            let at = [
+                me_at.x.to_variant(),
+                me_at.z.to_variant(),
+                coarse.to_variant(),
+            ];
+            let Ok(filed) = cells.call("near", &at).try_to::<PackedInt64Array>() else {
+                return out;
+            };
+            let filed: VarArray = filed.as_slice().iter().map(|i| i.to_variant()).collect();
+            let cand = filed.upcast_any_array();
             let seen = if own & !ADD_AT == 0 {
                 self.lagged(&game, &cand, &mover, ring_view(&feet_fn, id, tick))
             } else {

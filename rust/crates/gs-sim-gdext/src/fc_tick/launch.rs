@@ -1,0 +1,209 @@
+//! A projectile of Fatal Contact's leaves a weapon: the arm's arc, whom it passes through, and its hand-over to the
+//! flight rows and back (`fc_projectiles.gd`, `Flying`).
+
+use godot::builtin::{AnyArray, AnyDictionary};
+use godot::prelude::*;
+
+use super::{as_object, float, global, int, object, vec3};
+
+/// Below this speed there is no direction to lift, metres a second.
+const STILL: f64 = 0.1;
+/// Looking down by this much, nothing is lifted.
+const LEVEL_DEG: f64 = 30.0;
+const STEEPEST_DEG: f64 = 88.0;
+
+/// The velocity an arm throws at: `loft` degrees of lift on a level or upward throw.
+fn lobbed(velocity: Vector3, loft: f64) -> Option<Vector3> {
+    let speed = f64::from(velocity.length());
+    if speed < STILL {
+        return None;
+    }
+    let flat = Vector2::new(velocity.x, velocity.z);
+    let pitch = f64::from(velocity.y).atan2(f64::from(flat.length()));
+    let lift = loft.to_radians() * (1.0 + pitch / LEVEL_DEG.to_radians()).clamp(0.0, 1.0);
+    let up = (pitch + lift).min(STEEPEST_DEG.to_radians());
+    let along = flat.try_normalized().unwrap_or(Vector2::ZERO) * up.cos() as f32;
+    Some(Vector3::new(along.x, up.sin() as f32, along.y) * speed as f32)
+}
+
+/// A hand grenade leaves with an arm's lift and falls slower than a jumping player, so it can be thrown high without
+/// being fired like a shot.
+fn lob(layer: &Gd<Object>, spawn: &mut Gd<Object>) {
+    let Some(file) = layer.get_script().map(Gd::upcast::<Object>) else {
+        return;
+    };
+    let thrown = file
+        .get("THROWN")
+        .call("has", &[spawn.get("id")])
+        .booleanize();
+    if int(&spawn.get("fuse_ticks")) <= 0 || !thrown || meta(spawn, "dropped").is_some() {
+        return;
+    }
+    spawn.set("gravity_scale", &file.get("throw_gravity"));
+    let velocity = vec3(&spawn.get("velocity"));
+    if let Some(velocity) = lobbed(velocity, float(&file.get("throw_loft"))) {
+        spawn.set("velocity", &velocity.to_variant());
+    }
+}
+
+fn meta(spawn: &Gd<Object>, key: &str) -> Option<Variant> {
+    let meta = spawn.get("meta").try_to::<AnyDictionary>().ok()?;
+    meta.get(StringName::from(key))
+}
+
+/// What the spawn says of `key`, else the weapon's own `param`.
+fn trait_of(layer: &Gd<Object>, spawn: &Gd<Object>, key: &str, param: &str) -> bool {
+    if let Some(said) = meta(spawn, key) {
+        return said.booleanize();
+    }
+    let def = object(layer, "catalogue")
+        .and_then(|mut all| as_object(&all.call("get_def", &[spawn.get("id")])));
+    def.and_then(|def| def.get("params").try_to::<AnyDictionary>().ok())
+        .and_then(|params| params.get(StringName::from(param)))
+        .is_some_and(|value| value.booleanize())
+}
+
+/// The bodies a projectile launched at the spawn's origin passes through: gs-combat's answer for a shot from the same
+/// muzzle. A sweep that starts inside a team-mate would otherwise go off in them at 0 m.
+fn passes(combat: &mut Gd<Object>, spawn: &Gd<Object>) -> Option<AnyArray> {
+    if !combat.has_method("pass_through_sets") {
+        return None;
+    }
+    let args = [
+        spawn.get("id"),
+        spawn.get("owner_entity"),
+        spawn.get("tick"),
+        0.to_variant(),
+    ];
+    let mut shot = as_object(&global("GSShot")?.call("make", &args))?;
+    shot.set("origin", &spawn.get("origin"));
+    let sets = combat.call("pass_through_sets", &[shot.to_variant()]);
+    sets.try_to::<AnyArray>().ok()
+}
+
+/// Launches `spawn` as the new `flying`, for `layer` (fc_projectiles.gd).
+pub(super) fn launch(layer: &mut Gd<Object>, spawn: &mut Gd<Object>, flying: &mut Gd<Object>) {
+    let mut combat = object(layer, "_combat");
+    let authority = combat
+        .as_ref()
+        .is_some_and(|combat| combat.get("is_authority").booleanize());
+    if authority {
+        lob(layer, spawn);
+    }
+    let sticks = trait_of(layer, spawn, "sticks", "sticks");
+    let explodes = trait_of(layer, spawn, "explodes", "explode_on_impact");
+    // `mp_teammate_passthrough 2`: team-mates are left out for the whole flight. An older gs-combat has no such rule.
+    let every = combat
+        .as_ref()
+        .and_then(|combat| object(combat, "rules"))
+        .is_some_and(|rules| rules.get("pass_through_team_mates") == true.to_variant());
+    flying.set("spawn", &spawn.to_variant());
+    flying.set("sticks", &sticks.to_variant());
+    flying.set("explodes", &explodes.to_variant());
+    flying.set("pass_all", &every.to_variant());
+    let through = combat
+        .as_mut()
+        .and_then(|combat| passes(combat, spawn))
+        .filter(|sets| !sets.is_empty());
+    if let Some(sets) = through.as_ref() {
+        flying
+            .get("passes")
+            .call("append_array", &[sets.to_variant()]);
+    }
+    if authority
+        && let Ok(def_of) = layer.get("def_of").try_to::<Callable>()
+        && def_of.is_valid()
+    {
+        flying.set("def", &def_of.call(&[spawn.to_variant()]));
+    }
+    if let Some(mut rows) = object(layer, "_rows") {
+        let id = int(&rows.get("_next_id")) + 1;
+        rows.set("_next_id", &id.to_variant());
+        if let Some(mut flights) = object(&rows, "native") {
+            enter(&mut flights, id, flying, spawn);
+        }
+    }
+    layer.get("_live").call("append", &[flying.to_variant()]);
+    layer.emit_signal("launched", &[spawn.to_variant()]);
+}
+
+/// Hands it to the flight rows, which fly it from here on.
+fn enter(flights: &mut Gd<Object>, id: i64, flying: &mut Gd<Object>, spawn: &Gd<Object>) {
+    let key = id.to_variant();
+    let position = spawn.get("origin");
+    let velocity = spawn.get("velocity");
+    let fuse = int(&spawn.get("fuse_ticks"));
+    let times = PackedInt64Array::from([
+        int(&flying.get("age_ticks")),
+        fuse,
+        int(&spawn.get("life_ticks")),
+    ]);
+    flying.set("position", &position);
+    flying.set("velocity", &velocity);
+    let args = [
+        key.clone(),
+        position,
+        velocity,
+        times.to_variant(),
+        spawn.to_variant(),
+        false.to_variant(),
+    ];
+    flights.call("add_spawn", &args);
+    let passes = flying.get("passes");
+    if !passes.call("is_empty", &[]).booleanize() {
+        flights.call(
+            "set_passing",
+            &[key.clone(), passes, flying.get("pass_all")],
+        );
+    }
+    if fuse > 0 && !flying.get("explodes").booleanize() {
+        flights.call(
+            "set_touch",
+            &[key.clone(), spawn.get("radius"), flying.get("sticks")],
+        );
+    }
+    flying.set("rows", &flights.to_variant());
+    flying.set("row_id", &key);
+}
+
+/// Takes it back from the rows, as far as it has flown.
+pub(super) fn leave(flying: &mut Gd<Object>) {
+    const FLOWN: [&str; 7] = [
+        "stuck_to",
+        "stuck_offset",
+        "resting",
+        "bounces",
+        "position",
+        "velocity",
+        "age_ticks",
+    ];
+    let Some(mut rows) = object(flying, "rows") else {
+        return;
+    };
+    let flown = FLOWN.map(|field| flying.get(field));
+    flying.set("rows", &Variant::nil());
+    for (field, value) in FLOWN.iter().zip(&flown) {
+        flying.set(*field, value);
+    }
+    rows.call("remove", &[flying.get("row_id")]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_level_throw_is_lifted_and_keeps_its_speed() {
+        let out = lobbed(Vector3::new(0.0, 0.0, -10.0), 9.0).unwrap();
+        assert!((out.length() - 10.0).abs() < 1e-4);
+        assert!((out.y - 10.0 * 9.0_f32.to_radians().sin()).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_throw_at_the_feet_is_not_lifted() {
+        let down = Vector3::new(0.0, -10.0, -0.1);
+        let out = lobbed(down, 9.0).unwrap();
+        assert!((out - down).length() < 1e-3);
+        assert!(lobbed(Vector3::ZERO, 9.0).is_none());
+    }
+}

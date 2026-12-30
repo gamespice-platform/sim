@@ -134,6 +134,36 @@ impl GSSimFcWorld {
         layer.emit_signal("detonated", &[at.to_variant(), spawn.to_variant()]);
     }
 
+    /// Everything a tick of weapon use produced. `made` is fc_projectiles.gd's `Flying`.
+    #[func]
+    fn accept(&self, mut layer: Gd<Object>, outcome: Gd<Object>, mut made: Gd<Object>) {
+        crate::calls::hit("GSSimFcWorld.accept");
+        let Ok(spawns) = outcome.get("spawns").try_to::<AnyArray>() else {
+            return;
+        };
+        for spawn in spawns.iter_shared() {
+            if let Some(mut spawn) = as_object(&spawn)
+                && let Some(mut flying) = as_object(&made.call("new", &[]))
+            {
+                super::launch::launch(&mut layer, &mut spawn, &mut flying);
+            }
+        }
+    }
+
+    /// Launches `spawn` as `flying`, a new `Flying` of fc_projectiles.gd.
+    #[func]
+    fn launch(&self, mut layer: Gd<Object>, mut spawn: Gd<Object>, mut flying: Gd<Object>) {
+        crate::calls::hit("GSSimFcWorld.launch");
+        super::launch::launch(&mut layer, &mut spawn, &mut flying);
+    }
+
+    /// Takes `flying` back from the flight rows, as far as it has flown.
+    #[func]
+    fn leave(&self, mut flying: Gd<Object>) {
+        crate::calls::hit("GSSimFcWorld.leave");
+        super::launch::leave(&mut flying);
+    }
+
     /// Flies every projectile of `layer` (fc_projectiles.gd) one tick and sets off the ones that are due, last launched
     /// first. They have all moved before the first goes off; one that ended the round cleared the list.
     #[func]
@@ -196,7 +226,7 @@ impl GSSimFcWorld {
             if let Some(mut body) = as_object(&flying) {
                 let at = body.get("position");
                 layer.call("_detonate", &[flying.clone(), at]);
-                body.call("leave", &[]);
+                super::launch::leave(&mut body);
             }
             live.to_variant().call("erase", &[flying]);
         }
