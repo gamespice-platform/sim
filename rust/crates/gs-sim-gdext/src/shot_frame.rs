@@ -45,7 +45,11 @@ impl GSSimShotFrame {
         crate::calls::hit("GSSimShotFrame.effects");
         let script = fx.clone().upcast::<Object>();
         let shared = script.get("_layers_shared").booleanize();
-        let layers = if shared { None } else { obj(&script, "_layers") };
+        let layers = if shared {
+            None
+        } else {
+            obj(&script, "_layers")
+        };
         if let Some(layers) = &layers {
             probe(layers, &fx, delta);
         }
