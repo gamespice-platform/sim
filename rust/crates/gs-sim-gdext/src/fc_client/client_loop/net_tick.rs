@@ -1,14 +1,17 @@
 //! `GSSimFcClientTick`: a networked client's tick (`game/fc_net_bridge.gd` `client_tick`): the copies flown for
 //! drawing, the command recorded, the snapshots reconciled and the tick predicted, and the packet the command is sent in.
-//! gs-net's and gs-spectate's own steps are asked by name.
+//! gs-net's own steps are asked by name.
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
+use godot::classes::Script as GdScriptRes;
 use godot::prelude::*;
 
 use super::{NAMES, Names, Probe, Script, ask, number, tell, usec, yes};
 use crate::names::{alive, read, read_array, read_dict};
 use crate::roster_tick::{field, put};
+use crate::spectate::GSSimSpectate;
 
 /// How far behind the local player's newest state another's may fall before it is not drawn: past the slowest relevance
 /// ring and a few lost packets.
@@ -18,6 +21,8 @@ const UNSENT_EVERY: i64 = 16;
 /// The least ticks after its own a late shot is still fired, and the most seconds (`fatal_contact::late_fires`).
 const LATE_FIRE_TICKS: i64 = 16;
 const LAG_MAX_SEC: f64 = 0.485;
+/// The trigger, in a fire command's buttons.
+const ATTACK: i64 = 1;
 
 struct Parts {
     probe: Script,
@@ -31,6 +36,8 @@ struct Inner {
     k: Rc<Names>,
     parts: Parts,
     probe: Probe,
+    /// The tick a shot was last filled for, with `FcContent.weapon_places` and `FcPlayer.eye_height` as they were on it.
+    shot: RefCell<Option<(i64, Variant, f64)>>,
 }
 
 /// What the trigger and the legs do this tick, as the client sampled them.
@@ -69,6 +76,7 @@ impl GSSimFcClientTick {
                 content,
             },
             probe: Probe::default(),
+            shot: RefCell::new(None),
         }));
     }
 
@@ -131,6 +139,27 @@ pub(super) fn release(bridge: &Script, delta: f64, k: &Names) {
     }
 }
 
+/// The spectator's tick (`FcSpectate.client_tick`): whole here for the game's own script, asked of a developer's.
+fn watch(spectate: &Script, tick: i64, k: &Names) {
+    let own = spectate.get_script().is_some_and(|s| {
+        s.upcast::<GdScriptRes>()
+            .get_path()
+            .to_string()
+            .ends_with("/fc_spectate.gd")
+    });
+    let manager = alive::<Object>(spectate, &k.manager).filter(|_| own);
+    let walk = manager
+        .as_ref()
+        .and_then(|m| alive::<Object>(m, &k.native))
+        .and_then(|native| alive::<GSSimSpectate>(&native, &k._walk));
+    match (manager, walk) {
+        (Some(manager), Some(walk)) => {
+            GSSimSpectate::client_step(walk, manager, tick, read_dict(spectate, &k._seen_dead));
+        }
+        _ => tell(spectate, &k.client_tick, &[tick.to_variant()]),
+    }
+}
+
 impl Inner {
     fn tick(&self, bridge: &Script, orders: &Orders) {
         let k = &*self.k;
@@ -185,7 +214,7 @@ impl Inner {
     fn copies(&self, game: &Script, clock: &Script, tick: i64) {
         let k = &*self.k;
         if let Some(spectate) = alive::<Object>(game, &k.spectate) {
-            tell(&spectate, &k.client_tick, &[tick.to_variant()]);
+            watch(&spectate, tick, k);
         }
         if let Some(projectiles) = alive::<Object>(game, &k.projectiles)
             && !read_array(&projectiles, &k._live).is_empty()
@@ -260,6 +289,7 @@ impl Inner {
         command.set(&k.moves, &orders.moves);
         command.set(&k.fires, &orders.fire);
         let filler = alive::<Object>(bridge, &k._own_command)?;
+        let (places, eye) = self.shot_parts(orders);
         tell(
             &filler,
             &k.fill,
@@ -270,11 +300,33 @@ impl Inner {
                 bridge.get(&k.game),
                 self.own_net(bridge).to_variant(),
                 self.roster(bridge, net),
-                self.parts.content.clone().call(&k.weapon_places, &[]),
-                number(&self.parts.player.clone().call(&k.eye_height, &[])).to_variant(),
+                places,
+                eye.to_variant(),
             ],
         );
         Some(command)
+    }
+
+    /// The weapons' places and the eyes' height, which only a shot is worked out from: asked once on a tick with the trigger
+    /// held, whether [`Self::tick`] or [`Self::encode`] comes first, and not at all on any other.
+    fn shot_parts(&self, orders: &Orders) -> (Variant, f64) {
+        let k = &*self.k;
+        let held = orders
+            .fire
+            .try_to::<Script>()
+            .is_ok_and(|fire| read::<i64>(&fire, &k.buttons) & ATTACK != 0);
+        if !held {
+            return (VarDictionary::new().to_variant(), 0.0);
+        }
+        if let Some((tick, places, eye)) = &*self.shot.borrow()
+            && *tick == orders.tick
+        {
+            return (places.clone(), *eye);
+        }
+        let places = self.parts.content.clone().call(&k.weapon_places, &[]);
+        let eye = number(&self.parts.player.clone().call(&k.eye_height, &[]));
+        *self.shot.borrow_mut() = Some((orders.tick, places.clone(), eye));
+        (places, eye)
     }
 
     /// This client's own player's net. Kept by id, so the roster is walked only when that one no longer answers.

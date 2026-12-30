@@ -42,7 +42,12 @@ impl GSSimSpectateHistory {
     /// Records [param keys] on [param tick], each where [param pose] (`(key: String) -> Transform3D`, the game's hook)
     /// says. The ring is not held while the game answers.
     #[func(gd_self)]
-    fn record_from(mut this: Gd<Self>, tick: i64, keys: PackedStringArray, pose: Callable) {
+    pub(crate) fn record_from(
+        mut this: Gd<Self>,
+        tick: i64,
+        keys: PackedStringArray,
+        pose: Callable,
+    ) {
         crate::calls::hit("GSSimSpectateHistory.record_from");
         if !pose.is_valid() {
             this.bind_mut().ring.record(tick, std::iter::empty());

@@ -3,6 +3,7 @@
 
 /// `GSSpectatorView.Mode`.
 pub const NONE: i64 = 0;
+pub const DEATH_CAM: i64 = 1;
 pub const FIRST_PERSON: i64 = 4;
 pub const CHASE: i64 = 5;
 pub const ROAMING: i64 = 6;
