@@ -52,7 +52,7 @@ names!(Keys {
     shown_weapon = "_shown_weapon",
     shown_busy = "_shown_busy",
     seen_fire_seq = "_seen_fire_seq",
-    show_weapon_state = "_show_weapon_state",
+    show_weapon_state = "_on_weapon_state",
 });
 
 fn asked(obj: &Gd<Object>, name: &StringName) -> Option<Callable> {
