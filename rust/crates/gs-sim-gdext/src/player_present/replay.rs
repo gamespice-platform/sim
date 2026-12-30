@@ -1,4 +1,5 @@
-//! The last moment of a round, recorded and replayed: Deathrun's `DrKillcam` and Buses From Hell's `BfhKillcam`.
+//! The last moment of a round, recorded and replayed: Deathrun's `DrKillcam`, Buses From Hell's `BfhKillcam` and
+//! Wipeout's `WoKillcam`.
 //!
 //! `record` is every drawn body as one frame of `GSKillcamBuffer`, `pose` puts every body (and bus) where two recorded
 //! frames say, over what presentation just drew. The scripts keep the camera, the banner and what comes after.
@@ -21,6 +22,7 @@ names!(Keys {
     person,
     drawn_position,
     held_id,
+    watching,
 });
 
 thread_local! {
@@ -29,9 +31,12 @@ thread_local! {
 
 /// Whose rows these are.
 const DEATHRUN: i64 = 0;
+const WIPEOUT: i64 = 2;
 
 /// `DrPlayer.EYE_HEIGHT` and `BfhPlayer.EYE_HEIGHT`.
 const EYE_HEIGHT: f32 = 1.6;
+/// `WoPlayer.EYE_HEIGHT`.
+const WIPEOUT_EYE_HEIGHT: f32 = 1.63;
 /// `BfhKillcam.CAB_RISE`: how far above a runner's eyes a driver's are.
 const CAB_RISE: f32 = 0.9;
 /// Where on the one it happened to the camera looks.
@@ -93,7 +98,8 @@ fn ridden(k: &Keys, player: &Gd<Object>) -> Option<Gd<Node3D>> {
 impl GSSimRoundReplay {
     /// This frame by player id: where each body (or bus) was drawn, not where the tick put it. `kind` 0 is Deathrun's row
     /// `[feet, yaw, pitch, alive, ground speed, weapon]`, 1 Buses From Hell's `[at, yaw, pitch, alive, ground speed, bus
-    /// transform or null]`. `own` is the player this client predicts, null when nobody is drawn from the network.
+    /// transform or null]`, 2 Wipeout's `[feet, yaw, pitch, alive and running, ground speed]`, by the key `players` has.
+    /// `own` is the player this client predicts, null when nobody is drawn from the network.
     #[func]
     fn record(
         &mut self,
@@ -105,7 +111,7 @@ impl GSSimRoundReplay {
         crate::calls::hit("GSSimRoundReplay.record");
         let mut shot = VarDictionary::new();
         KEYS.with(|k| {
-            for (_, mut player) in crowd::everybody(&players) {
+            for (key, mut player) in crowd::everybody(&players) {
                 let Some(controller) = controller(&player) else {
                     continue;
                 };
@@ -113,6 +119,12 @@ impl GSSimRoundReplay {
                     continue;
                 };
                 let now = moving(&st);
+                if kind == WIPEOUT {
+                    let alive = crowd::alive(&player) && !read::<bool>(&player, &k.watching);
+                    let row = varray![now.position, now.yaw, now.pitch, alive, now.speed()];
+                    shot.set(key.to_string(), &row);
+                    continue;
+                }
                 let row = if kind == DEATHRUN {
                     let remote = networked && own.as_ref() != Some(&player);
                     let feet = crowd::drawn(&player, Some(&controller), remote);
@@ -181,8 +193,12 @@ impl GSSimRoundReplay {
         let mut target = Variant::nil();
         let mut aux = PackedFloat32Array::new();
         KEYS.with(|k| {
-            for (_, player) in crowd::everybody(&players) {
-                let id = GString::from(&player.get(&k.player_id).to_string());
+            for (key, player) in crowd::everybody(&players) {
+                let id = if kind == WIPEOUT {
+                    GString::from(&key.to_string())
+                } else {
+                    GString::from(&player.get(&k.player_id).to_string())
+                };
                 let Some(to) = b.get(&id).and_then(|v| v.try_to::<VarArray>().ok()) else {
                     continue;
                 };
@@ -207,7 +223,11 @@ impl GSSimRoundReplay {
                 }
                 let mine = id == subject;
                 if mine {
-                    let rise = EYE_HEIGHT + if riding { CAB_RISE } else { 0.0 };
+                    let rise = match (kind, riding) {
+                        (WIPEOUT, _) => WIPEOUT_EYE_HEIGHT,
+                        (_, true) => EYE_HEIGHT + CAB_RISE,
+                        (_, false) => EYE_HEIGHT,
+                    };
                     #[allow(clippy::cast_possible_truncation)] // engine vectors are f32
                     let look = Vector3::new(pitch.to_radians() as f32, yaw as f32, 0.0);
                     let basis = Basis::from_euler(EulerOrder::YXZ, look);
@@ -217,7 +237,11 @@ impl GSSimRoundReplay {
                         aux.extend((5..to.len()).map(|i| num(&to, i) as f32));
                     }
                 } else if !victim.is_empty()
-                    && player.get(&k.display_name).to_string() == victim.to_string()
+                    && if kind == WIPEOUT {
+                        id == victim
+                    } else {
+                        player.get(&k.display_name).to_string() == victim.to_string()
+                    }
                 {
                     target = (at + Vector3::new(0.0, CHEST, 0.0)).to_variant();
                 }
@@ -230,7 +254,7 @@ impl GSSimRoundReplay {
                 let Some(mut figure) = figure(k, &player, at, shown, &build, &mut touched) else {
                     continue;
                 };
-                if kind == DEATHRUN {
+                if kind == DEATHRUN || kind == WIPEOUT {
                     #[allow(clippy::cast_possible_truncation)] // engine vectors are f32
                     let body = Moving {
                         velocity: Vector3::new(speed as f32, 0.0, 0.0),
@@ -319,7 +343,7 @@ fn figure(
     touched: &mut VarDictionary,
 ) -> Option<Gd<Node3D>> {
     let mut figure = held::<Node3D>(player, &k.figure);
-    if figure.is_none() && shown {
+    if figure.is_none() && shown && build.is_valid() {
         build.call(&[player.to_variant(), at.to_variant()]);
         figure = held::<Node3D>(player, &k.figure);
     }
