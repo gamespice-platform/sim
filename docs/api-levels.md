@@ -323,3 +323,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 320 | `GSSimRoundClock`, `GSSimRoundModule` and `GSSimZzBoxRules`: the round games' phase clock, module tick and Zombie Zone box effects |
 | 321 | GSSimTurnLimit.set_last_accel: bounds the turn of the drawn thighs, shins and shoes, and stops a knee at straight. When a frame is shorter than 40 ms and the body moves, the legs are planned over this frame and the two after it, so a foot starts down in time; a planted foot the bound would drag gets up to twice the bound. |
 | 322 | `GSSimShotCrowd.fire`, `impact_at`, `marks_on` and `set_limits`: a whole weapon use (pellets, beam, rail, own flash) in one call, and the limits of a shot read off the shooter. `GSSimMotorRows.add`, `begin` and `starts` |
+| 323 | `GSSimWorldAwake.frame`: the whole frame of the guns others hold, a launcher's carried round with it; a model is called only as its hand, magazine, arm or rest changes. Additive. |

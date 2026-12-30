@@ -129,6 +129,19 @@ fn chambers(rounds: i64, share: Option<(i64, f64)>) -> f64 {
     })
 }
 
+/// How far into its reload a gun is: eased in by `blend`, `time` seconds on. `GSSimWorldAwake` has its own for the guns it
+/// animates; else the model's.
+#[derive(Clone, Copy)]
+pub(crate) struct Clock {
+    pub blend: f64,
+    pub time: f64,
+}
+
+/// One frame of the round of `model`, whose reload is at `now`. The model is called, so no class may be bound here.
+pub(crate) fn carry_at(model: &mut Gd<Node3D>, now: Clock) {
+    KEYS.with(|k| carry(model, now, k));
+}
+
 /// The gun in hand as this frame has it.
 struct Gun {
     weapon: Gd<Node3D>,
@@ -233,12 +246,12 @@ impl Gun {
 }
 
 /// How far through the reload the model is, or -1 outside one.
-fn reload_at(model: &Gd<Node3D>, blend: f64, k: &RoundNames) -> f64 {
+fn reload_at(model: &Gd<Node3D>, now: Clock, k: &RoundNames) -> f64 {
     let period = read::<f64>(model, &k.period);
-    if blend <= 0.0 || period == 0.0 {
+    if now.blend <= 0.0 || period == 0.0 {
         return -1.0;
     }
-    (read::<f64>(model, &k.time) / period).rem_euclid(1.0)
+    (now.time / period).rem_euclid(1.0)
 }
 
 /// `point` pulled back toward the gripping hand until an arm of `reach` metres from `shoulder` gets there.
@@ -332,8 +345,8 @@ fn built(model: &mut Gd<Node3D>, k: &RoundNames) -> bool {
         || model.call(&k.ensure_round, &[]).booleanize()
 }
 
-fn carry(model: &mut Gd<Node3D>, k: &RoundNames) {
-    let on = read::<f64>(model, &k.blend) > 0.0
+fn carry(model: &mut Gd<Node3D>, now: Clock, k: &RoundNames) {
+    let on = now.blend > 0.0
         && read::<Vector3>(model, &k.support_local).is_finite()
         && carries(model, k);
     if !on {
@@ -343,10 +356,11 @@ fn carry(model: &mut Gd<Node3D>, k: &RoundNames) {
         return;
     }
     let made = built(model, k);
-    let Some(gun) = Gun::of(model, k) else {
+    let Some(mut gun) = Gun::of(model, k) else {
         return;
     };
-    let f = reload_at(model, gun.blend, k);
+    gun.blend = now.blend;
+    let f = reload_at(model, now, k);
     let mut hand = gun.hand(model, f, k);
     let person = model
         .call(&k.person, &[])
@@ -416,7 +430,11 @@ impl GSSimWorldRound {
     #[func]
     fn carry(mut model: Gd<Node3D>) {
         crate::calls::hit("GSSimWorldRound.carry");
-        KEYS.with(|k| carry(&mut model, k));
+        let now = KEYS.with(|k| Clock {
+            blend: read(&model, &k.blend),
+            time: read(&model, &k.time),
+        });
+        carry_at(&mut model, now);
     }
 
     /// Where the hand is asked to be `f` of the way through the reload.

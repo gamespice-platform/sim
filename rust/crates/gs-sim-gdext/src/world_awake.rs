@@ -4,6 +4,7 @@
 
 use crate::figure_direct;
 use crate::gun_wall::Tools;
+use crate::weapon_fx::world_round::{Clock, carry_at};
 use crate::world_hold::{gt, gv, v3, xf};
 use crate::world_settled::{Arm, node};
 use crate::world_wall_probe::Probe;
@@ -425,6 +426,26 @@ impl GSSimWorldAwake {
     fn slot(&mut self, slot: i64) -> Option<&mut Slot> {
         self.slots.get_mut(slot as usize)?.as_mut()
     }
+
+    /// The model in `slot`, for a call made with nothing bound: it may give its slot back.
+    fn model(&mut self, slot: i64) -> Option<Gd<Node3D>> {
+        self.slot(slot).and_then(|s| node::<Node3D>(s.model))
+    }
+
+    /// Moves a launcher's round after the pose; the last frame of its reload puts it away.
+    fn carry_round(this: &mut Gd<Self>, slot: i64, model: &mut Gd<Node3D>) {
+        let now = this.bind_mut().slot(slot).map(|s| {
+            let reload = s.gun.reload;
+            s.parts = s.gun.reloading || reload.blend > 0.0;
+            Clock {
+                blend: reload.blend,
+                time: reload.time,
+            }
+        });
+        if let Some(now) = now {
+            carry_at(model, now);
+        }
+    }
 }
 
 #[godot_api]
@@ -813,6 +834,54 @@ impl GSSimWorldAwake {
             let model = this.bind_mut().slot(pair[0] as i64).map(|s| s.model);
             if let Some(mut model) = model.and_then(node::<Node>) {
                 model.call("on_awake_shown", &[(pair[1] & SHOW != 0).to_variant()]);
+            }
+        }
+    }
+
+    /// The whole frame of every gun: posed, its wall felt, a launcher's round carried. A model is called only as something
+    /// about it changes: `_wake()` to take the gun back (hidden, or a part of it gone), `_show_in_hand(shown)` as a throw
+    /// empties or fills the hand, `_tell_arm(this, slot)` twice a second while its arm is not measured, `_clear_magazine()`
+    /// when the reload has eased out, `_awake_rest()` once nothing of it moves.
+    #[func(gd_self)]
+    fn frame(mut this: Gd<Self>, delta: f64) {
+        crate::calls::hit("GSSimWorldAwake.frame");
+        if !delta.is_finite() || delta < 0.0 {
+            return;
+        }
+        let due = this.bind_mut().begin(delta);
+        for at in due.as_slice().as_chunks::<3>().0 {
+            let slot = at[0] as i64;
+            if at[1] >= 0.0 {
+                // No ray was given for this gun: nothing pulls it in.
+                if let Some(s) = this.bind_mut().slot(slot) {
+                    s.gun.wall_target = 0.0;
+                }
+                continue;
+            }
+            let held = this.bind_mut().model(slot);
+            if let Some(mut model) = held {
+                model.call("_wake", &[]);
+            }
+        }
+        let done = this.bind_mut().finish(delta);
+        for pair in done.as_slice().as_chunks::<2>().0 {
+            let (slot, bits) = (i64::from(pair[0]), pair[1]);
+            let held = this.bind_mut().model(slot);
+            let Some(mut model) = held else { continue };
+            if bits & (SHOW | HIDE) != 0 {
+                model.call("_show_in_hand", &[(bits & SHOW != 0).to_variant()]);
+            }
+            if bits & PARTS != 0 {
+                Self::carry_round(&mut this, slot, &mut model);
+            }
+            if bits & ARM != 0 {
+                model.call("_tell_arm", &[this.to_variant(), slot.to_variant()]);
+            }
+            if bits & MAGAZINE != 0 {
+                model.call("_clear_magazine", &[]);
+            }
+            if bits & REST != 0 {
+                model.call("_awake_rest", &[]);
             }
         }
     }
