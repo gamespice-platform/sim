@@ -397,3 +397,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 392 | `GSSimAirdriftRides.drive`, `GSSimAirdriftTails`, `GSSimFcPropGuns.follow`, `GSSimRideBook.wedged`: Airdrift's bots, held blocks and shot tails, one call each a tick or frame. |
 | 393 | `GSSimRigHooks.record_use` and `view_used`: a use of a Fatal Contact weapon counted, kicked, cycled and drawn in Rust. The switch start, the kept command and the tick context of an `AwWeaponRig` are native too |
 | 394 | `GSSimRoundReplay` kind 2: Wipeout's final killcam, recorded and replayed by the key of `players` |
+| 395 | wave schedule, brute music, seat view: `GSSimDirectorWaves.tick`, `GSSimZzMusic.advance`, `GSSimVehicleEye.seen` (`GSVehicleCamera.view` whole: cameras entry, kick, chase, walls); Zombie Zone's NPC worker counts are followed in Rust |

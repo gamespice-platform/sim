@@ -1037,7 +1037,7 @@ impl GSSimZzFrame {
         let at = camera.get_global_position();
         if let (Some(mut audio), Some(game)) = (obj(c, "audio"), game.as_ref()) {
             audio.call("listen_from", &[at.to_variant()]);
-            audio.call("advance_music", &[delta.to_variant()]);
+            crate::zz_music::advance(&mut audio, delta);
             let everyone = game
                 .get("players")
                 .try_to::<AnyDictionary>()

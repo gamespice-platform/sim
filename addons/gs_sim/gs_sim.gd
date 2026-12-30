@@ -147,6 +147,8 @@ const MODULES := {
 	&"npc_ai_ring": &"GSSimNpcAiRing",
 	&"npc_ai_world": &"GSSimNpcSounds",
 	&"npc_director": &"GSSimNpcDirector",
+	&"director_waves": &"GSSimDirectorWaves",
+	&"zz_music": &"GSSimZzMusic",
 	&"figure": &"GSSimLegs",
 	&"figure_steps": &"GSSimFigureSteps",
 	&"finger_ease": &"GSSimFingerEase",

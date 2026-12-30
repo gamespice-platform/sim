@@ -4,11 +4,11 @@
 use godot::builtin::VarDictionary;
 use godot::prelude::*;
 
+use crate::director_waves::{self, HORDE, ROUNDS};
+
 type Obj = Gd<Object>;
 
 const SURVIVORS: i64 = 1;
-const ROUNDS: i64 = 0;
-const HORDE: i64 = 2;
 
 fn obj(of: &Obj, name: &str) -> Option<Obj> {
     of.get(name)
@@ -103,7 +103,7 @@ fn release(survival: &mut Obj, game: &mut Obj, horde: &mut Obj, waves: &mut Obj)
     horde.set("wave_room", &wave_room.to_variant());
     let room =
         wave_room - int(&horde.call("commons", &[])) - int(&horde.call("pending_commons", &[]));
-    let n = int(&waves.call("take", &[room.to_variant()]));
+    let n = director_waves::take(waves, room);
     if n > 0 {
         let queued = int(&horde.call("spawn_wave", &[n.to_variant()]));
         if queued < n {
@@ -181,18 +181,15 @@ impl GSSimZzWaves {
             alive = alive.max(whole(&waves, "straggler_count") + 1);
         }
         let n = team(&mut game);
-        waves.call(
-            "tick",
-            &[delta.to_variant(), alive.to_variant(), n.to_variant()],
-        );
+        director_waves::tick(&waves, delta, alive, n);
         if whole(&waves, "stage") != HORDE {
             return;
         }
         if whole(&waves, "style") == ROUNDS {
             release(&mut survival, &mut game, &mut horde, &mut waves);
         } else {
-            let strength = waves.call("strength", &[]);
-            horde.set("intensity", &strength);
+            let strength = director_waves::strength(&waves);
+            horde.set("intensity", &strength.to_variant());
         }
     }
 }

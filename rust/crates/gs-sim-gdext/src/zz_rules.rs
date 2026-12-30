@@ -271,7 +271,7 @@ impl GSSimZzRules {
     #[func]
     fn game_tick(mut module: Obj, delta: f64, roster_interval: f64) {
         crate::calls::hit("GSSimZzRules.game_tick");
-        module.call("_follow_npc_threads", &[]);
+        crate::zz_npc_threads::follow(&mut module);
         for name in ["vote", "voteban"] {
             if let Some(mut vote) = obj(&module, name) {
                 vote.call("advance", &[delta.to_variant()]);

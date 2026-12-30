@@ -371,6 +371,8 @@ Native (Rust, GDExtension) twins of hot script code in the Gamespice family, one
 | objective_tick | none (`gs-sim-gdext`) | `GSSimObjectiveTick` | `GSObjectiveManager.advance`, `advance_flags`, `GSObjectiveCtf.advance` | the manager or the match and the tick; what a step said goes out as the objective's own signals, and only a hook a game overrides is called |
 | match | `gs-sim-match` | `GSSimMatch` | the match state machine (warmup, countdown, live, intermission, match end) and the standard round rules (`GSMatch.tick`) | rules once, `set_board` and `tick` a tick; events are read back and the host keeps scores, respawns and spawns. A game's own round rules are Callables (`set_judge`). No game calls it: the script's live tick is a handful of compares over loops that are native already, and its signals fire midway through a change, where events are read back after it |
 | match tick | `gs-sim-gdext` (`match_tick`) | `GSSimMatchTick` | `GSMatch.tick`: the state gates, the clocks, the stock rules' win check, when a respawn or an idle look is due | `tick(match, tick)` a tick, `check_live(match, tick)` after a kill or an objective; script runs for a changed state, a respawn that came due and a mode's own `_round_outcome` |
+| director_waves | `gs-sim-gdext` (`director_waves`) | `GSSimDirectorWaves` | `GSNpcDirectorWaves.tick`: the breather, a wave's release and its end | `tick(waves, delta, alive, players)` a tick; script runs when a wave starts or ends |
+| zz_music | `gs-sim-gdext` (`zz_music`) | `GSSimZzMusic` | Zombie Zone's brute music fading over the bed | `advance(audio, delta)` a frame; the audio manager plays, shapes and stops the voice |
 
 ## Layout
 

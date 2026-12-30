@@ -162,6 +162,7 @@ mod demo_take;
 mod director_stress;
 #[cfg(all(feature = "npc_director", feature = "npc_ai_senses", feature = "crowd"))]
 mod director_tick;
+mod director_waves;
 #[cfg(feature = "disasters")]
 mod disasters;
 #[cfg(feature = "doors")]
@@ -997,6 +998,8 @@ mod vehicle;
 mod vehicle_anim;
 #[cfg(feature = "vehicle")]
 mod vehicle_client;
+#[cfg(any(feature = "vehicle", feature = "motor"))]
+mod vehicle_eye;
 #[cfg(feature = "vehicle")]
 mod vehicle_fleet;
 #[cfg(feature = "vehicle")]
@@ -1165,8 +1168,11 @@ mod zz_modern;
 mod zz_modifiers;
 #[cfg(feature = "survivors")]
 mod zz_motor_turns;
+mod zz_music;
 #[cfg(feature = "survivors")]
 mod zz_narrow;
+#[cfg(feature = "survivors")]
+mod zz_npc_threads;
 #[cfg(all(feature = "survivors", feature = "present"))]
 mod zz_onlookers;
 mod zz_own;

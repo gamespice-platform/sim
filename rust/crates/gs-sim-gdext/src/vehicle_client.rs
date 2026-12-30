@@ -1,12 +1,10 @@
 //! The vehicle client's per-frame work: the engine's voices and the chase camera.
 
-use godot::builtin::EulerOrder;
 use godot::classes::{AudioStreamPlayer3D, Node3D};
 use godot::prelude::*;
 
-const PITCH_MIN: f64 = -1.1;
-const PITCH_MAX: f64 = 0.9;
-const CHASE_RATE: f64 = 8.0;
+use crate::vehicle_eye::{self, Lens};
+
 const CAB_DB: f64 = -4.0;
 /// The animator's rotor rates: a rotor turns up and runs down far slower than its engine.
 const ROTOR_UP: f64 = 0.25;
@@ -204,37 +202,45 @@ impl GSSimVehicleEye {
         height: f64,
     ) -> Transform3D {
         crate::calls::hit("GSSimVehicleEye.view");
-        let body = Transform3D::new(body.basis.orthonormalized(), body.origin);
-        let mut chase = Basis::IDENTITY;
-        if flies {
-            let now = body.basis.get_quaternion();
-            let from = match self.chase {
-                Some((id, held)) if id == vehicle_id => held,
-                _ => now,
-            };
-            let turned = from.slerp(now, (delta * CHASE_RATE).clamp(0.0, 1.0) as real);
+        let turned = flies.then(|| {
+            let turned = vehicle_eye::chase(self.chase, vehicle_id, body.basis, delta);
             self.chase = Some((vehicle_id, turned));
-            chase = Basis::from_quaternion(turned);
-        }
-        let look = |pitch: f64| {
-            Basis::from_euler(
-                EulerOrder::YXZ,
-                Vector3::new(pitch as real, yaw as real, 0.0),
-            )
+            turned
+        });
+        let lens = Lens {
+            first,
+            yaw,
+            pitch,
+            distance,
+            height,
         };
-        if first {
-            let eye = mount.map_or(body.origin + body.basis.col_b() * 1.6, |m| {
-                m.get_global_position()
-            });
-            return Transform3D::new(if flies { body.basis } else { look(pitch) }, eye);
-        }
-        if flies {
-            let at =
-                body.origin + chase.col_c() * distance as real + chase.col_b() * height as real;
-            return Transform3D::new(chase, at);
-        }
-        let look = look(pitch.clamp(PITCH_MIN, PITCH_MAX));
-        let at = body.origin + Vector3::UP * height as real + look.col_c() * distance as real;
-        Transform3D::new(look, at)
+        vehicle_eye::aim(body, turned, mount.as_ref(), &lens)
+    }
+
+    /// `GSVehicleCamera.view`: `{transform, fov, mode}` for the seat's view, `rig` holding its mode, kick and chase.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn seen(
+        rig: Gd<Object>,
+        def: Option<Gd<Object>>,
+        node: Gd<Node3D>,
+        seat: StringName,
+        yaw: f64,
+        pitch: f64,
+        delta: f64,
+        flies: bool,
+    ) -> VarDictionary {
+        crate::calls::hit("GSSimVehicleEye.seen");
+        let ask = vehicle_eye::Ask {
+            def,
+            node,
+            seat: seat.to_variant(),
+            yaw,
+            pitch,
+            delta,
+            flies,
+        };
+        let seen = vehicle_eye::stock(rig, &ask);
+        vdict! { "transform": seen.transform, "fov": seen.fov, "mode": seen.mode }
     }
 }

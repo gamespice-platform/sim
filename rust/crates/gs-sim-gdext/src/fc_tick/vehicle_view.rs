@@ -4,6 +4,7 @@ use godot::classes::{Camera3D, ClassDb, Node3D, PhysicsRayQueryParameters3D};
 use godot::prelude::*;
 
 use super::{as_object, float, int, object, vehicle_sky};
+use crate::vehicle_eye;
 
 const CANNON_KICK: f64 = 0.035;
 const GUN_KICK: f64 = 0.008;
@@ -110,7 +111,7 @@ impl GSSimFcVehicleView {
         }
         let mut sampler = object(&client, "_sampler");
         let instance = int(&vehicle.get("instance_id"));
-        let Some(mut def) = object(&vehicle, "def") else {
+        let Some(def) = object(&vehicle, "def") else {
             return;
         };
         let seat_name = held_seat.get("seat").unwrap_or_default();
@@ -120,7 +121,7 @@ impl GSSimFcVehicleView {
             view.set("_lever", &0.0_f64.to_variant());
             view.set("_fov", &camera.get_fov().to_variant());
             if let Some(sampler) = sampler.as_mut() {
-                let faces = as_object(&def.call("get_seat", std::slice::from_ref(&seat_name)))
+                let faces = vehicle_eye::seat_of(&def, &seat_name)
                     .and_then(|taken| taken.get("meta").try_to::<VarDictionary>().ok())
                     .and_then(|meta| meta.get("facing_deg"))
                     .map_or(0.0, |deg| float(&deg));
@@ -153,7 +154,7 @@ impl GSSimFcVehicleView {
         // A pilot's look is a stick, not a heading: put it back before it reaches the sampler's pitch clamp, past
         // which a pull reports no movement. The jump is over JET_JUMP_DEG, so the authority does not read it as a
         // push. Only the pilot's look is a stick: a gunner in the same craft looks about.
-        let sat = as_object(&def.call("get_seat", std::slice::from_ref(&seat_name)));
+        let sat = vehicle_eye::seat_of(&def, &seat_name);
         let drives = sat
             .as_ref()
             .is_some_and(|sat| sat.get("drives").booleanize());
@@ -177,31 +178,24 @@ impl GSSimFcVehicleView {
             "zoomed",
             &(buttons & zoom_mask != 0 && guns < 2).to_variant(),
         );
-        let seen = camera_rig.call(
-            "view",
-            &[
-                def.to_variant(),
-                node.clone(),
-                seat_name,
-                yaw.to_variant(),
-                pitch.to_variant(),
-                delta.to_variant(),
-                flying.to_variant(),
-            ],
-        );
-        let Ok(seen) = seen.try_to::<VarDictionary>() else {
+        let Ok(body) = node.try_to::<Gd<Node3D>>() else {
             return;
         };
-        if let Some(at) = seen
-            .get("transform")
-            .and_then(|t| t.try_to::<Transform3D>().ok())
-        {
-            camera.set_global_transform(at);
-        }
-        if let Some(fov) = seen.get("fov") {
-            camera.set_fov(float(&fov) as f32);
-        }
-        let optic = seen.get("mode").is_some_and(|mode| mode == first)
+        let ask = vehicle_eye::Ask {
+            def: Some(def.clone()),
+            node: body,
+            seat: seat_name,
+            yaw,
+            pitch,
+            delta,
+            flies: flying,
+        };
+        let Some(seen) = vehicle_eye::view(&camera_rig, &ask) else {
+            return;
+        };
+        camera.set_global_transform(seen.transform);
+        camera.set_fov(seen.fov as f32);
+        let optic = seen.mode.to_variant() == first
             && sat.as_ref().is_some_and(|sat| {
                 sat.get("meta")
                     .try_to::<VarDictionary>()

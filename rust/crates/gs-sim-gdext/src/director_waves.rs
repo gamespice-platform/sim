@@ -1,0 +1,196 @@
+//! `GSNpcDirectorWaves`' clock: the breather, the release of a wave and when it ends, off the script's own fields. The
+//! script runs for what happens: a wave that starts and one that ends.
+
+use godot::prelude::*;
+
+use crate::names::{alive, names, read, write};
+use crate::stock::Stock;
+
+/// `GSNpcDirectorWaves.Style`.
+pub(crate) const ROUNDS: i64 = 0;
+const CYCLE: i64 = 1;
+const CLOCK: i64 = 2;
+
+/// `GSNpcDirectorWaves.Stage`.
+const QUIET: i64 = 1;
+pub(crate) const HORDE: i64 = 2;
+
+names! {
+    Keys {
+        style, stage, index, budget, sent, elapsed, stage_elapsed, since_last_sent, living = "alive", players, spec,
+        release, release_base, release_growth, growth, growth_accel, first_quiet_seconds, quiet_seconds, horde_seconds,
+        overtime_seconds, straggler_count, straggler_seconds, owed = "_owed", quiet_own = "_quiet_own",
+        first_pending = "_first_quiet_pending", start = "_start_horde", end = "_end_horde", tick, take, strength
+    }
+}
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+const TICK: u32 = 1;
+const TAKE: u32 = 1 << 1;
+const STRENGTH: u32 = 1 << 2;
+static WAVES: Stock = Stock::new("gs_npc_director_waves.gd", &["tick", "take", "strength"]);
+
+/// Runs the schedule's tick, its own when its class has another.
+pub(crate) fn tick(waves: &Gd<Object>, delta: f64, living: i64, players: i64) {
+    KEYS.with(|k| {
+        let mut waves = waves.clone();
+        if WAVES.own(&waves) & TICK != 0 {
+            waves.call(
+                &k.tick,
+                &[
+                    delta.to_variant(),
+                    living.to_variant(),
+                    players.to_variant(),
+                ],
+            );
+            return;
+        }
+        advance(k, waves, delta, living.max(0), players.max(1));
+    });
+}
+
+fn advance(k: &Keys, mut waves: Gd<Object>, delta: f64, living: i64, players: i64) {
+    let stage = read::<i64>(&waves, &k.stage);
+    if stage != QUIET && stage != HORDE {
+        return;
+    }
+    let elapsed = read::<f64>(&waves, &k.elapsed) + delta;
+    let lasted = read::<f64>(&waves, &k.stage_elapsed) + delta;
+    write(&mut waves, &k.living, living);
+    write(&mut waves, &k.players, players);
+    write(&mut waves, &k.elapsed, elapsed);
+    write(&mut waves, &k.stage_elapsed, lasted);
+    if stage == QUIET {
+        if lasted >= quiet_length(k, &waves) {
+            let index = waves.get(&k.index);
+            waves.call(&k.start, &[index]);
+        }
+        return;
+    }
+    let length = read::<f64>(&waves, &k.horde_seconds);
+    match read::<i64>(&waves, &k.style) {
+        ROUNDS => round(k, waves, delta, living),
+        CYCLE if lasted >= length => end(k, &mut waves, false),
+        CLOCK if length > 0.0 && lasted >= length => end(k, &mut waves, false),
+        _ => {}
+    }
+}
+
+/// A wave in play: what is owed grows at the release rate, and one that is all out ends when it is dead or drags on.
+fn round(k: &Keys, mut waves: Gd<Object>, delta: f64, living: i64) {
+    let left = read::<i64>(&waves, &k.budget) - read::<i64>(&waves, &k.sent);
+    let owed = read::<f64>(&waves, &k.owed) + release_rate(k, &waves) * delta;
+    write(&mut waves, &k.owed, owed.min(left as f64));
+    if left > 0 {
+        return;
+    }
+    let since = read::<f64>(&waves, &k.since_last_sent) + delta;
+    write(&mut waves, &k.since_last_sent, since);
+    if living <= 0 {
+        end(k, &mut waves, false);
+    } else if since >= read::<f64>(&waves, &k.overtime_seconds)
+        || (living <= read::<i64>(&waves, &k.straggler_count)
+            && since >= read::<f64>(&waves, &k.straggler_seconds))
+    {
+        end(k, &mut waves, true);
+    }
+}
+
+fn end(k: &Keys, waves: &mut Gd<Object>, overtime: bool) {
+    waves.call(&k.end, &[overtime.to_variant()]);
+}
+
+fn quiet_length(k: &Keys, waves: &Gd<Object>) -> f64 {
+    if read::<bool>(waves, &k.first_pending) {
+        return read(waves, &k.first_quiet_seconds);
+    }
+    let own = read::<f64>(waves, &k.quiet_own);
+    if own >= 0.0 {
+        own
+    } else {
+        read(waves, &k.quiet_seconds)
+    }
+}
+
+/// Enemies a second, of a wave in play.
+fn release_rate(k: &Keys, waves: &Gd<Object>) -> f64 {
+    let set = alive::<Object>(waves, &k.spec).map_or(0.0, |spec| read::<f64>(&spec, &k.release));
+    if set > 0.0 {
+        return set;
+    }
+    let past = (read::<i64>(waves, &k.index) - 1).max(0) as f64;
+    read::<f64>(waves, &k.release_base) * (1.0 + read::<f64>(waves, &k.release_growth) * past)
+}
+
+/// How many of a wave to release now, at most `most`, taken off what is owed.
+pub(crate) fn take(waves: &Gd<Object>, most: i64) -> i64 {
+    KEYS.with(|k| {
+        let mut waves = waves.clone();
+        if WAVES.own(&waves) & TAKE != 0 {
+            return waves
+                .call(&k.take, &[most.to_variant()])
+                .try_to()
+                .unwrap_or_default();
+        }
+        if read::<i64>(&waves, &k.stage) != HORDE
+            || read::<i64>(&waves, &k.style) != ROUNDS
+            || most <= 0
+        {
+            return 0;
+        }
+        let owed = read::<f64>(&waves, &k.owed);
+        let sent = read::<i64>(&waves, &k.sent);
+        let n = (owed.floor() as i64)
+            .min(read::<i64>(&waves, &k.budget) - sent)
+            .min(most);
+        if n <= 0 {
+            return 0;
+        }
+        write(&mut waves, &k.sent, sent + n);
+        write(&mut waves, &k.owed, owed - n as f64);
+        write(&mut waves, &k.since_last_sent, 0.0_f64);
+        n
+    })
+}
+
+/// How hard the stretch in play is; an endless clock grows with the time held, the others with the wave.
+pub(crate) fn strength(waves: &Gd<Object>) -> f64 {
+    KEYS.with(|k| {
+        if WAVES.own(waves) & STRENGTH != 0 {
+            return waves.clone().call(&k.strength, &[]).try_to().unwrap_or(1.0);
+        }
+        let step = if read::<i64>(waves, &k.style) == CLOCK {
+            let lasted = if read::<i64>(waves, &k.stage) == HORDE {
+                read::<f64>(waves, &k.stage_elapsed).max(0.0)
+            } else {
+                0.0
+            };
+            lasted / (read::<f64>(waves, &k.quiet_seconds) + 60.0).max(1.0)
+        } else {
+            (read::<i64>(waves, &k.index).max(1) - 1) as f64
+        };
+        let (growth, more) = (
+            read::<f64>(waves, &k.growth),
+            read::<f64>(waves, &k.growth_accel),
+        );
+        1.0 + growth * step + more * step * step
+    })
+}
+
+/// The wave schedule's tick for a script: one call a tick.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimDirectorWaves {}
+
+#[godot_api]
+impl GSSimDirectorWaves {
+    /// `GSNpcDirectorWaves.tick`: `waves` moved on by `delta` with `living` enemies up and `players` in the team.
+    #[func]
+    fn tick(waves: Gd<Object>, delta: f64, living: i64, players: i64) {
+        crate::calls::hit("GSSimDirectorWaves.tick");
+        KEYS.with(|k| advance(k, waves, delta, living.max(0), players.max(1)));
+    }
+}

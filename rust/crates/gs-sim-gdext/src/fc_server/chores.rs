@@ -56,11 +56,7 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
     let rider = StringName::from(&id.to_string());
     let seat = held.get("seat").unwrap_or_default();
     let drives = object(&vehicle, "def")
-        .and_then(|mut def| {
-            def.call("get_seat", std::slice::from_ref(&seat))
-                .try_to::<Gd<Object>>()
-                .ok()
-        })
+        .and_then(|def| crate::vehicle_eye::seat_of(&def, &seat))
         .is_some_and(|seat| seat.get("drives").booleanize());
     let Some(mut game) = object(owner, "game") else {
         return;
