@@ -4,8 +4,9 @@
 use godot::prelude::*;
 
 use super::{Inner, Script, ask, tell, yes};
+use crate::aim_sway::GSSimAimSway;
 use crate::names::{alive, read};
-use crate::roster_tick::put;
+use crate::roster_tick::{field, put};
 
 /// `GSFpsCommand.BUTTON_SPRINT`.
 const BUTTON_SPRINT: i64 = 4;
@@ -120,21 +121,29 @@ impl Inner {
             Some(mut f) => f.call(&k.ids, &[]),
             None => VarArray::new().to_variant(),
         };
-        let args = [
-            delta.to_variant(),
-            gun.to_variant(),
-            fitted,
-            yes(&player, &k.aim_held).to_variant(),
-            (active && self.dash_held()).to_variant(),
-            (active && gun.is_some()).to_variant(),
-        ];
-        let turn: Vector2 = ask(&state, &k.step, &args).unwrap_or(Vector2::ZERO);
-        let events: Option<AnyArray> = ask(&state, &k.take_events, &[]);
-        if let Some(events) = events.filter(|e| !e.is_empty())
+        let Some(mut native) = field::<Gd<GSSimAimSway>>(&state, &k._native) else {
+            return Vector2::ZERO;
+        };
+        // What the gun and its attachments do to the sway is the pack's rule, asked once per gun in hand.
+        let held = gun.to_variant();
+        if state.get(&k._gun) != held || state.get(&k._fitted) != fitted {
+            tell(&state, &k._bind_gun, &[held, fitted]);
+        }
+        let kind: StringName = read(&state, &k._kind);
+        let steady = field::<f64>(&state, &k._steady).unwrap_or(1.0);
+        let aimed = yes(&player, &k.aim_held);
+        let key = active && self.dash_held();
+        let (turn, events) = {
+            let mut native = native.bind_mut();
+            let on = active && gun.is_some();
+            let turn = native.step(delta, rules, kind, steady, aimed, key, on);
+            (turn, native.take_events())
+        };
+        if !events.is_empty()
             && let Some(audio) = alive::<Object>(presentation, &k.audio)
         {
             for id in events.iter_shared() {
-                tell(&audio, &k.play, &[id]);
+                tell(&audio, &k.play, &[id.to_variant()]);
             }
         }
         turn

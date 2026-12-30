@@ -3,6 +3,7 @@
 
 use crate::own_tick::{GSSimOwnTick, asks, clock};
 use crate::roster_tick::{add, field, put};
+use crate::stock::Stock;
 use crate::zz_own::says_again;
 use godot::builtin::AnyArray;
 use godot::prelude::*;
@@ -21,7 +22,7 @@ names! {
     // The head.
     _head_tick, _head_row, _head_rev, _head_reach, _head_ratio, _head_out, _volumes_clear_tick, _tick_start,
     _post_moved, _fit_k, _map, _fall_out_depth, _volumes_send, _visit_map_volumes, _volumes_skip,
-    fit_hitboxes_to_stance, head_verify, head_fast, head_checked, head_misses, head_script, mechanics_skips, lean_tick,
+    head_verify, head_fast, head_checked, head_misses, head_script, mechanics_skips, lean_tick,
     hitboxes, stand_y, stand_h, height, shape, position, global_position, mechanics, acts, pushes, gravity, conveyors,
     volumes, swim, waist, reach,
     ladder, manifest_path, bounds, spawns, p_hitbox, p_mechanics,
@@ -188,7 +189,7 @@ impl GSSimOwnTick {
         if self.stock(p) {
             self.turn.fit_stance(p);
         } else {
-            p.call(&k.fit_hitboxes_to_stance, &[]);
+            fit_present(p);
         }
         if let Some(since) = since {
             self.charge(&k.p_hitbox, since);
@@ -381,7 +382,8 @@ impl Turn {
     /// `FcPlayerTunables.crouch_zone_ratio` of [param own]'s heights.
     fn ratio(&self, own: &Obj) -> Option<f64> {
         let k = &self.k;
-        let sizes = self.sizes.as_ref()?;
+        let given = self.sizes.clone();
+        let sizes = &given.or_else(crate::fc_tick::asks::tunables)?;
         let lift: f64 = field(sizes, &k.avatar_crouch_zone_lift_units)?;
         let unit: f64 = field(sizes, &k.avatar_unit_metres)?;
         let stand: f64 = field(own, &k.stand_height)?;
@@ -514,11 +516,14 @@ impl Turn {
         Some(())
     }
 
-    pub(crate) fn fit_stance(&self, p: &mut Obj) -> Option<()> {
+    fn crouch_of(&self, p: &Obj) -> Option<f64> {
         let k = &self.k;
         let controller: Obj = field(p, &k.controller)?;
-        let crouch = field(&field::<Obj>(&controller, &k.state)?, &k.crouch_fraction)?;
-        self.fit_crouch(p, crouch)
+        field(&field::<Obj>(&controller, &k.state)?, &k.crouch_fraction)
+    }
+
+    pub(crate) fn fit_stance(&self, p: &mut Obj) -> Option<()> {
+        self.fit_crouch(p, self.crouch_of(p)?)
     }
 
     pub(crate) fn fit_crouch(&self, p: &mut Obj, crouch: f64) -> Option<()> {
@@ -637,6 +642,26 @@ impl Turn {
             &field::<Obj>(p, &k.arsenal)?.get(&k.authority),
         );
         Some(ctx)
+    }
+}
+
+/// The hook of [method fit_present] a player's script may still say.
+static FITS: Stock = Stock::new("fc_player.gd", &["fit_hitboxes_to_crouch"]);
+
+thread_local! {
+    /// For a fit asked outside a [`GSSimOwnTick`]: the sizes come from the game's own script.
+    static LOOSE: Turn = Turn::default();
+}
+
+/// The zones of `p` fitted to its present stance: by its script's `fit_hitboxes_to_crouch` when it overrides it.
+pub(crate) fn fit_present(p: &mut Obj) {
+    if FITS.own(p) == 0 {
+        LOOSE.with(|turn| turn.fit_stance(p));
+        return;
+    }
+    let crouch = LOOSE.with(|turn| turn.crouch_of(p));
+    if let Some(crouch) = crouch {
+        p.call("fit_hitboxes_to_crouch", &[crouch.to_variant()]);
     }
 }
 

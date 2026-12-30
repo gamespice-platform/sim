@@ -37,6 +37,7 @@ mod killview;
 mod killview_tick;
 mod late;
 mod launch;
+mod map_clock;
 mod net;
 mod objectives;
 mod players_call;

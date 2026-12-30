@@ -244,11 +244,11 @@ const PANE_STEP: f32 = 0.01;
 /// How far off the wall a ricochet starts.
 const BOUNCE_STEP: f32 = 0.02;
 
-fn v3(v: Vector3) -> V3 {
+pub(super) fn v3(v: Vector3) -> V3 {
     [v.x, v.y, v.z]
 }
 
-fn vector(v: V3) -> Vector3 {
+pub(super) fn vector(v: V3) -> Vector3 {
     Vector3::new(v[0], v[1], v[2])
 }
 
@@ -317,7 +317,7 @@ pub(crate) struct Bodies {
     revision: i64,
     pub(crate) nodes: Vec<Gd<Node3D>>,
     pub(crate) sets: Vec<HitSet>,
-    boxes: Vec<Vec<Gd<Node3D>>>,
+    pub(super) boxes: Vec<Vec<Gd<Node3D>>>,
     /// The entity each set is registered for; 0 when it is not.
     pub(crate) ids: Vec<i64>,
 }
@@ -341,15 +341,7 @@ impl Bodies {
             };
             out.ids
                 .push(ids.get(&node.instance_id()).copied().unwrap_or(0));
-            let offset: Vector3 = read(&node, &k.bounds_offset);
-            out.sets.push(HitSet {
-                centre: v3(node.get_global_transform() * offset),
-                radius: read(&node, &k.bounds_radius),
-                pending: true,
-                ..HitSet::default()
-            });
-            out.nodes.push(node);
-            out.boxes.push(Vec::new());
+            out.push(k, node);
         }
         out
     }

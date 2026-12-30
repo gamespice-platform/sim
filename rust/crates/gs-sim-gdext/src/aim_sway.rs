@@ -53,7 +53,7 @@ impl GSSimAimSway {
     /// handles (none, normal, heavy, sniper) and [param steady] the product of its attachments' sway.
     #[func]
     #[allow(clippy::too_many_arguments)] // the script's one call a frame
-    fn step(
+    pub(crate) fn step(
         &mut self,
         delta: f64,
         rules: Gd<Object>,
@@ -132,7 +132,7 @@ impl GSSimAimSway {
 
     /// The sounds due since the last call, oldest first: `breath_in`, `breath_out`, `breath_gasp`.
     #[func]
-    fn take_events(&mut self) -> Array<StringName> {
+    pub(crate) fn take_events(&mut self) -> Array<StringName> {
         crate::calls::hit("GSSimAimSway.take_events");
         std::mem::take(&mut self.events)
     }

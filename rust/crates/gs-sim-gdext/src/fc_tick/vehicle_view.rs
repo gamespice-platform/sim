@@ -214,7 +214,7 @@ impl GSSimFcVehicleView {
             model.set("visible", &false.to_variant());
         }
         update_hud(&mut view, &vehicles, &vehicle, yaw, &camera, &mut input);
-        vehicles.call("watch_sky", &[]);
+        super::vehicles_after::watch_sky(&mut vehicles);
         if vehicle_sky::leaving(&game, &mut vehicles, &vehicle) {
             held.set(
                 &key("warning"),

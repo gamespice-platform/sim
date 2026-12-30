@@ -62,7 +62,7 @@ names! {
     eye_position, figure, first_person, first_person_look_down_back, held, held_side, id,
     is_alive, is_reloading, look_down_back_override, motor, native, own_body_mode,
     own_shadow_layers, pitch, pose_skip_enabled, position, recoil_view, reload_hides_body, reset, resolve,
-    restore, state, step, third_person, third_person_mask,
+    restore, state, third_person, third_person_mask,
     tunables, view, wall_normal,
 }
 
@@ -457,8 +457,7 @@ impl GSSimFcOwnView {
         let f = block.as_slice();
         let alive: bool = ask(&player, &k.is_alive, &[]).unwrap_or(false);
         let punch = field::<Gd<Object>>(&player, &k.recoil_view)
-            .and_then(|r| ask::<Vector2>(&r, &k.step, &[delta.to_variant(), alive.to_variant()]))
-            .unwrap_or(Vector2::ZERO);
+            .map_or(Vector2::ZERO, |r| super::recoil::step(&r, delta, alive));
 
         // The landing dip, the roll and the widening, once a frame from the drawn state.
         let (mut dip, mut nod, mut lean, mut widen) = (0.0, 0.0, 0.0, 0.0);

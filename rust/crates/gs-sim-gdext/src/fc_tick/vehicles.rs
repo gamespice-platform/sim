@@ -222,13 +222,6 @@ impl GSSimFcTickVehicles {
         super::vehicles_after::shoot(&owner, shots);
     }
 
-    /// Whether an aircraft is out of the sky box, told to the owner when it changes.
-    #[func]
-    fn watch_sky(&self, mut owner: Gd<Object>) {
-        crate::calls::hit("GSSimFcTickVehicles.watch_sky");
-        super::vehicles_after::watch_sky(&mut owner);
-    }
-
     /// The bots' route to a seat: `null` to ask again later, empty when only a surf ride or a ladder leads there.
     #[func]
     fn route(

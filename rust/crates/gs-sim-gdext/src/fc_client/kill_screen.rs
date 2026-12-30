@@ -24,7 +24,7 @@ names! {
     // The arms.
     tick, shown, _arms,
     // The recoil.
-    _seq, _clock, _recoil, _offset, _recovery, scale,
+    _seq, _clock,
     // The crosshair.
     fov_degrees, set_aim, set_spread, flash_hit,
 }
@@ -298,30 +298,7 @@ fn move_arms(
 
 /// Settles the replay camera's recoil by `delta`; the offset to add to it, in degrees.
 fn settle(n: &Names, screen: &Script, delta: f64) -> Vector2 {
-    let Some(recoil) = field::<Script>(screen, &n.recoil) else {
-        return Vector2::ZERO;
-    };
-    let Some(mut state) = field::<Script>(&recoil, &n._recoil) else {
-        return Vector2::ZERO;
-    };
-    let mut offset = field::<Vector2>(&state, &n._offset).unwrap_or(Vector2::ZERO);
-    if delta > 0.0 && offset != Vector2::ZERO {
-        let recovery = field::<f64>(&state, &n._recovery).unwrap_or(0.0).max(0.0);
-        offset *= (-recovery * delta).exp() as f32;
-        if offset.length() < 0.001 {
-            offset = Vector2::ZERO;
-        }
-        put(&mut state, &n._offset, offset);
-    }
-    let shown = offset
-        * field::<f64>(&recoil, &n.scale)
-            .unwrap_or(1.0)
-            .clamp(0.0, 5.0) as f32;
-    if shown.is_finite() {
-        shown
-    } else {
-        Vector2::ZERO
-    }
+    field::<Script>(screen, &n.recoil).map_or(Vector2::ZERO, |r| super::recoil::settle(&r, delta))
 }
 
 fn hud(this: &Gd<GSSimFcKillScreen>, n: &Names, screen: &Script, a: &[f32], fov: f64, other: bool) {

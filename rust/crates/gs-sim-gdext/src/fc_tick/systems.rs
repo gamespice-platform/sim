@@ -162,12 +162,21 @@ pub(super) fn map_props(props: &mut Gd<Object>, delta: f64) {
         props.get("_heights"),
     ];
     field.call("step", &args);
-    // The network side.
-    if let Ok(after) = props.get("after_step").try_to::<Callable>()
-        && after.is_valid()
-    {
-        after.call(&[]);
+    if let Some(mut side) = object(props, "net_side") {
+        publish_props(&mut side, &mut field, &game);
     }
+}
+
+/// Sends the props that moved, at the snapshot rate: `_wait` of the network side counts the steps down to it.
+fn publish_props(side: &mut Gd<Object>, field: &mut Gd<Object>, game: &Gd<Object>) {
+    let mut wait = int(&side.get("_wait")) - 1;
+    if wait <= 0 {
+        let config = path(side, &["bridge", "net", "config"]);
+        let rate = config.map_or(1, |config| int(&config.get("snapshot_rate")).max(1));
+        wait = ((float(&game.get("tick_rate")) / rate as f64).round() as i64).max(1);
+        field.call("publish", &[]);
+    }
+    side.set("_wait", &wait.to_variant());
 }
 
 /// The map's logic with the living players as the bodies its movers carry, push and crush, then its bomb targets.

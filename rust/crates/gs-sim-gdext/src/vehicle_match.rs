@@ -401,7 +401,8 @@ impl GSSimVehicleMatch {
             player.set("position", &at.to_variant());
             if sits {
                 state.set("crouch_fraction", &1.0f64.to_variant());
-                player.call("fit_hitboxes_to_stance", &[]);
+                #[cfg(all(feature = "motor", feature = "players", feature = "present"))]
+                crate::fatal_contact::player_turn::fit_present(&mut player);
             }
         }
     }

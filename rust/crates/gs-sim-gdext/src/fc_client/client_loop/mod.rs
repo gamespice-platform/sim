@@ -61,7 +61,7 @@ names!(Names {
     _fit_chat,
     // The sway.
     _aim, _took, make_state, sway_rules, rules, scale, sway_moves_aim, aim_held, fitting_ref, current_slot, ids,
-    look_now, look_at_angles, yaw, pitch, take_events, audio, play, stun, tunables, sprint_toggle, dash_enabled,
+    look_now, look_at_angles, yaw, pitch, _gun, _fitted, _kind, _steady, _bind_gun, audio, play, stun, tunables, sprint_toggle, dash_enabled,
     is_pressed, set_button, takes_key, _sprint_on, level, gun, _owed,
     // The net draw.
     render_alpha, flush_reconcile, _drawn_tick, _drawn_received, _drawn_newest, interpolator, received_tick, _timeline,

@@ -419,7 +419,7 @@ impl Found {
 pub const WALL_RECHECK_MIN: f64 = 0.02;
 
 /// `GSHitboxSet.intersect_ray`: the nearest box, a tie within 0.1 mm to precedence, then damage scale.
-fn set_ray(set: &HitSet, from: V3, dir: V3, limit: f64) -> Option<(usize, f64, V3, V3)> {
+pub fn set_ray(set: &HitSet, from: V3, dir: V3, limit: f64) -> Option<(usize, f64, V3, V3)> {
     if !set.enabled || set.boxes.is_empty() || !hits_bounds(set, from, dir, limit) {
         return None;
     }

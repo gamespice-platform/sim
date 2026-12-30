@@ -4,7 +4,10 @@
 //! beams' list stays here. Nothing is bound across a script call.
 
 use super::view_tags;
+use crate::fatal_contact::player_turn::fit_present;
+use crate::fc_tick::who;
 use crate::flash_crowd::GSSimFlashCrowd;
+use crate::gs_combat::body_ray::body_ray;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
 use godot::builtin::AnyArray;
@@ -23,7 +26,7 @@ names! {
     // The player.
     player_id, view_now, drawn_offset, drawn_alpha, camera, camera_offset, camera_roll, aim_held, flashlight, health,
     alive, view, controller, state, position, eye_height, _command, flash_revision, flash_hears_lives, weapons, arsenal,
-    invulnerable_view, unsent, shot_fx_trace,
+    invulnerable_view, unsent, hitboxes,
     // The net side.
     predictor, clock, render_alpha, visual_offset, behaviour_for, identity, predicted, net_id,
     // The presentation.
@@ -31,7 +34,7 @@ names! {
     // The flashlights.
     apply_state, set_viewer, set_lit, place, retain, beam_ids, _native,
     // The game, its stack and its trace.
-    _players, players, player_stack, physics, layout, combat, trace, _world_ray, ok, distance, current, def, tuning,
+    _players, player_stack, physics, layout, combat, trace, _world_ray, ok, distance, current, def, tuning,
     max_range,
     // The gun's effects.
     shot_fx, roof, body_trace, collision_mask,
@@ -256,7 +259,7 @@ impl GSSimFcView {
         let Some(mut was) = field::<VarDictionary>(client, &k._flash_lit_was) else {
             return;
         };
-        let Some(players) = ask::<AnyArray>(game, &k.players, &[]) else {
+        let Ok(players) = who::players(&mut game.clone()).try_to::<AnyArray>() else {
             return;
         };
         let mut keys = VarArray::new();
@@ -556,7 +559,8 @@ impl GSSimFcView {
 
     /// Where a drawn shot meets a player: the nearest other live player's hit zones, as {position, normal, collider},
     /// or empty. The level stops it by the server's own trace out to the weapon's range, not by the spark ray's reach:
-    /// the two disagree at a box's edge. Only a body the shot passes near is asked for its zones.
+    /// the two disagree at a box's edge. Only a body the shot passes near has its zones fitted and read: the server's
+    /// hit zones, never the movement capsule, so a spark on the body means the server's shot can hit it.
     #[func]
     fn shot_body_trace(
         &self,
@@ -568,17 +572,17 @@ impl GSSimFcView {
         crate::calls::hit("GSSimFcView.shot_body_trace");
         let k = NAMES.with(Rc::clone);
         let mut best = VarDictionary::new();
-        let Some(game) = field::<Script>(&client, &k.game) else {
+        let Some(mut game) = field::<Script>(&client, &k.game) else {
             return best;
         };
         let own = field::<Script>(&client, &k.player);
         let mut best_d = world_reach(&game, own.as_ref(), eye, dir, reach, &k);
         let along = dir.try_normalized().unwrap_or(Vector3::ZERO);
-        let Some(players) = ask::<AnyArray>(&game, &k.players, &[]) else {
+        let Ok(players) = who::players(&mut game).try_to::<AnyArray>() else {
             return best;
         };
         for body in players.iter_shared() {
-            let Ok(body) = body.try_to::<Script>() else {
+            let Ok(mut body) = body.try_to::<Script>() else {
                 continue;
             };
             // A spawn-protected body takes no hit: no flesh is drawn on it.
@@ -596,17 +600,19 @@ impl GSSimFcView {
             {
                 continue;
             }
-            let args = [eye.to_variant(), dir.to_variant(), best_d.to_variant()];
-            let Some(hit) = ask::<VarDictionary>(&body, &k.shot_fx_trace, &args) else {
+            let Some(zones) = field::<Gd<Node3D>>(&body, &k.hitboxes) else {
                 continue;
             };
-            let Some(at) = hit.get("position").and_then(|p| p.try_to::<Vector3>().ok()) else {
+            // A drawn body is never ticked here: unfitted, its zones would stand while it crouches.
+            fit_present(&mut body);
+            let Some((at, normal)) = body_ray(zones, eye, along, best_d) else {
                 continue;
             };
             let far = f64::from(eye.distance_to(at));
             if far <= best_d {
                 best_d = far;
-                best = hit.duplicate_shallow();
+                best.set("position", at);
+                best.set("normal", normal);
                 best.set("collider", &body);
             }
         }

@@ -44,7 +44,7 @@ names! {
     flashlight_cfg, flashlight_ready, _flashlight_held, flag_one_hand, chute_worn, nade_latch, fire_weapon,
     late_fire_behind, late_fire_aim, _rig_viewed, ladder, swim,
     // Its row and weapons.
-    gate_stale, gate_rev, guard_linked, push_guard, owns_regen, lane, lane_tick, arsenal, slot, hands_rev,
+    gate_stale, gate_rev, guard_linked, owns_regen, lane, lane_tick, arsenal, slot, hands_rev,
     _lane_push, _buttons, _wanted, _prev, _cool, role, ads_button, _previous_command, view_model, clock_waits,
     lane_rules, current_slot, buttons,
     // Its controller, motor and tunables.
@@ -628,7 +628,7 @@ fn push_command(
     true
 }
 
-/// Writes the guard and gate of one player whose row does not hold them as they are now.
+/// Writes the gate of one player whose row does not hold them as they are now.
 fn tell_gate(
     k: &Names,
     r: &mut Enrolled,
@@ -636,9 +636,6 @@ fn tell_gate(
     tick: i64,
     thrown: i64,
 ) {
-    if !field(&r.row, &k.guard_linked).unwrap_or(true) {
-        r.row.call(&k.push_guard, &[]);
-    }
     r.player.call(&k.head_gate, &[tick.to_variant()]);
     let seen: i64 = field(&r.player, &k._head_rev).unwrap_or(0);
     if !field(&r.row, &k.gate_stale).unwrap_or(true) && field(&r.row, &k.gate_rev) == Some(seen) {

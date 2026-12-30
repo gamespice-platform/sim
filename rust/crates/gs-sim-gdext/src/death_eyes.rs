@@ -1,6 +1,9 @@
 //! `GSSimDeathEyes`: the view from a dead body's eyes, one call a frame while its player looks through them.
 
-use godot::classes::{Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D, Skeleton3D};
+use godot::classes::{
+    ISkeletonModifier3D, Node3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
+    Skeleton3D, SkeletonModifier3D,
+};
 use godot::prelude::*;
 use gs_sim_math::{Vec3, Xform};
 
@@ -43,6 +46,30 @@ fn to_godot(t: &Xform) -> Transform3D {
             rows: [v(t.rows[0]), v(t.rows[1]), v(t.rows[2])],
         },
         origin: v(t.origin),
+    }
+}
+
+/// What is left of a hidden head, a share of its size: at 0 the bone has no inverse.
+const HIDDEN: f32 = 0.001;
+
+/// Shrinks one bone, and all that is skinned to it, after the body is posed: a view from the eyes is inside the head.
+#[derive(GodotClass)]
+#[class(base = SkeletonModifier3D, init)]
+pub struct GSSimHideHead {
+    #[var]
+    #[init(val = -1)]
+    bone: i32,
+    _base: Base<SkeletonModifier3D>,
+}
+
+#[godot_api]
+impl ISkeletonModifier3D for GSSimHideHead {
+    fn process_modification(&mut self) {
+        if self.bone >= 0
+            && let Some(mut skeleton) = self.base().get_skeleton()
+        {
+            skeleton.set_bone_pose_scale(self.bone, Vector3::ONE * HIDDEN);
+        }
     }
 }
 

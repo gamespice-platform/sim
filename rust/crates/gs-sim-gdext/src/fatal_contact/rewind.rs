@@ -52,7 +52,6 @@ names!(Names {
     crouch_fraction,
     _fit_k,
     fit_hitboxes_to_crouch,
-    fit_hitboxes_to_stance,
     net,
     config,
     _behaviours,
@@ -320,9 +319,11 @@ impl GSSimFcRewind {
             return;
         }
         match crouch {
-            Some(crouch) => player.call(&k.fit_hitboxes_to_crouch, &[crouch.to_variant()]),
-            None => player.call(&k.fit_hitboxes_to_stance, &[]),
-        };
+            Some(crouch) => {
+                player.call(&k.fit_hitboxes_to_crouch, &[crouch.to_variant()]);
+            }
+            None => super::player_turn::fit_present(player),
+        }
     }
 
     /// Whose rule a shot's targets stand by. A bullet's rewind is not the click's, so only the ring is asked for one.

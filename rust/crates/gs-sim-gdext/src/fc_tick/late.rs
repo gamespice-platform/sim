@@ -911,12 +911,6 @@ impl GSSimFcLate {
             let skipped = int(&player.get("body_skipped")) + tallies[1];
             player.set("body_skipped", &skipped.to_variant());
         }
-        if let Some(mut pass) = object(&game, "_player_pass") {
-            pass.call(
-                "tally_native",
-                &[tallies[3].to_variant(), tallies[2].to_variant()],
-            );
-        }
         if fine {
             let probe = self.class(&on, "FcFrameProbe");
             charge(probe, |clock| {
