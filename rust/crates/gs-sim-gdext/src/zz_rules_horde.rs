@@ -73,12 +73,11 @@ impl GSSimZzHordeRules {
         );
         let next = time + wait / num(&horde, "special_rate_scale").max(0.05);
         horde.set("_next_special", &next.to_variant());
-        let Ok(mut config) = horde.get("config").try_to::<Obj>() else {
+        let Ok(config) = horde.get("config").try_to::<Obj>() else {
             return;
         };
-        let survivors = horde.call("_survivor_count", &[]);
         let cap =
-            real(&config.call("specials_cap", &[survivors])) + num(&horde, "box_special_extra");
+            crate::zz_asks::specials_cap(&horde, &config) as f64 + num(&horde, "box_special_extra");
         if real(&horde.call("specials_alive", &[])) < cap {
             horde.call("_send_special", &[]);
         }

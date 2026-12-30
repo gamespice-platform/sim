@@ -54,11 +54,8 @@ impl GSSimZzHolds {
                 .get(&id)
                 .and_then(|v| v.try_to::<f64>().ok())
                 .unwrap_or(0.0);
-            let player = match game.clone() {
-                Some(mut game) => game
-                    .call("player_by_id", std::slice::from_ref(&id))
-                    .try_to::<Gd<Object>>()
-                    .ok(),
+            let player = match &game {
+                Some(game) => crate::zz_asks::player(game, &id),
                 None => found(&players, &id),
             };
             let Some(mut player) = player.filter(|p| now < until && p.is_instance_valid()) else {

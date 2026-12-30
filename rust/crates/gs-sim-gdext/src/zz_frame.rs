@@ -130,7 +130,7 @@ impl GSSimZzFrame {
         let mut c: Obj = client.clone().upcast();
         let game = obj(&c, "game");
         let player = obj(&c, "player");
-        let spectating = c.call("is_spectating", &[]).booleanize();
+        let spectating = crate::zz_asks::is_spectating(&c);
 
         if let Some(mut touch) = obj(&c, "_touch") {
             let busy = spectating
@@ -205,7 +205,7 @@ impl GSSimZzFrame {
         let ours = flag(&c, "pointer_forced")
             || !c.get("_touch").is_nil()
             || Input::singleton().get_mouse_mode() == MouseMode::CAPTURED;
-        if !ours || flag(&c, "third_person") || c.call("is_spectating", &[]).booleanize() {
+        if !ours || flag(&c, "third_person") || crate::zz_asks::is_spectating(&c) {
             return false;
         }
         if obj(&c, "_hit_flinch").is_some_and(|mut f| asks(&mut f, "blocked")) {
@@ -214,8 +214,8 @@ impl GSSimZzFrame {
         let Some(mut player) = obj(&c, "player") else {
             return false;
         };
-        if !asks(&mut player, "is_alive")
-            || asks(&mut player, "is_down")
+        if !crate::zz_survivor::is_alive(&player)
+            || crate::zz_survivor::is_down(&player)
             || asks(&mut player, "is_held")
         {
             return false;
@@ -237,14 +237,14 @@ impl GSSimZzFrame {
         let (Some(player), Some(game)) = (node3d(&c, "player"), obj(&c, "game")) else {
             return false;
         };
-        let Some(mut map) = obj(&game, "map") else {
+        let Some(map) = obj(&game, "map") else {
             return false;
         };
         let at = player.get_global_position();
-        if f64::from(at.y) <= real(map.call("kill_height", &[])) {
+        if f64::from(at.y) <= crate::zz_asks::kill_height(&map) {
             return false;
         }
-        let bounds: Aabb = map.call("bounds", &[]).try_to().unwrap_or_default();
+        let bounds: Aabb = map.get("_bounds").try_to().unwrap_or_default();
         bounds.size == Vector3::ZERO || bounds.grow(8.0).contains_point(at)
     }
 
@@ -253,15 +253,15 @@ impl GSSimZzFrame {
     fn near_trader(&self, client: Gd<Node>, only_open: bool) -> bool {
         crate::calls::hit("GSSimZzFrame.near_trader");
         let c: Obj = client.upcast();
-        let Some(mut player) = obj(&c, "player") else {
+        let Some(player) = obj(&c, "player") else {
             return false;
         };
         let shop: VarDictionary = c.get("shop_state").try_to().unwrap_or_default();
         let is = |k: &str| shop.get(k).is_some_and(|v| v.booleanize());
-        if !asks(&mut player, "can_act") || !is("menu") || (only_open && !is("open")) {
+        if !crate::zz_survivor::can_act(&player) || !is("menu") || (only_open && !is("open")) {
             return false;
         }
-        let feet: Vector3 = player.call("feet", &[]).try_to().unwrap_or_default();
+        let feet = crate::zz_survivor::feet(&player);
         let radius = shop.get("radius").map_or(3.5, real);
         let spots: VarArray = shop
             .get("at")
@@ -307,13 +307,13 @@ impl GSSimZzFrame {
         if !obj(&c, "gate").is_some_and(|mut g| asks(&mut g, "is_open")) {
             return;
         }
-        let Some(mut player) = obj(&c, "player") else {
+        let Some(player) = obj(&c, "player") else {
             return;
         };
         if !obj(&c, "game").is_some_and(|g| obj(&g, "map").is_some()) {
             return;
         }
-        if asks(&mut player, "is_alive") && !self.is_placed(client) {
+        if crate::zz_survivor::is_alive(&player) && !self.is_placed(client) {
             c.call("_hold_for_placement", &[]);
         }
     }
@@ -323,7 +323,7 @@ impl GSSimZzFrame {
     fn held_hands(&self, client: Gd<Node>) {
         crate::calls::hit("GSSimZzFrame.held_hands");
         let mut c: Obj = client.upcast();
-        let spectating = c.call("is_spectating", &[]).booleanize();
+        let spectating = crate::zz_asks::is_spectating(&c);
         self.hands(&mut c, spectating);
     }
 }
@@ -453,7 +453,7 @@ impl GSSimZzFrame {
         }
         if Time::singleton().get_ticks_msec() as i64 - int(c, "_flash_msec") > 400 {
             let mut state = VarDictionary::new();
-            let on = flag(player, "flashlight") && asks(&mut player.clone(), "is_alive");
+            let on = flag(player, "flashlight") && crate::zz_survivor::is_alive(player);
             state.set("on", on);
             flash.call("apply_state", &[state.to_variant()]);
         }
@@ -609,7 +609,7 @@ impl GSSimZzFrame {
         if let Some(mut model) = obj(c, "view_model") {
             model.set("visible", &false.to_variant());
         }
-        let Some(mut game) = obj(c, "game") else {
+        let Some(game) = obj(c, "game") else {
             return true;
         };
         let Some(mut spectate) = obj(&game, "spectate") else {
@@ -620,8 +620,8 @@ impl GSSimZzFrame {
         {
             let world = camera.get_world_3d();
             manager.set("camera_world", &world.to_variant());
-            let mask = game.call("world_mask", &[]);
-            manager.set("camera_mask", &mask);
+            let mask = crate::zz_asks::world_mask(&game);
+            manager.set("camera_mask", &mask.to_variant());
         }
         let id = player.get("player_id");
         let at: Transform3D = spectate
@@ -642,8 +642,8 @@ impl GSSimZzFrame {
                     .and_then(|p| p.get(&StringName::from(&target)))
                     .and_then(|w| w.try_to::<Obj>().ok())
                     .filter(|w| w.is_instance_valid() && w.has_method("eye_position"));
-                if let Some(mut who) = who {
-                    focus = who.call("eye_position", &[]).try_to().unwrap_or(focus);
+                if let Some((_, eye)) = who.and_then(|who| crate::zz_survivor::stand(&who)) {
+                    focus = eye;
                 }
             }
             self.end_camera(c, camera.clone(), delta, focus);
@@ -663,18 +663,16 @@ impl GSSimZzFrame {
         let Some(mut bridge) = obj(c, "bridge") else {
             return false;
         };
-        let body = bridge
-            .call("zombie_mirror", &[net_id.to_variant()])
-            .try_to::<Option<Gd<Node3D>>>()
-            .ok()
-            .flatten()
-            .filter(|b| b.is_instance_valid());
+        let body = crate::zz_asks::dict(&bridge, "_zombie_mirrors")
+            .get(&net_id.to_variant())
+            .and_then(|mirror| crate::zz_tick::as_obj(&mirror))
+            .and_then(|mirror| node3d(&mirror, "body"));
         let Some(body) = body else { return false };
         Self::free_camera(c, &camera);
         if let Some(mut model) = obj(c, "view_model") {
             model.set("visible", &false.to_variant());
         }
-        let (Some(state), Some(mut game)) = (
+        let (Some(state), Some(game)) = (
             obj(player, "controller").and_then(|p| obj(&p, "state")),
             obj(c, "game"),
         ) else {
@@ -697,7 +695,7 @@ impl GSSimZzFrame {
                 .try_to()
                 .unwrap_or(Rid::Invalid),
         );
-        let mask = game.call("world_mask", &[]);
+        let mask = crate::zz_asks::world_mask(&game).to_variant();
         if let Some(mut possession) = self.s.possession.clone() {
             let at = possession.call(
                 "camera_at",
@@ -742,7 +740,7 @@ impl GSSimZzFrame {
             .call("render_state", &[])
             .try_to::<Obj>()
             .unwrap_or_else(|_| state.clone());
-        let is_down = asks(&mut player, "is_down");
+        let is_down = crate::zz_survivor::is_down(&player);
         let eased = move_toward(
             num(c, "_down_eased"),
             f64::from(u8::from(is_down)),
@@ -774,10 +772,7 @@ impl GSSimZzFrame {
             (12.0_f64.to_radians() * down + f64::from(cue.x)) as f32,
         ));
         // Follows the crouch: the height taken when the camera was placed is the standing one.
-        let eye: Vector3 = player
-            .call("eye_position", &[])
-            .try_to()
-            .unwrap_or_default();
+        let eye = crate::zz_survivor::stand(&player).map_or(Vector3::ZERO, |s| s.1);
         let at = vec3(&state, "position");
         let height = f64::from(eye.y - at.y);
         c.set("_rig_height", &height.to_variant());
@@ -859,7 +854,7 @@ impl GSSimZzFrame {
             return;
         };
         let out = player.get("using").stringify() == "defib"
-            && asks(&mut player.clone(), "is_alive")
+            && crate::zz_survivor::is_alive(player)
             && !flag(c, "third_person")
             && !spectating;
         hands.call(
@@ -914,12 +909,11 @@ impl GSSimZzFrame {
         let Some(mut hands) = node3d(c, "box_hands") else {
             return;
         };
-        let mut p = player.clone();
         let out = flag(player, "box_out")
             && int(player, "carried_count") > 0
-            && asks(&mut p, "is_alive")
+            && crate::zz_survivor::is_alive(player)
             && !flag(c, "third_person")
-            && !asks(&mut p, "is_down")
+            && !crate::zz_survivor::is_down(player)
             && !spectating;
         let use_part = if out && player.get("using").stringify() == "deploy" {
             num(player, "use_fraction")
@@ -969,11 +963,11 @@ impl GSSimZzFrame {
             0.0
         };
         pivot.set_global_rotation(Vector3::new(pitch, yaw, 0.0));
-        let spectating = c.call("is_spectating", &[]).booleanize();
+        let spectating = crate::zz_asks::is_spectating(&c);
         // The empty crawling hands only while crawling with the gun put away.
         let on = asks(&mut player, "is_crawling")
             && asks(&mut player, "is_holstered")
-            && asks(&mut player, "is_alive")
+            && crate::zz_survivor::is_alive(&player)
             && !flag(c, "third_person")
             && !spectating
             && num(c, "_end_weight") < 0.3;
@@ -999,7 +993,7 @@ impl GSSimZzFrame {
         let grip = c.get("_held_grip");
         let want = opted
             && !grip.is_nil()
-            && obj(c, "player").is_some_and(|mut p| asks(&mut p, "is_alive"))
+            && obj(c, "player").is_some_and(|p| crate::zz_survivor::is_alive(&p))
             && !flag(c, "third_person")
             && !spectating
             && num(c, "_end_weight") < 0.3

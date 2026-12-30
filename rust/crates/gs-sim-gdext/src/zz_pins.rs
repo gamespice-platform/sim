@@ -200,10 +200,10 @@ impl GSSimZzPins {
         if victims.is_empty() {
             return;
         }
-        let Some(mut game) = object(pins.get("game")) else {
+        let Some(game) = object(pins.get("game")) else {
             return;
         };
-        let now = game.call("now", &[]).try_to().unwrap_or(0.0);
+        let now = crate::zz_asks::now(&game);
         for victim in &victims {
             let Some(hold) = Hold::of(&pins, &game, victim) else {
                 continue;

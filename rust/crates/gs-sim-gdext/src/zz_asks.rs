@@ -4,7 +4,7 @@
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
-use crate::game_frame::{num, obj};
+use crate::game_frame::{float, num, obj};
 use crate::gs_npc_ai::npc;
 use crate::stock::Stock;
 use crate::zz::horde::can_be_harmed;
@@ -36,6 +36,166 @@ pub(crate) fn now(game: &Obj) -> f64 {
 /// `ZzGame.survivors`: everybody on the survivors' side, in the players' order.
 pub(crate) fn survivors(game: &Obj) -> Vec<Obj> {
     crate::zz_team::on(&dict(game, "players"), &dict(game, "sides"), SURVIVORS)
+}
+
+/// Seconds a torn barricade may not be mended (`ZzGame.MEND_LOCKOUT`).
+const MEND_LOCKOUT: f64 = 1.5;
+
+/// [`survivors`], as a script takes them.
+pub(crate) fn survivors_array(game: &Obj) -> AnyArray {
+    let all: VarArray = survivors(game).iter().map(ToGodot::to_variant).collect();
+    all.upcast_any_array()
+}
+
+/// `ZzGame.player_by_id`.
+pub(crate) fn player(game: &Obj, id: &Variant) -> Option<Obj> {
+    dict(game, "players").get(id).and_then(|p| as_obj(&p))
+}
+
+/// `ZzGame.is_survival`; a map that says nothing is an exodus.
+pub(crate) fn is_survival(game: &Obj) -> bool {
+    dict(game, "map_doc")
+        .get(&"mode".to_variant())
+        .is_some_and(|mode| mode.stringify() == "survival")
+}
+
+/// `ZzGame.delta_for_tick`.
+pub(crate) fn tick_seconds(game: &Obj) -> f64 {
+    1.0 / int(game, "tick_rate").max(1) as f64
+}
+
+/// `ZzGame.world_mask`. The game keeps the answer for the layout it has; the script works it out for a new one.
+pub(crate) fn world_mask(game: &Obj) -> i64 {
+    if game.get("physics") == game.get("_world_mask_of") {
+        return int(game, "_world_mask_bits");
+    }
+    float(&game.clone().call("world_mask", &[])) as i64
+}
+
+/// `ZzGame.current_objective`: the first objective not done, -1 with none.
+pub(crate) fn current_objective(game: &Obj) -> i64 {
+    list(game, "objective_states")
+        .iter_shared()
+        .position(|state| state.stringify() != "done")
+        .map_or(-1, |at| at as i64)
+}
+
+/// `ZzGame.sides_are_playable`.
+pub(crate) fn sides_are_playable(game: &Obj) -> bool {
+    if flag(game, "authoritative") {
+        !dict(game, "players").is_empty()
+    } else {
+        flag(game, "remote_playable")
+    }
+}
+
+/// `ZzGame.barricade_torn`: whether barricade `id` was torn at a moment ago.
+pub(crate) fn barricade_torn(game: &Obj, id: &Variant) -> bool {
+    let Some(entry) = dict(game, "barricades")
+        .get(id)
+        .and_then(|e| e.try_to::<AnyDictionary>().ok())
+        .filter(|e| !e.is_empty())
+    else {
+        return false;
+    };
+    let torn = entry
+        .get(&"torn_at".to_variant())
+        .map_or(f64::NEG_INFINITY, |at| float(&at));
+    now(game) - torn < MEND_LOCKOUT
+}
+
+/// `ZzGame.defib_body_ok`: dead, and not for too long.
+pub(crate) fn defib_body_ok(game: &Obj, body: &Obj) -> bool {
+    let died = num(body, "died_at");
+    int(body, "life") == zz_survivor::DEAD
+        && died >= 0.0
+        && obj(game, "config")
+            .is_some_and(|config| now(game) - died <= num(&config, "defib_max_body_age"))
+}
+
+/// `ZzMap.kill_height`.
+pub(crate) fn kill_height(map: &Obj) -> f64 {
+    dict(map, "doc")
+        .get(&"kill_y".to_variant())
+        .map_or(-30.0, |y| float(&y))
+}
+
+/// `ZzClientView.is_spectating`: whether the own survivor watches somebody (any `GSSpectatorView.Mode` but NONE).
+pub(crate) fn is_spectating(client: &Obj) -> bool {
+    let (Some(player), Some(game)) = (obj(client, "player"), obj(client, "game")) else {
+        return false;
+    };
+    let id = GString::from(&player.get("player_id").stringify());
+    obj(&game, "spectate")
+        .and_then(|spectate| obj(&spectate, "manager"))
+        .and_then(|manager| dict(&manager, "_views").get(&id.to_variant()))
+        .and_then(|view| as_obj(&view))
+        .is_some_and(|view| int(&view, "mode") != 0)
+}
+
+/// `ZzPins.holder_of`: the zombie that holds `victim`.
+pub(crate) fn holder_of(pins: &Obj, victim: &Variant) -> Option<Obj> {
+    let held = dict(pins, "pins").get(victim)?;
+    let held: AnyDictionary = held.try_to().ok()?;
+    as_obj(&held.get(&"npc".to_variant())?)
+}
+
+/// `ZzHorde.usable_posts`.
+pub(crate) fn usable_posts(horde: &Obj) -> Variant {
+    if horde.get("_usable_posts_for") == horde.get("nav") {
+        return horde.get("_usable_posts");
+    }
+    dict(horde, "_doc")
+        .get(&"posts".to_variant())
+        .unwrap_or_else(|| VarArray::new().to_variant())
+}
+
+/// `ZzHorde._survivor_count`: the living the horde knows of, at least one.
+fn known_survivors(horde: &Obj) -> i64 {
+    let standing = dict(horde, "_survivors")
+        .values_array()
+        .iter_shared()
+        .filter_map(|facts| facts.try_to::<AnyDictionary>().ok())
+        .filter(|facts| {
+            facts
+                .get(&"alive".to_variant())
+                .is_some_and(|v| v.booleanize())
+        })
+        .count();
+    (standing as i64).max(1)
+}
+
+/// `ZzConfig.specials_cap` for the survivors the horde knows of.
+pub(crate) fn specials_cap(horde: &Obj, config: &Obj) -> i64 {
+    let past = (known_survivors(horde) - 1).max(0) as f64;
+    let more = (past / num(config, "survivors_per_special").max(1.0)).floor();
+    int(config, "specials_base") + more as i64
+}
+
+/// How many of `kind` a spawner has (`GSNpcSpawner.count_of`).
+pub(crate) fn count_of(spawner: &Obj, kind: &str) -> i64 {
+    dict(spawner, "_by_kind")
+        .get(&name(kind))
+        .map_or(0, |v| v.try_to().unwrap_or_default())
+}
+
+/// A trader's switch: the operator's `forced` when set, else `key` of the map's shop block, on when it says nothing.
+pub(crate) fn trader(spawners: &Obj, forced: &str, key: &str) -> bool {
+    let forced = obj(spawners, "game")
+        .and_then(|game| obj(&game, "config"))
+        .map_or(-1, |config| int(&config, forced));
+    if forced >= 0 {
+        return forced == 1;
+    }
+    let part = |of: AnyDictionary, key: &str| {
+        of.get(&key.to_variant())
+            .and_then(|v| v.try_to::<AnyDictionary>().ok())
+    };
+    obj(spawners, "spawner")
+        .and_then(|spawner| part(dict(&spawner, "_structure"), "game"))
+        .and_then(|game| part(game, "shop"))
+        .and_then(|shop| shop.get(&key.to_variant()))
+        .is_none_or(|v| v.booleanize())
 }
 
 /// How many survivors are alive, playing and harmable; at least one.
@@ -86,7 +246,7 @@ pub(crate) fn hard_stacks(horde: &Obj) -> i64 {
     obj(horde, "game")
         .and_then(|game| effect(&game, "hard"))
         .and_then(|e| e.get(&"stacks".to_variant()))
-        .map_or(0, |v| crate::game_frame::float(&v) as i64)
+        .map_or(0, |v| float(&v) as i64)
 }
 
 /// `ZzHorde.runner_fraction`: the share of commons running now.
@@ -123,9 +283,7 @@ pub(crate) fn ladders(horde: &Obj) -> Variant {
 
 /// `ZzHorde.commons`: the commons the spawner counts.
 pub(crate) fn commons(horde: &Obj) -> i64 {
-    obj(horde, "spawner")
-        .and_then(|s| dict(&s, "_by_kind").get(&name("common")))
-        .map_or(0, |v| v.try_to().unwrap_or_default())
+    obj(horde, "spawner").map_or(0, |s| count_of(&s, "common"))
 }
 
 /// What still waits to spawn, as `[kind, at, target, flag, owner, maker]` rows.

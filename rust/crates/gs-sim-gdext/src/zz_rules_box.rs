@@ -197,13 +197,13 @@ fn items(list: &Variant) -> Vec<Variant> {
         .collect()
 }
 fn now(game: &mut Obj) -> f64 {
-    real(&game.call("now", &[]))
+    crate::zz_asks::now(game)
 }
 fn player_of(game: &mut Obj, id: &Variant) -> Option<Obj> {
-    as_obj(&game.call("player_by_id", std::slice::from_ref(id)))
+    crate::zz_asks::player(game, id)
 }
 fn alive(player: &mut Obj) -> bool {
-    player.call("is_alive", &[]).booleanize()
+    crate::zz_survivor::is_alive(player)
 }
 fn number(boxes: &mut Obj, box_id: &Variant, key: &str, range: &[f64]) -> f64 {
     let mut args = vec![box_id.clone(), GString::from(key).to_variant()];
@@ -495,10 +495,10 @@ impl GSSimZzBoxRules {
             return;
         }
         if let Some(mut player) = player_of(&mut game, &name_of(&at(&fx, "who"))) {
-            if player.call("is_down", &[]).booleanize() {
+            if crate::zz_survivor::is_down(&player) {
                 game.call("stand_up", &[player.to_variant()]);
             }
-            if player.call("is_up", &[]).booleanize() {
+            if crate::zz_survivor::is_up(&player) {
                 if let Some(health) = obj(&player, "health") {
                     player.call("heal_real", &[health.get("max_health")]);
                 }
@@ -634,10 +634,7 @@ impl GSSimZzBoxRules {
             }
             let until = now(&mut game) + linger;
             carrier.set("plague_until", &until.to_variant());
-            let feet = carrier
-                .call("feet", &[])
-                .try_to::<Vector3>()
-                .unwrap_or_default();
+            let feet = crate::zz_survivor::feet(&carrier);
             for near in within(&game, &survivors, feet, radius, 2.0) {
                 let Some(mut other) = as_obj(&near) else {
                     continue;
@@ -705,7 +702,7 @@ impl GSSimZzBoxRules {
         };
         let mut data = data_of(&fx);
         let time = now(&mut game);
-        let mut player =
+        let player =
             match player_of(&mut game, &at(&data, "player")).map(|mut p| (alive(&mut p), p)) {
                 Some((true, p)) => p,
                 _ => {
@@ -713,10 +710,7 @@ impl GSSimZzBoxRules {
                     return;
                 }
             };
-        let feet = player
-            .call("feet", &[])
-            .try_to::<Vector3>()
-            .unwrap_or_default();
+        let feet = crate::zz_survivor::feet(&player);
         let flying = real(&at(&data, "flying"));
         let args = |rest: &[Variant]| {
             let mut all = vec![boxes.to_variant(), fx.to_variant()];

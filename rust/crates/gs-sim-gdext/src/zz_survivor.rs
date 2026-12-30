@@ -7,7 +7,7 @@ use godot::prelude::*;
 /// `ZzPlayer.Life.UP`.
 const UP: i64 = 0;
 /// `ZzPlayer.Life.DEAD`.
-const DEAD: i64 = 2;
+pub const DEAD: i64 = 2;
 
 /// `ZzPlayer.Life.DOWN`.
 const DOWN: i64 = 1;
@@ -77,4 +77,48 @@ pub fn aim(player: &Gd<Object>) -> Option<Vector3> {
     let angle = |name| read::<f64>(&state, name).to_radians() as f32;
     let turned = Vector3::new(angle("pitch"), angle("yaw"), 0.0);
     Some(-Basis::from_euler(EulerOrder::YXZ, turned).col_c())
+}
+
+/// Where a survivor stands (`ZzPlayer.feet`): the motor's place, the body's own before it has a controller.
+pub fn feet(player: &Gd<Object>) -> Vector3 {
+    let state = object(player.get("controller")).and_then(|c| motor_state(&c));
+    state.map_or_else(
+        || read(player, "global_position"),
+        |state| read(&state, "position"),
+    )
+}
+
+pub fn is_down(player: &Gd<Object>) -> bool {
+    read::<i64>(player, "life") == DOWN
+}
+
+/// `ZzPlayer.can_act`.
+pub fn can_act(player: &Gd<Object>) -> bool {
+    is_up(player) && !is_pinned(player) && !read::<bool>(player, "watching")
+}
+
+/// Health without the borrowed part (`ZzPlayer.real_health`).
+pub fn real_health(player: &Gd<Object>) -> f64 {
+    let held = object(player.get("health")).map_or(0.0, |h| read::<f64>(&h, "health"));
+    (held - read::<f64>(player, "temp_health")).max(0.0)
+}
+
+/// `ZzPlayer.health_fraction`: 0 to 1 of the maximum.
+pub fn health_fraction(player: &Gd<Object>) -> f64 {
+    object(player.get("health")).map_or(0.0, |h| {
+        (read::<f64>(&h, "health") / read::<f64>(&h, "max_health").max(1.0)).clamp(0.0, 1.0)
+    })
+}
+
+/// `GSFpsState.horizontal_speed`.
+pub fn speed(state: &Gd<Object>) -> f64 {
+    let all: PackedFloat64Array = read(state, "_f");
+    let along = |at: usize| all.get(at).unwrap_or_default() as f32;
+    f64::from(Vector2::new(along(3), along(5)).length())
+}
+
+/// `GSFpsState.is_sliding`.
+pub fn is_sliding(state: &Gd<Object>) -> bool {
+    let all: PackedFloat64Array = read(state, "_f");
+    all.get(17).unwrap_or_default() >= 0.0
 }

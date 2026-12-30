@@ -456,7 +456,7 @@ impl GSSimZzTicks {
         let elapsed = num(&game, "phase_elapsed") + duration;
         game.set("phase_elapsed", &elapsed.to_variant());
         if int(&game, "phase") == real(&v("play_phase")) as i64
-            && game.call("is_survival", &[]).booleanize()
+            && crate::zz_asks::is_survival(&game)
         {
             let elapsed = num(&game, "survival_elapsed") + duration;
             game.set("survival_elapsed", &elapsed.to_variant());
@@ -561,7 +561,7 @@ impl GSSimZzTicks {
             return;
         };
         if !empty(&crates.get("_bombs")) {
-            let now = real(&game.call("now", &[]));
+            let now = crate::zz_asks::now(&game);
             let due = obj(&crates, "_timers")
                 .map(|mut t| {
                     t.call(
@@ -663,10 +663,10 @@ impl GSSimZzTicks {
     #[func]
     fn loot_tick(mut loot: Obj) {
         crate::calls::hit("GSSimZzTicks.loot_tick");
-        let Some(mut game) = obj(&loot, "game") else {
+        let Some(game) = obj(&loot, "game") else {
             return;
         };
-        let now = real(&game.call("now", &[]));
+        let now = crate::zz_asks::now(&game);
         if now < num(&loot, "_next_end") {
             return;
         }
@@ -692,13 +692,13 @@ impl GSSimZzTicks {
         let Some(mut game) = obj(&spawners, "game") else {
             return;
         };
-        let now = game.call("now", &[]);
+        let now = crate::zz_asks::now(&game).to_variant();
         if let Some(mut spawner) = obj(&spawners, "spawner") {
             spawner.call("tick", std::slice::from_ref(&now));
         }
 
         let open = spawners.call("_window_open", &[]).booleanize()
-            && spawners.call("trader_enabled", &[]).booleanize();
+            && crate::zz_asks::trader(&spawners, "trader_enabled", "enabled");
         if open != flag(&spawners, "_open") {
             spawners.set("_open", &open.to_variant());
             let mut said = VarDictionary::new();
@@ -713,8 +713,8 @@ impl GSSimZzTicks {
             );
             game.emit_signal("shop_changed", &[]);
         }
-        let present =
-            flag(&spawners, "_open") || !spawners.call("trader_despawns", &[]).booleanize();
+        let present = flag(&spawners, "_open")
+            || !crate::zz_asks::trader(&spawners, "trader_despawn", "despawn");
         if present != flag(&spawners, "_present") {
             spawners.set("_present", &present.to_variant());
             if present {
@@ -737,7 +737,7 @@ impl GSSimZzTicks {
         let Some(mut timers) = obj(&spawners, "_timers") else {
             return;
         };
-        let now = game.call("now", &[]);
+        let now = crate::zz_asks::now(&game).to_variant();
         let due: PackedInt32Array = timers
             .call("rows_due", &[restock.clone(), text("at"), text(""), now])
             .try_to()
@@ -773,7 +773,7 @@ impl GSSimZzTicks {
             };
             let index = entity.get("index");
             let holder = at(&game.get("ui_holders"), &index).unwrap_or_else(|| key(""));
-            let player = as_obj(game.call("player_by_id", &[holder]));
+            let player = crate::zz_asks::player(&game, &holder);
             let mut held = VarDictionary::new();
             let command = player
                 .as_ref()
@@ -782,8 +782,8 @@ impl GSSimZzTicks {
             if let (Some(player), Some(mut command)) = (player.as_ref(), command) {
                 let stick: Vector2 = command.get("move").try_to().unwrap_or_default();
                 let actions = int(player, "actions");
-                let carrying = obj(&game, "prop_carry").is_some_and(|mut c| {
-                    c.call("carrying", &[player.get("player_id")]).booleanize()
+                let carrying = obj(&game, "prop_carry").is_some_and(|c| {
+                    crate::zz_asks::dict(&c, "held").contains_key(&player.get("player_id"))
                 });
                 held.set("forward", stick.y > 0.3);
                 held.set("back", stick.y < -0.3);

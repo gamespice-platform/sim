@@ -484,10 +484,10 @@ impl Drive {
         ray: Option<Gd<GSSimSightRay>>,
         mut kept: Kept,
     ) -> Option<Self> {
-        let mut game = object(owner.get("game"))?;
+        let game = object(owner.get("game"))?;
         let hooked = owner.get("_team_hooked").booleanize();
         let horde = object(game.get("horde"));
-        let now = number(&game.call("now", &[])).unwrap_or(0.0);
+        let now = crate::zz_asks::now(&game);
         if now >= kept.until || now < kept.until - FACTS_FOR {
             kept.facts.clear();
             kept.boxes.clear();
@@ -495,12 +495,10 @@ impl Drive {
             kept.until = now + FACTS_FOR;
         }
         let team: AnyArray = if hooked {
-            owner.clone().call("_team", &[])
+            owner.clone().call("_team", &[]).try_to().ok()?
         } else {
-            game.call("survivors", &[])
-        }
-        .try_to()
-        .ok()?;
+            crate::zz_asks::survivors_array(&game)
+        };
         let rows: Vec<Row> = team
             .iter_shared()
             .filter_map(object)
@@ -532,9 +530,9 @@ impl Drive {
             rows,
             team,
             hooked,
-            tick: number(&game.call("current_tick", &[])).unwrap_or(0.0) as i64,
+            tick: read(&game, "_tick"),
             now,
-            survival: game.call("is_survival", &[]).booleanize(),
+            survival: crate::zz_asks::is_survival(&game),
             // `Phase.IDLE` is the first of them.
             idle: read::<i64>(&game, "phase") == 0,
             clouds: if ray.is_some() {

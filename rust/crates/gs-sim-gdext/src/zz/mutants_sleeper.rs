@@ -127,13 +127,7 @@ fn runs(s: &Special, id: &StringName) -> bool {
     s.player(id)
         .and_then(|player| held::<Object>(&player, &s.m.controller))
         .and_then(|controller| held::<Object>(&controller, &s.m.state))
-        .and_then(|mut state| {
-            state
-                .call("horizontal_speed", &[])
-                .try_to_relaxed::<f64>()
-                .ok()
-        })
-        .is_some_and(|speed| speed > 3.5)
+        .is_some_and(|state| crate::zz_survivor::speed(&state) > 3.5)
 }
 
 fn most_blamed(s: &Special) -> StringName {

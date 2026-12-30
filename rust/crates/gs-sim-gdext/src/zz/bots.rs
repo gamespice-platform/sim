@@ -16,7 +16,7 @@ use super::bots_loot::low_on_ammo;
 use super::bots_steer::around;
 use super::hazards::{field, number, real, table};
 use crate::sight::GSSimSightRay;
-use crate::zz_survivor::{is_alive, is_pinned, memory, object, read};
+use crate::zz_survivor::{health_fraction, is_alive, is_pinned, memory, object, read, real_health};
 
 /// `GSBotPersona.BEHAVIOURS`.
 const BEHAVIOURS: [&str; 5] = ["hunt", "loot", "hold", "support", "scout"];
@@ -70,7 +70,7 @@ fn spawns(doc: &VarDictionary) -> Vec<Vector3> {
 }
 
 fn alive(npc: &Gd<Object>) -> bool {
-    object(npc.get("node")).is_some() && npc.clone().call("is_alive", &[]).booleanize()
+    object(npc.get("node")).is_some() && crate::gs_npc_ai::npc::is_alive(npc)
 }
 
 impl Drive {
@@ -175,12 +175,10 @@ impl Drive {
     /// Pills, a medkit where it is quiet, a reload when nothing is happening, a box opened where it is
     /// quiet. True when it spent the tick on that.
     fn tend_self(&mut self, bot: &mut Bot) -> bool {
-        if read::<i64>(&bot.who, "pills") > 0
-            && number(&bot.who.call("health_fraction", &[])).unwrap_or(1.0) < 0.5
-        {
+        if read::<i64>(&bot.who, "pills") > 0 && health_fraction(&bot.who) < 0.5 {
             bot.act(ACT_PILLS, true);
         } else if read::<i64>(&bot.who, "medkits") > 0
-            && number(&bot.who.call("real_health", &[])).unwrap_or(100.0) < 40.0
+            && real_health(&bot.who) < 40.0
             && self.crowd(bot, 15.0) == 0
         {
             bot.act(ACT_HEAL, true);
@@ -213,7 +211,7 @@ impl Drive {
     /// Kills or shoves what holds `friend`. True when it spent the tick on that.
     fn help_pinned(&mut self, bot: &mut Bot, friend: &Row) -> bool {
         let Some(holder) = object(self.game.get("pins"))
-            .and_then(|mut pins| object(pins.call("holder_of", &[friend.who.get("player_id")])))
+            .and_then(|pins| crate::zz_asks::holder_of(&pins, &friend.who.get("player_id")))
         else {
             return false;
         };
@@ -273,12 +271,7 @@ impl Drive {
                 continue;
             }
             let far = gap(row.feet, bot.feet);
-            if far < best
-                && self
-                    .game
-                    .call("defib_body_ok", &[row.who.to_variant()])
-                    .booleanize()
-            {
+            if far < best && crate::zz_asks::defib_body_ok(&self.game, &row.who) {
                 best = far;
                 body = Some(row.clone());
             }
@@ -453,8 +446,7 @@ impl Drive {
             if !row.standing || row.who == bot.who {
                 continue;
             }
-            let health = number(&row.who.clone().call("health_fraction", &[])).unwrap_or(1.0)
-                + gap(row.feet, bot.feet) * 0.002;
+            let health = health_fraction(&row.who) + gap(row.feet, bot.feet) * 0.002;
             if health < weakest {
                 best = Some(row.feet);
                 weakest = health;
@@ -503,8 +495,8 @@ impl Drive {
     // Holding a survival map
 
     fn posts(&self) -> Variant {
-        match self.horde.clone() {
-            Some(mut horde) => horde.call("usable_posts", &[]),
+        match &self.horde {
+            Some(horde) => crate::zz_asks::usable_posts(horde),
             None => table(&self.game, "map_doc")
                 .get("posts")
                 .unwrap_or_default(),
@@ -661,11 +653,7 @@ impl Drive {
             return None;
         }
         // Being torn at: a mend would be refused, and whoever stood there would be the one in reach.
-        if self
-            .game
-            .call("barricade_torn", &[id.to_variant()])
-            .booleanize()
-        {
+        if crate::zz_asks::barricade_torn(&self.game, &id.to_variant()) {
             return None;
         }
         Some(if intact { share } else { 0.0 })
@@ -749,8 +737,7 @@ impl Drive {
     }
 
     fn current_objective(&mut self) -> Option<usize> {
-        let index = number(&self.game.call("current_objective", &[]))?;
-        (index >= 0.0).then_some(index as usize)
+        usize::try_from(crate::zz_asks::current_objective(&self.game)).ok()
     }
 
     /// Where a leading stand-in walks: to the objective while there is one to do (and to stand by it while

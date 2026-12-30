@@ -96,9 +96,8 @@ impl Drive {
 
     fn sleeper_near(&mut self, bot: &Bot) -> Option<Vector3> {
         let horde = self.horde.as_mut()?;
-        let mut spawner = object(horde.get("spawner"))?;
-        let some = spawner.call("count_of", &[StringName::from(SLEEPER).to_variant()]);
-        if some.try_to::<i64>().unwrap_or(0) == 0 {
+        let spawner = object(horde.get("spawner"))?;
+        if crate::zz_asks::count_of(&spawner, SLEEPER) == 0 {
             return None;
         }
         let near = horde.call("zombies_near", &[bot.feet.to_variant(), QUIET.to_variant()]);

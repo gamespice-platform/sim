@@ -36,8 +36,9 @@ impl GSSimZzTurrets {
         let Some(mut game) = object(owner.get("game")) else {
             return;
         };
-        let now = number(&game.call("now", &[])).unwrap_or(0.0);
-        let chest = object(owner.call("_cfg", &[]))
+        let now = crate::zz_asks::now(&game);
+        let chest = object(game.get("config"))
+            .or_else(|| object(owner.call("_cfg", &[])))
             .map_or(0.0, |config| field(&config, "turret_chest_height"));
         let chest = Vector3::new(0.0, chest as f32, 0.0);
         let horde = object(game.get("horde"));

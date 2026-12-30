@@ -327,11 +327,9 @@ impl Drive {
             "box" => {
                 self.on("bot_open_boxes")
                     && (self.conf("box_carry") <= 0.0
-                        || object(self.game.get("boxes")).is_some_and(|mut boxes| {
-                            boxes
-                                .call("can_carry", &[bot.who.to_variant()])
-                                .booleanize()
-                        }))
+                        || (object(self.game.get("boxes")).is_some()
+                            && (crate::zz_asks::list(&bot.who, "carried").len() as f64)
+                                < self.conf("box_carry")))
             }
             "weapon" | "throwable" => self.wants_weapon(bot, &item.what),
             _ => false,

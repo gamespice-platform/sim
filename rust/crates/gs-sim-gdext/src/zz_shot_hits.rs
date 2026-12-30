@@ -155,7 +155,7 @@ pub fn crate_shoot(
     let Some(mut space) = space_of(&node) else {
         return -1;
     };
-    let walls: i64 = game.call("world_mask", &[]).try_to().unwrap_or_default();
+    let walls = crate::zz_asks::world_mask(&game.clone().upcast::<Object>());
     let along = direction.normalized_or_zero();
     let found = cast(
         &mut space,
@@ -249,7 +249,7 @@ pub fn push_toy(
     let Some(mut space) = space_of(&node) else {
         return -1;
     };
-    let walls: i64 = game.call("world_mask", &[]).try_to().unwrap_or_default();
+    let walls = crate::zz_asks::world_mask(&game.clone().upcast::<Object>());
     let reach = shot.max_range.max(1.0);
     let found = cast(
         &mut space,
@@ -360,7 +360,7 @@ fn shoot_supports(
         .ok()
         .and_then(|n| space_of(&n))
     {
-        let walls: i64 = game.call("world_mask", &[]).try_to().unwrap_or_default();
+        let walls = crate::zz_asks::world_mask(&game.clone().upcast::<Object>());
         let to = shot.origin + direction.normalized_or_zero() * reach as f32;
         let found = cast(&mut space, shot.origin, to, walls as u32, None);
         if !found.is_empty() {
@@ -462,7 +462,7 @@ pub fn mark_shot(game: &mut Gd<Node>, shot: &Gd<Object>) {
         .try_cast::<Node3D>()
         .ok()
         .and_then(|n| space_of(&n));
-    let mask: i64 = game.call("world_mask", &[]).try_to().unwrap_or_default();
+    let mask = crate::zz_asks::world_mask(&game.clone().upcast::<Object>());
     let marks = collect(shot, space, mask as u32);
     if !marks.is_empty() {
         game.emit_signal("shot_marked", &[marks.to_variant()]);

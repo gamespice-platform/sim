@@ -153,7 +153,7 @@ impl GSSimZzHands {
         &self,
         mut drops: Gd<Object>,
         mut key: Gd<Object>,
-        mut player: Gd<Object>,
+        player: Gd<Object>,
         held: bool,
         delta: f64,
     ) -> bool {
@@ -165,8 +165,9 @@ impl GSSimZzHands {
         };
         let id = get_int(&player, "entity_id");
         let team = player.get("class_def");
-        let eye = player.call("eye_position", &[]);
-        let aim = player.call("aim_direction", &[]);
+        let eye =
+            crate::zz_survivor::stand(&player).map_or_else(Variant::nil, |s| s.1.to_variant());
+        let aim = crate::zz_survivor::aim(&player).map_or_else(Variant::nil, |a| a.to_variant());
         let mut before = None;
         let down = if held {
             self.holding.borrow_mut().insert(id);

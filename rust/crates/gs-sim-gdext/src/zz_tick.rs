@@ -149,7 +149,7 @@ fn step(game: &mut Obj, delta: f64) {
         costs.add("zz.combat", began);
     }
     part(game, "spectate", "advance", std::slice::from_ref(&tick));
-    if int(game, "phase") == IDLE && !game.call("sides_are_playable", &[]).booleanize() {
+    if int(game, "phase") == IDLE && !crate::zz_asks::sides_are_playable(game) {
         return;
     }
     if let Some(matched) = obj(game, "match_node") {
@@ -242,7 +242,7 @@ fn toys(game: &mut Obj, delta: f64) {
     }
     let with = [game.get("players"), toys.to_variant()];
     part(game, "walkers", "push_survivors", &with);
-    let mask = game.call("world_mask", &[]);
+    let mask = crate::zz_asks::world_mask(game).to_variant();
     let with = [toys.to_variant(), game.to_variant(), mask];
     part(game, "prop_carry", "advance", &with);
     crate::toy_box::advance(&mut toys, delta);
@@ -304,7 +304,7 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
         w.call("survivor_victims", std::slice::from_ref(&players))
     });
     for hit in scan(game, "rolling", &toys, victims, delta) {
-        let Some(mut player) = as_obj(&players.call("get", &[read(&hit, "victim")])) else {
+        let Some(player) = as_obj(&players.call("get", &[read(&hit, "victim")])) else {
             continue;
         };
         let amount = float(&read(&hit, "damage"));
@@ -318,7 +318,7 @@ fn roll_survivors(game: &mut Obj, delta: f64) {
         why.set("why", StringName::from("hazard"));
         damage.set("context", &why.to_variant());
         combat.call("apply_damage", &[damage.to_variant()]);
-        let feet = player.call("feet", &[]);
+        let feet = crate::zz_survivor::feet(&player).to_variant();
         let told = [player.get("player_id"), amount.to_variant(), feet];
         game.emit_signal("player_hurt", &told);
     }
@@ -332,15 +332,19 @@ fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
     let Some(mut horde) = obj(game, "horde") else {
         return;
     };
-    let Some(mut spawner) = obj(&horde, "spawner") else {
+    let Some(spawner) = obj(&horde, "spawner") else {
         return;
     };
-    let all = spawner.call("all_npcs", &[]);
+    let all: VarArray = crate::gs_npc_ai::npc::living(&spawner)
+        .iter()
+        .map(ToGodot::to_variant)
+        .collect();
+    let all = all.to_variant();
     let victims = obj(game, "walkers").map_or_else(Variant::nil, |mut w| {
         w.call("zombie_victims", std::slice::from_ref(&all))
     });
     for hit in scan(game, "rolling_zombies", toys, victims, delta) {
-        let Some(mut npc) = as_obj(&read(&hit, "victim")) else {
+        let Some(npc) = as_obj(&read(&hit, "victim")) else {
             continue;
         };
         let entity = horde.call("entity_id_for", &[npc.to_variant()]);
@@ -354,7 +358,7 @@ fn roll_zombies(game: &mut Obj, toys: &Obj, delta: f64) {
         let Some(mut damage) = blow(game, &mut combat, entity, amount) else {
             continue;
         };
-        damage.set("point", &npc.call("position", &[]));
+        damage.set("point", &crate::gs_npc_ai::npc::position(&npc).to_variant());
         damage.set("direction", &read(&hit, "direction"));
         combat.call("apply_damage", &[damage.to_variant()]);
     }
@@ -377,7 +381,9 @@ fn bodies(game: &mut Obj, delta: f64) {
             )
         },
     );
-    let kill = map.map_or(nowhere, |mut map| map.call("kill_height", &[]));
+    let kill = map.map_or(nowhere, |map| {
+        crate::zz_asks::kill_height(&map).to_variant()
+    });
     let slow = obj(game, "hazards")
         .and_then(|h| obj(&h, "pool"))
         .map_or_else(|| VarDictionary::new().to_variant(), |p| p.get("_slow"));

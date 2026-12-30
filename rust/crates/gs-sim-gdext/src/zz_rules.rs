@@ -49,7 +49,7 @@ fn vector3(v: &Variant) -> Vector3 {
 }
 
 fn advance_objectives(world: &mut Obj) {
-    let index = int(&world.call("current_objective", &[]));
+    let index = crate::zz_asks::current_objective(world);
     if index < 0 {
         return;
     }
@@ -96,7 +96,7 @@ fn advance_objectives(world: &mut Obj) {
             let until = world
                 .get("objective_progress")
                 .call("get", std::slice::from_ref(&at));
-            if real(&world.call("now", &[])) >= real(&until) {
+            if crate::zz_asks::now(world) >= real(&until) {
                 world.call("_finish_objective", &[at]);
             }
         }
@@ -124,7 +124,7 @@ fn check_round(world: &mut Obj) {
         return;
     }
     if count.y == 0 {
-        let now = real(&world.call("now", &[]));
+        let now = crate::zz_asks::now(world);
         let since = num(world, "_lost_since");
         if since < 0.0 {
             world.set("_lost_since", &now.to_variant());
@@ -142,7 +142,7 @@ fn check_round(world: &mut Obj) {
         return;
     }
     world.set("_lost_since", &(-1.0f64).to_variant());
-    if int(&world.get("phase")) != PLAY || world.call("is_survival", &[]).booleanize() {
+    if int(&world.get("phase")) != PLAY || crate::zz_asks::is_survival(world) {
         return;
     }
     let inside = roster.call(
@@ -153,7 +153,7 @@ fn check_round(world: &mut Obj) {
         world.set("end_hold", &0.0f64.to_variant());
         return;
     }
-    let held = num(world, "end_hold") + real(&world.call("delta_for_tick", &[]));
+    let held = num(world, "end_hold") + crate::zz_asks::tick_seconds(world);
     world.set("end_hold", &held.to_variant());
     let needed = obj(world, "config").map_or(0.0, |c| num(&c, "end_hold_seconds"));
     if held >= needed {
@@ -173,7 +173,7 @@ fn advance_play(world: &mut Obj, delta: &Variant, grace: &mut Option<Obj>) {
             .as_mut()
             .is_some_and(|g| g.call("is_active", &[]).booleanize())
     };
-    if world.call("is_survival", &[]).booleanize() && flag(world, "authoritative") && !graced() {
+    if crate::zz_asks::is_survival(world) && flag(world, "authoritative") && !graced() {
         let states = world.get("objective_states");
         let ready = states.call("is_empty", &[]).booleanize()
             || states.call("get", &[0.to_variant()]).to_string() == "done";
@@ -223,8 +223,8 @@ impl GSSimZzRules {
         let elapsed = num(&world, "phase_elapsed") + delta;
         world.set("phase_elapsed", &elapsed.to_variant());
         if phase == READY
-            && let Some(mut horde) = obj(&world, "horde")
-            && horde.call("nav_blocks_play", &[]).booleanize()
+            && let Some(horde) = obj(&world, "horde")
+            && flag(&horde, "_map_nav_pending")
         {
             world.set("phase_elapsed", &0.0f64.to_variant());
             return;

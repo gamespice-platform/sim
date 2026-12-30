@@ -18,7 +18,7 @@ const DOWN: i64 = 1;
 const ZOMBIES: &str = "~zombies";
 
 fn seconds_of(game: &Obj) -> f64 {
-    game.clone().call("now", &[]).try_to().unwrap_or(0.0)
+    crate::zz_asks::now(game)
 }
 
 fn callable(of: &Obj, name: &str) -> Option<Callable> {

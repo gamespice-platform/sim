@@ -106,17 +106,12 @@ impl Field {
     }
 
     fn survivors(&mut self) -> &[Stood] {
-        let game = &mut self.game;
+        let game = &self.game;
         self.survivors.get_or_insert_with(|| {
-            game.call("survivors", &[])
-                .try_to::<AnyArray>()
-                .map(|all| {
-                    all.iter_shared()
-                        .filter_map(object)
-                        .filter_map(|who| stand(&who).map(|(feet, _)| Stood { who, feet }))
-                        .collect()
-                })
-                .unwrap_or_default()
+            crate::zz_asks::survivors(game)
+                .into_iter()
+                .filter_map(|who| stand(&who).map(|(feet, _)| Stood { who, feet }))
+                .collect()
         })
     }
 
@@ -153,7 +148,7 @@ impl Field {
 
     /// Where the segment first meets the world, and the surface's normal.
     fn hit(&mut self, from: Vector3, to: Vector3) -> Option<(Vector3, Vector3)> {
-        let game = &mut self.game;
+        let game = &self.game;
         let (space, query) = self
             .ray
             .get_or_insert_with(|| {
@@ -164,7 +159,7 @@ impl Field {
                     .get_world_3d()?
                     .get_direct_space_state()?;
                 let mut query = PhysicsRayQueryParameters3D::new_gd();
-                query.set_collision_mask(number(&game.call("world_mask", &[]))? as u32);
+                query.set_collision_mask(crate::zz_asks::world_mask(game) as u32);
                 Some((space, query))
             })
             .as_mut()?;
@@ -262,10 +257,10 @@ impl GSSimZombieHazards {
     #[func]
     fn advance(mut hazards: Gd<Object>, config: Gd<Object>, gravity: f64, delta: f64) {
         crate::calls::hit("GSSimZombieHazards.advance");
-        let Some(mut game) = object(hazards.get("game")) else {
+        let Some(game) = object(hazards.get("game")) else {
             return;
         };
-        let now = number(&game.call("now", &[])).unwrap_or(0.0);
+        let now = crate::zz_asks::now(&game);
         let tuned = |name: &str| field(&config, name);
         let mut world = Field::new(game);
         fly(&mut hazards, &mut world, now, gravity, delta, &tuned);
@@ -299,15 +294,19 @@ impl GSSimZombieHazards {
             let (at, reach) = (point(&spot, "at"), real(&spot, "reach", 0.0));
             let around = [at.to_variant(), reach.to_variant(), reach.to_variant()];
             let near = game.call("survivors_within", &around).try_to::<AnyArray>();
-            for mut player in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
+            for player in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
                 let id: i64 = read(&player, "entity_id");
                 if !seen.insert(id) {
                     continue;
                 }
-                let feet = player.call("feet", &[]);
-                let eye = player.call("eye_position", &[]);
-                let forward = player.call("aim_direction", &[]);
-                out.push(&victim(id, feet, eye, forward));
+                let (feet, eye) = stand(&player).unwrap_or_default();
+                let forward = crate::zz_survivor::aim(&player).unwrap_or(Vector3::FORWARD);
+                out.push(&victim(
+                    id,
+                    feet.to_variant(),
+                    eye.to_variant(),
+                    forward.to_variant(),
+                ));
             }
             let Some(horde) = horde.as_mut() else {
                 continue;
@@ -315,7 +314,7 @@ impl GSSimZombieHazards {
             let near = horde
                 .call("zombies_near", &around[..2])
                 .try_to::<AnyArray>();
-            for mut npc in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
+            for npc in near.iter().flat_map(|a| a.iter_shared()).filter_map(object) {
                 let id = horde
                     .call("entity_id_for", &[npc.to_variant()])
                     .try_to::<i64>()
@@ -329,7 +328,7 @@ impl GSSimZombieHazards {
                     .map_or(Vector3::FORWARD, |node| {
                         -node.get_global_transform().basis.col_c()
                     });
-                let feet: Vector3 = npc.call("position", &[]).try_to().unwrap_or_default();
+                let feet = crate::gs_npc_ai::npc::position(&npc);
                 let eye = feet + Vector3::new(0.0, ZOMBIE_EYE, 0.0);
                 out.push(&victim(
                     id,

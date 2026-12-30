@@ -50,21 +50,15 @@ impl GSSimZzDisasters {
     fn players(&self) -> VarArray {
         crate::calls::hit("GSSimZzDisasters.players");
         let mut out = VarArray::new();
-        let Some(mut game) = self.game.clone() else {
+        let Some(game) = self.game.as_ref() else {
             return out;
         };
-        let Ok(all) = game.call("survivors", &[]).try_to::<AnyArray>() else {
-            return out;
-        };
-        for each in all.iter_shared() {
-            let Some(player) = object(each.clone()) else {
-                continue;
-            };
+        for player in crate::zz_asks::survivors(game) {
             let life: i64 = player.get("life").try_to().unwrap_or_default();
             if life != self.dead
                 && object(player.get("health")).is_none_or(|h| h.get("alive").booleanize())
             {
-                out.push(&each);
+                out.push(&player.to_variant());
             }
         }
         out

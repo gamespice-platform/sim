@@ -473,8 +473,8 @@ impl Special<'_> {
 
     /// How squarely a survivor looks at this zombie (cosine); `None` when that cannot be said.
     fn looked_at_by(&self, id: &StringName, at: Vector3) -> Option<f32> {
-        let mut player = self.player(id)?;
-        let aim = flat(player.call("aim_direction", &[]).try_to::<Vector3>().ok()?);
+        let player = self.player(id)?;
+        let aim = flat(crate::zz_survivor::aim(&player)?);
         let to_me = flat(self.z.here() - at);
         (aim != Vector3::ZERO && to_me.length() > 0.1).then(|| norm(aim).dot(norm(to_me)))
     }
