@@ -160,7 +160,7 @@ impl Scene<'_> {
             let threat = mind.hunter_at.unwrap_or(me.at + Vec3::new(0.0, 0.0, 1.0));
             let eye = threat + Vec3::new(0.0, EYE, 0.0);
             let answer = self.ask(
-                &k._flee_spot,
+                &k._on_flee_asked,
                 &[
                     me.object.to_variant(),
                     gv(threat).to_variant(),
@@ -183,11 +183,7 @@ impl Scene<'_> {
         let hot = due
             && (restless
                 || ((self.tick + me.entity) % METER_EVERY == 0
-                    && self
-                        .ask(&k._meter, &[me.object.to_variant()])
-                        .try_to::<f64>()
-                        .unwrap_or(0.0)
-                        > 0.8));
+                    && super::hunter::meter(k, &self.script, &me.id, self.now) > 0.8));
         if hot {
             mind.shuffled_at = self.now;
             let keep = mind.spot.take();
@@ -199,7 +195,7 @@ impl Scene<'_> {
             return;
         }
         if mind.stream.next_unit() < self.dt / 240.0 && unseen > 30.0 {
-            self.ask(&k._shout, &[me.object.to_variant()]);
+            self.ask(&k._on_shout_asked, &[me.object.to_variant()]);
         }
     }
 }

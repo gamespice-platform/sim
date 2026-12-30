@@ -31,6 +31,21 @@ pub(super) struct Shared<'a> {
     pub(super) sensed: &'a Sensed,
 }
 
+/// How full somebody's standing-still meter is (gs-props' `GSPropTaunts.meter`), 0 to 1.
+pub(super) fn meter(k: &Names, script: &Obj, id: &str, now: f64) -> f64 {
+    let clocks = field::<Obj>(script, &k.game).and_then(|game| field::<Obj>(&game, &k.taunts));
+    let Some(clocks) = clocks else { return 0.0 };
+    let after: f64 = field(&clocks, &k.auto_after).unwrap_or(0.0);
+    let since = field::<AnyDictionary>(&clocks, &k._state)
+        .and_then(|rows| rows.get(&StringName::from(id).to_variant()))
+        .and_then(|row| row.try_to::<AnyDictionary>().ok())
+        .and_then(|row| val::<f64>(&row, "since"));
+    match since {
+        Some(since) if after > 0.0 => ((now - since) / after).clamp(0.0, 1.0),
+        _ => 0.0,
+    }
+}
+
 pub(super) fn taunts(k: &Names, script: &Obj, since: f64) -> Vec<Heard> {
     let Some(rows) = field::<AnyArray>(script, &k._taunts) else {
         return Vec::new();
@@ -237,7 +252,7 @@ impl<'a> Scene<'a> {
         let k = self.k;
         let seen = PackedFloat64Array::from(known.search.seen_at.as_slice());
         let answer = self.ask(
-            &k._heard,
+            &k._on_heard,
             &[
                 me.object.to_variant(),
                 gv(at).to_variant(),

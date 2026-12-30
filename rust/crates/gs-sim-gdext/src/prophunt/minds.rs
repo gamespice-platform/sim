@@ -423,7 +423,7 @@ impl<'a> Scene<'a> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimPropMinds {
-    k: std::rc::Rc<Names>,
+    pub(super) k: std::rc::Rc<Names>,
     #[init(val = StringName::from("move"))]
     move_name: StringName,
     #[init(val = Callable::invalid())]
@@ -437,7 +437,11 @@ pub struct GSSimPropMinds {
     /// Which turns a subclass takes itself: `_hide`, `_seek`, `_los`.
     own: [bool; 3],
     /// How many shots have tested props and furniture.
-    tests: [i64; 2],
+    pub(super) tests: [i64; 2],
+    /// The tick the settings were last handed over on, for [`Self::run`].
+    pub(super) tuned_at: Option<i64>,
+    /// The layers that stop a stand-in's sight, asked again with the settings.
+    pub(super) mask: Option<i64>,
 }
 
 impl GSSimPropMinds {
@@ -594,7 +598,7 @@ impl GSSimPropMinds {
 
     /// Whether any player of `game` is a stand-in: the map is surveyed only when one is.
     #[func]
-    fn any_bots(&self, game: Obj) -> bool {
+    pub(super) fn any_bots(&self, game: Obj) -> bool {
         crate::calls::hit("GSSimPropMinds.any_bots");
         let Some(players) = field::<AnyDictionary>(&game, &StringName::from("players")) else {
             return false;
@@ -611,7 +615,12 @@ impl GSSimPropMinds {
     /// One tick of every stand-in. `clock` is the tick, seconds a tick, the phase, how long it has
     /// run and the round.
     #[func]
-    fn drive(&mut self, script: Obj, ray: Option<Gd<GSSimSightRay>>, clock: PackedFloat64Array) {
+    pub(super) fn drive(
+        &mut self,
+        script: Obj,
+        ray: Option<Gd<GSSimSightRay>>,
+        clock: PackedFloat64Array,
+    ) {
         crate::calls::hit("GSSimPropMinds.drive");
         let &[tick, dt, phase, elapsed, round] = clock.as_slice() else {
             return;
@@ -710,6 +719,7 @@ impl GSSimPropMinds {
         self.seek.minds.clear();
         self.eyes.clear();
         self.tests = [0, 0];
+        self.tuned_at = None;
     }
 
     #[func]
@@ -740,6 +750,28 @@ impl GSSimPropMinds {
             &GString::from(&m.prey),
             m.target
         ]
+    }
+
+    /// What one stand-in is up to: `mode`, `spot` (`{kind, at}`, empty for none), `goal`, `prey` and `target`; empty for
+    /// one that has not thought yet.
+    #[func]
+    fn thinking(&self, id: GString) -> VarDictionary {
+        crate::calls::hit("GSSimPropMinds.thinking");
+        let mut out = VarDictionary::new();
+        let Some(m) = self.minds.get(&id.to_string()) else {
+            return out;
+        };
+        let mut spot = VarDictionary::new();
+        if let Some(place) = m.spot.as_ref().filter(|s| !s.kind.is_empty()) {
+            spot.set("kind", &StringName::from(place.kind.as_str()));
+            spot.set("at", gv(place.at));
+        }
+        out.set("mode", &StringName::from(m.mode.name()));
+        out.set("spot", &spot);
+        out.set("goal", m.goal.map_or(Vector3::ZERO, |g| gv(g.at)));
+        out.set("prey", &StringName::from(m.prey.as_str()));
+        out.set("target", m.target);
+        out
     }
 
     /// How many shots have tested a prop and how many a piece of furniture.

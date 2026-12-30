@@ -5,4 +5,5 @@ mod gather;
 mod hider;
 mod hunter;
 mod minds;
+mod minds_run;
 mod tick;
