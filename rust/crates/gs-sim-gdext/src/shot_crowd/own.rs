@@ -152,7 +152,7 @@ impl GSSimShotCrowd {
         if style[3] != 0.0 {
             self.blast(id, muzzle, rules.live_cap);
         }
-        for ray in rays.as_slice().chunks_exact(2) {
+        for ray in rays.as_slice().as_chunks::<2>().0 {
             let (start, dir) = (ray[0], v(ray[1]).normalized());
             if !g(dir).is_finite() || dir.length_squared() < 0.5 {
                 continue;

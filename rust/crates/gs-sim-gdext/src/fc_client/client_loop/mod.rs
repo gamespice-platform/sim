@@ -286,7 +286,9 @@ impl GSSimFcClientLoop {
                     sides: RefCell::new(None),
                 }));
             }
-            Err(why) => godot_error!("{why}"),
+            Err(why) => {
+                godot_error!("{why}");
+            }
         }
     }
 

@@ -7,7 +7,7 @@ use godot::prelude::*;
 use super::step::tick_period;
 use super::{Inner, Script, ask, draw_net, tell, usec, yes};
 use crate::names::{alive, read, read_array};
-use crate::roster_tick::put;
+use crate::roster_tick::{field, put};
 
 /// Seconds between two position reports.
 const REPORT_SEC: f64 = 1.0;

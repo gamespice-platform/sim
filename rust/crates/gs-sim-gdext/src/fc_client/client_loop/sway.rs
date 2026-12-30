@@ -100,8 +100,8 @@ impl Inner {
             (active && gun.is_some()).to_variant(),
         ];
         let turn: Vector2 = ask(&state, &k.step, &args).unwrap_or(Vector2::ZERO);
-        let events: AnyArray = ask(&state, &k.take_events, &[]).unwrap_or_default();
-        if !events.is_empty()
+        let events: Option<AnyArray> = ask(&state, &k.take_events, &[]);
+        if let Some(events) = events.filter(|e| !e.is_empty())
             && let Some(audio) = alive::<Object>(presentation, &k.audio)
         {
             for id in events.iter_shared() {

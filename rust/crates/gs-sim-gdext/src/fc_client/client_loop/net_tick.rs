@@ -286,7 +286,7 @@ impl Inner {
             let predicted = yes(&alive::<Object>(&net, &k.identity)?, &k.predicted);
             (predicted && alive::<Object>(&net, &k.player).is_some()).then_some(net)
         };
-        if let Some(kept) = nets.get(bridge.get(&k._own_id)).and_then(own) {
+        if let Some(kept) = nets.get(&bridge.get(&k._own_id)).and_then(own) {
             return Some(kept);
         }
         nets.iter_shared().find_map(|(id, net)| {

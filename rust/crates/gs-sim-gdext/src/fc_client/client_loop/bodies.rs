@@ -334,8 +334,8 @@ impl Inner {
             out.push(mode.instance_id().to_i64().to_variant());
             out.push(mode.clone().call(&k.is_team_mode, &[]));
         }
-        let teams: AnyArray = ask(game, &k.teams, &[]).unwrap_or_default();
-        for team in teams.iter_shared() {
+        let teams: Option<AnyArray> = ask(game, &k.teams, &[]);
+        for team in teams.iter().flat_map(AnyArray::iter_shared) {
             if let Ok(team) = team.try_to::<Script>() {
                 out.push(team.get(&k.id));
                 out.push(team.get(&k.colour));
