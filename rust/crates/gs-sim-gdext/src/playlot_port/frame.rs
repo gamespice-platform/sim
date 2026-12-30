@@ -1,0 +1,312 @@
+//! `GSSimPlaylotFrame`: the drawn frame of a Playlot client (`playlot_client_fx.gd`). Reads the client's parts once and
+//! runs the frame's steps in order. The steps a game or a module may replace stay methods of the client.
+
+use godot::classes::{Camera3D, Input};
+use godot::global::Key;
+use godot::prelude::*;
+
+use super::object;
+use crate::names::{alive, held, names, read, read_dict, write};
+
+/// The field of view a player who never changed the setting has.
+const FIELD_OF_VIEW: i64 = 100;
+
+names!(Keys {
+    _aiming,
+    _fit_selection_box,
+    _input_busy,
+    _menu_is_open,
+    _multi_present,
+    _multi_tick,
+    _present_beacons,
+    _present_flashlights,
+    _present_splashes,
+    _present_tool_beam,
+    _present_view_arms,
+    _sampler,
+    _touch,
+    _was_driving,
+    aim_fov_scale,
+    aim_input,
+    camera,
+    camera_shake,
+    controller,
+    downed,
+    drive_view,
+    field_of_view,
+    follow_hands,
+    follow_roof,
+    fx,
+    get_int,
+    hud,
+    is_crouched,
+    is_grounded,
+    keep_walkers,
+    layout,
+    look_scale,
+    mask_of,
+    mouse_drives_view,
+    net,
+    notice,
+    physics,
+    platform,
+    player,
+    player_stack,
+    players,
+    playlot,
+    present,
+    present_camera,
+    present_frame,
+    presentation,
+    roof,
+    sampler,
+    settings,
+    shot_fx,
+    shot_roof,
+    slide_sounds,
+    speed,
+    state,
+    steps,
+    surf_rules,
+    sync,
+    toy_view,
+    view_id,
+    view_punch,
+    visible,
+    world,
+    zee_rig,
+    zee_view,
+});
+
+thread_local! {
+    static KEYS: Keys = Keys::default();
+}
+
+/// The client's own drawn frame.
+#[derive(GodotClass)]
+#[class(base = RefCounted, init)]
+pub struct GSSimPlaylotFrame {}
+
+#[godot_api]
+impl GSSimPlaylotFrame {
+    /// One drawn frame of [param client], a `PlaylotClient`.
+    #[func]
+    fn run(&self, client: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimPlaylotFrame.run");
+        KEYS.with(|k| frame(k, client, delta));
+    }
+}
+
+fn asked(object: &mut Gd<Object>, method: &StringName) -> bool {
+    object.call(method, &[]).booleanize()
+}
+
+/// The camera while it is in the scene. One whose parent was freed is live but out of it, and writing its transform
+/// errors every frame.
+fn lens(k: &Keys, client: &Gd<Object>) -> Option<Gd<Camera3D>> {
+    alive::<Camera3D>(client, &k.camera).filter(|camera| camera.is_inside_tree())
+}
+
+fn frame(k: &Keys, mut client: Gd<Object>, delta: f64) {
+    let driving = asked(&mut client, &k.mouse_drives_view);
+    if read::<bool>(&client, &k._was_driving) && !driving {
+        pointer_let_go(k, &mut client);
+    }
+    write(&mut client, &k._was_driving, driving);
+    client.call(&k._multi_tick, &[delta.to_variant()]);
+    client.call(&k._multi_present, &[]);
+    if let Some(mut touch) = held::<Object>(&client, &k._touch) {
+        let busy = asked(&mut client, &k._menu_is_open) || asked(&mut client, &k._input_busy);
+        touch.call(&k.sync, &[busy.to_variant()]);
+    }
+    if let Some(mut presentation) = held::<Object>(&client, &k.presentation) {
+        effects(k, &mut client, &mut presentation, delta);
+    }
+    let with = [
+        client.get(&k.net),
+        client.get(&k.playlot),
+        (-1.0f64).to_variant(),
+        client.get(&k.player),
+    ];
+    client.call(&k.present_frame, &with);
+    client.call(&k._present_splashes, &[]);
+    client.call(&k._fit_selection_box, &[]);
+    // After the interpolation, so a remote player's marker is placed where this frame draws them.
+    client.call(&k._present_beacons, &[delta.to_variant()]);
+    client.call(&k._present_flashlights, &[]);
+    let Some(player) = alive::<Node>(&client, &k.player) else {
+        return;
+    };
+    if let Some(camera) = lens(k, &client)
+        && player.is_inside_tree()
+    {
+        let mut player = player.upcast::<Object>();
+        eyes(k, &mut client, &mut player, &camera, driving, delta);
+    }
+}
+
+/// The button's release goes to whatever took the pointer, so the aim is let go. Freed with nothing open and Escape
+/// held is the platform's first Escape.
+fn pointer_let_go(k: &Keys, client: &mut Gd<Object>) {
+    write(client, &k._aiming, false);
+    if let Some(mut hud) = alive::<Object>(client, &k.hud)
+        && !asked(client, &k._menu_is_open)
+        && Input::singleton().is_physical_key_pressed(Key::ESCAPE)
+    {
+        let text = "Click to play. Escape again for the menu.";
+        hud.call(&k.notice, &[text.to_variant()]);
+    }
+}
+
+/// Sound and effects, once a frame from where the camera is: they do not tick themselves.
+fn effects(k: &Keys, client: &mut Gd<Object>, presentation: &mut Gd<Object>, delta: f64) {
+    let (eye, forward) = lens(k, client).map_or((Vector3::ZERO, Vector3::FORWARD), |camera| {
+        let at = camera.get_global_transform();
+        (at.origin, -at.basis.col_c())
+    });
+    if let Some(slides) = held::<Object>(client, &k.platform)
+        .and_then(|platform| held::<Object>(&platform, &k.slide_sounds))
+        && let Some(mut steps) = held::<Object>(presentation, &k.steps)
+    {
+        steps.set(&k.surf_rules, &slides.get(&k.surf_rules));
+    }
+    let with = [delta.to_variant(), eye.to_variant(), forward.to_variant()];
+    presentation.call(&k.present, &with);
+    if let Some(game) = alive::<Object>(client, &k.playlot) {
+        let bodies = read_dict(&game, &k.players).values_array();
+        presentation.call(&k.keep_walkers, &[bodies.to_variant()]);
+        roof(k, client, &game, presentation, eye, delta);
+    }
+    let with = [eye.to_variant(), forward.to_variant()];
+    client.call(&k._present_tool_beam, &with);
+}
+
+/// What is overhead, for the shots' echo. The gun in hand hears the same roof.
+fn roof(
+    k: &Keys,
+    client: &Gd<Object>,
+    game: &Gd<Object>,
+    presentation: &mut Gd<Object>,
+    eye: Vector3,
+    delta: f64,
+) {
+    let layout = held::<Object>(game, &k.player_stack)
+        .and_then(|stack| held::<Object>(&stack, &k.physics))
+        .and_then(|physics| held::<Object>(&physics, &k.layout));
+    let (Some(mut layout), Some(camera)) = (layout, lens(k, client)) else {
+        return;
+    };
+    let Some(space) = camera
+        .get_world_3d()
+        .and_then(|mut world| world.get_direct_space_state())
+    else {
+        return;
+    };
+    let layers: Array<StringName> = array![&k.world];
+    let mask = layout.call(&k.mask_of, &[layers.to_variant()]);
+    let with = [
+        delta.to_variant(),
+        eye.to_variant(),
+        space.to_variant(),
+        mask,
+    ];
+    presentation.call(&k.follow_roof, &with);
+    let rig = alive::<Object>(client, &k.player).and_then(|player| alive(&player, &k.zee_rig));
+    let Some(mut rig) = rig.filter(|rig: &Gd<Object>| rig.has_method(&k.shot_fx)) else {
+        return;
+    };
+    if let Some(mut fx) = object(&rig.call(&k.shot_fx, &[])) {
+        fx.set(&k.roof, &presentation.get(&k.shot_roof));
+    }
+}
+
+/// The camera at the simulated eye, with the shake, the recoil and the sights on top. None of them move the aim.
+fn eyes(
+    k: &Keys,
+    client: &mut Gd<Object>,
+    player: &mut Gd<Object>,
+    camera: &Gd<Camera3D>,
+    driving: bool,
+    delta: f64,
+) {
+    let rig = alive::<Object>(player, &k.zee_rig);
+    let view = alive::<Object>(client, &k.zee_view);
+    let mut sights = view
+        .clone()
+        .filter(|view| rig.is_some() && view.has_method(&k.aim_input));
+    let first = client.call(&k.view_id, &[]).to_string() == "fp";
+    if let Some(mut toy) = alive::<Object>(client, &k.toy_view) {
+        write(&mut toy, &k.visible, first);
+    }
+    let mut punch = Vector2::ZERO;
+    if let (Some(mut rig), Some(mut view)) = (rig, view) {
+        write(&mut view, &k.visible, first);
+        if let Some(sights) = sights.as_mut() {
+            let up = read::<bool>(client, &k._aiming)
+                && first
+                && driving
+                && !read::<bool>(player, &k.downed)
+                && !asked(client, &k._menu_is_open);
+            sights.call(&k.aim_input, &[up.to_variant()]);
+        }
+        punch = carried(k, player, &mut rig);
+    }
+    let presentation = held::<Object>(client, &k.presentation);
+    let shake = presentation
+        .clone()
+        .filter(|presentation| held::<Object>(presentation, &k.fx).is_some())
+        .and_then(|mut presentation| presentation.call(&k.camera_shake, &[]).try_to().ok())
+        .unwrap_or(Vector3::ZERO);
+    let fov: i64 = presentation
+        .and_then(|presentation| held::<Object>(&presentation, &k.settings))
+        .and_then(|mut settings| {
+            let with = [k.field_of_view.to_variant(), FIELD_OF_VIEW.to_variant()];
+            settings.call(&k.get_int, &with).try_to().ok()
+        })
+        .unwrap_or(FIELD_OF_VIEW);
+    let zoom: f64 = sights
+        .as_mut()
+        .and_then(|sights| sights.call(&k.aim_fov_scale, &[]).try_to().ok())
+        .unwrap_or(1.0);
+    // The look slows with the lens, so a zoomed scope is steady to aim.
+    let samplers = [
+        held::<Object>(client, &k._sampler),
+        held::<Object>(player, &k.sampler),
+    ];
+    for mut sampler in samplers.into_iter().flatten() {
+        write(&mut sampler, &k.look_scale, zoom);
+    }
+    let with = [
+        camera.to_variant(),
+        delta.to_variant(),
+        (fov as f64).to_variant(),
+        shake.to_variant(),
+        punch.to_variant(),
+        zoom.to_variant(),
+    ];
+    player.call(&k.present_camera, &with);
+    client.call(&k._present_view_arms, &[delta.to_variant()]);
+    if let Some(mut hud) = alive::<Object>(client, &k.hud) {
+        let hands = sights.map_or(Variant::nil(), |sights| sights.to_variant());
+        hud.call(&k.follow_hands, &[hands]);
+    }
+}
+
+/// Sway and bob from how the player moves. Returns the camera's half of the recoil (degrees, x pitch y yaw).
+fn carried(k: &Keys, player: &mut Gd<Object>, rig: &mut Gd<Object>) -> Vector2 {
+    let state = held::<Object>(player, &k.controller)
+        .and_then(|controller| held::<Object>(&controller, &k.state));
+    let Some(mut state) = state else {
+        return Vector2::ZERO;
+    };
+    let with = [
+        Vector2::ZERO.to_variant(),
+        player.call(&k.speed, &[]),
+        state.call(&k.is_grounded, &[]),
+        state.call(&k.is_crouched, &[]),
+    ];
+    rig.call(&k.drive_view, &with);
+    rig.call(&k.view_punch, &[])
+        .try_to()
+        .unwrap_or(Vector2::ZERO)
+}

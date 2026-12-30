@@ -8,7 +8,7 @@ use godot::builtin::AnyDictionary;
 use godot::classes::Node3D;
 use godot::prelude::*;
 
-use super::object;
+use super::{object, shots};
 use crate::names::{alive, names, read, write};
 use crate::stock::Stock;
 
@@ -89,7 +89,6 @@ names!(Keys {
     npc_candidates_all,
     npc_entity_id,
     npc_senses,
-    npc_shots_fired,
     origin,
     pools = "_pools",
     count,
@@ -388,10 +387,7 @@ fn drive(entity: &mut Gd<Object>, own: u32, tick: &Cell<Option<i64>>, k: &Keys) 
     if let Some(outcome) = object(&outcome)
         && read::<bool>(&outcome, &k.used)
     {
-        game.call(
-            &k.npc_shots_fired,
-            &[entity.to_variant(), outcome.to_variant()],
-        );
+        shots::npc_fired(&game, entity, &outcome);
     }
     if entity.is_instance_valid() {
         top_up(entity, own, def.as_ref(), k);

@@ -7,9 +7,9 @@ use godot::classes::Node3D;
 use godot::prelude::*;
 use gs_sim_snapshot::net_rest::aim_direction;
 
-use super::{object, rows, soldier};
+use super::{object, rows, shots, soldier};
 use crate::fc_prop_guns::{carry_one, hold_one};
-use crate::names::{alive, held, names, read, read_dict, write};
+use crate::names::{alive, held, names, read, read_array, read_dict, write};
 use crate::player_controller::drive::{new_command, take_command};
 use crate::stock::Stock;
 
@@ -36,10 +36,10 @@ names!(Keys {
     age, aim_direction, apply_command, arsenal, buttons, carried, config, controller, crouch_fraction, crouch_height,
     current_tick, drop, eye_position, freeze_held, grav_gun, held, holds = "_holds", identity, last_aim, last_move,
     motor, moves = "move", multi_fire, on_grab_pressed = "_on_grab_pressed",
-    on_held_changed = "_on_held_changed", on_rig_used = "_on_rig_used", owner_peer_id, phys_gun, phys_gun_release,
+    on_held_changed = "_on_held_changed", owner_peer_id, phys_gun, phys_gun_release,
     pickup, pitch, player, player_id, position, prev_buttons = "_prev_buttons", primary, pull, punt, radius, reload,
-    secondary, shots, simulate_tick, slot, spawns, stand_height, state, tick, tick_rate, tool_of = "_tool_of",
-    touch_others_props, toy_of = "_toy_of", toy_result = "_toy_result", tunables, used, wielder, yaw, zee_rig,
+    secondary, shot_fn, shots, simulate_tick, slot, stand_height, state, tick, tick_rate, tool_of = "_tool_of",
+    touch_others_props, toy_of = "_toy_of", toy_result = "_toy_result", tunables, wielder, yaw, zee_rig,
 });
 
 thread_local! {
@@ -221,32 +221,11 @@ impl Pass<'_> {
     /// The weapon in hand owns all three buttons, and the physics gun none of them.
     fn rig(&mut self, mut rig: Gd<Object>, of: &Driven, down: i64) {
         let k = self.k;
-        // A new one every tick: the rig keeps the last to find the edges with.
-        let made = godot::classes::ResourceLoader::singleton()
-            .load(WEAPON_COMMAND)
-            .and_then(|mut script| script.call("new", &[]).try_to::<Gd<Object>>().ok());
-        let Some(mut command) = made else {
+        let aim = read(&of.behaviour, &k.last_aim);
+        let (yaw, pitch) = (of.sent.get(&k.yaw), of.sent.get(&k.pitch));
+        let Some(command) = gun_command(&rig, down, &yaw, &pitch, aim) else {
             return;
         };
-        let mut gun = 0;
-        for (from, to) in [
-            (PRIMARY, GUN_ATTACK),
-            (SECONDARY, GUN_ALT),
-            (RELOAD, GUN_RELOAD),
-        ] {
-            if down & from != 0 {
-                gun |= to;
-            }
-        }
-        if read(&of.behaviour, &k.last_aim) {
-            gun |= GUN_AIM;
-        }
-        write(&mut command, &k.buttons, gun);
-        command.set(&k.yaw, &of.sent.get(&k.yaw));
-        command.set(&k.pitch, &of.sent.get(&k.pitch));
-        let slot = alive::<Object>(&rig, &k.arsenal)
-            .map_or(0, |mut arsenal| soldier::slot_in_hand(&mut arsenal));
-        write(&mut command, &k.slot, slot);
         let tick = match self.tick {
             Some(tick) => tick,
             None => {
@@ -258,14 +237,20 @@ impl Pass<'_> {
         let Some(outcome) = object(&rig.call(&k.simulate_tick, &with)) else {
             return;
         };
-        let some = |name: &StringName| !crate::names::read_array(&outcome, name).is_empty();
-        if read(&outcome, &k.used) || some(&k.shots) || some(&k.spawns) {
-            let with = [
-                of.player.to_variant(),
-                outcome.to_variant(),
-                self.may_touch.to_variant(),
-            ];
-            self.bridge.call(&k.on_rig_used, &with);
+        shots::shove(&of.player, &outcome, self.may_touch);
+        let id: StringName = read(&of.player, &k.player_id);
+        shots::player_fired(&self.game, &id, &outcome);
+        // The module's own resolver (gs-combat), told of each shot.
+        let told = read_array(&outcome, &k.shots);
+        if told.is_empty() {
+            return;
+        }
+        if let Ok(resolve) = self.bridge.get(&k.shot_fn).try_to::<Callable>()
+            && resolve.is_valid()
+        {
+            for shot in told.iter_shared() {
+                resolve.call(&[id.to_variant(), shot]);
+            }
         }
     }
 
@@ -442,4 +427,42 @@ fn eye(k: &Keys, player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
         Vector3::new(x, y, z)
     };
     Some((from, aim))
+}
+
+/// `PlaylotPlayer.eye_position` and `aim_direction`, for the client's own tick.
+pub(super) fn sight_line(player: &Gd<Object>) -> Option<(Vector3, Vector3)> {
+    KEYS.with(|k| eye(k, player))
+}
+
+/// The weapon command (`PlaylotZee.command_for`) the held movement buttons make for `rig`. A new one every tick: the
+/// rig keeps the last to find the edges with.
+pub(super) fn gun_command(
+    rig: &Gd<Object>,
+    down: i64,
+    yaw: &Variant,
+    pitch: &Variant,
+    aim: bool,
+) -> Option<Gd<Object>> {
+    let mut command = godot::classes::ResourceLoader::singleton()
+        .load(WEAPON_COMMAND)
+        .and_then(|mut script| script.call("new", &[]).try_to::<Gd<Object>>().ok())?;
+    let mut gun = if aim { GUN_AIM } else { 0 };
+    for (from, to) in [
+        (PRIMARY, GUN_ATTACK),
+        (SECONDARY, GUN_ALT),
+        (RELOAD, GUN_RELOAD),
+    ] {
+        if down & from != 0 {
+            gun |= to;
+        }
+    }
+    KEYS.with(|k| {
+        write(&mut command, &k.buttons, gun);
+        command.set(&k.yaw, yaw);
+        command.set(&k.pitch, pitch);
+        let slot = alive::<Object>(rig, &k.arsenal)
+            .map_or(0, |mut arsenal| soldier::slot_in_hand(&mut arsenal));
+        write(&mut command, &k.slot, slot);
+    });
+    Some(command)
 }

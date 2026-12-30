@@ -2,10 +2,22 @@
 
 pub(crate) mod after_move;
 mod crowd;
+#[cfg(all(
+    feature = "killview",
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "weapon",
+    feature = "present",
+    feature = "volumes",
+    feature = "net_pull_batch"
+))]
+mod drive;
 mod effects;
 mod entities;
 mod faces;
 mod flight;
+mod frame;
 #[cfg(all(
     feature = "killview",
     feature = "motor",
@@ -22,6 +34,7 @@ mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
 mod seat;
+mod shots;
 mod soldier;
 mod tick;
 mod walk_anim;
