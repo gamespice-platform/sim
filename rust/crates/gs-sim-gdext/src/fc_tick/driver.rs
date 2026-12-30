@@ -15,8 +15,8 @@ use super::{driver_parts, falls_air, float, int, object, path, world_pass};
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimFcDriver {
-    warmup: i64,
-    noclip: i64,
+    warmup: std::cell::Cell<i64>,
+    noclip: std::cell::Cell<i64>,
 }
 
 /// One tick's own things.
@@ -33,10 +33,10 @@ struct Turn {
 impl GSSimFcDriver {
     /// gs-match's warm-up state and gs-player-controller's noclip mode.
     #[func]
-    fn set_states(&mut self, warmup: i64, noclip: i64) {
+    fn set_states(&self, warmup: i64, noclip: i64) {
         crate::calls::hit("GSSimFcDriver.set_states");
-        self.warmup = warmup;
-        self.noclip = noclip;
+        self.warmup.set(warmup);
+        self.noclip.set(noclip);
     }
 
     /// Advances the whole game one tick. `commands` is `{player id: [GSFpsCommand, GSWeaponCommand]}`; the tick's shots
@@ -87,7 +87,7 @@ impl GSSimFcDriver {
         if turn.authority {
             world_pass::advance_toys(turn.game.clone(), turn.delta);
             world_pass::shoot_toys(turn.game.clone(), turn.shots.clone());
-            walks.respawn_in_warmup(turn.game.clone(), self.warmup);
+            walks.respawn_in_warmup(turn.game.clone(), self.warmup.get());
         }
         if let Some(mut vehicles) = vehicles {
             vehicles.call(
@@ -102,7 +102,7 @@ impl GSSimFcDriver {
             mut probe,
             ..
         } = turn;
-        world_pass::run(&walks, game, delta, &mut probe, self.noclip);
+        world_pass::run(&walks, game, delta, &mut probe, self.noclip.get());
         Some(())
     }
 }

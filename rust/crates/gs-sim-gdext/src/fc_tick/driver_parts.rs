@@ -168,8 +168,10 @@ pub(super) fn step_native(game: &Gd<Object>, world: &Gd<Object>, delta: f64) -> 
         let sum = int(&totals.get(name)) + 1;
         totals.set(name, &sum.to_variant());
     }
-    if totals.get("check_weapons").booleanize() {
-        tick.call("check_step", &[roster]);
+    if let Ok(check) = totals.get("check_step").try_to::<Callable>()
+        && check.is_valid()
+    {
+        check.call(&[tick.to_variant(), roster]);
     }
     Some(())
 }
