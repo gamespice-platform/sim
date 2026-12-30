@@ -486,7 +486,14 @@ impl GSSimFcPlayersCall {
         let stats = held::<Object>(&game, &k.demo_stats);
         write(&mut game, &k._demo_gated, stats.is_some());
         if let Some(mut stats) = stats {
-            stats.call(&k.begin_tick, &[]);
+            // The stock statistics have nothing to do unless they record; a game's own have no `recorder`.
+            let on = match object(&stats, "recorder") {
+                Some(mut recorder) => recorder.call("is_on", &[]).booleanize(),
+                None => !stats.has_method("is_on"),
+            };
+            if on {
+                stats.call(&k.begin_tick, &[]);
+            }
         }
         write(&mut game, &k._pc_mark_due, true);
         let tick: i64 = read(&game, &k._tick);

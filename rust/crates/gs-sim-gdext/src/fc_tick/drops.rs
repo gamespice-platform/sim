@@ -166,13 +166,38 @@ impl GSSimFcDrops {
     }
 }
 
+/// Whether the drops' tick has anything to do: with no live drop and no pack it returns before reading its players.
+pub(super) fn has_work(drops: &Gd<Object>) -> bool {
+    let some = |name: &str| !drops.get(name).call("is_empty", &[]).booleanize();
+    drops.get("is_authority").booleanize()
+        && object(drops, "field").is_some()
+        && (some("_live") || some("_packs"))
+}
+
+/// The living players of `state` (GSSimPlayerState) that may have a pickup in reach, lowest id first; nil when the
+/// field cannot say, and the game hands over everybody.
+pub(super) fn takers_in(drops: &Gd<Object>, state: Variant, tick: Variant) -> Variant {
+    let Some(mut field) = object(drops, "field") else {
+        return Variant::nil();
+    };
+    if !field.has_method("names_takers") || !field.call("names_takers", &[]).booleanize() {
+        return Variant::nil();
+    }
+    let named = field.call("takers_in", &[state, tick]);
+    let Ok(mut named) = named.try_to::<PackedInt64Array>() else {
+        return Variant::nil();
+    };
+    named.as_mut_slice().sort_unstable();
+    named.to_variant()
+}
+
 /// Whether the player is hurt (`health`), or short of ammo.
 fn lacks(player: &Variant, health: bool) -> bool {
-    let Some(mut player) = as_object(player) else {
+    let Some(player) = as_object(player) else {
         return false;
     };
     if !health {
-        return player.call("needs_ammo", &[]).booleanize();
+        return super::asks::needs_ammo(&player);
     }
     object(&player, "health").is_some_and(|h| float(&h.get("health")) < float(&h.get("max_health")))
 }

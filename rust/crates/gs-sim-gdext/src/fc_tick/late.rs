@@ -536,15 +536,15 @@ impl GSSimFcLate {
         let out = game.get("_sweepers");
         out.clone().call("clear", &[]);
         let drops = object(&game, "drops");
-        if let Some(mut drops) = drops.clone()
-            && !drops.call("has_work", &[]).booleanize()
+        if let Some(drops) = drops.clone()
+            && !super::drops::has_work(&drops)
         {
             return out;
         }
         let table = super::table(&game);
         let tick = game.get("_tick");
         let mut named = match drops {
-            Some(mut drops) if !table.is_nil() => drops.call("takers_in", &[table, tick]),
+            Some(drops) if !table.is_nil() => super::drops::takers_in(&drops, table, tick),
             _ => Variant::nil(),
         };
         if named.is_nil() {
@@ -581,13 +581,7 @@ impl GSSimFcLate {
         // The game tick, which every player's pits are asked on and a client predicts on too.
         let by = int(&walks.call(
             "sweep_jail",
-            &[
-                game.to_variant(),
-                game.get("_jail_zone"),
-                jail.to_variant(),
-                table,
-                tick.clone(),
-            ],
+            &[game.to_variant(), jail.to_variant(), table, tick.clone()],
         ));
         if by < 0 {
             return;

@@ -38,7 +38,7 @@ names! {
     _cool_now, _idle_now, _late_behind_now, _muzzle, muzzle_position,
     _volumes_clear_tick, _tick_start, _aim_tick, global_position,
     // Its row, weapons and health.
-    regen_at, step_regen, owns_regen, hands_rev, _idle_rev, _idle_tick, _last_tick, invulnerable, invulnerable_until_tick,
+    regen_at, owns_regen, hands_rev, _idle_rev, _idle_tick, _last_tick, invulnerable, invulnerable_until_tick,
     // A state and a command.
     state, _f, sprinting, slot, buttons, yaw, pitch,
     set_authoritative_origin, erase,
@@ -308,8 +308,7 @@ impl GSSimRosterLeave {
         }
         if t.regen {
             let delta = self.follow.map_or(0.0, |f| f.0);
-            r.row
-                .call(&k.step_regen, &[tick.to_variant(), delta.to_variant()]);
+            crate::fc_tick::asks::step_regen(&mut r.row, tick, delta);
         }
         put(p, &k._posture_tick, tick);
         let Some((sprints, protected, wish)) = t.quiet else {

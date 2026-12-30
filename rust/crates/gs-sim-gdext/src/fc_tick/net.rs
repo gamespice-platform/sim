@@ -4,6 +4,7 @@
 use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
+use super::asks::{snapshot_due, wants_pull};
 use super::{as_object, int, object};
 
 const DUE: i64 = 1;
@@ -87,13 +88,10 @@ impl GSSimFcTickNet {
             };
             let own = net.get("bridge");
             if own != bridge {
-                due = as_object(&own).is_none_or(|mut b| b.call("snapshot_due", &[]).booleanize());
+                due = snapshot_due(&own);
                 bridge = own;
             }
-            if net
-                .call("batch_wants", &[tick.to_variant(), due.to_variant()])
-                .booleanize()
-            {
+            if wants_pull(&net, tick, due) {
                 net.call("pull", &[]);
                 net.set("_batched_tick", &tick.to_variant());
                 alone += 1;
@@ -139,7 +137,7 @@ impl GSSimFcTickNet {
             self.hold = hold;
         }
         let bridge = first.get("bridge");
-        let due = as_object(&bridge).is_none_or(|mut b| b.call("snapshot_due", &[]).booleanize());
+        let due = snapshot_due(&bridge);
         let gates = i64::from(hold) * HOLD
             + i64::from(first.get("skip_idle_pull").booleanize()) * SKIP_IDLE
             + DUE * i64::from(due);

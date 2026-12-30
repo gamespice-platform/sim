@@ -41,23 +41,28 @@ impl GSSimPlayerZones {
     #[func]
     fn touching(&self, state: Gd<GSSimPlayerState>) -> PackedInt64Array {
         crate::calls::hit("GSSimPlayerZones.touching");
-        if self.zones.is_empty() {
-            return PackedInt64Array::new();
-        }
-        let table = state.bind();
-        let motor = table.motor.as_ref().map(|m| m.bind());
-        let states = table.states();
-        states
-            .roster()
-            .iter()
-            .filter_map(|&row| {
-                let held = motor.as_ref().map(|m| (m, m.keyed_slot(row)));
-                let cols = held.and_then(|(m, slot)| m.resident_cols(slot));
-                let s = states.sense(row, cols)?;
-                let known = s.motor && held.is_some_and(|(m, slot)| m.is_current(slot));
-                let named = s.alive && (!known || self.zones.touched(s.position, &self.body));
-                named.then_some(s.id)
-            })
-            .collect()
+        named(&state, &self.zones, &self.body)
     }
+}
+
+/// The ids `touching` gives, for another class's own boxes.
+pub(crate) fn named(state: &Gd<GSSimPlayerState>, zones: &Zones, body: &Body) -> PackedInt64Array {
+    if zones.is_empty() {
+        return PackedInt64Array::new();
+    }
+    let table = state.bind();
+    let motor = table.motor.as_ref().map(|m| m.bind());
+    let states = table.states();
+    states
+        .roster()
+        .iter()
+        .filter_map(|&row| {
+            let held = motor.as_ref().map(|m| (m, m.keyed_slot(row)));
+            let cols = held.and_then(|(m, slot)| m.resident_cols(slot));
+            let s = states.sense(row, cols)?;
+            let known = s.motor && held.is_some_and(|(m, slot)| m.is_current(slot));
+            let near = s.alive && (!known || zones.touched(s.position, body));
+            near.then_some(s.id)
+        })
+        .collect()
 }

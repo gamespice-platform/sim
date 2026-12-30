@@ -8,6 +8,7 @@ use godot::builtin::AnyArray;
 use godot::classes::{Engine, FileAccess, Time};
 use godot::prelude::*;
 
+use super::module::GSSimFcServerModule;
 use super::retier::GSSimFcRetier;
 use crate::fc_client::client_loop::tick_cost::GSSimFcTickCost;
 use crate::fc_tick::{global, int, object, path};
@@ -127,12 +128,13 @@ impl GSSimFcServerFrame {
     /// The step cap fits the tick budget and, while ticks outrun their length, the bots' think periods stretch. Only
     /// bots think less often; no tick is skipped or changed.
     fn adapt(&self, server: &Gd<Object>, module: &Gd<Object>, delta: f64) -> Option<()> {
-        let costs = module.get("tick_costs").try_to::<PackedInt32Array>().ok()?;
-        let costs = costs.as_slice();
-        let seen = self.costs_seen.replace(costs.len());
-        let fresh = &costs[if seen > costs.len() { 0 } else { seen }..];
+        let ticks = object(module, "_native")?
+            .try_cast::<GSSimFcServerModule>()
+            .ok()?;
+        let (fresh, seen) = ticks.bind().fresh_costs(self.costs_seen.get());
+        self.costs_seen.set(seen);
         let parts = self.parts.borrow();
-        let sum = parts.retier.as_ref()?.bind().note_costs(fresh);
+        let sum = parts.retier.as_ref()?.bind().note_costs(&fresh);
         let mean = if fresh.is_empty() {
             0.0
         } else {

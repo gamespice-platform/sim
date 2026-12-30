@@ -2,6 +2,7 @@
 //! still asked, by their own method names.
 
 mod activity;
+pub(crate) mod asks;
 mod awards;
 mod bot_beat;
 mod bot_build;
@@ -32,7 +33,7 @@ mod late;
 mod net;
 mod objectives;
 mod players_call;
-mod probe;
+pub(crate) mod probe;
 mod rides;
 mod roles;
 mod side_bits;
@@ -97,12 +98,12 @@ pub(super) fn alive(player: &Gd<Object>) -> bool {
     object(player, "health").is_some_and(|health| health.get("alive").booleanize())
 }
 
-/// The script of the project's global class `name`, looked up once.
+/// The script of the project's global class `name`, or the script at a `res://` path, looked up once.
 pub(super) fn global(name: &'static str) -> Option<Gd<Object>> {
     if let Some(known) = GLOBALS.with(|all| all.borrow().get(name).cloned()) {
         return known;
     }
-    let mut file = None;
+    let mut file = name.starts_with("res://").then(|| GString::from(name));
     for row in ProjectSettings::singleton()
         .get_global_class_list()
         .iter_shared()

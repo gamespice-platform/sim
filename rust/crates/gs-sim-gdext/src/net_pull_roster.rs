@@ -299,7 +299,7 @@ impl GSSimNetPullRoster {
         })
     }
 
-    /// `batch_wants`, then the script's gather; `None` where only the script can tell.
+    /// `fc_tick::asks::wants_pull`, then the script's gather; `None` where only the script can tell.
     fn read(&mut self, net: &Gd<Object>, now: &Frame) -> Option<Way> {
         let k = &self.k;
         let batched: i64 = field(net, &k._batched_tick)?;

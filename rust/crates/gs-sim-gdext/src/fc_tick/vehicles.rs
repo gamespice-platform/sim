@@ -268,7 +268,7 @@ fn answer_asks(owner: &mut Gd<Object>, game: &mut Gd<Object>) {
     if asks.is_empty() {
         return;
     }
-    if game.call("round_frozen", &[]).booleanize() {
+    if super::asks::frozen(game) {
         asks.clear();
         return;
     }
@@ -334,7 +334,7 @@ fn walk_bots(
     };
     let drive = game.get("bot_vehicle_drive").booleanize();
     let ride = game.get("bot_vehicle_ride").booleanize();
-    if !(ride || drive) || game.call("round_frozen", &[]).booleanize() {
+    if !(ride || drive) || super::asks::frozen(game) {
         return;
     }
     let vehicles = owner.call("all_vehicles", &[]);

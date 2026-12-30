@@ -36,7 +36,7 @@ names! {
     _tick_start, _yaw_before_tick, _position_two_back, _hull_tick, solid_hulls_fn, player_id,
     body_last_tick, body_d, body_every, body_skipped,
     _command, _view_owed, late_fire_aim, _late_behind_now, late_fire_behind, rust_turn, flag_one_hand, nade_latch,
-    aiming, state_row, owns_regen, regen_at, step_regen, _muzzle, muzzle_position, _combat,
+    aiming, state_row, owns_regen, regen_at, _muzzle, muzzle_position, _combat,
     set_authoritative_origin, _posture_tick, _idle_now, _cool_now, idle_row_lane,
     fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
     lane_for, weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
@@ -576,7 +576,7 @@ impl GSSimOwnTick {
         let now = [tick.to_variant(), delta.to_variant()];
         if self.vitals.as_ref().is_some_and(native) && field(&row, &k.owns_regen) == Some(true) {
             if tick >= field::<i64>(&row, &k.regen_at)? {
-                row.call(&k.step_regen, &now);
+                crate::fc_tick::asks::step_regen(&mut row, tick, delta);
             }
         } else {
             field::<Gd<Object>>(p, &k.health)?.call(&k.tick, &now);

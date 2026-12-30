@@ -81,7 +81,7 @@ names! {
     rust_lamp_was, rust_lamp_alive, muzzle_position, global_position,
     _post_head,
     // Its row and health.
-    regen_at, step_regen, owns_regen, tick, alive, invulnerable, invulnerable_until_tick,
+    regen_at, owns_regen, tick, alive, invulnerable, invulnerable_until_tick,
     // A state, a command and a volume list.
     state, position, sprinting, slot, buttons, yaw, pitch, volumes,
     set_authoritative_origin, erase,
@@ -815,8 +815,7 @@ impl GSSimRosterTurn {
         light(k, p, t.lamp, buttons & now.lamp != 0, now.delta);
         if now.gates & VITALS != 0 && field(&r.row, &k.owns_regen) == Some(true) {
             if now.tick >= field::<i64>(&r.row, &k.regen_at).unwrap_or(0) {
-                let args = [now.tick.to_variant(), now.delta.to_variant()];
-                r.row.call(&k.step_regen, &args);
+                crate::fc_tick::asks::step_regen(&mut r.row, now.tick, now.delta);
             }
         } else {
             let args = [now.tick.to_variant(), now.delta.to_variant()];

@@ -303,8 +303,7 @@ impl GSSimFcPlayerTick {
         {
             return;
         }
-        // A call, so a script below the stock one still decides.
-        if !behaviour.call("_pulls_now", &[]).booleanize() {
+        if !crate::fc_tick::asks::pulls_now(&behaviour) {
             return;
         }
         let started = Time::singleton().get_ticks_usec() as i64;

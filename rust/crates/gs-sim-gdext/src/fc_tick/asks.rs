@@ -1,0 +1,109 @@
+//! What the tick asks of the match, the net, an arsenal and a player's row: one place for every walk that needs it.
+
+use godot::builtin::AnyArray;
+use godot::prelude::*;
+
+use super::{as_object, float, global, int, object};
+
+/// `GSMatch.State`.
+const COUNTDOWN: i64 = 2;
+const INTERMISSION: i64 = 4;
+const MATCH_END: i64 = 5;
+
+/// Whether combat is held: the round waits to go live with everyone held still, or it is over. The match-end and
+/// intermission states always hold every living body, or bots go on fighting under the vote panel.
+pub(super) fn frozen(game: &Gd<Object>) -> bool {
+    let Some(round) = object(game, "match_node") else {
+        return false;
+    };
+    match int(&round.get("state")) {
+        MATCH_END | INTERMISSION => true,
+        COUNTDOWN => object(&round, "rules")
+            .is_some_and(|rules| rules.get("freeze_during_countdown").booleanize()),
+        _ => false,
+    }
+}
+
+/// Whether the tick being simulated ends in a snapshot. True without a net, or under one that cannot say.
+pub(crate) fn snapshot_due(bridge: &Variant) -> bool {
+    let net = as_object(bridge).and_then(|bridge| object(&bridge, "net"));
+    net.is_none_or(|mut net| {
+        !net.has_method("snapshot_due") || net.call("snapshot_due", &[]).booleanize()
+    })
+}
+
+/// Whether nobody reads the pull of `net` (a player's net behaviour) on a tick that is not `due`: a bot has no client to
+/// send owner-only state to.
+fn unread(net: &Gd<Object>) -> bool {
+    net.get("skip_idle_pull").booleanize()
+        && object(net, "identity").is_some_and(|identity| {
+            identity.get("is_authoritative").booleanize()
+                && int(&identity.get("owner_peer_id")) == 0
+        })
+}
+
+/// Whether the pull of all players should take `net` on `tick`: the server's copy, not yet pulled, read by somebody.
+pub(super) fn wants_pull(net: &Gd<Object>, tick: i64, due: bool) -> bool {
+    object(net, "player").is_some()
+        && int(&net.get("_batched_tick")) != tick
+        && object(net, "identity")
+            .is_some_and(|identity| identity.get("is_authoritative").booleanize())
+        && (due || !unread(net))
+}
+
+/// Whether `net` pulling alone is read by anybody this tick.
+pub(crate) fn pulls_now(net: &Gd<Object>) -> bool {
+    let bridge = net.get("bridge");
+    as_object(&bridge).is_none() || !unread(net) || snapshot_due(&bridge)
+}
+
+/// Whether any carried weapon's reserve is below its cap: an ammo pack is left for someone who needs it.
+pub(super) fn needs_ammo(player: &Gd<Object>) -> bool {
+    let Some(mut arsenal) = object(player, "arsenal") else {
+        return false;
+    };
+    let Some(mut ammo) = as_object(&arsenal.call("ammo", &[])) else {
+        return false;
+    };
+    let slots = arsenal.call("slots", &[]);
+    let Ok(slots) = slots.try_to::<AnyArray>() else {
+        return false;
+    };
+    slots.iter_shared().any(|slot| {
+        let held = as_object(&arsenal.call("slot_at", &[slot]));
+        let Some(mut def) = held.and_then(|held| object(&held, "def")) else {
+            return false;
+        };
+        let kind = def.get("ammo_type");
+        def.call("uses_ammo", &[]).booleanize()
+            && !kind.stringify().is_empty()
+            && !def.get("infinite_reserve").booleanize()
+            && float(&ammo.call("count", &[kind])) < float(&def.call("reserve_cap", &[]))
+    })
+}
+
+/// `GSHealth.tick` for a tick at or past `regen_at`: the row steps and the node takes its health.
+pub(crate) fn step_regen(row: &mut Gd<Object>, tick: i64, delta: f64) {
+    let (Some(mut table), Some(mut health)) = (object(row, "_table"), object(row, "_health"))
+    else {
+        return;
+    };
+    if let Some(mut vitals) = object(row, "FcNativeVitals") {
+        super::bot_commands::count(&mut vitals, "steps", 1);
+    }
+    let slot = row.get("slot");
+    let args = [slot.clone(), tick.to_variant(), delta.to_variant()];
+    let level = table.call("step_regen", &args);
+    if float(&level) > float(&health.get("health")) {
+        // Its healed signal pushes the vitals, which asks for the next due tick.
+        health.call("regen_to", &[level]);
+    } else {
+        let next = table.call("regen_at", &[slot]);
+        row.set("regen_at", &next);
+    }
+}
+
+/// The avatar's cvars (`game/fc_player_tunables.gd`, statics).
+pub(crate) fn tunables() -> Option<Gd<Object>> {
+    global("res://game/fc_player_tunables.gd")
+}

@@ -1,5 +1,6 @@
 //! `GSSimDeadlines`: expiry ticks the script pushes on write, so a per-tick expiry walk is one call.
 
+use godot::builtin::AnyArray;
 use godot::prelude::*;
 use gs_sim_timer::deadlines::Deadlines;
 
@@ -166,6 +167,19 @@ impl GSSimDeadlines {
         }
         self.clock += nanos(delta);
         self.held.take_due(self.clock).into()
+    }
+
+    /// [method advance], telling [param to] the [param names] entry of each key that fell due.
+    #[func(gd_self)]
+    fn tell(mut this: Gd<Self>, delta: f64, to: Callable, names: AnyArray) {
+        crate::calls::hit("GSSimDeadlines.tell");
+        // No borrow is held across the calls: they may file new waits here.
+        let due = this.bind_mut().advance(delta);
+        for &key in due.as_slice() {
+            if let Some(name) = names.get(key as usize) {
+                to.call(&[name]);
+            }
+        }
     }
 }
 

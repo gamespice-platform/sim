@@ -18,7 +18,6 @@ impl GSSimFcTickGame {
     pub(super) fn sweep_jail(
         &self,
         game: Gd<Object>,
-        mut zone: Gd<Object>,
         mut jail: Gd<Object>,
         table: Variant,
         tick: i64,
@@ -28,10 +27,7 @@ impl GSSimFcTickGame {
         let Ok(area) = area.try_to::<Aabb>() else {
             return -1;
         };
-        let near = zone.call("near_box", &[area.to_variant(), table]);
-        let Ok(near) = near.try_to::<PackedInt64Array>() else {
-            return -1;
-        };
+        let near = crate::fc_server::near::in_box(&table, area);
         let players = game.get("_players");
         for &id in near.as_slice() {
             let Some(mut who) = player(&players, id) else {
@@ -111,11 +107,18 @@ impl GSSimFcTickGame {
         }
     }
 
+    /// Whether combat is held: a countdown that freezes, or a round that is over.
+    #[func]
+    fn round_frozen(&self, game: Gd<Object>) -> bool {
+        crate::calls::hit("GSSimFcTickGame.round_frozen");
+        super::asks::frozen(&game)
+    }
+
     /// Holds or releases players as the round's freeze asks. What freezing does to one is the game's own method.
     #[func]
     pub(super) fn sync_round_freeze(&self, mut game: Gd<Object>) {
         crate::calls::hit("GSSimFcTickGame.sync_round_freeze");
-        let want = game.call("round_frozen", &[]).booleanize();
+        let want = super::asks::frozen(&game);
         game.set("_round_frozen_want", &want.to_variant());
         let held = game.get("_round_frozen_ids");
         if !want && held.call("is_empty", &[]).booleanize() {
