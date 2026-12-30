@@ -192,15 +192,17 @@ pub struct GSSimAudioSteps {
     /// The packed footstep pass's bodies, in the script's dictionary order (see `steps_load`).
     steps: Vec<StepBody>,
     /// The packed slide pass's bodies, in the script's dictionary order (see `slide_load`).
-    slides: Vec<SlideBody>,
+    pub(crate) slides: Vec<SlideBody>,
     /// How a ground hit is named (see `ground_names`).
-    ground: GroundNames,
+    pub(crate) ground: GroundNames,
     /// `Some` once `slide_voices` was called: the surface of a script that never asks the ground (a surf loop), or empty.
     fixed: Option<StringName>,
     /// The audio manager the bound voices came from.
     manager: Option<Gd<Object>>,
     /// What the steps remember between ticks: footprints and each body's gear beat.
     memory: crate::audio_steps_play::StepMemory,
+    /// What the whole ticks keep (see `audio_passes`).
+    pub(crate) passes: crate::audio_passes::Passes,
 }
 
 /// A slide loop the script started, bound here: `slide_step` shapes and carries it while its surface holds.
@@ -217,11 +219,11 @@ struct SlideVoice {
 }
 
 /// One body of the packed slide pass. `node` is None once the body is dropped (the script reloads then).
-struct SlideBody {
+pub(crate) struct SlideBody {
     node: Option<Gd<Node3D>>,
     rid: Option<Rid>,
     last: Vec3,
-    on: bool,
+    pub(crate) on: bool,
     sliding: Option<Callable>,
     /// Its `sliding` is the stock `GSAudioSurf._is_surfer`: asked of the surf probe here.
     surfer: bool,
@@ -233,7 +235,7 @@ struct SlideBody {
 /// The values per answer of `slide_tick`: index, code, previous last x, y, z.
 const SLIDE_STRIDE: usize = 5;
 /// The values per answer of `slide_step`: index, code, speed, level, pitch, position x, y, z.
-const SLIDE_ROW: usize = 8;
+pub(crate) const SLIDE_ROW: usize = 8;
 
 /// What a slide pass leaves for the script; the numbers are the codes the script reads.
 #[derive(Clone, Copy, PartialEq)]
@@ -284,6 +286,7 @@ impl IRefCounted for GSSimAudioSteps {
             fixed: None,
             manager: None,
             memory: Default::default(),
+            passes: Default::default(),
         }
     }
 }
@@ -419,7 +422,7 @@ impl GSSimAudioSteps {
     /// with no manager nothing plays. A dropped body leaves the owner's tables here. Nothing here is borrowed while a sound or a signal runs.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn steps_run(
+    pub(crate) fn steps_run(
         mut this: Gd<Self>,
         owner: Gd<Node>,
         desk: Option<Gd<crate::audio_desk::GSSimAudioDesk>>,
@@ -718,7 +721,7 @@ impl GSSimAudioSteps {
     /// level before `loudness` and its pitch. Returns `SLIDE_ROW` values per body to handle; codes 0, 1, 3 and 4.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn slide_step(
+    pub(crate) fn slide_step(
         &mut self,
         delta: f64,
         reach_sq: f64,

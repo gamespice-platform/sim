@@ -8,7 +8,7 @@ use godot::prelude::*;
 use std::collections::HashMap;
 
 /// `steps_tick`'s mark for a landing.
-const LANDING: f64 = -2.0;
+pub(crate) const LANDING: f64 = -2.0;
 
 /// What the steps keep from tick to tick.
 #[derive(Default)]
@@ -42,7 +42,7 @@ fn v3(v: Vector3) -> gs_sim_audio::Vec3 {
     gs_sim_audio::Vec3::new(v.x, v.y, v.z)
 }
 
-fn float(v: Option<Variant>, or: f64) -> f64 {
+pub(crate) fn float(v: Option<Variant>, or: f64) -> f64 {
     v.map_or(or, |v| {
         v.try_to::<f64>()
             .or_else(|_| v.try_to::<i64>().map(|i| i as f64))
@@ -93,7 +93,7 @@ impl StepPlay {
         }
     }
 
-    fn bodies(&self) -> VarDictionary {
+    pub(crate) fn bodies(&self) -> VarDictionary {
         self.owner.get("_bodies").try_to().unwrap_or_default()
     }
 
@@ -126,7 +126,7 @@ impl StepPlay {
             #[allow(clippy::float_cmp)]
             let landing = raw == LANDING;
             if raw < 0.0 && !landing {
-                self.forget(&tick, &key);
+                self.forget(&tick.bodies, &key);
                 continue;
             }
             let (Some(opts), Ok(body)) = (opts_of(&tick.bodies, &key), key.try_to::<Gd<Node3D>>())
@@ -145,8 +145,9 @@ impl StepPlay {
         }
     }
 
-    fn forget(&self, t: &Tick, key: &Variant) {
-        t.bodies.clone().remove(key);
+    /// Takes a dropped body out of the owner's own tables.
+    pub(crate) fn forget(&self, bodies: &VarDictionary, key: &Variant) {
+        bodies.clone().remove(key);
         self.owner
             .get("_gear")
             .call("erase", std::slice::from_ref(key));
