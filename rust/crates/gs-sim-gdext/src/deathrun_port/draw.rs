@@ -27,7 +27,7 @@ names!(Keys {
     mirrored,
     present_beacon,
     present_body,
-    present_held = "_show_held",
+    present_held = "_on_held_changed",
     seen_fire_seq = "_seen_fire_seq",
     side_colour,
     sides,
@@ -54,7 +54,7 @@ static PLAYERS: Stock = Stock::new(
         "present_beacon",
         "_atlas",
         "is_alive",
-        "_show_held",
+        "_on_held_changed",
         "held_id",
     ],
 );
@@ -270,7 +270,7 @@ pub(crate) fn lives(player: &mut Gd<Object>) -> bool {
     KEYS.with(|k| alive(k, player))
 }
 
-/// What the hand holds and whether it went off since the last frame: the script's `_show_held` when the weapon or its
+/// What the hand holds and whether it went off since the last frame: the script's `_on_held_changed` when the weapon or its
 /// drawing changed, the figure's `fired` when there was a use.
 fn weapon(k: &Keys, player: &mut Gd<Object>, figure: &mut Gd<Node3D>) {
     let mirrored = read::<i64>(player, &k.mirror_fired);
@@ -295,7 +295,7 @@ fn weapon(k: &Keys, player: &mut Gd<Object>, figure: &mut Gd<Node3D>) {
     if mirrored != 0 {
         write(player, &k.mirror_fired, 0_i64);
     }
-    // A class with its own `_show_held` is asked every frame, as it always was.
+    // A class with its own `_on_held_changed` is asked every frame, as it always was.
     if read::<Vector4i>(player, &k.held_as) != now || PLAYERS.own(player) & HELD != 0 {
         write(player, &k.held_as, now);
         player.call(&k.present_held, &[]);

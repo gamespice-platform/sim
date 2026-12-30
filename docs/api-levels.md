@@ -363,3 +363,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 358 | `GSSimDeathrunDrive.begin_for`; `GSSimDeathrunTick.can_step`, `step_rows`; `GSSimTraps.lethal_at`, `reach_at`; `GSSimCoursePose.carry`: a deathrun walks and steers everybody without a script step in between |
 | 359 | `GSSimSampler.handle_event`, `handle_touch_event`, `release_stuck_shift`: input events reach the samplers without a script step; `GSSimTps.apply`; `GSSimViewModelFrame.frame` |
 | 360 | `GSSimSurfHooks.act`, `run`, `survives`, `advance_for_latency`: a surf pilot's turn and its simulated futures without a script loop |
+| 361 | Deathrun: `GSSimDeathrunDraw` calls the player's `_on_held_changed` (was `_show_held`) when what the hand holds changed. |
