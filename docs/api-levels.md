@@ -350,3 +350,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 347 | `GSSimNetLatency` (the packets `cl_latency_baseline` holds) and `GSSimNetTables` (what the tick and the snapshot ask of the registry, the settings and the per-peer budget of GameSpice Net). `GSSimNetFrame` settles the worker count itself; it no longer calls `_snapshot_workers`. |
 | 348 | `GSSimDecks.step_field` / `load_field`: the platform field's decks and config are read in Rust. `GSSimRosterStep.run_props` / `run_crew`: the whole movement tick of Prop Hunt and Smash Copter in one call. |
 | 349 | `GSSimNetTables.roll`; its lists (`all`, `predicted`, the simulated ones) and a peer's first record are made here, with no call back into the script |
+| 350 | `GSSimHideBrain.tick` (the stand-ins' whole tick off the game), `GSSimHideRound.stomp_hits` and `judged`, `GSSimDoorState.pose_by` and `posed_at` |

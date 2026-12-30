@@ -22,6 +22,9 @@ use gs_sim_seek::body::Body as Person;
 use gs_sim_seek::godot_string_hash;
 use gs_sim_seek::places::Spot;
 
+#[path = "brain_tick.rs"]
+mod tick;
+
 use super::GSSimHideTick;
 use crate::crowd_step::GSSimCrowdStep;
 use crate::deathrun_port::{Names, Obj, VELOCITY, vec_of};
@@ -378,6 +381,7 @@ pub struct GSSimHideBrain {
     minds: Vec<Option<Mind>>,
     tally: Tally,
     // The tick.
+    on_tick: tick::TickState,
     tick: i64,
     bodies: Vec<Person>,
     ids: Vec<i64>,
@@ -500,7 +504,7 @@ fn point(at: Option<Vec3>) -> Vector3 {
 #[godot_api]
 impl GSSimHideBrain {
     /// Once a game. [param shape] is the eye's height, the body's radius, height and step, and how far a door is used
-    /// from. [param stream_keys] answers a player's two stream keys (the bot's own, its aim's); [param factory] makes
+    /// from, a seeker's pace, a crouched body's height and how far a detour looks. [param stream_keys] answers a player's two stream keys (the bot's own, its aim's); [param factory] makes
     /// two commands.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -524,6 +528,7 @@ impl GSSimHideBrain {
             step: of(3),
         };
         self.door_reach = of(4);
+        self.on_tick.measure(of(5), of(6), of(7));
         self.game = Some(game);
         self.player_script = player_script;
         self.ears = ears;

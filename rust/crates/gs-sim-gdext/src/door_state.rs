@@ -113,7 +113,7 @@ impl GSSimDoorState {
     /// The bots' body: its radius, how far over the feet a panel's foot may be, how far over them
     /// its head must be, and how far ahead a walk is looked along.
     #[func]
-    fn set_body(&mut self, radius: f64, below: f64, above: f64, look: f64) {
+    pub(crate) fn set_body(&mut self, radius: f64, below: f64, above: f64, look: f64) {
         crate::calls::hit("GSSimDoorState.set_body");
         self.body = Some(Body {
             radius,
@@ -224,6 +224,34 @@ impl GSSimDoorState {
             }
         }
         self.due.len() as i64
+    }
+
+    /// [method pose] for [param doors], a script that overrides `fraction` or `_is_posed`: asked for every door, and told
+    /// to `_pose` those that are not where they should be.
+    #[func(gd_self)]
+    fn pose_by(_this: Gd<Self>, doors: Gd<Object>, tick: i64) {
+        crate::calls::hit("GSSimDoorState.pose_by");
+        let mut doors = doors;
+        let count = doors.call("count", &[]).try_to::<i64>().unwrap_or(0);
+        for index in 0..count {
+            let index = index.to_variant();
+            let f = doors.call("fraction", &[index.clone(), tick.to_variant()]);
+            if !doors
+                .call("_is_posed", &[index.clone(), f.clone()])
+                .booleanize()
+            {
+                doors.call("_pose", &[index, f]);
+            }
+        }
+    }
+
+    /// Whether [param door], a door's row, was last posed at [param f] of the way open.
+    #[func]
+    fn posed_at(&self, door: VarDictionary, f: f64) -> bool {
+        crate::calls::hit("GSSimDoorState.posed_at");
+        door.get("posed")
+            .and_then(|at| at.try_to_relaxed::<f64>().ok())
+            .is_some_and(|at| (at - f).abs() < (1e-5 * at.abs()).max(1e-5))
     }
 
     /// The open swinging door whose panel the walk from [param at] to [param corner] crosses, or

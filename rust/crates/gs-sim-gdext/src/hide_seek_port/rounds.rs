@@ -61,6 +61,9 @@ names!(Keys {
     auto_radius,
     cooldown,
     rules,
+    head_tolerance,
+    find,
+    is_alive,
     enabled,
     toys,
     _launchers,
@@ -532,6 +535,88 @@ impl GSSimHideRound {
         }
         let hulls: VarArray = hulls.iter().map(|hull| hull.to_variant()).collect();
         varray![&hulls, &near]
+    }
+
+    /// Who came down on whom this tick, as pairs of the player and the victim's entity: [method stomps], then
+    /// `GSStomp.find` for everybody of [param falls] (id to the speed they fell at) still up. With [param paired] false a
+    /// game's own `stomp` is given every hull.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn stomp_hits(
+        &self,
+        players: AnyDictionary,
+        falls: AnyDictionary,
+        stomp: Gd<Object>,
+        paired: bool,
+        stock: Option<Gd<Script>>,
+        tick: i64,
+        tick_rate: i64,
+    ) -> VarArray {
+        crate::calls::hit("GSSimHideRound.stomp_hits");
+        let k = &self.keys;
+        let mut stomp = stomp;
+        let tolerance = held::<Object>(&stomp, &k.rules)
+            .map_or(0.0, |rules| read::<f64>(&rules, &k.head_tolerance));
+        let found = self.stomps(players.clone(), falls.clone(), tolerance, paired, stock);
+        let hulls = found.at(0);
+        let near: VarDictionary = found.at(1).to();
+        let mut hits = VarArray::new();
+        for (id, speed) in falls.iter_shared() {
+            let Some(mut player) = players.get(&id).and_then(|p| p.try_to::<Obj>().ok()) else {
+                continue;
+            };
+            if !player.call(&k.is_alive, &[]).booleanize() {
+                continue;
+            }
+            let Some(controller) = held::<Object>(&player, &self.names.controller) else {
+                continue;
+            };
+            let (Some(motor), Some(tunables)) = (
+                held::<Object>(&controller, &self.names.state),
+                held::<Object>(&controller, &self.names.tunables),
+            ) else {
+                continue;
+            };
+            let speed = speed.try_to_relaxed::<f64>().unwrap_or(0.0);
+            let victim = stomp.call(
+                &k.find,
+                &[
+                    self.names.entity(&player).to_variant(),
+                    motor.get(&k.position),
+                    tunables.get(&k.radius),
+                    (-speed).to_variant(),
+                    (-1_i64).to_variant(),
+                    near.get(&id).unwrap_or_else(|| hulls.clone()),
+                    tick.to_variant(),
+                    tick_rate.to_variant(),
+                ],
+            );
+            if victim.try_to::<i64>().is_ok_and(|victim| victim != 0) {
+                hits.push(&varray![&player, &victim].to_variant());
+            }
+        }
+        hits
+    }
+
+    /// The hunter the tick's answers name for [param hider] (see `_keep_judged`): who touches, or with [param sight] who
+    /// watches; null for nobody.
+    #[func]
+    fn judged(
+        &self,
+        hunting: AnyArray,
+        answers: PackedInt32Array,
+        hiders: AnyArray,
+        hider: Option<Obj>,
+        sight: bool,
+    ) -> Option<Obj> {
+        crate::calls::hit("GSSimHideRound.judged");
+        let hider = hider?.to_variant();
+        let slot = hiders.iter_shared().position(|who| who == hider)?;
+        let found = answers.get(slot * 2 + usize::from(sight))?;
+        hunting
+            .get(usize::try_from(found).ok()?)?
+            .try_to::<Obj>()
+            .ok()
     }
 }
 
