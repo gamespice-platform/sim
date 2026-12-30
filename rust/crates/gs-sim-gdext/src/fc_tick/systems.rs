@@ -227,13 +227,10 @@ pub(super) fn effects(effects: &mut Gd<Object>, delta: f64, probe: &mut Probe) {
     probe.lap("ef_move", lap);
 }
 
-/// Who watches whom. How often gs-spectate looks for a better target is told once.
+/// Who watches whom. The script's `setup` says how often gs-spectate looks for a better target.
 pub(super) fn spectate(spectate: &mut Gd<Object>, delta: f64) {
     if own_tick(spectate, &[delta.to_variant()]) {
         return;
-    }
-    if spectate.get("_recheck") != spectate.get("RECHECK") {
-        spectate.call("_follow_recheck", &[]);
     }
     spectate.call("advance_live", &[]);
 }
