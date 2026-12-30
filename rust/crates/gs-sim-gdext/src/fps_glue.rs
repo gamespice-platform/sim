@@ -140,8 +140,8 @@ impl GSSimFpsSettle {
     fn batch_flags(&self, mut batch: Gd<Object>) {
         crate::calls::hit("GSSimFpsSettle.batch_flags");
         let on = |batch: &Gd<Object>, name: &str| batch.get(name).booleanize();
-        let cols = on(&batch, "_cols_ok") && on(&batch, "native_cols");
-        let states = cols && on(&batch, "_states_ok") && on(&batch, "native_state");
+        let states =
+            on(&batch, "_cols_ok") && on(&batch, "_states_ok") && on(&batch, "native_state");
         let finish = states && on(&batch, "_finish_ok") && on(&batch, "native_finish");
         let steady = states
             && [
@@ -154,7 +154,6 @@ impl GSSimFpsSettle {
             .iter()
             .all(|name| on(&batch, name));
         let bodies = steady && on(&batch, "_body_ok") && on(&batch, "native_body");
-        batch.set("_use_cols", &cols.to_variant());
         batch.set("_use_states", &states.to_variant());
         batch.set("_use_finish", &finish.to_variant());
         batch.set("_use_steady", &steady.to_variant());

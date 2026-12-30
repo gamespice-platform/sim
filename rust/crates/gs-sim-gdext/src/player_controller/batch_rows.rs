@@ -35,11 +35,9 @@ const EXTRA: usize = 27;
 crate::names::names!(Keys {
     _bodies,
     _tuns,
-    _in,
     _cols,
     _loop,
     _native,
-    _use_cols,
     _use_states,
     _use_finish,
     _stale_ok,
@@ -54,8 +52,6 @@ crate::names::names!(Keys {
     finish_runs,
     pushes,
     unmarked,
-    run,
-    run_rows,
     run_cols,
     batch_moved_loop,
     batch_tun,
@@ -67,7 +63,6 @@ crate::names::names!(Keys {
     batch_slot_name,
     batch_refill,
     batch_resume,
-    batch_apply,
     batch_crouch_now,
     batch_rest_bits,
     _native_full_settle,
@@ -219,7 +214,7 @@ impl GSSimMotorRows {
                 self.run_from(&mut batch, row);
             }
             if row < self.whole(&batch, &n._out_to) {
-                return self.apply_row(&mut batch, row, &mut motor, &mut state, &command);
+                return self.apply_row(&mut batch, row, &mut motor, &mut state);
             }
         }
         motor.call(
@@ -426,7 +421,6 @@ impl GSSimMotorRows {
                 }
             }
         }
-        let ends = [row.to_variant(), to.to_variant()];
         let out: PackedFloat64Array = if self.flag(batch, &k._use_states) {
             let slots: PackedInt64Array = field(batch, &n._slots).unwrap_or_default();
             let extra: PackedFloat64Array = field(batch, &n._extra).unwrap_or_default();
@@ -447,24 +441,19 @@ impl GSSimMotorRows {
                 to,
             )
         } else {
-            let [from, end] = ends;
+            let (from, end) = (row.to_variant(), to.to_variant());
             let (bodies, tuns) = (batch.get(&k._bodies), batch.get(&k._tuns));
             let meta = meta.to_variant();
-            let said = if self.flag(batch, &k._use_cols) {
-                add(batch, &k.cols_runs, 1);
-                let (cols, extra, new) = (
-                    batch.get(&k._cols),
-                    batch.get(&n._extra),
-                    batch.get(&n._cols_new),
-                );
-                native.call(
-                    &k.run_cols,
-                    &[bodies, tuns, meta, cols, extra, new, from, end],
-                )
-            } else {
-                let name = if wide > 3 { &k.run_rows } else { &k.run };
-                native.call(name, &[bodies, tuns, meta, batch.get(&k._in), from, end])
-            };
+            add(batch, &k.cols_runs, 1);
+            let (cols, extra, new) = (
+                batch.get(&k._cols),
+                batch.get(&n._extra),
+                batch.get(&n._cols_new),
+            );
+            let said = native.call(
+                &k.run_cols,
+                &[bodies, tuns, meta, cols, extra, new, from, end],
+            );
             said.try_to().unwrap_or_default()
         };
         let stride = self.whole(batch, &k._stride).max(1);
@@ -519,64 +508,48 @@ impl GSSimMotorRows {
     ) {
         let (k, n) = (&self.k, &self.n);
         let said = [state.to_variant(), command.clone(), delta.to_variant()];
-        if self.flag(batch, &k._use_cols) {
-            // The refill reads the state, so a crouch left to the batch is run first.
-            motor.call(&k.batch_crouch_now, &said);
-            let states = self.flag(batch, &k._use_states);
-            let cols: PackedFloat64Array = if states {
-                field(state, &n._f)
-            } else {
-                field::<AnyArray>(batch, &k._cols).and_then(|c| c.get(r)?.try_to().ok())
-            }
-            .unwrap_or_default();
-            let mut extra: PackedFloat64Array = field(batch, &n._extra).unwrap_or_default();
-            let e = r * EXTRA;
-            let mut whole = [0.0; ROW_IN];
-            whole[..ROW_COLS].copy_from_slice(&cols.as_slice()[..ROW_COLS]);
-            whole[ROW_COLS..ROW_CLOCKS].copy_from_slice(&extra.as_slice()[e..e + EXTRA]);
-            for i in 0..self.clock_count.min(ROW_IN - ROW_CLOCKS) {
-                whole[ROW_CLOCKS + i] = cols.as_slice()[self.clocks + i];
-            }
-            // The motor writes into the array this variant holds.
-            let filled = packed(&whole).to_variant();
-            let [state_v, command_v, delta_v] = said;
-            motor.call(
-                &k.batch_refill,
-                &[
-                    state_v.clone(),
-                    command_v,
-                    delta_v,
-                    filled.clone(),
-                    0i64.to_variant(),
-                ],
-            );
-            let filled: PackedFloat64Array = filled.try_to().unwrap_or_default();
-            let into = &mut extra.as_mut_slice()[e..e + EXTRA];
-            into.copy_from_slice(&filled.as_slice()[ROW_COLS..ROW_CLOCKS]);
-            if self.flag(motor, &n.batch_states) {
-                let bits = motor.call(&k.batch_rest_bits, &[state_v]);
-                into[1] = bits.try_to::<i64>().unwrap_or(0) as f64;
-            }
-            put(batch, &n._extra, extra);
-            if states {
-                self.mark(state);
-            } else if let Some(mut kept) = field::<VarArray>(batch, &k._cols) {
-                kept.set(r, &state.get(&n._f));
-            }
+        // The refill reads the state, so a crouch left to the batch is run first.
+        motor.call(&k.batch_crouch_now, &said);
+        let states = self.flag(batch, &k._use_states);
+        let cols: PackedFloat64Array = if states {
+            field(state, &n._f)
         } else {
-            let [state_v, command_v, delta_v] = said;
-            let input = batch.get(&k._in);
-            motor.call(
-                &k.batch_refill,
-                &[
-                    state_v,
-                    command_v,
-                    delta_v,
-                    input.clone(),
-                    (r as i64).to_variant(),
-                ],
-            );
-            batch.set(&k._in, &input);
+            field::<AnyArray>(batch, &k._cols).and_then(|c| c.get(r)?.try_to().ok())
+        }
+        .unwrap_or_default();
+        let mut extra: PackedFloat64Array = field(batch, &n._extra).unwrap_or_default();
+        let e = r * EXTRA;
+        let mut whole = [0.0; ROW_IN];
+        whole[..ROW_COLS].copy_from_slice(&cols.as_slice()[..ROW_COLS]);
+        whole[ROW_COLS..ROW_CLOCKS].copy_from_slice(&extra.as_slice()[e..e + EXTRA]);
+        for i in 0..self.clock_count.min(ROW_IN - ROW_CLOCKS) {
+            whole[ROW_CLOCKS + i] = cols.as_slice()[self.clocks + i];
+        }
+        // The motor writes into the array this variant holds.
+        let filled = packed(&whole).to_variant();
+        let [state_v, command_v, delta_v] = said;
+        motor.call(
+            &k.batch_refill,
+            &[
+                state_v.clone(),
+                command_v,
+                delta_v,
+                filled.clone(),
+                0i64.to_variant(),
+            ],
+        );
+        let filled: PackedFloat64Array = filled.try_to().unwrap_or_default();
+        let into = &mut extra.as_mut_slice()[e..e + EXTRA];
+        into.copy_from_slice(&filled.as_slice()[ROW_COLS..ROW_CLOCKS]);
+        if self.flag(motor, &n.batch_states) {
+            let bits = motor.call(&k.batch_rest_bits, &[state_v]);
+            into[1] = bits.try_to::<i64>().unwrap_or(0) as f64;
+        }
+        put(batch, &n._extra, extra);
+        if states {
+            self.mark(state);
+        } else if let Some(mut kept) = field::<VarArray>(batch, &k._cols) {
+            kept.set(r, &state.get(&n._f));
         }
         let wide = self.whole(batch, &k._meta_len) as usize;
         if wide > 3
@@ -588,14 +561,7 @@ impl GSSimMotorRows {
     }
 
     /// Writes `row`'s answer into its state and motor; whether the hull world was told of it.
-    fn apply_row(
-        &self,
-        batch: &mut Obj,
-        row: i64,
-        motor: &mut Obj,
-        state: &mut Obj,
-        command: &Variant,
-    ) -> bool {
+    fn apply_row(&self, batch: &mut Obj, row: i64, motor: &mut Obj, state: &mut Obj) -> bool {
         let (k, n) = (&self.k, &self.n);
         let r = row as usize;
         let stride = self.whole(batch, &k._stride);
@@ -609,24 +575,14 @@ impl GSSimMotorRows {
             put(state, &n.batch_dirty, false);
         }
         let at = o as usize;
-        if self.flag(batch, &k._use_cols) {
-            let cols = if states && !self.flag(batch, &k._use_finish) {
-                packed(&out.as_slice()[at + OUT..at + stride as usize]).to_variant()
-            } else {
-                field::<AnyArray>(batch, &n._cols_new)
-                    .and_then(|c| c.get(r))
-                    .unwrap_or_default()
-            };
-            self.apply(motor, state, &cols, &out.as_slice()[at..at + OUT]);
+        let cols = if states && !self.flag(batch, &k._use_finish) {
+            packed(&out.as_slice()[at + OUT..at + stride as usize]).to_variant()
         } else {
-            let args = [
-                state.to_variant(),
-                command.clone(),
-                out.to_variant(),
-                o.to_variant(),
-            ];
-            motor.call(&k.batch_apply, &args);
-        }
+            field::<AnyArray>(batch, &n._cols_new)
+                .and_then(|c| c.get(r))
+                .unwrap_or_default()
+        };
+        self.apply(motor, state, &cols, &out.as_slice()[at..at + OUT]);
         if states {
             let f: PackedFloat64Array = field(state, &n._f).unwrap_or_default();
             self.note_slot(motor, &f);
