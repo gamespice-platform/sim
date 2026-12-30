@@ -135,7 +135,7 @@ impl GSSimViewOverlay {
     /// somewhere in the world. `idle` is the seconds a pass that is off keeps its target, 0 for ever.
     /// Answers 0 off, 1 live, 2 wants room for a full-size target (see `limited`), 3 gave its target back.
     #[func]
-    fn update(
+    pub(crate) fn update(
         &mut self,
         active: bool,
         source: Option<Gd<Camera3D>>,

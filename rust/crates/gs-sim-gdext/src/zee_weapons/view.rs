@@ -2,14 +2,22 @@
 //! home, the sprint carry, the way between the hip and the sights, and what a scope hides. Read from and written to the
 //! view model (`ZeeViewModel`); the script says which rules and sight the gun has, which change on a switch.
 
+use std::rc::Rc;
+
 use godot::builtin::{AnyArray, AnyDictionary};
-use godot::classes::Node3D;
+use godot::classes::{Camera3D, CanvasLayer, Engine, Node3D, Script};
 use godot::prelude::*;
 
-use crate::names::{held, names, read, write};
+use super::hands::GSSimZeeHands;
+use super::pose::GSSimZeePose;
+use super::wall::GSSimZeeWallView;
+use crate::gs_core::view_lens;
+use crate::names::{held, names, read, read_dict, write};
+use crate::stock::Stock;
 use crate::weapon_fx::aim::{
     Carry, degrees, ease, fade_dot, orientation, scaled, surround, toward, track,
 };
+use crate::weapon_fx::overlay::GSSimViewOverlay;
 
 names!(ViewNames {
     art = "_art",
@@ -49,10 +57,65 @@ names!(ViewNames {
     pivot,
     aim_sway_scale,
     gun_strafe,
+    // The whole frame.
+    built = "_built",
+    belt = "_belt",
+    motion = "_motion",
+    speed = "_speed",
+    on_floor = "_on_floor",
+    crouched = "_crouched",
+    wall = "_wall",
+    wall_view = "_wall_view",
+    wall_state = "state",
+    overlay = "_overlay",
+    drawn = "_drawn",
+    canvas = "_canvas",
+    size_scale,
+    size_to_picture,
+    strip_post_fx,
+    release_idle_sec,
+    hands_fov,
+    hands_depth_comp,
+    hand_places = "_hand_places",
+    ads_rules,
+    view_rows = "_view_rows",
+    id,
+    aim_enabled,
+    aim_scoped,
+    dressed = "_dressed",
+    scope_arms_hide_override,
+    scope_arms_hide,
+    can_aim,
+    has_scope,
+    scope_arms_hide_at,
+    apply_hands_lens = "_apply_hands_lens",
+    place_hands = "_place_hands",
 });
 
+/// The parts of a frame a game's view model may answer itself.
+static VIEW: Stock = Stock::new(
+    "zee_view_model.gd",
+    &[
+        "can_aim",
+        "has_scope",
+        "scope_arms_hide_at",
+        "_apply_hands_lens",
+        "_place_hands",
+    ],
+);
+const CAN_AIM: u32 = 1;
+const HAS_SCOPE: u32 = 2;
+const ARMS_HIDE: u32 = 4;
+const LENS: u32 = 8;
+const PLACE_HANDS: u32 = 16;
+
+/// Where `ZeeWallSlam.state` holds the depth, and the depths (metres) the wall-free pass comes on at and stays on to.
+const WALL_AMOUNT: usize = 1;
+const OVERLAY_ON: f64 = 0.02;
+const OVERLAY_KEEP: f64 = 0.002;
+
 thread_local! {
-    static KEYS: ViewNames = ViewNames::default();
+    static KEYS: Rc<ViewNames> = Rc::new(ViewNames::default());
 }
 
 /// The aim time of a view with no art, and where a scope's picture starts with no rules.
@@ -88,8 +151,8 @@ pub struct GSSimZeeView {
 
 #[godot_api]
 impl GSSimZeeView {
-    /// `ZeeAdsRules.view_row_for`: `[[aim time (0 = the art's), sway, where the scope's picture starts], strafe row]` of
-    /// `id`, kept in the rules' own `_view_rows`, which the rules empty when a value changes.
+    /// `ZeeAdsRules.view_row_for`: `[[aim time (0 = the art's), sway, where the scope's picture starts], strafe row,
+    /// whether it can be aimed]` of `id`, kept in the rules' own `_view_rows`, which the rules empty when a value changes.
     #[func]
     fn view_row_for(mut rules: Gd<Object>, mut kept: VarDictionary, id: StringName) -> VarArray {
         crate::calls::hit("GSSimZeeView.view_row_for");
@@ -110,8 +173,115 @@ impl GSSimZeeView {
         let mut out = VarArray::new();
         out.push(&numbers.to_variant());
         out.push(&rules.call("strafe_for", std::slice::from_ref(&key)));
+        out.push(&rules.call("enabled_for", std::slice::from_ref(&key)));
         kept.set(&key, &out.to_variant());
         out
+    }
+
+    /// `ZeeViewModel.advance`: one whole frame of the view, `delta` seconds long.
+    #[func(gd_self)]
+    fn frame(mut this: Gd<Self>, mut view: Gd<Node3D>, delta: f64) {
+        crate::calls::hit("GSSimZeeView.frame");
+        let k = &KEYS.with(Rc::clone);
+        if Engine::singleton().is_editor_hint() || !read::<bool>(&view, &k.built) {
+            return;
+        }
+        if let Some(mut belt) = held::<Object>(&view, &k.belt) {
+            crate::view_frame::advance_belt(&mut belt, delta);
+        }
+        let own = VIEW.own(&view);
+        // Not bound past this line: the end of a reload is the script's, and it may ask this object back.
+        let carried = this.bind_mut().carry.step(&mut view, delta);
+        write(&mut view, &k.strafe, f64::from(carried.z));
+        release(&mut view, delta, k);
+
+        let pose = held::<RefCounted>(&view, &k.pose);
+        let motion = pose
+            .as_ref()
+            .and_then(|pose| held::<GSSimZeePose>(pose, &k.motion));
+        if let (Some(pose), Some(mut motion)) = (pose.clone(), motion.clone()) {
+            motion.bind_mut().advance(
+                pose,
+                delta,
+                Vector2::new(carried.x, carried.y),
+                read(&view, &k.speed),
+                read(&view, &k.on_floor),
+                read(&view, &k.crouched),
+                f64::from(carried.z),
+            );
+        }
+
+        let art = held::<Object>(&view, &k.art);
+        let rules = frame_rules(&view, art.as_ref(), k);
+        let can_aim = if own & CAN_AIM != 0 {
+            view.call(&k.can_aim, &[]).booleanize()
+        } else {
+            art.as_ref()
+                .is_some_and(|art| read::<bool>(art, &k.aim_enabled))
+                && (rules.len() < 3 || rules.at(2).booleanize())
+        };
+        this.bind()
+            .advance(view.clone(), delta, can_aim, rules.clone());
+        if let (Some(pose), Some(motion), Some(mut animated)) =
+            (pose, motion, held::<Node3D>(&view, &k.animated))
+        {
+            let offset = motion.bind().offset(pose);
+            animated.set_transform(offset);
+        }
+
+        if let Some(mut wall) = held::<GSSimZeeWallView>(&view, &k.wall_view) {
+            wall.bind_mut().step(view.clone(), delta);
+        }
+        let camera = view
+            .get_parent()
+            .and_then(|parent| parent.try_cast::<Camera3D>().ok());
+        overlay(&view, camera.clone(), k);
+
+        // The lens before the hands: they are handed out in world space, and must not get a grip at the unscaled size.
+        if own & LENS != 0 {
+            view.call(&k.apply_hands_lens, &[]);
+        } else {
+            let (hands, comp) = (read(&view, &k.hands_fov), read(&view, &k.hands_depth_comp));
+            view_lens::place(&mut view, camera.as_ref(), hands, comp, 0.0);
+        }
+        if own & PLACE_HANDS != 0 {
+            view.call(&k.place_hands, &[]);
+        } else if !view.get(&k.hand_places).is_nil() {
+            GSSimZeeHands::place(view.clone());
+        }
+
+        let scoped = if own & HAS_SCOPE != 0 {
+            view.call(&k.has_scope, &[]).booleanize()
+        } else {
+            art.as_ref().is_some_and(|art| {
+                read::<bool>(art, &k.aim_scoped)
+                    || read_dict(&view, &k.dressed)
+                        .get("scoped")
+                        .is_some_and(|on| on.booleanize())
+            })
+        };
+        let arms_hide_at = if own & ARMS_HIDE != 0 {
+            view.call(&k.scope_arms_hide_at, &[])
+                .try_to_relaxed()
+                .unwrap_or(1.0)
+        } else {
+            arms_hide_at(&view, art.as_ref(), k)
+        };
+        this.bind().finish(view, scoped, arms_hide_at, rules);
+    }
+
+    /// `ZeeBeltFeed.advance`: runs the belt on to the rounds fired.
+    #[func]
+    fn belt_advance(belt: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimZeeView.belt_advance");
+        crate::view_frame::advance_belt(&mut belt.clone(), delta);
+    }
+
+    /// Places each round of a `ZeeBeltFeed` on its way from the box to the gun.
+    #[func]
+    fn belt_place(belt: Gd<Object>) {
+        crate::calls::hit("GSSimZeeView.belt_place");
+        crate::view_frame::place_belt(&belt);
     }
 
     /// The start of a frame: takes a cut reload one step home, and answers how the view was carried, the look's turn in
@@ -217,6 +387,61 @@ impl GSSimZeeView {
             }
         });
     }
+}
+
+/// What the aim rules say of the gun in hand ([`GSSimZeeView::view_row_for`]), empty without any.
+fn frame_rules(view: &Gd<Node3D>, art: Option<&Gd<Object>>, k: &ViewNames) -> AnyArray {
+    let row = held::<Object>(view, &k.ads_rules)
+        .zip(art)
+        .map(|(rules, art)| {
+            let kept = crate::any_dict::read(read_dict(&rules, &k.view_rows));
+            GSSimZeeView::view_row_for(rules, kept, read(art, &k.id))
+        });
+    row.unwrap_or_default().upcast_any_array()
+}
+
+/// The aim fraction the arms hide at: the view's override, else the art's, else the view's own.
+fn arms_hide_at(view: &Gd<Node3D>, art: Option<&Gd<Object>>, k: &ViewNames) -> f64 {
+    let forced: f64 = read(view, &k.scope_arms_hide_override);
+    if forced >= 0.0 {
+        return forced;
+    }
+    art.map(|art| read::<f64>(art, &k.scope_arms_hide))
+        .filter(|at| *at >= 0.0)
+        .unwrap_or_else(|| read(view, &k.scope_arms_hide))
+}
+
+/// Turns the wall-free pass on while the gun is against a wall. It stays on to a smaller depth than it came on at, so it
+/// does not flicker at the edge of contact.
+fn overlay(view: &Gd<Node3D>, camera: Option<Gd<Camera3D>>, k: &ViewNames) {
+    let Some(overlay) = held::<Object>(view, &k.overlay) else {
+        return;
+    };
+    let Some(mut drawn) = held::<GSSimViewOverlay>(&overlay, &k.drawn) else {
+        return;
+    };
+    let depth = held::<Object>(view, &k.wall)
+        .map(|wall| read::<PackedFloat64Array>(&wall, &k.wall_state))
+        .and_then(|state| state.as_slice().get(WALL_AMOUNT).copied())
+        .unwrap_or_default();
+    let live = held::<CanvasLayer>(&overlay, &k.canvas).is_some_and(|c| c.is_visible());
+    let wanted = view.is_visible_in_tree() && depth > if live { OVERLAY_KEEP } else { OVERLAY_ON };
+    // Static settings of the script's class.
+    let class = overlay.get_script().map(Gd::<Script>::upcast::<Object>);
+    let strip = class
+        .as_ref()
+        .and_then(|c| c.get(&k.strip_post_fx).try_to::<bool>().ok());
+    let idle = class
+        .as_ref()
+        .and_then(|c| c.get(&k.release_idle_sec).try_to_relaxed::<f64>().ok());
+    drawn.bind_mut().update(
+        wanted,
+        camera,
+        read(&overlay, &k.size_scale),
+        read(&overlay, &k.size_to_picture),
+        strip.unwrap_or(true),
+        idle.unwrap_or(4.0),
+    );
 }
 
 /// One frame of a cut reload's way home; the sequence is kept until then, since the cut pose is its.

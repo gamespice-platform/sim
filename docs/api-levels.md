@@ -364,3 +364,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 359 | `GSSimSampler.handle_event`, `handle_touch_event`, `release_stuck_shift`: input events reach the samplers without a script step; `GSSimTps.apply`; `GSSimViewModelFrame.frame` |
 | 360 | `GSSimSurfHooks.act`, `run`, `survives`, `advance_for_latency`: a surf pilot's turn and its simulated futures without a script loop |
 | 361 | Deathrun: `GSSimDeathrunDraw` calls the player's `_on_held_changed` (was `_show_held`) when what the hand holds changed. |
+| 362 | `GSSimZeeView.frame`, `belt_advance`, `belt_place`: the Zee view model's whole frame and its belt. `GSSimDisasters.director_step`, `director_frequency`: the disaster director's wait; it calls the director's `_arm` and `_strike_due(frequency)`. A Zee rig's sprint is told to the view here, without `_show_sprint` |

@@ -181,7 +181,7 @@ impl GSSimZeeHands {
     /// the gun while the built arms' shoulders stay put in the view, so neither a wall's pull-back nor a reload swings
     /// them up into view or past the near plane.
     #[func]
-    fn place(mut view: Gd<Node3D>) {
+    pub(super) fn place(mut view: Gd<Node3D>) {
         crate::calls::hit("GSSimZeeHands.place");
         KEYS.with(|k| {
             let (Some(mut art), Some(aim_node), Some(animated)) = (

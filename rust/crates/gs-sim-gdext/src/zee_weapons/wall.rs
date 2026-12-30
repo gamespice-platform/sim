@@ -65,7 +65,7 @@ impl GSSimZeeWallView {
     /// Pulls the gun back and up when its muzzle would be inside a wall. The probe is cast against the pose as it was
     /// before the push, so the answer does not feed back into itself.
     #[func]
-    fn step(&mut self, view: Gd<Node3D>, delta: f64) {
+    pub(super) fn step(&mut self, view: Gd<Node3D>, delta: f64) {
         crate::calls::hit("GSSimZeeWallView.step");
         let Some(mut slam) = held::<RefCounted>(&view, &self.view.wall) else {
             return;

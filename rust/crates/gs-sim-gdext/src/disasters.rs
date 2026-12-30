@@ -2,6 +2,7 @@
 //! over every loose body and player, its view, the camera shake and the wind (`gs_sim_disasters`). The state stays in the
 //! addon's own objects; a kind, view or manager class of a game that overrides a step is asked in its place.
 
+mod director;
 mod facts;
 mod step;
 mod views;

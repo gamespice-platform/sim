@@ -23,6 +23,7 @@ names!(Keys {
     set_def_row,
     set_sprinting,
     set_kick_params,
+    _sprinting,
     equip,
     equipped,
     spin_stop,
@@ -56,7 +57,9 @@ pub(super) fn sprint(rig: &Gd<Object>) {
             return;
         };
         let sprinting = bridge::sprinting(&mut player);
-        view.call(&k.set_sprinting, &[sprinting.to_variant()]);
+        if view.get(&k._sprinting).try_to::<bool>().ok() != Some(sprinting) {
+            view.call(&k.set_sprinting, &[sprinting.to_variant()]);
+        }
     });
 }
 

@@ -940,7 +940,7 @@ fn put_wall_row(wall: &mut Obj, row: &[f64]) {
 }
 
 /// `AwBeltFeed`: places each round on its way from the box to the gun.
-fn place_belt(belt: &Obj) {
+pub(crate) fn place_belt(belt: &Obj) {
     let end = |name: &str| belt.get(name).try_to::<Vector3>().unwrap_or_default();
     let (from, to) = (end("_from"), end("_to"));
     let phase = num(belt, "_phase");
@@ -963,7 +963,7 @@ fn place_belt(belt: &Obj) {
 }
 
 /// `AwBeltFeed.advance`: runs the belt on to the rounds fired; it goes a moment after it stops.
-fn advance_belt(belt: &mut Obj, delta: f64) {
+pub(crate) fn advance_belt(belt: &mut Obj, delta: f64) {
     let (phase, target) = (num(belt, "_phase"), num(belt, "_target"));
     if phase < target {
         let phase = (phase + BELT_RATE * delta).min(target);

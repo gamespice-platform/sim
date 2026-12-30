@@ -5,7 +5,7 @@ pub(crate) mod aim;
 mod charge;
 mod laser;
 mod magazine;
-mod overlay;
+pub(crate) mod overlay;
 #[cfg(feature = "arms")]
 mod pull;
 #[cfg(feature = "arms")]

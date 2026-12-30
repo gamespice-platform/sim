@@ -218,7 +218,7 @@ impl GSSimZeePose {
 impl GSSimZeePose {
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn advance(
+    pub(super) fn advance(
         &mut self,
         pose: Gd<RefCounted>,
         delta: f64,
@@ -246,7 +246,7 @@ impl GSSimZeePose {
 
     /// Where the gun sits off its rest place this frame.
     #[func]
-    fn offset(&self, pose: Gd<RefCounted>) -> Transform3D {
+    pub(super) fn offset(&self, pose: Gd<RefCounted>) -> Transform3D {
         crate::calls::hit("GSSimZeePose.offset");
         let Some(tunables) = self.tunables(&pose) else {
             return Transform3D::IDENTITY;

@@ -261,7 +261,7 @@ impl<'a> Rig<'a> {
     /// The bookkeeping of a tick that cannot aim, before the arsenal's step.
     pub(super) fn before(&mut self, tick: i64) {
         if held::<Object>(&self.me, &self.k._view).is_some() {
-            if self.aw && self.own & SHOW_SPRINT == 0 {
+            if self.own & SHOW_SPRINT == 0 {
                 super::rig_hooks::sprint(&self.me);
             } else {
                 self.me.call(&self.k._show_sprint, &[tick.to_variant()]);
