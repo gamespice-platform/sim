@@ -148,9 +148,57 @@ impl GSSimFcTickGame {
         }
     }
 
+    /// Everything after the players and their shots ([`super::world_pass`]).
+    #[func]
+    fn world(&self, game: Gd<Object>, shots: Variant, delta: f64, probe: Gd<Object>, noclip: i64) {
+        crate::calls::hit("GSSimFcTickGame.world");
+        super::world_pass::run(self, game, shots, delta, probe, noclip);
+    }
+
+    /// The toys against the players, then their own tick.
+    #[func]
+    fn advance_toys(&self, game: Gd<Object>, delta: f64) {
+        crate::calls::hit("GSSimFcTickGame.advance_toys");
+        super::world_pass::advance_toys(game, delta);
+    }
+
+    /// The tick's shots against the toys.
+    #[func]
+    fn shoot_toys(&self, game: Gd<Object>, shots: Variant) {
+        crate::calls::hit("GSSimFcTickGame.shoot_toys");
+        super::world_pass::shoot_toys(game, shots);
+    }
+
+    /// The motor batch's close: its held events, then its counters.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn close_batch(
+        &self,
+        events: Gd<Object>,
+        ids: Variant,
+        players: Variant,
+        dispatch: Gd<Object>,
+        batch: Gd<Object>,
+        grid: Gd<Object>,
+        probe: Gd<Object>,
+        fine: bool,
+        since: i64,
+    ) {
+        crate::calls::hit("GSSimFcTickGame.close_batch");
+        super::world_pass::close_batch(
+            events, ids, players, dispatch, batch, grid, probe, fine, since,
+        );
+    }
+
     /// The map's hurt volumes: what each pulse does is the game's `_hurt_pulse`.
     #[func]
-    fn hurt(&self, mut game: Gd<Object>, mut pulses: Gd<Object>, volumes: Variant, noclip: i64) {
+    pub(super) fn hurt(
+        &self,
+        mut game: Gd<Object>,
+        mut pulses: Gd<Object>,
+        volumes: Variant,
+        noclip: i64,
+    ) {
         crate::calls::hit("GSSimFcTickGame.hurt");
         let tick = game.get("_tick");
         let table = game.call("state_table", &[]);
@@ -198,7 +246,13 @@ impl GSSimFcTickGame {
 
     /// The map's lockers: full health and ammo for whoever stands in one.
     #[func]
-    fn regen(&self, mut game: Gd<Object>, mut pulses: Gd<Object>, volumes: Variant, noclip: i64) {
+    pub(super) fn regen(
+        &self,
+        mut game: Gd<Object>,
+        mut pulses: Gd<Object>,
+        volumes: Variant,
+        noclip: i64,
+    ) {
         crate::calls::hit("GSSimFcTickGame.regen");
         let tick = game.get("_tick");
         let table = game.call("state_table", &[]);

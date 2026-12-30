@@ -26,6 +26,7 @@ mod vehicles;
 mod view;
 mod world;
 mod world_bits;
+mod world_pass;
 
 use godot::prelude::*;
 
