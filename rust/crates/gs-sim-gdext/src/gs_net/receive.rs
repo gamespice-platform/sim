@@ -532,8 +532,11 @@ impl GSSimNetReceive {
                 format!("peer {peer_id} claimed tick {tick}; the newest is {last}"),
             );
         }
-        if let Ok(mut wired) = manager.get("_ack_wired").try_to::<VarDictionary>()
-            && !wired.contains_key(peer_id)
+        // Tick 0 is a peer that has applied nothing yet: it must not use up the one re-send. The manager
+        // holds `false` for every new peer, so test the value, not the key.
+        if tick > 0
+            && let Ok(mut wired) = manager.get("_ack_wired").try_to::<VarDictionary>()
+            && !wired.get(peer_id).is_some_and(|v| v.booleanize())
         {
             wired.set(peer_id, true);
             manager.call(
