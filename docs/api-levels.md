@@ -369,3 +369,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 364 | `GSSimBodyTicks` (`body_ticks`): a player's body opens, closes and counts its tick without a script step, unless its class overrides the hook; `GSSimMotorRows.moved_after` |
 | 365 | `GSSimObjectiveTick` (`objective_tick`): `advance`, `advance_flags`, `advance_ctf` and `run_alone` are `GSObjectiveManager`'s and `GSObjectiveCtf`'s whole tick, signals included; `GSSimFcObjectives` runs it without a script call |
 | 366 | `GSSimHunger.heaviest`, `merging`, `stuck`: `leaders`, `mergers` and `wedged` as the monsters or pieces themselves; `interest_ids`: `interest` as an `Array[int]`. `GSSimHungerBot.rules`: the row `drive` and `fill` take, from the world's rules and the bots' profile |
+| 367 | `GSSimHungerLevel.slots_blocked`: `blocked_many` for a field's own slots, their places and sizes read in Rust |

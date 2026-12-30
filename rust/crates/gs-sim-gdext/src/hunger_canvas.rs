@@ -121,7 +121,7 @@ const POINTER_INSET: f32 = 34.0;
 const POINTER_SIZE: f32 = 16.0;
 
 /// A `GS2DScatter` as the pure one, and `GSSimHunger`'s variant rule.
-fn scatter(field: &Obj, name: &str) -> Option<Scatter> {
+pub(crate) fn scatter(field: &Obj, name: &str) -> Option<Scatter> {
     let s = read::<Obj>(field, &name.into())?;
     let bounds = read::<Rect2>(&s, &"bounds".into())?;
     Some(Scatter::new(

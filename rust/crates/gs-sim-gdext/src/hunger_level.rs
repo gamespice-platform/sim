@@ -54,6 +54,44 @@ impl GSSimHungerLevel {
         PackedByteArray::from(&out[..])
     }
 
+    /// [method blocked_many] for the slots `ids` of a `HungryField`, which are crumbs, fruit or item drops: `sizes` is
+    /// a fruit's radius, an item's, then each crumb tier's. Any other id answers 0.
+    #[func]
+    fn slots_blocked(
+        &mut self,
+        field: Gd<Object>,
+        ids: AnyArray,
+        sizes: PackedFloat64Array,
+        cutoffs: PackedFloat64Array,
+        blocks: PackedVector3Array,
+    ) -> PackedByteArray {
+        crate::calls::hit("GSSimHungerLevel.slots_blocked");
+        fill(&mut self.rocks, &blocks);
+        let kinds =
+            ["food", "fruit", "items"].map(|name| crate::hunger_canvas::scatter(&field, name));
+        let (sizes, cutoffs) = (sizes.as_slice(), cutoffs.as_slice());
+        let size = |at: usize| sizes.get(at).copied().unwrap_or(0.0);
+        let out: Vec<u8> = ids
+            .iter_shared()
+            .map(|id| {
+                let id = id.try_to::<i64>().unwrap_or(0);
+                let kind = id / FOOD_IDS.start - 1;
+                let index = id % FOOD_IDS.start;
+                let Some(Some(slots)) = usize::try_from(kind).ok().and_then(|k| kinds.get(k))
+                else {
+                    return 0;
+                };
+                let radius = match kind {
+                    0 => size(2 + tier(slots.variant(index), cutoffs)),
+                    1 => size(0),
+                    _ => size(1),
+                };
+                u8::from(rocks::blocked(slots.position(index), radius, &self.rocks))
+            })
+            .collect();
+        PackedByteArray::from(&out[..])
+    }
+
     /// `HungryLayout.nearest_clear`.
     #[func]
     fn nearest_clear(
