@@ -10,6 +10,9 @@
 //! It also files the players in FC's hull grid (`FcHullGrid`, [`hull_grid`]) for the script gathers
 //! of lag-compensated movers: filed where each stood at `begin`, re-filed where its own turn left it
 //! (`refile`, `turn`), never by a batch running a motor ahead; `near` is the grid's answer.
+//!
+//! A predicting client has no live positions for its mover: the game's own list for that tick (the lagged,
+//! set-back boxes) is held for the slot instead ([`GSSimHullWorld::hold`]) and answered as it stands.
 
 use std::collections::HashMap;
 
@@ -68,9 +71,29 @@ pub struct GSSimHullWorld {
     near_buf: Vec<i64>,
     /// Per slot what [`Self::resize`] reads; an empty one keeps the height `begin` was given.
     tracked: Vec<Option<Tracked>>,
+    /// The slot whose boxes are held, and the boxes ([`Self::hold`]).
+    held: Option<i64>,
+    held_boxes: Vec<SlideBox>,
 }
 
 impl GSSimHullWorld {
+    /// Until [`Self::release`], slot `slot` stops at exactly `boxes` (an Array of AABB), wherever it stands.
+    pub(crate) fn hold(&mut self, slot: i64, boxes: &VarArray) {
+        self.held_boxes.clear();
+        for v in boxes.iter_shared() {
+            let b = v.try_to::<Aabb>().unwrap_or_default();
+            self.held_boxes.push(SlideBox {
+                pos: V3::new(b.position.x, b.position.y, b.position.z),
+                size: V3::new(b.size.x, b.size.y, b.size.z),
+            });
+        }
+        self.held = Some(slot);
+    }
+
+    pub(crate) fn release(&mut self) {
+        self.held = None;
+    }
+
     /// Drops what the last loop tracked.
     pub(crate) fn untrack(&mut self) {
         self.tracked.clear();
@@ -408,6 +431,12 @@ impl GSSimHullWorld {
         in_turn: bool,
         out: &mut Vec<SlideBox>,
     ) -> bool {
+        if self.held == Some(slot) {
+            out.clear();
+            out.extend_from_slice(&self.held_boxes);
+            self.gathers += 1;
+            return true;
+        }
         let n = self.ids.len();
         let Ok(me_i) = usize::try_from(slot) else {
             return false;

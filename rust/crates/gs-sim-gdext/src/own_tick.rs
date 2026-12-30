@@ -4,6 +4,7 @@
 //! game may override (the volumes, the hands, the muzzle, the rig) is called by name, once a tick each. The server's
 //! batched loop uses its parts.
 
+use crate::hulls::GSSimHullWorld;
 use crate::parachute::Chute;
 use crate::roster_tick::{add, field, put};
 use crate::roster_walk;
@@ -40,7 +41,7 @@ names! {
     fire_weapon, fire_settle_slack_ticks, _switch_seen_tick, _switch_seen_from,
     lane_for, weapon_cooling_row, cooling_lane, lane_verify, lane_told, lane_misses,
     // The controller, its state and its commands.
-    state, motor, tunables, apply_command, current_command, previous_position, has_external_velocity,
+    state, motor, body, hulls_fn, hull_world, set_hull_world, tunables, apply_command, current_command, previous_position, has_external_velocity,
     begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
     stand_height, crouch_height, radius, buttons, slot, duplicate_command, sprinting, sprint_can_shoot,
     // The arsenal.
@@ -109,6 +110,10 @@ pub struct GSSimOwnTick {
     pub(crate) turn: crate::fatal_contact::player_turn::Turn,
     plain: RefCell<HashMap<InstanceId, bool>>,
     rewound: Cell<i64>,
+    /// Set while [method GSSimOwnTick.predict] ticks: its player has no hull world from a players' loop.
+    predicting: Cell<bool>,
+    /// The hull world that holds a predicted tick's boxes for the movement body.
+    seen: RefCell<Option<Gd<GSSimHullWorld>>>,
 }
 
 #[godot_api]
@@ -161,7 +166,9 @@ impl GSSimOwnTick {
             q.call(&k.begin_replay, &[]);
         }
         let (moves, fire) = (net.get(&k.last_move), net.get(&k.last_fire));
+        let was = self.predicting.replace(true);
         self.ticked(player, tick, delta, &moves, &fire);
+        self.predicting.set(was);
         for q in &mut quiet {
             q.call(&k.end_replay, &[]);
         }
@@ -340,7 +347,15 @@ impl GSSimOwnTick {
             p.call(&k.body_delta, &args).try_to().ok()?
         };
         if d > 0.0 {
+            let held = self
+                .predicting
+                .get()
+                .then(|| self.hold_seen(&controller))
+                .flatten();
             controller.call(&k.simulate_tick, &[tick.to_variant(), d.to_variant()]);
+            if let Some(mut world) = held {
+                world.bind_mut().release();
+            }
         }
         self.charge(&k.p_controller, since);
         let idle = if stock {
@@ -362,6 +377,39 @@ impl GSSimOwnTick {
             return self.weapon_turn(&mut p, tick);
         }
         Some(p.call(&k.tick_weapons, &[tick.to_variant()]))
+    }
+
+    /// A predicting client's movement body gets the hulls it stops at this tick from the body's own source (the
+    /// lagged, drawn ones, with the game's overrides) held in a hull world, so the motor batch can open the tick.
+    /// None, and the body as before, where it has no hulls or already has another hull world.
+    fn hold_seen(&self, controller: &Gd<Object>) -> Option<Gd<GSSimHullWorld>> {
+        let k = &self.k;
+        let motor: Gd<Object> = field(controller, &k.motor)?;
+        let mut body: Gd<Object> = field(&motor, &k.body)?;
+        let hulls: Callable = field(&body, &k.hulls_fn)?;
+        if !hulls.is_valid() || !body.has_method(&k.set_hull_world) {
+            return None;
+        }
+        let mut world = self
+            .seen
+            .borrow_mut()
+            .get_or_insert_with(GSSimHullWorld::new_gd)
+            .clone();
+        match field::<Gd<Object>>(&body, &k.hull_world) {
+            Some(given) if given.instance_id() != world.instance_id() => return None,
+            Some(_) => {}
+            None => {
+                let args = [world.to_variant(), 0_i64.to_variant()];
+                if !body.call(&k.set_hull_world, &args).booleanize() {
+                    return None;
+                }
+            }
+        }
+        // Asked with no bind held: the answer is the game's script.
+        let boxes: VarArray = hulls.call(&[]).try_to().ok()?;
+        world.bind_mut().hold(0, &boxes);
+        crate::calls::hit("GSSimOwnTick.hold_seen");
+        Some(world)
     }
 
     fn before(&self, p: &mut Gd<Object>, tick: i64, movement: &Gd<Object>) -> Option<()> {
