@@ -545,7 +545,7 @@ impl GSSimLookAtMeTick {
             space(game),
             fills,
         );
-        for pair in told.as_slice().chunks_exact(2) {
+        for pair in told.as_slice().as_chunks::<2>().0 {
             let Some(key) = key(pair[0]) else { continue };
             if pair[1] >= 0 {
                 game.emit_signal(&k.listened, &[key, i64::from(pair[1]).to_variant()]);

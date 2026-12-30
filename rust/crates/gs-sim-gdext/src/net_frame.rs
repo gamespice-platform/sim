@@ -523,7 +523,7 @@ impl GSSimNetFrame {
             return;
         };
         let row = |i: i64| -> PackedInt64Array { at(&result, i).try_to().unwrap_or_default() };
-        for edge in row(3).as_slice().chunks_exact(5) {
+        for edge in row(3).as_slice().as_chunks::<5>().0 {
             budget_script.call(
                 "log_starving",
                 &[
@@ -539,7 +539,7 @@ impl GSSimNetFrame {
         let caps = row(4);
         if !caps.is_empty() {
             let cap = net_tables::entity_cap(&config).to_variant();
-            for capped in caps.as_slice().chunks_exact(2) {
+            for capped in caps.as_slice().as_chunks::<2>().0 {
                 interest.call(
                     "note_cap",
                     &[

@@ -391,7 +391,7 @@ fn bodies(game: &mut Obj, delta: f64) {
             kill,
         ],
     );
-    for told in rows(&told).chunks_exact(3) {
+    for told in rows(&told).as_chunks::<3>().0 {
         game.call("_body_told", told);
     }
 }

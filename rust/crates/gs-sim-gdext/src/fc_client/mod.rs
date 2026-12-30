@@ -27,3 +27,5 @@ pub(crate) mod touch;
 pub(crate) mod view;
 #[cfg(feature = "remote_render")]
 pub(crate) mod view_model;
+#[cfg(feature = "remote_render")]
+mod view_tags;

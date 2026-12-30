@@ -3,6 +3,7 @@
 //! the roof overhead, and where a drawn shot meets a body. The client keeps the state other scripts read; the lit
 //! beams' list stays here. Nothing is bound across a script call.
 
+use super::view_tags;
 use crate::flash_crowd::GSSimFlashCrowd;
 use crate::killview_roster::names;
 use crate::roster_tick::{field, put};
@@ -16,8 +17,7 @@ names! {
     // The client.
     player, game, net, bridge, presentation, _offline, _sampler, _view_turn_left, _aim_break, _hit_wobble_applied,
     disaster_shake, flash, flash_crowd, _flash_ticks, _flash_msec, _flash_lit_was, _new_eye_light, _new_flash_crowd,
-    _watching_other, _roof_layout, _roof_mask, _tag_mask, _take_roof_layout, sync_name_tags, _draw_past_the_sky,
-    shot_body_trace,
+    _roof_layout, _roof_mask, _tag_mask, _take_roof_layout, shot_body_trace,
     // The sampler and the aim break.
     yaw, pitch, look_now, look_at_angles, _amp, _time, _start, _hz, _phase, _wobble_deg, _shake_deg,
     // The player.
@@ -27,7 +27,7 @@ names! {
     // The net side.
     predictor, clock, render_alpha, visual_offset, behaviour_for, identity, predicted, net_id,
     // The presentation.
-    camera_shake, follow_roof, shot_roof,
+    fx, shake, offset, roll, _n, follow_roof, shot_roof,
     // The flashlights.
     apply_state, set_viewer, set_lit, place, retain, beam_ids, _native,
     // The game, its stack and its trace.
@@ -225,6 +225,7 @@ pub struct GSSimFcView {
     lit: Vec<Lit>,
     /// The switch revision, the player count and whose eyes the last look at everybody saw.
     looked: Option<(i64, i64, i64)>,
+    told: view_tags::Told,
 }
 
 impl GSSimFcView {
@@ -367,12 +368,21 @@ impl GSSimFcView {
             return;
         };
         let hit = knock(&aim, now_msec() as f64 * 0.001, &k);
-        let shaken: Vector3 = ask(&presentation, &k.camera_shake, &[]).unwrap_or(Vector3::ZERO);
+        // gs-fx's own shake: its native half, or an older gs-fx's script.
+        let quake = field::<Script>(&presentation, &k.fx)
+            .and_then(|fx| field::<Script>(&fx, &k.shake))
+            .map(|shake| field::<Script>(&shake, &k._n).unwrap_or(shake));
+        let shaken = quake
+            .as_ref()
+            .and_then(|quake| ask::<Vector3>(quake, &k.offset, &[]))
+            .unwrap_or(Vector3::ZERO);
         let ground: Vector3 = field(&client, &k.disaster_shake).unwrap_or(Vector3::ZERO);
         let moved = ground + Vector3::new(0.0, hit.shake.y, hit.shake.z);
         let offset = shaken + camera.get_global_transform().basis * moved;
         put(&mut player, &k.camera_offset, offset);
-        let rolled: f64 = ask(&presentation, &k.camera_roll, &[]).unwrap_or(0.0);
+        let rolled = quake
+            .and_then(|quake| ask::<f64>(&quake, &k.roll, &[]))
+            .unwrap_or(0.0);
         let roll = rolled + f64::from(hit.shake.x) * (PI / 180.0);
         put(&mut player, &k.camera_roll, roll);
 
@@ -419,7 +429,7 @@ impl GSSimFcView {
                 .keep_global_transform(false)
                 .done();
         }
-        let told = if ask(&client, &k._watching_other, &[]).unwrap_or(false) {
+        let told = if view_tags::watching_other(&game, &player) {
             put(&mut client, &k._flash_ticks, 0_i64);
             Some(false)
         } else if now_msec() - whole(&client, &k._flash_msec) > SWITCH_MSEC {
@@ -478,8 +488,8 @@ impl GSSimFcView {
             if field::<Script>(&client, &k._roof_layout).as_ref() != Some(layout) {
                 client.call(&k._take_roof_layout, &[layout.to_variant()]);
             }
-            let tags = client.get(&k._tag_mask);
-            client.call(&k.sync_name_tags, &[tags]);
+            let tags = whole(&client, &k._tag_mask);
+            self.told.tags(&client, &game, tags);
             let space = client
                 .clone()
                 .try_cast::<Node>()
@@ -524,7 +534,7 @@ impl GSSimFcView {
         if mask != 0 {
             put(&mut fx, &k.collision_mask, mask);
         }
-        client.call(&k._draw_past_the_sky, &[fx.to_variant()]);
+        self.told.sky(&client, &game, &mut fx);
     }
 
     /// [method shot_body_trace] for the script's typed hook.
