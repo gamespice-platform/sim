@@ -2,7 +2,7 @@
 //! they have opened or a witch holds, the lamps, the scripted events, and what their fear does to the fog and the
 //! flashlight.
 //!
-//! The client keeps every value (`_witch_views`, `_dying`, `_dread_level`...), makes a witch (`_new_witch`), sets a
+//! The client keeps every value (`_witch_views`, `_dying`, `_dread_level`...), makes a witch (`_make_witch`), sets a
 //! glimpse up (`_glimpse_at`) and answers the audio's cues; one call a frame does the rest.
 
 use std::rc::Rc;
@@ -74,7 +74,7 @@ names!(Keys {
     lights_out,
     listen_cue,
     meter,
-    new_witch = "_new_witch",
+    new_witch = "_make_witch",
     opened,
     position,
     room_centre,
@@ -603,7 +603,7 @@ impl GSSimWitchDraw {
     /// whether the player's settings allow flashing light.
     #[func]
     #[allow(clippy::too_many_arguments)] // a script's call
-    fn world(
+    pub(crate) fn world(
         &self,
         client: Gd<Object>,
         game: Gd<Object>,
@@ -774,7 +774,7 @@ impl GSSimWitchDraw {
     /// Where witch [param index] of [param level] stands for [param player] at [param seconds]: `LmGame.witch_pose_for`.
     #[func]
     #[allow(clippy::too_many_arguments)] // a script's call
-    fn pose(
+    pub(crate) fn pose(
         &self,
         witches: Gd<GSSimWitches>,
         config: PackedFloat64Array,

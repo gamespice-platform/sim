@@ -15,6 +15,8 @@ mod scare_view;
 mod scares;
 mod watch_all;
 
+pub(crate) use draw::GSSimWitchDraw;
+
 use std::collections::HashMap;
 use std::rc::Rc;
 

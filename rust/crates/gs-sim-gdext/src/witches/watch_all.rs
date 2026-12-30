@@ -350,7 +350,7 @@ impl GSSimWitches {
     /// `lift_level` the level when it has lifts. [param config] is `watch`'s. A level in [param own] (instance id ->
     /// `Array[RID]`, from a game's own `witch_doors`) holds those open instead.
     #[func]
-    fn open_doors(
+    pub(crate) fn open_doors(
         &self,
         players: Array<Gd<Object>>,
         levels: Array<Gd<Object>>,
@@ -400,7 +400,7 @@ impl GSSimWitches {
     /// Without [param fills] they only listen and look: the meter stays.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn watch_all(
+    pub(crate) fn watch_all(
         mut this: Gd<Self>,
         players: Array<Gd<Object>>,
         levels: Array<Gd<Object>>,
@@ -497,7 +497,7 @@ impl GSSimWitches {
     /// How fast each witch of [param level] fills [param player]'s meter at [param seconds], per second; 0 for one who
     /// cannot see him. Changes nothing.
     #[func(gd_self)]
-    pub(super) fn rates_at(
+    pub(crate) fn rates_at(
         this: Gd<Self>,
         player: Gd<Object>,
         level: Gd<Object>,
@@ -542,7 +542,7 @@ impl GSSimWitches {
     /// ([method rates_at], the game's own `exposure`) fills them. Answers the indices of those caught.
     #[func(gd_self)]
     #[allow(clippy::too_many_arguments)]
-    fn fill_all(
+    pub(crate) fn fill_all(
         this: Gd<Self>,
         players: Array<Gd<Object>>,
         levels: Array<Gd<Object>>,
@@ -589,7 +589,7 @@ impl GSSimWitches {
 
     /// How far off a witch hears [param player] right now, in metres.
     #[func]
-    fn noise_of(
+    pub(crate) fn noise_of(
         &self,
         player: Gd<Object>,
         config: PackedFloat64Array,

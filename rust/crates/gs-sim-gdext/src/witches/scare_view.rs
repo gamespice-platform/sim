@@ -2,7 +2,7 @@
 //! clown that floats and lunges, and the figure or the witch in front of the lens.
 //!
 //! What a scare starts (its sound, its flash, which figure) is the script's, once per event; it
-//! also builds the figures, asked through `_new_demon` and `_new_clown`.
+//! also builds the figures, asked through `_make_demon_figure` and `_make_clown`.
 
 use godot::builtin::AnyArray;
 use godot::classes::ColorRect;
@@ -16,7 +16,7 @@ names!(Keys {
     director, demons, clown, flash, figures = "_figures", scare_figure = "_scare_figure",
     scare_witch = "_scare_witch", scare_left = "_scare_left", scare_total = "_scare_total",
     flash_alpha = "_flash_alpha", jump = "_jump", sway = "_sway", clown_node = "_clown", lunge = "_lunge",
-    new_demon = "_new_demon", new_clown = "_new_clown",
+    new_demon = "_make_demon_figure", new_clown = "_make_clown",
 });
 
 thread_local! {

@@ -320,18 +320,18 @@ impl Here<'_> {
 pub struct GSSimLookAtMePlay {
     /// One byte a player in the roster's order: whether the walk moves them this tick.
     #[var]
-    on: PackedByteArray,
+    pub(super) on: PackedByteArray,
     /// Who is in play this tick; a caught player waiting to be put back is not.
     #[var]
-    playing: VarArray,
+    pub(super) playing: VarArray,
     /// Whose wait after a catch ended this tick.
     #[var]
-    back: VarArray,
+    pub(super) back: VarArray,
     /// Whose own script is to be asked before the walk, and their places in `on`.
     #[var]
-    asked: VarArray,
+    pub(super) asked: VarArray,
     #[var]
-    asked_at: PackedInt32Array,
+    pub(super) asked_at: PackedInt32Array,
     k: Keys,
     _base: Base<RefCounted>,
 }
@@ -342,7 +342,7 @@ impl GSSimLookAtMePlay {
     /// player who moves is put into `on` and carried by the lift under them. A player with this machine's own keys, or
     /// whose script overrides the step before the walk, goes into `asked` instead.
     #[func]
-    fn begin(
+    pub(super) fn begin(
         &mut self,
         players: AnyDictionary,
         held_still: bool,
@@ -411,7 +411,7 @@ impl GSSimLookAtMePlay {
 
     /// Every level's lift cars and head gates where they are at `seconds` on the shared clock.
     #[func]
-    fn pose(&self, levels: AnyDictionary, seconds: f64) {
+    pub(super) fn pose(&self, levels: AnyDictionary, seconds: f64) {
         crate::calls::hit("GSSimLookAtMePlay.pose");
         for (_, value) in levels.iter_shared() {
             let Some(mut level) = object(&value) else {
@@ -450,7 +450,7 @@ impl GSSimLookAtMePlay {
     /// Who of `playing` has an event, a warp or the way out coming to them now. `game`: whose overrides of those steps
     /// make everybody due, as does a level script's own say about where somebody is.
     #[func]
-    fn due(
+    pub(super) fn due(
         &self,
         game: Option<Obj>,
         playing: AnyArray,

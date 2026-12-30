@@ -31,15 +31,15 @@ fn object(v: &Variant) -> Option<Obj> {
 pub struct GSSimLookAtMeHoused {
     /// Who stands in a house, and that house's level, place for place.
     #[var]
-    players: Array<Gd<Object>>,
+    pub(super) players: Array<Gd<Object>>,
     #[var]
-    houses: Array<Gd<Object>>,
+    pub(super) houses: Array<Gd<Object>>,
     /// Each level of `houses` once.
     #[var]
-    distinct: Array<Gd<Object>>,
+    pub(super) distinct: Array<Gd<Object>>,
     /// Who has no level.
     #[var]
-    outside: VarArray,
+    pub(super) outside: VarArray,
     k: Keys,
     _base: Base<RefCounted>,
 }
@@ -49,7 +49,7 @@ impl GSSimLookAtMeHoused {
     /// Sorts `who` by `levels` (number to scene). With `harms`, a player `gate` says nothing can harm is left out and seen
     /// by nobody; an invalid `gate` lets everybody be harmed. `game`'s own `level_of` and `can_be_harmed` are asked instead.
     #[func]
-    fn gather(
+    pub(super) fn gather(
         &mut self,
         game: Gd<Object>,
         who: AnyArray,
