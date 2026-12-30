@@ -174,7 +174,11 @@ impl GSSimZzHands {
         } else {
             self.holding.borrow_mut().remove(&id)
         };
-        if down {
+        let near = |eye: &Variant| {
+            let at = eye.try_to().unwrap_or(Vector3::ZERO);
+            crate::drop_reach::may_reach(&drops, at, &team, false)
+        };
+        if down && near(&eye) {
             let found: VarDictionary = drops
                 .call(
                     "prompt_for",

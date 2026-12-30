@@ -177,6 +177,7 @@ mod drop_clock;
 mod drop_ground;
 #[cfg(feature = "weapon")]
 mod drop_rays;
+mod drop_reach;
 #[cfg(feature = "present")]
 mod drop_rows;
 #[cfg(feature = "spawn")]

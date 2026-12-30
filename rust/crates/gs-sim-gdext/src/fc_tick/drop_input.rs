@@ -6,6 +6,7 @@ use godot::prelude::*;
 
 use super::input::{DROP, USE, drops_allowed};
 use super::{as_object, float, int, object, path, vec3};
+use crate::drop_reach::may_reach;
 
 const USER: &str = "fc_drop_user";
 const SWALLOWED: &str = "drop_swallowed";
@@ -145,9 +146,13 @@ impl Hand<'_> {
     fn walk_over(&mut self) {
         let at = path(&self.player, &["controller", "state"])
             .map_or(Vector3::ZERO, |state| vec3(&state.get("position")));
+        let at = at + Vector3::UP * 0.5;
+        if !may_reach(&self.drops, at, &self.def, true) {
+            return;
+        }
         let args = [
             self.arsenal(),
-            (at + Vector3::UP * 0.5).to_variant(),
+            at.to_variant(),
             self.id.clone(),
             self.def.clone(),
         ];
@@ -155,9 +160,13 @@ impl Hand<'_> {
     }
 
     fn prompt(&mut self) -> AnyDictionary {
+        let at = self.muzzle();
+        if !may_reach(&self.drops, vec3(&at), &self.def, false) {
+            return crate::any_dict::no_dict();
+        }
         let args = [
             self.arsenal(),
-            self.muzzle(),
+            at,
             self.aim.clone(),
             self.def.clone(),
             self.team(),

@@ -2,8 +2,8 @@
 //! `GSWeaponUseHold`): one call per player and tick. What a prompt says, and what a take or a throw does, stay the
 //! drops' own methods; an idle key asks for none of them.
 
+use crate::drop_reach::may_reach;
 use crate::names::{names, read, write};
-use godot::builtin::AnyDictionary;
 use godot::prelude::*;
 
 names!(Keys {
@@ -12,7 +12,7 @@ names!(Keys {
     // a key
     _was_down, _holding, _held_id,
     // the drops and their rules
-    rules, _entries, prompt_for, take = "use", throw, key_hold, drop_key_hold,
+    rules, prompt_for, take = "use", throw, key_hold, drop_key_hold,
     // a prompt
     can_take, mode,
     // an arsenal and its slot
@@ -115,16 +115,13 @@ impl GSSimWeaponKeys {
                 return false;
             }
             write(&mut key, &k._was_down, pressed);
-            let any = drops
-                .get(&k._entries)
-                .try_to::<AnyDictionary>()
-                .is_ok_and(|entries| !entries.is_empty());
-            let info = if any {
+            let class = source.to_variant();
+            let info = if may_reach(&drops, position, &class, false) {
                 let args = [
                     arsenal.to_variant(),
                     position.to_variant(),
                     direction.to_variant(),
-                    source.to_variant(),
+                    class,
                     who.y.to_variant(),
                 ];
                 crate::any_dict::element(&drops.call(&k.prompt_for, &args))
