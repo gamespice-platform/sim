@@ -35,7 +35,7 @@ names!(Names {
     // The tick budget.
     _native, shed_now, shed_slow_frames, max_steps, _say_behind, tiers, load_scale,
     // The frame's parts.
-    overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, arsenal, current_def, knives,
+    overlay_open, swallows_input, controls, paused, autofire, automatic, is_continuous, arsenal, knives,
     bind_view, blood, interpolate_frame, probe_replays_before, probe_replays_after, voice, link,
     update_speakers, look, shake, roof, flashlights, controller, _own_view, show_body, present_own_body, camera, face_a_respawn,
     listener_position, fx, viewer_position, viewer_forward, slide_sounds, steps, surf_rules, keep_walkers, roster_generation, unsent, _replay, is_active, is_playing,
@@ -60,7 +60,7 @@ names!(Names {
     announcer, pending, next_line, sound_id, _shot_queue, _shot_slice, _bake_ids, _bake_slice, _chat_screen, _chat_frame,
     _fit_chat,
     // The sway.
-    _aim, _took, make_state, sway_rules, rules, scale, sway_moves_aim, aim_held, fitting_ref, current_slot, ids,
+    _aim, _took, make_state, sway_rules, rules, scale, sway_moves_aim, aim_held, fitting_ref, ids,
     look_now, look_at_angles, yaw, pitch, _gun, _fitted, _kind, _steady, _bind_gun, audio, play, stun, tunables, sprint_toggle, dash_enabled,
     is_pressed, set_button, takes_key, _sprint_on, level, gun, _owed,
     // The net draw.

@@ -112,9 +112,9 @@ impl Inner {
         let arsenal = alive::<Object>(&player, &k.arsenal);
         let gun = arsenal
             .as_ref()
-            .and_then(|a| ask::<Script>(a, &k.current_def, &[]));
+            .and_then(|a| crate::held_slot::current_def(a).try_to::<Script>().ok());
         let fitting = arsenal.filter(|_| gun.is_some()).and_then(|a| {
-            let slot = a.clone().call(&k.current_slot, &[]);
+            let slot = crate::held_slot::current_slot(&a);
             ask::<Script>(&a, &k.fitting_ref, &[slot])
         });
         let fitted = match fitting {
@@ -179,7 +179,7 @@ impl Inner {
         let toggles = yes(&tunables, &k.sprint_toggle);
         let held = key || (pressed && !toggles);
         let gun = alive::<Object>(&player, &k.arsenal)
-            .and_then(|a| ask::<Script>(&a, &k.current_def, &[]));
+            .and_then(|a| crate::held_slot::current_def(&a).try_to::<Script>().ok());
         let args = [
             gun.to_variant(),
             yes(&player, &k.aim_held).to_variant(),

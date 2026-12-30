@@ -24,7 +24,6 @@ pub(super) struct Names {
     global_position: StringName,
     pub(super) arsenal: StringName,
     revision: StringName,
-    pub(super) current: StringName,
     /// The stock scripts' own members, behind the methods above.
     alive: StringName,
     columns_member: StringName,
@@ -47,7 +46,6 @@ impl Names {
             global_position: "global_position".into(),
             arsenal: "arsenal".into(),
             revision: "revision".into(),
-            current: "current".into(),
             alive: "alive".into(),
             columns_member: "_f".into(),
             revision_box: "_revision_box".into(),
@@ -319,7 +317,7 @@ fn gather_records(
                 if by_rev {
                     revision = a.call(&k.revision, &[]).try_to::<i64>().ok()?;
                 }
-                slot = object(&a.call(&k.current, &[]));
+                slot = object(&crate::held_slot::current(&a));
             }
             g.arms.row(
                 i,

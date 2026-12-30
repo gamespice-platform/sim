@@ -50,7 +50,7 @@ names! {
     drawn_phase, drawn_at, drawn_facing, speed, boomerang, glide, turn, origin, path_dir, path_side, path_out,
     path_radius, path_angle, path_flown, path_len, leg, homing, riding, offset,
     // A player.
-    is_alive, arsenal, current_def, carries, controller, state, position, muzzle_position,
+    is_alive, arsenal, carries, controller, state, position, muzzle_position,
     // The throw key.
     _aim_held, _charge, id, buttons,
     // Combat and the ragdolls.
@@ -724,7 +724,7 @@ fn throw_key(layer: &Obj, id: i64, mut player: Obj, mut fire: Obj, k: &Names) ->
     if !on(layer, &k.is_authority) {
         return None;
     }
-    let mut arsenal: Obj = field(&player, &k.arsenal)?;
+    let arsenal: Obj = field(&player, &k.arsenal)?;
     let key = id.to_variant();
     let mut aim_held: VarDictionary = field(layer, &k._aim_held)?;
     let mut charge: VarDictionary = field(layer, &k._charge)?;
@@ -744,7 +744,7 @@ fn throw_key(layer: &Obj, id: i64, mut player: Obj, mut fire: Obj, k: &Names) ->
         charge.remove(&key);
         return None;
     }
-    let def = arsenal.call(&k.current_def, &[]).try_to::<Obj>().ok();
+    let def = crate::held_slot::current_def(&arsenal).try_to::<Obj>().ok();
     let in_hand = def.is_some_and(|def| {
         field::<StringName>(&def, &k.id) == field::<StringName>(layer, &k.weapon_id)
     });

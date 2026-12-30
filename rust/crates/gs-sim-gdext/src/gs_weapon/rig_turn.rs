@@ -241,11 +241,12 @@ fn unread(rig: &Rig, command: &Gd<Object>, ctx: &Gd<Object>, k: &Keys, keys: &Ri
         && buttons & ATTACK != 0
         && read::<i64>(ctx, &k.tick) < read::<i64>(&rig.a, &k._next_use_tick)
         && !switching(rig, keys)
-        && rig
-            .a
-            .clone()
-            .call(&k.is_cooling_for, &[command.to_variant(), ctx.to_variant()])
-            .booleanize()
+        && idle_for::cooling(&rig.a, command, ctx).unwrap_or_else(|| {
+            rig.a
+                .clone()
+                .call(&k.is_cooling_for, &[command.to_variant(), ctx.to_variant()])
+                .booleanize()
+        })
 }
 
 /// The held gun as a wall meets it.

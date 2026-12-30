@@ -34,11 +34,11 @@ names! {
     _f, _figure_fire_seq, _figure_fist, _figure_frozen, _figure_gun_drawn, _figure_hold_id, _figure_hold_kind,
     _figure_hold_wait, _figure_hold_waited, _figure_motion, _figure_take_up, _figure_throws, _move_dash, _move_launch,
     _move_walls, _riding, _stride_from, _stride_frame, _stride_scale, _stride_seeded, _stride_v, _windup_was, animate,
-    animate_all, arms, first_person, arsenal, body_mesh, carry, controller, current_def, dash, figure, fire_seq, fire_kind, throws_blade, bash, fist, id, is_alive,
+    animate_all, arms, first_person, arsenal, body_mesh, carry, controller, dash, figure, fire_seq, fire_kind, throws_blade, bash, fist, id, is_alive,
     ladder, launch, mirror_fire_seq, mirror_fire_kind, mirror_weapon, mirrored, mode_id, move_poses_drawn, on_throw, on_windup, pitch,
     play_move, radius, resume, set_hold, set_motion, set_throw_charge, sprinting, swim, swing, throw_release, tunables,
     view_model, visible, wall_jump, wall_normal, weapons, weight, windup, action, stop_action, mirror_reloading,
-    mirror_switching, is_reloading, is_switching,
+    mirror_switching,
     _traverse, _traverse_weight,
 }
 
@@ -184,8 +184,8 @@ fn end_emote(body: &Gd<Object>, figure: &mut Gd<Object>, was: i64, seq: i64, wra
     let busy = if yes(body, &k.mirrored) {
         yes(body, &k.mirror_reloading) || yes(body, &k.mirror_switching)
     } else {
-        child(body, &k.arsenal).is_some_and(|mut a| {
-            a.call(&k.is_reloading, &[]).booleanize() || a.call(&k.is_switching, &[]).booleanize()
+        child(body, &k.arsenal).is_some_and(|a| {
+            crate::held_slot::is_reloading(&a) || crate::held_slot::is_switching(&a)
         })
     };
     let used = uses_between(was, seq, wrap) > 0;
@@ -232,7 +232,11 @@ fn hold(body: &mut Gd<Object>, k: &Names) -> i64 {
         field(body, &k.mirror_weapon).unwrap_or_default()
     } else {
         child(body, &k.arsenal)
-            .and_then(|mut a| a.call(&k.current_def, &[]).try_to::<Gd<Object>>().ok())
+            .and_then(|a| {
+                crate::held_slot::current_def(&a)
+                    .try_to::<Gd<Object>>()
+                    .ok()
+            })
             .and_then(|def| field(&def, &k.id))
             .unwrap_or_default()
     };

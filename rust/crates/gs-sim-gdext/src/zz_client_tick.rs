@@ -165,20 +165,20 @@ fn offline(client: &mut Obj) {
         player.set("shove_held", &client.get("_shoving"));
     }
     view_model(client);
-    let Some(mut arsenal) = obj(&player, "weapons").and_then(|rig| obj(&rig, "arsenal")) else {
+    let Some(arsenal) = obj(&player, "weapons").and_then(|rig| obj(&rig, "arsenal")) else {
         return;
     };
-    let Some(held) = crate::zz_tick::as_obj(&arsenal.call("current", &[])) else {
+    let Some(held) = crate::zz_tick::as_obj(&crate::held_slot::current(&arsenal)) else {
         return;
     };
     let kind = obj(&held, "def").map_or_else(Variant::nil, |def| def.get("ammo_type"));
     let reserve = if empty(&kind) {
         0
     } else {
-        reserve_of(&mut arsenal, &kind)
+        crate::held_slot::reserve(&arsenal, &kind).unwrap_or(0)
     };
-    let slot = float(&arsenal.call("current_slot", &[])) as i64;
-    let busy = said(&mut arsenal, "is_reloading") || said(&mut arsenal, "is_switching");
+    let slot = float(&crate::held_slot::current_slot(&arsenal)) as i64;
+    let busy = crate::held_slot::is_reloading(&arsenal) || crate::held_slot::is_switching(&arsenal);
     let magazine = int(&held, "magazine");
     if says_again(&player, &["correct_view_rig"]) {
         let with = [
@@ -191,12 +191,6 @@ fn offline(client: &mut Obj) {
     } else {
         correct(&mut player, magazine, reserve, slot, busy);
     }
-}
-
-fn reserve_of(arsenal: &mut Obj, kind: &Variant) -> i64 {
-    crate::zz_tick::as_obj(&arsenal.call("ammo", &[])).map_or(0, |mut ammo| {
-        float(&ammo.call("count", std::slice::from_ref(kind))) as i64
-    })
 }
 
 fn physics(client: &mut Obj, delta: f64) {
@@ -287,7 +281,7 @@ fn drive(player: &mut Obj, turn: &Turn) -> Variant {
     let Some(rig) = obj(player, "view_rig") else {
         return Variant::nil();
     };
-    let (Some(mut arsenal), Some(mut turns)) = (obj(&rig, "arsenal"), obj(player, "_turn")) else {
+    let (Some(arsenal), Some(mut turns)) = (obj(&rig, "arsenal"), obj(player, "_turn")) else {
         return Variant::nil();
     };
     let slot = slot_of(player, turn.slot);
@@ -317,8 +311,8 @@ fn drive(player: &mut Obj, turn: &Turn) -> Variant {
         &[rig.to_variant(), command, turn.tick.to_variant()],
     );
     let busy = pressed & GUN_BUSY != 0
-        || said(&mut arsenal, "is_reloading")
-        || said(&mut arsenal, "is_switching");
+        || crate::held_slot::is_reloading(&arsenal)
+        || crate::held_slot::is_switching(&arsenal);
     let quiet = if busy {
         0.0
     } else {
@@ -334,16 +328,16 @@ fn correct(player: &mut Obj, magazine: i64, reserve: i64, slot: i64, busy: bool)
     if busy || num(player, "_view_rig_quiet") < SETTLE_SEC {
         return false;
     }
-    let Some(mut arsenal) = obj(player, "view_rig").and_then(|rig| obj(&rig, "arsenal")) else {
+    let Some(arsenal) = obj(player, "view_rig").and_then(|rig| obj(&rig, "arsenal")) else {
         return false;
     };
-    let Some(mut held) = crate::zz_tick::as_obj(&arsenal.call("current", &[])) else {
+    let Some(mut held) = crate::zz_tick::as_obj(&crate::held_slot::current(&arsenal)) else {
         return false;
     };
     let Some(mut def) = obj(&held, "def") else {
         return false;
     };
-    if slot != float(&arsenal.call("current_slot", &[])) as i64 {
+    if slot != float(&crate::held_slot::current_slot(&arsenal)) as i64 {
         return false;
     }
     let mut changed = false;
@@ -356,7 +350,7 @@ fn correct(player: &mut Obj, magazine: i64, reserve: i64, slot: i64, busy: bool)
     if empty(&kind) || flag(&def, "infinite_reserve") {
         return changed;
     }
-    if reserve_of(&mut arsenal, &kind) != reserve
+    if crate::held_slot::reserve(&arsenal, &kind).unwrap_or(0) != reserve
         && let Some(mut ammo) = crate::zz_tick::as_obj(&arsenal.call("ammo", &[]))
     {
         ammo.call("set_count", &[kind, reserve.to_variant()]);

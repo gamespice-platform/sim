@@ -104,7 +104,7 @@ impl Inner {
         put(&mut controls, &k.paused, busy);
         let gun = alive::<Object>(client, &k.player)
             .and_then(|p| alive::<Object>(&p, &k.arsenal))
-            .and_then(|a| ask::<Script>(&a, &k.current_def, &[]));
+            .and_then(|a| crate::held_slot::current_def(&a).try_to::<Script>().ok());
         let automatic = gun.is_none_or(|g| ask(&g, &k.is_continuous, &[]).unwrap_or(false));
         if let Some(mut autofire) = alive::<Object>(&controls, &k.autofire) {
             put(&mut autofire, &k.automatic, automatic);
@@ -258,7 +258,7 @@ impl Inner {
             }
         }
         let id = alive::<Object>(&player, &k.arsenal)
-            .and_then(|a| ask::<Script>(&a, &k.current_def, &[]))
+            .and_then(|a| crate::held_slot::current_def(&a).try_to::<Script>().ok())
             .map_or(StringName::default(), |d| read(&d, &k.id));
         let style = alive::<Object>(&self.parts.icons, &k.shared).map(|s| s.get(&k.style));
         if field::<StringName>(&sprite, &k._shown_id).as_ref() != Some(&id)

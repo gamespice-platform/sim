@@ -56,9 +56,9 @@ names!(Keys {
     bracket_at,
     view_roster_targets,
     net_position,
-    is_switching,
+
     in_hand_by,
-    current_def,
+
     drawn_tick = "_drawn_tick",
     drawn_received = "_drawn_received",
     drawn_newest = "_drawn_newest",
@@ -337,14 +337,13 @@ fn in_hand(k: &Keys, player: Option<&Obj>, tick: i64, weapons: &VarDictionary) -
     let Some(mut arsenal) = player.and_then(|p| held::<Object>(p, &k.arsenal)) else {
         return 0;
     };
-    if ask::<bool>(&mut arsenal, &k.is_switching, &[])
+    if crate::held_slot::is_switching(&arsenal)
         && !(arsenal.has_method(&k.in_hand_by)
             && ask::<bool>(&mut arsenal, &k.in_hand_by, &[tick.to_variant()]))
     {
         return 0;
     }
-    let def = arsenal
-        .call(&k.current_def, &[])
+    let def = crate::held_slot::current_def(&arsenal)
         .try_to::<Option<Obj>>()
         .ok()
         .flatten();

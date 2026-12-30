@@ -103,7 +103,7 @@ impl Carried {
     fn in_hand(&mut self, k: &Names) -> Option<Gd<Object>> {
         match &self.slots {
             Some(slots) => object(&slots.get(&self.arsenal.get(&k.current_slot))?),
-            None => object(&self.arsenal.call(&k.current, &[])),
+            None => object(&crate::held_slot::current(&self.arsenal)),
         }
     }
 

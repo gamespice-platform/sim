@@ -48,7 +48,7 @@ names! {
     _last_tick, _previous_command, _aim_ticks, _ads_progress, _ads_move, buttons, slot, invulnerable,
     invulnerable_until_tick,
     // Its arsenal.
-    _current, current_slot,
+    _current,
     // Its motor.
     motor, alive, batch_slot, batch_slot_state,
     // What a protected player's turn is judged by and leaves.
@@ -518,7 +518,7 @@ impl GSSimRosterGuns {
         if stock {
             return field(&arsenal, &self.k._current);
         }
-        arsenal.call(&self.k.current_slot, &[]).try_to().ok()
+        crate::held_slot::current_slot(&arsenal).try_to().ok()
     }
 
     /// Ends one unused turn. A protected player's is left to the script unless `guarded`.

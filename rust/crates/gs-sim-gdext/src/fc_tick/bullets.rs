@@ -218,7 +218,9 @@ impl GSSimFcBullets {
     fn fired_def(&self, spawn: Gd<Object>, game: Gd<Object>) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimFcBullets.fired_def");
         let shooter = player(&game.get("_players"), int(&spawn.get("owner_entity")))?;
-        let def = as_object(&object(&shooter, "arsenal")?.call("current_def", &[]))?;
+        let def = as_object(&crate::held_slot::current_def(&object(
+            &shooter, "arsenal",
+        )?))?;
         (def.get("id") == spawn.get("id")).then_some(def)
     }
 }

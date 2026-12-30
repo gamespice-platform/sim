@@ -525,12 +525,12 @@ impl GSSimZzPresent {
         let mut fired = 0;
         let mut kind = 0;
         let mut fitted = 0;
-        if let (Some(rig), Some(mut arsenal)) = (rig.as_ref(), arsenal) {
-            if let Ok(def) = arsenal.call("current_def", &[]).try_to::<Gd<Object>>() {
+        if let (Some(rig), Some(arsenal)) = (rig.as_ref(), arsenal) {
+            if let Ok(def) = crate::held_slot::current_def(&arsenal).try_to::<Gd<Object>>() {
                 id = name(&def, "id");
             }
-            switching = ask(&mut arsenal, "is_switching", &[]);
-            reloading = ask(&mut arsenal, "is_reloading", &[]);
+            switching = crate::held_slot::is_switching(&arsenal);
+            reloading = crate::held_slot::is_reloading(&arsenal);
             if id != StringName::default() && object(&arsenal, "attachments").is_some() {
                 fitted = self.fitted_code(player, &arsenal, &id);
             }

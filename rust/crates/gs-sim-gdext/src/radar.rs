@@ -10,7 +10,7 @@ use gs_sim_radar::{Body, Footprints, Radar, View};
 
 names! {
     player_id, team, health, alive, controller, state, position, yaw, mirrored, mirror_fire_seq, mirror_weapon,
-    weapons, fire_seq, arsenal, current_def, id
+    weapons, fire_seq, arsenal, id
 }
 
 /// The radar of one viewer.
@@ -155,7 +155,11 @@ impl GSSimRadar {
                 field::<StringName>(p, &k.mirror_weapon)
             } else {
                 field::<Gd<Object>>(p, &k.arsenal)
-                    .and_then(|mut a| a.call(&k.current_def, &[]).try_to::<Gd<Object>>().ok())
+                    .and_then(|a| {
+                        crate::held_slot::current_def(&a)
+                            .try_to::<Gd<Object>>()
+                            .ok()
+                    })
                     .and_then(|def| field::<StringName>(&def, &k.id))
             };
             held.is_none_or(|w| !silent.contains(&GString::from(&w)))

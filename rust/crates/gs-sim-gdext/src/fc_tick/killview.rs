@@ -148,8 +148,8 @@ fn aux_of(kill_pov: &mut Gd<Object>, p: Option<Gd<Object>>) -> PackedFloat32Arra
     } else {
         String::new()
     };
-    if let Some(mut arsenal) = object(&p, "arsenal")
-        && let Some(slot) = as_object(&arsenal.call("current", &[]))
+    if let Some(arsenal) = object(&p, "arsenal")
+        && let Some(slot) = as_object(&crate::held_slot::current(&arsenal))
         && let Some(def) = object(&slot, "def")
     {
         id = def.get("id").to_string();
@@ -162,8 +162,7 @@ fn aux_of(kill_pov: &mut Gd<Object>, p: Option<Gd<Object>>) -> PackedFloat32Arra
         aux[RESERVE] = if ammo.to_string().is_empty() {
             0.0
         } else {
-            as_object(&arsenal.call("ammo", &[]))
-                .map_or(0.0, |mut pool| float(&pool.call("count", &[ammo])) as f32)
+            crate::held_slot::reserve(&arsenal, &ammo).unwrap_or(0) as f32
         };
         aux[SPREAD] = float(&p.call("spread_degrees", &[])) as f32;
     }

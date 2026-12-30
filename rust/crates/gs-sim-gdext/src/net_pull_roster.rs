@@ -36,7 +36,7 @@ names! {
     chute_worn, aiming, net_aiming, app_points_on, app_points, beacon, flashlight, protected_view, invulnerable_view, alive, armour, yaw, pitch,
     // A weapon rig and its arsenal.
     arsenal, fire_seq, fire_kind, charge_shown, _revision_box, _current, _reloading, _switch_done_tick,
-    current, current_def, ammo, count, attachments, fitting, fire_mode_index, magazine, def, ammo_type, id,
+    attachments, fitting, fire_mode_index, magazine, def, ammo_type, id,
     // A state and its row.
     _f, stamina, stamina_exhausted, stamina_delay_left, modifiers, slot, _table,
 }
@@ -458,15 +458,11 @@ fn armed(
     row[5..9].copy_from_slice(&[seq as f64, kind as f64, charge, windup]);
     row[10..].copy_from_slice(&[reloading as f64, switching as f64]);
     let mut id = StringName::default();
-    let held = a.clone().call(&k.current, &[]);
+    let held = crate::held_slot::current(&a);
     if !held.is_nil() && held.object_id_unchecked().is_some() {
         let s: Gd<Object> = held.try_to().ok()?;
         let def: Gd<Object> = field(&s, &k.def)?;
-        let mut pools: Gd<Object> = a.clone().call(&k.ammo, &[]).try_to().ok()?;
-        let reserve: i64 = pools
-            .call(&k.count, &[def.get(&k.ammo_type)])
-            .try_to()
-            .ok()?;
+        let reserve = crate::held_slot::reserve(&a, &def.get(&k.ammo_type))?;
         row[1] = 1.0;
         row[2] = field::<i64>(&s, &k.fire_mode_index)? as f64;
         row[3] = field::<i64>(&s, &k.magazine)? as f64;
@@ -489,7 +485,11 @@ fn armed(
     let arsenal = is(&own, a.instance_id()).then(|| a.instance_id());
     if arsenal.is_none() {
         let def = own.try_to::<Gd<Object>>().ok();
-        let def = def.and_then(|mut o| o.call(&k.current_def, &[]).try_to::<Gd<Object>>().ok());
+        let def = def.and_then(|o| {
+            crate::held_slot::current_def(&o)
+                .try_to::<Gd<Object>>()
+                .ok()
+        });
         id = def.map_or(Some(StringName::default()), |d| field(&d, &k.id))?;
     }
     Some(Some(Gun {

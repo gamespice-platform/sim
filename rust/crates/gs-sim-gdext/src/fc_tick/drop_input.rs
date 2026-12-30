@@ -65,13 +65,13 @@ const FIRE_CHARGE: i64 = 3;
 
 /// Whether a pinned grenade is held.
 fn pin_held(player: &Gd<Object>) -> bool {
-    let Some(mut arsenal) = object(player, "arsenal") else {
+    let Some(arsenal) = object(player, "arsenal") else {
         return false;
     };
     if int(&arsenal.get("_charge_started")) < 0 {
         return false;
     }
-    let def = arsenal.call("current_def", &[]);
+    let def = crate::held_slot::current_def(&arsenal);
     // FcGrenadeCook.is_pinned: a charged throwable with a fuse.
     as_object(&def).is_some_and(|def| {
         int(&def.get("fire_mode")) == FIRE_CHARGE

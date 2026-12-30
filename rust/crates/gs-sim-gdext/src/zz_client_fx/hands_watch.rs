@@ -72,8 +72,8 @@ fn held_id(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> StringName {
 
 fn is_reloading(player: &Gd<Object>, weapons: Option<&Gd<Object>>) -> bool {
     match weapons.and_then(arsenal) {
-        Some(mut arsenal) if says_again(&arsenal, &["is_reloading"]) => {
-            arsenal.call("is_reloading", &[]).booleanize()
+        Some(arsenal) if says_again(&arsenal, &["is_reloading"]) => {
+            crate::held_slot::is_reloading(&arsenal)
         }
         Some(arsenal) => flag(&arsenal, "_reloading"),
         None => flag(player, "mirrored") && flag(player, "mirror_reloading"),

@@ -30,8 +30,8 @@ names! {
     _f, pitch, modifiers, stamina, stamina_exhausted, stamina_delay_left,
     is_authoritative, predicted, owner_peer_id,
     net_position, net_velocity, net_yaw, net_pitch, net_crouch, net_flags, net_modifiers, net_timers2,
-    current, current_slot, current_def, ammo, ammo_type, count, attachments, fitting, def, id,
-    fire_mode_index, magazine, fire_seq, fire_kind, charge_shown, is_reloading, is_switching,
+    ammo_type, attachments, fitting, def, id,
+    fire_mode_index, magazine, fire_seq, fire_kind, charge_shown,
     net_slot, net_fitted, net_fire_mode, net_magazine, net_reserve, net_reloading, net_switching,
     net_fire_seq, net_fire_kind, net_charge, net_weapon,
     net_chute, chute_worn, net_invulnerable, invulnerable_view,
@@ -187,8 +187,8 @@ impl GSSimOwnPull {
             // Asked after the rest is written: the code depends on the arsenal alone.
             let player: Gd<Object> = field(&net, &self.k.player)?;
             let holder = field::<Gd<Object>>(&player, &self.k.weapons).unwrap_or(player);
-            let mut arsenal: Gd<Object> = field(&holder, &self.k.arsenal)?;
-            let slot = arsenal.call(&self.k.current, &[]);
+            let arsenal: Gd<Object> = field(&holder, &self.k.arsenal)?;
+            let slot = crate::held_slot::current(&arsenal);
             let held = slot.try_to::<Gd<Object>>().ok();
             let code = held.and_then(|s| fitting_code::code(&self.fittings, &arsenal, &s));
             let code = match code {
@@ -366,13 +366,17 @@ impl GSSimOwnPull {
     fn hand(&self, player: &Gd<Object>, weapons: &Gd<GSSimFpsWeaponNet>) -> Option<Hand> {
         let k = &self.k;
         let rig: Option<Gd<Object>> = field(player, &k.weapons);
-        let mut a: Gd<Object> = field(rig.as_ref().unwrap_or(player), &k.arsenal)?;
-        let slot: Option<Gd<Object>> = a.call(&k.current, &[]).try_to().ok();
+        let a: Gd<Object> = field(rig.as_ref().unwrap_or(player), &k.arsenal)?;
+        let slot: Option<Gd<Object>> = crate::held_slot::current(&a).try_to().ok();
         let id = field::<Gd<Object>>(player, &k.arsenal)
-            .and_then(|mut own| own.call(&k.current_def, &[]).try_to::<Gd<Object>>().ok())
+            .and_then(|own| {
+                crate::held_slot::current_def(&own)
+                    .try_to::<Gd<Object>>()
+                    .ok()
+            })
             .map_or(Some(StringName::default()), |def| field(&def, &k.id))?;
         let mut held = WeaponIn {
-            current_slot: a.call(&k.current_slot, &[]).try_to().ok()?,
+            current_slot: crate::held_slot::current_slot(&a).try_to().ok()?,
             has_slot: slot.is_some(),
             fire_mode_index: 0,
             magazine: 0,
@@ -389,19 +393,15 @@ impl GSSimOwnPull {
             held.fire_mode_index = field(&slot, &k.fire_mode_index)?;
             held.magazine = field(&slot, &k.magazine)?;
             let def: Gd<Object> = field(&slot, &k.def)?;
-            let mut ammo: Gd<Object> = a.call(&k.ammo, &[]).try_to().ok()?;
-            held.reserve = ammo
-                .call(&k.count, &[def.get(&k.ammo_type)])
-                .try_to()
-                .ok()?;
+            held.reserve = crate::held_slot::reserve(&a, &def.get(&k.ammo_type))?;
             fitted = field::<Gd<Object>>(&a, &k.attachments).is_some()
                 && field::<Gd<Object>>(&slot, &k.fitting).is_some();
         }
         Some(Hand {
             codes: weapons.bind().codes(&held, &id),
             fitted,
-            reloading: a.call(&k.is_reloading, &[]).try_to().ok()?,
-            switching: a.call(&k.is_switching, &[]).try_to().ok()?,
+            reloading: crate::held_slot::is_reloading(&a),
+            switching: crate::held_slot::is_switching(&a),
         })
     }
 }

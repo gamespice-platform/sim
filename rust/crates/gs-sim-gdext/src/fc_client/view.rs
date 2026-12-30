@@ -34,7 +34,7 @@ names! {
     // The flashlights.
     apply_state, set_viewer, set_lit, place, retain, beam_ids, _native,
     // The game, its stack and its trace.
-    _players, player_stack, physics, layout, combat, trace, _world_ray, ok, distance, current, def, tuning,
+    _players, player_stack, physics, layout, combat, trace, _world_ray, ok, distance, def, tuning,
     max_range,
     // The gun's effects.
     shot_fx, roof, body_trace, collision_mask,
@@ -635,7 +635,7 @@ fn world_reach(
     };
     let range = own
         .and_then(|p| field::<Script>(p, &k.arsenal))
-        .and_then(|a| ask::<Script>(&a, &k.current, &[]))
+        .and_then(|a| crate::held_slot::current(&a).try_to::<Script>().ok())
         .and_then(|slot| field::<Script>(&slot, &k.def))
         .and_then(|def| field::<Script>(&def, &k.tuning))
         .and_then(|tuning| field::<f64>(&tuning, &k.max_range));

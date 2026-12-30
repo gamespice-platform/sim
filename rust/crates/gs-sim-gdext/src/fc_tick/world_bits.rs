@@ -122,10 +122,10 @@ impl GSSimFcWorldBits {
         behaviour: GString,
     ) -> Variant {
         crate::calls::hit("GSSimFcWorldBits.tuning_of");
-        let Some(mut arsenal) = p.and_then(|p| object(&p, "arsenal")) else {
+        let Some(arsenal) = p.and_then(|p| object(&p, "arsenal")) else {
             return Variant::nil();
         };
-        let Some(def) = as_object(&arsenal.call("current_def", &[])) else {
+        let Some(def) = as_object(&crate::held_slot::current_def(&arsenal)) else {
             return Variant::nil();
         };
         let Ok(known) = world.get("_projectile_def").try_to::<AnyDictionary>() else {

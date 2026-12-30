@@ -24,7 +24,7 @@ macro_rules! names {
 
 names! {
     // The player's weapon.
-    arsenal, recoil_rules, current, behaviour, def, tuning, id, state,
+    arsenal, recoil_rules, behaviour, def, tuning, id, state,
     // The rules.
     enabled, reset, recovery, build, vertical, horizontal, punch, follow,
     // The weapon's ballistics.
@@ -68,12 +68,12 @@ impl BotRecoil {
         control: f64,
     ) -> Option<[f64; ROW]> {
         let k = &self.k;
-        let mut arsenal: Gd<Object> = field(bot, &k.arsenal)?;
+        let arsenal: Gd<Object> = field(bot, &k.arsenal)?;
         let rules: Gd<Object> = field(&arsenal, &k.recoil_rules)?;
         if !field::<bool>(&rules, &k.enabled)? {
             return None;
         }
-        let slot: Gd<Object> = arsenal.call(&k.current, &[]).try_to().ok()?;
+        let slot: Gd<Object> = crate::held_slot::current(&arsenal).try_to().ok()?;
         let behaviour: Gd<Object> = field(&slot, &k.behaviour)?;
         let def: Gd<Object> = field(&behaviour, &k.def)?;
         let b: Gd<Object> = field(&def, &k.tuning)?;

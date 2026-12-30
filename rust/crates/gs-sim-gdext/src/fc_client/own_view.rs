@@ -58,9 +58,9 @@ names! {
     _base_fov, _f, _fell, _first_person, _held_side, _make_body_motion, _make_first_person, _make_third_person_probe,
     _own_shadow_figure, _scope_breath, _tp_probe, _view_fov_scale, apply, arsenal, attach_body_mesh, avatar,
     chase_view,
-    body_mesh, body_motion, camera, camera_motion, camera_offset, camera_roll, collision_mask, controller, current_def, eye_height,
+    body_mesh, body_motion, camera, camera_motion, camera_offset, camera_roll, collision_mask, controller, eye_height,
     eye_position, figure, first_person, first_person_look_down_back, held, held_side, id,
-    is_alive, is_reloading, look_down_back_override, motor, native, own_body_mode,
+    is_alive, look_down_back_override, motor, native, own_body_mode,
     own_shadow_layers, pitch, pose_skip_enabled, position, recoil_view, reload_hides_body, reset, resolve,
     restore, state, third_person, third_person_mask,
     tunables, view, wall_normal,
@@ -319,11 +319,13 @@ fn reload_hides(player: &Gd<Object>, k: &Names) -> bool {
     let Some(arsenal) = field::<Gd<Object>>(player, &k.arsenal) else {
         return false;
     };
-    if !ask::<bool>(&arsenal, &k.is_reloading, &[]).unwrap_or(false) {
+    if !crate::held_slot::is_reloading(&arsenal) {
         return false;
     }
     let hiding: Option<Array<StringName>> = field(player, &k.reload_hides_body);
-    let id = ask::<Gd<Object>>(&arsenal, &k.current_def, &[])
+    let id = crate::held_slot::current_def(&arsenal)
+        .try_to::<Gd<Object>>()
+        .ok()
         .and_then(|def| field::<StringName>(&def, &k.id));
     hiding
         .zip(id)

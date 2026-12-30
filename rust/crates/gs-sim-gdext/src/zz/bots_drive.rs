@@ -409,8 +409,8 @@ impl Bot {
 
     /// The definition of the weapon in hand (`GSWeaponRig.current_def`).
     pub fn held(&self) -> Option<Gd<Object>> {
-        let mut weapons = object(self.who.get("weapons"))?;
-        object(weapons.call("current_def", &[]))
+        let weapons = object(self.who.get("weapons"))?;
+        object(crate::held_slot::current_def(&weapons))
     }
 
     /// Looks at a place that is nothing to shoot.

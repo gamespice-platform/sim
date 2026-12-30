@@ -131,7 +131,7 @@ impl GSSimZzFrame {
                 || obj(&c, "platform").is_some_and(|mut p| asks(&mut p, "is_input_blocked"));
             let gun = obj(&c, "weapons")
                 .and_then(|w| obj(&w, "arsenal"))
-                .map_or_else(Variant::nil, |mut a| a.call("current_def", &[]));
+                .map_or_else(Variant::nil, |a| crate::held_slot::current_def(&a));
             touch.call("sync", &[busy.to_variant(), gun]);
         }
 

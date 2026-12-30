@@ -275,7 +275,7 @@ impl GSSimZzHands {
 
     /// The grenade armed while held that is in the hand: a charged thrown weapon with a fuse.
     fn fused(&self, arsenal: &mut Gd<Object>) -> Option<Fuse> {
-        let def: Gd<Object> = arsenal.call("current_def", &[]).try_to().ok()?;
+        let def: Gd<Object> = crate::held_slot::current_def(&arsenal).try_to().ok()?;
         if get_int(&def, "fire_mode") != self.rules.charge {
             return None;
         }
@@ -286,15 +286,14 @@ impl GSSimZzHands {
         let params: AnyDictionary = def.get("params").try_to().ok()?;
         let fuse: i64 = read(&params, "fuse_ticks").try_to().unwrap_or_default();
         (fuse > 0).then(|| Fuse {
-            slot: arsenal
-                .call("current_slot", &[])
+            slot: crate::held_slot::current_slot(&arsenal)
                 .try_to()
                 .unwrap_or_default(),
         })
     }
 
     fn hold_of(&self, arsenal: &mut Gd<Object>) -> i64 {
-        let Ok(def) = arsenal.call("current_def", &[]).try_to::<Gd<Object>>() else {
+        let Ok(def) = crate::held_slot::current_def(&arsenal).try_to::<Gd<Object>>() else {
             return 0;
         };
         let Ok(params) = def.get("params").try_to::<AnyDictionary>() else {

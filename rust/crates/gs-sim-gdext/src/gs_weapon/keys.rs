@@ -70,7 +70,7 @@ fn current_id(arsenal: &mut Gd<Object>, k: &Keys) -> StringName {
     if !arsenal.has_method(&k.current) {
         return StringName::default();
     }
-    let slot = arsenal.call(&k.current, &[]).try_to::<Option<Gd<Object>>>();
+    let slot = crate::held_slot::current(arsenal).try_to::<Option<Gd<Object>>>();
     let Some(mut slot) = slot.ok().flatten() else {
         return StringName::default();
     };

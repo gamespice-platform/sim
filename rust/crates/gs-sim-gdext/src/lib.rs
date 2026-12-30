@@ -312,6 +312,7 @@ mod hazards;
 mod health_tag;
 #[cfg(feature = "present")]
 mod held_light;
+mod held_slot;
 #[cfg(all(feature = "deathrun", feature = "doors", feature = "crowd"))]
 mod hide_seek_port;
 mod hit_flinch;

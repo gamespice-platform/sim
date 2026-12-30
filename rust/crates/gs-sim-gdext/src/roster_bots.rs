@@ -66,7 +66,7 @@ names! {
     last_move, last_fire, last_view_lag, last_view_back, last_view_tick, last_view_base, command_row,
     // Its trigger.
     trigger_down, def, charge_requires_min, charge_ticks, tick_rate, authored_tick_rate, _held_ticks,
-    current, fire_mode,
+    fire_mode,
 }
 
 /// The state name of a dead bot's intent and the array method a typed array is written with.
@@ -876,8 +876,10 @@ impl GSSimRosterBots {
 
     fn trigger_of(&self, bot: &Gd<Object>) -> Option<Trigger> {
         let k = &self.k;
-        let mut arsenal = field::<Option<Gd<Object>>>(bot, &k.arsenal).flatten()?;
-        let mut slot: Gd<Object> = arsenal.call(&k.current, &[]).try_to::<Option<_>>().ok()??;
+        let arsenal = field::<Option<Gd<Object>>>(bot, &k.arsenal).flatten()?;
+        let mut slot: Gd<Object> = crate::held_slot::current(&arsenal)
+            .try_to::<Option<_>>()
+            .ok()??;
         match slot.call(&k.fire_mode, &[]).try_to::<i64>().ok()? {
             SEMI | BURST => Some(Trigger::Fresh),
             CHARGE => {

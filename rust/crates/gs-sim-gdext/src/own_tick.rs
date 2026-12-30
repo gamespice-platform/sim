@@ -46,8 +46,8 @@ names! {
     begin_replay, end_replay, _f, position, yaw, pitch, tick, mode, crouch_fraction,
     stand_height, crouch_height, radius, buttons, slot, duplicate_command, sprinting, sprint_can_shoot,
     // The arsenal.
-    is_switching, is_reloading, slots, slot_at, def, id, deploy_ticks, holster_ticks, settle_in_hand,
-    current_slot, current_def, has_slot, ticks_for, disabled, holds_fire, _charge_started, _slots, _current,
+    slot_at, def, id, deploy_ticks, holster_ticks, settle_in_hand,
+    ticks_for, disabled, holds_fire, _charge_started, _slots, _current,
     _next_use_tick, _use_index, _held_ticks, _burst_left, _buffer_until, behaviour,
     charge_ticks, fire_mode, params, fuse_ticks,
     // The scripts.
@@ -624,7 +624,7 @@ impl GSSimOwnTick {
         let seen: i64 = field(p, &k._switch_seen_tick)?;
         if field::<i64>(&command, &k.buttons)? & ATTACK == 0
             || seen < 0
-            || !asks(&arsenal, &k.is_switching)
+            || !crate::held_slot::is_switching(&arsenal)
         {
             return None;
         }
@@ -632,9 +632,8 @@ impl GSSimOwnTick {
         if id.is_empty() {
             return None;
         }
-        let now: i64 = arsenal.call(&k.current_slot, &[]).try_to().ok()?;
-        let slots = arsenal.call(&k.slots, &[]).try_to::<AnyArray>().ok()?;
-        for s in slots.iter_shared().filter_map(|s| s.try_to::<i64>().ok()) {
+        let now: i64 = crate::held_slot::current_slot(&arsenal).try_to().ok()?;
+        for s in crate::held_slot::slots(&arsenal) {
             let Some(def) = self.def_in(&mut arsenal, s) else {
                 continue;
             };
@@ -728,7 +727,9 @@ impl GSSimOwnTick {
         if told >= 0 && on(&k.lane_verify) {
             // A waiting reload or switch has a due tick only the row knows.
             let arsenal: Gd<Object> = field(p, &k.arsenal)?;
-            if !asks(&arsenal, &k.is_reloading) && !asks(&arsenal, &k.is_switching) {
+            if !crate::held_slot::is_reloading(&arsenal)
+                && !crate::held_slot::is_switching(&arsenal)
+            {
                 let script = ask()?;
                 let count = |p: &mut Gd<Object>, name: &StringName| {
                     let n: i64 = field(p, name).unwrap_or(0);
@@ -751,9 +752,9 @@ impl GSSimOwnTick {
         let arsenal = field::<Gd<Object>>(p, &k.arsenal);
         let seen = field(p, &k._switch_seen_tick).unwrap_or(-1_i64);
         match arsenal {
-            Some(mut a) if asks(&a, &k.is_switching) => {
+            Some(a) if crate::held_slot::is_switching(&a) => {
                 if seen < 0 {
-                    let from = a.call(&k.current_slot, &[]);
+                    let from = crate::held_slot::current_slot(&a);
                     put(p, &k._switch_seen_tick, tick);
                     p.set(&k._switch_seen_from, &from);
                 }
@@ -771,18 +772,15 @@ impl GSSimOwnTick {
         if field(p, &k.flag_one_hand) != Some(true) {
             return hand;
         }
-        let Some(mut arsenal) = field::<Gd<Object>>(p, &k.arsenal) else {
+        let Some(arsenal) = field::<Gd<Object>>(p, &k.arsenal) else {
             return hand;
         };
         let mut owned = vec![self.sidearm, self.melee];
         owned.extend(self.thrown());
-        owned.retain(|s| {
-            arsenal
-                .call(&k.has_slot, &[s.to_variant()])
-                .try_to()
-                .unwrap_or(false)
-        });
-        let current = arsenal.call(&k.current_slot, &[]).try_to().unwrap_or(-1);
+        owned.retain(|s| crate::held_slot::has_slot(&arsenal, *s));
+        let current = crate::held_slot::current_slot(&arsenal)
+            .try_to()
+            .unwrap_or(-1);
         restrict(hand.0, hand.1, current, &owned)
     }
 
@@ -830,7 +828,7 @@ impl GSSimOwnTick {
     /// The weapon in hand while it is a grenade with a pin (`FcGrenadeCook.is_pinned`).
     fn pinned(&self, arsenal: &mut Gd<Object>) -> Option<Gd<Object>> {
         let k = &self.k;
-        let def: Gd<Object> = arsenal.call(&k.current_def, &[]).try_to().ok()?;
+        let def: Gd<Object> = crate::held_slot::current_def(&arsenal).try_to().ok()?;
         let charged = field::<i64>(&def, &k.fire_mode)? == FIRE_CHARGE;
         let fused = || {
             field::<VarDictionary>(&def, &k.params).is_some_and(|d| d.contains_key(&k.fuse_ticks))

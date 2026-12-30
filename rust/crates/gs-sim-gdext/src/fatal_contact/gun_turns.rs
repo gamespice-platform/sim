@@ -75,7 +75,7 @@ names!(Keys {
     _keep_previous,
     is_protected,
     used,
-    current_def,
+
     id,
     add_event,
     kind,
@@ -470,7 +470,7 @@ fn say_used(
     fired: &[f64],
     strike: bool,
 ) {
-    let (Some(mut rig), Some(mut arsenal)) = (
+    let (Some(mut rig), Some(arsenal)) = (
         held::<Object>(player, &k.weapons),
         held::<Object>(player, &k.arsenal),
     ) else {
@@ -478,7 +478,7 @@ fn say_used(
     };
     let (seq, kind) = (rig.get(&k.fire_seq), rig.get(&k.fire_kind));
     if strike {
-        let def = arsenal.call(&k.current_def, &[]).try_to::<Option<Obj>>();
+        let def = crate::held_slot::current_def(&arsenal).try_to::<Option<Obj>>();
         let weapon = def
             .ok()
             .flatten()

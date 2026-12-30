@@ -23,7 +23,7 @@ names!(Names {
     _held_code, _held_code_new,
     // Its gun model, weapons, arsenal and figure.
     _id, _weapon, hide_while_switching, on_switching, on_reloading, on_aiming, on_charge, on_inspect, fire_seq,
-    fire_kind, current_def, id, is_switching, is_reloading, view_model, inspect_fraction, current, def, attachments,
+    fire_kind, id, view_model, inspect_fraction, def, attachments,
     state, _mesh, set_support_node, sprites,
     // The end of its present.
     position, _crest_level, _crest, _respawn_hidden, respawn_at, _respawn_since_ms, _hold_for_respawn, beacon,
@@ -354,13 +354,13 @@ fn gun_of(player: &Script, wrap: i64, k: &Names) -> Gun {
         && let Some(weapons) = field::<Script>(player, &k.weapons)
         && let Some(arsenal) = field::<Script>(player, &k.arsenal)
     {
-        let def: Option<Script> = ask(&arsenal, &k.current_def, &[]);
+        let def: Option<Script> = crate::held_slot::current_def(&arsenal).try_to().ok();
         return Gun {
             id: def.and_then(|d| field(&d, &k.id)).unwrap_or_default(),
             seq: whole(&weapons, &k.fire_seq) % wrap.max(1),
             kind: whole(&weapons, &k.fire_kind),
-            switching: ask(&arsenal, &k.is_switching, &[]).unwrap_or(false),
-            reloading: ask(&arsenal, &k.is_reloading, &[]).unwrap_or(false),
+            switching: crate::held_slot::is_switching(&arsenal),
+            reloading: crate::held_slot::is_reloading(&arsenal),
         };
     }
     Gun {
@@ -653,7 +653,7 @@ fn carried_code(player: &Script, k: &Names) -> i64 {
     let Some(arsenal) = field::<Script>(player, &k.arsenal) else {
         return 0;
     };
-    let slot = arsenal.clone().call(&k.current, &[]);
+    let slot = crate::held_slot::current(&arsenal);
     let def = match slot.try_to::<Script>() {
         Ok(s) => s.get(&k.def),
         Err(_) => Variant::nil(),

@@ -46,7 +46,7 @@ names! {
     // Its row and weapons.
     gate_stale, gate_rev, guard_linked, owns_regen, lane, lane_tick, arsenal, slot, hands_rev,
     _lane_push, _buttons, _wanted, _prev, _cool, role, ads_button, _previous_command, view_model, clock_waits,
-    lane_rules, current_slot, buttons,
+    lane_rules, buttons,
     // Its controller, motor and tunables.
     motor, tunables, revision, state, batch_dirty, yaw, pitch, sprint_can_shoot,
     // The map, its mechanics and the light.
@@ -694,7 +694,7 @@ fn stands_open(k: &Names, r: &Enrolled, map: Option<&Gd<Object>>, thrown: i64) -
         return false;
     }
     let cooks = object(p, &k.arsenal)
-        .and_then(|mut a| a.call(&k.current_slot, &[]).try_to::<i64>().ok())
+        .and_then(|a| crate::held_slot::current_slot(&a).try_to::<i64>().ok())
         == Some(thrown);
     let dry = |name: &StringName| {
         object(p, name).is_some_and(|m| {
