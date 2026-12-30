@@ -28,6 +28,8 @@ const DONE: &str = "BATCH_DONE";
 const TOLD: i64 = 3;
 /// `GSFpsMotorBatch._MOVED_LOOPS`.
 const MOVED_LOOPS: i64 = 8;
+/// `GSFpsMotorBatch.ROSTER_OPENS_BODIES`.
+const FLAG_BODIES: i64 = 1;
 /// Values of a whole row (`_IN`), its columns before the extra ones, and the clocks after them.
 const ROW_IN: usize = 55;
 const ROW_COLS: usize = 12;
@@ -79,6 +81,13 @@ crate::names::names!(Keys {
     _fill_ok,
     native_fill,
     batch_prepare,
+    _before_ok,
+    _use_steady,
+    opens_bodies,
+    native_events,
+    _out_from,
+    _out_to,
+    _applied_row,
 });
 
 #[derive(GodotClass)]
@@ -144,6 +153,52 @@ impl GSSimMotorRows {
         crate::calls::hit("GSSimMotorRows.starts");
         self.motor_script = Some(motor.instance_id());
         self.state_script = Some(state.instance_id());
+    }
+
+    /// `start`, once the batch's switches are read: an empty loop of `delta` seconds. `event_slots`: whether a tick
+    /// event may read a resident row (`GSFpsTickEvents.native_slots`); `strides`: a row's answer with its state and
+    /// without.
+    #[func]
+    fn begin(&self, mut batch: Obj, delta: f64, event_slots: bool, strides: Vector2i) {
+        crate::calls::hit("GSSimMotorRows.begin");
+        let (k, n) = (&self.k, &self.n);
+        let on = |name: &StringName| field::<bool>(&batch, name).unwrap_or(false);
+        let before = event_slots && on(&k._before_ok);
+        let finish = on(&k._use_finish);
+        let flags = if on(&k._use_steady) && finish && self.whole(&batch, &k._meta_len) == 4 {
+            [
+                (on(&k.opens_bodies), FLAG_BODIES),
+                (on(&k.native_events), FLAG_EVENTS),
+                (before, FLAG_BEFORE),
+            ]
+            .iter()
+            .map(|(set, bit)| if *set { *bit } else { 0 })
+            .sum::<i64>()
+        } else {
+            -1
+        };
+        let stride = if on(&k._use_states) && !finish {
+            strides.x
+        } else {
+            strides.y
+        };
+        let turn = self.whole(&batch, &k._loop) + 1;
+        put(&mut batch, &k._before_slots, before);
+        put(&mut batch, &k._delta, delta);
+        for (name, value) in [
+            (&k._loop_flags, flags),
+            (&k._stride, i64::from(stride)),
+            (&n._count, 0),
+            (&k._out_from, 0),
+            (&k._out_to, 0),
+            (&k._applied_row, -1),
+            (&k._loop, turn),
+        ] {
+            put(&mut batch, name, value);
+        }
+        if let Some(mut native) = self.native(&batch) {
+            native.bind_mut().begin();
+        }
     }
 
     /// `add`: a new row for `motor`'s tick of `state`, with its start run; the row.
