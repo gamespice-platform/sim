@@ -1,6 +1,7 @@
 //! The kill view's rows of the players the batch cannot read (mirrors, lent cameras, a state a script wrote): the walk
 //! and the twelve aux floats (fc_kill_pov.gd's slot layout).
 
+use godot::classes::Engine;
 use godot::prelude::*;
 
 use super::{alive, as_object, float, int, object};
@@ -81,7 +82,7 @@ impl GSSimFcKillviewRows {
             let fov = fov_of(&mut kill_pov, &p);
             let aux = aux_of(&mut kill_pov, Some(p.clone()));
             if kill_pov.get("_tick_read").booleanize() {
-                kill_pov.call("_tick_roll", &[]);
+                roll(&mut kill_pov);
                 let key = p.instance_id().to_i64();
                 let kept = kill_pov.get("_tick_aux");
                 kept.call("set", &[key.to_variant(), aux.to_variant()]);
@@ -98,6 +99,15 @@ impl GSSimFcKillviewRows {
                 ],
             );
         }
+    }
+}
+
+/// Drops the readings kept for an earlier physics frame.
+fn roll(kill_pov: &mut Gd<Object>) {
+    let frame = Engine::singleton().get_physics_frames() as i64;
+    if int(&kill_pov.get("_tick_frame")) != frame {
+        kill_pov.set("_tick_frame", &frame.to_variant());
+        kill_pov.get("_tick_aux").call("clear", &[]);
     }
 }
 

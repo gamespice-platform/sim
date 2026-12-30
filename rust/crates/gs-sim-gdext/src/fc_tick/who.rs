@@ -10,13 +10,24 @@ use crate::stock::Stock;
 
 static GAME: Stock = Stock::new(
     "fc_game.gd",
-    &["team_of", "teams", "player_ids", "current_tick"],
+    &[
+        "team_of",
+        "teams",
+        "player_ids",
+        "current_tick",
+        "players",
+        "player_for",
+    ],
 );
-static PLAYER: Stock = Stock::new("fc_player.gd", &["muzzle_position"]);
+static PLAYER: Stock = Stock::new("fc_player.gd", &["muzzle_position", "is_alive"]);
 const TEAM_OF: u32 = 1;
 const TEAMS: u32 = 2;
 const IDS: u32 = 4;
 const TICK: u32 = 8;
+const PLAYERS: u32 = 16;
+const PLAYER_FOR: u32 = 32;
+const MUZZLE: u32 = 1;
+const IS_ALIVE: u32 = 2;
 
 /// The game's tick.
 pub(crate) fn tick(game: &mut Gd<Object>) -> i64 {
@@ -56,6 +67,30 @@ fn sorted_ids(game: &Gd<Object>) -> Array<i64> {
         .unwrap_or_default();
     ids.sort_unstable();
     ids.into_iter().collect()
+}
+
+/// Every player, in the order they joined; a list of the caller's own.
+pub(crate) fn players(game: &mut Gd<Object>) -> Variant {
+    if GAME.own(game) & PLAYERS != 0 {
+        return game.call("players", &[]);
+    }
+    game.get("_players").call("values", &[])
+}
+
+/// Player `id`.
+pub(crate) fn player_of(game: &mut Gd<Object>, id: i64) -> Option<Gd<Object>> {
+    if GAME.own(game) & PLAYER_FOR != 0 {
+        return as_object(&game.call("player_for", &[id.to_variant()]));
+    }
+    super::player(&game.get("_players"), id)
+}
+
+/// Whether `player` lives.
+pub(crate) fn living(player: &mut Gd<Object>) -> bool {
+    if PLAYER.own(player) & IS_ALIVE != 0 {
+        return player.call("is_alive", &[]).booleanize();
+    }
+    super::alive(player)
 }
 
 /// The side of player `id`, 0 without one.
@@ -132,7 +167,7 @@ pub(crate) fn eye_height() -> f64 {
 
 /// Where a player's shots start: the view when it has one, as the arsenal is given that one.
 pub(crate) fn muzzle(player: &mut Gd<Object>) -> Vector3 {
-    if PLAYER.own(player) != 0 {
+    if PLAYER.own(player) & MUZZLE != 0 {
         return vec3(&player.call("muzzle_position", &[]));
     }
     stock_muzzle(player)

@@ -38,9 +38,7 @@ impl GSSimFcClientBits {
             object(&setup, name).is_some_and(|mut o| o.call(method, &[]).booleanize())
         };
         let away = player.as_mut().is_some_and(|p| {
-            !p.call("is_alive", &[]).booleanize()
-                || asks("killcam", "is_playing")
-                || asks("killview", "is_active")
+            !super::who::living(p) || asks("killcam", "is_playing") || asks("killview", "is_active")
         });
         if let Some(mut keys) = object(&setup, "_fire_keys") {
             keys.call(

@@ -23,7 +23,7 @@ fn basis_yaw_deg(node: &Variant) -> f64 {
 fn seat_of(client: &Gd<Object>) -> Option<VarDictionary> {
     let mut player = object(client, "player")?;
     let vehicles = object(&object(client, "game")?, "vehicles")?;
-    if !player.call("is_alive", &[]).booleanize() {
+    if !super::who::living(&mut player) {
         return None;
     }
     let seated = vehicles.get("seated").try_to::<VarDictionary>().ok()?;
@@ -88,7 +88,7 @@ impl GSSimFcVehicleView {
         let vehicle = held_seat
             .as_ref()
             .and_then(|held| held.get("vehicle"))
-            .and_then(|instance| as_object(&vehicles.call("find", &[instance])));
+            .and_then(|instance| super::fleet::find(&mut vehicles, &instance));
         let camera = object(&client, "player").and_then(|player| {
             player
                 .get("camera")

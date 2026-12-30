@@ -537,14 +537,17 @@ impl GSSimFcPlayersCall {
             && self.demo_leaves(k, &now, &classes)
             && part(&game, &k._hull_grid, &k.files_alone, &[]).booleanize()
         {
-            let args = [
-                tick.to_variant(),
-                delta.to_variant(),
-                game.get(&k.map),
-                hull_world,
-                game.get(&k._protect_anchor),
-            ];
-            as_object(&part(&game, &k._roster_turn, &k.ready, &args))
+            held::<Object>(&game, &k._roster_turn).and_then(|mut turn| {
+                let anchors = game.get(&k._protect_anchor);
+                super::turn_start::begin(
+                    &mut turn,
+                    tick,
+                    delta,
+                    &game.get(&k.map),
+                    hull_world,
+                    anchors,
+                )
+            })
         } else {
             None
         };

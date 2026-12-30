@@ -48,7 +48,7 @@ impl GSSimFcWorldBits {
     #[func]
     fn any_arsenal(&self, mut game: Gd<Object>) -> Option<Gd<Object>> {
         crate::calls::hit("GSSimFcWorldBits.any_arsenal");
-        let players = game.call("players", &[]);
+        let players = super::who::players(&mut game);
         let players = players.try_to::<AnyArray>().ok()?;
         let first = players.iter_shared().next()?;
         object(&as_object(&first)?, "arsenal")

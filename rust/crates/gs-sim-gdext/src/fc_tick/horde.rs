@@ -117,8 +117,7 @@ pub(super) fn note(horde: &mut Gd<Object>, game: &Gd<Object>) -> Option<Gd<GSSim
 
 /// The motor rows a script wrote after the batch (a respawn), brought up to date. False when there was none.
 fn push_stale(game: &Gd<Object>) -> bool {
-    game.clone()
-        .call("players", &[])
+    super::who::players(&mut game.clone())
         .try_to::<AnyArray>()
         .is_ok_and(|players| GSSimFcChores {}.push_stale(players))
 }

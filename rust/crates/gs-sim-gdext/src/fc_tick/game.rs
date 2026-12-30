@@ -33,7 +33,7 @@ impl GSSimFcTickGame {
             let Some(mut who) = player(&players, id) else {
                 continue;
             };
-            if !who.call("is_alive", &[]).booleanize() {
+            if !super::who::living(&mut who) {
                 continue;
             }
             let Some(state) = path(&who, &["controller", "state"]) else {

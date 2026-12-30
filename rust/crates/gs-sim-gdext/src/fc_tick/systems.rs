@@ -270,6 +270,6 @@ pub(super) fn drops(drops: &mut Gd<Object>, tick: &Variant, takers: Variant) {
     else {
         return;
     };
-    let reads = reads.call("ready", &[]);
+    let reads = super::bot_world::made(&mut reads).to_variant();
     native.call("tick", &[drops.to_variant(), reads, tick.clone(), takers]);
 }

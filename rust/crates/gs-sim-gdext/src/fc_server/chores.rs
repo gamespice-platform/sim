@@ -38,10 +38,7 @@ fn seated(owner: &Gd<Object>) -> VarDictionary {
 
 /// One riding bot's row. The crew's mind, and what a bot that may no longer ride does, are the owner's own methods.
 fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarArray) {
-    let Ok(vehicle) = owner
-        .call("vehicle_of_player", &[id.to_variant()])
-        .try_to::<Gd<Object>>()
-    else {
+    let Some(vehicle) = crate::fc_tick::fleet::of_player(owner, id) else {
         return;
     };
     let Ok(held) = seated(owner)
@@ -85,7 +82,7 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
     if !game.get(cvar).booleanize() {
         // The cvar went off with the bot aboard: it gets out. A vehicle too fast or too high to leave is braked
         // meanwhile, or the last command would hold its throttle down.
-        let player = game.call("player_for", &[id.to_variant()]);
+        let player = crate::fc_tick::who::player_of(&mut game, id).to_variant();
         owner.call("toggle", &[player]);
         if drives && seated(owner).contains_key(id) {
             let mut stop = command.clone();
@@ -113,7 +110,7 @@ fn aboard(owner: &mut Gd<Object>, id: i64, command: &Gd<Object>, rows: &mut VarA
         return;
     };
     if made.get("leave").is_some_and(|v| v.booleanize()) {
-        let player = game.call("player_for", &[id.to_variant()]);
+        let player = crate::fc_tick::who::player_of(&mut game, id).to_variant();
         owner.call("toggle", &[player]);
         return;
     }

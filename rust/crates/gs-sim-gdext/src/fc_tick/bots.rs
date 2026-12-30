@@ -90,7 +90,7 @@ impl GSSimFcBotTick {
         let (Some(mut game), Some(bot)) = (game, bot) else {
             return self.stand_one(mind);
         };
-        let players = one_of(&game.call("players", &[]), &bot);
+        let players = one_of(&super::who::players(&mut game), &bot);
         let out = varray![&Variant::nil()].to_variant();
         self.open_probe();
         if let Some(mut world) = self.tick_world(&game, tick)

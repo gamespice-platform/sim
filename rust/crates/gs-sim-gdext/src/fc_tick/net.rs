@@ -5,11 +5,20 @@ use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 
 use super::asks::{snapshot_due, wants_pull};
+use super::bot_commands::count_at;
 use super::{as_object, int, object};
 
 const DUE: i64 = 1;
 const SKIP_IDLE: i64 = 2;
 const HOLD: i64 = 4;
+
+/// The roster's native pull, made on the first tick; `None` when gs-sim lacks it.
+fn pull_native(roster: &mut Gd<Object>) -> Option<Gd<Object>> {
+    object(roster, "_native").or_else(|| {
+        let missing = roster.get("_missing").booleanize();
+        (!missing).then(|| as_object(&roster.call("make_native", &[])))?
+    })
+}
 
 /// The peer that plays as `session`, 0 for a bot.
 pub(super) fn peer_of(bridge: &Gd<Object>, session: i64) -> i64 {
@@ -98,7 +107,7 @@ impl GSSimFcTickNet {
             }
         }
         if taken > 0 {
-            phases.call("tally", &[snapshots.to_variant(), true.to_variant()]);
+            count_at(&mut phases, "native_calls", snapshots, 1);
         }
         taken + alone
     }
@@ -115,7 +124,7 @@ impl GSSimFcTickNet {
         timer_scale: f64,
         wire: Variant,
     ) -> (Option<PackedInt32Array>, i64) {
-        let Some(mut native) = as_object(&roster.call("ready", &[])) else {
+        let Some(mut native) = pull_native(roster) else {
             return (None, 0);
         };
         if nets.is_empty() {

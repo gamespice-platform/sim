@@ -137,7 +137,7 @@ impl GSSimFcKillviewTick {
         if due_only && self.available(&mut native) {
             left = self.take(&game, &ring, &pov, &mut native, at, cursor);
         }
-        let left = left.unwrap_or_else(|| game.call("players", &[]));
+        let left = left.unwrap_or_else(|| super::who::players(&mut game));
         GSSimFcKillviewRows {}.record(
             server, pov, left, at.turns, at.turn, due_only, ring, at.time, cursor,
         );

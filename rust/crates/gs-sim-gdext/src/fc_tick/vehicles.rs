@@ -5,7 +5,7 @@ use godot::builtin::AnyArray;
 use godot::classes::ClassDb;
 use godot::prelude::*;
 
-use super::{alive, as_object, float, int, object, player, vec3};
+use super::{alive, as_object, fleet, float, int, object, player, vec3};
 
 const WALK_SECONDS: f64 = 15.0;
 const REST_SECONDS: f64 = 20.0;
@@ -43,8 +43,8 @@ impl GSSimFcTickVehicles {
         answer_asks(&mut owner, &mut game);
         let seated = owner.get("seated");
         let mounts = owner.get("mounts");
-        let players = game.call("players", &[]);
-        let vehicles = owner.call("all_vehicles", &[]);
+        let players = super::who::players(&mut game);
+        let vehicles = fleet::all(&mut owner);
         let out = rides.call(
             "ride",
             &[
@@ -66,8 +66,7 @@ impl GSSimFcTickVehicles {
         }
         if let Ok(left) = out.at(0).try_to::<AnyArray>() {
             for id in left.iter_shared() {
-                if let Some(vehicle) =
-                    as_object(&owner.call("vehicle_of_player", std::slice::from_ref(&id)))
+                if let Some(vehicle) = fleet::of_player(&mut owner, int(&id))
                     && let Some(mut ride) = object(&spawner, "ride")
                 {
                     let name = StringName::from(int(&id).to_string().as_str());
@@ -112,8 +111,8 @@ impl GSSimFcTickVehicles {
         ) else {
             return;
         };
-        let vehicles = owner.call("all_vehicles", &[]);
-        let players = game.call("players", &[]);
+        let vehicles = fleet::all(&mut owner);
+        let players = super::who::players(&mut game);
         let lost = rides.call(
             "strays",
             &[vehicles, players, owner.get("seated"), air.get("area")],
@@ -166,7 +165,7 @@ impl GSSimFcTickVehicles {
             return;
         };
         run.call("advance", &[delta.to_variant()]);
-        let vehicles = owner.call("all_vehicles", &[]);
+        let vehicles = fleet::all(&mut owner);
         let fast = run.call("moving", &[vehicles]);
         if fast.call("is_empty", &[]).booleanize() {
             return;
@@ -184,7 +183,7 @@ impl GSSimFcTickVehicles {
         let Some(mut crowd) = object(&people, "_crowd") else {
             return;
         };
-        let players = game.call("players", &[]);
+        let players = super::who::players(&mut game);
         let pair = crowd.call("on_foot", &[players, owner.get("seated")]);
         let Ok(pair) = pair.try_to::<AnyArray>() else {
             return;
@@ -198,7 +197,7 @@ impl GSSimFcTickVehicles {
             let instance = run
                 .get("hit_vehicles")
                 .call("get", std::slice::from_ref(&at));
-            let Some(mut vehicle) = as_object(&owner.call("find", &[instance])) else {
+            let Some(mut vehicle) = fleet::find(&mut owner, &instance) else {
                 continue;
             };
             let driver = vehicle.call("driver", &[]).to_string();
@@ -279,10 +278,10 @@ fn answer_asks(owner: &mut Gd<Object>, game: &mut Gd<Object>) {
         if one.len() < 2 {
             continue;
         }
-        let Some(mut who) = as_object(&game.call("player_for", &[one.at(0)])) else {
+        let Some(mut who) = super::who::player_of(game, int(&one.at(0))) else {
             continue;
         };
-        if !who.call("is_alive", &[]).booleanize() {
+        if !super::who::living(&mut who) {
             continue;
         }
         let verb = match int(&one.at(1)) {
@@ -337,7 +336,7 @@ fn walk_bots(
     if !(ride || drive) || super::asks::frozen(game) {
         return;
     }
-    let vehicles = owner.call("all_vehicles", &[]);
+    let vehicles = fleet::all(owner);
     let Ok(ids) = super::who::ids(game).try_to::<AnyArray>() else {
         return;
     };
@@ -351,7 +350,7 @@ fn walk_bots(
     let tick = super::who::tick(game);
 
     // The one bot whose turn it is.
-    let chooses = owner.call("is_bot", &[id.to_variant()]).booleanize()
+    let chooses = fleet::is_bot(owner, game, id)
         && !owner
             .get("seated")
             .call("has", &[id.to_variant()])

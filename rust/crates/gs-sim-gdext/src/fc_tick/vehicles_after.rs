@@ -22,8 +22,8 @@ pub(super) fn run(walk: &GSSimFcTickVehicles, owner: &Gd<Object>, delta: f64, sh
         return;
     }
     let mut owner = owner.clone();
-    let vehicles = owner.call("all_vehicles", &[]);
-    let players = game.call("players", &[]);
+    let vehicles = super::fleet::all(&mut owner);
+    let players = super::who::players(&mut game);
     if let (Ok(seated), Ok(players), Ok(rows)) = (
         owner.get("seated").try_to::<AnyDictionary>(),
         players.try_to::<AnyArray>(),
@@ -80,7 +80,7 @@ pub(super) fn shoot(owner: &Gd<Object>, shots: Variant) {
     {
         walls = air.call("world_rid", &[]);
     }
-    let vehicles = owner.clone().call("all_vehicles", &[]);
+    let vehicles = super::fleet::all(&mut owner.clone());
     let struck = Callable::from_object_method(owner, "_struck");
     rides.call(
         "shoot",

@@ -37,7 +37,7 @@ impl GSSimFcTeamFollow {
             if object(&body, "body_mesh").is_none() {
                 continue;
             }
-            if !body.call("is_alive", &[]).booleanize() {
+            if !super::who::living(&mut body) {
                 left = true;
                 continue;
             }

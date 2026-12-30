@@ -68,7 +68,7 @@ impl GSSimFcClientFrame {
         let Some(controller) = object(&player, "controller") else {
             return;
         };
-        let alive = player.call("is_alive", &[]).booleanize();
+        let alive = super::who::living(&mut player);
         let came_back = alive && !client.get("_was_alive").booleanize();
         client.set("_was_alive", &alive.to_variant());
         if !came_back {
