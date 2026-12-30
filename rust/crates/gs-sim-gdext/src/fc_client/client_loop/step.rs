@@ -6,7 +6,7 @@ use godot::prelude::*;
 use super::tick_cost::GSSimFcTickCost;
 use super::{Inner, Script, ask, tell, usec, yes};
 use crate::fc_client::offline_bots;
-use crate::fc_tick::who;
+use crate::fc_tick::{killview_solo, who};
 use crate::names::{alive, read};
 use crate::roster_tick::put;
 
@@ -156,8 +156,7 @@ impl Inner {
         tell(&game, &k.tick, &[commands]);
         self.probe.add("game_tick", started);
         if let Some(view) = alive::<Object>(client, &k.solo_killview) {
-            let at = who::tick(&mut game.clone()).to_variant();
-            tell(&view, &k.tick, &[at]);
+            killview_solo::advance(&view, who::tick(&mut game.clone()));
         }
     }
 

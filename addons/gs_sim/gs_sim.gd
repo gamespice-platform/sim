@@ -20,6 +20,8 @@ const MODULES := {
 	&"killview": &"GSSimKillViewTrack",
 	&"killview_batch": &"GSSimKillViewBatch",
 	&"killview_eyes": &"GSSimKillViewEyes",
+	&"killcam_clock": &"GSSimKillcam",
+	&"killview_solo": &"GSSimKillViewSolo",
 	&"killcam_stage": &"GSSimKillcamStage",
 	&"killcam_rows": &"GSSimKillcamRows",
 	&"killcam_poses": &"GSSimKillcamPoses",

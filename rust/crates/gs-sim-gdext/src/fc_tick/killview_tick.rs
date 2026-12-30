@@ -11,6 +11,7 @@ use super::bot_commands::{count, count_at};
 use super::killview::GSSimFcKillviewRows;
 use super::probe::Probe;
 use super::{as_object, float, global, int, object, path, player, table};
+use crate::killview::GSSimKillViewEyes;
 use crate::killview_batch::GSSimKillViewBatch;
 use crate::stock::Stock;
 
@@ -25,6 +26,8 @@ const TRACK: &str = "GSSimKillViewTrack";
 const RECORD_TICK: u32 = 1;
 const RECORD: u32 = 2;
 static SERVER: Stock = Stock::new("fc_killview_server.gd", &["record_tick", "record"]);
+/// gs-replay's own server, whose `eyes_fn` gives the eyes.
+static PLAIN: Stock = Stock::new("gs_killview_server.gd", &["record"]);
 
 /// One player's row in the batch and the objects it is read from; dropping it untracks.
 struct Row {
@@ -119,8 +122,10 @@ impl GSSimFcKillviewTick {
         let game = object(&server, "game");
         let (true, Some(mut game)) = (enabled, game) else {
             // A server without a game records what its `eyes_fn` gives.
-            if let Some(mut eyes) = object(&server, "_eyes") {
-                eyes.call("tick", &[server.to_variant(), at.time.to_variant()]);
+            let eyes =
+                object(&server, "_eyes").and_then(|eyes| eyes.try_cast::<GSSimKillViewEyes>().ok());
+            if let (Some(eyes), Ok(plain)) = (eyes, server.try_cast::<RefCounted>()) {
+                eyes.bind().tick(plain, at.time);
             }
             return;
         };
@@ -345,8 +350,27 @@ pub(super) fn run(
     probe.lap("kv_collect", lap);
 }
 
+/// `server.record(time)`: every due eye now, whichever tick it is; only a server with a `record` of its own is asked.
+pub(super) fn record_now(server: &Gd<Object>, time: f64) {
+    let native = object(server, "_native")
+        .and_then(|native| native.try_cast::<GSSimFcKillviewTick>().ok())
+        .filter(|_| SERVER.own(server) & RECORD == 0);
+    if let Some(native) = native {
+        native.bind().record(server.clone(), time);
+        return;
+    }
+    let eyes = object(server, "_eyes")
+        .and_then(|eyes| eyes.try_cast::<GSSimKillViewEyes>().ok())
+        .filter(|_| PLAIN.own(server) == 0);
+    if let (Some(eyes), Ok(plain)) = (eyes, server.clone().try_cast::<RefCounted>()) {
+        eyes.bind().tick(plain, time);
+    } else {
+        server.clone().call("record", &[time.to_variant()]);
+    }
+}
+
 /// Whether a kill's view has run its seconds after the kill, so a clip can be cut.
-fn clip_due(server: &Gd<Object>, now: f64) -> bool {
+pub(super) fn clip_due(server: &Gd<Object>, now: f64) -> bool {
     let Some(ring) = object(server, "ring") else {
         return true;
     };

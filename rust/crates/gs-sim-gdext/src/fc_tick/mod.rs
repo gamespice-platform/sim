@@ -34,6 +34,7 @@ mod horde;
 mod hulls;
 mod input;
 mod killview;
+pub(crate) mod killview_solo;
 mod killview_tick;
 mod late;
 mod launch;

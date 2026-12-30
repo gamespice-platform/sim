@@ -375,3 +375,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 370 | `GSSimPropTick.give_away(players, sides, side, live, left, late, few, remote)`: Prop Hunt's last props marked, from the round's numbers; `GSSimStandIns.picks(spots, at, near, kind, bad, snug)`: `pool` as scored copies of the places |
 | 371 | `GSSimCourseTick.close` marks an admin-helped run itself and calls the player's `_on_admin_help` only when the state's modifiers change (was `_admin_help` every helped tick) |
 | 372 | `GSSimShotFrame.voice(fx, stream, at, extra_db, falloff)`: one sound of a shot on a voice of its shooter, level, reach and pitch; `eject(fx, port, profile, speed_scale, size_scale, follow)`: a spent case out of the port, held or flying. Fewer script calls a shot |
+| 373 | `GSSimKillcam` and `GSSimKillViewSolo`: GameSpice Replay's killcam clock, kill view frame and solo kill view tick, with no script step |

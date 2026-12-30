@@ -346,6 +346,8 @@ mod interest;
 mod interp;
 #[cfg(feature = "present")]
 mod kill_lens;
+#[cfg(feature = "killview")]
+mod killcam_clock;
 #[cfg(all(
     feature = "figure",
     feature = "killview",

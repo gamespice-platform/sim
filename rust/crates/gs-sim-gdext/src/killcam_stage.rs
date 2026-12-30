@@ -157,7 +157,7 @@ impl GSSimKillcamRing {
 
     /// The two frames around [param time] and the way between them, {time, a, b, alpha}; {} when empty.
     #[func]
-    fn sample(&self, time: f64) -> VarDictionary {
+    pub(crate) fn sample(&self, time: f64) -> VarDictionary {
         crate::calls::hit("GSSimKillcamRing.sample");
         let mut out = VarDictionary::new();
         let (Some(first), Some(last)) = (self.frames.front(), self.frames.back()) else {
@@ -181,13 +181,13 @@ impl GSSimKillcamRing {
     }
 
     #[func]
-    fn oldest(&self) -> f64 {
+    pub(crate) fn oldest(&self) -> f64 {
         crate::calls::hit("GSSimKillcamRing.oldest");
         self.frames.front().map_or(0.0, |f| f.0)
     }
 
     #[func]
-    fn newest(&self) -> f64 {
+    pub(crate) fn newest(&self) -> f64 {
         crate::calls::hit("GSSimKillcamRing.newest");
         self.frames.back().map_or(0.0, |f| f.0)
     }

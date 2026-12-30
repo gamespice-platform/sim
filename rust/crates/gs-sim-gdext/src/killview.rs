@@ -121,7 +121,7 @@ impl GSSimKillViewEyes {
     /// One tick of [param server] (a `GSKillViewServer`): its `eyes_fn` asked for every eye at [param time], each
     /// recorded into its ring. The number recorded.
     #[func]
-    fn tick(&self, mut server: Gd<RefCounted>, time: f64) -> i32 {
+    pub(crate) fn tick(&self, mut server: Gd<RefCounted>, time: f64) -> i32 {
         crate::calls::hit("GSSimKillViewEyes.tick");
         let k = &self.n;
         let Some(rules) = crate::names::held::<Object>(&server, &k.rules) else {
