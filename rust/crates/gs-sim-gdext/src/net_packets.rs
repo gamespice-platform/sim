@@ -3,13 +3,16 @@
 //! subclasses still read, validate and handle in script.
 
 use crate::game_frame::obj as object;
-use crate::net_glue::{add, fail, fail_with, flag, int, len, success, whole};
+use crate::net_glue::{add, fail, fail_with, flag, int, success, whole};
+use crate::net_say;
 use godot::classes::Time;
 use godot::prelude::*;
 
 /// `GSNetMessageRegistry.MAX_BODY_BITS`.
 const MAX_BODY_BITS: i64 = 1 << 24;
-const ID_BITS: i64 = 32;
+pub(crate) const ID_BITS: i64 = 32;
+/// `GSNetMessage.Delivery.RELIABLE`.
+const RELIABLE: i64 = 0;
 /// `GSNetMessage.Direction`.
 const TO_CLIENT: i64 = 0;
 const TO_SERVER: i64 = 1;
@@ -129,13 +132,13 @@ fn read_snapshot(
     };
     received(&mut stats, size, 1);
     note_probe(probe, &name("snapshot"), false, size);
-    let tick = reader.call("read_uint", &[32.to_variant()]);
-    let count = reader.call("read_uint", &[12.to_variant()]);
-    if !reader.call("ok", &[]).booleanize() {
+    let head = net_say::read(reader, |r| (r.read_bits(32), r.read_bits(12)));
+    let Some((tick, count)) = head else {
         stats.call("note_decode_failure", &[]);
         let code = "parse".to_variant();
         return fail(result, &code, "Truncated snapshot header.");
-    }
+    };
+    let (tick, count) = (tick.to_variant(), count.to_variant());
     let me = manager.to_variant();
     let applied = receive.call("admit", &[me.clone(), tick.clone()]);
     if !applied.is_nil() {
@@ -344,7 +347,7 @@ impl GSSimNetPackets {
             note_probe(&mut probe, &name("schema"), false, size);
             return success(&mut result, &false.to_variant());
         }
-        note_probe(&mut probe, &message.call("type_name", &[]), false, size);
+        note_probe(&mut probe, &net_say::type_name(&message), false, size);
         messages.call("dispatch", &[message]);
         success(&mut result, &true.to_variant())
     }
@@ -377,11 +380,16 @@ impl GSSimNetPackets {
         if !field(&encoded, "ok").booleanize() {
             return encoded;
         }
-        let payload = writer.call("to_bytes", &[]);
-        let size = len(&payload);
-        let kind = message.call("type_name", &[]);
-        let delivery = messages.call("delivery_of", std::slice::from_ref(&kind));
-        send.call("call", &[peer.to_variant(), payload, delivery]);
+        let payload = net_say::to_bytes(&mut writer);
+        let size = payload.len() as i64;
+        let kind = net_say::type_name(&message);
+        let known = entry(&messages.get("_by_name"), &kind);
+        let delivery = if known.is_nil() {
+            RELIABLE.to_variant()
+        } else {
+            field(&known, "delivery")
+        };
+        send.call("call", &[peer.to_variant(), payload.to_variant(), delivery]);
         sent(&mut stats, size, 1, 1);
         note_probe(&mut probe, &kind, true, size);
         success(&mut result, &size.to_variant())
@@ -402,13 +410,13 @@ impl GSSimNetPackets {
             registry.call("seal", &[]);
         }
         let parse = "parse".to_variant();
-        let id = reader.call("read_uint", &[ID_BITS.to_variant()]);
-        let bits = int(&reader.call("read_varint", &[]));
-        if !reader.call("ok", &[]).booleanize() {
+        let head = net_say::read(&mut reader, |r| (r.read_bits(ID_BITS), r.read_varint()));
+        let Some((id, bits)) = head else {
             return fail(&mut result, &parse, "Truncated message header.");
-        }
+        };
+        let id = id.to_variant();
         let body = if bits <= MAX_BODY_BITS {
-            reader.call("take_bits", &[bits.to_variant()])
+            net_say::take_bits(&mut reader, bits)
         } else {
             Variant::nil()
         };
@@ -478,7 +486,7 @@ impl GSSimNetPackets {
         if message.is_nil() {
             return;
         }
-        let kind = message.call("type_name", &[]);
+        let kind = net_say::type_name(&message);
         let known = entry(&registry.get("_by_name"), &kind);
         if known.is_nil() {
             return;

@@ -4,7 +4,6 @@
 
 use std::cell::{Cell, RefCell};
 
-use godot::builtin::AnyArray;
 use godot::classes::{Engine, FileAccess, Time};
 use godot::prelude::*;
 
@@ -83,15 +82,11 @@ fn quit(server: &Gd<Object>, why: &str) {
 
 /// The players on this server that are not in its own process.
 fn remote(server: &Gd<Object>) -> i64 {
-    let Some(mut host) = object(server, "_server") else {
+    let Some(host) = object(server, "_server") else {
         return 0;
     };
-    let Ok(sessions) = host.call("sessions", &[]).try_to::<AnyArray>() else {
-        return 0;
-    };
-    sessions
-        .iter_shared()
-        .filter_map(|session| session.try_to::<Gd<Object>>().ok())
+    crate::session_list::all(&host)
+        .iter()
         .filter(|session| !session.get("local").booleanize())
         .count() as i64
 }

@@ -45,21 +45,13 @@ impl GSSimRoundModule {
     #[func]
     fn note_pings(module: Obj) {
         crate::calls::hit("GSSimRoundModule.note_pings");
-        let (Some(world), Some(mut server)) = (obj(&module, "game"), obj(&module, "server")) else {
+        let (Some(world), Some(server)) = (obj(&module, "game"), obj(&module, "server")) else {
             return;
         };
         let Ok(players) = world.get("players").try_to::<VarDictionary>() else {
             return;
         };
-        let sessions = server.call("playing_sessions", &[]);
-        let count = sessions
-            .call("size", &[])
-            .try_to::<i64>()
-            .unwrap_or_default();
-        for i in 0..count {
-            let Ok(session) = sessions.call("get", &[i.to_variant()]).try_to::<Obj>() else {
-                continue;
-            };
+        for session in crate::session_list::playing(&server) {
             let userid = session.get("userid").try_to::<i64>().unwrap_or_default();
             let who = players
                 .get(&StringName::from(format!("u{userid}").as_str()))

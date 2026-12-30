@@ -281,14 +281,12 @@ impl GSSimGameFrame {
         if since < 1.0 {
             return;
         }
-        let Some(mut server) = obj(&host, "_server") else {
+        let Some(server) = obj(&host, "_server") else {
             return;
         };
-        let sessions = server.call("sessions", &[]).try_to::<AnyArray>();
-        let remote = sessions.is_ok_and(|all| {
-            all.iter_shared()
-                .any(|s| held(&s).is_some_and(|s| !flag(&s, "local")))
-        });
+        let remote = crate::session_list::all(&server)
+            .iter()
+            .any(|session| !flag(session, "local"));
         let alone = if remote {
             0.0
         } else {

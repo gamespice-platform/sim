@@ -527,6 +527,8 @@ mod net_pull_states;
 mod net_pull_views;
 #[cfg(feature = "net_core")]
 mod net_rest;
+
+mod net_say;
 #[cfg(feature = "net_pack")]
 mod net_sync;
 #[cfg(feature = "net_core")]
@@ -598,6 +600,7 @@ mod run_rows;
 #[cfg(feature = "runs")]
 mod runs;
 mod server_frame;
+mod session_list;
 #[cfg(feature = "present")]
 mod shot_crowd;
 #[cfg(feature = "present")]

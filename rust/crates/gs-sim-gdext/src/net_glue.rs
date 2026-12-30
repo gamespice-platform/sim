@@ -701,25 +701,27 @@ impl GSSimNetGlue {
         &self,
         mut registry: Gd<Object>,
         mut message: Gd<Object>,
-        writer: Variant,
+        mut writer: Gd<Object>,
         mut writer_type: Gd<Object>,
         mut result: Gd<Object>,
         code_invalid: Variant,
     ) -> Variant {
         crate::calls::hit("GSSimNetGlue.encode");
-        let name = message.call("type_name", &[]);
+        let name = crate::net_say::type_name(&message.to_variant());
         let id = id_in(&mut registry, &name);
         if id < 0 {
             let said = format!("Message type '{name}' is not registered.");
             return fail(&mut result, &code_invalid, &said);
         }
-        let body = writer_type.call("new", &[]);
-        message.call("write", std::slice::from_ref(&body));
-        if prop(&body, "overflowed").booleanize() {
+        let Ok(mut body) = writer_type.call("new", &[]).try_to::<Gd<Object>>() else {
+            return fail(&mut result, &code_invalid, "No GSNetWriter.");
+        };
+        message.call("write", &[body.to_variant()]);
+        if flag(&body, "overflowed") {
             let said = format!("Message '{name}' is too large to encode.");
             return fail(&mut result, &code_invalid, &said);
         }
-        registry.call("_frame", &[writer, id.to_variant(), body]);
+        crate::net_say::frame(&mut writer, id, crate::net_packets::ID_BITS, &mut body);
         success(&mut result, &id.to_variant())
     }
 }
@@ -759,6 +761,7 @@ fn apply_built(
     let counts = at(r, 2).to::<PackedInt32Array>();
     let send = manager.get("send_fn");
     let stats = manager.get("stats");
+    let kind = StringName::from("snapshot").to_variant();
     for index in 0..len(&payloads) {
         let payload = at(&payloads, index).to::<PackedByteArray>();
         let size = payload.len() as i64;
@@ -770,14 +773,9 @@ fn apply_built(
         manager.set("largest_part_bytes", &largest.to_variant());
         net_tables::note_packet(&mut budget, &peer, size);
         let count = counts.as_slice().get(index as usize).copied().unwrap_or(0);
-        stats.call("note_sent", &[size.to_variant(), count.to_variant()]);
-        probe.call(
-            "note",
-            &[
-                StringName::from("snapshot").to_variant(),
-                cost_out.clone(),
-                size.to_variant(),
-            ],
-        );
+        if let Ok(mut stats) = stats.try_to::<Gd<Object>>() {
+            crate::net_packets::sent(&mut stats, size, 1, i64::from(count));
+        }
+        crate::net_packets::note_probe(probe, &kind, cost_out.booleanize(), size);
     }
 }

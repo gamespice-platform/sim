@@ -9,6 +9,7 @@ use godot::classes::Time;
 use godot::prelude::*;
 use gs_sim_snapshot::Reader;
 
+use crate::net_say;
 use crate::net_tables::identity as identity_of;
 
 use super::server_roster::{queue_one, reconcile_one};
@@ -265,7 +266,7 @@ impl GSSimNetReceive {
             if seen.len() > SEEN_TICKS_KEPT {
                 seen.pop_front();
             }
-            stats.call("note_snapshot", &[tick.to_variant()]);
+            net_say::note_snapshot(&mut stats, tick);
         }
         let receiving = int(&manager, "_receiving_tick");
         let applied = int(&manager, "_applied_snapshot_tick");
@@ -281,11 +282,14 @@ impl GSSimNetReceive {
             if let (Some(mut interpolator), Some(mut clock)) =
                 (member(&manager, "interpolator"), member(&manager, "clock"))
             {
-                interpolator.call("note_arrival", &[]);
-                let rtt = stats.call("rtt_percentile", &[0.5.to_variant()]);
+                net_say::note_timing(&mut interpolator, "note_arrival", &[]);
+                let rtt = net_say::rtt_percentile(&stats, 0.5).to_variant();
                 clock.call("sync_from_server", &[tick.to_variant(), rtt]);
-                let received = clock.call("received_tick", &[]);
-                interpolator.call("note_lateness", &[tick.to_variant(), received]);
+                let late = [
+                    tick.to_variant(),
+                    net_say::received_tick(&clock).to_variant(),
+                ];
+                net_say::note_timing(&mut interpolator, "note_lateness", &late);
             }
         }
         Variant::nil()
@@ -342,10 +346,8 @@ impl GSSimNetReceive {
             let held = identity_of(&mut registry, &net_id.to_variant());
             let Some(identity) = object(&held) else {
                 // Not spawned yet or already despawned; the body cannot be skipped without its declarations.
-                if !registry
-                    .call("was_recently_removed", &[net_id.to_variant()])
-                    .booleanize()
-                {
+                let removed = registry.get("_recently_removed");
+                if !removed.call("has", &[net_id.to_variant()]).booleanize() {
                     manager.call("_note_unknown_entity", &[net_id.to_variant()]);
                 }
                 return true.to_variant();

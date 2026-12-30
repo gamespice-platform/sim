@@ -293,18 +293,13 @@ impl GSSimZzRules {
     #[func]
     fn note_pings(module: Obj) {
         crate::calls::hit("GSSimZzRules.note_pings");
-        let (Some(world), Some(mut server)) = (obj(&module, "game"), obj(&module, "server")) else {
+        let (Some(world), Some(server)) = (obj(&module, "game"), obj(&module, "server")) else {
             return;
         };
         let Ok(players) = world.get("players").try_to::<VarDictionary>() else {
             return;
         };
-        let sessions = server.call("playing_sessions", &[]);
-        let count = int(&sessions.call("size", &[]));
-        for i in 0..count {
-            let Ok(session) = sessions.call("get", &[i.to_variant()]).try_to::<Obj>() else {
-                continue;
-            };
+        for session in crate::session_list::playing(&server) {
             let id = format!("u{}", int(&session.get("userid")));
             let who = players
                 .get(&StringName::from(id.as_str()).to_variant())
