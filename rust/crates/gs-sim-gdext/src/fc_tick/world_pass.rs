@@ -179,7 +179,7 @@ pub(super) fn advance_toys(game: Gd<Object>, delta: f64) {
         return;
     }
     horde::push_toys(&game, &mut toys);
-    toys.call("advance", &[delta.to_variant()]);
+    crate::toy_box::advance(&mut toys, delta);
 }
 
 /// The tick's shots against the toys: the shot goes on as if the toy were not there, so a ball is never cover.

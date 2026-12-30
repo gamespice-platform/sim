@@ -13,6 +13,8 @@ use crate::fc_prop_guns::GSSimFcPropGuns;
 use crate::stock::Stock;
 
 static PROJECTILES: Stock = Stock::new("fc_projectiles.gd", &["tick"]);
+/// The prop spawner's `advance` is a clock and nothing else.
+static SPAWNER: Stock = Stock::new("gs_prop_spawner.gd", &["advance"]);
 static PROPS: Stock = Stock::new("fc_props.gd", &["tick"]);
 
 /// Whether a class of the game's own ticks `of` itself: the stock scripts of these have no `tick`.
@@ -65,7 +67,12 @@ pub(super) fn props(props: &mut Gd<Object>, delta: f64) {
 fn advance_props(props: &Gd<Object>, delta: f64) {
     GSSimFcWorld {}.answer_props(props.clone());
     if let Some(mut spawner) = object(props, "spawner") {
-        spawner.call("advance", &[delta.to_variant()]);
+        if SPAWNER.own(&spawner) != 0 {
+            spawner.call("advance", &[delta.to_variant()]);
+        } else {
+            let now = float(&spawner.get("_now")) + delta;
+            spawner.set("_now", &now.to_variant());
+        }
     }
     let guns = |name: &str| props.get(name).try_to::<AnyDictionary>().ok();
     let (Some(game), Some(phys), Some(grav)) = (

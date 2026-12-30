@@ -45,6 +45,24 @@ impl GSSimToySwings {
             _ => None,
         }
     }
+
+    pub(crate) fn spin_of(&self, row: i64) -> Vector3 {
+        let slot = usize::try_from(row).ok().and_then(|i| self.rows.get(i));
+        slot.and_then(Option::as_ref)
+            .map_or(Vector3::ZERO, |row| g(row.swing.spin))
+    }
+
+    pub(crate) fn set_spin(&mut self, row: i64, spin: Vector3) {
+        if let Some(swing) = self.swing(row) {
+            swing.spin = v(spin);
+        }
+    }
+
+    pub(crate) fn add_torque(&mut self, row: i64, torque: Vector3) {
+        if let Some(swing) = self.swing(row) {
+            swing.torque = v(g(swing.torque) + torque);
+        }
+    }
 }
 
 #[godot_api]
@@ -147,5 +165,31 @@ impl GSSimToySwings {
         if let Some(at) = self.swing(row).and_then(|s| Self::part(s, which)) {
             *at = v(value);
         }
+    }
+}
+
+/// `GSSimToyTicker`: a node that turns the toys of a [`GSSimToySwings`] every physics tick, at its place in the tree.
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct GSSimToyTicker {
+    swings: Option<Gd<GSSimToySwings>>,
+}
+
+#[godot_api]
+impl INode for GSSimToyTicker {
+    fn physics_process(&mut self, delta: f64) {
+        if let Some(swings) = &self.swings {
+            GSSimToySwings::step(swings.clone(), delta);
+        }
+    }
+}
+
+#[godot_api]
+impl GSSimToyTicker {
+    /// The toys to turn from now on.
+    #[func]
+    fn drive(&mut self, swings: Gd<GSSimToySwings>) {
+        crate::calls::hit("GSSimToyTicker.drive");
+        self.swings = Some(swings);
     }
 }

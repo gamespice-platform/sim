@@ -33,7 +33,6 @@ struct Extra {
     radius: StringName,
     stand: StringName,
     crouch: StringName,
-    push_all: StringName,
 }
 
 impl Extra {
@@ -46,7 +45,6 @@ impl Extra {
             radius: n("radius"),
             stand: n("stand_height"),
             crouch: n("crouch_height"),
-            push_all: n("push_all"),
         }
     }
 }
@@ -233,15 +231,7 @@ impl GSSimDeathrunWatch {
             radii.push(radius);
             heights.push(height);
         }
-        toys.call(
-            &self.x.push_all,
-            &[
-                feet.to_variant(),
-                velocities.to_variant(),
-                radii.to_variant(),
-                heights.to_variant(),
-            ],
-        );
+        crate::toy_box::push_all(&mut toys, &feet, &velocities, &radii, &heights);
     }
 }
 

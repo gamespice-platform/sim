@@ -3,7 +3,7 @@
 
 use crate::names::{held, names, read};
 use crate::zz_survivor::is_alive;
-use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary, vslice};
+use godot::builtin::{AnyArray, AnyDictionary, VarArray, VarDictionary};
 use godot::classes::{Node3D, RigidBody3D};
 use godot::prelude::*;
 
@@ -37,7 +37,6 @@ names!(Keys {
     // A toy.
     body,
     def,
-    push_all,
 });
 
 /// The people of one push: the four lists `GSPropBodyBox.push_all` takes.
@@ -57,18 +56,16 @@ impl Rows {
         self.heights.push(height);
     }
 
-    fn push(self, mut toys: Gd<Object>, k: &Keys) {
+    fn push(self, mut toys: Gd<Object>) {
         if self.feet.is_empty() {
             return;
         }
-        toys.call(
-            &k.push_all,
-            vslice![
-                PackedVector3Array::from(self.feet),
-                PackedVector3Array::from(self.velocities),
-                PackedFloat64Array::from(self.radii),
-                PackedFloat64Array::from(self.heights)
-            ],
+        crate::toy_box::push_all(
+            &mut toys,
+            &PackedVector3Array::from(self.feet),
+            &PackedVector3Array::from(self.velocities),
+            &PackedFloat64Array::from(self.radii),
+            &PackedFloat64Array::from(self.heights),
         );
     }
 }
@@ -110,7 +107,7 @@ impl GSSimZzWalkers {
                 height,
             );
         }
-        rows.push(toys, k);
+        rows.push(toys);
     }
 
     /// Every living zombie on the move of `npcs` (`GSNpcInstance`) against `toys`.
@@ -131,7 +128,7 @@ impl GSSimZzWalkers {
                 );
             }
         }
-        rows.push(toys, &self.k);
+        rows.push(toys);
     }
 
     /// Whether any of `toys` (`GSPropBody`) goes at `floor_speed` or faster.

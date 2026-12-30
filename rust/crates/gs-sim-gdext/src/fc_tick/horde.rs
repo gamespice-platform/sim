@@ -161,16 +161,16 @@ pub(super) fn push_toys(game: &Gd<Object>, toys: &mut Gd<Object>) {
     if !walkers.bind_mut().note_walkers(state.clone(), stand, duck) && push_stale(game) {
         walkers.bind_mut().note_walkers(state, stand, duck);
     }
-    let args = {
+    let (feet, velocities, heights) = {
         let walkers = walkers.bind();
-        [
-            walkers.walker_feet().to_variant(),
-            walkers.walker_velocities().to_variant(),
-            PackedFloat64Array::from([radius]).to_variant(),
-            walkers.walker_heights().to_variant(),
-        ]
+        (
+            walkers.walker_feet(),
+            walkers.walker_velocities(),
+            walkers.walker_heights(),
+        )
     };
-    toys.call("push_all", &args);
+    let radii = PackedFloat64Array::from([radius]);
+    crate::toy_box::push_all(toys, &feet, &velocities, &radii, &heights);
 }
 
 /// The first toy along each pellet, nearer than any wall (`wall_mask`), pushed as gs-props' `shot` does.

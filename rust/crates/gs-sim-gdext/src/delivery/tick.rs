@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use godot::builtin::{AnyArray, AnyDictionary, VarArray, vslice};
+use godot::builtin::{AnyArray, AnyDictionary, VarArray};
 use godot::classes::{Node3D, RigidBody3D, VehicleWheel3D};
 use godot::prelude::*;
 use gs_sim_road::{forward_of, right_of};
@@ -569,9 +569,7 @@ impl GSSimDeliveryTick {
             PackedFloat64Array::from([WALKER_RADIUS]),
             PackedFloat64Array::from([WALKER_HEIGHT]),
         );
-        toys.call("push_all", vslice![feet, velocities, radii, heights])
-            .try_to::<i64>()
-            .unwrap_or(0)
+        crate::toy_box::push_all(&mut toys, &feet, &velocities, &radii, &heights)
     }
 
     /// What a trip meets for the first time in a stretch, paid in `chaos` (snow, rain, wind, storm, fog). True when

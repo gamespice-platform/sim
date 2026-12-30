@@ -48,7 +48,6 @@ names!(
     pitch,
     points,
     position,
-    push_all,
     radius,
     reveal_paid,
     reveal_ready_at,
@@ -169,13 +168,7 @@ impl GSSimPropTick {
         if feet.is_empty() {
             return;
         }
-        let rows = [
-            feet.to_variant(),
-            velocities.to_variant(),
-            radii.to_variant(),
-            heights.to_variant(),
-        ];
-        toys.call(&self.n.push_all, &rows);
+        crate::toy_box::push_all(&mut toys, &feet, &velocities, &radii, &heights);
     }
 
     /// Who of [param side] stood still until a taunt is due at [param now]. Keeps [param taunts]' own clocks (gs-props'

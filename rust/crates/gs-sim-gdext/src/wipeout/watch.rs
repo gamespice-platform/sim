@@ -59,7 +59,6 @@ struct Names {
     teleport_at: StringName,
     checkpoint_at: StringName,
     in_finish: StringName,
-    push_all: StringName,
     weapons: StringName,
     flashlight_ready: StringName,
     player_id: StringName,
@@ -92,7 +91,6 @@ impl Names {
             teleport_at: n("teleport_at"),
             checkpoint_at: n("checkpoint_at"),
             in_finish: n("in_finish"),
-            push_all: n("push_all"),
             weapons: n("weapons"),
             flashlight_ready: n("flashlight_ready"),
             player_id: n("player_id"),
@@ -450,14 +448,12 @@ impl GSSimWipeoutWatch {
         if feet.is_empty() {
             return;
         }
-        toys.call(
-            &k.push_all,
-            &[
-                PackedVector3Array::from(feet).to_variant(),
-                PackedVector3Array::from(velocities).to_variant(),
-                PackedFloat64Array::from(radii).to_variant(),
-                PackedFloat64Array::from(heights).to_variant(),
-            ],
+        crate::toy_box::push_all(
+            &mut toys,
+            &PackedVector3Array::from(feet),
+            &PackedVector3Array::from(velocities),
+            &PackedFloat64Array::from(radii),
+            &PackedFloat64Array::from(heights),
         );
     }
 }

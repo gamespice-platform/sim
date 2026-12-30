@@ -38,12 +38,10 @@ struct Names {
     holster_was_held: StringName,
     mode: StringName,
     position: StringName,
-    push_all: StringName,
     radius: StringName,
     ready_at: StringName,
     ready_in: StringName,
     remove_modifier: StringName,
-    stand_all: StringName,
     stand_height: StringName,
     state: StringName,
     tunables: StringName,
@@ -74,12 +72,10 @@ impl Default for Names {
             holster_was_held: n("holster_was_held"),
             mode: n("mode"),
             position: n("position"),
-            push_all: n("push_all"),
             radius: n("radius"),
             ready_at: n("ready_at"),
             ready_in: n("ready_in"),
             remove_modifier: n("remove_modifier"),
-            stand_all: n("stand_all"),
             stand_height: n("stand_height"),
             state: n("state"),
             tunables: n("tunables"),
@@ -255,19 +251,18 @@ impl GSSimMurderTick {
                 self.grounded.push(feet);
             }
         }
-        let (stand, push) = (self.n.stand_all.clone(), self.n.push_all.clone());
         if !self.grounded.is_empty() {
             let feet = PackedVector3Array::from(self.grounded.as_slice());
-            toys.call(&stand, &[feet.to_variant(), mass.to_variant()]);
+            crate::toy_box::stand_all(&mut toys, &feet, mass);
         }
         if !self.feet.is_empty() {
-            let rows = [
-                PackedVector3Array::from(self.feet.as_slice()).to_variant(),
-                PackedVector3Array::from(self.velocities.as_slice()).to_variant(),
-                PackedFloat64Array::from(self.radii.as_slice()).to_variant(),
-                PackedFloat64Array::from(self.heights.as_slice()).to_variant(),
-            ];
-            toys.call(&push, &rows);
+            crate::toy_box::push_all(
+                &mut toys,
+                &PackedVector3Array::from(self.feet.as_slice()),
+                &PackedVector3Array::from(self.velocities.as_slice()),
+                &PackedFloat64Array::from(self.radii.as_slice()),
+                &PackedFloat64Array::from(self.heights.as_slice()),
+            );
         }
     }
 

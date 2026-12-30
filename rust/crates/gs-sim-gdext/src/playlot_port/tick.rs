@@ -354,7 +354,7 @@ impl GSSimPlaylotTick {
         let mut velocities = PackedVector3Array::new();
         let mut radii = PackedFloat64Array::new();
         let mut heights = PackedFloat64Array::new();
-        let mut grounded = Vec::new();
+        let mut grounded = PackedVector3Array::new();
         for (_, row) in players.iter_shared() {
             let Some(player) = object(&row) else {
                 continue;
@@ -391,31 +391,9 @@ impl GSSimPlaylotTick {
         if feet.is_empty() {
             return;
         }
-        if toys.has_method("push_all") {
-            toys.call(
-                "push_all",
-                &[
-                    feet.to_variant(),
-                    velocities.to_variant(),
-                    radii.to_variant(),
-                    heights.to_variant(),
-                ],
-            );
-        } else {
-            for at in 0..feet.len() {
-                toys.call(
-                    "push_from",
-                    &[
-                        feet[at].to_variant(),
-                        velocities[at].to_variant(),
-                        radii[at].to_variant(),
-                        heights[at].to_variant(),
-                    ],
-                );
-            }
-        }
-        for at in grounded {
-            toys.call("stand_on", &[at.to_variant(), mass.to_variant()]);
+        crate::toy_box::push_all(&mut toys, &feet, &velocities, &radii, &heights);
+        if !grounded.is_empty() {
+            crate::toy_box::stand_all(&mut toys, &grounded, mass);
         }
     }
 

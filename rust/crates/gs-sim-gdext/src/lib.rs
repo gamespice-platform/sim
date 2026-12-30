@@ -947,6 +947,7 @@ mod tier;
 mod timer;
 mod timer_port;
 #[cfg(feature = "present")]
+mod toy_box;
 mod toy_knocks;
 #[cfg(all(feature = "grid2d", feature = "present"))]
 mod toy_push;

@@ -243,7 +243,7 @@ fn toys(game: &mut Obj, delta: f64) {
     let mask = game.call("world_mask", &[]);
     let with = [toys.to_variant(), game.to_variant(), mask];
     part(game, "prop_carry", "advance", &with);
-    toys.call("advance", &[delta.to_variant()]);
+    crate::toy_box::advance(&mut toys, delta);
     roll_survivors(game, delta);
 }
 

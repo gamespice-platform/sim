@@ -9,23 +9,23 @@ use gs_sim_math::Vec3;
 use gs_sim_present::shoves::{Person, impulse};
 
 /// A loose toy pushed here.
-const LOOSE: u8 = 1;
+pub(crate) const LOOSE: u8 = 1;
 /// A toy whose own script takes the push.
-const SCRIPTED: u8 = 2;
+pub(crate) const SCRIPTED: u8 = 2;
 /// A toy that takes a person's weight.
-const BEARS: u8 = 4;
+pub(crate) const BEARS: u8 = 4;
 /// A ball light enough to be kicked off the floor.
-const LIGHT: u8 = 8;
+pub(crate) const LIGHT: u8 = 8;
 /// A toy on a hinge, moved by its angle and never asleep.
-const DRIVEN: u8 = 16;
+pub(crate) const DRIVEN: u8 = 16;
 /// How many numbers `rests` has a toy.
 const REST_FIELDS: usize = 7;
 
-struct Toy {
-    node: Gd<Node3D>,
-    body: Option<Gd<RigidBody3D>>,
-    kind: u8,
-    radius: f64,
+pub(crate) struct Toy {
+    pub(crate) node: Gd<Node3D>,
+    pub(crate) body: Option<Gd<RigidBody3D>>,
+    pub(crate) kind: u8,
+    pub(crate) radius: f64,
     /// How far over its middle a push lands (a pin tips).
     tip: f64,
     /// The cells its node and its body were in at the last `refresh`.
@@ -33,32 +33,63 @@ struct Toy {
     /// Where the script found it at rest for good.
     settled: Option<Vector3>,
     /// Where it was this tick.
-    at: Vector3,
-    rest: Rest,
+    pub(crate) at: Vector3,
+    pub(crate) rest: Rest,
 }
 
 /// What the box's tick remembers of a toy: `GSPropBodyBox`'s `_calm` and `_rested`, and the toy's `still_for`.
 #[derive(Clone, Copy, Default)]
-struct Rest {
+pub(crate) struct Rest {
     /// Seconds it has been nearly still, for being at rest somewhere and for being put to sleep.
-    calm: f64,
+    pub(crate) calm: f64,
     still_for: f64,
-    rested: Option<Vector3>,
+    pub(crate) rested: Option<Vector3>,
     /// The height it was placed at.
-    home_y: f64,
+    pub(crate) home_y: f64,
 }
 
 /// When the box's tick loses a toy and when it puts one to sleep.
-struct Bounds {
-    delta: f64,
-    kill_y: f64,
-    fall_limit: f64,
-    sleep_after: f64,
+pub(crate) struct Bounds {
+    pub(crate) delta: f64,
+    pub(crate) kill_y: f64,
+    pub(crate) fall_limit: f64,
+    pub(crate) sleep_after: f64,
 }
 
 impl Toy {
+    pub(crate) fn new(
+        node: Gd<Node3D>,
+        body: Gd<RigidBody3D>,
+        kind: u8,
+        radius: f64,
+        tip: f64,
+        rest: Rest,
+    ) -> Self {
+        Self {
+            node,
+            body: Some(body),
+            kind,
+            radius,
+            tip,
+            cells: None,
+            settled: None,
+            at: Vector3::ZERO,
+            rest,
+        }
+    }
+
+    /// Notes the cells of `size` metres it is in now.
+    pub(crate) fn look(&mut self, size: f64) {
+        self.cells = self.live_body().map(|body| {
+            [
+                cell(v(self.node.get_global_position()), size),
+                cell(v(body.get_global_position()), size),
+            ]
+        });
+    }
+
     /// The script's `_settled`, for a body that sleeps.
-    fn is_settled(&self, kill_y: f64) -> bool {
+    pub(crate) fn is_settled(&self, kill_y: f64) -> bool {
         self.kind & DRIVEN == 0
             && self.rest.calm >= 0.3
             && f64::from(self.at.y) >= kill_y
@@ -66,7 +97,7 @@ impl Toy {
     }
 
     /// Whether the script's `_lost` would lose it where it is.
-    fn is_lost(&self, bounds: &Bounds) -> bool {
+    pub(crate) fn is_lost(&self, bounds: &Bounds) -> bool {
         let y = f64::from(self.at.y);
         let floor = self
             .rest
@@ -78,7 +109,7 @@ impl Toy {
     }
 
     /// The script's tick of a toy that is not lost: its rest, then its sleep. True when it is awake after it.
-    fn tend(&mut self, bounds: &Bounds) -> bool {
+    pub(crate) fn tend(&mut self, bounds: &Bounds) -> bool {
         let Some(mut body) = self.live_body().cloned() else {
             return false;
         };
@@ -115,13 +146,13 @@ impl Toy {
     }
 
     /// Its moving part, while both it and the toy are still there.
-    fn live_body(&self) -> Option<&Gd<RigidBody3D>> {
+    pub(crate) fn live_body(&self) -> Option<&Gd<RigidBody3D>> {
         self.body
             .as_ref()
             .filter(|b| b.is_instance_valid() && self.node.is_instance_valid())
     }
 
-    fn around(&self, (cx, cz): (i64, i64)) -> bool {
+    pub(crate) fn around(&self, (cx, cz): (i64, i64)) -> bool {
         self.cells.is_some_and(|cells| {
             cells
                 .iter()
@@ -130,7 +161,7 @@ impl Toy {
     }
 
     /// The script's `GSPropBody.push_from`, prefilter included.
-    fn push(&self, person: &Person, scale: f64) -> bool {
+    pub(crate) fn push(&self, person: &Person, scale: f64) -> bool {
         let Some(body) = self.live_body() else {
             return false;
         };
@@ -159,7 +190,7 @@ impl Toy {
     }
 }
 
-fn cell(at: Vec3, size: f64) -> (i64, i64) {
+pub(crate) fn cell(at: Vec3, size: f64) -> (i64, i64) {
     (cell_of(at.x, size), cell_of(at.z, size))
 }
 
@@ -242,12 +273,7 @@ impl GSSimToyPush {
         }
         self.cell = size;
         for toy in self.toys.iter_mut().flatten() {
-            toy.cells = toy.live_body().map(|body| {
-                [
-                    cell(v(toy.node.get_global_position()), size),
-                    cell(v(body.get_global_position()), size),
-                ]
-            });
+            toy.look(size);
         }
     }
 
