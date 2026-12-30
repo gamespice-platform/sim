@@ -24,7 +24,7 @@ impl GSSimWeaponCycle {
     /// a weapon's cycle. [param style] is `bolt`, `pump` or `slide`, [param lift_degrees] how far its handle turns up,
     /// [param worked] when the firing hand works the handle, [param heard] how many of the two sounds were sent.
     #[func]
-    fn work(
+    pub(crate) fn work(
         style: StringName,
         lift_degrees: f64,
         worked: bool,
@@ -58,7 +58,7 @@ impl GSSimWeaponCycle {
 
     /// The part called [param name] in [param weapon]: [param kept] while it still is that part.
     #[func]
-    fn worked_part(
+    pub(crate) fn worked_part(
         weapon: Gd<Node3D>,
         kept: Option<Gd<Node3D>>,
         name: StringName,
@@ -82,7 +82,7 @@ impl GSSimWeaponCycle {
     /// goes in [param holder]'s space. [param points]: slide axis, turn pivot, hold point.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn draw_part(
+    pub(crate) fn draw_part(
         mut part: Gd<Node3D>,
         holder: Gd<Node3D>,
         rest: Transform3D,
@@ -119,7 +119,7 @@ impl GSSimWeaponCycle {
 
     /// [param aim] turned about [param about] and brought toward the eye by [param amount] of the cycle's cant.
     #[func]
-    fn cant(pump: bool, amount: f64, about: Vector3, aim: Transform3D) -> Transform3D {
+    pub(crate) fn cant(pump: bool, amount: f64, about: Vector3, aim: Transform3D) -> Transform3D {
         crate::calls::hit("GSSimWeaponCycle.cant");
         gt(canted(pump, amount, v3(about), &xf(aim)))
     }

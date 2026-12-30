@@ -5,7 +5,7 @@ mod net_dual;
 mod net_handshake;
 mod net_meter;
 mod net_screen;
-mod view_lens;
+pub(crate) mod view_lens;
 
 use godot::classes::MultiplayerPeer;
 use godot::classes::multiplayer_peer::TransferMode;

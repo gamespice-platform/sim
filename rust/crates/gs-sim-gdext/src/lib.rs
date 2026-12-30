@@ -755,6 +755,8 @@ mod players;
 mod pool;
 #[cfg(feature = "pose")]
 mod pose;
+#[cfg(feature = "world_hold")]
+mod pose_frame;
 #[cfg(all(feature = "arms", feature = "world_hold"))]
 mod posed_box;
 #[cfg(feature = "predict")]
@@ -825,6 +827,8 @@ mod roster_turn;
 mod roster_walk;
 #[cfg(feature = "route")]
 mod route;
+#[cfg(feature = "world_hold")]
+mod scope_glass;
 #[cfg(feature = "rank")]
 mod score_table;
 #[cfg(all(feature = "motor", feature = "players", feature = "events"))]
@@ -959,6 +963,8 @@ mod vehicle_people;
 mod vehicle_port;
 #[cfg(feature = "vehicle")] // for vehicle_game's by-name reads
 mod view_follow;
+#[cfg(all(feature = "world_hold", feature = "net_history"))]
+mod view_frame;
 mod view_hand;
 #[cfg(feature = "world_hold")]
 mod view_hands;

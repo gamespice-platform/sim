@@ -11,7 +11,7 @@ use crate::world_hold::gt;
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimWeaponPose {
-    pose: WeaponPose,
+    pub(crate) pose: WeaponPose,
 }
 
 #[godot_api]

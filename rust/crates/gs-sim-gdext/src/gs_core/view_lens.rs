@@ -15,6 +15,23 @@ fn lens_scale(camera: f64, hands: f64) -> f64 {
     (camera.to_radians() * 0.5).tan() / (hands.to_radians() * 0.5).tan()
 }
 
+/// Lenses `model`, a direct child of `camera` (no lens without one).
+pub(crate) fn place(
+    model: &mut Gd<Node3D>,
+    camera: Option<&Gd<Camera3D>>,
+    hands: f64,
+    depth_comp: f64,
+    extra_z: f64,
+) {
+    let k = camera.map_or(1.0, |c| lens_scale(f64::from(c.get_fov()), hands)) as f32;
+    model.set_scale(Vector3::new(k, k, 1.0));
+    // A wider hands lens shrinks the gun, so pull it in. Sized at the reference field of view, not the camera's,
+    // or zooming through the sights would move the gun.
+    let size = camera.map_or(1.0, |_| lens_scale(REFERENCE_FOV, hands));
+    let pull = ((size - 1.0) * REFERENCE_DEPTH * depth_comp).max(-MAX_PULL_IN);
+    model.set_position(Vector3::new(0.0, 0.0, (-pull + extra_z) as f32));
+}
+
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimViewLens {}
@@ -32,14 +49,6 @@ impl GSSimViewLens {
         extra_z: f64,
     ) {
         crate::calls::hit("GSSimViewLens.apply");
-        let k = camera
-            .as_ref()
-            .map_or(1.0, |c| lens_scale(f64::from(c.get_fov()), hands)) as f32;
-        model.set_scale(Vector3::new(k, k, 1.0));
-        // A wider hands lens shrinks the gun, so pull it in. Sized at the reference field of view, not the camera's,
-        // or zooming through the sights would move the gun.
-        let size = camera.map_or(1.0, |_| lens_scale(REFERENCE_FOV, hands));
-        let pull = ((size - 1.0) * REFERENCE_DEPTH * depth_comp).max(-MAX_PULL_IN);
-        model.set_position(Vector3::new(0.0, 0.0, (-pull + extra_z) as f32));
+        place(&mut model, camera.as_ref(), hands, depth_comp, extra_z);
     }
 }
