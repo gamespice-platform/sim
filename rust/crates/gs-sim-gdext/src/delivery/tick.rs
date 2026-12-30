@@ -10,8 +10,9 @@ use godot::prelude::*;
 use gs_sim_road::{forward_of, right_of};
 
 use super::slosh::GSSimTankSlosh;
-use crate::names::{held, names, read, write};
+use crate::names::{held, names, read, read_array, read_dict, write};
 use crate::road::GSSimRoad;
+use crate::road_conditions::unit;
 use crate::vehicle::{v3, vector};
 use crate::vehicle_haul::{GSSimBridgeDecks, GSSimTrailerRoll};
 
@@ -95,6 +96,12 @@ names!(Keys {
     wind_at,
     road_native,
     decks,
+    doc,
+    segment_of,
+    ice,
+    gravel,
+    checkpoints,
+    boulder_sites,
 });
 
 /// The rules the tick reads, taken from the config once a tick.
@@ -122,6 +129,7 @@ struct Rules {
     boulders: bool,
     trigger: f64,
     cooldown: f64,
+    boulder_chance: f64,
 }
 
 impl Rules {
@@ -161,6 +169,7 @@ impl Rules {
             boulders: config.get("boulders_enabled").try_to().unwrap_or(false),
             trigger: n("boulder_trigger_distance"),
             cooldown: n("boulder_cooldown_seconds"),
+            boulder_chance: n("boulder_chance"),
         }
     }
 }
@@ -231,7 +240,90 @@ struct Route {
     sites: Vec<Site>,
 }
 
+/// The numbers under `keys` of every dictionary in a road's list.
+fn rows_of<const N: usize>(road: &Gd<Node3D>, list: &StringName, keys: [&str; N]) -> Vec<[f64; N]> {
+    let keys = keys.map(|key| key.to_variant());
+    read_array(road, list)
+        .iter_shared()
+        .filter_map(|row| row.try_to::<AnyDictionary>().ok())
+        .map(|row| {
+            std::array::from_fn(|i| {
+                row.get(&keys[i])
+                    .and_then(|v| {
+                        v.try_to::<f64>()
+                            .or_else(|_| v.try_to::<i64>().map(|n| n as f64))
+                            .ok()
+                    })
+                    .unwrap_or(0.0)
+            })
+        })
+        .collect()
+}
+
 impl Route {
+    /// What the tick needs of a `DdRoute`: its zones and the wind over them, its patches, checkpoints and sites.
+    fn read(
+        seed: i64,
+        id: &StringName,
+        node: Gd<Node3D>,
+        road: Gd<GSSimRoad>,
+        decks: Option<Gd<GSSimBridgeDecks>>,
+        k: &Keys,
+    ) -> Self {
+        let name_of = "zone".to_variant();
+        let zones = read_dict(&node, &k.doc)
+            .get(&"segments".to_variant())
+            .and_then(|v| v.try_to::<AnyArray>().ok())
+            .map(|segments| {
+                segments
+                    .iter_shared()
+                    .map(|segment| {
+                        let name = segment
+                            .try_to::<AnyDictionary>()
+                            .ok()
+                            .and_then(|s| s.get(&name_of))
+                            .map(|v| v.to_string())
+                            .unwrap_or_default();
+                        let key = format!("{id}|{name}");
+                        Zone {
+                            side: if unit(&format!("{seed}|{key}|0|4")) < 0.5 {
+                                1.0
+                            } else {
+                                -1.0
+                            },
+                            phase: unit(&format!("{seed}|{key}|0|5")),
+                            key: key.to_variant(),
+                            name,
+                            sky: Sky::default(),
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            zone_of: read::<PackedInt32Array>(&node, &k.segment_of).to_vec(),
+            zones,
+            ice: rows_of(&node, &k.ice, ["d", "lateral", "length", "width"]),
+            gravel: rows_of(&node, &k.gravel, ["d", "length"]),
+            checkpoints: read::<PackedFloat32Array>(&node, &k.checkpoints)
+                .as_slice()
+                .iter()
+                .map(|&d| f64::from(d))
+                .collect(),
+            sites: rows_of(&node, &k.boulder_sites, ["d"])
+                .into_iter()
+                .map(|[d]| Site {
+                    d,
+                    falls: 0,
+                    cooling: 0.0,
+                })
+                .collect(),
+            node,
+            road,
+            decks,
+        }
+    }
+
     fn zone(&self, index: i64) -> Option<&Zone> {
         let segment = *self.zone_of.get(usize::try_from(index).ok()?)?;
         self.zones.get(usize::try_from(segment).ok()?)
@@ -278,6 +370,7 @@ pub struct GSSimDeliveryTick {
     feet: HashMap<InstanceId, Vector3>,
     /// The seed and the ids of each road, its samples and its decks, as last told.
     told: Vec<i64>,
+    seed: i64,
 }
 
 #[godot_api]
@@ -289,40 +382,47 @@ impl GSSimDeliveryTick {
         self.empty = Some(empty);
     }
 
+    /// Reads every road again when one was added, went or was rebuilt, or when the seed changed; asked once a tick.
     #[func]
-    fn clear_routes(&mut self) {
-        self.routes.clear();
-    }
-
-    /// Whether the roads are others than at the last call: one was added, went or was rebuilt, or the seed changed.
-    /// Asked once a tick; the script then tells each road again with `clear_routes` and `set_route`.
-    #[func]
-    fn routes_stale(&mut self, seed: i64, routes: AnyDictionary) -> bool {
-        crate::calls::hit("GSSimDeliveryTick.routes_stale");
-        let id_of = |value: Variant| -> i64 {
+    fn follow_routes(&mut self, seed: i64, routes: AnyDictionary) {
+        crate::calls::hit("GSSimDeliveryTick.follow_routes");
+        let id_of = |value: &Variant| -> i64 {
             value
                 .try_to::<Obj>()
                 .map_or(0, |object| object.instance_id().to_i64())
         };
         let mut told = Vec::with_capacity(1 + routes.len() * 3);
+        let mut roads = Vec::with_capacity(routes.len());
         told.push(seed);
 
-        for road in routes.values_array().iter_shared() {
-            let Ok(mut road) = road.try_to::<Obj>() else {
+        for (id, road) in routes.iter_shared() {
+            let (Ok(id), Ok(mut road)) = (id.try_to::<StringName>(), road.try_to::<Gd<Node3D>>())
+            else {
                 continue;
             };
             let sampled = road.call(&self.n.road_native, &[]);
+            let decks = road.get(&self.n.decks);
             told.push(road.instance_id().to_i64());
-            told.push(id_of(sampled));
-            told.push(id_of(road.get(&self.n.decks)));
+            told.push(id_of(&sampled));
+            told.push(id_of(&decks));
+            roads.push((id, road, sampled, decks));
         }
 
         if told == self.told {
-            return false;
+            return;
         }
 
         self.told = told;
-        true
+        self.seed = seed;
+        self.routes.clear();
+
+        for (id, node, sampled, decks) in roads {
+            let Ok(road) = sampled.try_to::<Gd<GSSimRoad>>() else {
+                continue;
+            };
+            let route = Route::read(seed, &id, node, road, decks.try_to().ok(), &self.n);
+            self.routes.insert(id, route);
+        }
     }
 
     /// Every boulder site forgets its falls and its rest.
@@ -332,80 +432,6 @@ impl GSSimDeliveryTick {
             site.falls = 0;
             site.cooling = 0.0;
         }
-    }
-
-    /// One road. `facts` holds `zone_of` (a zone per sample), `zones`, `gusts` (two draws a zone), `ice` (rows of
-    /// four), `gravel` (rows of two), `checkpoints` and `sites`.
-    #[func]
-    fn set_route(
-        &mut self,
-        id: StringName,
-        node: Gd<Node3D>,
-        road: Gd<GSSimRoad>,
-        decks: Option<Gd<GSSimBridgeDecks>>,
-        facts: VarDictionary,
-    ) {
-        let list = |name: &str| -> Vec<f64> {
-            facts
-                .get(name)
-                .and_then(|v| v.try_to::<PackedFloat64Array>().ok())
-                .map(|a| a.to_vec())
-                .unwrap_or_default()
-        };
-        let gusts = list("gusts");
-        let named: PackedStringArray = facts
-            .get("zones")
-            .and_then(|v| v.try_to().ok())
-            .unwrap_or_default();
-        let zones = named
-            .as_slice()
-            .iter()
-            .enumerate()
-            .map(|(i, name)| Zone {
-                name: name.to_string(),
-                key: GString::from(format!("{id}|{name}").as_str()).to_variant(),
-                side: if gusts.get(i * 2).copied().unwrap_or(0.0) < 0.5 {
-                    1.0
-                } else {
-                    -1.0
-                },
-                phase: gusts.get(i * 2 + 1).copied().unwrap_or(0.0),
-                sky: Sky::default(),
-            })
-            .collect();
-        let zone_of: PackedInt32Array = facts
-            .get("zone_of")
-            .and_then(|v| v.try_to().ok())
-            .unwrap_or_default();
-        let route = Route {
-            node,
-            road,
-            decks,
-            zone_of: zone_of.to_vec(),
-            zones,
-            ice: list("ice")
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|r| [r[0], r[1], r[2], r[3]])
-                .collect(),
-            gravel: list("gravel")
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|r| [r[0], r[1]])
-                .collect(),
-            checkpoints: list("checkpoints"),
-            sites: list("sites")
-                .into_iter()
-                .map(|d| Site {
-                    d,
-                    falls: 0,
-                    cooling: 0.0,
-                })
-                .collect(),
-        };
-        self.routes.insert(id, route);
     }
 
     /// Where every truck and trailer is, seen from `origin`: what a road's own traffic gives way to.
@@ -982,8 +1008,12 @@ impl GSSimDeliveryTick {
                     .col_c()
                     .dot(truck.get_linear_velocity());
                 let lead = ahead / f64::from(speed).max(4.0);
-                out.push(&varray!["boulder", &id, i as i64, site.falls, lead].to_variant());
+                // Whether this one comes down is a hash of the seed, the same on every platform.
+                let draw = unit(&format!("{}|{id}|{i}|{}", self.seed, site.falls));
                 site.falls += 1;
+                if draw < rules.boulder_chance {
+                    out.push(&varray!["boulder", &id, i as i64, lead].to_variant());
+                }
             }
         }
         let Ok(mut boulders) = game.get(&k.boulders).try_to::<AnyDictionary>() else {

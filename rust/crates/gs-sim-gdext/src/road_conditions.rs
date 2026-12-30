@@ -117,7 +117,7 @@ pub struct GSSimRoadConditions {
 }
 
 /// A number in 0..1 from the text alone: the game's `DdWeather.unit`.
-fn unit(text: &str) -> f64 {
+pub(crate) fn unit(text: &str) -> f64 {
     let digest = GString::from(text)
         .to_variant()
         .call("md5_text", &[])
