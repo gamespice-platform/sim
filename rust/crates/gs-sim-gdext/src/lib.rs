@@ -775,6 +775,8 @@ mod predict;
 mod present;
 #[cfg(feature = "procgen")]
 mod procgen;
+#[cfg(feature = "present")]
+mod profiler_frames;
 #[cfg(feature = "seek")]
 mod prop_boxes;
 mod puddle;
