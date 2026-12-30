@@ -42,7 +42,7 @@ struct Tether {
     width: f32,
 }
 
-fn muzzle(held: &Callable) -> Option<Transform3D> {
+pub(crate) fn muzzle(held: &Callable) -> Option<Transform3D> {
     if !held.is_valid() {
         return None;
     }
@@ -50,7 +50,7 @@ fn muzzle(held: &Callable) -> Option<Transform3D> {
 }
 
 /// A unit ribbon stretched along Y between the two ends, or None when they meet.
-fn ribbon(from: Vector3, to: Vector3, width: f32) -> Option<Transform3D> {
+pub(crate) fn ribbon(from: Vector3, to: Vector3, width: f32) -> Option<Transform3D> {
     let along = from - to;
     let span = along.length();
     if !span.is_finite() || span < 0.001 {

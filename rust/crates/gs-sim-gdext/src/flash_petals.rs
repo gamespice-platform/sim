@@ -13,7 +13,7 @@ impl GSSimShotCrowd {
     /// The transforms of `count` unit quads crossed along the barrel at `muzzle`: Y along the barrel, X across it.
     /// `size` is the flash's, `length` the class's petal length; `first_person_scale` shrinks an own-view petal.
     #[func]
-    fn petals(
+    pub(crate) fn petals(
         muzzle: Transform3D,
         count: i64,
         size: f32,

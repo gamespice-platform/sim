@@ -1,7 +1,9 @@
 //! `GSSimShotCrowd`: the shots of every watched shooter in one place. One call a shot draws all of it: the flash and
 //! its light, the ray, the streak, the impact and its mark. One call a frame ages every shooter's effects.
 
+use std::cell::Cell;
 use std::collections::VecDeque;
+use std::rc::Rc;
 
 use godot::builtin::math::ApproxEq;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
@@ -16,6 +18,9 @@ use gs_sim_math::Vec3;
 use gs_sim_present::effects::{Draw, Effect, Kind, Mark, distance_scale, mark};
 use gs_sim_present::shot;
 
+mod own;
+
+use crate::shot_effects::{muzzle as muzzle_of, ribbon};
 #[cfg(feature = "audio")]
 use crate::shot_impacts::{Heard, Impacts};
 
@@ -39,9 +44,22 @@ enum Look {
     Hit,
     Mist,
     Mark,
+    /// The core and the petals of a flash drawn through its own gun.
+    NearFlash,
+    NearPetal,
+    /// A rocket's backblast, in three greys.
+    Blast,
+    BlastMid,
+    BlastDark,
+    Beam,
+    BeamGlow,
+    BeamHit,
+    Rail,
 }
 
-const LOOKS: usize = 8;
+const LOOKS: usize = 17;
+/// The looks every shot draws with; [`GSSimShotCrowd::warm`] builds the rest a couple at a time.
+const COMMON: usize = 8;
 const ALL_LOOKS: [Look; LOOKS] = [
     Look::Flash,
     Look::Petal,
@@ -51,6 +69,15 @@ const ALL_LOOKS: [Look; LOOKS] = [
     Look::Hit,
     Look::Mist,
     Look::Mark,
+    Look::NearFlash,
+    Look::NearPetal,
+    Look::Blast,
+    Look::BlastMid,
+    Look::BlastDark,
+    Look::Beam,
+    Look::BeamGlow,
+    Look::BeamHit,
+    Look::Rail,
 ];
 
 fn v(a: Vector3) -> Vec3 {
@@ -78,14 +105,67 @@ enum Body {
     Lamp(Gd<OmniLight3D>),
 }
 
-/// A piece riding a gun: its place on the carrier.
+/// What a piece rides: a gun's carrier, or a view that answers its muzzle now.
+enum Seat {
+    Gun(Gd<Node3D>),
+    /// The answer is kept for the pass it was asked in, so a shot's pieces ask once a frame.
+    View(Callable, Cell<(u64, Option<Transform3D>)>),
+}
+
+impl Seat {
+    fn now(&self, pass: u64) -> Option<Transform3D> {
+        match self {
+            Seat::Gun(carrier) => (carrier.is_instance_valid() && carrier.is_inside_tree())
+                .then(|| carrier.get_global_transform()),
+            Seat::View(follow, seen) => {
+                let (at, kept) = seen.get();
+                if at == pass {
+                    return kept;
+                }
+                let now = muzzle_of(follow).filter(|t| t.is_finite());
+                seen.set((pass, now));
+                now
+            }
+        }
+    }
+}
+
+/// How a shot's pieces ride: the seat, the barrel as the seat sees it, and the way from the world onto the seat.
+#[derive(Clone)]
+struct Mount {
+    seat: Rc<Seat>,
+    on: Transform3D,
+    onto: Transform3D,
+}
+
+/// How a riding piece moves with its seat.
+enum Hold {
+    /// Its place on the seat.
+    At(Transform3D),
+    /// A tracer: its tail stays on the muzzle.
+    Tail,
+    /// A ribbon from the muzzle to a point, this wide.
+    Ribbon(Vector3, f32),
+}
+
 struct Ride {
-    carrier: Gd<Node3D>,
-    local: Transform3D,
-    /// The scale a flash's core is drawn at, or `None` for a piece that keeps `local`'s.
+    seat: Rc<Seat>,
+    hold: Hold,
+    /// The scale a flash's core is drawn at, or `None` for a piece that keeps its place's.
     scale: Option<f32>,
-    /// The pack's flash riding along, and its place on the carrier.
+    /// The pack's flash riding along, and its place on the seat.
     pack: Option<(Gd<Node3D>, Transform3D)>,
+}
+
+impl Ride {
+    fn at(mount: &Mount, at: Transform3D) -> Self {
+        Self {
+            seat: mount.seat.clone(),
+            hold: Hold::At(mount.onto * at),
+            scale: None,
+            pack: None,
+        }
+    }
 }
 
 struct Row {
@@ -140,6 +220,10 @@ pub struct GSSimShotCrowd {
     #[cfg(feature = "audio")]
     impacts: Option<Impacts>,
     placing: bool,
+    /// Counts the placings, so a view is asked for its muzzle once in each.
+    pass: u64,
+    /// The visual layer the quads and lights of the shot in hand go on; 0 is the world's.
+    layer: u32,
     base: Base<RefCounted>,
 }
 
@@ -162,6 +246,8 @@ impl IRefCounted for GSSimShotCrowd {
             #[cfg(feature = "audio")]
             impacts: Default::default(),
             placing: Default::default(),
+            pass: 1,
+            layer: 0,
             base,
         }
     }
@@ -170,7 +256,8 @@ impl IRefCounted for GSSimShotCrowd {
 #[godot_api]
 impl GSSimShotCrowd {
     /// What the crowd draws with: its quads and lights become children of [param host], drawn with [param quad] (a
-    /// streak: [param streak]) and one of [param materials] (flash, petal, tracer, spark, puff, hit, mist, mark).
+    /// streak: [param streak]) and one of [param materials] (flash, petal, tracer, spark, puff, hit, mist, mark; then, for
+    /// [method fire], flash and petal through the gun, three backblast greys, beam, beam glow, beam hit glow, rail).
     /// [param light_ok] is asked last before a flash light is lit. Idle quads over the last [param trim_secs]' need are
     /// freed; 0 keeps them.
     #[func]
@@ -218,8 +305,13 @@ impl GSSimShotCrowd {
     fn warm(&mut self, quads: i64, lights: i64) {
         crate::calls::hit("GSSimShotCrowd.warm");
         for look in ALL_LOOKS {
-            let have = self.shelves[look as usize].idle.len();
-            for _ in have..quads.max(0) as usize {
+            let index = look as usize;
+            if index >= COMMON && !matches!(self.materials.get(index), Some(Some(_))) {
+                continue;
+            }
+            let have = self.shelves[index].idle.len();
+            let need = quads.max(0) as usize;
+            for _ in have..if index < COMMON { need } else { need.min(2) } {
                 let Some(mut node) = self.build_quad(look) else {
                     return;
                 };
@@ -269,17 +361,7 @@ impl GSSimShotCrowd {
             godot_error!("GSSimShotCrowd.shot: short arrays, or a shooter out of the tree");
             return out;
         }
-        let rules = Rules {
-            live_cap: (r[0] as usize).max(2),
-            mark_cap: (r[1] as usize).max(1),
-            reach: r[2],
-            light_scale: r[3],
-            light_cap: r[4] as usize,
-            light_distance: r[5],
-            fx_distance: r[6],
-            clear: r[7],
-            mask: r[8] as u32,
-        };
+        let rules = Rules::read(r);
         let id = owner.instance_id().to_i64();
         let eye = self.eye();
         if carrier.is_some() {
@@ -289,7 +371,17 @@ impl GSSimShotCrowd {
             .get_world_3d()
             .and_then(|w| w.get_direct_space_state());
         if flash_size > 0.0 {
-            self.flash(id, muzzle, flash_size, flash, &rules, carrier, barrel, pack);
+            // From the muzzle a piece was drawn on to the barrel the carrier has, as the carrier sees it.
+            let mount = carrier.filter(|c| c.is_inside_tree()).map(|c| {
+                let on = c.get_global_transform().affine_inverse() * barrel;
+                Mount {
+                    seat: Rc::new(Seat::Gun(c)),
+                    on,
+                    onto: on * muzzle.affine_inverse(),
+                }
+            });
+            self.layer = 0;
+            self.flash(id, muzzle, flash_size, flash, &rules, mount.as_ref(), pack);
             self.light(id, muzzle, flash_size, flash, &rules, eye, space.as_mut());
         }
         let dir = v(direction).normalized();
@@ -304,35 +396,14 @@ impl GSSimShotCrowd {
             .as_ref()
             .map_or(from + dir.scale(rules.reach), |f| v(f.at));
         if !eye.is_some_and(|e| shot::toward_viewer(from, dir, e, rules.clear)) {
-            self.tracer(id, from, end, round, rules.live_cap);
+            self.tracer(id, from, end, round, rules.live_cap, None);
         }
         let Some(found) = found.filter(|f| f.at.is_finite() && draws(f.collider.as_ref())) else {
             return out;
         };
         let body = is_body(found.collider.as_ref());
         let drew = self.impact(id, &found, body, round[2], &rules, eye);
-        #[cfg(feature = "audio")]
-        if r.len() >= 13 {
-            let heard = Heard {
-                volume_db: r[9],
-                distance: r[10],
-                cap: r[11].max(1.0) as usize,
-                slow: r[12] != 0.0,
-            };
-            let mut owner = owner.clone();
-            let hit = (found.collider.clone(), found.shape);
-            let stream = self
-                .impacts
-                .as_mut()
-                .and_then(|i| i.play(&mut owner, found.at, body, hit, eye.map(g), &heard));
-            if let Some(stream) = stream
-                && !owner.get_signal_connection_list("heard").is_empty()
-            {
-                // Unborrowed: who listens may ask this crowd something.
-                let _free = self.base_mut();
-                owner.emit_signal("heard", &[stream.to_variant()]);
-            }
-        }
+        self.hear(&owner, &found, body, eye, r);
         out.push(&found.at.to_variant());
         out.push(&body.to_variant());
         out.push(&found.collider.to_variant());
@@ -380,6 +451,8 @@ impl GSSimShotCrowd {
     fn step(&mut self, owner: i64, delta: f64, mark_life: f64) {
         crate::calls::hit("GSSimShotCrowd.step");
         let eye = self.eye();
+        self.pass += 1;
+        let pass = self.pass;
         let Self {
             rows,
             shelves,
@@ -393,7 +466,7 @@ impl GSSimShotCrowd {
             }
             let kept = row.alive() && row.step(delta, eye);
             if kept {
-                row.place();
+                row.place(pass, eye);
             } else {
                 shelve(shelves, lamps, &mut row.body);
             }
@@ -414,8 +487,10 @@ impl GSSimShotCrowd {
     fn place(&mut self) {
         crate::calls::hit("GSSimShotCrowd.place");
         self.placing = false;
+        self.pass += 1;
+        let (pass, eye) = (self.pass, self.eye());
         for row in &mut self.rows {
-            row.place();
+            row.place(pass, eye);
         }
     }
 
@@ -568,6 +643,10 @@ impl GSSimShotCrowd {
         shelf.peak = shelf.peak.max(shelf.busy);
         node.set_global_transform(at);
         node.set_transparency(0.0);
+        let layer = if self.layer == 0 { 1 } else { self.layer };
+        if node.get_layer_mask() != layer {
+            node.set_layer_mask(layer);
+        }
         node.set_visible(true);
         Some(node)
     }
@@ -597,15 +676,9 @@ impl GSSimShotCrowd {
         size: f64,
         look: &[f64],
         rules: &Rules,
-        carrier: Option<Gd<Node3D>>,
-        barrel: Transform3D,
+        mount: Option<&Mount>,
         pack: Option<Gd<Node3D>>,
     ) {
-        // From the muzzle a piece was drawn on to the barrel the carrier has, as the carrier sees it.
-        let mount = carrier.filter(|c| c.is_inside_tree()).map(|c| {
-            let on = c.get_global_transform().affine_inverse() * barrel;
-            (c, on, on * muzzle.affine_inverse())
-        });
         let forward = v(-muzzle.basis.col_c()).normalized();
         let across = shot::core(size, randf());
         let turned = muzzle_free_turn(randf() * std::f64::consts::TAU);
@@ -614,11 +687,10 @@ impl GSSimShotCrowd {
             muzzle.origin,
         );
         if let Some(node) = self.quad(Look::Flash, at) {
-            let ride = mount.as_ref().map(|(carrier, on, move_to)| Ride {
-                carrier: carrier.clone(),
-                local: *move_to * at,
+            let ride = mount.map(|m| Ride {
                 scale: Some(across as f32),
-                pack: pack.map(|p| (p, *on)),
+                pack: pack.map(|p| (p, m.on)),
+                ..Ride::at(m, at)
             });
             let fx = Effect {
                 kind: Kind::Flash,
@@ -652,12 +724,7 @@ impl GSSimShotCrowd {
             let Some(node) = self.quad(Look::Petal, at) else {
                 return;
             };
-            let ride = mount.as_ref().map(|(carrier, _, move_to)| Ride {
-                carrier: carrier.clone(),
-                local: *move_to * at,
-                scale: None,
-                pack: None,
-            });
+            let ride = mount.map(|m| Ride::at(m, at));
             let fx = Effect {
                 kind: Kind::Beam,
                 life: look[5],
@@ -712,6 +779,22 @@ impl GSSimShotCrowd {
             return;
         }
         let energy = 1.4 * size * look[0] / look[1].max(0.01) * rules.light_scale;
+        let reach = (1.8 * size).min(look[2]);
+        self.lamp(owner, at, energy, reach, FLASH_LIFE, rules.live_cap, None);
+    }
+
+    /// A flash light at `at`, on the layer in hand and lighting only that one.
+    #[allow(clippy::too_many_arguments)]
+    fn lamp(
+        &mut self,
+        owner: i64,
+        at: Vector3,
+        energy: f64,
+        reach: f64,
+        life: f64,
+        cap: usize,
+        ride: Option<Ride>,
+    ) {
         let mut lamp = loop {
             match self.lamps.pop() {
                 Some(lamp) if lamp.is_instance_valid() => break lamp,
@@ -724,29 +807,47 @@ impl GSSimShotCrowd {
                 }
             }
         };
+        // A camera skips a light whose own layer it cannot see.
+        let (cull, layer) = match self.layer {
+            0 => (u32::MAX, 1),
+            own => (own, own),
+        };
+        if lamp.get_cull_mask() != cull || lamp.get_layer_mask() != layer {
+            lamp.set_cull_mask(cull);
+            lamp.set_layer_mask(layer);
+        }
         lamp.set_global_position(at);
         lamp.set_param(Param::ENERGY, energy as f32);
-        lamp.set_param(Param::RANGE, (1.8 * size).min(look[2]) as f32);
+        lamp.set_param(Param::RANGE, reach as f32);
         lamp.set_visible(true);
         let fx = Effect {
             kind: Kind::Flashlight,
-            life: FLASH_LIFE,
+            life,
             energy,
             ..Default::default()
         };
         let body = Body::Lamp(lamp);
         self.push(
-            rules.live_cap,
+            cap,
             Row {
                 owner,
                 body,
                 fx,
-                ride: None,
+                ride,
             },
         );
     }
 
-    fn tracer(&mut self, owner: i64, from: Vec3, to: Vec3, round: &[f64], cap: usize) {
+    #[allow(clippy::too_many_arguments)]
+    fn tracer(
+        &mut self,
+        owner: i64,
+        from: Vec3,
+        to: Vec3,
+        round: &[f64],
+        cap: usize,
+        mount: Option<&Mount>,
+    ) {
         let total = f64::from(from.distance_to(to));
         let Some((life, length)) = shot::streak(total, round[1]) else {
             return;
@@ -766,16 +867,57 @@ impl GSSimShotCrowd {
             ..Default::default()
         };
         let body = Body::Quad(Look::Tracer, node);
+        let ride = mount.map(|m| Ride {
+            hold: Hold::Tail,
+            ..Ride::at(m, Transform3D::IDENTITY)
+        });
         self.push(
             cap,
             Row {
                 owner,
                 body,
                 fx,
-                ride: None,
+                ride,
             },
         );
     }
+
+    /// The sound of a landed shot, when the numbers `r` carry how it is heard.
+    #[cfg(feature = "audio")]
+    fn hear(
+        &mut self,
+        owner: &Gd<Node3D>,
+        found: &Found,
+        body: bool,
+        eye: Option<Vec3>,
+        r: &[f64],
+    ) {
+        if r.len() < 13 {
+            return;
+        }
+        let heard = Heard {
+            volume_db: r[9],
+            distance: r[10],
+            cap: r[11].max(1.0) as usize,
+            slow: r[12] != 0.0,
+        };
+        let mut owner = owner.clone();
+        let hit = (found.collider.clone(), found.shape);
+        let stream = self
+            .impacts
+            .as_mut()
+            .and_then(|i| i.play(&mut owner, found.at, body, hit, eye.map(g), &heard));
+        if let Some(stream) = stream
+            && !owner.get_signal_connection_list("heard").is_empty()
+        {
+            // Unborrowed: who listens may ask this crowd something.
+            let _free = self.base_mut();
+            owner.emit_signal("heard", &[stream.to_variant()]);
+        }
+    }
+
+    #[cfg(not(feature = "audio"))]
+    fn hear(&mut self, _: &Gd<Node3D>, _: &Found, _: bool, _: Option<Vec3>, _: &[f64]) {}
 
     /// The impact's two quads and its mark. False when the shooter's cap or the distance drops them.
     fn impact(
@@ -962,30 +1104,66 @@ impl Row {
         true
     }
 
-    fn place(&mut self) {
-        let Some(ride) = self
-            .ride
-            .as_mut()
-            .filter(|r| r.carrier.is_instance_valid() && r.carrier.is_inside_tree())
-        else {
+    /// Puts a riding piece where its seat is now; `pass` is the placing it is part of.
+    fn place(&mut self, pass: u64, eye: Option<Vec3>) {
+        let Some(ride) = self.ride.as_mut() else {
             return;
         };
-        let Body::Quad(_, node) = &mut self.body else {
+        let Some(seat) = ride.seat.now(pass) else {
             return;
         };
-        if !node.is_instance_valid() {
-            return;
+        let node = match &mut self.body {
+            Body::Quad(_, node) if node.is_instance_valid() => node,
+            Body::Lamp(lamp) if lamp.is_instance_valid() => {
+                if let Hold::At(local) = ride.hold {
+                    lamp.set_global_position((seat * local).origin);
+                }
+                return;
+            }
+            _ => return,
+        };
+        match ride.hold {
+            Hold::At(local) => {
+                let mut now = seat * local;
+                if let Some(scale) = ride.scale {
+                    now.basis =
+                        now.basis.orthonormalized() * Basis::from_scale(Vector3::ONE * scale);
+                }
+                node.set_global_transform(now);
+            }
+            Hold::Tail => {
+                self.fx.from = v(seat.origin);
+                if let Draw::Along(axes, centre) = self.fx.step(0.0, eye, Vec3::default) {
+                    node.set_global_transform(Transform3D::new(cols(axes), g(centre)));
+                }
+            }
+            Hold::Ribbon(to, width) => {
+                if let Some(now) = ribbon(seat.origin, to, width) {
+                    node.set_global_transform(now);
+                }
+            }
         }
-        let gun = ride.carrier.get_global_transform();
-        let mut now = gun * ride.local;
-        if let Some(scale) = ride.scale {
-            now.basis = now.basis.orthonormalized() * Basis::from_scale(Vector3::ONE * scale);
-        }
-        node.set_global_transform(now);
         if let Some((pack, on)) = ride.pack.as_mut().filter(|(p, _)| p.is_instance_valid()) {
             let kept = pack.get_scale();
-            pack.set_global_transform(gun * *on);
+            pack.set_global_transform(seat * *on);
             pack.set_scale(kept);
+        }
+    }
+}
+
+impl Rules {
+    /// From the numbers a shot is handed; `r` holds at least nine.
+    fn read(r: &[f64]) -> Self {
+        Self {
+            live_cap: (r[0] as usize).max(2),
+            mark_cap: (r[1] as usize).max(1),
+            reach: r[2],
+            light_scale: r[3],
+            light_cap: r[4] as usize,
+            light_distance: r[5],
+            fx_distance: r[6],
+            clear: r[7],
+            mask: r[8] as u32,
         }
     }
 }
@@ -1093,19 +1271,22 @@ fn trace(
     let reach = found
         .as_ref()
         .map_or(rules.reach, |f| f64::from(eye.distance_to(f.at)));
-    let said = body_trace.call(&[eye.to_variant(), dir.to_variant(), reach.to_variant()]);
-    let on_body = said.try_to::<VarDictionary>().ok().and_then(|d| {
-        Some(Found {
-            at: d.get("position")?.try_to().ok()?,
-            normal: d
-                .get("normal")
-                .and_then(|n| n.try_to().ok())
-                .unwrap_or(-dir),
-            collider: d.get("collider").and_then(|c| c.try_to().ok()),
-            shape: -1,
-        })
-    });
-    on_body.or(found)
+    told(body_trace, eye, dir, reach).or(found)
+}
+
+/// What the script's own trace answers: a dictionary of position, normal, collider and shape, or empty for a miss.
+fn told(tracer: &Callable, eye: Vector3, dir: Vector3, reach: f64) -> Option<Found> {
+    let said = tracer.call(&[eye.to_variant(), dir.to_variant(), reach.to_variant()]);
+    let d = said.try_to::<VarDictionary>().ok()?;
+    Some(Found {
+        at: d.get("position")?.try_to().ok()?,
+        normal: d
+            .get("normal")
+            .and_then(|n| n.try_to().ok())
+            .unwrap_or(-dir),
+        collider: d.get("collider").and_then(|c| c.try_to().ok()),
+        shape: d.get("shape").and_then(|s| s.try_to().ok()).unwrap_or(-1),
+    })
 }
 
 fn is(collider: Option<&Gd<Node>>, class: &str) -> bool {
