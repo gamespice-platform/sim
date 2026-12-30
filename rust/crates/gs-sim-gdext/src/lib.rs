@@ -1143,6 +1143,17 @@ mod zz_rules_waves;
 mod zz_shot_hits;
 #[cfg(all(feature = "survivors", feature = "threat", feature = "seek"))]
 mod zz_sight;
+#[cfg(all(
+    feature = "motor",
+    feature = "players",
+    feature = "events",
+    feature = "hull_view",
+    feature = "survivors",
+    feature = "zombie",
+    feature = "weapon",
+    feature = "timer"
+))]
+mod zz_small_ticks;
 #[cfg(all(feature = "zombie", feature = "survivors", feature = "motor"))]
 mod zz_stuck;
 #[cfg(feature = "survivors")]

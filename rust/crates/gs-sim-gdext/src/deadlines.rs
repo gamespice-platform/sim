@@ -1,6 +1,6 @@
 //! `GSSimDeadlines`: expiry ticks the script pushes on write, so a per-tick expiry walk is one call.
 
-use godot::builtin::AnyArray;
+use godot::builtin::{AnyArray, AnyDictionary};
 use godot::prelude::*;
 use gs_sim_timer::deadlines::Deadlines;
 
@@ -122,7 +122,7 @@ impl GSSimDeadlines {
 
     /// The places in [param rows] whose time under [param key] (plus [param plus], when named) has come at [param now].
     #[func]
-    fn rows_due(&self, rows: VarArray, key: GString, plus: GString, now: f64) -> PackedInt32Array {
+    fn rows_due(&self, rows: AnyArray, key: GString, plus: GString, now: f64) -> PackedInt32Array {
         crate::calls::hit("GSSimDeadlines.rows_due");
         rows.iter_shared()
             .enumerate()
@@ -133,7 +133,7 @@ impl GSSimDeadlines {
 
     /// The keys of [param rows] whose value's time under [param key] has come at [param now].
     #[func]
-    fn keys_due(&self, rows: VarDictionary, key: GString, now: f64) -> VarArray {
+    fn keys_due(&self, rows: AnyDictionary, key: GString, now: f64) -> VarArray {
         crate::calls::hit("GSSimDeadlines.keys_due");
         let mut out = VarArray::new();
         for (id, row) in rows.iter_shared() {
@@ -194,7 +194,7 @@ fn time(row: &Variant, key: &GString) -> Option<f64> {
 
 /// Whether `row`'s time (under `key`, plus what it holds under `plus` unless that is empty) has come at `now`; a
 /// negative time never does.
-fn over(row: &Variant, key: &GString, plus: &GString, now: f64) -> bool {
+pub(crate) fn over(row: &Variant, key: &GString, plus: &GString, now: f64) -> bool {
     let extra = if plus.is_empty() {
         0.0
     } else {

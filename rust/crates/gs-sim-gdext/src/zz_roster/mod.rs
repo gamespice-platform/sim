@@ -186,10 +186,10 @@ fn breathes(player: &Gd<Object>) -> bool {
 }
 
 /// `ZzPlayer.step_controller`'s scale: the pace of the rig in hand while it is aimed.
-fn pace(row: &Row) -> f64 {
+fn pace(player: &Gd<Object>, controller: &Gd<Object>) -> f64 {
     KEYS.with(|k| {
         let rig: Option<Gd<Object>> =
-            alive(&row.player, &k.weapons).or_else(|| alive(&row.player, &k.aim_rig));
+            alive(player, &k.weapons).or_else(|| alive(player, &k.aim_rig));
         let Some(mut rig) = rig else {
             return 1.0;
         };
@@ -200,7 +200,7 @@ fn pace(row: &Row) -> f64 {
                 .try_to::<f64>()
                 .unwrap_or_else(|_| rig.call("ads_move_scale", &[]).try_to().unwrap_or(1.0))
         };
-        if scale >= 1.0 || alive::<Object>(&row.controller, &k.tunables).is_none() {
+        if scale >= 1.0 || alive::<Object>(controller, &k.tunables).is_none() {
             1.0
         } else {
             scale.clamp(0.05, 1.0)
@@ -258,7 +258,7 @@ impl Between for Work<'_> {
         {
             player.call("sample_input", &[seconds.to_variant()]);
         }
-        Some((pace(row), seconds))
+        Some((pace(&row.player, &row.controller), seconds))
     }
 
     fn after(&mut self, i: usize) {
@@ -530,10 +530,15 @@ impl GSSimZzRoster {
     }
 }
 
-/// `ZzPlayer.simulate` without a batch.
-fn step(row: &Row, tick: i64, delta: f64, scale: f64) {
+/// `ZzPlayer.step_controller`: the motor's tick at the pace of the rig in hand.
+pub(crate) fn step_controller(player: &Gd<Object>, controller: &Gd<Object>, tick: i64, delta: f64) {
+    drive(controller, tick, delta, pace(player, controller));
+}
+
+/// The controller's tick with its top speed at `scale` for that one tick.
+fn drive(controller: &Gd<Object>, tick: i64, delta: f64, scale: f64) {
     KEYS.with(|k| {
-        let mut controller = row.controller.clone();
+        let mut controller = controller.clone();
         let mut motor = if scale < 1.0 {
             alive::<Object>(&controller, &k.motor)
         } else {
@@ -546,11 +551,16 @@ fn step(row: &Row, tick: i64, delta: f64, scale: f64) {
         if let Some(motor) = &mut motor {
             write(motor, &k.max_speed_scale, 1.0);
         }
-        if let Some(feet) = crate::zz_survivor::motor_state(&controller)
-            .and_then(|state| state.get("position").try_to::<Vector3>().ok())
-            && let Ok(mut node) = row.player.clone().try_cast::<Node3D>()
-        {
-            node.set_global_position(feet);
-        }
     });
+}
+
+/// `ZzPlayer.simulate` without a batch.
+fn step(row: &Row, tick: i64, delta: f64, scale: f64) {
+    drive(&row.controller, tick, delta, scale);
+    if let Some(feet) = crate::zz_survivor::motor_state(&row.controller)
+        .and_then(|state| state.get("position").try_to::<Vector3>().ok())
+        && let Ok(mut node) = row.player.clone().try_cast::<Node3D>()
+    {
+        node.set_global_position(feet);
+    }
 }
