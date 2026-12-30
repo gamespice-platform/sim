@@ -1,7 +1,9 @@
 //! `GSSimFcHands`: the weapon in your own hands, per frame, for Fatal Contact (`game/fc_player_render_state.gd`): whether
 //! it is drawn, the pose it is driven to, the aim and the zoom. Nothing is bound across a script call.
 
-use crate::names::names;
+use crate::game_frame::float;
+use crate::gs_weapon::view_hooks::GSSimWeaponViewHooks;
+use crate::names::{alive, names};
 use crate::roster_tick::{field, put};
 use crate::view_frame;
 use godot::prelude::*;
@@ -20,7 +22,7 @@ names!(Names {
     // What the eye drew.
     yaw, pitch, horizontal_speed, is_grounded, is_crouched, is_wall_running,
     // The scope scripts.
-    apply, body, tell_full_screen,
+    body, tell_full_screen, mode, walk_clear, scope_walk_clear, ads_rules, _art, id,
 });
 
 thread_local! {
@@ -31,6 +33,8 @@ thread_local! {
 
 /// The scope that fills the screen, `GSWeaponScopeView.FULL`.
 const FULL_SCOPE: i64 = 2;
+/// The scope as a lens on a normal screen, `GSWeaponScopeView.LENS`.
+const LENS_SCOPE: i64 = 1;
 
 /// `aw_pose_breath.gd`'s `HZ` and `VIEW_DEGREES`.
 const BREATH_HZ: f64 = 0.23;
@@ -64,6 +68,31 @@ fn scope_body(hands: &mut Script, prefs: &mut Script, k: &Names) {
     } else if TOLD.get() == id {
         TOLD.set(0);
     }
+}
+
+/// The player's scope settings onto the view model: `gs_weapon_scope_prefs.gd`'s `apply`, with the mode the server's ADS
+/// rules pin for this weapon when they do (`AwAdsRules.resolve_scope_mode`).
+fn scope_choice(hands: &mut Script, prefs: &Script, k: &Names) {
+    if let Some(clear) = field::<f64>(prefs, &k.walk_clear) {
+        put(hands, &k.scope_walk_clear, clear);
+    }
+    let Some(wanted) = field::<i64>(prefs, &k.mode) else {
+        return;
+    };
+    let forced = alive::<Object>(hands, &k.ads_rules)
+        .zip(alive::<Object>(hands, &k._art))
+        .and_then(|(rules, art)| {
+            let id = field::<StringName>(&art, &k.id)?;
+            let rule = GSSimWeaponViewHooks::value_for(rules, id, "scope_mode".into());
+            Some(float(&rule) as i64)
+        })
+        .unwrap_or(0);
+    let mode = if forced > 0 {
+        forced
+    } else {
+        wanted.clamp(LENS_SCOPE, FULL_SCOPE)
+    };
+    put(hands, &k.scope_mode, mode);
 }
 
 /// `FcPlayer._present_view_model`: `drawn` is the state the eye was drawn at.
@@ -114,8 +143,8 @@ pub(crate) fn present(player: &Script, drawn: &Script) {
     let aiming = yes(&player, &k.aim_held) && alive && looking;
     put(&mut hands, &k._aim_held, aiming);
     if let Some(script) = field::<Script>(&player, &k.script) {
-        if let Some(mut prefs) = field::<Script>(&script, &k.scope_prefs) {
-            prefs.call(&k.apply, &[hands.to_variant()]);
+        if let Some(prefs) = field::<Script>(&script, &k.scope_prefs) {
+            scope_choice(&mut hands, &prefs, &k);
         }
         if let Some(mut prefs) = field::<Script>(&script, &k.scope_body_class) {
             scope_body(&mut hands, &mut prefs, &k);

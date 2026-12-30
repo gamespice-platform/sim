@@ -19,7 +19,7 @@ pub struct GSSimWeaponViewHooks {}
 impl GSSimWeaponViewHooks {
     /// `AwAdsRules.value_for`: a key's effective value, resolved once per revision and weapon.
     #[func]
-    fn value_for(mut rules: Gd<Object>, id: StringName, key: GString) -> Variant {
+    pub(crate) fn value_for(mut rules: Gd<Object>, id: StringName, key: GString) -> Variant {
         crate::calls::hit("GSSimWeaponViewHooks.value_for");
         let args = [id.to_variant(), key.to_variant()];
         if !rules.get("cache_values").booleanize() {
