@@ -6,6 +6,7 @@ mod gather;
 mod guns;
 mod hand;
 mod minds;
+mod minds_run;
 mod roles;
 mod tick;
 mod walk;

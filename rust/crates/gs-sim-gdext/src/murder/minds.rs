@@ -534,7 +534,7 @@ impl Scene<'_> {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimMurderMinds {
-    k: std::rc::Rc<Names>,
+    pub(super) k: std::rc::Rc<Names>,
     #[init(val = Callable::invalid())]
     factory: Callable,
     skill: Skill,
@@ -546,8 +546,12 @@ pub struct GSSimMurderMinds {
     smoke: Vec<(i64, Vec3, f64, f64)>,
     smokes: i64,
     blind: HashMap<String, f64>,
-    counts: [i64; 5],
-    stuck: Stuck,
+    pub(super) counts: [i64; 5],
+    pub(super) stuck: Stuck,
+    /// The tick the settings were last asked for; `None` asks on the next one.
+    pub(super) tuned_at: Option<i64>,
+    /// What stops a sight ray, asked for again with the settings.
+    pub(super) mask: Option<i64>,
 }
 
 /// What a mind sees by: sight rays, door states and door reach.
@@ -701,7 +705,7 @@ impl GSSimMurderMinds {
 
     /// Whether anybody in the game is a stand-in.
     #[func]
-    fn any_bots(&self, game: Obj) -> bool {
+    pub(super) fn any_bots(&self, game: Obj) -> bool {
         crate::calls::hit("GSSimMurderMinds.any_bots");
         field::<AnyDictionary>(&game, &self.k.players).is_some_and(|players| {
             players
@@ -765,7 +769,7 @@ impl GSSimMurderMinds {
     /// left of it. Returns the lines they would say: who, the moment, about whom, and whether it
     /// is always said.
     #[func]
-    fn drive(
+    pub(super) fn drive(
         &mut self,
         script: Obj,
         ray: Option<Gd<GSSimSightRay>>,
@@ -782,7 +786,7 @@ impl GSSimMurderMinds {
     /// Somebody died: every stand-in that saw or heard it makes up its mind. Returns lines as
     /// [`Self::drive`] does.
     #[func]
-    fn died(
+    pub(super) fn died(
         &mut self,
         script: Obj,
         ray: Option<Gd<GSSimSightRay>>,
@@ -807,7 +811,7 @@ impl GSSimMurderMinds {
 
     /// Whether stand-in `me` sees `other` now.
     #[func]
-    fn sees(
+    pub(super) fn sees(
         &mut self,
         script: Obj,
         ray: Option<Gd<GSSimSightRay>>,
@@ -938,5 +942,6 @@ impl GSSimMurderMinds {
         self.blind.clear();
         self.counts[Did::DoorShut as usize] = 0;
         self.stuck = Stuck::default();
+        self.tuned_at = None;
     }
 }
