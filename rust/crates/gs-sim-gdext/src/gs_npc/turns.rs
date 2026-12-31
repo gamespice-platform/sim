@@ -107,7 +107,7 @@ impl GSSimNpcPacing {
 
     /// A spawned NPC, in the spawner's order.
     #[func]
-    fn added(&mut self, id: i64) {
+    pub(super) fn added(&mut self, id: i64) {
         crate::calls::hit("GSSimNpcPacing.added");
         if self.rows.on {
             self.rows.pacer.add(id);
@@ -125,7 +125,7 @@ impl GSSimNpcPacing {
 
     /// `npc`'s pacing may have changed. `retake` reads the counters from the brain again even when it stays paced.
     #[func(gd_self)]
-    fn changed(mut this: Gd<Self>, npc: Option<Gd<Object>>, retake: bool) {
+    pub(super) fn changed(mut this: Gd<Self>, npc: Option<Gd<Object>>, retake: bool) {
         crate::calls::hit("GSSimNpcPacing.changed");
         let Some(npc) = npc else { return };
         let id = id_of(&npc);

@@ -15,6 +15,8 @@ pub(crate) mod reach;
 pub(crate) mod search;
 mod sense;
 #[cfg(feature = "npc_ai_think")]
+pub(crate) mod spawning;
+#[cfg(feature = "npc_ai_think")]
 mod steps;
 #[cfg(feature = "npc_ai_think")]
 mod sync;

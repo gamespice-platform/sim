@@ -51,7 +51,7 @@ impl GSSimNavPoints {
     /// `GSNpcNavData.nearest_point` with [param limit] already resolved: the lowest index among the nearest
     /// points within it, or -1.
     #[func]
-    fn nearest(&self, p: Vector3, limit: f64) -> i64 {
+    pub(crate) fn nearest(&self, p: Vector3, limit: f64) -> i64 {
         crate::calls::hit("GSSimNavPoints.nearest");
         self.index
             .as_ref()

@@ -834,23 +834,30 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
     let [kind, at, target, body_flag, rest @ ..] = entry else {
         return;
     };
-    let (Some(mut spawner), Some(mut nav), Some(mut rng)) =
-        (obj(horde, "spawner"), obj(horde, "nav"), obj(horde, "_rng"))
-    else {
+    let (Some(mut spawner), Some(mut nav), Ok(mut rng)) = (
+        obj(horde, "spawner"),
+        obj(horde, "nav"),
+        horde
+            .get("_rng")
+            .try_to::<Gd<godot::classes::RandomNumberGenerator>>(),
+    ) else {
         return;
     };
     let owner = rest.first().cloned().unwrap_or_else(|| name("mob"));
     let maker = rest.get(1).map_or(-1, |maker| float(maker) as i64);
-    let mut aside = || {
-        let drawn = rng.call("randf_range", &[(-2.0).to_variant(), 2.0.to_variant()]);
-        float(&drawn) as f32
-    };
-    let (x, z) = (aside(), aside());
+    let x = rng.randf_range(-2., 2.);
+    let z = rng.randf_range(-2., 2.);
     let at = at.try_to::<Vector3>().unwrap_or_default() + Vector3::new(x, 0.0, z);
-    let spot = nav.call("snap", &[at.to_variant(), 2.5.to_variant()]);
-    let made = spawner.call("spawn", &[kind.clone(), spot, owner.clone()]);
+    static NAV: Stock = Stock::new("gs_npc_nav_data.gd", &["snap"]);
+    let place = if !NAV.extends(&nav) || NAV.own(&nav) != 0 {
+        nav.call("snap", vslice![at, 2.5]).to()
+    } else {
+        crate::gs_npc::spawning::nearest(&mut nav, at, 2.5).unwrap_or(at)
+    };
+    let made =
+        crate::gs_npc::spawning::spawn(&mut spawner, kind.to(), place, owner.to(), Basis::IDENTITY);
     let wave = is_text(&owner, "wave");
-    let Some(npc) = as_obj(&made) else {
+    let Some(npc) = made else {
         if wave {
             let refused = int(horde, "refused_wave") + 1;
             horde.set("refused_wave", &refused.to_variant());
@@ -874,7 +881,18 @@ fn release(horde: &mut Obj, entry: &[Variant]) {
     }
     let scale = num(horde, "wave_health_scale");
     if wave && scale != 1.0 {
-        horde.call("_rescale_health", &[made, scale.to_variant()]);
+        static HORDE: Stock = Stock::new("zz_horde.gd", &["_rescale_health", "_set_health"]);
+        if HORDE.own(horde) != 0 {
+            horde.call("_rescale_health", vslice![npc, scale]);
+        } else if let Some(mut health) = obj(&npc, "node")
+            .and_then(|node| node.try_cast::<godot::classes::Node>().ok())
+            .and_then(|node| node.get_node_or_null("Health"))
+        {
+            let amount = num(health.upcast_ref(), "max_health") * scale;
+            health.set("max_health", &amount.to_variant());
+            health.set("health", &amount.to_variant());
+            npc.clone().set("health", &amount.to_variant());
+        }
     }
     if let Some(mut brain) = obj(&npc, "brain").filter(|_| !is_text(target, "")) {
         #[cfg(all(

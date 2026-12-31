@@ -94,7 +94,7 @@ fn remove_stock(spawner: &mut Obj, id: i64, reason: StringName) -> bool {
     }
     let owners = spawner.get("_by_owner").to::<VarDictionary>();
     if let Some(list) = owners.get(&npc.get("owner_id")) {
-        list.to::<Array<i64>>().erase(&id);
+        list.to::<godot::builtin::AnyArray>().erase(&id.to_variant());
     }
     spawner.emit_signal("removed", vslice![npc, reason]);
     npc.set("alive", &false.to_variant());
