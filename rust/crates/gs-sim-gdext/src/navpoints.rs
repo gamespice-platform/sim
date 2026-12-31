@@ -87,3 +87,22 @@ impl GSSimNavPoints {
         found.iter().map(|&(_, i)| i as i32).collect()
     }
 }
+
+pub(crate) fn ensure(data: &mut Gd<Object>) {
+    let points = data.get("points").to::<PackedVector3Array>();
+    if data.get("_indexed_count").to::<i64>() == points.len() as i64 {
+        return;
+    }
+    let spacing = data.get("grid_spacing").to::<f64>();
+    let cell = if spacing > 0.0 {
+        spacing
+    } else {
+        data.get("point_radius").to()
+    };
+    let mut native = GSSimNavPoints::new_gd();
+    native
+        .bind_mut()
+        .build(points.clone(), (cell * 2.0).max(1.0));
+    data.set("_native_points", &native.to_variant());
+    data.set("_indexed_count", &(points.len() as i64).to_variant());
+}

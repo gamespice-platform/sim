@@ -17,7 +17,7 @@ thread_local! {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNavSearch {
-    graph: Option<SearchGraph>,
+    pub(crate) graph: Option<SearchGraph>,
 }
 
 #[godot_api]
@@ -65,7 +65,7 @@ impl GSSimNavSearch {
 
     /// Each point's two-way piece, the least index of a piece naming it; -1 a disabled point. Empty with no graph.
     #[func]
-    fn pieces(&self) -> PackedInt32Array {
+    pub(crate) fn pieces(&self) -> PackedInt32Array {
         crate::calls::hit("GSSimNavSearch.pieces");
         self.graph
             .as_ref()
@@ -119,15 +119,24 @@ impl GSSimNavSearch {
         answer
     }
 
+    #[cfg(all(feature = "senses", feature = "npc_ai_think"))]
+    #[func]
+    fn find_paths(mut nav: Gd<Object>, queries: AnyArray, workers: i64) {
+        crate::gs_npc::search::paths(&mut nav, &queries, workers);
+    }
+
     /// `GSNpcNavNativeSearch.prepare`: loads `astar`'s native copy the first time, kept as its `gs_search` meta, and
     /// lends it to each of `copies`.
     #[func]
-    fn prepare(mut astar: Gd<godot::classes::AStar3D>, copies: godot::builtin::AnyArray) {
+    pub(crate) fn prepare(
+        mut astar: Gd<godot::classes::AStar3D>,
+        copies: godot::builtin::AnyArray,
+    ) {
         crate::calls::hit("GSSimNavSearch.prepare");
         let meta = StringName::from("gs_search");
         if !astar.has_meta(&meta) {
             let mut sim = Self::new_gd();
-            let loaded = sim.call("load_astar", &[astar.to_variant()]).booleanize();
+            let loaded = sim.bind_mut().load_astar(astar.clone());
             let value = if loaded {
                 sim.to_variant()
             } else {

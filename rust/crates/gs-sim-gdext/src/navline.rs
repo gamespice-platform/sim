@@ -20,7 +20,7 @@ fn graph_ready(g: &mut Gd<Object>) -> bool {
 #[derive(GodotClass)]
 #[class(base = RefCounted, init)]
 pub struct GSSimNavLine {
-    graph: Option<LineGraph>,
+    pub(crate) graph: Option<LineGraph>,
 }
 
 #[inline]

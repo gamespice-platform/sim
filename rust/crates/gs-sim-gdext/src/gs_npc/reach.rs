@@ -77,13 +77,48 @@ fn component_groups(
 }
 
 fn pieces_reached(graph: &mut Gd<Object>, label: i32) -> PackedInt32Array {
+    static ZZ: crate::stock::Stock =
+        crate::stock::Stock::new("zz_nav_graph.gd", &["_pieces_reached"]);
+    if ZZ.extends(graph) && ZZ.own(graph) == 0 {
+        let reach = graph.get("_reach").to::<PackedInt64Array>();
+        if reach.is_empty() {
+            return PackedInt32Array::new();
+        }
+        return GSSimNavReach {}.row_pieces(
+            reach,
+            graph.get("_reach_words").to(),
+            i64::from(label),
+        );
+    }
     graph
         .call("_pieces_reached", &[i64::from(label).to_variant()])
         .try_to()
         .unwrap_or_default()
 }
 
-fn connected(graph: &mut Gd<Object>, a: i64, b: i64) -> bool {
+pub(super) fn connected(graph: &mut Gd<Object>, a: i64, b: i64) -> bool {
+    static GRAPH: crate::stock::Stock =
+        crate::stock::Stock::new("gs_npc_nav_graph.gd", &["connected"]);
+    static ZZ: crate::stock::Stock = crate::stock::Stock::new("zz_nav_graph.gd", &["connected"]);
+    let zz = ZZ.extends(graph) && ZZ.own(graph) == 0;
+    if zz || (GRAPH.extends(graph) && GRAPH.own(graph) == 0) {
+        let labels = packed(graph, "_component");
+        let (Some(from), Some(to)) = (labels.get(a as usize), labels.get(b as usize)) else {
+            return false;
+        };
+        if from == to {
+            return true;
+        }
+        if !zz || from < 0 || to < 0 {
+            return false;
+        }
+        let reach = graph.get("_reach").to::<PackedInt64Array>();
+        let words = graph.get("_reach_words").to::<i64>();
+        let at = i64::from(from) * words + i64::from(to >> 6);
+        return reach
+            .get(at as usize)
+            .is_some_and(|word| word & (1i64 << (to & 63)) != 0);
+    }
     graph
         .call("connected", &[a.to_variant(), b.to_variant()])
         .try_to()
@@ -256,7 +291,7 @@ impl GSSimNavReach {
     /// `GSNpcNavPieces`) stands in for the graph's `connected` when given. Rings out from the goal, or reads the reached
     /// pieces' points once that is fewer.
     #[func]
-    fn nearest(
+    pub(super) fn nearest(
         &self,
         mut graph: Gd<Object>,
         start: i64,
@@ -277,6 +312,10 @@ impl GSSimNavReach {
         let mut order = PackedInt32Array::new();
         let mut by_piece = false;
         let given = groups.map(|g| {
+            if let Ok(native) = g.clone().try_cast::<GSSimNavGroups>() {
+                let rows = native.bind();
+                return (rows.labels.clone(), rows.first.clone(), rows.order.clone());
+            }
             (
                 packed(&g, "labels"),
                 packed(&g, "first"),
@@ -310,7 +349,12 @@ impl GSSimNavReach {
         }
 
         // The largest ring the scan reads (doubling below 4 096 m): nothing further ends a partial path.
-        let spacing: f64 = data.call("spacing", &[]).try_to().unwrap_or(0.0);
+        let grid = data.get("grid_spacing").to::<f64>();
+        let spacing = if grid > 0.0 {
+            grid
+        } else {
+            data.get("point_radius").to()
+        };
         let mut radius = spacing.max(1.0) * 2.0;
         let mut limit = -1.0;
         let mut r = radius;
@@ -322,7 +366,7 @@ impl GSSimNavReach {
             return start;
         }
 
-        data.call("build_index", &[]);
+        crate::navpoints::ensure(&mut data);
         let Ok(native) = data.get("_native_points").try_to::<Gd<GSSimNavPoints>>() else {
             return start;
         };
@@ -422,4 +466,26 @@ impl GSSimNavReach {
         }
         start
     }
+}
+
+pub(super) fn filtered(
+    astar: &mut Gd<godot::classes::AStar3D>,
+    labels: &PackedInt32Array,
+) -> Gd<Object> {
+    const KEY: &str = "gs_native_piece_groups";
+    if astar.has_meta(KEY)
+        && let Ok(held) = astar.get_meta(KEY).try_to::<Gd<Object>>()
+    {
+        return held;
+    }
+    let (first, order) = group(labels.as_slice());
+    let mut grouped = GSSimNavGroups::new_gd();
+    {
+        let mut rows = grouped.bind_mut();
+        rows.labels = labels.clone();
+        rows.first = PackedInt32Array::from(first.as_slice());
+        rows.order = PackedInt32Array::from(order.as_slice());
+    }
+    astar.set_meta(KEY, &grouped.to_variant());
+    grouped.upcast()
 }

@@ -373,8 +373,13 @@ fn answer(k: &Keys, spawner: &Gd<Object>) {
     else {
         return;
     };
-    let args = [queries.to_variant(), spawner.get(&k.path_workers)];
-    nav.call(&k.find_paths, &args);
+    #[cfg(feature = "navbuild")]
+    super::search::paths(&mut nav, &queries, read(spawner, &k.path_workers));
+    #[cfg(not(feature = "navbuild"))]
+    nav.call(
+        &k.find_paths,
+        &[queries.to_variant(), spawner.get(&k.path_workers)],
+    );
     let now = director::now(spawner).unwrap_or(0.0);
     for ((path, query), &goal) in paths
         .iter_shared()

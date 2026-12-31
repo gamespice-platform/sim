@@ -234,21 +234,7 @@ fn near_points(data: &mut Obj, here: Variant) -> Variant {
         use crate::navpoints::GSSimNavPoints;
         static DATA: Stock = Stock::new("gs_npc_nav_data.gd", &["nearest_points", "_ensure_index"]);
         if DATA.extends(data) && DATA.own(data) == 0 {
-            let points = data.get("points").to::<PackedVector3Array>();
-            if int(data, "_indexed_count") != points.len() as i64 {
-                let spacing = num(data, "grid_spacing");
-                let cell = if spacing > 0.0 {
-                    spacing
-                } else {
-                    num(data, "point_radius")
-                };
-                let mut native = GSSimNavPoints::new_gd();
-                native
-                    .bind_mut()
-                    .build(points.clone(), (cell * 2.0).max(1.0));
-                data.set("_native_points", &native.to_variant());
-                data.set("_indexed_count", &(points.len() as i64).to_variant());
-            }
+            crate::navpoints::ensure(data);
             if let Ok(native) = data.get("_native_points").try_to::<Gd<GSSimNavPoints>>() {
                 return native.bind().nearest_each(here.to(), 3.0).to_variant();
             }
