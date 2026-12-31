@@ -296,6 +296,10 @@ fn mover_touch(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
     return true;
 }
 
+pub(crate) fn use_index(io: &mut Obj, index: i64, actor: Variant) -> bool {
+    lookup(io, index).is_some_and(|mut node| operate(io, &mut node, actor))
+}
+
 fn operate(io: &mut Obj, node: &mut Obj, actor: Variant) -> bool {
     if IO.own(io) & 2 != 0 || !IO.extends(io) {
         let result = io.call("use", &[node.get("index"), actor]);

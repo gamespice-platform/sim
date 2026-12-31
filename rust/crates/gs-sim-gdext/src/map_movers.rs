@@ -132,6 +132,23 @@ fn read(node: &Gd<Object>) -> Option<(Track, bool)> {
     Some((track, flag(&record, "solid")))
 }
 
+/// The change of frame between two adjacent poses of the same mover.
+pub(crate) fn ride(node: &mut Gd<Object>, tick: i64, rate: i64) -> Transform3D {
+    if MOVER.own(node) != 0 || !MOVER.extends(node) {
+        let mut pose = |t: i64| {
+            node.call("pose_delta", &vslice![t, rate])
+                .try_to::<Transform3D>()
+                .unwrap_or_default()
+        };
+        return pose(tick) * pose(tick - 1).affine_inverse();
+    }
+    let Some((track, _)) = read(node) else {
+        return Transform3D::IDENTITY;
+    };
+    let pose = |t: i64| transform(&track.pose(track.mover.travel(t, rate)));
+    pose(tick) * pose(tick - 1).affine_inverse()
+}
+
 pub(crate) fn motion(node: &Gd<Object>, kind: &str) -> Mover {
     Mover {
         kind: match kind {

@@ -270,7 +270,7 @@ impl GSSimWipeoutHands {
     /// A tick of the use key: `[seat, collider]` for each player who pressed it with something within [param reach]
     /// of their eyes. A press is an edge, kept in `use_held`.
     #[func]
-    fn uses(
+    pub(super) fn uses(
         &mut self,
         players: AnyArray,
         space: Option<Gd<PhysicsDirectSpaceState3D>>,
@@ -323,7 +323,7 @@ impl GSSimWipeoutHands {
     /// Fills [param out] with the bodies a map's volumes see of [param players], each made once in [param kept] and
     /// then only moved: the volumes keep the dictionaries in them.
     #[func]
-    fn bodies(&self, players: AnyArray, mut kept: VarDictionary, mut out: VarArray) {
+    pub(super) fn bodies(&self, players: AnyArray, mut kept: VarDictionary, mut out: VarArray) {
         crate::calls::hit("GSSimWipeoutHands.bodies");
         for player in players.iter_shared() {
             let Ok(player) = player.try_to::<Obj>() else {
@@ -373,7 +373,12 @@ impl GSSimWipeoutHands {
     /// Drops from [param grace] (player id to the hurt volumes that spare them) each volume its player has left, and
     /// the players who have left them all. [param at] is where each stood when last asked.
     #[func]
-    fn release(&self, players: AnyDictionary, mut grace: VarDictionary, mut at: VarDictionary) {
+    pub(super) fn release(
+        &self,
+        players: AnyDictionary,
+        mut grace: VarDictionary,
+        mut at: VarDictionary,
+    ) {
         crate::calls::hit("GSSimWipeoutHands.release");
         let ids: Vec<Variant> = grace.keys_array().iter_shared().collect();
         for id in ids {
@@ -439,7 +444,7 @@ impl GSSimWipeoutHands {
     /// Every piece of machinery into the physics server where its node stands: a node's transform reaches it a frame
     /// late, and a replayed tick would be swept against where the machinery was a frame ago.
     #[func]
-    fn mirror(&mut self) {
+    pub(super) fn mirror(&mut self) {
         crate::calls::hit("GSSimWipeoutHands.mirror");
         self.machinery.retain(|body| body.is_instance_valid());
         let mut server = PhysicsServer3D::singleton();

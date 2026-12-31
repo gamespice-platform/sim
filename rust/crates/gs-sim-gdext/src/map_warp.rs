@@ -29,7 +29,7 @@ fn clear_history(o: &mut Obj) {
     );
 }
 
-fn stale(state: &mut Obj) {
+pub(crate) fn stale(state: &mut Obj) {
     if state.get("batch_dirty").booleanize() {
         return;
     }

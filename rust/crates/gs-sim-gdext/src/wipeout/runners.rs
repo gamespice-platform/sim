@@ -401,21 +401,23 @@ impl GSSimWipeoutRunners {
         let k = &self.k;
         let base: i64 = field(io, &k.base)?;
         (base != NO_BASE).then_some(())?;
-        let rate: Variant = field::<f64>(io, &k.rate)
-            .map(|r| r.to_variant())
-            .or_else(|| field::<i64>(io, &k.rate).map(|r| r.to_variant()))?;
+        let rate: i64 = field(io, &k.rate)?;
         let mut mover: Obj = movers.get(collider)?.try_to().ok()?;
         field::<bool>(&mover, &k.alive)?.then_some(())?;
-        let mut pose = |t: i64| -> Option<Transform3D> {
-            mover
-                .call(&k.pose_delta, &[t.to_variant(), rate.clone()])
-                .try_to()
-                .ok()
+        #[cfg(feature = "movers")]
+        let turn = crate::map_movers::ride(&mut mover, tick - base, rate);
+        #[cfg(not(feature = "movers"))]
+        let turn = {
+            let mut pose = |t: i64| {
+                mover
+                    .call(&k.pose_delta, &vslice![t, rate])
+                    .try_to::<Transform3D>()
+                    .ok()
+            };
+            pose(tick - base)? * pose(tick - base - 1)?.affine_inverse()
         };
-        let now = pose(tick - base)?;
-        let before = pose(tick - base - 1)?;
         let from = Vector3::new(at.x, at.y, at.z);
-        Some(v3(now * before.affine_inverse() * from - from))
+        Some(v3(turn * from - from))
     }
 
     fn arena(

@@ -149,15 +149,18 @@ impl Course {
             if !field::<bool>(&mover, &k.alive)? {
                 return None;
             }
-            let mut pose = |t: i64| -> Option<Transform3D> {
-                mover
-                    .call(&k.pose_delta, &[t.to_variant(), rate.to_variant()])
-                    .try_to()
-                    .ok()
-            };
-            let now = pose(tick - base)?;
-            let before = pose(tick - base - 1)?;
-            Some(now * before.affine_inverse())
+            #[cfg(feature = "movers")]
+            return Some(crate::map_movers::ride(&mut mover, tick - base, *rate));
+            #[cfg(not(feature = "movers"))]
+            {
+                let mut pose = |t: i64| {
+                    mover
+                        .call(&k.pose_delta, &vslice![t, rate])
+                        .try_to::<Transform3D>()
+                        .ok()
+                };
+                Some(pose(tick - base)? * pose(tick - base - 1)?.affine_inverse())
+            }
         });
         turn.map(|turn| turn * at - at)
     }

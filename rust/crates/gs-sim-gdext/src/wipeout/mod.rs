@@ -5,6 +5,7 @@ mod hands;
 #[cfg(feature = "brain")]
 mod io_bot;
 mod machines;
+pub(crate) mod map;
 #[cfg(feature = "brain")]
 mod race;
 #[cfg(feature = "brain")]
