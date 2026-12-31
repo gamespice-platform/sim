@@ -1,7 +1,7 @@
 //! Copy a skinned figure at death and classify bones in parent-before-child order.
 use super::{GSSimRagdollBodies, part, scan};
 use godot::builtin::AnyArray;
-use godot::classes::{MeshInstance3D, Node3D, Script, Skeleton3D};
+use godot::classes::{MeshInstance3D, Node3D, Skeleton3D};
 use godot::prelude::*;
 type Skeleton = Gd<Skeleton3D>;
 type Body = Gd<Node3D>;
@@ -157,11 +157,15 @@ pub(super) fn copy(body: &mut Body, meshes: &Array<Mesh>) {
         copies.push(&item.to_variant());
         rest.push(&pose.to_variant());
     }
-    if let Ok(mut worn) =
-        try_load::<Script>("res://addons/gs_player_char/nodes/gs_humanoid_worn.gd")
-    {
-        worn.call("pass_on", &vslice![source, sk, copies]);
-    }
+    #[cfg(feature = "figure")]
+    crate::worn_pose::copy::pass(
+        &source,
+        &mut sk,
+        &copies
+            .iter_shared()
+            .filter_map(|value| value.try_to::<Mesh>().ok())
+            .collect(),
+    );
     attach(&source, &mut sk);
     classify(body, &sk);
 }

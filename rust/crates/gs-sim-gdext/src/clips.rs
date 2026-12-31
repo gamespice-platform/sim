@@ -242,7 +242,7 @@ impl GSSimClipPlayer {
 
     /// `AnimationPlayer.seek(time, update)`.
     #[func]
-    fn seek(&mut self, time: f64, update: bool) {
+    pub(crate) fn seek(&mut self, time: f64, update: bool) {
         crate::calls::hit("GSSimClipPlayer.seek");
         let (Some(set), Some(p)) = (self.set.as_ref(), self.player.as_mut()) else {
             return;
@@ -271,7 +271,7 @@ impl GSSimClipPlayer {
     }
 
     #[func]
-    fn get_speed_scale(&self) -> f32 {
+    pub(crate) fn get_speed_scale(&self) -> f32 {
         crate::calls::hit("GSSimClipPlayer.get_speed_scale");
         self.player.as_ref().map_or(1.0, |p| p.speed_scale)
     }
@@ -287,7 +287,7 @@ impl GSSimClipPlayer {
     }
 
     #[func]
-    fn current_animation_position(&self) -> f64 {
+    pub(crate) fn current_animation_position(&self) -> f64 {
         crate::calls::hit("GSSimClipPlayer.current_animation_position");
         match (self.set.as_ref(), self.player.as_ref()) {
             (Some(s), Some(p)) => p.current_position(s),
@@ -296,7 +296,7 @@ impl GSSimClipPlayer {
     }
 
     #[func]
-    fn current_animation_length(&self) -> f64 {
+    pub(crate) fn current_animation_length(&self) -> f64 {
         crate::calls::hit("GSSimClipPlayer.current_animation_length");
         match (self.set.as_ref(), self.player.as_ref()) {
             (Some(s), Some(p)) => p.current_length(s),

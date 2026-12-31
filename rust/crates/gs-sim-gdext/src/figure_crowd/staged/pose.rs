@@ -1,7 +1,6 @@
 //! Shared figure transforms and the last part of the pose, for both the staged and settled paths.
 use super::*;
 use crate::stock::Stock;
-use crate::worn_pose::GSSimWornPose;
 use godot::classes::Skeleton3D;
 
 static SUPPORT: Stock = Stock::new(
@@ -69,17 +68,10 @@ pub(super) fn worn(k: &Kit, f: &Script) {
     let Some(skeleton) = field::<Gd<Skeleton3D>>(f, &k.b._skeleton) else {
         return;
     };
-    if WORN.own(&worn) != 0 {
-        worn.call("follow", &[skeleton.to_variant()]);
-        return;
-    }
-    if !yes(&worn, &"_asked".into()) {
-        put(&mut worn, &"_asked".into(), true);
-        let fit = worn.call("_to_native", &[]);
-        worn.set("_native", &fit);
-    }
-    if let Some(mut native) = field::<Gd<GSSimWornPose>>(&worn, &k.b._native) {
-        native.bind_mut().follow(Some(skeleton));
+    if let Ok(mut node) = worn.clone().try_cast::<Node3D>() {
+        crate::worn_pose::copy::follow(&mut node, skeleton);
+    } else if WORN.own(&worn) != 0 {
+        worn.call("follow", &vslice![skeleton]);
     }
 }
 

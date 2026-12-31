@@ -1,7 +1,11 @@
 //! A death's figure, reaction and velocity become a posed body in the yard.
 use super::{GSSimRagdollBodies, live::BODY, meshes, part, scan};
 use crate::ragdoll::crossing;
-use godot::classes::{Node, Node3D, PhysicsRayQueryParameters3D, RandomNumberGenerator, Script};
+use crate::stock::Stock;
+use godot::classes::{
+    AnimationPlayer, Node, Node3D, PhysicsRayQueryParameters3D, RandomNumberGenerator, Script,
+    Skeleton3D,
+};
 use godot::prelude::*;
 type Obj = Gd<Object>;
 type Body = Gd<Node3D>;
@@ -65,11 +69,104 @@ fn flight(script: &Gd<Script>, body: &mut Body, rules: &Obj, feet: Vector3) {
     }
 }
 
+fn sample(
+    sk: &mut Gd<Skeleton3D>,
+    at: f64,
+    length: f64,
+    rate: f64,
+    mut seek: impl FnMut(f64),
+) -> PackedVector3Array {
+    const STEP: f64 = 1.0 / 60.0;
+    let count = sk.get_bone_count();
+    let held = (0..count)
+        .map(|bone| sk.get_bone_pose(bone))
+        .collect::<Vec<_>>();
+    let start = at.min(length - STEP).max(0.0);
+    seek(start);
+    let before = (0..count)
+        .map(|bone| sk.get_bone_global_pose(bone).origin)
+        .collect::<Vec<_>>();
+    seek(start + STEP);
+    let basis = sk.get_global_basis();
+    let mut speeds = PackedVector3Array::new();
+    for bone in 0..count {
+        let moved = sk.get_bone_global_pose(bone).origin - before[bone as usize];
+        speeds.push(basis * moved * (rate / STEP) as f32);
+    }
+    seek(at);
+    for (bone, pose) in held.into_iter().enumerate() {
+        sk.set_bone_pose(bone as i32, pose);
+    }
+    speeds
+}
+
+fn bone_speeds(figure: &Obj) -> PackedVector3Array {
+    let Ok(mut sk) = figure.get("_skeleton").try_to::<Gd<Skeleton3D>>() else {
+        return PackedVector3Array::new();
+    };
+    #[cfg(feature = "clips")]
+    if let Ok(mut clips) = figure
+        .get("_clips")
+        .try_to::<Gd<crate::clips::GSSimClipPlayer>>()
+    {
+        let mut clips = clips.bind_mut();
+        if clips.current_animation().is_empty() {
+            return PackedVector3Array::new();
+        }
+        return sample(
+            &mut sk,
+            clips.current_animation_position(),
+            clips.current_animation_length(),
+            f64::from(clips.get_speed_scale()),
+            |time| clips.seek(time, true),
+        );
+    }
+    let Ok(mut anim) = figure.get("_anim").try_to::<Gd<AnimationPlayer>>() else {
+        return PackedVector3Array::new();
+    };
+    if anim.get_current_animation().is_empty() {
+        return PackedVector3Array::new();
+    }
+    sample(
+        &mut sk,
+        anim.get_current_animation_position(),
+        anim.get_current_animation_length(),
+        f64::from(anim.get_speed_scale()),
+        |time| anim.seek_ex(time).update(true).done(),
+    )
+}
+
+#[godot_api(secondary)]
+impl GSSimRagdollBodies {
+    #[func]
+    fn bone_speeds(figure: Obj) -> PackedVector3Array {
+        bone_speeds(&figure)
+    }
+}
+
 fn motion(script: &Gd<Script>, body: &mut Body, figure: &Body, mesh: &Gd<Node>) {
     let mut at = Some(mesh.clone());
     while let Some(mut node) = at {
         if node.has_method("bone_speeds") {
-            body.set("_bone_speeds", &node.call("bone_speeds", &[]));
+            static FIGURE: Stock = Stock::new(
+                "gs_humanoid_figure_native.gd",
+                &[
+                    "bone_speeds",
+                    "death_clip",
+                    "_current_clip",
+                    "_clip_length",
+                    "_clip_rate",
+                    "_clip_position",
+                    "_seek_clip",
+                ],
+            );
+            let native = FIGURE.extends(&node) && FIGURE.own(&node) == 0;
+            let speeds = if native {
+                bone_speeds(node.upcast_ref()).to_variant()
+            } else {
+                node.call("bone_speeds", &[])
+            };
+            body.set("_bone_speeds", &speeds);
             let clip = body
                 .get("reaction")
                 .to::<Obj>()
@@ -79,7 +176,17 @@ fn motion(script: &Gd<Script>, body: &mut Body, figure: &Body, mesh: &Gd<Node>) 
                 && !clip.is_empty()
                 && node.has_method("death_clip")
             {
-                body.set("_clip", &node.call("death_clip", &vslice![clip]));
+                let value = if native {
+                    node.get("_anim")
+                        .try_to::<Gd<AnimationPlayer>>()
+                        .ok()
+                        .filter(|p| p.has_animation(&clip))
+                        .and_then(|p| p.get_animation(&clip))
+                        .to_variant()
+                } else {
+                    node.call("death_clip", &vslice![clip])
+                };
+                body.set("_clip", &value);
             }
             break;
         }

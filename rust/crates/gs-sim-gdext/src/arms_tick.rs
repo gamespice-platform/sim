@@ -4,6 +4,7 @@
 
 mod bind;
 pub(crate) mod build;
+mod debug;
 use crate::arms::{GSSimViewArms, pxf, v3};
 use crate::arms_hands::hold;
 use crate::arms_pass::engine_v;
@@ -1031,6 +1032,12 @@ impl Tick {
         }
         self.take_pass(&out.at(0).try_to().unwrap_or_default());
         if self.on(&k.debug_pose) {
+            static ARMS: crate::stock::Stock =
+                crate::stock::Stock::new("gs_player_view_arms.gd", &["_draw_pass"]);
+            if ARMS.own(&self.node) == 0 {
+                debug::draw(self, skeleton, figure, right, two, left_on);
+                return;
+            }
             let args = [
                 skeleton.to_variant(),
                 figure.to_variant(),

@@ -330,18 +330,21 @@ pub(crate) fn rebuild(host: &Gd<Object>, held: &[f64], arsenal: &mut Gd<Object>)
         let piece = match spare.iter().position(|s| s.get("def") == def) {
             Some(at) => spare.remove(at),
             None => {
-                let (Some(mut catalogue), Some(def_object)) =
-                    (object(arsenal.get("catalogue")), object(def.clone()))
-                else {
+                let Some(def_object) = object(def.clone()) else {
                     return false;
                 };
-                let made = catalogue.call(
-                    "instantiate",
-                    &[def_object.get("id"), arsenal.to_variant(), def.clone()],
+                if object(arsenal.get("catalogue")).is_none() {
+                    return false;
+                }
+                let made = super::inventory::instantiate(
+                    arsenal,
+                    &def_object.get("id").to(),
+                    &def_object,
+                    None,
                 );
-                let Some(made) = object(made).filter(|m| m.get("ok").booleanize()) else {
+                if !made.get("ok").booleanize() {
                     return false;
-                };
+                }
                 let Some(mut piece) = object(arsenal.get("_slot_type"))
                     .and_then(|mut class| object(class.call("new", &[])))
                 else {

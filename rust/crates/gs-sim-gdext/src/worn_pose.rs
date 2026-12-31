@@ -4,6 +4,7 @@
 //! script fits the model once and hands the fit over ([method kit], then [method model]); a step is
 //! then one call per worn model. Drawing only.
 
+pub(crate) mod copy;
 use godot::classes::Skeleton3D;
 use godot::prelude::*;
 use gs_sim_figure::worn::{Entry, Kit, Model, WornPose};
