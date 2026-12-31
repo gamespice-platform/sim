@@ -1,5 +1,5 @@
 //! `GSSimHullRows`: the hulls a lag-compensated mover stops at, from GameSpice Net's `near_between` rows, in one call.
-//! Fatal Contact's `fc_game.gd` `_add_hull_at` and `fc_solid_body.gd` `hull_against` are the specification and the fallback.
+//! Fatal Contact's solid players: [`hull_against`] holds the rule a mover's hull is set back by.
 //! [`GSSimHullRows::lagged`] (the server) and [`GSSimHullRows::viewed`] (a predicting client) also give each hull the height
 //! the player had where the mover saw their feet; there is no script twin of that: without them the height is the present one.
 
@@ -12,7 +12,8 @@ const ROW: usize = 5;
 /// Values in a view: the fractional tick drawn, the older sample's tick (< 0: none named) and the ticks to the newer.
 #[cfg(any(feature = "unlag", feature = "interp"))]
 const VIEW: usize = 3;
-/// `FcSolidBody.SET_BACK_GAP` and `TOP_OVERLAP`.
+/// The gap left between a mover and a hull set back (under the motor's skin, far over float rounding at a map's edge),
+/// and the overlap at a hull's top this shallow that is a mover standing on it, not one inside it.
 const SET_BACK_GAP: f64 = 5e-4;
 const TOP_OVERLAP: f64 = 0.05;
 
@@ -394,7 +395,8 @@ impl GSSimHullRows {
     }
 }
 
-/// `FcSolidBody.hull_against`: scalars in f64 and vector parts in f32, as GDScript keeps them.
+/// The hull at `feet` for a lag-compensated mover at `me`: a face it overlaps by up to a radius is set back to the
+/// mover's, since a sweep starting inside a box misses. Deeper overlaps are left alone. Scalars in f64 and vector parts in f32, as GDScript keeps them.
 /// A mover `crouch` or more under `feet` is under the hull, not beside it: no set-back.
 pub(crate) fn hull_against(
     feet: Vector3,

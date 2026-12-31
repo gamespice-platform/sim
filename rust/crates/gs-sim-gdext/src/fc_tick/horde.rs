@@ -147,14 +147,19 @@ pub(super) fn push_toys(game: &Gd<Object>, toys: &mut Gd<Object>) {
     let Ok(state) = table(game).try_to::<Gd<GSSimPlayerState>>() else {
         return;
     };
-    let (Ok(mut walkers), Some(mut body)) = (
+    let (Ok(mut walkers), Some(sizes)) = (
         game.get("_toy_walkers").try_to::<Gd<GSSimLivingPlayers>>(),
-        object(game, "FcPlayerTunables"),
+        super::asks::tunables(),
     ) else {
         return;
     };
-    let [stand, duck, radius] =
-        ["stand_height_m", "crouch_height_m", "radius_m"].map(|name| float(&body.call(name, &[])));
+    let metres = float(&sizes.get("avatar_unit_metres"));
+    let [stand, duck, radius] = [
+        "avatar_height_units",
+        "avatar_crouch_units",
+        "avatar_radius_units",
+    ]
+    .map(|name| float(&sizes.get(name)) * metres);
     // Without a row to bring up to date, the values last known serve.
     if !walkers.bind_mut().note_walkers(state.clone(), stand, duck) && push_stale(game) {
         walkers.bind_mut().note_walkers(state, stand, duck);

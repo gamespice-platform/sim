@@ -82,6 +82,22 @@ impl GSSimCrowdLook {
     #[func]
     fn figures(&self, players: AnyArray, but: Variant) -> VarArray {
         crate::calls::hit("GSSimCrowdLook.figures");
+        self.bodies(&players, but)
+    }
+
+    /// [method figures] of everybody in Fatal Contact's [param game]: the roster is read here, not handed over.
+    #[cfg(feature = "motor")]
+    #[func]
+    fn others(&self, mut game: Gd<Object>, but: Variant) -> VarArray {
+        crate::calls::hit("GSSimCrowdLook.others");
+        crate::fc_tick::who::players(&mut game)
+            .try_to::<AnyArray>()
+            .map_or_else(|_| VarArray::new(), |players| self.bodies(&players, but))
+    }
+}
+
+impl GSSimCrowdLook {
+    fn bodies(&self, players: &AnyArray, but: Variant) -> VarArray {
         let but = but.object_id();
         let mut out = VarArray::new();
         for player in players.iter_shared() {
@@ -98,9 +114,7 @@ impl GSSimCrowdLook {
         }
         out
     }
-}
 
-impl GSSimCrowdLook {
     /// A player's id and health; `None` when he has no health yet.
     fn read(&self, player: &mut Gd<Object>) -> Option<(i64, f64)> {
         let health = player.get(&self.health).try_to::<Gd<Object>>().ok()?;
