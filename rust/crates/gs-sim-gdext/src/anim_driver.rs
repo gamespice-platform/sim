@@ -1,12 +1,12 @@
 //! gs-player-char's animation driver: one frame of the locomotion state, the clip it wants, the
 //! clip's own events and every sink under it.
 //!
-//! The state machine and the sinks stay the game's to replace: this calls `advance` on the first and
-//! `is_ready_to_play`, `play` and `advance_to` on the second. Nothing here is bound across a call into a script.
-
+mod sinks;
+use crate::stock::Stock;
 use godot::classes::{CharacterBody2D, CharacterBody3D, Node};
 use godot::global::{fposmod, is_equal_approx};
 use godot::prelude::*;
+use sinks::tell;
 use std::rc::Rc;
 
 use crate::names::{held, names, read, write};
@@ -126,25 +126,6 @@ fn yes(of: &mut Script, method: &StringName) -> bool {
     of.call(method, &[]).try_to().unwrap_or_default()
 }
 
-/// The sinks under the driver that can play now.
-fn ready(driver: &Script, k: &Keys) -> Vec<Script> {
-    let Ok(node) = driver.clone().try_cast::<Node>() else {
-        return Vec::new();
-    };
-    node.get_children()
-        .iter_shared()
-        .map(|child| child.upcast::<Object>())
-        .filter(|child| child.has_method(&k.is_ready_to_play))
-        .filter(|child| yes(&mut child.clone(), &k.is_ready_to_play))
-        .collect()
-}
-
-fn tell(driver: &Script, k: &Keys, method: &StringName, clip: Option<&Script>, elapsed: f64) {
-    for mut sink in ready(driver, k) {
-        sink.call(method, &[clip.cloned().to_variant(), elapsed.to_variant()]);
-    }
-}
-
 /// Moves the `clip` on: its events, then the sinks. Returns whether it ended.
 fn run_on(
     driver: &mut Script,
@@ -190,8 +171,7 @@ fn drive(driver: &mut Script, motion: &VarDictionary, delta: f64) {
     let Some(mut states) = held::<Object>(driver, &k.states) else {
         return;
     };
-    let before = states.call(&k.state, &[]);
-    let after = states.call(&k.advance, &[motion.to_variant(), delta.to_variant()]);
+    let (before, after) = advance(&mut states, &k, motion, delta);
     if after != before {
         driver.emit_signal(&k.state_changed, &[before, after.clone()]);
     }
@@ -199,7 +179,7 @@ fn drive(driver: &mut Script, motion: &VarDictionary, delta: f64) {
     if read::<StringName>(driver, &k.action) != StringName::default() {
         advance_action(driver, &k, delta);
     }
-    let wanted: Option<Script> = set.call(&k.clip, &[after]).try_to().ok().flatten();
+    let wanted = lookup(&mut set, &k, after);
     let playing = held::<Object>(driver, &k.clip_now);
     if wanted != playing {
         write(driver, &k.clip_now, wanted.clone());
@@ -211,26 +191,153 @@ fn drive(driver: &mut Script, motion: &VarDictionary, delta: f64) {
     if let Some(angle) = motion.get("facing") {
         let angle = number(&angle);
         if !is_equal_approx(angle, read(driver, &k.facing)) {
-            driver.call(&k.set_facing, &[angle.to_variant()]);
+            if DRIVER.own(driver) & 1 != 0 {
+                driver.call(&k.set_facing, &[angle.to_variant()]);
+            } else {
+                sinks::facing(driver, angle);
+            }
         }
     }
+}
+
+static DRIVER: Stock = Stock::new("gs_player_anim_driver.gd", &["set_facing"]);
+static COMPONENT: Stock = Stock::new(
+    "gs_player_component.gd",
+    &["is_active", "is_bound", "player"],
+);
+static PLAYER: Stock = Stock::new(
+    "gs_player.gd",
+    &[
+        "body",
+        "component",
+        "is_bound",
+        "is_alive",
+        "record",
+        "roster",
+    ],
+);
+static CHARACTER: Stock = Stock::new("gs_player_char.gd", &["is_crouched"]);
+static ROSTER: Stock = Stock::new("gs_player_roster.gd", &["get_record"]);
+static SET: Stock = Stock::new("gs_player_anim_set.gd", &["clip", "_ensure_built"]);
+#[cfg(feature = "figure")]
+static STATE: Stock = Stock::new("gs_animation_locomotion.gd", &["state", "advance"]);
+
+fn advance(
+    states: &mut Script,
+    k: &Keys,
+    motion: &VarDictionary,
+    delta: f64,
+) -> (Variant, Variant) {
+    #[cfg(feature = "figure")]
+    if STATE.own(states) == 0 {
+        let before = states.get("_state");
+        let Some(mut mind) =
+            held::<crate::animation::locomotion::GSSimLocomotion>(states, &"_mind".into())
+        else {
+            return (before.clone(), before);
+        };
+        let threshold = |name: &str| read::<f64>(states, &name.into());
+        let after = mind.bind_mut().advance(
+            motion.to_variant().to(),
+            delta,
+            f64::NAN,
+            threshold("run_speed"),
+            threshold("run_exit_speed"),
+            threshold("move_speed"),
+            threshold("move_exit_speed"),
+            threshold("air_grace"),
+            threshold("jump_speed"),
+            threshold("land_time"),
+            threshold("land_threshold"),
+            threshold("land_stride_speed"),
+        );
+        write(states, &"_state".into(), after.clone());
+        return (before, after.to_variant());
+    }
+    let before = states.call(&k.state, &[]);
+    let after = states.call(&k.advance, &[motion.to_variant(), delta.to_variant()]);
+    (before, after)
+}
+
+fn lookup(set: &mut Script, k: &Keys, id: Variant) -> Option<Script> {
+    if SET.own(set) != 0 {
+        return set.call(&k.clip, &[id]).try_to().ok();
+    }
+    let mut clips: VarDictionary = read(set, &"_by_id".into());
+    if !read::<bool>(set, &"_built".into())
+        || clips.len() != crate::names::read_array(set, &"clips".into()).len()
+    {
+        set.call("_ensure_built", &[]);
+        clips = read(set, &"_by_id".into());
+    }
+    let fallback: StringName = read(set, &"fallback".into());
+    clips
+        .get(&id)
+        .or_else(|| {
+            if fallback != StringName::default() {
+                clips.get(&fallback)
+            } else {
+                None
+            }
+        })?
+        .try_to()
+        .ok()
+}
+
+fn character(node: &Gd<Node>) -> Option<Script> {
+    for child in node.get_children().iter_shared() {
+        if CHARACTER.extends(&child) {
+            return Some(child.upcast());
+        }
+        if !PLAYER.extends(&child)
+            && let Some(found) = character(&child)
+        {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn alive(player: &mut Script, k: &Keys) -> bool {
+    if PLAYER.own(player) & 60 != 0 {
+        return !yes(player, &k.is_bound) || yes(player, &k.is_alive);
+    }
+    if !read::<bool>(player, &"_bound".into()) {
+        return true;
+    }
+    let Some(mut roster) = held::<Object>(player, &"_roster".into()) else {
+        return false;
+    };
+    let key = player.get("player_key");
+    let record = if ROSTER.own(&roster) != 0 {
+        roster.call("get_record", &[key])
+    } else {
+        crate::any_dict::read(crate::names::read_dict(&roster, &"_records".into()))
+            .get(&key)
+            .unwrap_or_default()
+    };
+    record
+        .try_to::<Script>()
+        .is_ok_and(|rec| read(&rec, &"alive".into()))
 }
 
 /// The motion of the player's own body, as the state machine reads it.
 fn motion_of(driver: &mut Script, k: &Keys) -> VarDictionary {
     let mut motion = VarDictionary::new();
-    if !yes(driver, &k.is_bound) {
-        return motion;
-    }
-    let Some(mut player) = driver
-        .call(&k.player, &[])
-        .try_to::<Option<Script>>()
-        .ok()
-        .flatten()
-    else {
+    let Some(mut player) = (if COMPONENT.own(driver) & 6 != 0 {
+        if !yes(driver, &k.is_bound) {
+            return motion;
+        }
+        driver.call(&k.player, &[]).try_to().ok()
+    } else {
+        held::<Object>(driver, &"_player".into())
+    }) else {
         return motion;
     };
-    let body = player.call(&k.body, &[]);
+    let mut body = player.get("_body");
+    if PLAYER.own(&player) & 1 != 0 || body.try_to::<Script>().is_err() {
+        body = player.call(&k.body, &[]);
+    }
     if let Ok(body) = body.try_to::<Gd<CharacterBody3D>>() {
         let v = body.get_velocity();
         motion.set("speed", f64::from(Vector2::new(v.x, v.z).length()));
@@ -244,16 +351,29 @@ fn motion_of(driver: &mut Script, k: &Keys) -> VarDictionary {
         motion.set("on_floor", body.is_on_floor());
         motion.set("facing", heading(v, read(driver, &k.facing)));
     }
-    let character = player.call(&k.component, &[k.character.to_variant()]);
-    if let Some(mut character) = character.try_to::<Option<Script>>().ok().flatten()
+    let character = if PLAYER.own(&player) & 2 != 0 {
+        player
+            .call(&k.component, &[k.character.to_variant()])
+            .try_to()
+            .ok()
+    } else {
+        player
+            .clone()
+            .try_cast::<Node>()
+            .ok()
+            .and_then(|p| character(&p))
+    };
+    if let Some(mut character) = character
         && character.has_method(&k.is_crouched)
     {
-        motion.set("crouched", yes(&mut character, &k.is_crouched));
+        let crouched = if CHARACTER.own(&character) != 0 {
+            yes(&mut character, &k.is_crouched)
+        } else {
+            read(&character, &"_crouched".into())
+        };
+        motion.set("crouched", crouched);
     }
-    motion.set(
-        "alive",
-        !yes(&mut player, &k.is_bound) || yes(&mut player, &k.is_alive),
-    );
+    motion.set("alive", alive(&mut player, k));
     motion
 }
 
@@ -285,10 +405,60 @@ impl GSSimAnimDrive {
     fn frame(&self, mut driver: Gd<Object>, delta: f64) {
         crate::calls::hit("GSSimAnimDrive.frame");
         let k = KEYS.with(Rc::clone);
-        if !read::<bool>(&driver, &k.auto_drive) || !yes(&mut driver, &k.is_active) {
+        let active = if COMPONENT.own(&driver) != 0 {
+            yes(&mut driver, &k.is_active)
+        } else {
+            held::<Object>(&driver, &"_player".into()).is_some_and(|player| {
+                !read::<bool>(&driver, &"local_only".into()) || read(&player, &"is_local".into())
+            })
+        };
+        if !read::<bool>(&driver, &k.auto_drive) || !active {
             return;
         }
         let motion = motion_of(&mut driver, &k);
         drive(&mut driver, &motion, delta);
+    }
+
+    #[func]
+    fn play(&self, mut sink: Script, clip: Option<Script>, elapsed: f64) {
+        if let Some(clip) = clip {
+            sinks::play(&mut sink, &clip, elapsed)
+        }
+    }
+    #[func]
+    fn advance_to(&self, mut sink: Script, clip: Option<Script>, elapsed: f64) {
+        if let Some(clip) = clip {
+            sinks::advance(&mut sink, &clip, elapsed)
+        }
+    }
+    #[func]
+    fn set_facing(&self, mut driver: Script, angle: f64) {
+        if !is_equal_approx(angle, read(&driver, &"_facing".into())) {
+            sinks::facing(&mut driver, angle)
+        }
+    }
+    #[func]
+    fn turn(&self, mut visual: Script, angle: f64) {
+        sinks::turn(&mut visual, angle)
+    }
+    #[func]
+    fn draw(&self, mut visual: Script) {
+        sinks::draw(&mut visual)
+    }
+}
+
+#[derive(GodotClass)]
+#[class(base=Node,init)]
+pub struct GSSimAnimDriveNode {
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for GSSimAnimDriveNode {
+    fn process(&mut self, delta: f64) {
+        let parent = self.base().get_parent();
+        let Some(parent) = parent else { return };
+        let _free = self.base_mut();
+        GSSimAnimDrive {}.frame(parent.upcast(), delta);
     }
 }

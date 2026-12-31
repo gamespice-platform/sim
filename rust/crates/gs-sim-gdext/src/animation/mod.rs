@@ -3,7 +3,7 @@
 
 mod blend;
 mod graph;
-mod locomotion;
+pub(crate) mod locomotion;
 mod machine;
 mod notifies;
 mod smooth;

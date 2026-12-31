@@ -463,3 +463,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 458 | Dispatch ledger reloads, acknowledgements and roster history in Rust. |
 | 459 | Move weapon prompts, pickup, ammunition transfer and hold-to-swap into Rust. |
 | 460 | Run map presses, spectator use, bomb fuses and charge visuals in Rust. |
+| 461 | Drive character locomotion, animation playback and sprite sheets in Rust. |

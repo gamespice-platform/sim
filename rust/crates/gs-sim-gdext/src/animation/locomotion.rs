@@ -48,7 +48,7 @@ impl GSSimLocomotion {
     /// for none; the rest are the script's thresholds.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn advance(
+    pub(crate) fn advance(
         &mut self,
         motion: AnyDictionary,
         delta: f64,
