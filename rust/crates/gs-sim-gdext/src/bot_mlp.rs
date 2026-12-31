@@ -38,7 +38,7 @@ impl GSSimBotMlp {
 
     /// The net's answer to a raw observation; empty for one of the wrong size.
     #[func]
-    fn forward(&mut self, obs: PackedFloat32Array) -> PackedFloat32Array {
+    pub(crate) fn forward(&mut self, obs: PackedFloat32Array) -> PackedFloat32Array {
         crate::calls::hit("GSSimBotMlp.forward");
         self.net
             .forward(obs.as_slice())

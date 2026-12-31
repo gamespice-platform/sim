@@ -241,20 +241,11 @@ fn started(k: &Names, brain: &Obj) -> Option<Obj> {
 }
 
 /// Ends the think's phase `part` on the clock.
-fn lap(k: &Names, clock: &mut Option<Obj>, part: i64) {
+fn lap(_k: &Names, clock: &mut Option<Obj>, part: i64) {
     if let Some(clock) = clock {
-        static CLOCK: crate::stock::Stock = crate::stock::Stock::new("gs_bot_clock.gd", &["lap"]);
-        if CLOCK.own(clock) != 0 {
-            clock.call(&k.lap, vslice![part]);
-            return;
-        }
         let now = godot::classes::Time::singleton().get_ticks_usec() as i64;
         let elapsed = now - clock.get("at").to::<i64>();
-        for (name, amount) in [("us", elapsed), ("calls", 1)] {
-            let mut values = clock.get(name).to::<PackedInt64Array>();
-            values[part as usize] += amount;
-            clock.set(name, &values.to_variant());
-        }
+        finish::charge(clock, part, elapsed);
         clock.set("at", &now.to_variant());
     }
 }

@@ -836,3 +836,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 831 | Move bot enemy selection, pickup planning, floor sync and loadout queries into Rust. |
 | 832 | Move watched launchers, rounds, drums and reload props into Rust. |
 | 833 | Move navigation note polling, link planning and view wall checks into Rust. |
+| 834 | Keep bot trick state, wall probing, policy inference and timing in Rust. |

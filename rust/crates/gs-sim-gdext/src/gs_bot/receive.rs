@@ -205,7 +205,7 @@ fn fight(
     true
 }
 
-fn hand(part: &mut Obj, mind: &mut Mind, tricks: bool) {
+pub(super) fn hand(part: &mut Obj, mind: &mut Mind, tricks: bool) {
     if part.get("_held") == mind.to_variant() {
         return;
     }

@@ -296,7 +296,7 @@ impl IRefCounted for GSSimBotMind {
 impl GSSimBotMind {
     /// The aim's stream key (`stream(&"gs_bot_aim")`) and the brain's (`stream(&"gs_bot")`).
     #[func]
-    fn set_keys(&mut self, aim_key: i64, brain_key: i64) {
+    pub(crate) fn set_keys(&mut self, aim_key: i64, brain_key: i64) {
         crate::calls::hit("GSSimBotMind.set_keys");
         self.aim.rng.key = aim_key;
         self.brain_key = brain_key;
@@ -606,7 +606,7 @@ impl GSSimBotMind {
     /// with `tricks_wall`.
     #[func]
     #[allow(clippy::too_many_arguments)]
-    fn tricks_step(
+    pub(crate) fn tricks_step(
         &mut self,
         now: f64,
         dt: f64,
@@ -651,7 +651,7 @@ impl GSSimBotMind {
 
     /// The heading the wall probe a `tricks_step` asked for looks along.
     #[func]
-    fn tricks_heading(&self) -> Vector2 {
+    pub(crate) fn tricks_heading(&self) -> Vector2 {
         crate::calls::hit("GSSimBotMind.tricks_heading");
         let (x, y) = self.trick.heading();
         Vector2::new(x as f32, y as f32)
@@ -660,7 +660,7 @@ impl GSSimBotMind {
     /// The rest of a `tricks_step` that asked for the probe, with the wall's normal (zero: none);
     /// returns the buttons packed as `tricks_step` does.
     #[func]
-    fn tricks_wall(&mut self, wall: Vector3) -> i64 {
+    pub(crate) fn tricks_wall(&mut self, wall: Vector3) -> i64 {
         crate::calls::hit("GSSimBotMind.tricks_wall");
         self.trick.resume(
             [wall.x as f64, wall.y as f64, wall.z as f64],
@@ -670,7 +670,7 @@ impl GSSimBotMind {
 
     /// The intent's move after the last tricks step (read it when the step's bit 16 is set).
     #[func]
-    fn tricks_move(&self) -> Vector2 {
+    pub(crate) fn tricks_move(&self) -> Vector2 {
         crate::calls::hit("GSSimBotMind.tricks_move");
         let (x, y) = self.trick.move_xy();
         Vector2::new(x as f32, y as f32)

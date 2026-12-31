@@ -192,8 +192,8 @@ pub(super) fn timed(brain: &Obj, part: i64, since: i64) {
     }
     NAMES.with(|k| {
         if let Some(mut clock) = clock(k, brain) {
-            let args = [clock.to_variant(), part.to_variant(), since.to_variant()];
-            clock.call(&k.add, &args);
+            let elapsed = Time::singleton().get_ticks_usec() as i64 - since;
+            charge(&mut clock, part, elapsed);
         }
     });
 }
@@ -251,7 +251,14 @@ pub(crate) fn taken(
                     brain.get(&k.rng),
                     out.to_variant(),
                 ];
-                tricks.call(&k.take, &args);
+                if let (Some(mut mind), Some(mut rng)) = (
+                    held::<GSSimBotMind>(brain, &k.mind),
+                    held::<Object>(brain, &k.rng),
+                ) {
+                    take_tricks(&mut tricks, &mut mind, t, &mut rng, out, PROBE);
+                } else {
+                    tricks.call(&k.take, &args);
+                }
             }
             T_TRICKED
         }
@@ -391,9 +398,12 @@ pub(crate) fn end(brain: &mut Obj, t: &Think, p: &Variant, dt: f64, did: i64, ou
     });
 }
 
-fn lap(k: &Names, clock: &mut Option<Obj>, phase: i64) {
+fn lap(_k: &Names, clock: &mut Option<Obj>, phase: i64) {
     if let Some(clock) = clock {
-        clock.call(&k.lap, &[phase.to_variant()]);
+        let now = Time::singleton().get_ticks_usec() as i64;
+        let elapsed = now - clock.get("at").to::<i64>();
+        charge(clock, phase, elapsed);
+        clock.set("at", &now.to_variant());
     }
 }
 
@@ -423,7 +433,86 @@ fn tricks(k: &Names, brain: &Obj, t: &Think, p: &Variant, dt: f64, out: &Obj) {
             mind
         },
     ];
-    tricks.call(&k.apply, &args);
+    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["apply", "_apply_native"]);
+    if !TRICKS.extends(&tricks) || TRICKS.own(&tricks) != 0 {
+        tricks.call(&k.apply, &args);
+        return;
+    }
+    let (Some(mut rng), Ok(profile)) = (held::<Object>(brain, &k.rng), p.try_to::<Obj>()) else {
+        return;
+    };
+    let mut mind = args[10]
+        .try_to::<Gd<GSSimBotMind>>()
+        .ok()
+        .or_else(|| tricks.get("_own").try_to().ok())
+        .unwrap_or_else(|| {
+            let mut mind = GSSimBotMind::new_gd();
+            let key = rng.get("_key").to::<i64>();
+            mind.bind_mut().set_keys(key, key);
+            tricks.set("_own", &mind.to_variant());
+            mind
+        });
+    super::receive::hand(&mut tricks, &mut mind, true);
+    let mut pr = PackedFloat64Array::new();
+    for field in [
+        "jump",
+        "trick_chain",
+        "cover_crouch",
+        "trick_delay",
+        "air_jump",
+        "wall_run",
+        "slide",
+    ] {
+        pr.push(crate::game_frame::num(&profile, field));
+    }
+    pr.push(crate::game_frame::num(&tricks, "slide_speed"));
+    tricks.set("_prof", &pr.to_variant());
+    let mut bits = match brain.get(&k.scene).stringify().to_string().as_str() {
+        "close" => 1,
+        "chase" => 2,
+        "flee" => 3,
+        "roam" => 4,
+        "cover" => 5,
+        _ => 0,
+    };
+    for (name, bit) in [
+        ("grounded", 8),
+        ("wall_running", 16),
+        ("air_jump_ready", 32),
+    ] {
+        if t.me.get(name).booleanize() {
+            bits |= bit;
+        }
+    }
+    if t.world.is_some() {
+        bits |= 64;
+    }
+    for (name, bit) in [("jump", 128), ("crouch", 256), ("air_jump", 512)] {
+        if out.get(name).booleanize() {
+            bits |= bit;
+        }
+    }
+    let result = mind.bind_mut().tricks_step(
+        t.now,
+        dt,
+        num(brain, &k.scene_up),
+        num(&aim, &k.yaw),
+        num(out, &k.yaw),
+        crate::game_frame::num(t.me, "health"),
+        t.me.get("velocity").to(),
+        out.get("move").to(),
+        rng.get("_counter").to(),
+        bits,
+        pr,
+    );
+    take_tricks(
+        &mut tricks,
+        &mut mind,
+        t,
+        &mut rng,
+        &mut out.clone(),
+        result,
+    );
 }
 
 /// The learned policy's say over the intent, for a brain that has one.
@@ -431,18 +520,37 @@ fn policy(k: &Names, brain: &Obj, aim: &mut Obj, t: &Think, p: &Variant, dt: f64
     let Some(mut policy) = held::<Object>(brain, &k.policy) else {
         return;
     };
-    let on = policy.call(&k.active, &[p.clone(), brain.get(&k.id)]);
-    if !on.try_to::<bool>().unwrap_or(false) {
+    static POLICY: Stock = Stock::new("gs_bot_policy.gd", &["active", "apply", "write"]);
+    let hooks = POLICY.own(&policy);
+    let id = brain.get(&k.id);
+    let on = if !POLICY.extends(&policy) || hooks & 1 != 0 {
+        policy.call(&k.active, vslice![p, id]).booleanize()
+    } else {
+        let Some(profile) = p.try_to::<Obj>().ok() else {
+            return;
+        };
+        let share = crate::game_frame::num(&profile, "policy");
+        let map = policy.get("map_key").stringify();
+        !policy.get("net").is_nil()
+            && share > 0.
+            && policy.get("observe_fn").to::<Callable>().is_valid()
+            && !map.is_empty()
+            && policy
+                .get("allowed_maps")
+                .to::<PackedStringArray>()
+                .as_slice()
+                .contains(&map)
+            && (varray!["gsbot-policy", id].to_variant().hash_u32() & 0xffff) as f64 / 65536.
+                < share
+    };
+    if !on {
         return;
     }
-    let args = [
-        t.me.to_variant(),
-        t.world(),
-        p.clone(),
-        dt.to_variant(),
-        out.to_variant(),
-    ];
-    policy.call(&k.apply, &args);
+    if !POLICY.extends(&policy) || hooks & 2 != 0 {
+        policy.call(&k.apply, vslice![t.me, t.world(), p, dt, out]);
+    } else {
+        apply_policy(&mut policy, t, p, dt, out, hooks & 4 != 0);
+    }
     // The view stays the brain's: its aim carries on from where the policy turned it.
     aim.set(&k.yaw, &out.get(&k.yaw));
     aim.set(&k.pitch, &out.get(&k.pitch));
@@ -621,4 +729,185 @@ pub(crate) fn stock_floor(brain: &Obj, t: &Think) -> bool {
         let yaw = num(&aim, &k.yaw).to_radians();
         side_floor(k, t, yaw, num(&stick, &k.strafe))
     })
+}
+
+pub(super) fn charge(clock: &mut Obj, phase: i64, elapsed: i64) {
+    for (field, value) in [("us", elapsed), ("calls", 1)] {
+        let mut times = clock.get(field).to::<PackedInt64Array>();
+        if times.is_empty() {
+            times.resize(26);
+        }
+        times[phase as usize] += value;
+        clock.set(field, &times.to_variant());
+    }
+}
+fn take_tricks(
+    tricks: &mut Obj,
+    mind: &mut Gd<GSSimBotMind>,
+    t: &Think,
+    rng: &mut Obj,
+    out: &mut Obj,
+    mut result: i64,
+) {
+    static TRICKS: Stock = Stock::new("gs_bot_tricks.gd", &["take", "_find_wall"]);
+    if !TRICKS.extends(tricks) || TRICKS.own(tricks) & 1 != 0 {
+        tricks.call("take", vslice![result, mind, t.me, t.world(), rng, out]);
+        return;
+    }
+    if result & PROBE != 0 {
+        let heading = mind.bind().tricks_heading();
+        let wall = if TRICKS.own(tricks) & 2 != 0 {
+            tricks
+                .call("_find_wall", vslice![t.me, t.world(), heading])
+                .to()
+        } else {
+            find_wall(t, heading)
+        };
+        result = mind.bind_mut().tricks_wall(wall);
+    }
+    if result & 16 != 0 {
+        out.set("move", &mind.bind().tricks_move().to_variant());
+    }
+    for (name, bit) in [("jump", 1), ("crouch", 2), ("air_jump", 4)] {
+        out.set(name, &(result & bit != 0).to_variant());
+    }
+    let draws = rng.get("_counter").to::<i64>() + (result >> 32);
+    rng.set("_counter", &draws.to_variant());
+    count_tricks(tricks, result);
+}
+fn find_wall(t: &Think, heading: Vector2) -> Vector3 {
+    let Some(mut world) = t.world.clone() else {
+        return Vector3::ZERO;
+    };
+    static WORLD: Stock = Stock::new("gs_bot_world.gd", &["wall_ahead"]);
+    let from = t.me.get("position").to::<Vector3>() + Vector3::UP;
+    let mut nearest = f64::INFINITY;
+    let mut best = Vector3::ZERO;
+    let probe = world.get("wall_fn").to::<Callable>();
+    for sign in [-1., 1.] {
+        let side = Vector3::new(-heading.y, 0., heading.x) * sign;
+        let hit = if WORLD.own(&world) != 0 {
+            world.call("wall_ahead", vslice![from, side, 2.2])
+        } else if probe.is_valid() {
+            probe.callv(&varray![from, side, 2.2])
+        } else {
+            continue;
+        };
+        let Ok(hit) = hit.try_to::<VarDictionary>() else {
+            continue;
+        };
+        if hit.is_empty() {
+            continue;
+        }
+        let n = hit.at("normal").to::<Vector3>();
+        let horizontal = Vector2::new(n.x, n.z);
+        if n.y.abs() > 0.3
+            || horizontal.length_squared() > 0. && horizontal.normalized().dot(heading).abs() > 0.6
+        {
+            continue;
+        }
+        let distance = crate::game_frame::float(&hit.at("distance"));
+        if distance < nearest {
+            nearest = distance;
+            best = n;
+        }
+    }
+    best
+}
+
+fn apply_policy(policy: &mut Obj, t: &Think, p: &Variant, dt: f64, out: &mut Obj, custom: bool) {
+    let Some(mut net) = crate::game_frame::obj(policy, "net") else {
+        return;
+    };
+    let obs = policy.get("_obs");
+    let ask = policy.get("observe_fn").to::<Callable>();
+    ask.callv(&varray![t.me, t.world(), obs]);
+    let input = policy.get("_obs").to::<PackedFloat32Array>();
+    let sizes = net.get("sizes").to::<PackedInt32Array>();
+    if sizes.is_empty() || input.len() != sizes.as_slice()[0] as usize {
+        return;
+    }
+    static MLP: Stock = Stock::new("gs_bot_mlp.gd", &["forward", "output_size"]);
+    #[cfg(feature = "bots")]
+    let act = if MLP.extends(&net)
+        && MLP.own(&net) & 1 == 0
+        && let Ok(mut native) = net.get("_net").try_to::<Gd<crate::bot_mlp::GSSimBotMlp>>()
+    {
+        native.bind_mut().forward(input)
+    } else {
+        net.call("forward", vslice![input])
+            .to::<PackedFloat32Array>()
+    };
+    #[cfg(not(feature = "bots"))]
+    let act = net
+        .call("forward", vslice![input])
+        .to::<PackedFloat32Array>();
+    if policy.get("_has_look").booleanize() {
+        let yaw = crate::game_frame::num(t.me, "view_yaw");
+        let pitch = crate::game_frame::num(t.me, "view_pitch");
+        if yaw.is_finite() && pitch.is_finite() {
+            out.set("yaw", &yaw.to_variant());
+            out.set("pitch", &pitch.to_variant());
+        }
+    }
+    let thinks = policy.get("thinks").to::<i64>() + 1;
+    policy.set("thinks", &thinks.to_variant());
+    if custom {
+        policy.call("write", vslice![act, p, dt, out]);
+        return;
+    }
+    let size = if MLP.own(&net) & 2 != 0 {
+        net.call("output_size", &[]).to::<i64>() as usize
+    } else {
+        sizes.as_slice()[sizes.len() - 1] as usize
+    };
+    if act.len() != size {
+        return;
+    }
+    let Some(profile) = p.try_to::<Obj>().ok() else {
+        return;
+    };
+    for field in policy.get("_layout").to::<VarArray>().iter_shared() {
+        let row = field.to::<VarArray>();
+        let name = row.at(0).stringify().to_string();
+        let offset = row.at(1).to::<i64>() as usize;
+        let width = row.at(2).to::<i64>();
+        let Some(value) = act.get(offset) else {
+            continue;
+        };
+        if width == 2
+            && let Some(y) = act.get(offset + 1)
+        {
+            let delta = Vector2::new(value, y);
+            if name == "move" {
+                out.set("move", &limited(delta).to_variant());
+            } else if name == "look" {
+                let max = (crate::game_frame::num(&profile, "turn_rate") * dt.max(0.)) as f32;
+                let delta = if delta.length() > max {
+                    delta.normalized() * max
+                } else {
+                    delta
+                };
+                let yaw = godot::global::wrapf(
+                    crate::game_frame::num(out, "yaw") + f64::from(delta.x),
+                    -180.,
+                    180.,
+                );
+                let pitch =
+                    (crate::game_frame::num(out, "pitch") + f64::from(delta.y)).clamp(-85., 85.);
+                out.set("yaw", &yaw.to_variant());
+                out.set("pitch", &pitch.to_variant());
+            }
+        } else if width == 1
+            && row.at(3).booleanize()
+            && matches!(
+                name.as_str(),
+                "fire" | "crouch" | "jump" | "walk" | "use" | "throw"
+            )
+        {
+            let pressed = value > 0. && (name != "fire" || out.get("target_id").to::<i64>() >= 0);
+            out.set(name.as_str(), &pressed.to_variant());
+        }
+    }
+    out.set("state", &StringName::from("policy").to_variant());
 }
