@@ -1105,3 +1105,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 1100 | Route zombie sight, limb setup, survivor view and equipment mirrors natively. |
 | 1101 | Run arena weapon drops, throws and pickups natively for Deathrun and Prop Hunt. |
 | 1102 | Handle Zombie Zone map maker startup and input in Rust. |
+| 1103 | Move cover timing, busy indicators, settling and warm-up callbacks into Rust. |

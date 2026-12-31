@@ -305,6 +305,8 @@ mod gait;
 mod game_fit;
 mod form_input;
 mod game_frame;
+#[cfg(feature = "motor")]
+mod load_frames;
 mod game_hud;
 mod game_input;
 #[cfg(feature = "rank")]
