@@ -1893,7 +1893,7 @@ fn threshold(k: &Keys, manager: &Obj, limb: &StringName) -> f64 {
 }
 
 /// Announces a hit on a tagged limb and passes it to whoever the game says has limbs.
-fn limb_hit(k: &Keys, manager: &mut Obj, damage: &Obj) {
+pub(super) fn limb_hit(k: &Keys, manager: &mut Obj, damage: &Obj) {
     let limb: StringName = read(damage, &k.limb);
     let amount: f64 = read(damage, &k.amount);
     if limb.is_empty() || amount < threshold(k, manager, &limb) {

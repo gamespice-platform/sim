@@ -415,9 +415,36 @@ impl GSSimShotRows {
             .map(ToGodot::to_variant)
             .collect();
         // The script's `_surface` reads these.
-        let scaled = pen
-            .clone()
-            .call(&k.duplicate_scaled, &[desk.scale.to_variant()]);
+        static PEN: Stock = Stock::new("gs_penetration.gd", &["duplicate_scaled"]);
+        let scaled = if PEN.extends(pen)
+            && PEN.own(pen) == 0
+            && let Some(mut script) = pen.get_script()
+            && let Ok(mut copy) = script.call("new", &[]).try_to::<Obj>()
+        {
+            let power = pen.get("power").to::<f64>() * desk.scale;
+            copy.set("power", &power.to_variant());
+            for key in [
+                "materials",
+                "default_resistance",
+                "max_depth",
+                "body_cost",
+                "body_zones",
+                "speed",
+                "reference_speed",
+                "min_damage",
+                "max_passes",
+                "ricochet_materials",
+                "ricochet_angle",
+                "ricochet_keep",
+                "max_ricochets",
+            ] {
+                copy.set(key, &pen.get(key));
+            }
+            copy.to_variant()
+        } else {
+            pen.clone()
+                .call(&k.duplicate_scaled, &[desk.scale.to_variant()])
+        };
         native.set(&o.walls, &scaled);
         write(native, &o.wall_materials, materials.clone());
         write(native, &o.wall_ricochets, names.clone());
@@ -483,7 +510,15 @@ impl GSSimShotRows {
         if let Some(mut met) = met {
             let limb = met.get(&k.limb);
             damage.set(&k.limb, &limb);
-            let owner = met.call(&k.resolve_owner, &[]);
+            static HITBOX: Stock = Stock::new("gs_hitbox.gd", &["resolve_owner"]);
+            let owner = if HITBOX.extends(&met) && HITBOX.own(&met) == 0 {
+                held::<Object>(&met, &k.owner).map_or_else(
+                    || met.call(&k.resolve_owner, &[]),
+                    |entity| entity.to_variant(),
+                )
+            } else {
+                met.call(&k.resolve_owner, &[])
+            };
             context.set("entity", &owner);
             if let Some(side) = side(k, o, &met, point, direction) {
                 context.set(&o.hit_side, side);
@@ -768,7 +803,12 @@ fn apply(
     add(native, &o.hits, 1);
     manager.emit_signal(&k.damage_applied, &[damage.to_variant()]);
     if !read::<StringName>(&damage, &k.limb).is_empty() {
-        manager.call(&k.emit_limb, &[damage.to_variant()]);
+        static MANAGER: Stock = Stock::new("gs_combat_manager.gd", &["_emit_limb_hit"]);
+        if MANAGER.extends(manager) && MANAGER.own(manager) == 0 {
+            super::resolve::limb_hit(k, manager, &damage);
+        } else {
+            manager.call(&k.emit_limb, &[damage.to_variant()]);
+        }
     }
     if read(&damage, &k.lethal) {
         add(native, &o.kills, 1);

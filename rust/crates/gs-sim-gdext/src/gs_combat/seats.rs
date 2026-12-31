@@ -36,7 +36,7 @@ const GROUPS: [&str; 10] = [
 static BASES: Stock = Stock::new("gs_combat_base.gd", &["health_of", "hitboxes_of"]);
 const HEALTH_OF: u32 = 1;
 const HITBOXES_OF: u32 = 2;
-static SETS: Stock = Stock::new("gs_hitbox_set.gd", &["entity_owner"]);
+static SETS: Stock = Stock::new("gs_hitbox_set.gd", &["entity_owner", "hitboxes", "_prune"]);
 static BOXES: Stock = Stock::new("gs_hitbox.gd", &["effective_group"]);
 static HEALTHS: Stock = Stock::new("gs_health.gd", &["regen_delay_ticks"]);
 static IMMUNITIES: Stock = Stock::new("gs_damage_immunity.gd", &["kinds_of"]);
@@ -215,7 +215,7 @@ impl Default for Seats {
 
 /// A set's owner as the script answers it: the kept one while it lives.
 fn owner_of(o: &Own, set_node: &Gd<Node3D>) -> i64 {
-    let kept = (SETS.own(set_node) == 0)
+    let kept = (SETS.own(set_node) & 1 == 0)
         .then(|| held::<Node>(set_node, &o.owner))
         .flatten();
     let owner = kept.or_else(|| {
@@ -312,8 +312,29 @@ impl Seats {
             return;
         };
         s.owner = owner_of(o, &set_node);
-        s.boxes = set_node
-            .call(&o.hitboxes, &[])
+        let boxes = if SETS.extends(&set_node) && SETS.own(&set_node) & 6 == 0 {
+            let mut boxes = set_node.get("_hitboxes").to::<AnyArray>();
+            let mut changed = false;
+            for index in (0..boxes.len()).rev() {
+                let live = boxes
+                    .at(index)
+                    .try_to::<Obj>()
+                    .ok()
+                    .is_some_and(|b| b.is_instance_valid());
+                if !live {
+                    boxes.remove(index);
+                    changed = true;
+                }
+            }
+            if changed {
+                let revision = read::<i64>(&set_node, &o.revision) + 1;
+                write(&mut set_node, &o.revision, revision);
+            }
+            boxes.to_variant()
+        } else {
+            set_node.call(&o.hitboxes, &[])
+        };
+        s.boxes = boxes
             .try_to::<AnyArray>()
             .map(|boxes| {
                 boxes
@@ -503,11 +524,8 @@ impl<'a> Turn<'a> {
                 if *kind == o.all {
                     return -1;
                 }
-                let kind = self
-                    .manager
-                    .clone()
-                    .call(&o.damage_type, &[kind.to_variant()]);
-                defs.call(&o.type_of, &[kind]).try_to().unwrap_or(-1)
+                let kind = super::direct::kind(&mut self.manager.clone(), kind.clone());
+                crate::gs_weapon::definitions::type_of(&mut defs, &kind)
             })
             .collect()
     }
@@ -860,7 +878,7 @@ impl<'a> Turn<'a> {
         if let Some(mut exporter) = held::<Object>(&self.native, &o.exporter) {
             write(&mut exporter, &o.hit_groups, sent.clone());
         }
-        let rows = defs.call(&o.type_rows, &[]);
+        let rows = crate::gs_weapon::definitions::type_rows(&mut defs).to_variant();
         if self.world_says(&o.set_damage_types, &[rows, sent.to_variant()]) {
             st.types_sent = known;
             st.scales = scales;

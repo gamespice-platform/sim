@@ -74,7 +74,7 @@ fn projectile(defs: &mut Obj, id: &StringName) -> i64 {
     next
 }
 
-pub(super) fn type_rows(defs: &mut Obj) -> Array<VarDictionary> {
+pub(crate) fn type_rows(defs: &mut Obj) -> Array<VarDictionary> {
     if own(defs, 32) {
         return defs.call("type_rows", &[]).to();
     }

@@ -844,3 +844,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 839 | Prepare Fatal Contact shot surfaces, seats, damage and guard rows in Rust. |
 | 840 | Share native menu, console, chat and pointer input gates across games. |
 | 841 | Route map layer and workbench packets through native queues. |
+| 842 | Dispatch shot groups, materials and limb hits in Rust. |
