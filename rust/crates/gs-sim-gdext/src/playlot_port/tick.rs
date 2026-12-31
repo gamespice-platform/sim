@@ -527,7 +527,7 @@ impl GSSimPlaylotTick {
     /// Every player with a body into `out` as a wave NPC candidate, its id behind `prefix`, loud by its speed
     /// along the ground.
     #[func]
-    fn wave_candidates(
+    pub(crate) fn wave_candidates(
         &self,
         out: Variant,
         players: AnyDictionary,

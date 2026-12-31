@@ -31,7 +31,7 @@ impl GSSimPlaylotCrowd {
     /// those on the ground, in the table's order. `table` turns an entity id into a player id; it is asked only about
     /// somebody who is down. A null `effects` means nobody is.
     #[func]
-    fn mark_downed(
+    pub(crate) fn mark_downed(
         &self,
         players: AnyDictionary,
         effects: Option<Gd<Object>>,

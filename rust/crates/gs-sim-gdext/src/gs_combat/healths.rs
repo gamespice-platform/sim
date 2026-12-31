@@ -65,7 +65,7 @@ impl GSSimHealths {
     /// Ticks every health in `healths` (player key to `GSHealth`) and tells `combat` where that player's movement state in
     /// `players` stands, under the id `table` (a `GSEntityTable`) has for the key.
     #[func]
-    fn tick_players(
+    pub(crate) fn tick_players(
         &self,
         healths: AnyDictionary,
         players: AnyDictionary,

@@ -132,7 +132,7 @@ impl GSSimDirectorStress {
     /// (`func(id) -> float`; invalid: all full) and hands it the rows. Returns `[names, positions]`; pass the names
     /// back as `last`.
     #[func(gd_self)]
-    fn gather_report(
+    pub(crate) fn gather_report(
         this: Gd<Self>,
         mut director: Gd<Object>,
         players: AnyDictionary,

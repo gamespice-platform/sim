@@ -650,3 +650,4 @@ What each `LEVEL` in [gs_sim_api.gd](../addons/gs_sim/gs_sim_api.gd) added. The 
 | 645 | Drive weapon model equipment changes, shadows and support hands in Rust. |
 | 646 | Run Prop Hunt client prediction, presentation and authoritative seat dispatch in Rust. |
 | 647 | Move Smash Copter client input, camera and module dispatch into Rust. |
+| 648 | Move Playlot module, arena, downs, stipends and wave scheduling into Rust. |

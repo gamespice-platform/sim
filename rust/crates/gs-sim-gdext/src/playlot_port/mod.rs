@@ -90,6 +90,20 @@ pub(crate) mod players;
 mod riders;
 #[cfg(all(feature = "motor", feature = "net_pack", feature = "weapon_net"))]
 pub(crate) mod seat;
+#[cfg(all(
+    feature = "net_bits",
+    feature = "rank",
+    feature = "players",
+    feature = "motor",
+    feature = "timer",
+    feature = "npc_ai_world",
+    feature = "npc_ai_senses",
+    feature = "npc_ai_think",
+    feature = "npc_director",
+    feature = "crowd",
+    feature = "senses"
+))]
+mod server;
 mod shots;
 mod soldier;
 mod tick;
