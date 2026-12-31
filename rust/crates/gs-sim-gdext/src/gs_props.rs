@@ -94,6 +94,15 @@ pub(crate) fn live(spawner: &mut Obj) -> Variant {
     cache.get("_list")
 }
 
+/// `GSPropSpawner.remove`, the spawner's own when its class has one.
+pub(crate) fn take_away(spawner: &mut Obj, id: i64, reason: StringName) {
+    if !SPAWNER.extends(spawner) || SPAWNER.own(spawner) & 8 != 0 {
+        spawner.call("remove", vslice![id, reason]);
+    } else {
+        remove(spawner, id, reason);
+    }
+}
+
 fn remove(spawner: &mut Obj, id: i64, reason: StringName) -> bool {
     if !spawner.get("authoritative").booleanize() {
         return false;
@@ -270,11 +279,7 @@ fn broken(damage: &mut Obj, prop: &Obj, by: &StringName) {
     }
     damage.get("_health").to::<AnyDictionary>().remove(id);
     let reason = StringName::from("broken");
-    if SPAWNER.own(&spawner) & 8 != 0 {
-        spawner.call("remove", vslice![id, reason]);
-    } else {
-        remove(&mut spawner, id, reason);
-    }
+    take_away(&mut spawner, id, reason);
 }
 
 fn finish(damage: &mut Obj, prop: &Obj, by: &StringName) {

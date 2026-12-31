@@ -1,12 +1,12 @@
 //! What Playlot's simple entities do a tick (`playlot_entity.gd`'s helpers, `npc_wanderer.gd`, `npc_chaser.gd`,
-//! `npc_spinner.gd`, `spawn_point.gd`). The script is called only for a method a class of its own overrides.
+//! `npc_spinner.gd`, `spawn_point.gd`, `weapon_pickup.gd`). The script is called only for a method a class of its own overrides.
 
 use godot::builtin::{AnyDictionary, Array, Rid, VarArray};
 use godot::classes::{Node3D, PhysicsRayQueryParameters3D, RandomNumberGenerator, RigidBody3D};
 use godot::prelude::*;
 
 use super::{child, number, object, tick::extent_of};
-use crate::names::{alive, held, names, read, read_array, write};
+use crate::names::{alive, held, names, read, read_array, read_dict, write};
 use crate::stock::Stock;
 
 type Obj = Gd<Object>;
@@ -31,9 +31,15 @@ static SPINNER: Stock = Stock::new("npc_spinner.gd", &["_entity_tick"]);
 #[cfg(feature = "npc_ai_think")]
 static HUNTER: Stock = Stock::new("npc_hunter.gd", &["_entity_tick"]);
 static SPAWN_POINT: Stock = Stock::new("spawn_point.gd", &["_entity_tick"]);
+static PICKUP: Stock = Stock::new("weapon_pickup.gd", &["_entity_tick"]);
 const TICK: u32 = 1;
 const RECONSIDER: u32 = 2;
 const RANDOM_HEADING: u32 = 4;
+
+/// Seconds before a weapon can be picked up, so whoever spawned it at their feet does not pick it straight back up and a
+/// dropped one does not land in its killer's hands mid-fight; and how near a player has to be.
+const ARM_SECONDS: f64 = 0.75;
+const PICKUP_REACH: f64 = 1.4;
 
 /// How hard a body is pulled to the speed it wants.
 const GRIP: f64 = 8.0;
@@ -53,9 +59,11 @@ names!(Keys {
     held_by,
     hop,
     instance,
+    instance_id,
     interval,
     is_alive,
     is_on_ground,
+    lifetime,
     limit,
     look = "look_at_direction",
     made = "_made",
@@ -66,6 +74,7 @@ names!(Keys {
     npc,
     npc_candidates,
     npc_senses,
+    pick_up_weapon,
     players,
     prop_alive = "alive",
     props,
@@ -81,6 +90,7 @@ names!(Keys {
     tune,
     update_target,
     wander = "_wander",
+    weapon_id,
 });
 
 thread_local! {
@@ -103,6 +113,8 @@ fn brain_of(entity: &Obj) -> Option<(Brain, bool)> {
         (spin, &SPINNER)
     } else if SPAWN_POINT.extends(entity) {
         (make_due, &SPAWN_POINT)
+    } else if PICKUP.extends(entity) {
+        (pick_up, &PICKUP)
     } else {
         return None;
     };
@@ -185,6 +197,56 @@ fn make_due(entity: &mut Obj, _delta: f64, _own: u32, k: &Keys) {
     let one = entity.call(&k.spawn_one, &[]);
     if object(&one).is_some() {
         made.push(&one);
+    }
+}
+
+/// `weapon_pickup.gd`'s tick: cleaned up when its time is over, else the first player in reach takes it.
+fn pick_up(entity: &mut Obj, _delta: f64, _own: u32, k: &Keys) {
+    let Some(mut game) = alive::<Object>(entity, &k.game) else {
+        return;
+    };
+    let Some(instance) = held::<Object>(entity, &k.instance) else {
+        return;
+    };
+    let weapon: StringName = read(entity, &k.weapon_id);
+    if weapon.is_empty() {
+        return;
+    }
+    let id: i64 = read(&instance, &k.instance_id);
+    let age: f64 = read(entity, &k.age);
+    let lifetime: f64 = read(entity, &k.lifetime);
+    if lifetime > 0.0 && age >= lifetime {
+        if let Some(mut props) = alive::<Object>(&game, &k.props) {
+            crate::gs_props::take_away(&mut props, id, StringName::from("cleanup"));
+        }
+        return;
+    }
+    if age < ARM_SECONDS {
+        return;
+    }
+    let Some(at) = entity
+        .clone()
+        .try_cast::<Node3D>()
+        .ok()
+        .map(|node| node.get_global_position())
+    else {
+        return;
+    };
+    let taker = read_dict(&game, &k.players)
+        .iter_shared()
+        .find(|(_, player)| {
+            object(player)
+                .and_then(|player| player.try_cast::<Node3D>().ok())
+                .is_some_and(|body| {
+                    f64::from(body.get_global_position().distance_to(at)) <= PICKUP_REACH
+                })
+        });
+    let Some((taker, _)) = taker else {
+        return;
+    };
+    game.call(&k.pick_up_weapon, &[taker, weapon.to_variant()]);
+    if let Some(mut props) = alive::<Object>(&game, &k.props) {
+        crate::gs_props::take_away(&mut props, id, StringName::from("player"));
     }
 }
 
