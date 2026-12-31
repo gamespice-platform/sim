@@ -171,6 +171,10 @@ fn rows(server: &Obj, items: Vec<Obj>) -> godot::builtin::AnyArray {
 #[godot_api(secondary)]
 impl GSSimServerFrameNode {
     #[func(gd_self)]
+    fn _silence_sec(this: Gd<Self>, session: Option<Obj>) -> f64 {
+        sessions::stock_silence(&this.upcast(), session.as_ref())
+    }
+    #[func(gd_self)]
     fn session_of(this: Gd<Self>, peer_id: i64) -> Option<Obj> {
         this.upcast::<Object>()
             .get("_sessions")

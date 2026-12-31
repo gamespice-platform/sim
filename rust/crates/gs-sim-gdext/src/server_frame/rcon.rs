@@ -22,6 +22,8 @@ static RCON: Stock = Stock::new(
         "_address_allowed",
         "_is_locked_out",
         "_too_many_unauthed",
+        "_log_refusal",
+        "response_limit_bytes",
     ],
 );
 static OUTBOX: Stock = Stock::new("gs_rcon_outbox.gd", &["flush", "add"]);
@@ -101,6 +103,75 @@ fn crowded(rcon: &Obj, address: &GString) -> bool {
             .count() as i64
             >= maximum
 }
+/// A refusal is a WARN the first time per window and address, and a count reported with the next one after that. Both
+/// tables stay bounded by the addresses refused inside the window: a count goes with its limiter bucket.
+fn refuse(rcon: &mut Obj, address: &GString, what: &GString) {
+    let Some(mut limiter) = obj(rcon, "_refusal_log") else {
+        return;
+    };
+    let mut quiet = rcon.get("_refusals_quiet").to::<VarDictionary>();
+    if !quiet.is_empty() {
+        let buckets = crate::any_dict::element(&limiter.get("_buckets"));
+        for known in quiet.keys_array().iter_shared() {
+            if !buckets.contains_key(&known) {
+                quiet.remove(&known);
+            }
+        }
+    }
+    let missed = quiet.get(address).map_or(0, |v| v.to::<i64>());
+    if !limiter.call("allow", vslice![address]).booleanize() {
+        quiet.set(address, missed + 1);
+        return;
+    }
+    quiet.remove(address);
+    let mut fields = vdict! {"from"=>address};
+    if missed > 0 {
+        fields.set("also_refused", missed);
+    }
+    rcon.call("_rcon_log", vslice!["warn", what, fields]);
+}
+/// [param text] in pieces of at most [param limit] encoded bytes, never splitting a character. A limit of 0 never cuts.
+fn cut(text: &str, limit: i64) -> Vec<&str> {
+    if limit <= 0 || text.len() as i64 <= limit {
+        return vec![text];
+    }
+    let mut out = Vec::new();
+    let mut from = 0;
+    for (at, c) in text.char_indices() {
+        if at > from && (at - from + c.len_utf8()) as i64 > limit {
+            out.push(&text[from..at]);
+            from = at;
+        }
+    }
+    out.push(&text[from..]);
+    out
+}
+/// A command's output as response packets, split at line boundaries when long, by bytes inside an over-long line.
+fn respond(rcon: &mut Obj, client: &VarDictionary, id: i64, body: &GString) {
+    let limit = if RCON.own(rcon) & 16384 != 0 {
+        rcon.call("response_limit_bytes", &[]).to::<i64>()
+    } else {
+        limit(rcon, "sv_rcon_max_response_bytes", 3500)
+    };
+    let text = body.to_string();
+    if limit <= 0 || text.len() as i64 <= limit {
+        send(rcon, client, id, 0, body);
+        return;
+    }
+    let mut chunk = String::new();
+    for line in text.split('\n') {
+        for piece in cut(&format!("{line}\n"), limit) {
+            if !chunk.is_empty() && (chunk.len() + piece.len()) as i64 > limit {
+                send(rcon, client, id, 0, &GString::from(chunk.as_str()));
+                chunk.clear();
+            }
+            chunk.push_str(piece);
+        }
+    }
+    if !chunk.is_empty() {
+        send(rcon, client, id, 0, &GString::from(chunk.as_str()));
+    }
+}
 fn accept(rcon: &mut Obj, mut listener: Gd<TcpServer>, web: bool) {
     let hooks = RCON.own(rcon);
     let mut clients = rcon.get("_clients").to::<Array<VarDictionary>>();
@@ -141,7 +212,11 @@ fn accept(rcon: &mut Obj, mut listener: Gd<TcpServer>, web: bool) {
             rejection = "RCON connection refused: too many unauthenticated connections"
         }
         if !rejection.is_empty() {
-            rcon.call("_log_refusal", vslice![address, rejection]);
+            if hooks & 8192 != 0 {
+                rcon.call("_log_refusal", vslice![address, rejection]);
+            } else {
+                refuse(rcon, &address, &GString::from(rejection));
+            }
             tcp.disconnect_from_host();
             continue;
         }
@@ -525,6 +600,22 @@ impl GSSimServerFrameNode {
         body: GString,
     ) {
         send(&mut this.upcast(), &client, packet_id, packet_type, &body)
+    }
+    #[func(gd_self)]
+    fn _send_response(this: Gd<Self>, client: VarDictionary, packet_id: i64, text: GString) {
+        respond(&mut this.upcast(), &client, packet_id, &text)
+    }
+    #[func(gd_self)]
+    fn _log_refusal(this: Gd<Self>, address: GString, what: GString) {
+        refuse(&mut this.upcast(), &address, &what)
+    }
+    #[func]
+    fn _cut_to_bytes(text: GString, limit: i64) -> PackedStringArray {
+        let text = text.to_string();
+        cut(&text, limit)
+            .into_iter()
+            .map(GString::from)
+            .collect::<PackedStringArray>()
     }
     #[func(gd_self)]
     fn packet_limit_bytes(this: Gd<Self>) -> i64 {

@@ -1,7 +1,8 @@
 //! Scoreboard row ownership, wire budgets and per-sequence page caching.
-use super::{Obj, sessions, whole};
+use super::{Obj, nodes::GSSimServerFrameNode, session_api, sessions, whole};
 use crate::game_frame::obj;
 use crate::stock::Stock;
+use godot::classes::{Crypto, DirAccess, FileAccess, Time, file_access::ModeFlags};
 use godot::global::var_to_bytes;
 use godot::prelude::*;
 
@@ -15,9 +16,15 @@ static WIRE: Stock = Stock::new(
         "_fit_scoreboard",
         "scoreboard_max_rows",
         "_send_scoreboard_pages",
+        "player_key",
+        "_key_salt",
+        "_warn_scoreboard_cut",
     ],
 );
-static SESSION: Stock = Stock::new("gs_client_session.gd", &["connected_seconds", "is_admin"]);
+static SESSION: Stock = Stock::new(
+    "gs_client_session.gd",
+    &["connected_seconds", "is_admin", "uid"],
+);
 static GAME: Stock = Stock::new("gs_game_manager_state.gd", &["current", "reported_map"]);
 
 fn limit(server: &Obj, name: &str, fallback: i64) -> i64 {
@@ -30,12 +37,122 @@ fn max_rows(server: &mut Obj) -> i64 {
     if WIRE.own(server) & 32 != 0 {
         server.call("scoreboard_max_rows", &[]).to()
     } else {
-        limit(server, "sv_scoreboard_max_rows", 1024)
+        stock_max_rows(server)
+    }
+}
+fn stock_max_rows(server: &Obj) -> i64 {
+    limit(server, "sv_scoreboard_max_rows", 1024)
+}
+
+/// `GSLog.warn` on the server's channel; only for what is already rate limited.
+fn log(message: &str, fields: &VarDictionary) {
+    if let Some(mut log) = crate::zz_tick::global("GSLog") {
+        log.call("warn", vslice!["server", message, fields]);
     }
 }
 
 fn warning(server: &mut Obj, name: &str, data: VarDictionary) {
-    server.call("_warn_scoreboard_cut", &vslice![name, data]);
+    if WIRE.own(server) & 512 != 0 {
+        server.call("_warn_scoreboard_cut", vslice![name, data]);
+    } else {
+        warn_cut(server, name, data);
+    }
+}
+/// A board that left players out says so, at most every 10 s per cvar (it is built twice a second).
+fn warn_cut(server: &Obj, name: &str, mut data: VarDictionary) {
+    let mut warned = server.get("_sb_cut_warned_ms").to::<VarDictionary>();
+    let mut skipped = server.get("_sb_cut_skipped").to::<VarDictionary>();
+    let now = Time::singleton().get_ticks_msec() as i64;
+    let last = warned.get(name).map_or(-1, |v| v.to::<i64>());
+    let cuts = skipped.get(name).map_or(0, |v| v.to::<i64>());
+    if last >= 0 && now - last < 10000 {
+        skipped.set(name, cuts + 1);
+        return;
+    }
+    warned.set(name, now);
+    skipped.set(name, 0i64);
+    data.set("cut_since_last_warning", cuts);
+    log(
+        &format!("scoreboard left players out; raise {name} (0 = unlimited)"),
+        &data,
+    );
+}
+
+fn uid(session: &mut Obj) -> GString {
+    if SESSION.own(session) & 4 != 0 {
+        session.call("uid", &[]).stringify()
+    } else {
+        session_api::name(session, "uid")
+    }
+}
+
+/// The secret a player's key is digested with, read or made once per server. Never logged or sent.
+fn salt(server: &mut Obj) -> GString {
+    if WIRE.own(server) & 256 != 0 {
+        return server.call("_key_salt", &[]).stringify();
+    }
+    stock_salt(server)
+}
+fn stock_salt(server: &mut Obj) -> GString {
+    let held = server.get("_player_key_salt").stringify();
+    if !held.is_empty() {
+        return held;
+    }
+    let path = server.get("player_key_salt_path").stringify();
+    if FileAccess::file_exists(&path) {
+        let read = FileAccess::get_file_as_string(&path).to_string();
+        let read = read.trim_matches(|c: char| c <= ' ');
+        if read.chars().count() >= 16 {
+            let read = GString::from(read);
+            server.set("_player_key_salt", &read.to_variant());
+            return read;
+        }
+    }
+    let made = Crypto::new_gd()
+        .generate_random_bytes(16)
+        .to_variant()
+        .call("hex_encode", &[])
+        .stringify();
+    server.set("_player_key_salt", &made.to_variant());
+    let _ = DirAccess::make_dir_recursive_absolute(&path.get_base_dir());
+    if let Some(mut file) = FileAccess::open(&path, ModeFlags::WRITE) {
+        file.store_string(&made);
+        file.close();
+    } else {
+        // Kept for this process: keys stay stable until a restart, which only costs a client's mutes falling back to
+        // matching by name.
+        let error = godot::global::error_string(i64::from(FileAccess::get_open_error().ord()));
+        log(
+            "could not keep the player key salt; keys change on restart",
+            &vdict! {"path"=>&path,"error"=>error},
+        );
+    }
+    made
+}
+
+/// The first 20 hex digits of the salted SHA-256 of the account; empty for a bot and without an identity.
+fn stock_key(server: &mut Obj, session: &mut Obj) -> GString {
+    if session.get("local").booleanize() {
+        return GString::new();
+    }
+    let uid = uid(session);
+    if uid.is_empty() {
+        return GString::new();
+    }
+    let digest = GString::from(&format!("{}|{uid}", salt(server)))
+        .to_variant()
+        .call("sha256_text", &[])
+        .stringify()
+        .to_string();
+    GString::from(&digest[..digest.len().min(20)])
+}
+fn key(server: &mut Obj, session: &mut Obj) -> GString {
+    if WIRE.own(server) & 128 != 0 {
+        return server
+            .call("player_key", vslice![session.clone()])
+            .stringify();
+    }
+    stock_key(server, session)
 }
 
 fn size(data: &VarDictionary) -> i64 {
@@ -116,9 +233,9 @@ fn row(server: &mut Obj, session: &mut Obj, fields: &Callable) -> VarDictionary 
     let local = session.get("local").booleanize();
     let mut data = vdict! {"id"=>session.get("userid"),"name"=>session.get("display_name"),"score"=>session.get("score"),
     "ping"=>session.get("ping_ms"),"seconds"=>seconds,"bot"=>local,"admin"=>admin,
-    "key"=>server.call("player_key",&[session.to_variant()]),"peer"=>session.get("peer_id")};
+    "key"=>key(server,session),"peer"=>session.get("peer_id")};
     if !local && !session.get("identity").is_nil() && session.call("is_account", &[]).booleanize() {
-        data.set("user_id", session.call("uid", &[]));
+        data.set("user_id", uid(session));
     }
     if fields.is_valid()
         && let Ok(extra) = fields
@@ -340,5 +457,28 @@ pub(super) fn broadcast(server: &mut Obj) {
         } else {
             publish(server, &session, false)
         }
+    }
+}
+
+/// What the thin methods of `gs_server_wire.gd` answer with.
+#[godot_api(secondary)]
+impl GSSimServerFrameNode {
+    #[func(gd_self)]
+    fn _board_key(this: Gd<Self>, session: Option<Obj>) -> GString {
+        session.map_or_else(GString::new, |mut session| {
+            stock_key(&mut this.upcast(), &mut session)
+        })
+    }
+    #[func(gd_self)]
+    fn _board_max_rows(this: Gd<Self>) -> i64 {
+        stock_max_rows(&this.upcast())
+    }
+    #[func(gd_self)]
+    fn _key_salt(this: Gd<Self>) -> GString {
+        stock_salt(&mut this.upcast())
+    }
+    #[func(gd_self)]
+    fn _warn_scoreboard_cut(this: Gd<Self>, cvar_name: GString, detail: VarDictionary) {
+        warn_cut(&this.upcast(), &cvar_name.to_string(), detail);
     }
 }
